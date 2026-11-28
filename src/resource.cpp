@@ -292,7 +292,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
         strcat(dbuf, buf);
 
         CFileException exc;
-        if (cfile->Open(dbuf, 0, &exc) == FALSE) {
+        if (cfile->Open(dbuf, CFile::modeRead, &exc) == FALSE) {
             if (exc.m_cause != CFileException::fileNotFound && exc.m_cause != CFileException::badPath) {
                 AfxThrowFileException(exc.m_cause);
             }
@@ -491,7 +491,7 @@ RegFile::RegFile(const char* fpath) {
     ResArchiveFile *cfile = new ResArchiveFile();
 
     CFileException exc;
-    if (cfile->Open(fpath, 0, &exc) == FALSE) {
+    if (cfile->Open(fpath, CFile::modeRead, &exc) == FALSE) {
         if (cfile) {
             delete cfile;
         }

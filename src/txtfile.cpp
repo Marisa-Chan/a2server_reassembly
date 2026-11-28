@@ -76,7 +76,7 @@ void TxtFile::Free() {
 void TxtFile::LoadChunkFile(const char* fname) {
 
     ResArchiveFile fil;
-    fil.Open(fname, 0);
+    fil.Open(fname, CFile::modeRead);
 
     uint32_t fsize = fil.GetLength();
 

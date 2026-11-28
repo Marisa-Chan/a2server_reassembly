@@ -529,7 +529,7 @@ void MainWindow::OnDestroy() {
     }
 
     CFile file;
-    if (file.Open("famehall.dat", 0x1001, nullptr) != 0) {
+    if (file.Open("famehall.dat", CFile::modeCreate | CFile::modeWrite, nullptr) != 0) {
         this->m_FameHall.SaveEntries(&file);
         file.Close();
     }
@@ -3323,7 +3323,7 @@ void MainWindow::PlayVideo(int32_t vid_id) {
         sprintf(path, "video\\%s\\%02d.smk", txt_cutpaths.GetLine(vid_id), i);
 
         ResArchiveFile file;
-        if (file.Open(path, 0, nullptr) != 0) {
+        if (file.Open(path, CFile::modeRead, nullptr) != 0) {
             if (first != 0) {
                 g_mousept.Update();
                 g_mousept.Unpaint();

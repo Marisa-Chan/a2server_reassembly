@@ -132,7 +132,7 @@ bool SmackerPlayer::Open(const char* path, int32_t pane_w, int32_t pane_h) {
     // "video\..." path against the mounted .res archives) and passed the
     // handle to SmackOpen; we read the same bytes and decode from memory.
     ResArchiveFile file;
-    if (file.Open(path, 0, nullptr) == 0) {
+    if (file.Open(path, CFile::modeRead, nullptr) == 0) {
         return false;
     }
 

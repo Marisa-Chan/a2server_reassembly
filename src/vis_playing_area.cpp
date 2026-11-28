@@ -2944,7 +2944,7 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const CString& fname) {
     pkt->count = 0;
 
     CFile fl;
-    if (fl.Open(fname, 0)) {
+    if (fl.Open(fname, CFile::modeRead)) {
         int32_t len = fl.GetLength();
         if (len < 0x8000) {
             fl.Read(pkt->data, len);

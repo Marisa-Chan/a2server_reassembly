@@ -1289,7 +1289,7 @@ int GameDataRes::ParseDataBin(const CString& path) {
     CFile file;
     CString filename = path + "Data.bin";
 
-    if (!file.Open(filename, CFile::shareDenyWrite, nullptr)) {
+    if (!file.Open(filename, CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
 #ifdef A2SERVER_PATCH
         try {
             if (!Resources::TryStaticAddResFile("World_srv.res") && !Resources::TryStaticAddResFile("World.res")) {
@@ -1314,7 +1314,7 @@ int GameDataRes::ParseDataBin(const CString& path) {
 #endif
 
         ResArchiveFile file2;
-        if (!file2.Open("World\\Data\\Data.bin", CFile::shareDenyWrite, nullptr)) {
+        if (!file2.Open("World\\Data\\Data.bin", CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
             return 1;
         }
 

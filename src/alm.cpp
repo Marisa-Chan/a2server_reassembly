@@ -131,7 +131,7 @@ MapAlm::MapAlm(const char* filename) {
     this->loading_player = nullptr;
 
     ResArchiveFile* file = new ResArchiveFile();
-    if (!file->Open(filename, CFile::shareDenyWrite, nullptr)) {
+    if (!file->Open(filename, CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
         delete file;
         return;
     }

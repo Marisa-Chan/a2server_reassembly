@@ -1160,7 +1160,7 @@ void VisTownKaarg::LoadTownGfx() {
         CString name;
         name.Format("graphics\\interface\\town_kaarg\\dervish\\d%04d.bmp", i);
         ResArchiveFile f;
-        if (!f.Open(name, 0, nullptr)) {
+        if (!f.Open(name, CFile::modeRead, nullptr)) {
             break;
         }
         f.Close();
@@ -1171,7 +1171,7 @@ void VisTownKaarg::LoadTownGfx() {
         CString name;
         name.Format("graphics\\interface\\town_kaarg\\guard\\g%04d.bmp", i);
         ResArchiveFile f;
-        if (!f.Open(name, 0, nullptr)) {
+        if (!f.Open(name, CFile::modeRead, nullptr)) {
             break;
         }
         f.Close();
@@ -1183,7 +1183,7 @@ void VisTownKaarg::LoadTownGfx() {
             CString name;
             name.Format("graphics\\interface\\town_kaarg\\girl1\\g%d%03d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, 0, nullptr)) {
+            if (!f.Open(name, CFile::modeRead, nullptr)) {
                 break;
             }
             f.Close();
@@ -1196,7 +1196,7 @@ void VisTownKaarg::LoadTownGfx() {
             CString name;
             name.Format("graphics\\interface\\town_kaarg\\girl2\\g%d%03d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, 0, nullptr)) {
+            if (!f.Open(name, CFile::modeRead, nullptr)) {
                 break;
             }
             f.Close();
@@ -1208,7 +1208,7 @@ void VisTownKaarg::LoadTownGfx() {
         CString name;
         name.Format("graphics\\interface\\town_kaarg\\maingates\\m%04d.bmp", i);
         ResArchiveFile f;
-        if (!f.Open(name, 0, nullptr)) {
+        if (!f.Open(name, CFile::modeRead, nullptr)) {
             break;
         }
         f.Close();
@@ -1833,7 +1833,7 @@ void VisTownDruid::LoadTownGfx() {
             CString name;
             name.Format("graphics\\interface\\town_druid\\man\\a%d%04d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, 0, nullptr)) {
+            if (!f.Open(name, CFile::modeRead, nullptr)) {
                 break;
             }
             f.Close();
@@ -1846,7 +1846,7 @@ void VisTownDruid::LoadTownGfx() {
             CString name;
             name.Format("graphics\\interface\\town_druid\\woman\\a%d%04d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, 0, nullptr)) {
+            if (!f.Open(name, CFile::modeRead, nullptr)) {
                 break;
             }
             f.Close();

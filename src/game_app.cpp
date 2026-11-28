@@ -284,7 +284,7 @@ void InitCpuAndDistTables() {
     memset(idbuf, 0, 80);
     {
         ResArchiveFile file;
-        file.Open("main\\id", 0, NULL);
+        file.Open("main\\id", CFile::modeRead, NULL);
         file.Read(idbuf, file.GetLength());
         file.Close();
     }
@@ -345,7 +345,7 @@ void LogMessage(CString message) {
 void ReadFileToString(const char* fname, CString* str) {
 
     ResArchiveFile f;
-    f.Open(fname, 0);
+    f.Open(fname, CFile::modeRead);
 
     uint32_t len = f.GetLength();
     char* buf = (char *)malloc(len + 1);
@@ -390,7 +390,7 @@ int32_t ParseConfig(const char* fname) {
     return ReadConfig(fname);
 #else
     CStdioFile file;
-    if (!file.Open(fname, 0, nullptr)) {
+    if (!file.Open(fname, CFile::modeRead, nullptr)) {
         return -1;
     }
 
@@ -974,7 +974,7 @@ BOOL GameApp::InitInstance() {
     ParseTunes();
 
     CFile ffame;
-    if (!ffame.Open("famehall.dat", 0)) {
+    if (!ffame.Open("famehall.dat", CFile::modeRead)) {
         mwnd->m_FameHall.SeedDefaultEntries();
     } else {
         if (!ffame.GetLength()) {

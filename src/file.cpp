@@ -36,12 +36,12 @@ int __cdecl CalcFileChecksum(CString filename) {
             }
         }
     }
-    if (!file.Open((const char*)open_path, 0, nullptr) &&
-        (open_path == filename || !file.Open((const char*)filename, 0, nullptr))) {
+    if (!file.Open((const char*)open_path, CFile::modeRead, nullptr) &&
+        (open_path == filename || !file.Open((const char*)filename, CFile::modeRead, nullptr))) {
         return checksum;
     }
 #else
-    if (!file.Open((const char*)filename, 0, nullptr)) {
+    if (!file.Open((const char*)filename, CFile::modeRead, nullptr)) {
         return checksum;
     }
 #endif
@@ -108,7 +108,7 @@ BOOL ResArchiveFile::Open(LPCTSTR lpszFileName, UINT nOpenFlags, CFileException*
     FatInfo* inf = Resources::ResFiles.GetFatInfo(fbuf);
     if (inf == nullptr) {
         if (pError) {
-            pError->m_cause = 2;
+            pError->m_cause = CFileException::fileNotFound;
         }
         return FALSE;
     }
@@ -123,7 +123,7 @@ BOOL ResArchiveFile::Open(LPCTSTR lpszFileName, UINT nOpenFlags, CFileException*
     m_hFile = this->file->m_hFile;
 
     if (pError) {
-        pError->m_cause = 0;
+        pError->m_cause = CFileException::none;
     }
 
     return TRUE;

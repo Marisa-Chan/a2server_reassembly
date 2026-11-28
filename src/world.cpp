@@ -208,7 +208,7 @@ void World::ConstructMembers() {
     std::memcpy(this->attack_decision_table, a54_init, sizeof(a54_init));
 
     ResArchiveFile file2;
-    file2.Open("World\\Data\\ai.reg", 0, nullptr);
+    file2.Open("World\\Data\\ai.reg", CFile::modeRead, nullptr);
 
     RegFile* reg = new RegFile();
     try {
