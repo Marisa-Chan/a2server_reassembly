@@ -20,11 +20,20 @@ namespace tangar_client {
 
 constexpr uint32_t PROTO_VER = 20;
 
-// Check remote /allods/version_id & /allods/version on api.allods2.eu, download
-// any updated resource files into data/, and self-restart if files changed.
-// Passes through cleanly when the update endpoint is unused or unreachable
-// (ported from a2mgr/network_protocol_ext.cpp NETPROTO_updater, client: 4949cd).
+#ifdef A2TANGAR_HAT
+// Remove displaced *.old / data/.update_old artifacts left over from a previous update.
+void CleanupOldUpdateFiles();
+
+// If data/ is missing (or an initial bootstrap was interrupted before populating data/),
+// download the game files from GitHub with a native Win32 progress window before InitInstance
+// loads resources. Returns false if cancelled or if the initial download failed.
+bool EnsureDataBootstrapped();
+
+// Check GitHub (igroglaz/a2) for updated allods2.exe and data/* files (plus
+// initial allods2.cfg if missing), download any changed blobs over HTTPS, and
+// self-restart if files changed. Passes through cleanly when GitHub is unreachable.
 bool RunAutoUpdater(MainWindow* wnd);
+#endif
 
 // Lazily compute SHA-1 digests of executable, resources, and first volume UUID
 // used by the v20 HAT authorization fingerprint (a2mgr/a2mgr.cpp:107-174).

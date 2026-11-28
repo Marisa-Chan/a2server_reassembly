@@ -53,6 +53,9 @@ extern bool z_logsdir;
 // menu, and their highlight (default true; off by itself without the medallion images).
 extern bool menu_medallions;
 
+// Automatically check and download client updates from GitHub before HAT login (default true).
+extern bool autoupdate;
+
 // Initialize Config::LogFile for the client ("logs\\allods2_DD-MM-YYYY[.pid].log"
 // when z_logsdir is enabled, else "allods2[.pid].log") and write startup header.
 void InitClientLogFile();

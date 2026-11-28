@@ -5966,8 +5966,14 @@ int32_t MainWindow::RunModalLoopServer() {
 int32_t MainWindow::RunModalLoopClient() {
     MSG msg;
 
+#if defined(A2CLIENT_PATCH) && defined(A2TANGAR_HAT)
+    if (tangar_cfg::autoupdate) {
+        if (!tangar_client::RunAutoUpdater(this)) {
+            return 0;
+        }
+    }
+#endif
 #ifdef A2CLIENT_PATCH
-    // We can run auto-update here, `tangar_client::RunAutoUpdater`.
     tangar_client::EnsureFileHashes();
 #endif
 

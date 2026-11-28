@@ -198,6 +198,13 @@ bool Resources::TryStaticAddResFile(const char* path) {
 // the loose-file overrides "data\patch\<file>" then "data\<file>" for files
 // outside the known archive prefixes (TestMap in the manager)
 static bool TangarTestMapPath(const char* file);
+
+struct SharedFile : public CFile {
+    SharedFile(HANDLE h, LPCTSTR path) : CFile(h) {
+        this->m_bCloseOnDelete = TRUE;
+        this->SetFilePath(path);
+    }
+};
 #endif
 
 // 4e646d (client: 4eb99d)
@@ -231,6 +238,47 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
         }
     }
 
+#ifdef A2CLIENT_PATCH
+    for (uint32_t i = 0; i < this->search_paths.GetSize(); i++) {
+        char dbuf[256];
+        strcpy(dbuf, this->search_paths[i]);
+
+        int ln = strlen(dbuf);
+        if (dbuf[ln - 1] != '\\' || dbuf[ln - 2] != ':') {
+            strcat(dbuf, "\\");
+        }
+
+        strcat(dbuf, buf);
+
+        // Open loose data/* files with FILE_SHARE_DELETE so in-use streaming
+        // assets (such as music tracks) can be displaced/updated while playing.
+        HANDLE hfile = ::CreateFileA(
+            dbuf,
+            GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            nullptr,
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
+            nullptr);
+        if (hfile == INVALID_HANDLE_VALUE) {
+            DWORD err = ::GetLastError();
+            int cause = CFileException::OsErrorToException(static_cast<LONG>(err));
+            if (cause != CFileException::fileNotFound && cause != CFileException::badPath) {
+                AfxThrowFileException(cause, static_cast<LONG>(err), dbuf);
+            }
+        } else {
+            CFile* cfile = new SharedFile(hfile, dbuf);
+            this->files.Add(cfile);
+            FatInfo* inf = new FatInfo();
+            inf->file = cfile;
+            inf->offset = 0;
+            inf->size = cfile->GetLength();
+            return inf;
+        }
+    }
+
+    return nullptr;
+#else
     CFile* cfile = new CFile();
     for (uint32_t i = 0; i < this->search_paths.GetSize(); i++) {
         char dbuf[256];
@@ -263,6 +311,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     }
 
     return nullptr;
+#endif
 }
 
 // 4e6763 (client: 4ebc93)

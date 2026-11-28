@@ -1,6 +1,9 @@
 #include "game_app.h"
 #ifdef A2CLIENT_PATCH
 #include "patch/client_config.h"
+#ifdef A2TANGAR_HAT
+#include "patch/hat_client.h"
+#endif
 #include "patch/locale.h"
 #endif
 
@@ -643,6 +646,17 @@ BOOL GameApp::InitInstance() {
         SetProcessDPIAware();
     }
     tangar_cfg::InitClientLogFile();
+#ifdef A2TANGAR_HAT
+    tangar_client::CleanupOldUpdateFiles();
+    bool had_cfg_before_bootstrap = (GetFileAttributesA("allods2.cfg") != INVALID_FILE_ATTRIBUTES);
+    if (tangar_cfg::autoupdate && !tangar_client::EnsureDataBootstrapped()) {
+        Config::ExitingCleanly = true;
+        return FALSE;
+    }
+    if (!had_cfg_before_bootstrap && GetFileAttributesA("allods2.cfg") != INVALID_FILE_ATTRIBUTES) {
+        tangar_cfg::ParseConfig();
+    }
+#endif
     tangar_locale::DecideLanguage();
     if (GetFileAttributesA("maps") == INVALID_FILE_ATTRIBUTES) {
         CreateDirectoryA("maps", nullptr);
