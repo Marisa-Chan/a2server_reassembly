@@ -32,6 +32,7 @@ extern const char* patch_txt;   // was patch\patch.txt
 extern const char* town;        // was main\text\town.txt
 extern const char* mission_fmt; // was main\text\mission%d.txt
 extern const char* quest;       // was main\text\quest.txt
+extern const char* signs;       // locale\<lang>\signs.txt
 extern const char* docs_fmt;    // was main\text\docs\%d.txt
 
 // Graphics overrides.

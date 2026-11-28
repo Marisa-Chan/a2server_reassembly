@@ -5,6 +5,7 @@
 #include "patch/hat_client.h"
 #endif
 #include "patch/locale.h"
+#include "patch/signs.h"
 #endif
 
 #include <cmath>
@@ -952,6 +953,7 @@ BOOL GameApp::InitInstance() {
     txt_cutpaths.LoadChunkFile(tangar_locale::cutpaths);
     txt_tunes.LoadChunkFile(tangar_locale::tunes);
     txt_patch.LoadChunkFile(tangar_locale::patch_txt);
+    tangar_signs::LoadSigns();
 #else
     ReadFileToString("main\\text\\help.txt", &g_HelpStr);
 
@@ -1180,6 +1182,9 @@ int GameApp::ExitInstance() {
 
     CloseHandle(g_AutoRunEvent);
 
+#ifdef A2CLIENT_PATCH
+    tangar_signs::FreeSigns();
+#endif
     txt_patch.Free();
     txt_tunes.Free();
     txt_cutpaths.Free();

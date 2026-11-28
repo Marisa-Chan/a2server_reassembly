@@ -941,9 +941,15 @@ void Unit::ProcessEffects() {
                 }
                 if (building->IsKindOf(&Pointer::classPointer)) { // Pointer
                     Pointer* ptr = static_cast<Pointer*>(building);
+#ifdef A2SERVER_PATCH
+                    if (ptr->script_instance_id >= 0) {
+                        g_World->DoScriptInstID(ptr->script_instance_id, this->pOwner);
+                    }
+#else
                     if (ptr->script_instance_id > 0) {
                         g_World->DoScriptInstID(ptr->script_instance_id);
                     }
+#endif
                     break;
                 }
                 if (building->typeId == Building::TYPE_HAT_PORTAL && g_CLlDriver.provider == PROVIDER_HAT_TCP) {

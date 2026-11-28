@@ -5,6 +5,7 @@
 #include "patch/hat_client.h"
 #include "patch/hotkeys.h"
 #include "patch/locale.h"
+#include "patch/signs.h"
 #endif
 #include <ctime>
 #include <cstdio>
@@ -3773,6 +3774,11 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             }
             this->vis_map_context->msglog.Add(txt_patch.GetLine(97), clr_log_sblack, 30000);
         } else if ((this->dialogsMask & DIALOG_MASK_POPUP) == 0) {
+#ifdef A2CLIENT_PATCH
+            if (this->sessionMode != SESSION_LOCAL_BATTLE && tangar_signs::ShowSignDialog(this, this->last_event_id)) {
+                break;
+            }
+#endif
             CString local_850;
             local_850.Format("event%d", this->last_event_id);
             ShowRoleKeyDialog(local_850);

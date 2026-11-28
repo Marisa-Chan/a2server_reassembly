@@ -2014,7 +2014,11 @@ void World::DoAutobuff(Unit* unit) {
 
 // Run trigger action.
 // 5b0e08 (client: 57ef78) - Run script by instance ID
+#ifdef A2SERVER_PATCH
+void World::DoScriptInstID(int32_t script_id, Player* actor) {
+#else
 void World::DoScriptInstID(int32_t script_id) {
+#endif
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->trigger_actions == nullptr || script_id < 0 || script_id >= this->trigger_actions->GetSize()) {
         return;
@@ -2070,7 +2074,11 @@ void World::DoScriptInstID(int32_t script_id) {
 
     switch (action.type) {
         case script_action_op::increment_mission_stage: this->ScriptOP_0x01(&action); break;
+#ifdef A2SERVER_PATCH
+        case script_action_op::send_game_event:         this->ScriptOP_0x02(&action, actor); break;
+#else
         case script_action_op::send_game_event:         this->ScriptOP_0x02(&action); break;
+#endif
         case script_action_op::set_variable:            this->ScriptOP_0x03(&action); break;
         case script_action_op::mission_complete:        this->ScriptOP_0x04(&action); break;
         case script_action_op::mission_fail:            this->ScriptOP_0x05(&action); break;
@@ -2126,9 +2134,15 @@ void World::ScriptOP_0x01(TriggerAction*) {
 }
 
 // 5b3b11 (client: 581c81) - Send message
+#ifdef A2SERVER_PATCH
+void World::ScriptOP_0x02(TriggerAction* action, Player* actor) {
+    g_NetStru1_main.SendGameEvent(actor, action->data[0], 0);
+}
+#else
 void World::ScriptOP_0x02(TriggerAction* action) {
     g_NetStru1_main.SendGameEvent(nullptr, action->data[0], 0);
 }
+#endif
 
 // 5b3b33 (client: 581ca3) - Set value to variable
 void World::ScriptOP_0x03(TriggerAction* action) {

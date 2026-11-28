@@ -172,6 +172,7 @@ set(A2CLIENT_PATCHES
   patch/scanrange_calc.cpp
   patch/screenshots.cpp
   patch/server_state.cpp
+  patch/signs.cpp
   patch/solo.cpp
   patch/stats_level.cpp
   patch/summon.cpp

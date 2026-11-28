@@ -28,6 +28,7 @@ const char* patch_txt = "patch\\patch.txt";
 const char* town = "main\\text\\town.txt";
 const char* mission_fmt = "main\\text\\mission%d.txt";
 const char* quest = "main\\text\\quest.txt";
+const char* signs = "main\\text\\signs.txt";
 const char* docs_fmt = "main\\text\\docs\\%d.txt";
 
 const char* gfx_chrgen_leftup = "main\\graphics\\chrgen\\leftup.bmp";
@@ -78,6 +79,7 @@ void DecideLanguage() {
     SET(town, "\\town.txt");
     SET(mission_fmt, "\\mission%d.txt");
     SET(quest, "\\quest.txt");
+    SET(signs, "\\signs.txt");
     SET(docs_fmt, "\\docs\\%d.txt");
 
     SET(gfx_chrgen_leftup, "\\graphics\\chrgen\\leftup.bmp");
