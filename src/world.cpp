@@ -31,7 +31,6 @@
 #include "patch/config_new.h"
 #include "patch/flags.h"
 #include "patch/player_settings.h"
-#include "patch/solo.h"
 #include "patch/tangar_log.h"
 #endif
 #if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
@@ -1328,12 +1327,7 @@ void World::ProcessVirtualCasters() {
 // 5a9961 (client: 577ad1)
 void World::OrderSwarmTo(Unit* unit, uint8_t x, uint8_t y) {
     this->BeginUnitOrder(unit);
-#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-    // solo_pickup_sack hook (5A9977)
-    SoloPickup(unit, y, x);
-#else
     unit->state = Unit::ORDER_PICKUP;
-#endif
     unit->eye2->command_to = ((uint16_t)y << 8) + x;
     unit->eye->target_reached = 0;
     unit->eye2->cast_action = 0;
@@ -1342,12 +1336,7 @@ void World::OrderSwarmTo(Unit* unit, uint8_t x, uint8_t y) {
 // 5a99c7 (client: 577b37)
 void World::OrderGatherLoot(Unit* unit) {
     this->BeginUnitOrder(unit);
-#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-    // solo_pick_all_sacks hook (5A99DD)
-    SoloPickupAll(unit);
-#else
     unit->state = Unit::ORDER_LOOT_NEARBY;
-#endif
     unit->eye->target_reached = 0;
     unit->eye2->cast_action = 0;
 }

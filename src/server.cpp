@@ -5256,7 +5256,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #endif
 
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-            // drop_gold hook (5060A4): prevent giga/pure players from dropping gold, and poison staple cell for regular players.
+            // drop_gold hook (5060A4): prevent giga/pure players from dropping gold.
             if (HandleDropGoldSolo(player)) {
                 break;
             }
@@ -5272,8 +5272,14 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             if (dx <= 2 && dy <= 2) {
                 TokenPos drop_pos(drop_x, drop_y, MapStuff_Instance);
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+                PoisonStapleCell(&drop_pos);
+#endif
                 this->srv_stru1->sack_list->DumpInventoryAt(&drop_pos, nullptr, amount, 1);
             } else {
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+                PoisonStapleCell(unit->position);
+#endif
                 this->srv_stru1->sack_list->DumpInventoryAt(unit->position, nullptr, amount, 1);
             }
 

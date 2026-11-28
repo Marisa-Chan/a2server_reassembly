@@ -37,6 +37,7 @@
 #include "patch/damage_filter.h"
 #include "patch/partial_drop.h"
 #include "patch/player_info.h"
+#include "patch/solo.h"
 #endif
 
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
@@ -789,6 +790,11 @@ void Unit::ProcessEffects() {
 
     case EXEC_PICKUP: { // Pick up sack.
             Sack* sack = MapStuff_Instance->GetSackAtPos(this->position);
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+            if (sack && !PrepareUnitSackPickup(this, sack)) {
+                sack = nullptr;
+            }
+#endif
             if (sack) {
                 g_Server->PrepareSackPickup(sack);
                 MapStuff_Instance->RemoveSack(sack);

@@ -1,7 +1,8 @@
 // Solo / Ironman / Pure / Giga character loot & drop restrictions, ported from
-// srvmgr/solo.cpp (remember_a2server @ 504A99, solo_pickup_sack @ 5A9977,
-// solo_pick_all_sacks @ 5A99DD, drop_item_under @ 505E9C, drop_item_to_another @ 505EBE,
-// choose_drop_item @ 50597C, drop_gold @ 5060A4, plus ClearStapleCells on map load).
+// srvmgr/solo.cpp (remember_a2server @ 504A99, drop_item_under @ 505E9C,
+// drop_item_to_another @ 505EBE, choose_drop_item @ 50597C, drop_gold @ 5060A4,
+// ClearStapleCells on map load), with pickup checks deferred to EXEC_PICKUP /
+// CollectSackCells instead of replacing orders at click time.
 
 #include "solo.h"
 
@@ -91,80 +92,6 @@ void CheckStaplesForReloggedCharacter(Unit* unit)
     }
 }
 
-// Giga-players are allowed to pick up only certain items.
-// This function is a pre-pickup --- it removes all forbidden items from the bag the unit is standing on.
-bool GigaPickup(Unit* unit)
-{
-    if (!IsGigaPlayer(unit)) {
-        return true;
-    }
-
-    if (EASY < Config::ServerID) {
-        if (!unit->position) {
-            return false;
-        }
-
-        bool allowed = false;
-
-        Sack* sack = FindSack(unit->position->YX.val);
-        if (!sack || !sack->inventory) {
-            return false;
-        }
-
-        for (POSITION pos = sack->inventory->items.GetHeadPosition(); pos != nullptr;) {
-            Item* item = sack->inventory->items.GetNext(pos);
-            if (GigaAllowedToPickup(item, Config::ServerID)) {
-                allowed = true;
-                break;
-            }
-        }
-
-        if (!allowed) {
-            // Don't do anything if we're not allowed to pick the bag up.
-            return false;
-        }
-
-        // Can pickup? Remove all forbidden items before the pickup.
-        Printf("[giga] character %s picks up bag at %d. It had %d items and %d money",
-               static_cast<const char*>(unit->name),
-               static_cast<int>(unit->position->YX.val),
-               static_cast<int>(sack->inventory->items.GetCount()),
-               static_cast<int>(sack->money));
-
-        int position = 0;
-        POSITION item_pos = sack->inventory->items.GetHeadPosition();
-        while (item_pos != nullptr) {
-            POSITION next_pos = item_pos;
-            Item* item = sack->inventory->items.GetNext(next_pos);
-
-            if (!GigaAllowedToPickup(item, Config::ServerID)) {
-                Printf("[giga] deleting item in sack at position %d: id=%d, amount=%d, price=%d, effects total=%d",
-                       position,
-                       static_cast<int>(item->item_id),
-                       static_cast<int>(item->count),
-                       static_cast<int>(item->worth),
-                       static_cast<int>(item->_effects.GetCount()));
-                Item* removed = sack->inventory->TakeItemAt(position, item->count);
-                delete removed;
-                item_pos = next_pos;
-            } else {
-                Printf("[giga] leaving item in sack at position %d: id=%d, amount=%d, price=%d, effects total=%d",
-                       position,
-                       static_cast<int>(item->item_id),
-                       static_cast<int>(item->count),
-                       static_cast<int>(item->worth),
-                       static_cast<int>(item->_effects.GetCount()));
-                item_pos = next_pos;
-                ++position;
-            }
-        }
-
-        sack->money = 0;
-    }
-
-    return true;
-}
-
 } // namespace
 
 // Characters with `@` as the first letter of the name are in the solo mode.
@@ -205,75 +132,99 @@ void ClearStapleCells()
     staple_char_names.clear();
 }
 
-// 5A9977
-void SoloPickup(Unit* unit, int y, int x)
+void ClearStapleCell(uint16_t pos_yx)
 {
-    if (!IsSoloPlayer(unit)) {
-        // Original logic for regular chars.
-        if (unit != nullptr) {
-            unit->state = Unit::ORDER_PICKUP;
-        }
-        return;
-    }
-
-    if (unit == nullptr || unit->position == nullptr) {
-        Printf("[solo_pickup]: nullptr unit");
-        return;
-    }
-
-    uint16_t yx = static_cast<uint16_t>((((y & 0xFF) << 8) | (x & 0xFF)) & 0xFFFF);
-
-    CheckStaplesForReloggedCharacter(unit);
-
-    auto staple_it = staple_cells.find(yx);
-    if (staple_it != staple_cells.end() && unit->pOwner != nullptr &&
-        static_cast<int>(staple_it->second) == static_cast<int>(static_cast<int16_t>(unit->pOwner->player_id))) {
-        // If the player is currently staying on the sack, let them pick it up. Otherwise let them only go to the sack.
-        // This is to prevent races with other players poisoning the cell.
-        if (unit->position->YX.val == yx) {
-            if (!GigaPickup(unit)) {
-                return;
-            }
-
-            unit->state = Unit::ORDER_PICKUP;
-        } else {
-            unit->state = Unit::ORDER_MOVE;
-        }
-    }
+    staple_cells.erase(pos_yx);
 }
 
-// 5A99DD
-void SoloPickupAll(Unit* unit)
+bool CanUnitPickUpSack(Unit* unit, const Sack* sack)
 {
-    if (!unit || !unit->position || !unit->pOwner) {
-        Printf("[solo_pickup_all] null unit");
-    }
-
     if (!IsSoloPlayer(unit)) {
-        // Original logic for regular chars.
-        if (unit != nullptr) {
-            unit->state = Unit::ORDER_LOOT_NEARBY;
-        }
-        return;
+        return true;
     }
 
-    if (!unit->position || !unit->pOwner) {
-        return;
+    if (unit == nullptr || unit->pOwner == nullptr || sack == nullptr || sack->position == nullptr) {
+        return false;
     }
 
     CheckStaplesForReloggedCharacter(unit);
 
-    // If the player stands on top of a stapled cell, let them pick up only that bag.
-    auto staple_it = staple_cells.find(unit->position->YX.val);
-    if (staple_it != staple_cells.end() &&
-        static_cast<int>(staple_it->second) == static_cast<int>(static_cast<int16_t>(unit->pOwner->player_id))) {
-        if (!GigaPickup(unit)) {
-            return;
+    uint16_t yx = sack->position->CompatGetYX();
+    auto staple_it = staple_cells.find(yx);
+    if (staple_it == staple_cells.end() ||
+        staple_it->second < 16 ||
+        static_cast<int32_t>(staple_it->second) != static_cast<int32_t>(static_cast<int16_t>(unit->pOwner->player_id))) {
+        return false;
+    }
+
+    if (IsGigaPlayer(unit) && EASY < Config::ServerID) {
+        if (sack->inventory == nullptr) {
+            return false;
         }
 
-        unit->state = Unit::ORDER_PICKUP;
-        unit->eye2->command_to = unit->position->YX.val;
+        bool allowed = false;
+        for (POSITION it = sack->inventory->items.GetHeadPosition(); it != nullptr;) {
+            const Item* item = sack->inventory->items.GetNext(it);
+            if (GigaAllowedToPickup(item, Config::ServerID)) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) {
+            return false;
+        }
     }
+
+    return true;
+}
+
+bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
+{
+    if (!CanUnitPickUpSack(unit, sack)) {
+        return false;
+    }
+
+    // Giga-players are allowed to pick up only certain items: strip forbidden items and gold right before pickup.
+    if (IsGigaPlayer(unit) && EASY < Config::ServerID) {
+        uint16_t yx = sack->position->CompatGetYX();
+        Printf("[giga] character %s picks up bag at %d. It had %d items and %d money",
+               static_cast<const char*>(unit->name),
+               static_cast<int>(yx),
+               static_cast<int>(sack->inventory->items.GetCount()),
+               static_cast<int>(sack->money));
+
+        int32_t position = 0;
+        POSITION it = sack->inventory->items.GetHeadPosition();
+        while (it != nullptr) {
+            POSITION next_it = it;
+            Item* item = sack->inventory->items.GetNext(next_it);
+
+            if (!GigaAllowedToPickup(item, Config::ServerID)) {
+                Printf("[giga] deleting item in sack at position %d: id=%d, amount=%d, price=%d, effects total=%d",
+                       position,
+                       static_cast<int>(item->item_id),
+                       static_cast<int>(item->count),
+                       static_cast<int>(item->worth),
+                       static_cast<int>(item->_effects.GetCount()));
+                Item* removed = sack->inventory->TakeItemAt(position, item->count);
+                delete removed;
+                it = next_it;
+            } else {
+                Printf("[giga] leaving item in sack at position %d: id=%d, amount=%d, price=%d, effects total=%d",
+                       position,
+                       static_cast<int>(item->item_id),
+                       static_cast<int>(item->count),
+                       static_cast<int>(item->worth),
+                       static_cast<int>(item->_effects.GetCount()));
+                it = next_it;
+                ++position;
+            }
+        }
+
+        sack->money = 0;
+    }
+
+    return true;
 }
 
 void PoisonStapleCell(const TokenPos* pos)
@@ -332,13 +283,10 @@ void StapleCellOnMobKill(Unit* killed_unit)
 
     // If there's no sack, staple the cell with the killer player. Even if the cell was previously stapled with other players.
     if (sack_exists_here) {
-        // There is a sack. Is it stapled?
+        // An existing sack on this cell is only safe if it was already stapled to this exact player.
         auto staple_it = staple_cells.find(position);
-        if (staple_it != staple_cells.end()) {
-            // Is it stapled by another player? Yes --- poison it.
-            if (staple_it->second != staple_with) {
-                staple_with = -1;
-            }
+        if (staple_it == staple_cells.end() || staple_it->second != staple_with) {
+            staple_with = -1;
         }
     }
 
@@ -380,8 +328,6 @@ bool HandleDropGoldSolo(Player* player)
             RefreshPlayerInventory(main_unit);
 
             return true;
-        } else {
-            PoisonStapleCell(main_unit->position);
         }
     }
 

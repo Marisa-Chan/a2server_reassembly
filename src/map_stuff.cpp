@@ -28,6 +28,7 @@
 #include "vis_net.h"
 #ifdef A2TANGAR_HAT
 #include "patch/flags.h"
+#include "patch/solo.h"
 #endif
 
 CString g_MissionText; //660f2c
@@ -1723,7 +1724,13 @@ void TerrainMap::CollectSackCells(Unit* unit, int32_t flag) {
     uint16_t yx = unit->position->CompatGetYX();
     uint8_t range = unit->scan_range >> 8;
     this->sack_cells.RemoveAll();
-    if (this->GetSackInCell(yx) != nullptr) {
+    Sack* sack_here = this->GetSackInCell(yx);
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+    if (sack_here != nullptr && !CanUnitPickUpSack(unit, sack_here)) {
+        sack_here = nullptr;
+    }
+#endif
+    if (sack_here != nullptr) {
         this->sack_cells.AddHead(yx);
         if (flag != 0) {
             return;
@@ -1759,7 +1766,13 @@ void TerrainMap::CollectSackCells(Unit* unit, int32_t flag) {
 
 // 594c4b (client: 5640fb) - check whether cell yx holds a sack and is passable for unit.
 int32_t TerrainMap::IsPassableSackCell(Unit* unit, uint16_t yx) {
-    if (this->GetSackInCell(yx) != nullptr && this->IsCellPassableDynamic(unit, yx) != 0) {
+    Sack* sack = this->GetSackInCell(yx);
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+    if (sack != nullptr && !CanUnitPickUpSack(unit, sack)) {
+        sack = nullptr;
+    }
+#endif
+    if (sack != nullptr && this->IsCellPassableDynamic(unit, yx) != 0) {
         return 1;
     }
     return 0;
@@ -1785,6 +1798,9 @@ int TerrainMap::AddUnitToMap(Unit* unit) {
 // 58e525 (client: 55d9d5) - Remove a sack token from the map
 void TerrainMap::RemoveSack(Sack* sack) {
     PosYX yx = sack->position->CompatGetYX();
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+    ClearStapleCell(yx.val);
+#endif
     if (this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
         this->scratch_cell_state.sack = nullptr;
         this->cell_states[yx.val] = this->scratch_cell_state;

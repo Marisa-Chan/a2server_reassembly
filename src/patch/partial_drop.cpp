@@ -163,9 +163,16 @@ void DropPartially(Unit* unit, Inventory* /*unused*/, int32_t money, int32_t mai
             CopyInventoryToMap(unit, bag, money, main_unit);
         }
     } else if (unit->inventory != nullptr) {
-        StapleCellOnMobKill(unit);
+        bool will_drop = unit->inventory->items.GetCount() > 0 || money != 0;
+        if (will_drop) {
+            StapleCellOnMobKill(unit);
+        }
 
         CopyInventoryToMap(unit, unit->inventory, money, main_unit);
         unit->inventory = new Inventory();
+
+        if (will_drop && unit->position != nullptr && FindSack(unit->position->YX.val) == nullptr) {
+            ClearStapleCell(unit->position->YX.val);
+        }
     }
 }
