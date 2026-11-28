@@ -482,6 +482,66 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
         this->CloseDialog();
         return 1;
     }
+#ifdef A2CLIENT_PATCH
+    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    if (this->dialog_active != 0 && main_wnd->sessionMode != SESSION_LOCAL_BATTLE && main_wnd->console_active == 0) {
+        if ((wparam >= '1' && wparam <= '9') || wparam == '0') {
+            int32_t slot = (wparam == '0') ? 9 : (int32_t)(wparam - '1');
+            int32_t idx = -1;
+
+            if (this->quest_map != nullptr && this->quest_map->GetQuestCount() != 0) {
+                POSITION it = this->quest_map->quests_map.GetStartPosition();
+                int32_t i = 0;
+                while (it != nullptr) {
+                    uint32_t key;
+                    Quest* quest;
+                    this->quest_map->quests_map.GetNextAssoc(it, key, quest);
+                    if (i == slot) {
+                        idx = quest->GetQuestId();
+                        break;
+                    }
+                    i++;
+                }
+            } else if (slot < this->rewards.GetSize()) {
+                idx = slot;
+            }
+
+            if (idx != -1) {
+                this->left_panel->SelectRosterEntry(idx);
+            }
+            return 1;
+        } else if (wparam == VK_SPACE) {
+            if (main_wnd->vis_map_context != nullptr && main_wnd->vis_map_context->my_main_unit != nullptr &&
+                main_wnd->vis_map_context->quest_map->OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, main_wnd->vis_map_context->my_main_unit->index, this->inn_id) != 0) {
+                this->quest_alt_close = (this->quest_alt_close == 0) ? 1 : 0;
+                CSound::Play(this->sounds[11]);
+                return 1;
+            }
+            if (this->quest_map != nullptr && this->quest_map->GetQuestCount() != 0) {
+                Quest* quest = nullptr;
+                if (this->quest_map->FindQuest(this->quest_id, &quest) != 0) {
+                    if (this->quest_selection == this->quest_id) {
+                        this->quest_selection = -1;
+                    } else {
+                        this->quest_selection = this->quest_id;
+                    }
+                    CSound::Play(this->sounds[11]);
+                }
+                return 1;
+            } else if (this->rewards.GetSize() != 0) {
+                if (this->quest_id >= 0 && this->quest_id < this->rewards.GetSize()) {
+                    if (this->quest_selection == this->quest_id) {
+                        this->quest_selection = -1;
+                    } else {
+                        this->quest_selection = this->quest_id;
+                    }
+                    CSound::Play(this->sounds[11]);
+                }
+                return 1;
+            }
+        }
+    }
+#endif
     return 0;
 }
 
