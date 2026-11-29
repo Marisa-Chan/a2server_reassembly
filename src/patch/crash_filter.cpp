@@ -28,8 +28,8 @@ namespace {
 volatile LONG g_in_crash_handler = 0;
 
 // Server only: dump directory prefix (<exe dir>\..\logs\) and server number
-char g_dump_prefix[MAX_PATH] = {};
-char g_server_tag[16] = "0";
+char g_serv_dump_prefix[MAX_PATH] = {};
+char g_serv_tag[16] = "0";
 bool g_serv_dump_loc_ready = false;
 
 void InitServDumpLoc() {
@@ -59,14 +59,14 @@ void InitServDumpLoc() {
     while (p > folder && p[-1] >= '0' && p[-1] <= '9') {
         --p;
     }
-    if (p != end && (end - p) < static_cast<ptrdiff_t>(sizeof(g_server_tag))) {
-        strcpy(g_server_tag, p);
+    if (p != end && (end - p) < static_cast<ptrdiff_t>(sizeof(g_serv_tag))) {
+        strcpy(g_serv_tag, p);
     }
 
     *slash = '\0';                          // exe_path = <parent of exe dir>
-    _snprintf(g_dump_prefix, sizeof(g_dump_prefix) - 2, "%s\\logs", exe_path);
-    CreateDirectoryA(g_dump_prefix, nullptr);   // fine if it already exists
-    strcat(g_dump_prefix, "\\");
+    _snprintf(g_serv_dump_prefix, sizeof(g_serv_dump_prefix) - 2, "%s\\logs", exe_path);
+    CreateDirectoryA(g_serv_dump_prefix, nullptr);   // fine if it already exists
+    strcat(g_serv_dump_prefix, "\\");
 }
 
 void WriteMinidump(EXCEPTION_POINTERS* info) {
@@ -76,7 +76,7 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
     char stem[MAX_PATH + 32] = {};
     if (g_IsServer != 0) {
         InitServDumpLoc();
-        _snprintf(stem, sizeof(stem) - 1, "%ssrvmgr%s_crash_", g_dump_prefix, g_server_tag);
+        _snprintf(stem, sizeof(stem) - 1, "%ssrvmgr%s_crash_", g_serv_dump_prefix, g_serv_tag);
     } else {
         strcpy(stem, "crash_");
     }
