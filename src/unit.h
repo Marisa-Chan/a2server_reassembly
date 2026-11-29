@@ -40,7 +40,7 @@ public:
     uint16_t hp_max = 0;
     int16_t hp_regen = 0; // signed: the binary reads the bonus with MOVSX (52bba6)
     uint16_t mp_max = 0;
-    uint16_t mp_regen = 0;
+    int16_t mp_regen = 0; // signed: the binary reads the bonus with MOVSX (52bcc5)
     uint16_t scan_range = 0;
     UnitToHit hit_values;
     Protections protections;
