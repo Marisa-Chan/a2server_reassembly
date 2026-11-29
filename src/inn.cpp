@@ -303,6 +303,7 @@ void Inn::InnCreateQuests(Player* player) {
                 if (unit_type::humanoid_last < u->typeId && u->typeId < unit_type::zombie && this->has_kill_all_monsters) {
                 } else if (unit_type::merc_troll < u->typeId && u->typeId < unit_type::monster_last && this->has_kill_all_monsters) {
                 } else if (unit_type::orc_shaman < u->typeId && u->typeId <= unit_type::necromancer && this->has_kill_all_undead) {
+                } else if (u->typeId < unit_type::monster_first && this->has_kill_all_humans) {
                 } else {
                     continue;
                 }
@@ -467,6 +468,7 @@ void Inn::InnCreateQuests(Player* player) {
                 if (unit_type::humanoid_last < u->typeId && u->typeId < unit_type::zombie && this->has_kill_all_monsters) {
                 } else if (unit_type::merc_troll < u->typeId && u->typeId < unit_type::monster_last && this->has_kill_all_monsters) {
                 } else if (unit_type::orc_shaman < u->typeId && u->typeId <= unit_type::necromancer && this->has_kill_all_undead) {
+                } else if (u->typeId < unit_type::monster_first && this->has_kill_all_humans) {
                 } else {
                     continue;
                 }
