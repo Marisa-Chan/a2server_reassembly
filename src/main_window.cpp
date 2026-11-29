@@ -2436,9 +2436,9 @@ void MainWindow::ServerTickPump() {
         }
     }
 
-    if (!t.IsEmpty()) {
-        this->list_box2.SelectString(0, t);
-    }
+    // Unconditional (484534): with nothing selected before the refill the empty string selects
+    // the first entry.
+    this->list_box2.SelectString(0, t);
 
     sel = this->list_box2.GetCurSel();
 
