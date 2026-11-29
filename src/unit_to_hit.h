@@ -9,7 +9,7 @@
 
 struct UnitToHit {
     int16_t attack;
-    std::array<uint16_t, 6> skill_levels;
+    std::array<int16_t, 6> skill_levels; // signed: every sign-sensitive read in the binary is MOVSX
     uint8_t hand_damage_min;
     uint8_t hand_damage_spread;
     uint8_t physical_damage_type;

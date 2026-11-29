@@ -2262,7 +2262,7 @@ int32_t Unit::HasEnchantment(uint8_t spell_id) {
 // 52f5bb (client: 51b54f) - clamped spell power for sphere: max(0, skill_levels[sphere] + mind - 30)
 uint8_t Unit::GetSpellPower(uint8_t sphere) {
     // Both operands are read signed (52f5cf / 52f5da MOVSX); -1 is the "no skill" value.
-    int32_t power = (int16_t)this->hit_values.skill_levels[sphere & 0xFF] + (int16_t)this->mind - 30;
+    int32_t power = this->hit_values.skill_levels[sphere & 0xFF] + (int16_t)this->mind - 30;
     if (power < 0) {
         power = 0;
     }
@@ -2721,7 +2721,7 @@ void Humanoid::RecalcStats() {
     }
 
     if (this->hit_values.physical_damage_type != 0 && this->hit_values.physical_damage_type < this->hit_values.skill_levels.size()) {
-        const uint16_t lvl = this->hit_values.skill_levels[this->hit_values.physical_damage_type];
+        const int16_t lvl = this->hit_values.skill_levels[this->hit_values.physical_damage_type];
         this->hit_values.attack = this->hit_values.attack + lvl * 3;
         this->hit_values.hand_damage_min = static_cast<uint8_t>(this->hit_values.hand_damage_min + (lvl / 5));
     }

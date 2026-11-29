@@ -138,7 +138,7 @@ int Spell::IsUnitSpell() {
 void Spell::SetPowerFromCaster(Unit* unit) {
     const SpellInfoData& info = this->spell_info->Values().GetData()[0];
     // Both operands are read signed (539433 / 53943e MOVSX).
-    int32_t power = (int16_t)unit->hit_values.skill_levels[info.sphere] + (int16_t)unit->mind - 30;
+    int32_t power = unit->hit_values.skill_levels[info.sphere] + (int16_t)unit->mind - 30;
     if (power < 0) {
         power = 0;
     }
@@ -439,7 +439,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
     // Phase 1: Power calculation.
     int32_t power;
     if (caster->some_item == nullptr) {
-        int32_t raw = caster->hit_values.skill_levels[sphere] + caster->mind - 30;
+        int32_t raw = caster->hit_values.skill_levels[sphere] + (int16_t)caster->mind - 30;
         if (raw < 0) {
             raw = 0;
         }
