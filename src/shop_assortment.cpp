@@ -40,6 +40,9 @@ static int32_t __cdecl CompareItemsForSort(const void* a, const void* b) {
         warrior_a = item_a->world_equip->Values()[0].suitable_for & equip_suitable::warrior;
     }
 
+    // Deliberate deviation from the binary: its else branch for item b (54c4cd) stores 0 into
+    // warrior_a instead of warrior_b and never initialises warrior_b, so every comparison whose
+    // b is not equipment orders by an uninitialised stack value. This is the intended comparator.
     int32_t warrior_b = 0;
     if (item_b->item_type == Item::WEAPON || item_b->item_type == Item::EQUIPMENT || item_b->item_type == ShopAssortment::ADD_SHIELD) {
         warrior_b = item_b->world_equip->Values()[0].suitable_for & equip_suitable::warrior;
