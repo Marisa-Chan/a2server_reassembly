@@ -139,7 +139,7 @@ public:
 
     Unit* GetScenarioScriptUnit(CMap<int32_t, int32_t, Unit*, Unit*>& umap, uint32_t idx); // 59d3c0 (client: 56c270)
     Unit* GetScenarioScriptHero(uint32_t idx); // 59d664 (client: 56c514)
-    Unit* GetScenarioScriptPCUnit(const char* name); // 59d4b8 (client: 56c368)
+    static Unit* GetScenarioScriptPCUnit(CString name); // 59d4b8 (client: 56c368) - cdecl in the binary, takes the name by value
     Group* GetScenarioScriptGroup(CMap<int32_t, int32_t, Group*, Group*>& gmap, uint32_t idx); // 59d808 (client: 56c6b8)
     Player* GetScenarioScriptPlayer(CMap<int32_t, int32_t, Player*, Player*>& gmap, uint32_t idx); // 59d77f (client: 56c62f)
 

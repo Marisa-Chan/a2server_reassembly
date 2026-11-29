@@ -1022,22 +1022,21 @@ void MapLoader::CreateUnits(MapAlm* alm) {
 }
 
 // 59d4b8 (client: 56c368)
-Unit* MapLoader::GetScenarioScriptPCUnit(const char* name) {
+Unit* MapLoader::GetScenarioScriptPCUnit(CString name) {
     if (g_Server->multiplayer == 0) {
-        CString pcname("PC_");
-        pcname += name;
+        name = "PC_" + name;
 
         Player* first_player = g_PlayersList->GetHead();
         for (POSITION pos = first_player->unit_list->unit_list.GetHeadPosition(); pos != nullptr;) {
             Unit* unit = first_player->unit_list->unit_list.GetNext(pos);
-            if (unit->monster_info->name.Find(pcname) == 0) {
+            if (unit->monster_info->name.Find(name) == 0) {
                 return unit;
             }
         }
 
         for (POSITION pos = g_ServerUnits->unit_list.GetHeadPosition(); pos != nullptr;) {
             Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
-            if (unit->monster_info->name.Find(pcname) == 0) {
+            if (unit->monster_info->name.Find(name) == 0) {
                 return unit;
             }
         }
@@ -1075,7 +1074,7 @@ Unit* MapLoader::GetScenarioScriptUnit(CMap<int32_t, int32_t, Unit*, Unit*>& uma
         result = this->GetScenarioScriptHero(idx - 10001);
     } else {
         static const char* PCUnitNames[] = { "Danath", "Reniesta", "Fergard", "Naira", "Treyrak", "Brian", "Glaen", "Woman" }; //63d5d8
-        result = this->GetScenarioScriptPCUnit(PCUnitNames[idx - 11001]);
+        result = MapLoader::GetScenarioScriptPCUnit(PCUnitNames[idx - 11001]);
     }
     if (!result) {
         CString msg;
