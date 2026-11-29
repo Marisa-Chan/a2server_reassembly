@@ -95,15 +95,15 @@ extern int32_t g_Shadows; //62f880
 extern int32_t g_Animation; //62f884
 extern int32_t g_Lightning; //62f888
 
-extern int32_t g_RBits;
-extern int32_t g_GBits;
-extern int32_t g_BBits;
-extern int32_t g_RBitShift;
-extern int32_t g_GBitShift;
-extern int32_t g_BBitShift;
-extern int32_t g_RBitMask;
-extern int32_t g_GBitMask;
-extern int32_t g_BBitMask;
+extern uint8_t g_RBits; //62f870
+extern uint8_t g_GBits; //62f874
+extern uint8_t g_BBits; //62f878
+extern uint8_t g_RBitShift; //62f868
+extern uint8_t g_GBitShift; //62f86c
+extern uint8_t g_BBitShift; //660f5c
+extern uint16_t g_RBitMask; //62f85c
+extern uint16_t g_GBitMask; //62f860
+extern uint16_t g_BBitMask; //62f864
 
 
 extern uint16_t* p_clrsh_Black; //62e584

@@ -169,15 +169,15 @@ int32_t g_Animation = 1; //62f884
 int32_t g_Lightning = 1; //62f888
 
 
-int32_t g_RBits = 5; //62f870
-int32_t g_GBits = 6; //62f874
-int32_t g_BBits = 5; //62f878
-int32_t g_RBitShift = 11; //62f868
-int32_t g_GBitShift = 5; //62f86c
-int32_t g_BBitShift = 0; //660f5c
-int32_t g_RBitMask = 0xf800; //62f85c
-int32_t g_GBitMask = 0x7e0; //62f860
-int32_t g_BBitMask = 0x1f; //62f864
+uint8_t g_RBits = 5; //62f870
+uint8_t g_GBits = 6; //62f874
+uint8_t g_BBits = 5; //62f878
+uint8_t g_RBitShift = 11; //62f868
+uint8_t g_GBitShift = 5; //62f86c
+uint8_t g_BBitShift = 0; //660f5c
+uint16_t g_RBitMask = 0xf800; //62f85c
+uint16_t g_GBitMask = 0x7e0; //62f860
+uint16_t g_BBitMask = 0x1f; //62f864
 
 
 uint16_t clrsh_Black[16]; //65f558
@@ -4284,17 +4284,18 @@ uint32_t InitPixelColors() {
     pfmt.dwSize = sizeof(DDPIXELFORMAT);
     g_ddsurface->GetPixelFormat(&pfmt);
 
-    g_RBitMask = pfmt.dwRBitMask;
-    g_GBitMask = pfmt.dwGBitMask;
-    g_BBitMask = pfmt.dwBBitMask;
+    // The binary keeps the masks as words and the bit counts / shifts as bytes.
+    g_RBitMask = (uint16_t)pfmt.dwRBitMask;
+    g_GBitMask = (uint16_t)pfmt.dwGBitMask;
+    g_BBitMask = (uint16_t)pfmt.dwBBitMask;
 
     if (pfmt.dwRBitMask != 0) {
-        g_RBitShift = BitmaskLowBound(g_RBitMask);
-        g_GBitShift = BitmaskLowBound(g_GBitMask);
-        g_BBitShift = BitmaskLowBound(g_BBitMask);
-        g_RBits = BitmaskHighBound(g_RBitMask) - g_RBitShift + 1;
-        g_GBits = BitmaskHighBound(g_GBitMask) - g_GBitShift + 1;
-        g_BBits = BitmaskHighBound(g_BBitMask) - g_BBitShift + 1;
+        g_RBitShift = (uint8_t)BitmaskLowBound(g_RBitMask);
+        g_GBitShift = (uint8_t)BitmaskLowBound(g_GBitMask);
+        g_BBitShift = (uint8_t)BitmaskLowBound(g_BBitMask);
+        g_RBits = (uint8_t)(BitmaskHighBound(g_RBitMask) - g_RBitShift + 1);
+        g_GBits = (uint8_t)(BitmaskHighBound(g_GBitMask) - g_GBitShift + 1);
+        g_BBits = (uint8_t)(BitmaskHighBound(g_BBitMask) - g_BBitShift + 1);
 
         FreeBrightnessLookup();
         CalculateBrightness();
