@@ -31,10 +31,10 @@ class Weapon;
 // Sum of extra properties from equipment.
 struct EquipmentExtra {
 public:
-    uint8_t body = 0;
-    uint8_t reaction = 0;
-    uint8_t mind = 0;
-    uint8_t spirit = 0;
+    int8_t body = 0;     // the four bonuses are read signed (MOVSX byte) in the binary
+    int8_t reaction = 0;
+    int8_t mind = 0;
+    int8_t spirit = 0;
     int16_t speed = 0;
     uint16_t carrying_body_100g = 0;
     uint16_t hp_max = 0;
