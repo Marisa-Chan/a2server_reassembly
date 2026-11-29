@@ -1173,8 +1173,9 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
 
     // Build a list of affordable defensive buff spells excluding heal/shield.
     CList<Spell*> buffs;
+    Spell* spell = nullptr;
     for (int32_t spell_id = 1; spell_id < spell::max_spell_id; spell_id++) {
-        Spell* spell = unit->spell_book->GetSpell(spell_id);
+        spell = unit->spell_book->GetSpell(spell_id);
         if (spell != nullptr && spell->mana_cost <= unit->mp && spell->is_defensive) {
             if (spell->spell_id != spell::heal && spell->spell_id != spell::shield) {
                 buffs.AddTail(spell);
@@ -1185,6 +1186,16 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
     int32_t index = this->RandomScaled(buffs.GetCount());
     POSITION buff_pos = buffs.FindIndex(index);
     Spell* buff = (buff_pos != nullptr) ? buffs.GetAt(buff_pos) : nullptr;
+#ifdef A2SERVER_PATCH
+    // A2SERVER_PATCH deviation: an empty list casts nothing.
+#else
+    // Retail: the binary's pick walks the list with the same Spell* variable the build loop used
+    // (5b6afe -> 5b6ba2), so with an empty list it still holds the last GetSpell(28) result and
+    // that spell is cast unless the target already carries it.
+    if (buff == nullptr) {
+        buff = spell;
+    }
+#endif
     if (buff == nullptr || (target->enchantments & (1 << buff->spell_id)) != 0) {
         return 0;
     }
