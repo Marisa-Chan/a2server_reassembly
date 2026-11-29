@@ -25,8 +25,22 @@ UnitToHit::UnitToHit(const UnitToHit&) = default;
 
 UnitToHit::UnitToHit(UnitToHit&&) = default;
 
-// 533e02 (client: 51f607)
-UnitToHit& UnitToHit::operator=(const UnitToHit&) = default;
+// 533e02 (client: 51f607) - copies everything except physical_damage_type (and the padding):
+// the destination keeps its own damage type.
+UnitToHit& UnitToHit::operator=(const UnitToHit& b) {
+    for (int32_t i = 0; i < this->skill_levels.size(); i++) {
+        this->skill_levels[i] = b.skill_levels[i];
+    }
+    this->attack = b.attack;
+    this->hand_damage_min = b.hand_damage_min;
+    this->hand_damage_spread = b.hand_damage_spread;
+    this->some_damage_min = b.some_damage_min;
+    this->some_damage_spread = b.some_damage_spread;
+    this->some_damage2_min = b.some_damage2_min;
+    this->some_damage2_spread = b.some_damage2_spread;
+    this->spell_id = b.spell_id;
+    return *this;
+}
 
 // 533d2c (client: 51f531)
 UnitToHit& UnitToHit::operator+=(const UnitToHit &b) {

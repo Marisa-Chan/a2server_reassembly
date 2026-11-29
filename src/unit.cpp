@@ -75,7 +75,10 @@ void EquipmentExtra::SetToUnit(Unit *unit) {
     unit->hp_max = this->hp_max;
     unit->mp_max = this->mp_max;
     unit->scan_range = this->scan_range;
+    // 52ea83 copies the whole UnitToHit (copy constructor); operator= alone leaves
+    // physical_damage_type alone.
     unit->hit_values = this->hit_values;
+    unit->hit_values.physical_damage_type = this->hit_values.physical_damage_type;
     unit->protections = this->protections;
 }
 

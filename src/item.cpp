@@ -1171,7 +1171,10 @@ void Weapon::LoadInfo() {
 // 5511ee (client: 532cfa) - copy constructor
 Weapon::Weapon(const Weapon* src) : Item(src) {
     this->range = src->range;
+    // The binary memcpy()s hit_values and protections whole (0x2e bytes), while operator=
+    // leaves physical_damage_type alone.
     this->hit_values = src->hit_values;
+    this->hit_values.physical_damage_type = src->hit_values.physical_damage_type;
     this->protections = src->protections;
     if (src->imbued_spell != nullptr) {
         this->imbued_spell = new Spell(src->imbued_spell->spell_id);
