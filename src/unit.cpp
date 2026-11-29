@@ -2259,7 +2259,8 @@ int32_t Unit::HasEnchantment(uint8_t spell_id) {
 
 // 52f5bb (client: 51b54f) - clamped spell power for sphere: max(0, skill_levels[sphere] + mind - 30)
 uint8_t Unit::GetSpellPower(uint8_t sphere) {
-    int32_t power = this->hit_values.skill_levels[sphere & 0xFF] + this->mind - 30;
+    // Both operands are read signed (52f5cf / 52f5da MOVSX); -1 is the "no skill" value.
+    int32_t power = (int16_t)this->hit_values.skill_levels[sphere & 0xFF] + (int16_t)this->mind - 30;
     if (power < 0) {
         power = 0;
     }
