@@ -3904,6 +3904,8 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
         sock->manager->ReceiveData(buf);
         sock->next_in_pktid++;
         if (!sock->list_0x30.IsEmpty()) {
+            // After a delivery the scan restarts at the head (524f82-524fb0) and only a full
+            // pass without a match ends it, so every consecutive queued packet is delivered.
             for (POSITION pos = sock->list_0x30.GetHeadPosition(); pos != nullptr;) {
                 POSITION curpos = pos;
                 buf = sock->list_0x30.GetNext(pos);
@@ -3912,7 +3914,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
                     sock->next_in_pktid++;
 
                     sock->list_0x30.RemoveAt(curpos);
-                    return;
+                    pos = sock->list_0x30.IsEmpty() ? nullptr : sock->list_0x30.GetHeadPosition();
                 }
             }
         }
