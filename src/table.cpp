@@ -1300,16 +1300,12 @@ int GameDataRes::ParseDataBin(const CString& path) {
             return 1;
         }
 #else
+        // Retail: only World.res exists as a fallback (50d545).
         try {
-            Resources::StaticAddResFile("World_srv.res");
+            Resources::StaticAddResFile("World.res");
         } catch (CFileException* e) {
             e->Delete();
-            try {
-                Resources::StaticAddResFile("World.res");
-            } catch (CFileException* e2) {
-                e2->Delete();
-                return 1;
-            }
+            return 1;
         }
 #endif
 
