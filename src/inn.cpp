@@ -132,9 +132,9 @@ void Inn::InnCreateQuests(Player* player) {
     int def_max = max_skill * 3 + 75;
 #endif
 
-    // ---- Map width and distance thresholds ----
-    uint8_t map_width = MapStuff_Instance->map_width;
-    uint8_t dist_threshold  = (map_width - 16 < 128) ? 64 : map_width / 2;
+    // ---- Map width and distance thresholds (kept as 32-bit values, 562479-56249f) ----
+    int32_t map_width = MapStuff_Instance->map_width;
+    int32_t dist_threshold  = (map_width - 16 < 128) ? 64 : map_width / 2;
     uint8_t dist_threshold2 = 64;
 
     BuildingsList* building_list = g_Server->srv_stru1->building_list;
