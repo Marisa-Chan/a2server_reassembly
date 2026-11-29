@@ -65,7 +65,7 @@ extern SessionError g_GameStatusCode; //660f8c
 
 
 
-void SaveSettings(); // 441b1e (client: 4440ed)
+int32_t SaveSettings(); // 441b1e (client: 4440ed) - returns 1
 
 enum SessionMode : int32_t {
     SESSION_SINGLEPLAYER = 0, // no network session (also the reset value on teardown)
@@ -209,6 +209,7 @@ struct SaveFileInfo {
     char title[256];
     char filename[256];
 
+    // 43fa24 (client: 441e88)
     SaveFileInfo() {
         this->title[0] = 0;
         this->filename[0] = 0;
@@ -269,7 +270,7 @@ public:
 
 
     void RefreshCharacterRosterFiles(int val); // 49265a (client: 496eb6)
-    void InitializeNewCharacterSession(int tp, const char* name); // 493ab6 (client: 498483)
+    void InitializeNewCharacterSession(int tp, const char* name); // 493ab6 (client: 498483) - the binary takes a third, never read argument (both callers pass 0)
     void SetNameAndColor(char* name); // 49381c (client: 498167)
     void SaveShortcuts(); // 4948b2 (client: 4993e7)
 public:
@@ -462,7 +463,7 @@ public: // VTable at 0060c1a8.
 
     void CreateUI(); // 484ab0 (client: 48874a)
     void LoadData(); // 483d64 (client: 487a00)
-    void LoadSettings(); // 441a03 (client: 443fd2)
+    int32_t LoadSettings(); // 441a03 (client: 443fd2) - returns 1 when loaded, 0 when the key could not be opened
 
     void RemoteGameIdle(); // 48acac (client: 48eb54)
     void SingleGameTimedIdle(); // 48a543 (client: 48e7d0)

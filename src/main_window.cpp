@@ -1871,7 +1871,7 @@ static const char* VIRTUALSTORE_SETTINGS_KEY =
 #endif
 
 // 441a03 (client: 443fd2)
-void MainWindow::LoadSettings() {
+int32_t MainWindow::LoadSettings() {
     g_settings.Init();
     this->last_protocol = 0;
     this->com_settings.Reset();
@@ -1880,12 +1880,12 @@ void MainWindow::LoadSettings() {
 #ifdef A2CLIENT_PATCH
     if (RegOpenKeyExA(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, 0, KEY_READ, &regkey) != 0) {
         if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_READ, &regkey) != 0) {
-            return;
+            return 0;
         }
     }
 #else
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_READ, &regkey) != 0) {
-        return;
+        return 0;
     }
 #endif
 
@@ -1915,11 +1915,12 @@ void MainWindow::LoadSettings() {
     }
 
     RegCloseKey(regkey);
+    return 1;
 }
 
 
 // 441b1e (client: 4440ed)
-void SaveSettings() {
+int32_t SaveSettings() {
     HKEY regkey;
 #ifdef A2CLIENT_PATCH
     // A2CLIENT_PATCH deviation: write where a virtualized retail build would
@@ -1927,7 +1928,7 @@ void SaveSettings() {
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_WRITE, &regkey) != 0) {
         if (RegCreateKeyExA(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, 0, nullptr, REG_OPTION_NON_VOLATILE,
                             KEY_WRITE, nullptr, &regkey, nullptr) != 0) {
-            return;
+            return 0;
         }
     }
 #else
@@ -1951,6 +1952,7 @@ void SaveSettings() {
 
     RegSetValueExA(regkey, "Using VxD", 0, REG_DWORD, (const BYTE*)&g_using_vxd, 4);
     RegCloseKey(regkey);
+    return 1;
 }
 
 
