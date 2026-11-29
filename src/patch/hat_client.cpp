@@ -1719,6 +1719,7 @@ struct WinInetSession {
 struct HttpTextResult {
     bool net_ok = false;
     DWORD status = 0;
+    DWORD win32_err = 0;
     std::string body;
 };
 
@@ -1726,6 +1727,7 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
     HttpTextResult res;
     HINTERNET conn = net->GetApiConn();
     if (conn == nullptr) {
+        res.win32_err = GetLastError();
         return res;
     }
 
@@ -1738,6 +1740,7 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
 
     HINTERNET req = HttpOpenRequestA(conn, "GET", path, nullptr, nullptr, nullptr, flags, 0);
     if (req == nullptr) {
+        res.win32_err = GetLastError();
         return res;
     }
 
@@ -1752,6 +1755,7 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
     }
 
     if (!HttpSendRequestA(req, headers.c_str(), static_cast<DWORD>(headers.size()), nullptr, 0)) {
+        res.win32_err = GetLastError();
         InternetCloseHandle(req);
         return res;
     }
@@ -1759,6 +1763,7 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
     DWORD status = 0;
     DWORD status_len = sizeof(status);
     if (!HttpQueryInfoA(req, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &status, &status_len, nullptr)) {
+        res.win32_err = GetLastError();
         InternetCloseHandle(req);
         return res;
     }
@@ -1768,6 +1773,7 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
     while (!g_updater_abort.load()) {
         DWORD got = 0;
         if (!InternetReadFile(req, buf, sizeof(buf), &got)) {
+            res.win32_err = GetLastError();
             InternetCloseHandle(req);
             res.body.clear();
             return res;
@@ -2078,6 +2084,8 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         return static_cast<DWORD>(pass_through_rc);
     }
 
+    uint32_t check_start_ms = GetTickCount();
+
     UpdateCache cache;
     LoadUpdateCache(&cache);
 
@@ -2093,13 +2101,21 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             || !GetFileStat(exe_path, &cur_exe_size, &cur_exe_mtime)
             || cur_exe_size != exe_it->second.size
             || cur_exe_mtime != exe_it->second.mtime) {
+            log_format("[autoupdate] Local executable differs from cached stat, disabling short-circuit\n");
             can_short_circuit = false;
         }
     }
 
+    log_format(
+        "[autoupdate] Checking for version (mode=%s, local_version=%s, cached_files=%zu, short_circuit=%d)\n",
+        bootstrap_mode ? "bootstrap" : "hat",
+        cache.commit_sha.empty() ? "<none>" : cache.commit_sha.c_str(),
+        cache.files.size(),
+        can_short_circuit ? 1 : 0);
+
     WinInetSession net;
     if (!net.Init()) {
-        netlog::logf("UPD", "WinINet init failed, skipping auto-update");
+        log_format("[autoupdate] WinINet init failed (err=%lu), skipping\n", static_cast<unsigned long>(GetLastError()));
         params->result = pass_through_rc;
         return static_cast<DWORD>(pass_through_rc);
     }
@@ -2111,12 +2127,15 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         can_short_circuit ? cache.commit_sha.c_str() : nullptr);
 
     if (g_updater_abort.load()) {
+        log_format("[autoupdate] Aborted during version check\n");
         params->result = 0;
         return 0;
     }
 
     if (!commit_res.net_ok) {
-        netlog::logf("UPD", "GitHub unreachable on commits check");
+        log_format(
+            "[autoupdate] GitHub unreachable on version check (err=%lu), skipping\n",
+            static_cast<unsigned long>(commit_res.win32_err));
         params->result = pass_through_rc;
         return static_cast<DWORD>(pass_through_rc);
     }
@@ -2125,46 +2144,60 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         if (IsExistingDirectory(kUpdaterStageDir)) {
             RemoveDirectoryRecursive(kUpdaterStageDir);
         }
-        netlog::logf("UPD", "up-to-date (304 Not Modified, commit=%.8s)", cache.commit_sha.c_str());
+        uint32_t elapsed_ms = GetTickCount() - check_start_ms;
+        log_format(
+            "[autoupdate] Got 304 Not Modified, local version %s is up to date (%u ms)\n",
+            cache.commit_sha.c_str(),
+            elapsed_ms);
         params->result = 1;
         return 1;
     }
 
     if (commit_res.status != 200) {
-        netlog::logf("UPD", "GitHub commits check HTTP %lu", static_cast<unsigned long>(commit_res.status));
+        log_format(
+            "[autoupdate] Version check returned HTTP %lu, skipping\n",
+            static_cast<unsigned long>(commit_res.status));
         params->result = pass_through_rc;
         return static_cast<DWORD>(pass_through_rc);
     }
 
     std::string remote_commit_sha;
     if (!ParseCommitShaResponse(commit_res.body, &remote_commit_sha)) {
-        netlog::logf("UPD", "Failed to parse commit SHA JSON");
+        log_format("[autoupdate] Failed to parse commit SHA JSON (%zu bytes), skipping\n", commit_res.body.size());
         params->result = pass_through_rc;
         return static_cast<DWORD>(pass_through_rc);
     }
+
+    log_format(
+        "[autoupdate] Got version %s, local version %s\n",
+        remote_commit_sha.c_str(),
+        cache.commit_sha.empty() ? "<none>" : cache.commit_sha.c_str());
 
     if (can_short_circuit && remote_commit_sha == cache.commit_sha) {
         if (IsExistingDirectory(kUpdaterStageDir)) {
             RemoveDirectoryRecursive(kUpdaterStageDir);
         }
-        netlog::logf("UPD", "up-to-date (commit=%.8s)", remote_commit_sha.c_str());
+        uint32_t elapsed_ms = GetTickCount() - check_start_ms;
+        log_format("[autoupdate] Up to date at %s (%u ms)\n", remote_commit_sha.c_str(), elapsed_ms);
         params->result = 1;
         return 1;
     }
 
+    log_format("[autoupdate] Fetching file tree for %s\n", remote_commit_sha.c_str());
     std::string tree_url = std::string("/repos/") + kGitHubOwnerRepo + "/git/trees/"
                          + remote_commit_sha + "?recursive=1";
     HttpTextResult tree_res = FetchGitHubApi(&net, tree_url.c_str(), nullptr);
     if (g_updater_abort.load()) {
+        log_format("[autoupdate] Aborted during tree fetch\n");
         params->result = 0;
         return 0;
     }
     if (!tree_res.net_ok || tree_res.status != 200) {
-        netlog::logf(
-            "UPD",
-            "GitHub tree fetch failed (ok=%d status=%lu)",
+        log_format(
+            "[autoupdate] Tree fetch failed (net_ok=%d, status=%lu, err=%lu), skipping\n",
             tree_res.net_ok ? 1 : 0,
-            static_cast<unsigned long>(tree_res.status));
+            static_cast<unsigned long>(tree_res.status),
+            static_cast<unsigned long>(tree_res.win32_err));
         params->result = pass_through_rc;
         return static_cast<DWORD>(pass_through_rc);
     }
@@ -2172,12 +2205,12 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     std::vector<RemoteTreeEntry> remote_entries;
     bool tree_truncated = false;
     if (!ParseGitTreeResponse(tree_res.body, &remote_entries, &tree_truncated) || remote_entries.empty()) {
-        netlog::logf("UPD", "Failed to parse GitHub tree JSON");
+        log_format("[autoupdate] Failed to parse tree JSON (%zu bytes), skipping\n", tree_res.body.size());
         params->result = pass_through_rc;
         return static_cast<DWORD>(pass_through_rc);
     }
     if (tree_truncated) {
-        log_format("Auto-update warning: GitHub tree response reported truncated=true\n");
+        log_format("[autoupdate] Warning: GitHub tree response reported truncated=true\n");
     }
 
     UpdateCache next_cache;
@@ -2262,16 +2295,32 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         if (IsExistingDirectory(kUpdaterStageDir)) {
             RemoveDirectoryRecursive(kUpdaterStageDir);
         }
-        netlog::logf("UPD", "all %zu files match commit %.8s", remote_entries.size(), remote_commit_sha.c_str());
+        uint32_t elapsed_ms = GetTickCount() - check_start_ms;
+        log_format(
+            "[autoupdate] Verified %zu managed files: all match %s (%u ms)\n",
+            remote_entries.size(),
+            remote_commit_sha.c_str(),
+            elapsed_ms);
         params->result = 1;
         return 1;
     }
 
     log_format(
-        "Auto-update: commit %.8s -> staging %zu file(s), removing %zu file(s)\n",
+        "[autoupdate] Diff against %s: %zu to download, %zu to delete (out of %zu managed files)\n",
         remote_commit_sha.c_str(),
         files_to_download.size(),
-        files_to_delete.size());
+        files_to_delete.size(),
+        remote_entries.size());
+    size_t preview_count = files_to_download.size() < 15 ? files_to_download.size() : 15;
+    for (size_t i = 0; i < preview_count; i++) {
+        log_format("[autoupdate]   queued download: %s\n", files_to_download[i].path.c_str());
+    }
+    if (files_to_download.size() > preview_count) {
+        log_format("[autoupdate]   ... and %zu more file(s)\n", files_to_download.size() - preview_count);
+    }
+    for (size_t i = 0; i < files_to_delete.size() && i < 15; i++) {
+        log_format("[autoupdate]   queued delete: %s\n", files_to_delete[i].c_str());
+    }
 
     // Stage all downloads into data/.update_stage/ before touching any live game files.
     if (!files_to_download.empty()) {
@@ -2354,11 +2403,16 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             if (!bootstrap_mode
                 && pool_ctx.failure_outcome == StageOutcome::UnreachableOrHttpErr
                 && pool_ctx.net_downloaded_files.load() == 0) {
-                log_format("Auto-update: raw.githubusercontent.com unreachable, skipping update\n");
+                log_format("[autoupdate] raw.githubusercontent.com unreachable, skipping update\n");
                 params->result = 1;
                 return 1;
             }
-            log_format("Auto-update: staging failed (staged progress kept in %s for resume)\n", kUpdaterStageDir);
+            log_format(
+                "[autoupdate] Staging failed (outcome=%d, downloaded=%zu/%zu; staged progress kept in %s)\n",
+                static_cast<int>(pool_ctx.failure_outcome),
+                pool_ctx.net_downloaded_files.load(),
+                files_to_download.size(),
+                kUpdaterStageDir);
             params->result = 0;
             return 0;
         }
@@ -2384,7 +2438,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         std::string dst_path = (item.path == "allods2.exe") ? std::string(exe_path) : item.path;
 
         if (!InstallStagedFile(stage_path, dst_path)) {
-            log_format("Auto-update: failed to install staged file %s\n", dst_path.c_str());
+            log_format("[autoupdate] Failed to install staged file %s\n", dst_path.c_str());
             for (const auto& old_kv : cache.files) {
                 if (next_cache.files.find(old_kv.first) == next_cache.files.end()) {
                     next_cache.files[old_kv.first] = old_kv.second;
@@ -2427,10 +2481,11 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     bool need_restart = bootstrap_mode ? exe_updated : any_file_modified;
 
     if (need_restart) {
-        log_format("Auto-update: commit %.8s applied, restarting client\n", remote_commit_sha.c_str());
+        log_format("[autoupdate] Applied version %s, restarting client\n", remote_commit_sha.c_str());
         SpawnRestartAndExit(exe_path);
     }
 
+    log_format("[autoupdate] Applied version %s, continuing startup\n", remote_commit_sha.c_str());
     params->result = 1;
     return 1;
 }
@@ -2571,10 +2626,11 @@ void CleanupOldUpdateFiles() {
 
 bool EnsureDataBootstrapped() {
     if (IsDataBootstrapped()) {
+        log_format("[autoupdate] Startup check: data/ directory present, skipping bootstrap\n");
         return true;
     }
 
-    log_format("Auto-update: data/ directory missing, running initial bootstrap download\n");
+    log_format("[autoupdate] Startup check: data/ directory missing, running initial bootstrap download\n");
 
     {
         std::lock_guard<std::mutex> lock(g_updater_mutex);

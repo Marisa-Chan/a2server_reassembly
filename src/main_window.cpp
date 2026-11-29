@@ -36,11 +36,11 @@
 
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/config_new.h"
+#include "patch/tangar_log.h"
 #endif
 #ifdef A2SERVER_PATCH
 #include "patch/build_version.h"
 #include "patch/kick_char.h"
-#include "patch/tangar_log.h"
 #endif
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
 #include "patch/map_rotation.h"
@@ -6191,6 +6191,8 @@ int32_t MainWindow::RunModalLoopClient() {
         if (!tangar_client::RunAutoUpdater(this)) {
             return 0;
         }
+    } else {
+        log_format("[autoupdate] Skipped on HAT connect (autoupdate = false in config)\n");
     }
 #endif
 #ifdef A2CLIENT_PATCH
