@@ -3576,8 +3576,10 @@ void World::AiRoamBrain(Group* group) {
 
     if (max_distance < 10 || group->group_sub->order_age > 50) {
         bool retry = true;
-        uint8_t new_x = 0;
-        uint8_t new_y = 0;
+        // 32-bit candidates: the bounds test runs on the untruncated sums (5aeeb0-5aef07) and
+        // only the store keeps the low bytes (5aef18-5aef24).
+        int32_t new_x = 0;
+        int32_t new_y = 0;
         while (retry) {
             int32_t idx = this->RandomRange(0, 7);
             int32_t dx = this->map_stuff->neighbor_dx[idx] * 20;
@@ -3586,7 +3588,7 @@ void World::AiRoamBrain(Group* group) {
             new_y = (group->group_sub->order_pos >> 8) + dy;
             retry = (new_x < this->map_stuff->map_min_x || new_x > this->map_stuff->map_max_x || new_y < this->map_stuff->map_min_y || new_y > this->map_stuff->map_max_y);
         }
-        group->group_sub->order_pos = PosYX{new_x, new_y}.val;
+        group->group_sub->order_pos = (uint16_t)((new_y << 8) + new_x);
         group->group_sub->order_age = 0;
     }
 
