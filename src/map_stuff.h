@@ -260,7 +260,7 @@ public:
     int PlaceUnit(Unit* unit); // 58ad4a (client: 55a1fa) - Place unit on map at current TokenPos position
     int32_t CanOccupyCell(Unit* unit, uint8_t x, uint8_t y); // 58aeef (client: 55a39f) - Checks whether unit can occupy cell (x,y), triggering any spell tile in the process.
     uint8_t GetFacingFor(Unit* unit, PosYX yx); // 59166c (client: 560b1c) - Pick rotation angle for the unit to look at `yx`.
-    void TeleportUnit(Unit* unit, uint8_t x, uint8_t y); // 5954ac (client: 56495c) - Teleport unit to (x, y)
+    bool TeleportUnit(Unit* unit, uint8_t x, uint8_t y); // 5954ac (client: 56495c) - Teleport unit to (x, y); true when the cell is not traversable or the unit was placed
     void PlaceAreaEffectAt(AreaEffect* ae, uint8_t x, uint8_t y); // 59501e (client: 5644ce)
     int RemoveAreaEffectAt(AreaEffect* ae, uint16_t yx); // 595073 (client: 564523) - remove area effect from cell state at yx
     Unit* GetBuildingUnitAt(uint8_t x, uint8_t y); // 5946bf (client: 563b6f)

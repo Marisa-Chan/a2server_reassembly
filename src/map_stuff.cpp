@@ -2058,20 +2058,21 @@ uint8_t TerrainMap::FacingDiff(uint8_t a, uint8_t b) {
 }
 
 // 5954ac (client: 56495c) - Teleport unit to (x, y)
-void TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
+bool TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
     PosYX yx(x, y);
     if (!this->CanTraverseCell(unit, yx)) {
-        return;
+        return true;
     }
-    this->AddUnitToMap(unit);
+    int added = this->AddUnitToMap(unit);
     unit->position->SetCoords(x, y);
-    this->PlaceUnit(unit);
+    bool placed = this->PlaceUnit(unit) != 0;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     unit->list1.RemoveAll();
     unit->list2.RemoveAll();
 #endif
     this->world->ResetUnitToHold(unit);
     g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+    return placed && added != 0;
 }
 
 // Shared by RelaxStaticMapToDynamicQueue/RelaxStaticMapToStaticQueue/RelaxDynamicMapToDynamicQueue/RelaxDynamicMapToStaticQueue.
