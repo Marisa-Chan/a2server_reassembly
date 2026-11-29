@@ -9069,7 +9069,7 @@ void Server::SerializeGame(CArchive& ar) {
 int32_t Server::LoadSavedGame(const CString& filename) {
     LogMessage("Loading from:" + filename);
     CFile file;
-    if (!file.Open(filename, CFile::modeRead, nullptr)) {
+    if (!file.Open(filename, CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
         return 1;
     }
     uint32_t val;
