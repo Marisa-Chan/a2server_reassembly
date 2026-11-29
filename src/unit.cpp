@@ -992,12 +992,12 @@ void Unit::ProcessEffects() {
 }
 
 // 57b790 (client: 54c350) - TokenSize
-int32_t Unit::GetTokenSize() {
+uint8_t Unit::GetTokenSize() {
     return this->token_size;
 }
 
 // 57b7b0 (client: 54c370) - MovementType
-int32_t Unit::GetMovementType() {
+uint8_t Unit::GetMovementType() {
     return this->movement_type;
 }
 

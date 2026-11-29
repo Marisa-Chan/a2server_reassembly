@@ -115,8 +115,8 @@ public:
     // CObject Dump
     virtual void RegenTick(); // 57b290 (client: 54bfc0)
     virtual void ProcessEffects(); // 52871a (client: 51746a)
-    virtual int32_t GetTokenSize(); // 57b2a0 (client: 54bfd0) - TokenSize
-    virtual int32_t GetMovementType(); // 57b2b0 (client: 54bfe0) - MovementType
+    virtual uint8_t GetTokenSize(); // 57b2a0 (client: 54bfd0) - TokenSize
+    virtual uint8_t GetMovementType(); // 57b2b0 (client: 54bfe0) - MovementType
     virtual void FixupPointers(); // 55af48 (client: 536e27)
     virtual int32_t IsItem(); // 57b2c0 (client: 54bff0) - IsItem
     virtual int32_t IsUnit(); // 57b2d0 (client: 54c000) - IsUnit

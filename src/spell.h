@@ -142,7 +142,7 @@ public:
         return 0;
     }
 
-    int32_t GetSphere() { return this->spell_info->Values()[0].sphere; } // 5393ee (client: 52312d)
+    uint8_t GetSphere() { return this->spell_info->Values()[0].sphere; } // 5393ee (client: 52312d) - the binary returns only the low byte (AL)
 
 public:
     SpellInfo* spell_info;

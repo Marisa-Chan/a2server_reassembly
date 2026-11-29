@@ -186,8 +186,8 @@ public: // VTable at 60efc0.
     virtual void Serialize(CArchive& ar) override; // 5593b6 (client: 53633a)
     virtual void RegenTick() override; // 52bad9 (client: 51985d)
     virtual void ProcessEffects() override; // 52a857 (client: 518d2f)
-    virtual int32_t GetTokenSize() override; // 57b790 (client: 54c350) - TokenSize
-    virtual int32_t GetMovementType() override; // 57b7b0 (client: 54c370) - MovementType
+    virtual uint8_t GetTokenSize() override; // 57b790 (client: 54c350) - TokenSize
+    virtual uint8_t GetMovementType() override; // 57b7b0 (client: 54c370) - MovementType
     virtual void FixupPointers() override; // 55a9c5 (client: 536c19)
     virtual int32_t IsUnit() override; // 57b840 (client: 54c400) - IsUnit
     virtual int32_t IsHumanoid() override; // 57b850 (client: 54c410) - IsHumanoid

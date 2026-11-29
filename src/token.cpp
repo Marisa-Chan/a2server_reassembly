@@ -239,12 +239,12 @@ void Token::ProcessEffects() {
 }
 
 // 57b2a0 (client: 54bfd0) - TokenSize
-int32_t Token::GetTokenSize() {
+uint8_t Token::GetTokenSize() {
     return 1;
 }
 
 // 57b2b0 (client: 54bfe0) - MovementType
-int32_t Token::GetMovementType() {
+uint8_t Token::GetMovementType() {
     return 0;
 }
 
