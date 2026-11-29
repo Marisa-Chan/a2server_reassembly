@@ -2629,7 +2629,8 @@ void CLlDriver::EnumAddressesDp() {
     }
 
     IDirectPlay3A* dplay = nullptr;
-    if (CoCreateInstance(CLSID_DirectPlay, NULL, 1, IID_IDirectPlayLobby3A, (LPVOID*)&dplay) != 0) {
+    // 521237-521249: CLSID_DirectPlay is asked for IID_IDirectPlay3A (GUID at 0x60ba00).
+    if (CoCreateInstance(CLSID_DirectPlay, NULL, 1, IID_IDirectPlay3A, (LPVOID*)&dplay) != 0) {
         ReportWarning("CLlDriver::GetPossibleModems.\nUnable to create DirectPlay.\n");
         lobby->Release();
         return;
