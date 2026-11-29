@@ -6117,10 +6117,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #endif
                 for (POSITION node = g_PlayersList->list.GetHeadPosition(); node;) {
                     Player* other = g_PlayersList->list.GetNext(node);
+                    if (other->is_ai) { // the binary skips AI players here (50764a)
+                        continue;
+                    }
 #ifdef A2SERVER_PATCH
-                    // public_chat_2 hook: don't deliver to AI players, players
-                    // without a main unit, or phased-out units (attrs bit 8)
-                    if (other->is_ai || other->main_unit == nullptr || other->main_unit->position == nullptr || (other->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
+                    // public_chat_2 hook: don't deliver to players without a
+                    // main unit, or phased-out units (attrs bit 8)
+                    if (other->main_unit == nullptr || other->main_unit->position == nullptr || (other->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
                         continue;
                     }
 #endif
@@ -6139,10 +6142,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #endif
                 for (POSITION node = g_PlayersList->list.GetHeadPosition(); node;) {
                     Player* other = g_PlayersList->list.GetNext(node);
+                    if (other->is_ai) { // the binary skips AI players here (507489)
+                        continue;
+                    }
 #ifdef A2SERVER_PATCH
-                    // private_chat_2 hook: don't deliver to AI players, players
-                    // without a main unit, or phased-out units (attrs bit 8)
-                    if (other->is_ai || other->main_unit == nullptr || (other->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
+                    // private_chat_2 hook: don't deliver to players without a
+                    // main unit, or phased-out units (attrs bit 8)
+                    if (other->main_unit == nullptr || (other->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
                         continue;
                     }
 #endif
