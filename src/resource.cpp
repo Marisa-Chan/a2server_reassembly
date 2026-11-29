@@ -1545,7 +1545,15 @@ int ResBase::GetStringArray(const char* fpath, const char* fname, CStringArray* 
         array->SetSize(count);
     }
 
-    for (int i = 0; i < count; i++) {
+    int i = 0;
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    // Patch-only safety: never index past the element count. The retail loop is bounded by the
+    // data size alone (4eb192) and writes past the array when a node holds more strings than
+    // its count says.
+    for (; i < count; i++) {
+#else
+    for (;; i++) {
+#endif
         if ((dat - datstart) >= node->size) {
             break;
         }
