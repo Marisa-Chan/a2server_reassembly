@@ -4410,7 +4410,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             if (p == nullptr) {
                 continue;
             }
-            int diplomacy = g_World->diplomacy.diplomacy[player->player_id][p->player_id];
+            // The listed player's stance toward the cheater (503f69-503f83: row p, column player).
+            int diplomacy = g_World->diplomacy.diplomacy[p->player_id][player->player_id];
             if (diplomacy & DIPLO_WAR) {
                 p->KillAllUnits();
             }
