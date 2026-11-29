@@ -1574,7 +1574,15 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             // client 40dac9: gated on field_0x80.
             if (this->scenario != 0) {
             CGameObject* ct = nullptr;
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            // Retail 415fee omits the Lookup return check; EFFECT_MULTI_TARGET can arrive
+            // before UNIT_UPDATE creates the caster (e.g. a joining player casting on spawn).
+            if (packet_terrain->count < 2 || this->objects.Lookup(packet_terrain->buf[0], ct) == 0) {
+                break;
+            }
+#else
             this->objects.Lookup(packet_terrain->buf[0], ct);
+#endif
             if (ct->action_segments == 0 && g_VFX_info[ct->typeId]->attack_phases != 0) {
                 ct->action_segments = g_VFX_info[ct->typeId]->attack_anim_frame_cnt;
                 ct->action = ACTION_CAST;
