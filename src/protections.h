@@ -10,7 +10,7 @@
 struct Protections {
     int16_t defense;
     int16_t absorption;
-    std::array<uint16_t, 6> magic_protections;
+    std::array<int16_t, 6> magic_protections; // signed in the binary (MOVSX word loads)
     std::array<uint8_t, 6> weapon_protections;
 
     Protections(); // 5339f8 (client: 51f203)

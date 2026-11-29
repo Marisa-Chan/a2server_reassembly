@@ -2215,7 +2215,7 @@ void Unit::ApplyMonsterInfo(const CArray<MonsterInfoData>& values) {
     for (int32_t i = 1; i < 6; i++) {
         int32_t prot = data.protection_magic[i-1];
         if (prot != -1) {
-            this->protections.magic_protections[i] = (uint16_t)prot;
+            this->protections.magic_protections[i] = (int16_t)prot;
         }
     }
     for (int32_t i = 1; i < 6; i++) {
