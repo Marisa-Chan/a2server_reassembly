@@ -3890,7 +3890,8 @@ void World::TeleportAwayFromEnemies(Unit* unit) {
 // Returns 1 if the unit should flee, 0 otherwise.
 // 5a89d5 (client: 576b45) - helper for ProcessUnitRecall.
 int32_t World::WantsRetreat(Unit* unit) {
-    if (unit->hp > unit->eye2->wimpy) {
+    // Signed compare (5a89f1 / 5a89f4 JG): a negative hp from overkill is below any threshold.
+    if ((int32_t)unit->hp > (int32_t)unit->eye2->wimpy) {
         return 0;
     }
 
