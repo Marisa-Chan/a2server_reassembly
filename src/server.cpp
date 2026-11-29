@@ -2357,7 +2357,8 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     player->building_entered_from_yx = 0;
     player->mission_result = mission_result::in_progress;
 
-    // Initialize diplomacy.
+    // Initialize diplomacy. Without a "Self" player the binary skips everything up to the
+    // group setup (4fec02 JZ 4fefe8).
     Player* self = g_PlayersList->FindByName("Self");
     if (self != nullptr) {
         int16_t partner_id = (int16_t)self->player_id;
@@ -2372,50 +2373,50 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         }
 
         g_World->diplomacy.diplomacy[partner_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-    }
 
-    // Set team pairing bytes and vision masks.
-    for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-        Player* other = g_PlayersList->list.GetNext(node);
+        // Set team pairing bytes and vision masks.
+        for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
+            Player* other = g_PlayersList->list.GetNext(node);
 
-        if (other != nullptr && other->is_ai == 0 && player->player_id != other->player_id) {
-            int16_t other_id = other->player_id;
-            int16_t my_id = player->player_id;
+            if (other != nullptr && other->is_ai == 0 && player->player_id != other->player_id) {
+                int16_t other_id = other->player_id;
+                int16_t my_id = player->player_id;
 
-            switch (g_ServerConfig.gameType) {
-            case GAME_TYPE_COOPERATIVE:
-                // Friendly: clear team slot bytes, remove from each other's vision mask
-                g_World->diplomacy.diplomacy[other_id][my_id] = 0;
-                g_World->diplomacy.diplomacy[my_id][other_id] = 0;
-                other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
-                player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
-                break;
-            case GAME_TYPE_DEATHMATCH:
-            case GAME_TYPE_ARENA:
-                // Deathmatch/arena: mark as enemy (1)
-                g_World->diplomacy.diplomacy[other_id][my_id] = DIPLO_WAR;
-                g_World->diplomacy.diplomacy[my_id][other_id] = DIPLO_WAR;
-                other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
-                player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
-                break;
-            case GAME_TYPE_TEAMPLAY:
-                // Team play
-                if (player->team == other->team) {
-                    // Same team: mark 0x12 (teammate), share vision
-                    g_World->diplomacy.diplomacy[other_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                    g_World->diplomacy.diplomacy[my_id][other_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                    player->vision_sharing_mask |= other->vision_sharing_id;
-                    other->vision_sharing_mask |= player->vision_sharing_id;
-                } else {
-                    // Different team: mark 1 (enemy), clear vision
+                switch (g_ServerConfig.gameType) {
+                case GAME_TYPE_COOPERATIVE:
+                    // Friendly: clear team slot bytes, remove from each other's vision mask
+                    g_World->diplomacy.diplomacy[other_id][my_id] = 0;
+                    g_World->diplomacy.diplomacy[my_id][other_id] = 0;
+                    other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
+                    player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
+                    break;
+                case GAME_TYPE_DEATHMATCH:
+                case GAME_TYPE_ARENA:
+                    // Deathmatch/arena: mark as enemy (1)
                     g_World->diplomacy.diplomacy[other_id][my_id] = DIPLO_WAR;
                     g_World->diplomacy.diplomacy[my_id][other_id] = DIPLO_WAR;
                     other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
                     player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
+                    break;
+                case GAME_TYPE_TEAMPLAY:
+                    // Team play
+                    if (player->team == other->team) {
+                        // Same team: mark 0x12 (teammate), share vision
+                        g_World->diplomacy.diplomacy[other_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                        g_World->diplomacy.diplomacy[my_id][other_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                        player->vision_sharing_mask |= other->vision_sharing_id;
+                        other->vision_sharing_mask |= player->vision_sharing_id;
+                    } else {
+                        // Different team: mark 1 (enemy), clear vision
+                        g_World->diplomacy.diplomacy[other_id][my_id] = DIPLO_WAR;
+                        g_World->diplomacy.diplomacy[my_id][other_id] = DIPLO_WAR;
+                        other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
+                        player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
+                    }
+                    break;
+                default:
+                    break;
                 }
-                break;
-            default:
-                break;
             }
         }
     }
