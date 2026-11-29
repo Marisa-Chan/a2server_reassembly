@@ -287,10 +287,10 @@ public:
     Shield* shield;
     Inventory* inventory;
     CString name;
-    uint16_t body;
-    uint16_t reaction;
-    uint16_t mind;
-    uint16_t spirit;
+    int16_t body;    // the four stats are read signed (MOVSX) everywhere in the binary
+    int16_t reaction;
+    int16_t mind;
+    int16_t spirit;
     int16_t speed;
     int16_t extra_carrying_weight;
     int16_t carrying_weight_100g; // How much stuff the character is carrying. In 100g increments.
