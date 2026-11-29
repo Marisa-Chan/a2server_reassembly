@@ -1848,11 +1848,11 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
         Player* red  = g_PlayersList->FindByName("Red");
         Player* blue = g_PlayersList->FindByName("Blue");
 
-        uint16_t red_id = red->player_id;
-        uint16_t blue_id = blue->player_id;
-        uint16_t my_id = player->player_id;
-
         if (red != nullptr && blue != nullptr) {
+            uint16_t red_id = red->player_id;
+            uint16_t blue_id = blue->player_id;
+            uint16_t my_id = player->player_id;
+
             if (player->team == 0) {
                 // Allied with Red (0x12), hostile to Blue (1).
                 g_World->diplomacy.diplomacy[red_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
