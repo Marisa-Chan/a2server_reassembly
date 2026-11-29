@@ -269,9 +269,9 @@ void InitCpuAndDistTables() {
     for (int32_t i = 0; i <= 20; i++) {
         for (int32_t j = 0; j <= 20; j++) {
             uint16_t dist = (uint16_t)(i * i + j * j);
-            g_DistTable[i + 20][j] = dist;
+            g_DistTable[i + 20][j + 20] = dist;
             g_DistTable[i + 20][20 - j] = dist;
-            g_DistTable[20 - i][j] = dist;
+            g_DistTable[20 - i][j + 20] = dist;
             g_DistTable[20 - i][20 - j] = dist;
         }
     }
