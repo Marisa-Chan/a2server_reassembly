@@ -240,6 +240,8 @@ MapAlm::MapAlm(const char* filename) {
                 building->building_id = building_id;
 
                 if (type_flags == Building::TYPE_BRIDGE_VERT || (type_flags & MapBuildingData::FLAG_BRIDGE_DIMS) != 0) {
+                    // Every record of this branch becomes a vertical bridge (56a2fb stores 0x21).
+                    building->type_id = Building::TYPE_BRIDGE_VERT;
                     uint16_t bridge[4];
                     file->Read(bridge, 8);
                     building->bridge_width = bridge[0];
