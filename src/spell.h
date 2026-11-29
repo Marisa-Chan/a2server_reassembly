@@ -170,7 +170,7 @@ public: // VTable at 60ec30.
     virtual void Serialize(CArchive& ar) override; // 53dd9a (client: 5261f1)
 
 public:
-    SpellBook() {}; // server: none (client: 544530) - inlined in 53d28e on server
+    SpellBook() {}; // server: none (client: 544530) - inlined at every construction site; 53d28e is only the IMPLEMENT_SERIAL CreateObject helper
     int32_t CalcSpellMask(); // 53dd3d (client: 526190) - Calculate spellbook bitmask for this unit's spells.
 
     void RefreshForHumanoid(Humanoid* humanoid); // 53dbc5 (client: 5260d0)

@@ -12,7 +12,7 @@
 
 extern BitSet<0x6000> g_buildingIdSet;
 
-void BldIdSet_Unset(uint32_t index); // 509cfb (client: 501896)
+void BldIdSet_Unset(uint32_t index); // 509d4c (client: 5018e7)
 
 class Effect;
 class Player;

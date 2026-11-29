@@ -8,11 +8,11 @@ TerrainMap* MapStuff_Instance = nullptr;
 //70a7e0
 BitSet<0x6000> g_buildingIdSet;
 
-// 509cd8 (client: 501873)
-void BldIdSet_Set(uint32_t index) { g_buildingIdSet.Set(index); }
 // 509cfb (client: 501896)
-void BldIdSet_Unset(uint32_t index) { g_buildingIdSet.Unset(index); }
+void BldIdSet_Set(uint32_t index) { g_buildingIdSet.Set(index); }
 // 509d4c (client: 5018e7)
+void BldIdSet_Unset(uint32_t index) { g_buildingIdSet.Unset(index); }
+// 509cd8 (client: 501873)
 void BldIdSet_Clear() { g_buildingIdSet.Clear(); }
 // 509d9f (client: 50193a)
 uint32_t BldIdSet_AllocBit() { return g_buildingIdSet.AllocBit(); }
