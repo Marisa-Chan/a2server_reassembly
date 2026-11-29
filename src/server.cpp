@@ -4800,6 +4800,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
 #endif
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+                if (!CanUnitPickUpSack(unit, sack)) {
+                    break;
+                }
+#endif
                 unit->inventory->default_position = packet_order->param;
                 g_World->OrderSwarmTo(unit, x, y);
             }
@@ -5071,6 +5076,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 if (!sack) {
                     LogMessage("Invalid pickup order - no sack there.");
                 } else {
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+                    if (!CanUnitPickUpSack(human, sack)) {
+                        break;
+                    }
+#endif
                     human->inventory->default_position = packet_transfer->param1;
                     human->state = Unit::ORDER_PICKUP;
                 }
