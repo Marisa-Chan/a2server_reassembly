@@ -4458,9 +4458,11 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
                 t2time = mxticks - buffer->timestamp2;
             }
 
-            if (latency <= t2time) {
-                buffer->timestamp2 = currentTick;
+            // Not sent again until latency ms have passed since its last send (52589b JNC).
+            if (latency > t2time) {
+                continue;
             }
+            buffer->timestamp2 = currentTick;
         } else {
             loop = false;
         }
