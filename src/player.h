@@ -103,7 +103,7 @@ public:
     uint32_t player_kills;
     int32_t drop_deadline_tick16;
     uint32_t deaths;
-    uint32_t frags;
+    int32_t frags; // signed in the binary: decremented on a death and compared against frag_limit with JL (556d9a, 556e4a)
     uint32_t mana_percent;
     uint32_t quest_ai;
     uint32_t respawn_requested;

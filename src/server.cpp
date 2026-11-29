@@ -7870,7 +7870,7 @@ void Server::AddArenaFrags(CString* name, int32_t flag) {
 }
 
 // 4fa4bb (client: none)
-void Server::GetArenaFrags(CString* name, uint32_t* frags) {
+void Server::GetArenaFrags(CString* name, int32_t* frags) {
     *frags = 0;
     for (int32_t i = 0; i < this->arena_names.GetSize(); i++) {
         if (this->arena_names[i] == *name) {

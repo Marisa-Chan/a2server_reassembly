@@ -277,9 +277,8 @@ void UnitList::ProcessTick() {
                         } else {
                             g_Server->ctf_score[unit->last_hit_by->pOwner->team]++;
                             unit->last_hit_by->pOwner->frags++;
-                            // frags goes below zero on a death (5571c6), and the binary compares it signed (556d9a / 556e4a JL)
                             if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH) {
-                                if ((int32_t)unit->last_hit_by->pOwner->frags < g_ServerConfig.frag_limit) {
+                                if (unit->last_hit_by->pOwner->frags < g_ServerConfig.frag_limit) {
                                     g_NetStru1_main.SendTeamState(0);
                                 } else {
                                     g_Server->SignalGameStart(1);
@@ -292,7 +291,7 @@ void UnitList::ProcessTick() {
                                 }
                             } else if (g_ServerConfig.gameType == GAME_TYPE_ARENA && g_Server->tick > 50) {
                                 g_Server->AddArenaFrags(&unit->last_hit_by->pOwner->name, 1);
-                                if (g_ServerConfig.frag_limit <= (int32_t)unit->last_hit_by->pOwner->frags) {
+                                if (g_ServerConfig.frag_limit <= unit->last_hit_by->pOwner->frags) {
                                     g_Server->ResetArenaRound(1);
                                 }
                             }
