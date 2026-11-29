@@ -190,9 +190,16 @@ Item* Inventory::PeekItemAt(int32_t item_number, POSITION* out_pos) {
 
 // split from 552e42 (client: 533cd8)
 Item* Inventory::TakeItemAtPos(POSITION it, int32_t count) {
-    if (it == nullptr || count <= 0) {
+    if (it == nullptr) {
         return nullptr;
     }
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH) || defined(A2TANGAR_HAT)
+    // Patch-only hardening: the retail function has no test on count (552e42 tests only the
+    // position), so count <= 0 takes the retail partial-take path.
+    if (count <= 0) {
+        return nullptr;
+    }
+#endif
 
     Item* item = this->items.GetAt(it);
     if (item == nullptr) {
