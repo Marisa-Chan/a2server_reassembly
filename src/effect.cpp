@@ -18,7 +18,7 @@
 
 IMPLEMENT_SERIAL(Effect, Token, 1); // 637098.
 
-// 53f761 (client: 526d61)
+// 53f761 (client: 526e61)
 void Effect::ApplyToUnit(Unit* unit) {
     if (this->itemDataID == spell::poison_cloud) {
         int32_t damage = -this->spell_or_damage;
