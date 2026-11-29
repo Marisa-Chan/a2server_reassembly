@@ -1058,12 +1058,27 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
             }
         }
 
+#ifdef A2SERVER_PATCH
+        // A2SERVER_PATCH deviation: examine every unit.
         for (POSITION pos = g_ServerUnits->unit_list.GetHeadPosition(); pos != nullptr;) {
             Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
             if (unit->server_id - 21 == idx) {
                 return unit;
             }
         }
+#else
+        // Retail loop (59d730-59d777): units without a name are not compared, and a named unit
+        // that does not match advances the cursor twice, so the unit after it is never examined.
+        for (POSITION pos = g_ServerUnits->unit_list.GetHeadPosition(); pos != nullptr;) {
+            Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
+            if (unit->name.GetLength() != 0) {
+                if (unit->server_id - 21 == idx) {
+                    return unit;
+                }
+                g_ServerUnits->unit_list.GetNext(pos);
+            }
+        }
+#endif
     }
     return nullptr;
 }
