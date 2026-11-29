@@ -149,7 +149,7 @@ void CMultiShopInstance::Sell() {
                 LogMoneyCheatAttempt(this->unit->pOwner);
                 break;
             }
-            item->pOwner->money = static_cast<int32_t>(new_money);
+            this->unit->pOwner->money = static_cast<int32_t>(new_money);
 #else
             int32_t price = item->count * item->worth;
             this->unit->pOwner->money += (int32_t)(price * 0.5L + 0.5L); // 545ded: the customer's money
