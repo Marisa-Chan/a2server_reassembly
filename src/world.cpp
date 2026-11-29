@@ -3381,7 +3381,7 @@ void World::RemoveAirborneTargets(Unit* unit, UnitList* list) {
 }
 
 // 5ac206 (client: 57a376) - order a group to area-cast a spell at (x, y).
-void World::GroupCastAtPositionCommand(Group* group, uint8_t x, uint8_t y, Spell* spell) {
+void World::GroupCastAtPositionCommand(Group* group, uint8_t x, uint8_t y, Spell*) {
     this->ClearGroupOrders(group);
 
     for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
@@ -3389,7 +3389,8 @@ void World::GroupCastAtPositionCommand(Group* group, uint8_t x, uint8_t y, Spell
         if (unit->spell == nullptr) {
             this->ResetUnitToHold(unit);
         } else {
-            this->OrderAreaCast(unit, x, y, spell);
+            // Each member casts its own spell object (5ac238 pushes unit->spell), like GroupCastAtUnitCommand.
+            this->OrderAreaCast(unit, x, y, unit->spell);
         }
         unit->spell = nullptr;
     }
