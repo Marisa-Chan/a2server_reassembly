@@ -929,7 +929,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         if (player == nullptr) {
             CString msg;
             msg.Format("Can't resolve player %d for unit %d.", (int)unit_data->player_id, (int)unit_data->unit_id);
-            LogMessage(msg);
+            LogWarning(msg);
             continue;
         }
 
@@ -968,7 +968,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         if (unit->typeId == 0) {
             CString msg;
             msg.Format("Invalid unit %d during loading.", unit_data->unit_id);
-            LogMessage(msg);
+            LogWarning(msg);
             delete unit;
             continue;
         }
@@ -992,7 +992,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         if (!placed) {
             CString msg;
             msg.Format("Can't place unit %d during loading on the tile(%d, %d).", unit_data->unit_id, unit_data->x >> 8, unit_data->y >> 8);
-            LogMessage(msg);
+            LogWarning(msg);
             delete unit;
             continue;
         }
