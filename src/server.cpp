@@ -7735,19 +7735,23 @@ void Server::PrepareSackPickup(Sack* sack) {
     CString filename;
     filename.Format("%s%03d %03d .sck", (LPCTSTR)g_ServerConfig.chr_base, sack->position->GetX(), sack->position->GetY());
 
+#ifdef A2SERVER_PATCH
+    // A2SERVER_PATCH deviation: skip the call when the file does not exist.
     CFileStatus status;
     if (CFile::GetStatus(filename, status)) {
-#ifdef A2SERVER_PATCH
         try {
-#endif
-        CFile::Remove(filename);
-#ifdef A2SERVER_PATCH
-    }
-        catch (CFileException* e) {
+            CFile::Remove(filename);
+        } catch (CFileException* e) {
             e->Delete();
         }
-#endif
     }
+#else
+    try {
+        CFile::Remove(filename);
+    } catch (CFileException* e) {
+        e->Delete();
+    }
+#endif
 }
 
 // 4f9b9e (client: none) - Save sack to file
