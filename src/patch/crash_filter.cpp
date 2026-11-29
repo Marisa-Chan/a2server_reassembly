@@ -27,13 +27,17 @@ namespace {
 
 volatile LONG g_in_crash_handler = 0;
 
-// Dump directory prefix (<exe dir>\..\logs\) and server number for the file name.
-// Computed once in SetExceptionFilter(). If the exe path can't be parsed,
-// the prefix stays empty and dumps go to the current directory.
+// Server only: dump directory prefix (<exe dir>\..\logs\) and server number
 char g_dump_prefix[MAX_PATH] = {};
 char g_server_tag[16] = "0";
+bool g_serv_dump_loc_ready = false;
 
-void InitDumpLocation() {
+void InitServDumpLoc() {
+    if (g_serv_dump_loc_ready) {
+        return;
+    }
+    g_serv_dump_loc_ready = true;
+
     char exe_path[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1);
 
@@ -69,10 +73,18 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
     SYSTEMTIME tm = {};
     GetLocalTime(&tm);
 
+    char stem[MAX_PATH + 32] = {};
+    if (g_IsServer != 0) {
+        InitServDumpLoc();
+        _snprintf(stem, sizeof(stem) - 1, "%ssrvmgr%s_crash_", g_dump_prefix, g_server_tag);
+    } else {
+        strcpy(stem, "crash_");
+    }
+
     char dmp_path[MAX_PATH] = {};
     _snprintf(dmp_path, sizeof(dmp_path) - 1,
-              "%ssrvmgr%s_crash_%04u%02u%02u_%02u%02u%02u.dmp",
-              g_dump_prefix, g_server_tag,
+              "%s%04u%02u%02u_%02u%02u%02u.dmp",
+              stem,
               static_cast<unsigned>(tm.wYear),
               static_cast<unsigned>(tm.wMonth),
               static_cast<unsigned>(tm.wDay),
@@ -85,8 +97,8 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
     if (hFile == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_EXISTS) {
         for (unsigned seq = 1; seq < 100 && hFile == INVALID_HANDLE_VALUE; ++seq) {
             _snprintf(dmp_path, sizeof(dmp_path) - 1,
-                      "%ssrvmgr%s_crash_%04u%02u%02u_%02u%02u%02u_%02u.dmp",
-                      g_dump_prefix, g_server_tag,
+                      "%s%04u%02u%02u_%02u%02u%02u_%02u.dmp",
+                      stem,
                       static_cast<unsigned>(tm.wYear),
                       static_cast<unsigned>(tm.wMonth),
                       static_cast<unsigned>(tm.wDay),
@@ -340,7 +352,6 @@ void WriteDiagnostic(const char* reason) {
 }
 
 void SetExceptionFilter() {
-    InitDumpLocation();
     SetUnhandledExceptionFilter(&UnhandledCrashFilter);
     AddVectoredExceptionHandler(1, &FirstChanceHandler);
 }
