@@ -2800,7 +2800,8 @@ int32_t TerrainMap::CalcMoveStep(Unit* unit, uint16_t yx, uint8_t val) {
 
         uint8_t walk_cost1 = this->GetWalkCost(yx);
         uint8_t walk_cost2 = this->GetWalkCost(yx2);
-        uint8_t avg_walk_cost = (walk_cost1 + walk_cost2) / 2;
+        // The sum is truncated to a byte before it is halved (593e33 / 593e39 SHR AL,1).
+        uint8_t avg_walk_cost = (uint8_t)(walk_cost1 + walk_cost2) >> 1;
         if (avg_walk_cost == 0) {
             avg_walk_cost = 8;
         }
