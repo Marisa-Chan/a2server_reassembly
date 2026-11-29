@@ -3827,8 +3827,10 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
             if (this->is_server != 0 && destroymsg->dwPlayerType == DPPLAYERTYPE_PLAYER) {
                 int infid;
                 A2NetSock* sock = this->FindDpSock(destroymsg->dpId, &infid);
-                this->CloseDpSock(sock, infid);
-                this->num_connections--;
+                if (sock != nullptr) {
+                    this->CloseDpSock(sock, infid);
+                    this->num_connections--;
+                }
             }
         } else if (dwType == DPSYS_SESSIONLOST) {
             this->session_lost = 1;
