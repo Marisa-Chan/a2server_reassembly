@@ -3318,8 +3318,8 @@ void CUnit::SpawnSpellProjectile() {
     proj->action = ACTION_MOVE;
     proj->action_phase = 0;
     proj->UpdateMapPosition();
-    map->projectiles[(uint16_t)map->next_projectile_id] = proj;
-    map->next_projectile_id = (uint16_t)(map->next_projectile_id + 1);
+    map->projectiles[map->next_projectile_id] = proj;
+    map->next_projectile_id++;
 
     if (proj->typeId != 0x36) {
         return;
@@ -3330,8 +3330,8 @@ void CUnit::SpawnSpellProjectile() {
     ghost->y_pos = ghost->action_y - vfx->center_y + (vfx->selection.bottom - vfx->selection.top) / 2;
     ghost->z_pos = ghost->action_z;
     ghost->UpdateMapPosition();
-    map->projectiles[(uint16_t)map->next_projectile_id] = ghost;
-    map->next_projectile_id = (uint16_t)(map->next_projectile_id + 1);
+    map->projectiles[map->next_projectile_id] = ghost;
+    map->next_projectile_id++;
 }
 
 // 469535 (client: 46d2b5)
@@ -3411,8 +3411,8 @@ void CUnit::SpawnAttackProjectile() {
     proj->action = ACTION_MOVE;
     proj->action_phase = 0;
     proj->UpdateMapPosition();
-    map->projectiles[(uint16_t)map->next_projectile_id] = proj;
-    map->next_projectile_id = (uint16_t)(map->next_projectile_id + 1);
+    map->projectiles[map->next_projectile_id] = proj;
+    map->next_projectile_id++;
 }
 
 // 46761e (client: 46b3b2)

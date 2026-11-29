@@ -4705,7 +4705,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
         CArray<uint16_t> proj_ids;
 
-        this->vis_map_context->next_projectile_id = reg.GetInt("Projectiles", "FreeIndex", 0);
+        this->vis_map_context->next_projectile_id = (uint16_t)reg.GetInt("Projectiles", "FreeIndex", 0);
         reg.GetInt16Array("Projectiles", "IDs", &proj_ids);
 
         for (int i = 0; i < proj_ids.GetSize(); i++) {

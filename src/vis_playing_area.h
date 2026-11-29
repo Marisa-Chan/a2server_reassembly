@@ -306,8 +306,9 @@ public:
     CMap<uint16_t, uint16_t, CGameObject*, CGameObject*> objects;
     CMap<uint16_t, uint16_t, CGameObject*, CGameObject*> projectiles;
     CMap<uint16_t, uint16_t, uint32_t, uint32_t> terrain_light_override_cells; //terrainLightOverrideCells
-    int32_t next_projectile_id; //unk type
-    HudMessageLog msglog;
+    uint16_t next_projectile_id; // 0xa24 - 16-bit counter in the binary (word access at every site)
+    uint16_t gap_0xa26;
+    HudMessageLog msglog; // 0xa28
     int32_t anim_tick;
     int32_t anim_redraw_tick;
     int32_t gap_0xa90;
@@ -362,6 +363,8 @@ public:
 ASSERT_OFFSET(VisPlayingArea, scenario, 0x80);
 ASSERT_OFFSET(VisPlayingArea, objects, 0x9d0);
 ASSERT_OFFSET(VisPlayingArea, damage_labels, 0x3f54);
+ASSERT_OFFSET(VisPlayingArea, next_projectile_id, 0xa24);
+ASSERT_OFFSET(VisPlayingArea, msglog, 0xa28);
 #ifdef A2CLIENT
 ASSERT_OFFSET(VisPlayingArea, hat_cursor_slots, 0x49c4);
 ASSERT_OFFSET(VisPlayingArea, hat_player_count, 0x4a04);
