@@ -125,10 +125,11 @@ void Building::Serialize(CArchive& ar) {
     }
 }
 
-// Replenishes magic wells every 60 ticks.
+// Replenishes magic wells while tick16 is a multiple of 60 (5429c2 loads Server+0), i.e. a burst
+// of up to 16 hp every 16 * 60 ticks.
 // 5429b6 (client: 529e08)
 void Building::RegenTick() {
-    if (g_Server->tick % 60 != 0) {
+    if (g_Server->tick16 % 60 != 0) {
         return;
     }
     // 15 is "Magic Well 2" (restores health), 16 is "Magic Well 3" (restores mana).
