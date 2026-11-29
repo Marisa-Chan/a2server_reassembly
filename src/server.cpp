@@ -4677,9 +4677,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
             // Find hero unit in group that matches the spell type
             for (POSITION node = group->unit_list.GetHeadPosition(); node; ) {
                 Unit* u = group->unit_list.GetNext(node);
-                if (u && u->spell_book) {
-                    cast_spell = u->spell_book->GetSpell(spell_id);
-                    u->spell = cast_spell;
+                // An empty book position (spell id 0) is skipped, and cast_spell keeps the last
+                // non-null spell when a later member lacks this spell (504ec1-504ef4).
+                if (u && u->spell_book && spell_id != 0) {
+                    u->spell = u->spell_book->GetSpell(spell_id);
+                    if (u->spell != nullptr) {
+                        cast_spell = u->spell;
+                    }
                 }
             }
         }
