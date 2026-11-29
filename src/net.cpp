@@ -3715,6 +3715,7 @@ int CLlDriver::StartServerDp() {
 
     DPNAME pname;
     memset(&pname, 0, sizeof(DPNAME));
+    pname.dwSize = sizeof(DPNAME);
     pname.lpszShortNameA = this->comp_name;
     pname.lpszLongNameA = this->comp_name;
 
