@@ -38,8 +38,6 @@ CStringArray g_MissionSubjs; //660ea8
 
 // 587e19 (client: 5572c9)
 TerrainMap::TerrainMap(MapAlm* alm, UnitList* unit_list) {
-    this->scratch_cell_state.Null();
-    this->gap_0x58d88.Null();
     this->InitFromUnitList(unit_list);
     this->InitFromAlm(alm);
 }
@@ -203,14 +201,14 @@ void TerrainMap::InitFromAlm(MapAlm* alm) {
             uint8_t map_height_val = alm->map_heights[idx];
             uint8_t map_object_val = alm->map_objects[idx];
 
-            uint8_t walk_cost_val;
+            int32_t walk_cost_val;
             uint8_t classification = this->CalcTerrainWalkCost(terrain.raw & LandscapeTile::SERVER_TERRAIN_MASK, &walk_cost_val);
             if (classification == 8) {
                 this->ObstacleAt(yx) = obstacle_flag::land;
             }
 
             if (classification < 0xD) {
-                this->WalkCostAt(yx) = walk_cost_val;
+                this->WalkCostAt(yx) = (uint8_t)walk_cost_val;
             } else {
                 this->WalkCostAt(yx) = this->walk_cost[0];
             }
@@ -235,7 +233,7 @@ void TerrainMap::InitFromAlm(MapAlm* alm) {
 // landscape tile: bits 0-3 = weight index, bits 4-5 = sub index, bits 6-9 = direction pair
 // index, bits 8-9 == 2 selects a special-case path). 58F48D
 // 58f48d (client: 55e93d) - Computes edge-blended walk cost + classification code for a terrain cell
-uint8_t TerrainMap::CalcTerrainWalkCost(uint16_t terrain_code, uint8_t* out_walk_cost) {
+uint8_t TerrainMap::CalcTerrainWalkCost(uint16_t terrain_code, int32_t* out_walk_cost) {
     uint8_t result = 0xFF;
     *out_walk_cost = 8;
 
@@ -1356,6 +1354,15 @@ MapScratchBlock2K::MapScratchBlock2K() {
     this->gap_0x4 = g_MapScratchBlockData1;
     this->gap_0x8 = g_MapScratchBlockData2;
     this->gap_0xc = 0;
+}
+
+// 58a38c (client: 55983c)
+CellState::CellState() {
+    this->Null();
+}
+
+// 596f60 (client: 566410)
+CellState::~CellState() {
 }
 
 // 58bef6 (client: 55b3a6)

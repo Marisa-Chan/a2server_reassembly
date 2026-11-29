@@ -172,6 +172,8 @@ struct CellState {
     uint8_t  teleport_y;         // +0x39: teleport destination y
     PosYX  cell_yx;              // +0x3A
 
+    CellState(); // 58a38c (client: 55983c) - zeroes the whole state (Null())
+    ~CellState(); // 596f60 (client: 566410)
     int IsEmpty() const; // 58bef6 (client: 55b3a6)
     void Null(); // 58a3da (client: 55988a)
     void RelinkPointers(); // 59423f (client: 5636ef) - Remaps stale on-disk pointer fields through g_Server's pointer remap table.
@@ -191,7 +193,7 @@ struct TerrainMap { // aka astruct_5
     uint16_t dynamic_queue_count;
     UnitList nearby_units;
     CellState scratch_cell_state; // Scratch `CellState` buffer.
-    CList<void*> gap_0x54068;
+    CList<uint16_t> gap_0x54068;
     CMap<uint16_t, uint16_t, CellState, CellState> cell_states; // Tile yx -> cell state.
     MapAlm* alm;
     uint8_t gap_0x540a4[2];
@@ -244,7 +246,7 @@ public:
 
     void InitFromUnitList(UnitList* unit_list); // 58e891 (client: 55dd41)
     void InitFromAlm(MapAlm* alm); // 58f166 (client: 55e616)
-    uint8_t CalcTerrainWalkCost(uint16_t terrain_code, uint8_t* out_walk_cost); // 58f48d (client: 55e93d) - Computes edge-blended walk cost + classification code for a terrain cell
+    uint8_t CalcTerrainWalkCost(uint16_t terrain_code, int32_t* out_walk_cost); // 58f48d (client: 55e93d) - Computes edge-blended walk cost + classification code for a terrain cell (stores the cost as a full 32-bit value)
     void MarkMapBorder(); // 58e670 (client: 55db20) - Marks an 8-tile-thick obstacle border around the map edges
 
     int AddUnitToMap(Unit* unit); // 58e3d1 (client: 55d881) - add unit to map

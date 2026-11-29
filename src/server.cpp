@@ -2950,7 +2950,6 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
     bool in_bounds = map->IsInMapBounds((uint8_t)x, (uint8_t)y);
 
     CellState cs;
-    cs.Null();
     bool has_cs = map->cell_states.Lookup(yx.val, cs) != 0;
 
     int pass_land = ((obs1 & path_mask::land) == 0 && (obs2 & path_mask::land) == 0) ? 1 : 0;
