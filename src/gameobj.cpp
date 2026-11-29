@@ -68,6 +68,7 @@ CGameObject::CGameObject() {
     this->y_pos2 = 0;
     this->z_pos = 0;
 #ifdef A2CLIENT_PATCH
+    this->map_player = nullptr;
     this->tileX = 0;
     this->tileY = 0;
     this->mapBoundsLeft = 0;
@@ -488,7 +489,13 @@ void CGameObject::UpdateLight() {
 
 // 462190 (client: 465da0)
 void CGameObject::UpdateOccupancy() {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+    if (this->scan_range != 0 && this->pMapObject->my_main_unit != nullptr && this->map_player != nullptr && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && (this->screenX & 0x1f) == 0x10 && (this->screenY & 0x1f) == 0x10 && (this->x_pos != this->occupiedLocation.x || this->y_pos != this->occupiedLocation.y)) {
+#elif defined(A2CLIENT)
+    if (this->scan_range != 0 && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && (this->screenX & 0x1f) == 0x10 && (this->screenY & 0x1f) == 0x10 && (this->x_pos != this->occupiedLocation.x || this->y_pos != this->occupiedLocation.y)) {
+#else
     if (this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && this->scan_range != 0 && (this->screenX & 0x1f) == 0x10 && (this->screenY & 0x1f) == 0x10 && (this->x_pos != this->occupiedLocation.x || this->y_pos != this->occupiedLocation.y)) {
+#endif
         this->MarkOccupancy();
     }
 }
@@ -496,7 +503,13 @@ void CGameObject::UpdateOccupancy() {
 
 // 462226 (client: 465e36)
 void CGameObject::MarkOccupancy() {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+    if (this->scan_range != 0 && this->pMapObject->my_main_unit != nullptr && this->map_player != nullptr && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
+#elif defined(A2CLIENT)
+    if (this->scan_range != 0 && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
+#else
     if (this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && this->scan_range != 0) {
+#endif
         this->pMapObject->minimap_dirty = 1;
 
         uint16_t* land = this->pMapObject->scenario->GetLandscape();

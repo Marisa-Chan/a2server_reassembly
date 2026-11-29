@@ -331,6 +331,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case MONEY_UPDATE: {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            if (this->my_main_unit == nullptr) {
+                break;
+            }
+#endif
             if (wnd->dialogsMask == DIALOG_MASK_INGAME && this->my_main_unit->gold < packet_2dwords->param1 && packet_2dwords->param2 == 0) {
                 sprintf(buf, "%s %d %s", TxtFile::AllLines[0x58], packet_2dwords->param1 - this->my_main_unit->gold, TxtFile::AllLines[0x59]);
                 this->msglog.Add(buf, clr_log_tblack, 3000);
@@ -729,7 +734,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 this->my_unit = ct;
                                 this->my_unit->unitFlags |= UNIT_FLAG_TOKEN_GOLD_ENTRY;
                             }
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                        } else if (this->my_main_unit != nullptr && ct->map_player == this->my_main_unit && (ct->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
+#else
                         } else if (ct->map_player == this->my_main_unit && (ct->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
+#endif
                             this->my_unit = ct;
                             this->my_unit->unitFlags |= UNIT_FLAG_TOKEN_GOLD_ENTRY;
                         }
@@ -752,7 +761,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                         if ((packet_unit->flags_mask & UNIT_UPD_SPELLS) != 0) {
                             ct->availableSpellMask = 0;
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                            if (this->my_main_unit != nullptr && ct->map_player == this->my_main_unit && ct->spells != 0) {
+#else
                             if (ct->map_player == this->my_main_unit && ct->spells != 0) {
+#endif
                                 for (int i = 0; i < 32; i++) {
                                     if ((ct->spells & (1 << i)) != 0) {
                                         ct->availableSpellMask |= SPELL_ID_TO_BOOK_MASK[i];
@@ -837,7 +850,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 this->msglog.Add(txt_patch.GetLine(0x45), clr_log_sblack, 10000);
                             }
 
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                            if (sval < 2 && this->my_main_unit != nullptr && ct->map_player != nullptr && this->my_main_unit->IsHostile(ct->map_player->index) != 0) {
+#else
                             if (sval < 2 && this->my_main_unit->IsHostile(ct->map_player->index) != 0) {
+#endif
                                 wnd->m_FameHall.AddDifficultyPoint();
                             }
 
@@ -1298,7 +1315,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                         TokenEntry* gt = new TokenEntry(0);
                         gt->item_id = ItemId::REWARD_GOLD;
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                        gt->count = this->my_main_unit != nullptr ? this->my_main_unit->gold : 0;
+#else
                         gt->count = this->my_main_unit->gold;
+#endif
                         gt->flg = 0;
                         gt->mods_count = 0;
                         gt->slot_code = 2;
@@ -1414,6 +1435,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case SACK_STATE: {
             CGameObject* ct = nullptr;
             if (this->objects.Lookup(packet_sack->unit_id, ct)) {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (this->my_main_unit != nullptr) {
+                    ct->map_player = this->my_main_unit;
+                }
+#endif
                 ct->typeId = packet_sack->type_id;
                 if (ct->typeId > 5) {
                     ct->typeId = 5;
@@ -1424,7 +1450,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                 pak->SetVals(packet_sack->unit_id, 1, packet_sack->xpos, packet_sack->ypos, 0, 0, 0, 0, 1);
 
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                pak->map_player = this->my_main_unit != nullptr ? this->my_main_unit : (this->map_players.GetSize() > 0 ? this->map_players[0] : nullptr);
+#else
                 pak->map_player = this->my_main_unit;
+#endif
                 pak->typeId = packet_sack->type_id;
                 if (pak->typeId > 5) {
                     pak->typeId = 5;
@@ -1646,42 +1676,50 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         break;
 
         case EFFECT_MULTI_FROM: {
-            CProjectile* pj = new CProjectile();
-            pj->typeId = 0x1e;
-            pj->x_pos = (packet_terrain->buf[0] & 0xFF) * 0x100 + 0x80;
-            pj->y_pos = (packet_terrain->buf[0] & 0xFF00) /* * 0x100*/ + 0x80;
-            pj->z_pos = 0;
-            pj->x_pos2 = pj->x_pos;
-            pj->y_pos2 = pj->y_pos;
+            // client 4160fc: gated on field_0x80.
+            if (this->scenario != 0) {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (packet_terrain->count < 2) {
+                    break;
+                }
+#endif
+                CProjectile* pj = new CProjectile();
+                pj->typeId = 0x1e;
+                pj->x_pos = (packet_terrain->buf[0] & 0xFF) * 0x100 + 0x80;
+                pj->y_pos = (packet_terrain->buf[0] & 0xFF00) /* * 0x100*/ + 0x80;
+                pj->z_pos = 0;
+                pj->x_pos2 = pj->x_pos;
+                pj->y_pos2 = pj->y_pos;
 
-            pj->actionTargets.RemoveAll();
+                pj->actionTargets.RemoveAll();
 
-            for (int i = 1; i < packet_terrain->count; i++) {
-                pj->actionTargets.Add(packet_terrain->buf[i]);
-            }
+                for (int i = 1; i < packet_terrain->count; i++) {
+                    pj->actionTargets.Add(packet_terrain->buf[i]);
+                }
 
-            pj->action_target = packet_terrain->buf[1];
-            pj->action_z = pj->z_pos;
-            pj->action_phase = -1;
-            pj->map_player = this->my_main_unit;
-            pj->action_segments = 13;
-            pj->action = ACTION_MOVE;
-            pj->pMapObject = this;
+                pj->action_target = packet_terrain->buf[1];
+                pj->action_z = pj->z_pos;
+                pj->action_phase = -1;
+                pj->map_player = this->my_main_unit;
+                pj->action_segments = 13;
+                pj->action = ACTION_MOVE;
+                pj->pMapObject = this;
 
-            pj->UpdateMapPosition();
+                pj->UpdateMapPosition();
 
-            this->projectiles[this->next_projectile_id] = pj;
-            this->next_projectile_id++;
+                this->projectiles[this->next_projectile_id] = pj;
+                this->next_projectile_id++;
 
-            SfxSample* snd = g_SfxArray[pj->typeId + sfx_id::projectile_base];
-            if (pj->typeId != 23 && snd) {
-                int32_t vol = 0;
-                int32_t pan = 0;
-                this->ComputeSoundVolumePan(pj->x_pos, pj->y_pos, &vol, &pan);
+                SfxSample* snd = g_SfxArray[pj->typeId + sfx_id::projectile_base];
+                if (pj->typeId != 23 && snd) {
+                    int32_t vol = 0;
+                    int32_t pan = 0;
+                    this->ComputeSoundVolumePan(pj->x_pos, pj->y_pos, &vol, &pan);
 
-                int priority = (10000 - ::abs(vol)) / 100;
+                    int priority = (10000 - ::abs(vol)) / 100;
 
-                snd->Play(vol + g_SoundSettings.sfx_pos, pan, 0, priority, 0);
+                    snd->Play(vol + g_SoundSettings.sfx_pos, pan, 0, priority, 0);
+                }
             }
         }
         break;
@@ -1689,7 +1727,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case CHAT: {
             if (packet_join->player_id == 0 || packet_join->player_id >= this->map_players.GetSize() || this->map_players[packet_join->player_id] == nullptr) {
                 this->msglog.Add(packet_join->name, clr_log_sblack, 10000);
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            } else if (this->my_main_unit == nullptr || this->my_main_unit->IsMuted(packet_join->player_id) == 0 || packet_join->token_id == CHAT_TYPE_GLOBAL) {
+#else
             } else if (this->my_main_unit->IsMuted(packet_join->player_id) == 0 || packet_join->token_id == CHAT_TYPE_GLOBAL) {
+#endif
                 MapPlayerData* dat = this->map_players[packet_join->player_id];
 
                 CString chat_text = CString(dat->name) + ": " + packet_join->name;
@@ -1752,6 +1794,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_SPHERE_LEVELUP: {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (this->my_unit == nullptr) {
+                    break;
+                }
+#endif
                 int32_t texid = packet_2dwords->param2 & 0xffff;
                 int32_t serv_id = (packet_2dwords->param2 >> 16) & 0xffff;
 
@@ -1783,6 +1830,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_PLAYER_JOINED_NEW:
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (this->my_main_unit == nullptr || packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                    break;
+                }
+#endif
                 if (packet_2dwords->param2 != this->my_main_unit->index) {
                     sprintf(buf, "%s %s %s", TxtFile::AllLines[0xcc], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xcd]);
                     this->msglog.Add(buf, clr_log_sblack, 5000);
@@ -1790,6 +1842,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_PLAYER_JOINED:
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (this->my_main_unit == nullptr || packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                    break;
+                }
+#endif
                 if (packet_2dwords->param2 == this->my_main_unit->index) {
                     sprintf(buf, "%s %s %s", TxtFile::AllLines[0xd0], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xd1]);
                 } else {
@@ -1799,6 +1856,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_PLAYER_FLAGGED:
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                    break;
+                }
+#endif
                 sprintf(buf, "%s %s %s", TxtFile::AllLines[0xdd], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xde]);
                 this->msglog.Add(buf, clr_log_sblack, 5000);
 
@@ -1808,6 +1870,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_CHEAT_FAILED:
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                    break;
+                }
+#endif
                 sprintf(buf, "%s %s %s", TxtFile::AllLines[0xdf], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xe0]);
                 this->msglog.Add(buf, clr_log_sblack, 5000);
 
@@ -1817,6 +1884,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_CHEAT_OK:
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                    break;
+                }
+#endif
                 sprintf(buf, "%s %s %s", TxtFile::AllLines[0xe1], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xe2]);
                 this->msglog.Add(buf, clr_log_sblack, 5000);
 
@@ -1960,7 +2032,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             this->msglog.Add(txt_patch.GetLine(0x4e) + CString(" ") + packet_join->name + CString(" ") + txt_patch.GetLine(0x4f), clr_log_sblack, 5000);
             g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
 
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            if (this->my_main_unit != nullptr && packet_join->__as_dword == this->my_main_unit->index) {
+#else
             if (packet_join->__as_dword == this->my_main_unit->index) {
+#endif
                 if ((wnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
                     while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
                     {}
@@ -2014,9 +2090,23 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 this->my_main_unit = mp;
                 this->my_main_unit->diplomacy.SetAtGrow(0, 0);
                 this->my_main_unit->diplomacy.SetAtGrow(mp->index, 0x3a);
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+                    uint16_t key;
+                    CGameObject* obj;
+                    this->objects.GetNextAssoc(it, key, obj);
+                    if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CBackPack))) {
+                        obj->map_player = mp;
+                    }
+                }
+#endif
             } else if ((mp->flags & 1) == 0) {
 #ifdef A2CLIENT_PATCH
-                if (mp != this->my_main_unit && (!isin || mp->index >= this->my_main_unit->diplomacy.GetSize())) {
+                if (this->my_main_unit != nullptr && mp != this->my_main_unit && (!isin || mp->index >= this->my_main_unit->diplomacy.GetSize())) {
+                    this->my_main_unit->diplomacy.SetAtGrow(mp->index, 0);
+                }
+#elif defined(A2SERVER_PATCH)
+                if (this->my_main_unit != nullptr && mp != this->my_main_unit) {
                     this->my_main_unit->diplomacy.SetAtGrow(mp->index, 0);
                 }
 #else
@@ -2025,7 +2115,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
 #endif
             } else {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                if (this->my_main_unit != nullptr) {
+                    this->my_main_unit->diplomacy.SetAtGrow(mp->index, 1);
+                }
+#else
                 this->my_main_unit->diplomacy.SetAtGrow(mp->index, 1);
+#endif
             }
 
             this->map_players.SetAtGrow(mp->index, mp);
@@ -2046,11 +2142,22 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case PLAYER_LEFT: {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            if (this->my_main_unit == nullptr) {
+                break;
+            }
+#endif
             if (packet_2dwords->param1 == this->my_main_unit->index) {
                 wnd->PostMessage(MAIN_MSG_LEAVE_TO_NETWORK_MENU, 0, 0);
                 g_CLlDriver.Close();
                 break;
             }
+
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            if (packet_2dwords->param1 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param1] == nullptr) {
+                break;
+            }
+#endif
 
             CArray<uint16_t> tmp;
             for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
