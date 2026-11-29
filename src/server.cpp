@@ -4417,7 +4417,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             }
         }
         if (!is_reconnect) {
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, player);
+            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
     } else if (cheat_string.Find("#kill cheaters") == 0) {
         for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
