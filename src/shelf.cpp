@@ -431,23 +431,25 @@ void CMultiShopTemplate::ClearShelves() {
 }
 
 // 547b7b (client: 52c76b)
-void CMultiShopTemplate::ConfirmBuy(Unit* unit) {
+bool CMultiShopTemplate::ConfirmBuy(Unit* unit) {
     CMultiShopInstance* instance = this->FindInstanceFor(static_cast<Humanoid*>(unit));
     if (instance == nullptr) {
-        return;
+        return false;
     }
     instance->SetUnit(unit);
     instance->Buy();
+    return true;
 }
 
 // 547bbc (client: 52c7ac)
-void CMultiShopTemplate::ConfirmSell(Unit* unit) {
+bool CMultiShopTemplate::ConfirmSell(Unit* unit) {
     CMultiShopInstance* instance = this->FindInstanceFor(static_cast<Humanoid*>(unit));
     if (instance == nullptr) {
-        return;
+        return false;
     }
     instance->SetUnit(unit);
     instance->Sell();
+    return true;
 }
 
 // 547d7f (client: 52c96f)
@@ -484,16 +486,16 @@ Item* CMultiShopTemplate::BuyItem(Humanoid* humanoid, int16_t src_slot, int32_t 
 }
 
 // 547644 (client: 52c5bb)
-void CMultiShopTemplate::OpenShopFor(Unit* unit) {
+bool CMultiShopTemplate::OpenShopFor(Unit* unit) {
 #ifdef A2SERVER_PATCH
     if (CMultiShopInstance* existing = this->FindInstanceFor(static_cast<Humanoid*>(unit))) {
         existing->SetUnit(unit);
         existing->SendShelfState(-1);
-        return;
+        return true;
     }
 #endif
     if (this->shop_instances.GetSize() >= 250) {
-        return;
+        return false;
     }
     if (this->shelves[0].items.GetSize() == 0) {
         this->GenerateAssortment();
@@ -502,12 +504,13 @@ void CMultiShopTemplate::OpenShopFor(Unit* unit) {
     shop_instance->SetUnit(unit);
     this->shop_instances.SetAtGrow(this->shop_instances.GetSize(), shop_instance);
     shop_instance->SendShelfState(-1);
+    return true;
 }
 
 // 5474d8 (client: 52c461)
-void CMultiShopTemplate::GenerateAssortment() {
+int32_t CMultiShopTemplate::GenerateAssortment() {
     if (this->active_instances > 0) {
-        return;
+        return 0;
     }
     ShopAssortment assort;
     this->ClearShelves();
@@ -525,6 +528,7 @@ void CMultiShopTemplate::GenerateAssortment() {
             this->shelves[i].items[j]->shelf_id = this->shelves[i].shelf_id;
         }
     }
+    return 1;
 }
 
 // 546f8d (client: 52c1e1)
@@ -561,10 +565,10 @@ void CMultiShopTemplate::HandleItemOperation(Humanoid* humanoid, uint8_t op_type
 }
 
 // 5479c6 (client: 52c630)
-void CMultiShopTemplate::CloseInstance(Humanoid* humanoid) {
+bool CMultiShopTemplate::CloseInstance(Humanoid* humanoid) {
     int32_t index = this->FindInstanceIndex(humanoid);
     if (index == -1) {
-        return;
+        return true;
     }
     CMultiShopInstance* instance = this->shop_instances[index];
     this->shop_instances.RemoveAt(index);
@@ -579,6 +583,7 @@ void CMultiShopTemplate::CloseInstance(Humanoid* humanoid) {
         }
     }
     this->TryRefreshAssortment();
+    return true;
 }
 
 // 547dd4 (client: 52c9c4)

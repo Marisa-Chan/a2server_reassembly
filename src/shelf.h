@@ -61,11 +61,11 @@ public:
     void RefreshTick(); // 547dd4 (client: 52c9c4)
     int TryRefreshAssortment(); // 547e91 (client: 52ca6a) - refresh assortment if no live instances
     CMultiShopInstance* FindInstanceFor(Humanoid* humanoid); // 547468 (client: 52c3ef) - find shop instance for player's unit
-    void CloseInstance(Humanoid* humanoid); // 5479c6 (client: 52c630)
-    void GenerateAssortment(); // 5474d8 (client: 52c461)
-    void OpenShopFor(Unit* unit); // 547644 (client: 52c5bb)
-    void ConfirmBuy(Unit* unit); // 547b7b (client: 52c76b)
-    void ConfirmSell(Unit* unit); // 547bbc (client: 52c7ac)
+    bool CloseInstance(Humanoid* humanoid); // 5479c6 (client: 52c630) - always returns true
+    int32_t GenerateAssortment(); // 5474d8 (client: 52c461) - 0 while instances are open, otherwise 1
+    bool OpenShopFor(Unit* unit); // 547644 (client: 52c5bb) - false at the 250-instance cap, otherwise true
+    bool ConfirmBuy(Unit* unit); // 547b7b (client: 52c76b) - whether the player has an open instance
+    bool ConfirmSell(Unit* unit); // 547bbc (client: 52c7ac) - whether the player has an open instance
     void SellItemFor(Unit* unit, int amount, Item* item); // 547bfd (client: 52c7ed)
     void ReturnConsignedItems(Unit* unit); // 547d7f (client: 52c96f)
 
