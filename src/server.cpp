@@ -6152,8 +6152,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 out.from_player_id = player->player_id;
                 out.player_id = player->player_id;
                 out.token_id = chat_type;
-                // CC self.
-                out.to_player_id = packet_join->to_player_id;
+                // CC self: addressed to the sender (507381 loads player->player_id), not to the
+                // raw packet field, which is 0 for client chat and would broadcast the message.
+                out.to_player_id = player->player_id;
                 strcpy(out.name, packet_join->name);
                 g_NetStru1_main.QueuePacketSend(&out);
 #ifdef A2SERVER_PATCH
