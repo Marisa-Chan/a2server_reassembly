@@ -737,7 +737,8 @@ BOOL GameApp::InitInstance() {
 
     g_IsCdPresent = 1;
 
-    bufsz = 255;
+    // No size reset here: the binary passes the size left by the INSTALLDIR query to the "CD"
+    // query, so a longer CD value fails with ERROR_MORE_DATA and counts as "no CD".
     if (RegQueryValueExA(regkey, "CD", NULL, NULL, (uint8_t*)path, &bufsz) == ERROR_SUCCESS) {
         strcat(path, "\\");
 
