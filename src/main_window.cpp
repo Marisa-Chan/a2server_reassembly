@@ -2312,9 +2312,10 @@ void MainWindow::IdleLoop() {
                     }
                 }
                 
-                // Some kind of timeout?
-                int32_t timeout_threshold = g_ServerConfig.arena_time_limit * 60000;
-                if (timeout_threshold <= g_Server->map_elapsed_time2) {
+                // Some kind of timeout? (48abc7: JA - an unsigned compare, so the
+                // 0x7FFFFFFF "no limit" value never fires)
+                uint32_t timeout_threshold = g_ServerConfig.arena_time_limit * 60000;
+                if (timeout_threshold <= (uint32_t)g_Server->map_elapsed_time2) {
                     if (g_ServerConfig.gameType == GAME_TYPE_ARENA) {
                         if (g_Server->game_started == 0) {
                             g_Server->ResetArenaRound(2);
