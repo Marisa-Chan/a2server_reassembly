@@ -137,6 +137,7 @@ public:
     Diplomacy(); // 5b5855 (client: 5839c5)
     void RegisterPlayer(Player* player); // 5b545f (client: 5835cf) - Register player in the diplomacy matrix.
     void RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag); // 5b5643 (client: 5837b3)
+    bool AreAtWar(Unit* unit1, Unit* unit2); // 5b5816 (client: 583986) - Check if unit1's owner is at war with unit2's owner.
 };
 ASSERT_SIZE(Diplomacy, 0x132C);
 
@@ -461,7 +462,6 @@ public:
     int32_t PickFallbackBuff(Unit* unit, UnitList* list); // 5b6862 (client: 5849d2) - fallback buff selection for CastSelfHealOrBuff; returns 1 when a cast was started
     void InitUnitCombatProfile(Unit* unit); // 5af6f5 (client: 57d865)
     void BuildAllyList(Group* group); // 5add64 (client: 57bed4) - Build nearby friendly unit list from `group`.
-    bool AreAtWar(Unit* unit1, Unit* unit2); // 5b5816 (client: 583986) - Check if unit1's owner is at war with unit2's owner.
 
     void PrepareUnitOrder(Unit* unit); // 5a9832 (client: 5779a2)
     void OrderHoldPosition(Unit* unit); // 5a93f4 (client: 577564)

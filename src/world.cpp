@@ -265,7 +265,7 @@ void World::SplitTargetLists(Unit* unit, UnitList* pList) {
         }
 
         // Classify: enemy -> attack list; others -> non-attack list.
-        if (this->AreAtWar(unit, u)) {
+        if (this->diplomacy.AreAtWar(unit, u)) {
             this->targets.unit_list.AddTail(u);
         } else {
             this->non_targets.unit_list.AddTail(u);
@@ -288,7 +288,7 @@ void World::FilterByRelation(Unit* unit, UnitList* list, int32_t flag) {
         Unit* other = list->unit_list.GetNext(it);
 
         bool should_remove = false;
-        if ((int)this->AreAtWar(unit, other) == flag) {
+        if ((int)this->diplomacy.AreAtWar(unit, other) == flag) {
             should_remove = true;
         } else if ((other->enchantments & (1u << spell::invisibility)) != 0) {
             bool can_see = false;
@@ -667,13 +667,13 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
 
 // Check if two units are at war.
 // 5b5816 (client: 583986) - Check if unit1's owner is at war with unit2's owner.
-bool World::AreAtWar(Unit* unit1, Unit* unit2) {
+bool Diplomacy::AreAtWar(Unit* unit1, Unit* unit2) {
 #ifdef A2SERVER_PATCH
     if (unit2->pOwner == nullptr || unit1->pOwner == nullptr) {
         return false;
     }
 #endif
-    return (this->diplomacy.diplomacy[unit1->pOwner->player_id][unit2->pOwner->player_id] & DIPLO_WAR) != 0;
+    return (this->diplomacy[unit1->pOwner->player_id][unit2->pOwner->player_id] & DIPLO_WAR) != 0;
 }
 
 // Packed distance/facing metric between two units:
@@ -1672,7 +1672,7 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
             POSITION it2 = (list != nullptr) ? list->unit_list.GetHeadPosition() : nullptr;
             while (it2 != nullptr) {
                 Unit* other = list->unit_list.GetNext(it2);
-                if (this->AreAtWar(caster, other)) {
+                if (this->diplomacy.AreAtWar(caster, other)) {
                     enemy_count++;
                 } else if (other == caster) {
                     friendly_count += 100;
