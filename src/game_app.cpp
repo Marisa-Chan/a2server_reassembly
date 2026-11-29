@@ -778,12 +778,7 @@ BOOL GameApp::InitInstance() {
         Resources::StaticAddResFile("world.res");
     }
 #else
-    try {
-        Resources::StaticAddResFile("world_srv.res");
-    } catch (CException* e) {
-        e->Delete();
-        Resources::StaticAddResFile("world.res");
-    }
+    Resources::StaticAddResFile("world.res"); // the binary loads only this one
 #endif
     try {
 #ifdef A2SERVER_PATCH
