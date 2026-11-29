@@ -5574,7 +5574,7 @@ void SendWWWReport(const CString& surl, const CString& data, int val3) {
     }
 
     HINTERNET url = InternetOpenUrlA(agent, tmp, nullptr, 0, INTERNET_FLAG_DONT_CACHE | INTERNET_FLAG_RELOAD, 0);
-    if (!url == 0) {
+    if (!url) {
         InternetCloseHandle(agent);
         return;
     }
