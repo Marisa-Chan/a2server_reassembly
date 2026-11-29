@@ -4532,7 +4532,8 @@ void World::AiDefendBrain(Group* group) {
 
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
-        int32_t tick16_diff = std::abs(unit->eye2->tick16 - g_Server->tick16);
+        // Only the low words of both counters are compared (5ae8e3 / 5ae8ef MOV AX,DX).
+        int32_t tick16_diff = std::abs((int32_t)(uint16_t)unit->eye2->tick16 - (int32_t)(uint16_t)g_Server->tick16);
         if (unit->hp != unit->hp_max && tick16_diff < 30) {
             this->DoMoveStep(unit, unit->eye2->attack_move_pos);
         } else {
