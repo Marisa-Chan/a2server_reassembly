@@ -49,13 +49,13 @@ UnitToHit& UnitToHit::operator-=(const UnitToHit &b) {
     for (int32_t i = 0; i < this->skill_levels.size(); i++){
         this->skill_levels[i] -= b.skill_levels[i];
     }
-    this->attack += b.attack;
-    this->hand_damage_min += b.hand_damage_min;
-    this->hand_damage_spread += b.hand_damage_spread;
-    this->some_damage_min += b.some_damage_min;
-    this->some_damage_spread += b.some_damage_spread;
-    this->some_damage2_min += b.some_damage2_min;
-    this->some_damage2_spread += b.some_damage2_spread;
+    this->attack -= b.attack;
+    this->hand_damage_min -= b.hand_damage_min;
+    this->hand_damage_spread -= b.hand_damage_spread;
+    this->some_damage_min -= b.some_damage_min;
+    this->some_damage_spread -= b.some_damage_spread;
+    this->some_damage2_min -= b.some_damage2_min;
+    this->some_damage2_spread -= b.some_damage2_spread;
 
     if (this->some_damage2_min + this->some_damage2_spread != 0) {
         this->spell_id = 0;
