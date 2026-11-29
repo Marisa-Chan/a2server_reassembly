@@ -26,13 +26,13 @@ public:
     Player* FindById(uint16_t player_id); // 535b50 (client: 520402) - find player by numeric id
     Player* FindByHatCharId(int32_t a, int32_t b); // 535e94 (client: none) - find player by HAT character id (hat_char_id1==a && hat_char_id2==b)
 
-    Player* FindByTokenId(uint16_t token_id); // 535c46 (client: 520449) - GetByTokenID
+    Player* FindByTokenId(int16_t token_id); // 535c46 (client: 520449) - GetByTokenID
     int CountCD(); // 536092 (client: 52057e)
     int32_t GetMaxPlayerId(); // 535f97 (client: 52052f) - returns max player_id in list
     void ResetFrags(); // 536286 (client: none) - Reset all players' frags to 0
     void Serialize(CArchive& ar); // 55afb3 (client: 536e8d) - Serialize
 
-    Player* GetHead(); // 5b70f0 (client: 585150)
+    Player* GetHead(); // 5b70f0 (client: 585150) - 5b70f0 is a stub; the body lives at 5a0100
     Player* GetNext(Player* player); // 5b7110 (client: 547970) - Avoid this O(N^2) crap, use normal iteration over `list`.
 
     ~PlayersList(); // 534c02 (client: 51feea)

@@ -128,7 +128,7 @@ Player* PlayersList::FindById(uint16_t player_id) {
 
 // Find player by token id.
 // 535c46 (client: 520449) - GetByTokenID
-Player* PlayersList::FindByTokenId(uint16_t token_id) {
+Player* PlayersList::FindByTokenId(int16_t token_id) {
     POSITION it = this->list.GetHeadPosition();
     Player* player = it ? this->list.GetNext(it) : nullptr;
     while (player != nullptr) {
@@ -528,7 +528,7 @@ void PlayersList::ProcessPlayerTimeouts() {
 }
 #endif
 
-// 5b70f0 (client: 585150)
+// 5b70f0 (client: 585150) - stub that calls the body at 5a0100
 Player* PlayersList::GetHead() {
     if (this->list.IsEmpty()) {
         return nullptr;
