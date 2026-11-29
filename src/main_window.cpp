@@ -95,6 +95,32 @@ static bool GetWindowScreenRect(MainWindow* wnd, RECT* out_rect) {
     *out_rect = rc;
     return true;
 }
+
+struct DiplomacyEntryMeta {
+    uint32_t player_id;
+    uint8_t baseline_flags;
+};
+
+static CArray<DiplomacyEntryMeta> s_diplomacy_meta;
+
+static constexpr uint8_t DIPLO_OUTGOING_MASK = DIPLO_WAR | DIPLO_ALLIANCE | DIPLO_MUTE | DIPLO_VISION_SHARE;
+
+static uint8_t PackDiplomacyEntryFlags(const DiplomacyEntry* entry) {
+    uint8_t flags = 0;
+    if (entry->enemy != 0) {
+        flags |= DIPLO_WAR;
+    }
+    if (entry->ally != 0) {
+        flags |= DIPLO_ALLIANCE;
+    }
+    if (entry->see != 0) {
+        flags |= DIPLO_VISION_SHARE;
+    }
+    if (entry->mute != 0) {
+        flags |= DIPLO_MUTE;
+    }
+    return flags;
+}
 #endif
 
 
@@ -680,6 +706,12 @@ void MainWindow::ClearDiplomacyEntries() {
         }
     }
     this->diplomacy_entries->RemoveAll();
+#ifdef A2CLIENT_PATCH
+    s_diplomacy_meta.RemoveAll();
+    if (this->vis_map_context == nullptr || this->vis_map_context->my_main_unit == nullptr) {
+        return;
+    }
+#endif
 
     for (int32_t i = 0; i < this->vis_map_context->map_players.GetSize(); i++) {
         MapPlayerData* mpd = this->vis_map_context->map_players[i];
@@ -692,9 +724,163 @@ void MainWindow::ClearDiplomacyEntries() {
             uint16_t dipl_flags = this->vis_map_context->my_main_unit->diplomacy[mpd->index];
             DiplomacyEntry* entry = new DiplomacyEntry(mpd->name, (dipl_flags & DIPLO_WAR) != 0, (dipl_flags & DIPLO_ALLIANCE) != 0, (dipl_flags & DIPLO_VISION_SHARE) != 0, (dipl_flags & DIPLO_MUTE) != 0);
             this->diplomacy_entries->Add(entry);
+#ifdef A2CLIENT_PATCH
+            DiplomacyEntryMeta meta;
+            meta.player_id = mpd->index;
+            meta.baseline_flags = dipl_flags & DIPLO_OUTGOING_MASK;
+            s_diplomacy_meta.Add(meta);
+#endif
         }
     }
 }
+
+#ifdef A2CLIENT_PATCH
+void MainWindow::SyncDiplomacyRoster() {
+    if (this->vis_msgbox == nullptr) {
+        this->ClearDiplomacyEntries();
+        return;
+    }
+    if (this->vis_map_context == nullptr || this->vis_map_context->my_main_unit == nullptr) {
+        return;
+    }
+
+    bool changed = false;
+    int32_t expected_idx = 0;
+    for (int32_t i = 0; i < this->vis_map_context->map_players.GetSize(); i++) {
+        MapPlayerData* mpd = this->vis_map_context->map_players[i];
+        if (mpd != nullptr && (mpd->flags & 1) == 0) {
+            if (expected_idx >= s_diplomacy_meta.GetSize() ||
+                expected_idx >= this->diplomacy_entries->GetSize() ||
+                s_diplomacy_meta[expected_idx].player_id != mpd->index ||
+                strcmp((*this->diplomacy_entries)[expected_idx]->name, mpd->name) != 0) {
+                changed = true;
+                break;
+            }
+            expected_idx++;
+        }
+    }
+    if (!changed && expected_idx != s_diplomacy_meta.GetSize()) {
+        changed = true;
+    }
+    if (!changed) {
+        return;
+    }
+
+    VisListBoxDiplomacy* listbox = (VisListBoxDiplomacy*)this->vis_msgbox->FindChild(2);
+    if (listbox != nullptr) {
+        listbox->WriteRadioState();
+    }
+
+    CArray<DiplomacyEntry*> new_entries;
+    CArray<DiplomacyEntryMeta> new_meta;
+
+    for (int32_t i = 0; i < this->vis_map_context->map_players.GetSize(); i++) {
+        MapPlayerData* mpd = this->vis_map_context->map_players[i];
+        if (mpd == nullptr || (mpd->flags & 1) != 0) {
+            continue;
+        }
+        if (mpd->index >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
+            this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(mpd->index, 0);
+        }
+
+        int32_t found = -1;
+        for (int32_t j = 0; j < s_diplomacy_meta.GetSize() && j < this->diplomacy_entries->GetSize(); j++) {
+            if (s_diplomacy_meta[j].player_id == mpd->index &&
+                strcmp((*this->diplomacy_entries)[j]->name, mpd->name) == 0) {
+                found = j;
+                break;
+            }
+        }
+
+        if (found >= 0) {
+            DiplomacyEntry* prev = (*this->diplomacy_entries)[found];
+            new_entries.Add(new DiplomacyEntry(mpd->name, prev->enemy, prev->ally, prev->see, prev->mute));
+            new_meta.Add(s_diplomacy_meta[found]);
+        } else {
+            uint16_t dipl_flags = this->vis_map_context->my_main_unit->diplomacy[mpd->index];
+            new_entries.Add(new DiplomacyEntry(mpd->name, (dipl_flags & DIPLO_WAR) != 0, (dipl_flags & DIPLO_ALLIANCE) != 0, (dipl_flags & DIPLO_VISION_SHARE) != 0, (dipl_flags & DIPLO_MUTE) != 0));
+            DiplomacyEntryMeta meta;
+            meta.player_id = mpd->index;
+            meta.baseline_flags = dipl_flags & DIPLO_OUTGOING_MASK;
+            new_meta.Add(meta);
+        }
+    }
+
+    for (int32_t i = 0; i < this->diplomacy_entries->GetSize(); i++) {
+        delete (*this->diplomacy_entries)[i];
+    }
+    this->diplomacy_entries->Copy(new_entries);
+    s_diplomacy_meta.Copy(new_meta);
+
+    this->vis_msgbox->ReadData(&this->diplomacy_entries);
+    this->vis_msgbox->Redraw();
+}
+
+void MainWindow::SyncDiplomacyValues() {
+    if (this->vis_msgbox == nullptr) {
+        this->ClearDiplomacyEntries();
+        return;
+    }
+    if (this->vis_map_context == nullptr || this->vis_map_context->my_main_unit == nullptr) {
+        return;
+    }
+
+    VisListBoxDiplomacy* listbox = (VisListBoxDiplomacy*)this->vis_msgbox->FindChild(2);
+    if (listbox == nullptr) {
+        return;
+    }
+
+    int32_t count = listbox->enemy_radios->GetSize();
+    if (s_diplomacy_meta.GetSize() < count) {
+        count = s_diplomacy_meta.GetSize();
+    }
+    if (this->diplomacy_entries->GetSize() < count) {
+        count = this->diplomacy_entries->GetSize();
+    }
+
+    for (int32_t j = 0; j < count; j++) {
+        uint32_t pid = s_diplomacy_meta[j].player_id;
+        if (pid >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
+            continue;
+        }
+
+        uint8_t new_srv = this->vis_map_context->my_main_unit->diplomacy[pid] & DIPLO_OUTGOING_MASK;
+        uint8_t base = s_diplomacy_meta[j].baseline_flags;
+        if (new_srv == base) {
+            continue;
+        }
+
+        DiplomacyEntry* entry = (*this->diplomacy_entries)[j];
+        listbox->enemy_radios->ElementAt(j)->WriteData(&entry->enemy);
+        listbox->ally_radios->ElementAt(j)->WriteData(&entry->ally);
+        listbox->see_radios->ElementAt(j)->WriteData(&entry->see);
+        listbox->mute_radios->ElementAt(j)->WriteData(&entry->mute);
+        uint8_t cur_ui = PackDiplomacyEntryFlags(entry);
+
+        constexpr uint8_t stance_mask = DIPLO_WAR | DIPLO_ALLIANCE;
+        if ((new_srv & stance_mask) != (base & stance_mask) && (cur_ui & stance_mask) == (base & stance_mask)) {
+            entry->enemy = (new_srv & DIPLO_WAR) != 0;
+            entry->ally = (new_srv & DIPLO_ALLIANCE) != 0;
+            listbox->enemy_radios->ElementAt(j)->ReadData(&entry->enemy);
+            listbox->ally_radios->ElementAt(j)->ReadData(&entry->ally);
+            listbox->enemy_radios->ElementAt(j)->Redraw();
+            listbox->ally_radios->ElementAt(j)->Redraw();
+        }
+        if ((new_srv & DIPLO_VISION_SHARE) != (base & DIPLO_VISION_SHARE) && (cur_ui & DIPLO_VISION_SHARE) == (base & DIPLO_VISION_SHARE)) {
+            entry->see = (new_srv & DIPLO_VISION_SHARE) != 0;
+            listbox->see_radios->ElementAt(j)->ReadData(&entry->see);
+            listbox->see_radios->ElementAt(j)->Redraw();
+        }
+        if ((new_srv & DIPLO_MUTE) != (base & DIPLO_MUTE) && (cur_ui & DIPLO_MUTE) == (base & DIPLO_MUTE)) {
+            entry->mute = (new_srv & DIPLO_MUTE) != 0;
+            listbox->mute_radios->ElementAt(j)->ReadData(&entry->mute);
+            listbox->mute_radios->ElementAt(j)->Redraw();
+        }
+
+        s_diplomacy_meta[j].baseline_flags = new_srv;
+    }
+}
+#endif
 
 // 49152f  client 495c94
 // 49152f (client: 495c94)
@@ -2866,18 +3052,41 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->vis_msgbox = nullptr;
 
         if (code == VIS_MSG_HIDE_SCREEN) {
-            int j = 0;
-            for (int i = 0; i < this->vis_map_context->map_players.GetSize(); i++) {
-                MapPlayerData* mp = this->vis_map_context->map_players[i];
-                if (mp != nullptr && (mp->flags & 1) == 0) {
 #ifdef A2CLIENT_PATCH
-                    if (j >= this->diplomacy_entries->GetSize()) {
-                        break;
+            if (this->vis_map_context != nullptr && this->vis_map_context->my_main_unit != nullptr) {
+                int32_t count = this->diplomacy_entries->GetSize();
+                if (s_diplomacy_meta.GetSize() < count) {
+                    count = s_diplomacy_meta.GetSize();
+                }
+                for (int32_t j = 0; j < count; j++) {
+                    uint32_t pid = s_diplomacy_meta[j].player_id;
+                    DiplomacyEntry* visdp = (*this->diplomacy_entries)[j];
+                    if (pid >= this->vis_map_context->map_players.GetSize()) {
+                        continue;
+                    }
+                    MapPlayerData* mp = this->vis_map_context->map_players[pid];
+                    if (mp == nullptr || (mp->flags & 1) != 0 || strcmp(visdp->name, mp->name) != 0) {
+                        continue;
                     }
                     if (mp->index >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
                         this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(mp->index, 0);
                     }
-#endif
+
+                    uint16_t dpl = this->vis_map_context->my_main_unit->diplomacy[mp->index] & (DIPLO_THEY_WAR | DIPLO_THEY_ALLIED | DIPLO_SHARED_VISION);
+                    dpl |= PackDiplomacyEntryFlags(visdp);
+                    this->vis_map_context->my_main_unit->diplomacy[mp->index] = dpl;
+                }
+
+                this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(
+                    this->vis_map_context->my_main_unit->index,
+                    DIPLO_THEY_ALLIED | DIPLO_VISION_SHARE | DIPLO_SHARED_VISION | DIPLO_ALLIANCE);
+                this->vis_map_context->SendDiplomacyState();
+            }
+#else
+            int j = 0;
+            for (int i = 0; i < this->vis_map_context->map_players.GetSize(); i++) {
+                MapPlayerData* mp = this->vis_map_context->map_players[i];
+                if (mp != nullptr && (mp->flags & 1) == 0) {
                     DiplomacyEntry* visdp = (*this->diplomacy_entries)[j];
 
                     uint16_t dpl = this->vis_map_context->my_main_unit->diplomacy[mp->index] & (DIPLO_THEY_WAR | DIPLO_THEY_ALLIED | DIPLO_SHARED_VISION);
@@ -2907,6 +3116,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
             }
 
             this->vis_map_context->SendDiplomacyState();
+#endif
         }
 
         delete obj;

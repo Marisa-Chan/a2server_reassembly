@@ -520,6 +520,10 @@ public:
     void SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, int32_t tab); // 48cca1 (client: 490e2b)
 
     void ClearDiplomacyEntries(); // 494a9e (client: 4995f9)
+#ifdef A2CLIENT_PATCH
+    void SyncDiplomacyRoster();
+    void SyncDiplomacyValues();
+#endif
 
     void PlayDefaultMusic(); // 494c91 (client: 4997ec)
 

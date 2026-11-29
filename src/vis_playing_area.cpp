@@ -2007,21 +2007,31 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 this->my_main_unit->diplomacy.SetAtGrow(0, 0);
                 this->my_main_unit->diplomacy.SetAtGrow(mp->index, 0x3a);
             } else if ((mp->flags & 1) == 0) {
+#ifdef A2CLIENT_PATCH
+                if (mp != this->my_main_unit && (!isin || mp->index >= this->my_main_unit->diplomacy.GetSize())) {
+                    this->my_main_unit->diplomacy.SetAtGrow(mp->index, 0);
+                }
+#else
                 if (mp != this->my_main_unit) {
                     this->my_main_unit->diplomacy.SetAtGrow(mp->index, 0);
                 }
+#endif
             } else {
                 this->my_main_unit->diplomacy.SetAtGrow(mp->index, 1);
             }
 
             this->map_players.SetAtGrow(mp->index, mp);
 
+#ifdef A2CLIENT_PATCH
+            wnd->SyncDiplomacyRoster();
+#else
             wnd->ClearDiplomacyEntries();
 
             if (wnd->vis_msgbox) {
                 wnd->vis_msgbox->ReadData(&wnd->diplomacy_entries);
                 wnd->vis_msgbox->Redraw();
             }
+#endif
 
             wnd->vis_root->MsgProc(VIS_MSG_ROSTER_CHANGED, 0, 0);
         }
@@ -2067,12 +2077,16 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             this->map_players[packet_2dwords->param1] = nullptr; //WAT ? not delete?
             wnd->vis_root->MsgProc(VIS_MSG_ROSTER_CHANGED, 0, 0);
 
+#ifdef A2CLIENT_PATCH
+            wnd->SyncDiplomacyRoster();
+#else
             wnd->ClearDiplomacyEntries();
 
             if (wnd->vis_msgbox) {
                 wnd->vis_msgbox->ReadData(&wnd->diplomacy_entries);
                 wnd->vis_msgbox->Redraw();
             }
+#endif
         }
         break;
 
@@ -2300,14 +2314,15 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             memcpy(this->my_main_unit->diplomacy.GetData(), packet_terrain->buf, packet_terrain->count * 2);
 #ifdef A2CLIENT_PATCH
             this->my_main_unit->diplomacy.SetAtGrow(this->my_main_unit->index, DIPLO_THEY_ALLIED | DIPLO_VISION_SHARE | DIPLO_SHARED_VISION | DIPLO_ALLIANCE);
-#endif
-
+            wnd->SyncDiplomacyValues();
+#else
             wnd->ClearDiplomacyEntries();
 
             if (wnd->vis_msgbox) {
                 wnd->vis_msgbox->ReadData(&wnd->diplomacy_entries);
                 wnd->vis_msgbox->Redraw();
             }
+#endif
             break;
 
         case CREATURE_KNOWLEDGE: {

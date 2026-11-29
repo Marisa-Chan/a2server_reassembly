@@ -200,6 +200,17 @@ void VisDiplomacy::ReadData(const void* buf) {
     this->diplomacy = (CArray<DiplomacyEntry*>**)buf;
 
     VisListBoxDiplomacy* old_listbox = (VisListBoxDiplomacy*)this->FindChild(2);
+#ifdef A2CLIENT_PATCH
+    int32_t old_vis_start = 0;
+    int32_t old_selected = -1;
+    if (old_listbox != nullptr) {
+        old_vis_start = old_listbox->vis_start_index;
+        old_selected = old_listbox->selected_index;
+        if (old_listbox->scrollbox_id >= 0) {
+            this->DestroyChildById(old_listbox->scrollbox_id);
+        }
+    }
+#endif
     old_listbox->RestoreRect();
     CRect rc = old_listbox->GetRect();
     this->DestroyChild(old_listbox);
@@ -214,6 +225,21 @@ void VisDiplomacy::ReadData(const void* buf) {
     this->AddChild(listbox);
     listbox->UpdateScrollBar();
     listbox->SetCaptionLabel((VisLabel*)this->FindChild(-1));
+#ifdef A2CLIENT_PATCH
+    const int32_t btn_ids[3] = {5, 6, 4};
+    for (int32_t i = 0; i < 3; i++) {
+        CVisualObject* dobj = this->FindChild(btn_ids[i]);
+        if (dobj != nullptr) {
+            listbox->SetDownObj(dobj);
+        }
+    }
+    if (old_vis_start > 0 && listbox->diplomacy->GetSize() > listbox->num_vis_entry) {
+        listbox->SelectItem(old_vis_start);
+    }
+    if (old_selected >= 0 && old_selected < listbox->diplomacy->GetSize()) {
+        listbox->selected_index = old_selected;
+    }
+#endif
 }
 
 
