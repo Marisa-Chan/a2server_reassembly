@@ -3815,7 +3815,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
                 sock->player_dpid = createmsg->dpId;
                 sock->is_in_use = 1;
                 sock->latency_check.num = 0;
-                sock->latency_check.calc_latency = sock->latency;
+                sock->latency_check.calc_latency = this->latency; // 52543d: the driver's estimate
                 sock->latency = 0;
                 sock->stat_pkts_queued = 0;
                 sock->stat_pkts_sent = 0;
