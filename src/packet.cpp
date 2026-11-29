@@ -946,9 +946,10 @@ void PacketUnitEquipment::ReadFrom(NetClientPeer* net) {
 
 // 5278ce (client: 51689e) - variable (5.29)
 uint32_t PacketUnitEquipment::GetDataSize() {
-    // 5278CE  variable: 0x1D - (12 - popcount(flags)) * 2
+    // 5278CE  variable: 0x1D - (12 - popcount(flags)) * 2; the popcount runs over all 16 flag
+    // bits (5278f0 CMP 0x10).
     int popcount = 0;
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 16; i++) {
         if (this->flags & (1 << i)) {
             popcount++;
         }
