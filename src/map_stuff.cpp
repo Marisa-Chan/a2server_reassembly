@@ -1170,11 +1170,16 @@ void TerrainMap::MoveUnitBlockers(Unit* unit, PosYX yx, uint8_t t) {
                 int x = j + yx.x - dx;
                 int y = i + yx.y - dy;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+                // Patch-only bounds check: the retail store below is unchecked.
                 if (x < 0 || x >= 8 || y < 0 || y >= 8) {
                     continue;
                 }
+                this->footprint_scratch(y, x) = 2;
+#else
+                // Retail (596b20-596b2d): an unchecked byte store at footprint_scratch + x * 8 + y
+                // that lands in the following TerrainMap fields when (x, y) leave 0..7.
+                this->footprint_scratch.data()[x * 8 + y] = 2;
 #endif
-                this->footprint_scratch(y, x) = 2; // y x for save order how it's in original
             }
         }
     }
