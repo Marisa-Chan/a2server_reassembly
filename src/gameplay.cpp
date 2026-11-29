@@ -689,6 +689,7 @@ int32_t VisMiniMap::OnLButtonDown(uint32_t wparam, CPoint pos) {
     CSprite256* cur_sprite = g_mousept.GetCursorSprite();
     if (cur_sprite == g_Cursors[0x11]->GetSprite()) {
         mc->MsgProc(VIS_MSG_SCROLL_VIEW, x, y);
+        return 0; // 4b0920: the scroll branch returns before the order mode is cleared
     } else {
         if (mode == 1) {
             x = ((pos.x - ox) - rc.left) >> z;
