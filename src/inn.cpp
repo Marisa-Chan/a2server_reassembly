@@ -143,10 +143,13 @@ void Inn::InnCreateQuests(Player* player) {
     //  KillN (vtable: 60F9C0)
     // =====================================================================
     {
-        // Collect type/face histogram: candidates[face][typeId]
-        // typeId in 0x40..0x80 (actually, 0x40..0x6a, but the loop below goes through 0x40 values), face in 0..4
+        // Collect type/face histogram: counts[face - 1][typeId]
+        // typeId in 0x40..0x80 (actually, 0x40..0x6a, but the loop below goes through 0x40 values),
+        // face in 1..5 (56270d SUB EDX,1: the binary indexes the row by face - 1, so faces 1..5 are
+        // counted and the candidate face is row + 1).
         static const int TYPE_MIN = 0x40;
         static const int TYPE_MAX = 0x80;
+        static const int FACE_MIN = 1;
         static const int FACE_MAX = 5;
         int counts[FACE_MAX][TYPE_MAX] = {};
 
@@ -175,7 +178,9 @@ void Inn::InnCreateQuests(Player* player) {
 
                 int tid = (uint8_t)u->typeId;
                 int fid = (uint8_t)u->face;
-                if (fid < 0 || fid >= FACE_MAX) {
+                // The binary has no face range test: face 0 lands below the histogram and face 6 or
+                // more writes past it. Such units are skipped here on purpose.
+                if (fid < FACE_MIN || fid > FACE_MAX) {
                     continue;
                 }
                 if (tid < TYPE_MIN || tid >= TYPE_MAX) {
@@ -200,10 +205,10 @@ void Inn::InnCreateQuests(Player* player) {
                 // remove_existing_n_monters_quests_wrapper hook (56289E):
                 // duplicate-quest and name-filter gating before counting
                 if (tangar_quests::FilterKillNCandidate(player, MonsterTypeFace::Make(tid, fid))) {
-                    counts[fid][tid]++;
+                    counts[fid - 1][tid]++;
                 }
 #else
-                counts[fid][tid]++;
+                counts[fid - 1][tid]++;
 #endif
             }
         }
@@ -215,7 +220,7 @@ void Inn::InnCreateQuests(Player* player) {
         for (int f = 0; f < FACE_MAX; f++) {
             for (int t = TYPE_MIN; t < TYPE_MAX; t++) {
                 if (counts[f][t] > 0) {
-                    candidates.push_back({f, t, counts[f][t]});
+                    candidates.push_back({f + 1, t, counts[f][t]});
                 }
             }
         }
