@@ -4961,6 +4961,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
                 st ^= 0x8000;
             }
         }
+        this->vis_map_context->UpdateSelectionState(); // 48f406: last statement of the block
     }
 
     this->vis_right_panel->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
