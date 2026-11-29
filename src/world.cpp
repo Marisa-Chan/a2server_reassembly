@@ -1122,14 +1122,14 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
 // Fallback buff selection for CastSelfHealOrBuff: pick a random allied unit from `list`
 // and attempt to cast heal/buff spells on it.
 // 5b6862 (client: 5849d2) - fallback buff selection for CastSelfHealOrBuff.
-void World::PickFallbackBuff(Unit* unit, UnitList* list) {
+int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
     // Heal self.
     if (unit->hp != unit->hp_max) {
         Spell* heal = unit->spell_book->GetSpell(spell::heal);
         if (heal != nullptr) {
             unit->eye2->action_done = 1;
             this->BeginAutobuffCast(unit, unit, heal);
-            return;
+            return 1;
         }
     }
 
@@ -1138,7 +1138,7 @@ void World::PickFallbackBuff(Unit* unit, UnitList* list) {
     if (shield != nullptr && (unit->enchantments & (1 << shield->spell_id)) == 0) {
         unit->eye2->action_done = 1;
         this->BeginAutobuffCast(unit, unit, shield);
-        return;
+        return 1;
     }
 
     // Pick a random same-player target from the provided list.
@@ -1153,7 +1153,7 @@ void World::PickFallbackBuff(Unit* unit, UnitList* list) {
     }
 
     if (target == nullptr || target->pOwner != unit->pOwner) {
-        return;
+        return 0;
     }
 
     // Heal.
@@ -1162,13 +1162,13 @@ void World::PickFallbackBuff(Unit* unit, UnitList* list) {
         if (heal != nullptr) {
             unit->eye2->action_done = 1;
             this->BeginAutobuffCast(unit, target, heal);
-            return;
+            return 1;
         }
     }
 
     // Only consider buffs when caster has full mana.
     if (unit->mp != unit->mp_max) {
-        return;
+        return 0;
     }
 
     // Build a list of affordable defensive buff spells excluding heal/shield.
@@ -1186,11 +1186,12 @@ void World::PickFallbackBuff(Unit* unit, UnitList* list) {
     POSITION buff_pos = buffs.FindIndex(index);
     Spell* buff = (buff_pos != nullptr) ? buffs.GetAt(buff_pos) : nullptr;
     if (buff == nullptr || (target->enchantments & (1 << buff->spell_id)) != 0) {
-        return;
+        return 0;
     }
 
     unit->eye2->action_done = 1;
     this->BeginAutobuffCast(unit, target, buff);
+    return 1;
 }
 
 // Pick a spell from the caster's spellbook and start casting it at the
@@ -4279,10 +4280,10 @@ void World::ProcessGroupRecall(Group* group) {
 }
 
 // 5ab92c (client: 579a9c)
-void World::UpdateGroupCenter(Group* group) {
+uint16_t World::UpdateGroupCenter(Group* group) {
     int32_t count = group->unit_list.GetCount();
     if (count == 0) {
-        return;
+        return 0;
     }
 
     uint16_t sum_x = 0;
@@ -4321,6 +4322,7 @@ void World::UpdateGroupCenter(Group* group) {
     group->group_sub->max_unit_dist = max_distance;
     group->group_sub->max_scan_range = max_scan_range;
     group->group_sub->max_dist_plus_scan = max_sum;
+    return avg_yx.val;
 }
 
 // 5ad2c1 (client: 57b431)

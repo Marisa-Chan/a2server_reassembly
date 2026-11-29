@@ -310,7 +310,7 @@ public:
 
     void DoScriptedPatrol(Unit* unit); // 5ab35b (client: 5794cb)
     void DoScriptedWalk(Unit* unit); // 5ab5e3 (client: 579753)
-    void UpdateGroupCenter(Group* group); // 5ab92c (client: 579a9c)
+    uint16_t UpdateGroupCenter(Group* group); // 5ab92c (client: 579a9c) - returns the average position (y << 8 | x), 0 for an empty group
     void ScanNearbyUnits(Group* group); // 5adb16 (client: 57bc86)
     int32_t GetTargetScore(Unit* unit, Unit* target); // 5ad2c1 (client: 57b431)
     void AssignBestTargets(Group* group); // 5ae471 (client: 57c5e1)
@@ -458,7 +458,7 @@ public:
     void OrderWalkTo(Unit* unit, uint8_t a, uint8_t b); // 5a925c (client: 5773cc) - helper for DoScriptedWalk.
 
     void FilterBuffTargets(Unit* unit, UnitList* list); // 5a39ad (client: 571b1d) - filter UnitList for CastSelfHealOrBuff.
-    void PickFallbackBuff(Unit* unit, UnitList* list); // 5b6862 (client: 5849d2) - fallback buff selection for CastSelfHealOrBuff.
+    int32_t PickFallbackBuff(Unit* unit, UnitList* list); // 5b6862 (client: 5849d2) - fallback buff selection for CastSelfHealOrBuff; returns 1 when a cast was started
     void InitUnitCombatProfile(Unit* unit); // 5af6f5 (client: 57d865)
     void BuildAllyList(Group* group); // 5add64 (client: 57bed4) - Build nearby friendly unit list from `group`.
     bool AreAtWar(Unit* unit1, Unit* unit2); // 5b5816 (client: 583986) - Check if unit1's owner is at war with unit2's owner.
