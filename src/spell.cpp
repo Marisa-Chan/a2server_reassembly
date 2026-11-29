@@ -36,7 +36,9 @@ void Spell::Serialize(CArchive& ar) {
         ar.Write(&this->max_range, 1);
         ar.Write(&this->is_defensive, 1);
         ar.Write(&this->mana_cost, 2);
-        ar.Write(this, 4);
+        // The pointer-fixup key is the object's address (53d0bf MOV EAX,[this]), not its vtable pointer.
+        Spell* self = this;
+        ar.Write(&self, 4);
     } else {
         ar.Read(&this->spell_id, 1);
         ar.Read(&this->max_range, 1);
