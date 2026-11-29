@@ -879,7 +879,7 @@ void VisCharSelect::DoClose(uint32_t code) {
 
 // 4327f3 (client: 434924)
 void VisCharSelect::OpenRenameWindow() {
-    if (this->session->characterRosterNames.GetSize() == this->roster_list->selected_row) {
+    if (this->session->characterRosterNames.GetUpperBound() == this->roster_list->selected_row) {
         return;
     }
     int32_t row_height = this->roster_list->row_rect.Height();

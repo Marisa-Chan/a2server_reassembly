@@ -6906,22 +6906,25 @@ void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
 }
 
 // 49381c (client: 498167)
+// Server version is bugged, we take the client version.
 void CGameSession::SetNameAndColor(char* name) {
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
     CUnit* unit = mwnd->vis_map_context->GetMyUnit();
 
     CString str(name);
-    int colon = str.Find(':');
+    CString clan(name);
+    int32_t colon = str.Find(':');
     if (colon != -1) {
         str = str.Mid(colon + 1);
+        clan = clan.Left(colon);
         this->color = atoi(str);
         if (this->color < 1 || this->color > 0x10) {
             this->color = 0;
         }
     }
 
-    strcpy(unit->str2, name);
-    unit->str2[colon] = '\0';
+    clan = clan.Left(11);
+    strcpy(unit->str2, clan);
 
     this->characterRosterNames[this->selectedCharacterRosterFileIndex] = unit->str1;
     if (unit->str2[0] != '\0') {
@@ -6929,7 +6932,7 @@ void CGameSession::SetNameAndColor(char* name) {
         this->characterRosterNames[this->selectedCharacterRosterFileIndex] += unit->str2;
     }
 
-    strcpy(this->character_name, this->characterRosterNames[0]);
+    strcpy(this->character_name, this->characterRosterNames[this->selectedCharacterRosterFileIndex]);
 
     FileSectionBasicInfo info;
     memcpy(&info, &this->sessionKeyPart1, 8);
