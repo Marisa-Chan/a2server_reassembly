@@ -135,7 +135,8 @@ int Spell::IsUnitSpell() {
 // 53940d (client: 52314a)
 void Spell::SetPowerFromCaster(Unit* unit) {
     const SpellInfoData& info = this->spell_info->Values().GetData()[0];
-    int32_t power = unit->hit_values.skill_levels[info.sphere] + unit->mind - 30;
+    // Both operands are read signed (539433 / 53943e MOVSX).
+    int32_t power = (int16_t)unit->hit_values.skill_levels[info.sphere] + (int16_t)unit->mind - 30;
     if (power < 0) {
         power = 0;
     }
