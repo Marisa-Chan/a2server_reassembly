@@ -1048,6 +1048,9 @@ Unit* MapLoader::GetScenarioScriptPCUnit(CString name) {
 Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
     if (g_Server->multiplayer == 0) {
         Player* first_player = g_PlayersList->GetHead();
+        if (first_player->main_unit == nullptr) { // 59d69b: nothing is searched without a main unit
+            return nullptr;
+        }
         for (POSITION pos = first_player->unit_list->unit_list.GetHeadPosition(); pos != nullptr;) {
             Unit* unit = first_player->unit_list->unit_list.GetNext(pos);
             if (unit->server_id - 21 == idx) {
