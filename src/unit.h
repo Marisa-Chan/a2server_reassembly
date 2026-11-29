@@ -225,7 +225,7 @@ public:
     int32_t ReturnToMap(); // 52c409 (client: 519fb1) - Return unit to map.
     void ResetActionState(); // 52c641 (client: 51a1e9)
     void RemoveFromMap(); // 52c163 (client: 519ea6)
-    void AddToMap(uint8_t x, uint8_t y, uint8_t flags); // 52c36d (client: 519f1b)
+    bool AddToMap(uint8_t x, uint8_t y, uint8_t flags); // 52c36d (client: 519f1b) - returns whether the unit was placed
     void Revive(); // 52c58f (client: 51a137) - Revive unit (set flags, reset subcell, call RecalcStats, notify world)
     void CancelQueuedSpell(); // 52c813 (client: 51a348)
     void CreateSackFromInventory(Inventory* inventory, int32_t money, int32_t is_main_player_unit); // 52d8d3 (client: 51a5f8) - Create a sack from this unit's inventory and money.
@@ -405,7 +405,7 @@ public:
     void ReviveWithPenalty(); // 53116b (client: 51cefe) - Reduce humanoid's skills and revive the unit.
     void RecalcExperienceFromSkills(); // 531418 (client: 51d0d3) - Recalculate experience from skills.
     void CopyFrom(Humanoid* other); // 530231 (client: 51c002) - Copy stats and equipment from another humanoid.
-    void InitCreationSkills(int8_t main_skill, int8_t skill_level); // 533345 (client: 51eb95) - Character creation: set skills and give initial weapon.
+    void InitCreationSkills(uint8_t main_skill, uint8_t skill_level); // 533345 (client: 51eb95) - Character creation: set skills and give initial weapon.
     void ApplyHumanInfo(CArray<HumanInfoData>* data); // 532dde (client: 51e92e)
 
 public:

@@ -2042,16 +2042,17 @@ void Unit::RemoveFromMap() {
 }
 
 // 52c36d (client: 519f1b)
-void Unit::AddToMap(uint8_t x, uint8_t y, uint8_t flags) {
+bool Unit::AddToMap(uint8_t x, uint8_t y, uint8_t flags) {
     if (!this->PlaceOnMap(x, y, flags)) {
         CString msg("Unit can't enter map - no free place");
         LogMessage(msg);
-        return;
+        return false;
     }
     g_ServerUnits->AddTail(this);
     this->unit_attrs &= ~ATTR_PHASED_OUT;
     g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
     g_NetStru1_main.SendUnitVisibility(this, 0, nullptr);
+    return true;
 }
 
 // 52bf3d (client: 519c8c) - Place unit on map; returns nonzero on success
@@ -3100,7 +3101,7 @@ void Humanoid::RecalcExperienceFromSkills() {
 }
 
 // 533345 (client: 51eb95) - Character creation: set skills and give initial weapon.
-void Humanoid::InitCreationSkills(int8_t main_skill, int8_t skill_level) {
+void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
     CString m;
     m.Format("InitCreationSkills: (main skill %d, level %d)", main_skill, skill_level);
     LogMessage(m);
