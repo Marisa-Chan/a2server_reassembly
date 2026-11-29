@@ -668,11 +668,13 @@ struct SocketNm {
     uint32_t dpid;
     A2NetSock *sock;
 
+    // 5208ad (client: 510202)
     SocketNm() {
         this->dpid = 0;
         this->sock = nullptr;
     };
 
+    // 5208ce (client: 510223)
     ~SocketNm() {
         this->dpid = 0;
         this->sock = nullptr;
@@ -849,7 +851,7 @@ public:
     int PrepareAddressDp(CLlAddress* addr); // 523d96 (client: 513442)
     int StartServerDp(); // 5241ea (client: 513896)
     static void __cdecl RecvThreadDp(void* context); // 523b7a (client: 513226)
-    void HandleMessageDp(uint32_t from, uint32_t to, void* data, uint32_t datasz); // 524abd (client: 514141)
+    void HandleMessageDp(uint32_t from, void* data, uint32_t datasz); // 524abd (client: 514141)
 
     A2NetSock* FindDpSock(uint32_t id, int* out_idx); // 524986 (client: 51400a)
 

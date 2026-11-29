@@ -3772,7 +3772,7 @@ void __cdecl CLlDriver::RecvThreadDp(void* context) {
             } else if (res == DPERR_NOMESSAGES) {
                 break;
             } else if (res == DP_OK) {
-                drv->HandleMessageDp(from, to, mem, memsz);
+                drv->HandleMessageDp(from, mem, memsz);
             } else {
                 ReportWarning("CLlDriverRecvThreadDp().\nError during receiving messages.\n");
             }
@@ -3782,7 +3782,7 @@ void __cdecl CLlDriver::RecvThreadDp(void* context) {
 }
 
 // 524abd (client: 514141)
-void CLlDriver::HandleMessageDp(uint32_t from, uint32_t to, void* data, uint32_t datasz) {
+void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
     if (from == 0) {
         int dwType = ((DPMSG_GENERIC*)data)->dwType;
         if (dwType == DPSYS_CREATEPLAYERORGROUP) {
