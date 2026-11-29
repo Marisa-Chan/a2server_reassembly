@@ -1364,15 +1364,25 @@ void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
     int32_t dyy = attacker->position->GetYy() - target->position->GetYy();
     int32_t max_delta = (std::max)(std::abs(dxx), std::abs(dyy));
 
+#ifdef A2SERVER_PATCH
+    // A2SERVER_PATCH deviation: not in vanilla, but otherwise we divide by zero.
     if (max_delta != 0) {
         double scale = 10.0 / max_delta;
         uint8_t new_x = attacker->position->GetX() + dxx * scale;
         uint8_t new_y = attacker->position->GetY() + dyy * scale;
         attacker->eye2->attack_move_pos = PosYX{new_x, new_y}.val;
     } else {
-        // This wasn't in vanilla, but otherwise we divide by zero.
         attacker->eye2->attack_move_pos = attacker->position->GetYX().val;
     }
+#else
+    // Retail: with a zero delta 10.0 / 0 is +inf and the products are NaN, which the
+    // truncating conversion turns into 0 (5aa70e-5aa744), so the attack position is
+    // cell (0,0).
+    double scale = 10.0 / max_delta;
+    uint8_t new_x = attacker->position->GetX() + dxx * scale;
+    uint8_t new_y = attacker->position->GetY() + dyy * scale;
+    attacker->eye2->attack_move_pos = PosYX{new_x, new_y}.val;
+#endif
 }
 
 // 5aaa89 (client: 578bf9)
