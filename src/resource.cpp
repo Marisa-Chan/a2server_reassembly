@@ -1468,7 +1468,7 @@ int ResBase::GetInt32Array(const char* fpath, const char* fname, CArray<uint32_t
 
     if (tp == FatEntryFlags::TYPE_INT) {
         array->SetSize(1);
-        array->SetAt(0, node->offset);
+        array->SetAt(0, (uint8_t)node->offset);
         return 1;
     }
 
