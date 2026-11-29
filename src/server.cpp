@@ -8761,8 +8761,6 @@ void Server::UpdateMissionResults() {
 void Server::SendArenaResults() {
     LogMessage("Sending arena results to hat");
     CTime now = CTime::GetTickCount();
-    // The binary's MFC accepted GetLocalTm(NULL) and returned localtime(); ours throws for a
-    // NULL argument, so hand it a buffer.
     struct tm tm_buf;
     struct tm* t = now.GetLocalTm(&tm_buf);
     int32_t sec = t->tm_sec;
