@@ -2156,6 +2156,8 @@ A2NetSock::A2NetSock() {
     this->copy_num = -1;
     this->wait_obj = nullptr;
     this->latency = 0;
+    this->latency_check.num = 0;
+    this->latency_check.calc_latency = 0;
     this->stat_pkts_queued = 0;
     this->stat_pkts_sent = 0;
 }
