@@ -6462,7 +6462,7 @@ int32_t MainWindow::CheckWebVersion(const CString& addr) {
     }
 
     HINTERNET url = InternetOpenUrlA(agent, tmp, nullptr, 0, INTERNET_FLAG_DONT_CACHE | INTERNET_FLAG_RELOAD, 0);
-    if (!url == 0) {
+    if (!url) {
         InternetCloseHandle(agent);
         return 0;
     }
