@@ -133,9 +133,13 @@ void Visibility::ScanUnitVisibility(Unit* unit, uint16_t yx) {
     uint16_t unit_yx = unit->position->CompatGetYX();
     this->vis_scratch[unit_yx] = 1;
 
-    // WAT: vanilla uses a signed load for the height map (MOVSX) which reads 255 as -1, but that's really weird. We don't do that.
-    // Although maps with >= 128 heights are quite rare.
+    // The retail binaries read the height byte signed (58d82a MOVSX), so 255 is -1; maps with
+    // heights >= 128 are rare. Patched builds read it unsigned, which keeps such cells visible.
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     int32_t base_height = this->map_stuff->height_map[unit_yx];
+#else
+    int32_t base_height = (int8_t)this->map_stuff->height_map[unit_yx];
+#endif
 
     bool keep_going = true;
     for (int32_t radius = 1; radius < Visibility::CENTER && keep_going; radius++) {
