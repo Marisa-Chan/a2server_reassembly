@@ -689,8 +689,7 @@ void Unit::RegenTick() {
         if (this->hp < this->hp_max && this->hp_regen != 0) {
             if (g_Server->tick16 % 4 == this->building_id % 4) {
                 int32_t hp_accum = this->hp * 100 + this->hp_regen_carry;
-                // The bonus is read signed (52bba6 MOVSX), so a negative bonus lowers the regen.
-                hp_accum += (this->hp_max * 2 * ((int16_t)this->equipment_extra.hp_regen + 100) * regen_mult) / this->hp_regen;
+                hp_accum += (this->hp_max * 2 * (this->equipment_extra.hp_regen + 100) * regen_mult) / this->hp_regen;
                 this->hp_regen_carry = hp_accum % 100;
                 this->hp = hp_accum / 100;
                 if (this->hp > this->hp_max) {
