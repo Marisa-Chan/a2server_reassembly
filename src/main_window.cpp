@@ -3678,7 +3678,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_RESTART_CHAR_SETUP:
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
-            g_Server->ProcessPlayers();
+            this->ProcessPlayersTick();
         }
 
         this->DestroyServer();
@@ -3768,7 +3768,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
 #endif
         } else if (this->in_famehall_mission == 0) {
-            g_Server->ProcessPlayers();
+            this->ProcessPlayersTick();
             PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
         } else {
             this->m_FameHall.AddMissionElapsedTime(g_Server->tick / 16);
@@ -3889,7 +3889,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         this->sessionMode = SESSION_SINGLEPLAYER;
 #ifdef A2CLIENT
         if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0) {
-            m_GameSession.characterRosterHatId.RemoveAll();
+            this->m_GameSession.hat_char_ids.RemoveAll();
         }
 #endif
         this->ShowCharacterLoaderDialog();
