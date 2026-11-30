@@ -373,11 +373,20 @@ void SmackerPlayer::RenderFrame() {
     }
 
     const uint8_t* frame = smk_get_video(this->video);
+    if (frame == nullptr || this->video_w <= 0 || this->video_h <= 0) {
+        return;
+    }
 
-    int32_t x0 = this->pos_x + this->pane_l;
-    int32_t y0 = this->pos_y + this->pane_t;
-    int32_t x1 = this->pos_x + this->pane_r;
-    int32_t y1 = this->pos_y + this->pane_b;
+    const int32_t scale = this->half_mode ? 2 : 1;
+    const int32_t dest_x = this->pos_x * scale;
+    const int32_t dest_y = this->pos_y * scale;
+    const int32_t dest_w = this->pane_r * scale;
+    const int32_t dest_h = this->pane_b * scale;
+
+    int32_t x0 = dest_x;
+    int32_t y0 = dest_y;
+    int32_t x1 = dest_x + dest_w;
+    int32_t y1 = dest_y + dest_h;
 
     if (x0 < g_ScreenSize.left) {
         x0 = g_ScreenSize.left;
@@ -401,17 +410,28 @@ void SmackerPlayer::RenderFrame() {
 
     LockBackSurface();
     if (g_selDrawBitmap.lpSurface != nullptr) {
-        // Retail delegated to the RAD SDK's SmackBlit (its own scaler into the
-        // locked surface); we scale nearest-neighbor into the shared
-        // backbuffer and present via the normal flush path.
+        // Retail calls SmackBlit(dest=(pos_x,pos_y), src=(pane_l,pane_t,pane_r,pane_b)),
+        // doubling dest origin and size when SMACKBLIT2X (half_mode) is active.
         uint8_t* surf = (uint8_t*)g_selDrawBitmap.lpSurface;
         const int32_t pitch = g_selDrawBitmap.lPitch;
 
         for (int32_t dy = 0; dy < dh; dy++) {
-            const uint8_t* src = frame + (dy * this->video_h / dh) * this->video_w;
+            int32_t sy = this->pane_t + (y0 + dy - dest_y) / scale;
+            if (sy < 0) {
+                sy = 0;
+            } else if (sy >= this->video_h) {
+                sy = this->video_h - 1;
+            }
+            const uint8_t* src = frame + sy * this->video_w;
             uint16_t* dst = (uint16_t*)(surf + (y0 + dy) * pitch + x0 * 2);
             for (int32_t dx = 0; dx < dw; dx++) {
-                dst[dx] = pal16[src[dx * this->video_w / dw]];
+                int32_t sx = this->pane_l + (x0 + dx - dest_x) / scale;
+                if (sx < 0) {
+                    sx = 0;
+                } else if (sx >= this->video_w) {
+                    sx = this->video_w - 1;
+                }
+                dst[dx] = pal16[src[sx]];
             }
         }
     }
