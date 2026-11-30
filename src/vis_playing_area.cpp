@@ -5728,7 +5728,7 @@ void VisPlayingArea::RenderWorldFrame() {
     this->hit_count = 0;
 
     if (g_Shadows != 0) {
-        for (int32_t y = -4; y < this->view_tiles_y + 7; y++) {
+        for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
             for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
                 int32_t cell = x + this->view_x + this->map_width * (y + this->view_y);
                 uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
@@ -5745,7 +5745,7 @@ void VisPlayingArea::RenderWorldFrame() {
         }
     }
 
-    for (int32_t y = -4; y < this->view_tiles_y + 7; y++) {
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
         for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
             int32_t cell = x + this->view_x + this->map_width * (y + this->view_y);
             uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
@@ -5772,7 +5772,7 @@ void VisPlayingArea::RenderWorldFrame() {
         }
     }
 
-    for (int32_t y = -4; y < this->view_tiles_y + 7; y++) {
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
         for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
             int32_t cell = x + this->view_x + this->map_width * (y + this->view_y);
             uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
@@ -5798,7 +5798,7 @@ void VisPlayingArea::RenderWorldFrame() {
         }
     }
 
-    for (int32_t y = -4; y < this->view_tiles_y + 7; y++) {
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
         for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
             int32_t cell = x + this->view_x + this->map_width * (y + this->view_y);
             uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
@@ -5847,8 +5847,10 @@ void VisPlayingArea::RenderWorldFrame() {
                 }
             }
             uint8_t gfxb = gfx_cells[cell];
-            if (gfxb != 0 && x > -4 && y > -4 && x < this->view_tiles_x + 3 && y < this->view_tiles_y + 4) {
-                int32_t gidx = x + 3 + (y + 3) * (this->view_tiles_x + 6);
+            if (gfxb != 0) {
+                int32_t lx = (std::max)(-3, (std::min)(x, this->view_tiles_x + 2));
+                int32_t ly = (std::max)(-3, (std::min)(y, this->view_tiles_y + 6));
+                int32_t gidx = lx + 3 + (ly + 3) * (this->view_tiles_x + 6);
                 uint8_t light2 = this->tile_light[gidx];
                 int32_t tanval = (int32_t)(tan(this->scenario->GetRenderSunAngle()) * 65536.0);
                 uint32_t hgt2 = this->height_cells[x + 4 + (y + 4) * (this->view_tiles_x + 8)];
@@ -5936,7 +5938,7 @@ void VisPlayingArea::RenderWorldFrame() {
     SetClipRect(this->dirty_rect);
 
     if (g_Shadows != 0) {
-        for (int32_t y = -4; y < this->view_tiles_y + 7; y++) {
+        for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
             for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
                 int32_t cell = x + this->view_x + this->map_width * (y + this->view_y);
                 uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
@@ -5961,7 +5963,7 @@ void VisPlayingArea::RenderWorldFrame() {
         obj->Draw(0, 0, 0);
     }
 
-    for (int32_t y = -4; y < this->view_tiles_y + 7; y++) {
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
         for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
             int32_t cell = x + this->view_x + this->map_width * (y + this->view_y);
             uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
@@ -5978,7 +5980,7 @@ void VisPlayingArea::RenderWorldFrame() {
         }
     }
 
-    for (int32_t y = -4; y < this->view_tiles_y + 7; y++) {
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
         for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
             int32_t cell = x + this->view_x + this->map_width * (y + this->view_y);
             uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
