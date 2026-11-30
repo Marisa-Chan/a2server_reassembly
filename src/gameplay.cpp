@@ -799,12 +799,12 @@ void VisMiniMap::RebuildMap() {
     uint16_t* b1data = (uint16_t*)this->bitmap1->GetData();
     if (this->zoom < 0) {
         for (int32_t y = 0; y < h; y++) {
-            const uint16_t* prow = &full_data[(2 * (h - 1 - y)) * w];
+            const uint16_t* prow = &full_data[(2 * (h - 1 - y)) * (2 * w)];
             for (int32_t x = 0; x < w; x++) {
-                b1data[x + y * w] = (uint16_t)(((prow[x] >> 2) & mask)
-                    + ((prow[x + 1] >> 2) & mask)
-                    + ((prow[w + x] >> 2) & mask)
-                    + ((prow[w + x + 1] >> 2) & mask));
+                b1data[x + y * w] = (uint16_t)(((prow[2 * x] >> 2) & mask)
+                    + ((prow[2 * x + 1] >> 2) & mask)
+                    + ((prow[2 * w + 2 * x] >> 2) & mask)
+                    + ((prow[2 * w + 2 * x + 1] >> 2) & mask));
             }
         }
     } else {
