@@ -43,6 +43,8 @@ void VisGlobalMap::PopulateScenarioLocationFlags() {
 
         if (loc->GetRect().BottomRight() == CPoint(0, 0)) {
             this->locationAvailabilityFlags.Add(1);
+        } else {
+            this->locationAvailabilityFlags.Add(0);
         }
     }
 }
