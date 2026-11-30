@@ -822,8 +822,8 @@ void ResBase::WriteToFile(CFile* cfile, int32_t offset) {
 
 // 4e819c (client: 4ed6cc)
 void ResBase::ReadFromFile(CFile* cfile, int32_t offset) {
-    if (offset != -1) { 
-        this->file->Seek(offset, 0);
+    if (offset != -1) {
+        cfile->Seek(offset, 0);
     }
     
     cfile->Read(&this->root.magic, 4);
