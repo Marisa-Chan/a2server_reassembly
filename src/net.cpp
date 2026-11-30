@@ -4431,6 +4431,9 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
     POSITION iter = nullptr;
     if (this->guaranteed == 0) {
         iter = sock->list_0x14.GetHeadPosition();
+        if (iter == nullptr) {
+            return 1;
+        }
     }
 
     bool loop = true;
