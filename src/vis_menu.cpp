@@ -737,12 +737,16 @@ IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
 
 
     //objectives
-    if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch != 3)
+    if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch != 3) {
         btn = new MenuButton(5, txt_dialogs.GetLine(38), g_font1, 0, 0x420, 'M', "");
-    else
+        this->AddElement(btn, 30);
+        if (mwnd->sessionMode != SESSION_LOCAL_BATTLE) {
+            btn->ChangeFlags(FLAG_ENABLED, false);
+        }
+    } else {
         btn = new MenuButton(5, txt_patch.GetLine(209), g_font1, 0, 0x420, 'C', "");
-
-    this->AddElement(btn, 30);
+        this->AddElement(btn, 30);
+    }
 
 
     //end mission
