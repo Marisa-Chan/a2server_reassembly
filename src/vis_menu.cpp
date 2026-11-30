@@ -3544,7 +3544,11 @@ void VisDropGold::DoClose(uint32_t code) {
         CVisualObject* textbox = this->FindChild(10000005);
         textbox->WriteData(this->amount_text);
 
+#ifdef A2CLIENT_PATCH
+        float amount = 0.0f;
+#else
         float amount;
+#endif
         sscanf(this->amount_text, "%f", &amount);
 
         if (amount < 0.0f) {
@@ -3556,6 +3560,14 @@ void VisDropGold::DoClose(uint32_t code) {
         }
 
         TokenEntry* entry = main_wnd->vis_invtype1->PickupSlotItem(this->selection, (int32_t)amount);
+#ifdef A2CLIENT_PATCH
+        if (entry != nullptr) {
+            main_wnd->vis_map_context->my_main_unit->gold -= entry->count;
+            main_wnd->vis_map_context->SendDropGold(entry->count, main_wnd->vis_map_context->my_unit->tileX | (main_wnd->vis_map_context->my_unit->tileY << 8));
+            main_wnd->ResetItemCursor();
+            delete entry;
+        }
+#else
         main_wnd->vis_map_context->my_main_unit->gold -= entry->count;
         main_wnd->vis_map_context->SendDropGold(entry->count, main_wnd->vis_map_context->my_unit->tileX | (main_wnd->vis_map_context->my_unit->tileY << 8));
         main_wnd->ResetItemCursor();
@@ -3563,6 +3575,7 @@ void VisDropGold::DoClose(uint32_t code) {
         if (entry != nullptr) {
             delete entry;
         }
+#endif
     }
 
     VisScreen::DoClose(code);
