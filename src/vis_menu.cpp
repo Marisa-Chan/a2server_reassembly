@@ -344,17 +344,17 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
                 colorsh = clrsh_ShockingBlack;
                 bitmap = new CSprite256("graphics\\interface\\subobj.256");
                 bitmap->ResetPalette(1, 1, 0);
-                vis_bitmap = new VisBitmap(pos + 1, r, bitmap, 11);
+                vis_bitmap = new VisBitmap(pos + 1, opos, bitmap, 11);
             } else if (bits & 4) {
                 colorsh = clrsh_CoralRed;
                 bitmap = new CSprite256("graphics\\interface\\subobj.256");
                 bitmap->ResetPalette(1, 1, 0);
-                vis_bitmap = new VisBitmap(pos + 1, r, bitmap, 12);
+                vis_bitmap = new VisBitmap(pos + 1, opos, bitmap, 12);
             } else if (bits & 1) {
                 colorsh = clrsh_TechBlack;
                 bitmap = new CSprite256("graphics\\interface\\subobj.256");
                 bitmap->ResetPalette(1, 1, 0);
-                vis_bitmap = new VisBitmap(pos + 1, r, bitmap, 10);
+                vis_bitmap = new VisBitmap(pos + 1, opos, bitmap, 10);
             }
 
             this->AddChild(new VisMultiText(pos, 80, pos, this->rect.Width() - 48, pos + sarr.GetSize() * (g_font1->GetHeight() + 4), g_MissionSubjs[i], g_font1, colorsh, 0));
