@@ -764,7 +764,7 @@ void MusicPlayer::Update(uint32_t tm) {
         if (this->fadeout_enabled != 0) {
             LONG vol;
             this->ds_buffer->GetVolume(&vol);
-            if (vol < this->fade_to_volume) {
+            if (vol < -this->fade_to_volume) {
                 this->OnEndTrack();
             } else {
                 this->ds_buffer->SetVolume(this->ComputeVolumeFade(vol, this->buffer_time));
