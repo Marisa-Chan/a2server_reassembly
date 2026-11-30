@@ -4712,25 +4712,32 @@ void Server::ProcessClientPacket(Packet* pkt) {
         uint8_t x = packet_order->x;
         uint8_t y = packet_order->y;
 
+#ifdef A2CLIENT
+        auto is_teamplay_ready = []() { return true; };
+#else
+        auto is_teamplay_ready = []() {
+            return g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0;
+        };
+#endif
         switch (pkt->id) {
         case GROUP_STOP: // move to position?
             g_World->GroupStopCommand(group);
             player->ResetAfkTimer();
             break;
         case GROUP_GATHER:
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->OrderGatherLoot(unit);
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_GO_HOME:
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->GroupGoHomeCommand(group);
                 player->ResetAfkTimer();
             }
             break;                  
         case GROUP_MOVE:
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->GroupMoveCommand(group, x, y);
                 player->ResetAfkTimer();
             }
@@ -4750,14 +4757,14 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->GroupAttackCommand(group, static_cast<Unit*>(target));
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_ATTACK_MOVE: // attack-move to position?
             CheckPacketType(pkt, "PacketGroupOrder");
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->GroupAttackMove(group, x, y);
                 player->ResetAfkTimer();
             }
@@ -4769,7 +4776,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->GroupAttackTargetCommand(group, static_cast<Unit*>(target), 0);
                 player->ResetAfkTimer();
             }
@@ -4780,7 +4787,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             g_World->GroupMoveCommand(group, x, y);
             break;
         case GROUP_PATROL: // patrol?
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->GroupPatrolCommand(group, x, y);
                 player->ResetAfkTimer();
             }
@@ -4792,14 +4799,14 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 g_World->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), cast_spell);
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_CAST_POS: // cast at position?
             CheckPacketType(pkt, "PacketGroupOrder");
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
                 if (cast_spell && cast_spell->IsAreaSpell(packet_order->x, packet_order->y)) {
                     g_World->GroupCastAtPositionCommand(group, x, y, cast_spell);
@@ -4808,7 +4815,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             break;
         case GROUP_PICKUP:
             CheckPacketType(pkt, "PacketGroupOrder");
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
                 Sack* sack = MapStuff_Instance->GetSackAt(x, y);
                 if (!sack) {
@@ -4834,7 +4841,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         case GROUP_ENTER_BUILDING:
             CheckPacketType(pkt, "PacketGroupOrder");
             // enter_b hook (505353): no-op trampoline in srvmgr; ResetAfkTimer runs below.
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
                 auto* building = this->srv_stru1->building_list->FindById(packet_order->param);
                 if (!building) {
@@ -4856,7 +4863,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0) {
+            if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 if (unit == nullptr || unit->inventory == nullptr) {
@@ -5103,7 +5110,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         break;
                     }
 #endif
-                    human->inventory->default_position = packet_transfer->param1;
+                    human->inventory->default_position = static_cast<int16_t>(packet_transfer->param2);
                     human->state = Unit::ORDER_PICKUP;
                 }
                 break;
@@ -5153,9 +5160,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 item = shop->BuyItem(human, packet_transfer->param1, packet_transfer->param3);
             } else if (from_type == TRANSFER_SRC_UNEQUIP) {
                 // Unequip item from body slot.
+#ifndef A2CLIENT
                 if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
                     break;
                 }
+#endif
                 int32_t slot = (int16_t)packet_transfer->param1 + 1;
                 if (slot == item_slot::weapon) {
                     item = human->Unequip(human->weapon);
@@ -5672,6 +5681,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
         {
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (!g_World || !g_PlayersList || (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE && g_ServerConfig.gameType != GAME_TYPE_ARENA)) {
+                break;
+            }
+#elif defined(A2CLIENT)
+            if (!g_World) {
                 break;
             }
 #else
