@@ -7005,6 +7005,7 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     while (pos) {
         Item* item = humanoid->inventory->items.GetNext(pos);
         item->StoreToPacket(&inv_pkt, 0);
+        inv_pkt.entry_count++;
     }
 
     // Format filename and save
