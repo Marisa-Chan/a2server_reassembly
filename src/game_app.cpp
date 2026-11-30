@@ -741,6 +741,7 @@ BOOL GameApp::InitInstance() {
 
     g_IsCdPresent = 1;
 
+#if !defined(A2CLIENT_PATCH) && !defined(A2SERVER_PATCH)
     // No size reset here: the binary passes the size left by the INSTALLDIR query to the "CD"
     // query, so a longer CD value fails with ERROR_MORE_DATA and counts as "no CD".
     if (RegQueryValueExA(regkey, "CD", NULL, NULL, (uint8_t*)path, &bufsz) == ERROR_SUCCESS) {
@@ -762,6 +763,7 @@ BOOL GameApp::InitInstance() {
 
 #ifdef A2CLIENT
     g_IsCdPresent = 1; // always has CD for client, patch
+#endif
 #endif
 
     RegCloseKey(regkey);

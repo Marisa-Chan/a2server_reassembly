@@ -3585,18 +3585,22 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_KEYDOWN:
         break;
     case WM_KEYUP:
-        vis_root->MsgProc(WM_KEYUP, wParam, lParam);
+        if (this->vis_root) {
+            vis_root->MsgProc(WM_KEYUP, wParam, lParam);
+        }
         break;
     case WM_MOUSEMOVE:
+        if (this->vis_root) {
 #ifdef A2CLIENT_PATCH
-        if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, ScaleMouseLParam(lParam)) != 0) {
-            SetLogicalCursorPos(g_mousept.GetX(), g_mousept.GetY());
-        }
+            if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, ScaleMouseLParam(lParam)) != 0) {
+                SetLogicalCursorPos(g_mousept.GetX(), g_mousept.GetY());
+            }
 #else
-        if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, lParam) != 0) {
-            SetCursorPos(g_mousept.GetX(), g_mousept.GetY());
-        }
+            if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, lParam) != 0) {
+                SetCursorPos(g_mousept.GetX(), g_mousept.GetY());
+            }
 #endif
+        }
 
         g_mousept.ResetUserMsgTimer();
         break;
@@ -3606,9 +3610,13 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         if (IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             this->ApplyCursorClip();
         }
-        vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
+        if (this->vis_root) {
+            vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
+        }
 #else
-        vis_root->MsgProc(message, wParam, lParam);
+        if (this->vis_root) {
+            vis_root->MsgProc(message, wParam, lParam);
+        }
 #endif
         g_mousept.ResetUserMsgTimer();
         g_mousept.ForceDisableHint();
@@ -3616,11 +3624,13 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
 
     case WM_LBUTTONUP:
+        if (this->vis_root) {
 #ifdef A2CLIENT_PATCH
-        vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
+            vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
 #else
-        vis_root->MsgProc(message, wParam, lParam);
+            vis_root->MsgProc(message, wParam, lParam);
 #endif
+        }
         g_mousept.ResetUserMsgTimer();
         g_mousept.ForceDisableHint();
         g_LButtonDown = 0;
@@ -3634,16 +3644,22 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         if (message == WM_RBUTTONDOWN && IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             this->ApplyCursorClip();
         }
-        vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
+        if (this->vis_root) {
+            vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
+        }
 #else
-        vis_root->MsgProc(message, wParam, lParam);
+        if (this->vis_root) {
+            vis_root->MsgProc(message, wParam, lParam);
+        }
 #endif
         g_mousept.ResetUserMsgTimer();
         g_mousept.ForceDisableHint();
         break;
 
     case MAIN_MSG_MOUSE:
-        vis_root->MsgProc(VIS_MSG_MOUSE, wParam, lParam);
+        if (this->vis_root) {
+            vis_root->MsgProc(VIS_MSG_MOUSE, wParam, lParam);
+        }
         g_mousept.ForceDisableHint();
         break;
 

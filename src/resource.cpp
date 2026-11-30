@@ -5,6 +5,9 @@
 #include <string.h>
 #include <stdexcept>
 #include "file.h"
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+#include "patch/tangar_log.h"
+#endif
 
 //6a6a20
 Resources Resources::ResFiles;
@@ -87,11 +90,8 @@ Resources::~Resources() {
 // 4e6273 (client: 4eb7a3)
 void Resources::AddPath(const char* path) {
     if (GetPathType(path) != 2) {
-        #ifdef A2SERVER_PATCH
-        ::MessageBoxA(NULL, path, "Ignoring resource path", MB_OK);
-        return;
-        #elif A2CLIENT_PATCH
-        ::MessageBoxA(NULL, path, "Ignoring resource path", MB_OK);
+        #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+        log_format("Ignoring resource path: %s\n", path);
         return;
         #else
         AfxThrowFileException(CFileException::badPath);
