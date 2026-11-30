@@ -3762,7 +3762,7 @@ void __cdecl gfxFlushRect(const CRect& rect) {
         r.IntersectRect(&rect, &g_ScreenSize);
 
         while (g_ddsurface->IsLost() == DDERR_SURFACELOST) {
-            g_ddraw->SetCooperativeLevel(mwnd->m_hWnd, DDSCL_EXCLUSIVE || DDSCL_FULLSCREEN);
+            g_ddraw->SetCooperativeLevel(mwnd->m_hWnd, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
             g_ddraw->SetDisplayMode(g_ScreenSize.right, g_ScreenSize.bottom, gfx_bits);
             g_ddsurface->Restore();
         }
