@@ -2,6 +2,9 @@
 #include <ws2tcpip.h>
 #include <timeapi.h>
 
+#include <algorithm>
+#include <vector>
+
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
@@ -27,6 +30,59 @@
 #include "vis_playing_area.h"
 #include "vis_char.h"
 #include "vis_inventory.h"
+
+// Vanilla VC++ 6.0 CMap used `key >> 4` as HashKey, so all quests for the same
+// (building_id, player_id) collided in one bucket and survived server->client
+// transfer in Inn::InnCreateQuests creation order. Modern MFC's LCG HashKey
+// mixes the low 4 bits (`kind`), scrambling the display order; restore vanilla
+// order when displaying/indexing tavern quests.
+static int VanillaInnQuestOrder(int32_t kind) {
+    switch (kind) {
+        case Quest::KIND_KILL_N:             return 0;
+        case Quest::KIND_KILL_MOB:           return 1;
+        case Quest::KIND_KILL_GROUP:         return 2;
+        case Quest::KIND_INTERCEPT_UNIT:     return 3;
+        case Quest::KIND_INTERCEPT_GROUP:    return 4;
+        case Quest::KIND_ESCORT:             return 5;
+        case Quest::KIND_RAISE_GHOSTS:       return 6;
+        case Quest::KIND_RAISE_SKELETONS:    return 7;
+        case Quest::KIND_RAISE_ZOMBIES:      return 8;
+        case Quest::KIND_KILL_INN_DEFENDERS: return 9;
+        case Quest::KIND_DELIVER_MAIL:       return 10;
+        case Quest::KIND_DELIVER_ITEM:       return 11;
+        case Quest::KIND_FIND_ITEM:          return 12;
+        default:                             return 100 + kind;
+    }
+}
+
+struct TavernQuestEntry {
+    uint32_t key;
+    Quest* quest;
+};
+
+static std::vector<TavernQuestEntry> GetOrderedTavernQuests(QuestMap* quest_map) {
+    std::vector<TavernQuestEntry> entries;
+    if (quest_map == nullptr) {
+        return entries;
+    }
+    entries.reserve(quest_map->GetQuestCount());
+    POSITION it = quest_map->quests_map.GetStartPosition();
+    while (it != nullptr) {
+        uint32_t key = 0;
+        Quest* quest = nullptr;
+        quest_map->quests_map.GetNextAssoc(it, key, quest);
+        entries.push_back({key, quest});
+    }
+    std::sort(entries.begin(), entries.end(), [](const TavernQuestEntry& a, const TavernQuestEntry& b) {
+        int oa = VanillaInnQuestOrder(a.quest->Kind());
+        int ob = VanillaInnQuestOrder(b.quest->Kind());
+        if (oa != ob) {
+            return oa < ob;
+        }
+        return a.key < b.key;
+    });
+    return entries;
+}
 
 // Statics for VisTavSceneDruid::Draw (665D44-665D6C, 631FB0 in the binary).
 static bool tavscene_druid_statics_inited = false;  // 665D64 init bitmask
@@ -490,17 +546,9 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
             int32_t idx = -1;
 
             if (this->quest_map != nullptr && this->quest_map->GetQuestCount() != 0) {
-                POSITION it = this->quest_map->quests_map.GetStartPosition();
-                int32_t i = 0;
-                while (it != nullptr) {
-                    uint32_t key;
-                    Quest* quest;
-                    this->quest_map->quests_map.GetNextAssoc(it, key, quest);
-                    if (i == slot) {
-                        idx = quest->GetQuestId();
-                        break;
-                    }
-                    i++;
+                std::vector<TavernQuestEntry> quests = GetOrderedTavernQuests(this->quest_map);
+                if (slot < (int32_t)quests.size()) {
+                    idx = quests[slot].quest->GetQuestId();
                 }
             } else if (slot < this->rewards.GetSize()) {
                 idx = slot;
@@ -1725,12 +1773,10 @@ void VisTavScene::DrawQuestRoster() {
     }
 
     if (this->vis_tav->quest_map->GetQuestCount() != 0) {
-        POSITION it = this->vis_tav->quest_map->quests_map.GetStartPosition();
-        int32_t i = 0;
-        while (it != nullptr) {
-            uint32_t key;
-            Quest* quest;
-            this->vis_tav->quest_map->quests_map.GetNextAssoc(it, key, quest);
+        std::vector<TavernQuestEntry> quests = GetOrderedTavernQuests(this->vis_tav->quest_map);
+        for (int32_t i = 0; i < (int32_t)quests.size(); i++) {
+            uint32_t key = quests[i].key;
+            Quest* quest = quests[i].quest;
             int32_t row = i / 6;
             int32_t col = i % 6;
             CPoint pt = this->roster_rects[row][col].TopLeft();
@@ -1740,7 +1786,6 @@ void VisTavScene::DrawQuestRoster() {
                 CRect& r = this->roster_rects[row][col];
                 g_font2->DrawTextWithShadow(tav_topleft.x + r.left + r.Width() / 2, tav_topleft.y + r.top + r.Height() / 2, TxtFile::AllLines[0x158], CGameFont::ALIGN_CENTER, clrsh_CoralRed, 1);
             }
-            i++;
         }
         return;
     }
@@ -1866,18 +1911,13 @@ int32_t VisTavScene::HitTestRoster(CPoint* pos) {
     }
 
     if (this->vis_tav->quest_map->GetQuestCount() != 0) {
-        POSITION it = this->vis_tav->quest_map->quests_map.GetStartPosition();
-        int32_t i = 0;
-        while (it != nullptr) {
-            uint32_t key;
-            Quest* quest;
-            this->vis_tav->quest_map->quests_map.GetNextAssoc(it, key, quest);
+        std::vector<TavernQuestEntry> quests = GetOrderedTavernQuests(this->vis_tav->quest_map);
+        for (int32_t i = 0; i < (int32_t)quests.size(); i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
             if (this->roster_rects[row][col].PtInRect(pt)) {
-                return quest->GetQuestId();
+                return quests[i].quest->GetQuestId();
             }
-            i++;
         }
         return -1;
     }
