@@ -363,9 +363,7 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     } else if ((msg >= WM_MOUSEMOVE && msg <= WM_RBUTTONDBLCLK) || msg == WM_USER) {
         if (this->cursor_over_obj) {
             res = this->cursor_over_obj->MsgProc(msg, wparam, lparam);
-        }
-            
-        if (!res) {
+        } else {
             res = this->MsgProcOnChilds(msg, wparam, lparam);
         }
     } else {
