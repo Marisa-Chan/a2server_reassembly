@@ -902,4 +902,5 @@ extern CLlDriver g_HatLLDriver; //6cdbc0
 
 
 
+// Intentional signature deviation from retail int(const char*, const char*, int).
 void SendWWWReport(const CString& surl, const CString& data, int val3); // 4e505f (client: 4ea58f)

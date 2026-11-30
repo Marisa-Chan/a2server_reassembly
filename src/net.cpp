@@ -5552,7 +5552,7 @@ void CHlDriver::SendHatCharRequest(HatCharId id) {
 
 
 
-// 4e505f (client: 4ea58f)
+// 4e505f (client: 4ea58f) - intentional signature deviation from retail int(const char*, const char*, int)
 void SendWWWReport(const CString& surl, const CString& data, int val3) {
     // 4e509d PUSH 3: INTERNET_OPEN_TYPE_PROXY with an empty proxy setup, not PRECONFIG.
     HINTERNET agent = InternetOpenA("RageOfMages2", INTERNET_OPEN_TYPE_PROXY, nullptr, nullptr, 0);
