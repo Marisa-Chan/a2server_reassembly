@@ -2657,11 +2657,11 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
 
     int32_t dtop = abs(h1 - h0);
     int32_t dbtm = abs(h3 - h2);
-    int32_t tl = (l2 - l1) * 32 / 32;
-    int32_t bl = (l4 - l3) * 32 / 32;
+    int32_t tl = (l2 - l1) << 4;
+    int32_t bl = (l4 - l3) << 4;
 
-    l1 *= 32;
-    l3 *= 32;
+    l1 <<= 9;
+    l3 <<= 9;
 
     int32_t tidx = 0;
     int32_t bidx = 0;
@@ -2725,7 +2725,7 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
         if (num_rows > 0) {
 #endif
             int32_t pix_step = (32 << 16) / num_rows;
-            int32_t light_step = ((l3 - l1) / num_rows) / 2;
+            int32_t light_step = (l3 - l1) / num_rows;
             if (g_clipRect.bottom < h2) {
                 num_rows = g_clipRect.bottom - h0;
             }
@@ -2733,12 +2733,12 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
                 num_rows = 0;
             }
             int32_t pix_float = 0;
-            int32_t lght = l1 + 32 / 2;
+            int32_t lght = l1 + 0x100;
             int32_t yy = h0;
 
             while (num_rows > 0) {
                 if (yy >= g_clipRect.top) {
-                    const int32_t pal_idx = (lght & ~(32-1)) << 3; //256
+                    const int32_t pal_idx = (lght & ~0x1ff) >> 1; // 256 entries per light level
                     const int32_t pixuse = (pix_float >> 16) * 32;
                     *(uint16_t*)out_dst = pal[pal_idx + *(srcpx + pixuse)];
                 }
