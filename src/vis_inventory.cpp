@@ -2834,7 +2834,7 @@ const char* VisSpellBook::GetHint() {
     CString range_str;
     CString power_str;
     CString vals_str;
-    str.Format("%s#%s: %d", TxtFile::AllLines[0x75], txt_spells.GetLine(idx),
+    str.Format("%s#%s: %d", txt_spells.GetLine(idx), TxtFile::AllLines[0x75],
         mc->spell_mana_cost1[idx]);
     if (mc->spell_damage_max[idx] != 0) {
         if (mc->spell_damage_min[idx] == mc->spell_damage_max[idx]) {
