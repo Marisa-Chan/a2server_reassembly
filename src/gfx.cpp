@@ -4999,20 +4999,20 @@ void CGamePalette::SetPalette(RGBQUAD* rgb, uint32_t _count, int mode, int useCo
         for (int i = 0; i < 256; i++) {
             uint32_t r = rgb[i].rgbRed + dr;
 
-            if (dr > 255) {
-                dr = 255;
+            if (r > 255) {
+                r = 255;
             }
 
             uint32_t g = rgb[i].rgbGreen + dg;
-            
-            if (dg > 255) {
-                dg = 255;
+
+            if (g > 255) {
+                g = 255;
             }
 
             uint32_t b = rgb[i].rgbBlue + db;
-            
-            if (db > 255) {
-                db = 255;
+
+            if (b > 255) {
+                b = 255;
             }
 
             this->colors[i] = GetColorRGB(r, g, b);
