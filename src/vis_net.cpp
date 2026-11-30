@@ -1083,14 +1083,14 @@ void VisServerScreen::Draw() {
     }
     if (g_Server->srv_stru1->sack_list != nullptr) {
         str.Format(txt_patch.GetLine(0x42),
-                   (const char*)main_wnd->current_map_name,
                    g_PlayersList->CountHumanPlayers(),
                    g_ServerUnits->unit_list.GetCount(),
                    g_Server->srv_stru1->building_list->GetCount(),
                    g_Server->srv_stru1->units_list->unit_list.GetCount(),
                    g_Server->srv_stru1->sack_list->list.GetCount(),
                    g_Server->last_window_ms / 10,
-                   avg_units_per_10_ticks);
+                   avg_units_per_10_ticks,
+                   (const char*)main_wnd->current_map_name);
         g_font2->DrawTxt(0, row_bottom + 4, str, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack);
     }
     this->msg_log->Draw();
