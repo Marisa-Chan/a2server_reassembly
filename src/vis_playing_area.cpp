@@ -322,7 +322,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 HatPlayerListWindow* dlg = new HatPlayerListWindow(1, 0x14, 0, 0x26c, 0x1f4, &this->hat_name_list, packet_2dwords->param2);
                 wnd->PopUpScreen(dlg);
             }
-            this->ambient_view_x = 1;
+            this->hat_item_slot12 = 1;
             break;
 #endif
 
@@ -1094,7 +1094,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         
 
         case ITEM_LIST: {
-            if (wnd->drag_entry && packet_state->mode == wnd->drag_src_tab) {
+            if (wnd->drag_entry && (packet_state->mode & 0x7f) == wnd->drag_src_tab) {
                 g_Cursors[CURSOR_DEFAULT]->Use();
                 if (wnd->drag_entry) {
                     delete wnd->drag_entry;
@@ -1440,10 +1440,21 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     ct->map_player = this->my_main_unit;
                 }
 #endif
-                ct->typeId = packet_sack->type_id;
+                ct->typeId = packet_sack->type_id & 0x3f;
                 if (ct->typeId > 5) {
                     ct->typeId = 5;
                 }
+#ifdef A2CLIENT
+                if ((packet_sack->type_id & 0x40) != 0) {
+                    ct->typeId = 6;
+                }
+                if ((packet_sack->type_id & 0x80) != 0) {
+                    ct->typeId = 7;
+                }
+                if ((packet_sack->type_id & 0xc0) != 0) {
+                    ct->typeId = 8;
+                }
+#endif
             } else {
                 CBackPack* pak = new CBackPack();
                 this->objects[packet_sack->unit_id] = pak;
@@ -1455,10 +1466,18 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 #else
                 pak->map_player = this->my_main_unit;
 #endif
-                pak->typeId = packet_sack->type_id;
+                pak->typeId = packet_sack->type_id & 0x3f;
                 if (pak->typeId > 5) {
                     pak->typeId = 5;
                 }
+#ifdef A2CLIENT
+                if ((packet_sack->type_id & 0x40) != 0) {
+                    pak->typeId = 6;
+                }
+                if ((packet_sack->type_id & 0x80) != 0) {
+                    pak->typeId = 7;
+                }
+#endif
 
                 if ((wnd->dialogsMask & DIALOG_MASK_INGAME) != 0 && this->scenario != nullptr) {
                     pak->UpdateMapPosition();
@@ -2050,15 +2069,34 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         }
             break;
 
-        case KILL_NOTICE:
-            if (packet_2dwords->param1 != 0 && 
+        case KILL_NOTICE: {
+            CString str;
+#ifdef A2CLIENT
+            int32_t kind = (int32_t)packet_2dwords->param2 >> 16;
+            packet_2dwords->param2 &= 0xffff;
+            if (wnd->net_session.internet_game != 0 && wnd->hat_settings.ishat != 0 && wnd->hat_settings.deathmatch != 0) {
+                if (packet_2dwords->param1 != 0 &&
+                    packet_2dwords->param1 < this->map_players.GetSize() && this->map_players[packet_2dwords->param1] != nullptr &&
+                    packet_2dwords->param2 < this->map_players.GetSize() && this->map_players[packet_2dwords->param2] != nullptr) {
+                    if (packet_2dwords->param2 == 0) {
+                        str.Format(txt_patch.GetLine((kind - 1) * 3 + 0x8f + Random0N(2)), (const char*)this->map_players[packet_2dwords->param1]->name);
+                    } else {
+                        str.Format(txt_patch.GetLine((kind - 1) * 3 + 0x8f + Random0N(2)), (const char*)this->map_players[packet_2dwords->param1]->name, (const char*)this->map_players[packet_2dwords->param2]->name);
+                    }
+                    g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
+                    this->msglog.Add(str, clr_log_sblack, 5000);
+                }
+                break;
+            }
+#endif
+            if (packet_2dwords->param1 != 0 &&
                 packet_2dwords->param1 < this->map_players.GetSize() && this->map_players[packet_2dwords->param1] != nullptr &&
                 packet_2dwords->param2 != 0 &&
                 packet_2dwords->param2 < this->map_players.GetSize() && this->map_players[packet_2dwords->param2] != nullptr) {
-                CString str;
                 str.Format("%s %s %s %s %s", txt_patch.GetLine(0x50), this->map_players[packet_2dwords->param1]->name, txt_patch.GetLine(0x51), this->map_players[packet_2dwords->param2]->name, txt_patch.GetLine(0x52));
                 this->msglog.Add(str, clr_log_sblack, 5000);
             }
+        }
             break;
 
         case PLAYER_INFO: {
@@ -2598,12 +2636,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case TEAM_STATE: {
             // client: 41731d — bulk cursor/focus/hat state
             uint32_t* state = (uint32_t*)packet_data->data;
-            this->ambient_view_x = *state++;
+            this->hat_item_slot12 = *state++;
             this->hat_player_count = *state++;
             this->cursor_over_obj_last_index = *state++;
             this->last_focus_obj_index = *state++;
-            this->ambient_view_y = *state++;
-            this->ambient_sound_deadline = *state++;
+            this->hat_item_slot13 = *state++;
+            this->hat_item_slot14 = *state++;
             for (int i = 0; i < 16; i++) {
                 this->hat_cursor_slots[i] = *state++;
             }
