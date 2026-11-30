@@ -1734,7 +1734,7 @@ void __cdecl BlitLightRle8TiltFlipX(int32_t x, int32_t y, int32_t w, int32_t h, 
             off -= tmp;
 
             xx = x + w - 1;
-            dst = (uint16_t*)((uint8_t*)dst + (w - tmp) * 2 + dstpitch - tmp * 2);
+            dst = (uint16_t*)((uint8_t*)dst + (w - tmp) * 2 + dstpitch);
             yy++;
             h--;
         }
