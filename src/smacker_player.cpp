@@ -182,11 +182,11 @@ bool SmackerPlayer::Open(const char* path, int32_t pane_w, int32_t pane_h) {
     this->usf = usf;
     this->next_frame_ms = (double)timeGetTime();
 
-    // 4c733e: a video at most half the pane in both dimensions plays at its
-    // native size (halved pane + halved position) instead of being scaled up.
+    // 4cbdd0: a video at most half the pane in either dimension uses SMACKBLIT2X
+    // (halved source pane + halved dest position, doubled back by RenderFrame).
     this->pane_r = pane_w;
     this->pane_b = pane_h;
-    if (this->video_w * 2 <= this->pane_r && this->video_h * 2 <= this->pane_b) {
+    if ((uint32_t)(this->video_w * 2) <= (uint32_t)this->pane_r || (uint32_t)(this->video_h * 2) <= (uint32_t)this->pane_b) {
         this->pane_r >>= 1;
         this->pane_b >>= 1;
         this->pos_x /= 2;
