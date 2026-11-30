@@ -5789,7 +5789,8 @@ CSprite16::CSprite16(const char* fname)
 
 
 // 424ddd (client: 426d0d)
-void CSprite16::DrawRle4(int32_t x, int32_t y, int frame, uint16_t* pcolor) {
+void CSprite16::DrawRle4(int32_t x, int32_t y, int frame, uint16_t* pcolor, int mode) {
+    (void)mode;
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     BlitRle4(x, y, frm->width, frm->height, frm->data, pcolor);
 }

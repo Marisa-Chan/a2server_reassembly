@@ -520,7 +520,7 @@ public:
     virtual ~CSprite16() {}; // 428950 (client: 42aaa0)
     virtual void Dump(CDumpContext& dc) const override {}; // 424e2b (client: 426d5b)
 
-    virtual void DrawRle4(int32_t x, int32_t y, int frame, uint16_t* pcolor); // 424ddd (client: 426d0d)
+    virtual void DrawRle4(int32_t x, int32_t y, int frame, uint16_t* pcolor, int mode = 0); // 424ddd (client: 426d0d)
 
 
     CSprite16(const char* fname); // 424db8 (client: 426ce8)
