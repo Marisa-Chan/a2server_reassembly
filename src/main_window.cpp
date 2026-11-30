@@ -5975,9 +5975,31 @@ void MainWindow::StartHatDedicatedServer() {
 #endif
 
     CLlAddress addr;
+#ifdef A2CLIENT
+    strcpy(addr.address, "0.0.0.0");
+    char* ip_arg = strstr(AfxGetApp()->m_lpCmdLine, "-ip\"");
+    if (ip_arg != nullptr) {
+        char* ip_end = strstr(ip_arg + 4, "\"");
+        if (ip_end != nullptr) {
+            memset(addr.address, 0, sizeof(addr.address));
+            int32_t len = (int32_t)(ip_end - (ip_arg + 4));
+            if (len >= 0xff) {
+                len = 0xff;
+            }
+            strncpy(addr.address, ip_arg + 4, len);
+        }
+    }
+#else
     strcpy(addr.address, g_ServerConfig.ip_address);
+#endif
 
     if (g_CLlDriver.StartServer(g_ServerConfig.max_players, this->m_GameSession.character_name, &addr) == 0) {
+#ifdef A2CLIENT
+        VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(2), nullptr, 0);
+        this->ModalScreen(mbox);
+        this->PostMessage(WM_CLOSE, 0, 0);
+        return;
+#else
 #ifdef A2SERVER_PATCH
         Printf("Error: Error initializing TCP/IP connection (pid=%lu, server_id=%u, ip_address=\"%s\", max_players=%u, reset_provider=%d)",
                GetCurrentProcessId(),
@@ -5988,20 +6010,22 @@ void MainWindow::StartHatDedicatedServer() {
         Config::ExitingCleanly = true;
 #else
         AfxMessageBox("Error initializing TCP/IP connection", 0, 0);
-#ifdef A2CLIENT_PATCH
-        Config::ExitingCleanly = true;
-#endif
 #endif
         exit(1);
+#endif
     }
 
+#ifdef A2CLIENT
+    this->StartServerSession(0);
+#else
     if (this->StartServerSession(0) != 0) {
         AfxMessageBox("Missing or invalid world.res", 0, 0);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+#ifdef A2SERVER_PATCH
         Config::ExitingCleanly = true;
 #endif
         exit(1);
     }
+#endif
 
     PostMessage(MAIN_MSG_SELECT_MAP, 0, 0);
     PasswordManager::manager.OpenFile("passbase.txt");
