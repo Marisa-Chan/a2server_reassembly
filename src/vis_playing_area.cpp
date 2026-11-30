@@ -6605,7 +6605,7 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
                     uint16_t* land = this->scenario->GetLandscape();
                     if ((land[idx] & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0) {
                         uint8_t gfx_id = this->scenario->GetObjectMap()[idx];
-                        if (gfx_id != 0 && g_GfxObjects[gfx_id - 1]->in_map_editor != -1) {
+                        if (gfx_id != 0 && g_GfxObjects[gfx_id - 1]->dead_object != -1) {
                             this->lightning_cells.SetAt(packed, zero_val);
                         }
                     }
