@@ -4168,7 +4168,7 @@ int32_t MenuButton::OnChar(uint32_t wparam) {
         return 0;
     }
 
-    char ch = ToLowerChar(EncodeChar(wparam));
+    uint8_t ch = (uint8_t)ToLowerChar(EncodeChar(wparam));
 
     if (ch != '\r' && ch != this->charid) {
         return 0;
