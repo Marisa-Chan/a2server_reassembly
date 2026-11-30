@@ -4658,7 +4658,7 @@ CStringArray& CGameFont::StrSplitToFitWidth(const CRect& r, const char* str) {
     int32_t split_pos;
 
     const int32_t w = r.Width();
-    while (!s.IsEmpty()) {
+    do {
         int32_t x = 0;
         if (this->GetStrWidth(s) >= w) {
             tmp2 = s;
@@ -4692,7 +4692,7 @@ CStringArray& CGameFont::StrSplitToFitWidth(const CRect& r, const char* str) {
             split_pos = s.GetLength();
         }
 
-        if (w < this->GetStrWidth(tmp1) && split_pos == 0) {
+        if (w <= this->GetStrWidth(tmp1) && split_pos == 0) {
             split_pos = x;
         }
 
@@ -4703,7 +4703,7 @@ CStringArray& CGameFont::StrSplitToFitWidth(const CRect& r, const char* str) {
 
         s = s.Right(s.GetLength() - split_pos);
         s.TrimLeft();
-    }
+    } while (s.GetLength() > 0);
 
     return out;
 }
