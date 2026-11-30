@@ -6433,9 +6433,9 @@ void VisPlayingArea::AllocTileGrids() {
     this->corner_light_prev = (uint8_t*)malloc(this->corner_grid_bytes / 4);
     memset(this->corner_light_prev, 0, this->corner_grid_bytes / 4);
     this->tile_light = (uint8_t*)malloc(this->tile_grid_bytes / 4);
-    this->tile_corner_y = (uint32_t*)malloc(this->corner_grid_bytes);
-    this->tile_top_y = (uint32_t*)malloc(this->tile_grid_bytes);
-    this->tile_bottom_y = (uint32_t*)malloc(this->tile_grid_bytes);
+    this->tile_corner_y = (int32_t*)malloc(this->corner_grid_bytes);
+    this->tile_top_y = (int32_t*)malloc(this->tile_grid_bytes);
+    this->tile_bottom_y = (int32_t*)malloc(this->tile_grid_bytes);
     this->height_cells = (uint32_t*)malloc((this->view_tiles_x + 8) * (this->view_tiles_y + 0xC) * 4);
     this->force_full_redraw = 1;
     this->scroll_dx = 0;

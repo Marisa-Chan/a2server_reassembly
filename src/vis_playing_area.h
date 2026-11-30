@@ -242,9 +242,9 @@ public:
     uint8_t* corner_light; //unk type
     uint8_t* corner_light_prev; //unk type
     uint8_t* tile_light; // 0xb0 - per-tile light level
-    uint32_t* tile_corner_y; // 0xb4 - screen Y per tile corner (corner grid)
-    uint32_t* tile_top_y; // 0xb8 - screen Y of tile top edge (tile grid)
-    uint32_t* tile_bottom_y; // 0xbc - screen Y of tile bottom edge (tile grid)
+    int32_t* tile_corner_y; // 0xb4 - screen Y per tile corner (corner grid)
+    int32_t* tile_top_y; // 0xb8 - screen Y of tile top edge (tile grid)
+    int32_t* tile_bottom_y; // 0xbc - screen Y of tile bottom edge (tile grid)
     uint32_t* height_cells; // 0xc0 - per-corner averaged terrain heights (stride view_tiles_x + 8)
     int32_t fps_frames; //unk type
     int32_t fps_time_ms; //unk type
