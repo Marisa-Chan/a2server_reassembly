@@ -392,7 +392,7 @@ void VisHatBrowserDlg::OnCreate() {
     VisLabel* ip_label = new VisLabel(0x7e, 0x28, ip_top, this->rect.Width() - 0x28, 0x44, ip_text, g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddChild(ip_label);
 
-#ifdef A2CLIENT
+#ifdef A2CLIENT_PATCH
     int32_t cap_top = 0x30;
     int32_t cap_bottom = 0x44;
 #else
@@ -435,11 +435,11 @@ void VisHatBrowserDlg::OnCreate() {
 #ifdef A2CLIENT
     if (main_wnd->hat_settings.ishat != 0) {
         if (main_wnd->hat_settings.deathmatch == 2) {
-            VisRadioGroup* store_radio = new VisRadioGroup(0x31, 0x28, this->rect.Height() - 0xb6, this->rect.Width() - 0x40, this->rect.Height() - 0x80, g_font1, p_clrsh_Black, nullptr);
-            store_radio->AddEntry(txt_patch.GetLine(0x8b));
-            store_radio->AddEntry(txt_patch.GetLine(0x8c));
-            this->AddChild(store_radio);
-            store_radio->ReadData(&main_wnd->hat_settings.store);
+            VisRadioGroup* team_radio = new VisRadioGroup(0x31, 0x28, this->rect.Height() - 0xb6, this->rect.Width() - 0x40, this->rect.Height() - 0x80, g_font1, p_clrsh_Black, nullptr);
+            team_radio->AddEntry(txt_patch.GetLine(0x8b));
+            team_radio->AddEntry(txt_patch.GetLine(0x8c));
+            this->AddChild(team_radio);
+            team_radio->ReadData(&main_wnd->hat_settings.team);
         }
     
         VisLabel* status1 = new VisLabel(0x2d, 0x28, this->rect.Height() - 0x64, this->rect.Width() - 0x28, this->rect.Height() - 0x50, " ", g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
