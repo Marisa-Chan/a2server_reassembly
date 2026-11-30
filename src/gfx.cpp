@@ -4293,7 +4293,7 @@ uint32_t InitPixelColors() {
     g_GBitMask = (uint16_t)pfmt.dwGBitMask;
     g_BBitMask = (uint16_t)pfmt.dwBBitMask;
 
-    if (pfmt.dwRBitMask != 0) {
+    if (g_RBitMask != 0) {
         g_RBitShift = (uint8_t)BitmaskLowBound(g_RBitMask);
         g_GBitShift = (uint8_t)BitmaskLowBound(g_GBitMask);
         g_BBitShift = (uint8_t)BitmaskLowBound(g_BBitMask);
