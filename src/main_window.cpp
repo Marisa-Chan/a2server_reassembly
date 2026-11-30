@@ -6432,7 +6432,6 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
             if (g_NetStru1_local.GetClientsPktNum() != 0) {
                 if (this->vis_map_context->ProcessPackets(100) == 0) {
                     this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(17), nullptr, 0));
-                    PostMessage(WM_CLOSE, 0, 0);
                     return 0;
                 }
                 break;
@@ -6440,7 +6439,6 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
 
             if (g_CmdTimeout < timeGetTime() - start_time) {
                 this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(18), nullptr, 0));
-                PostMessage(WM_CLOSE, 0, 0);
                 return 0;
             }
             g_mousept.Update();
