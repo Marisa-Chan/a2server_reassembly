@@ -507,11 +507,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
 #ifdef A2CLIENT
             if (this->browser != nullptr) {
-                // Signal the ping thread and wait for its ack so it is fully
-                // out of this dialog before the screen is destroyed (bounded
-                // wait: one ping iteration).
                 SetEvent(this->exit_event);
-                WaitForSingleObject(this->ack_event, 3000);
             }
 #endif
         }
@@ -522,7 +518,6 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #ifdef A2CLIENT
         if (this->browser != nullptr) {
             SetEvent(this->exit_event);
-            WaitForSingleObject(this->ack_event, 3000);
         }
 #endif
         return 1;
