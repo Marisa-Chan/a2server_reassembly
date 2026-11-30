@@ -33,6 +33,8 @@ ASSERT_SIZE(ScenarioTavernEntryId, 4);
 
 class VisTavSceneAnim {
 public:
+    VisTavSceneAnim(); // 401000 (client: 401000)
+    ~VisTavSceneAnim(); // 40105a (client: 40105a)
     void LoadAnimFrames(CStringArray* names); // 4010ee (client: 4010ee)
     void FreeAnimFrames(); // 4014f2 (client: 4014f1)
     bool StepForward(); // 4015c6 (client: 4015c5)

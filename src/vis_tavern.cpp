@@ -1272,6 +1272,20 @@ void VisTavRightPanel::Draw() {
 }
 
 
+// 401000 (client: 401000)
+VisTavSceneAnim::VisTavSceneAnim() {
+    this->frame_idx = -1;
+    this->current_frame = nullptr;
+}
+
+
+// 40105a (client: 40105a)
+VisTavSceneAnim::~VisTavSceneAnim() {
+    this->FreeAnimFrames();
+    this->names.RemoveAll();
+}
+
+
 // 4010ee (client: 4010ee)
 void VisTavSceneAnim::LoadAnimFrames(CStringArray* names) {
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
