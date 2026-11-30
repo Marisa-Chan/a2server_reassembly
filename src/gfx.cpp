@@ -6485,7 +6485,7 @@ void SaveScreenshot() {
     LockPrimarySurface();
     uint8_t* dst = data;
     for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
-        uint16_t* src = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + y * g_ScreenSize.bottom * 2);
+        uint16_t* src = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + y * g_ScreenSize.right * 2);
         for (int32_t x = 0; x < g_ScreenSize.right; x++) {
             uint16_t clr = *src;
             dst[0] = ((clr & g_BBitMask) >> g_BBitShift) << (8 - g_BBits);
