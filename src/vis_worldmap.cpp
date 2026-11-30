@@ -73,7 +73,6 @@ void VisGlobalMap::Draw() {
         if (this->travelProgress < 8) {
             ScenarioLocation* loc = ScenarioGetAvailableLocations()->GetHead();
             CPoint loc_pt = loc->GetRect().TopLeft();
-            this->currentLocationPoint = loc_pt;
             this->targetLocationPoint = loc_pt;
             this->ComputeTravelRoute(this->currentLocationPoint.x, this->currentLocationPoint.y,
                 this->targetLocationPoint.x, this->targetLocationPoint.y);
