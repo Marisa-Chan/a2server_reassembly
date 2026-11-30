@@ -391,6 +391,7 @@ void BlitPaletted(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t
         }
         dst = (uint16_t*)((uint8_t*)dst + g_selDrawBitmap.lPitch - (w - l) * 2);
         src = src + src_width - (w - l);
+        t++;
     }
 }
 
