@@ -1042,7 +1042,7 @@ void SfxBank::Unload() {
 
 
 // 45c489 (client: 4600b7)
-int InitSound(HWND hwnd, int channels) {
+int InitSound(HWND hwnd, int channels, LPCGUID lpGuid) {
     g_SoundFmt.wFormatTag = 1;
     g_SoundFmt.nChannels = 1;
     g_SoundFmt.nSamplesPerSec = 22050;
@@ -1055,17 +1055,19 @@ int InitSound(HWND hwnd, int channels) {
 
     g_dsound_hwnd = hwnd;
 
+    HRESULT hr = DirectSoundCreate(lpGuid, &g_dsound, 0);
     g_dsound_channels = nullptr;
     g_dsound_channel_num = channels;
 
-    if (FAILED(DirectSoundCreate(nullptr, &g_dsound, 0))) {
+    if (hr != DS_OK) {
         g_dsound = nullptr;
-        return -1;
+        return hr;
     }
 
-    if (FAILED(g_dsound->SetCooperativeLevel(g_dsound_hwnd, DSSCL_EXCLUSIVE))) {
+    hr = g_dsound->SetCooperativeLevel(g_dsound_hwnd, DSSCL_EXCLUSIVE);
+    if (hr != DS_OK) {
         FreeDSound();
-        return -1;
+        return hr;
     }
 
     g_dsound_channels = new SoundChannel[g_dsound_channel_num];
@@ -1076,9 +1078,10 @@ int InitSound(HWND hwnd, int channels) {
     g_dsound_buff_desc.dwBufferBytes = 0;
     g_dsound_buff_desc.lpwfxFormat = nullptr;
 
-    if (FAILED(g_dsound->CreateSoundBuffer(&g_dsound_buff_desc, &g_dsound_buffer, 0))) {
+    hr = g_dsound->CreateSoundBuffer(&g_dsound_buff_desc, &g_dsound_buffer, 0);
+    if (hr != DS_OK) {
         FreeDSound();
-        return -1;
+        return hr;
     }
 
     g_dsound_format.wFormatTag = 1;
@@ -1089,27 +1092,31 @@ int InitSound(HWND hwnd, int channels) {
     g_dsound_format.wBitsPerSample = 16;
     g_dsound_format.cbSize = 0;
 
-    if (FAILED(g_dsound_buffer->SetFormat(&g_dsound_format))) {
+    hr = g_dsound_buffer->SetFormat(&g_dsound_format);
+    if (hr != DS_OK) {
         g_dsound_format.wBitsPerSample /= 2;
         g_dsound_format.nAvgBytesPerSec /= 2;
         g_dsound_format.nBlockAlign /= 2;
 
-        if (FAILED(g_dsound_buffer->SetFormat(&g_dsound_format))) {
+        hr = g_dsound_buffer->SetFormat(&g_dsound_format);
+        if (hr != DS_OK) {
             g_dsound_format.nChannels /= 2;
             g_dsound_format.nBlockAlign /= 2;
             g_dsound_format.nAvgBytesPerSec /= 2;
 
-            if (FAILED(g_dsound_buffer->SetFormat(&g_dsound_format))) {
+            hr = g_dsound_buffer->SetFormat(&g_dsound_format);
+            if (hr != DS_OK) {
                 g_dsound_format.nSamplesPerSec /= 2;
                 g_dsound_format.nAvgBytesPerSec /= 2;
-                if (FAILED(g_dsound_buffer->SetFormat(&g_dsound_format))) {
+                hr = g_dsound_buffer->SetFormat(&g_dsound_format);
+                if (hr != DS_OK) {
                     FreeDSound();
-                    return -1;
+                    return hr;
                 }
             }
         }
     }
-    
+
     return 0;
 }
 

@@ -43,7 +43,7 @@ enum : int32_t {
 };
 } // namespace sfx_id
 
-int InitSound(HWND hwnd, int channels); // 45c489 (client: 4600b7)
+int InitSound(HWND hwnd, int channels, LPCGUID lpGuid = nullptr); // 45c489 (client: 4600b7)
 void FreeDSound(); // 45c7c5 (client: 4603f3)
 void LoadGameSounds(); // 4c8217 (client: 4ccbb7)
 void UpdatePositionalMusic(int32_t x, int32_t y); // 476c0d (client: 47a959)
