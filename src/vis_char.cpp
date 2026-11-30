@@ -2531,7 +2531,7 @@ const char* VisCharInfo::GetHint() {
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP)) != 0) {
-        if ((main_wnd->dialogsMask & DIALOG_MASK_CHARGEN) == 0 || main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+        if ((main_wnd->dialogsMask & DIALOG_MASK_CHARGEN) != 0 && main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
             if (ar1_rect.PtInRect(mouse_pt)) {
                 return TxtFile::AllLines[0x79];
             }
