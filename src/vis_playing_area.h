@@ -180,7 +180,7 @@ public:
     void SendGameMode(int32_t m); // 41cad0 (client: 41e354)
     void SendWimpyMode(int32_t wim); // 41aaaa (client: 41c336)
     void SendFormationMode(int32_t form); // 41abd2 (client: 41c45e)
-    void SendAutoCastSetting(); // 41ab74 (client: 41c400)
+    void SendAutoCastSetting(int32_t unused = 0); // 41ab74 (client: 41c400)
 
     void RecalcVisibleMapHeight(); // 41b6e0 (client: 41cf68)
     int32_t MapMaxY() const { return (this->map_height - 8) - this->view_tiles_y; } // 41f6b0 (client: 420310)

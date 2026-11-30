@@ -3650,7 +3650,8 @@ void VisPlayingArea::SendFormationMode(int32_t form) {
 }
 
 // 41ab74 (client: 41c400)
-void VisPlayingArea::SendAutoCastSetting() {
+void VisPlayingArea::SendAutoCastSetting(int32_t unused) {
+    (void)unused;
     Packet2Dwords* pkt = &Packet2Dwords::Inst;
     pkt->id = SET_PARAMETER;
     pkt->from_player_id = this->my_main_unit->index;
