@@ -278,6 +278,10 @@ CSprite256* g_spr_backm = nullptr; //006653fc
 CSprite256* g_spr_backf = nullptr; //00665400
 CA16* g_ca16_money = nullptr; //00665404
 CBmp64* g_bmp_server = nullptr; //00665408
+#ifdef A2CLIENT
+CA16* g_ca16_yourflag = nullptr; //client: 00630e70
+CA16* g_ca16_missionflag = nullptr; //client: 00630e74
+#endif
 CSprite256* g_spr_backpack = nullptr; //0066540c
 CSprite256* g_spr_backpackb = nullptr; //00665410
 CBmp64* gfx_ball = nullptr; //00665414
@@ -6052,6 +6056,12 @@ void LoadGraphics() {
         g_mousept.Update();
 
         g_bmp_server = new CBmp64("graphics\\interface\\server.bmp");
+#ifdef A2CLIENT
+        g_ca16_yourflag = new CA16("graphics\\global.map\\yourflag\\sprites.16a");
+        g_ca16_missionflag = new CA16("graphics\\global.map\\missionflag\\sprites.16a");
+        g_ca16_yourflag->ResetPalette(0x10, 4, 0);
+        g_ca16_missionflag->ResetPalette(0x10, 4, 0);
+#endif
         g_bmp_minimapdata = new CBmp64("graphics\\interface\\MiniMapData.bmp");
 
         g_bmp_testiva = new CBmp256("graphics\\interface\\testiva.bmp");
@@ -6214,6 +6224,14 @@ void UnloadGraphics() {
     if (g_bmp_server) {
         delete g_bmp_server;
     }
+#ifdef A2CLIENT
+    if (g_ca16_yourflag) {
+        delete g_ca16_yourflag;
+    }
+    if (g_ca16_missionflag) {
+        delete g_ca16_missionflag;
+    }
+#endif
     if (gfx_ball) {
         delete gfx_ball;
     }
@@ -6278,6 +6296,10 @@ void UnloadGraphics() {
     g_spr_backf = nullptr;
     g_bmp_minimapdata = nullptr;
     g_bmp_server = nullptr;
+#ifdef A2CLIENT
+    g_ca16_yourflag = nullptr;
+    g_ca16_missionflag = nullptr;
+#endif
     gfx_ball = nullptr;
     g_spr_backpack = nullptr;
     g_spr_backpackb = nullptr;

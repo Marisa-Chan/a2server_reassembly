@@ -73,6 +73,10 @@ extern CSprite256* g_spr_backm; //006653fc
 extern CSprite256* g_spr_backf; //00665400
 extern CA16* g_ca16_money; //00665404
 extern CBmp64* g_bmp_server; //00665408
+#ifdef A2CLIENT
+extern CA16* g_ca16_yourflag; //client: 00630e70
+extern CA16* g_ca16_missionflag; //client: 00630e74
+#endif
 extern CSprite256* g_spr_backpack; //0066540c
 extern CSprite256* g_spr_backpackb; //00665410
 extern CBmp64* gfx_ball; //00665414

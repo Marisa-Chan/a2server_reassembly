@@ -1892,10 +1892,10 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
         main_wnd->hat_settings.deathmatch == 2 && (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
         if (map->cursor_over_obj_last_index == this->map_player->index) {
-            g_ca16_money->Draw(right - 0xa, bottom - 0x40, 0, 0, 0);
+            g_ca16_yourflag->Draw(right - 0xa, bottom - 0x40, 0, 0, 0);
         }
         if (map->last_focus_obj_index == this->map_player->index) {
-            g_bmp_server->Draw(right, bottom - 0x3d, 0, 0, 0);
+            g_ca16_missionflag->Draw(right, bottom - 0x3d, 0, 0, 0);
         }
     }
 #endif
@@ -4676,16 +4676,16 @@ void CBackPack::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
 void CBackPack::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
 #ifdef A2CLIENT
     if (this->typeId == 6) {
-        g_ca16_money->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
+        g_ca16_yourflag->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
         return;
     }
     else if (this->typeId == 7) {
-        g_bmp_server->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
+        g_ca16_missionflag->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
         return;
     }
     else if (this->typeId == 8) {
-        g_ca16_money->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
-        g_bmp_server->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
+        g_ca16_yourflag->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
+        g_ca16_missionflag->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
         return;
     }
 #endif
