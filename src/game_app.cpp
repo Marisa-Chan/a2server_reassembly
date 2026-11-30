@@ -1445,7 +1445,7 @@ int __cdecl AppHasAnySaveFile() {
 
 // 43ea5b (client: 440ebf)
 int __cdecl SaveListCompare(const void* data1, const void* data2) {
-    return CompareFileTime(&((WIN32_FIND_DATAA*)data1)->ftLastWriteTime, &((WIN32_FIND_DATAA*)data2)->ftLastWriteTime);
+    return CompareFileTime(&((WIN32_FIND_DATAA*)data2)->ftLastWriteTime, &((WIN32_FIND_DATAA*)data1)->ftLastWriteTime);
 }
 
 // 43eaa0 (client: 440f04)
