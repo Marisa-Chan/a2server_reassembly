@@ -802,6 +802,14 @@ void HatPlayerScoreList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
 
 // 44ff00 (client: 44e6a3)
 VisHatBrowserDlg::~VisHatBrowserDlg() {
+    if (this->browser != nullptr) {
+        WaitForSingleObject(this->ack_event, INFINITE);
+        delete this->browser;
+        this->browser = nullptr;
+        CloseHandle(this->exit_event);
+        CloseHandle(this->ack_event);
+        DeleteCriticalSection(&this->connect_cs);
+    }
 }
 
 // server: none (client: 44e391)
