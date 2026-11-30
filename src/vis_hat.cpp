@@ -1197,6 +1197,7 @@ void VisHatSession::Draw() {
         g_font2->DrawTextWithShadow(xoff, vy2, txt_patch.GetLine(185), CGameFont::ALIGN_LEFT_TOP, g_colors_human_pals[0], 1);
         g_font2->DrawTextWithShadow(rect.right - 32, vy1, local_8c, CGameFont::ALIGN_RIGHT, g_colors_human_pals[2], 1);
         g_font2->DrawTextWithShadow(rect.right - 32, vy2, local_90, CGameFont::ALIGN_RIGHT, g_colors_human_pals[0], 1);
+        yoff += 32;
     }
 
     for (int i = 0; i < num; i++) {
