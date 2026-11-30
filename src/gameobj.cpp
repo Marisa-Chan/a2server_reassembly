@@ -3961,7 +3961,7 @@ const char* CUnit::GetStatsHint(int32_t x, int32_t y) {
     if (view_level >= 1 && x >= 0x50 && y >= 0x2c && y <= 0x53) {
         return TxtFile::AllLines[(y - 0x2c) / 0x14 + 0x9f];
     }
-    if (view_level >= 3 && x >= 0x49 && y >= 0x58 && y <= 0x6b) {
+    if (view_level >= 3 && x <= 0x49 && y >= 0x58 && y <= 0x6b) {
         return TxtFile::AllLines[(y - 0x58) / 10 + 0xa1];
     }
     if (view_level >= 4 && x >= 0x4b && y >= 0x58 && y <= 0x6b) {
@@ -3989,10 +3989,10 @@ const char* CUnit::GetStatsHint(int32_t x, int32_t y) {
         } else if (x < 0x4a && y > 0x6f && y < 0x7a) {
             return TxtFile::AllLines[0xa8];
         }
-        if (x >= 0x49 && y > 0x6f && y < 0x7a) {
+        if (x >= 0x4a && y > 0x6f && y < 0x7a) {
             return TxtFile::AllLines[0xa9];
         }
-        if (x >= 0x49 && y > 0x79 && y < 0xac) {
+        if (x >= 0x4a && y > 0x79 && y < 0xac) {
             return TxtFile::AllLines[(y - 0x7a) / 10 + 0xb0];
         }
     }
