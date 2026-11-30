@@ -795,8 +795,7 @@ void HatPlayerScoreList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
     this->font->DrawTextWithShadow(pos.x + 5, pos.y, str, CGameFont::ALIGN_LEFT_TOP, color, 1);
 
     str.Format("%d", this->scores[idx]);
-    int w = this->font->GetStrWidth(str);
-    this->font->DrawTextWithShadow(pos.x + this->rect.Width() - 10 - w, pos.y, str, CGameFont::ALIGN_RIGHT, color, 1);
+    this->font->DrawTextWithShadow(pos.x + this->rect.Width() - 10, pos.y, str, CGameFont::ALIGN_RIGHT, color, 1);
 }
 #endif
 
