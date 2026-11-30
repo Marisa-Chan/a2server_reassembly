@@ -714,12 +714,12 @@ VisHatBrowserDlg::VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r,
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
     if (mwnd->hat_settings.ishat)
     {
-        browser = new HatBrowserProgress();
-        exit_event = CreateEventA(nullptr, 0, 0, nullptr);
-        ack_event = CreateEventA(nullptr, 0, 0, nullptr);
-        InitializeCriticalSection(&connect_cs);
-        worker_thread = AfxBeginThread(ThreadProc, this, 0, 0, 0, 0);
-        worker_thread->m_bAutoDelete = 1;
+        this->browser = new HatBrowserProgress();
+        this->exit_event = CreateEventA(nullptr, 0, 0, nullptr);
+        this->ack_event = CreateEventA(nullptr, 0, 1, nullptr);
+        InitializeCriticalSection(&this->connect_cs);
+        this->worker_thread = AfxBeginThread(ThreadProc, this, 0, 0, 0, 0);
+        this->worker_thread->m_bAutoDelete = 1;
     }
     else
         browser = nullptr;
