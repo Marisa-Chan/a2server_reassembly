@@ -4922,7 +4922,7 @@ void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, CString txt, ui
 }
 
 
-// 45ed37 (client: 46284f)
+// 45ed37 (client: 462953)
 void CGameFont::DrawTextJustifyInRectShadow(const CRect& r, const char* str, uint16_t* clr, int32_t dy) {
     CStringArray& array = this->StringArrayForRect(r, str);
 

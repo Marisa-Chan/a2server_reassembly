@@ -826,7 +826,7 @@ public:
 
 
     void Free(); // 5219af (client: 511246)
-    void FreeTcp(); // 523611 (client: 420b70)
+    void FreeTcp(); // 523611 (client: 512ccc)
     void FreeDp(); // 523d5a (client: 513406)
 
     int ResetProvider(int provider); // 52194f (client: 5111e6)

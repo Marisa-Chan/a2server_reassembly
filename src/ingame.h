@@ -137,7 +137,7 @@ ASSERT_SIZE(GfxFile, 0x14);
 class GfxObject : public CObject {
 public:
     GfxObject() = default; // 47b127 (client: 47efe1)
-    ~GfxObject() = default; // 47b1ef (client: 434bae)
+    ~GfxObject() = default; // 47b1ef (client: 47f0a9)
 
 public:
     int32_t id;

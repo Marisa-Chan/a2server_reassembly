@@ -379,7 +379,7 @@ public:
 
     void Clear(); // 46f390 (client: 473270)
 
-    CArray<TransientVisualElement>* GetVisualElements() { return &this->visual_elements; } // 46f3f0 (client: 4204f0)
+    CArray<TransientVisualElement>* GetVisualElements() { return &this->visual_elements; } // 46f3f0 (client: 4730f0)
 
 public:
     CPoint gap_0x0;

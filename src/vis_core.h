@@ -671,7 +671,7 @@ ASSERT_SIZE(VisScreen, 0x68);
 class VisWindow : public VisScreen {
 public:
     virtual ~VisWindow(); // 451a70 (client: 452a70)
-    virtual int32_t OnKeyDown(uint32_t wparam) override; // 4dfeb2 (client: 449fb8)
+    virtual int32_t OnKeyDown(uint32_t wparam) override; // 4dfeb2 (client: 4e4833)
 
     VisWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap); // 4dfdab (client: 4e472c)
 
@@ -828,7 +828,7 @@ class VisStartGame;
 //60b180
 class VisMenuWnd : public VisWindow {
 public:
-    virtual ~VisMenuWnd(); // 451a90 (client: 453670)
+    virtual ~VisMenuWnd(); // 451a90 (client: 453510)
 
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 440e54 (client: 4432bb)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 440ece (client: 443335)

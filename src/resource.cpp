@@ -1216,7 +1216,7 @@ void ResBase::SetDouble(const char* fpath, const char* fname, double val) {
 }
 
 
-// 4eb2a3 (client: 4f096a)
+// 4eb2a3 (client: 4f07d3)
 void ResBase::SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>& array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
@@ -1252,7 +1252,7 @@ void ResBase::SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>
 }
 
 
-// 4eb43a (client: 4f07d3)
+// 4eb43a (client: 4f096a)
 void ResBase::SetInt16Array(const char* fpath, const char* fname, CArray<uint16_t>& array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);

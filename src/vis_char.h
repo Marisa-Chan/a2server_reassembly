@@ -25,7 +25,7 @@ public:
     void LoadSfx(); // 432280 (client: 4343b1)
     void FreeSfx(); // 4322ed (client: 43441e)
     void CloseRenameWindow(); // 432933 (client: 434a64)
-    CUnit* GetSelectedMapUnit(); // 438d30 (client: 430ac8)
+    CUnit* GetSelectedMapUnit(); // 438d30 (client: 43ac30)
 
     VisCharSelect(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 431eac (client: 433fda)
 
@@ -258,7 +258,7 @@ ASSERT_SIZE(VisCharGenAction, 0xc8);
 //609630
 class VisCharGenSkills : public CVisualObject {
 public:
-    virtual ~VisCharGenSkills(); // 42ba30 (client: 422210)
+    virtual ~VisCharGenSkills(); // 42ba30 (client: 42d946)
 
     virtual const char* GetHint() override; // 42dbce (client: 42fae2)
     virtual void Draw() override; // 42bb5a (client: 42da70)

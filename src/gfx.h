@@ -275,7 +275,7 @@ public:
     void DrawTextLinesShadow(const CRect& r, int32_t first, int32_t last, const CStringArray& lines, uint16_t *clr, int32_t dy); // 45f6c2 (client: 4632dd)
     void DrawTextLines(const CRect& r, int32_t first, int32_t last, const CStringArray& lines, uint16_t* clr, int32_t dy); // 45f33e (client: 462f5a)
 
-    void DrawTextJustifyInRectShadow(const CRect& r, const char* str, uint16_t* clr, int32_t dy); // 45ed37 (client: 46284f)
+    void DrawTextJustifyInRectShadow(const CRect& r, const char* str, uint16_t* clr, int32_t dy); // 45ed37 (client: 462953)
 
     void DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr); // 45f10b (client: 462d27)
     void DrawTextJustify(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr); // 45eed7 (client: 462af3)

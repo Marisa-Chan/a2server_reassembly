@@ -2961,7 +2961,7 @@ void CLlDriver::Free() {
     }
 }
 
-// 523611 (client: 420b70)
+// 523611 (client: 512ccc)
 void CLlDriver::FreeTcp() {
     WSACleanup();
 }

@@ -57,7 +57,7 @@ public:
     virtual ~VisNetDlg(); // 44fa90 (client: 453980)
 
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 447214 (client: 4498e3)
-    virtual int32_t OnKeyDown(uint32_t wparam) override; // 4478e9 (client: 4e4833)
+    virtual int32_t OnKeyDown(uint32_t wparam) override; // 4478e9 (client: 449fb8)
     virtual void OnCreate() override; // 446e97 (client: 449566)
 
     VisNetDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, AvailNetSession* _sessions); // 4464c7 (client: 448b96)

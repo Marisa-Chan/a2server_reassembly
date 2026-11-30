@@ -778,7 +778,7 @@ void VisCharSelect::OnCreate() {
 }
 
 
-// 438d30 (client: 430ac8)
+// 438d30 (client: 43ac30)
 CUnit* VisCharSelect::GetSelectedMapUnit() {
     return this->map_context->GetMyUnit();
 }
@@ -2245,7 +2245,7 @@ void VisCharGenSkills::Init() {
 }
 
 
-// 42ba30 (client: 422210)
+// 42ba30 (client: 42d946)
 VisCharGenSkills::~VisCharGenSkills() {
     this->FreeBitmaps();
 }

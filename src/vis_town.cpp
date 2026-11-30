@@ -576,7 +576,7 @@ void VisTown::AdvanceTavernAnim() {
 }
 
 
-// 4d0884 (client: 4d56e7)
+// 4d0884 (client: 4d51cb)
 void VisTown::AdvanceSignAnim() {
     if (this->sign_frame == 0) {
         CSound::Play((CSound&)this->sounds[6]);
@@ -688,7 +688,7 @@ void VisTown::AdvanceShopAnim() {
 }
 
 
-// 4d0da2 (client: 4d51cb)
+// 4d0da2 (client: 4d56e7)
 void VisTown::AdvanceFlugelAnim() {
     if (this->flugel_frame == 0) {
         CSound::Play((CSound&)this->sounds[5]);

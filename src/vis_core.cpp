@@ -3439,7 +3439,7 @@ void VisScreen::CloseCancel() {
 VisWindow::~VisWindow()
 {}
 
-// 4dfeb2 (client: 449fb8)
+// 4dfeb2 (client: 4e4833)
 int32_t VisWindow::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_ESCAPE) {
         return this->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
@@ -4093,7 +4093,7 @@ VisNetChatTextBox::~VisNetChatTextBox() = default;
 
 
 
-// 451a90 (client: 453670)
+// 451a90 (client: 453510)
 VisMenuWnd::~VisMenuWnd() {
 }
 

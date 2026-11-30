@@ -251,7 +251,7 @@ public:
     ~CGameSession(); // 4960f0 (client: 49a430)
 
     int32_t GetCharacterRosterCount(); // 438d10 (client: 43aaf0)
-    void DeleteSelectedCharacter(); // 493cd8 (client: 4973a4)
+    void DeleteSelectedCharacter(); // 493cd8 (client: 4986a3)
     void LoadCharacterRosterEntry(int32_t idx); // 492c66 (client: 497585)
     void AutosaveCharacter(); // 4946e0 (client: 4991ec)
     void AutosaveTick(); // 4946ae (client: 49918c)

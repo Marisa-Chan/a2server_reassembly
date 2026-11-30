@@ -120,8 +120,8 @@ struct ResBase {
     void SetString(const char* fpath, const char* fname, const char* str); // 4ea73d (client: 4efc6d)
     void SetInt(const char* fpath, const char* fname, int32_t val); // 4ea928 (client: 4efe58)
     void SetDouble(const char* fpath, const char* fname, double val); // 4eaa8b (client: 4effbb)
-    void SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t> &array); // 4eb2a3 (client: 4f096a)
-    void SetInt16Array(const char* fpath, const char* fname, CArray<uint16_t>& array); // 4eb43a (client: 4f07d3)
+    void SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t> &array); // 4eb2a3 (client: 4f07d3)
+    void SetInt16Array(const char* fpath, const char* fname, CArray<uint16_t>& array); // 4eb43a (client: 4f096a)
     void SetInt32Array(const char* fpath, const char* fname, CArray<uint32_t>& array); // 4eb5d2 (client: 4f0b02)
 
     CString GetValueString(const char* fpath, const char* fname, const char *defval); // 4ea69d (client: 4efbcd)

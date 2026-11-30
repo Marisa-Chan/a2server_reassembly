@@ -7285,7 +7285,7 @@ void CGameSession::SaveShortcuts() {
     WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], nullptr, nullptr, nullptr, nullptr, nullptr, buffer, buf - buffer);
 }
 
-// 493cd8 (client: 4973a4) - client 4986a3
+// 493cd8 (client: 4986a3)
 void CGameSession::DeleteSelectedCharacter() {
 #ifdef A2CLIENT
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
