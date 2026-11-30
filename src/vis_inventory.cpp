@@ -243,6 +243,13 @@ int32_t VisInvBase::PlaceDraggedItem(int32_t idx) {
     } else {
         this->BindGridSource(this->grid_source);
     }
+#ifdef A2CLIENT_PATCH
+    // Skip sending a no-op move back to the same slot (avoids double-click
+    // weapon swap blinking when click 1 triggers a 1px drag-and-drop).
+    if (tab == main_wnd->drag_src_tab && idx == main_wnd->drag_src_slot) {
+        same_tab = 0;
+    }
+#endif
     if (same_tab != 0) {
         main_wnd->vis_map_context->SendItemOperation(main_wnd->drag_src_tab, main_wnd->drag_src_slot, this->GetTransferTab(), idx, count);
     }
