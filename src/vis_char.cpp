@@ -1015,6 +1015,17 @@ void VisCharGen::ShowTipHint() {
 // 42e92a (client: 43083e)
 void VisCharGen::RollStats() {
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+#ifdef A2CLIENT
+    this->stats_panel->stat_points = 0;
+    main_wnd->m_GameSession.ResetUnitClass();
+    this->stats_panel->ReadUnitStats();
+    this->stats_panel->HandleClick(0, CPoint(0, 0));
+    for (int32_t i = 0; i < 5; i++) {
+        this->skills_panel->slot_states[i] = 0;
+    }
+    this->skills_panel->selected_slot = main_wnd->m_GameSession.main_sphere - 1;
+    this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
+#else
     this->stats_panel->stat_points = 100;
     this->stats_panel->stat_body = 0x19;
     this->stats_panel->stat_reaction = 0x19;
@@ -1027,6 +1038,7 @@ void VisCharGen::RollStats() {
         this->stats_panel->stat_spirit,
         this->skills_panel->selected_slot + 1);
     this->stats_panel->HandleClick(0, CPoint(0, 0));
+#endif
 }
 
 
