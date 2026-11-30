@@ -613,7 +613,7 @@ void MusicPlayer::OpenTrack(int32_t track) {
     WAVEFORMATEX wav;
     memset(&wav, 0, sizeof(wav));
 
-    if (this->file->Read(&wav, sizeof(wav)) == 0) {
+    if (this->file->Read(&wav, 0x10) == 0) {
         this->file_opened = 0;
         PostMessageA(g_dsound_hwnd, MAIN_MSG_QUIT, 0, 0);
     } else {
