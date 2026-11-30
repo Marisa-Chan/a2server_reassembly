@@ -544,7 +544,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             break;
         }
 #endif
-        if (wparam == 7) {
+        if (wparam == 8) {
             this->to_sell->RefreshGrid();
             this->to_buy->RefreshGrid();
         } else {
