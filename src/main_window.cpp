@@ -650,7 +650,9 @@ int32_t MainWindow::WaitHatConnection() {
         if (g_CmdTimeout < timeGetTime() - start_time) {
             VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(0x12), nullptr, 0);
             this->ModalScreen(mbox);
+#ifndef A2CLIENT
             this->PostMessage(WM_CLOSE, 0, 0);
+#endif
             return 0;
         }
 
