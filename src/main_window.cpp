@@ -1011,7 +1011,11 @@ int32_t MainWindow::ConnectToServerAddress() {
         }
 
         if (g_NetStru1_local.GetClientsPktNum() != 0) {
+#ifdef A2CLIENT
+            if (this->vis_map_context->ProcessPackets(JOIN_DONE) == 0) {
+#else
             if (this->vis_map_context->ProcessPackets(SERVER_TICK) == 0) {
+#endif
                 VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(g_GameStatusCode & 0xff), nullptr, 0);
                 this->ModalScreen(mbox);
 #ifndef A2CLIENT
