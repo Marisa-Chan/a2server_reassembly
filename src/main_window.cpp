@@ -2886,11 +2886,20 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->dialogsMask &= ~DIALOG_MASK_CHAR_SELECT;
 
         if (this->vis_charsel->GetCloseCode() == VIS_MSG_CLOSE_SCREEN) {
+#ifdef A2CLIENT
+            if (this->net_session.internet_game == 0) {
+                PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
+            } else {
+                g_CLlDriver.Close();
+                PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+            }
+#else
             if (!this->net_session.key_capture_str.IsEmpty()) {
                 PostMessage(WM_CLOSE, 0, 0);
             } else {
                 PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
             }
+#endif
         } else if ((this->m_GameSession.flags & 4) == 0) {
             this->ShowStartGameSetupForNewSession();
         } else if (this->net_session.internet_game == 0) {
