@@ -16,8 +16,6 @@
 #include <windows.h>
 #include <dbghelp.h>
 
-#include <cstddef>
-#include <cstdint>
 #include <cstdio>
 #include <cstring>
 
@@ -74,12 +72,12 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
     GetLocalTime(&tm);
 
     char stem[MAX_PATH + 32] = {};
-    if (g_IsServer != 0) {
-        InitServDumpLoc();
-        _snprintf(stem, sizeof(stem) - 1, "%ssrvmgr%s_crash_", g_serv_dump_prefix, g_serv_tag);
-    } else {
-        strcpy(stem, "crash_");
-    }
+    #ifdef A2CLIENT
+    strcpy(stem, "client_crash_");
+    #else
+    InitServDumpLoc();
+    _snprintf(stem, sizeof(stem) - 1, "%ssrvmgr%s_crash_", g_serv_dump_prefix, g_serv_tag);
+    #endif
 
     char dmp_path[MAX_PATH] = {};
     _snprintf(dmp_path, sizeof(dmp_path) - 1,
