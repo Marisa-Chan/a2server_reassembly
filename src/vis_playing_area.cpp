@@ -7966,11 +7966,12 @@ void LoadVfxData() {
             reg.GetInt32Array(ptmp, "MoveAnimFrame", &local_4d0);
         }
 
-        for(int j = 0; j < local_4d0.GetSize() && j < local_2b4.GetSize(); j++) {
-            int32_t count = local_2b4[j];
-            int32_t frame = local_4d0[j];
-
-            inf->move_anim_frames.InsertAt(inf->move_anim_frames.GetSize(), frame, count);
+        while (local_2b4.GetSize() != 0 && local_4d0.GetSize() != 0) {
+            for (uint32_t j = 0; j < local_2b4[0]; j++) {
+                inf->move_anim_frames.Add(local_4d0[0]);
+            }
+            local_2b4.RemoveAt(0, 1);
+            local_4d0.RemoveAt(0, 1);
         }
         inf->move_anim_frame_cnt = inf->move_anim_frames.GetSize();
 
@@ -7986,11 +7987,12 @@ void LoadVfxData() {
             reg.GetInt32Array(ptmp, "IdleAnimFrame", &local_4d0);
         }
 
-        for (int j = 0; j < local_4d0.GetSize() && j < local_2b4.GetSize(); j++) {
-            int32_t count = local_2b4[j];
-            int32_t frame = local_4d0[j];
-
-            inf->idle_anim_frames.InsertAt(inf->idle_anim_frames.GetSize(), frame, count);
+        while (local_2b4.GetSize() != 0 && local_4d0.GetSize() != 0) {
+            for (uint32_t j = 0; j < local_2b4[0]; j++) {
+                inf->idle_anim_frames.Add(local_4d0[0]);
+            }
+            local_2b4.RemoveAt(0, 1);
+            local_4d0.RemoveAt(0, 1);
         }
         inf->idle_anim_frame_cnt = inf->idle_anim_frames.GetSize();
 
@@ -8007,11 +8009,12 @@ void LoadVfxData() {
             reg.GetInt32Array(ptmp, "AttackAnimFrame", &local_4d0);
         }
 
-        for (int j = 0; j < local_4d0.GetSize() && j < local_2b4.GetSize(); j++) {
-            int32_t count = local_2b4[j];
-            int32_t frame = local_4d0[j];
-
-            inf->attack_anim_frames.InsertAt(inf->attack_anim_frames.GetSize(), frame, count);
+        while (local_2b4.GetSize() != 0 && local_4d0.GetSize() != 0) {
+            for (uint32_t j = 0; j < local_2b4[0]; j++) {
+                inf->attack_anim_frames.Add(local_4d0[0]);
+            }
+            local_2b4.RemoveAt(0, 1);
+            local_4d0.RemoveAt(0, 1);
         }
         inf->attack_anim_frame_cnt = inf->attack_anim_frames.GetSize();
 
