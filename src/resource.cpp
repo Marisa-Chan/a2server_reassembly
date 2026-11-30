@@ -109,19 +109,24 @@ void Resources::AddResFile(const char* path) {
     char buf[1024];
     pathStrCpy(path, buf);
 
-    if (this->search_paths.GetSize() <= 0) {
-        AfxThrowFileException(CFileException::fileNotFound);
+    for (int32_t i = 0; i < this->search_paths.GetSize(); i++) {
+        try {
+            char pbuf[256];
+            strcpy(pbuf, (const char*)this->search_paths[i]);
+            size_t len = strlen(pbuf);
+            if (pbuf[len - 1] != '\\' || pbuf[len - 2] != ':') {
+                strcat(pbuf, "\\");
+            }
+            strcat(pbuf, buf);
+
+            this->res_files.Add(new ResFile(pbuf));
+            return;
+        } catch (CFileException* e) {
+            e->Delete();
+        }
     }
 
-    char pbuf[256];
-    strcpy(pbuf, (const char*)this->search_paths[0]);
-    size_t len = strlen(pbuf);
-    if (pbuf[len - 1] != '\\' || pbuf[len - 2] != ':') {
-        strcat(pbuf, "\\");
-    }
-    strcat(pbuf, buf);
-
-    this->res_files.Add(new ResFile(pbuf));
+    AfxThrowFileException(CFileException::fileNotFound);
 }
 
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
