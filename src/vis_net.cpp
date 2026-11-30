@@ -364,7 +364,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
     case VIS_MSG_SET_OPTION:
     case VIS_MSG_LIST_SELECT:
         if (wparam == 1) {
-            if (lparam >= 0 && this->mode != 0) {
+            if ((int32_t)lparam >= 0 && this->mode != 0) {
                 this->selected_map_index = lparam;
                 VisListBox* map_list = (VisListBox*)this->FindChild(1);
                 map_list->Redraw();
@@ -388,7 +388,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         return 0;
     case VIS_MSG_NETMAP_FIND_MAP:
         if (this->mode == 0) {
-            if (lparam >= 0 && lparam < (uint32_t)this->avail_maps.GetSize()) {
+            if ((int32_t)lparam >= 0 && (int32_t)lparam < this->avail_maps.GetSize()) {
                 for (int32_t i = 0; i < this->avail_maps.GetSize(); i++) {
                     if (_strcmpi((const char*)wparam, (LPCTSTR)this->avail_maps.GetAt(i)->name) == 0) {
                         this->selected_map_index = i;
