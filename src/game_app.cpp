@@ -449,9 +449,13 @@ int32_t ParseConfig(const char* fname) {
                 lowered.TrimRight();
                 temp = temp.Mid(eq_pos + 1);
                 temp.TrimLeft();
-                double d = atof(temp);
                 g_ServerConfig.map_names.SetAtGrow(g_ServerConfig.map_names.GetSize(), lowered);
+#ifdef A2CLIENT
+                g_ServerConfig.map_durations.SetAtGrow(g_ServerConfig.map_durations.GetSize(), atoi(temp));
+#else
+                double d = atof(temp);
                 g_ServerConfig.map_durations.SetAtGrow(g_ServerConfig.map_durations.GetSize(), d * 60.0);
+#endif
             }
         } else if (eq_pos != -1 && section_name != "bannedplayers") {
             // Key=value line (not in bannedplayers section)
