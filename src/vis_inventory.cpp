@@ -36,8 +36,12 @@ uint32_t g_SpellbookUnitTargetable[24] = {1,0,0,1, 1,1,1,1, 1,1,1,1, 1,0,0,1, 1,
 // Unit-targetable flag per spell ID (indexed by spell_id - 1 for all 29 spells). 62fa28 (client: 5fbb18)
 uint32_t g_SpellUnitTargetable[29] = {1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1};
 
-// Spellbook position castable-from-book flag. 62f968
+// Spellbook position castable-from-book flag. 62f968 (client: 5fba58)
+#ifdef A2CLIENT
+uint32_t g_SpellbookCastable[24] = {1,1,1,0, 1,0,0,1, 0,0,1,1, 1,1,1,0, 0,0,0,0, 0,1,0,1};
+#else
 uint32_t g_SpellbookCastable[24] = {1,1,1,0, 1,0,0,1, 0,0,1,1, 1,1,1,0, 1,0,0,0, 0,1,1,1};
+#endif
 
 // Spellbook position double-click-castable flag. 62f9c8
 uint32_t g_SpellbookDblClickCastable[24] = {0,0,0,1, 1,1,1,0, 1,1,0,0, 0,0,0,1, 1,0,0,1, 1,0,0,0};
