@@ -709,7 +709,7 @@ void VisShop::UpdateShopTips() {
 void VisShop::ReturnPendingBuyItems() {
     TokenEntry* removed = nullptr;
     this->RecalcShopGold();
-#ifndef A2CLIENT
+#ifdef A2CLIENT
     return;
 #endif
     while (this->to_buy->grid_source->GetSize() != 0) {
