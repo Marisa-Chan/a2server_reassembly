@@ -500,8 +500,8 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             main_wnd->net_session.connect_address = main_wnd->net_session.connect_address.Left(main_wnd->net_session.connect_address.Find('|'));
 #ifdef A2CLIENT
             if (main_wnd->hat_settings.deathmatch == 2) {
-                ((VisRadioGroup*)this->FindChild(0x31))->WriteData(&main_wnd->hat_settings.store);
-                main_wnd->m_GameSession.color = (main_wnd->hat_settings.store != 0) ? 1 : 3;
+                ((VisRadioGroup*)this->FindChild(0x31))->WriteData(&main_wnd->hat_settings.team);
+                main_wnd->m_GameSession.color = (main_wnd->hat_settings.team != 0) ? 1 : 3;
             }
 #endif
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
