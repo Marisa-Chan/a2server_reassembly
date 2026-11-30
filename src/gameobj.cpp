@@ -976,7 +976,7 @@ int32_t TokenEntry::IsScroll() {
     }
 
     MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
-    if (item.name.Find("Scroll") == 0 || item.name.Find("Super Scroll") == 0) {
+    if (item.name.Find("Scroll") == 0 || item.name.Find("SuperScroll") == 0) {
         return 1;
     }
     return 0;
