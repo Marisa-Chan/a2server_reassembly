@@ -482,7 +482,10 @@ void PlayersList::ProcessPlayerTimeouts() {
                     Unit* unit = player->unit_list->unit_list.GetNext(upos);
                     MapStuff_Instance->AddUnitToMap(unit);
 
-                    g_ServerUnits->Remove(unit);
+                    POSITION found_it = g_ServerUnits->unit_list.Find(unit);
+                    if (found_it != nullptr) {
+                        g_ServerUnits->unit_list.RemoveAt(found_it);
+                    }
 
                     unit->pOwner = nullptr;
                     unit->hp = -600;
