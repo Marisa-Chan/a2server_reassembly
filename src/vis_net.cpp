@@ -629,7 +629,7 @@ void VisNetDlg::CreateSessionList() {
     VisListBox* server_list = new VisListBox(1, rc_list, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 2, txt_dialogs.GetLine(0x52));
     this->AddChild(server_list);
 
-    VisScrollBar* server_scroll = new VisScrollBar(2, server_list->GetRect().left, server_list->GetRect().top, server_list->GetRect().right + 0x18, server_list->GetRect().bottom, nullptr);
+    VisScrollBar* server_scroll = new VisScrollBar(2, server_list->GetRect().right, server_list->GetRect().top, server_list->GetRect().right + 0x18, server_list->GetRect().bottom, nullptr);
     this->AddChild(server_scroll);
 
     this->AddChild(new VisLabel(4, server_list->GetRect().left, server_list->GetRect().top - 0x18, server_list->GetRect().right, server_list->GetRect().top, txt_dialogs.GetLine(0x53), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP));
@@ -642,7 +642,7 @@ void VisNetDlg::CreateSessionList() {
     this->AddChild(new VisLabel(6, player_list->GetRect().left, player_list->GetRect().top - 0x18, player_list->GetRect().right, player_list->GetRect().top, txt_dialogs.GetLine(0x55), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP));
     player_list->SetCaptionLabel((VisLabel*)this->FindChild(6));
 
-    VisScrollBar* player_scroll = new VisScrollBar(8, player_list->GetRect().left, player_list->GetRect().top, player_list->GetRect().right + 0x18, player_list->GetRect().bottom, nullptr);
+    VisScrollBar* player_scroll = new VisScrollBar(8, player_list->GetRect().right, player_list->GetRect().top, player_list->GetRect().right + 0x18, player_list->GetRect().bottom, nullptr);
     this->AddChild(player_scroll);
 
     int32_t btn_top = this->rect.Height() - 0x3C;
