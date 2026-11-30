@@ -2108,7 +2108,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             MapPlayerData* mp = nullptr;
             if (!isin) {
+#ifdef A2CLIENT_PATCH
+                int32_t color = packet_join->color < 16 ? packet_join->color : 0xF;
+                mp = new MapPlayerData(packet_join->player_id, color);
+#else
                 mp = new MapPlayerData(packet_join->player_id, packet_join->color);
+#endif
                 mp->token_id = packet_join->token_id;
             } else {
                 mp = this->map_players[packet_join->player_id];

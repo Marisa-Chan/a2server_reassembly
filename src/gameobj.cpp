@@ -2161,7 +2161,15 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     CGamePalette tmp_palette;
     CGamePalette* palette;
     if (palette_id == 0) {
+#ifdef A2CLIENT_PATCH
+        int32_t color = this->map_player->color;
+        if (color < 0 || color >= g_Human_palettes.GetSize()) {
+            color = 0xF;
+        }
+        palette = g_Human_palettes[color];
+#else
         palette = g_Human_palettes[this->map_player->color];
+#endif
     } else if (palette_id == 1) {
         palette = g_VFX_info[vfx_idx]->GetPalette(0);
     } else {
