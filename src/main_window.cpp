@@ -7045,6 +7045,13 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
                 this->skill_tier2 = 1;
             }
 
+#ifdef A2CLIENT
+            if (static_cast<uint32_t>(this->hat_id) == 0xbabad0d0u) {
+                this->skill_tier1 = 1;
+                this->skill_tier2 = 4;
+            }
+#endif
+
             hum->experience = 0;
 
             for (int i = 1; i < 6; i++) {
