@@ -1084,7 +1084,7 @@ void SaveGameWindow::OnCreate() {
         }
         qsort(ids, sz, sizeof(int), Compare);
         next_save_id = ids[sz - 1] + 1;
-        for (int i = 0; i < sz - 1; i++) {
+        for (int i = 0; i < sz; i++) {
             if (ids[i] != i) {
                 next_save_id = i;
                 break;
