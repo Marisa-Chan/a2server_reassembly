@@ -14,6 +14,7 @@
 #include "sound.h"
 #include "mouse.h"
 #ifdef A2CLIENT_PATCH
+#include "file.h"
 #include "patch/itempng.h"
 #endif
 
@@ -915,6 +916,11 @@ int32_t TokenEntry::IsTwoHandedWeapon() {
     if (strcmp(str, "axeman2h") == 0) {
         return 1;
     }
+#ifdef A2CLIENT_PATCH
+    if (strcmp(str, "clubman2h") == 0) {
+        return 1;
+    }
+#endif
     if (strcmp(str, "swordsman2h") == 0) {
         return 1;
     }
@@ -1652,6 +1658,17 @@ void CUnit::ApplyFace(int32_t _face) {
     }
 }
 
+#ifdef A2CLIENT_PATCH
+static bool HasClubman2hSprites(const char* armor_dir) {
+    CString base;
+    base.Format("graphics\\units\\%s\\clubman2h\\sprites", armor_dir);
+    ResArchiveFile spr;
+    ResArchiveFile sprb;
+    return spr.Open(base + ".256", CFile::modeRead) != FALSE &&
+           sprb.Open(base + "b.256", CFile::modeRead) != FALSE;
+}
+#endif
+
 // 46b91c (client: 46f688)
 void CUnit::ReloadSprite() {
     if ((this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
@@ -1674,6 +1691,23 @@ void CUnit::ReloadSprite() {
             if (this->equipmentTokens[1] != NULL) {
                 sname += "_";
             }
+
+#ifdef A2CLIENT_PATCH
+            // War Hammer (weapon id 12 -> heropicture line 11) shares "axeman2h" in
+            // retail heropicture.txt. Prefer the dedicated "clubman2h" sprite set when
+            // present, falling back to "axeman2h" if the assets are not installed.
+            if (hero_id == 11 && sname == "axeman2h") {
+                const char* armor_dir = "heroes_l";
+                if ((this->unitFlags & UNIT_FLAG_MAGE) != 0) {
+                    armor_dir = "heroes";
+                } else if (this->equipmentTokens[7] != nullptr) {
+                    armor_dir = g_CUnitMaterialSpritePaths[this->equipmentTokens[7]->GetMaterial()];
+                }
+                if (HasClubman2hSprites(armor_dir)) {
+                    sname = "clubman2h";
+                }
+            }
+#endif
 
             if ((this->unitFlags & UNIT_FLAG_MAGE) != 0 && sname == "unarmed") {
                 sname = "mage";
@@ -1742,6 +1776,10 @@ void CUnit::ReloadSprite() {
                 this->typeId = 8;
             } else if (strcmp(this->heroSpritePictureName, "axeman2h") == 0) {
                 this->typeId = 9;
+#ifdef A2CLIENT_PATCH
+            } else if (strcmp(this->heroSpritePictureName, "clubman2h") == 0) {
+                this->typeId = 9;
+#endif
             } else if (strcmp(this->heroSpritePictureName, "clubman") == 0) {
                 this->typeId = 10;
             } else if (strcmp(this->heroSpritePictureName, "clubman_") == 0) {
@@ -3626,11 +3664,24 @@ void CUnit::PlaySelectVoice() {
 
 // 4693c1 (client: 46d145)
 void CUnit::PlayAttackSound() {
+#ifdef A2CLIENT_PATCH
+    int32_t sound_id = g_VFX_info[this->typeId]->sound[0];
+    if (strcmp(this->heroSpritePictureName, "clubman2h") == 0 && 120 < g_SfxArray.GetSize()) {
+        // War Hammer shares typeId 9 (axeman2h) animation timing but plays the club swing SFX.
+        sound_id = 120;
+    }
+    if (sound_id == 0) {
+        return;
+    }
+
+    SfxSample* sample = g_SfxArray[sound_id];
+#else
     if (g_VFX_info[this->typeId]->sound[0] == 0) {
         return;
     }
 
     SfxSample* sample = g_SfxArray[g_VFX_info[this->typeId]->sound[0]];
+#endif
     VisPlayingArea* map = this->pMapObject;
     int32_t vol;
     int32_t pan;
