@@ -3894,8 +3894,8 @@ uint32_t LockBackSurface() {
     if (g_ddsurf_lock2 == 0) {
         g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
         res = SUCCEEDED(g_ddsurface2->Lock(nullptr, &g_selDrawBitmap, DDLOCK_WAIT, nullptr));
-        g_ddsurf_lock2++;
     }
+    g_ddsurf_lock2++;
     return res;
 #endif
 }
