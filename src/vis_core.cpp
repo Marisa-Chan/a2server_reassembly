@@ -104,8 +104,9 @@ CVisualObject::CVisualObject(int32_t _id, const RECT& r, const char* str) {
 
 // 4d707a (client: 4db98a)
 CVisualObject::~CVisualObject() {
-    for (int32_t i = 0; i < this->childs.GetSize(); i++) {
-        CVisualObject* obj = this->childs[i];
+    while (this->childs.GetSize() != 0) {
+        CVisualObject* obj = this->childs[0];
+        this->childs.RemoveAt(0, 1);
         if (obj) {
             delete obj;
         }
