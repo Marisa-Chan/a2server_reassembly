@@ -2859,7 +2859,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
 
                         this->m_GameSession.color = atoi(clan);
 
-                        if (this->m_GameSession.color == 0 || this->m_GameSession.color > 16) {
+                        if (this->m_GameSession.color < 1 || this->m_GameSession.color > 16) {
                             this->m_GameSession.color = 0;
                         }
 
