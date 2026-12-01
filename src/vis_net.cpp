@@ -77,6 +77,8 @@ static int EnumSessionsPump() {
 
 
 // 447842 (client: 449f11)
+// Note: in allods2.exe (449f11) this function returns nullptr unconditionally for some reason;
+// we keep the a2serv6.exe (447842) implementation here.
 static char* ExtractFirstWord(const char* str) {
     const char* word = str;
     while (isalpha(*word) == 0) {
