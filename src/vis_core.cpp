@@ -1108,7 +1108,7 @@ void VisScrollBar::Draw() {
             gfx_scrollbars->Draw(tr.left, tr.top + i * tr.Width(), 19, 0, 0);
         }
 
-        gfx_scrollbars->DrawBrightened(tr.left + 4, tr.top + tr.Width() + val_pos, 22, 0, 0);
+        gfx_scrollbars->DrawBrightened(tr.left + 4, tr.top + tr.Width() + val_pos, 22, 4, 0);
 
         if (this->mouse_on_plus == 0) {
             gfx_scrollbars->DrawBrightened(tr.left + 4, tr.bottom - tr.Width() + 4, 20, 4, 0);
