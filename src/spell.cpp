@@ -239,15 +239,10 @@ void Spell::SetPower(uint32_t power) {
         if (this->spell_id == spell::invisibility) {
             this->spell_power = power_byte << 4;
         } else if (this->spell_id == spell::stone_curse) {
-#ifdef A2CLIENT_PATCH
-            // Tangar fix_StoneCurseDurationCalculation (5233E6): the multiplier
-            // comes from the data.bin duration parameter (SpellInfoData[0].duration)
-            // instead of the hardcoded 15: power * duration * 32 / 100.
-            this->spell_power = power_byte * info.duration * 32 / 100;
-#elif defined(A2SERVER_PATCH)
-            // fix_StoneCurseDurationCalculation (5396D9): 6-byte CALL replaces
-            // `imul eax, 0x0F; shl eax, 4` with `imul info.duration`, followed by
-            // `shl eax, 1; idiv 100`.
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            // fix_StoneCurseDurationCalculation (client 5233E6, server 5396D9):
+            // 6-byte CALL replaces `imul eax, 0x0F; shl eax, 4` with `imul info.duration`,
+            // followed by `shl eax, 1; idiv 100`.
             this->spell_power = static_cast<uint16_t>(power_byte * info.duration * 2 / 100);
 #else
             this->spell_power = power_byte * 480 / 100;
