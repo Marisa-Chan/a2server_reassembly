@@ -1203,6 +1203,11 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
     case HAT_SCORE_CLEAR: case HAT_LOGOUT: case UNKNOWN_D_6: case HAT_SESSION_FAIL: case UNKNOWN_DC:
         pkt = &Packet::Inst;
         pkt->ReadFrom(ns2);
+#ifdef A2CLIENT
+        if (cmd == UNKNOWN_0A) {
+            ns2->ReleaseNetBuf();
+        }
+#endif
         break;
 
     case START_GAME: case REQUEST_SAVE_GAME: case REQUEST_LOAD_GAME: case HAT_JOIN_NAME: case HAT_SCORE_UPDATE: case PLAYER_ANNOUNCED:
