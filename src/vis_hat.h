@@ -85,7 +85,7 @@ public:
     HatPlayerScoreList(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // server: none (client: 454970)
 
 public:
-    CArray<uint32_t> scores; // 0x94 — parallel to entries, one dword per player
+    CArray<int32_t> scores; // 0x94 — parallel to entries, one signed score per player
 };
 ASSERT_SIZE(HatPlayerScoreList, 0xa8);
 

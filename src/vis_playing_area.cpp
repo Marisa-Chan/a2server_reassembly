@@ -301,8 +301,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             // client: 41ffe6 — stable bubble sort descending by signed score
             for (int32_t j = 0; j < this->hat_score_list.GetSize(); j++) {
                 for (int32_t k = 0; k < this->hat_score_list.GetSize() - 1; k++) {
-                    if (static_cast<int32_t>(this->hat_score_list[k]) < static_cast<int32_t>(this->hat_score_list[k + 1])) {
-                        uint32_t tmp_score = this->hat_score_list[k];
+                    if (this->hat_score_list[k] < this->hat_score_list[k + 1]) {
+                        int32_t tmp_score = this->hat_score_list[k];
                         this->hat_score_list[k] = this->hat_score_list[k + 1];
                         this->hat_score_list[k + 1] = tmp_score;
                         CString tmp_name = this->hat_name_list[k];

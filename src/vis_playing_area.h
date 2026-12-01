@@ -349,7 +349,7 @@ public:
     int32_t cursor_over_obj_last_index; // client 0x4a08
     int32_t last_focus_obj_index; // client 0x4a0c
     CStringArray hat_name_list; // client 0x4a10 — hat DM player names (packets 0x5a/0x5b/0x5c)
-    CArray<uint32_t> hat_score_list; // client 0x4a24 — parallel scores (plain dwords), sorted descending
+    CArray<int32_t> hat_score_list; // client 0x4a24 — parallel scores (signed), sorted descending
 
     void CloseHatOverlays(); // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays
 #endif
