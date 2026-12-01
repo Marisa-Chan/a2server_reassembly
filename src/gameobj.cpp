@@ -1818,7 +1818,7 @@ void CGameObject::DrawBarFill(int32_t left, int32_t right, int32_t y, int32_t fi
     FillRectColorSimple(left + 4, y - 2, right - 4, y + 2, GetColorRGB(0x40, 0x40, 0x40));
     FillRectColorSimple(left + 4, y - 1, right - 4, y, GetColorRGB(0x80, 0x80, 0x80));
     FillRectColorSimple(left + 4, y, right - 4, y + 1, GetColorRGB(0x60, 0x60, 0x60));
-    FillRectColorSimple(left + 4, y - 2, left + fill_width + 4, y - 1, color_hi);
+    FillRectColorSimple(left + 4, y - 2, left + fill_width + 4, y + 2, color_hi);
     FillRectColorSimple(left + 4, y - 1, left + fill_width + 4, y, color_lo);
     FillRectColorSimple(left + 4, y, left + fill_width + 4, y + 1, color_mid);
 }
