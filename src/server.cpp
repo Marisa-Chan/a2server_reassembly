@@ -937,8 +937,30 @@ void MapLoader::CreateUnits(MapAlm* alm) {
             continue;
         }
 
+        bool is_human = (unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) != 0;
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+        int32_t monster_idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
+        int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
+        if (is_human && human_idx == 0 && monster_idx != 0) {
+            is_human = false;
+            CString msg;
+            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a monster.", unit_data->unit_id, unit_data->server_id);
+            LogMessage(msg);
+        } else if (!is_human && monster_idx == 0 && human_idx != 0) {
+            is_human = true;
+            CString msg;
+            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a human.", unit_data->unit_id, unit_data->server_id);
+            LogMessage(msg);
+        } else if (monster_idx == 0 && human_idx == 0) {
+            CString msg;
+            msg.Format("Invalid unit %d (server_id=%d) during loading.", unit_data->unit_id, unit_data->server_id);
+            LogWarning(msg);
+            continue;
+        }
+#endif
+
         Unit* unit;
-        if ((unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) == 0) {
+        if (!is_human) {
             int32_t idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
             unit = new Unit(g_GameDataRes.monsters[idx].name);
 
@@ -975,7 +997,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
 
         unit->RecalcStats();
 
-        if ((unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) != 0 && (int16_t)unit_data->max_hp != -1 && unit_data->max_hp == unit_data->hp) {
+        if (is_human && (int16_t)unit_data->max_hp != -1 && unit_data->max_hp == unit_data->hp) {
             unit_data->hp = -1;
             unit_data->max_hp = -1;
         }

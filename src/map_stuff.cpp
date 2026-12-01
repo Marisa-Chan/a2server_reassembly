@@ -3122,7 +3122,29 @@ Scenario::Scenario(const char* fname) {
 
         Unit* temp_unit = nullptr;
         CUnit* unit = nullptr;
-        if ((unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) == 0) {
+        bool is_human = (unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) != 0;
+#ifdef A2CLIENT_PATCH
+        int32_t monster_idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
+        int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
+        if (is_human && human_idx == 0 && monster_idx != 0) {
+            is_human = false;
+            CString msg;
+            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a monster.", unit_data->unit_id, unit_data->server_id);
+            LogMessage(msg);
+        } else if (!is_human && monster_idx == 0 && human_idx != 0) {
+            is_human = true;
+            CString msg;
+            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a human.", unit_data->unit_id, unit_data->server_id);
+            LogMessage(msg);
+        } else if (monster_idx == 0 && human_idx == 0) {
+            CString msg;
+            msg.Format("WARNING! : Unknown unit %d (server_id=%d) during scenario loading, skipping.",
+                       unit_data->unit_id, unit_data->server_id);
+            LogMessage(msg);
+            continue;
+        }
+#endif
+        if (!is_human) {
             temp_unit = new Unit();
             temp_unit->itemDataID = (int16_t)g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
             temp_unit->monster_info = &g_GameDataRes.monsters[(uint16_t)temp_unit->itemDataID];
