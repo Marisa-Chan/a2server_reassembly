@@ -130,7 +130,7 @@ void VisGlobalMap::Draw() {
         }
         this->targetCrossAnimationFrame++;
         this->travelProgress += 8;
-        if (this->travelProgress < this->travelRoutePoints.GetSize()) {
+        if (this->travelProgress < this->travelRoutePoints.GetUpperBound()) {
             CSound& cur_snd = (this->routePointSoundIndex == 0) ? this->snd_point1 : this->snd_point2;
             if (!IsSfxPlaying(&cur_snd)) {
                 this->routePointSoundIndex = (this->routePointSoundIndex + 1) & 1;
