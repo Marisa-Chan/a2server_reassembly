@@ -3474,9 +3474,9 @@ int32_t VisRoleKeyScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
     }
 
     if (this->AdvanceSpeechLine()) {
-        CVisualObject* textbox = this->FindChild(10);
+        CVisualObject* textbox = this->FindChild(MAP_CHILD_ROLEKEY_TEXT);
         textbox->Redraw();
-        CVisualObject* portrait = this->FindChild(12);
+        CVisualObject* portrait = this->FindChild(MAP_CHILD_ROLEKEY_PORTRAIT);
         if (portrait != nullptr) {
             portrait->Redraw();
         }
@@ -3541,7 +3541,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
         return false;
     }
 
-    VisMultiText* textbox = (VisMultiText*)this->FindChild(10);
+    VisMultiText* textbox = (VisMultiText*)this->FindChild(MAP_CHILD_ROLEKEY_TEXT);
     char first_char = *name_end;
     *name_end = '\0';
     textbox->SetText(name);
@@ -3611,7 +3611,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
     }
 
     if (this->is_npc != 0) {
-        VisBitmap* portrait = (VisBitmap*)this->FindChild(12);
+        VisBitmap* portrait = (VisBitmap*)this->FindChild(MAP_CHILD_ROLEKEY_PORTRAIT);
         CGameBitmap* bmp = portrait->GetBitmap();
         if (bmp != nullptr) {
             delete bmp;

@@ -1398,14 +1398,14 @@ Item* __cdecl RollItemInPriceRange(CString category, int32_t min_price, int32_t 
 // 41d723 (client: 41efa5)
 void __stdcall ShowRoleKeyDialog(const char* str) {
     MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
-    VisRoleKeyScreen* screen = new VisRoleKeyScreen(9, 0x1E, 0x78, 0x262, 0x168, CString(str));
+    VisRoleKeyScreen* screen = new VisRoleKeyScreen(MAP_CHILD_ROLEKEY_SCREEN, 0x1E, 0x78, 0x262, 0x168, CString(str));
     if (screen->is_npc != 0) {
-        screen->AddChild(new VisBitmap(0xC, 0x1E, 0x36, 0x76, 0xA8, nullptr, 2));
-        screen->AddChild(new VisMultiText(10, 0x80, 0x24, 0x1AC, 0xAC, "Nothing to say", g_font1, clrsh_ShockingBlack, 0));
+        screen->AddChild(new VisBitmap(MAP_CHILD_ROLEKEY_PORTRAIT, 0x1E, 0x36, 0x76, 0xA8, nullptr, 2));
+        screen->AddChild(new VisMultiText(MAP_CHILD_ROLEKEY_TEXT, 0x80, 0x24, 0x1AC, 0xAC, "Nothing to say", g_font1, clrsh_ShockingBlack, 0));
     } else {
-        screen->AddChild(new VisMultiText(10, 0x30, 0x24, 0x1AC, 0xAC, "Nothing to say", g_font1, clrsh_ShockingBlack, 0));
+        screen->AddChild(new VisMultiText(MAP_CHILD_ROLEKEY_TEXT, 0x30, 0x24, 0x1AC, 0xAC, "Nothing to say", g_font1, clrsh_ShockingBlack, 0));
     }
-    screen->AddChild(new VisButton(0xB, 0xC8, 0xAC, 0x118, 0xC6, TxtFile::AllLines[0x4D], g_font1, clrsh_TechBlack, 0x470, 0, NULL));
+    screen->AddChild(new VisButton(MAP_CHILD_ROLEKEY_BUTTON, 0xC8, 0xAC, 0x118, 0xC6, TxtFile::AllLines[0x4D], g_font1, clrsh_TechBlack, 0x470, 0, NULL));
     wnd->PopUpScreen(screen);
 }
 
