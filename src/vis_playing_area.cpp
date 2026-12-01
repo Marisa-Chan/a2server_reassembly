@@ -965,6 +965,25 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     this->msglog.Add(buf, clrsh_TechBlack, 5000);
                 }
             } else {
+#ifdef A2CLIENT_PATCH
+                // Retail drops incoming UNIT_ATTACK whenever action_segments != 0, leaving
+                // 14-tick 2H swings (swordsman2h/axeman2h/clubman2h) idle for an entire attack
+                // cycle when the server's 12-14 tick melee cadence overlaps the trailing
+                // recovery frames. Restart the swing when the current action is Attack or Turn.
+                const bool can_start = ct->action_segments == 0 || ct->action == ACTION_ATTACK || ct->action == ACTION_TURN;
+                if (can_start) {
+                    UnitVFXInfo* vfx = g_VFX_info[ct->typeId];
+                    if (vfx->attack_phases != 0 && ct->hp > 0) {
+                        ct->action_segments = vfx->attack_anim_frame_cnt;
+                        ct->action = ACTION_ATTACK;
+                        ct->action_dir = packet_action->angle;
+                        ct->action_phase = 0;
+                        ct->move_accum_y = 0;
+                        ct->move_accum_x = 0;
+                        break;
+                    }
+                }
+#else
                 if (ct->action_segments == 0) {
                     UnitVFXInfo* vfx = g_VFX_info[ct->typeId];
                     if (vfx->attack_phases != 0 && ct->hp > 0) {
@@ -977,6 +996,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         break;
                     }
                 }
+#endif
                 
                 if (ct->action_segments != 0) {
                     if (g_EnableTrace) {
