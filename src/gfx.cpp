@@ -5367,7 +5367,7 @@ void CBmp256::Dump(CDumpContext& dc) const {
 }
 
 // 4263df (client: 42830d)
-void CBmp256::Draw(int32_t x, int32_t y, int frame, int mode, int palid) {
+void CBmp256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     BlitPaletted(x, y, 0, 0, frm->width, frm->height, this->pdata + sizeof(BmpFrame), frm->width, frm->height, pal);

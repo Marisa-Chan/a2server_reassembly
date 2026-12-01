@@ -405,7 +405,7 @@ public:
     virtual void Dump(CDumpContext& dc) const override; // 424d3d (client: 426c6d)
 
     virtual void DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode); // 428d60 (client: 42a820)
-    virtual void Draw(int32_t x, int32_t y, int frame, int mode, int palid); // 428d50 (client: 42a810)
+    virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode); // 428d50 (client: 42a810)
     virtual void DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode); // 428d70 (client: 42a830)
     virtual int32_t GetWidth(int frame = 0); // 424ce6 (client: 426c16)
     virtual int32_t GetHeight(int frame = 0); // 424d11 (client: 426c41)
@@ -441,7 +441,7 @@ public:
     virtual ~CBmp256(); // 428a40 (client: 42aba0)
     virtual void Dump(CDumpContext& dc) const override; // 42649a (client: 4283c8)
 
-    virtual void Draw(int32_t x, int32_t y, int frame, int mode, int palid) override; // 4263df (client: 42830d)
+    virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 4263df (client: 42830d)
     virtual int32_t GetWidth(int frame = 0) override; // 4264c0 (client: 4283ee)
     virtual int32_t GetHeight(int frame = 0) override; // 4264d5 (client: 428403)
     virtual void FlipVertical() override; // 4261a6 (client: 4280d4)
@@ -461,7 +461,7 @@ public:
     virtual ~CBmp64(); // 4289f0 (client: 42ab40)
     virtual void Dump(CDumpContext& dc) const override; // 425f3b (client: 427e69)
 
-    virtual void Draw(int32_t x, int32_t y, int frame, int mode, int palid) override; // 425e0c (client: 427d3a)
+    virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 425e0c (client: 427d3a)
     virtual int32_t GetWidth(int frame = 0) override; // 425f61 (client: 427e8f)
     virtual int32_t GetHeight(int frame = 0) override; // 425f76 (client: 427ea4)
     virtual void FlipVertical() override; // 425cdb (client: 427c09)
