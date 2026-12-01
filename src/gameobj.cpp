@@ -1948,22 +1948,17 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
                 map->quest_map->quests_map.GetNextAssoc(pos, quest_id, quest);
 
                 if (quest->IsInWork() != 0) {
-                    if (this->unit_id == quest->GetObj()) {
+                    uint32_t obj = quest->GetObj();
+                    if (this->unit_id == obj) {
                         if (quest->Kind() != Quest::KIND_KILL_GROUP && quest->Kind() != Quest::KIND_INTERCEPT_GROUP) {
                             quest_flag = 1;
                         }
-                    } else if (quest->GetObj() <= 0xFFFF && this->typeId == MonsterTypeFace((uint16_t)quest->GetObj()).type_id && this->face == MonsterTypeFace((uint16_t)quest->GetObj()).face) {
-                        if (quest->Kind() == Quest::KIND_KILL_N) {
-                            quest_flag = 1;
-                        }
-                    } else if (this->questFlags == quest->GetObj()) {
-                        if (quest->Kind() == Quest::KIND_KILL_GROUP || quest->Kind() == Quest::KIND_INTERCEPT_GROUP) {
-                            quest_flag = 1;
-                        }
-                    } else if (this->map_player->index == quest->GetObj()) {
-                        if (quest->Kind() == Quest::KIND_KILL_INN_DEFENDERS) {
-                            quest_flag = 1;
-                        }
+                    } else if (this->typeId == static_cast<int32_t>(obj & 0xFF) && this->face == static_cast<int32_t>(obj >> 8) && quest->Kind() == Quest::KIND_KILL_N) {
+                        quest_flag = 1;
+                    } else if (this->questFlags == obj && (quest->Kind() == Quest::KIND_KILL_GROUP || quest->Kind() == Quest::KIND_INTERCEPT_GROUP)) {
+                        quest_flag = 1;
+                    } else if (this->map_player->index == obj && quest->Kind() == Quest::KIND_KILL_INN_DEFENDERS) {
+                        quest_flag = 1;
                     }
                 }
             }
