@@ -3023,11 +3023,12 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
 
     int32_t dtop = abs(h1 - h0);
     int32_t dbtm = abs(h3 - h2);
-    int32_t tl = (t1 - t0) * 32 / 32;
-    int32_t bl = (t3 - t2) * 32 / 32;
+    const int32_t c = static_cast<int32_t>(g_brightnessLookupCount);
+    int32_t tl = ((t1 - t0) * c * 2) >> 5;
+    int32_t bl = ((t3 - t2) * c * 2) >> 5;
 
-    t0 *= 32;
-    t2 *= 32;
+    t0 *= c * 2;
+    t2 *= c * 2;
 
     int32_t tidx = 0;
     if (h0 >= h1 && dtop > 0) {
@@ -3095,15 +3096,16 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
                 num_rows = 0;
             }
 
-            int32_t uVar10 = t0 + 32 / 2;
+            int32_t uVar10 = t0 + c;
             int32_t yy = h0;
             while (num_rows > 0) {
                 if (yy >= g_clipRect.top) {
-                    const uint32_t page = (uVar10 >> 5) * g_brightnessLookupCount;
                     if (g_isLowMemory == 1) {
-                        *(uint16_t*)dst = g_brightnessLookup[page + ((*(uint16_t*)dst) >> 3)];
+                        const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (uVar10 & ~0x3fff));
+                        *(uint16_t*)dst = row[(*(uint16_t*)dst) >> 3];
                     } else {
-                        *(uint16_t*)dst = g_brightnessLookup[page + *(uint16_t*)dst];
+                        const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (uVar10 & ~0x1ffff));
+                        *(uint16_t*)dst = row[*(uint16_t*)dst];
                     }
                 }
 
