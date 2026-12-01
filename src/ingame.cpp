@@ -131,7 +131,6 @@ UnitGfxFile::~UnitGfxFile() {
 void UnitGfxFile::Init() {
     this->spr = new CSprite256(this->fname + ".256");
     this->spr_b = new CSprite256(this->fname + "b.256");
-    this->spr->ResetPalette(0x10, 2, 1);
     this->inited = 1;
 }
 
