@@ -324,7 +324,7 @@ void SfxSample::LoadSample() {
 
     this->buffers = new IDirectSoundBuffer*[g_dsound_channel_num];
 
-    std::array<uint8_t, sizeof(ADPCMWAVEFORMAT) + sizeof(ADPCMCOEFSET) * 16> hdr;
+    std::array<uint8_t, 0x1000> hdr{};
 
     WAVEFORMATEX& pcm = *(WAVEFORMATEX*)hdr.data();
     ADPCMWAVEFORMAT& adpcm = *(ADPCMWAVEFORMAT*)hdr.data();
