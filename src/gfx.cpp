@@ -2940,11 +2940,12 @@ void FillFlatLight(int32_t x, int32_t y, int32_t t0, int32_t t1, int32_t t2, int
     }
 #endif
 
-    int32_t tl = (t1 - t0) * 32 / 32; //top light diff
-    int32_t bl = (t3 - t2) * 32 / 32; //bottom light diff
+    const int32_t c = static_cast<int32_t>(g_brightnessLookupCount);
+    int32_t tl = ((t1 - t0) * c) >> 4; // top light diff
+    int32_t bl = ((t3 - t2) * c) >> 4; // bottom light diff
 
-    t0 *= 32;
-    t2 *= 32;
+    t0 *= c * 2;
+    t2 *= c * 2;
 
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
     for (int32_t i = 0; i < 32; i++) {
@@ -2967,15 +2968,15 @@ void FillFlatLight(int32_t x, int32_t y, int32_t t0, int32_t t1, int32_t t2, int
             num_row = 0;
         }
 
-        int32_t lght = t0 + 32 / 2; //128  half light step
+        int32_t lght = t0 + c;
         int32_t yy = y;
         uint8_t* pix = dst;
 
         if (g_isLowMemory) {
             while (num_row > 0) {
                 if (yy >= g_clipRect.top) {
-                    const uint32_t page = (lght >> 5) * g_brightnessLookupCount;
-                    *(uint16_t*)pix = g_brightnessLookup[page + (*(uint16_t*)pix >> 3)];
+                    const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (lght & ~0x3fff));
+                    *(uint16_t*)pix = row[*(uint16_t*)pix >> 3];
                 }
 
                 pix += g_selDrawBitmap.lPitch;
@@ -2987,8 +2988,8 @@ void FillFlatLight(int32_t x, int32_t y, int32_t t0, int32_t t1, int32_t t2, int
         } else {
             while (num_row > 0) {
                 if (yy >= g_clipRect.top) {
-                    const uint32_t page = (lght >> 5) * g_brightnessLookupCount;
-                    *(uint16_t*)pix = g_brightnessLookup[page + *(uint16_t*)pix];
+                    const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (lght & ~0x1ffff));
+                    *(uint16_t*)pix = row[*(uint16_t*)pix];
                 }
 
                 pix += g_selDrawBitmap.lPitch;
