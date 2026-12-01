@@ -8,6 +8,7 @@
 #include <vector>
 #include "patch/build_version.h"
 #include "patch/client_config.h"
+#include "patch/crash_filter.h"
 #include "patch/hat_client.h"
 #include "lib/lodepng.h"
 #endif
@@ -5157,6 +5158,9 @@ CGameBitmap::CGameBitmap(const char* fname) {
     if (!f.Open(fname, CFile::modeRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
+#ifdef A2CLIENT_PATCH
+        tangar_crash::WriteDiagnostic(s);
+#endif
         AfxMessageBox(s);
         exit(-1);
     }
@@ -5293,6 +5297,9 @@ CBmp256::CBmp256(const char* fname) {
     if (!f.Open(fname, CFile::modeRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
+#ifdef A2CLIENT_PATCH
+        tangar_crash::WriteDiagnostic(s);
+#endif
         AfxMessageBox(s);
         exit(-1);
     }
@@ -5421,6 +5428,9 @@ CBmp64::CBmp64(const char* fname) {
     if (!f.Open(fname, CFile::modeRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
+#ifdef A2CLIENT_PATCH
+        tangar_crash::WriteDiagnostic(s);
+#endif
         AfxMessageBox(s);
         exit(-1);
     }
@@ -5542,6 +5552,9 @@ void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
     if (!f.Open(fname, CFile::modeRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
+#ifdef A2CLIENT_PATCH
+        tangar_crash::WriteDiagnostic(s);
+#endif
         AfxMessageBox(s);
         exit(-1);
     }
@@ -5617,6 +5630,9 @@ CSprite256::CSprite256(const char* fname) {
     if (!f.Open(fname, CFile::modeRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
+#ifdef A2CLIENT_PATCH
+        tangar_crash::WriteDiagnostic(s);
+#endif
         AfxMessageBox(s);
         exit(-1);
     }
