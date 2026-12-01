@@ -298,16 +298,16 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 this->hat_name_list.Add(name);
                 this->hat_score_list.Add(packet_join->__as_dword);
             }
-            // client: 41ffe6 — sort pairs descending by score, keeping names in sync
-            for (int j = 0; j < this->hat_score_list.GetSize(); j++) {
-                for (int k = j + 1; k < this->hat_score_list.GetSize(); k++) {
-                    if (this->hat_score_list[j] < this->hat_score_list[k]) {
-                        uint32_t tmp_score = this->hat_score_list[j];
-                        this->hat_score_list[j] = this->hat_score_list[k];
-                        this->hat_score_list[k] = tmp_score;
-                        CString tmp_name = this->hat_name_list[j];
-                        this->hat_name_list[j] = this->hat_name_list[k];
-                        this->hat_name_list[k] = tmp_name;
+            // client: 41ffe6 — stable bubble sort descending by signed score
+            for (int32_t j = 0; j < this->hat_score_list.GetSize(); j++) {
+                for (int32_t k = 0; k < this->hat_score_list.GetSize() - 1; k++) {
+                    if (static_cast<int32_t>(this->hat_score_list[k]) < static_cast<int32_t>(this->hat_score_list[k + 1])) {
+                        uint32_t tmp_score = this->hat_score_list[k];
+                        this->hat_score_list[k] = this->hat_score_list[k + 1];
+                        this->hat_score_list[k + 1] = tmp_score;
+                        CString tmp_name = this->hat_name_list[k];
+                        this->hat_name_list[k] = this->hat_name_list[k + 1];
+                        this->hat_name_list[k + 1] = tmp_name;
                     }
                 }
             }
@@ -846,7 +846,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         case 3:
                         case 4:
                             if (wnd->sessionMode != SESSION_LOCAL_BATTLE && ct == this->my_unit && ct->death_state == 4 && sval < 4) {
+#ifdef A2CLIENT
+                                if (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0 || wnd->hat_settings.deathmatch == 0) {
+                                    this->msglog.Add(txt_patch.GetLine(0x44), clr_log_sblack, 10000);
+                                }
+#else
                                 this->msglog.Add(txt_patch.GetLine(0x44), clr_log_sblack, 10000);
+#endif
                                 this->msglog.Add(txt_patch.GetLine(0x45), clr_log_sblack, 10000);
                             }
 
@@ -2676,7 +2682,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             // client: 41780d — hat session join. Both exits return 1 (never reach the breakid check).
             if (wnd->net_session.internet_game != 0 && wnd->hat_settings.ishat != 0 && wnd->hat_settings.deathmatch != 0) {
                 if (this->FindChild(MAP_CHILD_HAT_SESSION) == nullptr) {
-                    AddChild(new VisHatSession(MAP_CHILD_HAT_SESSION, 10, 20, 370, 188));
+                    AddChild(new VisHatSession(MAP_CHILD_HAT_SESSION, 10, 20, 274, 188));
                     this->full_redraw_requested = 1;
                     this->Redraw();
                 }
