@@ -101,21 +101,7 @@ std::unordered_map<int, std::string>& MobNamesByServerId() {
         if (values.GetSize() == 0) {
             continue;
         }
-
-        const MonsterInfoData& d = values[0];
-
-        // Add necros share the same type_id=99. Same with druids (100) and
-        // catapults (101).
-        std::string name = (const char*)m.name;
-        if (d.type_id == unit_type::necromancer) {
-            name = "Necro";
-        } else if (d.type_id == unit_type::druid) {
-            name = "Druid";
-        } else if (d.type_id == unit_type::catapult) {
-            name = "Catapult";
-        }
-
-        names[d.server_id] = name;
+        names[values[0].server_id] = m.name;
     }
 
     // Human mobs don't have MonsterInfoData attached to them. Hardcode these
