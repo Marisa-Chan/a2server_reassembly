@@ -1595,17 +1595,19 @@ int32_t SoundPreferencesDialogVisualObject::MsgProc(uint32_t msg, uint32_t wpara
         result = 1;
         break;
 
-    case VIS_MSG_MUSIC_DISABLE:
-        if (this->music_player->GetState() == 2) {
+    case VIS_MSG_MUSIC_DISABLE: {
+        int32_t state = this->music_player->GetState();
+        if (state == 2) {
             this->music_player->OnEndTrack();
         }
-        if (this->music_player->GetState() == 1) {
+        if (state == 1) {
             this->music_player->BeginFadeOut(2000, 8000);
         }
 
         this->settings->music_enabled = 0;
         result = 1;
         break;
+    }
 
     default:
         result = VisScreen::MsgProc(msg, wparam, lparam);
