@@ -1848,11 +1848,11 @@ MainWindow::~MainWindow() {
 void MainWindow::CreateUI() {
     this->vis_root = new CVisualObject(0, 0, 0, g_ScreenSize.right, g_ScreenSize.bottom, nullptr);
     this->vis_map_context = new VisPlayingArea(0, 0, g_ScreenSize.right - 160, g_ScreenSize.bottom);
-    this->vis_right_panel = new VisRightPanel(4, g_ScreenSize.right - 160, 0, g_ScreenSize.right, g_ScreenSize.bottom);
-    this->vis_minimap = new VisMiniMap(5, 0, 0, 160, 158);
-    this->vis_ordertoolbar = new VisOrderToolbar(6, 0, 158, 160, 238);
-    this->vis_charinfo = new VisCharInfo(7, 0, 238, 160, 480);
-    this->vis_sidestatus = new VisSideStatus(8, 0, 480, 160, g_ScreenSize.bottom);
+    this->vis_right_panel = new VisRightPanel(MAP_CHILD_RIGHT_PANEL, g_ScreenSize.right - 160, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    this->vis_minimap = new VisMiniMap(MAP_CHILD_MINIMAP, 0, 0, 160, 158);
+    this->vis_ordertoolbar = new VisOrderToolbar(MAP_CHILD_ORDER_TOOLBAR, 0, 158, 160, 238);
+    this->vis_charinfo = new VisCharInfo(MAP_CHILD_CHAR_INFO, 0, 238, 160, 480);
+    this->vis_sidestatus = new VisSideStatus(MAP_CHILD_SIDE_STATUS, 0, 480, 160, g_ScreenSize.bottom);
     this->vis_invtype1 = new VisBagInventory(MAP_CHILD_BAG, 0, this->vis_map_context->GetRect().bottom - 90, g_ScreenSize.right - 160, this->vis_map_context->GetRect().bottom);
 
     this->vis_spellbook = new VisSpellBook(MAP_CHILD_SPELL_BOOK, 0, this->vis_map_context->GetRect().bottom - 90, g_ScreenSize.right - 160, this->vis_map_context->GetRect().bottom);
