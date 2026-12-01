@@ -8194,7 +8194,8 @@ void VisPlayingArea::UpdateAmbientSounds() {
                         scale = 2000;
                     }
                 
-                    int32_t vol = 10000.0 - (exp(sqrt(dx * dx + dy * dy) / 8) - 1.0) * 100.0;
+                    int32_t dist = static_cast<int32_t>(sqrt(static_cast<double>(dx * dx + dy * dy)));
+                    int32_t vol = static_cast<int32_t>(10000.0 - (exp(static_cast<double>(dist / 8)) - 1.0) * 100.0);
                     if (vol < 0) {
                         vol = 0;
                     }
@@ -8218,7 +8219,8 @@ void VisPlayingArea::UpdateAmbientSounds() {
                         scale = 2000;
                     }
 
-                    int32_t vol = 10000.0 - (exp(sqrt(dx * dx + dy * dy) / 8) - 1.0) * 100.0;
+                    int32_t dist = static_cast<int32_t>(sqrt(static_cast<double>(dx * dx + dy * dy)));
+                    int32_t vol = static_cast<int32_t>(10000.0 - (exp(static_cast<double>(dist / 8)) - 1.0) * 100.0);
 
                     if (vol < 0) {
                         vol = 0;
@@ -8248,7 +8250,8 @@ void VisPlayingArea::UpdateAmbientSounds() {
                                 scale = 2000;
                             }
 
-                            int32_t vol = 10000.0 - (exp(sqrt(dx * dx + dy * dy) / 8) - 1.0) * 100.0;
+                            int32_t dist = static_cast<int32_t>(sqrt(static_cast<double>(dx * dx + dy * dy)));
+                            int32_t vol = static_cast<int32_t>(10000.0 - (exp(static_cast<double>(dist / 8)) - 1.0) * 100.0);
                             if (vol < 0) {
                                 vol = 0;
                             }
@@ -8270,7 +8273,8 @@ void VisPlayingArea::UpdateAmbientSounds() {
                             scale = 2000;
                         }
 
-                        int32_t vol = 10000.0 - (exp(sqrt(dx * dx + dy * dy) / 8) - 1.0) * 100.0;
+                        int32_t dist = static_cast<int32_t>(sqrt(static_cast<double>(dx * dx + dy * dy)));
+                        int32_t vol = static_cast<int32_t>(10000.0 - (exp(static_cast<double>(dist / 8)) - 1.0) * 100.0);
                         if (vol < 0) {
                             vol = 0;
                         }
