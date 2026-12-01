@@ -506,10 +506,10 @@ RegFile::RegFile(const char* fpath) {
         throw std::runtime_error(buf);
     }
 
-    const char *pdot = strchr(fpath, '.');
-    const char* pcur = pdot - 1;
+    const char* pdot = strchr(fpath, '.');
+    const char* pcur = pdot;
 
-    while (*pcur != '\\' && *pcur != '/' && pcur != fpath) {
+    while (pcur != fpath && *pcur != '\\' && *pcur != '/') {
         pcur--;
     }
 
@@ -517,13 +517,13 @@ RegFile::RegFile(const char* fpath) {
         pcur++;
     }
 
-    int cpylen = pdot - pcur;
-
+    int32_t cpylen = static_cast<int32_t>(pdot - pcur);
     if (cpylen > 15) {
         cpylen = 15;
     }
 
-    strncpy(this->root.name, pcur, cpylen);
+    memcpy(this->root.name, pcur, cpylen);
+    memset(this->root.name + cpylen, 0, 15 - cpylen);
 
     this->file = nullptr;
     this->fat_data = nullptr;
