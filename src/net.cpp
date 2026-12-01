@@ -2652,7 +2652,7 @@ void CLlDriver::EnumAddressesDp() {
     elem[1].dwDataSize = 1;
     elem[1].lpData = buf;
 
-    DWORD AddrSize;
+    DWORD AddrSize = 0;
     if (lobby->CreateCompoundAddress(elem, 2, NULL, &AddrSize) != DPERR_BUFFERTOOSMALL) {
         lobby->Release();
         dplay->Release();
