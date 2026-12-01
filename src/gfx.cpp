@@ -2589,11 +2589,11 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int3
     }
 #endif
 
-    int32_t tl = (l2 - l1) * 32 / 32; //top light diff
-    int32_t bl = (l4 - l3) * 32 / 32; //bottom light diff
+    int32_t tl = (l2 - l1) << 4; // top light diff
+    int32_t bl = (l4 - l3) << 4; // bottom light diff
 
-    l1 *= 32;
-    l3 *= 32;
+    l1 <<= 9;
+    l3 <<= 9;
     
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
     for (int32_t i = 0; i < 32; i++) {
@@ -2606,7 +2606,7 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int3
         }
 #endif
         int32_t num_row = 32;
-        int32_t lstep = (l3 - l1) / 32; // 256 / 32 lines
+        int32_t lstep = (l3 - l1) / 32;
 
         if (y + 32 > g_clipRect.bottom) {
             num_row = g_clipRect.bottom - y;
@@ -2618,13 +2618,13 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int3
 
         uint8_t* srcpx = src + i;
 
-        int32_t lght = l1 + 32 / 2;
+        int32_t lght = l1 + 0x100;
         int32_t yy = y;
         uint8_t* out_dst = dst;
 
         while (num_row > 0) {
             if (yy >= g_clipRect.top) {
-                const int32_t pal_idx = (lght & ~(32-1)) << 3; //256
+                const int32_t pal_idx = (lght & ~0x1ff) >> 1; // 256 entries per light level
                 *(uint16_t*)out_dst = pal[pal_idx + *srcpx];
             }
 
