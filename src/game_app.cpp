@@ -680,7 +680,7 @@ BOOL GameApp::InitInstance() {
         char buf[1024];
         sprintf(buf, "%s\\%s", "SOFTWARE", "1C");
         RegCreateKeyA(HKEY_LOCAL_MACHINE, buf, &regkey);
-        strcat(buf, "\\Allods2");
+        strcat(buf, "\\Allods 2");
         RegCreateKeyA(HKEY_LOCAL_MACHINE, buf, &regkey);
     }
     RegCloseKey(regkey);
@@ -760,7 +760,12 @@ BOOL GameApp::InitInstance() {
         
         strcat(path, "Allods");
 
-        Resources::StaticAddPath(path);
+        try {
+            Resources::StaticAddPath(path);
+        } catch (CException* e) {
+            e->Delete();
+            g_IsCdPresent = 0;
+        }
     } else {
         g_IsCdPresent = 0;
     }
@@ -798,6 +803,8 @@ BOOL GameApp::InitInstance() {
         Resources::StaticAddResFile("music.res");
 #endif
     } catch (CException* e) {
+        g_SoundSettings.music_allowed = 0;
+        g_IsCdPresent = 0;
         e->Delete();
     }
 #ifdef A2CLIENT_PATCH
@@ -814,6 +821,8 @@ BOOL GameApp::InitInstance() {
         Resources::StaticAddResFile("video.res");
 #endif
     } catch (CException* e) {
+        g_EnableVideo = 0;
+        g_IsCdPresent = 0;
         e->Delete();
     }
 #endif
