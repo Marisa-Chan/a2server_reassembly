@@ -45,7 +45,7 @@ TownMenuListDialogVisualObject::TownMenuListDialogVisualObject(int32_t _id, int3
     btn = new MenuButton(4, txt_dialogs.GetLine(77), g_font1, nullptr, 0x41c, 'E', ""); //exit
     this->AddElement(btn, 30);
 
-    btn = new MenuButton(5, txt_dialogs.GetLine(40), g_font1, nullptr, 0x446, 'E', ""); //return to game
+    btn = new MenuButton(5, txt_dialogs.GetLine(40), g_font1, nullptr, 0x446, 'R', ""); //return to game
     this->AddElement(btn, 30);
 }
 
