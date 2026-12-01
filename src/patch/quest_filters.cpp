@@ -145,8 +145,10 @@ bool FilterKillNCandidate(Player* player, int32_t quest_monster_type) {
 }
 
 bool FilterKillMobCandidate(Player* player, Unit* candidate) {
-    // Is this unit already in the player's quests?
-    if (Config::AllowOnlyOneQuest_KillTheMonster && PlayerHasQuest(Quest::KIND_KILL_MOB, player->player_id, candidate->server_id, true)) {
+    // Is this unit already in the player's quests? A kill-the-monster quest stores
+    // the unit's id (Token::building_id, low 16 bits like the DLL's id_ext.id);
+    // server_id is the monster type id, used only by the name filter below.
+    if (Config::AllowOnlyOneQuest_KillTheMonster && PlayerHasQuest(Quest::KIND_KILL_MOB, player->player_id, candidate->building_id, true)) {
         return false;
     }
 
