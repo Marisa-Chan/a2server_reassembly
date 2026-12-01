@@ -1803,6 +1803,7 @@ int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
         if (this->timeoutTicks < timeGetTime() - this->timeoutStart) {
             AfxGetMainWnd()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
+            this->timeoutTicks = 0x7fffffff;
         }
         break;
 
