@@ -5113,16 +5113,17 @@ void VisPlayingArea::UpdateMapCursor() {
     CSprite256* cursor_sprite = g_mousept.GetCursorSprite();
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, &this->rect);
+    CRect scroll_rect = screen_rect;
 #ifdef A2CLIENT
     if (g_ScreenSize.bottom == 600) {
-        screen_rect.bottom = 600;
+        scroll_rect.bottom = 600;
     }
 #endif
     CCursor* cursor = nullptr;
     CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
     CRect select_frame = g_mousept.GetSelectFrame();
     select_frame.NormalizeRect();
-    if (!screen_rect.PtInRect(mouse_pt)) {
+    if (!scroll_rect.PtInRect(mouse_pt)) {
         this->UpdateMouseHover();
         return;
     }
