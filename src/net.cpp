@@ -2602,7 +2602,7 @@ void CLlDriver::EnumAddressesTcp() {
                     *t = 0;
                 }
 
-                if (strstr(buf, "Description") != NULL) {
+                if (strstr(buf, "Description") != NULL && !addr) {
                     addr = this->AllocAddress();
                     strcpy(addr->name, p);
                     strcpy(addr->address, "0.0.0.0");
