@@ -1545,7 +1545,7 @@ void __cdecl BlitLightRle8Tilt(int32_t x, int32_t y, int32_t w, int32_t h, uint8
 
 // 4563e7 (client: 45a027)
 void __cdecl BlitLightRle8TiltLow(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, int32_t blvl, int32_t tilt) {
-    int32_t off = (int16_t)((tilt * h) >> 16);
+    int32_t off = (tilt * h) / 65536;
     int32_t aoff = abs(off);
 
     if (x + w + aoff <= g_clipRect.left) {
