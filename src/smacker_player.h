@@ -87,6 +87,9 @@ private:
     float fade_step = 0.0f;     // [0x340]
     int32_t fade_remaining = 0; // [0x344]
     uint8_t fade_palette[768];  // [0x38], palette scaled by the fade factor
+    uint16_t active_pal16[256] = {};
+    uint8_t prev_raw_palette[768] = {};
+    bool palette_initialized = false;
 
     int32_t pan_count = 0;       // [8]
     Panaraming* pans = nullptr;  // [10]

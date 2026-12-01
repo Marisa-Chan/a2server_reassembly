@@ -330,6 +330,7 @@ void SmackerPlayer::Close() {
     delete[] this->video_data;
     this->video_data = nullptr;
     this->video_data_size = 0;
+    this->palette_initialized = false;
 
     if (this->half_mode) {
         this->pane_l <<= 1;
@@ -354,22 +355,30 @@ void SmackerPlayer::RenderFrame() {
     // 4c70a1: while a fading is active, scale the frame palette by the fade
     // factor (factor accumulates per frame, char-truncated like the binary's
     // __ftol + char store).
-    const uint8_t* pal = smk_get_palette(this->video);
+    const uint8_t* raw_pal = smk_get_palette(this->video);
+    const bool raw_changed = !this->palette_initialized || memcmp(this->prev_raw_palette, raw_pal, 768) != 0;
+    if (raw_changed) {
+        memcpy(this->prev_raw_palette, raw_pal, 768);
+    }
+
     if (this->fade_active) {
         this->fade_factor += this->fade_step;
         for (int32_t i = 0; i < 768; i++) {
-            this->fade_palette[i] = (uint8_t)(int32_t)(pal[i] * this->fade_factor);
+            this->fade_palette[i] = (uint8_t)(int32_t)(raw_pal[i] * this->fade_factor);
         }
         this->fade_remaining--;
         if (this->fade_remaining == 0) {
             this->fade_active = false;
         }
-        pal = this->fade_palette;
-    }
-
-    uint16_t pal16[256];
-    for (int32_t i = 0; i < 256; i++) {
-        pal16[i] = (uint16_t)GetColorRGB(pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2]);
+        for (int32_t i = 0; i < 256; i++) {
+            this->active_pal16[i] = (uint16_t)GetColorRGB(this->fade_palette[i * 3], this->fade_palette[i * 3 + 1], this->fade_palette[i * 3 + 2]);
+        }
+        this->palette_initialized = true;
+    } else if (raw_changed) {
+        for (int32_t i = 0; i < 256; i++) {
+            this->active_pal16[i] = (uint16_t)GetColorRGB(raw_pal[i * 3], raw_pal[i * 3 + 1], raw_pal[i * 3 + 2]);
+        }
+        this->palette_initialized = true;
     }
 
     const uint8_t* frame = smk_get_video(this->video);
@@ -431,7 +440,7 @@ void SmackerPlayer::RenderFrame() {
                 } else if (sx >= this->video_w) {
                     sx = this->video_w - 1;
                 }
-                dst[dx] = pal16[src[sx]];
+                dst[dx] = this->active_pal16[src[sx]];
             }
         }
     }
