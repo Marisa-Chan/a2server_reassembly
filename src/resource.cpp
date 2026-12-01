@@ -76,7 +76,7 @@ Resources::~Resources() {
 
     for (uint32_t i = 0; i < this->res_files.GetSize(); i++) {
         if (this->res_files[i] != nullptr) {
-            delete this->res_files[i];
+            delete static_cast<ResFile*>(this->res_files[i]);
         }
     }
 
