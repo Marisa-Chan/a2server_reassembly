@@ -3921,8 +3921,8 @@ uint32_t UnlockBackSurface() {
     int res = 0;
     if (g_ddsurf_lock2 != 0) {
         res = SUCCEEDED(g_ddsurface2->Unlock(g_selDrawBitmap.lpSurface));
-        g_ddsurf_lock2--;
     }
+    g_ddsurf_lock2--;
     return res;
 #endif
 }
