@@ -378,8 +378,8 @@ public:
     CRect btn_minus;
     CRect btn_plus;
     CRect horiz_box_pos;
-    CRect rect4;
-    CRect rect5;
+    CRect horiz_track_left;
+    CRect horiz_track_right;
     int32_t val;
     int32_t val_max;
 

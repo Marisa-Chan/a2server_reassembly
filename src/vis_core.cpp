@@ -1495,8 +1495,8 @@ void VisScrollBar::UpdateHBoxes() {
         }
 
         this->horiz_box_pos = CRect(p, rt.top, p + 16, rt.bottom);
-        this->rect4 = CRect(this->btn_minus.right, this->btn_minus.top, this->horiz_box_pos.left, this->horiz_box_pos.bottom);
-        this->rect5 = CRect(this->horiz_box_pos.right, this->horiz_box_pos.top, this->btn_plus.left, this->btn_plus.bottom);
+        this->horiz_track_left = CRect(this->btn_minus.right, this->btn_minus.top, this->horiz_box_pos.left, this->horiz_box_pos.bottom);
+        this->horiz_track_right = CRect(this->horiz_box_pos.right, this->horiz_box_pos.top, this->btn_plus.left, this->btn_plus.bottom);
     }
 }
 
