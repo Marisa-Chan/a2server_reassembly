@@ -1352,7 +1352,11 @@ void VisCharGenStats::LoadBitmaps() {
     g_mousept.Update();
     for (int32_t i = 0; i < 4; i++) {
         this->stat_btn_pairs[i][0] = this->stat_button_bmps[4];
+#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+        this->stat_btn_pairs[i][1] = this->stat_button_bmps[9];
+#else
         this->stat_btn_pairs[i][1] = this->stat_button_bmps[8];
+#endif
     }
 }
 
@@ -1406,6 +1410,7 @@ const char* VisCharGenStats::GetHint() {
             str.Format("%s = %d", (LPCTSTR)this->texts.ElementAt(i), (&this->stat_body)[i]);
             return str;
         }
+#ifndef A2TANGAR_HAT
         if ((this->areas[i][1] + topleft).PtInRect(pt)) {
             str.Format("%+d", -this->StatUpCost((&this->stat_body)[i]));
             InsertThousandsSeparators(&str);
@@ -1416,6 +1421,7 @@ const char* VisCharGenStats::GetHint() {
             InsertThousandsSeparators(&str);
             return str;
         }
+#endif
     }
     return nullptr;
 }
@@ -1477,6 +1483,15 @@ int32_t VisCharGenStats::HitTest(CPoint pt) {
 
 // 42a161 (client: 42c077)
 uint32_t VisCharGenStats::HandleClick(int32_t mode, CPoint pt) {
+#ifdef A2TANGAR_HAT
+    (void)mode;
+    (void)pt;
+    for (int32_t i = 0; i < 4; i++) {
+        this->stat_btn_pairs[i][0] = this->stat_button_bmps[4];
+        this->stat_btn_pairs[i][1] = this->stat_button_bmps[9];
+    }
+    return static_cast<uint32_t>(-1);
+#else
     int32_t hit = this->HitTest(pt);
     int32_t button;
     int32_t idx;
@@ -1516,6 +1531,7 @@ uint32_t VisCharGenStats::HandleClick(int32_t mode, CPoint pt) {
         }
     }
     return hit;
+#endif
 }
 
 
@@ -1556,6 +1572,11 @@ int32_t VisCharGenStats::OnStatDown(int32_t idx) {
 
 // 42a335 (client: 42c24b)
 int32_t VisCharGenStats::OnLButtonDown(uint32_t wparam, CPoint pos) {
+#ifdef A2TANGAR_HAT
+    (void)wparam;
+    (void)pos;
+    return 1;
+#else
     int32_t hit = this->HandleClick(wparam, pos);
     if (hit != -1) {
         int32_t button = hit & 0xFF;
@@ -1567,6 +1588,7 @@ int32_t VisCharGenStats::OnLButtonDown(uint32_t wparam, CPoint pos) {
         }
     }
     return 1;
+#endif
 }
 
 

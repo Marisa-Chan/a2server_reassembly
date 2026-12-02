@@ -2781,6 +2781,14 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
             this->ShowStartGameSetupForNewSession();
         } else {
             this->m_GameSession.flags |= 4;
+#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+            // Starting stats on the chargen screen are visual-only; send 34-34-34-34
+            // to satisfy hat's CL_EnterServer validation (each >= 15, sum <= 136).
+            this->m_GameSession.body = 34;
+            this->m_GameSession.reaction = 34;
+            this->m_GameSession.mind = 34;
+            this->m_GameSession.spirit = 34;
+#endif
 
             if (this->sessionMode == SESSION_LOCAL_BATTLE) {
                 this->vis_map_context->ConnectAndJoinSession();
@@ -6863,6 +6871,16 @@ void CGameSession::ResetUnitClass() {
     this->body = 0;
     this->main_sphere = 0;
     this->RecreateCUnit();
+#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    // Display the actual starting stats that hat's CL_EnterServer will create:
+    // Regular heroes start with 10/1/1/1, females with 7/1/1/1/,
+    // solo/pure/legend (_,!,@) start with 1/1/1/1).
+    const CharacterClassCode cls(static_cast<uint8_t>(this->type));
+    const char kind = *this->character_name;
+    const bool is_regular = kind != '_' && kind != '!' && kind != '@';
+    const int32_t start_body = is_regular ? (cls.is_female ? 7 : 10) : 1;
+    this->SetCharacterStats(start_body, 1, 1, 1, 0);
+#endif
 }
 
 
@@ -6904,7 +6922,11 @@ void CGameSession::RecreateCUnit() {
             this->main_sphere = hm->main_sphere;
         }
 
-        hm->InitCreationSkills(this->main_sphere, 0x14);
+#ifdef A2TANGAR_HAT
+        hm->InitCreationSkills(this->main_sphere, 1);
+#else
+        hm->InitCreationSkills(this->main_sphere, 20);
+#endif
         cu->CopyFromUnit(*hm);
 
         this->body = cu->stat_body = cu->body;
