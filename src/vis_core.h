@@ -197,7 +197,7 @@ public:
     };
 public:
     ~CVisualObject(); // 4d707a (client: 4db98a)
-    virtual void Dump(CDumpContext& dc) const override; // 4d82b3 (client: 4dcbc3)
+    virtual void Dump(CDumpContext& dc) const; // 4d82b3 (client: 4dcbc3)
 
     virtual const char* GetHint(); // 4d7c15 (client: 4dc525)
     virtual void SetHint(const char *_hint); // 4d7bf9 (client: 4dc509)

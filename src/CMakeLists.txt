@@ -3,7 +3,7 @@ project(rea2 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 
-set(CMAKE_MFC_FLAG 2)
+set(CMAKE_MFC_FLAG 1)
 
 set(A2_SOURCES
   action.cpp
@@ -187,14 +187,13 @@ add_executable(rea2ct ${A2_SOURCES} ${A2CLIENT_PATCHES})
 
 # Pin to what the build already defaulted to (26100 SDK MAXVER) — silences
 # the "_WIN32_WINNT not defined" warning in every TU.
-# _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR avoids a null-deref crash in std::mutex::lock on older msvcp140.dll (< 14.40, e.g. VS 2019 redist).
 set(A2_COMPILE_DEFS
-  _AFXDLL;FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00;_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR
+  FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
 )
 
 foreach(TARGET rea2s rea2c rea2sp rea2st rea2cp rea2ct)
   set_property(TARGET ${TARGET} PROPERTY
-    MSVC_RUNTIME_LIBRARY "MultiThreadedDLL"
+    MSVC_RUNTIME_LIBRARY "MultiThreaded"
   )
   target_compile_definitions(${TARGET} PRIVATE ${A2_COMPILE_DEFS})
 endforeach()
@@ -240,11 +239,7 @@ set(A2_LINK_LIBS
     ole32.lib
     comctl32.lib
     dsound.lib
-    ucrt.lib
-    msvcrt.lib
-    libvcruntime.lib
     legacy_stdio_definitions.lib
-    vccorlib.lib
     advapi32.lib
     oleaut32.lib
     uuid.lib
@@ -252,9 +247,7 @@ set(A2_LINK_LIBS
     odbccp32.lib
     dbghelp.lib
     dxguid.lib
-    vcruntime.lib
     legacy_stdio_wide_specifiers.lib
-    mfc140.lib
 )
 
 set(A2_LINK_OPTS

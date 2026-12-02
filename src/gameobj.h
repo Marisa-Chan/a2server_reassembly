@@ -138,8 +138,8 @@ public:
 
     virtual ~CGameObject(); // 46178a (client: 46539a)
 
-    virtual void AssertValid() const override; // 461dfa (client: 465a0a)
-    virtual void Dump(CDumpContext& dc) const override; // 461de0 (client: 4659f0)
+    virtual void AssertValid() const; // 461dfa (client: 465a0a)
+    virtual void Dump(CDumpContext& dc) const; // 461de0 (client: 4659f0)
 
     virtual void SetSelected(int32_t selected); // 46f430 (client: 472c30)
     virtual int32_t GetPixelWidth(); // 46f460 (client: 472c60)

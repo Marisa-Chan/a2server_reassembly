@@ -292,7 +292,7 @@ class CGamePalette : public CObject {
     DECLARE_DYNAMIC(CGamePalette);
 public:
     virtual ~CGamePalette(); // 423c6d (client: 425b9d)
-    virtual void Dump(CDumpContext& dc) const override; // 4245a7 (client: 4264d7)
+    virtual void Dump(CDumpContext& dc) const; // 4245a7 (client: 4264d7)
 
     void operator=(const CGamePalette& b);
 
@@ -402,7 +402,7 @@ class CGameBitmap : public CObject {
     DECLARE_DYNAMIC(CGameBitmap);
 public:
     virtual ~CGameBitmap(); // 42496a (client: 42689a)
-    virtual void Dump(CDumpContext& dc) const override; // 424d3d (client: 426c6d)
+    virtual void Dump(CDumpContext& dc) const; // 424d3d (client: 426c6d)
 
     virtual void DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode); // 428d60 (client: 42a820)
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode); // 428d50 (client: 42a810)
