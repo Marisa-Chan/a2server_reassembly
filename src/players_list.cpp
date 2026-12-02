@@ -335,8 +335,8 @@ void PlayersList::ProcessPlayerTimeouts() {
                         unit->decay = Unit::DECAY_REMOVED;
 #ifdef A2SERVER_PATCH
                         unit->summon_id = 0;
-                        unit->some_state = Unit::EXEC_DEAD;
-                        unit->state = Unit::ORDER_DEAD;
+                        unit->exec_state = Unit::EXEC_DEAD;
+                        unit->order_state = Unit::ORDER_DEAD;
                         unit->enchantments = 0;
                         while (!unit->_effects.IsEmpty()) {
                             delete unit->_effects.RemoveHead();

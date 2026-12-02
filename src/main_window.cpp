@@ -7124,7 +7124,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
             }
 
             for (int i = 1; i < 6; i++) {
-                hum->hit_values2.skill_levels[i] = hum->hit_values.skill_levels[i];
+                hum->base_hit_values.skill_levels[i] = hum->hit_values.skill_levels[i];
             }
 
             if (maxlvl >= 96) {

@@ -322,8 +322,8 @@ public:
     int32_t GetEffectiveSpeed(Unit* unit); // 593c9a (client: 56314a) - Returns unit's speed, overridden by group_sub->speed_override if nonzero. `this` is unused.
     uint8_t GetWalkCost(uint16_t yx); // 594c87 (client: 564137) - Walk cost at yx, adjusted for area effects when the cell is occupied.
 
-    void BuildCoarsePath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y); // 5890cc (client: 55857c) - Builds unit->list1 with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
-    void BuildLocalPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y); // 5893c6 (client: 558876) - Builds unit->list2 with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
+    void BuildCoarsePath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y); // 5890cc (client: 55857c) - Builds unit->coarse_path with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
+    void BuildLocalPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y); // 5893c6 (client: 558876) - Builds unit->local_path with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
     uint16_t PickAttackPosition(Unit* unit, Unit* target); // 592a48 (client: 561ef8)
     int16_t FindCheapestCellNear(Unit* unit, int32_t zero, uint16_t yx, uint32_t radius); // 593134 (client: 5625e4)
     Building* GetBuildingAt(uint16_t yx); // 594709 (client: 563bb9)

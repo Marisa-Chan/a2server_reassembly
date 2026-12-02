@@ -151,9 +151,9 @@ void Spell::SetPowerFromCaster(Unit* unit) {
 // 539c49 (client: 5238cb)
 void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
     int32_t rays = 7;
-    if (caster->some_item != nullptr) {
-        for (POSITION it = caster->some_item->_effects.GetHeadPosition(); it != nullptr; ) {
-            Effect* effect = caster->some_item->_effects.GetNext(it);
+    if (caster->casting_item != nullptr) {
+        for (POSITION it = caster->casting_item->_effects.GetHeadPosition(); it != nullptr; ) {
+            Effect* effect = caster->casting_item->_effects.GetNext(it);
             if (effect->effect_id == modifier::castspell) {
                 rays = (int16_t)effect->spell_value / 20 + 2;
                 break;
@@ -269,7 +269,7 @@ uint32_t __cdecl CalcWalkDist(TokenPos* a, TokenPos* b);
 
 // 539958 (client: 52365f) - Validate and start cast; returns nonzero if accepted
 int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
-    if ((caster->unit_attrs & Unit::ATTR_MAGE) && caster->some_item == nullptr) {
+    if ((caster->unit_attrs & Unit::ATTR_MAGE) && caster->casting_item == nullptr) {
         if (this->mana_cost > caster->mp) {
             return 0;
         }
@@ -295,7 +295,7 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
         }
     }
 
-    if (!(caster->unit_attrs & Unit::ATTR_MAGE) && caster->weapon != nullptr && caster->weapon == (Weapon*)caster->some_item) {
+    if (!(caster->unit_attrs & Unit::ATTR_MAGE) && caster->weapon != nullptr && caster->weapon == (Weapon*)caster->casting_item) {
         return 1;
     }
 
@@ -433,7 +433,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
     // Phase 1: Power calculation.
     int32_t power;
-    if (caster->some_item == nullptr) {
+    if (caster->casting_item == nullptr) {
         int32_t raw = caster->hit_values.skill_levels[sphere] + caster->mind - 30;
         if (raw < 0) {
             raw = 0;
@@ -443,7 +443,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
         }
         power = raw;
     } else {
-        Effect* cast_effect = caster->some_item->FindCastSpellEffect();
+        Effect* cast_effect = caster->casting_item->FindCastSpellEffect();
         power = (cast_effect != nullptr) ? cast_effect->spell_value : 0;
     }
     this->SetPower((uint8_t)power);
@@ -458,7 +458,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
         }
     }
 
-    if ((caster->unit_attrs & Unit::ATTR_HAS_SPELLBOOK) != 0 && caster->some_item == nullptr) {
+    if ((caster->unit_attrs & Unit::ATTR_HAS_SPELLBOOK) != 0 && caster->casting_item == nullptr) {
         caster->AwardCastExperience(target, this->spell_id);
     }
 
@@ -580,7 +580,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             effect = new Effect(this->spell_info->effect);
             effect->usage_type |= Effect::USAGE_DURATION;
             {
-                int32_t factor = (caster->some_item == nullptr) ? 2 : 1;
+                int32_t factor = (caster->casting_item == nullptr) ? 2 : 1;
 #ifdef A2SERVER_PATCH
                 // fix_StoneCurseDurationCalculation (53C32E): 6-byte CALL replaces
                 // `imul eax, 0x0F; shl eax, 4` with `imul info.duration`.

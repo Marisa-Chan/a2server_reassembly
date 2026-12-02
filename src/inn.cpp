@@ -1556,15 +1556,15 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                             carry = 0;
 
                             int32_t new_level = ExperienceTable::GetLevel(humanoid->experience_per_sphere[sphere - 1]);
-                            if (new_level > humanoid->hit_values2.skill_levels[sphere]) {
+                            if (new_level > humanoid->base_hit_values.skill_levels[sphere]) {
                                 g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, sphere, humanoid->pOwner);
 
                                 int16_t clamped_level;
-                                humanoid->hit_values2.skill_levels[sphere] = new_level;
-                                if (humanoid->hit_values2.skill_levels[sphere] > 100) {
+                                humanoid->base_hit_values.skill_levels[sphere] = new_level;
+                                if (humanoid->base_hit_values.skill_levels[sphere] > 100) {
                                     clamped_level = 100;
                                 } else {
-                                    clamped_level = humanoid->hit_values2.skill_levels[sphere];
+                                    clamped_level = humanoid->base_hit_values.skill_levels[sphere];
                                 }
                                 humanoid->hit_values.skill_levels[sphere] = clamped_level + humanoid->equipment_extra.hit_values.skill_levels[sphere];
                             }

@@ -412,9 +412,9 @@ void Server::ProcessPlayers() {
                         unit->decay = Unit::DECAY_ALIVE;
                         unit->ResetActionState();
                         unit->cast_target = nullptr;
-                        unit->some_spell = nullptr;
-                        unit->spell = nullptr;
-                        unit->some_item = nullptr;
+                        unit->casting_spell = nullptr;
+                        unit->queued_spell = nullptr;
+                        unit->casting_item = nullptr;
                         unit->last_hit_by = nullptr;
                     }
                 }
@@ -968,7 +968,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
                 if (g_Server->difficulty == DIFFICULTY_EASY) { // Easy
                     unit->hp_max *= 0.5;
                     unit->hp = unit->hp_max;
-                    unit->eye2->wimpy >>= 1;
+                    unit->ai_state->wimpy >>= 1;
                 } else { // Hard
                     unit->hit_values.attack += 50;
                     unit->protections.defense += 50;
@@ -2740,7 +2740,7 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
     }
 
     for (int32_t sphere = 1; sphere < 6; sphere++) {
-        unit->hit_values2.skill_levels[sphere] = unit->hit_values.skill_levels[sphere];
+        unit->base_hit_values.skill_levels[sphere] = unit->hit_values.skill_levels[sphere];
     }
 
     if (max_stat > 95) {
@@ -2783,8 +2783,8 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
                 unit->spell_book->SetSpell(spell_id, spell);
             }
         }
-        if (unit->eye2 != nullptr) {
-            unit->eye2->spell_id = (uint8_t)stats->active_spell;
+        if (unit->ai_state != nullptr) {
+            unit->ai_state->spell_id = (uint8_t)stats->active_spell;
         }
     }
 
@@ -2857,16 +2857,16 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
 
     delete unit->eye;
     unit->eye = new UnitEye();
-    if (unit->eye2 != nullptr) {
-        delete unit->eye2;
+    if (unit->ai_state != nullptr) {
+        delete unit->ai_state;
     }
-    unit->eye2 = new UnitAiState();
+    unit->ai_state = new UnitAiState();
     delete unit->position;
     unit->position = new TokenPos();
     unit->cast_target = nullptr;
-    unit->some_spell = nullptr;
-    unit->spell = nullptr;
-    unit->some_item = nullptr;
+    unit->casting_spell = nullptr;
+    unit->queued_spell = nullptr;
+    unit->casting_item = nullptr;
     unit->last_hit_by = nullptr;
     unit->ResetActionState();
     unit->hp = unit->hp_max;
@@ -4722,9 +4722,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 // An empty book position (spell id 0) is skipped, and cast_spell keeps the last
                 // non-null spell when a later member lacks this spell (504ec1-504ef4).
                 if (u && u->spell_book && spell_id != 0) {
-                    u->spell = u->spell_book->GetSpell(spell_id);
-                    if (u->spell != nullptr) {
-                        cast_spell = u->spell;
+                    u->queued_spell = u->spell_book->GetSpell(spell_id);
+                    if (u->queued_spell != nullptr) {
+                        cast_spell = u->queued_spell;
                     }
                 }
             }
@@ -4922,8 +4922,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 }
 
                 Item* item = unit->inventory->TakeItemAtPos(item_it, 1);
-                unit->some_item = item;
-                unit->spell = spell;
+                unit->casting_item = item;
+                unit->queued_spell = spell;
                 if (packet_order->id == SCROLL_CAST_UNIT) {
                     g_World->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), spell);
                 } else {
@@ -4937,10 +4937,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
                 Effect* eff = item->_effects.GetHead();
                 if (eff && eff->effect_id == 0x29) {
-                    unit->some_item = item;
+                    unit->casting_item = item;
 
                     Spell* spell = new Spell(eff->spell_or_damage);
-                    unit->spell = spell;
+                    unit->queued_spell = spell;
 
                     spell->SetPower(eff->spell_value);
                     if (packet_order->id == SCROLL_CAST_UNIT) {
@@ -4948,9 +4948,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     } else {
                         if (!spell->IsAreaSpell(packet_order->x, packet_order->y)) {
                             unit->inventory->PutItemIntoBag(bag_slot, item);
-                            unit->some_item = nullptr;
+                            unit->casting_item = nullptr;
                             delete spell;
-                            unit->spell = nullptr;
+                            unit->queued_spell = nullptr;
                         } else {
                             g_World->GroupCastAtPositionCommand(group, x, y, spell);
                         }
@@ -5133,7 +5133,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     }
 #endif
                     human->inventory->default_position = static_cast<int16_t>(packet_transfer->param2);
-                    human->state = Unit::ORDER_PICKUP;
+                    human->order_state = Unit::ORDER_PICKUP;
                 }
                 break;
             }
@@ -5854,27 +5854,27 @@ void Server::ProcessClientPacket(Packet* pkt) {
             case set_param_op::active_spell: {
                     Unit* unit = this->FindPlayerUnit(packet_2dwords->from_player_id, static_cast<uint16_t>(param_value));
 #ifdef A2SERVER_PATCH
-                    if (unit && unit->eye2 && unit->spell_book) {
+                    if (unit && unit->ai_state && unit->spell_book) {
                         uint8_t new_spell_id = static_cast<uint8_t>(param_value >> 16);
                         if (new_spell_id != 0 && unit->spell_book->GetSpell(new_spell_id) == nullptr) {
                             break;
                         }
-                        if (unit->eye2->spell_id == new_spell_id) {
-                            unit->eye2->spell_id = 0;
+                        if (unit->ai_state->spell_id == new_spell_id) {
+                            unit->ai_state->spell_id = 0;
                         } else {
-                            unit->eye2->spell_id = new_spell_id;
+                            unit->ai_state->spell_id = new_spell_id;
                         }
 
                         Humanoid* human = static_cast<Humanoid*>(unit);
                         g_NetStru1_main.SendUnitUpdate(human, human->pOwner, UNIT_UPD_SPELLS, EQUIP_SLOTS_ALL, 0, 0);
                     }
 #else
-                    if (unit && unit->eye2) {
+                    if (unit && unit->ai_state) {
                         uint8_t new_spell_id = static_cast<uint8_t>(param_value >> 16);
-                        if (unit->eye2->spell_id == new_spell_id) {
-                            unit->eye2->spell_id = 0;
+                        if (unit->ai_state->spell_id == new_spell_id) {
+                            unit->ai_state->spell_id = 0;
                         } else {
-                            unit->eye2->spell_id = new_spell_id;
+                            unit->ai_state->spell_id = new_spell_id;
                         }
                         
                         Humanoid* human = static_cast<Humanoid*>(unit);
@@ -6999,8 +6999,8 @@ void Server::SaveCharacter(Humanoid* humanoid) {
         stats.spells = 0;
     }
 
-    if (humanoid->eye2) {
-        stats.active_spell = humanoid->eye2->spell_id;
+    if (humanoid->ai_state) {
+        stats.active_spell = humanoid->ai_state->spell_id;
     } else {
         stats.active_spell = 0;
     }
@@ -7699,10 +7699,10 @@ void Server::EnsurePlayerGroup(Player* player) {
             delete unit->eye;
             unit->eye = new UnitEye();
 
-            uint8_t spell_id = unit->eye2->spell_id;
-            delete unit->eye2;
-            unit->eye2 = new UnitAiState();
-            unit->eye2->spell_id = spell_id;
+            uint8_t spell_id = unit->ai_state->spell_id;
+            delete unit->ai_state;
+            unit->ai_state = new UnitAiState();
+            unit->ai_state->spell_id = spell_id;
 
             g_World->ProcessAnimateDeadGroup(unit->group);
         }
@@ -8267,7 +8267,7 @@ Unit* ServerObjectLists::AddDummyUnitWithSpell(int32_t xpos, int32_t ypos, int32
     unit->hit_values.skill_levels[ spl->GetSphere() ] = SpellDmg;
 
     unit->spell_book->spells.SetAtGrow(spellID, spl);
-    unit->some_spell = spl;
+    unit->casting_spell = spl;
     unit->charge = 1;
     unit->relax = 1;
     return unit;
@@ -8276,7 +8276,7 @@ Unit* ServerObjectLists::AddDummyUnitWithSpell(int32_t xpos, int32_t ypos, int32
 // 4fbb24 (client: 4f9629)
 void ServerObjectLists::MakeAreaSpellEffect(uint8_t from_x, uint8_t from_y, uint8_t to_x, uint8_t to_y, uint32_t spell_id, uint32_t power) {
     Unit* unit = this->AddDummyUnitWithSpell(from_x, from_y, spell_id, power);
-    unit->some_state = Unit::EXEC_CAST_POS;
+    unit->exec_state = Unit::EXEC_CAST_POS;
     unit->area_cast_x = to_x;
     unit->area_cast_y = to_y;
 }
@@ -8284,7 +8284,7 @@ void ServerObjectLists::MakeAreaSpellEffect(uint8_t from_x, uint8_t from_y, uint
 // 4fbae3 (client: 4f95ec)
 void ServerObjectLists::MakeTargetSpellEffect(uint8_t a0, uint8_t a1, Unit* unit, uint32_t a3, uint32_t a4) {
     Unit* u = this->AddDummyUnitWithSpell(a0, a1, a3, a4);
-    u->some_state = Unit::EXEC_CAST_UNIT;
+    u->exec_state = Unit::EXEC_CAST_UNIT;
     u->cast_target = unit;
 }
 
@@ -8669,7 +8669,7 @@ Unit* Server::FindPlayerUnit(uint16_t player_ref, uint16_t unit_id) {
     if (!unit) {
         return nullptr;
     }
-    if (unit->some_state == Unit::EXEC_DEAD) {
+    if (unit->exec_state == Unit::EXEC_DEAD) {
         return nullptr;
     }
     return unit;
@@ -8778,12 +8778,12 @@ void Server::UpdateMissionResult(Player* player) {
                 this->srv_stru1->units_list->unit_list.RemoveAt(pos);
             }
             unit->sent_to_mask = 0;
-            uint8_t saved_spell_id = unit->eye2->spell_id;
+            uint8_t saved_spell_id = unit->ai_state->spell_id;
             this->CreatePlayerCharacter(player, 0, 0, 0, 0, 0, 0);
             this->EnsurePlayerGroup(player);
             player->mission_result = mission_result::in_progress;
 #ifndef A2CLIENT
-            unit->eye2->spell_id = saved_spell_id;
+            unit->ai_state->spell_id = saved_spell_id;
             if (g_Server->multiplayer != 0 && (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE || g_ServerConfig.gameType == GAME_TYPE_ARENA)) {
 #else
             if (g_Server->multiplayer != 0) {
@@ -9116,7 +9116,7 @@ void Server::SerializeGame(CArchive& ar) {
                 while (unit_it != nullptr) {
                     Unit* unit = player->unit_list->unit_list.GetNext(unit_it);
                     unit->last_hit_by = nullptr;
-                    unit->spell = nullptr;
+                    unit->queued_spell = nullptr;
                     unit->cast_target = nullptr;
                 }
             }

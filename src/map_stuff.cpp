@@ -350,10 +350,10 @@ static bool TangarOnCast(Unit* unit) {
     if ((player->flags & GMF_ANY) != GMF_ANY) {
         return false;
     }
-    if (unit->eye2 == nullptr) {
+    if (unit->ai_state == nullptr) {
         return false;
     }
-    uint8_t action = unit->eye2->cast_action;
+    uint8_t action = unit->ai_state->cast_action;
     return action == 8 || action == 9;
 }
 #endif
@@ -428,14 +428,14 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
         unit->eye->target_reached = 0;
         unit->eye->static_path_cell = yx;
 
-        if (!unit->list1.IsEmpty()) {
-            unit->eye->move_target = unit->list1.GetTail();
+        if (!unit->coarse_path.IsEmpty()) {
+            unit->eye->move_target = unit->coarse_path.GetTail();
         } else {
             unit->eye->move_target = unit->position->GetYX();
             unit->eye->order_arrived = 1;
         }
         unit->eye->static_age = 0;
-        unit->list2.RemoveAll();
+        unit->local_path.RemoveAll();
     }
 
     if (unit->position->GetYX() == unit->eye->move_target) {
@@ -444,7 +444,7 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
     }
 
     uint8_t ok = 0;
-    if (unit->list2.IsEmpty() || unit->eye->counter > this->dynamic_refresh_rate) {
+    if (unit->local_path.IsEmpty() || unit->eye->counter > this->dynamic_refresh_rate) {
         uint16_t next_yx = this->PeekNextStep(unit);
         ok = 0;
         if (next_yx != 0) {
@@ -456,9 +456,9 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
             uint8_t facing = this->GetFacingFor(unit, next_yx);
             if (unit->eye->facing != facing) {
                 this->FacePosition(unit, next_yx);
-                unit->eye2->cast_action = 10;
+                unit->ai_state->cast_action = 10;
             } else {
-                unit->eye2->cast_action = 0;
+                unit->ai_state->cast_action = 0;
             }
         } else {
             this->PickNextPathTarget(unit, nullptr);
@@ -497,28 +497,28 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
 
     if (unit->eye->target_unit != target) {
         unit->eye->static_age = 0xFF;
-        unit->list1.RemoveAll();
+        unit->coarse_path.RemoveAll();
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-        unit->list2.RemoveAll();
+        unit->local_path.RemoveAll();
 #endif
         unit->eye->static_path_len = 0xFF;
         unit->eye->move_target = target_yx;
         unit->eye->dynamic_path_cell = target_yx;
     }
 
-    if (unit->eye->static_age > unit->list1.GetCount() / 3 + 1) {
+    if (unit->eye->static_age > unit->coarse_path.GetCount() / 3 + 1) {
         if (unit->eye->static_path_len > this->static_isnt_needed) {
             this->FindPath(unit, target_yx.x, target_yx.y, 1, target);
         } else {
-            unit->list1.RemoveAll();
-            unit->list1.AddTail(unit->eye->move_target);
+            unit->coarse_path.RemoveAll();
+            unit->coarse_path.AddTail(unit->eye->move_target);
         }
 
-        unit->eye->static_path_len = unit->list1.GetCount();
+        unit->eye->static_path_len = unit->coarse_path.GetCount();
         unit->eye->static_path_cell = target_yx;
 
-        if (!unit->list1.IsEmpty()) {
-            unit->eye->move_target = unit->list1.GetTail();
+        if (!unit->coarse_path.IsEmpty()) {
+            unit->eye->move_target = unit->coarse_path.GetTail();
             unit->eye->dynamic_path_cell = target_yx;
         } else {
             unit->eye->move_target = unit->position->GetYX();
@@ -530,7 +530,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
         unit->eye->static_age = 0;
 
         if (unit->eye->static_path_len > this->static_isnt_needed) {
-            unit->list2.RemoveAll();
+            unit->local_path.RemoveAll();
         }
     }
 
@@ -540,7 +540,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
         return;
     }
 
-    if (unit->list2.IsEmpty() || unit->eye->counter > this->dynamic_refresh_rate) {
+    if (unit->local_path.IsEmpty() || unit->eye->counter > this->dynamic_refresh_rate) {
         if (unit->eye->facing == unit->eye->target_facing) {
             this->PickNextPathTarget(unit, target);
             unit->eye->gap_0x94 = target_yx;
@@ -624,7 +624,7 @@ void TerrainMap::UpdateEyeMoveTime(Unit* unit) {
 
     this->MoveUnitBlockers(unit, 0, 2);
     this->MoveUnitBlockers(unit, 0, 1);
-    unit->list2.RemoveAll();
+    unit->local_path.RemoveAll();
 
     if (!this->cell_states.Lookup(unit->position->CompatGetYX(), this->scratch_cell_state)) {
         return;
@@ -637,16 +637,16 @@ void TerrainMap::UpdateEyeMoveTime(Unit* unit) {
 
 // 5907be (client: 55fc6e)
 void TerrainMap::AdvanceLocalPath(Unit* unit) {
-    if (unit->list2.IsEmpty()) {
+    if (unit->local_path.IsEmpty()) {
         this->StepRotateToTarget(unit);
         return;
     }
 
-    PosYX head_yx = unit->list2.GetHead();
+    PosYX head_yx = unit->local_path.GetHead();
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     PosYX cur_yx = unit->position->GetYX();
     if (abs(head_yx.x - cur_yx.x) > 1 || abs(head_yx.y - cur_yx.y) > 1) {
-        unit->list2.RemoveAll();
+        unit->local_path.RemoveAll();
         this->StepRotateToTarget(unit);
         return;
     }
@@ -734,9 +734,9 @@ void TerrainMap::PickNextPathTarget(Unit* unit, Unit* target) {
     PosYX cur_yx = unit->position->CompatGetYX();
     PosYX next_yx;
 
-    int32_t list1_count = unit->list1.GetCount();
+    int32_t list1_count = unit->coarse_path.GetCount();
     if (list1_count != 0) {
-        next_yx = unit->list1.GetHead();
+        next_yx = unit->coarse_path.GetHead();
         distance = this->ChebyshevDistanceXY(cur_yx.x, cur_yx.y, next_yx.x, next_yx.y);
     }
 
@@ -748,21 +748,21 @@ void TerrainMap::PickNextPathTarget(Unit* unit, Unit* target) {
         target_yx = next_yx;
         kind = 2;
     } else {
-        POSITION pos = unit->list1.GetHeadPosition();
+        POSITION pos = unit->coarse_path.GetHeadPosition();
         for (int32_t i = 0; i < this->dynamic_by_static_lookup + 1; i++) {
-            target_yx = unit->list1.GetNext(pos);
+            target_yx = unit->coarse_path.GetNext(pos);
         }
         kind = 3;
     }
 
     this->FindPath(unit, target_yx.x, target_yx.y, 0, target);
 
-    if (unit->list2.GetCount() == 0 && kind == 1) {
+    if (unit->local_path.GetCount() == 0 && kind == 1) {
         unit->eye->order_arrived = 1;
     }
 
     if (list1_count != 0 && distance <= this->dynamic_by_static_lookup) {
-        unit->list1.RemoveHead();
+        unit->coarse_path.RemoveHead();
     }
 }
 
@@ -938,7 +938,7 @@ int32_t TerrainMap::CanOccupyCell(Unit* unit, uint8_t x, uint8_t y) {
         if (this->cell_states.Lookup(yx, cell)) {
             if (cell.spell_id != 0) {
                 if (cell.spell_id == spell::teleport) {
-                    unit->eye2->teleport_pos = PosYX{cell.teleport_x, cell.teleport_y}.val;
+                    unit->ai_state->teleport_pos = PosYX{cell.teleport_x, cell.teleport_y}.val;
                 } else {
                     // WAT: original code guards this call with a stub that always returns true here,
                     // so the else branch (ServerObjectLists::MakeAreaSpellEffect) is unreachable.
@@ -1860,10 +1860,10 @@ void TerrainMap::FacePosition(Unit* unit, PosYX yx) {
 
 // 593aa4 (client: 562f54)
 uint16_t TerrainMap::PeekNextStep(Unit* unit) {
-    if (unit->list1.IsEmpty()) {
+    if (unit->coarse_path.IsEmpty()) {
         return 0;
     }
-    PosYX tail = unit->list1.GetHead();
+    PosYX tail = unit->coarse_path.GetHead();
     uint8_t x = unit->position->GetX();
     uint8_t y = unit->position->GetY();
     if (this->ChebyshevDistance(PosYX(x, y), tail) == 1) {
@@ -2079,8 +2079,8 @@ bool TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
     unit->position->SetCoords(x, y);
     bool placed = this->PlaceUnit(unit) != 0;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-    unit->list1.RemoveAll();
-    unit->list2.RemoveAll();
+    unit->coarse_path.RemoveAll();
+    unit->local_path.RemoveAll();
 #endif
     this->world->ResetUnitToHold(unit);
     g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
@@ -2144,7 +2144,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
     int32_t unit_size = unit->GetTokenSize();
 
     if (flag != 0) {
-        unit->list1.RemoveAll();
+        unit->coarse_path.RemoveAll();
     }
 
     if (cur_x == x && cur_y == y) {
@@ -2301,16 +2301,16 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
                 }
             }
 
-            if (unit->group->group_sub->order == GroupOrderState::ORDER_DEFEND && unit->eye2->cast_action == 5) {
+            if (unit->group->group_sub->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == 5) {
                 int32_t size = unit->GetTokenSize();
                 uint8_t range = this->BoxDistance(step, dest.val, size);
                 if (this->world->UnitMaxRange(unit) < range) {
-                    unit->eye2->tick16 = g_Server->tick16;
+                    unit->ai_state->tick16 = g_Server->tick16;
                 }
             }
 
             if (step == 0) {
-                unit->list1.RemoveAll();
+                unit->coarse_path.RemoveAll();
             } else {
                 this->BuildCoarsePath(unit, cur_x, cur_y, (uint8_t)step, (uint8_t)(step >> 8));
             }
@@ -2460,16 +2460,16 @@ void TerrainMap::WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t 
     path.RemoveHead();
 }
 
-// 5890cc (client: 55857c) - Builds unit->list1 with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
+// 5890cc (client: 55857c) - Builds unit->coarse_path with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
 void TerrainMap::BuildCoarsePath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y) {
-    this->WalkCostPath(unit, cur_x, cur_y, x, y, unit->list1);
+    this->WalkCostPath(unit, cur_x, cur_y, x, y, unit->coarse_path);
 }
 
-// builds unit->list2 with a cost-grid-guided path from (x,y) back to (cur_x,cur_y).
+// builds unit->local_path with a cost-grid-guided path from (x,y) back to (cur_x,cur_y).
 // Similar to BuildCoarsePath, but uses list2 instead of list1.
-// 5893c6 (client: 558876) - Builds unit->list2 with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
+// 5893c6 (client: 558876) - Builds unit->local_path with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)
 void TerrainMap::BuildLocalPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y) {
-    this->WalkCostPath(unit, cur_x, cur_y, x, y, unit->list2);
+    this->WalkCostPath(unit, cur_x, cur_y, x, y, unit->local_path);
 }
 
 // split from 592831 (client: 561ce1) - Classifies 16-way direction/octant from target toward unit. `this` is unused.

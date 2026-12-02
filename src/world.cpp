@@ -237,7 +237,7 @@ void World::SplitTargetLists(Unit* unit, UnitList* pList) {
         Unit* u = src->GetNext(node);
 
         // Skip dead/decaying units.
-        if (u->some_state == Unit::EXEC_DEAD) {
+        if (u->exec_state == Unit::EXEC_DEAD) {
             continue;
         }
 
@@ -254,7 +254,7 @@ void World::SplitTargetLists(Unit* unit, UnitList* pList) {
                 for (POSITION gn = unit->group->unit_list.GetHeadPosition(); gn != nullptr;) {
                     Unit* gu = unit->group->unit_list.GetNext(gn);
                     int32_t range = this->map_stuff->GetRangeTo(u, gu);
-                    if ((range & 0xFF) <= gu->eye2->seeInvisible) {
+                    if ((range & 0xFF) <= gu->ai_state->seeInvisible) {
                         can_see = true;
                     }
                 }
@@ -296,7 +296,7 @@ void World::FilterByRelation(Unit* unit, UnitList* list, int32_t flag) {
             while (group_it != nullptr) {
                 Unit* group_unit = unit->group->unit_list.GetNext(group_it);
                 int32_t range = this->map_stuff->GetRangeTo(other, group_unit);
-                if ((range & 0xFF) <= group_unit->eye2->seeInvisible) {
+                if ((range & 0xFF) <= group_unit->ai_state->seeInvisible) {
                     can_see = true;
                     break;
                 }
@@ -335,7 +335,7 @@ void World::FilterBuffTargets(Unit* unit, UnitList* list) {
             while (group_it != nullptr) {
                 Unit* group_unit = unit->group->unit_list.GetNext(group_it);
                 int32_t range = this->map_stuff->GetRangeTo(other, group_unit);
-                if (range <= group_unit->eye2->seeInvisible) {
+                if (range <= group_unit->ai_state->seeInvisible) {
                     can_see = true;
                     break;
                 }
@@ -450,11 +450,11 @@ void World::BuildAllyList(Group* group) {
         uint16_t yx = u->position->CompatGetYX();
         visibility->RefreshUnitVisibility(u, yx);
 
-        if (u->pOwner->is_ai != 0 && u->eye2->position3 != 0) {
-            scratch[u->eye2->position3] += 1;
-            u->eye2->counter2 += 1;
-            if (u->eye2->counter2 > 20) {
-                u->eye2->position3 = 0;
+        if (u->pOwner->is_ai != 0 && u->ai_state->position3 != 0) {
+            scratch[u->ai_state->position3] += 1;
+            u->ai_state->counter2 += 1;
+            if (u->ai_state->counter2 > 20) {
+                u->ai_state->position3 = 0;
             }
         }
     }
@@ -505,11 +505,11 @@ void World::ScanNearbyUnits(Group* group) {
         uint16_t yx = u->position->CompatGetYX();
         visibility->RefreshUnitVisibility(u, yx);
 
-        if (u->pOwner->is_ai && u->eye2->position3 != 0) {
-            scratch[u->eye2->position3] += 1;
-            u->eye2->counter2 += 1;
-            if (u->eye2->counter2 > 20) {
-                u->eye2->position3 = 0;
+        if (u->pOwner->is_ai && u->ai_state->position3 != 0) {
+            scratch[u->ai_state->position3] += 1;
+            u->ai_state->counter2 += 1;
+            if (u->ai_state->counter2 > 20) {
+                u->ai_state->position3 = 0;
             }
         }
     }
@@ -547,10 +547,10 @@ void World::AiAggroBrain(Group* group) {
     POSITION it = group->unit_list.GetHeadPosition();
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->eye2->unit4 == nullptr) {
+        if (unit->ai_state->unit4 == nullptr) {
             this->DoRetreat(unit);
         } else {
-            this->DoAttackTarget(unit, unit->eye2->unit4);
+            this->DoAttackTarget(unit, unit->ai_state->unit4);
         }
     }
 }
@@ -572,15 +572,15 @@ void World::SetWithdrawThresholds(int32_t a, int32_t b, int32_t c, Player* playe
             continue;
         }
 
-        uint8_t mode = unit->eye2->wimpy_level;
+        uint8_t mode = unit->ai_state->wimpy_level;
         if (mode == 0) {
-            unit->eye2->withdraw = (unit->hp_max * a) / 100;
+            unit->ai_state->withdraw = (unit->hp_max * a) / 100;
         } else if (mode == 1) {
-            unit->eye2->withdraw = (unit->hp_max * b) / 100;
+            unit->ai_state->withdraw = (unit->hp_max * b) / 100;
         } else if (mode == 2) {
-            unit->eye2->withdraw = (unit->hp_max * c) / 100;
+            unit->ai_state->withdraw = (unit->hp_max * c) / 100;
         } else {
-            unit->eye2->wimpy_level = 0;
+            unit->ai_state->wimpy_level = 0;
         }
     }
 }
@@ -602,15 +602,15 @@ void World::SetWimpyThresholds(int32_t a, int32_t b, int32_t c, Player* player) 
             continue;
         }
 
-        uint8_t mode = unit->eye2->wimpy_level;
+        uint8_t mode = unit->ai_state->wimpy_level;
         if (mode == 0) {
-            unit->eye2->wimpy = (unit->hp_max * a) / 100;
+            unit->ai_state->wimpy = (unit->hp_max * a) / 100;
         } else if (mode == 1) {
-            unit->eye2->wimpy = (unit->hp_max * b) / 100;
+            unit->ai_state->wimpy = (unit->hp_max * b) / 100;
         } else if (mode == 2) {
-            unit->eye2->wimpy = (unit->hp_max * c) / 100;
+            unit->ai_state->wimpy = (unit->hp_max * c) / 100;
         } else {
-            unit->eye2->wimpy_level = 0;
+            unit->ai_state->wimpy_level = 0;
         }
     }
 }
@@ -646,7 +646,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
         return;
     }
 
-    if (hit_flag == 0 || target->eye2->hits_taken > 10 || target->hp < target->hp_max / 2 || target->some_state == Unit::EXEC_DEAD) {
+    if (hit_flag == 0 || target->ai_state->hits_taken > 10 || target->hp < target->hp_max / 2 || target->exec_state == Unit::EXEC_DEAD) {
         this->diplomacy[target_pid][attacker_pid] |= DIPLO_WAR;
         if (!target->pOwner->is_ai) {
 #if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
@@ -661,7 +661,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
     }
 
     if (hit_flag != 0) {
-        target->eye2->hits_taken++;
+        target->ai_state->hits_taken++;
     }
 }
 
@@ -802,8 +802,8 @@ uint8_t World::CanClaimMoveCell(Unit* unit, PosYX yx) {
         return 1;
     }
 
-    if (unit_at_yx->eye2->cast_action == 1 || unit_at_yx->eye2->cast_action == 4) {
-        if (unit->eye2->command_to == yx.val) {
+    if (unit_at_yx->ai_state->cast_action == 1 || unit_at_yx->ai_state->cast_action == 4) {
+        if (unit->ai_state->command_to == yx.val) {
             return 0;
         }
         return 2;
@@ -843,8 +843,8 @@ void World::AiAttackBrain(Group* group, uint16_t target_yx) {
     POSITION it = group->unit_list.GetHeadPosition();
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->eye2->unit4 != nullptr) {
-            this->DoAttackTarget(unit, unit->eye2->unit4);
+        if (unit->ai_state->unit4 != nullptr) {
+            this->DoAttackTarget(unit, unit->ai_state->unit4);
         } else {
             if (unit->position->CompatGetYX() == target_yx && unit->position->IsAtCellCenter()) {
                 this->SetIdleOrRetreat(unit, 1);
@@ -865,10 +865,10 @@ void World::AiSwarmBrain(Group* group, uint16_t target_yx) {
         POSITION it = group->unit_list.GetHeadPosition();
         while (it != nullptr) {
             Unit* unit = group->unit_list.GetNext(it);
-            if (unit->eye2->unit4 == nullptr) {
+            if (unit->ai_state->unit4 == nullptr) {
                 this->SetIdleOrRetreat(unit, 1);
             } else {
-                this->DoAttackTarget(unit, unit->eye2->unit4);
+                this->DoAttackTarget(unit, unit->ai_state->unit4);
             }
         }
     }
@@ -1042,7 +1042,7 @@ void World::CastSelfHealOrBuff(Unit* unit) {
     }
 
     if (unit->hp != unit->hp_max) {
-        unit->eye2->action_done = 1;
+        unit->ai_state->action_done = 1;
         this->BeginAutobuffCast(unit, unit, spell);
         return;
     }
@@ -1069,7 +1069,7 @@ void World::CastSelfHealOrBuff(Unit* unit) {
     if (best_ratio >= 1.0) {
         this->PickFallbackBuff(unit, list);
     } else {
-        unit->eye2->action_done = 1;
+        unit->ai_state->action_done = 1;
         this->BeginAutobuffCast(unit, best_unit, spell);
     }
 }
@@ -1079,13 +1079,13 @@ void World::CastSelfHealOrBuff(Unit* unit) {
 // 5a85f4 (client: 576764) - Set up autobuff cast action for caster.
 void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
     #ifdef A2SERVER_PATCH
-    // bug_001A: target->eye2 may be null (or target may be a Building) - treat as unavailable when invalid
+    // bug_001A: target->ai_state may be null (or target may be a Building) - treat as unavailable when invalid
     if (target != nullptr) {
         if (!target->IsUnit()) {
             if (spell != nullptr && spell->is_defensive != 0) {
                 target = nullptr;
             }
-        } else if (target->eye2 == nullptr) {
+        } else if (target->ai_state == nullptr) {
             target = nullptr;
         }
     }
@@ -1101,22 +1101,22 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
     if (target == nullptr) {
         this->SetIdleOrRetreat(caster, 0);
     } else {
-        caster->eye2->cast_action = 8;
-        caster->eye2->unit5 = target;
-        caster->eye2->spell = spell;
-        caster->eye2->max_range = this->UnitMaxRange(caster);
+        caster->ai_state->cast_action = 8;
+        caster->ai_state->unit5 = target;
+        caster->ai_state->spell = spell;
+        caster->ai_state->max_range = this->UnitMaxRange(caster);
 #ifdef A2SERVER_PATCH
-        if (target->IsUnit() && target->eye2 != nullptr) {
-            target->eye2->autobuff_spell_id = spell->spell_id;
-            target->eye2->autobuff_tick = g_Server->tick;
+        if (target->IsUnit() && target->ai_state != nullptr) {
+            target->ai_state->autobuff_spell_id = spell->spell_id;
+            target->ai_state->autobuff_tick = g_Server->tick;
         }
 #else
-        target->eye2->autobuff_spell_id = spell->spell_id;
-        target->eye2->autobuff_tick = g_Server->tick;
+        target->ai_state->autobuff_spell_id = spell->spell_id;
+        target->ai_state->autobuff_tick = g_Server->tick;
 #endif
     }
 
-    caster->eye2->max_range = spell->max_range;
+    caster->ai_state->max_range = spell->max_range;
 }
 
 // Fallback buff selection for CastSelfHealOrBuff: pick a random allied unit from `list`
@@ -1127,7 +1127,7 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
     if (unit->hp != unit->hp_max) {
         Spell* heal = unit->spell_book->GetSpell(spell::heal);
         if (heal != nullptr) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginAutobuffCast(unit, unit, heal);
             return 1;
         }
@@ -1136,7 +1136,7 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
     // Shield self, unless already shielded.
     Spell* shield = unit->spell_book->GetSpell(spell::shield);
     if (shield != nullptr && (unit->enchantments & (1 << shield->spell_id)) == 0) {
-        unit->eye2->action_done = 1;
+        unit->ai_state->action_done = 1;
         this->BeginAutobuffCast(unit, unit, shield);
         return 1;
     }
@@ -1160,7 +1160,7 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
     if (target->hp != target->hp_max) {
         Spell* heal = unit->spell_book->GetSpell(spell::heal);
         if (heal != nullptr) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginAutobuffCast(unit, target, heal);
             return 1;
         }
@@ -1200,7 +1200,7 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
         return 0;
     }
 
-    unit->eye2->action_done = 1;
+    unit->ai_state->action_done = 1;
     this->BeginAutobuffCast(unit, target, buff);
     return 1;
 }
@@ -1285,7 +1285,7 @@ void World::CastKnownSpell(Unit* caster, Unit* target, int32_t spell_id) {
         }
     }
 
-    caster->eye2->action_done = 1;
+    caster->ai_state->action_done = 1;
 }
 
 // Pick a random unit near pos_yx that is an enemy (is_defensive=0) or ally
@@ -1339,27 +1339,27 @@ void World::ProcessVirtualCasters() {
 // 5a9961 (client: 577ad1)
 void World::OrderSwarmTo(Unit* unit, uint8_t x, uint8_t y) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_PICKUP;
-    unit->eye2->command_to = ((uint16_t)y << 8) + x;
+    unit->order_state = Unit::ORDER_PICKUP;
+    unit->ai_state->command_to = ((uint16_t)y << 8) + x;
     unit->eye->target_reached = 0;
-    unit->eye2->cast_action = 0;
+    unit->ai_state->cast_action = 0;
 }
 
 // 5a99c7 (client: 577b37)
 void World::OrderGatherLoot(Unit* unit) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_LOOT_NEARBY;
+    unit->order_state = Unit::ORDER_LOOT_NEARBY;
     unit->eye->target_reached = 0;
-    unit->eye2->cast_action = 0;
+    unit->ai_state->cast_action = 0;
 }
 
 // Record a PvP hit: mark the attacker in UnitAiState, update diplomacy, push a combat
 // action onto the world's action list, and store the retaliation cell.
 // 5aa581 (client: 5786f1) - Record PvP hit and update combat log
 void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
-    attacker->eye2->engaged = 1;
-    attacker->eye2->position3 = target->position->CompatGetYX();
-    attacker->eye2->counter2 = 0;
+    attacker->ai_state->engaged = 1;
+    attacker->ai_state->position3 = target->position->CompatGetYX();
+    attacker->ai_state->counter2 = 0;
 
     this->diplomacy.RecordHostility(target, attacker, hit_flag);
 
@@ -1368,8 +1368,8 @@ void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
     this->scrape_action.payload = attacker;
     this->action_list.AddTail(this->scrape_action);
 
-    attacker->eye2->unit6 = target;
-    attacker->eye2->tick = g_Server->tick;
+    attacker->ai_state->unit6 = target;
+    attacker->ai_state->tick = g_Server->tick;
 
     int32_t dxx = attacker->position->GetXx() - target->position->GetXx();
     int32_t dyy = attacker->position->GetYy() - target->position->GetYy();
@@ -1381,9 +1381,9 @@ void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
         double scale = 10.0 / max_delta;
         uint8_t new_x = attacker->position->GetX() + dxx * scale;
         uint8_t new_y = attacker->position->GetY() + dyy * scale;
-        attacker->eye2->attack_move_pos = PosYX{new_x, new_y}.val;
+        attacker->ai_state->attack_move_pos = PosYX{new_x, new_y}.val;
     } else {
-        attacker->eye2->attack_move_pos = attacker->position->GetYX().val;
+        attacker->ai_state->attack_move_pos = attacker->position->GetYX().val;
     }
 #else
     // Retail: with a zero delta 10.0 / 0 is +inf and the products are NaN, which the
@@ -1392,7 +1392,7 @@ void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
     double scale = 10.0 / max_delta;
     uint8_t new_x = attacker->position->GetX() + dxx * scale;
     uint8_t new_y = attacker->position->GetY() + dyy * scale;
-    attacker->eye2->attack_move_pos = PosYX{new_x, new_y}.val;
+    attacker->ai_state->attack_move_pos = PosYX{new_x, new_y}.val;
 #endif
 }
 
@@ -1402,15 +1402,15 @@ void World::ChaseOrCast(Unit* unit) {
     // imp_distance_bug_fix hook (5AAA8D): state 13 is "cast point spell from
     // the book onto an enemy that is too far" - if the queued spell is not
     // defensive, stop instead of casting
-    if (unit->state == Unit::ORDER_CAST_UNIT) {
-        if (unit->eye2 == nullptr || unit->eye2->spell == nullptr || unit->eye2->spell->is_defensive == 0) {
-            unit->state = Unit::ORDER_HOLD_POSITION;
+    if (unit->order_state == Unit::ORDER_CAST_UNIT) {
+        if (unit->ai_state == nullptr || unit->ai_state->spell == nullptr || unit->ai_state->spell->is_defensive == 0) {
+            unit->order_state = Unit::ORDER_HOLD_POSITION;
         }
     }
 #endif
-    if (unit != unit->eye2->unit5 && this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit5, unit->eye2->max_range) == 0) {
-        this->StepTowardUnit(unit, unit->eye2->unit5);
-        unit->some_state = Unit::EXEC_STEP;
+    if (unit != unit->ai_state->unit5 && this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit5, unit->ai_state->max_range) == 0) {
+        this->StepTowardUnit(unit, unit->ai_state->unit5);
+        unit->exec_state = Unit::EXEC_STEP;
     } else {
         this->StartCastAtUnit(unit);
     }
@@ -1418,34 +1418,34 @@ void World::ChaseOrCast(Unit* unit) {
 
 // 5a9b6b (client: 577cdb) - AI tick for a monster unit?
 void World::MonsterAiTick(Unit* unit) {
-    if (this->skip_presence_grid == 0 && unit->group->group_sub->presence_detected == 0 && unit->eye2->ai_state == 0) {
-        unit->some_state = Unit::EXEC_SPECIAL;
+    if (this->skip_presence_grid == 0 && unit->group->group_sub->presence_detected == 0 && unit->ai_state->ai_state == 0) {
+        unit->exec_state = Unit::EXEC_SPECIAL;
         return;
     }
 
-    if (unit->some_state != Unit::EXEC_PICKUP && unit->some_state != Unit::EXEC_INTERACT_BUILDING) {
-        unit->some_state = Unit::EXEC_IDLE;
+    if (unit->exec_state != Unit::EXEC_PICKUP && unit->exec_state != Unit::EXEC_INTERACT_BUILDING) {
+        unit->exec_state = Unit::EXEC_IDLE;
     }
 
-    if (unit->enchantments != 0 && (unit->enchantments & (1 << spell::stone_curse)) != 0 && unit->eye2->ai_state == 0) {
-        unit->eye2->ai_state = 4;
+    if (unit->enchantments != 0 && (unit->enchantments & (1 << spell::stone_curse)) != 0 && unit->ai_state->ai_state == 0) {
+        unit->ai_state->ai_state = 4;
     }
 
-    if (unit->eye2->ai_state == 0) {
-        if (unit->eye2->teleport_pos.val != 0 && unit->position->IsAtCellCenter()) {
-            this->map_stuff->TeleportUnit(unit, unit->eye2->teleport_pos.x, unit->eye2->teleport_pos.y);
-            unit->eye2->teleport_pos = PosYX{0};
+    if (unit->ai_state->ai_state == 0) {
+        if (unit->ai_state->teleport_pos.val != 0 && unit->position->IsAtCellCenter()) {
+            this->map_stuff->TeleportUnit(unit, unit->ai_state->teleport_pos.x, unit->ai_state->teleport_pos.y);
+            unit->ai_state->teleport_pos = PosYX{0};
         }
 
-        switch (unit->eye2->cast_action) {
+        switch (unit->ai_state->cast_action) {
         case 1:
-            this->DoMoveStepTo(unit, unit->eye2->command_to, 0);
+            this->DoMoveStepTo(unit, unit->ai_state->command_to, 0);
             break;
         case 2:
             this->StartAttack(unit);
             break;
         case 4:
-            this->StepTowardUnit(unit, unit->eye2->unit3);
+            this->StepTowardUnit(unit, unit->ai_state->unit3);
             break;
         case 5:
             this->ChaseOrAttack(unit);
@@ -1478,98 +1478,98 @@ void World::MonsterAiTick(Unit* unit) {
             break;
         }
     } else {
-        switch (unit->eye2->ai_state) {
+        switch (unit->ai_state->ai_state) {
         case 1:
-            unit->some_state = Unit::EXEC_ATTACK;
-            unit->eye2->counter++;
-            if (unit->eye2->counter > 2 && unit->attack_ready != 0) {
-                unit->eye2->ai_state = 0;
-                unit->some_state = Unit::EXEC_IDLE;
+            unit->exec_state = Unit::EXEC_ATTACK;
+            unit->ai_state->counter++;
+            if (unit->ai_state->counter > 2 && unit->attack_ready != 0) {
+                unit->ai_state->ai_state = 0;
+                unit->exec_state = Unit::EXEC_IDLE;
             }
             break;
         case 2:
-            if (unit->eye2->cast_is_area == 0) {
-                unit->some_state = Unit::EXEC_CAST_POS;
+            if (unit->ai_state->cast_is_area == 0) {
+                unit->exec_state = Unit::EXEC_CAST_POS;
             } else {
-                unit->some_state = Unit::EXEC_CAST_UNIT;
+                unit->exec_state = Unit::EXEC_CAST_UNIT;
             }
-            unit->eye2->counter++;
-            if (unit->eye2->counter > 2) {
-                if (unit->eye2->counter == 3) {
-                    if (unit->eye2->cast_is_area == 0) {
+            unit->ai_state->counter++;
+            if (unit->ai_state->counter > 2) {
+                if (unit->ai_state->counter == 3) {
+                    if (unit->ai_state->cast_is_area == 0) {
                         this->scrape_action.action_kind = 3;
                         this->scrape_action.actor_unit = unit;
-                        this->scrape_action.payload = unit->some_spell;
+                        this->scrape_action.payload = unit->casting_spell;
                         this->scrape_action.x = unit->area_cast_x;
                         this->scrape_action.y = unit->area_cast_y;
                     } else {
                         this->scrape_action.action_kind = 2;
                         this->scrape_action.actor_unit = unit;
-                        this->scrape_action.payload = unit->some_spell;
+                        this->scrape_action.payload = unit->casting_spell;
                         this->scrape_action.target = unit->cast_target;
                     }
                     this->action_list.AddTail(this->scrape_action);
                 }
                 if (unit->attack_ready != 0) {
-                    unit->eye2->ai_state = 0;
-                    unit->some_state = Unit::EXEC_IDLE;
+                    unit->ai_state->ai_state = 0;
+                    unit->exec_state = Unit::EXEC_IDLE;
                 }
             }
             break;
         case 3:
             this->map_stuff->UpdateEyeMoveTime(unit);
-            unit->some_state = Unit::EXEC_STEP;
+            unit->exec_state = Unit::EXEC_STEP;
             if (unit->position->IsAtCellCenter()) {
-                unit->eye2->ai_state = 0;
-                unit->some_state = Unit::EXEC_IDLE;
+                unit->ai_state->ai_state = 0;
+                unit->exec_state = Unit::EXEC_IDLE;
             }
             break;
         case 4:
-            unit->some_state = Unit::EXEC_SPECIAL;
+            unit->exec_state = Unit::EXEC_SPECIAL;
             if ((unit->enchantments & (1 << spell::stone_curse)) == 0) {
-                unit->eye2->ai_state = 0;
+                unit->ai_state->ai_state = 0;
             }
             break;
         case 0xff:
-            unit->some_state = Unit::EXEC_SPECIAL;
+            unit->exec_state = Unit::EXEC_SPECIAL;
             break;
         default:
-            unit->eye2->ai_state = 0;
-            unit->some_state = Unit::EXEC_SPECIAL;
+            unit->ai_state->ai_state = 0;
+            unit->exec_state = Unit::EXEC_SPECIAL;
             break;
         }
     }
 
     if (unit->eye->order_arrived != 0) {
         unit->eye->order_arrived = 0;
-        if (unit->state == Unit::ORDER_MOVE) {
+        if (unit->order_state == Unit::ORDER_MOVE) {
             this->PrepareUnitOrder(unit);
             this->ResetUnitToHold(unit);
-        } else if (unit->state == Unit::ORDER_PATROL_STEP) {
-            unit->eye2->patrol_reanchor = 1;
-            unit->eye2->cast_action = 0;
-            uint8_t x2 = unit->eye2->position2.x;
-            uint8_t y2 = unit->eye2->position2.y;
+        } else if (unit->order_state == Unit::ORDER_PATROL_STEP) {
+            unit->ai_state->patrol_reanchor = 1;
+            unit->ai_state->cast_action = 0;
+            uint8_t x2 = unit->ai_state->position2.x;
+            uint8_t y2 = unit->ai_state->position2.y;
             uint8_t x1 = unit->position->GetX();
             uint8_t y1 = unit->position->GetY();
             if (this->map_stuff->ChebyshevDistanceXY(x1, y1, x2, y2) < 3) {
-                CList<uint16_t>* positions = unit->eye2->positions_list;
+                CList<uint16_t>* positions = unit->ai_state->positions_list;
                 if (positions != nullptr) {
-                    POSITION pos = positions->Find(unit->eye2->position2);
+                    POSITION pos = positions->Find(unit->ai_state->position2);
                     if (pos != nullptr) {
-                        unit->eye2->position2 = positions->GetNext(pos);
+                        unit->ai_state->position2 = positions->GetNext(pos);
                         if (pos != nullptr) {
-                            unit->eye2->position2 = positions->GetAt(pos);
+                            unit->ai_state->position2 = positions->GetAt(pos);
                         }
                     } else {
-                        unit->eye2->position2 = positions->GetHead();
+                        unit->ai_state->position2 = positions->GetHead();
                     }
                 }
             }
-        } else if (unit->state == Unit::ORDER_SCRIPT_PATROL) {
-            unit->eye2->ai_state = 0xFF;
+        } else if (unit->order_state == Unit::ORDER_SCRIPT_PATROL) {
+            unit->ai_state->ai_state = 0xFF;
         } else {
-            unit->eye2->cast_action = 0;
+            unit->ai_state->cast_action = 0;
             this->AcquireNearestTarget(unit);
         }
     }
@@ -1627,14 +1627,14 @@ void World::AcquireNearestTarget(Unit* unit) {
     }
 
     if (best_target != nullptr) {
-        unit->eye2->unit = best_target;
-        unit->eye2->cast_action = 6;
+        unit->ai_state->unit = best_target;
+        unit->ai_state->cast_action = 6;
         this->TickRangedApproach(unit);
     } else {
         if (!unit->pOwner->is_ai) {
-            unit->eye2->cast_action = 0;
+            unit->ai_state->cast_action = 0;
         } else {
-            unit->eye2->cast_action = 0xb;
+            unit->ai_state->cast_action = 0xb;
             this->DoIdleFidget(unit);
         }
     }
@@ -1644,23 +1644,23 @@ void World::AcquireNearestTarget(Unit* unit) {
 // Returns 1 if a cast action was set up, 0 otherwise.
 // 5a6ed9 (client: 575049) - target-pursuit check.
 int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
-    if (caster->eye2->spell_id == 0) {
+    if (caster->ai_state->spell_id == 0) {
         return 0;
     }
 
-    Spell* spell = this->GetCastableSpell(caster, caster->eye2->spell_id, 0);
+    Spell* spell = this->GetCastableSpell(caster, caster->ai_state->spell_id, 0);
     if (spell == nullptr) {
         return 0;
     }
 
-    switch (caster->eye2->spell_id) {
+    switch (caster->ai_state->spell_id) {
     case spell::fire_arrow:
     case spell::ice_missile:
     case spell::lightning:
     case spell::prismatic_spray:
     case spell::stone_missile:
     case spell::drain_life:
-        caster->eye2->action_done = 1;
+        caster->ai_state->action_done = 1;
         this->BeginAutobuffCast(caster, target, spell);
         return 1;
 
@@ -1672,8 +1672,8 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
         this->nearby_list.unit_list.AddTail(target);
         this->SplitTargetLists(caster, &this->nearby_list);
 
-        bool adjust_pos = (caster->eye2->spell_id == spell::fire_ball) || (caster->eye2->spell_id == spell::wall_of_fire);
-        uint8_t range = (caster->eye2->spell_id == spell::fire_ball) ? 1 : 2;
+        bool adjust_pos = (caster->ai_state->spell_id == spell::fire_ball) || (caster->ai_state->spell_id == spell::wall_of_fire);
+        uint8_t range = (caster->ai_state->spell_id == spell::fire_ball) ? 1 : 2;
 
         int32_t best_score = -1000;
         POSITION it = this->targets.unit_list.GetHeadPosition();
@@ -1736,14 +1736,14 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
         if (best_score < 1) {
             return 0;
         }
-        caster->eye2->action_done = 1;
+        caster->ai_state->action_done = 1;
         this->BeginAutobuffCast(caster, target, spell);
         return 1;
     }
 
     case spell::stone_curse:
     case spell::curse: {
-        uint32_t mask = 1 << caster->eye2->spell_id;
+        uint32_t mask = 1 << caster->ai_state->spell_id;
         if ((target->enchantments & mask) == 0) {
             this->BuildAllyList(caster->group);
             this->SplitTargetLists(caster, &this->nearby_list);
@@ -1751,14 +1751,14 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
             while (it != nullptr) {
                 Unit* other = this->targets.unit_list.GetNext(it);
                 if ((other->enchantments & mask) == 0) {
-                    caster->eye2->action_done = 1;
+                    caster->ai_state->action_done = 1;
                     this->BeginAutobuffCast(caster, target, spell);
                     return 1;
                 }
             }
             return 0;
         }
-        caster->eye2->action_done = 1;
+        caster->ai_state->action_done = 1;
         this->BeginAutobuffCast(caster, target, spell);
         return 1;
     }
@@ -1786,10 +1786,10 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
             }
         }
         if (best_ratio >= 1.0) {
-            caster->eye2->cast_action = 0;
+            caster->ai_state->cast_action = 0;
             return 1;
         }
-        caster->eye2->action_done = 1;
+        caster->ai_state->action_done = 1;
         this->BeginAutobuffCast(caster, best_unit, spell);
         return 1;
     }
@@ -1800,7 +1800,7 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
 
     case spell::shield:
         if ((caster->enchantments & (1 << spell::shield)) == 0) {
-            caster->eye2->action_done = 1;
+            caster->ai_state->action_done = 1;
             this->BeginAutobuffCast(caster, caster, spell);
             return 1;
         }
@@ -1843,12 +1843,12 @@ int32_t World::ShouldAutobuff(Unit* caster, Unit* target) {
 // 5a7b44 (client: 575cb4) - Autobuff handler: pick and cast buff spells on self or allies.
 void World::DoAutobuff(Unit* unit) {
     if (unit->mp < 5) {
-        unit->eye2->cast_action = 0;
+        unit->ai_state->cast_action = 0;
         return;
     }
 
     if (unit->pOwner->settings->autobuff_mask.tier_low == 0) {
-        unit->eye2->cast_action = 0;
+        unit->ai_state->cast_action = 0;
         return;
     }
 
@@ -1856,7 +1856,7 @@ void World::DoAutobuff(Unit* unit) {
     if (unit->hp != unit->hp_max) {
         Spell* spell = this->GetAutobuffSpell(unit, spell::heal);
         if (spell != nullptr) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginAutobuffCast(unit, unit, spell);
             return;
         }
@@ -1866,7 +1866,7 @@ void World::DoAutobuff(Unit* unit) {
     if ((unit->enchantments & (1 << spell::shield)) == 0) {
         Spell* spell = this->GetAutobuffSpell(unit, spell::shield);
         if (spell != nullptr) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginAutobuffCast(unit, unit, spell);
             return;
         }
@@ -1898,7 +1898,7 @@ void World::DoAutobuff(Unit* unit) {
         }
 
         if (best_ratio < 1.0) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginAutobuffCast(unit, best_unit, spell);
             return;
         }
@@ -1906,12 +1906,12 @@ void World::DoAutobuff(Unit* unit) {
 
     // Check autobuff_mask bit for medium-level buffs.
     if (unit->pOwner->settings->autobuff_mask.tier_medium == 0) {
-        unit->eye2->cast_action = 0;
+        unit->ai_state->cast_action = 0;
         return;
     }
 
     if (unit->mp < 10) {
-        unit->eye2->cast_action = 0;
+        unit->ai_state->cast_action = 0;
         return;
     }
 
@@ -1924,14 +1924,14 @@ void World::DoAutobuff(Unit* unit) {
                 continue;
             }
 
-            int32_t autobuff_backoff = abs((int32_t)other->eye2->autobuff_tick - g_Server->tick);
+            int32_t autobuff_backoff = abs((int32_t)other->ai_state->autobuff_tick - g_Server->tick);
 
             // Bless: requires fighter, no matching enchantment.
             spell = this->GetAutobuffSpell(unit, spell::bless);
             if (spell != nullptr && (other->unit_attrs & Unit::ATTR_MAGE) == 0 && (other->enchantments & (1 << spell::bless)) == 0) {
-                if (other->eye2->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
                     if (this->IsSpellInRange(unit, other, spell) != 0) {
-                        unit->eye2->action_done = 1;
+                        unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
                     }
@@ -1941,9 +1941,9 @@ void World::DoAutobuff(Unit* unit) {
             // Haste: no matching enchantment.
             spell = this->GetAutobuffSpell(unit, spell::haste);
             if (spell != nullptr && (other->enchantments & (1 << spell::haste)) == 0) {
-                if (other->eye2->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
                     if (this->IsSpellInRange(unit, other, spell) != 0) {
-                        unit->eye2->action_done = 1;
+                        unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
                     }
@@ -1954,12 +1954,12 @@ void World::DoAutobuff(Unit* unit) {
 
     // Check autobuff_mask bit for high-level buffs.
     if (unit->pOwner->settings->autobuff_mask.tier_high == 0) {
-        unit->eye2->cast_action = 0;
+        unit->ai_state->cast_action = 0;
         return;
     }
 
     if (unit->mp < 40) {
-        unit->eye2->cast_action = 0;
+        unit->ai_state->cast_action = 0;
         return;
     }
 
@@ -1972,14 +1972,14 @@ void World::DoAutobuff(Unit* unit) {
                 continue;
             }
 
-            int32_t autobuff_backoff = abs((int32_t)other->eye2->autobuff_tick - g_Server->tick);
+            int32_t autobuff_backoff = abs((int32_t)other->ai_state->autobuff_tick - g_Server->tick);
 
             // Protection from air: no matching enchantment.
             spell = this->GetAutobuffSpell(unit, spell::protection_from_air);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_air)) == 0) {
-                    if (other->eye2->autobuff_spell_id != 20 || autobuff_backoff > 20) {
-                        unit->eye2->action_done = 1;
+                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                        unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
                     }
@@ -1990,8 +1990,8 @@ void World::DoAutobuff(Unit* unit) {
             spell = this->GetAutobuffSpell(unit, spell::protection_from_earth);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_earth)) == 0) {
-                    if (other->eye2->autobuff_spell_id != 20 || autobuff_backoff > 20) {
-                        unit->eye2->action_done = 1;
+                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                        unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
                     }
@@ -2002,8 +2002,8 @@ void World::DoAutobuff(Unit* unit) {
             spell = this->GetAutobuffSpell(unit, spell::protection_from_fire);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_fire)) == 0) {
-                    if (other->eye2->autobuff_spell_id != 20 || autobuff_backoff > 20) {
-                        unit->eye2->action_done = 1;
+                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                        unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
                     }
@@ -2014,8 +2014,8 @@ void World::DoAutobuff(Unit* unit) {
             spell = this->GetAutobuffSpell(unit, spell::protection_from_water);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_water)) == 0) {
-                    if (other->eye2->autobuff_spell_id != 20 || autobuff_backoff > 20) {
-                        unit->eye2->action_done = 1;
+                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                        unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
                     }
@@ -2027,8 +2027,8 @@ void World::DoAutobuff(Unit* unit) {
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::invisibility)) == 0 && unit != other) {
                     if ((this->diplomacy.diplomacy[unit->pOwner->player_id][other->pOwner->player_id] & (DIPLO_WAR | DIPLO_ALLIANCE)) != 0) {
-                        if (other->eye2->autobuff_spell_id != 20 || autobuff_backoff > 20) {
-                            unit->eye2->action_done = 1;
+                        if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                            unit->ai_state->action_done = 1;
                             this->BeginAutobuffCast(unit, other, spell);
                             return;
                         }
@@ -2041,12 +2041,12 @@ void World::DoAutobuff(Unit* unit) {
     // Self-invisibility --- last.
     spell = this->GetAutobuffSpell(unit, spell::invisibility);
     if (spell != nullptr && (unit->enchantments & (1 << spell::invisibility)) == 0) {
-        unit->eye2->action_done = 1;
+        unit->ai_state->action_done = 1;
         this->BeginAutobuffCast(unit, unit, spell);
         return;
     }
 
-    unit->eye2->cast_action = 0;
+    unit->ai_state->cast_action = 0;
 }
 
 // Run trigger action.
@@ -2551,11 +2551,11 @@ void World::ScriptOP_0x27(TriggerAction* action) {
 // 5a6adb (client: 574c4b) - Get effective max cast range for unit.
 uint8_t World::UnitMaxRange(Unit* unit) {
 #ifdef A2SERVER_PATCH
-    if (unit->eye2->spell_id != 0 && unit->spell_book != nullptr) {
+    if (unit->ai_state->spell_id != 0 && unit->spell_book != nullptr) {
 #else
-    if (unit->eye2->spell_id != 0) {
+    if (unit->ai_state->spell_id != 0) {
 #endif
-        Spell* spell = unit->spell_book->GetSpell(unit->eye2->spell_id);
+        Spell* spell = unit->spell_book->GetSpell(unit->ai_state->spell_id);
         if (spell && spell->mana_cost <= unit->mp) {
             return spell->max_range;
         }
@@ -2572,11 +2572,11 @@ void World::BuildTargetLists(Unit* unit) {
     uint16_t yx = unit->position->CompatGetYX();
     visibility->RefreshUnitVisibility(unit, yx);
 
-    if (unit->pOwner->is_ai && unit->eye2->position3 != 0) {
-        scratch[unit->eye2->position3] += 1;
-        unit->eye2->counter2++;
-        if (unit->eye2->counter2 > 20) {
-            unit->eye2->position3 = 0;
+    if (unit->pOwner->is_ai && unit->ai_state->position3 != 0) {
+        scratch[unit->ai_state->position3] += 1;
+        unit->ai_state->counter2++;
+        if (unit->ai_state->counter2 > 20) {
+            unit->ai_state->position3 = 0;
         }
     }
 
@@ -2698,8 +2698,8 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
     }
 
     for (int32_t i = 0; i < 3; i++) {
-        if (unit->eye2->known_spells[i] != 0 && RandInt() < (int32_t)unit->eye2->known_spell_probabilities[i]) {
-            chosen_spell = unit->eye2->known_spells[i];
+        if (unit->ai_state->known_spells[i] != 0 && RandInt() < (int32_t)unit->ai_state->known_spell_probabilities[i]) {
+            chosen_spell = unit->ai_state->known_spells[i];
         }
     }
 
@@ -2734,28 +2734,28 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
         this->SetIdleOrRetreat(unit, 0);
     } else if (!unit->pOwner->is_ai) {
         if (!unit->IsMage() || this->ShouldPursueTarget(unit, chosen_target) == 0) {
-            unit->eye2->cast_action = 5;
-            unit->eye2->unit = chosen_target;
+            unit->ai_state->cast_action = 5;
+            unit->ai_state->unit = chosen_target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-            unit->eye2->max_range = unit->max_range;
-            if (unit->IsMage() && unit->eye2->max_range < 2 && unit->eye2->spell_id != spell::heal) {
+            unit->ai_state->max_range = unit->max_range;
+            if (unit->IsMage() && unit->ai_state->max_range < 2 && unit->ai_state->spell_id != spell::heal) {
                 this->DoAutobuff(unit);
             }
 #else
-            unit->eye2->max_range = this->UnitMaxRange(unit);
-            if (unit->IsMage() && unit->eye2->max_range < 2) {
+            unit->ai_state->max_range = this->UnitMaxRange(unit);
+            if (unit->IsMage() && unit->ai_state->max_range < 2) {
                 this->DoAutobuff(unit);
             }
 #endif
         }
     } else {
         if (!unit->IsMage() || this->PickAttackSpell(unit, chosen_target) == 0) {
-            unit->eye2->cast_action = 5;
-            unit->eye2->unit = chosen_target;
+            unit->ai_state->cast_action = 5;
+            unit->ai_state->unit = chosen_target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-            unit->eye2->max_range = unit->max_range;
+            unit->ai_state->max_range = unit->max_range;
 #else
-            unit->eye2->max_range = this->UnitMaxRange(unit);
+            unit->ai_state->max_range = this->UnitMaxRange(unit);
 #endif
         }
     }
@@ -2786,7 +2786,7 @@ int32_t World::PickAttackSpell(Unit* unit, Unit* target) {
         return 0;
     }
 
-    unit->eye2->action_done = 1;
+    unit->ai_state->action_done = 1;
     this->BeginAutobuffCast(unit, target, chosen);
     return 1;
 }
@@ -2804,7 +2804,7 @@ void World::SetIdleOrRetreat(Unit* unit, int retreat) {
 // 5a6e59 (client: 574fc9) - retreat helper.
 void World::DoRetreat(Unit* unit) {
     if (unit->pOwner->is_ai) {
-        unit->eye2->cast_action = 0x0B;
+        unit->ai_state->cast_action = 0x0B;
         if (unit->IsMage()) {
             this->CastSelfHealOrBuff(unit);
         }
@@ -2819,12 +2819,12 @@ void World::PursueTarget(Unit* unit, Unit* target) {
         return;
     }
 
-    unit->eye2->cast_action = 6;
-    unit->eye2->unit = target;
+    unit->ai_state->cast_action = 6;
+    unit->ai_state->unit = target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-    unit->eye2->max_range = unit->max_range;
+    unit->ai_state->max_range = unit->max_range;
 #else
-    unit->eye2->max_range = this->UnitMaxRange(unit);
+    unit->ai_state->max_range = this->UnitMaxRange(unit);
 #endif
 }
 
@@ -2866,11 +2866,11 @@ int32_t World::IsSpellInRange(Unit* unit, Unit* other, Spell* spell) {
 // 5a92af (client: 57741f)
 void World::OrderCastAtUnit(Unit* unit, Unit* target, Spell* spell) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_CAST_UNIT;
-    unit->eye2->unit5 = target;
-    unit->eye2->spell = spell;
-    unit->eye2->max_range = spell->max_range;
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_CAST_UNIT;
+    unit->ai_state->unit5 = target;
+    unit->ai_state->spell = spell;
+    unit->ai_state->max_range = spell->max_range;
+    unit->ai_state->cast_action = 0;
 }
 
 // 5a9832 (client: 5779a2)
@@ -2886,24 +2886,24 @@ void World::PrepareUnitOrder(Unit* unit) {
             }
         }
     }
-    unit->eye2->max_range = this->UnitMaxRange(unit);
-    unit->eye2->action_done = 0;
+    unit->ai_state->max_range = this->UnitMaxRange(unit);
+    unit->ai_state->action_done = 0;
     unit->eye->target_unit = 0;
-    unit->some_state = Unit::EXEC_IDLE;
+    unit->exec_state = Unit::EXEC_IDLE;
 }
 
 // 5a9ac4 (client: 577c34)
 void World::BeginUnitOrder(Unit* unit) {
     this->PrepareUnitOrder(unit);
-    unit->eye2->has_command = 0;
+    unit->ai_state->has_command = 0;
 }
 
 // 5a93f4 (client: 577564)
 void World::OrderHoldPosition(Unit* unit) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_HOLD_POSITION;
-    unit->eye2->position1 = unit->position->GetYX();
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_HOLD_POSITION;
+    unit->ai_state->position1 = unit->position->GetYX();
+    unit->ai_state->cast_action = 0;
 }
 
 // 5a9a6a (client: 577bda) - World callback: register newly summoned/placed unit
@@ -2917,28 +2917,28 @@ void World::ResetUnitToHold(Unit* unit) {
 void World::ResetUnitToIdle(Unit* unit) {
     this->PrepareUnitOrder(unit);
     this->ResetUnitToHold(unit);
-    unit->eye2->has_command = 1;
+    unit->ai_state->has_command = 1;
 }
 
 // Toggle a unit between state 2 and a full idle reset.
 // 5aa8ed (client: 578a5d)
 void World::FinishSwarmArrival(Unit* unit) {
-    if (unit->some_state == Unit::EXEC_PICKUP) {
+    if (unit->exec_state == Unit::EXEC_PICKUP) {
         this->ResetUnitToIdle(unit);
     } else {
-        unit->some_state = Unit::EXEC_PICKUP;
+        unit->exec_state = Unit::EXEC_PICKUP;
     }
 }
 
 // Set unit to pursue `target`; if not centered in a cell, mark it for movement.
 // 5aa91b (client: 578a8b)
 void World::StepTowardUnit(Unit* unit, Unit* target) {
-    this->map_stuff->MoveStepTowardUnit(unit, target, unit->eye2->max_range);
+    this->map_stuff->MoveStepTowardUnit(unit, target, unit->ai_state->max_range);
     if (!unit->position->IsAtCellCenter()) {
-        unit->eye2->ai_state = 3;
-        unit->eye2->counter = 0;
+        unit->ai_state->ai_state = 3;
+        unit->ai_state->counter = 0;
     }
-    unit->some_state = Unit::EXEC_STEP;
+    unit->exec_state = Unit::EXEC_STEP;
 }
 
 // Turn unit to face `facing`; if the facing changed, mark state as 1.
@@ -2947,7 +2947,7 @@ void World::TurnToFacing(Unit* unit, uint8_t facing) {
     uint8_t old_facing = unit->eye->facing;
     this->map_stuff->SetFacing(unit, facing);
     if (unit->eye->facing != old_facing) {
-        unit->some_state = Unit::EXEC_STEP;
+        unit->exec_state = Unit::EXEC_STEP;
     }
 }
 
@@ -2956,7 +2956,7 @@ void World::ClearGroupOrders(Group* grp) {
     for (POSITION it = grp->unit_list.GetHeadPosition(); it != nullptr;) {
         Unit* unit = grp->unit_list.GetNext(it);
         this->BeginUnitOrder(unit);
-        unit->eye2->gap_0x38 = 0;
+        unit->ai_state->gap_0x38 = 0;
     }
     grp->group_sub->order = GroupOrderState::ORDER_DEFAULT;
 }
@@ -3014,9 +3014,9 @@ void World::GroupMoveCommand(Group* group, uint8_t x, uint8_t y) {
         if (!use_relative) {
             this->OrderMoveTo(unit, x, y);
         } else {
-            unit->eye2->x = unit->position->GetX() - origin_x;
-            unit->eye2->y = unit->position->GetY() - origin_y;
-            this->OrderMoveTo(unit, x + unit->eye2->x, y + unit->eye2->y);
+            unit->ai_state->x = unit->position->GetX() - origin_x;
+            unit->ai_state->y = unit->position->GetY() - origin_y;
+            this->OrderMoveTo(unit, x + unit->ai_state->x, y + unit->ai_state->y);
             if (unit->speed < min_speed) {
                 min_speed = unit->speed;
             }
@@ -3049,10 +3049,10 @@ void World::Destroy() {
 
 // 5aa78c (client: 5788fc)
 void World::StartAttack(Unit* unit) {
-    unit->eye2->ai_state = 1;
-    unit->eye2->counter = 0;
-    unit->some_state = Unit::EXEC_ATTACK;
-    unit->cast_target = unit->eye2->unit;
+    unit->ai_state->ai_state = 1;
+    unit->ai_state->counter = 0;
+    unit->exec_state = Unit::EXEC_ATTACK;
+    unit->cast_target = unit->ai_state->unit;
 }
 
 // Refresh group_sub position/range fields from ComputeGroupAvgPos results.
@@ -3114,29 +3114,29 @@ void World::OrderEngageTarget(Unit* unit, Unit* target) {
         this->ResetUnitToHold(unit);
     } else {
         this->BeginUnitOrder(unit);
-        unit->state = Unit::ORDER_ATTACK_UNIT;
-        unit->eye2->unit = target;
-        unit->eye2->max_range = this->UnitMaxRange(unit);
-        unit->eye2->cast_action = 0;
+        unit->order_state = Unit::ORDER_ATTACK_UNIT;
+        unit->ai_state->unit = target;
+        unit->ai_state->max_range = this->UnitMaxRange(unit);
+        unit->ai_state->cast_action = 0;
     }
 }
 
 // 5a930f (client: 57747f) - group area-cast setup. - order `unit` to area-cast `spell` at (x, y).
 void World::OrderAreaCast(Unit* unit, uint8_t x, uint8_t y, Spell* spell) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_CAST_POS;
-    unit->eye2->cast_pos = PosYX(x, y).val;
-    unit->eye2->spell = spell;
-    unit->eye2->max_range = spell->max_range;
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_CAST_POS;
+    unit->ai_state->cast_pos = PosYX(x, y).val;
+    unit->ai_state->spell = spell;
+    unit->ai_state->max_range = spell->max_range;
+    unit->ai_state->cast_action = 0;
 }
 
 // 5a943b (client: 5775ab) - helper for GroupStopCommand. - helper used by GroupStopCommand: set unit to retreat/evade state.
 void World::OrderStandGround(Unit* unit) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_STAND_GROUND;
-    unit->eye2->position1 = unit->position->CompatGetYX();
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_STAND_GROUND;
+    unit->ai_state->position1 = unit->position->CompatGetYX();
+    unit->ai_state->cast_action = 0;
 }
 
 // 5a9482 (client: 5775f2) - order `unit` to follow/guard `target` (state 8).
@@ -3145,10 +3145,10 @@ void World::OrderAttackTarget(Unit* unit, Unit* target, uint8_t range) {
     if (unit == target) {
         this->ResetUnitToHold(unit);
     } else {
-        unit->state = Unit::ORDER_DEFEND_TARGET;
-        unit->eye2->unit2 = target;
-        unit->eye2->cast_action = 0;
-        unit->eye2->range = (range != 0) ? range : 3;
+        unit->order_state = Unit::ORDER_DEFEND_TARGET;
+        unit->ai_state->unit2 = target;
+        unit->ai_state->cast_action = 0;
+        unit->ai_state->range = (range != 0) ? range : 3;
     }
 }
 
@@ -3158,68 +3158,68 @@ void World::OrderFollowTarget(Unit* unit, Unit* target, uint8_t range) {
     if (unit == target) {
         this->ResetUnitToHold(unit);
     } else {
-        unit->state = Unit::ORDER_FOLLOW;
-        unit->eye2->unit2 = target;
-        unit->eye2->cast_action = 0;
-        unit->eye2->range = (range != 0) ? range : 3;
+        unit->order_state = Unit::ORDER_FOLLOW;
+        unit->ai_state->unit2 = target;
+        unit->ai_state->cast_action = 0;
+        unit->ai_state->range = (range != 0) ? range : 3;
     }
 }
 
 // 5a9580 (client: 5776f0) - order `unit` to move to (x, y) using path-list.
 void World::OrderPatrolTo(Unit* unit, uint8_t x, uint8_t y) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_PATROL_STEP;
-    unit->eye2->position1 = unit->position->CompatGetYX();
-    unit->eye2->positions_list->RemoveAll();
-    unit->eye2->positions_list->AddHead(unit->position->CompatGetYX());
-    unit->eye2->positions_list->AddTail(PosYX(x, y).val);
-    unit->eye2->position2 = unit->eye2->positions_list->GetTail();
-    unit->eye2->patrol_reanchor = 0;
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_PATROL_STEP;
+    unit->ai_state->position1 = unit->position->CompatGetYX();
+    unit->ai_state->positions_list->RemoveAll();
+    unit->ai_state->positions_list->AddHead(unit->position->CompatGetYX());
+    unit->ai_state->positions_list->AddTail(PosYX(x, y).val);
+    unit->ai_state->position2 = unit->ai_state->positions_list->GetTail();
+    unit->ai_state->patrol_reanchor = 0;
+    unit->ai_state->cast_action = 0;
     this->map_stuff->visibility.ScanUnitVisibility(unit, unit->position->CompatGetYX());
 }
 
 // 5a9918 (client: 577a88) - helper for GroupGoHomeCommand. - helper used by GroupGoHomeCommand: set unit to idle/wander state 0x16.
 void World::OrderTeleportHome(Unit* unit) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_RETURN_HOME;
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_RETURN_HOME;
+    unit->ai_state->cast_action = 0;
 }
 
 // 5aa426 (client: 578596) - turn unit to face `facing`; if already facing, clear cast action.
 void World::DoTurnTo(Unit* unit, uint8_t facing) {
     if (unit->eye->facing != facing) {
         this->map_stuff->SetFacing(unit, facing);
-        unit->some_state = Unit::EXEC_STEP;
+        unit->exec_state = Unit::EXEC_STEP;
     } else {
-        unit->eye2->cast_action = 0;
-        unit->some_state = Unit::EXEC_IDLE;
+        unit->ai_state->cast_action = 0;
+        unit->exec_state = Unit::EXEC_IDLE;
     }
 }
 
 // 5aa7cf (client: 57893f) - commit a targeted spell cast from eye2 setup.
 void World::StartCastAtUnit(Unit* unit) {
-    unit->eye2->ai_state = 2;
-    unit->eye2->counter = 0;
-    unit->some_state = Unit::EXEC_CAST_UNIT;
-    unit->cast_target = unit->eye2->unit5;
-    unit->some_spell = unit->eye2->spell;
-    unit->eye2->cast_is_area = 1;
-    if (unit->eye2->action_done == 0) {
+    unit->ai_state->ai_state = 2;
+    unit->ai_state->counter = 0;
+    unit->exec_state = Unit::EXEC_CAST_UNIT;
+    unit->cast_target = unit->ai_state->unit5;
+    unit->casting_spell = unit->ai_state->spell;
+    unit->ai_state->cast_is_area = 1;
+    if (unit->ai_state->action_done == 0) {
         this->ResetUnitToIdle(unit);
     }
 }
 
 // 5aa84f (client: 5789bf) - commit an area spell cast from eye2 setup.
 void World::StartAreaCast(Unit* unit) {
-    unit->eye2->ai_state = 2;
-    unit->eye2->counter = 0;
-    unit->some_state = Unit::EXEC_CAST_POS;
-    unit->area_cast_x = PosYX(unit->eye2->cast_pos).x;
-    unit->area_cast_y = PosYX(unit->eye2->cast_pos).y;
-    unit->some_spell = unit->eye2->spell;
-    unit->eye2->cast_is_area = 0;
-    if (unit->eye2->action_done == 0) {
+    unit->ai_state->ai_state = 2;
+    unit->ai_state->counter = 0;
+    unit->exec_state = Unit::EXEC_CAST_POS;
+    unit->area_cast_x = PosYX(unit->ai_state->cast_pos).x;
+    unit->area_cast_y = PosYX(unit->ai_state->cast_pos).y;
+    unit->casting_spell = unit->ai_state->spell;
+    unit->ai_state->cast_is_area = 0;
+    if (unit->ai_state->action_done == 0) {
         this->ResetUnitToIdle(unit);
     }
 }
@@ -3228,24 +3228,24 @@ void World::StartAreaCast(Unit* unit) {
 // 5a90f4 (client: 577264)
 void World::OrderEnterBuilding(Unit* unit, Building* building) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_ENTER_BUILDING;
-    unit->eye2->enter_building = building;
-    unit->eye2->max_range = 1;
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_ENTER_BUILDING;
+    unit->ai_state->enter_building = building;
+    unit->ai_state->max_range = 1;
+    unit->ai_state->cast_action = 0;
 
     PosYX command_to = building->position->CompatGetYX();
-    unit->eye2->command_to = command_to.val;
+    unit->ai_state->command_to = command_to.val;
 
     switch (building->width) {
     case 1: case 2:
         break;
     case 3: case 4:
-        unit->eye2->max_range = 2;
-        unit->eye2->command_to = PosYX(command_to.x + 1, command_to.y + 1).val;
+        unit->ai_state->max_range = 2;
+        unit->ai_state->command_to = PosYX(command_to.x + 1, command_to.y + 1).val;
         break;
     default:
-        unit->eye2->max_range = 3;
-        unit->eye2->command_to = PosYX(command_to.x + 2, command_to.y + 2).val;
+        unit->ai_state->max_range = 3;
+        unit->ai_state->command_to = PosYX(command_to.x + 2, command_to.y + 2).val;
     }
 }
 
@@ -3331,10 +3331,10 @@ void World::OrderMoveTo(Unit* unit, uint8_t x, uint8_t y) {
         y = this->map_stuff->map_max_y;
     }
 
-    unit->state = Unit::ORDER_MOVE;
-    unit->eye2->command_to = PosYX(x, y).val;
+    unit->order_state = Unit::ORDER_MOVE;
+    unit->ai_state->command_to = PosYX(x, y).val;
     unit->eye->target_reached = 0;
-    unit->eye2->cast_action = 1;
+    unit->ai_state->cast_action = 1;
 }
 
 // 5aa375 (client: 5784e5) - set a unit to move/cast toward `yx`.
@@ -3348,42 +3348,42 @@ void World::DoMoveStepTo(Unit* unit, PosYX yx, uint8_t max_range) {
     this->map_stuff->MoveStepTowardPos(unit, yx, max_range);
 
     if (unit->position->IsAtCellCenter() == 0) {
-        unit->eye2->ai_state = 3;
-        unit->eye2->counter = 0;
+        unit->ai_state->ai_state = 3;
+        unit->ai_state->counter = 0;
     }
 
-    unit->some_state = Unit::EXEC_STEP;
+    unit->exec_state = Unit::EXEC_STEP;
 }
 
 // 5aa485 (client: 5785f5) - pick a new random wander facing for a monster unit.
 void World::DoIdleFidget(Unit* unit) {
     if (unit->eye->facing == unit->eye->target_facing) {
-        if (unit->eye2->engaged == 0 && RandInt() >= 205) {
-            unit->some_state = Unit::EXEC_IDLE;
+        if (unit->ai_state->engaged == 0 && RandInt() >= 205) {
+            unit->exec_state = Unit::EXEC_IDLE;
             return;
         }
 
         uint8_t new_facing = unit->eye->facing + 33 + this->RandomScaled(190);
         unit->eye->target_facing = new_facing;
-        unit->eye2->engaged = 0;
+        unit->ai_state->engaged = 0;
     }
 
     this->map_stuff->SetFacing(unit, unit->eye->target_facing);
-    unit->some_state = Unit::EXEC_STEP;
+    unit->exec_state = Unit::EXEC_STEP;
 }
 
 // 5aab85 (client: 578cf5) - resume moving toward the unit's current command target.
 void World::ApproachBuilding(Unit* unit_same, Unit* unit) {
-    int result = this->map_stuff->FacesPosInRange(unit, unit->eye2->command_to, unit->eye2->max_range);
+    int result = this->map_stuff->FacesPosInRange(unit, unit->ai_state->command_to, unit->ai_state->max_range);
     if (result != 0) {
-        if (unit->some_state == Unit::EXEC_INTERACT_BUILDING) {
+        if (unit->exec_state == Unit::EXEC_INTERACT_BUILDING) {
             this->ResetUnitToIdle(unit);
         } else {
-            unit->some_state = Unit::EXEC_INTERACT_BUILDING;
+            unit->exec_state = Unit::EXEC_INTERACT_BUILDING;
         }
     } else {
-        this->DoMoveStepTo(unit, unit->eye2->command_to, unit->eye2->max_range);
-        unit->some_state = Unit::EXEC_STEP;
+        this->DoMoveStepTo(unit, unit->ai_state->command_to, unit->ai_state->max_range);
+        unit->exec_state = Unit::EXEC_STEP;
     }
 }
 
@@ -3392,30 +3392,30 @@ void World::TickRangedApproach(Unit* unit) {
     if (unit->IsMage()) {
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         uint8_t max_range = unit->max_range;
-        if (max_range < 2 && !unit->pOwner->is_ai && unit->eye2->spell_id != spell::heal) {
-            unit->eye2->cast_action = 0;
+        if (max_range < 2 && !unit->pOwner->is_ai && unit->ai_state->spell_id != spell::heal) {
+            unit->ai_state->cast_action = 0;
             return;
         }
 #else
         uint8_t max_range = this->UnitMaxRange(unit);
         if (max_range < 2 && !unit->pOwner->is_ai) {
-            unit->eye2->cast_action = 0;
+            unit->ai_state->cast_action = 0;
             return;
         }
 #endif
     }
 
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-    if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, unit->max_range)) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, unit->max_range)) {
 #else
-    if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, this->UnitMaxRange(unit))) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, this->UnitMaxRange(unit))) {
 #endif
         this->StartAttack(unit);
-        unit->some_state = Unit::EXEC_ATTACK;
+        unit->exec_state = Unit::EXEC_ATTACK;
     } else {
-        uint8_t facing = this->map_stuff->GetFacingTo(unit, unit->eye2->unit);
+        uint8_t facing = this->map_stuff->GetFacingTo(unit, unit->ai_state->unit);
         this->TurnToFacing(unit, facing);
-        unit->some_state = Unit::EXEC_STEP;
+        unit->exec_state = Unit::EXEC_STEP;
     }
 }
 
@@ -3460,13 +3460,13 @@ void World::GroupCastAtPositionCommand(Group* group, uint8_t x, uint8_t y, Spell
 
     for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->spell == nullptr) {
+        if (unit->queued_spell == nullptr) {
             this->ResetUnitToHold(unit);
         } else {
-            // Each member casts its own spell object (5ac238 pushes unit->spell), like GroupCastAtUnitCommand.
-            this->OrderAreaCast(unit, x, y, unit->spell);
+            // Each member casts its own spell object (5ac238 pushes unit->queued_spell), like GroupCastAtUnitCommand.
+            this->OrderAreaCast(unit, x, y, unit->queued_spell);
         }
-        unit->spell = nullptr;
+        unit->queued_spell = nullptr;
     }
 
     group->group_sub->order = GroupOrderState::ORDER_DEFAULT;
@@ -3506,19 +3506,19 @@ void World::InitUnitCombatProfile(Unit* unit) {
     }
 
     if (unit->spell_book != nullptr) {
-        unit->eye2->wimpy_level = 2;
-        unit->eye2->withdraw = unit->hp_max;
-        unit->eye2->wimpy = unit->hp_max / 4;
+        unit->ai_state->wimpy_level = 2;
+        unit->ai_state->withdraw = unit->hp_max;
+        unit->ai_state->wimpy = unit->hp_max / 4;
     } else {
         uint8_t max_range = this->UnitMaxRange(unit);
         if (max_range < 2 || unit->MovementType() == 3) {
-            unit->eye2->wimpy_level = 0;
-            unit->eye2->withdraw = 0;
-            unit->eye2->wimpy = 0;
+            unit->ai_state->wimpy_level = 0;
+            unit->ai_state->withdraw = 0;
+            unit->ai_state->wimpy = 0;
         } else {
-            unit->eye2->wimpy_level = 1;
-            unit->eye2->withdraw = unit->hp_max / 2;
-            unit->eye2->wimpy = 0;
+            unit->ai_state->wimpy_level = 1;
+            unit->ai_state->withdraw = unit->hp_max / 2;
+            unit->ai_state->wimpy = 0;
         }
     }
 }
@@ -3526,50 +3526,50 @@ void World::InitUnitCombatProfile(Unit* unit) {
 // 5a9383 (client: 5774f3)
 void World::OrderGuardPosition(Unit* unit) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_GUARD_POSITION;
+    unit->order_state = Unit::ORDER_GUARD_POSITION;
     if (unit->position->IsAtCellCenter() == 0) {
-        unit->eye2->position1 = unit->eye->position1;
+        unit->ai_state->position1 = unit->eye->position1;
     } else {
-        unit->eye2->position1 = unit->position->GetYX();
+        unit->ai_state->position1 = unit->position->GetYX();
     }
-    unit->eye2->cast_action = 0;
+    unit->ai_state->cast_action = 0;
 }
 
 // 5aa97e (client: 578aee)
 void World::ChaseOrAttack(Unit* unit) {
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-    if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, unit->max_range) == 0) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, unit->max_range) == 0) {
 #else
-    if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, this->UnitMaxRange(unit)) == 0) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, this->UnitMaxRange(unit)) == 0) {
 #endif
-        this->StepTowardUnit(unit, unit->eye2->unit);
-        unit->some_state = Unit::EXEC_STEP;
+        this->StepTowardUnit(unit, unit->ai_state->unit);
+        unit->exec_state = Unit::EXEC_STEP;
     } else {
         this->StartAttack(unit);
-        unit->some_state = Unit::EXEC_ATTACK;
+        unit->exec_state = Unit::EXEC_ATTACK;
     }
 }
 
 // 5aa9f6 (client: 578b66)
 void World::CheckMoveArrival(Unit* unit) {
-    if (unit->position->CompatGetYX() == unit->eye2->command_to && unit->position->IsAtCellCenter() != 0) {
-        if (unit->some_state == Unit::EXEC_PICKUP) {
-            unit->some_state = Unit::EXEC_IDLE;
-            unit->eye2->cast_action = 0;
+    if (unit->position->CompatGetYX() == unit->ai_state->command_to && unit->position->IsAtCellCenter() != 0) {
+        if (unit->exec_state == Unit::EXEC_PICKUP) {
+            unit->exec_state = Unit::EXEC_IDLE;
+            unit->ai_state->cast_action = 0;
         } else {
-            unit->some_state = Unit::EXEC_PICKUP;
+            unit->exec_state = Unit::EXEC_PICKUP;
         }
     } else {
-        this->DoMoveStepTo(unit, unit->eye2->command_to, 0);
-        unit->some_state = Unit::EXEC_STEP;
+        this->DoMoveStepTo(unit, unit->ai_state->command_to, 0);
+        unit->exec_state = Unit::EXEC_STEP;
     }
 }
 
 // 5aab08 (client: 578c78)
 void World::ChaseOrAreaCast(Unit* unit) {
-    if (this->map_stuff->FacesPosInRange(unit, PosYX(unit->eye2->cast_pos), unit->eye2->max_range) == 0) {
-        this->DoMoveStepTo(unit, PosYX(unit->eye2->cast_pos), unit->eye2->max_range);
-        unit->some_state = Unit::EXEC_STEP;
+    if (this->map_stuff->FacesPosInRange(unit, PosYX(unit->ai_state->cast_pos), unit->ai_state->max_range) == 0) {
+        this->DoMoveStepTo(unit, PosYX(unit->ai_state->cast_pos), unit->ai_state->max_range);
+        unit->exec_state = Unit::EXEC_STEP;
     } else {
         this->StartAreaCast(unit);
     }
@@ -3669,7 +3669,7 @@ void World::IdleSelfBuff(Unit* unit) {
     if (unit->IsMage()) {
         this->DoAutobuff(unit);
     } else {
-        unit->eye2->cast_action = 0;
+        unit->ai_state->cast_action = 0;
     }
 }
 
@@ -3683,7 +3683,7 @@ void World::DoScriptedPatrol(Unit* unit) {
         unit->scan_range = (unit->scan_range & 0x00FF) | 0x0500;
         unit->max_range = 5;
         this->DoGuardScan(unit);
-        if (unit->eye2->cast_action == 6) {
+        if (unit->ai_state->cast_action == 6) {
             this->patrol_counter++;
         }
         if (this->patrol_counter != 0) {
@@ -3698,31 +3698,31 @@ void World::DoScriptedPatrol(Unit* unit) {
             uint8_t dist = this->map_stuff->ChebyshevDistanceXY(x1, y1, x2, y2);
             if (dist < 5) {
                 nearby = true;
-                if (unit->eye2->ai_state != 0xFF) {
+                if (unit->ai_state->ai_state != 0xFF) {
                     uint16_t pos = PosYX{x2, y2}.val;
                     this->DoMoveStep(unit, pos);
                 }
             }
         }
         if (!nearby) {
-            if (unit->eye2->ai_state == 0xFF) {
-                unit->eye2->ai_state = 0;
+            if (unit->ai_state->ai_state == 0xFF) {
+                unit->ai_state->ai_state = 0;
             }
-            if (unit->eye2->position1.val == 0) {
-                unit->eye2->position1 = unit->position->GetYX();
+            if (unit->ai_state->position1.val == 0) {
+                unit->ai_state->position1 = unit->position->GetYX();
             }
             this->AdvancePatrol(unit);
         }
     } else {
-        if (unit->eye2->ai_state == 0xFF) {
-            unit->eye2->ai_state = 0;
+        if (unit->ai_state->ai_state == 0xFF) {
+            unit->ai_state->ai_state = 0;
         }
-        if (unit->eye2->positions_list->IsEmpty()) {
+        if (unit->ai_state->positions_list->IsEmpty()) {
             uint8_t x = this->RandomRange(77, 87);
             uint8_t y = this->RandomRange(45, 55);
             PosYX pos = PosYX{x, y};
-            unit->eye2->position1 = pos;
-            unit->eye2->positions_list->AddTail(pos.val);
+            unit->ai_state->position1 = pos;
+            unit->ai_state->positions_list->AddTail(pos.val);
         }
         this->AdvancePatrol(unit);
     }
@@ -3730,8 +3730,8 @@ void World::DoScriptedPatrol(Unit* unit) {
 
 // 5a8778 (client: 5768e8)
 void World::DoMoveStep(Unit* unit, uint16_t target_yx) {
-    unit->eye2->cast_action = 1;
-    unit->eye2->command_to = target_yx;
+    unit->ai_state->cast_action = 1;
+    unit->ai_state->command_to = target_yx;
 }
 
 // 5a57e8 (client: 573958)
@@ -3739,18 +3739,18 @@ void World::PickHealSpell(Unit* unit, Unit* target) {
     int32_t spell_id = 0;
     bool did_cast = false;
 
-    if (unit->mp2 == 0) {
+    if (unit->mana_threshold == 0) {
         if (target->hp < target->hp_max) {
             spell_id = spell::heal;
         }
-    } else if (unit->mp2 < unit->mp_max + 3 && target->hp < target->hp_max / 2) {
+    } else if (unit->mana_threshold < unit->mp_max + 3 && target->hp < target->hp_max / 2) {
         spell_id = spell::heal;
     }
 
     if (spell_id != 0) {
         Spell* spell = unit->spell_book->GetSpell(spell_id);
         if (spell != nullptr && spell->mana_cost <= unit->mp) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginAutobuffCast(unit, target, spell);
             did_cast = true;
         }
@@ -3814,7 +3814,7 @@ void World::PickAdjacentEnemy(Unit* unit, Unit* target) {
 
 // 5a5568 (client: 5736d8)
 void World::TickAttackTarget(Unit* unit, Unit* target) {
-    uint8_t range = unit->eye2->range;
+    uint8_t range = unit->ai_state->range;
     uint8_t distance = this->map_stuff->ChebyshevDistanceXY(
         unit->position->GetX(),
         unit->position->GetY(),
@@ -3831,7 +3831,7 @@ void World::TickAttackTarget(Unit* unit, Unit* target) {
             this->PickAdjacentEnemy(unit, target);
         }
 
-        uint8_t cast_action = unit->eye2->cast_action;
+        uint8_t cast_action = unit->ai_state->cast_action;
         if (cast_action != 5 && cast_action != 6 && cast_action != 8 && cast_action != 9) {
             if (distance < 2) {
                 uint32_t packed_yyxx = (target->position->GetY() << 24) | (target->position->GetX() << 8);
@@ -3844,7 +3844,7 @@ void World::TickAttackTarget(Unit* unit, Unit* target) {
 
 // 5a56d7 (client: 573847)
 void World::TickFollowTarget(Unit* unit, Unit* target) {
-    uint8_t range = unit->eye2->range;
+    uint8_t range = unit->ai_state->range;
     uint8_t distance = this->map_stuff->ChebyshevDistanceXY(
         unit->position->GetX(),
         unit->position->GetY(),
@@ -3922,14 +3922,14 @@ void World::TeleportToSafety(Unit* unit) {
 
         Spell* spell = this->GetCastableSpell(unit, spell::teleport, 0);
         if (spell != nullptr) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginPositionCast(unit, result, spell);
         } else {
             spell = this->GetCastableSpell(unit, spell::invisibility, 0);
             // WAT: enchantments & 0xC is a check for whether the unit under a "fireball" and "fire wall" spells, which are not enchantments.
             // Should this be "1 << 0xc" instead?
             if (spell != nullptr && (unit->enchantments & 0xC) == 0) {
-                unit->eye2->action_done = 1;
+                unit->ai_state->action_done = 1;
                 this->BeginAutobuffCast(unit, unit, spell);
             } else {
                 this->DoMoveStep(unit, result);
@@ -3951,13 +3951,13 @@ void World::TeleportAwayFromEnemies(Unit* unit) {
         int16_t result = this->map_stuff->ClampPosToMap(unit, packed_yyxx, range);
         Spell* spell = this->GetCastableSpell(unit, spell::teleport, 0);
         if (spell != nullptr) {
-            unit->eye2->action_done = 1;
+            unit->ai_state->action_done = 1;
             this->BeginPositionCast(unit, result, spell);
         } else {
             spell = this->GetCastableSpell(unit, spell::invisibility, 0);
             // WAT: enchantments & 0xC makes no sense. Was it supposed to be (1 << 0xC)?
             if (spell != nullptr && (unit->enchantments & 0xC) == 0) {
-                unit->eye2->action_done = 1;
+                unit->ai_state->action_done = 1;
                 this->BeginAutobuffCast(unit, unit, spell);
             } else {
                 this->DoMoveStep(unit, result);
@@ -3971,7 +3971,7 @@ void World::TeleportAwayFromEnemies(Unit* unit) {
 // 5a89d5 (client: 576b45) - helper for ProcessUnitRecall.
 int32_t World::WantsRetreat(Unit* unit) {
     // Signed compare (5a89f1 / 5a89f4 JG): a negative hp from overkill is below any threshold.
-    if ((int32_t)unit->hp > (int32_t)unit->eye2->wimpy) {
+    if ((int32_t)unit->hp > (int32_t)unit->ai_state->wimpy) {
         return 0;
     }
 
@@ -3986,7 +3986,7 @@ int32_t World::WantsRetreat(Unit* unit) {
 // Returns 1 if the unit should teleport away, 0 otherwise.
 // 5a8bda (client: 576d4a) - helper for ProcessUnitRecall.
 int32_t World::MustFlee(Unit* unit) {
-    if (unit->hp > unit->eye2->withdraw) {
+    if (unit->hp > unit->ai_state->withdraw) {
         return 0;
     }
 
@@ -4019,17 +4019,17 @@ void World::FleeFromEnemies(Unit* unit) {
 
 // 5a59e2 (client: 573b52)
 void World::DoPatrolTick(Unit* unit) {
-    unit->eye2->cast_action = 0;
-    if (unit->eye2->patrol_reanchor != 0) {
-        unit->eye2->position1 = unit->position->CompatGetYX();
-        unit->eye2->patrol_reanchor = 0;
+    unit->ai_state->cast_action = 0;
+    if (unit->ai_state->patrol_reanchor != 0) {
+        unit->ai_state->position1 = unit->position->CompatGetYX();
+        unit->ai_state->patrol_reanchor = 0;
     }
     this->AdvancePatrol(unit);
-    if (unit->eye2->cast_action == 0 || unit->eye2->cast_action == 0xB) {
-        unit->eye2->patrol_reanchor = 1;
-        uint16_t pos = unit->eye2->position2.val;
+    if (unit->ai_state->cast_action == 0 || unit->ai_state->cast_action == 0xB) {
+        unit->ai_state->patrol_reanchor = 1;
+        uint16_t pos = unit->ai_state->position2.val;
         if (unit->position->CompatGetYX() == pos) {
-            CList<uint16_t>* positions = unit->eye2->positions_list;
+            CList<uint16_t>* positions = unit->ai_state->positions_list;
             POSITION found = positions->Find(pos, NULL);
             if (found == NULL) {
                 pos = positions->GetHead();
@@ -4042,7 +4042,7 @@ void World::DoPatrolTick(Unit* unit) {
                 }
             }
         }
-        unit->eye2->position2 = pos;
+        unit->ai_state->position2 = pos;
         this->DoMoveStep(unit, pos);
     }
 }
@@ -4054,44 +4054,44 @@ void World::AdvancePatrolStep(Unit* unit) {
 
 // 5a647c (client: 5745ec) - helper for state 10/24 unit actions.
 void World::AdvancePatrol(Unit* unit) {
-    if (unit->eye2->position1.val == 0) {
-        unit->eye2->position1 = unit->position->GetYX();
+    if (unit->ai_state->position1.val == 0) {
+        unit->ai_state->position1 = unit->position->GetYX();
     }
 
-    uint8_t y2 = unit->eye2->position1.y;
-    uint8_t x2 = unit->eye2->position1.x;
+    uint8_t y2 = unit->ai_state->position1.y;
+    uint8_t x2 = unit->ai_state->position1.x;
     uint8_t y1 = unit->position->GetY();
     uint8_t x1 = unit->position->GetX();
     uint8_t dist = this->map_stuff->ChebyshevDistanceXY(x1, y1, x2, y2);
     if (dist >= (unit->scan_range >> 8)) {
-        this->DoMoveStep(unit, unit->eye2->position1.val);
+        this->DoMoveStep(unit, unit->ai_state->position1.val);
     }
 
-    UnitList* list = this->GetNearbyEnemies(unit, unit->eye2->position1);
+    UnitList* list = this->GetNearbyEnemies(unit, unit->ai_state->position1);
     if (list->unit_list.GetCount() != 0) {
         this->DoAttackTarget(unit, list->unit_list.GetHead());
     } else {
         PosYX current_pos = unit->position->GetYX();
-        if (current_pos.val == unit->eye2->position1.val) {
+        if (current_pos.val == unit->ai_state->position1.val) {
             this->SetIdleOrRetreat(unit, 0);
         } else {
-            this->DoMoveStep(unit, unit->eye2->position1.val);
+            this->DoMoveStep(unit, unit->ai_state->position1.val);
         }
     }
 }
 
 // 5a6da3 (client: 574f13)
 void World::BeginEnterBuilding(Unit* unit, Building* building) {
-    unit->eye2->cast_action = 0xF;
-    unit->eye2->enter_building = building;
+    unit->ai_state->cast_action = 0xF;
+    unit->ai_state->enter_building = building;
 }
 
 // 5a551c (client: 57368c) - set up a position-targeted cast action.
 void World::BeginPositionCast(Unit* unit, uint16_t pos_yx, Spell* spell) {
-    unit->eye2->cast_action = 9;
-    unit->eye2->cast_pos = pos_yx;
-    unit->eye2->spell = spell;
-    unit->eye2->max_range = spell->max_range;
+    unit->ai_state->cast_action = 9;
+    unit->ai_state->cast_pos = pos_yx;
+    unit->ai_state->spell = spell;
+    unit->ai_state->max_range = spell->max_range;
 }
 
 // Build a temporary UnitList of units near `unit` using the unit's eye range.
@@ -4125,19 +4125,19 @@ void World::DoSwarmMoveStep(Unit* unit, uint16_t pos_yx) {
     if (pos_yx != unit->position->CompatGetYX()) {
         this->DoMoveStep(unit, pos_yx);
     } else {
-        unit->eye2->cast_action = 7;
-        unit->eye2->command_to = pos_yx;
+        unit->ai_state->cast_action = 7;
+        unit->ai_state->command_to = pos_yx;
     }
 }
 
 // 5a8829 (client: 576999)
 void World::BeginChase(Unit* unit, Unit* target, uint8_t range) {
-    unit->eye2->cast_action = 4;
-    unit->eye2->unit3 = target;
+    unit->ai_state->cast_action = 4;
+    unit->ai_state->unit3 = target;
     if (range != 0) {
-        unit->eye2->max_range = range;
+        unit->ai_state->max_range = range;
     } else {
-        unit->eye2->max_range = unit->max_range;
+        unit->ai_state->max_range = unit->max_range;
     }
 }
 
@@ -4147,8 +4147,8 @@ void World::DoGatherLootStep(Unit* unit) {
     if (this->map_stuff->sack_cells.GetCount() == 0) {
         this->OrderHoldPosition(unit);
     } else {
-        unit->eye2->command_to = this->map_stuff->sack_cells.GetHead();
-        unit->eye2->cast_action = 0xC;
+        unit->ai_state->command_to = this->map_stuff->sack_cells.GetHead();
+        unit->ai_state->cast_action = 0xC;
     }
 }
 
@@ -4156,9 +4156,9 @@ void World::DoGatherLootStep(Unit* unit) {
 // 5a925c (client: 5773cc) - helper for DoScriptedWalk.
 void World::OrderWalkTo(Unit* unit, uint8_t a, uint8_t b) {
     this->BeginUnitOrder(unit);
-    unit->state = Unit::ORDER_ATTACK_MOVE;
-    unit->eye2->command_to = PosYX{a, b}.val;
-    unit->eye2->cast_action = 0;
+    unit->order_state = Unit::ORDER_ATTACK_MOVE;
+    unit->ai_state->command_to = PosYX{a, b}.val;
+    unit->ai_state->cast_action = 0;
 }
 
 // 5ab5e3 (client: 579753)
@@ -4200,42 +4200,42 @@ void World::RunAiUnitState(Unit* unit) {
 // 5a51a1 (client: 573311) - per-state unit action dispatcher.
 void World::ProcessUnitState(Unit* unit) {
 #ifdef A2SERVER_PATCH
-    if (unit->state == Unit::ORDER_ATTACK_UNIT && unit->eye2->unit != nullptr && unit->eye2->unit->IsUnit() && unit->eye2->unit->some_state == Unit::EXEC_DEAD) {
+    if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->unit != nullptr && unit->ai_state->unit->IsUnit() && unit->ai_state->unit->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
-    if ((unit->state == Unit::ORDER_DEFEND_TARGET || unit->state == Unit::ORDER_FOLLOW) && unit->eye2->unit2 != nullptr && unit->eye2->unit2->IsUnit() && unit->eye2->unit2->some_state == Unit::EXEC_DEAD) {
+    if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->unit2 != nullptr && unit->ai_state->unit2->IsUnit() && unit->ai_state->unit2->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
 #else
-    if (unit->state == Unit::ORDER_ATTACK_UNIT && unit->eye2->unit != nullptr && unit->eye2->unit->some_state == Unit::EXEC_DEAD) {
+    if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->unit != nullptr && unit->ai_state->unit->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
-    if ((unit->state == Unit::ORDER_DEFEND_TARGET || unit->state == Unit::ORDER_FOLLOW) && unit->eye2->unit2 != nullptr && unit->eye2->unit2->some_state == Unit::EXEC_DEAD) {
+    if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->unit2 != nullptr && unit->ai_state->unit2->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
 #endif
-    if (unit->state == Unit::ORDER_MOVE && unit->eye->target_reached != 0 && unit->eye->move_target.val == unit->position->CompatGetYX()) {
+    if (unit->order_state == Unit::ORDER_MOVE && unit->eye->target_reached != 0 && unit->eye->move_target.val == unit->position->CompatGetYX()) {
         this->ResetUnitToIdle(unit);
     }
 
-    switch (unit->state) {
+    switch (unit->order_state) {
     case Unit::ORDER_IDLE:
-        unit->some_state = Unit::EXEC_IDLE;
+        unit->exec_state = Unit::EXEC_IDLE;
         break;
     case Unit::ORDER_MOVE:
-        this->DoMoveStep(unit, unit->eye2->command_to);
+        this->DoMoveStep(unit, unit->ai_state->command_to);
         break;
     case Unit::ORDER_PICKUP:
-        this->DoSwarmMoveStep(unit, unit->eye2->command_to);
+        this->DoSwarmMoveStep(unit, unit->ai_state->command_to);
         break;
     case Unit::ORDER_ATTACK_UNIT:
-        this->DoAttackTarget(unit, unit->eye2->unit);
+        this->DoAttackTarget(unit, unit->ai_state->unit);
         break;
     case Unit::ORDER_ATTACK_MOVE:
-        this->DoAttackMove(unit, unit->eye2->command_to);
+        this->DoAttackMove(unit, unit->ai_state->command_to);
         break;
     case Unit::ORDER_DEFEND_TARGET:
-        this->TickAttackTarget(unit, unit->eye2->unit2);
+        this->TickAttackTarget(unit, unit->ai_state->unit2);
         break;
     case Unit::ORDER_PATROL_STEP:
         this->DoPatrolTick(unit);
@@ -4247,16 +4247,16 @@ void World::ProcessUnitState(Unit* unit) {
         this->DoGuardScan(unit);
         break;
     case Unit::ORDER_CAST_UNIT:
-        this->BeginAutobuffCast(unit, unit->eye2->unit5, unit->eye2->spell);
+        this->BeginAutobuffCast(unit, unit->ai_state->unit5, unit->ai_state->spell);
         break;
     case Unit::ORDER_CAST_POS:
-        this->BeginPositionCast(unit, unit->eye2->cast_pos, unit->eye2->spell);
+        this->BeginPositionCast(unit, unit->ai_state->cast_pos, unit->ai_state->spell);
         break;
     case Unit::ORDER_ENTER_BUILDING:
-        this->BeginEnterBuilding(unit, unit->eye2->enter_building);
+        this->BeginEnterBuilding(unit, unit->ai_state->enter_building);
         break;
     case Unit::ORDER_FOLLOW:
-        this->TickFollowTarget(unit, unit->eye2->unit2);
+        this->TickFollowTarget(unit, unit->ai_state->unit2);
         break;
     case Unit::ORDER_RETURN_HOME:
         this->DoTeleportHome(unit);
@@ -4271,10 +4271,10 @@ void World::ProcessUnitState(Unit* unit) {
         this->DoGatherLootStep(unit);
         break;
     case Unit::ORDER_SCRIPT_SPECIAL:
-        unit->some_state = Unit::EXEC_SPECIAL;
+        unit->exec_state = Unit::EXEC_SPECIAL;
         break;
     default:
-        unit->some_state = Unit::EXEC_IDLE;
+        unit->exec_state = Unit::EXEC_IDLE;
         this->SetIdleOrRetreat(unit, 0);
         break;
     }
@@ -4324,7 +4324,7 @@ void World::AiMoveBrain(Group* group, uint16_t yx) {
     for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
         Unit* unit = group->unit_list.GetNext(it);
 
-        if (unit->position->CompatGetYX() == unit->eye2->command_to && unit->position->IsAtCellCenter() && unit->eye2->has_command == 0) {
+        if (unit->position->CompatGetYX() == unit->ai_state->command_to && unit->position->IsAtCellCenter() && unit->ai_state->has_command == 0) {
             this->ResetUnitToIdle(unit);
             unit->eye->target_reached = 0;
         } else {
@@ -4334,16 +4334,16 @@ void World::AiMoveBrain(Group* group, uint16_t yx) {
             }
         }
 
-        if (unit->eye2->has_command != 0) {
+        if (unit->ai_state->has_command != 0) {
             this->SetIdleOrRetreat(unit, 0);
         } else {
             if (group->group_sub->speed_override != 0) {
-                unit->eye2->gap_0x6c = 1;
+                unit->ai_state->gap_0x6c = 1;
             }
 
-            this->DoMoveStep(unit, unit->eye2->command_to);
+            this->DoMoveStep(unit, unit->ai_state->command_to);
 
-            if (!this->map_stuff->IsCellPassableDynamic(unit, yx) && unit->eye2->command_to == yx) {
+            if (!this->map_stuff->IsCellPassableDynamic(unit, yx) && unit->ai_state->command_to == yx) {
                 uint8_t distance = this->map_stuff->ChebyshevDistance(yx, unit->position->CompatGetYX());
                 if (distance < 2) {
                     this->DoGuardScan(unit);
@@ -4458,7 +4458,7 @@ void World::AssignBestTargets(Group* group) {
     if (group->unit_list.GetCount() == 0 || this->nearby_list.unit_list.GetCount() == 0) {
         for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
             Unit* unit = group->unit_list.GetNext(it);
-            unit->eye2->unit4 = nullptr;
+            unit->ai_state->unit4 = nullptr;
         }
     } else {
         for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
@@ -4476,9 +4476,9 @@ void World::AssignBestTargets(Group* group) {
             }
 
             if (best_score == 0xFFFFFF) {
-                unit->eye2->unit4 = nullptr;
+                unit->ai_state->unit4 = nullptr;
             } else {
-                unit->eye2->unit4 = best_target;
+                unit->ai_state->unit4 = best_target;
             }
         }
     }
@@ -4504,7 +4504,7 @@ void World::AssignNearbyTargets(Group* group) {
     if (group->unit_list.GetCount() == 0 || this->nearby_list.unit_list.GetCount() == 0) {
         for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
             Unit* unit = group->unit_list.GetNext(it);
-            unit->eye2->unit4 = nullptr;
+            unit->ai_state->unit4 = nullptr;
         }
     } else {
         this->scrape_action.action_kind = 4;
@@ -4526,9 +4526,9 @@ void World::AssignNearbyTargets(Group* group) {
             }
 
             if (best_score == 0xFFFFFF) {
-                unit->eye2->unit4 = nullptr;
+                unit->ai_state->unit4 = nullptr;
             } else {
-                unit->eye2->unit4 = best_target;
+                unit->ai_state->unit4 = best_target;
             }
         }
     }
@@ -4562,14 +4562,14 @@ void World::AiGuardBrain(Group* group) {
 
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->eye2->unit4 == nullptr) {
-            if (unit->position->GetYX() == unit->eye2->position1 && unit->position->IsAtCellCenter()) {
+        if (unit->ai_state->unit4 == nullptr) {
+            if (unit->position->GetYX() == unit->ai_state->position1 && unit->position->IsAtCellCenter()) {
                 this->SetIdleOrRetreat(unit, 1);
             } else {
-                this->DoMoveStep(unit, unit->eye2->position1);
+                this->DoMoveStep(unit, unit->ai_state->position1);
             }
         } else {
-            this->DoAttackTarget(unit, unit->eye2->unit4);
+            this->DoAttackTarget(unit, unit->ai_state->unit4);
         }
     }
 }
@@ -4603,32 +4603,32 @@ void World::AiDefendBrain(Group* group) {
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
         // Only the low words of both counters are compared (5ae8e3 / 5ae8ef MOV AX,DX).
-        int32_t tick16_diff = std::abs((int32_t)(uint16_t)unit->eye2->tick16 - (int32_t)(uint16_t)g_Server->tick16);
+        int32_t tick16_diff = std::abs((int32_t)(uint16_t)unit->ai_state->tick16 - (int32_t)(uint16_t)g_Server->tick16);
         if (unit->hp != unit->hp_max && tick16_diff < 30) {
-            this->DoMoveStep(unit, unit->eye2->attack_move_pos);
+            this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
         } else {
             if (tick16_diff < 10) {
-                this->DoMoveStep(unit, unit->eye2->attack_move_pos);
-            } else if (unit->eye2->unit4 != nullptr) {
-                this->DoAttackTarget(unit, unit->eye2->unit4);
+                this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
+            } else if (unit->ai_state->unit4 != nullptr) {
+                this->DoAttackTarget(unit, unit->ai_state->unit4);
             } else {
-                int32_t tick_diff = std::abs((int32_t)unit->eye2->tick - g_Server->tick);
+                int32_t tick_diff = std::abs((int32_t)unit->ai_state->tick - g_Server->tick);
                 if (unit->hp == unit->hp_max || tick_diff > 9) {
-                    if (unit->eye2->counter3 == 0) {
-                        if (unit->position->GetYX() == unit->eye2->position1 && unit->position->IsAtCellCenter()) {
+                    if (unit->ai_state->counter3 == 0) {
+                        if (unit->position->GetYX() == unit->ai_state->position1 && unit->position->IsAtCellCenter()) {
                             this->SetIdleOrRetreat(unit, 1);
                         } else {
-                            this->DoMoveStep(unit, unit->eye2->position1);
+                            this->DoMoveStep(unit, unit->ai_state->position1);
                         }
                     } else {
-                        unit->eye2->counter3 += 1;
-                        this->DoMoveStep(unit, unit->eye2->gap_0xa0);
-                        if (unit->eye2->counter3 > 10) {
-                            unit->eye2->counter3 = 0;
+                        unit->ai_state->counter3 += 1;
+                        this->DoMoveStep(unit, unit->ai_state->gap_0xa0);
+                        if (unit->ai_state->counter3 > 10) {
+                            unit->ai_state->counter3 = 0;
                         }
                     }
                 } else {
-                    this->DoMoveStep(unit, unit->eye2->attack_move_pos);
+                    this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
                 }
             }
         }
@@ -4685,12 +4685,12 @@ void World::GroupCastAtUnitCommand(Group* group, Unit* target, Spell*) {
 
     for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->spell == nullptr) {
+        if (unit->queued_spell == nullptr) {
             this->ResetUnitToHold(unit);
         } else {
-            this->OrderCastAtUnit(unit, target, unit->spell);
+            this->OrderCastAtUnit(unit, target, unit->queued_spell);
         }
-        unit->spell = nullptr;
+        unit->queued_spell = nullptr;
     }
 
     group->group_sub->order = GroupOrderState::ORDER_DEFAULT;
@@ -4801,7 +4801,7 @@ void World::CheckOP_4(TriggerCheck* check) {
 
 // 5b2eb8 (client: 581028) - Is unit alive?
 void World::CheckOP_5(TriggerCheck* check) {
-    if (check->unit->some_state == Unit::EXEC_DEAD) {
+    if (check->unit->exec_state == Unit::EXEC_DEAD) {
         this->trigger_variables[check->id] = 0;
     } else {
         this->trigger_variables[check->id] = 1;
@@ -4812,7 +4812,7 @@ void World::CheckOP_5(TriggerCheck* check) {
 void World::CheckOP_6(TriggerCheck* check) {
     Unit* other = static_cast<Unit*>(check->multi);
 
-    if (check->unit->some_state == Unit::EXEC_DEAD || check->multi == nullptr || other->some_state == Unit::EXEC_DEAD) {
+    if (check->unit->exec_state == Unit::EXEC_DEAD || check->multi == nullptr || other->exec_state == Unit::EXEC_DEAD) {
         this->trigger_variables[check->id] = 0xFF;
     } else {
         TokenPos* pos = check->unit->position;
@@ -4840,8 +4840,8 @@ void World::CheckOP_8(TriggerCheck* check) {
 
 // 5b31c9 (client: 581339) - Is unit make attack
 void World::CheckOP_9(TriggerCheck* check) {
-    if (check->unit->eye2->cast_action == 5) {
-        this->trigger_variables[check->id] = check->unit->eye2->unit->TokenID;
+    if (check->unit->ai_state->cast_action == 5) {
+        this->trigger_variables[check->id] = check->unit->ai_state->unit->TokenID;
     } else {
         this->trigger_variables[check->id] = 0;
     }
@@ -4908,7 +4908,7 @@ void World::CheckOP_17(TriggerCheck* check) {
 
 // 5b34c9 (client: 581639) - VIP
 void World::CheckOP_18(TriggerCheck* check) {
-    if (check->unit->some_state == Unit::EXEC_DEAD) {
+    if (check->unit->exec_state == Unit::EXEC_DEAD) {
         this->mission_fail += 1;
     }
 }

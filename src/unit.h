@@ -236,7 +236,7 @@ public:
     uint16_t GetBottomYy(); // 528763 (client: 5174b1) - Returns y bottom-right extent (sub-cell units).
     int32_t GetTicksSinceAction(); // 52babd (client: 519841) - last_action_tick
     void ProcessMoveStep(uint16_t x, uint16_t y, uint8_t eye0, uint8_t eye1); // 52bdd7 (client: 519b30) - Process movement step
-    void Die(); // 52d94e (client: 51a673) - Kill this unit (sets some_state to 0x10 and runs death cleanup)
+    void Die(); // 52d94e (client: 51a673) - Kill this unit (sets exec_state to 0x10 and runs death cleanup)
     void DecayTick(); // 52e7fa (client: 51acbb) - Corpse: decrement HP and recalculate decay.
     int32_t GetQuestDefense(); // 52d904 (client: 51a629) - Defense value for quests. Flyers get +25, mages get +50.
     int32_t HasEnchantment(uint8_t spell_id); // 52c735 (client: 51a2d5) - HasEnchantment.
@@ -262,7 +262,7 @@ public:
 public:
     MonsterInfo* monster_info;
     Unit* last_hit_by;
-    Spell* spell;
+    Spell* queued_spell;
     int8_t last_hit_spell_id;
     int8_t token_size;
     int8_t movement_type;
@@ -271,15 +271,15 @@ public:
     // Piercing attack: `& 0x10 != 0`.
     int8_t unit_attrs;
     int8_t gap_0x4d[3];
-    int32_t state;
-    int32_t some_state;
-    int32_t some_state2;
+    int32_t order_state;
+    int32_t exec_state;
+    int32_t swing_phase;
     Unit *cast_target;
     int8_t area_cast_x;
     int8_t area_cast_y;
     int8_t gap_0x62[2];
-    Spell* some_spell;
-    Item* some_item;
+    Spell* casting_spell;
+    Item* casting_item;
     int8_t charge_countdown;
     int8_t gap_0x6d[3];
     Group* group;
@@ -292,7 +292,7 @@ public:
     int16_t mind;
     int16_t spirit;
     int16_t speed;
-    int16_t extra_carrying_weight;
+    int16_t equipped_weight_100g;
     int16_t carrying_weight_100g; // How much stuff the character is carrying. In 100g increments.
     int16_t carrying_body_100g; // Used to calculate how much the character's speed drops when carrying things. In vanilla, set to (body*10 + 1).
     int16_t hp;
@@ -301,14 +301,14 @@ public:
     int16_t mp;
     int16_t mp_max;
     int16_t mp_regen;
-    int16_t mp2;
+    int16_t mana_threshold;
     uint8_t hp_regen_carry; // Carry from the previous hp regen computation, divided by 100.
     uint8_t mp_regen_carry;
     uint16_t scan_range; // Scan range multiplied by 256.
     UnitToHit hit_values;
     Protections protections;
     EquipmentExtra equipment_extra;
-    UnitToHit hit_values2;
+    UnitToHit base_hit_values;
     uint8_t max_range;
     uint8_t gap12d[3];
     uint32_t experience;
@@ -325,7 +325,7 @@ public:
     uint16_t server_id;
     uint8_t gap_0x14e[2];
     uint32_t item_op_dirty_flags; // per-item-operation dirty/update flags
-    uint32_t something_per_player[16];
+    uint32_t pending_update_mask[16];
     int32_t quest_kill_mark;
     int32_t quest_escort_mark;
     int32_t quest_intercept_mark;
@@ -335,16 +335,16 @@ public:
     CArray<SessionMobKill> mob_kills_in_session;
     int32_t has_flagged_item;
     UnitEye* eye;
-    UnitAiState* eye2;
-    CList<PosYX> list1;
-    CList<PosYX> list2;
+    UnitAiState* ai_state;
+    CList<PosYX> coarse_path;
+    CList<PosYX> local_path;
     TokenPos* token_pos;
     int32_t ownership_changed;
 };
 
 ASSERT_OFFSET(Unit, inventory, 0x7C);
 ASSERT_OFFSET(Unit, decay, 0x13C);
-ASSERT_OFFSET(Unit, something_per_player, 0x154);
+ASSERT_OFFSET(Unit, pending_update_mask, 0x154);
 ASSERT_SIZE(Unit, 0x208);
 
 class Humanoid : public Unit {

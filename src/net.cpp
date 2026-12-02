@@ -614,7 +614,7 @@ void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
             if ((unit->seen_by_mask & player->vision_sharing_id) == 0) {
                 int32_t pid = player->player_id;
                 if (pid >= 0x10 && pid < 0x20) {
-                    unit->something_per_player[pid - 0x10] |= 0x40000000;
+                    unit->pending_update_mask[pid - 0x10] |= 0x40000000;
                 }
                 if (flag == 0) {
                     return;
@@ -636,7 +636,7 @@ void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
             if ((unit->seen_by_mask & p->vision_sharing_id) == 0) {
                 int32_t pid = p->player_id;
                 if (pid >= 0x10 && pid < 0x20) {
-                    unit->something_per_player[pid - 0x10] |= 0x40000000;
+                    unit->pending_update_mask[pid - 0x10] |= 0x40000000;
                 }
                 if (flag != 0) {
                     this->QueuePacketSend(&packet);
@@ -835,7 +835,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         if (g_Server->multiplayer != 0) {
             int16_t pid = player->player_id;
             if (pid >= 0x10 && pid < 0x20) {
-                unit->something_per_player[pid - 16] |= mask;
+                unit->pending_update_mask[pid - 16] |= mask;
             }
             return;
         }
@@ -1035,7 +1035,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
     // bit 0x100000: spellbook bitmask + eye2 calibration byte
     if ((mask & UNIT_UPD_SPELLS) && unit->spell_book != nullptr) {
         pkt->PutInt(UNIT_UPD_SPELLS, unit->spell_book->CalcSpellMask());
-        pkt->PutByte(UNIT_UPD_SPELLS, unit->eye2->spell_id);
+        pkt->PutByte(UNIT_UPD_SPELLS, unit->ai_state->spell_id);
     }
 
     // bits 0x100..0x1000: experience per sphere (humanoids only).
@@ -1130,7 +1130,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
     // Clear per-player pending bits for players in the 0x10..0x1F range.
     if (0x10 <= player->player_id && player->player_id < 0x20) {
-        unit->something_per_player[player->player_id - 16] = 0;
+        unit->pending_update_mask[player->player_id - 16] = 0;
     }
 }
 
@@ -4723,7 +4723,7 @@ void MarkUnitHiddenForPlayer(PacketMoveBroadcast* packet, Player* player) {
 
     int32_t pid = player->player_id;
     if (0x10 <= pid && pid < 0x20) {
-        affected_unit->something_per_player[pid - 0x10] |= 0x800000;
+        affected_unit->pending_update_mask[pid - 0x10] |= 0x800000;
     }
 }
 
@@ -4734,8 +4734,8 @@ void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
         if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Server->multiplayer != 0) {
             int32_t pid = player->player_id;
             if (pid >= 0x10 && pid < 0x20 && packet->id == UNIT_MOVE &&
-                (unit->something_per_player[pid - 0x10] & 0x40000000) == 0) {
-                unit->something_per_player[pid - 0x10] |= 0x40000010;
+                (unit->pending_update_mask[pid - 0x10] & 0x40000000) == 0) {
+                unit->pending_update_mask[pid - 0x10] |= 0x40000010;
                 g_NetStru1_main.SendUnitVisibility(unit, 1, player);
             }
         } else {
@@ -4753,8 +4753,8 @@ void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
         if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Server->multiplayer != 0) {
             int32_t pid = player->player_id;
             if (pid >= 0x10 && pid < 0x20 && packet->id == UNIT_MOVE &&
-                (unit->something_per_player[pid - 0x10] & 0x40000000) == 0) {
-                unit->something_per_player[pid - 0x10] |= 0x40000010;
+                (unit->pending_update_mask[pid - 0x10] & 0x40000000) == 0) {
+                unit->pending_update_mask[pid - 0x10] |= 0x40000010;
                 g_NetStru1_main.SendUnitVisibility(unit, 1, player);
             }
         } else {
@@ -5288,7 +5288,7 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
             if (!(unit->seen_by_mask & player->vision_sharing_id) && g_Server->multiplayer != 0) {
                 int32_t pid = player->player_id;
                 if (0x10 <= pid && pid < 0x20) {
-                    unit->something_per_player[pid - 0x10] |= 1;
+                    unit->pending_update_mask[pid - 0x10] |= 1;
                 }
                 return;
             }

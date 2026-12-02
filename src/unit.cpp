@@ -109,7 +109,7 @@ Unit::Unit() {
     this->InitDefaults("");
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
 }
 
 // 528c97 (client: 517932)
@@ -117,7 +117,7 @@ Unit::Unit(const CString &str) {
     this->InitDefaults(str);
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
 }
 
 // 528e24 (client: 517a2b)
@@ -126,7 +126,7 @@ Unit::Unit(const CString &str, const TokenPos *pos)
     this->InitDefaults(str);
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
 }
 
 // 528fb7 (client: 517b28)
@@ -135,7 +135,7 @@ Unit::Unit(const TokenPos *pos)
     this->InitDefaults("");
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
 }
 
 // 529167 (client: 517c44)
@@ -144,7 +144,7 @@ Unit::Unit(const TokenPos *pos, Player *player)
     this->InitDefaults("");
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
 }
 
 // 52a330 (client: 51897e)
@@ -192,11 +192,11 @@ void __cdecl ExecuteMeleeAttack(Unit* self, Unit* target) {
     // On a hit, non-mage units trigger the weapon's imbued spell.
     if (self->weapon != nullptr && self->weapon->imbued_spell != nullptr && (self->unit_attrs & Unit::ATTR_MAGE) == 0) {
         if ((damage > 0 && target->hp > 0) || self->weapon->imbued_spell->spell_id == spell::fire_ball) {
-            self->some_spell = self->weapon->imbued_spell;
-            self->some_item = self->weapon;
-            self->some_spell->ExecuteOnTarget(self, target);
-            self->some_spell = nullptr;
-            self->some_item = nullptr;
+            self->casting_spell = self->weapon->imbued_spell;
+            self->casting_item = self->weapon;
+            self->casting_spell->ExecuteOnTarget(self, target);
+            self->casting_spell = nullptr;
+            self->casting_item = nullptr;
         }
     }
 
@@ -309,12 +309,12 @@ void Unit::Serialize(CArchive& ar) {
         }
     }
 
-    this->list1.Serialize(ar);
-    this->list2.Serialize(ar);
+    this->coarse_path.Serialize(ar);
+    this->local_path.Serialize(ar);
 
     this->hit_values.Serialize(ar);
     this->protections.Serialize(ar);
-    this->hit_values2.Serialize(ar);
+    this->base_hit_values.Serialize(ar);
     this->equipment_extra.Serialize(ar);
 
     // Serialize UnitEye (0xB4 bytes raw).
@@ -324,16 +324,16 @@ void Unit::Serialize(CArchive& ar) {
         ar.Read(this->eye, sizeof(UnitEye));
     }
 
-    this->eye2->Serialize(ar);
+    this->ai_state->Serialize(ar);
 
     if (ar.IsStoring()) {
         ar.Write(&this->token_size, 1);
         ar.Write(&this->movement_type, 1);
         ar.Write(&this->face, 1);
         ar.Write(&this->unit_attrs, 1);
-        ar.Write(&this->state, 4);
-        ar.Write(&this->some_state, 4);
-        ar.Write(&this->some_state2, 4);
+        ar.Write(&this->order_state, 4);
+        ar.Write(&this->exec_state, 4);
+        ar.Write(&this->swing_phase, 4);
         ar.Write(&this->area_cast_x, 1);
         ar.Write(&this->area_cast_y, 1);
         ar.Write(&this->charge_countdown, 1);
@@ -345,7 +345,7 @@ void Unit::Serialize(CArchive& ar) {
         ar << this->mind;
         ar << this->spirit;
         ar << this->speed;
-        ar << this->extra_carrying_weight;
+        ar << this->equipped_weight_100g;
         ar << this->carrying_weight_100g;
         ar << this->carrying_body_100g;
         ar << this->hp;
@@ -356,7 +356,7 @@ void Unit::Serialize(CArchive& ar) {
         ar << this->mp_regen;
         ar << this->hp_regen_carry;
         ar << this->mp_regen_carry;
-        ar << this->mp2;
+        ar << this->mana_threshold;
         ar << this->scan_range;
         ar << this->max_range;
         ar << this->experience;
@@ -371,7 +371,7 @@ void Unit::Serialize(CArchive& ar) {
         packed.summoned = static_cast<uint8_t>(this->summoned);
         ar << packed.raw;
         ar << this->enchantments;
-        ar.WriteObject(this->some_item);
+        ar.WriteObject(this->casting_item);
         if (this->inventory != nullptr) {
             ar << (uint8_t)1;
             this->inventory->Serialize(ar);
@@ -385,8 +385,8 @@ void Unit::Serialize(CArchive& ar) {
             ar << (uint8_t)0;
         }
         ar << (uint32_t)this->cast_target;
-        ar << (uint32_t)this->some_spell;
-        ar << (uint32_t)this->spell;
+        ar << (uint32_t)this->casting_spell;
+        ar << (uint32_t)this->queued_spell;
         ar << (uint32_t)this->last_hit_by;
         ar.Write(&this->last_hit_spell_id, 1);
     } else {
@@ -394,9 +394,9 @@ void Unit::Serialize(CArchive& ar) {
         ar.Read(&this->movement_type, 1);
         ar.Read(&this->face, 1);
         ar.Read(&this->unit_attrs, 1);
-        ar.Read(&this->state, 4);
-        ar.Read(&this->some_state, 4);
-        ar.Read(&this->some_state2, 4);
+        ar.Read(&this->order_state, 4);
+        ar.Read(&this->exec_state, 4);
+        ar.Read(&this->swing_phase, 4);
         ar.Read(&this->area_cast_x, 1);
         ar.Read(&this->area_cast_y, 1);
         ar.Read(&this->charge_countdown, 1);
@@ -408,7 +408,7 @@ void Unit::Serialize(CArchive& ar) {
         ar >> this->mind;
         ar >> this->spirit;
         ar >> this->speed;
-        ar >> this->extra_carrying_weight;
+        ar >> this->equipped_weight_100g;
         ar >> this->carrying_weight_100g;
         ar >> this->carrying_body_100g;
         ar >> this->hp;
@@ -419,7 +419,7 @@ void Unit::Serialize(CArchive& ar) {
         ar.Read(&this->mp_regen, 2);
         ar >> this->hp_regen_carry;
         ar >> this->mp_regen_carry;
-        ar.Read(&this->mp2, 2);
+        ar.Read(&this->mana_threshold, 2);
         ar.Read(&this->scan_range, 2);
         ar >> this->max_range;
         ar.Read(&this->experience, 4);
@@ -431,7 +431,7 @@ void Unit::Serialize(CArchive& ar) {
         UnitSaveFlags packed;
         ar.Read(&packed.raw, 4);
         ar.Read(&this->enchantments, 4);
-        this->some_item = (Item*)ar.ReadObject(RUNTIME_CLASS(Item));
+        this->casting_item = (Item*)ar.ReadObject(RUNTIME_CLASS(Item));
         uint8_t has_inventory;
         ar >> has_inventory;
         if (has_inventory) {
@@ -444,8 +444,8 @@ void Unit::Serialize(CArchive& ar) {
             this->spell_book->Serialize(ar);
         }
         ar.Read(&this->cast_target, 4);
-        ar.Read(&this->some_spell, 4);
-        ar.Read(&this->spell, 4);
+        ar.Read(&this->casting_spell, 4);
+        ar.Read(&this->queued_spell, 4);
         ar.Read(&this->last_hit_by, 4);
         ar.Read(&this->last_hit_spell_id, 1);
         this->server_id = packed.server_id;
@@ -472,22 +472,22 @@ void Unit::FixupPointers() {
         this->cast_target = nullptr;
     }
 
-    if (g_Server->saved_ptr_map.Lookup(this->some_spell, result)) {
-        this->some_spell = (Spell*)result;
+    if (g_Server->saved_ptr_map.Lookup(this->casting_spell, result)) {
+        this->casting_spell = (Spell*)result;
     } else {
-        this->some_spell = nullptr;
+        this->casting_spell = nullptr;
     }
 
-    if (g_Server->saved_ptr_map.Lookup(this->spell, result)) {
-        this->spell = (Spell*)result;
+    if (g_Server->saved_ptr_map.Lookup(this->queued_spell, result)) {
+        this->queued_spell = (Spell*)result;
     } else {
-        this->spell = nullptr;
+        this->queued_spell = nullptr;
     }
 
-    if (g_Server->saved_ptr_map.Lookup(this->some_item, result)) {
-        this->some_item = (Item*)result;
+    if (g_Server->saved_ptr_map.Lookup(this->casting_item, result)) {
+        this->casting_item = (Item*)result;
     } else {
-        this->some_item = nullptr;
+        this->casting_item = nullptr;
     }
 
     if (g_Server->saved_ptr_map.Lookup(this->last_hit_by, result)) {
@@ -504,27 +504,27 @@ void Unit::FixupPointers() {
     }
 
     // UnitAiState pointer fixups (5B2BC9)
-    if (this->eye2->unit != nullptr && g_Server->saved_ptr_map.Lookup(this->eye2->unit, result)) {
-        this->eye2->unit = (Unit*)result;
+    if (this->ai_state->unit != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit, result)) {
+        this->ai_state->unit = (Unit*)result;
     }
-    if (this->eye2->unit2 != nullptr && g_Server->saved_ptr_map.Lookup(this->eye2->unit2, result)) {
-        this->eye2->unit2 = (Unit*)result;
+    if (this->ai_state->unit2 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit2, result)) {
+        this->ai_state->unit2 = (Unit*)result;
     }
-    if (this->eye2->unit3 != nullptr && g_Server->saved_ptr_map.Lookup(this->eye2->unit3, result)) {
-        this->eye2->unit3 = (Unit*)result;
+    if (this->ai_state->unit3 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit3, result)) {
+        this->ai_state->unit3 = (Unit*)result;
     }
-    if (this->eye2->unit4 != nullptr && g_Server->saved_ptr_map.Lookup(this->eye2->unit4, result)) {
-        this->eye2->unit4 = (Unit*)result;
+    if (this->ai_state->unit4 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit4, result)) {
+        this->ai_state->unit4 = (Unit*)result;
     }
-    if (this->eye2->unit5 != nullptr && g_Server->saved_ptr_map.Lookup(this->eye2->unit5, result)) {
-        this->eye2->unit5 = (Unit*)result;
+    if (this->ai_state->unit5 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit5, result)) {
+        this->ai_state->unit5 = (Unit*)result;
     }
-    if (this->eye2->spell != nullptr && g_Server->saved_ptr_map.Lookup(this->eye2->spell, result)) {
-        this->eye2->spell = (Spell*)result;
+    if (this->ai_state->spell != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->spell, result)) {
+        this->ai_state->spell = (Spell*)result;
     }
-    if (this->eye2->enter_building != nullptr) {
-        if (g_Server->saved_ptr_map.Lookup(this->eye2->enter_building, result)) {
-            this->eye2->enter_building = (Building*)result;
+    if (this->ai_state->enter_building != nullptr) {
+        if (g_Server->saved_ptr_map.Lookup(this->ai_state->enter_building, result)) {
+            this->ai_state->enter_building = (Building*)result;
         }
     }
 }
@@ -559,20 +559,20 @@ void Unit::CopyFrom(Unit* unit) {
     // Copy Unit fields
     this->monster_info = unit->monster_info;
     this->last_hit_by = nullptr;
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
     this->last_hit_spell_id = 0;
     this->token_size = unit->token_size;
     this->movement_type = unit->movement_type;
     this->face = unit->face;
     this->unit_attrs = unit->unit_attrs;
-    this->state = unit->state;
-    this->some_state = unit->some_state;
-    this->some_state2 = unit->some_state2;
+    this->order_state = unit->order_state;
+    this->exec_state = unit->exec_state;
+    this->swing_phase = unit->swing_phase;
     this->cast_target = nullptr;
     this->area_cast_x = 0;
     this->area_cast_y = 0;
-    this->some_spell = nullptr;
-    this->some_item = nullptr;
+    this->casting_spell = nullptr;
+    this->casting_item = nullptr;
     this->charge_countdown = unit->charge_countdown;
     this->group = nullptr;
 
@@ -609,7 +609,7 @@ void Unit::CopyFrom(Unit* unit) {
     this->mind = unit->mind;
     this->spirit = unit->spirit;
     this->speed = unit->speed;
-    this->extra_carrying_weight = unit->extra_carrying_weight;
+    this->equipped_weight_100g = unit->equipped_weight_100g;
     this->carrying_weight_100g = unit->carrying_weight_100g;
     this->carrying_body_100g = unit->carrying_body_100g;
     this->hp = unit->hp;
@@ -618,14 +618,14 @@ void Unit::CopyFrom(Unit* unit) {
     this->mp = unit->mp;
     this->mp_max = unit->mp_max;
     this->mp_regen = unit->mp_regen;
-    this->mp2 = unit->mp2;
+    this->mana_threshold = unit->mana_threshold;
     this->hp_regen_carry = unit->hp_regen_carry;
     this->mp_regen_carry = unit->mp_regen_carry;
     this->scan_range = unit->scan_range;
     this->hit_values = unit->hit_values;
     this->protections = unit->protections;
     this->equipment_extra = unit->equipment_extra;
-    this->hit_values2 = unit->hit_values2;
+    this->base_hit_values = unit->base_hit_values;
     this->max_range = unit->max_range;
     this->experience = unit->experience;
     this->charge = unit->charge;
@@ -637,16 +637,16 @@ void Unit::CopyFrom(Unit* unit) {
     this->summon_id = this->summon_id;
     this->server_id = unit->server_id;
     this->item_op_dirty_flags = 0;
-    memset(this->something_per_player, 0, sizeof(this->something_per_player));
+    memset(this->pending_update_mask, 0, sizeof(this->pending_update_mask));
 
     // Create fresh eye/eye2. WAT: old ones are leaked?
     this->eye = new UnitEye();
-    this->eye2 = new UnitAiState();
+    this->ai_state = new UnitAiState();
     this->eye->SetPathMaskByMovement(this);
 
     // Clear list1 and list2
-    this->list1.RemoveAll();
-    this->list2.RemoveAll();
+    this->coarse_path.RemoveAll();
+    this->local_path.RemoveAll();
 
     // Deep-copy token_pos (create new empty if source has one)
     if (this->token_pos != nullptr) {
@@ -666,7 +666,7 @@ void Unit::CopyFrom(Unit* unit) {
 
 // 52bad9 (client: 51985d)
 void Unit::RegenTick() {
-    if (this->some_state == EXEC_DEAD) {
+    if (this->exec_state == EXEC_DEAD) {
         return;
     }
 
@@ -720,7 +720,7 @@ void Unit::RegenTick() {
 
 // 52a857 (client: 518d2f)
 void Unit::ProcessEffects() {
-    if (this->some_state == EXEC_DEAD) {
+    if (this->exec_state == EXEC_DEAD) {
         return;
     }
 
@@ -748,8 +748,8 @@ void Unit::ProcessEffects() {
     }
 #endif
     if (this->hp < 1) {
-        this->state = ORDER_IDLE;
-        this->some_state = EXEC_IDLE;
+        this->order_state = ORDER_IDLE;
+        this->exec_state = EXEC_IDLE;
         if (this->decay == DECAY_ALIVE) {
             this->decay = DECAY_UNCONSCIOUS;
             this->CancelQueuedSpell();
@@ -761,7 +761,7 @@ void Unit::ProcessEffects() {
                 this->hp = -1000;
             }
             if (this->hp < -9) {
-                this->some_state = EXEC_DEAD;
+                this->exec_state = EXEC_DEAD;
                 this->Die(); // Kill the unit.
             }
         } else {
@@ -785,10 +785,10 @@ void Unit::ProcessEffects() {
         g_World->MonsterAiTick(this);
     }
 
-    switch (this->some_state) {
+    switch (this->exec_state) {
     case EXEC_STEP: // Move?
         this->ProcessMoveStep(x_wide, y_wide, eye_f0, eye_f1);
-        this->some_state2 = SWING_READY;
+        this->swing_phase = SWING_READY;
         break;
 
     case EXEC_PICKUP: { // Pick up sack.
@@ -813,84 +813,84 @@ void Unit::ProcessEffects() {
     case EXEC_ATTACK: // Attack.
     case EXEC_CAST_UNIT: // Spell cast.
     case EXEC_CAST_POS: { // Area spell cast.
-            if (this->some_state2 == SWING_READY) {
+            if (this->swing_phase == SWING_READY) {
                 int32_t charge_extra = 0;
-                if (this->some_state == EXEC_ATTACK) {
+                if (this->exec_state == EXEC_ATTACK) {
                     if (!this->weapon || !this->weapon->imbued_spell || !(this->unit_attrs & Unit::ATTR_MAGE)) {
                         CalcAttackCharge(this, this->cast_target, &charge_extra);
                     } else {
-                        this->some_spell = this->weapon->imbued_spell;
-                        this->some_item  = static_cast<Item*>(this->weapon);
-                        this->some_state = EXEC_CAST_UNIT;
+                        this->casting_spell = this->weapon->imbued_spell;
+                        this->casting_item  = static_cast<Item*>(this->weapon);
+                        this->exec_state = EXEC_CAST_UNIT;
                     }
                 }
-                if (this->some_state == EXEC_CAST_UNIT || this->some_state == EXEC_CAST_POS) {
+                if (this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) {
                     int32_t ok;
 
-                    if (this->some_state == EXEC_CAST_UNIT) {
-                        ok = this->some_spell->StartCast(this, this->cast_target, 0, 0);
+                    if (this->exec_state == EXEC_CAST_UNIT) {
+                        ok = this->casting_spell->StartCast(this, this->cast_target, 0, 0);
                     } else {
-                        ok = this->some_spell->StartCast(this, nullptr, this->area_cast_x, this->area_cast_y);
+                        ok = this->casting_spell->StartCast(this, nullptr, this->area_cast_x, this->area_cast_y);
                     }
 
                     if (ok) {
                         this->attack_ready = 0;
-                        this->some_state2 = SWING_WINDUP;
+                        this->swing_phase = SWING_WINDUP;
                         this->charge_countdown = this->charge;
                     }
                 } else {
                     this->attack_ready = 0;
-                    this->some_state2 = SWING_WINDUP;
+                    this->swing_phase = SWING_WINDUP;
                     this->charge_countdown = (int8_t)(this->charge + charge_extra);
                 }
-            } else if (this->some_state2 == SWING_WINDUP) { // Countdown to attack or spell execution.
+            } else if (this->swing_phase == SWING_WINDUP) { // Countdown to attack or spell execution.
                 this->charge_countdown--;
                 if (this->charge_countdown == 0) {
-                    if (this->some_state == EXEC_ATTACK) {
+                    if (this->exec_state == EXEC_ATTACK) {
                         if (!this->weapon || !this->weapon->imbued_spell || !(this->unit_attrs & Unit::ATTR_MAGE)) {
                             ExecuteAttack(this, this->cast_target);
                         } else {
-                            this->some_spell = this->weapon->imbued_spell;
-                            this->some_item  = static_cast<Item*>(this->weapon);
-                            this->some_state = EXEC_CAST_UNIT;
+                            this->casting_spell = this->weapon->imbued_spell;
+                            this->casting_item  = static_cast<Item*>(this->weapon);
+                            this->exec_state = EXEC_CAST_UNIT;
                         }
                     }
-                    if (this->some_state == EXEC_CAST_UNIT || this->some_state == EXEC_CAST_POS) {
-                        SpellInfo* expected = &g_GameDataRes.spells[this->some_spell->spell_id];
-                        if (this->some_spell->spell_info != expected) {
-                            uint8_t sid = this->some_spell->spell_id;
+                    if (this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) {
+                        SpellInfo* expected = &g_GameDataRes.spells[this->casting_spell->spell_id];
+                        if (this->casting_spell->spell_info != expected) {
+                            uint8_t sid = this->casting_spell->spell_id;
                             if (sid == 0 || sid >= 30) {
                                 LogMessage(CString("Bad spell data, casting rejected"));
                                 break;
                             }
                             LogMessage(CString("Bad spell data, restoring spell"));
-                            this->some_spell->spell_info = expected;
+                            this->casting_spell->spell_info = expected;
                         }
-                        if (this->some_state == EXEC_CAST_UNIT) {
-                            this->some_spell->ExecuteOnTarget(this, this->cast_target);
+                        if (this->exec_state == EXEC_CAST_UNIT) {
+                            this->casting_spell->ExecuteOnTarget(this, this->cast_target);
                         } else {
-                            this->some_spell->ExecuteAtArea(this, nullptr, this->area_cast_x, this->area_cast_y);
+                            this->casting_spell->ExecuteAtArea(this, nullptr, this->area_cast_x, this->area_cast_y);
                         }
 
-                        if (this->some_item != nullptr) {
-                            if (this->some_item->item_id.slot == item_slot::magic_item) {
-                                delete this->some_item;
+                        if (this->casting_item != nullptr) {
+                            if (this->casting_item->item_id.slot == item_slot::magic_item) {
+                                delete this->casting_item;
                                 #ifdef A2SERVER_PATCH
                                 // bug_0005: some_spell can be a zombie (zeroed
                                 // vtable) - skip the delete instead of crashing
-                                if (*reinterpret_cast<void**>(this->some_spell) != nullptr) {
-                                    delete this->some_spell;
+                                if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
+                                    delete this->casting_spell;
                                 }
                                 #else
-                                delete this->some_spell;
+                                delete this->casting_spell;
                                 #endif
                             }
-                            this->some_item = nullptr;
-                            this->some_spell = nullptr;
+                            this->casting_item = nullptr;
+                            this->casting_spell = nullptr;
                         }
                     }
 
-                    this->some_state2 = SWING_RECOVERY;
+                    this->swing_phase = SWING_RECOVERY;
                     int32_t relax_extra = 0;
                     if (this->weapon && this->IsHumanoid()) {
                         relax_extra = (this->weapon->weight + (30 - (int)this->reaction) * 5) / 12;
@@ -901,22 +901,22 @@ void Unit::ProcessEffects() {
                         }
                     }
                     this->charge_countdown = (int8_t)(this->relax + relax_extra + Random0N(3));
-                    if ((this->some_state == EXEC_CAST_UNIT || this->some_state == EXEC_CAST_POS) && this->some_spell != nullptr) {
+                    if ((this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) && this->casting_spell != nullptr) {
                         #ifdef A2SERVER_PATCH
                         // bug_0006: spell values array can be empty (null
                         // m_pData) - skip the add instead of crashing
-                        if (this->some_spell->spell_info->Values().GetSize() != 0) {
-                            this->charge_countdown += (int8_t)this->some_spell->spell_info->Values()[0].level;
+                        if (this->casting_spell->spell_info->Values().GetSize() != 0) {
+                            this->charge_countdown += (int8_t)this->casting_spell->spell_info->Values()[0].level;
                         }
                         #else
-                        this->charge_countdown += (int8_t)this->some_spell->spell_info->Values()[0].level;
+                        this->charge_countdown += (int8_t)this->casting_spell->spell_info->Values()[0].level;
                         #endif
                     }
                 }
-            } else if (this->some_state2 == SWING_RECOVERY) { // Countdown after attack or spell execution.
+            } else if (this->swing_phase == SWING_RECOVERY) { // Countdown after attack or spell execution.
                 this->charge_countdown--;
                 if (this->charge_countdown == 0) {
-                    this->some_state2 = SWING_READY;
+                    this->swing_phase = SWING_READY;
                     this->attack_ready = 1;
                 }
             }
@@ -928,9 +928,9 @@ void Unit::ProcessEffects() {
 
 #ifdef A2SERVER_PATCH
             // Prefer the building the player actually clicked; fall back to the retail "scan a nearby building 2 cells away".
-            Building* clicked = this->eye2 != nullptr ? this->eye2->enter_building : nullptr;
+            Building* clicked = this->ai_state != nullptr ? this->ai_state->enter_building : nullptr;
             if (clicked != nullptr) {
-                this->eye2->enter_building = nullptr;
+                this->ai_state->enter_building = nullptr;
                 if (building_list->Find(clicked) == nullptr) {
                     clicked = nullptr;
                 }
@@ -1016,28 +1016,28 @@ int32_t Unit::IsHumanoid() {
 
 // 52a504 (client: 518a17)
 void Unit::ReleaseObjects() {
-    if (this->some_item && this->some_item->item_id.slot == item_slot::magic_item) {
+    if (this->casting_item && this->casting_item->item_id.slot == item_slot::magic_item) {
         #ifdef A2SERVER_PATCH
         // bug_0002: some_item can be a zombie (destroyed earlier, zeroed
         // vtable) - skip the delete instead of crashing on virtual dispatch
-        if (*reinterpret_cast<void**>(this->some_item) != nullptr) {
-            delete this->some_item;
+        if (*reinterpret_cast<void**>(this->casting_item) != nullptr) {
+            delete this->casting_item;
         }
         #else
-        delete this->some_item;
+        delete this->casting_item;
         #endif
-        this->some_item = nullptr;
-        if (this->some_spell) {
+        this->casting_item = nullptr;
+        if (this->casting_spell) {
             #ifdef A2SERVER_PATCH
             // bug_0003: same zombie guard for some_spell
-            if (*reinterpret_cast<void**>(this->some_spell) != nullptr) {
-                delete this->some_spell;
+            if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
+                delete this->casting_spell;
             }
             #else
-            delete this->some_spell;
+            delete this->casting_spell;
             #endif
         }
-        this->some_spell = nullptr;
+        this->casting_spell = nullptr;
     }
 
     if (this->eye) {
@@ -1045,9 +1045,9 @@ void Unit::ReleaseObjects() {
         this->eye = nullptr;
     }
 
-    if (this->eye2) {
-        delete this->eye2;
-        this->eye2 = nullptr;
+    if (this->ai_state) {
+        delete this->ai_state;
+        this->ai_state = nullptr;
     }
 
     if (this->inventory) {
@@ -1065,7 +1065,7 @@ void Unit::ReleaseObjects() {
         this->weapon = nullptr;
     }
 
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
 
     if (this->spell_book) {
         delete this->spell_book;
@@ -1295,9 +1295,9 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
 // 52f566 (client: 51b4fa)
 void Unit::RecalcStats() {
     if (!this->pOwner) {
-        this->mp2 = this->mp_max;
+        this->mana_threshold = this->mp_max;
     } else {
-        this->mp2 = (this->pOwner->mana_percent * mp_max) / 100;
+        this->mana_threshold = (this->pOwner->mana_percent * mp_max) / 100;
     }
 }
 
@@ -1354,7 +1354,7 @@ Effect* Unit::FindEnchantment(uint16_t effect_id) {
 
 // 52a215 (client: 518863) - Initialize default unit stats (for newly created units)
 void Unit::InitDefaultStats() {
-    this->state = ORDER_GUARD_POSITION;
+    this->order_state = ORDER_GUARD_POSITION;
     this->body = 30;
     this->reaction = 30;
     this->mind = 20;
@@ -1362,7 +1362,7 @@ void Unit::InitDefaultStats() {
     this->speed = 10;
     this->eye->rotation_speed = 8;
     this->scan_range = 5 * 0x100;
-    this->extra_carrying_weight = 0;
+    this->equipped_weight_100g = 0;
     this->carrying_weight_100g = 0;
 
     this->carrying_body_100g = this->body * 10;
@@ -1377,7 +1377,7 @@ void Unit::InitDefaultStats() {
     this->hp_regen = 100;
     this->mp = 0;
     this->mp_max = 0;
-    this->mp2 = this->mp_max;
+    this->mana_threshold = this->mp_max;
     this->mp_regen = 50;
     this->charge = 8;
     this->relax = 4;
@@ -1482,7 +1482,7 @@ void Unit::PickUpSack(Sack* sack) {
                     for (int sphere = 1; sphere < 6; ++sphere) {
                         int16_t new_lvl = static_cast<int16_t>((std::min)(static_cast<int>(human->hit_values.skill_levels[sphere]) + boost, max_skill));
                         human->hit_values.skill_levels[sphere] = new_lvl;
-                        human->hit_values2.skill_levels[sphere] = new_lvl;
+                        human->base_hit_values.skill_levels[sphere] = new_lvl;
                         int32_t exp_val = ExperienceTable::GetExp(new_lvl);
                         human->experience_per_sphere[sphere - 1] = exp_val;
                         human->experience += exp_val;
@@ -1508,13 +1508,13 @@ void Unit::PickUpSack(Sack* sack) {
                 if (apply_buff && item != nullptr) {
                     Effect* effect = item->_effects.GetSize() > 0 ? item->_effects.GetHead() : nullptr;
                     if (effect != nullptr) {
-                        this->some_item = item;
+                        this->casting_item = item;
                         Spell* spl = new Spell(static_cast<uint8_t>(effect->spell_or_damage));
                         spl->SetPower(static_cast<uint8_t>(effect->spell_value));
                         spl->ExecuteAtArea(this, this, 0, 0);
-                        if (this->some_item != nullptr) {
-                            delete this->some_item;
-                            this->some_item = nullptr;
+                        if (this->casting_item != nullptr) {
+                            delete this->casting_item;
+                            this->casting_item = nullptr;
                         }
                     }
                     item = nullptr;
@@ -1602,8 +1602,8 @@ void Unit::Die() {
         this->summon_id = 0;
     }
 
-    this->some_state = EXEC_DEAD;
-    this->state = ORDER_DEAD;
+    this->exec_state = EXEC_DEAD;
+    this->order_state = ORDER_DEAD;
 
     MapStuff_Instance->AddUnitToMap(this);
 
@@ -1830,8 +1830,8 @@ int32_t Unit::GetQuestDefense() {
 void Unit::AddCarriedWeight(int32_t delta_weight) {
     int32_t old_ratio = this->carrying_weight_100g / this->carrying_body_100g;
 
-    this->extra_carrying_weight += delta_weight;
-    this->carrying_weight_100g = this->extra_carrying_weight;
+    this->equipped_weight_100g += delta_weight;
+    this->carrying_weight_100g = this->equipped_weight_100g;
     if (this->inventory != nullptr) {
         if (this->inventory->total_weight < 64000) {
             this->carrying_weight_100g += this->inventory->total_weight / 2;
@@ -1863,7 +1863,7 @@ void Unit::Revive() {
     this->position->x_subcell = 0x80;
     this->position->y_subcell = 0x80;
     this->decay = DECAY_ALIVE;
-    this->some_state2 = SWING_READY;
+    this->swing_phase = SWING_READY;
     this->attack_ready = 1;
     this->protections.defense <<= 1;
     this->RecalcStats();
@@ -1874,17 +1874,17 @@ void Unit::Revive() {
 // 52c641 (client: 51a1e9)
 void Unit::ResetActionState() {
     this->CancelQueuedSpell();
-    if (this->attack_ready == 0 && this->some_item != nullptr && this->some_item->item_id.slot == item_slot::magic_item) {
-        delete this->some_item;
-        this->some_item = nullptr;
-        delete this->some_spell;
-        this->some_spell = nullptr;
+    if (this->attack_ready == 0 && this->casting_item != nullptr && this->casting_item->item_id.slot == item_slot::magic_item) {
+        delete this->casting_item;
+        this->casting_item = nullptr;
+        delete this->casting_spell;
+        this->casting_spell = nullptr;
     }
-    this->some_spell = nullptr;
-    this->some_state2 = SWING_READY;
+    this->casting_spell = nullptr;
+    this->swing_phase = SWING_READY;
     this->attack_ready = 1;
-    this->some_state = EXEC_IDLE;
-    this->state = ORDER_IDLE;
+    this->exec_state = EXEC_IDLE;
+    this->order_state = ORDER_IDLE;
 }
 
 // 52e7fa (client: 51acbb) - Corpse: decrement HP and recalculate decay.
@@ -1939,7 +1939,7 @@ void Unit::DecayTick() {
 void Unit::InitDefaults(const CString& str) {
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
-    this->spell = nullptr;
+    this->queued_spell = nullptr;
     this->has_flagged_item = 0;
     this->monster_info = nullptr;
     this->typeId = 0;
@@ -1951,20 +1951,20 @@ void Unit::InitDefaults(const CString& str) {
     this->face = 1;
     this->enchantments = 0;
     this->eye = new UnitEye();
-    this->eye2 = new UnitAiState();
+    this->ai_state = new UnitAiState();
     this->token_pos = nullptr;
     this->eye->facing = Random0N(0x80) + 0x40;
     this->eye->target_facing = this->eye->facing;
     this->group = nullptr;
-    this->state = ORDER_IDLE;
-    this->some_state = EXEC_IDLE;
-    this->some_state2 = SWING_READY;
+    this->order_state = ORDER_IDLE;
+    this->exec_state = EXEC_IDLE;
+    this->swing_phase = SWING_READY;
     this->attack_ready = 1;
     this->cast_target = nullptr;
     this->area_cast_x = 0;
     this->area_cast_y = 0;
-    this->some_spell = nullptr;
-    this->some_item = nullptr;
+    this->casting_spell = nullptr;
+    this->casting_item = nullptr;
     this->spell_book = nullptr;
     this->inventory = new Inventory();
     this->weapon = nullptr;
@@ -1984,10 +1984,10 @@ void Unit::InitDefaults(const CString& str) {
     this->ownership_changed = 0;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     this->sent_to_mask = 0;
-    this->list1.RemoveAll();
-    this->list2.RemoveAll();
+    this->coarse_path.RemoveAll();
+    this->local_path.RemoveAll();
 #endif
-    memset(this->something_per_player, 0, 0x40);
+    memset(this->pending_update_mask, 0, 0x40);
     this->InitDefaultStats();
     if (!str.IsEmpty()) {
         this->InitFromMonsterName(str);
@@ -2003,20 +2003,20 @@ void Unit::ApplyInvincibility() {
 
 // 52c813 (client: 51a348)
 void Unit::CancelQueuedSpell() {
-    if (this->some_item == nullptr || this->some_item->item_type == Item::ItemType::WEAPON) {
+    if (this->casting_item == nullptr || this->casting_item->item_type == Item::ItemType::WEAPON) {
         return;
     }
 
-    Effect* effect = this->some_item->_effects.IsEmpty() ? nullptr : this->some_item->_effects.GetHead();
+    Effect* effect = this->casting_item->_effects.IsEmpty() ? nullptr : this->casting_item->_effects.GetHead();
     if (effect == nullptr || effect->effect_id != modifier::castspell) {
         return;
     }
 
-    if ((this->some_state == EXEC_CAST_UNIT || this->some_state == EXEC_CAST_POS) && this->attack_ready == 0) {
+    if ((this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) && this->attack_ready == 0) {
         return;
     }
 
-    if (this->some_spell == nullptr || this->some_spell->spell_id == effect->spell_or_damage) {
+    if (this->casting_spell == nullptr || this->casting_spell->spell_id == effect->spell_or_damage) {
         return;
     }
 
@@ -2155,7 +2155,7 @@ void Unit::ApplyMonsterInfo(const CArray<MonsterInfoData>& values) {
         this->mp_max = (int16_t)data.mana_max;
     }
     this->mp = this->mp_max;
-    this->mp2 = this->mp;
+    this->mana_threshold = this->mp;
     if (data.mana_regeneration != -1) {
         this->mp_regen = (int16_t)data.mana_regeneration;
     }
@@ -2240,13 +2240,13 @@ void Unit::ApplyMonsterInfo(const CArray<MonsterInfoData>& values) {
         this->movement_type = (int8_t)data.movement_type;
     }
     if (data.withdraw != -1) {
-        this->eye2->withdraw = (uint32_t)data.withdraw;
+        this->ai_state->withdraw = (uint32_t)data.withdraw;
     }
     if (data.wimpy != -1) {
-        this->eye2->wimpy = (uint32_t)data.wimpy;
+        this->ai_state->wimpy = (uint32_t)data.wimpy;
     }
     if (data.see_invisible != -1) {
-        this->eye2->seeInvisible = (uint8_t)data.see_invisible;
+        this->ai_state->seeInvisible = (uint8_t)data.see_invisible;
     }
     if (data.experience != -1) {
         this->worth = data.experience;
@@ -2329,10 +2329,10 @@ void Unit::InitFromMonsterName(const CString& name) {
         if (spell_id > 0) {
             Spell* spell = new Spell(spell_id);
             this->spell_book->SetSpell(spell_id, spell);
-            this->eye2->known_spells[i] = spell_id;
+            this->ai_state->known_spells[i] = spell_id;
             
             int32_t probability = i == 0 ? data.spell_probability1 : i == 1 ? data.spell_probability2 : data.spell_probability3;
-            this->eye2->known_spell_probabilities[i] = probability * 0x147;
+            this->ai_state->known_spell_probabilities[i] = probability * 0x147;
         }
     }
 
@@ -2650,7 +2650,7 @@ void Humanoid::RecalcStats() {
         this->speed += 10;
     }
 
-    this->carrying_weight_100g = this->extra_carrying_weight;
+    this->carrying_weight_100g = this->equipped_weight_100g;
     if (this->inventory) {
         if (this->inventory->total_weight < 64000) {
             this->carrying_weight_100g = static_cast<uint16_t>(this->carrying_weight_100g + (this->inventory->total_weight / 2));
@@ -2695,7 +2695,7 @@ void Humanoid::RecalcStats() {
     this->hit_values.attack = static_cast<uint16_t>((body_pow + reaction_pow) / 5.0);
 
     for (int i = 1; i < static_cast<int>(this->hit_values.skill_levels.size()); i++) {
-        this->hit_values.skill_levels[i] = this->hit_values2.skill_levels[i];
+        this->hit_values.skill_levels[i] = this->base_hit_values.skill_levels[i];
     }
 
 #ifdef A2TANGAR_HAT
@@ -2751,9 +2751,9 @@ void Humanoid::RecalcStats() {
     }
 
     if (!this->pOwner) {
-        this->mp2 = this->mp_max;
+        this->mana_threshold = this->mp_max;
     } else {
-        this->mp2 = static_cast<int16_t>((this->pOwner->mana_percent * mp_max) / 100);
+        this->mana_threshold = static_cast<int16_t>((this->pOwner->mana_percent * mp_max) / 100);
     }
 
     if (this->eye) {
@@ -2860,7 +2860,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
     // Sync current active skill levels from the base values before processing.
     for (int i = 1; i <= 5; i++) {
-        this->hit_values.skill_levels[i] = this->hit_values2.skill_levels[i];
+        this->hit_values.skill_levels[i] = this->base_hit_values.skill_levels[i];
     }
 
     bool leveled_up = false;
@@ -2891,11 +2891,11 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
             if (leveled_up) {
                 for (int i = 1; i <= 5; i++) {
-                    this->hit_values.skill_levels[i] = this->hit_values2.skill_levels[i];
+                    this->hit_values.skill_levels[i] = this->base_hit_values.skill_levels[i];
                 }
                 this->hit_values.skill_levels[phys_sphere]++;
                 for (int i = 1; i <= 5; i++) {
-                    this->hit_values2.skill_levels[i] = this->hit_values.skill_levels[i];
+                    this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
                 }
                 if (this->pOwner->is_ai == 0) {
                     g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, phys_sphere | ((uint32_t)this->server_id << 16), this->pOwner);
@@ -2919,14 +2919,14 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
             if (leveled_up) {
                 for (int i = 1; i <= 5; i++) {
-                    this->hit_values.skill_levels[i] = this->hit_values2.skill_levels[i];
+                    this->hit_values.skill_levels[i] = this->base_hit_values.skill_levels[i];
                 }
                 this->hit_values.skill_levels[sphere]++;
                 if (this->pOwner->is_ai == 0) {
                     g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, sphere | ((uint32_t)this->server_id << 16), this->pOwner);
                 }
                 for (int i = 1; i <= 5; i++) {
-                    this->hit_values2.skill_levels[i] = this->hit_values.skill_levels[i];
+                    this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
                 }
                 this->spell_book->RefreshForHumanoid(this);
             }
@@ -3080,15 +3080,15 @@ void Humanoid::ReviveWithPenalty() {
             this->experience += this->experience_per_sphere[i - 1];
             this->hit_values.skill_levels[i] = ExperienceTable::GetLevel(this->experience_per_sphere[i - 1]);
         }
-        this->hit_values2.skill_levels[i] = this->hit_values.skill_levels[i];
+        this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
     }
 
     delete(this->eye);
     this->eye = new UnitEye();
-    if (this->eye2 != nullptr) {
-        delete this->eye2;
+    if (this->ai_state != nullptr) {
+        delete this->ai_state;
     }
-    this->eye2 = new UnitAiState();
+    this->ai_state = new UnitAiState();
     this->Revive();
 }
 
@@ -3099,8 +3099,8 @@ void Humanoid::RecalcExperienceFromSkills() {
         this->experience_per_sphere[i] = ExperienceTable::GetExp(this->hit_values.skill_levels[i+1]);
         this->experience += this->experience_per_sphere[i];
     }
-    for (int32_t i = 1; i < this->hit_values2.skill_levels.size(); i++) {
-        this->hit_values2.skill_levels[i] = this->hit_values.skill_levels[i];
+    for (int32_t i = 1; i < this->base_hit_values.skill_levels.size(); i++) {
+        this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
     }
 }
 
@@ -3128,7 +3128,7 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
         this->experience_per_sphere[i - 1] = ExperienceTable::GetExp(this->hit_values.skill_levels[i]);
         this->experience += this->experience_per_sphere[i - 1];
         
-        this->hit_values2.skill_levels[i] = this->hit_values.skill_levels[i];
+        this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
     }
 
     // Set main sphere.
@@ -3241,7 +3241,7 @@ void Humanoid::ApplyHumanInfo(CArray<HumanInfoData>* data) {
     int best_sphere = 0;
     int best_val = 0;
     for (int i = 1; i <= 5; i++) {
-        this->hit_values2.skill_levels[i] = this->hit_values.skill_levels[i];
+        this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
         int sl = static_cast<int16_t>(this->hit_values.skill_levels[i]);
         if (sl > best_val) {
             best_sphere = i;

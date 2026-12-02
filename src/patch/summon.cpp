@@ -260,8 +260,8 @@ void TangarFixSummonedUnit(Unit* unit, int level) {
     unit->spirit = type_changes.spirit;
     unit->hp_regen = type_changes.hp_regen;
 
-    if (unit->eye2 != nullptr) {
-        unit->eye2->wimpy = type_changes.wimpy;
-        unit->eye2->seeInvisible = type_changes.see_invisible;
+    if (unit->ai_state != nullptr) {
+        unit->ai_state->wimpy = type_changes.wimpy;
+        unit->ai_state->seeInvisible = type_changes.see_invisible;
     }
 }

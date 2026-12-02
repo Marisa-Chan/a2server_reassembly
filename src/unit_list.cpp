@@ -120,7 +120,7 @@ void UnitList::ProcessTick() {
                 if ((unit->seen_by_mask & (1 << i)) != 0 && (unit->seen_by_mask_prev & (1 << i)) == 0) {
                     Player* player = g_PlayersList->FindById(i + 16);
                     if (player != NULL) {
-                        g_NetStru1_main.SendUnitUpdate(unit, player, unit->something_per_player[i], EQUIP_SLOTS_ALL, 0, 0);
+                        g_NetStru1_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
                     }
                 }
             }
@@ -128,7 +128,7 @@ void UnitList::ProcessTick() {
         }
 
         // Tick alive unit
-        if (unit->some_state != Unit::EXEC_DEAD) {
+        if (unit->exec_state != Unit::EXEC_DEAD) {
             #ifdef A2SERVER_PATCH
             // bug_0014: skip the virtual call for zombie units (zeroed vtable)
             if (*reinterpret_cast<void**>(unit) != nullptr) {
@@ -140,7 +140,7 @@ void UnitList::ProcessTick() {
         }
 
         // Process dead unit
-        if (unit->some_state == Unit::EXEC_DEAD) {
+        if (unit->exec_state == Unit::EXEC_DEAD) {
             // Capture group quest ID before removal
             int32_t group_id = 0;
             if (unit->group != NULL && unit->group->unit_list.GetCount() == 1 && (unit->group->has_quest_intercept != 0 || unit->group->has_quest_kill != 0)) {
@@ -354,7 +354,7 @@ void UnitList::SendVisibilityUpdates() {
                 if ((unit->seen_by_mask & (1 << i)) != 0 && (unit->seen_by_mask_prev & (1 << i)) == 0) {
                     Player* player = g_PlayersList->FindById(i + 16);
                     if (player != NULL) {
-                        g_NetStru1_main.SendUnitUpdate(unit, player, unit->something_per_player[i], EQUIP_SLOTS_ALL, 0, 0);
+                        g_NetStru1_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
                     }
                 }
             }
@@ -403,7 +403,7 @@ void UnitList::RegenTick() {
     CMap<uint32_t, uint32_t, int32_t, int32_t> map;
     while (unit != NULL) {
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-        if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->some_state != Unit::EXEC_DEAD) {
+        if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->exec_state != Unit::EXEC_DEAD) {
             map[unit->summon_id]++;
         }
 #else
@@ -437,7 +437,7 @@ void UnitList::RegenTick() {
     }
     while (unit != NULL) {
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-        if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->some_state != Unit::EXEC_DEAD) {
+        if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->exec_state != Unit::EXEC_DEAD) {
 #else
         if (unit->summon_id != 0) {
 #endif
