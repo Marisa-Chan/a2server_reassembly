@@ -267,6 +267,11 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
     }
 
     int32_t new_value;
+#ifdef A2TANGAR_HAT
+    constexpr int32_t max_stat = 250;
+#else
+    constexpr int32_t max_stat = 100;
+#endif
 
     switch (this->effect_id) {
         case 0: // no-op
@@ -280,7 +285,7 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             }
             // The four stats are read signed (53fb19 / 53fbab / 53fc3d / 53fccf MOVSX), so a
             // negative (wrapped) value is kept as is.
-            unit->body = (std::min)((int32_t)unit->body, 100);
+            unit->body = (std::min)((int32_t)unit->body, max_stat);
             unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE | UNIT_UPD_HP | UNIT_UPD_HP_MP_MAX);
             break;
         case modifier::mind:
@@ -288,7 +293,7 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             if (!(this->usage_type & USAGE_SINGLE_USE)) {
                 unit->equipment_extra.mind += value;
             }
-            unit->mind = (std::min)((int32_t)unit->mind, 100);
+            unit->mind = (std::min)((int32_t)unit->mind, max_stat);
             unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_SCAN_RANGE);
             break;
         case modifier::reaction:
@@ -296,7 +301,7 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             if (!(this->usage_type & USAGE_SINGLE_USE)) {
                 unit->equipment_extra.reaction += value;
             }
-            unit->reaction = (std::min)((int32_t)unit->reaction, 100);
+            unit->reaction = (std::min)((int32_t)unit->reaction, max_stat);
             unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_DEFENSE | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE | UNIT_UPD_SCAN_RANGE);
             break;
         case modifier::spirit:
@@ -304,7 +309,7 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             if (!(this->usage_type & USAGE_SINGLE_USE)) {
                 unit->equipment_extra.spirit += value;
             }
-            unit->spirit = (std::min)((int32_t)unit->spirit, 100);
+            unit->spirit = (std::min)((int32_t)unit->spirit, max_stat);
             unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_MAGIC_PROTECT | UNIT_UPD_MP | UNIT_UPD_HP_MP_MAX);
             break;
         case modifier::health:
