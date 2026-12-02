@@ -504,20 +504,20 @@ void Unit::FixupPointers() {
     }
 
     // UnitAiState pointer fixups (5B2BC9)
-    if (this->ai_state->unit != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit, result)) {
-        this->ai_state->unit = (Unit*)result;
+    if (this->ai_state->attack_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->attack_target, result)) {
+        this->ai_state->attack_target = (Unit*)result;
     }
-    if (this->ai_state->unit2 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit2, result)) {
-        this->ai_state->unit2 = (Unit*)result;
+    if (this->ai_state->follow_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->follow_target, result)) {
+        this->ai_state->follow_target = (Unit*)result;
     }
-    if (this->ai_state->unit3 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit3, result)) {
-        this->ai_state->unit3 = (Unit*)result;
+    if (this->ai_state->approach_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->approach_target, result)) {
+        this->ai_state->approach_target = (Unit*)result;
     }
-    if (this->ai_state->unit4 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit4, result)) {
-        this->ai_state->unit4 = (Unit*)result;
+    if (this->ai_state->auto_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->auto_target, result)) {
+        this->ai_state->auto_target = (Unit*)result;
     }
-    if (this->ai_state->unit5 != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->unit5, result)) {
-        this->ai_state->unit5 = (Unit*)result;
+    if (this->ai_state->cast_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->cast_target, result)) {
+        this->ai_state->cast_target = (Unit*)result;
     }
     if (this->ai_state->spell != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->spell, result)) {
         this->ai_state->spell = (Spell*)result;

@@ -450,11 +450,11 @@ void World::BuildAllyList(Group* group) {
         uint16_t yx = u->position->CompatGetYX();
         visibility->RefreshUnitVisibility(u, yx);
 
-        if (u->pOwner->is_ai != 0 && u->ai_state->position3 != 0) {
-            scratch[u->ai_state->position3] += 1;
-            u->ai_state->counter2 += 1;
-            if (u->ai_state->counter2 > 20) {
-                u->ai_state->position3 = 0;
+        if (u->pOwner->is_ai != 0 && u->ai_state->retaliate_pos != 0) {
+            scratch[u->ai_state->retaliate_pos] += 1;
+            u->ai_state->retaliate_ticks += 1;
+            if (u->ai_state->retaliate_ticks > 20) {
+                u->ai_state->retaliate_pos = 0;
             }
         }
     }
@@ -505,11 +505,11 @@ void World::ScanNearbyUnits(Group* group) {
         uint16_t yx = u->position->CompatGetYX();
         visibility->RefreshUnitVisibility(u, yx);
 
-        if (u->pOwner->is_ai && u->ai_state->position3 != 0) {
-            scratch[u->ai_state->position3] += 1;
-            u->ai_state->counter2 += 1;
-            if (u->ai_state->counter2 > 20) {
-                u->ai_state->position3 = 0;
+        if (u->pOwner->is_ai && u->ai_state->retaliate_pos != 0) {
+            scratch[u->ai_state->retaliate_pos] += 1;
+            u->ai_state->retaliate_ticks += 1;
+            if (u->ai_state->retaliate_ticks > 20) {
+                u->ai_state->retaliate_pos = 0;
             }
         }
     }
@@ -547,10 +547,10 @@ void World::AiAggroBrain(Group* group) {
     POSITION it = group->unit_list.GetHeadPosition();
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->ai_state->unit4 == nullptr) {
+        if (unit->ai_state->auto_target == nullptr) {
             this->DoRetreat(unit);
         } else {
-            this->DoAttackTarget(unit, unit->ai_state->unit4);
+            this->DoAttackTarget(unit, unit->ai_state->auto_target);
         }
     }
 }
@@ -843,8 +843,8 @@ void World::AiAttackBrain(Group* group, uint16_t target_yx) {
     POSITION it = group->unit_list.GetHeadPosition();
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->ai_state->unit4 != nullptr) {
-            this->DoAttackTarget(unit, unit->ai_state->unit4);
+        if (unit->ai_state->auto_target != nullptr) {
+            this->DoAttackTarget(unit, unit->ai_state->auto_target);
         } else {
             if (unit->position->CompatGetYX() == target_yx && unit->position->IsAtCellCenter()) {
                 this->SetIdleOrRetreat(unit, 1);
@@ -865,10 +865,10 @@ void World::AiSwarmBrain(Group* group, uint16_t target_yx) {
         POSITION it = group->unit_list.GetHeadPosition();
         while (it != nullptr) {
             Unit* unit = group->unit_list.GetNext(it);
-            if (unit->ai_state->unit4 == nullptr) {
+            if (unit->ai_state->auto_target == nullptr) {
                 this->SetIdleOrRetreat(unit, 1);
             } else {
-                this->DoAttackTarget(unit, unit->ai_state->unit4);
+                this->DoAttackTarget(unit, unit->ai_state->auto_target);
             }
         }
     }
@@ -1102,7 +1102,7 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
         this->SetIdleOrRetreat(caster, 0);
     } else {
         caster->ai_state->cast_action = 8;
-        caster->ai_state->unit5 = target;
+        caster->ai_state->cast_target = target;
         caster->ai_state->spell = spell;
         caster->ai_state->max_range = this->UnitMaxRange(caster);
 #ifdef A2SERVER_PATCH
@@ -1358,8 +1358,8 @@ void World::OrderGatherLoot(Unit* unit) {
 // 5aa581 (client: 5786f1) - Record PvP hit and update combat log
 void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
     attacker->ai_state->engaged = 1;
-    attacker->ai_state->position3 = target->position->CompatGetYX();
-    attacker->ai_state->counter2 = 0;
+    attacker->ai_state->retaliate_pos = target->position->CompatGetYX();
+    attacker->ai_state->retaliate_ticks = 0;
 
     this->diplomacy.RecordHostility(target, attacker, hit_flag);
 
@@ -1368,7 +1368,7 @@ void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
     this->scrape_action.payload = attacker;
     this->action_list.AddTail(this->scrape_action);
 
-    attacker->ai_state->unit6 = target;
+    attacker->ai_state->last_attacker = target;
     attacker->ai_state->tick = g_Server->tick;
 
     int32_t dxx = attacker->position->GetXx() - target->position->GetXx();
@@ -1408,8 +1408,8 @@ void World::ChaseOrCast(Unit* unit) {
         }
     }
 #endif
-    if (unit != unit->ai_state->unit5 && this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit5, unit->ai_state->max_range) == 0) {
-        this->StepTowardUnit(unit, unit->ai_state->unit5);
+    if (unit != unit->ai_state->cast_target && this->map_stuff->FacesTargetInRange(unit, unit->ai_state->cast_target, unit->ai_state->max_range) == 0) {
+        this->StepTowardUnit(unit, unit->ai_state->cast_target);
         unit->exec_state = Unit::EXEC_STEP;
     } else {
         this->StartCastAtUnit(unit);
@@ -1445,7 +1445,7 @@ void World::MonsterAiTick(Unit* unit) {
             this->StartAttack(unit);
             break;
         case 4:
-            this->StepTowardUnit(unit, unit->ai_state->unit3);
+            this->StepTowardUnit(unit, unit->ai_state->approach_target);
             break;
         case 5:
             this->ChaseOrAttack(unit);
@@ -1481,8 +1481,8 @@ void World::MonsterAiTick(Unit* unit) {
         switch (unit->ai_state->ai_state) {
         case 1:
             unit->exec_state = Unit::EXEC_ATTACK;
-            unit->ai_state->counter++;
-            if (unit->ai_state->counter > 2 && unit->attack_ready != 0) {
+            unit->ai_state->action_ticks++;
+            if (unit->ai_state->action_ticks > 2 && unit->attack_ready != 0) {
                 unit->ai_state->ai_state = 0;
                 unit->exec_state = Unit::EXEC_IDLE;
             }
@@ -1493,9 +1493,9 @@ void World::MonsterAiTick(Unit* unit) {
             } else {
                 unit->exec_state = Unit::EXEC_CAST_UNIT;
             }
-            unit->ai_state->counter++;
-            if (unit->ai_state->counter > 2) {
-                if (unit->ai_state->counter == 3) {
+            unit->ai_state->action_ticks++;
+            if (unit->ai_state->action_ticks > 2) {
+                if (unit->ai_state->action_ticks == 3) {
                     if (unit->ai_state->cast_is_area == 0) {
                         this->scrape_action.action_kind = 3;
                         this->scrape_action.actor_unit = unit;
@@ -1548,21 +1548,21 @@ void World::MonsterAiTick(Unit* unit) {
         } else if (unit->order_state == Unit::ORDER_PATROL_STEP) {
             unit->ai_state->patrol_reanchor = 1;
             unit->ai_state->cast_action = 0;
-            uint8_t x2 = unit->ai_state->position2.x;
-            uint8_t y2 = unit->ai_state->position2.y;
+            uint8_t x2 = unit->ai_state->patrol_waypoint.x;
+            uint8_t y2 = unit->ai_state->patrol_waypoint.y;
             uint8_t x1 = unit->position->GetX();
             uint8_t y1 = unit->position->GetY();
             if (this->map_stuff->ChebyshevDistanceXY(x1, y1, x2, y2) < 3) {
                 CList<uint16_t>* positions = unit->ai_state->positions_list;
                 if (positions != nullptr) {
-                    POSITION pos = positions->Find(unit->ai_state->position2);
+                    POSITION pos = positions->Find(unit->ai_state->patrol_waypoint);
                     if (pos != nullptr) {
-                        unit->ai_state->position2 = positions->GetNext(pos);
+                        unit->ai_state->patrol_waypoint = positions->GetNext(pos);
                         if (pos != nullptr) {
-                            unit->ai_state->position2 = positions->GetAt(pos);
+                            unit->ai_state->patrol_waypoint = positions->GetAt(pos);
                         }
                     } else {
-                        unit->ai_state->position2 = positions->GetHead();
+                        unit->ai_state->patrol_waypoint = positions->GetHead();
                     }
                 }
             }
@@ -1627,7 +1627,7 @@ void World::AcquireNearestTarget(Unit* unit) {
     }
 
     if (best_target != nullptr) {
-        unit->ai_state->unit = best_target;
+        unit->ai_state->attack_target = best_target;
         unit->ai_state->cast_action = 6;
         this->TickRangedApproach(unit);
     } else {
@@ -2572,11 +2572,11 @@ void World::BuildTargetLists(Unit* unit) {
     uint16_t yx = unit->position->CompatGetYX();
     visibility->RefreshUnitVisibility(unit, yx);
 
-    if (unit->pOwner->is_ai && unit->ai_state->position3 != 0) {
-        scratch[unit->ai_state->position3] += 1;
-        unit->ai_state->counter2++;
-        if (unit->ai_state->counter2 > 20) {
-            unit->ai_state->position3 = 0;
+    if (unit->pOwner->is_ai && unit->ai_state->retaliate_pos != 0) {
+        scratch[unit->ai_state->retaliate_pos] += 1;
+        unit->ai_state->retaliate_ticks++;
+        if (unit->ai_state->retaliate_ticks > 20) {
+            unit->ai_state->retaliate_pos = 0;
         }
     }
 
@@ -2735,7 +2735,7 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
     } else if (!unit->pOwner->is_ai) {
         if (!unit->IsMage() || this->ShouldPursueTarget(unit, chosen_target) == 0) {
             unit->ai_state->cast_action = 5;
-            unit->ai_state->unit = chosen_target;
+            unit->ai_state->attack_target = chosen_target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             unit->ai_state->max_range = unit->max_range;
             if (unit->IsMage() && unit->ai_state->max_range < 2 && unit->ai_state->spell_id != spell::heal) {
@@ -2751,7 +2751,7 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
     } else {
         if (!unit->IsMage() || this->PickAttackSpell(unit, chosen_target) == 0) {
             unit->ai_state->cast_action = 5;
-            unit->ai_state->unit = chosen_target;
+            unit->ai_state->attack_target = chosen_target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             unit->ai_state->max_range = unit->max_range;
 #else
@@ -2820,7 +2820,7 @@ void World::PursueTarget(Unit* unit, Unit* target) {
     }
 
     unit->ai_state->cast_action = 6;
-    unit->ai_state->unit = target;
+    unit->ai_state->attack_target = target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     unit->ai_state->max_range = unit->max_range;
 #else
@@ -2867,7 +2867,7 @@ int32_t World::IsSpellInRange(Unit* unit, Unit* other, Spell* spell) {
 void World::OrderCastAtUnit(Unit* unit, Unit* target, Spell* spell) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_CAST_UNIT;
-    unit->ai_state->unit5 = target;
+    unit->ai_state->cast_target = target;
     unit->ai_state->spell = spell;
     unit->ai_state->max_range = spell->max_range;
     unit->ai_state->cast_action = 0;
@@ -2902,7 +2902,7 @@ void World::BeginUnitOrder(Unit* unit) {
 void World::OrderHoldPosition(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_HOLD_POSITION;
-    unit->ai_state->position1 = unit->position->GetYX();
+    unit->ai_state->anchor_pos = unit->position->GetYX();
     unit->ai_state->cast_action = 0;
 }
 
@@ -2936,7 +2936,7 @@ void World::StepTowardUnit(Unit* unit, Unit* target) {
     this->map_stuff->MoveStepTowardUnit(unit, target, unit->ai_state->max_range);
     if (!unit->position->IsAtCellCenter()) {
         unit->ai_state->ai_state = 3;
-        unit->ai_state->counter = 0;
+        unit->ai_state->action_ticks = 0;
     }
     unit->exec_state = Unit::EXEC_STEP;
 }
@@ -3050,9 +3050,9 @@ void World::Destroy() {
 // 5aa78c (client: 5788fc)
 void World::StartAttack(Unit* unit) {
     unit->ai_state->ai_state = 1;
-    unit->ai_state->counter = 0;
+    unit->ai_state->action_ticks = 0;
     unit->exec_state = Unit::EXEC_ATTACK;
-    unit->cast_target = unit->ai_state->unit;
+    unit->cast_target = unit->ai_state->attack_target;
 }
 
 // Refresh group_sub position/range fields from ComputeGroupAvgPos results.
@@ -3115,7 +3115,7 @@ void World::OrderEngageTarget(Unit* unit, Unit* target) {
     } else {
         this->BeginUnitOrder(unit);
         unit->order_state = Unit::ORDER_ATTACK_UNIT;
-        unit->ai_state->unit = target;
+        unit->ai_state->attack_target = target;
         unit->ai_state->max_range = this->UnitMaxRange(unit);
         unit->ai_state->cast_action = 0;
     }
@@ -3135,7 +3135,7 @@ void World::OrderAreaCast(Unit* unit, uint8_t x, uint8_t y, Spell* spell) {
 void World::OrderStandGround(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_STAND_GROUND;
-    unit->ai_state->position1 = unit->position->CompatGetYX();
+    unit->ai_state->anchor_pos = unit->position->CompatGetYX();
     unit->ai_state->cast_action = 0;
 }
 
@@ -3146,7 +3146,7 @@ void World::OrderAttackTarget(Unit* unit, Unit* target, uint8_t range) {
         this->ResetUnitToHold(unit);
     } else {
         unit->order_state = Unit::ORDER_DEFEND_TARGET;
-        unit->ai_state->unit2 = target;
+        unit->ai_state->follow_target = target;
         unit->ai_state->cast_action = 0;
         unit->ai_state->range = (range != 0) ? range : 3;
     }
@@ -3159,7 +3159,7 @@ void World::OrderFollowTarget(Unit* unit, Unit* target, uint8_t range) {
         this->ResetUnitToHold(unit);
     } else {
         unit->order_state = Unit::ORDER_FOLLOW;
-        unit->ai_state->unit2 = target;
+        unit->ai_state->follow_target = target;
         unit->ai_state->cast_action = 0;
         unit->ai_state->range = (range != 0) ? range : 3;
     }
@@ -3169,11 +3169,11 @@ void World::OrderFollowTarget(Unit* unit, Unit* target, uint8_t range) {
 void World::OrderPatrolTo(Unit* unit, uint8_t x, uint8_t y) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_PATROL_STEP;
-    unit->ai_state->position1 = unit->position->CompatGetYX();
+    unit->ai_state->anchor_pos = unit->position->CompatGetYX();
     unit->ai_state->positions_list->RemoveAll();
     unit->ai_state->positions_list->AddHead(unit->position->CompatGetYX());
     unit->ai_state->positions_list->AddTail(PosYX(x, y).val);
-    unit->ai_state->position2 = unit->ai_state->positions_list->GetTail();
+    unit->ai_state->patrol_waypoint = unit->ai_state->positions_list->GetTail();
     unit->ai_state->patrol_reanchor = 0;
     unit->ai_state->cast_action = 0;
     this->map_stuff->visibility.ScanUnitVisibility(unit, unit->position->CompatGetYX());
@@ -3200,9 +3200,9 @@ void World::DoTurnTo(Unit* unit, uint8_t facing) {
 // 5aa7cf (client: 57893f) - commit a targeted spell cast from eye2 setup.
 void World::StartCastAtUnit(Unit* unit) {
     unit->ai_state->ai_state = 2;
-    unit->ai_state->counter = 0;
+    unit->ai_state->action_ticks = 0;
     unit->exec_state = Unit::EXEC_CAST_UNIT;
-    unit->cast_target = unit->ai_state->unit5;
+    unit->cast_target = unit->ai_state->cast_target;
     unit->casting_spell = unit->ai_state->spell;
     unit->ai_state->cast_is_area = 1;
     if (unit->ai_state->action_done == 0) {
@@ -3213,7 +3213,7 @@ void World::StartCastAtUnit(Unit* unit) {
 // 5aa84f (client: 5789bf) - commit an area spell cast from eye2 setup.
 void World::StartAreaCast(Unit* unit) {
     unit->ai_state->ai_state = 2;
-    unit->ai_state->counter = 0;
+    unit->ai_state->action_ticks = 0;
     unit->exec_state = Unit::EXEC_CAST_POS;
     unit->area_cast_x = PosYX(unit->ai_state->cast_pos).x;
     unit->area_cast_y = PosYX(unit->ai_state->cast_pos).y;
@@ -3349,7 +3349,7 @@ void World::DoMoveStepTo(Unit* unit, PosYX yx, uint8_t max_range) {
 
     if (unit->position->IsAtCellCenter() == 0) {
         unit->ai_state->ai_state = 3;
-        unit->ai_state->counter = 0;
+        unit->ai_state->action_ticks = 0;
     }
 
     unit->exec_state = Unit::EXEC_STEP;
@@ -3406,14 +3406,14 @@ void World::TickRangedApproach(Unit* unit) {
     }
 
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, unit->max_range)) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, unit->max_range)) {
 #else
-    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, this->UnitMaxRange(unit))) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, this->UnitMaxRange(unit))) {
 #endif
         this->StartAttack(unit);
         unit->exec_state = Unit::EXEC_ATTACK;
     } else {
-        uint8_t facing = this->map_stuff->GetFacingTo(unit, unit->ai_state->unit);
+        uint8_t facing = this->map_stuff->GetFacingTo(unit, unit->ai_state->attack_target);
         this->TurnToFacing(unit, facing);
         unit->exec_state = Unit::EXEC_STEP;
     }
@@ -3528,9 +3528,9 @@ void World::OrderGuardPosition(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_GUARD_POSITION;
     if (unit->position->IsAtCellCenter() == 0) {
-        unit->ai_state->position1 = unit->eye->position1;
+        unit->ai_state->anchor_pos = unit->eye->position1;
     } else {
-        unit->ai_state->position1 = unit->position->GetYX();
+        unit->ai_state->anchor_pos = unit->position->GetYX();
     }
     unit->ai_state->cast_action = 0;
 }
@@ -3538,11 +3538,11 @@ void World::OrderGuardPosition(Unit* unit) {
 // 5aa97e (client: 578aee)
 void World::ChaseOrAttack(Unit* unit) {
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
-    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, unit->max_range) == 0) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, unit->max_range) == 0) {
 #else
-    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->unit, this->UnitMaxRange(unit)) == 0) {
+    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, this->UnitMaxRange(unit)) == 0) {
 #endif
-        this->StepTowardUnit(unit, unit->ai_state->unit);
+        this->StepTowardUnit(unit, unit->ai_state->attack_target);
         unit->exec_state = Unit::EXEC_STEP;
     } else {
         this->StartAttack(unit);
@@ -3708,8 +3708,8 @@ void World::DoScriptedPatrol(Unit* unit) {
             if (unit->ai_state->ai_state == 0xFF) {
                 unit->ai_state->ai_state = 0;
             }
-            if (unit->ai_state->position1.val == 0) {
-                unit->ai_state->position1 = unit->position->GetYX();
+            if (unit->ai_state->anchor_pos.val == 0) {
+                unit->ai_state->anchor_pos = unit->position->GetYX();
             }
             this->AdvancePatrol(unit);
         }
@@ -3721,7 +3721,7 @@ void World::DoScriptedPatrol(Unit* unit) {
             uint8_t x = this->RandomRange(77, 87);
             uint8_t y = this->RandomRange(45, 55);
             PosYX pos = PosYX{x, y};
-            unit->ai_state->position1 = pos;
+            unit->ai_state->anchor_pos = pos;
             unit->ai_state->positions_list->AddTail(pos.val);
         }
         this->AdvancePatrol(unit);
@@ -4021,13 +4021,13 @@ void World::FleeFromEnemies(Unit* unit) {
 void World::DoPatrolTick(Unit* unit) {
     unit->ai_state->cast_action = 0;
     if (unit->ai_state->patrol_reanchor != 0) {
-        unit->ai_state->position1 = unit->position->CompatGetYX();
+        unit->ai_state->anchor_pos = unit->position->CompatGetYX();
         unit->ai_state->patrol_reanchor = 0;
     }
     this->AdvancePatrol(unit);
     if (unit->ai_state->cast_action == 0 || unit->ai_state->cast_action == 0xB) {
         unit->ai_state->patrol_reanchor = 1;
-        uint16_t pos = unit->ai_state->position2.val;
+        uint16_t pos = unit->ai_state->patrol_waypoint.val;
         if (unit->position->CompatGetYX() == pos) {
             CList<uint16_t>* positions = unit->ai_state->positions_list;
             POSITION found = positions->Find(pos, NULL);
@@ -4042,7 +4042,7 @@ void World::DoPatrolTick(Unit* unit) {
                 }
             }
         }
-        unit->ai_state->position2 = pos;
+        unit->ai_state->patrol_waypoint = pos;
         this->DoMoveStep(unit, pos);
     }
 }
@@ -4054,28 +4054,28 @@ void World::AdvancePatrolStep(Unit* unit) {
 
 // 5a647c (client: 5745ec) - helper for state 10/24 unit actions.
 void World::AdvancePatrol(Unit* unit) {
-    if (unit->ai_state->position1.val == 0) {
-        unit->ai_state->position1 = unit->position->GetYX();
+    if (unit->ai_state->anchor_pos.val == 0) {
+        unit->ai_state->anchor_pos = unit->position->GetYX();
     }
 
-    uint8_t y2 = unit->ai_state->position1.y;
-    uint8_t x2 = unit->ai_state->position1.x;
+    uint8_t y2 = unit->ai_state->anchor_pos.y;
+    uint8_t x2 = unit->ai_state->anchor_pos.x;
     uint8_t y1 = unit->position->GetY();
     uint8_t x1 = unit->position->GetX();
     uint8_t dist = this->map_stuff->ChebyshevDistanceXY(x1, y1, x2, y2);
     if (dist >= (unit->scan_range >> 8)) {
-        this->DoMoveStep(unit, unit->ai_state->position1.val);
+        this->DoMoveStep(unit, unit->ai_state->anchor_pos.val);
     }
 
-    UnitList* list = this->GetNearbyEnemies(unit, unit->ai_state->position1);
+    UnitList* list = this->GetNearbyEnemies(unit, unit->ai_state->anchor_pos);
     if (list->unit_list.GetCount() != 0) {
         this->DoAttackTarget(unit, list->unit_list.GetHead());
     } else {
         PosYX current_pos = unit->position->GetYX();
-        if (current_pos.val == unit->ai_state->position1.val) {
+        if (current_pos.val == unit->ai_state->anchor_pos.val) {
             this->SetIdleOrRetreat(unit, 0);
         } else {
-            this->DoMoveStep(unit, unit->ai_state->position1.val);
+            this->DoMoveStep(unit, unit->ai_state->anchor_pos.val);
         }
     }
 }
@@ -4133,7 +4133,7 @@ void World::DoSwarmMoveStep(Unit* unit, uint16_t pos_yx) {
 // 5a8829 (client: 576999)
 void World::BeginChase(Unit* unit, Unit* target, uint8_t range) {
     unit->ai_state->cast_action = 4;
-    unit->ai_state->unit3 = target;
+    unit->ai_state->approach_target = target;
     if (range != 0) {
         unit->ai_state->max_range = range;
     } else {
@@ -4200,17 +4200,17 @@ void World::RunAiUnitState(Unit* unit) {
 // 5a51a1 (client: 573311) - per-state unit action dispatcher.
 void World::ProcessUnitState(Unit* unit) {
 #ifdef A2SERVER_PATCH
-    if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->unit != nullptr && unit->ai_state->unit->IsUnit() && unit->ai_state->unit->exec_state == Unit::EXEC_DEAD) {
+    if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->attack_target != nullptr && unit->ai_state->attack_target->IsUnit() && unit->ai_state->attack_target->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
-    if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->unit2 != nullptr && unit->ai_state->unit2->IsUnit() && unit->ai_state->unit2->exec_state == Unit::EXEC_DEAD) {
+    if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->follow_target != nullptr && unit->ai_state->follow_target->IsUnit() && unit->ai_state->follow_target->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
 #else
-    if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->unit != nullptr && unit->ai_state->unit->exec_state == Unit::EXEC_DEAD) {
+    if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->attack_target != nullptr && unit->ai_state->attack_target->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
-    if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->unit2 != nullptr && unit->ai_state->unit2->exec_state == Unit::EXEC_DEAD) {
+    if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->follow_target != nullptr && unit->ai_state->follow_target->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
 #endif
@@ -4229,13 +4229,13 @@ void World::ProcessUnitState(Unit* unit) {
         this->DoSwarmMoveStep(unit, unit->ai_state->command_to);
         break;
     case Unit::ORDER_ATTACK_UNIT:
-        this->DoAttackTarget(unit, unit->ai_state->unit);
+        this->DoAttackTarget(unit, unit->ai_state->attack_target);
         break;
     case Unit::ORDER_ATTACK_MOVE:
         this->DoAttackMove(unit, unit->ai_state->command_to);
         break;
     case Unit::ORDER_DEFEND_TARGET:
-        this->TickAttackTarget(unit, unit->ai_state->unit2);
+        this->TickAttackTarget(unit, unit->ai_state->follow_target);
         break;
     case Unit::ORDER_PATROL_STEP:
         this->DoPatrolTick(unit);
@@ -4247,7 +4247,7 @@ void World::ProcessUnitState(Unit* unit) {
         this->DoGuardScan(unit);
         break;
     case Unit::ORDER_CAST_UNIT:
-        this->BeginAutobuffCast(unit, unit->ai_state->unit5, unit->ai_state->spell);
+        this->BeginAutobuffCast(unit, unit->ai_state->cast_target, unit->ai_state->spell);
         break;
     case Unit::ORDER_CAST_POS:
         this->BeginPositionCast(unit, unit->ai_state->cast_pos, unit->ai_state->spell);
@@ -4256,7 +4256,7 @@ void World::ProcessUnitState(Unit* unit) {
         this->BeginEnterBuilding(unit, unit->ai_state->enter_building);
         break;
     case Unit::ORDER_FOLLOW:
-        this->TickFollowTarget(unit, unit->ai_state->unit2);
+        this->TickFollowTarget(unit, unit->ai_state->follow_target);
         break;
     case Unit::ORDER_RETURN_HOME:
         this->DoTeleportHome(unit);
@@ -4458,7 +4458,7 @@ void World::AssignBestTargets(Group* group) {
     if (group->unit_list.GetCount() == 0 || this->nearby_list.unit_list.GetCount() == 0) {
         for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
             Unit* unit = group->unit_list.GetNext(it);
-            unit->ai_state->unit4 = nullptr;
+            unit->ai_state->auto_target = nullptr;
         }
     } else {
         for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
@@ -4476,9 +4476,9 @@ void World::AssignBestTargets(Group* group) {
             }
 
             if (best_score == 0xFFFFFF) {
-                unit->ai_state->unit4 = nullptr;
+                unit->ai_state->auto_target = nullptr;
             } else {
-                unit->ai_state->unit4 = best_target;
+                unit->ai_state->auto_target = best_target;
             }
         }
     }
@@ -4504,7 +4504,7 @@ void World::AssignNearbyTargets(Group* group) {
     if (group->unit_list.GetCount() == 0 || this->nearby_list.unit_list.GetCount() == 0) {
         for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
             Unit* unit = group->unit_list.GetNext(it);
-            unit->ai_state->unit4 = nullptr;
+            unit->ai_state->auto_target = nullptr;
         }
     } else {
         this->scrape_action.action_kind = 4;
@@ -4526,9 +4526,9 @@ void World::AssignNearbyTargets(Group* group) {
             }
 
             if (best_score == 0xFFFFFF) {
-                unit->ai_state->unit4 = nullptr;
+                unit->ai_state->auto_target = nullptr;
             } else {
-                unit->ai_state->unit4 = best_target;
+                unit->ai_state->auto_target = best_target;
             }
         }
     }
@@ -4562,14 +4562,14 @@ void World::AiGuardBrain(Group* group) {
 
     while (it != nullptr) {
         Unit* unit = group->unit_list.GetNext(it);
-        if (unit->ai_state->unit4 == nullptr) {
-            if (unit->position->GetYX() == unit->ai_state->position1 && unit->position->IsAtCellCenter()) {
+        if (unit->ai_state->auto_target == nullptr) {
+            if (unit->position->GetYX() == unit->ai_state->anchor_pos && unit->position->IsAtCellCenter()) {
                 this->SetIdleOrRetreat(unit, 1);
             } else {
-                this->DoMoveStep(unit, unit->ai_state->position1);
+                this->DoMoveStep(unit, unit->ai_state->anchor_pos);
             }
         } else {
-            this->DoAttackTarget(unit, unit->ai_state->unit4);
+            this->DoAttackTarget(unit, unit->ai_state->auto_target);
         }
     }
 }
@@ -4609,22 +4609,22 @@ void World::AiDefendBrain(Group* group) {
         } else {
             if (tick16_diff < 10) {
                 this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
-            } else if (unit->ai_state->unit4 != nullptr) {
-                this->DoAttackTarget(unit, unit->ai_state->unit4);
+            } else if (unit->ai_state->auto_target != nullptr) {
+                this->DoAttackTarget(unit, unit->ai_state->auto_target);
             } else {
                 int32_t tick_diff = std::abs((int32_t)unit->ai_state->tick - g_Server->tick);
                 if (unit->hp == unit->hp_max || tick_diff > 9) {
-                    if (unit->ai_state->counter3 == 0) {
-                        if (unit->position->GetYX() == unit->ai_state->position1 && unit->position->IsAtCellCenter()) {
+                    if (unit->ai_state->wander_ticks == 0) {
+                        if (unit->position->GetYX() == unit->ai_state->anchor_pos && unit->position->IsAtCellCenter()) {
                             this->SetIdleOrRetreat(unit, 1);
                         } else {
-                            this->DoMoveStep(unit, unit->ai_state->position1);
+                            this->DoMoveStep(unit, unit->ai_state->anchor_pos);
                         }
                     } else {
-                        unit->ai_state->counter3 += 1;
-                        this->DoMoveStep(unit, unit->ai_state->gap_0xa0);
-                        if (unit->ai_state->counter3 > 10) {
-                            unit->ai_state->counter3 = 0;
+                        unit->ai_state->wander_ticks += 1;
+                        this->DoMoveStep(unit, unit->ai_state->wander_pos);
+                        if (unit->ai_state->wander_ticks > 10) {
+                            unit->ai_state->wander_ticks = 0;
                         }
                     }
                 } else {
@@ -4841,7 +4841,7 @@ void World::CheckOP_8(TriggerCheck* check) {
 // 5b31c9 (client: 581339) - Is unit make attack
 void World::CheckOP_9(TriggerCheck* check) {
     if (check->unit->ai_state->cast_action == 5) {
-        this->trigger_variables[check->id] = check->unit->ai_state->unit->TokenID;
+        this->trigger_variables[check->id] = check->unit->ai_state->attack_target->TokenID;
     } else {
         this->trigger_variables[check->id] = 0;
     }
