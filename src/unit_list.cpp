@@ -154,7 +154,7 @@ void UnitList::ProcessTick() {
 
             // Remove from this list and add to dead units pool
             this->unit_list.RemoveAt(cur_pos);
-            g_Server->srv_stru1->units_list->AddTail(unit);
+            g_Server->object_lists->units_list->AddTail(unit);
 
             // Clean up effects
             POSITION epos = unit->_effects.GetHeadPosition();
@@ -383,7 +383,7 @@ void UnitList::RegenTick() {
     }
 
     // Process corpse decay on dead units
-    CList<Unit*>& dead_list = g_Server->srv_stru1->units_list->unit_list;
+    CList<Unit*>& dead_list = g_Server->object_lists->units_list->unit_list;
     pos = dead_list.GetHeadPosition();
     while (pos != NULL) {
         Unit* unit = dead_list.GetNext(pos);

@@ -2459,13 +2459,13 @@ void MainWindow::ServerTickPump() {
 
     char buf[2560];
 
-    if (g_Server->srv_stru1->sack_list) {
+    if (g_Server->object_lists->sack_list) {
         CString str;
         str.Format(txt_patch.GetLine(66), g_PlayersList->CountHumanPlayers(),
                                             g_ServerUnits->unit_list.GetCount(),
-                                            g_Server->srv_stru1->building_list->GetCount(),
-                                            g_Server->srv_stru1->units_list->unit_list.GetCount(),
-                                            g_Server->srv_stru1->sack_list->list.GetCount(),
+                                            g_Server->object_lists->building_list->GetCount(),
+                                            g_Server->object_lists->units_list->unit_list.GetCount(),
+                                            g_Server->object_lists->sack_list->list.GetCount(),
                                             g_Server->last_window_ms / 10,
                                             sredne,
                                             (const char*)this->current_map_name,

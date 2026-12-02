@@ -37,19 +37,19 @@ static void DetachPlayerOwnedTokens(Player* player) {
     };
     clear_unit_owner(g_ServerUnits);
     clear_unit_owner(g_UnitPool);
-    if (g_Server != nullptr && g_Server->srv_stru1 != nullptr) {
-        clear_unit_owner(g_Server->srv_stru1->units_list);
-        if (g_Server->srv_stru1->building_list != nullptr) {
-            for (POSITION building_it = g_Server->srv_stru1->building_list->GetHeadPosition(); building_it != nullptr;) {
-                Building* bld = g_Server->srv_stru1->building_list->GetNext(building_it);
+    if (g_Server != nullptr && g_Server->object_lists != nullptr) {
+        clear_unit_owner(g_Server->object_lists->units_list);
+        if (g_Server->object_lists->building_list != nullptr) {
+            for (POSITION building_it = g_Server->object_lists->building_list->GetHeadPosition(); building_it != nullptr;) {
+                Building* bld = g_Server->object_lists->building_list->GetNext(building_it);
                 if (bld != nullptr && bld->pOwner == player) {
                     bld->pOwner = nullptr;
                 }
             }
         }
-        if (g_Server->srv_stru1->sack_list != nullptr) {
-            for (POSITION sack_it = g_Server->srv_stru1->sack_list->list.GetHeadPosition(); sack_it != nullptr;) {
-                Sack* sack = g_Server->srv_stru1->sack_list->list.GetNext(sack_it);
+        if (g_Server->object_lists->sack_list != nullptr) {
+            for (POSITION sack_it = g_Server->object_lists->sack_list->list.GetHeadPosition(); sack_it != nullptr;) {
+                Sack* sack = g_Server->object_lists->sack_list->list.GetNext(sack_it);
                 if (sack != nullptr && sack->pOwner == player) {
                     sack->pOwner = nullptr;
                 }
@@ -366,7 +366,7 @@ void PlayersList::ProcessPlayerTimeouts() {
 
                 // Remove main_unit from server's units_list.
                 if (player->main_unit != nullptr) {
-                    UnitList* srv_units = g_Server->srv_stru1->units_list;
+                    UnitList* srv_units = g_Server->object_lists->units_list;
                     POSITION found = srv_units->unit_list.Find(player->main_unit);
                     if (found != nullptr) {
                         srv_units->unit_list.RemoveAt(found);

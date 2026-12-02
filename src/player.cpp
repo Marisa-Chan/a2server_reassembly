@@ -236,9 +236,9 @@ void Player::AddMoney(int32_t amount, uint32_t notify_flag) {
     }
 
     if (this->main_unit != nullptr && this->main_unit->position != nullptr && leftover != 0 &&
-        g_Server != nullptr && g_Server->srv_stru1 != nullptr && g_Server->srv_stru1->sack_list != nullptr) {
+        g_Server != nullptr && g_Server->object_lists != nullptr && g_Server->object_lists->sack_list != nullptr) {
         TokenPos pos(this->main_unit->position->x, this->main_unit->position->y, MapStuff_Instance);
-        g_Server->srv_stru1->sack_list->DumpInventoryAt(&pos, nullptr, static_cast<int>(leftover), 0);
+        g_Server->object_lists->sack_list->DumpInventoryAt(&pos, nullptr, static_cast<int>(leftover), 0);
     }
 
     g_NetStru1_main.SendInfoPacket(MONEY_UPDATE, this->money, notify_flag, this);

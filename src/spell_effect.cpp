@@ -662,7 +662,7 @@ void SpellTransport::ProcessEffects() {
     this->duration--;
     if (this->duration < 1) {
         SpellEffect* effect = (this->spell_effect != nullptr) ? this->spell_effect : this->area_effect;
-        g_Server->srv_stru1->effects_list->list.AddTail(effect);
+        g_Server->object_lists->effects_list->list.AddTail(effect);
         this->spell_effect = nullptr;
         this->area_effect = nullptr;
         this->expired = 1;

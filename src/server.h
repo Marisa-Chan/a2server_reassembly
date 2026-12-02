@@ -70,7 +70,7 @@ struct ServerObjectLists {
     SackList* sack_list;
     UnitList* units_list;
     CList<VirtualCaster*> virtual_casters_list;
-    CList<Unit*> some_unit_list;
+    CList<Unit*> dummy_casters_list;
 
     static ServerObjectLists Instance; //6cf390
 
@@ -222,13 +222,13 @@ public:
     int32_t send_full_state;
     int32_t multiplayer; // Is server flag?
     CString base_dir;
-    ServerObjectLists* srv_stru1;
+    ServerObjectLists* object_lists;
     uint8_t gap_0x80[8];
     HANDLE thread_handle;
     int32_t gap_0x8c;
     CString current_map_name;
     uint32_t has_world_state;
-    MapLoader srv1;
+    MapLoader map_loader;
     uint32_t map_code;
     Difficulty difficulty; // 1..3 (saved as raw int in games)
     CMapPtrToPtr saved_ptr_map;
@@ -306,7 +306,7 @@ public:
     void JoinErrorSend(NetClientPeer* client, int32_t error_code, const CString& str); // 4fc4f3 (client: 4f992b)
     Player* Allods2_CreatePlayer(CString name); // 500792 (client: 4fb0f3) - not used in server, but used in Allods2
 };
-ASSERT_OFFSET(Server, srv_stru1, 0x7c);
+ASSERT_OFFSET(Server, object_lists, 0x7c);
 ASSERT_OFFSET(Server, script_settings, 0x170);
 ASSERT_SIZE(Server, 0x258);
 

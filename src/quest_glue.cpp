@@ -64,9 +64,9 @@ void QuestInnGlue::ProcessEscortTarget(Quest* quest) {
         return;
     }
     if (quest->Kind() == Quest::KIND_ESCORT) {
-        Building* building = g_Server->srv_stru1->building_list->FindClosest(this->position);
+        Building* building = g_Server->object_lists->building_list->FindClosest(this->position);
         if (building != nullptr) {
-            g_Server->srv_stru1->TransferUnitOwnership(unit, building->pOwner);
+            g_Server->object_lists->TransferUnitOwnership(unit, building->pOwner);
         }
     }
     this->quest_map->QueueEvent(Quest::EVENT_UNIT_REACHED_INN, inn_id, this->building_id << 16);

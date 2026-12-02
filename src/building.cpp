@@ -171,7 +171,7 @@ int32_t Building::RollDamage(UnitToHit* to_hit, Unit* /*caster*/) {
         return damage;
     }
 
-    CList<VirtualCaster*>& vc_list = g_Server->srv_stru1->virtual_casters_list;
+    CList<VirtualCaster*>& vc_list = g_Server->object_lists->virtual_casters_list;
     POSITION pos = vc_list.GetHeadPosition();
     while (pos != nullptr) {
         POSITION cur = pos;

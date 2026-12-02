@@ -137,7 +137,7 @@ void Inn::InnCreateQuests(Player* player) {
     int32_t dist_threshold  = (map_width - 16 < 128) ? 64 : map_width / 2;
     uint8_t dist_threshold2 = 64;
 
-    BuildingsList* building_list = g_Server->srv_stru1->building_list;
+    BuildingsList* building_list = g_Server->object_lists->building_list;
 
     // =====================================================================
     //  KillN (vtable: 60F9C0)
@@ -1427,7 +1427,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         if (escort_unit == nullptr || humanoid == nullptr) {
                             g_QuestMap.UnregisterQuest(this->active_quest);
                         } else {
-                            g_Server->srv_stru1->TransferUnitOwnership(escort_unit, humanoid->pOwner);
+                            g_Server->object_lists->TransferUnitOwnership(escort_unit, humanoid->pOwner);
                         }
                         break;
                     }

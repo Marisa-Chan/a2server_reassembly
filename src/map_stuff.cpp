@@ -942,7 +942,7 @@ int32_t TerrainMap::CanOccupyCell(Unit* unit, uint8_t x, uint8_t y) {
                 } else {
                     // WAT: original code guards this call with a stub that always returns true here,
                     // so the else branch (ServerObjectLists::MakeAreaSpellEffect) is unreachable.
-                    g_Server->srv_stru1->MakeTargetSpellEffect(cell.spell_x, cell.spell_y, unit, cell.spell_id, cell.spell_damage);
+                    g_Server->object_lists->MakeTargetSpellEffect(cell.spell_x, cell.spell_y, unit, cell.spell_id, cell.spell_damage);
                 }
             }
             if (this->scratch_cell_state.small_unit != nullptr) {
@@ -1321,18 +1321,18 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
         this->DetectWatchedUnit(unit);
     }
 
-    unit_it = g_Server->srv_stru1->units_list->unit_list.GetHeadPosition();
+    unit_it = g_Server->object_lists->units_list->unit_list.GetHeadPosition();
     while (unit_it != NULL) {
-        Unit* unit = g_Server->srv_stru1->units_list->unit_list.GetNext(unit_it);
+        Unit* unit = g_Server->object_lists->units_list->unit_list.GetNext(unit_it);
         uint32_t sector = this->sector_grid[(unit->position->GetX() >> 3) + 1][(unit->position->GetY() >> 3) + 1];
         if (sector != 0) {
             unit->seen_by_mask = (uint16_t)sector;
         }
     }
 
-    POSITION effect_it = g_Server->srv_stru1->effects_list->list.GetHeadPosition();
+    POSITION effect_it = g_Server->object_lists->effects_list->list.GetHeadPosition();
     while (effect_it != NULL) {
-        SpellEffect* effect = g_Server->srv_stru1->effects_list->list.GetNext(effect_it);
+        SpellEffect* effect = g_Server->object_lists->effects_list->list.GetNext(effect_it);
         this->RegisterAreaEffect(static_cast<AreaEffect*>(effect));
     }
 

@@ -355,9 +355,9 @@ void CHlDriver::SendArenaScore(CString& name, uint32_t score, char type, Player*
 
 // 51ca5d (client: 50da69) - Send server state to player
 void CHlDriver::SendServerState(Player* player) {
-    POSITION pos = g_Server->srv_stru1->sack_list->list.GetHeadPosition();
+    POSITION pos = g_Server->object_lists->sack_list->list.GetHeadPosition();
     while (pos != nullptr) {
-        Sack* sack = g_Server->srv_stru1->sack_list->list.GetNext(pos);
+        Sack* sack = g_Server->object_lists->sack_list->list.GetNext(pos);
         this->BroadcastTokenState(sack, player, 0);
     }
 }
@@ -502,7 +502,7 @@ void CHlDriver::SendPendingUnits(Player* player) {
         }
     }
 
-    UnitList* units_list = g_Server->srv_stru1->units_list;
+    UnitList* units_list = g_Server->object_lists->units_list;
     if (units_list != nullptr) {
         POSITION pos = units_list->unit_list.GetHeadPosition();
         while (pos != nullptr) {
@@ -517,7 +517,7 @@ void CHlDriver::SendPendingUnits(Player* player) {
         }
     }
 
-    BuildingsList* building_list = g_Server->srv_stru1->building_list;
+    BuildingsList* building_list = g_Server->object_lists->building_list;
     POSITION pos = building_list->GetHeadPosition();
     while (pos != nullptr) {
         Building* building = building_list->GetNext(pos);

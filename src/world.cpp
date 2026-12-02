@@ -1323,7 +1323,7 @@ Unit* World::PickRelationUnitNear(uint16_t pos_yx, uint8_t byte_0x3c, Player* ow
 // Process pending virtual casters and fire their spells into the world.
 // 5b6346 (client: 5844b6)
 void World::ProcessVirtualCasters() {
-    CList<VirtualCaster*>& vc_list = g_Server->srv_stru1->virtual_casters_list;
+    CList<VirtualCaster*>& vc_list = g_Server->object_lists->virtual_casters_list;
     POSITION it = vc_list.GetHeadPosition();
     while (it != nullptr) {
         VirtualCaster* vc = vc_list.GetNext(it);
@@ -1331,7 +1331,7 @@ void World::ProcessVirtualCasters() {
         uint16_t pos_yx = PosYX{vc->properties[2], vc->properties[3]}.val;
         Unit* unit = this->PickRelationUnitNear(pos_yx, vc->byte_0x3c, vc->pOwner, spell->is_defensive);
         if (unit != nullptr) {
-            g_Server->srv_stru1->MakeTargetSpellEffect(vc->properties[2], vc->properties[3], unit, vc->properties[0], vc->properties[1]);
+            g_Server->object_lists->MakeTargetSpellEffect(vc->properties[2], vc->properties[3], unit, vc->properties[0], vc->properties[1]);
         }
     }
 }
@@ -2336,7 +2336,7 @@ void World::ScriptOP_0x12(TriggerAction* action) {
 
 // 5b415a (client: 5822ca) - Change unit's owner
 void World::ScriptOP_0x13(TriggerAction* action) {
-    g_Server->srv_stru1->TransferUnitOwnership(action->unit, action->player);
+    g_Server->object_lists->TransferUnitOwnership(action->unit, action->player);
 }
 
 // 5b41f9 (client: 582369) - Drop all
@@ -2353,14 +2353,14 @@ void World::ScriptOP_0x15(TriggerAction* action) {
 
     uint32_t power = action->data[5] ? action->data[5] : 99;
 
-    g_Server->srv_stru1->MakeAreaSpellEffect(from_x, from_y, to_x, to_y, spell_id, power);
+    g_Server->object_lists->MakeAreaSpellEffect(from_x, from_y, to_x, to_y, spell_id, power);
 }
 
 // 5b4183 (client: 5822f3) - Change group's owner
 void World::ScriptOP_0x16(TriggerAction* action) {
     for (POSITION pos = action->group->unit_list.GetHeadPosition(); pos != nullptr; ) {
         Unit* unit = action->group->unit_list.GetNext(pos);
-        g_Server->srv_stru1->TransferUnitOwnership(unit, action->player);
+        g_Server->object_lists->TransferUnitOwnership(unit, action->player);
     }
 }
 
@@ -2374,7 +2374,7 @@ void World::ScriptOP_0x18(TriggerAction* action) {
     uint8_t from_x = action->data[0], from_y = action->data[1];
     uint32_t spell_id = action->data[2];
     uint32_t power = action->data[3];
-    g_Server->srv_stru1->MakeTargetSpellEffect(from_x, from_y, action->unit, spell_id, power);
+    g_Server->object_lists->MakeTargetSpellEffect(from_x, from_y, action->unit, spell_id, power);
 }
 
 // 5b4347 (client: 5824b7) - Set trap: spell=data[0], power=data[1], trigger=(data[2],data[3]), source=(data[4],data[5]), target=(gap[0],gap[4])
@@ -2450,7 +2450,7 @@ void World::ScriptOP_0x1e(TriggerAction* action) {
 
 // 5b4646 (client: 5827b6) - Repop Delay
 void World::ScriptOP_0x1f(TriggerAction* action) {
-    BuildingsList* buildings = g_Server->srv_stru1->building_list;
+    BuildingsList* buildings = g_Server->object_lists->building_list;
     for (POSITION pos = buildings->GetHeadPosition(); pos != nullptr; ) {
         Building* b = buildings->GetNext(pos);
         if (b->IsOutpost()) {
@@ -4921,7 +4921,7 @@ void World::CheckOP_19(TriggerCheck* check) {
 // 5b3525 (client: 581695) - How many buildings this player have
 void World::CheckOP_20(TriggerCheck* check) {
     int32_t count = 0;
-    BuildingsList* buildings = g_Server->srv_stru1->building_list;
+    BuildingsList* buildings = g_Server->object_lists->building_list;
     for (POSITION it = buildings->GetHeadPosition(); it != nullptr;) {
         Building* building = buildings->GetNext(it);
         if (building->pOwner == check->player && building->hp > 0) {

@@ -159,7 +159,7 @@ void Outpost::RestoreOriginalUnits(Group* group) {
 
     while (unit_original != nullptr) {
         // Detach the original unit from the server's global unit list.
-        CList<Unit*>& server_units = g_Server->srv_stru1->units_list->unit_list;
+        CList<Unit*>& server_units = g_Server->object_lists->units_list->unit_list;
         POSITION found = server_units.Find(unit_original);
         if (found != nullptr) {
             server_units.RemoveAt(found);

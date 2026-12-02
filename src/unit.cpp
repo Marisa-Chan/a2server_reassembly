@@ -801,9 +801,9 @@ void Unit::ProcessEffects() {
             if (sack) {
                 g_Server->PrepareSackPickup(sack);
                 MapStuff_Instance->RemoveSack(sack);
-                POSITION pos = g_Server->srv_stru1->sack_list->list.Find(sack);
+                POSITION pos = g_Server->object_lists->sack_list->list.Find(sack);
                 if (pos) {
-                    g_Server->srv_stru1->sack_list->list.RemoveAt(pos);
+                    g_Server->object_lists->sack_list->list.RemoveAt(pos);
                 }
                 this->PickUpSack(sack);
             }
@@ -924,7 +924,7 @@ void Unit::ProcessEffects() {
         }
 
     case EXEC_INTERACT_BUILDING: { // Interact with building
-            BuildingsList* building_list = g_Server->srv_stru1->building_list;
+            BuildingsList* building_list = g_Server->object_lists->building_list;
 
 #ifdef A2SERVER_PATCH
             // Prefer the building the player actually clicked; fall back to the retail "scan a nearby building 2 cells away".
@@ -1697,7 +1697,7 @@ void Unit::Die() {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
             // Inline CreateSackFromInventory: drop inventory as a sack on the map.
             Inventory* sack_items = this->DetachInventory();
-            g_Server->srv_stru1->sack_list->DropInventoryAt(this->position, sack_items, gold, is_main);
+            g_Server->object_lists->sack_list->DropInventoryAt(this->position, sack_items, gold, is_main);
         }
 #endif
     } 
@@ -1737,7 +1737,7 @@ void Unit::Die() {
             DropPartially(this, this->inventory, 0, is_main);
 #else
             Inventory* sack_inventory = this->DetachInventory();
-            g_Server->srv_stru1->sack_list->DropInventoryAt(this->position, sack_inventory, 0, is_main);
+            g_Server->object_lists->sack_list->DropInventoryAt(this->position, sack_inventory, 0, is_main);
 #endif
         }
     }
@@ -2025,7 +2025,7 @@ void Unit::CancelQueuedSpell() {
 
 // 52d8d3 (client: 51a5f8) - Create a sack from this unit's inventory and money.
 void Unit::CreateSackFromInventory(Inventory* inventory, int32_t money, int32_t is_main_player_unit) {
-    g_Server->srv_stru1->sack_list->DropInventoryAt(this->position, inventory, money, is_main_player_unit);
+    g_Server->object_lists->sack_list->DropInventoryAt(this->position, inventory, money, is_main_player_unit);
 }
 
 // 52c163 (client: 519ea6)

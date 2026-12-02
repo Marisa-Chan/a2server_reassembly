@@ -52,8 +52,8 @@ Shop* CreateMultiShops(MapBuildingData* struc, MapAlm* mapdata)
         Shop* add_shop = CreateShopFromALMStructure(struc, mapdata);
         add_shop->TokenID = static_cast<int32_t>(additional_id);
 
-        if (g_Server != nullptr && g_Server->srv_stru1 != nullptr && g_Server->srv_stru1->building_list != nullptr) {
-            g_Server->srv_stru1->building_list->AddBuilding(add_shop);
+        if (g_Server != nullptr && g_Server->object_lists != nullptr && g_Server->object_lists->building_list != nullptr) {
+            g_Server->object_lists->building_list->AddBuilding(add_shop);
         }
 
         s_ShopReplacements[additional_id] = add_shop;

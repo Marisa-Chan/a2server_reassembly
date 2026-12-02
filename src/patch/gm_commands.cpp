@@ -322,7 +322,7 @@ void SetSpells(Unit* unit, uint32_t spells) {
 }
 
 void CreateSack(const char* item_definition, uint8_t x, uint8_t y, int money) {
-    if (g_Server == nullptr || g_Server->srv_stru1 == nullptr || g_Server->srv_stru1->sack_list == nullptr) {
+    if (g_Server == nullptr || g_Server->object_lists == nullptr || g_Server->object_lists->sack_list == nullptr) {
         return;
     }
 
@@ -335,7 +335,7 @@ void CreateSack(const char* item_definition, uint8_t x, uint8_t y, int money) {
     }
 
     TokenPos pos(x, y, MapStuff_Instance);
-    g_Server->srv_stru1->sack_list->DumpInventoryAt(&pos, inv, money, 0);
+    g_Server->object_lists->sack_list->DumpInventoryAt(&pos, inv, money, 0);
 }
 
 void DropEverything(Unit* unit, bool full) {
@@ -428,7 +428,7 @@ void KillAllUnits(Player* caster, bool ai_only) {
 }
 
 void OwnUnits(Player* from, Player* to) {
-    if (from == nullptr || to == nullptr || g_ServerUnits == nullptr || g_Server == nullptr || g_Server->srv_stru1 == nullptr) {
+    if (from == nullptr || to == nullptr || g_ServerUnits == nullptr || g_Server == nullptr || g_Server->object_lists == nullptr) {
         return;
     }
 
@@ -441,7 +441,7 @@ void OwnUnits(Player* from, Player* to) {
         if (unit->pOwner != from || unit == from->main_unit) {
             continue;
         }
-        g_Server->srv_stru1->TransferUnitOwnership(unit, to);
+        g_Server->object_lists->TransferUnitOwnership(unit, to);
     }
 }
 

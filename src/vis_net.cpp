@@ -1083,13 +1083,13 @@ void VisServerScreen::Draw() {
     if (g_Server->tic16 != 0) {
         avg_units_per_10_ticks = g_Server->total_ms / g_Server->tic16 / 10;
     }
-    if (g_Server->srv_stru1->sack_list != nullptr) {
+    if (g_Server->object_lists->sack_list != nullptr) {
         str.Format(txt_patch.GetLine(0x42),
                    g_PlayersList->CountHumanPlayers(),
                    g_ServerUnits->unit_list.GetCount(),
-                   g_Server->srv_stru1->building_list->GetCount(),
-                   g_Server->srv_stru1->units_list->unit_list.GetCount(),
-                   g_Server->srv_stru1->sack_list->list.GetCount(),
+                   g_Server->object_lists->building_list->GetCount(),
+                   g_Server->object_lists->units_list->unit_list.GetCount(),
+                   g_Server->object_lists->sack_list->list.GetCount(),
                    g_Server->last_window_ms / 10,
                    avg_units_per_10_ticks,
                    (const char*)main_wnd->current_map_name);
