@@ -107,7 +107,7 @@ struct FameDocumentView {
     uint32_t is_text;
     CBmp64* picture;
     CString str;
-    CStringArray str_arr;
+    CStringArray wrapped_lines;
     CRect rect;
     uint32_t gap_x34;
     uint32_t top_line;
