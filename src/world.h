@@ -234,7 +234,7 @@ public:
     void EvaluateTriggerChecks(); // 5b0762 (client: 57e8d2)
     void DispatchTriggerCheck(TriggerCheck* check); // 5b081e (client: 57e98e) - trigger-check dispatcher.
     void ExecuteTriggerActions(); // 5b0a6a (client: 57ebda)
-    Unit* PickRelationUnitNear(uint16_t pos_yx, uint8_t byte_0x3c, Player* owner, int32_t is_defensive); // 5b61d0 (client: 584340)
+    Unit* PickRelationUnitNear(uint16_t pos_yx, uint8_t range, Player* owner, int32_t is_defensive); // 5b61d0 (client: 584340)
     void ProcessVirtualCasters(); // 5b6346 (client: 5844b6)
     void CollectRayTargets(Unit* caster, Unit* target, CList<Unit*>* units, uint32_t rays, uint32_t max_range); // 5b5ca8 (client: 583e18) - collect units hit by a multi-ray spell
     uint16_t PackDistFacing(Unit* unit1, Unit* unit2); // 5b5c2b (client: 583d9b) - packed distance/facing metric between two units

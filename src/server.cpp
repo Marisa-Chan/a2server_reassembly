@@ -1639,7 +1639,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
 
             VirtualCaster* vcaster = new VirtualCaster();
             *vcaster->position = *building->position;
-            vcaster->byte_0x3c = static_cast<uint8_t>(effect_data->effect_id);
+            vcaster->range = static_cast<uint8_t>(effect_data->effect_id);
             vcaster->properties[0] = static_cast<uint8_t>(effect_data->type_id);
             vcaster->properties[1] = static_cast<uint8_t>(effect_data->spell_strength);
             vcaster->properties[2] = static_cast<uint8_t>(effect_data->trap_x);

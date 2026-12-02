@@ -18,7 +18,7 @@ public:
     VirtualCaster(); // 528900 (client: 517649)
 
 public:
-    uint8_t byte_0x3c;
+    uint8_t range;
     uint8_t gap_0x3d[3];
     uint8_t* properties; // Initialized with a 6-byte array.
 };
