@@ -1701,6 +1701,32 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
                     friendly_count++;
                 }
             }
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+            // BuildNearbyUnitList only inspects small_unit (ground units), so
+            // also count flying units (large_unit) in the AoE radius.
+            for (int32_t dy = -(int32_t)range; dy <= (int32_t)range; dy++) {
+                int32_t cy = (int32_t)yx.y + dy;
+                if (cy < 0 || cy > 255) {
+                    continue;
+                }
+                for (int32_t dx = -(int32_t)range; dx <= (int32_t)range; dx++) {
+                    int32_t cx = (int32_t)yx.x + dx;
+                    if (cx < 0 || cx > 255) {
+                        continue;
+                    }
+                    Unit* other = this->map_stuff->GetLargeUnitAt(PosYX(static_cast<uint8_t>(cx), static_cast<uint8_t>(cy)).val);
+                    if (other != nullptr) {
+                        if (this->diplomacy.AreAtWar(caster, other)) {
+                            enemy_count++;
+                        } else if (other == caster) {
+                            friendly_count += 100;
+                        } else {
+                            friendly_count++;
+                        }
+                    }
+                }
+            }
+#endif
             int32_t score = enemy_count - friendly_count;
             if (score > best_score) {
                 best_score = score;
@@ -2710,16 +2736,27 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
         if (!unit->IsMage() || this->ShouldPursueTarget(unit, chosen_target) == 0) {
             unit->eye2->cast_action = 5;
             unit->eye2->unit = chosen_target;
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+            unit->eye2->max_range = unit->max_range;
+            if (unit->IsMage() && unit->eye2->max_range < 2 && unit->eye2->spell_id != spell::heal) {
+                this->DoAutobuff(unit);
+            }
+#else
             unit->eye2->max_range = this->UnitMaxRange(unit);
             if (unit->IsMage() && unit->eye2->max_range < 2) {
                 this->DoAutobuff(unit);
             }
+#endif
         }
     } else {
         if (!unit->IsMage() || this->PickAttackSpell(unit, chosen_target) == 0) {
             unit->eye2->cast_action = 5;
             unit->eye2->unit = chosen_target;
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+            unit->eye2->max_range = unit->max_range;
+#else
             unit->eye2->max_range = this->UnitMaxRange(unit);
+#endif
         }
     }
 }
@@ -2784,7 +2821,11 @@ void World::PursueTarget(Unit* unit, Unit* target) {
 
     unit->eye2->cast_action = 6;
     unit->eye2->unit = target;
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    unit->eye2->max_range = unit->max_range;
+#else
     unit->eye2->max_range = this->UnitMaxRange(unit);
+#endif
 }
 
 // Pick spell by number if the unit knows it and has enough MP.
@@ -3349,14 +3390,26 @@ void World::ApproachBuilding(Unit* unit_same, Unit* unit) {
 // 5aaebc (client: 57902c) - start a melee/cast action against the unit's current target.
 void World::TickRangedApproach(Unit* unit) {
     if (unit->IsMage()) {
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+        uint8_t max_range = unit->max_range;
+        if (max_range < 2 && !unit->pOwner->is_ai && unit->eye2->spell_id != spell::heal) {
+            unit->eye2->cast_action = 0;
+            return;
+        }
+#else
         uint8_t max_range = this->UnitMaxRange(unit);
         if (max_range < 2 && !unit->pOwner->is_ai) {
             unit->eye2->cast_action = 0;
             return;
         }
+#endif
     }
 
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, unit->max_range)) {
+#else
     if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, this->UnitMaxRange(unit))) {
+#endif
         this->StartAttack(unit);
         unit->some_state = Unit::EXEC_ATTACK;
     } else {
@@ -3484,7 +3537,11 @@ void World::OrderGuardPosition(Unit* unit) {
 
 // 5aa97e (client: 578aee)
 void World::ChaseOrAttack(Unit* unit) {
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, unit->max_range) == 0) {
+#else
     if (this->map_stuff->FacesTargetInRange(unit, unit->eye2->unit, this->UnitMaxRange(unit)) == 0) {
+#endif
         this->StepTowardUnit(unit, unit->eye2->unit);
         unit->some_state = Unit::EXEC_STEP;
     } else {
