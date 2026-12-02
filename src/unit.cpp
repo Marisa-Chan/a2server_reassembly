@@ -1122,13 +1122,13 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
         return 0;
     }
 
-    int32_t dmg_min = unit_to_hit->hand_damage_min;
-    int32_t dmg_spread = unit_to_hit->hand_damage_spread;
+    int32_t dmg_min = unit_to_hit->physical_damage_min;
+    int32_t dmg_spread = unit_to_hit->physical_damage_spread;
 
-    // Top bit of `hand_damage_min` marks 15x scaled monster physical damage.
-    if ((dmg_min & HAND_DAMAGE_15X_FLAG) && attacker->IsHumanoid() == 0) {
-        dmg_min = (dmg_min & HAND_DAMAGE_VALUE_MASK) * HAND_DAMAGE_15X_MULT;
-        dmg_spread = dmg_spread * HAND_DAMAGE_15X_MULT;
+    // Top bit of `physical_damage_min` marks 15x scaled monster physical damage.
+    if ((dmg_min & PHYSICAL_DAMAGE_15X_FLAG) && attacker->IsHumanoid() == 0) {
+        dmg_min = (dmg_min & PHYSICAL_DAMAGE_VALUE_MASK) * PHYSICAL_DAMAGE_15X_MULT;
+        dmg_spread = dmg_spread * PHYSICAL_DAMAGE_15X_MULT;
     }
 
     // Target has bless AND is a humanoid -> damage x4??
@@ -1230,7 +1230,7 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
     }
 
     // Spell damage?
-    bool no_phys = (unit_to_hit->hand_damage_min + unit_to_hit->hand_damage_spread == 0);
+    bool no_phys = (unit_to_hit->physical_damage_min + unit_to_hit->physical_damage_spread == 0);
     if ((unit_to_hit->magic_damage_spread + unit_to_hit->magic_damage_min) != 0 && (attack_roll > defense || no_phys)) {
         int32_t spell_dmg = (int32_t)Random0N(unit_to_hit->magic_damage_spread) + unit_to_hit->magic_damage_min;
 #ifdef A2TANGAR_HAT
@@ -2182,11 +2182,11 @@ void Unit::ApplyMonsterInfo(const CArray<MonsterInfoData>& values) {
     }
     if (attack_type < 1) {
         if (attack_min < 128 && attack_delta <= attack_min + 255) {
-            this->hit_values.hand_damage_min = (uint8_t)attack_min;
-            this->hit_values.hand_damage_spread = (uint8_t)attack_delta;
+            this->hit_values.physical_damage_min = (uint8_t)attack_min;
+            this->hit_values.physical_damage_spread = (uint8_t)attack_delta;
         } else {
-            this->hit_values.hand_damage_min = (uint8_t)(attack_min / HAND_DAMAGE_15X_MULT < HAND_DAMAGE_VALUE_MASK ? attack_min / HAND_DAMAGE_15X_MULT : HAND_DAMAGE_VALUE_MASK) | HAND_DAMAGE_15X_FLAG;
-            this->hit_values.hand_damage_spread = (uint8_t)(attack_delta / HAND_DAMAGE_15X_MULT < 0xff ? attack_delta / HAND_DAMAGE_15X_MULT : 0xff);
+            this->hit_values.physical_damage_min = (uint8_t)(attack_min / PHYSICAL_DAMAGE_15X_MULT < PHYSICAL_DAMAGE_VALUE_MASK ? attack_min / PHYSICAL_DAMAGE_15X_MULT : PHYSICAL_DAMAGE_VALUE_MASK) | PHYSICAL_DAMAGE_15X_FLAG;
+            this->hit_values.physical_damage_spread = (uint8_t)(attack_delta / PHYSICAL_DAMAGE_15X_MULT < 0xff ? attack_delta / PHYSICAL_DAMAGE_15X_MULT : 0xff);
         }
     } else if (attack_type == 1) {
         this->hit_values.special_damage_min = (uint8_t)attack_min;
@@ -2196,8 +2196,8 @@ void Unit::ApplyMonsterInfo(const CArray<MonsterInfoData>& values) {
         this->hit_values.magic_damage_spread = (uint8_t)(-attack_delta);
     } else if (attack_type == 3) {
         this->unit_attrs |= ATTR_PIERCING;
-        this->hit_values.hand_damage_min = (uint8_t)attack_min;
-        this->hit_values.hand_damage_spread = (uint8_t)attack_delta;
+        this->hit_values.physical_damage_min = (uint8_t)attack_min;
+        this->hit_values.physical_damage_spread = (uint8_t)attack_delta;
     }
     if (data.attack != -1) {
         this->hit_values.attack = (int16_t)data.attack;
@@ -2469,8 +2469,8 @@ void Humanoid::InitStats() {
     this->eye->rotation_speed = 8;
     this->charge = 8;
     this->relax = 4;
-    this->hit_values.hand_damage_min = 1;
-    this->hit_values.hand_damage_spread = 2 - this->hit_values.hand_damage_min;
+    this->hit_values.physical_damage_min = 1;
+    this->hit_values.physical_damage_spread = 2 - this->hit_values.physical_damage_min;
 
     this->eye->SetPathMaskByMovement(this);
 }
@@ -2688,8 +2688,8 @@ void Humanoid::RecalcStats() {
 #endif
 
     const double body_pow = std::pow(1.1, static_cast<double>(this->body));
-    this->hit_values.hand_damage_spread = static_cast<uint8_t>(body_pow / 20.0);
-    this->hit_values.hand_damage_min = this->hit_values.hand_damage_spread;
+    this->hit_values.physical_damage_spread = static_cast<uint8_t>(body_pow / 20.0);
+    this->hit_values.physical_damage_min = this->hit_values.physical_damage_spread;
 
     const double reaction_pow = std::pow(1.1, static_cast<double>(this->reaction));
     this->hit_values.attack = static_cast<uint16_t>((body_pow + reaction_pow) / 5.0);
@@ -2723,7 +2723,7 @@ void Humanoid::RecalcStats() {
     if (this->hit_values.physical_damage_type != 0 && this->hit_values.physical_damage_type < this->hit_values.skill_levels.size()) {
         const int16_t lvl = this->hit_values.skill_levels[this->hit_values.physical_damage_type];
         this->hit_values.attack = this->hit_values.attack + lvl * 3;
-        this->hit_values.hand_damage_min = static_cast<uint8_t>(this->hit_values.hand_damage_min + (lvl / 5));
+        this->hit_values.physical_damage_min = static_cast<uint8_t>(this->hit_values.physical_damage_min + (lvl / 5));
     }
 
     this->hit_values.special_damage_min = 0;

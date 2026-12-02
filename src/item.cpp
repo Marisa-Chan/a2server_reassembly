@@ -782,8 +782,8 @@ void Weapon::LoadEquipInfo(WorldEquip* params) {
     EquipData* data = &params->Values()[0];
 
     double damage_mult = (double)mat->data.damage * shape->data.damage;
-    this->hit_values.hand_damage_min = (uint8_t)((double)data->damage_min * damage_mult + 0.5);
-    this->hit_values.hand_damage_spread = (uint8_t)((double)data->damage_max * damage_mult - this->hit_values.hand_damage_min + 0.5);
+    this->hit_values.physical_damage_min = (uint8_t)((double)data->damage_min * damage_mult + 0.5);
+    this->hit_values.physical_damage_spread = (uint8_t)((double)data->damage_max * damage_mult - this->hit_values.physical_damage_min + 0.5);
 
     this->hit_values.attack = (int16_t)((double)data->attack * mat->data.attack * shape->data.attack + 0.5);
     this->protections.defense = (int16_t)((double)data->defense * mat->data.defense * shape->data.defense + 0.5);
@@ -1243,8 +1243,8 @@ Item* Weapon::Equip(Unit* unit) {
     unit->weapon = this;
     int32_t attack_type = this->world_equip->Values()[0].attack_type;
     if (attack_type < weapon_attack::staff_threshold) {
-        unit->equipment_extra.hit_values.hand_damage_min += this->hit_values.hand_damage_min;
-        unit->equipment_extra.hit_values.hand_damage_spread += this->hit_values.hand_damage_spread;
+        unit->equipment_extra.hit_values.physical_damage_min += this->hit_values.physical_damage_min;
+        unit->equipment_extra.hit_values.physical_damage_spread += this->hit_values.physical_damage_spread;
         unit->equipment_extra.protections.defense += this->protections.defense;
         unit->equipment_extra.hit_values.magic_damage_min = this->hit_values.magic_damage_min;
         unit->equipment_extra.hit_values.magic_damage_spread = this->hit_values.magic_damage_spread;
@@ -1253,12 +1253,12 @@ Item* Weapon::Equip(Unit* unit) {
         unit->hit_values.physical_damage_type = (uint8_t)attack_type;
     } else {
         if (attack_type == weapon_attack::staff_fire) {
-            unit->equipment_extra.hit_values.magic_damage_min += this->hit_values.hand_damage_min;
-            unit->equipment_extra.hit_values.magic_damage_spread += this->hit_values.hand_damage_spread;
+            unit->equipment_extra.hit_values.magic_damage_min += this->hit_values.physical_damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread += this->hit_values.physical_damage_spread;
             unit->equipment_extra.hit_values.magic_sphere = magic_sphere::fire;
         } else if (attack_type == weapon_attack::staff_water) {
-            unit->equipment_extra.hit_values.magic_damage_min += this->hit_values.hand_damage_min;
-            unit->equipment_extra.hit_values.magic_damage_spread += this->hit_values.hand_damage_spread;
+            unit->equipment_extra.hit_values.magic_damage_min += this->hit_values.physical_damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread += this->hit_values.physical_damage_spread;
             unit->equipment_extra.hit_values.magic_sphere = magic_sphere::water;
         }
         unit->equipment_extra.hit_values.attack = unit->hit_values.skill_levels[weapon_attack::unarmed];
@@ -1285,15 +1285,15 @@ void Weapon::Unequip(Unit* unit) {
     this->RemoveEffects(unit);
     int32_t attack_type = this->world_equip->Values()[0].attack_type;
     if (attack_type < weapon_attack::staff_threshold) {
-        unit->equipment_extra.hit_values.hand_damage_min -= this->hit_values.hand_damage_min;
-        unit->equipment_extra.hit_values.hand_damage_spread -= this->hit_values.hand_damage_spread;
+        unit->equipment_extra.hit_values.physical_damage_min -= this->hit_values.physical_damage_min;
+        unit->equipment_extra.hit_values.physical_damage_spread -= this->hit_values.physical_damage_spread;
         unit->equipment_extra.protections.defense -= this->protections.defense;
         unit->equipment_extra.hit_values.magic_sphere = 0;
         unit->equipment_extra.hit_values.magic_damage_min = 0;
         unit->equipment_extra.hit_values.magic_damage_spread = 0;
     } else if (attack_type == weapon_attack::staff_fire || attack_type == weapon_attack::staff_water) {
-        unit->equipment_extra.hit_values.magic_damage_min -= this->hit_values.hand_damage_min;
-        unit->equipment_extra.hit_values.magic_damage_spread -= this->hit_values.hand_damage_spread;
+        unit->equipment_extra.hit_values.magic_damage_min -= this->hit_values.physical_damage_min;
+        unit->equipment_extra.hit_values.magic_damage_spread -= this->hit_values.physical_damage_spread;
         unit->equipment_extra.hit_values.magic_sphere = 0;
     }
     unit->equipment_extra.hit_values.attack -= this->hit_values.attack;
@@ -1357,8 +1357,8 @@ void Weapon::WriteState(PacketUnitStateVec* pkt, uint8_t* slot) {
     int32_t suitable_for = this->world_equip->Values()[0].suitable_for;
     if (suitable_for & equip_suitable::warrior) {
         slot[4] |= ItemWireFlags::FLAG_WARRIOR;
-        pkt->AppendByteByte(modifier::damagemin, this->hit_values.hand_damage_min, slot);
-        pkt->AppendByteByte(modifier::damagemax, this->hit_values.hand_damage_spread, slot);
+        pkt->AppendByteByte(modifier::damagemin, this->hit_values.physical_damage_min, slot);
+        pkt->AppendByteByte(modifier::damagemax, this->hit_values.physical_damage_spread, slot);
         if (this->hit_values.attack > 0) {
             pkt->AppendByteByte(modifier::tohit, this->hit_values.attack, slot);
         }

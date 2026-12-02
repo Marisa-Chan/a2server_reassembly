@@ -1533,8 +1533,8 @@ void CUnit::CopyFromUnit(const Unit& uni) {
     this->attack = uni.hit_values.attack;
     this->defence = uni.protections.defense;
     this->absorb = uni.protections.absorption;
-    this->hand_dmg_min = uni.hit_values.hand_damage_min;
-    this->hand_dmg_spread = uni.hit_values.hand_damage_spread;
+    this->hand_dmg_min = uni.hit_values.physical_damage_min;
+    this->hand_dmg_spread = uni.hit_values.physical_damage_spread;
     this->speed = uni.speed;
     this->scan_range = uni.scan_range;
     this->serverId = uni.server_id;
@@ -3884,9 +3884,9 @@ void CUnit::DrawStatsPanel(CRect* rect) {
             g_font2->DrawTextWithShadow(rect->left + 6, rect->top + 0x62, TxtFile::AllLines[0x19], CGameFont::ALIGN_LEFT_TOP, label_color, 1);
             uint32_t dmg_min = this->hand_dmg_min;
             uint32_t dmg_spread = this->hand_dmg_spread;
-            if ((this->hand_dmg_min & Unit::HAND_DAMAGE_15X_FLAG) != 0 && (this->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) == 0) {
-                dmg_min = (dmg_min & Unit::HAND_DAMAGE_VALUE_MASK) * Unit::HAND_DAMAGE_15X_MULT;
-                dmg_spread = dmg_spread * Unit::HAND_DAMAGE_15X_MULT;
+            if ((this->hand_dmg_min & Unit::PHYSICAL_DAMAGE_15X_FLAG) != 0 && (this->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) == 0) {
+                dmg_min = (dmg_min & Unit::PHYSICAL_DAMAGE_VALUE_MASK) * Unit::PHYSICAL_DAMAGE_15X_MULT;
+                dmg_spread = dmg_spread * Unit::PHYSICAL_DAMAGE_15X_MULT;
             }
             sprintf(buf1, "%d", this->attack);
             sprintf(buf2, "%d-%d", dmg_min, dmg_min + dmg_spread);

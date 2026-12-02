@@ -235,8 +235,8 @@ void TangarFixSummonedUnit(Unit* unit, int level) {
 
     unit->hp_max = changes.hp_max[level-1];
     unit->hp = changes.hp_max[level-1];
-    unit->hit_values.hand_damage_min = changes.damage_min[level-1];
-    unit->hit_values.hand_damage_spread = changes.damage_spread[level-1];
+    unit->hit_values.physical_damage_min = changes.damage_min[level-1];
+    unit->hit_values.physical_damage_spread = changes.damage_spread[level-1];
     unit->protections.defense = changes.defence[level-1];
     unit->hit_values.attack = changes.attack[level-1];
     unit->protections.absorption = changes.absorption[level-1];

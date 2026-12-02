@@ -101,7 +101,7 @@ public: // VTable at 60f2e0.
 
 public:
     DirectDamage(); // 540b21 (client: 5281d6)
-    DirectDamage(uint8_t hand_damage_min, uint8_t hand_damage_spread); // 540b82 (client: 528237)
+    DirectDamage(uint8_t physical_damage_min, uint8_t physical_damage_spread); // 540b82 (client: 528237)
     DirectDamage(DirectDamage* src); // 540bf7 (client: 5282ac)
 
 public:

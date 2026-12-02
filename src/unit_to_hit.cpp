@@ -11,8 +11,8 @@ void UnitToHit::Clear() {
 
     this->attack = 0;
     this->physical_damage_type = 0;
-    this->hand_damage_min = 0;
-    this->hand_damage_spread = 0;
+    this->physical_damage_min = 0;
+    this->physical_damage_spread = 0;
     this->special_damage_min = 0;
     this->special_damage_spread = 0;
     this->magic_damage_min = 0;
@@ -32,8 +32,8 @@ UnitToHit& UnitToHit::operator=(const UnitToHit& b) {
         this->skill_levels[i] = b.skill_levels[i];
     }
     this->attack = b.attack;
-    this->hand_damage_min = b.hand_damage_min;
-    this->hand_damage_spread = b.hand_damage_spread;
+    this->physical_damage_min = b.physical_damage_min;
+    this->physical_damage_spread = b.physical_damage_spread;
     this->special_damage_min = b.special_damage_min;
     this->special_damage_spread = b.special_damage_spread;
     this->magic_damage_min = b.magic_damage_min;
@@ -48,8 +48,8 @@ UnitToHit& UnitToHit::operator+=(const UnitToHit &b) {
         this->skill_levels[i] += b.skill_levels[i];
     }
     this->attack += b.attack;
-    this->hand_damage_min += b.hand_damage_min;
-    this->hand_damage_spread += b.hand_damage_spread;
+    this->physical_damage_min += b.physical_damage_min;
+    this->physical_damage_spread += b.physical_damage_spread;
     this->special_damage_min += b.special_damage_min;
     this->special_damage_spread += b.special_damage_spread;
     this->magic_damage_min += b.magic_damage_min;
@@ -64,8 +64,8 @@ UnitToHit& UnitToHit::operator-=(const UnitToHit &b) {
         this->skill_levels[i] -= b.skill_levels[i];
     }
     this->attack -= b.attack;
-    this->hand_damage_min -= b.hand_damage_min;
-    this->hand_damage_spread -= b.hand_damage_spread;
+    this->physical_damage_min -= b.physical_damage_min;
+    this->physical_damage_spread -= b.physical_damage_spread;
     this->special_damage_min -= b.special_damage_min;
     this->special_damage_spread -= b.special_damage_spread;
     this->magic_damage_min -= b.magic_damage_min;
@@ -80,8 +80,8 @@ UnitToHit& UnitToHit::operator-=(const UnitToHit &b) {
 // 533ea3 (client: 51f6a8)
 void UnitToHit::AddHits(const UnitToHit &b) {
     this->attack += b.attack;
-    this->hand_damage_min += b.hand_damage_min;
-    this->hand_damage_spread += b.hand_damage_spread;
+    this->physical_damage_min += b.physical_damage_min;
+    this->physical_damage_spread += b.physical_damage_spread;
     this->special_damage_min += b.special_damage_min;
     this->special_damage_spread += b.special_damage_spread;
     this->magic_damage_min += b.magic_damage_min;

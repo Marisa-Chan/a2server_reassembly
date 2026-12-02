@@ -126,9 +126,9 @@ public:
     };
 
     enum : uint8_t {
-        HAND_DAMAGE_VALUE_MASK = 0x7F,
-        HAND_DAMAGE_15X_FLAG   = 0x80,
-        HAND_DAMAGE_15X_MULT   = 15,
+        PHYSICAL_DAMAGE_VALUE_MASK = 0x7F,
+        PHYSICAL_DAMAGE_15X_FLAG   = 0x80,
+        PHYSICAL_DAMAGE_15X_MULT   = 15,
     };
 
     enum OrderState : int32_t {

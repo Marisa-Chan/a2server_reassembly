@@ -976,12 +976,12 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
     // bit 0x20000: physical damage.
     if (mask & UNIT_UPD_HAND_DAMAGE) {
-        uint8_t s1 = unit->hit_values.hand_damage_min
+        uint8_t s1 = unit->hit_values.physical_damage_min
                    + unit->hit_values.special_damage_min
                    + unit->hit_values.magic_damage_min;
         pkt->PutByte(UNIT_UPD_HAND_DAMAGE, s1);
 
-        uint8_t s2 = unit->hit_values.hand_damage_spread
+        uint8_t s2 = unit->hit_values.physical_damage_spread
                    + unit->hit_values.special_damage_spread
                    + unit->hit_values.magic_damage_spread;
         pkt->PutByte(UNIT_UPD_HAND_DAMAGE, s2);

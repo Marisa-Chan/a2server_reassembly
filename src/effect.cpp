@@ -355,11 +355,11 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
         case modifier::damagemin:
         case modifier::damage:
         case modifier::damagebonus:
-            unit->equipment_extra.hit_values.hand_damage_min += value;
+            unit->equipment_extra.hit_values.physical_damage_min += value;
             unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
             break;
         case modifier::damagemax:
-            unit->equipment_extra.hit_values.hand_damage_spread += value;
+            unit->equipment_extra.hit_values.physical_damage_spread += value;
             unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
             break;
         case modifier::defence:
@@ -926,10 +926,10 @@ DirectDamage::DirectDamage() {
 }
 
 // 540b82 (client: 528237)
-DirectDamage::DirectDamage(uint8_t hand_damage_min, uint8_t hand_damage_spread) {
+DirectDamage::DirectDamage(uint8_t physical_damage_min, uint8_t physical_damage_spread) {
     this->caster = nullptr;
-    this->unit_to_hit.hand_damage_min = hand_damage_min;
-    this->unit_to_hit.hand_damage_spread = hand_damage_spread;
+    this->unit_to_hit.physical_damage_min = physical_damage_min;
+    this->unit_to_hit.physical_damage_spread = physical_damage_spread;
 }
 
 // 540bf7 (client: 5282ac)
