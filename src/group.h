@@ -29,9 +29,7 @@ public:
 
 public:
     uint16_t gap_0x0;
-    uint8_t gap_0x2[6];
-    uint8_t gap_0x8;
-    uint8_t gap_0x9;
+    uint8_t gap_0x2[8];
     uint16_t order_pos;
     uint8_t gap_0xc[9];
     uint8_t order_age;

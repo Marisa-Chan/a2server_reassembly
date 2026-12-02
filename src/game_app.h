@@ -20,8 +20,7 @@ struct Server;
 #pragma pack(push, 1)
 struct ItemNamePktEntry {
     uint16_t id;        // 0x00 - item type id (high byte = category, low byte = index)
-    uint8_t gap_2;    // 0x02
-    uint8_t gap_3;    // 0x03
+    uint8_t gap_2[2];
     uint8_t flags;      // 0x04 - template flags (OR'd into runtime item flags)
     uint8_t mods_count;    // 0x05
     uint8_t data_len;   // 0x06 - length of variable data following this header

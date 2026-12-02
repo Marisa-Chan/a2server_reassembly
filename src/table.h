@@ -42,10 +42,7 @@ protected:
 ASSERT_SIZE(TableLine, 0x1c);
 
 struct MatShapeData {
-    uint32_t gap_0x0;
-    uint32_t gap_0x4;
-    uint32_t gap_0x8;
-    uint32_t gap_0xc;
+    uint8_t gap_0x0[0x10];
     double price;
     double weight;
     double damage;

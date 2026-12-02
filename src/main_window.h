@@ -292,14 +292,7 @@ public:
     int32_t main_sphere = 0;
     int32_t face = 0;
     int32_t hat_id = 0;
-    int32_t gap_0x68 = 0;
-    int32_t gap_0x6c = 0;
-    int32_t gap_0x70 = 0;
-    int32_t gap_0x74 = 0;
-    int32_t gap_0x78 = 0;
-    int32_t gap_0x7c = 0;
-    int32_t gap_0x80 = 0;
-    int32_t gap_0x84 = 0;
+    uint8_t gap_0x68[0x20] = { 0 };
     int32_t color = 0;
     UserShortcut shortcuts[9];
     CStringArray characterRosterNames;

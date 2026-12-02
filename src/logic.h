@@ -76,8 +76,7 @@ public:
     CList<Check>* checks;
     CList<int32_t>* actions;
     uint32_t once;
-    uint8_t gap_0xc[4];
-    uint32_t gap_0x10;
+    uint8_t gap_0xc[8];
     uint32_t trigger_id;
 
 public:

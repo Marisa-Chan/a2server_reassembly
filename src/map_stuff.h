@@ -433,8 +433,7 @@ public:
     uint8_t* overlay_map;
     uint8_t abrightness;
     uint8_t contrast;
-    uint8_t gap_0x1e;
-    uint8_t gap_0x1f;
+    uint8_t gap_0x1e[2];
     double inv_sun_angle;
     int32_t terrain_tile_mask;
     int32_t daytime_minutes;

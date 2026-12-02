@@ -233,8 +233,7 @@ public:
     int16_t weight;
     uint8_t shelf_refcount;
     uint8_t shelf_id; // Shelf ID?
-    uint8_t gap_0x4e;
-    uint8_t gap_0x4f;
+    uint8_t gap_0x4e[2];
     uint32_t special_flag;
     uint32_t upgraded_at_inn;
 };

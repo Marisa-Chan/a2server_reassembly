@@ -111,8 +111,7 @@ public:
     uint32_t team_ready;
     uint32_t team; // Team play: 0 for blue team, 1 for red team.
     uint16_t building_entered_from_yx;
-    uint8_t gap_0xa76;
-    uint8_t gap_0xa77;
+    uint8_t gap_0xa76[2];
     CString login;
     uint32_t last_save_tick;
     uint32_t hat_char_id1;

@@ -233,10 +233,7 @@ public:
     CWordArray units_order;
     int16_t select_index;
     int16_t select_category;
-    int32_t gap_0x134;
-    int32_t gap_0x138;
-    int32_t gap_0x13c;
-    int32_t gap_0x140;
+    uint8_t gap_0x134[0x10];
     int32_t placement_lock;
     int32_t dialog_active;
     int32_t dirty;

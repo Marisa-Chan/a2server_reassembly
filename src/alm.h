@@ -9,8 +9,7 @@
 
 struct MapHeader {
     char file_signature[4]; // "M7R\x00"
-    uint32_t gap_0x4; // Maybe ALM size?
-    uint32_t gap_0x8;
+    uint8_t gap_0x4[8];
     uint32_t section_count;
     uint32_t version;
 };

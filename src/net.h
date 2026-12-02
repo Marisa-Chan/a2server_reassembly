@@ -346,10 +346,7 @@ enum EquipSlotFlag : uint32_t {
 struct PackerTail {
     PackerTail* child0;
     PackerTail* child1;
-    int32_t gap_0x8;
-    int32_t gap_0xc;
-    int32_t gap_0x10;
-    int32_t gap_0x14;
+    uint8_t gap_0x8[0x10];
 };
 ASSERT_SIZE(PackerTail, 0x18);
 
@@ -712,11 +709,7 @@ struct CLlAddress : CLlName {
     char address[256];
     union {
         struct {
-            uint32_t gap_0x200;
-            uint32_t gap_0x204;
-            uint32_t gap_0x208;
-            uint32_t gap_0x20c;
-            uint32_t gap_0x210;
+            uint8_t gap_0x200[0x14];
         };
         GUID guid;
         ComSettings com;

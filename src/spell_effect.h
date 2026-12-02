@@ -129,8 +129,7 @@ public:
     SpellEffect* spell_effect;
     AreaEffect* area_effect;
     int16_t duration;
-    uint8_t gap_0x52;
-    uint8_t gap_0x53;
+    uint8_t gap_0x52[2];
 };
 ASSERT_SIZE(SpellTransport, 0x54);
 

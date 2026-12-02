@@ -117,10 +117,7 @@ public:
     CBmp64* bmp_down_shine_on;
     CBmp64* bmp_arrow_up;
     CBmp64* bmp_arrow_down;
-    uint32_t gap_0xc0;
-    uint32_t gap_0xc4;
-    uint32_t gap_0xc8;
-    uint32_t gap_0xcc;
+    uint8_t gap_0xc0[0x10];
     int32_t selected_row;
     int32_t hovered_row;
     int32_t renaming;

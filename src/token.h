@@ -62,8 +62,7 @@ public:
     PosYX YX;
     uint8_t x_subcell; // When a unit is moving, this holds the subcell position in 1/256ths of a cell. Middle of the cell is 128.
     uint8_t y_subcell;
-    uint8_t gap_x6;
-    uint8_t gap_x7;
+    uint8_t gap_x6[2];
     TerrainMap* pInstance;
 
 public:
@@ -138,8 +137,7 @@ public:
     TokenPos* position = nullptr;
     Player* pOwner = nullptr;
     uint16_t sent_to_mask;
-    int8_t gap_x1a;
-    int8_t gap_x1b;
+    int8_t gap_x1a[2];
     int32_t worth; // Item/effect price, sack total gold+item value, or unit bounty/XP worth (1% of experience on humanoids).
     CList<Effect*> _effects;
 };

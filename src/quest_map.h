@@ -18,9 +18,7 @@ struct DeferredQuestEvent {
     uint32_t event_type;
     uint32_t param_a;
     uint32_t param_b;
-    uint32_t gap_0x10;
-    uint32_t gap_0x14;
-    uint32_t gap_0x18;
+    uint8_t gap_0x10[12];
 };
 ASSERT_OFFSET(DeferredQuestEvent, param_b, 0xc);
 ASSERT_SIZE(DeferredQuestEvent, 0x1c);
