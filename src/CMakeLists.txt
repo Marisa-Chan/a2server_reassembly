@@ -187,8 +187,9 @@ add_executable(rea2ct ${A2_SOURCES} ${A2CLIENT_PATCHES})
 
 # Pin to what the build already defaulted to (26100 SDK MAXVER) — silences
 # the "_WIN32_WINNT not defined" warning in every TU.
+# _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR avoids a null-deref crash in std::mutex::lock on older msvcp140.dll (< 14.40, e.g. VS 2019 redist).
 set(A2_COMPILE_DEFS
-  _AFXDLL;FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
+  _AFXDLL;FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00;_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR
 )
 
 foreach(TARGET rea2s rea2c rea2sp rea2st rea2cp rea2ct)
