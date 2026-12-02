@@ -3447,10 +3447,7 @@ BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
     if (g_IsServer == 0) {
         CWnd* mwnd = AfxGetMainWnd();
         if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
-            CRect wnd_rc;
-            mwnd->GetWindowRect(&wnd_rc);
-            lpPoint->x -= wnd_rc.left;
-            lpPoint->y -= wnd_rc.top;
+            mwnd->ScreenToClient(lpPoint);
         }
         CPoint lpt = PhysicalToLogicalPoint(*lpPoint);
         lpPoint->x = lpt.x;
@@ -3464,10 +3461,7 @@ BOOL SetLogicalCursorPos(int32_t x, int32_t y) {
         CPoint ppt = LogicalToPhysicalPoint(x, y);
         CWnd* mwnd = AfxGetMainWnd();
         if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
-            CRect wnd_rc;
-            mwnd->GetWindowRect(&wnd_rc);
-            ppt.x += wnd_rc.left;
-            ppt.y += wnd_rc.top;
+            mwnd->ClientToScreen(&ppt);
         }
         return SetCursorPos(ppt.x, ppt.y);
     }
@@ -3495,13 +3489,89 @@ static void SampleRowBilinear32(const uint16_t* srow, int32_t dst_left, int32_t 
     }
 }
 
+static uint32_t g_dib32_lut[65536];
+static bool g_dib32_lut_ready = false;
+static std::vector<uint32_t> g_dib32_buf;
+
+static void EnsureDib32Lut() {
+    if (g_dib32_lut_ready) {
+        return;
+    }
+    for (uint32_t c = 0; c < 65536; c++) {
+        uint32_t r5 = (c >> 11) & 0x1F;
+        uint32_t g6 = (c >> 5) & 0x3F;
+        uint32_t b5 = c & 0x1F;
+        uint32_t r8 = (r5 << 3) | (r5 >> 2);
+        uint32_t g8 = (g6 << 2) | (g6 >> 4);
+        uint32_t b8 = (b5 << 3) | (b5 >> 2);
+        g_dib32_lut[c] = (r8 << 16) | (g8 << 8) | b8;
+    }
+    g_dib32_lut_ready = true;
+}
+
+static void PresentWindowedGdiRect(HWND hwnd, const CRect& r, int32_t src_w) {
+    const int32_t w = r.Width();
+    const int32_t h = r.Height();
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+
+    EnsureDib32Lut();
+
+    const size_t pixel_count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (g_dib32_buf.size() < pixel_count) {
+        g_dib32_buf.resize(pixel_count);
+    }
+
+    const uint16_t* src_row = g_surf1_buf + r.top * src_w + r.left;
+    uint32_t* dst_row = g_dib32_buf.data();
+    for (int32_t y = 0; y < h; y++) {
+        for (int32_t x = 0; x < w; x++) {
+            dst_row[x] = g_dib32_lut[src_row[x]];
+        }
+        src_row += src_w;
+        dst_row += w;
+    }
+
+    HDC hdc = ::GetDC(hwnd);
+    if (hdc == nullptr) {
+        return;
+    }
+
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    ::SetDIBitsToDevice(
+        hdc,
+        r.left, r.top,
+        static_cast<DWORD>(w), static_cast<DWORD>(h),
+        0, 0,
+        0, static_cast<UINT>(h),
+        g_dib32_buf.data(),
+        &bmi,
+        DIB_RGB_COLORS);
+
+    ::ReleaseDC(hwnd, hdc);
+}
+
 void PresentPrimarySurfaceRect(const CRect& rect) {
-    if (g_IsServer != 0 || g_ddsurface == nullptr || g_surf1_buf == nullptr) {
+    if (g_IsServer != 0 || g_surf1_buf == nullptr) {
         return;
     }
 
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
-    if (mwnd == nullptr || mwnd->has_focus == 0) {
+    if (mwnd == nullptr || mwnd->GetSafeHwnd() == nullptr || mwnd->IsIconic()) {
+        return;
+    }
+
+    const bool windowed = tangar_cfg::IsWindowed();
+    if (!windowed && (g_ddsurface == nullptr || mwnd->has_focus == 0)) {
         return;
     }
 
@@ -3512,11 +3582,20 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
 
     const int32_t src_w = g_ScreenSize.right;
     const int32_t src_h = g_ScreenSize.bottom;
+    if (src_w <= 0 || src_h <= 0) {
+        return;
+    }
+
+    if (windowed) {
+        PresentWindowedGdiRect(mwnd->m_hWnd, r, src_w);
+        return;
+    }
+
     const CRect disp_rect = GetEffectiveDisplaySize();
     const int32_t dst_w = disp_rect.right;
     const int32_t dst_h = disp_rect.bottom;
 
-    if (src_w <= 0 || src_h <= 0 || dst_w <= 0 || dst_h <= 0) {
+    if (dst_w <= 0 || dst_h <= 0) {
         return;
     }
 
@@ -3676,7 +3755,8 @@ void __cdecl gfxFlushRect(const CRect& rect) {
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
 
 #ifdef A2CLIENT_PATCH
-    if (mwnd != nullptr && mwnd->has_focus != 0 && g_IsServer == 0 && g_surf1_buf != nullptr && g_surf2_buf != nullptr) {
+    const bool windowed = mwnd && (mwnd->has_focus || (tangar_cfg::IsWindowed() && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()));
+    if (windowed && g_IsServer == 0 && g_surf1_buf != nullptr && g_surf2_buf != nullptr) {
         CRect r;
         r.IntersectRect(&rect, &g_ScreenSize);
 

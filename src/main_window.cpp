@@ -71,8 +71,21 @@ int32_t g_InGame = 0; //62c9d4
 #endif
 
 #ifdef A2CLIENT_PATCH
+static bool s_nonclient_activate = false;
+static bool s_in_size_move = false;
+
 static bool IsWindowedClientMode() {
     return g_IsServer == 0;
+}
+
+static bool ShouldClipCursorToClient(MainWindow* wnd) {
+    if (wnd->has_focus == 0) {
+        return false;
+    }
+    if (tangar_cfg::IsWindowed() && (s_nonclient_activate || s_in_size_move)) {
+        return false;
+    }
+    return true;
 }
 
 static LPARAM ScaleMouseLParam(LPARAM lParam) {
@@ -83,16 +96,23 @@ static LPARAM ScaleMouseLParam(LPARAM lParam) {
     return static_cast<LPARAM>((lpt.x & 0xFFFF) | ((lpt.y & 0xFFFF) << 16));
 }
 
-static bool GetWindowScreenRect(MainWindow* wnd, RECT* out_rect) {
+static bool GetClientScreenRect(MainWindow* wnd, RECT* out_rect) {
     if (wnd == nullptr || wnd->GetSafeHwnd() == nullptr || wnd->IsIconic()) {
         return false;
     }
     CRect rc;
-    wnd->GetWindowRect(&rc);
+    wnd->GetClientRect(&rc);
     if (rc.IsRectEmpty()) {
         return false;
     }
-    *out_rect = rc;
+    POINT tl = { rc.left, rc.top };
+    POINT br = { rc.right, rc.bottom };
+    wnd->ClientToScreen(&tl);
+    wnd->ClientToScreen(&br);
+    out_rect->left = tl.x;
+    out_rect->top = tl.y;
+    out_rect->right = br.x;
+    out_rect->bottom = br.y;
     return true;
 }
 
@@ -1278,10 +1298,10 @@ void MainWindow::OnSetFocus(CWnd* pOldWnd) {
 void MainWindow::ApplyCursorClip() {
 #ifdef A2CLIENT_PATCH
     if (IsWindowedClientMode()) {
-        if (this->has_focus == 0) {
+        if (!ShouldClipCursorToClient(this)) {
             return;
         }
-        GetWindowScreenRect(this, &this->clip_cursor_rect);
+        GetClientScreenRect(this, &this->clip_cursor_rect);
     }
 #endif
     ClipCursor(&this->clip_cursor_rect);
@@ -1300,6 +1320,8 @@ void MainWindow::OnKillFocus(CWnd* pNewWnd) {
         g_mousept.ResetStates();
     }
     if (IsWindowedClientMode()) {
+        s_nonclient_activate = false;
+        s_in_size_move = false;
         ClipCursor(nullptr);
     }
 #endif
@@ -1339,6 +1361,11 @@ void MainWindow::OnSize(UINT nType, int cx, int cy) {
 // 486391 (client: 48a02a)
 BOOL MainWindow::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message) {
     if (g_IsServer == 0) {
+#ifdef A2CLIENT_PATCH
+        if (tangar_cfg::IsWindowed() && nHitTest != HTCLIENT) {
+            return CFrameWnd::OnSetCursor(pWnd, nHitTest, message);
+        }
+#endif
         SetCursor((HCURSOR)nullptr);
     } else {
 #ifdef A2CLIENT
@@ -1481,7 +1508,7 @@ void MainWindow::UpdateMapRect() {
         }
         rect = LogicalToPhysicalRect(rect);
         RECT wnd_rc;
-        if (GetWindowScreenRect(this, &wnd_rc)) {
+        if (GetClientScreenRect(this, &wnd_rc)) {
             rect.OffsetRect(wnd_rc.left, wnd_rc.top);
         }
     }
@@ -1767,19 +1794,44 @@ MainWindow::MainWindow() {
     vis_scr_rect.bottom = resolution.y - (resolution.y - 480) / 2;
 
     if (g_IsServer == 0) {
-        const char* cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, NULL, NULL, NULL);
 #ifdef A2CLIENT_PATCH
+        HICON wnd_icon = tangar_cfg::IsWindowed()
+            ? LoadIconA(AfxGetInstanceHandle(), MAKEINTRESOURCEA(109))
+            : nullptr;
+        const char* cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, NULL, NULL, wnd_icon);
         if (tangar_cfg::IsWindowed()) {
             g_DisplaySize.SetRect(0, 0, resolution.x, resolution.y);
+            DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+            RECT win_rc = { 0, 0, resolution.x, resolution.y };
+            AdjustWindowRectEx(&win_rc, style, FALSE, 0);
+            int32_t win_w = win_rc.right - win_rc.left;
+            int32_t win_h = win_rc.bottom - win_rc.top;
+            RECT work_rc = {};
+            int32_t win_x = 0;
+            int32_t win_y = 0;
+            if (SystemParametersInfoA(SPI_GETWORKAREA, 0, &work_rc, 0)) {
+                win_x = work_rc.left + ((work_rc.right - work_rc.left) - win_w) / 2;
+                win_y = work_rc.top + ((work_rc.bottom - work_rc.top) - win_h) / 2;
+                if (win_x < work_rc.left) {
+                    win_x = work_rc.left;
+                }
+                if (win_y < work_rc.top) {
+                    win_y = work_rc.top;
+                }
+            }
+            CFrameWnd::Create(cls, "Allods", style, CRect(win_x, win_y, win_x + win_w, win_y + win_h), NULL, 0, 0, NULL);
+            this->ModifyStyleEx(WS_EX_CLIENTEDGE, 0, SWP_FRAMECHANGED);
+            this->SetWindowPos(nullptr, win_x, win_y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);
         } else {
             int32_t disp_w = GetSystemMetrics(SM_CXSCREEN);
             int32_t disp_h = GetSystemMetrics(SM_CYSCREEN);
             g_DisplaySize.SetRect(0, 0, disp_w > 0 ? disp_w : resolution.x, disp_h > 0 ? disp_h : resolution.y);
+            CFrameWnd::Create(cls, "Allods", WS_POPUP, g_DisplaySize, NULL, 0, 0, NULL);
+            this->ModifyStyleEx(WS_EX_CLIENTEDGE, 0, SWP_FRAMECHANGED);
+            this->SetWindowPos(nullptr, 0, 0, g_DisplaySize.right, g_DisplaySize.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
         }
-        CFrameWnd::Create(cls, "Allods", WS_POPUP, g_DisplaySize, NULL, 0, 0, NULL);
-        this->ModifyStyleEx(WS_EX_CLIENTEDGE, 0, SWP_FRAMECHANGED);
-        this->SetWindowPos(nullptr, 0, 0, g_DisplaySize.right, g_DisplaySize.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
 #else
+        const char* cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, NULL, NULL, NULL);
         CFrameWnd::Create(cls, "Allods", WS_POPUP, CRect(0, 0, resolution.x, resolution.y), NULL, 0, 0, NULL);
 #endif
     } else {
@@ -2580,8 +2632,8 @@ int MainWindow::SetSpeed(int speed) {
 BOOL MainWindow::UpdateClipCursor() {
 #ifdef A2CLIENT_PATCH
     if (IsWindowedClientMode()) {
-        if (GetWindowScreenRect(this, &this->clip_cursor_rect)) {
-            if (this->has_focus != 0) {
+        if (GetClientScreenRect(this, &this->clip_cursor_rect)) {
+            if (ShouldClipCursorToClient(this)) {
                 return ClipCursor(&this->clip_cursor_rect);
             }
             return TRUE;
@@ -3593,6 +3645,28 @@ void MainWindow::PlayVideo(int32_t vid_id) {
 
 // 486c6c (client: 48a969)
 LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
+#ifdef A2CLIENT_PATCH
+    if (IsWindowedClientMode() && tangar_cfg::IsWindowed()) {
+        if (message == WM_SYSCOMMAND && (wParam & 0xFFF0) == SC_KEYMENU) {
+            return 0;
+        }
+        if (message == WM_MOUSEACTIVATE) {
+            s_nonclient_activate = (LOWORD(lParam) != HTCLIENT);
+            if (s_nonclient_activate) {
+                ClipCursor(nullptr);
+            }
+        } else if (message == WM_NCLBUTTONDOWN) {
+            s_nonclient_activate = true;
+            ClipCursor(nullptr);
+        } else if (message == WM_ENTERSIZEMOVE) {
+            s_in_size_move = true;
+            s_nonclient_activate = true;
+            ClipCursor(nullptr);
+        } else if (message == WM_EXITSIZEMOVE) {
+            s_in_size_move = false;
+        }
+    }
+#endif
 
     switch (message) {
     default:
@@ -3631,6 +3705,8 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_LBUTTONDOWN:
 #ifdef A2CLIENT_PATCH
         if (IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
+            s_nonclient_activate = false;
+            s_in_size_move = false;
             this->ApplyCursorClip();
         }
         if (this->vis_root) {
@@ -3665,6 +3741,8 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_RBUTTONDBLCLK:
 #ifdef A2CLIENT_PATCH
         if (message == WM_RBUTTONDOWN && IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
+            s_nonclient_activate = false;
+            s_in_size_move = false;
             this->ApplyCursorClip();
         }
         if (this->vis_root) {
@@ -4650,10 +4728,12 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     if (IsWindowedClientMode()) {
         if ((message == WM_ACTIVATE && (LOWORD(wParam) == WA_INACTIVE || HIWORD(wParam) != 0)) ||
             (message == WM_ACTIVATEAPP && wParam == FALSE)) {
+            s_nonclient_activate = false;
+            s_in_size_move = false;
             ClipCursor(nullptr);
         } else if (message == WM_ACTIVATE || message == WM_ACTIVATEAPP ||
                    message == WM_MOVE || message == WM_DISPLAYCHANGE) {
-            if (this->has_focus != 0) {
+            if (ShouldClipCursorToClient(this)) {
                 if (g_mousept.GetSelectState() != 0 && this->vis_map_context != nullptr) {
                     this->UpdateMapRect();
                 } else {
