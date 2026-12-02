@@ -65,8 +65,8 @@ CGameObject::CGameObject() {
     this->unit_id = 0;
     this->x_pos = 0;
     this->y_pos = 0;
-    this->x_pos2 = 0;
-    this->y_pos2 = 0;
+    this->render_x = 0;
+    this->render_y = 0;
     this->z_pos = 0;
 #ifdef A2CLIENT_PATCH
     this->map_player = nullptr;
@@ -118,8 +118,8 @@ CGameObject::CGameObject() {
     }
 
     this->shopInventoryVisibleStart = 0;
-    this->str1[0] = 0;
-    this->str2[0] = 0;
+    this->unit_name[0] = 0;
+    this->clan_name[0] = 0;
 }
 
 // 4612f2 (client: 464f02)
@@ -131,8 +131,8 @@ CGameObject::CGameObject(const CGameObject* obj) {
     this->map_player = obj->map_player;
     this->typeId = obj->typeId;
     this->face = obj->face;
-    this->x_pos2 = obj->x_pos2;
-    this->y_pos2 = obj->y_pos2;
+    this->render_x = obj->render_x;
+    this->render_y = obj->render_y;
     this->walk_cycle_index = obj->walk_cycle_index;
     this->tileX = obj->tileX;
     this->tileY = obj->tileY;
@@ -184,8 +184,8 @@ CGameObject::CGameObject(const CGameObject* obj) {
         this->tokenEntries.Add(new TokenEntry(obj->tokenEntries[i]));
     }
 
-    strcpy(this->str1, obj->str1);
-    strcpy(this->str2, obj->str2);
+    strcpy(this->unit_name, obj->unit_name);
+    strcpy(this->clan_name, obj->clan_name);
 }
 
 
@@ -234,13 +234,13 @@ void CGameObject::AddControlGroup(int32_t grp) {
 void CGameObject::UpdateMapPosition() {
     VisPlayingArea* map = this->pMapObject;
 
-    this->tileX = this->x_pos2 >> 8;
-    this->tileY = this->y_pos2 >> 8;
+    this->tileX = this->render_x >> 8;
+    this->tileY = this->render_y >> 8;
 
-    this->mapBoundsLeft = ((this->x_pos2 - 0x80) >> 8) - map->view_x;
-    this->mapBoundsTop = ((this->y_pos2 - 0x80) >> 8) - map->view_y;
-    this->mapBoundsRight = ((this->x_pos2 + 127 + (this->GetTileWidth() - 1) * 0x100) >> 8) - map->view_x;
-    this->mapBoundsBottom = ((this->y_pos2 + 127 + (this->GetTileHeight() - 1) * 0x100) >> 8) - map->view_y;
+    this->mapBoundsLeft = ((this->render_x - 0x80) >> 8) - map->view_x;
+    this->mapBoundsTop = ((this->render_y - 0x80) >> 8) - map->view_y;
+    this->mapBoundsRight = ((this->render_x + 127 + (this->GetTileWidth() - 1) * 0x100) >> 8) - map->view_x;
+    this->mapBoundsBottom = ((this->render_y + 127 + (this->GetTileHeight() - 1) * 0x100) >> 8) - map->view_y;
 
     this->mapLayerActive = 1;
     if (this->mapBoundsLeft < -3) {
@@ -268,11 +268,11 @@ void CGameObject::UpdateMapPosition() {
         this->mapBoundsBottom = map->view_tiles_y + 6;
     }
 
-    this->screenX = (this->x_pos2 >> 3) - map->view_x * 32;
-    this->screenY = (this->y_pos2 >> 3) - map->view_y * 32;
+    this->screenX = (this->render_x >> 3) - map->view_x * 32;
+    this->screenY = (this->render_y >> 3) - map->view_y * 32;
 
-    this->centerWorldX8 = this->x_pos2 - 128 + this->GetTileWidth() * 128;
-    this->centerWorldY8 = this->y_pos2 - 128 + this->GetTileHeight() * 128;
+    this->centerWorldX8 = this->render_x - 128 + this->GetTileWidth() * 128;
+    this->centerWorldY8 = this->render_y - 128 + this->GetTileHeight() * 128;
 
     this->centerScreenX = (this->centerWorldX8 >> 3) - map->view_x * 32;
     this->centerScreenY = (this->centerWorldY8 >> 3) - map->view_y * 32;
@@ -333,8 +333,8 @@ void CGameObject::SetTileLayerCell(int32_t layer_id, CGameObject* obj) {
         return;
     }
 
-    int32_t x = ((this->x_pos2 - 0x80 + this->GetTileWidth() * 0x80) >> 8) - map->view_x;
-    int32_t y = ((this->y_pos2 - 0x80 + this->GetTileHeight() * 0x80) >> 8) - map->view_y;
+    int32_t x = ((this->render_x - 0x80 + this->GetTileWidth() * 0x80) >> 8) - map->view_x;
+    int32_t y = ((this->render_y - 0x80 + this->GetTileHeight() * 0x80) >> 8) - map->view_y;
     if (x >= -3 && y >= -3 && x < map->view_tiles_x + 3 && y < map->view_tiles_y + 7) {
         layer[x + 3 + (y + 3) * (map->view_tiles_x + 6)] = obj;
     }
@@ -567,9 +567,9 @@ void CGameObject::UpdateTransientVisualElements() {
 void CGameObject::SetVals(uint16_t uni_id, int type_id, int32_t xpos, int32_t ypos, int32_t unk1, int32_t unk2, int32_t _phase, int32_t _speed, int32_t _hp) {
     this->unit_id = uni_id;
     this->x_pos = xpos;
-    this->x_pos2 = xpos;
+    this->render_x = xpos;
     this->y_pos = ypos;
-    this->y_pos2 = ypos;
+    this->render_y = ypos;
     this->z_pos = unk1;
     this->dir = unk2;
     this->phase = _phase;
@@ -1128,8 +1128,8 @@ CUnit::CUnit() {
     this->sprite = nullptr;
     this->sprite_b = nullptr;
     this->heroSpritePictureName[0] = 0;
-    this->y_pos2 = 0;
-    this->x_pos2 = 0;
+    this->render_y = 0;
+    this->render_x = 0;
     this->unitFlags = UNIT_FLAG_NONE;
     this->death_state = 0;
     this->heroSpriteArmorMaterial = -1;
@@ -1938,7 +1938,7 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     }
 #endif
     int32_t session_mode = main_wnd->sessionMode;
-    if (session_mode == SESSION_LOCAL_BATTLE || g_settings.ClanNames == 0 || this->str1[0] == 0 || (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0) {
+    if (session_mode == SESSION_LOCAL_BATTLE || g_settings.ClanNames == 0 || this->unit_name[0] == 0 || (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0) {
         if (session_mode != SESSION_LOCAL_BATTLE && g_settings.ClanNames != 0) {
             int32_t quest_flag = 0;
             POSITION pos = map->quest_map->quests_map.GetStartPosition();
@@ -1971,9 +1971,9 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
         return;
     }
 
-    if (this->str2[0] != 0) {
-        g_font2->DrawTxt((left + right) / 2, y - 0xF, this->str2, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
-        g_font2->DrawTxt((left + right) / 2, y - 0x19, this->str1, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
+    if (this->clan_name[0] != 0) {
+        g_font2->DrawTxt((left + right) / 2, y - 0xF, this->clan_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
+        g_font2->DrawTxt((left + right) / 2, y - 0x19, this->unit_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
     } else {
 #ifdef A2CLIENT_PATCH
         // Admin nicknames ("Administrator <char>" etc.) draw as a
@@ -2000,7 +2000,7 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
             return;
         }
 #endif
-        g_font2->DrawTxt((left + right) / 2, y - 0xF, this->str1, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
+        g_font2->DrawTxt((left + right) / 2, y - 0xF, this->unit_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
     }
 }
 
@@ -3001,8 +3001,8 @@ int32_t CUnit::Update() {
             this->phase = this->action_phase % vfx->idle_anim_frame_cnt;
         }
         this->UpdateOccupancy();
-        this->x_pos2 = this->x_pos;
-        this->y_pos2 = this->y_pos;
+        this->render_x = this->x_pos;
+        this->render_y = this->y_pos;
         return 1;
     }
 
@@ -3021,8 +3021,8 @@ int32_t CUnit::Update() {
         this->action_phase = (int32_t)(std::sqrt((double)(dx * dx) + (double)(dy * dy) + 0.0) + this->action_phase);
 
         if (this->typeId >= 0) {
-            this->x_pos2 = this->x_pos;
-            this->y_pos2 = this->y_pos;
+            this->render_x = this->x_pos;
+            this->render_y = this->y_pos;
             this->phase = this->action_phase / 16;
             break;
         }
@@ -3035,57 +3035,57 @@ int32_t CUnit::Update() {
             case 0:
                 if (this->walk_cycle_index != 0) {
                     this->walk_cycle_index = 0;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 1:
                 if (this->walk_cycle_index != 1) {
                     this->walk_cycle_index = 1;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 2:
                 if (this->walk_cycle_index != 2) {
                     this->walk_cycle_index = 2;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 3:
                 if (this->walk_cycle_index != 3) {
                     this->walk_cycle_index = 3;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 4:
                 if (this->walk_cycle_index != 4) {
                     this->walk_cycle_index = 4;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos - sway;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos - sway;
                 }
                 break;
             case 5:
                 if (this->walk_cycle_index != 5) {
                     this->walk_cycle_index = 5;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos + sway;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos + sway;
                 }
                 break;
             case 6:
                 if (this->walk_cycle_index != 6) {
                     this->walk_cycle_index = 6;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 7:
                 if (this->walk_cycle_index != 7) {
                     this->walk_cycle_index = 7;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             }
@@ -3098,57 +3098,57 @@ int32_t CUnit::Update() {
             case 0:
                 if (this->walk_cycle_index != 0) {
                     this->walk_cycle_index = 0;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 1:
                 if (this->walk_cycle_index != 1) {
                     this->walk_cycle_index = 1;
-                    this->x_pos2 = this->x_pos - sway;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos - sway;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 2:
                 if (this->walk_cycle_index != 2) {
                     this->walk_cycle_index = 2;
-                    this->x_pos2 = this->x_pos - sway;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos - sway;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 3:
                 if (this->walk_cycle_index != 3) {
                     this->walk_cycle_index = 3;
-                    this->x_pos2 = this->x_pos + sway;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos + sway;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 4:
                 if (this->walk_cycle_index != 4) {
                     this->walk_cycle_index = 4;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 5:
                 if (this->walk_cycle_index != 5) {
                     this->walk_cycle_index = 5;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 6:
                 if (this->walk_cycle_index != 6) {
                     this->walk_cycle_index = 6;
-                    this->x_pos2 = this->x_pos + sway * 2;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos + sway * 2;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 7:
                 if (this->walk_cycle_index != 7) {
                     this->walk_cycle_index = 7;
-                    this->x_pos2 = this->x_pos + sway;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos + sway;
+                    this->render_y = this->y_pos;
                 }
                 break;
             }
@@ -3161,57 +3161,57 @@ int32_t CUnit::Update() {
             case 0:
                 if (this->walk_cycle_index != 0) {
                     this->walk_cycle_index = 0;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 1:
                 if (this->walk_cycle_index != 1) {
                     this->walk_cycle_index = 1;
-                    this->x_pos2 = this->x_pos - sway_x;
-                    this->y_pos2 = this->y_pos - sway_y;
+                    this->render_x = this->x_pos - sway_x;
+                    this->render_y = this->y_pos - sway_y;
                 }
                 break;
             case 2:
                 if (this->walk_cycle_index != 2) {
                     this->walk_cycle_index = 2;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 3:
                 if (this->walk_cycle_index != 3) {
                     this->walk_cycle_index = 3;
-                    this->x_pos2 = this->x_pos + sway_x * 2;
-                    this->y_pos2 = this->y_pos + sway_y * 2;
+                    this->render_x = this->x_pos + sway_x * 2;
+                    this->render_y = this->y_pos + sway_y * 2;
                 }
                 break;
             case 4:
                 if (this->walk_cycle_index != 4) {
                     this->walk_cycle_index = 4;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 5:
                 if (this->walk_cycle_index != 5) {
                     this->walk_cycle_index = 5;
-                    this->x_pos2 = this->x_pos;
-                    this->y_pos2 = this->y_pos;
+                    this->render_x = this->x_pos;
+                    this->render_y = this->y_pos;
                 }
                 break;
             case 6:
                 if (this->walk_cycle_index != 6) {
                     this->walk_cycle_index = 6;
-                    this->x_pos2 = this->x_pos + sway_x;
-                    this->y_pos2 = this->y_pos + sway_y;
+                    this->render_x = this->x_pos + sway_x;
+                    this->render_y = this->y_pos + sway_y;
                 }
                 break;
             case 7:
                 if (this->walk_cycle_index != 7) {
                     this->walk_cycle_index = 7;
-                    this->x_pos2 = this->x_pos + sway_x;
-                    this->y_pos2 = this->y_pos + sway_y;
+                    this->render_x = this->x_pos + sway_x;
+                    this->render_y = this->y_pos + sway_y;
                 }
                 break;
             }
@@ -3228,8 +3228,8 @@ int32_t CUnit::Update() {
         this->dir = this->action_dir;
         this->phase = this->action_phase;
         this->action_phase = this->action_phase + 1;
-        this->x_pos2 = this->x_pos;
-        this->y_pos2 = this->y_pos;
+        this->render_x = this->x_pos;
+        this->render_y = this->y_pos;
         break;
     case ACTION_TURN: {
         int32_t turn = this->action_dir * 16 - this->turn_angle;
@@ -3245,8 +3245,8 @@ int32_t CUnit::Update() {
         }
         this->dir = this->turn_angle >> 4;
         this->action_phase = this->action_phase + 1;
-        this->x_pos2 = this->x_pos;
-        this->y_pos2 = this->y_pos;
+        this->render_x = this->x_pos;
+        this->render_y = this->y_pos;
         break;
     }
     case ACTION_DIE:
@@ -3254,8 +3254,8 @@ int32_t CUnit::Update() {
         this->y_pos = this->action_y;
         this->action_phase = this->action_phase + 1;
         this->phase = this->action_phase - 1;
-        this->x_pos2 = this->x_pos;
-        this->y_pos2 = this->y_pos;
+        this->render_x = this->x_pos;
+        this->render_y = this->y_pos;
         break;
     case ACTION_SHOOT:
         if (this->action_phase == vfx->shoot_delay && vfx->projectile != 0) {
@@ -3267,8 +3267,8 @@ int32_t CUnit::Update() {
         this->dir = this->action_dir;
         this->phase = this->action_phase;
         this->action_phase = this->action_phase + 1;
-        this->x_pos2 = this->x_pos;
-        this->y_pos2 = this->y_pos;
+        this->render_x = this->x_pos;
+        this->render_y = this->y_pos;
         break;
     case ACTION_CAST:
         if (this->action_phase == vfx->attack_delay) {
@@ -3283,8 +3283,8 @@ int32_t CUnit::Update() {
         }
         this->phase = this->action_phase;
         this->action_phase = this->action_phase + 1;
-        this->x_pos2 = this->x_pos;
-        this->y_pos2 = this->y_pos;
+        this->render_x = this->x_pos;
+        this->render_y = this->y_pos;
         break;
     }
 
@@ -3325,8 +3325,8 @@ void CUnit::SpawnSpellProjectile() {
         proj->y_pos = this->centerWorldY8 + (vfx->center_y - vfx->shoot_offset[dir_idx + 1]) * -8;
     }
 
-    proj->x_pos2 = proj->x_pos;
-    proj->y_pos2 = proj->y_pos;
+    proj->render_x = proj->x_pos;
+    proj->render_y = proj->y_pos;
     proj->action_target = this->action_target;
     proj->map_player = this->map_player;
 
@@ -3452,8 +3452,8 @@ void CUnit::SpawnAttackProjectile() {
     proj->x_pos = this->x_pos + (vfx->center_x - vfx->shoot_offset[dir_idx]) * -8;
     proj->y_pos = this->y_pos + (vfx->center_y - vfx->shoot_offset[dir_idx + 1]) * -8;
 
-    proj->x_pos2 = proj->x_pos;
-    proj->y_pos2 = proj->y_pos;
+    proj->render_x = proj->x_pos;
+    proj->render_y = proj->y_pos;
     proj->action_target = this->action_target;
     proj->map_player = this->map_player;
 
@@ -3692,8 +3692,8 @@ void CUnit::InitState(int16_t unit_id, int32_t typeId, int32_t x_pos, int32_t y_
     this->unit_id = unit_id;
     this->x_pos = x_pos;
     this->y_pos = y_pos;
-    this->x_pos2 = this->x_pos;
-    this->y_pos2 = this->y_pos;
+    this->render_x = this->x_pos;
+    this->render_y = this->y_pos;
     this->z_pos = z_pos;
     this->dir = dir;
     this->phase = phase;
@@ -3836,7 +3836,7 @@ void CUnit::DrawStatsPanel(CRect* rect) {
     char buf1[16];
     char buf2[16];
 
-    if (strlen(this->str1) == 0) {
+    if (strlen(this->unit_name) == 0) {
         if ((this->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) != 0) {
 #ifdef A2CLIENT_PATCH
             if (map->my_main_unit != nullptr && map->my_main_unit->IsHostile(this->map_player->index) == 0) {
@@ -3850,8 +3850,8 @@ void CUnit::DrawStatsPanel(CRect* rect) {
         }
         g_font2->DrawTextWithShadow(rect->right - 0x58, rect->top + 0x1c, txt_unitname.GetLine(this->typeId), CGameFont::ALIGN_HCENTER, label_color, 1);
     } else {
-        g_font2->DrawTextWithShadow(rect->right - 0x58, rect->top + 0x12, this->str1, CGameFont::ALIGN_HCENTER, label_color, 1);
-        g_font2->DrawTextWithShadow(rect->right - 0x58, rect->top + 0x1c, this->str2, CGameFont::ALIGN_HCENTER, label_color, 1);
+        g_font2->DrawTextWithShadow(rect->right - 0x58, rect->top + 0x12, this->unit_name, CGameFont::ALIGN_HCENTER, label_color, 1);
+        g_font2->DrawTextWithShadow(rect->right - 0x58, rect->top + 0x1c, this->clan_name, CGameFont::ALIGN_HCENTER, label_color, 1);
     }
 
     if (view_level > 4) {
@@ -4994,8 +4994,8 @@ int32_t CProjectile::Update() {
 
     this->last_action = (int8_t)this->action;
     this->action_segments -= 1;
-    this->x_pos2 = this->x_pos;
-    this->y_pos2 = this->y_pos;
+    this->render_x = this->x_pos;
+    this->render_y = this->y_pos;
     return 1;
 }
 

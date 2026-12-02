@@ -890,7 +890,7 @@ void VisCharSelect::OpenRenameWindow() {
     rc.top = list_top + row_height * (sel + 1 - first_row) - 4;
     rc.bottom = list_top + row_height * (sel + 2 - first_row);
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
-    this->rename_txt->ReadData(main_wnd->vis_map_context->my_unit->str2);
+    this->rename_txt->ReadData(main_wnd->vis_map_context->my_unit->clan_name);
     this->roster_list->AddChild(this->rename_txt);
     this->FocusTo(this->rename_txt, 1);
     this->roster_list->renaming = 1;

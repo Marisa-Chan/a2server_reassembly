@@ -188,8 +188,8 @@ public:
     uint32_t activeSpellEffectMask; // 20
     int32_t typeId; // 24
     uint32_t face; // 28
-    int32_t x_pos2; // 2c
-    int32_t y_pos2; // 30
+    int32_t render_x; // 2c
+    int32_t render_y; // 30
     int32_t walk_cycle_index;
     int32_t tileX; // 38
     int32_t tileY; // 3c
@@ -229,8 +229,8 @@ public:
     CArray<TokenEntry*> tokenEntries; //0xd0
     int32_t shopInventoryVisibleStart; // e4
     VisPlayingArea* pMapObject; // e8
-    char str1[12]; // ec
-    char str2[12]; // f8
+    char unit_name[12]; // ec
+    char clan_name[12]; // f8
     int16_t hp; // 104
     int16_t gap_0x106; // 106
     int16_t hp_max; // 108

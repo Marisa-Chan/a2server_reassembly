@@ -2939,10 +2939,10 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                 this->m_GameSession.type = cls.raw;
 
                 name = this->vis_startgame->GetName();
-                strncpy(this->vis_map_context->GetMyUnit()->str1, name, 12);
+                strncpy(this->vis_map_context->GetMyUnit()->unit_name, name, 12);
 
                 name = this->vis_startgame->GetClan();
-                strncpy(this->vis_map_context->GetMyUnit()->str2, name, 12);
+                strncpy(this->vis_map_context->GetMyUnit()->clan_name, name, 12);
 
                 this->m_GameSession.ResetUnitClass();
                 this->ShowCharInfoPane();
@@ -7049,15 +7049,15 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
         if (ParsePlayerFile(&f, &basic, &stats, &kills, &equip, &inv, &sec40a, &size_40a) != 0 && basic != nullptr && stats != nullptr) {
             strcpy(this->character_name, basic->nick);
 
-            memset(unit->str1, 0, 12);
+            memset(unit->unit_name, 0, 12);
 
             char* delim = strchr(this->character_name, '|');
             if (delim == NULL) {
-                memcpy(unit->str1, this->character_name, 11);
-                unit->str2[0] = 0;
+                memcpy(unit->unit_name, this->character_name, 11);
+                unit->clan_name[0] = 0;
             } else {
-                memcpy(unit->str1, this->character_name, delim - this->character_name);
-                memcpy(unit->str2, delim + 1, 12);
+                memcpy(unit->unit_name, this->character_name, delim - this->character_name);
+                memcpy(unit->clan_name, delim + 1, 12);
             }
 
             this->type = basic->character_class;
@@ -7300,12 +7300,12 @@ void CGameSession::SetNameAndColor(char* name) {
     }
 
     clan = clan.Left(11);
-    strcpy(unit->str2, clan);
+    strcpy(unit->clan_name, clan);
 
-    this->characterRosterNames[this->selectedCharacterRosterFileIndex] = unit->str1;
-    if (unit->str2[0] != '\0') {
+    this->characterRosterNames[this->selectedCharacterRosterFileIndex] = unit->unit_name;
+    if (unit->clan_name[0] != '\0') {
         this->characterRosterNames[this->selectedCharacterRosterFileIndex] += '|';
-        this->characterRosterNames[this->selectedCharacterRosterFileIndex] += unit->str2;
+        this->characterRosterNames[this->selectedCharacterRosterFileIndex] += unit->clan_name;
     }
 
     strcpy(this->character_name, this->characterRosterNames[this->selectedCharacterRosterFileIndex]);

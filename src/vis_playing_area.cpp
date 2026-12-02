@@ -602,8 +602,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             ct->y_pos = g_CUnitStatic.y_pos;
                             ct->x_pos = ct->x_pos * 0x100 + 0x80;
                             ct->y_pos = ct->y_pos * 0x100 + 0x80;
-                            ct->x_pos2 = ct->x_pos;
-                            ct->y_pos2 = ct->y_pos;
+                            ct->render_x = ct->x_pos;
+                            ct->render_y = ct->y_pos;
                             ct->z_pos = 0;
                         }
 
@@ -717,14 +717,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         }
 
                         if (packet_unit->flags_mask & UNIT_UPD_NAME) {
-                            memset(ct->str1, 0, sizeof(ct->str1));
+                            memset(ct->unit_name, 0, sizeof(ct->unit_name));
                             char* dpos = strchr((char*)pdata, '|');
                             if (!dpos) {
-                                memcpy(ct->str1, pdata, 11);
-                                ct->str2[0] = 0;
+                                memcpy(ct->unit_name, pdata, 11);
+                                ct->clan_name[0] = 0;
                             } else {
-                                memcpy(ct->str1, pdata, dpos - (char*)pdata);
-                                memcpy(ct->str2, dpos + 1, 12);
+                                memcpy(ct->unit_name, pdata, dpos - (char*)pdata);
+                                memcpy(ct->clan_name, dpos + 1, 12);
                             }
                             pdata += 12 + 12;
                         }
@@ -743,8 +743,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             this->my_unit->unitFlags |= UNIT_FLAG_TOKEN_GOLD_ENTRY;
                         }
 
-                        if (ct->str1[0] == 0 && ct->serverId != 0) {
-                            strcpy(ct->str1, txt_npcnames.GetLine(ct->serverId - 1));
+                        if (ct->unit_name[0] == 0 && ct->serverId != 0) {
+                            strcpy(ct->unit_name, txt_npcnames.GetLine(ct->serverId - 1));
                         }
 
                         if (packet_unit->flags_mask & UNIT_UPD_EFFECTS) {
@@ -1570,8 +1570,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 pj->x_pos = packet_move->x * 0x100 + 0x80;
                 pj->y_pos = packet_move->y * 0x100 + 0x80;
                 pj->z_pos = 0;
-                pj->x_pos2 = pj->x_pos;
-                pj->y_pos2 = pj->y_pos;
+                pj->render_x = pj->x_pos;
+                pj->render_y = pj->y_pos;
                 pj->action_x = pj->x_pos;
                 pj->action_y = pj->y_pos;
                 pj->action_z = pj->z_pos;
@@ -1683,8 +1683,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             pj->x_pos = (packet_move->unit_id & 0xFF) * 0x100 + 0x80;
             pj->y_pos = (packet_move->unit_id >> 8) * 0x100 + 0x80;
             pj->z_pos = 0;
-            pj->x_pos2 = pj->x_pos;
-            pj->y_pos2 = pj->y_pos;
+            pj->render_x = pj->x_pos;
+            pj->render_y = pj->y_pos;
             
             if (g_ProjectileInfos[packet_move->type_id]->homing == 0) {
                 pj->action_x = packet_move->x * 0x100 + 0x80;
@@ -1733,8 +1733,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 pj->x_pos = (packet_terrain->buf[0] & 0xFF) * 0x100 + 0x80;
                 pj->y_pos = (packet_terrain->buf[0] & 0xFF00) /* * 0x100*/ + 0x80;
                 pj->z_pos = 0;
-                pj->x_pos2 = pj->x_pos;
-                pj->y_pos2 = pj->y_pos;
+                pj->render_x = pj->x_pos;
+                pj->render_y = pj->y_pos;
 
                 pj->actionTargets.RemoveAll();
 
@@ -1859,9 +1859,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     CUnit* ct = this->FindUnitByServerId(serv_id);
                     if (ct) {
                         if ((ct->unitFlags & UNIT_FLAG_MAGE) == 0) {
-                            txt = TxtFile::AllLines[texid + 0x81] + CString(" (") + ct->str1 + ")";
+                            txt = TxtFile::AllLines[texid + 0x81] + CString(" (") + ct->unit_name + ")";
                         } else {
-                            txt = TxtFile::AllLines[texid + 0x86] + CString(" (") + ct->str1 + ")";
+                            txt = TxtFile::AllLines[texid + 0x86] + CString(" (") + ct->unit_name + ")";
                         }
                     }
                 }

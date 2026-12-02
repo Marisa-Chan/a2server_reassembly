@@ -798,7 +798,7 @@ void CFameHall::SubmitScore() {
     MainWindow *mwnd = (MainWindow*)AfxGetMainWnd();
     CUnit* unit = mwnd->vis_map_context->GetMyUnit();
     if (unit) {
-        fm.str = unit->str1;
+        fm.str = unit->unit_name;
         if (this->m_nTotalTime == 0) {
             fm.score = unit->exp_summary / 500000.0 * this->m_nDifficultyWeight;
         } else {

@@ -3109,11 +3109,11 @@ Scenario::Scenario(const char* fname) {
         if (bld->health == 0) {
             structure->hp = 0;
         }
-        structure->x_pos2 = structure->x_pos;
-        structure->y_pos2 = structure->y_pos;
+        structure->render_x = structure->x_pos;
+        structure->render_y = structure->y_pos;
 #ifdef A2CLIENT_PATCH
-        structure->tileX = structure->x_pos2 >> 8;
-        structure->tileY = structure->y_pos2 >> 8;
+        structure->tileX = structure->render_x >> 8;
+        structure->tileY = structure->render_y >> 8;
 #endif
     }
 
@@ -3229,12 +3229,12 @@ Scenario::Scenario(const char* fname) {
         }
         unit->CopyFromUnit(*temp_unit);
         unit->x_pos = unit_data->x;
-        unit->x_pos2 = unit->x_pos;
+        unit->render_x = unit->x_pos;
         unit->y_pos = unit_data->y;
-        unit->y_pos2 = unit->y_pos;
+        unit->render_y = unit->y_pos;
 #ifdef A2CLIENT_PATCH
-        unit->tileX = unit->x_pos2 >> 8;
-        unit->tileY = unit->y_pos2 >> 8;
+        unit->tileX = unit->render_x >> 8;
+        unit->tileY = unit->render_y >> 8;
 #endif
 
         unit->map_player = mwnd->vis_map_context->map_players[0];
