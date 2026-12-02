@@ -1213,8 +1213,8 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
     }
 
     // Add magic damage.
-    if ((int32_t)unit_to_hit->some_damage_spread + unit_to_hit->some_damage_min != 0) {
-        int32_t some_dmg = (int32_t)Random0N(unit_to_hit->some_damage_spread) + unit_to_hit->some_damage_min;
+    if ((int32_t)unit_to_hit->special_damage_spread + unit_to_hit->special_damage_min != 0) {
+        int32_t some_dmg = (int32_t)Random0N(unit_to_hit->special_damage_spread) + unit_to_hit->special_damage_min;
 #ifdef A2TANGAR_HAT
         // circle_damage_special hook (536E1E)
         some_dmg = circle::IncreaseDamage(attacker, this, some_dmg);
@@ -1231,13 +1231,13 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
 
     // Spell damage?
     bool no_phys = (unit_to_hit->hand_damage_min + unit_to_hit->hand_damage_spread == 0);
-    if ((unit_to_hit->some_damage2_spread + unit_to_hit->some_damage2_min) != 0 && (attack_roll > defense || no_phys)) {
-        int32_t spell_dmg = (int32_t)Random0N(unit_to_hit->some_damage2_spread) + unit_to_hit->some_damage2_min;
+    if ((unit_to_hit->magic_damage_spread + unit_to_hit->magic_damage_min) != 0 && (attack_roll > defense || no_phys)) {
+        int32_t spell_dmg = (int32_t)Random0N(unit_to_hit->magic_damage_spread) + unit_to_hit->magic_damage_min;
 #ifdef A2TANGAR_HAT
         // circle_damage_magic hook (536ED8)
         spell_dmg = circle::IncreaseDamage(attacker, this, spell_dmg);
 #endif
-        uint8_t sphere = unit_to_hit->spell_id;
+        uint8_t sphere = unit_to_hit->magic_sphere;
         if (sphere >= 1 && sphere <= 5) {
             int16_t protection = this->protections.magic_protections[sphere];
             if (protection != 0) {
@@ -1272,7 +1272,7 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
 #endif
             this->last_hit_by = attacker;
             if (attacker->unit_attrs & Unit::ATTR_MAGE) {
-                this->last_hit_spell_id = (int8_t)unit_to_hit->spell_id;
+                this->last_hit_spell_id = (int8_t)unit_to_hit->magic_sphere;
             } else {
                 this->last_hit_spell_id = 0;
             }
@@ -2189,11 +2189,11 @@ void Unit::ApplyMonsterInfo(const CArray<MonsterInfoData>& values) {
             this->hit_values.hand_damage_spread = (uint8_t)(attack_delta / HAND_DAMAGE_15X_MULT < 0xff ? attack_delta / HAND_DAMAGE_15X_MULT : 0xff);
         }
     } else if (attack_type == 1) {
-        this->hit_values.some_damage_min = (uint8_t)attack_min;
-        this->hit_values.some_damage_spread = (uint8_t)attack_delta;
+        this->hit_values.special_damage_min = (uint8_t)attack_min;
+        this->hit_values.special_damage_spread = (uint8_t)attack_delta;
     } else if (attack_type == 2) {
-        this->hit_values.some_damage2_min = (uint8_t)(-attack_min);
-        this->hit_values.some_damage2_spread = (uint8_t)(-attack_delta);
+        this->hit_values.magic_damage_min = (uint8_t)(-attack_min);
+        this->hit_values.magic_damage_spread = (uint8_t)(-attack_delta);
     } else if (attack_type == 3) {
         this->unit_attrs |= ATTR_PIERCING;
         this->hit_values.hand_damage_min = (uint8_t)attack_min;
@@ -2726,10 +2726,10 @@ void Humanoid::RecalcStats() {
         this->hit_values.hand_damage_min = static_cast<uint8_t>(this->hit_values.hand_damage_min + (lvl / 5));
     }
 
-    this->hit_values.some_damage_min = 0;
-    this->hit_values.some_damage_spread = 0;
-    this->hit_values.some_damage2_min = 0;
-    this->hit_values.some_damage2_spread = 0;
+    this->hit_values.special_damage_min = 0;
+    this->hit_values.special_damage_spread = 0;
+    this->hit_values.magic_damage_min = 0;
+    this->hit_values.magic_damage_spread = 0;
 
     this->protections.Clear();
     this->protections.defense = this->reaction / 3;

@@ -1246,20 +1246,20 @@ Item* Weapon::Equip(Unit* unit) {
         unit->equipment_extra.hit_values.hand_damage_min += this->hit_values.hand_damage_min;
         unit->equipment_extra.hit_values.hand_damage_spread += this->hit_values.hand_damage_spread;
         unit->equipment_extra.protections.defense += this->protections.defense;
-        unit->equipment_extra.hit_values.some_damage2_min = this->hit_values.some_damage2_min;
-        unit->equipment_extra.hit_values.some_damage2_spread = this->hit_values.some_damage2_spread;
-        unit->equipment_extra.hit_values.spell_id = this->hit_values.spell_id;
+        unit->equipment_extra.hit_values.magic_damage_min = this->hit_values.magic_damage_min;
+        unit->equipment_extra.hit_values.magic_damage_spread = this->hit_values.magic_damage_spread;
+        unit->equipment_extra.hit_values.magic_sphere = this->hit_values.magic_sphere;
         unit->equipment_extra.hit_values.attack += this->hit_values.attack;
         unit->hit_values.physical_damage_type = (uint8_t)attack_type;
     } else {
         if (attack_type == weapon_attack::staff_fire) {
-            unit->equipment_extra.hit_values.some_damage2_min += this->hit_values.hand_damage_min;
-            unit->equipment_extra.hit_values.some_damage2_spread += this->hit_values.hand_damage_spread;
-            unit->equipment_extra.hit_values.spell_id = spell::fire_arrow;
+            unit->equipment_extra.hit_values.magic_damage_min += this->hit_values.hand_damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread += this->hit_values.hand_damage_spread;
+            unit->equipment_extra.hit_values.magic_sphere = magic_sphere::fire;
         } else if (attack_type == weapon_attack::staff_water) {
-            unit->equipment_extra.hit_values.some_damage2_min += this->hit_values.hand_damage_min;
-            unit->equipment_extra.hit_values.some_damage2_spread += this->hit_values.hand_damage_spread;
-            unit->equipment_extra.hit_values.spell_id = spell::fire_ball;
+            unit->equipment_extra.hit_values.magic_damage_min += this->hit_values.hand_damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread += this->hit_values.hand_damage_spread;
+            unit->equipment_extra.hit_values.magic_sphere = magic_sphere::water;
         }
         unit->equipment_extra.hit_values.attack = unit->hit_values.skill_levels[weapon_attack::unarmed];
         unit->hit_values.physical_damage_type = weapon_attack::unarmed;
@@ -1288,13 +1288,13 @@ void Weapon::Unequip(Unit* unit) {
         unit->equipment_extra.hit_values.hand_damage_min -= this->hit_values.hand_damage_min;
         unit->equipment_extra.hit_values.hand_damage_spread -= this->hit_values.hand_damage_spread;
         unit->equipment_extra.protections.defense -= this->protections.defense;
-        unit->equipment_extra.hit_values.spell_id = 0;
-        unit->equipment_extra.hit_values.some_damage2_min = 0;
-        unit->equipment_extra.hit_values.some_damage2_spread = 0;
+        unit->equipment_extra.hit_values.magic_sphere = 0;
+        unit->equipment_extra.hit_values.magic_damage_min = 0;
+        unit->equipment_extra.hit_values.magic_damage_spread = 0;
     } else if (attack_type == weapon_attack::staff_fire || attack_type == weapon_attack::staff_water) {
-        unit->equipment_extra.hit_values.some_damage2_min -= this->hit_values.hand_damage_min;
-        unit->equipment_extra.hit_values.some_damage2_spread -= this->hit_values.hand_damage_spread;
-        unit->equipment_extra.hit_values.spell_id = 0;
+        unit->equipment_extra.hit_values.magic_damage_min -= this->hit_values.hand_damage_min;
+        unit->equipment_extra.hit_values.magic_damage_spread -= this->hit_values.hand_damage_spread;
+        unit->equipment_extra.hit_values.magic_sphere = 0;
     }
     unit->equipment_extra.hit_values.attack -= this->hit_values.attack;
     unit->hit_values.physical_damage_type = weapon_attack::unarmed;
@@ -1372,17 +1372,17 @@ void Weapon::WriteState(PacketUnitStateVec* pkt, uint8_t* slot) {
     if (suitable_for & equip_suitable::mage) {
         slot[4] |= ItemWireFlags::FLAG_MAGE;
     }
-    if (this->hit_values.some_damage2_spread != 0) {
+    if (this->hit_values.magic_damage_spread != 0) {
         uint8_t damage_sphere = 0;
-        switch (this->hit_values.spell_id) {
+        switch (this->hit_values.magic_sphere) {
         case magic_sphere::fire:   damage_sphere = modifier::damagefire; break;
         case magic_sphere::water:  damage_sphere = modifier::damagewater; break;
         case magic_sphere::air:    damage_sphere = modifier::damageair; break;
         case magic_sphere::earth:  damage_sphere = modifier::damageearth; break;
         case magic_sphere::astral: damage_sphere = modifier::damageastral; break;
         }
-        pkt->AppendByteByte(damage_sphere, this->hit_values.some_damage2_min, slot);
-        pkt->AppendByteByte(modifier::damagemax, this->hit_values.some_damage2_spread, slot);
+        pkt->AppendByteByte(damage_sphere, this->hit_values.magic_damage_min, slot);
+        pkt->AppendByteByte(modifier::damagemax, this->hit_values.magic_damage_spread, slot);
     }
     this->WriteEffects(pkt, slot);
     slot[4] &= ~ItemWireFlags::FLAG_CAST_SPELL;

@@ -13,11 +13,11 @@ void UnitToHit::Clear() {
     this->physical_damage_type = 0;
     this->hand_damage_min = 0;
     this->hand_damage_spread = 0;
-    this->some_damage_min = 0;
-    this->some_damage_spread = 0;
-    this->some_damage2_min = 0;
-    this->some_damage2_spread = 0;
-    this->spell_id = 0;
+    this->special_damage_min = 0;
+    this->special_damage_spread = 0;
+    this->magic_damage_min = 0;
+    this->magic_damage_spread = 0;
+    this->magic_sphere = 0;
 }
 
 // 533d0d (client: 51f512)
@@ -34,11 +34,11 @@ UnitToHit& UnitToHit::operator=(const UnitToHit& b) {
     this->attack = b.attack;
     this->hand_damage_min = b.hand_damage_min;
     this->hand_damage_spread = b.hand_damage_spread;
-    this->some_damage_min = b.some_damage_min;
-    this->some_damage_spread = b.some_damage_spread;
-    this->some_damage2_min = b.some_damage2_min;
-    this->some_damage2_spread = b.some_damage2_spread;
-    this->spell_id = b.spell_id;
+    this->special_damage_min = b.special_damage_min;
+    this->special_damage_spread = b.special_damage_spread;
+    this->magic_damage_min = b.magic_damage_min;
+    this->magic_damage_spread = b.magic_damage_spread;
+    this->magic_sphere = b.magic_sphere;
     return *this;
 }
 
@@ -50,11 +50,11 @@ UnitToHit& UnitToHit::operator+=(const UnitToHit &b) {
     this->attack += b.attack;
     this->hand_damage_min += b.hand_damage_min;
     this->hand_damage_spread += b.hand_damage_spread;
-    this->some_damage_min += b.some_damage_min;
-    this->some_damage_spread += b.some_damage_spread;
-    this->some_damage2_min += b.some_damage2_min;
-    this->some_damage2_spread += b.some_damage2_spread;
-    this->spell_id = b.spell_id;
+    this->special_damage_min += b.special_damage_min;
+    this->special_damage_spread += b.special_damage_spread;
+    this->magic_damage_min += b.magic_damage_min;
+    this->magic_damage_spread += b.magic_damage_spread;
+    this->magic_sphere = b.magic_sphere;
     return *this;
 }
 
@@ -66,13 +66,13 @@ UnitToHit& UnitToHit::operator-=(const UnitToHit &b) {
     this->attack -= b.attack;
     this->hand_damage_min -= b.hand_damage_min;
     this->hand_damage_spread -= b.hand_damage_spread;
-    this->some_damage_min -= b.some_damage_min;
-    this->some_damage_spread -= b.some_damage_spread;
-    this->some_damage2_min -= b.some_damage2_min;
-    this->some_damage2_spread -= b.some_damage2_spread;
+    this->special_damage_min -= b.special_damage_min;
+    this->special_damage_spread -= b.special_damage_spread;
+    this->magic_damage_min -= b.magic_damage_min;
+    this->magic_damage_spread -= b.magic_damage_spread;
 
-    if (this->some_damage2_min + this->some_damage2_spread != 0) {
-        this->spell_id = 0;
+    if (this->magic_damage_min + this->magic_damage_spread != 0) {
+        this->magic_sphere = 0;
     }
     return *this;
 }
@@ -82,11 +82,11 @@ void UnitToHit::AddHits(const UnitToHit &b) {
     this->attack += b.attack;
     this->hand_damage_min += b.hand_damage_min;
     this->hand_damage_spread += b.hand_damage_spread;
-    this->some_damage_min += b.some_damage_min;
-    this->some_damage_spread += b.some_damage_spread;
-    this->some_damage2_min += b.some_damage2_min;
-    this->some_damage2_spread += b.some_damage2_spread;
-    this->spell_id = b.spell_id;
+    this->special_damage_min += b.special_damage_min;
+    this->special_damage_spread += b.special_damage_spread;
+    this->magic_damage_min += b.magic_damage_min;
+    this->magic_damage_spread += b.magic_damage_spread;
+    this->magic_sphere = b.magic_sphere;
 }
 
 // 534021 (client: 51f826)

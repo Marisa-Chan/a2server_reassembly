@@ -13,11 +13,11 @@ struct UnitToHit {
     uint8_t hand_damage_min;
     uint8_t hand_damage_spread;
     uint8_t physical_damage_type;
-    uint8_t some_damage_min;
-    uint8_t some_damage_spread;
-    uint8_t some_damage2_min;
-    uint8_t some_damage2_spread;
-    uint8_t spell_id;
+    uint8_t special_damage_min;
+    uint8_t special_damage_spread;
+    uint8_t magic_damage_min;
+    uint8_t magic_damage_spread;
+    uint8_t magic_sphere;
     uint8_t __padding[2];
 
     UnitToHit(); // 533c5c (client: 51f461)

@@ -497,9 +497,9 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
         dd->itemDataID = this->spell_id;
         dd->caster = (caster->monster_info != nullptr) ? caster : nullptr;
         if (magic_sphere::fire <= sphere && sphere <= magic_sphere::astral) {
-            dd->unit_to_hit.some_damage2_min = this->damage_min;
-            dd->unit_to_hit.some_damage2_spread = this->damage_spread;
-            dd->unit_to_hit.spell_id = sphere;
+            dd->unit_to_hit.magic_damage_min = this->damage_min;
+            dd->unit_to_hit.magic_damage_spread = this->damage_spread;
+            dd->unit_to_hit.magic_sphere = sphere;
         }
         dd->typeId = this->spell_id * 2 + 9;
     } else {

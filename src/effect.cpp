@@ -532,33 +532,33 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             unit->item_op_dirty_flags |= UNIT_UPD_SPELLS;
             break;
         case modifier::damagefire:
-            unit->equipment_extra.hit_values.spell_id = magic_sphere::fire;
-            unit->equipment_extra.hit_values.some_damage2_min = this->damage_min;
-            unit->equipment_extra.hit_values.some_damage2_spread = this->damage_spread;
+            unit->equipment_extra.hit_values.magic_sphere = magic_sphere::fire;
+            unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
             unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
             break;
         case modifier::damagewater:
-            unit->equipment_extra.hit_values.spell_id = magic_sphere::water;
-            unit->equipment_extra.hit_values.some_damage2_min = this->damage_min;
-            unit->equipment_extra.hit_values.some_damage2_spread = this->damage_spread;
+            unit->equipment_extra.hit_values.magic_sphere = magic_sphere::water;
+            unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
             unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
             break;
         case modifier::damageair:
-            unit->equipment_extra.hit_values.spell_id = magic_sphere::air;
-            unit->equipment_extra.hit_values.some_damage2_min = this->damage_min;
-            unit->equipment_extra.hit_values.some_damage2_spread = this->damage_spread;
+            unit->equipment_extra.hit_values.magic_sphere = magic_sphere::air;
+            unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
             unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
             break;
         case modifier::damageearth:
-            unit->equipment_extra.hit_values.spell_id = magic_sphere::earth;
-            unit->equipment_extra.hit_values.some_damage2_min = this->damage_min;
-            unit->equipment_extra.hit_values.some_damage2_spread = this->damage_spread;
+            unit->equipment_extra.hit_values.magic_sphere = magic_sphere::earth;
+            unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
             unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
             break;
         case modifier::damageastral:
-            unit->equipment_extra.hit_values.spell_id = magic_sphere::astral;
-            unit->equipment_extra.hit_values.some_damage2_min = this->damage_min;
-            unit->equipment_extra.hit_values.some_damage2_spread = this->damage_spread;
+            unit->equipment_extra.hit_values.magic_sphere = magic_sphere::astral;
+            unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
+            unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
             unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
             break;
         default:

@@ -260,8 +260,8 @@ void AreaEffect::DamageUnit(Unit* unit) {
         DirectDamage local_dd(static_cast<DirectDamage*>(this->effect));
         int32_t size = (uint8_t)unit->GetTokenSize();
         int32_t size_sq = size * size;
-        local_dd.unit_to_hit.some_damage2_min /= size_sq;
-        local_dd.unit_to_hit.some_damage2_spread /= size_sq;
+        local_dd.unit_to_hit.magic_damage_min /= size_sq;
+        local_dd.unit_to_hit.magic_damage_spread /= size_sq;
         local_dd.RemoveFromUnit(unit);
     } else {
         this->effect->RemoveFromUnit(unit);
@@ -345,7 +345,7 @@ void AreaEffect::BroadcastAndApply() {
 
     bool spread_damage = false;
     if (this->effect->IsKindOf(RUNTIME_CLASS(DirectDamage))) {
-        spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.some_damage2_spread > 0;
+        spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.magic_damage_spread > 0;
     }
 
     uint8_t x = this->position->GetX();
@@ -441,7 +441,7 @@ void AreaEffect::ApplyAroundPosition() {
 
     bool spread_damage = false;
     if (this->effect->IsKindOf(RUNTIME_CLASS(DirectDamage))) {
-        spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.some_damage2_spread > 0;
+        spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.magic_damage_spread > 0;
     }
 
     int32_t radius = this->radius;
@@ -463,7 +463,7 @@ void AreaEffect::ApplyWaveDistribution() {
 
     bool spread_damage = false;
     if (this->effect->IsKindOf(RUNTIME_CLASS(DirectDamage))) {
-        spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.some_damage2_spread > 0;
+        spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.magic_damage_spread > 0;
     }
 
     WavePattern wave;

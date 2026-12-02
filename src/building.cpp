@@ -160,8 +160,8 @@ int32_t Building::RollDamage(UnitToHit* to_hit, Unit* /*caster*/) {
     }
 
     int32_t damage = 0;
-    if (to_hit->some_damage2_spread != 0) {
-        damage = to_hit->some_damage2_min + Random0N(to_hit->some_damage2_spread);
+    if (to_hit->magic_damage_spread != 0) {
+        damage = to_hit->magic_damage_min + Random0N(to_hit->magic_damage_spread);
     }
     damage -= 5;
     if (damage <= 0) {
