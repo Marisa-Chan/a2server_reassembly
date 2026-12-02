@@ -3087,7 +3087,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
             int uy = u->position->GetY();
             bool on_pos = (x >= ux && x < ux + sz && y >= uy && y < uy + sz);
             bool on_guard = (u->eye != nullptr && u->eye->guard_cell.val == yx.val);
-            bool on_pos1 = (u->eye != nullptr && u->eye->position1 == yx.val);
+            bool on_pos1 = (u->eye != nullptr && u->eye->next_cell == yx.val);
             if (on_pos || on_guard || on_pos1) {
                 line.Format("  live_unit(pos=%d,guard=%d,next=%d): %s",
                             on_pos ? 1 : 0, on_guard ? 1 : 0, on_pos1 ? 1 : 0,

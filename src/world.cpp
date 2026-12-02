@@ -796,7 +796,7 @@ uint8_t World::CanClaimMoveCell(Unit* unit, PosYX yx) {
     }
 
     if (unit_at_yx->position->IsAtCellCenter() == 0) {
-        if (unit->eye->position1 == yx.val) {
+        if (unit->eye->next_cell == yx.val) {
             return 0;
         }
         return 1;
@@ -3528,7 +3528,7 @@ void World::OrderGuardPosition(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_GUARD_POSITION;
     if (unit->position->IsAtCellCenter() == 0) {
-        unit->ai_state->anchor_pos = unit->eye->position1;
+        unit->ai_state->anchor_pos = unit->eye->next_cell;
     } else {
         unit->ai_state->anchor_pos = unit->position->GetYX();
     }

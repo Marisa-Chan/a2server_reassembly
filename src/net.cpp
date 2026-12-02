@@ -944,7 +944,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         pkt->PutByte(UNIT_UPD_DIR_POS, value);
 
         if (unit->position->IsAtCellCenter() == 0) {
-            uint16_t position1 = unit->eye->position1;
+            uint16_t position1 = unit->eye->next_cell;
             pkt->PutByte(UNIT_UPD_DIR_POS, static_cast<uint8_t>(position1));
             pkt->PutByte(UNIT_UPD_DIR_POS, static_cast<uint8_t>(position1 >> 8));
         } else {

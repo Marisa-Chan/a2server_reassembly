@@ -421,7 +421,7 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
         return;
     }
 
-    unit->eye->counter++;
+    unit->eye->dynamic_age++;
 
     if (unit->eye->static_path_cell != yx || unit->eye->static_age > this->static_refresh_rate) {
         this->FindPath(unit, yx.x, yx.y, 1, nullptr);
@@ -444,7 +444,7 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
     }
 
     uint8_t ok = 0;
-    if (unit->local_path.IsEmpty() || unit->eye->counter > this->dynamic_refresh_rate) {
+    if (unit->local_path.IsEmpty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) {
         uint16_t next_yx = this->PeekNextStep(unit);
         ok = 0;
         if (next_yx != 0) {
@@ -463,7 +463,7 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
         } else {
             this->PickNextPathTarget(unit, nullptr);
             unit->eye->static_age++;
-            unit->eye->counter = 0;
+            unit->eye->dynamic_age = 0;
         }
     }
     if (!ok) {
@@ -493,7 +493,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
     }
 
     // Out of range — pursue target
-    unit->eye->counter++;
+    unit->eye->dynamic_age++;
 
     if (unit->eye->target_unit != target) {
         unit->eye->static_age = 0xFF;
@@ -540,13 +540,13 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
         return;
     }
 
-    if (unit->local_path.IsEmpty() || unit->eye->counter > this->dynamic_refresh_rate) {
+    if (unit->local_path.IsEmpty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) {
         if (unit->eye->facing == unit->eye->target_facing) {
             this->PickNextPathTarget(unit, target);
-            unit->eye->gap_0x94 = target_yx;
-            unit->eye->gap_0x96 = unit->position->GetYX();
+            unit->eye->dynamic_path_target = target_yx;
+            unit->eye->dynamic_path_origin = unit->position->GetYX();
             unit->eye->static_age++;
-            unit->eye->counter = 0;
+            unit->eye->dynamic_age = 0;
         }
     }
 
@@ -651,16 +651,16 @@ void TerrainMap::AdvanceLocalPath(Unit* unit) {
         return;
     }
 #endif
-    unit->eye->position1 = head_yx;
+    unit->eye->next_cell = head_yx;
 
     uint16_t fresh_yx = unit->position->CompatGetYX();
     unit->eye->reserved_cell = fresh_yx;
     unit->eye->gap_0x9c = 0;
 
     this->MoveUnitBlockers(unit, 0, 2);
-    this->MoveUnitBlockers(unit, unit->eye->position1, 0);
+    this->MoveUnitBlockers(unit, unit->eye->next_cell, 0);
 
-    unit->eye->target_facing = this->ClassifyDirection8(unit, unit->eye->position1);
+    unit->eye->target_facing = this->ClassifyDirection8(unit, unit->eye->next_cell);
 
     if (unit->eye->facing == unit->eye->target_facing) {
         this->CalcMoveStep(unit, unit->position->CompatGetYX(), unit->eye->facing);

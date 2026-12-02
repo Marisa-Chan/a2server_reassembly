@@ -21,7 +21,7 @@ struct UnitEye {
     uint8_t gap_0x3;
     uint8_t gap_0x4;
     uint8_t path_mask;
-    uint16_t position1;
+    uint16_t next_cell;
     uint8_t scan_radius_base;
     uint8_t static_age;
     uint8_t rotation_speed;
@@ -127,7 +127,7 @@ struct UnitEye {
     uint16_t tile_move_time; // Effective speed?
     PosYX static_path_cell;
     PosYX move_target;
-    uint8_t counter;
+    uint8_t dynamic_age;
     uint8_t gap_0x79;
     uint8_t gap_0x7a;
     uint8_t gap_0x7b;
@@ -146,8 +146,8 @@ struct UnitEye {
     uint8_t gap_0x8e;
     uint8_t gap_0x8f;
     uint32_t target_reached;
-    PosYX gap_0x94;
-    PosYX gap_0x96;
+    PosYX dynamic_path_target;
+    PosYX dynamic_path_origin;
     uint32_t order_arrived;
     uint8_t gap_0x9c;
     uint8_t turn_tick;
@@ -173,7 +173,7 @@ public:
     void SetPathMaskByMovement(Unit* unit); // 5925c9 (client: 561a79)
     int CheckRotation(Unit* unit, uint8_t* out_dir, uint8_t eye0, uint8_t eye1); // 59367d (client: 562b2d)
 };
-ASSERT_OFFSET(UnitEye, counter, 0x78);
+ASSERT_OFFSET(UnitEye, dynamic_age, 0x78);
 ASSERT_OFFSET(UnitEye, place_x, 0x82);
 ASSERT_SIZE(UnitEye, 0xb4);
 
