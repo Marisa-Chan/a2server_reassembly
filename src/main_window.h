@@ -705,11 +705,11 @@ public:
     SessionMode sessionMode; //0x640 / client 0x63c
     RECT clip_cursor_rect; //0x644 / client 0x640
     CStatusBar status_bar; //0x654 / client 0x650
-    CListBox list_box1; //0x6d0 / client 0x6cc
-    ServerListBox list_box2; //0x70c / client 0x708
-    CStatic static1; //0x748 / client 0x744
-    CStatic static2; //0x784 / client 0x780
-    ServerCommandEdit edit; //0x7c0 / client 0x7bc
+    CListBox log_list_box; //0x6d0 / client 0x6cc
+    ServerListBox players_list_box; //0x70c / client 0x708
+    CStatic server_info_label; //0x748 / client 0x744
+    CStatic map_status_label; //0x784 / client 0x780
+    ServerCommandEdit command_edit; //0x7c0 / client 0x7bc
     ServerControlDialog* server_ctrl_dlg; //0x7fc / client 0x7f8
     int32_t server_ctrl_shown; //0x800 / client 0x7fc
 #ifndef A2CLIENT

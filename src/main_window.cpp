@@ -417,7 +417,7 @@ void ServerControlDialog::UpdateControlStates() {
     }
     this->disconnect_hat_btn.EnableWindow(enable);
 
-    this->kick_player_btn.EnableWindow(main_wnd->list_box2.GetCurSel() != -1);
+    this->kick_player_btn.EnableWindow(main_wnd->players_list_box.GetCurSel() != -1);
     this->speed_down_btn.EnableWindow(g_Server->has_world_state);
     this->speed_up_btn.EnableWindow(g_Server->has_world_state);
     this->shutdown_now_btn.EnableWindow(main_wnd->shutdown_pending == 0);
@@ -447,7 +447,7 @@ void ServerControlDialog::OnKickPlayer() {
     MainWindow* main_window = (MainWindow*)AfxGetMainWnd();
     CString unused;
 
-    int target_index = main_window->list_box2.GetCurSel();
+    int target_index = main_window->players_list_box.GetCurSel();
     int index = 0;
 
     Player* selected = nullptr;
@@ -1695,12 +1695,12 @@ int MainWindow::OnCreate(LPCREATESTRUCT lpCreateStruct) {
         this->status_bar.Create(this, 0x50008200, 0xe801);
 
         CRect rect;
-        this->list_box1.Create(0x50600040, rect, this, 0x7dde);
+        this->log_list_box.Create(0x50600040, rect, this, 0x7dde);
         // The original passed a pointer to 4 uninitialized bytes at 665d20 as the initial text.
-        this->static1.Create("", 0x5040000c, rect, this, 0x7ddf);
-        this->static2.Create("Map not loaded", 0x50400000, rect, this, 0x7de0);
-        this->edit.Create(0x50400480, rect, this, 0x7de1);
-        this->list_box2.Create(0x50700040, rect, this, 0x7de2);
+        this->server_info_label.Create("", 0x5040000c, rect, this, 0x7ddf);
+        this->map_status_label.Create("Map not loaded", 0x50400000, rect, this, 0x7de0);
+        this->command_edit.Create(0x50400480, rect, this, 0x7de1);
+        this->players_list_box.Create(0x50700040, rect, this, 0x7de2);
     }
 
     return 0;
@@ -2204,21 +2204,21 @@ int32_t SaveSettings() {
 void MainWindow::SetControlPositions() {
     CRect r;
     GetClientRect(&r);
-    this->static2.SetWindowPos(NULL, 0, 0, r.right, 40, SWP_NOREPOSITION);
-    this->list_box2.SetWindowPos(NULL, 0, 40, 200, 240, SWP_NOREPOSITION);
+    this->map_status_label.SetWindowPos(NULL, 0, 0, r.right, 40, SWP_NOREPOSITION);
+    this->players_list_box.SetWindowPos(NULL, 0, 40, 200, 240, SWP_NOREPOSITION);
 
     CRect rl2;
-    this->list_box2.GetClientRect(&rl2);
+    this->players_list_box.GetClientRect(&rl2);
     rl2.bottom += 6;
 
-    this->static1.SetWindowPos(NULL, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
-    this->list_box1.SetWindowPos(NULL, 0, rl2.bottom + 40, r.right, r.bottom - rl2.bottom - 80, SWP_NOREPOSITION);
+    this->server_info_label.SetWindowPos(NULL, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
+    this->log_list_box.SetWindowPos(NULL, 0, rl2.bottom + 40, r.right, r.bottom - rl2.bottom - 80, SWP_NOREPOSITION);
 
     CRect rl1;
-    this->list_box1.GetClientRect(&rl1);
+    this->log_list_box.GetClientRect(&rl1);
     rl1.bottom += 6;
 
-    this->edit.SetWindowPos(NULL, 0, rl2.bottom + 40 + rl1.bottom, r.right, r.bottom - rl2.bottom - rl1.bottom - 60, SWP_NOREPOSITION);
+    this->command_edit.SetWindowPos(NULL, 0, rl2.bottom + 40 + rl1.bottom, r.right, r.bottom - rl2.bottom - rl1.bottom - 60, SWP_NOREPOSITION);
 }
 
 
@@ -2475,12 +2475,12 @@ void MainWindow::ServerTickPump() {
     }
 
     CString t;
-    int sel = this->list_box2.GetCurSel();
+    int sel = this->players_list_box.GetCurSel();
     if (sel >= 0) {
-        this->list_box2.GetText(sel, t);
+        this->players_list_box.GetText(sel, t);
     }
 
-    this->list_box2.ResetContent();
+    this->players_list_box.ResetContent();
 
     for (POSITION it = g_PlayersList->list.GetHeadPosition(); it; ) {
         Player* pl = g_PlayersList->list.GetNext(it);
@@ -2490,15 +2490,15 @@ void MainWindow::ServerTickPump() {
                 s = "(-)" + s;
             }
             OemToCharA(s, buf);
-            this->list_box2.AddString(buf);
+            this->players_list_box.AddString(buf);
         }
     }
 
     // Unconditional (484534): with nothing selected before the refill the empty string selects
     // the first entry.
-    this->list_box2.SelectString(0, t);
+    this->players_list_box.SelectString(0, t);
 
-    sel = this->list_box2.GetCurSel();
+    sel = this->players_list_box.GetCurSel();
 
     Player* selpl = nullptr;
     
@@ -4608,7 +4608,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             char buf[2048];
             atoi((const char*)wParam); // dead call in the original binary, result unused
             OemToCharA((const char*)wParam, buf);
-            this->list_box1.SetCurSel(this->list_box1.AddString(buf));
+            this->log_list_box.SetCurSel(this->log_list_box.AddString(buf));
         }
         break;
 
