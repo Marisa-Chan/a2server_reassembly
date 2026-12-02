@@ -645,8 +645,8 @@ struct A2NetSock {
     SOCKET socket;
     uint32_t player_dpid;
     NetClientPeer* manager;
-    CList<NetPacketBuffer*> list_0x14;
-    CList<NetPacketBuffer*> list_0x30;
+    CList<NetPacketBuffer*> out_packet_queue;
+    CList<NetPacketBuffer*> in_packet_queue;
     uint32_t next_out_pktid;
     uint32_t next_in_pktid;
     NetSockLatency latency_check;
@@ -660,7 +660,7 @@ struct A2NetSock {
     A2NetSock(); // 520510 (client: 51002a)
     ~A2NetSock(); // 520684 (client: 510121)
 };
-ASSERT_OFFSET(A2NetSock, list_0x30, 0x30);
+ASSERT_OFFSET(A2NetSock, in_packet_queue, 0x30);
 ASSERT_OFFSET(A2NetSock, wait_obj, 0x268);
 ASSERT_SIZE(A2NetSock, 0x274);
 

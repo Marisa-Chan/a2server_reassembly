@@ -2476,15 +2476,15 @@ void CLlDriver::CloseDpSock(A2NetSock* sock, int idx) {
 
     sock->is_in_use = 0;
 
-    while (!sock->list_0x14.IsEmpty()) {
-        this->hl_driver->ReleasePacketBuffer( sock->list_0x14.RemoveHead() );
+    while (!sock->out_packet_queue.IsEmpty()) {
+        this->hl_driver->ReleasePacketBuffer( sock->out_packet_queue.RemoveHead() );
     }
-    sock->list_0x14.RemoveAll();
+    sock->out_packet_queue.RemoveAll();
 
-    while (!sock->list_0x30.IsEmpty()) {
-        this->hl_driver->ReleasePacketBuffer(sock->list_0x30.RemoveHead());
+    while (!sock->in_packet_queue.IsEmpty()) {
+        this->hl_driver->ReleasePacketBuffer(sock->in_packet_queue.RemoveHead());
     }
-    sock->list_0x30.RemoveAll();
+    sock->in_packet_queue.RemoveAll();
 
     if (idx == -1) {
         for (uint32_t i = 0; i < this->num_connections; i++) {
@@ -3863,13 +3863,13 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
             return;
         }
 
-        if (sock->list_0x14.IsEmpty()) {
+        if (sock->out_packet_queue.IsEmpty()) {
             return;
         }
         
-        for (POSITION pos = sock->list_0x14.GetHeadPosition(); pos != nullptr;) {
+        for (POSITION pos = sock->out_packet_queue.GetHeadPosition(); pos != nullptr;) {
             POSITION curpos = pos;
-            NetPacketBuffer* buf = sock->list_0x14.GetNext(pos);
+            NetPacketBuffer* buf = sock->out_packet_queue.GetNext(pos);
             if (buf->pktid == *(uint32_t*)data) {
                 uint32_t latency = 0;
                 const uint32_t ticks = GetTickCount();
@@ -3879,7 +3879,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
 
                 sock->latency_check.AddLatency(latency);
 
-                sock->list_0x14.RemoveAt(curpos);
+                sock->out_packet_queue.RemoveAt(curpos);
 
                 buf->Clear();
 
@@ -3911,18 +3911,18 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
     if (pktid == sock->next_in_pktid) {
         sock->manager->ReceiveData(buf);
         sock->next_in_pktid++;
-        if (!sock->list_0x30.IsEmpty()) {
+        if (!sock->in_packet_queue.IsEmpty()) {
             // After a delivery the scan restarts at the head (524f82-524fb0) and only a full
             // pass without a match ends it, so every consecutive queued packet is delivered.
-            for (POSITION pos = sock->list_0x30.GetHeadPosition(); pos != nullptr;) {
+            for (POSITION pos = sock->in_packet_queue.GetHeadPosition(); pos != nullptr;) {
                 POSITION curpos = pos;
-                buf = sock->list_0x30.GetNext(pos);
+                buf = sock->in_packet_queue.GetNext(pos);
                 if (buf->pktid == sock->next_in_pktid) {
                     sock->manager->ReceiveData(buf);
                     sock->next_in_pktid++;
 
-                    sock->list_0x30.RemoveAt(curpos);
-                    pos = sock->list_0x30.IsEmpty() ? nullptr : sock->list_0x30.GetHeadPosition();
+                    sock->in_packet_queue.RemoveAt(curpos);
+                    pos = sock->in_packet_queue.IsEmpty() ? nullptr : sock->in_packet_queue.GetHeadPosition();
                 }
             }
         }
@@ -3930,12 +3930,12 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
         buf->Clear();
         this->hl_driver->ReleasePacketBuffer(buf);
     } else {
-        if (sock->list_0x30.IsEmpty()) {
-            sock->list_0x30.AddTail(buf);
+        if (sock->in_packet_queue.IsEmpty()) {
+            sock->in_packet_queue.AddTail(buf);
         } else {
-            for (POSITION pos = sock->list_0x30.GetHeadPosition(); pos != nullptr;) {
+            for (POSITION pos = sock->in_packet_queue.GetHeadPosition(); pos != nullptr;) {
                 POSITION curpos = pos;
-                NetPacketBuffer *cbuf = sock->list_0x30.GetNext(pos);
+                NetPacketBuffer *cbuf = sock->in_packet_queue.GetNext(pos);
                 if (cbuf->pktid == pktid) {
                     buf->Clear();
                     this->hl_driver->ReleasePacketBuffer(buf);
@@ -3943,7 +3943,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
                 }
             }
 
-            sock->list_0x30.AddTail(buf);
+            sock->in_packet_queue.AddTail(buf);
         }
     }
 }
@@ -4398,7 +4398,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
             buffer->timestamp2 = 0;
             buffer->pktid = sock->next_out_pktid;
             sock->next_out_pktid++;
-            sock->list_0x14.AddTail(buffer);
+            sock->out_packet_queue.AddTail(buffer);
 
             sock->stat_pkts_queued++;
             sock->stat_pkts_sent--;
@@ -4419,8 +4419,8 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
     if (this->guaranteed == 0) {
         uint32_t unsent_size = 0;
 
-        for (POSITION it = sock->list_0x14.GetHeadPosition(); it != nullptr;) {
-            NetPacketBuffer* dat = sock->list_0x14.GetNext(it);
+        for (POSITION it = sock->out_packet_queue.GetHeadPosition(); it != nullptr;) {
+            NetPacketBuffer* dat = sock->out_packet_queue.GetNext(it);
             unsent_size += 8 + dat->datasz;
         }
 
@@ -4435,7 +4435,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
 
     POSITION iter = nullptr;
     if (this->guaranteed == 0) {
-        iter = sock->list_0x14.GetHeadPosition();
+        iter = sock->out_packet_queue.GetHeadPosition();
         if (iter == nullptr) {
             return 1;
         }
@@ -4444,7 +4444,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
     bool loop = true;
     while (loop) {
         if (this->guaranteed == 0) {
-            buffer = sock->list_0x14.GetNext(iter);
+            buffer = sock->out_packet_queue.GetNext(iter);
 
             if (iter == nullptr) { //not more nodes;
                 loop = false;
@@ -4559,7 +4559,7 @@ int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
 // 525b86 (client: 514ce1)
 void CLlDriver::SendAllPendingDp(A2NetSock* sock) {
     if (this->guaranteed == 0) {
-        while (!sock->list_0x14.IsEmpty()) {
+        while (!sock->out_packet_queue.IsEmpty()) {
             if (this->SendDataDp(sock, nullptr) == 0) {
                 break;
             }
