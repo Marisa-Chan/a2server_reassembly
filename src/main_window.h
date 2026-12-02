@@ -399,17 +399,17 @@ ASSERT_SIZE(AvailNetSession, 0x14);
 // Server control dialog, resource 0x6b.
 class ServerControlDialog : public CDialog {
 public:
-    CEdit edit_5c;       // 0x5c
-    CStatic static_98;   // 0x98
-    CButton button_d4;   // 0xd4
-    CButton button_110;  // 0x110
-    CButton button_14c;  // 0x14c
-    CButton button_188;  // 0x188
-    CButton button_1c4;  // 0x1c4
-    CButton button_200;  // 0x200
-    CButton button_23c;  // 0x23c
-    CString str_278;     // 0x278
-    CString str_27c;     // 0x27c
+    CEdit shutdown_delay_edit;        // 0x5c (ID 0x3f9)
+    CStatic shutdown_countdown_label; // 0x98 (ID 0x400)
+    CButton speed_up_btn;             // 0xd4 (ID 0x3f6)
+    CButton speed_down_btn;           // 0x110 (ID 0x3f5)
+    CButton kick_player_btn;          // 0x14c (ID 0x3f4)
+    CButton shutdown_now_btn;         // 0x188 (ID 0x3f7)
+    CButton disconnect_hat_btn;       // 0x1c4 (ID 0x3ff)
+    CButton start_shutdown_btn;       // 0x200 (ID 0x3fb)
+    CButton cancel_shutdown_btn;      // 0x23c (ID 0x3fe)
+    CString shutdown_countdown_text;  // 0x278 (ID 0x400)
+    CString shutdown_delay_text;      // 0x27c (ID 0x3f9)
 
 public:
     ServerControlDialog(CWnd* parent_window); // 4951bd (client: 499ca2)

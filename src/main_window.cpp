@@ -304,18 +304,18 @@ const AFX_MSGMAP_ENTRY ServerControlDialog::_messageEntries[] =
 // 4952fa (client: 499cc9)
 void ServerControlDialog::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
-    DDX_Control(pDX, 0x3f9, this->edit_5c);
-    DDX_Control(pDX, 0x400, this->static_98);
-    DDX_Control(pDX, 0x3f6, this->button_d4);
-    DDX_Control(pDX, 0x3f5, this->button_110);
-    DDX_Control(pDX, 0x3f4, this->button_14c);
-    DDX_Control(pDX, 0x3f7, this->button_188);
-    DDX_Control(pDX, 0x3ff, this->button_1c4);
-    DDX_Control(pDX, 0x3fb, this->button_200);
-    DDX_Control(pDX, 0x3fe, this->button_23c);
-    DDX_Text(pDX, 0x400, this->str_278);
-    DDX_Text(pDX, 0x3f9, this->str_27c);
-    DDV_MaxChars(pDX, this->str_27c, 2);
+    DDX_Control(pDX, 0x3f9, this->shutdown_delay_edit);
+    DDX_Control(pDX, 0x400, this->shutdown_countdown_label);
+    DDX_Control(pDX, 0x3f6, this->speed_up_btn);
+    DDX_Control(pDX, 0x3f5, this->speed_down_btn);
+    DDX_Control(pDX, 0x3f4, this->kick_player_btn);
+    DDX_Control(pDX, 0x3f7, this->shutdown_now_btn);
+    DDX_Control(pDX, 0x3ff, this->disconnect_hat_btn);
+    DDX_Control(pDX, 0x3fb, this->start_shutdown_btn);
+    DDX_Control(pDX, 0x3fe, this->cancel_shutdown_btn);
+    DDX_Text(pDX, 0x400, this->shutdown_countdown_text);
+    DDX_Text(pDX, 0x3f9, this->shutdown_delay_text);
+    DDV_MaxChars(pDX, this->shutdown_delay_text, 2);
 }
 
 // 495429 (client: 499ce2)
@@ -352,7 +352,7 @@ void ServerControlDialog::OnClose() {
     main_wnd->server_ctrl_shown = 0;
     this->UpdateData(1);
 
-    int32_t minutes = atoi(this->str_27c);
+    int32_t minutes = atoi(this->shutdown_delay_text);
     if (minutes > 0 && minutes < 100) {
         g_ServerConfig.shutdown_delay = minutes;
     }
@@ -381,7 +381,7 @@ void ServerControlDialog::OnShutdownNow() {
 void ServerControlDialog::OnStartShutdownTimer() {
     this->UpdateData(1);
 
-    int32_t minutes = atoi(this->str_27c);
+    int32_t minutes = atoi(this->shutdown_delay_text);
     if (minutes > 0 && minutes < 100) {
         g_ServerConfig.shutdown_delay = minutes;
         g_ShutdownIn = minutes * 60000;
@@ -400,14 +400,14 @@ void ServerControlDialog::UpdateControlStates() {
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
 
     if (g_Server == nullptr) {
-        this->button_188.EnableWindow(0);
-        this->button_200.EnableWindow(0);
-        this->edit_5c.EnableWindow(0);
-        this->button_23c.EnableWindow(0);
-        this->button_110.EnableWindow(0);
-        this->button_d4.EnableWindow(0);
-        this->button_14c.EnableWindow(0);
-        this->button_1c4.EnableWindow(0);
+        this->shutdown_now_btn.EnableWindow(0);
+        this->start_shutdown_btn.EnableWindow(0);
+        this->shutdown_delay_edit.EnableWindow(0);
+        this->cancel_shutdown_btn.EnableWindow(0);
+        this->speed_down_btn.EnableWindow(0);
+        this->speed_up_btn.EnableWindow(0);
+        this->kick_player_btn.EnableWindow(0);
+        this->disconnect_hat_btn.EnableWindow(0);
         return;
     }
 
@@ -415,24 +415,24 @@ void ServerControlDialog::UpdateControlStates() {
     if (!g_HatLLDriver.IsListen() && g_Server->hat_disconnect_tick != 1) {
         enable = 1;
     }
-    this->button_1c4.EnableWindow(enable);
+    this->disconnect_hat_btn.EnableWindow(enable);
 
-    this->button_14c.EnableWindow(main_wnd->list_box2.GetCurSel() != -1);
-    this->button_110.EnableWindow(g_Server->has_world_state);
-    this->button_d4.EnableWindow(g_Server->has_world_state);
-    this->button_188.EnableWindow(main_wnd->shutdown_pending == 0);
-    this->edit_5c.EnableWindow(g_ShutdownIn == 0x7FFFFFFF);
-    this->button_23c.EnableWindow(g_ShutdownIn < 0x7FFFFFFF);
+    this->kick_player_btn.EnableWindow(main_wnd->list_box2.GetCurSel() != -1);
+    this->speed_down_btn.EnableWindow(g_Server->has_world_state);
+    this->speed_up_btn.EnableWindow(g_Server->has_world_state);
+    this->shutdown_now_btn.EnableWindow(main_wnd->shutdown_pending == 0);
+    this->shutdown_delay_edit.EnableWindow(g_ShutdownIn == 0x7FFFFFFF);
+    this->cancel_shutdown_btn.EnableWindow(g_ShutdownIn < 0x7FFFFFFF);
 
     this->UpdateData(1);
 
-    int32_t minutes = atoi(this->str_27c);
-    this->button_200.EnableWindow(g_ShutdownIn == 0x7FFFFFFF && minutes > 0 && minutes < 100);
+    int32_t minutes = atoi(this->shutdown_delay_text);
+    this->start_shutdown_btn.EnableWindow(g_ShutdownIn == 0x7FFFFFFF && minutes > 0 && minutes < 100);
 
     if (g_ShutdownIn == 0x7FFFFFFF) {
-        this->str_278 = "";
+        this->shutdown_countdown_text = "";
     } else {
-        this->str_278.Format("T-%d:%02d", g_ShutdownIn / 60000, (g_ShutdownIn / 1000) % 60);
+        this->shutdown_countdown_text.Format("T-%d:%02d", g_ShutdownIn / 60000, (g_ShutdownIn / 1000) % 60);
     }
 
     this->UpdateData(0);
@@ -1610,7 +1610,7 @@ void MainWindow::ShowServerControlDialog() {
 
     if (this->server_ctrl_shown == 0) {
         this->server_ctrl_dlg->Create(MAKEINTRESOURCE(0x6b), nullptr);
-        this->server_ctrl_dlg->str_27c.Format("%d", g_ServerConfig.shutdown_delay);
+        this->server_ctrl_dlg->shutdown_delay_text.Format("%d", g_ServerConfig.shutdown_delay);
         this->server_ctrl_dlg->UpdateData(0);
     } else {
         this->server_ctrl_dlg->SetActiveWindow();
