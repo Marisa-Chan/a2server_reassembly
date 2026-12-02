@@ -1272,9 +1272,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                         }
 
                         if (action.group != nullptr) {
-                            action.group->group_sub->active = 1;
+                            action.group->order_state->active = 1;
                         } else if (action.multi != nullptr) {
-                            static_cast<Group*>(action.multi)->group_sub->active = 1;
+                            static_cast<Group*>(action.multi)->order_state->active = 1;
                         }
                         has_group = 1;
                         break;
@@ -1308,9 +1308,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                         }
 
                         if (action.multi != nullptr && static_cast<Unit*>(action.multi)->group != nullptr) {
-                            static_cast<Unit*>(action.multi)->group->group_sub->active = 1;
+                            static_cast<Unit*>(action.multi)->group->order_state->active = 1;
                         } else if (action.unit != nullptr && action.unit->group != nullptr) {
-                            action.unit->group->group_sub->active = 1;
+                            action.unit->group->order_state->active = 1;
                         }
 
                         has_unit = 1;
@@ -1414,9 +1414,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                         }
 
                         if (check.group != nullptr && check.type != trigger_check_op::group_unit_count) {
-                            check.group->group_sub->active = 1;
+                            check.group->order_state->active = 1;
                         } else if (check.multi != nullptr && check.type != trigger_check_op::group_unit_count) {
-                            static_cast<Group*>(check.multi)->group_sub->active = 1;
+                            static_cast<Group*>(check.multi)->order_state->active = 1;
                         }
 
                         has_group = 1;
@@ -1451,9 +1451,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                         }
                         
                         if (check.unit != nullptr && check.unit->group != nullptr && check.type != trigger_check_op::group_unit_count) {
-                            check.unit->group->group_sub->active = 1;
+                            check.unit->group->order_state->active = 1;
                         } else if (check.multi != nullptr && static_cast<Unit*>(check.multi)->group != nullptr && check.type != trigger_check_op::group_unit_count) {
-                            static_cast<Unit*>(check.multi)->group->group_sub->active = 1;
+                            static_cast<Unit*>(check.multi)->group->order_state->active = 1;
                         }
 
                         has_unit = 1;

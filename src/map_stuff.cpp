@@ -1254,7 +1254,7 @@ void ScanPresenceGrid::MarkWatchedSector(Unit* unit) {
             }
         }
     } else if (unit->hp < unit->hp_max) {
-        unit->group->group_sub->presence_detected = 1;
+        unit->group->order_state->presence_detected = 1;
     }
 }
 
@@ -1262,11 +1262,11 @@ void ScanPresenceGrid::MarkWatchedSector(Unit* unit) {
 void ScanPresenceGrid::DetectWatchedUnit(Unit* unit) {
     uint32_t sector = this->sector_grid[(unit->position->GetX() >> 3) + 1][(unit->position->GetY() >> 3) + 1];
     if (sector != 0) {
-        unit->group->group_sub->presence_detected = 1;
+        unit->group->order_state->presence_detected = 1;
         this->num_detected++;
         unit->seen_by_mask = (uint16_t)sector;
-    } else if (unit->group->group_sub->active != 0) {
-        unit->group->group_sub->presence_detected = 1;
+    } else if (unit->group->order_state->active != 0) {
+        unit->group->order_state->presence_detected = 1;
         this->num_detected++;
         this->unwatched_active_detections++;
     }
@@ -1282,7 +1282,7 @@ void ScanPresenceGrid::ClearPresenceGrid() {
             POSITION group_it = player->group_list->groups.GetHeadPosition();
             while (group_it != NULL) {
                 Group* group = player->group_list->groups.GetNext(group_it);
-                group->group_sub->presence_detected = 0;
+                group->order_state->presence_detected = 0;
             }
         }
     }
@@ -2301,7 +2301,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
                 }
             }
 
-            if (unit->group->group_sub->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == 5) {
+            if (unit->group->order_state->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == 5) {
                 int32_t size = unit->GetTokenSize();
                 uint8_t range = this->BoxDistance(step, dest.val, size);
                 if (this->world->UnitMaxRange(unit) < range) {
@@ -2753,7 +2753,7 @@ int32_t TerrainMap::ChebyshevDistanceXY(uint8_t x1, uint8_t y1, uint8_t x2, uint
 
 // 593c9a (client: 56314a) - Returns unit's speed, overridden by group_sub->speed_override if nonzero. `this` is unused.
 int32_t TerrainMap::GetEffectiveSpeed(Unit* unit) {
-    uint8_t override_speed = unit->group->group_sub->speed_override;
+    uint8_t override_speed = unit->group->order_state->speed_override;
     if (override_speed != 0) {
         return override_speed;
     }

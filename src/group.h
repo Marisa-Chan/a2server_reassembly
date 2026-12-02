@@ -66,8 +66,8 @@ class Group {
 public:
     CList<Unit*> unit_list;
     uint32_t group_id;
-    CList<uint16_t> some_list;
-    GroupOrderState* group_sub;
+    CList<uint16_t> saved_positions;
+    GroupOrderState* order_state;
     uint32_t saved_ptr;
     Player* owner;
     uint32_t has_quest_kill;

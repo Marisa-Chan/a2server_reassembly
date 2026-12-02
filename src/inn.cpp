@@ -1448,7 +1448,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         if (target_unit == nullptr) {
                             g_QuestMap.UnregisterQuest(this->active_quest);
                         } else {
-                            target_unit->group->group_sub->active = 1;
+                            target_unit->group->order_state->active = 1;
                             uint8_t y = this->position->GetY();
                             uint8_t x = this->position->GetX();
                             g_World->GroupAttackMoveCommand(target_unit->group, x, y);
@@ -1466,7 +1466,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                                 while (gpos) {
                                     Group* grp = pl->group_list->groups.GetNext(gpos);
                                     if (grp->group_id == this->active_quest->quest_data.obj) {
-                                        grp->group_sub->active = 1;
+                                        grp->order_state->active = 1;
                                         uint8_t y = this->position->GetY();
                                         uint8_t x = this->position->GetX();
                                         g_World->GroupAttackMoveCommand(grp, x, y);

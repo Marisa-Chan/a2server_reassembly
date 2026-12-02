@@ -47,7 +47,7 @@ Group::Group() {
     this->has_quest_kill = 0;
     this->has_quest_intercept = 0;
     
-    this->group_sub = new GroupOrderState();
+    this->order_state = new GroupOrderState();
 }
 
 // 554eea (client: 534c21)
@@ -59,16 +59,16 @@ Group::~Group() {
         }
     }
 
-    if (this->group_sub) {
-        delete this->group_sub;
+    if (this->order_state) {
+        delete this->order_state;
     }
 }
 
 
 // 55c94d (client: 537654)
 void Group::Serialize(CArchive& ar) {
-    this->some_list.Serialize(ar);
-    this->group_sub->Serialize(ar);
+    this->saved_positions.Serialize(ar);
+    this->order_state->Serialize(ar);
 
     if (ar.IsLoading()) {
         this->unit_list.RemoveAll();

@@ -897,8 +897,8 @@ uint32_t World::ComputeGroupAvgPos(Group* group) {
     uint32_t position_yyxx = (avg_yy << 16) + avg_xx;
     PosYX position_yx = PosYX(avg_xx >> 8, avg_yy >> 8);
 
-    group->group_sub->avg_pos_yyxx = position_yyxx;
-    group->group_sub->avg_pos = position_yx.val;
+    group->order_state->avg_pos_yyxx = position_yyxx;
+    group->order_state->avg_pos = position_yx.val;
 
     uint8_t max_distance = 0;
     uint8_t max_scan_range = 0;
@@ -923,9 +923,9 @@ uint32_t World::ComputeGroupAvgPos(Group* group) {
         }
     }
 
-    group->group_sub->max_unit_dist = max_distance;
-    group->group_sub->max_scan_range = max_scan_range;
-    group->group_sub->max_dist_plus_scan = max_sum;
+    group->order_state->max_unit_dist = max_distance;
+    group->order_state->max_scan_range = max_scan_range;
+    group->order_state->max_dist_plus_scan = max_sum;
 
     return position_yyxx;
 }
@@ -1418,7 +1418,7 @@ void World::ChaseOrCast(Unit* unit) {
 
 // 5a9b6b (client: 577cdb) - AI tick for a monster unit?
 void World::MonsterAiTick(Unit* unit) {
-    if (this->skip_presence_grid == 0 && unit->group->group_sub->presence_detected == 0 && unit->ai_state->ai_state == 0) {
+    if (this->skip_presence_grid == 0 && unit->group->order_state->presence_detected == 0 && unit->ai_state->ai_state == 0) {
         unit->exec_state = Unit::EXEC_SPECIAL;
         return;
     }
@@ -2544,7 +2544,7 @@ void World::ScriptOP_0x26(TriggerAction* action) {
 
 // 5b4070 (client: 5821e0) - Suspend group
 void World::ScriptOP_0x27(TriggerAction* action) {
-    action->group->group_sub->active = 0;
+    action->group->order_state->active = 0;
 }
 
 
@@ -2958,7 +2958,7 @@ void World::ClearGroupOrders(Group* grp) {
         this->BeginUnitOrder(unit);
         unit->ai_state->gap_0x38 = 0;
     }
-    grp->group_sub->order = GroupOrderState::ORDER_DEFAULT;
+    grp->order_state->order = GroupOrderState::ORDER_DEFAULT;
 }
 
 // 5aca54 (client: 57abc4)
@@ -2968,7 +2968,7 @@ void World::GroupAggressiveStance(Group* grp) {
         Unit* unit = grp->unit_list.GetNext(it);
         this->OrderHoldPosition(unit);
     }
-    grp->group_sub->order = GroupOrderState::ORDER_AGGRESSIVE;
+    grp->order_state->order = GroupOrderState::ORDER_AGGRESSIVE;
 }
 
 // 5acdf4 (client: 57af64) - World callback for animate-dead group
@@ -3024,17 +3024,17 @@ void World::GroupMoveCommand(Group* group, uint8_t x, uint8_t y) {
     }
 
     if (use_relative) {
-        group->group_sub->speed_override = min_speed;
+        group->order_state->speed_override = min_speed;
     }
-    group->group_sub->order = GroupOrderState::ORDER_MOVE;
-    group->group_sub->order_pos = PosYX(x, y).val;
+    group->order_state->order = GroupOrderState::ORDER_MOVE;
+    group->order_state->order_pos = PosYX(x, y).val;
 }
 
 // Group swarm command. Same as move, but mode is 5.
 // 5ac507 (client: 57a677) - Group swarm command.
 void World::GroupSwarmCommand(Group* group, uint8_t x, uint8_t y) {
     this->GroupMoveCommand(group, x, y);
-    group->group_sub->order = GroupOrderState::ORDER_SWARM;
+    group->order_state->order = GroupOrderState::ORDER_SWARM;
 }
 
 // 5a457a (client: 5726ea)
@@ -3059,27 +3059,27 @@ void World::StartAttack(Unit* unit) {
 // 5ac137 (client: 57a2a7) - Refresh group_sub position/range fields.
 void World::RefreshGroupGuardAnchor(Group* group) {
     this->ComputeGroupAvgPos(group);
-    group->group_sub->gap_0x0 = group->group_sub->avg_pos;
-    group->group_sub->guard_range = group->group_sub->max_dist_plus_scan;
-    group->group_sub->guard_range_base = group->group_sub->max_dist_plus_scan;
+    group->order_state->gap_0x0 = group->order_state->avg_pos;
+    group->order_state->guard_range = group->order_state->max_dist_plus_scan;
+    group->order_state->guard_range_base = group->order_state->max_dist_plus_scan;
 }
 
 // Issue a move-to-point command to `group`.
 // 5ac785 (client: 57a8f5)
 void World::GroupAttackMoveCommand(Group* group, uint8_t x, uint8_t y) {
     this->ClearGroupOrders(group);
-    group->group_sub->order = GroupOrderState::ORDER_ATTACK_MOVE;
-    group->group_sub->order_pos = PosYX{x, y}.val;
+    group->order_state->order = GroupOrderState::ORDER_ATTACK_MOVE;
+    group->order_state->order_pos = PosYX{x, y}.val;
 }
 
 // Issue a respawn/return command to `group` using the lead unit's position.
 // 5ac7c8 (client: 57a938)
 void World::GroupRoamCommand(Group* group) {
     this->ClearGroupOrders(group);
-    group->group_sub->order = GroupOrderState::ORDER_ROAM;
+    group->order_state->order = GroupOrderState::ORDER_ROAM;
     Unit* head = group->unit_list.GetHead();
-    group->group_sub->order_pos = head->position->CompatGetYX();
-    group->group_sub->order_age = 0;
+    group->order_state->order_pos = head->position->CompatGetYX();
+    group->order_state->order_age = 0;
 }
 
 // Issue a guard/hold command to `group`.
@@ -3093,19 +3093,19 @@ void World::GroupGuardCommand(Group* group, uint8_t range) {
         this->OrderGuardPosition(unit);
     }
 
-    group->group_sub->order = GroupOrderState::ORDER_GUARD;
+    group->order_state->order = GroupOrderState::ORDER_GUARD;
     this->RefreshGroupGuardAnchor(group);
 
     if (range == 0) {
         range = this->MinimalGuardRange;
     }
 
-    if (group->group_sub->guard_range < range) {
-        group->group_sub->guard_range = range;
-        group->group_sub->guard_range_base = range;
+    if (group->order_state->guard_range < range) {
+        group->order_state->guard_range = range;
+        group->order_state->guard_range_base = range;
     }
 
-    group->group_sub->gap_0x39 = 0;
+    group->order_state->gap_0x39 = 0;
 }
 
 // 5a9087 (client: 5771f7) - order `unit` to attack `target`.
@@ -3469,7 +3469,7 @@ void World::GroupCastAtPositionCommand(Group* group, uint8_t x, uint8_t y, Spell
         unit->queued_spell = nullptr;
     }
 
-    group->group_sub->order = GroupOrderState::ORDER_DEFAULT;
+    group->order_state->order = GroupOrderState::ORDER_DEFAULT;
 }
 
 // 5ac983 (client: 57aaf3) - Place a newly respawned group into the world.
@@ -3481,22 +3481,22 @@ void World::PlaceRespawnedGroup(Group* group, int guard_range) {
         this->OrderGuardPosition(unit);
     }
 
-    group->group_sub->order = GroupOrderState::ORDER_DEFEND;
+    group->order_state->order = GroupOrderState::ORDER_DEFEND;
     this->RefreshGroupGuardAnchor(group);
 
     if (guard_range == 0) {
-        if (group->group_sub->guard_range < this->MinimalGuardRange) {
-            group->group_sub->guard_range = 20;
-            group->group_sub->guard_range_base = 20;
+        if (group->order_state->guard_range < this->MinimalGuardRange) {
+            group->order_state->guard_range = 20;
+            group->order_state->guard_range_base = 20;
         }
     } else {
-        if (group->group_sub->guard_range < guard_range) {
-            group->group_sub->guard_range = static_cast<uint8_t>(guard_range);
-            group->group_sub->guard_range_base = static_cast<uint8_t>(guard_range);
+        if (group->order_state->guard_range < guard_range) {
+            group->order_state->guard_range = static_cast<uint8_t>(guard_range);
+            group->order_state->guard_range_base = static_cast<uint8_t>(guard_range);
         }
     }
 
-    group->group_sub->gap_0x39 = 0;
+    group->order_state->gap_0x39 = 0;
 }
 
 // 5af6f5 (client: 57d865) - initialize combat withdrawal thresholds for a unit.
@@ -3582,7 +3582,7 @@ void World::ProcessPlayerGroupAi(Player* player) {
         Group* group = player->group_list->groups.GetNext(it);
         if (this->skip_presence_grid != 0) {
             this->ProcessGroupAi(group);
-        } else if (group->group_sub->presence_detected != 0) {
+        } else if (group->order_state->presence_detected != 0) {
             this->ProcessGroupAi(group);
         }
     }
@@ -3591,7 +3591,7 @@ void World::ProcessPlayerGroupAi(Player* player) {
 // 5abfbc (client: 57a12c)
 void World::ProcessGroupAi(Group* group) {
     this->FlagEmptyGroup(group);
-    uint8_t cmd = group->group_sub->order;
+    uint8_t cmd = group->order_state->order;
     if (cmd == GroupOrderState::ORDER_IDLE_ALL) {
         this->IdleGroupUnits(group);
     } else {
@@ -3606,16 +3606,16 @@ void World::ProcessGroupAi(Group* group) {
             this->AiGuardBrain(group);
             break;
         case GroupOrderState::ORDER_ATTACK_MOVE:
-            this->AiAttackBrain(group, group->group_sub->order_pos);
+            this->AiAttackBrain(group, group->order_state->order_pos);
             break;
         case GroupOrderState::ORDER_AGGRESSIVE:
             this->AiAggroBrain(group);
             break;
         case GroupOrderState::ORDER_MOVE:
-            this->AiMoveBrain(group, group->group_sub->order_pos);
+            this->AiMoveBrain(group, group->order_state->order_pos);
             break;
         case GroupOrderState::ORDER_SWARM:
-            this->AiSwarmBrain(group, group->group_sub->order_pos);
+            this->AiSwarmBrain(group, group->order_state->order_pos);
             break;
         case GroupOrderState::ORDER_ROAM:
             this->AiRoamBrain(group);
@@ -3636,13 +3636,13 @@ void World::AiRoamBrain(Group* group) {
     uint8_t max_distance = 0;
     for (POSITION it = group->unit_list.GetHeadPosition(); it != nullptr;) {
         Unit* unit = group->unit_list.GetNext(it);
-        uint8_t distance = this->map_stuff->ChebyshevDistance(unit->position->GetYX(), PosYX(group->group_sub->order_pos));
+        uint8_t distance = this->map_stuff->ChebyshevDistance(unit->position->GetYX(), PosYX(group->order_state->order_pos));
         if (distance > max_distance) {
             max_distance = distance;
         }
     }
 
-    if (max_distance < 10 || group->group_sub->order_age > 50) {
+    if (max_distance < 10 || group->order_state->order_age > 50) {
         bool retry = true;
         // 32-bit candidates: the bounds test runs on the untruncated sums (5aeeb0-5aef07) and
         // only the store keeps the low bytes (5aef18-5aef24).
@@ -3652,16 +3652,16 @@ void World::AiRoamBrain(Group* group) {
             int32_t idx = this->RandomRange(0, 7);
             int32_t dx = this->map_stuff->neighbor_dx[idx] * 20;
             int32_t dy = this->map_stuff->neighbor_dy[idx] * 20;
-            new_x = group->group_sub->order_pos + dx;
-            new_y = (group->group_sub->order_pos >> 8) + dy;
+            new_x = group->order_state->order_pos + dx;
+            new_y = (group->order_state->order_pos >> 8) + dy;
             retry = (new_x < this->map_stuff->map_min_x || new_x > this->map_stuff->map_max_x || new_y < this->map_stuff->map_min_y || new_y > this->map_stuff->map_max_y);
         }
-        group->group_sub->order_pos = (uint16_t)((new_y << 8) + new_x);
-        group->group_sub->order_age = 0;
+        group->order_state->order_pos = (uint16_t)((new_y << 8) + new_x);
+        group->order_state->order_age = 0;
     }
 
-    this->AiSwarmBrain(group, group->group_sub->order_pos);
-    group->group_sub->order_age++;
+    this->AiSwarmBrain(group, group->order_state->order_pos);
+    group->order_state->order_age++;
 }
 
 // 5a6ea5 (client: 575015) - idle/wander helper.
@@ -4282,22 +4282,22 @@ void World::ProcessUnitState(Unit* unit) {
 
 // 5ae5c0 (client: 57c730)
 void World::JitterGuardRangeWide(Group* group) {
-    uint8_t base = group->group_sub->guard_range_base;
+    uint8_t base = group->order_state->guard_range_base;
     int32_t r = this->RandomRange(-1, 1);
-    group->group_sub->guard_range = base + r + 4;
+    group->order_state->guard_range = base + r + 4;
 }
 
 // 5ae5f5 (client: 57c765)
 void World::JitterGuardRange(Group* group) {
-    uint8_t base = group->group_sub->guard_range_base;
+    uint8_t base = group->order_state->guard_range_base;
     int32_t r = this->RandomRange(-1, 1);
-    group->group_sub->guard_range = base + r;
+    group->order_state->guard_range = base + r;
 }
 
 // 5af623 (client: 57d793)
 void World::FlagEmptyGroup(Group* group) {
     if (group->unit_list.GetCount() == 0) {
-        group->group_sub->order = GroupOrderState::ORDER_IDLE_ALL;
+        group->order_state->order = GroupOrderState::ORDER_IDLE_ALL;
     }
 }
 
@@ -4337,7 +4337,7 @@ void World::AiMoveBrain(Group* group, uint16_t yx) {
         if (unit->ai_state->has_command != 0) {
             this->SetIdleOrRetreat(unit, 0);
         } else {
-            if (group->group_sub->speed_override != 0) {
+            if (group->order_state->speed_override != 0) {
                 unit->ai_state->gap_0x6c = 1;
             }
 
@@ -4380,8 +4380,8 @@ uint16_t World::UpdateGroupCenter(Group* group) {
     uint8_t avg_y = static_cast<uint8_t>(sum_y / count);
     PosYX avg_yx(avg_x, avg_y);
 
-    group->group_sub->avg_pos_yyxx = (avg_y << 16) | avg_x;
-    group->group_sub->avg_pos = avg_yx.val;
+    group->order_state->avg_pos_yyxx = (avg_y << 16) | avg_x;
+    group->order_state->avg_pos = avg_yx.val;
 
     uint8_t max_distance = 0;
     uint8_t max_scan_range = 0;
@@ -4401,9 +4401,9 @@ uint16_t World::UpdateGroupCenter(Group* group) {
         }
     }
 
-    group->group_sub->max_unit_dist = max_distance;
-    group->group_sub->max_scan_range = max_scan_range;
-    group->group_sub->max_dist_plus_scan = max_sum;
+    group->order_state->max_unit_dist = max_distance;
+    group->order_state->max_scan_range = max_scan_range;
+    group->order_state->max_dist_plus_scan = max_sum;
     return avg_yx.val;
 }
 
@@ -4538,26 +4538,26 @@ void World::AssignNearbyTargets(Group* group) {
 void World::AiGuardBrain(Group* group) {
     this->UpdateGroupCenter(group);
     this->ScanNearbyUnits(group);
-    this->PruneNearbyUnits(group->group_sub->avg_pos, group->group_sub->guard_range);
+    this->PruneNearbyUnits(group->order_state->avg_pos, group->order_state->guard_range);
     this->AssignNearbyTargets(group);
 
     POSITION it = group->unit_list.GetHeadPosition();
     if (it == nullptr) {
-        if (group->group_sub->was_empty == 0) {
-            group->group_sub->phase_ticks++;
+        if (group->order_state->was_empty == 0) {
+            group->order_state->phase_ticks++;
         } else {
             this->JitterGuardRange(group);
-            group->group_sub->phase_ticks = 0;
+            group->order_state->phase_ticks = 0;
         }
-        group->group_sub->was_empty = 0;
+        group->order_state->was_empty = 0;
     } else {
-        if (group->group_sub->was_empty == 0) {
+        if (group->order_state->was_empty == 0) {
             this->JitterGuardRangeWide(group);
-            group->group_sub->phase_ticks = 0;
+            group->order_state->phase_ticks = 0;
         } else {
-            group->group_sub->phase_ticks++;
+            group->order_state->phase_ticks++;
         }
-        group->group_sub->was_empty = 1;
+        group->order_state->was_empty = 1;
     }
 
     while (it != nullptr) {
@@ -4578,26 +4578,26 @@ void World::AiGuardBrain(Group* group) {
 void World::AiDefendBrain(Group* group) {
     this->UpdateGroupCenter(group);
     this->ScanNearbyUnits(group);
-    this->PruneNearbyUnits(group->group_sub->avg_pos, group->group_sub->guard_range);
+    this->PruneNearbyUnits(group->order_state->avg_pos, group->order_state->guard_range);
     this->AssignNearbyTargets(group);
 
     POSITION it = group->unit_list.GetHeadPosition();
     if (it == nullptr) {
-        if (group->group_sub->was_empty == 0) {
-            group->group_sub->phase_ticks++;
+        if (group->order_state->was_empty == 0) {
+            group->order_state->phase_ticks++;
         } else {
             this->JitterGuardRange(group);
-            group->group_sub->phase_ticks = 0;
+            group->order_state->phase_ticks = 0;
         }
-        group->group_sub->was_empty = 0;
+        group->order_state->was_empty = 0;
     } else {
-        if (group->group_sub->was_empty == 0) {
+        if (group->order_state->was_empty == 0) {
             this->JitterGuardRangeWide(group);
-            group->group_sub->phase_ticks = 0;
+            group->order_state->phase_ticks = 0;
         } else {
-            group->group_sub->phase_ticks++;
+            group->order_state->phase_ticks++;
         }
-        group->group_sub->was_empty = 1;
+        group->order_state->was_empty = 1;
     }
 
     while (it != nullptr) {
@@ -4693,7 +4693,7 @@ void World::GroupCastAtUnitCommand(Group* group, Unit* target, Spell*) {
         unit->queued_spell = nullptr;
     }
 
-    group->group_sub->order = GroupOrderState::ORDER_DEFAULT;
+    group->order_state->order = GroupOrderState::ORDER_DEFAULT;
 }
 
 // 5acaa7 (client: 57ac17) - order group to retreat/evade (state 0x13).
@@ -4705,7 +4705,7 @@ void World::GroupStopCommand(Group* group) {
         this->OrderStandGround(unit);
     }
 
-    group->group_sub->order = GroupOrderState::ORDER_STAND;
+    group->order_state->order = GroupOrderState::ORDER_STAND;
 }
 
 // 5acafa (client: 57ac6a) - order group to idle/wander (state 0).
@@ -4717,7 +4717,7 @@ void World::GroupGoHomeCommand(Group* group) {
         this->OrderTeleportHome(unit);
     }
 
-    group->group_sub->order = GroupOrderState::ORDER_DEFAULT;
+    group->order_state->order = GroupOrderState::ORDER_DEFAULT;
 }
 
 // 5b0762 (client: 57e8d2) - evaluate pending trigger checks.
