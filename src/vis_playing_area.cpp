@@ -616,9 +616,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             pdata += 2;
                         }
 
-                        if (packet_unit->flags_mask & UNIT_UPD_HAND_DAMAGE) {
-                            ct->hand_dmg_min = pdata[0];
-                            ct->hand_dmg_spread = pdata[1];
+                        if (packet_unit->flags_mask & UNIT_UPD_DAMAGE) {
+                            ct->damage_min = pdata[0];
+                            ct->damage_spread = pdata[1];
                             pdata += 2;
                         }
 

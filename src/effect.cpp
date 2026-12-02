@@ -286,7 +286,7 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             // The four stats are read signed (53fb19 / 53fbab / 53fc3d / 53fccf MOVSX), so a
             // negative (wrapped) value is kept as is.
             unit->body = (std::min)((int32_t)unit->body, max_stat);
-            unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE | UNIT_UPD_HP | UNIT_UPD_HP_MP_MAX);
+            unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_ATTACK | UNIT_UPD_DAMAGE | UNIT_UPD_HP | UNIT_UPD_HP_MP_MAX);
             break;
         case modifier::mind:
             unit->mind += value;
@@ -302,7 +302,7 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
                 unit->equipment_extra.reaction += value;
             }
             unit->reaction = (std::min)((int32_t)unit->reaction, max_stat);
-            unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_DEFENSE | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE | UNIT_UPD_SCAN_RANGE);
+            unit->item_op_dirty_flags |= (UNIT_UPD_BASE_STATS | UNIT_UPD_DEFENSE | UNIT_UPD_ATTACK | UNIT_UPD_DAMAGE | UNIT_UPD_SCAN_RANGE);
             break;
         case modifier::spirit:
             unit->spirit += value;
@@ -356,11 +356,11 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
         case modifier::damage:
         case modifier::damagebonus:
             unit->equipment_extra.hit_values.physical_damage_min += value;
-            unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
+            unit->item_op_dirty_flags |= UNIT_UPD_DAMAGE;
             break;
         case modifier::damagemax:
             unit->equipment_extra.hit_values.physical_damage_spread += value;
-            unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
+            unit->item_op_dirty_flags |= UNIT_UPD_DAMAGE;
             break;
         case modifier::defence:
             if (unit->IsHumanoid()) {
@@ -454,31 +454,31 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             if (!(unit->unit_attrs & Unit::ATTR_MAGE)) {
                 unit->equipment_extra.hit_values.skill_levels[weapon_attack::blade] += value;
             }
-            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE);
+            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_DAMAGE);
             break;
         case modifier::skillaxe:
             if (!(unit->unit_attrs & Unit::ATTR_MAGE)) {
                 unit->equipment_extra.hit_values.skill_levels[weapon_attack::axe] += value;
             }
-            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE);
+            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_DAMAGE);
             break;
         case modifier::skillbludgeon:
             if (!(unit->unit_attrs & Unit::ATTR_MAGE)) {
                 unit->equipment_extra.hit_values.skill_levels[weapon_attack::bludgeon] += value;
             }
-            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE);
+            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_DAMAGE);
             break;
         case modifier::skillpike:
             if (!(unit->unit_attrs & Unit::ATTR_MAGE)) {
                 unit->equipment_extra.hit_values.skill_levels[weapon_attack::pike] += value;
             }
-            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE);
+            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_DAMAGE);
             break;
         case modifier::skillshooting:
             if (!(unit->unit_attrs & Unit::ATTR_MAGE)) {
                 unit->equipment_extra.hit_values.skill_levels[weapon_attack::shooting] += value;
             }
-            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_HAND_DAMAGE);
+            unit->item_op_dirty_flags |= (UNIT_UPD_SKILL_LEVELS | UNIT_UPD_ATTACK | UNIT_UPD_DAMAGE);
             break;
         case modifier::mageskill0:
             if (unit->unit_attrs & Unit::ATTR_MAGE) {
@@ -535,31 +535,31 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             unit->equipment_extra.hit_values.magic_sphere = magic_sphere::fire;
             unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
             unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
-            unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
+            unit->item_op_dirty_flags |= UNIT_UPD_DAMAGE;
             break;
         case modifier::damagewater:
             unit->equipment_extra.hit_values.magic_sphere = magic_sphere::water;
             unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
             unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
-            unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
+            unit->item_op_dirty_flags |= UNIT_UPD_DAMAGE;
             break;
         case modifier::damageair:
             unit->equipment_extra.hit_values.magic_sphere = magic_sphere::air;
             unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
             unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
-            unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
+            unit->item_op_dirty_flags |= UNIT_UPD_DAMAGE;
             break;
         case modifier::damageearth:
             unit->equipment_extra.hit_values.magic_sphere = magic_sphere::earth;
             unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
             unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
-            unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
+            unit->item_op_dirty_flags |= UNIT_UPD_DAMAGE;
             break;
         case modifier::damageastral:
             unit->equipment_extra.hit_values.magic_sphere = magic_sphere::astral;
             unit->equipment_extra.hit_values.magic_damage_min = this->damage_min;
             unit->equipment_extra.hit_values.magic_damage_spread = this->damage_spread;
-            unit->item_op_dirty_flags |= UNIT_UPD_HAND_DAMAGE;
+            unit->item_op_dirty_flags |= UNIT_UPD_DAMAGE;
             break;
         default:
             LogMessage("Oops - unknown Effect case");

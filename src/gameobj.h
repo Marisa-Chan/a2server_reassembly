@@ -327,8 +327,8 @@ public:
     uint8_t __gap_u1;
     int16_t defence;
     int16_t attack;
-    uint8_t hand_dmg_min;
-    uint8_t hand_dmg_spread;
+    uint8_t damage_min;
+    uint8_t damage_spread;
     uint8_t special_stat_kind;
     uint8_t skill_levels[5];
     uint8_t magic_protect[5];
