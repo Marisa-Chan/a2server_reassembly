@@ -3404,7 +3404,7 @@ void VisCredits::DoOpen() {
     this->scroll = 0x1e0;
     this->LoadContent();
     this->flag = 1;
-    g_mousept.Unpaint();
+    //g_mousept.Unpaint();
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     UnlockBackSurface();
@@ -3455,7 +3455,7 @@ void VisCredits::FreeContent() {
 // 43c553 (client: 43e963)
 void VisCredits::DoClose(uint32_t code) {
     this->FreeContent();
-    g_mousept.Paint();
+    //g_mousept.Paint();
     this->flag = 0;
     VisScreen::DoClose(code);
     g_mousept.EnableHint();
