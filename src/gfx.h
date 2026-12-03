@@ -204,6 +204,7 @@ extern CRect g_DisplaySize;
 void PresentPrimarySurfaceRect(const CRect& rect);
 void MarkFrameDirty();
 void StopGfxPresenter();
+bool ShouldRenderFrame();
 CPoint PhysicalToLogicalPoint(POINT pt);
 CPoint LogicalToPhysicalPoint(int32_t x, int32_t y);
 CRect LogicalToPhysicalRect(const CRect& rect);

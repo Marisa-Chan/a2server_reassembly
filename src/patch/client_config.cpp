@@ -29,6 +29,7 @@ namespace tangar_cfg {
 bool r_fps = false;
 bool r_time = false;
 bool r_stopwatch = false;
+uint32_t max_fps = 0;
 bool show_stopwatch = false;
 uint32_t show_stopwatch_frozen = 0;
 int64_t stopwatch_start = 0;
@@ -192,6 +193,8 @@ void Parse2x(std::ifstream& f) {
             window = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "r_fps") {
             r_fps = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
+        } else if (cmd[0] == "max_fps" && cmd.size() == 2 && CheckInt(cmd[1])) {
+            max_fps = StrToUInt(cmd[1]);
         } else if (cmd[0] == "r_time") {
             r_time = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "r_stopwatch") {
@@ -281,6 +284,8 @@ void Parse1x(std::ifstream& f) {
             g_scrollintv = StrToUInt(val);
         } else if (prm == "show_fps") {
             r_fps = StrToBool(val);
+        } else if (prm == "max_fps" && CheckInt(val)) {
+            max_fps = StrToUInt(val);
         } else if (prm == "show_watches") {
             r_time = StrToBool(val);
         } else if (prm == "alt_chat") {

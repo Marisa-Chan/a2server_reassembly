@@ -170,6 +170,39 @@ void MarkFrameDirty() {
     g_frame_dirty.store(true, std::memory_order_release);
 }
 
+bool ShouldRenderFrame() {
+#ifdef A2CLIENT_PATCH
+    const uint32_t cap = tangar_cfg::max_fps;
+    if (cap == 0) {
+        return true;
+    }
+
+    using clock = std::chrono::steady_clock;
+    static clock::time_point last_frame{};
+    const auto interval = std::chrono::microseconds(1000000 / cap);
+    const auto now = clock::now();
+
+    if (last_frame.time_since_epoch().count() == 0) {
+        last_frame = now;
+        return true;
+    }
+
+    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - last_frame);
+    if (elapsed < interval) {
+        return false;
+    }
+
+    if (elapsed > interval * 2) {
+        last_frame = now;
+    } else {
+        last_frame += interval;
+    }
+    return true;
+#else
+    return true;
+#endif
+}
+
 void StopGfxPresenter() {
     g_presenter.store(false, std::memory_order_release);
     if (g_presenterThrd.joinable()) {
@@ -213,6 +246,10 @@ static void WaitForPresentPacing() {
 void GfxPresenter() {
     bool was_focused = false;
     MouseRenderSnapshot mouse_snap;
+#ifdef A2CLIENT_PATCH
+    using clock = std::chrono::steady_clock;
+    clock::time_point last_present{};
+#endif
 
     while (g_presenter.load(std::memory_order_acquire)) {
         WaitForPresentPacing();
@@ -233,6 +270,17 @@ void GfxPresenter() {
             continue;
         }
 
+#ifdef A2CLIENT_PATCH
+        const uint32_t fps_cap = tangar_cfg::max_fps;
+        const auto now = clock::now();
+        if (fps_cap > 0 && last_present.time_since_epoch().count() != 0) {
+            const auto interval = std::chrono::microseconds(1000000 / fps_cap);
+            if (std::chrono::duration_cast<std::chrono::microseconds>(now - last_present) < interval) {
+                continue;
+            }
+        }
+#endif
+
         bool anim_changed = g_mousept.SnapshotRenderState(mouse_snap);
         bool dirty = g_frame_dirty.exchange(false, std::memory_order_acq_rel) || anim_changed || !was_focused;
         was_focused = true;
@@ -240,6 +288,18 @@ void GfxPresenter() {
         if (!dirty) {
             continue;
         }
+
+#ifdef A2CLIENT_PATCH
+        if (fps_cap > 0) {
+            const auto interval = std::chrono::microseconds(1000000 / fps_cap);
+            if (last_present.time_since_epoch().count() == 0 ||
+                std::chrono::duration_cast<std::chrono::microseconds>(now - last_present) > interval * 2) {
+                last_present = now;
+            } else {
+                last_present += interval;
+            }
+        }
+#endif
 
         {
             std::lock_guard<std::mutex> lock(g_surf1_mutex);

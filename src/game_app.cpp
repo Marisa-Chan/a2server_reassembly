@@ -1153,7 +1153,11 @@ BOOL GameApp::OnIdle(LONG lCount) {
         }
 
         if (mwnd->has_focus != 0) {
-            mwnd->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
+            if (ShouldRenderFrame()) {
+                mwnd->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
+            } else {
+                Sleep(1);
+            }
         }
 
         g_mousept.Update();

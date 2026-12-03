@@ -5922,7 +5922,11 @@ void MainWindow::RemoteGameIdle() {
         }
 
         if (this->has_focus != 0) {
-            this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
+            if (ShouldRenderFrame()) {
+                this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
+            } else {
+                Sleep(1);
+            }
         }
 
         g_mousept.Update();
@@ -5983,7 +5987,11 @@ void MainWindow::SingleGameTimedIdle() {
     }
 
     if (this->has_focus != 0) {
-        this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
+        if (ShouldRenderFrame()) {
+            this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
+        } else {
+            Sleep(1);
+        }
     }
 
     g_mousept.Update();
@@ -6031,7 +6039,7 @@ void MainWindow::SingleGameIdle() {
         }
     }
 
-    if (this->has_focus != 0) {
+    if (this->has_focus != 0 && ShouldRenderFrame()) {
         this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
         #ifndef A2CLIENT_PATCH
         SaveScreenshot();
