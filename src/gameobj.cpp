@@ -2042,7 +2042,11 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     int32_t frame = 0;
     switch (this->last_action) {
     case 0:
+#ifdef A2CLIENT_PATCH
+        if (this->death_state == 0 && vfx->idle_phases != 0) {
+#else
         if (vfx->idle_phases != 0) {
+#endif
 #ifdef A2CLIENT_PATCH
             int32_t idle_frame = 0;
             if (vfx->idle_anim_frame_cnt > 0) {
@@ -2099,8 +2103,9 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
                 flip = 1;
             }
 #ifdef A2CLIENT_PATCH
-            // boneidle.xck (468bd9, 468c34): corpse direction stride uses idle_phases (+0x28) instead of bone_phases (+0x24)
-            int32_t corpse_dir_phases = dying_vfx->idle_phases;
+            // boneidle.xck (468bd9, 468c34): units with both idle and bone phases (e.g. Demon/star)
+            // interleave them per direction, so stride by idle_phases when present, else bone_phases.
+            int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
 #else
             int32_t corpse_dir_phases = dying_vfx->bone_phases;
 #endif
@@ -2306,7 +2311,11 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
     int32_t frame = 0;
     switch (this->last_action) {
     case 0:
+#ifdef A2CLIENT_PATCH
+        if (this->death_state == 0 && vfx->idle_phases != 0) {
+#else
         if (vfx->idle_phases != 0) {
+#endif
 #ifdef A2CLIENT_PATCH
             int32_t idle_frame = 0;
             if (vfx->idle_anim_frame_cnt > 0) {
@@ -2366,8 +2375,9 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
                 flip = 1;
             }
 #ifdef A2CLIENT_PATCH
-            // boneidle.xck (469c2f, 469c87): corpse shadow direction stride uses idle_phases (+0x28) instead of bone_phases (+0x24)
-            int32_t corpse_dir_phases = dying_vfx->idle_phases;
+            // boneidle.xck (469c2f, 469c87): units with both idle and bone phases (e.g. Demon/star)
+            // interleave them per direction, so stride by idle_phases when present, else bone_phases.
+            int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
 #else
             int32_t corpse_dir_phases = dying_vfx->bone_phases;
 #endif
