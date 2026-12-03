@@ -7,7 +7,7 @@
 
 #include <ddraw.h>
 
-extern DDSURFACEDESC g_selDrawBitmap; //659c98
+extern thread_local DDSURFACEDESC g_selDrawBitmap; //659c98
 
 
 
@@ -202,6 +202,8 @@ uint32_t UnlockTerrainSurface(); // 45444f (client: 45808f)
 
 extern CRect g_DisplaySize;
 void PresentPrimarySurfaceRect(const CRect& rect);
+void MarkFrameDirty();
+void StopGfxPresenter();
 CPoint PhysicalToLogicalPoint(POINT pt);
 CPoint LogicalToPhysicalPoint(int32_t x, int32_t y);
 CRect LogicalToPhysicalRect(const CRect& rect);
