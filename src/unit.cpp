@@ -191,6 +191,26 @@ void __cdecl ExecuteMeleeAttack(Unit* self, Unit* target) {
 
     // On a hit, non-mage units trigger the weapon's imbued spell.
     if (self->weapon != nullptr && self->weapon->imbued_spell != nullptr && (self->unit_attrs & Unit::ATTR_MAGE) == 0) {
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+        uint8_t spell_id = self->weapon->imbued_spell->spell_id;
+        if ((damage > 0 && (target->hp > 0 || spell_id == spell::prismatic_spray)) || spell_id == spell::fire_ball) {
+            self->casting_spell = self->weapon->imbued_spell;
+            self->casting_item = self->weapon;
+            if (spell_id == spell::prismatic_spray) {
+                Effect* cast_effect = self->weapon->FindCastSpellEffect();
+                uint32_t power = (cast_effect != nullptr) ? cast_effect->spell_value : 0;
+                self->casting_spell->SetPower(power);
+                self->casting_spell->ExecuteRaySpell(self, target);
+            } else {
+                self->casting_spell->ExecuteOnTarget(self, target);
+                if (spell_id == spell::lightning) {
+                    g_NetStru1_main.SendSpellCastFromUnitPos(self, self->casting_spell, target, 13);
+                }
+            }
+            self->casting_spell = nullptr;
+            self->casting_item = nullptr;
+        }
+#else
         if ((damage > 0 && target->hp > 0) || self->weapon->imbued_spell->spell_id == spell::fire_ball) {
             self->casting_spell = self->weapon->imbued_spell;
             self->casting_item = self->weapon;
@@ -198,6 +218,7 @@ void __cdecl ExecuteMeleeAttack(Unit* self, Unit* target) {
             self->casting_spell = nullptr;
             self->casting_item = nullptr;
         }
+#endif
     }
 
     if (was_alive || target->hp > -10) {

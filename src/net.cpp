@@ -4858,6 +4858,23 @@ void CHlDriver::SendSpellCastAtUnit(Unit* caster, Spell* spell, Unit* target, in
     this->BroadcastMovePacket(&packet, caster->position);
 }
 
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+void CHlDriver::SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* target, int16_t delay) {
+    PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
+    packet.id = EFFECT_FROM;
+    packet.unit_id = caster->position->GetX() | (caster->position->GetY() << 8);
+    packet.type_id = (spell->spell_id * 2 + 8);
+    packet.x = 0;
+    packet.y = 0;
+    packet.segments = (uint8_t)delay;
+    if (target != nullptr) {
+        *(uint16_t*)&packet.x = (uint16_t)target->building_id;
+    }
+    packet.to_player_id = 0;
+    this->BroadcastMovePacket(&packet, caster->position);
+}
+#endif
+
 // 51bb94 (client: 50cf32) - Send point/area spell packet
 void CHlDriver::SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, int16_t delay) {
     PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
@@ -4885,7 +4902,11 @@ void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, CList<Unit*>* uni
     packet.id = EFFECT_MULTI_TARGET;
     packet.count = units->GetCount() + 1;
     packet.buf[0] = caster->building_id;
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    if (caster->typeId == 0 || flag != 0) {
+#else
     if (caster->typeId == 0) {
+#endif
         packet.id = EFFECT_MULTI_FROM;
         packet.buf[0] = caster->position->GetYX();
     }

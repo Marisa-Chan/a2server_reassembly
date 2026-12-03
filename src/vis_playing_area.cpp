@@ -1678,6 +1678,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case EFFECT_FROM: {
             // client 40dac9: gated on field_0x80.
             if (this->scenario != 0) {
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            if (packet_move->type_id >= g_ProjectileInfos.GetSize() || g_ProjectileInfos[packet_move->type_id] == nullptr) {
+                break;
+            }
+#endif
             CProjectile* pj = new CProjectile();
             pj->typeId = packet_move->type_id;
             pj->x_pos = (packet_move->unit_id & 0xFF) * 0x100 + 0x80;
@@ -1695,9 +1700,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
 
             pj->action_z = pj->z_pos;
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+            pj->action_phase = (pj->typeId == 28 || pj->typeId == 30) ? 0 : -1;
+            pj->action_segments = (pj->typeId == 28 && packet_move->segments == 0) ? 13 : packet_move->segments;
+#else
             pj->action_phase = -1;
-            pj->map_player = this->my_main_unit;
             pj->action_segments = packet_move->segments;
+#endif
+            pj->map_player = this->my_main_unit;
             pj->action = ACTION_MOVE;
             pj->pMapObject = this;
 
@@ -1744,7 +1754,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                 pj->action_target = packet_terrain->buf[1];
                 pj->action_z = pj->z_pos;
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+                pj->action_phase = 0;
+#else
                 pj->action_phase = -1;
+#endif
                 pj->map_player = this->my_main_unit;
                 pj->action_segments = 13;
                 pj->action = ACTION_MOVE;

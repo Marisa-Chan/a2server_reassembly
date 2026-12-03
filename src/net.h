@@ -487,6 +487,9 @@ public:
 
     void BroadcastTokenState(Token* token, Player* player, uint8_t flag); // 51ac77 (client: 50c2ea) - Broadcast token state to players
     void SendSpellCastAtUnit(Unit* caster, Spell* spell, Unit* target, int16_t delay); // 51bab0 (client: 50ce4e) - Send targeted-unit spell packet
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    void SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* target, int16_t delay);
+#endif
     void SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, int16_t delay); // 51bb94 (client: 50cf32) - Send point/area spell packet
     void SendSpellCastMulti(Unit* caster, Spell* spell, CList<Unit*>* units, int32_t flag); // 51bc6b (client: 50d009) - Send multi-target spell packet
     void BroadcastMovePacket(PacketMoveBroadcast* pkt, TokenPos* pos); // 51b370 (client: 50c867) - Broadcast move packet to all players in visibility

@@ -2671,6 +2671,9 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
     double y_tolerance = this->line_length * 0.15;
     double dx = x1 - x0;
     double dy = y1 - y0;
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+    for (int32_t attempt = 0; attempt < 32; attempt++) {
+#endif
     double y_accum = 0.0;
     double x_accum = 0.0;
     CArray<double> xs;
@@ -2750,12 +2753,26 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
         this->SampleQuadraticArc(xs[i - 2], ys[i - 2], xs[i - 1], ys[i - 1], xs[i], ys[i]);
     }
 
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+    bool within_tolerance = true;
+    for (int32_t i = 0; i < this->arc_x.GetSize(); i++) {
+        if (std::fabs(this->arc_y[i] - y0) > y_tolerance) {
+            within_tolerance = false;
+            break;
+        }
+    }
+    if (within_tolerance) {
+        break;
+    }
+    }
+#else
     for (int32_t i = 0; i < this->arc_x.GetSize(); i++) {
         if (std::fabs(this->arc_y[i] - y0) > y_tolerance) {
             this->BuildJitterWalk(x0, y0, x1, y1);
             break;
         }
     }
+#endif
 }
 
 // 4cc059 (client: 4d09d3)
@@ -2763,6 +2780,11 @@ void TransientVisualEffectBuilder::BuildLightningLine(double x0, double y0, doub
     double dx = x1 - x0;
     double dy = y1 - y0;
     this->line_length = std::hypot(dx, dy);
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+    if (this->line_length < 1.0) {
+        return;
+    }
+#endif
 
     this->BuildJitterWalk(x0, y0, x0 + this->line_length, y0);
 

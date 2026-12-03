@@ -168,7 +168,12 @@ void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
 
     CList<Unit*> units;
     g_World->CollectRayTargets(caster, target, &units, (uint8_t)rays, this->max_range);
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    int32_t from_pos = ((caster->unit_attrs & Unit::ATTR_MAGE) == 0 && caster->weapon != nullptr && caster->weapon == (Weapon*)caster->casting_item) ? 1 : 0;
+    g_NetStru1_main.SendSpellCastMulti(caster, this, &units, from_pos);
+#else
     g_NetStru1_main.SendSpellCastMulti(caster, this, &units, 0);
+#endif
     for (POSITION it = units.GetHeadPosition(); it != nullptr; ) {
         Unit* unit = units.GetNext(it);
         this->ExecuteAtArea(caster, unit, 0, 0);
