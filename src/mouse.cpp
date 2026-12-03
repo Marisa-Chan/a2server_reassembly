@@ -1,8 +1,11 @@
 #include <algorithm>
+#include <mutex>
 #include "mouse.h"
 #include "gfx.h"
 #include "game_app.h"
 #include "main_window.h"
+
+static std::mutex g_mouse_render_mutex;
 
 CMousePointer g_mousept; //642c68
 CCursor* g_Cursors[28]; //665420
@@ -61,6 +64,7 @@ CMousePointer::CMousePointer() {
     this->mouse_hint_time = 0;
     this->mouse_hint_ts = 0;
     this->hint_state = 0;
+    this->select_frame_state = 0;
     this->hint_enable = 0;
 }
 
@@ -130,24 +134,31 @@ void CMousePointer::DrawToScreen() {
 
 // 4287d9 (client: 42a6f5)
 void CMousePointer::ForceDisableHint() {
-    if (this->hint_state) {
-        this->hint_state = 0;
-        //this->RepaintHint();
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        if (this->hint_state) {
+            this->hint_state = 0;
+            changed = true;
+        }
+    }
+    if (changed) {
+        MarkFrameDirty();
     }
 }
 
 // 426ca3 (client: 428bd1)
-// void CMousePointer::Paint() {
-//     if (g_IsServer) {
-//         return;
-//     }
+void CMousePointer::Paint() {
+    if (g_IsServer) {
+        return;
+    }
 
-//     if (this->paint_call_count == 0 && this->cursor_sprite) {
-//         this->DrawToScreen();
-//     }
-
-//     this->paint_call_count++;
-// }
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->paint_call_count++;
+    }
+    MarkFrameDirty();
+}
 
 // 4282bb (client: 42a1e9)
 void CMousePointer::PaintHint() {
@@ -239,33 +250,16 @@ void CMousePointer::PaintSelectFrame() {
 
 // 426eb6 (client: 428de4)
 void CMousePointer::Repaint(CPoint point) {
-    //ScopedMousePresentBatch present_batch;
-
-    this->mouse_hint_time = 0;
-    this->mouse_hint_ts = timeGetTime();
-
-    // if (this->hint_state != 0) {
-    //     this->RepaintHint();
-    // }
-
-    this->hint_state = 0;
-
-    // this->Unpaint();
-
-    // if (this->select_frame_state != 0) {
-    //     this->UnpaintSelectFrame();
-    // }
-
-    this->x = point.x;
-    this->y = point.y;
-
-    this->select_frame_rect.SetRect(this->select_frame_rect.left, this->select_frame_rect.top, this->x, this->y);
-
-    // if (this->select_frame_state != 0) {
-    //     this->PaintSelectFrame();
-    // }
-
-    // this->Paint();
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->mouse_hint_time = 0;
+        this->mouse_hint_ts = timeGetTime();
+        this->hint_state = 0;
+        this->x = point.x;
+        this->y = point.y;
+        this->select_frame_rect.SetRect(this->select_frame_rect.left, this->select_frame_rect.top, this->x, this->y);
+    }
+    MarkFrameDirty();
 }
 
 // 428779 (client: 42a695)
@@ -291,15 +285,13 @@ void CMousePointer::ResetUserMsgTimer() {
 
 // 427e23 (client: 429d51)
 void CMousePointer::ResetStates() {
-    // ScopedMousePresentBatch present_batch;
-
-    // this->Unpaint();
-    // this->UnpaintSelectFrame();
-    // this->Paint();
-
-    this->select_frame_state = 0;
-    this->mouse_hint_time = 0;
-    this->mouse_hint_ts = timeGetTime();
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->select_frame_state = 0;
+        this->mouse_hint_time = 0;
+        this->mouse_hint_ts = timeGetTime();
+    }
+    MarkFrameDirty();
 }
 
 // 427912 (client: 429840)
@@ -429,61 +421,42 @@ void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int
         return;
     }
 
-    // ScopedMousePresentBatch present_batch;
-
-    // this->Unpaint();
-
-    // if (this->saved_screen_rect) {
-    //     delete this->saved_screen_rect;
-    // }
-
-    // if (this->saved_screen_rect2) {
-    //     delete this->saved_screen_rect2;
-    // }
-
-    this->cursor_sprite = spr;
-    this->x_offset = off_x;
-    this->y_offset = off_y;
-    this->frame = 0;
-    this->frame_ts = 0;
-    this->user_msg_ts = 0;
-    this->frame_delay = delay;
-    this->frame_count = count;
-
-    // this->saved_screen_rect = new CBmp64(spr->GetWidth(0), spr->GetHeight(0));
-    // this->saved_screen_rect2 = new CBmp64(spr->GetWidth(0), spr->GetHeight(0));
-
-    // this->Paint();
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->cursor_sprite = spr;
+        this->x_offset = off_x;
+        this->y_offset = off_y;
+        this->frame = 0;
+        this->frame_ts = 0;
+        this->user_msg_ts = 0;
+        this->frame_delay = delay;
+        this->frame_count = count;
+    }
+    MarkFrameDirty();
 }
 
 // 427db1 (client: 429cdf)
 void CMousePointer::StartSelect(const CPoint& point) {
-    // ScopedMousePresentBatch present_batch;
-
-    this->select_frame_state = 1;
-    this->select_frame_rect.SetRect(point, point);
-
-    if (this->hint_state) {
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->select_frame_state = 1;
+        this->select_frame_rect.SetRect(point, point);
         this->hint_state = 0;
-        // this->RepaintHint();
     }
-
-    // this->Unpaint();
-    // this->PaintSelectFrame();
-    // this->Paint();
+    MarkFrameDirty();
 }
 // 426c64 (client: 428b92)
-// void CMousePointer::Unpaint() {
-//     if (g_IsServer) {
-//         return;
-//     }
+void CMousePointer::Unpaint() {
+    if (g_IsServer) {
+        return;
+    }
 
-//     this->paint_call_count--;
-
-//     if (this->paint_call_count == 0 && this->cursor_sprite) {
-//         this->EraseCursor();
-//     }
-// }
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->paint_call_count--;
+    }
+    MarkFrameDirty();
+}
 
 // 428051 (client: 429f7f)
 // void CMousePointer::UnpaintSelectFrame() {
@@ -554,19 +527,6 @@ void CMousePointer::Update() {
         this->user_msg_delay = 66;
     }
 
-    if (this->frame_delay < ts - this->frame_ts && frame_count > 1 && wnd && wnd->has_focus != 0) {
-        this->frame_ts = ts;
-        this->frame++;
-
-        if (this->frame >= frame_count) {
-            this->frame = 0;
-        }
-
-        // ScopedMousePresentBatch present_batch;
-        // this->Unpaint();
-        // this->Paint();
-    }
-
     int32_t prev_time = this->mouse_hint_time;
 
     this->mouse_hint_time += ts - this->mouse_hint_ts;
@@ -579,23 +539,122 @@ void CMousePointer::Update() {
         wnd && wnd->vis_root && wnd->has_focus != 0) {
         CVisualObject* vobj = wnd->vis_root->GetChildAt(CPoint(this->x, this->y));
         if (vobj) {
-            this->hint_text = vobj->GetHint();
-            if (this->hint_text != "") {
-                this->hint_state = 1;
-                this->CheckHintValues();
-                this->UpdateHint();
+            CString new_hint = vobj->GetHint();
+            if (new_hint != "") {
+                {
+                    std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+                    this->hint_text = new_hint;
+                    this->CheckHintValues();
+                    this->UpdateHint();
+                    this->hint_state = 1;
+                }
+                MarkFrameDirty();
             }
         }
     }
 
     if (this->mouse_hint_time > 25499 && this->hint_state != 0 &&
         wnd && wnd->has_focus != 0) {
-        this->hint_state = 0;
-        // this->RepaintHint();
+        {
+            std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+            this->hint_state = 0;
+        }
+        MarkFrameDirty();
     }
 
     if (wnd->music_update_proc) {
         wnd->music_update_proc();
+    }
+}
+
+bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
+    std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+
+    bool anim_changed = false;
+    if (this->paint_call_count > 0 && this->cursor_sprite != nullptr && this->frame_count > 1) {
+        uint32_t ts = timeGetTime();
+        if (this->frame_delay < ts - this->frame_ts) {
+            this->frame_ts = ts;
+            this->frame++;
+            if (this->frame >= this->frame_count) {
+                this->frame = 0;
+            }
+            anim_changed = true;
+        }
+    }
+
+    out.cursor_sprite = this->cursor_sprite;
+    out.x = this->x;
+    out.y = this->y;
+    out.x_offset = this->x_offset;
+    out.y_offset = this->y_offset;
+    out.frame = this->frame;
+    out.cursor_visible = (this->paint_call_count > 0 && this->cursor_sprite != nullptr);
+    out.hint_state = (this->hint_state != 0);
+    out.hint_rect = this->hint_rect;
+    if (out.hint_state) {
+        out.hint_text.assign(this->hint_text.GetString(), this->hint_text.GetLength());
+    } else {
+        out.hint_text.clear();
+    }
+    out.select_frame_state = (this->select_frame_state != 0);
+    out.select_frame_rect = this->select_frame_rect;
+    return anim_changed;
+}
+
+void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap) {
+    if (snap.select_frame_state && snap.select_frame_rect.Width() && snap.select_frame_rect.Height()) {
+        CRect r = snap.select_frame_rect;
+        r.NormalizeRect();
+        DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
+    }
+
+    if (snap.hint_state) {
+        CRect r = snap.hint_rect;
+        r.DeflateRect(1, 1, 1, 2);
+
+        FillRectColorSimple(r.left, r.top, r.right, r.bottom, GetColorRGB(0x24, 0x2c, 0x27));
+
+        uint32_t c1 = GetColorRGB(0xa0, 0x78, 0x32);
+        uint32_t c2 = GetColorRGB(0x50, 0x3c, 0x18);
+
+        if (gfx_ball != nullptr) {
+            gfx_ball->DrawSubRectMasked(r.left - 1, r.top - 1, 0, 0, 4, 4);
+            gfx_ball->DrawSubRectMasked(r.right - 2, r.top - 1, 0, 0, 4, 4);
+            gfx_ball->DrawSubRectMasked(r.left - 1, r.bottom - 2, 0, 0, 4, 4);
+            gfx_ball->DrawSubRectMasked(r.right - 2, r.bottom - 2, 0, 0, 4, 4);
+        }
+
+        FillRectColor(r.left + 2, r.top, r.right - 2, r.top, c1);
+        FillRectColor(r.left + 2, r.top + 1, r.right - 2, r.top + 1, c2);
+        FillRectColor(r.left + 2, r.bottom - 1, r.right - 2, r.bottom - 1, c1);
+        FillRectColor(r.left + 2, r.bottom, r.right - 2, r.bottom, c2);
+        FillRectColor(r.left, r.top + 2, r.left, r.bottom - 2, c1);
+        FillRectColor(r.left + 1, r.top + 2, r.left + 1, r.bottom - 2, c2);
+        FillRectColor(r.right - 1, r.top + 2, r.right - 1, r.bottom - 2, c1);
+        FillRectColor(r.right, r.top + 2, r.right, r.bottom - 2, c2);
+
+        if (g_font2 != nullptr) {
+            size_t start = 0;
+            int line = 0;
+            while (true) {
+                size_t fpos = snap.hint_text.find('#', start);
+                if (fpos == std::string::npos) {
+                    break;
+                }
+                std::string part = snap.hint_text.substr(start, fpos - start);
+                g_font2->DrawTextWithShadow(snap.hint_rect.left + 5, snap.hint_rect.top + 4 + line * 14, part.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_LuxorGold, 1);
+                start = fpos + 1;
+                line++;
+            }
+            g_font2->DrawTextWithShadow(snap.hint_rect.left + 5, snap.hint_rect.top + 4 + line * 14, snap.hint_text.c_str() + start, CGameFont::ALIGN_LEFT_TOP, clrsh_LuxorGold, 1);
+        }
+    }
+
+    if (snap.cursor_visible && snap.cursor_sprite != nullptr) {
+        int32_t cx = snap.x - snap.x_offset;
+        int32_t cy = snap.y - snap.y_offset;
+        snap.cursor_sprite->Draw(cx, cy, snap.frame, 0, 0);
     }
 }
 

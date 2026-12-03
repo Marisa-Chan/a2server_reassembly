@@ -2,6 +2,7 @@
 
 #include <afx.h>
 #include <inttypes.h>
+#include <string>
 #include "assert_offset.h"
 
 class CSprite256;
@@ -44,6 +45,21 @@ enum {
 };
 
 
+struct MouseRenderSnapshot {
+    CSprite256* cursor_sprite = nullptr;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t x_offset = 0;
+    int32_t y_offset = 0;
+    int32_t frame = 0;
+    bool cursor_visible = false;
+    bool hint_state = false;
+    CRect hint_rect;
+    std::string hint_text;
+    bool select_frame_state = false;
+    CRect select_frame_rect;
+};
+
 class CMousePointer : public CObject {
     DECLARE_DYNAMIC(CMousePointer);
 public:
@@ -63,7 +79,7 @@ public:
     void DrawToScreen(); // 426ce2 (client: 428c10)
     // void EraseCursor(); // 426df7 (client: 428d25)
     void ForceDisableHint(); // 4287d9 (client: 42a6f5)
-    // void Paint(); // 426ca3 (client: 428bd1)
+    void Paint(); // 426ca3 (client: 428bd1)
     void PaintHint(); // 4282bb (client: 42a1e9)
     void PaintSelectFrame(); // 427e71 (client: 429d9f)
     void Repaint(CPoint point); // 426eb6 (client: 428de4)
@@ -74,10 +90,13 @@ public:
     // void PrepareFlushOverlays(const CRect& rect); // 42751c (client: 42944a)
     void SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int32_t count, int32_t delay); // 426aa5 (client: 4289d3)
     void StartSelect(const CPoint& point); // 427db1 (client: 429cdf)
-    //void Unpaint(); // 426c64 (client: 428b92)
+    void Unpaint(); // 426c64 (client: 428b92)
     //void UnpaintSelectFrame(); // 428051 (client: 429f7f)
     void Update(); // 4271e6 (client: 429114)
     void UpdateHint(); // 42819d (client: 42a0cb)
+
+    bool SnapshotRenderState(MouseRenderSnapshot& out);
+    static void DrawOverlays(const MouseRenderSnapshot& snap);
 
 public:
     CSprite256* cursor_sprite;

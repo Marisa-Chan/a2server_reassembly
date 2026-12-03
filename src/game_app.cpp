@@ -1182,6 +1182,7 @@ int GameApp::ExitInstance() {
     txt_heropicture.Free();
     txt_main.Free();
 
+    StopGfxPresenter();
     UnloadGraphics();
     FreeDSound();
     FreeFontData();

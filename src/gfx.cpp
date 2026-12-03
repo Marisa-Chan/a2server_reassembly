@@ -17,6 +17,9 @@
 #include "file.h"
 #include "main_window.h"
 #include <windows.h>
+#include <atomic>
+#include <chrono>
+#include <mutex>
 #include <thread>
 
 IMPLEMENT_DYNAMIC(CGamePalette, CObject);
@@ -47,8 +50,9 @@ int32_t g_ddsurf_lock3 = 0; //659bf8
 CRect g_DisplaySize;
 static Vector2D<uint16_t> g_compose_buf;
 static Vector2D<uint16_t> g_surf1_buf;
-static CRITICAL_SECTION g_surf2_cs;
-static bool g_presenter = false;
+static std::mutex g_surf1_mutex;
+static std::atomic<bool> g_presenter{false};
+static std::atomic<bool> g_frame_dirty{false};
 static std::thread g_presenterThrd;
 static Vector2D<uint16_t> g_surf2_buf;
 static Vector2D<uint16_t> g_surf3_buf;
@@ -161,86 +165,118 @@ static void EnsureScaleTables(int32_t src_w, int32_t src_h, int32_t dst_w, int32
     }
 }
 
+void MarkFrameDirty() {
+    g_frame_dirty.store(true, std::memory_order_release);
+}
+
+void StopGfxPresenter() {
+    g_presenter.store(false, std::memory_order_release);
+    if (g_presenterThrd.joinable()) {
+        g_presenterThrd.join();
+    }
+}
+
+static void WaitForPresentPacing() {
+    using clock = std::chrono::steady_clock;
+    auto start = clock::now();
+
+    if (g_ddraw != nullptr) {
+        HRESULT hr = g_ddraw->WaitForVerticalBlank(DDWAITVB_BLOCKBEGIN, nullptr);
+        if (SUCCEEDED(hr)) {
+            auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - start).count();
+            if (elapsed_us >= 1000) {
+                return;
+            }
+        }
+    }
+
+    using DwmFlushFn = HRESULT(WINAPI*)();
+    static DwmFlushFn s_dwm_flush = []() -> DwmFlushFn {
+        HMODULE mod = LoadLibraryA("dwmapi.dll");
+        return mod ? reinterpret_cast<DwmFlushFn>(GetProcAddress(mod, "DwmFlush")) : nullptr;
+    }();
+
+    if (s_dwm_flush != nullptr) {
+        start = clock::now();
+        if (SUCCEEDED(s_dwm_flush())) {
+            auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - start).count();
+            if (elapsed_us >= 1000) {
+                return;
+            }
+        }
+    }
+
+    Sleep(16);
+}
+
 void GfxPresenter() {
-    while (g_presenter) {
-        g_ddraw->WaitForVerticalBlank(DDWAITVB_BLOCKBEGIN, NULL);
+    bool was_focused = false;
+    MouseRenderSnapshot mouse_snap;
 
-        EnterCriticalSection(&g_surf2_cs);
+    while (g_presenter.load(std::memory_order_acquire)) {
+        WaitForPresentPacing();
 
-        g_compose_buf = g_surf1_buf;
+        if (!g_presenter.load(std::memory_order_acquire)) {
+            break;
+        }
 
-        DDSURFACEDESC prev_desc = g_selDrawBitmap;
+        MainWindow* mwnd = (MainWindow*)AfxGetApp()->m_pMainWnd;
+        if (mwnd == nullptr || mwnd->has_focus == 0) {
+            was_focused = false;
+            continue;
+        }
+
+        bool anim_changed = g_mousept.SnapshotRenderState(mouse_snap);
+        bool dirty = g_frame_dirty.exchange(false, std::memory_order_acq_rel) || anim_changed || !was_focused;
+        was_focused = true;
+
+        if (!dirty) {
+            continue;
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(g_surf1_mutex);
+            if (g_surf1_buf.IsNull() || g_compose_buf.size() != g_surf1_buf.size()) {
+                continue;
+            }
+            memcpy(g_compose_buf.data(), g_surf1_buf.data(), g_surf1_buf.size() * sizeof(uint16_t));
+        }
 
         g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
         g_selDrawBitmap.lpSurface = g_compose_buf.data();
         g_selDrawBitmap.dwWidth = g_ScreenSize.right;
         g_selDrawBitmap.dwHeight = g_ScreenSize.bottom + 1;
         g_selDrawBitmap.lPitch = g_ScreenSize.right * 2;
-
-
+        SetClipRect(g_ScreenSize);
 
 #ifdef A2CLIENT_PATCH
-        CRect ver_rect(0, 0, 0, 0);
-        bool stamped_ver = false;
-        static std::vector<uint16_t> ver_backup;
         if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
             const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
             const int32_t ver_y = 2;
             const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
             const int32_t ver_h = g_font2->GetHeight() + 6;
             CRect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
+            CRect ver_rect;
             ver_rect.IntersectRect(&candidate, &g_ScreenSize);
-            CRect hit;
-            if (!ver_rect.IsRectEmpty() && hit.IntersectRect(&r, &ver_rect)) {
-                const int32_t vw = ver_rect.Width();
-                const int32_t vh = ver_rect.Height();
-                const int32_t stride = g_ScreenSize.right;
-                ver_backup.resize(vw * vh);
-                for (int32_t y = 0; y < vh; y++) {
-                    memcpy(&ver_backup[y * vw], &g_surf2_buf.At(ver_rect.left, ver_rect.top + y), vw * sizeof(uint16_t));
-                }
-
+            if (!ver_rect.IsRectEmpty()) {
                 CRect prev_clip;
                 GetClipRect(&prev_clip);
                 SetClipRect(ver_rect);
                 g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
                 SetClipRect(prev_clip);
-
-                stamped_ver = true;
             }
         }
 #endif
 
-        if (g_mousept.cursor_sprite)
-            g_mousept.DrawToScreen();
-        if (g_mousept.hint_state)
-            g_mousept.PaintHint();
-        if (g_mousept.select_frame_state)
-            g_mousept.PaintSelectFrame();
-
-#ifdef A2CLIENT_PATCH
-        if (stamped_ver) {
-            const int32_t vw = ver_rect.Width();
-            const int32_t vh = ver_rect.Height();
-            const int32_t stride = g_ScreenSize.right;
-            for (int32_t y = 0; y < vh; y++) {
-                memcpy(&g_surf2_buf.At(ver_rect.left, ver_rect.top + y),
-                       &ver_backup[static_cast<size_t>(y) * vw],
-                       static_cast<size_t>(vw) * sizeof(uint16_t));
-            }
-        }
-#endif
-
-        g_selDrawBitmap = prev_desc;
-        LeaveCriticalSection(&g_surf2_cs);
+        CMousePointer::DrawOverlays(mouse_snap);
 
         PresentPrimarySurfaceRect(CRect(g_ScreenSize));
     }
 }
 
 
-CRect g_clipRect; //659d08
-DDSURFACEDESC g_selDrawBitmap; //659c98
+thread_local CRect g_clipRect; //659d08
+thread_local DDSURFACEDESC g_selDrawBitmap; //659c98
 CRect g_ScreenSize; //65fb78
 
 uint32_t g_isLowMemory = 0; //660f58
@@ -3566,7 +3602,7 @@ static void SampleRowBilinear32(const uint16_t* srow, int32_t dst_left, int32_t 
 }
 
 void PresentPrimarySurfaceRect(const CRect& rect) {
-    if (g_IsServer != 0 || g_ddsurface == nullptr || g_surf1_buf.IsNull()) {
+    if (g_IsServer != 0 || g_ddsurface == nullptr || g_compose_buf.IsNull()) {
         return;
     }
 
@@ -3743,34 +3779,40 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
 void __cdecl gfxFlushRect(const CRect& rect) {
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
 
-    if (mwnd->has_focus != 0 && g_IsServer == 0) {
-        LockBackSurface();
-
+    if (mwnd != nullptr && mwnd->has_focus != 0 && g_IsServer == 0 && g_surf1_buf.IsNotNull() && g_surf2_buf.IsNotNull()) {
         CRect r;
         r.IntersectRect(&rect, &g_ScreenSize);
 
         int32_t w = r.Width();
         int32_t h = r.Height();
+        if (w < 1 || h < 1) {
+            return;
+        }
+
+        LockBackSurface();
 
         void* sv = g_selDrawBitmap.lpSurface;
 
         uint8_t* src = (uint8_t*)g_selDrawBitmap.lpSurface + r.top * g_selDrawBitmap.lPitch + r.left * 2;
         int32_t spitch = g_selDrawBitmap.lPitch;
 
-        LockPrimarySurface();
+        {
+            std::lock_guard<std::mutex> lock(g_surf1_mutex);
+            LockPrimarySurface();
 
-        CopySurface16Rect(src, 0, 0,
-                            (uint8_t*)g_selDrawBitmap.lpSurface + r.top * g_selDrawBitmap.lPitch + r.left * 2, 0, 0,
-                            w, h,
-                            spitch,
-                            g_selDrawBitmap.lPitch);
+            CopySurface16Rect(src, 0, 0,
+                              (uint8_t*)g_selDrawBitmap.lpSurface + r.top * g_selDrawBitmap.lPitch + r.left * 2, 0, 0,
+                              w, h,
+                              spitch,
+                              g_selDrawBitmap.lPitch);
 
-        UnlockPrimarySurface();
-        PresentPrimarySurfaceRect(r);
+            UnlockPrimarySurface();
+        }
 
         g_selDrawBitmap.lpSurface = sv;
 
         UnlockBackSurface();
+        MarkFrameDirty();
     }
 }
 
@@ -3826,8 +3868,6 @@ uint32_t LockBackSurface() {
         return 0;
     }
 
-    EnterCriticalSection(&g_surf2_cs);
-
     if (g_ddsurf_lock2 == 0) {
         g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
         g_selDrawBitmap.lpSurface = g_surf2_buf.data();
@@ -3845,8 +3885,6 @@ uint32_t UnlockBackSurface() {
         return 0;
     }
 
-    LeaveCriticalSection(&g_surf2_cs);
-
     uint32_t res = 0;
     if (g_ddsurf_lock2 != 0) {
         g_ddsurf_lock2--;
@@ -3860,8 +3898,6 @@ uint32_t LockTerrainSurface() {
     if (g_IsServer || g_surf3_buf.IsNull()) {
         return 0;
     }
-
-    EnterCriticalSection(&g_surf2_cs);
 
     if (g_ddsurf_lock3 == 0) {
         g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
@@ -3880,8 +3916,6 @@ uint32_t UnlockTerrainSurface() {
     if (g_IsServer) {
         return 0;
     }
-
-    LeaveCriticalSection(&g_surf2_cs);
 
     uint32_t res = 0;
     if (g_ddsurf_lock3 != 0) {
@@ -4191,6 +4225,8 @@ int32_t InitVideo() {
         return 1;
     }
 
+    StopGfxPresenter();
+
     g_ddsurface = nullptr;
     g_is_fullscreen = 0;
 
@@ -4204,6 +4240,7 @@ int32_t InitVideo() {
 
     gfx_bits = 32;
 
+    g_compose_buf.Clear();
     g_surf1_buf.Clear();
     g_surf2_buf.Clear();
     g_surf3_buf.Clear();
@@ -4211,14 +4248,16 @@ int32_t InitVideo() {
     g_surf3_w = ((g_ScreenSize.right - 160) + 31) & ~31;
     g_surf3_h = ((g_ScreenSize.bottom + 31) & ~31) + 1;
 
-    g_surf1_buf.Resize(g_ScreenSize.Width(), g_ScreenSize.Height());
-    g_surf2_buf.Resize(g_ScreenSize.Width(), g_ScreenSize.Height());
+    const uint32_t surf12_w = static_cast<uint32_t>(g_ScreenSize.Width());
+    const uint32_t surf12_h = static_cast<uint32_t>(g_ScreenSize.Height()) + 1;
+    g_compose_buf.Resize(surf12_w, surf12_h);
+    g_surf1_buf.Resize(surf12_w, surf12_h);
+    g_surf2_buf.Resize(surf12_w, surf12_h);
     g_surf3_buf.Resize(g_surf3_w, g_surf3_h);
+    g_compose_buf.Fill(0);
     g_surf1_buf.Fill(0);
     g_surf2_buf.Fill(0);
     g_surf3_buf.Fill(0);
-
-    InitializeCriticalSection(&g_surf2_cs);
 
     memset(&g_selDrawBitmap, 0, sizeof(DDSURFACEDESC));
     g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
@@ -4252,7 +4291,8 @@ int32_t InitVideo() {
         exit(-1);
     }
 
-    g_presenter = true;
+    g_frame_dirty.store(true, std::memory_order_release);
+    g_presenter.store(true, std::memory_order_release);
     g_presenterThrd = std::thread(GfxPresenter);
 
     return 1;
@@ -6137,9 +6177,7 @@ void FreeFontData() {
 // 454219 (client: 457e59)
 void FreeDDraw() {
     if (g_IsServer == 0) {
-        g_presenter = false;
-        if (g_presenterThrd.joinable())
-            g_presenterThrd.join();
+        StopGfxPresenter();
 
         IDirectDrawSurface* surf = g_ddsurface;
         g_ddsurface = nullptr;
@@ -6153,12 +6191,11 @@ void FreeDDraw() {
             ddraw->Release();
         }
 
+        g_compose_buf.Clear();
         g_surf1_buf.Clear();
         g_surf2_buf.Clear();
         g_surf3_buf.Clear();
         FreeScaleTables();
-
-        DeleteCriticalSection(&g_surf2_cs);
     }
 }
 
