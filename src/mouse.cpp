@@ -4,78 +4,6 @@
 #include "game_app.h"
 #include "main_window.h"
 
-#ifdef A2CLIENT_PATCH
-constexpr int32_t kSelectFrameBufLen = 8192;
-
-namespace {
-
-constexpr int32_t kMaxDeferredMouseRects = 32;
-int32_t g_mouse_present_batch_depth = 0;
-int32_t g_deferred_mouse_rect_count = 0;
-CRect g_deferred_mouse_rects[kMaxDeferredMouseRects];
-
-int64_t PaddedRectCost(const CRect& r) {
-    return static_cast<int64_t>(r.Width() + 6) * static_cast<int64_t>(r.Height() + 6);
-}
-
-void QueueOrPresentMouseRect(const CRect& rect) {
-    CRect r;
-    if (!r.IntersectRect(&rect, &g_ScreenSize)) {
-        return;
-    }
-    if (g_mouse_present_batch_depth <= 0) {
-        PresentPrimarySurfaceRect(r);
-        return;
-    }
-    if (g_deferred_mouse_rect_count < kMaxDeferredMouseRects) {
-        g_deferred_mouse_rects[g_deferred_mouse_rect_count++] = r;
-    } else {
-        g_deferred_mouse_rects[kMaxDeferredMouseRects - 1].UnionRect(
-            &g_deferred_mouse_rects[kMaxDeferredMouseRects - 1], &r);
-    }
-}
-
-void FlushDeferredMouseRects() {
-    bool merged = true;
-    while (merged) {
-        merged = false;
-        for (int32_t i = 0; i < g_deferred_mouse_rect_count && !merged; i++) {
-            for (int32_t j = i + 1; j < g_deferred_mouse_rect_count; j++) {
-                const CRect& a = g_deferred_mouse_rects[i];
-                const CRect& b = g_deferred_mouse_rects[j];
-                CRect u((std::min)(a.left, b.left), (std::min)(a.top, b.top),
-                        (std::max)(a.right, b.right), (std::max)(a.bottom, b.bottom));
-                if (PaddedRectCost(u) <= PaddedRectCost(a) + PaddedRectCost(b) + 512) {
-                    g_deferred_mouse_rects[i] = u;
-                    g_deferred_mouse_rects[j] = g_deferred_mouse_rects[--g_deferred_mouse_rect_count];
-                    merged = true;
-                    break;
-                }
-            }
-        }
-    }
-
-    int32_t count = g_deferred_mouse_rect_count;
-    g_deferred_mouse_rect_count = 0;
-    for (int32_t i = 0; i < count; i++) {
-        PresentPrimarySurfaceRect(g_deferred_mouse_rects[i]);
-    }
-}
-
-struct ScopedMousePresentBatch {
-    ScopedMousePresentBatch() { ++g_mouse_present_batch_depth; }
-    ~ScopedMousePresentBatch() {
-        if (--g_mouse_present_batch_depth == 0 && g_deferred_mouse_rect_count > 0) {
-            FlushDeferredMouseRects();
-        }
-    }
-};
-
-} // namespace
-#else
-constexpr int32_t kSelectFrameBufLen = 1600;
-#endif
-
 CMousePointer g_mousept; //642c68
 CCursor* g_Cursors[28]; //665420
 
@@ -84,33 +12,33 @@ IMPLEMENT_DYNAMIC(CMousePointer, CObject);
 
 // 42693e (client: 42886c)
 CMousePointer::~CMousePointer() {
-    if (this->saved_screen_rect) {
-        delete this->saved_screen_rect;
-    }
+    // if (this->saved_screen_rect) {
+    //     delete this->saved_screen_rect;
+    // }
 
-    if (this->saved_screen_rect2) {
-        delete this->saved_screen_rect2;
-    }
+    // if (this->saved_screen_rect2) {
+    //     delete this->saved_screen_rect2;
+    // }
 
-    if (this->saved_screen_rect_hint) {
-        delete this->saved_screen_rect_hint;
-    }
+    // if (this->saved_screen_rect_hint) {
+    //     delete this->saved_screen_rect_hint;
+    // }
 
-    for (int i = 0; i < 8; i++) {
-        if (this->saved_rect_frame[i]) {
-            delete this->saved_rect_frame[i];
-        }
-    }
+    // for (int i = 0; i < 8; i++) {
+    //     if (this->saved_rect_frame[i]) {
+    //         delete this->saved_rect_frame[i];
+    //     }
+    // }
 
-    if (this->hint_image) {
-        delete this->hint_image;
-    }
+    // if (this->hint_image) {
+    //     delete this->hint_image;
+    // }
 }
 
 // 4264eb (client: 428419)
 CMousePointer::CMousePointer() {
     this->cursor_sprite = nullptr;
-    this->saved_screen_rect = nullptr;
+    //this->saved_screen_rect = nullptr;
     this->paint_call_count = 0;
     this->x = 0;
     this->y = 0;
@@ -118,22 +46,17 @@ CMousePointer::CMousePointer() {
     this->y_offset = 0;
     this->frame = 0;
 
-    for (int32_t i = 0; i < 8; i++) {
+    /*for (int32_t i = 0; i < 8; i++) {
         if ((i & 2) == 0) {
             this->saved_rect_frame[i] = new CBmp64(kSelectFrameBufLen, 2);
         } else {
             this->saved_rect_frame[i] = new CBmp64(2, kSelectFrameBufLen);
         }
-    }
+    }*/
 
-#ifdef A2CLIENT_PATCH
     // p10iti.xck (42859b, 4285dd -> 6e2213): enlarge tooltip backing bitmaps from 640x117 to 640x453
-    this->hint_image = new CBmp64(640, 453);
-    this->saved_screen_rect_hint = new CBmp64(640, 453);
-#else
-    this->hint_image = new CBmp64(640, 117);
-    this->saved_screen_rect_hint = new CBmp64(640, 117);
-#endif
+    // this->hint_image = new CBmp64(640, 453);
+    // this->saved_screen_rect_hint = new CBmp64(640, 453);
 
     this->mouse_hint_time = 0;
     this->mouse_hint_ts = 0;
@@ -180,63 +103,51 @@ void CMousePointer::DrawToScreen() {
         }
     }
 
-    LockPrimarySurface();
+    // LockPrimarySurface();
 
-#ifdef A2CLIENT_PATCH
     int32_t cx = this->x - this->x_offset;
     int32_t cy = this->y - this->y_offset;
-    int32_t cw = this->cursor_sprite->GetWidth(0);
-    int32_t ch = this->cursor_sprite->GetHeight(0);
-    CopyScreenRectToBmp64(cx, cy, cw, ch, cw, ch, (uint8_t*)this->saved_screen_rect->GetData());
+    // int32_t cw = this->cursor_sprite->GetWidth(0);
+    // int32_t ch = this->cursor_sprite->GetHeight(0);
+    // CopyScreenRectToBmp64(cx, cy, cw, ch, cw, ch, (uint8_t*)this->saved_screen_rect->GetData());
     this->cursor_sprite->Draw(cx, cy, this->frame, 0, 0);
 
-    UnlockPrimarySurface();
-    QueueOrPresentMouseRect(CRect(cx, cy, cx + cw, cy + ch));
-#else
-    CopyScreenRectToBmp64(this->x - this->x_offset, this->y - this->y_offset, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0), this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0), (uint8_t*)this->saved_screen_rect->GetData());
-    this->cursor_sprite->Draw(this->x - this->x_offset, this->y - this->y_offset, this->frame, 0, 0);
-
-    UnlockPrimarySurface();
-#endif
+    // UnlockPrimarySurface();
+    // QueueOrPresentMouseRect(CRect(cx, cy, cx + cw, cy + ch));
 }
 
 // 426df7 (client: 428d25)
-void CMousePointer::EraseCursor() {
-    LockPrimarySurface();
-#ifdef A2CLIENT_PATCH
-    int32_t cx = this->x - this->x_offset;
-    int32_t cy = this->y - this->y_offset;
-    int32_t cw = this->cursor_sprite->GetWidth(0);
-    int32_t ch = this->cursor_sprite->GetHeight(0);
-    this->saved_screen_rect->DrawSubRect(cx, cy, 0, 0, cw, ch);
-    UnlockPrimarySurface();
-    QueueOrPresentMouseRect(CRect(cx, cy, cx + cw, cy + ch));
-#else
-    this->saved_screen_rect->DrawSubRect(this->x - this->x_offset, this->y - this->y_offset, 0, 0, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0));
-    UnlockPrimarySurface();
-#endif
-}
+// void CMousePointer::EraseCursor() {
+//     LockPrimarySurface();
+//     int32_t cx = this->x - this->x_offset;
+//     int32_t cy = this->y - this->y_offset;
+//     int32_t cw = this->cursor_sprite->GetWidth(0);
+//     int32_t ch = this->cursor_sprite->GetHeight(0);
+//     this->saved_screen_rect->DrawSubRect(cx, cy, 0, 0, cw, ch);
+//     UnlockPrimarySurface();
+//     QueueOrPresentMouseRect(CRect(cx, cy, cx + cw, cy + ch));
+// }
 
 // 4287d9 (client: 42a6f5)
 void CMousePointer::ForceDisableHint() {
     if (this->hint_state) {
         this->hint_state = 0;
-        this->RepaintHint();
+        //this->RepaintHint();
     }
 }
 
 // 426ca3 (client: 428bd1)
-void CMousePointer::Paint() {
-    if (g_IsServer) {
-        return;
-    }
+// void CMousePointer::Paint() {
+//     if (g_IsServer) {
+//         return;
+//     }
 
-    if (this->paint_call_count == 0 && this->cursor_sprite) {
-        this->DrawToScreen();
-    }
-    
-    this->paint_call_count++;
-}
+//     if (this->paint_call_count == 0 && this->cursor_sprite) {
+//         this->DrawToScreen();
+//     }
+
+//     this->paint_call_count++;
+// }
 
 // 4282bb (client: 42a1e9)
 void CMousePointer::PaintHint() {
@@ -289,106 +200,88 @@ void CMousePointer::PaintSelectFrame() {
 
         r.NormalizeRect();
 
-        LockPrimarySurface();
+        // LockPrimarySurface();
 
-        if (r.Width() > 0) {
-#ifdef A2CLIENT_PATCH
-            int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-            int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-            int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-            int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-            if (r.Height() > 0 && hr > hl) {
-                CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
-                CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
-            }
+        // if (r.Width() > 0) {
+        //     int32_t hl = (std::max)(r.left, g_ScreenSize.left);
+        //     int32_t hr = (std::min)(r.right, g_ScreenSize.right);
+        //     int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
+        //     int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
+        //     if (r.Height() > 0 && hr > hl) {
+        //         CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
+        //         CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
+        //     }
 
-            if (vb > vt) {
-                CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[2]->GetData());
-                CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[3]->GetData());
-            }
-#else
-            if (r.Height() > 0) {
-                CopyScreenRectToBmp64(r.left, r.top, r.Width(), 1, 1600, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
-                CopyScreenRectToBmp64(r.left, r.bottom - 1, r.Width(), 1, 1600, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
-            }
-
-            if (r.Height() > 2) {
-                CopyScreenRectToBmp64(r.left, r.top + 1, 2, r.Height() - 2, 2, 1600, (uint8_t*)this->saved_rect_frame[2]->GetData());
-                CopyScreenRectToBmp64(r.right - 1, r.top + 1, 2, r.Height() - 2, 2, 1600, (uint8_t*)this->saved_rect_frame[3]->GetData());
-            }
-#endif
-        }
+        //     if (vb > vt) {
+        //         CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[2]->GetData());
+        //         CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[3]->GetData());
+        //     }
+        // }
 
         DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
 
-        UnlockPrimarySurface();
+        // UnlockPrimarySurface();
 
-#ifdef A2CLIENT_PATCH
-        if (r.Width() > 0 && r.Height() > 0) {
-            QueueOrPresentMouseRect(CRect(r.left, r.top, r.right, r.top + 1));
-            if (r.Height() > 1) {
-                QueueOrPresentMouseRect(CRect(r.left, r.bottom - 1, r.right, r.bottom));
-            }
-            if (r.Height() > 2) {
-                QueueOrPresentMouseRect(CRect(r.left, r.top + 1, r.left + 1, r.bottom - 1));
-                if (r.Width() > 1) {
-                    QueueOrPresentMouseRect(CRect(r.right - 1, r.top + 1, r.right, r.bottom - 1));
-                }
-            }
-        }
-#endif
+        // if (r.Width() > 0 && r.Height() > 0) {
+        //     QueueOrPresentMouseRect(CRect(r.left, r.top, r.right, r.top + 1));
+        //     if (r.Height() > 1) {
+        //         QueueOrPresentMouseRect(CRect(r.left, r.bottom - 1, r.right, r.bottom));
+        //     }
+        //     if (r.Height() > 2) {
+        //         QueueOrPresentMouseRect(CRect(r.left, r.top + 1, r.left + 1, r.bottom - 1));
+        //         if (r.Width() > 1) {
+        //             QueueOrPresentMouseRect(CRect(r.right - 1, r.top + 1, r.right, r.bottom - 1));
+        //         }
+        //     }
+        // }
     }
 }
 
 // 426eb6 (client: 428de4)
 void CMousePointer::Repaint(CPoint point) {
-#ifdef A2CLIENT_PATCH
-    ScopedMousePresentBatch present_batch;
-#endif
+    //ScopedMousePresentBatch present_batch;
 
     this->mouse_hint_time = 0;
     this->mouse_hint_ts = timeGetTime();
 
-    if (this->hint_state != 0) {
-        this->RepaintHint();
-    }
+    // if (this->hint_state != 0) {
+    //     this->RepaintHint();
+    // }
 
     this->hint_state = 0;
 
-    this->Unpaint();
+    // this->Unpaint();
 
-    if (this->select_frame_state != 0) {
-        this->UnpaintSelectFrame();
-    }
+    // if (this->select_frame_state != 0) {
+    //     this->UnpaintSelectFrame();
+    // }
 
     this->x = point.x;
     this->y = point.y;
 
     this->select_frame_rect.SetRect(this->select_frame_rect.left, this->select_frame_rect.top, this->x, this->y);
 
-    if (this->select_frame_state != 0) {
-        this->PaintSelectFrame();
-    }
-    
-    this->Paint();
+    // if (this->select_frame_state != 0) {
+    //     this->PaintSelectFrame();
+    // }
+
+    // this->Paint();
 }
 
 // 428779 (client: 42a695)
-void CMousePointer::RepaintHint() {
-#ifdef A2CLIENT_PATCH
-    ScopedMousePresentBatch present_batch;
-#endif
-    this->Unpaint();
-    LockPrimarySurface();
+// void CMousePointer::RepaintHint() {
+//     // ScopedMousePresentBatch present_batch;
 
-    this->hint_image->DrawSubRect(this->hint_rect.left, this->hint_rect.top, 0, 0, this->hint_rect.Width(), this->hint_rect.Height());
+//     // this->Unpaint();
+//     // LockPrimarySurface();
 
-    UnlockPrimarySurface();
-#ifdef A2CLIENT_PATCH
-    QueueOrPresentMouseRect(CRect(this->hint_rect.left, this->hint_rect.top, this->hint_rect.right + 1, this->hint_rect.bottom + 1));
-#endif
-    this->Paint();
-}
+//     // this->hint_image->DrawSubRect(this->hint_rect.left, this->hint_rect.top, 0, 0, this->hint_rect.Width(), this->hint_rect.Height());
+
+//     // UnlockPrimarySurface();
+//     // QueueOrPresentMouseRect(CRect(this->hint_rect.left, this->hint_rect.top, this->hint_rect.right + 1, this->hint_rect.bottom + 1));
+
+//     // this->Paint();
+// }
 
 // 42707e (client: 428fac)
 void CMousePointer::ResetUserMsgTimer() {
@@ -398,12 +291,11 @@ void CMousePointer::ResetUserMsgTimer() {
 
 // 427e23 (client: 429d51)
 void CMousePointer::ResetStates() {
-#ifdef A2CLIENT_PATCH
-    ScopedMousePresentBatch present_batch;
-#endif
-    this->Unpaint();
-    this->UnpaintSelectFrame();
-    this->Paint();
+    // ScopedMousePresentBatch present_batch;
+
+    // this->Unpaint();
+    // this->UnpaintSelectFrame();
+    // this->Paint();
 
     this->select_frame_state = 0;
     this->mouse_hint_time = 0;
@@ -411,159 +303,125 @@ void CMousePointer::ResetStates() {
 }
 
 // 427912 (client: 429840)
-void CMousePointer::RestoreAfterFlush(const CRect& rect) {
-    if (this->cursor_sprite && paint_call_count) {
-        CRect tmp(this->x - this->x_offset, this->y - this->y_offset, (this->x - this->x_offset) + this->cursor_sprite->GetWidth(0), (this->y - this->y_offset) + this->cursor_sprite->GetHeight(0));
+// void CMousePointer::RestoreAfterFlush(const CRect& rect) {
+//     if (this->cursor_sprite && paint_call_count) {
+//         CRect tmp(this->x - this->x_offset, this->y - this->y_offset, (this->x - this->x_offset) + this->cursor_sprite->GetWidth(0), (this->y - this->y_offset) + this->cursor_sprite->GetHeight(0));
 
-        CRect r = this->select_frame_rect;
-        r.NormalizeRect();
+//         CRect r = this->select_frame_rect;
+//         r.NormalizeRect();
 
-        CRect intr;
-        if (intr.IntersectRect(&rect, &tmp) != 0) {
-            LockBackSurface();
+//         CRect intr;
+//         if (intr.IntersectRect(&rect, &tmp) != 0) {
+//             LockBackSurface();
 
-            this->saved_screen_rect2->DrawSubRect(this->x - this->x_offset, this->y - this->y_offset, 0, 0, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0));
-            CopyScreenRectToBmp64(this->x - this->x_offset, this->y - this->y_offset, 
-                                  this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0), 
-                                  this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0), 
-                                  (uint8_t*)this->saved_screen_rect->GetData());
-            UnlockBackSurface();
-        }
+//             this->saved_screen_rect2->DrawSubRect(this->x - this->x_offset, this->y - this->y_offset, 0, 0, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0));
+//             CopyScreenRectToBmp64(this->x - this->x_offset, this->y - this->y_offset,
+//                                   this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
+//                                   this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
+//                                   (uint8_t*)this->saved_screen_rect->GetData());
+//             UnlockBackSurface();
+//         }
 
 
-        if (intr.IntersectRect(&rect, &this->hint_rect) && this->hint_state) {
-            LockBackSurface();
+//         if (intr.IntersectRect(&rect, &this->hint_rect) && this->hint_state) {
+//             LockBackSurface();
 
-            this->saved_screen_rect_hint->DrawSubRect(this->hint_rect.left, this->hint_rect.top, 0, 0, this->hint_rect.Width(), this->hint_rect.Height());
-            CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top, 
-                                    this->hint_rect.Width(), this->hint_rect.Height(), 
-                                    this->hint_image->GetWidth(0), this->hint_image->GetHeight(0), 
-                                    (uint8_t*)this->hint_image->GetData());
-            UnlockBackSurface();
+//             this->saved_screen_rect_hint->DrawSubRect(this->hint_rect.left, this->hint_rect.top, 0, 0, this->hint_rect.Width(), this->hint_rect.Height());
+//             CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top,
+//                                     this->hint_rect.Width(), this->hint_rect.Height(),
+//                                     this->hint_image->GetWidth(0), this->hint_image->GetHeight(0),
+//                                     (uint8_t*)this->hint_image->GetData());
+//             UnlockBackSurface();
 
-            return;
-        }
+//             return;
+//         }
 
-        if (intr.IntersectRect(&rect, &r) && this->select_frame_state) {
-            LockBackSurface();
+//         if (intr.IntersectRect(&rect, &r) && this->select_frame_state) {
+//             LockBackSurface();
 
-#ifdef A2CLIENT_PATCH
-            int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-            int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-            int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-            int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-            if (r.Width() > 0) {
-                if (r.Height() > 0 && hr > hl) {
-                    this->saved_rect_frame[4]->DrawSubRect(hl, r.top, 0, 0, hr - hl, 1);
-                    this->saved_rect_frame[5]->DrawSubRect(hl, r.bottom - 1, 0, 0, hr - hl, 1);
-                }
+//             int32_t hl = (std::max)(r.left, g_ScreenSize.left);
+//             int32_t hr = (std::min)(r.right, g_ScreenSize.right);
+//             int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
+//             int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
+//             if (r.Width() > 0) {
+//                 if (r.Height() > 0 && hr > hl) {
+//                     this->saved_rect_frame[4]->DrawSubRect(hl, r.top, 0, 0, hr - hl, 1);
+//                     this->saved_rect_frame[5]->DrawSubRect(hl, r.bottom - 1, 0, 0, hr - hl, 1);
+//                 }
 
-                if (vb > vt) {
-                    this->saved_rect_frame[6]->DrawSubRect(r.left, vt, 0, 0, 1, vb - vt);
-                    this->saved_rect_frame[7]->DrawSubRect(r.right - 1, vt, 0, 0, 1, vb - vt);
-                }
-            }
+//                 if (vb > vt) {
+//                     this->saved_rect_frame[6]->DrawSubRect(r.left, vt, 0, 0, 1, vb - vt);
+//                     this->saved_rect_frame[7]->DrawSubRect(r.right - 1, vt, 0, 0, 1, vb - vt);
+//                 }
+//             }
 
-            if (r.Height() > 0 && hr > hl) {
-                CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
-                CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
-            }
+//             if (r.Height() > 0 && hr > hl) {
+//                 CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
+//                 CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
+//             }
 
-            if (vb > vt) {
-                CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[2]->GetData());
-                CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[3]->GetData());
-            }
-#else
-            if (r.Width() > 0) {
-                if (r.Height() > 0) {
-                    this->saved_rect_frame[4]->DrawSubRect(r.left, r.top, 0, 0, r.Width(), 1);
-                    this->saved_rect_frame[5]->DrawSubRect(r.left, r.bottom - 1, 0, 0, r.Width(), 1);
-                }
+//             if (vb > vt) {
+//                 CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[2]->GetData());
+//                 CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[3]->GetData());
+//             }
 
-                if (r.Height() > 2) {
-                    this->saved_rect_frame[6]->DrawSubRect(r.left, r.top + 1, 0, 0, 1, r.Height() - 2);
-                    this->saved_rect_frame[7]->DrawSubRect(r.right - 1, r.top + 1, 0, 0, 1, r.Height() - 2);
-                }
-            }
+//             UnlockBackSurface();
+//         }
+//     }
+// }
 
-            CopyScreenRectToBmp64(r.left, r.top, r.Width(), 1, 1600, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
-            CopyScreenRectToBmp64(r.left, r.bottom - 1, r.Width(), 1, 1600, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
+// // 42751c (client: 42944a)
+// void CMousePointer::PrepareFlushOverlays(const CRect& rect) {
+//     if (this->cursor_sprite && paint_call_count) {
+//         CRect tmp(this->x - this->x_offset, this->y - this->y_offset, (this->x - this->x_offset) + this->cursor_sprite->GetWidth(0), (this->y - this->y_offset) + this->cursor_sprite->GetHeight(0));
 
-            if (r.Height() > 2) {
-                CopyScreenRectToBmp64(r.left, r.top + 1, 2, r.Height() - 2, 2, 1600, (uint8_t*)this->saved_rect_frame[2]->GetData());
-                CopyScreenRectToBmp64(r.right - 1, r.top + 1, 2, r.Height() - 2, 2, 1600, (uint8_t*)this->saved_rect_frame[3]->GetData());
-            }
-#endif
+//         CRect r = this->select_frame_rect;
+//         r.NormalizeRect();
 
-            UnlockBackSurface();
-        }
-    }
-}
+//         CRect intr;
+//         if (intr.IntersectRect(&rect, &this->hint_rect) && this->hint_state) {
+//             LockBackSurface();
 
-// 42751c (client: 42944a)
-void CMousePointer::PrepareFlushOverlays(const CRect& rect) {
-    if (this->cursor_sprite && paint_call_count) {
-        CRect tmp(this->x - this->x_offset, this->y - this->y_offset, (this->x - this->x_offset) + this->cursor_sprite->GetWidth(0), (this->y - this->y_offset) + this->cursor_sprite->GetHeight(0));
+//             CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top, this->hint_rect.Width(), this->hint_rect.Height(),
+//                                     this->saved_screen_rect_hint->GetWidth(0), this->saved_screen_rect_hint->GetHeight(0),
+//                                     (uint8_t*)this->saved_screen_rect_hint->GetData());
+//             this->PaintHint();
 
-        CRect r = this->select_frame_rect;
-        r.NormalizeRect();
+//             UnlockBackSurface();
+//         } else if (intr.IntersectRect(&rect, &r) && this->select_frame_state) {
+//             LockBackSurface();
 
-        CRect intr;
-        if (intr.IntersectRect(&rect, &this->hint_rect) && this->hint_state) {
-            LockBackSurface();
+//             if (r.Width() > 0) {
+//                 int32_t hl = (std::max)(r.left, g_ScreenSize.left);
+//                 int32_t hr = (std::min)(r.right, g_ScreenSize.right);
+//                 int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
+//                 int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
+//                 if (r.Height() > 0 && hr > hl) {
+//                     CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[4]->GetData());
+//                     CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[5]->GetData());
+//                 }
 
-            CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top, this->hint_rect.Width(), this->hint_rect.Height(),
-                                    this->saved_screen_rect_hint->GetWidth(0), this->saved_screen_rect_hint->GetHeight(0),
-                                    (uint8_t*)this->saved_screen_rect_hint->GetData());
-            this->PaintHint();
+//                 if (vb > vt) {
+//                     CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[6]->GetData());
+//                     CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[7]->GetData());
+//                 }
+//             }
 
-            UnlockBackSurface();
-        } else if (intr.IntersectRect(&rect, &r) && this->select_frame_state) {
-            LockBackSurface();
+//             DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
 
-            if (r.Width() > 0) {
-#ifdef A2CLIENT_PATCH
-                int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-                int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-                int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-                int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-                if (r.Height() > 0 && hr > hl) {
-                    CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[4]->GetData());
-                    CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[5]->GetData());
-                }
+//             UnlockBackSurface();
+//         }
 
-                if (vb > vt) {
-                    CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[6]->GetData());
-                    CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[7]->GetData());
-                }
-#else
-                if (r.Height() > 0) {
-                    CopyScreenRectToBmp64(r.left, r.top, r.Width(), 1, 1600, 2, (uint8_t*)this->saved_rect_frame[4]->GetData());
-                    CopyScreenRectToBmp64(r.left, r.bottom - 1, r.Width(), 1, 1600, 2, (uint8_t*)this->saved_rect_frame[5]->GetData());
-                }
-
-                if (r.Height() > 2) {
-                    CopyScreenRectToBmp64(r.left, r.top + 1, 2, r.Height() - 2, 2, 1600, (uint8_t*)this->saved_rect_frame[6]->GetData());
-                    CopyScreenRectToBmp64(r.right - 1, r.top + 1, 2, r.Height() - 2, 2, 1600, (uint8_t*)this->saved_rect_frame[7]->GetData());
-                }
-#endif
-            }
-
-            DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
-
-            UnlockBackSurface();
-        }
-
-        if (intr.IntersectRect(&rect, &tmp)) {
-            LockBackSurface();
-            CopyScreenRectToBmp64(this->x - this->x_offset, this->y - this->y_offset, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
-                                    this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
-                                    (uint8_t*)this->saved_screen_rect2->GetData());
-            this->cursor_sprite->Draw(this->x - this->x_offset, this->y - this->y_offset, this->frame, 0, 0);
-            UnlockBackSurface();
-        }
-    }
-}
+//         if (intr.IntersectRect(&rect, &tmp)) {
+//             LockBackSurface();
+//             CopyScreenRectToBmp64(this->x - this->x_offset, this->y - this->y_offset, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
+//                                     this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
+//                                     (uint8_t*)this->saved_screen_rect2->GetData());
+//             this->cursor_sprite->Draw(this->x - this->x_offset, this->y - this->y_offset, this->frame, 0, 0);
+//             UnlockBackSurface();
+//         }
+//     }
+// }
 
 // 426aa5 (client: 4289d3)
 void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int32_t count, int32_t delay) {
@@ -571,18 +429,17 @@ void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int
         return;
     }
 
-#ifdef A2CLIENT_PATCH
-    ScopedMousePresentBatch present_batch;
-#endif
-    this->Unpaint();
+    // ScopedMousePresentBatch present_batch;
 
-    if (this->saved_screen_rect) {
-        delete this->saved_screen_rect;
-    }
+    // this->Unpaint();
 
-    if (this->saved_screen_rect2) {
-        delete this->saved_screen_rect2;
-    }
+    // if (this->saved_screen_rect) {
+    //     delete this->saved_screen_rect;
+    // }
+
+    // if (this->saved_screen_rect2) {
+    //     delete this->saved_screen_rect2;
+    // }
 
     this->cursor_sprite = spr;
     this->x_offset = off_x;
@@ -593,102 +450,87 @@ void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int
     this->frame_delay = delay;
     this->frame_count = count;
 
-    this->saved_screen_rect = new CBmp64(spr->GetWidth(0), spr->GetHeight(0));
-    this->saved_screen_rect2 = new CBmp64(spr->GetWidth(0), spr->GetHeight(0));
+    // this->saved_screen_rect = new CBmp64(spr->GetWidth(0), spr->GetHeight(0));
+    // this->saved_screen_rect2 = new CBmp64(spr->GetWidth(0), spr->GetHeight(0));
 
-    this->Paint();
+    // this->Paint();
 }
 
 // 427db1 (client: 429cdf)
 void CMousePointer::StartSelect(const CPoint& point) {
-#ifdef A2CLIENT_PATCH
-    ScopedMousePresentBatch present_batch;
-#endif
+    // ScopedMousePresentBatch present_batch;
+
     this->select_frame_state = 1;
     this->select_frame_rect.SetRect(point, point);
 
     if (this->hint_state) {
         this->hint_state = 0;
-        this->RepaintHint();
+        // this->RepaintHint();
     }
 
-    this->Unpaint();
-    this->PaintSelectFrame();
-    this->Paint();
+    // this->Unpaint();
+    // this->PaintSelectFrame();
+    // this->Paint();
 }
 // 426c64 (client: 428b92)
-void CMousePointer::Unpaint() {
-    if (g_IsServer) {
-        return;
-    }
+// void CMousePointer::Unpaint() {
+//     if (g_IsServer) {
+//         return;
+//     }
 
-    this->paint_call_count--;
+//     this->paint_call_count--;
 
-    if (this->paint_call_count == 0 && this->cursor_sprite) {
-        this->EraseCursor();
-    }
-}
+//     if (this->paint_call_count == 0 && this->cursor_sprite) {
+//         this->EraseCursor();
+//     }
+// }
 
 // 428051 (client: 429f7f)
-void CMousePointer::UnpaintSelectFrame() {
-    if (this->select_frame_rect.Width() == 0 || this->select_frame_rect.Height() == 0) {
-        return;
-    }
+// void CMousePointer::UnpaintSelectFrame() {
+//     if (this->select_frame_rect.Width() == 0 || this->select_frame_rect.Height() == 0) {
+//         return;
+//     }
 
-    CRect r = this->select_frame_rect;
-    r.NormalizeRect();
+//     CRect r = this->select_frame_rect;
+//     r.NormalizeRect();
 
-    LockPrimarySurface();
+//     LockPrimarySurface();
 
-    if (r.Width() > 0) {
-#ifdef A2CLIENT_PATCH
-        int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-        int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-        int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-        int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-        if (r.Height() > 0 && hr > hl) {
-            this->saved_rect_frame[0]->DrawSubRect(hl, r.top, 0, 0, hr - hl, 1);
-            this->saved_rect_frame[1]->DrawSubRect(hl, r.bottom - 1, 0, 0, hr - hl, 1);
-        }
+//     if (r.Width() > 0) {
+//         int32_t hl = (std::max)(r.left, g_ScreenSize.left);
+//         int32_t hr = (std::min)(r.right, g_ScreenSize.right);
+//         int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
+//         int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
+//         if (r.Height() > 0 && hr > hl) {
+//             this->saved_rect_frame[0]->DrawSubRect(hl, r.top, 0, 0, hr - hl, 1);
+//             this->saved_rect_frame[1]->DrawSubRect(hl, r.bottom - 1, 0, 0, hr - hl, 1);
+//         }
 
-        if (vb > vt) {
-            this->saved_rect_frame[2]->DrawSubRect(r.left, vt, 0, 0, 1, vb - vt);
-            this->saved_rect_frame[3]->DrawSubRect(r.right - 1, vt, 0, 0, 1, vb - vt);
-        }
-#else
-        if (r.Height() > 0) {
-            this->saved_rect_frame[0]->DrawSubRect(r.left, r.top, 0, 0, r.Width(), 1);
-            this->saved_rect_frame[1]->DrawSubRect(r.left, r.bottom - 1, 0, 0, r.Width(), 1);
-        }
+//         if (vb > vt) {
+//             this->saved_rect_frame[2]->DrawSubRect(r.left, vt, 0, 0, 1, vb - vt);
+//             this->saved_rect_frame[3]->DrawSubRect(r.right - 1, vt, 0, 0, 1, vb - vt);
+//         }
+//     }
 
-        if (r.Height() > 2) {
-            this->saved_rect_frame[2]->DrawSubRect(r.left, r.top + 1, 0, 0, 1, r.Height() - 2);
-            this->saved_rect_frame[3]->DrawSubRect(r.right - 1, r.top + 1, 0, 0, 1, r.Height() - 2);
-        }
-#endif
-    }
+//     UnlockPrimarySurface();
 
-    UnlockPrimarySurface();
-
-#ifdef A2CLIENT_PATCH
-    if (r.Width() > 0 && r.Height() > 0) {
-        QueueOrPresentMouseRect(CRect(r.left, r.top, r.right, r.top + 1));
-        if (r.Height() > 1) {
-            QueueOrPresentMouseRect(CRect(r.left, r.bottom - 1, r.right, r.bottom));
-        }
-        if (r.Height() > 2) {
-            QueueOrPresentMouseRect(CRect(r.left, r.top + 1, r.left + 1, r.bottom - 1));
-            if (r.Width() > 1) {
-                QueueOrPresentMouseRect(CRect(r.right - 1, r.top + 1, r.right, r.bottom - 1));
-            }
-        }
-    }
-#endif
-}
+//     if (r.Width() > 0 && r.Height() > 0) {
+//         QueueOrPresentMouseRect(CRect(r.left, r.top, r.right, r.top + 1));
+//         if (r.Height() > 1) {
+//             QueueOrPresentMouseRect(CRect(r.left, r.bottom - 1, r.right, r.bottom));
+//         }
+//         if (r.Height() > 2) {
+//             QueueOrPresentMouseRect(CRect(r.left, r.top + 1, r.left + 1, r.bottom - 1));
+//             if (r.Width() > 1) {
+//                 QueueOrPresentMouseRect(CRect(r.right - 1, r.top + 1, r.right, r.bottom - 1));
+//             }
+//         }
+//     }
+// }
 
 // 4271e6 (client: 429114)
 void CMousePointer::Update() {
-    if (g_IsServer || GetBackSurfaceLockCount()) {
+    if (g_IsServer) {
         return;
     }
 
@@ -698,11 +540,7 @@ void CMousePointer::Update() {
 
     if (GetAsyncKeyState(VK_RBUTTON) > -1 && wnd->has_focus != 0) {
         POINT pt;
-#ifdef A2CLIENT_PATCH
         GetLogicalCursorPos(&pt);
-#else
-        GetCursorPos(&pt);
-#endif
 
         if ((pt.x != this->x  || pt.y != this->y) && this->cursor_sprite ) {
             this->Repaint(pt);
@@ -724,11 +562,9 @@ void CMousePointer::Update() {
             this->frame = 0;
         }
 
-#ifdef A2CLIENT_PATCH
-        ScopedMousePresentBatch present_batch;
-#endif
-        this->Unpaint();
-        this->Paint();
+        // ScopedMousePresentBatch present_batch;
+        // this->Unpaint();
+        // this->Paint();
     }
 
     int32_t prev_time = this->mouse_hint_time;
@@ -736,9 +572,9 @@ void CMousePointer::Update() {
     this->mouse_hint_time += ts - this->mouse_hint_ts;
     this->mouse_hint_ts = ts;
 
-    if (this->mouse_hint_time >= 500 && this->mouse_hint_time < 25500 && 
+    if (this->mouse_hint_time >= 500 && this->mouse_hint_time < 25500 &&
         prev_time < 500 &&
-        this->select_frame_state == 0 && 
+        this->select_frame_state == 0 &&
         this->hint_enable != 0 &&
         wnd && wnd->vis_root && wnd->has_focus != 0) {
         CVisualObject* vobj = wnd->vis_root->GetChildAt(CPoint(this->x, this->y));
@@ -752,10 +588,10 @@ void CMousePointer::Update() {
         }
     }
 
-    if (this->mouse_hint_time > 25499 && this->hint_state != 0 && 
+    if (this->mouse_hint_time > 25499 && this->hint_state != 0 &&
         wnd && wnd->has_focus != 0) {
         this->hint_state = 0;
-        this->RepaintHint();
+        // this->RepaintHint();
     }
 
     if (wnd->music_update_proc) {
@@ -765,9 +601,8 @@ void CMousePointer::Update() {
 
 // 42819d (client: 42a0cb)
 void CMousePointer::UpdateHint() {
-#ifdef A2CLIENT_PATCH
-    ScopedMousePresentBatch present_batch;
-#endif
+    // ScopedMousePresentBatch present_batch;
+
     this->hint_rect.SetRect(this->x, this->y - 5 - this->hint_lines * 14, this->x + 11 + this->hint_max_width, this->y);
 
     if (this->hint_rect.right > g_ScreenSize.right) {
@@ -778,16 +613,14 @@ void CMousePointer::UpdateHint() {
         this->hint_rect.OffsetRect(0, g_ScreenSize.top - this->hint_rect.top);
     }
 
-    this->Unpaint();
-    LockPrimarySurface();
-    CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top, this->hint_rect.Width(), this->hint_rect.Height(), this->hint_image->GetWidth(0), this->hint_image->GetHeight(0), (uint8_t*)this->hint_image->GetData());
-    this->PaintHint();
-    UnlockPrimarySurface();
-#ifdef A2CLIENT_PATCH
-    QueueOrPresentMouseRect(CRect(this->hint_rect.left, this->hint_rect.top, this->hint_rect.right + 1, this->hint_rect.bottom + 1));
-#endif
+    // this->Unpaint();
+    // LockPrimarySurface();
+    // CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top, this->hint_rect.Width(), this->hint_rect.Height(), this->hint_image->GetWidth(0), this->hint_image->GetHeight(0), (uint8_t*)this->hint_image->GetData());
+    // this->PaintHint();
+    // UnlockPrimarySurface();
+    // QueueOrPresentMouseRect(CRect(this->hint_rect.left, this->hint_rect.top, this->hint_rect.right + 1, this->hint_rect.bottom + 1));
 
-    this->Paint();
+    // this->Paint();
 }
 
 

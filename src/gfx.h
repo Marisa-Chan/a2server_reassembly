@@ -196,9 +196,10 @@ uint32_t LockBackSurface(); // 45426e (client: 457eae)
 uint32_t UnlockBackSurface(); // 4542ca (client: 457f0a)
 uint32_t LockTerrainSurface(); // 4543ca (client: 45800a)
 uint32_t UnlockTerrainSurface(); // 45444f (client: 45808f)
-uint32_t LockPrimarySurface(); // 45431c (client: 457f5c)
-uint32_t UnlockPrimarySurface(); // 454378 (client: 457fb8)
-#ifdef A2CLIENT_PATCH
+//uint32_t LockPrimarySurface(); // 45431c (client: 457f5c)
+//uint32_t UnlockPrimarySurface(); // 454378 (client: 457fb8)
+
+
 extern CRect g_DisplaySize;
 void PresentPrimarySurfaceRect(const CRect& rect);
 CPoint PhysicalToLogicalPoint(POINT pt);
@@ -207,7 +208,7 @@ CRect LogicalToPhysicalRect(const CRect& rect);
 CRect PhysicalToLogicalRect(const CRect& rect);
 BOOL GetLogicalCursorPos(LPPOINT lpPoint);
 BOOL SetLogicalCursorPos(int32_t x, int32_t y);
-#endif
+
 
 uint32_t GetBackSurfaceLockCount(); // 4538e1 (client: 457521)
 

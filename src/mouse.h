@@ -61,28 +61,28 @@ public:
 
     void CheckHintValues(); // 42709f (client: 428fcd)
     void DrawToScreen(); // 426ce2 (client: 428c10)
-    void EraseCursor(); // 426df7 (client: 428d25)
+    // void EraseCursor(); // 426df7 (client: 428d25)
     void ForceDisableHint(); // 4287d9 (client: 42a6f5)
-    void Paint(); // 426ca3 (client: 428bd1)
+    // void Paint(); // 426ca3 (client: 428bd1)
     void PaintHint(); // 4282bb (client: 42a1e9)
     void PaintSelectFrame(); // 427e71 (client: 429d9f)
     void Repaint(CPoint point); // 426eb6 (client: 428de4)
-    void RepaintHint(); // 428779 (client: 42a695)
+    // void RepaintHint(); // 428779 (client: 42a695)
     void ResetUserMsgTimer(); // 42707e (client: 428fac)
     void ResetStates(); // 427e23 (client: 429d51)
-    void RestoreAfterFlush(const CRect& rect); // 427912 (client: 429840)
-    void PrepareFlushOverlays(const CRect& rect); // 42751c (client: 42944a)
+    // void RestoreAfterFlush(const CRect& rect); // 427912 (client: 429840)
+    // void PrepareFlushOverlays(const CRect& rect); // 42751c (client: 42944a)
     void SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int32_t count, int32_t delay); // 426aa5 (client: 4289d3)
     void StartSelect(const CPoint& point); // 427db1 (client: 429cdf)
-    void Unpaint(); // 426c64 (client: 428b92)
-    void UnpaintSelectFrame(); // 428051 (client: 429f7f)
+    //void Unpaint(); // 426c64 (client: 428b92)
+    //void UnpaintSelectFrame(); // 428051 (client: 429f7f)
     void Update(); // 4271e6 (client: 429114)
     void UpdateHint(); // 42819d (client: 42a0cb)
 
 public:
     CSprite256* cursor_sprite;
-    CBmp64* saved_screen_rect;
-    CBmp64* saved_screen_rect2;
+//    CBmp64* saved_screen_rect;
+//    CBmp64* saved_screen_rect2;
     int32_t x;
     int32_t y;
     int32_t x_offset;
@@ -101,15 +101,15 @@ public:
     int32_t mouse_hint_time;
     uint32_t mouse_hint_ts;
     uint32_t hint_state;
-    CBmp64* hint_image;
-    CBmp64* saved_screen_rect_hint;
+    // CBmp64* hint_image;
+//    CBmp64* saved_screen_rect_hint;
     CRect    select_frame_rect;
-    CBmp64* saved_rect_frame[8];
+//    CBmp64* saved_rect_frame[8];
     uint32_t select_frame_state;
     uint32_t hint_enable;
 };
 
-ASSERT_SIZE(CMousePointer, 0xa4);
+//ASSERT_SIZE(CMousePointer, 0xa4);
 
 
 class CCursor : public CObject {

@@ -218,7 +218,7 @@ public:
     void Clear() {
         this->_w = 0;
         this->_h = 0;
-        std::vector<this->T>::clear();
+        std::vector<T>::clear();
     }
 
     bool IsNotNull() const {
@@ -231,6 +231,12 @@ public:
 
     bool IsOk() const {
         return this->_w > 0 && this->_h > 0 && (this->size() == this->_w * _h);
+    }
+
+    inline void Fill(const T& val) {
+        for (T& v : *this) {
+            v = val;
+        }
     }
 
 protected:
