@@ -4343,7 +4343,15 @@ void World::AiMoveBrain(Group* group, uint16_t yx) {
 
             this->DoMoveStep(unit, unit->ai_state->command_to);
 
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+            // Ignore the unit's own blocker on yx: while rotating toward an adjacent
+            // destination cell, AdvanceLocalPath has already reserved yx with this
+            // unit's blocker, which otherwise makes IsCellPassableDynamic return 0
+            // and triggers DoGuardScan, aborting the move to resume fighting.
+            if (!this->map_stuff->IsCellPassableDynamicIgnoringSelf(unit, yx) && unit->ai_state->command_to == yx) {
+#else
             if (!this->map_stuff->IsCellPassableDynamic(unit, yx) && unit->ai_state->command_to == yx) {
+#endif
                 uint8_t distance = this->map_stuff->ChebyshevDistance(yx, unit->position->CompatGetYX());
                 if (distance < 2) {
                     this->DoGuardScan(unit);

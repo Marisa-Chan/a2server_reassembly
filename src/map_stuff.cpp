@@ -2879,6 +2879,33 @@ int32_t TerrainMap::IsCellPassableDynamic(Unit* unit, uint16_t yx) {
     return 1;
 }
 
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+int32_t TerrainMap::IsCellPassableDynamicIgnoringSelf(Unit* unit, uint16_t yx) {
+    int8_t size = unit->GetTokenSize();
+    bool is_flying = (unit->GetMovementType() & 0xff) == 3;
+    for (int32_t i = 0; i < size; i++) {
+        for (int32_t j = 0; j < size; j++) {
+            PosYX cell(yx + PosYX(i, j).val);
+            if (!this->DynamicObstacleAt(cell).TestBits(unit->eye->path_mask)) {
+                continue;
+            }
+            if (this->ObstacleAt(cell).TestBits(unit->eye->path_mask)) {
+                return 0;
+            }
+            CellState cs;
+            if (!this->cell_states.Lookup(cell.val, cs)) {
+                return 0;
+            }
+            Unit* blocker = is_flying ? cs.dynamic_blocker : cs.static_blocker;
+            if (blocker != unit) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+#endif
+
 // classifies direction/octant (0-7, shifted << 5) from unit's position toward yx.
 // If yx is exactly at the unit's current position, keeps the unit's current eye angle instead.
 // 58a158 (client: 559608) - Classifies direction/octant from unit's position toward yx.
