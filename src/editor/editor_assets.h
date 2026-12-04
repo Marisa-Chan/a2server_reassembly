@@ -208,11 +208,13 @@ ASSERT_OFFSET(StructureInfo, base_path, 0x9C);
 ASSERT_OFFSET(StructureInfo, loaded, 0xA0);
 
 // Global text & item name tables
-extern CArray<char*> g_TextLines;       // editor: 49f1a8
-extern CMapWordToPtr g_ItemNameMap;     // editor: 49f180
-extern EditorTextFile g_MainText;       // editor: 49f260
-extern EditorTextFile g_HeroPictureText;// editor: 49f250
-extern EditorTextFile g_ItemNameText;   // editor: 49f1e0
+extern CArray<char*> g_TextLines;          // editor: 49f1a8
+extern CMapWordToPtr g_ItemNameMap;        // editor: 49f180 (server/internal names from itemserv.txt)
+extern CMapWordToPtr g_ItemDisplayNameMap; // in-game display names from itemname.txt
+extern EditorTextFile g_MainText;          // editor: 49f260
+extern EditorTextFile g_HeroPictureText;   // editor: 49f250
+extern EditorTextFile g_ItemNameText;      // editor: 49f1e0
+extern EditorTextFile g_ItemDisplayNameText;
 
 // Global time-of-day / lighting state
 extern int32_t g_ShowTimeOfDay;  // editor: 4a4a20
@@ -248,6 +250,7 @@ extern char g_StatusTextBuf[256]; // editor: 49e058
 
 // Asset loader & palette functions (editor0)
 void LoadItemNames();                     // editor: 40e880
+CString FormatEditorItemName(uint16_t item_id);
 size_t CopyStatusText(size_t max_len, char* dst); // editor: 40ec30
 void UpdateTimeOfDay(int32_t minutes);    // editor: 40ec80
 

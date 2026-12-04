@@ -326,6 +326,16 @@ BOOL CMapEditorApp::InitInstance() {
     load_text_with_locale_fallback(g_MainText, "locale\\en\\main.txt", "main\\text\\main.txt");
     load_text_with_locale_fallback(g_HeroPictureText, "locale\\en\\heropicture.txt", "main\\text\\heropicture.txt");
     load_text_with_locale_fallback(g_ItemNameText, "locale\\en\\itemserv.txt", "main\\text\\itemserv.txt");
+    {
+        ResArchiveFile probe;
+        if (probe.Open("locale\\en\\itemname.txt", 0, nullptr)) {
+            probe.Close();
+            g_ItemDisplayNameText.Load("locale\\en\\itemname.txt");
+        } else if (probe.Open("main\\text\\itemname.txt", 0, nullptr)) {
+            probe.Close();
+            g_ItemDisplayNameText.Load("main\\text\\itemname.txt");
+        }
+    }
     LoadItemNames();
 
                     HINSTANCE hinst = AfxGetInstanceHandle();
@@ -497,6 +507,7 @@ int CMapEditorApp::ExitInstance() {
     g_MainText.Free();
     g_HeroPictureText.Free();
     g_ItemNameText.Free();
+    g_ItemDisplayNameText.Free();
 
     return CWinApp::ExitInstance();
 }

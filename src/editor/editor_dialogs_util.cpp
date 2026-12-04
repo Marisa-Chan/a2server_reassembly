@@ -439,7 +439,8 @@ BOOL CTavernQuestsDlg::OnInitDialog() {
         const char* name = static_cast<const char*>(val);
         CString s(name);
         if (s.Find("Quest") != -1) {
-            int lb_idx = this->m_lstItems.AddString(name);
+            CString display_name = FormatEditorItemName(static_cast<uint16_t>(item_id));
+            int lb_idx = this->m_lstItems.AddString(display_name);
             this->m_lstItems.SetItemData(lb_idx, item_id);
             if (static_cast<uint32_t>(g_DefaultInn.field_08) == item_id) {
                 this->m_lstItems.SetCurSel(lb_idx);

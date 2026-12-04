@@ -8,11 +8,13 @@
 #include "resource.h"
 
 // Global text & item name tables
-CArray<char*> g_TextLines;        // editor: 49f1a8
-CMapWordToPtr g_ItemNameMap;      // editor: 49f180
-EditorTextFile g_MainText;        // editor: 49f260
-EditorTextFile g_HeroPictureText; // editor: 49f250
-EditorTextFile g_ItemNameText;    // editor: 49f1e0
+CArray<char*> g_TextLines;          // editor: 49f1a8
+CMapWordToPtr g_ItemNameMap;        // editor: 49f180
+CMapWordToPtr g_ItemDisplayNameMap;
+EditorTextFile g_MainText;          // editor: 49f260
+EditorTextFile g_HeroPictureText;   // editor: 49f250
+EditorTextFile g_ItemNameText;      // editor: 49f1e0
+EditorTextFile g_ItemDisplayNameText;
 
 // Global time-of-day / lighting state
 int32_t g_ShowTimeOfDay = 0;  // editor: 4a4a20
@@ -67,23 +69,35 @@ void EditorTextFile::Load(const char* filename) {
     ResArchiveFile file;
     file.Open(filename, 0, nullptr);
     uint32_t sz = static_cast<uint32_t>(file.GetLength());
-    this->data = static_cast<char*>(malloc(sz));
+    this->data = static_cast<char*>(malloc(sz + 1));
     file.Read(this->data, sz);
+    this->data[sz] = '\0';
     file.Close();
 
     char* p = this->data;
+    char* end = this->data + sz;
     this->count = 0;
     this->base_idx = static_cast<int32_t>(g_TextLines.GetSize());
 
-    do {
+    while (p < end) {
         g_TextLines.Add(p);
-        while (*p != '\r') {
+        while (p < end && *p != '\r' && *p != '\n') {
             p++;
         }
-        *p = '\0';
-        p += 2;
+        if (p < end) {
+            if (*p == '\r') {
+                *p = '\0';
+                p++;
+                if (p < end && *p == '\n') {
+                    p++;
+                }
+            } else {
+                *p = '\0';
+                p++;
+            }
+        }
         this->count++;
-    } while (p < this->data + sz);
+    }
 }
 
 // editor: 40ebc0
@@ -111,8 +125,82 @@ void LoadItemNames() {
     for (uint32_t i = 0; i < count; i++) {
         char* text = g_TextLines[g_ItemNameText.base_idx + static_cast<int32_t>(i)];
         g_ItemNameMap[ids[i]] = text;
+        if (static_cast<int32_t>(i) < g_ItemDisplayNameText.count) {
+            char* display_text = g_TextLines[g_ItemDisplayNameText.base_idx + static_cast<int32_t>(i)];
+            g_ItemDisplayNameMap[ids[i]] = display_text;
+        }
     }
     free(ids);
+}
+
+CString FormatEditorItemName(uint16_t item_id) {
+    void* serv_val = nullptr;
+    if (!g_ItemNameMap.Lookup(item_id, serv_val) || serv_val == nullptr) {
+        return CString();
+    }
+    const char* serv_name = static_cast<const char*>(serv_val);
+
+    void* game_val = nullptr;
+    if (!g_ItemDisplayNameMap.Lookup(item_id, game_val) || game_val == nullptr) {
+        return CString(serv_name);
+    }
+    const char* game_name = static_cast<const char*>(game_val);
+    if (game_name[0] == '\0' || strcmp(game_name, serv_name) == 0) {
+        return CString(serv_name);
+    }
+
+    static const char* kRarities[] = {
+        "Very Rare", "Rare", "Uncommon", "Common", "Elven", "Good", "Bad"
+    };
+    const char* rarity = nullptr;
+    const char* rest = serv_name;
+    for (const char* r : kRarities) {
+        size_t len = strlen(r);
+        if (strncmp(serv_name, r, len) == 0 && serv_name[len] == ' ') {
+            rarity = r;
+            rest = serv_name + len + 1;
+            break;
+        }
+    }
+
+    // Standard items where the in-game name simply drops the rarity prefix
+    // (e.g. "Rare Adamantium Long Sword" -> "Adamantium Long Sword"): keep
+    // the rarity prefix so different rarities remain distinguishable.
+    if (strcmp(game_name, rest) == 0) {
+        return CString(serv_name);
+    }
+
+    // Check whether multiple item IDs share the same in-game display name
+    // (e.g. "Mage's Hat" across rarities, or "Part of Crown" quest variants).
+    int32_t dup_count = 0;
+    POSITION pos = g_ItemDisplayNameMap.GetStartPosition();
+    while (pos != nullptr) {
+        WORD k = 0;
+        void* v = nullptr;
+        g_ItemDisplayNameMap.GetNextAssoc(pos, k, v);
+        if (v != nullptr && strcmp(static_cast<const char*>(v), game_name) == 0) {
+            dup_count++;
+            if (dup_count > 1) {
+                break;
+            }
+        }
+    }
+
+    if (dup_count > 1) {
+        if (rarity != nullptr) {
+            CString label(rarity);
+            label += ' ';
+            label += game_name;
+            return label;
+        }
+        CString label(game_name);
+        label += " (";
+        label += serv_name;
+        label += ')';
+        return label;
+    }
+
+    return CString(game_name);
 }
 
 // editor: 40ec30

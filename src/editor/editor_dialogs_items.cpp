@@ -709,6 +709,7 @@ BOOL CSackPropsDlg::OnInitDialog() {
 
         const char* raw_name = static_cast<const char*>(val);
         CString name(raw_name);
+        CString display_name = FormatEditorItemName(static_cast<uint16_t>(item_id));
         HTREEITEM inserted = nullptr;
         bool not_placed = true;
 
@@ -723,12 +724,12 @@ BOOL CSackPropsDlg::OnInitDialog() {
                         break;
                     }
                     if (name.Find(materials[m], pos + categories[c].GetLength()) != -1) {
-                        inserted = this->tree_items.InsertItem(raw_name, mat_nodes[c][m], TVI_LAST);
+                        inserted = this->tree_items.InsertItem(display_name, mat_nodes[c][m], TVI_LAST);
                         not_placed = false;
                     }
                 }
                 if (not_placed) {
-                    inserted = this->tree_items.InsertItem(raw_name, cat_nodes[c], TVI_LAST);
+                    inserted = this->tree_items.InsertItem(display_name, cat_nodes[c], TVI_LAST);
                     not_placed = false;
                 }
             }
@@ -740,12 +741,12 @@ BOOL CSackPropsDlg::OnInitDialog() {
                     break;
                 }
                 if (name.Find(materials[m]) != -1) {
-                    inserted = this->tree_items.InsertItem(raw_name, mat_nodes[11][m], TVI_LAST);
+                    inserted = this->tree_items.InsertItem(display_name, mat_nodes[11][m], TVI_LAST);
                     not_placed = false;
                 }
             }
             if (not_placed) {
-                inserted = this->tree_items.InsertItem(raw_name, cat_nodes[11], TVI_LAST);
+                inserted = this->tree_items.InsertItem(display_name, cat_nodes[11], TVI_LAST);
             }
         }
 
@@ -765,15 +766,13 @@ BOOL CSackPropsDlg::OnInitDialog() {
     }
 
     for (int32_t i = 0; i < this->sack_ptr->item_ids.GetSize(); i++) {
-        void* val = nullptr;
-        g_ItemNameMap.Lookup(static_cast<WORD>(this->sack_ptr->item_ids[i]), val);
-        const char* raw_name = static_cast<const char*>(val);
+        CString display_name = FormatEditorItemName(static_cast<uint16_t>(this->sack_ptr->item_ids[i]));
         CString label;
         if (this->sack_ptr->effect_indices[i] == 0) {
-            label = raw_name;
+            label = display_name;
         } else {
             label = "Magic ";
-            label += raw_name;
+            label += display_name;
         }
         this->list_items.AddString(label);
     }
