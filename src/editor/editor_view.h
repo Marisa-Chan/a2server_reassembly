@@ -1,0 +1,116 @@
+#pragma once
+
+#include <afxwin.h>
+#include <afxtempl.h>
+#include <ddraw.h>
+#include <cstdint>
+
+#include "editor/editor_doc.h"
+#include "editor/editor_objects.h"
+
+// Main MDI map canvas view (CRuntimeClass 46a188, vtable 46a688)
+class CMapEditorView : public CView {
+    DECLARE_DYNCREATE(CMapEditorView)
+public:
+    CMapEditorView(); // 419fa0
+    virtual ~CMapEditorView(); // 41a180
+
+    CMapEditorDoc* GetDocument() const {
+        return reinterpret_cast<CMapEditorDoc*>(this->m_pDocument);
+    }
+
+    virtual BOOL Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName, DWORD dwStyle,
+                        const RECT& rect, CWnd* pParentWnd, UINT nID,
+                        CCreateContext* pContext = nullptr) override; // 41bf70
+    virtual void OnDraw(CDC* pDC) override; // 41bb00
+    virtual void OnInitialUpdate() override; // 41c460
+    virtual void OnActivateView(BOOL bActivate, CView* pActivateView, CView* pDeactiveView) override; // 41fc80
+    virtual void OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint) override; // 41ff10
+
+    void ComputeTileHeights(); // 41a2e0
+    void DrawTerrain(); // 41a470
+    void RegisterEntitiesOnGrid(); // 41ae30
+    void DrawEntities(); // 41af50
+
+    int32_t HitTestTileY(int32_t px, int32_t py); // 41c480
+    void SerializeSelection(CArchive& ar, int32_t is_cut); // 420190
+
+protected:
+    afx_msg void OnUpdateEditCutCopy(CCmdUI* pCmdUI); // 41ff40 (e122, e123)
+    afx_msg void OnUpdateEditPaste(CCmdUI* pCmdUI); // 41ff70 (e125)
+    afx_msg void OnEditCut(); // 41ff90 (e122)
+    afx_msg void OnEditCopy(); // 420080 (e123)
+    afx_msg void OnEditPaste(); // 420170 (e125)
+    afx_msg void OnSize(UINT nType, int cx, int cy); // 41bc50
+    afx_msg void OnMapProps(); // 41c100 (8010, 800d)
+    afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar); // 41c220
+    afx_msg void OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar); // 41c340
+    afx_msg void OnMouseMove(UINT nFlags, CPoint point); // 41c580
+    afx_msg void OnRButtonDown(UINT nFlags, CPoint point); // 41cf00
+    afx_msg void OnLButtonDblClk(UINT nFlags, CPoint point); // 41d090
+    afx_msg void OnRButtonUp(UINT nFlags, CPoint point); // 41d0a0
+    afx_msg void OnLButtonDown(UINT nFlags, CPoint point); // 41e090
+    afx_msg void OnLButtonUp(UINT nFlags, CPoint point); // 41e450
+    afx_msg void OnToggleGrid(); // 41f9a0 (801b, 801d)
+    afx_msg void OnEditUndo(); // 41fa50 (e12b, 8055)
+    afx_msg void OnToggleRandomTiles(); // 41fbe0 (8023, 8022)
+    afx_msg void OnToggleObjectBar(); // 41fdb0 (8029)
+    afx_msg void OnToggleStructBar(); // 41fe00 (8045)
+    afx_msg void OnRandomizeAllTiles(); // 41fe70 (802b)
+    afx_msg void OnLowerAllHeights(); // 4205b0 (8034, 8036)
+    afx_msg void OnRaiseAllHeights(); // 420670 (8033, 8035)
+    afx_msg void OnToggleSmoothBrush(); // 420730 (8037)
+    afx_msg void OnToggleMiniMap(); // 420790 (802c)
+    afx_msg void OnMiniMapZoom1x(); // 420930 (803d)
+    afx_msg void OnMiniMapZoomHalf(); // 4209d0 (8040)
+    afx_msg void OnMiniMapZoom2x(); // 420a70 (803f)
+    afx_msg void OnEditPlayers(); // 420b10 (8042)
+    afx_msg void OnToggleFlattenStruct(); // 420db0 (8047)
+    afx_msg void OnRandomizeHeights(); // 420e10 (8051)
+    afx_msg void OnToggleUnitBar(); // 420f40 (804f)
+    afx_msg void OnMapInfo(); // 420fc0 (8057)
+    afx_msg void OnToolSelectRect(); // 4213b0 (8032, 802e)
+    afx_msg void OnTogglePasteTiles(); // 4213e0 (805b)
+    afx_msg void OnTogglePasteHeights(); // 421440 (805c)
+    afx_msg void OnTogglePasteObjects(); // 4214a0 (805d)
+    afx_msg void OnTogglePasteEmpty(); // 421500 (805e)
+    afx_msg void OnToggleIdLabels(); // 421560 (8060)
+    afx_msg void OnFindById(); // 4215e0 (8062)
+    afx_msg void OnToggleOccupancy(); // 421750 (8063)
+    afx_msg void OnEditGlobalMusic(); // 4217d0 (8066)
+    afx_msg void OnDeleteEntity(); // 421890 (806b)
+
+    DECLARE_MESSAGE_MAP()
+
+public:
+    IDirectDrawSurface* back_surface;      // +0x40
+    IDirectDrawSurface* primary_surface;   // +0x44
+    IDirectDraw* ddraw;                    // +0x48
+    IDirectDrawClipper* clipper;           // +0x4C
+    UINT clipboard_fmt;                    // +0x50
+    int32_t scroll_x;                      // +0x54
+    int32_t scroll_y;                      // +0x58
+    int32_t view_tiles_y;                  // +0x5C
+    int32_t view_tiles_x;                  // +0x60
+    int32_t brush_radius;                  // +0x64
+    int32_t show_grid;                     // +0x68
+    int32_t show_selection;                // +0x6C
+    int32_t sel_x1;                        // +0x70
+    int32_t sel_y1;                        // +0x74
+    int32_t sel_x2;                        // +0x78
+    int32_t sel_y2;                        // +0x7C
+    int32_t* screen_y_grid;                // +0x80
+    int32_t* tile_min_y;                   // +0x84
+    int32_t* tile_max_y;                   // +0x88
+    int32_t* tile_heights;                 // +0x8C
+    int32_t screen_y_bytes;                // +0x90
+    int32_t grid_bytes;                    // +0x94
+    CGameObject** grid_units;              // +0x98
+    CGameObject** grid_layer3;             // +0x9C
+    CGameObject** grid_structures;         // +0xA0
+    CGameObject** grid_backpacks;          // +0xA4
+    CGameObject** grid_corpses;            // +0xA8
+    CArray<RECT> hit_rects;                // +0xAC
+    CWordArray hit_ids;                    // +0xC0
+    int32_t hit_count;                     // +0xD4
+};
