@@ -16,6 +16,7 @@
 #include "player.h"
 #include "players_list.h"
 #include "quest.h"
+#include "quest_glue.h"
 #include "quest_map.h"
 #include "server.h"
 #include "shop_assortment.h"
@@ -582,6 +583,58 @@ void Inn::InnCreateQuests(Player* player) {
     //  Escort (vtable: 60F950)
     // =====================================================================
     {
+#ifdef A2TANGAR_HAT
+        struct EscortCandidate {
+            Unit* unit;
+            std::vector<int32_t> dest_inns;
+        };
+        std::vector<EscortCandidate> candidates;
+
+        if (g_QuestMap.glues_map.GetCount() >= 2) {
+            POSITION upos = this->pOwner ? this->pOwner->unit_list->unit_list.GetHeadPosition() : nullptr;
+            while (upos) {
+                Unit* u = this->pOwner->unit_list->unit_list.GetNext(upos);
+                if (!u->quest_escort_mark || u->decay != Unit::DECAY_ALIVE) {
+                    continue;
+                }
+                if (g_QuestMap.OnEvent(Quest::EVENT_QUERY_UNIT_ACTIVE, u->building_id, 0)) {
+                    continue;
+                }
+
+                std::vector<int32_t> dest_inns;
+                POSITION gpos = g_QuestMap.glues_map.GetStartPosition();
+                while (gpos) {
+                    uint32_t inn_id = 0;
+                    QuestInnGlue* glue = nullptr;
+                    g_QuestMap.glues_map.GetNextAssoc(gpos, inn_id, glue);
+                    if (inn_id == static_cast<uint32_t>(this->building_id) || glue == nullptr || glue->position == nullptr) {
+                        continue;
+                    }
+                    if (u->position->Distance(glue->position) <= 10) {
+                        continue;
+                    }
+                    dest_inns.push_back(static_cast<int32_t>(inn_id));
+                }
+
+                if (!dest_inns.empty()) {
+                    candidates.push_back({u, std::move(dest_inns)});
+                }
+            }
+        }
+        if (candidates.size() > 0) {
+            int pick = Random0N(candidates.size() - 1);
+            EscortCandidate& chosen = candidates[pick];
+            Unit* unit = chosen.unit;
+            int32_t escort_dest = chosen.dest_inns[Random0N(chosen.dest_inns.size() - 1)];
+
+            int32_t reward = static_cast<int32_t>(player->main_unit->experience) / 33;
+
+            Quest* q = MakeActiveQuest(this, new QuestEscort());
+            int32_t kind = q->Kind();
+            QuestId quest_id = QuestId::Make(this->building_id, player->player_id, kind);
+            RegisterQuest(this, q, quest_id, player->player_id, this->building_id, unit->building_id, escort_dest, 0, reward);
+        }
+#else
         std::vector<Unit*> candidates;
 
         int escort_dest = g_QuestMap.PickRandomOtherInn(this->building_id);
@@ -610,6 +663,7 @@ void Inn::InnCreateQuests(Player* player) {
             QuestId quest_id = QuestId::Make(this->building_id, player->player_id, kind);
             RegisterQuest(this, q, quest_id, player->player_id, this->building_id, unit->building_id, escort_dest, 0, reward);
         }
+#endif
     }
 
     // =====================================================================
