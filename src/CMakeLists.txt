@@ -283,6 +283,7 @@ set(A2_EDITOR_SOURCES
   resource.cpp
   editor/editor_util.cpp
   editor/editor_gfx.cpp
+  editor/editor_assets.cpp
   editor/editor_app.cpp
   editor/res/rom2me.rc
 )
@@ -294,7 +295,6 @@ set_property(TARGET rea2me PROPERTY
 target_compile_definitions(rea2me PRIVATE ${A2_COMPILE_DEFS})
 target_include_directories(rea2me PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/editor"
-  "${CMAKE_CURRENT_SOURCE_DIR}/editor/res"
   "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 target_link_libraries(rea2me PRIVATE
