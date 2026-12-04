@@ -74,6 +74,7 @@ BEGIN_MESSAGE_MAP(CMapEditorView, CView)
     ON_COMMAND(0x806B, &CMapEditorView::OnDeleteEntity)
 #ifdef A2EDITOR_PATCH
     ON_WM_MOUSEWHEEL()
+    ON_WM_KEYDOWN()
 #endif
 END_MESSAGE_MAP()
 
@@ -852,6 +853,60 @@ BOOL CMapEditorView::OnMouseWheel(UINT nFlags, short zDelta, CPoint pt) {
         }
     }
     return TRUE;
+}
+
+void CMapEditorView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags) {
+    if (nChar == 'R' &&
+        (::GetKeyState(VK_CONTROL) & 0x8000) == 0 &&
+        (::GetKeyState(VK_SHIFT) & 0x8000) == 0 &&
+        (::GetKeyState(VK_MENU) & 0x8000) == 0) {
+        CMapEditorDoc* doc = this->GetDocument();
+        MapData* map = (doc != nullptr) ? doc->map_data : nullptr;
+        if (map != nullptr) {
+            CPoint pt;
+            ::GetCursorPos(&pt);
+            this->ScreenToClient(&pt);
+            CRect client_rc;
+            this->GetClientRect(&client_rc);
+            if (client_rc.PtInRect(pt)) {
+                CGameObject* target = nullptr;
+                int32_t tx = (pt.x / 32) + this->scroll_x;
+                int32_t ty = this->HitTestTileY(pt.x, pt.y) + this->scroll_y;
+                uint32_t key = map->FindObjectAtTile(tx, ty);
+                if (key != 0) {
+                    CGameObject* obj = LookupObjectByKey(map, key);
+                    if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
+                        target = obj;
+                    }
+                }
+                if (target == nullptr) {
+                    for (int32_t i = this->hit_count - 1; i >= 0; --i) {
+                        if (::PtInRect(&this->hit_rects[i], pt)) {
+                            CGameObject* obj = LookupObjectByKey(map, this->hit_ids[i]);
+                            if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
+                                target = obj;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (target != nullptr) {
+                    SaveUndoSnapshot(doc);
+                    int32_t step = 1;
+                    if (target->type_id >= 0 && target->type_id < g_UnitInfos.GetSize() &&
+                        g_UnitInfos[target->type_id] != nullptr &&
+                        g_UnitInfos[target->type_id]->idle_phases != 0) {
+                        step = 2;
+                    }
+                    target->angle = (target->angle + step) & 15;
+                    doc->SetModifiedFlag(TRUE);
+                    doc->UpdateAllViews(nullptr, 0, nullptr);
+                    return;
+                }
+            }
+        }
+    }
+    CView::OnKeyDown(nChar, nRepCnt, nFlags);
 }
 #endif
 

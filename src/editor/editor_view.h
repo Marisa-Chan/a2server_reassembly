@@ -84,6 +84,7 @@ protected:
     afx_msg void OnDeleteEntity(); // 421890 (806b)
 #ifdef A2EDITOR_PATCH
     afx_msg BOOL OnMouseWheel(UINT nFlags, short zDelta, CPoint pt);
+    afx_msg void OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags);
 #endif
 
     DECLARE_MESSAGE_MAP()
