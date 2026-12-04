@@ -7944,6 +7944,12 @@ void LoadVfxData() {
         buf[0] = 0;
 
         reg.GetSizedString("Files", tmp, "", buf, sizeof(buf));
+#ifdef A2CLIENT_PATCH
+        if (buf[0] == '\0') {
+            tmp.Format("File%d ", i);
+            reg.GetSizedString("Files", tmp, "", buf, sizeof(buf));
+        }
+#endif
         g_UnitGfxFiles.Add(new UnitGfxFile(buf));
     }
 
