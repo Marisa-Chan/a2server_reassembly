@@ -279,6 +279,9 @@ foreach(TARGET rea2s rea2c rea2sp rea2st rea2cp rea2ct)
 endforeach()
 
 set(A2_EDITOR_SOURCES
+  file.cpp
+  resource.cpp
+  editor/editor_util.cpp
   editor/editor_app.cpp
   editor/res/rom2me.rc
 )
