@@ -227,7 +227,6 @@ void FreeBrightnessLookup(); // 453cf9 (client: 457939)
 void SaveScreenshot(); // 453d33 (client: 457973)
 void UnloadUnitGfxFiles(); // 47c6cd (client: 480587)
 void FlushRect(int32_t l, int32_t t, int32_t r, int32_t b); // 454a1e (client: 45865e)
-extern IDirectDraw* g_ddraw; //659bec
 
 
 struct LightingParams {

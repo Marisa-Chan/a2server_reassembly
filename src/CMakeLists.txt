@@ -227,7 +227,7 @@ endforeach()
 set(A2_LINK_LIBS
     kernel32.lib
     shell32.lib
-    ddraw.lib
+    opengl32.lib
     user32.lib
     gdi32.lib
     comdlg32.lib
