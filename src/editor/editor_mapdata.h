@@ -92,9 +92,24 @@ ASSERT_OFFSET(EffectData, sub_items, 0x1A);
 
 // Script trigger entry (sizeof 0xB8 = 46 dwords)
 struct TriggerEntry {
-    uint32_t raw[46];
+    char name[128];        // +0x00
+    int32_t check1_a;      // +0x80
+    int32_t check1_b;      // +0x84
+    int32_t check2_a;      // +0x88
+    int32_t check2_b;      // +0x8C
+    int32_t check3_a;      // +0x90
+    int32_t check3_b;      // +0x94
+    int32_t inst_ids[4];   // +0x98..+0xA4
+    int32_t op1;           // +0xA8
+    int32_t op2;           // +0xAC
+    int32_t op3;           // +0xB0
+    int32_t run_once;      // +0xB4
 };
 ASSERT_SIZE(TriggerEntry, 0xB8);
+ASSERT_OFFSET(TriggerEntry, check1_a, 0x80);
+ASSERT_OFFSET(TriggerEntry, inst_ids, 0x98);
+ASSERT_OFFSET(TriggerEntry, op1, 0xA8);
+ASSERT_OFFSET(TriggerEntry, run_once, 0xB4);
 
 // Unit group entry (sizeof 0x10)
 struct GroupData {

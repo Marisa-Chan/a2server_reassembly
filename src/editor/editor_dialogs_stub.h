@@ -35,17 +35,3 @@ public:
     CList<LogicItem*, LogicItem*>* checks_ptr = nullptr;
     CArray<GroupData*, GroupData*>* groups_ptr = nullptr;
 };
-
-class CTriggersDlg : public CDialog {
-public:
-    explicit CTriggersDlg(CWnd* parent = nullptr);
-
-    CList<LogicItem*, LogicItem*>* instances_ptr = nullptr;
-    CList<LogicItem*, LogicItem*>* checks_ptr = nullptr;
-    CArray<TriggerEntry, TriggerEntry>* triggers_ptr = nullptr;
-    MapData* map_ptr = nullptr;
-    uint32_t tile_x = 0;
-    int32_t tile_y = 0;
-    uint32_t obj_id = 0;
-    int32_t group_id = 0;
-};
