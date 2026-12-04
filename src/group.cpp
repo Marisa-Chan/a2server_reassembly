@@ -78,13 +78,7 @@ void Group::Serialize(CArchive& ar) {
         for (uint32_t i = 0; i < tmp; i++) {
             Unit* unit;
             ar >> unit;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             this->AddUnit(unit);
-#else
-            // Retail (55ca3a): a plain CList append; unit->group is not written on load, so
-            // group members keep group == NULL after a save-load.
-            this->unit_list.AddTail(unit);
-#endif
         }
 
         ar >> this->group_id;

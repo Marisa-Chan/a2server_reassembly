@@ -5,11 +5,9 @@
 #include <cstring>
 
 #include "editor/editor_assets.h"
-#ifdef A2EDITOR_PATCH
 #include "editor/editor_crash.h"
 #include "editor/editor_embedded_data.h"
 #include "patch/build_version.h"
-#endif
 #include "editor/editor_doc.h"
 #include "editor/editor_frames.h"
 #include "editor/editor_gfx.h"
@@ -154,7 +152,6 @@ public:
     CAboutDlg() : CDialog(100) {}
 
 protected:
-#ifdef A2EDITOR_PATCH
     virtual BOOL OnInitDialog() override {
         CDialog::OnInitDialog();
         if (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
@@ -167,7 +164,6 @@ protected:
         }
         return TRUE;
     }
-#endif
     DECLARE_MESSAGE_MAP()
 };
 
@@ -178,7 +174,6 @@ END_MESSAGE_MAP()
 // CMapEditorApp (4180e0..4196a0)
 // =========================================================================
 
-#ifdef A2EDITOR_PATCH
 static void LoadLogicIni(const char* /*ini_upper*/, const char* ini_path,
                          EditorEmbeddedIni fallback, CArray<LogicItem*>& out_list) {
     EditorIniReader ini;
@@ -236,59 +231,6 @@ static void LoadLogicIni(const char* /*ini_upper*/, const char* ini_path,
         out_list.Add(item);
     }
 }
-#else
-static void LoadLogicIni(const char* ini_upper, const char* ini_path, CArray<LogicItem*>& out_list) {
-    int32_t total = static_cast<int32_t>(::GetPrivateProfileIntA("Global", "Total_Groups", 0, ini_upper));
-    char sec[256];
-    char key[256];
-    char val[256];
-
-    for (int32_t i = 0; i < total; ++i) {
-        LogicItem* item = new LogicItem();
-        std::sprintf(sec, "Group%d", i + 1);
-        item->type_id = static_cast<int32_t>(::GetPrivateProfileIntA(sec, "ID", 0, ini_path));
-        ::GetPrivateProfileStringA(sec, "Name", sec, item->name, 64, ini_path);
-
-        for (int32_t p = 0; p < 10; ++p) {
-            std::sprintf(key, "Par%d_name", p);
-            ::GetPrivateProfileStringA(sec, key, "<None>", item->param_names[p], 64, ini_path);
-            std::sprintf(key, "Par%d_value", p);
-
-            if (std::strcmp(item->param_names[p], "Const") == 0) {
-                item->values[p] = static_cast<int32_t>(::GetPrivateProfileIntA(sec, key, 0, ini_path));
-                item->param_types[p] = 7;
-            } else {
-                ::GetPrivateProfileStringA(sec, key, "<none>", val, 255, ini_path);
-                if (std::strcmp(val, "<none>") != 0) {
-                    item->param_types[p] = 1;
-                }
-                if (std::strcmp(val, "Target_Group") == 0) {
-                    item->param_types[p] = 2;
-                }
-                if (std::strcmp(val, "Target_Player") == 0) {
-                    item->param_types[p] = 3;
-                }
-                if (std::strcmp(val, "Target_Unit") == 0) {
-                    item->param_types[p] = 4;
-                }
-                if (std::strcmp(val, "Target_Item") == 0) {
-                    item->param_types[p] = 8;
-                }
-                if (std::strcmp(val, "Target_Structure") == 0) {
-                    item->param_types[p] = 9;
-                }
-                if (std::strcmp(val, "X") == 0) {
-                    item->param_types[p] = 5;
-                }
-                if (std::strcmp(val, "Y") == 0) {
-                    item->param_types[p] = 6;
-                }
-            }
-        }
-        out_list.Add(item);
-    }
-}
-#endif
 
 class CMapEditorApp : public CWinApp {
 public:
@@ -315,9 +257,7 @@ CMapEditorApp::CMapEditorApp() {
 
 // editor: 418160
 BOOL CMapEditorApp::InitInstance() {
-#ifdef A2EDITOR_PATCH
     InstallEditorCrashFilter();
-#endif
     {
         CCommandLineInfo splash_cmd;
         this->ParseCommandLine(splash_cmd);
@@ -339,7 +279,6 @@ BOOL CMapEditorApp::InitInstance() {
     CopyStatusText(255, status_tmp);
 
     const char* fatal_msg = nullptr;
-#ifdef A2EDITOR_PATCH
     const bool has_unpacked_data = (Resources::GetPathType("data") == 2);
     const bool has_gfx_res = Resources::TryStaticAddResFile("graphics.res");
     const bool has_main_res = Resources::TryStaticAddResFile("main.res");
@@ -358,33 +297,6 @@ BOOL CMapEditorApp::InitInstance() {
             fatal_msg = "Map Editor TERMINATED: DirectDraw can't start.\nMake sure you have DirectDraw installed and\nYour system in Hi-Color video mode.";
         }
     }
-#else
-    FILE* f = std::fopen(".\\graphics.res", "r");
-    if (f == nullptr) {
-        fatal_msg = "Map Editor TERMINATED: graphics.res not found.";
-    } else {
-        std::fclose(f);
-        f = std::fopen(".\\main.res", "r");
-        if (f == nullptr) {
-            fatal_msg = "Map Editor TERMINATED: main.res not found.";
-        } else {
-            std::fclose(f);
-            f = std::fopen(".\\world.res", "r");
-            if (f == nullptr) {
-                fatal_msg = "Map Editor TERMINATED: world.res not found.";
-            } else {
-                std::fclose(f);
-                Resources::StaticAddResFile("graphics.res");
-                Resources::StaticAddResFile("main.res");
-                Resources::StaticAddResFile("world.res");
-                Resources::MarkSubstitutedFiles("update.lst");
-                if (InitDirectDrawPixelFormat() == 0) {
-                    fatal_msg = "Map Editor TERMINATED: DirectDraw can't start.\nMake sure you have DirectDraw installed and\nYour system in Hi-Color video mode.";
-                }
-            }
-        }
-    }
-#endif
 
     if (fatal_msg != nullptr) {
         ::MessageBoxA(nullptr, fatal_msg, "Fatal Error", MB_OK);
@@ -402,7 +314,6 @@ BOOL CMapEditorApp::InitInstance() {
     LoadGraphics();
     UpdateTimeOfDay(720);
 
-#ifdef A2EDITOR_PATCH
     auto load_text_with_locale_fallback = [](auto& table, const char* locale_path, const char* main_path) {
         ResArchiveFile probe;
         if (probe.Open(locale_path, 0, nullptr)) {
@@ -415,11 +326,6 @@ BOOL CMapEditorApp::InitInstance() {
     load_text_with_locale_fallback(g_MainText, "locale\\en\\main.txt", "main\\text\\main.txt");
     load_text_with_locale_fallback(g_HeroPictureText, "locale\\en\\heropicture.txt", "main\\text\\heropicture.txt");
     load_text_with_locale_fallback(g_ItemNameText, "locale\\en\\itemserv.txt", "main\\text\\itemserv.txt");
-#else
-    g_MainText.Load("main\\text\\main.txt");
-    g_HeroPictureText.Load("main\\text\\heropicture.txt");
-    g_ItemNameText.Load("main\\text\\itemserv.txt");
-#endif
     LoadItemNames();
 
                     HINSTANCE hinst = AfxGetInstanceHandle();
@@ -437,15 +343,10 @@ BOOL CMapEditorApp::InitInstance() {
                     g_CursorMusic = ::LoadCursorA(hinst, MAKEINTRESOURCEA(0x126));
                     g_CursorMiniMap = ::LoadCursorA(hinst, MAKEINTRESOURCEA(0xDC));
 
-#ifdef A2EDITOR_PATCH
                     LoadLogicIni(".\\DESCRIPTION INSTANTS.INI", ".\\Description Instants.ini",
                                  EditorEmbeddedIni::Instants, g_InstantTemplates);
                     LoadLogicIni(".\\DESCRIPTION CHECKS.INI", ".\\Description Checks.ini",
                                  EditorEmbeddedIni::Checks, g_CheckTemplates);
-#else
-                    LoadLogicIni(".\\DESCRIPTION INSTANTS.INI", ".\\Description Instants.ini", g_InstantTemplates);
-                    LoadLogicIni(".\\DESCRIPTION CHECKS.INI", ".\\Description Checks.ini", g_CheckTemplates);
-#endif
 
                     CFile tmpl_file;
                     if (tmpl_file.Open("templates.bin", CFile::modeRead)) {
@@ -464,11 +365,9 @@ BOOL CMapEditorApp::InitInstance() {
                             g_MonsterTemplates.Add(mt);
                         }
                     }
-#ifdef A2EDITOR_PATCH
                     else {
                         LoadUnitTemplatesFromDataBin(g_HumanTemplates, g_MonsterTemplates);
                     }
-#endif
 
                     if (g_CurrentUnitTemplate == nullptr) {
                         g_CurrentUnitTemplate = new CUnit();
@@ -494,7 +393,6 @@ BOOL CMapEditorApp::InitInstance() {
                     if (!main_frame->LoadFrame(128)) {
                         return FALSE;
                     }
-#ifdef A2EDITOR_PATCH
                     if (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
                         if (CMenu* menu = main_frame->GetMenu()) {
                             menu->AppendMenuA(MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
@@ -504,7 +402,6 @@ BOOL CMapEditorApp::InitInstance() {
                         }
                         main_frame->DrawMenuBar();
                     }
-#endif
                     this->m_pMainWnd = main_frame;
                     main_frame->DragAcceptFiles(TRUE);
                     this->EnableShellOpen();
@@ -594,9 +491,7 @@ int CMapEditorApp::ExitInstance() {
     ::DestroyCursor(g_CursorSack);
     ::DestroyCursor(g_CursorSelect);
     ::DestroyCursor(g_CursorEffect);
-#ifdef A2EDITOR_PATCH
     ::DestroyCursor(g_CursorMusic);
-#endif
     ::DestroyCursor(g_CursorMiniMap);
 
     g_MainText.Free();

@@ -247,12 +247,8 @@ public:
 
     // Scan range or 0 if it's negative.
     int32_t EffectiveScanRange() const {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         int32_t range = static_cast<int16_t>(this->scan_range);
         return (range < 0) ? 0 : range;
-#else
-        return this->scan_range;
-#endif
     }
 
     void ApplyMonsterInfo(const CArray<MonsterInfoData>& values); // 52ec7a (client: 51b12f)

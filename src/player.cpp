@@ -7,11 +7,9 @@
 #include "unit_list.h"
 #include "world.h"
 #include "server.h"
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/flags.h"
 #include "patch/tangar_log.h"
 #include "patch/config_new.h"
-#endif
 
 // 5a5047 (client: 5731b7)
 Settings::Settings() {
@@ -262,12 +260,10 @@ void Player::ResetAfkTimer() {
         this->afk_expire_tick = 0;
         this->afk_notify_tick = 0;
         g_NetStru1_main.SendTeamNotify(0xf, 0, this);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         // cancel_camp hook (534B59)
         if (Config::LogMode & SVL_CAMPING) {
             Printf("Player %s cancelled camping.", (const char*)this->name);
         }
-#endif
     }
 }
 

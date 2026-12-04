@@ -13,7 +13,7 @@ int __cdecl CalcFileChecksum(CString filename) {
     CFile file;
     int checksum = 0;
 
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#if !defined(A2CLIENT) && !defined(A2EDITOR)
     // loading_map_bug hook (4F1D4A): resolve relative map paths against the server executable directory.
     CString open_path = filename;
     const char* raw_name = (const char*)filename;

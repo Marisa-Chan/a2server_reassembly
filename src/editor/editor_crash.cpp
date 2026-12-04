@@ -1,6 +1,5 @@
 #include "editor/editor_crash.h"
 
-#ifdef A2EDITOR_PATCH
 
 #include <windows.h>
 #include <dbghelp.h>
@@ -72,4 +71,3 @@ void InstallEditorCrashFilter() {
     ::SetUnhandledExceptionFilter(&EditorUnhandledExceptionFilter);
 }
 
-#endif

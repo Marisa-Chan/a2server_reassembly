@@ -1290,7 +1290,7 @@ int GameDataRes::ParseDataBin(const CString& path) {
     CString filename = path + "Data.bin";
 
     if (!file.Open(filename, CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         try {
             if (!Resources::TryStaticAddResFile("World_srv.res") && !Resources::TryStaticAddResFile("World.res")) {
                 return 1;

@@ -24,7 +24,7 @@
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_net.h"
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "vis_menu.h"
 #endif
 
@@ -846,7 +846,7 @@ void VisButton::Draw() {
     r2.bottom -= 1;
 
     POINT pp;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     GetLogicalCursorPos(&pp);
 #else
     GetCursorPos(&pp);
@@ -2323,7 +2323,7 @@ void VisTextBox::ResetBlink() {
 // 4da153 (client: 4dead4)
 int32_t VisTextBox::GetCursorPosByX(int32_t x) {
     CRect rt = this->ClientRectToScreen(this->rect);
-#if defined(A2CLIENT_PATCH) && defined(A2CLIENT)
+#ifdef A2CLIENT
     // Tangar GUI_textField_MeasurePosition (4DEAD4 entry takeover): more
     // accurate cursor placement, password-field asterisk measurement, and
     // correct positions for fields not starting at the screen left edge.
@@ -3863,7 +3863,7 @@ void VisMessageBox::OnCreate() {
 
             this->AddChild(lbl);
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // long_dip.txt (446875): single-line header payload bottom Height-112 -> Height-80
             r2 = CRect(40, 68, this->rect.Width() - 40, this->rect.Height() - 80);
 #else
@@ -3882,7 +3882,7 @@ void VisMessageBox::OnCreate() {
 
     CVisualObject* obj = this->CreateContent(this->payload, r2);
     this->rect.bottom = this->rect.top + 144 + obj->GetRect().bottom;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // long_dip.txt (446a03..446a15): vtable check for VisDiplomacy shrinks bottom margin by 32
     if (dynamic_cast<VisDiplomacy*>(this) != nullptr) {
         this->rect.bottom -= 32;

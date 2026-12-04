@@ -1,6 +1,5 @@
 #include "editor/editor_embedded_data.h"
 
-#ifdef A2EDITOR_PATCH
 
 #include <afx.h>
 #include <cstdlib>
@@ -1246,4 +1245,3 @@ bool LoadUnitTemplatesFromDataBin(CArray<HumanTemplate*>& out_humans,
     }
 }
 
-#endif

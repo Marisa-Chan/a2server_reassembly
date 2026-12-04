@@ -42,7 +42,7 @@ PORT = 18812
 PROGRAM = None  # explicit program selection ("server"/"client"/...); None = daemon default
 VSDEVCMD = r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\VsDevCmd.bat"
 DEFINES = ["WIN32", "_WINDOWS", "FKG_FORCED_USAGE", "_USE_32BIT_TIME_T", "NDEBUG", "_CONSOLE",
-           "_CRT_SECURE_NO_WARNINGS", "A2SERVER_PATCH", "A2TANGAR_HAT", "_AFXDLL"]
+           "_CRT_SECURE_NO_WARNINGS", "A2TANGAR_HAT", "_AFXDLL"]
 # headers that are not standalone-includable or irrelevant for layouts
 EXCLUDE_HEADERS = {"afxmsg_.h", "dplay.h", "dplobby.h", "music.h", "mfc_templ_impl.h"}
 
@@ -437,8 +437,8 @@ def main():
         PROGRAM = "server"  # daemon default; also keys the BIN_LAYOUT per-program tables
     if PROGRAM == "client":
         # compile the per-build header variant: #ifdef A2CLIENT blocks (MainWindow,
-        # CGameSession, ...) carry the client layout, and server-only patches stay out
-        DEFINES[:] = [d for d in DEFINES if d != "A2SERVER_PATCH"] + ["A2CLIENT"]
+        # CGameSession, ...) carry the client layout, and server-only code stays out
+        DEFINES.append("A2CLIENT")
 
     headers = sorted(h for h in glob.glob(os.path.join(SRC, "*.h")) if os.path.basename(h) not in EXCLUDE_HEADERS)
     classes = parse_classes(headers)

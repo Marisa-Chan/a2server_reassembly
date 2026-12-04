@@ -498,9 +498,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
     if (unit->eye->target_unit != target) {
         unit->eye->static_age = 0xFF;
         unit->coarse_path.RemoveAll();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         unit->local_path.RemoveAll();
-#endif
         unit->eye->static_path_len = 0xFF;
         unit->eye->move_target = target_yx;
         unit->eye->dynamic_path_cell = target_yx;
@@ -558,7 +556,7 @@ int16_t TerrainMap::GetTileMoveTime(Unit* unit, uint8_t x, uint8_t y) {
     uint8_t type = (uint8_t)unit->GetMovementType();
     if (type == 1) {
         uint8_t walk_cost = this->walk_cost_map[y * 256 + x];
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (walk_cost == 0) {
             return 0;
         }
@@ -643,14 +641,12 @@ void TerrainMap::AdvanceLocalPath(Unit* unit) {
     }
 
     PosYX head_yx = unit->local_path.GetHead();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     PosYX cur_yx = unit->position->GetYX();
     if (abs(head_yx.x - cur_yx.x) > 1 || abs(head_yx.y - cur_yx.y) > 1) {
         unit->local_path.RemoveAll();
         this->StepRotateToTarget(unit);
         return;
     }
-#endif
     unit->eye->next_cell = head_yx;
 
     uint16_t fresh_yx = unit->position->CompatGetYX();
@@ -1169,17 +1165,11 @@ void TerrainMap::MoveUnitBlockers(Unit* unit, PosYX yx, uint8_t t) {
             for (int i = 1; i < sz + 1; i++) {
                 int x = j + yx.x - dx;
                 int y = i + yx.y - dy;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 // Patch-only bounds check: the retail store below is unchecked.
                 if (x < 0 || x >= 8 || y < 0 || y >= 8) {
                     continue;
                 }
                 this->footprint_scratch(y, x) = 2;
-#else
-                // Retail (596b20-596b2d): an unchecked byte store at footprint_scratch + x * 8 + y
-                // that lands in the following TerrainMap fields when (x, y) leave 0..7.
-                this->footprint_scratch.data()[x * 8 + y] = 2;
-#endif
             }
         }
     }
@@ -1784,18 +1774,12 @@ int32_t TerrainMap::IsPassableSackCell(Unit* unit, uint16_t yx) {
         sack = nullptr;
     }
 #endif
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // Ignore the unit's own blocker on yx: while rotating or stepping onto an
     // adjacent sack cell, AdvanceLocalPath has already reserved yx with this
     // unit's blocker, which otherwise makes CollectSackCells skip the sack.
     if (sack != nullptr && this->IsCellPassableDynamicIgnoringSelf(unit, yx) != 0) {
         return 1;
     }
-#else
-    if (sack != nullptr && this->IsCellPassableDynamic(unit, yx) != 0) {
-        return 1;
-    }
-#endif
     return 0;
 }
 
@@ -2087,10 +2071,8 @@ bool TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
     int added = this->AddUnitToMap(unit);
     unit->position->SetCoords(x, y);
     bool placed = this->PlaceUnit(unit) != 0;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     unit->coarse_path.RemoveAll();
     unit->local_path.RemoveAll();
-#endif
     this->world->ResetUnitToHold(unit);
     g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     return placed && added != 0;
@@ -2888,7 +2870,6 @@ int32_t TerrainMap::IsCellPassableDynamic(Unit* unit, uint16_t yx) {
     return 1;
 }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 int32_t TerrainMap::IsCellPassableDynamicIgnoringSelf(Unit* unit, uint16_t yx) {
     int8_t size = unit->GetTokenSize();
     bool is_flying = (unit->GetMovementType() & 0xff) == 3;
@@ -2913,7 +2894,6 @@ int32_t TerrainMap::IsCellPassableDynamicIgnoringSelf(Unit* unit, uint16_t yx) {
     }
     return 1;
 }
-#endif
 
 // classifies direction/octant (0-7, shifted << 5) from unit's position toward yx.
 // If yx is exactly at the unit's current position, keeps the unit's current eye angle instead.
@@ -3147,7 +3127,7 @@ Scenario::Scenario(const char* fname) {
         }
         structure->render_x = structure->x_pos;
         structure->render_y = structure->y_pos;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         structure->tileX = structure->render_x >> 8;
         structure->tileY = structure->render_y >> 8;
 #endif
@@ -3159,7 +3139,7 @@ Scenario::Scenario(const char* fname) {
         Unit* temp_unit = nullptr;
         CUnit* unit = nullptr;
         bool is_human = (unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) != 0;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         int32_t monster_idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
         int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
         if (is_human && human_idx == 0 && monster_idx != 0) {
@@ -3268,7 +3248,7 @@ Scenario::Scenario(const char* fname) {
         unit->render_x = unit->x_pos;
         unit->y_pos = unit_data->y;
         unit->render_y = unit->y_pos;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         unit->tileX = unit->render_x >> 8;
         unit->tileY = unit->render_y >> 8;
 #endif

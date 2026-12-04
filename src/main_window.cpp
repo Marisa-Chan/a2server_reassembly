@@ -1,6 +1,6 @@
 #include "main_window.h"
 #include "patch/netlog.h"
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/hat_client.h"
 #include "patch/hotkeys.h"
@@ -34,11 +34,9 @@
 #include "world.h"
 #include <wininet.h>
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/config_new.h"
 #include "patch/tangar_log.h"
-#endif
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 #include "patch/build_version.h"
 #include "patch/kick_char.h"
 #endif
@@ -70,7 +68,7 @@ int32_t g_hat_selected_index = 0; //62c9e8
 int32_t g_InGame = 0; //62c9d4
 #endif
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 static bool s_nonclient_activate = false;
 static bool s_in_size_move = false;
 
@@ -219,7 +217,7 @@ void ServerCommandEdit::OnKeyDown(UINT nChar, UINT nRepcnt, UINT nFlags) {
         char buf[1024];
         CharToOemA(txt, buf);
 
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
         Printf("<server>: %s", buf);
         if (buf[0] != '#') {
             CString msg;
@@ -473,7 +471,7 @@ void ServerControlDialog::OnKickPlayer() {
 
     LogMessage("Player " + player->name + " kicked from server");
 
-#ifndef A2SERVER_PATCH
+#ifdef A2CLIENT
     NetClientPeer* node = g_NetStru1_main.GetClientByPlayerID(player->player_id);
     if (node == nullptr) {
         return;
@@ -564,7 +562,7 @@ void MainWindow::OnSysKeyDown(UINT key, UINT repeat, UINT flags) {
 
 // 483ea8 (client: 487b44)
 void MainWindow::OnDestroy() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         ClipCursor(nullptr);
     }
@@ -654,9 +652,7 @@ int32_t MainWindow::WaitHatConnection() {
         MSG msg;
         if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
             if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                 return 0;
             }
             TranslateMessage(&msg);
@@ -728,7 +724,7 @@ void MainWindow::ClearDiplomacyEntries() {
         }
     }
     this->diplomacy_entries->RemoveAll();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     s_diplomacy_meta.RemoveAll();
     if (this->vis_map_context == nullptr || this->vis_map_context->my_main_unit == nullptr) {
         return;
@@ -738,7 +734,7 @@ void MainWindow::ClearDiplomacyEntries() {
     for (int32_t i = 0; i < this->vis_map_context->map_players.GetSize(); i++) {
         MapPlayerData* mpd = this->vis_map_context->map_players[i];
         if (mpd != nullptr && (mpd->flags & 1) == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (mpd->index >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
                 this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(mpd->index, 0);
             }
@@ -746,7 +742,7 @@ void MainWindow::ClearDiplomacyEntries() {
             uint16_t dipl_flags = this->vis_map_context->my_main_unit->diplomacy[mpd->index];
             DiplomacyEntry* entry = new DiplomacyEntry(mpd->name, (dipl_flags & DIPLO_WAR) != 0, (dipl_flags & DIPLO_ALLIANCE) != 0, (dipl_flags & DIPLO_VISION_SHARE) != 0, (dipl_flags & DIPLO_MUTE) != 0);
             this->diplomacy_entries->Add(entry);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             DiplomacyEntryMeta meta;
             meta.player_id = mpd->index;
             meta.baseline_flags = dipl_flags & DIPLO_OUTGOING_MASK;
@@ -756,7 +752,7 @@ void MainWindow::ClearDiplomacyEntries() {
     }
 }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 void MainWindow::SyncDiplomacyRoster() {
     if (this->vis_msgbox == nullptr) {
         this->ClearDiplomacyEntries();
@@ -938,7 +934,7 @@ int32_t MainWindow::WaitConnectionCharacterJoin() {
 // 48d815 (client: 491c7e)
 void MainWindow::ShowCurrentTownDialog() {
     CStringArray* plist = new CStringArray();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     ReadFileToString(tangar_locale::town, &g_MissionText);
 #else
     ReadFileToString("main\\text\\town.txt", &g_MissionText);
@@ -1021,9 +1017,7 @@ int32_t MainWindow::ConnectToServerAddress() {
         MSG msg;
         if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
             if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                 return 0;
             }
             TranslateMessage(&msg);
@@ -1064,7 +1058,7 @@ int32_t MainWindow::ConnectToServerAddress() {
 // 4863f6 (client: 48a097)
 void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
     if (this->input_locked == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // Tangar INFO_fps stopwatch: a Right Shift keydown (VK_SHIFT while the right
         // shift is physically held) freezes the running stopwatch, or toggles it off/on
         // (restarting the timer). The key still falls through to the retail switch.
@@ -1078,7 +1072,7 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
             }
         }
 #endif
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // Tangar top_level_key (48a0de): custom hotkeys and non-top-level
         // aliases go to the standard in-game handler; top-level aliases
         // (help/diplomacy) dispatch straight into the F1/F3 case bodies.
@@ -1098,9 +1092,7 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
                         this->PostMessage(MAIN_MSG_SHOW_LOAD_GAME, 0, 0);
                     }
                 } else if (this->dialogsMask == DIALOG_MASK_INGAME
-#ifdef A2CLIENT
                     && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3)
-#endif
                           ) {
                     this->PostMessage(MAIN_MSG_SHOW_DIPLOMACY, 0, 0);
                 }
@@ -1161,7 +1153,7 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
             break;
 
         case VK_ESCAPE:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // CHAT_fixEscape (client 48A0F7): close active chat console instead of opening menu.
             if (this->console_active != 0 && this->vis_1200 != nullptr) {
                 this->vis_1200->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
@@ -1287,7 +1279,7 @@ void MainWindow::OnSetFocus(CWnd* pOldWnd) {
     this->has_focus = 1;
     g_kbMenuState = 0;
     CFrameWnd::OnSetFocus(pOldWnd);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         this->ApplyCursorClip();
     }
@@ -1296,7 +1288,7 @@ void MainWindow::OnSetFocus(CWnd* pOldWnd) {
 
 // 48cc87 (client: 490e11)
 void MainWindow::ApplyCursorClip() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         if (!ShouldClipCursorToClient(this)) {
             return;
@@ -1314,7 +1306,7 @@ void MainWindow::OnKillFocus(CWnd* pNewWnd) {
     g_kbMenuState = 0;
     g_kbControlState = 0;
     g_kbShiftState = 0;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     g_LButtonDown = 0;
     if (g_mousept.GetSelectState() != 0) {
         g_mousept.ResetStates();
@@ -1329,7 +1321,7 @@ void MainWindow::OnKillFocus(CWnd* pNewWnd) {
 
 // 4949f9 (client: 499554)
 void MainWindow::OnClose() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         ClipCursor(nullptr);
     }
@@ -1361,7 +1353,7 @@ void MainWindow::OnSize(UINT nType, int cx, int cy) {
 // 486391 (client: 48a02a)
 BOOL MainWindow::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message) {
     if (g_IsServer == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (tangar_cfg::IsWindowed() && nHitTest != HTCLIENT) {
             return CFrameWnd::OnSetCursor(pWnd, nHitTest, message);
         }
@@ -1467,7 +1459,6 @@ void MainWindow::ModalScreen(VisScreen* scr) {
 
     MSG msg;
     for (;;) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         int32_t gm = GetMessageA(&msg, nullptr, 0, 0);
         if (gm <= 0) {
             if (gm == 0) {
@@ -1475,11 +1466,6 @@ void MainWindow::ModalScreen(VisScreen* scr) {
             }
             return;
         }
-#else
-        if (GetMessageA(&msg, nullptr, 0, 0) == 0) {
-            return;
-        }
-#endif
         if (msg.message == MAIN_MSG_CHILD_CLOSED) {
             break;
         }
@@ -1501,7 +1487,7 @@ void MainWindow::UpdateMapRect() {
         rect.BottomRight().y = this->vis_invtype1->GetRect().TopLeft().y;
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         if (this->has_focus == 0) {
             return;
@@ -1560,7 +1546,7 @@ void MainWindow::OnPaint() {
         CRect rect;
         CPaintDC dc(this);
         rect = dc.m_ps.rcPaint;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         rect = PhysicalToLogicalRect(rect);
 #endif
         FlushRect(rect.left, rect.top, rect.right, rect.bottom);
@@ -1740,14 +1726,14 @@ MainWindow::MainWindow() {
     this->diplomacy_entries = new CArray<DiplomacyEntry*>; //avoid struct with only one this field
 
     this->vis_root = nullptr;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     this->has_focus = 0;
 #endif
 
     CPoint resolution;
 
     if (g_IsServer == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // VIDEO_checkVideoMode hook (487679): resolve from allods2.cfg
         // (r_width/r_height) or desktop smart default, then CLI (-640/-800/-1024/--res:WxH).
         int32_t res_w = 640;
@@ -1792,7 +1778,7 @@ MainWindow::MainWindow() {
     vis_scr_rect.bottom = resolution.y - (resolution.y - 480) / 2;
 
     if (g_IsServer == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         HICON wnd_icon = tangar_cfg::IsWindowed()
             ? LoadIconA(AfxGetInstanceHandle(), MAKEINTRESOURCEA(109))
             : nullptr;
@@ -1834,7 +1820,7 @@ MainWindow::MainWindow() {
 #endif
     } else {
         CFrameWnd::LoadFrame(0x65, WS_TILEDWINDOW, NULL, NULL);
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
         if (CMenu* menu = this->GetMenu()) {
             menu->AppendMenuA(MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
             this->DrawMenuBar();
@@ -2004,7 +1990,7 @@ void HatSettings::Load(HKEY& rkey) {
         this->hatip = txt_patch.GetLine(118);
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar HATENT_url_text (43F738): the hat address comes from the -hat
     // command line (default "hat.rom2.ru"); the registry value is ignored.
     this->hatprogip = tangar_cfg::HatAddress();
@@ -2032,7 +2018,7 @@ void HatSettings::Load(HKEY& rkey) {
     this->password = XorRegString(buf);
 
     sz = 4;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // p10lck.xck (43f895, 43f8b6): lock client to HAT mode (ishat = 1, ignore registry)
     this->ishat = 1;
 #else
@@ -2064,7 +2050,7 @@ void HatSettings::Save(HKEY& rkey) {
 
     cbData = 4;
     RegSetValueExA(rkey, "ishat", 0, REG_DWORD, (const BYTE*)&this->ishat, cbData);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar GUI_softcoreSaveSwitch (43FA41): when the dialog left PvP (0) and
     // config forces a mode, persist the forced mode instead.
     {
@@ -2098,7 +2084,7 @@ void HatSettings::Save(HKEY& rkey) {
 }
 
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 // A2CLIENT_PATCH deviation from the retail client: the retail binaries are
 // manifest-less, so Windows applies UAC registry virtualization to their
 // HKLM\SOFTWARE\1C\Allods 2 access - reads merge the per-user VirtualStore copy
@@ -2119,7 +2105,7 @@ int32_t MainWindow::LoadSettings() {
     this->com_settings.Reset();
 
     HKEY regkey;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (RegOpenKeyExA(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, 0, KEY_READ, &regkey) != 0) {
         if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_READ, &regkey) != 0) {
             return 0;
@@ -2164,7 +2150,7 @@ int32_t MainWindow::LoadSettings() {
 // 441b1e (client: 4440ed)
 int32_t SaveSettings() {
     HKEY regkey;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // A2CLIENT_PATCH deviation: write where a virtualized retail build would
     // (HKLM when elevated, otherwise the per-user VirtualStore copy).
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_WRITE, &regkey) != 0) {
@@ -2225,9 +2211,6 @@ void MainWindow::SetControlPositions() {
 // Called from GameApp::OnIdle when server is active
 // 48a756 (client: 48e9d4) - Game loop tick processing function, called from GameApp::OnIdle when server is active.
 void MainWindow::IdleLoop() {
-#ifndef A2SERVER_PATCH
-    try {
-#endif
         g_mousept.Update();
 
         // Calculate next tick time
@@ -2235,11 +2218,7 @@ void MainWindow::IdleLoop() {
             + static_cast<uint32_t>((this->game_tic_counter + 1) * this->game_tic_time);
         DWORD current_time = GetTickCount();
 
-#ifdef A2SERVER_PATCH
         if (this->last_tic_time != 0x7fffffff && static_cast<int32_t>(current_time - next_tick_time) >= 0) {
-#else
-        if (next_tick_time <= current_time) {
-#endif
             // Initialize timestamp on first tick
             if (this->game_tic_counter == 0) {
                 this->last_tic_time = GetTickCount();
@@ -2398,18 +2377,11 @@ void MainWindow::IdleLoop() {
             if (sleep_time > 1) {
                 Sleep(sleep_time - 1);
             }
-#ifdef A2SERVER_PATCH
         } else {
             Sleep(1);
-#endif
         }
         
         g_mousept.Update();
-#ifndef A2SERVER_PATCH
-    } catch (...) {
-        _exit(-1);
-    }
-#endif
 }
 #else
 // 48a756 (client: 48e9d4) - Game loop tick processing function, called from GameApp::OnIdle when server is active.
@@ -2628,7 +2600,7 @@ int MainWindow::SetSpeed(int speed) {
 
 // 48cbc8 (client: 490d52)
 BOOL MainWindow::UpdateClipCursor() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         if (GetClientScreenRect(this, &this->clip_cursor_rect)) {
             if (ShouldClipCursorToClient(this)) {
@@ -2785,7 +2757,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
 
             CString str;
             this->vis_1200->WriteData(&str);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // CHAT_getMessageLast (client 48F167): swallow '/'-prefixed client commands.
             if (!str.IsEmpty() && str[0] == '/') {
                 str.Empty();
@@ -3126,7 +3098,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->vis_msgbox = nullptr;
 
         if (code == VIS_MSG_HIDE_SCREEN) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (this->vis_map_context != nullptr && this->vis_map_context->my_main_unit != nullptr) {
                 int32_t count = this->diplomacy_entries->GetSize();
                 if (s_diplomacy_meta.GetSize() < count) {
@@ -3265,9 +3237,7 @@ int32_t MainWindow::ClientWaitErrCode() {
         MSG msg;
         if (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE) != 0) {
             if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                 return -1;
             }
             TranslateMessage(&msg);
@@ -3643,7 +3613,7 @@ void MainWindow::PlayVideo(int32_t vid_id) {
 
 // 486c6c (client: 48a969)
 LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode() && tangar_cfg::IsWindowed()) {
         if (message == WM_SYSCOMMAND && (wParam & 0xFFF0) == SC_KEYMENU) {
             return 0;
@@ -3668,7 +3638,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     switch (message) {
     default:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (message >= WM_KEYDOWN && this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
 #else
         if (this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
@@ -3686,7 +3656,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
     case WM_MOUSEMOVE:
         if (this->vis_root) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, ScaleMouseLParam(lParam)) != 0) {
                 SetLogicalCursorPos(g_mousept.GetX(), g_mousept.GetY());
             }
@@ -3701,7 +3671,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
 
     case WM_LBUTTONDOWN:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             s_nonclient_activate = false;
             s_in_size_move = false;
@@ -3722,7 +3692,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case WM_LBUTTONUP:
         if (this->vis_root) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
 #else
             vis_root->MsgProc(message, wParam, lParam);
@@ -3737,7 +3707,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_RBUTTONDOWN:
     case WM_RBUTTONUP:
     case WM_RBUTTONDBLCLK:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (message == WM_RBUTTONDOWN && IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             s_nonclient_activate = false;
             s_in_size_move = false;
@@ -3956,7 +3926,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
 
     case MAIN_MSG_NEW_CAMPAIGN:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         ReadFileToString(tangar_locale::town, &g_MissionText);
 #else
         ReadFileToString("main\\text\\town.txt", &g_MissionText);
@@ -3979,7 +3949,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
 
     case MAIN_MSG_SHOW_CHAR_LOADER:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         ReadFileToString(tangar_locale::town, &g_MissionText);
 #else
         ReadFileToString("main\\text\\town.txt", &g_MissionText);
@@ -4102,7 +4072,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             }
             this->vis_map_context->msglog.Add(txt_patch.GetLine(97), clr_log_sblack, 30000);
         } else if ((this->dialogsMask & DIALOG_MASK_POPUP) == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (this->sessionMode != SESSION_LOCAL_BATTLE && tangar_signs::ShowSignDialog(this, this->last_event_id)) {
                 break;
             }
@@ -4201,7 +4171,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             this->ClearDiplomacyEntries();
             // The original passes the address of the array pointer so the dialog
             // re-reads the current array on every ReadData (see VisDiplomacy::diplomacy).
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // long_dip.txt (48b423): taller diplomacy dialog (height 480 -> 592)
             this->vis_msgbox = new VisDiplomacy(1, 10, 0, 630, 592, (const CArray<DiplomacyEntry*>*)&this->diplomacy_entries);
 #else
@@ -4365,9 +4335,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                     MSG msg;
                     if (PeekMessageA(&msg, NULL, 0, 0, 1) != 0) {
                         if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                             PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                             return 0;
                         }
 
@@ -4666,7 +4634,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
 
     case MAIN_MSG_SHOW_HAT_BROWSER: {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // extend_servers.txt (48deb2) + long_servers.txt (48dead): 704x544 server browser dialog
         this->vis_hatbrowser = new VisHatBrowserDlg(1, 0, -64, 704, 544);
 #else
@@ -4722,7 +4690,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     }
 
     LRESULT result = CWnd::WindowProc(message, wParam, lParam);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         if ((message == WM_ACTIVATE && (LOWORD(wParam) == WA_INACTIVE || HIWORD(wParam) != 0)) ||
             (message == WM_ACTIVATEAPP && wParam == FALSE)) {
@@ -4924,9 +4892,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
             MSG msg;
             if (PeekMessageA(&msg, nullptr, 0, 0, 1)) {
                 if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                     PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                     return 0;
                 }
 
@@ -5098,7 +5064,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
     }
 
     if (this->sessionMode == SESSION_LOCAL_BATTLE) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         sprintf(buf, tangar_locale::mission_fmt, ScenarioGetCurrentLocation()->GetId());
 #else
         sprintf(buf, "main\\text\\mission%d.txt", ScenarioGetCurrentLocation()->GetId());
@@ -5134,7 +5100,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
             PostMessage(MAIN_MSG_AUTOSAVE, 0, 0);
         }
     } else {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         ReadFileToString(tangar_locale::quest, &g_MissionText);
 #else
         ReadFileToString("main\\text\\quest.txt", &g_MissionText);
@@ -6039,7 +6005,7 @@ void MainWindow::SingleGameIdle() {
 
     if (this->has_focus != 0 && ShouldRenderFrame()) {
         this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
-        #ifndef A2CLIENT_PATCH
+        #ifndef A2CLIENT
         SaveScreenshot();
         #endif
     }
@@ -6053,7 +6019,7 @@ void MainWindow::StartHatDedicatedServer() {
     this->sessionMode = SESSION_SERVER;
     g_NetStru1_main.SetLLDriver(&g_CLlDriver);
     g_CLlDriver.SetHlDriver(&g_NetStru1_main);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     Printf("[tcp] StartHatDedicatedServer (pid=%lu, server_id=%u): initializing TCP/IP (ip_address=\"%s\", max_players=%u, name=\"%s\")",
            GetCurrentProcessId(),
            g_ServerConfig.server_id,
@@ -6094,7 +6060,6 @@ void MainWindow::StartHatDedicatedServer() {
         this->PostMessage(WM_CLOSE, 0, 0);
         return;
 #else
-#ifdef A2SERVER_PATCH
         Printf("Error: Error initializing TCP/IP connection (pid=%lu, server_id=%u, ip_address=\"%s\", max_players=%u, reset_provider=%d)",
                GetCurrentProcessId(),
                g_ServerConfig.server_id,
@@ -6102,9 +6067,6 @@ void MainWindow::StartHatDedicatedServer() {
                g_ServerConfig.max_players,
                reset_ok);
         Config::ExitingCleanly = true;
-#else
-        AfxMessageBox("Error initializing TCP/IP connection", 0, 0);
-#endif
         exit(1);
 #endif
     }
@@ -6114,9 +6076,7 @@ void MainWindow::StartHatDedicatedServer() {
 #else
     if (this->StartServerSession(0) != 0) {
         AfxMessageBox("Missing or invalid world.res", 0, 0);
-#ifdef A2SERVER_PATCH
         Config::ExitingCleanly = true;
-#endif
         exit(1);
     }
 #endif
@@ -6238,9 +6198,7 @@ int32_t MainWindow::RunModalLoopServer() {
     while(this->net_session.hat_id == 0) {
         if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
             if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                 return 0;
             }
 
@@ -6290,9 +6248,7 @@ int32_t MainWindow::RunModalLoopServer() {
             while (true) {
                 if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
                     if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                         PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                         return 0;
                     }
 
@@ -6335,7 +6291,7 @@ int32_t MainWindow::RunModalLoopServer() {
 int32_t MainWindow::RunModalLoopClient() {
     MSG msg;
 
-#if defined(A2CLIENT_PATCH) && defined(A2TANGAR_HAT)
+#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
     if (tangar_cfg::autoupdate) {
         if (!tangar_client::RunAutoUpdater(this)) {
             return 0;
@@ -6344,7 +6300,7 @@ int32_t MainWindow::RunModalLoopClient() {
         log_format("[autoupdate] Skipped on HAT connect (autoupdate = false in config)\n");
     }
 #endif
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     tangar_client::EnsureFileHashes();
 #endif
 
@@ -6368,7 +6324,7 @@ int32_t MainWindow::RunModalLoopClient() {
     CLlAddress local_224;
     strcpy(local_224.address, "0.0.0.0");
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar HATENT_url_connect (494AE4): connect to the -hat address
     // instead of the dialog setting.
     netlog::logf("EVT", "connecting to hat addr='%s'", (const char*)tangar_cfg::HatAddress());
@@ -6401,7 +6357,7 @@ int32_t MainWindow::RunModalLoopClient() {
     while (this->net_session.hat_id == 0) {
         if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
             if (msg.message == WM_QUIT) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 PostQuitMessage(msg.wParam);
 #endif
                 return 0;
@@ -6453,7 +6409,6 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
     UnlockBackSurface();
     FlushScreen();
 
-#ifdef A2CLIENT_PATCH
     // Keep up to 24 character requests (24 * 22 = 528 bytes, < 1 TCP MSS) in flight
     // concurrently so network RTT is paid once instead of per character.
     constexpr int32_t kMaxInFlight = 24;
@@ -6533,58 +6488,6 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
     }
     this->m_GameSession.pending_hat_downloads.RemoveAll();
     return 1;
-#else
-    m_GameSession.RefreshCharacterRosterFiles(0);
-    m_GameSession.pending_hat_downloads.RemoveAll();
-
-    for (int i = 0; i < m_GameSession.hat_char_ids.GetSize(); i++) {
-        HatCharId hid = m_GameSession.hat_char_ids[i];
-        g_NetStru1_local.SendHatCharId(hid);
-        g_GameStatusCode = SESSION_ERROR_NONE;
-
-        uint32_t start_time = timeGetTime();
-        while (true) {
-            if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
-                if (msg.message == WM_QUIT) {
-                    return 0;
-                }
-
-                TranslateMessage(&msg);
-                DispatchMessageA(&msg);
-            }
-
-            if (g_NetStru1_local.GetClientsPktNum() != 0) {
-                if (this->vis_map_context->ProcessPackets(100) == 0) {
-                    this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(17), nullptr, 0));
-                    return 0;
-                }
-                break;
-            }
-
-            if (g_CmdTimeout < timeGetTime() - start_time) {
-                this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(18), nullptr, 0));
-                return 0;
-            }
-            g_mousept.Update();
-        }
-
-        LockBackSurface();
-        FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
-        
-        CString str;
-        str.Format("%d / %d", i, m_GameSession.hat_char_ids.GetSize());
-
-        g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, str, CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-        UnlockBackSurface();
-        FlushScreen();
-    }
-
-    for (int i = 0; i < m_GameSession.pending_hat_downloads.GetSize(); i++) {
-        g_NetStru1_local.SendHatCharRequest(m_GameSession.pending_hat_downloads[i]);
-    }
-    m_GameSession.pending_hat_downloads.RemoveAll();
-    return 1;
-#endif
 }
 #endif
 
@@ -6703,9 +6606,7 @@ int32_t MainWindow::LeaveServerMode() {
         MSG msg;
         if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
             if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                 return 0;
             }
 
@@ -6742,7 +6643,7 @@ void MainWindow::ShowNoCDIntro() {
 
     g_mousept.HideMouse();
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     CBmp64* logo = new CBmp64(tangar_locale::gfx_logo_allods);
 #else
     CBmp64* logo = new CBmp64("main\\graphics\\logo\\allods.bmp");
@@ -6762,12 +6663,10 @@ void MainWindow::ShowNoCDIntro() {
     while(true) {
         MSG msg;
         if (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (msg.message == WM_QUIT) {
                 PostQuitMessage(static_cast<int>(msg.wParam));
                 break;
             }
-#endif
             if (msg.message == WM_QUIT || msg.message == WM_CLOSE || msg.message == WM_LBUTTONDOWN ||
                 msg.message == WM_RBUTTONDOWN || msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) {
                 TranslateMessage(&msg);
@@ -6864,9 +6763,7 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
 
             if (PeekMessageA(&msg, NULL, 0, 0, 1) != 0) {
                 if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                     PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
                     return 0;
                 }
                 TranslateMessage(&msg);
@@ -7168,13 +7065,13 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
 
             hum->RecalcStats();
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (equip != nullptr && (equip->mode & 0x7f) != ITEM_LIST_INVENTORY) {
 #else
             if (equip != nullptr) {
 #endif
                 uint8_t* eq_data = equip->data;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 const uint8_t* eq_end = eq_data + equip->data_size;
 #endif
 
@@ -7193,7 +7090,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
                 }
 
                 hum->inventory = new Inventory();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 for (int i = 1; i < 13 && eq_data + 3 <= eq_end; i++) {
                     ItemId peek_id = *reinterpret_cast<const uint16_t*>(eq_data);
                     if (peek_id != ItemId::NONE) {

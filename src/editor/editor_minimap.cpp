@@ -1,8 +1,6 @@
 #include "editor/editor_minimap.h"
 
-#ifdef A2EDITOR_PATCH
 #include <algorithm>
-#endif
 #include <cstring>
 
 #include "editor/editor_assets.h"
@@ -39,14 +37,8 @@ CMiniMapWnd::CMiniMapWnd() {
     this->minimap_bmp = nullptr;
     this->field_40 = 0;
     this->zoom = 0;
-    this->back_surface = nullptr;
-    this->primary_surface = nullptr;
-    this->ddraw = nullptr;
-    this->clipper = nullptr;
-#ifdef A2EDITOR_PATCH
     this->sw_buf_w = 0;
     this->sw_buf_h = 0;
-#endif
 }
 
 // editor: 42b6d0
@@ -54,26 +46,6 @@ CMiniMapWnd::~CMiniMapWnd() {
     if (this->minimap_bmp != nullptr) {
         delete this->minimap_bmp;
         this->minimap_bmp = nullptr;
-    }
-    if (this->clipper != nullptr) {
-        while (this->clipper->Release() != 0) {
-        }
-        this->clipper = nullptr;
-    }
-    if (this->back_surface != nullptr) {
-        while (this->back_surface->Release() != 0) {
-        }
-        this->back_surface = nullptr;
-    }
-    if (this->primary_surface != nullptr) {
-        while (this->primary_surface->Release() != 0) {
-        }
-        this->primary_surface = nullptr;
-    }
-    if (this->ddraw != nullptr) {
-        while (this->ddraw->Release() != 0) {
-        }
-        this->ddraw = nullptr;
     }
 }
 
@@ -91,44 +63,7 @@ BOOL CMiniMapWnd::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWOR
                          const RECT& rect, CWnd* pParentWnd, UINT nID,
                          CCreateContext* pContext) {
     LPCTSTR cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, nullptr, nullptr, nullptr);
-    BOOL ok = CWnd::Create(cls, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext);
-
-#ifndef A2EDITOR_PATCH
-    DirectDrawCreate(nullptr, &this->ddraw, nullptr);
-    if (this->ddraw != nullptr) {
-        this->ddraw->SetCooperativeLevel(this->m_hWnd, DDSCL_NORMAL | DDSCL_NOWINDOWCHANGES);
-
-        std::memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
-        g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
-        g_selDrawBitmap.dwFlags = DDSD_CAPS;
-        g_selDrawBitmap.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
-        g_selDrawBitmap.dwBackBufferCount = 0;
-        this->ddraw->CreateSurface(&g_selDrawBitmap, &this->primary_surface, nullptr);
-
-        this->ddraw->CreateClipper(0, &this->clipper, nullptr);
-        if (this->clipper != nullptr) {
-            this->clipper->SetHWnd(0, this->m_hWnd);
-            if (this->primary_surface != nullptr) {
-                this->primary_surface->SetClipper(this->clipper);
-            }
-        }
-
-        this->ddraw->GetDisplayMode(&g_selDrawBitmap);
-        DWORD disp_w = g_selDrawBitmap.dwWidth;
-        DWORD disp_h = g_selDrawBitmap.dwHeight;
-        SetClipRect(0, 0, 1024, 1024);
-
-        std::memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
-        g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
-        g_selDrawBitmap.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
-        g_selDrawBitmap.dwWidth = disp_w;
-        g_selDrawBitmap.dwHeight = disp_h;
-        g_selDrawBitmap.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
-        this->ddraw->CreateSurface(&g_selDrawBitmap, &this->back_surface, nullptr);
-    }
-#endif
-
-    return ok;
+    return CWnd::Create(cls, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext);
 }
 
 // editor: 42b9d0
@@ -295,7 +230,6 @@ void CMiniMapWnd::RebuildMiniMap() {
 
 // editor: 42c2c0
 void CMiniMapWnd::Redraw() {
-#ifdef A2EDITOR_PATCH
     if (this->m_hWnd == nullptr) {
         return;
     }
@@ -361,52 +295,6 @@ void CMiniMapWnd::Redraw() {
 
     CClientDC dc(this);
     PresentRgb565ToDC(dc.m_hDC, this->sw_backbuf.data(), buf_w, client_w, client_h, client_rc);
-#else
-    if (this->back_surface == nullptr || this->primary_surface == nullptr) {
-        return;
-    }
-
-    this->back_surface->Lock(nullptr, &g_selDrawBitmap, DDLOCK_WAIT, nullptr);
-
-    CMapEditorView* view = GetActiveEditorView();
-    if (view == nullptr) {
-        FillRect16(0, 0, 256, 256, MakeRgb16(0, 0, 0));
-    } else {
-        if (this->minimap_bmp == nullptr) {
-            FillRect16(0, 0, 256, 256, MakeRgb16(0, 0, 0));
-        } else {
-            this->minimap_bmp->Draw(0, 0, 0, 0, 0);
-        }
-
-        int32_t mul = 1;
-        int32_t div = 1;
-        if (this->zoom == -1) {
-            div = 2;
-        } else if (this->zoom == 1) {
-            mul = 2;
-        } else if (this->zoom == 2) {
-            mul = 4;
-        }
-
-        DrawRectOutline16(
-            ((view->scroll_x - 8) * mul) / div,
-            ((view->scroll_y - 8) * mul) / div,
-            ((view->scroll_x + view->view_tiles_x - 9) * mul) / div,
-            ((view->scroll_y + view->view_tiles_y - 9) * mul) / div,
-            MakeRgb16(0xFF, 0xFF, 0xFF));
-    }
-
-    this->back_surface->Unlock(g_selDrawBitmap.lpSurface);
-
-    RECT dst_rect = {};
-    ::GetClientRect(this->m_hWnd, &dst_rect);
-    RECT src_rect = dst_rect;
-    this->ClientToScreen(&dst_rect);
-    this->primary_surface->Blt(&dst_rect, this->back_surface, &src_rect, DDBLT_WAIT, nullptr);
-    if (this->primary_surface->IsLost() == DDERR_SURFACELOST) {
-        this->primary_surface->Restore();
-    }
-#endif
 }
 
 // editor: 42c550

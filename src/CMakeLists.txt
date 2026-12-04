@@ -132,7 +132,6 @@ set(A2SERVER_PATCHES
   patch/tangar_utils.cpp
   patch/thresholds.cpp
 )
-add_executable(rea2s ${A2_SOURCES})
 add_executable(rea2sp ${A2_SOURCES} ${A2SERVER_PATCHES})
 add_executable(rea2st ${A2_SOURCES} ${A2SERVER_PATCHES})
 
@@ -181,7 +180,6 @@ set(A2CLIENT_PATCHES
   patch/thresholds.cpp
 )
 
-add_executable(rea2c ${A2_SOURCES})
 add_executable(rea2cp ${A2_SOURCES} ${A2CLIENT_PATCHES})
 add_executable(rea2ct ${A2_SOURCES} ${A2CLIENT_PATCHES})
 
@@ -191,29 +189,21 @@ set(A2_COMPILE_DEFS
   FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
 )
 
-foreach(TARGET rea2s rea2c rea2sp rea2st rea2cp rea2ct)
+foreach(TARGET rea2sp rea2st rea2cp rea2ct)
   set_property(TARGET ${TARGET} PROPERTY
     MSVC_RUNTIME_LIBRARY "MultiThreaded"
   )
   target_compile_definitions(${TARGET} PRIVATE ${A2_COMPILE_DEFS})
-endforeach()
-
-# Additional definitions for the server build:
-# A2SERVER_PATCH: Enables various crash fixes.
-# A2TANGAR_HAT: Enables the Tangar's hat balance changes (requires A2SERVER_PATCH).
-target_compile_definitions(rea2sp PRIVATE A2SERVER_PATCH)
-target_compile_definitions(rea2st PRIVATE A2SERVER_PATCH A2TANGAR_HAT)
-
-# A2CLIENT_PATCH: Enables various crash fixes.
-# A2TANGAR_HAT: Enables the Tangar's hat balance changes (requires A2CLIENT_PATCH).
-target_compile_definitions(rea2c PRIVATE A2CLIENT)
-target_compile_definitions(rea2cp PRIVATE A2CLIENT A2CLIENT_PATCH)
-target_compile_definitions(rea2ct PRIVATE A2CLIENT A2CLIENT_PATCH A2TANGAR_HAT)
-
-foreach(TARGET rea2sp rea2st rea2cp rea2ct)
   add_dependencies(${TARGET} gen_build_version)
   target_include_directories(${TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()
+
+# Additional definitions:
+# A2CLIENT: Builds the client executable instead of the dedicated server.
+# A2TANGAR_HAT: Enables the Tangar's hat balance changes.
+target_compile_definitions(rea2st PRIVATE A2TANGAR_HAT)
+target_compile_definitions(rea2cp PRIVATE A2CLIENT)
+target_compile_definitions(rea2ct PRIVATE A2CLIENT A2TANGAR_HAT)
 
 foreach(TARGET rea2ct)
   add_custom_command(TARGET ${TARGET} POST_BUILD
@@ -264,7 +254,7 @@ set(A2_LINK_OPTS
     /ERRORREPORT:PROMPT
 )
 
-foreach(TARGET rea2s rea2c rea2sp rea2st rea2cp rea2ct)
+foreach(TARGET rea2sp rea2st rea2cp rea2ct)
   target_link_libraries(${TARGET} PRIVATE ${A2_LINK_LIBS})
   target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
 
@@ -279,6 +269,7 @@ foreach(TARGET rea2s rea2c rea2sp rea2st rea2cp rea2ct)
 endforeach()
 
 set(A2_EDITOR_SOURCES
+  ${BUILD_VERSION_CPP}
   file.cpp
   resource.cpp
   editor/editor_util.cpp
@@ -298,13 +289,9 @@ set(A2_EDITOR_SOURCES
   editor/editor_frames.cpp
   editor/editor_view.cpp
   editor/editor_app.cpp
-  editor/res/rom2me.rc
-)
-
-set(A2_EDITOR_PATCH_SOURCES
-  ${BUILD_VERSION_CPP}
   editor/editor_crash.cpp
   editor/editor_embedded_data.cpp
+  editor/res/rom2me.rc
 )
 
 set(A2_EDITOR_LINK_LIBS
@@ -316,34 +303,27 @@ set(A2_EDITOR_LINK_LIBS
   advapi32.lib
   shell32.lib
   comctl32.lib
-  ddraw.lib
+  dbghelp.lib
   dxguid.lib
 )
 
-add_executable(rea2me ${A2_EDITOR_SOURCES})
-add_executable(rea2mep ${A2_EDITOR_SOURCES} ${A2_EDITOR_PATCH_SOURCES})
+add_executable(rea2mep ${A2_EDITOR_SOURCES})
 
-foreach(TARGET rea2me rea2mep)
-  set_property(TARGET ${TARGET} PROPERTY
-    MSVC_RUNTIME_LIBRARY "MultiThreaded"
-  )
-  target_compile_definitions(${TARGET} PRIVATE ${A2_COMPILE_DEFS})
-  target_include_directories(${TARGET} PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/editor"
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-  )
-  target_link_libraries(${TARGET} PRIVATE ${A2_EDITOR_LINK_LIBS})
-  target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
-  target_compile_options(${TARGET} PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:/MP>
-  )
-  target_link_options(${TARGET} PRIVATE
-    $<$<CONFIG:Debug>:/OPT:NOREF>
-    $<$<CONFIG:Debug>:/OPT:NOICF>
-  )
-endforeach()
-
-# A2EDITOR_PATCH: Enables 32-bit rendering, unpacked data\ resources, crash dumps, and QoL fixes.
-target_compile_definitions(rea2mep PRIVATE A2EDITOR_PATCH)
+set_property(TARGET rea2mep PROPERTY
+  MSVC_RUNTIME_LIBRARY "MultiThreaded"
+)
+target_compile_definitions(rea2mep PRIVATE ${A2_COMPILE_DEFS} A2EDITOR)
+target_include_directories(rea2mep PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/editor"
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+target_link_libraries(rea2mep PRIVATE ${A2_EDITOR_LINK_LIBS})
+target_link_options(rea2mep PRIVATE ${A2_LINK_OPTS})
+target_compile_options(rea2mep PRIVATE
+  $<$<COMPILE_LANGUAGE:CXX>:/MP>
+)
+target_link_options(rea2mep PRIVATE
+  $<$<CONFIG:Debug>:/OPT:NOREF>
+  $<$<CONFIG:Debug>:/OPT:NOICF>
+)
 add_dependencies(rea2mep gen_build_version)
-target_link_libraries(rea2mep PRIVATE dbghelp.lib)

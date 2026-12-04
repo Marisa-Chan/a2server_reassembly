@@ -345,7 +345,7 @@ public:
     void TeleportToSafety(Unit* unit); // 5a8a55 (client: 576bc5)
     uint32_t ComputeListAvgPos(UnitList* list); // 5ab62e (client: 57979e)
     void ProcessAnimateDeadGroup(Group* group); // 5acdf4 (client: 57af64) - World callback for animate-dead group
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     void DoScriptInstID(int32_t script_id, Player* actor = nullptr); // Run script by instance ID
 #else
     void DoScriptInstID(int32_t script_id); // 5b0e08 (client: 57ef78) - Run script by instance ID
@@ -380,7 +380,7 @@ public:
 
     // Trigger action dispatch handlers (called from DoScriptInstID)
     void ScriptOP_0x01(TriggerAction* action); // 5b37f3 (client: 581963)
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     void ScriptOP_0x02(TriggerAction* action, Player* actor = nullptr); // 5b3b11 (client: 581c81)
 #else
     void ScriptOP_0x02(TriggerAction* action); // 5b3b11 (client: 581c81)

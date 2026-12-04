@@ -33,7 +33,7 @@
 #include "patch/player_settings.h"
 #include "patch/tangar_log.h"
 #endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
 #include "patch/config_new.h"
 #include "patch/flags.h"
 #include "patch/player_settings.h"
@@ -244,7 +244,7 @@ void World::SplitTargetLists(Unit* unit, UnitList* pList) {
         // If u has has invisibility and is not allied with `unit`, verify that at least one
         // unit in `unit`'s group can see it before including it.
         if ((u->enchantments & (1 << spell::invisibility)) != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (u->pOwner == nullptr) {
                 return;
             }
@@ -413,7 +413,7 @@ int32_t World::GetAttackDecision(Unit* unit, Unit* target) {
             }
         }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (target->IsUnit() && (target->enchantments & (1 << spell::stone_curse)) != 0) {
 #else
         if ((target->enchantments & (1 << spell::stone_curse)) != 0) {
@@ -630,7 +630,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
     if ((this->diplomacy[attacker_pid][target_pid] & (DIPLO_WAR | DIPLO_ALLIANCE)) == 0) {
         this->diplomacy[attacker_pid][target_pid] |= DIPLO_WAR;
         if (!attacker->pOwner->is_ai) {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             // auto_war_1 hook (5B56EF)
             if (Config::LogMode & SVL_DIPLOMACY) {
                 Printf("Player %s (%s) set auto-war to player %s", (const char*)attacker->pOwner->name, "attacker", (const char*)target->pOwner->name);
@@ -649,7 +649,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
     if (hit_flag == 0 || target->ai_state->hits_taken > 10 || target->hp < target->hp_max / 2 || target->exec_state == Unit::EXEC_DEAD) {
         this->diplomacy[target_pid][attacker_pid] |= DIPLO_WAR;
         if (!target->pOwner->is_ai) {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             // auto_war_2 hook (5B57C6)
             if (Config::LogMode & SVL_DIPLOMACY) {
                 Printf("Player %s (%s) set auto-war to player %s", (const char*)target->pOwner->name, "victim", (const char*)attacker->pOwner->name);
@@ -668,7 +668,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
 // Check if two units are at war.
 // 5b5816 (client: 583986) - Check if unit1's owner is at war with unit2's owner.
 bool Diplomacy::AreAtWar(Unit* unit1, Unit* unit2) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (unit2->pOwner == nullptr || unit1->pOwner == nullptr) {
         return false;
     }
@@ -1078,7 +1078,7 @@ void World::CastSelfHealOrBuff(Unit* unit) {
 // eligible unit when target is null). If no target is found the caster idles.
 // 5a85f4 (client: 576764) - Set up autobuff cast action for caster.
 void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_001A: target->ai_state may be null (or target may be a Building) - treat as unavailable when invalid
     if (target != nullptr) {
         if (!target->IsUnit()) {
@@ -1105,7 +1105,7 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
         caster->ai_state->cast_target = target;
         caster->ai_state->spell = spell;
         caster->ai_state->max_range = this->UnitMaxRange(caster);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (target->IsUnit() && target->ai_state != nullptr) {
             target->ai_state->autobuff_spell_id = spell->spell_id;
             target->ai_state->autobuff_tick = g_Server->tick;
@@ -1186,7 +1186,7 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
     int32_t index = this->RandomScaled(buffs.GetCount());
     POSITION buff_pos = buffs.FindIndex(index);
     Spell* buff = (buff_pos != nullptr) ? buffs.GetAt(buff_pos) : nullptr;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     // A2SERVER_PATCH deviation: an empty list casts nothing.
 #else
     // Retail: the binary's pick walks the list with the same Spell* variable the build loop used
@@ -1375,7 +1375,7 @@ void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
     int32_t dyy = attacker->position->GetYy() - target->position->GetYy();
     int32_t max_delta = (std::max)(std::abs(dxx), std::abs(dyy));
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     // A2SERVER_PATCH deviation: not in vanilla, but otherwise we divide by zero.
     if (max_delta != 0) {
         double scale = 10.0 / max_delta;
@@ -1701,7 +1701,6 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
                     friendly_count++;
                 }
             }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             // BuildNearbyUnitList only inspects small_unit (ground units), so
             // also count flying units (large_unit) in the AoE radius.
             for (int32_t dy = -(int32_t)range; dy <= (int32_t)range; dy++) {
@@ -1726,7 +1725,6 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
                     }
                 }
             }
-#endif
             int32_t score = enemy_count - friendly_count;
             if (score > best_score) {
                 best_score = score;
@@ -2051,16 +2049,14 @@ void World::DoAutobuff(Unit* unit) {
 
 // Run trigger action.
 // 5b0e08 (client: 57ef78) - Run script by instance ID
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 void World::DoScriptInstID(int32_t script_id, Player* actor) {
 #else
 void World::DoScriptInstID(int32_t script_id) {
 #endif
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->trigger_actions == nullptr || script_id < 0 || script_id >= this->trigger_actions->GetSize()) {
         return;
     }
-#endif
     TriggerAction action = (*this->trigger_actions)[script_id];
 
     if (g_Server->script_settings->script_tracing != 0) {
@@ -2111,7 +2107,7 @@ void World::DoScriptInstID(int32_t script_id) {
 
     switch (action.type) {
         case script_action_op::increment_mission_stage: this->ScriptOP_0x01(&action); break;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         case script_action_op::send_game_event:         this->ScriptOP_0x02(&action, actor); break;
 #else
         case script_action_op::send_game_event:         this->ScriptOP_0x02(&action); break;
@@ -2171,7 +2167,7 @@ void World::ScriptOP_0x01(TriggerAction*) {
 }
 
 // 5b3b11 (client: 581c81) - Send message
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 void World::ScriptOP_0x02(TriggerAction* action, Player* actor) {
     g_NetStru1_main.SendGameEvent(actor, action->data[0], 0);
 }
@@ -2262,7 +2258,7 @@ void World::ScriptOP_0x0a(TriggerAction* action) {
 
 // 5b3e56 (client: 581fc6) - Give item from one unit (action->unit) to another (action->multi)
 void World::ScriptOP_0x0b(TriggerAction* action) {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_001B: action->unit can be null - skip the script op
     if (action->unit == nullptr) {
         return;
@@ -2297,7 +2293,7 @@ void World::ScriptOP_0x0d(TriggerAction* action) {
 
 // 5b408d (client: 5821fd) - kill unit
 void World::ScriptOP_0x0e(TriggerAction* action) {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_001C: action->unit can be null - skip the script op
     if (action->unit == nullptr) {
         return;
@@ -2308,7 +2304,7 @@ void World::ScriptOP_0x0e(TriggerAction* action) {
 
 // 5b40ba (client: 58222a) - kill unit (same as 0x0e)
 void World::ScriptOP_0x0f(TriggerAction* action) {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_001D: action->unit can be null - skip the script op
     if (action->unit == nullptr) {
         return;
@@ -2550,7 +2546,7 @@ void World::ScriptOP_0x27(TriggerAction* action) {
 
 // 5a6adb (client: 574c4b) - Get effective max cast range for unit.
 uint8_t World::UnitMaxRange(Unit* unit) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (unit->ai_state->spell_id != 0 && unit->spell_book != nullptr) {
 #else
     if (unit->ai_state->spell_id != 0) {
@@ -2688,7 +2684,7 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
     Unit* chosen_target = target;
     int32_t chosen_spell = 0;
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (target == nullptr || (target->IsUnit() && (target->unit_attrs & Unit::ATTR_PHASED_OUT) != 0)) {
 #else
     if ((target->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
@@ -2736,27 +2732,16 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
         if (!unit->IsMage() || this->ShouldPursueTarget(unit, chosen_target) == 0) {
             unit->ai_state->cast_action = UnitAiState::ACTION_CHASE_ATTACK;
             unit->ai_state->attack_target = chosen_target;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             unit->ai_state->max_range = unit->max_range;
             if (unit->IsMage() && unit->ai_state->max_range < 2 && unit->ai_state->spell_id != spell::heal) {
                 this->DoAutobuff(unit);
             }
-#else
-            unit->ai_state->max_range = this->UnitMaxRange(unit);
-            if (unit->IsMage() && unit->ai_state->max_range < 2) {
-                this->DoAutobuff(unit);
-            }
-#endif
         }
     } else {
         if (!unit->IsMage() || this->PickAttackSpell(unit, chosen_target) == 0) {
             unit->ai_state->cast_action = UnitAiState::ACTION_CHASE_ATTACK;
             unit->ai_state->attack_target = chosen_target;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             unit->ai_state->max_range = unit->max_range;
-#else
-            unit->ai_state->max_range = this->UnitMaxRange(unit);
-#endif
         }
     }
 }
@@ -2821,11 +2806,7 @@ void World::PursueTarget(Unit* unit, Unit* target) {
 
     unit->ai_state->cast_action = UnitAiState::ACTION_TURN_ATTACK;
     unit->ai_state->attack_target = target;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     unit->ai_state->max_range = unit->max_range;
-#else
-    unit->ai_state->max_range = this->UnitMaxRange(unit);
-#endif
 }
 
 // Pick spell by number if the unit knows it and has enough MP.
@@ -2842,7 +2823,7 @@ Spell* World::GetCastableSpell(Unit* unit, int32_t spell_number, int32_t /*flag*
 // wraps GetCastableSpell for the autobuff paths only - a bit set in the
 // player's persisted autobuff_mask suppresses that spell (AI is exempt).
 Spell* World::GetAutobuffSpell(Unit* unit, int32_t spell_number) {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     if (!unit->pOwner->is_ai) {
         settings::PlayerSettings* ps = settings::Find((const char*)unit->pOwner->name);
         if (ps != nullptr && (ps->autobuff_mask & (1u << spell_number)) != 0) {
@@ -3390,26 +3371,14 @@ void World::ApproachBuilding(Unit* unit_same, Unit* unit) {
 // 5aaebc (client: 57902c) - start a melee/cast action against the unit's current target.
 void World::TickRangedApproach(Unit* unit) {
     if (unit->IsMage()) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         uint8_t max_range = unit->max_range;
         if (max_range < 2 && !unit->pOwner->is_ai && unit->ai_state->spell_id != spell::heal) {
             unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
             return;
         }
-#else
-        uint8_t max_range = this->UnitMaxRange(unit);
-        if (max_range < 2 && !unit->pOwner->is_ai) {
-            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
-            return;
-        }
-#endif
     }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, unit->max_range)) {
-#else
-    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, this->UnitMaxRange(unit))) {
-#endif
         this->StartAttack(unit);
         unit->exec_state = Unit::EXEC_ATTACK;
     } else {
@@ -3537,11 +3506,7 @@ void World::OrderGuardPosition(Unit* unit) {
 
 // 5aa97e (client: 578aee)
 void World::ChaseOrAttack(Unit* unit) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, unit->max_range) == 0) {
-#else
-    if (this->map_stuff->FacesTargetInRange(unit, unit->ai_state->attack_target, this->UnitMaxRange(unit)) == 0) {
-#endif
         this->StepTowardUnit(unit, unit->ai_state->attack_target);
         unit->exec_state = Unit::EXEC_STEP;
     } else {
@@ -4143,7 +4108,6 @@ void World::BeginChase(Unit* unit, Unit* target, uint8_t range) {
 
 // 5a6789 (client: 5748f9)
 void World::DoGatherLootStep(Unit* unit) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // Keep heading to the current sack target while it is still valid and
     // reachable, instead of re-picking by Chebyshev ring distance every 16 ticks
     // (which causes oscillation between two sacks when detouring around obstacles).
@@ -4151,16 +4115,13 @@ void World::DoGatherLootStep(Unit* unit) {
     if (unit->ai_state->cast_action == UnitAiState::ACTION_GATHER_LOOT && cur_target != 0 && (unit->eye->target_reached == 0 || unit->position->CompatGetYX() == cur_target) && this->map_stuff->IsPassableSackCell(unit, cur_target) != 0) {
         return;
     }
-#endif
     this->map_stuff->CollectSackCells(unit, 1);
     if (this->map_stuff->sack_cells.GetCount() == 0) {
         this->OrderHoldPosition(unit);
     } else {
         unit->ai_state->command_to = this->map_stuff->sack_cells.GetHead();
         unit->ai_state->cast_action = UnitAiState::ACTION_GATHER_LOOT;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         unit->eye->target_reached = 0;
-#endif
     }
 }
 
@@ -4211,7 +4172,7 @@ void World::RunAiUnitState(Unit* unit) {
 
 // 5a51a1 (client: 573311) - per-state unit action dispatcher.
 void World::ProcessUnitState(Unit* unit) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->attack_target != nullptr && unit->ai_state->attack_target->IsUnit() && unit->ai_state->attack_target->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
@@ -4355,15 +4316,11 @@ void World::AiMoveBrain(Group* group, uint16_t yx) {
 
             this->DoMoveStep(unit, unit->ai_state->command_to);
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             // Ignore the unit's own blocker on yx: while rotating toward an adjacent
             // destination cell, AdvanceLocalPath has already reserved yx with this
             // unit's blocker, which otherwise makes IsCellPassableDynamic return 0
             // and triggers DoGuardScan, aborting the move to resume fighting.
             if (!this->map_stuff->IsCellPassableDynamicIgnoringSelf(unit, yx) && unit->ai_state->command_to == yx) {
-#else
-            if (!this->map_stuff->IsCellPassableDynamic(unit, yx) && unit->ai_state->command_to == yx) {
-#endif
                 uint8_t distance = this->map_stuff->ChebyshevDistance(yx, unit->position->CompatGetYX());
                 if (distance < 2) {
                     this->DoGuardScan(unit);

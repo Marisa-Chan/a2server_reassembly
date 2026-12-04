@@ -1,6 +1,6 @@
 #include "shelf.h"
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 #include <climits>
 #endif
 
@@ -28,7 +28,7 @@ CMultiShopShelf::~CMultiShopShelf() {
 // 545865 (client: 52b591)
 void CMultiShopShelf::ClearItems() {
     for (int i = 0; i < this->items.GetSize(); i++) {
-        #ifdef A2SERVER_PATCH
+        #ifndef A2CLIENT
         // bug_0010: skip deleting zombie items (zeroed vtable)
         if (*reinterpret_cast<void**>(this->items[i]) != nullptr) {
             delete this->items[i];
@@ -118,7 +118,7 @@ CMultiShopInstance::~CMultiShopInstance() {
     }
 }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 static void LogMoneyCheatAttempt(Player* player) {
     CString msg;
     msg.Format("E667: Money cheat attempt from character \"%s\"", static_cast<const char*>(player->name));
@@ -136,7 +136,7 @@ void CMultiShopInstance::Sell() {
         Item* item = this->inventory.items.GetNext(next_pos);
 
         if (item && item->pOwner != nullptr && item->worth != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             int64_t price64 = static_cast<int64_t>(static_cast<uint16_t>(item->count)) * static_cast<int64_t>(item->worth);
             if (price64 > INT32_MAX || price64 < INT32_MIN) {
                 LogMoneyCheatAttempt(this->unit->pOwner);
@@ -181,7 +181,7 @@ void CMultiShopInstance::Buy() {
         Item* item = this->inventory.items.GetNext(next_pos);
 
         if (item && item->pOwner == nullptr) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             int64_t price64 = static_cast<int64_t>(static_cast<uint16_t>(item->count)) * static_cast<int64_t>(item->worth);
             if (price64 > INT32_MAX || price64 < INT32_MIN) {
                 LogMoneyCheatAttempt(this->unit->pOwner);
@@ -487,7 +487,7 @@ Item* CMultiShopTemplate::BuyItem(Humanoid* humanoid, int16_t src_slot, int32_t 
 
 // 547644 (client: 52c5bb)
 bool CMultiShopTemplate::OpenShopFor(Unit* unit) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (CMultiShopInstance* existing = this->FindInstanceFor(static_cast<Humanoid*>(unit))) {
         existing->SetUnit(unit);
         existing->SendShelfState(-1);

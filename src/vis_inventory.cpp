@@ -1,5 +1,5 @@
 #include <winsock2.h>
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/hotkeys.h"
 #endif
 #include <ws2tcpip.h>
@@ -243,7 +243,7 @@ int32_t VisInvBase::PlaceDraggedItem(int32_t idx) {
     } else {
         this->BindGridSource(this->grid_source);
     }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Skip sending a no-op move back to the same slot (avoids double-click
     // weapon swap blinking when click 1 triggers a 1px drag-and-drop).
     if (tab == main_wnd->drag_src_tab && idx == main_wnd->drag_src_slot) {
@@ -484,7 +484,7 @@ void VisBagInventory::Draw() {
         g_bmp_invframe->DrawSubRectMasked(screen_rect.left + edge_width + 0x110 + i * 0x50, screen_rect.top, 0xc0, 0, 0x110, g_bmp_invframe->GetHeight(0));
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (edge_width != 0 && g_bmp_inv1024l != nullptr && g_bmp_inv1024r != nullptr) {
 #else
     if (edge_width != 0 && g_ScreenSize.bottom > 600) {
@@ -504,7 +504,7 @@ void VisBagInventory::Draw() {
     CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
 
     if (this->grid_source != nullptr) {
-        #ifdef A2CLIENT_PATCH
+        #ifdef A2CLIENT
         if (this->visible_startref == nullptr) { // CRASH_fix_4AAB7E (client 4AAB7E): null guard
             return;
         }
@@ -586,7 +586,7 @@ void VisBagInventory::Draw() {
             this->DrawGlowTrail(cell_x, cell_y, i);
         }
 
-#if defined(A2CLIENT) && defined(A2CLIENT_PATCH)
+#ifdef A2CLIENT
         // Tangar mark_item_hotkey (4AAC7C): custom-hotkey labels replace the
         // retail F4-F12 labels.
         entry = this->grid_source->GetAt(i + *this->visible_startref);
@@ -641,7 +641,7 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, CPoint pos) {
         }
     } else {
         int32_t stack_count = this->grid_source->GetAt(idx)->count;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // p10itm.xck (4ab2a8 -> 6e21d0): Shift = all, Alt = min(count, 1000), Ctrl = min(count, 10), else 1
         if (g_kbShiftState != 0) {
             count = stack_count;
@@ -683,7 +683,7 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4A7441
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 // Tangar pack_scrolling: PSCRL_gameInventory replaces the retail (base-class)
 // VisBagInventory::OnKeyDown - PageUp/PageDown page through the bags, one bag
 // column per step (page width = (screen width - 240) / 80 - 1).
@@ -717,7 +717,7 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
             if (screen_rect.PtInRect(mouse_pt)) {
                 int32_t idx = this->GetSlotAt({g_mousept.GetX(), -g_mousept.GetY()});
                 if (idx >= 0) {
-#if defined(A2CLIENT) && defined(A2CLIENT_PATCH)
+#ifdef A2CLIENT
                     // Tangar item_hotkey_set (4AB545): the custom-hotkey map
                     // owns the binding (with its own dedup); retail dedup skipped.
                     tangar_hotkeys::ItemHotkeySet((int32_t)wparam + VK_F4, this->grid_source->GetAt(idx));
@@ -733,7 +733,7 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
                 }
             }
         } else {
-#if defined(A2CLIENT) && defined(A2CLIENT_PATCH)
+#ifdef A2CLIENT
             // Tangar item_hotkey_find (4AB61A): match against the custom hotkey.
             UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam + VK_F4);
             if (tangar_hotkey != nullptr && this->grid_source != nullptr) {
@@ -1186,7 +1186,7 @@ int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, CPoint pos) {
         if (main_wnd->drag_src_slot >= 0 && main_wnd->drag_src_slot < this->grid_source->GetSize() && main_wnd->drag_entry == nullptr) {
             int32_t stack_count = this->grid_source->GetAt(main_wnd->drag_src_slot)->count;
             int32_t count;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // p10itm.xck (4ba637 -> 6e21d0): Shift = all, Alt = min(count, 1000), Ctrl = min(count, 10), else 1
             if (g_kbShiftState != 0) {
                 count = stack_count;
@@ -1624,7 +1624,7 @@ void VisShopShelfGrid::ClearCategoryGrids() {
 
 // 4b777c (client: 4bc146)
 int32_t VisShopShelfGrid::OnKeyDown(uint32_t wparam) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar pack_scrolling (PSCRL_shopShelfOnKeyDown, client vtable slot
     // 0x5D92F4): the shelf page keys only reach the retail handler with Ctrl held.
     if (GetAsyncKeyState(VK_CONTROL) == 0) {
@@ -2590,7 +2590,7 @@ int32_t VisSpellBook::OnLButtonUp(uint32_t wparam, CPoint pos) {
             }
         } else {
             CVisualObject* obj = main_wnd->vis_root->FindChild(1000);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (obj != nullptr) {
                 ((VisShop*)obj)->CancelItemDrag();
             }
@@ -2628,7 +2628,7 @@ int32_t VisSpellBook::OnKeyDown(uint32_t wparam) {
         uint32_t spell_id = 0;
         if (this->pressed == -1) {
             CPoint pt;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             GetLogicalCursorPos(&pt);
 #else
             GetCursorPos(&pt);
@@ -2656,7 +2656,7 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         this->pressed = -1;
     } else if (msg == VIS_MSG_SHORTCUT_KEY) {
         if (lparam == 0) {
-#if defined(A2CLIENT) && defined(A2CLIENT_PATCH)
+#ifdef A2CLIENT
             // Tangar spell_hotkey_use (4CF5DF): select from the custom hotkey.
             UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam + VK_F4);
             if (tangar_hotkey != nullptr && tangar_hotkey->kind == 1) {
@@ -2668,7 +2668,7 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             }
 #endif
         } else {
-#if defined(A2CLIENT) && defined(A2CLIENT_PATCH)
+#ifdef A2CLIENT
             // Tangar spell_hotkey_set_mouse/set_selected (4CF4EE/4CF562): the
             // custom-hotkey map owns the binding (with its own dedup).
             if (this->pressed == -1) {
@@ -2684,11 +2684,7 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 #else
             if (this->pressed == -1) {
                 CPoint pt;
-#ifdef A2CLIENT_PATCH
-                GetLogicalCursorPos(&pt);
-#else
                 GetCursorPos(&pt);
-#endif
                 int32_t idx = this->HitTestSpellCell(&pt);
                 if (idx >= 0) {
                     main_wnd->m_GameSession.shortcuts[wparam].SetSpell((short)idx);
@@ -2728,7 +2724,7 @@ void VisSpellBook::Draw() {
         left = 0;
     }
     if (left != 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         CRect prev_clip;
         GetClipRect(&prev_clip);
         SetClipRect(rc.left, rc.top, rc.right - 0x10, rc.bottom);
@@ -2782,7 +2778,7 @@ void VisSpellBook::Draw() {
     }
     for (int32_t i = 0; i < 0x18; i++) {
         if (((mc->selected_available_spell_mask | mc->active_spell_effect_mask) & (1 << (i & 0x1F))) != 0) {
-#if defined(A2CLIENT) && defined(A2CLIENT_PATCH)
+#ifdef A2CLIENT
             // Tangar mark_spell_hotkey (4CEFBA): custom spell-hotkey labels
             // replace the retail F4-F12 labels.
             tangar_hotkeys::DrawSpellHotkeyLabel(left + rc.left, rc.top, i, this->pressed);

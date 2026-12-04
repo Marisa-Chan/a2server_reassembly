@@ -1,5 +1,5 @@
 #include <winsock2.h>
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/hotkeys.h"
 #include "patch/locale.h"
 #include "patch/stats_level.h"
@@ -357,10 +357,8 @@ void VisCharSelectList::FreeBitmaps() {
         delete this->bmp_down_shine_on;
     }
     this->bmp_down_shine_on = nullptr;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     this->bmp_arrow_up = nullptr;
     this->bmp_arrow_down = nullptr;
-#endif
 }
 
 
@@ -569,10 +567,8 @@ void VisCharSelectList::ResetListState() {
     this->selected_row = 0;
     this->hovered_row = -1;
     this->renaming = 0;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     this->bmp_arrow_up = nullptr;
     this->bmp_arrow_down = nullptr;
-#endif
 }
 
 
@@ -904,14 +900,12 @@ int32_t VisCharSelect::OnMouseMove(uint32_t wparam, CPoint pos) {
     if (!btn_area.PtInRect(pos)) {
         this->buttons->ResetMouseBoxes();
     }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     CRect list_area = this->roster_list->GetRect() + top_left;
     if (!list_area.PtInRect(pos)) {
         this->roster_list->bmp_arrow_up = nullptr;
         this->roster_list->bmp_arrow_down = nullptr;
         this->roster_list->hovered_row = -1;
     }
-#endif
     CRect stats_area = this->vis_stats->GetRect() + top_left;
     if (stats_area.PtInRect(pos)) {
         g_Cursors[0]->Use();
@@ -1324,7 +1318,7 @@ void VisCharGenStats::LoadBitmaps() {
     tangar_stats::creating_new_character = true;
 #endif
     this->FreeBitmaps();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     this->bmp = new CBmp64(tangar_locale::gfx_chrgen_leftup);
 #else
     this->bmp = new CBmp64("main\\graphics\\chrgen\\leftup.bmp");
@@ -2311,7 +2305,7 @@ void VisCharInfo::Draw() {
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP)) != 0 && (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // Tangar is_spell_book_open (4B758F): the open/closed book sprite is the
         // only reliable spell-book indicator, so record it while drawing.
         bool tangar_book_open = map->IsBookOpen() != 0;
@@ -2360,7 +2354,7 @@ void VisCharInfo::Draw() {
         if (found_obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
             structure = (CStructure*)found_obj;
         } else {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // Deviation guard: the retail else-branch casts any non-CStructure
             // CGameObject to CUnit*; hovering a short-vtable object (e.g. a
             // Pointer decoration) walks off the CUnit vtable when the portrait
@@ -2376,7 +2370,7 @@ void VisCharInfo::Draw() {
         if (map->primary_selected_object->IsKindOf(RUNTIME_CLASS(CStructure))) {
             structure = (CStructure*)map->primary_selected_object;
         } else {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (map->primary_selected_object->IsKindOf(RUNTIME_CLASS(CUnit))) {
                 unit = (CUnit*)map->primary_selected_object;
             }
@@ -2394,7 +2388,7 @@ void VisCharInfo::Draw() {
             sprintf(hp_text, "%d/%d", structure->hp, structure->hp_max);
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x36, hp_text, CGameFont::ALIGN_HCENTER, clrsh_Oxley, 1);
         } else {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (structure->typeId < 0 || structure->typeId >= g_StructuresInfo.GetSize() || g_StructuresInfo[structure->typeId] == nullptr) {
                 UnlockBackSurface();
                 this->dirty = 0;
@@ -2429,7 +2423,7 @@ void VisCharInfo::Draw() {
                 char fname[0x100];
                 char full_path[0x100];
                 GetTempPathA(0x100, temp_path);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), unit->unit_id);
 #else
                 sprintf(fname, "allods-2-%d.$$$", unit->unit_id);
@@ -2497,7 +2491,7 @@ const char* VisCharInfo::GetHint() {
     if ((main_wnd->dialogsMask & DIALOG_MASK_POPUP) != 0) {
         return nullptr;
     }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP | DIALOG_MASK_INGAME)) == 0) {
         return nullptr;
     }
@@ -2584,14 +2578,14 @@ const char* VisCharInfo::GetHint() {
         return nullptr;
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (!sel->IsKindOf(RUNTIME_CLASS(CUnit))) {
         return nullptr;
     }
 #endif
     CUnit* unit = (CUnit*)sel;
     if (unit->map_player != nullptr && unit->map_player->index != 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (map->my_main_unit == nullptr || map->my_main_unit->SharesVisionWithUs(unit->map_player->index) == 0) {
 #else
         if (map->my_main_unit->SharesVisionWithUs(unit->map_player->index) == 0) {
@@ -2767,7 +2761,7 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
             return 1;
         }
         if (token->slot_code >= 5 && token->slot_code <= 8) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             VisShop* shop = (VisShop*)main_wnd->vis_root->FindChild(1000);
             if (shop != nullptr) {
                 shop->CancelItemDrag();
@@ -2792,7 +2786,7 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
             this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
             map->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
             if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 CVisualObject* shop = main_wnd->vis_root->FindChild(1000);
                 if (shop != nullptr) {
                     shop->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
@@ -3015,7 +3009,7 @@ int32_t VisCharInfo::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
 
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar panel_toggle (4B6977): remember the char-info panel object.
     tangar_hotkeys::RememberPanel(this);
 #endif
@@ -3089,7 +3083,7 @@ void VisCharInfo::UpdateCursor() {
         if (main_wnd->drag_entry != nullptr) {
             VisShop* shop = (VisShop*)main_wnd->vis_root->FindChild(0x3E8);
             TokenEntry* token = main_wnd->drag_entry;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if ((shop != nullptr && shop->placement_lock != 0) || token->slot_code == 1 || token->slot_code == 2) {
 #else
             if (shop->placement_lock != 0 || token->slot_code == 1 || token->slot_code == 2) {

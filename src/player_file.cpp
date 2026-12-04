@@ -1,8 +1,8 @@
 #include "player_file.h"
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/stats_level.h"
 #endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
 #include "patch/config_new.h"
 #include "patch/flags.h"
 #include "patch/tangar_log.h"
@@ -417,7 +417,7 @@ int32_t __cdecl WritePlayerFile(const char* filename, FileSectionBasicInfo* basi
         WriteEncryptedSection(file, player_file::SEC_INVENTORY, GetPacketPayload(merged_inventory), GetPacketPayloadSize(merged_inventory));
     }
 
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     // part_of_save hook (4F62B1): log character save completion under SVL_SAVES.
     if (Config::LogMode & SVL_SAVES) {
         Printf("Saved successfully!");
@@ -560,10 +560,6 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
                         sec->hat_id = mwnd->net_session.hat_id;
                     }
                     if (sec->hat_id == mwnd->net_session.hat_id
-#if defined(A2CLIENT) && !defined(A2CLIENT_PATCH)
-                        // p10ach.xck (497083): disable 0xbabad0d0 wildcard HAT ID fallback
-                        || (sec->hat_id == 0xbabad0d0 && mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat && mwnd->hat_settings.deathmatch)
-#endif
                         ) {
                         FILETIME tm;
                         ff.GetLastWriteTime(&tm);

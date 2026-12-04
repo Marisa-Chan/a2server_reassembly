@@ -1260,12 +1260,7 @@ void CTriggersDlg::OnDeleteTrigger() {
             this->inst_names[2] = item->name;
         }
         if (this->current.inst_ids[3] == item->id) {
-#ifdef A2EDITOR_PATCH
             this->inst_names[3] = item->name;
-#else
-            // Original binary quirk: writes slot 3 match to inst_names[0] (+0x24C)
-            this->inst_names[0] = item->name;
-#endif
         }
     }
 

@@ -200,7 +200,7 @@ void VisShop::DrawBackground(CRect* rect) {
 // 4ba342 (client: 4bed12)
 VisShop::VisShop(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* btm)
     : VisScreen(_id, l, t, r, b, btm) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     this->dialog_active = 0;
 #endif
     this->placement_lock = 1;
@@ -328,7 +328,7 @@ void VisShop::DoClose(uint32_t code) {
 
 // 4badcb (client: 4bf798)
 int32_t VisShop::OnMouseMove(uint32_t wparam, CPoint pos) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (this->dialog_active == 0 || this->select_info_panel == nullptr) {
         return 0;
     }
@@ -421,7 +421,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
     switch (msg) {
     case VIS_MSG_FRAME_TICK:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->select_info_panel == nullptr || this->gameplay == nullptr) {
             break;
         }
@@ -442,7 +442,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         break;
     case VIS_MSG_TOGGLE_SPELL_PANEL:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0) {
             break;
         }
@@ -454,7 +454,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         break;
     case VIS_MSG_REFRESH_ITEM_GRIDS:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->gameplay == nullptr) {
             if (lparam != 0) {
                 CArray<TokenEntry*>* entries = (CArray<TokenEntry*>*)lparam;
@@ -470,7 +470,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             this->to_sell->RefreshGrid();
             this->assortiment->RefreshGrid();
             this->to_buy->RefreshGrid();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (this->gameplay->primary_selected_object != nullptr) {
                 ((CUnit*)this->gameplay->primary_selected_object)->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
             }
@@ -481,7 +481,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         } else {
             switch (wparam) {
             case 1:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 if (this->gameplay->primary_selected_object != nullptr) {
                     ((CUnit*)this->gameplay->primary_selected_object)->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
                 }
@@ -512,7 +512,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         break;
     case VIS_MSG_SELECT_PREV:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->gameplay == nullptr) {
             break;
         }
@@ -521,7 +521,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         this->dirty |= 1;
         break;
     case VIS_MSG_SELECT_NEXT:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->gameplay == nullptr) {
             break;
         }
@@ -539,7 +539,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         break;
     case VIS_MSG_SET_OPTION:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->gameplay == nullptr) {
             break;
         }
@@ -753,7 +753,7 @@ CString VisShop::GetAssetSubdir() {
 
 // 4bcda0 (client: 4c1771)
 void VisShop::RecalcShopGold() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (this->gameplay == nullptr || this->gameplay->my_main_unit == nullptr) {
         return;
     }
@@ -818,7 +818,7 @@ void VisShop::CancelItemDrag() {
     ApplyCursor(g_Cursors[0]);
     switch (main_wnd->drag_src_tab) {
     case 1:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->select_info_panel != nullptr) {
             ((VisCharInfo*)this->select_info_panel)->EquipDraggedItem(main_wnd->drag_src_slot);
         }
@@ -2332,7 +2332,7 @@ void VisShopDruid::LoadShopSfx() {
     ReloadSfx(&this->snd_inshop, "SFX\\Town_Druid\\Inn\\Dforest2.wav");
     ReloadSfx(&this->snd_out, "SFX\\Out.wav");
     ReloadSfx(&this->snd_undo, "SFX\\Undo.wav");
-#ifndef A2CLIENT_PATCH
+#ifndef A2CLIENT
     // dem_shop.xck (4c664a): return before loading bird/tool ambient SFX
     ReloadSfx(&this->snd_bird[0], "SFX\\Town_druid\\Inn\\Dbird4.wav");
     ReloadSfx(&this->snd_bird[1], "SFX\\Town_druid\\Inn\\Dbird41.wav");
@@ -2364,7 +2364,7 @@ void VisShopDruid::UpdateShopSfx() {
     }
     if (now - this->bird_tick > (uint32_t)this->next_bird) {
         int32_t bird = GetRandS16(3) + 1;
-#ifndef A2CLIENT_PATCH
+#ifndef A2CLIENT
         // dem_shop.xck (4c6416..4c6469): skip bird ambient SFX Play() calls
         if (bird == 1) {
             this->snd_bird[0]->Play();
@@ -2381,7 +2381,7 @@ void VisShopDruid::UpdateShopSfx() {
     }
     if (now - this->tool_tick > (uint32_t)this->next_tool) {
         int32_t tool = GetRandS16(4) + 1;
-#ifndef A2CLIENT_PATCH
+#ifndef A2CLIENT
         // dem_shop.xck (4c64a8..4c64fe): skip tool ambient SFX Play() calls
         switch (tool) {
         case 1:
@@ -2517,7 +2517,7 @@ void VisShopDruid::FreeShopSfx() {
     FreeSfxSample(&this->snd_inshop);
     FreeSfxSample(&this->snd_out);
     FreeSfxSample(&this->snd_undo);
-#ifndef A2CLIENT_PATCH
+#ifndef A2CLIENT
     // dem_shop.xck (4c679f..4c6809): skip freeing unloaded bird/tool ambient SFX
     FreeSfxSample(&this->snd_bird[0]);
     FreeSfxSample(&this->snd_bird[1]);

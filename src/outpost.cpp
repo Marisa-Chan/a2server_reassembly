@@ -7,7 +7,7 @@
 #include "server.h"
 #include "unit.h"
 #include "world.h"
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 #include "patch/flags.h"
 #endif
 
@@ -83,7 +83,7 @@ void Outpost::RegenTick() {
             }
 
             Player* p = u->pOwner;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (p != nullptr && p->is_ai == 0 && (p->flags & 0xFF001000u) == GMF_GODMODE) {
 #else
             if (p != nullptr && p->is_ai == 0 && p->hat_player_id == 0xF6D04773u && p->flags == 4) {

@@ -25,7 +25,7 @@
 #include "virtual_caster.h"
 #include "world.h"
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 #include "patch/tangar_log.h"
 #include "patch/flags.h"
 #endif
@@ -40,11 +40,9 @@
 #include "patch/solo.h"
 #endif
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/damage_filter.h"
 #include "patch/player_info.h"
 #include "patch/tangar_log.h"
-#endif
 
 // 6cdb98
 std::array<CString, 10> MALE_HUMAN_NAMES = {"", "Biker", "Vasya", "Duke Killer", "Samuil", "Danath", "Legolas", "Fat Sam", "Ragnar", "Sir Gerald"};
@@ -191,7 +189,6 @@ void __cdecl ExecuteMeleeAttack(Unit* self, Unit* target) {
 
     // On a hit, non-mage units trigger the weapon's imbued spell.
     if (self->weapon != nullptr && self->weapon->imbued_spell != nullptr && (self->unit_attrs & Unit::ATTR_MAGE) == 0) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         uint8_t spell_id = self->weapon->imbued_spell->spell_id;
         if ((damage > 0 && (target->hp > 0 || spell_id == spell::prismatic_spray)) || spell_id == spell::fire_ball) {
             self->casting_spell = self->weapon->imbued_spell;
@@ -210,15 +207,6 @@ void __cdecl ExecuteMeleeAttack(Unit* self, Unit* target) {
             self->casting_spell = nullptr;
             self->casting_item = nullptr;
         }
-#else
-        if ((damage > 0 && target->hp > 0) || self->weapon->imbued_spell->spell_id == spell::fire_ball) {
-            self->casting_spell = self->weapon->imbued_spell;
-            self->casting_item = self->weapon;
-            self->casting_spell->ExecuteOnTarget(self, target);
-            self->casting_spell = nullptr;
-            self->casting_item = nullptr;
-        }
-#endif
     }
 
     if (was_alive || target->hp > -10) {
@@ -896,7 +884,7 @@ void Unit::ProcessEffects() {
                         if (this->casting_item != nullptr) {
                             if (this->casting_item->item_id.slot == item_slot::magic_item) {
                                 delete this->casting_item;
-                                #ifdef A2SERVER_PATCH
+                                #ifndef A2CLIENT
                                 // bug_0005: some_spell can be a zombie (zeroed
                                 // vtable) - skip the delete instead of crashing
                                 if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
@@ -923,7 +911,7 @@ void Unit::ProcessEffects() {
                     }
                     this->charge_countdown = (int8_t)(this->relax + relax_extra + Random0N(3));
                     if ((this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) && this->casting_spell != nullptr) {
-                        #ifdef A2SERVER_PATCH
+                        #ifndef A2CLIENT
                         // bug_0006: spell values array can be empty (null
                         // m_pData) - skip the add instead of crashing
                         if (this->casting_spell->spell_info->Values().GetSize() != 0) {
@@ -947,7 +935,7 @@ void Unit::ProcessEffects() {
     case EXEC_INTERACT_BUILDING: { // Interact with building
             BuildingsList* building_list = g_Server->object_lists->building_list;
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             // Prefer the building the player actually clicked; fall back to the retail "scan a nearby building 2 cells away".
             Building* clicked = this->ai_state != nullptr ? this->ai_state->enter_building : nullptr;
             if (clicked != nullptr) {
@@ -971,7 +959,7 @@ void Unit::ProcessEffects() {
                 }
                 if (building->IsKindOf(&Pointer::classPointer)) { // Pointer
                     Pointer* ptr = static_cast<Pointer*>(building);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                     if (ptr->script_instance_id >= 0) {
                         g_World->DoScriptInstID(ptr->script_instance_id, this->pOwner);
                     }
@@ -1038,7 +1026,7 @@ int32_t Unit::IsHumanoid() {
 // 52a504 (client: 518a17)
 void Unit::ReleaseObjects() {
     if (this->casting_item && this->casting_item->item_id.slot == item_slot::magic_item) {
-        #ifdef A2SERVER_PATCH
+        #ifndef A2CLIENT
         // bug_0002: some_item can be a zombie (destroyed earlier, zeroed
         // vtable) - skip the delete instead of crashing on virtual dispatch
         if (*reinterpret_cast<void**>(this->casting_item) != nullptr) {
@@ -1049,7 +1037,7 @@ void Unit::ReleaseObjects() {
         #endif
         this->casting_item = nullptr;
         if (this->casting_spell) {
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             // bug_0003: same zombie guard for some_spell
             if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
                 delete this->casting_spell;
@@ -1093,11 +1081,9 @@ void Unit::ReleaseObjects() {
         this->spell_book = nullptr;
     }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     while (!this->_effects.IsEmpty()) {
         delete this->_effects.RemoveHead();
     }
-#endif
 }
 
 // 52c8e5 (client: 51a457)
@@ -1263,14 +1249,8 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
             int16_t protection = this->protections.magic_protections[sphere];
             if (protection != 0) {
                 spell_dmg = (int32_t)((100.0 - protection) * (double)spell_dmg / 100.0 + 0.75);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 // srv_pvm.xck + verify_damage hook (536F42..537087 -> 504033)
                 spell_dmg = TangarOnDamage(attacker, this, static_cast<int16_t>(spell_dmg));
-#else
-                if (spell_dmg < 0) {
-                    spell_dmg = 0;
-                }
-#endif
             }
         } else {
             LogMessage(CString("Unknown magic damage type"));
@@ -1284,7 +1264,7 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
     if (attacker != nullptr && attacker->monster_info != nullptr) {
         if (attacker->pOwner == nullptr) {
             this->last_hit_by = nullptr;
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
         // prevent_suicide_regular hook (5370ED): self-damage must not
         // overwrite the kill attribution
         } else if (this != attacker) {
@@ -1305,12 +1285,8 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
         }
     }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // srv_pvm.xck + verify_damage hook (537171 -> 504033)
     return TangarOnDamage(attacker, this, static_cast<int16_t>(cumulative));
-#else
-    return cumulative > 0 ? cumulative : 0;
-#endif
 }
 
 // 52f566 (client: 51b4fa)
@@ -1353,7 +1329,7 @@ void Unit::AwardCastExperience(Unit*, int32_t)
 
 // 52a771 (client: 518c4b)
 int32_t Unit::GetCorpseDecayTime() {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_0004: monster_info may be null (guards the whole deref chain)
     if (this->monster_info == nullptr) {
         return 0;
@@ -1407,13 +1383,11 @@ void Unit::InitDefaultStats() {
 
 // 52c409 (client: 519fb1) - Return unit to map.
 int32_t Unit::ReturnToMap() {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // add_player_to_map hook (52C409): skip if already on the map ((unit_attrs & 8) == 0)
     // to prevent duplicate g_ServerUnits insertions (speed-hack exploit).
     if ((this->unit_attrs & ATTR_PHASED_OUT) == 0) {
         return 0;
     }
-#endif
     // First try to place unit at the exact position.
     uint8_t y = this->position->GetY();
     uint8_t x = this->position->GetX();
@@ -1422,7 +1396,6 @@ int32_t Unit::ReturnToMap() {
         y = this->position->GetY();
         x = this->position->GetX();
         if (!this->PlaceOnMap(x, y, 3)) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             // imp_ReturnFail hook (52C45E): schedule forced-return retry for main unit.
             if (this->pOwner != nullptr && this == this->pOwner->main_unit) {
                 if (PlayerInfo* pi = PI_Get(this->pOwner)) {
@@ -1432,19 +1405,13 @@ int32_t Unit::ReturnToMap() {
                 }
             }
             return 0;
-#else
-            LogMessage(CString("Unit can't return to map - no free place"));
-            return 0;
-#endif
         }
     }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->pOwner != nullptr && this == this->pOwner->main_unit) {
         if (PlayerInfo* pi = PI_Get(this->pOwner)) {
             pi->ShouldReturn = false;
         }
     }
-#endif
     g_ServerUnits->AddTail(this);
     this->unit_attrs &= ~ATTR_PHASED_OUT;
     g_NetStru1_main.BroadcastUnitState(this);
@@ -2003,11 +1970,9 @@ void Unit::InitDefaults(const CString& str) {
     this->seen_by_mask = 0;
     this->seen_by_mask_prev = 0;
     this->ownership_changed = 0;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     this->sent_to_mask = 0;
     this->coarse_path.RemoveAll();
     this->local_path.RemoveAll();
-#endif
     memset(this->pending_update_mask, 0, 0x40);
     this->InitDefaultStats();
     if (!str.IsEmpty()) {
@@ -2827,7 +2792,7 @@ uint32_t Humanoid::RecalcExperience() {
 
 // 530745 (client: 51c507)
 void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // imp_GMNoLevelUp hook (530745): full GMs (GMF_ANY) don't level up
     if (this->pOwner != nullptr && (this->pOwner->flags & GMF_ANY) == GMF_ANY) {
         return;
@@ -3070,14 +3035,14 @@ void Humanoid::CopyFrom(Humanoid* other) {
 
 // 53116b (client: 51cefe) - Reduce humanoid's skills and revive the unit.
 void Humanoid::ReviveWithPenalty() {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // player_respawned_init hook (53118A)
     if (this->pOwner != nullptr) {
         Printf("Player %s respawned.\n", (const char*)this->pOwner->name);
     }
     #endif
     this->experience = 0;
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // imp_GMNoLevelDown hook (53126B): full GMs (GMF_ANY) skip the
     // respawn experience penalty
     if (!(this->pOwner != nullptr && (this->pOwner->flags & GMF_ANY) == GMF_ANY))
@@ -3209,7 +3174,7 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
 
 // 532dde (client: 51e92e)
 void Humanoid::ApplyHumanInfo(CArray<HumanInfoData>* data) {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_0007: empty human info array (null m_pData) - skip applying the data
     if (data->GetData() == nullptr) {
         return;

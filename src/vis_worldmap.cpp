@@ -1,5 +1,5 @@
 #include <winsock2.h>
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/locale.h"
 #endif
 #include <ws2tcpip.h>
@@ -393,7 +393,7 @@ void VisGlobalMap::DoOpen() {
     g_mousept.DisableHint();
     this->LoadBitmaps();
     this->LoadSamples();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     ReadFileToString(tangar_locale::globalmap, &g_MissionText);
 #else
     ReadFileToString("main\\text\\globalmap.txt", &g_MissionText);
@@ -592,13 +592,13 @@ VisGlobalMap::VisGlobalMap(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
 void VisGlobalMap::LoadBitmaps() {
     this->FreeBitmaps();
     if (this->umoirMapMode != 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         this->gmap = new CBmp64(tangar_locale::gfx_umoir);
 #else
         this->gmap = new CBmp64("main\\graphics\\Global.Map\\Umoir.bmp");
 #endif
     } else {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         this->gmap = new CBmp64(tangar_locale::gfx_gmap);
 #else
         this->gmap = new CBmp64("main\\graphics\\Global.Map\\GMap.bmp");

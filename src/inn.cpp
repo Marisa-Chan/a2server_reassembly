@@ -26,7 +26,7 @@
 #include "world.h"
 #include "map_stuff.h"
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 #include "patch/config_new.h"
 #endif
 
@@ -113,7 +113,7 @@ void Inn::InnCreateQuests(Player* player) {
     }
 
     // ---- Player level info ----
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (player == nullptr || player->main_unit == nullptr) {
         return;
     }
@@ -160,7 +160,7 @@ void Inn::InnCreateQuests(Player* player) {
                 continue;
             }
 
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             // bug_0017: an AI player's unit_list can be null - bail out of
             // quest generation (recovery = function exit; the histogram loops
             // have no observable side effects, so guarding the first walk
@@ -740,7 +740,7 @@ void Inn::RegenTick() {
     POSITION pos = this->unit_list.unit_list.GetHeadPosition();
     while (pos) {
         Unit* unit = this->unit_list.unit_list.GetNext(pos);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (unit->pOwner == nullptr) {
             break;
         }
@@ -755,7 +755,7 @@ void Inn::RegenTick() {
     this->quest_roll_counter++;
 
     int roll_interval;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     roll_interval = Config::QuestRollInterval;
 #else
     roll_interval = Inn::DEFAULT_ROLL_INTERVAL;

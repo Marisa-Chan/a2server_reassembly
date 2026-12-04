@@ -53,7 +53,7 @@ ASSERT_SIZE(VisInvBase, 0x20ac);
 class VisBagInventory : public VisInvBase {
 public:
     virtual ~VisBagInventory(); // 4a7830 (client: 4aba40)
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar pack_scrolling (PSCRL_gameInventory, client vtable slot 0x5D8BAC):
     // the retail class inherits CVisualObject::OnKeyDown; the patched client
     // pages through the bags with PageUp/PageDown.

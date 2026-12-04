@@ -31,11 +31,11 @@
 #include "inventory.h"
 #include "shelf.h"
 #include "shop.h"
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/hat_client.h"
 #include "patch/flags.h"
 #endif
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 #include <cerrno>
 #include <string>
 #include "patch/flags.h"
@@ -47,12 +47,9 @@
 #include "patch/hat_net.h"
 #endif
 // The HAT control link and its socket wrappers are part of every patched build.
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/config_new.h"
 #include "patch/hat_net.h"
-#endif
 
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
 #include "patch/netlog.h"
 
 namespace {
@@ -67,7 +64,6 @@ long netlog_peer_port(SOCKET s) {
     return 0;
 }
 } // namespace
-#endif
 
 
 uint32_t g_SpectatorState;
@@ -82,7 +78,7 @@ CHlDriver g_NetStru1_local(0);  //6b16b0
 CLlDriver g_CLlDriver(Allods2GUID, &g_NetStru1_main); //6d07a0
 CLlDriver g_HatLLDriver(Allods2GUID, &CHlDriver::HatConnector); //6cdbc0
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 namespace {
 
 const char* TcpDriverLabel(const CLlDriver* drv) {
@@ -179,7 +175,7 @@ PackerDat::~PackerDat() {
 void CHlDriver::AnnouncePlayerName(const CString& name, Player* player) {
     PacketJoin& pkt = PacketJoin::Inst;
     pkt.id = CHAT;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     strncpy(pkt.name, name, sizeof(pkt.name) - 1);
     pkt.name[sizeof(pkt.name) - 1] = '\0';
 #else
@@ -209,7 +205,7 @@ void CHlDriver::SendExistingPlayers(Player* player) {
         if (p == player) {
             continue;
         }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         // adm_invis hook (51C901): invisible GMs are hidden from the joining
         // player's view of the world
         if ((p->flags & GMF_INVISIBLE) == GMF_INVISIBLE) {
@@ -219,7 +215,7 @@ void CHlDriver::SendExistingPlayers(Player* player) {
 
         PacketJoin& packet = PacketJoin::Inst;
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         strncpy(packet.name, p->name, sizeof(packet.name) - 1);
         packet.name[sizeof(packet.name) - 1] = '\0';
 #else
@@ -294,7 +290,7 @@ void CHlDriver::SendBarePacket(uint8_t id, Player* player) {
 void CHlDriver::AnnouncePlayer(Player* player) {
     PacketJoin& packet = PacketJoin::Inst;
     packet.id = PLAYER_ANNOUNCED;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     strncpy(packet.name, player->name, sizeof(packet.name) - 1);
     packet.name[sizeof(packet.name) - 1] = '\0';
 #else
@@ -342,7 +338,7 @@ void CHlDriver::SendArenaScore(CString& name, uint32_t score, char type, Player*
     } else {
         packet.id = CHAT;
     }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     strncpy(packet.name, name, sizeof(packet.name) - 1);
     packet.name[sizeof(packet.name) - 1] = '\0';
 #else
@@ -780,7 +776,6 @@ void CHlDriver::UpdateConnStats() {
 
 // 51e289 (client: 50ec97) - Send hat lobby info packet
 void CHlDriver::SendHatLobbyInfo(int32_t player_count, CString source, int32_t map_level, int32_t game_type, int32_t map_range) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_UpdateInfo hook (51E289): push server status over the HAT control
     // layer instead of legacy 0xD2 HAT_LOBBY_INFO so HAT preserves SERVER_CAP_DETAILED_INFO.
     if ((Config::ServerCaps & SVC_DETAILED_INFO) != 0) {
@@ -789,11 +784,10 @@ void CHlDriver::SendHatLobbyInfo(int32_t player_count, CString source, int32_t m
                                      static_cast<uint8_t>(map_range));
         return;
     }
-#endif
     PacketJoin& pkt = PacketJoin::Inst;
     pkt.id = HAT_LOBBY_INFO;
     pkt.__as_dword = player_count | (map_level << 8) | (game_type << 16) | (map_range << 24);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     strncpy(pkt.name, source, sizeof(pkt.name) - 1);
     pkt.name[sizeof(pkt.name) - 1] = '\0';
 #else
@@ -806,7 +800,7 @@ void CHlDriver::SendHatLobbyInfo(int32_t player_count, CString source, int32_t m
 // SendUnitUpdate: send unit state to a player (or all players if player==nullptr)
 // 519221 (client: 50ac91)
 void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_t props_flags, int32_t inv_start_index, int32_t inv_end_index) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (unit == nullptr) {
         return;
     }
@@ -864,7 +858,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         if (unit->pOwner != player) {
             mask &= UNIT_UPD_MONSTER_MASK;
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             // fix_0051946B hook (51946B): unit->monster_info may be null on non-humanoid units.
             if (unit->monster_info != nullptr && unit->monster_info->Values().GetSize() > 0)
 #endif
@@ -890,7 +884,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
             if (tid < unit_type::hero_fighter_male || tid > unit_type::humanoid_last) {
                 mask &= UNIT_UPD_OTHER_HERO_MASK;
             }
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             // bug_0001: unit->pOwner may be null here - skip the vision-share
             // check (keep the full mask) instead of crashing
             else if (g_World != nullptr && unit->pOwner != nullptr) {
@@ -1134,7 +1128,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
     }
 }
 
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
 // Ported from srvmgr/srvmgr.cpp:1192 (check_sig_c_s).
 bool IsAllowedClientPacketId(uint8_t c) {
     static const PacketId kAllowedClientPackets[] = {
@@ -1162,7 +1156,7 @@ bool IsAllowedClientPacketId(uint8_t c) {
 // DecodePacket
 // 51e7fc (client: 50f04e)
 Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     if (this != &HatConnector && ns2 != nullptr && ns2->is_local_player == 0 && !IsAllowedClientPacketId(cmd)) {
         Player* bad_player = (g_PlayersList != nullptr && ns2->player_id != 0)
             ? g_PlayersList->FindById(ns2->player_id)
@@ -1216,13 +1210,11 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
         pkt->ReadFrom(ns2);
         break;
         
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     case HAT_AUTH:
         pkt = &PacketJoin::Inst;
         pkt->id = cmd;
         pkt->ReadFrom(ns2);
         break;
-#endif
 
     default:
         LogMessage(CString("Drv: unknown cmd type!"));
@@ -1387,7 +1379,7 @@ Packet* CHlDriver::ReceivePacket(NetClientPeer* cli) {
     }
 
     uint8_t id = 0;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (!cli->ReadData(&id, 1)) {
         return nullptr;
     }
@@ -1489,7 +1481,7 @@ void CHlDriver::DisconnectClient(NetClientPeer* cli) {
         this->EnqueueDisconnectClient(this->local_client);
         this->local_client = nullptr;
     } else {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (this->lldriver != nullptr) {
             this->lldriver->DisconnectClient(cli->uid);
         }
@@ -1576,7 +1568,7 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
         lldriver->RestartModemServerDp();
     }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (g_Server && g_PlayersList) {
 #else
     if (g_Server) {
@@ -1894,7 +1886,7 @@ int NetClientPeer::ReadData(void* buf, uint32_t size) {
         this->received_buffers.RemoveHead();
         this->hldriver->ReleasePacketBuffer(buffer);
     }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (size > 0) {
         memset(buf, 0, size);
     }
@@ -1914,7 +1906,7 @@ void NetClientPeer::SetDrivers(CHlDriver* HlDriver, CLlDriver* LlDriver) {
 // 5161bf (client: 508e04)
 int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
     EnterCriticalSection(&this->critical_section);
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     constexpr INT_PTR kMaxQueuedRecvBuffers = 4096;
     if (this->is_local_player == 0 && this->hldriver != &CHlDriver::HatConnector &&
         this->received_buffers.GetCount() >= kMaxQueuedRecvBuffers) {
@@ -2387,11 +2379,7 @@ void CLlDriver::CloseTcpSocket(A2NetSock* sock) {
 
     sock->is_in_use = 0;
     if (sock->socket != INVALID_SOCKET) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         tangar_hat::CloseServerSocket(sock->socket);
-#else
-        closesocket(sock->socket);
-#endif
         sock->socket = INVALID_SOCKET;
     }
 
@@ -3007,7 +2995,7 @@ int CLlDriver::CreateTcp() {
     WSADATA wsa;
     int32_t wsa_err = WSAStartup(0x101, &wsa);
     if (wsa_err != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         Printf("[tcp:%s] CreateTcp: WSAStartup(0x101) failed: %s",
                TcpDriverLabel(this), FormatWinSockError(wsa_err).c_str());
 #endif
@@ -3018,7 +3006,7 @@ int CLlDriver::CreateTcp() {
         return 1;
     }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     Printf("[tcp:%s] CreateTcp: unexpected Winsock version wVersion=0x%04x (wHighVersion=0x%04x, expected 0x0101)",
            TcpDriverLabel(this), wsa.wVersion, wsa.wHighVersion);
 #endif
@@ -3095,7 +3083,7 @@ int CLlDriver::MakeSockAddr(const char* address, sockaddr_in* out, int port, int
     strcpy(buf, address);
 
     if (buf[0] == 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         Printf("[tcp:%s] MakeSockAddr: empty address string (default_port=%d, resolve=%d)",
                TcpDriverLabel(this), port, resolve);
 #endif
@@ -3117,7 +3105,7 @@ int CLlDriver::MakeSockAddr(const char* address, sockaddr_in* out, int port, int
     out->sin_family = AF_INET;
     if (InetPton(AF_INET, buf, &out->sin_addr.S_un.S_addr) != 1) {
         out->sin_addr.S_un.S_addr = INADDR_NONE;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (resolve == 0) {
             Printf("[tcp:%s] MakeSockAddr: InetPton failed for host=\"%s\" (raw=\"%s\", port=%u) with resolve=0; sin_addr left as INADDR_NONE",
                    TcpDriverLabel(this), buf, address, static_cast<unsigned int>(ntohs(out->sin_port)));
@@ -3131,7 +3119,7 @@ int CLlDriver::MakeSockAddr(const char* address, sockaddr_in* out, int port, int
         addrinfo* res = nullptr;
         int32_t gai_err = GetAddrInfo(buf, nullptr, &hints, &res);
         if (gai_err != 0 || res == nullptr) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             int32_t wsa_err = WSAGetLastError();
             Printf("[tcp:%s] MakeSockAddr: GetAddrInfo failed for host=\"%s\" (raw=\"%s\", port=%u): gai=%s, wsa=%s",
                    TcpDriverLabel(this), buf, address, static_cast<unsigned int>(ntohs(out->sin_port)),
@@ -3162,7 +3150,7 @@ int CLlDriver::StartServerTcp() {
 
     this->listen_socket.socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (this->listen_socket.socket == INVALID_SOCKET) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = WSAGetLastError();
         Printf("[tcp:%s] StartServerTcp: socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) failed: %s",
                TcpDriverLabel(this), FormatWinSockError(err).c_str());
@@ -3172,7 +3160,7 @@ int CLlDriver::StartServerTcp() {
     }
     u_long nonblock = 1;
     if (ioctlsocket(this->listen_socket.socket, FIONBIO, &nonblock) != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = WSAGetLastError();
         Printf("[tcp:%s] StartServerTcp: ioctlsocket(FIONBIO) warning on socket=0x%llx: %s",
                TcpDriverLabel(this), static_cast<unsigned long long>(this->listen_socket.socket),
@@ -3180,7 +3168,7 @@ int CLlDriver::StartServerTcp() {
 #endif
     }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (this->server_start_addr == nullptr) {
         Printf("[tcp:%s] StartServerTcp: server_start_addr is null", TcpDriverLabel(this));
         this->CloseTcp();
@@ -3190,7 +3178,7 @@ int CLlDriver::StartServerTcp() {
 
     sockaddr addr;
     if (this->MakeSockAddr(this->server_start_addr->address, (sockaddr_in*)&addr, 8000, 0) == 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         Printf("[tcp:%s] StartServerTcp: MakeSockAddr failed for address=\"%s\"",
                TcpDriverLabel(this), this->server_start_addr->address);
 #endif
@@ -3199,7 +3187,7 @@ int CLlDriver::StartServerTcp() {
     }
 
     if (bind(this->listen_socket.socket, &addr, sizeof(addr)) != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = WSAGetLastError();
         Printf("[tcp:%s] StartServerTcp: bind(%s) (raw=\"%s\", socket=0x%llx) failed: %s",
                TcpDriverLabel(this),
@@ -3213,7 +3201,7 @@ int CLlDriver::StartServerTcp() {
     }
 
     if (listen(this->listen_socket.socket, this->max_connections) != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = WSAGetLastError();
         Printf("[tcp:%s] StartServerTcp: listen(%s, backlog=%u, socket=0x%llx) failed: %s",
                TcpDriverLabel(this),
@@ -3227,9 +3215,8 @@ int CLlDriver::StartServerTcp() {
     }
 
     this->listen_socket.wait_obj = CreateEventA(NULL, 0, 0, NULL);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->listen_socket.wait_obj == nullptr) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = static_cast<int32_t>(GetLastError());
         Printf("[tcp:%s] StartServerTcp: CreateEventA failed: %s",
                TcpDriverLabel(this), FormatWinSockError(err).c_str());
@@ -3242,7 +3229,7 @@ int CLlDriver::StartServerTcp() {
     this->listen_socket.is_in_use = 1;
 
     if (_beginthread(AcceptThreadTcp, 0, this) == -1L) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t crt_err = errno;
         uint32_t dos_err = _doserrno;
         Printf("[tcp:%s] StartServerTcp: _beginthread(AcceptThreadTcp) failed: errno=%d (%s), doserrno=%u",
@@ -3254,18 +3241,8 @@ int CLlDriver::StartServerTcp() {
         this->CloseTcp();
         return 0;
     }
-#else
-    if (_beginthread(AcceptThreadTcp, 0, this) == -1L || this->listen_socket.wait_obj == nullptr) {
-        CloseHandle(this->listen_socket.wait_obj);
-        this->listen_socket.wait_obj = nullptr;
-        this->CloseTcp();
-        return 0;
-    }
 
-    this->guaranteed = 1;
-#endif
-
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     {
         sockaddr_in bound = *(const sockaddr_in*)&addr;
         int32_t bound_len = sizeof(bound);
@@ -3286,11 +3263,6 @@ int CLlDriver::StartServerTcp() {
 void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
     CLlDriver* drv = (CLlDriver*)context;
 
-#if !defined(A2SERVER_PATCH) && !defined(A2CLIENT_PATCH)
-    // setthreadp hook (522EA1) / SYSTEM_setThreadPriority (client 51259D):
-    // patched server and client skip raising the accept thread's priority
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
-#endif
 
     while (true) {
         if (drv->listen_socket.is_in_use != 1) {
@@ -3301,7 +3273,6 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
 
         fd_set fd;
         FD_ZERO(&fd);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         if (drv->listen_socket.socket != INVALID_SOCKET) {
             FD_SET(drv->listen_socket.socket, &fd);
         }
@@ -3319,18 +3290,6 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
             Sleep(10);
             continue;
         }
-#else
-        FD_SET(drv->listen_socket.socket, &fd);
-
-        if (drv->is_server) {
-            for (int i = 0; i < drv->max_connections; i++) {
-                A2NetSock* sock = drv->connection_sockets + i;
-                if (sock->is_in_use == 1) {
-                    FD_SET(sock->socket, &fd);
-                }
-            }
-        }
-#endif
 
         timeval timeout;
         timeout.tv_sec = 0;
@@ -3346,9 +3305,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
             if (drv->listen_socket.is_in_use == 1) {
                 ReportWarning("CLlDriverAcceptThreadTcp().\nSelect error.\n");
             }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             Sleep(1);
-#endif
             continue;
         }
 
@@ -3356,11 +3313,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
             if (drv->listen_socket.is_in_use == 1 &&
                 FD_ISSET(drv->listen_socket.socket, &fd) &&
                 drv->RecvThreadTcp(&drv->listen_socket) == 0) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 tangar_hat::CloseServerSocket(drv->listen_socket.socket);
-#else
-                closesocket(drv->listen_socket.socket);
-#endif
                 drv->listen_socket.socket = INVALID_SOCKET;
             }
             continue;
@@ -3369,11 +3322,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
         if (FD_ISSET(drv->listen_socket.socket, &fd)) {
             sockaddr_in newcon;
             int newconln = sizeof(newcon);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             SOCKET nsock = tangar_hat::AcceptServerSocket(drv->listen_socket.socket, (sockaddr*)&newcon, &newconln);
-#else
-            SOCKET nsock = accept(drv->listen_socket.socket, (sockaddr*)&newcon, &newconln);
-#endif
             if (nsock == INVALID_SOCKET) {
                 if (drv->listen_socket.is_in_use == 1) {
                     ReportWarning("CLlDriverAcceptThreadTcp().\nUnable to accept new connection.\n");
@@ -3382,11 +3331,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
             }
             
             if (drv->num_connections >= drv->max_connections) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 tangar_hat::CloseServerSocket(nsock);
-#else
-                closesocket(nsock);
-#endif
                 ReportWarning("CLlDriverAcceptThreadTcp().\nClient connection refused.\n");
                 continue;
             }
@@ -3404,11 +3349,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
             }
 
             if (idx == -1) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 tangar_hat::CloseServerSocket(nsock);
-#else
-                closesocket(nsock);
-#endif
                 ReportWarning("CLlDriverAcceptThreadTcp().\n No free slot.\n");
             } else {
                 A2NetSock* cs = drv->connection_sockets + idx;
@@ -3428,18 +3369,10 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
 
         for (uint32_t i = 0; i < drv->max_connections; i++) {
             A2NetSock* conn = drv->connection_sockets + i;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (conn->is_in_use == 1 && conn->socket != INVALID_SOCKET &&
-#else
-            if (conn->is_in_use == 1 &&
-#endif
                 FD_ISSET(conn->socket, &fd) &&
                 drv->RecvThreadTcp(conn) == 0) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 tangar_hat::CloseServerSocket(conn->socket);
-#else
-                closesocket(conn->socket);
-#endif
                 conn->socket = INVALID_SOCKET;
             }
         }
@@ -3451,11 +3384,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
 void __cdecl CLlDriver::SetSockOptions(SOCKET s, int enlinger) {
     int32_t flag = 1;
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char*)&flag, 4);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     int32_t bufsz = 0x40000; // 256 KiB
-#else
-    int32_t bufsz = 0x8000;
-#endif
     setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char*)&bufsz, 4);
     setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char*)&bufsz, 4);
 
@@ -3473,10 +3402,10 @@ void __cdecl CLlDriver::SetSockOptions(SOCKET s, int enlinger) {
 
 // 522b95 (client: 5122d1)
 int CLlDriver::RecvThreadTcp(A2NetSock* sock) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     static uint8_t databuf[51200];
     int rsz = tangar_client::RecvClientFramed(sock->socket, reinterpret_cast<char*>(databuf), sizeof(databuf), 0);
-#elif defined(A2SERVER_PATCH)
+#else
     // Server side of the v20 framing (every patched server): whole packets and
     // demultiplexed 0x80100000 extended frames instead of the retail recv().
     uint8_t databuf[0x2000];
@@ -3484,9 +3413,6 @@ int CLlDriver::RecvThreadTcp(A2NetSock* sock) {
     if (rsz == -2) {
         return 1;
     }
-#else
-    uint8_t databuf[0x2000];
-    int rsz = recv(sock->socket, (char *)databuf, 0x2000, 0);
 #endif
     if (rsz == 0 || rsz == -1) {
         return 0;
@@ -3536,7 +3462,6 @@ int CLlDriver::RecvThreadTcp(A2NetSock* sock) {
             if (cpysz == cpynum) {
                 sock->current_buffer->datasz = sock->current_buffer->pos;
                 XorData(sock->current_buffer->buf, sock->current_buffer->datasz);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 {
                     long peer_port = netlog_peer_port(sock->socket);
 #ifdef A2CLIENT
@@ -3549,8 +3474,7 @@ int CLlDriver::RecvThreadTcp(A2NetSock* sock) {
                                   (size_t)sock->current_buffer->datasz + 8, "rcv");
 #endif
                 }
-#endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
                 int recv_ok = sock->manager->ReceiveData(sock->current_buffer);
                 sock->copy_num = 0;
                 sock->current_buffer = nullptr;
@@ -3753,7 +3677,7 @@ int CLlDriver::StartServerDp() {
 void __cdecl CLlDriver::RecvThreadDp(void* context) {
     CLlDriver* drv = (CLlDriver*)context;
 
-#ifndef A2CLIENT_PATCH
+#ifndef A2CLIENT
     // SYSTEM_setThreadPriority hook (client 51259D): patched client skips
     // raising the recv thread priority
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
@@ -4028,7 +3952,7 @@ int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
     this->connections_info = new SocketNm[this->max_connections]();
 
     if (this->listen_socket.is_in_use == 1) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         Printf("[tcp:%s] StartServer: closing previously active listener before starting new session",
                TcpDriverLabel(this));
 #endif
@@ -4039,7 +3963,7 @@ int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
 
     if (this->provider == PROVIDER_HAT_TCP) {
         if (this->StartServerTcp() == 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             Printf("[tcp:%s] StartServer: StartServerTcp failed (addr=\"%s\", max_connections=%u, comp_name=\"%s\")",
                    TcpDriverLabel(this),
                    this->server_start_addr != nullptr ? this->server_start_addr->address : "<null>",
@@ -4051,7 +3975,7 @@ int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
         }
     } else {
         if (this->StartServerDp() == 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             Printf("[tcp:%s] StartServer: StartServerDp failed (provider=%d, max_connections=%u)",
                    TcpDriverLabel(this), static_cast<int>(this->provider), this->max_connections);
 #endif
@@ -4203,7 +4127,7 @@ int CLlDriver::ConnectTcp() {
     this->listen_socket.socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     
     if (this->listen_socket.socket == INVALID_SOCKET) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = WSAGetLastError();
         Printf("[tcp:%s] ConnectTcp: socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) failed: %s",
                TcpDriverLabel(this), FormatWinSockError(err).c_str());
@@ -4216,7 +4140,7 @@ int CLlDriver::ConnectTcp() {
     sockaddr bindaddr;
     if (this->MakeSockAddr(this->address_str, (sockaddr_in*)&connaddr, 8000, 1) == 0 ||
         this->MakeSockAddr(this->cur_address.address, (sockaddr_in*)&bindaddr, 0, 0) == 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         Printf("[tcp:%s] ConnectTcp: MakeSockAddr failed (remote=\"%s\", local=\"%s\")",
                TcpDriverLabel(this), this->address_str, this->cur_address.address);
 #endif
@@ -4225,7 +4149,7 @@ int CLlDriver::ConnectTcp() {
     }
 
     if (bind(this->listen_socket.socket, &bindaddr, sizeof(bindaddr)) != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = WSAGetLastError();
         Printf("[tcp:%s] ConnectTcp: bind(%s) (raw_local=\"%s\", socket=0x%llx) failed: %s",
                TcpDriverLabel(this),
@@ -4239,7 +4163,7 @@ int CLlDriver::ConnectTcp() {
     }
 
     if (connect(this->listen_socket.socket, &connaddr, sizeof(connaddr)) != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = WSAGetLastError();
         Printf("[tcp:%s] ConnectTcp: connect(%s -> %s) (raw_remote=\"%s\", socket=0x%llx) failed: %s",
                TcpDriverLabel(this),
@@ -4258,9 +4182,8 @@ int CLlDriver::ConnectTcp() {
     this->listen_socket.uid = this->next_uid;
     this->listen_socket.manager = this->hl_driver->AllocClientBufManager(this->listen_socket.uid);
     this->listen_socket.wait_obj = CreateEventA(NULL, 0, 0, NULL);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->listen_socket.wait_obj == nullptr) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t err = static_cast<int32_t>(GetLastError());
         Printf("[tcp:%s] ConnectTcp: CreateEventA failed: %s",
                TcpDriverLabel(this), FormatWinSockError(err).c_str());
@@ -4274,7 +4197,7 @@ int CLlDriver::ConnectTcp() {
     this->listen_socket.is_in_use = 1;
 
     if (_beginthread(AcceptThreadTcp, 0x400, this) == -1L) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         int32_t crt_err = errno;
         uint32_t dos_err = _doserrno;
         Printf("[tcp:%s] ConnectTcp: _beginthread(AcceptThreadTcp) failed: errno=%d (%s), doserrno=%u",
@@ -4287,19 +4210,8 @@ int CLlDriver::ConnectTcp() {
         this->CloseTcp();
         return 0;
     }
-#else
-    if (_beginthread(AcceptThreadTcp, 0x400, this) == -1L || this->listen_socket.wait_obj == nullptr) {
-        CloseHandle(this->listen_socket.wait_obj);
-        this->listen_socket.wait_obj = nullptr;
-        this->CloseTcp();
-        return 0;
-    }
 
-    this->num_connections = 1;
-    this->guaranteed = 1;
-#endif
-
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     {
         sockaddr_in local_bound = *(const sockaddr_in*)&bindaddr;
         int32_t bound_len = sizeof(local_bound);
@@ -4351,7 +4263,7 @@ int CLlDriver::SendDataTcp(A2NetSock* sock, NetPacketBuffer* buffer) {
     int len = buffer->datasz + 8;
     int sendlen = -1;
     if (sock->socket != INVALID_SOCKET) {
-#if defined(A2TANGAR_HAT) || defined(A2CLIENT_PATCH)
+#if defined(A2CLIENT) || defined(A2TANGAR_HAT)
         long peer_port = netlog_peer_port(sock->socket);
 #ifdef A2CLIENT
         netlog::frame(peer_port == 8000 ? "C->HAT" : "C->SRV", peer_port,
@@ -4361,9 +4273,7 @@ int CLlDriver::SendDataTcp(A2NetSock* sock, NetPacketBuffer* buffer) {
                       &buffer->full_data, len, "snd");
 #endif
 #endif
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         tangar_hat::FlushEnqueuedPackets(sock->socket);
-#endif
         sendlen = send(sock->socket, (char*)&buffer->full_data, len, 0);
     }
 
@@ -4617,11 +4527,7 @@ void CLlDriver::CleanupAllInvalid() {
             this->SendDataDp(&this->listen_socket, nullptr);
         }
     } else {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         for (uint32_t i = 0; i < this->max_connections; i++) {
-#else
-        for (int i = 0; i < this->num_connections; i++) {
-#endif
             A2NetSock* sock = this->connection_sockets + i;
             if (this->IsInUse(sock)) {
                 if (this->provider == PROVIDER_HAT_TCP) {
@@ -4858,7 +4764,6 @@ void CHlDriver::SendSpellCastAtUnit(Unit* caster, Spell* spell, Unit* target, in
     this->BroadcastMovePacket(&packet, caster->position);
 }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 void CHlDriver::SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* target, int16_t delay) {
     PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
     packet.id = EFFECT_FROM;
@@ -4873,7 +4778,6 @@ void CHlDriver::SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* targe
     packet.to_player_id = 0;
     this->BroadcastMovePacket(&packet, caster->position);
 }
-#endif
 
 // 51bb94 (client: 50cf32) - Send point/area spell packet
 void CHlDriver::SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, int16_t delay) {
@@ -4902,11 +4806,7 @@ void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, CList<Unit*>* uni
     packet.id = EFFECT_MULTI_TARGET;
     packet.count = units->GetCount() + 1;
     packet.buf[0] = caster->building_id;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (caster->typeId == 0 || flag != 0) {
-#else
-    if (caster->typeId == 0) {
-#endif
         packet.id = EFFECT_MULTI_FROM;
         packet.buf[0] = caster->position->GetYX();
     }
@@ -5040,7 +4940,7 @@ void CHlDriver::SendHatJoinOk(int32_t a, int32_t b) {
     packet.param1 = a;
     packet.param2 = b;
     packet.to_player_id = 0;
-#if defined(A2TANGAR_HAT) || defined(A2CLIENT_PATCH)
+#if defined(A2CLIENT) || defined(A2TANGAR_HAT)
     netlog::logf("EVT", "HAT_JOIN_OK id1=%08X id2=%08X", (unsigned)a, (unsigned)b);
 #endif
     this->QueuePacketSend(&packet);
@@ -5056,7 +4956,7 @@ void CHlDriver::SendHatJoinFail(int32_t a, int32_t b, int32_t error_code) {
     *p++ = a;
     *p++ = b;
     *p = error_code;
-#if defined(A2TANGAR_HAT) || defined(A2CLIENT_PATCH)
+#if defined(A2CLIENT) || defined(A2TANGAR_HAT)
     netlog::logf("EVT", "HAT_JOIN_FAIL id1=%08X id2=%08X error=%d", (unsigned)a, (unsigned)b,
                  error_code);
 #endif
@@ -5488,7 +5388,7 @@ void CHlDriver::WriteStatsLog(CString fname) {
 // 51d8d6 (client: 50e48b)
 void CHlDriver::SendHatCredentials(const CString& login, const CString& password, uint32_t flags) {
     PacketJoin* pkt = &PacketJoin::Inst;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // v20 HAT_AUTH (0x00) is client-only; dedicated servers authenticate via SendHatLogin (0xD1).
     tangar_client::BuildAuthorizationPacket(pkt, login, password, flags);
 #else

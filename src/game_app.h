@@ -91,12 +91,12 @@ public:
 public:
 
     virtual BOOL InitInstance() override; // 4823bd (client: 48626d)
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     virtual int Run() override;
 #endif
     virtual BOOL OnIdle(LONG lCount) override; // 4835b0 (client: 4872dc)
     virtual int ExitInstance() override; // 4833f1 (client: 48711d)
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     virtual int DoMessageBox(LPCTSTR lpszPrompt, UINT nType, UINT nIDPrompt) override;
 #endif
 };

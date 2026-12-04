@@ -260,7 +260,6 @@ BEGIN
 END
 
 // Dialogs
-#ifdef A2EDITOR_PATCH
 IDD_ABOUTBOX DIALOG DISCARDABLE 0, 0, 230, 66
 STYLE 0x80C800C0
 CAPTION "About Map Editor"
@@ -273,19 +272,6 @@ BEGIN
     CONTROL "Copyright \xa9 1998-99 Monolith Productions", -1, "Static", 0x50020000, 38, 35, 145, 8
     CONTROL "Patched by ikacnep", -1, "Static", 0x50020000, 38, 49, 145, 8
 END
-#else
-IDD_ABOUTBOX DIALOG DISCARDABLE 0, 0, 194, 44
-STYLE 0x80C800C0
-CAPTION "About Map Editor"
-FONT 8, "MS Sans Serif"
-BEGIN
-    CONTROL 128, -1, "Static", 0x50000003, 7, 7, 20, 20
-    CONTROL "Map Editor Version 1.76c+", -1, "Static", 0x50020080, 30, 5, 125, 8
-    CONTROL "Copyright \xa9 1997-99 Nival Interactive", -1, "Static", 0x50020000, 30, 20, 125, 8
-    CONTROL "OK", 1, "Button", 0x50030001, 160, 0, 32, 18
-    CONTROL "Copyright \xa9 1998-99 Monolith Productions", -1, "Static", 0x50020000, 30, 30, 125, 8
-END
-#endif
 
 IDD_NEW_MAP DIALOGEX DISCARDABLE 0, 0, 214, 80
 STYLE 0x80C800C0

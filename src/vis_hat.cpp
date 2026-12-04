@@ -25,7 +25,7 @@
 #include "vis_playing_area.h"
 #include "patch/flags.h"
 
-#if defined(A2CLIENT_PATCH) || defined(A2TANGAR_HAT)
+#if defined(A2CLIENT) || defined(A2TANGAR_HAT)
 #include "patch/stats_level.h"
 #include "patch/client_config.h"
 #endif
@@ -266,7 +266,7 @@ int32_t VisHatBrowserList::IsItemEnabled(int32_t idx) {
     int32_t players = atoi(item.Mid(pos, 2));
 
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // GUI_gmEnter hook (44DB8D): a full GM (session key part 2 carries the
     // GMF flags) may enter any server
     if ((main_wnd->m_GameSession.sessionKeyPart2 & GMF_ANY) == GMF_ANY) {
@@ -371,7 +371,7 @@ void VisHatBrowserList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
 void VisHatBrowserDlg::OnCreate() {
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // long_servers.txt (44e7e7, 44e87f): shift header labels up (0x16 -> 0x10, 0x2c -> 0x20)
     int32_t title_top = 0x10;
     int32_t ip_top = 0x20;
@@ -392,7 +392,7 @@ void VisHatBrowserDlg::OnCreate() {
     VisLabel* ip_label = new VisLabel(0x7e, 0x28, ip_top, this->rect.Width() - 0x28, 0x44, ip_text, g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddChild(ip_label);
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     int32_t cap_top = 0x30;
     int32_t cap_bottom = 0x44;
 #else
@@ -405,15 +405,12 @@ void VisHatBrowserDlg::OnCreate() {
 
     VisHatBrowserList* list = nullptr;
     if (main_wnd->hat_settings.ishat != 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // Tangar GUI_setServColumnSize (44E9D5 + 44EBB0): the HAT server list
         // starts higher (top 0x5c -> 0x44) and the non-deathmatch list grows
         // taller (bottom Height-0x80 -> Height-0x60).
         int32_t list_top = 0x44;
         int32_t list_bottom = this->rect.Height() - 0x60;
-#elif defined(A2CLIENT)
-        int32_t list_top = 0x5c;
-        int32_t list_bottom = this->rect.Height() - 0x80;
 #else
         // server retail: single list ctor (1, 0x28, 0x5c, Width-0x40, Height-0x60)
         int32_t list_top = 0x5c;
@@ -459,7 +456,7 @@ void VisHatBrowserDlg::OnCreate() {
 
     CPoint btn_center(0xc0, this->rect.Height() - 0x30);
     CRect btn_rect(btn_center.x - 0x30, btn_center.y - 0xc, btn_center.x + 0x30, btn_center.y + 0xc);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // extend_servers.txt (44ef07): shift button row right (+4 instead of -0x48) for 704px width
     btn_rect.OffsetRect(4, 0);
 #else
@@ -943,7 +940,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
 #endif
 
     VisTextBox* ip_box = new VisTextBox(2, r.left, r.top, r.right, r.top + 0x18, g_font1, clrsh_TechBlack, txt_patch.GetLine(0x70));
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // p10lck.xck (44caad -> 6e215b): disable/unfocus the HAT IP text box (flags = 2)
     ip_box->flags = CVisualObject::FLAG_CAN_FOCUS;
 #endif
@@ -1008,7 +1005,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
     }
 #endif
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar GUI_removeServerList (44CC1E): the ishat selector is removed -
     // an off-screen disabled radio keeps the id-4 child (entries and ReadData
     // still run so the stored value survives OnResult writeback).
@@ -1020,7 +1017,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
     ishat_radio->AddEntry(txt_patch.GetLine(0x79));
     this->AddChild(ishat_radio);
     ishat_radio->ReadData(&hat->ishat);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     ishat_radio->flags = 0;
 #endif
 

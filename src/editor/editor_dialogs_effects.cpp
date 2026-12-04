@@ -174,23 +174,14 @@ BOOL CTileEffectDlg::OnInitDialog() {
         CString label;
         EffectData* eff = (*this->effects_ptr)[i];
         if ((eff->x != 0 || eff->y != 0) && eff->type != 8 && eff->type != 4) {
-#ifdef A2EDITOR_PATCH
             if (eff->field_16 > 0) {
                 this->combo_spell.GetLBText(eff->field_16 - 1, label);
             }
-#else
-            this->combo_spell.GetLBText(eff->field_16 - 1, label);
-#endif
             int32_t lb_idx = this->list_effects.AddString(label);
             this->list_effects.SetItemData(lb_idx, static_cast<DWORD_PTR>(i));
 
-#ifdef A2EDITOR_PATCH
             if ((eff->x == static_cast<int32_t>(this->tile_x) && eff->y == this->tile_y) &&
                 eff->type != 8 && eff->type != 4) {
-#else
-            if ((eff->x == static_cast<int32_t>(this->tile_x) || eff->y == this->tile_y) &&
-                eff->type != 8 && eff->type != 4) {
-#endif
                 this->combo_text = label;
                 this->radio_mode = eff->type & 1;
                 this->radio_trigger = eff->type >> 1;
@@ -219,11 +210,7 @@ void CTileEffectDlg::OnAddEffect() {
 
     if (sel != -1) {
         EffectData* eff = new EffectData();
-#ifdef A2EDITOR_PATCH
         eff->field_16 = static_cast<uint16_t>(sel + 1);
-#else
-        eff->field_16 = static_cast<uint16_t>(sel);
-#endif
         eff->field_18 = static_cast<uint16_t>(this->edit_power);
 
         this->edit_cast_x = this->tile_x;
@@ -324,23 +311,14 @@ void CTileEffectDlg::OnRemoveEffect() {
         CString label;
         EffectData* eff = (*this->effects_ptr)[i];
         if ((eff->x != 0 || eff->y != 0) && eff->type != 8 && eff->type != 4) {
-#ifdef A2EDITOR_PATCH
             if (eff->field_16 > 0) {
                 this->combo_spell.GetLBText(eff->field_16 - 1, label);
             }
-#else
-            this->combo_spell.GetLBText(eff->field_16, label);
-#endif
             int32_t lb_idx = this->list_effects.AddString(label);
             this->list_effects.SetItemData(lb_idx, static_cast<DWORD_PTR>(i));
 
-#ifdef A2EDITOR_PATCH
             if ((eff->x == static_cast<int32_t>(this->tile_x) && eff->y == this->tile_y) &&
                 eff->type != 8 && eff->type != 4) {
-#else
-            if ((eff->x == static_cast<int32_t>(this->tile_x) || eff->y == this->tile_y) &&
-                eff->type != 8 && eff->type != 4) {
-#endif
                 this->combo_text = label;
                 this->radio_mode = eff->type & 1;
                 this->radio_trigger = eff->type >> 1;

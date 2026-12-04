@@ -23,7 +23,7 @@ public:
     Building* FindPlayerInn(Player* player); // 558055 (client: 535de3) - Find inn owned by given player
     void AddBuilding(Building* building); // 558228 (client: 535ee0) - AddTailAndSetID
     void Serialize(CArchive& ar); // 558908 (client: 5360fc) - Serialize
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     Shop* FindNearestShop(TokenPos* pos); // Shop-only variant of FindNearby (see buildings_list.cpp)
     Inn* FindNearestInn(TokenPos* pos); // Inn-only variant of FindNearby (see buildings_list.cpp)
 #endif

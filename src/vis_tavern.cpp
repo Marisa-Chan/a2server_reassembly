@@ -343,7 +343,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
     switch (msg) {
     case VIS_MSG_FRAME_TICK:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0) {
             break;
         }
@@ -358,7 +358,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         break;
     case VIS_MSG_SELECT_PREV:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.GetSize() == 0) {
             break;
         }
@@ -366,7 +366,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         this->SelectPrevPartyUnit();
         break;
     case VIS_MSG_SELECT_NEXT:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.GetSize() == 0) {
             break;
         }
@@ -538,7 +538,7 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
         this->CloseDialog();
         return 1;
     }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
     if (this->dialog_active != 0 && main_wnd->sessionMode != SESSION_LOCAL_BATTLE && main_wnd->console_active == 0) {
         if ((wparam >= '1' && wparam <= '9') || wparam == '0') {
@@ -788,7 +788,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 char fname[0x100];
                 char full_path[0x100];
                 GetTempPathA(0x100, temp_path);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), unit->unit_id);
 #else
                 sprintf(fname, "allods-2-%d.$$$", unit->unit_id);
@@ -846,7 +846,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char fname[0x100];
                     char full_path[0x100];
                     GetTempPathA(0x100, temp_path);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                     sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), target->unit_id);
 #else
                     sprintf(fname, "allods-2-%d.$$$", target->unit_id);

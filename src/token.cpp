@@ -63,7 +63,7 @@ void TokenPos::Serialize(CArchive& ar) {
 
 // 58aaf0 (client: 559fa0)
 uint8_t TokenPos::GetX() const {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     if (this == nullptr) {
         return 0;
     }

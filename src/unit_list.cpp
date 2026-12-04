@@ -129,7 +129,7 @@ void UnitList::ProcessTick() {
 
         // Tick alive unit
         if (unit->exec_state != Unit::EXEC_DEAD) {
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             // bug_0014: skip the virtual call for zombie units (zeroed vtable)
             if (*reinterpret_cast<void**>(unit) != nullptr) {
                 unit->ProcessEffects();
@@ -171,7 +171,7 @@ void UnitList::ProcessTick() {
             }
 
             // Kill attribution
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             // part_of_kill hook (5569EF): units with hp_max <= 0 must not
             // attribute kills; their last_hit_by is cleared. bug_0015:
             // unit->pOwner may be null - skip kill attribution.
@@ -402,15 +402,9 @@ void UnitList::RegenTick() {
 
     CMap<uint32_t, uint32_t, int32_t, int32_t> map;
     while (unit != NULL) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->exec_state != Unit::EXEC_DEAD) {
             map[unit->summon_id]++;
         }
-#else
-        if (unit->summon_id != 0) {
-            map[unit->summon_id]++;
-        }
-#endif
         if (pos == NULL) {
             unit = NULL;
         } else {
@@ -436,11 +430,7 @@ void UnitList::RegenTick() {
         unit = summon_pool.GetNext(pos);
     }
     while (unit != NULL) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->exec_state != Unit::EXEC_DEAD) {
-#else
-        if (unit->summon_id != 0) {
-#endif
             if (map[unit->summon_id] == -1) {
                 map[unit->summon_id] = -2;
                 unit->Die();

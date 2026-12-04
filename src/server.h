@@ -284,11 +284,11 @@ public:
     // ProcessClientPacket helpers
     Unit* FindPlayerUnit(uint16_t player_ref, uint16_t unit_id); // 502ad1 (client: 4fc761)
     Shop* FindShopAt(TokenPos* pos); // 502c50 (client: 4fc9f5)
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     Shop* FindShopFor(Unit* unit);
     #endif
     Inn* FindInnAt(TokenPos* pos); // 502cb7 (client: 4fca5c) - Inn lookup by TokenPos
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     Inn* FindInnFor(Unit* unit);
     #endif
     Player* FindPlayerById(uint16_t player_id); // 502b4a (client: 4fc8f1)

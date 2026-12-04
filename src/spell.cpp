@@ -3,9 +3,7 @@
 #include "patch/summon.h"
 #include "patch/damage_filter.h"
 #endif
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/damage_filter.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -100,7 +98,7 @@ Spell::~Spell()
 
 // 5391ab (client: 522ef5)
 void Spell::Init() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // p10st2.xck (522f14 -> 6e20f9): also reject spell_id > 0x1D (spell::max_spell_id)
     if (this->spell_id == 0 || this->spell_id > spell::max_spell_id) {
 #else
@@ -119,7 +117,7 @@ void Spell::Init() {
 
 // 53939e (client: 5230e1) - Checks if it's area spell (spell target == 2).
 int Spell::IsAreaSpell(uint8_t, uint8_t) {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_0008: null spell_info or empty values array -> not an area spell
     // (guards both derefs instead of crashing)
     if (this->spell_info == nullptr || this->spell_info->Values().GetData() == nullptr) {
@@ -168,12 +166,8 @@ void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
 
     CList<Unit*> units;
     g_World->CollectRayTargets(caster, target, &units, (uint8_t)rays, this->max_range);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     int32_t from_pos = ((caster->unit_attrs & Unit::ATTR_MAGE) == 0 && caster->weapon != nullptr && caster->weapon == (Weapon*)caster->casting_item) ? 1 : 0;
     g_NetStru1_main.SendSpellCastMulti(caster, this, &units, from_pos);
-#else
-    g_NetStru1_main.SendSpellCastMulti(caster, this, &units, 0);
-#endif
     for (POSITION it = units.GetHeadPosition(); it != nullptr; ) {
         Unit* unit = units.GetNext(it);
         this->ExecuteAtArea(caster, unit, 0, 0);
@@ -192,7 +186,6 @@ void Spell::SetPower(uint32_t power) {
     const SpellInfoData& info = this->spell_info->Values().GetData()[0];
     uint8_t power_byte = power;
 
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     // CRASH_fix_523295 (client 523295) / srv_range.fc (server 53955F): data-driven range formula -
     // data.bin max_range packs [base, divider]; range = 0 if base == 0,
     // else base + power/divider (default teleport divider: 15 in DM/TP on server, else 3; 30 otherwise)
@@ -216,15 +209,6 @@ void Spell::SetPower(uint32_t power) {
             this->max_range = 0;
         }
     }
-#else
-    this->max_range = info.max_range;
-    if (this->spell_id == spell::teleport) {
-        int32_t divisor = (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) ? 15 : 3;
-        this->max_range += power_byte / divisor;
-    } else if (this->max_range != 0) {
-        this->max_range += power_byte / 30;
-    }
-#endif
 
     double multiplier = power_byte / 30.0 + 1.0;
 
@@ -244,17 +228,13 @@ void Spell::SetPower(uint32_t power) {
         if (this->spell_id == spell::invisibility) {
             this->spell_power = power_byte << 4;
         } else if (this->spell_id == spell::stone_curse) {
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
             // fix_StoneCurseDurationCalculation (client 5233E6, server 5396D9):
             // 6-byte CALL replaces `imul eax, 0x0F; shl eax, 4` with `imul info.duration`,
             // followed by `shl eax, 1; idiv 100`.
             this->spell_power = static_cast<uint16_t>(power_byte * info.duration * 2 / 100);
-#else
-            this->spell_power = power_byte * 480 / 100;
-#endif
         } else {
             int32_t dur = static_cast<int32_t>(std::pow(1.025, power_byte) * info.duration * 16.0);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             // fix_spell_duration_overflow_0053973E (53973E)
             if (dur > 0xFFFF) {
                 dur = 0xFFFF;
@@ -308,7 +288,7 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
         return 0;
     }
 
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_0009: empty values array (null m_pData) - fail the cast instead of
     // crashing on the delivery_system read
     if (this->spell_info->Values().GetData() == nullptr) {
@@ -343,7 +323,7 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
 // 53d368 (client: 525dc4)
 SpellBook::~SpellBook() {
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_000F: spells.m_pData can be null (corrupted array) - skip the loop
     if (this->spells.GetData() == nullptr) {
         return;
@@ -422,7 +402,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
         return;
     }
 
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_000A/000B/000C/000D/000E family (7 sites: 539FFE, 53BF64, 53C736,
     // 53C73F, 53C94B, 53CA30, 53CA39): the values array can be empty (null
     // m_pData). The patched binary guards each m_pData re-read mid-function
@@ -525,7 +505,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 effect->spell_value = power * 16;
             } else {
                 int32_t dur = static_cast<int32_t>(std::pow(1.025, power) * info.duration * 16.0);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 // fix_spell_duration_overflow (53BFA1)
                 if (dur > 0xFFFF) {
                     dur = 0xFFFF;
@@ -586,7 +566,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             effect->usage_type |= Effect::USAGE_DURATION;
             {
                 int32_t factor = (caster->casting_item == nullptr) ? 2 : 1;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 // fix_StoneCurseDurationCalculation (53C32E): 6-byte CALL replaces
                 // `imul eax, 0x0F; shl eax, 4` with `imul info.duration`.
                 effect->spell_value = static_cast<uint16_t>(power * info.duration * factor / 100);
@@ -597,10 +577,8 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             if (target->IsUnit() != 0) {
                 int32_t earth_protection = target->protections.magic_protections[magic_sphere::earth];
                 int32_t max_duration = effect->spell_value * (100 - earth_protection) / 100;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 // srv_pvm.xck + verify_damage hook (53C390 -> 5040D2)
                 max_duration = TangarOnDamage(caster, target, static_cast<int16_t>(max_duration));
-#endif
                 effect->spell_value = Random0N(max_duration);
                 if (effect->spell_value == 0) {
                     delete effect;
@@ -622,7 +600,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             } else {
                 effect->spell_or_damage = power * 4 / 5 + 20;
                 int32_t dur = static_cast<int32_t>(std::pow(1.025, power) * info.duration * 16.0);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 // fix_spell_duration_overflow (53C0E1)
                 if (dur > 0xFFFF) {
                     dur = 0xFFFF;
@@ -644,7 +622,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             } else {
                 effect->spell_or_damage = power / 15 + 1;
                 int32_t dur = static_cast<int32_t>(std::pow(1.025, power) * info.duration * 16.0);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 // fix_spell_duration_overflow (53C21E)
                 if (dur > 0xFFFF) {
                     dur = 0xFFFF;
@@ -874,10 +852,8 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 if (drain >= till_corpse) {
                     drain = till_corpse;
                 }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 // srv_pvm.xck + verify_damage hook (53A740 -> 5040D2)
                 drain = TangarOnDamage(caster, target, static_cast<int16_t>(drain));
-#endif
                 if (drain <= 0) {
                     return;
                 }
@@ -887,14 +863,14 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 }
                 target->hp -= drain;
                 g_NetStru1_main.SendUnitUpdate(target, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
-                #if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT)
+                #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
                 // prevent_suicide_drain_life hook (53A7CC): self-damage must
                 // not overwrite the kill attribution
                 if (target != caster) {
                 #endif
                 target->last_hit_by = caster;
                 target->last_hit_spell_id = this->spell_id;
-                #if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT)
+                #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
                 }
                 #endif
                 caster->AddHp(drain);
@@ -911,7 +887,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             } else {
                 effect->spell_or_damage = power / 10 + 3;
                 int32_t dur = static_cast<int32_t>(std::pow(1.025, power) * info.duration * 16.0);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 // fix_spell_duration_overflow (53C52A)
                 if (dur > 0xFFFF) {
                     dur = 0xFFFF;

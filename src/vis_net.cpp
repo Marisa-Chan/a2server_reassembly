@@ -56,9 +56,7 @@ static int EnumSessionsPump() {
     MSG msg;
     if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
         if (msg.message == WM_QUIT) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             PostQuitMessage(static_cast<int>(msg.wParam));
-#endif
             return 0;
         }
         if (msg.message == VIS_MSG_CLOSE_SCREEN) {
@@ -547,7 +545,7 @@ void VisServerScreenRadio::Draw() {
     int32_t y = r.top;
 
     POINT cursor;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     GetLogicalCursorPos(&cursor);
 #else
     GetCursorPos(&cursor);

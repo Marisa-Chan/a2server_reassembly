@@ -1,6 +1,5 @@
 #pragma once
 
-#ifdef A2EDITOR_PATCH
 
 #include <afxtempl.h>
 #include <cstdint>
@@ -41,4 +40,3 @@ private:
 bool LoadUnitTemplatesFromDataBin(CArray<HumanTemplate*>& out_humans,
                                   CArray<MonsterTemplate*>& out_monsters);
 
-#endif

@@ -1,7 +1,7 @@
 #include "buildings_list.h"
 #include "building.h"
 #include "inn.h"
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 #include "shop.h"
 #endif
 
@@ -31,7 +31,7 @@ Building* BuildingsList::FindNearby(TokenPos* pos) {
     return this->FindNearbyExact(&adjusted);
 }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 // A2SERVER_PATCH: Shop-only variant of FindNearby to prevent non-shop buildings from hijacking the lookup.
 Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
     TokenPos adjusted(pos->GetX() - 1, pos->GetY() - 1, MapStuff_Instance);
@@ -55,7 +55,7 @@ Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
 }
 #endif
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 // A2SERVER_PATCH: Inn-only variant of FindNearby to prevent non-inn buildings from hijacking the lookup.
 Inn* BuildingsList::FindNearestInn(TokenPos* pos) {
     TokenPos adjusted(pos->GetX() - 1, pos->GetY() - 1, MapStuff_Instance);

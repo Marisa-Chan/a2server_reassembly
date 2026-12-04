@@ -40,7 +40,6 @@
 #include "patch/flags.h"
 #include "patch/scanrange.h"
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/build_version.h"
 #include "patch/kick_char.h"
 #include "patch/netlog.h"
@@ -48,7 +47,6 @@
 #include "patch/config_new.h"
 #include "patch/player_info.h"
 #include "patch/tangar_utils.h"
-#endif
 
 #ifdef A2TANGAR_HAT
 #include "patch/player_settings.h"
@@ -76,7 +74,6 @@
 
 // Part of every patched build: these modules serve features that are no longer
 // limited to the Tangar balance changes.
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/multiplayer_shop.h"
 #include "patch/antiinvis.h"
 #include "patch/forbidden_items.h"
@@ -85,7 +82,6 @@
 #include "patch/hat_net.h"
 #include "patch/ctl_handle.h"
 #include "main_window.h"
-#endif
 
 // ---- Global variables used by JoinPlayer ----
 UnitList* g_ServerUnits;  // pending-unit list
@@ -192,7 +188,6 @@ ServerObjectLists ServerObjectLists::Instance; //6cf390
 
 // 4f2c26 (client: 4f5180)
 Server::~Server() {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_ServerClosed callback (4F2FC3); the HAT NetCmd_Shutdown /
     // NetHat::Connected reset lands with the HAT net layer
     Config::ExitingCleanly = true;
@@ -209,7 +204,6 @@ Server::~Server() {
     if (!tangar_hat::NetCmdShutdown()) {
         // stay marked disconnected; the pump will not reconnect after shutdown
     }
-#endif
     g_NetStru1_main.SendBarePacket(SERVER_SHUTDOWN, nullptr);
     g_NetStru1_main.SendServerTickFlush(this->tick | 1, 0);
     g_NetStru1_main.SendAllData();
@@ -260,14 +254,12 @@ Server::~Server() {
         this->script_settings = nullptr;
     }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // server_closed hook (4F2FD3): flag MainWindow::shutdown_pending when SVF_ONEMAP is set.
     if ((Config::ServerFlags & SVF_ONEMAP) != 0) {
         if (MainWindow* main_wnd = static_cast<MainWindow*>(AfxGetMainWnd())) {
             main_wnd->shutdown_pending = 1;
         }
     }
-#endif
 
     LogMessage("Server closed\n");
 }
@@ -296,7 +288,7 @@ void Server::ProcessPlayers() {
         while (player_it != nullptr) {
             Player* player = g_PlayersList->list.GetNext(player_it);
             if (!player->is_ai && player->main_unit != nullptr) {
-                #ifdef A2SERVER_PATCH
+                #ifndef A2CLIENT
                 Shop* shop = this->FindShopFor(player->main_unit);
                 #else
                 Shop* shop = this->FindShopAt(player->main_unit->position);
@@ -310,7 +302,7 @@ void Server::ProcessPlayers() {
                     }
                 }
 
-                #ifdef A2SERVER_PATCH
+                #ifndef A2CLIENT
                 Inn* inn = this->FindInnFor(player->main_unit);
                 #else
                 Inn* inn = this->FindInnAt(player->main_unit->position);
@@ -460,7 +452,7 @@ void Server::ScanSavedCharacters() {
         }
     }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     for (int32_t i = 0; i < files.GetSize(); i++) {
         DeleteFileA(files[i]);
     }
@@ -517,7 +509,6 @@ int MapLoader::LoadMap(CString map_name) {
             error = "Unknown error";
             break;
         }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_MapLoadError callback (59B969)
     {
         CString what;
@@ -530,7 +521,6 @@ int MapLoader::LoadMap(CString map_name) {
                 main_wnd->SetWindowTextA(title);
             }
         }
-#endif
         LogMessage("Map error :" + error + ", in " + map_name);
 
         if (alm != nullptr) {
@@ -634,7 +624,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
         int16_t type_id = bd->type_id;
 
         if (shop_type_ids.count(type_id) > 0) {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             // imp_LoadShopData hook (59C66E): create main shop plus 16 per-player custom shop clones.
             building = CreateMultiShops(bd, alm);
 #else
@@ -689,7 +679,6 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
                 if (pd->flags != 0) {
                     POSITION pos2 = alm->logic_instances.GetHeadPosition();
                     int32_t script_count = 0;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                     for (uint32_t k = 0; k < pd->instance_id && pos2 != nullptr; k++) {
                         MapLogicData* logic_data = alm->logic_instances.GetNext(pos2);
                         if (logic_data->type_id < script_action_op::drop_location) {
@@ -701,15 +690,6 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
                     } else {
                         pointer->script_instance_id = -1;
                     }
-#else
-                    for (int32_t k = 0; k < pd->instance_id; k++) {
-                        MapLogicData* logic_data = alm->logic_instances.GetNext(pos2);
-                        if (logic_data->type_id < script_action_op::drop_location) {
-                            script_count++;
-                        }
-                    }
-                    pointer->script_instance_id = script_count;
-#endif
                 }
             }
         } else {
@@ -827,7 +807,6 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
         if ((group_data->flags & MapGroupData::HAS_SCRIPT_INSTANCE) != 0) {
             int32_t script_count = 0;
             POSITION logic_pos = alm->logic_instances.GetHeadPosition();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             for (uint32_t j = 0; j < group_data->instance_id && logic_pos != nullptr; j++) {
                 MapLogicData* logic_data = alm->logic_instances.GetNext(logic_pos);
                 if (logic_data->type_id < 0x10002) {
@@ -839,15 +818,6 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
             } else {
                 outpost->script_id = -1;
             }
-#else
-            for (uint32_t j = 0; j < group_data->instance_id; j++) {
-                MapLogicData* logic_data = alm->logic_instances.GetNext(logic_pos);
-                if (logic_data->type_id < 0x10002) {
-                    script_count++;
-                }
-            }
-            outpost->script_id = script_count;
-#endif
         } else {
             outpost->script_id = -1;
         }
@@ -938,7 +908,6 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         }
 
         bool is_human = (unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) != 0;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         int32_t monster_idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
         int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
         if (is_human && human_idx == 0 && monster_idx != 0) {
@@ -957,7 +926,6 @@ void MapLoader::CreateUnits(MapAlm* alm) {
             LogWarning(msg);
             continue;
         }
-#endif
 
         Unit* unit;
         if (!is_human) {
@@ -1080,7 +1048,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
             }
         }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         // A2SERVER_PATCH deviation: examine every unit.
         for (POSITION pos = g_ServerUnits->unit_list.GetHeadPosition(); pos != nullptr;) {
             Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
@@ -1354,9 +1322,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 action.id = action_idx;
                 action_idx++;
             } else {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 action = TriggerAction();
-#endif
                 CString message;
                 message.Format("Failed to create instant %d %s",action_data->index, action_data->name);
                 LogMessage(message);
@@ -1750,7 +1716,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     g_NetStru1_main.SendExistingPlayers(player);
 
     // Reconnect check?
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     const bool check = false; // WAT: Patch seems to try to check player flags against GMF_CMD_CHAT, but it uses `JMP` and skips the block unconditionally.
     #else
     const bool check = (player->hat_player_id == 0xF6D04773 && player->flags == 4);
@@ -1814,7 +1780,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
                 // Copy Self's diplomacy row and column into the joining player's slot (slots 2..15).
                 for (int32_t slot = 2; slot <= 15; ++slot) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                     // adm_dip hook (4FFD77): a GM with the AI-ally flag joins
                     // allied with every AI slot (retail copy skipped for it)
                     if ((player->flags & GMF_AI_ALLY) == GMF_AI_ALLY) {
@@ -1843,7 +1809,6 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                         g_World->diplomacy.diplomacy[player_id][p_id] = 0;
                     }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                     // new_player_diplomacy hook (4FFEA6): apply the per-player
                     // default diplomacy (both directions) and the GM players-ally
                     // override, then sync vision_sharing_mask with DIPLO_VISION_SHARE.
@@ -1873,11 +1838,6 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                     } else {
                         p->vision_sharing_mask &= ~player->vision_sharing_id;
                     }
-#else
-                    // Clear each player's vision bits for the other.
-                    player->vision_sharing_mask &= ~p->vision_sharing_id;
-                    p->vision_sharing_mask &= ~player->vision_sharing_id;
-#endif
                 }
             }
         }
@@ -2074,7 +2034,7 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
             if (target->is_ai == 0 && target->is_logged_in != 0) {
                 bool should_send = true;
                 if (target != player) {
-                    #ifdef A2SERVER_PATCH
+                    #ifndef A2CLIENT
                     const bool condition = (player->flags & GMF_INVISIBLE) == GMF_INVISIBLE;
                     #else
                     const bool condition = player->hat_player_id == 0xF6D04773 && player->flags == 4;
@@ -2112,7 +2072,7 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
         }
     }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     // imp_LogIP hook (4FF783): include the client address in the join log
     NetClientPeer* join_client = g_NetStru1_main.GetClientByPlayerID(player->player_id);
     LogMessage("Player " + player->name + " has joined the game (from: "
@@ -2148,7 +2108,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
                        int32_t team_id) {
     Player* player = nullptr;
 
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     const int max_players = g_ServerConfig.max_players;
     #else
     const int max_players = 16;
@@ -2279,7 +2239,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         return 5;
     }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     // imp_MapClosed (4FE2D0): full GMs bypass SVF_CLOSED and map-level range checks;
     // non-GMs are rejected when SVF_CLOSED is set.
     if ((player->flags & GMF_ANY) != GMF_ANY) {
@@ -2512,7 +2472,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     // Server state update.
     this->UpdateHatAnnounce();
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     // imp_PIadd hook (4FF418): track the joined player in the Tangar
     // per-player info (mute state etc.)
     PI_Create(player);
@@ -2523,7 +2483,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
 
 // 4f94c0 (client: none)
 void Server::SignalGameStart(int32_t start_kind) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     // SRV_EX.xck (4F94E5): save and kick all connected human players instead of sending GAME_START.
     LogMessage("Server::SignalGameStart\n");
     if ((g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH) || (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY)) {
@@ -2595,7 +2555,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     if (cls.raw == 0) {
         filename = ".f5";
     } else {
-        #ifdef A2SERVER_PATCH
+        #ifndef A2CLIENT
         cls = FilterAllowedCharacterPicture(cls.raw);
         #endif
         const char* ext = cls.is_female ? ".f" : ".m";
@@ -2623,7 +2583,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     int32_t budget = 140 - StatLevelPoints(body) - StatLevelPoints(reaction) - StatLevelPoints(mind) - StatLevelPoints(spirit);
     bool stats_valid = (budget >= 0);
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (body < 15 || body > 43 || reaction < 15 || reaction > 43 || mind < 15 || mind > 43 || spirit < 15 || spirit > 43) {
         stats_valid = false;
     }
@@ -2640,7 +2600,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
 #endif
 
     // Configure skills, then trigger stat-recalc `RecalcStats()`.
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     if (main_skill < 1 || main_skill > 4) {
         main_skill = 1;
     }
@@ -2880,7 +2840,6 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
     return unit;
 }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 static CString FormatObstacleBits(uint8_t bits) {
     if (bits == 0) {
         return "none";
@@ -3117,7 +3076,6 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
         }
     }
 }
-#endif
 
 // Processes a cheat/admin command string sent by a player.
 //
@@ -3152,7 +3110,6 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
     }
 #endif
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     {
         CString trimmed_ver(cheat_string);
         trimmed_ver.TrimLeft();
@@ -3167,7 +3124,6 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             return;
         }
     }
-#endif
 
 #ifdef A2TANGAR_HAT
     // Selectively reconciled commands from the manager's cheat engine.
@@ -4535,7 +4491,7 @@ Shop* Server::FindShopAt(TokenPos* pos) {
     return shop;
 }
 
-#if defined(A2SERVER_PATCH)
+#ifndef A2CLIENT
 Shop* Server::FindShopFor(Unit* unit) {
     Shop* shop = nullptr;
     if (this->use_default_shop != 0) {
@@ -4608,7 +4564,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                      netlog::pkt_name(pkt->id));
     }
 #endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     // packet_recvd hook (504ABC): validate client->server opcode and ENTER_GAME color slot.
     if (pkt == nullptr) {
         return;
@@ -4655,7 +4611,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
     // PATH 1: Group order (pkt->order_mode >= 1 means multiple units)
     if (pkt->order_mode != 0) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (!g_World || !g_PlayersList || !g_ServerUnits || !this->object_lists || !this->object_lists->building_list || !MapStuff_Instance) {
             return;
         }
@@ -4664,7 +4620,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             return;
         }
 #endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
         if (packet_order->count == 0 || packet_order->count > 0xFD) {
             return;
         }
@@ -4709,7 +4665,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
         Spell* cast_spell = nullptr;
         if (pkt->id == GROUP_CAST_UNIT || pkt->id == GROUP_CAST_POS) {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             if (packet_order->slot >= BOOK_POS_TO_SPELL_ID.size()) {
                 return;
             }
@@ -4773,7 +4729,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             player->ResetAfkTimer();
             break;
         case GROUP_ATTACK: // move to building?
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             // stop_unit_attack hook (505563): anti-invisibility target check
             if (StopUnitAttack(player, target)) {
                 break;
@@ -4793,7 +4749,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             break;
         case GROUP_ATTACK_TARGET: // attack building?
             CheckPacketType(pkt, "PacketGroupOrder");
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!target->IsUnit()) {
                 break;
             }
@@ -4815,7 +4771,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             break;
         case GROUP_CAST_UNIT: // cast at unit/building?
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             // stop_mage_cast hook (5055FD): anti-invisibility target check
             if (StopMageCast(player, target)) {
                 break;
@@ -4846,7 +4802,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     LogMessage(msg);
                     break;
                 }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 if (unit->inventory == nullptr) {
                     break;
                 }
@@ -4878,7 +4834,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         case SCROLL_CAST_UNIT: // Cast point spell with a scroll.
         case SCROLL_CAST_POS: // Cast area spell with a scroll.
             CheckPacketType(pkt, "PacketGroupOrder");
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             // stop_unit_cast hook (50564D): anti-invisibility target check; runs
             // before TakeItemAt so a blocked scroll cast never consumes the scroll.
             if (StopUnitCast(player, target)) {
@@ -4887,13 +4843,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #endif
             if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 if (unit == nullptr || unit->inventory == nullptr) {
                     break;
                 }
-#endif
                 uint16_t bag_slot = static_cast<uint16_t>(packet_order->slot) | (static_cast<uint16_t>(packet_order->slot_high) << 8);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 // fix_scroll_burn hook (5056E1): peek the scroll first; an invalid
                 // or blocked cast discards the request without removing the item
                 // from the bag.
@@ -4929,34 +4882,6 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 } else {
                     g_World->GroupCastAtPositionCommand(group, x, y, spell);
                 }
-#else
-                auto* item = unit->inventory->TakeItemAt(bag_slot, 1);
-                if (!item || item->_effects.IsEmpty()) {
-                    break;
-                }
-
-                Effect* eff = item->_effects.GetHead();
-                if (eff && eff->effect_id == 0x29) {
-                    unit->casting_item = item;
-
-                    Spell* spell = new Spell(eff->spell_or_damage);
-                    unit->queued_spell = spell;
-
-                    spell->SetPower(eff->spell_value);
-                    if (packet_order->id == SCROLL_CAST_UNIT) {
-                        g_World->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), spell);
-                    } else {
-                        if (!spell->IsAreaSpell(packet_order->x, packet_order->y)) {
-                            unit->inventory->PutItemIntoBag(bag_slot, item);
-                            unit->casting_item = nullptr;
-                            delete spell;
-                            unit->queued_spell = nullptr;
-                        } else {
-                            g_World->GroupCastAtPositionCommand(group, x, y, spell);
-                        }
-                    }
-                }
-#endif
             }
             break;
         case GROUP_STOP_AFK:
@@ -4978,7 +4903,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         }
                     }
                 }
-#elif defined(A2SERVER_PATCH)
+#elif !defined(A2CLIENT)
                 // SRV_CMP.xck (505158 -> 50411E): forbid camping while phased out in a building.
                 if ((unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0) {
                     player->StartAfkTimer();
@@ -5030,7 +4955,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
     case JOIN_MISSION: // Join mission.
         CheckPacketType(pkt, "Packet2Dwords");
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         if (!g_PlayersList) {
             break;
         }
@@ -5052,7 +4977,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case REQUEST_SAVE_GAME: // Execute string command
         CheckPacketType(pkt, "PacketJoin");
         {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             if (this->multiplayer != 0 || !g_PlayersList || !g_World) {
                 break;
             }
@@ -5076,7 +5001,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketItemTransfer");
         {
             Unit* target_unit = this->FindPlayerUnit(packet_transfer->from_player_id, packet_transfer->unit_id);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!target_unit || !target_unit->IsHumanoid() || !target_unit->inventory || !target_unit->position) {
                 break;
             }
@@ -5093,7 +5018,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             // Both types in [4..8]: shop-slot interaction --- delegate entirely.
             if (from_type >= TRANSFER_SRC_SHOP && from_type <= TRANSFER_SRC_SHELF_4 && to_type >= TRANSFER_DST_SHOP && to_type <= TRANSFER_DST_SHELF_4) {
-                #ifdef A2SERVER_PATCH
+                #ifndef A2CLIENT
                 Shop* shop = this->FindShopFor(human);
                 #else
                 Shop* shop = this->FindShopAt(human->position);
@@ -5118,7 +5043,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             // TRANSFER_SRC_SACK: pickup sack from ground.
             if (from_type == TRANSFER_SRC_SACK) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 if (!MapStuff_Instance) {
                     break;
                 }
@@ -5149,7 +5074,6 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (from_type == TRANSFER_SRC_BAG) {
                 // Pick item from bag.
                 count_before = human->inventory->items.GetSize();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 // dont_eat_bad_food hook (505BDF): peek first when equipping from
                 // the bag so forbidden items are never removed from the inventory.
                 POSITION item_it = nullptr;
@@ -5162,16 +5086,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
                 item = human->inventory->TakeItemAtPos(item_it, packet_transfer->param3);
-#else
-                item = human->inventory->TakeItemAt(packet_transfer->param1, packet_transfer->param3);
-#endif
                 if (item) {
                     update_mask |= UNIT_UPD_INVENTORY_WEIGHT_SPEED;
                     item->upgraded_at_inn = 0;
                 }
             } else if (from_type == TRANSFER_SRC_SHOP) {
                 // Buy item from shop.
-                #ifdef A2SERVER_PATCH
+                #ifndef A2CLIENT
                 Shop* shop = this->FindShopFor(human);
                 #else
                 Shop* shop = this->FindShopAt(human->position);
@@ -5234,7 +5155,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             } else if (to_type == TRANSFER_DST_SHOP) {
                 // Sell item to shop.
                 item->pOwner = human->pOwner;
-                #ifdef A2SERVER_PATCH
+                #ifndef A2CLIENT
                 Shop* shop = this->FindShopFor(human);
                 #else
                 Shop* shop = this->FindShopAt(human->position);
@@ -5246,7 +5167,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 update_mask |= UNIT_UPD_WEIGHT_SPEED;
             } else if (to_type == TRANSFER_DST_GROUND) {
                 // Drop item on ground (create sack).
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 if (!MapStuff_Instance || !this->object_lists || !this->object_lists->sack_list) {
                     human->inventory->PutItemIntoBagAtDefault(item);
                     break;
@@ -5289,7 +5210,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case DROP_GOLD: // Gold drop - create money sack on the ground
         CheckPacketType(pkt, "Packet2Dwords");
         {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!g_PlayersList || !MapStuff_Instance || !this->object_lists || !this->object_lists->sack_list) {
                 break;
             }
@@ -5308,7 +5229,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         : nullptr;
 
             int32_t amount = packet_2dwords->param1;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->position || amount < 1 || player->money < amount) {
                 break;
             }
@@ -5356,7 +5277,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketWord");
         {
             Unit* unit = this->FindPlayerUnit(packet_word->from_player_id, packet_word->value);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->IsHumanoid() || !unit->inventory || !unit->position) {
                 break;
             }
@@ -5365,7 +5286,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-                #ifdef A2SERVER_PATCH
+                #ifndef A2CLIENT
                 Shop* shop = this->FindShopFor(unit);
                 #else
                 Shop* shop = this->FindShopAt(unit->position);
@@ -5373,15 +5294,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (!shop) {
                 break;
             }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             // enter_shop hook (50623D): require alive unit, log entry under SVL_BUILDINGS, and cancel camp.
             if (unit->hp <= 0) {
                 break;
             }
-#endif
             unit->CancelQueuedSpell();
             unit->pOwner->building_entered_from_yx = unit->position->GetY() * 0x100 + unit->position->GetX();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (Config::LogMode & SVL_BUILDINGS) {
                 Printf("Player %s entered shop ID=%u from (%u, %u).",
                        (const char*)unit->pOwner->name,
@@ -5389,13 +5307,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                        static_cast<uint32_t>(unit->position->GetX()),
                        static_cast<uint32_t>(unit->position->GetY()));
             }
-#endif
             shop->AttachUnit(unit);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (unit->pOwner != nullptr) {
                 unit->pOwner->ResetAfkTimer();
             }
-#endif
             break;
         }
 
@@ -5403,7 +5318,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketWord");
         {
             Unit* unit = this->FindPlayerUnit(packet_word->from_player_id, packet_word->value);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->IsHumanoid() || !unit->inventory || !unit->position) {
                 break;
             }
@@ -5412,7 +5327,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             Shop* shop = this->FindShopFor(unit);
             #else
             Shop* shop = this->FindShopAt(unit->position);
@@ -5431,7 +5346,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketWord");
         {
             Unit* unit = this->FindPlayerUnit(packet_word->from_player_id, packet_word->value);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->IsHumanoid() || !unit->inventory || !unit->position) {
                 break;
             }
@@ -5440,7 +5355,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             Shop* shop = this->FindShopFor(unit);
             #else
             Shop* shop = this->FindShopAt(unit->position);
@@ -5459,7 +5374,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketWord");
         {
             Unit* unit = this->FindPlayerUnit(packet_word->from_player_id, packet_word->value);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->IsHumanoid() || !unit->inventory || !unit->position) {
                 break;
             }
@@ -5468,7 +5383,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             Shop* shop = this->FindShopFor(unit);
             #else
             Shop* shop = this->FindShopAt(unit->position);
@@ -5484,7 +5399,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketWord");
         {
             Unit* unit = this->FindPlayerUnit(packet_word->from_player_id, packet_word->value);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->IsHumanoid() || !unit->inventory || !unit->position) {
                 break;
             }
@@ -5493,7 +5408,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             Shop* shop = this->FindShopFor(unit);
             #else
             Shop* shop = this->FindShopAt(unit->position);
@@ -5501,7 +5416,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (!shop) {
                 break;
             }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             // left_shop hook (5065E5)
             if (Config::LogMode & SVL_BUILDINGS) {
                 Printf("Player %s left shop.", (const char*)unit->pOwner->name);
@@ -5516,7 +5431,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketWord");
         {
             Unit* unit = this->FindPlayerUnit(packet_word->from_player_id, packet_word->value);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->IsHumanoid() || !unit->inventory || !unit->position) {
                 break;
             }
@@ -5525,7 +5440,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             Inn* inn = this->FindInnFor(unit);
             #else
             Inn* inn = this->FindInnAt(unit->position);
@@ -5533,15 +5448,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (!inn) {
                 break;
             }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             // enter_inn hook (5062FB): require alive unit, log entry under SVL_BUILDINGS, and cancel camp.
             if (unit->hp <= 0) {
                 break;
             }
-#endif
             unit->CancelQueuedSpell();
             unit->pOwner->building_entered_from_yx = unit->position->GetY() * 0x100 + unit->position->GetX();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (Config::LogMode & SVL_BUILDINGS) {
                 Printf("Player %s entered inn! ID=%u from (%u, %u).",
                        (const char*)unit->pOwner->name,
@@ -5549,24 +5461,17 @@ void Server::ProcessClientPacket(Packet* pkt) {
                        static_cast<uint32_t>(unit->position->GetX()),
                        static_cast<uint32_t>(unit->position->GetY()));
             }
-#endif
             inn->UpdateQuests(unit);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (unit->pOwner != nullptr) {
                 unit->pOwner->ResetAfkTimer();
             }
-#else
-            CString m;
-            m.Format("Enter inn: player %d, unit %d, inn %d at (%d, %d)", packet_word->from_player_id, packet_word->value, inn->building_id, unit->position->GetX(), unit->position->GetY());
-            LogMessage(m);
-#endif
             break;
         }
 
     case REQUEST_MAP_INFO:
         CheckPacketType(pkt, "Packet2Dwords");
         {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!g_PlayersList) {
                 break;
             }
@@ -5582,7 +5487,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "Packet2Dwords");
         {
             Unit* unit = this->FindPlayerUnit(packet_2dwords->from_player_id, packet_2dwords->param1);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!unit || !unit->IsHumanoid() || !unit->inventory || !unit->position) {
                 break;
             }
@@ -5591,7 +5496,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            #ifdef A2SERVER_PATCH
+            #ifndef A2CLIENT
             Inn* inn = this->FindInnFor(unit);
             #else
             Inn* inn = this->FindInnAt(unit->position);
@@ -5599,7 +5504,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (!inn) {
                 break;
             }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             // left_inn hook (5063B6)
             if (Config::LogMode & SVL_BUILDINGS) {
                 Printf("Player %s left inn.", (const char*)unit->pOwner->name);
@@ -5641,18 +5546,14 @@ void Server::ProcessClientPacket(Packet* pkt) {
             CFile f;
             if (f.Open(this->current_map_name, CFile::modeRead | CFile::shareDenyNone, nullptr)) {
                 int32_t file_length = f.GetLength();
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
                 if (file_start < 0 || file_start > file_length) {
                     f.Close();
                     break;
                 }
 #endif
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 constexpr int32_t kMaxChunkSize = static_cast<int32_t>(sizeof(resp.var_data)); // 64 KiB
-#else
-                constexpr int32_t kMaxChunkSize = 0x1000;
-#endif
                 int32_t chunk_size = kMaxChunkSize;
                 if (file_length - file_start < kMaxChunkSize) {
                     chunk_size = file_length - file_start;
@@ -5670,11 +5571,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             g_NetStru1_main.QueuePacketSend(&resp);
             g_NetStru1_main.SendTickPacket(player);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (NetClientPeer* cli = g_NetStru1_main.GetClientByPlayerID(player->player_id)) {
                 cli->SendData();
             }
-#endif
             break;
         }
 
@@ -5701,19 +5600,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case SET_DIPLOMACY: // Diplomacy bulk update
         CheckPacketType(pkt, "PacketTerrain");
         {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (!g_World || !g_PlayersList || (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE && g_ServerConfig.gameType != GAME_TYPE_ARENA)) {
                 break;
             }
-#elif defined(A2CLIENT)
-            if (!g_World) {
-                break;
-            }
-#else
-            if (!g_World || (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE && g_ServerConfig.gameType != GAME_TYPE_ARENA)) {
-                break;
-            }
-#endif
 
             player = g_PlayersList->FindById(packet_terrain->from_player_id);
             if (!player) {
@@ -5721,11 +5610,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
             int32_t count = packet_terrain->count;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             if (count < 0 || count > 0x10000 || player->player_id >= 70) {
                 break;
             }
-#endif
 
             // Copy packet_terrain->buf before iterating: SendVisibilityState()
             // below reuses the PacketTerrain::Inst singleton and overwrites buf.
@@ -5743,11 +5630,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 }
 
                 int other_id = other->player_id;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
                 if (other == player || other_id < 0 || other_id >= count || other_id >= 70) {
                     continue;
                 }
-#endif
 
                 uint8_t* diplo_slot = &g_World->diplomacy.diplomacy[player->player_id][other_id];
                 uint8_t old_val = *diplo_slot;
@@ -5757,7 +5642,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     continue;
                 }
 
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
                 // log_dip_change hook (5081DC): enforce GMF_PLAYERS_VISION / GMF_PLAYERS_ALLY
                 // toward target GMs and log individual diplomacy bit transitions.
                 uint8_t requested_val = new_val;
@@ -5788,7 +5673,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     player->vision_sharing_mask &= ~other->vision_sharing_id;
                     if (old_val & 0x10) {
                         // Was sharing before --- revoke visibility
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                         if (player->main_unit != nullptr) {
                             g_NetStru1_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
                         }
@@ -5853,7 +5738,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             case set_param_op::active_spell: {
                     Unit* unit = this->FindPlayerUnit(packet_2dwords->from_player_id, static_cast<uint16_t>(param_value));
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                     if (unit && unit->ai_state && unit->spell_book) {
                         uint8_t new_spell_id = static_cast<uint8_t>(param_value >> 16);
                         if (new_spell_id != 0 && unit->spell_book->GetSpell(new_spell_id) == nullptr) {
@@ -5913,15 +5798,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #else
             CheckPacketType(pkt, "Packet2Dwords");
             player = this->FindPlayerById(packet_2dwords->from_player_id);
-#ifdef A2SERVER_PATCH
             if (!player || !player->main_unit) {
                 break;
             }
-#else
-            if (!player) {
-                break;
-            }
-#endif
 
             if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE && (player->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
 #ifdef A2TANGAR_HAT
@@ -6019,7 +5898,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (this->multiplayer != 0) {
                 break;
             }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!g_PlayersList) {
                 break;
             }
@@ -6045,7 +5924,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case REQUEST_UNITS_RESEND:
         CheckPacketType(pkt, "Packet");
         {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!g_PlayersList) {
                 break;
             }
@@ -6078,7 +5957,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 player->ResetAfkTimer();
 
                 if (player->main_unit && player->main_unit->hp > -1) {
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
                     // self_damage hook (5084F5): don't attribute self-damage
                     // (zero damage_by / last_hit_by before the hit processes)
                     player->main_unit->last_hit_by = nullptr;
@@ -6093,7 +5972,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case CHAT: // Chat message.
         CheckPacketType(pkt, "PacketJoin");
         {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             // chat_crash_fix hook (50716D): control characters in the chat
             // text are replaced with spaces before further processing
             for (char* p = packet_join->name; *p != '\0'; p++) {
@@ -6107,7 +5986,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!g_PlayersList) {
                 break;
             }
@@ -6120,7 +5999,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             uint8_t chat_type = packet_join->token_id;   // chat type (byte 0xb)
             uint8_t recipient_id = packet_join->player_id;  // private message target (byte 0xa)
 
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             // chat_log hook (50721C): format ally ("--> ") and private (">>>") chat lines.
             {
                 char chat_line[5000];
@@ -6145,7 +6024,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             // public_chat/private_chat/shout_chat hooks: mute system - a
             // per-player timed mute (PI UnmuteDate) or the global SVF_MUTED
             // server flag suppress the message; GMs (GMF_ANY) bypass the
@@ -6163,7 +6042,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             switch (chat_type) {
             case CHAT_TYPE_REGULAR: // Regular message: send to all non-AI players within range.
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 if (player->main_unit == nullptr || player->main_unit->position == nullptr) {
                     break;
                 }
@@ -6173,7 +6052,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     if (other->is_ai) { // the binary skips AI players here (50764a)
                         continue;
                     }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                     // public_chat_2 hook: don't deliver to players without a
                     // main unit, or phased-out units (attrs bit 8)
                     if (other->main_unit == nullptr || other->main_unit->position == nullptr || (other->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
@@ -6188,7 +6067,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 }
                 break;
             case CHAT_TYPE_ALLIES: // Allies: send to players with diplomacy bit 2 set toward sender.
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 if (g_World == nullptr || player->player_id >= 32) {
                     break;
                 }
@@ -6198,7 +6077,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     if (other->is_ai) { // the binary skips AI players here (507489)
                         continue;
                     }
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                     // private_chat_2 hook: don't deliver to players without a
                     // main unit, or phased-out units (attrs bit 8)
                     if (other->main_unit == nullptr || (other->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
@@ -6222,7 +6101,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 out.to_player_id = player->player_id;
                 strcpy(out.name, packet_join->name);
                 g_NetStru1_main.QueuePacketSend(&out);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
                 // private_chat_3 hook: don't deliver to a recipient whose
                 // unit is missing or phased out (the sender CC stands)
                 Player* recipient = g_PlayersList->FindById(recipient_id);
@@ -6265,7 +6144,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case ANNOUNCEMENT: // Server-wide announcement
         CheckPacketType(pkt, "PacketJoin");
         {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             if (this->multiplayer != 0) {
                 break;
             }
@@ -6274,7 +6153,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             PacketJoin announcement;
             announcement.id = ANNOUNCEMENT;
             std::strncpy(announcement.name, packet_join->name, 1023);
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
             announcement.name[1023] = '\0';
 #endif
             g_NetStru1_main.QueuePacketSend(&announcement);
@@ -6370,11 +6249,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         }
 #else
         player = this->FindPlayerById(packet_data->from_player_id);
-#ifdef A2SERVER_PATCH
         if (player != nullptr && player->main_unit != nullptr) {
-#else
-        if (player->main_unit != nullptr) {
-#endif
             g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
         }
         break;
@@ -6403,7 +6278,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
             // Find the target player by two identity fields carried in the packet
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             if (!g_PlayersList) {
                 break;
             }
@@ -6690,11 +6565,9 @@ Player* Server::Allods2_CreatePlayer(CString name) {
 
 // 4f0bef (client: none) - Connect to hat server
 int32_t Server::ConnectToHat() {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_NetLayer_FirstConnect (4F0BEF): prepare the HAT control connection
     // endpoints whenever the server prepares its HAT connection.
     tangar_hat::NetHatPrepare();
-#endif
     if (g_CLlDriver.provider != PROVIDER_HAT_TCP) {
         return 0;
     }
@@ -6914,7 +6787,6 @@ int Server::Start(int mode) {
     }
 #endif
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_ServerStarted callback (4F09DB, srvmgr_new.cpp OnInitializeServer)
     tangar_crash::SetExceptionFilter();
     Config::ExitingCleanly = false;
@@ -6928,7 +6800,6 @@ int Server::Start(int mode) {
         }
     }
     Printf("Server started (version: %s).", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
-#endif
 
     return 0;
 }
@@ -6941,7 +6812,7 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     if (g_Server->save_on_server || g_Server->multiplayer == 0)
         return;
 #endif
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (humanoid == nullptr || humanoid->pOwner == nullptr || !humanoid->IsHumanoid() || humanoid->inventory == nullptr) {
         return;
     }
@@ -7062,12 +6933,10 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     }
 #endif
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // part_of_save_char hook (4EE563): log character save start under SVL_SAVES.
     if (Config::LogMode & SVL_SAVES) {
         Printf("Saving character to file \"%s\"...", (const char*)filename);
     }
-#endif
     WritePlayerFile((const char*)filename, &basic_info, &stats, player->kill_stats, &equip_pkt, &inv_pkt, nullptr, 0);
 }
 
@@ -7075,11 +6944,8 @@ void Server::SaveCharacter(Humanoid* humanoid) {
 // Load map (or a saved game?)
 // 4f1471 (client: 4f44d5) - Load map / saved game
 int Server::LoadGame(CString map_name) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // Forget the per-player shop clones before the building list is reloaded.
     ClearShops();
-#endif
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_LoadingMap callback (4F1471): track the map being loaded.
     Config::MapLoaded = false;
     {
@@ -7089,7 +6955,6 @@ int Server::LoadGame(CString map_name) {
             main_wnd->SetWindowTextA(title);
         }
     }
-#endif
     this->gap_0x8c = 0;
     this->game_started = 0;
     this->current_map_name = map_name;
@@ -7152,7 +7017,7 @@ int Server::LoadGame(CString map_name) {
 
     this->UpdateHatAnnounce();
 
-#ifndef A2SERVER_PATCH
+#ifdef A2CLIENT
     LogMessage("Loaded map \"" + map_name + "\"");
 #endif
 
@@ -7191,7 +7056,7 @@ int Server::LoadGame(CString map_name) {
         this->SetupArenaFileList();
     }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     {
         // imp_LoadedMap callback (4F191D): track the loaded map & title, update
         // the window title, rebuild PlayerInfo, and clear per-player map votes.
@@ -7229,11 +7094,8 @@ int Server::LoadGame(CString map_name) {
 
 // 4fbb79 (client: 4f967a)
 void Server::ServerTic() {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_ServerTic callback (4FBB79): pump the HAT control connection.
     tangar_hat::NetRegularProc();
-#endif
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // imp_ServerTic callback, part shared with the patched server: drain the
     // control-directory commands and retry failed main-unit map returns every 5s.
     tangar_ctl::PollControlActions();
@@ -7251,7 +7113,6 @@ void Server::ServerTic() {
             }
         }
     }
-#endif
 #ifdef A2TANGAR_HAT
     // imp_ServerTic callback (4FBB79), Tangar only: step scanrange and yield.
     tangar_scanrange::SR_Step();
@@ -7796,7 +7657,7 @@ void Server::PrepareSackPickup(Sack* sack) {
     CString filename;
     filename.Format("%s%03d %03d .sck", (LPCTSTR)g_ServerConfig.chr_base, sack->position->GetX(), sack->position->GetY());
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     // A2SERVER_PATCH deviation: skip the call when the file does not exist.
     CFileStatus status;
     if (CFile::GetStatus(filename, status)) {
@@ -7977,11 +7838,11 @@ void Server::ProcessHatPacket(Packet* pkt) {
         
             this->FileList.RemoveAt(0, 1);
             this->hat_upload_tick = 0;
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             try {
 #endif
                 CFile::Remove(g_ServerConfig.chr_base + login);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
             } catch (CFileException* e) {
                 e->Delete();
             }
@@ -8296,7 +8157,7 @@ void ServerObjectLists::UpdateMapObjects() {
 
 // 4fb4ca (client: 4f9322)
 void ServerObjectLists::TransferUnitOwnership(Unit* unit, Player* new_owner) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (unit == nullptr) {
         LogMessage("TransferUnitOwnership: unit is nullptr.");
         return;
@@ -8638,7 +8499,7 @@ void SpellEffectList::ProcessTick() {
 
 // 502b4a (client: 4fc8f1)
 Player* Server::FindPlayerById(uint16_t player_id) {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (!g_PlayersList) {
         return nullptr;
     }
@@ -8656,7 +8517,7 @@ Player* Server::FindPlayerById(uint16_t player_id) {
 // 502ad1 (client: 4fc761)
 Unit* Server::FindPlayerUnit(uint16_t player_ref, uint16_t unit_id) {
     Player* player = this->FindPlayerById(player_ref);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (!player || !player->unit_list) {
         return nullptr;
     }
@@ -8690,7 +8551,7 @@ Inn* Server::FindInnAt(TokenPos* pos) {
     return static_cast<Inn*>(building);
 }
 
-#if defined(A2SERVER_PATCH)
+#ifndef A2CLIENT
 Inn* Server::FindInnFor(Unit* unit) {
     if (!this->object_lists->building_list) {
         return nullptr;
@@ -8709,13 +8570,11 @@ void Server::SendMapInfo(Player* player) {
     pkt->__as_dword = (uint32_t)g_MapFileChecksum;
     pkt->to_player_id = player->player_id;
     g_NetStru1_main.QueuePacketSend(pkt);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     delete pkt;
     g_NetStru1_main.SendTickPacket(player);
     if (NetClientPeer* cli = g_NetStru1_main.GetClientByPlayerID(player->player_id)) {
         cli->SendData();
     }
-#endif
 }
 
 // 5090a7 (client: 5010c9)
@@ -9187,13 +9046,13 @@ int32_t Server::LoadSavedGame(const CString& filename) {
 
     CMemFile mem_file(out_base, num_words * 2, 0);
     CArchive ar(&mem_file, CArchive::load);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     try {
 #endif
         this->SerializeGame(ar);
         ar.Close();
         mem_file.Close();
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     } catch (CArchiveException* e) {
         e->Delete();
         delete[] out_base;

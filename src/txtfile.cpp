@@ -1,7 +1,6 @@
 #include "txtfile.h"
 #include "file.h"
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 namespace {
 
 bool g_AllLinesDestroyed = false;
@@ -16,18 +15,15 @@ struct AllLinesLifetimeGuard {
 };
 
 } // namespace
-#endif
 
 //660d68
 CArray<char*> TxtFile::AllLines;
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 namespace {
 
 AllLinesLifetimeGuard g_AllLinesLifetimeGuard;
 
 } // namespace
-#endif
 
 // 475c6c (client: 4799b8)
 TxtFile::TxtFile() = default;
@@ -42,7 +38,6 @@ TxtFile::~TxtFile() {
 void TxtFile::Free() {
     
     if (this->buffer) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         if (!g_AllLinesDestroyed) {
             for (int32_t i = 0; i < AllLines.GetSize(); i++) {
                 if (AllLines[i] == this->buffer) {
@@ -59,16 +54,6 @@ void TxtFile::Free() {
         }
         free(this->buffer);
         this->buffer = nullptr;
-#else
-        for (int i = 0; i < AllLines.GetSize(); i++) {
-            if (AllLines[i] == this->buffer) {
-                AllLines.RemoveAt(i, this->line_count);
-                free(this->buffer);
-                this->buffer = nullptr;
-                return;
-            }
-        }
-#endif
     }
 }
 
@@ -92,19 +77,12 @@ void TxtFile::LoadChunkFile(const char* fname) {
         char* linestart = pcur;
         AllLines.Add(linestart);
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         for (; pcur < this->buffer + fsize && *pcur != '\r'; pcur++)
         {}
-#else
-        for(; *pcur != '\r' && pcur < this->buffer + fsize; pcur++ )
-        {}
-#endif
 
         if (pcur >= this->buffer + fsize) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             this->line_count++;
             CharToOemA(linestart, linestart);
-#endif
             break;
         }
 

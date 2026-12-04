@@ -101,12 +101,8 @@ int32_t Visibility::StepVisRay(int32_t x, int32_t y, int32_t base_yx, int32_t ba
     PosYX pos = PosYX(x, y);
     PosYX direction = PosYX(this->ray_dir_table[x][y]);
     PosYX with_offset = PosYX(base_yx + pos.val);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // Patch deviation: read the height unsigned (maps with heights >= 128 stay walkable).
     int32_t height = this->map_stuff->height_map[with_offset.val];
-#else
-    int32_t height = (int8_t)this->map_stuff->height_map[with_offset.val]; // 58d6d9 MOVSX
-#endif
 
     PosYX with_direction = PosYX(x + direction.x, y + direction.y);
 
@@ -135,11 +131,7 @@ void Visibility::ScanUnitVisibility(Unit* unit, uint16_t yx) {
 
     // The retail binaries read the height byte signed (58d82a MOVSX), so 255 is -1; maps with
     // heights >= 128 are rare. Patched builds read it unsigned, which keeps such cells visible.
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     int32_t base_height = this->map_stuff->height_map[unit_yx];
-#else
-    int32_t base_height = (int8_t)this->map_stuff->height_map[unit_yx];
-#endif
 
     bool keep_going = true;
     for (int32_t radius = 1; radius < Visibility::CENTER && keep_going; radius++) {

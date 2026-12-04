@@ -72,10 +72,8 @@ BEGIN_MESSAGE_MAP(CMapEditorView, CView)
     ON_COMMAND(0x8055, &CMapEditorView::OnEditUndo)
     ON_COMMAND(0x802E, &CMapEditorView::OnToolSelectRect)
     ON_COMMAND(0x806B, &CMapEditorView::OnDeleteEntity)
-#ifdef A2EDITOR_PATCH
     ON_WM_MOUSEWHEEL()
     ON_WM_KEYDOWN()
-#endif
 END_MESSAGE_MAP()
 
 // Real context provider used by CGameObject rendering & grid registration
@@ -173,10 +171,6 @@ static void ShowStructBarForMap(MapData* map) {
 
 // editor: 419fa0
 CMapEditorView::CMapEditorView() {
-    this->back_surface = nullptr;
-    this->primary_surface = nullptr;
-    this->ddraw = nullptr;
-    this->clipper = nullptr;
     this->sel_x1 = 0;
     this->sel_y1 = 0;
     this->view_tiles_x = 1;
@@ -206,10 +200,8 @@ CMapEditorView::CMapEditorView() {
     this->grid_bytes *= 4;
     this->screen_y_bytes *= 4;
     this->clipboard_fmt = ::RegisterClipboardFormatA("CMapClip");
-#ifdef A2EDITOR_PATCH
     this->sw_buf_w = 0;
     this->sw_buf_h = 0;
-#endif
 }
 
 // editor: 41a180
@@ -223,27 +215,6 @@ CMapEditorView::~CMapEditorView() {
     std::free(this->grid_structures);
     std::free(this->grid_backpacks);
     std::free(this->grid_corpses);
-
-    if (this->clipper != nullptr) {
-        while (this->clipper->Release() != 0) {
-        }
-        this->clipper = nullptr;
-    }
-    if (this->back_surface != nullptr) {
-        while (this->back_surface->Release() != 0) {
-        }
-        this->back_surface = nullptr;
-    }
-    if (this->primary_surface != nullptr) {
-        while (this->primary_surface->Release() != 0) {
-        }
-        this->primary_surface = nullptr;
-    }
-    if (this->ddraw != nullptr) {
-        while (this->ddraw->Release() != 0) {
-        }
-        this->ddraw = nullptr;
-    }
 }
 
 // editor: 41a2e0
@@ -584,7 +555,6 @@ void CMapEditorView::DrawEntities() {
 
 // editor: 41bb00
 void CMapEditorView::OnDraw(CDC* pDC) {
-#ifdef A2EDITOR_PATCH
     CMapEditorDoc* doc = this->GetDocument();
     if (doc == nullptr || doc->map_data == nullptr) {
         return;
@@ -632,49 +602,6 @@ void CMapEditorView::OnDraw(CDC* pDC) {
     if (g_ShowMiniMap != 0 && g_MiniMapWnd.m_hWnd != nullptr) {
         ::RedrawWindow(g_MiniMapWnd.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
     }
-#else
-    if (this->back_surface == nullptr || this->primary_surface == nullptr) {
-        return;
-    }
-
-    std::memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
-    g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
-
-    MapData* map = this->GetDocument()->map_data;
-    int32_t max_w = (map->width - 16) * 32;
-    int32_t max_h = (map->height - 16) * 32;
-
-    this->back_surface->Lock(nullptr, &g_selDrawBitmap, DDLOCK_WAIT, nullptr);
-    this->ComputeTileHeights();
-    this->RegisterEntitiesOnGrid();
-    this->DrawTerrain();
-    this->DrawEntities();
-    this->back_surface->Unlock(g_selDrawBitmap.lpSurface);
-
-    ::GetClientRect(this->m_hWnd, &g_ViewClientRect);
-
-    RECT clip_rc = {};
-    pDC->GetClipBox(&clip_rc);
-    if (clip_rc.right > max_w) {
-        clip_rc.right = max_w;
-    }
-    if (clip_rc.bottom > max_h) {
-        clip_rc.bottom = max_h;
-    }
-    SetClipRect(0, 0, clip_rc.right + 32, clip_rc.bottom);
-
-    RECT src_rc = clip_rc;
-    RECT dst_rc = clip_rc;
-    this->ClientToScreen(&dst_rc);
-    this->primary_surface->Blt(&dst_rc, this->back_surface, &src_rc, DDBLT_WAIT, nullptr);
-    if (this->primary_surface->IsLost() == DDERR_SURFACELOST) {
-        this->primary_surface->Restore();
-    }
-
-    if (g_ShowMiniMap != 0 && g_MiniMapWnd.m_hWnd != nullptr) {
-        ::RedrawWindow(g_MiniMapWnd.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
-    }
-#endif
 }
 
 // editor: 41bc50
@@ -769,47 +696,9 @@ BOOL CMapEditorView::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, D
                             const RECT& rect, CWnd* pParentWnd, UINT nID,
                             CCreateContext* pContext) {
     LPCTSTR cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, nullptr, nullptr, nullptr);
-    BOOL ok = CWnd::Create(cls, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext);
-
-#ifndef A2EDITOR_PATCH
-    DirectDrawCreate(nullptr, &this->ddraw, nullptr);
-    if (this->ddraw != nullptr) {
-        this->ddraw->SetCooperativeLevel(this->m_hWnd, DDSCL_NORMAL | DDSCL_NOWINDOWCHANGES);
-
-        std::memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
-        g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
-        g_selDrawBitmap.dwFlags = DDSD_CAPS;
-        g_selDrawBitmap.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
-        g_selDrawBitmap.dwBackBufferCount = 0;
-        this->ddraw->CreateSurface(&g_selDrawBitmap, &this->primary_surface, nullptr);
-
-        this->ddraw->CreateClipper(0, &this->clipper, nullptr);
-        if (this->clipper != nullptr) {
-            this->clipper->SetHWnd(0, this->m_hWnd);
-            if (this->primary_surface != nullptr) {
-                this->primary_surface->SetClipper(this->clipper);
-            }
-        }
-
-        this->ddraw->GetDisplayMode(&g_selDrawBitmap);
-        DWORD disp_w = g_selDrawBitmap.dwWidth;
-        DWORD disp_h = g_selDrawBitmap.dwHeight;
-        SetClipRect(0, 0, 512, 512);
-
-        std::memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
-        g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
-        g_selDrawBitmap.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
-        g_selDrawBitmap.dwWidth = disp_w;
-        g_selDrawBitmap.dwHeight = disp_h;
-        g_selDrawBitmap.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
-        this->ddraw->CreateSurface(&g_selDrawBitmap, &this->back_surface, nullptr);
-    }
-#endif
-
-    return ok;
+    return CWnd::Create(cls, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext);
 }
 
-#ifdef A2EDITOR_PATCH
 BOOL CMapEditorView::OnMouseWheel(UINT nFlags, short zDelta, CPoint pt) {
     CMapEditorDoc* doc = this->GetDocument();
     if (doc == nullptr || doc->map_data == nullptr || zDelta == 0) {
@@ -908,7 +797,6 @@ void CMapEditorView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags) {
     }
     CView::OnKeyDown(nChar, nRepCnt, nFlags);
 }
-#endif
 
 // editor: 41c100
 void CMapEditorView::OnMapProps() {
@@ -1061,11 +949,9 @@ int32_t CMapEditorView::HitTestTileY(int32_t px, int32_t py) {
     int32_t sub_x = px & 0x1F;
     int32_t row_w = this->view_tiles_x + 1;
 
-#ifdef A2EDITOR_PATCH
     if (col < 0 || col >= this->view_tiles_x || this->view_tiles_y <= 0) {
         return (std::max)(0, (std::min)(py >> 5, (std::max)(this->view_tiles_y - 1, 0)));
     }
-#endif
 
     for (int32_t row = 0; row < max_rows; ++row) {
         int32_t cell = row * this->view_tiles_x + col;
@@ -1079,11 +965,7 @@ int32_t CMapEditorView::HitTestTileY(int32_t px, int32_t py) {
             }
         }
     }
-#ifdef A2EDITOR_PATCH
     return (std::max)(0, (std::min)(py >> 5, (std::max)(this->view_tiles_y - 1, 0)));
-#else
-    return py;
-#endif
 }
 
 // editor: 41c580

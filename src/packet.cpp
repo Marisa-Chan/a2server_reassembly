@@ -71,14 +71,12 @@ PacketJoin::PacketJoin(const PacketJoin *src) {
     this->id = src->id;
     this->from_player_id = src->from_player_id;
 
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (src->id == HAT_AUTH) {
         memcpy(&this->player_id, &src->player_id, 0x46);
         uint16_t auth_len = *reinterpret_cast<const uint16_t*>(src->name + 0x3E);
         memcpy(this->name + 0x40, src->name + 0x40, auth_len + 1);
         return;
     }
-#endif
 
     this->player_id = src->player_id;
     this->token_id = src->token_id;
@@ -97,7 +95,7 @@ PacketJoin::PacketJoin(CString _name) {
     this->color = 0;
     this->flags = 0;
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     strncpy(this->name, _name, sizeof(this->name) - 1);
     this->name[sizeof(this->name) - 1] = '\0';
     this->name_len = static_cast<uint16_t>(strlen(this->name));
@@ -118,21 +116,18 @@ Packet* PacketJoin::Duplicate() {
 
 // 526ede (client: 515d77)
 void PacketJoin::WriteTo(NetClientPeer* net) {
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (this->id == HAT_AUTH) {
         uint16_t auth_len = static_cast<uint16_t>(strlen(this->name + 0x40));
         *reinterpret_cast<uint16_t*>(this->name + 0x3E) = auth_len;
         net->WriteData(&this->id, static_cast<uint32_t>(auth_len) + 0x48);
         return;
     }
-#endif
     this->name_len = strlen(this->name);
     net->WriteData(&this->id, this->name_len + 8);
 }
 
 // 526f1d (client: 515db6)
 void PacketJoin::ReadFrom(NetClientPeer* net) {
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (this->id == HAT_AUTH) {
         net->ReadData(&this->player_id, 0x46);
         uint16_t auth_len = *reinterpret_cast<uint16_t*>(this->name + 0x3E);
@@ -144,25 +139,20 @@ void PacketJoin::ReadFrom(NetClientPeer* net) {
         this->name[0x40 + auth_len] = 0;
         return;
     }
-#endif
     net->ReadData(&this->player_id, 6);
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (this->name_len >= sizeof(this->name)) {
         this->name_len = static_cast<uint16_t>(sizeof(this->name) - 1);
     }
-#endif
     net->ReadData(this->name, this->name_len + 1);
     this->name[this->name_len] = 0;
 }
 
 // 57a410 (client: 54b2c0)
 uint32_t PacketJoin::GetDataSize() {
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (this->id == HAT_AUTH) {
         uint16_t auth_len = *reinterpret_cast<uint16_t*>(this->name + 0x3E);
         return static_cast<uint32_t>(auth_len) + 0x48;
     }
-#endif
     return this->name_len + 8;
 }
 
@@ -225,7 +215,7 @@ void PacketTerrain::WriteTo(NetClientPeer* net) {
 // 5273ce (client: 51639f)
 void PacketTerrain::ReadFrom(NetClientPeer* net) {
     net->ReadData(&this->count, 4);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (this->count > (sizeof(this->buf) / sizeof(this->buf[0]))) {
         this->count = static_cast<uint32_t>(sizeof(this->buf) / sizeof(this->buf[0]));
     }
@@ -439,7 +429,7 @@ void PacketGroupOrder::WriteTo(NetClientPeer* net) {
 void PacketGroupOrder::ReadFrom(NetClientPeer* net) {
     // 5C3
     net->ReadData(&this->x, 9);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (this->count > 0xFD) {
         this->count = 0xFD;
     }
@@ -760,13 +750,11 @@ void PacketFileChunk::WriteTo(NetClientPeer* net) {
 void PacketFileChunk::ReadFrom(NetClientPeer* net) {
     // 527246  reads 0x2C bytes at +0xA, then optional count bytes at +0x36
     net->ReadData(&this->preamble[0], 0x2C);
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (this->count < 0) {
         this->count = 0;
     } else if (this->count > static_cast<int32_t>(sizeof(this->var_data))) {
         this->count = static_cast<int32_t>(sizeof(this->var_data));
     }
-#endif
     if (this->count > 0) {
         net->ReadData(this->var_data, this->count);
     }
@@ -809,7 +797,7 @@ void PacketData::WriteTo(NetClientPeer* net) {
 // 527309 (client: 5162da)
 void PacketData::ReadFrom(NetClientPeer* net) {
     net->ReadData(&this->count, 4);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (this->count > sizeof(this->data)) {
         this->count = static_cast<uint32_t>(sizeof(this->data));
     }
@@ -865,7 +853,7 @@ void PacketUnitStateVec::WriteTo(NetClientPeer* net) {
 // 527528 (client: 5164f8)
 void PacketUnitStateVec::ReadFrom(NetClientPeer* net) {
     net->ReadData(&this->building_id, 9);
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
     if (this->data_size > sizeof(this->data)) {
         this->data_size = static_cast<uint16_t>(sizeof(this->data));
     }

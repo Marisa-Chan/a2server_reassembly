@@ -1,5 +1,5 @@
 #include "game_app.h"
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/client_config.h"
 #ifdef A2TANGAR_HAT
 #include "patch/hat_client.h"
@@ -23,18 +23,16 @@
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_net.h"
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 #include "patch/config_new.h"
 #include "patch/crash_filter.h"
 #include "patch/tangar_log.h"
-#endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
 #include "patch/ctl_handle.h"
 #endif
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
 #include "patch/thresholds.h"
 #endif
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
 #include "patch/server_icon.h"
 #endif
 
@@ -276,7 +274,7 @@ void InitCpuAndDistTables() {
         }
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // LANG_fix_codepage hook (client 479D7A): force DOS codepage flag instead of reading main\id.
     g_isDosCP = 1;
 #else
@@ -306,10 +304,8 @@ void InitCpuAndDistTables() {
 
 // 43a857 (client: 43cc47)
 void __cdecl PostConsoleLine(const char* source) {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     // redir_log (server 43A872) / CHAT_logStrings (client 4021FE): write to Tangar's timestamped log file.
     log_format("%s\n", source != nullptr ? source : "");
-#endif
     MainWindow* mainWnd = (MainWindow*)AfxGetMainWnd();
     if (!mainWnd || mainWnd->sessionMode != SESSION_SERVER) {
         return;
@@ -381,7 +377,7 @@ int32_t GetRandS16(int32_t range) {
 
 // 4f7188 (client: 4f8233)
 int32_t ParseConfig(const char* fname) {
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     // Tangar config v2.0: the patched server replaces the stock parser
     // wholesale with the manager's ReadConfig (imp_ParseConfig takeover at
     // this address; the load_config hook at 482CCC only re-pushed the same
@@ -450,12 +446,7 @@ int32_t ParseConfig(const char* fname) {
                 temp = temp.Mid(eq_pos + 1);
                 temp.TrimLeft();
                 g_ServerConfig.map_names.SetAtGrow(g_ServerConfig.map_names.GetSize(), lowered);
-#ifdef A2CLIENT
                 g_ServerConfig.map_durations.SetAtGrow(g_ServerConfig.map_durations.GetSize(), atoi(temp));
-#else
-                double d = atof(temp);
-                g_ServerConfig.map_durations.SetAtGrow(g_ServerConfig.map_durations.GetSize(), d * 60.0);
-#endif
             }
         } else if (eq_pos != -1 && section_name != "bannedplayers") {
             // Key=value line (not in bannedplayers section)
@@ -601,7 +592,7 @@ int32_t ParseConfig(const char* fname) {
     }
 
     return 0;
-#endif // A2SERVER_PATCH
+#endif // A2CLIENT
 }
 
 
@@ -614,9 +605,7 @@ BOOL GameApp::InitInstance() {
 #else
     g_IsServer = 1;
 #endif
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     tangar_crash::SetExceptionFilter();
-#endif
 
     const char* stmp = strstr(m_lpCmdLine, "-latency");
     if (stmp) {
@@ -636,7 +625,7 @@ BOOL GameApp::InitInstance() {
         g_CmdTimeout *= 1000;
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar a2mgr DllMain_Init: wait before video/window initialization after
     // an auto-updater self-restart ("-delay 4000").
     stmp = strstr(this->m_lpCmdLine, "-delay");
@@ -702,12 +691,9 @@ BOOL GameApp::InitInstance() {
     char pathbuf[256];
     bufsz = 255;
     if (RegQueryValueExA(regkey, "INSTALLDIR", NULL, NULL, (uint8_t*)pathbuf, &bufsz) == ERROR_SUCCESS) {
-        #if !defined(A2SERVER_PATCH) && !defined(A2CLIENT_PATCH)
-        SetCurrentDirectoryA(pathbuf);
-        #endif
     }
 
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
     uint32_t early_server_id = server_icon::InitProcessIdentity(m_lpCmdLine);
 #endif
 
@@ -715,7 +701,7 @@ BOOL GameApp::InitInstance() {
 
     m_pMainWnd = mwnd;
 
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
     server_icon::Apply(mwnd->m_hWnd, early_server_id);
 #endif
 
@@ -745,35 +731,6 @@ BOOL GameApp::InitInstance() {
 
     g_IsCdPresent = 1;
 
-#if !defined(A2CLIENT_PATCH) && !defined(A2SERVER_PATCH)
-    // No size reset here: the binary passes the size left by the INSTALLDIR query to the "CD"
-    // query, so a longer CD value fails with ERROR_MORE_DATA and counts as "no CD".
-    if (RegQueryValueExA(regkey, "CD", NULL, NULL, (uint8_t*)path, &bufsz) == ERROR_SUCCESS) {
-        strcat(path, "\\");
-
-        DWORD a, b, c;
-        GetVolumeInformationA(path, pathbuf, 255, &a, &b, &c, NULL, 0);
-
-        if (strcmp(pathbuf, "ROM2") != 0) {
-            g_IsCdPresent = 0;
-        }
-        
-        strcat(path, "Allods");
-
-        try {
-            Resources::StaticAddPath(path);
-        } catch (CException* e) {
-            e->Delete();
-            g_IsCdPresent = 0;
-        }
-    } else {
-        g_IsCdPresent = 0;
-    }
-
-#ifdef A2CLIENT
-    g_IsCdPresent = 1; // always has CD for client, patch
-#endif
-#endif
 
     RegCloseKey(regkey);
 
@@ -784,7 +741,7 @@ BOOL GameApp::InitInstance() {
     Resources::StaticAddResFile("patch.res");
 #ifdef A2CLIENT
     Resources::StaticAddResFile("world.res");
-#elif defined(A2SERVER_PATCH)
+#else
     try {
         if (!Resources::TryStaticAddResFile("world_srv.res")) {
             Resources::StaticAddResFile("world.res");
@@ -793,11 +750,9 @@ BOOL GameApp::InitInstance() {
         e->Delete();
         Resources::StaticAddResFile("world.res");
     }
-#else
-    Resources::StaticAddResFile("world.res"); // the binary loads only this one
 #endif
     try {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         Resources::TryStaticAddResFile("music.res");
 #else
         Resources::StaticAddResFile("music.res");
@@ -807,7 +762,7 @@ BOOL GameApp::InitInstance() {
         g_IsCdPresent = 0;
         e->Delete();
     }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // RES_loadDirectories CheckMusic (client 4867E6): disable music if data\music directory is absent.
     uint32_t music_attrib = GetFileAttributesA("data\\music");
     if (music_attrib == INVALID_FILE_ATTRIBUTES || (music_attrib & FILE_ATTRIBUTE_DIRECTORY) == 0) {
@@ -815,11 +770,7 @@ BOOL GameApp::InitInstance() {
     }
 #else
     try {
-#ifdef A2SERVER_PATCH
         Resources::TryStaticAddResFile("video.res");
-#else
-        Resources::StaticAddResFile("video.res");
-#endif
     } catch (CException* e) {
         g_EnableVideo = 0;
         g_IsCdPresent = 0;
@@ -841,7 +792,7 @@ BOOL GameApp::InitInstance() {
     Resources::StaticAddResFile("movies.res");
     Resources::StaticAddResFile("scenario.res");
     try {
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
         Resources::TryStaticAddResFile("speech.res");
 #else
         Resources::StaticAddResFile("speech.res");
@@ -893,7 +844,7 @@ BOOL GameApp::InitInstance() {
         }
     }
 
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
     server_icon::Apply(mwnd->m_hWnd, g_ServerConfig.server_id);
 #endif
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
@@ -905,7 +856,7 @@ BOOL GameApp::InitInstance() {
         log_format("Loading thresholds failed: %s\n", error.what());
     }
 #endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     // DllMain StartControlThread (srvmgr.cpp:2769)
     tangar_ctl::StartControlThread();
 #endif
@@ -941,7 +892,7 @@ BOOL GameApp::InitInstance() {
         exit(1);
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (!tangar_cfg::IsWindowed() && !SetVideoMode()) {
 #else
     if (strstr(m_lpCmdLine, "-window") == NULL && !SetVideoMode()) {
@@ -950,7 +901,7 @@ BOOL GameApp::InitInstance() {
         exit(1);
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // LANG_change_48626D (client 486C39): load text tables from the locale selected in DecideLanguage().
     ReadFileToString(tangar_locale::help, &g_HelpStr);
 
@@ -1047,7 +998,7 @@ BOOL GameApp::InitInstance() {
     return TRUE;
 }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 int GameApp::Run() {
     if (g_IsServer != 0 || this->m_pMainWnd == nullptr) {
         return CWinApp::Run();
@@ -1128,11 +1079,9 @@ BOOL GameApp::OnIdle(LONG lCount) {
     static uint32_t idle_tick = 0;
 
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (mwnd == nullptr) {
         return 0;
     }
-#endif
 
     if (mwnd->sessionMode == SESSION_SERVER && g_Server) {
         mwnd->IdleLoop();
@@ -1176,23 +1125,17 @@ BOOL GameApp::OnIdle(LONG lCount) {
     g_NetStru1_main.ProcessConnections();
     g_mousept.Update();
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     if (AfxGetMainWnd() != nullptr && mwnd->vis_root != nullptr) {
         mwnd->vis_root->MsgProc(VIS_MSG_CURSOR_BLINK, 0, 0);
     }
-#else
-    mwnd->vis_root->MsgProc(VIS_MSG_CURSOR_BLINK, 0, 0);
-#endif
 
     return 1;
 }
 
 // 4833f1 (client: 48711d)
 int GameApp::ExitInstance() {
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     Config::ExitingCleanly = true;
-#endif
-#if defined(A2SERVER_PATCH) && !defined(A2CLIENT)
+#ifndef A2CLIENT
     tangar_ctl::StopControlThread();
 #endif
     if (g_EnableTrace != 0) {
@@ -1201,7 +1144,7 @@ int GameApp::ExitInstance() {
 
     CloseHandle(g_AutoRunEvent);
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     tangar_signs::FreeSigns();
 #endif
     txt_patch.Free();
@@ -1232,7 +1175,7 @@ int GameApp::ExitInstance() {
     GetTempPathA(sizeof(path), path);
 
     CString fpath = path;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     fpath.AppendFormat("allods-%u-*.$$$", GetCurrentProcessId());
 #else
     fpath += "allods-2-*.$$$";
@@ -1514,7 +1457,7 @@ void LogWarning(const CString& msg) {
     }
 }
 
-#ifdef A2SERVER_PATCH
+#ifndef A2CLIENT
 // 5EB49E imp_LocalMessageBox hook (OnLocalMessageBox): suppress modal AfxMessageBox
 // popups on the server and log them via Tangar Printf instead.
 int GameApp::DoMessageBox(LPCTSTR lpszPrompt, UINT /*nType*/, UINT /*nIDPrompt*/) {

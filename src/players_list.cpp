@@ -15,11 +15,10 @@
 #include "unit.h"
 #include "unit_list.h"
 #include "world.h"
-#if defined(A2SERVER_PATCH) || defined(A2TANGAR_HAT)
+#if !defined(A2CLIENT) || defined(A2TANGAR_HAT)
 #include "patch/player_info.h"
 #endif
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
 // Clear any remaining pOwner references on dead corpses, pooled summons,
 // active units, buildings, or sacks before freeing `player` (dead pets and
 // mercenaries were already detached from player->unit_list when they died).
@@ -57,7 +56,6 @@ static void DetachPlayerOwnedTokens(Player* player) {
         }
     }
 }
-#endif
 
 
 // 5357c6 (client: 520219) - AddTail: append player to list
@@ -269,11 +267,9 @@ void PlayersList::ProcessPlayerTimeouts() {
             uint32_t now = GetTickCount();
             if (now > player->afk_expire_tick) {
                 // Timer expired.
-#ifdef A2SERVER_PATCH
                 // part_of_camp hook (534E87): forced save upon AFK
                 // deactivation ("autosave upon camping")
                 g_Server->SaveCharacter(player->main_unit);
-#endif
                 player->Deactivate();
                 player->drop_deadline_tick16--;
                 player->afk_expire_tick = 0;
@@ -291,21 +287,13 @@ void PlayersList::ProcessPlayerTimeouts() {
 
         // Check if player has timed out.
         if (0 < player->drop_deadline_tick16 && player->drop_deadline_tick16 < g_Server->tick16) {
-#ifdef A2SERVER_PATCH
             // part_of_disconnect hook (534F4C): always save the character on
             // the 5-minute disconnect timeout (anti-dupe); the vanilla save
             // below is skipped (the hook jumps past it).
             if (player->main_unit != nullptr) {
                 g_Server->SaveCharacter(player->main_unit);
             }
-#endif
             if (player->is_in_world != 0) {
-#ifndef A2SERVER_PATCH
-                // Tournament mode: save player's main unit.
-                if (g_Server->multiplayer != 0 && player->main_unit != nullptr) {
-                    g_Server->SaveCharacter(player->main_unit);
-                }
-#endif
                 g_QuestMap.RemovePlayerQuests(player->player_id);
 
                 // Remove all units from map and move to dead pool.
@@ -333,7 +321,6 @@ void PlayersList::ProcessPlayerTimeouts() {
                         unit->pOwner = nullptr;
                         unit->hp = -600;
                         unit->decay = Unit::DECAY_REMOVED;
-#ifdef A2SERVER_PATCH
                         unit->summon_id = 0;
                         unit->exec_state = Unit::EXEC_DEAD;
                         unit->order_state = Unit::ORDER_DEAD;
@@ -348,9 +335,6 @@ void PlayersList::ProcessPlayerTimeouts() {
                         if (g_UnitPool->unit_list.Find(unit) == nullptr) {
                             g_UnitPool->AddTail(unit);
                         }
-#else
-                        g_UnitPool->AddTail(unit);
-#endif
 
                         // Advance to next unit.
                         if (upos != nullptr) {
@@ -370,7 +354,6 @@ void PlayersList::ProcessPlayerTimeouts() {
                     POSITION found = srv_units->unit_list.Find(player->main_unit);
                     if (found != nullptr) {
                         srv_units->unit_list.RemoveAt(found);
-#ifdef A2SERVER_PATCH
                         if (player->main_unit->building_id != 0) {
                             BldIdSet_Unset(player->main_unit->building_id);
                             player->main_unit->building_id = 0;
@@ -378,7 +361,6 @@ void PlayersList::ProcessPlayerTimeouts() {
                         if (g_UnitPool->unit_list.Find(player->main_unit) == nullptr) {
                             g_UnitPool->AddTail(player->main_unit);
                         }
-#endif
                     }
                 }
             }
@@ -407,11 +389,9 @@ void PlayersList::ProcessPlayerTimeouts() {
 
             g_Server->HatKeepaliveTick();
             g_NetStru1_main.SendInfoPacket(PLAYER_LEFT, player->player_id, 0, nullptr);
-#if defined(A2SERVER_PATCH) || defined(A2TANGAR_HAT)
             // imp_PIdel hook (535439): drop the per-player info, so no record keeps
             // a dangling Player* (ServerTic walks the records every tick).
             PI_Delete(player);
-#endif
             LogMessage("Player " + player->name + " has left the game");
 
             // Decrement next_player_id if this was the last assigned.
@@ -424,9 +404,7 @@ void PlayersList::ProcessPlayerTimeouts() {
             if (found != nullptr) {
                 this->list.RemoveAt(found);
             }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             DetachPlayerOwnedTokens(player);
-#endif
             delete player;
 
             g_Server->UpdateHatAnnounce();
@@ -520,9 +498,7 @@ void PlayersList::ProcessPlayerTimeouts() {
             if (found != nullptr) {
                 this->list.RemoveAt(found);
             }
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             DetachPlayerOwnedTokens(player);
-#endif
             delete player;
 
             g_Server->UpdateHatAnnounce();

@@ -40,7 +40,7 @@ EXCLUDED_BASENAMES = {
     "asm_mfc.cpp", "a2_ucrt.cpp", "cmain.cpp", "decomp.c",
 }
 
-SPECIAL_PP_SYMS = ("A2CLIENT", "A2SERVER_PATCH", "A2CLIENT_PATCH", "A2TANGAR_HAT")
+SPECIAL_PP_SYMS = ("A2CLIENT", "A2TANGAR_HAT", "A2EDITOR")
 
 # Intentional C++ non-retail declarations/definitions (no retail binary VA).
 # Param signature may be "*" to skip all overloads of (cls, name).
@@ -241,16 +241,13 @@ def _eval_cond_bits(cond):
             r"defined\s*\(\s*(\w+)\s*\)",
             lambda m: "1" if (
                 (m.group(1) == "A2CLIENT" and is_cli) or
-                (with_patch and m.group(1) == "A2SERVER_PATCH" and not is_cli) or
-                (with_patch and m.group(1) == "A2CLIENT_PATCH" and is_cli) or
                 (with_patch and m.group(1) == "A2TANGAR_HAT")
             ) else ("0" if m.group(1) in SPECIAL_PP_SYMS else "1"),
             c,
         )
         c = re.sub(r"\bA2CLIENT\b", "1" if is_cli else "0", c)
-        c = re.sub(r"\bA2SERVER_PATCH\b", "1" if (with_patch and not is_cli) else "0", c)
-        c = re.sub(r"\bA2CLIENT_PATCH\b", "1" if (with_patch and is_cli) else "0", c)
         c = re.sub(r"\bA2TANGAR_HAT\b", "1" if with_patch else "0", c)
+        c = re.sub(r"\bA2EDITOR\b", "0", c)
         c = re.sub(r"\b[A-Za-z_]\w*\b", "1", c)
         c = c.replace("&&", " and ").replace("||", " or ").replace("!", " not ")
         try:

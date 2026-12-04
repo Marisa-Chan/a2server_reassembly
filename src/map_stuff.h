@@ -334,9 +334,7 @@ public:
     void ExpandDynamicCostsToDynamicQueue(Unit* unit, uint8_t x, uint8_t y); // 5976d0 (client: 566b20) - Expand path_cost cost grid from (x,y), gated by IsCellPassableDynamic, queueing improved cells into queue2
     int32_t IsCellPassableStatic(Unit* unit, uint16_t yx); // 596f80 (client: 566430)
     int32_t IsCellPassableDynamic(Unit* unit, uint16_t yx); // 5978f0 (client: 566d40) - Passability check used by ExpandDynamicCostsToDynamicQueue/ExpandDynamicCostsToStaticQueue
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     int32_t IsCellPassableDynamicIgnoringSelf(Unit* unit, uint16_t yx);
-#endif
     uint16_t* GetCostGridAt(uint8_t x, uint8_t y); // 59a670 (client: 569960) - Get pointer into path_cost cost grid for (x,y)
     uint8_t* GetWalkCostMapAt(uint8_t x, uint8_t y); // 59a6f0 (client: 5699e0) - Get pointer into walk_cost_map for (x,y)
 

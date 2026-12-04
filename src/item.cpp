@@ -279,7 +279,7 @@ Item* Item::Equip(Unit* pUnit) {
             this->world_equip->name.Find("eaction") >= 0 ||
             this->world_equip->name.Find("pirit") >= 0;
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Retail dereferences pOwner unconditionally. The client-side roster preview
     // (CGameSession::LoadCharacterRosterEntry) equips save-file items on an ownerless
     // Human, so a stat potion in the equipment stream crashes the client on login.
@@ -429,7 +429,7 @@ int Item::IsSimilar(Item* other) {
         return 0;
     }
 
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_0011: 'this' can be a zombie item (zeroed vtable) - not similar
     if (*reinterpret_cast<void**>(this) == nullptr) {
         return 0;
@@ -738,7 +738,7 @@ void Armor::LoadInfo() {
     this->slot = 0;
     this->world_equip = &g_GameDataRes.armors[this->itemDataID];
 
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_0012: equip values array can be empty (null m_pData) - skip the load
     if (this->world_equip->Values().GetData() == nullptr) {
         return;
@@ -773,7 +773,7 @@ void Weapon::LoadEquipInfo(WorldEquip* params) {
     MatShape* shape = &g_GameDataRes.shapes[this->shape_id];
     MatShape* mat = &g_GameDataRes.materials[this->material_id];
 
-    #ifdef A2SERVER_PATCH
+    #ifndef A2CLIENT
     // bug_0013: equip values array can be empty (null m_pData) - skip the load
     if (params->Values().GetData() == nullptr) {
         return;

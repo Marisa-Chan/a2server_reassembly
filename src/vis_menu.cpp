@@ -1,5 +1,5 @@
 #include <winsock2.h>
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/locale.h"
 #include "patch/menu.h"
 #endif
@@ -86,7 +86,7 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, CArray<Dipl
     if ((uint32_t)_entry_height <= 0x18) {
         _entry_height = 0x18;
     }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // long_dip.txt (4e13ff): compact diplomacy row spacing (+8 -> +1)
     this->entry_height_full = _entry_height + 1;
 #else
@@ -200,7 +200,7 @@ void VisDiplomacy::ReadData(const void* buf) {
     this->diplomacy = (CArray<DiplomacyEntry*>**)buf;
 
     VisListBoxDiplomacy* old_listbox = (VisListBoxDiplomacy*)this->FindChild(2);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     int32_t old_vis_start = 0;
     int32_t old_selected = -1;
     if (old_listbox != nullptr) {
@@ -225,7 +225,7 @@ void VisDiplomacy::ReadData(const void* buf) {
     this->AddChild(listbox);
     listbox->UpdateScrollBar();
     listbox->SetCaptionLabel((VisLabel*)this->FindChild(-1));
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     const int32_t btn_ids[3] = {5, 6, 4};
     for (int32_t i = 0; i < 3; i++) {
         CVisualObject* dobj = this->FindChild(btn_ids[i]);
@@ -3220,7 +3220,7 @@ void VisMainMenu::LoadGraphics() {
 #else
     CString str;
     this->FreeGraphics();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     this->bmp_menu_mask = new CBmp256(tangar_locale::gfx_menu_mask);
     g_mousept.Update();
     this->bmp_menu = new CBmp64(tangar_locale::gfx_menu);
@@ -3234,21 +3234,21 @@ void VisMainMenu::LoadGraphics() {
     this->sprite->ResetPalette(0x10, 4, 0);
     g_mousept.Update();
     for (int32_t i = 0; i < 8; i++) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         str.Format(tangar_locale::gfx_button_p_fmt, i + 1);
 #else
         str.Format("main\\graphics\\MainMenu\\button%dp.bmp", i + 1);
 #endif
         this->bmp_pressed.Add(new CBmp64(str));
         g_mousept.Update();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         str.Format(tangar_locale::gfx_button_fmt, i + 1);
 #else
         str.Format("main\\graphics\\MainMenu\\button%d.bmp", i + 1);
 #endif
         this->bmp_button.Add(new CBmp64(str));
         g_mousept.Update();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         str.Format(tangar_locale::gfx_text_fmt, i + 1);
 #else
         str.Format("main\\graphics\\MainMenu\\text%d.bmp", i + 1);
@@ -3448,7 +3448,7 @@ void VisCredits::DoOpen() {
 // 43c9b5 (client: 43edc5)
 void VisCredits::LoadContent() {
     this->FreeContent();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     this->text.LoadChunkFile(tangar_locale::credits);
 #else
     this->text.LoadChunkFile("main\\text\\credits.txt");
@@ -3461,7 +3461,7 @@ void VisCredits::LoadContent() {
         CString name(line);
         name = name.Mid(1);
         name = name.Left(name.GetLength() - 1);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         name = CString(tangar_locale::gfx_logo_dir) + name;
 #else
         name = CString("main\\graphics\\logo\\") + name;
@@ -3547,7 +3547,7 @@ void VisDropGold::DoClose(uint32_t code) {
         CVisualObject* textbox = this->FindChild(10000005);
         textbox->WriteData(this->amount_text);
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         float amount = 0.0f;
 #else
         float amount;
@@ -3563,7 +3563,7 @@ void VisDropGold::DoClose(uint32_t code) {
         }
 
         TokenEntry* entry = main_wnd->vis_invtype1->PickupSlotItem(this->selection, (int32_t)amount);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (entry != nullptr) {
             main_wnd->vis_map_context->my_main_unit->gold -= entry->count;
             main_wnd->vis_map_context->SendDropGold(entry->count, main_wnd->vis_map_context->my_unit->tileX | (main_wnd->vis_map_context->my_unit->tileY << 8));

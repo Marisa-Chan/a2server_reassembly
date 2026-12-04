@@ -237,7 +237,7 @@ void SfxSample::Release() {
 
 // 45c004 (client: 45fc34)
 SoundChannel* SfxSample::FindPlayingChannel() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // CRASH_fix_45FC3B (client 45FC3B): the sample object may already be freed
     // at the call sites - guard this before the field reads
     if (this == nullptr) {
@@ -822,7 +822,7 @@ void MusicPlayer::ReadPortion(uint8_t* buf) {
         this->end_pos = (this->buffer_size / 2) - buffer_space;
         this->track_wrap_pending = 1;
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (g_CurrentMusicTrack < 0 || g_CurrentMusicTrack >= this->playlist.GetSize()) {
 #else
         if (g_CurrentMusicTrack < 0) {

@@ -13,7 +13,7 @@
 #include "quest_map.h"
 #include "sound.h"
 #include "mouse.h"
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "file.h"
 #include "patch/itempng.h"
 #endif
@@ -68,7 +68,7 @@ CGameObject::CGameObject() {
     this->render_x = 0;
     this->render_y = 0;
     this->z_pos = 0;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     this->map_player = nullptr;
     this->tileX = 0;
     this->tileY = 0;
@@ -282,7 +282,7 @@ void CGameObject::UpdateMapPosition() {
     int32_t idx = (this->centerWorldX8 >> 8) + (this->centerWorldY8 >> 8) * map->map_width;
     const int8_t* heights = map->scenario->GetMapHeights();
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // CRASH_fix_4657AD (client 4657AD): missing height array or out-of-map
     // position skips the terrain height interpolation entirely
     if (heights == nullptr) {
@@ -490,13 +490,7 @@ void CGameObject::UpdateLight() {
 
 // 462190 (client: 465da0)
 void CGameObject::UpdateOccupancy() {
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (this->scan_range != 0 && this->pMapObject->my_main_unit != nullptr && this->map_player != nullptr && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && (this->screenX & 0x1f) == 0x10 && (this->screenY & 0x1f) == 0x10 && (this->x_pos != this->occupiedLocation.x || this->y_pos != this->occupiedLocation.y)) {
-#elif defined(A2CLIENT)
-    if (this->scan_range != 0 && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && (this->screenX & 0x1f) == 0x10 && (this->screenY & 0x1f) == 0x10 && (this->x_pos != this->occupiedLocation.x || this->y_pos != this->occupiedLocation.y)) {
-#else
-    if (this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && this->scan_range != 0 && (this->screenX & 0x1f) == 0x10 && (this->screenY & 0x1f) == 0x10 && (this->x_pos != this->occupiedLocation.x || this->y_pos != this->occupiedLocation.y)) {
-#endif
         this->MarkOccupancy();
     }
 }
@@ -504,13 +498,7 @@ void CGameObject::UpdateOccupancy() {
 
 // 462226 (client: 465e36)
 void CGameObject::MarkOccupancy() {
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (this->scan_range != 0 && this->pMapObject->my_main_unit != nullptr && this->map_player != nullptr && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
-#elif defined(A2CLIENT)
-    if (this->scan_range != 0 && this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
-#else
-    if (this->pMapObject->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0 && this->scan_range != 0) {
-#endif
         this->pMapObject->minimap_dirty = 1;
 
         uint16_t* land = this->pMapObject->scenario->GetLandscape();
@@ -916,7 +904,7 @@ int32_t TokenEntry::IsTwoHandedWeapon() {
     if (strcmp(str, "axeman2h") == 0) {
         return 1;
     }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     if (strcmp(str, "clubman2h") == 0) {
         return 1;
     }
@@ -1212,7 +1200,7 @@ void CUnit::RenderHeroPortrait(const char* str, CBmp64* bmp1, CGameBitmap* bmp2)
             extra_name += item_name2;
             extra_name += ".256";
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // Tangar ITEMPNG_loadPng (client 46E014): PNG replacement for the
             // equipment sprite, if a data\<...>.png twin exists.
             item_sprites[i] = TangarLoadItemSprite(base_name);
@@ -1225,7 +1213,7 @@ void CUnit::RenderHeroPortrait(const char* str, CBmp64* bmp1, CGameBitmap* bmp2)
             }
 
             if (i == 3 || i == 8 || i == 9 || (i == 7 && (this->unitFlags & UNIT_FLAG_MAGE) != 0)) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
                 extra_sprites[i] = TangarLoadItemSprite(extra_name);
                 extra_cached[i] = (extra_sprites[i] != nullptr);
                 if (extra_sprites[i] == nullptr)
@@ -1244,7 +1232,7 @@ void CUnit::RenderHeroPortrait(const char* str, CBmp64* bmp1, CGameBitmap* bmp2)
     sprintf(sprite_name, "%s%d.256", sprite_prefix, this->face);
 
     CSprite256* unit_sprite = nullptr;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // Tangar ITEMPNG_loadPngChar (client 46E1B0): PNG replacement for the
     // character base sprite.
     unit_sprite = TangarLoadItemSprite(sprite_name);
@@ -1658,7 +1646,7 @@ void CUnit::ApplyFace(int32_t _face) {
     }
 }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 static bool HasClubman2hSprites(const char* armor_dir) {
     CString base;
     base.Format("graphics\\units\\%s\\clubman2h\\sprites", armor_dir);
@@ -1692,7 +1680,7 @@ void CUnit::ReloadSprite() {
                 sname += "_";
             }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // War Hammer (weapon id 12 -> heropicture line 11) shares "axeman2h" in
             // retail heropicture.txt. Prefer the dedicated "clubman2h" sprite set when
             // present, falling back to "axeman2h" if the assets are not installed.
@@ -1776,7 +1764,7 @@ void CUnit::ReloadSprite() {
                 this->typeId = 8;
             } else if (strcmp(this->heroSpritePictureName, "axeman2h") == 0) {
                 this->typeId = 9;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             } else if (strcmp(this->heroSpritePictureName, "clubman2h") == 0) {
                 this->typeId = 9;
 #endif
@@ -1888,7 +1876,7 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
         color_hi = (color_hi >> 1) & add_mask;
     }
 
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // CRASH_fix_46AD10 (client 46AD10): clamp hp to hp_max; hp_max == 0 -> fill 0
     if (this->hp > this->hp_max) {
         this->hp = this->hp_max;
@@ -1975,7 +1963,7 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
         g_font2->DrawTxt((left + right) / 2, y - 0xF, this->clan_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
         g_font2->DrawTxt((left + right) / 2, y - 0x19, this->unit_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
     } else {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // Admin nicknames ("Administrator <char>" etc.) draw as a
         // title line above the character name instead of one long line.
         const char* mp_name = this->map_player->name;
@@ -2042,12 +2030,12 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     int32_t frame = 0;
     switch (this->last_action) {
     case 0:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->death_state == 0 && vfx->idle_phases != 0) {
 #else
         if (vfx->idle_phases != 0) {
 #endif
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             int32_t idle_frame = 0;
             if (vfx->idle_anim_frame_cnt > 0) {
                 int32_t idle_phase = (std::max)(this->phase, 0) % vfx->idle_anim_frame_cnt;
@@ -2102,7 +2090,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
                 dir8 = 8 - dir8;
                 flip = 1;
             }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // boneidle.xck (468bd9, 468c34): units with both idle and bone phases (e.g. Demon/star)
             // interleave them per direction, so stride by idle_phases when present, else bone_phases.
             int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
@@ -2117,7 +2105,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         }
         break;
     case 1:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         {
             int32_t move_frame = 0;
             if (vfx->move_anim_frame_cnt > 0) {
@@ -2141,7 +2129,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     case 3:
     case 7:
     case 8:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         {
             int32_t attack_frame = 0;
             if (vfx->attack_anim_frame_cnt > 0) {
@@ -2199,7 +2187,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     CGamePalette tmp_palette;
     CGamePalette* palette;
     if (palette_id == 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         int32_t color = this->map_player->color;
         if (color < 0 || color >= g_Human_palettes.GetSize()) {
             color = 0xF;
@@ -2311,12 +2299,12 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
     int32_t frame = 0;
     switch (this->last_action) {
     case 0:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         if (this->death_state == 0 && vfx->idle_phases != 0) {
 #else
         if (vfx->idle_phases != 0) {
 #endif
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             int32_t idle_frame = 0;
             if (vfx->idle_anim_frame_cnt > 0) {
                 this->phase = (std::max)(this->phase, 0) % vfx->idle_anim_frame_cnt;
@@ -2331,9 +2319,6 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
                 frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + idle_frame;
             }
 #else
-#ifdef A2CLIENT
-            this->phase = this->phase % vfx->idle_phases;
-#endif
             frame = dir8 * vfx->idle_phases + (base_phases + vfx->attack_phases + vfx->dying_phases) * 8 + 16 + vfx->idle_anim_frames[this->phase];
             if (vfx->flip != 0 && dir8 > 4) {
                 dir8 = 8 - dir8;
@@ -2374,7 +2359,7 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
                 dir8 = 8 - dir8;
                 flip = 1;
             }
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // boneidle.xck (469c2f, 469c87): units with both idle and bone phases (e.g. Demon/star)
             // interleave them per direction, so stride by idle_phases when present, else bone_phases.
             int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
@@ -2389,7 +2374,7 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
         }
         break;
     case 1:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         {
             int32_t move_frame = 0;
             if (vfx->move_anim_frame_cnt > 0) {
@@ -2413,7 +2398,7 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
     case 3:
     case 7:
     case 8:
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         {
             int32_t attack_frame = 0;
             if (vfx->attack_anim_frame_cnt > 0) {
@@ -2681,9 +2666,7 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
     double y_tolerance = this->line_length * 0.15;
     double dx = x1 - x0;
     double dy = y1 - y0;
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     for (int32_t attempt = 0; attempt < 32; attempt++) {
-#endif
     double y_accum = 0.0;
     double x_accum = 0.0;
     CArray<double> xs;
@@ -2763,7 +2746,6 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
         this->SampleQuadraticArc(xs[i - 2], ys[i - 2], xs[i - 1], ys[i - 1], xs[i], ys[i]);
     }
 
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     bool within_tolerance = true;
     for (int32_t i = 0; i < this->arc_x.GetSize(); i++) {
         if (std::fabs(this->arc_y[i] - y0) > y_tolerance) {
@@ -2775,14 +2757,6 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
         break;
     }
     }
-#else
-    for (int32_t i = 0; i < this->arc_x.GetSize(); i++) {
-        if (std::fabs(this->arc_y[i] - y0) > y_tolerance) {
-            this->BuildJitterWalk(x0, y0, x1, y1);
-            break;
-        }
-    }
-#endif
 }
 
 // 4cc059 (client: 4d09d3)
@@ -2790,11 +2764,9 @@ void TransientVisualEffectBuilder::BuildLightningLine(double x0, double y0, doub
     double dx = x1 - x0;
     double dy = y1 - y0;
     this->line_length = std::hypot(dx, dy);
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
     if (this->line_length < 1.0) {
         return;
     }
-#endif
 
     this->BuildJitterWalk(x0, y0, x0 + this->line_length, y0);
 
@@ -3003,7 +2975,7 @@ void CUnit::UpdateTransientVisualElements() {
 
 // 46785f (client: 46b5ef)
 int32_t CUnit::Update() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     // CRASH_fix_46B685 (client 46B685): guard a stale unit pointer before
     // the UpdateTransientVisualElements virtual call
     if (this == nullptr) {
@@ -3691,7 +3663,7 @@ void CUnit::PlaySelectVoice() {
 
 // 4693c1 (client: 46d145)
 void CUnit::PlayAttackSound() {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     int32_t sound_id = g_VFX_info[this->typeId]->sound[0];
     if (strcmp(this->heroSpritePictureName, "clubman2h") == 0 && 120 < g_SfxArray.GetSize()) {
         // War Hammer shares typeId 9 (axeman2h) animation timing but plays the club swing SFX.
@@ -3802,7 +3774,7 @@ SfxBank* CUnit::GetSfxBank() {
 }
 
 // 46C124
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 // Tangar info_experience_spaces: format a number with thousands separators.
 static void TangarFormatWithSpaces(int32_t number, char* out_buf, size_t buf_size) {
     char temp[32];
@@ -3850,14 +3822,14 @@ void CUnit::DrawStatsPanel(CRect* rect) {
     }
     if (this->map_player->index == 0) {
         view_level = 7;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     } else if (map->my_main_unit != nullptr && map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
 #else
     } else if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
 #endif
         view_level = 7;
     }
-#ifndef A2CLIENT_PATCH
+#ifndef A2CLIENT
     // Tangar showmap.xck (46FF75): a revealed map no longer grants the full
     // enemy stats view.
     if (g_MapRevealed != 0) {
@@ -3870,7 +3842,7 @@ void CUnit::DrawStatsPanel(CRect* rect) {
 
     if (strlen(this->unit_name) == 0) {
         if ((this->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) != 0) {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             if (map->my_main_unit != nullptr && map->my_main_unit->IsHostile(this->map_player->index) == 0) {
 #else
             if (map->my_main_unit->IsHostile(this->map_player->index) == 0) {
@@ -3926,7 +3898,7 @@ void CUnit::DrawStatsPanel(CRect* rect) {
             g_font2->DrawTextWithShadow(rect->left + 0x46, rect->top + 0x58, buf2, CGameFont::ALIGN_RIGHT, value_color, 1);
         } else if (this->equipmentTokens[0] != nullptr && this->equipmentTokens[0]->mods_count != 0) {
             Spell spell((uint8_t)this->equipmentTokens[0]->GetCastSpellId());
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
             // p10stf.xck (470452 -> 6e20c0): skip SetPower and damage draw when spell_info is null
             if (spell.spell_info != nullptr)
 #endif
@@ -3993,7 +3965,7 @@ void CUnit::DrawStatsPanel(CRect* rect) {
         sprintf(buf1, "%d.%d", this->carrying_weight_100g / 10, this->carrying_weight_100g % 10);
         g_font2->DrawTextWithShadow(rect->left + 0x10, rect->top + 0xae, TxtFile::AllLines[0x23], CGameFont::ALIGN_LEFT_TOP, label_color, 1);
         g_font2->DrawTextWithShadow(rect->left + 0x7f, rect->top + 0xae, buf1, CGameFont::ALIGN_RIGHT, value_color, 1);
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         // Tangar info_experience_spaces (470D13).
         TangarFormatWithSpaces(this->exp_summary, buf1, sizeof(buf1));
 #else
@@ -4026,14 +3998,14 @@ const char* CUnit::GetStatsHint(int32_t x, int32_t y) {
     }
     if (this->map_player->index == 0) {
         view_level = 7;
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     } else if (map->my_main_unit != nullptr && map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
 #else
     } else if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
 #endif
         view_level = 7;
     }
-#ifndef A2CLIENT_PATCH
+#ifndef A2CLIENT
     // Tangar showmap.xck (470F2E): a revealed map no longer grants the full
     // enemy stats view.
     if (g_MapRevealed != 0) {

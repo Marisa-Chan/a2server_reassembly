@@ -1,5 +1,5 @@
 #include <winsock2.h>
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
 #include "patch/locale.h"
 #endif
 #include <ws2tcpip.h>
@@ -468,7 +468,7 @@ void VisFameHall::UpdateRects() {
 // 45d32e (client: 460f5e)
 void VisFameHall::LoadBitmaps() {
     this->FreeBitmaps();
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
     this->bmp_bkg = new CBmp64(tangar_locale::gfx_famehall);
 #else
     this->bmp_bkg = new CBmp64("main\\graphics\\famehall\\hall.bmp");
@@ -619,7 +619,7 @@ void FameDocumentView::LoadDocument() {
         sprintf(buffer, "graphics\\interface\\Docs\\%d.bmp", this->doc_id);
         this->picture = new CBmp64(buffer);
     } else {
-#ifdef A2CLIENT_PATCH
+#ifdef A2CLIENT
         sprintf(buffer, tangar_locale::docs_fmt, this->doc_id);
 #else
         sprintf(buffer, "main\\text\\Docs\\%d.txt", this->doc_id);

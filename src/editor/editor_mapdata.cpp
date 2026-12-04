@@ -1,8 +1,6 @@
 #include "editor/editor_mapdata.h"
 
-#ifdef A2EDITOR_PATCH
 #include <algorithm>
-#endif
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -248,11 +246,9 @@ MapDataBase::MapDataBase(const MapDataBase& other) {
 
 // editor: 422db0
 uint16_t MapDataBase::GetTile(int32_t x, int32_t y) const {
-#ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
         return 0;
     }
-#endif
     return this->tiles[this->width * y + x];
 }
 
@@ -740,41 +736,33 @@ MapDataBase::MapDataBase(const char* filename) {
 
 // editor: 424a40
 int8_t MapDataBase::GetHeight(int32_t x, int32_t y) const {
-#ifdef A2EDITOR_PATCH
     if (this->heights == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
         return 0;
     }
-#endif
     return this->heights[this->width * y + x];
 }
 
 // editor: 424a60
 uint8_t MapDataBase::GetObject(int32_t x, int32_t y) const {
-#ifdef A2EDITOR_PATCH
     if (this->objects == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
         return 0;
     }
-#endif
     return this->objects[this->width * y + x];
 }
 
 // editor: 424a80
 void MapDataBase::SetHeight(int32_t x, int32_t y, int8_t h) {
-#ifdef A2EDITOR_PATCH
     if (this->heights == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
         return;
     }
-#endif
     this->heights[this->width * y + x] = h;
 }
 
 // editor: 424aa0
 void MapDataBase::SetObject(int32_t x, int32_t y, uint8_t obj) {
-#ifdef A2EDITOR_PATCH
     if (this->objects == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
         return;
     }
-#endif
     this->objects[this->width * y + x] = obj;
 }
 
@@ -1372,37 +1360,29 @@ uint32_t MapDataBase::FindObjectAtTile(int32_t tx, int32_t ty) {
 
 // editor: 426be0
 void MapDataBase::SetTile(int32_t x, int32_t y, uint16_t tile) {
-#ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
         return;
     }
-#endif
     this->tiles[this->width * y + x] = tile;
 }
 
 // editor: 426c00
 void MapDataBase::SmoothHeights(int32_t cx, int32_t cy) {
-#ifdef A2EDITOR_PATCH
     if (this->heights == nullptr || cx < 0 || cx >= this->width || cy < 0 || cy >= this->height) {
         return;
     }
-#endif
     int32_t center_idx = this->width * cy + cx;
     for (int32_t ring = 1; ring <= ((g_BrushRadius < 1) ? 1 : g_BrushRadius); ++ring) {
         for (int32_t dx = -ring; dx <= ring; ++dx) {
-#ifdef A2EDITOR_PATCH
             int32_t nx = cx + dx;
             if (nx < 0 || nx >= this->width) {
                 continue;
             }
-#endif
             for (int32_t dy = 0; dy >= -ring - 4; --dy) {
-#ifdef A2EDITOR_PATCH
                 int32_t ny = cy + dy;
                 if (ny < 0 || ny >= this->height) {
                     continue;
                 }
-#endif
                 int32_t idx = center_idx + this->width * dy + dx;
                 int32_t d2 = dy * dy + dx * dx;
                 if (g_SmoothBrush != 0 && d2 <= ring * ring && d2 > (ring - 1) * (ring - 1)) {
@@ -1412,28 +1392,19 @@ void MapDataBase::SmoothHeights(int32_t cx, int32_t cy) {
                     this->heights[idx] = static_cast<int8_t>(static_cast<int32_t>(cur_h + (cen_h - cur_h) * factor));
                 }
                 if (abs(dx) < abs(dy) && dy < 0) {
-#ifdef A2EDITOR_PATCH
                     if (ny + 1 < this->height) {
                         int8_t below = this->heights[idx + this->width];
                         if (static_cast<int32_t>(below) - static_cast<int32_t>(this->heights[idx]) > 30) {
                             this->heights[idx] = static_cast<int8_t>(below - 31);
                         }
                     }
-#else
-                    int8_t below = this->heights[idx + this->width];
-                    if (static_cast<int32_t>(below) - static_cast<int32_t>(this->heights[idx]) > 30) {
-                        this->heights[idx] = static_cast<int8_t>(below - 31);
-                    }
-#endif
                 }
             }
             for (int32_t dy = 1; dy <= ring + 4; ++dy) {
-#ifdef A2EDITOR_PATCH
                 int32_t ny = cy + dy;
                 if (ny < 0 || ny >= this->height) {
                     continue;
                 }
-#endif
                 int32_t idx = center_idx + this->width * dy + dx;
                 int32_t d2 = dx * dx + dy * dy;
                 if (g_SmoothBrush != 0 && d2 <= ring * ring && d2 > (ring - 1) * (ring - 1)) {
@@ -1443,19 +1414,12 @@ void MapDataBase::SmoothHeights(int32_t cx, int32_t cy) {
                     this->heights[idx] = static_cast<int8_t>(static_cast<int32_t>(cur_h + (cen_h - cur_h) * factor));
                 }
                 if (abs(dx) < abs(dy)) {
-#ifdef A2EDITOR_PATCH
                     if (ny - 1 >= 0) {
                         int8_t above = this->heights[idx - this->width];
                         if (static_cast<int32_t>(this->heights[idx]) - static_cast<int32_t>(above) > 30) {
                             this->heights[idx] = static_cast<int8_t>(above + 31);
                         }
                     }
-#else
-                    int8_t above = this->heights[idx - this->width];
-                    if (static_cast<int32_t>(this->heights[idx]) - static_cast<int32_t>(above) > 30) {
-                        this->heights[idx] = static_cast<int8_t>(above + 31);
-                    }
-#endif
                 }
             }
         }
@@ -1578,11 +1542,9 @@ uint16_t RandomizeTileVariant(uint16_t tile) {
 
 // editor: 4272a0
 uint16_t* MapDataBase::CycleTileVariant(int32_t x, int32_t y) {
-#ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
         return nullptr;
     }
-#endif
     int32_t idx = this->width * y + x;
     uint16_t orig = this->tiles[idx];
     uint16_t flag_2000 = orig & 0x2000;
@@ -1616,11 +1578,9 @@ uint16_t* MapDataBase::CycleTileVariant(int32_t x, int32_t y) {
 
 // editor: 4273b0
 void MapDataBase::ApplyRoadPattern(int32_t x, int32_t y) {
-#ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 1 || x >= this->width - 1 || y < 1 || y >= this->height - 1) {
         return;
     }
-#endif
     int32_t idx = this->width * y + x;
     uint16_t orig = this->tiles[idx];
     this->tiles[idx] = MapTileSpecial(orig, 1);
@@ -2515,7 +2475,6 @@ void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
         x2 = this->width - 1;
         y2 = this->height - 1;
     }
-#ifdef A2EDITOR_PATCH
     if (this->heights == nullptr || this->light_map == nullptr || this->width < 3 || this->height < 3) {
         return;
     }
@@ -2526,7 +2485,6 @@ void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
     if (x1 >= x2 || y1 >= y2) {
         return;
     }
-#endif
 
     double mid = static_cast<double>(this->darkness + this->contrast / 2);
     double contrast_d = static_cast<double>(this->contrast);

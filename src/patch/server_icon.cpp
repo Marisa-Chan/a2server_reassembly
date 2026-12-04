@@ -1,4 +1,4 @@
-#if defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
 
 #include "patch/server_icon.h"
 
@@ -403,4 +403,4 @@ void Apply(HWND hwnd, uint32_t server_id) {
 
 } // namespace server_icon
 
-#endif // defined(A2SERVER_PATCH) && defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+#endif // !defined(A2CLIENT) && defined(A2TANGAR_HAT)
