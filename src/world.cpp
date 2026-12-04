@@ -4143,12 +4143,24 @@ void World::BeginChase(Unit* unit, Unit* target, uint8_t range) {
 
 // 5a6789 (client: 5748f9)
 void World::DoGatherLootStep(Unit* unit) {
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    // Keep heading to the current sack target while it is still valid and
+    // reachable, instead of re-picking by Chebyshev ring distance every 16 ticks
+    // (which causes oscillation between two sacks when detouring around obstacles).
+    uint16_t cur_target = unit->ai_state->command_to;
+    if (unit->ai_state->cast_action == 0xC && cur_target != 0 && (unit->eye->target_reached == 0 || unit->position->CompatGetYX() == cur_target) && this->map_stuff->IsPassableSackCell(unit, cur_target) != 0) {
+        return;
+    }
+#endif
     this->map_stuff->CollectSackCells(unit, 1);
     if (this->map_stuff->sack_cells.GetCount() == 0) {
         this->OrderHoldPosition(unit);
     } else {
         unit->ai_state->command_to = this->map_stuff->sack_cells.GetHead();
         unit->ai_state->cast_action = 0xC;
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+        unit->eye->target_reached = 0;
+#endif
     }
 }
 

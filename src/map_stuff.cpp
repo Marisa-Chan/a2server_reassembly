@@ -1784,9 +1784,18 @@ int32_t TerrainMap::IsPassableSackCell(Unit* unit, uint16_t yx) {
         sack = nullptr;
     }
 #endif
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+    // Ignore the unit's own blocker on yx: while rotating or stepping onto an
+    // adjacent sack cell, AdvanceLocalPath has already reserved yx with this
+    // unit's blocker, which otherwise makes CollectSackCells skip the sack.
+    if (sack != nullptr && this->IsCellPassableDynamicIgnoringSelf(unit, yx) != 0) {
+        return 1;
+    }
+#else
     if (sack != nullptr && this->IsCellPassableDynamic(unit, yx) != 0) {
         return 1;
     }
+#endif
     return 0;
 }
 
