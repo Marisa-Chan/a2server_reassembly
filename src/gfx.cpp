@@ -3866,11 +3866,9 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
         rgb += 3;
     }
 
-    // Двойная буферизация текстур: в одну текстуру загружаем следующий кадр,
-    // из другой — рисуем текущий на экран. Это избегает конфликта, когда GPU
-    // ещё не finish'ел отрисовку предыдущего кадра, а код уже пытается перезаписать
-    // ту же тектуру новым кадром.
-    int32_t draw_tex = g_gl_cur_tex;
+    // Двойная буферизация текстур (ping-pong): загружаем новый кадр во вторую
+    // текстуру (не трогая g_gl_cur_tex, которую GPU ещё может дорисовывать с
+    // прошлого SwapBuffers) и сразу рисуем её на экран без задержки на кадр.
     int32_t upload_tex = 1 - g_gl_cur_tex;
 
     glBindTexture(GL_TEXTURE_2D, g_gl_texture[upload_tex]);
@@ -3907,7 +3905,7 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
     glClear(GL_COLOR_BUFFER_BIT);
 
     // При 1:1 масштабе отключаем линейную фильтрацию, чтобы пиксели не размывались.
-    glBindTexture(GL_TEXTURE_2D, g_gl_texture[draw_tex]);
+    glBindTexture(GL_TEXTURE_2D, g_gl_texture[upload_tex]);
     if (dst_w == src_w && dst_h == src_h) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -3941,7 +3939,7 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
     glFlush();
     SwapBuffers(g_gl_dc);
 
-    // Следующий кадр будет рисоваться из только что загруженной текстуры.
+    // Запоминаем активную текстуру, чтобы следующий кадр загружался в другую.
     g_gl_cur_tex = upload_tex;
 }
 
