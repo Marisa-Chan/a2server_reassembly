@@ -71,10 +71,29 @@ static int32_t g_gl_tex_h = 0;
 static int32_t g_gl_surf_w = 0;
 static int32_t g_gl_surf_h = 0;
 
-// Временный буфер для конвертации RGB565 -> RGB888 при загрузке в текстуру.
-static uint8_t* g_gl_rgb_buf = nullptr;
-static int32_t g_gl_rgb_buf_w = 0;
-static int32_t g_gl_rgb_buf_h = 0;
+// Временный буфер для конвертации RGB565 -> RGBA8888 (через LUT) при загрузке в текстуру.
+static uint32_t* g_gl_rgba_buf = nullptr;
+static int32_t g_gl_rgba_buf_w = 0;
+static int32_t g_gl_rgba_buf_h = 0;
+static uint32_t g_gl_rgb565_to_rgba[65536];
+static bool g_gl_rgb565_lut_ready = false;
+
+static void EnsureGLRgb565Lut() {
+    if (g_gl_rgb565_lut_ready) {
+        return;
+    }
+    for (uint32_t c = 0; c < 65536; ++c) {
+        uint32_t r5 = (c >> 11) & 0x1Fu;
+        uint32_t g6 = (c >> 5) & 0x3Fu;
+        uint32_t b5 = c & 0x1Fu;
+        uint32_t r8 = (r5 << 3) | (r5 >> 2);
+        uint32_t g8 = (g6 << 2) | (g6 >> 4);
+        uint32_t b8 = (b5 << 3) | (b5 >> 2);
+        // Little-endian RGBA8888 (bytes: R, G, B, 0xFF) for GL_RGBA + GL_UNSIGNED_BYTE.
+        g_gl_rgb565_to_rgba[c] = 0xFF000000u | (b8 << 16) | (g8 << 8) | r8;
+    }
+    g_gl_rgb565_lut_ready = true;
+}
 
 
 
@@ -351,6 +370,10 @@ void GfxPresenter() {
         CMousePointer::DrawOverlays(mouse_snap);
 
         PresentPrimarySurfaceRect(CRect(g_ScreenSize));
+    }
+
+    if (wglGetCurrentContext() != nullptr) {
+        wglMakeCurrent(NULL, NULL);
     }
 }
 
@@ -3726,8 +3749,8 @@ static bool InitOpenGL(HWND hwnd) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     }
     glShadeModel(GL_FLAT);
     glDisable(GL_TEXTURE_2D);
@@ -3755,10 +3778,10 @@ static void ShutdownOpenGL() {
         g_gl_dc = nullptr;
         g_gl_hwnd = nullptr;
     }
-    delete[] g_gl_rgb_buf;
-    g_gl_rgb_buf = nullptr;
-    g_gl_rgb_buf_w = 0;
-    g_gl_rgb_buf_h = 0;
+    delete[] g_gl_rgba_buf;
+    g_gl_rgba_buf = nullptr;
+    g_gl_rgba_buf_w = 0;
+    g_gl_rgba_buf_h = 0;
     g_gl_tex_w = 0;
     g_gl_tex_h = 0;
     g_gl_surf_w = 0;
@@ -3795,8 +3818,8 @@ static void EnsureGLTexture(int32_t w, int32_t h) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     }
     g_gl_tex_w = tw;
     g_gl_tex_h = th;
@@ -3836,34 +3859,33 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
 
     // Контекст OpenGL привязан к потоку, в котором создан (InitVideo — главный поток),
     // а PresentPrimarySurfaceRect работает в потоке GfxPresenter — нужно сделать его текущим.
-    if (!wglMakeCurrent(g_gl_dc, g_gl_rc)) {
+    if (wglGetCurrentContext() != g_gl_rc && !wglMakeCurrent(g_gl_dc, g_gl_rc)) {
         return;
     }
 
     EnsureGLTexture(src_w, src_h);
+    EnsureGLRgb565Lut();
 
-    // Загружаем RGB565 данные compose_buf в текстуру. Конвертируем в RGB888,
-    // т.к. GL_UNSIGNED_SHORT_5_6_5 не wszде поддерживается драйверами OpenGL 1.1.
-    if (src_w > g_gl_rgb_buf_w || src_h > g_gl_rgb_buf_h) {
-        delete[] g_gl_rgb_buf;
-        g_gl_rgb_buf = nullptr;
-        g_gl_rgb_buf_w = 0;
-        g_gl_rgb_buf_h = 0;
+    // Конвертируем RGB565 compose_buf -> RGBA8888 через LUT (1 lookup + 32-bit запись на пиксель,
+    // и без переупаковки 24->32 бит внутри драйвера OpenGL при glTexSubImage2D).
+    if (src_w > g_gl_rgba_buf_w || src_h > g_gl_rgba_buf_h) {
+        delete[] g_gl_rgba_buf;
+        g_gl_rgba_buf = nullptr;
+        g_gl_rgba_buf_w = 0;
+        g_gl_rgba_buf_h = 0;
     }
-    if (g_gl_rgb_buf == nullptr) {
-        g_gl_rgb_buf = new uint8_t[static_cast<size_t>(src_w) * static_cast<size_t>(src_h) * 3];
-        g_gl_rgb_buf_w = src_w;
-        g_gl_rgb_buf_h = src_h;
+    if (g_gl_rgba_buf == nullptr) {
+        g_gl_rgba_buf = new uint32_t[static_cast<size_t>(src_w) * static_cast<size_t>(src_h)];
+        g_gl_rgba_buf_w = src_w;
+        g_gl_rgba_buf_h = src_h;
     }
 
     const uint16_t* src565 = g_compose_buf.data();
-    uint8_t* rgb = g_gl_rgb_buf;
-    for (int32_t i = 0; i < src_w * src_h; i++) {
-        uint16_t c = src565[i];
-        rgb[0] = (uint8_t)(((c >> 11) & 0x1F) * 255 / 31);   // R
-        rgb[1] = (uint8_t)(((c >> 5)  & 0x3F) * 255 / 63);   // G
-        rgb[2] = (uint8_t)(( c        & 0x1F) * 255 / 31);   // B
-        rgb += 3;
+    uint32_t* rgba = g_gl_rgba_buf;
+    const uint32_t* lut = g_gl_rgb565_to_rgba;
+    const int32_t pixel_count = src_w * src_h;
+    for (int32_t i = 0; i < pixel_count; i++) {
+        rgba[i] = lut[src565[i]];
     }
 
     // Двойная буферизация текстур (ping-pong): загружаем новый кадр во вторую
@@ -3872,9 +3894,9 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
     int32_t upload_tex = 1 - g_gl_cur_tex;
 
     glBindTexture(GL_TEXTURE_2D, g_gl_texture[upload_tex]);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGB,
-                    GL_UNSIGNED_BYTE, g_gl_rgb_buf);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGBA,
+                    GL_UNSIGNED_BYTE, g_gl_rgba_buf);
 
     // Регион отрисовки — клиентская область окна (используем g_DisplaySize,
     // если задан, иначе весь клиентский прямоугольник).
