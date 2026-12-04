@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "editor/editor_assets.h"
+#include "editor/editor_dialogs_items.h"
 #include "editor/editor_dialogs_stub.h"
 #include "editor/editor_dialogs_util.h"
 #include "editor/editor_frames.h"

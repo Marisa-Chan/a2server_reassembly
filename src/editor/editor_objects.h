@@ -74,17 +74,17 @@ public:
 public:
     int32_t id;             // +0x04
     int32_t color_idx;      // +0x08
-    int32_t flags;          // +0x0C
+    int32_t money;          // +0x0C
     char name[32];          // +0x10
-    int32_t money;          // +0x30
+    int32_t flags;          // +0x30
     CWordArray diplomacy;   // +0x34 (0x14 bytes)
 };
 ASSERT_SIZE(CPlayer, 0x48);
 ASSERT_OFFSET(CPlayer, id, 0x04);
 ASSERT_OFFSET(CPlayer, color_idx, 0x08);
-ASSERT_OFFSET(CPlayer, flags, 0x0C);
+ASSERT_OFFSET(CPlayer, money, 0x0C);
 ASSERT_OFFSET(CPlayer, name, 0x10);
-ASSERT_OFFSET(CPlayer, money, 0x30);
+ASSERT_OFFSET(CPlayer, flags, 0x30);
 ASSERT_OFFSET(CPlayer, diplomacy, 0x34);
 
 #pragma pack(push, 1)

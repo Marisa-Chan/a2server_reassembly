@@ -44,8 +44,13 @@ ASSERT_OFFSET(SackData, money, 0x48);
 // Effect sub-item (sizeof 0x06)
 struct EffectSubItem {
     uint16_t w0;
-    uint16_t w1;
-    uint16_t w2;
+    union {
+        int32_t value;
+        struct {
+            uint16_t w1;
+            uint16_t w2;
+        };
+    };
 };
 ASSERT_SIZE(EffectSubItem, 0x06);
 
@@ -62,7 +67,13 @@ public:
     int32_t x;                                         // +0x08
     int32_t y;                                         // +0x0C
     uint16_t type;                                     // +0x10
-    uint32_t target_id;                                // +0x12
+    union {
+        uint32_t target_id;                            // +0x12 (struct/unit effect)
+        struct {
+            uint16_t param_12;                         // +0x12 (item magic)
+            uint16_t param_14;                         // +0x14 (item magic)
+        };
+    };
     uint16_t field_16;                                 // +0x16
     uint16_t field_18;                                 // +0x18
     CArray<EffectSubItem, EffectSubItem> sub_items;    // +0x1A (0x14 bytes)

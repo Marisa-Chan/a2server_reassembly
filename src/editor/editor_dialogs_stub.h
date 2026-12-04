@@ -36,14 +36,6 @@ public:
     CArray<GroupData*, GroupData*>* groups_ptr = nullptr;
 };
 
-class CPlayersDlg : public CDialog {
-public:
-    explicit CPlayersDlg(CWnd* parent = nullptr);
-
-    CArray<CPlayer*, CPlayer*>* players_ptr = nullptr;
-    int32_t active_player_idx = 0;
-};
-
 class CTriggersDlg : public CDialog {
 public:
     explicit CTriggersDlg(CWnd* parent = nullptr);
@@ -56,14 +48,6 @@ public:
     int32_t tile_y = 0;
     uint32_t obj_id = 0;
     int32_t group_id = 0;
-};
-
-class CSackPropsDlg : public CDialog {
-public:
-    explicit CSackPropsDlg(CWnd* parent = nullptr);
-
-    SackData* sack_ptr = nullptr;
-    CArray<EffectData*, EffectData*>* effects_ptr = nullptr;
 };
 
 class CUnitEffectDlg : public CDialog {

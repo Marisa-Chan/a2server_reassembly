@@ -418,8 +418,8 @@ MapDataBase::MapDataBase(const char* filename) {
                     for (int32_t i = 0; i < num_players; ++i) {
                         CPlayer* p = new CPlayer();
                         file->Read(&p->color_idx, 4);
-                        file->Read(&p->money, 4);
                         file->Read(&p->flags, 4);
+                        file->Read(&p->money, 4);
                         file->Read(p->name, 0x20);
                         p->id = i + 1;
                         for (int32_t j = 0; j < 16; ++j) {
@@ -681,8 +681,8 @@ MapDataBase::MapDataBase(const char* filename) {
     if (this->self_player == nullptr) {
         CPlayer* p = new CPlayer(1, 1);
         this->self_player = p;
-        p->flags = 5000;
-        p->money = 0;
+        p->money = 5000;
+        p->flags = 0;
         this->players.Add(p);
     }
 
@@ -2075,8 +2075,8 @@ void MapDataBase::SaveMap(const char* filename) {
     for (int32_t i = 0; i < num_players; ++i) {
         CPlayer* p = this->players[i];
         fwrite(&p->color_idx, 4, 1, f);
-        fwrite(&p->money, 4, 1, f);
         fwrite(&p->flags, 4, 1, f);
+        fwrite(&p->money, 4, 1, f);
         fwrite(p->name, 0x20, 1, f);
         for (int32_t j = 0; j < 16; ++j) {
             fwrite(&p->diplomacy[j], 2, 1, f);
