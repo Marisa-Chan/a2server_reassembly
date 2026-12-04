@@ -304,6 +304,7 @@ set(A2_EDITOR_SOURCES
 set(A2_EDITOR_PATCH_SOURCES
   ${BUILD_VERSION_CPP}
   editor/editor_crash.cpp
+  editor/editor_embedded_data.cpp
 )
 
 set(A2_EDITOR_LINK_LIBS

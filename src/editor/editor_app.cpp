@@ -7,6 +7,7 @@
 #include "editor/editor_assets.h"
 #ifdef A2EDITOR_PATCH
 #include "editor/editor_crash.h"
+#include "editor/editor_embedded_data.h"
 #include "patch/build_version.h"
 #endif
 #include "editor/editor_doc.h"
@@ -177,6 +178,65 @@ END_MESSAGE_MAP()
 // CMapEditorApp (4180e0..4196a0)
 // =========================================================================
 
+#ifdef A2EDITOR_PATCH
+static void LoadLogicIni(const char* /*ini_upper*/, const char* ini_path,
+                         EditorEmbeddedIni fallback, CArray<LogicItem*>& out_list) {
+    EditorIniReader ini;
+    if (!ini.LoadWithFallback(ini_path, fallback)) {
+        return;
+    }
+
+    int32_t total = ini.GetInt("Global", "Total_Groups", 0);
+    char sec[256];
+    char key[256];
+    char val[256];
+
+    for (int32_t i = 0; i < total; ++i) {
+        LogicItem* item = new LogicItem();
+        std::sprintf(sec, "Group%d", i + 1);
+        item->type_id = ini.GetInt(sec, "ID", 0);
+        ini.GetString(sec, "Name", sec, item->name, 64);
+
+        for (int32_t p = 0; p < 10; ++p) {
+            std::sprintf(key, "Par%d_name", p);
+            ini.GetString(sec, key, "<None>", item->param_names[p], 64);
+            std::sprintf(key, "Par%d_value", p);
+
+            if (std::strcmp(item->param_names[p], "Const") == 0) {
+                item->values[p] = ini.GetInt(sec, key, 0);
+                item->param_types[p] = 7;
+            } else {
+                ini.GetString(sec, key, "<none>", val, 255);
+                if (std::strcmp(val, "<none>") != 0) {
+                    item->param_types[p] = 1;
+                }
+                if (std::strcmp(val, "Target_Group") == 0) {
+                    item->param_types[p] = 2;
+                }
+                if (std::strcmp(val, "Target_Player") == 0) {
+                    item->param_types[p] = 3;
+                }
+                if (std::strcmp(val, "Target_Unit") == 0) {
+                    item->param_types[p] = 4;
+                }
+                if (std::strcmp(val, "Target_Item") == 0) {
+                    item->param_types[p] = 8;
+                }
+                if (std::strcmp(val, "Target_Structure") == 0) {
+                    item->param_types[p] = 9;
+                }
+                if (std::strcmp(val, "X") == 0) {
+                    item->param_types[p] = 5;
+                }
+                if (std::strcmp(val, "Y") == 0) {
+                    item->param_types[p] = 6;
+                }
+            }
+        }
+        out_list.Add(item);
+    }
+}
+#else
 static void LoadLogicIni(const char* ini_upper, const char* ini_path, CArray<LogicItem*>& out_list) {
     int32_t total = static_cast<int32_t>(::GetPrivateProfileIntA("Global", "Total_Groups", 0, ini_upper));
     char sec[256];
@@ -190,9 +250,9 @@ static void LoadLogicIni(const char* ini_upper, const char* ini_path, CArray<Log
         ::GetPrivateProfileStringA(sec, "Name", sec, item->name, 64, ini_path);
 
         for (int32_t p = 0; p < 10; ++p) {
-            std::sprintf(key, "Par%d_name", p + 1);
+            std::sprintf(key, "Par%d_name", p);
             ::GetPrivateProfileStringA(sec, key, "<None>", item->param_names[p], 64, ini_path);
-            std::sprintf(key, "Par%d_value", p + 1);
+            std::sprintf(key, "Par%d_value", p);
 
             if (std::strcmp(item->param_names[p], "Const") == 0) {
                 item->values[p] = static_cast<int32_t>(::GetPrivateProfileIntA(sec, key, 0, ini_path));
@@ -228,6 +288,7 @@ static void LoadLogicIni(const char* ini_upper, const char* ini_path, CArray<Log
         out_list.Add(item);
     }
 }
+#endif
 
 class CMapEditorApp : public CWinApp {
 public:
@@ -376,8 +437,15 @@ BOOL CMapEditorApp::InitInstance() {
                     g_CursorMusic = ::LoadCursorA(hinst, MAKEINTRESOURCEA(0x126));
                     g_CursorMiniMap = ::LoadCursorA(hinst, MAKEINTRESOURCEA(0xDC));
 
+#ifdef A2EDITOR_PATCH
+                    LoadLogicIni(".\\DESCRIPTION INSTANTS.INI", ".\\Description Instants.ini",
+                                 EditorEmbeddedIni::Instants, g_InstantTemplates);
+                    LoadLogicIni(".\\DESCRIPTION CHECKS.INI", ".\\Description Checks.ini",
+                                 EditorEmbeddedIni::Checks, g_CheckTemplates);
+#else
                     LoadLogicIni(".\\DESCRIPTION INSTANTS.INI", ".\\Description Instants.ini", g_InstantTemplates);
                     LoadLogicIni(".\\DESCRIPTION CHECKS.INI", ".\\Description Checks.ini", g_CheckTemplates);
+#endif
 
                     CFile tmpl_file;
                     if (tmpl_file.Open("templates.bin", CFile::modeRead)) {
@@ -396,6 +464,11 @@ BOOL CMapEditorApp::InitInstance() {
                             g_MonsterTemplates.Add(mt);
                         }
                     }
+#ifdef A2EDITOR_PATCH
+                    else {
+                        LoadUnitTemplatesFromDataBin(g_HumanTemplates, g_MonsterTemplates);
+                    }
+#endif
 
                     if (g_CurrentUnitTemplate == nullptr) {
                         g_CurrentUnitTemplate = new CUnit();

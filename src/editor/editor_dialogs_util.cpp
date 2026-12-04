@@ -3,6 +3,9 @@
 #include <cstdio>
 
 #include "editor/editor_assets.h"
+#ifdef A2EDITOR_PATCH
+#include "editor/editor_embedded_data.h"
+#endif
 #include "editor/editor_state.h"
 #include "editor/editor_view.h"
 
@@ -182,16 +185,27 @@ void CMusicDlg::DoDataExchange(CDataExchange* pDX) {
 BOOL CMusicDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
-    int32_t count = static_cast<int32_t>(::GetPrivateProfileIntA("Global", "Count", 0, g_MusicIniPath));
     this->radius = this->music_data[2];
 
     char key[32];
     char name[256];
+#ifdef A2EDITOR_PATCH
+    EditorIniReader ini;
+    ini.LoadWithFallback(g_MusicIniPath, EditorEmbeddedIni::Music);
+    int32_t count = ini.GetInt("Global", "Count", 0);
+    for (int32_t i = 1; i <= count; ++i) {
+        std::sprintf(key, "Melody%d", i);
+        ini.GetString("Global", key, "Unnamed", name, sizeof(name));
+        this->m_lstMelodies.AddString(name);
+    }
+#else
+    int32_t count = static_cast<int32_t>(::GetPrivateProfileIntA("Global", "Count", 0, g_MusicIniPath));
     for (int32_t i = 1; i <= count; ++i) {
         std::sprintf(key, "Melody%d", i);
         ::GetPrivateProfileStringA("Global", key, "Unnamed", name, sizeof(name), g_MusicIniPath);
         this->m_lstMelodies.AddString(name);
     }
+#endif
 
     this->UpdateData(FALSE);
 
