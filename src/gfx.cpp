@@ -4312,6 +4312,9 @@ int32_t SetVideoMode() {
         return 1;
     }
 
+    // Stop presenter thread before release g_ddsurface
+    StopGfxPresenter();
+
     CRect disp = GetEffectiveDisplaySize();
     if (g_ddsurface != nullptr) {
         IDirectDrawSurface* old_surf = g_ddsurface;
@@ -4346,6 +4349,11 @@ int32_t SetVideoMode() {
     if (InitPixelColors() == 0) {
         return 0;
     }
+
+    // Restart gfx presenter thread
+    g_frame_dirty.store(true, std::memory_order_release);
+    g_presenter.store(true, std::memory_order_release);
+    g_presenterThrd = std::thread(GfxPresenter);
     return 1;
 }
 
