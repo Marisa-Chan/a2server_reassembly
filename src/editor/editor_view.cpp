@@ -1061,6 +1061,12 @@ int32_t CMapEditorView::HitTestTileY(int32_t px, int32_t py) {
     int32_t sub_x = px & 0x1F;
     int32_t row_w = this->view_tiles_x + 1;
 
+#ifdef A2EDITOR_PATCH
+    if (col < 0 || col >= this->view_tiles_x || this->view_tiles_y <= 0) {
+        return (std::max)(0, (std::min)(py >> 5, (std::max)(this->view_tiles_y - 1, 0)));
+    }
+#endif
+
     for (int32_t row = 0; row < max_rows; ++row) {
         int32_t cell = row * this->view_tiles_x + col;
         if (this->tile_min_y[cell] <= py && py <= this->tile_max_y[cell]) {
@@ -1073,7 +1079,11 @@ int32_t CMapEditorView::HitTestTileY(int32_t px, int32_t py) {
             }
         }
     }
+#ifdef A2EDITOR_PATCH
+    return (std::max)(0, (std::min)(py >> 5, (std::max)(this->view_tiles_y - 1, 0)));
+#else
     return py;
+#endif
 }
 
 // 41c580
