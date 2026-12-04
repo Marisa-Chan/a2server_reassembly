@@ -1706,7 +1706,7 @@ void MainWindow::LoadData() {
     LoadVfxData();
     LoadGameSounds();
     g_Cursors[CURSOR_DEFAULT]->Use();
-    g_mousept.Paint();
+    g_mousept.ShowMouse();
 
     if (InitSound(AfxGetMainWnd()->m_hWnd, 16) != 0) {
         g_SoundSettings.music_allowed = 0;
@@ -3314,7 +3314,7 @@ void MainWindow::PlayVideo(int32_t vid_id) {
         return;
 
     this->dialogsMask |= DIALOG_MASK_VIDEO;
-    int32_t first = 1;
+    bool prepare_screen = true;
     g_using_vxd = g_using_vxd | (1u << (vid_id & 0x1f));
     SaveSettings();
 
@@ -3324,14 +3324,14 @@ void MainWindow::PlayVideo(int32_t vid_id) {
 
         ResArchiveFile file;
         if (file.Open(path, 0, nullptr) != 0) {
-            if (first != 0) {
+            if (prepare_screen) {
                 g_mousept.Update();
-                g_mousept.Unpaint();
+                g_mousept.HideMouse();
                 LockBackSurface();
                 FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
                 UnlockBackSurface();
                 FlushScreen();
-                first = 0;
+                prepare_screen = false;
             }
 
             file.Close();
@@ -3343,8 +3343,8 @@ void MainWindow::PlayVideo(int32_t vid_id) {
     }
 
     this->dialogsMask &= ~DIALOG_MASK_VIDEO;
-    if (first == 0) {
-        g_mousept.Paint();
+    if (!prepare_screen) {
+        g_mousept.ShowMouse();
     }
 
     LockBackSurface();
@@ -6286,7 +6286,7 @@ void MainWindow::ShowNoCDIntro() {
 
     dialogsMask |= DIALOG_MASK_VIDEO;
 
-    g_mousept.Unpaint();
+    g_mousept.HideMouse();
 
 #ifdef A2CLIENT_PATCH
     CBmp64* logo = new CBmp64(tangar_locale::gfx_logo_allods);
@@ -6335,7 +6335,7 @@ void MainWindow::ShowNoCDIntro() {
     UnlockBackSurface();
     FlushScreen();
 
-    g_mousept.Paint();
+    g_mousept.ShowMouse();
 }
 
 
@@ -6349,7 +6349,7 @@ int MainWindow::PlayIntroVideos() {
     dialogsMask |= DIALOG_MASK_VIDEO;
 
     g_mousept.Update();
-    g_mousept.Unpaint();
+    g_mousept.HideMouse();
 
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
@@ -6362,7 +6362,7 @@ int MainWindow::PlayIntroVideos() {
 
     dialogsMask &= ~DIALOG_MASK_VIDEO;
 
-    g_mousept.Paint();
+    g_mousept.ShowMouse();
 
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);

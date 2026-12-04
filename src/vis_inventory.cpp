@@ -165,13 +165,13 @@ int32_t VisInvBase::GetVisibleStart() {
 
 
 // 4a79a0 (client: 4ab810)
-int32_t VisInvBase::GetSlotAt(int32_t x, int32_t y) {
+int32_t VisInvBase::GetSlotAt(const CPoint& pt) {
     return -1;
 }
 
 
 // 4a7990 (client: 4ab800)
-int32_t VisInvBase::GetSlotAtPoint(const CPoint* pt) {
+int32_t VisInvBase::GetSlotAtPoint(const CPoint& pt) {
     return -1;
 }
 
@@ -614,7 +614,7 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, CPoint pos) {
         return 0;
     }
 
-    int32_t idx = this->GetSlotAt(pos.x, -pos.y);
+    int32_t idx = this->GetSlotAt({pos.x, -pos.y});
     if (idx == -1) {
         return 0;
     }
@@ -704,7 +704,7 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
             CRect screen_rect = this->ClientRectToScreen(this->rect);
             CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
             if (screen_rect.PtInRect(mouse_pt)) {
-                int32_t idx = this->GetSlotAt(g_mousept.GetX(), -g_mousept.GetY());
+                int32_t idx = this->GetSlotAt({g_mousept.GetX(), -g_mousept.GetY()});
                 if (idx >= 0) {
 #if defined(A2CLIENT) && defined(A2CLIENT_PATCH)
                     // Tangar item_hotkey_set (4AB545): the custom-hotkey map
@@ -797,32 +797,32 @@ const char* VisBagInventory::GetHint() {
 
 
 // 4a6d11 (client: 4aad40)
-int32_t VisBagInventory::GetSlotAt(int32_t x, int32_t y) {
+int32_t VisBagInventory::GetSlotAt(const CPoint& pt) {
     if (this->grid_source == nullptr) {
         return -1;
     }
 
     int32_t edge_width = ((g_ScreenSize.right - 0xf0) % 0x50) / 2;
 
-    if (y < 0) {
-        if (x < edge_width + 0x20) {
+    if (pt.y < 0) {
+        if (pt.x < edge_width + 0x20) {
             return -1;
         }
-        if (x >= edge_width + 0x20 + this->visible_columns * 0x50) {
+        if (pt.x >= edge_width + 0x20 + this->visible_columns * 0x50) {
             return -1;
         }
     } else {
-        if (x < edge_width + 0x20) {
+        if (pt.x < edge_width + 0x20) {
             return *this->visible_startref;
         }
-        if (x >= edge_width + 0x20 + this->visible_columns * 0x50) {
+        if (pt.x >= edge_width + 0x20 + this->visible_columns * 0x50) {
             if (*this->visible_startref + this->visible_columns * this->visible_rows - 1 < this->grid_source->GetSize()) {
                 return *this->visible_startref + this->visible_columns * this->visible_rows - 1;
             }
         }
     }
 
-    int32_t idx = *this->visible_startref + ((x - 0x20) - edge_width) / 0x50;
+    int32_t idx = *this->visible_startref + ((pt.x - 0x20) - edge_width) / 0x50;
     if (idx >= this->grid_source->GetSize()) {
         return -1;
     }
@@ -854,7 +854,7 @@ int32_t VisBagInventory::OnLButtonDown(uint32_t wparam, CPoint pos) {
 int32_t VisBagInventory::OnLButtonUp(uint32_t wparam, CPoint pos) {
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
     if (this->grid_source != nullptr) {
-        int32_t idx = this->GetSlotAt(pos.x, pos.y);
+        int32_t idx = this->GetSlotAt(pos);
         if (main_wnd->drag_entry != nullptr) {
             ApplyCursor(g_Cursors[0]);
             this->PlaceDraggedItem(idx);
@@ -928,7 +928,7 @@ int32_t VisBagInventory::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
         return 1;
     }
 
-    int32_t idx = this->GetSlotAt(pos.x, -pos.y);
+    int32_t idx = this->GetSlotAt({pos.x, -pos.y});
     if (idx == -1) {
         return 1;
     }
@@ -1077,7 +1077,7 @@ void VisInvExtBase::Draw() {
 // 4b5f3f (client: 4ba90d)
 int32_t VisInvExtBase::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
     VisShop* shop = this->shop;
-    int32_t idx = this->GetSlotAtPoint(&pos);
+    int32_t idx = this->GetSlotAtPoint(pos);
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
     if (idx >= 0 && this->grid_source->GetSize() > idx) {
         TokenEntry* entry = this->grid_source->GetAt(idx);
@@ -1144,14 +1144,14 @@ int32_t VisInvExtBase::OnLButtonUp(uint32_t wparam, CPoint pos) {
     }
     int32_t region = this->GetTransferTab();
     if (region == 4) {
-        this->PlaceDraggedItem(this->GetSlotAtPoint(&pos));
+        this->PlaceDraggedItem(this->GetSlotAtPoint(pos));
         shop->RecalcShopGold();
         shop->dirty |= 0x20;
     } else if (region < 4 || region > 8) {
-        this->PlaceDraggedItem(this->GetSlotAtPoint(&pos));
+        this->PlaceDraggedItem(this->GetSlotAtPoint(pos));
     } else {
         if (this->GetTransferTab() == main_wnd->drag_entry->slot_code) {
-            this->PlaceDraggedItem(this->GetSlotAtPoint(&pos));
+            this->PlaceDraggedItem(this->GetSlotAtPoint(pos));
         } else {
             shop->CancelItemDrag();
         }
@@ -1208,9 +1208,9 @@ int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4b4e88 (client: 4b9858)
-int32_t VisInvExtBase::GetSlotAtPoint(const CPoint* pt) {
+int32_t VisInvExtBase::GetSlotAtPoint(const CPoint& pt) {
     VisShop* shop = this->shop;
-    CPoint rel = *pt - CPoint(shop->rect.left, shop->rect.top);
+    CPoint rel = pt - CPoint(shop->rect.left, shop->rect.top);
     for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
         if (this->cell_rects[i].PtInRect(rel)) {
             int32_t idx = i + *this->visible_startref;
@@ -1229,7 +1229,7 @@ const char* VisInvExtBase::GetHint() {
     if (shop->dialog_active == 0) {
         return nullptr;
     }
-    int32_t idx = this->GetSlotAt(g_mousept.GetX(), g_mousept.GetY());
+    int32_t idx = this->GetSlotAt(g_mousept.GetPos());
     if (this->grid_source->GetAt(idx) == nullptr) {
         return nullptr;
     }
@@ -1279,7 +1279,7 @@ void VisInvExtBase::LoadGridSfx() {
 int32_t VisInvExtBase::OnLButtonDown(uint32_t wparam, CPoint pos) {
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
     if (main_wnd->drag_entry == nullptr) {
-        main_wnd->drag_src_slot = this->GetSlotAtPoint(&pos);
+        main_wnd->drag_src_slot = this->GetSlotAtPoint(pos);
     }
     return 1;
 }
@@ -1301,9 +1301,8 @@ void VisInvExtBase::FreeGridSfx() {
 
 
 // 4b4fa3 (client: 4b9973)
-int32_t VisInvExtBase::GetSlotAt(int32_t x, int32_t y) {
-    CPoint pt(x, y);
-    return this->GetSlotAtPoint(&pt);
+int32_t VisInvExtBase::GetSlotAt(const CPoint& pt) {
+    return this->GetSlotAtPoint(pt);
 }
 
 
@@ -1531,12 +1530,11 @@ const char* VisShopShelfGrid::GetHint() {
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
-    CPoint mouse(g_mousept.GetX(), g_mousept.GetY());
     CPoint topleft = shop->rect.TopLeft();
-    CPoint rel = mouse - topleft;
+    CPoint rel = g_mousept.pos - topleft;
     // WAT: vanilla (4B6F8D, client 4bb957) passes the already shop-relative point here, but `GetSlotAtPoint` subtracts the shop origin again, so
     // at resolutions above 640x480 every shelf item hints as "shop shelf". We pass the absolute mouse position instead.
-    int32_t region = this->GetSlotAtPoint(&mouse);
+    int32_t region = this->GetSlotAtPoint(g_mousept.pos);
     if (region >= 0) {
         return VisInvExtBase::GetHint();
     }
@@ -1934,10 +1932,9 @@ const char* VisShopBagGrid::GetHint() {
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
-    CPoint mouse(g_mousept.GetX(), g_mousept.GetY());
     CPoint topleft = shop->rect.TopLeft();
-    CPoint rel = mouse - topleft;
-    int32_t region = this->GetSlotAtPoint(&mouse);
+    CPoint rel = g_mousept.pos - topleft;
+    int32_t region = this->GetSlotAtPoint(g_mousept.pos);
     if (region < 0) {
         if (this->up_arrow_rect.PtInRect(rel)) {
             return TxtFile::AllLines.GetAt(0x36);
@@ -2082,8 +2079,7 @@ const char* VisShopBuyGrid::GetHint() {
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
-    CPoint mouse(g_mousept.GetX(), g_mousept.GetY());
-    int32_t region = this->GetSlotAtPoint(&mouse);
+    int32_t region = this->GetSlotAtPoint(g_mousept.pos);
     if (region < 0) {
         return TxtFile::AllLines.GetAt(0x3B);
     }

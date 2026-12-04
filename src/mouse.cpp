@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "game_app.h"
 #include "main_window.h"
+#include "server.h"
 
 static std::mutex g_mouse_render_mutex;
 
@@ -13,53 +14,12 @@ CCursor* g_Cursors[28]; //665420
 //GetRuntimeClass 423b5f
 IMPLEMENT_DYNAMIC(CMousePointer, CObject);
 
-// 42693e (client: 42886c)
-CMousePointer::~CMousePointer() {
-    // if (this->saved_screen_rect) {
-    //     delete this->saved_screen_rect;
-    // }
-
-    // if (this->saved_screen_rect2) {
-    //     delete this->saved_screen_rect2;
-    // }
-
-    // if (this->saved_screen_rect_hint) {
-    //     delete this->saved_screen_rect_hint;
-    // }
-
-    // for (int i = 0; i < 8; i++) {
-    //     if (this->saved_rect_frame[i]) {
-    //         delete this->saved_rect_frame[i];
-    //     }
-    // }
-
-    // if (this->hint_image) {
-    //     delete this->hint_image;
-    // }
-}
-
 // 4264eb (client: 428419)
 CMousePointer::CMousePointer() {
     this->cursor_sprite = nullptr;
-    //this->saved_screen_rect = nullptr;
-    this->paint_call_count = 0;
-    this->x = 0;
-    this->y = 0;
-    this->x_offset = 0;
-    this->y_offset = 0;
+
+    this->cursor_visible = true;
     this->frame = 0;
-
-    /*for (int32_t i = 0; i < 8; i++) {
-        if ((i & 2) == 0) {
-            this->saved_rect_frame[i] = new CBmp64(kSelectFrameBufLen, 2);
-        } else {
-            this->saved_rect_frame[i] = new CBmp64(2, kSelectFrameBufLen);
-        }
-    }*/
-
-    // p10iti.xck (42859b, 4285dd -> 6e2213): enlarge tooltip backing bitmaps from 640x117 to 640x453
-    // this->hint_image = new CBmp64(640, 453);
-    // this->saved_screen_rect_hint = new CBmp64(640, 453);
 
     this->mouse_hint_time = 0;
     this->mouse_hint_ts = 0;
@@ -107,30 +67,9 @@ void CMousePointer::DrawToScreen() {
         }
     }
 
-    // LockPrimarySurface();
-
-    int32_t cx = this->x - this->x_offset;
-    int32_t cy = this->y - this->y_offset;
-    // int32_t cw = this->cursor_sprite->GetWidth(0);
-    // int32_t ch = this->cursor_sprite->GetHeight(0);
-    // CopyScreenRectToBmp64(cx, cy, cw, ch, cw, ch, (uint8_t*)this->saved_screen_rect->GetData());
-    this->cursor_sprite->Draw(cx, cy, this->frame, 0, 0);
-
-    // UnlockPrimarySurface();
-    // QueueOrPresentMouseRect(CRect(cx, cy, cx + cw, cy + ch));
+    CPoint draw_pos = this->pos - this->offset;
+    this->cursor_sprite->Draw(draw_pos.x, draw_pos.y, this->frame, 0, 0);
 }
-
-// 426df7 (client: 428d25)
-// void CMousePointer::EraseCursor() {
-//     LockPrimarySurface();
-//     int32_t cx = this->x - this->x_offset;
-//     int32_t cy = this->y - this->y_offset;
-//     int32_t cw = this->cursor_sprite->GetWidth(0);
-//     int32_t ch = this->cursor_sprite->GetHeight(0);
-//     this->saved_screen_rect->DrawSubRect(cx, cy, 0, 0, cw, ch);
-//     UnlockPrimarySurface();
-//     QueueOrPresentMouseRect(CRect(cx, cy, cx + cw, cy + ch));
-// }
 
 // 4287d9 (client: 42a6f5)
 void CMousePointer::ForceDisableHint() {
@@ -146,136 +85,6 @@ void CMousePointer::ForceDisableHint() {
         MarkFrameDirty();
     }
 }
-
-// 426ca3 (client: 428bd1)
-void CMousePointer::Paint() {
-    if (g_IsServer) {
-        return;
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
-        this->paint_call_count++;
-    }
-    MarkFrameDirty();
-}
-
-// 4282bb (client: 42a1e9)
-void CMousePointer::PaintHint() {
-    CRect r = this->hint_rect;
-    r.DeflateRect(1, 1, 1, 2);
-
-    FillRectColorSimple(r.left, r.top, r.right, r.bottom, GetColorRGB(0x24, 0x2c, 0x27));
-
-    uint32_t c1 = GetColorRGB(0xa0, 0x78, 0x32);
-    uint32_t c2 = GetColorRGB(0x50, 0x3c, 0x18);
-
-    gfx_ball->DrawSubRectMasked(r.left - 1, r.top - 1, 0, 0, 4, 4);
-    gfx_ball->DrawSubRectMasked(r.right - 2, r.top - 1, 0, 0, 4, 4);
-    gfx_ball->DrawSubRectMasked(r.left - 1, r.bottom - 2, 0, 0, 4, 4);
-    gfx_ball->DrawSubRectMasked(r.right - 2, r.bottom - 2, 0, 0, 4, 4);
-
-    FillRectColor(r.left + 2, r.top, r.right - 2, r.top, c1);
-    FillRectColor(r.left + 2, r.top + 1, r.right - 2, r.top + 1, c2);
-    FillRectColor(r.left + 2, r.bottom - 1, r.right - 2, r.bottom - 1, c1);
-    FillRectColor(r.left + 2, r.bottom, r.right - 2, r.bottom, c2);
-    FillRectColor(r.left, r.top + 2, r.left, r.bottom - 2, c1);
-    FillRectColor(r.left + 1, r.top + 2, r.left + 1, r.bottom - 2, c2);
-    FillRectColor(r.right - 1, r.top + 2, r.right - 1, r.bottom - 2, c1);
-    FillRectColor(r.right, r.top + 2, r.right, r.bottom - 2, c2);
-
-    CString ht = this->hint_text;
-    
-    int line = 0;
-
-    while (true) {
-        int fpos = ht.Find('#');
-        if (fpos < 0) {
-            break;
-        }
-
-        g_font2->DrawTextWithShadow(this->hint_rect.left + 5, this->hint_rect.top + 4 + line * 14, ht.Left(fpos), CGameFont::ALIGN_LEFT_TOP, clrsh_LuxorGold, 1);
-
-        ht = ht.Mid(fpos + 1);
-
-        line++;
-    }
-
-    g_font2->DrawTextWithShadow(this->hint_rect.left + 5, this->hint_rect.top + 4 + line * 14, ht, CGameFont::ALIGN_LEFT_TOP, clrsh_LuxorGold, 1);
-}
-
-// 427e71 (client: 429d9f)
-void CMousePointer::PaintSelectFrame() {
-    if (this->select_frame_rect.Width() && this->select_frame_rect.Height()) {
-        CRect r = this->select_frame_rect;
-
-        r.NormalizeRect();
-
-        // LockPrimarySurface();
-
-        // if (r.Width() > 0) {
-        //     int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-        //     int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-        //     int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-        //     int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-        //     if (r.Height() > 0 && hr > hl) {
-        //         CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
-        //         CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
-        //     }
-
-        //     if (vb > vt) {
-        //         CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[2]->GetData());
-        //         CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[3]->GetData());
-        //     }
-        // }
-
-        DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
-
-        // UnlockPrimarySurface();
-
-        // if (r.Width() > 0 && r.Height() > 0) {
-        //     QueueOrPresentMouseRect(CRect(r.left, r.top, r.right, r.top + 1));
-        //     if (r.Height() > 1) {
-        //         QueueOrPresentMouseRect(CRect(r.left, r.bottom - 1, r.right, r.bottom));
-        //     }
-        //     if (r.Height() > 2) {
-        //         QueueOrPresentMouseRect(CRect(r.left, r.top + 1, r.left + 1, r.bottom - 1));
-        //         if (r.Width() > 1) {
-        //             QueueOrPresentMouseRect(CRect(r.right - 1, r.top + 1, r.right, r.bottom - 1));
-        //         }
-        //     }
-        // }
-    }
-}
-
-// 426eb6 (client: 428de4)
-void CMousePointer::Repaint(CPoint point) {
-    {
-        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
-        this->mouse_hint_time = 0;
-        this->mouse_hint_ts = timeGetTime();
-        this->hint_state = 0;
-        this->x = point.x;
-        this->y = point.y;
-        this->select_frame_rect.SetRect(this->select_frame_rect.left, this->select_frame_rect.top, this->x, this->y);
-    }
-    MarkFrameDirty();
-}
-
-// 428779 (client: 42a695)
-// void CMousePointer::RepaintHint() {
-//     // ScopedMousePresentBatch present_batch;
-
-//     // this->Unpaint();
-//     // LockPrimarySurface();
-
-//     // this->hint_image->DrawSubRect(this->hint_rect.left, this->hint_rect.top, 0, 0, this->hint_rect.Width(), this->hint_rect.Height());
-
-//     // UnlockPrimarySurface();
-//     // QueueOrPresentMouseRect(CRect(this->hint_rect.left, this->hint_rect.top, this->hint_rect.right + 1, this->hint_rect.bottom + 1));
-
-//     // this->Paint();
-// }
 
 // 42707e (client: 428fac)
 void CMousePointer::ResetUserMsgTimer() {
@@ -294,127 +103,6 @@ void CMousePointer::ResetStates() {
     MarkFrameDirty();
 }
 
-// 427912 (client: 429840)
-// void CMousePointer::RestoreAfterFlush(const CRect& rect) {
-//     if (this->cursor_sprite && paint_call_count) {
-//         CRect tmp(this->x - this->x_offset, this->y - this->y_offset, (this->x - this->x_offset) + this->cursor_sprite->GetWidth(0), (this->y - this->y_offset) + this->cursor_sprite->GetHeight(0));
-
-//         CRect r = this->select_frame_rect;
-//         r.NormalizeRect();
-
-//         CRect intr;
-//         if (intr.IntersectRect(&rect, &tmp) != 0) {
-//             LockBackSurface();
-
-//             this->saved_screen_rect2->DrawSubRect(this->x - this->x_offset, this->y - this->y_offset, 0, 0, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0));
-//             CopyScreenRectToBmp64(this->x - this->x_offset, this->y - this->y_offset,
-//                                   this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
-//                                   this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
-//                                   (uint8_t*)this->saved_screen_rect->GetData());
-//             UnlockBackSurface();
-//         }
-
-
-//         if (intr.IntersectRect(&rect, &this->hint_rect) && this->hint_state) {
-//             LockBackSurface();
-
-//             this->saved_screen_rect_hint->DrawSubRect(this->hint_rect.left, this->hint_rect.top, 0, 0, this->hint_rect.Width(), this->hint_rect.Height());
-//             CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top,
-//                                     this->hint_rect.Width(), this->hint_rect.Height(),
-//                                     this->hint_image->GetWidth(0), this->hint_image->GetHeight(0),
-//                                     (uint8_t*)this->hint_image->GetData());
-//             UnlockBackSurface();
-
-//             return;
-//         }
-
-//         if (intr.IntersectRect(&rect, &r) && this->select_frame_state) {
-//             LockBackSurface();
-
-//             int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-//             int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-//             int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-//             int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-//             if (r.Width() > 0) {
-//                 if (r.Height() > 0 && hr > hl) {
-//                     this->saved_rect_frame[4]->DrawSubRect(hl, r.top, 0, 0, hr - hl, 1);
-//                     this->saved_rect_frame[5]->DrawSubRect(hl, r.bottom - 1, 0, 0, hr - hl, 1);
-//                 }
-
-//                 if (vb > vt) {
-//                     this->saved_rect_frame[6]->DrawSubRect(r.left, vt, 0, 0, 1, vb - vt);
-//                     this->saved_rect_frame[7]->DrawSubRect(r.right - 1, vt, 0, 0, 1, vb - vt);
-//                 }
-//             }
-
-//             if (r.Height() > 0 && hr > hl) {
-//                 CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[0]->GetData());
-//                 CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[1]->GetData());
-//             }
-
-//             if (vb > vt) {
-//                 CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[2]->GetData());
-//                 CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[3]->GetData());
-//             }
-
-//             UnlockBackSurface();
-//         }
-//     }
-// }
-
-// // 42751c (client: 42944a)
-// void CMousePointer::PrepareFlushOverlays(const CRect& rect) {
-//     if (this->cursor_sprite && paint_call_count) {
-//         CRect tmp(this->x - this->x_offset, this->y - this->y_offset, (this->x - this->x_offset) + this->cursor_sprite->GetWidth(0), (this->y - this->y_offset) + this->cursor_sprite->GetHeight(0));
-
-//         CRect r = this->select_frame_rect;
-//         r.NormalizeRect();
-
-//         CRect intr;
-//         if (intr.IntersectRect(&rect, &this->hint_rect) && this->hint_state) {
-//             LockBackSurface();
-
-//             CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top, this->hint_rect.Width(), this->hint_rect.Height(),
-//                                     this->saved_screen_rect_hint->GetWidth(0), this->saved_screen_rect_hint->GetHeight(0),
-//                                     (uint8_t*)this->saved_screen_rect_hint->GetData());
-//             this->PaintHint();
-
-//             UnlockBackSurface();
-//         } else if (intr.IntersectRect(&rect, &r) && this->select_frame_state) {
-//             LockBackSurface();
-
-//             if (r.Width() > 0) {
-//                 int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-//                 int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-//                 int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-//                 int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-//                 if (r.Height() > 0 && hr > hl) {
-//                     CopyScreenRectToBmp64(hl, r.top, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[4]->GetData());
-//                     CopyScreenRectToBmp64(hl, r.bottom - 1, hr - hl, 1, kSelectFrameBufLen, 2, (uint8_t*)this->saved_rect_frame[5]->GetData());
-//                 }
-
-//                 if (vb > vt) {
-//                     CopyScreenRectToBmp64(r.left, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[6]->GetData());
-//                     CopyScreenRectToBmp64(r.right - 1, vt, 2, vb - vt, 2, kSelectFrameBufLen, (uint8_t*)this->saved_rect_frame[7]->GetData());
-//                 }
-//             }
-
-//             DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
-
-//             UnlockBackSurface();
-//         }
-
-//         if (intr.IntersectRect(&rect, &tmp)) {
-//             LockBackSurface();
-//             CopyScreenRectToBmp64(this->x - this->x_offset, this->y - this->y_offset, this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
-//                                     this->cursor_sprite->GetWidth(0), this->cursor_sprite->GetHeight(0),
-//                                     (uint8_t*)this->saved_screen_rect2->GetData());
-//             this->cursor_sprite->Draw(this->x - this->x_offset, this->y - this->y_offset, this->frame, 0, 0);
-//             UnlockBackSurface();
-//         }
-//     }
-// }
-
 // 426aa5 (client: 4289d3)
 void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int32_t count, int32_t delay) {
     if (g_IsServer) {
@@ -424,8 +112,8 @@ void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int
     {
         std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
         this->cursor_sprite = spr;
-        this->x_offset = off_x;
-        this->y_offset = off_y;
+        this->offset.x = off_x;
+        this->offset.y = off_y;
         this->frame = 0;
         this->frame_ts = 0;
         this->user_msg_ts = 0;
@@ -445,61 +133,32 @@ void CMousePointer::StartSelect(const CPoint& point) {
     }
     MarkFrameDirty();
 }
-// 426c64 (client: 428b92)
-void CMousePointer::Unpaint() {
+
+void CMousePointer::HideMouse() {
     if (g_IsServer) {
         return;
     }
-
-    {
-        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
-        this->paint_call_count--;
+    if (this->cursor_visible) {
+        {
+            std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+            this->cursor_visible = false;
+        }
+        MarkFrameDirty();
     }
-    MarkFrameDirty();
 }
 
-// 428051 (client: 429f7f)
-// void CMousePointer::UnpaintSelectFrame() {
-//     if (this->select_frame_rect.Width() == 0 || this->select_frame_rect.Height() == 0) {
-//         return;
-//     }
-
-//     CRect r = this->select_frame_rect;
-//     r.NormalizeRect();
-
-//     LockPrimarySurface();
-
-//     if (r.Width() > 0) {
-//         int32_t hl = (std::max)(r.left, g_ScreenSize.left);
-//         int32_t hr = (std::min)(r.right, g_ScreenSize.right);
-//         int32_t vt = (std::max)(r.top + 1, g_ScreenSize.top);
-//         int32_t vb = (std::min)(r.bottom - 1, g_ScreenSize.bottom);
-//         if (r.Height() > 0 && hr > hl) {
-//             this->saved_rect_frame[0]->DrawSubRect(hl, r.top, 0, 0, hr - hl, 1);
-//             this->saved_rect_frame[1]->DrawSubRect(hl, r.bottom - 1, 0, 0, hr - hl, 1);
-//         }
-
-//         if (vb > vt) {
-//             this->saved_rect_frame[2]->DrawSubRect(r.left, vt, 0, 0, 1, vb - vt);
-//             this->saved_rect_frame[3]->DrawSubRect(r.right - 1, vt, 0, 0, 1, vb - vt);
-//         }
-//     }
-
-//     UnlockPrimarySurface();
-
-//     if (r.Width() > 0 && r.Height() > 0) {
-//         QueueOrPresentMouseRect(CRect(r.left, r.top, r.right, r.top + 1));
-//         if (r.Height() > 1) {
-//             QueueOrPresentMouseRect(CRect(r.left, r.bottom - 1, r.right, r.bottom));
-//         }
-//         if (r.Height() > 2) {
-//             QueueOrPresentMouseRect(CRect(r.left, r.top + 1, r.left + 1, r.bottom - 1));
-//             if (r.Width() > 1) {
-//                 QueueOrPresentMouseRect(CRect(r.right - 1, r.top + 1, r.right, r.bottom - 1));
-//             }
-//         }
-//     }
-// }
+void CMousePointer::ShowMouse() {
+    if (g_IsServer) {
+        return;
+    }
+    if (!this->cursor_visible) {
+        {
+            std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+            this->cursor_visible = true;
+        }
+        MarkFrameDirty();
+    }
+}
 
 // 4271e6 (client: 429114)
 void CMousePointer::Update() {
@@ -515,13 +174,21 @@ void CMousePointer::Update() {
         POINT pt;
         GetLogicalCursorPos(&pt);
 
-        if ((pt.x != this->x  || pt.y != this->y) && this->cursor_sprite ) {
-            this->Repaint(pt);
+        if (this->pos != pt && this->cursor_sprite ) {
+            {
+                std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+                this->mouse_hint_time = 0;
+                this->mouse_hint_ts = timeGetTime();
+                this->hint_state = 0;
+                this->pos = pt;
+                this->select_frame_rect.SetRect(this->select_frame_rect.left, this->select_frame_rect.top, this->pos.x, this->pos.y);
+            }
+            MarkFrameDirty();
         }
     }
 
     if (this->user_msg_delay < ts - this->user_msg_ts && g_LButtonDown != 0) {
-        wnd->PostMessage(MAIN_MSG_MOUSE, 1, (this->x & 0xFFFF) | (this->y << 16));
+        wnd->PostMessage(MAIN_MSG_MOUSE, 1, (this->pos.x & 0xFFFF) | (this->pos.y << 16));
 
         this->user_msg_ts = ts;
         this->user_msg_delay = 66;
@@ -537,10 +204,10 @@ void CMousePointer::Update() {
         this->select_frame_state == 0 &&
         this->hint_enable != 0 &&
         wnd && wnd->vis_root && wnd->has_focus != 0) {
-        CVisualObject* vobj = wnd->vis_root->GetChildAt(CPoint(this->x, this->y));
+        CVisualObject* vobj = wnd->vis_root->GetChildAt(this->pos);
         if (vobj) {
             CString new_hint = vobj->GetHint();
-            if (new_hint != "") {
+            if (new_hint != "" && new_hint.Compare(this->hint_text) != 0) {
                 {
                     std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
                     this->hint_text = new_hint;
@@ -571,7 +238,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
 
     bool anim_changed = false;
-    if (this->paint_call_count > 0 && this->cursor_sprite != nullptr && this->frame_count > 1) {
+    if (this->cursor_visible && this->cursor_sprite != nullptr && this->frame_count > 1) {
         uint32_t ts = timeGetTime();
         if (this->frame_delay < ts - this->frame_ts) {
             this->frame_ts = ts;
@@ -584,12 +251,10 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     }
 
     out.cursor_sprite = this->cursor_sprite;
-    out.x = this->x;
-    out.y = this->y;
-    out.x_offset = this->x_offset;
-    out.y_offset = this->y_offset;
+    out.pos = this->pos;
+    out.offset = this->offset;
     out.frame = this->frame;
-    out.cursor_visible = (this->paint_call_count > 0 && this->cursor_sprite != nullptr);
+    out.cursor_visible = (this->cursor_visible && this->cursor_sprite != nullptr);
     out.hint_state = (this->hint_state != 0);
     out.hint_rect = this->hint_rect;
     if (out.hint_state) {
@@ -652,17 +317,14 @@ void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap) {
     }
 
     if (snap.cursor_visible && snap.cursor_sprite != nullptr) {
-        int32_t cx = snap.x - snap.x_offset;
-        int32_t cy = snap.y - snap.y_offset;
-        snap.cursor_sprite->Draw(cx, cy, snap.frame, 0, 0);
+        CPoint draw_pos = snap.pos - snap.offset;
+        snap.cursor_sprite->Draw(draw_pos.x, draw_pos.y, snap.frame, 0, 0);
     }
 }
 
 // 42819d (client: 42a0cb)
 void CMousePointer::UpdateHint() {
-    // ScopedMousePresentBatch present_batch;
-
-    this->hint_rect.SetRect(this->x, this->y - 5 - this->hint_lines * 14, this->x + 11 + this->hint_max_width, this->y);
+    this->hint_rect.SetRect(this->pos.x, this->pos.y - 5 - this->hint_lines * 14, this->pos.x + 11 + this->hint_max_width, this->pos.y);
 
     if (this->hint_rect.right > g_ScreenSize.right) {
         this->hint_rect.OffsetRect(g_ScreenSize.right - this->hint_rect.right, 0);
@@ -672,14 +334,6 @@ void CMousePointer::UpdateHint() {
         this->hint_rect.OffsetRect(0, g_ScreenSize.top - this->hint_rect.top);
     }
 
-    // this->Unpaint();
-    // LockPrimarySurface();
-    // CopyScreenRectToBmp64(this->hint_rect.left, this->hint_rect.top, this->hint_rect.Width(), this->hint_rect.Height(), this->hint_image->GetWidth(0), this->hint_image->GetHeight(0), (uint8_t*)this->hint_image->GetData());
-    // this->PaintHint();
-    // UnlockPrimarySurface();
-    // QueueOrPresentMouseRect(CRect(this->hint_rect.left, this->hint_rect.top, this->hint_rect.right + 1, this->hint_rect.bottom + 1));
-
-    // this->Paint();
 }
 
 
@@ -694,9 +348,9 @@ CRect& CMousePointer::GetSelectFrame() { return this->select_frame_rect; }
 // 41ed00 (client: 420880)
 int32_t CMousePointer::GetSelectState() { return this->select_frame_state; }
 // 41ecc0 (client: 420840)
-int32_t CMousePointer::GetX() { return this->x; }
+int32_t CMousePointer::GetX() { return this->pos.x; }
 // 41ece0 (client: 420860)
-int32_t CMousePointer::GetY() { return this->y; }
+int32_t CMousePointer::GetY() { return this->pos.y; }
 
 
 // 47cf99 (client: 480e53)
@@ -784,7 +438,7 @@ int __cdecl ApplyCursor(CCursor* cur) {
     if (g_mousept.GetCursorSprite() == cur->GetSprite()) {
         return 0;
     }
-    
+
     cur->Use();
     return 1;
 }

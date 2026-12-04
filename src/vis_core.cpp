@@ -2941,13 +2941,12 @@ int32_t VisComboBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         return 1;
     } else if (msg == WM_LBUTTONDOWN) {
         CRect rt = this->ClientRectToScreen(this->rect);
-        CPoint cpt(g_mousept.x, g_mousept.y);
-        if (rt.PtInRect(cpt)) {
+        if (rt.PtInRect(g_mousept.pos)) {
             this->parent->FocusTo(this, true);
             return CVisualObject::MsgProc(WM_LBUTTONDOWN, wparam, lparam);
         } else {
             this->HideList();
-            this->parent->OnLButtonDown(1, cpt);
+            this->parent->OnLButtonDown(1, g_mousept.pos);
             return 1;
         }
     } else if (msg == VIS_MSG_LIST_SELECT) {

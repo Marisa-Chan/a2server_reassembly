@@ -3926,7 +3926,7 @@ void VisPlayingArea::SendGroupMove(uint16_t x, uint16_t y) {
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->x = x;
-    int32_t tile_y = this->ScreenToTileRow(g_mousept.x, g_mousept.y) + this->view_y;
+    int32_t tile_y = this->ScreenToTileRow(g_mousept.pos.x, g_mousept.pos.y) + this->view_y;
     pkt->y = tile_y;
     pkt->y_high = tile_y >> 8;
     pkt->count = 0;
@@ -4792,7 +4792,7 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         return avail;
     }
 
-    CRect mouse_rect(g_mousept.x - 1, g_mousept.y - 1, g_mousept.x + 1, g_mousept.y + 1);
+    CRect mouse_rect(g_mousept.pos.x - 1, g_mousept.pos.y - 1, g_mousept.pos.x + 1, g_mousept.pos.y + 1);
     for (int32_t i = this->hit_count - 1; i >= 0; i--) {
         CRect unit_rect = this->hit_rects[i];
         unit_rect.NormalizeRect();
@@ -4873,8 +4873,8 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         }
     }
 
-    int32_t tile_x = g_mousept.x >> 5;
-    int32_t tile_y = this->ScreenToTileRow(g_mousept.x, g_mousept.y);
+    int32_t tile_x = g_mousept.pos.x >> 5;
+    int32_t tile_y = this->ScreenToTileRow(g_mousept.pos.x, g_mousept.pos.y);
     uint16_t* land = this->scenario->GetLandscape();
     int32_t cell = tile_x + this->view_x + (tile_y + this->view_y) * this->map_width;
     uint16_t land_flags = (land[cell] & LandscapeTile::FOW_MASK) | (land[cell + 1] & LandscapeTile::FOW_MASK) |

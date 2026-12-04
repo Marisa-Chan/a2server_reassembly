@@ -463,7 +463,7 @@ bool MouseOverMagic() {
         return false;
     }
 
-    CPoint cursor{g_mousept.x, g_mousept.y};
+    CPoint cursor = g_mousept.pos;
     return window_object->vis_spellbook->HitTestSpellCell(&cursor) >= 0;
 }
 
@@ -481,11 +481,11 @@ bool MouseOverItem() {
     }
 
     VisBagInventory* inv = window_object->vis_invtype1;
-    if (PtInRect(&inv->rect, POINT{g_mousept.x, g_mousept.y}) == 0) {
+    if (PtInRect(&inv->rect, g_mousept.pos) == 0) {
         return false;
     }
 
-    return inv->GetSlotAt(g_mousept.x, -g_mousept.y) >= 0;
+    return inv->GetSlotAt({g_mousept.pos.y, -g_mousept.pos.y}) >= 0;
 }
 
 void RememberPanel(void* panel) {
