@@ -277,3 +277,39 @@ foreach(TARGET rea2s rea2c rea2sp rea2st rea2cp rea2ct)
     $<$<CONFIG:Debug>:/OPT:NOICF>
   )
 endforeach()
+
+set(A2_EDITOR_SOURCES
+  editor/editor_app.cpp
+  editor/res/rom2me.rc
+)
+
+add_executable(rea2me ${A2_EDITOR_SOURCES})
+set_property(TARGET rea2me PROPERTY
+  MSVC_RUNTIME_LIBRARY "MultiThreaded"
+)
+target_compile_definitions(rea2me PRIVATE ${A2_COMPILE_DEFS})
+target_include_directories(rea2me PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/editor"
+  "${CMAKE_CURRENT_SOURCE_DIR}/editor/res"
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+target_link_libraries(rea2me PRIVATE
+  kernel32.lib
+  user32.lib
+  gdi32.lib
+  comdlg32.lib
+  winspool.lib
+  advapi32.lib
+  shell32.lib
+  comctl32.lib
+  ddraw.lib
+  dxguid.lib
+)
+target_link_options(rea2me PRIVATE ${A2_LINK_OPTS})
+target_compile_options(rea2me PRIVATE
+  $<$<COMPILE_LANGUAGE:CXX>:/MP>
+)
+target_link_options(rea2me PRIVATE
+  $<$<CONFIG:Debug>:/OPT:NOREF>
+  $<$<CONFIG:Debug>:/OPT:NOICF>
+)

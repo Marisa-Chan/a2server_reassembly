@@ -1,0 +1,1320 @@
+// Auto-extracted from ROM2_MapEditor_orig.exe (.rsrc) - 1:1 faithful resources
+#include "resource.h"
+#include <afxres.h>
+#pragma code_page(1252)
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+// Icons
+IDR_MAINFRAME ICON DISCARDABLE "idr_mainframe.ico"
+IDR_ALLODSTYPE ICON DISCARDABLE "idr_allodstype.ico"
+
+// Bitmaps
+IDB_BITMAP_108 BITMAP MOVEABLE PURE "bmp_108.bmp"
+IDR_MAINFRAME BITMAP MOVEABLE PURE "toolbar_128.bmp"
+IDR_TOOLS_BAR BITMAP MOVEABLE PURE "toolbar_132.bmp"
+IDR_TILES_BAR BITMAP MOVEABLE PURE "toolbar_147.bmp"
+
+// Cursors
+IDC_CUR_136 CURSOR DISCARDABLE "cur_136.cur"
+IDC_CUR_173 CURSOR DISCARDABLE "cur_173.cur"
+IDC_CUR_183 CURSOR DISCARDABLE "cur_183.cur"
+IDC_CUR_184 CURSOR DISCARDABLE "cur_184.cur"
+IDC_CUR_185 CURSOR DISCARDABLE "cur_185.cur"
+IDC_CUR_220 CURSOR DISCARDABLE "cur_220.cur"
+IDC_CUR_221 CURSOR DISCARDABLE "cur_221.cur"
+IDC_CUR_222 CURSOR DISCARDABLE "cur_222.cur"
+IDC_CUR_223 CURSOR DISCARDABLE "cur_223.cur"
+IDC_CUR_224 CURSOR DISCARDABLE "cur_224.cur"
+IDC_CUR_225 CURSOR DISCARDABLE "cur_225.cur"
+IDC_CUR_293 CURSOR DISCARDABLE "cur_293.cur"
+IDC_CUR_294 CURSOR DISCARDABLE "cur_294.cur"
+
+// Toolbars
+IDR_MAINFRAME TOOLBAR DISCARDABLE 16, 15
+BEGIN
+    BUTTON      ID_FILE_NEW
+    BUTTON      ID_FILE_OPEN
+    BUTTON      ID_FILE_SAVE
+    SEPARATOR
+    BUTTON      ID_CMD_32853
+    BUTTON      ID_CMD_32818
+    BUTTON      ID_EDIT_CUT
+    BUTTON      ID_EDIT_COPY
+    BUTTON      ID_EDIT_PASTE
+    SEPARATOR
+    BUTTON      ID_APP_ABOUT
+    BUTTON      ID_CONTEXT_HELP
+END
+
+IDR_TOOLS_BAR TOOLBAR DISCARDABLE 16, 16
+BEGIN
+    BUTTON      ID_CMD_32777
+    BUTTON      ID_CMD_32775
+    BUTTON      ID_CMD_32805
+    BUTTON      ID_CMD_32776
+    BUTTON      ID_CMD_32808
+    BUTTON      ID_CMD_32835
+    BUTTON      ID_CMD_32841
+    BUTTON      ID_CMD_32842
+    BUTTON      ID_CMD_32850
+    BUTTON      ID_CMD_32851
+    BUTTON      ID_CMD_32871
+    SEPARATOR
+    BUTTON      ID_CMD_32797
+    BUTTON      ID_CMD_32802
+    SEPARATOR
+    BUTTON      ID_CMD_32784
+END
+
+IDR_TILES_BAR TOOLBAR DISCARDABLE 32, 32
+BEGIN
+    BUTTON      ID_CMD_32787
+    BUTTON      ID_CMD_32788
+    BUTTON      ID_CMD_32794
+    BUTTON      ID_CMD_32789
+    BUTTON      ID_CMD_32791
+    BUTTON      ID_CMD_32793
+    BUTTON      ID_CMD_32792
+    BUTTON      ID_CMD_32798
+    BUTTON      ID_CMD_32800
+    BUTTON      ID_CMD_32852
+END
+
+// Menus
+IDR_MAINFRAME MENU PRELOAD DISCARDABLE
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New\tCtrl+N", ID_FILE_NEW
+        MENUITEM "&Open...\tCtrl+O", ID_FILE_OPEN
+        MENUITEM SEPARATOR
+        MENUITEM "Recent File", ID_FILE_MRU_FILE1, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", ID_APP_EXIT
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Toolbar", ID_VIEW_TOOLBAR
+        MENUITEM "&Status Bar", ID_VIEW_STATUS_BAR
+        MENUITEM "Show Time", ID_CMD_32865
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Help Topics", ID_HELP_FINDER
+        MENUITEM "Keyboard &Sortcuts", ID_CMD_32810
+        MENUITEM SEPARATOR
+        MENUITEM "&About Map Editor...", ID_APP_ABOUT
+    END
+END
+
+IDR_ALLODSTYPE MENU PRELOAD DISCARDABLE
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New\tCtrl+N", ID_FILE_NEW
+        MENUITEM "&Open...\tCtrl+O", ID_FILE_OPEN
+        MENUITEM "&Close\tCtrl+F4", ID_FILE_CLOSE
+        MENUITEM "&Save\tCtrl+S", ID_FILE_SAVE
+        MENUITEM "Save &As...\tCtrl+A", ID_FILE_SAVE_AS
+        MENUITEM SEPARATOR
+        MENUITEM "Recent File", ID_FILE_MRU_FILE1, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", ID_APP_EXIT
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z", ID_EDIT_UNDO
+        MENUITEM SEPARATOR
+        MENUITEM "&Select\tCtrl+B", ID_CMD_32814
+        MENUITEM "Cu&t\tCtrl+X", ID_EDIT_CUT
+        MENUITEM "&Copy\tCtrl+C", ID_EDIT_COPY
+        MENUITEM "&Paste\tCtrl+V", ID_EDIT_PASTE
+        MENUITEM SEPARATOR
+        MENUITEM "Copy Tiles", ID_CMD_32859, CHECKED
+        MENUITEM "Copy Altitudes", ID_CMD_32860, CHECKED
+        MENUITEM "Copy Objects", ID_CMD_32861, CHECKED
+        MENUITEM "Add Objects to Old", ID_CMD_32862, CHECKED
+    END
+    POPUP "&Instruments"
+    BEGIN
+        MENUITEM "&Draw\tSpace", ID_CMD_32778
+        MENUITEM "&Change tile\tShift+R", ID_CMD_32779
+        MENUITEM "Alt&itude\tShift+A", ID_CMD_32780
+        MENUITEM "&Special tiles\tShift+T", ID_CMD_32804
+        MENUITEM "&Objects\tShift+O", ID_CMD_32807, INACTIVE
+        MENUITEM "Str&uctures\tShift+S", ID_CMD_32836
+        MENUITEM "&Bridges\tShift+B", ID_CMD_32874
+        MENUITEM "&Units\tShift+U", ID_CMD_32846
+        MENUITEM "&Items\tShift+I", ID_CMD_32872
+        MENUITEM "Logic\tShift+G", ID_CMD_32873
+        MENUITEM SEPARATOR
+        MENUITEM "&Locate Unit/Structure\tShift+L", ID_CMD_32866
+        MENUITEM SEPARATOR
+        MENUITEM "Define &Music\tShift+M", ID_CMD_32869
+        MENUITEM "Define Default m&usic\tCtrl+M", ID_CMD_32870
+        MENUITEM SEPARATOR
+        MENUITEM "Randomize &Entire Map\tCtrl+E", ID_CMD_32811
+        MENUITEM "&Randomize Altitude\tCtrl+Shift+R", ID_CMD_32849
+    END
+    MENUITEM "&Players", ID_CMD_32834
+    POPUP "&Settings"
+    BEGIN
+        MENUITEM "&Grid\tCtrl+G", ID_CMD_32795, CHECKED
+        MENUITEM "&Randomize Tiles\tCtrl+R", ID_CMD_32803, CHECKED
+        MENUITEM "&Light\tCtrl+L", ID_CMD_32781
+        MENUITEM "&Altitude smoothing\tCtrl+Shift+A", ID_CMD_32823, CHECKED
+        MENUITEM "Structure l&eveling\tCtrl+Shift+L", ID_CMD_32839
+        MENUITEM "Show Time of the day\tCtrl+Shift+T", ID_CMD_32865
+        MENUITEM "Show Group/Unit ID\tCtrl+Shift+I", ID_CMD_32864, CHECKED
+        MENUITEM "Show view ranges\tCtrl+Shift+V", ID_CMD_32867
+        MENUITEM SEPARATOR
+        MENUITEM "Entire Map &UP\tPageUp", ID_CMD_32821
+        MENUITEM "Entire Map &DOWN\tPageDown", ID_CMD_32822
+        MENUITEM SEPARATOR
+        MENUITEM "Global des&cription and settings\tCtrl+Shift+G", ID_CMD_32855
+        MENUITEM SEPARATOR
+        MENUITEM "&Toolbar", ID_VIEW_TOOLBAR
+        MENUITEM "&Status Bar", ID_VIEW_STATUS_BAR
+    END
+    POPUP "&Window"
+    BEGIN
+        MENUITEM "&New Window", ID_WINDOW_NEW
+        MENUITEM "&Cascade", ID_WINDOW_CASCADE
+        MENUITEM "&Tile", ID_WINDOW_TILE_HORZ
+        MENUITEM "&Arrange Icons", ID_WINDOW_ARRANGE
+        MENUITEM SEPARATOR
+        MENUITEM "&MiniMap on/off\tCtrl+Shift+M", ID_CMD_32812, CHECKED
+        MENUITEM "1:2\tCtrl+1", ID_CMD_32832
+        MENUITEM "1:1\tCtrl+2", ID_CMD_32829, CHECKED
+        MENUITEM "2:1\tCtrl+3", ID_CMD_32831
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Help Topics", ID_HELP_FINDER
+        MENUITEM "Keyboard &Sortcuts", ID_CMD_32810
+        MENUITEM SEPARATOR
+        MENUITEM "&About Map Editor...", ID_APP_ABOUT
+    END
+END
+
+// Accelerators
+IDR_MAINFRAME ACCELERATORS PRELOAD MOVEABLE PURE
+BEGIN
+    "0"         , ID_CMD_32852            , VIRTKEY, SHIFT, NOINVERT
+    "1"         , ID_CMD_32832            , VIRTKEY, CONTROL, NOINVERT
+    "1"         , ID_CMD_32787            , VIRTKEY, SHIFT, NOINVERT
+    "2"         , ID_CMD_32829            , VIRTKEY, CONTROL, NOINVERT
+    "2"         , ID_CMD_32788            , VIRTKEY, SHIFT, NOINVERT
+    "3"         , ID_CMD_32831            , VIRTKEY, CONTROL, NOINVERT
+    "3"         , ID_CMD_32794            , VIRTKEY, SHIFT, NOINVERT
+    "4"         , ID_CMD_32789            , VIRTKEY, SHIFT, NOINVERT
+    "5"         , ID_CMD_32791            , VIRTKEY, SHIFT, NOINVERT
+    "6"         , ID_CMD_32793            , VIRTKEY, SHIFT, NOINVERT
+    "7"         , ID_CMD_32792            , VIRTKEY, SHIFT, NOINVERT
+    "8"         , ID_CMD_32798            , VIRTKEY, SHIFT, NOINVERT
+    "9"         , ID_CMD_32800            , VIRTKEY, SHIFT, NOINVERT
+    "A"         , ID_FILE_SAVE_AS         , VIRTKEY, CONTROL, NOINVERT
+    "A"         , ID_CMD_32780            , VIRTKEY, SHIFT, NOINVERT
+    "A"         , ID_CMD_32823            , VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "B"         , ID_CMD_32814            , VIRTKEY, CONTROL, NOINVERT
+    "B"         , ID_CMD_32874            , VIRTKEY, SHIFT, NOINVERT
+    "C"         , ID_EDIT_COPY            , VIRTKEY, CONTROL, NOINVERT
+    "E"         , ID_CMD_32811            , VIRTKEY, CONTROL, NOINVERT
+    "G"         , ID_CMD_32795            , VIRTKEY, CONTROL, NOINVERT
+    "G"         , ID_CMD_32851            , VIRTKEY, SHIFT, NOINVERT
+    "I"         , ID_CMD_32850            , VIRTKEY, SHIFT, NOINVERT
+    "I"         , ID_CMD_32864            , VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "L"         , ID_CMD_32781            , VIRTKEY, CONTROL, NOINVERT
+    "L"         , ID_CMD_32866            , VIRTKEY, SHIFT, NOINVERT
+    "L"         , ID_CMD_32839            , VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "M"         , ID_CMD_32870            , VIRTKEY, CONTROL, NOINVERT
+    "M"         , ID_CMD_32869            , VIRTKEY, SHIFT, NOINVERT
+    "M"         , ID_CMD_32812            , VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "N"         , ID_FILE_NEW             , VIRTKEY, CONTROL, NOINVERT
+    "O"         , ID_FILE_OPEN            , VIRTKEY, CONTROL, NOINVERT
+    "O"         , ID_CMD_32808            , VIRTKEY, SHIFT, NOINVERT
+    "P"         , ID_CMD_32834            , VIRTKEY, SHIFT, NOINVERT
+    "R"         , ID_CMD_32803            , VIRTKEY, CONTROL, NOINVERT
+    "R"         , ID_CMD_32779            , VIRTKEY, SHIFT, NOINVERT
+    "R"         , ID_CMD_32849            , VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "S"         , ID_FILE_SAVE            , VIRTKEY, CONTROL, NOINVERT
+    "S"         , ID_CMD_32836            , VIRTKEY, SHIFT, NOINVERT
+    "T"         , ID_CMD_32804            , VIRTKEY, SHIFT, NOINVERT
+    "U"         , ID_CMD_32846            , VIRTKEY, SHIFT, NOINVERT
+    "V"         , ID_EDIT_PASTE           , VIRTKEY, CONTROL, NOINVERT
+    "V"         , ID_CMD_32867            , VIRTKEY, SHIFT, CONTROL, NOINVERT
+    VK_BACK     , ID_EDIT_UNDO            , VIRTKEY, ALT, NOINVERT
+    VK_DELETE   , ID_CMD_32875            , VIRTKEY, NOINVERT
+    VK_DELETE   , ID_EDIT_CUT             , VIRTKEY, SHIFT, NOINVERT
+    VK_F1       , ID_CONTEXT_HELP         , VIRTKEY, SHIFT, NOINVERT
+    VK_F6       , ID_NEXT_PANE            , VIRTKEY, NOINVERT
+    VK_F6       , ID_PREV_PANE            , VIRTKEY, SHIFT, NOINVERT
+    VK_INSERT   , ID_EDIT_COPY            , VIRTKEY, CONTROL, NOINVERT
+    VK_INSERT   , ID_EDIT_PASTE           , VIRTKEY, SHIFT, NOINVERT
+    VK_NEXT     , ID_CMD_32820            , VIRTKEY, NOINVERT
+    VK_PRIOR    , ID_CMD_32819            , VIRTKEY, NOINVERT
+    VK_SPACE    , ID_CMD_32778            , VIRTKEY, NOINVERT
+    "X"         , ID_EDIT_CUT             , VIRTKEY, CONTROL, NOINVERT
+    "Z"         , ID_EDIT_UNDO            , VIRTKEY, CONTROL, NOINVERT
+END
+
+// Dialogs
+IDD_ABOUTBOX DIALOG DISCARDABLE 0, 0, 194, 44
+STYLE 0x80C800C0
+CAPTION "About Map Editor"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL 128, -1, "Static", 0x50000003, 7, 7, 20, 20
+    CONTROL "Map Editor Version 1.76c+", -1, "Static", 0x50020080, 30, 5, 125, 8
+    CONTROL "Copyright \xa9 1997-99 Nival Interactive", -1, "Static", 0x50020000, 30, 20, 125, 8
+    CONTROL "OK", 1, "Button", 0x50030001, 160, 0, 32, 18
+    CONTROL "Copyright \xa9 1998-99 Monolith Productions", -1, "Static", 0x50020000, 30, 30, 125, 8
+END
+
+IDD_NEW_MAP DIALOGEX DISCARDABLE 0, 0, 214, 80
+STYLE 0x80C800C0
+CAPTION "Create NEW Map"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 150, 5, 60, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 150, 25, 60, 14
+    CONTROL "Map Size", 4294967295, "Static", 0x50020000, 5, 10, 29, 8
+    CONTROL "Default altitude", 4294967295, "Static", 0x50020000, 5, 55, 45, 8
+    CONTROL "Slider1", 1016, "msctls_trackbar32", 0x50010001, 50, 50, 95, 15
+    CONTROL "Low", 4294967295, "Static", 0x50020000, 50, 65, 12, 8
+    CONTROL "High", 4294967295, "Static", 0x50020000, 130, 65, 14, 8
+    CONTROL "Default Land", 4294967295, "Static", 0x50020000, 5, 35, 46, 8
+    CONTROL "", 1022, "ComboBox", 0x50210103, 55, 35, 85, 96
+    CONTROL "Randomize &alts", 1072, "Button", 0x50010123, 150, 65, 60, 10
+    CONTROL "Randomize &tiles", 1073, "Button", 0x50010123, 150, 50, 60, 10
+    CONTROL "Slider1", 1313, "msctls_trackbar32", 0x50010001, 35, 5, 110, 15
+    CONTROL "32", 4294967295, "Static", 0x50020000, 40, 20, 8, 8
+    CONTROL "64", 4294967295, "Static", 0x50020002, 60, 20, 10, 8
+    CONTROL "128", 4294967295, "Static", 0x50020000, 85, 20, 12, 8
+    CONTROL "192", 4294967295, "Static", 0x50020000, 110, 20, 12, 8
+    CONTROL "240", 4294967295, "Static", 0x50020000, 130, 20, 12, 8
+END
+
+IDD_LIGHT_SETTINGS DIALOGEX DISCARDABLE 0, 0, 169, 105
+STYLE 0x80C800C0
+CAPTION "Light settings"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 90, 5, 75, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 90, 25, 75, 14
+    CONTROL "Slider1", 1008, "msctls_trackbar32", 0x50010001, 5, 16, 78, 15, 0x00000020
+    CONTROL "Brightness", 4294967295, "Static", 0x50020001, 5, 5, 78, 8
+    CONTROL "Contrast", 4294967295, "Static", 0x50020001, 5, 40, 78, 8
+    CONTROL "Slider2", 1009, "msctls_trackbar32", 0x50010001, 5, 49, 78, 15, 0x00000020
+    CONTROL "Solar Angle", 4294967295, "Static", 0x50020001, 90, 40, 73, 8
+    CONTROL "Slider2", 1010, "msctls_trackbar32", 0x50010001, 90, 49, 73, 15, 0x00000020
+    CONTROL "Min", 4294967295, "Static", 0x50020000, 5, 31, 12, 8
+    CONTROL "Max", 4294967295, "Static", 0x50020000, 69, 31, 14, 8
+    CONTROL "Min", 4294967295, "Static", 0x50020000, 5, 64, 12, 9
+    CONTROL "Max", 4294967295, "Static", 0x50020000, 69, 64, 14, 9
+    CONTROL "-45", 4294967295, "Static", 0x50020000, 90, 64, 10, 8
+    CONTROL "+45", 4294967295, "Static", 0x50020002, 151, 64, 12, 9
+    CONTROL "0", 4294967295, "Static", 0x50020001, 102, 64, 50, 9, 0x00000020
+    CONTROL "Starting Time", 4294967295, "Static", 0x50020001, 5, 75, 163, 8
+    CONTROL "Slider1", 1082, "msctls_trackbar32", 0x50010001, 5, 84, 163, 10
+    CONTROL "0", 4294967295, "Static", 0x50020001, 6, 95, 8, 8
+    CONTROL "24", 4294967295, "Static", 0x50020000, 160, 95, 8, 8
+    CONTROL "12", 4294967295, "Static", 0x50020000, 83, 95, 8, 8
+    CONTROL "6", 4294967295, "Static", 0x50020001, 44, 95, 8, 8
+    CONTROL "18", 4294967295, "Static", 0x50020001, 121, 95, 8, 8
+    CONTROL "3", 4294967295, "Static", 0x50020001, 25, 95, 8, 8
+    CONTROL "9", 4294967295, "Static", 0x50020001, 63, 95, 8, 8
+    CONTROL "15", 4294967295, "Static", 0x50020000, 102, 95, 8, 8
+    CONTROL "21", 4294967295, "Static", 0x50020001, 141, 95, 8, 8
+END
+
+IDD_BAR_185 DIALOGEX DISCARDABLE 0, 0, 86, 307
+STYLE 0x40800140
+EXSTYLE 0x00000084
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "", 1243, "Static", 0x50800A0E, 0, 5, 85, 80
+    CONTROL "", 1244, "ListBox", 0x50A10103, 0, 85, 85, 220
+END
+
+IDD_MODIFY_PLAYER DIALOG DISCARDABLE 0, 0, 209, 140
+STYLE 0x80C800C0
+CAPTION "Modify Player"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 155, 5, 50, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 155, 25, 50, 14
+    CONTROL "Human", 1028, "Button", 0x58014009, 120, 100, 38, 10
+    CONTROL "Computer", 1029, "Button", 0x58004009, 160, 100, 40, 10
+    CONTROL "Money", -1, "Static", 0x50020000, 120, 58, 22, 8
+    CONTROL "Color", -1, "Static", 0x50020000, 120, 73, 17, 8
+    CONTROL "", 1031, "Edit", 0x50812080, 145, 55, 41, 12
+    CONTROL "Spin1", 1032, "msctls_updown32", 0x50000036, 185, 55, 8, 12
+    CONTROL "", 1034, "Edit", 0x50812000, 145, 70, 25, 12
+    CONTROL "Spin2", 1035, "msctls_updown32", 0x500000B6, 185, 70, 8, 12
+    CONTROL "", 1037, "ComboBox", 0x50210441, 5, 15, 105, 100
+    CONTROL "Current Player", -1, "Button", 0x50000007, 115, 45, 90, 90
+    CONTROL "&Add player", 1038, "Button", 0x50010000, 5, 120, 55, 15
+    CONTROL "&Delete player", 1039, "Button", 0x50010000, 65, 120, 45, 15
+    CONTROL "Diplomacy &relation", 1092, "Button", 0x50010000, 120, 115, 80, 15
+    CONTROL "Quest Kill Player", 1265, "Button", 0x50010103, 120, 85, 65, 10
+    CONTROL "Players List", -1, "Static", 0x50020000, 5, 5, 36, 8
+END
+
+IDD_BAR_226 DIALOGEX DISCARDABLE 0, 0, 100, 321
+STYLE 0x40800140
+EXSTYLE 0x00000084
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "HP", 4294967295, "Static", 0x50020000, 5, 122, 15, 8
+    CONTROL "", 1041, "Edit", 0x50812480, 20, 120, 40, 12
+    CONTROL "Spin1", 1042, "msctls_updown32", 0x500000B6, 45, 120, 9, 10
+    CONTROL "", 1040, "ComboBox", 0x50210003, 30, 105, 70, 71
+    CONTROL "Player", 4294967295, "Static", 0x50020200, 5, 106, 25, 10
+    CONTROL "ID", 4294967295, "Static", 0x50020000, 65, 122, 10, 8
+    CONTROL "", 1108, "Edit", 0x50812880, 75, 120, 25, 12
+    CONTROL "", 1241, "ListBox", 0x50A10101, 0, 145, 100, 175
+    CONTROL "", 1242, "Static", 0x50801A0E, 0, 5, 100, 100
+    CONTROL "&Special...", 1324, "Button", 0x50014000, 0, 135, 100, 10
+END
+
+IDD_BAR_227 DIALOGEX DISCARDABLE 0, 0, 120, 311
+STYLE 0x40800140
+EXSTYLE 0x00000084
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "", 1040, "ComboBox", 0x50210003, 25, 100, 95, 71
+    CONTROL "Unit ID:", 4294967295, "Static", 0x50020000, 80, 75, 35, 8
+    CONTROL "", 1107, "Edit", 0x50002800, 80, 85, 35, 12, 0x00000020
+    CONTROL "", 1105, "Edit", 0x50810080, 80, 35, 35, 12
+    CONTROL "Spin1", 1202, "msctls_updown32", 0x500000B6, 100, 35, 9, 12
+    CONTROL "", 1203, "Edit", 0x50002880, 80, 60, 35, 12
+    CONTROL "Group", 4294967295, "Button", 0x50000007, 75, 5, 45, 95
+    CONTROL "(Max used)", 4294967295, "Static", 0x50020000, 80, 50, 34, 8
+    CONTROL "Current", 4294967295, "Static", 0x50020000, 80, 25, 35, 8
+    CONTROL "", 1232, "Static", 0x50801A0E, 0, 20, 75, 80
+    CONTROL "&Human", 1229, "Button", 0x50020009, 5, 10, 35, 10
+    CONTROL "&Monster", 1230, "Button", 0x50000009, 40, 10, 35, 10
+    CONTROL "", 1231, "ListBox", 0x50A30101, 0, 160, 120, 150
+    CONTROL "", 1238, "Edit", 0x50810000, 25, 115, 30, 12
+    CONTROL "", 1239, "Edit", 0x50810000, 90, 115, 30, 12
+    CONTROL "HP", 4294967295, "Static", 0x50020000, 10, 117, 11, 8
+    CONTROL "MaxHP", 4294967295, "Static", 0x50020000, 62, 117, 23, 8
+    CONTROL "Quest Kill", 1252, "Button", 0x50010003, 5, 135, 44, 10
+    CONTROL "Logic", 4294967295, "Button", 0x50000007, 0, 125, 120, 35
+    CONTROL "Quest Intersept", 1253, "Button", 0x50010003, 55, 135, 60, 8
+    CONTROL "Quest Escort", 1254, "Button", 0x50010003, 55, 145, 55, 10
+    CONTROL "No XP for kill", 1255, "Button", 0x50010003, 5, 145, 50, 10
+    CONTROL "Player", 4294967295, "Static", 0x50020000, 1, 101, 24, 8
+    CONTROL "&Repop", 1240, "Button", 0x50010000, 80, 15, 35, 10
+END
+
+IDD_DIPLOMACY DIALOG DISCARDABLE 0, 0, 344, 175
+STYLE 0x80C800C0
+CAPTION "Diplomacy relations"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 290, 5, 50, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 290, 25, 50, 14
+    CONTROL "Relations between:", -1, "Static", 0x50020000, 5, 5, 58, 8
+    CONTROL "", 1093, "Edit", 0x50010880, 65, 5, 120, 10
+    CONTROL "Enemy", -1, "Static", 0x50020000, 70, 25, 22, 8
+    CONTROL "Neutral", -1, "Static", 0x50020000, 95, 25, 23, 8
+    CONTROL "Aliance", -1, "Static", 0x50020000, 120, 25, 24, 8
+    CONTROL "... And (Players 1-9)", -1, "Button", 0x50000007, 5, 15, 165, 155
+    CONTROL "", 1099, "Edit", 0x50010880, 10, 35, 65, 12
+    CONTROL "", 1103, "Edit", 0x50010880, 10, 50, 65, 12
+    CONTROL "", 1111, "Edit", 0x50010880, 10, 65, 65, 12
+    CONTROL "", 1115, "Edit", 0x50010880, 10, 80, 65, 12
+    CONTROL "", 1119, "Edit", 0x50010880, 10, 95, 65, 12
+    CONTROL "", 1123, "Edit", 0x50010880, 10, 110, 65, 12
+    CONTROL "", 1127, "Edit", 0x50010880, 10, 125, 65, 12
+    CONTROL "", 1131, "Edit", 0x50010880, 10, 140, 65, 12
+    CONTROL "Enemy", -1, "Static", 0x50020000, 240, 55, 22, 8
+    CONTROL "Neutral", -1, "Static", 0x50020000, 265, 55, 23, 8
+    CONTROL "Aliance", -1, "Static", 0x50020000, 290, 55, 24, 8
+    CONTROL "(Players 10-16)", -1, "Button", 0x50000007, 175, 45, 165, 125
+    CONTROL "", 1135, "Edit", 0x50010880, 10, 155, 65, 12
+    CONTROL "", 1139, "Edit", 0x50010880, 180, 65, 65, 12
+    CONTROL "", 1143, "Edit", 0x50010880, 180, 80, 65, 12
+    CONTROL "", 1147, "Edit", 0x50010880, 180, 95, 65, 12
+    CONTROL "", 1151, "Edit", 0x50010880, 180, 110, 65, 12
+    CONTROL "", 1155, "Edit", 0x50010880, 180, 125, 65, 12
+    CONTROL "", 1159, "Edit", 0x50010880, 180, 140, 65, 12
+    CONTROL "", 1163, "Edit", 0x50010880, 180, 155, 65, 12
+    CONTROL "", 1098, "Button", 0x50020009, 75, 50, 16, 8
+    CONTROL "", 1100, "Button", 0x50000009, 100, 50, 16, 8
+    CONTROL "", 1105, "Button", 0x50000009, 125, 50, 16, 8
+    CONTROL "", 1101, "Button", 0x50020009, 75, 35, 16, 8
+    CONTROL "", 1102, "Button", 0x50000009, 100, 35, 16, 8
+    CONTROL "", 1106, "Button", 0x50000009, 125, 35, 16, 8
+    CONTROL "", 1104, "Button", 0x50020009, 75, 65, 16, 8
+    CONTROL "", 1107, "Button", 0x50000009, 100, 65, 16, 8
+    CONTROL "", 1108, "Button", 0x50000009, 125, 65, 16, 8
+    CONTROL "", 1109, "Button", 0x50020009, 75, 80, 16, 8
+    CONTROL "", 1110, "Button", 0x50000009, 100, 80, 16, 8
+    CONTROL "", 1112, "Button", 0x50000009, 125, 80, 16, 8
+    CONTROL "", 1113, "Button", 0x50020009, 75, 95, 16, 8
+    CONTROL "", 1114, "Button", 0x50000009, 100, 95, 16, 8
+    CONTROL "", 1116, "Button", 0x50000009, 125, 95, 16, 8
+    CONTROL "", 1117, "Button", 0x50020009, 75, 110, 16, 8
+    CONTROL "", 1118, "Button", 0x50000009, 100, 110, 16, 8
+    CONTROL "", 1120, "Button", 0x50000009, 125, 110, 16, 8
+    CONTROL "", 1121, "Button", 0x50020009, 75, 125, 16, 8
+    CONTROL "", 1122, "Button", 0x50000009, 100, 125, 16, 8
+    CONTROL "", 1124, "Button", 0x50000009, 125, 125, 16, 8
+    CONTROL "", 1125, "Button", 0x50020009, 75, 140, 16, 8
+    CONTROL "", 1126, "Button", 0x50000009, 100, 140, 16, 8
+    CONTROL "", 1128, "Button", 0x50000009, 125, 140, 16, 8
+    CONTROL "", 1129, "Button", 0x50020009, 75, 155, 16, 8
+    CONTROL "", 1130, "Button", 0x50000009, 100, 155, 16, 8
+    CONTROL "", 1132, "Button", 0x50000009, 125, 155, 16, 8
+    CONTROL "", 1133, "Button", 0x50020009, 245, 65, 16, 8
+    CONTROL "", 1134, "Button", 0x50000009, 270, 65, 16, 8
+    CONTROL "", 1136, "Button", 0x50000009, 295, 65, 16, 8
+    CONTROL "", 1137, "Button", 0x50020009, 245, 80, 16, 8
+    CONTROL "", 1138, "Button", 0x50000009, 270, 80, 16, 8
+    CONTROL "", 1140, "Button", 0x50000009, 295, 80, 16, 8
+    CONTROL "", 1141, "Button", 0x50020009, 245, 95, 16, 8
+    CONTROL "", 1142, "Button", 0x50000009, 270, 95, 16, 8
+    CONTROL "", 1144, "Button", 0x50000009, 295, 95, 16, 8
+    CONTROL "", 1145, "Button", 0x50020009, 245, 110, 16, 8
+    CONTROL "", 1146, "Button", 0x50000009, 270, 110, 16, 8
+    CONTROL "", 1148, "Button", 0x50000009, 295, 110, 16, 8
+    CONTROL "", 1149, "Button", 0x50020009, 245, 125, 16, 8
+    CONTROL "", 1150, "Button", 0x50000009, 270, 125, 16, 8
+    CONTROL "", 1152, "Button", 0x50000009, 295, 125, 16, 8
+    CONTROL "", 1153, "Button", 0x50020009, 245, 140, 16, 8
+    CONTROL "", 1154, "Button", 0x50000009, 270, 140, 16, 8
+    CONTROL "", 1156, "Button", 0x50000009, 295, 140, 16, 8
+    CONTROL "", 1157, "Button", 0x50020009, 245, 155, 16, 8
+    CONTROL "", 1158, "Button", 0x50000009, 270, 155, 16, 8
+    CONTROL "", 1160, "Button", 0x50000009, 295, 155, 16, 8
+    CONTROL "Vision", -1, "Static", 0x50020000, 145, 25, 20, 8
+    CONTROL "", 1233, "Button", 0x50010003, 150, 35, 10, 8
+    CONTROL "", 1234, "Button", 0x50010003, 150, 50, 10, 8
+    CONTROL "", 1235, "Button", 0x50010003, 150, 65, 10, 8
+    CONTROL "", 1236, "Button", 0x50010003, 150, 80, 10, 8
+    CONTROL "", 1237, "Button", 0x50010003, 150, 95, 10, 8
+    CONTROL "", 1238, "Button", 0x50010003, 150, 110, 10, 8
+    CONTROL "", 1239, "Button", 0x50010003, 150, 125, 10, 8
+    CONTROL "", 1240, "Button", 0x50010003, 150, 140, 10, 8
+    CONTROL "", 1241, "Button", 0x50010003, 150, 155, 10, 8
+    CONTROL "", 1242, "Button", 0x50010003, 320, 65, 10, 8
+    CONTROL "", 1243, "Button", 0x50010003, 320, 80, 10, 8
+    CONTROL "", 1244, "Button", 0x50010003, 320, 95, 10, 8
+    CONTROL "", 1245, "Button", 0x50010003, 320, 110, 10, 8
+    CONTROL "", 1246, "Button", 0x50010003, 320, 125, 10, 8
+    CONTROL "", 1247, "Button", 0x50010003, 320, 140, 10, 8
+    CONTROL "", 1248, "Button", 0x50010003, 320, 155, 10, 8
+    CONTROL "Vision", -1, "Static", 0x50020000, 315, 55, 20, 8
+END
+
+IDD_INSTANCE_MANAGER DIALOG DISCARDABLE 0, 0, 379, 240
+STYLE 0x80C800C0
+CAPTION "Instance Manager"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&Done!", 1, "Button", 0x50010001, 325, 5, 50, 30
+    CONTROL "", 1115, "Edit", 0x50010880, 270, 71, 60, 12
+    CONTROL "", 1116, "Edit", 0x50010880, 270, 86, 60, 12
+    CONTROL "", 1117, "Edit", 0x50010880, 270, 101, 60, 12
+    CONTROL "", 1118, "Edit", 0x50010880, 270, 116, 60, 12
+    CONTROL "", 1119, "Edit", 0x50010880, 270, 131, 60, 12
+    CONTROL "", 1127, "Edit", 0x50810080, 330, 71, 40, 14
+    CONTROL "", 1128, "Edit", 0x50810080, 330, 86, 40, 14
+    CONTROL "", 1129, "Edit", 0x50810080, 330, 101, 40, 14
+    CONTROL "", 1130, "Edit", 0x50810080, 330, 116, 40, 14
+    CONTROL "", 1131, "Edit", 0x50810080, 330, 131, 40, 14
+    CONTROL "Execute once", 1138, "Button", 0x50010003, 270, 221, 57, 10
+    CONTROL "Parameters", -1, "Button", 0x50000007, 265, 60, 110, 176
+    CONTROL "", 1109, "ListBox", 0x50A11101, 5, 15, 110, 220
+    CONTROL "Instance types", -1, "Static", 0x50020000, 5, 5, 44, 8
+    CONTROL "", 1197, "ComboBox", 0x50210401, 120, 15, 140, 220
+    CONTROL "&Add new", 1180, "Button", 0x50010000, 265, 5, 55, 15
+    CONTROL "D&elete", 1181, "Button", 0x50010000, 265, 20, 55, 15
+    CONTROL "Defined Instances", -1, "Static", 0x50020000, 120, 5, 55, 8
+    CONTROL "&Validate Instances", 1220, "Button", 0x50010000, 265, 40, 110, 14
+    CONTROL "", 1120, "Edit", 0x50010880, 270, 146, 60, 12
+    CONTROL "", 1121, "Edit", 0x50010880, 270, 161, 60, 12
+    CONTROL "", 1122, "Edit", 0x50010880, 270, 176, 60, 12
+    CONTROL "", 1123, "Edit", 0x50010880, 270, 191, 60, 12
+    CONTROL "", 1124, "Edit", 0x50010880, 270, 206, 60, 12
+    CONTROL "", 1132, "Edit", 0x50810080, 330, 146, 40, 14
+    CONTROL "", 1133, "Edit", 0x50810080, 330, 161, 40, 14
+    CONTROL "", 1134, "Edit", 0x50810080, 330, 176, 40, 14
+    CONTROL "", 1135, "Edit", 0x50810080, 330, 191, 40, 14
+    CONTROL "", 1136, "Edit", 0x50810080, 330, 206, 40, 14
+END
+
+IDD_TRIGGER_MANAGER DIALOGEX DISCARDABLE 0, 0, 369, 240
+STYLE 0x80C800C0
+CAPTION "Trigger Manager"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "&Done", 1, "Button", 0x50010001, 315, 5, 50, 24
+    CONTROL "Trigger Name", 4294967295, "Static", 0x50020000, 5, 5, 199, 8
+    CONTROL "", 1142, "ComboBox", 0x50210003, 25, 115, 120, 51
+    CONTROL "", 1144, "ComboBox", 0x50210003, 25, 130, 120, 47
+    CONTROL "If", 4294967295, "Static", 0x50020000, 10, 115, 8, 8
+    CONTROL "And", 4294967295, "Static", 0x50020000, 10, 150, 13, 8
+    CONTROL "", 1146, "ComboBox", 0x50210003, 25, 150, 120, 51
+    CONTROL "", 1149, "ComboBox", 0x50210003, 25, 165, 120, 47
+    CONTROL "", 1150, "ComboBox", 0x50210003, 25, 185, 120, 51
+    CONTROL "", 1152, "ComboBox", 0x50210003, 25, 200, 120, 47
+    CONTROL "And", 4294967295, "Static", 0x50020000, 10, 185, 13, 8
+    CONTROL "", 1147, "ComboBox", 0x50210041, 5, 15, 220, 90
+    CONTROL "Checks", 4294967295, "Button", 0x50000007, 5, 105, 220, 130, 0x00000020
+    CONTROL "&Add", 1188, "Button", 0x50010000, 230, 15, 25, 14
+    CONTROL "D&elete", 1189, "Button", 0x50010000, 255, 15, 30, 14
+    CONTROL "Instance", 4294967295, "Button", 0x50000007, 230, 30, 135, 205
+    CONTROL "", 1170, "Edit", 0x50810080, 250, 40, 100, 14
+    CONTROL "", 1171, "Edit", 0x50810080, 250, 55, 100, 14
+    CONTROL "", 1172, "Edit", 0x50810080, 250, 70, 100, 14
+    CONTROL "", 1173, "Edit", 0x50810080, 250, 85, 100, 14
+    CONTROL ">>", 1166, "Button", 0x50010000, 235, 40, 15, 14
+    CONTROL ">>", 1167, "Button", 0x50010000, 235, 55, 15, 14
+    CONTROL ">>", 1168, "Button", 0x50010000, 235, 70, 15, 14
+    CONTROL ">>", 1169, "Button", 0x50010000, 235, 85, 15, 14
+    CONTROL "X", 1174, "Button", 0x50010000, 350, 40, 13, 14
+    CONTROL "X", 1175, "Button", 0x50010000, 350, 55, 13, 14
+    CONTROL "X", 1176, "Button", 0x50010000, 350, 70, 13, 14
+    CONTROL "X", 1177, "Button", 0x50010000, 350, 85, 13, 14
+    CONTROL "", 1190, "ListBox", 0x50B10101, 235, 105, 125, 105
+    CONTROL "Manage &Instances", 1192, "Button", 0x50010000, 235, 215, 125, 14
+    CONTROL "Manage &Checks", 1195, "Button", 0x50010000, 25, 215, 120, 15
+    CONTROL "Run Once", 1138, "Button", 0x50010223, 160, 220, 59, 10
+    CONTROL "Check eq", 4294967295, "Button", 0x50000007, 150, 110, 70, 35
+    CONTROL "=", 1294, "Button", 0x50020009, 155, 120, 20, 10
+    CONTROL "!=", 1295, "Button", 0x50000009, 155, 130, 20, 10
+    CONTROL ">", 1296, "Button", 0x50000009, 175, 120, 20, 10
+    CONTROL "<", 1297, "Button", 0x50000009, 195, 120, 20, 10
+    CONTROL ">=", 1298, "Button", 0x50000009, 175, 130, 20, 10
+    CONTROL "<=", 1299, "Button", 0x50000009, 195, 130, 20, 10
+    CONTROL "Check eq", 4294967295, "Button", 0x50000007, 150, 145, 70, 35
+    CONTROL "=", 1148, "Button", 0x50020009, 155, 155, 20, 10
+    CONTROL "!=", 1301, "Button", 0x50000009, 155, 165, 20, 10
+    CONTROL ">", 1302, "Button", 0x50000009, 175, 155, 20, 10
+    CONTROL "<", 1303, "Button", 0x50000009, 195, 155, 20, 10
+    CONTROL ">=", 1304, "Button", 0x50000009, 175, 165, 20, 10
+    CONTROL "<=", 1305, "Button", 0x50000009, 195, 165, 20, 10
+    CONTROL "=", 1151, "Button", 0x50020009, 155, 190, 20, 10
+    CONTROL "!=", 1307, "Button", 0x50000009, 155, 200, 20, 10
+    CONTROL ">", 1308, "Button", 0x50000009, 175, 190, 20, 10
+    CONTROL "<", 1309, "Button", 0x50000009, 195, 190, 20, 10
+    CONTROL ">=", 1310, "Button", 0x50000009, 175, 200, 20, 10
+    CONTROL "<=", 1311, "Button", 0x50000009, 195, 200, 20, 10
+    CONTROL "", 1153, "Button", 0x50010003, 10, 125, 10, 8
+    CONTROL "", 1154, "Button", 0x50010003, 10, 160, 10, 8
+    CONTROL "", 1155, "Button", 0x50010003, 10, 195, 10, 8
+    CONTROL "Check eq", 4294967295, "Button", 0x50000007, 150, 180, 70, 35
+END
+
+IDD_GLOBAL_MAP_SETTINGS DIALOG DISCARDABLE 0, 0, 264, 79
+STYLE 0x80C800C0
+CAPTION "Global map settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 210, 5, 50, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 210, 25, 50, 14
+    CONTROL "Map Name", -1, "Static", 0x50020000, 5, 0, 35, 8
+    CONTROL "", 1111, "Edit", 0x50810080, 5, 10, 200, 12
+    CONTROL "Copyright", -1, "Static", 0x50020000, 5, 25, 30, 8
+    CONTROL "", 1112, "Edit", 0x50811000, 5, 35, 200, 12
+    CONTROL "Rec. Players", -1, "Static", 0x50020001, 5, 50, 50, 8
+    CONTROL "", 1113, "Edit", 0x50812080, 5, 60, 50, 12
+    CONTROL "Min. Level", -1, "Static", 0x50020001, 155, 50, 49, 8
+    CONTROL "", 1114, "Edit", 0x50812880, 155, 60, 50, 12
+END
+
+IDD_CHECK_MANAGER DIALOG DISCARDABLE 0, 0, 359, 240
+STYLE 0x80C800C0
+CAPTION "Check manager"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&Done!", 1, "Button", 0x50010001, 305, 5, 50, 30
+    CONTROL "", 1115, "Edit", 0x50010880, 250, 70, 60, 12
+    CONTROL "", 1116, "Edit", 0x50010880, 250, 85, 60, 12
+    CONTROL "", 1117, "Edit", 0x50010880, 250, 100, 60, 12
+    CONTROL "", 1118, "Edit", 0x50010880, 250, 115, 60, 12
+    CONTROL "", 1119, "Edit", 0x50010880, 250, 130, 60, 12
+    CONTROL "", 1127, "Edit", 0x50810080, 310, 70, 40, 14
+    CONTROL "", 1128, "Edit", 0x50810080, 310, 85, 40, 14
+    CONTROL "", 1129, "Edit", 0x50810080, 310, 100, 40, 14
+    CONTROL "", 1130, "Edit", 0x50810080, 310, 115, 40, 14
+    CONTROL "", 1131, "Edit", 0x50810080, 310, 130, 40, 14
+    CONTROL "Execute once", 1138, "Button", 0x50010003, 250, 220, 57, 10
+    CONTROL "Parameters", -1, "Button", 0x50000007, 245, 60, 112, 175
+    CONTROL "", 1109, "ListBox", 0x50A11101, 5, 15, 110, 220
+    CONTROL "Check types", -1, "Static", 0x50020000, 5, 5, 38, 8
+    CONTROL "", 1197, "ComboBox", 0x50210401, 120, 15, 120, 220
+    CONTROL "&Add new", 1180, "Button", 0x50010000, 245, 5, 55, 15
+    CONTROL "D&elete", 1181, "Button", 0x50010000, 245, 20, 55, 15
+    CONTROL "Defined Checks", -1, "Static", 0x50020000, 120, 5, 49, 8
+    CONTROL "&Validate Checks", 1220, "Button", 0x50010000, 245, 40, 110, 14
+    CONTROL "", 1120, "Edit", 0x50010880, 250, 145, 60, 12
+    CONTROL "", 1121, "Edit", 0x50010880, 250, 160, 60, 12
+    CONTROL "", 1122, "Edit", 0x50010880, 250, 175, 60, 12
+    CONTROL "", 1123, "Edit", 0x50010880, 250, 190, 60, 12
+    CONTROL "", 1124, "Edit", 0x50010880, 250, 205, 60, 12
+    CONTROL "", 1132, "Edit", 0x50810080, 310, 145, 40, 14
+    CONTROL "", 1133, "Edit", 0x50810080, 310, 160, 40, 14
+    CONTROL "", 1134, "Edit", 0x50810080, 310, 175, 40, 14
+    CONTROL "", 1135, "Edit", 0x50810080, 310, 190, 40, 14
+    CONTROL "", 1136, "Edit", 0x50810080, 310, 205, 40, 14
+END
+
+IDD_ITEMS_MANAGER DIALOGEX DISCARDABLE 0, 0, 299, 215
+STYLE 0x80C800C0
+CAPTION "Items Manager"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 246, 5, 50, 25
+    CONTROL "", 1161, "ListBox", 0x50A10101, 170, 35, 125, 150
+    CONTROL " >> &Add to list >>", 1038, "Button", 0x50010000, 170, 5, 68, 14
+    CONTROL "<< &Delete from list <<", 1039, "Button", 0x50010000, 170, 20, 68, 14
+    CONTROL "Wielded", 1165, "Button", 0x50010103, 95, 195, 45, 10
+    CONTROL "Add/Modify Magic", 1175, "Button", 0x50010000, 170, 190, 70, 19
+    CONTROL "Delete Magic", 1176, "Button", 0x50010000, 245, 190, 50, 19
+    CONTROL "Money", 4294967295, "Button", 0x50000007, 5, 185, 85, 25, 0x00000020
+    CONTROL "", 1228, "Edit", 0x50810080, 10, 195, 75, 12
+    CONTROL "Spin1", 1214, "msctls_updown32", 0x500000B6, 77, 195, 8, 11
+    CONTROL "Tree1", 1162, "SysTreeView32", 0x50810837, 5, 5, 160, 180
+END
+
+IDD_SELECT_MAGIC DIALOG DISCARDABLE 0, 0, 269, 135
+STYLE 0x80C800C0
+CAPTION "Select Magic"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 215, 5, 50, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 215, 25, 50, 14
+    CONTROL "", 1177, "ComboBox", 0x50210003, 195, 55, 65, 50
+    CONTROL "", 1178, "ComboBox", 0x50210003, 195, 100, 65, 50
+    CONTROL "Current Modifiers", -1, "Static", 0x50020000, 5, 5, 51, 8
+    CONTROL "", 1179, "ListBox", 0x50A10101, 115, 15, 70, 115
+    CONTROL "< &Add <", 1180, "Button", 0x50010000, 80, 40, 30, 14
+    CONTROL "&Delete", 1181, "Button", 0x50010000, 80, 90, 30, 14
+    CONTROL "", 1182, "ListBox", 0x50A10101, 5, 15, 70, 115
+    CONTROL "Modifiers List", -1, "Static", 0x50020000, 115, 5, 40, 8
+    CONTROL "Damage", -1, "Button", 0x50000007, 190, 45, 75, 45
+    CONTROL "Min", -1, "Static", 0x50020000, 195, 71, 12, 8
+    CONTROL "", 1183, "Edit", 0x50812080, 210, 70, 15, 12
+    CONTROL "Max", -1, "Static", 0x50020000, 230, 71, 14, 8
+    CONTROL "", 1184, "Edit", 0x50812080, 245, 70, 15, 12
+    CONTROL "Spell", -1, "Button", 0x50000007, 190, 90, 75, 40
+    CONTROL "", 1185, "Edit", 0x50812080, 215, 115, 15, 12
+    CONTROL "Skill", -1, "Static", 0x50020000, 195, 115, 14, 8
+    CONTROL "Quantity", -1, "Static", 0x50020001, 80, 60, 30, 8
+    CONTROL "", 1186, "Edit", 0x50812080, 80, 70, 30, 14
+END
+
+IDD_TRAPS_MANAGER DIALOG DISCARDABLE 0, 0, 269, 164
+STYLE 0x80C800C0
+CAPTION "Traps Manager"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 215, 5, 50, 20
+    CONTROL "", 1206, "ListBox", 0x50A10101, 5, 15, 65, 145
+    CONTROL "&<<", 1208, "Button", 0x50010000, 75, 45, 15, 14
+    CONTROL ">&>", 1209, "Button", 0x50010000, 75, 65, 15, 14
+    CONTROL "Placed Traps", -1, "Static", 0x50020000, 5, 5, 42, 8
+    CONTROL "Possible Variations", -1, "Static", 0x50020000, 95, 5, 59, 8
+    CONTROL "From", -1, "Button", 0x50000007, 170, 60, 95, 40
+    CONTROL "", 1154, "Edit", 0x50810080, 215, 70, 20, 12
+    CONTROL "", 1212, "Edit", 0x50810080, 240, 70, 20, 12
+    CONTROL "Tile", 1210, "Button", 0x50020009, 175, 70, 28, 10
+    CONTROL "Structure", 1211, "Button", 0x50000009, 175, 85, 40, 10
+    CONTROL "", 1213, "Edit", 0x50810080, 215, 85, 45, 12
+    CONTROL "To", -1, "Button", 0x50000007, 170, 105, 95, 40
+    CONTROL "", 1155, "Edit", 0x50810080, 215, 115, 20, 12
+    CONTROL "", 1156, "Edit", 0x50810080, 240, 115, 20, 12
+    CONTROL "Tile", 1215, "Button", 0x50020009, 175, 115, 28, 10
+    CONTROL "Unit", 1216, "Button", 0x50000009, 175, 130, 40, 10
+    CONTROL "Spell Power", -1, "Static", 0x50020000, 170, 150, 37, 8
+    CONTROL "", 1218, "Edit", 0x50810080, 215, 150, 45, 12
+    CONTROL "Spin1", 1214, "msctls_updown32", 0x500000B6, 250, 150, 8, 10
+    CONTROL "", 1217, "ComboBox", 0x50210401, 95, 15, 70, 145
+    CONTROL "Trigger Position", -1, "Button", 0x50000007, 170, 30, 95, 25
+    CONTROL "", 1157, "Edit", 0x50810080, 215, 40, 20, 12
+    CONTROL "", 1219, "Edit", 0x50810080, 240, 40, 20, 12
+END
+
+IDD_CAST_FROM_STRUCTURE DIALOG DISCARDABLE 0, 0, 159, 155
+STYLE 0x80C000C4
+CAPTION "Cast from structure"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 105, 5, 50, 20
+    CONTROL "Select Spell", -1, "Static", 0x50020000, 5, 5, 37, 8
+    CONTROL "", 1213, "Edit", 0x50812880, 105, 40, 45, 12
+    CONTROL "", 1218, "Edit", 0x50810080, 105, 70, 45, 12
+    CONTROL "Spin1", 1214, "msctls_updown32", 0x500000B6, 140, 70, 8, 10
+    CONTROL "", 1217, "ComboBox", 0x50210401, 5, 15, 90, 135
+    CONTROL "Structure ID", -1, "Button", 0x50000007, 100, 30, 55, 25
+    CONTROL "Spell Power", -1, "Button", 0x50000007, 100, 60, 55, 25
+    CONTROL "Scan Range", -1, "Button", 0x50000007, 100, 90, 55, 25
+    CONTROL "", 1219, "Edit", 0x50810080, 105, 100, 45, 12
+    CONTROL "Spin2", 1004, "msctls_updown32", 0x500000B6, 140, 100, 10, 12
+END
+
+IDD_LOCATE_OBJECT DIALOG DISCARDABLE 0, 0, 159, 45
+STYLE 0x80C800C0
+CAPTION "Locate Unit/Structure"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 105, 5, 50, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 105, 25, 50, 14
+    CONTROL "Locate ID", -1, "Button", 0x50000007, 5, 5, 96, 31
+    CONTROL "", 1115, "Edit", 0x50812080, 13, 16, 81, 14
+    CONTROL "Spin1", 1214, "msctls_updown32", 0x500000B5, 91, 16, 8, 14
+END
+
+IDD_GROUP_REPOP DIALOG DISCARDABLE 0, 0, 149, 105
+STYLE 0x80C800C0
+CAPTION "Group Repop"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 95, 5, 50, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 95, 25, 50, 14
+    CONTROL "Repop Delay", -1, "Static", 0x50020000, 5, 5, 42, 8
+    CONTROL "", 1247, "Edit", 0x50812080, 50, 5, 38, 12
+    CONTROL "Spin1", 1248, "msctls_updown32", 0x50000036, 82, 5, 8, 14
+    CONTROL "Random Positions", 1249, "Button", 0x50010003, 10, 25, 70, 10
+    CONTROL "", 1250, "ComboBox", 0x50210003, 10, 70, 130, 75
+    CONTROL "AI Instant", -1, "Button", 0x50000007, 5, 60, 140, 40
+    CONTROL "Enabled", 1251, "Button", 0x50010003, 10, 85, 42, 10
+    CONTROL "Logic", -1, "Button", 0x50000007, 5, 15, 85, 45
+    CONTROL "Quest Kill Group", 1256, "Button", 0x50010003, 10, 35, 64, 10
+    CONTROL "Quest Intersept Group", 1257, "Button", 0x50010003, 10, 45, 75, 10
+END
+
+IDD_SHOP_SETUP DIALOGEX DISCARDABLE 0, 0, 255, 160
+STYLE 0x80C80044
+EXSTYLE 0x00000080
+CAPTION "Shop Setup"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 215, 145, 40, 15
+    CONTROL "Shelf 1", 4294967295, "Button", 0x50000007, 0, 0, 60, 140
+    CONTROL "Min. Price", 4294967295, "Static", 0x50020000, 5, 10, 30, 8
+    CONTROL "", 1260, "Edit", 0x50810080, 5, 20, 50, 12
+    CONTROL "Max. Price", 4294967295, "Static", 0x50020000, 5, 35, 32, 8
+    CONTROL "", 1261, "Edit", 0x50810080, 5, 45, 50, 12
+    CONTROL "Max Items", 4294967295, "Static", 0x50020000, 5, 60, 31, 8
+    CONTROL "", 1262, "Edit", 0x50810080, 5, 70, 50, 12
+    CONTROL "Single-Type", 4294967295, "Static", 0x50020000, 5, 85, 38, 8
+    CONTROL "", 1263, "Edit", 0x50810080, 5, 95, 50, 12
+    CONTROL "Shapes && Materials &1", 1264, "Button", 0x50012000, 5, 115, 50, 20
+    CONTROL "Shelf 2", 4294967295, "Button", 0x50000007, 65, 0, 60, 140
+    CONTROL "Min. Price", 4294967295, "Static", 0x50020000, 70, 10, 30, 8
+    CONTROL "", 1270, "Edit", 0x50810080, 70, 20, 50, 12
+    CONTROL "Max. Price", 4294967295, "Static", 0x50020000, 70, 35, 32, 8
+    CONTROL "", 1271, "Edit", 0x50810080, 70, 45, 50, 12
+    CONTROL "Max Items", 4294967295, "Static", 0x50020000, 70, 60, 31, 8
+    CONTROL "", 1272, "Edit", 0x50810080, 70, 70, 50, 12
+    CONTROL "Single-Type", 4294967295, "Static", 0x50020000, 70, 85, 38, 8
+    CONTROL "", 1273, "Edit", 0x50810080, 70, 95, 50, 12
+    CONTROL "Shapes && Materials &2", 1274, "Button", 0x50012000, 70, 115, 50, 20
+    CONTROL "Shelf 3", 4294967295, "Button", 0x50000007, 130, 0, 60, 140
+    CONTROL "Min. Price", 4294967295, "Static", 0x50020000, 135, 10, 30, 8
+    CONTROL "", 1280, "Edit", 0x50810080, 135, 20, 50, 12
+    CONTROL "Max. Price", 4294967295, "Static", 0x50020000, 135, 35, 32, 8
+    CONTROL "", 1281, "Edit", 0x50810080, 135, 45, 50, 12
+    CONTROL "Max Items", 4294967295, "Static", 0x50020000, 135, 60, 31, 8
+    CONTROL "", 1282, "Edit", 0x50810080, 135, 70, 50, 12
+    CONTROL "Single-Type", 4294967295, "Static", 0x50020000, 135, 85, 38, 8
+    CONTROL "", 1283, "Edit", 0x50810080, 135, 95, 50, 12
+    CONTROL "Shapes && Materials &3", 1284, "Button", 0x50012000, 135, 115, 50, 20
+    CONTROL "Shelf 4", 4294967295, "Button", 0x50000007, 195, 0, 60, 140
+    CONTROL "Min. Price", 4294967295, "Static", 0x50020000, 200, 10, 30, 8
+    CONTROL "", 1285, "Edit", 0x50810080, 200, 20, 50, 12
+    CONTROL "Max. Price", 4294967295, "Static", 0x50020000, 200, 35, 32, 8
+    CONTROL "", 1286, "Edit", 0x50810080, 200, 45, 50, 12
+    CONTROL "Max Items", 4294967295, "Static", 0x50020000, 200, 60, 31, 8
+    CONTROL "", 1287, "Edit", 0x50810080, 200, 70, 50, 12
+    CONTROL "Single-Type", 4294967295, "Static", 0x50020000, 200, 85, 38, 8
+    CONTROL "", 1288, "Edit", 0x50810080, 200, 95, 50, 12
+    CONTROL "Shapes && Materials &4", 1289, "Button", 0x50012000, 200, 115, 50, 20
+END
+
+IDD_TAVERN_QUESTS DIALOGEX DISCARDABLE 0, 0, 105, 180
+STYLE 0x80C80044
+EXSTYLE 0x00000080
+CAPTION "Tavern Quests"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 60, 165, 45, 15
+    CONTROL "Kill 'em All!", 4294967295, "Button", 0x50000007, 0, 0, 105, 55
+    CONTROL "Delivery Item", 4294967295, "Button", 0x50000007, 0, 80, 105, 80
+    CONTROL "", 1272, "ListBox", 0x50A10103, 5, 90, 95, 55
+    CONTROL "On!", 1273, "Button", 0x50010103, 5, 145, 26, 10
+    CONTROL "Raise Dead", 4294967295, "Button", 0x50000007, 0, 55, 105, 25
+    CONTROL "On!", 1274, "Button", 0x50010103, 5, 65, 26, 10
+    CONTROL "Humans", 1266, "Button", 0x50010003, 5, 10, 41, 10
+    CONTROL "Monsters", 1267, "Button", 0x50010003, 5, 25, 44, 10
+    CONTROL "Undeads/Necro", 1268, "Button", 0x50010003, 5, 40, 65, 10
+END
+
+IDD_USABLE_POINTER DIALOGEX DISCARDABLE 0, 0, 105, 100
+STYLE 0x80C80144
+EXSTYLE 0x00000084
+CAPTION "Usable Pointer info"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    CONTROL "", 1269, "ListBox", 0x50A10101, 0, 0, 105, 82
+    CONTROL "&Instance ON", 1270, "Button", 0x50010003, 5, 85, 53, 8
+    CONTROL "&Ok", 1, "Button", 0x50010001, 65, 85, 40, 15
+END
+
+IDD_SHOP_MATERIALS DIALOG DISCARDABLE 0, 0, 209, 175
+STYLE 0x80C800C0
+CAPTION "Shop Materials/Shapes/Types"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 145, 5, 60, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 145, 25, 60, 14
+    CONTROL "Allowed Materials", -1, "Button", 0x50000007, 5, 5, 70, 165
+    CONTROL "Iron", 1271, "Button", 0x50010003, 10, 15, 27, 10
+    CONTROL "Bronse", 1272, "Button", 0x50010003, 10, 25, 38, 10
+    CONTROL "Steel", 1273, "Button", 0x50010003, 10, 35, 32, 10
+    CONTROL "Silver", 1274, "Button", 0x50010003, 10, 45, 33, 10
+    CONTROL "Gold", 1275, "Button", 0x50010003, 10, 55, 31, 10
+    CONTROL "Mithrill", 1276, "Button", 0x50010003, 10, 65, 35, 10
+    CONTROL "Adamantium", 1277, "Button", 0x50010003, 10, 75, 54, 10
+    CONTROL "Meteoric", 1278, "Button", 0x50010003, 10, 85, 42, 10
+    CONTROL "Wood", 1279, "Button", 0x50010003, 10, 95, 35, 10
+    CONTROL "Magic Wood", 1280, "Button", 0x50010003, 10, 105, 55, 10
+    CONTROL "Leather", 1281, "Button", 0x50010003, 10, 115, 39, 10
+    CONTROL "Hard Leather", 1282, "Button", 0x50010003, 10, 125, 55, 10
+    CONTROL "Dragon Leather", 1283, "Button", 0x50010003, 10, 135, 63, 10
+    CONTROL "Crystal", 1284, "Button", 0x50010003, 10, 145, 37, 10
+    CONTROL "None!", 1285, "Button", 0x50010003, 10, 155, 34, 10
+    CONTROL "Allowed Types", -1, "Button", 0x50000007, 80, 5, 60, 75
+    CONTROL "Weapons", 1286, "Button", 0x50010003, 85, 15, 46, 10
+    CONTROL "Armors", 1287, "Button", 0x50010003, 85, 25, 38, 10
+    CONTROL "Shields", 1288, "Button", 0x50010003, 85, 35, 39, 10
+    CONTROL "Clothers", 1289, "Button", 0x50010003, 85, 45, 41, 10
+    CONTROL "Staffs", 1290, "Button", 0x50010003, 85, 55, 33, 10
+    CONTROL "Other...", 1291, "Button", 0x50010003, 85, 65, 37, 10
+    CONTROL "Allowed Extra", -1, "Button", 0x50000007, 145, 135, 60, 35
+    CONTROL "Common", 1292, "Button", 0x50010003, 150, 145, 43, 10
+    CONTROL "Magic", 1293, "Button", 0x50010003, 150, 155, 35, 10
+    CONTROL "Allowed Shapes", -1, "Button", 0x50000007, 80, 85, 60, 85
+    CONTROL "Uncommon", 1316, "Button", 0x50010003, 85, 105, 51, 10
+    CONTROL "Rare", 1317, "Button", 0x50010003, 85, 115, 31, 10
+    CONTROL "Very Rare", 1318, "Button", 0x50010003, 85, 125, 47, 10
+    CONTROL "Elven", 1319, "Button", 0x50010003, 85, 135, 33, 10
+    CONTROL "Bad", 1320, "Button", 0x50010003, 85, 145, 29, 10
+    CONTROL "Good", 1321, "Button", 0x50010003, 85, 155, 33, 10
+    CONTROL "Common", 1322, "Button", 0x50010003, 85, 95, 43, 10
+END
+
+IDD_MUSIC_CHANGE_POINT DIALOG DISCARDABLE 0, 0, 159, 155
+STYLE 0x80C800C0
+CAPTION "Music Change point"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&OK", 1, "Button", 0x50010001, 105, 5, 50, 20
+    CONTROL "Canc&el", 2, "Button", 0x50010000, 105, 25, 50, 14
+    CONTROL "", 1317, "ListBox", 0x50A10109, 5, 5, 95, 145
+    CONTROL "Radius", -1, "Button", 0x50000007, 105, 125, 50, 25
+    CONTROL "", 1319, "Edit", 0x50812080, 110, 135, 40, 12
+    CONTROL "Spin1", 1214, "msctls_updown32", 0x500000B6, 140, 135, 8, 10
+END
+
+// DLGINIT
+IDD_SELECT_MAGIC DLGINIT
+BEGIN
+    1177, 0x403, 5, 0, // none
+    0x6f6e, 0x656e, "\x00",
+    1177, 0x403, 5, 0, // Fire
+    0x6946, 0x6572, "\x00",
+    1177, 0x403, 6, 0, // Water
+    0x6157, 0x6574, 0x0072,
+    1177, 0x403, 4, 0, // Air
+    0x6941, 0x0072,
+    1177, 0x403, 6, 0, // Earth
+    0x6145, 0x7472, 0x0068,
+    1177, 0x403, 7, 0, // Astral
+    0x7341, 0x7274, 0x6c61, "\x00",
+    1178, 0x403, 5, 0, // None
+    0x6f4e, 0x656e, "\x00",
+    1178, 0x403, 11, 0, // Fire Arrow
+    0x6946, 0x6572, 0x4120, 0x7272, 0x776f, "\x00",
+    1178, 0x403, 10, 0, // Fire Ball
+    0x6946, 0x6572, 0x4220, 0x6c61, 0x006c,
+    1178, 0x403, 13, 0, // Wall of Fire
+    0x6157, 0x6c6c, 0x6f20, 0x2066, 0x6946, 0x6572, "\x00",
+    1178, 0x403, 21, 0, // Protection from Fire
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6946, 0x6572, "\x00",
+    1178, 0x403, 12, 0, // Ice Missile
+    0x6349, 0x2065, 0x694d, 0x7373, 0x6c69, 0x0065,
+    1178, 0x403, 13, 0, // Poison Cloud
+    0x6f50, 0x7369, 0x6e6f, 0x4320, 0x6f6c, 0x6475, "\x00",
+    1178, 0x403, 9, 0, // Blizzard
+    0x6c42, 0x7a69, 0x617a, 0x6472, "\x00",
+    1178, 0x403, 22, 0, // Protection from Water
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6157, 0x6574, 0x0072,
+    1178, 0x403, 12, 0, // Acid Stream
+    0x6341, 0x6469, 0x5320, 0x7274, 0x6165, 0x006d,
+    1178, 0x403, 10, 0, // Lightning
+    0x694c, 0x6867, 0x6e74, 0x6e69, 0x0067,
+    1178, 0x403, 16, 0, // Prismatic Spray
+    0x7250, 0x7369, 0x616d, 0x6974, 0x2063, 0x7053, 0x6172, 0x0079,
+    1178, 0x403, 13, 0, // Invisibility
+    0x6e49, 0x6976, 0x6973, 0x6962, 0x696c, 0x7974, "\x00",
+    1178, 0x403, 20, 0, // Protection from Air
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6941, 0x0072,
+    1178, 0x403, 9, 0, // Darkness
+    0x6144, 0x6b72, 0x656e, 0x7373, "\x00",
+    1178, 0x403, 6, 0, // Light
+    0x694c, 0x6867, 0x0074,
+    1178, 0x403, 13, 0, // Diamond Dust
+    0x6944, 0x6d61, 0x6e6f, 0x2064, 0x7544, 0x7473, "\x00",
+    1178, 0x403, 14, 0, // Wall of Earth
+    0x6157, 0x6c6c, 0x6f20, 0x2066, 0x6145, 0x7472, 0x0068,
+    1178, 0x403, 12, 0, // Stone Curse
+    0x7453, 0x6e6f, 0x2065, 0x7543, 0x7372, 0x0065,
+    1178, 0x403, 22, 0, // Protection from Earth
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6145, 0x7472, 0x0068,
+    1178, 0x403, 6, 0, // Bless
+    0x6c42, 0x7365, 0x0073,
+    1178, 0x403, 6, 0, // Haste
+    0x6148, 0x7473, 0x0065,
+    1178, 0x403, 15, 0, // Control Spirit
+    0x6f43, 0x746e, 0x6f72, 0x206c, 0x7053, 0x7269, 0x7469, "\x00",
+    1178, 0x403, 9, 0, // Teleport
+    0x6554, 0x656c, 0x6f70, 0x7472, "\x00",
+    1178, 0x403, 5, 0, // Heal
+    0x6548, 0x6c61, "\x00",
+    1178, 0x403, 7, 0, // Summon
+    0x7553, 0x6d6d, 0x6e6f, "\x00",
+    1178, 0x403, 11, 0, // Drain Life
+    0x7244, 0x6961, 0x206e, 0x694c, 0x6566, "\x00",
+    1178, 0x403, 6, 0, // Sheld
+    0x6853, 0x6c65, 0x0064,
+    1178, 0x403, 6, 0, // Curse
+    0x7543, 0x7372, 0x0065,
+    1178, 0x403, 5, 0, // Slow
+    0x6c53, 0x776f, "\x00",
+    0
+END
+
+IDD_TRAPS_MANAGER DLGINIT
+BEGIN
+    1217, 0x403, 11, 0, // Fire Arrow
+    0x6946, 0x6572, 0x4120, 0x7272, 0x776f, "\x00",
+    1217, 0x403, 10, 0, // Fire Ball
+    0x6946, 0x6572, 0x4220, 0x6c61, 0x006c,
+    1217, 0x403, 13, 0, // Wall of Fire
+    0x6157, 0x6c6c, 0x6f20, 0x2066, 0x6946, 0x6572, "\x00",
+    1217, 0x403, 21, 0, // Protection from Fire
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6946, 0x6572, "\x00",
+    1217, 0x403, 12, 0, // Ice Missile
+    0x6349, 0x2065, 0x694d, 0x7373, 0x6c69, 0x0065,
+    1217, 0x403, 13, 0, // Poison Cloud
+    0x6f50, 0x7369, 0x6e6f, 0x4320, 0x6f6c, 0x6475, "\x00",
+    1217, 0x403, 9, 0, // Blizzard
+    0x6c42, 0x7a69, 0x617a, 0x6472, "\x00",
+    1217, 0x403, 22, 0, // Protection from Water
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6157, 0x6574, 0x0072,
+    1217, 0x403, 12, 0, // Acid Stream
+    0x6341, 0x6469, 0x5320, 0x7274, 0x6165, 0x006d,
+    1217, 0x403, 10, 0, // Lightning
+    0x694c, 0x6867, 0x6e74, 0x6e69, 0x0067,
+    1217, 0x403, 16, 0, // Prismatic Spray
+    0x7250, 0x7369, 0x616d, 0x6974, 0x2063, 0x7053, 0x6172, 0x0079,
+    1217, 0x403, 13, 0, // Invisibility
+    0x6e49, 0x6976, 0x6973, 0x6962, 0x696c, 0x7974, "\x00",
+    1217, 0x403, 20, 0, // Protection from Air
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6941, 0x0072,
+    1217, 0x403, 9, 0, // Darkness
+    0x6144, 0x6b72, 0x656e, 0x7373, "\x00",
+    1217, 0x403, 6, 0, // Light
+    0x694c, 0x6867, 0x0074,
+    1217, 0x403, 13, 0, // Diamond Dust
+    0x6944, 0x6d61, 0x6e6f, 0x2064, 0x7544, 0x7473, "\x00",
+    1217, 0x403, 14, 0, // Wall of Earth
+    0x6157, 0x6c6c, 0x6f20, 0x2066, 0x6145, 0x7472, 0x0068,
+    1217, 0x403, 12, 0, // Stone Curse
+    0x7453, 0x6e6f, 0x2065, 0x7543, 0x7372, 0x0065,
+    1217, 0x403, 22, 0, // Protection from Earth
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6145, 0x7472, 0x0068,
+    1217, 0x403, 6, 0, // Bless
+    0x6c42, 0x7365, 0x0073,
+    1217, 0x403, 6, 0, // Haste
+    0x6148, 0x7473, 0x0065,
+    1217, 0x403, 15, 0, // Control Spirit
+    0x6f43, 0x746e, 0x6f72, 0x206c, 0x7053, 0x7269, 0x7469, "\x00",
+    1217, 0x403, 9, 0, // Teleport
+    0x6554, 0x656c, 0x6f70, 0x7472, "\x00",
+    1217, 0x403, 5, 0, // Heal
+    0x6548, 0x6c61, "\x00",
+    1217, 0x403, 7, 0, // Summon
+    0x7553, 0x6d6d, 0x6e6f, "\x00",
+    1217, 0x403, 11, 0, // Drain Life
+    0x7244, 0x6961, 0x206e, 0x694c, 0x6566, "\x00",
+    1217, 0x403, 6, 0, // Sheld
+    0x6853, 0x6c65, 0x0064,
+    1217, 0x403, 6, 0, // Curse
+    0x7543, 0x7372, 0x0065,
+    1217, 0x403, 5, 0, // Slow
+    0x6c53, 0x776f, "\x00",
+    0
+END
+
+IDD_CAST_FROM_STRUCTURE DLGINIT
+BEGIN
+    1217, 0x403, 5, 0, // None
+    0x6f4e, 0x656e, "\x00",
+    1217, 0x403, 11, 0, // Fire Arrow
+    0x6946, 0x6572, 0x4120, 0x7272, 0x776f, "\x00",
+    1217, 0x403, 10, 0, // Fire Ball
+    0x6946, 0x6572, 0x4220, 0x6c61, 0x006c,
+    1217, 0x403, 13, 0, // Wall of Fire
+    0x6157, 0x6c6c, 0x6f20, 0x2066, 0x6946, 0x6572, "\x00",
+    1217, 0x403, 21, 0, // Protection from Fire
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6946, 0x6572, "\x00",
+    1217, 0x403, 12, 0, // Ice Missile
+    0x6349, 0x2065, 0x694d, 0x7373, 0x6c69, 0x0065,
+    1217, 0x403, 13, 0, // Poison Cloud
+    0x6f50, 0x7369, 0x6e6f, 0x4320, 0x6f6c, 0x6475, "\x00",
+    1217, 0x403, 9, 0, // Blizzard
+    0x6c42, 0x7a69, 0x617a, 0x6472, "\x00",
+    1217, 0x403, 22, 0, // Protection from Water
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6157, 0x6574, 0x0072,
+    1217, 0x403, 12, 0, // Acid Stream
+    0x6341, 0x6469, 0x5320, 0x7274, 0x6165, 0x006d,
+    1217, 0x403, 10, 0, // Lightning
+    0x694c, 0x6867, 0x6e74, 0x6e69, 0x0067,
+    1217, 0x403, 16, 0, // Prismatic Spray
+    0x7250, 0x7369, 0x616d, 0x6974, 0x2063, 0x7053, 0x6172, 0x0079,
+    1217, 0x403, 13, 0, // Invisibility
+    0x6e49, 0x6976, 0x6973, 0x6962, 0x696c, 0x7974, "\x00",
+    1217, 0x403, 20, 0, // Protection from Air
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6941, 0x0072,
+    1217, 0x403, 9, 0, // Darkness
+    0x6144, 0x6b72, 0x656e, 0x7373, "\x00",
+    1217, 0x403, 6, 0, // Light
+    0x694c, 0x6867, 0x0074,
+    1217, 0x403, 13, 0, // Diamond Dust
+    0x6944, 0x6d61, 0x6e6f, 0x2064, 0x7544, 0x7473, "\x00",
+    1217, 0x403, 14, 0, // Wall of Earth
+    0x6157, 0x6c6c, 0x6f20, 0x2066, 0x6145, 0x7472, 0x0068,
+    1217, 0x403, 12, 0, // Stone Curse
+    0x7453, 0x6e6f, 0x2065, 0x7543, 0x7372, 0x0065,
+    1217, 0x403, 22, 0, // Protection from Earth
+    0x7250, 0x746f, 0x6365, 0x6974, 0x6e6f, 0x6620, 0x6f72, 0x206d, 0x6145, 0x7472, 0x0068,
+    1217, 0x403, 6, 0, // Bless
+    0x6c42, 0x7365, 0x0073,
+    1217, 0x403, 6, 0, // Haste
+    0x6148, 0x7473, 0x0065,
+    1217, 0x403, 15, 0, // Control Spirit
+    0x6f43, 0x746e, 0x6f72, 0x206c, 0x7053, 0x7269, 0x7469, "\x00",
+    1217, 0x403, 9, 0, // Teleport
+    0x6554, 0x656c, 0x6f70, 0x7472, "\x00",
+    1217, 0x403, 5, 0, // Heal
+    0x6548, 0x6c61, "\x00",
+    1217, 0x403, 7, 0, // Summon
+    0x7553, 0x6d6d, 0x6e6f, "\x00",
+    1217, 0x403, 11, 0, // Drain Life
+    0x7244, 0x6961, 0x206e, 0x694c, 0x6566, "\x00",
+    1217, 0x403, 6, 0, // Sheld
+    0x6853, 0x6c65, 0x0064,
+    1217, 0x403, 6, 0, // Curse
+    0x7543, 0x7372, 0x0065,
+    1217, 0x403, 5, 0, // Slow
+    0x6c53, 0x776f, "\x00",
+    0
+END
+
+// String Tables
+STRINGTABLE DISCARDABLE
+BEGIN
+    IDS_102                  "Date"
+    IDS_103                  "Time"
+    IDS_104                  "Failed to open Clipboard!"
+    IDS_105                  "Failed to get Clipboard data!"
+    IDS_106                  "Failed to open Clipboard!"
+    IDS_107                  "Failed to get Clipboard data!"
+    IDS_116                  "Show or hide ObjSel\nToggle ObjSel"
+    IDR_MAINFRAME            "Allods Map Editor"
+    IDR_ALLODSTYPE           "\nAllodsMap\nAllodsMap\nAllods Map (*.alm)\n.alm\nMapEditor.Document\nMapEditor Document"
+    IDS_1324                 "Special Structures..."
+    ID_CMD_32775             "Flip tile to alternative\nFlip tile"
+    ID_CMD_32776             "Change Altitude\nAltitude"
+    ID_CMD_32777             "Draw tiles\nDraw"
+    ID_CMD_32778             "Draw tiles\n Draw"
+    ID_CMD_32779             "Change tiles to similar\nChange tile"
+    ID_CMD_32780             "Edit tiles Altitude\nEdit Altitude"
+    ID_CMD_32781             "Light source settings"
+    ID_CMD_32784             "Change light/contrast\nLight"
+    ID_CMD_32787             "Grass\nGrass (1)"
+    ID_CMD_32788             "Plain land\nLand (2)"
+    ID_CMD_32789             "Sand\nSand (4)"
+    ID_CMD_32791             "Cracked (Dry) land\nPlatenau (5)"
+    ID_CMD_32792             "Flowers land\nFlowers (7)"
+    ID_CMD_32793             "Rocky land\nRocks (6)"
+    ID_CMD_32794             "Savanna Land\nSavanna (3)"
+    ID_CMD_32795             "Map Grid ON/OFF"
+    ID_CMD_32796             "Map Tiles Grid on/off"
+    ID_CMD_32797             "Grid\nGrid on/off"
+    ID_CMD_32798             "High Rocks\nHigh rock (8)"
+    ID_CMD_32799             "Water\nWater"
+    ID_CMD_32800             "Water\nWater (9)"
+    ID_CMD_32801             "Smooth Edges\nSmoothing"
+    ID_CMD_32802             "Randomization On/Off\nRandomization"
+    ID_CMD_32803             "Randomize tiles than draw"
+    ID_CMD_32804             "Change to special tiles\nSpecial tiles"
+    ID_CMD_32805             "Change to special tiles\nSpecial tiles"
+    ID_CMD_32806             "Randomize tiles type then draw"
+    ID_CMD_32807             "Place objects\nObjects"
+    ID_CMD_32808             "Place objects\nObjects"
+    ID_CMD_32809             "Select objects\nSelect objects from list"
+    ID_CMD_32810             "List of shortcuts\nList of all keyboard shortcuts"
+    ID_CMD_32811             "Randomize Entire Map tiles\nRandomize ALL"
+    ID_CMD_32812             "Minimap window ON/OFF\nMinimap ON/OFF"
+    ID_CMD_32814             "Select Area for copy\nSelect Area"
+    ID_CMD_32818             "Select area to copy\nSelect Area"
+    ID_CMD_32821             "Entire Map Up 10 pts"
+    ID_CMD_32822             "Entire Map Down 10 pts"
+    ID_CMD_32823             "Smooth altitude then change it"
+    ID_CMD_32824             "Smooth altitude then change"
+    ID_CMD_32834             "Change map players settings"
+    ID_CMD_32835             "Place structures\nStructures"
+    ID_CMD_32836             "Place Structures\nStructures"
+    ID_CMD_32837             "Select structure for placing\nSelect structure"
+    ID_CMD_32838             "Structure leveling ON/OFF\nStructure liveling"
+    ID_CMD_32839             "Make map surface flat then placing structures"
+    ID_CMD_32841             "Bridges\nPlace Bridges"
+    ID_CMD_32842             "Place Units\nUnits"
+    ID_CMD_32843             "Define logic\nLogic"
+    ID_CMD_32846             "Place Units"
+    ID_CMD_32849             "Randomize altitudes across the map"
+    ID_CMD_32850             "Items\nPlace Items"
+    ID_CMD_32851             "Define Logic\nLogic"
+    ID_CMD_32852             "Road\nPlace Road (0)"
+    ID_CMD_32853             "Undo last action\nUndo"
+    ID_CMD_32855             "Change map name, description, etc."
+    ID_CMD_32859             "Include tiles to clipboard operations"
+    ID_CMD_32860             "Include altitudes to clipboard operations"
+    ID_CMD_32861             "Include objects to clipboard operations"
+    ID_CMD_32862             "Add objects to existing or remove old objects"
+    ID_CMD_32864             "Flying unit ID/Group digits on/off"
+    ID_CMD_32865             "Show/Hide time of the day"
+    ID_CMD_32866             "Locate unit/structure on the map"
+    ID_CMD_32867             "Show/Hide units view ranges and structures tiles"
+    ID_CMD_32868             "Save Ripped map for client/nSave Ripped map"
+    ID_CMD_32869             "Define interactive music"
+    ID_CMD_32870             "Define default map music set"
+    ID_CMD_32871             "Define music\nDefine music"
+    ID_CMD_32872             "Place Item bags and unit's inventory"
+    ID_CMD_32873             "Set scripts, traps, structure casting"
+    ID_CMD_32874             "Place dynamic-sized bridges"
+    AFX_IDS_APP_TITLE        "Map Editor"
+    AFX_IDS_IDLEMESSAGE      "For Help, press F1"
+    AFX_IDS_HELPMODEMESSAGE  "Select an object on which to get Help"
+    ID_FILE_NEW              "Create a new document\nNew"
+    ID_FILE_OPEN             "Open an existing document\nOpen"
+    ID_FILE_CLOSE            "Close the active document\nClose"
+    ID_FILE_SAVE             "Save the active document\nSave"
+    ID_FILE_SAVE_AS          "Save the active document with a new name\nSave As"
+    ID_FILE_MRU_FILE1        "Open this document"
+    ID_FILE_MRU_FILE2        "Open this document"
+    ID_FILE_MRU_FILE3        "Open this document"
+    ID_FILE_MRU_FILE4        "Open this document"
+    ID_FILE_MRU_FILE5        "Open this document"
+    ID_FILE_MRU_FILE6        "Open this document"
+    ID_FILE_MRU_FILE7        "Open this document"
+    ID_FILE_MRU_FILE8        "Open this document"
+    ID_FILE_MRU_FILE9        "Open this document"
+    ID_FILE_MRU_FILE10       "Open this document"
+    ID_FILE_MRU_FILE11       "Open this document"
+    ID_FILE_MRU_FILE12       "Open this document"
+    ID_FILE_MRU_FILE13       "Open this document"
+    ID_FILE_MRU_FILE14       "Open this document"
+    ID_FILE_MRU_FILE15       "Open this document"
+    ID_FILE_MRU_FILE16       "Open this document"
+    ID_EDIT_CLEAR            "Erase the selection\nErase"
+    ID_EDIT_CLEAR_ALL        "Erase everything\nErase All"
+    ID_EDIT_COPY             "Copy the selection and put it on the Clipboard\nCopy"
+    ID_EDIT_CUT              "Cut the selection and put it on the Clipboard\nCut"
+    ID_EDIT_FIND             "Find the specified text\nFind"
+    ID_EDIT_PASTE            "Insert Clipboard contents\nPaste"
+    ID_EDIT_REPEAT           "Repeat the last action\nRepeat"
+    ID_EDIT_REPLACE          "Replace specific text with different text\nReplace"
+    ID_EDIT_SELECT_ALL       "Select the entire document\nSelect All"
+    ID_EDIT_UNDO             "Undo the last action\nUndo"
+    ID_EDIT_REDO             "Redo the previously undone action\nRedo"
+    ID_WINDOW_NEW            "Open another window for the active document\nNew Window"
+    ID_WINDOW_ARRANGE        "Arrange icons at the bottom of the window\nArrange Icons"
+    ID_WINDOW_CASCADE        "Arrange windows so they overlap\nCascade Windows"
+    ID_WINDOW_TILE_HORZ      "Arrange windows as non-overlapping tiles\nTile Windows"
+    ID_WINDOW_TILE_VERT      "Arrange windows as non-overlapping tiles\nTile Windows"
+    ID_WINDOW_SPLIT          "Split the active window into panes\nSplit"
+    ID_APP_ABOUT             "Display program information, version number and copyright\nAbout"
+    ID_APP_EXIT              "Quit the application; prompts to save documents\nExit"
+    ID_HELP_INDEX            "Opens Help\nHelp Topics"
+    ID_HELP_FINDER           "List Help topics\nHelp Topics"
+    ID_HELP_USING            "Display instructions about how to use help\nHelp"
+    ID_CONTEXT_HELP          "Display help for clicked on buttons, menus and windows\nHelp"
+    ID_HELP                  "Display help for current task or command\nHelp"
+    ID_NEXT_PANE             "Switch to the next window pane\nNext Pane"
+    ID_PREV_PANE             "Switch back to the previous window pane\nPrevious Pane"
+    ID_INDICATOR_EXT         "EXT"
+    ID_INDICATOR_CAPS        "CAP"
+    ID_INDICATOR_NUM         "NUM"
+    ID_INDICATOR_SCRL        "SCRL"
+    ID_INDICATOR_OVR         "OVR"
+    ID_INDICATOR_REC         "REC"
+    ID_VIEW_TOOLBAR          "Show or hide the toolbar\nToggle ToolBar"
+    ID_VIEW_STATUS_BAR       "Show or hide the status bar\nToggle StatusBar"
+    AFX_IDS_SCSIZE           "Change the window size"
+    AFX_IDS_SCMOVE           "Change the window position"
+    AFX_IDS_SCMINIMIZE       "Reduce the window to an icon"
+    AFX_IDS_SCMAXIMIZE       "Enlarge the window to full size"
+    AFX_IDS_SCNEXTWINDOW     "Switch to the next document window"
+    AFX_IDS_SCPREVWINDOW     "Switch to the previous document window"
+    AFX_IDS_SCCLOSE          "Close the active window and prompts to save the documents"
+    AFX_IDS_SCRESTORE        "Restore the window to normal size"
+    AFX_IDS_SCTASKLIST       "Activate Task List"
+    AFX_IDS_MDICHILD         "Activate this window"
+END
+
+// Version Info
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,1
+ PRODUCTVERSION 1,0,0,1
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x20L
+ FILEOS 0x4L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "Comments", "Allods Map Editor beta\0"
+            VALUE "CompanyName", "Nival Entertainment\0"
+            VALUE "FileDescription", "ALLODS MAP EDITOR\0"
+            VALUE "FileVersion", "1,0,0,1\0"
+            VALUE "InternalName", "MAP EDITOR\0"
+            VALUE "LegalCopyright", "Copyright \xA9 1997 Nival Entertainment\0"
+            VALUE "LegalTrademarks", "Nival Entertainment\0"
+            VALUE "OriginalFilename", "MAP EDITOR.EXE\0"
+            VALUE "PrivateBuild", "\0"
+            VALUE "ProductName", "MAP EDITOR Application\0"
+            VALUE "ProductVersion", "1, 1, 2,0\0"
+            VALUE "SpecialBuild", "\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+#include "afxres.rc"
