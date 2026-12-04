@@ -494,6 +494,17 @@ BOOL CMapEditorApp::InitInstance() {
                     if (!main_frame->LoadFrame(128)) {
                         return FALSE;
                     }
+#ifdef A2EDITOR_PATCH
+                    if (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
+                        if (CMenu* menu = main_frame->GetMenu()) {
+                            menu->AppendMenuA(MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
+                        }
+                        if (doc_template->m_hMenuShared != nullptr) {
+                            ::AppendMenuA(doc_template->m_hMenuShared, MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
+                        }
+                        main_frame->DrawMenuBar();
+                    }
+#endif
                     this->m_pMainWnd = main_frame;
                     main_frame->DragAcceptFiles(TRUE);
                     this->EnableShellOpen();
@@ -530,16 +541,6 @@ BOOL CMapEditorApp::InitInstance() {
                                         calc_rc, main_frame, 0, nullptr);
                     g_MiniMapWnd.ShowWindow(SW_SHOWNORMAL);
                     ::UpdateWindow(g_MiniMapWnd.m_hWnd);
-#ifdef A2EDITOR_PATCH
-                    if (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
-                        CString title;
-                        main_frame->GetWindowText(title);
-                        title += " [rea2mep ";
-                        title += g_BuildVersion;
-                        title += "]";
-                        main_frame->SetWindowText(title);
-                    }
-#endif
                     return TRUE;
 }
 
