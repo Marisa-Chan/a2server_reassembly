@@ -59,11 +59,12 @@ static int32_t g_display_is_rgb565 = 0;
 static uint32_t g_rgb565_to_32[65536];
 static uint16_t g_rgb565_to_16[65536];
 
-// OpenGL вывод (текстура + простой прямоугольник на весь экран)
+// OpenGL вывод (две текстуры для стриминга + простой прямоугольник на весь экран)
 static HDC g_gl_dc = nullptr;
 static HGLRC g_gl_rc = nullptr;
 static HWND g_gl_hwnd = nullptr;
-static GLuint g_gl_texture = 0;
+static GLuint g_gl_texture[2] = { 0, 0 };
+static int32_t g_gl_cur_tex = 0; // индекс текстуры, которая сейчас отображается на экране
 static int32_t g_gl_tex_w = 0;
 static int32_t g_gl_tex_h = 0;
 static int32_t g_gl_surf_w = 0;
@@ -3652,14 +3653,18 @@ static bool InitOpenGL(HWND hwnd) {
         return false;
     }
 
-    // Фиксированный конвейер: текстура на прямоугольнике во весь экран.
+    // Фиксированный конвейер: две текстуры для стриминга + прямоугольник во весь экран.
     glEnable(GL_TEXTURE_2D);
-    glGenTextures(1, &g_gl_texture);
-    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenTextures(2, g_gl_texture);
+    for (int i = 0; i < 2; i++) {
+        glBindTexture(GL_TEXTURE_2D, g_gl_texture[i]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    }
     glShadeModel(GL_FLAT);
     glDisable(GL_TEXTURE_2D);
 
@@ -3676,9 +3681,10 @@ static void ShutdownOpenGL() {
         wglDeleteContext(g_gl_rc);
         g_gl_rc = nullptr;
     }
-    if (g_gl_texture != 0) {
-        glDeleteTextures(1, &g_gl_texture);
-        g_gl_texture = 0;
+    if (g_gl_texture[0] != 0 || g_gl_texture[1] != 0) {
+        glDeleteTextures(2, g_gl_texture);
+        g_gl_texture[0] = 0;
+        g_gl_texture[1] = 0;
     }
     if (g_gl_dc != nullptr && g_gl_hwnd != nullptr) {
         ReleaseDC(g_gl_hwnd, g_gl_dc);
@@ -3695,11 +3701,18 @@ static void ShutdownOpenGL() {
     g_gl_surf_h = 0;
 }
 
-// Убедиться, что OpenGL текстура достаточно велика для compose_buf (степень двойки).
+// Убедиться, что OpenGL текстуры достаточно велики для compose_buf (степень двойки).
 static void EnsureGLTexture(int32_t w, int32_t h) {
-    if (g_gl_texture != 0) {
-        glDeleteTextures(1, &g_gl_texture);
-        g_gl_texture = 0;
+    if (g_gl_texture[0] != 0 && g_gl_texture[1] != 0 &&
+        g_gl_tex_w >= w && g_gl_tex_h >= h &&
+        g_gl_surf_w == w && g_gl_surf_h == h) {
+        return;
+    }
+
+    if (g_gl_texture[0] != 0 || g_gl_texture[1] != 0) {
+        glDeleteTextures(2, g_gl_texture);
+        g_gl_texture[0] = 0;
+        g_gl_texture[1] = 0;
     }
 
     int32_t tw = 1;
@@ -3711,20 +3724,21 @@ static void EnsureGLTexture(int32_t w, int32_t h) {
         th <<= 1;
     }
 
-    glGenTextures(1, &g_gl_texture);
-    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // Пустое выделение под текстуру степени двойки; реальные данные загружаются
-    // построчно через glTexSubImage2D с GL_UNPACK_ROW_LENGTH.
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    glGenTextures(2, g_gl_texture);
+    for (int i = 0; i < 2; i++) {
+        glBindTexture(GL_TEXTURE_2D, g_gl_texture[i]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    }
     g_gl_tex_w = tw;
     g_gl_tex_h = th;
     g_gl_surf_w = w;
     g_gl_surf_h = h;
+    g_gl_cur_tex = 0;
 }
 
 // Копирует compose_buf (RGB565) в текстуру и рисует текстурный прямоугольник
@@ -3788,7 +3802,14 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
         rgb += 3;
     }
 
-    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
+    // Двойная буферизация текстур: в одну текстуру загружаем следующий кадр,
+    // из другой — рисуем текущий на экран. Это избегает конфликта, когда GPU
+    // ещё не finish'ел отрисовку предыдущего кадра, а код уже пытается перезаписать
+    // ту же тектуру новым кадром.
+    int32_t draw_tex = g_gl_cur_tex;
+    int32_t upload_tex = 1 - g_gl_cur_tex;
+
+    glBindTexture(GL_TEXTURE_2D, g_gl_texture[upload_tex]);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGB,
                     GL_UNSIGNED_BYTE, g_gl_rgb_buf);
@@ -3821,8 +3842,17 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
 
+    // При 1:1 масштабе отключаем линейную фильтрацию, чтобы пиксели не размывались.
+    glBindTexture(GL_TEXTURE_2D, g_gl_texture[draw_tex]);
+    if (dst_w == src_w && dst_h == src_h) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    } else {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+
     glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
     glColor3f(1, 1, 1);
 
     float tx2 = static_cast<float>(src_w) / static_cast<float>(g_gl_tex_w);
@@ -3846,6 +3876,9 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
 
     glFlush();
     SwapBuffers(g_gl_dc);
+
+    // Следующий кадр будет рисоваться из только что загруженной текстуры.
+    g_gl_cur_tex = upload_tex;
 }
 
 // 454c74 (client: 4588b4)
@@ -4255,7 +4288,9 @@ int32_t InitVideo() {
     g_gl_rc = nullptr;
     g_gl_dc = nullptr;
     g_gl_hwnd = nullptr;
-    g_gl_texture = 0;
+    g_gl_texture[0] = 0;
+    g_gl_texture[1] = 0;
+    g_gl_cur_tex = 0;
     g_gl_tex_w = 0;
     g_gl_tex_h = 0;
     g_gl_surf_w = 0;
