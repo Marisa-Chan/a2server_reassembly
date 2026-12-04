@@ -36,47 +36,6 @@ public:
     CArray<GroupData*, GroupData*>* groups_ptr = nullptr;
 };
 
-class CNewMapDlg : public CDialog {
-public:
-    explicit CNewMapDlg(CWnd* parent = nullptr);
-    virtual ~CNewMapDlg() = default;
-
-    int32_t map_width = 64;
-    int32_t map_height = 64;
-    int8_t default_height = 0;
-    uint16_t default_tile = 0x11;
-    int32_t random_heights = 0;
-    int32_t random_tiles = 0;
-};
-
-class CMapPropsDlg : public CDialog {
-public:
-    explicit CMapPropsDlg(CWnd* parent = nullptr);
-    void LoadFromMap(MapData* map);
-};
-
-class CMapInfoDlg : public CDialog {
-public:
-    explicit CMapInfoDlg(CWnd* parent = nullptr);
-
-    CString map_name;
-    CString author;
-    int32_t level = 1;
-    int32_t rec_players = 1;
-};
-
-class CFindIdDlg : public CDialog {
-public:
-    explicit CFindIdDlg(CWnd* parent = nullptr);
-    uint32_t target_id = 0;
-};
-
-class CMusicDlg : public CDialog {
-public:
-    explicit CMusicDlg(CWnd* parent = nullptr);
-    int32_t music_data[7] = {};
-};
-
 class CPlayersDlg : public CDialog {
 public:
     explicit CPlayersDlg(CWnd* parent = nullptr);

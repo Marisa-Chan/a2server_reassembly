@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "editor/editor_dialogs_stub.h"
+#include "editor/editor_dialogs_util.h"
 #include "editor/editor_state.h"
 
 IMPLEMENT_DYNCREATE(CMapEditorDoc, CDocument)

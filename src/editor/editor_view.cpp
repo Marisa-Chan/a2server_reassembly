@@ -9,6 +9,7 @@
 
 #include "editor/editor_assets.h"
 #include "editor/editor_dialogs_stub.h"
+#include "editor/editor_dialogs_util.h"
 #include "editor/editor_frames.h"
 #include "editor/editor_gfx.h"
 #include "editor/editor_minimap.h"

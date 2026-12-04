@@ -289,6 +289,7 @@ set(A2_EDITOR_SOURCES
   editor/editor_mapdata.cpp
   editor/editor_state.cpp
   editor/editor_dialogs_stub.cpp
+  editor/editor_dialogs_util.cpp
   editor/editor_doc.cpp
   editor/editor_minimap.cpp
   editor/editor_frames.cpp
