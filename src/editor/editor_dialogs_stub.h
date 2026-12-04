@@ -49,33 +49,3 @@ public:
     uint32_t obj_id = 0;
     int32_t group_id = 0;
 };
-
-class CUnitEffectDlg : public CDialog {
-public:
-    explicit CUnitEffectDlg(CWnd* parent = nullptr);
-
-    CArray<EffectData*, EffectData*>* effects_ptr = nullptr;
-    uint32_t tile_x = 0;
-    int32_t tile_y = 0;
-    uint32_t owner_id = 0;
-};
-
-class CStructEffectDlg : public CDialog {
-public:
-    explicit CStructEffectDlg(CWnd* parent = nullptr);
-
-    CArray<EffectData*, EffectData*>* effects_ptr = nullptr;
-    uint32_t tile_x = 0;
-    int32_t tile_y = 0;
-    uint32_t owner_id = 0;
-};
-
-class CTileEffectDlg : public CDialog {
-public:
-    explicit CTileEffectDlg(CWnd* parent = nullptr);
-
-    CArray<EffectData*, EffectData*>* effects_ptr = nullptr;
-    uint32_t tile_x = 0;
-    int32_t tile_y = 0;
-    uint32_t owner_id = 0;
-};
