@@ -282,6 +282,7 @@ set(A2_EDITOR_SOURCES
   file.cpp
   resource.cpp
   editor/editor_util.cpp
+  editor/editor_gfx.cpp
   editor/editor_app.cpp
   editor/res/rom2me.rc
 )
