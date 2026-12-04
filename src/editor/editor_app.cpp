@@ -1,6 +1,12 @@
 #include <afxwin.h>
 #include <afxext.h>
+#include <cstring>
 #include "res/resource.h"
+#include "editor/editor_objects.h"
+
+void EditorView_GetContext(CMapEditorView* /*view*/, EditorViewContext* out) {
+    memset(out, 0, sizeof(*out));
+}
 
 namespace {
 
