@@ -3,6 +3,9 @@
 #include <afxwin.h>
 #include <ddraw.h>
 #include <cstdint>
+#ifdef A2EDITOR_PATCH
+#include <vector>
+#endif
 
 #include "editor/editor_gfx.h"
 #include "editor/editor_mapdata.h"
@@ -39,6 +42,11 @@ public:
     IDirectDrawSurface* primary_surface;   // +0x4C
     IDirectDraw* ddraw;                    // +0x50
     IDirectDrawClipper* clipper;           // +0x54
+#ifdef A2EDITOR_PATCH
+    std::vector<uint16_t> sw_backbuf;
+    int32_t sw_buf_w;
+    int32_t sw_buf_h;
+#endif
 };
 
 extern CMiniMapWnd g_MiniMapWnd; // 4a37e0

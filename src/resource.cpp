@@ -48,7 +48,7 @@ uint16_t Resources::GetPathType(const char* path) {
 
 // 4e5e06 (client: 4eb336)
 Resources::Resources() {
-#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH)
+#if defined(A2CLIENT_PATCH) || defined(A2SERVER_PATCH) || defined(A2EDITOR_PATCH)
     // Tangar a2mgr DllMain_Init + BASE_setCurrentDirectory1 (client 486534, 5A4988):
     // pin the process working directory to the executable directory before search_paths[0]
     // is captured during static initialization.
@@ -93,6 +93,8 @@ void Resources::AddPath(const char* path) {
         #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         log_format("Ignoring resource path: %s\n", path);
         return;
+        #elif defined(A2EDITOR_PATCH)
+        return;
         #else
         AfxThrowFileException(CFileException::badPath);
         #endif
@@ -129,7 +131,7 @@ void Resources::AddResFile(const char* path) {
     AfxThrowFileException(CFileException::fileNotFound);
 }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
 bool Resources::TryAddResFile(const char* path) {
     char buf[1024];
     pathStrCpy(path, buf);
@@ -184,7 +186,7 @@ void Resources::StaticAddResFile(const char* path) {
 #endif
 }
 
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
 bool Resources::TryStaticAddResFile(const char* path) {
 #ifdef A2CLIENT_PATCH
     (void)path;
@@ -198,10 +200,10 @@ bool Resources::TryStaticAddResFile(const char* path) {
 #endif
 
 
-#ifdef A2CLIENT_PATCH
-// RES_loadFile hook (client 4EBEDA): before the regular archive lookup, try
+#if defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
+// RES_loadFile hook (client 4EBEDA / rom2me.dll): before the regular archive lookup, try
 // the loose-file overrides "data\patch\<file>" then "data\<file>" for files
-// outside the known archive prefixes (TestMap in the manager)
+// inside the known archive prefixes (TestMap in the manager).
 static bool TangarTestMapPath(const char* file);
 
 struct SharedFile : public CFile {
@@ -217,7 +219,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     char buf[1024];
     pathStrCpy(fpath, buf);
 
-#ifdef A2CLIENT_PATCH
+#if defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
     if (!TangarTestMapPath(buf)) {
         char dbuf[1024];
         _snprintf(dbuf, sizeof(dbuf), "data\\patch\\%s", buf);
@@ -243,7 +245,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
         }
     }
 
-#ifdef A2CLIENT_PATCH
+#if defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
     for (uint32_t i = 0; i < this->search_paths.GetSize(); i++) {
         char dbuf[256];
         strcpy(dbuf, this->search_paths[i]);
@@ -1551,7 +1553,7 @@ int ResBase::GetStringArray(const char* fpath, const char* fname, CStringArray* 
     }
 
     int i = 0;
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
     // Patch-only safety: never index past the element count. The retail loop is bounded by the
     // data size alone (4eb192) and writes past the array when a node holds more strings than
     // its count says.
@@ -1617,7 +1619,7 @@ int FatEntry::SortCompare(const void* a, const void* b) {
         return -1;
     }
 }
-#ifdef A2CLIENT_PATCH
+#if defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
 // TestMap from a2mgr resource_control.cpp: paths inside the archive
 // namespaces are loaded unchanged; everything else may be overridden on disk
 static bool TangarTestMapPath(const char* file)

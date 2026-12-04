@@ -4,6 +4,9 @@
 #include <afxtempl.h>
 #include <ddraw.h>
 #include <cstdint>
+#ifdef A2EDITOR_PATCH
+#include <vector>
+#endif
 
 #include "editor/editor_doc.h"
 #include "editor/editor_objects.h"
@@ -79,6 +82,9 @@ protected:
     afx_msg void OnToggleOccupancy(); // 421750 (8063)
     afx_msg void OnEditGlobalMusic(); // 4217d0 (8066)
     afx_msg void OnDeleteEntity(); // 421890 (806b)
+#ifdef A2EDITOR_PATCH
+    afx_msg BOOL OnMouseWheel(UINT nFlags, short zDelta, CPoint pt);
+#endif
 
     DECLARE_MESSAGE_MAP()
 
@@ -113,4 +119,9 @@ public:
     CArray<RECT> hit_rects;                // +0xAC
     CWordArray hit_ids;                    // +0xC0
     int32_t hit_count;                     // +0xD4
+#ifdef A2EDITOR_PATCH
+    std::vector<uint16_t> sw_backbuf;
+    int32_t sw_buf_w;
+    int32_t sw_buf_h;
+#endif
 };

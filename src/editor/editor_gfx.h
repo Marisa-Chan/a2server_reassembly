@@ -77,6 +77,12 @@ void FreeBrightnessLookup(); // 4062e0
 int32_t InitDirectDrawPixelFormat(); // 406300
 void SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b); // 4064e0
 
+#ifdef A2EDITOR_PATCH
+extern uint32_t g_Rgb565To32[65536];
+void PresentRgb565ToDC(HDC hdc, const uint16_t* src, int32_t src_pitch_px,
+                       int32_t src_w, int32_t src_h, const RECT& clip_rc);
+#endif
+
 void BlitBmp64k(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint16_t* src, int32_t sw, int32_t sh); // 406510
 void BlitBmp64kMasked(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint16_t* src, int32_t sw, int32_t sh); // 406610
 void BlitBmp256(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint8_t* src, int32_t sw, int32_t sh, const uint16_t* pal); // 406730

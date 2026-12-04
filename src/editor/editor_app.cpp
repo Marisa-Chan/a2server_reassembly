@@ -5,6 +5,10 @@
 #include <cstring>
 
 #include "editor/editor_assets.h"
+#ifdef A2EDITOR_PATCH
+#include "editor/editor_crash.h"
+#include "patch/build_version.h"
+#endif
 #include "editor/editor_doc.h"
 #include "editor/editor_frames.h"
 #include "editor/editor_gfx.h"
@@ -13,6 +17,7 @@
 #include "editor/editor_state.h"
 #include "editor/editor_templates.h"
 #include "editor/editor_view.h"
+#include "file.h"
 #include "resource.h"
 
 // =========================================================================
@@ -22,6 +27,7 @@
 class CSplashWnd : public CWnd {
 public:
     CSplashWnd() = default;
+    // 432aa0
     virtual ~CSplashWnd() {
         if (s_pSplashWnd == this) {
             s_pSplashWnd = nullptr;
@@ -147,6 +153,20 @@ public:
     CAboutDlg() : CDialog(100) {}
 
 protected:
+#ifdef A2EDITOR_PATCH
+    virtual BOOL OnInitDialog() override {
+        CDialog::OnInitDialog();
+        if (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
+            CString caption;
+            this->GetWindowText(caption);
+            caption += " [rea2mep ";
+            caption += g_BuildVersion;
+            caption += "]";
+            this->SetWindowText(caption);
+        }
+        return TRUE;
+    }
+#endif
     DECLARE_MESSAGE_MAP()
 };
 
@@ -234,6 +254,9 @@ CMapEditorApp::CMapEditorApp() {
 
 // 418160
 BOOL CMapEditorApp::InitInstance() {
+#ifdef A2EDITOR_PATCH
+    InstallEditorCrashFilter();
+#endif
     {
         CCommandLineInfo splash_cmd;
         this->ParseCommandLine(splash_cmd);
@@ -255,6 +278,26 @@ BOOL CMapEditorApp::InitInstance() {
     CopyStatusText(255, status_tmp);
 
     const char* fatal_msg = nullptr;
+#ifdef A2EDITOR_PATCH
+    const bool has_unpacked_data = (Resources::GetPathType("data") == 2);
+    const bool has_gfx_res = Resources::TryStaticAddResFile("graphics.res");
+    const bool has_main_res = Resources::TryStaticAddResFile("main.res");
+    const bool has_world_res = Resources::TryStaticAddResFile("world.res");
+    Resources::TryStaticAddResFile("locale.res");
+
+    if (!has_unpacked_data && !has_gfx_res) {
+        fatal_msg = "Map Editor TERMINATED: graphics.res (or unpacked data\\) not found.";
+    } else if (!has_unpacked_data && !has_main_res) {
+        fatal_msg = "Map Editor TERMINATED: main.res (or unpacked data\\) not found.";
+    } else if (!has_unpacked_data && !has_world_res) {
+        fatal_msg = "Map Editor TERMINATED: world.res (or unpacked data\\) not found.";
+    } else {
+        Resources::MarkSubstitutedFiles("update.lst");
+        if (InitDirectDrawPixelFormat() == 0) {
+            fatal_msg = "Map Editor TERMINATED: DirectDraw can't start.\nMake sure you have DirectDraw installed and\nYour system in Hi-Color video mode.";
+        }
+    }
+#else
     FILE* f = std::fopen(".\\graphics.res", "r");
     if (f == nullptr) {
         fatal_msg = "Map Editor TERMINATED: graphics.res not found.";
@@ -274,25 +317,49 @@ BOOL CMapEditorApp::InitInstance() {
                 Resources::StaticAddResFile("main.res");
                 Resources::StaticAddResFile("world.res");
                 Resources::MarkSubstitutedFiles("update.lst");
-
                 if (InitDirectDrawPixelFormat() == 0) {
                     fatal_msg = "Map Editor TERMINATED: DirectDraw can't start.\nMake sure you have DirectDraw installed and\nYour system in Hi-Color video mode.";
-                } else {
-                    InitBrightnessLookup();
-                    InitFontColors();
-                    LoadFonts();
-                    ClearTerrainTiles();
-                    LoadTerrainTiles(0x1FFF);
-                    LoadObjectGfx();
-                    LoadUnitGfx();
-                    LoadStructureGfx();
-                    LoadGraphics();
-                    UpdateTimeOfDay(720);
+                }
+            }
+        }
+    }
+#endif
 
-                    g_MainText.Load("main\\text\\main.txt");
-                    g_HeroPictureText.Load("main\\text\\heropicture.txt");
-                    g_ItemNameText.Load("main\\text\\itemserv.txt");
-                    LoadItemNames();
+    if (fatal_msg != nullptr) {
+        ::MessageBoxA(nullptr, fatal_msg, "Fatal Error", MB_OK);
+        return FALSE;
+    }
+
+    InitBrightnessLookup();
+    InitFontColors();
+    LoadFonts();
+    ClearTerrainTiles();
+    LoadTerrainTiles(0x1FFF);
+    LoadObjectGfx();
+    LoadUnitGfx();
+    LoadStructureGfx();
+    LoadGraphics();
+    UpdateTimeOfDay(720);
+
+#ifdef A2EDITOR_PATCH
+    auto load_text_with_locale_fallback = [](auto& table, const char* locale_path, const char* main_path) {
+        ResArchiveFile probe;
+        if (probe.Open(locale_path, 0, nullptr)) {
+            probe.Close();
+            table.Load(locale_path);
+        } else {
+            table.Load(main_path);
+        }
+    };
+    load_text_with_locale_fallback(g_MainText, "locale\\en\\main.txt", "main\\text\\main.txt");
+    load_text_with_locale_fallback(g_HeroPictureText, "locale\\en\\heropicture.txt", "main\\text\\heropicture.txt");
+    load_text_with_locale_fallback(g_ItemNameText, "locale\\en\\itemserv.txt", "main\\text\\itemserv.txt");
+#else
+    g_MainText.Load("main\\text\\main.txt");
+    g_HeroPictureText.Load("main\\text\\heropicture.txt");
+    g_ItemNameText.Load("main\\text\\itemserv.txt");
+#endif
+    LoadItemNames();
 
                     HINSTANCE hinst = AfxGetInstanceHandle();
                     g_CursorHeightDown = ::LoadCursorA(hinst, MAKEINTRESOURCEA(0xB7));
@@ -390,14 +457,17 @@ BOOL CMapEditorApp::InitInstance() {
                                         calc_rc, main_frame, 0, nullptr);
                     g_MiniMapWnd.ShowWindow(SW_SHOWNORMAL);
                     ::UpdateWindow(g_MiniMapWnd.m_hWnd);
+#ifdef A2EDITOR_PATCH
+                    if (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
+                        CString title;
+                        main_frame->GetWindowText(title);
+                        title += " [rea2mep ";
+                        title += g_BuildVersion;
+                        title += "]";
+                        main_frame->SetWindowText(title);
+                    }
+#endif
                     return TRUE;
-                }
-            }
-        }
-    }
-
-    ::MessageBoxA(nullptr, fatal_msg, "Fatal Error", MB_OK);
-    return FALSE;
 }
 
 // 419470
@@ -450,6 +520,9 @@ int CMapEditorApp::ExitInstance() {
     ::DestroyCursor(g_CursorSack);
     ::DestroyCursor(g_CursorSelect);
     ::DestroyCursor(g_CursorEffect);
+#ifdef A2EDITOR_PATCH
+    ::DestroyCursor(g_CursorMusic);
+#endif
     ::DestroyCursor(g_CursorMiniMap);
 
     g_MainText.Free();

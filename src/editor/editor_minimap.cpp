@@ -1,5 +1,8 @@
 #include "editor/editor_minimap.h"
 
+#ifdef A2EDITOR_PATCH
+#include <algorithm>
+#endif
 #include <cstring>
 
 #include "editor/editor_assets.h"
@@ -40,6 +43,10 @@ CMiniMapWnd::CMiniMapWnd() {
     this->primary_surface = nullptr;
     this->ddraw = nullptr;
     this->clipper = nullptr;
+#ifdef A2EDITOR_PATCH
+    this->sw_buf_w = 0;
+    this->sw_buf_h = 0;
+#endif
 }
 
 // 42b6d0
@@ -86,6 +93,7 @@ BOOL CMiniMapWnd::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWOR
     LPCTSTR cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, nullptr, nullptr, nullptr);
     BOOL ok = CWnd::Create(cls, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext);
 
+#ifndef A2EDITOR_PATCH
     DirectDrawCreate(nullptr, &this->ddraw, nullptr);
     if (this->ddraw != nullptr) {
         this->ddraw->SetCooperativeLevel(this->m_hWnd, DDSCL_NORMAL | DDSCL_NOWINDOWCHANGES);
@@ -118,6 +126,7 @@ BOOL CMiniMapWnd::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWOR
         g_selDrawBitmap.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
         this->ddraw->CreateSurface(&g_selDrawBitmap, &this->back_surface, nullptr);
     }
+#endif
 
     return ok;
 }
@@ -286,6 +295,73 @@ void CMiniMapWnd::RebuildMiniMap() {
 
 // 42c2c0
 void CMiniMapWnd::Redraw() {
+#ifdef A2EDITOR_PATCH
+    if (this->m_hWnd == nullptr) {
+        return;
+    }
+
+    RECT client_rc = {};
+    ::GetClientRect(this->m_hWnd, &client_rc);
+    int32_t client_w = client_rc.right - client_rc.left;
+    int32_t client_h = client_rc.bottom - client_rc.top;
+    if (client_w <= 0 || client_h <= 0) {
+        return;
+    }
+
+    int32_t buf_w = (std::max)(client_w, 256);
+    int32_t buf_h = (std::max)(client_h, 256);
+    if (this->sw_buf_w != buf_w || this->sw_buf_h != buf_h) {
+        this->sw_buf_w = buf_w;
+        this->sw_buf_h = buf_h;
+        this->sw_backbuf.resize(static_cast<size_t>(buf_w) * static_cast<size_t>(buf_h));
+    }
+    std::memset(this->sw_backbuf.data(), 0, this->sw_backbuf.size() * sizeof(uint16_t));
+
+    DDSURFACEDESC saved_surf = g_selDrawBitmap;
+    CRect saved_clip = g_clipRect;
+
+    std::memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
+    g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
+    g_selDrawBitmap.dwWidth = static_cast<DWORD>(buf_w);
+    g_selDrawBitmap.dwHeight = static_cast<DWORD>(buf_h);
+    g_selDrawBitmap.lPitch = buf_w * 2;
+    g_selDrawBitmap.lpSurface = this->sw_backbuf.data();
+    SetClipRect(0, 0, buf_w, buf_h);
+
+    CMapEditorView* view = GetActiveEditorView();
+    if (view == nullptr) {
+        FillRect16(0, 0, buf_w, buf_h, MakeRgb16(0, 0, 0));
+    } else {
+        if (this->minimap_bmp == nullptr) {
+            FillRect16(0, 0, buf_w, buf_h, MakeRgb16(0, 0, 0));
+        } else {
+            this->minimap_bmp->Draw(0, 0, 0, 0, 0);
+        }
+
+        int32_t mul = 1;
+        int32_t div = 1;
+        if (this->zoom == -1) {
+            div = 2;
+        } else if (this->zoom == 1) {
+            mul = 2;
+        } else if (this->zoom == 2) {
+            mul = 4;
+        }
+
+        DrawRectOutline16(
+            ((view->scroll_x - 8) * mul) / div,
+            ((view->scroll_y - 8) * mul) / div,
+            ((view->scroll_x + view->view_tiles_x - 9) * mul) / div,
+            ((view->scroll_y + view->view_tiles_y - 9) * mul) / div,
+            MakeRgb16(0xFF, 0xFF, 0xFF));
+    }
+
+    g_selDrawBitmap = saved_surf;
+    g_clipRect = saved_clip;
+
+    CClientDC dc(this);
+    PresentRgb565ToDC(dc.m_hDC, this->sw_backbuf.data(), buf_w, client_w, client_h, client_rc);
+#else
     if (this->back_surface == nullptr || this->primary_surface == nullptr) {
         return;
     }
@@ -330,6 +406,7 @@ void CMiniMapWnd::Redraw() {
     if (this->primary_surface->IsLost() == DDERR_SURFACELOST) {
         this->primary_surface->Restore();
     }
+#endif
 }
 
 // 42c550

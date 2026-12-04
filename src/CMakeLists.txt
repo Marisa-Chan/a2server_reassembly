@@ -301,16 +301,12 @@ set(A2_EDITOR_SOURCES
   editor/res/rom2me.rc
 )
 
-add_executable(rea2me ${A2_EDITOR_SOURCES})
-set_property(TARGET rea2me PROPERTY
-  MSVC_RUNTIME_LIBRARY "MultiThreaded"
+set(A2_EDITOR_PATCH_SOURCES
+  ${BUILD_VERSION_CPP}
+  editor/editor_crash.cpp
 )
-target_compile_definitions(rea2me PRIVATE ${A2_COMPILE_DEFS})
-target_include_directories(rea2me PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/editor"
-  "${CMAKE_CURRENT_SOURCE_DIR}"
-)
-target_link_libraries(rea2me PRIVATE
+
+set(A2_EDITOR_LINK_LIBS
   kernel32.lib
   user32.lib
   gdi32.lib
@@ -322,11 +318,31 @@ target_link_libraries(rea2me PRIVATE
   ddraw.lib
   dxguid.lib
 )
-target_link_options(rea2me PRIVATE ${A2_LINK_OPTS})
-target_compile_options(rea2me PRIVATE
-  $<$<COMPILE_LANGUAGE:CXX>:/MP>
-)
-target_link_options(rea2me PRIVATE
-  $<$<CONFIG:Debug>:/OPT:NOREF>
-  $<$<CONFIG:Debug>:/OPT:NOICF>
-)
+
+add_executable(rea2me ${A2_EDITOR_SOURCES})
+add_executable(rea2mep ${A2_EDITOR_SOURCES} ${A2_EDITOR_PATCH_SOURCES})
+
+foreach(TARGET rea2me rea2mep)
+  set_property(TARGET ${TARGET} PROPERTY
+    MSVC_RUNTIME_LIBRARY "MultiThreaded"
+  )
+  target_compile_definitions(${TARGET} PRIVATE ${A2_COMPILE_DEFS})
+  target_include_directories(${TARGET} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  target_link_libraries(${TARGET} PRIVATE ${A2_EDITOR_LINK_LIBS})
+  target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
+  target_compile_options(${TARGET} PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:/MP>
+  )
+  target_link_options(${TARGET} PRIVATE
+    $<$<CONFIG:Debug>:/OPT:NOREF>
+    $<$<CONFIG:Debug>:/OPT:NOICF>
+  )
+endforeach()
+
+# A2EDITOR_PATCH: Enables 32-bit rendering, unpacked data\ resources, crash dumps, and QoL fixes.
+target_compile_definitions(rea2mep PRIVATE A2EDITOR_PATCH)
+add_dependencies(rea2mep gen_build_version)
+target_link_libraries(rea2mep PRIVATE dbghelp.lib)

@@ -72,6 +72,9 @@ BEGIN_MESSAGE_MAP(CMapEditorView, CView)
     ON_COMMAND(0x8055, &CMapEditorView::OnEditUndo)
     ON_COMMAND(0x802E, &CMapEditorView::OnToolSelectRect)
     ON_COMMAND(0x806B, &CMapEditorView::OnDeleteEntity)
+#ifdef A2EDITOR_PATCH
+    ON_WM_MOUSEWHEEL()
+#endif
 END_MESSAGE_MAP()
 
 // Real context provider used by CGameObject rendering & grid registration
@@ -202,6 +205,10 @@ CMapEditorView::CMapEditorView() {
     this->grid_bytes *= 4;
     this->screen_y_bytes *= 4;
     this->clipboard_fmt = ::RegisterClipboardFormatA("CMapClip");
+#ifdef A2EDITOR_PATCH
+    this->sw_buf_w = 0;
+    this->sw_buf_h = 0;
+#endif
 }
 
 // 41a180
@@ -576,6 +583,55 @@ void CMapEditorView::DrawEntities() {
 
 // 41bb00
 void CMapEditorView::OnDraw(CDC* pDC) {
+#ifdef A2EDITOR_PATCH
+    CMapEditorDoc* doc = this->GetDocument();
+    if (doc == nullptr || doc->map_data == nullptr) {
+        return;
+    }
+
+    ::GetClientRect(this->m_hWnd, &g_ViewClientRect);
+    int32_t client_w = g_ViewClientRect.right - g_ViewClientRect.left;
+    int32_t client_h = g_ViewClientRect.bottom - g_ViewClientRect.top;
+    if (client_w <= 0 || client_h <= 0) {
+        return;
+    }
+
+    // Reserve +32px right margin so DrawFlatTile/DrawSlopeTile render the rightmost
+    // partial tile cleanly without clipping it off or overflowing the row buffer.
+    int32_t buf_w = client_w + 32;
+    int32_t buf_h = client_h;
+    if (this->sw_buf_w != buf_w || this->sw_buf_h != buf_h) {
+        this->sw_buf_w = buf_w;
+        this->sw_buf_h = buf_h;
+        this->sw_backbuf.resize(static_cast<size_t>(buf_w) * static_cast<size_t>(buf_h));
+    }
+    std::memset(this->sw_backbuf.data(), 0, this->sw_backbuf.size() * sizeof(uint16_t));
+
+    std::memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
+    g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
+    g_selDrawBitmap.dwWidth = static_cast<DWORD>(buf_w);
+    g_selDrawBitmap.dwHeight = static_cast<DWORD>(buf_h);
+    g_selDrawBitmap.lPitch = buf_w * 2;
+    g_selDrawBitmap.lpSurface = this->sw_backbuf.data();
+
+    SetClipRect(0, 0, buf_w, buf_h);
+
+    this->ComputeTileHeights();
+    this->RegisterEntitiesOnGrid();
+    this->DrawTerrain();
+    this->DrawEntities();
+
+    RECT clip_rc = {};
+    pDC->GetClipBox(&clip_rc);
+    if (clip_rc.right <= clip_rc.left || clip_rc.bottom <= clip_rc.top) {
+        clip_rc = g_ViewClientRect;
+    }
+    PresentRgb565ToDC(pDC->m_hDC, this->sw_backbuf.data(), buf_w, client_w, client_h, clip_rc);
+
+    if (g_ShowMiniMap != 0 && g_MiniMapWnd.m_hWnd != nullptr) {
+        ::RedrawWindow(g_MiniMapWnd.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+    }
+#else
     if (this->back_surface == nullptr || this->primary_surface == nullptr) {
         return;
     }
@@ -617,6 +673,7 @@ void CMapEditorView::OnDraw(CDC* pDC) {
     if (g_ShowMiniMap != 0 && g_MiniMapWnd.m_hWnd != nullptr) {
         ::RedrawWindow(g_MiniMapWnd.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
     }
+#endif
 }
 
 // 41bc50
@@ -713,6 +770,7 @@ BOOL CMapEditorView::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, D
     LPCTSTR cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, nullptr, nullptr, nullptr);
     BOOL ok = CWnd::Create(cls, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext);
 
+#ifndef A2EDITOR_PATCH
     DirectDrawCreate(nullptr, &this->ddraw, nullptr);
     if (this->ddraw != nullptr) {
         this->ddraw->SetCooperativeLevel(this->m_hWnd, DDSCL_NORMAL | DDSCL_NOWINDOWCHANGES);
@@ -745,9 +803,57 @@ BOOL CMapEditorView::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, D
         g_selDrawBitmap.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
         this->ddraw->CreateSurface(&g_selDrawBitmap, &this->back_surface, nullptr);
     }
+#endif
 
     return ok;
 }
+
+#ifdef A2EDITOR_PATCH
+BOOL CMapEditorView::OnMouseWheel(UINT nFlags, short zDelta, CPoint pt) {
+    CMapEditorDoc* doc = this->GetDocument();
+    if (doc == nullptr || doc->map_data == nullptr || zDelta == 0) {
+        return CView::OnMouseWheel(nFlags, zDelta, pt);
+    }
+
+    int32_t step = -(static_cast<int32_t>(zDelta) / WHEEL_DELTA) * 3;
+    if (step == 0) {
+        step = (zDelta > 0) ? -1 : 1;
+    }
+
+    MapData* map = doc->map_data;
+    int32_t vis_w = map->width - 16;
+    int32_t vis_h = map->height - 16;
+    bool moved = false;
+
+    if ((nFlags & MK_SHIFT) != 0) {
+        int32_t max_pos = (std::max)(vis_w - this->view_tiles_x, 0);
+        int32_t cur = this->scroll_x - 8;
+        int32_t next = (std::max)(0, (std::min)(cur + step, max_pos));
+        if (next != cur) {
+            this->scroll_x = next + 8;
+            this->SetScrollPos(SB_HORZ, next, TRUE);
+            moved = true;
+        }
+    } else {
+        int32_t max_pos = (std::max)(vis_h - this->view_tiles_y, 0);
+        int32_t cur = this->scroll_y - 8;
+        int32_t next = (std::max)(0, (std::min)(cur + step, max_pos));
+        if (next != cur) {
+            this->scroll_y = next + 8;
+            this->SetScrollPos(SB_VERT, next, TRUE);
+            moved = true;
+        }
+    }
+
+    if (moved) {
+        ::RedrawWindow(this->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+        if (g_ShowMiniMap != 0 && g_MiniMapWnd.m_hWnd != nullptr) {
+            g_MiniMapWnd.Redraw();
+        }
+    }
+    return TRUE;
+}
+#endif
 
 // 41c100
 void CMapEditorView::OnMapProps() {

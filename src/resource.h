@@ -167,7 +167,7 @@ struct Resources {
 
     void AddPath(const char* path); // 4e6273 (client: 4eb7a3)
     void AddResFile(const char* path); // 4e605a (client: 4eb58a)
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
     bool TryAddResFile(const char* path);
 #endif
 
@@ -179,7 +179,7 @@ struct Resources {
     static uint16_t GetPathType(const char* path); // 4e6de0 (client: 4ec310)
     static void StaticAddPath(const char* path); // 4e6242 (client: 4eb772)
     static void StaticAddResFile(const char* path); // 4e6211 (client: 4eb741)
-#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
+#if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH) || defined(A2EDITOR_PATCH)
     static bool TryStaticAddResFile(const char* path);
 #endif
 

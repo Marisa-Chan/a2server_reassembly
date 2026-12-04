@@ -1,5 +1,9 @@
 #include "editor_gfx.h"
 
+#ifdef A2EDITOR_PATCH
+#include <algorithm>
+#include <vector>
+#endif
 #include <cstdlib>
 #include <cstring>
 
@@ -15,6 +19,9 @@ IMPLEMENT_DYNAMIC(CA16, CSprite256)
 
 DDSURFACEDESC g_selDrawBitmap = {}; // 49c7c0
 CRect g_clipRect(0, 0, 0, 0);       // 49c5c0
+#ifdef A2EDITOR_PATCH
+uint32_t g_Rgb565To32[65536] = {};
+#endif
 
 uint16_t g_RBitMask = 0xF800; // 47a484
 uint16_t g_GBitMask = 0x07E0; // 47a486
@@ -176,6 +183,30 @@ void FreeBrightnessLookup() {
 
 // 406300
 int32_t InitDirectDrawPixelFormat() {
+#ifdef A2EDITOR_PATCH
+    // Pin internal software rendering to RGB565 and build a 32-bit BGRA LUT
+    // (same strategy as rea2cp), removing the 16-bit desktop & DirectDraw requirement.
+    g_RBitMask = 0xF800;
+    g_GBitMask = 0x07E0;
+    g_BBitMask = 0x001F;
+    g_RBitShift = 11;
+    g_GBitShift = 5;
+    g_BBitShift = 0;
+    g_RBits = 5;
+    g_GBits = 6;
+    g_BBits = 5;
+
+    for (uint32_t c = 0; c < 65536; ++c) {
+        uint32_t r5 = (c >> 11) & 0x1Fu;
+        uint32_t g6 = (c >> 5) & 0x3Fu;
+        uint32_t b5 = c & 0x1Fu;
+        uint32_t r8 = (r5 << 3) | (r5 >> 2);
+        uint32_t g8 = (g6 << 2) | (g6 >> 4);
+        uint32_t b8 = (b5 << 3) | (b5 >> 2);
+        g_Rgb565To32[c] = 0xFF000000u | (r8 << 16) | (g8 << 8) | b8;
+    }
+    return 1;
+#else
     IDirectDraw* lpDD = nullptr;
     if (DirectDrawCreate(nullptr, &lpDD, nullptr) != DD_OK) {
         return 0;
@@ -233,7 +264,52 @@ int32_t InitDirectDrawPixelFormat() {
     lpPrimary->Release();
     lpDD->Release();
     return ok;
+#endif
 }
+
+#ifdef A2EDITOR_PATCH
+void PresentRgb565ToDC(HDC hdc, const uint16_t* src, int32_t src_pitch_px,
+                       int32_t src_w, int32_t src_h, const RECT& clip_rc) {
+    if (hdc == nullptr || src == nullptr || src_pitch_px <= 0 || src_w <= 0 || src_h <= 0) {
+        return;
+    }
+
+    int32_t x0 = (std::max)(static_cast<int32_t>(clip_rc.left), 0);
+    int32_t y0 = (std::max)(static_cast<int32_t>(clip_rc.top), 0);
+    int32_t x1 = (std::min)(static_cast<int32_t>(clip_rc.right), src_w);
+    int32_t y1 = (std::min)(static_cast<int32_t>(clip_rc.bottom), src_h);
+    int32_t w = x1 - x0;
+    int32_t h = y1 - y0;
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+
+    static std::vector<uint32_t> s_bgra;
+    size_t needed = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (s_bgra.size() < needed) {
+        s_bgra.resize(needed);
+    }
+
+    for (int32_t row = 0; row < h; ++row) {
+        const uint16_t* srow = src + static_cast<size_t>(y0 + row) * static_cast<size_t>(src_pitch_px) + x0;
+        uint32_t* drow = s_bgra.data() + static_cast<size_t>(row) * static_cast<size_t>(w);
+        for (int32_t col = 0; col < w; ++col) {
+            drow[col] = g_Rgb565To32[srow[col]];
+        }
+    }
+
+    BITMAPINFO bmi = {};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h; // top-down
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    ::SetDIBitsToDevice(hdc, x0, y0, static_cast<DWORD>(w), static_cast<DWORD>(h),
+                        0, 0, 0, static_cast<UINT>(h), s_bgra.data(), &bmi, DIB_RGB_COLORS);
+}
+#endif
 
 // 4064e0
 void SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b) {
@@ -247,6 +323,22 @@ void SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b) {
 void BlitBmp64k(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint16_t* src, int32_t sw, int32_t sh) {
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
+
+#ifdef A2EDITOR_PATCH
+    if (src == nullptr || g_selDrawBitmap.lpSurface == nullptr || sw <= 0 || sh <= 0) {
+        return;
+    }
+    if (sx0 < 0) {
+        dx -= sx0;
+        w += sx0;
+        sx0 = 0;
+    }
+    if (sy0 < 0) {
+        dy -= sy0;
+        h += sy0;
+        sy0 = 0;
+    }
+#endif
 
     if (dx < g_clipRect.left) {
         w += dx - g_clipRect.left;
@@ -264,6 +356,17 @@ void BlitBmp64k(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, i
     if (dy + h >= g_clipRect.bottom) {
         h = g_clipRect.bottom - dy;
     }
+#ifdef A2EDITOR_PATCH
+    if (sx0 >= sw || sy0 >= sh) {
+        return;
+    }
+    if (sx0 + w > sw) {
+        w = sw - sx0;
+    }
+    if (sy0 + h > sh) {
+        h = sh - sy0;
+    }
+#endif
     if (w <= 0 || h <= 0) {
         return;
     }
@@ -283,6 +386,22 @@ void BlitBmp64kMasked(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t 
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
 
+#ifdef A2EDITOR_PATCH
+    if (src == nullptr || g_selDrawBitmap.lpSurface == nullptr || sw <= 0 || sh <= 0) {
+        return;
+    }
+    if (sx0 < 0) {
+        dx -= sx0;
+        w += sx0;
+        sx0 = 0;
+    }
+    if (sy0 < 0) {
+        dy -= sy0;
+        h += sy0;
+        sy0 = 0;
+    }
+#endif
+
     if (dx < g_clipRect.left) {
         w += dx - g_clipRect.left;
         sx0 += g_clipRect.left - dx;
@@ -299,6 +418,17 @@ void BlitBmp64kMasked(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t 
     if (dy + h >= g_clipRect.bottom) {
         h = g_clipRect.bottom - dy;
     }
+#ifdef A2EDITOR_PATCH
+    if (sx0 >= sw || sy0 >= sh) {
+        return;
+    }
+    if (sx0 + w > sw) {
+        w = sw - sx0;
+    }
+    if (sy0 + h > sh) {
+        h = sh - sy0;
+    }
+#endif
     if (w <= 0 || h <= 0) {
         return;
     }
@@ -1439,6 +1569,10 @@ CBitmap* CGameBitmap::CreateCBitmap(int32_t width, int32_t height, int32_t start
     uint8_t* buf = new uint8_t[cb];
 
     DDSURFACEDESC saved = g_selDrawBitmap;
+#ifdef A2EDITOR_PATCH
+    CRect saved_clip = g_clipRect;
+    SetClipRect(0, 0, width, height);
+#endif
     memset(&g_selDrawBitmap, 0, sizeof(g_selDrawBitmap));
     g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
     g_selDrawBitmap.dwWidth = static_cast<DWORD>(width);
@@ -1469,8 +1603,29 @@ CBitmap* CGameBitmap::CreateCBitmap(int32_t width, int32_t height, int32_t start
     CBitmap* bmp = new CBitmap();
     CWnd* main_wnd = AfxGetMainWnd();
     CDC* dc = main_wnd->GetDC();
+#ifdef A2EDITOR_PATCH
+    size_t px_count = static_cast<size_t>(width) * static_cast<size_t>(height);
+    std::vector<uint32_t> bgra(px_count);
+    const uint16_t* src16 = reinterpret_cast<const uint16_t*>(buf);
+    for (size_t i = 0; i < px_count; ++i) {
+        bgra[i] = g_Rgb565To32[src16[i]];
+    }
+    BITMAPINFO bmi = {};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = width;
+    bmi.bmiHeader.biHeight = -height;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    HBITMAP hbmp = ::CreateDIBitmap(dc->m_hDC, &bmi.bmiHeader, CBM_INIT, bgra.data(), &bmi, DIB_RGB_COLORS);
+    if (hbmp != nullptr) {
+        bmp->Attach(hbmp);
+    }
+    g_clipRect = saved_clip;
+#else
     bmp->CreateCompatibleBitmap(dc, width, height);
     bmp->SetBitmapBits(static_cast<DWORD>(cb), buf);
+#endif
     main_wnd->ReleaseDC(dc);
 
     g_selDrawBitmap = saved;
