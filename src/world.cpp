@@ -802,7 +802,7 @@ uint8_t World::CanClaimMoveCell(Unit* unit, PosYX yx) {
         return 1;
     }
 
-    if (unit_at_yx->ai_state->cast_action == 1 || unit_at_yx->ai_state->cast_action == 4) {
+    if (unit_at_yx->ai_state->cast_action == UnitAiState::ACTION_MOVE || unit_at_yx->ai_state->cast_action == UnitAiState::ACTION_APPROACH_UNIT) {
         if (unit->ai_state->command_to == yx.val) {
             return 0;
         }
@@ -1101,7 +1101,7 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
     if (target == nullptr) {
         this->SetIdleOrRetreat(caster, 0);
     } else {
-        caster->ai_state->cast_action = 8;
+        caster->ai_state->cast_action = UnitAiState::ACTION_CAST_UNIT;
         caster->ai_state->cast_target = target;
         caster->ai_state->spell = spell;
         caster->ai_state->max_range = this->UnitMaxRange(caster);
@@ -1342,7 +1342,7 @@ void World::OrderSwarmTo(Unit* unit, uint8_t x, uint8_t y) {
     unit->order_state = Unit::ORDER_PICKUP;
     unit->ai_state->command_to = ((uint16_t)y << 8) + x;
     unit->eye->target_reached = 0;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5a99c7 (client: 577b37)
@@ -1350,7 +1350,7 @@ void World::OrderGatherLoot(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_LOOT_NEARBY;
     unit->eye->target_reached = 0;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // Record a PvP hit: mark the attacker in UnitAiState, update diplomacy, push a combat
@@ -1438,40 +1438,40 @@ void World::MonsterAiTick(Unit* unit) {
         }
 
         switch (unit->ai_state->cast_action) {
-        case 1:
+        case UnitAiState::ACTION_MOVE:
             this->DoMoveStepTo(unit, unit->ai_state->command_to, 0);
             break;
-        case 2:
+        case UnitAiState::ACTION_ATTACK:
             this->StartAttack(unit);
             break;
-        case 4:
+        case UnitAiState::ACTION_APPROACH_UNIT:
             this->StepTowardUnit(unit, unit->ai_state->approach_target);
             break;
-        case 5:
+        case UnitAiState::ACTION_CHASE_ATTACK:
             this->ChaseOrAttack(unit);
             break;
-        case 6:
+        case UnitAiState::ACTION_TURN_ATTACK:
             this->TickRangedApproach(unit);
             break;
-        case 7:
+        case UnitAiState::ACTION_PICKUP:
             this->FinishSwarmArrival(unit);
             break;
-        case 8:
+        case UnitAiState::ACTION_CAST_UNIT:
             this->ChaseOrCast(unit);
             break;
-        case 9:
+        case UnitAiState::ACTION_CAST_POS:
             this->ChaseOrAreaCast(unit);
             break;
-        case 10:
+        case UnitAiState::ACTION_TURN:
             this->DoTurnTo(unit, unit->eye->target_facing);
             break;
-        case 11:
+        case UnitAiState::ACTION_IDLE_FIDGET:
             this->DoIdleFidget(unit);
             break;
-        case 12:
+        case UnitAiState::ACTION_GATHER_LOOT:
             this->CheckMoveArrival(unit);
             break;
-        case 15:
+        case UnitAiState::ACTION_ENTER_BUILDING:
             this->ApproachBuilding(unit, unit);
             break;
         default:
@@ -1547,7 +1547,7 @@ void World::MonsterAiTick(Unit* unit) {
             this->ResetUnitToHold(unit);
         } else if (unit->order_state == Unit::ORDER_PATROL_STEP) {
             unit->ai_state->patrol_reanchor = 1;
-            unit->ai_state->cast_action = 0;
+            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
             uint8_t x2 = unit->ai_state->patrol_waypoint.x;
             uint8_t y2 = unit->ai_state->patrol_waypoint.y;
             uint8_t x1 = unit->position->GetX();
@@ -1569,7 +1569,7 @@ void World::MonsterAiTick(Unit* unit) {
         } else if (unit->order_state == Unit::ORDER_SCRIPT_PATROL) {
             unit->ai_state->ai_state = 0xFF;
         } else {
-            unit->ai_state->cast_action = 0;
+            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
             this->AcquireNearestTarget(unit);
         }
     }
@@ -1628,13 +1628,13 @@ void World::AcquireNearestTarget(Unit* unit) {
 
     if (best_target != nullptr) {
         unit->ai_state->attack_target = best_target;
-        unit->ai_state->cast_action = 6;
+        unit->ai_state->cast_action = UnitAiState::ACTION_TURN_ATTACK;
         this->TickRangedApproach(unit);
     } else {
         if (!unit->pOwner->is_ai) {
-            unit->ai_state->cast_action = 0;
+            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         } else {
-            unit->ai_state->cast_action = 0xb;
+            unit->ai_state->cast_action = UnitAiState::ACTION_IDLE_FIDGET;
             this->DoIdleFidget(unit);
         }
     }
@@ -1786,7 +1786,7 @@ int32_t World::ShouldPursueTarget(Unit* caster, Unit* target) {
             }
         }
         if (best_ratio >= 1.0) {
-            caster->ai_state->cast_action = 0;
+            caster->ai_state->cast_action = UnitAiState::ACTION_NONE;
             return 1;
         }
         caster->ai_state->action_done = 1;
@@ -1843,12 +1843,12 @@ int32_t World::ShouldAutobuff(Unit* caster, Unit* target) {
 // 5a7b44 (client: 575cb4) - Autobuff handler: pick and cast buff spells on self or allies.
 void World::DoAutobuff(Unit* unit) {
     if (unit->mp < 5) {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         return;
     }
 
     if (unit->pOwner->settings->autobuff_mask.tier_low == 0) {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         return;
     }
 
@@ -1906,12 +1906,12 @@ void World::DoAutobuff(Unit* unit) {
 
     // Check autobuff_mask bit for medium-level buffs.
     if (unit->pOwner->settings->autobuff_mask.tier_medium == 0) {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         return;
     }
 
     if (unit->mp < 10) {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         return;
     }
 
@@ -1954,12 +1954,12 @@ void World::DoAutobuff(Unit* unit) {
 
     // Check autobuff_mask bit for high-level buffs.
     if (unit->pOwner->settings->autobuff_mask.tier_high == 0) {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         return;
     }
 
     if (unit->mp < 40) {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         return;
     }
 
@@ -2046,7 +2046,7 @@ void World::DoAutobuff(Unit* unit) {
         return;
     }
 
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // Run trigger action.
@@ -2734,7 +2734,7 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
         this->SetIdleOrRetreat(unit, 0);
     } else if (!unit->pOwner->is_ai) {
         if (!unit->IsMage() || this->ShouldPursueTarget(unit, chosen_target) == 0) {
-            unit->ai_state->cast_action = 5;
+            unit->ai_state->cast_action = UnitAiState::ACTION_CHASE_ATTACK;
             unit->ai_state->attack_target = chosen_target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             unit->ai_state->max_range = unit->max_range;
@@ -2750,7 +2750,7 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
         }
     } else {
         if (!unit->IsMage() || this->PickAttackSpell(unit, chosen_target) == 0) {
-            unit->ai_state->cast_action = 5;
+            unit->ai_state->cast_action = UnitAiState::ACTION_CHASE_ATTACK;
             unit->ai_state->attack_target = chosen_target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
             unit->ai_state->max_range = unit->max_range;
@@ -2804,7 +2804,7 @@ void World::SetIdleOrRetreat(Unit* unit, int retreat) {
 // 5a6e59 (client: 574fc9) - retreat helper.
 void World::DoRetreat(Unit* unit) {
     if (unit->pOwner->is_ai) {
-        unit->ai_state->cast_action = 0x0B;
+        unit->ai_state->cast_action = UnitAiState::ACTION_IDLE_FIDGET;
         if (unit->IsMage()) {
             this->CastSelfHealOrBuff(unit);
         }
@@ -2819,7 +2819,7 @@ void World::PursueTarget(Unit* unit, Unit* target) {
         return;
     }
 
-    unit->ai_state->cast_action = 6;
+    unit->ai_state->cast_action = UnitAiState::ACTION_TURN_ATTACK;
     unit->ai_state->attack_target = target;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
     unit->ai_state->max_range = unit->max_range;
@@ -2870,7 +2870,7 @@ void World::OrderCastAtUnit(Unit* unit, Unit* target, Spell* spell) {
     unit->ai_state->cast_target = target;
     unit->ai_state->spell = spell;
     unit->ai_state->max_range = spell->max_range;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5a9832 (client: 5779a2)
@@ -2903,7 +2903,7 @@ void World::OrderHoldPosition(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_HOLD_POSITION;
     unit->ai_state->anchor_pos = unit->position->GetYX();
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5a9a6a (client: 577bda) - World callback: register newly summoned/placed unit
@@ -3117,7 +3117,7 @@ void World::OrderEngageTarget(Unit* unit, Unit* target) {
         unit->order_state = Unit::ORDER_ATTACK_UNIT;
         unit->ai_state->attack_target = target;
         unit->ai_state->max_range = this->UnitMaxRange(unit);
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
     }
 }
 
@@ -3128,7 +3128,7 @@ void World::OrderAreaCast(Unit* unit, uint8_t x, uint8_t y, Spell* spell) {
     unit->ai_state->cast_pos = PosYX(x, y).val;
     unit->ai_state->spell = spell;
     unit->ai_state->max_range = spell->max_range;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5a943b (client: 5775ab) - helper for GroupStopCommand. - helper used by GroupStopCommand: set unit to retreat/evade state.
@@ -3136,7 +3136,7 @@ void World::OrderStandGround(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_STAND_GROUND;
     unit->ai_state->anchor_pos = unit->position->CompatGetYX();
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5a9482 (client: 5775f2) - order `unit` to follow/guard `target` (state 8).
@@ -3147,7 +3147,7 @@ void World::OrderAttackTarget(Unit* unit, Unit* target, uint8_t range) {
     } else {
         unit->order_state = Unit::ORDER_DEFEND_TARGET;
         unit->ai_state->follow_target = target;
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         unit->ai_state->range = (range != 0) ? range : 3;
     }
 }
@@ -3160,7 +3160,7 @@ void World::OrderFollowTarget(Unit* unit, Unit* target, uint8_t range) {
     } else {
         unit->order_state = Unit::ORDER_FOLLOW;
         unit->ai_state->follow_target = target;
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         unit->ai_state->range = (range != 0) ? range : 3;
     }
 }
@@ -3175,7 +3175,7 @@ void World::OrderPatrolTo(Unit* unit, uint8_t x, uint8_t y) {
     unit->ai_state->positions_list->AddTail(PosYX(x, y).val);
     unit->ai_state->patrol_waypoint = unit->ai_state->positions_list->GetTail();
     unit->ai_state->patrol_reanchor = 0;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
     this->map_stuff->visibility.ScanUnitVisibility(unit, unit->position->CompatGetYX());
 }
 
@@ -3183,7 +3183,7 @@ void World::OrderPatrolTo(Unit* unit, uint8_t x, uint8_t y) {
 void World::OrderTeleportHome(Unit* unit) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_RETURN_HOME;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5aa426 (client: 578596) - turn unit to face `facing`; if already facing, clear cast action.
@@ -3192,7 +3192,7 @@ void World::DoTurnTo(Unit* unit, uint8_t facing) {
         this->map_stuff->SetFacing(unit, facing);
         unit->exec_state = Unit::EXEC_STEP;
     } else {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         unit->exec_state = Unit::EXEC_IDLE;
     }
 }
@@ -3231,7 +3231,7 @@ void World::OrderEnterBuilding(Unit* unit, Building* building) {
     unit->order_state = Unit::ORDER_ENTER_BUILDING;
     unit->ai_state->enter_building = building;
     unit->ai_state->max_range = 1;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 
     PosYX command_to = building->position->CompatGetYX();
     unit->ai_state->command_to = command_to.val;
@@ -3334,7 +3334,7 @@ void World::OrderMoveTo(Unit* unit, uint8_t x, uint8_t y) {
     unit->order_state = Unit::ORDER_MOVE;
     unit->ai_state->command_to = PosYX(x, y).val;
     unit->eye->target_reached = 0;
-    unit->ai_state->cast_action = 1;
+    unit->ai_state->cast_action = UnitAiState::ACTION_MOVE;
 }
 
 // 5aa375 (client: 5784e5) - set a unit to move/cast toward `yx`.
@@ -3393,13 +3393,13 @@ void World::TickRangedApproach(Unit* unit) {
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         uint8_t max_range = unit->max_range;
         if (max_range < 2 && !unit->pOwner->is_ai && unit->ai_state->spell_id != spell::heal) {
-            unit->ai_state->cast_action = 0;
+            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
             return;
         }
 #else
         uint8_t max_range = this->UnitMaxRange(unit);
         if (max_range < 2 && !unit->pOwner->is_ai) {
-            unit->ai_state->cast_action = 0;
+            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
             return;
         }
 #endif
@@ -3532,7 +3532,7 @@ void World::OrderGuardPosition(Unit* unit) {
     } else {
         unit->ai_state->anchor_pos = unit->position->GetYX();
     }
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5aa97e (client: 578aee)
@@ -3555,7 +3555,7 @@ void World::CheckMoveArrival(Unit* unit) {
     if (unit->position->CompatGetYX() == unit->ai_state->command_to && unit->position->IsAtCellCenter() != 0) {
         if (unit->exec_state == Unit::EXEC_PICKUP) {
             unit->exec_state = Unit::EXEC_IDLE;
-            unit->ai_state->cast_action = 0;
+            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         } else {
             unit->exec_state = Unit::EXEC_PICKUP;
         }
@@ -3669,7 +3669,7 @@ void World::IdleSelfBuff(Unit* unit) {
     if (unit->IsMage()) {
         this->DoAutobuff(unit);
     } else {
-        unit->ai_state->cast_action = 0;
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
     }
 }
 
@@ -3683,7 +3683,7 @@ void World::DoScriptedPatrol(Unit* unit) {
         unit->scan_range = (unit->scan_range & 0x00FF) | 0x0500;
         unit->max_range = 5;
         this->DoGuardScan(unit);
-        if (unit->ai_state->cast_action == 6) {
+        if (unit->ai_state->cast_action == UnitAiState::ACTION_TURN_ATTACK) {
             this->patrol_counter++;
         }
         if (this->patrol_counter != 0) {
@@ -3730,7 +3730,7 @@ void World::DoScriptedPatrol(Unit* unit) {
 
 // 5a8778 (client: 5768e8)
 void World::DoMoveStep(Unit* unit, uint16_t target_yx) {
-    unit->ai_state->cast_action = 1;
+    unit->ai_state->cast_action = UnitAiState::ACTION_MOVE;
     unit->ai_state->command_to = target_yx;
 }
 
@@ -3832,7 +3832,7 @@ void World::TickAttackTarget(Unit* unit, Unit* target) {
         }
 
         uint8_t cast_action = unit->ai_state->cast_action;
-        if (cast_action != 5 && cast_action != 6 && cast_action != 8 && cast_action != 9) {
+        if (cast_action != UnitAiState::ACTION_CHASE_ATTACK && cast_action != UnitAiState::ACTION_TURN_ATTACK && cast_action != UnitAiState::ACTION_CAST_UNIT && cast_action != UnitAiState::ACTION_CAST_POS) {
             if (distance < 2) {
                 uint32_t packed_yyxx = (target->position->GetY() << 24) | (target->position->GetX() << 8);
                 int16_t result = this->map_stuff->ClampPosToMap(unit, packed_yyxx, range);
@@ -4019,13 +4019,13 @@ void World::FleeFromEnemies(Unit* unit) {
 
 // 5a59e2 (client: 573b52)
 void World::DoPatrolTick(Unit* unit) {
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
     if (unit->ai_state->patrol_reanchor != 0) {
         unit->ai_state->anchor_pos = unit->position->CompatGetYX();
         unit->ai_state->patrol_reanchor = 0;
     }
     this->AdvancePatrol(unit);
-    if (unit->ai_state->cast_action == 0 || unit->ai_state->cast_action == 0xB) {
+    if (unit->ai_state->cast_action == UnitAiState::ACTION_NONE || unit->ai_state->cast_action == UnitAiState::ACTION_IDLE_FIDGET) {
         unit->ai_state->patrol_reanchor = 1;
         uint16_t pos = unit->ai_state->patrol_waypoint.val;
         if (unit->position->CompatGetYX() == pos) {
@@ -4082,13 +4082,13 @@ void World::AdvancePatrol(Unit* unit) {
 
 // 5a6da3 (client: 574f13)
 void World::BeginEnterBuilding(Unit* unit, Building* building) {
-    unit->ai_state->cast_action = 0xF;
+    unit->ai_state->cast_action = UnitAiState::ACTION_ENTER_BUILDING;
     unit->ai_state->enter_building = building;
 }
 
 // 5a551c (client: 57368c) - set up a position-targeted cast action.
 void World::BeginPositionCast(Unit* unit, uint16_t pos_yx, Spell* spell) {
-    unit->ai_state->cast_action = 9;
+    unit->ai_state->cast_action = UnitAiState::ACTION_CAST_POS;
     unit->ai_state->cast_pos = pos_yx;
     unit->ai_state->spell = spell;
     unit->ai_state->max_range = spell->max_range;
@@ -4125,14 +4125,14 @@ void World::DoSwarmMoveStep(Unit* unit, uint16_t pos_yx) {
     if (pos_yx != unit->position->CompatGetYX()) {
         this->DoMoveStep(unit, pos_yx);
     } else {
-        unit->ai_state->cast_action = 7;
+        unit->ai_state->cast_action = UnitAiState::ACTION_PICKUP;
         unit->ai_state->command_to = pos_yx;
     }
 }
 
 // 5a8829 (client: 576999)
 void World::BeginChase(Unit* unit, Unit* target, uint8_t range) {
-    unit->ai_state->cast_action = 4;
+    unit->ai_state->cast_action = UnitAiState::ACTION_APPROACH_UNIT;
     unit->ai_state->approach_target = target;
     if (range != 0) {
         unit->ai_state->max_range = range;
@@ -4148,7 +4148,7 @@ void World::DoGatherLootStep(Unit* unit) {
     // reachable, instead of re-picking by Chebyshev ring distance every 16 ticks
     // (which causes oscillation between two sacks when detouring around obstacles).
     uint16_t cur_target = unit->ai_state->command_to;
-    if (unit->ai_state->cast_action == 0xC && cur_target != 0 && (unit->eye->target_reached == 0 || unit->position->CompatGetYX() == cur_target) && this->map_stuff->IsPassableSackCell(unit, cur_target) != 0) {
+    if (unit->ai_state->cast_action == UnitAiState::ACTION_GATHER_LOOT && cur_target != 0 && (unit->eye->target_reached == 0 || unit->position->CompatGetYX() == cur_target) && this->map_stuff->IsPassableSackCell(unit, cur_target) != 0) {
         return;
     }
 #endif
@@ -4157,7 +4157,7 @@ void World::DoGatherLootStep(Unit* unit) {
         this->OrderHoldPosition(unit);
     } else {
         unit->ai_state->command_to = this->map_stuff->sack_cells.GetHead();
-        unit->ai_state->cast_action = 0xC;
+        unit->ai_state->cast_action = UnitAiState::ACTION_GATHER_LOOT;
 #if defined(A2SERVER_PATCH) || defined(A2CLIENT_PATCH)
         unit->eye->target_reached = 0;
 #endif
@@ -4170,7 +4170,7 @@ void World::OrderWalkTo(Unit* unit, uint8_t a, uint8_t b) {
     this->BeginUnitOrder(unit);
     unit->order_state = Unit::ORDER_ATTACK_MOVE;
     unit->ai_state->command_to = PosYX{a, b}.val;
-    unit->ai_state->cast_action = 0;
+    unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
 // 5ab5e3 (client: 579753)
@@ -4860,7 +4860,7 @@ void World::CheckOP_8(TriggerCheck* check) {
 
 // 5b31c9 (client: 581339) - Is unit make attack
 void World::CheckOP_9(TriggerCheck* check) {
-    if (check->unit->ai_state->cast_action == 5) {
+    if (check->unit->ai_state->cast_action == UnitAiState::ACTION_CHASE_ATTACK) {
         this->trigger_variables[check->id] = check->unit->ai_state->attack_target->TokenID;
     } else {
         this->trigger_variables[check->id] = 0;

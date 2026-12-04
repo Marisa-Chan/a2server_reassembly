@@ -75,6 +75,22 @@ ASSERT_OFFSET(UnitEye, place_x, 0x82);
 ASSERT_SIZE(UnitEye, 0xb4);
 
 struct UnitAiState {
+    enum Action : uint8_t {
+        ACTION_NONE           = 0,
+        ACTION_MOVE           = 1,
+        ACTION_ATTACK         = 2,
+        ACTION_APPROACH_UNIT  = 4,
+        ACTION_CHASE_ATTACK   = 5,
+        ACTION_TURN_ATTACK    = 6,
+        ACTION_PICKUP         = 7,
+        ACTION_CAST_UNIT      = 8,
+        ACTION_CAST_POS       = 9,
+        ACTION_TURN           = 10,
+        ACTION_IDLE_FIDGET    = 11,
+        ACTION_GATHER_LOOT    = 12,
+        ACTION_ENTER_BUILDING = 15,
+    };
+
     PosYX anchor_pos;
     PosYX patrol_waypoint;
     uint32_t patrol_reanchor;

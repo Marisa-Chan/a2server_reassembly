@@ -354,7 +354,7 @@ static bool TangarOnCast(Unit* unit) {
         return false;
     }
     uint8_t action = unit->ai_state->cast_action;
-    return action == 8 || action == 9;
+    return action == UnitAiState::ACTION_CAST_UNIT || action == UnitAiState::ACTION_CAST_POS;
 }
 #endif
 
@@ -456,9 +456,9 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
             uint8_t facing = this->GetFacingFor(unit, next_yx);
             if (unit->eye->facing != facing) {
                 this->FacePosition(unit, next_yx);
-                unit->ai_state->cast_action = 10;
+                unit->ai_state->cast_action = UnitAiState::ACTION_TURN;
             } else {
-                unit->ai_state->cast_action = 0;
+                unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
             }
         } else {
             this->PickNextPathTarget(unit, nullptr);
@@ -2310,7 +2310,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
                 }
             }
 
-            if (unit->group->order_state->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == 5) {
+            if (unit->group->order_state->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == UnitAiState::ACTION_CHASE_ATTACK) {
                 int32_t size = unit->GetTokenSize();
                 uint8_t range = this->BoxDistance(step, dest.val, size);
                 if (this->world->UnitMaxRange(unit) < range) {
