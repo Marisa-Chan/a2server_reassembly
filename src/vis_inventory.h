@@ -16,8 +16,8 @@ public:
     virtual int32_t AppendItem(TokenEntry* entry); // 4a56c3 (client: 4a96f2)
     virtual TokenEntry* TakeItemById(uint32_t id); // 4a57a1 (client: 4a97d0)
     virtual TokenEntry* SplitItem(TokenEntry* entry, int32_t num); // 4a58dc (client: 4a990b)
-    virtual int32_t GetSlotAt(int32_t x, int32_t y); // 4a79a0 (client: 4ab810)
-    virtual int32_t GetSlotAtPoint(const CPoint* pt); // 4a7990 (client: 4ab800)
+    virtual int32_t GetSlotAt(const CPoint& pt); // 4a79a0 (client: 4ab810)
+    virtual int32_t GetSlotAtPoint(const CPoint& pt); // 4a7990 (client: 4ab800)
     virtual void BindGridSource(CArray<TokenEntry*>* arr); // 4a4da9 (client: 4a8dd9)
     virtual void BindUnitInventory(CGameObject* uni); // 4a4d05 (client: 4a8d35)
     virtual void UpdateVisibleStart(); // 4a4e28 (client: 4a8e58)
@@ -74,7 +74,7 @@ public:
 
     virtual int32_t InsertItem(TokenEntry* entry, int32_t idx) override; // 4a79f0 (client: 4ab9d0)
     virtual int32_t AppendItem(TokenEntry* entry) override; // 4a79c0 (client: 4ab9a0)
-    virtual int32_t GetSlotAt(int32_t x, int32_t y) override; // 4a6d11 (client: 4aad40)
+    virtual int32_t GetSlotAt(const CPoint& pt) override; // 4a6d11 (client: 4aad40)
     virtual int32_t GetTransferTab() override; // 4a7a20 (client: 4aba00)
 
     VisBagInventory(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 4a630b (client: 4aa33a)
@@ -99,8 +99,8 @@ public:
     virtual int32_t OnRButtonUp(uint32_t wparam, CPoint pos) override; // 4b62b4 (client: 4bac7e)
     virtual int32_t OnRButtonDblClk(uint32_t wparam, CPoint pos) override; // 4b62c6 (client: 4bac90)
 
-    virtual int32_t GetSlotAt(int32_t x, int32_t y) override; // 4b4fa3 (client: 4b9973)
-    virtual int32_t GetSlotAtPoint(const CPoint* pt) override; // 4b4e88 (client: 4b9858)
+    virtual int32_t GetSlotAt(const CPoint& pt) override; // 4b4fa3 (client: 4b9973)
+    virtual int32_t GetSlotAtPoint(const CPoint& pt) override; // 4b4e88 (client: 4b9858)
     virtual void BindGridSource(CArray<TokenEntry*>* arr) override; // 4b4d91 (client: 4b9761)
     virtual int32_t GetTransferTab() override; // 4b9e40 (client: 4be810)
 

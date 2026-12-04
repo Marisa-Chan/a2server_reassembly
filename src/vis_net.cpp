@@ -512,8 +512,8 @@ const char* VisNetMapList::GetHint() {
     CRect client;
     this->ClientRectToScreen(&client, this->rect);
 
-    if (g_mousept.x < client.left + 0x12C) {
-        int32_t idx = this->vis_start_index + this->YToIndex(g_mousept.y);
+    if (g_mousept.GetX() < client.left + 0x12C) {
+        int32_t idx = this->vis_start_index + this->YToIndex(g_mousept.GetY());
         if (!this->IsValidIndex(idx)) {
             return nullptr;
         }
@@ -523,7 +523,7 @@ const char* VisNetMapList::GetHint() {
         return info->tooltip;
     }
 
-    if (g_mousept.x < client.left + 0x180) {
+    if (g_mousept.pos.x < client.left + 0x180) {
         return txt_dialogs.GetLine(0x86);
     }
 

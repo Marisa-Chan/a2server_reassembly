@@ -47,10 +47,8 @@ enum {
 
 struct MouseRenderSnapshot {
     CSprite256* cursor_sprite = nullptr;
-    int32_t x = 0;
-    int32_t y = 0;
-    int32_t x_offset = 0;
-    int32_t y_offset = 0;
+    CPoint pos;
+    CPoint offset;
     int32_t frame = 0;
     bool cursor_visible = false;
     bool hint_state = false;
@@ -63,7 +61,7 @@ struct MouseRenderSnapshot {
 class CMousePointer : public CObject {
     DECLARE_DYNAMIC(CMousePointer);
 public:
-    virtual ~CMousePointer(); // 42693e (client: 42886c)
+    virtual ~CMousePointer() {}; // 42693e (client: 42886c)
 
     CMousePointer(); // 4264eb (client: 428419)
 
@@ -75,14 +73,16 @@ public:
     int32_t GetX(); // 41ecc0 (client: 420840)
     int32_t GetY(); // 41ece0 (client: 420860)
 
+    inline CPoint GetPos() const { return this->pos; }
+
     void CheckHintValues(); // 42709f (client: 428fcd)
     void DrawToScreen(); // 426ce2 (client: 428c10)
     // void EraseCursor(); // 426df7 (client: 428d25)
     void ForceDisableHint(); // 4287d9 (client: 42a6f5)
-    void Paint(); // 426ca3 (client: 428bd1)
-    void PaintHint(); // 4282bb (client: 42a1e9)
-    void PaintSelectFrame(); // 427e71 (client: 429d9f)
-    void Repaint(CPoint point); // 426eb6 (client: 428de4)
+    // void Paint(); // 426ca3 (client: 428bd1)
+    // void PaintHint(); // 4282bb (client: 42a1e9)
+    // void PaintSelectFrame(); // 427e71 (client: 429d9f)
+    // void Repaint(CPoint point); // 426eb6 (client: 428de4)
     // void RepaintHint(); // 428779 (client: 42a695)
     void ResetUserMsgTimer(); // 42707e (client: 428fac)
     void ResetStates(); // 427e23 (client: 429d51)
@@ -90,8 +90,10 @@ public:
     // void PrepareFlushOverlays(const CRect& rect); // 42751c (client: 42944a)
     void SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int32_t count, int32_t delay); // 426aa5 (client: 4289d3)
     void StartSelect(const CPoint& point); // 427db1 (client: 429cdf)
-    void Unpaint(); // 426c64 (client: 428b92)
-    //void UnpaintSelectFrame(); // 428051 (client: 429f7f)
+    // void Unpaint(); // 426c64 (client: 428b92)
+    // void UnpaintSelectFrame(); // 428051 (client: 429f7f)
+    void HideMouse();
+    void ShowMouse();
     void Update(); // 4271e6 (client: 429114)
     void UpdateHint(); // 42819d (client: 42a0cb)
 
@@ -102,11 +104,9 @@ public:
     CSprite256* cursor_sprite;
 //    CBmp64* saved_screen_rect;
 //    CBmp64* saved_screen_rect2;
-    int32_t x;
-    int32_t y;
-    int32_t x_offset;
-    int32_t y_offset;
-    int32_t paint_call_count;
+    CPoint pos;
+    CPoint offset;
+    bool cursor_visible;
     int32_t frame;
     int32_t frame_count;
     uint32_t frame_delay;
