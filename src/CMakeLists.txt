@@ -288,7 +288,7 @@ set(A2_EDITOR_SOURCES
   editor/editor_templates.cpp
   editor/editor_mapdata.cpp
   editor/editor_state.cpp
-  editor/editor_dialogs_stub.cpp
+  editor/editor_bars.cpp
   editor/editor_dialogs_util.cpp
   editor/editor_dialogs_items.cpp
   editor/editor_dialogs_effects.cpp

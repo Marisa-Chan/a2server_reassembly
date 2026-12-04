@@ -11,7 +11,6 @@
 #include "editor/editor_dialogs_effects.h"
 #include "editor/editor_dialogs_items.h"
 #include "editor/editor_dialogs_scripts.h"
-#include "editor/editor_dialogs_stub.h"
 #include "editor/editor_dialogs_util.h"
 #include "editor/editor_frames.h"
 #include "editor/editor_gfx.h"

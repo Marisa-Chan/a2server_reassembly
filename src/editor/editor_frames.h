@@ -4,7 +4,7 @@
 #include <afxext.h>
 #include <cstdint>
 
-#include "editor/editor_dialogs_stub.h"
+#include "editor/editor_bars.h"
 
 // Main MDI frame window (CRuntimeClass 469c50, vtable 469d70)
 class CMainFrame : public CMDIFrameWnd {
