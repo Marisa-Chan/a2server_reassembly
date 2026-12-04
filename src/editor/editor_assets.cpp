@@ -531,7 +531,16 @@ void LoadUnitGfx() {
     char val[256];
     for (uint32_t i = 0; i < file_count; i++) {
         sprintf(key, "File%d", i);
+        val[0] = '\0';
         reg.GetSizedString("Files", key, "", val, 0x100);
+#ifdef A2EDITOR_PATCH
+        // Retail units.reg has a trailing space on "File0 " (humans\swordsman\swordsman),
+        // causing Man_Sword (type_id 3) to attempt loading "graphics\units\.256" and abort.
+        if (val[0] == '\0') {
+            sprintf(key, "File%d ", i);
+            reg.GetSizedString("Files", key, "", val, 0x100);
+        }
+#endif
         UnitSpriteFile* sf = new UnitSpriteFile();
         sf->loaded = 0;
         sf->base_path = "graphics\\units\\";
