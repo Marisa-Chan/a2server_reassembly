@@ -3,6 +3,15 @@
 #include <stdio.h>
 #include "game_app.h"
 #include <ddraw.h>
+#include <GL/gl.h>
+
+// OpenGL 1.2+ константы, которых может не быть в старом заголовке SDK.
+#ifndef GL_CLAMP_TO_EDGE
+#define GL_CLAMP_TO_EDGE 0x812F
+#endif
+#ifndef GL_UNSIGNED_SHORT_5_6_5
+#define GL_UNSIGNED_SHORT_5_6_5 0x8363
+#endif
 #include "gfx.h"
 #include "2darray.h"
 #ifdef A2CLIENT_PATCH
@@ -37,13 +46,33 @@ uint32_t UnlockPrimarySurface();
 
 int32_t gfx_bits = 32; //65fb74
 
-IDirectDraw* g_ddraw = nullptr; //659bec
-IDirectDrawSurface* g_ddsurface = nullptr; //659c90
+// DirectDraw поверхности более не используются для вывода — replaced by OpenGL.
+// int32_t g_ddsurf_lock/2/3 остаются как счётчики блокировок внутренних буферов.
 int32_t g_ddsurf_lock = 0; //659bfc
-//IDirectDrawSurface* g_ddsurface2 = nullptr; //659c8c
 int32_t g_ddsurf_lock2 = 0; //659bf4
-//IDirectDrawSurface* g_ddsurface3 = nullptr; //659a68
 int32_t g_ddsurf_lock3 = 0; //659bf8
+
+// Таблицы конвертации RGB565 оставлены для совместимости со старым кодом
+// масштабирования (SampleRowBilinear32), который более не вызывается при выводе.
+static int32_t g_display_bpp = 32;
+static int32_t g_display_is_rgb565 = 0;
+static uint32_t g_rgb565_to_32[65536];
+static uint16_t g_rgb565_to_16[65536];
+
+// OpenGL вывод (текстура + простой прямоугольник на весь экран)
+static HDC g_gl_dc = nullptr;
+static HGLRC g_gl_rc = nullptr;
+static HWND g_gl_hwnd = nullptr;
+static GLuint g_gl_texture = 0;
+static int32_t g_gl_tex_w = 0;
+static int32_t g_gl_tex_h = 0;
+static int32_t g_gl_surf_w = 0;
+static int32_t g_gl_surf_h = 0;
+
+// Временный буфер для конвертации RGB565 -> RGB888 при загрузке в текстуру.
+static uint8_t* g_gl_rgb_buf = nullptr;
+static int32_t g_gl_rgb_buf_w = 0;
+static int32_t g_gl_rgb_buf_h = 0;
 
 
 
@@ -58,12 +87,6 @@ static Vector2D<uint16_t> g_surf2_buf;
 static Vector2D<uint16_t> g_surf3_buf;
 static int32_t g_surf3_w = 0;
 static int32_t g_surf3_h = 0;
-static int32_t g_is_fullscreen = 0;
-static int32_t g_display_bpp = 32;
-static int32_t g_display_is_rgb565 = 0;
-static uint32_t g_rgb565_to_32[65536];
-static uint16_t g_rgb565_to_16[65536];
-
 static int32_t g_scale_src_w = 0;
 static int32_t g_scale_src_h = 0;
 static int32_t g_scale_dst_w = 0;
@@ -180,15 +203,8 @@ static void WaitForPresentPacing() {
     using clock = std::chrono::steady_clock;
     auto start = clock::now();
 
-    if (g_ddraw != nullptr) {
-        HRESULT hr = g_ddraw->WaitForVerticalBlank(DDWAITVB_BLOCKBEGIN, nullptr);
-        if (SUCCEEDED(hr)) {
-            auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - start).count();
-            if (elapsed_us >= 1000) {
-                return;
-            }
-        }
-    }
+    // Vertical blank синхронизация теперь обеспечивается SwapBuffers (OpenGL).
+    // Если видеокарта не ждёт вертикальный разворот сама — используем DwmFlush / Sleep.
 
     using DwmFlushFn = HRESULT(WINAPI*)();
     static DwmFlushFn s_dwm_flush = []() -> DwmFlushFn {
@@ -221,7 +237,9 @@ void GfxPresenter() {
         }
 
         MainWindow* mwnd = (MainWindow*)AfxGetApp()->m_pMainWnd;
-        if (mwnd == nullptr || mwnd->has_focus == 0) {
+        // Отрисовываем независимо от фокуса окна — иначе при старте игра показывает белый экран,
+        // пока окно не получит фокус.
+        if (mwnd == nullptr) {
             was_focused = false;
             continue;
         }
@@ -3601,13 +3619,123 @@ static void SampleRowBilinear32(const uint16_t* srow, int32_t dst_left, int32_t 
     }
 }
 
+static bool InitOpenGL(HWND hwnd) {
+    if (g_gl_rc != nullptr) {
+        return true; // уже инициализировано
+    }
+    g_gl_hwnd = hwnd;
+    g_gl_dc = GetDC(hwnd);
+    if (g_gl_dc == nullptr) {
+        return false;
+    }
+
+    PIXELFORMATDESCRIPTOR pfd;
+    memset(&pfd, 0, sizeof(pfd));
+    pfd.nSize = sizeof(pfd);
+    pfd.nVersion = 1;
+    pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pfd.iPixelType = PFD_TYPE_RGBA;
+    pfd.cColorBits = 32;
+    pfd.cDepthBits = 16;
+    pfd.iLayerType = PFD_MAIN_PLANE;
+
+    int pf = ChoosePixelFormat(g_gl_dc, &pfd);
+    if (pf == 0 || !SetPixelFormat(g_gl_dc, pf, &pfd)) {
+        return false;
+    }
+
+    g_gl_rc = wglCreateContext(g_gl_dc);
+    if (g_gl_rc == nullptr) {
+        return false;
+    }
+    if (!wglMakeCurrent(g_gl_dc, g_gl_rc)) {
+        return false;
+    }
+
+    // Фиксированный конвейер: текстура на прямоугольнике во весь экран.
+    glEnable(GL_TEXTURE_2D);
+    glGenTextures(1, &g_gl_texture);
+    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glShadeModel(GL_FLAT);
+    glDisable(GL_TEXTURE_2D);
+
+    // Освобождаем контекст от главного потока, чтобы поток GfxPresenter
+    // мог сделать его текущим через wglMakeCurrent.
+    wglMakeCurrent(NULL, NULL);
+
+    return true;
+}
+
+static void ShutdownOpenGL() {
+    if (g_gl_rc != nullptr) {
+        wglMakeCurrent(NULL, NULL);
+        wglDeleteContext(g_gl_rc);
+        g_gl_rc = nullptr;
+    }
+    if (g_gl_texture != 0) {
+        glDeleteTextures(1, &g_gl_texture);
+        g_gl_texture = 0;
+    }
+    if (g_gl_dc != nullptr && g_gl_hwnd != nullptr) {
+        ReleaseDC(g_gl_hwnd, g_gl_dc);
+        g_gl_dc = nullptr;
+        g_gl_hwnd = nullptr;
+    }
+    delete[] g_gl_rgb_buf;
+    g_gl_rgb_buf = nullptr;
+    g_gl_rgb_buf_w = 0;
+    g_gl_rgb_buf_h = 0;
+    g_gl_tex_w = 0;
+    g_gl_tex_h = 0;
+    g_gl_surf_w = 0;
+    g_gl_surf_h = 0;
+}
+
+// Убедиться, что OpenGL текстура достаточно велика для compose_buf (степень двойки).
+static void EnsureGLTexture(int32_t w, int32_t h) {
+    if (g_gl_texture != 0) {
+        glDeleteTextures(1, &g_gl_texture);
+        g_gl_texture = 0;
+    }
+
+    int32_t tw = 1;
+    while (tw < w) {
+        tw <<= 1;
+    }
+    int32_t th = 1;
+    while (th < h) {
+        th <<= 1;
+    }
+
+    glGenTextures(1, &g_gl_texture);
+    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // Пустое выделение под текстуру степени двойки; реальные данные загружаются
+    // построчно через glTexSubImage2D с GL_UNPACK_ROW_LENGTH.
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    g_gl_tex_w = tw;
+    g_gl_tex_h = th;
+    g_gl_surf_w = w;
+    g_gl_surf_h = h;
+}
+
+// Копирует compose_buf (RGB565) в текстуру и рисует текстурный прямоугольник
+// на весь клиентский регион окна. Заменяет старый DirectDraw Lock/Unlock вывода.
 void PresentPrimarySurfaceRect(const CRect& rect) {
-    if (g_IsServer != 0 || g_ddsurface == nullptr || g_compose_buf.IsNull()) {
+    if (g_IsServer != 0 || g_compose_buf.IsNull()) {
         return;
     }
 
     MainWindow* mwnd = (MainWindow*)AfxGetApp()->m_pMainWnd;
-    if (mwnd == nullptr || mwnd->has_focus == 0) {
+    if (mwnd == nullptr) {
         return;
     }
 
@@ -3618,168 +3746,113 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
 
     const int32_t src_w = g_ScreenSize.right;
     const int32_t src_h = g_ScreenSize.bottom;
-    const CRect disp_rect = GetEffectiveDisplaySize();
-    const int32_t dst_w = disp_rect.right;
-    const int32_t dst_h = disp_rect.bottom;
-
-    if (src_w <= 0 || src_h <= 0 || dst_w <= 0 || dst_h <= 0) {
+    if (src_w <= 0 || src_h <= 0) {
         return;
     }
 
-    // Unscaled 1:1 path (e.g. -window mode or matching native resolution).
-    if (dst_w == src_w && dst_h == src_h) {
-        DDSURFACEDESC ddsd;
-        memset(&ddsd, 0, sizeof(DDSURFACEDESC));
-        ddsd.dwSize = sizeof(DDSURFACEDESC);
-        RECT lock_rc = r;
-        HRESULT hr = g_ddsurface->Lock(&lock_rc, &ddsd, DDLOCK_WAIT, nullptr);
-        if (hr == DDERR_SURFACELOST) {
-            if (g_is_fullscreen != 0) {
-                g_ddraw->SetCooperativeLevel(mwnd->m_hWnd, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
-                g_ddraw->SetDisplayMode(dst_w, dst_h, gfx_bits);
-            }
-            if (FAILED(g_ddsurface->Restore())) {
-                return;
-            }
-            r = g_ScreenSize;
-            lock_rc = r;
-            memset(&ddsd, 0, sizeof(DDSURFACEDESC));
-            ddsd.dwSize = sizeof(DDSURFACEDESC);
-            hr = g_ddsurface->Lock(&lock_rc, &ddsd, DDLOCK_WAIT, nullptr);
-        }
-        if (FAILED(hr) || ddsd.lpSurface == nullptr) {
+    if (g_gl_rc == nullptr) {
+        if (!InitOpenGL(mwnd->m_hWnd)) {
             return;
         }
+    }
 
-        const int32_t w = r.Width();
-        const int32_t h = r.Height();
-        const int32_t src_stride = g_compose_buf.Width();
-        const uint16_t* src_row = &g_compose_buf.At(r.left, r.top);
-        uint8_t* dst_row = (uint8_t*)ddsd.lpSurface;
-
-        if (g_display_bpp == 32) {
-            for (int32_t y = 0; y < h; y++) {
-                uint32_t* dst32 = (uint32_t*)dst_row;
-                for (int32_t x = 0; x < w; x++) {
-                    dst32[x] = g_rgb565_to_32[src_row[x]];
-                }
-                src_row += src_stride;
-                dst_row += ddsd.lPitch;
-            }
-        } else if (g_display_is_rgb565 != 0) {
-            for (int32_t y = 0; y < h; y++) {
-                memcpy(dst_row, src_row, (size_t)w * 2);
-                src_row += src_stride;
-                dst_row += ddsd.lPitch;
-            }
-        } else {
-            for (int32_t y = 0; y < h; y++) {
-                uint16_t* dst16 = (uint16_t*)dst_row;
-                for (int32_t x = 0; x < w; x++) {
-                    dst16[x] = g_rgb565_to_16[src_row[x]];
-                }
-                src_row += src_stride;
-                dst_row += ddsd.lPitch;
-            }
-        }
-
-        g_ddsurface->Unlock(ddsd.lpSurface);
+    // Контекст OpenGL привязан к потоку, в котором создан (InitVideo — главный поток),
+    // а PresentPrimarySurfaceRect работает в потоке GfxPresenter — нужно сделать его текущим.
+    if (!wglMakeCurrent(g_gl_dc, g_gl_rc)) {
         return;
     }
 
-    // Scaled stretch path (logical g_ScreenSize -> physical g_DisplaySize).
-    EnsureScaleTables(src_w, src_h, dst_w, dst_h);
+    EnsureGLTexture(src_w, src_h);
 
-    const int32_t pad_x = dst_w / src_w + 2;
-    const int32_t pad_y = dst_h / src_h + 2;
-    int32_t dl = static_cast<int32_t>((static_cast<int64_t>(r.left) * dst_w) / src_w) - pad_x;
-    int32_t dt = static_cast<int32_t>((static_cast<int64_t>(r.top) * dst_h) / src_h) - pad_y;
-    int32_t dr = static_cast<int32_t>((static_cast<int64_t>(r.right) * dst_w + src_w - 1) / src_w) + pad_x;
-    int32_t db = static_cast<int32_t>((static_cast<int64_t>(r.bottom) * dst_h + src_h - 1) / src_h) + pad_y;
-    CRect dst_r((std::max)(0, dl), (std::max)(0, dt), (std::min)(dst_w, dr), (std::min)(dst_h, db));
-    if (dst_r.IsRectEmpty()) {
+    // Загружаем RGB565 данные compose_buf в текстуру. Конвертируем в RGB888,
+    // т.к. GL_UNSIGNED_SHORT_5_6_5 не wszде поддерживается драйверами OpenGL 1.1.
+    if (src_w > g_gl_rgb_buf_w || src_h > g_gl_rgb_buf_h) {
+        delete[] g_gl_rgb_buf;
+        g_gl_rgb_buf = nullptr;
+        g_gl_rgb_buf_w = 0;
+        g_gl_rgb_buf_h = 0;
+    }
+    if (g_gl_rgb_buf == nullptr) {
+        g_gl_rgb_buf = new uint8_t[static_cast<size_t>(src_w) * static_cast<size_t>(src_h) * 3];
+        g_gl_rgb_buf_w = src_w;
+        g_gl_rgb_buf_h = src_h;
+    }
+
+    const uint16_t* src565 = g_compose_buf.data();
+    uint8_t* rgb = g_gl_rgb_buf;
+    for (int32_t i = 0; i < src_w * src_h; i++) {
+        uint16_t c = src565[i];
+        rgb[0] = (uint8_t)(((c >> 11) & 0x1F) * 255 / 31);   // R
+        rgb[1] = (uint8_t)(((c >> 5)  & 0x3F) * 255 / 63);   // G
+        rgb[2] = (uint8_t)(( c        & 0x1F) * 255 / 31);   // B
+        rgb += 3;
+    }
+
+    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGB,
+                    GL_UNSIGNED_BYTE, g_gl_rgb_buf);
+
+    // Регион отрисовки — клиентская область окна (используем g_DisplaySize,
+    // если задан, иначе весь клиентский прямоугольник).
+    CRect disp = GetEffectiveDisplaySize();
+    int32_t dst_w = disp.right > 0 && disp.bottom > 0 ? disp.right : src_w;
+    int32_t dst_h = disp.bottom > 0 ? disp.bottom : src_h;
+    RECT win_rc{};
+    if (mwnd->GetSafeHwnd() != nullptr) {
+        GetClientRect(mwnd->GetSafeHwnd(), &win_rc);
+        if (win_rc.right - win_rc.left > 0 && win_rc.bottom - win_rc.top > 0) {
+            dst_w = win_rc.right - win_rc.left;
+            dst_h = win_rc.bottom - win_rc.top;
+        }
+    }
+    if (dst_w <= 0 || dst_h <= 0) {
         return;
     }
 
-    DDSURFACEDESC ddsd;
-    memset(&ddsd, 0, sizeof(DDSURFACEDESC));
-    ddsd.dwSize = sizeof(DDSURFACEDESC);
-    RECT lock_rc = dst_r;
-    HRESULT hr = g_ddsurface->Lock(&lock_rc, &ddsd, DDLOCK_WAIT, nullptr);
-    if (hr == DDERR_SURFACELOST) {
-        if (g_is_fullscreen != 0) {
-            g_ddraw->SetCooperativeLevel(mwnd->m_hWnd, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
-            g_ddraw->SetDisplayMode(dst_w, dst_h, gfx_bits);
-        }
-        if (FAILED(g_ddsurface->Restore())) {
-            return;
-        }
-        dst_r = disp_rect;
-        lock_rc = dst_r;
-        memset(&ddsd, 0, sizeof(DDSURFACEDESC));
-        ddsd.dwSize = sizeof(DDSURFACEDESC);
-        hr = g_ddsurface->Lock(&lock_rc, &ddsd, DDLOCK_WAIT, nullptr);
-    }
-    if (FAILED(hr) || ddsd.lpSurface == nullptr) {
-        return;
-    }
+    glViewport(0, 0, dst_w, dst_h);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    // Y вниз (как в исходном DirectDraw буфере), чтобы изображение не перевернулось.
+    glOrtho(0, dst_w, dst_h, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
 
-    const int32_t w = dst_r.Width();
-    const int32_t h = dst_r.Height();
-    uint8_t* dst_row = (uint8_t*)ddsd.lpSurface;
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
 
-    if (g_display_bpp == 32) {
-        uint32_t* hrow0 = g_scale_row0;
-        uint32_t* hrow1 = g_scale_row1;
-        int32_t cached_sy0 = -1;
-        int32_t cached_sy1 = -1;
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, g_gl_texture);
+    glColor3f(1, 1, 1);
 
-        for (int32_t y = 0; y < h; y++) {
-            int32_t dy = dst_r.top + y;
-            int32_t sy0 = g_scale_sy0[dy];
-            int32_t sy1 = g_scale_sy1[dy];
-            uint32_t wy = g_scale_wy[dy];
+    float tx2 = static_cast<float>(src_w) / static_cast<float>(g_gl_tex_w);
+    float ty2 = static_cast<float>(src_h) / static_cast<float>(g_gl_tex_h);
 
-            if (sy0 != cached_sy0) {
-                if (sy0 == cached_sy1) {
-                    std::swap(hrow0, hrow1);
-                    cached_sy1 = cached_sy0;
-                    cached_sy0 = sy0;
-                } else {
-                    SampleRowBilinear32(&g_compose_buf.At(0, sy0), dst_r.left, w, hrow0);
-                    cached_sy0 = sy0;
-                }
-            }
+    // compose_buf строка 0 — верх экрана; в тектуре она попадает в lower Y (OpenGL),
+    // а проекция glOrtho(0, dst_w, dst_h, 0) тоже ставит Y=0 сверху — так что
+    // прямая запись без инверсии даёт правильную ориентацию.
+    glBegin(GL_QUADS);
+    glTexCoord2f(0, 0);
+    glVertex2i(0, 0);
+    glTexCoord2f(tx2, 0);
+    glVertex2i(dst_w, 0);
+    glTexCoord2f(tx2, ty2);
+    glVertex2i(dst_w, dst_h);
+    glTexCoord2f(0, ty2);
+    glVertex2i(0, dst_h);
+    glEnd();
 
-            uint32_t* dst32 = (uint32_t*)dst_row;
-            if (wy == 0 || sy0 == sy1) {
-                memcpy(dst32, hrow0, static_cast<size_t>(w) * sizeof(uint32_t));
-            } else {
-                if (sy1 != cached_sy1) {
-                    SampleRowBilinear32(&g_compose_buf.At(0, sy1), dst_r.left, w, hrow1);
-                    cached_sy1 = sy1;
-                }
-                uint32_t inv_wy = 256 - wy;
-                for (int32_t x = 0; x < w; x++) {
-                    uint32_t r0 = hrow0[x];
-                    uint32_t r1 = hrow1[x];
-                    uint32_t rb = (((r0 & 0x00FF00FFu) * inv_wy + (r1 & 0x00FF00FFu) * wy) >> 8) & 0x00FF00FFu;
-                    uint32_t g = (((r0 & 0x0000FF00u) * inv_wy + (r1 & 0x0000FF00u) * wy) >> 8) & 0x0000FF00u;
-                    dst32[x] = rb | g;
-                }
-            }
+    glDisable(GL_TEXTURE_2D);
 
-            dst_row += ddsd.lPitch;
-        }
-    }
-    g_ddsurface->Unlock(ddsd.lpSurface);
+    glFlush();
+    SwapBuffers(g_gl_dc);
 }
 
 // 454c74 (client: 4588b4)
 void __cdecl gfxFlushRect(const CRect& rect) {
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
 
-    if (mwnd != nullptr && mwnd->has_focus != 0 && g_IsServer == 0 && g_surf1_buf.IsNotNull() && g_surf2_buf.IsNotNull()) {
+    if (mwnd != nullptr && g_IsServer == 0 && g_surf1_buf.IsNotNull() && g_surf2_buf.IsNotNull()) {
         CRect r;
         r.IntersectRect(&rect, &g_ScreenSize);
 
@@ -4144,28 +4217,12 @@ static uint32_t Scale8ToMaskBits(uint32_t v8, int32_t bits, int32_t shift) {
 
 // 45488c (client: 4584cc)
 uint32_t InitPixelColors() {
-    DDPIXELFORMAT pfmt;
-    memset(&pfmt, 0, sizeof(DDPIXELFORMAT));
-    pfmt.dwSize = sizeof(DDPIXELFORMAT);
-    if (FAILED(g_ddsurface->GetPixelFormat(&pfmt))) {
-        return 0;
-    }
+    // DirectDraw поверхность более не существует — внутренний софт-рендеринг
+    // зафиксирован на 16-bit RGB565, а вывод идёт через OpenGL текстуру,
+    // поэтому таблицы конвертации под конкретный дисплей больше не нужны.
+    g_display_bpp = 32;
+    g_display_is_rgb565 = 0;
 
-    if ((pfmt.dwFlags & DDPF_RGB) == 0 || pfmt.dwRBitMask == 0 ||
-        (pfmt.dwRGBBitCount != 16 && pfmt.dwRGBBitCount != 32)) {
-        ((MainWindow*)AfxGetMainWnd())->UpdateClipCursor();
-        return 0;
-    }
-
-    g_display_bpp = pfmt.dwRGBBitCount;
-    int32_t disp_r_shift = BitmaskLowBound(pfmt.dwRBitMask);
-    int32_t disp_g_shift = BitmaskLowBound(pfmt.dwGBitMask);
-    int32_t disp_b_shift = BitmaskLowBound(pfmt.dwBBitMask);
-    int32_t disp_r_bits = BitmaskHighBound(pfmt.dwRBitMask) - disp_r_shift + 1;
-    int32_t disp_g_bits = BitmaskHighBound(pfmt.dwGBitMask) - disp_g_shift + 1;
-    int32_t disp_b_bits = BitmaskHighBound(pfmt.dwBBitMask) - disp_b_shift + 1;
-
-    // Internal software rendering is pinned to 16-bit RGB565.
     g_RBits = 5;
     g_GBits = 6;
     g_BBits = 5;
@@ -4175,38 +4232,6 @@ uint32_t InitPixelColors() {
     g_RBitMask = 0xF800;
     g_GBitMask = 0x07E0;
     g_BBitMask = 0x001F;
-
-    if (g_display_bpp == 32) {
-        g_display_is_rgb565 = 0;
-        for (uint32_t c = 0; c < 65536; c++) {
-            uint32_t r5 = (c >> 11) & 0x1F;
-            uint32_t g6 = (c >> 5) & 0x3F;
-            uint32_t b5 = c & 0x1F;
-            uint32_t r8 = (r5 << 3) | (r5 >> 2);
-            uint32_t g8 = (g6 << 2) | (g6 >> 4);
-            uint32_t b8 = (b5 << 3) | (b5 >> 2);
-            g_rgb565_to_32[c] =
-                Scale8ToMaskBits(r8, disp_r_bits, disp_r_shift) |
-                Scale8ToMaskBits(g8, disp_g_bits, disp_g_shift) |
-                Scale8ToMaskBits(b8, disp_b_bits, disp_b_shift);
-        }
-    } else {
-        g_display_is_rgb565 = (pfmt.dwRBitMask == 0xF800 && pfmt.dwGBitMask == 0x07E0 && pfmt.dwBBitMask == 0x001F) ? 1 : 0;
-        if (g_display_is_rgb565 == 0) {
-            for (uint32_t c = 0; c < 65536; c++) {
-                uint32_t r5 = (c >> 11) & 0x1F;
-                uint32_t g6 = (c >> 5) & 0x3F;
-                uint32_t b5 = c & 0x1F;
-                uint32_t r8 = (r5 << 3) | (r5 >> 2);
-                uint32_t g8 = (g6 << 2) | (g6 >> 4);
-                uint32_t b8 = (b5 << 3) | (b5 >> 2);
-                g_rgb565_to_16[c] = (uint16_t)(
-                    Scale8ToMaskBits(r8, disp_r_bits, disp_r_shift) |
-                    Scale8ToMaskBits(g8, disp_g_bits, disp_g_shift) |
-                    Scale8ToMaskBits(b8, disp_b_bits, disp_b_shift));
-            }
-        }
-    }
 
     if (g_brightnessLookup == nullptr) {
         CalculateBrightness();
@@ -4227,8 +4252,14 @@ int32_t InitVideo() {
 
     StopGfxPresenter();
 
-    g_ddsurface = nullptr;
-    g_is_fullscreen = 0;
+    g_gl_rc = nullptr;
+    g_gl_dc = nullptr;
+    g_gl_hwnd = nullptr;
+    g_gl_texture = 0;
+    g_gl_tex_w = 0;
+    g_gl_tex_h = 0;
+    g_gl_surf_w = 0;
+    g_gl_surf_h = 0;
 
     g_ddsurf_lock = 0;
     g_ddsurf_lock2 = 0;
@@ -4266,27 +4297,13 @@ int32_t InitVideo() {
     g_selDrawBitmap.dwHeight = g_ScreenSize.bottom + 1;
     g_selDrawBitmap.lPitch = g_ScreenSize.right * 2;
 
-    if (FAILED(DirectDrawCreate(nullptr, &g_ddraw, nullptr))) {
+    // DirectDraw заменён на OpenGL: создаём контекст и текстуру для вывода.
+    if (FAILED(InitOpenGL(AfxGetMainWnd()->m_hWnd))) {
         return 0;
     }
 
-    if (FAILED(g_ddraw->SetCooperativeLevel(AfxGetMainWnd()->m_hWnd, DDSCL_NORMAL))) {
-        return 0;
-    }
-
-    DDSURFACEDESC tmp;
-    memset(&tmp, 0, sizeof(DDSURFACEDESC));
-    tmp.dwSize = sizeof(DDSURFACEDESC);
-    tmp.dwFlags = DDSD_CAPS;
-    tmp.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
-    tmp.dwBackBufferCount = 0;
-
-    if (FAILED(g_ddraw->CreateSurface(&tmp, &g_ddsurface, nullptr))) {
-        return 0;
-    }
-
-    // If we can't init pixel colors in desktop mode, force fullscreen video mode.
-    if (InitPixelColors() == 0 && SetVideoMode() == 0) {
+    // If we can't init pixel colors, fail.
+    if (InitPixelColors() == 0) {
         AfxMessageBox("Unable to set video mode", 0, 0);
         exit(-1);
     }
@@ -4303,57 +4320,8 @@ int32_t SetVideoMode() {
     if (g_IsServer) {
         return 1;
     }
-
-
-    // When InitVideo() already initialized the native desktop surface in DDSCL_NORMAL,
-    // keep borderless fullscreen at native desktop resolution and stretch g_ScreenSize to it.
-    if (g_ddsurface != nullptr && g_RBitMask != 0) {
-        ((MainWindow*)AfxGetMainWnd())->UpdateClipCursor();
-        return 1;
-    }
-
-    // Stop presenter thread before release g_ddsurface
-    StopGfxPresenter();
-
-    CRect disp = GetEffectiveDisplaySize();
-    if (g_ddsurface != nullptr) {
-        IDirectDrawSurface* old_surf = g_ddsurface;
-        g_ddsurface = nullptr;
-        old_surf->Release();
-    }
-
-    if (FAILED(g_ddraw->SetCooperativeLevel(AfxGetMainWnd()->m_hWnd, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN))) {
-        return 0;
-    }
-
-    if (SUCCEEDED(g_ddraw->SetDisplayMode(disp.right, disp.bottom, 32))) {
-        gfx_bits = 32;
-    } else if (SUCCEEDED(g_ddraw->SetDisplayMode(disp.right, disp.bottom, 16))) {
-        gfx_bits = 16;
-    } else {
-        return 0;
-    }
-
-    DDSURFACEDESC primary_desc;
-    memset(&primary_desc, 0, sizeof(DDSURFACEDESC));
-    primary_desc.dwSize = sizeof(DDSURFACEDESC);
-    primary_desc.dwFlags = DDSD_CAPS;
-    primary_desc.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
-    primary_desc.dwBackBufferCount = 0;
-
-    if (FAILED(g_ddraw->CreateSurface(&primary_desc, &g_ddsurface, nullptr))) {
-        return 0;
-    }
-
-    g_is_fullscreen = 1;
-    if (InitPixelColors() == 0) {
-        return 0;
-    }
-
-    // Restart gfx presenter thread
-    g_frame_dirty.store(true, std::memory_order_release);
-    g_presenter.store(true, std::memory_order_release);
-    g_presenterThrd = std::thread(GfxPresenter);
+    // Видеорежим уже установлен в InitVideo через OpenGL; ничего более не требуется.
+    ((MainWindow*)AfxGetMainWnd())->UpdateClipCursor();
     return 1;
 }
 
@@ -6187,17 +6155,7 @@ void FreeDDraw() {
     if (g_IsServer == 0) {
         StopGfxPresenter();
 
-        IDirectDrawSurface* surf = g_ddsurface;
-        g_ddsurface = nullptr;
-        if (surf != nullptr) {
-            surf->Release();
-        }
-
-        IDirectDraw* ddraw = g_ddraw;
-        g_ddraw = nullptr;
-        if (ddraw != nullptr) {
-            ddraw->Release();
-        }
+        ShutdownOpenGL();
 
         g_compose_buf.Clear();
         g_surf1_buf.Clear();

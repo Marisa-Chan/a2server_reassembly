@@ -1336,17 +1336,15 @@ void MainWindow::SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, 
 
 // 484a1a (client: 4886b4)
 void MainWindow::OnPaint() {
-    if (g_ddraw != nullptr) {
+    if (g_IsServer == 0) {
         CRect rect;
         CPaintDC dc(this);
         rect = dc.m_ps.rcPaint;
 #ifdef A2CLIENT_PATCH
-        if (g_IsServer == 0) {
-            rect = PhysicalToLogicalRect(rect);
-        }
+        rect = PhysicalToLogicalRect(rect);
 #endif
         FlushRect(rect.left, rect.top, rect.right, rect.bottom);
-    } else if (g_IsServer != 0) {
+    } else {
         this->Default();
     }
 }
