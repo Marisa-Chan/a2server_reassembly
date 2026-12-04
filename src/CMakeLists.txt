@@ -285,6 +285,8 @@ set(A2_EDITOR_SOURCES
   editor/editor_gfx.cpp
   editor/editor_assets.cpp
   editor/editor_objects.cpp
+  editor/editor_templates.cpp
+  editor/editor_mapdata.cpp
   editor/editor_app.cpp
   editor/res/rom2me.rc
 )
