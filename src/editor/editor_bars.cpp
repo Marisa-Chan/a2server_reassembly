@@ -8,9 +8,9 @@
 #include "editor/editor_templates.h"
 
 // Global state flags used by dialog bars
-int32_t g_StructBarHasSettings = 0;      // 4a4a2c
-static int32_t g_UnitBarInitialized = 0; // 4a4adc
-static int32_t g_UnitBarResetOnRadio = 1;// 47ddb0
+int32_t g_StructBarHasSettings = 0;      // editor: 4a4a2c
+static int32_t g_UnitBarInitialized = 0; // editor: 4a4adc
+static int32_t g_UnitBarResetOnRadio = 1;// editor: 47ddb0
 
 static void ReplaceStaticBitmap(CWnd* pic_wnd, CBitmap* new_bmp) {
     HBITMAP old_hbmp = reinterpret_cast<HBITMAP>(
@@ -55,21 +55,21 @@ BEGIN_MESSAGE_MAP(CObjectBar, CDialogBar)
     ON_WM_PAINT()
 END_MESSAGE_MAP()
 
-// 42d060
+// editor: 42d060
 CObjectBar::CObjectBar() {
 }
 
-// 42d080
+// editor: 42d080
 void CObjectBar::DoDataExchange(CDataExchange* pDX) {
     CDialogBar::DoDataExchange(pDX);
 }
 
-// 42d440
+// editor: 42d440
 LRESULT CObjectBar::OnInitDialogMsg(WPARAM /*wParam*/, LPARAM /*lParam*/) {
     return this->OnInitDialog();
 }
 
-// 42d0a0
+// editor: 42d0a0
 BOOL CObjectBar::OnInitDialog() {
     this->GetDlgItem(0x04DB);
     CWnd* list_wnd = this->GetDlgItem(0x04DC);
@@ -93,7 +93,7 @@ BOOL CObjectBar::OnInitDialog() {
     return TRUE;
 }
 
-// 42d180
+// editor: 42d180
 void CObjectBar::OnSelChangeObject() {
     this->UpdateData(TRUE);
     CWnd* pic_wnd = this->GetDlgItem(0x04DB);
@@ -122,7 +122,7 @@ void CObjectBar::OnSelChangeObject() {
     g_SelectedObjectId = static_cast<uint8_t>(obj_id + 1);
 }
 
-// 42d2b0
+// editor: 42d2b0
 void CObjectBar::OnPaint() {
     CPaintDC dc(this);
     CWnd* pic_wnd = this->GetDlgItem(0x04DB);
@@ -170,7 +170,7 @@ BEGIN_MESSAGE_MAP(CStructBar, CDialogBar)
     ON_MESSAGE(WM_INITDIALOG, OnInitDialogMsg)
 END_MESSAGE_MAP()
 
-// 432ec0
+// editor: 432ec0
 CStructBar::CStructBar()
     : players_ptr(nullptr)
     , checks_ptr(nullptr)
@@ -181,22 +181,22 @@ CStructBar::CStructBar()
     , selected_flags_102(0) {
 }
 
-// 417770
+// editor: 417770
 CStructBar::~CStructBar() {
 }
 
-// 432f50
+// editor: 432f50
 void CStructBar::DoDataExchange(CDataExchange* pDX) {
     CDialogBar::DoDataExchange(pDX);
     DDX_Control(pDX, 0x052C, this->btn_props);
 }
 
-// 42d440
+// editor: 42d440
 LRESULT CStructBar::OnInitDialogMsg(WPARAM /*wParam*/, LPARAM /*lParam*/) {
     return this->OnInitDialog();
 }
 
-// 432f80
+// editor: 432f80
 BOOL CStructBar::OnInitDialog() {
     this->list_structs = this->GetDlgItem(0x04D9);
     this->pic_preview = this->GetDlgItem(0x04DA);
@@ -218,7 +218,7 @@ BOOL CStructBar::OnInitDialog() {
     return TRUE;
 }
 
-// 433050
+// editor: 433050
 void CStructBar::OnSelChangePlayer() {
     this->combo_players = this->GetDlgItem(0x0410);
     LRESULT sel = ::SendMessageA(this->combo_players->m_hWnd, CB_GETCURSEL, 0, 0);
@@ -227,7 +227,7 @@ void CStructBar::OnSelChangePlayer() {
     }
 }
 
-// 433090
+// editor: 433090
 void CStructBar::OnSelChangeStruct() {
     this->list_structs = this->GetDlgItem(0x04D9);
     this->pic_preview = this->GetDlgItem(0x04DA);
@@ -260,7 +260,7 @@ void CStructBar::OnSelChangeStruct() {
     g_CurrentStructTemplate.type_id = static_cast<int32_t>(st_id);
 }
 
-// 433270
+// editor: 433270
 void CStructBar::OnPaint() {
     CPaintDC dc(this);
     this->list_structs = this->GetDlgItem(0x04D9);
@@ -321,17 +321,17 @@ void CStructBar::OnPaint() {
     }
 }
 
-// 433590
+// editor: 433590
 void CStructBar::OnKillFocusHp() {
     this->UpdateData(TRUE);
 }
 
-// 4335a0
+// editor: 4335a0
 void CStructBar::OnChangeHp() {
     this->selected_flags_102 = static_cast<int32_t>(this->GetDlgItemInt(0x0411, nullptr, FALSE));
 }
 
-// 4335c0
+// editor: 4335c0
 void CStructBar::OnStructProps() {
     this->list_structs = this->GetDlgItem(0x04D9);
     LRESULT sel = ::SendMessageA(this->list_structs->m_hWnd, LB_GETCURSEL, 0, 0);
@@ -378,7 +378,7 @@ BEGIN_MESSAGE_MAP(CUnitBar, CDialogBar)
     ON_BN_CLICKED(0x04E7, OnCheckFlags)
 END_MESSAGE_MAP()
 
-// 4355a0
+// editor: 4355a0
 CUnitBar::CUnitBar()
     : players_ptr(nullptr)
     , edit_hp(0)
@@ -399,7 +399,7 @@ CUnitBar::CUnitBar()
     , combo_players(nullptr) {
 }
 
-// 435620
+// editor: 435620
 void CUnitBar::DoDataExchange(CDataExchange* pDX) {
     CDialogBar::DoDataExchange(pDX);
     DDX_Text(pDX, 0x04D6, this->edit_hp);
@@ -414,12 +414,12 @@ void CUnitBar::DoDataExchange(CDataExchange* pDX) {
     DDX_Text(pDX, 0x0451, this->group_id);
 }
 
-// 42d440
+// editor: 42d440
 LRESULT CUnitBar::OnInitDialogMsg(WPARAM /*wParam*/, LPARAM /*lParam*/) {
     return this->OnInitDialog();
 }
 
-// 435700
+// editor: 435700
 BOOL CUnitBar::OnInitDialog() {
     this->list_units = this->GetDlgItem(0x04CF);
     this->pic_preview = this->GetDlgItem(0x04D0);
@@ -482,7 +482,7 @@ BOOL CUnitBar::OnInitDialog() {
     return TRUE;
 }
 
-// 435b30
+// editor: 435b30
 void CUnitBar::OnSelChangePlayer() {
     this->combo_players = this->GetDlgItem(0x0410);
     LRESULT sel = ::SendMessageA(this->combo_players->m_hWnd, CB_GETCURSEL, 0, 0);
@@ -491,7 +491,7 @@ void CUnitBar::OnSelChangePlayer() {
     }
 }
 
-// 435b80
+// editor: 435b80
 void CUnitBar::OnSelChangeUnit() {
     this->list_units = this->GetDlgItem(0x04CF);
     this->pic_preview = this->GetDlgItem(0x04D0);
@@ -539,7 +539,7 @@ void CUnitBar::OnSelChangeUnit() {
     this->UpdateData(FALSE);
 }
 
-// 435ea0
+// editor: 435ea0
 void CUnitBar::OnRadioHuman() {
     this->list_units = this->GetDlgItem(0x04CF);
     this->pic_preview = this->GetDlgItem(0x04D0);
@@ -576,7 +576,7 @@ void CUnitBar::OnRadioHuman() {
     }
 }
 
-// 436080
+// editor: 436080
 void CUnitBar::OnRadioMonster() {
     this->list_units = this->GetDlgItem(0x04CF);
     this->pic_preview = this->GetDlgItem(0x04D0);
@@ -613,7 +613,7 @@ void CUnitBar::OnRadioMonster() {
     }
 }
 
-// 436250
+// editor: 436250
 void CUnitBar::OnPaint() {
     CPaintDC dc(this);
     this->UpdateData(TRUE);
@@ -700,7 +700,7 @@ void CUnitBar::OnPaint() {
     }
 }
 
-// 436770
+// editor: 436770
 void CUnitBar::OnChangeGroupId() {
     if (g_UnitBarInitialized != 0) {
         this->UpdateData(TRUE);
@@ -708,7 +708,7 @@ void CUnitBar::OnChangeGroupId() {
     }
 }
 
-// 4367a0
+// editor: 4367a0
 void CUnitBar::OnCheckFlags() {
     if (g_UnitBarInitialized != 0) {
         this->UpdateData(TRUE);
@@ -720,7 +720,7 @@ void CUnitBar::OnCheckFlags() {
     }
 }
 
-// 4367f0
+// editor: 4367f0
 void CUnitBar::OnGroupRepop() {
     CGroupRepopDlg dlg;
     int32_t count = this->groups_ptr->GetSize();
@@ -760,7 +760,7 @@ void CUnitBar::OnGroupRepop() {
     }
 }
 
-// 436a20
+// editor: 436a20
 void CUnitBar::OnKillFocusHp() {
     if (g_UnitBarInitialized != 0) {
         this->UpdateData(TRUE);
@@ -768,7 +768,7 @@ void CUnitBar::OnKillFocusHp() {
     }
 }
 
-// 436a50
+// editor: 436a50
 void CUnitBar::OnKillFocusMaxHp() {
     if (g_UnitBarInitialized != 0) {
         this->UpdateData(TRUE);

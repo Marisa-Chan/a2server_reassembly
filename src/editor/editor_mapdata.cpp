@@ -12,16 +12,16 @@
 #include "editor/editor_tile_tables.h"
 #include "file.h"
 
-int32_t g_BrushRadius = 6;        // 47d75c
-int32_t g_RandomTiles = 1;        // 47afc4
-int32_t g_SmoothBrush = 1;        // 47afd0
-int32_t g_FlattenUnderStruct = 0; // 4a4a1c
+int32_t g_BrushRadius = 6;        // editor: 47d75c
+int32_t g_RandomTiles = 1;        // editor: 47afc4
+int32_t g_SmoothBrush = 1;        // editor: 47afd0
+int32_t g_FlattenUnderStruct = 0; // editor: 4a4a1c
 
-InnData g_DefaultInn = { 0, 0, 0 };         // 4a3838
-PointerData g_DefaultPointer = { 0, 0, 0 }; // 4a3848
-ShopData g_DefaultShop = { 0, {} };         // 4a3858
+InnData g_DefaultInn = { 0, 0, 0 };         // editor: 4a3838
+PointerData g_DefaultPointer = { 0, 0, 0 }; // editor: 4a3848
+ShopData g_DefaultShop = { 0, {} };         // editor: 4a3858
 
-// 412840
+// editor: 412840
 SackData::SackData() {
     this->money = 0;
     this->y = 0;
@@ -29,7 +29,7 @@ SackData::SackData() {
     this->owner_id = 0;
 }
 
-// 4128a0
+// editor: 4128a0
 SackData::SackData(const SackData& other) {
     this->owner_id = other.owner_id;
     this->x = other.x;
@@ -42,14 +42,14 @@ SackData::SackData(const SackData& other) {
     }
 }
 
-// 412970
+// editor: 412970
 SackData::~SackData() {
     this->item_ids.RemoveAll();
     this->item_flags.RemoveAll();
     this->effect_indices.RemoveAll();
 }
 
-// 412a00
+// editor: 412a00
 EffectData::EffectData() {
     this->field_18 = 0;
     this->field_16 = 0;
@@ -61,7 +61,7 @@ EffectData::EffectData() {
     this->sack_ptr = nullptr;
 }
 
-// 412a40
+// editor: 412a40
 EffectData::EffectData(const EffectData& other) {
     this->item_idx = other.item_idx;
     this->x = other.x;
@@ -80,7 +80,7 @@ EffectData::~EffectData() {
     this->sub_items.RemoveAll();
 }
 
-// 421dd0
+// editor: 421dd0
 MapDataBase::MapDataBase(int32_t width, int32_t height, uint16_t default_tile, int8_t default_height) {
     this->width = width;
     this->height = height;
@@ -123,7 +123,7 @@ MapDataBase::MapDataBase(int32_t width, int32_t height, uint16_t default_tile, i
     this->version = 5;
 }
 
-// 4220e0
+// editor: 4220e0
 MapDataBase::MapDataBase(const MapDataBase& other) {
     this->width = other.width;
     this->height = other.height;
@@ -246,7 +246,7 @@ MapDataBase::MapDataBase(const MapDataBase& other) {
     this->version = 7;
 }
 
-// 422db0
+// editor: 422db0
 uint16_t MapDataBase::GetTile(int32_t x, int32_t y) const {
 #ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
@@ -256,7 +256,7 @@ uint16_t MapDataBase::GetTile(int32_t x, int32_t y) const {
     return this->tiles[this->width * y + x];
 }
 
-// 422dd0
+// editor: 422dd0
 MapDataBase::MapDataBase(const char* filename) {
     this->width = 16;
     this->height = 16;
@@ -738,7 +738,7 @@ MapDataBase::MapDataBase(const char* filename) {
     this->UpdateOccupancyFlags(1);
 }
 
-// 424a40
+// editor: 424a40
 int8_t MapDataBase::GetHeight(int32_t x, int32_t y) const {
 #ifdef A2EDITOR_PATCH
     if (this->heights == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
@@ -748,7 +748,7 @@ int8_t MapDataBase::GetHeight(int32_t x, int32_t y) const {
     return this->heights[this->width * y + x];
 }
 
-// 424a60
+// editor: 424a60
 uint8_t MapDataBase::GetObject(int32_t x, int32_t y) const {
 #ifdef A2EDITOR_PATCH
     if (this->objects == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
@@ -758,7 +758,7 @@ uint8_t MapDataBase::GetObject(int32_t x, int32_t y) const {
     return this->objects[this->width * y + x];
 }
 
-// 424a80
+// editor: 424a80
 void MapDataBase::SetHeight(int32_t x, int32_t y, int8_t h) {
 #ifdef A2EDITOR_PATCH
     if (this->heights == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
@@ -768,7 +768,7 @@ void MapDataBase::SetHeight(int32_t x, int32_t y, int8_t h) {
     this->heights[this->width * y + x] = h;
 }
 
-// 424aa0
+// editor: 424aa0
 void MapDataBase::SetObject(int32_t x, int32_t y, uint8_t obj) {
 #ifdef A2EDITOR_PATCH
     if (this->objects == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
@@ -778,7 +778,7 @@ void MapDataBase::SetObject(int32_t x, int32_t y, uint8_t obj) {
     this->objects[this->width * y + x] = obj;
 }
 
-// 424ac0
+// editor: 424ac0
 void MapDataBase::AddStructureFromTemplate(CGameObject tmpl) {
     CStructure* st = new CStructure();
     if (g_FlattenUnderStruct != 0) {
@@ -880,7 +880,7 @@ void MapDataBase::AddStructureFromTemplate(CGameObject tmpl) {
     this->UpdateOccupancyFlags(1);
 }
 
-// 424f80
+// editor: 424f80
 void MapDataBase::AddStructureFromLoad(int32_t tx, int32_t ty, int32_t type_id, int16_t hp, int32_t player_id, uint16_t id) {
     if (tx < 8 || ty < 8) {
         return;
@@ -910,7 +910,7 @@ void MapDataBase::AddStructureFromLoad(int32_t tx, int32_t ty, int32_t type_id, 
     this->objects_by_id[id] = st;
 }
 
-// 4251f0
+// editor: 4251f0
 void MapDataBase::AddBackpack(uint32_t id, int32_t tx, int32_t ty, SackData* sack) {
     CBackPack* bp = new CBackPack();
     int32_t wx = tx * 256 + 128;
@@ -941,7 +941,7 @@ void MapDataBase::AddBackpack(uint32_t id, int32_t tx, int32_t ty, SackData* sac
     this->objects_by_id[static_cast<uint16_t>(map_key)] = bp;
 }
 
-// 425410
+// editor: 425410
 uint32_t MapDataBase::FindFreeId() {
     uint32_t candidate = 1;
     while (true) {
@@ -962,7 +962,7 @@ uint32_t MapDataBase::FindFreeId() {
     }
 }
 
-// 4254e0
+// editor: 4254e0
 void MapDataBase::AddUnit(CUnit* unit) {
     unit->draw_x = unit->x;
     unit->draw_y = unit->y;
@@ -985,7 +985,7 @@ void MapDataBase::AddUnit(CUnit* unit) {
     this->UpdateOccupancyFlags(1);
 }
 
-// 4256d0
+// editor: 4256d0
 void MapDataBase::AddUnitFromLoad(CUnit* unit) {
     unit->draw_x = unit->x;
     unit->draw_y = unit->y;
@@ -1050,7 +1050,7 @@ void MapDataBase::AddUnitFromLoad(CUnit* unit) {
     this->objects_by_id[unit->id] = copy;
 }
 
-// 425ab0
+// editor: 425ab0
 CBridge* MapDataBase::AddBridge(int32_t tx, int32_t ty, int16_t hp, int32_t player_id, int32_t bw, int32_t bh, int32_t type_id) {
     if (tx < 8 || ty < 8 ||
         static_cast<uint32_t>(tx + bw) >= static_cast<uint32_t>(this->width - 8) ||
@@ -1094,7 +1094,7 @@ CBridge* MapDataBase::AddBridge(int32_t tx, int32_t ty, int16_t hp, int32_t play
     return bridge;
 }
 
-// 425e40
+// editor: 425e40
 void MapDataBase::RemoveStructureAt(int32_t tx, int32_t ty) {
     uint32_t key = this->FindObjectAtTile(tx, ty);
     if (key == 0) {
@@ -1152,7 +1152,7 @@ void MapDataBase::RemoveStructureAt(int32_t tx, int32_t ty) {
     this->objects_by_id.RemoveKey(static_cast<uint16_t>(key));
 }
 
-// 426110
+// editor: 426110
 void MapDataBase::RemoveUnitAt(int32_t tx, int32_t ty) {
     uint32_t key = this->FindObjectAtTile(tx, ty);
     if (key == 0) {
@@ -1214,7 +1214,7 @@ void MapDataBase::RemoveUnitAt(int32_t tx, int32_t ty) {
     this->UpdateOccupancyFlags(1);
 }
 
-// 426470
+// editor: 426470
 void MapDataBase::UpdateOccupancyFlags(uint32_t mark_occupied) {
     int32_t count = this->width * this->height;
     for (int32_t i = 0; i < count; ++i) {
@@ -1259,7 +1259,7 @@ void MapDataBase::UpdateOccupancyFlags(uint32_t mark_occupied) {
     }
 }
 
-// 426690
+// editor: 426690
 CGameObject* MapDataBase::FindObjectById(uint32_t id) {
     POSITION pos = this->objects_by_id.GetStartPosition();
     while (pos != nullptr) {
@@ -1273,7 +1273,7 @@ CGameObject* MapDataBase::FindObjectById(uint32_t id) {
     return nullptr;
 }
 
-// 426730
+// editor: 426730
 void MapDataBase::RemoveBackpackAt(int32_t tx, int32_t ty) {
     uint32_t key = this->FindObjectAtTile(tx, ty);
     if (key == 0) {
@@ -1318,7 +1318,7 @@ void MapDataBase::RemoveBackpackAt(int32_t tx, int32_t ty) {
     this->objects_by_id.RemoveKey(static_cast<uint16_t>(key));
 }
 
-// 4269f0
+// editor: 4269f0
 uint32_t MapDataBase::FindObjectAtTile(int32_t tx, int32_t ty) {
     int32_t wx = tx * 256 + 129;
     int32_t wy = ty * 256 + 129;
@@ -1370,7 +1370,7 @@ uint32_t MapDataBase::FindObjectAtTile(int32_t tx, int32_t ty) {
     return 0;
 }
 
-// 426be0
+// editor: 426be0
 void MapDataBase::SetTile(int32_t x, int32_t y, uint16_t tile) {
 #ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
@@ -1380,7 +1380,7 @@ void MapDataBase::SetTile(int32_t x, int32_t y, uint16_t tile) {
     this->tiles[this->width * y + x] = tile;
 }
 
-// 426c00
+// editor: 426c00
 void MapDataBase::SmoothHeights(int32_t cx, int32_t cy) {
 #ifdef A2EDITOR_PATCH
     if (this->heights == nullptr || cx < 0 || cx >= this->width || cy < 0 || cy >= this->height) {
@@ -1462,7 +1462,7 @@ void MapDataBase::SmoothHeights(int32_t cx, int32_t cy) {
     }
 }
 
-// 426e80
+// editor: 426e80
 void MapDataBase::FlattenStructuresNear(int32_t cx, int32_t cy) {
     for (int32_t ring = 1; ring <= ((g_BrushRadius < 1) ? 1 : g_BrushRadius); ++ring) {
         for (int32_t dx = -ring; dx <= ring; ++dx) {
@@ -1491,7 +1491,7 @@ void MapDataBase::FlattenStructuresNear(int32_t cx, int32_t cy) {
     }
 }
 
-// 427050
+// editor: 427050
 uint16_t MapTileSpecial(uint16_t tile, int32_t randomize) {
     int32_t found_row = -1;
     int32_t found_col = -1;
@@ -1516,7 +1516,7 @@ uint16_t MapTileSpecial(uint16_t tile, int32_t randomize) {
     return tile;
 }
 
-// 427120
+// editor: 427120
 uint16_t NormalizeTile(uint16_t tile, int32_t remap_road) {
     uint16_t t = MapTileSpecial(tile & 0x0FFF, 0);
     if (remap_road != 0) {
@@ -1547,7 +1547,7 @@ uint16_t NormalizeTile(uint16_t tile, int32_t remap_road) {
     return t;
 }
 
-// 4271d0
+// editor: 4271d0
 uint16_t RandomizeTileVariant(uint16_t tile) {
     uint16_t masked = tile & 0x0FFF;
     int32_t row = 0;
@@ -1576,7 +1576,7 @@ uint16_t RandomizeTileVariant(uint16_t tile) {
     return static_cast<uint16_t>(g_TileVariantGroups[row][0]);
 }
 
-// 4272a0
+// editor: 4272a0
 uint16_t* MapDataBase::CycleTileVariant(int32_t x, int32_t y) {
 #ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 0 || x >= this->width || y < 0 || y >= this->height) {
@@ -1614,7 +1614,7 @@ uint16_t* MapDataBase::CycleTileVariant(int32_t x, int32_t y) {
     return &this->tiles[idx];
 }
 
-// 4273b0
+// editor: 4273b0
 void MapDataBase::ApplyRoadPattern(int32_t x, int32_t y) {
 #ifdef A2EDITOR_PATCH
     if (this->tiles == nullptr || x < 1 || x >= this->width - 1 || y < 1 || y >= this->height - 1) {
@@ -1686,7 +1686,7 @@ static uint16_t LookupTransitionCell(uint16_t from_tile, uint16_t to_tile, int32
     return 0xFFFF;
 }
 
-// 427610
+// editor: 427610
 void MapDataBase::AutoTile(int32_t x, int32_t y) {
     if (x < 2 || y < 2 || x > this->width - 2 || y > this->height - 2) {
         return;
@@ -1820,7 +1820,7 @@ void MapDataBase::AutoTile(int32_t x, int32_t y) {
     this->tiles[center_idx] = RandomizeTileVariant(center_norm);
 }
 
-// 428070
+// editor: 428070
 void MapDataBase::SaveMapSimple(const char* filename) {
     FILE* f = fopen(filename, "wb");
     if (f == nullptr) {
@@ -1918,7 +1918,7 @@ void MapDataBase::SaveMapSimple(const char* filename) {
     fclose(f);
 }
 
-// 4283c0
+// editor: 4283c0
 void MapDataBase::SaveMap(const char* filename) {
     FILE* f = fopen(filename, "wb");
     if (f == nullptr) {
@@ -2394,7 +2394,7 @@ void MapDataBase::SaveMap(const char* filename) {
     fclose(f);
 }
 
-// 429c10
+// editor: 429c10
 MapDataBase::~MapDataBase() {
     if (this->heights != nullptr) {
         delete[] this->heights;
@@ -2464,7 +2464,7 @@ MapDataBase::~MapDataBase() {
     this->music.RemoveAll();
 }
 
-// 42a190
+// editor: 42a190
 MapData::MapData(int32_t width, int32_t height, uint16_t default_tile, int8_t default_height)
     : MapDataBase(width, height, default_tile, default_height) {
     int32_t count = width * height;
@@ -2473,7 +2473,7 @@ MapData::MapData(int32_t width, int32_t height, uint16_t default_tile, int8_t de
     this->light_dirty = 1;
 }
 
-// 42a210
+// editor: 42a210
 MapData::MapData(const MapData& other)
     : MapDataBase(other) {
     int32_t count = other.width * other.height;
@@ -2484,7 +2484,7 @@ MapData::MapData(const MapData& other)
     this->light_dirty = 1;
 }
 
-// 42a2c0
+// editor: 42a2c0
 MapData::MapData(const char* filename)
     : MapDataBase(filename) {
     int32_t count = this->width * this->height;
@@ -2493,7 +2493,7 @@ MapData::MapData(const char* filename)
     this->light_dirty = 1;
 }
 
-// 42a330
+// editor: 42a330
 MapData::~MapData() {
     if (this->light_map != nullptr) {
         delete[] this->light_map;
@@ -2503,7 +2503,7 @@ MapData::~MapData() {
     }
 }
 
-// 42a3a0
+// editor: 42a3a0
 void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
     double abs_angle = fabs(static_cast<double>(this->sun_angle));
     double tan_a = tan(abs_angle);
@@ -2571,7 +2571,7 @@ void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
     }
 }
 
-// 42a620
+// editor: 42a620
 void MapData::CopyLightToDyn() {
     memcpy(this->dyn_light_map, this->light_map, this->width * this->height);
 }

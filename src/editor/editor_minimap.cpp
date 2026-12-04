@@ -11,7 +11,7 @@
 #include "editor/editor_state.h"
 #include "editor/editor_view.h"
 
-CMiniMapWnd g_MiniMapWnd; // 4a37e0
+CMiniMapWnd g_MiniMapWnd; // editor: 4a37e0
 
 BEGIN_MESSAGE_MAP(CMiniMapWnd, CWnd)
     ON_WM_PAINT()
@@ -34,7 +34,7 @@ static CMapEditorView* GetActiveEditorView() {
     return static_cast<CMapEditorView*>(child->GetActiveView());
 }
 
-// 42b680
+// editor: 42b680
 CMiniMapWnd::CMiniMapWnd() {
     this->minimap_bmp = nullptr;
     this->field_40 = 0;
@@ -49,7 +49,7 @@ CMiniMapWnd::CMiniMapWnd() {
 #endif
 }
 
-// 42b6d0
+// editor: 42b6d0
 CMiniMapWnd::~CMiniMapWnd() {
     if (this->minimap_bmp != nullptr) {
         delete this->minimap_bmp;
@@ -77,7 +77,7 @@ CMiniMapWnd::~CMiniMapWnd() {
     }
 }
 
-// 42b7b0
+// editor: 42b7b0
 void CMiniMapWnd::OnPaint() {
     CPaintDC dc(this);
     GetActiveEditorView();
@@ -86,7 +86,7 @@ void CMiniMapWnd::OnPaint() {
     ::BringWindowToTop(this->m_hWnd);
 }
 
-// 42b840
+// editor: 42b840
 BOOL CMiniMapWnd::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWORD dwStyle,
                          const RECT& rect, CWnd* pParentWnd, UINT nID,
                          CCreateContext* pContext) {
@@ -131,7 +131,7 @@ BOOL CMiniMapWnd::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWOR
     return ok;
 }
 
-// 42b9d0
+// editor: 42b9d0
 void CMiniMapWnd::RebuildMiniMap() {
     if (this->minimap_bmp != nullptr) {
         delete this->minimap_bmp;
@@ -293,7 +293,7 @@ void CMiniMapWnd::RebuildMiniMap() {
     delete tmp_bmp;
 }
 
-// 42c2c0
+// editor: 42c2c0
 void CMiniMapWnd::Redraw() {
 #ifdef A2EDITOR_PATCH
     if (this->m_hWnd == nullptr) {
@@ -409,7 +409,7 @@ void CMiniMapWnd::Redraw() {
 #endif
 }
 
-// 42c550
+// editor: 42c550
 void CMiniMapWnd::OnLButtonUp(UINT nFlags, CPoint point) {
     CMapEditorView* view = GetActiveEditorView();
     if (view != nullptr && g_MiniMapDragging != 0) {
@@ -450,7 +450,7 @@ void CMiniMapWnd::OnLButtonUp(UINT nFlags, CPoint point) {
     CWnd::OnLButtonUp(nFlags, point);
 }
 
-// 42c6c0
+// editor: 42c6c0
 void CMiniMapWnd::OnMouseMove(UINT nFlags, CPoint point) {
     ::SetCursor(g_CursorMiniMap);
     if (nFlags == MK_LBUTTON && g_MiniMapDragging != 0) {
@@ -492,7 +492,7 @@ void CMiniMapWnd::OnMouseMove(UINT nFlags, CPoint point) {
     CWnd::OnMouseMove(nFlags, point);
 }
 
-// 42c830
+// editor: 42c830
 void CMiniMapWnd::OnClose() {
     CWnd* main_wnd = AfxGetMainWnd();
     if (main_wnd != nullptr) {
@@ -505,7 +505,7 @@ void CMiniMapWnd::OnClose() {
     CWnd::OnClose();
 }
 
-// 42c880
+// editor: 42c880
 void CMiniMapWnd::OnMove(int x, int y) {
     CWnd::OnMove(x, y);
     CMapEditorView* view = GetActiveEditorView();
@@ -514,13 +514,13 @@ void CMiniMapWnd::OnMove(int x, int y) {
     }
 }
 
-// 42c8d0
+// editor: 42c8d0
 void CMiniMapWnd::OnLButtonDown(UINT nFlags, CPoint point) {
     g_MiniMapDragging = 1;
     CWnd::OnLButtonDown(nFlags, point);
 }
 
-// 42c8f0
+// editor: 42c8f0
 void CMiniMapWnd::ResizeForMap(MapData* map) {
     CWnd* main_wnd = AfxGetMainWnd();
     if (g_ShowMiniMap != 0 && map != nullptr && this->m_hWnd != nullptr) {

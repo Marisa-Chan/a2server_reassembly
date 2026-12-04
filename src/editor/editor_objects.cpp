@@ -6,8 +6,8 @@
 
 #include "editor/editor_assets.h"
 
-int32_t g_DrawOverlay = 1;       // 47a5c0
-int32_t g_AnimateStructures = 0; // 49f294
+int32_t g_DrawOverlay = 1;       // editor: 47a5c0
+int32_t g_AnimateStructures = 0; // editor: 49f294
 
 IMPLEMENT_DYNAMIC(CPlayer, CObject)
 IMPLEMENT_DYNAMIC(CGameObject, CObject)
@@ -34,7 +34,7 @@ EditorItem::EditorItem() {
     this->effect2 = 0;
 }
 
-// 4054f0
+// editor: 4054f0
 EditorItem::EditorItem(const EditorItem& other) {
     this->item_id = other.item_id;
     this->count = other.count;
@@ -46,7 +46,7 @@ EditorItem::EditorItem(const EditorItem& other) {
     this->effect2 = other.effect2;
 }
 
-// 4054d0
+// editor: 4054d0
 EditorItem::~EditorItem() {
 }
 
@@ -54,14 +54,14 @@ EditorItem::~EditorItem() {
 // CPlayer
 // ============================================================================
 
-// 405540
+// editor: 405540
 CPlayer::CPlayer() {
     this->flags = 0;
     this->money = 0;
     this->diplomacy.SetSize(32, -1);
 }
 
-// 405610
+// editor: 405610
 CPlayer::CPlayer(const CPlayer& other) {
     this->id = other.id;
     this->color_idx = other.color_idx;
@@ -71,7 +71,7 @@ CPlayer::CPlayer(const CPlayer& other) {
     this->diplomacy.Copy(other.diplomacy);
 }
 
-// 4056c0
+// editor: 4056c0
 CPlayer::CPlayer(int32_t player_id, int32_t color) {
     this->id = player_id;
     this->color_idx = color;
@@ -88,11 +88,11 @@ CPlayer::CPlayer(int32_t player_id, int32_t color) {
     }
 }
 
-// 4055d0
+// editor: 4055d0
 CPlayer::~CPlayer() {
 }
 
-// 405780
+// editor: 405780
 void CPlayer::Dump(CDumpContext& dc) const {
     dc << "CPlayer";
 }
@@ -101,7 +101,7 @@ void CPlayer::Dump(CDumpContext& dc) const {
 // CGameObject
 // ============================================================================
 
-// 40a380
+// editor: 40a380
 CGameObject::CGameObject() {
     this->id = 0;
     this->x = 0;
@@ -141,7 +141,7 @@ CGameObject::CGameObject() {
     this->name_f6[0] = '\0';
 }
 
-// 40a500
+// editor: 40a500
 CGameObject::CGameObject(const CGameObject& other) {
     this->id = other.id;
     this->x = other.x;
@@ -204,7 +204,7 @@ CGameObject::CGameObject(const CGameObject& other) {
     strcpy(this->name_f6, other.name_f6);
 }
 
-// 40a9a0
+// editor: 40a9a0
 CGameObject::~CGameObject() {
     while (this->items.GetSize() != 0) {
         if (this->items[0] != nullptr) {
@@ -214,71 +214,71 @@ CGameObject::~CGameObject() {
     }
 }
 
-// 40a490
+// editor: 40a490
 void CGameObject::SetFlag7E(int32_t val) {
     this->dirty = 1;
     this->field_7e = val;
 }
 
-// 40a4b0
+// editor: 40a4b0
 int32_t CGameObject::GetVMethod4() {
     return 0;
 }
 
-// 40a4b0
+// editor: 40a4b0
 int32_t CGameObject::GetVMethod5() {
     return 0;
 }
 
-// 40a4b0
+// editor: 40a4b0
 int32_t CGameObject::GetTileWidth() {
     return 0;
 }
 
-// 40a4b0
+// editor: 40a4b0
 int32_t CGameObject::GetTileHeight() {
     return 0;
 }
 
-// 40a4c0
+// editor: 40a4c0
 void CGameObject::Draw(int32_t /*tx*/, int32_t /*ty*/, int32_t /*light*/) {
 }
 
-// 40a4c0
+// editor: 40a4c0
 void CGameObject::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
 }
 
-// 40a4c0
+// editor: 40a4c0
 void CGameObject::DrawSelection(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
 }
 
-// 40a4c0
+// editor: 40a4c0
 void CGameObject::DrawMinimap(int32_t /*ox*/, int32_t /*oy*/, int32_t /*shift*/) {
 }
 
-// 40a4d0
+// editor: 40a4d0
 void CGameObject::RegisterOnView() {
 }
 
-// 40ae10
+// editor: 40ae10
 int32_t CGameObject::GetVMethod13() {
     return 1;
 }
 
-// 40a4d0
+// editor: 40a4d0
 void CGameObject::VMethod14() {
 }
 
-// 40ade0
+// editor: 40ade0
 void CGameObject::Dump(CDumpContext& dc) const {
     dc << "CGameObject";
 }
 
-// 40ae00
+// editor: 40ae00
 void CGameObject::VMethod16() {
 }
 
-// 40aa80
+// editor: 40aa80
 void CGameObject::Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp) {
     this->id = id;
     this->x = x;
@@ -294,7 +294,7 @@ void CGameObject::Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32
     this->type_id = type_id;
 }
 
-// 40aae0
+// editor: 40aae0
 void CGameObject::UpdateScreenCoords() {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -359,7 +359,7 @@ void CGameObject::UpdateScreenCoords() {
     this->altitude = ((bot - top) * fy) / 32 + top;
 }
 
-// 40acd0
+// editor: 40acd0
 void CGameObject::RegisterOnGrid(int32_t layer, CGameObject* value) {
     if (this->visible == 0) {
         return;
@@ -400,7 +400,7 @@ void CGameObject::RegisterOnGrid(int32_t layer, CGameObject* value) {
     }
 }
 
-// 40ae20
+// editor: 40ae20
 void CGameObject::DrawHealthBar(int32_t x1, int32_t x2, int32_t y, int32_t filled_w, uint16_t c_hi, uint16_t c_mid, uint16_t c_lo) {
     int32_t bx0 = x1 + 4;
     int32_t bx1 = x2 - 4;
@@ -414,7 +414,7 @@ void CGameObject::DrawHealthBar(int32_t x1, int32_t x2, int32_t y, int32_t fille
     FillRect16(bx0, y, fx1, y + 1, c_mid);
 }
 
-// 40afc0
+// editor: 40afc0
 void CGameObject::DrawIdLabel(int32_t /*unused1*/, int32_t /*unused2*/) {
     char buf[16];
     int32_t px = 0;
@@ -437,29 +437,29 @@ void CGameObject::DrawIdLabel(int32_t /*unused1*/, int32_t /*unused2*/) {
 // CBackPack
 // ============================================================================
 
-// 40b0a0
+// editor: 40b0a0
 CBackPack::CBackPack() : CGameObject() {
 }
 
-// 40b1c0
+// editor: 40b1c0
 CBackPack::CBackPack(const CBackPack& other) : CGameObject(other) {
 }
 
-// 40b0e0
+// editor: 40b0e0
 CBackPack::~CBackPack() {
 }
 
-// 4040e0
+// editor: 4040e0
 int32_t CBackPack::GetTileWidth() {
     return 1;
 }
 
-// 4040e0
+// editor: 4040e0
 int32_t CBackPack::GetTileHeight() {
     return 1;
 }
 
-// 40b1e0
+// editor: 40b1e0
 void CBackPack::Draw(int32_t /*tx*/, int32_t /*ty*/, int32_t light) {
     int32_t w = g_BackpackSprites->GetWidth(0);
     int32_t h = g_BackpackSprites->GetHeight(0);
@@ -471,7 +471,7 @@ void CBackPack::Draw(int32_t /*tx*/, int32_t /*ty*/, int32_t light) {
     }
 }
 
-// 40b270
+// editor: 40b270
 void CBackPack::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -488,12 +488,12 @@ void CBackPack::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     g_BackpackSpritesB->DrawShadowed(px, py, this->type_id, g_ShadowLevelB, tilt, 0);
 }
 
-// 40b350
+// editor: 40b350
 void CBackPack::RegisterOnView() {
     this->RegisterOnGrid(0, this);
 }
 
-// 40b360
+// editor: 40b360
 void CBackPack::Dump(CDumpContext& dc) const {
     dc << "CBackPack";
 }
@@ -502,39 +502,39 @@ void CBackPack::Dump(CDumpContext& dc) const {
 // CStructure
 // ============================================================================
 
-// 40b380
+// editor: 40b380
 CStructure::CStructure() : CGameObject() {
 }
 
-// 40b4a0
+// editor: 40b4a0
 CStructure::CStructure(const CStructure& other) : CGameObject(other) {
 }
 
-// 40b3c0
+// editor: 40b3c0
 CStructure::~CStructure() {
 }
 
-// 40bc60
+// editor: 40bc60
 int32_t CStructure::GetTileWidth() {
     return g_StructureInfos[this->type_id]->tile_width;
 }
 
-// 40bc70
+// editor: 40bc70
 int32_t CStructure::GetTileHeight() {
     return g_StructureInfos[this->type_id]->tile_height;
 }
 
-// 40b4c0
+// editor: 40b4c0
 void CStructure::RegisterOnView() {
     this->RegisterOnGrid(1, this);
 }
 
-// 40bc40
+// editor: 40bc40
 void CStructure::Dump(CDumpContext& dc) const {
     dc << "CStructure";
 }
 
-// 40b4d0
+// editor: 40b4d0
 int32_t CStructure::IsShop() const {
     int32_t t = this->type_id;
     if (t != 0x22 && t != 0x23 && t != 0x5d && t != 0x5e && t != 0x5f && t != 0x69 && t != 0x6a && t != 0x6b) {
@@ -543,7 +543,7 @@ int32_t CStructure::IsShop() const {
     return 1;
 }
 
-// 40b510
+// editor: 40b510
 int32_t CStructure::IsInn() const {
     int32_t t = this->type_id;
     if (t != 0x43 && t != 0x44 && t != 0x45 && t != 99 && t != 100 && t != 0x65 && t != 0x6f && t != 0x70 && t != 0x71) {
@@ -552,7 +552,7 @@ int32_t CStructure::IsInn() const {
     return 1;
 }
 
-// 40b550
+// editor: 40b550
 int32_t CStructure::IsPointer() const {
     if (this->type_id > 0x45 && this->type_id < 0x4e) {
         return 1;
@@ -560,7 +560,7 @@ int32_t CStructure::IsPointer() const {
     return 0;
 }
 
-// 40b570
+// editor: 40b570
 void CStructure::Draw(int32_t tx, int32_t ty, int32_t light) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -621,7 +621,7 @@ void CStructure::Draw(int32_t tx, int32_t ty, int32_t light) {
     }
 }
 
-// 40b730
+// editor: 40b730
 void CStructure::DrawShadow(int32_t tx, int32_t ty, int32_t /*param3*/) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -682,7 +682,7 @@ void CStructure::DrawShadow(int32_t tx, int32_t ty, int32_t /*param3*/) {
     }
 }
 
-// 40b930
+// editor: 40b930
 void CStructure::DrawSelection(int32_t tx, int32_t ty, int32_t /*param3*/) {
     if (tx != this->grid_min_x || ty != this->grid_min_y) {
         return;
@@ -730,7 +730,7 @@ void CStructure::DrawSelection(int32_t tx, int32_t ty, int32_t /*param3*/) {
     this->DrawHealthBar(x1, x2, y, bar_w, c_hi, c_mid, c_lo);
 }
 
-// 40bc80
+// editor: 40bc80
 void CStructure::DrawMinimap(int32_t ox, int32_t oy, int32_t shift) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -764,39 +764,39 @@ void CStructure::DrawMinimap(int32_t ox, int32_t oy, int32_t shift) {
 // CBridge, CVerticalWoodenBridge, CHorisontalWoodenBridge
 // ============================================================================
 
-// 40bd70
+// editor: 40bd70
 CBridge::CBridge(int32_t w, int32_t h) : CStructure() {
     this->bridge_width = w;
     this->bridge_height = h;
 }
 
-// 40bee0
+// editor: 40bee0
 CBridge::CBridge(const CBridge& other) : CStructure(other) {
     this->bridge_width = other.bridge_width;
     this->bridge_height = other.bridge_height;
 }
 
-// 40be00
+// editor: 40be00
 CBridge::~CBridge() {
 }
 
-// 40bda0
+// editor: 40bda0
 int32_t CBridge::GetTileWidth() {
     return this->bridge_width;
 }
 
-// 40bdb0
+// editor: 40bdb0
 int32_t CBridge::GetTileHeight() {
     return this->bridge_height;
 }
 
-// 40bdc0
+// editor: 40bdc0
 void CBridge::SetBridgeSize(int32_t w, int32_t h) {
     this->bridge_width = w;
     this->bridge_height = h;
 }
 
-// 40bf20
+// editor: 40bf20
 void CVerticalWoodenBridge::Draw(int32_t tx, int32_t ty, int32_t light) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -842,11 +842,11 @@ void CVerticalWoodenBridge::Draw(int32_t tx, int32_t ty, int32_t light) {
     }
 }
 
-// 40c070
+// editor: 40c070
 void CVerticalWoodenBridge::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
 }
 
-// 40c080
+// editor: 40c080
 void CHorisontalWoodenBridge::Draw(int32_t tx, int32_t ty, int32_t light) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -892,7 +892,7 @@ void CHorisontalWoodenBridge::Draw(int32_t tx, int32_t ty, int32_t light) {
     }
 }
 
-// 40c070
+// editor: 40c070
 void CHorisontalWoodenBridge::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
 }
 
@@ -900,7 +900,7 @@ void CHorisontalWoodenBridge::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t
 // CUnit & CAirUnit
 // ============================================================================
 
-// 40c1d0
+// editor: 40c1d0
 CUnit::CUnit() : CGameObject() {
     this->max_mana = 0;
     this->mana = 0;
@@ -921,7 +921,7 @@ CUnit::CUnit() : CGameObject() {
     this->field_190 = 0;
 }
 
-// 40c2a0
+// editor: 40c2a0
 CUnit::CUnit(const CUnit& other) : CGameObject(other) {
     this->body = other.body;
     this->reaction = other.reaction;
@@ -973,7 +973,7 @@ CUnit::CUnit(const CUnit& other) : CGameObject(other) {
     this->field_192 = other.field_192;
 }
 
-// 40c560
+// editor: 40c560
 CUnit::~CUnit() {
     for (int32_t i = 0; i < 12; i++) {
         if (this->equipment[i] != nullptr) {
@@ -988,27 +988,27 @@ CUnit::~CUnit() {
     }
 }
 
-// 40c260
+// editor: 40c260
 int32_t CUnit::GetVMethod4() {
     return 0x30;
 }
 
-// 40c270
+// editor: 40c270
 int32_t CUnit::GetVMethod5() {
     return 0x50;
 }
 
-// 40c750
+// editor: 40c750
 int32_t CUnit::GetTileWidth() {
     return g_UnitInfos[this->type_id]->tile_size;
 }
 
-// 40c750
+// editor: 40c750
 int32_t CUnit::GetTileHeight() {
     return g_UnitInfos[this->type_id]->tile_size;
 }
 
-// 40c690
+// editor: 40c690
 void CUnit::InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, CPlayer* player, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp) {
     this->id = id;
     this->x = x;
@@ -1028,7 +1028,7 @@ void CUnit::InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t
     this->field_192 = 0;
 }
 
-// 40c710
+// editor: 40c710
 void CUnit::RegisterOnView() {
     if (this->corpse_state < 2 && (this->unit_flags & 0x80) == 0) {
         this->RegisterOnGrid(2, this);
@@ -1039,7 +1039,7 @@ void CUnit::RegisterOnView() {
     this->dirty = 0;
 }
 
-// 40dcd0
+// editor: 40dcd0
 void CUnit::Dump(CDumpContext& dc) const {
     dc << "CUnit";
 }
@@ -1181,7 +1181,7 @@ static void ComputeUnitSpriteFrame(
     }
 }
 
-// 40c770
+// editor: 40c770
 void CUnit::Draw(int32_t /*tx*/, int32_t /*ty*/, int32_t light) {
     int32_t pal_count = g_UnitInfos[this->type_id]->palette_count;
     int32_t active_type = this->type_id;
@@ -1244,7 +1244,7 @@ void CUnit::Draw(int32_t /*tx*/, int32_t /*ty*/, int32_t light) {
     }
 }
 
-// 40cf30
+// editor: 40cf30
 void CUnit::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
@@ -1311,7 +1311,7 @@ void CUnit::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     }
 }
 
-// 40d7e0
+// editor: 40d7e0
 void CUnit::DrawSelection(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     UnitInfo* info = g_UnitInfos[this->type_id];
     int32_t x1 = (info->selection_x1 - info->center_x) + this->screen_center_x;
@@ -1362,7 +1362,7 @@ void CUnit::DrawSelection(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     }
 }
 
-// 40dbf0
+// editor: 40dbf0
 void CUnit::DrawMinimap(int32_t ox, int32_t oy, int32_t shift) {
     if (this->corpse_state > 1 || (this->unit_flags & 0x80) != 0) {
         return;

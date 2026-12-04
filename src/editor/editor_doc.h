@@ -8,22 +8,22 @@
 // Map editor document (CRuntimeClass 46a088, vtable 46a0d8)
 class CMapEditorDoc : public CDocument {
 protected:
-    CMapEditorDoc(); // 419880
+    CMapEditorDoc(); // editor: 419880
     DECLARE_DYNCREATE(CMapEditorDoc)
 
 public:
-    virtual ~CMapEditorDoc(); // 419940
+    virtual ~CMapEditorDoc(); // editor: 419940
 
-    virtual BOOL OnNewDocument() override; // 4199c0
-    virtual BOOL OnOpenDocument(LPCTSTR lpszPathName) override; // 419cf0
-    virtual BOOL OnSaveDocument(LPCTSTR lpszPathName) override; // 419de0
-    virtual void SetTitle(LPCTSTR lpszTitle) override; // 419e40
+    virtual BOOL OnNewDocument() override; // editor: 4199c0
+    virtual BOOL OnOpenDocument(LPCTSTR lpszPathName) override; // editor: 419cf0
+    virtual BOOL OnSaveDocument(LPCTSTR lpszPathName) override; // editor: 419de0
+    virtual void SetTitle(LPCTSTR lpszTitle) override; // editor: 419e40
 
-    int32_t GetExtraField44() const; // 419ed0
-    void SetExtraField44(int32_t val); // 419ee0
+    int32_t GetExtraField44() const; // editor: 419ed0
+    void SetExtraField44(int32_t val); // editor: 419ee0
 
 protected:
-    afx_msg void OnSaveSimpleMap(); // 419eb0 (cmd 0x8064)
+    afx_msg void OnSaveSimpleMap(); // editor: 419eb0 (cmd 0x8064)
 
     DECLARE_MESSAGE_MAP()
 

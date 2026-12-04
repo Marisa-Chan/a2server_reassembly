@@ -16,7 +16,7 @@
 BEGIN_MESSAGE_MAP(CMapInfoDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 40f180
+// editor: 40f180
 CMapInfoDlg::CMapInfoDlg(CWnd* pParent)
     : CDialog(274, pParent)
     , author("")
@@ -25,11 +25,11 @@ CMapInfoDlg::CMapInfoDlg(CWnd* pParent)
     , rec_players(0) {
 }
 
-// 40f230
+// editor: 40f230
 CMapInfoDlg::~CMapInfoDlg() {
 }
 
-// 40f290
+// editor: 40f290
 void CMapInfoDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Text(pDX, 0x458, this->author);
@@ -47,22 +47,22 @@ void CMapInfoDlg::DoDataExchange(CDataExchange* pDX) {
 BEGIN_MESSAGE_MAP(CMapPropsDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 4143b0
+// editor: 4143b0
 CMapPropsDlg::CMapPropsDlg(CWnd* pParent)
     : CDialog(137, pParent)
     , map_ptr(nullptr) {
 }
 
-// 414480
+// editor: 414480
 CMapPropsDlg::~CMapPropsDlg() {
 }
 
-// 414500
+// editor: 414500
 void CMapPropsDlg::LoadFromMap(MapData* map) {
     this->map_ptr = map;
 }
 
-// 414510
+// editor: 414510
 void CMapPropsDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x43A, this->m_sldTime);
@@ -71,7 +71,7 @@ void CMapPropsDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Control(pDX, 0x3F2, this->m_sldSunAngle);
 }
 
-// 414580
+// editor: 414580
 BOOL CMapPropsDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -94,7 +94,7 @@ BOOL CMapPropsDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 4146a0
+// editor: 4146a0
 void CMapPropsDlg::OnOK() {
     int sun_pos = this->m_sldSunAngle.GetPos();
     this->map_ptr->sun_angle = static_cast<float>(static_cast<double>(sun_pos) * (-0.017453292222222222));
@@ -104,12 +104,12 @@ void CMapPropsDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// 414730
+// editor: 414730
 void CMapPropsDlg::OnActivate(UINT nState, CWnd* pWndOther, BOOL bMinimized) {
     CDialog::OnActivate(nState, pWndOther, bMinimized);
 }
 
-// 414750
+// editor: 414750
 void CMapPropsDlg::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar) {
     CMDIFrameWnd* main_frame = static_cast<CMDIFrameWnd*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
@@ -131,24 +131,24 @@ void CMapPropsDlg::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar) {
 BEGIN_MESSAGE_MAP(CFindIdDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 4147c0
+// editor: 4147c0
 CFindIdDlg::CFindIdDlg(CWnd* pParent)
     : CDialog(285, pParent)
     , target_id(0) {
 }
 
-// 414850
+// editor: 414850
 CFindIdDlg::~CFindIdDlg() {
 }
 
-// 4148a0
+// editor: 4148a0
 void CFindIdDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x4BE, this->m_spinId);
     DDX_Text(pDX, 0x45B, this->target_id);
 }
 
-// 4148e0
+// editor: 4148e0
 BOOL CFindIdDlg::OnInitDialog() {
     CDialog::OnInitDialog();
     this->m_spinId.SetRange(0, 0xFFFF);
@@ -163,25 +163,25 @@ BEGIN_MESSAGE_MAP(CMusicDlg, CDialog)
     ON_LBN_SELCHANGE(0x525, &CMusicDlg::OnSelChangeMelodies)
 END_MESSAGE_MAP()
 
-// 42c9f0
+// editor: 42c9f0
 CMusicDlg::CMusicDlg(CWnd* pParent)
     : CDialog(295, pParent)
     , radius(0)
     , music_data{} {
 }
 
-// 41f950
+// editor: 41f950
 CMusicDlg::~CMusicDlg() {
 }
 
-// 42ca80
+// editor: 42ca80
 void CMusicDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x525, this->m_lstMelodies);
     DDX_Text(pDX, 0x527, this->radius);
 }
 
-// 42cac0
+// editor: 42cac0
 BOOL CMusicDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -218,7 +218,7 @@ BOOL CMusicDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 42cba0
+// editor: 42cba0
 void CMusicDlg::OnSelChangeMelodies() {
     if (this->m_lstMelodies.GetSelCount() > 4) {
         int cur = this->m_lstMelodies.GetCurSel();
@@ -226,7 +226,7 @@ void CMusicDlg::OnSelChangeMelodies() {
     }
 }
 
-// 42cbe0
+// editor: 42cbe0
 void CMusicDlg::OnOK() {
     this->UpdateData(TRUE);
     this->music_data[2] = this->radius;
@@ -245,7 +245,7 @@ void CMusicDlg::OnOK() {
 BEGIN_MESSAGE_MAP(CNewMapDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 42cc30
+// editor: 42cc30
 CNewMapDlg::CNewMapDlg(CWnd* pParent)
     : CDialog(130, pParent)
     , default_height(0)
@@ -256,11 +256,11 @@ CNewMapDlg::CNewMapDlg(CWnd* pParent)
     , map_height(64) {
 }
 
-// 419c80
+// editor: 419c80
 CNewMapDlg::~CNewMapDlg() {
 }
 
-// 42cd00
+// editor: 42cd00
 void CNewMapDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x521, this->m_sldSize);
@@ -270,7 +270,7 @@ void CNewMapDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Check(pDX, 0x431, this->random_heights);
 }
 
-// 42cd80
+// editor: 42cd80
 BOOL CNewMapDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -302,7 +302,7 @@ BOOL CNewMapDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 42cf80
+// editor: 42cf80
 void CNewMapDlg::OnOK() {
     this->UpdateData(TRUE);
     this->default_height = static_cast<int8_t>(this->m_sldHeight.GetPos());
@@ -337,7 +337,7 @@ void CNewMapDlg::OnOK() {
 BEGIN_MESSAGE_MAP(CGroupRepopDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 42efe0
+// editor: 42efe0
 CGroupRepopDlg::CGroupRepopDlg(CWnd* pParent)
     : CDialog(286, pParent)
     , flag_repop(FALSE)
@@ -349,11 +349,11 @@ CGroupRepopDlg::CGroupRepopDlg(CWnd* pParent)
     , selected_check_idx(-1) {
 }
 
-// 42f0a0
+// editor: 42f0a0
 CGroupRepopDlg::~CGroupRepopDlg() {
 }
 
-// 42f100
+// editor: 42f100
 void CGroupRepopDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x4E0, this->m_spinTime);
@@ -365,7 +365,7 @@ void CGroupRepopDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Check(pDX, 0x4E8, this->flag_4e8);
 }
 
-// 42f1a0
+// editor: 42f1a0
 BOOL CGroupRepopDlg::OnInitDialog() {
     CDialog::OnInitDialog();
     this->UpdateData(FALSE);
@@ -389,7 +389,7 @@ BOOL CGroupRepopDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 42f290
+// editor: 42f290
 void CGroupRepopDlg::OnOK() {
     int sel = this->m_cmbCheck.GetCurSel();
     this->selected_check_idx = static_cast<int32_t>(this->m_cmbCheck.GetItemData(sel));
@@ -403,7 +403,7 @@ void CGroupRepopDlg::OnOK() {
 BEGIN_MESSAGE_MAP(CTavernQuestsDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 433d10
+// editor: 433d10
 CTavernQuestsDlg::CTavernQuestsDlg(CWnd* pParent)
     : CDialog(288, pParent)
     , flag_bit1(FALSE)
@@ -413,11 +413,11 @@ CTavernQuestsDlg::CTavernQuestsDlg(CWnd* pParent)
     , flag_bit2(FALSE) {
 }
 
-// 433740
+// editor: 433740
 CTavernQuestsDlg::~CTavernQuestsDlg() {
 }
 
-// 433db0
+// editor: 433db0
 void CTavernQuestsDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x4F8, this->m_lstItems);
@@ -428,7 +428,7 @@ void CTavernQuestsDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Check(pDX, 0x4FA, this->flag_bit2);
 }
 
-// 433e40
+// editor: 433e40
 BOOL CTavernQuestsDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -461,7 +461,7 @@ BOOL CTavernQuestsDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 433fd0
+// editor: 433fd0
 void CTavernQuestsDlg::OnOK() {
     this->UpdateData(TRUE);
     g_DefaultInn.field_04 = (this->flag_bit6 << 6) |
@@ -481,25 +481,25 @@ void CTavernQuestsDlg::OnOK() {
 BEGIN_MESSAGE_MAP(CPointerInfoDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 4371d0
+// editor: 4371d0
 CPointerInfoDlg::CPointerInfoDlg(CWnd* pParent)
     : CDialog(289, pParent)
     , usable_flag(FALSE)
     , checks_ptr(nullptr) {
 }
 
-// 433790
+// editor: 433790
 CPointerInfoDlg::~CPointerInfoDlg() {
 }
 
-// 437260
+// editor: 437260
 void CPointerInfoDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x4F5, this->m_lstChecks);
     DDX_Check(pDX, 0x4F6, this->usable_flag);
 }
 
-// 4372a0
+// editor: 4372a0
 BOOL CPointerInfoDlg::OnInitDialog() {
     CDialog::OnInitDialog();
     this->usable_flag = g_DefaultPointer.field_04;
@@ -522,7 +522,7 @@ BOOL CPointerInfoDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 437370
+// editor: 437370
 void CPointerInfoDlg::OnOK() {
     this->UpdateData(TRUE);
     int sel = this->m_lstChecks.GetCurSel();

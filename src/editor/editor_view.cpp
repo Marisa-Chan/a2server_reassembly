@@ -171,7 +171,7 @@ static void ShowStructBarForMap(MapData* map) {
     ::RedrawWindow(main_frame->m_wndStructBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 
-// 419fa0
+// editor: 419fa0
 CMapEditorView::CMapEditorView() {
     this->back_surface = nullptr;
     this->primary_surface = nullptr;
@@ -212,7 +212,7 @@ CMapEditorView::CMapEditorView() {
 #endif
 }
 
-// 41a180
+// editor: 41a180
 CMapEditorView::~CMapEditorView() {
     delete[] this->screen_y_grid;
     delete[] this->tile_min_y;
@@ -246,7 +246,7 @@ CMapEditorView::~CMapEditorView() {
     }
 }
 
-// 41a2e0
+// editor: 41a2e0
 void CMapEditorView::ComputeTileHeights() {
     MapData* map = this->GetDocument()->map_data;
     int32_t mw = map->width;
@@ -286,7 +286,7 @@ void CMapEditorView::ComputeTileHeights() {
     }
 }
 
-// 41a470
+// editor: 41a470
 void CMapEditorView::DrawTerrain() {
     MapData* map = this->GetDocument()->map_data;
     const uint8_t* dyn_light = map->dyn_light_map;
@@ -398,7 +398,7 @@ void CMapEditorView::DrawTerrain() {
     }
 }
 
-// 41ae30
+// editor: 41ae30
 void CMapEditorView::RegisterEntitiesOnGrid() {
     std::memset(this->grid_units, 0, this->grid_bytes);
     std::memset(this->grid_layer3, 0, this->grid_bytes);
@@ -418,7 +418,7 @@ void CMapEditorView::RegisterEntitiesOnGrid() {
     }
 }
 
-// 41af50
+// editor: 41af50
 void CMapEditorView::DrawEntities() {
     MapData* map = this->GetDocument()->map_data;
     const uint8_t* objects = map->objects;
@@ -582,7 +582,7 @@ void CMapEditorView::DrawEntities() {
     }
 }
 
-// 41bb00
+// editor: 41bb00
 void CMapEditorView::OnDraw(CDC* pDC) {
 #ifdef A2EDITOR_PATCH
     CMapEditorDoc* doc = this->GetDocument();
@@ -677,7 +677,7 @@ void CMapEditorView::OnDraw(CDC* pDC) {
 #endif
 }
 
-// 41bc50
+// editor: 41bc50
 void CMapEditorView::OnSize(UINT nType, int cx, int cy) {
     int32_t tiles_x = cx / 32;
     if ((cx % 32) != 0) {
@@ -764,7 +764,7 @@ void CMapEditorView::OnSize(UINT nType, int cx, int cy) {
     CView::OnSize(nType, cx, cy);
 }
 
-// 41bf70
+// editor: 41bf70
 BOOL CMapEditorView::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWORD dwStyle,
                             const RECT& rect, CWnd* pParentWnd, UINT nID,
                             CCreateContext* pContext) {
@@ -910,7 +910,7 @@ void CMapEditorView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags) {
 }
 #endif
 
-// 41c100
+// editor: 41c100
 void CMapEditorView::OnMapProps() {
     CMapEditorDoc* doc = this->GetDocument();
     CMapPropsDlg dlg;
@@ -928,7 +928,7 @@ void CMapEditorView::OnMapProps() {
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 41c220
+// editor: 41c220
 void CMapEditorView::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar) {
     bool moved = false;
     int min_pos = 0;
@@ -988,7 +988,7 @@ void CMapEditorView::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar) 
     }
 }
 
-// 41c340
+// editor: 41c340
 void CMapEditorView::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar) {
     bool moved = false;
     int min_pos = 0;
@@ -1048,13 +1048,13 @@ void CMapEditorView::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar) 
     }
 }
 
-// 41c460
+// editor: 41c460
 void CMapEditorView::OnInitialUpdate() {
     CView::OnInitialUpdate();
     this->OnSize(0, 0x180, 0x180);
 }
 
-// 41c480
+// editor: 41c480
 int32_t CMapEditorView::HitTestTileY(int32_t px, int32_t py) {
     int32_t max_rows = this->view_tiles_y + 4;
     int32_t col = px >> 5;
@@ -1086,7 +1086,7 @@ int32_t CMapEditorView::HitTestTileY(int32_t px, int32_t py) {
 #endif
 }
 
-// 41c580
+// editor: 41c580
 void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     CMapEditorDoc* doc = this->GetDocument();
@@ -1325,7 +1325,7 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
     CView::OnMouseMove(nFlags, point);
 }
 
-// 41cf00
+// editor: 41cf00
 void CMapEditorView::OnRButtonDown(UINT nFlags, CPoint point) {
     CMapEditorDoc* doc = this->GetDocument();
     SaveUndoSnapshot(doc);
@@ -1354,12 +1354,12 @@ void CMapEditorView::OnRButtonDown(UINT nFlags, CPoint point) {
     CView::OnRButtonDown(nFlags, point);
 }
 
-// 41d090
+// editor: 41d090
 void CMapEditorView::OnLButtonDblClk(UINT nFlags, CPoint point) {
     CView::OnLButtonDblClk(nFlags, point);
 }
 
-// 41d0a0
+// editor: 41d0a0
 void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -1587,7 +1587,7 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
     CView::OnRButtonUp(nFlags, point);
 }
 
-// 41e090
+// editor: 41e090
 void CMapEditorView::OnLButtonDown(UINT nFlags, CPoint point) {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -1648,7 +1648,7 @@ void CMapEditorView::OnLButtonDown(UINT nFlags, CPoint point) {
     CView::OnLButtonDown(nFlags, point);
 }
 
-// 41e450
+// editor: 41e450
 void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -1951,7 +1951,7 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
     CView::OnLButtonUp(nFlags, point);
 }
 
-// 41f9a0
+// editor: 41f9a0
 void CMapEditorView::OnToggleGrid() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
@@ -1966,7 +1966,7 @@ void CMapEditorView::OnToggleGrid() {
     ::RedrawWindow(this->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 
-// 41fa50
+// editor: 41fa50
 void CMapEditorView::OnEditUndo() {
     CMapEditorDoc* doc = this->GetDocument();
     if (doc->undo_map_data == nullptr) {
@@ -1993,7 +1993,7 @@ void CMapEditorView::OnEditUndo() {
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 41fbe0
+// editor: 41fbe0
 void CMapEditorView::OnToggleRandomTiles() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     bool enable = (g_RandomTiles == 0);
@@ -2007,7 +2007,7 @@ void CMapEditorView::OnToggleRandomTiles() {
     g_RandomTiles = enable ? 1 : 0;
 }
 
-// 41fc80
+// editor: 41fc80
 void CMapEditorView::OnActivateView(BOOL bActivate, CView* pActivateView, CView* pDeactiveView) {
     CMapEditorDoc* doc = this->GetDocument();
     CView::OnActivateView(bActivate, pActivateView, pDeactiveView);
@@ -2038,7 +2038,7 @@ void CMapEditorView::OnActivateView(BOOL bActivate, CView* pActivateView, CView*
     ::RedrawWindow(this->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 
-// 41fdb0
+// editor: 41fdb0
 void CMapEditorView::OnToggleObjectBar() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
@@ -2048,13 +2048,13 @@ void CMapEditorView::OnToggleObjectBar() {
     }
 }
 
-// 41fe00
+// editor: 41fe00
 void CMapEditorView::OnToggleStructBar() {
     CMapEditorDoc* doc = this->GetDocument();
     ShowStructBarForMap(doc->map_data);
 }
 
-// 41fe70
+// editor: 41fe70
 void CMapEditorView::OnRandomizeAllTiles() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2077,7 +2077,7 @@ void CMapEditorView::OnRandomizeAllTiles() {
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 41ff10
+// editor: 41ff10
 void CMapEditorView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint) {
     CView::OnUpdate(pSender, lHint, pHint);
     if (g_ShowMiniMap != 0) {
@@ -2086,18 +2086,18 @@ void CMapEditorView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint) {
     }
 }
 
-// 41ff40
+// editor: 41ff40
 void CMapEditorView::OnUpdateEditCutCopy(CCmdUI* pCmdUI) {
     RECT rc = { this->sel_x1, this->sel_y1, this->sel_x2, this->sel_y2 };
     pCmdUI->Enable(::IsRectEmpty(&rc) == FALSE);
 }
 
-// 41ff70
+// editor: 41ff70
 void CMapEditorView::OnUpdateEditPaste(CCmdUI* pCmdUI) {
     pCmdUI->Enable(::IsClipboardFormatAvailable(this->clipboard_fmt));
 }
 
-// 41ff90
+// editor: 41ff90
 void CMapEditorView::OnEditCut() {
     CSharedFile sf(GMEM_MOVEABLE | GMEM_DDESHARE, 4096);
     CArchive ar(&sf, CArchive::store);
@@ -2112,7 +2112,7 @@ void CMapEditorView::OnEditCut() {
     }
 }
 
-// 420080
+// editor: 420080
 void CMapEditorView::OnEditCopy() {
     CSharedFile sf(GMEM_MOVEABLE | GMEM_DDESHARE, 4096);
     CArchive ar(&sf, CArchive::store);
@@ -2127,13 +2127,13 @@ void CMapEditorView::OnEditCopy() {
     }
 }
 
-// 420170
+// editor: 420170
 void CMapEditorView::OnEditPaste() {
     g_PrevActiveTool = g_ActiveTool;
     g_ActiveTool = 0xE125;
 }
 
-// 420190
+// editor: 420190
 void CMapEditorView::SerializeSelection(CArchive& ar, int32_t is_cut) {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2233,7 +2233,7 @@ void CMapEditorView::SerializeSelection(CArchive& ar, int32_t is_cut) {
     }
 }
 
-// 4205b0
+// editor: 4205b0
 void CMapEditorView::OnLowerAllHeights() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2257,7 +2257,7 @@ void CMapEditorView::OnLowerAllHeights() {
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 420670
+// editor: 420670
 void CMapEditorView::OnRaiseAllHeights() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2281,7 +2281,7 @@ void CMapEditorView::OnRaiseAllHeights() {
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 420730
+// editor: 420730
 void CMapEditorView::OnToggleSmoothBrush() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
@@ -2293,7 +2293,7 @@ void CMapEditorView::OnToggleSmoothBrush() {
     g_SmoothBrush = (g_SmoothBrush == 0) ? 1 : 0;
 }
 
-// 420790
+// editor: 420790
 void CMapEditorView::OnToggleMiniMap() {
     CMapEditorDoc* doc = this->GetDocument();
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
@@ -2358,22 +2358,22 @@ static void SetMiniMapZoom(CMapEditorDoc* doc, int32_t new_zoom, UINT new_menu_i
     }
 }
 
-// 420930
+// editor: 420930
 void CMapEditorView::OnMiniMapZoom1x() {
     SetMiniMapZoom(this->GetDocument(), 0, 0x803D);
 }
 
-// 4209d0
+// editor: 4209d0
 void CMapEditorView::OnMiniMapZoomHalf() {
     SetMiniMapZoom(this->GetDocument(), -1, 0x8040);
 }
 
-// 420a70
+// editor: 420a70
 void CMapEditorView::OnMiniMapZoom2x() {
     SetMiniMapZoom(this->GetDocument(), 1, 0x803F);
 }
 
-// 420b10
+// editor: 420b10
 void CMapEditorView::OnEditPlayers() {
     CMapEditorDoc* doc = this->GetDocument();
     CPlayersDlg dlg;
@@ -2400,7 +2400,7 @@ void CMapEditorView::OnEditPlayers() {
     }
 }
 
-// 420db0
+// editor: 420db0
 void CMapEditorView::OnToggleFlattenStruct() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
@@ -2412,7 +2412,7 @@ void CMapEditorView::OnToggleFlattenStruct() {
     g_FlattenUnderStruct = (g_FlattenUnderStruct == 0) ? 1 : 0;
 }
 
-// 420e10
+// editor: 420e10
 void CMapEditorView::OnRandomizeHeights() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2448,12 +2448,12 @@ void CMapEditorView::OnRandomizeHeights() {
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 420f40
+// editor: 420f40
 void CMapEditorView::OnToggleUnitBar() {
     ShowUnitBarForMap(this->GetDocument()->map_data);
 }
 
-// 420fc0
+// editor: 420fc0
 void CMapEditorView::OnMapInfo() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2520,7 +2520,7 @@ void CMapEditorView::OnMapInfo() {
     }
 }
 
-// 4213b0
+// editor: 4213b0
 void CMapEditorView::OnToolSelectRect() {
     g_PrevActiveTool = g_ActiveTool;
     g_ActiveTool = 0x8032;
@@ -2530,7 +2530,7 @@ void CMapEditorView::OnToolSelectRect() {
     this->sel_y2 = 0;
 }
 
-// 4213e0
+// editor: 4213e0
 void CMapEditorView::OnTogglePasteTiles() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr && main_frame->GetMenu() != nullptr) {
@@ -2539,7 +2539,7 @@ void CMapEditorView::OnTogglePasteTiles() {
     g_PasteTiles = (g_PasteTiles == 0) ? 1 : 0;
 }
 
-// 421440
+// editor: 421440
 void CMapEditorView::OnTogglePasteHeights() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr && main_frame->GetMenu() != nullptr) {
@@ -2548,7 +2548,7 @@ void CMapEditorView::OnTogglePasteHeights() {
     g_PasteHeights = (g_PasteHeights == 0) ? 1 : 0;
 }
 
-// 4214a0
+// editor: 4214a0
 void CMapEditorView::OnTogglePasteObjects() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr && main_frame->GetMenu() != nullptr) {
@@ -2557,7 +2557,7 @@ void CMapEditorView::OnTogglePasteObjects() {
     g_PasteObjects = (g_PasteObjects == 0) ? 1 : 0;
 }
 
-// 421500
+// editor: 421500
 void CMapEditorView::OnTogglePasteEmpty() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr && main_frame->GetMenu() != nullptr) {
@@ -2566,7 +2566,7 @@ void CMapEditorView::OnTogglePasteEmpty() {
     g_PasteEmptyObjects = (g_PasteEmptyObjects == 0) ? 1 : 0;
 }
 
-// 421560
+// editor: 421560
 void CMapEditorView::OnToggleIdLabels() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr && main_frame->GetMenu() != nullptr) {
@@ -2576,7 +2576,7 @@ void CMapEditorView::OnToggleIdLabels() {
     this->GetDocument()->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 4215e0
+// editor: 4215e0
 void CMapEditorView::OnFindById() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2605,7 +2605,7 @@ void CMapEditorView::OnFindById() {
     }
 }
 
-// 421750
+// editor: 421750
 void CMapEditorView::OnToggleOccupancy() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr && main_frame->GetMenu() != nullptr) {
@@ -2615,7 +2615,7 @@ void CMapEditorView::OnToggleOccupancy() {
     this->GetDocument()->UpdateAllViews(nullptr, 0, nullptr);
 }
 
-// 4217d0
+// editor: 4217d0
 void CMapEditorView::OnEditGlobalMusic() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
@@ -2627,7 +2627,7 @@ void CMapEditorView::OnEditGlobalMusic() {
     }
 }
 
-// 421890
+// editor: 421890
 void CMapEditorView::OnDeleteEntity() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;

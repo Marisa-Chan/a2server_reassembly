@@ -14,17 +14,17 @@ extern int32_t g_StructBarHasSettings;
 // Object placement dockable dialog bar (IDD 185, vtable 46ace0)
 class CObjectBar : public CDialogBar {
 public:
-    CObjectBar(); // 42d060
+    CObjectBar(); // editor: 42d060
     virtual ~CObjectBar() = default;
 
-    virtual BOOL OnInitDialog(); // 42d0a0
+    virtual BOOL OnInitDialog(); // editor: 42d0a0
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 42d080
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 42d080
 
-    afx_msg LRESULT OnInitDialogMsg(WPARAM wParam, LPARAM lParam); // 42d440
-    afx_msg void OnSelChangeObject(); // 42d180
-    afx_msg void OnPaint(); // 42d2b0
+    afx_msg LRESULT OnInitDialogMsg(WPARAM wParam, LPARAM lParam); // editor: 42d440
+    afx_msg void OnSelChangeObject(); // editor: 42d180
+    afx_msg void OnPaint(); // editor: 42d2b0
 
     DECLARE_MESSAGE_MAP()
 };
@@ -32,21 +32,21 @@ protected:
 // Structure placement dockable dialog bar (IDD 226, vtable 46b688)
 class CStructBar : public CDialogBar {
 public:
-    CStructBar(); // 432ec0
-    virtual ~CStructBar(); // 417770
+    CStructBar(); // editor: 432ec0
+    virtual ~CStructBar(); // editor: 417770
 
-    virtual BOOL OnInitDialog(); // 432f80
+    virtual BOOL OnInitDialog(); // editor: 432f80
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 432f50
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 432f50
 
-    afx_msg LRESULT OnInitDialogMsg(WPARAM wParam, LPARAM lParam); // 42d440
-    afx_msg void OnSelChangePlayer(); // 433050
-    afx_msg void OnSelChangeStruct(); // 433090
-    afx_msg void OnPaint(); // 433270
-    afx_msg void OnKillFocusHp(); // 433590
-    afx_msg void OnChangeHp(); // 4335a0
-    afx_msg void OnStructProps(); // 4335c0
+    afx_msg LRESULT OnInitDialogMsg(WPARAM wParam, LPARAM lParam); // editor: 42d440
+    afx_msg void OnSelChangePlayer(); // editor: 433050
+    afx_msg void OnSelChangeStruct(); // editor: 433090
+    afx_msg void OnPaint(); // editor: 433270
+    afx_msg void OnKillFocusHp(); // editor: 433590
+    afx_msg void OnChangeHp(); // editor: 4335a0
+    afx_msg void OnStructProps(); // editor: 4335c0
 
     DECLARE_MESSAGE_MAP()
 
@@ -64,25 +64,25 @@ public:
 // Unit placement dockable dialog bar (IDD 227, vtable 46bc40)
 class CUnitBar : public CDialogBar {
 public:
-    CUnitBar(); // 4355a0
+    CUnitBar(); // editor: 4355a0
     virtual ~CUnitBar() = default;
 
-    virtual BOOL OnInitDialog(); // 435700
+    virtual BOOL OnInitDialog(); // editor: 435700
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 435620
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 435620
 
-    afx_msg LRESULT OnInitDialogMsg(WPARAM wParam, LPARAM lParam); // 42d440
-    afx_msg void OnSelChangePlayer(); // 435b30
-    afx_msg void OnSelChangeUnit(); // 435b80
-    afx_msg void OnRadioHuman(); // 435ea0
-    afx_msg void OnRadioMonster(); // 436080
-    afx_msg void OnPaint(); // 436250
-    afx_msg void OnChangeGroupId(); // 436770
-    afx_msg void OnCheckFlags(); // 4367a0
-    afx_msg void OnGroupRepop(); // 4367f0
-    afx_msg void OnKillFocusHp(); // 436a20
-    afx_msg void OnKillFocusMaxHp(); // 436a50
+    afx_msg LRESULT OnInitDialogMsg(WPARAM wParam, LPARAM lParam); // editor: 42d440
+    afx_msg void OnSelChangePlayer(); // editor: 435b30
+    afx_msg void OnSelChangeUnit(); // editor: 435b80
+    afx_msg void OnRadioHuman(); // editor: 435ea0
+    afx_msg void OnRadioMonster(); // editor: 436080
+    afx_msg void OnPaint(); // editor: 436250
+    afx_msg void OnChangeGroupId(); // editor: 436770
+    afx_msg void OnCheckFlags(); // editor: 4367a0
+    afx_msg void OnGroupRepop(); // editor: 4367f0
+    afx_msg void OnKillFocusHp(); // editor: 436a20
+    afx_msg void OnKillFocusMaxHp(); // editor: 436a50
 
     DECLARE_MESSAGE_MAP()
 

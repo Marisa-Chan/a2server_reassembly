@@ -38,17 +38,17 @@ BEGIN_MESSAGE_MAP(CMainFrame, CMDIFrameWnd)
     ON_COMMAND(0x8061, &CMainFrame::OnToggleTimeOfDay)
 END_MESSAGE_MAP()
 
-// 417670
+// editor: 417670
 CMainFrame::CMainFrame() {
     this->pane_date = 4;
     this->pane_time = 5;
 }
 
-// 4177c0
+// editor: 4177c0
 CMainFrame::~CMainFrame() {
 }
 
-// 417890
+// editor: 417890
 int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct) {
     if (CMDIFrameWnd::OnCreate(lpCreateStruct) == -1) {
         return -1;
@@ -112,21 +112,21 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct) {
     return 0;
 }
 
-// 417b80
+// editor: 417b80
 void CMainFrame::OnHelpMainWindow() {
     char path[256];
     ::_fullpath(path, ".\\Help\\main_window.htm", sizeof(path));
     ::ShellExecuteA(nullptr, "open", path, "", ".\\", SW_SHOW);
 }
 
-// 417bd0
+// editor: 417bd0
 void CMainFrame::OnHelpTopics() {
     char path[256];
     ::_fullpath(path, ".\\Help\\topics.htm", sizeof(path));
     ::ShellExecuteA(nullptr, "open", path, "", ".\\", SW_SHOW);
 }
 
-// 417c20
+// editor: 417c20
 void CMainFrame::OnUpdateDate(CCmdUI* pCmdUI) {
     CTime now = CTime::GetCurrentTime();
     CString str_date = now.Format("%A, %d, %B %y ");
@@ -152,7 +152,7 @@ void CMainFrame::OnUpdateDate(CCmdUI* pCmdUI) {
     pCmdUI->Enable(TRUE);
 }
 
-// 417d50
+// editor: 417d50
 void CMainFrame::OnUpdateTime(CCmdUI* pCmdUI) {
     CTime now = CTime::GetCurrentTime();
     CString str_time = now.Format("%X");
@@ -178,19 +178,19 @@ void CMainFrame::OnUpdateTime(CCmdUI* pCmdUI) {
     pCmdUI->Enable(TRUE);
 }
 
-// 417e80
+// editor: 417e80
 void CMainFrame::OnHelpShortcuts() {
     char path[256];
     ::_fullpath(path, ".\\Help\\shortcuts.htm", sizeof(path));
     ::ShellExecuteA(nullptr, "open", path, "", ".\\", SW_SHOW);
 }
 
-// 417ed0
+// editor: 417ed0
 void CMainFrame::OnClose() {
     CMDIFrameWnd::OnClose();
 }
 
-// 417ee0
+// editor: 417ee0
 void CMainFrame::OnToggleTimeOfDay() {
     CMenu* menu = this->GetMenu();
     if (menu != nullptr) {
@@ -199,7 +199,7 @@ void CMainFrame::OnToggleTimeOfDay() {
     g_ShowTimeOfDay = (g_ShowTimeOfDay == 0) ? 1 : 0;
 }
 
-// 40ae00
+// editor: 40ae00
 void CMainFrame::OnDummyCmd() {
 }
 
@@ -247,16 +247,16 @@ BEGIN_MESSAGE_MAP(CChildFrame, CMDIChildWnd)
     ON_COMMAND(0x8065, &CChildFrame::OnToolMusic)
 END_MESSAGE_MAP()
 
-// 404510
+// editor: 404510
 CChildFrame::~CChildFrame() {
 }
 
-// 404520
+// editor: 404520
 BOOL CChildFrame::PreCreateWindow(CREATESTRUCT& cs) {
     return CMDIChildWnd::PreCreateWindow(cs);
 }
 
-// 404530
+// editor: 404530
 BOOL CChildFrame::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWORD dwStyle,
                          const RECT& /*rect*/, CMDIFrameWnd* pParentWnd,
                          CCreateContext* pContext) {
@@ -279,7 +279,7 @@ BOOL CChildFrame::Create(LPCTSTR /*lpszClassName*/, LPCTSTR lpszWindowName, DWOR
     return CMDIChildWnd::Create(cls, lpszWindowName, dwStyle, init_rc, pParentWnd, pContext);
 }
 
-// 404630
+// editor: 404630
 void CChildFrame::OnSizing(UINT fwSide, LPRECT pRect) {
     CMapEditorView* view = static_cast<CMapEditorView*>(this->GetActiveView());
     if (view != nullptr && view->GetDocument() != nullptr && view->GetDocument()->map_data != nullptr) {
@@ -309,7 +309,7 @@ void CChildFrame::OnSizing(UINT fwSide, LPRECT pRect) {
     ::RedrawWindow(this->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 
-// 404cd0
+// editor: 404cd0
 void CChildFrame::OnSize(UINT nType, int cx, int cy) {
     CMapEditorView* view = static_cast<CMapEditorView*>(this->GetActiveView());
     if (view != nullptr && nType == SIZE_MAXIMIZED &&
@@ -328,7 +328,7 @@ void CChildFrame::OnSize(UINT nType, int cx, int cy) {
     ::RedrawWindow(this->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 
-// 404f10
+// editor: 404f10
 void CChildFrame::OnMDIActivate(BOOL bActivate, CWnd* pActivateWnd, CWnd* pDeactivateWnd) {
     CMDIChildWnd::OnMDIActivate(bActivate, pActivateWnd, pDeactivateWnd);
     if (bActivate != FALSE) {
@@ -369,110 +369,110 @@ void CChildFrame::SelectTerrainBrush(uint32_t brush_id) {
     g_ActiveTerrainTile = brush_id;
 }
 
-// 404700
+// editor: 404700
 void CChildFrame::OnToolTerrain() {
     this->SelectMainTool(0x8009, nullptr, true);
 }
 
-// 4047d0
+// editor: 4047d0
 void CChildFrame::OnToolHeightUp() {
     this->SelectMainTool(0x8007, nullptr, false);
 }
 
-// 4048a0
+// editor: 4048a0
 void CChildFrame::OnToolHeightDown() {
     this->SelectMainTool(0x8008, nullptr, false);
 }
 
-// 404d60
+// editor: 404d60
 void CChildFrame::OnToolTileVar() {
     this->SelectMainTool(0x8025, nullptr, false);
 }
 
-// 404e30
+// editor: 404e30
 void CChildFrame::OnToolObject() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     this->SelectMainTool(0x8028, main_frame != nullptr ? &main_frame->m_wndObjectBar : nullptr, false);
 }
 
-// 404f60
+// editor: 404f60
 void CChildFrame::OnToolStruct() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     this->SelectMainTool(0x8043, main_frame != nullptr ? &main_frame->m_wndStructBar : nullptr, false);
 }
 
-// 405040
+// editor: 405040
 void CChildFrame::OnToolBridge() {
     this->SelectMainTool(0x8049, nullptr, false);
 }
 
-// 405110
+// editor: 405110
 void CChildFrame::OnToolUnit() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     this->SelectMainTool(0x804A, main_frame != nullptr ? &main_frame->m_wndUnitBar : nullptr, false);
 }
 
-// 405250
+// editor: 405250
 void CChildFrame::OnToolSack() {
     this->SelectMainTool(0x8053, nullptr, false);
 }
 
-// 405320
+// editor: 405320
 void CChildFrame::OnToolEffect() {
     this->SelectMainTool(0x8052, nullptr, false);
 }
 
-// 4053f0
+// editor: 4053f0
 void CChildFrame::OnToolMusic() {
     this->SelectMainTool(0x8067, nullptr, false);
 }
 
-// 404970
+// editor: 404970
 void CChildFrame::OnTerrainGrass() {
     this->SelectTerrainBrush(0x8013);
 }
 
-// 4049d0
+// editor: 4049d0
 void CChildFrame::OnTerrainWater() {
     this->SelectTerrainBrush(0x8014);
 }
 
-// 404a30
+// editor: 404a30
 void CChildFrame::OnTerrainSand() {
     this->SelectTerrainBrush(0x8015);
 }
 
-// 404a90
+// editor: 404a90
 void CChildFrame::OnTerrainRock() {
     this->SelectTerrainBrush(0x8019);
 }
 
-// 404af0
+// editor: 404af0
 void CChildFrame::OnTerrainDirt() {
     this->SelectTerrainBrush(0x8018);
 }
 
-// 404b50
+// editor: 404b50
 void CChildFrame::OnTerrainSwamp() {
     this->SelectTerrainBrush(0x801A);
 }
 
-// 404bb0
+// editor: 404bb0
 void CChildFrame::OnTerrainRoad() {
     this->SelectTerrainBrush(0x8017);
 }
 
-// 404c10
+// editor: 404c10
 void CChildFrame::OnTerrainSnow() {
     this->SelectTerrainBrush(0x801E);
 }
 
-// 404c70
+// editor: 404c70
 void CChildFrame::OnTerrainHighRock() {
     this->SelectTerrainBrush(0x8020);
 }
 
-// 4051f0
+// editor: 4051f0
 void CChildFrame::OnTerrainExtra() {
     this->SelectTerrainBrush(0x8054);
 }

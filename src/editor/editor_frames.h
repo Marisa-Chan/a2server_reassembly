@@ -10,19 +10,19 @@
 class CMainFrame : public CMDIFrameWnd {
     DECLARE_DYNAMIC(CMainFrame)
 public:
-    CMainFrame(); // 417670
-    virtual ~CMainFrame(); // 4177c0
+    CMainFrame(); // editor: 417670
+    virtual ~CMainFrame(); // editor: 4177c0
 
 protected:
-    afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct); // 417890
-    afx_msg void OnHelpMainWindow(); // 417b80
-    afx_msg void OnHelpTopics(); // 417bd0
-    afx_msg void OnUpdateDate(CCmdUI* pCmdUI); // 417c20
-    afx_msg void OnUpdateTime(CCmdUI* pCmdUI); // 417d50
-    afx_msg void OnHelpShortcuts(); // 417e80
-    afx_msg void OnClose(); // 417ed0
-    afx_msg void OnToggleTimeOfDay(); // 417ee0
-    afx_msg void OnDummyCmd(); // 40ae00
+    afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct); // editor: 417890
+    afx_msg void OnHelpMainWindow(); // editor: 417b80
+    afx_msg void OnHelpTopics(); // editor: 417bd0
+    afx_msg void OnUpdateDate(CCmdUI* pCmdUI); // editor: 417c20
+    afx_msg void OnUpdateTime(CCmdUI* pCmdUI); // editor: 417d50
+    afx_msg void OnHelpShortcuts(); // editor: 417e80
+    afx_msg void OnClose(); // editor: 417ed0
+    afx_msg void OnToggleTimeOfDay(); // editor: 417ee0
+    afx_msg void OnDummyCmd(); // editor: 40ae00
 
     DECLARE_MESSAGE_MAP()
 
@@ -42,44 +42,44 @@ public:
 class CChildFrame : public CMDIChildWnd {
     DECLARE_DYNCREATE(CChildFrame)
 public:
-    CChildFrame() = default; // 404470
-    virtual ~CChildFrame(); // 404510
+    CChildFrame() = default; // editor: 404470
+    virtual ~CChildFrame(); // editor: 404510
 
-    virtual BOOL PreCreateWindow(CREATESTRUCT& cs) override; // 404520
+    virtual BOOL PreCreateWindow(CREATESTRUCT& cs) override; // editor: 404520
     virtual BOOL Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName, DWORD dwStyle,
                         const RECT& rect, CMDIFrameWnd* pParentWnd,
-                        CCreateContext* pContext) override; // 404530
+                        CCreateContext* pContext) override; // editor: 404530
 
 protected:
     void SelectMainTool(uint32_t tool_id, CDialogBar* show_bar, bool show_terrain_bar);
     void SelectTerrainBrush(uint32_t brush_id);
 
-    afx_msg void OnSizing(UINT fwSide, LPRECT pRect); // 404630
-    afx_msg void OnSize(UINT nType, int cx, int cy); // 404cd0
-    afx_msg void OnMDIActivate(BOOL bActivate, CWnd* pActivateWnd, CWnd* pDeactivateWnd); // 404f10
+    afx_msg void OnSizing(UINT fwSide, LPRECT pRect); // editor: 404630
+    afx_msg void OnSize(UINT nType, int cx, int cy); // editor: 404cd0
+    afx_msg void OnMDIActivate(BOOL bActivate, CWnd* pActivateWnd, CWnd* pDeactivateWnd); // editor: 404f10
 
-    afx_msg void OnToolTerrain(); // 404700 (8009 / 800a)
-    afx_msg void OnToolHeightUp(); // 4047d0 (8007 / 800b)
-    afx_msg void OnToolHeightDown(); // 4048a0 (8008 / 800c)
-    afx_msg void OnToolTileVar(); // 404d60 (8025 / 8024)
-    afx_msg void OnToolObject(); // 404e30 (8028 / 8027)
-    afx_msg void OnToolStruct(); // 404f60 (8043 / 8044)
-    afx_msg void OnToolBridge(); // 405040 (8049 / 806a)
-    afx_msg void OnToolUnit(); // 405110 (804a / 804e)
-    afx_msg void OnToolSack(); // 405250 (8053 / 8069)
-    afx_msg void OnToolEffect(); // 405320 (8052 / 8068)
-    afx_msg void OnToolMusic(); // 4053f0 (8067 / 8065)
+    afx_msg void OnToolTerrain(); // editor: 404700 (8009 / 800a)
+    afx_msg void OnToolHeightUp(); // editor: 4047d0 (8007 / 800b)
+    afx_msg void OnToolHeightDown(); // editor: 4048a0 (8008 / 800c)
+    afx_msg void OnToolTileVar(); // editor: 404d60 (8025 / 8024)
+    afx_msg void OnToolObject(); // editor: 404e30 (8028 / 8027)
+    afx_msg void OnToolStruct(); // editor: 404f60 (8043 / 8044)
+    afx_msg void OnToolBridge(); // editor: 405040 (8049 / 806a)
+    afx_msg void OnToolUnit(); // editor: 405110 (804a / 804e)
+    afx_msg void OnToolSack(); // editor: 405250 (8053 / 8069)
+    afx_msg void OnToolEffect(); // editor: 405320 (8052 / 8068)
+    afx_msg void OnToolMusic(); // editor: 4053f0 (8067 / 8065)
 
-    afx_msg void OnTerrainGrass(); // 404970 (8013)
-    afx_msg void OnTerrainWater(); // 4049d0 (8014)
-    afx_msg void OnTerrainSand(); // 404a30 (8015)
-    afx_msg void OnTerrainRock(); // 404a90 (8019)
-    afx_msg void OnTerrainDirt(); // 404af0 (8018)
-    afx_msg void OnTerrainSwamp(); // 404b50 (801a)
-    afx_msg void OnTerrainRoad(); // 404bb0 (8017)
-    afx_msg void OnTerrainSnow(); // 404c10 (801e)
-    afx_msg void OnTerrainHighRock(); // 404c70 (8020)
-    afx_msg void OnTerrainExtra(); // 4051f0 (8054)
+    afx_msg void OnTerrainGrass(); // editor: 404970 (8013)
+    afx_msg void OnTerrainWater(); // editor: 4049d0 (8014)
+    afx_msg void OnTerrainSand(); // editor: 404a30 (8015)
+    afx_msg void OnTerrainRock(); // editor: 404a90 (8019)
+    afx_msg void OnTerrainDirt(); // editor: 404af0 (8018)
+    afx_msg void OnTerrainSwamp(); // editor: 404b50 (801a)
+    afx_msg void OnTerrainRoad(); // editor: 404bb0 (8017)
+    afx_msg void OnTerrainSnow(); // editor: 404c10 (801e)
+    afx_msg void OnTerrainHighRock(); // editor: 404c70 (8020)
+    afx_msg void OnTerrainExtra(); // editor: 4051f0 (8054)
 
     DECLARE_MESSAGE_MAP()
 };

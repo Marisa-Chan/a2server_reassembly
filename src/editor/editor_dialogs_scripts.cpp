@@ -35,7 +35,7 @@ BEGIN_MESSAGE_MAP(CCheckManagerDlg, CDialog)
     ON_CBN_DBLCLK(0x04AD, OnDblClkCheck)
 END_MESSAGE_MAP()
 
-// 401000
+// editor: 401000
 CCheckManagerDlg::CCheckManagerDlg(CWnd* parent)
     : CDialog(277, parent)
     , check_run_once(0)
@@ -49,11 +49,11 @@ CCheckManagerDlg::CCheckManagerDlg(CWnd* parent)
     , tile_y(0) {
 }
 
-// 4010e0
+// editor: 4010e0
 CCheckManagerDlg::~CCheckManagerDlg() {
 }
 
-// 401150
+// editor: 401150
 void CCheckManagerDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x0455, this->list_templates);
@@ -62,7 +62,7 @@ void CCheckManagerDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_CBString(pDX, 0x04AD, this->combo_text);
 }
 
-// 4011c0
+// editor: 4011c0
 BOOL CCheckManagerDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -116,7 +116,7 @@ BOOL CCheckManagerDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 4014c0
+// editor: 4014c0
 void CCheckManagerDlg::OnOK() {
     this->UpdateData(TRUE);
 
@@ -149,7 +149,7 @@ void CCheckManagerDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// 4016a0
+// editor: 4016a0
 void CCheckManagerDlg::OnAddCheck() {
     this->UpdateData(TRUE);
     strcpy(this->current.name, static_cast<const char*>(this->combo_text));
@@ -192,7 +192,7 @@ void CCheckManagerDlg::OnAddCheck() {
     this->combo_checks.SetCurSel(count - 1);
 }
 
-// 401970
+// editor: 401970
 void CCheckManagerDlg::OnRemoveCheck() {
     int32_t cur_sel = this->combo_checks.GetCurSel();
     this->UpdateData(TRUE);
@@ -217,13 +217,13 @@ void CCheckManagerDlg::OnRemoveCheck() {
     this->OnSelChangeCheck();
 }
 
-// 431cc0
+// editor: 431cc0
 void CCheckManagerDlg::OnEditChangeCombo() {
     this->UpdateData(TRUE);
     strcpy(this->current.name, static_cast<const char*>(this->combo_text));
 }
 
-// 401ab0
+// editor: 401ab0
 void CCheckManagerDlg::OnSelChangeTemplate() {
     for (int32_t slot = 0; slot < 10; slot++) {
         this->SetDlgItemTextA(0x45B + slot, "");
@@ -275,7 +275,7 @@ void CCheckManagerDlg::OnSelChangeTemplate() {
     this->UpdateData(FALSE);
 }
 
-// 401e40
+// editor: 401e40
 void CCheckManagerDlg::OnSelChangeCheck() {
     int32_t sel = this->combo_checks.GetCurSel();
     this->UpdateData(TRUE);
@@ -355,7 +355,7 @@ void CCheckManagerDlg::OnSelChangeCheck() {
     }
 }
 
-// 402360
+// editor: 402360
 void CCheckManagerDlg::OnValidate() {
     int32_t err_count = 0;
     char msg[256];
@@ -378,12 +378,12 @@ void CCheckManagerDlg::OnValidate() {
     AfxMessageBox(msg, 0, 0);
 }
 
-// 402450
+// editor: 402450
 void CCheckManagerDlg::OnDblClkTemplate() {
     this->OnAddCheck();
 }
 
-// 402460
+// editor: 402460
 void CCheckManagerDlg::OnDblClkCheck() {
     this->OnRemoveCheck();
 }
@@ -403,7 +403,7 @@ BEGIN_MESSAGE_MAP(CInstanceManagerDlg, CDialog)
     ON_CBN_DBLCLK(0x04AD, OnDblClkInstance)
 END_MESSAGE_MAP()
 
-// 430b30
+// editor: 430b30
 CInstanceManagerDlg::CInstanceManagerDlg(CWnd* parent)
     : CDialog(272, parent)
     , check_run_once(0)
@@ -417,11 +417,11 @@ CInstanceManagerDlg::CInstanceManagerDlg(CWnd* parent)
     , tile_y(0) {
 }
 
-// 4159a0
+// editor: 4159a0
 CInstanceManagerDlg::~CInstanceManagerDlg() {
 }
 
-// 430c10
+// editor: 430c10
 void CInstanceManagerDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x04AD, this->combo_instances);
@@ -430,7 +430,7 @@ void CInstanceManagerDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_CBString(pDX, 0x04AD, this->combo_text);
 }
 
-// 430c80
+// editor: 430c80
 BOOL CInstanceManagerDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -484,7 +484,7 @@ BOOL CInstanceManagerDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 430f80
+// editor: 430f80
 void CInstanceManagerDlg::OnOK() {
     this->UpdateData(TRUE);
 
@@ -522,7 +522,7 @@ void CInstanceManagerDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// 431140
+// editor: 431140
 void CInstanceManagerDlg::OnSelChangeTemplate() {
     for (int32_t slot = 0; slot < 10; slot++) {
         this->SetDlgItemTextA(0x45B + slot, "");
@@ -574,7 +574,7 @@ void CInstanceManagerDlg::OnSelChangeTemplate() {
     this->UpdateData(FALSE);
 }
 
-// 4314e0
+// editor: 4314e0
 void CInstanceManagerDlg::OnAddInstance() {
     this->UpdateData(TRUE);
     strcpy(this->current.name, static_cast<const char*>(this->combo_text));
@@ -617,7 +617,7 @@ void CInstanceManagerDlg::OnAddInstance() {
     this->combo_instances.SetCurSel(count - 1);
 }
 
-// 4317a0
+// editor: 4317a0
 void CInstanceManagerDlg::OnSelChangeInstance() {
     int32_t sel = this->combo_instances.GetCurSel();
     this->UpdateData(TRUE);
@@ -697,13 +697,13 @@ void CInstanceManagerDlg::OnSelChangeInstance() {
     }
 }
 
-// 431cc0
+// editor: 431cc0
 void CInstanceManagerDlg::OnEditChangeCombo() {
     this->UpdateData(TRUE);
     strcpy(this->current.name, static_cast<const char*>(this->combo_text));
 }
 
-// 431d00
+// editor: 431d00
 void CInstanceManagerDlg::OnRemoveInstance() {
     int32_t cur_sel = this->combo_instances.GetCurSel();
     this->UpdateData(TRUE);
@@ -728,7 +728,7 @@ void CInstanceManagerDlg::OnRemoveInstance() {
     this->OnSelChangeInstance();
 }
 
-// 431e40
+// editor: 431e40
 void CInstanceManagerDlg::OnValidate() {
     int32_t err_count = 0;
     char msg[256];
@@ -751,12 +751,12 @@ void CInstanceManagerDlg::OnValidate() {
     AfxMessageBox(msg, 0, 0);
 }
 
-// 431f30
+// editor: 431f30
 void CInstanceManagerDlg::OnDblClkTemplate() {
     this->OnAddInstance();
 }
 
-// 431f40
+// editor: 431f40
 void CInstanceManagerDlg::OnDblClkInstance() {
     this->OnRemoveInstance();
 }
@@ -788,7 +788,7 @@ BEGIN_MESSAGE_MAP(CTriggersDlg, CDialog)
     ON_CBN_SELCHANGE(0x047D, OnSelChangeCheck2)
 END_MESSAGE_MAP()
 
-// 414910
+// editor: 414910
 CTriggersDlg::CTriggersDlg(CWnd* parent)
     : CDialog(273, parent)
     , trigger_name("")
@@ -814,11 +814,11 @@ CTriggersDlg::CTriggersDlg(CWnd* parent)
     memset(&this->current, 0, sizeof(this->current));
 }
 
-// 414b00
+// editor: 414b00
 CTriggersDlg::~CTriggersDlg() {
 }
 
-// 414c10
+// editor: 414c10
 void CTriggersDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x047B, this->combo_triggers);
@@ -936,7 +936,7 @@ void CTriggersDlg::SetInstSlotFromList(int32_t slot) {
     this->UpdateData(FALSE);
 }
 
-// 414da0
+// editor: 414da0
 BOOL CTriggersDlg::OnInitDialog() {
     CDialog::OnInitDialog();
     g_TriggerNameDirty = 0;
@@ -1001,7 +1001,7 @@ BOOL CTriggersDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 4151e0
+// editor: 4151e0
 void CTriggersDlg::OnOK() {
     this->UpdateData(TRUE);
     this->SaveCurrentFields();
@@ -1015,7 +1015,7 @@ void CTriggersDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// 4153b0
+// editor: 4153b0
 void CTriggersDlg::OnInstanceManager() {
     this->UpdateData(TRUE);
     this->SaveCurrentFields();
@@ -1059,12 +1059,12 @@ void CTriggersDlg::OnInstanceManager() {
     this->PopulateCheckCombos();
 }
 
-// 415a10
+// editor: 415a10
 void CTriggersDlg::OnSetInst0() {
     this->SetInstSlotFromList(0);
 }
 
-// 415a80
+// editor: 415a80
 void CTriggersDlg::OnClearInst0() {
     this->current.inst_ids[0] = 0;
     this->UpdateData(TRUE);
@@ -1072,22 +1072,22 @@ void CTriggersDlg::OnClearInst0() {
     this->UpdateData(FALSE);
 }
 
-// 415ab0
+// editor: 415ab0
 void CTriggersDlg::OnSetInst1() {
     this->SetInstSlotFromList(1);
 }
 
-// 415b20
+// editor: 415b20
 void CTriggersDlg::OnSetInst2() {
     this->SetInstSlotFromList(2);
 }
 
-// 415b90
+// editor: 415b90
 void CTriggersDlg::OnSetInst3() {
     this->SetInstSlotFromList(3);
 }
 
-// 415c00
+// editor: 415c00
 void CTriggersDlg::OnClearInst1() {
     this->current.inst_ids[1] = 0;
     this->UpdateData(TRUE);
@@ -1095,7 +1095,7 @@ void CTriggersDlg::OnClearInst1() {
     this->UpdateData(FALSE);
 }
 
-// 415c30
+// editor: 415c30
 void CTriggersDlg::OnClearInst2() {
     this->current.inst_ids[2] = 0;
     this->UpdateData(TRUE);
@@ -1103,7 +1103,7 @@ void CTriggersDlg::OnClearInst2() {
     this->UpdateData(FALSE);
 }
 
-// 415c60
+// editor: 415c60
 void CTriggersDlg::OnClearInst3() {
     this->current.inst_ids[3] = 0;
     this->UpdateData(TRUE);
@@ -1111,7 +1111,7 @@ void CTriggersDlg::OnClearInst3() {
     this->UpdateData(FALSE);
 }
 
-// 415c90
+// editor: 415c90
 void CTriggersDlg::OnCheckManager() {
     this->UpdateData(TRUE);
     this->SaveCurrentFields();
@@ -1137,14 +1137,14 @@ void CTriggersDlg::OnCheckManager() {
     this->PopulateCheckCombos();
 }
 
-// 416150
+// editor: 416150
 void CTriggersDlg::OnEditChangeTrigger() {
     this->UpdateData(TRUE);
     strcpy(this->current.name, static_cast<const char*>(this->trigger_name));
     g_TriggerNameDirty = 1;
 }
 
-// 4161a0
+// editor: 4161a0
 void CTriggersDlg::OnAddTrigger() {
     this->UpdateData(TRUE);
     this->SaveCurrentFields();
@@ -1158,7 +1158,7 @@ void CTriggersDlg::OnAddTrigger() {
     this->combo_triggers.SetCurSel(this->active_trigger_idx);
 }
 
-// 4163a0
+// editor: 4163a0
 void CTriggersDlg::OnSelChangeTrigger() {
     int32_t new_sel = this->combo_triggers.GetCurSel();
     this->UpdateData(TRUE);
@@ -1220,7 +1220,7 @@ void CTriggersDlg::OnSelChangeTrigger() {
     this->combo_triggers.SetCurSel(this->active_trigger_idx);
 }
 
-// 4169f0
+// editor: 4169f0
 void CTriggersDlg::OnDeleteTrigger() {
     if (this->triggers_ptr->GetSize() <= 0) {
         return;
@@ -1284,21 +1284,21 @@ void CTriggersDlg::OnDeleteTrigger() {
     this->combo_triggers.SetCurSel(this->active_trigger_idx);
 }
 
-// 416e90
+// editor: 416e90
 void CTriggersDlg::OnSelChangeCheck1() {
     this->UpdateData(TRUE);
     this->enable_check1 = 1;
     this->UpdateData(FALSE);
 }
 
-// 416eb0
+// editor: 416eb0
 void CTriggersDlg::OnSelChangeCheck2() {
     this->UpdateData(TRUE);
     this->enable_check2 = 1;
     this->UpdateData(FALSE);
 }
 
-// 416ed0
+// editor: 416ed0
 void CTriggersDlg::OnSelChangeCheck3() {
     this->UpdateData(TRUE);
     this->enable_check3 = 1;

@@ -10,13 +10,13 @@
 // Structure spell/trap effect dialog (IDD 284, vtable 46b790)
 class CStructEffectDlg : public CDialog {
 public:
-    explicit CStructEffectDlg(CWnd* parent = nullptr); // 4337e0
-    virtual ~CStructEffectDlg(); // 41dfa0
+    explicit CStructEffectDlg(CWnd* parent = nullptr); // editor: 4337e0
+    virtual ~CStructEffectDlg(); // editor: 41dfa0
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 4338b0
-    virtual BOOL OnInitDialog() override; // 433940
-    virtual void OnOK() override; // 433c10
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 4338b0
+    virtual BOOL OnInitDialog() override; // editor: 433940
+    virtual void OnOK() override; // editor: 433c10
 
     DECLARE_MESSAGE_MAP()
 
@@ -37,19 +37,19 @@ public:
 // Tile / area trap effect dialog (IDD 282, vtable 46ba00)
 class CTileEffectDlg : public CDialog {
 public:
-    explicit CTileEffectDlg(CWnd* parent = nullptr); // 434920
-    virtual ~CTileEffectDlg(); // 41e010
+    explicit CTileEffectDlg(CWnd* parent = nullptr); // editor: 434920
+    virtual ~CTileEffectDlg(); // editor: 41e010
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 434a30
-    virtual BOOL OnInitDialog() override; // 434b60
-    virtual void OnOK() override; // 435490
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 434a30
+    virtual BOOL OnInitDialog() override; // editor: 434b60
+    virtual void OnOK() override; // editor: 435490
 
-    afx_msg void OnAddEffect(); // 434db0
-    afx_msg void OnSelChangeEffect(); // 434f90
-    afx_msg void OnRemoveEffect(); // 4351c0
-    afx_msg void OnDblClkCombo(); // 435580
-    afx_msg void OnDblClkList(); // 435590
+    afx_msg void OnAddEffect(); // editor: 434db0
+    afx_msg void OnSelChangeEffect(); // editor: 434f90
+    afx_msg void OnRemoveEffect(); // editor: 4351c0
+    afx_msg void OnDblClkCombo(); // editor: 435580
+    afx_msg void OnDblClkList(); // editor: 435590
 
     DECLARE_MESSAGE_MAP()
 
@@ -77,17 +77,17 @@ public:
 // Unit spell effect dialog (IDD 283, vtable 46bd90)
 class CUnitEffectDlg : public CDialog {
 public:
-    explicit CUnitEffectDlg(CWnd* parent = nullptr); // 436a80
-    virtual ~CUnitEffectDlg(); // 41df20
+    explicit CUnitEffectDlg(CWnd* parent = nullptr); // editor: 436a80
+    virtual ~CUnitEffectDlg(); // editor: 41df20
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 436b70
-    virtual BOOL OnInitDialog() override; // 436c00
-    virtual void OnOK() override; // 436d20
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 436b70
+    virtual BOOL OnInitDialog() override; // editor: 436c00
+    virtual void OnOK() override; // editor: 436d20
 
-    afx_msg void OnAddEffect(); // 436dc0
-    afx_msg void OnRemoveEffect(); // 436ee0
-    afx_msg void OnSelChangeEffect(); // 437080
+    afx_msg void OnAddEffect(); // editor: 436dc0
+    afx_msg void OnRemoveEffect(); // editor: 436ee0
+    afx_msg void OnSelChangeEffect(); // editor: 437080
 
     DECLARE_MESSAGE_MAP()
 

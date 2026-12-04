@@ -10,10 +10,10 @@
 // Human unit template loaded from templates.bin (vtable 46b950, sizeof 0x74)
 class HumanTemplate {
 public:
-    HumanTemplate(); // 434050
-    virtual ~HumanTemplate(); // 4340a0
+    HumanTemplate(); // editor: 434050
+    virtual ~HumanTemplate(); // editor: 4340a0
 
-    void Read(CFile* file); // 434100
+    void Read(CFile* file); // editor: 434100
 
 public:
     CString name;       // +0x04
@@ -52,10 +52,10 @@ ASSERT_OFFSET(HumanTemplate, str_70, 0x70);
 // Monster unit template loaded from templates.bin (vtable 46b95c, sizeof 0x104)
 class MonsterTemplate {
 public:
-    MonsterTemplate(); // 434310
-    virtual ~MonsterTemplate(); // 434390
+    MonsterTemplate(); // editor: 434310
+    virtual ~MonsterTemplate(); // editor: 434390
 
-    void Read(CFile* file); // 434430
+    void Read(CFile* file); // editor: 434430
 
 public:
     CString name;       // +0x04
@@ -139,8 +139,8 @@ ASSERT_OFFSET(MonsterTemplate, str_100, 0x100);
 // Script check / instant action entry (sizeof 0x31C)
 class LogicItem {
 public:
-    LogicItem(); // 402550
-    LogicItem(const LogicItem& other); // 402590
+    LogicItem(); // editor: 402550
+    LogicItem(const LogicItem& other); // editor: 402590
 
 public:
     char name[64];             // +0x000
@@ -160,10 +160,10 @@ ASSERT_OFFSET(LogicItem, param_names, 0x98);
 ASSERT_OFFSET(LogicItem, run_once, 0x318);
 
 // Global template lists and current placement templates
-extern CArray<HumanTemplate*> g_HumanTemplates;      // 4a3798
-extern CArray<MonsterTemplate*> g_MonsterTemplates;  // 4a3780
-extern CArray<LogicItem*> g_InstantTemplates;        // 4a37c8
-extern CArray<LogicItem*> g_CheckTemplates;          // 4a37b0
+extern CArray<HumanTemplate*> g_HumanTemplates;      // editor: 4a3798
+extern CArray<MonsterTemplate*> g_MonsterTemplates;  // editor: 4a3780
+extern CArray<LogicItem*> g_InstantTemplates;        // editor: 4a37c8
+extern CArray<LogicItem*> g_CheckTemplates;          // editor: 4a37b0
 
-extern CUnit* g_CurrentUnitTemplate;                 // 4a39c8
-extern CGameObject g_CurrentStructTemplate;          // 4a38b0
+extern CUnit* g_CurrentUnitTemplate;                 // editor: 4a39c8
+extern CGameObject g_CurrentStructTemplate;          // editor: 4a38b0

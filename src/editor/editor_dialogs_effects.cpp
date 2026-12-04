@@ -10,7 +10,7 @@ static int32_t g_TileEffectPrevSel = -1;
 BEGIN_MESSAGE_MAP(CStructEffectDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 4337e0
+// editor: 4337e0
 CStructEffectDlg::CStructEffectDlg(CWnd* parent)
     : CDialog(284, parent)
     , edit_owner_id(0)
@@ -23,11 +23,11 @@ CStructEffectDlg::CStructEffectDlg(CWnd* parent)
     , effect_idx(-1) {
 }
 
-// 41dfa0
+// editor: 41dfa0
 CStructEffectDlg::~CStructEffectDlg() {
 }
 
-// 4338b0
+// editor: 4338b0
 void CStructEffectDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x03EC, this->spin_radius);
@@ -38,7 +38,7 @@ void CStructEffectDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Text(pDX, 0x04C2, this->edit_power);
 }
 
-// 433940
+// editor: 433940
 BOOL CStructEffectDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -80,7 +80,7 @@ BOOL CStructEffectDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 433c10
+// editor: 433c10
 void CStructEffectDlg::OnOK() {
     int32_t sel = this->combo_spell.GetCurSel();
     this->UpdateData(TRUE);
@@ -117,7 +117,7 @@ BEGIN_MESSAGE_MAP(CTileEffectDlg, CDialog)
     ON_LBN_DBLCLK(0x04B6, OnDblClkList)
 END_MESSAGE_MAP()
 
-// 434920
+// editor: 434920
 CTileEffectDlg::CTileEffectDlg(CWnd* parent)
     : CDialog(282, parent)
     , edit_target_id(0)
@@ -137,11 +137,11 @@ CTileEffectDlg::CTileEffectDlg(CWnd* parent)
     , owner_id(0) {
 }
 
-// 41e010
+// editor: 41e010
 CTileEffectDlg::~CTileEffectDlg() {
 }
 
-// 434a30
+// editor: 434a30
 void CTileEffectDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x04BE, this->spin_power);
@@ -161,7 +161,7 @@ void CTileEffectDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Text(pDX, 0x04C3, this->edit_cast_y);
 }
 
-// 434b60
+// editor: 434b60
 BOOL CTileEffectDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -212,7 +212,7 @@ BOOL CTileEffectDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 434db0
+// editor: 434db0
 void CTileEffectDlg::OnAddEffect() {
     int32_t sel = this->combo_spell.GetCurSel();
     this->UpdateData(TRUE);
@@ -260,7 +260,7 @@ void CTileEffectDlg::OnAddEffect() {
     this->UpdateData(FALSE);
 }
 
-// 434f90
+// editor: 434f90
 void CTileEffectDlg::OnSelChangeEffect() {
     int32_t cur_sel = this->list_effects.GetCurSel();
     this->UpdateData(TRUE);
@@ -302,7 +302,7 @@ void CTileEffectDlg::OnSelChangeEffect() {
     this->UpdateData(FALSE);
 }
 
-// 4351c0
+// editor: 4351c0
 void CTileEffectDlg::OnRemoveEffect() {
     this->UpdateData(TRUE);
 
@@ -361,7 +361,7 @@ void CTileEffectDlg::OnRemoveEffect() {
     this->UpdateData(FALSE);
 }
 
-// 435490
+// editor: 435490
 void CTileEffectDlg::OnOK() {
     int32_t sel = this->list_effects.GetCurSel();
     this->UpdateData(TRUE);
@@ -385,12 +385,12 @@ void CTileEffectDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// 435580
+// editor: 435580
 void CTileEffectDlg::OnDblClkCombo() {
     this->OnAddEffect();
 }
 
-// 435590
+// editor: 435590
 void CTileEffectDlg::OnDblClkList() {
     this->OnRemoveEffect();
 }
@@ -405,7 +405,7 @@ BEGIN_MESSAGE_MAP(CUnitEffectDlg, CDialog)
     ON_LBN_SELCHANGE(0x04B6, OnSelChangeEffect)
 END_MESSAGE_MAP()
 
-// 436a80
+// editor: 436a80
 CUnitEffectDlg::CUnitEffectDlg(CWnd* parent)
     : CDialog(283, parent)
     , combo_text("")
@@ -418,11 +418,11 @@ CUnitEffectDlg::CUnitEffectDlg(CWnd* parent)
     , prev_sel(-1) {
 }
 
-// 41df20
+// editor: 41df20
 CUnitEffectDlg::~CUnitEffectDlg() {
 }
 
-// 436b70
+// editor: 436b70
 void CUnitEffectDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x04BE, this->spin_power);
@@ -433,7 +433,7 @@ void CUnitEffectDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Text(pDX, 0x04BD, this->edit_owner_id);
 }
 
-// 436c00
+// editor: 436c00
 BOOL CUnitEffectDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -455,7 +455,7 @@ BOOL CUnitEffectDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 436d20
+// editor: 436d20
 void CUnitEffectDlg::OnOK() {
     int32_t sel = this->list_effects.GetCurSel();
     this->UpdateData(TRUE);
@@ -475,7 +475,7 @@ void CUnitEffectDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// 436dc0
+// editor: 436dc0
 void CUnitEffectDlg::OnAddEffect() {
     int32_t sel = this->combo_spell.GetCurSel();
     this->UpdateData(TRUE);
@@ -498,7 +498,7 @@ void CUnitEffectDlg::OnAddEffect() {
     this->UpdateData(FALSE);
 }
 
-// 436ee0
+// editor: 436ee0
 void CUnitEffectDlg::OnRemoveEffect() {
     this->UpdateData(TRUE);
 
@@ -529,7 +529,7 @@ void CUnitEffectDlg::OnRemoveEffect() {
     this->UpdateData(FALSE);
 }
 
-// 437080
+// editor: 437080
 void CUnitEffectDlg::OnSelChangeEffect() {
     int32_t cur_sel = this->list_effects.GetCurSel();
     this->UpdateData(TRUE);

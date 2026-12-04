@@ -28,32 +28,32 @@
 class CSplashWnd : public CWnd {
 public:
     CSplashWnd() = default;
-    // 432aa0
+    // editor: 432aa0
     virtual ~CSplashWnd() {
         if (s_pSplashWnd == this) {
             s_pSplashWnd = nullptr;
         }
     }
 
-    static void EnableSplashScreen(BOOL bEnable); // 432b20
-    static void ShowSplashScreen(CWnd* pParentWnd = nullptr); // 432b30
-    static BOOL PreTranslateAppMessage(MSG* pMsg); // 432c80
+    static void EnableSplashScreen(BOOL bEnable); // editor: 432b20
+    static void ShowSplashScreen(CWnd* pParentWnd = nullptr); // editor: 432b30
+    static BOOL PreTranslateAppMessage(MSG* pMsg); // editor: 432c80
 
 protected:
-    virtual void PostNcDestroy() override { // 432d10
+    virtual void PostNcDestroy() override { // editor: 432d10
         delete this;
     }
 
-    afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct); // 432d20
-    afx_msg void OnPaint(); // 432d60
-    afx_msg void OnTimer(UINT_PTR nIDEvent); // 432e70
+    afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct); // editor: 432d20
+    afx_msg void OnPaint(); // editor: 432d60
+    afx_msg void OnTimer(UINT_PTR nIDEvent); // editor: 432e70
 
     DECLARE_MESSAGE_MAP()
 
 public:
     CBitmap m_bitmap;
-    static BOOL s_bShowSplashWnd;     // 4a4ad8
-    static CSplashWnd* s_pSplashWnd;  // 4a4ad4
+    static BOOL s_bShowSplashWnd;     // editor: 4a4ad8
+    static CSplashWnd* s_pSplashWnd;  // editor: 4a4ad4
 };
 
 BOOL CSplashWnd::s_bShowSplashWnd = FALSE;
@@ -65,12 +65,12 @@ BEGIN_MESSAGE_MAP(CSplashWnd, CWnd)
     ON_WM_TIMER()
 END_MESSAGE_MAP()
 
-// 432b20
+// editor: 432b20
 void CSplashWnd::EnableSplashScreen(BOOL bEnable) {
     s_bShowSplashWnd = bEnable;
 }
 
-// 432b30
+// editor: 432b30
 void CSplashWnd::ShowSplashScreen(CWnd* pParentWnd) {
     if (!s_bShowSplashWnd || s_pSplashWnd != nullptr) {
         return;
@@ -93,7 +93,7 @@ void CSplashWnd::ShowSplashScreen(CWnd* pParentWnd) {
     s_pSplashWnd = nullptr;
 }
 
-// 432c80
+// editor: 432c80
 BOOL CSplashWnd::PreTranslateAppMessage(MSG* pMsg) {
     if (s_pSplashWnd == nullptr) {
         return FALSE;
@@ -112,7 +112,7 @@ BOOL CSplashWnd::PreTranslateAppMessage(MSG* pMsg) {
     return FALSE;
 }
 
-// 432d20
+// editor: 432d20
 int CSplashWnd::OnCreate(LPCREATESTRUCT lpCreateStruct) {
     if (CWnd::OnCreate(lpCreateStruct) == -1) {
         return -1;
@@ -122,7 +122,7 @@ int CSplashWnd::OnCreate(LPCREATESTRUCT lpCreateStruct) {
     return 0;
 }
 
-// 432d60
+// editor: 432d60
 void CSplashWnd::OnPaint() {
     CPaintDC dc(this);
     CDC dc_image;
@@ -135,7 +135,7 @@ void CSplashWnd::OnPaint() {
     }
 }
 
-// 432e70
+// editor: 432e70
 void CSplashWnd::OnTimer(UINT_PTR /*nIDEvent*/) {
     this->KillTimer(0x123);
     this->DestroyWindow();
@@ -292,13 +292,13 @@ static void LoadLogicIni(const char* ini_upper, const char* ini_path, CArray<Log
 
 class CMapEditorApp : public CWinApp {
 public:
-    CMapEditorApp(); // 4180e0
-    virtual BOOL InitInstance() override; // 418160
-    virtual int ExitInstance() override; // 4194d0
-    virtual BOOL PreTranslateMessage(MSG* pMsg) override; // 4196a0
+    CMapEditorApp(); // editor: 4180e0
+    virtual BOOL InitInstance() override; // editor: 418160
+    virtual int ExitInstance() override; // editor: 4194d0
+    virtual BOOL PreTranslateMessage(MSG* pMsg) override; // editor: 4196a0
 
 protected:
-    afx_msg void OnAppAbout(); // 419470
+    afx_msg void OnAppAbout(); // editor: 419470
 
     DECLARE_MESSAGE_MAP()
 };
@@ -309,11 +309,11 @@ BEGIN_MESSAGE_MAP(CMapEditorApp, CWinApp)
     ON_COMMAND(ID_FILE_OPEN, &CWinApp::OnFileOpen)
 END_MESSAGE_MAP()
 
-// 4180e0
+// editor: 4180e0
 CMapEditorApp::CMapEditorApp() {
 }
 
-// 418160
+// editor: 418160
 BOOL CMapEditorApp::InitInstance() {
 #ifdef A2EDITOR_PATCH
     InstallEditorCrashFilter();
@@ -544,13 +544,13 @@ BOOL CMapEditorApp::InitInstance() {
                     return TRUE;
 }
 
-// 419470
+// editor: 419470
 void CMapEditorApp::OnAppAbout() {
     CAboutDlg dlg;
     dlg.DoModal();
 }
 
-// 4194d0
+// editor: 4194d0
 int CMapEditorApp::ExitInstance() {
     for (int32_t i = 0; i < g_HumanTemplates.GetSize(); ++i) {
         delete g_HumanTemplates[i];
@@ -606,7 +606,7 @@ int CMapEditorApp::ExitInstance() {
     return CWinApp::ExitInstance();
 }
 
-// 4196a0
+// editor: 4196a0
 BOOL CMapEditorApp::PreTranslateMessage(MSG* pMsg) {
     if (CSplashWnd::PreTranslateAppMessage(pMsg)) {
         return TRUE;

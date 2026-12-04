@@ -17,67 +17,67 @@ IMPLEMENT_DYNAMIC(CBmp64k, CGameBitmap)
 IMPLEMENT_DYNAMIC(CBmp256, CGameBitmap)
 IMPLEMENT_DYNAMIC(CA16, CSprite256)
 
-DDSURFACEDESC g_selDrawBitmap = {}; // 49c7c0
-CRect g_clipRect(0, 0, 0, 0);       // 49c5c0
+DDSURFACEDESC g_selDrawBitmap = {}; // editor: 49c7c0
+CRect g_clipRect(0, 0, 0, 0);       // editor: 49c5c0
 #ifdef A2EDITOR_PATCH
 uint32_t g_Rgb565To32[65536] = {};
 #endif
 
-uint16_t g_RBitMask = 0xF800; // 47a484
-uint16_t g_GBitMask = 0x07E0; // 47a486
-uint16_t g_BBitMask = 0x001F; // 47a488
-uint8_t g_RBitShift = 11;     // 47a48a
-uint8_t g_GBitShift = 5;      // 47a48b
-uint8_t g_BBitShift = 0;      // 49f2e4
-uint8_t g_RBits = 5;          // 47a48c
-uint8_t g_GBits = 6;          // 47a48d
-uint8_t g_BBits = 5;          // 47a48e
+uint16_t g_RBitMask = 0xF800; // editor: 47a484
+uint16_t g_GBitMask = 0x07E0; // editor: 47a486
+uint16_t g_BBitMask = 0x001F; // editor: 47a488
+uint8_t g_RBitShift = 11;     // editor: 47a48a
+uint8_t g_GBitShift = 5;      // editor: 47a48b
+uint8_t g_BBitShift = 0;      // editor: 49f2e4
+uint8_t g_RBits = 5;          // editor: 47a48c
+uint8_t g_GBits = 6;          // editor: 47a48d
+uint8_t g_BBits = 5;          // editor: 47a48e
 
-uint16_t g_HalfMask = 0;          // 49f2e6
-uint32_t g_isLowMemory = 0;       // 49f2e0
-uint32_t g_BrightStride = 0x10000; // 49c5b8
-uint16_t* g_BrightLut = nullptr;  // 49c83c
-int8_t g_SlopeTable[128][128] = {}; // 4985b8
+uint16_t g_HalfMask = 0;          // editor: 49f2e6
+uint32_t g_isLowMemory = 0;       // editor: 49f2e0
+uint32_t g_BrightStride = 0x10000; // editor: 49c5b8
+uint16_t* g_BrightLut = nullptr;  // editor: 49c83c
+int8_t g_SlopeTable[128][128] = {}; // editor: 4985b8
 
-uint32_t g_GfxFlags = 0;    // 49f2f8
-uint32_t g_CharsetMode = 0; // 49f2e8
+uint32_t g_GfxFlags = 0;    // editor: 49f2f8
+uint32_t g_CharsetMode = 0; // editor: 49f2e8
 
-uint8_t g_DeltaR = 0; // 49f278
-uint8_t g_DeltaG = 0; // 49f279
-uint8_t g_DeltaB = 0; // 49f27a
+uint8_t g_DeltaR = 0; // editor: 49f278
+uint8_t g_DeltaG = 0; // editor: 49f279
+uint8_t g_DeltaB = 0; // editor: 49f27a
 
-uint16_t g_ScratchRow[0x16800 / 2] = {}; // 4819b4
+uint16_t g_ScratchRow[0x16800 / 2] = {}; // editor: 4819b4
 
-uint16_t clrsh_Black[16] = {};          // 49e034
-uint16_t clrsh_ShockingBlack[16] = {};  // 49e014
-uint16_t clrsh_TechBlack[16] = {};      // 49dff4
-uint16_t clrsh_DullGold[16] = {};       // 49dfd4
-uint16_t clrsh_CoralRed[16] = {};       // 49dfb4
-uint16_t clrsh_ScreaminGreen[16] = {};  // 49df94
-uint16_t clrsh_Oxley[16] = {};          // 49df74
-uint16_t clrsh_GoldenFizz[16] = {};     // 49df54
-uint16_t clrsh_LuxorGold[16] = {};      // 49df34
-uint16_t clrsh_Cumin[16] = {};          // 49df14
-uint16_t clrsh_CharlieBrown[16] = {};   // 49def4
-uint16_t clrsh_CreteToRed[16] = {};     // 49ded4
-uint16_t clrsh_ScreamGreenToRed[16] = {}; // 49deb4
+uint16_t clrsh_Black[16] = {};          // editor: 49e034
+uint16_t clrsh_ShockingBlack[16] = {};  // editor: 49e014
+uint16_t clrsh_TechBlack[16] = {};      // editor: 49dff4
+uint16_t clrsh_DullGold[16] = {};       // editor: 49dfd4
+uint16_t clrsh_CoralRed[16] = {};       // editor: 49dfb4
+uint16_t clrsh_ScreaminGreen[16] = {};  // editor: 49df94
+uint16_t clrsh_Oxley[16] = {};          // editor: 49df74
+uint16_t clrsh_GoldenFizz[16] = {};     // editor: 49df54
+uint16_t clrsh_LuxorGold[16] = {};      // editor: 49df34
+uint16_t clrsh_Cumin[16] = {};          // editor: 49df14
+uint16_t clrsh_CharlieBrown[16] = {};   // editor: 49def4
+uint16_t clrsh_CreteToRed[16] = {};     // editor: 49ded4
+uint16_t clrsh_ScreamGreenToRed[16] = {}; // editor: 49deb4
 
-static RGBQUAD g_pal_rgb_gold[256] = {};        // 49d8b4
-static RGBQUAD g_pal_rgb_paris_daisy[256] = {}; // 49d4b4
-static RGBQUAD g_pal_rgb_black[256] = {};       // 49d0b4
-static RGBQUAD g_pal_rgb_tawny_port[256] = {};  // 49ccb4
-static RGBQUAD g_pal_rgb_brown_derby[256] = {}; // 49c8b4
+static RGBQUAD g_pal_rgb_gold[256] = {};        // editor: 49d8b4
+static RGBQUAD g_pal_rgb_paris_daisy[256] = {}; // editor: 49d4b4
+static RGBQUAD g_pal_rgb_black[256] = {};       // editor: 49d0b4
+static RGBQUAD g_pal_rgb_tawny_port[256] = {};  // editor: 49ccb4
+static RGBQUAD g_pal_rgb_brown_derby[256] = {}; // editor: 49c8b4
 
-CGamePalette* g_pal_gold = nullptr;        // 49c8b0
-CGamePalette* g_pal_paris_daisy = nullptr; // 49c8ac
-CGamePalette* g_pal_black = nullptr;       // 49c8a8
-CGamePalette* g_pal_tawny_port = nullptr;  // 49c8a4
-CGamePalette* g_pal_brown_derby = nullptr; // 49c8a0
+CGamePalette* g_pal_gold = nullptr;        // editor: 49c8b0
+CGamePalette* g_pal_paris_daisy = nullptr; // editor: 49c8ac
+CGamePalette* g_pal_black = nullptr;       // editor: 49c8a8
+CGamePalette* g_pal_tawny_port = nullptr;  // editor: 49c8a4
+CGamePalette* g_pal_brown_derby = nullptr; // editor: 49c8a0
 
-CGameFont* g_font1 = nullptr; // 49c89c
-CGameFont* g_font2 = nullptr; // 49c898
-CGameFont* g_font3 = nullptr; // 49c894
-CGameFont* g_font4 = nullptr; // 49c890
+CGameFont* g_font1 = nullptr; // editor: 49c89c
+CGameFont* g_font2 = nullptr; // editor: 49c898
+CGameFont* g_font3 = nullptr; // editor: 49c894
+CGameFont* g_font4 = nullptr; // editor: 49c890
 
 static uint8_t DecodeFontChar(uint8_t ch) {
     if (g_CharsetMode == 1) {
@@ -109,7 +109,7 @@ static void FatalLoadError(const char* fname) {
     AfxAbort();
 }
 
-// 405f60
+// editor: 405f60
 void InitBrightnessLookup() {
     MEMORYSTATUS mem_stat = {};
     GlobalMemoryStatus(&mem_stat);
@@ -173,7 +173,7 @@ void InitBrightnessLookup() {
     g_HalfMask = MakeRgb16(0x7F, 0x7F, 0x7F);
 }
 
-// 4062e0
+// editor: 4062e0
 void FreeBrightnessLookup() {
     if (g_BrightLut != nullptr) {
         free(g_BrightLut);
@@ -181,7 +181,7 @@ void FreeBrightnessLookup() {
     }
 }
 
-// 406300
+// editor: 406300
 int32_t InitDirectDrawPixelFormat() {
 #ifdef A2EDITOR_PATCH
     // Pin internal software rendering to RGB565 and build a 32-bit BGRA LUT
@@ -311,7 +311,7 @@ void PresentRgb565ToDC(HDC hdc, const uint16_t* src, int32_t src_pitch_px,
 }
 #endif
 
-// 4064e0
+// editor: 4064e0
 void SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b) {
     g_clipRect.left = l;
     g_clipRect.top = t;
@@ -319,7 +319,7 @@ void SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b) {
     g_clipRect.bottom = b;
 }
 
-// 406510
+// editor: 406510
 void BlitBmp64k(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint16_t* src, int32_t sw, int32_t sh) {
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
@@ -381,7 +381,7 @@ void BlitBmp64k(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, i
     }
 }
 
-// 406610
+// editor: 406610
 void BlitBmp64kMasked(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint16_t* src, int32_t sw, int32_t sh) {
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
@@ -448,7 +448,7 @@ void BlitBmp64kMasked(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t 
     }
 }
 
-// 406730
+// editor: 406730
 void BlitBmp256(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint8_t* src, int32_t sw, int32_t /*sh*/, const uint16_t* pal) {
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
@@ -486,7 +486,7 @@ void BlitBmp256(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, i
     }
 }
 
-// 406900
+// editor: 406900
 void BlitBmp256Add(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint8_t* src, int32_t sw, int32_t sh, const uint16_t* pal) {
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
@@ -524,7 +524,7 @@ void BlitBmp256Add(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1
     }
 }
 
-// 406a10
+// editor: 406a10
 void BlitRle4(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -588,7 +588,7 @@ void BlitRle4(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, c
     }
 }
 
-// 406c80
+// editor: 406c80
 void BlitRle8(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -639,7 +639,7 @@ void BlitRle8(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, c
     }
 }
 
-// 406ec0
+// editor: 406ec0
 void BlitRle8Blend(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -690,7 +690,7 @@ void BlitRle8Blend(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* da
     }
 }
 
-// 4070f0
+// editor: 4070f0
 void BlitRle8Bright(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -741,7 +741,7 @@ void BlitRle8Bright(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* d
     }
 }
 
-// 407310
+// editor: 407310
 void BlitRle8Shadow(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel, int32_t tilt) {
     const uint16_t* lut = g_BrightLut + blevel * g_BrightStride;
     int32_t shift_x = (h * tilt) / 65536;
@@ -805,7 +805,7 @@ void BlitRle8Shadow(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* d
     }
 }
 
-// 407600
+// editor: 407600
 void BlitRle8FlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -856,7 +856,7 @@ void BlitRle8FlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* da
     }
 }
 
-// 407860
+// editor: 407860
 void BlitRle8BlendFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -907,7 +907,7 @@ void BlitRle8BlendFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_
     }
 }
 
-// 407ab0
+// editor: 407ab0
 void BlitRle8BrightFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -958,7 +958,7 @@ void BlitRle8BrightFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8
     }
 }
 
-// 407cf0
+// editor: 407cf0
 void BlitRle8ShadowFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel, int32_t tilt) {
     const uint16_t* lut = g_BrightLut + blevel * g_BrightStride;
     int32_t shift_x = (h * tilt) / 65536;
@@ -1022,7 +1022,7 @@ void BlitRle8ShadowFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8
     }
 }
 
-// 407ff0
+// editor: 407ff0
 void FillRect16(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) {
     if (x0 < g_clipRect.left) {
         x0 = g_clipRect.left;
@@ -1047,7 +1047,7 @@ void FillRect16(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) 
     }
 }
 
-// 408090
+// editor: 408090
 void DrawLine16(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) {
     int32_t dx = (x1 >= x0) ? (x1 - x0) : (x0 - x1);
     int32_t dy = (y1 >= y0) ? (y1 - y0) : (y0 - y1);
@@ -1095,7 +1095,7 @@ void DrawLine16(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) 
     }
 }
 
-// 408250
+// editor: 408250
 void DrawRectOutline16(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t color) {
     DrawLine16(x0, y0, x1, y0, color);
     DrawLine16(x0, y1, x1, y1, color);
@@ -1103,7 +1103,7 @@ void DrawRectOutline16(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t 
     DrawLine16(x0, y0, x0, y1, color);
 }
 
-// 4082a0
+// editor: 4082a0
 void DrawFlatTile(int32_t x, int32_t y, int32_t l_tl, int32_t l_tr, int32_t l_bl, int32_t l_br, const uint8_t* tile_pixels, const uint16_t* pal) {
     if (x < g_clipRect.left || x + 32 > g_clipRect.right || y >= g_clipRect.bottom || y + 32 < g_clipRect.top) {
         return;
@@ -1147,7 +1147,7 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l_tl, int32_t l_tr, int32_t l_bl
     }
 }
 
-// 408410
+// editor: 408410
 void DrawSlopeTile(int32_t x0, int32_t x1, int32_t y_tl, int32_t y_tr, int32_t y_bl, int32_t y_br,
                    int32_t l_tl, int32_t l_tr, int32_t l_bl, int32_t l_br,
                    const uint8_t* tile_pixels, const uint16_t* pal) {
@@ -1245,7 +1245,7 @@ void DrawSlopeTile(int32_t x0, int32_t x1, int32_t y_tl, int32_t y_tr, int32_t y
     }
 }
 
-// 408720
+// editor: 408720
 void BlitRle16(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t* data, const uint16_t* pal) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -1304,7 +1304,7 @@ void BlitRle16(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t* data,
     }
 }
 
-// 408a90
+// editor: 408a90
 void BlitRle16FlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t* data, const uint16_t* pal) {
     if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
         return;
@@ -1365,12 +1365,12 @@ void BlitRle16FlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t* 
 
 // ---------------- CGamePalette ----------------
 
-// 4026d0
+// editor: 4026d0
 CGamePalette::CGamePalette() {
     this->colors = nullptr;
 }
 
-// 402700
+// editor: 402700
 CGamePalette::~CGamePalette() {
     if (this->colors != nullptr) {
         free(this->colors);
@@ -1378,7 +1378,7 @@ CGamePalette::~CGamePalette() {
     this->colors = nullptr;
 }
 
-// 402e00
+// editor: 402e00
 void CGamePalette::Free() {
     if (this->colors != nullptr) {
         free(this->colors);
@@ -1386,12 +1386,12 @@ void CGamePalette::Free() {
     this->colors = nullptr;
 }
 
-// 402e20
+// editor: 402e20
 void CGamePalette::Dump(CDumpContext& dc) const {
     dc << "CGamePalette";
 }
 
-// 402730
+// editor: 402730
 void CGamePalette::SetPalette(const RGBQUAD* rgb, uint32_t cnt, int32_t mode, int32_t use_delta) {
     this->count = cnt;
     this->colors = static_cast<uint16_t*>(malloc(cnt * 256u * sizeof(uint16_t)));
@@ -1463,7 +1463,7 @@ void CGamePalette::SetPalette(const RGBQUAD* rgb, uint32_t cnt, int32_t mode, in
 
 // ---------------- CGameBitmap ----------------
 
-// 402e40
+// editor: 402e40
 CGameBitmap::CGameBitmap(const char* fname) {
     ResArchiveFile f;
     if (!f.Open(fname, CFile::modeRead, nullptr)) {
@@ -1489,7 +1489,7 @@ CGameBitmap::CGameBitmap(const char* fname) {
     }
 }
 
-// 403030
+// editor: 403030
 CGameBitmap::CGameBitmap(const CGameBitmap& source) {
     this->frames_count = source.frames_count;
     this->data_size = source.data_size;
@@ -1510,38 +1510,38 @@ CGameBitmap::CGameBitmap(const CGameBitmap& source) {
     this->palette_data = source.palette_data;
 }
 
-// 4030f0
+// editor: 4030f0
 CGameBitmap::~CGameBitmap() {
     free(this->frames);
     free(this->pdata);
     this->palette.Free();
 }
 
-// 402ff0
+// editor: 402ff0
 void CGameBitmap::DrawWithPalette(int32_t, int32_t, int32_t, int32_t, CGamePalette*, int32_t) {}
 
-// 402fe0
+// editor: 402fe0
 void CGameBitmap::Draw(int32_t, int32_t, int32_t, int32_t, int32_t) {}
 
-// 402fe0
+// editor: 402fe0
 void CGameBitmap::DrawBrightened(int32_t, int32_t, int32_t, int32_t, int32_t) {}
 
-// 4033f0
+// editor: 4033f0
 int32_t CGameBitmap::GetWidth(int32_t frame) {
     return *reinterpret_cast<int32_t*>(this->frames[frame]);
 }
 
-// 403400
+// editor: 403400
 int32_t CGameBitmap::GetHeight(int32_t frame) {
     return *(reinterpret_cast<int32_t*>(this->frames[frame]) + 1);
 }
 
-// 403410
+// editor: 403410
 void CGameBitmap::Dump(CDumpContext& dc) const {
     dc << "CGameBitmap";
 }
 
-// 403430
+// editor: 403430
 void CGameBitmap::SelectBitmapForDraw() {
     g_selDrawBitmap.lpSurface = this->pdata + 8;
     g_selDrawBitmap.dwWidth = static_cast<DWORD>(this->GetWidth(0));
@@ -1549,21 +1549,21 @@ void CGameBitmap::SelectBitmapForDraw() {
     g_selDrawBitmap.lPitch = this->GetWidth(0) * this->GetPixelSize();
 }
 
-// 40a4d0
+// editor: 40a4d0
 void CGameBitmap::FlipVertical() {}
 
-// 403000
+// editor: 403000
 int32_t CGameBitmap::GetPixelSize() {
     return 2;
 }
 
-// 4033b0
+// editor: 4033b0
 void CGameBitmap::ResetPalette(uint32_t count, int32_t mode, int32_t use_delta) {
     this->palette.Free();
     this->palette.SetPalette(reinterpret_cast<const RGBQUAD*>(this->palette_data), count, mode, use_delta);
 }
 
-// 403150
+// editor: 403150
 CBitmap* CGameBitmap::CreateCBitmap(int32_t width, int32_t height, int32_t start_frame, int32_t cols, int32_t rows, intptr_t pal_or_ptr) {
     size_t cb = static_cast<size_t>(width) * static_cast<size_t>(height) * 2;
     uint8_t* buf = new uint8_t[cb];
@@ -1635,26 +1635,26 @@ CBitmap* CGameBitmap::CreateCBitmap(int32_t width, int32_t height, int32_t start
 
 // ---------------- CSprite16 ----------------
 
-// 403480
+// editor: 403480
 CSprite16::CSprite16(const char* fname) : CGameBitmap(fname) {}
 
-// 4034a0
+// editor: 4034a0
 CSprite16::~CSprite16() {}
 
-// 403500
+// editor: 403500
 void CSprite16::DrawRle4(int32_t x, int32_t y, int32_t frame, const uint16_t* pal, int32_t /*flip*/) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     BlitRle4(x, y, static_cast<int32_t>(f->width), static_cast<int32_t>(f->height), f->data, pal);
 }
 
-// 403530
+// editor: 403530
 void CSprite16::Dump(CDumpContext& dc) const {
     dc << "Spirtes(16 colors) Amount:" << this->frames_count << " Size:" << this->data_size;
 }
 
 // ---------------- CSprite256 ----------------
 
-// 403570
+// editor: 403570
 CSprite256::CSprite256(const char* fname) {
     ResArchiveFile f;
     if (!f.Open(fname, CFile::modeRead, nullptr)) {
@@ -1688,13 +1688,13 @@ CSprite256::CSprite256(const char* fname) {
     }
 }
 
-// 403730
+// editor: 403730
 CSprite256::CSprite256(const CSprite256& source) : CGameBitmap(source) {}
 
-// 4040f0
+// editor: 4040f0
 CSprite256::~CSprite256() {}
 
-// 403750
+// editor: 403750
 void CSprite256::Draw(int32_t x, int32_t y, int32_t frame, int32_t palid, int32_t flip) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     const uint16_t* pal = this->palette.colors + palid * 256;
@@ -1705,7 +1705,7 @@ void CSprite256::Draw(int32_t x, int32_t y, int32_t frame, int32_t palid, int32_
     }
 }
 
-// 4037c0
+// editor: 4037c0
 void CSprite256::DrawBlend(int32_t x, int32_t y, int32_t frame, int32_t palid, int32_t flip) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     const uint16_t* pal = this->palette.colors + palid * 256;
@@ -1716,7 +1716,7 @@ void CSprite256::DrawBlend(int32_t x, int32_t y, int32_t frame, int32_t palid, i
     }
 }
 
-// 403830
+// editor: 403830
 void CSprite256::DrawWithPalette(int32_t x, int32_t y, int32_t frame, int32_t palid, CGamePalette* ppalette, int32_t flip) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     const uint16_t* pal = ppalette->colors + palid * 256;
@@ -1727,7 +1727,7 @@ void CSprite256::DrawWithPalette(int32_t x, int32_t y, int32_t frame, int32_t pa
     }
 }
 
-// 4038b0
+// editor: 4038b0
 void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int32_t frame, int32_t palid, CGamePalette* ppalette, int32_t flip) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     const uint16_t* pal = ppalette->colors + palid * 256;
@@ -1738,7 +1738,7 @@ void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int32_t frame, int32
     }
 }
 
-// 403930
+// editor: 403930
 void CSprite256::DrawBrightened(int32_t x, int32_t y, int32_t frame, int32_t blevel, int32_t flip) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     if (flip != 0) {
@@ -1748,7 +1748,7 @@ void CSprite256::DrawBrightened(int32_t x, int32_t y, int32_t frame, int32_t ble
     }
 }
 
-// 403990
+// editor: 403990
 void CSprite256::DrawShadowed(int32_t x, int32_t y, int32_t frame, int32_t blevel, int32_t tilt, int32_t flip) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     if (flip != 0) {
@@ -1758,17 +1758,17 @@ void CSprite256::DrawShadowed(int32_t x, int32_t y, int32_t frame, int32_t bleve
     }
 }
 
-// 4039e0
+// editor: 4039e0
 void CSprite256::DrawIndexMask(int32_t, int32_t, int32_t, uint32_t) {}
 
-// 4039f0
+// editor: 4039f0
 void CSprite256::Dump(CDumpContext& dc) const {
     dc << "Spirtes(256 colors) Amount:" << this->frames_count << " Size:" << this->data_size;
 }
 
 // ---------------- CBmp64k ----------------
 
-// 403a30
+// editor: 403a30
 CBmp64k::CBmp64k(const char* fname) {
     ResArchiveFile f;
     if (!f.Open(fname, CFile::modeRead, nullptr)) {
@@ -1814,7 +1814,7 @@ CBmp64k::CBmp64k(const char* fname) {
     f.Close();
 }
 
-// 403c90
+// editor: 403c90
 CBmp64k::CBmp64k(int32_t w, int32_t h) {
     this->pdata = static_cast<uint8_t*>(malloc(static_cast<size_t>(w) * static_cast<size_t>(h) * 2 + 8));
     this->palette_data = nullptr;
@@ -1827,10 +1827,10 @@ CBmp64k::CBmp64k(int32_t w, int32_t h) {
     this->frames[0] = this->pdata + 8;
 }
 
-// 4040f0
+// editor: 4040f0
 CBmp64k::~CBmp64k() {}
 
-// 403cf0
+// editor: 403cf0
 void CBmp64k::FlipVertical() {
     int32_t w = this->GetWidth(0);
     int32_t h = this->GetHeight(0);
@@ -1846,45 +1846,45 @@ void CBmp64k::FlipVertical() {
     }
 }
 
-// 403e10
+// editor: 403e10
 void CBmp64k::Draw(int32_t x, int32_t y, int32_t, int32_t, int32_t) {
     int32_t* hdr = reinterpret_cast<int32_t*>(this->pdata);
     BlitBmp64k(x, y, 0, 0, hdr[0], hdr[1], reinterpret_cast<const uint16_t*>(hdr + 2), hdr[0], hdr[1]);
 }
 
-// 403e40
+// editor: 403e40
 void CBmp64k::DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
     int32_t* hdr = reinterpret_cast<int32_t*>(this->pdata);
     BlitBmp64k(x, y, l, t, r, b, reinterpret_cast<const uint16_t*>(hdr + 2), hdr[0], hdr[1]);
 }
 
-// 403e80
+// editor: 403e80
 void CBmp64k::DrawSubRectMasked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
     int32_t* hdr = reinterpret_cast<int32_t*>(this->pdata);
     BlitBmp64kMasked(x, y, l, t, r, b, reinterpret_cast<const uint16_t*>(hdr + 2), hdr[0], hdr[1]);
 }
 
-// 403ec0
+// editor: 403ec0
 void CBmp64k::DrawSubRectAdd(int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) {}
 
-// 403ed0
+// editor: 403ed0
 void CBmp64k::Dump(CDumpContext& dc) const {
     dc << "Bitmap(64k colors)";
 }
 
-// 404330
+// editor: 404330
 int32_t CBmp64k::GetWidth(int32_t) {
     return *reinterpret_cast<int32_t*>(this->pdata);
 }
 
-// 403ef0
+// editor: 403ef0
 int32_t CBmp64k::GetHeight(int32_t) {
     return *(reinterpret_cast<int32_t*>(this->pdata) + 1);
 }
 
 // ---------------- CBmp256 ----------------
 
-// 403f00
+// editor: 403f00
 CBmp256::CBmp256(const char* fname) {
     ResArchiveFile f;
     if (!f.Open(fname, CFile::modeRead, nullptr)) {
@@ -1921,15 +1921,15 @@ CBmp256::CBmp256(const char* fname) {
     this->frames[0] = this->pdata + 8;
 }
 
-// 4040f0
+// editor: 4040f0
 CBmp256::~CBmp256() {}
 
-// 4040e0
+// editor: 4040e0
 int32_t CBmp256::GetPixelSize() {
     return 1;
 }
 
-// 404110
+// editor: 404110
 void CBmp256::FlipVertical() {
     int32_t w = this->GetWidth(0);
     int32_t h = this->GetHeight(0);
@@ -1945,48 +1945,48 @@ void CBmp256::FlipVertical() {
     }
 }
 
-// 404230
+// editor: 404230
 void CBmp256::DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int32_t palid) {
     int32_t* hdr = reinterpret_cast<int32_t*>(this->pdata);
     BlitBmp256(x, y, l, t, r, b, reinterpret_cast<const uint8_t*>(hdr + 2), hdr[0], hdr[1], this->palette.colors + palid * 256);
 }
 
-// 404280
+// editor: 404280
 void CBmp256::Draw(int32_t x, int32_t y, int32_t, int32_t palid, int32_t) {
     int32_t* hdr = reinterpret_cast<int32_t*>(this->pdata);
     BlitBmp256(x, y, 0, 0, hdr[0], hdr[1], reinterpret_cast<const uint8_t*>(hdr + 2), hdr[0], hdr[1], this->palette.colors + palid * 256);
 }
 
-// 4042c0
+// editor: 4042c0
 void CBmp256::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int32_t palid) {
     int32_t* hdr = reinterpret_cast<int32_t*>(this->pdata);
     BlitBmp256Add(x, y, l, t, r, b, reinterpret_cast<const uint8_t*>(hdr + 2), hdr[0], hdr[1], this->palette.colors + palid * 256);
 }
 
-// 404310
+// editor: 404310
 void CBmp256::Dump(CDumpContext& dc) const {
     dc << "Bitmap(256 colors) ";
 }
 
-// 404330
+// editor: 404330
 int32_t CBmp256::GetWidth(int32_t) {
     return *reinterpret_cast<int32_t*>(this->pdata);
 }
 
-// 403ef0
+// editor: 403ef0
 int32_t CBmp256::GetHeight(int32_t) {
     return *(reinterpret_cast<int32_t*>(this->pdata) + 1);
 }
 
 // ---------------- CA16 ----------------
 
-// 404340
+// editor: 404340
 CA16::CA16(const char* fname) : CSprite256(fname) {}
 
-// 4040f0
+// editor: 4040f0
 CA16::~CA16() {}
 
-// 404360
+// editor: 404360
 void CA16::Draw(int32_t x, int32_t y, int32_t frame, int32_t palid, int32_t flip) {
     EditorSpriteFrame* f = static_cast<EditorSpriteFrame*>(this->frames[frame]);
     const uint16_t* pal = (palid == 0) ? this->palette.colors : reinterpret_cast<const uint16_t*>(static_cast<uintptr_t>(palid));
@@ -1999,7 +1999,7 @@ void CA16::Draw(int32_t x, int32_t y, int32_t frame, int32_t palid, int32_t flip
 
 // ---------------- Fonts ----------------
 
-// 408e50
+// editor: 408e50
 CGameFont::~CGameFont() {
     free(this->char_widths);
     if (this->bitmap != nullptr) {
@@ -2007,15 +2007,15 @@ CGameFont::~CGameFont() {
     }
 }
 
-// 402fe0
+// editor: 402fe0
 void CGameFont::DrawTxt(int32_t, int32_t, const char*, uint32_t, uint16_t*) {}
 
-// 40a4b0
+// editor: 40a4b0
 uint16_t* CGameFont::GetShadowColors() {
     return nullptr;
 }
 
-// 408eb0
+// editor: 408eb0
 int32_t CGameFont::GetStrWidth(const char* str) {
     int32_t width = 0;
     int32_t len = static_cast<int32_t>(strlen(str));
@@ -2037,13 +2037,13 @@ int32_t CGameFont::GetStrWidth(const char* str) {
     return width;
 }
 
-// 408f60
+// editor: 408f60
 void CGameFont::DrawTextWithShadow(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colors, int32_t shadow_dxy) {
     this->DrawTxt(x + shadow_dxy, y + shadow_dxy, txt, align, this->GetShadowColors());
     this->DrawTxt(x, y, txt, align, colors);
 }
 
-// 408fb0
+// editor: 408fb0
 CSpriteFont16::CSpriteFont16(const char* fname, int32_t space_px) {
     char buf[256];
     strcpy(buf, fname);
@@ -2062,10 +2062,10 @@ CSpriteFont16::CSpriteFont16(const char* fname, int32_t space_px) {
     this->space = space_px;
 }
 
-// 409180
+// editor: 409180
 CSpriteFont16::~CSpriteFont16() {}
 
-// 4091e0
+// editor: 4091e0
 void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colors) {
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
@@ -2102,12 +2102,12 @@ void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t alig
     }
 }
 
-// 4093a0
+// editor: 4093a0
 uint16_t* CSpriteFont16::GetShadowColors() {
     return clrsh_Black;
 }
 
-// 4093b0
+// editor: 4093b0
 CSpriteFont16a::CSpriteFont16a(const char* fname, int32_t space_px) {
     char buf[256];
     strcpy(buf, fname);
@@ -2127,10 +2127,10 @@ CSpriteFont16a::CSpriteFont16a(const char* fname, int32_t space_px) {
     this->bitmap->ResetPalette(16, 4, 0);
 }
 
-// 409590
+// editor: 409590
 CSpriteFont16a::~CSpriteFont16a() {}
 
-// 4095f0
+// editor: 4095f0
 void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colors) {
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
@@ -2157,12 +2157,12 @@ void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t ali
     }
 }
 
-// 409700
+// editor: 409700
 uint16_t* CSpriteFont16a::GetShadowColors() {
     return g_pal_black->colors;
 }
 
-// 409710
+// editor: 409710
 void InitFontColors() {
     uint16_t black = MakeRgb16(8, 8, 8);
     for (int32_t i = 0; i < 16; i++) {
@@ -2219,7 +2219,7 @@ void InitFontColors() {
     g_pal_tawny_port->SetPalette(g_pal_rgb_tawny_port, 16, 4, 0);
 }
 
-// 40a150
+// editor: 40a150
 void LoadFonts() {
     g_font1 = new CSpriteFont16("graphics\\font1\\font1", 2);
     g_font2 = new CSpriteFont16("graphics\\font2\\font2", 2);
@@ -2227,7 +2227,7 @@ void LoadFonts() {
     g_font4 = new CSpriteFont16a("graphics\\font4\\font4", 2);
 }
 
-// 40a270
+// editor: 40a270
 void FreeFonts() {
     delete g_font1;
     delete g_font2;

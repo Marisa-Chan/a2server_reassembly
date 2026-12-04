@@ -12,14 +12,14 @@ BEGIN_MESSAGE_MAP(CMapEditorDoc, CDocument)
     ON_COMMAND(0x8064, OnSaveSimpleMap)
 END_MESSAGE_MAP()
 
-// 419880
+// editor: 419880
 CMapEditorDoc::CMapEditorDoc()
     : field_44(0)
     , map_data(nullptr)
     , undo_map_data(nullptr) {
 }
 
-// 419940
+// editor: 419940
 CMapEditorDoc::~CMapEditorDoc() {
     if (this->map_data != nullptr) {
         delete this->map_data;
@@ -31,7 +31,7 @@ CMapEditorDoc::~CMapEditorDoc() {
     }
 }
 
-// 4199c0
+// editor: 4199c0
 BOOL CMapEditorDoc::OnNewDocument() {
     if (!CDocument::OnNewDocument()) {
         return FALSE;
@@ -76,7 +76,7 @@ BOOL CMapEditorDoc::OnNewDocument() {
     return TRUE;
 }
 
-// 419cf0
+// editor: 419cf0
 BOOL CMapEditorDoc::OnOpenDocument(LPCTSTR lpszPathName) {
     if (!CDocument::OnOpenDocument(lpszPathName)) {
         return FALSE;
@@ -94,7 +94,7 @@ BOOL CMapEditorDoc::OnOpenDocument(LPCTSTR lpszPathName) {
     return TRUE;
 }
 
-// 419de0
+// editor: 419de0
 BOOL CMapEditorDoc::OnSaveDocument(LPCTSTR lpszPathName) {
     if (g_SaveSimpleMode == 0) {
         this->map_data->SaveMap(lpszPathName);
@@ -105,7 +105,7 @@ BOOL CMapEditorDoc::OnSaveDocument(LPCTSTR lpszPathName) {
     return TRUE;
 }
 
-// 419e40
+// editor: 419e40
 void CMapEditorDoc::SetTitle(LPCTSTR lpszTitle) {
     if (this->map_data != nullptr) {
         char buf[256];
@@ -118,19 +118,19 @@ void CMapEditorDoc::SetTitle(LPCTSTR lpszTitle) {
     CDocument::SetTitle(lpszTitle);
 }
 
-// 419eb0
+// editor: 419eb0
 void CMapEditorDoc::OnSaveSimpleMap() {
     g_SaveSimpleMode = 1;
     this->OnFileSaveAs();
     g_SaveSimpleMode = 0;
 }
 
-// 419ed0
+// editor: 419ed0
 int32_t CMapEditorDoc::GetExtraField44() const {
     return this->field_44;
 }
 
-// 419ee0
+// editor: 419ee0
 void CMapEditorDoc::SetExtraField44(int32_t val) {
     this->field_44 = val;
 }

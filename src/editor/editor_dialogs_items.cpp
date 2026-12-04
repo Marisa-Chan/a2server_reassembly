@@ -26,7 +26,7 @@ static const int kDiplomacyVisionIds[16] = {
 BEGIN_MESSAGE_MAP(CDiplomacyDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 4057a0
+// editor: 4057a0
 CDiplomacyDlg::CDiplomacyDlg(CWnd* parent)
     : CDialog(270, parent) {
     this->player_name = "";
@@ -37,11 +37,11 @@ CDiplomacyDlg::CDiplomacyDlg(CWnd* parent)
     }
 }
 
-// 405a90
+// editor: 405a90
 CDiplomacyDlg::~CDiplomacyDlg() {
 }
 
-// 405be0
+// editor: 405be0
 void CDiplomacyDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Text(pDX, 0x445, this->player_name);
@@ -69,7 +69,7 @@ BEGIN_MESSAGE_MAP(CPlayersDlg, CDialog)
     ON_BN_CLICKED(0x0444, OnDiplomacy)
 END_MESSAGE_MAP()
 
-// 42d450
+// editor: 42d450
 CPlayersDlg::CPlayersDlg(CWnd* parent)
     : CDialog(225, parent)
     , color_idx(0)
@@ -80,11 +80,11 @@ CPlayersDlg::CPlayersDlg(CWnd* parent)
     , active_player_idx(0) {
 }
 
-// 420d10
+// editor: 420d10
 CPlayersDlg::~CPlayersDlg() {
 }
 
-// 42d550
+// editor: 42d550
 void CPlayersDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x040B, this->spin_color);
@@ -101,17 +101,17 @@ void CPlayersDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Check(pDX, 0x04F1, this->flag_bit1);
 }
 
-// 42d640
+// editor: 42d640
 void CPlayersDlg::OnRadioHuman() {
     this->is_human = 1;
 }
 
-// 42d650
+// editor: 42d650
 void CPlayersDlg::OnRadioComputer() {
     this->is_human = 0;
 }
 
-// 42d660
+// editor: 42d660
 BOOL CPlayersDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -139,7 +139,7 @@ BOOL CPlayersDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 42d770
+// editor: 42d770
 void CPlayersDlg::OnSelChangePlayer() {
     this->UpdateData(TRUE);
 
@@ -179,7 +179,7 @@ void CPlayersDlg::OnSelChangePlayer() {
     this->combo_players.SetCurSel(this->active_player_idx);
 }
 
-// 42d970
+// editor: 42d970
 void CPlayersDlg::OnAddPlayer() {
     this->UpdateData(TRUE);
 
@@ -220,7 +220,7 @@ void CPlayersDlg::OnAddPlayer() {
     this->combo_players.SetCurSel(this->active_player_idx);
 }
 
-// 42dbd0
+// editor: 42dbd0
 void CPlayersDlg::OnOK() {
     this->UpdateData(TRUE);
 
@@ -237,7 +237,7 @@ void CPlayersDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// 42dcc0
+// editor: 42dcc0
 void CPlayersDlg::OnDeletePlayer() {
     if (this->active_player_idx <= 0) {
         return;
@@ -269,7 +269,7 @@ void CPlayersDlg::OnDeletePlayer() {
     this->combo_players.SetCurSel(this->active_player_idx);
 }
 
-// 42de10
+// editor: 42de10
 void CPlayersDlg::OnDiplomacy() {
     CDiplomacyDlg dlg;
     CPlayer* cur = (*this->players_ptr)[this->active_player_idx];
@@ -327,7 +327,7 @@ static const int kShopMatBits[30] = {
 BEGIN_MESSAGE_MAP(CShopMaterialsDlg, CDialog)
 END_MESSAGE_MAP()
 
-// 4324a0
+// editor: 4324a0
 CShopMaterialsDlg::CShopMaterialsDlg(CWnd* parent)
     : CDialog(290, parent)
     , mask(0) {
@@ -336,7 +336,7 @@ CShopMaterialsDlg::CShopMaterialsDlg(CWnd* parent)
     }
 }
 
-// 432560
+// editor: 432560
 void CShopMaterialsDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     for (int32_t i = 0; i < 30; i++) {
@@ -344,7 +344,7 @@ void CShopMaterialsDlg::DoDataExchange(CDataExchange* pDX) {
     }
 }
 
-// 432780
+// editor: 432780
 BOOL CShopMaterialsDlg::OnInitDialog() {
     CDialog::OnInitDialog();
     for (int32_t i = 0; i < 30; i++) {
@@ -354,7 +354,7 @@ BOOL CShopMaterialsDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 432930
+// editor: 432930
 void CShopMaterialsDlg::OnOK() {
     this->UpdateData(TRUE);
     uint32_t out = 0;
@@ -390,7 +390,7 @@ BEGIN_MESSAGE_MAP(CShopSettingsDlg, CDialog)
     ON_BN_CLICKED(0x0509, OnShelf3Materials)
 END_MESSAGE_MAP()
 
-// 431f50
+// editor: 431f50
 CShopSettingsDlg::CShopSettingsDlg(CWnd* parent)
     : CDialog(287, parent) {
     for (int32_t i = 0; i < 16; i++) {
@@ -398,7 +398,7 @@ CShopSettingsDlg::CShopSettingsDlg(CWnd* parent)
     }
 }
 
-// 431ff0
+// editor: 431ff0
 void CShopSettingsDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     for (int32_t i = 0; i < 16; i++) {
@@ -406,7 +406,7 @@ void CShopSettingsDlg::DoDataExchange(CDataExchange* pDX) {
     }
 }
 
-// 432120
+// editor: 432120
 void CShopSettingsDlg::OnShelf0Materials() {
     CShopMaterialsDlg dlg;
     dlg.mask = static_cast<uint32_t>(g_DefaultShop.data[0]);
@@ -414,7 +414,7 @@ void CShopSettingsDlg::OnShelf0Materials() {
     g_DefaultShop.data[0] = static_cast<int32_t>(dlg.mask);
 }
 
-// 4321a0
+// editor: 4321a0
 void CShopSettingsDlg::OnShelf1Materials() {
     CShopMaterialsDlg dlg;
     dlg.mask = static_cast<uint32_t>(g_DefaultShop.data[1]);
@@ -422,7 +422,7 @@ void CShopSettingsDlg::OnShelf1Materials() {
     g_DefaultShop.data[1] = static_cast<int32_t>(dlg.mask);
 }
 
-// 432220
+// editor: 432220
 void CShopSettingsDlg::OnShelf2Materials() {
     CShopMaterialsDlg dlg;
     dlg.mask = static_cast<uint32_t>(g_DefaultShop.data[2]);
@@ -430,7 +430,7 @@ void CShopSettingsDlg::OnShelf2Materials() {
     g_DefaultShop.data[2] = static_cast<int32_t>(dlg.mask);
 }
 
-// 4322a0
+// editor: 4322a0
 void CShopSettingsDlg::OnShelf3Materials() {
     CShopMaterialsDlg dlg;
     dlg.mask = static_cast<uint32_t>(g_DefaultShop.data[3]);
@@ -438,7 +438,7 @@ void CShopSettingsDlg::OnShelf3Materials() {
     g_DefaultShop.data[3] = static_cast<int32_t>(dlg.mask);
 }
 
-// 432320
+// editor: 432320
 BOOL CShopSettingsDlg::OnInitDialog() {
     CDialog::OnInitDialog();
     for (int32_t i = 0; i < 16; i++) {
@@ -448,7 +448,7 @@ BOOL CShopSettingsDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 4323e0
+// editor: 4323e0
 void CShopSettingsDlg::OnOK() {
     this->UpdateData(TRUE);
     for (int32_t i = 0; i < 16; i++) {
@@ -461,7 +461,7 @@ void CShopSettingsDlg::OnOK() {
 // CSelectMagicDlg (IDD 280)
 // ============================================================================
 
-// 47ac6c..47ad10
+// editor: 47ac6c..47ad10
 static const char* const kMagicEffectNames[42] = {
     "none",
     "price",
@@ -515,7 +515,7 @@ BEGIN_MESSAGE_MAP(CSelectMagicDlg, CDialog)
     ON_EN_KILLFOCUS(0x04A2, OnKillFocusValue)
 END_MESSAGE_MAP()
 
-// 417080
+// editor: 417080
 CSelectMagicDlg::CSelectMagicDlg(CWnd* parent)
     : CDialog(280, parent)
     , combo_type1(-1)
@@ -527,11 +527,11 @@ CSelectMagicDlg::CSelectMagicDlg(CWnd* parent)
     , effect_ptr(nullptr) {
 }
 
-// 413f10
+// editor: 413f10
 CSelectMagicDlg::~CSelectMagicDlg() {
 }
 
-// 417140
+// editor: 417140
 void CSelectMagicDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x049E, this->list_active);
@@ -544,7 +544,7 @@ void CSelectMagicDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Text(pDX, 0x04A2, this->edit_sub_val);
 }
 
-// 4171f0
+// editor: 4171f0
 BOOL CSelectMagicDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -567,7 +567,7 @@ BOOL CSelectMagicDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 4172c0
+// editor: 4172c0
 void CSelectMagicDlg::OnOK() {
     this->UpdateData(TRUE);
 
@@ -583,7 +583,7 @@ void CSelectMagicDlg::OnOK() {
     }
 }
 
-// 417350
+// editor: 417350
 void CSelectMagicDlg::OnSelChangeActive() {
     this->UpdateData(TRUE);
     int32_t sel = this->list_active.GetCurSel();
@@ -591,7 +591,7 @@ void CSelectMagicDlg::OnSelChangeActive() {
     this->UpdateData(FALSE);
 }
 
-// 417390
+// editor: 417390
 void CSelectMagicDlg::OnAddSubEffect() {
     this->UpdateData(TRUE);
     int32_t sel = this->list_all.GetCurSel();
@@ -605,7 +605,7 @@ void CSelectMagicDlg::OnAddSubEffect() {
     this->UpdateData(FALSE);
 }
 
-// 417570
+// editor: 417570
 void CSelectMagicDlg::OnRemoveSubEffect() {
     int32_t sel = this->list_active.GetCurSel();
     if (sel != -1) {
@@ -614,12 +614,12 @@ void CSelectMagicDlg::OnRemoveSubEffect() {
     }
 }
 
-// 4175e0
+// editor: 4175e0
 void CSelectMagicDlg::OnSetFocusAllList() {
     this->list_active.SetCurSel(-1);
 }
 
-// 417600
+// editor: 417600
 void CSelectMagicDlg::OnKillFocusValue() {
     this->UpdateData(TRUE);
     int32_t sel = this->list_active.GetCurSel();
@@ -645,7 +645,7 @@ BEGIN_MESSAGE_MAP(CSackPropsDlg, CDialog)
     ON_LBN_DBLCLK(0x0489, OnRemoveItem)
 END_MESSAGE_MAP()
 
-// 412ed0
+// editor: 412ed0
 CSackPropsDlg::CSackPropsDlg(CWnd* parent)
     : CDialog(279, parent)
     , item_flag(0)
@@ -654,11 +654,11 @@ CSackPropsDlg::CSackPropsDlg(CWnd* parent)
     , effects_ptr(nullptr) {
 }
 
-// 412fa0
+// editor: 412fa0
 CSackPropsDlg::~CSackPropsDlg() {
 }
 
-// 413010
+// editor: 413010
 void CSackPropsDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x048A, this->tree_items);
@@ -668,7 +668,7 @@ void CSackPropsDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Text(pDX, 0x04CC, this->money);
 }
 
-// 413090
+// editor: 413090
 BOOL CSackPropsDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
@@ -781,7 +781,7 @@ BOOL CSackPropsDlg::OnInitDialog() {
     return TRUE;
 }
 
-// 413940
+// editor: 413940
 void CSackPropsDlg::OnAddItem() {
     this->UpdateData(TRUE);
     HTREEITEM hItem = this->tree_items.GetSelectedItem();
@@ -796,7 +796,7 @@ void CSackPropsDlg::OnAddItem() {
     this->UpdateData(FALSE);
 }
 
-// 413a30
+// editor: 413a30
 void CSackPropsDlg::OnRemoveItem() {
     int32_t sel = this->list_items.GetCurSel();
     if (sel != -1) {
@@ -808,7 +808,7 @@ void CSackPropsDlg::OnRemoveItem() {
     this->UpdateData(FALSE);
 }
 
-// 413ac0
+// editor: 413ac0
 void CSackPropsDlg::OnCheckItemFlag() {
     this->UpdateData(TRUE);
     int32_t sel = this->list_items.GetCurSel();
@@ -817,14 +817,14 @@ void CSackPropsDlg::OnCheckItemFlag() {
     }
 }
 
-// 413b20
+// editor: 413b20
 void CSackPropsDlg::OnSelChangeItem() {
     int32_t sel = this->list_items.GetCurSel();
     this->item_flag = this->sack_ptr->item_flags[sel];
     this->UpdateData(FALSE);
 }
 
-// 413b60
+// editor: 413b60
 void CSackPropsDlg::OnAddMagic() {
     CSelectMagicDlg dlg;
     int32_t sel = this->list_items.GetCurSel();
@@ -863,7 +863,7 @@ void CSackPropsDlg::OnAddMagic() {
     }
 }
 
-// 413f70
+// editor: 413f70
 void CSackPropsDlg::OnRemoveMagic() {
     this->UpdateData(TRUE);
     int32_t sel = this->list_items.GetCurSel();
@@ -887,14 +887,14 @@ void CSackPropsDlg::OnRemoveMagic() {
     this->UpdateData(FALSE);
 }
 
-// 414080
+// editor: 414080
 void CSackPropsDlg::OnOK() {
     this->UpdateData(TRUE);
     this->sack_ptr->money = this->money;
     CDialog::OnOK();
 }
 
-// 4140b0
+// editor: 4140b0
 void CSackPropsDlg::OnDblClkTree(NMHDR* /*pNMHDR*/, LRESULT* pResult) {
     this->OnAddItem();
     *pResult = 0;

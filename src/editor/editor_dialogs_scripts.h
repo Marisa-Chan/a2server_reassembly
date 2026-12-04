@@ -9,22 +9,22 @@
 // Check Manager dialog (IDD 277, vtable 4686f0)
 class CCheckManagerDlg : public CDialog {
 public:
-    explicit CCheckManagerDlg(CWnd* parent = nullptr); // 401000
-    virtual ~CCheckManagerDlg(); // 4010e0
+    explicit CCheckManagerDlg(CWnd* parent = nullptr); // editor: 401000
+    virtual ~CCheckManagerDlg(); // editor: 4010e0
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 401150
-    virtual BOOL OnInitDialog() override; // 4011c0
-    virtual void OnOK() override; // 4014c0
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 401150
+    virtual BOOL OnInitDialog() override; // editor: 4011c0
+    virtual void OnOK() override; // editor: 4014c0
 
-    afx_msg void OnAddCheck(); // 4016a0
-    afx_msg void OnRemoveCheck(); // 401970
-    afx_msg void OnEditChangeCombo(); // 431cc0
-    afx_msg void OnSelChangeTemplate(); // 401ab0
-    afx_msg void OnSelChangeCheck(); // 401e40
-    afx_msg void OnValidate(); // 402360
-    afx_msg void OnDblClkTemplate(); // 402450
-    afx_msg void OnDblClkCheck(); // 402460
+    afx_msg void OnAddCheck(); // editor: 4016a0
+    afx_msg void OnRemoveCheck(); // editor: 401970
+    afx_msg void OnEditChangeCombo(); // editor: 431cc0
+    afx_msg void OnSelChangeTemplate(); // editor: 401ab0
+    afx_msg void OnSelChangeCheck(); // editor: 401e40
+    afx_msg void OnValidate(); // editor: 402360
+    afx_msg void OnDblClkTemplate(); // editor: 402450
+    afx_msg void OnDblClkCheck(); // editor: 402460
 
     DECLARE_MESSAGE_MAP()
 
@@ -46,22 +46,22 @@ public:
 // Instance Manager dialog (IDD 272, vtable 46b190)
 class CInstanceManagerDlg : public CDialog {
 public:
-    explicit CInstanceManagerDlg(CWnd* parent = nullptr); // 430b30
-    virtual ~CInstanceManagerDlg(); // 4159a0
+    explicit CInstanceManagerDlg(CWnd* parent = nullptr); // editor: 430b30
+    virtual ~CInstanceManagerDlg(); // editor: 4159a0
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 430c10
-    virtual BOOL OnInitDialog() override; // 430c80
-    virtual void OnOK() override; // 430f80
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 430c10
+    virtual BOOL OnInitDialog() override; // editor: 430c80
+    virtual void OnOK() override; // editor: 430f80
 
-    afx_msg void OnSelChangeTemplate(); // 431140
-    afx_msg void OnAddInstance(); // 4314e0
-    afx_msg void OnSelChangeInstance(); // 4317a0
-    afx_msg void OnEditChangeCombo(); // 431cc0
-    afx_msg void OnRemoveInstance(); // 431d00
-    afx_msg void OnValidate(); // 431e40
-    afx_msg void OnDblClkTemplate(); // 431f30
-    afx_msg void OnDblClkInstance(); // 431f40
+    afx_msg void OnSelChangeTemplate(); // editor: 431140
+    afx_msg void OnAddInstance(); // editor: 4314e0
+    afx_msg void OnSelChangeInstance(); // editor: 4317a0
+    afx_msg void OnEditChangeCombo(); // editor: 431cc0
+    afx_msg void OnRemoveInstance(); // editor: 431d00
+    afx_msg void OnValidate(); // editor: 431e40
+    afx_msg void OnDblClkTemplate(); // editor: 431f30
+    afx_msg void OnDblClkInstance(); // editor: 431f40
 
     DECLARE_MESSAGE_MAP()
 
@@ -83,31 +83,31 @@ public:
 // Triggers editor dialog (IDD 273, vtable 469998)
 class CTriggersDlg : public CDialog {
 public:
-    explicit CTriggersDlg(CWnd* parent = nullptr); // 414910
-    virtual ~CTriggersDlg(); // 414b00
+    explicit CTriggersDlg(CWnd* parent = nullptr); // editor: 414910
+    virtual ~CTriggersDlg(); // editor: 414b00
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 414c10
-    virtual BOOL OnInitDialog() override; // 414da0
-    virtual void OnOK() override; // 4151e0
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 414c10
+    virtual BOOL OnInitDialog() override; // editor: 414da0
+    virtual void OnOK() override; // editor: 4151e0
 
-    afx_msg void OnInstanceManager(); // 4153b0
-    afx_msg void OnSetInst0(); // 415a10
-    afx_msg void OnClearInst0(); // 415a80
-    afx_msg void OnSetInst1(); // 415ab0
-    afx_msg void OnSetInst2(); // 415b20
-    afx_msg void OnSetInst3(); // 415b90
-    afx_msg void OnClearInst1(); // 415c00
-    afx_msg void OnClearInst2(); // 415c30
-    afx_msg void OnClearInst3(); // 415c60
-    afx_msg void OnCheckManager(); // 415c90
-    afx_msg void OnEditChangeTrigger(); // 416150
-    afx_msg void OnAddTrigger(); // 4161a0
-    afx_msg void OnSelChangeTrigger(); // 4163a0
-    afx_msg void OnDeleteTrigger(); // 4169f0
-    afx_msg void OnSelChangeCheck1(); // 416e90
-    afx_msg void OnSelChangeCheck2(); // 416eb0
-    afx_msg void OnSelChangeCheck3(); // 416ed0
+    afx_msg void OnInstanceManager(); // editor: 4153b0
+    afx_msg void OnSetInst0(); // editor: 415a10
+    afx_msg void OnClearInst0(); // editor: 415a80
+    afx_msg void OnSetInst1(); // editor: 415ab0
+    afx_msg void OnSetInst2(); // editor: 415b20
+    afx_msg void OnSetInst3(); // editor: 415b90
+    afx_msg void OnClearInst1(); // editor: 415c00
+    afx_msg void OnClearInst2(); // editor: 415c30
+    afx_msg void OnClearInst3(); // editor: 415c60
+    afx_msg void OnCheckManager(); // editor: 415c90
+    afx_msg void OnEditChangeTrigger(); // editor: 416150
+    afx_msg void OnAddTrigger(); // editor: 4161a0
+    afx_msg void OnSelChangeTrigger(); // editor: 4163a0
+    afx_msg void OnDeleteTrigger(); // editor: 4169f0
+    afx_msg void OnSelChangeCheck1(); // editor: 416e90
+    afx_msg void OnSelChangeCheck2(); // editor: 416eb0
+    afx_msg void OnSelChangeCheck3(); // editor: 416ed0
 
     DECLARE_MESSAGE_MAP()
 

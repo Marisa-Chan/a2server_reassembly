@@ -5,7 +5,7 @@
 
 #include "util.h"
 
-int g_PathLower = 1; // 47da6c
+int g_PathLower = 1; // editor: 47da6c
 
 void pathStrCpy(const char* src, char* dst) {
     if (g_PathLower) {
@@ -18,7 +18,7 @@ void pathStrCpy(const char* src, char* dst) {
     }
 }
 
-// 430470
+// editor: 430470
 const char* GetFileExceptionErrorString(const CFileException* e) {
     switch (e->m_cause) {
     case CFileException::none:

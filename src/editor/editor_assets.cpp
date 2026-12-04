@@ -8,61 +8,61 @@
 #include "resource.h"
 
 // Global text & item name tables
-CArray<char*> g_TextLines;        // 49f1a8
-CMapWordToPtr g_ItemNameMap;      // 49f180
-EditorTextFile g_MainText;        // 49f260
-EditorTextFile g_HeroPictureText; // 49f250
-EditorTextFile g_ItemNameText;    // 49f1e0
+CArray<char*> g_TextLines;        // editor: 49f1a8
+CMapWordToPtr g_ItemNameMap;      // editor: 49f180
+EditorTextFile g_MainText;        // editor: 49f260
+EditorTextFile g_HeroPictureText; // editor: 49f250
+EditorTextFile g_ItemNameText;    // editor: 49f1e0
 
 // Global time-of-day / lighting state
-int32_t g_ShowTimeOfDay = 0;  // 4a4a20
-int32_t g_AmbientLight = 0;   // 49f27b
-int32_t g_SunLight = 0;       // 49f27f
-int32_t g_ShadowLevel = 0;    // 49f283
-int32_t g_ShadowLevelB = 0;   // 49f287
-double g_SunAngle = 0.0;      // 49f28b
+int32_t g_ShowTimeOfDay = 0;  // editor: 4a4a20
+int32_t g_AmbientLight = 0;   // editor: 49f27b
+int32_t g_SunLight = 0;       // editor: 49f27f
+int32_t g_ShadowLevel = 0;    // editor: 49f283
+int32_t g_ShadowLevelB = 0;   // editor: 49f287
+double g_SunAngle = 0.0;      // editor: 49f28b
 
 // Global terrain, interface, object, unit, structure assets
-uint32_t g_TerrainFlags = 0;             // 49c5dc
-CBmp256* g_DirtTile = nullptr;           // 4a3694
-CBmp256* g_TerrainTiles[32][4] = {};     // 4a3494
-CGamePalette* g_TerrainPalettes[32] = {}; // 4a3414
+uint32_t g_TerrainFlags = 0;             // editor: 49c5dc
+CBmp256* g_DirtTile = nullptr;           // editor: 4a3694
+CBmp256* g_TerrainTiles[32][4] = {};     // editor: 4a3494
+CGamePalette* g_TerrainPalettes[32] = {}; // editor: 4a3414
 
-CSprite256* g_BackpackSprites = nullptr;  // 4a3698
-CSprite256* g_BackpackSpritesB = nullptr; // 4a369c
-CBmp64k* g_BallBmp = nullptr;             // 4a36a0
-CBmp64k* g_MiniMapDataBmp = nullptr;      // 4a36a4
-CBmp256* g_TestIvaBmp = nullptr;          // 4a36a8
+CSprite256* g_BackpackSprites = nullptr;  // editor: 4a3698
+CSprite256* g_BackpackSpritesB = nullptr; // editor: 4a369c
+CBmp64k* g_BallBmp = nullptr;             // editor: 4a36a0
+CBmp64k* g_MiniMapDataBmp = nullptr;      // editor: 4a36a4
+CBmp256* g_TestIvaBmp = nullptr;          // editor: 4a36a8
 
-CArray<ObjectSpriteFile*> g_ObjectSpriteFiles; // 49f378
-CArray<ObjectInfo*> g_ObjectInfos;             // 49f364
+CArray<ObjectSpriteFile*> g_ObjectSpriteFiles; // editor: 49f378
+CArray<ObjectInfo*> g_ObjectInfos;             // editor: 49f364
 
-CArray<UnitSpriteFile*> g_UnitSpriteFiles;     // 49f348
-CArray<UnitInfo*> g_UnitInfos;                 // 49f330
-CArray<CGamePalette*> g_PlayerPalettes;        // 49f31c
-RGBQUAD g_HumanPalData[16][256] = {};          // 49f38c
+CArray<UnitSpriteFile*> g_UnitSpriteFiles;     // editor: 49f348
+CArray<UnitInfo*> g_UnitInfos;                 // editor: 49f330
+CArray<CGamePalette*> g_PlayerPalettes;        // editor: 49f31c
+RGBQUAD g_HumanPalData[16][256] = {};          // editor: 49f38c
 
-CArray<StructureInfo*> g_StructureInfos;       // 49f300
+CArray<StructureInfo*> g_StructureInfos;       // editor: 49f300
 
-char g_StatusTextBuf[256] = {}; // 49e058
+char g_StatusTextBuf[256] = {}; // editor: 49e058
 
 // ============================================================================
 // EditorTextFile
 // ============================================================================
 
-// 40e960
+// editor: 40e960
 EditorTextFile::EditorTextFile() {
     this->data = nullptr;
     this->count = 0;
     this->base_idx = 0;
 }
 
-// 40e510
+// editor: 40e510
 EditorTextFile::~EditorTextFile() {
     this->Free();
 }
 
-// 40e980
+// editor: 40e980
 void EditorTextFile::Load(const char* filename) {
     ResArchiveFile file;
     file.Open(filename, 0, nullptr);
@@ -86,7 +86,7 @@ void EditorTextFile::Load(const char* filename) {
     } while (p < this->data + sz);
 }
 
-// 40ebc0
+// editor: 40ebc0
 void EditorTextFile::Free() {
     if (this->data != nullptr) {
         int32_t idx = 0;
@@ -99,7 +99,7 @@ void EditorTextFile::Free() {
     }
 }
 
-// 40e880
+// editor: 40e880
 void LoadItemNames() {
     ResArchiveFile file;
     file.Open("world\\data\\itemname.bin", 0, nullptr);
@@ -115,7 +115,7 @@ void LoadItemNames() {
     free(ids);
 }
 
-// 40ec30
+// editor: 40ec30
 size_t CopyStatusText(size_t max_len, char* dst) {
     size_t len = strlen(g_StatusTextBuf);
     if (len <= max_len) {
@@ -130,7 +130,7 @@ size_t CopyStatusText(size_t max_len, char* dst) {
 // Time of day lighting
 // ============================================================================
 
-// 40ec80
+// editor: 40ec80
 void UpdateTimeOfDay(int32_t minutes) {
     static const double kPiOver4 = 0.78539815;
     static const double kPiOver480 = 0.006544984583333333;
@@ -228,7 +228,7 @@ void UpdateTimeOfDay(int32_t minutes) {
 // Terrain & common interface graphics
 // ============================================================================
 
-// 40f420
+// editor: 40f420
 void LoadTerrainTiles(uint32_t mask) {
     char path[256];
 
@@ -302,7 +302,7 @@ void LoadTerrainTiles(uint32_t mask) {
     }
 }
 
-// 40f720
+// editor: 40f720
 void FreeTerrainTiles() {
     LoadTerrainTiles(0);
     if (g_DirtTile != nullptr) {
@@ -311,12 +311,12 @@ void FreeTerrainTiles() {
     }
 }
 
-// 40f750
+// editor: 40f750
 void ClearTerrainTiles() {
     memset(g_TerrainTiles, 0, sizeof(g_TerrainTiles));
 }
 
-// 40f770
+// editor: 40f770
 void LoadGraphics() {
     g_BallBmp = new CBmp64k("graphics\\interface\\Ball.bmp");
     g_BackpackSprites = new CSprite256("graphics\\backpack\\sprites.256");
@@ -327,7 +327,7 @@ void LoadGraphics() {
     g_TestIvaBmp->ResetPalette(16, 2, 0);
 }
 
-// 40f8c0
+// editor: 40f8c0
 void FreeGraphics() {
     if (g_BallBmp != nullptr) {
         delete g_BallBmp;
@@ -353,7 +353,7 @@ ObjectSpriteFile::ObjectSpriteFile() {
     this->loaded = 0;
 }
 
-// 4100a0
+// editor: 4100a0
 ObjectSpriteFile::~ObjectSpriteFile() {
     if (this->loaded != 0) {
         if (this->sprites != nullptr) {
@@ -366,7 +366,7 @@ ObjectSpriteFile::~ObjectSpriteFile() {
     }
 }
 
-// 410120
+// editor: 410120
 void ObjectSpriteFile::Load() {
     this->sprites = new CSprite256(static_cast<const char*>(this->base_path + ".256"));
     this->spritesb = new CSprite256(static_cast<const char*>(this->base_path + "b.256"));
@@ -377,11 +377,11 @@ void ObjectSpriteFile::Load() {
 ObjectInfo::ObjectInfo() {
 }
 
-// 410250
+// editor: 410250
 ObjectInfo::~ObjectInfo() {
 }
 
-// 40f910
+// editor: 40f910
 void LoadObjectGfx() {
     RegFile reg("graphics\\objects\\objects.reg");
     uint32_t file_count = static_cast<uint32_t>(reg.GetInt("Global", "FileCount", 0));
@@ -453,7 +453,7 @@ void LoadObjectGfx() {
     }
 }
 
-// 40fff0
+// editor: 40fff0
 void FreeObjectGfx() {
     for (int32_t i = 0; i < g_ObjectSpriteFiles.GetSize(); i++) {
         if (g_ObjectSpriteFiles[i] != nullptr) {
@@ -479,7 +479,7 @@ UnitSpriteFile::UnitSpriteFile() {
     this->loaded = 0;
 }
 
-// 411560
+// editor: 411560
 UnitSpriteFile::~UnitSpriteFile() {
     if (this->loaded != 0) {
         if (this->sprites != nullptr) {
@@ -492,20 +492,20 @@ UnitSpriteFile::~UnitSpriteFile() {
     }
 }
 
-// 4115e0
+// editor: 4115e0
 void UnitSpriteFile::Load() {
     this->sprites = new CSprite256(static_cast<const char*>(this->base_path + ".256"));
     this->spritesb = new CSprite256(static_cast<const char*>(this->base_path + "b.256"));
     this->loaded = 1;
 }
 
-// 4116e0
+// editor: 4116e0
 UnitInfo::UnitInfo() {
     memset(this->palettes, 0, sizeof(this->palettes));
     memset(this->raw_palettes, 0, sizeof(this->raw_palettes));
 }
 
-// 4117a0
+// editor: 4117a0
 UnitInfo::~UnitInfo() {
     if (this->palette_count != 0) {
         for (int32_t i = 0; i < 8; i++) {
@@ -521,7 +521,7 @@ UnitInfo::~UnitInfo() {
     }
 }
 
-// 410290
+// editor: 410290
 void LoadUnitGfx() {
     RegFile reg("graphics\\units\\units.reg");
     uint32_t file_count = static_cast<uint32_t>(reg.GetInt("Global", "FileCount", 0));
@@ -710,7 +710,7 @@ void LoadUnitGfx() {
     }
 }
 
-// 411480
+// editor: 411480
 void FreeUnitGfx() {
     for (int32_t i = 0; i < g_UnitSpriteFiles.GetSize(); i++) {
         if (g_UnitSpriteFiles[i] != nullptr) {
@@ -743,7 +743,7 @@ StructureInfo::StructureInfo() {
     this->loaded = 0;
 }
 
-// 411890
+// editor: 411890
 StructureInfo::~StructureInfo() {
     if (this->loaded != 0) {
         if (this->sprites != nullptr) {
@@ -759,7 +759,7 @@ StructureInfo::~StructureInfo() {
     }
 }
 
-// 411930
+// editor: 411930
 void StructureInfo::Load() {
     this->sprites = new CSprite256(static_cast<const char*>(this->base_path + ".256"));
     this->spritesb = new CSprite256(static_cast<const char*>(this->base_path + "b.256"));
@@ -767,7 +767,7 @@ void StructureInfo::Load() {
     this->loaded = 1;
 }
 
-// 411a50
+// editor: 411a50
 void LoadStructureGfx() {
     RegFile reg("graphics\\structures\\structures.reg");
     uint32_t count = static_cast<uint32_t>(reg.GetInt("Global", "Count", 0));
@@ -838,7 +838,7 @@ void LoadStructureGfx() {
     }
 }
 
-// 4120a0
+// editor: 4120a0
 void FreeStructureGfx() {
     for (int32_t i = 0; i < g_StructureInfos.GetSize(); i++) {
         if (g_StructureInfos[i] != nullptr) {
@@ -852,7 +852,7 @@ void FreeStructureGfx() {
 // Palette reload on time-of-day change
 // ============================================================================
 
-// 412100
+// editor: 412100
 void ReloadAllPalettes() {
     for (int32_t i = 0; i < g_UnitInfos.GetSize(); i++) {
         UnitInfo* u = g_UnitInfos[i];

@@ -29,8 +29,8 @@ struct EditorViewContext {
 void EditorView_GetContext(CMapEditorView* view, EditorViewContext* out);
 
 // Global rendering flags
-extern int32_t g_DrawOverlay;       // 47a5c0 (init 1)
-extern int32_t g_AnimateStructures; // 49f294 (init 0)
+extern int32_t g_DrawOverlay;       // editor: 47a5c0 (init 1)
+extern int32_t g_AnimateStructures; // editor: 49f294 (init 0)
 
 #pragma pack(push, 1)
 
@@ -38,8 +38,8 @@ extern int32_t g_AnimateStructures; // 49f294 (init 0)
 class EditorItem {
 public:
     EditorItem();
-    EditorItem(const EditorItem& other); // 4054f0
-    virtual ~EditorItem(); // 4054d0
+    EditorItem(const EditorItem& other); // editor: 4054f0
+    virtual ~EditorItem(); // editor: 4054d0
 
 public:
     uint16_t item_id;    // +0x04
@@ -65,11 +65,11 @@ ASSERT_OFFSET(EditorItem, effect2, 0x16);
 class CPlayer : public CObject {
     DECLARE_DYNAMIC(CPlayer)
 public:
-    CPlayer(); // 405540
-    CPlayer(const CPlayer& other); // 405610
-    CPlayer(int32_t player_id, int32_t color); // 4056c0
-    virtual ~CPlayer(); // 4055d0
-    virtual void Dump(CDumpContext& dc) const; // 405780
+    CPlayer(); // editor: 405540
+    CPlayer(const CPlayer& other); // editor: 405610
+    CPlayer(int32_t player_id, int32_t color); // editor: 4056c0
+    virtual ~CPlayer(); // editor: 4055d0
+    virtual void Dump(CDumpContext& dc) const; // editor: 405780
 
 public:
     int32_t id;             // +0x04
@@ -93,30 +93,30 @@ ASSERT_OFFSET(CPlayer, diplomacy, 0x34);
 class CGameObject : public CObject {
     DECLARE_DYNAMIC(CGameObject)
 public:
-    CGameObject(); // 40a380
-    CGameObject(const CGameObject& other); // 40a500
-    virtual ~CGameObject(); // 40a9a0
+    CGameObject(); // editor: 40a380
+    CGameObject(const CGameObject& other); // editor: 40a500
+    virtual ~CGameObject(); // editor: 40a9a0
 
-    virtual void SetFlag7E(int32_t val); // 40a490 (slot 3)
-    virtual int32_t GetVMethod4(); // 40a4b0 (slot 4)
-    virtual int32_t GetVMethod5(); // 40a4b0 (slot 5)
-    virtual int32_t GetTileWidth(); // 40a4b0 (slot 6)
-    virtual int32_t GetTileHeight(); // 40a4b0 (slot 7)
-    virtual void Draw(int32_t tx, int32_t ty, int32_t light); // 40a4c0 (slot 8)
-    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3); // 40a4c0 (slot 9)
-    virtual void DrawSelection(int32_t tx, int32_t ty, int32_t param3); // 40a4c0 (slot 10)
-    virtual void DrawMinimap(int32_t ox, int32_t oy, int32_t shift); // 40a4c0 (slot 11)
-    virtual void RegisterOnView(); // 40a4d0 (slot 12)
-    virtual int32_t GetVMethod13(); // 40ae10 (slot 13)
-    virtual void VMethod14(); // 40a4d0 (slot 14)
-    virtual void Dump(CDumpContext& dc) const; // 40ade0 (slot 15)
-    virtual void VMethod16(); // 40ae00 (slot 16)
+    virtual void SetFlag7E(int32_t val); // editor: 40a490 (slot 3)
+    virtual int32_t GetVMethod4(); // editor: 40a4b0 (slot 4)
+    virtual int32_t GetVMethod5(); // editor: 40a4b0 (slot 5)
+    virtual int32_t GetTileWidth(); // editor: 40a4b0 (slot 6)
+    virtual int32_t GetTileHeight(); // editor: 40a4b0 (slot 7)
+    virtual void Draw(int32_t tx, int32_t ty, int32_t light); // editor: 40a4c0 (slot 8)
+    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3); // editor: 40a4c0 (slot 9)
+    virtual void DrawSelection(int32_t tx, int32_t ty, int32_t param3); // editor: 40a4c0 (slot 10)
+    virtual void DrawMinimap(int32_t ox, int32_t oy, int32_t shift); // editor: 40a4c0 (slot 11)
+    virtual void RegisterOnView(); // editor: 40a4d0 (slot 12)
+    virtual int32_t GetVMethod13(); // editor: 40ae10 (slot 13)
+    virtual void VMethod14(); // editor: 40a4d0 (slot 14)
+    virtual void Dump(CDumpContext& dc) const; // editor: 40ade0 (slot 15)
+    virtual void VMethod16(); // editor: 40ae00 (slot 16)
 
-    void Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp); // 40aa80
-    void UpdateScreenCoords(); // 40aae0
-    void RegisterOnGrid(int32_t layer, CGameObject* value); // 40acd0
-    void DrawHealthBar(int32_t x1, int32_t x2, int32_t y, int32_t filled_w, uint16_t c_hi, uint16_t c_mid, uint16_t c_lo); // 40ae20
-    void DrawIdLabel(int32_t unused1, int32_t unused2); // 40afc0
+    void Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp); // editor: 40aa80
+    void UpdateScreenCoords(); // editor: 40aae0
+    void RegisterOnGrid(int32_t layer, CGameObject* value); // editor: 40acd0
+    void DrawHealthBar(int32_t x1, int32_t x2, int32_t y, int32_t filled_w, uint16_t c_hi, uint16_t c_mid, uint16_t c_lo); // editor: 40ae20
+    void DrawIdLabel(int32_t unused1, int32_t unused2); // editor: 40afc0
 
 public:
     uint16_t id;                   // +0x004
@@ -201,16 +201,16 @@ ASSERT_OFFSET(CGameObject, dirty, 0x112);
 class CBackPack : public CGameObject {
     DECLARE_DYNAMIC(CBackPack)
 public:
-    CBackPack(); // 40b0a0
-    CBackPack(const CBackPack& other); // 40b1c0
-    virtual ~CBackPack(); // 40b0e0
+    CBackPack(); // editor: 40b0a0
+    CBackPack(const CBackPack& other); // editor: 40b1c0
+    virtual ~CBackPack(); // editor: 40b0e0
 
-    virtual int32_t GetTileWidth() override; // 4040e0
-    virtual int32_t GetTileHeight() override; // 4040e0
-    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // 40b1e0
-    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // 40b270
-    virtual void RegisterOnView() override; // 40b350
-    virtual void Dump(CDumpContext& dc) const; // 40b360
+    virtual int32_t GetTileWidth() override; // editor: 4040e0
+    virtual int32_t GetTileHeight() override; // editor: 4040e0
+    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // editor: 40b1e0
+    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40b270
+    virtual void RegisterOnView() override; // editor: 40b350
+    virtual void Dump(CDumpContext& dc) const; // editor: 40b360
 };
 ASSERT_SIZE(CBackPack, 0x117);
 
@@ -218,22 +218,22 @@ ASSERT_SIZE(CBackPack, 0x117);
 class CStructure : public CGameObject {
     DECLARE_DYNAMIC(CStructure)
 public:
-    CStructure(); // 40b380
-    CStructure(const CStructure& other); // 40b4a0
-    virtual ~CStructure(); // 40b3c0
+    CStructure(); // editor: 40b380
+    CStructure(const CStructure& other); // editor: 40b4a0
+    virtual ~CStructure(); // editor: 40b3c0
 
-    virtual int32_t GetTileWidth() override; // 40bc60
-    virtual int32_t GetTileHeight() override; // 40bc70
-    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // 40b570
-    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // 40b730
-    virtual void DrawSelection(int32_t tx, int32_t ty, int32_t param3) override; // 40b930
-    virtual void DrawMinimap(int32_t ox, int32_t oy, int32_t shift) override; // 40bc80
-    virtual void RegisterOnView() override; // 40b4c0
-    virtual void Dump(CDumpContext& dc) const; // 40bc40
+    virtual int32_t GetTileWidth() override; // editor: 40bc60
+    virtual int32_t GetTileHeight() override; // editor: 40bc70
+    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // editor: 40b570
+    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40b730
+    virtual void DrawSelection(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40b930
+    virtual void DrawMinimap(int32_t ox, int32_t oy, int32_t shift) override; // editor: 40bc80
+    virtual void RegisterOnView() override; // editor: 40b4c0
+    virtual void Dump(CDumpContext& dc) const; // editor: 40bc40
 
-    int32_t IsShop() const; // 40b4d0
-    int32_t IsInn() const; // 40b510
-    int32_t IsPointer() const; // 40b550
+    int32_t IsShop() const; // editor: 40b4d0
+    int32_t IsInn() const; // editor: 40b510
+    int32_t IsPointer() const; // editor: 40b550
 };
 ASSERT_SIZE(CStructure, 0x117);
 
@@ -241,13 +241,13 @@ ASSERT_SIZE(CStructure, 0x117);
 class CBridge : public CStructure {
     DECLARE_DYNAMIC(CBridge)
 public:
-    CBridge(int32_t w, int32_t h); // 40bd70
-    CBridge(const CBridge& other); // 40bee0
-    virtual ~CBridge(); // 40be00
+    CBridge(int32_t w, int32_t h); // editor: 40bd70
+    CBridge(const CBridge& other); // editor: 40bee0
+    virtual ~CBridge(); // editor: 40be00
 
-    virtual int32_t GetTileWidth() override; // 40bda0
-    virtual int32_t GetTileHeight() override; // 40bdb0
-    virtual void SetBridgeSize(int32_t w, int32_t h); // 40bdc0 (slot 17)
+    virtual int32_t GetTileWidth() override; // editor: 40bda0
+    virtual int32_t GetTileHeight() override; // editor: 40bdb0
+    virtual void SetBridgeSize(int32_t w, int32_t h); // editor: 40bdc0 (slot 17)
 
 public:
     int32_t bridge_width;  // +0x117
@@ -263,10 +263,10 @@ class CVerticalWoodenBridge : public CBridge {
 public:
     CVerticalWoodenBridge(int32_t w, int32_t h) : CBridge(w, h) {}
     CVerticalWoodenBridge(const CVerticalWoodenBridge& other) : CBridge(other) {}
-    virtual ~CVerticalWoodenBridge() {} // 422d80
+    virtual ~CVerticalWoodenBridge() {} // editor: 422d80
 
-    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // 40bf20
-    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // 40c070
+    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // editor: 40bf20
+    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40c070
 };
 ASSERT_SIZE(CVerticalWoodenBridge, 0x11F);
 
@@ -276,10 +276,10 @@ class CHorisontalWoodenBridge : public CBridge {
 public:
     CHorisontalWoodenBridge(int32_t w, int32_t h) : CBridge(w, h) {}
     CHorisontalWoodenBridge(const CHorisontalWoodenBridge& other) : CBridge(other) {}
-    virtual ~CHorisontalWoodenBridge() {} // 422d80
+    virtual ~CHorisontalWoodenBridge() {} // editor: 422d80
 
-    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // 40c080
-    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // 40c070
+    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // editor: 40c080
+    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40c070
 };
 ASSERT_SIZE(CHorisontalWoodenBridge, 0x11F);
 
@@ -287,21 +287,21 @@ ASSERT_SIZE(CHorisontalWoodenBridge, 0x11F);
 class CUnit : public CGameObject {
     DECLARE_DYNAMIC(CUnit)
 public:
-    CUnit(); // 40c1d0
-    CUnit(const CUnit& other); // 40c2a0
-    virtual ~CUnit(); // 40c560
+    CUnit(); // editor: 40c1d0
+    CUnit(const CUnit& other); // editor: 40c2a0
+    virtual ~CUnit(); // editor: 40c560
 
-    virtual int32_t GetVMethod4() override; // 40c260
-    virtual int32_t GetVMethod5() override; // 40c270
-    virtual int32_t GetTileWidth() override; // 40c750
-    virtual int32_t GetTileHeight() override; // 40c750
-    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // 40c770
-    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // 40cf30
-    virtual void DrawSelection(int32_t tx, int32_t ty, int32_t param3) override; // 40d7e0
-    virtual void DrawMinimap(int32_t ox, int32_t oy, int32_t shift) override; // 40dbf0
-    virtual void RegisterOnView() override; // 40c710
-    virtual void Dump(CDumpContext& dc) const; // 40dcd0
-    virtual void InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, CPlayer* player, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp); // 40c690 (slot 17)
+    virtual int32_t GetVMethod4() override; // editor: 40c260
+    virtual int32_t GetVMethod5() override; // editor: 40c270
+    virtual int32_t GetTileWidth() override; // editor: 40c750
+    virtual int32_t GetTileHeight() override; // editor: 40c750
+    virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // editor: 40c770
+    virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40cf30
+    virtual void DrawSelection(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40d7e0
+    virtual void DrawMinimap(int32_t ox, int32_t oy, int32_t shift) override; // editor: 40dbf0
+    virtual void RegisterOnView() override; // editor: 40c710
+    virtual void Dump(CDumpContext& dc) const; // editor: 40dcd0
+    virtual void InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, CPlayer* player, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp); // editor: 40c690 (slot 17)
 
 public:
     uint8_t body;                  // +0x117

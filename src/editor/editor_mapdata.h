@@ -9,17 +9,17 @@
 #include "editor/editor_templates.h"
 
 // Global brush / map editing flags
-extern int32_t g_BrushRadius;        // 47d75c (init 6)
-extern int32_t g_RandomTiles;        // 47afc4 (init 1)
-extern int32_t g_SmoothBrush;        // 47afd0 (init 1)
-extern int32_t g_FlattenUnderStruct; // 4a4a1c (init 0)
+extern int32_t g_BrushRadius;        // editor: 47d75c (init 6)
+extern int32_t g_RandomTiles;        // editor: 47afc4 (init 1)
+extern int32_t g_SmoothBrush;        // editor: 47afd0 (init 1)
+extern int32_t g_FlattenUnderStruct; // editor: 4a4a1c (init 0)
 
 // Sack / item container entry (sizeof 0x4C)
 class SackData {
 public:
-    SackData(); // 412840
-    SackData(const SackData& other); // 4128a0
-    ~SackData(); // 412970
+    SackData(); // editor: 412840
+    SackData(const SackData& other); // editor: 4128a0
+    ~SackData(); // editor: 412970
 
 public:
     CDWordArray item_ids;        // +0x00 (0x14 bytes)
@@ -57,8 +57,8 @@ ASSERT_SIZE(EffectSubItem, 0x06);
 // Magic / item effect entry (sizeof 0x2E)
 class EffectData {
 public:
-    EffectData(); // 412a00
-    EffectData(const EffectData& other); // 412a40
+    EffectData(); // editor: 412a00
+    EffectData(const EffectData& other); // editor: 412a40
     ~EffectData();
 
 public:
@@ -150,49 +150,49 @@ struct MusicData {
 ASSERT_SIZE(MusicData, 0x1C);
 
 // Global default structure settings (used when placing new buildings)
-extern InnData g_DefaultInn;         // 4a3838
-extern PointerData g_DefaultPointer; // 4a3848
-extern ShopData g_DefaultShop;       // 4a3858
+extern InnData g_DefaultInn;         // editor: 4a3838
+extern PointerData g_DefaultPointer; // editor: 4a3848
+extern ShopData g_DefaultShop;       // editor: 4a3858
 
 // Base map data (no vtable, sizeof 0x3AC)
 class MapDataBase {
 public:
-    MapDataBase(int32_t width, int32_t height, uint16_t default_tile, int8_t default_height); // 421dd0
-    MapDataBase(const MapDataBase& other); // 4220e0
-    explicit MapDataBase(const char* filename); // 422dd0
-    ~MapDataBase(); // 429c10
+    MapDataBase(int32_t width, int32_t height, uint16_t default_tile, int8_t default_height); // editor: 421dd0
+    MapDataBase(const MapDataBase& other); // editor: 4220e0
+    explicit MapDataBase(const char* filename); // editor: 422dd0
+    ~MapDataBase(); // editor: 429c10
 
-    uint16_t GetTile(int32_t x, int32_t y) const; // 422db0
-    int8_t GetHeight(int32_t x, int32_t y) const; // 424a40
-    uint8_t GetObject(int32_t x, int32_t y) const; // 424a60
-    void SetHeight(int32_t x, int32_t y, int8_t h); // 424a80
-    void SetObject(int32_t x, int32_t y, uint8_t obj); // 424aa0
-    void SetTile(int32_t x, int32_t y, uint16_t tile); // 426be0
+    uint16_t GetTile(int32_t x, int32_t y) const; // editor: 422db0
+    int8_t GetHeight(int32_t x, int32_t y) const; // editor: 424a40
+    uint8_t GetObject(int32_t x, int32_t y) const; // editor: 424a60
+    void SetHeight(int32_t x, int32_t y, int8_t h); // editor: 424a80
+    void SetObject(int32_t x, int32_t y, uint8_t obj); // editor: 424aa0
+    void SetTile(int32_t x, int32_t y, uint16_t tile); // editor: 426be0
 
-    void AddStructureFromTemplate(CGameObject tmpl); // 424ac0
-    void AddStructureFromLoad(int32_t tx, int32_t ty, int32_t type_id, int16_t hp, int32_t player_id, uint16_t id); // 424f80
-    void AddBackpack(uint32_t id, int32_t tx, int32_t ty, SackData* sack); // 4251f0
-    uint32_t FindFreeId(); // 425410
-    void AddUnit(CUnit* unit); // 4254e0
-    void AddUnitFromLoad(CUnit* unit); // 4256d0
-    CBridge* AddBridge(int32_t tx, int32_t ty, int16_t hp, int32_t player_id, int32_t bw, int32_t bh, int32_t type_id); // 425ab0
+    void AddStructureFromTemplate(CGameObject tmpl); // editor: 424ac0
+    void AddStructureFromLoad(int32_t tx, int32_t ty, int32_t type_id, int16_t hp, int32_t player_id, uint16_t id); // editor: 424f80
+    void AddBackpack(uint32_t id, int32_t tx, int32_t ty, SackData* sack); // editor: 4251f0
+    uint32_t FindFreeId(); // editor: 425410
+    void AddUnit(CUnit* unit); // editor: 4254e0
+    void AddUnitFromLoad(CUnit* unit); // editor: 4256d0
+    CBridge* AddBridge(int32_t tx, int32_t ty, int16_t hp, int32_t player_id, int32_t bw, int32_t bh, int32_t type_id); // editor: 425ab0
 
-    void RemoveStructureAt(int32_t tx, int32_t ty); // 425e40
-    void RemoveUnitAt(int32_t tx, int32_t ty); // 426110
-    void UpdateOccupancyFlags(uint32_t mark_occupied); // 426470
-    CGameObject* FindObjectById(uint32_t id); // 426690
-    void RemoveBackpackAt(int32_t tx, int32_t ty); // 426730
-    uint32_t FindObjectAtTile(int32_t tx, int32_t ty); // 4269f0
+    void RemoveStructureAt(int32_t tx, int32_t ty); // editor: 425e40
+    void RemoveUnitAt(int32_t tx, int32_t ty); // editor: 426110
+    void UpdateOccupancyFlags(uint32_t mark_occupied); // editor: 426470
+    CGameObject* FindObjectById(uint32_t id); // editor: 426690
+    void RemoveBackpackAt(int32_t tx, int32_t ty); // editor: 426730
+    uint32_t FindObjectAtTile(int32_t tx, int32_t ty); // editor: 4269f0
 
-    void SmoothHeights(int32_t cx, int32_t cy); // 426c00
-    void FlattenStructuresNear(int32_t cx, int32_t cy); // 426e80
+    void SmoothHeights(int32_t cx, int32_t cy); // editor: 426c00
+    void FlattenStructuresNear(int32_t cx, int32_t cy); // editor: 426e80
 
-    uint16_t* CycleTileVariant(int32_t x, int32_t y); // 4272a0
-    void ApplyRoadPattern(int32_t x, int32_t y); // 4273b0
-    void AutoTile(int32_t x, int32_t y); // 427610
+    uint16_t* CycleTileVariant(int32_t x, int32_t y); // editor: 4272a0
+    void ApplyRoadPattern(int32_t x, int32_t y); // editor: 4273b0
+    void AutoTile(int32_t x, int32_t y); // editor: 427610
 
-    void SaveMapSimple(const char* filename); // 428070
-    void SaveMap(const char* filename); // 4283c0
+    void SaveMapSimple(const char* filename); // editor: 428070
+    void SaveMap(const char* filename); // editor: 4283c0
 
 public:
     int32_t width;                                                // +0x000
@@ -255,13 +255,13 @@ ASSERT_OFFSET(MapDataBase, objects_by_id, 0x390);
 // Full map data with precomputed terrain lightmaps (sizeof 0x3B8)
 class MapData : public MapDataBase {
 public:
-    MapData(int32_t width, int32_t height, uint16_t default_tile, int8_t default_height); // 42a190
-    MapData(const MapData& other); // 42a210
-    explicit MapData(const char* filename); // 42a2c0
-    ~MapData(); // 42a330
+    MapData(int32_t width, int32_t height, uint16_t default_tile, int8_t default_height); // editor: 42a190
+    MapData(const MapData& other); // editor: 42a210
+    explicit MapData(const char* filename); // editor: 42a2c0
+    ~MapData(); // editor: 42a330
 
-    void RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2); // 42a3a0
-    void CopyLightToDyn(); // 42a620
+    void RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2); // editor: 42a3a0
+    void CopyLightToDyn(); // editor: 42a620
 
 public:
     uint8_t* light_map;     // +0x3AC
@@ -274,6 +274,6 @@ ASSERT_OFFSET(MapData, dyn_light_map, 0x3B0);
 ASSERT_OFFSET(MapData, light_dirty, 0x3B4);
 
 // Auto-tiler free helpers
-uint16_t MapTileSpecial(uint16_t tile, int32_t randomize); // 427050
-uint16_t NormalizeTile(uint16_t tile, int32_t remap_road); // 427120
-uint16_t RandomizeTileVariant(uint16_t tile); // 4271d0
+uint16_t MapTileSpecial(uint16_t tile, int32_t randomize); // editor: 427050
+uint16_t NormalizeTile(uint16_t tile, int32_t remap_road); // editor: 427120
+uint16_t RandomizeTileVariant(uint16_t tile); // editor: 4271d0

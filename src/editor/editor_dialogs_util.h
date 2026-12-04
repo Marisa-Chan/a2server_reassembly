@@ -9,11 +9,11 @@
 // Global map settings dialog (IDD 274, vtable 469270)
 class CMapInfoDlg : public CDialog {
 public:
-    explicit CMapInfoDlg(CWnd* pParent = nullptr); // 40f180
-    virtual ~CMapInfoDlg(); // 40f230
+    explicit CMapInfoDlg(CWnd* pParent = nullptr); // editor: 40f180
+    virtual ~CMapInfoDlg(); // editor: 40f230
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 40f290
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 40f290
     DECLARE_MESSAGE_MAP()
 
 public:
@@ -26,18 +26,18 @@ public:
 // Map lighting & time-of-day dialog (IDD 137, vtable 4695c8)
 class CMapPropsDlg : public CDialog {
 public:
-    explicit CMapPropsDlg(CWnd* pParent = nullptr); // 4143b0
-    virtual ~CMapPropsDlg(); // 414480
+    explicit CMapPropsDlg(CWnd* pParent = nullptr); // editor: 4143b0
+    virtual ~CMapPropsDlg(); // editor: 414480
 
-    void LoadFromMap(MapData* map); // 414500
+    void LoadFromMap(MapData* map); // editor: 414500
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 414510
-    virtual BOOL OnInitDialog() override; // 414580
-    virtual void OnOK() override; // 4146a0
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 414510
+    virtual BOOL OnInitDialog() override; // editor: 414580
+    virtual void OnOK() override; // editor: 4146a0
 
-    afx_msg void OnActivate(UINT nState, CWnd* pWndOther, BOOL bMinimized); // 414730
-    afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar); // 414750
+    afx_msg void OnActivate(UINT nState, CWnd* pWndOther, BOOL bMinimized); // editor: 414730
+    afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar); // editor: 414750
 
     DECLARE_MESSAGE_MAP()
 
@@ -52,12 +52,12 @@ public:
 // Locate Unit / Structure by ID dialog (IDD 285, vtable 4696c8)
 class CFindIdDlg : public CDialog {
 public:
-    explicit CFindIdDlg(CWnd* pParent = nullptr); // 4147c0
-    virtual ~CFindIdDlg(); // 414850
+    explicit CFindIdDlg(CWnd* pParent = nullptr); // editor: 4147c0
+    virtual ~CFindIdDlg(); // editor: 414850
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 4148a0
-    virtual BOOL OnInitDialog() override; // 4148e0
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 4148a0
+    virtual BOOL OnInitDialog() override; // editor: 4148e0
 
     DECLARE_MESSAGE_MAP()
 
@@ -69,15 +69,15 @@ public:
 // Music changepoint / global music dialog (IDD 295, vtable 46aab8)
 class CMusicDlg : public CDialog {
 public:
-    explicit CMusicDlg(CWnd* pParent = nullptr); // 42c9f0
-    virtual ~CMusicDlg(); // 41f950
+    explicit CMusicDlg(CWnd* pParent = nullptr); // editor: 42c9f0
+    virtual ~CMusicDlg(); // editor: 41f950
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 42ca80
-    virtual BOOL OnInitDialog() override; // 42cac0
-    virtual void OnOK() override; // 42cbe0
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 42ca80
+    virtual BOOL OnInitDialog() override; // editor: 42cac0
+    virtual void OnOK() override; // editor: 42cbe0
 
-    afx_msg void OnSelChangeMelodies(); // 42cba0
+    afx_msg void OnSelChangeMelodies(); // editor: 42cba0
 
     DECLARE_MESSAGE_MAP()
 
@@ -90,13 +90,13 @@ public:
 // Create NEW Map dialog (IDD 130, vtable 46aba8)
 class CNewMapDlg : public CDialog {
 public:
-    explicit CNewMapDlg(CWnd* pParent = nullptr); // 42cc30
-    virtual ~CNewMapDlg(); // 419c80
+    explicit CNewMapDlg(CWnd* pParent = nullptr); // editor: 42cc30
+    virtual ~CNewMapDlg(); // editor: 419c80
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 42cd00
-    virtual BOOL OnInitDialog() override; // 42cd80
-    virtual void OnOK() override; // 42cf80
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 42cd00
+    virtual BOOL OnInitDialog() override; // editor: 42cd80
+    virtual void OnOK() override; // editor: 42cf80
 
     DECLARE_MESSAGE_MAP()
 
@@ -115,13 +115,13 @@ public:
 // Group repopulation dialog (IDD 286, vtable 46af68)
 class CGroupRepopDlg : public CDialog {
 public:
-    explicit CGroupRepopDlg(CWnd* pParent = nullptr); // 42efe0
-    virtual ~CGroupRepopDlg(); // 42f0a0
+    explicit CGroupRepopDlg(CWnd* pParent = nullptr); // editor: 42efe0
+    virtual ~CGroupRepopDlg(); // editor: 42f0a0
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 42f100
-    virtual BOOL OnInitDialog() override; // 42f1a0
-    virtual void OnOK() override; // 42f290
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 42f100
+    virtual BOOL OnInitDialog() override; // editor: 42f1a0
+    virtual void OnOK() override; // editor: 42f290
 
     DECLARE_MESSAGE_MAP()
 
@@ -140,13 +140,13 @@ public:
 // Tavern quests settings dialog (IDD 288, vtable 46b880)
 class CTavernQuestsDlg : public CDialog {
 public:
-    explicit CTavernQuestsDlg(CWnd* pParent = nullptr); // 433d10
-    virtual ~CTavernQuestsDlg(); // 433740
+    explicit CTavernQuestsDlg(CWnd* pParent = nullptr); // editor: 433d10
+    virtual ~CTavernQuestsDlg(); // editor: 433740
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 433db0
-    virtual BOOL OnInitDialog() override; // 433e40
-    virtual void OnOK() override; // 433fd0
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 433db0
+    virtual BOOL OnInitDialog() override; // editor: 433e40
+    virtual void OnOK() override; // editor: 433fd0
 
     DECLARE_MESSAGE_MAP()
 
@@ -162,13 +162,13 @@ public:
 // Usable pointer / sign info dialog (IDD 289, vtable 46be80)
 class CPointerInfoDlg : public CDialog {
 public:
-    explicit CPointerInfoDlg(CWnd* pParent = nullptr); // 4371d0
-    virtual ~CPointerInfoDlg(); // 433790
+    explicit CPointerInfoDlg(CWnd* pParent = nullptr); // editor: 4371d0
+    virtual ~CPointerInfoDlg(); // editor: 433790
 
 protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 437260
-    virtual BOOL OnInitDialog() override; // 4372a0
-    virtual void OnOK() override; // 437370
+    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 437260
+    virtual BOOL OnInitDialog() override; // editor: 4372a0
+    virtual void OnOK() override; // editor: 437370
 
     DECLARE_MESSAGE_MAP()
 

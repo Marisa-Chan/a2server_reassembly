@@ -2,13 +2,13 @@
 
 #include <cstring>
 
-CArray<HumanTemplate*> g_HumanTemplates;      // 4a3798
-CArray<MonsterTemplate*> g_MonsterTemplates;  // 4a3780
-CArray<LogicItem*> g_InstantTemplates;        // 4a37c8
-CArray<LogicItem*> g_CheckTemplates;          // 4a37b0
+CArray<HumanTemplate*> g_HumanTemplates;      // editor: 4a3798
+CArray<MonsterTemplate*> g_MonsterTemplates;  // editor: 4a3780
+CArray<LogicItem*> g_InstantTemplates;        // editor: 4a37c8
+CArray<LogicItem*> g_CheckTemplates;          // editor: 4a37b0
 
-CUnit* g_CurrentUnitTemplate = nullptr;       // 4a39c8
-CGameObject g_CurrentStructTemplate;          // 4a38b0
+CUnit* g_CurrentUnitTemplate = nullptr;       // editor: 4a39c8
+CGameObject g_CurrentStructTemplate;          // editor: 4a38b0
 
 static void ReadLengthPrefixedString(CFile* file, CString& out) {
     uint32_t len = 0;
@@ -21,15 +21,15 @@ static void ReadLengthPrefixedString(CFile* file, CString& out) {
     out = buf;
 }
 
-// 434050
+// editor: 434050
 HumanTemplate::HumanTemplate() {
 }
 
-// 4340a0
+// editor: 4340a0
 HumanTemplate::~HumanTemplate() {
 }
 
-// 434100
+// editor: 434100
 void HumanTemplate::Read(CFile* file) {
     ReadLengthPrefixedString(file, this->name);
     file->Read(&this->field_08, 4);
@@ -61,15 +61,15 @@ void HumanTemplate::Read(CFile* file) {
     ReadLengthPrefixedString(file, this->str_70);
 }
 
-// 434310
+// editor: 434310
 MonsterTemplate::MonsterTemplate() {
 }
 
-// 434390
+// editor: 434390
 MonsterTemplate::~MonsterTemplate() {
 }
 
-// 434430
+// editor: 434430
 void MonsterTemplate::Read(CFile* file) {
     ReadLengthPrefixedString(file, this->name);
     file->Read(&this->field_08, 4);
@@ -137,7 +137,7 @@ void MonsterTemplate::Read(CFile* file) {
     ReadLengthPrefixedString(file, this->str_100);
 }
 
-// 402550
+// editor: 402550
 LogicItem::LogicItem() {
     this->name[0] = '\0';
     this->type_id = 0;
@@ -149,7 +149,7 @@ LogicItem::LogicItem() {
     this->run_once = 0;
 }
 
-// 402590
+// editor: 402590
 LogicItem::LogicItem(const LogicItem& other) {
     strcpy(this->name, other.name);
     this->type_id = other.type_id;

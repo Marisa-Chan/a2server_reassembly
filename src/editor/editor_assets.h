@@ -10,11 +10,11 @@
 // Text file loader (vtable 469218, sizeof 0x10)
 class EditorTextFile {
 public:
-    EditorTextFile(); // 40e960
-    virtual ~EditorTextFile(); // 40e510
+    EditorTextFile(); // editor: 40e960
+    virtual ~EditorTextFile(); // editor: 40e510
 
-    void Load(const char* filename); // 40e980
-    void Free(); // 40ebc0
+    void Load(const char* filename); // editor: 40e980
+    void Free(); // editor: 40ebc0
 
 public:
     char* data;       // +0x04
@@ -30,9 +30,9 @@ ASSERT_OFFSET(EditorTextFile, base_idx, 0x0C);
 class ObjectSpriteFile {
 public:
     ObjectSpriteFile();
-    virtual ~ObjectSpriteFile(); // 4100a0
+    virtual ~ObjectSpriteFile(); // editor: 4100a0
 
-    void Load(); // 410120
+    void Load(); // editor: 410120
 
 public:
     CSprite256* sprites;  // +0x04
@@ -50,7 +50,7 @@ ASSERT_OFFSET(ObjectSpriteFile, loaded, 0x10);
 class ObjectInfo {
 public:
     ObjectInfo();
-    virtual ~ObjectInfo(); // 410250
+    virtual ~ObjectInfo(); // editor: 410250
 
 public:
     int32_t id;                   // +0x04
@@ -82,9 +82,9 @@ ASSERT_OFFSET(ObjectInfo, desc_text, 0x4C);
 class UnitSpriteFile {
 public:
     UnitSpriteFile();
-    virtual ~UnitSpriteFile(); // 411560
+    virtual ~UnitSpriteFile(); // editor: 411560
 
-    void Load(); // 4115e0
+    void Load(); // editor: 4115e0
 
 public:
     CSprite256* sprites;  // +0x04
@@ -101,8 +101,8 @@ ASSERT_OFFSET(UnitSpriteFile, loaded, 0x10);
 // Unit type descriptor from graphics\units\units.reg (vtable 469368, sizeof 0x14C)
 class UnitInfo {
 public:
-    UnitInfo(); // 4116e0
-    virtual ~UnitInfo(); // 4117a0
+    UnitInfo(); // editor: 4116e0
+    virtual ~UnitInfo(); // editor: 4117a0
 
 public:
     int32_t id;                          // +0x04
@@ -163,9 +163,9 @@ ASSERT_OFFSET(UnitInfo, desc_text, 0x12C);
 class StructureInfo {
 public:
     StructureInfo();
-    virtual ~StructureInfo(); // 411890
+    virtual ~StructureInfo(); // editor: 411890
 
-    void Load(); // 411930
+    void Load(); // editor: 411930
 
 public:
     CSprite256* sprites;          // +0x04
@@ -208,63 +208,63 @@ ASSERT_OFFSET(StructureInfo, base_path, 0x9C);
 ASSERT_OFFSET(StructureInfo, loaded, 0xA0);
 
 // Global text & item name tables
-extern CArray<char*> g_TextLines;       // 49f1a8
-extern CMapWordToPtr g_ItemNameMap;     // 49f180
-extern EditorTextFile g_MainText;       // 49f260
-extern EditorTextFile g_HeroPictureText;// 49f250
-extern EditorTextFile g_ItemNameText;   // 49f1e0
+extern CArray<char*> g_TextLines;       // editor: 49f1a8
+extern CMapWordToPtr g_ItemNameMap;     // editor: 49f180
+extern EditorTextFile g_MainText;       // editor: 49f260
+extern EditorTextFile g_HeroPictureText;// editor: 49f250
+extern EditorTextFile g_ItemNameText;   // editor: 49f1e0
 
 // Global time-of-day / lighting state
-extern int32_t g_ShowTimeOfDay;  // 4a4a20
-extern int32_t g_AmbientLight;   // 49f27b
-extern int32_t g_SunLight;       // 49f27f
-extern int32_t g_ShadowLevel;    // 49f283
-extern int32_t g_ShadowLevelB;   // 49f287
-extern double g_SunAngle;        // 49f28b
+extern int32_t g_ShowTimeOfDay;  // editor: 4a4a20
+extern int32_t g_AmbientLight;   // editor: 49f27b
+extern int32_t g_SunLight;       // editor: 49f27f
+extern int32_t g_ShadowLevel;    // editor: 49f283
+extern int32_t g_ShadowLevelB;   // editor: 49f287
+extern double g_SunAngle;        // editor: 49f28b
 
 // Global terrain, interface, object, unit, structure assets
-extern uint32_t g_TerrainFlags;              // 49c5dc
-extern CBmp256* g_DirtTile;                  // 4a3694
-extern CBmp256* g_TerrainTiles[32][4];       // 4a3494
-extern CGamePalette* g_TerrainPalettes[32];  // 4a3414
+extern uint32_t g_TerrainFlags;              // editor: 49c5dc
+extern CBmp256* g_DirtTile;                  // editor: 4a3694
+extern CBmp256* g_TerrainTiles[32][4];       // editor: 4a3494
+extern CGamePalette* g_TerrainPalettes[32];  // editor: 4a3414
 
-extern CSprite256* g_BackpackSprites;        // 4a3698
-extern CSprite256* g_BackpackSpritesB;       // 4a369c
-extern CBmp64k* g_BallBmp;                   // 4a36a0
-extern CBmp64k* g_MiniMapDataBmp;            // 4a36a4
-extern CBmp256* g_TestIvaBmp;                // 4a36a8
+extern CSprite256* g_BackpackSprites;        // editor: 4a3698
+extern CSprite256* g_BackpackSpritesB;       // editor: 4a369c
+extern CBmp64k* g_BallBmp;                   // editor: 4a36a0
+extern CBmp64k* g_MiniMapDataBmp;            // editor: 4a36a4
+extern CBmp256* g_TestIvaBmp;                // editor: 4a36a8
 
-extern CArray<ObjectSpriteFile*> g_ObjectSpriteFiles; // 49f378
-extern CArray<ObjectInfo*> g_ObjectInfos;             // 49f364
+extern CArray<ObjectSpriteFile*> g_ObjectSpriteFiles; // editor: 49f378
+extern CArray<ObjectInfo*> g_ObjectInfos;             // editor: 49f364
 
-extern CArray<UnitSpriteFile*> g_UnitSpriteFiles;     // 49f348
-extern CArray<UnitInfo*> g_UnitInfos;                 // 49f330
-extern CArray<CGamePalette*> g_PlayerPalettes;        // 49f31c
-extern RGBQUAD g_HumanPalData[16][256];               // 49f38c
+extern CArray<UnitSpriteFile*> g_UnitSpriteFiles;     // editor: 49f348
+extern CArray<UnitInfo*> g_UnitInfos;                 // editor: 49f330
+extern CArray<CGamePalette*> g_PlayerPalettes;        // editor: 49f31c
+extern RGBQUAD g_HumanPalData[16][256];               // editor: 49f38c
 
-extern CArray<StructureInfo*> g_StructureInfos;       // 49f300
+extern CArray<StructureInfo*> g_StructureInfos;       // editor: 49f300
 
-extern char g_StatusTextBuf[256]; // 49e058
+extern char g_StatusTextBuf[256]; // editor: 49e058
 
 // Asset loader & palette functions (editor0)
-void LoadItemNames();                     // 40e880
-size_t CopyStatusText(size_t max_len, char* dst); // 40ec30
-void UpdateTimeOfDay(int32_t minutes);    // 40ec80
+void LoadItemNames();                     // editor: 40e880
+size_t CopyStatusText(size_t max_len, char* dst); // editor: 40ec30
+void UpdateTimeOfDay(int32_t minutes);    // editor: 40ec80
 
-void LoadTerrainTiles(uint32_t mask);     // 40f420
-void FreeTerrainTiles();                  // 40f720
-void ClearTerrainTiles();                 // 40f750
+void LoadTerrainTiles(uint32_t mask);     // editor: 40f420
+void FreeTerrainTiles();                  // editor: 40f720
+void ClearTerrainTiles();                 // editor: 40f750
 
-void LoadGraphics();                      // 40f770
-void FreeGraphics();                      // 40f8c0
+void LoadGraphics();                      // editor: 40f770
+void FreeGraphics();                      // editor: 40f8c0
 
-void LoadObjectGfx();                     // 40f910
-void FreeObjectGfx();                     // 40fff0
+void LoadObjectGfx();                     // editor: 40f910
+void FreeObjectGfx();                     // editor: 40fff0
 
-void LoadUnitGfx();                       // 410290
-void FreeUnitGfx();                       // 411480
+void LoadUnitGfx();                       // editor: 410290
+void FreeUnitGfx();                       // editor: 411480
 
-void LoadStructureGfx();                  // 411a50
-void FreeStructureGfx();                  // 4120a0
+void LoadStructureGfx();                  // editor: 411a50
+void FreeStructureGfx();                  // editor: 4120a0
 
-void ReloadAllPalettes();                 // 412100
+void ReloadAllPalettes();                 // editor: 412100

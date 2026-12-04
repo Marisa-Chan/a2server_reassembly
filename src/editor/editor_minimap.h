@@ -13,24 +13,24 @@
 // Floating minimap window (vtable 46a9c0, global instance at 4a37e0)
 class CMiniMapWnd : public CWnd {
 public:
-    CMiniMapWnd(); // 42b680
-    virtual ~CMiniMapWnd(); // 42b6d0
+    CMiniMapWnd(); // editor: 42b680
+    virtual ~CMiniMapWnd(); // editor: 42b6d0
 
     virtual BOOL Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName, DWORD dwStyle,
                         const RECT& rect, CWnd* pParentWnd, UINT nID,
-                        CCreateContext* pContext = nullptr) override; // 42b840
-    virtual void Redraw(); // 42c2c0 (vtable +0xB8)
+                        CCreateContext* pContext = nullptr) override; // editor: 42b840
+    virtual void Redraw(); // editor: 42c2c0 (vtable +0xB8)
 
-    void RebuildMiniMap(); // 42b9d0
-    void ResizeForMap(MapData* map); // 42c8f0
+    void RebuildMiniMap(); // editor: 42b9d0
+    void ResizeForMap(MapData* map); // editor: 42c8f0
 
 protected:
-    afx_msg void OnPaint(); // 42b7b0
-    afx_msg void OnLButtonUp(UINT nFlags, CPoint point); // 42c550
-    afx_msg void OnMouseMove(UINT nFlags, CPoint point); // 42c6c0
-    afx_msg void OnClose(); // 42c830
-    afx_msg void OnMove(int x, int y); // 42c880
-    afx_msg void OnLButtonDown(UINT nFlags, CPoint point); // 42c8d0
+    afx_msg void OnPaint(); // editor: 42b7b0
+    afx_msg void OnLButtonUp(UINT nFlags, CPoint point); // editor: 42c550
+    afx_msg void OnMouseMove(UINT nFlags, CPoint point); // editor: 42c6c0
+    afx_msg void OnClose(); // editor: 42c830
+    afx_msg void OnMove(int x, int y); // editor: 42c880
+    afx_msg void OnLButtonDown(UINT nFlags, CPoint point); // editor: 42c8d0
 
     DECLARE_MESSAGE_MAP()
 
@@ -49,4 +49,4 @@ public:
 #endif
 };
 
-extern CMiniMapWnd g_MiniMapWnd; // 4a37e0
+extern CMiniMapWnd g_MiniMapWnd; // editor: 4a37e0

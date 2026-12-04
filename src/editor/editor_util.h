@@ -3,4 +3,4 @@
 #include <afx.h>
 #include <cstdint>
 
-const char* GetFileExceptionErrorString(const CFileException* e); // 430470
+const char* GetFileExceptionErrorString(const CFileException* e); // editor: 430470
