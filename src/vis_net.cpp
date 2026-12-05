@@ -59,6 +59,7 @@ static int EnumSessionsPump() {
         return 0;
     }
     g_mousept.Update();
+    PresentFrameIfDirty(false);
     return 1;
 }
 

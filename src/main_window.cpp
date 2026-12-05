@@ -953,6 +953,7 @@ int32_t MainWindow::WaitHatConnection() {
         }
 
         g_mousept.Update();
+        PresentFrameIfDirty(false);
     }
 
 #ifdef A2CLIENT
@@ -1314,6 +1315,7 @@ int32_t MainWindow::ConnectToServerAddress() {
             break;
         }
         g_mousept.Update();
+        PresentFrameIfDirty(false);
     }
 
     VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(0), nullptr, 0);
@@ -1743,6 +1745,7 @@ void MainWindow::ShowFameHallDocDlg() {
 // 494a31 (client: 49958c)
 void MainWindow::ModalScreen(VisScreen* scr) {
     this->PopUpScreen(scr);
+    PresentFrameIfDirty(false);
 
     for (;;) {
         if (IsAppQuitting() || this->IsDestroyed()) {
@@ -1758,6 +1761,7 @@ void MainWindow::ModalScreen(VisScreen* scr) {
                 return;
             }
             g_mousept.Update();
+            PresentFrameIfDirty(false);
             continue;
         }
         uint32_t msg_id = 0;
@@ -1768,6 +1772,7 @@ void MainWindow::ModalScreen(VisScreen* scr) {
             break;
         }
         g_mousept.Update();
+        PresentFrameIfDirty(false);
     }
 
     this->PostMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)scr, 0);
@@ -3521,6 +3526,7 @@ int32_t MainWindow::ClientWaitErrCode() {
             return -1;
         }
         g_mousept.Update();
+        PresentFrameIfDirty(false);
 
         if (g_NetStru1_local.GetClientsPktNum()) {
             if (vis_map_context->ProcessPackets(100) == 0) {
@@ -4613,6 +4619,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                     }
 
                     g_mousept.Update();
+                    PresentFrameIfDirty(false);
 
                     const bool esc_down = SdlPlatformIsActive()
                         ? SdlPlatformIsKeyDown(VK_ESCAPE)
@@ -5200,6 +5207,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
                 }
                 g_NetStru1_local.ProcessConnections();
                 g_mousept.Update();
+                PresentFrameIfDirty(false);
             }
 
             if (this->vis_map_context->ProcessPackets(SERVER_TICK) == 0) {
@@ -6505,6 +6513,7 @@ int32_t MainWindow::RunModalLoopServer() {
             }
 
             g_mousept.Update();
+            PresentFrameIfDirty(false);
         } else if (this->vis_map_context->ProcessPackets(100) == 0) {
             this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(g_GameStatusCode & 0xff), nullptr, 0));
             PostMessage(WM_CLOSE, 0, 0);
@@ -6517,6 +6526,7 @@ int32_t MainWindow::RunModalLoopServer() {
     g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(125), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
     UnlockBackSurface();
     FlushScreen();
+    PresentFrameIfDirty(false);
 
     this->m_GameSession.RefreshCharacterRosterFiles(0);
 
@@ -6556,6 +6566,7 @@ int32_t MainWindow::RunModalLoopServer() {
                     return 0;
                 }
                 g_mousept.Update();
+                PresentFrameIfDirty(false);
             }
         }
 
@@ -6567,6 +6578,7 @@ int32_t MainWindow::RunModalLoopServer() {
         g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, local_260.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
         UnlockBackSurface();
         FlushScreen();
+        PresentFrameIfDirty(false);
     }
     return 1;
 }
@@ -6651,6 +6663,7 @@ int32_t MainWindow::RunModalLoopClient() {
             }
 
             g_mousept.Update();
+            PresentFrameIfDirty(false);
         } else if (this->vis_map_context->ProcessPackets(100) == 0) {
             this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(g_GameStatusCode & 0xff), nullptr, 0));
             return 0;
@@ -6762,6 +6775,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
             return 0;
         }
         g_mousept.Update();
+        PresentFrameIfDirty(false);
     }
 
     for (int32_t i = 0; i < IntSize(this->m_GameSession.pending_hat_downloads); i++) {
@@ -6910,6 +6924,7 @@ int32_t MainWindow::LeaveServerMode() {
         }
 
         g_mousept.Update();
+        PresentFrameIfDirty(false);
     }
 
     int32_t res = this->vis_map_context->ProcessPackets(100);
@@ -7056,6 +7071,7 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
             }
 
             g_mousept.Update();
+            PresentFrameIfDirty(false);
             g_NetStru1_local.ProcessConnections();
         }
 
