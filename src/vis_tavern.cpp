@@ -882,7 +882,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                         memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                     }
                     if (obj->typeId >= unit_type::zombie && obj->typeId <= unit_type::merc_troll) {
-                        unit_name = StrFormat("%s", txt_unitname.GetLine(obj->typeId));
+                        unit_name = txt_unitname.GetLine(obj->typeId);
                     } else {
                         unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(obj->typeId), target->face);
                     }
@@ -900,7 +900,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 strcat(picture, suffix);
             }
             if (mob.type_id >= unit_type::zombie && mob.type_id <= unit_type::merc_troll) {
-                unit_name = StrFormat("%s", txt_unitname.GetLine(mob.type_id));
+                unit_name = txt_unitname.GetLine(mob.type_id);
             } else {
                 unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(mob.type_id), mob.face);
             }

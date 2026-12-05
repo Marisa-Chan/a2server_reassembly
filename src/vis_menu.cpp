@@ -460,10 +460,10 @@ void VisQuestStatus::Draw() {
                     if (unit->typeId < unit_type::zombie || unit->typeId > unit_type::merc_troll) {
                         unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(unit->typeId), unit->face);
                     } else {
-                        unit_name = StrFormat("%s", txt_unitname.GetLine(unit->typeId));
+                        unit_name = txt_unitname.GetLine(unit->typeId);
                     }
                 } else {
-                    unit_name = StrFormat("%s", txt_npcnames.GetLine(unit->serverId - 1));
+                    unit_name = txt_npcnames.GetLine(unit->serverId - 1);
                 }
             }
             break;
@@ -472,7 +472,7 @@ void VisQuestStatus::Draw() {
             if ((quest->GetObj() & 0xFF) < 0x52 || (quest->GetObj() & 0xFF) > 0x66) {
                 unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(quest->GetObj() & 0xFF), quest->GetObj() >> 8);
             } else {
-                unit_name = StrFormat("%s", txt_unitname.GetLine(quest->GetObj() & 0xFF));
+                unit_name = txt_unitname.GetLine(quest->GetObj() & 0xFF);
             }
             break;
         }
