@@ -90,7 +90,7 @@ static CString TangarDoubleTilde(const char* str)
 void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
     this->dirty = 1;
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     
     CGameFont* fnt = g_font1;
     if (wnd->sessionMode == SESSION_SERVER) {
@@ -176,7 +176,7 @@ void HudMessageLog::Clear() {
 // 40261a (client: 40261a)
 void HudMessageLog::Draw() {
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     int32_t out_x = 8;
     int32_t out_y = 8;
@@ -216,7 +216,7 @@ void HudMessageLog::Draw() {
 void HudMessageLog::SetRect(const CRect& r) {
     this->out_area = r;
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     if (wnd->sessionMode == SESSION_SERVER) {
         this->max_size = (g_ScreenSize.bottom - 480) / (g_font2->GetHeight() + 2) + 14;
@@ -273,7 +273,7 @@ int32_t VisRightPanel::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4b4019 (client: 4b89ea)
 void VisSideStatus::UpdateCursor() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CSprite256* cur_sprite = g_mousept.GetCursorSprite();
 
     CRect screen_rect;
@@ -313,7 +313,7 @@ void VisSideStatus::UpdateCursor() {
 
 // 4b4190 (client: 4b8b61)
 void VisSideStatus::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return;
     }
@@ -401,7 +401,7 @@ void VisSideStatus::Draw() {
 int32_t VisSideStatus::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     int32_t moved_up = (screen_rect.Height() >= main_wnd->vis_charinfo->GetRect().Height()) ? 1 : 0;
@@ -428,7 +428,7 @@ int32_t VisSideStatus::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4b45bb (client: 4b8f8a)
 const char* VisSideStatus::GetHint() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
@@ -477,7 +477,7 @@ VisSideStatus::~VisSideStatus() {
 int32_t VisMiniMap::OnLButtonUp(uint32_t wparam, CPoint pos) {
     (void)wparam;
     (void)pos;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         g_Cursors[0]->Use();
         main_wnd->ResetItemCursor();
@@ -500,7 +500,7 @@ int32_t VisMiniMap::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 // 4b042e (client: 4b4d64)
 void VisMiniMap::UpdateCursor() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CSprite256* cur_sprite = g_mousept.GetCursorSprite();
     CRect rc;
     this->ClientRectToScreen(&rc, this->rect);
@@ -590,7 +590,7 @@ void VisMiniMap::UpdateCursor() {
 // 4af006 (client: 4b3946)
 int32_t VisMiniMap::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     int32_t res = this->CVisualObject::MsgProc(msg, wparam, lparam);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CRect rc;
     this->ClientRectToScreen(&rc, this->rect);
     if (res == 0) {
@@ -625,7 +625,7 @@ int32_t VisMiniMap::OnRButtonDown(uint32_t wparam, CPoint pos) {
         return 0;
     }
 #endif
-    (void)AfxGetMainWnd();
+    (void)GetMainWindow();
     CRect rc;
     this->ClientRectToScreen(&rc, this->rect);
     int32_t z = this->zoom;
@@ -662,7 +662,7 @@ int32_t VisMiniMap::OnLButtonDown(uint32_t wparam, CPoint pos) {
         return 0;
     }
 #endif
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CRect rc;
     this->ClientRectToScreen(&rc, this->rect);
     int32_t z = this->zoom;
@@ -874,7 +874,7 @@ void VisMiniMap::Draw() {
     if (mc == nullptr) {
         return;
     }
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0 || (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) != 0) {
         return;
     }
@@ -1118,7 +1118,7 @@ int32_t VisChatInputBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
                 this->cursor_visible = 0;
             }
         }
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         main_wnd->vis_map_context->full_redraw_requested = 1;
     }
     return CVisualObject::MsgProc(msg, wparam, lparam);
@@ -1189,7 +1189,7 @@ void VisChatInputBox::RecallHistoryPrev() {
 void VisChatInputBox::AppendInputChar(uint8_t ch) {
     if (this->font->GetStrWidth(this->input_line) + this->font->GetStrWidth("_") < this->rect.Width()) {
         this->input_line += (char)ch;
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         main_wnd->vis_map_context->full_redraw_requested = 1;
     } else if (this->history.GetSize() < 2) {
         int32_t pos = this->input_line.ReverseFind(' ');
@@ -1269,7 +1269,7 @@ void InsertThousandsSeparators(CString* str) {
 
 // 43b724 (client: 43db33)
 void VisChatInputBox::CompletePlayerName() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = main_wnd->vis_map_context;
     int32_t pos = this->input_line.GetLength() - 1;
     if (pos == -1) {
@@ -1346,7 +1346,7 @@ void VisChatInputBox::DrawInputLine(CString* str) {
 #endif
     if (!str->IsEmpty() && (*str)[0] == '-') {
         CString name_part = str->Mid(1);
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         VisPlayingArea* map = main_wnd->vis_map_context;
         for (int32_t i = 0; i < map->map_players.GetSize(); i++) {
             MapPlayerData* player = map->map_players[i];
@@ -1364,7 +1364,7 @@ void VisChatInputBox::DrawInputLine(CString* str) {
 
 // 43be9f (client: 43e2ae)
 void VisChatBar::RepositionAboveDialogs() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = (VisPlayingArea*)this->parent;
     CSize size = this->rect.Size();
     int32_t total_height = this->rect.Height();
@@ -1463,7 +1463,7 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
 
 // 43bd2e (client: 43e13d)
 void VisChatBar::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     main_wnd->console_active = 1;
     memset(this->buffer, 0, 0x100);
     this->text_block->ResetInputState();
@@ -1479,7 +1479,7 @@ int32_t VisChatBar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 43bd96 (client: 43e1a5)
 void VisChatBar::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     main_wnd->console_active = 0;
     this->active = 0;
     VisScreen::DoClose(code);
@@ -1520,7 +1520,7 @@ VisChatBar::~VisChatBar() {
 void VisOrderToolbar::Draw() {
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
         LockBackSurface();
@@ -1550,7 +1550,7 @@ void VisOrderToolbar::Draw() {
 // 4b107b (client: 4b59ad)
 int32_t VisOrderToolbar::OnLButtonDown(uint32_t wparam, CPoint pos) {
     CRect screen_rect;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return 1;
     }
@@ -1586,7 +1586,7 @@ int32_t VisOrderToolbar::OnLButtonDown(uint32_t wparam, CPoint pos) {
 // 4b0ed1 (client: 4b5803)
 int32_t VisOrderToolbar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
@@ -1639,7 +1639,7 @@ int32_t VisOrderToolbar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
 // 4b0d9a (client: 4b56cc)
 const char* VisOrderToolbar::GetHint() {
     if (this->enabled != 0) {
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         if ((main_wnd->dialogsMask & (DIALOG_MASK_POPUP | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP)) == 0 && main_wnd->drag_entry == nullptr) {
             CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
             CRect screen_rect;
@@ -1686,7 +1686,7 @@ int32_t VisOrderToolbar::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
 
 // 4b124c (client: 4b5b7e)
 int32_t VisOrderToolbar::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         g_Cursors[0]->Use();
         main_wnd->ResetItemCursor();
@@ -1711,7 +1711,7 @@ int32_t VisOrderToolbar::OnRButtonDblClk(uint32_t wparam, CPoint pos) {
 
 // 4b1468 (client: 4b5d9a)
 void VisOrderToolbar::UpdateCursor() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CSprite256* cur_sprite = g_mousept.GetCursorSprite();
 
     CRect screen_rect;

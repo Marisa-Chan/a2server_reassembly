@@ -3061,7 +3061,7 @@ Scenario::Scenario() {
 
 // 4a7bec (client: 4abc1c)
 Scenario::Scenario(const char* fname) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     MapAlm* alm = new MapAlm(fname);
 

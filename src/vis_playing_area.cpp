@@ -100,7 +100,7 @@ void __cdecl ReadKillStats(uint8_t* data, int32_t datasz, uint8_t** out, int32_t
 // popup/dialog-1200 overlays before showing a hat DM window
 // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays
 void VisPlayingArea::CloseHatOverlays() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
         CVisualObject* shop = wnd->vis_root->FindChild(1000);
         if (shop != nullptr) {
@@ -196,7 +196,7 @@ static CString TangarMapsPath(const CString& name) {
 // 40da14 (client: 40dac9)
 int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
     char buf[256];
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     bool loop = true;
     while (loop) {
@@ -2842,13 +2842,13 @@ void VisPlayingArea::SendShopClose() {
 
     g_NetStru1_local.QueuePacketSend(pkt);
 
-    ((MainWindow*)AfxGetMainWnd())->dialogsMask &= ~DIALOG_MASK_SHOP;
+    GetMainWindow()->dialogsMask &= ~DIALOG_MASK_SHOP;
 }
 
 
 // 40d7f3 (client: 40d87a)
 int32_t VisPlayingArea::SendEnterGameAndWait() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     if (wnd->sessionMode == SESSION_SINGLEPLAYER && (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0)) {
         g_NetStru1_local.SendLatency(g_CmdLatency, 0);
@@ -2958,7 +2958,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
 int VisPlayingArea::ConnectAndJoinSession() {
     g_GameStatusCode = SESSION_ERROR_NONE;
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     if (wnd->sessionMode == SESSION_CLIENT || wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         g_NetStru1_main.SetLinkedHLDriver(&g_NetStru1_local);
@@ -2995,7 +2995,7 @@ int VisPlayingArea::ConnectAndJoinSession() {
 
 // 41cbb8 (client: 41e43c) - 0041cbb8
 void VisPlayingArea::SendJoinMap() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     Packet2Dwords* pkt = &Packet2Dwords::Inst;
     pkt->id = JOIN_MAP;
@@ -3047,7 +3047,7 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
     this->hovered_unit = nullptr;
     this->hovered_unit_id = 0;
     this->order_mode = ORDER_MODE_NONE;
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd != nullptr && wnd->vis_invtype1 != nullptr) {
         wnd->vis_invtype1->BindUnitInventory(nullptr);
     }
@@ -3139,7 +3139,7 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
 
 // 41b4b0 (client: 41cd38)
 int32_t VisPlayingArea::IsBookOpen() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask & DIALOG_MASK_SHOP) {
         CVisualObject* shop = wnd->vis_root->FindChild(1000);
 #ifdef A2CLIENT
@@ -3282,7 +3282,7 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
 // 416cf7 (client: 41850e)
 void VisPlayingArea::UpdateSelectionState() {
 
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     this->selected_object_count = 0;
     this->selection_flags = SEL_NONE;
     this->selected_available_spell_mask = 0;
@@ -3575,7 +3575,7 @@ void VisPlayingArea::SendAutoCastSetting(int32_t unused) {
 
 // 41b6e0 (client: 41cf68)
 void VisPlayingArea::RecalcVisibleMapHeight() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
 #ifdef A2CLIENT
     int32_t btm = this->rect.bottom;
@@ -3618,7 +3618,7 @@ void VisPlayingArea::RecalcVisibleMapHeight() {
 
 // 41b636 (client: 41cebe)
 void VisPlayingArea::CloseSpellBook() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     if ((mwnd->dialogsMask & DIALOG_MASK_SHOP) == 0) {
         this->RemoveChild(mwnd->vis_spellbook);
@@ -3644,7 +3644,7 @@ void VisPlayingArea::CloseSpellBook() {
 // 41b509 (client: 41cd91)
 void VisPlayingArea::OpenSpellBook() {
 
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     if (this->IsBagOpen() == 0) {
         mwnd->vis_spellbook->SetRect(0, this->rect.bottom - 85, this->rect.right, this->rect.bottom);
@@ -3675,7 +3675,7 @@ void VisPlayingArea::OpenSpellBook() {
 
 // 41b40e (client: 41cc96)
 void VisPlayingArea::CloseBag() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     if (this->IsBookOpen()) {
         mwnd->vis_spellbook->SetRect(0, this->rect.bottom - 85, this->rect.right, this->rect.bottom);
@@ -3690,7 +3690,7 @@ void VisPlayingArea::CloseBag() {
 
 // 41b381 (client: 41cc09)
 void VisPlayingArea::OpenBag() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     if (this->IsBookOpen()) {
         mwnd->vis_spellbook->SetRect(0, this->rect.bottom - 175, this->rect.right, this->rect.bottom - 90);
@@ -3765,7 +3765,7 @@ void VisPlayingArea::OnOpenShopDialog() {
     pkt->value = this->GetMyUnit()->unit_id;
     g_NetStru1_local.QueuePacketSend(pkt);
 
-    ((MainWindow*)AfxGetMainWnd())->dialogsMask |= DIALOG_MASK_SHOP;
+    GetMainWindow()->dialogsMask |= DIALOG_MASK_SHOP;
 }
 
 // 41adbb (client: 41c647)
@@ -3912,7 +3912,7 @@ void VisPlayingArea::SelectAllOwnUnits() {
 
 // 4168bd (client: 4180d4)
 void VisPlayingArea::CancelOrderMode() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (this->order_mode != ORDER_MODE_NONE) {
         if (this->order_mode == ORDER_MODE_CAST && this->IsBookOpen()) {
             this->CloseSpellBook();
@@ -3950,7 +3950,7 @@ void VisPlayingArea::ScrollViewTo(int32_t wparam, int32_t lparam) {
     }
     this->scroll_dx = wparam - this->view_x;
     this->scroll_dy = lparam - this->view_y;
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     wnd->vis_minimap->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
 }
 
@@ -3963,7 +3963,7 @@ void VisPlayingArea::SetScenario(Scenario* scen) {
 
 // 418f93 (client: 41a74e)
 void VisPlayingArea::SetOrderMode(int32_t arg) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     uint32_t avail = this->AvailableOrderMask();
     int32_t mode = arg;
     if (arg == ORDER_MODE_SHORTCUT_CAST) {
@@ -4183,7 +4183,7 @@ void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
 // 41972f (client: 41aeda)
 void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spell) {
     POSITION it = this->objects.GetStartPosition();
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_CAST_POS;
     pkt->from_player_id = this->my_main_unit->index;
@@ -4270,7 +4270,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
 // 419ba1 (client: 41b346)
 void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
     POSITION it = this->objects.GetStartPosition();
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4856,7 +4856,7 @@ int32_t VisPlayingArea::ScreenToTileRow(int32_t x, int32_t y) {
 
 // 41864d (client: 419e12)
 uint32_t VisPlayingArea::UpdateMouseHover() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     uint32_t avail = HOVER_NONE;
     CUnit* old_unit = this->hovered_unit;
     uint16_t old_id = (uint16_t)this->hovered_unit_id;
@@ -4990,7 +4990,7 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
 
 // 40b314 (client: 40b35f)
 void VisPlayingArea::UpdateMapCursor() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return;
     }
@@ -5209,7 +5209,7 @@ void VisPlayingArea::UpdateMapCursor() {
 
 // 404e1a (client: 404eb5)
 void VisPlayingArea::DrawTerrainFull() {
-    AfxGetMainWnd();
+    GetMainWindow();
     timeGetTime();
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
@@ -5341,7 +5341,7 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
 
 // 40587b (client: 405908)
 void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
-    AfxGetMainWnd();
+    GetMainWindow();
     timeGetTime();
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
@@ -5414,7 +5414,7 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
 
 // 405d0e (client: 405d9b)
 void VisPlayingArea::RedrawLitTerrain() {
-    AfxGetMainWnd();
+    GetMainWindow();
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
@@ -5490,7 +5490,7 @@ void VisPlayingArea::RedrawLitTerrain() {
 
 // 406f7b (client: 406fea)
 void VisPlayingArea::RenderWorldFrame() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME || this->scenario == nullptr) {
         return;
     }
@@ -6598,7 +6598,7 @@ int32_t VisPlayingArea::OnRButtonDown(uint32_t wparam, CPoint pos) {
 
 // 40d4b2 (client: 40d539)
 int32_t VisPlayingArea::OnChar(uint32_t wparam) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if ((wnd->dialogsMask & DIALOG_MASK_POPUP) != 0) {
         return 0;
     }
@@ -6617,7 +6617,7 @@ void VisPlayingArea::SendRequestFileChunk(int32_t val) {
 
 // 40c510 (client: 40c597)
 int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return 0;
     }
@@ -6630,7 +6630,7 @@ int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 // 40c59c (client: 40c623)
 int32_t VisPlayingArea::OnRButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (this->rbtn_drag == 0 && wnd->dialogsMask == DIALOG_MASK_INGAME) {
         this->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
     }
@@ -6720,7 +6720,7 @@ CUnit* VisPlayingArea::FindUnitByServerId(int32_t serv_id) {
 
 // 41dfdb (client: 41f85d)
 CUnit* VisPlayingArea::PickVoiceUnit() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         return nullptr;
     }
@@ -6764,7 +6764,7 @@ CUnit* VisPlayingArea::PickVoiceUnit() {
 
 // 41d97e (client: 41f200)
 void VisPlayingArea::UpdateDayNightCycle(int32_t arg) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if ((wnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
         return;
     }
@@ -6824,7 +6824,7 @@ void VisPlayingArea::ComputeSoundVolumePan(int32_t xpos, int32_t ypos, int32_t* 
 // by the custom-hotkey map instead of the retail shortcut slots. With Shift or
 // Ctrl held the keypress binds the item/spell under the cursor instead.
 void VisPlayingArea::TangarHandleHotkey(uint32_t key) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     UserShortcut* shortcut = tangar_hotkeys::LookupHotkey((int32_t)key);
     if (shortcut == nullptr && g_kbShiftState == 0 && g_kbControlState == 0) {
@@ -6853,7 +6853,7 @@ void VisPlayingArea::TangarHandleHotkey(uint32_t key) {
 
 // 40c902 (client: 40c989)
 int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 #ifdef A2CLIENT
     // Tangar hotkey_handler (40c997): route bound keys straight into the F-key
     // logic, and re-enter the retail switch with aliased action keys.
@@ -7118,7 +7118,7 @@ int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
 
 // 40bd34 (client: 40bdc1)
 void VisPlayingArea::UpdateWorld() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     uint32_t update_selection = 0;
 
     this->anim_tick++;
@@ -7193,7 +7193,7 @@ void VisPlayingArea::UpdateWorld() {
 
 // 417b42 (client: 419313)
 void VisPlayingArea::IssueOrderAtCursor(CPoint* pt) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     CRect select_rect = g_mousept.GetSelectFrame();
     select_rect.right = pt->x;
     select_rect.bottom = pt->y;
@@ -7260,7 +7260,7 @@ void VisPlayingArea::IssueOrderAtCursor(CPoint* pt) {
 
 // 417f09 (client: 4196d2)
 void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     int32_t min_size = g_ScreenSize.right * 10 / 0x280;
     int32_t small_rect = rect->Width() < min_size && rect->Height() < min_size;
     int32_t selected = g_kbShiftState == 0;
@@ -7387,7 +7387,7 @@ void VisPlayingArea::RebuildLandscapeOccupancy() {
 
 // 40c232 (client: 40c2b9)
 int32_t VisPlayingArea::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
     if (result != 0) {
         return result;
@@ -7458,7 +7458,7 @@ int32_t VisPlayingArea::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
 
 // 40c633 (client: 40c6ba)
 int32_t VisPlayingArea::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return 0;
     }
@@ -7517,7 +7517,7 @@ void VisPlayingArea::ApplyLandscapeFlags(CWordArray* data) {
 
 // 41c4a1 (client: 41dd29)
 void VisPlayingArea::LoadScenario(const char* name) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     delete this->scenario;
     CString str(name);
     if (wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -8000,7 +8000,7 @@ void LoadVfxData() {
 
 // 41b8d0 (client: 41d158)
 void VisPlayingArea::UpdateAmbientSounds() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     bool local_d8;
     if (this->view_x == this->ambient_view_x && view_y == this->ambient_view_y) {
@@ -8326,7 +8326,7 @@ void VisPlayingArea::ApplyDynamicLight(int32_t tx, int32_t ty, int32_t radius, i
 
 // 41a001 (client: 41b7a0)
 void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     if (wnd->vis_spellbook->IsSpellAvailable(idx - 1) != 0 && wnd->vis_spellbook->spell == -1) {
         POSITION it = this->objects.GetStartPosition();
@@ -8395,7 +8395,7 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
 
 // 41ae1c (client: 41c6a8)
 void VisPlayingArea::LeaveInn(int32_t serv_id) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         CWordArray ids;
         for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {

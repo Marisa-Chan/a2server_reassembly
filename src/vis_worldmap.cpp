@@ -182,7 +182,7 @@ void VisGlobalMap::Draw() {
     CVisualObject::Draw();
     if (travel_arrived != 0) {
         this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-        AfxGetMainWnd()->PostMessage(MAIN_MSG_ENTER_SCENARIO_LOCATION, 0, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_ENTER_SCENARIO_LOCATION, 0, 0);
         CList<ScenarioLocation*>* locs = ScenarioGetAvailableLocations();
         if (this->umoirMapMode == 0) {
             for (POSITION pos = locs->GetHeadPosition(); pos != nullptr;) {
@@ -360,7 +360,7 @@ int32_t GlobalMapGraph::FloodFill(int32_t x, int32_t y, uint16_t mark, CArray<CP
 
 // 473508 (client: 477258)
 void GlobalMapGraph::LoadPathmap() {
-    MainWindow* mainWnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mainWnd = GetMainWindow();
     this->FreePathmap();
     if (mainWnd->vis_globalmap->umoirMapMode != 0) {
         this->pathmap = new CBmp256("graphics\\Global.Map\\UmoirPath.bmp");

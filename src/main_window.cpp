@@ -329,7 +329,7 @@ void ServerControlDialog::OnDestroy() {
 
 // 49544c (client: 499d05) - ON_COMMAND 0x3f5
 void ServerControlDialog::OnSpeedDown() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->SetSpeed(main_wnd->game_speed - 1)) {
         g_ServerConfig.game_speed = main_wnd->game_speed;
         g_NetStru1_main.SendGameInfo(g_ServerConfig.game_speed, nullptr);
@@ -338,7 +338,7 @@ void ServerControlDialog::OnSpeedDown() {
 
 // 49549b (client: 499d2f) - ON_COMMAND 0x3f6
 void ServerControlDialog::OnSpeedUp() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->SetSpeed(main_wnd->game_speed + 1)) {
         g_ServerConfig.game_speed = main_wnd->game_speed;
         g_NetStru1_main.SendGameInfo(g_ServerConfig.game_speed, nullptr);
@@ -347,7 +347,7 @@ void ServerControlDialog::OnSpeedUp() {
 
 // 4956d5 (client: 499ec7) - ON_WM_CLOSE
 void ServerControlDialog::OnClose() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     main_wnd->server_ctrl_shown = 0;
     this->UpdateData(1);
 
@@ -370,7 +370,7 @@ void ServerControlDialog::OnDisconnectHat() {
 
 // 4957ad (client: none) - ON_COMMAND 0x3f7
 void ServerControlDialog::OnShutdownNow() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     g_Server->KickAllPlayers();
     main_wnd->shutdown_pending = 1;
     this->UpdateControlStates();
@@ -396,7 +396,7 @@ void ServerControlDialog::OnCancelShutdownTimer() {
 
 // 49585b (client: none) - update control states.
 void ServerControlDialog::UpdateControlStates() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (g_Server == nullptr) {
         this->shutdown_now_btn.EnableWindow(0);
@@ -443,7 +443,7 @@ void ServerControlDialog::OnKickPlayer() {
         return;
     }
 
-    MainWindow* main_window = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_window = GetMainWindow();
     CString unused;
 
     int target_index = main_window->players_list_box.GetCurSel();
@@ -1938,7 +1938,7 @@ void MainWindow::LoadData() {
     g_Cursors[CURSOR_DEFAULT]->Use();
     g_mousept.ShowMouse();
 
-    if (InitSound(AfxGetMainWnd()->m_hWnd, 16) != 0) {
+    if (InitSound(GetMainWindow()->m_hWnd, 16) != 0) {
         g_SoundSettings.music_allowed = 0;
     }
 
@@ -2167,7 +2167,7 @@ int32_t SaveSettings() {
     g_SoundSettings.Save(regkey);
     g_settings.Save(regkey);
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     RegSetValueExA(regkey, "lastprotocol", 0, REG_DWORD, (const BYTE*)&wnd->last_protocol, 4); //inline 43d0cd
     wnd->phone_book.Save(regkey);
@@ -5562,7 +5562,7 @@ void MainWindow::InitNewCampaignSession() {
             }
         }
     } else {
-        AfxMessageBox("Suxx");
+        ShowMessageBox("Suxx");
         abort();
     }
 }
@@ -6074,7 +6074,7 @@ void MainWindow::StartHatDedicatedServer() {
     this->StartServerSession(0);
 #else
     if (this->StartServerSession(0) != 0) {
-        AfxMessageBox("Missing or invalid world.res", 0, 0);
+        ShowMessageBox("Missing or invalid world.res", 0, 0);
         Config::ExitingCleanly = true;
         exit(1);
     }
@@ -6740,7 +6740,7 @@ CGameSession::~CGameSession() {
 int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
     g_GameStatusCode = SESSION_ERROR_NONE;
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 #ifndef A2CLIENT
     if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE) {
 #else
@@ -6790,7 +6790,7 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
 
 // 493d8d (client: 498857)
 void CGameSession::ResetCharacter() {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     if (wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         return;
@@ -6868,7 +6868,7 @@ void CGameSession::ResetUnitClass() {
 
 // 4941c0 (client: 498ca1)
 void CGameSession::RecreateCUnit() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     CUnit* cu = mwnd->vis_map_context->GetMyUnit();
     if (cu) {
         Human* hm = nullptr;
@@ -6927,7 +6927,7 @@ void CGameSession::RecreateCUnit() {
 void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
     this->selectedCharacterRosterFileIndex = idx;
 
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     CUnit* unit = mwnd->vis_map_context->GetMyUnit();
 
     if (unit == nullptr) {
@@ -7137,7 +7137,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
 
 // 493ab6 (client: 498483)
 void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     this->hat_id = mwnd->net_session.hat_id;
 
@@ -7186,7 +7186,7 @@ void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
 // 49381c (client: 498167)
 // Server version is bugged, we take the client version.
 void CGameSession::SetNameAndColor(char* name) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     CUnit* unit = mwnd->vis_map_context->GetMyUnit();
 
     CString str(name);
@@ -7228,7 +7228,7 @@ void CGameSession::SetNameAndColor(char* name) {
 
 // 4946e0 (client: 4991ec)
 void CGameSession::AutosaveCharacter() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
         return;
     }
@@ -7279,7 +7279,7 @@ void CGameSession::AutosaveCharacter() {
 
 // 4948b2 (client: 4993e7)
 void CGameSession::SaveShortcuts() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
         return;
     }
@@ -7299,7 +7299,7 @@ void CGameSession::SaveShortcuts() {
 // 493cd8 (client: 4986a3)
 void CGameSession::DeleteSelectedCharacter() {
 #ifdef A2CLIENT
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.ishat && mwnd->net_session.internet_game) {
         HatCharId hid = characterRosterHatId[selectedCharacterRosterFileIndex];
         g_NetStru1_local.SendHatCharRequest(hid);
@@ -7325,7 +7325,7 @@ void CGameSession::DeleteSelectedCharacter() {
 
 // 494982 (client: 4994b7)
 void CGameSession::SaveKillStats() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
         return;
     }
@@ -7341,7 +7341,7 @@ void CGameSession::SaveKillStats() {
 
 // 494148 (client: 498c2a)
 void CGameSession::SetCharacterStats(int32_t body, int32_t reaction, int32_t mind, int32_t spirit, int32_t main_sphere) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     CUnit* unit = mwnd->vis_map_context->GetMyUnit();
 
     this->body = body;
@@ -7367,7 +7367,7 @@ CString CGameSession::GetSelectedRosterPath() {
 void CGameSession::AutosaveTick() {
     DWORD tick = GetTickCount();
 #ifdef A2CLIENT
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch == 0)
 #endif
     {

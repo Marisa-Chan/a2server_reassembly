@@ -216,7 +216,7 @@ void VisNetMapSelection::AddNetMapInfo(NetMapInfo* info) {
 
 // 44c788 (client: 44faad)
 void VisNetMapSelection::OnCreate() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->mode = (main_wnd->sessionMode != SESSION_SINGLEPLAYER);
 
     this->AddChild(new VisLabel(0x19, 0x28, 0x16, this->rect.Width() - 0x28, 0x38,
@@ -291,7 +291,7 @@ void VisNetMapSelection::OnCreate() {
 
 // 44d275 (client: 45059d)
 int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     switch (msg) {
     case VIS_MSG_LIST_ACTIVATE:
         if (wparam != 1) {
@@ -481,7 +481,7 @@ void VisNetMapList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
         level = 3;
     }
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->m_GameSession.GetSkillTier1() > level + 1
         || main_wnd->m_GameSession.GetSkillTier2() < level + 1) {
         clr = g_colors_human_pals[15];
@@ -615,7 +615,7 @@ int32_t VisNetChatTextBox::OnKeyDown(uint32_t wparam) {
         this->ReadData(g_EmptyStrNetChatText);
         this->Redraw();
 
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         main_wnd->vis_map_context->SendChatPacket(buf, CHAT_TYPE_GLOBAL, 0);
         return 1;
     }
@@ -799,7 +799,7 @@ void VisNetDlg::RefreshSessions() {
 
 // 447214 (client: 4498e3)
 int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     switch (msg) {
     case VIS_MSG_LIST_ACTIVATE:
@@ -895,7 +895,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
                 }
                 this->DoClose(VIS_MSG_NET_JOIN);
                 main_wnd->PostMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
-                AfxGetMainWnd()->PostMessage(0x44F, 0, 0);
+                GetMainWindow()->PostMessage(0x44F, 0, 0);
             }
         } else {
             this->FillServerList();
@@ -978,7 +978,7 @@ void VisFameDocument::OnCreate() {
 
 // 44dbe0 (client: 450f0b)
 void VisServerScreen::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CString str;
     LockBackSurface();
     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
@@ -1205,7 +1205,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         return 1;
     case VIS_MSG_CLOSE_SCREEN: {
         int32_t res = this->VisScreen::MsgProc(msg, wparam, lparam);
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         main_wnd->PostMessage(MAIN_MSG_SHOW_CONNECT_DLG, 0, 0);
         return res;
     }
@@ -1253,7 +1253,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         int32_t sel = list->GetSelectedIndex();
         CLlAddress* addr = this->enum_addresses + sel;
         if (g_CLlDriver.PrepareForConnect(this->phones->dial, addr)) {
-            MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+            MainWindow* main_wnd = GetMainWindow();
             main_wnd->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
             this->VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
@@ -1261,7 +1261,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
     }
     case VIS_MSG_PHONE_DIAL: {
         this->VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         VisListBox* list = (VisListBox*)this->FindChild(7);
         int32_t sel = list->GetSelectedIndex();
         CLlAddress* addr = this->enum_addresses + sel;
@@ -1616,7 +1616,7 @@ int32_t VisNetSerialSettings::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lp
     switch (msg) {
     case VIS_MSG_CLOSE_SCREEN: {
         int32_t result = VisScreen::MsgProc(msg, wparam, lparam);
-        AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_CONNECT_DLG, 0, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_CONNECT_DLG, 0, 0);
         return result;
     }
     case VIS_MSG_SERIAL_CONNECT: {
@@ -1625,13 +1625,13 @@ int32_t VisNetSerialSettings::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lp
         CLlAddress addr;
         addr.com = *this->pcom;
         if (g_CLlDriver.PrepareForConnect("", &addr) != 0) {
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
         return 1;
     }
     case VIS_MSG_SERIAL_HOST: {
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
 
         this->SaveComSettings();
 
@@ -1671,7 +1671,7 @@ VisNetTcpIp::~VisNetTcpIp() = default;
 
 // 449f67 (client: 44c639)
 void VisNetTcpIp::OnResult(int32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (code == VIS_MSG_HIDE_SCREEN) {
         char buffer[256];
         this->FindChild(2)->WriteData(buffer);
@@ -1705,7 +1705,7 @@ CVisualObject* VisConnectionDlg::CreateContent(const void* data, const RECT& r) 
 
     CStringArray* names = new CStringArray();
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     int32_t no_serial = (main_wnd->sessionMode == SESSION_SERVER) ? 1 : 0;
 
     int32_t count = 0;
@@ -1740,7 +1740,7 @@ CVisualObject* VisConnectionDlg::CreateContent(const void* data, const RECT& r) 
 
 // 445ebd (client: 44858e)
 void VisConnectionDlg::OnResult(int32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (code == VIS_MSG_HIDE_SCREEN) {
         VisListBox* list = (VisListBox*)this->FindChild(2);
         *this->pSelected = list->GetSelectedIndex();

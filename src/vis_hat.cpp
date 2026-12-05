@@ -265,7 +265,7 @@ int32_t VisHatBrowserList::IsItemEnabled(int32_t idx) {
 
     int32_t players = atoi(item.Mid(pos, 2));
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 #ifdef A2CLIENT
     // GUI_gmEnter hook (44DB8D): a full GM (session key part 2 carries the
     // GMF flags) may enter any server
@@ -369,7 +369,7 @@ void VisHatBrowserList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
 
 // 44bc6c (client: 44e774)
 void VisHatBrowserDlg::OnCreate() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
 #ifdef A2CLIENT
     // long_servers.txt (44e7e7, 44e87f): shift header labels up (0x16 -> 0x10, 0x2c -> 0x20)
@@ -480,7 +480,7 @@ void VisHatBrowserDlg::OnCreate() {
 
 // 44c1a9 (client: 44f11d)
 int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     switch (msg) {
     case VIS_MSG_LIST_ACTIVATE:
@@ -703,7 +703,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 VisHatBrowserDlg::VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
     : VisWindow(_id, l, t, r, b, nullptr) {
 
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.ishat) {
         this->browser = new HatBrowserProgress();
         this->exit_event = CreateEventA(nullptr, TRUE, FALSE, nullptr);
@@ -726,13 +726,13 @@ HatPlayerListWindow::HatPlayerListWindow(int32_t _id, int32_t l, int32_t t, int3
 HatPlayerListWindow::~HatPlayerListWindow() {
     // retail writes MainWindow+0x634 - the client layout's shutdown_pending
     // slot, repurposed as the hat player-list visibility flag
-    ((MainWindow*)AfxGetMainWnd())->shutdown_pending = 0;
+    GetMainWindow()->shutdown_pending = 0;
 }
 
 // server: none (client: 452a02)
 int32_t HatPlayerListWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     if (msg == VIS_MSG_HIDE_SCREEN && this->mode != 0) {
-        MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* wnd = GetMainWindow();
         wnd->vis_map_context->msglog.AddWithCheck(txt_patch.GetLine(0x45), clr_log_sblack, 10000);
     }
     return VisMessageBox::MsgProc(msg, wparam, lparam);
@@ -740,7 +740,7 @@ int32_t HatPlayerListWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpa
 
 // server: none (client: 452897)
 CVisualObject* HatPlayerListWindow::CreateContent(const void* payload, const RECT& r) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     // hat player-list visibility flag (client MainWindow+0x634, see dtor above)
     wnd->shutdown_pending = 1;
 
@@ -776,7 +776,7 @@ void HatPlayerScoreList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
         return;
     }
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     bool is_me = (this->entries[idx] == wnd->vis_map_context->my_main_unit->name);
     uint16_t* color = is_me ? (uint16_t*)clrsh_ShockingBlack : g_colors_human_pals[15];
 
@@ -852,7 +852,7 @@ uint32_t VisHatBrowserDlg::ThreadProc(void* pv) {
 
 // 44a140 (client: 44c815)
 void VisHatServerListDlg::OnResult(int32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (code == VIS_MSG_HIDE_SCREEN) {
         this->FindChild(4)->WriteData(&this->hat_settings->ishat);
         char buffer[256];
@@ -1076,7 +1076,7 @@ void VisHatSession::Draw() {
     CStringArray names;
     int num = 0;
 
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.deathmatch == 3) {
         CString st = mwnd->vis_map_context->my_main_unit->name;
         for (int i = 0; i < mwnd->vis_map_context->hat_name_list.GetSize(); i++) {

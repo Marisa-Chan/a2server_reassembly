@@ -956,7 +956,7 @@ int32_t VisButton::OnLButtonUp(uint32_t wparam, CPoint pos) {
     this->SetDowned(false);
 
     if (t.PtInRect(pos)) {
-        AfxGetMainWnd()->PostMessage(this->msgid, 0, 0);
+        GetMainWindow()->PostMessage(this->msgid, 0, 0);
     }
     return 1;
 }
@@ -971,7 +971,7 @@ int32_t VisButton::OnKeyDown(uint32_t wparam) {
         return 0;
     }
 
-    AfxGetMainWnd()->PostMessage(this->msgid, 0, 0);
+    GetMainWindow()->PostMessage(this->msgid, 0, 0);
     return 1;
 }
 
@@ -985,7 +985,7 @@ int32_t VisButton::OnChar(uint32_t wparam) {
         return 0;
     }
 
-    AfxGetMainWnd()->PostMessage(this->msgid, 0, 0);
+    GetMainWindow()->PostMessage(this->msgid, 0, 0);
     return 1;
 }
 
@@ -1448,7 +1448,7 @@ VisScrollBar::VisScrollBar(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
     this->mousedown_on_hbox = 0;
     this->caption_obj = nullptr;
 
-    AfxGetMainWnd()->PostMessage(0x46f, 0, 0);
+    GetMainWindow()->PostMessage(0x46f, 0, 0);
 }
 
 
@@ -3328,7 +3328,7 @@ int32_t VisScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     if (msg == VIS_MSG_HIDE_SCREEN || msg == VIS_MSG_CLOSE_SCREEN) {
         if (this->is_active) {
             this->DoClose(msg);
-            AfxGetMainWnd()->PostMessageA(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
+            GetMainWindow()->PostMessageA(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
         }
         return 1;
     } else {
@@ -3483,7 +3483,7 @@ int32_t VisRoleKeyScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
     }
 
     if (this->tips_id != 0) {
-        AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_TIPS, this->tips_id, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_TIPS, this->tips_id, 0);
     }
     return this->VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
 }
@@ -3517,7 +3517,7 @@ void VisRoleKeyScreen::DoClose(uint32_t code) {
 
 // 4e0169 (client: 4e4aea) - advance to next talk line
 bool VisRoleKeyScreen::AdvanceSpeechLine() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     this->line_no = this->line_no + 1;
 
@@ -3628,7 +3628,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
 
 // 4e0b43 (client: 4e54c4)
 bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, CString* out_text, char** out_name, char** out_name_end, int32_t* out_music) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     char* p = this->text_buf;
 
     while (true) {
@@ -4114,7 +4114,7 @@ int32_t VisMenuWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
 
         int32_t res = VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-        AfxGetMainWnd()->PostMessage(wparam, 0, 0);
+        GetMainWindow()->PostMessage(wparam, 0, 0);
         return res;
     }
 
@@ -4156,7 +4156,7 @@ int32_t MenuButton::OnLButtonUp(uint32_t wparam, CPoint pos) {
     this->SetDowned(false);
 
     if (r.PtInRect(pos) != 0) {
-        AfxGetMainWnd()->PostMessage(0x47b, this->msgid, 0);
+        GetMainWindow()->PostMessage(0x47b, this->msgid, 0);
     }
 
     return 1;
@@ -4174,7 +4174,7 @@ int32_t MenuButton::OnChar(uint32_t wparam) {
         return 0;
     }
 
-    AfxGetMainWnd()->PostMessage(0x47b, this->msgid, 0);
+    GetMainWindow()->PostMessage(0x47b, this->msgid, 0);
     return 1;
 }
 

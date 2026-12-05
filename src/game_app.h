@@ -14,6 +14,7 @@
 #include "shop_assortment.h"
 
 class Item;
+class MainWindow;
 class PlayersList;
 struct Server;
 
@@ -98,6 +99,9 @@ public:
     virtual int DoMessageBox(LPCTSTR lpszPrompt, UINT nType, UINT nIDPrompt) override;
 #endif
 };
+
+MainWindow* GetMainWindow();
+int ShowMessageBox(const char* text, uint32_t type = MB_OK, uint32_t help_id = 0);
 
 void ReadFileToString(const char* fname, CString* str); // 4758cd (client: 47961d)
 

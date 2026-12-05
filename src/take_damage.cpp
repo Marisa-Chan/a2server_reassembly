@@ -47,7 +47,7 @@ TakeDamage::TakeDamage(int32_t _dmg, uint16_t* clr, int32_t unk, int32_t _dx, in
 
     this->timestamp = timeGetTime();
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     this->burst_id = wnd->serverLoopCounter;
 }
 

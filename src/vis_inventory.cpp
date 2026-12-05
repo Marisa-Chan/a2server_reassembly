@@ -220,7 +220,7 @@ VisInvBase::~VisInvBase() {
 
 // 4a5c39 (client: 4a9c68)
 int32_t VisInvBase::PlaceDraggedItem(int32_t idx) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         return -1;
     }
@@ -261,7 +261,7 @@ int32_t VisInvBase::PlaceDraggedItem(int32_t idx) {
 
 // 4a5aae (client: 4a9add)
 TokenEntry* VisInvBase::PickupSlotItem(int32_t idx, int32_t num) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr || this->grid_source->GetSize() <= idx) {
         return nullptr;
     }
@@ -291,7 +291,7 @@ TokenEntry* VisInvBase::PickupSlotItem(int32_t idx, int32_t num) {
 
 // 4a5e12 (client: 4a9e41)
 void VisInvBase::TickCellAnims() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (this->grid_source == nullptr) {
         return;
     }
@@ -471,7 +471,7 @@ int32_t VisInvBase::HasAnimatingCells() {
 
 // 4a6449 (client: 4aa478)
 void VisBagInventory::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->RefreshCellSprites();
 
     CRect screen_rect = this->ClientRectToScreen(this->rect);
@@ -620,7 +620,7 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, CPoint pos) {
         return 0;
     }
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return 0;
     }
@@ -708,7 +708,7 @@ int32_t VisBagInventory::OnKeyDown(uint32_t wparam) {
 
 // 4a7441 (client: 4ab46f)
 int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (msg == VIS_MSG_SHORTCUT_KEY) {
         if (lparam != 0) {
@@ -771,7 +771,7 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
 
 // 4a765d (client: 4ab68b)
 const char* VisBagInventory::GetHint() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
@@ -863,7 +863,7 @@ int32_t VisBagInventory::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 // 4a70ec (client: 4ab11a)
 int32_t VisBagInventory::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (this->grid_source != nullptr) {
         int32_t idx = this->GetSlotAt(pos);
         if (main_wnd->drag_entry != nullptr) {
@@ -944,7 +944,7 @@ int32_t VisBagInventory::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
         return 1;
     }
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (this->grid_source->GetAt(idx)->IsEmpty() != 0) {
         if (main_wnd->vis_map_context->my_main_unit->gold > 0) {
             main_wnd->dialogsMask |= DIALOG_MASK_POPUP;
@@ -1089,7 +1089,7 @@ void VisInvExtBase::Draw() {
 int32_t VisInvExtBase::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
     VisShop* shop = this->shop;
     int32_t idx = this->GetSlotAtPoint(pos);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (idx >= 0 && this->grid_source->GetSize() > idx) {
         TokenEntry* entry = this->grid_source->GetAt(idx);
         if (entry->IsQuestTreasure() == 0) {
@@ -1140,7 +1140,7 @@ int32_t VisInvExtBase::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
 // 4b5d5c (client: 4ba72b)
 int32_t VisInvExtBase::OnLButtonUp(uint32_t wparam, CPoint pos) {
     VisShop* shop = this->shop;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         return 1;
     }
@@ -1182,7 +1182,7 @@ int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, CPoint pos) {
         shop->buttons->ResetSelected();
     }
     if (wparam & 1) {
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         if (main_wnd->drag_src_slot >= 0 && main_wnd->drag_src_slot < this->grid_source->GetSize() && main_wnd->drag_entry == nullptr) {
             int32_t stack_count = this->grid_source->GetAt(main_wnd->drag_src_slot)->count;
             int32_t count;
@@ -1288,7 +1288,7 @@ void VisInvExtBase::LoadGridSfx() {
 
 // 4b5d19 (client: 4ba6e8)
 int32_t VisInvExtBase::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         main_wnd->drag_src_slot = this->GetSlotAtPoint(pos);
     }
@@ -1413,7 +1413,7 @@ VisInvExtBase::~VisInvExtBase() {
 
 // 4b5a6c (client: 4ba43b)
 int32_t VisInvExtBase::StartItemDrag(int32_t idx) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     TokenEntry* entry = main_wnd->drag_entry;
     int32_t region = this->GetTransferTab();
     CString name = entry->GetSpriteName();
@@ -1429,7 +1429,7 @@ int32_t VisInvExtBase::StartItemDrag(int32_t idx) {
 // 4b5b81 (client: 4ba550)
 int32_t VisInvExtBase::EndItemDrag() {
     ApplyCursor(g_Cursors[0]);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     main_wnd->ResetItemCursor();
     this->shop->placement_lock = 0;
     return 1;
@@ -1537,7 +1537,7 @@ const char* VisShopShelfGrid::GetHint() {
     if (shop->dialog_active == 0) {
         return nullptr;
     }
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
@@ -1659,7 +1659,7 @@ int32_t VisShopShelfGrid::OnKeyDown(uint32_t wparam) {
 
 // 4b7690 (client: 4bc05a)
 int32_t VisShopShelfGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         switch (main_wnd->drag_entry->slot_code) {
         case 5:
@@ -1832,7 +1832,7 @@ void VisShopShelfGrid::FreeBitmaps() {
 
 // 4b7d1c (client: 4bc6e6)
 int32_t VisShopShelfGrid::PlaceDraggedItem(int32_t idx) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         return -1;
     }
@@ -1939,7 +1939,7 @@ const char* VisShopBagGrid::GetHint() {
     if (shop->dialog_active == 0) {
         return nullptr;
     }
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
@@ -1983,7 +1983,7 @@ int32_t VisShopBagGrid::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 // 4b88ec (client: 4bd2b6)
 int32_t VisShopBagGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         switch (main_wnd->drag_entry->slot_code) {
         case 1:
@@ -2086,7 +2086,7 @@ const char* VisShopBuyGrid::GetHint() {
     if (shop->dialog_active == 0) {
         return nullptr;
     }
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
@@ -2109,7 +2109,7 @@ void VisShopBuyGrid::FreeBitmaps() {
 
 // 4b9b2f (client: 4be4f9)
 int32_t VisShopBuyGrid::DropDraggedItem(int32_t idx) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         return -1;
     }
@@ -2195,7 +2195,7 @@ int32_t VisShopBuyGrid::GetTransferTab() {
 
 // 4b9790 (client: 4be15a)
 int32_t VisShopBuyGrid::PlaceDraggedItem(int32_t idx) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (GetRandS16(100) < 0x1E && main_wnd->sessionMode == SESSION_LOCAL_BATTLE && main_wnd->drag_entry != nullptr) {
         TokenEntry* entry = main_wnd->drag_entry;
         if (entry->slot_code > 4 && entry->slot_code < 9) {
@@ -2257,7 +2257,7 @@ int32_t VisShopBuyGrid::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 // 4b93cf (client: 4bdd99)
 int32_t VisShopBuyGrid::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         return 1;
     }
@@ -2271,7 +2271,7 @@ int32_t VisShopBuyGrid::OnLButtonUp(uint32_t wparam, CPoint pos) {
 // 4b92f9 (client: 4bdcc3)
 int32_t VisShopBuyGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
     if (wparam & 1) {
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         if (main_wnd->drag_entry != nullptr) {
             if (this->IsBuyGridFull(main_wnd->drag_entry) == 0) {
                 if (main_wnd->drag_entry->GetAttribute(1) > 0) {
@@ -2446,21 +2446,21 @@ int32_t VisSpellBook::HasSelectedSpell() {
 
 // 4ca89b (client: 4cf229)
 int32_t VisSpellBook::IsSpellAvailable(int32_t id) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     return (main_wnd->vis_map_context->selected_available_spell_mask & (1 << (id & 0x1F))) != 0;
 }
 
 
 // 4ca8e0 (client: 4cf26e)
 int32_t VisSpellBook::IsSpellEffectActive(int32_t id) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     return (main_wnd->vis_map_context->active_spell_effect_mask & (1 << (id & 0x1F))) != 0;
 }
 
 
 // 4ca925 (client: 4cf2b3)
 void VisSpellBook::SelectScrollEntry(int32_t idx) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
     this->spell = idx;
     TokenEntry* entry = mc->primary_selected_object->tokenEntries[this->spell];
@@ -2479,7 +2479,7 @@ int32_t VisSpellBook::NeedsUnitTarget() {
 
 // 4caa69 (client: 4cf3f7)
 void VisSpellBook::ClearSpellSelection() {
-    (void)AfxGetMainWnd();
+    (void)GetMainWindow();
     if (this->selected >= 0) {
         this->selected = -1;
         this->spell = -1;
@@ -2491,7 +2491,7 @@ void VisSpellBook::ClearSpellSelection() {
 int32_t VisSpellBook::HitTestSpellCell(CPoint* pos) {
     CRect rc;
     this->ClientRectToScreen(&rc, this->rect);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     *pos += CPoint(-5 - rc.left, -5 - rc.top);
     int32_t left = vis_scr_rect.left;
     if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
@@ -2543,7 +2543,7 @@ int32_t VisSpellBook::OnRButtonDblClk(uint32_t wparam, CPoint pos) {
 // 4cad6a (client: 4cf6f0)
 int32_t VisSpellBook::OnLButtonDown(uint32_t wparam, CPoint pos) {
     (void)wparam;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
     int32_t idx = this->HitTestSpellCell(&pos);
     if (idx >= 0
@@ -2579,7 +2579,7 @@ int32_t VisSpellBook::OnWmUser(uint32_t wparam, CPoint pos) {
 int32_t VisSpellBook::OnLButtonUp(uint32_t wparam, CPoint pos) {
     (void)wparam;
     (void)pos;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         g_Cursors[0]->Use();
         if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) == 0) {
@@ -2605,7 +2605,7 @@ int32_t VisSpellBook::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 // 4cadee (client: 4cf774)
 int32_t VisSpellBook::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
     int32_t idx = this->HitTestSpellCell(&pos);
     if (idx < 0
@@ -2623,7 +2623,7 @@ int32_t VisSpellBook::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
 // 4cac9b (client: 4cf621)
 int32_t VisSpellBook::OnKeyDown(uint32_t wparam) {
     if (g_kbControlState != 0 && (wparam == 'a' || wparam == 'A')) {
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         VisPlayingArea* mc = main_wnd->vis_map_context;
         uint32_t spell_id = 0;
         if (this->pressed == -1) {
@@ -2651,7 +2651,7 @@ int32_t VisSpellBook::OnKeyDown(uint32_t wparam) {
 
 // 4caad7 (client: 4cf465)
 int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (msg == VIS_MSG_SHORTCUT_RELEASE) {
         this->pressed = -1;
     } else if (msg == VIS_MSG_SHORTCUT_KEY) {
@@ -2717,7 +2717,7 @@ void VisSpellBook::Draw() {
     CRect rc;
     this->ClientRectToScreen(&rc, this->rect);
     LockBackSurface();
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
     int32_t left = vis_scr_rect.left;
     if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
@@ -2818,7 +2818,7 @@ void VisSpellBook::Draw() {
 
 // 4c9a6f (client: 4ce3ff)
 const char* VisSpellBook::GetHint() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
     CPoint mpt(g_mousept.GetX(), g_mousept.GetY());
     int32_t idx = this->HitTestSpellCell(&mpt);

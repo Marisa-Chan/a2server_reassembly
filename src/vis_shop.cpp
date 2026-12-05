@@ -153,7 +153,7 @@ void VisShop::CloseShopDialog() {
 
 // 4ba832 (client: 4bf202)
 int32_t VisShop::OnKeyDown(uint32_t wparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (wparam == VK_RETURN) {
         return 1;
     }
@@ -170,7 +170,7 @@ int32_t VisShop::OnKeyDown(uint32_t wparam) {
 
 // 4bb045 (client: 4bfa12)
 int32_t VisShop::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr && this->spell_panel != nullptr) {
         if (this->spell_panel->GetRect().PtInRect(pos)) {
             this->CancelItemDrag();
@@ -272,7 +272,7 @@ void VisShop::UpdateShopSfx() {
 
 // 4bc0e7 (client: 4c0ab4)
 void VisShop::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     this->Redraw();
     this->dialog_active = 0;
@@ -333,7 +333,7 @@ int32_t VisShop::OnMouseMove(uint32_t wparam, CPoint pos) {
         return 0;
     }
 #endif
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     pos -= CPoint(this->rect.left, this->rect.top);
 
@@ -417,7 +417,7 @@ void VisShop::OnCreate() {
 
 // 4ba892 (client: 4bf262)
 int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     switch (msg) {
     case VIS_MSG_FRAME_TICK:
@@ -574,7 +574,7 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4bc32b (client: 4c0cf8)
 void VisShop::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     g_mousept.DisableHint();
     this->buttons->ResetSelected();
@@ -675,7 +675,7 @@ void VisShop::ShowBuyPanel() {
 
 // 4bcd4b (client: 4c171c)
 void VisShop::ShowSpellPanel() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->spell_panel = main_wnd->vis_spellbook;
     this->RemoveChild(this->to_buy);
 }
@@ -814,7 +814,7 @@ void VisShop::SelectPrevPartyUnit() {
 
 // 4bc97b (client: 4c1348)
 void VisShop::CancelItemDrag() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     ApplyCursor(g_Cursors[0]);
     switch (main_wnd->drag_src_tab) {
     case 1:
@@ -853,7 +853,7 @@ void VisShop::CancelItemDrag() {
 
 // 4bbbd6 (client: 4c05a3)
 void VisShop::SetAssortmentCategory(int32_t category, CArray<TokenEntry*>* arr) {
-    AfxGetMainWnd();
+    GetMainWindow();
     for (int32_t i = 0; i < arr->GetSize(); i++) {
         (*arr)[i]->slot_code = category + 5;
         (*arr)[i]->gap_0x14 = category;
@@ -1080,7 +1080,7 @@ void VisShopCompass::Draw() {
 
 // 4bf748 (client: 4c410b)
 int32_t VisShopCompass::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CPoint topleft = this->shop->rect.TopLeft();
     if (this->state & 0x80) {
         CRect yes_rect = this->confirm_yes_rect + this->confirm_rect.TopLeft() + topleft;
@@ -1306,7 +1306,7 @@ VisShopCompass::~VisShopCompass() {
 
 // 4bfa01 (client: 4c43bc)
 int32_t VisShopCompass::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         this->shop->placement_lock = 0;
         ApplyCursor(g_Cursors[0]);
@@ -1763,7 +1763,7 @@ int32_t VisShopCompassKaarg::SelectCategory(int32_t arg) {
 
 // 4c359d (client: 4c7f56)
 int32_t VisShopCompassDruid::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CPoint topleft = this->shop->rect.TopLeft();
     for (int32_t i = 0; i < 4; i++) {
         CRect hit_rect = this->outer_rects[i] + topleft;
@@ -1873,7 +1873,7 @@ VisShopCompassDruid::~VisShopCompassDruid() {
 
 // 4c2842 (client: 4c71fb)
 int32_t VisShopCompassDruid::IsDruidShopAvailable() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         if (ScenarioGetVar(0x302) != 0) {
             return 1;
@@ -1886,7 +1886,7 @@ int32_t VisShopCompassDruid::IsDruidShopAvailable() {
 
 // 4c671f (client: 4cb0bc)
 int32_t VisShopCompassKaarg::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CPoint topleft = this->shop->rect.TopLeft();
     for (int32_t i = 0; i < 4; i++) {
         CRect hit_rect = this->outer_rects[i] + topleft;
@@ -2041,7 +2041,7 @@ int32_t VisShopButtons::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 // 4c11c2 (client: 4c5b7b)
 int32_t VisShopButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         this->shop->CancelItemDrag();
         this->pressed_btn = -1;
@@ -2408,7 +2408,7 @@ void VisShopDruid::UpdateShopSfx() {
 
 // 4c1e5c (client: 4c6815)
 void VisShopDruid::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     g_mousept.DisableHint();
     this->buttons->ResetSelected();
@@ -2697,7 +2697,7 @@ void VisShopKaarg::OnCreate() {
 
 // 4c3b70 (client: 4c8527)
 void VisShopKaarg::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     g_mousept.DisableHint();
     this->buttons->ResetSelected();

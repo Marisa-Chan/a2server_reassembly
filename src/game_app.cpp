@@ -100,7 +100,7 @@ int32_t g_EnableVideo = 1; //62f87c  client:5fb96c
 
 // 442386 (client: 444958)
 void GameSettings::Init() {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     this->pGameSpeed = &mwnd->game_speed;
     this->pFormationMode = &mwnd->vis_map_context->formation;
     this->pWimpyMode = &mwnd->vis_map_context->wimpy;
@@ -309,7 +309,7 @@ void InitCpuAndDistTables() {
 void __cdecl PostConsoleLine(const char* source) {
     // redir_log (server 43A872) / CHAT_logStrings (client 4021FE): write to Tangar's timestamped log file.
     log_format("%s\n", source != nullptr ? source : "");
-    MainWindow* mainWnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mainWnd = GetMainWindow();
     if (!mainWnd || mainWnd->sessionMode != SESSION_SERVER) {
         return;
     }
@@ -826,7 +826,7 @@ BOOL GameApp::InitInstance() {
                     msg.Format("Error in %s. Line %d.", (const char*)confname, ierr);
                 }
 
-                AfxMessageBox(msg);
+                ShowMessageBox(msg);
             }
         }
     } else {
@@ -835,7 +835,7 @@ BOOL GameApp::InitInstance() {
             CString msg;
             msg.Format("Error in server.cfg. Line %d.", ierr);
 
-            AfxMessageBox(msg);
+            ShowMessageBox(msg);
         }
     }
 
@@ -857,7 +857,7 @@ BOOL GameApp::InitInstance() {
 #endif
 #ifndef A2CLIENT
     if (g_ServerConfig.chr_base.IsEmpty()) {
-        AfxMessageBox("Missing \'ChrBase\' parameter in config file.");
+        ShowMessageBox("Missing \'ChrBase\' parameter in config file.");
         exit(1);
     }
 
@@ -868,20 +868,20 @@ BOOL GameApp::InitInstance() {
     if (!ec && std::filesystem::exists(st)) {
         if (!std::filesystem::is_directory(st)) {
             CString msg = "Invalid ChrBase directory \"" + ffdir + "\"";
-            AfxMessageBox(msg);
+            ShowMessageBox(msg);
             exit(1);
         }
     } else {
         if (!std::filesystem::create_directory((const char*)ffdir, ec)) {
             CString msg = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
-            AfxMessageBox(msg);
+            ShowMessageBox(msg);
             exit(1);
         }
     }
 #endif
 
     if (!InitVideo()) {
-        AfxMessageBox("Unable to initialize video");
+        ShowMessageBox("Unable to initialize video");
         exit(1);
     }
 
@@ -890,7 +890,7 @@ BOOL GameApp::InitInstance() {
 #else
     if (strstr(m_lpCmdLine, "-window") == NULL && !SetVideoMode()) {
 #endif
-        AfxMessageBox("Unable to set video mode");
+        ShowMessageBox("Unable to set video mode");
         exit(1);
     }
 
@@ -1074,7 +1074,7 @@ int GameApp::Run() {
 BOOL GameApp::OnIdle(LONG lCount) {
     static uint32_t idle_tick = 0;
 
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd == nullptr) {
         return 0;
     }
@@ -1121,7 +1121,7 @@ BOOL GameApp::OnIdle(LONG lCount) {
     g_NetStru1_main.ProcessConnections();
     g_mousept.Update();
 
-    if (AfxGetMainWnd() != nullptr && mwnd->vis_root != nullptr) {
+    if (GetMainWindow() != nullptr && mwnd->vis_root != nullptr) {
         mwnd->vis_root->MsgProc(VIS_MSG_CURSOR_BLINK, 0, 0);
     }
 
@@ -1341,7 +1341,7 @@ Item* __cdecl RollItemInPriceRange(CString category, int32_t min_price, int32_t 
 
 // 41d723 (client: 41efa5)
 void __stdcall ShowRoleKeyDialog(const char* str) {
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     VisRoleKeyScreen* screen = new VisRoleKeyScreen(MAP_CHILD_ROLEKEY_SCREEN, 0x1E, 0x78, 0x262, 0x168, CString(str));
     if (screen->is_npc != 0) {
         screen->AddChild(new VisBitmap(MAP_CHILD_ROLEKEY_PORTRAIT, 0x1E, 0x36, 0x76, 0xA8, nullptr, 2));
@@ -1453,13 +1453,25 @@ void LogWarning(const CString& msg) {
     }
 }
 
+MainWindow* GetMainWindow() {
+    return static_cast<MainWindow*>(GameApp::theApp.m_pMainWnd);
+}
+
+int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
+#ifndef A2CLIENT
+    Printf("Error: %s", text != nullptr ? text : "");
+    tangar_crash::WriteDiagnostic(text != nullptr ? text : "Error box");
+    return IDOK;
+#else
+    return ::MessageBoxA(g_MainWndHWND, text != nullptr ? text : "", "Allods 2", type);
+#endif
+}
+
 #ifndef A2CLIENT
 // 5EB49E imp_LocalMessageBox hook (OnLocalMessageBox): suppress modal AfxMessageBox
 // popups on the server and log them via Tangar Printf instead.
-int GameApp::DoMessageBox(LPCTSTR lpszPrompt, UINT /*nType*/, UINT /*nIDPrompt*/) {
-    Printf("Error: %s", lpszPrompt != nullptr ? lpszPrompt : "");
-    tangar_crash::WriteDiagnostic(lpszPrompt != nullptr ? lpszPrompt : "MFC error box");
-    return IDOK;
+int GameApp::DoMessageBox(LPCTSTR lpszPrompt, UINT nType, UINT nIDPrompt) {
+    return ShowMessageBox(lpszPrompt, nType, nIDPrompt);
 }
 #endif
 

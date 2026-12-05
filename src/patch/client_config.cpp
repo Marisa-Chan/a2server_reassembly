@@ -528,7 +528,7 @@ void WriteChat(const char* msg) {
     if (msg == nullptr) {
         return;
     }
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd != nullptr && main_wnd->vis_map_context != nullptr) {
         main_wnd->vis_map_context->msglog.Add(msg, clr_log_sblack, 30000);
     } else {

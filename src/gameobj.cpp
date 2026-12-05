@@ -87,7 +87,7 @@ CGameObject::CGameObject() {
     this->m_bSelectionDirty = 1;
     this->active_spell = 0;
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd) {
         this->pMapObject = wnd->vis_map_context;
     }
@@ -166,7 +166,7 @@ CGameObject::CGameObject(const CGameObject* obj) {
 
 // 461dfa (client: 465a0a)
 void CGameObject::AssertValid() const {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     if ((mwnd->dialogsMask & DIALOG_MASK_INGAME) != 0 && 
         (this->x_pos < 1792 || this->y_pos < 1792 || 
@@ -179,7 +179,7 @@ void CGameObject::AssertValid() const {
         CString str;
         str.Format("Shit! Invalid GameObject #%d coordinates X:%d Y:%d player:%d picture:%d", this->unit_id, this->x_pos >> 8, this->y_pos >> 8, this->map_player->index, this->typeId);
 
-        AfxMessageBox(str);
+        ShowMessageBox(str);
     }
 }
 
@@ -901,7 +901,7 @@ int32_t TokenEntry::IsQuestItem() {
         return 0;
     }
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
 
     if (item.name.Find("Crown") != -1) {
@@ -1888,7 +1888,7 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
 
     this->DrawControlGroupNumber(left, y + 4);
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 #ifdef A2CLIENT
     if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
         main_wnd->hat_settings.deathmatch == 2 && (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
@@ -1973,7 +1973,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         return;
     }
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = this->pMapObject;
 
     int32_t sun_angle = (int32_t)(std::tan(this->pMapObject->scenario->GetRenderSunAngle()) * 65536.0);
@@ -2957,7 +2957,7 @@ int32_t CUnit::Update() {
         return 0;
     }
 #endif
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     UnitVFXInfo* vfx = g_VFX_info[this->typeId];
 
     if (this->death_state >= 5) {
@@ -4089,7 +4089,7 @@ int32_t CUnit::IsItemRestricted(TokenEntry* entry) {
 // 4648e9 (client: 4685b5)
 void CUnit::SetSelected(int32_t selected) {
     VisPlayingArea* map = this->pMapObject;
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (selected == 0 && map->primary_selected_object == this && wnd->drag_entry != nullptr) {
         g_Cursors[CURSOR_DEFAULT]->Use();
         wnd->vis_invtype1->PlaceDraggedItem(wnd->vis_invtype1->GetVisibleStart());
@@ -4170,7 +4170,7 @@ void CUnit::PlayCastSound() {
 
 // 473b80 (client: 4778d0)
 void EnterableStructures::RebuildFromMap() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = main_wnd->vis_map_context;
     POSITION it = map->objects.GetStartPosition();
     this->ClearGroups();

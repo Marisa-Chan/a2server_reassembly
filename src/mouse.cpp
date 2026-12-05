@@ -166,7 +166,7 @@ void CMousePointer::Update() {
 
     uint32_t ts = timeGetTime();
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
 
     if (GetAsyncKeyState(VK_RBUTTON) > -1 && wnd->has_focus != 0) {
         POINT pt;

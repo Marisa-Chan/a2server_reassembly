@@ -3481,7 +3481,7 @@ BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
         return FALSE;
     }
     if (g_IsServer == 0) {
-        CWnd* mwnd = AfxGetMainWnd();
+        MainWindow* mwnd = GetMainWindow();
         if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
             mwnd->ScreenToClient(lpPoint);
         }
@@ -3495,7 +3495,7 @@ BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
 BOOL SetLogicalCursorPos(int32_t x, int32_t y) {
     if (g_IsServer == 0) {
         CPoint ppt = LogicalToPhysicalPoint(x, y);
-        CWnd* mwnd = AfxGetMainWnd();
+        MainWindow* mwnd = GetMainWindow();
         if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
             mwnd->ClientToScreen(&ppt);
         }
@@ -3519,7 +3519,7 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
 
 // 454c74 (client: 4588b4)
 void __cdecl gfxFlushRect(const CRect& rect) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     if (mwnd != nullptr && g_IsServer == 0 && g_surf1_buf.IsNotNull() && g_surf2_buf.IsNotNull()) {
         CRect r;
@@ -3892,7 +3892,7 @@ uint32_t InitPixelColors() {
         CalcColorsAndPalettes();
     }
 
-    ((MainWindow*)AfxGetMainWnd())->UpdateClipCursor();
+    GetMainWindow()->UpdateClipCursor();
 
     return g_RBitMask;
 }
@@ -3957,13 +3957,13 @@ int32_t InitVideo() {
     }
 #endif
 
-    g_active_presenter = CreateAndInitGfxPresenter(requested, AfxGetMainWnd()->m_hWnd);
+    g_active_presenter = CreateAndInitGfxPresenter(requested, GetMainWindow()->m_hWnd);
     if (g_active_presenter == nullptr) {
         return 0;
     }
 
     if (InitPixelColors() == 0) {
-        AfxMessageBox("Unable to set video mode", 0, 0);
+        ShowMessageBox("Unable to set video mode", 0, 0);
         exit(-1);
     }
 
@@ -3985,7 +3985,7 @@ int32_t SetVideoMode() {
 
     if (g_active_presenter->NeedsSetVideoMode()) {
         StopGfxPresenter();
-        if (!g_active_presenter->SetVideoMode(AfxGetMainWnd()->m_hWnd, GetEffectiveDisplaySize())) {
+        if (!g_active_presenter->SetVideoMode(GetMainWindow()->m_hWnd, GetEffectiveDisplaySize())) {
             return 0;
         }
         g_frame_dirty.store(true, std::memory_order_release);
@@ -3993,7 +3993,7 @@ int32_t SetVideoMode() {
         g_presenterThrd = std::thread(GfxPresenter);
     }
 
-    ((MainWindow*)AfxGetMainWnd())->UpdateClipCursor();
+    GetMainWindow()->UpdateClipCursor();
     return 1;
 }
 
@@ -4619,7 +4619,7 @@ CGameBitmap::CGameBitmap(const char* fname) {
 #ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s);
 #endif
-        AfxMessageBox(s);
+        ShowMessageBox(s);
         exit(-1);
     }
 
@@ -4758,7 +4758,7 @@ CBmp256::CBmp256(const char* fname) {
 #ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s);
 #endif
-        AfxMessageBox(s);
+        ShowMessageBox(s);
         exit(-1);
     }
 
@@ -4889,7 +4889,7 @@ CBmp64::CBmp64(const char* fname) {
 #ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s);
 #endif
-        AfxMessageBox(s);
+        ShowMessageBox(s);
         exit(-1);
     }
 
@@ -5013,7 +5013,7 @@ void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
 #ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s);
 #endif
-        AfxMessageBox(s);
+        ShowMessageBox(s);
         exit(-1);
     }
 
@@ -5091,7 +5091,7 @@ CSprite256::CSprite256(const char* fname) {
 #ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s);
 #endif
-        AfxMessageBox(s);
+        ShowMessageBox(s);
         exit(-1);
     }
 

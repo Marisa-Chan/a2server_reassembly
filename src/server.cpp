@@ -196,7 +196,7 @@ Server::~Server() {
     {
         CString title;
         title.Format("Server ID %u (map not loaded)", Config::ServerID);
-        if (CWnd* main_wnd = AfxGetMainWnd()) {
+        if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title);
         }
     }
@@ -257,7 +257,7 @@ Server::~Server() {
 
     // server_closed hook (4F2FD3): flag MainWindow::shutdown_pending when SVF_ONEMAP is set.
     if ((Config::ServerFlags & SVF_ONEMAP) != 0) {
-        if (MainWindow* main_wnd = static_cast<MainWindow*>(AfxGetMainWnd())) {
+        if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->shutdown_pending = 1;
         }
     }
@@ -507,7 +507,7 @@ int MapLoader::LoadMap(CString map_name) {
             Config::MapLoaded = false;
             CString title;
             title.Format("Server ID %u (map not loaded)", Config::ServerID);
-            if (CWnd* main_wnd = AfxGetMainWnd()) {
+            if (MainWindow* main_wnd = GetMainWindow()) {
                 main_wnd->SetWindowTextA(title);
             }
         }
@@ -3961,7 +3961,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 }
                 // zxmgr::ResetMap: close the server screen (MainWindow+0x3D0),
                 // which reloads the current map
-                MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+                MainWindow* main_wnd = GetMainWindow();
                 if (main_wnd != nullptr && main_wnd->vis_serverscreen != nullptr) {
                     main_wnd->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
                 }
@@ -6779,7 +6779,7 @@ int Server::Start(int mode) {
     {
         CString title;
         title.Format("Server ID %u (map not loaded)", Config::ServerID);
-        if (CWnd* main_wnd = AfxGetMainWnd()) {
+        if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title);
         }
     }
@@ -6934,7 +6934,7 @@ int Server::LoadGame(CString map_name) {
     {
         CString title;
         title.Format("Server ID %u (loading map...)", Config::ServerID);
-        if (CWnd* main_wnd = AfxGetMainWnd()) {
+        if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title);
         }
     }
@@ -7057,7 +7057,7 @@ int Server::LoadGame(CString map_name) {
 
         CString title;
         title.Format("Server ID %u (%s)", Config::ServerID, map_title.c_str());
-        if (CWnd* main_wnd = AfxGetMainWnd()) {
+        if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title);
         }
         Printf("Loaded map \"%s\".", Config::CurrentMapName.c_str());

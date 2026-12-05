@@ -128,7 +128,7 @@ static int32_t tavscene_anim_substate = 0;  // 665D84 1=playing forward, -1=play
 
 // 49e34f (client: 4a237d)
 void VisTav::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     g_mousept.DisableHint();
 
     this->map_context = main_wnd->vis_map_context;
@@ -258,7 +258,7 @@ void VisTav::DoOpen() {
 
 // 49eb6c (client: 4a2b9a)
 void VisTav::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     this->Redraw();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -339,7 +339,7 @@ void VisTav::OnCreate() {
 
 // 49e082 (client: 4a20b0)
 int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     switch (msg) {
     case VIS_MSG_FRAME_TICK:
@@ -525,9 +525,9 @@ int32_t VisTav::FindEntryIndexForUnit(CUnit* unit) {
 void VisTav::CloseDialog() {
     this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
 
-    MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask == DIALOG_MASK_TAVERN) {
-        AfxGetMainWnd()->PostMessageA(MAIN_MSG_SHOW_CURRENT_TOWN, 0, 0);
+        GetMainWindow()->PostMessageA(MAIN_MSG_SHOW_CURRENT_TOWN, 0, 0);
     }
 }
 
@@ -539,7 +539,7 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
         return 1;
     }
 #ifdef A2CLIENT
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (this->dialog_active != 0 && main_wnd->sessionMode != SESSION_LOCAL_BATTLE && main_wnd->console_active == 0) {
         if ((wparam >= '1' && wparam <= '9') || wparam == '0') {
             int32_t slot = (wparam == '0') ? 9 : (int32_t)(wparam - '1');
@@ -636,7 +636,7 @@ const char* VisTavLeftPanel::GetHint() {
     if (this->vis_tav->dialog_active == 0) {
         return nullptr;
     }
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         return nullptr;
     }
@@ -758,7 +758,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
     this->bmp_left_stats->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     this->bmp_left_picture->Draw(screen_rect.left, screen_rect.top + 0xEE, 0, 0, 0);
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         if (unit == nullptr) {
             g_font2->DrawTextWithShadow(screen_rect.left + 0x58, screen_rect.top + 0x36, TxtFile::AllLines[0x2F], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
@@ -996,7 +996,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
 
 // 497e06 (client: 49be26)
 void VisTavLeftPanel::SelectRosterEntry(int32_t idx) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         this->vis_tav->selection_index = idx;
@@ -1011,7 +1011,7 @@ void VisTavLeftPanel::SelectRosterEntry(int32_t idx) {
 
 // 49a30a (client: 49e32a)
 int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (this->pressed_btn >= 0 && this->pressed_btn < 3 && this->HitTestButton(pos) == this->pressed_btn) {
         int32_t button = this->pressed_btn;
@@ -1237,7 +1237,7 @@ void VisTavRightPanel::FreeRightPanelBmps() {
 
 // 49a973 (client: 49e9a2)
 void VisTavRightPanel::UpdateButtonLabels() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         if (this->vis_tav->avail_entries.GetUpperBound() < this->vis_tav->selection_index || this->vis_tav->selection_index == -1) {
@@ -1336,7 +1336,7 @@ VisTavSceneAnim::~VisTavSceneAnim() {
 
 // 4010ee (client: 4010ee)
 void VisTavSceneAnim::LoadAnimFrames(CStringArray* names) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     this->frames.SetSize(names->GetSize(), -1);
     for (int32_t i = 0; i < this->frames.GetSize(); i++) {
@@ -1405,7 +1405,7 @@ void VisTavSceneAnim::Draw(int32_t x, int32_t y) {
 
 // 49b22f (client: 49f25e)
 void VisTavScene::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (!tavscene_statics_inited) {
         tavscene_statics_inited = true;
@@ -1560,7 +1560,7 @@ void VisTavScene::FreeSceneGfx() {
     delete this->bmp_ru_over;
     this->bmp_ru_over = nullptr;
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         for (int32_t i = 0; i < 13; i++) {
             delete this->quest_bmps[i];
@@ -1626,7 +1626,7 @@ void VisTavScene::LoadSceneGfx() {
     this->bmp_ru_over = new CBmp64("graphics\\interface\\inn\\RUOver.bmp");
     g_mousept.Update();
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         CString name;
         for (int32_t i = 0; i < 13; i++) {
@@ -1665,7 +1665,7 @@ const char* VisTavScene::GetHint() {
 
 // 49d8e8 (client: 4a1916)
 int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         if (main_wnd->vis_map_context->quest_map->OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, main_wnd->vis_map_context->my_main_unit->index, this->vis_tav->inn_id) != 0) {
@@ -1755,7 +1755,7 @@ VisTavScene::VisTavScene(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
 
 // 49bc23 (client: 49fc52)
 void VisTavScene::DrawQuestRoster() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CPoint tav_topleft = this->vis_tav->rect.TopLeft();
 
     int32_t quest_found = main_wnd->vis_map_context->quest_map->OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, main_wnd->vis_map_context->my_main_unit->index, this->vis_tav->inn_id);
@@ -1896,7 +1896,7 @@ int32_t VisTavScene::HitTestRoster(CPoint* pos) {
     CPoint tav_topleft = this->vis_tav->rect.TopLeft();
     CPoint pt = *pos - tav_topleft;
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         int32_t count = this->vis_tav->avail_entries.GetSize() + this->vis_tav->reserved_entries.GetSize();
@@ -1934,7 +1934,7 @@ int32_t VisTavScene::HitTestRoster(CPoint* pos) {
 
 // 4a0673 (client: 4a46a1)
 void VisTavSceneDruid::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisTavDruid* tav_druid = (VisTavDruid*)this->vis_tav;
 
     if (!tavscene_druid_statics_inited) {
@@ -2142,7 +2142,7 @@ void VisTavSceneDruid::FreeSceneGfx() {
     delete this->bmp_flash;
     this->bmp_flash = nullptr;
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         for (int32_t i = 0; i < 13; i++) {
             delete this->quest_bmps[i];
@@ -2178,7 +2178,7 @@ void VisTavSceneDruid::LoadSceneGfx() {
     this->bmp_flash = new CBmp64("graphics\\interface\\inn_druid\\taverner\\a30001.bmp");
     g_mousept.Update();
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         CString name;
         for (int32_t i = 0; i < 13; i++) {
@@ -2190,7 +2190,7 @@ void VisTavSceneDruid::LoadSceneGfx() {
 
 // 4a2bb8 (client: 4a6be6)
 void VisTavSceneKaarg::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisTavKaarg* tav_kaarg = (VisTavKaarg*)this->vis_tav;
 
     if (!tavscene_kaarg_statics_inited) {
@@ -2422,7 +2422,7 @@ void VisTavSceneKaarg::FreeSceneGfx() {
     delete this->bmp_ru_over;
     this->bmp_ru_over = nullptr;
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         for (int32_t i = 0; i < 13; i++) {
             delete this->quest_bmps[i];
@@ -2456,7 +2456,7 @@ void VisTavSceneKaarg::LoadSceneGfx() {
     this->bmp_ru_over = new CBmp64("graphics\\interface\\inn\\RUOver.bmp");
     g_mousept.Update();
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         CString name;
         for (int32_t i = 0; i < 13; i++) {
@@ -2469,7 +2469,7 @@ void VisTavSceneKaarg::LoadSceneGfx() {
 
 // 49faaa (client: 4a3ad8)
 void VisTavDruid::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     g_mousept.DisableHint();
 
     this->map_context = main_wnd->vis_map_context;
@@ -2593,7 +2593,7 @@ void VisTavDruid::DoOpen() {
 
 // 4a0278 (client: 4a42a6)
 void VisTavDruid::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     this->Redraw();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2727,7 +2727,7 @@ VisTavDruid::VisTavDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
 
 // 4a1ba2 (client: 4a5bd0)
 void VisTavKaarg::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     g_mousept.DisableHint();
 
     this->map_context = main_wnd->vis_map_context;
@@ -2869,7 +2869,7 @@ void VisTavKaarg::DoOpen() {
 
 // 4a2448 (client: 4a6476)
 void VisTavKaarg::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     this->Redraw();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {

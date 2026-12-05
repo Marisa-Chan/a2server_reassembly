@@ -310,10 +310,6 @@ std::map<int, Action> aliases;
 std::unordered_map<int, std::unique_ptr<UserShortcut>> custom_hotkeys;
 std::optional<uint32_t> custom_hotkeys_loaded_for;
 
-MainWindow* GetMainWindow() {
-    return (MainWindow*)AfxGetMainWnd();
-}
-
 uint32_t GetCurrentCharacterId() {
     MainWindow* wnd = GetMainWindow();
     if (wnd == nullptr || wnd->sessionMode == SESSION_LOCAL_BATTLE) {

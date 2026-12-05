@@ -382,7 +382,7 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
 
 // 4e2f76 (client: 4e78fa)
 void VisQuestStatus::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     QuestMap* quest_map = main_wnd->vis_map_context->quest_map;
 
     this->rect.bottom = this->rect.top + 0x48 + quest_map->GetQuestCount() * 0x20;
@@ -649,7 +649,7 @@ int32_t VisTipsDialog::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4e2c42 (client: 4e75c6)
 int32_t VisTipsDialog::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
             CVisualObject* obj = main_wnd->vis_root->FindChild(1000);
@@ -697,7 +697,7 @@ VisTipsDialog::~VisTipsDialog() {
 // 440f23 (client: 44338a)
 IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, uint32_t unk, const CRect& _r)
 : VisMenuWnd(_id, l, t, r, b, _bitmap, unk, _r) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     //Save game
     MenuButton* btn = new MenuButton(1, txt_dialogs.GetLine(34), g_font1, 0, 0x41a, 'S', "");
@@ -766,7 +766,7 @@ IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
 
 // 43f63c (client: 441aa0)
 int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     switch (msg) {
     default:
@@ -925,7 +925,7 @@ LoadGameWindow::LoadGameWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int
 
 // 440726 (client: 442b8d)
 int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     switch (msg) {
     default:
@@ -1177,7 +1177,7 @@ VisButtonSaveGame::~VisButtonSaveGame() {
 int32_t GameOptionsWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     int32_t oldshtfl = g_settings.ShowTimeFlow;
 
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
     if (msg == VIS_MSG_HIDE_SCREEN) {
         VisScrollBar::Data dat;
         this->FindChild(2)->WriteData(&dat);
@@ -1251,7 +1251,7 @@ int32_t GameOptionsWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpara
 // 442646 (client: 444c18)
 void GameOptionsWindow::OnCreate() {
     
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     this->AddChild( new VisLabel(-1, 40, 20, this->rect.Width() - 40, 40, txt_dialogs.GetLine(150), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER) );
 
@@ -1464,7 +1464,7 @@ void GameOptionsWindow::OnCreate() {
 // 441357 (client: 44387d)
 EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitm, uint32_t unk, const CRect& _r, int32_t unk2)
  : VisMenuWnd(_id, l, t, r, b, _bitm, unk, _r) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
     MenuButton* btn = nullptr;
     if (mwnd->sessionMode == SESSION_SINGLEPLAYER && mwnd->net_session.internet_game && mwnd->hat_settings.ishat && mwnd->hat_settings.deathmatch == 0)
@@ -1619,7 +1619,7 @@ int32_t SoundPreferencesDialogVisualObject::MsgProc(uint32_t msg, uint32_t wpara
 
 // 43d959 (client: 43fdbd)
 void SoundPreferencesDialogVisualObject::OnCreate() {
-    MainWindow *mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow *mwnd = GetMainWindow();
 
     this->music_player = mwnd->music_player;
     this->track_index = 0;
@@ -1803,7 +1803,7 @@ int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
 
         if (this->timeoutTicks < timeGetTime() - this->timeoutStart) {
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
             this->timeoutTicks = 0x7fffffff;
         }
         break;
@@ -1830,14 +1830,14 @@ int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4cd6c2 (client: 4d2012)
 int32_t VisLogoWnd::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    AfxGetMainWnd()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
+    GetMainWindow()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
     this->timeoutTicks = 0x7fffffff;
     return 1;
 }
 
 // 4cd6f8 (client: 4d2048)
 int32_t VisLogoWnd::OnKeyDown(uint32_t wparam) {
-    AfxGetMainWnd()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
+    GetMainWindow()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
     this->timeoutTicks = 0x7fffffff;
     return 1;
 }
@@ -1860,7 +1860,7 @@ void VisLogoWnd::DoClose(uint32_t code) {
 
 // 435d72 (client: 437ea4)
 void VisStartGame::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if ((startgame_init_flags & 1) == 0) {
         startgame_init_flags |= 1;
@@ -2128,7 +2128,7 @@ void VisStartGame::OnCreate() {
 
 // 43769c (client: 4397ce)
 int32_t VisStartGame::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     VisStartGameTextBox* label;
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2428,7 +2428,7 @@ uint32_t VisStartGame::UpdateHotspots(int32_t x, int32_t y, uint32_t pressed) {
 
 // 433e2d (client: 435f65)
 void VisStartGame::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     g_mousept.DisableHint();
     this->torchFrameTick = 0;
@@ -2496,7 +2496,7 @@ void VisStartGame::DoOpen() {
 // 4341eb (client: 436323)
 void VisStartGame::DoClose(uint32_t code) {
     this->Redraw();
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->dialogActiveFlag = 0;
     this->FreeBitmaps();
     this->FreeSamples();
@@ -2522,7 +2522,7 @@ const char* VisStartGame::GetHint() {
     }
 
     uint32_t hotspot = this->GetHotspotId(g_mousept.GetX(), g_mousept.GetY());
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         switch (hotspot) {
         case 0x14:
@@ -2586,7 +2586,7 @@ void VisStartGame::UpdateTipsProgress(uint32_t hotspot) {
 
 // 43817d (client: 43a2af)
 void VisStartGame::Accept() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         if (this->networkNameLabel->GetText().GetLength() > 0) {
             CSound::Play(this->acceptSound);
@@ -2956,7 +2956,7 @@ void VisMainMenu::Draw() {
         return;
     }
 #endif
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (main_wnd->dialogsMask != DIALOG_MASK_MAIN_MENU) {
@@ -3057,7 +3057,7 @@ int32_t VisMainMenu::OnLButtonUp(uint32_t wparam, CPoint pos) {
         break;
     }
     if (msg != 0) {
-        AfxGetMainWnd()->PostMessage(msg, 0, 0);
+        GetMainWindow()->PostMessage(msg, 0, 0);
     }
     this->pressed_button = -1;
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
@@ -3134,7 +3134,7 @@ void VisMainMenu::DoClose(uint32_t code) {
     this->FreeGraphics();
     this->FreeSfx();
     this->VisScreen::DoClose(code);
-    AfxGetMainWnd()->SendMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
+    GetMainWindow()->SendMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
     g_mousept.EnableHint();
 }
 
@@ -3582,7 +3582,7 @@ void VisDropGold::OnCreate() {
 
 // 441fee (client: 4445c0)
 void VisDropGold::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (code == VIS_MSG_HIDE_SCREEN) {
         CVisualObject* textbox = this->FindChild(10000005);
@@ -3627,7 +3627,7 @@ void VisDropGold::DoClose(uint32_t code) {
 
 // 441f3c (client: 44450e)
 int32_t VisDropGold::OnKeyDown(uint32_t wparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 
     if (wparam == VK_RETURN) {
         main_wnd->PostMessage(0x445, 0, 0);

@@ -285,13 +285,13 @@ void FillCrcMain(uint8_t* data) {
     uint32_t gamemode = (uoth & 0x00FF0000u) >> 16;
 
     if (gamemode == 4) { // GAMEMODE_SANDBOX
-        MainWindow* wnd = static_cast<MainWindow*>(AfxGetMainWnd());
+        MainWindow* wnd = GetMainWindow();
         if (wnd != nullptr) {
             wnd->hat_settings.deathmatch = 0;
         }
         tangar_cfg::z_softcore = 2;
     } else if (gamemode == 2) { // GAMEMODE_SOFTCORE
-        MainWindow* wnd = static_cast<MainWindow*>(AfxGetMainWnd());
+        MainWindow* wnd = GetMainWindow();
         if (wnd != nullptr) {
             wnd->hat_settings.deathmatch = 0;
         }
@@ -577,7 +577,7 @@ bool ProcessServerPacket(tangar_hat::Packet& pack) {
             delete prev;
         }
 
-        CWnd* main_wnd = AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         if (main_wnd != nullptr && main_wnd->GetSafeHwnd() != nullptr && IsIconic(main_wnd->GetSafeHwnd())) {
             ProcLastScreenshot();
         }

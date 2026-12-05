@@ -41,7 +41,7 @@ static uint8_t blink_inited = 0;
 
 // 4303c8 (client: 4322bb)
 int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* mainwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mainwnd = GetMainWindow();
 
     if (this->mouse_down_box > -1 && this->mouse_down_box < 4 &&
         this->GetMouseOnBox(pos) == this->mouse_down_box) {
@@ -49,7 +49,7 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
         this->mouse_down_box = -1;
         this->UpdateMouseOverBox(wparam, pos);
 
-        MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* mwnd = GetMainWindow();
 
         switch (box) {
         case 0:
@@ -811,7 +811,7 @@ void VisCharSelect::CloseRenameWindow() {
 
 // 43233e (client: 43446f)
 void VisCharSelect::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->session = &main_wnd->m_GameSession;
     g_mousept.DisableHint();
     this->session->RefreshCharacterRosterFiles(1);
@@ -849,7 +849,7 @@ void VisCharSelect::DoOpen() {
 
 // 43251c (client: 43464d)
 void VisCharSelect::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->Redraw();
     if (this->roster_list->selected_row == this->session->GetCharacterRosterCount() - 1 && code == VIS_MSG_HIDE_SCREEN) {
         this->session->InitializeNewCharacterSession(0, nullptr);
@@ -884,7 +884,7 @@ void VisCharSelect::OpenRenameWindow() {
     CRect& rc = this->rename_txt->GetRect();
     rc.top = list_top + row_height * (sel + 1 - first_row) - 4;
     rc.bottom = list_top + row_height * (sel + 2 - first_row);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->rename_txt->ReadData(main_wnd->vis_map_context->my_unit->clan_name);
     this->roster_list->AddChild(this->rename_txt);
     this->FocusTo(this->rename_txt, 1);
@@ -1007,7 +1007,7 @@ void VisCharGen::ShowTipHint() {
 
 // 42e92a (client: 43083e)
 void VisCharGen::RollStats() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
 #ifdef A2CLIENT
     this->stats_panel->stat_points = 0;
     main_wnd->m_GameSession.ResetUnitClass();
@@ -1037,7 +1037,7 @@ void VisCharGen::RollStats() {
 
 // 42ebe0 (client: 430ade)
 void VisCharGen::OnNextFace() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         return;
     }
@@ -1066,7 +1066,7 @@ void VisCharGen::OnNextFace() {
 
 // 42edc2 (client: 430cbf)
 void VisCharGen::OnPrevFace() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         return;
     }
@@ -1209,7 +1209,7 @@ int32_t VisCharGen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 42e7bc (client: 4306d0)
 void VisCharGen::DoClose(uint32_t code) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->Redraw();
     this->active_flag = 0;
     CRect& rc = this->info_panel->GetRect();
@@ -1237,7 +1237,7 @@ void VisCharGen::DoClose(uint32_t code) {
 
 // 42e218 (client: 43012c)
 void VisCharGen::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     g_mousept.DisableHint();
     this->info_panel = main_wnd->vis_charinfo;
     this->map_visual = main_wnd->vis_map_context;
@@ -1539,7 +1539,7 @@ int32_t VisCharGenStats::OnStatUp(int32_t idx) {
     }
     (&this->stat_body)[idx] += 1;
     this->stat_points -= cost;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     main_wnd->m_GameSession.SetCharacterStats(this->stat_body, this->stat_reaction, this->stat_mind, this->stat_spirit,
                                               this->parent_screen->skills_panel->selected_slot + 1);
     StopSfx(&this->parent_screen->snd_stat);
@@ -1555,7 +1555,7 @@ int32_t VisCharGenStats::OnStatDown(int32_t idx) {
     }
     (&this->stat_body)[idx] -= 1;
     this->stat_points += refund;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     main_wnd->m_GameSession.SetCharacterStats(this->stat_body, this->stat_reaction, this->stat_mind, this->stat_spirit,
                                               this->parent_screen->skills_panel->selected_slot + 1);
     StopSfx(&this->parent_screen->snd_stat);
@@ -1791,7 +1791,7 @@ void VisCharGenAction::FreeBitmaps() {
 
 // 42b392 (client: 42d2a8)
 int32_t VisCharGenAction::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    AfxGetMainWnd();
+    GetMainWindow();
     if (this->mouse_down_box >= 0 && this->mouse_down_box < 3) {
         if (this->HitTest(pos) == this->mouse_down_box) {
             int32_t box = this->mouse_down_box;
@@ -2092,7 +2092,7 @@ int32_t VisCharGenSkills::OnLButtonDown(uint32_t wparam, CPoint pos) {
     this->slot_states[hit] |= 1;
     this->selected_slot = hit;
     CSound::Play((CSound&)this->skill_sounds[hit]);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     main_wnd->m_GameSession.SetCharacterStats(this->parent_screen->stats_panel->stat_body,
                                               this->parent_screen->stats_panel->stat_reaction,
                                               this->parent_screen->stats_panel->stat_mind,
@@ -2276,7 +2276,7 @@ VisCharGenSkills::VisCharGenSkills(int32_t _id, int32_t l, int32_t t, int32_t r,
 
 // 4b2b3d (client: 4b746f)
 void VisCharInfo::Draw() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP | DIALOG_MASK_INGAME)) == 0) {
         return;
     }
@@ -2475,7 +2475,7 @@ void VisCharInfo::Draw() {
 
 // 4b19b0 (client: 4b62e2)
 const char* VisCharInfo::GetHint() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
@@ -2606,7 +2606,7 @@ const char* VisCharInfo::GetHint() {
 
 // 4b3a0d (client: 4b8374)
 int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     int32_t disallow = 0;
     if (main_wnd->drag_entry == nullptr) {
         disallow = 1;
@@ -2727,7 +2727,7 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
 // 4b2346 (client: 4b6c78)
 int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
     CRect screen_rect;
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     int32_t moved_up;
@@ -2825,7 +2825,7 @@ int32_t VisCharInfo::OnMouseMove(uint32_t wparam, CPoint pos) {
 
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = this->map_context;
 
     if (main_wnd->drag_entry != nullptr) {
@@ -2866,7 +2866,7 @@ int32_t VisCharInfo::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 // 4b38af (client: 4b81df)
 int32_t VisCharInfo::TakeEquippedItem(int32_t a) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         return 0;
     }
@@ -2926,7 +2926,7 @@ int32_t VisCharInfo::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
     }
 
     if (this->TakeEquippedItem(color - 1) != 0) {
-        MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+        MainWindow* main_wnd = GetMainWindow();
         int32_t slot = main_wnd->vis_invtype1->GetVisibleStart();
         main_wnd->vis_invtype1->PlaceDraggedItem(slot);
     }
@@ -2935,7 +2935,7 @@ int32_t VisCharInfo::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
 
 // 4b2ad5 (client: 4b7407)
 int32_t VisCharInfo::OnKeyDown(uint32_t wparam) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     if (wparam != VK_TAB) {
         return 0;
     }
@@ -2948,7 +2948,7 @@ int32_t VisCharInfo::OnKeyDown(uint32_t wparam) {
 
 // 4b2857 (client: 4b7189)
 int32_t VisCharInfo::OnRButtonUp(uint32_t wparam, CPoint pos) {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = this->map_context;
     if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
         return map->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
@@ -2999,7 +2999,7 @@ VisCharInfo::~VisCharInfo() {
 int32_t VisCharInfo::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
 
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
@@ -3054,7 +3054,7 @@ int32_t VisCharInfo::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4b36b4 (client: 4b7fe4)
 void VisCharInfo::UpdateCursor() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     CSprite256* cur_sprite = g_mousept.GetCursorSprite();
 
     CRect screen_rect;

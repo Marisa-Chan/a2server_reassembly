@@ -8,19 +8,19 @@
 
 #include <cstring>
 
+#include "../game_app.h"
 #include "../gfx.h"
 #include "../lib/lodepng.h"
 #include "../server.h"
 #include "crash_filter.h"
 
-// Manager: MessageBoxA(GetHWND(), ...) + zxmgr::AfxAbort(). The main window
-// exists whenever the client renders, so GetSafeHwnd() is the same HWND.
+// Manager: MessageBoxA(GetHWND(), ...) + abort().
 static void TangarImageFatal(const char* filename) {
     char msg[512];
     sprintf_s(msg, "FATAL ERROR: can't load %s", filename);
     tangar_crash::WriteDiagnostic(msg);
-    MessageBoxA(AfxGetMainWnd()->GetSafeHwnd(), msg, "Allods2", MB_ICONWARNING | MB_OK);
-    AfxAbort();
+    MessageBoxA(g_MainWndHWND, msg, "Allods2", MB_ICONWARNING | MB_OK);
+    std::abort();
 }
 
 PatchImage::PatchImage(const char* filename) {

@@ -580,7 +580,7 @@ void MusicPlayer::OnEndTrack() {
 
 // 45a6ee (client: 45e31e)
 void MusicPlayer::UnsetUpdateProc() {
-    ((MainWindow*)AfxGetMainWnd())->SetMusicProc(nullptr);
+    GetMainWindow()->SetMusicProc(nullptr);
 }
 
 // 451790 (client: 452e30)
@@ -684,7 +684,7 @@ void MusicPlayer::UpdateBufferTime() {
 
 // 45a6c0 (client: 45e2f0)
 void MusicPlayer::SetUpdateProc() {
-    MainWindow *mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow *mwnd = GetMainWindow();
     mwnd->SetMusicProc(MusicUpdaterProc);
 
     this->next_update_time = timeGetTime() + this->buffer_time;

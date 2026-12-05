@@ -169,7 +169,7 @@ int32_t VisTown::OnKeyDown(uint32_t wparam) {
 
 // 4ce3b8 (client: 4d2d05)
 int32_t VisTown::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    MainWindow* mainwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mainwnd = GetMainWindow();
     if (msg == VIS_MSG_FRAME_TICK) {
         if (mainwnd->dialogsMask == 0) {
             this->Redraw();
@@ -194,24 +194,24 @@ int32_t VisTown::OnLButtonDown(uint32_t wparam, CPoint pos) {
     switch (this->HitTestHotspot(pos)) {
     case 1:
         this->HideTownScreen();
-        AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_SHOP, 0, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_SHOP, 0, 0);
         break;
     case 2:
         // tavern
         this->HideTownScreen();
-        AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_INN, 0, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_INN, 0, 0);
         break;
     case 8:
         if (ScenarioGetVar(0x301) == 0) {
             ShowRoleKeyDialog("plagatguard");
         } else {
             this->HideTownScreen();
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_AUTOSAVE, 1, 0);
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_GLOBAL_MAP, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_AUTOSAVE, 1, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_GLOBAL_MAP, 0, 0);
         }
         break;
     case 0x10:
-        AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
         break;
     }
     return 1;
@@ -1531,14 +1531,14 @@ int32_t VisTownKaarg::OnLButtonDown(uint32_t wparam, CPoint pos) {
     if (mask < 9) {
         if (mask == 8) {
             this->HideTownScreen();
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_AUTOSAVE, 1, 0);
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_GLOBAL_MAP, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_AUTOSAVE, 1, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_GLOBAL_MAP, 0, 0);
         } else if (mask == 1) {
             this->HideTownScreen();
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_SHOP, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_SHOP, 0, 0);
         } else if (mask == 2) {
             this->HideTownScreen();
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_INN, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_INN, 0, 0);
         } else if (mask == 4) {
             CString name;
             name.Format("kaargwoman%d", ScenarioGetVar(0x300));
@@ -1550,7 +1550,7 @@ int32_t VisTownKaarg::OnLButtonDown(uint32_t wparam, CPoint pos) {
             name.Format("kaargwoman%d", ScenarioGetVar(0x300));
             ShowRoleKeyDialog(name);
         } else if (mask == 0x10) {
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
         }
     } else if (mask == 0x400) {
         CString name;
@@ -2246,17 +2246,17 @@ int32_t VisTownDruid::OnLButtonDown(uint32_t wparam, CPoint pos) {
     if (mask < 9) {
         if (mask == 8) {
             this->HideTownScreen();
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_AUTOSAVE, 1, 0);
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_GLOBAL_MAP, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_AUTOSAVE, 1, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_GLOBAL_MAP, 0, 0);
         } else if (mask == 1) {
             this->HideTownScreen();
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_SHOP, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_SHOP, 0, 0);
         } else if (mask == 2) {
             this->HideTownScreen();
-            AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_INN, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_SHOW_INN, 0, 0);
         }
     } else if (mask == 0x10) {
-        AfxGetMainWnd()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
     } else if (mask == 0x200) {
         CString name;
         name.Format("druidinnkeeper%d", ScenarioGetVar(0x300));

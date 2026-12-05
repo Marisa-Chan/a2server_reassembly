@@ -518,7 +518,7 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
 
 // 49265a (client: 496eb6)
 void CGameSession::RefreshCharacterRosterFiles(int val) {
-    MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* mwnd = GetMainWindow();
 
 #ifdef A2CLIENT
     if (mwnd->hat_settings.ishat == 0 || mwnd->net_session.internet_game == 0) {

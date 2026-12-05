@@ -248,7 +248,7 @@ int32_t VisFameDocument::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 // 4ae473 (client: 4b2db3)
 void VisFameDocument::DoOpen() {
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->fame = &main_wnd->m_FameHall;
     g_mousept.DisableHint();
     this->LoadBitmaps();
@@ -394,7 +394,7 @@ int32_t VisFameHall::OnLButtonUp(uint32_t wparam, CPoint pos) {
 // 45d222 (client: 460e52)
 void VisFameHall::DoOpen() {
     g_mousept.DisableHint();
-    MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow* main_wnd = GetMainWindow();
     this->fame = &main_wnd->m_FameHall;
     this->LoadBitmaps();
     this->LoadSounds();
@@ -795,7 +795,7 @@ void CFameHall::AddDifficultyPoint() {
 // 4ac498 (client: 4b04a8)
 void CFameHall::SubmitScore() {
     FameHallEntry fm;
-    MainWindow *mwnd = (MainWindow*)AfxGetMainWnd();
+    MainWindow *mwnd = GetMainWindow();
     CUnit* unit = mwnd->vis_map_context->GetMyUnit();
     if (unit) {
         fm.str = unit->unit_name;
