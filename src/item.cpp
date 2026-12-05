@@ -571,7 +571,7 @@ Effect* Item::FindCastSpellEffect() {
 
 // 548f07 (client: none) - IsArtifact: returns 1 if the item has magic and price 2.
 int Item::IsArtifact() {
-    if (static_cast<int32_t>(this->_effects.size()) != 0 && this->worth == 2) {
+    if (!this->_effects.empty() && this->worth == 2) {
         return 1;
     }
     return 0;
@@ -714,7 +714,7 @@ Armor::Armor(const std::string& name) : Item() {
     }
 
     this->LoadInfo();
-    if (static_cast<int32_t>(extra.size()) > 0) {
+    if (!extra.empty()) {
         this->ApplyPropertyString(extra);
     }
 }
@@ -950,7 +950,7 @@ Shield::Shield(const std::string& name) : Item() {
     }
 
     this->LoadInfo();
-    if (static_cast<int32_t>(extra.size()) > 0) {
+    if (!extra.empty()) {
         this->ApplyPropertyString(extra);
     }
 }
@@ -1133,7 +1133,7 @@ Weapon::Weapon(const std::string& name) : Item() {
     }
 
     this->LoadInfo();
-    if (static_cast<int32_t>(extra.size()) > 0) {
+    if (!extra.empty()) {
         this->ApplyPropertyString(extra);
     }
 }

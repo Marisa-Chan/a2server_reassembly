@@ -772,7 +772,7 @@ void VisNetDlg::UpdatePlayerList() {
         player_list->RemoveItem(count);
     }
 
-    if (static_cast<int32_t>(this->cached_player_rows.size()) > 0) {
+    if (!this->cached_player_rows.empty()) {
         std::vector<std::string>* row = this->cached_player_rows[this->selected];
         int32_t size = static_cast<int32_t>(row->size());
         int32_t i;
@@ -1357,7 +1357,7 @@ void VisNetPhoneBook::OnCreate() {
     this->AddChild(back_btn);
 
     const char* str = "";
-    if (static_cast<int32_t>(this->phones->phones.size()) != 0) {
+    if (!this->phones->phones.empty()) {
         str = this->phones->phones[0].c_str();
         edit->ReadData(str);
     }

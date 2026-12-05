@@ -810,7 +810,7 @@ int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
 
                 this->MsgProc(VIS_MSG_SET_OPTION, lb->GetId(), lb->GetSelectedIndex());
 
-                if (static_cast<int32_t>(this->file_names.size()) == 0) {
+                if (this->file_names.empty()) {
                     CVisualObject* obj = this->FindChild(4);
                     obj->ChangeFlags(FLAG_ENABLED, false);
                     obj->Redraw();
@@ -900,7 +900,7 @@ void LoadGameWindow::OnCreate() {
 
     btn->ChangeFlags(FLAG_DEFAULT_BUTTON, true);
 
-    if (static_cast<int32_t>(this->file_names.size()) == 0) {
+    if (this->file_names.empty()) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
 
@@ -1113,7 +1113,7 @@ void SaveGameWindow::OnCreate() {
 
     btn->ChangeFlags(FLAG_DEFAULT_BUTTON, true);
 
-    if (static_cast<int32_t>(this->file_names.size()) == 0) {
+    if (this->file_names.empty()) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
 
@@ -2588,7 +2588,7 @@ void VisStartGame::UpdateTipsProgress(uint32_t hotspot) {
 void VisStartGame::Accept() {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        if (static_cast<int32_t>(this->networkNameLabel->GetText().size()) > 0) {
+        if (!this->networkNameLabel->GetText().empty()) {
             CSound::Play(this->acceptSound);
             this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
@@ -2616,7 +2616,7 @@ void VisStartGame::Accept() {
             main_wnd->ModalScreen(mbox);
         }
 #else
-        if (static_cast<int32_t>(this->nameLabel->GetText().size()) > 0) {
+        if (!this->nameLabel->GetText().empty()) {
             CSound::Play(this->acceptSound);
             this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
@@ -3316,7 +3316,7 @@ void VisMainMenu::FreeGraphics() {
         delete this->sprite;
     }
     this->sprite = nullptr;
-    while (static_cast<int32_t>(this->bmp_pressed.size()) != 0) {
+    while (!this->bmp_pressed.empty()) {
         if (this->bmp_pressed[0] != nullptr) {
             delete this->bmp_pressed[0];
         }

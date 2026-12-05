@@ -91,7 +91,7 @@ bool Inn::HasQuest(Player* player) {
     if (!MapLookup(this->quest_map_per_player, player->player_id, this->quest_map)) {
         return false;
     }
-    return static_cast<int32_t>(this->quest_map->quests_map.size()) > 0;
+    return !this->quest_map->quests_map.empty();
 }
 
 // 562148 (client: 53a15e)
@@ -903,7 +903,7 @@ static void DeleteItemArray(std::vector<Item*>& arr) {
 // Helper to pick one random item from candidates, add to results, delete the rest.
 // split from 565307 (client: 53c371)
 static bool PickOneRandom(std::vector<Item*>& candidates, std::vector<Item*>& results) {
-    if (static_cast<int32_t>(candidates.size()) == 0) {
+    if (candidates.empty()) {
         return false;
     }
     int pick = Random0N(static_cast<int32_t>(candidates.size()) - 1);
@@ -1233,7 +1233,7 @@ void Inn::InnReward(Player* player) {
 
                 // Get the first effect on the item.
                 Effect* effect = nullptr;
-                if (static_cast<int32_t>(equip->_effects.size()) != 0) {
+                if (!equip->_effects.empty()) {
                     effect = equip->_effects.front();
                 }
                 if (!effect) {
@@ -1680,7 +1680,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
             this->rewards_per_player.erase(player_id);
 
             // Delete all remaining items from the inventory
-            while (static_cast<int32_t>(item_list->items.size()) > 0) {
+            while (!item_list->items.empty()) {
                 Item* remaining = item_list->items.front();
                 auto pos = ListFind(item_list->items, remaining);
                 if (pos != item_list->items.end()) {

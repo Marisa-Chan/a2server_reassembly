@@ -2937,7 +2937,7 @@ void CUnit::UpdateTransientVisualElements() {
         }
     }
 
-    if (static_cast<int32_t>(visual_elements.size()) != 0) {
+    if (!visual_elements.empty()) {
         std::qsort(visual_elements.data(), static_cast<int32_t>(visual_elements.size()), sizeof(TransientVisualElement), CompareVisualElements);
     }
     this->transientVisualElements = visual_elements;
@@ -2962,7 +2962,7 @@ int32_t CUnit::Update() {
     this->UpdateTransientVisualElements();
 
     if (this->action_segments == 0) {
-        if (this->last_action != ACTION_NONE || static_cast<int32_t>(this->effect_timers.size()) != 0 || g_VFX_info[this->typeId]->idle_phases > 0) {
+        if (this->last_action != ACTION_NONE || !this->effect_timers.empty() || g_VFX_info[this->typeId]->idle_phases > 0) {
             this->m_bSelectionDirty = 1;
         }
         this->last_action = ACTION_NONE;
@@ -3291,7 +3291,7 @@ void CUnit::SpawnSpellProjectile() {
     proj->dir = this->dir;
 
     UnitVFXInfo* vfx = g_VFX_info[this->typeId];
-    if (static_cast<int32_t>(vfx->shoot_offset.size()) == 0 || this->action_spell == 0x36) {
+    if (vfx->shoot_offset.empty() || this->action_spell == 0x36) {
         proj->x_pos = this->centerWorldX8 - vfx->center_x + (vfx->selection.right - vfx->selection.left) / 2;
         proj->y_pos = this->centerWorldY8 - vfx->center_y + (vfx->selection.bottom - vfx->selection.top) / 2;
     } else {
@@ -5023,7 +5023,7 @@ void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
             if (sprite2 != nullptr) {
                 sprite2->DrawBlend(x, y, sprite_idx, light, flip);
             }
-            if (static_cast<int32_t>(this->path_history.size()) != 0) {
+            if (!this->path_history.empty()) {
                 int32_t smoke_idx = 0;
                 if (this->typeId == 12) {
                     smoke_idx = 1;

@@ -34,9 +34,9 @@ QuestMap::~QuestMap() {
 
 // 55de84 (client: 537e01)
 void QuestMap::ProcessQueuedEvents() {
-    while (static_cast<int32_t>(this->substructs.size()) != 0) {
+    while (!this->substructs.empty()) {
         DeferredQuestEvent* sub = ListPopFront(this->substructs);
-        if (static_cast<int32_t>(this->substructs.size()) == 0) {
+        if (this->substructs.empty()) {
             this->substructs.clear();
         }
         this->OnEvent(sub->event_type, sub->param_a, sub->param_b);
@@ -101,7 +101,7 @@ void QuestMap::UnregisterQuest(Quest* quest) {
         if (MapLookup(this->glues_map, quest->quest_data.landmark_id, glue)) {
             this->glue = glue;
             glue->map.erase(quest->quest_data.quest_id);
-            if (static_cast<int32_t>(glue->map.size()) == 0) {
+            if (glue->map.empty()) {
                 glue->map.clear();
             }
         }

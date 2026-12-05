@@ -120,7 +120,7 @@ void Outpost::RegenTick() {
             Group* g = *pos++;
             if (g->group_id == this->group_id) {
                 found_group = g;
-                if (static_cast<int32_t>(g->unit_list.size()) > 0) {
+                if (!g->unit_list.empty()) {
                     return; // Group still has live units; don't respawn yet.
                 }
                 break;

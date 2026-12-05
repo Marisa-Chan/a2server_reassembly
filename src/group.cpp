@@ -177,7 +177,7 @@ Group* GroupList::AllocGroup() {
         auto curpos = pos; //save current position for RemoveAt
         Group* grp = *pos++; //get data and iterate to next
 
-        if (grp && static_cast<int32_t>(grp->unit_list.size()) == 0) {
+        if (grp && grp->unit_list.empty()) {
             this->groups.erase(curpos);
             delete grp;
         }

@@ -753,7 +753,7 @@ void TerrainMap::PickNextPathTarget(Unit* unit, Unit* target) {
 
     this->FindPath(unit, target_yx.x, target_yx.y, 0, target);
 
-    if (static_cast<int32_t>(unit->local_path.size()) == 0 && kind == 1) {
+    if (unit->local_path.empty() && kind == 1) {
         unit->eye->order_arrived = 1;
     }
 
@@ -1759,7 +1759,7 @@ void TerrainMap::CollectSackCells(Unit* unit, int32_t flag) {
                     this->sack_cells.push_front(pos);
                 }
             }
-            if (flag != 0 && static_cast<int32_t>(this->sack_cells.size()) != 0) {
+            if (flag != 0 && !this->sack_cells.empty()) {
                 return;
             }
         }
@@ -3224,7 +3224,7 @@ Scenario::Scenario(const char* fname) {
             for (int32_t j = 0; j < 10; j++) {
                 HumanInfo* info = &g_GameDataRes.humans[(uint16_t)human->itemDataID];
                 std::string& item_name = info->equipped_items[j];
-                if (static_cast<int32_t>(item_name.size()) > 0) {
+                if (!item_name.empty()) {
                     if (j == 0) {
                         human->UseItemOrStash(new Weapon(item_name));
                     } else if (j == 1) {

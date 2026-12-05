@@ -861,7 +861,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
 #ifndef A2CLIENT
             // fix_0051946B hook (51946B): unit->monster_info may be null on non-humanoid units.
-            if (unit->monster_info != nullptr && static_cast<int32_t>(unit->monster_info->Values().size()) > 0)
+            if (unit->monster_info != nullptr && !unit->monster_info->Values().empty())
 #endif
             {
                 int32_t max_hp = unit->monster_info->Values()[0].health_max;

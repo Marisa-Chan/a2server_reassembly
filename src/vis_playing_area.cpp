@@ -1468,7 +1468,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                 pak->SetVals(packet_sack->unit_id, 1, packet_sack->xpos, packet_sack->ypos, 0, 0, 0, 0, 1);
 
-                pak->map_player = this->my_main_unit != nullptr ? this->my_main_unit : (static_cast<int32_t>(this->map_players.size()) > 0 ? this->map_players[0] : nullptr);
+                pak->map_player = this->my_main_unit != nullptr ? this->my_main_unit : (!this->map_players.empty() ? this->map_players[0] : nullptr);
                 pak->typeId = packet_sack->type_id & 0x3f;
                 if (pak->typeId > 5) {
                     pak->typeId = 5;
@@ -6739,23 +6739,23 @@ CUnit* VisPlayingArea::PickVoiceUnit() {
         CUnit* unit = (CUnit*)obj;
         if ((unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
             primary.push_back(unit);
-        } else if (static_cast<int32_t>(primary.size()) == 0 && (unit->unitFlags & UNIT_FLAG_CREATURE) != 0) {
+        } else if (primary.empty() && (unit->unitFlags & UNIT_FLAG_CREATURE) != 0) {
             if (unit->equipmentTokens[0] != nullptr) {
                 secondary.push_back(unit);
-            } else if (static_cast<int32_t>(secondary.size()) == 0) {
+            } else if (secondary.empty()) {
                 tertiary.push_back(unit);
             }
         } else if (unit->serverId != 0 && unit->serverId < 0x15) {
             secondary.push_back(unit);
         }
     }
-    if (static_cast<int32_t>(primary.size()) != 0) {
+    if (!primary.empty()) {
         return primary[(static_cast<int32_t>(primary.size()) * rand()) / 0x7FFF];
     }
-    if (static_cast<int32_t>(secondary.size()) != 0) {
+    if (!secondary.empty()) {
         return secondary[(static_cast<int32_t>(secondary.size()) * rand()) / 0x7FFF];
     }
-    if (static_cast<int32_t>(tertiary.size()) != 0) {
+    if (!tertiary.empty()) {
         return tertiary[(static_cast<int32_t>(tertiary.size()) * rand()) / 0x7FFF];
     }
     return nullptr;
@@ -7158,7 +7158,7 @@ void VisPlayingArea::UpdateWorld() {
         }
         delete obj;
     }
-    if (static_cast<int32_t>(arr.size()) != 0) {
+    if (!arr.empty()) {
         update_selection = 1;
     }
 
@@ -7499,7 +7499,7 @@ void VisPlayingArea::ApplyLandscapeFlags(std::vector<uint16_t>* data) {
     uint16_t* land = this->scenario->GetLandscape();
     int32_t x = 8;
     int32_t y = 8;
-    while (static_cast<int32_t>(data->size()) != 0) {
+    while (!data->empty()) {
         for (int32_t i = 0; i < (*data)[0]; i++) {
             uint16_t* cell = land + x + y * this->map_width;
             *cell = (*cell & ~LandscapeTile::SCORCHED_OR_IMP_FLAG) | flag;
@@ -7526,7 +7526,7 @@ void VisPlayingArea::LoadScenario(const char* name) {
     this->minimap_dirty = 1;
     this->SetScenario(this->scenario);
 #ifdef A2CLIENT
-    if (static_cast<int32_t>(g_StructuresInfo.size()) != 0) {
+    if (!g_StructuresInfo.empty()) {
         for (auto it = this->objects.begin(); it != this->objects.end(); ) {
             uint16_t key;
             CGameObject* obj;
@@ -7570,7 +7570,7 @@ VisPlayingArea::~VisPlayingArea() {
 
     delete this->quest_map;
 
-    while (static_cast<int32_t>(this->hero_inventory.size()) != 0) {
+    while (!this->hero_inventory.empty()) {
         Item* item = this->hero_inventory[0];
         delete item;
         VecRemoveAt(this->hero_inventory, 0, 1);
@@ -7883,7 +7883,7 @@ void LoadVfxData() {
         inf->flip = reg.GetInt(tmp.c_str(), "Flip", pinfo != nullptr ? pinfo->flip : 0);
 
         reg.GetInt32Array(tmp.c_str(), "Sound", &inf->sound);
-        if (static_cast<int32_t>(inf->sound.size()) == 0 && pinfo) {
+        if (inf->sound.empty() && pinfo) {
             inf->sound = pinfo->sound;
         }
 
@@ -7900,7 +7900,7 @@ void LoadVfxData() {
         inf->z = reg.GetInt(tmp.c_str(), "Z", pinfo != nullptr ? pinfo->z : 0);
 
         reg.GetInt32Array(tmp.c_str(), "ShootOffset", &inf->shoot_offset);
-        if (static_cast<int32_t>(inf->shoot_offset.size()) == 0 && pinfo) {
+        if (inf->shoot_offset.empty() && pinfo) {
             inf->shoot_offset = pinfo->shoot_offset;
         }
 
@@ -7908,17 +7908,17 @@ void LoadVfxData() {
         std::vector<uint32_t> local_4d0;
 
         reg.GetInt32Array(tmp.c_str(), "MoveAnimTime", &local_2b4);
-        if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
+        if (local_2b4.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "MoveAnimTime", &local_2b4);
         }
 
 
         reg.GetInt32Array(tmp.c_str(), "MoveAnimFrame", &local_4d0);
-        if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
+        if (local_4d0.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "MoveAnimFrame", &local_4d0);
         }
 
-        while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
+        while (!local_2b4.empty() && !local_4d0.empty()) {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
                 inf->move_anim_frames.push_back(local_4d0[0]);
             }
@@ -7929,17 +7929,17 @@ void LoadVfxData() {
 
 
         reg.GetInt32Array(tmp.c_str(), "IdleAnimTime", &local_2b4);
-        if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
+        if (local_2b4.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "IdleAnimTime", &local_2b4);
         }
 
 
         reg.GetInt32Array(tmp.c_str(), "IdleAnimFrame", &local_4d0);
-        if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
+        if (local_4d0.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "IdleAnimFrame", &local_4d0);
         }
 
-        while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
+        while (!local_2b4.empty() && !local_4d0.empty()) {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
                 inf->idle_anim_frames.push_back(local_4d0[0]);
             }
@@ -7951,17 +7951,17 @@ void LoadVfxData() {
 
 
         reg.GetInt32Array(tmp.c_str(), "AttackAnimTime", &local_2b4);
-        if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
+        if (local_2b4.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "AttackAnimTime", &local_2b4);
         }
 
 
         reg.GetInt32Array(tmp.c_str(), "AttackAnimFrame", &local_4d0);
-        if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
+        if (local_4d0.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "AttackAnimFrame", &local_4d0);
         }
 
-        while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
+        while (!local_2b4.empty() && !local_4d0.empty()) {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
                 inf->attack_anim_frames.push_back(local_4d0[0]);
             }
@@ -8406,7 +8406,7 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
             }
             ids.push_back(key);
         }
-        while (static_cast<int32_t>(ids.size()) != 0) {
+        while (!ids.empty()) {
             CGameObject* obj = nullptr;
             MapLookup(this->objects, ids[0], obj);
             this->objects.erase(ids[0]);

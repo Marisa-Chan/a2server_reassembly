@@ -914,7 +914,7 @@ void Unit::ProcessEffects() {
                         #ifndef A2CLIENT
                         // bug_0006: spell values array can be empty (null
                         // m_pData) - skip the add instead of crashing
-                        if (static_cast<int32_t>(this->casting_spell->spell_info->Values().size()) != 0) {
+                        if (!this->casting_spell->spell_info->Values().empty()) {
                             this->charge_countdown += (int8_t)this->casting_spell->spell_info->Values()[0].level;
                         }
                         #else
@@ -1494,7 +1494,7 @@ void Unit::PickUpSack(Sack* sack) {
 
                 // Apply buff scroll effect to self.
                 if (apply_buff && item != nullptr) {
-                    Effect* effect = static_cast<int32_t>(item->_effects.size()) > 0 ? item->_effects.front() : nullptr;
+                    Effect* effect = !item->_effects.empty() ? item->_effects.front() : nullptr;
                     if (effect != nullptr) {
                         this->casting_item = item;
                         Spell* spl = new Spell(static_cast<uint8_t>(effect->spell_or_damage));
@@ -1662,7 +1662,7 @@ void Unit::Die() {
                 std::vector<Item*> result;
                 assort.ArrangeShelfs(100, 1, params.min_cost, params.max_cost, &result);
 
-                if (static_cast<int32_t>(result.size()) > 0) {
+                if (!result.empty()) {
                     int idx = Random0N(static_cast<int32_t>(result.size()) - 1); // [0, m_nSize-1]
                     Item* item = result[idx];
                     item->count = 1;
@@ -1681,7 +1681,7 @@ void Unit::Die() {
             DropPartially(this, this->inventory, gold, is_main);
         }
 #else
-        if ((static_cast<int32_t>(this->inventory->items.size()) > 0 || gold > 0) && this->pOwner != nullptr) {
+        if ((!this->inventory->items.empty() || gold > 0) && this->pOwner != nullptr) {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
             // Inline CreateSackFromInventory: drop inventory as a sack on the map.
             Inventory* sack_items = this->DetachInventory();
@@ -1718,7 +1718,7 @@ void Unit::Die() {
         }
 
         // Create sack if inventory has items.
-        if (static_cast<int32_t>(this->inventory->items.size()) > 0) {
+        if (!this->inventory->items.empty()) {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
 #ifdef A2TANGAR_HAT
             // imp_drop_partially hook (52E264)
@@ -3003,7 +3003,7 @@ void Humanoid::AwardCastExperience(Unit*, int32_t spell_id) {
 
 // 530394 (client: 51c162)
 int32_t Humanoid::GetCorpseDecayTime() {
-    if (static_cast<int32_t>(this->monster_info->Values().size()) == 0) {
+    if (this->monster_info->Values().empty()) {
         return 8;
     }
     int32_t val = this->monster_info->Values().data()->protection_magic[4];

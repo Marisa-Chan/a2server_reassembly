@@ -997,7 +997,7 @@ void MainWindow::ShowCurrentTownDialog() {
     this->app_initialized = 0;
 
     if (g_SoundSettings.music_allowed != 0) {
-        if (static_cast<int32_t>(this->music_player->GetPlaylist().size()) == 0 || this->music_player->GetPlaylist()[0] != (*plist)[0]) {
+        if (this->music_player->GetPlaylist().empty() || this->music_player->GetPlaylist()[0] != (*plist)[0]) {
             this->music_player->SetPlayList(*plist);
         }
         this->music_player->Play();
@@ -2310,14 +2310,14 @@ void MainWindow::IdleLoop() {
                 
                 // Check if should shut down.
                 if (this->shutdown_pending != 0) {
-                    if (static_cast<int32_t>(g_Server->FileList.size()) == 0) {
+                    if (g_Server->FileList.empty()) {
                         PostMessage(WM_CLOSE, 0, 0);
                     }
                 }
                 
                 if (g_Server->game_started != 0) {
                     if (g_PlayersList->CountHumanPlayers() == 0) {
-                        if (static_cast<int32_t>(g_Server->FileList.size()) == 0) {
+                        if (g_Server->FileList.empty()) {
                             g_Server->ProcessPlayers();
 
                             this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
@@ -3260,7 +3260,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->vis_root->Redraw();
     }
 
-    if (this->dialogsMask == DIALOG_MASK_INGAME && static_cast<int32_t>(g_DeferredEventIds.size()) != 0) {
+    if (this->dialogsMask == DIALOG_MASK_INGAME && !g_DeferredEventIds.empty()) {
         PostMessage(MAIN_MSG_SHOW_EVENT_DIALOG, g_DeferredEventIds[0], 0);
         VecRemoveAt(g_DeferredEventIds, 0);
     }
@@ -3405,7 +3405,7 @@ void MainWindow::AutosaveGame() {
         char buf[256];
 
         for (int i = 0; i < 10; i++) {
-            if (static_cast<int32_t>(local_248[i].size()) != 0) {
+            if (!local_248[i].empty()) {
                 sprintf(buf, "Group%d", i);
                 local_180.SetInt16Array("Objects", buf, local_248[i]);
             }
@@ -4422,7 +4422,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case MAIN_MSG_SELECT_MAP: {
         char* token = strstr(GameApp::theApp.m_lpCmdLine, "-map\"");
         if (!token) {
-            if (static_cast<int32_t>(g_ServerConfig.map_names.size()) == 0) {
+            if (g_ServerConfig.map_names.empty()) {
                 this->vis_netmapsel = new VisNetMapSelection(1, 0, -64, 640, 480, &this->current_map_name);
                 this->PopUpScreen(this->vis_netmapsel);
             } else {
@@ -4591,7 +4591,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                     local_95c.push_back(i + 1);
                 }
             }
-            if (static_cast<int32_t>(local_95c.size()) != 0) {
+            if (!local_95c.empty()) {
                 this->SpawnScenarioMissionUnits(ScenarioGetVar(0x300), local_95c);
                 this->vis_map_context->ProcessPackets(0);
             }
@@ -5261,14 +5261,14 @@ void MainWindow::LoadObjectGfx() {
 
         reg.GetInt32Array(buf, "AnimationTime", &animationTime);
         if (parentID != -1) {
-            if (static_cast<int32_t>(animationTime.size()) == 0) {
+            if (animationTime.empty()) {
                 reg.GetInt32Array(parnt, "AnimationTime", &animationTime);
             }
         }
 
         reg.GetInt32Array(buf, "AnimationFrame", &animationFrame);
         if (parentID != -1) {
-            if (static_cast<int32_t>(animationFrame.size()) == 0) {
+            if (animationFrame.empty()) {
                 reg.GetInt32Array(parnt, "AnimationFrame", &animationFrame);
             }
         }

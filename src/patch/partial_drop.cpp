@@ -130,7 +130,7 @@ void DropRndWearedItems(Unit* unit, Inventory* item_list_dst, float probability)
 
 void CopyInventoryToMap(Unit* unit, Inventory* inventory, int32_t money, int32_t main_unit)
 {
-    if (static_cast<int32_t>(inventory->items.size()) > 0 || money != 0) {
+    if (!inventory->items.empty() || money != 0) {
         unit->CreateSackFromInventory(inventory, money, main_unit);
     } else {
         delete inventory;
@@ -155,13 +155,13 @@ void DropPartially(Unit* unit, Inventory* /*unused*/, int32_t money, int32_t mai
         if (IsGigaPlayer(unit) || IsPurePlayer(unit)) {
             delete bag;
         } else {
-            if (static_cast<int32_t>(bag->items.size()) > 0 || money != 0) {
+            if (!bag->items.empty() || money != 0) {
                 PoisonStapleCell(unit->position);
             }
             CopyInventoryToMap(unit, bag, money, main_unit);
         }
     } else if (unit->inventory != nullptr) {
-        bool will_drop = static_cast<int32_t>(unit->inventory->items.size()) > 0 || money != 0;
+        bool will_drop = !unit->inventory->items.empty() || money != 0;
         if (will_drop) {
             StapleCellOnMobKill(unit);
         }

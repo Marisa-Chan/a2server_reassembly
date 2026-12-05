@@ -97,7 +97,7 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
         fnt = g_font2;
     }
 
-    bool restart = static_cast<int32_t>(this->text.size()) == 0;
+    bool restart = this->text.empty();
 
 #ifdef A2CLIENT
     // CHAT_logStrings hook (4021FE): every added chat line is echoed
@@ -143,7 +143,7 @@ void HudMessageLog::AddWithCheck(const char* msg, uint16_t* clr, uint32_t t) {
             }
         }
 
-        if (static_cast<int32_t>(lines.size()) == 1 && static_cast<int32_t>(this->text.size()) != 0) {
+        if (static_cast<int32_t>(lines.size()) == 1 && !this->text.empty()) {
             if (this->text[(static_cast<int32_t>(this->text.size()) - 1)] == s) {
                 return;
             }
@@ -227,7 +227,7 @@ void HudMessageLog::SetRect(const Rect& r) {
 
 // 402585 (client: 402585)
 void HudMessageLog::Update() {
-    if (static_cast<int32_t>(this->text.size()) == 0) {
+    if (this->text.empty()) {
         return;
     }
 
@@ -1071,7 +1071,7 @@ void VisChatInputBox::Draw() {
         line = this->input_line;
     }
 
-    if (static_cast<int32_t>(this->history.size()) == 0) {
+    if (this->history.empty()) {
         this->DrawInputLine(&line);
     } else {
         this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight(), line.c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
@@ -1095,7 +1095,7 @@ int32_t VisChatInputBox::OnKeyDown(uint32_t wparam) {
         result = 1;
         break;
     case VK_RETURN:
-        if (static_cast<int32_t>(this->input_line.size()) != 0) {
+        if (!this->input_line.empty()) {
             this->history.push_back(this->input_line);
             this->input_line.clear();
         }
@@ -1179,7 +1179,7 @@ void VisChatInputBox::ResetInputState() {
 void VisChatInputBox::RecallHistoryPrev() {
     this->history = this->history_backup;
     this->input_line.clear();
-    if (static_cast<int32_t>(this->history.size()) != 0) {
+    if (!this->history.empty()) {
         this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
         VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
     }
@@ -1210,7 +1210,7 @@ void VisChatInputBox::AppendInputChar(uint8_t ch) {
 void VisChatInputBox::BackspaceInputChar() {
     this->input_line = StrLeft(this->input_line, static_cast<int32_t>(this->input_line.size()) - 1);
     StrTrimLeft(this->input_line);
-    if (static_cast<int32_t>(this->input_line.size()) == 0 && static_cast<int32_t>(this->history.size()) > 0) {
+    if (this->input_line.empty() && !this->history.empty()) {
         this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
         VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
         StrTrimLeft(this->input_line);
@@ -1309,7 +1309,7 @@ void VisChatInputBox::CompletePlayerName() {
                 j++;
             }
         }
-        if (static_cast<int32_t>(candidates.size()) == 0) {
+        if (candidates.empty()) {
             return;
         }
     }
@@ -1427,7 +1427,7 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_RETURN) {
         // consoleEnter + addString: VisChatInputBox::OnKeyDown already moved any
         // non-empty input_line into history; empty Enter closes without sending.
-        if (this->text_block != nullptr && static_cast<int32_t>(this->text_block->history.size()) != 0) {
+        if (this->text_block != nullptr && !this->text_block->history.empty()) {
             std::vector<std::string>* entry = new std::vector<std::string>();
             *entry = this->text_block->history;
             s_sent_history.push_back(entry);

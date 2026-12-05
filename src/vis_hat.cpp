@@ -568,7 +568,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                 sel_index = static_cast<int32_t>(g_WwwServerList.size()) - 1;
             }
 #ifdef A2CLIENT
-            if (static_cast<int32_t>(g_WwwServerList.size()) > 0 && sel_index < 0) {
+            if (!g_WwwServerList.empty() && sel_index < 0) {
                 sel_index = 0;
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
                 for (int32_t i = 0; i < static_cast<int32_t>(list->entries.size()); i++) {

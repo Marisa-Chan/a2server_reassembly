@@ -733,7 +733,7 @@ void MapLoader::SpawnRandomSacks(int count) {
         uint8_t x = (uint8_t)(Random0N(x_range) + 10);
         uint8_t y = (uint8_t)(Random0N(y_range) + 10);
         int gold = 0;
-        if (static_cast<int32_t>(inventory->items.size()) == 0) {
+        if (inventory->items.empty()) {
             gold = Random0N(400) + 100;
         }
         TokenPos pos(x, y, MapStuff_Instance);
@@ -744,7 +744,7 @@ void MapLoader::SpawnRandomSacks(int count) {
 
 // 59bedb (client: 56ad8b)
 void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
-    if (static_cast<int32_t>(group->unit_list.size()) == 0) {
+    if (group->unit_list.empty()) {
         return;
     }
 
@@ -1051,7 +1051,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
         // that does not match advances the cursor twice, so the unit after it is never examined.
         for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
             Unit* unit = *pos++;
-            if (static_cast<int32_t>(unit->name.size()) != 0) {
+            if (!unit->name.empty()) {
                 if (unit->server_id - 21 == idx) {
                     return unit;
                 }
@@ -2314,7 +2314,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // Rebuild name: if var_38 is non-empty, include suffix; otherwise just var_34.
-    if (static_cast<int32_t>(clan.size()) != 0) {
+    if (!clan.empty()) {
         name = var_34 + '|' + clan;
     } else {
         name = var_34;
@@ -3222,7 +3222,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 
                     settings::PlayerSettings* player_settings = settings::FindOrCreate(player->name.c_str());
 
-                    if (static_cast<int32_t>(args.size()) > 0) {
+                    if (!args.empty()) {
                         std::vector<std::string> matching_maps;
                         for (int32_t i = map_index + 1; i < static_cast<int32_t>(map_files.size()); i++) {
                             if (StrFind(all_map_names[i], args.c_str()) >= 0) {
@@ -3237,7 +3237,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                         } else if (matching_maps.size() > 1) {
                             std::string names;
                             for (size_t i = 0; i < matching_maps.size(); i++) {
-                                if (static_cast<int32_t>(names.size()) > 0) {
+                                if (!names.empty()) {
                                     names += ", ";
                                 }
                                 names += matching_maps[i];
@@ -3263,7 +3263,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                         }
                     });
 
-                    if (static_cast<int32_t>(args.size()) == 0) {
+                    if (args.empty()) {
                         // No vote cast: show the current tally.
                         for (auto vote_it = current_votes.begin(); vote_it != current_votes.end(); ++vote_it) {
                             std::string m;
@@ -3341,7 +3341,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 {"earth protection", 0x13},
             };
 
-            if (static_cast<int32_t>(args.size()) == 0) {
+            if (args.empty()) {
                 player_settings->autobuff_mask = 0;
                 player_settings->last_modified = time(nullptr);
                 g_NetStru1_main.AnnouncePlayerName("Autobuff mask reset, all spells are allowed", player);
@@ -3514,7 +3514,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 }
             }
 
-            if (static_cast<int32_t>(filter.size()) > 0) {
+            if (!filter.empty()) {
                 if (tangar_quests::CountMatchingMobs(filter.c_str()) == 0) {
                     std::string nomatch;
                     nomatch = StrFormat("'%s' does not match any mobs, quest filter unchanged", filter.c_str());
@@ -3529,9 +3529,9 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             player_settings->last_modified = time(nullptr);
 
             std::string reply2;
-            if (static_cast<int32_t>(filter.size()) > 0 && mob_count > 0) {
+            if (!filter.empty() && mob_count > 0) {
                 reply2 = StrFormat("Quest filter set to '%s', mob count set to %d", filter.c_str(), mob_count);
-            } else if (static_cast<int32_t>(filter.size()) > 0) {
+            } else if (!filter.empty()) {
                 reply2 = StrFormat("Quest filter set to '%s'", filter.c_str());
             } else {
                 reply2 = "Quest filter reset";
@@ -4098,7 +4098,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     std::string arg = StrMid(trimmed, 8);
                     StrTrimLeft(arg);
                     StrTrimRight(arg);
-                    if (static_cast<int32_t>(arg.size()) > 0 && CheckInt(arg.c_str())) {
+                    if (!arg.empty() && CheckInt(arg.c_str())) {
                         what = StrToUInt(arg.c_str());
                     }
                 }
@@ -5210,7 +5210,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
             UnitList* unit_list = player->unit_list;
-            Unit* unit = (unit_list && static_cast<int32_t>(unit_list->unit_list.size()) > 0)
+            Unit* unit = (unit_list && !unit_list->unit_list.empty())
                         ? unit_list->unit_list.front()
                         : nullptr;
 
@@ -6289,7 +6289,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 // server: none (client: 4f9a78) - Allods2.exe Join Player
 void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetClientPeer* client, uint32_t params) {
     //Allods2.exe 4f9a78    Join Player
-    if (static_cast<int32_t>(name.size()) < 1) {
+    if (name.empty()) {
         std::string str;
         str = StrFormat("Illegal player %s ID: %d", name.c_str(), id);
         LogMessage(str);
@@ -6647,7 +6647,7 @@ void Server::HatKeepaliveTick() {
         }
     }
 
-    if (static_cast<int32_t>(this->FileList.size()) == 0) {
+    if (this->FileList.empty()) {
         return;
     }
 
@@ -7460,7 +7460,7 @@ void Server::ProcessHatConnections() {
 // 5013d4 (client: 4fb99d)
 void Server::EnsurePlayerGroup(Player* player) {
     Group* group;
-    if (static_cast<int32_t>(player->group_list->groups.size()) == 0) {
+    if (player->group_list->groups.empty()) {
         group = nullptr;
     } else {
         group = player->group_list->groups.front();
@@ -7471,13 +7471,13 @@ void Server::EnsurePlayerGroup(Player* player) {
         player->group_list->groups.push_back(group);
     }
 
-    while (static_cast<int32_t>(group->unit_list.size()) == 0 && static_cast<int32_t>(player->group_list->groups.size()) > 1) {
+    while (group->unit_list.empty() && static_cast<int32_t>(player->group_list->groups.size()) > 1) {
         auto node = ListFind(player->group_list->groups, group);
         if (node != player->group_list->groups.end()) {
             player->group_list->groups.erase(node);
         }
         delete group;
-        if (static_cast<int32_t>(player->group_list->groups.size()) == 0) {
+        if (player->group_list->groups.empty()) {
             group = nullptr;
         } else {
             group = player->group_list->groups.front();
@@ -7491,7 +7491,7 @@ void Server::EnsurePlayerGroup(Player* player) {
         y = player->building_entered_from_yx >> 8;
     } else {
         std::vector<uint16_t>& drop_locations = this->map_loader.drop_locations;
-        if (static_cast<int32_t>(drop_locations.size()) > 0) {
+        if (!drop_locations.empty()) {
             int32_t index = Random0N(static_cast<int32_t>(drop_locations.size()) - 1);
             if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
                 index = player->team;
@@ -7793,7 +7793,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
 
     case HAT_CHAR_RETURN: { // 0xd3 - Character return confirmation from hat
             std::string login(pkt_join->name);
-            if (static_cast<int32_t>(this->FileList.size()) == 0) {
+            if (this->FileList.empty()) {
                 LogMessage("Confirmation from hat for non-sended character. Login: " + login);
                 return;
             }
@@ -7808,7 +7808,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
             std::error_code ec;
             std::filesystem::remove((g_ServerConfig.chr_base + login).c_str(), ec);
             LogMessage(login + "'s character returned to hat");
-            if (static_cast<int32_t>(this->FileList.size()) == 0 && this->hat_uploads_pending != 0) {
+            if (this->FileList.empty() && this->hat_uploads_pending != 0) {
                 CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
                 this->hat_uploads_pending = 0;
             }
@@ -7824,7 +7824,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
             this->LoadSavedSacks();
         }
         this->hat_id = packet_2dwords->param1;
-        if (static_cast<int32_t>(this->FileList.size()) == 0) {
+        if (this->FileList.empty()) {
             this->hat_uploads_pending = 0;
             CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
         } else {
@@ -8687,7 +8687,7 @@ void Server::SaveGame(std::string* filename) {
         while (group_it != groups.end()) {
             auto cur = group_it;
             Group* g = *group_it++;
-            if (static_cast<int32_t>(g->unit_list.size()) == 0) {
+            if (g->unit_list.empty()) {
                 groups.erase(cur);
                 delete g;
             }

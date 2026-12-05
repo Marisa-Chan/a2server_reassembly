@@ -66,7 +66,7 @@ void VisGlobalMap::Draw() {
     this->gmap->Draw(screen_x, screen_y, 0, 0, 0);
 
     if (this->umoirMapMode == 0) {
-        if (static_cast<int32_t>(this->travelRoutePoints.size()) == 0 && this->travelProgress == 0) {
+        if (this->travelRoutePoints.empty() && this->travelProgress == 0) {
             this->OnMapClick();
         }
     } else {
@@ -283,7 +283,7 @@ void GlobalMapGraph::BuildAdjacency() {
                             this->adjacencyMatrix[i][j] = new std::vector<Point>();
                             VecInsertAt(*this->adjacencyMatrix[i][j], 0, &foundPoints);
                             reverseBuf.clear();
-                            while (static_cast<int32_t>(foundPoints.size()) != 0) {
+                            while (!foundPoints.empty()) {
                                 VecInsertAt(reverseBuf, 0, foundPoints[0], 1);
                                 VecRemoveAt(foundPoints, 0, 1);
                             }

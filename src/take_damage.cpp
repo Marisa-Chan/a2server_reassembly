@@ -105,7 +105,7 @@ void __cdecl TakeDamage::AddDamage(std::vector<TakeDamage>* arr, const TakeDamag
 
 // 45ddf6 (client: 461a16)
 void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
-    if (static_cast<int32_t>(arr->size()) == 0) {
+    if (arr->empty()) {
         return;
     }
 

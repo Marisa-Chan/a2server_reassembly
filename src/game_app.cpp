@@ -435,7 +435,7 @@ int32_t ParseConfig(const char* fname) {
             // Maps section
             StrTrimLeft(lowered);
             StrTrimRight(lowered);
-            if (static_cast<int32_t>(lowered.size()) == 0) {
+            if (lowered.empty()) {
                 continue; // Empty maps lines don't increment line_num (matches original)
             }
             if (eq_pos == -1) {
@@ -584,7 +584,7 @@ int32_t ParseConfig(const char* fname) {
                 g_ServerConfig.report_to_www.push_back(lowered);
             } else {
                 StrTrimRight(lowered);
-                if (static_cast<int32_t>(lowered.size()) != 0) {
+                if (!lowered.empty()) {
                     return line_num;
                 }
             }
@@ -1455,7 +1455,7 @@ void __cdecl AppFindSavesList(std::vector<WIN32_FIND_DATAA>* list, int p) {
     FindClose(hFindFile);
 
     
-    if (static_cast<int32_t>(list->size()) != 0) {
+    if (!list->empty()) {
         qsort(list->data(), static_cast<int32_t>(list->size()), sizeof(WIN32_FIND_DATAA), SaveListCompare);
     }
 

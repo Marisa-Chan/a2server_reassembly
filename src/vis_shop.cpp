@@ -695,7 +695,7 @@ void VisShop::ResetInfoPanelButtons() {
 // 4bc8d7 (client: 4c12a4)
 void VisShop::UpdateShopTips() {
     if (this->tips != nullptr) {
-        if (static_cast<int32_t>(this->to_buy->grid_source->size()) != 0 && this->tips_update_flag == 0) {
+        if (!this->to_buy->grid_source->empty() && this->tips_update_flag == 0) {
             this->tips_update_flag = 1;
             std::string tips_text;
             MissionGetTips(4, &tips_text);
@@ -712,7 +712,7 @@ void VisShop::ReturnPendingBuyItems() {
 #ifdef A2CLIENT
     return;
 #endif
-    while (static_cast<int32_t>(this->to_buy->grid_source->size()) != 0) {
+    while (!this->to_buy->grid_source->empty()) {
         TokenEntry* first = (*this->to_buy->grid_source)[0];
         removed = this->to_buy->PickupSlotItem(0, first->count);
         if (removed != nullptr) {

@@ -475,7 +475,7 @@ void World::BuildAllyList(Group* group) {
 
     this->PruneUnconsciousTargets();
 
-    if (static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0 && static_cast<int32_t>(this->unconscious_list.unit_list.size()) != 0) {
+    if (this->nearby_list.unit_list.empty() && !this->unconscious_list.unit_list.empty()) {
         this->nearby_list.unit_list.clear();
         for (auto it = this->unconscious_list.unit_list.begin(); it != this->unconscious_list.unit_list.end();) {
             Unit* u = *it++;
@@ -532,7 +532,7 @@ void World::ScanNearbyUnits(Group* group) {
     this->FilterByRelation(head, &this->nearby_list, 0);
     this->PruneUnconsciousTargets();
 
-    if (static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0 && static_cast<int32_t>(this->unconscious_list.unit_list.size()) != 0) {
+    if (this->nearby_list.unit_list.empty() && !this->unconscious_list.unit_list.empty()) {
         this->nearby_list.unit_list.clear();
         for (auto other_it = this->unconscious_list.unit_list.begin(); other_it != this->unconscious_list.unit_list.end();) {
             Unit* u = *other_it++;
@@ -699,7 +699,7 @@ void World::CollectRayTargets(Unit* caster, Unit* target, std::list<Unit*>* unit
     this->RecordUnitHit(caster, target, 0);
     this->ScanNearbyUnits(caster->group);
 
-    if (static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0) {
+    if (this->nearby_list.unit_list.empty()) {
         units->push_back(target);
         return;
     }
@@ -860,7 +860,7 @@ void World::AiAttackBrain(Group* group, uint16_t target_yx) {
 // 5aece7 (client: 57ce57)
 void World::AiSwarmBrain(Group* group, uint16_t target_yx) {
     this->ScanNearbyUnits(group);
-    if (static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0) {
+    if (this->nearby_list.unit_list.empty()) {
         this->AiMoveBrain(group, target_yx);
     } else {
         this->AssignNearbyTargets(group);
@@ -1095,7 +1095,7 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
     if (target == nullptr) {
         PosYX yx = caster->position->GetYX();
         UnitList* list = (spell->is_defensive != 0) ? this->GetNearbyAllies(caster, yx) : this->GetNearbyEnemies(caster, yx);
-        if (static_cast<int32_t>(list->unit_list.size()) != 0) {
+        if (!list->unit_list.empty()) {
             target = list->unit_list.front();
         }
     }
@@ -1603,7 +1603,7 @@ void World::AcquireNearestTarget(Unit* unit) {
     this->FilterByRelation(unit, &this->nearby_list, 0);
     this->PruneUnconsciousTargets();
 
-    if (static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0 && static_cast<int32_t>(this->unconscious_list.unit_list.size()) != 0) {
+    if (this->nearby_list.unit_list.empty() && !this->unconscious_list.unit_list.empty()) {
         std::list<Unit*>* alt = &this->unconscious_list.unit_list;
         auto unit_it = alt->begin();
         while (unit_it != alt->end()) {
@@ -1615,7 +1615,7 @@ void World::AcquireNearestTarget(Unit* unit) {
 
     Unit* best_target = nullptr;
     uint32_t best_diff = 300;
-    if (static_cast<int32_t>(this->nearby_list.unit_list.size()) != 0) {
+    if (!this->nearby_list.unit_list.empty()) {
         auto unit_it = this->nearby_list.unit_list.begin();
         while (unit_it != this->nearby_list.unit_list.end()) {
             Unit* other = *unit_it++;
@@ -2606,7 +2606,7 @@ void World::BuildTargetLists(Unit* unit) {
     this->FilterByRelation(unit, &this->nearby_list, 0);
     this->PruneUnconsciousTargets();
 
-    if (static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0 && static_cast<int32_t>(this->unconscious_list.unit_list.size()) != 0) {
+    if (this->nearby_list.unit_list.empty() && !this->unconscious_list.unit_list.empty()) {
         this->nearby_list.unit_list.clear();
         auto it = this->unconscious_list.unit_list.begin();
         while (it != this->unconscious_list.unit_list.end()) {
@@ -2734,7 +2734,7 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
     if (chosen_target == nullptr) {
         uint16_t unit_yx = unit->position->CompatGetYX();
         UnitList* nearby_list = this->GetNearbyEnemies(unit, unit_yx);
-        if (static_cast<int32_t>(nearby_list->unit_list.size()) != 0) {
+        if (!nearby_list->unit_list.empty()) {
             chosen_target = nearby_list->unit_list.front();
         }
     }
@@ -3742,7 +3742,7 @@ void World::PickHealSpell(Unit* unit, Unit* target) {
 // 5a65bb (client: 57472b) - pick a nearby target for `unit` from units around `target`.
 void World::PickAdjacentEnemy(Unit* unit, Unit* target) {
     UnitList* list = this->GetNearbyUnits(target);
-    if (list == nullptr || static_cast<int32_t>(list->unit_list.size()) == 0) {
+    if (list == nullptr || list->unit_list.empty()) {
         this->SetIdleOrRetreat(unit, 0);
         return;
     }
@@ -3922,7 +3922,7 @@ void World::TeleportAwayFromEnemies(Unit* unit) {
     PosYX pos = unit->position->GetYX();
     UnitList* list = this->map_stuff->BuildNearbyUnitList(pos, 2);
     this->FilterByRelation(unit, list, 0);
-    if (static_cast<int32_t>(list->unit_list.size()) == 0) {
+    if (list->unit_list.empty()) {
         this->DoGuardScan(unit);
     } else {
         uint32_t packed_yyxx = this->ComputeListAvgPos(list);
@@ -3957,7 +3957,7 @@ int32_t World::WantsRetreat(Unit* unit) {
     PosYX yx = unit->position->CompatGetYX();
     UnitList* list = this->map_stuff->BuildNearbyUnitList(yx, range);
     this->FilterByRelation(unit, list, 0);
-    return static_cast<int32_t>(list->unit_list.size()) != 0 ? 1 : 0;
+    return !list->unit_list.empty() ? 1 : 0;
 }
 
 // Check whether the unit is below its withdraw threshold and has nearby enemies.
@@ -3971,7 +3971,7 @@ int32_t World::MustFlee(Unit* unit) {
     PosYX yx = unit->position->CompatGetYX();
     UnitList* list = this->map_stuff->BuildNearbyUnitList(yx, 2);
     this->FilterByRelation(unit, list, 0);
-    return static_cast<int32_t>(list->unit_list.size()) != 0 ? 1 : 0;
+    return !list->unit_list.empty() ? 1 : 0;
 }
 
 // 5a8cd8 (client: 576e48) - helper for ProcessUnitRecall.
@@ -3986,7 +3986,7 @@ void World::FleeFromEnemies(Unit* unit) {
     PosYX pos = unit->position->GetYX();
     UnitList* list = this->map_stuff->BuildNearbyUnitList(pos, 2);
     this->FilterByRelation(unit, list, 0);
-    if (static_cast<int32_t>(list->unit_list.size()) == 0) {
+    if (list->unit_list.empty()) {
         this->DoGuardScan(unit);
     } else {
         uint32_t packed_yyxx = this->ComputeListAvgPos(list);
@@ -4046,7 +4046,7 @@ void World::AdvancePatrol(Unit* unit) {
     }
 
     UnitList* list = this->GetNearbyEnemies(unit, unit->ai_state->anchor_pos);
-    if (static_cast<int32_t>(list->unit_list.size()) != 0) {
+    if (!list->unit_list.empty()) {
         this->DoAttackTarget(unit, list->unit_list.front());
     } else {
         PosYX current_pos = unit->position->GetYX();
@@ -4091,7 +4091,7 @@ UnitList* World::GetNearbyUnits(Unit* unit) {
 // 5a54b8 (client: 573628)
 void World::DoAttackMove(Unit* unit, uint16_t command_to) {
     UnitList* list = this->GetNearbyEnemies(unit, unit->position->GetYX());
-    if (list != nullptr && static_cast<int32_t>(list->unit_list.size()) != 0) {
+    if (list != nullptr && !list->unit_list.empty()) {
         this->DoAttackTarget(unit, list->unit_list.front());
     } else {
         this->DoMoveStep(unit, command_to);
@@ -4129,7 +4129,7 @@ void World::DoGatherLootStep(Unit* unit) {
         return;
     }
     this->map_stuff->CollectSackCells(unit, 1);
-    if (static_cast<int32_t>(this->map_stuff->sack_cells.size()) == 0) {
+    if (this->map_stuff->sack_cells.empty()) {
         this->OrderHoldPosition(unit);
     } else {
         unit->ai_state->command_to = this->map_stuff->sack_cells.front();
@@ -4282,7 +4282,7 @@ void World::JitterGuardRange(Group* group) {
 
 // 5af623 (client: 57d793)
 void World::FlagEmptyGroup(Group* group) {
-    if (static_cast<int32_t>(group->unit_list.size()) == 0) {
+    if (group->unit_list.empty()) {
         group->order_state->order = GroupOrderState::ORDER_IDLE_ALL;
     }
 }
@@ -4445,7 +4445,7 @@ int32_t World::GetTargetScore(Unit* unit, Unit* target) {
 
 // 5ae471 (client: 57c5e1)
 void World::AssignBestTargets(Group* group) {
-    if (static_cast<int32_t>(group->unit_list.size()) == 0 || static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0) {
+    if (group->unit_list.empty() || this->nearby_list.unit_list.empty()) {
         for (auto it = group->unit_list.begin(); it != group->unit_list.end();) {
             Unit* unit = *it++;
             unit->ai_state->auto_target = nullptr;
@@ -4491,7 +4491,7 @@ void World::PruneNearbyUnits(uint16_t pos_yx, uint8_t max_distance) {
 
 // 5ae2d4 (client: 57c444)
 void World::AssignNearbyTargets(Group* group) {
-    if (static_cast<int32_t>(group->unit_list.size()) == 0 || static_cast<int32_t>(this->nearby_list.unit_list.size()) == 0) {
+    if (group->unit_list.empty() || this->nearby_list.unit_list.empty()) {
         for (auto it = group->unit_list.begin(); it != group->unit_list.end();) {
             Unit* unit = *it++;
             unit->ai_state->auto_target = nullptr;

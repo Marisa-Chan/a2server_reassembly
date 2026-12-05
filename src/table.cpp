@@ -100,7 +100,7 @@ void TableLine::ParseValue(std::string str, int32_t type_id, int32_t* out_value,
         return;
     }
 
-    if (static_cast<int32_t>(str.size()) > 0) {
+    if (!str.empty()) {
         *out_value = atoi(str.c_str());
     } else {
         *out_value = -1;
@@ -781,7 +781,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
     for (int32_t i = static_cast<int32_t>(this->armors.size()) - 1; i >= 1; i--) {
         if (stripped_name == this->armors[i].name) {
             Item* item = new Armor(shape_id, material_id, (uint8_t)i);
-            if (static_cast<int32_t>(extra.size()) > 0) {
+            if (!extra.empty()) {
                 item->ApplyPropertyString(extra);
             }
             return item;
@@ -791,7 +791,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
     for (int32_t i = static_cast<int32_t>(this->weapons.size()) - 1; i >= 1; i--) {
         if (base_name == this->weapons[i].name) {
             Item* item = new Weapon(shape_id, material_id, (uint8_t)i);
-            if (static_cast<int32_t>(extra.size()) > 0) {
+            if (!extra.empty()) {
                 item->ApplyPropertyString(extra);
             }
             return item;
@@ -809,7 +809,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
     for (int32_t i = static_cast<int32_t>(this->shields.size()) - 1; i >= 1; i--) {
         if (stripped_name == this->shields[i].name) {
             Item* item = new Shield(shape_id, material_id, (uint8_t)i);
-            if (static_cast<int32_t>(extra.size()) > 0) {
+            if (!extra.empty()) {
                 item->ApplyPropertyString(extra);
             }
             return item;
@@ -819,7 +819,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
     for (int32_t i = static_cast<int32_t>(this->magic_items.size()) - 1; i >= 1; i--) {
         if (base_name == this->magic_items[i].name) {
             Item* item = new Item(item_slot::magic_item, (uint8_t)i);
-            if (static_cast<int32_t>(extra.size()) > 0) {
+            if (!extra.empty()) {
                 item->_effects.clear();
                 item->ApplyPropertyString(extra);
             }
@@ -874,13 +874,13 @@ void GameDataRes::StripMaterialPrefix(int material_id, std::string* name) {
 int GameDataRes::GetMonsterDataIndex(uint8_t type_id, uint8_t face) {
     if (type_id < unit_type::monster_first && type_id != unit_type::boss_a && type_id != unit_type::boss_b) {
         for (int32_t i = 1; i < static_cast<int32_t>(this->humans.size()); i++) {
-            if (static_cast<int32_t>(this->humans[i].name.size()) != 0 && this->humans[i].Values()[0].type_id == type_id) {
+            if (!this->humans[i].name.empty() && this->humans[i].Values()[0].type_id == type_id) {
                 return i;
             }
         }
     } else {
         for (int32_t i = 1; i < static_cast<int32_t>(this->monsters.size()); i++) {
-            if (static_cast<int32_t>(this->monsters[i].name.size()) != 0 && this->monsters[i].Values()[0].type_id == type_id && this->monsters[i].Values()[0].face == face) {
+            if (!this->monsters[i].name.empty() && this->monsters[i].Values()[0].type_id == type_id && this->monsters[i].Values()[0].face == face) {
                 return i;
             }
         }
@@ -898,7 +898,7 @@ int GameDataRes::GetRandomRecruitIndex(int experience) {
         MonsterInfo& monster = this->monsters[i];
 
         // Skip fake entries?
-        if (static_cast<int32_t>(monster.name.size()) == 0) {
+        if (monster.name.empty()) {
             continue;
         }
 
@@ -980,7 +980,7 @@ int GameDataRes::GetRandomRecruitIndex(int experience) {
 // 5126a2 (client: 50625b) - Get monster table index by type and face
 int GameDataRes::GetMonsterTableIndex(uint8_t type, uint8_t face) {
     for (int32_t i = static_cast<int32_t>(this->monsters.size()) - 1; i > 0; i--) {
-        if (static_cast<int32_t>(this->monsters[i].values.size()) == 0) {
+        if (this->monsters[i].values.empty()) {
             continue;
         }
 

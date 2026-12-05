@@ -104,7 +104,7 @@ CVisualObject::CVisualObject(int32_t _id, const RECT& r, const char* str) {
 
 // 4d707a (client: 4db98a)
 CVisualObject::~CVisualObject() {
-    while (static_cast<int32_t>(this->childs.size()) != 0) {
+    while (!this->childs.empty()) {
         CVisualObject* obj = this->childs[0];
         VecRemoveAt(this->childs, 0, 1);
         if (obj) {
@@ -1909,7 +1909,7 @@ std::string& VisListBox::GetItem(int32_t idx) {
 // 450830 (client: 453130)
 void VisListBox::RemoveItem(int32_t idx) {
     VecRemoveAt(this->entries, idx);
-    this->selected_index -= (static_cast<int32_t>(this->entries.size()) == 0); // WAT?
+    this->selected_index -= (this->entries.empty()); // WAT?
 }
 
 
@@ -3535,7 +3535,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
     textbox->SetText(name);
     *name_end = first_char;
 
-    if (static_cast<int32_t>(text.size()) == 0) {
+    if (text.empty()) {
         char gender = 0;
         if (this->spoken_by_player != 0 || id == 0x15) {
             CUnit* unit = main_wnd->vis_map_context->FindOrCreateUnitByServerId(0x15);
@@ -3592,7 +3592,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
         }
     }
 
-    if (static_cast<int32_t>(text.size()) != 0) {
+    if (!text.empty()) {
         this->speech_sample = new SfxSample(("speech\\" + text + ".wav").c_str());
         this->speech_sample->LoadSample();
         this->speech_sample->Play(g_SoundSettings.speech_pos, 0, 0, 0x80, 0);

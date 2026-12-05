@@ -766,7 +766,7 @@ void CFameHall::LoadDocuments(BinaryFile* file) {
 
 // 4ac3ce (client: 4b03de)
 void CFameHall::AddEntry(const FameHallEntry& fame) {
-    if (static_cast<int32_t>(this->m_Entries.size()) == 0) {
+    if (this->m_Entries.empty()) {
         this->m_Entries.push_back(fame);
     } else {
         int32_t i = 0;

@@ -175,7 +175,7 @@ void VisTav::DoOpen() {
         }
     }
 
-    if (static_cast<int32_t>(this->avail_entries.size()) + static_cast<int32_t>(this->reserved_entries.size()) != 0) {
+    if (static_cast<int32_t>(this->avail_entries.size()) + !this->reserved_entries.empty()) {
         this->selection_index = 0;
     } else {
         this->selection_index = -1;
@@ -305,7 +305,7 @@ void VisTav::DoClose(uint32_t code) {
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
 
-    while (static_cast<int32_t>(this->rewards.size()) != 0) {
+    while (!this->rewards.empty()) {
         TokenEntry* entry = this->rewards[0];
         if (entry != nullptr) {
             delete entry;
@@ -348,7 +348,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             break;
         }
 #endif
-        if (static_cast<int32_t>(this->rewards.size()) != 0 || this->quest_map->GetQuestCount() != 0) {
+        if (!this->rewards.empty() || this->quest_map->GetQuestCount() != 0) {
             if (this->right_panel->texts[0] == " ") {
                 this->right_panel->UpdateButtonLabels();
             }
@@ -359,7 +359,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         break;
     case VIS_MSG_SELECT_PREV:
 #ifdef A2CLIENT
-        if (this->dialog_active == 0 || this->map_context == nullptr || static_cast<int32_t>(this->selected_entries.size()) == 0) {
+        if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.empty()) {
             break;
         }
 #endif
@@ -367,7 +367,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         break;
     case VIS_MSG_SELECT_NEXT:
 #ifdef A2CLIENT
-        if (this->dialog_active == 0 || this->map_context == nullptr || static_cast<int32_t>(this->selected_entries.size()) == 0) {
+        if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.empty()) {
             break;
         }
 #endif
@@ -576,7 +576,7 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
                     CSound::Play(this->sounds[11]);
                 }
                 return 1;
-            } else if (static_cast<int32_t>(this->rewards.size()) != 0) {
+            } else if (!this->rewards.empty()) {
                 if (this->quest_id >= 0 && this->quest_id < static_cast<int32_t>(this->rewards.size())) {
                     if (this->quest_selection == this->quest_id) {
                         this->quest_selection = -1;
@@ -647,7 +647,7 @@ const char* VisTavLeftPanel::GetHint() {
     this->ClientRectToScreen(&client_rect, this->rect);
 
     CUnit* unit = nullptr;
-    if (static_cast<int32_t>(this->vis_tav->avail_entries.size()) != 0 || static_cast<int32_t>(this->vis_tav->reserved_entries.size()) != 0) {
+    if (!this->vis_tav->avail_entries.empty() || !this->vis_tav->reserved_entries.empty()) {
         if (this->vis_tav->selection_index < static_cast<int32_t>(this->vis_tav->avail_entries.size())) {
             unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
         } else {
@@ -967,7 +967,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
         Rect text_rect = Rect(Point(0x12, 0x32), Size(0x84, 0xEE)) + screen_rect.TopLeft();
         g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text.c_str(), clrsh_DullGold, 0xA);
     } else {
-        if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0 && this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
+        if (!this->vis_tav->rewards.empty() && this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
             MonsterTypeFace ally((uint16_t)this->vis_tav->rewards[this->vis_tav->quest_id]->count);
             char picture[0x100];
             picture[0] = 0;
@@ -1049,7 +1049,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
                 if (main_wnd->vis_map_context->quest_map->OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, main_wnd->vis_map_context->my_main_unit->index, this->vis_tav->inn_id) != 0) {
                     this->vis_tav->quest_alt_close = (this->vis_tav->quest_alt_close == 0);
                 } else {
-                    if (this->vis_tav->quest_map->GetQuestCount() != 0 || static_cast<int32_t>(this->vis_tav->rewards.size()) != 0) {
+                    if (this->vis_tav->quest_map->GetQuestCount() != 0 || !this->vis_tav->rewards.empty()) {
                         if (this->vis_tav->quest_selection == this->vis_tav->quest_id) {
                             this->vis_tav->quest_selection = -1;
                         } else {
@@ -1067,7 +1067,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
                     }
                     CSound::Play(this->vis_tav->sounds[12]);
                 } else {
-                    if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0) {
+                    if (!this->vis_tav->rewards.empty()) {
                         TokenEntry* reward = this->vis_tav->rewards[this->vis_tav->quest_id];
                         if (reward->item_id == ItemId::REWARD_ALLY) {
                             ShowRoleKeyDialog("treasureally");
@@ -1256,7 +1256,7 @@ void VisTavRightPanel::UpdateButtonLabels() {
             this->texts[0] = TxtFile::AllLines[0x15F];
             this->texts[1] = TxtFile::AllLines[0x160];
         } else {
-            if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0) {
+            if (!this->vis_tav->rewards.empty()) {
                 this->texts[0] = TxtFile::AllLines[0x164];
                 this->texts[1] = TxtFile::AllLines[0x165];
             } else {
@@ -1354,7 +1354,7 @@ void VisTavSceneAnim::LoadAnimFrames(std::vector<std::string>* names) {
 
 // 4014f2 (client: 4014f1)
 void VisTavSceneAnim::FreeAnimFrames() {
-    if (static_cast<int32_t>(this->frames.size()) == 0 && this->current_frame != nullptr) {
+    if (this->frames.empty() && this->current_frame != nullptr) {
         delete this->current_frame;
     }
     this->current_frame = nullptr;
@@ -2516,7 +2516,7 @@ void VisTavDruid::DoOpen() {
         }
     }
 
-    if (static_cast<int32_t>(this->avail_entries.size()) + static_cast<int32_t>(this->reserved_entries.size()) != 0) {
+    if (static_cast<int32_t>(this->avail_entries.size()) + !this->reserved_entries.empty()) {
         this->selection_index = 0;
     } else {
         this->selection_index = -1;
@@ -2640,7 +2640,7 @@ void VisTavDruid::DoClose(uint32_t code) {
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
 
-    while (static_cast<int32_t>(this->rewards.size()) != 0) {
+    while (!this->rewards.empty()) {
         TokenEntry* entry = this->rewards[0];
         if (entry != nullptr) {
             delete entry;
@@ -2774,7 +2774,7 @@ void VisTavKaarg::DoOpen() {
         }
     }
 
-    if (static_cast<int32_t>(this->avail_entries.size()) + static_cast<int32_t>(this->reserved_entries.size()) != 0) {
+    if (static_cast<int32_t>(this->avail_entries.size()) + !this->reserved_entries.empty()) {
         this->selection_index = 0;
     } else {
         this->selection_index = -1;
@@ -2918,7 +2918,7 @@ void VisTavKaarg::DoClose(uint32_t code) {
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
 
-    while (static_cast<int32_t>(this->rewards.size()) != 0) {
+    while (!this->rewards.empty()) {
         TokenEntry* entry = this->rewards[0];
         if (entry != nullptr) {
             delete entry;

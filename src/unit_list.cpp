@@ -329,7 +329,7 @@ void UnitList::ProcessTick() {
             }
 
             // Quest event: player has no more units alive
-            if (unit->pOwner != NULL && unit->pOwner->quest_ai != 0 && static_cast<int32_t>(unit->pOwner->unit_list->unit_list.size()) == 0) {
+            if (unit->pOwner != NULL && unit->pOwner->quest_ai != 0 && unit->pOwner->unit_list->unit_list.empty()) {
                 g_QuestMap.QueueEvent(Quest::EVENT_INN_DEFENDERS_WIPED, unit->pOwner->player_id, killer_pid);
 
             // Clear pathfinding tracking

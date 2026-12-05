@@ -272,7 +272,7 @@ void CMultiShopInstance::MoveItems(uint8_t src_type, int16_t src_slot, uint8_t d
 
 // 54668b (client: 52bdaa)
 void CMultiShopInstance::ReturnConsignedItems() {
-    if (static_cast<int32_t>(this->inventory.items.size()) == 0) {
+    if (this->inventory.items.empty()) {
         return;
     }
 
@@ -497,7 +497,7 @@ bool CMultiShopTemplate::OpenShopFor(Unit* unit) {
     if (static_cast<int32_t>(this->shop_instances.size()) >= 250) {
         return false;
     }
-    if (static_cast<int32_t>(this->shelves[0].items.size()) == 0) {
+    if (this->shelves[0].items.empty()) {
         this->GenerateAssortment();
     }
     CMultiShopInstance* shop_instance = this->CreateInstance(unit);

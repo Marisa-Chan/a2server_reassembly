@@ -3557,7 +3557,7 @@ std::vector<std::string>& CGameFont::StrSplitToFitWidth(const Rect& r, const cha
 
         s = StrRight(s, static_cast<int32_t>(s.size()) - split_pos);
         StrTrimLeft(s);
-    } while (static_cast<int32_t>(s.size()) > 0);
+    } while (!s.empty());
 
     return out;
 }
@@ -3707,7 +3707,7 @@ void CGameFont::DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, std::stri
 
     StrTrimRight(txt);
     int32_t words_width = 0;
-    while (static_cast<int32_t>(txt.size()) != 0) {
+    while (!txt.empty()) {
         StrTrimLeft(txt);
 
         int32_t word_end = StrFind(txt, ' ');
@@ -3745,7 +3745,7 @@ void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, std::string txt
 
     StrTrimRight(txt);
     int32_t words_width = 0;
-    while (static_cast<int32_t>(txt.size()) != 0) {
+    while (!txt.empty()) {
         StrTrimLeft(txt);
 
         int32_t word_end = StrFind(txt, ' ');

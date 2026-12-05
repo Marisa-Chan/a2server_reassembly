@@ -104,7 +104,7 @@ int32_t VisInvBase::InsertItem(TokenEntry* o, int32_t idx) {
         VecInsertAt(*this->grid_source, idx, o, 1);
         return idx;
     }
-    if (static_cast<int32_t>(this->grid_source->size()) != 0 && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
+    if (!this->grid_source->empty() && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
         VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o, 1);
         return (static_cast<int32_t>(this->grid_source->size()) - 1) - 1;
     }
@@ -1341,7 +1341,7 @@ void VisInvExtBase::ReplaceGridEntries(std::vector<TokenEntry*>* arr) {
             (*arr)[i]->slot_code = this->GetTransferTab();
         }
     }
-    while (static_cast<int32_t>(this->grid_source->size()) != 0) {
+    while (!this->grid_source->empty()) {
         TokenEntry* entry = (*this->grid_source)[0];
         if (entry != nullptr) {
             delete entry;
@@ -1522,7 +1522,7 @@ int32_t VisShopShelfGrid::InsertItem(TokenEntry* o, int32_t idx) {
         VecInsertAt(*this->grid_source, idx, o, 1);
         return idx;
     }
-    if (static_cast<int32_t>(this->grid_source->size()) != 0 && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
+    if (!this->grid_source->empty() && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
         VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o, 1);
         return (static_cast<int32_t>(this->grid_source->size()) - 1) - 1;
     }
@@ -2071,7 +2071,7 @@ TokenEntry* VisShopBuyGrid::TakeItemByIdAndSlot(int32_t id1, int32_t id2) {
 
 // 4b970e (client: 4be0d8)
 void VisShopBuyGrid::ClearBuyEntries() {
-    while (static_cast<int32_t>(this->entries.size()) != 0) {
+    while (!this->entries.empty()) {
         if (this->entries[0] != nullptr) {
             delete this->entries[0];
         }

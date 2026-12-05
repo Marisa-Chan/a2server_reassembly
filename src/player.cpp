@@ -290,7 +290,7 @@ void Player::RemoveUnitFromGroup(Unit* unit) {
         LogMessage("Warning! Player::RemoveUnit from NULL group!");
     } else {
         group->RemoveUnit(unit);
-        if (static_cast<int32_t>(group->unit_list.size()) == 0 && !group->owner->is_ai) {
+        if (group->unit_list.empty() && !group->owner->is_ai) {
             auto it = ListFind(this->group_list->groups, group);
             if (it != this->group_list->groups.end()) {
                 this->group_list->groups.erase(it);

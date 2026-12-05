@@ -730,7 +730,7 @@ static const char* const g_EffectNames[50] = {
 
 // 541046 (client: 5285cb)
 Effect* Effect::CreateFromString(const std::string& effect_str) {
-    if (static_cast<int32_t>(effect_str.size()) == 0) {
+    if (effect_str.empty()) {
         return nullptr;
     }
 
@@ -876,7 +876,7 @@ int32_t Effect::_StrToInt(std::string* str) {
 // 5419c3 (client: 528edb)
 int32_t Effect::AtoI(std::string* str) {
     int32_t value = 0;
-    if (static_cast<int32_t>(str->size()) != 0) {
+    if (!str->empty()) {
         *str = StrSpanIncluding(*str, "+-1234567890");
         sscanf((*str).c_str(), "%d", &value);
     }
