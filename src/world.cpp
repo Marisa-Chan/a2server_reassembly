@@ -1913,6 +1913,16 @@ void World::DoAutobuff(Unit* unit) {
         return;
     }
 
+    auto can_autobuff = [](Unit* other, Spell* spell, int32_t backoff) -> bool {
+#ifdef A2TANGAR_HAT
+        return other->ai_state->autobuff_spell_id != spell->spell_id || backoff > 20;
+#else
+        // Retail copy-paste bug: all 7 ally buff checks compare against 20 (spell::bless).
+        (void)spell;
+        return other->ai_state->autobuff_spell_id != spell::bless || backoff > 20;
+#endif
+    };
+
     // Ally medium-level buffs.
     {
         POSITION pos = this->non_targets.unit_list.GetHeadPosition();
@@ -1927,7 +1937,7 @@ void World::DoAutobuff(Unit* unit) {
             // Bless: requires fighter, no matching enchantment.
             spell = this->GetAutobuffSpell(unit, spell::bless);
             if (spell != nullptr && (other->unit_attrs & Unit::ATTR_MAGE) == 0 && (other->enchantments & (1 << spell::bless)) == 0) {
-                if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                if (can_autobuff(other, spell, autobuff_backoff)) {
                     if (this->IsSpellInRange(unit, other, spell) != 0) {
                         unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
@@ -1939,7 +1949,7 @@ void World::DoAutobuff(Unit* unit) {
             // Haste: no matching enchantment.
             spell = this->GetAutobuffSpell(unit, spell::haste);
             if (spell != nullptr && (other->enchantments & (1 << spell::haste)) == 0) {
-                if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                if (can_autobuff(other, spell, autobuff_backoff)) {
                     if (this->IsSpellInRange(unit, other, spell) != 0) {
                         unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
@@ -1976,7 +1986,7 @@ void World::DoAutobuff(Unit* unit) {
             spell = this->GetAutobuffSpell(unit, spell::protection_from_air);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_air)) == 0) {
-                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                    if (can_autobuff(other, spell, autobuff_backoff)) {
                         unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
@@ -1988,7 +1998,7 @@ void World::DoAutobuff(Unit* unit) {
             spell = this->GetAutobuffSpell(unit, spell::protection_from_earth);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_earth)) == 0) {
-                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                    if (can_autobuff(other, spell, autobuff_backoff)) {
                         unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
@@ -2000,7 +2010,7 @@ void World::DoAutobuff(Unit* unit) {
             spell = this->GetAutobuffSpell(unit, spell::protection_from_fire);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_fire)) == 0) {
-                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                    if (can_autobuff(other, spell, autobuff_backoff)) {
                         unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
@@ -2012,7 +2022,7 @@ void World::DoAutobuff(Unit* unit) {
             spell = this->GetAutobuffSpell(unit, spell::protection_from_water);
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::protection_from_water)) == 0) {
-                    if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                    if (can_autobuff(other, spell, autobuff_backoff)) {
                         unit->ai_state->action_done = 1;
                         this->BeginAutobuffCast(unit, other, spell);
                         return;
@@ -2025,7 +2035,7 @@ void World::DoAutobuff(Unit* unit) {
             if (spell != nullptr && this->IsSpellInRange(unit, other, spell) != 0) {
                 if ((other->enchantments & (1 << spell::invisibility)) == 0 && unit != other) {
                     if ((this->diplomacy.diplomacy[unit->pOwner->player_id][other->pOwner->player_id] & (DIPLO_WAR | DIPLO_ALLIANCE)) != 0) {
-                        if (other->ai_state->autobuff_spell_id != 20 || autobuff_backoff > 20) {
+                        if (can_autobuff(other, spell, autobuff_backoff)) {
                             unit->ai_state->action_done = 1;
                             this->BeginAutobuffCast(unit, other, spell);
                             return;

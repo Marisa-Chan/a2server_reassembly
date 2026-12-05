@@ -143,7 +143,7 @@ struct UnitAiState {
     uint8_t gap_0x9f;
     uint16_t wander_pos;
     uint8_t gap_0xa2[2];
-    uint32_t autobuff_spell_id; // TODO: unclear if this is really spell ID, as autobuff checks for `!= 20` only.
+    uint32_t autobuff_spell_id; // Last targeted spell_id cast on this unit via BeginAutobuffCast (retail DoAutobuff checks `!= spell::bless` on all 7 buffs due to a copy-paste bug).
     uint32_t autobuff_tick;
     int32_t hits_taken;
     PosYX teleport_pos;
