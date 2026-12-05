@@ -974,10 +974,13 @@ BOOL GameApp::InitInstance() {
         mwnd->PostMessageA(MAIN_MSG_CD_CHECK_FAILED, 0, 0);
     }
     else {
+#ifndef A2TANGAR_HAT
         if (strstr(m_lpCmdLine, "-startserver") == nullptr && strstr(m_lpCmdLine, "-cfg") == nullptr && strstr(m_lpCmdLine, ".asl") == nullptr) {
-            if (mwnd->PlayIntroVideos())
+            if (mwnd->PlayIntroVideos()) {
                 mwnd->PlayVideo(0);
+            }
         }
+#endif
         mwnd->PostMessageA(MAIN_MSG_MAIN_MENU, 0, 0);
     }
 #else
