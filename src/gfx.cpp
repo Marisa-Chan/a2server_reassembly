@@ -19,6 +19,7 @@
 #include "util.h"
 #include "file.h"
 #include "main_window.h"
+#include "sdl_platform.h"
 #include <windows.h>
 #include <atomic>
 #include <chrono>
@@ -2918,6 +2919,16 @@ Rect PhysicalToLogicalRect(const Rect& rect) {
 }
 
 BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
+    if (SdlPlatformIsActive()) {
+        int32_t lx = 0;
+        int32_t ly = 0;
+        if (!SdlPlatformGetLogicalCursorPos(&lx, &ly)) {
+            return FALSE;
+        }
+        lpPoint->x = lx;
+        lpPoint->y = ly;
+        return TRUE;
+    }
     if (!GetCursorPos(lpPoint)) {
         return FALSE;
     }
@@ -2934,6 +2945,9 @@ BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
 }
 
 BOOL SetLogicalCursorPos(int32_t x, int32_t y) {
+    if (SdlPlatformIsActive()) {
+        return SdlPlatformSetLogicalCursorPos(x, y) ? TRUE : FALSE;
+    }
     if (g_IsServer == 0) {
         Point ppt = LogicalToPhysicalPoint(x, y);
         MainWindow* mwnd = GetMainWindow();
@@ -2951,7 +2965,14 @@ void PresentPrimarySurfaceRect(const Rect& rect) {
     }
 
     MainWindow* mwnd = GetMainWindow();
-    if (mwnd == nullptr || mwnd->m_hWnd == nullptr || ::IsIconic(mwnd->m_hWnd)) {
+    if (mwnd == nullptr) {
+        return;
+    }
+    if (SdlPlatformIsActive()) {
+        if (SdlPlatformIsMinimized()) {
+            return;
+        }
+    } else if (mwnd->m_hWnd == nullptr || ::IsIconic(mwnd->m_hWnd)) {
         return;
     }
 

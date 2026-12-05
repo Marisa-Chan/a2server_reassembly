@@ -1,0 +1,38 @@
+#ifndef SDL_PLATFORM_H
+#define SDL_PLATFORM_H
+
+#include <cstdint>
+
+class IGfxPresenter;
+enum class PumpEventResult;
+
+// SDL3 window, event/input, cursor, and renderer platform layer (used for interactive/client mode).
+bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const char* title);
+void SdlPlatformDestroyWindow();
+void SdlPlatformShutdown();
+bool SdlPlatformIsActive();
+
+// Returns the underlying native Win32 HWND on Windows (e.g., for DirectSound), or nullptr elsewhere.
+void* SdlPlatformGetNativeHwnd();
+
+void SdlPlatformSetTitle(const char* title);
+bool SdlPlatformIsMinimized();
+bool SdlPlatformHasFocus();
+void SdlPlatformGetWindowSize(int32_t* out_w, int32_t* out_h);
+void SdlPlatformShowWindow(bool show);
+void SdlPlatformSetMouseGrab(bool grab);
+void SdlPlatformSetCursorVisible(bool visible);
+
+bool SdlPlatformGetLogicalCursorPos(int32_t* out_x, int32_t* out_y);
+bool SdlPlatformSetLogicalCursorPos(int32_t x, int32_t y);
+bool SdlPlatformIsKeyDown(uint32_t vk);
+
+void SdlPlatformWakeEventLoop();
+bool SdlPlatformHasPendingEvent();
+bool SdlPlatformNextEventIsMouseMove();
+PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool dispatch_interrupt, bool* out_interrupted);
+
+// Create an SDL3 renderer-backed presenter (driver_hint may be nullptr or "opengl"/"direct3d11"/"vulkan"/"software"/etc.).
+IGfxPresenter* CreateSDLPresenter(const char* driver_hint);
+
+#endif

@@ -65,6 +65,7 @@ set(A2_SOURCES
   resource.cpp
   sack.cpp
   scenario.cpp
+  sdl_platform.cpp
   server.cpp
   shelf.cpp
   shop.cpp

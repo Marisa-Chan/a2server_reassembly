@@ -426,15 +426,15 @@ public:
         }
         return ::SendMessageA(this->m_hWnd, msg, wParam, lParam);
     }
-    BOOL SetWindowTextA(const char* text) { return ::SetWindowTextA(this->m_hWnd, text); }
+    BOOL SetWindowTextA(const char* text);
     BOOL SetDlgItemTextA(int id, const char* text) { return ::SetDlgItemTextA(this->m_hWnd, id, text); }
-    BOOL ShowWindow(int cmd) { return ::ShowWindow(this->m_hWnd, cmd); }
-    BOOL UpdateWindow() { return ::UpdateWindow(this->m_hWnd); }
-    BOOL IsIconic() const { return ::IsIconic(this->m_hWnd); }
-    BOOL GetClientRect(LPRECT rc) const { return ::GetClientRect(this->m_hWnd, rc); }
+    BOOL ShowWindow(int cmd);
+    BOOL UpdateWindow();
+    BOOL IsIconic() const;
+    BOOL GetClientRect(LPRECT rc) const;
     BOOL GetClientRect(Rect* rc) const {
         RECT win_rc{};
-        BOOL ok = ::GetClientRect(this->m_hWnd, &win_rc);
+        BOOL ok = this->GetClientRect(&win_rc);
         if (ok && rc != nullptr) {
             *rc = FromWinRect(win_rc);
         }
@@ -464,7 +464,7 @@ public:
         }
         return ok;
     }
-    BOOL DestroyWindow() { return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : FALSE; }
+    BOOL DestroyWindow();
 
     MainWindow(); // 4837e1 (client: 48750d)
     virtual ~MainWindow(); // 4961b0 (client: 49a500)

@@ -7,6 +7,7 @@
 
 #include "server.h"
 #include "main_window.h"
+#include "sdl_platform.h"
 #include "gfx.h"
 #include "mouse.h"
 #include "file.h"
@@ -1626,7 +1627,10 @@ int32_t VisShopShelfGrid::OnKeyDown(uint32_t wparam) {
 #ifdef A2CLIENT
     // Tangar pack_scrolling (PSCRL_shopShelfOnKeyDown, client vtable slot
     // 0x5D92F4): the shelf page keys only reach the retail handler with Ctrl held.
-    if (GetAsyncKeyState(VK_CONTROL) == 0) {
+    const bool ctrl_down = SdlPlatformIsActive()
+        ? SdlPlatformIsKeyDown(VK_CONTROL)
+        : (GetAsyncKeyState(VK_CONTROL) != 0);
+    if (!ctrl_down) {
         return 0;
     }
 #endif
