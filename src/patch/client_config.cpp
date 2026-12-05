@@ -314,8 +314,8 @@ bool IsWindowed() {
     if (window) {
         return true;
     }
-    if (afxCurrentWinApp != nullptr && afxCurrentWinApp->m_lpCmdLine != nullptr &&
-        strstr(afxCurrentWinApp->m_lpCmdLine, "-window") != nullptr) {
+    if (GameApp::theApp.m_lpCmdLine != nullptr &&
+        strstr(GameApp::theApp.m_lpCmdLine, "-window") != nullptr) {
         return true;
     }
     return false;

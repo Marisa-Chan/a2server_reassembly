@@ -84,20 +84,23 @@ extern uint16_t g_DistTable[41][41]; // 660000
 extern uint32_t g_CpuFeatureFlags; // 660f84 - bit 1 = MMX available. We're hardcoding it to 1, because where would you get a non-MMX CPU nowadays?
 
 
-class GameApp : public CWinApp {
+class GameApp {
 public:
     static GameApp theApp;
-    MainWindow* main_window = nullptr;
-public:
 
-    virtual BOOL InitInstance() override; // 4823bd (client: 48626d)
-    virtual int Run() override;
-    virtual BOOL OnIdle(LONG lCount) override; // 4835b0 (client: 4872dc)
-    virtual int ExitInstance() override; // 4833f1 (client: 48711d)
-#ifndef A2CLIENT
-    virtual int DoMessageBox(LPCTSTR lpszPrompt, UINT nType, UINT nIDPrompt) override;
-#endif
+    HINSTANCE m_hInstance = nullptr;
+    LPSTR m_lpCmdLine = nullptr;
+    int m_nCmdShow = SW_SHOWDEFAULT;
+    MainWindow* main_window = nullptr;
+
+    int WinMainRun(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow);
+    BOOL InitInstance(); // 4823bd (client: 48626d)
+    int Run();
+    BOOL OnIdle(LONG lCount); // 4835b0 (client: 4872dc)
+    int ExitInstance(); // 4833f1 (client: 48711d)
 };
+
+int GameAppWinMain(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow);
 
 MainWindow* GetMainWindow();
 int ShowMessageBox(const char* text, uint32_t type = MB_OK, uint32_t help_id = 0);

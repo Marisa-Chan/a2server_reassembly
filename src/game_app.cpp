@@ -1214,7 +1214,7 @@ int GameApp::ExitInstance() {
     }
     FindClose(fhndl);
 
-    return CWinApp::ExitInstance();
+    return 0;
 }
 
 
@@ -1488,33 +1488,20 @@ int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
 #endif
 }
 
-#ifndef A2CLIENT
-// 5EB49E imp_LocalMessageBox hook (OnLocalMessageBox): suppress modal AfxMessageBox
-// popups on the server and log them via Tangar Printf instead.
-int GameApp::DoMessageBox(LPCTSTR lpszPrompt, UINT nType, UINT nIDPrompt) {
-    return ShowMessageBox(lpszPrompt, nType, nIDPrompt);
-}
-#endif
+int GameApp::WinMainRun(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow) {
+    this->m_hInstance = hInstance;
+    this->m_lpCmdLine = lpCmdLine;
+    this->m_nCmdShow = nCmdShow;
 
-// 5e64bd - MFC AfxWinMain; the _a2WinMain@16 stdcall thunk (5d9d58) is folded in
-extern "C" int32_t WINAPI a2WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int32_t nShowCmd) {
-    int32_t exitCode = -1;
-
-    CWinApp* pApp = AfxGetModuleState()->m_pCurrentWinApp;
-
-    if (AfxWinInit(hInstance, hPrevInstance, lpCmdLine, nShowCmd)) {
-        if (pApp->InitApplication()) {
-            if (pApp->InitInstance()) {
-                exitCode = pApp->Run();
-            } else {
-                if (pApp->m_pMainWnd != nullptr) {
-                    pApp->m_pMainWnd->DestroyWindow();
-                }
-                exitCode = pApp->ExitInstance();
-            }
-        }
+    if (this->InitInstance()) {
+        return this->Run();
     }
+    if (this->main_window != nullptr) {
+        this->main_window->DestroyWindow();
+    }
+    return this->ExitInstance();
+}
 
-    AfxWinTerm();
-    return exitCode;
+int GameAppWinMain(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow) {
+    return GameApp::theApp.WinMainRun(hInstance, lpCmdLine, nCmdShow);
 }

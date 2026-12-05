@@ -1118,8 +1118,8 @@ void VisServerScreen::OnCreate() {
     this->AddChild(save_on_server);
 
     int32_t checked = 1;
-    if (strstr(afxCurrentWinApp->m_lpCmdLine, "-saveonserver") != nullptr
-        || strstr(afxCurrentWinApp->m_lpCmdLine, "-internetserver") != nullptr) {
+    if (strstr(GameApp::theApp.m_lpCmdLine, "-saveonserver") != nullptr
+        || strstr(GameApp::theApp.m_lpCmdLine, "-internetserver") != nullptr) {
         g_Server->save_on_server = 0;
     }
     if (g_Server->save_on_server != 0) {

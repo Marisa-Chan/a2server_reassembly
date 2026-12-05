@@ -1771,7 +1771,7 @@ MainWindow::MainWindow() {
         resolution.x = res_w;
         resolution.y = res_h;
 #else
-        const char* cmdline = afxCurrentWinApp->m_lpCmdLine;
+        const char* cmdline = GameApp::theApp.m_lpCmdLine;
 
         if (strstr(cmdline, "-800")) {
             resolution.x = 800;
@@ -3507,7 +3507,7 @@ void MainWindow::EnterSinglePlayerMode() {
     g_NetStru1_local.SetLLDriver(&g_CLlDriver);
     g_CLlDriver.SetHlDriver(&g_NetStru1_local);
 
-    LPTSTR cmdline = afxCurrentWinApp->m_lpCmdLine;
+    LPTSTR cmdline = GameApp::theApp.m_lpCmdLine;
 
     if (strstr(cmdline, "-waitforever")) {
         g_CLlDriver.SetTimeout(-1);
@@ -3578,7 +3578,7 @@ void MainWindow::EnterClientMode() {
     g_NetStru1_main.SetLLDriver(&g_CLlDriver);
     g_CLlDriver.SetHlDriver(&g_NetStru1_main);
 
-    LPTSTR cmdline = afxCurrentWinApp->m_lpCmdLine;
+    LPTSTR cmdline = GameApp::theApp.m_lpCmdLine;
 
     if (strstr(cmdline, "-timeout")) {
         g_CLlDriver.SetTimeout(g_CmdTimeout);
@@ -4284,23 +4284,23 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 this->vis_connectiondlg = new VisConnectionDlg(1, 0, 0, 640, 350, &this->last_protocol);
                 this->PopUpScreen(this->vis_connectiondlg);
 
-                if (strstr(afxCurrentWinApp->m_lpCmdLine, "-protocol0")) {
+                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol0")) {
                     ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(0);
                 }
-                if (strstr(afxCurrentWinApp->m_lpCmdLine, "-protocol1")) {
+                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol1")) {
                     ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(1);
                 }
-                if (strstr(afxCurrentWinApp->m_lpCmdLine, "-protocol2")) {
+                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol2")) {
                     ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(2);
                 }
-                if (strstr(afxCurrentWinApp->m_lpCmdLine, "-protocol3")) {
+                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol3")) {
                     ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(3);
                 }
-                if (strstr(afxCurrentWinApp->m_lpCmdLine, "-protocol4")) {
+                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol4")) {
                     ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(4);
                 }
 
-                if (strstr(afxCurrentWinApp->m_lpCmdLine, "-protocol")) {
+                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol")) {
                     this->vis_connectiondlg->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
                 }
 
@@ -4338,7 +4338,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_SHOW_TCP_SETTINGS:
         this->PopUpScreen( new VisNetTcpIp(1, 0, 100, 640, 300, &this->last_ip) );
-        if (strstr(afxCurrentWinApp->m_lpCmdLine, "-protocol") != nullptr) {
+        if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol") != nullptr) {
             PostMessage(0x445, 0, 0);
         }
         if (g_ServerConfig.protocol > -1) {
@@ -4421,7 +4421,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
         
     case MAIN_MSG_SELECT_MAP: {
-        char* token = strstr(afxCurrentWinApp->m_lpCmdLine, "-map\"");
+        char* token = strstr(GameApp::theApp.m_lpCmdLine, "-map\"");
         if (!token) {
             if (g_ServerConfig.map_names.GetSize() == 0) {
                 this->vis_netmapsel = new VisNetMapSelection(1, 0, -64, 640, 480, &this->current_map_name);
@@ -5583,14 +5583,14 @@ void MainWindow::InitNewCampaignSession() {
 
     if (this->StartServerSession(this->sessionMode) == 0) {
         CharacterClassCode cls;
-        if (strstr(afxCurrentWinApp->m_lpCmdLine, "-female") != nullptr) {
+        if (strstr(GameApp::theApp.m_lpCmdLine, "-female") != nullptr) {
             cls.is_female = 1;
         }
-        if (strstr(afxCurrentWinApp->m_lpCmdLine, "-mage") != nullptr) {
+        if (strstr(GameApp::theApp.m_lpCmdLine, "-mage") != nullptr) {
             cls.is_mage = 1;
         }
         this->m_GameSession.type = cls.raw;
-        const char* nm = strstr(afxCurrentWinApp->m_lpCmdLine, "-name");
+        const char* nm = strstr(GameApp::theApp.m_lpCmdLine, "-name");
 
         if (!nm) {
             strcpy(this->m_GameSession.character_name, "Unnamed");
@@ -6076,7 +6076,7 @@ void MainWindow::StartHatDedicatedServer() {
     CLlAddress addr;
 #ifdef A2CLIENT
     strcpy(addr.address, "0.0.0.0");
-    char* ip_arg = strstr(AfxGetApp()->m_lpCmdLine, "-ip\"");
+    char* ip_arg = strstr(GameApp::theApp.m_lpCmdLine, "-ip\"");
     if (ip_arg != nullptr) {
         char* ip_end = strstr(ip_arg + 4, "\"");
         if (ip_end != nullptr) {
@@ -6206,7 +6206,7 @@ int32_t MainWindow::RunModalLoopServer() {
     g_CLlDriver.SetHlDriver(&g_NetStru1_local);
     g_CLlDriver.ResetProvider(PROVIDER_HAT_TCP);
 
-    if (strstr(afxCurrentWinApp->m_lpCmdLine, "-timeout")) {
+    if (strstr(GameApp::theApp.m_lpCmdLine, "-timeout")) {
         g_CLlDriver.SetTimeout(g_CmdTimeout);
     }
 
@@ -6356,7 +6356,7 @@ int32_t MainWindow::RunModalLoopClient() {
     g_CLlDriver.SetHlDriver(&g_NetStru1_local);
     g_CLlDriver.ResetProvider(PROVIDER_HAT_TCP);
 
-    if (strstr(afxCurrentWinApp->m_lpCmdLine, "-timeout")) {
+    if (strstr(GameApp::theApp.m_lpCmdLine, "-timeout")) {
         g_CLlDriver.SetTimeout(g_CmdTimeout);
     }
 

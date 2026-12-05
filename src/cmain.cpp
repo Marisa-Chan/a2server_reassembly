@@ -3,8 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <winsock2.h>
-#include <afx.h>
-#include <afxwin.h>
 #include <windows.h>
 #include <corecrt_memory.h>
 #include <inttypes.h>
@@ -176,9 +174,9 @@ void SetExceptionFilter() {
     SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&ExceptionHandler);
 }
 
-int AFXAPI AfxWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR lpCmdLine, int nCmdShow);
+int GameAppWinMain(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow);
 
-int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hInstPrev, PSTR cmdline, int cmdshow) {
+int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE /*hInstPrev*/, PSTR cmdline, int cmdshow) {
     memset(a2_pioinfo, 0, sizeof(a2_pioinfo));
     memset(a2_mbctype, 0, sizeof(a2_mbctype));
     a2_stdout = stdout;
@@ -189,5 +187,5 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hInstPrev, PSTR cmdline, int cmd
     InitGuiConsole();
     SetExceptionFilter();
 
-    return AfxWinMain(hInst, hInstPrev, cmdline, cmdshow);
+    return GameAppWinMain(hInst, cmdline, cmdshow);
 }
