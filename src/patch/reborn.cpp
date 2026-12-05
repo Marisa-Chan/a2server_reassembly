@@ -94,11 +94,11 @@ std::unordered_map<int, std::string>& MobNamesByServerId() {
         return names;
     }
 
-    CArray<MonsterInfo>& monsters = g_GameDataRes.monsters;
-    for (int32_t i = 0; i < monsters.GetSize(); i++) {
+    std::vector<MonsterInfo>& monsters = g_GameDataRes.monsters;
+    for (int32_t i = 0; i < static_cast<int32_t>(monsters.size()); i++) {
         MonsterInfo& m = monsters[i];
-        CArray<MonsterInfoData>& values = m.Values();
-        if (values.GetSize() == 0) {
+        TableValuesView<MonsterInfoData> values = m.Values();
+        if (values.empty()) {
             continue;
         }
         names[values[0].server_id] = m.name;

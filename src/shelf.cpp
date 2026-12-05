@@ -27,7 +27,7 @@ CMultiShopShelf::~CMultiShopShelf() {
 
 // 545865 (client: 52b591)
 void CMultiShopShelf::ClearItems() {
-    for (int i = 0; i < this->items.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
         #ifndef A2CLIENT
         // bug_0010: skip deleting zombie items (zeroed vtable)
         if (*reinterpret_cast<void**>(this->items[i]) != nullptr) {
@@ -37,20 +37,20 @@ void CMultiShopShelf::ClearItems() {
         delete this->items[i];
         #endif
     }
-    this->items.RemoveAll();
+    this->items.clear();
 }
 
 // 54546e (client: 52b4fd) - remove item at index
 void CMultiShopShelf::RemoveItemAt(int32_t index) {
-    if (index >= this->items.GetSize() || index < 0) {
+    if (index >= static_cast<int32_t>(this->items.size()) || index < 0) {
         return;
     }
-    this->items.RemoveAt(index);
+    VecRemoveAt(this->items, index);
 }
 
 // 5453e8 (client: 52b473) - pick item from shelf
 Item* CMultiShopShelf::PickItem(int32_t slot, int32_t count) {
-    if (slot >= this->items.GetSize() || slot < 0) {
+    if (slot >= static_cast<int32_t>(this->items.size()) || slot < 0) {
         return nullptr;
     }
 
@@ -69,7 +69,7 @@ int32_t CMultiShopShelf::AddItem(Item** item_ptr) {
     Item* item = *item_ptr;
     item->shelf_id = this->shelf_id;
 
-    for (int32_t i = 0; i < this->items.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
         Item* existing = this->items[i];
         if ((item->IsSimpleItem() && existing->IsSimilar(item)) || (!item->IsSimpleItem() && existing->count == 0 && existing->IsSimilar(item))) {
             existing->count += item->count;
@@ -79,16 +79,16 @@ int32_t CMultiShopShelf::AddItem(Item** item_ptr) {
         }
     }
 
-    this->items.SetAtGrow(this->items.GetSize(), item);
+    VecSetAtGrow(this->items, static_cast<int32_t>(this->items.size()), item);
     return 0;
 }
 
 // 545528 (client: 52b531) - decrease refcount of all items and remove them from the shelf
 void CMultiShopShelf::ReleaseItems() {
-    for (int32_t i = 0; i < this->items.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
         this->items[i]->shelf_refcount -= 1;
     }
-    this->items.RemoveAll();
+    this->items.clear();
 }
 
 
@@ -371,14 +371,14 @@ CMultiShopTemplate::CMultiShopTemplate(Shop* shop) {
 
 // 546da4 (client: 52c05e)
 CMultiShopTemplate::~CMultiShopTemplate() {
-    for (int32_t i = 0; i < this->shop_instances.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size()); i++) {
         CMultiShopInstance* inst = this->shop_instances[i];
         if (inst != nullptr) {
             delete inst;
             this->shop_instances[i] = nullptr;
         }
     }
-    this->shop_instances.SetSize(0, -1);
+    this->shop_instances.resize(0);
     for (int32_t i = 0; i < 4; i++) {
         this->shelves[i].ClearItems();
     }
@@ -386,7 +386,7 @@ CMultiShopTemplate::~CMultiShopTemplate() {
 
 // 546f18 (client: 52c16a)
 void CMultiShopTemplate::NotifyOtherInstances(CMultiShopInstance* inst, int shelf_id) {
-    for (int32_t i = 0; i < this->shop_instances.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size()); i++) {
         CMultiShopInstance* other = this->shop_instances[i];
         if (other != nullptr && other != inst) {
             other->SendShelfState(shelf_id);
@@ -396,7 +396,7 @@ void CMultiShopTemplate::NotifyOtherInstances(CMultiShopInstance* inst, int shel
 
 // 54740c (client: 52c395) - find shop instance index for unit's owner
 int CMultiShopTemplate::FindInstanceIndex(Unit* unit) {
-    for (int32_t i = 0; i < this->shop_instances.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size()); i++) {
         if (this->shop_instances[i]->unit->pOwner == unit->pOwner) {
             return i;
         }
@@ -494,15 +494,15 @@ bool CMultiShopTemplate::OpenShopFor(Unit* unit) {
         return true;
     }
 #endif
-    if (this->shop_instances.GetSize() >= 250) {
+    if (static_cast<int32_t>(this->shop_instances.size()) >= 250) {
         return false;
     }
-    if (this->shelves[0].items.GetSize() == 0) {
+    if (static_cast<int32_t>(this->shelves[0].items.size()) == 0) {
         this->GenerateAssortment();
     }
     CMultiShopInstance* shop_instance = this->CreateInstance(unit);
     shop_instance->SetUnit(unit);
-    this->shop_instances.SetAtGrow(this->shop_instances.GetSize(), shop_instance);
+    VecSetAtGrow(this->shop_instances, static_cast<int32_t>(this->shop_instances.size()), shop_instance);
     shop_instance->SendShelfState(-1);
     return true;
 }
@@ -524,7 +524,7 @@ int32_t CMultiShopTemplate::GenerateAssortment() {
         AssortGenParams* p = &params[i];
         assort.GenerateAssortment(p);
         assort.ArrangeShelfs(p->max_count, p->max_same_count, p->min_cost, p->max_cost, &this->shelves[i].items);
-        for (int32_t j = 0; j < this->shelves[i].items.GetSize(); j++) {
+        for (int32_t j = 0; j < static_cast<int32_t>(this->shelves[i].items.size()); j++) {
             this->shelves[i].items[j]->shelf_id = this->shelves[i].shelf_id;
         }
     }
@@ -538,9 +538,9 @@ CMultiShopInstance* CMultiShopTemplate::CreateInstance(Unit* unit) {
     instance->shop_template = this;
     this->active_instances += 1;
     for (int32_t i = 0; i < 4; i++) {
-        instance->shelves[i].items.SetSize(this->shelves[i].items.GetSize(), -1);
+        instance->shelves[i].items.resize(static_cast<int32_t>(this->shelves[i].items.size()));
         int32_t added_items = 0;
-        for (int32_t j = 0; j < this->shelves[i].items.GetSize(); j++) {
+        for (int32_t j = 0; j < static_cast<int32_t>(this->shelves[i].items.size()); j++) {
             Item* item = this->shelves[i].items[j];
             if (item->count != 0) {
                 instance->shelves[i].items[added_items] = item;
@@ -548,7 +548,7 @@ CMultiShopInstance* CMultiShopTemplate::CreateInstance(Unit* unit) {
                 added_items += 1;
             }
         }
-        instance->shelves[i].items.SetSize(added_items, -1);
+        instance->shelves[i].items.resize(added_items);
     }
     return instance;
 }
@@ -571,10 +571,10 @@ bool CMultiShopTemplate::CloseInstance(Humanoid* humanoid) {
         return true;
     }
     CMultiShopInstance* instance = this->shop_instances[index];
-    this->shop_instances.RemoveAt(index);
+    VecRemoveAt(this->shop_instances, index);
     delete instance;
     for (int32_t i = 0; i < 4; i++) {
-        for (int32_t j = 0; j < this->shelves[i].items.GetSize(); j++) {
+        for (int32_t j = 0; j < static_cast<int32_t>(this->shelves[i].items.size()); j++) {
             Item* item = this->shelves[i].items[j];
             if (item->count == 0 && item->shelf_refcount == 0) {
                 this->shelves[i].RemoveItemAt(j);
@@ -595,7 +595,7 @@ void CMultiShopTemplate::RefreshTick() {
         this->refresh_assortment_counter += 1;
         this->TryRefreshAssortment();
     }
-    for (int32_t i = 0; i < this->shop_instances.GetSize();) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size());) {
         Unit* unit = this->shop_instances[i]->unit;
         if (unit->pOwner == nullptr) {
             this->CloseInstance(static_cast<Humanoid*>(unit));

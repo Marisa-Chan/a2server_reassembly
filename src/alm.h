@@ -93,9 +93,9 @@ struct MapLogicTrigger {
 
 struct MapSackData {
 public:
-    CArray<uint32_t> item_ids;
-    CArray<uint32_t> item_effect_ids;
-    CArray<uint16_t> items_wielded;
+    std::vector<uint32_t> item_ids;
+    std::vector<uint32_t> item_effect_ids;
+    std::vector<uint16_t> items_wielded;
     uint32_t unit_id;
     uint32_t x;
     uint32_t y;
@@ -128,7 +128,7 @@ public:
     uint16_t values[3];
     uint16_t type_id;
     uint16_t spell_strength;
-    CArray<MapEffectModifier> modifiers_data;
+    std::vector<MapEffectModifier> modifiers_data;
 
 public:
     MapEffectData(); // 56ed8c (client: 540e09)
@@ -259,11 +259,11 @@ public:
     uint32_t day_time_minutes;
     uint32_t a_brightness;
     uint32_t contrast;
-    CArray<MapPlayerData*> map_players;
+    std::vector<MapPlayerData*> map_players;
     MapPlayerData* loading_player;
     std::list<MapLogicData*> logic_instances;
     std::list<MapLogicData*> logic_checks;
-    CArray<MapLogicTrigger> map_logic_triggers;
+    std::vector<MapLogicTrigger> map_logic_triggers;
     uint32_t error_loading;
     uint32_t max_group_id;
     uint32_t use_tiles_mask;
@@ -273,16 +273,16 @@ public:
     uint32_t id0_unk1;
     uint32_t id0_unk2;
     char map_author[512];
-    CArray<MapSackData*> sacks;
-    CArray<MapEffectData*> effects;
-    CArray<MapGroupData*> groups;
-    CArray<MapShopData*> shops;
-    CArray<MapInnData*> taverns;
-    CArray<MapPointerData*> pointers;
-    CArray<MapMusicInfo*> music_info;
+    std::vector<MapSackData*> sacks;
+    std::vector<MapEffectData*> effects;
+    std::vector<MapGroupData*> groups;
+    std::vector<MapShopData*> shops;
+    std::vector<MapInnData*> taverns;
+    std::vector<MapPointerData*> pointers;
+    std::vector<MapMusicInfo*> music_info;
     MapMusicInfo default_music;
-    CArray<MapBuildingData*> map_buildings;
-    CArray<MapUnitData*> units_datas;
+    std::vector<MapBuildingData*> map_buildings;
+    std::vector<MapUnitData*> units_datas;
 
 public:
     MapAlm(const char* filename); // 5693a3 (client: 53ea3a)

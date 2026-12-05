@@ -21,7 +21,7 @@ extern int32_t g_dsound_channel_num; //65ddd8
 extern SoundChannel* g_dsound_channels; //65dda4
 extern CArray<SfxSample*> g_SfxArray; //665eb0
 extern SoundSettings g_SoundSettings; //660df0
-extern CArray<MapMusicInfo*> g_mapmusicinfos; //660f00
+extern std::vector<MapMusicInfo*> g_mapmusicinfos; //660f00
 extern SfxBank SoundBank_fighter[2]; //6664b0
 extern SfxBank SoundBank_mage[2]; //665dd8
 extern SfxBank SoundBank_peasant[2]; //6663d8

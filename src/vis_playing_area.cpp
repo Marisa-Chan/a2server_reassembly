@@ -2972,7 +2972,7 @@ int VisPlayingArea::ConnectAndJoinSession() {
         }
         
         if (g_CLlDriver.Connect(wnd->m_GameSession.character_name, session) == 0) {
-            wnd->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, TxtFile::AllLines.GetAt(0x9a), nullptr, 0));
+            wnd->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, TxtFile::AllLines[0x9a], nullptr, 0));
             return 0;
         }
     }
@@ -2984,7 +2984,7 @@ int VisPlayingArea::ConnectAndJoinSession() {
     }
 
     if ((g_GameStatusCode & 0xff) < 11) {
-        wnd->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, TxtFile::AllLines.GetAt((g_GameStatusCode & 0xff) + 0xc0), nullptr, 0));
+        wnd->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, TxtFile::AllLines[(g_GameStatusCode & 0xff) + 0xc0], nullptr, 0));
     } else {
         wnd->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(g_GameStatusCode & 0xff), nullptr, 0));
     }
@@ -3129,11 +3129,11 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
         g_SfxArray[sfx_id::defeat]->Release();
     }
 
-    for (int i = 0; i < g_mapmusicinfos.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int>(g_mapmusicinfos.size()); i++) {
         delete g_mapmusicinfos[i];
     }
 
-    g_mapmusicinfos.RemoveAll();
+    g_mapmusicinfos.clear();
 }
 
 // 41b4b0 (client: 41cd38)
@@ -3272,10 +3272,10 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
 
     this->UpdateSelectionState();
 
-    for (int i = 0; i < g_mapmusicinfos.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int>(g_mapmusicinfos.size()); i++) {
         delete g_mapmusicinfos[i];
     }
-    g_mapmusicinfos.RemoveAll();
+    g_mapmusicinfos.clear();
 }
 
 // 416cf7 (client: 41850e)

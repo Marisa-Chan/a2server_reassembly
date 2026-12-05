@@ -914,7 +914,7 @@ void Unit::ProcessEffects() {
                         #ifndef A2CLIENT
                         // bug_0006: spell values array can be empty (null
                         // m_pData) - skip the add instead of crashing
-                        if (this->casting_spell->spell_info->Values().GetSize() != 0) {
+                        if (static_cast<int32_t>(this->casting_spell->spell_info->Values().size()) != 0) {
                             this->charge_countdown += (int8_t)this->casting_spell->spell_info->Values()[0].level;
                         }
                         #else
@@ -1612,7 +1612,7 @@ void Unit::Die() {
         }
 
         // Unequip weapon only if it is player-equippable (natural monster weapons have suitable_for == 0).
-        if (this->weapon != nullptr && this->weapon->world_equip->Values().GetData()[0].suitable_for != equip_suitable::none) {
+        if (this->weapon != nullptr && this->weapon->world_equip->Values().data()[0].suitable_for != equip_suitable::none) {
             this->inventory->PutItemIntoBagAtDefault(this->Unequip(this->weapon));
         }
 
@@ -1639,7 +1639,7 @@ void Unit::Die() {
         int32_t gold = 0;
 
         if (this->typeId >= unit_type::monster_first && this->summoned == 0) {
-            MonsterInfoData& monster_data = this->monster_info->Values().GetData()[0];
+            MonsterInfoData& monster_data = this->monster_info->Values().data()[0];
 
             // Gold drop.
             if (Random0N(100) < monster_data.treasure_gold) {
@@ -1659,11 +1659,11 @@ void Unit::Die() {
 
                 assort.GenerateAssortment(&params);
 
-                CArray<Item*> result;
+                std::vector<Item*> result;
                 assort.ArrangeShelfs(100, 1, params.min_cost, params.max_cost, &result);
 
-                if (result.GetSize() > 0) {
-                    int idx = Random0N(result.GetSize() - 1); // [0, m_nSize-1]
+                if (static_cast<int32_t>(result.size()) > 0) {
+                    int idx = Random0N(static_cast<int32_t>(result.size()) - 1); // [0, m_nSize-1]
                     Item* item = result[idx];
                     item->count = 1;
                     this->inventory->PutItemIntoBagAtDefault(item);
@@ -2115,7 +2115,7 @@ void Unit::ProcessMoveStep(uint16_t xx, uint16_t yy, uint8_t eye0, uint8_t eye1)
 }
 
 // 52ec7a (client: 51b12f)
-void Unit::ApplyMonsterInfo(const CArray<MonsterInfoData>& values) {
+void Unit::ApplyMonsterInfo(TableValuesView<const MonsterInfoData> values) {
     const MonsterInfoData& data = values[0];
 
     if (data.body != -1) {
@@ -2261,7 +2261,7 @@ void Unit::InitFromMonsterName(const CString& name) {
 
     // Search for monster by name in g_GameDataRes.monsters array
     int32_t idx = 26;
-    while (idx < g_GameDataRes.monsters.GetSize()) {
+    while (idx < static_cast<int32_t>(g_GameDataRes.monsters.size())) {
         if (idx == 30) { // Skip index 30 and jump to 63.
             idx = 63;
         }
@@ -2271,7 +2271,7 @@ void Unit::InitFromMonsterName(const CString& name) {
         idx++;
     }
 
-    if (idx >= g_GameDataRes.monsters.GetSize()) {
+    if (idx >= static_cast<int32_t>(g_GameDataRes.monsters.size())) {
         LogMessage("Invalid unit " + name + " created");
         return;
     }
@@ -2284,7 +2284,7 @@ void Unit::InitFromMonsterName(const CString& name) {
     this->ApplyMonsterInfo(this->monster_info->Values());
 
     // Set server_id if extended data exists
-    if (this->monster_info->Values().GetSize() > 55) {
+    if (static_cast<int32_t>(this->monster_info->Values().size()) > 55) {
         const MonsterInfoData& data = this->monster_info->Values()[0];
         this->server_id = (uint16_t)data.server_id;
     }
@@ -2328,7 +2328,7 @@ void Unit::InitFromMonsterName(const CString& name) {
     }
 
     // Create full spell book with bitmask if extended data exists
-    if (this->monster_info->Values().GetSize() > 56) {
+    if (static_cast<int32_t>(this->monster_info->Values().size()) > 56) {
         uint32_t spell_mask = (uint32_t)data.known_spells_mask;
         if (spell_mask != 0 && spell_mask != 0xFFFFFFFF) {
             this->unit_attrs |= ATTR_HAS_SPELLBOOK | ATTR_MAGE;
@@ -2496,7 +2496,7 @@ void Humanoid::ReleaseObjects() {
 // 5303e3 (client: 51c1af)
 Item* Humanoid::UseItem(Item* item) {
     if (dynamic_cast<const Armor*>(item) != nullptr || dynamic_cast<const Weapon*>(item) != nullptr || dynamic_cast<const Shield*>(item) != nullptr) {
-        int32_t suitable_for = item->world_equip->Values().GetData()->suitable_for;
+        int32_t suitable_for = item->world_equip->Values().data()->suitable_for;
         if ((suitable_for & equip_suitable::warrior) == 0 && (this->unit_attrs & Unit::ATTR_MAGE) == 0) {
             return item;
         }
@@ -2827,7 +2827,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
     // Diminishing returns: reduce XP if this unit was killed multiple times this session.
     if (target != nullptr) {
-        for (int i = 0; i < this->mob_kills_in_session.GetSize(); i++) {
+        for (int i = 0; i < static_cast<int32_t>(this->mob_kills_in_session.size()); i++) {
             if (this->mob_kills_in_session[i].server_id == target->server_id) {
                 new_exp = (new_exp * 10) / (this->mob_kills_in_session[i].kills + 10);
                 break;
@@ -2947,14 +2947,14 @@ void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
     }
     int32_t sphere = 0;
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0) {
-        sphere = g_GameDataRes.spells[spell_id].Values().GetData()->sphere;
+        sphere = g_GameDataRes.spells[spell_id].Values().data()->sphere;
     }
     this->AddExperience((int32_t)(unit->worth * 0.5), unit, sphere);
     if (!unit) {
         return;
     }
     bool found = false;
-    for (int32_t i = 0; i < this->mob_kills_in_session.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->mob_kills_in_session.size()); i++) {
         if (this->mob_kills_in_session[i].server_id == unit->server_id) {
             this->mob_kills_in_session[i].kills++;
             found = true;
@@ -2962,13 +2962,13 @@ void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
         }
     }
     if (!found) {
-        if (this->mob_kills_in_session.GetSize() >= 5) {
-            this->mob_kills_in_session.RemoveAt(0, 1);
+        if (static_cast<int32_t>(this->mob_kills_in_session.size()) >= 5) {
+            VecRemoveAt(this->mob_kills_in_session, 0, 1);
         }
         SessionMobKill entry;
         entry.server_id = unit->server_id;
         entry.kills = 0;
-        this->mob_kills_in_session.Add(entry);
+        this->mob_kills_in_session.push_back(entry);
     }
 }
 
@@ -2979,7 +2979,7 @@ void Humanoid::AwardDamageExperience(Unit* unit, uint32_t damage, int32_t spell_
     }
     int32_t sphere = 0;
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0) {
-        sphere = g_GameDataRes.spells[spell_id].Values().GetData()->sphere;
+        sphere = g_GameDataRes.spells[spell_id].Values().data()->sphere;
     }
     if (unit != nullptr && unit->pOwner != nullptr && unit->pOwner->is_ai) {
         int32_t xp = (int32_t)(unit->worth * 0.5 * damage / unit->hp_max + 1.0);
@@ -2991,22 +2991,22 @@ void Humanoid::AwardDamageExperience(Unit* unit, uint32_t damage, int32_t spell_
 void Humanoid::AwardCastExperience(Unit*, int32_t spell_id) {
     int32_t sphere = 0;
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0) {
-        sphere = g_GameDataRes.spells[spell_id].Values().GetData()->sphere;
+        sphere = g_GameDataRes.spells[spell_id].Values().data()->sphere;
     }
     if (sphere == 0) {
         return;
     }
-    int32_t mana_cost = g_GameDataRes.spells[spell_id].Values().GetData()->mana_cost;
+    int32_t mana_cost = g_GameDataRes.spells[spell_id].Values().data()->mana_cost;
     int32_t xp = (int32_t)(mana_cost * 0.5 + 0.5);
     this->AddExperience(xp, nullptr, sphere);
 }
 
 // 530394 (client: 51c162)
 int32_t Humanoid::GetCorpseDecayTime() {
-    if (this->monster_info->Values().GetSize() == 0) {
+    if (static_cast<int32_t>(this->monster_info->Values().size()) == 0) {
         return 8;
     }
-    int32_t val = this->monster_info->Values().GetData()->protection_magic[4];
+    int32_t val = this->monster_info->Values().data()->protection_magic[4];
     if (val == -1) {
         return 8;
     }
@@ -3173,14 +3173,14 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
 }
 
 // 532dde (client: 51e92e)
-void Humanoid::ApplyHumanInfo(CArray<HumanInfoData>* data) {
+void Humanoid::ApplyHumanInfo(TableValuesView<const HumanInfoData> data) {
     #ifndef A2CLIENT
     // bug_0007: empty human info array (null m_pData) - skip applying the data
-    if (data->GetData() == nullptr) {
+    if (data.data() == nullptr) {
         return;
     }
     #endif
-    HumanInfoData& d = data->GetData()[0];
+    const HumanInfoData& d = data.data()[0];
 
     if (d.body != -1) {
         this->body = static_cast<uint16_t>(d.body);
@@ -3314,21 +3314,21 @@ void Human::InitFromName(CString hname, int32_t is_hero, const char* unk) {
         }
     }
 
-    for (int i = 1; i < g_GameDataRes.humans.GetSize(); ++i) {
+    for (int i = 1; i < static_cast<int32_t>(g_GameDataRes.humans.size()); ++i) {
         if (hname != g_GameDataRes.humans[i].name) {
             continue;
         }
 
         this->itemDataID = static_cast<int16_t>(i);
         this->monster_info = reinterpret_cast<MonsterInfo*>(&g_GameDataRes.humans[i]);
-        this->ApplyHumanInfo(&g_GameDataRes.humans[i].Values());
+        this->ApplyHumanInfo(g_GameDataRes.humans[i].Values());
         const HumanInfoData& data = g_GameDataRes.humans[i].Values()[0];
 
         if (data.gender != -1) {
             is_female = data.gender;
         }
 
-        if (g_GameDataRes.humans[i].Values().GetSize() > 24) {
+        if (static_cast<int32_t>(g_GameDataRes.humans[i].Values().size()) > 24) {
             uint16_t sid = static_cast<uint16_t>(data.server_id);
             if (sid > 10000) {
                 sid = static_cast<uint16_t>((sid / 10) % 1000);

@@ -44,7 +44,7 @@ void Building::InitByName(const CString& name) {
         return;
     }
     int32_t info_index = 0;
-    for (int32_t i = g_GameDataRes.buildings.GetSize() - 1; i > 0; i--) {
+    for (int32_t i = static_cast<int32_t>(g_GameDataRes.buildings.size()) - 1; i > 0; i--) {
         if (name == g_GameDataRes.buildings[i].name) {
             info_index = i;
             break;
@@ -60,12 +60,12 @@ void Building::InitByName(const CString& name) {
 
 // 5427ac (client: 529c04) - Initialize building from info table and place on map.
 void Building::InitFromTable(uint8_t width, uint8_t height) {
-    if (this->object_info_id == 0 || this->object_info_id >= g_GameDataRes.buildings.GetSize()) {
+    if (this->object_info_id == 0 || this->object_info_id >= static_cast<int32_t>(g_GameDataRes.buildings.size())) {
         return;
     }
     this->typeId = this->object_info_id;
     this->building_info = &g_GameDataRes.buildings[this->object_info_id];
-    const CArray<BuildingInfoData>& values = this->building_info->Values();
+    TableValuesView<const BuildingInfoData> values = this->building_info->Values();
     this->scan_range = values[0].scan_range;
     this->hp_max = values[0].health_max;
     this->hp = this->hp_max;

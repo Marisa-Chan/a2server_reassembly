@@ -1267,7 +1267,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         CLlAddress* addr = this->enum_addresses + sel;
         if (g_CLlDriver.StartServer(2, main_wnd->m_GameSession.character_name, addr) == 0) {
             VisMessageBoxWithList* msgbox = new VisMessageBoxWithList(
-                1, 100, 100, 0x21c, 0x17c, TxtFile::AllLines.GetAt(0x9a), nullptr, 0);
+                1, 100, 100, 0x21c, 0x17c, TxtFile::AllLines[0x9a], nullptr, 0);
             main_wnd->ModalScreen(msgbox);
             main_wnd->PostMessage(MAIN_MSG_SHOW_PHONE_BOOK, 0, 0);
         } else {

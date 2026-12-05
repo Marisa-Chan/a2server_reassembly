@@ -150,7 +150,7 @@ Item* __cdecl RollRandomItem(int32_t level, int32_t max_gold); // 5499a6 (client
 double __cdecl Rand01(); // 5421fd (client: 5296dd) - returns rand()/RAND_MAX in [0,1)
 Item* __cdecl RollItemInPriceRange(CString category, int32_t min_price, int32_t max_price); // 549372 (client: 52d7df) - create item of given category in price range
 // pick a random (shape, material, item_data_id) combo from an equip table, skipping empty shape/material slots
-void __cdecl RollItemDataId(CArray<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id); // 5498b8 (client: 52dcaf)
+void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id); // 5498b8 (client: 52dcaf)
 
 void __stdcall ShowRoleKeyDialog(const char* str); // 41d723 (client: 41efa5)
 

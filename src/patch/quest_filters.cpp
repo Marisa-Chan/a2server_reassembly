@@ -45,10 +45,10 @@ void InitializeMobNames() {
 
     std::unordered_map<int, std::string> mob_names_by_server_id;
 
-    const CArray<MonsterInfo>& monsters = g_GameDataRes.monsters;
-    for (int i = 0; i < monsters.GetSize(); i++) {
+    const std::vector<MonsterInfo>& monsters = g_GameDataRes.monsters;
+    for (int i = 0; i < static_cast<int>(monsters.size()); i++) {
         const MonsterInfo& m = monsters[i];
-        if (m.Values().GetSize() == 0) {
+        if (m.Values().empty()) {
             continue;
         }
         const MonsterInfoData& d = m.Values()[0];

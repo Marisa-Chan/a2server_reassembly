@@ -77,7 +77,7 @@ Spell::Spell(const CString& name) {
     this->max_range = 1;
     this->spell_id = 0;
 
-    for (int i = 0; i < g_GameDataRes.spells.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(g_GameDataRes.spells.size()); i++) {
         if (g_GameDataRes.spells[i].name == name) {
             this->spell_id = i;
             break;
@@ -120,21 +120,21 @@ int Spell::IsAreaSpell(uint8_t, uint8_t) {
     #ifndef A2CLIENT
     // bug_0008: null spell_info or empty values array -> not an area spell
     // (guards both derefs instead of crashing)
-    if (this->spell_info == nullptr || this->spell_info->Values().GetData() == nullptr) {
+    if (this->spell_info == nullptr || this->spell_info->Values().data() == nullptr) {
         return 0;
     }
     #endif
-    return this->spell_info->Values().GetData()[0].spell_target == Spell::TARGET_AREA;
+    return this->spell_info->Values().data()[0].spell_target == Spell::TARGET_AREA;
 }
 
 // 5393c7 (client: 523108) - Checks if spell_target == 1 (unit-targeted).
 int Spell::IsUnitSpell() {
-    return this->spell_info->Values().GetData()[0].spell_target == Spell::TARGET_UNIT;
+    return this->spell_info->Values().data()[0].spell_target == Spell::TARGET_UNIT;
 }
 
 // 53940d (client: 52314a)
 void Spell::SetPowerFromCaster(Unit* unit) {
-    const SpellInfoData& info = this->spell_info->Values().GetData()[0];
+    const SpellInfoData& info = this->spell_info->Values().data()[0];
     // Both operands are read signed (539433 / 53943e MOVSX).
     int32_t power = unit->hit_values.skill_levels[info.sphere] + unit->mind - 30;
     if (power < 0) {
@@ -158,7 +158,7 @@ void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
             }
         }
     } else {
-        rays = caster->GetSpellPower(this->spell_info->Values().GetData()[0].sphere) / 20 + 2;
+        rays = caster->GetSpellPower(this->spell_info->Values().data()[0].sphere) / 20 + 2;
     }
     if (rays > 7) {
         rays = 7;
@@ -183,7 +183,7 @@ void Spell::ExecuteOnTarget(Unit* caster, Unit* target) {
 
 // 539541 (client: 523278)
 void Spell::SetPower(uint32_t power) {
-    const SpellInfoData& info = this->spell_info->Values().GetData()[0];
+    const SpellInfoData& info = this->spell_info->Values().data()[0];
     uint8_t power_byte = power;
 
     // CRASH_fix_523295 (client 523295) / srv_range.fc (server 53955F): data-driven range formula -
@@ -291,11 +291,11 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
     #ifndef A2CLIENT
     // bug_0009: empty values array (null m_pData) - fail the cast instead of
     // crashing on the delivery_system read
-    if (this->spell_info->Values().GetData() == nullptr) {
+    if (this->spell_info->Values().data() == nullptr) {
         return 0;
     }
     #endif
-    const SpellInfoData& info = this->spell_info->Values().GetData()[0];
+    const SpellInfoData& info = this->spell_info->Values().data()[0];
     int32_t delay = 0;
     if (info.delivery_system == Spell::DELIVERY_PROJECTILE) {
         delay = CalcWalkDist(caster->position, &local_pos) / info.effect_speed;
@@ -325,11 +325,11 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
 SpellBook::~SpellBook() {
     #ifndef A2CLIENT
     // bug_000F: spells.m_pData can be null (corrupted array) - skip the loop
-    if (this->spells.GetData() == nullptr) {
+    if (this->spells.data() == nullptr) {
         return;
     }
     #endif
-    for (int i = 0; i < this->spells.GetSize(); ++i) {
+    for (int i = 0; i < static_cast<int32_t>(this->spells.size()); ++i) {
         delete this->spells[i];
         this->spells[i] = nullptr;
     }
@@ -339,7 +339,7 @@ SpellBook::~SpellBook() {
 void SpellBook::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->current_spell_index;
-        int32_t count = this->spells.GetSize();
+        int32_t count = static_cast<int32_t>(this->spells.size());
         ar << count;
         for (int32_t i = 1; i < count; i++) {
             ar.WriteObject(this->spells[i]);
@@ -348,7 +348,7 @@ void SpellBook::Serialize(BinaryArchive& ar) {
         ar >> this->current_spell_index;
         int32_t count;
         ar >> count;
-        this->spells.SetSize(count);
+        this->spells.resize(count);
         for (int32_t i = 1; i < count; i++) {
             this->spells[i] = (Spell*)ar.ReadObject(SERIAL_CLASS(Spell));
         }
@@ -358,7 +358,7 @@ void SpellBook::Serialize(BinaryArchive& ar) {
 // 53dd3d (client: 526190) - Calculate spellbook bitmask for this unit's spells.
 int32_t SpellBook::CalcSpellMask() {
     int32_t mask = 0;
-    for (int32_t i = 1; i < this->spells.GetSize(); i++) {
+    for (int32_t i = 1; i < static_cast<int32_t>(this->spells.size()); i++) {
         if (this->spells[i] != nullptr) {
             mask |= 1 << i;
         }
@@ -368,17 +368,17 @@ int32_t SpellBook::CalcSpellMask() {
 
 // 53d7f0 (client: 525f8a) - Add/replace a spell in the book
 void SpellBook::SetSpell(int32_t spell_id, Spell* spell) {
-    if (spell_id < this->spells.GetSize()) {
+    if (spell_id < static_cast<int32_t>(this->spells.size())) {
         delete this->spells[spell_id];
     } else {
-        this->spells.SetSize(spell_id + 1);
+        this->spells.resize(spell_id + 1);
     }
     this->spells[spell_id] = spell;
 }
 
 // 53dbc5 (client: 5260d0)
 void SpellBook::RefreshForHumanoid(Humanoid* humanoid) {
-    for (int index = 1; index < this->spells.GetSize(); ++index) {
+    for (int index = 1; index < static_cast<int32_t>(this->spells.size()); ++index) {
         Spell* spell = this->spells[index];
         if (spell != nullptr) {
             uint8_t spell_id = spell->spell_id;
@@ -409,11 +409,11 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
     // (six recoveries jump to the common cleanup; the 53A091 one skips the
     // power calc with stale locals); our single top binding covers all paths,
     // so one guard + return is the equivalent.
-    if (this->spell_info->Values().GetData() == nullptr) {
+    if (this->spell_info->Values().data() == nullptr) {
         return;
     }
     #endif
-    const SpellInfoData& info = this->spell_info->Values().GetData()[0];
+    const SpellInfoData& info = this->spell_info->Values().data()[0];
     int32_t sphere = info.sphere;
 
     // Phase 1: Power calculation.
@@ -965,7 +965,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
 // 53db79 (client: 52607d) - Look up spell in book by id
 Spell* SpellBook::GetSpell(int spell_id) {
-    if ((uint32_t)spell_id >= this->spells.GetSize()) {
+    if ((uint32_t)spell_id >= static_cast<int32_t>(this->spells.size())) {
         return nullptr;
     }
     

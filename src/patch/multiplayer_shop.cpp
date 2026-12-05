@@ -25,7 +25,7 @@ static Shop* CreateShopFromALMStructure(MapBuildingData* struc, MapAlm* mapdata)
     shop->TokenID = static_cast<int32_t>(struc->building_id);
     shop->pOwner = (g_PlayersList != nullptr) ? g_PlayersList->FindById(struc->player_id) : nullptr;
 
-    for (int32_t i = 0; i < mapdata->shops.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(mapdata->shops.size()); i++) {
         MapShopData* sd = mapdata->shops[i];
         if (sd != nullptr && sd->shop_id == struc->building_id) {
             for (int32_t j = 0; j < 4; j++) {

@@ -271,7 +271,7 @@ void Inn::InnCreateQuests(Player* player) {
 #endif
 
             int reward = 0;
-            if (type_id >= 0 && type_id < g_GameDataRes.monsters.GetSize()) {
+            if (type_id >= 0 && type_id < static_cast<int32_t>(g_GameDataRes.monsters.size())) {
                 reward = g_GameDataRes.monsters[type_id].Values()[0].experience * amount;
             }
 
@@ -889,27 +889,27 @@ static const std::array<int, 22> TeachSpellIDs = {
     spell::bless, spell::haste, spell::animate_dead, spell::teleport, spell::drain_life, spell::summon,
 };
 
-// Helper to delete all items in a CArray<Item*> and clear it.
+// Helper to delete all items in a std::vector<Item*> and clear it.
 // split from 565307 (client: 53c371)
-static void DeleteItemArray(CArray<Item*>& arr) {
-    for (int i = 0; i < arr.GetSize(); i++) {
+static void DeleteItemArray(std::vector<Item*>& arr) {
+    for (int i = 0; i < static_cast<int32_t>(arr.size()); i++) {
         if (arr[i]) {
             delete arr[i];
         }
     }
-    arr.SetSize(0, -1);
+    arr.resize(0);
 }
 
 // Helper to pick one random item from candidates, add to results, delete the rest.
 // split from 565307 (client: 53c371)
-static bool PickOneRandom(CArray<Item*>& candidates, CArray<Item*>& results) {
-    if (candidates.GetSize() == 0) {
+static bool PickOneRandom(std::vector<Item*>& candidates, std::vector<Item*>& results) {
+    if (static_cast<int32_t>(candidates.size()) == 0) {
         return false;
     }
-    int pick = Random0N(candidates.GetSize() - 1);
-    for (int i = 0; i < candidates.GetSize(); i++) {
+    int pick = Random0N(static_cast<int32_t>(candidates.size()) - 1);
+    for (int i = 0; i < static_cast<int32_t>(candidates.size()); i++) {
         if (i == pick) {
-            results.Add(candidates[i]);
+            results.push_back(candidates[i]);
         } else {
             if (candidates[i]) {
                 delete candidates[i];
@@ -964,10 +964,10 @@ void Inn::InnReward(Player* player) {
         return;
     }
 
-    CArray<Item*> temp_shelf;
-    CArray<Item*> result_items;
-    CArray<Item*> filtered_by_class;
-    CArray<Item*> temp_candidates;
+    std::vector<Item*> temp_shelf;
+    std::vector<Item*> result_items;
+    std::vector<Item*> filtered_by_class;
+    std::vector<Item*> temp_candidates;
 
     // Determine player class filter: warrior or mage.
     uint8_t item_type_filter;
@@ -988,16 +988,16 @@ void Inn::InnReward(Player* player) {
     assortment.GenerateAssortment(&params);
     assortment.ArrangeShelfs(100, 1, params.min_cost, params.max_cost, &temp_shelf);
 
-    for (int i = 0; i < temp_shelf.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(temp_shelf.size()); i++) {
         Item* item = temp_shelf[i];
         EquipData* equip_data = &item->world_equip->Values()[0];
         if (equip_data->suitable_for & item_type_filter) {
-            filtered_by_class.Add(item);
+            filtered_by_class.push_back(item);
         } else {
             delete item;
         }
     }
-    temp_shelf.SetSize(0, -1);
+    temp_shelf.resize(0);
 
     // --- Phase 2: Magic item ---
     params.max_cost = (reward * 3) / 2;
@@ -1006,29 +1006,29 @@ void Inn::InnReward(Player* player) {
     assortment.GenerateAssortment(&params);
     assortment.ArrangeShelfs(100, 1, params.min_cost, params.max_cost, &temp_shelf);
 
-    for (int i = 0; i < temp_shelf.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(temp_shelf.size()); i++) {
         Item* item = temp_shelf[i];
         EquipData* equip_data = &item->world_equip->Values()[0];
         if (equip_data->suitable_for & item_type_filter) {
-            temp_candidates.Add(item);
+            temp_candidates.push_back(item);
         } else {
             delete item;
         }
     }
-    temp_shelf.SetSize(0, -1);
+    temp_shelf.resize(0);
 
     // --- Phase 3: Pick one random from each equipment group ---
     if (PickOneRandom(filtered_by_class, result_items)) {
-        result_items[result_items.GetSize() - 1]->count = 1; // Set count to 1 for the picked item.
+        result_items[static_cast<int32_t>(result_items.size()) - 1]->count = 1; // Set count to 1 for the picked item.
     }
 
-    filtered_by_class.SetSize(0, -1);
+    filtered_by_class.resize(0);
 
     if (PickOneRandom(temp_candidates, result_items)) {
-        result_items[result_items.GetSize() - 1]->count = 1; // Set count to 1 for the picked item.
+        result_items[static_cast<int32_t>(result_items.size()) - 1]->count = 1; // Set count to 1 for the picked item.
     }
 
-    temp_candidates.SetSize(0, -1);
+    temp_candidates.resize(0);
 
     // --- Phase 4: Scrolls ---
     for (int i = 0; i < ScrollsList.size(); i++) {
@@ -1060,7 +1060,7 @@ void Inn::InnReward(Player* player) {
             if (scroll->count > 100) {
                 scroll->count = (scroll->count - 100) / 2 + 100;
             }
-            temp_candidates.Add(scroll);
+            temp_candidates.push_back(scroll);
         } else {
             delete scroll;
         }
@@ -1071,7 +1071,7 @@ void Inn::InnReward(Player* player) {
 
     // --- Phase 6: Spell books (wizards only) ---
     if (player->main_unit->unit_attrs & Unit::ATTR_MAGE) {
-        temp_candidates.SetSize(0, -1);
+        temp_candidates.resize(0);
         for (int i = 0; i < TeachSpellIDs.size(); i++) {
             int32_t known_spells = player->main_unit->spell_book->CalcSpellMask();
             if ((known_spells & (1 << TeachSpellIDs[i])) == 0) {
@@ -1082,7 +1082,7 @@ void Inn::InnReward(Player* player) {
                 book->CalcValue();
 
                 if (reward / 2 < book->worth && book->worth < reward * 5 / 4) {
-                    temp_candidates.Add(book);
+                    temp_candidates.push_back(book);
                 } else {
                     delete book;
                 }
@@ -1157,7 +1157,7 @@ void Inn::InnReward(Player* player) {
 
         if (!upgradable.empty()) {
             const char* name = upgradable[Random0N(upgradable.size() - 1)];
-            result_items.Add(new Item(name));
+            result_items.push_back(new Item(name));
         }
         }
     }
@@ -1167,7 +1167,7 @@ void Inn::InnReward(Player* player) {
         Item* gold = new Item();
         gold->item_id = ItemId::REWARD_GOLD;
         gold->count = reward / Inn::REWARD_GOLD_UNIT;
-        result_items.Add(gold);
+        result_items.push_back(gold);
     }
 
     // --- Phase 9: Experience ---
@@ -1180,7 +1180,7 @@ void Inn::InnReward(Player* player) {
         Item* experience = new Item();
         experience->item_id = ItemId::REWARD_EXP;
         experience->count = reward / Inn::REWARD_GOLD_UNIT;
-        result_items.Add(experience);
+        result_items.push_back(experience);
     }
 
     // --- Phase 10: Mob reward ---
@@ -1189,9 +1189,9 @@ void Inn::InnReward(Player* player) {
         if (mob_idx != 0) {
             Item* mob = new Item();
             mob->item_id = ItemId::REWARD_ALLY;
-            MonsterInfoData* data = g_GameDataRes.monsters[mob_idx].Values().GetData();
+            MonsterInfoData* data = g_GameDataRes.monsters[mob_idx].Values().data();
             mob->count = MonsterTypeFace::Make(data->type_id, data->face);
-            result_items.Add(mob);
+            result_items.push_back(mob);
         }
     }
 
@@ -1205,7 +1205,7 @@ void Inn::InnReward(Player* player) {
         }
 
         if ((high_skills > 3 && reward >= 1000000) || player->gm_level > 50) {
-            temp_candidates.SetSize(0, -1);
+            temp_candidates.resize(0);
 
             for (int slot = item_slot::weapon; slot < item_slot::count; slot++) {
                 Item* equip;
@@ -1354,7 +1354,7 @@ void Inn::InnReward(Player* player) {
                     effect->full_magic_value = effect->full_magic_value + upgrade_points;
                 }
 
-                temp_candidates.Add(copy);
+                temp_candidates.push_back(copy);
             }
 
             PickOneRandom(temp_candidates, result_items);
@@ -1363,7 +1363,7 @@ void Inn::InnReward(Player* player) {
 
     // --- Phase 12: Create inventory and store reward ---
     Inventory* inv = new Inventory();
-    for (int i = 0; i < result_items.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(result_items.size()); i++) {
         inv->PutItemIntoBagAtDefault(result_items[i]);
     }
     this->rewards_per_player[player->player_id] = inv;

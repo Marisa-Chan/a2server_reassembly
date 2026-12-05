@@ -16,7 +16,7 @@ CArray<SfxSample*> g_SfxArray; //665eb0
 
 SoundSettings g_SoundSettings; //660df0
 
-CArray<MapMusicInfo*> g_mapmusicinfos; //660f00
+std::vector<MapMusicInfo*> g_mapmusicinfos; //660f00
 
 MusicPlayer* MusicPlayer::Player = nullptr;
 WAVEFORMATEX g_dsound_format;
@@ -1207,7 +1207,7 @@ void UpdatePositionalMusic(int32_t x, int32_t y) {
     int32_t best = -1;
     double best_dist = 1e20;
 
-    for (int32_t i = 0; i < g_mapmusicinfos.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_mapmusicinfos.size()); i++) {
         MapMusicInfo* info = g_mapmusicinfos[i];
         if (info->x == 0 && info->y == 0) {
             if (best_dist > 1e15) {

@@ -9,6 +9,7 @@
 #include "core/binary_archive.h"
 #include "inventory.h"
 #include <afxtempl.h>
+#include "core/vec_util.h"
 
 
 class Humanoid;
@@ -29,7 +30,7 @@ public:
 
 public:
     uint32_t shelf_id;
-    CArray<Item*> items;
+    std::vector<Item*> items;
 
     void ClearItems(); // 545865 (client: 52b591)
     void RemoveItemAt(int32_t index); // 54546e (client: 52b4fd) - remove item at index
@@ -72,7 +73,7 @@ public:
     uint32_t active_instances;
     int32_t refresh_assortment_counter;
     std::array<CMultiShopShelf, 4> shelves;
-    CArray<CMultiShopInstance*> shop_instances;
+    std::vector<CMultiShopInstance*> shop_instances;
     int32_t start_money;
     Shop* shop;
 };

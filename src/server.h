@@ -141,7 +141,7 @@ public:
 public:
     uint32_t is_scenario = 0;
     ServerObjectLists *srv_stru = nullptr;
-    CArray<uint16_t> drop_locations; // Drop locations.
+    std::vector<uint16_t> drop_locations; // Drop locations.
 };
 
 
@@ -263,7 +263,7 @@ public:
     uint32_t hat_announce_player_index;
     uint32_t sacks_loaded;
     std::vector<CString> arena_names;
-    CArray<uint32_t> arena_scores;
+    std::vector<uint32_t> arena_scores;
     int32_t map_elapsed_time;
     int32_t map_elapsed_time2;
     static uint16_t somewords[32][32]; //6cfdf0 used in client!

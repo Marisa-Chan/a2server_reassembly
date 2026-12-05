@@ -241,7 +241,7 @@ MapAlm::MapAlm(const char* filename) {
                     building->bridge_width = 0;
                     building->bridge_height = 0;
                 }
-                this->map_buildings.SetAtGrow(this->map_buildings.GetSize(), building);
+                VecSetAtGrow(this->map_buildings, static_cast<int32_t>(this->map_buildings.size()), building);
             }
             break;
         case alm_section::players:
@@ -255,9 +255,9 @@ MapAlm::MapAlm(const char* filename) {
                 for (int32_t j = 0; j < 0x10; j++) {
                     file->Read(&player->diplomacy[j], 2);
                 }
-                this->map_players.SetAtGrow(this->map_players.GetSize(), player);
+                VecSetAtGrow(this->map_players, static_cast<int32_t>(this->map_players.size()), player);
             }
-            this->loading_player = this->map_players.GetData()[0];
+            this->loading_player = this->map_players.data()[0];
             break;
         case alm_section::units:
             for (int32_t i = 0; i < unit_count; i++) {
@@ -320,9 +320,9 @@ MapAlm::MapAlm(const char* filename) {
                 if (unit->sack_id == -1 || unit->sack_id >= sack_count) {
                     unit->sack_id = -1;
                 } else {
-                    this->sacks.GetData()[unit->sack_id]->unit_id = unit->unit_id;
+                    this->sacks.data()[unit->sack_id]->unit_id = unit->unit_id;
                 }
-                this->units_datas.SetAtGrow(this->units_datas.GetSize(), unit);
+                VecSetAtGrow(this->units_datas, static_cast<int32_t>(this->units_datas.size()), unit);
             }
             break;
         case alm_section::logic: {
@@ -354,7 +354,7 @@ MapAlm::MapAlm(const char* filename) {
                 }
                 int32_t num_triggers;
                 file->Read(&num_triggers, 4);
-                this->map_logic_triggers.SetSize(num_triggers, -1);
+                this->map_logic_triggers.resize(num_triggers);
                 for (int32_t i = 0; i < num_triggers; i++) {
                     file->Read(&this->map_logic_triggers[i], sizeof(MapLogicTrigger));
                 }
@@ -381,16 +381,16 @@ MapAlm::MapAlm(const char* filename) {
                     file->Read(&item_id, 4);
                     file->Read(&wielded, 2);
                     file->Read(&effect_id, 4);
-                    sack->item_ids.SetAtGrow(sack->item_ids.GetSize(), item_id);
-                    sack->items_wielded.SetAtGrow(sack->items_wielded.GetSize(), wielded);
-                    sack->item_effect_ids.SetAtGrow(sack->item_effect_ids.GetSize(), effect_id);
+                    VecSetAtGrow(sack->item_ids, static_cast<int32_t>(sack->item_ids.size()), item_id);
+                    VecSetAtGrow(sack->items_wielded, static_cast<int32_t>(sack->items_wielded.size()), wielded);
+                    VecSetAtGrow(sack->item_effect_ids, static_cast<int32_t>(sack->item_effect_ids.size()), effect_id);
                     if (effect_id != 0) {
                         MapEffectData* eff = this->effects[effect_id - 1];
                         eff->effect_id = j;
                         eff->sack = sack;
                     }
                 }
-                this->sacks.SetAtGrow(this->sacks.GetSize(), sack);
+                VecSetAtGrow(this->sacks, static_cast<int32_t>(this->sacks.size()), sack);
             }
             break;
         case alm_section::effects: {
@@ -410,9 +410,9 @@ MapAlm::MapAlm(const char* filename) {
                     for (int32_t j = 0; j < num_mods; j++) {
                         MapEffectModifier mod;
                         file->Read(&mod, sizeof(MapEffectModifier));
-                        eff->modifiers_data.SetAtGrow(eff->modifiers_data.GetSize(), mod);
+                        VecSetAtGrow(eff->modifiers_data, static_cast<int32_t>(eff->modifiers_data.size()), mod);
                     }
-                    this->effects.SetAtGrow(this->effects.GetSize(), eff);
+                    VecSetAtGrow(this->effects, static_cast<int32_t>(this->effects.size()), eff);
                 }
                 break;
             }
@@ -420,24 +420,24 @@ MapAlm::MapAlm(const char* filename) {
             for (int32_t i = 0; i < groups_count; i++) {
                 MapGroupData* grp = new MapGroupData{};
                 file->Read(grp, sizeof(MapGroupData));
-                this->groups.SetAtGrow(this->groups.GetSize(), grp);
+                VecSetAtGrow(this->groups, static_cast<int32_t>(this->groups.size()), grp);
             }
             break;
         case alm_section::inns_shops:
             for (int32_t i = 0; i < tavern_count; i++) {
                 MapInnData* inn = new MapInnData{};
                 file->Read(inn, sizeof(MapInnData));
-                this->taverns.SetAtGrow(this->taverns.GetSize(), inn);
+                VecSetAtGrow(this->taverns, static_cast<int32_t>(this->taverns.size()), inn);
             }
             for (int32_t i = 0; i < shop_count; i++) {
                 MapShopData* shop = new MapShopData{};
                 file->Read(shop, sizeof(MapShopData));
-                this->shops.SetAtGrow(this->shops.GetSize(), shop);
+                VecSetAtGrow(this->shops, static_cast<int32_t>(this->shops.size()), shop);
             }
             for (int32_t i = 0; i < pointer_count; i++) {
                 MapPointerData* pointer = new MapPointerData{};
                 file->Read(pointer, sizeof(MapPointerData));
-                this->pointers.SetAtGrow(this->pointers.GetSize(), pointer);
+                VecSetAtGrow(this->pointers, static_cast<int32_t>(this->pointers.size()), pointer);
             }
             break;
         case alm_section::music:
@@ -445,7 +445,7 @@ MapAlm::MapAlm(const char* filename) {
             for (int32_t i = 0; i < music_count; i++) {
                 MapMusicInfo* music = new MapMusicInfo{};
                 file->Read(music, sizeof(MapMusicInfo));
-                this->music_info.SetAtGrow(this->music_info.GetSize(), music);
+                VecSetAtGrow(this->music_info, static_cast<int32_t>(this->music_info.size()), music);
             }
             break;
         default:
@@ -469,7 +469,7 @@ MapAlm::MapAlm(const char* filename) {
             this->loading_player = new MapPlayerData(1, 1);
             this->loading_player->gold = 5000;
             this->loading_player->flags = 0;
-            this->map_players.SetAtGrow(this->map_players.GetSize(), this->loading_player);
+            VecSetAtGrow(this->map_players, static_cast<int32_t>(this->map_players.size()), this->loading_player);
         }
         if (has_info_section == 0) {
             this->map_name[0] = '\0';
@@ -492,21 +492,21 @@ MapAlm::~MapAlm() {
         delete[] this->map_objects;
     }
 
-    for (int32_t i = 0; i < this->map_buildings.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->map_buildings.size()); i++) {
         MapBuildingData* building = this->map_buildings[i];
         if (building != nullptr) {
             delete building;
         }
     }
 
-    for (int32_t i = 0; i < this->units_datas.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->units_datas.size()); i++) {
         MapUnitData* unit = this->units_datas[i];
         if (unit != nullptr) {
             delete unit;
         }
     }
 
-    for (int32_t i = 0; i < this->map_players.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->map_players.size()); i++) {
         MapPlayerData* player = this->map_players[i];
         if (player != nullptr) {
             delete player;
@@ -523,37 +523,37 @@ MapAlm::~MapAlm() {
         delete data;
     }
 
-    for (int32_t i = 0; i < this->sacks.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->sacks.size()); i++) {
         MapSackData* sack = this->sacks[i];
         if (sack != nullptr) {
             delete sack;
         }
     }
 
-    for (int32_t i = 0; i < this->effects.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->effects.size()); i++) {
         MapEffectData* effect = this->effects[i];
         if (effect != nullptr) {
             delete effect;
         }
     }
 
-    for (int32_t i = 0; i < this->groups.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->groups.size()); i++) {
         delete this->groups[i];
     }
 
-    for (int32_t i = 0; i < this->pointers.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->pointers.size()); i++) {
         delete this->pointers[i];
     }
 
-    for (int32_t i = 0; i < this->taverns.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->taverns.size()); i++) {
         delete this->taverns[i];
     }
 
-    for (int32_t i = 0; i < this->shops.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->shops.size()); i++) {
         delete this->shops[i];
     }
 
-    for (int32_t i = 0; i < this->music_info.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->music_info.size()); i++) {
         delete this->music_info[i];
     }
 }

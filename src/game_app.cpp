@@ -1253,9 +1253,9 @@ int32_t __cdecl Random1N(int32_t n) {
 
 // Pick a random (shape_id, material_id, item_data_id) combo from an equip table, skipping empty shape/material slots.
 // 5498b8 (client: 52dcaf)
-void __cdecl RollItemDataId(CArray<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id) {
+void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id) {
     while (true) {
-        *item_data_id = Random0N(table->GetSize() - 1 - min_id) + min_id;
+        *item_data_id = Random0N(static_cast<int32_t>(table->size()) - 1 - min_id) + min_id;
         bool has_material = false;
         for (int32_t i = 0; i < 7; i++) {
             if ((*table)[*item_data_id].shape_material_matrix[i] != 0) {

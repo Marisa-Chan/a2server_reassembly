@@ -861,7 +861,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
 #ifndef A2CLIENT
             // fix_0051946B hook (51946B): unit->monster_info may be null on non-humanoid units.
-            if (unit->monster_info != nullptr && unit->monster_info->Values().GetSize() > 0)
+            if (unit->monster_info != nullptr && static_cast<int32_t>(unit->monster_info->Values().size()) > 0)
 #endif
             {
                 int32_t max_hp = unit->monster_info->Values()[0].health_max;
@@ -5169,7 +5169,7 @@ void CHlDriver::SendShopShelf(Shop* shop, CMultiShopShelf* shelf, Player* player
     }
     packet.mode = (ItemListMode)slot;
     Item empty_item;
-    int32_t count = shelf->items.GetSize();
+    int32_t count = static_cast<int32_t>(shelf->items.size());
     for (int32_t i = 0; i < count; i++) {
         Item* item = shelf->items[i];
         if (item != nullptr) {

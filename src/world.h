@@ -7,6 +7,7 @@
 #include "logic.h"
 #include "map_stuff.h"
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include "core/list_util.h"
 #include "perf.h"
 #include "unit_list.h"
@@ -200,14 +201,14 @@ struct World {
     std::unordered_map<uint32_t, uint32_t> gap_0xc714;
     std::unordered_map<uint32_t, uint32_t> gap_0xc730;
     std::unordered_map<uint32_t, uint32_t> gap_0xc74c;
-    CArray<uint32_t> gap_0xc768;
+    std::vector<uint32_t> gap_0xc768;
     PlayersList* players_list;
     int32_t joined_count;
     int32_t trigger_variables[1000];
     void* references[1000]; // Array of User*, Group* and Player* objects
     uint8_t trigger_results[1000];
     std::list<TriggerCheck>* trigger_checks;
-    CArray<TriggerAction>* trigger_actions;
+    std::vector<TriggerAction>* trigger_actions;
     std::list<Trigger>* triggers;
     char name[100]; // Not sure it's 100 bytes
     ResFile* gap_0xeb1c;

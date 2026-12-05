@@ -3,6 +3,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 
 
 
@@ -23,7 +24,7 @@ public:
     int GetCount(); // 43cd30 (client: 43f130)
 
 public:
-    static CArray<char*> AllLines;
+    static std::vector<char*> AllLines;
 };
 
 

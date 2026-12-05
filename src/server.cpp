@@ -423,7 +423,7 @@ void Server::ProcessPlayers() {
     }
 
     this->map_loader.is_scenario = 0;
-    this->map_loader.drop_locations.SetSize(0, -1);
+    this->map_loader.drop_locations.resize(0);
     this->map_code = 0;
     this->has_world_state = 0;
     this->tick16 = 0;
@@ -539,7 +539,7 @@ int MapLoader::LoadMap(CString map_name) {
     while (pos != g_PlayersList->list.end()) {
         Player* player = *pos++;
 
-        if (alm->map_players.GetSize() > player->player_id - 1) {
+        if (static_cast<int32_t>(alm->map_players.size()) > player->player_id - 1) {
             for (int32_t i = 0; i < 16; i++) {
                 MapPlayerData* mpd = alm->map_players[player->player_id - 1];
                 g_World->diplomacy.diplomacy[player->player_id][i + 1] = mpd->diplomacy[i];
@@ -604,7 +604,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
 
     g_QuestMap.DeleteGlues();
 
-    for (int32_t i = 0; i < alm->map_buildings.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(alm->map_buildings.size()); i++) {
         MapBuildingData* bd = alm->map_buildings[i];
         if (bd == nullptr) {
             continue;
@@ -622,7 +622,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             Shop* shop = new Shop(bd->type_id, &pos);
             building = shop;
 
-            for (int32_t j = 0; j < alm->shops.GetSize(); j++) {
+            for (int32_t j = 0; j < static_cast<int32_t>(alm->shops.size()); j++) {
                 MapShopData* sd = alm->shops[j];
                 if (sd->shop_id != bd->building_id) {
                     continue;
@@ -642,7 +642,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             Inn* inn = new Inn(bd->type_id, &pos);
             building = inn;
 
-            for (int32_t j = 0; j < alm->taverns.GetSize(); j++) {
+            for (int32_t j = 0; j < static_cast<int32_t>(alm->taverns.size()); j++) {
                 MapInnData* td = alm->taverns[j];
                 if (td->inn_id != bd->building_id) {
                     continue;
@@ -661,7 +661,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             Pointer* pointer = new Pointer(bd->type_id, &pos, bd->bridge_width, bd->bridge_height);
             building = pointer;
 
-            for (int32_t j = 0; j < alm->pointers.GetSize(); j++) {
+            for (int32_t j = 0; j < static_cast<int32_t>(alm->pointers.size()); j++) {
                 MapPointerData* pd = alm->pointers[j];
                 if (pd->building_id != bd->building_id) {
                     continue;
@@ -785,7 +785,7 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
     outpost->spread = spread;
     outpost->FillUnits(group);
 
-    for (int32_t i = 0; i < alm->groups.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(alm->groups.size()); i++) {
         MapGroupData* group_data = alm->groups[i];
         if (group_data->group_id != group->group_id) {
             continue;
@@ -847,7 +847,7 @@ void MapLoader::SpawnAiGroupOutposts(MapAlm* alm) {
 
 // 59c3fb (client: 56b2ab)
 void MapLoader::CreatePlayers(MapAlm* alm) {
-    for (int32_t i = 1; i <= alm->map_players.GetSize(); i++) {
+    for (int32_t i = 1; i <= static_cast<int32_t>(alm->map_players.size()); i++) {
         MapPlayerData* player_data = alm->map_players[i - 1];
         if (player_data == nullptr) {
             continue;
@@ -879,7 +879,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         return;
     }
 
-    for (int32_t i = 1; i <= alm->units_datas.GetSize(); i++) {
+    for (int32_t i = 1; i <= static_cast<int32_t>(alm->units_datas.size()); i++) {
         MapUnitData* unit_data = alm->units_datas[i - 1];
         if (unit_data == nullptr) {
             continue;
@@ -1187,7 +1187,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
     }
 
     std::unordered_map<int32_t, int32_t> instance_idx_map;
-    g_World->trigger_actions->SetSize(instance_count, -1);
+    g_World->trigger_actions->resize(instance_count);
 
     instance_iter = alm->logic_instances.begin();
     int action_idx = 0;
@@ -1199,7 +1199,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
             // (including type_id >= 0x10002) and silently read out of bounds
             // once all slots were consumed; take the reference only for the
             // instances that actually use it.
-            TriggerAction& action = g_World->trigger_actions->ElementAt(action_idx);
+            TriggerAction& action = (*g_World->trigger_actions)[action_idx];
             int has_unit = 0;
             int has_group = 0;
             int has_player = 0;
@@ -1319,7 +1319,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
             }
         } else if (action_data->type_id == script_action_op::drop_location) {
             const uint16_t val = (action_data->argument_values[0] & 0xFF) | ((action_data->argument_values[1] & 0xFF) << 8);
-            this->drop_locations.Add(val);
+            this->drop_locations.push_back(val);
         }
     }
 
@@ -1465,7 +1465,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
         }
     }
 
-    for (int trig_idx = 0; trig_idx < alm->map_logic_triggers.GetSize(); ++trig_idx) {
+    for (int trig_idx = 0; trig_idx < static_cast<int32_t>(alm->map_logic_triggers.size()); ++trig_idx) {
         auto trigger_data = &alm->map_logic_triggers[trig_idx];
         if (trigger_data->check_ids[0] == 0) {
             continue;
@@ -1545,7 +1545,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
     }
 
     // Process effects (MapEffectData array)
-    for (int32_t effect_idx = 0; effect_idx < alm->effects.GetSize(); effect_idx++) {
+    for (int32_t effect_idx = 0; effect_idx < static_cast<int32_t>(alm->effects.size()); effect_idx++) {
         MapEffectData* effect_data = alm->effects[effect_idx];
 
         // Trap.
@@ -1607,7 +1607,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
     }
     
     // Process sacks
-    for (int32_t sack_idx = 0; sack_idx < alm->sacks.GetSize(); sack_idx++) {
+    for (int32_t sack_idx = 0; sack_idx < static_cast<int32_t>(alm->sacks.size()); sack_idx++) {
         MapSackData* sack_data = alm->sacks[sack_idx];
         
         Inventory* inventory = nullptr;
@@ -1621,7 +1621,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
         }
         
         // Process items
-        for (int32_t item_idx = 0; item_idx < sack_data->item_ids.GetSize(); item_idx++) {
+        for (int32_t item_idx = 0; item_idx < static_cast<int32_t>(sack_data->item_ids.size()); item_idx++) {
             uint16_t item_id = static_cast<uint16_t>(sack_data->item_ids[item_idx]);
             Item* item = g_GameDataRes.CreateItemById(item_id);
             
@@ -1660,7 +1660,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
                     }
                     
                     // Add modifier effects
-                    for (int32_t i = 0; i < effect_data->modifiers_data.GetSize(); i++) {
+                    for (int32_t i = 0; i < static_cast<int32_t>(effect_data->modifiers_data.size()); i++) {
                         MapEffectModifier* mod = &effect_data->modifiers_data[i];
                         Effect* effect = new Effect();
                         
@@ -4340,7 +4340,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     return;
                 }
                 int32_t spell_id = atoi(cheat_string);
-                if (spell_id > 0 && spell_id < g_GameDataRes.spells.GetSize()) {
+                if (spell_id > 0 && spell_id < static_cast<int32_t>(g_GameDataRes.spells.size())) {
                     Spell* sp = new Spell((uint8_t)spell_id);
                     spell_book->SetSpell(spell_id, sp);
                 }
@@ -5895,7 +5895,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
             int32_t idx = packet_join->__as_dword;
-            if (idx <= 0 || idx >= g_GameDataRes.humans.GetSize()) {
+            if (idx <= 0 || idx >= static_cast<int32_t>(g_GameDataRes.humans.size())) {
                 break;
             }
 
@@ -7021,7 +7021,7 @@ int Server::LoadGame(CString map_name) {
 
     g_QuestMap.RemovePlayerQuests(0);
 
-    if (this->map_loader.drop_locations.GetSize() < 3 && g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+    if (static_cast<int32_t>(this->map_loader.drop_locations.size()) < 3 && g_ServerConfig.gameType == GAME_TYPE_ARENA) {
         BuildingsList* building_list = this->object_lists->building_list;
         auto pos = building_list->begin();
         while (pos != building_list->end()) {
@@ -7030,7 +7030,7 @@ int Server::LoadGame(CString map_name) {
                 uint8_t x = building->position->GetX();
                 uint8_t y = building->position->GetY();
                 uint16_t cell = (x - 1) | ((y - 1) << 8);
-                this->map_loader.drop_locations.SetAtGrow(this->map_loader.drop_locations.GetSize(), cell);
+                VecSetAtGrow(this->map_loader.drop_locations, static_cast<int32_t>(this->map_loader.drop_locations.size()), cell);
             }
         }
     }
@@ -7153,7 +7153,7 @@ void Server::ServerTic() {
                         continue;
                     }
 
-                    uint16_t yx = this->map_loader.drop_locations.GetAt(1 - i);
+                    uint16_t yx = this->map_loader.drop_locations[1 - i];
                     uint8_t unit_x = player->main_unit->position->GetX();
                     if (abs((yx & 0xff) - unit_x) < 3) {
                         uint8_t unit_y = player->main_unit->position->GetY();
@@ -7490,9 +7490,9 @@ void Server::EnsurePlayerGroup(Player* player) {
         x = player->building_entered_from_yx;
         y = player->building_entered_from_yx >> 8;
     } else {
-        CArray<uint16_t>& drop_locations = this->map_loader.drop_locations;
-        if (drop_locations.GetSize() > 0) {
-            int32_t index = Random0N(drop_locations.GetSize() - 1);
+        std::vector<uint16_t>& drop_locations = this->map_loader.drop_locations;
+        if (static_cast<int32_t>(drop_locations.size()) > 0) {
+            int32_t index = Random0N(static_cast<int32_t>(drop_locations.size()) - 1);
             if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
                 index = player->team;
             }
@@ -7754,8 +7754,8 @@ void Server::AddArenaFrags(CString* name, int32_t flag) {
     int32_t idx = static_cast<int32_t>(this->arena_names.size());
     VecSetAtGrow(this->arena_names, idx, *name);
 
-    int32_t idx_23c = this->arena_scores.GetSize();
-    this->arena_scores.SetSize(idx_23c + 1, -1);
+    int32_t idx_23c = static_cast<int32_t>(this->arena_scores.size());
+    this->arena_scores.resize(idx_23c + 1);
     this->arena_scores[idx_23c] = flag;
 
     g_NetStru1_main.SendArenaScore(this->arena_names[idx], this->arena_scores[idx_23c], HAT_SCORE_UPDATE, nullptr);
@@ -8087,7 +8087,7 @@ Unit* ServerObjectLists::AddDummyUnitWithSpell(int32_t xpos, int32_t ypos, int32
 
     unit->hit_values.skill_levels[ spl->GetSphere() ] = SpellDmg;
 
-    unit->spell_book->spells.SetAtGrow(spellID, spl);
+    VecSetAtGrow(unit->spell_book->spells, spellID, spl);
     unit->casting_spell = spl;
     unit->charge = 1;
     unit->relax = 1;
@@ -8666,7 +8666,7 @@ void Server::SendArenaResults() {
 // 4fa01f (client: none) - Arena mode file list setup
 void Server::SetupArenaFileList() {
     this->arena_names.resize(0);
-    this->arena_scores.SetSize(0, -1);
+    this->arena_scores.resize(0);
     g_NetStru1_main.SendBarePacket(HAT_SCORE_CLEAR, nullptr);
     this->map_elapsed_time2 = 0;
 }
@@ -9125,7 +9125,7 @@ void Server::UpdateQuestRune(int32_t team, int32_t picked_up) {
     Item* item = new Item(rune_name);
     Inventory* inv = new Inventory();
     inv->PutItemIntoBagAtDefault(item);
-    uint16_t yx = this->map_loader.drop_locations.GetAt(team);
+    uint16_t yx = this->map_loader.drop_locations[team];
     uint8_t x = yx & 0xFF;
     uint8_t y = (yx >> 8) & 0xFF;
     TokenPos pos(x, y, MapStuff_Instance);

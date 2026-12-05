@@ -184,7 +184,7 @@ Item::Item(const CString& name) : Token() {
     this->shelf_id = 0;
     this->special_flag = 0;
     this->upgraded_at_inn = 0;
-    int32_t count = g_GameDataRes.magic_items.GetSize();
+    int32_t count = static_cast<int32_t>(g_GameDataRes.magic_items.size());
     for (int32_t i = 1; i < count; i++) {
         if (g_GameDataRes.magic_items[i].name == name) {
             this->itemDataID = (int16_t)i;
@@ -197,7 +197,7 @@ Item::Item(const CString& name) : Token() {
 
 // 5482ab (client: 52ce60) - init item fields from magic_items table
 void Item::InitFromTemplate(uint8_t slot) {
-    if (this->itemDataID >= g_GameDataRes.magic_items.GetSize()) {
+    if (this->itemDataID >= static_cast<int32_t>(g_GameDataRes.magic_items.size())) {
         LogMessage("Error - creating invalid Item");
         return;
     }
@@ -415,7 +415,7 @@ void Item::Serialize(BinaryArchive& ar) {
         ar >> this->magic_volume;
         ar >> this->weight;
         ar >> this->value1;
-        if (this->itemDataID < g_GameDataRes.magic_items.GetSize()) {
+        if (this->itemDataID < static_cast<int32_t>(g_GameDataRes.magic_items.size())) {
             this->world_equip = &g_GameDataRes.magic_items[this->itemDataID];
         } else {
             this->world_equip = nullptr;
@@ -698,7 +698,7 @@ Armor::Armor(const CString& name) : Item() {
     this->material_id = g_GameDataRes.FindMaterialIndex(&base_name, &base_name);
     g_GameDataRes.StripMaterialPrefix(this->material_id, &base_name);
 
-    int32_t count = g_GameDataRes.armors.GetSize();
+    int32_t count = static_cast<int32_t>(g_GameDataRes.armors.size());
     int16_t item_data_id = 0;
     for (int32_t i = count - 1; i >= 1; i--) {
         if (base_name == g_GameDataRes.armors[i].name) {
@@ -740,7 +740,7 @@ void Armor::LoadInfo() {
 
     #ifndef A2CLIENT
     // bug_0012: equip values array can be empty (null m_pData) - skip the load
-    if (this->world_equip->Values().GetData() == nullptr) {
+    if (this->world_equip->Values().data() == nullptr) {
         return;
     }
     #endif
@@ -775,7 +775,7 @@ void Weapon::LoadEquipInfo(WorldEquip* params) {
 
     #ifndef A2CLIENT
     // bug_0013: equip values array can be empty (null m_pData) - skip the load
-    if (params->Values().GetData() == nullptr) {
+    if (params->Values().data() == nullptr) {
         return;
     }
     #endif
@@ -934,7 +934,7 @@ Shield::Shield(const CString& name) : Item() {
         base_name = base_name.Left(pos);
     }
 
-    int32_t count = g_GameDataRes.shields.GetSize();
+    int32_t count = static_cast<int32_t>(g_GameDataRes.shields.size());
     int16_t item_data_id = 0;
     for (int32_t i = count - 1; i >= 1; i--) {
         if (base_name == g_GameDataRes.shields[i].name) {
@@ -1117,7 +1117,7 @@ Weapon::Weapon(const CString& name) : Item() {
     this->shape_id = g_GameDataRes.FindShapeIndex(&base_name, &base_name);
     this->material_id = g_GameDataRes.FindMaterialIndex(&base_name, &base_name);
 
-    int32_t count = g_GameDataRes.weapons.GetSize();
+    int32_t count = static_cast<int32_t>(g_GameDataRes.weapons.size());
     int16_t found = 0;
     for (int32_t i = count - 1; i >= 1; i--) {
         if (base_name == g_GameDataRes.weapons[i].name) {
@@ -1152,7 +1152,7 @@ void Weapon::LoadInfo() {
     this->range = 1;
     this->imbued_spell = nullptr;
 
-    int32_t count = g_GameDataRes.weapons.GetSize();
+    int32_t count = static_cast<int32_t>(g_GameDataRes.weapons.size());
     if (this->material_id > material::none || this->itemDataID >= count) {
         CString s;
         s.Format("Invalid weapon %d %d - no such ID", (int)this->material_id, (int)this->itemDataID);

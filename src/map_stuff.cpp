@@ -3087,7 +3087,7 @@ Scenario::Scenario(const char* fname) {
     this->overlay_map = (uint8_t*)malloc(this->width * this->height);
     memset(this->overlay_map, 0, this->width * this->height);
 
-    for (int32_t i = 0; i < alm->map_buildings.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(alm->map_buildings.size()); i++) {
         MapBuildingData* bld = alm->map_buildings[i];
 
         CGameObject* structure;
@@ -3133,7 +3133,7 @@ Scenario::Scenario(const char* fname) {
 #endif
     }
 
-    for (int32_t i = 0; i < alm->units_datas.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(alm->units_datas.size()); i++) {
         MapUnitData* unit_data = alm->units_datas[i];
 
         Unit* temp_unit = nullptr;
@@ -3165,7 +3165,7 @@ Scenario::Scenario(const char* fname) {
             temp_unit->itemDataID = (int16_t)g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
             temp_unit->monster_info = &g_GameDataRes.monsters[(uint16_t)temp_unit->itemDataID];
             temp_unit->ApplyMonsterInfo(temp_unit->monster_info->Values());
-            if (temp_unit->monster_info->values.GetUpperBound() > 0x36) {
+            if ((static_cast<int32_t>(temp_unit->monster_info->values.size()) - 1) > 0x36) {
                 temp_unit->server_id = (uint16_t)temp_unit->monster_info->values[0x37];
             }
             if (mwnd->sessionMode == SESSION_LOCAL_BATTLE && g_Server != nullptr && g_Server->difficulty != DIFFICULTY_NORMAL) {
@@ -3196,8 +3196,8 @@ Scenario::Scenario(const char* fname) {
             temp_unit = human;
             human->itemDataID = (int16_t)g_GameDataRes.FindHumanByServerId(unit_data->server_id);
             human->monster_info = (MonsterInfo*)&g_GameDataRes.humans[(uint16_t)human->itemDataID];
-            human->ApplyHumanInfo((CArray<HumanInfoData>*)&human->monster_info->values);
-            if (human->monster_info->values.GetUpperBound() > 0x17) {
+            human->ApplyHumanInfo(human->monster_info->ValuesAs<HumanInfoData>());
+            if ((static_cast<int32_t>(human->monster_info->values.size()) - 1) > 0x17) {
                 human->server_id = (uint16_t)human->monster_info->values[0x18];
             }
             if (human->server_id > 10000) {
@@ -3270,10 +3270,10 @@ Scenario::Scenario(const char* fname) {
     if ((int32_t)alm->default_music.melody_type_id[0] >= 0) {
         MapMusicInfo* music = new MapMusicInfo();
         memcpy(music, &alm->default_music, 0x1C);
-        g_mapmusicinfos.Add(music);
+        g_mapmusicinfos.push_back(music);
     }
-    g_mapmusicinfos.Append(alm->music_info);
-    alm->music_info.RemoveAll();
+    VecAppend(g_mapmusicinfos, alm->music_info);
+    alm->music_info.clear();
 
     delete alm;
 

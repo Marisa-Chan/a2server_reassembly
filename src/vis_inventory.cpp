@@ -1245,7 +1245,7 @@ const char* VisInvExtBase::GetHint() {
         return nullptr;
     }
     if (this->grid_source->GetAt(idx)->IsEmpty() != 0) {
-        return TxtFile::AllLines.GetAt(0x4A);
+        return TxtFile::AllLines[0x4A];
     }
     if (this->grid_source->GetAt(idx)->IsDepleted() != 0) {
         return nullptr;
@@ -1948,12 +1948,12 @@ const char* VisShopBagGrid::GetHint() {
     int32_t region = this->GetSlotAtPoint(g_mousept.pos);
     if (region < 0) {
         if (this->up_arrow_rect.PtInRect(rel)) {
-            return TxtFile::AllLines.GetAt(0x36);
+            return TxtFile::AllLines[0x36];
         }
         if (this->down_arrow_rect.PtInRect(rel)) {
-            return TxtFile::AllLines.GetAt(0x37);
+            return TxtFile::AllLines[0x37];
         }
-        return TxtFile::AllLines.GetAt(0x3A);
+        return TxtFile::AllLines[0x3A];
     }
     return VisInvExtBase::GetHint();
 }
@@ -2092,7 +2092,7 @@ const char* VisShopBuyGrid::GetHint() {
     }
     int32_t region = this->GetSlotAtPoint(g_mousept.pos);
     if (region < 0) {
-        return TxtFile::AllLines.GetAt(0x3B);
+        return TxtFile::AllLines[0x3B];
     }
     return VisInvExtBase::GetHint();
 }

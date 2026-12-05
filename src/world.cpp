@@ -143,7 +143,7 @@ void World::ResetMatchState() {
     this->trigger_variables[999] = 0;
 
     this->trigger_checks = new std::list<TriggerCheck>();
-    this->trigger_actions = new CArray<TriggerAction>();
+    this->trigger_actions = new std::vector<TriggerAction>();
     this->triggers = new std::list<Trigger>();
 }
 
@@ -2067,7 +2067,7 @@ void World::DoScriptInstID(int32_t script_id, Player* actor) {
 #else
 void World::DoScriptInstID(int32_t script_id) {
 #endif
-    if (this->trigger_actions == nullptr || script_id < 0 || script_id >= this->trigger_actions->GetSize()) {
+    if (this->trigger_actions == nullptr || script_id < 0 || script_id >= static_cast<int32_t>(this->trigger_actions->size())) {
         return;
     }
     TriggerAction action = (*this->trigger_actions)[script_id];

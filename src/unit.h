@@ -248,7 +248,7 @@ public:
         return (range < 0) ? 0 : range;
     }
 
-    void ApplyMonsterInfo(const CArray<MonsterInfoData>& values); // 52ec7a (client: 51b12f)
+    void ApplyMonsterInfo(TableValuesView<const MonsterInfoData> values); // 52ec7a (client: 51b12f)
 
     Inventory* DetachInventory(); // split from 52d94e (client: 51a673)
     
@@ -325,7 +325,7 @@ public:
     uint32_t summoned; // Summoned or raised from the dead units have this set to 1.
     uint16_t seen_by_mask;
     uint16_t seen_by_mask_prev;
-    CArray<SessionMobKill> mob_kills_in_session;
+    std::vector<SessionMobKill> mob_kills_in_session;
     int32_t has_flagged_item;
     UnitEye* eye;
     UnitAiState* ai_state;
@@ -395,7 +395,7 @@ public:
     void RecalcExperienceFromSkills(); // 531418 (client: 51d0d3) - Recalculate experience from skills.
     void CopyFrom(Humanoid* other); // 530231 (client: 51c002) - Copy stats and equipment from another humanoid.
     void InitCreationSkills(uint8_t main_skill, uint8_t skill_level); // 533345 (client: 51eb95) - Character creation: set skills and give initial weapon.
-    void ApplyHumanInfo(CArray<HumanInfoData>* data); // 532dde (client: 51e92e)
+    void ApplyHumanInfo(TableValuesView<const HumanInfoData> data); // 532dde (client: 51e92e)
 
 public:
     std::array<Item*, 13> equipment;

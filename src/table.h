@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <type_traits>
 
 #include <afx.h>
 #include <afxtempl.h>
@@ -13,6 +14,36 @@
 
 class Item;
 
+
+template <typename T>
+struct TableValuesView {
+    using RawPtr = typename std::conditional<std::is_const<T>::value, const int32_t*, int32_t*>::type;
+
+    RawPtr raw_data = nullptr;
+    int32_t raw_count = 0;
+
+    TableValuesView() = default;
+    TableValuesView(RawPtr data, int32_t count) : raw_data(data), raw_count(count) {}
+
+    template <typename U, typename std::enable_if<std::is_same<T, const U>::value, int>::type = 0>
+    TableValuesView(const TableValuesView<U>& other) : raw_data(other.raw_data), raw_count(other.raw_count) {}
+
+    T* data() const {
+        return (this->raw_count > 0) ? reinterpret_cast<T*>(this->raw_data) : nullptr;
+    }
+
+    int32_t size() const {
+        return this->raw_count;
+    }
+
+    bool empty() const {
+        return this->raw_count == 0;
+    }
+
+    T& operator[](int32_t index) const {
+        return this->data()[index];
+    }
+};
 
 class TableLine : public Serializable {
 public:
@@ -28,17 +59,17 @@ public: // VTable at 60eae8.
 
 public:
     CString name;
-    CArray<int32_t> values;
+    std::vector<int32_t> values;
 
-protected:
+public:
     template <typename T>
-    CArray<T>& ValuesAs() {
-        return *reinterpret_cast<CArray<T>*>(&this->values);
+    TableValuesView<T> ValuesAs() {
+        return TableValuesView<T>(this->values.empty() ? nullptr : this->values.data(), static_cast<int32_t>(this->values.size()));
     }
 
     template <typename T>
-    const CArray<T>& ValuesAs() const {
-        return *reinterpret_cast<const CArray<T>*>(&this->values);
+    TableValuesView<const T> ValuesAs() const {
+        return TableValuesView<const T>(this->values.empty() ? nullptr : this->values.data(), static_cast<int32_t>(this->values.size()));
     }
 };
 
@@ -66,11 +97,11 @@ public:
 
     void ParseLine(CString line); // 578040 (client: 548240)
 
-    CArray<EquipData>& Values() {
+    TableValuesView<EquipData> Values() {
         return this->ValuesAs<EquipData>();
     }
 
-    const CArray<EquipData>& Values() const {
+    TableValuesView<const EquipData> Values() const {
         return this->ValuesAs<EquipData>();
     }
 
@@ -104,12 +135,12 @@ public:
 
     void ParseLine(CString line); // 5780b0 (client: 5482e0)
 
-    CArray<int32_t>& Values() {
-        return this->ValuesAs<int32_t>();
+    std::vector<int32_t>& Values() {
+        return this->values;
     }
 
-    const CArray<int32_t>& Values() const {
-        return this->ValuesAs<int32_t>();
+    const std::vector<int32_t>& Values() const {
+        return this->values;
     }
 
 public:
@@ -137,11 +168,11 @@ public:
 
     void ParseLine(CString line); // 5782b0 (client: 5485d0)
 
-    CArray<BuildingInfoData>& Values() {
+    TableValuesView<BuildingInfoData> Values() {
         return this->ValuesAs<BuildingInfoData>();
     }
 
-    const CArray<BuildingInfoData>& Values() const {
+    TableValuesView<const BuildingInfoData> Values() const {
         return this->ValuesAs<BuildingInfoData>();
     }
 };
@@ -233,11 +264,11 @@ public:
 
     void ParseLine(CString line); // 578120 (client: 5483b0)
 
-    CArray<MagicInfoData>& Values() {
+    TableValuesView<MagicInfoData> Values() {
         return this->ValuesAs<MagicInfoData>();
     }
 
-    const CArray<MagicInfoData>& Values() const {
+    TableValuesView<const MagicInfoData> Values() const {
         return this->ValuesAs<MagicInfoData>();
     }
 };
@@ -327,11 +358,11 @@ public:
 
     void ParseLine(CString line); // 578190 (client: 548450)
 
-    CArray<MonsterInfoData>& Values() {
+    TableValuesView<MonsterInfoData> Values() {
         return this->ValuesAs<MonsterInfoData>();
     }
 
-    const CArray<MonsterInfoData>& Values() const {
+    TableValuesView<const MonsterInfoData> Values() const {
         return this->ValuesAs<MonsterInfoData>();
     }
 
@@ -374,11 +405,11 @@ public:
 
     void ParseLine(CString line); // 578220 (client: 548510)
 
-    CArray<HumanInfoData>& Values() {
+    TableValuesView<HumanInfoData> Values() {
         return this->ValuesAs<HumanInfoData>();
     }
 
-    const CArray<HumanInfoData>& Values() const {
+    TableValuesView<const HumanInfoData> Values() const {
         return this->ValuesAs<HumanInfoData>();
     }
 
@@ -422,11 +453,11 @@ public:
 
     void ParseLine(CString line); // 578320 (client: 548670)
 
-    CArray<SpellInfoData>& Values() {
+    TableValuesView<SpellInfoData> Values() {
         return this->ValuesAs<SpellInfoData>();
     }
 
-    const CArray<SpellInfoData>& Values() const {
+    TableValuesView<const SpellInfoData> Values() const {
         return this->ValuesAs<SpellInfoData>();
     }
 
@@ -436,18 +467,18 @@ public:
 
 
 struct GameDataRes {
-    CArray<MatShape> materials;
-    CArray<MatShape> shapes;
-    CArray<WorldEquip> shields;
-    CArray<WorldEquip> armors;
-    CArray<WorldEquip> weapons;
-    CArray<MagicItem> magic_items;
-    CArray<MagicInfo> magics;
-    CArray<MonsterInfo> monsters;
-    CArray<HumanInfo> humans;
-    CArray<HumanInfo> gap_0xb4;
-    CArray<BuildingInfo> buildings;
-    CArray<SpellInfo> spells;
+    std::vector<MatShape> materials;
+    std::vector<MatShape> shapes;
+    std::vector<WorldEquip> shields;
+    std::vector<WorldEquip> armors;
+    std::vector<WorldEquip> weapons;
+    std::vector<MagicItem> magic_items;
+    std::vector<MagicInfo> magics;
+    std::vector<MonsterInfo> monsters;
+    std::vector<HumanInfo> humans;
+    std::vector<HumanInfo> gap_0xb4;
+    std::vector<BuildingInfo> buildings;
+    std::vector<SpellInfo> spells;
     int loaded;
 
 public:

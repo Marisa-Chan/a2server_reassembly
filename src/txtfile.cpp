@@ -17,7 +17,7 @@ struct AllLinesLifetimeGuard {
 } // namespace
 
 //660d68
-CArray<char*> TxtFile::AllLines;
+std::vector<char*> TxtFile::AllLines;
 
 namespace {
 
@@ -39,14 +39,14 @@ void TxtFile::Free() {
     
     if (this->buffer) {
         if (!g_AllLinesDestroyed) {
-            for (int32_t i = 0; i < AllLines.GetSize(); i++) {
+            for (int32_t i = 0; i < static_cast<int32_t>(AllLines.size()); i++) {
                 if (AllLines[i] == this->buffer) {
                     int32_t count = this->line_count;
-                    if (i + count > AllLines.GetSize()) {
-                        count = AllLines.GetSize() - i;
+                    if (i + count > static_cast<int32_t>(AllLines.size())) {
+                        count = static_cast<int32_t>(AllLines.size()) - i;
                     }
                     if (count > 0) {
-                        AllLines.RemoveAt(i, count);
+                        VecRemoveAt(AllLines, i, count);
                     }
                     break;
                 }
@@ -71,11 +71,11 @@ void TxtFile::LoadChunkFile(const char* fname) {
     fil.Read(this->buffer, fsize);
 
     this->line_count = 0;
-    this->start_index = AllLines.GetSize();
+    this->start_index = static_cast<int32_t>(AllLines.size());
 
     for (char *pcur = this->buffer; pcur < this->buffer + fsize; ) {
         char* linestart = pcur;
-        AllLines.Add(linestart);
+        AllLines.push_back(linestart);
 
         for (; pcur < this->buffer + fsize && *pcur != '\r'; pcur++)
         {}

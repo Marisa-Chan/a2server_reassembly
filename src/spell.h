@@ -7,6 +7,7 @@
 #include <afx.h>
 #include "constants.h"
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include "table.h"
 
 
@@ -172,7 +173,7 @@ public:
     void RefreshForHumanoid(Humanoid* humanoid); // 53dbc5 (client: 5260d0)
 
 public:
-    CArray<Spell*> spells;
+    std::vector<Spell*> spells;
     uint32_t current_spell_index = 0;
 
     void SetSpell(int32_t spell_id, Spell* spell); // 53d7f0 (client: 525f8a) - Add/replace a spell in the book

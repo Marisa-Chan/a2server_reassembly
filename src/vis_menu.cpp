@@ -2043,12 +2043,12 @@ void VisStartGame::Draw() {
     CVisualObject* obj = this->FindChild(0x464);
     if (obj != nullptr) {
         CPoint pt = obj->GetRect().TopLeft();
-        g_font4->DrawTxt(screen_x + pt.x - 10, screen_y + pt.y, TxtFile::AllLines.GetAt(0x16D), CGameFont::ALIGN_RIGHT, palette_husk->GetPalette(0));
+        g_font4->DrawTxt(screen_x + pt.x - 10, screen_y + pt.y, TxtFile::AllLines[0x16D], CGameFont::ALIGN_RIGHT, palette_husk->GetPalette(0));
     }
     obj = this->FindChild(0x465);
     if (obj != nullptr) {
         CPoint pt = obj->GetRect().TopLeft();
-        g_font4->DrawTxt(screen_x + pt.x - 10, screen_y + pt.y, TxtFile::AllLines.GetAt(0x16E), CGameFont::ALIGN_RIGHT, palette_husk->GetPalette(0));
+        g_font4->DrawTxt(screen_x + pt.x - 10, screen_y + pt.y, TxtFile::AllLines[0x16E], CGameFont::ALIGN_RIGHT, palette_husk->GetPalette(0));
     }
 
     this->torchFrameTick = this->torchFrameTick + 1;
@@ -2526,27 +2526,27 @@ const char* VisStartGame::GetHint() {
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         switch (hotspot) {
         case 0x14:
-            return TxtFile::AllLines.GetAt(0xF7);
+            return TxtFile::AllLines[0xF7];
         case 0x28:
-            return TxtFile::AllLines.GetAt(0xF8);
+            return TxtFile::AllLines[0xF8];
         case 0x3C:
-            return TxtFile::AllLines.GetAt(0xF9);
+            return TxtFile::AllLines[0xF9];
         }
     }
 
     switch (hotspot) {
     case 0x50:
-        return TxtFile::AllLines.GetAt(0xFA);
+        return TxtFile::AllLines[0xFA];
     case 0x8C:
-        return TxtFile::AllLines.GetAt(0xFB);
+        return TxtFile::AllLines[0xFB];
     case 0x64:
-        return TxtFile::AllLines.GetAt(0xFC);
+        return TxtFile::AllLines[0xFC];
     case 0x78:
-        return TxtFile::AllLines.GetAt(0xFD);
+        return TxtFile::AllLines[0xFD];
     case 0xB4:
-        return TxtFile::AllLines.GetAt(0xFE);
+        return TxtFile::AllLines[0xFE];
     case 0xA0:
-        return TxtFile::AllLines.GetAt(0xFF);
+        return TxtFile::AllLines[0xFF];
     }
     return nullptr;
 }
