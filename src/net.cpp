@@ -824,7 +824,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         return;
     }
 
-    // Check unit visibility to this player (unit->field_0x1a4 & player->vision_sharing_id).
+    // Check unit visibility to this player (unit->seen_by_mask & player->vision_sharing_id).
     if (!(unit->seen_by_mask & player->vision_sharing_id)) {
         if (g_Server->multiplayer != 0) {
             int16_t pid = player->player_id;
@@ -1119,7 +1119,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         g_NetStru1_main.SendUnitVisibility(unit, (unit->unit_attrs & Unit::ATTR_PHASED_OUT) ? 1 : 0, player);
     }
 
-    // Mark unit as not needing the refresh in the "field_x18" bitmask.
+    // Mark unit as not needing the refresh in the sent_to_mask bitmask.
     unit->ClearRefreshFor(player);
 
     // Clear per-player pending bits for players in the 0x10..0x1F range.

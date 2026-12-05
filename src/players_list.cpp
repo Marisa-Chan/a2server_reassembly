@@ -280,7 +280,7 @@ void PlayersList::ProcessPlayerTimeouts() {
             }
         }
 
-        // Decrement field_0xa68 if positive.
+        // Decrement shout_cooldown if positive.
         if (player->shout_cooldown > 0) {
             player->shout_cooldown--;
         }
@@ -441,7 +441,7 @@ void PlayersList::ProcessPlayerTimeouts() {
     for (POSITION pos = list.GetHeadPosition(); pos; ) {
         Player* player = this->list.GetNext(pos);
 
-        // Decrement field_0xa68 if positive.
+        // Decrement shout_cooldown if positive.
         if (player->shout_cooldown > 0) {
             player->shout_cooldown--;
         }

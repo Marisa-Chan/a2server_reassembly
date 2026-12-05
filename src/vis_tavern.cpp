@@ -91,7 +91,7 @@ static uint32_t tavscene_druid_frame_ts = 0;        // 665D58
 static uint32_t tavscene_druid_anims_ts = 0;        // 665D5C
 static uint32_t tavscene_druid_state_ts = 0;        // 665D44
 static uint32_t tavscene_druid_ambient_ts = 0;      // 665D6C (written, never read)
-static int32_t tavscene_druid_anim_state = -1;      // 631FB0 -1=idle, 1=anims_druid[1], 2=anims_druid[2], 3/4=field_0x3cc flash
+static int32_t tavscene_druid_anim_state = -1;      // 631FB0 -1=idle, 1=anims_druid[1], 2=anims_druid[2], 3/4=bmp_flash
 
 
 

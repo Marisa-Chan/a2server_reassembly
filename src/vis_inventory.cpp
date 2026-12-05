@@ -1392,7 +1392,7 @@ VisInvExtBase::VisInvExtBase(int32_t _id, int32_t l, int32_t t, int32_t r, int32
     this->snd_put_on.sample = nullptr;
     this->snd_put_off.sample = nullptr;
     this->snd_scroll.sample = nullptr;
-    // field_0x20c4 is deliberately left uninitialized here, as in the original
+    // cell_rects is deliberately left uninitialized here, as in the original
 }
 
 

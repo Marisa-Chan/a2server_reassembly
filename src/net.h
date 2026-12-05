@@ -604,8 +604,8 @@ public:
     int WriteData(void* buf, uint32_t size); // 515ef3 (client: 508c6a)
     int ReadData(void* buf, uint32_t size); // 515f9c (client: 508d13)
 
-    // ReleaseNetBuf – walks the free_net3 linked list and decrements the
-    // ref-count byte (field_0xF) of the first live entry it finds.
+    // ReleaseNetBuf – walks the received_buffers linked list and decrements
+    // pkt_num of the first live entry it finds.
     void ReleaseNetBuf(); // 5167a5 (client: 5092a4)
 
     void SetDrivers(CHlDriver* HlDriver, CLlDriver* LlDriver); // 51682d (client: 509325)

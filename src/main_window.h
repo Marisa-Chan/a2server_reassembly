@@ -306,7 +306,7 @@ public:
     HatCharId hat_ticket = { 0 }; // 0x148
 #ifdef A2CLIENT
     // client-only: the retail CGameSession is 0x190 bytes (server 0x17c) - the
-    // pending .a2c download list sits after field_0x14c (client ctor 496cd5
+    // pending .a2c download list sits after hat_ticket (client ctor 496cd5
     // writes 0x10 further than the server's 49248a)
     CArray<HatCharId> pending_hat_downloads;
 #endif
@@ -718,16 +718,16 @@ public:
 ASSERT_SIZE(MainWindow, 0xa10);
 ASSERT_OFFSET(MainWindow, net_session, offsetof(MainWindow, hat_settings) + sizeof(HatSettings) + 0x10); // 4 screen pointers (client HatSettings already includes the extra dword)
 ASSERT_OFFSET(MainWindow, serverLoopCounter, offsetof(MainWindow, dialogsMask) + 4);
-ASSERT_OFFSET(MainWindow, m_GameSession, offsetof(MainWindow, app_initialized) + 4); // no field_0x464
-ASSERT_OFFSET(MainWindow, m_FameHall, offsetof(MainWindow, m_GameSession) + sizeof(CGameSession)); // no field_0x5e4
+ASSERT_OFFSET(MainWindow, m_GameSession, offsetof(MainWindow, app_initialized) + 4); // no gap_0x464
+ASSERT_OFFSET(MainWindow, m_FameHall, offsetof(MainWindow, m_GameSession) + sizeof(CGameSession)); // no gap_0x5e4
 ASSERT_OFFSET(MainWindow, serverBootstrapEnabled, offsetof(MainWindow, shutdown_pending) + 4); // no cursor handles
 ASSERT_OFFSET(MainWindow, sessionMode, offsetof(MainWindow, serverBootstrapEnabled) + 4);
 ASSERT_OFFSET(MainWindow, status_bar, offsetof(MainWindow, clip_cursor_rect) + 0x14); // 0x10 RECT + 4 alignment pad before MFC140 CStatusBar
 #else
 ASSERT_SIZE(MainWindow, 0xa18);
 ASSERT_OFFSET(MainWindow, net_session, offsetof(MainWindow, hat_settings) + sizeof(HatSettings) + 0x10); // 4 screen pointers
-ASSERT_OFFSET(MainWindow, m_GameSession, offsetof(MainWindow, app_initialized) + 8); // field_0x464 present
-ASSERT_OFFSET(MainWindow, m_FameHall, offsetof(MainWindow, m_GameSession) + sizeof(CGameSession) + 4); // field_0x5e4 present
+ASSERT_OFFSET(MainWindow, m_GameSession, offsetof(MainWindow, app_initialized) + 8); // gap_0x464 present
+ASSERT_OFFSET(MainWindow, m_FameHall, offsetof(MainWindow, m_GameSession) + sizeof(CGameSession) + 4); // gap_0x5e4 present
 ASSERT_OFFSET(MainWindow, serverBootstrapEnabled, offsetof(MainWindow, shutdown_pending) + 4 + 0x14); // 5 cursor handles between
 #endif
 

@@ -1576,7 +1576,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case AOE_ZONE:
-            // client 40dac9: gated on field_0x80.
+            // client 40dac9: gated on scenario.
             if (this->scenario != 0) {
             this->ApplyTileLightMask(packet_aoe->x,
                             packet_aoe->y,
@@ -1620,7 +1620,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         break;
 
         case EFFECT_MULTI_TARGET: {
-            // client 40dac9: gated on field_0x80.
+            // client 40dac9: gated on scenario.
             if (this->scenario != 0) {
             CGameObject* ct = nullptr;
             // Retail 415fee omits the Lookup return check; EFFECT_MULTI_TARGET can arrive
@@ -1646,7 +1646,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         break;
 
         case EFFECT_FROM: {
-            // client 40dac9: gated on field_0x80.
+            // client 40dac9: gated on scenario.
             if (this->scenario != 0) {
             if (packet_move->type_id >= g_ProjectileInfos.GetSize() || g_ProjectileInfos[packet_move->type_id] == nullptr) {
                 break;
@@ -1694,7 +1694,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         break;
 
         case EFFECT_MULTI_FROM: {
-            // client 4160fc: gated on field_0x80.
+            // client 4160fc: gated on scenario.
             if (this->scenario != 0) {
                 if (packet_terrain->count < 2) {
                     break;
@@ -5217,7 +5217,7 @@ void VisPlayingArea::UpdateMapCursor() {
 void VisPlayingArea::DrawTerrainFull() {
     AfxGetMainWnd();
     timeGetTime();
-    //this->field_0x80->GetMapHeights();
+    //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     CRect rect;
@@ -5283,7 +5283,7 @@ void VisPlayingArea::DrawTerrainFull() {
 
 // 405399 (client: 405434)
 void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
-    //this->field_0x80->GetMapHeights();
+    //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     CRect rect;
@@ -5349,7 +5349,7 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
 void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
     AfxGetMainWnd();
     timeGetTime();
-    //this->field_0x80->GetMapHeights();
+    //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     CRect rect;
@@ -5421,7 +5421,7 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
 // 405d0e (client: 405d9b)
 void VisPlayingArea::RedrawLitTerrain() {
     AfxGetMainWnd();
-    //this->field_0x80->GetMapHeights();
+    //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     CRect rect;

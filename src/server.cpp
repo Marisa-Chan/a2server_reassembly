@@ -1890,7 +1890,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
         }
     }
 
-    // If `enter_world` is set and field_0x41 is not yet set, put the unit on the map (EnsurePlayerGroup).
+    // If `enter_world` is set and player->is_in_world is not yet set, put the unit on the map (EnsurePlayerGroup).
     if (enter_world != 0 && player->is_in_world == 0) {
         this->EnsurePlayerGroup(player);
     }
@@ -1904,7 +1904,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     // Clear vision mask bits for this player across every unit list.
     // Three separate lists are processed:
     //   a) The global pending unit list (g_ServerUnits).
-    //   b) srv_stru1->sack_list --- clears Token::field_x18 word bits (ClearSentToMask).
+    //   b) object_lists->sack_list --- clears Token::sent_to_mask word bits (ClearSentToMask).
     //   c) srv_stru1->units_list.
     // Then for each player in g_PlayersList, also clear their per-player unit list.
     g_ServerUnits->ClearSentToMask(player);
@@ -3079,7 +3079,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
 
 // Processes a cheat/admin command string sent by a player.
 //
-// Admin commands (require ns2->field_0x29c != 0):
+// Admin commands (require ns2->is_local_player != 0):
 //   #kick <name>:         disconnect a non-admin player
 //   #locate <name>:       report a player's map position back to the caller
 //
@@ -3088,7 +3088,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
 //   #show latency:        reply with current latency and packet-loss stats
 //   #ready:               signal readiness for a team-game start (GAME_TYPE_TEAMPLAY)
 //
-// Cheat (elevated-privilege) commands --- require field_0xa98 > 50, or the player
+// Cheat (elevated-privilege) commands --- require player->gm_level > 50, or the player
 // must first authenticate via the coward-activation code:
 //   #create <item|Gold>:  spawn an item or gold in the player's inventory
 //   #modify self|army +god|+spell <id>|+spells|+knowledge: adds stuff
@@ -4262,7 +4262,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         return;
     }
 
-    // player->field_0xa98 > 50: elevated cheat commands available.
+    // player->gm_level > 50: elevated cheat commands available.
     if (cheat_string.Find("#create ") == 0) {
         cheat_string = cheat_string.Mid(8);
         cheat_string.TrimLeft();
@@ -6271,7 +6271,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case HAT_TICKET: // Reconnect?
         CheckPacketType(pkt, "Packet2Dwords");
         {
-            // Only handle if this connection has not yet claimed a player (field_0x2a8 == 0)
+            // Only handle if this connection has not yet claimed a player (ns2->is_claimed == 0)
             NetClientPeer* ns2 = g_NetStru1_main.GetClientByLowUid(packet_2dwords->from_player_id);
             if (!ns2 || ns2->is_claimed != 0) {
                 break;
@@ -8371,12 +8371,12 @@ void SackList::UpdateSackVisibility() {
             break;
         }
         
-        // Update sack's field_0x48 based on map region
+        // Update sack's seen_by_mask based on map region
         uint8_t x = sack->position->GetX();
         uint8_t y = sack->position->GetY();
         sack->seen_by_mask = MapStuff_Instance->scan_presence_grid.sector_grid[1 + (x >> 3)][1 + (y >> 3)];
         
-        // If field_0x48 changed and fog of war is enabled, broadcast to newly visible players
+        // If seen_by_mask changed and fog of war is enabled, broadcast to newly visible players
         if (sack->seen_by_mask != sack->seen_by_mask_prev && g_Server->multiplayer != 0) {
             for (int32_t i = 0; i < 16; i++) {
                 // Check if bit i is set in new mask but not in old mask
@@ -8395,7 +8395,7 @@ void SackList::UpdateSackVisibility() {
             sack->seen_by_mask_prev = sack->seen_by_mask;
         }
         
-        // Check if sack count exceeds limit and remove sacks with `field_0x44 == 0`.
+        // Check if sack count exceeds limit and remove sacks with `needs_save == 0`.
         if (g_Server->multiplayer != 0) {
             if (this->list.GetCount() > max_sacks && sack->needs_save == 0) {
                 MapStuff_Instance->RemoveSack(sack);

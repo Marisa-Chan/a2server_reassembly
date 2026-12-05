@@ -790,7 +790,7 @@ void Inn::InnCreateQuests(Player* player) {
 
 // 567d74 (client: 53df77)
 void Inn::RegenTick() {
-    // Phase 1: Remove visitors whose owner has disconnected (field_0x43 == 0).
+    // Phase 1: Remove visitors whose owner has disconnected (is_active == 0).
     POSITION pos = this->unit_list.unit_list.GetHeadPosition();
     while (pos) {
         Unit* unit = this->unit_list.unit_list.GetNext(pos);

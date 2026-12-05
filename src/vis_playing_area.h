@@ -338,8 +338,8 @@ public:
 #ifdef A2CLIENT
     // client tail layout (retail class is 0x4a48 bytes, client ctor 402af6): the
     // server's 12-slot item array extends to 32 hat-DM slots (entries 12..31 are
-    // the fields below), and the server's 40000 timer triple (field_0x49b8/
-    // field_0x49bc/field_0x49c0 at the end of this block) moves behind the hat
+    // the fields below), and the server's 40000 timer triple (ambient_view_x/
+    // ambient_view_y/ambient_sound_deadline at the end of this block) moves behind the hat
     // containers to 0x4a38..0x4a40
     int32_t hat_item_slot12; // client 0x49b8 (ctor sets 0)
     int32_t hat_item_slot13; // client 0x49bc (ctor sets 0xF0000001)

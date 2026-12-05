@@ -2353,28 +2353,28 @@ void TerrainMap::ExpandCostGridNeighbors(Unit* unit, uint8_t x, uint8_t y, Passa
 }
 
 // expands the static-path cost grid from (x,y) using IsCellPassableStatic as the passability
-// check, queueing improved neighbors into queue2 (field_0x50008[0x2000/0x3000], dynamic_queue_count).
+// check, queueing improved neighbors into queue2 (path_queue_scratch[0x2000/0x3000], dynamic_queue_count).
 // 597290 (client: 5666e0) - Expand path_cost cost grid from (x,y), gated by IsCellPassableStatic, queueing improved cells into queue2
 void TerrainMap::ExpandStaticCostsToDynamicQueue(Unit* unit, uint8_t x, uint8_t y) {
     this->ExpandCostGridNeighbors(unit, x, y, &TerrainMap::IsCellPassableStatic, this->path_queue_scratch + 0x2000, this->path_queue_scratch + 0x3000, this->dynamic_queue_count);
 }
 
 // expands the static-path cost grid from (x,y) using IsCellPassableStatic as the passability
-// check, queueing improved neighbors into queue1 (field_0x50008[0/0x1000], static_queue_count).
+// check, queueing improved neighbors into queue1 (path_queue_scratch[0/0x1000], static_queue_count).
 // 5974b0 (client: 566900) - Expand path_cost cost grid from (x,y), gated by IsCellPassableStatic, queueing improved cells into queue1
 void TerrainMap::ExpandStaticCostsToStaticQueue(Unit* unit, uint8_t x, uint8_t y) {
     this->ExpandCostGridNeighbors(unit, x, y, &TerrainMap::IsCellPassableStatic, this->path_queue_scratch, this->path_queue_scratch + 0x1000, this->static_queue_count);
 }
 
 // expands the dynamic-path cost grid from (x,y) using IsCellPassableDynamic as the passability
-// check, queueing improved neighbors into queue2 (field_0x50008[0x2000/0x3000], dynamic_queue_count).
+// check, queueing improved neighbors into queue2 (path_queue_scratch[0x2000/0x3000], dynamic_queue_count).
 // 5976d0 (client: 566b20) - Expand path_cost cost grid from (x,y), gated by IsCellPassableDynamic, queueing improved cells into queue2
 void TerrainMap::ExpandDynamicCostsToDynamicQueue(Unit* unit, uint8_t x, uint8_t y) {
     this->ExpandCostGridNeighbors(unit, x, y, &TerrainMap::IsCellPassableDynamic, this->path_queue_scratch + 0x2000, this->path_queue_scratch + 0x3000, this->dynamic_queue_count);
 }
 
 // expands the dynamic-path cost grid from (x,y) using IsCellPassableDynamic as the passability
-// check, queueing improved neighbors into queue1 (field_0x50008[0/0x1000], static_queue_count).
+// check, queueing improved neighbors into queue1 (path_queue_scratch[0/0x1000], static_queue_count).
 // 597990 (client: 566de0) - Expand path_cost cost grid from (x,y), gated by IsCellPassableDynamic, queueing improved cells into queue1
 void TerrainMap::ExpandDynamicCostsToStaticQueue(Unit* unit, uint8_t x, uint8_t y) {
     this->ExpandCostGridNeighbors(unit, x, y, &TerrainMap::IsCellPassableDynamic, this->path_queue_scratch, this->path_queue_scratch + 0x1000, this->static_queue_count);

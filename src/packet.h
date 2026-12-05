@@ -251,7 +251,7 @@ ASSERT_SIZE(PacketGroupOrder, 0x20d);
 // ---------------------------------------------------------------------------
 // PacketItemTransfer
 // Constructor 526A07, static 6B1650, vtable 60ED58.
-// Command packet: 2 type/subtype bytes + 3 word params; field_0x12 init = 1.
+// Command packet: 2 type/subtype bytes + 3 word params; param3 init = 1.
 // Uses inherited Packet WriteTo/ReadFrom serialisation.
 // ---------------------------------------------------------------------------
 // PacketItemTransfer::type - where the item comes from.

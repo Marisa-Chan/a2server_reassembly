@@ -105,7 +105,7 @@ ASSERT_SIZE(LandscapeTile, 2);
 
 // Player presence scan grid, embedded in TerrainMap at offset 0x92ecc.
 // Tracks which player side bitmasks have units in each 8x8-tile sector.
-// On unit add, the unit's owner bitmask (unit->player->field_0x32) is OR'd
+// On unit add, the unit's owner bitmask (unit->pOwner->vision_sharing_mask) is OR'd
 // into a 5x5 block of sectors centered on the unit (unit_x>>3, unit_y>>3).
 // Used by the server to quickly detect which players can see each unit.
 struct ScanPresenceGrid {
