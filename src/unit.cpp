@@ -263,8 +263,8 @@ void __cdecl CalcAttackCharge(Unit* self, Unit* target, int32_t* out_charge) {
     int16_t dist = CalcMeleeDist(self, target);
     if (self->HasEnchantment(spell::invisibility)) {
         // Attacker is invisible: reset its spell_value to 1 so the invisibility finishes.
-        for (POSITION pos = self->_effects.GetHeadPosition(); pos != nullptr; ) {
-            Effect* effect = self->_effects.GetNext(pos);
+        for (auto pos = self->_effects.begin(); pos != self->_effects.end(); ) {
+            Effect* effect = *pos++;
             if (effect->itemDataID == spell::invisibility) {
                 effect->spell_value = 1;
             }
@@ -302,19 +302,19 @@ void Unit::Serialize(BinaryArchive& ar) {
 
     // Serialize effects.
     if (ar.IsStoring()) {
-        ar << this->_effects.GetSize();
-        for (POSITION pos = this->_effects.GetHeadPosition(); pos != nullptr; ) {
-            Effect* effect = this->_effects.GetNext(pos);
+        ar << static_cast<int32_t>(this->_effects.size());
+        for (auto pos = this->_effects.begin(); pos != this->_effects.end(); ) {
+            Effect* effect = *pos++;
             ar.WriteObject(effect);
         }
     } else {
-        this->_effects.RemoveAll();
+        this->_effects.clear();
         int32_t count;
         ar >> count;
         for (int32_t i = 0; i < count; i++) {
             Effect* effect = nullptr;
             ar >> effect;
-            this->_effects.AddTail(effect);
+            this->_effects.push_back(effect);
         }
     }
 
@@ -560,8 +560,8 @@ void Unit::CopyFrom(Unit* unit) {
     this->sent_to_mask = 0;
     this->worth = unit->worth;
 
-    while (!this->_effects.IsEmpty()) {
-        Effect* e = this->_effects.RemoveHead();
+    while (!this->_effects.empty()) {
+        Effect* e = ListPopFront(this->_effects);
         delete e;
     }
 
@@ -654,8 +654,8 @@ void Unit::CopyFrom(Unit* unit) {
     this->eye->SetPathMaskByMovement(this);
 
     // Clear list1 and list2
-    this->coarse_path.RemoveAll();
-    this->local_path.RemoveAll();
+    this->coarse_path.clear();
+    this->local_path.clear();
 
     // Deep-copy token_pos (create new empty if source has one)
     if (this->token_pos != nullptr) {
@@ -735,15 +735,15 @@ void Unit::ProcessEffects() {
 
     // --- Effect processing ---
     {
-        POSITION pos = this->_effects.GetHeadPosition();
-        while (pos != nullptr) {
-            POSITION cur_pos = pos;
-            Effect* effect = this->_effects.GetNext(pos); // returns cur, advances pos to next
+        auto pos = this->_effects.begin();
+        while (pos != this->_effects.end()) {
+            auto cur_pos = pos;
+            Effect* effect = *pos++; // returns cur, advances pos to next
 
             effect->TickOnUnit(this);
 
             if (effect->usage_type & Effect::USAGE_EXPIRED) {
-                this->_effects.RemoveAt(cur_pos);
+                this->_effects.erase(cur_pos);
                 delete effect;
             }
         }
@@ -810,9 +810,9 @@ void Unit::ProcessEffects() {
             if (sack) {
                 g_Server->PrepareSackPickup(sack);
                 MapStuff_Instance->RemoveSack(sack);
-                POSITION pos = g_Server->object_lists->sack_list->list.Find(sack);
-                if (pos) {
-                    g_Server->object_lists->sack_list->list.RemoveAt(pos);
+                auto pos = ListFind(g_Server->object_lists->sack_list->list, sack);
+                if (pos != g_Server->object_lists->sack_list->list.end()) {
+                    g_Server->object_lists->sack_list->list.erase(pos);
                 }
                 this->PickUpSack(sack);
             }
@@ -940,7 +940,7 @@ void Unit::ProcessEffects() {
             Building* clicked = this->ai_state != nullptr ? this->ai_state->enter_building : nullptr;
             if (clicked != nullptr) {
                 this->ai_state->enter_building = nullptr;
-                if (building_list->Find(clicked) == nullptr) {
+                if (!ListContains(*building_list, clicked)) {
                     clicked = nullptr;
                 }
             }
@@ -1081,8 +1081,8 @@ void Unit::ReleaseObjects() {
         this->spell_book = nullptr;
     }
 
-    while (!this->_effects.IsEmpty()) {
-        delete this->_effects.RemoveHead();
+    while (!this->_effects.empty()) {
+        delete ListPopFront(this->_effects);
     }
 }
 
@@ -1340,8 +1340,8 @@ int32_t Unit::GetCorpseDecayTime() {
 
 // 52c757 (client: 51a2f7) - Find first Effect in _effects list matching the given itemDataID.
 Effect* Unit::FindEnchantment(uint16_t effect_id) {
-    for (POSITION p = this->_effects.GetHeadPosition(); p != nullptr; ) {
-        Effect* e = this->_effects.GetNext(p);
+    for (auto p = this->_effects.begin(); p != this->_effects.end(); ) {
+        Effect* e = *p++;
         if ((uint16_t)e->itemDataID == effect_id) {
             return e;
         }
@@ -1437,9 +1437,9 @@ void Unit::PickUpSack(Sack* sack) {
         // Safe iteration: cache next pointer before processing, in case node is removed.
 
         //while (item != nullptr) {
-        for(POSITION next_node = sack->inventory->items.GetHeadPosition(); next_node != nullptr;) {
-            POSITION cur_node = next_node;
-            Item* item = sack->inventory->items.GetNext(next_node);
+        for (auto next_node = sack->inventory->items.begin(); next_node != sack->inventory->items.end();) {
+            auto cur_node = next_node;
+            Item* item = *next_node++;
 
             if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
                 bool apply_buff = false;
@@ -1450,12 +1450,12 @@ void Unit::PickUpSack(Sack* sack) {
                         item->world_equip->name.Find("Scroll Shield") != -1 ||
                         item->world_equip->name.Find("Scroll Haste") != -1 ||
                         item->world_equip->name.Find("Scroll Invisibility") != -1) {
-                    sack->inventory->items.RemoveAt(cur_node);
+                    sack->inventory->items.erase(cur_node);
                     apply_buff = true;
                 } else if (item->world_equip->name.Find("Quest Meta") == 0) {
                     // "Quest Meta X": digit at name[10] gives per-sphere skill boost.
                     int16_t boost = (item->world_equip->name[10] - '0') * 5;
-                    sack->inventory->items.RemoveAt(cur_node);
+                    sack->inventory->items.erase(cur_node);
                     delete item;
                     item = nullptr;
 
@@ -1494,7 +1494,7 @@ void Unit::PickUpSack(Sack* sack) {
 
                 // Apply buff scroll effect to self.
                 if (apply_buff && item != nullptr) {
-                    Effect* effect = item->_effects.GetSize() > 0 ? item->_effects.GetHead() : nullptr;
+                    Effect* effect = static_cast<int32_t>(item->_effects.size()) > 0 ? item->_effects.front() : nullptr;
                     if (effect != nullptr) {
                         this->casting_item = item;
                         Spell* spl = new Spell(static_cast<uint8_t>(effect->spell_or_damage));
@@ -1514,7 +1514,7 @@ void Unit::PickUpSack(Sack* sack) {
 
                     if (item->world_equip->name.Find("Quest RuneF") != -1) {
                         // Original logic: remove item from inventory and call `57b990`. Looks equivalent to calling `items.RemoveAt`.
-                        sack->inventory->items.RemoveAt(cur_node);
+                        sack->inventory->items.erase(cur_node);
 
                         delete item;
                         item = nullptr;
@@ -1530,7 +1530,7 @@ void Unit::PickUpSack(Sack* sack) {
                             g_NetStru1_main.SendTeamNotify(0x102, this->pOwner->player_id, nullptr);
                         }
                     } else if (item->world_equip->name.Find("Quest RuneA") != -1) {
-                        sack->inventory->items.RemoveAt(cur_node);
+                        sack->inventory->items.erase(cur_node);
                         delete item;
                         item = nullptr;
                         if (this->pOwner->team == 1) {
@@ -1547,17 +1547,17 @@ void Unit::PickUpSack(Sack* sack) {
 
                     // Rune scored: flush all active effects on this unit.
                     if (rune_scored) {
-                        POSITION effect_pos = this->_effects.GetHeadPosition();
-                        while (effect_pos != nullptr) {
-                            POSITION cur_pos = effect_pos;
-                            Effect* effect = this->_effects.GetNext(effect_pos);
+                        auto effect_pos = this->_effects.begin();
+                        while (effect_pos != this->_effects.end()) {
+                            auto cur_pos = effect_pos;
+                            Effect* effect = *effect_pos++;
 
                             effect->spell_value = 1;
                             effect->caster = 0;
                             effect->TickOnUnit(this);
 
                             if (effect->usage_type & Effect::USAGE_EXPIRED) {
-                                this->_effects.RemoveAt(cur_pos);
+                                this->_effects.erase(cur_pos);
                                 delete effect;
                             }
                         }
@@ -1675,13 +1675,13 @@ void Unit::Die() {
 
         // Create sack if inventory has items or gold was dropped.
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-        if ((this->inventory->items.GetSize() >= 0 || gold > 0) && this->pOwner != nullptr) {
+        if ((static_cast<int32_t>(this->inventory->items.size()) >= 0 || gold > 0) && this->pOwner != nullptr) {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
             // imp_drop_partially hook (52DEEF)
             DropPartially(this, this->inventory, gold, is_main);
         }
 #else
-        if ((this->inventory->items.GetSize() > 0 || gold > 0) && this->pOwner != nullptr) {
+        if ((static_cast<int32_t>(this->inventory->items.size()) > 0 || gold > 0) && this->pOwner != nullptr) {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
             // Inline CreateSackFromInventory: drop inventory as a sack on the map.
             Inventory* sack_items = this->DetachInventory();
@@ -1718,7 +1718,7 @@ void Unit::Die() {
         }
 
         // Create sack if inventory has items.
-        if (this->inventory->items.GetSize() > 0) {
+        if (static_cast<int32_t>(this->inventory->items.size()) > 0) {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
 #ifdef A2TANGAR_HAT
             // imp_drop_partially hook (52E264)
@@ -1732,10 +1732,10 @@ void Unit::Die() {
 #endif
 
     {
-        POSITION pos = this->_effects.GetHeadPosition();
-        while (pos != nullptr) {
-            POSITION cur_pos = pos;
-            Effect* effect = this->_effects.GetNext(pos);
+        auto pos = this->_effects.begin();
+        while (pos != this->_effects.end()) {
+            auto cur_pos = pos;
+            Effect* effect = *pos++;
 
             // Inline 53EE08: check `usage_type & 3`.
             if (effect->usage_type & Effect::USAGE_TICKING_MASK) {
@@ -1743,7 +1743,7 @@ void Unit::Die() {
                 effect->TickOnUnit(this);
 
                 if (effect->usage_type & Effect::USAGE_EXPIRED) {
-                    this->_effects.RemoveAt(cur_pos);
+                    this->_effects.erase(cur_pos);
                     delete effect;
                 }
             }
@@ -1971,8 +1971,8 @@ void Unit::InitDefaults(const CString& str) {
     this->seen_by_mask_prev = 0;
     this->ownership_changed = 0;
     this->sent_to_mask = 0;
-    this->coarse_path.RemoveAll();
-    this->local_path.RemoveAll();
+    this->coarse_path.clear();
+    this->local_path.clear();
     memset(this->pending_update_mask, 0, 0x40);
     this->InitDefaultStats();
     if (!str.IsEmpty()) {
@@ -1993,7 +1993,7 @@ void Unit::CancelQueuedSpell() {
         return;
     }
 
-    Effect* effect = this->casting_item->_effects.IsEmpty() ? nullptr : this->casting_item->_effects.GetHead();
+    Effect* effect = this->casting_item->_effects.empty() ? nullptr : this->casting_item->_effects.front();
     if (effect == nullptr || effect->effect_id != modifier::castspell) {
         return;
     }
@@ -2022,9 +2022,9 @@ void Unit::RemoveFromMap() {
 
     MapStuff_Instance->AddUnitToMap(this);
     this->unit_attrs |= ATTR_PHASED_OUT;
-    POSITION pos = g_ServerUnits->unit_list.Find(this);
-    if (pos != nullptr) {
-        g_ServerUnits->unit_list.RemoveAt(pos);
+    auto pos = ListFind(g_ServerUnits->unit_list, this);
+    if (pos != g_ServerUnits->unit_list.end()) {
+        g_ServerUnits->unit_list.erase(pos);
     }
     g_NetStru1_main.SendUnitVisibility(this, 1, nullptr);
     g_NetStru1_main.SendUnitVisibility(this, 0, this->pOwner);

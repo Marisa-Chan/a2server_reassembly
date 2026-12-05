@@ -46,7 +46,7 @@ UnitAiState::UnitAiState() {
     memset(this, 0, sizeof(UnitAiState));
     this->seeInvisible = 1;
     this->tick16 = 65500;
-    this->positions_list = new CList<uint16_t>();
+    this->positions_list = new std::list<uint16_t>();
 }
 
 // 5a4f30 (client: 5730a0)
@@ -65,7 +65,7 @@ void UnitAiState::Serialize(BinaryArchive& ar) {
             delete this->positions_list;
         }
         ar.Read(this, 0xB8);
-        this->positions_list = new CList<uint16_t>();
+        this->positions_list = new std::list<uint16_t>();
         SerializePodList(ar, *this->positions_list);
     }
 }

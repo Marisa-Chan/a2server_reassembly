@@ -231,8 +231,8 @@ Token::~Token() {
     }
     // The token owns the effects left in its list (528435-5284f7: head-first Find / RemoveAt /
     // scalar deleting destructor).
-    while (!this->_effects.IsEmpty()) {
-        delete this->_effects.RemoveHead();
+    while (!this->_effects.empty()) {
+        delete ListPopFront(this->_effects);
     }
 }
 

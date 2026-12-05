@@ -4,6 +4,7 @@
 #include <afx.h>
 
 #include <afxtempl.h>
+#include "core/list_util.h"
 
 #include "core/binary_archive.h"
 
@@ -13,7 +14,7 @@ class Player;
 
 class PlayersList {
 public:
-    CList<Player*> list;
+    std::list<Player*> list;
 
     uint32_t gap_0x1c = 0;
     uint32_t next_player_id = 1; // set it here instead of 534b9c constructor

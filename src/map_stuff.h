@@ -6,6 +6,7 @@
 #include "2darray.h"
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "core/map_util.h"
 #include "perf.h"
 #include "token.h"
@@ -186,7 +187,7 @@ struct TerrainMap { // aka astruct_5
     uint16_t dynamic_queue_count;
     UnitList nearby_units;
     CellState scratch_cell_state; // Scratch `CellState` buffer.
-    CList<uint16_t> gap_0x54068;
+    std::list<uint16_t> gap_0x54068;
     std::unordered_map<uint16_t, CellState> cell_states; // Tile yx -> cell state.
     MapAlm* alm;
     uint8_t gap_0x540a4[2];
@@ -228,8 +229,8 @@ struct TerrainMap { // aka astruct_5
     Visibility visibility;
     ScanPresenceGrid scan_presence_grid;
     uint8_t height_map[65536];
-    CList<void*> gap_0xa44f4;
-    CList<uint16_t> sack_cells;
+    std::list<void*> gap_0xa44f4;
+    std::list<uint16_t> sack_cells;
     Array2D<uint8_t, 8, 8> footprint_scratch;
     UnitList* all_units;
 
@@ -344,7 +345,7 @@ public:
     // walk_cost_map at the current work position), appending each visited cell to `path`. On
     // success (reached (cur_x,cur_y) within 1000 steps) drops the initial (x,y) entry from the
     // front of `path`; on failure (gave up) clears `path` entirely.
-    void WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, CList<PosYX>& path); // split from 5890cc (client: 55857c)
+    void WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, std::list<PosYX>& path); // split from 5890cc (client: 55857c)
 
     void FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, int32_t flag, Unit* target); // 5882ae (client: 55775e)
 

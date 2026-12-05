@@ -1391,7 +1391,7 @@ void VisChatBar::OnCreate() {
 // previously sent messages navigable with Up/Down in the chat console.
 // Each entry is the list of wrapped lines; restoring writes all but the
 // last line back into the wrap array and the last line into input_line.
-static CList<CStringArray*, CStringArray*> s_sent_history;
+static std::list<CStringArray*> s_sent_history;
 static int32_t s_history_index = 0;
 #endif
 
@@ -1403,7 +1403,7 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_UP) {
         if (s_history_index > 0 && this->text_block != nullptr) {
             s_history_index--;
-            CStringArray* entry = s_sent_history.GetAt(s_sent_history.FindIndex(s_history_index));
+            CStringArray* entry = *ListNth(s_sent_history, s_history_index);
             this->text_block->history.RemoveAll();
             for (int32_t i = 0; i < entry->GetSize() - 1; i++) {
                 this->text_block->history.Add((*entry)[i]);
@@ -1413,9 +1413,9 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
         return 1;
     }
     if (wparam == VK_DOWN) {
-        if (s_history_index + 1 < s_sent_history.GetCount() && this->text_block != nullptr) {
+        if (s_history_index + 1 < static_cast<int32_t>(s_sent_history.size()) && this->text_block != nullptr) {
             s_history_index++;
-            CStringArray* entry = s_sent_history.GetAt(s_sent_history.FindIndex(s_history_index));
+            CStringArray* entry = *ListNth(s_sent_history, s_history_index);
             this->text_block->history.RemoveAll();
             for (int32_t i = 0; i < entry->GetSize() - 1; i++) {
                 this->text_block->history.Add((*entry)[i]);
@@ -1430,8 +1430,8 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
         if (this->text_block != nullptr && this->text_block->history.GetSize() != 0) {
             CStringArray* entry = new CStringArray();
             entry->Copy(this->text_block->history);
-            s_sent_history.AddTail(entry);
-            s_history_index = (int32_t)s_sent_history.GetCount();
+            s_sent_history.push_back(entry);
+            s_history_index = static_cast<int32_t>(s_sent_history.size());
             this->text_block->SaveHistoryBackup();
             this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         } else {

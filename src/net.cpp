@@ -200,9 +200,9 @@ void CHlDriver::AnnouncePlayerName(const CString& name, Player* player) {
 // 51c8b1 (client: 50d96e) - Send all existing players (PacketJoin) to new player
 void CHlDriver::SendExistingPlayers(Player* player) {
     LogMessage("CHlDriver::SendExistingPlayers");
-    POSITION pos = g_PlayersList->list.GetHeadPosition();
-    while (pos != nullptr) {
-        Player* p = g_PlayersList->list.GetNext(pos);
+    auto pos = g_PlayersList->list.begin();
+    while (pos != g_PlayersList->list.end()) {
+        Player* p = *pos++;
         if (p == player) {
             continue;
         }
@@ -246,9 +246,9 @@ void CHlDriver::UntrackToken(Token* token) {
 
     packet.id = TOKEN_REMOVE;
     packet.value = token->building_id;
-    POSITION pos = g_PlayersList->list.GetHeadPosition();
-    while (pos != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(pos);
+    auto pos = g_PlayersList->list.begin();
+    while (pos != g_PlayersList->list.end()) {
+        Player* player = *pos++;
         if (token->sent_to_mask & player->vision_sharing_id) {
             packet.to_player_id = player->player_id;
             this->QueuePacketSend(&packet);
@@ -352,9 +352,9 @@ void CHlDriver::SendArenaScore(CString& name, uint32_t score, char type, Player*
 
 // 51ca5d (client: 50da69) - Send server state to player
 void CHlDriver::SendServerState(Player* player) {
-    POSITION pos = g_Server->object_lists->sack_list->list.GetHeadPosition();
-    while (pos != nullptr) {
-        Sack* sack = g_Server->object_lists->sack_list->list.GetNext(pos);
+    auto pos = g_Server->object_lists->sack_list->list.begin();
+    while (pos != g_Server->object_lists->sack_list->list.end()) {
+        Sack* sack = *pos++;
         this->BroadcastTokenState(sack, player, 0);
     }
 }
@@ -366,9 +366,9 @@ void CHlDriver::SendLevelUp(Unit* unit, int unused) {
 
 // 51b870 (client: 50cc7f) - Broadcast unit to all players.
 void CHlDriver::BroadcastUnitState(Unit* unit) {
-    POSITION pos = g_PlayersList->list.GetHeadPosition();
-    while (pos != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(pos);
+    auto pos = g_PlayersList->list.begin();
+    while (pos != g_PlayersList->list.end()) {
+        Player* player = *pos++;
         if (player->is_active && unit->NeedsRefreshFor(player)) {
             unit->position->IsAtCellCenter(); // WAT: Useless call?
             if (unit->IsUnit()) {
@@ -485,9 +485,9 @@ void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag) {
 // 51c0f7 (client: 50d485) - Send units from pending unit list to player
 void CHlDriver::SendPendingUnits(Player* player) {
     if (g_ServerUnits != nullptr) {
-        POSITION pos = g_ServerUnits->unit_list.GetHeadPosition();
-        while (pos != nullptr) {
-            Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
+        auto pos = g_ServerUnits->unit_list.begin();
+        while (pos != g_ServerUnits->unit_list.end()) {
+            Unit* unit = *pos++;
             uint32_t flags = (unit->building_id < 0x6000) ? UNIT_UPD_ALL_STATS_EQUIPMENT : (UNIT_UPD_HP | UNIT_UPD_MP | UNIT_UPD_DIR_POS | UNIT_UPD_SPELLS);
             if (unit->ownership_changed != 0) {
                 flags |= UNIT_UPD_OWNER;
@@ -501,9 +501,9 @@ void CHlDriver::SendPendingUnits(Player* player) {
 
     UnitList* units_list = g_Server->object_lists->units_list;
     if (units_list != nullptr) {
-        POSITION pos = units_list->unit_list.GetHeadPosition();
-        while (pos != nullptr) {
-            Unit* unit = units_list->unit_list.GetNext(pos);
+        auto pos = units_list->unit_list.begin();
+        while (pos != units_list->unit_list.end()) {
+            Unit* unit = *pos++;
             uint32_t flags = (unit->building_id < 0x6000) ? UNIT_UPD_ALL_STATS_EQUIPMENT : (UNIT_UPD_HP | UNIT_UPD_MP | UNIT_UPD_DIR_POS);
             if (unit->ownership_changed != 0) {
                 flags |= UNIT_UPD_OWNER;
@@ -515,9 +515,9 @@ void CHlDriver::SendPendingUnits(Player* player) {
     }
 
     BuildingsList* building_list = g_Server->object_lists->building_list;
-    POSITION pos = building_list->GetHeadPosition();
-    while (pos != nullptr) {
-        Building* building = building_list->GetNext(pos);
+    auto pos = building_list->begin();
+    while (pos != building_list->end()) {
+        Building* building = *pos++;
         if (building->hp != building->hp_max) {
             g_NetStru1_main.BroadcastTokenState(building, player, 0);
         }
@@ -530,9 +530,9 @@ void CHlDriver::ResendPlayerUnits(Player* player) {
         this->SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     }
     if (player->unit_list != nullptr) {
-        POSITION pos = player->unit_list->unit_list.GetHeadPosition();
-        while (pos != nullptr) {
-            Unit* unit = player->unit_list->unit_list.GetNext(pos);
+        auto pos = player->unit_list->unit_list.begin();
+        while (pos != player->unit_list->unit_list.end()) {
+            Unit* unit = *pos++;
             unit->sent_to_mask &= ~player->vision_sharing_id;
             g_NetStru1_main.SendUnitUpdate(unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
         }
@@ -553,9 +553,9 @@ void CHlDriver::SendVisibilityState(Player* player) {
     memset(packet.buf, 0, (size_t)count * 2);
 
     int32_t this_player_id = player->player_id;
-    POSITION pos = g_PlayersList->list.GetHeadPosition();
-    while (pos != nullptr) {
-        Player* p = g_PlayersList->list.GetNext(pos);
+    auto pos = g_PlayersList->list.begin();
+    while (pos != g_PlayersList->list.end()) {
+        Player* p = *pos++;
         int32_t pid = p->player_id;
         packet.buf[pid] = g_World->diplomacy.diplomacy[this_player_id][pid];
 
@@ -622,9 +622,9 @@ void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
         return;
     }
 
-    POSITION pos = g_PlayersList->list.GetHeadPosition();
-    while (pos != nullptr) {
-        Player* p = g_PlayersList->list.GetNext(pos);
+    auto pos = g_PlayersList->list.begin();
+    while (pos != g_PlayersList->list.end()) {
+        Player* p = *pos++;
         if (!p->is_active) {
             continue;
         }
@@ -815,9 +815,9 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         }
 
         // Broadcast to all players.
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos != nullptr) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (p->is_active != 0 || unit->pOwner == p) {
                 this->SendUnitUpdate(unit, p, mask, props_flags, inv_start_index, inv_end_index);
             }
@@ -1107,9 +1107,9 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
     // Send effects.
     if (needs_refresh || has_enchantments) {
-        POSITION iter = unit->_effects.GetHeadPosition();
-        while (iter != nullptr) { 
-            Effect* effect = unit->_effects.GetNext(iter);
+        auto iter = unit->_effects.begin();
+        while (iter != unit->_effects.end()) { 
+            Effect* effect = *iter++;
             if (effect && effect->itemDataID != 0) {
                 this->BroadcastEffect(effect, unit, 0);
             }
@@ -1392,8 +1392,8 @@ Packet* CHlDriver::ReceivePacket(NetClientPeer* cli) {
 
 // 518980 (client: 50a3fc) - iterate over active connections and try receive packet
 Packet* CHlDriver::ReceiveAnyPacket() {
-    for (POSITION it = this->active_connects.GetHeadPosition(); it != nullptr;) {
-        NetClientPeer* cli = this->active_connects.GetNext(it);
+    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
+        NetClientPeer* cli = *it++;
         if (cli) {
             Packet* pkt = this->ReceivePacket(cli);
             if (pkt) {
@@ -1414,7 +1414,7 @@ Packet* CHlDriver::ReceiveAnyPacket() {
 // 517e91 (client: 509b9b)
 void CHlDriver::EnqueueDisconnectClient(NetClientPeer*& net2) {
     EnterCriticalSection(&this->critical_section);
-    this->disconnect_list.AddTail(net2);
+    this->disconnect_list.push_back(net2);
     LeaveCriticalSection(&this->critical_section);
 }
 
@@ -1425,15 +1425,15 @@ void CHlDriver::ReleasePacketBuffer(NetPacketBuffer* net3) {
     if (this->linked_hl && make_statistics == 0) {
         pool = this->linked_hl;
     }
-    pool->free_net3.AddHead(net3);
+    pool->free_net3.push_front(net3);
     LeaveCriticalSection(&this->critical_section2);
 }
 
 // 51755c (client: 509889)
 void CHlDriver::ProcessNewConnects() {
     EnterCriticalSection(&this->critical_section);
-    while (!this->new_connects.IsEmpty()) {
-        NetClientPeer* cli = this->new_connects.RemoveHead();
+    while (!this->new_connects.empty()) {
+        NetClientPeer* cli = ListPopFront(this->new_connects);
         if (cli) {
             if (this->compression_mode != 0) {
                 cli->compression_type = this->compression_type;
@@ -1441,7 +1441,7 @@ void CHlDriver::ProcessNewConnects() {
                 cli->compression_type = 0;
             }
 
-            this->active_connects.AddTail(cli);
+            this->active_connects.push_back(cli);
 
             this->OnClientConnect(cli);
         }
@@ -1452,13 +1452,13 @@ void CHlDriver::ProcessNewConnects() {
 // 51725b (client: 509799)
 void CHlDriver::ProcessDisconnectList() {
     EnterCriticalSection(&this->critical_section);
-    while (!this->disconnect_list.IsEmpty()) {
-        NetClientPeer* cli = this->disconnect_list.RemoveHead();
+    while (!this->disconnect_list.empty()) {
+        NetClientPeer* cli = ListPopFront(this->disconnect_list);
         if (cli) {
-            POSITION pos = this->active_connects.Find(cli);
-            if (pos) {
+            auto pos = ListFind(this->active_connects, cli);
+            if (pos != this->active_connects.end()) {
                 this->OnClientDisconnect(cli);
-                this->active_connects.RemoveAt(pos);
+                this->active_connects.erase(pos);
             }
 
             delete cli;
@@ -1521,8 +1521,8 @@ CHlDriver::~CHlDriver() {
 
     //inline 51710f
     EnterCriticalSection(&this->critical_section2);
-    while (!this->free_net3.IsEmpty()) {
-        NetPacketBuffer* buf = this->free_net3.RemoveHead();
+    while (!this->free_net3.empty()) {
+        NetPacketBuffer* buf = ListPopFront(this->free_net3);
         delete buf;
     }
     LeaveCriticalSection(&this->critical_section2);
@@ -1589,9 +1589,9 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
                 this->SendInfoPacket(PLAYER_LEFT, pl->player_id, 0, nullptr);
                 LogMessage("Player " + pl->name + " disconnected.");
 
-                POSITION pos = g_PlayersList->list.Find(pl);
-                if (pos != nullptr) {
-                    g_PlayersList->list.RemoveAt(pos);
+                auto pos = ListFind(g_PlayersList->list, pl);
+                if (pos != g_PlayersList->list.end()) {
+                    g_PlayersList->list.erase(pos);
                 }
 
                 delete pl;
@@ -1622,9 +1622,9 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
                     this->SendInfoPacket(PLAYER_LEFT, pl->player_id, 0, nullptr);
                     LogMessage("Player " + pl->name + " has disconnected and leaved game.");
 
-                    POSITION pos = g_PlayersList->list.Find(pl);
-                    if (pos != nullptr) {
-                        g_PlayersList->list.RemoveAt(pos);
+                    auto pos = ListFind(g_PlayersList->list, pl);
+                    if (pos != g_PlayersList->list.end()) {
+                        g_PlayersList->list.erase(pos);
                     }
 
                     delete pl;
@@ -1654,7 +1654,7 @@ NetClientPeer* CHlDriver::AllocClientBufManager(uint32_t uid) {
     mgr->uid = uid;
     mgr->SetDrivers(this, this->lldriver);
 
-    this->new_connects.AddTail(mgr);
+    this->new_connects.push_back(mgr);
     LeaveCriticalSection(&this->critical_section);
 
     return mgr;
@@ -1669,15 +1669,11 @@ NetPacketBuffer* CHlDriver::AcquirePacketBuffer() {
         pool = this->linked_hl;
     }
 
-    if (!pool->free_net3.IsEmpty() && pool->free_net3.GetHeadPosition() == NULL) { //Seems HACK
-        new(&pool->free_net3) CList<NetPacketBuffer*>(); //Here was memcpy with stack allocated Clist in Nival code >_<
-    }
-
     NetPacketBuffer* buf = nullptr;
-    if (pool->free_net3.IsEmpty()) {
+    if (pool->free_net3.empty()) {
         buf = new NetPacketBuffer();
     } else {
-        buf = pool->free_net3.RemoveHead();
+        buf = ListPopFront(pool->free_net3);
     }
     LeaveCriticalSection(&this->critical_section2);
     return buf;
@@ -1685,8 +1681,8 @@ NetPacketBuffer* CHlDriver::AcquirePacketBuffer() {
 
 // 518544 (client: 50a128)
 NetClientPeer* CHlDriver::GetClientByPlayerID(uint16_t player_id) {
-    for (POSITION it = this->active_connects.GetHeadPosition(); it != nullptr;) {
-        NetClientPeer* cli = this->active_connects.GetNext(it);
+    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
+        NetClientPeer* cli = *it++;
         if (cli->player_id == player_id) {
             return cli;
         }
@@ -1702,8 +1698,8 @@ NetClientPeer* CHlDriver::GetClientByPlayerID(uint16_t player_id) {
 // 5185d5 (client: 50a1ab)
 NetClientPeer* CHlDriver::GetClientByLowUid(uint32_t low_uid) {
     uint32_t luid = low_uid & UNCLAIMED_CLIENT_UID_MASK;
-    for (POSITION it = this->active_connects.GetHeadPosition(); it != nullptr;) {
-        NetClientPeer* cli = this->active_connects.GetNext(it);
+    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
+        NetClientPeer* cli = *it++;
         if ((cli->uid & UNCLAIMED_CLIENT_UID_MASK) == luid) {
             return cli;
         }
@@ -1729,8 +1725,8 @@ void CHlDriver::AddPacketStatistic(Packet* pkt) {
 
 // 5188db (client: 50a3b1) - 518927 variant without flag check because in original it's used once and not optimal, because iterate all and do not do anything
 void CHlDriver::SendAllData() {
-    for (POSITION it = this->active_connects.GetHeadPosition(); it != nullptr;) {
-        NetClientPeer* cli = this->active_connects.GetNext(it);
+    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
+        NetClientPeer* cli = *it++;
         if (cli) {
             cli->SendData();
         }
@@ -1775,8 +1771,8 @@ void CHlDriver::QueuePacketSend(Packet* pkt) {
     //uint32_t stime = GetTickCount();
     //printf("Send packet 0x%x\n", pkt->id);
     if (pkt->to_player_id == 0) {
-        for (POSITION it = this->active_connects.GetHeadPosition(); it != nullptr;) {
-            NetClientPeer* cli = this->active_connects.GetNext(it);
+        for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
+            NetClientPeer* cli = *it++;
             if (cli && (this->make_statistics == 0 || cli->player_id != 0)) {
                 pkt->WriteTo(cli);
                 if (this->make_statistics != 0) {
@@ -1815,8 +1811,8 @@ void CHlDriver::QueuePacketSend(Packet* pkt) {
 // 518a6b (client: 50a4de)
 uint32_t CHlDriver::GetClientsPktNum() {
     uint32_t sum = 0;
-    for (POSITION it = this->active_connects.GetHeadPosition(); it != nullptr;) {
-        NetClientPeer* cli = this->active_connects.GetNext(it);
+    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
+        NetClientPeer* cli = *it++;
         if (cli) {
             sum += cli->GetBuffersPktNum();
         }
@@ -1837,11 +1833,11 @@ int CHlDriver::IsActive() {
 
 // 41f520 (client: 420af0)
 NetClientPeer* CHlDriver::GetFirstClient() {
-    if (this->active_connects.IsEmpty()) {
+    if (this->active_connects.empty()) {
         return nullptr;
     }
 
-    return this->active_connects.GetHead();
+    return this->active_connects.front();
 }
 
 
@@ -1869,8 +1865,8 @@ int NetClientPeer::WriteData(void* buf, uint32_t size) {
 // 515f9c (client: 508d13)
 int NetClientPeer::ReadData(void* buf, uint32_t size) {
     EnterCriticalSection(&this->critical_section);
-    while (!this->received_buffers.IsEmpty()) {
-        NetPacketBuffer* buffer = this->received_buffers.GetHead();
+    while (!this->received_buffers.empty()) {
+        NetPacketBuffer* buffer = this->received_buffers.front();
         int32_t remain = buffer->datasz - buffer->readpos;
         
         if (size <= remain) {
@@ -1884,7 +1880,7 @@ int NetClientPeer::ReadData(void* buf, uint32_t size) {
         size -= remain;
         buf = (char*)buf + remain;
         
-        this->received_buffers.RemoveHead();
+        this->received_buffers.pop_front();
         this->hldriver->ReleasePacketBuffer(buffer);
     }
 #ifndef A2CLIENT
@@ -1910,7 +1906,7 @@ int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
 #ifndef A2CLIENT
     constexpr INT_PTR kMaxQueuedRecvBuffers = 4096;
     if (this->is_local_player == 0 && this->hldriver != &CHlDriver::HatConnector &&
-        this->received_buffers.GetCount() >= kMaxQueuedRecvBuffers) {
+        static_cast<int32_t>(this->received_buffers.size()) >= kMaxQueuedRecvBuffers) {
         LeaveCriticalSection(&this->critical_section);
         if (this->hldriver != nullptr) {
             this->hldriver->ReleasePacketBuffer(buffer);
@@ -1939,7 +1935,7 @@ int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
         buffer = tbuf;
     }*/
 
-    this->received_buffers.AddTail(buffer);
+    this->received_buffers.push_back(buffer);
 
     LeaveCriticalSection(&this->critical_section);
     return 1;
@@ -2037,8 +2033,8 @@ void NetClientPeer::ReturnBuffers() {
 
     EnterCriticalSection(&this->critical_section);
 
-    while (!this->received_buffers.IsEmpty()) {
-        this->hldriver->ReleasePacketBuffer( this->received_buffers.RemoveHead() );
+    while (!this->received_buffers.empty()) {
+        this->hldriver->ReleasePacketBuffer( ListPopFront(this->received_buffers) );
     }
 
     LeaveCriticalSection(&this->critical_section);
@@ -2048,8 +2044,8 @@ void NetClientPeer::ReturnBuffers() {
 // 5167a5 (client: 5092a4)
 void NetClientPeer::ReleaseNetBuf() {
     EnterCriticalSection(&this->critical_section);
-    for (POSITION pos = this->received_buffers.GetHeadPosition(); pos != nullptr;) {
-        NetPacketBuffer* buffer = this->received_buffers.GetNext(pos);
+    for (auto pos = this->received_buffers.begin(); pos != this->received_buffers.end();) {
+        NetPacketBuffer* buffer = *pos++;
         if (buffer->pkt_num != 0) {
             buffer->pkt_num--;
             break;
@@ -2063,8 +2059,8 @@ uint32_t NetClientPeer::GetBuffersPktNum() {
     //51670a  Get received_buffers summary of pkt_num
     uint32_t sum = 0;
     EnterCriticalSection(&this->critical_section);
-    for (POSITION pos = this->received_buffers.GetHeadPosition(); pos != nullptr;) {
-       sum += this->received_buffers.GetNext(pos)->pkt_num;        
+    for (auto pos = this->received_buffers.begin(); pos != this->received_buffers.end();) {
+       sum += (*pos++)->pkt_num;        
     }
     LeaveCriticalSection(&this->critical_section);
     return sum;
@@ -2465,15 +2461,15 @@ void CLlDriver::CloseDpSock(A2NetSock* sock, int idx) {
 
     sock->is_in_use = 0;
 
-    while (!sock->out_packet_queue.IsEmpty()) {
-        this->hl_driver->ReleasePacketBuffer( sock->out_packet_queue.RemoveHead() );
+    while (!sock->out_packet_queue.empty()) {
+        this->hl_driver->ReleasePacketBuffer( ListPopFront(sock->out_packet_queue) );
     }
-    sock->out_packet_queue.RemoveAll();
+    sock->out_packet_queue.clear();
 
-    while (!sock->in_packet_queue.IsEmpty()) {
-        this->hl_driver->ReleasePacketBuffer(sock->in_packet_queue.RemoveHead());
+    while (!sock->in_packet_queue.empty()) {
+        this->hl_driver->ReleasePacketBuffer(ListPopFront(sock->in_packet_queue));
     }
-    sock->in_packet_queue.RemoveAll();
+    sock->in_packet_queue.clear();
 
     if (idx == -1) {
         for (uint32_t i = 0; i < this->num_connections; i++) {
@@ -3797,13 +3793,13 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
             return;
         }
 
-        if (sock->out_packet_queue.IsEmpty()) {
+        if (sock->out_packet_queue.empty()) {
             return;
         }
         
-        for (POSITION pos = sock->out_packet_queue.GetHeadPosition(); pos != nullptr;) {
-            POSITION curpos = pos;
-            NetPacketBuffer* buf = sock->out_packet_queue.GetNext(pos);
+        for (auto pos = sock->out_packet_queue.begin(); pos != sock->out_packet_queue.end();) {
+            auto curpos = pos;
+            NetPacketBuffer* buf = *pos++;
             if (buf->pktid == *(uint32_t*)data) {
                 uint32_t latency = 0;
                 const uint32_t ticks = GetTickCount();
@@ -3813,7 +3809,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
 
                 sock->latency_check.AddLatency(latency);
 
-                sock->out_packet_queue.RemoveAt(curpos);
+                sock->out_packet_queue.erase(curpos);
 
                 buf->Clear();
 
@@ -3845,18 +3841,18 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
     if (pktid == sock->next_in_pktid) {
         sock->manager->ReceiveData(buf);
         sock->next_in_pktid++;
-        if (!sock->in_packet_queue.IsEmpty()) {
+        if (!sock->in_packet_queue.empty()) {
             // After a delivery the scan restarts at the head (524f82-524fb0) and only a full
             // pass without a match ends it, so every consecutive queued packet is delivered.
-            for (POSITION pos = sock->in_packet_queue.GetHeadPosition(); pos != nullptr;) {
-                POSITION curpos = pos;
-                buf = sock->in_packet_queue.GetNext(pos);
+            for (auto pos = sock->in_packet_queue.begin(); pos != sock->in_packet_queue.end();) {
+                auto curpos = pos;
+                buf = *pos++;
                 if (buf->pktid == sock->next_in_pktid) {
                     sock->manager->ReceiveData(buf);
                     sock->next_in_pktid++;
 
-                    sock->in_packet_queue.RemoveAt(curpos);
-                    pos = sock->in_packet_queue.IsEmpty() ? nullptr : sock->in_packet_queue.GetHeadPosition();
+                    sock->in_packet_queue.erase(curpos);
+                    pos = sock->in_packet_queue.begin();
                 }
             }
         }
@@ -3864,12 +3860,12 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
         buf->Clear();
         this->hl_driver->ReleasePacketBuffer(buf);
     } else {
-        if (sock->in_packet_queue.IsEmpty()) {
-            sock->in_packet_queue.AddTail(buf);
+        if (sock->in_packet_queue.empty()) {
+            sock->in_packet_queue.push_back(buf);
         } else {
-            for (POSITION pos = sock->in_packet_queue.GetHeadPosition(); pos != nullptr;) {
-                POSITION curpos = pos;
-                NetPacketBuffer *cbuf = sock->in_packet_queue.GetNext(pos);
+            for (auto pos = sock->in_packet_queue.begin(); pos != sock->in_packet_queue.end();) {
+                auto curpos = pos;
+                NetPacketBuffer *cbuf = *pos++;
                 if (cbuf->pktid == pktid) {
                     buf->Clear();
                     this->hl_driver->ReleasePacketBuffer(buf);
@@ -3877,7 +3873,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
                 }
             }
 
-            sock->in_packet_queue.AddTail(buf);
+            sock->in_packet_queue.push_back(buf);
         }
     }
 }
@@ -4328,7 +4324,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
             buffer->timestamp2 = 0;
             buffer->pktid = sock->next_out_pktid;
             sock->next_out_pktid++;
-            sock->out_packet_queue.AddTail(buffer);
+            sock->out_packet_queue.push_back(buffer);
 
             sock->stat_pkts_queued++;
             sock->stat_pkts_sent--;
@@ -4349,8 +4345,8 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
     if (this->guaranteed == 0) {
         uint32_t unsent_size = 0;
 
-        for (POSITION it = sock->out_packet_queue.GetHeadPosition(); it != nullptr;) {
-            NetPacketBuffer* dat = sock->out_packet_queue.GetNext(it);
+        for (auto it = sock->out_packet_queue.begin(); it != sock->out_packet_queue.end();) {
+            NetPacketBuffer* dat = *it++;
             unsent_size += 8 + dat->datasz;
         }
 
@@ -4363,10 +4359,10 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
         latency = std::max<uint32_t>(latency, (unsent_size * 1000) / 1024);
     }
 
-    POSITION iter = nullptr;
+    auto iter = sock->out_packet_queue.end();
     if (this->guaranteed == 0) {
-        iter = sock->out_packet_queue.GetHeadPosition();
-        if (iter == nullptr) {
+        iter = sock->out_packet_queue.begin();
+        if (iter == sock->out_packet_queue.end()) {
             return 1;
         }
     }
@@ -4374,9 +4370,9 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
     bool loop = true;
     while (loop) {
         if (this->guaranteed == 0) {
-            buffer = sock->out_packet_queue.GetNext(iter);
+            buffer = *iter++;
 
-            if (iter == nullptr) { //not more nodes;
+            if (iter == sock->out_packet_queue.end()) { //not more nodes;
                 loop = false;
             }
 
@@ -4489,7 +4485,7 @@ int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
 // 525b86 (client: 514ce1)
 void CLlDriver::SendAllPendingDp(A2NetSock* sock) {
     if (this->guaranteed == 0) {
-        while (!sock->out_packet_queue.IsEmpty()) {
+        while (!sock->out_packet_queue.empty()) {
             if (this->SendDataDp(sock, nullptr) == 0) {
                 break;
             }
@@ -4670,9 +4666,9 @@ void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
         return;
     }
 
-    POSITION it = g_PlayersList->list.GetHeadPosition();
-    while (it != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(it);
+    auto it = g_PlayersList->list.begin();
+    while (it != g_PlayersList->list.end()) {
+        Player* player = *it++;
         if (!player->is_active) {
             continue;
         }
@@ -4702,9 +4698,9 @@ void CHlDriver::BroadcastMovePacket(PacketMoveBroadcast* packet, TokenPos* pos) 
         return;
     }
 
-    POSITION iter = g_PlayersList->list.GetHeadPosition();
-    while (iter != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(iter);
+    auto iter = g_PlayersList->list.begin();
+    while (iter != g_PlayersList->list.end()) {
+        Player* player = *iter++;
         if (!player->is_active) {
             continue;
         }
@@ -4736,9 +4732,9 @@ void CHlDriver::BroadcastAoeZone(PacketAoeZone* packet, AreaEffect* area_effect)
         return;
     }
 
-    POSITION iter = g_PlayersList->list.GetHeadPosition();
-    while (iter != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(iter);
+    auto iter = g_PlayersList->list.begin();
+    while (iter != g_PlayersList->list.end()) {
+        Player* player = *iter++;
         if (!player->is_active) {
             continue;
         }
@@ -4821,19 +4817,19 @@ void CHlDriver::SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, in
 }
 
 // 51bc6b (client: 50d009) - Send multi-target spell packet
-void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, CList<Unit*>* units, int32_t flag) {
+void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>* units, int32_t flag) {
     PacketTerrain& packet = PacketTerrain::Inst;
     packet.id = EFFECT_MULTI_TARGET;
-    packet.count = units->GetCount() + 1;
+    packet.count = static_cast<int32_t>(units->size()) + 1;
     packet.buf[0] = caster->building_id;
     if (caster->typeId == 0 || flag != 0) {
         packet.id = EFFECT_MULTI_FROM;
         packet.buf[0] = caster->position->GetYX();
     }
     int32_t i = 1;
-    POSITION it = units->GetHeadPosition();
-    while (it != nullptr) {
-        Unit* unit = units->GetNext(it);
+    auto it = units->begin();
+    while (it != units->end()) {
+        Unit* unit = *it++;
         packet.buf[i] = unit->building_id;
         i++;
     }
@@ -5004,7 +5000,7 @@ void CHlDriver::SendMonsterInventory(Unit* unit, Player* player, int32_t start_i
 
     if (start_index + end_index == 0) {
         start_index = 0;
-        end_index = unit->inventory->items.GetSize();
+        end_index = static_cast<int32_t>(unit->inventory->items.size());
     }
 
     PacketUnitStateVec& packet = PacketUnitStateVec::Inst;
@@ -5014,7 +5010,7 @@ void CHlDriver::SendMonsterInventory(Unit* unit, Player* player, int32_t start_i
     packet.data_size = 0;
 
     packet.mode = ITEM_LIST_INVENTORY;
-    if (start_index != 0 || end_index != unit->inventory->items.GetSize()) {
+    if (start_index != 0 || end_index != static_cast<int32_t>(unit->inventory->items.size())) {
         packet.mode |= ITEM_LIST_PARTIAL_UPDATE;
     }
 
@@ -5026,9 +5022,9 @@ void CHlDriver::SendMonsterInventory(Unit* unit, Player* player, int32_t start_i
     }
 
     int32_t index = 0;
-    POSITION pos = unit->inventory->items.GetHeadPosition();
-    while (pos != nullptr) {
-        Item* item = unit->inventory->items.GetNext(pos);
+    auto pos = unit->inventory->items.begin();
+    while (pos != unit->inventory->items.end()) {
+        Item* item = *pos++;
         if (index >= start_index && index < end_index) {
             item->StoreToPacket(&packet, 0);
         }
@@ -5050,9 +5046,9 @@ void CHlDriver::SendHumanoidProps(Unit* unit, Player* player, int32_t flags) {
     }
 
     if (player == nullptr) {
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos != nullptr) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (p->is_active || p == unit->pOwner) {
                 this->SendHumanoidProps(unit, p, EQUIP_SLOTS_ALL);
             }
@@ -5148,9 +5144,9 @@ void CHlDriver::SendShopTable(Token* token, Inventory* inventory, Player* player
     }
     packet.mode = (ItemListMode)mode;
 
-    POSITION it = inventory->items.GetHeadPosition();
-    while (it != nullptr) {
-        Item* item = inventory->items.GetNext(it);
+    auto it = inventory->items.begin();
+    while (it != inventory->items.end()) {
+        Item* item = *it++;
         item->StoreToPacket(&packet, mode == ITEM_LIST_SHOP_TABLE);
         packet.entry_count++;
     }
@@ -5208,9 +5204,9 @@ void CHlDriver::SendShopShelves(CMultiShopInstance* inst, Player* player, int32_
 // 51ac77 (client: 50c2ea) - Broadcast token state to players
 void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) {
     if (player == nullptr) {
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos != nullptr) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (p->is_active || p == token->pOwner) {
                 this->BroadcastTokenState(token, p, flag);
             }

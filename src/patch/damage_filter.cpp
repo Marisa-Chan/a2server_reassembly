@@ -53,8 +53,8 @@ uint32_t GetDamageBonus(Unit* unit) {
             continue;
         }
 
-        for (POSITION pos = item->_effects.GetHeadPosition(); pos != nullptr;) {
-            Effect* effect = item->_effects.GetNext(pos);
+        for (auto pos = item->_effects.begin(); pos != item->_effects.end();) {
+            Effect* effect = *pos++;
             if (effect != nullptr && effect->effect_id == modifier::fighterskill0) {
                 retval += effect->spell_value;
             }

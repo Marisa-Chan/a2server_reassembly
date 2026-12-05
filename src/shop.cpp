@@ -73,8 +73,8 @@ Item* Shop::BuyItem(Humanoid* humanoid, int16_t src_slot, int32_t count) {
     }
     int32_t idx = 0;
     bool allowed = false;
-    for (POSITION pos = instance->inventory.items.GetHeadPosition(); pos != nullptr; ++idx) {
-        Item* item = instance->inventory.items.GetNext(pos);
+    for (auto pos = instance->inventory.items.begin(); pos != instance->inventory.items.end(); ++idx) {
+        Item* item = *pos++;
         if (item == nullptr) {
             return nullptr;
         }

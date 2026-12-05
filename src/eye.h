@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "token.h"
 
 
@@ -144,7 +145,7 @@ struct UnitAiState {
     int32_t hits_taken;
     PosYX teleport_pos;
     uint8_t gap_0xb2[2];
-    CList<uint16_t>* positions_list;
+    std::list<uint16_t>* positions_list;
 
 public:
     UnitAiState(); // 5a4e83 (client: 572ff3)

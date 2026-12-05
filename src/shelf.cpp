@@ -130,10 +130,10 @@ static void LogMoneyCheatAttempt(Player* player) {
 void CMultiShopInstance::Sell() {
     bool any_sold = false;
 
-    for (POSITION next_pos = this->inventory.items.GetHeadPosition(); next_pos != nullptr; ) {
-        POSITION current_pos = next_pos;
+    for (auto next_pos = this->inventory.items.begin(); next_pos != this->inventory.items.end(); ) {
+        auto current_pos = next_pos;
 
-        Item* item = this->inventory.items.GetNext(next_pos);
+        Item* item = *next_pos++;
 
         if (item && item->pOwner != nullptr && item->worth != 0) {
 #ifndef A2CLIENT
@@ -155,7 +155,7 @@ void CMultiShopInstance::Sell() {
             this->unit->pOwner->money += (int32_t)(price * 0.5L + 0.5L); // 545ded: the customer's money
 #endif
 
-            this->inventory.items.RemoveAt(current_pos);
+            this->inventory.items.erase(current_pos);
 
             item->pOwner = nullptr;
             if (this->StowItemInShelf(item, -1) == 1) {
@@ -176,9 +176,9 @@ void CMultiShopInstance::Sell() {
 
 // 546027 (client: 52b8fa)
 void CMultiShopInstance::Buy() {
-    for (POSITION next_pos = this->inventory.items.GetHeadPosition(); next_pos != nullptr; ) {
-        POSITION current_pos = next_pos;
-        Item* item = this->inventory.items.GetNext(next_pos);
+    for (auto next_pos = this->inventory.items.begin(); next_pos != this->inventory.items.end(); ) {
+        auto current_pos = next_pos;
+        Item* item = *next_pos++;
 
         if (item && item->pOwner == nullptr) {
 #ifndef A2CLIENT
@@ -196,7 +196,7 @@ void CMultiShopInstance::Buy() {
             }
 
             this->unit->pOwner->money -= price;
-            this->inventory.items.RemoveAt(current_pos);
+            this->inventory.items.erase(current_pos);
             item->pOwner = this->unit->pOwner;
             item->shelf_refcount = 0;
             this->unit->inventory->PutItemIntoBagAtDefault(item);
@@ -272,12 +272,12 @@ void CMultiShopInstance::MoveItems(uint8_t src_type, int16_t src_slot, uint8_t d
 
 // 54668b (client: 52bdaa)
 void CMultiShopInstance::ReturnConsignedItems() {
-    if (this->inventory.items.GetCount() == 0) {
+    if (static_cast<int32_t>(this->inventory.items.size()) == 0) {
         return;
     }
 
-    for (POSITION it = this->inventory.items.GetHeadPosition(); it != nullptr; ) {
-        Item* item = this->inventory.items.GetNext(it);
+    for (auto it = this->inventory.items.begin(); it != this->inventory.items.end(); ) {
+        Item* item = *it++;
         if (item->pOwner != nullptr) {
             this->unit->inventory->PutItemIntoBagAtDefault(item);
         } else {
@@ -285,7 +285,7 @@ void CMultiShopInstance::ReturnConsignedItems() {
         }
     }
 
-    this->inventory.items.RemoveAll();
+    this->inventory.items.clear();
     this->SendShelfState(0);
     this->SendShelfState(-1);
     this->shop_template->NotifyOtherInstances(this, -1);

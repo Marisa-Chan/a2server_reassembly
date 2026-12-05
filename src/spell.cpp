@@ -150,8 +150,8 @@ void Spell::SetPowerFromCaster(Unit* unit) {
 void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
     int32_t rays = 7;
     if (caster->casting_item != nullptr) {
-        for (POSITION it = caster->casting_item->_effects.GetHeadPosition(); it != nullptr; ) {
-            Effect* effect = caster->casting_item->_effects.GetNext(it);
+        for (auto it = caster->casting_item->_effects.begin(); it != caster->casting_item->_effects.end(); ) {
+            Effect* effect = *it++;
             if (effect->effect_id == modifier::castspell) {
                 rays = (int16_t)effect->spell_value / 20 + 2;
                 break;
@@ -164,12 +164,12 @@ void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
         rays = 7;
     }
 
-    CList<Unit*> units;
+    std::list<Unit*> units;
     g_World->CollectRayTargets(caster, target, &units, (uint8_t)rays, this->max_range);
     int32_t from_pos = ((caster->unit_attrs & Unit::ATTR_MAGE) == 0 && caster->weapon != nullptr && caster->weapon == (Weapon*)caster->casting_item) ? 1 : 0;
     g_NetStru1_main.SendSpellCastMulti(caster, this, &units, from_pos);
-    for (POSITION it = units.GetHeadPosition(); it != nullptr; ) {
-        Unit* unit = units.GetNext(it);
+    for (auto it = units.begin(); it != units.end(); ) {
+        Unit* unit = *it++;
         this->ExecuteAtArea(caster, unit, 0, 0);
     }
 }
@@ -272,8 +272,8 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
     }
 
     if (target != caster && (caster->enchantments & (1u << spell::invisibility))) {
-        for (POSITION p = caster->_effects.GetHeadPosition(); p != nullptr; ) {
-            Effect* eff = caster->_effects.GetNext(p);
+        for (auto p = caster->_effects.begin(); p != caster->_effects.end(); ) {
+            Effect* eff = *p++;
             if (eff->itemDataID == spell::invisibility) {
                 eff->spell_value = 1;
             }
@@ -641,8 +641,8 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 Unit* dead_unit = nullptr;
                 auto& unit_list = g_Server->object_lists->units_list->unit_list;
                 for (int decay_target = Unit::DECAY_CORPSE; decay_target <= Unit::DECAY_OLD_BONES && dead_unit == nullptr; ++decay_target) {
-                    for (POSITION p = unit_list.GetHeadPosition(); p != nullptr; ) {
-                        Unit* u = unit_list.GetNext(p);
+                    for (auto p = unit_list.begin(); p != unit_list.end(); ) {
+                        Unit* u = *p++;
                         if (u->decay != decay_target) {
                             continue;
                         }
@@ -669,14 +669,14 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
                 Unit* unit = nullptr;
                 if (g_UnitPool != nullptr) {
-                    for (POSITION p = g_UnitPool->unit_list.GetHeadPosition(); p != nullptr; ) {
-                        Unit* u = g_UnitPool->unit_list.GetNext(p);
+                    for (auto p = g_UnitPool->unit_list.begin(); p != g_UnitPool->unit_list.end(); ) {
+                        Unit* u = *p++;
                         if (u->decay < Unit::DECAY_REMOVED || u->IsHumanoid() != 0) {
                             continue;
                         }
-                        POSITION rm = g_Server->object_lists->units_list->unit_list.Find(u);
-                        if (rm) {
-                            g_Server->object_lists->units_list->unit_list.RemoveAt(rm);
+                        auto rm = ListFind(g_Server->object_lists->units_list->unit_list, u);
+                        if (rm != g_Server->object_lists->units_list->unit_list.end()) {
+                            g_Server->object_lists->units_list->unit_list.erase(rm);
                         }
                         unit = u;
                         break;
@@ -733,7 +733,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 owner_player->unit_list->AddTail(unit);
 
                 Group* group = new Group();
-                owner_player->group_list->groups.AddTail(group);
+                owner_player->group_list->groups.push_back(group);
                 group->AddUnit(unit);
                 g_World->ResetUnitToHold(unit);
                 g_World->ProcessAnimateDeadGroup(group);
@@ -776,14 +776,14 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
                 Unit* unit = nullptr;
                 if (g_UnitPool != nullptr) {
-                    for (POSITION p = g_UnitPool->unit_list.GetHeadPosition(); p != nullptr; ) {
-                        Unit* u = g_UnitPool->unit_list.GetNext(p);
+                    for (auto p = g_UnitPool->unit_list.begin(); p != g_UnitPool->unit_list.end(); ) {
+                        Unit* u = *p++;
                         if (u->decay < Unit::DECAY_REMOVED || u->IsHumanoid() != 0) {
                             continue;
                         }
-                        POSITION rm = g_Server->object_lists->units_list->unit_list.Find(u);
-                        if (rm) {
-                            g_Server->object_lists->units_list->unit_list.RemoveAt(rm);
+                        auto rm = ListFind(g_Server->object_lists->units_list->unit_list, u);
+                        if (rm != g_Server->object_lists->units_list->unit_list.end()) {
+                            g_Server->object_lists->units_list->unit_list.erase(rm);
                         }
                         unit = u;
                         break;
@@ -831,7 +831,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 owner_player->unit_list->AddTail(unit);
 
                 Group* group = new Group();
-                owner_player->group_list->groups.AddTail(group);
+                owner_player->group_list->groups.push_back(group);
                 group->AddUnit(unit);
                 g_World->ResetUnitToHold(unit);
                 g_World->GroupGuardCommand(group, 0);
@@ -953,13 +953,13 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
     if (info.delivery_system == Spell::DELIVERY_INSTANT) {
         container->typeId = this->spell_id * 2 + 9;
-        g_Server->object_lists->effects_list->list.AddTail(container);
+        g_Server->object_lists->effects_list->list.push_back(container);
     } else if (info.delivery_system == Spell::DELIVERY_PROJECTILE) {
         SpellTransport* transport = new SpellTransport(container, caster->position, info.effect_speed);
         if (this->spell_id == spell::lightning || this->spell_id == spell::prismatic_spray) {
             transport->duration = 10;
         }
-        g_Server->object_lists->effects_list->list.AddTail(transport);
+        g_Server->object_lists->effects_list->list.push_back(transport);
     }
 }
 

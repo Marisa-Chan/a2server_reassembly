@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "core/binary_archive.h"
 
 
@@ -65,8 +66,8 @@ public:
 
 struct Trigger {
 public:
-    CList<Check>* checks;
-    CList<int32_t>* actions;
+    std::list<Check>* checks;
+    std::list<int32_t>* actions;
     uint32_t once;
     uint8_t gap_0xc[8];
     uint32_t trigger_id;

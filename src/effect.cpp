@@ -160,8 +160,8 @@ void Effect::RemoveFromUnit(Unit* unit) {
     unit->item_op_dirty_flags = 0;
     if ((this->usage_type & USAGE_TICKING_MASK) != 0 && (this->itemDataID == spell::bless || this->itemDataID == spell::curse)) {
         Effect* counterpart = nullptr; // Note: can reuse Unit::FindEnchantment here.
-        for (POSITION pos = unit->_effects.GetHeadPosition(); pos != nullptr; ) {
-            Effect* e = unit->_effects.GetNext(pos);
+        for (auto pos = unit->_effects.begin(); pos != unit->_effects.end(); ) {
+            Effect* e = *pos++;
             if (e->itemDataID == spell::bless && this->itemDataID == spell::curse) {
                 counterpart = e;
                 break;
@@ -176,18 +176,7 @@ void Effect::RemoveFromUnit(Unit* unit) {
             unit->enchantments &= ~(1u << (counterpart->itemDataID & 0x1f));
             counterpart->ModifyVision(unit);
             g_NetStru1_main.BroadcastEffect(counterpart, unit, EFFECT_GONE);
-            POSITION found_pos = nullptr;
-            for (POSITION pos = unit->_effects.GetHeadPosition(); pos != nullptr; ) {
-                POSITION cur_pos = pos;
-                Effect* e = unit->_effects.GetNext(pos);
-                if (e == counterpart) {
-                    found_pos = cur_pos;
-                    break;
-                }
-            }
-            if (found_pos != nullptr) {
-                unit->_effects.RemoveAt(found_pos);
-            }
+            ListRemoveFirst(unit->_effects, counterpart);
             delete counterpart;
             g_NetStru1_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
             return;
@@ -198,8 +187,8 @@ void Effect::RemoveFromUnit(Unit* unit) {
         this->ApplyToUnit(unit);
     } else {
         Effect* existing = nullptr;
-        for (POSITION pos = unit->_effects.GetHeadPosition(); pos != nullptr; ) {
-            Effect* e = unit->_effects.GetNext(pos);
+        for (auto pos = unit->_effects.begin(); pos != unit->_effects.end(); ) {
+            Effect* e = *pos++;
             if (e->itemDataID == this->itemDataID) {
                 existing = e;
                 break;
@@ -210,7 +199,7 @@ void Effect::RemoveFromUnit(Unit* unit) {
             if (new_effect->itemDataID != spell::poison_cloud) {
                 new_effect->ApplyToUnit(unit);
             }
-            unit->_effects.AddTail(new_effect);
+            unit->_effects.push_back(new_effect);
             unit->enchantments |= 1u << (this->itemDataID & 0x1f);
             if (this->itemDataID != 0) {
                 g_NetStru1_main.BroadcastEffect(this, unit, 0);

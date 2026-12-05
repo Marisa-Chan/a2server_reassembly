@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "core/map_util.h"
 
 
@@ -55,7 +56,7 @@ public:
 
 public:
     std::unordered_map<uint32_t, Quest*> quests_map;
-    CList<DeferredQuestEvent*> substructs;
+    std::list<DeferredQuestEvent*> substructs;
     std::unordered_map<uint32_t, QuestInnGlue*> glues_map;
     std::unordered_map<uint32_t, uint32_t> flags;
     Quest* quest;

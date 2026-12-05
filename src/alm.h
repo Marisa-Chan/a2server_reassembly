@@ -5,6 +5,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 
 struct MapHeader {
     char file_signature[4]; // "M7R\x00"
@@ -259,8 +260,8 @@ public:
     uint32_t contrast;
     CArray<MapPlayerData*> map_players;
     MapPlayerData* loading_player;
-    CList<MapLogicData*> logic_instances;
-    CList<MapLogicData*> logic_checks;
+    std::list<MapLogicData*> logic_instances;
+    std::list<MapLogicData*> logic_checks;
     CArray<MapLogicTrigger> map_logic_triggers;
     uint32_t error_loading;
     uint32_t max_group_id;

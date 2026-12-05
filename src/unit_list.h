@@ -3,6 +3,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 
 #include "core/binary_archive.h"
 
@@ -32,7 +33,7 @@ public:
     void SendVisibilityUpdates(); // 5561a1 (client: 535043)
 
 public:
-    CList<Unit*> unit_list;
+    std::list<Unit*> unit_list;
 };
 
 

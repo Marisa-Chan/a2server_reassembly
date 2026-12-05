@@ -36,9 +36,9 @@ void VisGlobalMap::RebuildScenarioLocations() {
 
 // 47025d (client: 473fbd)
 void VisGlobalMap::PopulateScenarioLocationFlags() {
-    CList<ScenarioLocation*> *locs = ScenarioGetAllLocations();
-    for (POSITION pos = locs->GetHeadPosition(); pos != nullptr;) {
-        ScenarioLocation* loc = locs->GetNext(pos);
+    std::list<ScenarioLocation*> *locs = ScenarioGetAllLocations();
+    for (auto pos = locs->begin(); pos != locs->end();) {
+        ScenarioLocation* loc = *pos++;
         this->locationPoints.Add(loc->GetRect().TopLeft());
 
         if (loc->GetRect().BottomRight() == CPoint(0, 0)) {
@@ -71,7 +71,7 @@ void VisGlobalMap::Draw() {
         }
     } else {
         if (this->travelProgress < 8) {
-            ScenarioLocation* loc = ScenarioGetAvailableLocations()->GetHead();
+            ScenarioLocation* loc = ScenarioGetAvailableLocations()->front();
             CPoint loc_pt = loc->GetRect().TopLeft();
             this->targetLocationPoint = loc_pt;
             this->ComputeTravelRoute(this->currentLocationPoint.x, this->currentLocationPoint.y,
@@ -89,8 +89,8 @@ void VisGlobalMap::Draw() {
                 this->ballmap->DrawSubRectMasked(screen_x + pt.x - w / 2, screen_y + pt.y - h / 2, 0, 0, w, h);
             }
         }
-        for (POSITION pos = ScenarioGetAvailableLocations()->GetHeadPosition(); pos != nullptr;) {
-            ScenarioLocation* loc = ScenarioGetAvailableLocations()->GetNext(pos);
+        for (auto pos = ScenarioGetAvailableLocations()->begin(); pos != ScenarioGetAvailableLocations()->end();) {
+            ScenarioLocation* loc = *pos++;
             CPoint loc_pt = loc->GetRect().TopLeft();
             if (this->umoirMapMode == 0) {
                 if (this->currentLocationPoint != CPoint(loc_pt.x, loc_pt.y)) {
@@ -183,10 +183,10 @@ void VisGlobalMap::Draw() {
     if (travel_arrived != 0) {
         this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         GetMainWindow()->PostMessage(MAIN_MSG_ENTER_SCENARIO_LOCATION, 0, 0);
-        CList<ScenarioLocation*>* locs = ScenarioGetAvailableLocations();
+        std::list<ScenarioLocation*>* locs = ScenarioGetAvailableLocations();
         if (this->umoirMapMode == 0) {
-            for (POSITION pos = locs->GetHeadPosition(); pos != nullptr;) {
-                ScenarioLocation* loc = locs->GetNext(pos);
+            for (auto pos = locs->begin(); pos != locs->end();) {
+                ScenarioLocation* loc = *pos++;
                 CPoint loc_pt = loc->GetRect().TopLeft();
                 if (this->targetLocationPoint == CPoint(loc_pt.x, loc_pt.y)) {
                     ScenarioEnterLocation(loc);
@@ -194,7 +194,7 @@ void VisGlobalMap::Draw() {
                 }
             }
         } else {
-            ScenarioEnterLocation(locs->GetHead());
+            ScenarioEnterLocation(locs->front());
         }
     }
     this->UpdateHoveredLocation(CPoint(g_mousept.GetX(), g_mousept.GetY()));
@@ -753,8 +753,8 @@ void VisGlobalMap::OnMapClick() {
     mouse -= CSize(screen_pt.x, screen_pt.y);
     int32_t best_dist = 0x7FFFFFFF;
     ScenarioLocation* best_loc = nullptr;
-    for (POSITION pos = ScenarioGetAvailableLocations()->GetHeadPosition(); pos != nullptr;) {
-        ScenarioLocation* loc = ScenarioGetAvailableLocations()->GetNext(pos);
+    for (auto pos = ScenarioGetAvailableLocations()->begin(); pos != ScenarioGetAvailableLocations()->end();) {
+        ScenarioLocation* loc = *pos++;
         CPoint loc_pt = loc->GetRect().TopLeft();
         int32_t dist = (loc_pt.x - mouse.x) * (loc_pt.x - mouse.x)
             + (loc_pt.y - mouse.y) * (loc_pt.y - mouse.y);

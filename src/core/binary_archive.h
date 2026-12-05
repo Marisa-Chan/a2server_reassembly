@@ -558,49 +558,4 @@ inline void SerializePodArray(BinaryArchive& ar, CArray<T, ArgT>& arr) {
         }
     }
 }
-
-template <typename T, typename ArgT>
-inline void SerializePodList(BinaryArchive& ar, CList<T, ArgT>& list) {
-    if (ar.IsStoring()) {
-        ar.WriteCount(static_cast<uint32_t>(list.GetCount()));
-        POSITION it = list.GetHeadPosition();
-        while (it != nullptr) {
-            const T& item = list.GetNext(it);
-            ar.Write(&item, static_cast<uint32_t>(sizeof(T)));
-        }
-    } else {
-        list.RemoveAll();
-        const uint32_t count = ar.ReadCount();
-        for (uint32_t i = 0; i < count; ++i) {
-            T item{};
-            ar.ReadExact(&item, static_cast<uint32_t>(sizeof(T)));
-            list.AddTail(item);
-        }
-    }
-}
-
-template <typename K, typename ArgK, typename V, typename ArgV>
-inline void SerializePodMap(BinaryArchive& ar, CMap<K, ArgK, V, ArgV>& map) {
-    if (ar.IsStoring()) {
-        ar.WriteCount(static_cast<uint32_t>(map.GetCount()));
-        POSITION it = map.GetStartPosition();
-        while (it != nullptr) {
-            K key{};
-            V val{};
-            map.GetNextAssoc(it, key, val);
-            ar.Write(&key, static_cast<uint32_t>(sizeof(K)));
-            ar.Write(&val, static_cast<uint32_t>(sizeof(V)));
-        }
-    } else {
-        map.RemoveAll();
-        const uint32_t count = ar.ReadCount();
-        for (uint32_t i = 0; i < count; ++i) {
-            K key{};
-            V val{};
-            ar.ReadExact(&key, static_cast<uint32_t>(sizeof(K)));
-            ar.ReadExact(&val, static_cast<uint32_t>(sizeof(V)));
-            map.SetAt(key, val);
-        }
-    }
-}
 #endif

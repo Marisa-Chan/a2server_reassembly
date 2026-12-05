@@ -1089,10 +1089,10 @@ void VisServerScreen::Draw() {
     if (g_Server->object_lists->sack_list != nullptr) {
         str.Format(txt_patch.GetLine(0x42),
                    g_PlayersList->CountHumanPlayers(),
-                   g_ServerUnits->unit_list.GetCount(),
-                   g_Server->object_lists->building_list->GetCount(),
-                   g_Server->object_lists->units_list->unit_list.GetCount(),
-                   g_Server->object_lists->sack_list->list.GetCount(),
+                   static_cast<int32_t>(g_ServerUnits->unit_list.size()),
+                   static_cast<int32_t>(g_Server->object_lists->building_list->size()),
+                   static_cast<int32_t>(g_Server->object_lists->units_list->unit_list.size()),
+                   static_cast<int32_t>(g_Server->object_lists->sack_list->list.size()),
                    g_Server->last_window_ms / 10,
                    avg_units_per_10_ticks,
                    (const char*)main_wnd->current_map_name);

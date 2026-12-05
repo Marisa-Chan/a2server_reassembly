@@ -7,6 +7,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "core/map_util.h"
 
 #pragma warning(push)
@@ -389,9 +390,9 @@ public: // VTable at 0060ecc0.
 public:
     CLlDriver* lldriver; //low-level net driver
     CHlDriver* linked_hl;
-    CList<NetClientPeer*> disconnect_list;
-    CList<NetClientPeer*> new_connects;
-    CList<NetPacketBuffer*> free_net3;
+    std::list<NetClientPeer*> disconnect_list;
+    std::list<NetClientPeer*> new_connects;
+    std::list<NetPacketBuffer*> free_net3;
     CRITICAL_SECTION critical_section;
     CRITICAL_SECTION critical_section2;
     PackerDat packer_dat1; //huffman tables for Pack/Unpack channel 1
@@ -404,7 +405,7 @@ public:
     uint32_t compression_mode; // 0 - disable, 1 - make statistic, 2 - compression
     uint32_t make_statistics; // calculate statistic
     NetClientPeer* local_client;
-    CList<NetClientPeer*> active_connects;
+    std::list<NetClientPeer*> active_connects;
     std::unordered_map<int32_t, ConnStatInfo*> client_stat;
     uint32_t stat_pkt_num[256];
     uint32_t stat_pkt_size[256];
@@ -485,7 +486,7 @@ public:
     void SendSpellCastAtUnit(Unit* caster, Spell* spell, Unit* target, int16_t delay); // 51bab0 (client: 50ce4e) - Send targeted-unit spell packet
     void SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* target, int16_t delay);
     void SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, int16_t delay); // 51bb94 (client: 50cf32) - Send point/area spell packet
-    void SendSpellCastMulti(Unit* caster, Spell* spell, CList<Unit*>* units, int32_t flag); // 51bc6b (client: 50d009) - Send multi-target spell packet
+    void SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>* units, int32_t flag); // 51bc6b (client: 50d009) - Send multi-target spell packet
     void BroadcastMovePacket(PacketMoveBroadcast* pkt, TokenPos* pos); // 51b370 (client: 50c867) - Broadcast move packet to all players in visibility
     void BroadcastAoeZone(PacketAoeZone* pkt, AreaEffect* area_effect); // 51b638 (client: 50cab9) - Broadcast AoE-zone packet to all players in visibility.
     void SendUnitAction(Packet* pkt, Unit* unit); // 51b0f0 (client: 50c65a) - send unit action packet to relevant players
@@ -577,7 +578,7 @@ struct NetClientPeer {
     uint32_t uid;
     NetPacketBuffer out_buffers[2]; // buffers with send data
     int32_t out_buff_id; // currenct send buffer
-    CList<NetPacketBuffer*> received_buffers; //buffers with received data
+    std::list<NetPacketBuffer*> received_buffers; //buffers with received data
     CRITICAL_SECTION critical_section;
     uint32_t compression_type; // 0 - disabled, 1,2 - compression types
     uint32_t is_local_player;
@@ -631,8 +632,8 @@ struct A2NetSock {
     SOCKET socket;
     uint32_t player_dpid;
     NetClientPeer* manager;
-    CList<NetPacketBuffer*> out_packet_queue;
-    CList<NetPacketBuffer*> in_packet_queue;
+    std::list<NetPacketBuffer*> out_packet_queue;
+    std::list<NetPacketBuffer*> in_packet_queue;
     uint32_t next_out_pktid;
     uint32_t next_in_pktid;
     NetSockLatency latency_check;

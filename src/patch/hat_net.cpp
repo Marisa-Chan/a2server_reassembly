@@ -91,8 +91,8 @@ bool NetCmdUpdateInfo() {
 
         // non-AI player roster
         std::vector<Player*> tmp_players;
-        for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-            Player* player = g_PlayersList->list.GetNext(pos);
+        for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+            Player* player = *pos++;
             if (player != nullptr && player->is_ai == 0) {
                 tmp_players.push_back(player);
             }
@@ -322,8 +322,8 @@ bool NetHatProcess() {
                 struct tm parsedTime;
                 localtime_s(&parsedTime, &unmutedate);
                 Player* player = nullptr;
-                for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-                    Player* p = g_PlayersList->list.GetNext(pos);
+                for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+                    Player* p = *pos++;
                     if (p != nullptr && p->is_ai == 0 && p->login.Compare(login.c_str()) == 0) {
                         player = p;
                         break;

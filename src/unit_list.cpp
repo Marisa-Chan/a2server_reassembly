@@ -35,12 +35,12 @@ UnitList::~UnitList() = default;
 void UnitList::Serialize(BinaryArchive& ar) {
     //558ef8 - both binaries write the count as a raw 4-byte int (not WriteCount)
     if (ar.IsStoring()) {
-        uint32_t count = this->unit_list.GetCount();
+        uint32_t count = static_cast<int32_t>(this->unit_list.size());
         ar << count;
 
-        POSITION pos = this->unit_list.GetHeadPosition();
-        while (pos != NULL) {
-            Unit *unit = this->unit_list.GetNext(pos);
+        auto pos = this->unit_list.begin();
+        while (pos != this->unit_list.end()) {
+            Unit *unit = *pos++;
             ar.WriteObject(unit);
         }
     } else {
@@ -49,42 +49,42 @@ void UnitList::Serialize(BinaryArchive& ar) {
         Unit* unit;
         while (count--) {
             ar >> unit;
-            this->unit_list.AddTail(unit);
+            this->unit_list.push_back(unit);
         }
     }
 }
 
 // 5591da (client: 53623e)
 void UnitList::FixupPointers() {
-    POSITION pos = this->unit_list.GetHeadPosition();
-    while (pos != NULL) {
-        Unit* unit = this->unit_list.GetNext(pos);
+    auto pos = this->unit_list.begin();
+    while (pos != this->unit_list.end()) {
+        Unit* unit = *pos++;
         unit->FixupPointers();
     }
 }
 
 // 555c1b (client: 534f4c)
 void UnitList::AddTail(Unit* unit) {
-    this->unit_list.AddTail(unit);
+    this->unit_list.push_back(unit);
 }
 
 // 555d67 (client: 534f68)
 void UnitList::AddTailAllocId(Unit* unit) {
-    this->unit_list.AddTail(unit);
+    this->unit_list.push_back(unit);
     unit->building_id = g_buildingIdSet.AllocBit();
 }
 
 // 555f1c (client: 534fa3)
 void UnitList::AddTailTokenId(Unit* unit) {
-    this->unit_list.AddTail(unit);
+    this->unit_list.push_back(unit);
     unit->building_id = 0x6000 + unit->TokenID;
 }
 
 // 575aa0 (client: 546940) - Remove unit from list and in any do delete for this unit
 void UnitList::Remove(Unit* unit) {
-    POSITION pos = this->unit_list.Find(unit);
-    if (pos) {
-        this->unit_list.RemoveAt(pos);
+    auto pos = ListFind(this->unit_list, unit);
+    if (pos != this->unit_list.end()) {
+        this->unit_list.erase(pos);
     }
 
     delete unit;
@@ -92,9 +92,9 @@ void UnitList::Remove(Unit* unit) {
 
 // 5560d2 (client: 534fdf) - Look up unit in list by ID
 Unit* UnitList::FindById(uint16_t id) {
-    POSITION it = this->unit_list.GetHeadPosition();
-    while (it) {
-        Unit* unit = this->unit_list.GetNext(it);
+    auto it = this->unit_list.begin();
+    while (it != this->unit_list.end()) {
+        Unit* unit = *it++;
         if (unit->building_id == (int16_t)id) {
             return unit;
         }
@@ -104,10 +104,10 @@ Unit* UnitList::FindById(uint16_t id) {
 
 // 556345 (client: 53517b) - Tick alive units and reap dead ones
 void UnitList::ProcessTick() {
-    POSITION pos = this->unit_list.GetHeadPosition();
-    while (pos != NULL) {
-        POSITION cur_pos = pos;
-        Unit* unit = this->unit_list.GetNext(pos);
+    auto pos = this->unit_list.begin();
+    while (pos != this->unit_list.end()) {
+        auto cur_pos = pos;
+        Unit* unit = *pos++;
 
         // Validate last_hit_by: clear if killer has no owner
         if (unit->last_hit_by != NULL && unit->last_hit_by->pOwner == NULL) {
@@ -143,7 +143,7 @@ void UnitList::ProcessTick() {
         if (unit->exec_state == Unit::EXEC_DEAD) {
             // Capture group quest ID before removal
             int32_t group_id = 0;
-            if (unit->group != NULL && unit->group->unit_list.GetCount() == 1 && (unit->group->has_quest_intercept != 0 || unit->group->has_quest_kill != 0)) {
+            if (unit->group != NULL && static_cast<int32_t>(unit->group->unit_list.size()) == 1 && (unit->group->has_quest_intercept != 0 || unit->group->has_quest_kill != 0)) {
                 group_id = unit->group->group_id;
             }
 
@@ -153,19 +153,19 @@ void UnitList::ProcessTick() {
             }
 
             // Remove from this list and add to dead units pool
-            this->unit_list.RemoveAt(cur_pos);
+            this->unit_list.erase(cur_pos);
             g_Server->object_lists->units_list->AddTail(unit);
 
             // Clean up effects
-            POSITION epos = unit->_effects.GetHeadPosition();
-            while (epos != NULL) {
-                POSITION ecur_pos = epos;
-                Effect* effect = unit->_effects.GetNext(epos);
+            auto epos = unit->_effects.begin();
+            while (epos != unit->_effects.end()) {
+                auto ecur_pos = epos;
+                Effect* effect = *epos++;
                 effect->spell_value = 1;
                 effect->caster = NULL;
                 effect->TickOnUnit(unit);
                 if (effect->usage_type & Effect::USAGE_EXPIRED) {
-                    unit->_effects.RemoveAt(ecur_pos);
+                    unit->_effects.erase(ecur_pos);
                     delete effect;
                 }
             }
@@ -329,7 +329,7 @@ void UnitList::ProcessTick() {
             }
 
             // Quest event: player has no more units alive
-            if (unit->pOwner != NULL && unit->pOwner->quest_ai != 0 && unit->pOwner->unit_list->unit_list.GetCount() == 0) {
+            if (unit->pOwner != NULL && unit->pOwner->quest_ai != 0 && static_cast<int32_t>(unit->pOwner->unit_list->unit_list.size()) == 0) {
                 g_QuestMap.QueueEvent(Quest::EVENT_INN_DEFENDERS_WIPED, unit->pOwner->player_id, killer_pid);
 
             // Clear pathfinding tracking
@@ -344,9 +344,9 @@ void UnitList::ProcessTick() {
 
 // 5561a1 (client: 535043)
 void UnitList::SendVisibilityUpdates() {
-    POSITION it = this->unit_list.GetHeadPosition();
-    while (it != NULL) {
-        Unit* unit = this->unit_list.GetNext(it);
+    auto it = this->unit_list.begin();
+    while (it != this->unit_list.end()) {
+        Unit* unit = *it++;
 
         // Update the unit for a player if visibility tracking diverges
         if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Server->multiplayer != 0) {
@@ -366,9 +366,9 @@ void UnitList::SendVisibilityUpdates() {
 // Clear this player's vision-sharing bit on every unit in the list.
 // 5579d8 (client: 535b23) - Clear unit vision mask bits for player across this list
 void UnitList::ClearSentToMask(Player* player) {
-    POSITION it = this->unit_list.GetHeadPosition();
-    while (it) {
-        Unit* unit = this->unit_list.GetNext(it);
+    auto it = this->unit_list.begin();
+    while (it != this->unit_list.end()) {
+        Unit* unit = *it++;
         unit->sent_to_mask &= ~player->vision_sharing_id;
     }
 }
@@ -376,39 +376,38 @@ void UnitList::ClearSentToMask(Player* player) {
 // 5574b5 (client: 5358d9)
 void UnitList::RegenTick() {
     // Tick all units in this list (call RegenTick on each)
-    POSITION pos = this->unit_list.GetHeadPosition();
-    while (pos != NULL) {
-        Unit* unit = this->unit_list.GetNext(pos);
+    auto pos = this->unit_list.begin();
+    while (pos != this->unit_list.end()) {
+        Unit* unit = *pos++;
         unit->RegenTick();
     }
 
     // Process corpse decay on dead units
-    CList<Unit*>& dead_list = g_Server->object_lists->units_list->unit_list;
-    pos = dead_list.GetHeadPosition();
-    while (pos != NULL) {
-        Unit* unit = dead_list.GetNext(pos);
+    std::list<Unit*>& dead_list = g_Server->object_lists->units_list->unit_list;
+    for (auto dead_it = dead_list.begin(); dead_it != dead_list.end();) {
+        Unit* unit = *dead_it++;
         unit->DecayTick();
     }
 
     // Count summons per summon_id in the summon pool
-    CList<Unit*>& summon_pool = g_UnitPool->unit_list;
-    pos = summon_pool.GetHeadPosition();
+    std::list<Unit*>& summon_pool = g_UnitPool->unit_list;
+    auto summon_it = summon_pool.begin();
 
-    if (pos == NULL) {
+    if (summon_it == summon_pool.end()) {
         return;
     }
 
-    Unit* unit = summon_pool.GetNext(pos);
+    Unit* unit = *summon_it++;
 
     std::unordered_map<uint32_t, int32_t> map;
     while (unit != NULL) {
         if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->exec_state != Unit::EXEC_DEAD) {
             map[unit->summon_id]++;
         }
-        if (pos == NULL) {
+        if (summon_it == summon_pool.end()) {
             unit = NULL;
         } else {
-            unit = summon_pool.GetNext(pos);
+            unit = *summon_it++;
         }
     }
 
@@ -420,10 +419,10 @@ void UnitList::RegenTick() {
     }
 
     // Kill one unit per marked summon group
-    pos = summon_pool.GetHeadPosition();
+    summon_it = summon_pool.begin();
     unit = NULL;
-    if (pos != NULL) {
-        unit = summon_pool.GetNext(pos);
+    if (summon_it != summon_pool.end()) {
+        unit = *summon_it++;
     }
     while (unit != NULL) {
         if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->exec_state != Unit::EXEC_DEAD) {
@@ -432,10 +431,10 @@ void UnitList::RegenTick() {
                 unit->Die();
             }
         }
-        if (pos == NULL) {
+        if (summon_it == summon_pool.end()) {
             unit = NULL;
         } else {
-            unit = summon_pool.GetNext(pos);
+            unit = *summon_it++;
         }
     }
 }
@@ -443,8 +442,8 @@ void UnitList::RegenTick() {
 // 557ab0 (client: 535b90) - Check if player has a rewarded unit
 int UnitList::CountKillableMonsters() {
     int32_t count = 0;
-    for (POSITION it = this->unit_list.GetHeadPosition(); it != NULL; ) {
-        Unit* unit = this->unit_list.GetNext(it);
+    for (auto it = this->unit_list.begin(); it != this->unit_list.end(); ) {
+        Unit* unit = *it++;
         if (unit->summon_id == 0 && unit->hp > -10 && unit_type::monster_first <= unit->typeId && unit->typeId <= unit_type::skeleton_mage_b) {
             // Ghost.1, F_Zombie.1 and F_Skeleton.1 are excluded. They can be "summoned" via "raise dead".
             if ((unit->typeId != unit_type::ghost || unit->face != 1) && unit->typeId != unit_type::zombie && unit->typeId != unit_type::skeleton) {

@@ -21,9 +21,9 @@ QuestMap::~QuestMap() {
 
     this->DeleteGlues();
 
-    POSITION sub_pos = this->substructs.GetHeadPosition();
-    while (sub_pos != nullptr) {
-        DeferredQuestEvent* sub = this->substructs.GetNext(sub_pos);
+    auto sub_pos = this->substructs.begin();
+    while (sub_pos != this->substructs.end()) {
+        DeferredQuestEvent* sub = *sub_pos++;
         delete sub;
     }
 
@@ -34,10 +34,10 @@ QuestMap::~QuestMap() {
 
 // 55de84 (client: 537e01)
 void QuestMap::ProcessQueuedEvents() {
-    while (this->substructs.GetCount() != 0) {
-        DeferredQuestEvent* sub = this->substructs.RemoveHead();
-        if (this->substructs.GetCount() == 0) {
-            this->substructs.RemoveAll();
+    while (static_cast<int32_t>(this->substructs.size()) != 0) {
+        DeferredQuestEvent* sub = ListPopFront(this->substructs);
+        if (static_cast<int32_t>(this->substructs.size()) == 0) {
+            this->substructs.clear();
         }
         this->OnEvent(sub->event_type, sub->param_a, sub->param_b);
         delete sub;
@@ -73,7 +73,7 @@ void QuestMap::QueueEvent(int32_t event_type, int32_t a, int32_t b) {
     sub->event_type = event_type;
     sub->param_a = a;
     sub->param_b = b;
-    this->substructs.AddTail(sub);
+    this->substructs.push_back(sub);
 }
 
 // 55e24a (client: 537f4f)

@@ -55,7 +55,7 @@ bool GigaAllowedToPickup(const Item* item, ServerIDType server_id)
 
     if (server_id >= QUEST_T1) {
         // At quest maps we allow picking up quest items.
-        return item->worth == 2 && !item->_effects.IsEmpty();
+        return item->worth == 2 && !item->_effects.empty();
     }
 
     return false;
@@ -136,8 +136,8 @@ bool CanUnitPickUpSack(Unit* unit, const Sack* sack)
         }
 
         bool allowed = false;
-        for (POSITION it = sack->inventory->items.GetHeadPosition(); it != nullptr;) {
-            const Item* item = sack->inventory->items.GetNext(it);
+        for (auto it = sack->inventory->items.begin(); it != sack->inventory->items.end();) {
+            const Item* item = *it++;
             if (GigaAllowedToPickup(item, Config::ServerID)) {
                 allowed = true;
                 break;
@@ -163,14 +163,14 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
         Printf("[giga] character %s picks up bag at %d. It had %d items and %d money",
                static_cast<const char*>(unit->name),
                static_cast<int>(yx),
-               static_cast<int>(sack->inventory->items.GetCount()),
+               static_cast<int>(static_cast<int32_t>(sack->inventory->items.size())),
                static_cast<int>(sack->money));
 
         int32_t position = 0;
-        POSITION it = sack->inventory->items.GetHeadPosition();
-        while (it != nullptr) {
-            POSITION next_it = it;
-            Item* item = sack->inventory->items.GetNext(next_it);
+        auto it = sack->inventory->items.begin();
+        while (it != sack->inventory->items.end()) {
+            auto next_it = it;
+            Item* item = *next_it++;
 
             if (!GigaAllowedToPickup(item, Config::ServerID)) {
                 Printf("[giga] deleting item in sack at position %d: id=%d, amount=%d, price=%d, effects total=%d",
@@ -178,7 +178,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
                        static_cast<int>(item->item_id),
                        static_cast<int>(item->count),
                        static_cast<int>(item->worth),
-                       static_cast<int>(item->_effects.GetCount()));
+                       static_cast<int>(static_cast<int32_t>(item->_effects.size())));
                 Item* removed = sack->inventory->TakeItemAt(position, item->count);
                 delete removed;
                 it = next_it;
@@ -188,7 +188,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
                        static_cast<int>(item->item_id),
                        static_cast<int>(item->count),
                        static_cast<int>(item->worth),
-                       static_cast<int>(item->_effects.GetCount()));
+                       static_cast<int>(static_cast<int32_t>(item->_effects.size())));
                 it = next_it;
                 ++position;
             }

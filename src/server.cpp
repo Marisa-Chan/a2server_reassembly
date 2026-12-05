@@ -285,9 +285,9 @@ void Server::ProcessPlayers() {
 
     // First pass: handle each human player's main unit (shop/inn departure, decay respawn).
     {
-        POSITION player_it = g_PlayersList->list.GetHeadPosition();
-        while (player_it != nullptr) {
-            Player* player = g_PlayersList->list.GetNext(player_it);
+        auto player_it = g_PlayersList->list.begin();
+        while (player_it != g_PlayersList->list.end()) {
+            Player* player = *player_it++;
             if (!player->is_ai && player->main_unit != nullptr) {
                 #ifndef A2CLIENT
                 Shop* shop = this->FindShopFor(player->main_unit);
@@ -318,10 +318,10 @@ void Server::ProcessPlayers() {
                     if (main_unit->inventory == nullptr) {
                         main_unit->inventory = new Inventory();
                     }
-                    CList<Unit*>& unit_list = this->object_lists->units_list->unit_list;
-                    POSITION unit_it = unit_list.Find(main_unit);
-                    if (unit_it != nullptr) {
-                        unit_list.RemoveAt(unit_it);
+                    std::list<Unit*>& unit_list = this->object_lists->units_list->unit_list;
+                    auto unit_it = ListFind(unit_list, main_unit);
+                    if (unit_it != unit_list.end()) {
+                        unit_list.erase(unit_it);
                     }
                     main_unit->sent_to_mask = 0;
                     this->CreatePlayerCharacter(player, 0, 0, 0, 0, 0, 0);
@@ -355,28 +355,28 @@ void Server::ProcessPlayers() {
         MapStuff_Instance = nullptr;
     }
 
-    g_ServerUnits->unit_list.RemoveAll();
-    g_UnitPool->unit_list.RemoveAll();
+    g_ServerUnits->unit_list.clear();
+    g_UnitPool->unit_list.clear();
 
     // Second pass: strip all effects from every human player's units.
     {
-        POSITION player_it = g_PlayersList->list.GetHeadPosition();
-        while (player_it != nullptr) {
-            Player* player = g_PlayersList->list.GetNext(player_it);
+        auto player_it = g_PlayersList->list.begin();
+        while (player_it != g_PlayersList->list.end()) {
+            Player* player = *player_it++;
             if (!player->is_ai) {
-                CList<Unit*>& unit_list = player->unit_list->unit_list;
-                POSITION unit_it = unit_list.GetHeadPosition();
-                while (unit_it != nullptr) {
-                    Unit* unit = unit_list.GetNext(unit_it);
-                    POSITION effect_it = unit->_effects.GetHeadPosition();
-                    while (effect_it != nullptr) {
+                std::list<Unit*>& unit_list = player->unit_list->unit_list;
+                auto unit_it = unit_list.begin();
+                while (unit_it != unit_list.end()) {
+                    Unit* unit = *unit_it++;
+                    auto effect_it = unit->_effects.begin();
+                    while (effect_it != unit->_effects.end()) {
                         auto current = effect_it;
-                        Effect* effect = unit->_effects.GetNext(effect_it);
+                        Effect* effect = *effect_it++;
 
                         effect->spell_value = 1;
                         effect->caster = nullptr;
                         effect->TickOnUnit(unit);
-                        unit->_effects.RemoveAt(current);
+                        unit->_effects.erase(current);
                         delete effect;
                     }
                 }
@@ -386,17 +386,17 @@ void Server::ProcessPlayers() {
 
     // Third pass: reset surviving players' units, drop AI / "Self" players.
     {
-        POSITION player_it = g_PlayersList->list.GetHeadPosition();
-        while (player_it != nullptr) {
+        auto player_it = g_PlayersList->list.begin();
+        while (player_it != g_PlayersList->list.end()) {
             auto current_it = player_it;
-            Player* player = g_PlayersList->list.GetNext(player_it);
+            Player* player = *player_it++;
 
             if (!player->is_ai && player->name != "Self") {
                 player->is_in_world = 0;
-                CList<Unit*>& unit_list = player->unit_list->unit_list;
-                POSITION unit_it = unit_list.GetHeadPosition();
-                while (unit_it != nullptr) {
-                    Unit* unit = unit_list.GetNext(unit_it);
+                std::list<Unit*>& unit_list = player->unit_list->unit_list;
+                auto unit_it = unit_list.begin();
+                while (unit_it != unit_list.end()) {
+                    Unit* unit = *unit_it++;
                     if (unit->typeId < unit_type::hero_fighter_male || unit->typeId > unit_type::humanoid_last) {
                         player->RemoveUnit(unit);
                     } else {
@@ -412,7 +412,7 @@ void Server::ProcessPlayers() {
                     }
                 }
             } else {
-                g_PlayersList->list.RemoveAt(current_it);
+                g_PlayersList->list.erase(current_it);
                 delete player;
             }
         }
@@ -535,9 +535,9 @@ int MapLoader::LoadMap(CString map_name) {
 
     this->CreateBuildings(alm);
 
-    POSITION pos = g_PlayersList->list.GetHeadPosition();
-    while (pos) {
-        Player* player = g_PlayersList->list.GetNext(pos);
+    auto pos = g_PlayersList->list.begin();
+    while (pos != g_PlayersList->list.end()) {
+        Player* player = *pos++;
 
         if (alm->map_players.GetSize() > player->player_id - 1) {
             for (int32_t i = 0; i < 16; i++) {
@@ -553,15 +553,15 @@ int MapLoader::LoadMap(CString map_name) {
 
     Player* self = g_PlayersList->FindByName("Self");
     if (self != nullptr && g_Server->multiplayer != 0) {
-        POSITION pos2 = g_PlayersList->list.GetHeadPosition();
-        while (pos2) {
-            Player* player2 = g_PlayersList->list.GetNext(pos2);
+        auto pos2 = g_PlayersList->list.begin();
+        while (pos2 != g_PlayersList->list.end()) {
+            Player* player2 = *pos2++;
 
             if ((g_World->diplomacy.diplomacy[player2->player_id][self->player_id] & (DIPLO_WAR | DIPLO_ALLIANCE | DIPLO_MUTE)) == 0 && player2->is_ai) {
                 if (player2->unit_list != nullptr) {
-                    POSITION upos = player2->unit_list->unit_list.GetHeadPosition();
-                    while (upos) {
-                        Unit* unit = player2->unit_list->unit_list.GetNext(upos);
+                    auto upos = player2->unit_list->unit_list.begin();
+                    while (upos != player2->unit_list->unit_list.end()) {
+                        Unit* unit = *upos++;
                         unit->summoned = 1;
                     }
                 }
@@ -667,15 +667,15 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
                     continue;
                 }
                 if (pd->flags != 0) {
-                    POSITION pos2 = alm->logic_instances.GetHeadPosition();
+                    auto pos2 = alm->logic_instances.begin();
                     int32_t script_count = 0;
-                    for (uint32_t k = 0; k < pd->instance_id && pos2 != nullptr; k++) {
-                        MapLogicData* logic_data = alm->logic_instances.GetNext(pos2);
+                    for (uint32_t k = 0; k < pd->instance_id && pos2 != alm->logic_instances.end(); k++) {
+                        MapLogicData* logic_data = *pos2++;
                         if (logic_data->type_id < script_action_op::drop_location) {
                             script_count++;
                         }
                     }
-                    if (pos2 != nullptr && alm->logic_instances.GetAt(pos2)->type_id < script_action_op::drop_location) {
+                    if (pos2 != alm->logic_instances.end() && (*pos2)->type_id < script_action_op::drop_location) {
                         pointer->script_instance_id = script_count;
                     } else {
                         pointer->script_instance_id = -1;
@@ -733,7 +733,7 @@ void MapLoader::SpawnRandomSacks(int count) {
         uint8_t x = (uint8_t)(Random0N(x_range) + 10);
         uint8_t y = (uint8_t)(Random0N(y_range) + 10);
         int gold = 0;
-        if (inventory->items.GetSize() == 0) {
+        if (static_cast<int32_t>(inventory->items.size()) == 0) {
             gold = Random0N(400) + 100;
         }
         TokenPos pos(x, y, MapStuff_Instance);
@@ -744,7 +744,7 @@ void MapLoader::SpawnRandomSacks(int count) {
 
 // 59bedb (client: 56ad8b)
 void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
-    if (group->unit_list.GetCount() == 0) {
+    if (static_cast<int32_t>(group->unit_list.size()) == 0) {
         return;
     }
 
@@ -756,9 +756,9 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
     int32_t sum_y = 0;
     int32_t count = 0;
 
-    POSITION pos = group->unit_list.GetHeadPosition();
-    while (pos != nullptr) {
-        Unit* unit = group->unit_list.GetNext(pos);
+    auto pos = group->unit_list.begin();
+    while (pos != group->unit_list.end()) {
+        Unit* unit = *pos++;
         uint8_t x = unit->position->GetX();
         uint8_t y = unit->position->GetY();
         min_x = (std::min)(min_x, (int32_t)x);
@@ -796,14 +796,14 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
 
         if ((group_data->flags & MapGroupData::HAS_SCRIPT_INSTANCE) != 0) {
             int32_t script_count = 0;
-            POSITION logic_pos = alm->logic_instances.GetHeadPosition();
-            for (uint32_t j = 0; j < group_data->instance_id && logic_pos != nullptr; j++) {
-                MapLogicData* logic_data = alm->logic_instances.GetNext(logic_pos);
+            auto logic_pos = alm->logic_instances.begin();
+            for (uint32_t j = 0; j < group_data->instance_id && logic_pos != alm->logic_instances.end(); j++) {
+                MapLogicData* logic_data = *logic_pos++;
                 if (logic_data->type_id < 0x10002) {
                     script_count++;
                 }
             }
-            if (logic_pos != nullptr && alm->logic_instances.GetAt(logic_pos)->type_id < 0x10002) {
+            if (logic_pos != alm->logic_instances.end() && (*logic_pos)->type_id < 0x10002) {
                 outpost->script_id = script_count;
             } else {
                 outpost->script_id = -1;
@@ -832,13 +832,13 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
 
 // 59c37a (client: 56b22a)
 void MapLoader::SpawnAiGroupOutposts(MapAlm* alm) {
-    POSITION player_iter = g_PlayersList->list.GetHeadPosition();
-    while (player_iter) {
-        Player* player = g_PlayersList->list.GetNext(player_iter);
+    auto player_iter = g_PlayersList->list.begin();
+    while (player_iter != g_PlayersList->list.end()) {
+        Player* player = *player_iter++;
         if (player->is_ai != 0) {
-            POSITION group_iter = player->group_list->groups.GetHeadPosition();
-            while (group_iter) {
-                Group* group = player->group_list->groups.GetNext(group_iter);
+            auto group_iter = player->group_list->groups.begin();
+            while (group_iter != player->group_list->groups.end()) {
+                Group* group = *group_iter++;
                 this->SpawnGroupOutpost(group, alm);
             }
         }
@@ -854,8 +854,8 @@ void MapLoader::CreatePlayers(MapAlm* alm) {
         }
 
         Player* player;
-        if (g_Server->multiplayer == 0 && i == 1 && g_PlayersList->list.GetCount() == 1) {
-            player = g_PlayersList->list.GetHead();
+        if (g_Server->multiplayer == 0 && i == 1 && static_cast<int32_t>(g_PlayersList->list.size()) == 1) {
+            player = g_PlayersList->list.front();
         } else {
             player = new Player();
             player->name = player_data->name;
@@ -983,9 +983,9 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         player->unit_list->AddTail(unit);
 
         bool found_group = false;
-        POSITION group_iter = player->group_list->groups.GetHeadPosition();
-        while (group_iter) {
-            Group* grp = player->group_list->groups.GetNext(group_iter);
+        auto group_iter = player->group_list->groups.begin();
+        while (group_iter != player->group_list->groups.end()) {
+            Group* grp = *group_iter++;
             if (grp->group_id == unit_data->group_id) {
                 grp->AddUnit(unit);
                 found_group = true;
@@ -994,7 +994,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         }
         if (!found_group) {
             Group* new_grp = new Group();
-            player->group_list->groups.AddTail(new_grp);
+            player->group_list->groups.push_back(new_grp);
             new_grp->AddUnit(unit);
             new_grp->group_id = unit_data->group_id;
         }
@@ -1007,15 +1007,15 @@ Unit* MapLoader::GetScenarioScriptPCUnit(CString name) {
         name = "PC_" + name;
 
         Player* first_player = g_PlayersList->GetHead();
-        for (POSITION pos = first_player->unit_list->unit_list.GetHeadPosition(); pos != nullptr;) {
-            Unit* unit = first_player->unit_list->unit_list.GetNext(pos);
+        for (auto pos = first_player->unit_list->unit_list.begin(); pos != first_player->unit_list->unit_list.end();) {
+            Unit* unit = *pos++;
             if (unit->monster_info->name.Find(name) == 0) {
                 return unit;
             }
         }
 
-        for (POSITION pos = g_ServerUnits->unit_list.GetHeadPosition(); pos != nullptr;) {
-            Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
+        for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
+            Unit* unit = *pos++;
             if (unit->monster_info->name.Find(name) == 0) {
                 return unit;
             }
@@ -1031,8 +1031,8 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
         if (first_player->main_unit == nullptr) { // 59d69b: nothing is searched without a main unit
             return nullptr;
         }
-        for (POSITION pos = first_player->unit_list->unit_list.GetHeadPosition(); pos != nullptr;) {
-            Unit* unit = first_player->unit_list->unit_list.GetNext(pos);
+        for (auto pos = first_player->unit_list->unit_list.begin(); pos != first_player->unit_list->unit_list.end();) {
+            Unit* unit = *pos++;
             if (unit->server_id - 21 == idx) {
                 return unit;
             }
@@ -1040,8 +1040,8 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
 
 #ifndef A2CLIENT
         // A2SERVER_PATCH deviation: examine every unit.
-        for (POSITION pos = g_ServerUnits->unit_list.GetHeadPosition(); pos != nullptr;) {
-            Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
+        for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
+            Unit* unit = *pos++;
             if (unit->server_id - 21 == idx) {
                 return unit;
             }
@@ -1049,13 +1049,13 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
 #else
         // Retail loop (59d730-59d777): units without a name are not compared, and a named unit
         // that does not match advances the cursor twice, so the unit after it is never examined.
-        for (POSITION pos = g_ServerUnits->unit_list.GetHeadPosition(); pos != nullptr;) {
-            Unit* unit = g_ServerUnits->unit_list.GetNext(pos);
+        for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
+            Unit* unit = *pos++;
             if (unit->name.GetLength() != 0) {
                 if (unit->server_id - 21 == idx) {
                     return unit;
                 }
-                g_ServerUnits->unit_list.GetNext(pos);
+                ++pos;
             }
         }
 #endif
@@ -1117,42 +1117,42 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
     std::unordered_map<int32_t, Building*> buildings_map;
 
     // Build buildings map
-    POSITION building_iter = this->srv_stru->building_list->GetHeadPosition();
-    while (building_iter != nullptr) {
-        Building* building = this->srv_stru->building_list->GetNext(building_iter);
+    auto building_iter = this->srv_stru->building_list->begin();
+    while (building_iter != this->srv_stru->building_list->end()) {
+        Building* building = *building_iter++;
         buildings_map[building->TokenID] = building;
     }
     
     // Build units maps from two lists
     if (g_ServerUnits) {
         const auto& unit_list = g_ServerUnits->unit_list;
-        POSITION unit_iter = unit_list.GetHeadPosition();
-        while (unit_iter != nullptr) {
-            Unit* unit = unit_list.GetNext(unit_iter);
+        auto unit_iter = unit_list.begin();
+        while (unit_iter != unit_list.end()) {
+            Unit* unit = *unit_iter++;
             units_map[unit->TokenID] = unit;
         }
     }
     if (this->srv_stru->units_list) {
         const auto& unit_list = this->srv_stru->units_list->unit_list;
-        POSITION unit_iter = unit_list.GetHeadPosition();
-        while (unit_iter != nullptr) {
-            Unit* unit = unit_list.GetNext(unit_iter);
+        auto unit_iter = unit_list.begin();
+        while (unit_iter != unit_list.end()) {
+            Unit* unit = *unit_iter++;
             units_map[unit->TokenID] = unit;
         }
     }
 
     // Build players and groups maps
-    POSITION player_iter = g_PlayersList->list.GetHeadPosition();
-    while (player_iter != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(player_iter);
+    auto player_iter = g_PlayersList->list.begin();
+    while (player_iter != g_PlayersList->list.end()) {
+        Player* player = *player_iter++;
         players_map[player->token_id] = player;
         
         // Iterate player's groups
         if (player->group_list != nullptr) {
             const auto& group_list = player->group_list->groups;
-            POSITION group_iter = group_list.GetHeadPosition();
-            while (group_iter != nullptr) {
-                Group* group = group_list.GetNext(group_iter);
+            auto group_iter = group_list.begin();
+            while (group_iter != group_list.end()) {
+                Group* group = *group_iter++;
                 groups_map[group->group_id] = group;
                 
                 if (flag != 0 && g_Server->multiplayer == 0) {
@@ -1168,9 +1168,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
         // Add player's units to units_map
         if (player->unit_list != nullptr) {
             const auto& unit_list = player->unit_list->unit_list;
-            POSITION unit_iter = unit_list.GetHeadPosition();
-            while (unit_iter != nullptr) {
-                Unit* unit = unit_list.GetNext(unit_iter);
+            auto unit_iter = unit_list.begin();
+            while (unit_iter != unit_list.end()) {
+                Unit* unit = *unit_iter++;
                 units_map[unit->TokenID] = unit;
             }
         }
@@ -1178,9 +1178,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
 
     // Count actions with TypeID < 0x10002
     int32_t instance_count = 0;
-    POSITION instance_iter = alm->logic_instances.GetHeadPosition();
-    while (instance_iter != nullptr) {
-        MapLogicData* inst = alm->logic_instances.GetNext(instance_iter);
+    auto instance_iter = alm->logic_instances.begin();
+    while (instance_iter != alm->logic_instances.end()) {
+        MapLogicData* inst = *instance_iter++;
         if (inst->type_id < 0x10002) {
             instance_count++;
         }
@@ -1189,10 +1189,10 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
     std::unordered_map<int32_t, int32_t> instance_idx_map;
     g_World->trigger_actions->SetSize(instance_count, -1);
 
-    instance_iter = alm->logic_instances.GetHeadPosition();
+    instance_iter = alm->logic_instances.begin();
     int action_idx = 0;
-    while (instance_iter != nullptr) {
-        MapLogicData* action_data = alm->logic_instances.GetNext(instance_iter);
+    while (instance_iter != alm->logic_instances.end()) {
+        MapLogicData* action_data = *instance_iter++;
 
         if (action_data->type_id < script_action_op::drop_location) {
             // The retail release build indexed the array for every instance
@@ -1324,11 +1324,11 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
     }
 
     std::unordered_map<int32_t, int32_t> check_idx_map;
-    POSITION check_iter = alm->logic_checks.GetHeadPosition();
+    auto check_iter = alm->logic_checks.begin();
     int32_t check_idx = 0;
 
-    while (check_iter != nullptr) {
-        auto* check_data = alm->logic_checks.GetNext(check_iter);
+    while (check_iter != alm->logic_checks.end()) {
+        auto* check_data = *check_iter++;
 
         check_idx_map[check_data->index] = check_idx;
 
@@ -1449,7 +1449,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
             }
 
             if (valid) {
-                g_World->trigger_checks->AddTail(check);
+                g_World->trigger_checks->push_back(check);
                 check_idx++;
             } else {
                 check_idx_map[check_data->index] = 0;
@@ -1485,9 +1485,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 check.arg2 = check2_id;
                 check.compare = trigger_data->check_operators[check_idx];
 
-                POSITION check_iter = g_World->trigger_checks->GetHeadPosition();
-                while (check_iter != nullptr) {
-                    TriggerCheck& trigger_check = g_World->trigger_checks->GetNext(check_iter);
+                auto check_iter = g_World->trigger_checks->begin();
+                while (check_iter != g_World->trigger_checks->end()) {
+                    TriggerCheck& trigger_check = *check_iter++;
                     if (trigger_check.id == check1_id) {
                         trigger_check.counter++;
                     }
@@ -1496,7 +1496,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                     }
                 }
 
-                trigger.checks->AddTail(check);
+                trigger.checks->push_back(check);
             }
         }
         for (int action_idx = 0; action_idx < 4; action_idx = action_idx + 1) {
@@ -1507,12 +1507,12 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                     LogMessage(msg);
                 }
                 auto instance_id = instance_idx_map[trigger_data->instance_ids[action_idx]];
-                trigger.actions->AddTail(instance_id);
+                trigger.actions->push_back(instance_id);
             }
         }
         trigger.trigger_id = trig_idx;
 
-        g_World->triggers->AddTail(trigger);
+        g_World->triggers->push_back(trigger);
     }
 }
 
@@ -1523,24 +1523,24 @@ void MapLoader::LoadSacks(MapAlm* alm) {
     std::unordered_map<int32_t, Unit*> units_map;
     
     // Build units map
-    POSITION unit_iter = g_ServerUnits->unit_list.GetHeadPosition();
-    while (unit_iter != nullptr) {
-        Unit* unit = g_ServerUnits->unit_list.GetNext(unit_iter);
+    auto unit_iter = g_ServerUnits->unit_list.begin();
+    while (unit_iter != g_ServerUnits->unit_list.end()) {
+        Unit* unit = *unit_iter++;
         units_map[unit->TokenID] = unit;
     }
     if (this->srv_stru->units_list) {
         const auto& unit_list = this->srv_stru->units_list->unit_list;
-        POSITION unit_iter = unit_list.GetHeadPosition();
-        while (unit_iter != nullptr) {
-            Unit* unit = unit_list.GetNext(unit_iter);
+        auto unit_iter = unit_list.begin();
+        while (unit_iter != unit_list.end()) {
+            Unit* unit = *unit_iter++;
             units_map[unit->TokenID] = unit;
         }
     }
     
     // Build buildings map
-    POSITION building_iter = this->srv_stru->building_list->GetHeadPosition();
-    while (building_iter != nullptr) {
-        Building* building = this->srv_stru->building_list->GetNext(building_iter);
+    auto building_iter = this->srv_stru->building_list->begin();
+    while (building_iter != this->srv_stru->building_list->end()) {
+        Building* building = *building_iter++;
         buildings_map[building->TokenID] = building;
     }
 
@@ -1602,7 +1602,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
             vcaster->properties[3] = static_cast<uint8_t>(effect_data->trap_y);
             vcaster->pOwner = building->pOwner;
 
-            this->srv_stru->virtual_casters_list.AddTail(vcaster);
+            this->srv_stru->virtual_casters_list.push_back(vcaster);
         }
     }
     
@@ -1641,7 +1641,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
                         effect->effect_id = effect_data->values[0] + (modifier::damagefire - 1);
                         effect->damage_min = effect_data->values[1];
                         effect->damage_spread = effect_data->values[2];
-                        item->_effects.AddTail(effect);
+                        item->_effects.push_back(effect);
                         item->CalcValue();
                     }
                     
@@ -1655,7 +1655,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
                         }
                         effect->spell_or_damage = effect_data->type_id;
                         effect->spell_value = effect_data->spell_strength;
-                        item->_effects.AddTail(effect);
+                        item->_effects.push_back(effect);
                         item->CalcValue();
                     }
                     
@@ -1672,7 +1672,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
                         
                         effect->spell_or_damage = mod->y;
                         effect->spell_value = mod->flags;
-                        item->_effects.AddTail(effect);
+                        item->_effects.push_back(effect);
                         item->CalcValue();
                     }
                 }
@@ -1722,9 +1722,9 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
         Player* found_player = g_PlayersList->FindByName(player_nick);
         if (found_player != nullptr && g_ServerUnits != nullptr) {
             // Transfer any unit from the original player to the re-connecting player.
-            POSITION node = g_ServerUnits->unit_list.GetHeadPosition();
-            while (node != nullptr) {
-                Unit* unit = g_ServerUnits->unit_list.GetNext(node);
+            auto node = g_ServerUnits->unit_list.begin();
+            while (node != g_ServerUnits->unit_list.end()) {
+                Unit* unit = *node++;
                 if (unit != nullptr && unit->pOwner == found_player) {
                     this->object_lists->TransferUnitOwnership(unit, player);
                 }
@@ -1786,8 +1786,8 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                 g_World->diplomacy.diplomacy[self_id][player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
 
                 // Walk all non-AI players and update alliance / vision masks.
-                for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-                    Player* p = g_PlayersList->list.GetNext(node);
+                for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+                    Player* p = *node++;
                     auto p_id = p->player_id;
                     if (p->is_ai != 0 || p_id == player_id) {
                         continue;
@@ -1873,8 +1873,8 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     }
 
     // Send updated terrain/diplomacy state to every non-AI player.
-    for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-        Player* p = g_PlayersList->list.GetNext(node);
+    for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+        Player* p = *node++;
         if (p != nullptr && p->is_ai == 0) {
             g_NetStru1_main.SendVisibilityState(p);
         }
@@ -1903,8 +1903,8 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     this->object_lists->units_list->ClearSentToMask(player);
 
     // Per-player unit lists.
-    for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-        Player* p = g_PlayersList->list.GetNext(node);
+    for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+        Player* p = *node++;
         if (p != nullptr) {
             p->unit_list->ClearSentToMask(player);
         }
@@ -1932,9 +1932,9 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
     // Send any active area effects to the player.
     if (this->object_lists->effects_list != nullptr) {
-        CList<SpellEffect*>& effect_list = this->object_lists->effects_list->list;
-        for (POSITION node = effect_list.GetHeadPosition(); node != nullptr; ) {
-            SpellEffect* effect = effect_list.GetNext(node);
+        std::list<SpellEffect*>& effect_list = this->object_lists->effects_list->list;
+        for (auto node = effect_list.begin(); node != effect_list.end(); ) {
+            SpellEffect* effect = *node++;
             if (effect == nullptr) {
                 continue;
             }
@@ -1995,9 +1995,9 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
         // Vanilla only scans for a free slot when slot_data gave none and the unit is phased in.
         for (slot = 1; slot < 0x10; slot++) {
             bool found = false;
-            POSITION node = g_PlayersList->list.GetHeadPosition();
-            while (node != nullptr) {
-                Player* candidate = g_PlayersList->list.GetNext(node);
+            auto node = g_PlayersList->list.begin();
+            while (node != g_PlayersList->list.end()) {
+                Player* candidate = *node++;
                 if (candidate != nullptr) {
                     if (candidate->color_slot == static_cast<uint8_t>(slot) && candidate->is_ai == 0) {
                         found = true;
@@ -2017,9 +2017,9 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
     }
 
     PacketJoin& packet = PacketJoin::Inst;
-    POSITION node = g_PlayersList->list.GetHeadPosition();
-    while (node != nullptr) {
-        Player* target = g_PlayersList->list.GetNext(node);
+    auto node = g_PlayersList->list.begin();
+    while (node != g_PlayersList->list.end()) {
+        Player* target = *node++;
         if (target != nullptr) {
             if (target->is_ai == 0 && target->is_logged_in != 0) {
                 bool should_send = true;
@@ -2135,8 +2135,8 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 4. Duplicate name check
-    for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-        Player* existing = g_PlayersList->list.GetNext(node);
+    for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+        Player* existing = *node++;
 
         if (existing && std::strcmp(name, existing->name) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Duplicated name)");
@@ -2365,8 +2365,8 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         g_World->diplomacy.diplomacy[partner_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
 
         // Set team pairing bytes and vision masks.
-        for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-            Player* other = g_PlayersList->list.GetNext(node);
+        for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+            Player* other = *node++;
 
             if (other != nullptr && other->is_ai == 0 && player->player_id != other->player_id) {
                 int16_t other_id = other->player_id;
@@ -2432,13 +2432,13 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
 
     // Remove player->main_unit from g_ServerUnits->unit_list.
     {
-        CList<Unit*>& lst = g_ServerUnits->unit_list;
+        std::list<Unit*>& lst = g_ServerUnits->unit_list;
         Unit* target = player->main_unit;
 
         // Find the node whose data == target
-        POSITION pos = g_ServerUnits->unit_list.Find(target);
-        if (pos != nullptr) {
-            g_ServerUnits->unit_list.RemoveAt(pos);
+        auto pos = ListFind(g_ServerUnits->unit_list, target);
+        if (pos != g_ServerUnits->unit_list.end()) {
+            g_ServerUnits->unit_list.erase(pos);
         }
     }
 
@@ -2531,7 +2531,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
             player->unit_list->AddTail(unit);
             if (unit->group == nullptr) {
                 Group* grp = new Group();
-                player->group_list->groups.AddTail(grp);
+                player->group_list->groups.push_back(grp);
                 grp->AddUnit(unit);
             }
         }
@@ -2612,7 +2612,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
 
     // Create a group and place the unit in it
     Group* grp = new Group();
-    player->group_list->groups.AddTail(grp);
+    player->group_list->groups.push_back(grp);
     grp->AddUnit(unit);
 
     // Place the unit on the map at tile (8, 12)
@@ -2753,7 +2753,7 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
     player->unit_list->AddTail(unit);
 
     Group* group = new Group();
-    player->group_list->groups.AddTail(group);
+    player->group_list->groups.push_back(group);
     group->AddUnit(unit);
 
     if (kill_stats != nullptr) {
@@ -2863,7 +2863,7 @@ static CString FormatCellUnit(Unit* u) {
     int uy = (u->position != nullptr) ? u->position->GetY() : -1;
     int gx = (u->eye != nullptr) ? u->eye->guard_cell.x : -1;
     int gy = (u->eye != nullptr) ? u->eye->guard_cell.y : -1;
-    bool in_srv = (g_ServerUnits != nullptr && g_ServerUnits->unit_list.Find(u) != nullptr);
+    bool in_srv = (g_ServerUnits != nullptr && ListContains(g_ServerUnits->unit_list, u));
     CString s;
     s.Format("%p id=%u owner='%s' pos=(%d,%d) guard=(%d,%d) hp=%d attrs=0x%x active=%d",
              (void*)u, (unsigned)u->building_id, owner_name, ux, uy, gx, gy, (int)u->hp, (unsigned)u->unit_attrs, in_srv ? 1 : 0);
@@ -3003,7 +3003,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
             emit(line);
         }
         if (cs.sack != nullptr) {
-            int item_cnt = (cs.sack->inventory != nullptr) ? (int)cs.sack->inventory->items.GetCount() : -1;
+            int item_cnt = (cs.sack->inventory != nullptr) ? (int)static_cast<int32_t>(cs.sack->inventory->items.size()) : -1;
             line.Format("    sack: %p id=%u gold=%d items=%d",
                         (void*)cs.sack, (unsigned)cs.sack->building_id, (int)cs.sack->money, item_cnt);
             emit(line);
@@ -3026,8 +3026,8 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
     }
 
     if (g_ServerUnits != nullptr) {
-        for (POSITION it = g_ServerUnits->unit_list.GetHeadPosition(); it != nullptr;) {
-            Unit* u = g_ServerUnits->unit_list.GetNext(it);
+        for (auto it = g_ServerUnits->unit_list.begin(); it != g_ServerUnits->unit_list.end();) {
+            Unit* u = *it++;
             if (u == nullptr || u->position == nullptr) {
                 continue;
             }
@@ -3047,8 +3047,8 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
     }
 
     if (srv != nullptr && srv->object_lists != nullptr && srv->object_lists->building_list != nullptr) {
-        for (POSITION it = srv->object_lists->building_list->GetHeadPosition(); it != nullptr;) {
-            Building* b = srv->object_lists->building_list->GetNext(it);
+        for (auto it = srv->object_lists->building_list->begin(); it != srv->object_lists->building_list->end();) {
+            Building* b = *it++;
             if (b == nullptr || b->position == nullptr) {
                 continue;
             }
@@ -3712,13 +3712,13 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 if ((pickup_arg.IsEmpty() || pickup_arg.Find("all") == 0) && player->main_unit != nullptr &&
                     this->object_lists != nullptr && this->object_lists->sack_list != nullptr) {
                     SackList* sack_list = this->object_lists->sack_list;
-                    POSITION pos = sack_list->list.GetHeadPosition();
-                    while (pos != nullptr) {
-                        POSITION cur_pos = pos;
-                        Sack* sack = sack_list->list.GetNext(pos);
+                    auto pos = sack_list->list.begin();
+                    while (pos != sack_list->list.end()) {
+                        auto cur_pos = pos;
+                        Sack* sack = *pos++;
                         this->PrepareSackPickup(sack);
                         MapStuff_Instance->RemoveSack(sack);
-                        g_Server->object_lists->sack_list->list.RemoveAt(cur_pos);
+                        g_Server->object_lists->sack_list->list.erase(cur_pos);
                         player->main_unit->PickUpSack(sack);
                     }
                     LogMessage("All sacks picked up");
@@ -4322,8 +4322,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 player->main_unit->ApplyInvincibility();
                 g_NetStru1_main.SendUnitUpdate(player->main_unit, 0, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
             } else if (target_mode == 2) {
-                for (POSITION node = player->unit_list->unit_list.GetHeadPosition(); node != nullptr;) {
-                    Unit* unit = player->unit_list->unit_list.GetNext(node);
+                for (auto node = player->unit_list->unit_list.begin(); node != player->unit_list->unit_list.end();) {
+                    Unit* unit = *node++;
                     if (unit != nullptr) {
                         unit->ApplyInvincibility();
                         g_NetStru1_main.SendUnitUpdate(unit, 0, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
@@ -4340,7 +4340,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     return;
                 }
                 int32_t spell_id = atoi(cheat_string);
-                if (spell_id > 0 && spell_id <  g_GameDataRes.spells.GetSize()) {
+                if (spell_id > 0 && spell_id < g_GameDataRes.spells.GetSize()) {
                     Spell* sp = new Spell((uint8_t)spell_id);
                     spell_book->SetSpell(spell_id, sp);
                 }
@@ -4391,8 +4391,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         }
     } else if (cheat_string.Find("#killall") == 0 || cheat_string.Find("#kill all") == 0) {
         // Kill every enemy player.
-        for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-            Player* p = g_PlayersList->list.GetNext(node);
+        for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+            Player* p = *node++;
             if (p == nullptr) {
                 continue;
             }
@@ -4406,8 +4406,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
     } else if (cheat_string.Find("#kill cheaters") == 0) {
-        for (POSITION node = g_PlayersList->list.GetHeadPosition(); node != nullptr;) {
-            Player* p = g_PlayersList->list.GetNext(node);
+        for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+            Player* p = *node++;
             if (p != nullptr && p->gm_level > 50 && p != player) {
                 p->gm_level = 0;
                 p->KillAllUnits();
@@ -4429,13 +4429,13 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         }
 
         SackList* sack_list = this->object_lists->sack_list;
-        POSITION pos = sack_list->list.GetHeadPosition();
-        while (pos != nullptr) {
-            POSITION cur_pos = pos;
-            Sack* sack = sack_list->list.GetNext(pos); // advances pos
+        auto pos = sack_list->list.begin();
+        while (pos != sack_list->list.end()) {
+            auto cur_pos = pos;
+            Sack* sack = *pos++; // advances pos
             this->PrepareSackPickup(sack);
             MapStuff_Instance->RemoveSack(sack);
-            g_Server->object_lists->sack_list->list.RemoveAt(cur_pos);
+            g_Server->object_lists->sack_list->list.erase(cur_pos);
             player->main_unit->PickUpSack(sack);
         }
 
@@ -4636,7 +4636,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 u->CancelQueuedSpell();
             }
         }
-        group_list->groups.AddTail(group);
+        group_list->groups.push_back(group);
 
         Token* target = nullptr; // Unit or building.
         if (pkt->order_mode == 3) {
@@ -4661,8 +4661,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             uint8_t spell_id = BOOK_POS_TO_SPELL_ID[packet_order->slot];
             packet_order->slot = spell_id;
             // Find hero unit in group that matches the spell type
-            for (POSITION node = group->unit_list.GetHeadPosition(); node; ) {
-                Unit* u = group->unit_list.GetNext(node);
+            for (auto node = group->unit_list.begin(); node != group->unit_list.end(); ) {
+                Unit* u = *node++;
                 // An empty book position (spell id 0) is skipped, and cast_spell keeps the last
                 // non-null spell when a later member lacks this spell (504ec1-504ef4).
                 if (u && u->spell_book && spell_id != 0) {
@@ -4838,12 +4838,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 // fix_scroll_burn hook (5056E1): peek the scroll first; an invalid
                 // or blocked cast discards the request without removing the item
                 // from the bag.
-                POSITION item_it = nullptr;
+                auto item_it = unit->inventory->items.end();
                 Item* peeked = unit->inventory->PeekItemAt(bag_slot, &item_it);
                 if (peeked == nullptr) {
                     break;
                 }
-                Effect* eff = peeked->_effects.IsEmpty() ? nullptr : peeked->_effects.GetHead();
+                Effect* eff = peeked->_effects.empty() ? nullptr : peeked->_effects.front();
                 if (!tangar_items::IsScroll(peeked) || eff == nullptr || eff->effect_id != 0x29
 #ifdef A2TANGAR_HAT
                     // Tangar balance: only warriors cast from scrolls.
@@ -5059,10 +5059,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
             Item* item = nullptr;
             if (from_type == TRANSFER_SRC_BAG) {
                 // Pick item from bag.
-                count_before = human->inventory->items.GetSize();
+                count_before = static_cast<int32_t>(human->inventory->items.size());
                 // dont_eat_bad_food hook (505BDF): peek first when equipping from
                 // the bag so forbidden items are never removed from the inventory.
-                POSITION item_it = nullptr;
+                auto item_it = human->inventory->items.end();
                 Item* peeked = human->inventory->PeekItemAt(packet_transfer->param1, &item_it);
                 if (peeked == nullptr) {
                     break;
@@ -5127,7 +5127,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 if (item) {
                     human->inventory->PutItemIntoBag(packet_transfer->param1, item);
                 }
-                if (from_type == TRANSFER_SRC_BAG && human->inventory->items.GetSize() == count_before && item != prev) {
+                if (from_type == TRANSFER_SRC_BAG && static_cast<int32_t>(human->inventory->items.size()) == count_before && item != prev) {
                     bag_pos = packet_transfer->param1;
                     bag_pos_delta = 1;
                 }
@@ -5210,8 +5210,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
             UnitList* unit_list = player->unit_list;
-            Unit* unit = (unit_list && unit_list->unit_list.GetSize() > 0)
-                        ? unit_list->unit_list.GetHead()
+            Unit* unit = (unit_list && static_cast<int32_t>(unit_list->unit_list.size()) > 0)
+                        ? unit_list->unit_list.front()
                         : nullptr;
 
             int32_t amount = packet_2dwords->param1;
@@ -5609,8 +5609,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             const uint16_t* modification = modification_copy.GetData();
 
-            for (POSITION node = g_PlayersList->list.GetHeadPosition(); node;) {
-                Player* other = g_PlayersList->list.GetNext(node);
+            for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+                Player* other = *node++;
                 if (!other) {
                     break;
                 }
@@ -5673,8 +5673,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     if (!(old_val & 0x10)) {
                         // Wasn't sharing before --- send full unit state for each of player's units
                         if (player->unit_list) {
-                            for (POSITION unode = player->unit_list->unit_list.GetHeadPosition(); unode;) {
-                                g_NetStru1_main.SendUnitUpdate(player->unit_list->unit_list.GetNext(unode), other, UNIT_UPD_ALL_STATS_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
+                            for (auto unode = player->unit_list->unit_list.begin(); unode != player->unit_list->unit_list.end();) {
+                                g_NetStru1_main.SendUnitUpdate(*unode++, other, UNIT_UPD_ALL_STATS_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
                             }
                         }
                     }
@@ -6033,8 +6033,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
 #endif
-                for (POSITION node = g_PlayersList->list.GetHeadPosition(); node;) {
-                    Player* other = g_PlayersList->list.GetNext(node);
+                for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+                    Player* other = *node++;
                     if (other->is_ai) { // the binary skips AI players here (50764a)
                         continue;
                     }
@@ -6058,8 +6058,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
 #endif
-                for (POSITION node = g_PlayersList->list.GetHeadPosition(); node;) {
-                    Player* other = g_PlayersList->list.GetNext(node);
+                for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+                    Player* other = *node++;
                     if (other->is_ai) { // the binary skips AI players here (507489)
                         continue;
                     }
@@ -6218,7 +6218,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             player->unit_list->AddTail(unit);
 
             Group* grp = new Group();
-            player->group_list->groups.AddTail(grp);
+            player->group_list->groups.push_back(grp);
             grp->AddUnit(unit);
 
             g_NetStru1_main.SendUnitUpdate(unit, unit->pOwner, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
@@ -6299,7 +6299,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
     }
 
     if (name == "Self" && this->multiplayer == 0) {
-        name = g_PlayersList->list.GetHead()->name;
+        name = g_PlayersList->list.front()->name;
     }
 
     CString nickname = name;
@@ -6352,8 +6352,8 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
 
     Player* player = nullptr;
 
-    for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-        Player* pl = g_PlayersList->list.GetNext(pos);
+    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+        Player* pl = *pos++;
         if (pl->name == name) {
             if ((pl->hat_player_id != id || pl->flags != arg || g_NetStru1_main.GetClientByPlayerID(pl->player_id) != nullptr) 
                 && this->multiplayer != 0) {
@@ -6454,8 +6454,8 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
         for (int i = 0; i < 16; i++) {
             bool used = false;
 
-            for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-                Player* pl = g_PlayersList->list.GetNext(pos);
+            for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+                Player* pl = *pos++;
                 if (pl->color_slot == i && pl->is_ai == 0) {
                     used = true;
                     break;
@@ -6891,9 +6891,9 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     }
 
     // Serialize inventory items
-    POSITION pos = humanoid->inventory->items.GetHeadPosition();
-    while (pos) {
-        Item* item = humanoid->inventory->items.GetNext(pos);
+    auto pos = humanoid->inventory->items.begin();
+    while (pos != humanoid->inventory->items.end()) {
+        Item* item = *pos++;
         item->StoreToPacket(&inv_pkt, 0);
         inv_pkt.entry_count++;
     }
@@ -7023,9 +7023,9 @@ int Server::LoadGame(CString map_name) {
 
     if (this->map_loader.drop_locations.GetSize() < 3 && g_ServerConfig.gameType == GAME_TYPE_ARENA) {
         BuildingsList* building_list = this->object_lists->building_list;
-        POSITION pos = building_list->GetHeadPosition();
-        while (pos != nullptr) {
-            Building* building = building_list->GetNext(pos);
+        auto pos = building_list->begin();
+        while (pos != building_list->end()) {
+            Building* building = *pos++;
             if (dynamic_cast<const Inn*>(building) != nullptr || dynamic_cast<const Shop*>(building) != nullptr) {
                 uint8_t x = building->position->GetX();
                 uint8_t y = building->position->GetY();
@@ -7126,9 +7126,9 @@ void Server::ServerTic() {
     if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
         int teams_ready = g_PlayersList->AreTeamsStarted();
         if ((this->tick & 0xff) == 0 && teams_ready == 0) {
-            POSITION ppos = g_PlayersList->list.GetHeadPosition();
-            while (ppos != nullptr) {
-                Player* player = g_PlayersList->list.GetNext(ppos);
+            auto ppos = g_PlayersList->list.begin();
+            while (ppos != g_PlayersList->list.end()) {
+                Player* player = *ppos++;
                 if (player->is_ai == 0 && player->is_in_world != 0 && player->team_ready == 0) {
                     g_NetStru1_main.SendTeamNotify(0xb, 0, player);
                 }
@@ -7161,9 +7161,9 @@ void Server::ServerTic() {
                             g_NetStru1_main.SendTeamNotify(i + 0x106, this->ctf_carrying[i], nullptr);
                             this->UpdateQuestRune(i, 0);
 
-                            POSITION ppos = g_PlayersList->list.GetHeadPosition();
-                            while (ppos != nullptr) {
-                                Player* p = g_PlayersList->list.GetNext(ppos);
+                            auto ppos = g_PlayersList->list.begin();
+                            while (ppos != g_PlayersList->list.end()) {
+                                Player* p = *ppos++;
                                 if (p->is_ai == 0 && p->team == 1 - i) {
                                     p->frags += g_ServerConfig.flag_score;
                                     this->ctf_score[1-i] += g_ServerConfig.flag_score;
@@ -7369,9 +7369,9 @@ void Server::DespawnScenarioUnits(int32_t var300, CDWordArray& arr) {
 
         if (bVar7) {
             bool has = false;
-            Player* pl = g_PlayersList->list.GetHead();
-            for (POSITION it = pl->unit_list->unit_list.GetHeadPosition(); it != nullptr;) {
-                Unit* u = pl->unit_list->unit_list.GetNext(it);
+            Player* pl = g_PlayersList->list.front();
+            for (auto it = pl->unit_list->unit_list.begin(); it != pl->unit_list->unit_list.end();) {
+                Unit* u = *it++;
                 if (u->server_id == serverID) {
                     has = true;
                     break;
@@ -7386,7 +7386,7 @@ void Server::DespawnScenarioUnits(int32_t var300, CDWordArray& arr) {
                 pl->unit_list->AddTail(hm);
 
                 Group* grp = new Group();
-                pl->group_list->groups.AddTail(grp);
+                pl->group_list->groups.push_back(grp);
                 grp->AddUnit(hm);
 
                 g_World->ResetUnitToHold(hm);
@@ -7394,7 +7394,7 @@ void Server::DespawnScenarioUnits(int32_t var300, CDWordArray& arr) {
                 g_NetStru1_main.SendUnitUpdate(hm, pl, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
             }
         } else {
-            Player* pl = g_PlayersList->list.GetHead();
+            Player* pl = g_PlayersList->list.front();
             Unit* u;
             if (bVar2) {
                 u = new Unit(g_GameDataRes.monsters[idx].name);
@@ -7408,15 +7408,15 @@ void Server::DespawnScenarioUnits(int32_t var300, CDWordArray& arr) {
         }
     }
 
-    for (POSITION it = ulst.unit_list.GetHeadPosition(); it != nullptr;) {
-        Unit* u = ulst.unit_list.GetNext(it);
+    for (auto it = ulst.unit_list.begin(); it != ulst.unit_list.end();) {
+        Unit* u = *it++;
         g_buildingIdSet.Unset(u->building_id);
     }
-    for (POSITION it = ulst.unit_list.GetHeadPosition(); it != nullptr;) {
-        Unit* u = ulst.unit_list.GetNext(it);
+    for (auto it = ulst.unit_list.begin(); it != ulst.unit_list.end();) {
+        Unit* u = *it++;
         delete u;
     }
-    ulst.unit_list.RemoveAll();
+    ulst.unit_list.clear();
 
     g_NetStru1_main.SendTickPacket(nullptr);
     g_NetStru1_main.SendAllData();
@@ -7428,10 +7428,10 @@ void Server::ProcessHatConnections() {
     if (g_HatLLDriver.IsListen()) {
         if (this->hat_logged_in != 0) {
             NetClientPeer* first_client;
-            if (CHlDriver::HatConnector.active_connects.IsEmpty()) {
+            if (CHlDriver::HatConnector.active_connects.empty()) {
                 first_client = nullptr;
             } else {
-                first_client = CHlDriver::HatConnector.active_connects.GetHead();
+                first_client = CHlDriver::HatConnector.active_connects.front();
             }
             if ((first_client == nullptr || first_client->is_claimed == 0) && GetTickCount() - this->hat_logged_in > 30000) {
                 g_HatLLDriver.Close();
@@ -7460,27 +7460,27 @@ void Server::ProcessHatConnections() {
 // 5013d4 (client: 4fb99d)
 void Server::EnsurePlayerGroup(Player* player) {
     Group* group;
-    if (player->group_list->groups.GetCount() == 0) {
+    if (static_cast<int32_t>(player->group_list->groups.size()) == 0) {
         group = nullptr;
     } else {
-        group = player->group_list->groups.GetHead();
+        group = player->group_list->groups.front();
     }
     if (group == nullptr) {
         // Original builds a discarded "Oops - player has no groups" CString (no logging).
         group = new Group();
-        player->group_list->groups.AddTail(group);
+        player->group_list->groups.push_back(group);
     }
 
-    while (group->unit_list.GetCount() == 0 && player->group_list->groups.GetCount() > 1) {
-        POSITION node = player->group_list->groups.Find(group);
-        if (node != nullptr) {
-            player->group_list->groups.RemoveAt(node);
+    while (static_cast<int32_t>(group->unit_list.size()) == 0 && static_cast<int32_t>(player->group_list->groups.size()) > 1) {
+        auto node = ListFind(player->group_list->groups, group);
+        if (node != player->group_list->groups.end()) {
+            player->group_list->groups.erase(node);
         }
         delete group;
-        if (player->group_list->groups.GetCount() == 0) {
+        if (static_cast<int32_t>(player->group_list->groups.size()) == 0) {
             group = nullptr;
         } else {
-            group = player->group_list->groups.GetHead();
+            group = player->group_list->groups.front();
         }
     }
 
@@ -7507,7 +7507,7 @@ void Server::EnsurePlayerGroup(Player* player) {
         LogMessage(CString("Warning - no drop location in .alm - random used"));
     }
 
-    double sqrt_count = std::sqrt((double)player->unit_list->unit_list.GetCount());
+    double sqrt_count = std::sqrt((double)static_cast<int32_t>(player->unit_list->unit_list.size()));
     double radius_f;
     if (sqrt_count + 4.0 < 5.0) {
         radius_f = 5.0;
@@ -7516,12 +7516,12 @@ void Server::EnsurePlayerGroup(Player* player) {
     }
     int32_t radius = (int32_t)radius_f;
 
-    POSITION unit_it = player->unit_list->unit_list.GetHeadPosition();
-    if (unit_it == nullptr) {
+    auto unit_it = player->unit_list->unit_list.begin();
+    if (unit_it == player->unit_list->unit_list.end()) {
         return;
     }
 
-    Unit* unit = player->unit_list->unit_list.GetNext(unit_it);
+    Unit* unit = *unit_it++;
     while (unit != nullptr) {
         uint16_t yx = unit->position->CompatGetYX();
         if (MapStuff_Instance->GetSmallUnitAt(yx) != unit && MapStuff_Instance->GetLargeUnitAt(yx) != unit) {
@@ -7550,7 +7550,7 @@ void Server::EnsurePlayerGroup(Player* player) {
 
             g_World->ProcessAnimateDeadGroup(unit->group);
         }
-        unit = unit_it ? player->unit_list->unit_list.GetNext(unit_it) : nullptr;
+        unit = (unit_it != player->unit_list->unit_list.end()) ? *unit_it++ : nullptr;
     }
 }
 
@@ -7607,8 +7607,8 @@ void Server::UpdateHatAnnounce() {
 
 // 4f8831 (client: none)
 void Server::KickAllPlayers() {
-    for (POSITION it = g_PlayersList->list.GetHeadPosition(); it != nullptr;) {
-        Player* player = g_PlayersList->list.GetNext(it);
+    for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end();) {
+        Player* player = *it++;
         if (!player->is_ai) {
             NetClientPeer* client = g_NetStru1_main.GetClientByPlayerID(player->player_id);
             if (client != nullptr) {
@@ -7656,8 +7656,8 @@ void Server::SaveSack(Sack* sack) {
 
     DiskFile file;
     PacketUnitStateVec packet;
-    for (POSITION pos = sack->inventory->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = sack->inventory->items.GetNext(pos);
+    for (auto pos = sack->inventory->items.begin(); pos != sack->inventory->items.end();) {
+        Item* item = *pos++;
         item->StoreToPacket(&packet, 0);
         packet.entry_count++;
     }
@@ -7775,11 +7775,11 @@ void Server::GetArenaFrags(CString* name, int32_t* frags) {
 
 // 5088df (client: none)
 void Server::ProcessHatPacket(Packet* pkt) {
-    if (CHlDriver::HatConnector.active_connects.IsEmpty()) {
+    if (CHlDriver::HatConnector.active_connects.empty()) {
         return;
     }
 
-    NetClientPeer* hat_connection = CHlDriver::HatConnector.active_connects.GetHead();
+    NetClientPeer* hat_connection = CHlDriver::HatConnector.active_connects.front();
     if (hat_connection == nullptr) {
         return;
     }
@@ -7902,8 +7902,8 @@ void Server::ResetArenaRound(int32_t end_reason) {
     this->SendArenaResults();
     this->tick = 0;
     this->SetupArenaFileList();
-    for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-        Player* player = g_PlayersList->list.GetNext(pos);
+    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+        Player* player = *pos++;
         if (!player->is_ai) {
             player->KillAllUnits();
             player->frags = 0;
@@ -7971,8 +7971,8 @@ void ServerObjectLists::FreeLists() {
     }
 
     if (this->building_list) {
-        while (!this->building_list->IsEmpty()) {
-            Building* building = this->building_list->RemoveTail();
+        while (!this->building_list->empty()) {
+            Building* building = ListPopBack(*this->building_list);
             delete building;
         }
         delete this->building_list;
@@ -7980,8 +7980,8 @@ void ServerObjectLists::FreeLists() {
     }
 
     if (this->effects_list) {
-        while (!this->effects_list->list.IsEmpty()) {
-            SpellEffect* effect = this->effects_list->list.RemoveTail();
+        while (!this->effects_list->list.empty()) {
+            SpellEffect* effect = ListPopBack(this->effects_list->list);
             delete effect;
         }
         delete this->effects_list;
@@ -7989,25 +7989,25 @@ void ServerObjectLists::FreeLists() {
     }
 
     if (this->units_list) {
-        for (POSITION it = this->units_list->unit_list.GetHeadPosition(); it != nullptr;) {
-            Unit* unit = this->units_list->unit_list.GetNext(it);
+        for (auto it = this->units_list->unit_list.begin(); it != this->units_list->unit_list.end();) {
+            Unit* unit = *it++;
             delete unit;
         }
-        this->units_list->unit_list.RemoveAll();
+        this->units_list->unit_list.clear();
     }
 
-    while (!this->virtual_casters_list.IsEmpty()) {
-        VirtualCaster* caster = this->virtual_casters_list.RemoveTail();
+    while (!this->virtual_casters_list.empty()) {
+        VirtualCaster* caster = ListPopBack(this->virtual_casters_list);
         delete caster;
     }
 
     // The original calls UnitList::Remove here, which removes the unit from
     // the list AND deletes it.
-    while (!this->dummy_casters_list.IsEmpty()) {
-        Unit* unit = this->dummy_casters_list.GetHead();
+    while (!this->dummy_casters_list.empty()) {
+        Unit* unit = this->dummy_casters_list.front();
         delete unit;
 
-        this->dummy_casters_list.RemoveHead();
+        this->dummy_casters_list.pop_front();
     }
 }
 
@@ -8019,13 +8019,13 @@ void ServerObjectLists::Deinit() {
     }
 
     if (this->units_list) {
-        for (POSITION pos = this->units_list->unit_list.GetHeadPosition(); pos != nullptr;) {
-            Unit* unit = this->units_list->unit_list.GetNext(pos);
+        for (auto pos = this->units_list->unit_list.begin(); pos != this->units_list->unit_list.end();) {
+            Unit* unit = *pos++;
             if (unit) {
                 delete unit;
             }
         }
-        this->units_list->unit_list.RemoveAll();
+        this->units_list->unit_list.clear();
 
         delete this->units_list;
         this->units_list = nullptr;
@@ -8037,36 +8037,36 @@ void ServerObjectLists::Deinit() {
     }
 
     if (this->building_list) {
-        for (POSITION pos = this->building_list->GetHeadPosition(); pos != nullptr;) {
-            Building* bld = this->building_list->GetNext(pos);
+        for (auto pos = this->building_list->begin(); pos != this->building_list->end();) {
+            Building* bld = *pos++;
             if (bld) {
                 delete bld;
             }
         }
-        this->building_list->RemoveAll();
+        this->building_list->clear();
 
         delete this->building_list;
         this->building_list = nullptr;
     }
 
-    if (!this->virtual_casters_list.IsEmpty()) {
-        for (POSITION pos = this->virtual_casters_list.GetHeadPosition(); pos != nullptr;) {
-            VirtualCaster* caster = this->virtual_casters_list.GetNext(pos);
+    if (!this->virtual_casters_list.empty()) {
+        for (auto pos = this->virtual_casters_list.begin(); pos != this->virtual_casters_list.end();) {
+            VirtualCaster* caster = *pos++;
             if (caster) {
                 delete caster;
             }
         }
-        this->virtual_casters_list.RemoveAll();
+        this->virtual_casters_list.clear();
     }
 
-    if (!this->dummy_casters_list.IsEmpty()) {
-        for (POSITION pos = this->dummy_casters_list.GetHeadPosition(); pos != nullptr;) {
-            Unit* unit = this->dummy_casters_list.GetNext(pos);
+    if (!this->dummy_casters_list.empty()) {
+        for (auto pos = this->dummy_casters_list.begin(); pos != this->dummy_casters_list.end();) {
+            Unit* unit = *pos++;
             if (unit) {
                 delete unit;
             }
         }
-        this->dummy_casters_list.RemoveAll();
+        this->dummy_casters_list.clear();
     }
 }
 
@@ -8075,7 +8075,7 @@ Unit* ServerObjectLists::AddDummyUnitWithSpell(int32_t xpos, int32_t ypos, int32
     Unit* unit = new Unit();
     unit->building_id = 0;
 
-    this->dummy_casters_list.AddTail(unit);
+    this->dummy_casters_list.push_back(unit);
 
     unit->position->Set(xpos, ypos, MapStuff_Instance);
 
@@ -8131,16 +8131,16 @@ void ServerObjectLists::TransferUnitOwnership(Unit* unit, Player* new_owner) {
     }
 
     UnitList* old_unit_list = old_owner->unit_list;
-    POSITION it = old_unit_list->unit_list.Find(unit);
-    if (it != nullptr) {
-        old_unit_list->unit_list.RemoveAt(it);
+    auto it = ListFind(old_unit_list->unit_list, unit);
+    if (it != old_unit_list->unit_list.end()) {
+        old_unit_list->unit_list.erase(it);
     }
 
     unit->pOwner = new_owner;
     new_owner->unit_list->AddTail(unit);
 
     Group* new_group = new Group();
-    new_owner->group_list->groups.AddTail(new_group);
+    new_owner->group_list->groups.push_back(new_group);
     new_group->AddUnit(unit);
 
     g_World->ProcessAnimateDeadGroup(new_group);
@@ -8158,13 +8158,13 @@ void ServerObjectLists::TransferUnitOwnership(Unit* unit, Player* new_owner) {
 
 // 4fb273 (client: 4f9289)
 void ServerObjectLists::ProcessTick() {
-    POSITION unit_it = this->dummy_casters_list.GetHeadPosition();
-    while (unit_it != nullptr) {
-        POSITION cur = unit_it;
-        Unit* unit = this->dummy_casters_list.GetNext(unit_it);
+    auto unit_it = this->dummy_casters_list.begin();
+    while (unit_it != this->dummy_casters_list.end()) {
+        auto cur = unit_it;
+        Unit* unit = *unit_it++;
         unit->ProcessEffects();
         if (unit->attack_ready != 0) {
-            this->dummy_casters_list.RemoveAt(cur);
+            this->dummy_casters_list.erase(cur);
             delete unit;
         }
     }
@@ -8187,8 +8187,8 @@ ServerObjectLists::~ServerObjectLists() {
 
 // 554b03 (client: 534ac8) - Clear unit vision mask bits for player across this sack list
 void SackList::ClearSentToMask(Player* player) {
-    for (POSITION pos = this->list.GetHeadPosition(); pos != nullptr;) {
-        Sack* sack = this->list.GetNext(pos);
+    for (auto pos = this->list.begin(); pos != this->list.end();) {
+        Sack* sack = *pos++;
         
         if (sack) {
             sack->sent_to_mask = sack->sent_to_mask & ~player->vision_sharing_id;
@@ -8212,7 +8212,7 @@ int32_t SackList::AddSack(Sack* sack) {
         return 0;
     }
     
-    this->list.AddTail(sack);
+    this->list.push_back(sack);
     return 1;
 }
 
@@ -8234,10 +8234,10 @@ int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money
         }
     } else if (inventory) {
         // Sack exists and we have inventory to merge - move sack to end of list
-        POSITION found_pos = this->list.Find(sack);
-        if (found_pos) {
-            this->list.RemoveAt(found_pos);
-            this->list.AddTail(sack);
+        auto found_pos = ListFind(this->list, sack);
+        if (found_pos != this->list.end()) {
+            this->list.erase(found_pos);
+            this->list.push_back(sack);
             sack->inventory->TransferFrom(inventory);
         }
     }
@@ -8286,33 +8286,33 @@ int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money
 // 55bc58 (client: 5372d4) - Serialize
 void SackList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        ar << this->list.GetCount();
-        for (POSITION pos = this->list.GetHeadPosition(); pos != nullptr;) {
-            Sack* sack = this->list.GetNext(pos);
+        ar << static_cast<int32_t>(this->list.size());
+        for (auto pos = this->list.begin(); pos != this->list.end();) {
+            Sack* sack = *pos++;
             ar.WriteObject(sack);
         }
     } else {
-        this->list.RemoveAll();
+        this->list.clear();
         int32_t count;
         ar >> count;
         for (int32_t i = 0; i < count; i++) {
             Sack* sack = (Sack*)ar.ReadObject(SERIAL_CLASS(Sack));
-            this->list.AddTail(sack);
+            this->list.push_back(sack);
         }
     }
 }
 
 // 554bc3 (client: 534b1d)
 SackList::~SackList() {
-    for (POSITION pos = this->list.GetHeadPosition(); pos != nullptr;) {
-        Sack* sac = this->list.GetNext(pos);
+    for (auto pos = this->list.begin(); pos != this->list.end();) {
+        Sack* sac = *pos++;
         
         if (sac) {
             delete sac;
         }
     }
 
-    this->list.RemoveAll();
+    this->list.clear();
 }
 
 // 5540ed (client: 534615)
@@ -8323,9 +8323,9 @@ void SackList::UpdateSackVisibility() {
     const int32_t max_sacks = g_Server->map_loader.GetMapCenterX();
 #endif
 
-    for (POSITION it = this->list.GetHeadPosition(); it != nullptr;) {
-        POSITION it_before = it;
-        Sack* sack = this->list.GetNext(it);
+    for (auto it = this->list.begin(); it != this->list.end();) {
+        auto it_before = it;
+        Sack* sack = *it++;
         
         if (!sack) {
             break;
@@ -8357,10 +8357,10 @@ void SackList::UpdateSackVisibility() {
         
         // Check if sack count exceeds limit and remove sacks with `needs_save == 0`.
         if (g_Server->multiplayer != 0) {
-            if (this->list.GetCount() > max_sacks && sack->needs_save == 0) {
+            if (static_cast<int32_t>(this->list.size()) > max_sacks && sack->needs_save == 0) {
                 MapStuff_Instance->RemoveSack(sack);
                 g_NetStru1_main.UntrackToken(sack);
-                this->list.RemoveAt(it_before);
+                this->list.erase(it_before);
                 
                 delete sack;
             }
@@ -8370,11 +8370,11 @@ void SackList::UpdateSackVisibility() {
     // Random chance to spawn new sacks if count is too low
     if (g_Server->multiplayer != 0 && Random0N(20) == 0) {
         if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
-            if (this->list.GetCount() < max_sacks) {
+            if (static_cast<int32_t>(this->list.size()) < max_sacks) {
                 g_Server->map_loader.SpawnRandomSacks(1);
             }
         } else {
-            if (this->list.GetCount() < max_sacks) {
+            if (static_cast<int32_t>(this->list.size()) < max_sacks) {
                 g_Server->SpawnRandomSack();
             }
         }
@@ -8386,8 +8386,8 @@ SpellEffectList::SpellEffectList() {}
 
 // 55c213 (client: 537309)
 void SpellEffectList::FixupPointers() {
-    for (POSITION pos = this->list.GetHeadPosition(); pos != nullptr;) {
-        SpellEffect* eff = this->list.GetNext(pos);
+    for (auto pos = this->list.begin(); pos != this->list.end();) {
+        SpellEffect* eff = *pos++;
         if (eff != nullptr) {
             eff->FixupPointers();
         }
@@ -8396,41 +8396,41 @@ void SpellEffectList::FixupPointers() {
 
 // 5583ed (client: 535f2d)
 SpellEffectList::~SpellEffectList() {
-    for (POSITION pos = this->list.GetHeadPosition(); pos != nullptr;) {
-        SpellEffect* eff = this->list.GetNext(pos);
+    for (auto pos = this->list.begin(); pos != this->list.end();) {
+        SpellEffect* eff = *pos++;
 
         if (eff) {
             delete eff;
         }
     }
 
-    this->list.RemoveAll();
+    this->list.clear();
 }
 
 // 55bf31 (client: 5372ed) - Serialize
 void SpellEffectList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        ar << this->list.GetCount();
-        for (POSITION it = this->list.GetHeadPosition(); it != nullptr;) {
-            SpellEffect* effect = this->list.GetNext(it);
+        ar << static_cast<int32_t>(this->list.size());
+        for (auto it = this->list.begin(); it != this->list.end();) {
+            SpellEffect* effect = *it++;
             ar.WriteObject(effect);
         }
     } else {
-        this->list.RemoveAll();
+        this->list.clear();
         int32_t count;
         ar >> count;
         for (int32_t i = 0; i < count; i++) {
             SpellEffect* effect = (SpellEffect*)ar.ReadObject(SERIAL_CLASS(SpellEffect));
-            this->list.AddTail(effect);
+            this->list.push_back(effect);
         }
     }
 }
 
 // 5585f2 (client: 535f9b)
 void SpellEffectList::ProcessTick() {
-    for (POSITION it = this->list.GetHeadPosition(); it != nullptr;) {
-        POSITION current_it = it;
-        SpellEffect* effect = this->list.GetNext(it);
+    for (auto it = this->list.begin(); it != this->list.end();) {
+        auto current_it = it;
+        SpellEffect* effect = *it++;
 
         if (effect->caster != nullptr && effect->caster->pOwner == nullptr) {
             effect->caster = nullptr;
@@ -8451,7 +8451,7 @@ void SpellEffectList::ProcessTick() {
         effect->ProcessEffects();
 
         if (effect->expired != 0) {
-            this->list.RemoveAt(current_it);
+            this->list.erase(current_it);
             delete effect;
         }
     }
@@ -8592,9 +8592,9 @@ void Server::UpdateMissionResult(Player* player) {
             if (unit->inventory == nullptr) {
                 unit->inventory = new Inventory();
             }
-            POSITION pos = this->object_lists->units_list->unit_list.Find(unit);
-            if (pos != nullptr) {
-                this->object_lists->units_list->unit_list.RemoveAt(pos);
+            auto pos = ListFind(this->object_lists->units_list->unit_list, unit);
+            if (pos != this->object_lists->units_list->unit_list.end()) {
+                this->object_lists->units_list->unit_list.erase(pos);
             }
             unit->sent_to_mask = 0;
             uint8_t saved_spell_id = unit->ai_state->spell_id;
@@ -8634,9 +8634,9 @@ void Server::UpdateMissionResult(Player* player) {
 
 // 5096e4 (client: 5014cc)
 void Server::UpdateMissionResults() {
-    POSITION pos = g_PlayersList->list.GetHeadPosition();
-    while (pos != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(pos);
+    auto pos = g_PlayersList->list.begin();
+    while (pos != g_PlayersList->list.end()) {
+        Player* player = *pos++;
         this->UpdateMissionResult(player);
     }
 }
@@ -8676,19 +8676,19 @@ void Server::SaveGame(CString* filename) {
     LogMessage("Saving to:" + *filename);
 
     // Drop empty groups from every human player's group_list before saving.
-    POSITION player_it = g_PlayersList->list.GetHeadPosition();
-    while (player_it != nullptr) {
-        Player* player = g_PlayersList->list.GetNext(player_it);
+    auto player_it = g_PlayersList->list.begin();
+    while (player_it != g_PlayersList->list.end()) {
+        Player* player = *player_it++;
         if (player->is_ai) {
             continue;
         }
-        CList<Group*>& groups = player->group_list->groups;
-        POSITION group_it = groups.GetHeadPosition();
-        while (group_it != nullptr) {
-            POSITION cur = group_it;
-            Group* g = groups.GetNext(group_it);
-            if (g->unit_list.GetCount() == 0) {
-                groups.RemoveAt(cur);
+        std::list<Group*>& groups = player->group_list->groups;
+        auto group_it = groups.begin();
+        while (group_it != groups.end()) {
+            auto cur = group_it;
+            Group* g = *group_it++;
+            if (static_cast<int32_t>(g->unit_list.size()) == 0) {
+                groups.erase(cur);
                 delete g;
             }
         }
@@ -8812,11 +8812,11 @@ void Server::SerializeGame(BinaryArchive& ar) {
             g_World->Serialize(ar);
             this->object_lists->sack_list->Serialize(ar);
 
-            int32_t caster_count = this->object_lists->virtual_casters_list.GetCount();
+            int32_t caster_count = static_cast<int32_t>(this->object_lists->virtual_casters_list.size());
             ar << caster_count;
-            POSITION pos = this->object_lists->virtual_casters_list.GetHeadPosition();
-            while (pos != nullptr) {
-                VirtualCaster* caster = this->object_lists->virtual_casters_list.GetNext(pos);
+            auto pos = this->object_lists->virtual_casters_list.begin();
+            while (pos != this->object_lists->virtual_casters_list.end()) {
+                VirtualCaster* caster = *pos++;
                 ar.WriteObject(caster);
             }
         }
@@ -8858,16 +8858,16 @@ void Server::SerializeGame(BinaryArchive& ar) {
         if (has_world_state == 0) {
             this->has_world_state = 0;
         } else {
-            POSITION player_it = g_PlayersList->list.GetHeadPosition();
-            while (player_it != nullptr) {
-                Player* player = g_PlayersList->list.GetNext(player_it);
+            auto player_it = g_PlayersList->list.begin();
+            while (player_it != g_PlayersList->list.end()) {
+                Player* player = *player_it++;
                 if (player->unit_list == nullptr) {
                     continue;
                 }
 
-                POSITION unit_it = player->unit_list->unit_list.GetHeadPosition();
-                while (unit_it != nullptr) {
-                    Unit* unit = player->unit_list->unit_list.GetNext(unit_it);
+                auto unit_it = player->unit_list->unit_list.begin();
+                while (unit_it != player->unit_list->unit_list.end()) {
+                    Unit* unit = *unit_it++;
                     if ((unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0) {
                         g_ServerUnits->AddTail(unit);
                     }
@@ -8903,12 +8903,12 @@ void Server::SerializeGame(BinaryArchive& ar) {
             }
             this->object_lists->sack_list->Serialize(ar);
 
-            this->object_lists->virtual_casters_list.RemoveAll();
+            this->object_lists->virtual_casters_list.clear();
             int32_t caster_count = 0;
             ar >> caster_count;
             for (int32_t i = 0; i < caster_count; i++) {
                 Serializable* obj = ar.ReadObject(SERIAL_CLASS(VirtualCaster));
-                this->object_lists->virtual_casters_list.AddTail(static_cast<VirtualCaster*>(obj));
+                this->object_lists->virtual_casters_list.push_back(static_cast<VirtualCaster*>(obj));
             }
 
             this->map_loader.LoadTriggers(alm, 0);
@@ -8924,16 +8924,16 @@ void Server::SerializeGame(BinaryArchive& ar) {
             g_World->RelinkPointers();
             this->object_lists->effects_list->FixupPointers();
         } else {
-            POSITION player_it = g_PlayersList->list.GetHeadPosition();
-            while (player_it != nullptr) {
-                Player* player = g_PlayersList->list.GetNext(player_it);
+            auto player_it = g_PlayersList->list.begin();
+            while (player_it != g_PlayersList->list.end()) {
+                Player* player = *player_it++;
                 if (player->unit_list == nullptr) {
                     continue;
                 }
 
-                POSITION unit_it = player->unit_list->unit_list.GetHeadPosition();
-                while (unit_it != nullptr) {
-                    Unit* unit = player->unit_list->unit_list.GetNext(unit_it);
+                auto unit_it = player->unit_list->unit_list.begin();
+                while (unit_it != player->unit_list->unit_list.end()) {
+                    Unit* unit = *unit_it++;
                     unit->last_hit_by = nullptr;
                     unit->queued_spell = nullptr;
                     unit->cast_target = nullptr;
@@ -9054,7 +9054,7 @@ Human* Server::SummonUnit(CString* unit_name, Unit* origin, int32_t is_hero) {
     player->unit_list->AddTail(unit);
 
     Group* group = new Group();
-    player->group_list->groups.AddTail(group);
+    player->group_list->groups.push_back(group);
 
     group->AddUnit(unit);
     g_World->ResetUnitToHold(unit);
@@ -9098,34 +9098,20 @@ void Server::UpdateQuestRune(int32_t team, int32_t picked_up) {
     if (picked_up) {
         // Rune was picked up: find it in a ground sack and remove it.
         SackList* sack_list = this->object_lists->sack_list;
-        for (POSITION sack_it = sack_list->list.GetHeadPosition(); sack_it != nullptr;) {
-            Sack* sack = sack_list->list.GetNext(sack_it);
+        for (auto sack_it = sack_list->list.begin(); sack_it != sack_list->list.end();) {
+            Sack* sack = *sack_it++;
             Item* rune_item = sack->inventory->FindItemByName(rune_name);
             if (!rune_item) {
                 continue;
             }
             // Find and remove the inventory node that holds the rune.
-            POSITION item_node = nullptr;
-            for (POSITION item_it = sack->inventory->items.GetHeadPosition(); item_it != nullptr;) {
-                POSITION cur = item_it;
-                Item* item = sack->inventory->items.GetNext(item_it);
-                if (item == rune_item) {
-                    item_node = cur;
-                    break;
-                }
-            }
-            if (item_node != nullptr) {
-                sack->inventory->items.RemoveAt(item_node);
-            }
+            ListRemoveFirst(sack->inventory->items, rune_item);
             delete rune_item;
-            if (sack->inventory->items.GetCount() == 0) {
+            if (sack->inventory->items.empty()) {
                 // Sack is now empty: remove it from the map and the list.
                 MapStuff_Instance->RemoveSack(sack);
                 g_NetStru1_main.UntrackToken(sack);
-                POSITION sack_pos = sack_list->list.Find(sack);
-                if (sack_pos) {
-                    sack_list->list.RemoveAt(sack_pos);
-                }
+                ListRemoveFirst(sack_list->list, sack);
                 delete sack;
             } else {
                 g_NetStru1_main.BroadcastTokenState(sack, nullptr, 0);

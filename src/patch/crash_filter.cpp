@@ -233,8 +233,8 @@ __declspec(noinline) void EmergencySaveAllCharacters() {
         return;
     }
 
-    for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-        Player* player = g_PlayersList->list.GetNext(pos);
+    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+        Player* player = *pos++;
         if (player == nullptr || player->is_ai != 0 || player->main_unit == nullptr) {
             continue;
         }

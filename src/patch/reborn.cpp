@@ -123,9 +123,9 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
 
     int32_t has_treasures = 0;
     if (unit->inventory != nullptr) {
-        POSITION pos = unit->inventory->items.GetHeadPosition();
-        while (pos != nullptr) {
-            Item* item = unit->inventory->items.GetNext(pos);
+        auto pos = unit->inventory->items.begin();
+        while (pos != unit->inventory->items.end()) {
+            Item* item = *pos++;
             if (item != nullptr && item->item_id == ItemId::QUEST_TREASURE) {
                 has_treasures += item->count;
             }

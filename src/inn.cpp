@@ -154,9 +154,9 @@ void Inn::InnCreateQuests(Player* player) {
         static const int FACE_MAX = 5;
         int counts[FACE_MAX][TYPE_MAX] = {};
 
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (!p->is_ai) {
                 continue;
             }
@@ -170,9 +170,9 @@ void Inn::InnCreateQuests(Player* player) {
                 return;
             }
             #endif
-            POSITION upos = p->unit_list->unit_list.GetHeadPosition();
-            while (upos) {
-                Unit* u = p->unit_list->unit_list.GetNext(upos);
+            auto upos = p->unit_list->unit_list.begin();
+            while (upos != p->unit_list->unit_list.end()) {
+                Unit* u = *upos++;
                 if (u->summon_id) {
                     continue;
                 }
@@ -289,16 +289,16 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Unit*> candidates;
 
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (!p->is_ai || p == this->pOwner) {
                 continue;
             }
 
-            POSITION upos = p->unit_list->unit_list.GetHeadPosition();
-            while (upos) {
-                Unit* u = p->unit_list->unit_list.GetNext(upos);
+            auto upos = p->unit_list->unit_list.begin();
+            while (upos != p->unit_list->unit_list.end()) {
+                Unit* u = *upos++;
                 if (!u || !u->quest_kill_mark) {
                     continue;
                 }
@@ -355,16 +355,16 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Group*> candidates;
 
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (!p->is_ai || p == this->pOwner) {
                 continue;
             }
 
-            POSITION gpos = p->group_list->groups.GetHeadPosition();
-            while (gpos) {
-                Group* grp = p->group_list->groups.GetNext(gpos);
+            auto gpos = p->group_list->groups.begin();
+            while (gpos != p->group_list->groups.end()) {
+                Group* grp = *gpos++;
                 if (!grp->has_quest_kill) {
                     continue;
                 }
@@ -376,9 +376,9 @@ void Inn::InnCreateQuests(Player* player) {
                 }
 #endif
 
-                POSITION upos = grp->unit_list.GetHeadPosition();
-                while (upos) {
-                    Unit* u = grp->unit_list.GetNext(upos);
+                auto upos = grp->unit_list.begin();
+                while (upos != grp->unit_list.end()) {
+                    Unit* u = *upos++;
                     int def = u->GetQuestDefense();
                     if (def <= def_min || def >= def_max) {
                         continue;
@@ -408,9 +408,9 @@ void Inn::InnCreateQuests(Player* player) {
 
             int avg_x = 0, avg_y = 0, count = 0, max_exp = 0;
 
-            POSITION upos = grp->unit_list.GetHeadPosition();
-            while (upos) {
-                Unit* u = grp->unit_list.GetNext(upos);
+            auto upos = grp->unit_list.begin();
+            while (upos != grp->unit_list.end()) {
+                Unit* u = *upos++;
                 avg_x += u->position->x;
                 avg_y += u->position->y;
                 count++;
@@ -454,9 +454,9 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Unit*> candidates;
 
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (!p->is_ai) {
                 continue;
             }
@@ -464,9 +464,9 @@ void Inn::InnCreateQuests(Player* player) {
                 continue;
             }
 
-            POSITION upos = p->unit_list->unit_list.GetHeadPosition();
-            while (upos) {
-                Unit* u = p->unit_list->unit_list.GetNext(upos);
+            auto upos = p->unit_list->unit_list.begin();
+            while (upos != p->unit_list->unit_list.end()) {
+                Unit* u = *upos++;
                 if (!u->quest_intercept_mark) {
                     continue;
                 }
@@ -516,9 +516,9 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Group*> candidates;
 
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (!p->is_ai) {
                 continue;
             }
@@ -526,9 +526,9 @@ void Inn::InnCreateQuests(Player* player) {
                 continue;
             }
 
-            POSITION gpos = p->group_list->groups.GetHeadPosition();
-            while (gpos) {
-                Group* grp = p->group_list->groups.GetNext(gpos);
+            auto gpos = p->group_list->groups.begin();
+            while (gpos != p->group_list->groups.end()) {
+                Group* grp = *gpos++;
                 if (!grp->has_quest_intercept) {
                     continue;
                 }
@@ -536,9 +536,9 @@ void Inn::InnCreateQuests(Player* player) {
                 // Check units in the group
                 int32_t max_exp = 0;
                 bool ok = false;
-                POSITION upos = grp->unit_list.GetHeadPosition();
-                while (upos) {
-                    Unit* u = grp->unit_list.GetNext(upos);
+                auto upos = grp->unit_list.begin();
+                while (upos != grp->unit_list.end()) {
+                    Unit* u = *upos++;
                     int32_t def = u->GetQuestDefense();
                     if (def <= def_min || def >= def_max) {
                         continue;
@@ -561,9 +561,9 @@ void Inn::InnCreateQuests(Player* player) {
 
             int max_exp = 0;
 
-            POSITION upos = grp->unit_list.GetHeadPosition();
-            while (upos) {
-                Unit* u = grp->unit_list.GetNext(upos);
+            auto upos = grp->unit_list.begin();
+            while (upos != grp->unit_list.end()) {
+                Unit* u = *upos++;
                 if (u->worth > max_exp) {
                     max_exp = u->worth;
                 }
@@ -590,10 +590,10 @@ void Inn::InnCreateQuests(Player* player) {
         };
         std::vector<EscortCandidate> candidates;
 
-        if (static_cast<int32_t>(g_QuestMap.glues_map.size()) >= 2) {
-            POSITION upos = this->pOwner ? this->pOwner->unit_list->unit_list.GetHeadPosition() : nullptr;
-            while (upos) {
-                Unit* u = this->pOwner->unit_list->unit_list.GetNext(upos);
+        if (static_cast<int32_t>(g_QuestMap.glues_map.size()) >= 2 && this->pOwner != nullptr) {
+            auto& owner_units = this->pOwner->unit_list->unit_list;
+            for (auto upos = owner_units.begin(); upos != owner_units.end();) {
+                Unit* u = *upos++;
                 if (!u->quest_escort_mark || u->decay != Unit::DECAY_ALIVE) {
                     continue;
                 }
@@ -638,10 +638,10 @@ void Inn::InnCreateQuests(Player* player) {
         std::vector<Unit*> candidates;
 
         int escort_dest = g_QuestMap.PickRandomOtherInn(this->building_id);
-        if (escort_dest != 0) {
-            POSITION upos = this->pOwner ? this->pOwner->unit_list->unit_list.GetHeadPosition() : nullptr;
-            while (upos) {
-                Unit* u = this->pOwner->unit_list->unit_list.GetNext(upos);
+        if (escort_dest != 0 && this->pOwner != nullptr) {
+            auto& owner_units = this->pOwner->unit_list->unit_list;
+            for (auto upos = owner_units.begin(); upos != owner_units.end();) {
+                Unit* u = *upos++;
                 if (!u->quest_escort_mark || u->decay != Unit::DECAY_ALIVE) {
                     continue;
                 }
@@ -698,9 +698,9 @@ void Inn::InnCreateQuests(Player* player) {
         struct Candidate { Player* p; Building* b; };
         std::vector<Candidate> candidates;
 
-        POSITION pos = g_PlayersList->list.GetHeadPosition();
-        while (pos) {
-            Player* p = g_PlayersList->list.GetNext(pos);
+        auto pos = g_PlayersList->list.begin();
+        while (pos != g_PlayersList->list.end()) {
+            Player* p = *pos++;
             if (!p->is_ai || !this->pOwner) {
                 continue;
             }
@@ -723,10 +723,10 @@ void Inn::InnCreateQuests(Player* player) {
             int32_t pick = Random0N(candidates.size() - 1);
             const Candidate& candidate = candidates[pick];
 
-            POSITION upos = candidate.p->unit_list->unit_list.GetHeadPosition();
+            auto upos = candidate.p->unit_list->unit_list.begin();
             int32_t max_exp = 0;
-            while (upos) {
-                Unit* u = candidate.p->unit_list->unit_list.GetNext(upos);
+            while (upos != candidate.p->unit_list->unit_list.end()) {
+                Unit* u = *upos++;
                 if (u->worth > max_exp) {
                     max_exp = u->worth;
                 }
@@ -791,9 +791,9 @@ void Inn::InnCreateQuests(Player* player) {
 // 567d74 (client: 53df77)
 void Inn::RegenTick() {
     // Phase 1: Remove visitors whose owner has disconnected (is_active == 0).
-    POSITION pos = this->unit_list.unit_list.GetHeadPosition();
-    while (pos) {
-        Unit* unit = this->unit_list.unit_list.GetNext(pos);
+    auto pos = this->unit_list.unit_list.begin();
+    while (pos != this->unit_list.unit_list.end()) {
+        Unit* unit = *pos++;
 #ifndef A2CLIENT
         if (unit->pOwner == nullptr) {
             break;
@@ -815,7 +815,7 @@ void Inn::RegenTick() {
     roll_interval = Inn::DEFAULT_ROLL_INTERVAL;
 #endif;
 
-    if (this->quest_roll_counter > roll_interval && this->unit_list.unit_list.IsEmpty()) {
+    if (this->quest_roll_counter > roll_interval && this->unit_list.unit_list.empty()) {
         auto qpos = this->quest_map_per_player.begin();
         while (qpos != this->quest_map_per_player.end()) {
             uint32_t player_id;
@@ -1233,8 +1233,8 @@ void Inn::InnReward(Player* player) {
 
                 // Get the first effect on the item.
                 Effect* effect = nullptr;
-                if (equip->_effects.GetSize() != 0) {
-                    effect = equip->_effects.GetHead();
+                if (static_cast<int32_t>(equip->_effects.size()) != 0) {
+                    effect = equip->_effects.front();
                 }
                 if (!effect) {
                     continue;
@@ -1341,7 +1341,7 @@ void Inn::InnReward(Player* player) {
                 }
 
                 // Get the first effect on the copy.
-                effect = copy->_effects.GetHead();
+                effect = copy->_effects.front();
 
                 // Reduce magic volume by the cost and apply upgrade.
                 copy->magic_volume = copy->magic_volume - mana_cost * upgrade_points;
@@ -1432,12 +1432,12 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
 
     // Find and remove humanoid from the inn's unit list
     {
-        POSITION pos = this->unit_list.unit_list.GetHeadPosition();
-        while (pos) {
-            POSITION cur_pos = pos;
-            Unit* u = this->unit_list.unit_list.GetNext(pos);
+        auto pos = this->unit_list.unit_list.begin();
+        while (pos != this->unit_list.unit_list.end()) {
+            auto cur_pos = pos;
+            Unit* u = *pos++;
             if (u == (Unit*)humanoid) {
-                this->unit_list.unit_list.RemoveAt(cur_pos);
+                this->unit_list.unit_list.erase(cur_pos);
                 break;
             }
         }
@@ -1511,15 +1511,15 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         break;
                     }
                     case Quest::KIND_INTERCEPT_GROUP: { // Intercept group
-                        POSITION ppos = g_PlayersList->list.GetHeadPosition();
+                        auto ppos = g_PlayersList->list.begin();
                         Player* pl = nullptr;
-                        while (ppos) {
-                            pl = g_PlayersList->list.GetNext(ppos);
+                        while (ppos != g_PlayersList->list.end()) {
+                            pl = *ppos++;
                             if (pl->is_ai) {
-                                POSITION gpos = pl->group_list->groups.GetHeadPosition();
+                                auto gpos = pl->group_list->groups.begin();
                                 bool found_group = false;
-                                while (gpos) {
-                                    Group* grp = pl->group_list->groups.GetNext(gpos);
+                                while (gpos != pl->group_list->groups.end()) {
+                                    Group* grp = *gpos++;
                                     if (grp->group_id == this->active_quest->quest_data.obj) {
                                         grp->order_state->active = 1;
                                         uint8_t y = this->position->GetY();
@@ -1547,7 +1547,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
         // Look up Inventory from rewards_per_player
         Inventory* item_list = nullptr;
         if (MapLookup(this->rewards_per_player, player_id, item_list)) {
-            int32_t inv_count = item_list->items.GetCount();
+            int32_t inv_count = static_cast<int32_t>(item_list->items.size());
             Item* item = item_list->TakeItemAt(id, 0xFFFF);
             if (item != nullptr) {
                 uint16_t item_hash = item->item_id;
@@ -1568,8 +1568,8 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                             humanoid->pOwner->unit_list->AddTail(new_unit);
 
                             Group* new_group = new Group();
-                            CList<Group*>& grp_list = humanoid->pOwner->group_list->groups;
-                            POSITION node = grp_list.AddTail(new_group);
+                            std::list<Group*>& grp_list = humanoid->pOwner->group_list->groups;
+                            grp_list.push_back(new_group);
 
                             new_group->AddUnit(new_unit);
                             g_World->ResetUnitToHold(new_unit);
@@ -1680,11 +1680,11 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
             this->rewards_per_player.erase(player_id);
 
             // Delete all remaining items from the inventory
-            while (item_list->items.GetCount() > 0) {
-                Item* remaining = item_list->items.GetHead();
-                POSITION pos = item_list->items.Find(remaining);
-                if (pos) {
-                    item_list->items.RemoveAt(pos);
+            while (static_cast<int32_t>(item_list->items.size()) > 0) {
+                Item* remaining = item_list->items.front();
+                auto pos = ListFind(item_list->items, remaining);
+                if (pos != item_list->items.end()) {
+                    item_list->items.erase(pos);
                 }
                 delete remaining;
             }

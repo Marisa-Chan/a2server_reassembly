@@ -7,6 +7,7 @@
 #include "logic.h"
 #include "map_stuff.h"
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "perf.h"
 #include "unit_list.h"
 #include "token.h"
@@ -178,7 +179,7 @@ struct World {
     int32_t MinimalGuardRange;
     Diplomacy diplomacy;
     int32_t skip_presence_grid;
-    CList<Action> action_list;
+    std::list<Action> action_list;
     uint8_t gap_0xbc08[400];
     Action scrape_action;
     uint8_t waypoint_table[16];
@@ -205,9 +206,9 @@ struct World {
     int32_t trigger_variables[1000];
     void* references[1000]; // Array of User*, Group* and Player* objects
     uint8_t trigger_results[1000];
-    CList<TriggerCheck>* trigger_checks;
+    std::list<TriggerCheck>* trigger_checks;
     CArray<TriggerAction>* trigger_actions;
-    CList<Trigger>* triggers;
+    std::list<Trigger>* triggers;
     char name[100]; // Not sure it's 100 bytes
     ResFile* gap_0xeb1c;
 
@@ -234,7 +235,7 @@ public:
     void ExecuteTriggerActions(); // 5b0a6a (client: 57ebda)
     Unit* PickRelationUnitNear(uint16_t pos_yx, uint8_t range, Player* owner, int32_t is_defensive); // 5b61d0 (client: 584340)
     void ProcessVirtualCasters(); // 5b6346 (client: 5844b6)
-    void CollectRayTargets(Unit* caster, Unit* target, CList<Unit*>* units, uint32_t rays, uint32_t max_range); // 5b5ca8 (client: 583e18) - collect units hit by a multi-ray spell
+    void CollectRayTargets(Unit* caster, Unit* target, std::list<Unit*>* units, uint32_t rays, uint32_t max_range); // 5b5ca8 (client: 583e18) - collect units hit by a multi-ray spell
     uint16_t PackDistFacing(Unit* unit1, Unit* unit2); // 5b5c2b (client: 583d9b) - packed distance/facing metric between two units
     void ProcessPlayerGroupAi(Player* player); // 5abf50 (client: 57a0c0)
 

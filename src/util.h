@@ -17,31 +17,6 @@ void __cdecl XorData(void* data, uint32_t size); // 51fd7d (client: 50feed)
 
 CString XorRegString(const CString& str); // 43d1a9 (client: 43f5b9)
 
-template<typename TYPE, class HLDR = CList<TYPE*> >
-struct Listerator {
-    HLDR *holder = nullptr;
-    POSITION position = NULL;
-
-    TYPE* Begin(HLDR &hld) {
-        this->holder = &hld;
-        this->position = hld.GetHeadPosition();
-
-        if (this->position == NULL) {
-            return nullptr;
-        }
-
-        return this->GetNext();
-    }
-
-    TYPE* GetNext() {
-        if (this->position == NULL) {
-            return nullptr;
-        }
-
-        return this->holder->GetNext(this->position);
-    }
-};
-
 
 inline void SetU8(void* buf, uint8_t value) {
     *(uint8_t*)buf = value;

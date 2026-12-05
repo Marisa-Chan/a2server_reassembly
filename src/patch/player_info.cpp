@@ -34,8 +34,8 @@ void PI_Reset() {
         PI_Clear(g_PlayerInfo[i]);
     }
 
-    for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-        Player* player = g_PlayersList->list.GetNext(pos);
+    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+        Player* player = *pos++;
         if (player == nullptr) {
             continue;
         }

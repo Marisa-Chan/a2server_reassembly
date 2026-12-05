@@ -86,8 +86,8 @@ uint32_t QueryScrolls(Unit* character, uint32_t level, bool elven) {
 
     uint32_t retval = 0;
 
-    for (POSITION pos = character->inventory->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = character->inventory->items.GetNext(pos);
+    for (auto pos = character->inventory->items.begin(); pos != character->inventory->items.end();) {
+        Item* item = *pos++;
         if (item == nullptr) {
             continue;
         }
@@ -164,8 +164,8 @@ bool CheckItemLevel(Item* item, uint32_t level) {
         item_level = 1; // allowed, easy
     }
 
-    for (POSITION pos = item->_effects.GetHeadPosition(); pos != nullptr;) {
-        Effect* parm = item->_effects.GetNext(pos);
+    for (auto pos = item->_effects.begin(); pos != item->_effects.end();) {
+        Effect* parm = *pos++;
         if (parm == nullptr) {
             continue;
         }
@@ -235,8 +235,8 @@ uint32_t QueryItems(Unit* character, uint32_t level) {
     uint32_t retval = 0;
 
     // in bag
-    for (POSITION pos = character->inventory->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = character->inventory->items.GetNext(pos);
+    for (auto pos = character->inventory->items.begin(); pos != character->inventory->items.end();) {
+        Item* item = *pos++;
         if (item != nullptr && CheckItemLevel(item, level)) {
             retval += item->count;
         }

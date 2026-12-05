@@ -8,8 +8,8 @@ Inventory::Inventory() {
 
 // 551e55 (client: 533747)
 Inventory::Inventory(const Inventory* src) {
-    for (POSITION pos = src->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = src->items.GetNext(pos);
+    for (auto it = src->items.begin(); it != src->items.end(); ++it) {
+        Item* item = *it;
         this->PutItemIntoBagAtDefault(item->Clone());
     }
     this->default_position = src->default_position;
@@ -18,11 +18,10 @@ Inventory::Inventory(const Inventory* src) {
 
 // 551c7a (client: 5336ff)
 Inventory::~Inventory() {
-    for (POSITION pos = this->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = this->items.GetNext(pos);
-        delete item;
+    for (auto it = this->items.begin(); it != this->items.end(); ++it) {
+        delete *it;
     }
-    this->items.RemoveAll();
+    this->items.clear();
 }
 
 // 551fa3 (client: 5337e4)
@@ -41,8 +40,8 @@ void Inventory::PutItemIntoBag(int32_t pos, Item* item) {
     // Check if item is stackable
     if (item->IsSimpleItem() != 0) {
         // Try to find an existing stackable item with the same item_id
-        for (POSITION p = this->items.GetHeadPosition(); p != nullptr;) {
-            Item* existing = this->items.GetNext(p);
+        for (auto it = this->items.begin(); it != this->items.end(); ++it) {
+            Item* existing = *it;
             if (existing->item_id == item->item_id && existing->IsSimpleItem() != 0) {
                 // Stack them together
                 this->total_weight += item->weight * item->count;
@@ -55,20 +54,20 @@ void Inventory::PutItemIntoBag(int32_t pos, Item* item) {
     }
 
     // Insert item at the specified position
-    int32_t count = this->items.GetCount();
+    int32_t count = static_cast<int32_t>(this->items.size());
     if (pos >= count) {
         // Add at tail
-        this->items.AddTail(item);
+        this->items.push_back(item);
     } else {
         // Insert at position
-        POSITION insert_pos = this->items.GetHeadPosition();
-        for (int32_t i = 0; i < pos && insert_pos != nullptr; i++) {
-            this->items.GetNext(insert_pos);
+        auto insert_pos = this->items.begin();
+        for (int32_t i = 0; i < pos && insert_pos != this->items.end(); i++) {
+            ++insert_pos;
         }
-        if (insert_pos != nullptr) {
-            this->items.InsertBefore(insert_pos, item);
+        if (insert_pos != this->items.end()) {
+            this->items.insert(insert_pos, item);
         } else {
-            this->items.AddTail(item);
+            this->items.push_back(item);
         }
     }
 
@@ -85,8 +84,8 @@ void Inventory::AddItem(int32_t amount, Item* item) {
     // Check if item is stackable
     if (item->IsSimpleItem() != 0) {
         // Try to find an existing stackable item with the same item_id and shelf id
-        for (POSITION it = this->items.GetHeadPosition(); it != nullptr;) {
-            Item* existing = this->items.GetNext(it);
+        for (auto it = this->items.begin(); it != this->items.end(); ++it) {
+            Item* existing = *it;
             if (existing->item_id == item->item_id && existing->IsSimpleItem() != 0 && existing->shelf_id == item->shelf_id) {
                 // Stack them together
                 this->total_weight += item->weight * item->count;
@@ -99,19 +98,19 @@ void Inventory::AddItem(int32_t amount, Item* item) {
     }
 
     // Insert item at the specified position
-    if (amount >= this->items.GetCount()) {
+    if (amount >= static_cast<int32_t>(this->items.size())) {
         // Add at tail
-        this->items.AddTail(item);
+        this->items.push_back(item);
     } else {
         // Insert at position
-        POSITION insert_pos = this->items.GetHeadPosition();
-        for (int32_t i = 0; i < amount; i++) {
-            this->items.GetNext(insert_pos);
+        auto insert_pos = this->items.begin();
+        for (int32_t i = 0; i < amount && insert_pos != this->items.end(); i++) {
+            ++insert_pos;
         }
-        if (insert_pos != nullptr) {
-            this->items.InsertBefore(insert_pos, item);
+        if (insert_pos != this->items.end()) {
+            this->items.insert(insert_pos, item);
         } else {
-            this->items.AddHead(item);
+            this->items.push_front(item);
         }
     }
 
@@ -121,7 +120,7 @@ void Inventory::AddItem(int32_t amount, Item* item) {
 
 // 552a42 (client: 533b7d) - Transfer all items from src into this inventory
 void Inventory::TransferFrom(Inventory* src) {
-    if (!src || this->items.GetCount() >= 0x400) {
+    if (!src || this->items.size() >= 0x400) {
         return;
     }
 
@@ -133,15 +132,15 @@ void Inventory::TransferFrom(Inventory* src) {
         this->PutItemIntoBagAtDefault(item);
     }
 
-    src->items.RemoveAll();
+    src->items.clear();
     src->~Inventory();
     delete src;
 }
 
 // 552b6b (client: 533c07) - Find item by item_id
 Item* Inventory::FindItemById(uint16_t item_id) {
-    for (POSITION pos = this->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = this->items.GetNext(pos);
+    for (auto it = this->items.begin(); it != this->items.end(); ++it) {
+        Item* item = *it;
         if (item->item_id == item_id) {
             return item;
         }
@@ -162,35 +161,32 @@ Item* Inventory::TakeItemById(uint16_t item_id) {
         return taken;
     }
 
-    POSITION pos = this->items.Find(item);
-    if (pos != nullptr) {
-        this->items.RemoveAt(pos);
-    }
+    ListRemoveFirst(this->items, item);
 
     this->total_weight -= item->weight * item->count;
     return item;
 }
 
 // split from 552e42 (client: 533cd8)
-Item* Inventory::PeekItemAt(int32_t item_number, POSITION* out_pos) {
-    if (item_number < 0 || item_number >= this->items.GetCount()) {
+Item* Inventory::PeekItemAt(int32_t item_number, std::list<Item*>::iterator* out_pos) {
+    if (item_number < 0 || item_number >= static_cast<int32_t>(this->items.size())) {
         return nullptr;
     }
 
-    POSITION it = this->items.FindIndex(item_number);
-    if (it == nullptr) {
+    auto it = ListNth(this->items, item_number);
+    if (it == this->items.end()) {
         return nullptr;
     }
 
     if (out_pos != nullptr) {
         *out_pos = it;
     }
-    return this->items.GetAt(it);
+    return *it;
 }
 
 // split from 552e42 (client: 533cd8)
-Item* Inventory::TakeItemAtPos(POSITION it, int32_t count) {
-    if (it == nullptr) {
+Item* Inventory::TakeItemAtPos(std::list<Item*>::iterator it, int32_t count) {
+    if (it == this->items.end()) {
         return nullptr;
     }
     // Patch-only hardening: the retail function has no test on count (552e42 tests only the
@@ -199,7 +195,7 @@ Item* Inventory::TakeItemAtPos(POSITION it, int32_t count) {
         return nullptr;
     }
 
-    Item* item = this->items.GetAt(it);
+    Item* item = *it;
     if (item == nullptr) {
         return nullptr;
     }
@@ -212,14 +208,14 @@ Item* Inventory::TakeItemAtPos(POSITION it, int32_t count) {
         return taken;
     }
 
-    this->items.RemoveAt(it);
+    this->items.erase(it);
     this->total_weight -= item->weight * item->count;
     return item;
 }
 
 // 552e42 (client: 533cd8)
 Item* Inventory::TakeItemAt(int32_t item_number, int32_t count) {
-    POSITION it = nullptr;
+    auto it = this->items.end();
     if (this->PeekItemAt(item_number, &it) == nullptr) {
         return nullptr;
     }
@@ -228,8 +224,8 @@ Item* Inventory::TakeItemAt(int32_t item_number, int32_t count) {
 
 // 5530a2 (client: none) - Find item by name, returns nullptr if not found
 Item* Inventory::FindItemByName(const char* name) {
-    for (POSITION pos = this->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = this->items.GetNext(pos);
+    for (auto it = this->items.begin(); it != this->items.end(); ++it) {
+        Item* item = *it;
         if (item->item_id.slot == item_slot::magic_item) {
             if (item->world_equip->name == name) {
                 return item;
@@ -243,19 +239,19 @@ Item* Inventory::FindItemByName(const char* name) {
 void Inventory::SerializeItems(BinaryArchive& ar) {
     uint32_t cnt;
     if (ar.IsStoring()) {
-        cnt = this->items.GetCount();
+        cnt = static_cast<uint32_t>(this->items.size());
         ar.Write(&cnt, 4);
 
-        for (POSITION pos = this->items.GetHeadPosition(); pos != nullptr;) {
-            Item* itm = this->items.GetNext(pos);
+        for (auto it = this->items.begin(); it != this->items.end(); ++it) {
+            Item* itm = *it;
             ar.WriteObject(itm);
         }
     } else {
-        this->items.RemoveAll();
+        this->items.clear();
         ar.Read(&cnt, 4);
-        for (int i = 0; i < cnt; i++) {
+        for (uint32_t i = 0; i < cnt; i++) {
             Item* itm = (Item*)ar.ReadObject(SERIAL_CLASS(Item));
-            this->items.AddTail(itm);
+            this->items.push_back(itm);
         }
     }
 }

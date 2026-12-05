@@ -6,6 +6,7 @@
 #include <afxtempl.h>
 
 #include "core/binary_archive.h"
+#include "core/list_util.h"
 
 
 class Building;
@@ -14,7 +15,7 @@ class Shop;
 class Inn;
 struct TokenPos;
 
-class BuildingsList : public CList<Building*> {
+class BuildingsList : public std::list<Building*> {
     // No fields.
 public:
     Building* FindById(uint16_t id); // 557db2 (client: 535cc5) - Look up building by ID

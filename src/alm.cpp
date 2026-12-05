@@ -337,7 +337,7 @@ MapAlm::MapAlm(const char* filename) {
                     file->Read(data->argument_values, sizeof(data->argument_values));
                     file->Read(data->argument_types, sizeof(data->argument_types));
                     file->Read(data->argument_names, sizeof(data->argument_names));
-                    this->logic_instances.AddTail(data);
+                    this->logic_instances.push_back(data);
                 }
                 int32_t check_count;
                 file->Read(&check_count, 4);
@@ -350,7 +350,7 @@ MapAlm::MapAlm(const char* filename) {
                     file->Read(data->argument_values, sizeof(data->argument_values));
                     file->Read(data->argument_types, sizeof(data->argument_types));
                     file->Read(data->argument_names, sizeof(data->argument_names));
-                    this->logic_checks.AddTail(data);
+                    this->logic_checks.push_back(data);
                 }
                 int32_t num_triggers;
                 file->Read(&num_triggers, 4);
@@ -513,13 +513,13 @@ MapAlm::~MapAlm() {
         }
     }
 
-    while (!this->logic_instances.IsEmpty()) {
-        MapLogicData* data = this->logic_instances.RemoveHead();
+    while (!this->logic_instances.empty()) {
+        MapLogicData* data = ListPopFront(this->logic_instances);
         delete data;
     }
 
-    while (!this->logic_checks.IsEmpty()) {
-        MapLogicData* data = this->logic_checks.RemoveHead();
+    while (!this->logic_checks.empty()) {
+        MapLogicData* data = ListPopFront(this->logic_checks);
         delete data;
     }
 

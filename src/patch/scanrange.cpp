@@ -108,7 +108,7 @@ void SR_Step() {
     if (g_ServerUnits == nullptr || g_World == nullptr || MapStuff_Instance == nullptr) {
         return;
     }
-    CList<Unit*>& units = g_ServerUnits->unit_list;
+    std::list<Unit*>& units = g_ServerUnits->unit_list;
 
     for (int i = 0; i < 32; i++) {
         if (!g_PlayerInfo[i].Exists) {
@@ -120,8 +120,8 @@ void SR_Step() {
         memset(g_PlayerInfo[i].Vision, 0, sizeof(g_PlayerInfo[i].Vision));
     }
 
-    for (POSITION it = units.GetHeadPosition(); it != nullptr;) {
-        Unit* unit = units.GetNext(it);
+    for (auto it = units.begin(); it != units.end();) {
+        Unit* unit = *it++;
         if (unit != nullptr && unit->pOwner != nullptr && unit != unit->pOwner->main_unit) {
             SR_UpdateUnit(unit);
         }

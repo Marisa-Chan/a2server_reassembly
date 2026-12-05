@@ -22,8 +22,8 @@ TriggerCheck& TriggerCheck::operator=(const TriggerCheck& other) {
 // 5afd79 (client: 57dee9)
 Trigger::Trigger() {
     memset(this, 0, sizeof(Trigger));
-    this->checks = new CList<Check>();
-    this->actions = new CList<int32_t>();
+    this->checks = new std::list<Check>();
+    this->actions = new std::list<int32_t>();
 }
 
 // 5afe3d (client: 57dfad)
@@ -35,15 +35,15 @@ Trigger::~Trigger() {
 // 5b006e (client: 57e1de)
 Trigger& Trigger::operator=(const Trigger& other) {
     memcpy(this, &other, sizeof(Trigger));
-    this->checks = new CList<Check>();
-    this->actions = new CList<int32_t>();
-    for (POSITION it = other.checks->GetHeadPosition(); it != nullptr;) {
-        Check& check = other.checks->GetNext(it);
-        this->checks->AddTail(check);
+    this->checks = new std::list<Check>();
+    this->actions = new std::list<int32_t>();
+    for (auto it = other.checks->begin(); it != other.checks->end();) {
+        Check& check = *it++;
+        this->checks->push_back(check);
     }
-    for (POSITION it = other.actions->GetHeadPosition(); it != nullptr;) {
-        int32_t action = other.actions->GetNext(it);
-        this->actions->AddTail(action);
+    for (auto it = other.actions->begin(); it != other.actions->end();) {
+        int32_t action = *it++;
+        this->actions->push_back(action);
     }
     return *this;
 }

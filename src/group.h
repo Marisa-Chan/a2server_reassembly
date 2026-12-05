@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <afxtempl.h>
+#include "core/list_util.h"
 
 #include "core/binary_archive.h"
 
@@ -53,7 +54,7 @@ public:
     uint8_t presence_detected;
     uint8_t gap_0x46[2];
     uint32_t active; // Modified by the "Suspend group" trigger action.
-    CList<uint16_t>* list;
+    std::list<uint16_t>* list;
 };
 
 class Player;
@@ -61,9 +62,9 @@ class Unit;
 
 class Group {
 public:
-    CList<Unit*> unit_list;
+    std::list<Unit*> unit_list;
     uint32_t group_id;
-    CList<uint16_t> saved_positions;
+    std::list<uint16_t> saved_positions;
     GroupOrderState* order_state;
     uint32_t saved_ptr;
     Player* owner;
@@ -86,7 +87,7 @@ public:
 
 
 struct GroupList {
-    CList<Group*> groups;
+    std::list<Group*> groups;
 
     GroupList(); // 5555f2 (client: 534d7b)
     ~GroupList(); // 555874 (client: 534e74)

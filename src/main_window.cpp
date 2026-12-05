@@ -178,8 +178,8 @@ static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wPar
             // give the admin commands. Without one (dedicated server) it is logged
             // and dropped.
             Player* console_player = nullptr;
-            for (POSITION it = g_NetStru1_main.active_connects.GetHeadPosition(); it != nullptr;) {
-                NetClientPeer* cli = g_NetStru1_main.active_connects.GetNext(it);
+            for (auto it = g_NetStru1_main.active_connects.begin(); it != g_NetStru1_main.active_connects.end();) {
+                NetClientPeer* cli = *it++;
                 if (cli->is_local_player != 0 && g_PlayersList != nullptr) {
                     console_player = g_PlayersList->FindById(cli->player_id);
                     break;
@@ -426,9 +426,8 @@ void ServerControlDialog::OnKickPlayer() {
 
     Player* selected = nullptr;
 
-    Listerator<Player> it;
-    Player* player = it.Begin(g_PlayersList->list);
-    while (player != nullptr) {
+    for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end(); ++it) {
+        Player* player = *it;
         if (player->is_ai == 0) {
             if (index == target_index) {
                 selected = player;
@@ -436,11 +435,9 @@ void ServerControlDialog::OnKickPlayer() {
             }
             ++index;
         }
-
-        player = it.GetNext();
     }
 
-    player = selected;
+    Player* player = selected;
     if (player == nullptr) {
         return;
     }
@@ -2471,10 +2468,10 @@ void MainWindow::ServerTickPump() {
     if (g_Server->object_lists->sack_list) {
         CString str;
         str.Format(txt_patch.GetLine(66), g_PlayersList->CountHumanPlayers(),
-                                            g_ServerUnits->unit_list.GetCount(),
-                                            g_Server->object_lists->building_list->GetCount(),
-                                            g_Server->object_lists->units_list->unit_list.GetCount(),
-                                            g_Server->object_lists->sack_list->list.GetCount(),
+                                            static_cast<int32_t>(g_ServerUnits->unit_list.size()),
+                                            static_cast<int32_t>(g_Server->object_lists->building_list->size()),
+                                            static_cast<int32_t>(g_Server->object_lists->units_list->unit_list.size()),
+                                            static_cast<int32_t>(g_Server->object_lists->sack_list->list.size()),
                                             g_Server->last_window_ms / 10,
                                             sredne,
                                             (const char*)this->current_map_name,
@@ -2492,8 +2489,8 @@ void MainWindow::ServerTickPump() {
 
     ::SendMessageA(this->players_list_box_hwnd, LB_RESETCONTENT, 0, 0);
 
-    for (POSITION it = g_PlayersList->list.GetHeadPosition(); it; ) {
-        Player* pl = g_PlayersList->list.GetNext(it);
+    for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end(); ) {
+        Player* pl = *it++;
         if (pl->is_ai == 0) {
             CString s = pl->name;
             if (pl->is_logged_in == 0) {
@@ -2514,8 +2511,8 @@ void MainWindow::ServerTickPump() {
     
     if (sel >= 0) {
         int i = 0;
-        for (POSITION it = g_PlayersList->list.GetHeadPosition(); it; ) {
-            Player* pl = g_PlayersList->list.GetNext(it);
+        for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end(); ) {
+            Player* pl = *it++;
             if (pl->is_ai == 0) {
                 if (i == sel) {
                     selpl = pl;
@@ -3916,8 +3913,8 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 }
 
                 if (ScenarioIsTownAvailable(0) == 0) {
-                    CList<ScenarioLocation*>* locs = ScenarioGetAvailableLocations();
-                    ScenarioEnterLocation(locs->GetHead());
+                    std::list<ScenarioLocation*>* locs = ScenarioGetAvailableLocations();
+                    ScenarioEnterLocation(locs->front());
                     PostMessage(MAIN_MSG_ENTER_SCENARIO_LOCATION, 0, 0);
                 } else {
                     this->vis_globalmap->umoirMapMode = 0;
@@ -6176,7 +6173,7 @@ break;
 
         Group* grp = new Group();
 
-        pl->group_list->groups.AddTail(grp);
+        pl->group_list->groups.push_back(grp);
 
         grp->AddUnit(unit);
         g_World->ResetUnitToHold(unit);

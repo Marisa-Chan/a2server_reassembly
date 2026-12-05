@@ -389,9 +389,9 @@ void KillPlayerUnits(Player* target, Player* caster) {
         return;
     }
 
-    CList<Unit*>& list = g_ServerUnits->unit_list;
-    for (POSITION pos = list.GetHeadPosition(); pos != nullptr;) {
-        Unit* unit = list.GetNext(pos);
+    std::list<Unit*>& list = g_ServerUnits->unit_list;
+    for (auto pos = list.begin(); pos != list.end();) {
+        Unit* unit = *pos++;
         if (unit == nullptr || unit->pOwner != target) {
             continue;
         }
@@ -409,9 +409,9 @@ void KillAllUnits(Player* caster, bool ai_only) {
         return;
     }
 
-    CList<Unit*>& list = g_ServerUnits->unit_list;
-    for (POSITION pos = list.GetHeadPosition(); pos != nullptr;) {
-        Unit* unit = list.GetNext(pos);
+    std::list<Unit*>& list = g_ServerUnits->unit_list;
+    for (auto pos = list.begin(); pos != list.end();) {
+        Unit* unit = *pos++;
         if (unit == nullptr) {
             continue;
         }
@@ -432,9 +432,9 @@ void OwnUnits(Player* from, Player* to) {
         return;
     }
 
-    CList<Unit*>& list = g_ServerUnits->unit_list;
-    for (POSITION pos = list.GetHeadPosition(); pos != nullptr;) {
-        Unit* unit = list.GetNext(pos);
+    std::list<Unit*>& list = g_ServerUnits->unit_list;
+    for (auto pos = list.begin(); pos != list.end();) {
+        Unit* unit = *pos++;
         if (unit == nullptr) {
             break;
         }

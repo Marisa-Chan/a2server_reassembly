@@ -50,7 +50,6 @@ public:
     uint16_t delivery_item_id;
     uint8_t gap_0xd6[2];
     uint32_t quest_roll_counter; // 120 in vanilla.
-    POSITION selected_quest;
     QuestMap* quest_map;
     Quest* active_quest;
     uint8_t gap_0xe8[4];

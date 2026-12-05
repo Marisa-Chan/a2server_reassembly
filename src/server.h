@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "core/datetime.h"
 #include "map_stuff.h"
 #include "token.h"
@@ -62,8 +63,8 @@ struct ServerObjectLists {
     SpellEffectList* effects_list;
     SackList* sack_list;
     UnitList* units_list;
-    CList<VirtualCaster*> virtual_casters_list;
-    CList<Unit*> dummy_casters_list;
+    std::list<VirtualCaster*> virtual_casters_list;
+    std::list<Unit*> dummy_casters_list;
 
     static ServerObjectLists Instance; //6cf390
 
@@ -86,7 +87,7 @@ public:
 };
 
 struct SackList {
-    CList<Sack*> list;
+    std::list<Sack*> list;
 
 public:
     void ClearSentToMask(Player* player); // 554b03 (client: 534ac8) - Clear unit vision mask bits for player across this sack list
@@ -110,7 +111,7 @@ public: // VTable at 0060f6dc.
     SpellEffectList(); // 55837d (client: 535f0b)
     ~SpellEffectList(); // 5583ed (client: 535f2d)
 public:
-    CList<SpellEffect*> list;
+    std::list<SpellEffect*> list;
 };
 
 class MapLoader : public CObject { // Aka `A2Srv_1`.

@@ -373,7 +373,7 @@ void ShopAssortment::AddMagicItems(CArray<MagicItem>* items) {
         }
 
         Effect* effect = new Effect();
-        item->_effects.AddTail(effect);
+        item->_effects.push_back(effect);
         effect->effect_id = modifier::teachspell;
         effect->spell_or_damage = (int16_t)spell_id;
 

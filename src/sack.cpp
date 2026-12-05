@@ -39,8 +39,8 @@ void Sack::Init() {
 // 55401e (client: 5345b7)
 void Sack::CalcContentsValue() {
     this->worth = this->money;
-    for (POSITION pos = this->inventory->items.GetHeadPosition(); pos != nullptr;) {
-        Item* item = this->inventory->items.GetNext(pos);
+    for (auto pos = this->inventory->items.begin(); pos != this->inventory->items.end();) {
+        Item* item = *pos++;
         this->worth += item->worth;
     }
 }

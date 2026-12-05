@@ -79,12 +79,11 @@ void DropRndItems(Inventory* item_list_src, Inventory* item_list_dst, float prob
         return;
     }
 
-    POSITION src_current = item_list_src->items.GetTailPosition();
-    int ind = item_list_src->items.GetCount() - 1;
+    int ind = static_cast<int>(item_list_src->items.size()) - 1;
     std::vector<IndNum> to_remove;
 
-    while (src_current != nullptr) {
-        Item* item = item_list_src->items.GetPrev(src_current);
+    for (auto it = item_list_src->items.rbegin(); it != item_list_src->items.rend(); ++it) {
+        Item* item = *it;
         if (item == nullptr || item->item_id == ItemId::QUEST_TREASURE) {
             ind--;
             continue;
@@ -131,7 +130,7 @@ void DropRndWearedItems(Unit* unit, Inventory* item_list_dst, float probability)
 
 void CopyInventoryToMap(Unit* unit, Inventory* inventory, int32_t money, int32_t main_unit)
 {
-    if (inventory->items.GetCount() > 0 || money != 0) {
+    if (static_cast<int32_t>(inventory->items.size()) > 0 || money != 0) {
         unit->CreateSackFromInventory(inventory, money, main_unit);
     } else {
         delete inventory;
@@ -156,13 +155,13 @@ void DropPartially(Unit* unit, Inventory* /*unused*/, int32_t money, int32_t mai
         if (IsGigaPlayer(unit) || IsPurePlayer(unit)) {
             delete bag;
         } else {
-            if (bag->items.GetCount() > 0 || money != 0) {
+            if (static_cast<int32_t>(bag->items.size()) > 0 || money != 0) {
                 PoisonStapleCell(unit->position);
             }
             CopyInventoryToMap(unit, bag, money, main_unit);
         }
     } else if (unit->inventory != nullptr) {
-        bool will_drop = unit->inventory->items.GetCount() > 0 || money != 0;
+        bool will_drop = static_cast<int32_t>(unit->inventory->items.size()) > 0 || money != 0;
         if (will_drop) {
             StapleCellOnMobKill(unit);
         }

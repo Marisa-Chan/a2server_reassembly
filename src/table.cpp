@@ -820,7 +820,7 @@ Item* GameDataRes::FindItemTemplate(CString* name) {
         if (base_name == this->magic_items[i].name) {
             Item* item = new Item(item_slot::magic_item, (uint8_t)i);
             if (extra.GetLength() > 0) {
-                item->_effects.RemoveAll();
+                item->_effects.clear();
                 item->ApplyPropertyString(extra);
             }
             return item;

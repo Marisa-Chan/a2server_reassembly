@@ -91,18 +91,18 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
                 effect_bytes_remaining -= 1;
             }
 
-            item->_effects.AddTail(effect);
+            item->_effects.push_back(effect);
         }
     }
 
     item->CalcValue();
 
-    if (stored_price == 2 && !item->_effects.IsEmpty()) {
+    if (stored_price == 2 && !item->_effects.empty()) {
         Effect* effect = new Effect();
         effect->effect_id = modifier::price;
         effect->spell_or_damage = 2;
         effect->spell_value = 0;
-        item->_effects.AddTail(effect);
+        item->_effects.push_back(effect);
         item->CalcValue();
     }
 
@@ -110,7 +110,7 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
 
     if (item->IsArtifact() == 0) {
         while (item->magic_volume < 0) {
-            Effect* first_effect = item->_effects.IsEmpty() ? nullptr : item->_effects.GetHead();
+            Effect* first_effect = item->_effects.empty() ? nullptr : item->_effects.front();
             if (first_effect == nullptr || first_effect->full_magic_value < 2) {
                 break;
             }
@@ -119,7 +119,7 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
             item->RecalcFromTemplate();
         }
     } else if (item->material_id != material::gold && item->material_id != material::steel) {
-        Effect* first_effect = item->_effects.IsEmpty() ? nullptr : item->_effects.GetHead();
+        Effect* first_effect = item->_effects.empty() ? nullptr : item->_effects.front();
         if (first_effect != nullptr && first_effect->effect_id == modifier::body && first_effect->full_magic_value > 3) {
             first_effect->spell_or_damage = 3;
             first_effect->spell_value = 0;
@@ -233,10 +233,10 @@ Item::Item(const Item* src) : Token(*src) {
     this->shelf_refcount = src->shelf_refcount;
     this->shelf_id = src->shelf_id;
     this->upgraded_at_inn = 0;
-    POSITION pos = src->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = src->_effects.GetNext(pos);
-        this->_effects.AddTail(new Effect(e));
+    auto pos = src->_effects.begin();
+    while (pos != src->_effects.end()) {
+        Effect* e = *pos++;
+        this->_effects.push_back(new Effect(e));
     }
 }
 
@@ -263,9 +263,9 @@ Item* Item::Equip(Unit* pUnit) {
         return this;
     }
 
-    POSITION pos = this->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = this->_effects.GetNext(pos);
+    auto pos = this->_effects.begin();
+    while (pos != this->_effects.end()) {
+        Effect* e = *pos++;
         if (e->usage_type == Effect::USAGE_PERMANENT) {
             e->usage_type |= Effect::USAGE_SINGLE_USE;
         }
@@ -321,7 +321,7 @@ int32_t Item::OnUse(int32_t, int32_t) {
 int32_t Item::CalcValue() {
     this->worth = this->world_equip->Values()[0].shape;
     if (this->item_type == Item::BOOK) {
-        Effect* first_effect = this->_effects.IsEmpty() ? nullptr : this->_effects.GetHead();
+        Effect* first_effect = this->_effects.empty() ? nullptr : this->_effects.front();
         if (first_effect == nullptr) {
             this->worth = 0;
         } else {
@@ -336,7 +336,7 @@ int32_t Item::CalcValue() {
 
 // 548817 (client: 52d1e4)
 int32_t Item::IsSimpleItem() {
-    if (this->item_type == Item::POTION || this->item_type == Item::SCROLL || this->_effects.IsEmpty()) {
+    if (this->item_type == Item::POTION || this->item_type == Item::SCROLL || this->_effects.empty()) {
         return 1;
     }
     return 0;
@@ -362,14 +362,14 @@ void Item::WriteState(PacketUnitStateVec* packet, uint8_t* slot) {
 
 // 549f2c (client: 52e29e)
 void Item::WriteEffects(PacketUnitStateVec* packet, uint8_t* slot) {
-    if (this->_effects.IsEmpty()) {
+    if (this->_effects.empty()) {
         return;
     }
     slot[4] |= ItemWireFlags::FLAG_MAGIC_EFFECTS;
     packet->AppendByteByte(modifier::wire_effects_delimiter, 0, slot);
-    POSITION pos = this->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = this->_effects.GetNext(pos);
+    auto pos = this->_effects.begin();
+    while (pos != this->_effects.end()) {
+        Effect* e = *pos++;
         packet->AppendByteByte(e->effect_id, e->damage_min, slot);
         if (e->effect_id == modifier::castspell) {
             slot[4] |= ItemWireFlags::FLAG_CAST_SPELL;
@@ -384,10 +384,10 @@ void Item::WriteEffects(PacketUnitStateVec* packet, uint8_t* slot) {
 void Item::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
     if (ar.IsStoring()) {
-        ar << (int32_t)this->_effects.GetCount();
-        POSITION pos = this->_effects.GetHeadPosition();
-        while (pos != nullptr) {
-            Effect* e = this->_effects.GetNext(pos);
+        ar << (int32_t)static_cast<int32_t>(this->_effects.size());
+        auto pos = this->_effects.begin();
+        while (pos != this->_effects.end()) {
+            Effect* e = *pos++;
             ar.WriteObject(e);
         }
         ar << this->item_id;
@@ -399,13 +399,13 @@ void Item::Serialize(BinaryArchive& ar) {
         ar << this->weight;
         ar << this->value1;
     } else {
-        this->_effects.RemoveAll();
+        this->_effects.clear();
         int32_t cnt;
         ar >> cnt;
         for (int32_t i = 0; i < cnt; i++) {
             Effect* e = nullptr;
             ar >> e;
-            this->_effects.AddTail(e);
+            this->_effects.push_back(e);
         }
         ar >> this->item_id;
         ar >> this->count;
@@ -444,19 +444,19 @@ int Item::IsSimilar(Item* other) {
         return 0;
     }
 
-    POSITION pos1 = this->_effects.GetHeadPosition();
-    POSITION pos2 = other->_effects.GetHeadPosition();
+    auto pos1 = this->_effects.begin();
+    auto pos2 = other->_effects.begin();
 
-    while (pos1 != nullptr && pos2 != nullptr) {
-        Effect* e1 = this->_effects.GetNext(pos1);
-        Effect* e2 = other->_effects.GetNext(pos2);
+    while (pos1 != this->_effects.end() && pos2 != other->_effects.end()) {
+        Effect* e1 = *pos1++;
+        Effect* e2 = *pos2++;
 
         if (!e1->Matches(e2)) {
             return 0;
         }
     }
 
-    return pos1 == nullptr && pos2 == nullptr;
+    return pos1 == this->_effects.end() && pos2 == other->_effects.end();
 }
 
 
@@ -470,7 +470,7 @@ void Item::StoreToPacket(PacketUnitStateVec* pkt, int with_shelf_id) {
 
     ItemWireFlags wire_flags = 0;
 
-    if (this->_effects.IsEmpty() || this->item_type == Item::POTION || this->item_type == Item::SCROLL || this->count == 0) {
+    if (this->_effects.empty() || this->item_type == Item::POTION || this->item_type == Item::SCROLL || this->count == 0) {
         if (this->count < ItemWireFlags::COMPACT_COUNT_MAX) {
             wire_flags.is_compact_count = 1;
             wire_flags.compact_count = (uint8_t)this->count;
@@ -487,8 +487,8 @@ void Item::StoreToPacket(PacketUnitStateVec* pkt, int with_shelf_id) {
 
         pkt->data_size += 7;
 
-        for (POSITION pos = this->_effects.GetHeadPosition(); pos != nullptr;) {
-            Effect* eff = this->_effects.GetNext(pos);
+        for (auto pos = this->_effects.begin(); pos != this->_effects.end();) {
+            Effect* eff = *pos++;
             if (eff->effect_id != modifier::price) {
                 pkt->data[pkt->data_size] = eff->effect_id;
                 pkt->data_size++;
@@ -541,27 +541,27 @@ void Item::StoreToPacket(PacketUnitStateVec* pkt, int with_shelf_id) {
 
 // 548c2e (client: 52d4a0)
 void Item::ApplyEffects(Unit* unit) {
-    POSITION pos = this->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = this->_effects.GetNext(pos);
+    auto pos = this->_effects.begin();
+    while (pos != this->_effects.end()) {
+        Effect* e = *pos++;
         e->ApplyToUnit(unit);
     }
 }
 
 // 548ce4 (client: 52d4eb)
 void Item::RemoveEffects(Unit* unit) {
-    POSITION pos = this->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = this->_effects.GetNext(pos);
+    auto pos = this->_effects.begin();
+    while (pos != this->_effects.end()) {
+        Effect* e = *pos++;
         e->ModifyVision(unit);
     }
 }
 
 // 548e4e (client: 52d5e7) - Find the cast-spell Effect on this item (returns nullptr if none)
 Effect* Item::FindCastSpellEffect() {
-    POSITION it = this->_effects.GetHeadPosition();
-    while (it != nullptr) {
-        Effect* e = this->_effects.GetNext(it);
+    auto it = this->_effects.begin();
+    while (it != this->_effects.end()) {
+        Effect* e = *it++;
         if (e->effect_id == modifier::castspell) {
             return e;
         }
@@ -571,14 +571,14 @@ Effect* Item::FindCastSpellEffect() {
 
 // 548f07 (client: none) - IsArtifact: returns 1 if the item has magic and price 2.
 int Item::IsArtifact() {
-    if (this->_effects.GetCount() != 0 && this->worth == 2) {
+    if (static_cast<int32_t>(this->_effects.size()) != 0 && this->worth == 2) {
         return 1;
     }
     return 0;
 }
 
 // 540daa (client: 52845f) - parse effect string into effects list
-void ParseEffectString(const CString& effect_str, CList<Effect*>* effects) {
+void ParseEffectString(const CString& effect_str, std::list<Effect*>* effects) {
     CString name;
     CString str;
 
@@ -596,7 +596,7 @@ void ParseEffectString(const CString& effect_str, CList<Effect*>* effects) {
 
         Effect* effect = Effect::CreateFromString(name);
         if (effect != nullptr) {
-            effects->AddTail(effect);
+            effects->push_back(effect);
         }
 
         str = str.Right(str.GetLength() - index - 1);
@@ -624,9 +624,9 @@ int Item::IsCheatCreatable() {
 void Item::AddEffect(Effect* effect) {
     int32_t usable_by = g_GameDataRes.magics[effect->effect_id].Values()[0].usable_by;
     if (usable_by != equip_suitable::both) {
-        POSITION it = this->_effects.GetHeadPosition();
-        while (it != nullptr) {
-            Effect* e = this->_effects.GetNext(it);
+        auto it = this->_effects.begin();
+        while (it != this->_effects.end()) {
+            Effect* e = *it++;
             if ((usable_by & g_GameDataRes.magics[e->effect_id].Values()[0].usable_by) == 0) {
                 // New effect is incompatible with an existing one.
                 delete effect;
@@ -635,9 +635,9 @@ void Item::AddEffect(Effect* effect) {
         }
     }
 
-    POSITION it = this->_effects.GetHeadPosition();
-    while (it != nullptr) {
-        Effect* e = this->_effects.GetNext(it);
+    auto it = this->_effects.begin();
+    while (it != this->_effects.end()) {
+        Effect* e = *it++;
         if (e->effect_id == effect->effect_id) {
             // Same effect - overwrite its value and discard the new one.
             e->full_magic_value = effect->full_magic_value;
@@ -646,15 +646,15 @@ void Item::AddEffect(Effect* effect) {
         }
     }
 
-    this->_effects.AddTail(effect);
+    this->_effects.push_back(effect);
 }
 
 // 54f176 (client: 530f95) - total EffectPrice() of all effects
 int32_t TotalEffectPrice(Item* item) {
     int32_t total = 0;
-    POSITION it = item->_effects.GetHeadPosition();
-    while (it != nullptr) {
-        Effect* e = item->_effects.GetNext(it);
+    auto it = item->_effects.begin();
+    while (it != item->_effects.end()) {
+        Effect* e = *it++;
         total += e->EffectPrice();
     }
     return total;
@@ -872,9 +872,9 @@ int32_t Armor::CalcValue() {
     this->worth = (int32_t)((double)this->world_equip->Values()[0].price * material_price * shape_price + 0.5);
 
     int32_t total = 0;
-    POSITION pos = this->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = this->_effects.GetNext(pos);
+    auto pos = this->_effects.begin();
+    while (pos != this->_effects.end()) {
+        Effect* e = *pos++;
         if (e->effect_id == modifier::price) {
             this->worth = e->full_magic_value;
             return this->worth;
@@ -1057,9 +1057,9 @@ int32_t Shield::CalcValue() {
     this->worth = (int32_t)((double)this->world_equip->Values()[0].price * material_price * shape_price + 0.5);
 
     int32_t total = 0;
-    POSITION pos = this->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = this->_effects.GetNext(pos);
+    auto pos = this->_effects.begin();
+    while (pos != this->_effects.end()) {
+        Effect* e = *pos++;
         if (e->effect_id == modifier::price) {
             this->worth = e->full_magic_value;
             return this->worth;
@@ -1331,9 +1331,9 @@ int32_t Weapon::CalcValue() {
     this->worth = (int32_t)((double)this->world_equip->Values()[0].price * material_price * shape_price + 0.5);
 
     int32_t total = 0;
-    POSITION pos = this->_effects.GetHeadPosition();
-    while (pos != nullptr) {
-        Effect* e = this->_effects.GetNext(pos);
+    auto pos = this->_effects.begin();
+    while (pos != this->_effects.end()) {
+        Effect* e = *pos++;
         if (e->effect_id == modifier::price) {
             this->worth = e->full_magic_value;
             return this->worth;

@@ -4,6 +4,7 @@
 #include <winsock2.h>
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include <afxwin.h>
 
 #include "core/map_util.h"
@@ -194,12 +195,12 @@ void __stdcall ScenarioLeaveInn(); // fnptr: 6658f0 (client: 631360), scenario.d
 void __stdcall ScenarioNewGame(); // fnptr: 6658cc (client: 63133c), scenario.dll: 100033be
 void __stdcall ScenarioSave(BinaryFile*); // fnptr: 6658d0 (client: 631340), scenario.dll: 10003585
 void __stdcall ScenarioLoad(BinaryFile*); // fnptr: 665bd8 (client: 631648), scenario.dll: 10003686
-CList<ScenarioLocation*>* __stdcall ScenarioGetAvailableLocations(); // fnptr: 6658c4 (client: 631334), scenario.dll: 100037de
+std::list<ScenarioLocation*>* __stdcall ScenarioGetAvailableLocations(); // fnptr: 6658c4 (client: 631334), scenario.dll: 100037de
 AssortGenParams* __stdcall ScenarioGetShopAssortment(); // fnptr: 665bdc (client: 63164c), scenario.dll: 100037e8
 int32_t __stdcall ScenarioIsTownAvailable(int32_t); // fnptr: 665cf4 (client: 631764), scenario.dll: 10003800
 int32_t __stdcall ScenarioIsMissionAvailable(int32_t); // fnptr: 6659f8 (client: 631468), scenario.dll: 10003871
 ScenarioLocation* __stdcall ScenarioGetCurrentLocation(); // fnptr: 6658f4 (client: 631364), scenario.dll: 100038c8
-CList<ScenarioLocation*>* __stdcall ScenarioGetAllLocations(); // fnptr: 665cf0 (client: 631760), scenario.dll: 100038d2
+std::list<ScenarioLocation*>* __stdcall ScenarioGetAllLocations(); // fnptr: 665cf0 (client: 631760), scenario.dll: 100038d2
 
 
 

@@ -14,7 +14,7 @@ GroupOrderState::GroupOrderState() {
     // Set specific fields (most are already 0 from memset).
     this->presence_detected = 1;
     
-    this->list = new CList<uint16_t>();
+    this->list = new std::list<uint16_t>();
 }
 
 // 5a500c (client: 57317c)
@@ -28,7 +28,7 @@ GroupOrderState::~GroupOrderState() {
 void GroupOrderState::Serialize(BinaryArchive& ar) {
     if (ar.IsLoading()) {
         ar.Read(this, 0x50);
-        this->list = new CList<uint16_t>();
+        this->list = new std::list<uint16_t>();
 
         SerializePodList(ar, *this->list);
     } else {
@@ -52,8 +52,8 @@ Group::Group() {
 
 // 554eea (client: 534c21)
 Group::~Group() {
-    while (!this->unit_list.IsEmpty()) {
-        Unit* unit = this->unit_list.RemoveHead();
+    while (!this->unit_list.empty()) {
+        Unit* unit = ListPopFront(this->unit_list);
         if (unit) {
             delete unit;
         }
@@ -71,7 +71,7 @@ void Group::Serialize(BinaryArchive& ar) {
     this->order_state->Serialize(ar);
 
     if (ar.IsLoading()) {
-        this->unit_list.RemoveAll();
+        this->unit_list.clear();
         uint32_t tmp;
         ar >> tmp;
 
@@ -93,10 +93,10 @@ void Group::Serialize(BinaryArchive& ar) {
             this->owner = nullptr;
         }
     } else {
-        ar << (uint32_t)this->unit_list.GetCount();
+        ar << (uint32_t)static_cast<int32_t>(this->unit_list.size());
 
-        for (POSITION pos = this->unit_list.GetHeadPosition(); pos != NULL;) {
-            Unit* obj = this->unit_list.GetNext(pos);
+        for (auto pos = this->unit_list.begin(); pos != this->unit_list.end();) {
+            Unit* obj = *pos++;
             ar << obj;
         }
 
@@ -110,9 +110,9 @@ void Group::Serialize(BinaryArchive& ar) {
 
 // 5552e6 (client: 534cf4) - Remove unit from group
 void Group::RemoveUnit(Unit* unit) {
-    POSITION pos = this->unit_list.Find(unit);
-    if (pos != NULL) {
-        this->unit_list.RemoveAt(pos);
+    auto pos = ListFind(this->unit_list, unit);
+    if (pos != this->unit_list.end()) {
+        this->unit_list.erase(pos);
     }
 
     unit->group = nullptr;
@@ -124,33 +124,33 @@ void Group::AddUnit(Unit* unit) {
         unit->group->RemoveUnit(unit);
     }
 
-    this->unit_list.AddTail(unit);
+    this->unit_list.push_back(unit);
 
     unit->group = this;
     this->owner = unit->pOwner;
 }
 
 
-// 599f00 (client: 569210) - Avoid it, use `unit_list.GetHead()` instead.
+// 599f00 (client: 569210) - Avoid it, use `unit_list.front()` instead.
 Unit* Group::GetHeadUnit() {
-    if (this->unit_list.IsEmpty()) {
+    if (this->unit_list.empty()) {
         return nullptr;
     }
-    return this->unit_list.GetHead();
+    return this->unit_list.front();
 }
 
 
 // 599f20 (client: 547970) - Avoid it, use `unit_list.GetNext()` instead (this method is O(N) for no reason).
 Unit* Group::GetNextUnit(Unit* unit) {
-    POSITION it = this->unit_list.Find(unit);
-    if (it == nullptr) {
+    auto it = ListFind(this->unit_list, unit);
+    if (it == this->unit_list.end()) {
         return nullptr;
     }
-    this->unit_list.GetNext(it);
-    if (it == nullptr) {
+    ++it;
+    if (it == this->unit_list.end()) {
         return nullptr;
     }
-    return this->unit_list.GetAt(it);
+    return *it;
 }
 
 
@@ -163,8 +163,8 @@ GroupList::GroupList() {
 
 // 555874 (client: 534e74)
 GroupList::~GroupList() {
-    while (this->groups.GetCount()) {
-        Group* grp = this->groups.RemoveHead();
+    while (static_cast<int32_t>(this->groups.size())) {
+        Group* grp = ListPopFront(this->groups);
         delete grp;
     }
 }
@@ -172,13 +172,13 @@ GroupList::~GroupList() {
 // 55564e (client: 534d91)
 Group* GroupList::AllocGroup() {
     
-    POSITION pos = this->groups.GetHeadPosition();
-    while (pos != NULL) {
-        POSITION curpos = pos; //save current position for RemoveAt
-        Group* grp = this->groups.GetNext(pos); //get data and iterate to next
+    auto pos = this->groups.begin();
+    while (pos != this->groups.end()) {
+        auto curpos = pos; //save current position for RemoveAt
+        Group* grp = *pos++; //get data and iterate to next
 
-        if (grp && grp->unit_list.GetCount() == 0) {
-            this->groups.RemoveAt(curpos);
+        if (grp && static_cast<int32_t>(grp->unit_list.size()) == 0) {
+            this->groups.erase(curpos);
             delete grp;
         }
     }
@@ -193,10 +193,10 @@ Group* GroupList::AllocGroup() {
 // 558be1 (client: 536115)
 void GroupList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        int32_t count = this->groups.GetCount();
+        int32_t count = static_cast<int32_t>(this->groups.size());
         ar.Write(&count, sizeof(count));
-        for (POSITION pos = this->groups.GetHeadPosition(); pos != nullptr;) {
-            Group* grp = this->groups.GetNext(pos);
+        for (auto pos = this->groups.begin(); pos != this->groups.end();) {
+            Group* grp = *pos++;
             grp->Serialize(ar);
         }
     } else {
@@ -205,7 +205,7 @@ void GroupList::Serialize(BinaryArchive& ar) {
         for (int32_t i = 0; i < count; ++i) {
             Group* grp = new Group();
             grp->Serialize(ar);
-            this->groups.AddTail(grp);
+            this->groups.push_back(grp);
         }
     }
 }

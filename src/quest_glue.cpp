@@ -74,8 +74,8 @@ void QuestInnGlue::ProcessDeliverItem(Quest* quest) {
     uint16_t item_type = (uint16_t)quest->GetGlueParam() | 0xE00;
     bool found = false;
     int32_t player_id = 0;
-    for (POSITION pos = this->world->players_list->list.GetHeadPosition(); pos != nullptr;) {
-        Player* player = this->world->players_list->list.GetNext(pos);
+    for (auto pos = this->world->players_list->list.begin(); pos != this->world->players_list->list.end();) {
+        Player* player = *pos++;
         if (player->is_ai != 0 || player->main_unit == nullptr) {
             continue;
         }
@@ -108,16 +108,16 @@ void QuestInnGlue::ProcessInterceptGroup(Quest* quest) {
     int32_t group_id = quest->GetGlueParam();
     bool found = false;
     if (quest->target_object == nullptr) {
-        POSITION pos = this->world->players_list->list.GetHeadPosition();
-        while (pos != nullptr && quest->target_object == nullptr) {
-            Player* player = this->world->players_list->list.GetNext(pos);
+        auto pos = this->world->players_list->list.begin();
+        while (pos != this->world->players_list->list.end() && quest->target_object == nullptr) {
+            Player* player = *pos++;
             if (player->is_ai == 0) {
                 continue;
             }
 
-            POSITION gpos = player->group_list->groups.GetHeadPosition();
-            while (gpos != nullptr) {
-                Group* group = player->group_list->groups.GetNext(gpos);
+            auto gpos = player->group_list->groups.begin();
+            while (gpos != player->group_list->groups.end()) {
+                Group* group = *gpos++;
                 if (group->group_id == group_id) {
                     quest->target_object = group;
                     break;
@@ -131,9 +131,9 @@ void QuestInnGlue::ProcessInterceptGroup(Quest* quest) {
         return;
     }
 
-    POSITION pos = group->unit_list.GetHeadPosition();
-    while (pos != nullptr) {
-        Unit* unit = group->unit_list.GetNext(pos);
+    auto pos = group->unit_list.begin();
+    while (pos != group->unit_list.end()) {
+        Unit* unit = *pos++;
         uint16_t pos2 = this->position->GetYX();
         uint16_t pos1 = unit->position->GetYX();
         uint8_t dist = this->world->map_stuff->ChebyshevDistance(pos1, pos2);
@@ -160,10 +160,10 @@ void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
     Player* player = (Player*)quest->target_object;
     int32_t count = 0;
     int16_t hp_sum = 0;
-    for (POSITION gpos = player->group_list->groups.GetHeadPosition(); gpos != nullptr;) {
-        Group* group = player->group_list->groups.GetNext(gpos);
-        for (POSITION upos = group->unit_list.GetHeadPosition(); upos != nullptr;) {
-            Unit* unit = group->unit_list.GetNext(upos);
+    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
+        Group* group = *gpos++;
+        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
+            Unit* unit = *upos++;
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -184,10 +184,10 @@ void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
 
     this->quest_map->QueueEvent(Quest::EVENT_ZOMBIES_RAISED, (hp_sum << 16) | count, (this->building_id << 16) | player_id);
 
-    for (POSITION gpos = player->group_list->groups.GetHeadPosition(); gpos != nullptr;) {
-        Group* group = player->group_list->groups.GetNext(gpos);
-        for (POSITION upos = group->unit_list.GetHeadPosition(); upos != nullptr;) {
-            Unit* unit = group->unit_list.GetNext(upos);
+    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
+        Group* group = *gpos++;
+        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
+            Unit* unit = *upos++;
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -214,10 +214,10 @@ void QuestInnGlue::SpawnSkeletonMobs(Quest* quest) {
     Player* player = (Player*)quest->target_object;
     int32_t count = 0;
     int16_t hp_sum = 0;
-    for (POSITION gpos = player->group_list->groups.GetHeadPosition(); gpos != nullptr;) {
-        Group* group = player->group_list->groups.GetNext(gpos);
-        for (POSITION upos = group->unit_list.GetHeadPosition(); upos != nullptr;) {
-            Unit* unit = group->unit_list.GetNext(upos);
+    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
+        Group* group = *gpos++;
+        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
+            Unit* unit = *upos++;
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -236,10 +236,10 @@ void QuestInnGlue::SpawnSkeletonMobs(Quest* quest) {
         return;
     }
 
-    for (POSITION gpos = player->group_list->groups.GetHeadPosition(); gpos != nullptr;) {
-        Group* group = player->group_list->groups.GetNext(gpos);
-        for (POSITION upos = group->unit_list.GetHeadPosition(); upos != nullptr;) {
-            Unit* unit = group->unit_list.GetNext(upos);
+    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
+        Group* group = *gpos++;
+        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
+            Unit* unit = *upos++;
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -267,10 +267,10 @@ void QuestInnGlue::SpawnGhostMobs(Quest* quest) {
     Player* player = (Player*)quest->target_object;
     int32_t count = 0;
     int16_t hp_sum = 0;
-    for (POSITION gpos = player->group_list->groups.GetHeadPosition(); gpos != nullptr;) {
-        Group* group = player->group_list->groups.GetNext(gpos);
-        for (POSITION upos = group->unit_list.GetHeadPosition(); upos != nullptr;) {
-            Unit* unit = group->unit_list.GetNext(upos);
+    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
+        Group* group = *gpos++;
+        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
+            Unit* unit = *upos++;
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -289,10 +289,10 @@ void QuestInnGlue::SpawnGhostMobs(Quest* quest) {
         return;
     }
 
-    for (POSITION gpos = player->group_list->groups.GetHeadPosition(); gpos != nullptr;) {
-        Group* group = player->group_list->groups.GetNext(gpos);
-        for (POSITION upos = group->unit_list.GetHeadPosition(); upos != nullptr;) {
-            Unit* unit = group->unit_list.GetNext(upos);
+    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
+        Group* group = *gpos++;
+        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
+            Unit* unit = *upos++;
             if (unit->typeId != mob_type_id) {
                 continue;
             }

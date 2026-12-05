@@ -171,13 +171,13 @@ int32_t Building::RollDamage(UnitToHit* to_hit, Unit* /*caster*/) {
         return damage;
     }
 
-    CList<VirtualCaster*>& vc_list = g_Server->object_lists->virtual_casters_list;
-    POSITION pos = vc_list.GetHeadPosition();
-    while (pos != nullptr) {
-        POSITION cur = pos;
-        VirtualCaster* vc = vc_list.GetNext(pos);
+    std::list<VirtualCaster*>& vc_list = g_Server->object_lists->virtual_casters_list;
+    auto pos = vc_list.begin();
+    while (pos != vc_list.end()) {
+        auto cur = pos;
+        VirtualCaster* vc = *pos++;
         if (this->position->IsSameYX(vc->position)) {
-            vc_list.RemoveAt(cur);
+            vc_list.erase(cur);
             delete vc;
         }
     }

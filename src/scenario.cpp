@@ -5,8 +5,8 @@
 
 ScenarioState g_scenarioState; // 10036028
 ScenarioLocation* g_currentScenarioLocation; //10037560
-CList<ScenarioLocation*> g_allLocations; //10037028
-CList<ScenarioLocation*> g_availableLocations; //10035f90
+std::list<ScenarioLocation*> g_allLocations; //10037028
+std::list<ScenarioLocation*> g_availableLocations; //10035f90
 AssortGenParams g_ShopsAssortment[4][4]; //10037420
 
 ScenarioLocation g_scenarioLocationTown1_1(2, 1, 215, 234, 0, 0); //10035f60
@@ -66,56 +66,56 @@ ScenarioLocation g_scenarioLocationMission110(1, 110, 448, 140, 0, 0); //10035fb
 
 // scenario.dll: 10001a0f
 void InitAllScenatioLocations() {
-    g_allLocations.RemoveAll();
-    g_allLocations.AddTail(&g_scenarioLocationTown1_1);
-    g_allLocations.AddTail(&g_scenarioLocationTown1_2);
-    g_allLocations.AddTail(&g_scenarioLocationTown3);
-    g_allLocations.AddTail(&g_scenarioLocationMission10);
-    g_allLocations.AddTail(&g_scenarioLocationMission20);
-    g_allLocations.AddTail(&g_scenarioLocationMission21);
-    g_allLocations.AddTail(&g_scenarioLocationMission30);
-    g_allLocations.AddTail(&g_scenarioLocationMission31);
-    g_allLocations.AddTail(&g_scenarioLocationMission32);
-    g_allLocations.AddTail(&g_scenarioLocationMission40);
-    g_allLocations.AddTail(&g_scenarioLocationMission41);
-    g_allLocations.AddTail(&g_scenarioLocationMission42);
-    g_allLocations.AddTail(&g_scenarioLocationMission43);
-    g_allLocations.AddTail(&g_scenarioLocationMission50);
-    g_allLocations.AddTail(&g_scenarioLocationMission51);
-    g_allLocations.AddTail(&g_scenarioLocationMission52);
-    g_allLocations.AddTail(&g_scenarioLocationMission53);
-    g_allLocations.AddTail(&g_scenarioLocationMission60);
-    g_allLocations.AddTail(&g_scenarioLocationMission61);
-    g_allLocations.AddTail(&g_scenarioLocationMission62);
-    g_allLocations.AddTail(&g_scenarioLocationMission63);
-    g_allLocations.AddTail(&g_scenarioLocationMission70);
-    g_allLocations.AddTail(&g_scenarioLocationMission71);
-    g_allLocations.AddTail(&g_scenarioLocationMission72);
-    g_allLocations.AddTail(&g_scenarioLocationMission73);
-    g_allLocations.AddTail(&g_scenarioLocationMission74);
-    g_allLocations.AddTail(&g_scenarioLocationMission75);
-    g_allLocations.AddTail(&g_scenarioLocationMission76);
-    g_allLocations.AddTail(&g_scenarioLocationMission77);
-    g_allLocations.AddTail(&g_scenarioLocationMission80);
-    g_allLocations.AddTail(&g_scenarioLocationMission81);
-    g_allLocations.AddTail(&g_scenarioLocationMission82);
-    g_allLocations.AddTail(&g_scenarioLocationMission83);
-    g_allLocations.AddTail(&g_scenarioLocationMission84);
-    g_allLocations.AddTail(&g_scenarioLocationMission85);
-    g_allLocations.AddTail(&g_scenarioLocationMission86);
-    g_allLocations.AddTail(&g_scenarioLocationMission87);
-    g_allLocations.AddTail(&g_scenarioLocationMission90);
-    g_allLocations.AddTail(&g_scenarioLocationMission91);
-    g_allLocations.AddTail(&g_scenarioLocationMission92);
-    g_allLocations.AddTail(&g_scenarioLocationMission93);
-    g_allLocations.AddTail(&g_scenarioLocationMission94);
-    g_allLocations.AddTail(&g_scenarioLocationMission95);
-    g_allLocations.AddTail(&g_scenarioLocationMission96);
-    g_allLocations.AddTail(&g_scenarioLocationMission100);
-    g_allLocations.AddTail(&g_scenarioLocationMission101);
-    g_allLocations.AddTail(&g_scenarioLocationMission102);
-    g_allLocations.AddTail(&g_scenarioLocationMission103);
-    g_allLocations.AddTail(&g_scenarioLocationMission110);
+    g_allLocations.clear();
+    g_allLocations.push_back(&g_scenarioLocationTown1_1);
+    g_allLocations.push_back(&g_scenarioLocationTown1_2);
+    g_allLocations.push_back(&g_scenarioLocationTown3);
+    g_allLocations.push_back(&g_scenarioLocationMission10);
+    g_allLocations.push_back(&g_scenarioLocationMission20);
+    g_allLocations.push_back(&g_scenarioLocationMission21);
+    g_allLocations.push_back(&g_scenarioLocationMission30);
+    g_allLocations.push_back(&g_scenarioLocationMission31);
+    g_allLocations.push_back(&g_scenarioLocationMission32);
+    g_allLocations.push_back(&g_scenarioLocationMission40);
+    g_allLocations.push_back(&g_scenarioLocationMission41);
+    g_allLocations.push_back(&g_scenarioLocationMission42);
+    g_allLocations.push_back(&g_scenarioLocationMission43);
+    g_allLocations.push_back(&g_scenarioLocationMission50);
+    g_allLocations.push_back(&g_scenarioLocationMission51);
+    g_allLocations.push_back(&g_scenarioLocationMission52);
+    g_allLocations.push_back(&g_scenarioLocationMission53);
+    g_allLocations.push_back(&g_scenarioLocationMission60);
+    g_allLocations.push_back(&g_scenarioLocationMission61);
+    g_allLocations.push_back(&g_scenarioLocationMission62);
+    g_allLocations.push_back(&g_scenarioLocationMission63);
+    g_allLocations.push_back(&g_scenarioLocationMission70);
+    g_allLocations.push_back(&g_scenarioLocationMission71);
+    g_allLocations.push_back(&g_scenarioLocationMission72);
+    g_allLocations.push_back(&g_scenarioLocationMission73);
+    g_allLocations.push_back(&g_scenarioLocationMission74);
+    g_allLocations.push_back(&g_scenarioLocationMission75);
+    g_allLocations.push_back(&g_scenarioLocationMission76);
+    g_allLocations.push_back(&g_scenarioLocationMission77);
+    g_allLocations.push_back(&g_scenarioLocationMission80);
+    g_allLocations.push_back(&g_scenarioLocationMission81);
+    g_allLocations.push_back(&g_scenarioLocationMission82);
+    g_allLocations.push_back(&g_scenarioLocationMission83);
+    g_allLocations.push_back(&g_scenarioLocationMission84);
+    g_allLocations.push_back(&g_scenarioLocationMission85);
+    g_allLocations.push_back(&g_scenarioLocationMission86);
+    g_allLocations.push_back(&g_scenarioLocationMission87);
+    g_allLocations.push_back(&g_scenarioLocationMission90);
+    g_allLocations.push_back(&g_scenarioLocationMission91);
+    g_allLocations.push_back(&g_scenarioLocationMission92);
+    g_allLocations.push_back(&g_scenarioLocationMission93);
+    g_allLocations.push_back(&g_scenarioLocationMission94);
+    g_allLocations.push_back(&g_scenarioLocationMission95);
+    g_allLocations.push_back(&g_scenarioLocationMission96);
+    g_allLocations.push_back(&g_scenarioLocationMission100);
+    g_allLocations.push_back(&g_scenarioLocationMission101);
+    g_allLocations.push_back(&g_scenarioLocationMission102);
+    g_allLocations.push_back(&g_scenarioLocationMission103);
+    g_allLocations.push_back(&g_scenarioLocationMission110);
 }
 
 
@@ -405,12 +405,12 @@ int32_t __stdcall ScenarioEnterShop() {
 }
 
 // scenario.dll: 100037de
-CList<ScenarioLocation*>* __stdcall ScenarioGetAvailableLocations() {
+std::list<ScenarioLocation*>* __stdcall ScenarioGetAvailableLocations() {
     return &g_availableLocations;
 }
 
 // scenario.dll: 100038d2
-CList<ScenarioLocation*>* __stdcall ScenarioGetAllLocations() {
+std::list<ScenarioLocation*>* __stdcall ScenarioGetAllLocations() {
     return &g_allLocations;
 }
 
@@ -431,8 +431,8 @@ int32_t __stdcall ScenarioGetVar(int32_t id) {
 
 // scenario.dll: 10003871
 int32_t __stdcall ScenarioIsMissionAvailable(int32_t id) {
-    for (POSITION pos = g_availableLocations.GetHeadPosition(); pos;) {
-        ScenarioLocation* loc = g_availableLocations.GetNext(pos);
+    for (auto pos = g_availableLocations.begin(); pos != g_availableLocations.end();) {
+        ScenarioLocation* loc = *pos++;
         if (loc->GetKind() == 1 && loc->GetId() == id) {
             return 1;
         }
@@ -442,8 +442,8 @@ int32_t __stdcall ScenarioIsMissionAvailable(int32_t id) {
 
 // scenario.dll: 10003800
 int32_t __stdcall ScenarioIsTownAvailable(int32_t id) {
-    for (POSITION pos = g_availableLocations.GetHeadPosition(); pos;) {
-        ScenarioLocation* loc = g_availableLocations.GetNext(pos);
+    for (auto pos = g_availableLocations.begin(); pos != g_availableLocations.end();) {
+        ScenarioLocation* loc = *pos++;
         if (loc->GetKind() == 2) {
             if (id == 0 || loc->GetId() == id) {
                 return 1;
@@ -461,12 +461,12 @@ void __stdcall ScenarioLeaveInn() {
 
 // scenario.dll: 1000199f
 void ScenarioMakeTownAvailable(int32_t id) {
-    for (POSITION pos = g_allLocations.GetHeadPosition(); pos;) {
-        ScenarioLocation* loc = g_allLocations.GetNext(pos);
+    for (auto pos = g_allLocations.begin(); pos != g_allLocations.end();) {
+        ScenarioLocation* loc = *pos++;
         if (loc->GetKind() == 2 && loc->GetId() == id) {
-            POSITION p = g_availableLocations.Find(loc);
-            if (!p) {
-                g_availableLocations.AddTail(loc);
+            auto p = ListFind(g_availableLocations, loc);
+            if (p == g_availableLocations.end()) {
+                g_availableLocations.push_back(loc);
             }
         }
     }
@@ -474,12 +474,12 @@ void ScenarioMakeTownAvailable(int32_t id) {
 
 // scenario.dll: 1000192f
 void ScenarioMakeMissionAvailable(int32_t id) {
-    for (POSITION pos = g_allLocations.GetHeadPosition(); pos;) {
-        ScenarioLocation* loc = g_allLocations.GetNext(pos);
+    for (auto pos = g_allLocations.begin(); pos != g_allLocations.end();) {
+        ScenarioLocation* loc = *pos++;
         if (loc->GetKind() == 1 && loc->GetId() == id) {
-            POSITION p = g_availableLocations.Find(loc);
-            if (!p) {
-                g_availableLocations.AddTail(loc);
+            auto p = ListFind(g_availableLocations, loc);
+            if (p == g_availableLocations.end()) {
+                g_availableLocations.push_back(loc);
             }
         }
     }
@@ -492,62 +492,62 @@ int32_t ScenarioOnCompleted(int32_t* loc, int32_t id) {
 
     if (g_scenarioState.rebuildAvailableLocationsPending != 0) {
         g_scenarioState.rebuildAvailableLocationsPending = 0;
-        g_availableLocations.RemoveAll();
-        g_availableLocations.AddTail(&g_scenarioLocationTown1_2);
-        g_availableLocations.AddTail(&g_scenarioLocationTown3);
-        g_availableLocations.AddTail(&g_scenarioLocationMission21);
-        g_availableLocations.AddTail(&g_scenarioLocationMission30);
-        g_availableLocations.AddTail(&g_scenarioLocationMission31);
-        g_availableLocations.AddTail(&g_scenarioLocationMission32);
-        g_availableLocations.AddTail(&g_scenarioLocationMission40);
-        g_availableLocations.AddTail(&g_scenarioLocationMission41);
-        g_availableLocations.AddTail(&g_scenarioLocationMission42);
-        g_availableLocations.AddTail(&g_scenarioLocationMission43);
-        g_availableLocations.AddTail(&g_scenarioLocationMission50);
-        g_availableLocations.AddTail(&g_scenarioLocationMission51);
-        g_availableLocations.AddTail(&g_scenarioLocationMission52);
-        g_availableLocations.AddTail(&g_scenarioLocationMission53);
-        g_availableLocations.AddTail(&g_scenarioLocationMission60);
-        g_availableLocations.AddTail(&g_scenarioLocationMission61);
-        g_availableLocations.AddTail(&g_scenarioLocationMission62);
-        g_availableLocations.AddTail(&g_scenarioLocationMission63);
-        g_availableLocations.AddTail(&g_scenarioLocationMission70);
-        g_availableLocations.AddTail(&g_scenarioLocationMission71);
-        g_availableLocations.AddTail(&g_scenarioLocationMission72);
-        g_availableLocations.AddTail(&g_scenarioLocationMission73);
-        g_availableLocations.AddTail(&g_scenarioLocationMission74);
-        g_availableLocations.AddTail(&g_scenarioLocationMission75);
-        g_availableLocations.AddTail(&g_scenarioLocationMission76);
-        g_availableLocations.AddTail(&g_scenarioLocationMission77);
-        g_availableLocations.AddTail(&g_scenarioLocationMission80);
-        g_availableLocations.AddTail(&g_scenarioLocationMission81);
-        g_availableLocations.AddTail(&g_scenarioLocationMission82);
-        g_availableLocations.AddTail(&g_scenarioLocationMission83);
-        g_availableLocations.AddTail(&g_scenarioLocationMission84);
-        g_availableLocations.AddTail(&g_scenarioLocationMission85);
-        g_availableLocations.AddTail(&g_scenarioLocationMission86);
-        g_availableLocations.AddTail(&g_scenarioLocationMission87);
-        g_availableLocations.AddTail(&g_scenarioLocationMission90);
-        g_availableLocations.AddTail(&g_scenarioLocationMission91);
-        g_availableLocations.AddTail(&g_scenarioLocationMission92);
+        g_availableLocations.clear();
+        g_availableLocations.push_back(&g_scenarioLocationTown1_2);
+        g_availableLocations.push_back(&g_scenarioLocationTown3);
+        g_availableLocations.push_back(&g_scenarioLocationMission21);
+        g_availableLocations.push_back(&g_scenarioLocationMission30);
+        g_availableLocations.push_back(&g_scenarioLocationMission31);
+        g_availableLocations.push_back(&g_scenarioLocationMission32);
+        g_availableLocations.push_back(&g_scenarioLocationMission40);
+        g_availableLocations.push_back(&g_scenarioLocationMission41);
+        g_availableLocations.push_back(&g_scenarioLocationMission42);
+        g_availableLocations.push_back(&g_scenarioLocationMission43);
+        g_availableLocations.push_back(&g_scenarioLocationMission50);
+        g_availableLocations.push_back(&g_scenarioLocationMission51);
+        g_availableLocations.push_back(&g_scenarioLocationMission52);
+        g_availableLocations.push_back(&g_scenarioLocationMission53);
+        g_availableLocations.push_back(&g_scenarioLocationMission60);
+        g_availableLocations.push_back(&g_scenarioLocationMission61);
+        g_availableLocations.push_back(&g_scenarioLocationMission62);
+        g_availableLocations.push_back(&g_scenarioLocationMission63);
+        g_availableLocations.push_back(&g_scenarioLocationMission70);
+        g_availableLocations.push_back(&g_scenarioLocationMission71);
+        g_availableLocations.push_back(&g_scenarioLocationMission72);
+        g_availableLocations.push_back(&g_scenarioLocationMission73);
+        g_availableLocations.push_back(&g_scenarioLocationMission74);
+        g_availableLocations.push_back(&g_scenarioLocationMission75);
+        g_availableLocations.push_back(&g_scenarioLocationMission76);
+        g_availableLocations.push_back(&g_scenarioLocationMission77);
+        g_availableLocations.push_back(&g_scenarioLocationMission80);
+        g_availableLocations.push_back(&g_scenarioLocationMission81);
+        g_availableLocations.push_back(&g_scenarioLocationMission82);
+        g_availableLocations.push_back(&g_scenarioLocationMission83);
+        g_availableLocations.push_back(&g_scenarioLocationMission84);
+        g_availableLocations.push_back(&g_scenarioLocationMission85);
+        g_availableLocations.push_back(&g_scenarioLocationMission86);
+        g_availableLocations.push_back(&g_scenarioLocationMission87);
+        g_availableLocations.push_back(&g_scenarioLocationMission90);
+        g_availableLocations.push_back(&g_scenarioLocationMission91);
+        g_availableLocations.push_back(&g_scenarioLocationMission92);
 
         if (g_scenarioState.isMage == 0) {
             if (g_scenarioState.isFemale == 0) {
-                g_availableLocations.AddTail(&g_scenarioLocationMission93);
+                g_availableLocations.push_back(&g_scenarioLocationMission93);
             } else {
-                g_availableLocations.AddTail(&g_scenarioLocationMission94);
+                g_availableLocations.push_back(&g_scenarioLocationMission94);
             }
         } else if (g_scenarioState.isFemale == 0) {
-            g_availableLocations.AddTail(&g_scenarioLocationMission96);
+            g_availableLocations.push_back(&g_scenarioLocationMission96);
         } else {
-            g_availableLocations.AddTail(&g_scenarioLocationMission95);
+            g_availableLocations.push_back(&g_scenarioLocationMission95);
         }
 
-        g_availableLocations.AddTail(&g_scenarioLocationMission100);
-        g_availableLocations.AddTail(&g_scenarioLocationMission101);
-        g_availableLocations.AddTail(&g_scenarioLocationMission102);
-        g_availableLocations.AddTail(&g_scenarioLocationMission103);
-        g_availableLocations.AddTail(&g_scenarioLocationMission110);
+        g_availableLocations.push_back(&g_scenarioLocationMission100);
+        g_availableLocations.push_back(&g_scenarioLocationMission101);
+        g_availableLocations.push_back(&g_scenarioLocationMission102);
+        g_availableLocations.push_back(&g_scenarioLocationMission103);
+        g_availableLocations.push_back(&g_scenarioLocationMission110);
     }
 
     for (int i = 0; i < 20; i++) {
@@ -563,9 +563,9 @@ int32_t ScenarioOnCompleted(int32_t* loc, int32_t id) {
     }
 
 
-    POSITION pos = g_availableLocations.Find(g_currentScenarioLocation);
-    if (pos) {
-        g_availableLocations.RemoveAt(pos);
+    auto pos = ListFind(g_availableLocations, g_currentScenarioLocation);
+    if (pos != g_availableLocations.end()) {
+        g_availableLocations.erase(pos);
     }
 
     g_currentScenarioLocation = nullptr;
@@ -609,7 +609,7 @@ int32_t ScenarioOnCompleted(int32_t* loc, int32_t id) {
     case 50:
         ScenarioMakeTownAvailable(3);
         if (g_scenarioState.mission31UnlockedLowConfidence != 0) {
-            g_availableLocations.AddTail(&g_scenarioLocationMission52);
+            g_availableLocations.push_back(&g_scenarioLocationMission52);
         }
 
         g_scenarioState.innSceneUnlockedLowConfidence = 1;
@@ -780,9 +780,9 @@ int32_t __stdcall ScenarioLeaveLocation(int32_t* loc) {
 
     if (g_currentScenarioLocation->GetKind() == 2) {
         if (g_currentScenarioLocation->GetId() == 1) {
-            POSITION pos = g_availableLocations.Find(g_currentScenarioLocation);
-            if (pos) {
-                g_availableLocations.RemoveAt(pos);
+            auto pos = ListFind(g_availableLocations, g_currentScenarioLocation);
+            if (pos != g_availableLocations.end()) {
+                g_availableLocations.erase(pos);
             }
         }
         g_currentScenarioLocation = nullptr;
@@ -809,7 +809,7 @@ void __stdcall ScenarioLoad(BinaryFile* fl) {
     int32_t num = 0;
     fl->Read(&num, 4);
 
-    g_availableLocations.RemoveAll();
+    g_availableLocations.clear();
 
     InitAllScenatioLocations();
 
@@ -826,12 +826,12 @@ void __stdcall ScenarioLoad(BinaryFile* fl) {
 
     fl->Read(&num, 4);
 
-    POSITION pos = g_availableLocations.GetHeadPosition();
+    auto pos = g_availableLocations.begin();
     for (int i = 0; i != num; i++) {
-         g_availableLocations.GetNext(pos);
+         ++pos;
     }
 
-    g_currentScenarioLocation = g_availableLocations.GetAt(pos);
+    g_currentScenarioLocation = *pos;
 }
 
 // scenario.dll: 10003585
@@ -843,12 +843,12 @@ void __stdcall ScenarioSave(BinaryFile* fl) {
         }
     }
 
-    int32_t num = g_availableLocations.GetCount();
+    int32_t num = static_cast<int32_t>(g_availableLocations.size());
     fl->Write(&num, 4);
 
     int i = 0;
-    for (POSITION pos = g_availableLocations.GetHeadPosition(); pos; i++) {
-        ScenarioLocation* loc = g_availableLocations.GetNext(pos);
+    for (auto pos = g_availableLocations.begin(); pos != g_availableLocations.end(); i++) {
+        ScenarioLocation* loc = *pos++;
         loc->Write(fl);
         if (g_currentScenarioLocation == loc) {
             num = i;
@@ -872,8 +872,8 @@ void __stdcall ScenarioNewGame() {
 
     g_scenarioState.scenarioChapter = 10;
 
-    g_availableLocations.RemoveAll();
-    g_availableLocations.AddTail(&g_scenarioLocationTown1_1);
+    g_availableLocations.clear();
+    g_availableLocations.push_back(&g_scenarioLocationTown1_1);
     
     ScenarioEnterLocation(&g_scenarioLocationTown1_1);
 

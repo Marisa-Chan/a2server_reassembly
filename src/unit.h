@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 #include "protections.h"
 #include "table.h"
 #include "token.h"
@@ -328,8 +329,8 @@ public:
     int32_t has_flagged_item;
     UnitEye* eye;
     UnitAiState* ai_state;
-    CList<PosYX> coarse_path;
-    CList<PosYX> local_path;
+    std::list<PosYX> coarse_path;
+    std::list<PosYX> local_path;
     TokenPos* token_pos;
     int32_t ownership_changed;
 };

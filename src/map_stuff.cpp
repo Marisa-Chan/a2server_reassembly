@@ -50,8 +50,8 @@ TerrainMap::~TerrainMap() {
 void TerrainMap::InitFromUnitList(UnitList* unit_list) {
     this->all_units = unit_list;
     this->scan_presence_grid.unit_list = unit_list;
-    this->scan_presence_grid.num_detected = unit_list->unit_list.GetCount();
-    this->scan_presence_grid.scan_delta = unit_list->unit_list.GetCount();
+    this->scan_presence_grid.num_detected = static_cast<int32_t>(unit_list->unit_list.size());
+    this->scan_presence_grid.scan_delta = static_cast<int32_t>(unit_list->unit_list.size());
 
     this->map_width = 0x80;
     this->map_height = 0x80;
@@ -428,14 +428,14 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
         unit->eye->target_reached = 0;
         unit->eye->static_path_cell = yx;
 
-        if (!unit->coarse_path.IsEmpty()) {
-            unit->eye->move_target = unit->coarse_path.GetTail();
+        if (!unit->coarse_path.empty()) {
+            unit->eye->move_target = unit->coarse_path.back();
         } else {
             unit->eye->move_target = unit->position->GetYX();
             unit->eye->order_arrived = 1;
         }
         unit->eye->static_age = 0;
-        unit->local_path.RemoveAll();
+        unit->local_path.clear();
     }
 
     if (unit->position->GetYX() == unit->eye->move_target) {
@@ -444,7 +444,7 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
     }
 
     uint8_t ok = 0;
-    if (unit->local_path.IsEmpty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) {
+    if (unit->local_path.empty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) {
         uint16_t next_yx = this->PeekNextStep(unit);
         ok = 0;
         if (next_yx != 0) {
@@ -497,26 +497,26 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
 
     if (unit->eye->target_unit != target) {
         unit->eye->static_age = 0xFF;
-        unit->coarse_path.RemoveAll();
-        unit->local_path.RemoveAll();
+        unit->coarse_path.clear();
+        unit->local_path.clear();
         unit->eye->static_path_len = 0xFF;
         unit->eye->move_target = target_yx;
         unit->eye->dynamic_path_cell = target_yx;
     }
 
-    if (unit->eye->static_age > unit->coarse_path.GetCount() / 3 + 1) {
+    if (unit->eye->static_age > static_cast<int32_t>(unit->coarse_path.size()) / 3 + 1) {
         if (unit->eye->static_path_len > this->static_isnt_needed) {
             this->FindPath(unit, target_yx.x, target_yx.y, 1, target);
         } else {
-            unit->coarse_path.RemoveAll();
-            unit->coarse_path.AddTail(unit->eye->move_target);
+            unit->coarse_path.clear();
+            unit->coarse_path.push_back(unit->eye->move_target);
         }
 
-        unit->eye->static_path_len = unit->coarse_path.GetCount();
+        unit->eye->static_path_len = static_cast<int32_t>(unit->coarse_path.size());
         unit->eye->static_path_cell = target_yx;
 
-        if (!unit->coarse_path.IsEmpty()) {
-            unit->eye->move_target = unit->coarse_path.GetTail();
+        if (!unit->coarse_path.empty()) {
+            unit->eye->move_target = unit->coarse_path.back();
             unit->eye->dynamic_path_cell = target_yx;
         } else {
             unit->eye->move_target = unit->position->GetYX();
@@ -528,7 +528,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
         unit->eye->static_age = 0;
 
         if (unit->eye->static_path_len > this->static_isnt_needed) {
-            unit->local_path.RemoveAll();
+            unit->local_path.clear();
         }
     }
 
@@ -538,7 +538,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
         return;
     }
 
-    if (unit->local_path.IsEmpty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) {
+    if (unit->local_path.empty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) {
         if (unit->eye->facing == unit->eye->target_facing) {
             this->PickNextPathTarget(unit, target);
             unit->eye->dynamic_path_target = target_yx;
@@ -622,7 +622,7 @@ void TerrainMap::UpdateEyeMoveTime(Unit* unit) {
 
     this->MoveUnitBlockers(unit, 0, 2);
     this->MoveUnitBlockers(unit, 0, 1);
-    unit->local_path.RemoveAll();
+    unit->local_path.clear();
 
     if (!MapLookup(this->cell_states, unit->position->CompatGetYX(), this->scratch_cell_state)) {
         return;
@@ -635,15 +635,15 @@ void TerrainMap::UpdateEyeMoveTime(Unit* unit) {
 
 // 5907be (client: 55fc6e)
 void TerrainMap::AdvanceLocalPath(Unit* unit) {
-    if (unit->local_path.IsEmpty()) {
+    if (unit->local_path.empty()) {
         this->StepRotateToTarget(unit);
         return;
     }
 
-    PosYX head_yx = unit->local_path.GetHead();
+    PosYX head_yx = unit->local_path.front();
     PosYX cur_yx = unit->position->GetYX();
     if (abs(head_yx.x - cur_yx.x) > 1 || abs(head_yx.y - cur_yx.y) > 1) {
-        unit->local_path.RemoveAll();
+        unit->local_path.clear();
         this->StepRotateToTarget(unit);
         return;
     }
@@ -730,9 +730,9 @@ void TerrainMap::PickNextPathTarget(Unit* unit, Unit* target) {
     PosYX cur_yx = unit->position->CompatGetYX();
     PosYX next_yx;
 
-    int32_t list1_count = unit->coarse_path.GetCount();
+    int32_t list1_count = static_cast<int32_t>(unit->coarse_path.size());
     if (list1_count != 0) {
-        next_yx = unit->coarse_path.GetHead();
+        next_yx = unit->coarse_path.front();
         distance = this->ChebyshevDistanceXY(cur_yx.x, cur_yx.y, next_yx.x, next_yx.y);
     }
 
@@ -744,21 +744,21 @@ void TerrainMap::PickNextPathTarget(Unit* unit, Unit* target) {
         target_yx = next_yx;
         kind = 2;
     } else {
-        POSITION pos = unit->coarse_path.GetHeadPosition();
+        auto pos = unit->coarse_path.begin();
         for (int32_t i = 0; i < this->dynamic_by_static_lookup + 1; i++) {
-            target_yx = unit->coarse_path.GetNext(pos);
+            target_yx = *pos++;
         }
         kind = 3;
     }
 
     this->FindPath(unit, target_yx.x, target_yx.y, 0, target);
 
-    if (unit->local_path.GetCount() == 0 && kind == 1) {
+    if (static_cast<int32_t>(unit->local_path.size()) == 0 && kind == 1) {
         unit->eye->order_arrived = 1;
     }
 
     if (list1_count != 0 && distance <= this->dynamic_by_static_lookup) {
-        unit->coarse_path.RemoveHead();
+        unit->coarse_path.pop_front();
     }
 }
 
@@ -816,16 +816,16 @@ int TerrainMap::ApplyTerrainMod(uint16_t yx, void* src) {
 
 // 5964d7 (client: 565987) - Gather units near yx within range into out_list.
 void TerrainMap::GatherUnitsNear(uint16_t yx, uint8_t range, Player* owner, UnitList* out_list) {
-    out_list->unit_list.RemoveAll();
+    out_list->unit_list.clear();
     if (this->all_units == nullptr) {
         return;
     }
 
-    CList<Unit*>& list = this->all_units->unit_list;
+    std::list<Unit*>& list = this->all_units->unit_list;
 
-    POSITION it = list.GetHeadPosition();
-    while (it != nullptr) {
-        Unit* unit = list.GetNext(it);
+    auto it = list.begin();
+    while (it != list.end()) {
+        Unit* unit = *it++;
         uint8_t distance = this->ChebyshevDistance(yx, unit->position->GetYX());
         if (distance <= range) {
             out_list->AddTail(unit);
@@ -1265,21 +1265,21 @@ void ScanPresenceGrid::DetectWatchedUnit(Unit* unit) {
 // 5963b9 (client: 565869) - Clear the sector grid and reset per-unit/per-group detection state
 void ScanPresenceGrid::ClearPresenceGrid() {
     memset(this->sector_grid, 0, sizeof(this->sector_grid));
-    POSITION player_it = g_PlayersList->list.GetHeadPosition();
-    while (player_it != NULL) {
-        Player* player = g_PlayersList->list.GetNext(player_it);
+    auto player_it = g_PlayersList->list.begin();
+    while (player_it != g_PlayersList->list.end()) {
+        Player* player = *player_it++;
         if (player->is_ai) {
-            POSITION group_it = player->group_list->groups.GetHeadPosition();
-            while (group_it != NULL) {
-                Group* group = player->group_list->groups.GetNext(group_it);
+            auto group_it = player->group_list->groups.begin();
+            while (group_it != player->group_list->groups.end()) {
+                Group* group = *group_it++;
                 group->order_state->presence_detected = 0;
             }
         }
     }
     if (g_ServerUnits != nullptr) {
-        POSITION it = g_ServerUnits->unit_list.GetHeadPosition();
-        while (it != NULL) {
-            Unit* unit = g_ServerUnits->unit_list.GetNext(it);
+        auto it = g_ServerUnits->unit_list.begin();
+        while (it != g_ServerUnits->unit_list.end()) {
+            Unit* unit = *it++;
             unit->seen_by_mask = 0;
         }
     }
@@ -1291,42 +1291,42 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
     this->num_detected = 0;
     this->unwatched_active_detections = 0;
 
-    POSITION unit_it = this->unit_list->unit_list.GetHeadPosition();
-    while (unit_it != NULL) {
-        Unit* unit = this->unit_list->unit_list.GetNext(unit_it);
+    auto unit_it = this->unit_list->unit_list.begin();
+    while (unit_it != this->unit_list->unit_list.end()) {
+        Unit* unit = *unit_it++;
         this->MarkWatchedSector(unit);
     }
 
-    POSITION player_it = g_PlayersList->list.GetHeadPosition();
-    while (player_it != NULL) {
-        Player* player = g_PlayersList->list.GetNext(player_it);
+    auto player_it = g_PlayersList->list.begin();
+    while (player_it != g_PlayersList->list.end()) {
+        Player* player = *player_it++;
         if (!player->is_ai && player->main_unit != nullptr) {
             this->MarkWatchedSector(player->main_unit);
         }
     }
 
-    unit_it = this->unit_list->unit_list.GetHeadPosition();
-    while (unit_it != NULL) {
-        Unit* unit = this->unit_list->unit_list.GetNext(unit_it);
+    unit_it = this->unit_list->unit_list.begin();
+    while (unit_it != this->unit_list->unit_list.end()) {
+        Unit* unit = *unit_it++;
         this->DetectWatchedUnit(unit);
     }
 
-    unit_it = g_Server->object_lists->units_list->unit_list.GetHeadPosition();
-    while (unit_it != NULL) {
-        Unit* unit = g_Server->object_lists->units_list->unit_list.GetNext(unit_it);
+    auto server_unit_it = g_Server->object_lists->units_list->unit_list.begin();
+    while (server_unit_it != g_Server->object_lists->units_list->unit_list.end()) {
+        Unit* unit = *server_unit_it++;
         uint32_t sector = this->sector_grid[(unit->position->GetX() >> 3) + 1][(unit->position->GetY() >> 3) + 1];
         if (sector != 0) {
             unit->seen_by_mask = (uint16_t)sector;
         }
     }
 
-    POSITION effect_it = g_Server->object_lists->effects_list->list.GetHeadPosition();
-    while (effect_it != NULL) {
-        SpellEffect* effect = g_Server->object_lists->effects_list->list.GetNext(effect_it);
+    auto effect_it = g_Server->object_lists->effects_list->list.begin();
+    while (effect_it != g_Server->object_lists->effects_list->list.end()) {
+        SpellEffect* effect = *effect_it++;
         this->RegisterAreaEffect(static_cast<AreaEffect*>(effect));
     }
 
-    this->scan_delta = this->unit_list->unit_list.GetCount() - this->num_detected;
+    this->scan_delta = static_cast<int32_t>(this->unit_list->unit_list.size()) - this->num_detected;
 }
 
 
@@ -1560,7 +1560,7 @@ Unit* TerrainMap::GetUnitAt(PosYX yx) {
 
 // 5897aa (client: 558c5a) - Build a temporary UnitList of units around yx
 UnitList* TerrainMap::BuildNearbyUnitList(PosYX yx, uint8_t range) {
-    this->nearby_units.unit_list.RemoveAll();
+    this->nearby_units.unit_list.clear();
 
     if (this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state)) {
         Unit* unit = this->GetUnitAt(yx);
@@ -1725,7 +1725,7 @@ int TerrainMap::ClearCellBuilding(Building* building, PosYX yx) {
 void TerrainMap::CollectSackCells(Unit* unit, int32_t flag) {
     uint16_t yx = unit->position->CompatGetYX();
     uint8_t range = unit->scan_range >> 8;
-    this->sack_cells.RemoveAll();
+    this->sack_cells.clear();
     Sack* sack_here = this->GetSackInCell(yx);
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
     if (sack_here != nullptr && !CanUnitPickUpSack(unit, sack_here)) {
@@ -1733,7 +1733,7 @@ void TerrainMap::CollectSackCells(Unit* unit, int32_t flag) {
     }
 #endif
     if (sack_here != nullptr) {
-        this->sack_cells.AddHead(yx);
+        this->sack_cells.push_front(yx);
         if (flag != 0) {
             return;
         }
@@ -1743,23 +1743,23 @@ void TerrainMap::CollectSackCells(Unit* unit, int32_t flag) {
         for (int8_t offset = -ring; offset <= ring; offset++) {
             uint16_t pos = yx + (ring << 8) + offset;
             if (this->IsPassableSackCell(unit, pos) != 0) {
-                this->sack_cells.AddHead(pos);
+                this->sack_cells.push_front(pos);
             }
             pos = yx - (ring << 8) + offset;
             if (this->IsPassableSackCell(unit, pos) != 0) {
-                this->sack_cells.AddHead(pos);
+                this->sack_cells.push_front(pos);
             }
             if (abs(offset) != ring) {
                 pos = yx + (offset << 8) + ring;
                 if (this->IsPassableSackCell(unit, pos) != 0) {
-                    this->sack_cells.AddHead(pos);
+                    this->sack_cells.push_front(pos);
                 }
                 pos = yx + (offset << 8) - ring;
                 if (this->IsPassableSackCell(unit, pos) != 0) {
-                    this->sack_cells.AddHead(pos);
+                    this->sack_cells.push_front(pos);
                 }
             }
-            if (flag != 0 && this->sack_cells.GetCount() != 0) {
+            if (flag != 0 && static_cast<int32_t>(this->sack_cells.size()) != 0) {
                 return;
             }
         }
@@ -1853,10 +1853,10 @@ void TerrainMap::FacePosition(Unit* unit, PosYX yx) {
 
 // 593aa4 (client: 562f54)
 uint16_t TerrainMap::PeekNextStep(Unit* unit) {
-    if (unit->coarse_path.IsEmpty()) {
+    if (unit->coarse_path.empty()) {
         return 0;
     }
-    PosYX tail = unit->coarse_path.GetHead();
+    PosYX tail = unit->coarse_path.front();
     uint8_t x = unit->position->GetX();
     uint8_t y = unit->position->GetY();
     if (this->ChebyshevDistance(PosYX(x, y), tail) == 1) {
@@ -1874,7 +1874,7 @@ uint8_t TerrainMap::ChebyshevDistance(PosYX yx1, PosYX yx2) {
 
 // 58ab48 (client: 559ff8) - Serialize - serialize obstacle/cell state
 void TerrainMap::Serialize(BinaryArchive& ar) {
-    CList<uint32_t> obstacle_diffs;
+    std::list<uint32_t> obstacle_diffs;
 
     if (ar.IsStoring()) {
         for (uint32_t yx = 0x807; yx < 0xEDEE; yx++) {
@@ -1882,7 +1882,7 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
             if (obstacle2 > 0xF) {
                 uint8_t obstacle = this->ObstacleAt(yx);
                 uint32_t packed = (((yx << 8) + obstacle2) << 8) + obstacle;
-                obstacle_diffs.AddTail(packed);
+                obstacle_diffs.push_back(packed);
             }
         }
         SerializePodList(ar, obstacle_diffs);
@@ -1898,9 +1898,9 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
         ar >> key;
         g_Server->saved_ptr_map[(void*)key] = this;
 
-        POSITION pos = obstacle_diffs.GetHeadPosition();
-        while (pos != nullptr) {
-            uint32_t packed = obstacle_diffs.GetNext(pos);
+        auto pos = obstacle_diffs.begin();
+        while (pos != obstacle_diffs.end()) {
+            uint32_t packed = *pos++;
             uint16_t yx = (uint16_t)(packed >> 16);
             this->DynamicObstacleAt(yx) = (uint8_t)(packed >> 8);
             this->ObstacleAt(yx) = (uint8_t)packed;
@@ -2071,8 +2071,8 @@ bool TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
     int added = this->AddUnitToMap(unit);
     unit->position->SetCoords(x, y);
     bool placed = this->PlaceUnit(unit) != 0;
-    unit->coarse_path.RemoveAll();
-    unit->local_path.RemoveAll();
+    unit->coarse_path.clear();
+    unit->local_path.clear();
     this->world->ResetUnitToHold(unit);
     g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     return placed && added != 0;
@@ -2135,7 +2135,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
     int32_t unit_size = unit->GetTokenSize();
 
     if (flag != 0) {
-        unit->coarse_path.RemoveAll();
+        unit->coarse_path.clear();
     }
 
     if (cur_x == x && cur_y == y) {
@@ -2301,7 +2301,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
             }
 
             if (step == 0) {
-                unit->coarse_path.RemoveAll();
+                unit->coarse_path.clear();
             } else {
                 this->BuildCoarsePath(unit, cur_x, cur_y, (uint8_t)step, (uint8_t)(step >> 8));
             }
@@ -2386,8 +2386,8 @@ void TerrainMap::ExpandDynamicCostsToStaticQueue(Unit* unit, uint8_t x, uint8_t 
 // success (reached (cur_x,cur_y) within 1000 steps) drops the initial (x,y) entry from the
 // front of `path`; on failure (gave up) clears `path` entirely.
 // split from 5890cc (client: 55857c)
-void TerrainMap::WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, CList<PosYX>& path) {
-    path.AddHead(PosYX(x, y));
+void TerrainMap::WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, std::list<PosYX>& path) {
+    path.push_front(PosYX(x, y));
 
     uint8_t wx = x;
     uint8_t wy = y;
@@ -2399,7 +2399,7 @@ void TerrainMap::WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t 
         uint16_t best_cost = 0xFFFF;
         attempts++;
         if (attempts > 1000) {
-            path.RemoveAll();
+            path.clear();
             return;
         }
 
@@ -2445,10 +2445,10 @@ void TerrainMap::WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t 
 
         wx += best_dx;
         wy += best_dy;
-        path.AddHead(PosYX(wx, wy));
+        path.push_front(PosYX(wx, wy));
     }
 
-    path.RemoveHead();
+    path.pop_front();
 }
 
 // 5890cc (client: 55857c) - Builds unit->coarse_path with a cost-grid-guided path from (x,y) back to (cur_x,cur_y)

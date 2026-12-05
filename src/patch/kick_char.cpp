@@ -38,8 +38,8 @@ void KickPlayer(Player* player, bool silent) {
 // Port of zxmgr::KickAll / KickAllSilent: kick every non-AI player except
 // `except_player` (may be null).
 void TangarKickAll(Player* except_player, bool silent) {
-    for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-        Player* other = g_PlayersList->list.GetNext(pos);
+    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+        Player* other = *pos++;
         if (other != nullptr && other != except_player && !other->is_ai) {
             KickPlayer(other, silent);
         }
@@ -67,8 +67,8 @@ void DisconnectPlayer(Player* player) {
 // Port of zxmgr::FindByNickname: match a player by name; AI names are stored
 // in CP-866 and get converted before comparing.
 Player* FindPlayerByNickname(const char* nickname) {
-    for (POSITION pos = g_PlayersList->list.GetHeadPosition(); pos != nullptr;) {
-        Player* other = g_PlayersList->list.GetNext(pos);
+    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+        Player* other = *pos++;
         if (other == nullptr) {
             continue;
         }

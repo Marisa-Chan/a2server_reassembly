@@ -5,6 +5,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/list_util.h"
 
 #include "bitset.h"
 #include "core/binary_archive.h"
@@ -137,7 +138,7 @@ public:
     uint16_t sent_to_mask;
     int8_t gap_x1a[2];
     int32_t worth; // Item/effect price, sack total gold+item value, or unit bounty/XP worth (1% of experience on humanoids).
-    CList<Effect*> _effects;
+    std::list<Effect*> _effects;
 };
 __pragma(pack(pop))
 

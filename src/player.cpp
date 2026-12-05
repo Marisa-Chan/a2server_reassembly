@@ -149,12 +149,12 @@ void Player::Serialize(BinaryArchive& ar) {
         }
 
         // Rebuild unit_list: collect all units from all groups and set pOwner.
-        POSITION outer = this->group_list->groups.GetHeadPosition();
-        while (outer != NULL) {
-            Group* grp = this->group_list->groups.GetNext(outer);
-            POSITION inner = grp->unit_list.GetHeadPosition();
-            while (inner != NULL) {
-                Unit* unit = grp->unit_list.GetNext(inner);
+        auto outer = this->group_list->groups.begin();
+        while (outer != this->group_list->groups.end()) {
+            Group* grp = *outer++;
+            auto inner = grp->unit_list.begin();
+            while (inner != grp->unit_list.end()) {
+                Unit* unit = *inner++;
                 this->unit_list->AddTail(unit);
                 unit->pOwner = this;
             }
@@ -175,8 +175,8 @@ Player::~Player() {
     }
 
     if (this->group_list) {
-        while (!this->group_list->groups.IsEmpty()) {
-            Group* g = this->group_list->groups.RemoveHead();
+        while (!this->group_list->groups.empty()) {
+            Group* g = ListPopFront(this->group_list->groups);
             delete g;
         }
         delete this->group_list;
@@ -276,9 +276,9 @@ void Player::Deactivate() {
 
 // 5346ac (client: 51fd40) - Kill all of this player's units on the map
 void Player::KillAllUnits() {
-    POSITION it = this->unit_list->unit_list.GetHeadPosition();
-    while (it != nullptr) {
-        Unit* unit = this->unit_list->unit_list.GetNext(it);
+    auto it = this->unit_list->unit_list.begin();
+    while (it != this->unit_list->unit_list.end()) {
+        Unit* unit = *it++;
         unit->hp = -50;
     }
 }
@@ -290,18 +290,18 @@ void Player::RemoveUnitFromGroup(Unit* unit) {
         LogMessage("Warning! Player::RemoveUnit from NULL group!");
     } else {
         group->RemoveUnit(unit);
-        if (group->unit_list.GetCount() == 0 && !group->owner->is_ai) {
-            POSITION it = this->group_list->groups.Find(group);
-            if (it != nullptr) {
-                this->group_list->groups.RemoveAt(it);
+        if (static_cast<int32_t>(group->unit_list.size()) == 0 && !group->owner->is_ai) {
+            auto it = ListFind(this->group_list->groups, group);
+            if (it != this->group_list->groups.end()) {
+                this->group_list->groups.erase(it);
             }
             delete group;
         }
     }
 
-    POSITION it = this->unit_list->unit_list.Find(unit);
-    if (it != nullptr) {
-        this->unit_list->unit_list.RemoveAt(it);
+    auto it = ListFind(this->unit_list->unit_list, unit);
+    if (it != this->unit_list->unit_list.end()) {
+        this->unit_list->unit_list.erase(it);
     }
 }
 
