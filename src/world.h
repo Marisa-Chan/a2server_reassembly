@@ -3,10 +3,8 @@
 #include <cstdint>
 
 #include "action.h"
-#include <afx.h>
 #include "logic.h"
 #include "map_stuff.h"
-#include <afxtempl.h>
 #include "core/vec_util.h"
 #include "core/list_util.h"
 #include "perf.h"

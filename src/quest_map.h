@@ -4,8 +4,6 @@
 
 #include <cstdint>
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/list_util.h"
 #include "core/map_util.h"
 
@@ -22,7 +20,7 @@ struct DeferredQuestEvent {
     uint8_t gap_0x10[12];
 };
 
-class QuestMap : public CObject {
+class QuestMap {
 public: // VTable at 0060f730.
     enum PlayerFlags : uint32_t {
         FLAG_UNREGISTERED    = 0x01,

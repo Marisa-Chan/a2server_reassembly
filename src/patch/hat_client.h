@@ -9,7 +9,6 @@
 #ifndef _WINSOCKAPI_
 #include <winsock2.h>
 #endif
-#include <afx.h>
 #include "core/str_util.h"
 
 #include "hat_packet.h"

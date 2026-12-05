@@ -4,7 +4,6 @@
 #include <array>
 #include <cstdint>
 
-#include <afx.h>
 #include "core/binary_archive.h"
 
 struct UnitToHit {

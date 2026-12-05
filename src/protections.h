@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <array>
 
-#include <afx.h>
 #include "core/binary_archive.h"
 
 struct Protections {

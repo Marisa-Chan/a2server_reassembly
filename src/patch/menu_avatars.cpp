@@ -3,7 +3,7 @@
 
 #include "menu_avatars.h"
 
-#include <afxwin.h>
+#include <windows.h>
 
 #include <stdio.h>
 #include <timeapi.h>

@@ -1,13 +1,11 @@
 #ifndef TXTFILE_H
 #define TXTFILE_H
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/vec_util.h"
 
 
 
-class TxtFile : public CObject {
+class TxtFile {
 public:
     char* buffer = nullptr;
     uint32_t line_count = 0;

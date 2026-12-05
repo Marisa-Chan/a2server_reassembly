@@ -1,8 +1,6 @@
 #pragma once
 #include <inttypes.h>
 #include <array>
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
@@ -50,7 +48,7 @@ void __cdecl ReloadPalettes(); // 47fa75 (client: 48392f)
 void __cdecl LoadTerrainTiles(uint32_t val); // 477b59 (client: 47b899)
 
 
-class UnitVFXInfo : public CObject {
+class UnitVFXInfo {
 public:
     virtual ~UnitVFXInfo() { // 47ccb4 (client: 480b6e)
         if (this->palette) {
@@ -115,7 +113,7 @@ public:
 };
 
 //60b880
-class GfxFile : public CObject {
+class GfxFile {
 public:
     GfxFile(const char* _fname); // 47ae53 (client: 47ed0d)
     ~GfxFile(); // 47aed9 (client: 47ed93)
@@ -135,7 +133,7 @@ public:
 
 
 //60b898
-class GfxObject : public CObject {
+class GfxObject {
 public:
     GfxObject() = default; // 47b127 (client: 47efe1)
     ~GfxObject() = default; // 47b1ef (client: 47f0a9)
@@ -159,7 +157,7 @@ public:
 };
 
 //60b8b0
-class UnitGfxFile : public CObject {
+class UnitGfxFile {
 public:
     UnitGfxFile() = default; // 47c806 (client: 4806c0)
     UnitGfxFile(const char* _fname); // 47c85d (client: 480717)
@@ -179,10 +177,10 @@ public:
 
 
 //60b910
-class StructureInfo : public CObject {
+class StructureInfo {
 public:
     StructureInfo(const char *fname); // 47eca2 (client: 482b5c)
-    ~StructureInfo(); // 47ed4e (client: 482c08)
+    virtual ~StructureInfo(); // 47ed4e (client: 482c08)
 
     void Init(); // 47edd8 (client: 482c92)
     void Deinit(); // 47ef52 (client: 482e0c)
@@ -216,7 +214,7 @@ public:
 };
 
 
-class ProjectileInfo : public CObject {
+class ProjectileInfo {
 public:
     ProjectileInfo(const char* fname, int32_t a16); // 47e1ec (client: 4820a6)
     virtual ~ProjectileInfo(); // 47e50b (client: 4823c5)

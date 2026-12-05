@@ -3,7 +3,6 @@
 #include <inttypes.h>
 #include <array>
 #include <vector>
-#include <afx.h>
 #include "core/geom.h"
 
 template <class T, std::size_t XW, std::size_t XH>

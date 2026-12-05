@@ -3,8 +3,6 @@ project(rea2 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 
-set(CMAKE_MFC_FLAG 1)
-
 set(A2_SOURCES
   action.cpp
   alm.cpp
@@ -189,7 +187,7 @@ add_executable(rea2ct ${A2_SOURCES} ${A2CLIENT_PATCHES})
 # Pin to what the build already defaulted to (26100 SDK MAXVER) — silences
 # the "_WIN32_WINNT not defined" warning in every TU.
 set(A2_COMPILE_DEFS
-  FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
+  FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
 )
 
 foreach(TARGET rea2sp rea2st rea2cp rea2ct)
@@ -215,7 +213,6 @@ set(A2_LINK_LIBS
     user32.lib
     gdi32.lib
     comdlg32.lib
-    winspool.lib
     msacm32.lib
     wininet.lib
     ws2_32.lib
@@ -227,8 +224,6 @@ set(A2_LINK_LIBS
     advapi32.lib
     oleaut32.lib
     uuid.lib
-    odbc32.lib
-    odbccp32.lib
     dbghelp.lib
     dxguid.lib
     legacy_stdio_wide_specifiers.lib
@@ -254,6 +249,7 @@ foreach(TARGET rea2sp rea2st rea2cp rea2ct)
 
   target_compile_options(${TARGET} PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:/MP>
+    $<$<COMPILE_LANGUAGE:CXX>:/we4840>
   )
 
   target_link_options(${TARGET} PRIVATE

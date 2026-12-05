@@ -1,8 +1,6 @@
 #ifndef UNIT_LIST_H
 #define UNIT_LIST_H
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/list_util.h"
 
 #include "core/binary_archive.h"

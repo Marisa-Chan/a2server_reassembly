@@ -1,8 +1,6 @@
 #ifndef UTIL_H
 #define UTIL_H
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/str_util.h"
 
 extern int32_t g_isDosCP; //660f64

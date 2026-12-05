@@ -5,10 +5,8 @@
 #include <array>
 #include <cstdint>
 
-#include <afx.h>
 #include "core/binary_archive.h"
 #include "inventory.h"
-#include <afxtempl.h>
 #include "core/vec_util.h"
 
 

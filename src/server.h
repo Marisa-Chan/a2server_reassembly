@@ -4,8 +4,7 @@
 #include <array>
 #include <cstdint>
 
-#include <afx.h>
-#include <afxtempl.h>
+#include <windows.h>
 #include "core/str_util.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
@@ -116,7 +115,7 @@ public:
     std::list<SpellEffect*> list;
 };
 
-class MapLoader : public CObject { // Aka `A2Srv_1`.
+class MapLoader { // Aka `A2Srv_1`.
 public: // Virtual table at 0060ec18.
     virtual ~MapLoader(); // 59b6f0 (client: 56a5a0)
 

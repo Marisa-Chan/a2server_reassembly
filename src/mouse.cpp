@@ -169,7 +169,7 @@ void CMousePointer::Update() {
     MainWindow* wnd = GetMainWindow();
 
     if (GetAsyncKeyState(VK_RBUTTON) > -1 && wnd->has_focus != 0) {
-        POINT pt;
+        Point pt;
         GetLogicalCursorPos(&pt);
 
         if (this->pos != pt && this->cursor_sprite ) {
@@ -202,7 +202,7 @@ void CMousePointer::Update() {
         this->select_frame_state == 0 &&
         this->hint_enable != 0 &&
         wnd && wnd->vis_root && wnd->has_focus != 0) {
-        CVisualObject* vobj = wnd->vis_root->GetChildAt(this->pos);
+        CVisualObject* vobj = wnd->vis_root->GetChildAt(ToWinPoint(this->pos));
         if (vobj) {
             std::string new_hint = StrFromCStr(vobj->GetHint());
             if (!new_hint.empty() && new_hint.compare(this->hint_text) != 0) {

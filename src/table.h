@@ -5,8 +5,7 @@
 #include <cstdint>
 #include <type_traits>
 
-#include <afx.h>
-#include <afxtempl.h>
+#include <windows.h>
 #include "core/str_util.h"
 #include "core/vec_util.h"
 

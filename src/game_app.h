@@ -2,11 +2,9 @@
 #define GAME_APP_H
 
 #include <winsock2.h>
-#include <afx.h>
-#include <afxtempl.h>
+#include <windows.h>
 #include "core/vec_util.h"
 #include "core/list_util.h"
-#include <afxwin.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 

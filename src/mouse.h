@@ -1,6 +1,5 @@
 #pragma once
 
-#include <afx.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include <inttypes.h>
@@ -59,7 +58,7 @@ struct MouseRenderSnapshot {
     Rect select_frame_rect;
 };
 
-class CMousePointer : public CObject {
+class CMousePointer {
 public:
     virtual ~CMousePointer() {}; // 42693e (client: 42886c)
 
@@ -130,7 +129,7 @@ public:
 
 
 
-class CCursor : public CObject {
+class CCursor {
 public:
     virtual ~CCursor(); // 47cf99 (client: 480e53)
     CCursor() = default; // 47ce1f (client: 480cd9)

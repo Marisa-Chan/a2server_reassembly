@@ -5,7 +5,6 @@
 
 #include "building.h"
 #include "core/map_util.h"
-#include <afxtempl.h>
 #include "unit_list.h"
 
 

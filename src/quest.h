@@ -4,8 +4,6 @@
 
 #include <cstdint>
 
-#include <afx.h>
-#include <afxtempl.h>
 
 
 class QuestMap;
@@ -63,7 +61,7 @@ struct QuestData {
     uint32_t limit; // Limit for a "kill N" quest.
 };
 
-class Quest : public CObject {
+class Quest {
 public: // VTable at 60F6F8. Sub-classes have their own vtables, see CreateQuest.
     enum KindId : uint8_t {
         KIND_NONE               = 0,

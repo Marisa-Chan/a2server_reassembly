@@ -1,9 +1,7 @@
 #pragma once
 
 #include <cstdint>
-#include <afx.h>
 
-#include <afxtempl.h>
 
 #include "core/binary_archive.h"
 #include "core/list_util.h"

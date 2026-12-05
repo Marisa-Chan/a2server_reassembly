@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include <afxtempl.h>
 #include "core/str_util.h"
 #include <string>
 #include "core/vec_util.h"

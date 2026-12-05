@@ -3,10 +3,8 @@
 
 #include <winsock2.h>
 #include <array>
-#include <afx.h>
-#include <afxtempl.h>
+#include <windows.h>
 #include "core/vec_util.h"
-#include <afxwin.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "sound.h"
@@ -187,7 +185,7 @@ enum MapChildId {
 
 
 
-class CVisualObject : public CObject {
+class CVisualObject {
 public:
     enum Flags : uint32_t {
         FLAG_ENABLED        = 0x01,
@@ -198,8 +196,7 @@ public:
         FLAG_HIDDEN         = 0x20,
     };
 public:
-    ~CVisualObject(); // 4d707a (client: 4db98a)
-    virtual void Dump(CDumpContext& dc) const; // 4d82b3 (client: 4dcbc3)
+    virtual ~CVisualObject(); // 4d707a (client: 4db98a)
 
     virtual const char* GetHint(); // 4d7c15 (client: 4dc525)
     virtual void SetHint(const char *_hint); // 4d7bf9 (client: 4dc509)

@@ -4,8 +4,6 @@
 #include <cstdint>
 #include <array>
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/str_util.h"
 #include "core/list_util.h"
 #include "protections.h"

@@ -4,9 +4,7 @@
 #include <array>
 #include <cstdint>
 
-#include <afx.h>
 #include "constants.h"
-#include <afxtempl.h>
 #include "core/str_util.h"
 #include "core/vec_util.h"
 #include "table.h"

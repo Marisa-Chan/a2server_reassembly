@@ -1,6 +1,7 @@
 #include "quest.h"
 #include "quest_map.h"
 
+#include <windows.h>
 #include <cstring>
 
 // 55d0e0 (client: 5378c7)

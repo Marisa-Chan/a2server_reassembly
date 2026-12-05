@@ -1,8 +1,7 @@
 #pragma once
 #include <winsock2.h>
-#include <afx.h>
+#include <windows.h>
 #include "core/vec_util.h"
-#include <afxwin.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "vis_core.h"
@@ -217,7 +216,7 @@ struct UserShortcut {
 
 
 //60c2a8
-class CGameSession : public CObject {
+class CGameSession {
 public:
     CGameSession(); // 49248a (client: 496cd5)
     ~CGameSession(); // 4960f0 (client: 49a430)
@@ -407,7 +406,7 @@ public:
         RECT win_rc{};
         BOOL ok = ::GetClientRect(this->m_hWnd, &win_rc);
         if (ok && rc != nullptr) {
-            *rc = Rect(win_rc);
+            *rc = FromWinRect(win_rc);
         }
         return ok;
     }
@@ -419,7 +418,7 @@ public:
         POINT win_pt = ToWinPoint(*pt);
         BOOL ok = ::ClientToScreen(this->m_hWnd, &win_pt);
         if (ok) {
-            *pt = Point(win_pt);
+            *pt = FromWinPoint(win_pt);
         }
         return ok;
     }
@@ -431,7 +430,7 @@ public:
         POINT win_pt = ToWinPoint(*pt);
         BOOL ok = ::ScreenToClient(this->m_hWnd, &win_pt);
         if (ok) {
-            *pt = Point(win_pt);
+            *pt = FromWinPoint(win_pt);
         }
         return ok;
     }

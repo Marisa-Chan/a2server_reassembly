@@ -11,7 +11,7 @@
 #include "vis_core.h"
 #include "take_damage.h"
 
-class HudMessageLog : public CObject {
+class HudMessageLog {
 public:
     virtual ~HudMessageLog(); // 4020ad (client: 4020ad)
     HudMessageLog(); // 401f50 (client: 401f50)

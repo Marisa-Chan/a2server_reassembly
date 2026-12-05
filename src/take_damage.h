@@ -3,8 +3,6 @@
 
 #pragma once
 #include <cstdint>
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/str_util.h"
 #include "core/vec_util.h"
 

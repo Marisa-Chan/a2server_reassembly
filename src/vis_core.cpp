@@ -114,13 +114,6 @@ CVisualObject::~CVisualObject() {
 }
 
 
-// 4d82b3 (client: 4dcbc3)
-void CVisualObject::Dump(CDumpContext& dc) const {
-    
-    //dc << "CVisualObject";
-}
-
-
 // 4d7c15 (client: 4dc525)
 const char* CVisualObject::GetHint() {
 

@@ -1,5 +1,4 @@
 #include "ingame.h"
-#include <afx.h>
 #include "gameobj.h"
 #include "net.h"
 #include "packet.h"

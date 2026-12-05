@@ -36,13 +36,6 @@ MapPlayerData::MapPlayerData(const MapPlayerData& other) {
 // 43c270 (client: 43e680)
 MapPlayerData::~MapPlayerData() {}
 
-// 43c225 (client: 43e635)
-void MapPlayerData::Dump(CDumpContext& dc) const {
-    #ifdef _DEBUG // Only debug builds define `operator<<`.
-    dc << "CPlayer";
-    #endif
-}
-
 // 41edf0 (client: 420c00)
 int32_t MapPlayerData::IsMuted(int32_t idx) {
     if (idx < 0 || idx >= static_cast<int32_t>(this->diplomacy.size())) {

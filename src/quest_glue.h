@@ -3,8 +3,6 @@
 
 #include <cstdint>
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/map_util.h"
 #include "quest.h"
 #include "token.h"
@@ -15,7 +13,7 @@ struct World;
 
 
 // Some object used to tie an inn and a quest.
-class QuestInnGlue : public CObject {
+class QuestInnGlue {
 public: // VTable at 60fde8.
     virtual ~QuestInnGlue(); // 5bb380 (client: 589080)
     virtual void ProcessQuests(); // 55f589 (client: 5386f6)

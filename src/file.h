@@ -2,7 +2,6 @@
 #define FILE_H
 
 #include <cstdint>
-#include <afx.h>
 #include "core/str_util.h"
 
 #include "core/binary_file.h"

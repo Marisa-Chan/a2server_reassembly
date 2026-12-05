@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include <afx.h>
 #include "core/str_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"

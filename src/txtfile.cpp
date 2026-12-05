@@ -1,6 +1,8 @@
 #include "txtfile.h"
 #include "file.h"
 
+#include <windows.h>
+
 namespace {
 
 bool g_AllLinesDestroyed = false;

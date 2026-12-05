@@ -183,11 +183,6 @@ void CGameObject::AssertValid() const {
     }
 }
 
-// 461de0 (client: 4659f0)
-void CGameObject::Dump(CDumpContext& dc) const {
-    //dc << "CGameObject";
-}
-
 // 46178a (client: 46539a)
 CGameObject::~CGameObject() {
     for (int i = 0; i < static_cast<int32_t>(this->tokenEntries.size()); i++) {
@@ -4534,11 +4529,6 @@ void CStructure::UpdateTileLayer() {
     this->SetTileLayerCell(1, this);
 }
 
-// 4637b0 (client: 467481)
-void CStructure::Dump(CDumpContext& dc) const {
-    //dc << "CStructure";
-}
-
 // 46f5a0 (client: 472de0)
 CStructure::~CStructure() {
 }
@@ -4739,16 +4729,6 @@ void CBackPack::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
 // 462a98 (client: 46676f)
 void CBackPack::UpdateTileLayer() {
     this->SetTileLayerCell(0, this);
-}
-
-// 462ab1 (client: 466788)
-void CBackPack::Dump(CDumpContext& dc) const {
-    //dc << "CBackPack";
-}
-
-// 46eeb4 (client: 472c0f)
-void CProjectile::Dump(CDumpContext& dc) const {
-    //dc << "CProjectile";
 }
 
 // 46d802 (client: 47156d)
@@ -5196,11 +5176,6 @@ void CAirUnit::UpdateTileLayer() {
                ((x + vfx->width) & 0xffffffe0) + 0x20,
                y + vfx->height);
     this->pMapObject->dirty_rect |= rect;
-}
-
-// 46d7e8 (client: 471553)
-void CAirUnit::Dump(CDumpContext& dc) const {
-    //dc << "CAirUnit";
 }
 
 // 46d6ad (client: 471419)

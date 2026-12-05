@@ -1,7 +1,6 @@
 #pragma once
 
-#include <afx.h>
-#include <afxtempl.h>
+#include <windows.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
@@ -219,7 +218,7 @@ inline BOOL GetLogicalCursorPos(Point* pt) {
     POINT win_pt{};
     BOOL ok = GetLogicalCursorPos(&win_pt);
     if (ok) {
-        *pt = Point(win_pt);
+        *pt = FromWinPoint(win_pt);
     }
     return ok;
 }
@@ -259,7 +258,7 @@ extern LightingParams g_DeltaCLR; //660e28
 
 
 
-class CGameFont : public CObject {
+class CGameFont {
 public:
     enum AlignFlags : uint32_t {
         ALIGN_LEFT_TOP = 0,
@@ -302,10 +301,9 @@ public:
 
 
 
-class CGamePalette : public CObject {
+class CGamePalette {
 public:
     virtual ~CGamePalette(); // 423c6d (client: 425b9d)
-    virtual void Dump(CDumpContext& dc) const; // 4245a7 (client: 4264d7)
 
     void operator=(const CGamePalette& b);
 
@@ -404,10 +402,9 @@ struct Rle16Pixel {
 };
 
 
-class CGameBitmap : public CObject {
+class CGameBitmap {
 public:
     virtual ~CGameBitmap(); // 42496a (client: 42689a)
-    virtual void Dump(CDumpContext& dc) const; // 424d3d (client: 426c6d)
 
     virtual void DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode); // 428d60 (client: 42a820)
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode); // 428d50 (client: 42a810)
@@ -442,7 +439,6 @@ public:
 class CBmp256 : public CGameBitmap {
 public:
     virtual ~CBmp256(); // 428a40 (client: 42aba0)
-    virtual void Dump(CDumpContext& dc) const override; // 42649a (client: 4283c8)
 
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 4263df (client: 42830d)
     virtual int32_t GetWidth(int frame = 0) override; // 4264c0 (client: 4283ee)
@@ -461,7 +457,6 @@ public:
 class CBmp64 : public CGameBitmap {
 public:
     virtual ~CBmp64(); // 4289f0 (client: 42ab40)
-    virtual void Dump(CDumpContext& dc) const override; // 425f3b (client: 427e69)
 
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 425e0c (client: 427d3a)
     virtual int32_t GetWidth(int frame = 0) override; // 425f61 (client: 427e8f)
@@ -483,7 +478,6 @@ public:
 class CSprite256 : public CGameBitmap {
 public:
     virtual ~CSprite256(); // 4289a0 (client: 42aaf0)
-    virtual void Dump(CDumpContext& dc) const override; // 425558 (client: 427486)
 
     virtual void DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) override; // 425210 (client: 427140)
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 4250e4 (client: 427014)
@@ -517,7 +511,6 @@ public:
 class CSprite16 : public CGameBitmap {
 public:
     virtual ~CSprite16() {}; // 428950 (client: 42aaa0)
-    virtual void Dump(CDumpContext& dc) const override {}; // 424e2b (client: 426d5b)
 
     virtual void DrawRle4(int32_t x, int32_t y, int frame, uint16_t* pcolor, int mode = 0); // 424ddd (client: 426d0d)
 

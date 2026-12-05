@@ -3,8 +3,7 @@
 
 #include <cstdint>
 
-#include <afx.h>
-#include <afxtempl.h>
+#include <windows.h>
 #include "core/str_util.h"
 
 #include "core/binary_archive.h"

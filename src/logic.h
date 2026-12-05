@@ -4,7 +4,6 @@
 #include <array>
 #include <cstdint>
 
-#include <afxtempl.h>
 #include "core/list_util.h"
 #include "core/binary_archive.h"
 

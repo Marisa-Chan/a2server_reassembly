@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include <afxtempl.h>
 #include "core/list_util.h"
 #include "token.h"
 

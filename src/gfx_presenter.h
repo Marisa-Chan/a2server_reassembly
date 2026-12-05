@@ -1,6 +1,6 @@
 #pragma once
 
-#include <afx.h>
+#include <windows.h>
 #include "core/geom.h"
 #include <cstdint>
 #include "2darray.h"

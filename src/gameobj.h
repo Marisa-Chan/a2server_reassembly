@@ -3,7 +3,6 @@
 
 #include <inttypes.h>
 
-#include <afx.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
@@ -24,7 +23,7 @@ class Unit;
 extern std::vector<std::string> g_CUnitMaterialSpritePaths; //660e70
 
 
-class TokenEntry : public CObject {
+class TokenEntry {
 public:
     enum {
         TYPE_SPELL = item_slot::magic_item,
@@ -133,13 +132,12 @@ enum UnitAction : uint8_t {
     ACTION_SHOOT  = 7, // ranged attack (SpawnAttackProjectile at shoot_delay)
     ACTION_CAST   = 8, // cast spell (SpawnSpellProjectile / PlayCastSound)
 };
-class CGameObject : public CObject {
+class CGameObject {
 public:
 
     virtual ~CGameObject(); // 46178a (client: 46539a)
 
     virtual void AssertValid() const; // 461dfa (client: 465a0a)
-    virtual void Dump(CDumpContext& dc) const; // 461de0 (client: 4659f0)
 
     virtual void SetSelected(int32_t selected); // 46f430 (client: 472c30)
     virtual int32_t GetPixelWidth(); // 46f460 (client: 472c60)
@@ -420,7 +418,6 @@ class CAirUnit : public CUnit {
 public:
     virtual ~CAirUnit(); // 46f010 (client: 473180)
 
-    virtual void Dump(CDumpContext& dc) const override; // 46d7e8 (client: 471553)
 
     virtual void UpdateTileLayer() override; // 46d6fb (client: 471467)
 
@@ -433,7 +430,6 @@ public:
 
     virtual ~CBackPack(); // 46ef30 (client: 472d90)
 
-    virtual void Dump(CDumpContext& dc) const override; // 462ab1 (client: 466788)
 
     virtual int32_t GetTileWidth() override; // 46f5c0 (client: 472d40)
     virtual int32_t GetTileHeight() override; // 46f5d0 (client: 472d50)
@@ -448,7 +444,6 @@ class CProjectile : public CGameObject {
 public:
     virtual ~CProjectile(); // 46f060 (client: 4731f0)
 
-    virtual void Dump(CDumpContext& dc) const override; // 46eeb4 (client: 472c0f)
 
     virtual int32_t GetTileWidth() override; // 46f660 (client: 4731a0)
     virtual int32_t GetTileHeight() override; // 46f670 (client: 4731b0)
@@ -473,7 +468,6 @@ class CStructure : public CGameObject {
 public:
     virtual ~CStructure(); // 46f5a0 (client: 472de0)
 
-    virtual void Dump(CDumpContext& dc) const override; // 4637b0 (client: 467481)
 
     virtual int32_t GetTileWidth() override; // 4637ca (client: 46749b)
     virtual int32_t GetTileHeight() override; // 4637eb (client: 4674bc)

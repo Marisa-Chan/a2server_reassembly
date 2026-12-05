@@ -3,8 +3,6 @@
 
 #include <inttypes.h>
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/list_util.h"
 
 #include "bitset.h"

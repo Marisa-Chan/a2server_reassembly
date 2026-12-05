@@ -4417,11 +4417,6 @@ CGamePalette::~CGamePalette() {
     this->Free();
 }
 
-// 4245a7 (client: 4264d7)
-void CGamePalette::Dump(CDumpContext& dc) const {
-    //dc << "CGamePalette";
-}
-
 // 42457a (client: 4264aa)
 void CGamePalette::Free() {
     if (this->colors) {
@@ -4680,11 +4675,6 @@ CGameBitmap::~CGameBitmap() {
     this->palette.Free();
 }
 
-// 424d3d (client: 426c6d)
-void CGameBitmap::Dump(CDumpContext& dc) const {
-    //dc << "CGameBitmap";
-}
-
 // 428d60 (client: 42a820)
 void CGameBitmap::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
 }
@@ -4820,10 +4810,6 @@ CBmp256::CBmp256(uint32_t w, uint32_t h) {
 CBmp256::~CBmp256() {
 }
 
-// 42649a (client: 4283c8)
-void CBmp256::Dump(CDumpContext& dc) const {
-}
-
 // 4263df (client: 42830d)
 void CBmp256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
     const uint16_t* pal = this->palette.GetPalette(palid);
@@ -4949,10 +4935,6 @@ CBmp64::CBmp64(uint32_t w, uint32_t h) {
 
 // 4289f0 (client: 42ab40)
 CBmp64::~CBmp64() {
-}
-
-// 425f3b (client: 427e69)
-void CBmp64::Dump(CDumpContext& dc) const {
 }
 
 // 425e0c (client: 427d3a)
@@ -5136,10 +5118,6 @@ CSprite256::CSprite256(const CSprite256& b)
 
 // 4289a0 (client: 42aaf0)
 CSprite256::~CSprite256() {
-}
-
-// 425558 (client: 427486)
-void CSprite256::Dump(CDumpContext& dc) const {
 }
 
 // 425210 (client: 427140)

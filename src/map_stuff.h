@@ -4,8 +4,6 @@
 #include <cstdint>
 
 #include "2darray.h"
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
@@ -392,7 +390,7 @@ class ResArchiveFile;
 // Reads one length-prefixed record from the scenario file into buf.
 void __cdecl ReadRecord(char* buf, ResArchiveFile* file); // 4a7b3c (client: 4abb6c)
 
-class Scenario : public CObject {
+class Scenario {
 public:
     ~Scenario(); // 4a9468 (client: 4ad48f)
 

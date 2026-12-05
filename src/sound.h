@@ -1,7 +1,6 @@
 #pragma once
 
-#include <afx.h>
-#include <afxtempl.h>
+#include <windows.h>
 #include "core/str_util.h"
 #include "core/vec_util.h"
 #include <mmsystem.h>
@@ -57,7 +56,7 @@ void UnloadAllSfx(); // 4c86f5 (client: 4cd08f)
 void FreeDistortMap(); // 47619a (client: 479ee6)
 
 
-class SfxSample : public CObject {
+class SfxSample {
 public:
     SfxSample() {}; // 45b7d7 (client: 45f407)
     SfxSample(const char* fname) { this->filename = fname; } // 45b842 (client: 45f472)
@@ -85,7 +84,7 @@ public:
 };
 
 
-class SoundChannel : public CObject {
+class SoundChannel {
 public:
     SoundChannel() = default; // 45cc20 (client: 460810)
     ~SoundChannel() = default; // 45cc60 (client: 460850)
@@ -133,7 +132,7 @@ struct SoundSettings {
     void Save(HKEY& rkey); // 43d877 (client: 43fcdb)
 };
 
-class MusicPlayer : public CObject {
+class MusicPlayer {
 public:
     static MusicPlayer *Player;
 public:
@@ -207,7 +206,7 @@ public:
 };
 
 //60d9d0
-class SfxBank : public CObject {
+class SfxBank {
 public:
     SfxBank() {}; // 4c87ef (client: 4cd189)
     ~SfxBank() {}; // 4c9480 (client: 4cde10)

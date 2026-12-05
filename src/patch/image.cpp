@@ -4,7 +4,6 @@
 
 #include "image.h"
 
-#include <afxwin.h>
 
 #include <cstring>
 

@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include <afxtempl.h>
 #include "core/str_util.h"
 
 

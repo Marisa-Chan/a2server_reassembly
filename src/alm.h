@@ -3,8 +3,6 @@
 
 #include <cstdint>
 
-#include <afx.h>
-#include <afxtempl.h>
 #include "core/vec_util.h"
 #include "core/list_util.h"
 
@@ -61,8 +59,6 @@ public:
     MapPlayerData(const MapPlayerData& other); // 43c0be (client: 43e4ce)
 
     virtual ~MapPlayerData(); // 43c270 (client: 43e680)
-
-    virtual void Dump(CDumpContext& dc) const; // 43c225 (client: 43e635)
 
     uint32_t IsHostile(int32_t idx); // 41ee20 (client: 420c30)
     int32_t IsMuted(int32_t idx); // 41edf0 (client: 420c00)

@@ -515,14 +515,45 @@ struct Rect {
     }
 };
 
-#ifdef _WINDEF_
+#endif // CORE_GEOM_H
+
+#if defined(_WINDEF_) && !defined(CORE_GEOM_WIN32_H)
+#define CORE_GEOM_WIN32_H
+
 inline RECT ToWinRect(const Rect& r) {
-    return static_cast<RECT>(r);
+    RECT out;
+    out.left = r.left;
+    out.top = r.top;
+    out.right = r.right;
+    out.bottom = r.bottom;
+    return out;
+}
+
+inline Rect FromWinRect(const RECT& r) {
+    return Rect(static_cast<int32_t>(r.left), static_cast<int32_t>(r.top),
+                static_cast<int32_t>(r.right), static_cast<int32_t>(r.bottom));
 }
 
 inline POINT ToWinPoint(Point p) {
-    return static_cast<POINT>(p);
+    POINT out;
+    out.x = p.x;
+    out.y = p.y;
+    return out;
 }
-#endif
+
+inline Point FromWinPoint(const POINT& p) {
+    return Point(static_cast<int32_t>(p.x), static_cast<int32_t>(p.y));
+}
+
+inline SIZE ToWinSize(Size s) {
+    SIZE out;
+    out.cx = s.cx;
+    out.cy = s.cy;
+    return out;
+}
+
+inline Size FromWinSize(const SIZE& s) {
+    return Size(static_cast<int32_t>(s.cx), static_cast<int32_t>(s.cy));
+}
 
 #endif
