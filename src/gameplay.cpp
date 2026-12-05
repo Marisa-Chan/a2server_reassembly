@@ -144,7 +144,7 @@ void HudMessageLog::AddWithCheck(const char* msg, uint16_t* clr, uint32_t t) {
         }
 
         if (static_cast<int32_t>(lines.size()) == 1 && !this->text.empty()) {
-            if (this->text[(static_cast<int32_t>(this->text.size()) - 1)] == s) {
+            if (this->text.back() == s) {
                 return;
             }
         }
@@ -1180,8 +1180,8 @@ void VisChatInputBox::RecallHistoryPrev() {
     this->history = this->history_backup;
     this->input_line.clear();
     if (!this->history.empty()) {
-        this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
-        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1));
+        this->input_line = this->history.back();
+        this->history.pop_back();
     }
 }
 
@@ -1211,8 +1211,8 @@ void VisChatInputBox::BackspaceInputChar() {
     this->input_line = StrLeft(this->input_line, static_cast<int32_t>(this->input_line.size()) - 1);
     StrTrimLeft(this->input_line);
     if (this->input_line.empty() && !this->history.empty()) {
-        this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
-        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1));
+        this->input_line = this->history.back();
+        this->history.pop_back();
         StrTrimLeft(this->input_line);
     }
 }

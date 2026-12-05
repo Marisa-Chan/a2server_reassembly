@@ -1903,7 +1903,7 @@ std::string& VisListBox::GetItem(int32_t idx) {
         return this->entries[idx];
     }
 
-    return this->entries[static_cast<int32_t>(this->entries.size()) - 1];
+    return this->entries.back();
 }
 
 // 450830 (client: 453130)

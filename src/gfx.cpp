@@ -3591,7 +3591,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
         uint8_t flags = 0;
         std::string line = lines[i];
         if (i != static_cast<int32_t>(lines.size()) - 1) {
-            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
+            if (line.back() != '\r') {
                 flags |= 2;
             }
         }
@@ -3604,7 +3604,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
         } else {
             const std::string& s = lines[i - 1];
 
-            if (s[static_cast<int32_t>(s.size()) - 1] == '\r') {
+            if (s.back() == '\r') {
                 flags |= 1;
                 if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                     flags |= 2;
@@ -3615,7 +3615,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
         if (i == static_cast<int32_t>(lines.size()) - 1) {
             flags |= 4;
         } else {
-            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
+            if (line.back() != '\r') {
                 flags |= 4;
             }
         }
@@ -3651,7 +3651,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
         uint8_t flags = 0;
         std::string line = lines[i];
         if (i != static_cast<int32_t>(lines.size()) - 1) {
-            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
+            if (line.back() != '\r') {
                 flags |= 2;
             }
         }
@@ -3664,7 +3664,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
         } else {
             const std::string& s = lines[i - 1];
 
-            if (s[static_cast<int32_t>(s.size()) - 1] == '\r') {
+            if (s.back() == '\r') {
                 flags |= 1;
                 if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                     flags |= 2;
@@ -3675,7 +3675,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
         if (i == static_cast<int32_t>(lines.size()) - 1) {
             flags |= 4;
         } else {
-            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
+            if (line.back() != '\r') {
                 flags |= 4;
             }
         }

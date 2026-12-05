@@ -1019,13 +1019,13 @@ void Inn::InnReward(Player* player) {
 
     // --- Phase 3: Pick one random from each equipment group ---
     if (PickOneRandom(filtered_by_class, result_items)) {
-        result_items[static_cast<int32_t>(result_items.size()) - 1]->count = 1; // Set count to 1 for the picked item.
+        result_items.back()->count = 1; // Set count to 1 for the picked item.
     }
 
     filtered_by_class.clear();
 
     if (PickOneRandom(temp_candidates, result_items)) {
-        result_items[static_cast<int32_t>(result_items.size()) - 1]->count = 1; // Set count to 1 for the picked item.
+        result_items.back()->count = 1; // Set count to 1 for the picked item.
     }
 
     temp_candidates.clear();

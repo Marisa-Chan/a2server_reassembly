@@ -345,7 +345,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             if (u) {
                 wnd->m_GameSession.AutosaveCharacter();
                 if (static_cast<int32_t>(u->tokenEntries.size())) {
-                    TokenEntry* gitem = u->tokenEntries[(static_cast<int32_t>(u->tokenEntries.size()) - 1)];
+                    TokenEntry* gitem = u->tokenEntries.back();
                     if (gitem->IsEmpty()) {
                         gitem->count = this->my_main_unit->gold;
                     }
@@ -1251,8 +1251,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                         VecRemoveAt(ct->tokenEntries, packet_state->start_index, packet_state->entry_count);
 
-                        if ((ct->unitFlags & UNIT_FLAG_TOKEN_GOLD_ENTRY) != 0) {
-                            VecRemoveAt(ct->tokenEntries, (static_cast<int32_t>(ct->tokenEntries.size()) - 1));
+                        if ((ct->unitFlags & UNIT_FLAG_TOKEN_GOLD_ENTRY) != 0 && !ct->tokenEntries.empty()) {
+                            ct->tokenEntries.pop_back();
                         }
                     }
 

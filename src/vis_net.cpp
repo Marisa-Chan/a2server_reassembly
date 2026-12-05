@@ -321,7 +321,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
             if (this->mode == 0) {
                 VisListBox* map_list = (VisListBox*)this->FindChild(1);
                 std::string row = map_list->GetItem(this->selected_map_index);
-                int32_t level = row[static_cast<int32_t>(row.size()) - 1] - '1';
+                int32_t level = row.back() - '1';
                 if (level < 0) {
                     level = 0;
                 }
@@ -380,7 +380,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
                 NetMapInfo* info = this->avail_maps[this->selected_map_index];
                 this->map_context->SendMapAnnouncement(info->name.c_str());
                 std::string row = map_list->GetItem(lparam);
-                int32_t level = row[static_cast<int32_t>(row.size()) - 1] - '1';
+                int32_t level = row.back() - '1';
                 if (level < 0) {
                     level = 0;
                 }
@@ -477,7 +477,7 @@ void VisNetMapList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     std::string& item = this->entries[idx];
     char* txt = (char*)item.c_str();
 
-    int32_t level = item[static_cast<int32_t>(item.size()) - 1] - '1';
+    int32_t level = item.back() - '1';
     if (level < 0) {
         level = 0;
     }

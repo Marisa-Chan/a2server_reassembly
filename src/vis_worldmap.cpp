@@ -275,7 +275,7 @@ void GlobalMapGraph::BuildAdjacency() {
             this->FloodFill(this->floodPos.x, this->floodPos.y, 2, &foundPoints);
             size = static_cast<int32_t>(foundPoints.size());
             if (size != 1) {
-                Point last = foundPoints[(static_cast<int32_t>(foundPoints.size()) - 1)];
+                Point last = foundPoints.back();
                 for (int32_t j = 0; j < this->nodeCount; j++) {
                     if (this->nodePoints[j] == last) {
                         if (this->adjacencyMatrix[i][j] == nullptr) {

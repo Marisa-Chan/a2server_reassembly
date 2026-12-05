@@ -2676,9 +2676,9 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
         dir = -dir;
     } while (y_accum < 0.7);
 
-    if (this->jitter_progress[(static_cast<int32_t>(this->jitter_progress.size()) - 1)] >= 1.0) {
-        VecRemoveAt(this->jitter_progress, (static_cast<int32_t>(this->jitter_progress.size()) - 1));
-        VecRemoveAt(this->jitter_wobble, (static_cast<int32_t>(this->jitter_wobble.size()) - 1));
+    if (this->jitter_progress.back() >= 1.0) {
+        this->jitter_progress.pop_back();
+        this->jitter_wobble.pop_back();
     }
 
     this->jitter_progress.push_back(1.0);
