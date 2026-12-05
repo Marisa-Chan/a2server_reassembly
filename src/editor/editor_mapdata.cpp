@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "editor/editor_assets.h"
+#include "editor/editor_headless.h"
 #include "editor/editor_tile_tables.h"
 #include "file.h"
 
@@ -575,7 +576,7 @@ MapDataBase::MapDataBase(const char* filename) {
                     break;
                 }
                 case 8: {
-                    if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
+                    if (EditorHeadless::ShiftHeld()) {
                         file->Seek(static_cast<LONGLONG>(bh.data_size), CFile::current);
                         num_sacks = 0;
                         break;

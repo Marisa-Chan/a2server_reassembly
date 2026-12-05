@@ -11,6 +11,7 @@
 #include "editor/editor_doc.h"
 #include "editor/editor_frames.h"
 #include "editor/editor_gfx.h"
+#include "editor/editor_headless.h"
 #include "editor/editor_minimap.h"
 #include "editor/editor_objects.h"
 #include "editor/editor_state.h"
@@ -238,6 +239,8 @@ public:
     virtual BOOL InitInstance() override; // editor: 418160
     virtual int ExitInstance() override; // editor: 4194d0
     virtual BOOL PreTranslateMessage(MSG* pMsg) override; // editor: 4196a0
+    // No retail counterpart: headless oracle hook, inert in normal runs.
+    virtual int DoMessageBox(LPCTSTR lpszPrompt, UINT nType, UINT nIDPrompt) override;
 
 protected:
     afx_msg void OnAppAbout(); // editor: 419470
@@ -258,10 +261,11 @@ CMapEditorApp::CMapEditorApp() {
 // editor: 418160
 BOOL CMapEditorApp::InitInstance() {
     InstallEditorCrashFilter();
+    const bool headless = EditorHeadless::DetectCommandLine();
     {
         CCommandLineInfo splash_cmd;
         this->ParseCommandLine(splash_cmd);
-        CSplashWnd::EnableSplashScreen(splash_cmd.m_bShowSplash);
+        CSplashWnd::EnableSplashScreen(headless ? FALSE : splash_cmd.m_bShowSplash);
         CSplashWnd::ShowSplashScreen(nullptr);
     }
 
@@ -299,6 +303,9 @@ BOOL CMapEditorApp::InitInstance() {
     }
 
     if (fatal_msg != nullptr) {
+        if (EditorHeadless::FailBringUp(fatal_msg)) {
+            return FALSE;
+        }
         ::MessageBoxA(nullptr, fatal_msg, "Fatal Error", MB_OK);
         return FALSE;
     }
@@ -399,6 +406,8 @@ BOOL CMapEditorApp::InitInstance() {
                     }
                     g_CurrentStructTemplate.Init(0xFFFF, 1, 0, 0, 0, 0, 0, 0, 100);
 
+                    EditorHeadless::RunIfRequested();
+
                     CMainFrame* main_frame = new CMainFrame();
                     if (!main_frame->LoadFrame(128)) {
                         return FALSE;
@@ -448,7 +457,17 @@ BOOL CMapEditorApp::InitInstance() {
                                         calc_rc, main_frame, 0, nullptr);
                     g_MiniMapWnd.ShowWindow(SW_SHOWNORMAL);
                     ::UpdateWindow(g_MiniMapWnd.m_hWnd);
+                    EditorHeadless::AfterMainFrameCreated(main_frame, doc_template);
                     return TRUE;
+}
+
+// No retail counterpart: in headless mode a message box goes to the log.
+int CMapEditorApp::DoMessageBox(LPCTSTR lpszPrompt, UINT nType, UINT nIDPrompt) {
+    int32_t result = IDOK;
+    if (EditorHeadless::LogMessageBox(lpszPrompt, nType, &result)) {
+        return result;
+    }
+    return CWinApp::DoMessageBox(lpszPrompt, nType, nIDPrompt);
 }
 
 // editor: 419470

@@ -24,6 +24,8 @@ set(A2_EDITOR_SOURCES
   editor_app.cpp
   editor_crash.cpp
   editor_embedded_data.cpp
+  editor_headless.cpp
+  editor_headless_dump.cpp
   res/rom2me.rc
 )
 
