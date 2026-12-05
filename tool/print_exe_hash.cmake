@@ -37,9 +37,7 @@ endwhile()
 get_filename_component(exe_name "${EXE_FILE}" NAME)
 message(STATUS "${exe_name} -> SHA1: ${sha1_hex}  (HAT crc32: ${crc_digits})")
 
-# Rename rea2st.exe (next to EXE_FILE) to <HAT crc32>.exe, e.g. 596DC1C0.exe
+# Write the HAT crc32 (e.g. 596DC1C0) into crc.txt next to EXE_FILE.
 get_filename_component(exe_dir "${EXE_FILE}" DIRECTORY)
-if(EXISTS "${exe_dir}/rea2st.exe")
-  file(RENAME "${exe_dir}/rea2st.exe" "${exe_dir}/${crc_digits}.exe")
-  message(STATUS "rea2st.exe -> ${crc_digits}.exe")
-endif()
+file(WRITE "${exe_dir}/crc.txt" "${crc_digits}\n")
+message(STATUS "crc.txt <- ${crc_digits}")
