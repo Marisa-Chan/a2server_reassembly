@@ -2,6 +2,28 @@ cmake_minimum_required(VERSION 3.20)
 project(rea2 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+
+include(FetchContent)
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+set(SDL_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
+set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
+set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
+set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
+set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
+set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+  SDL3
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+  GIT_TAG release-3.4.22
+  GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(SDL3)
 
 set(A2_SOURCES
   action.cpp
@@ -244,7 +266,7 @@ set(A2_LINK_OPTS
 )
 
 foreach(TARGET rea2sp rea2st rea2cp rea2ct)
-  target_link_libraries(${TARGET} PRIVATE ${A2_LINK_LIBS})
+  target_link_libraries(${TARGET} PRIVATE ${A2_LINK_LIBS} SDL3::SDL3-static)
   target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
 
   target_compile_options(${TARGET} PRIVATE
