@@ -36,3 +36,13 @@ endwhile()
 
 get_filename_component(exe_name "${EXE_FILE}" NAME)
 message(STATUS "${exe_name} -> SHA1: ${sha1_hex}  (HAT crc32: ${crc_digits})")
+
+# Rename the server exe to <HAT crc32>.exe (e.g. 596DC1C0.exe).
+if(DEFINED SERVER_FILE)
+  if(NOT EXISTS "${SERVER_FILE}")
+    message(FATAL_ERROR "SERVER_FILE '${SERVER_FILE}' does not exist")
+  endif()
+  get_filename_component(server_dir "${SERVER_FILE}" DIRECTORY)
+  file(RENAME "${SERVER_FILE}" "${server_dir}/${crc_digits}.exe")
+  message(STATUS "${SERVER_FILE} -> ${server_dir}/${crc_digits}.exe")
+endif()
