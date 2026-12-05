@@ -1,4 +1,5 @@
 #include "gfx_presenter.h"
+#include "gfx_simd.h"
 
 #include "main_window.h"
 #ifdef A2CLIENT
@@ -261,6 +262,9 @@ private:
 
         if (display_bpp_ == 32) {
             display_is_rgb565_ = false;
+            this->display_is_bgrx8888_ = (pfmt.dwRBitMask == 0x00FF0000u &&
+                                          pfmt.dwGBitMask == 0x0000FF00u &&
+                                          pfmt.dwBBitMask == 0x000000FFu);
             for (uint32_t c = 0; c < 65536; ++c) {
                 const uint32_t r5 = (c >> 11) & 0x1Fu;
                 const uint32_t g6 = (c >> 5) & 0x3Fu;
@@ -274,6 +278,7 @@ private:
                     Scale8ToMaskBits(b8, disp_b_bits, disp_b_shift);
             }
         } else {
+            this->display_is_bgrx8888_ = false;
             display_is_rgb565_ = (pfmt.dwRBitMask == 0xF800 && pfmt.dwGBitMask == 0x07E0 && pfmt.dwBBitMask == 0x001F);
             if (!display_is_rgb565_) {
                 for (uint32_t c = 0; c < 65536; ++c) {
@@ -293,22 +298,6 @@ private:
         return true;
     }
 
-    void EnsureDib32Lut() {
-        if (dib_lut_ready_) {
-            return;
-        }
-        for (uint32_t c = 0; c < 65536; ++c) {
-            const uint32_t r5 = (c >> 11) & 0x1Fu;
-            const uint32_t g6 = (c >> 5) & 0x3Fu;
-            const uint32_t b5 = c & 0x1Fu;
-            const uint32_t r8 = (r5 << 3) | (r5 >> 2);
-            const uint32_t g8 = (g6 << 2) | (g6 >> 4);
-            const uint32_t b8 = (b5 << 3) | (b5 >> 2);
-            dib32_lut_[c] = (r8 << 16) | (g8 << 8) | b8;
-        }
-        dib_lut_ready_ = true;
-    }
-
     void PresentWindowedGdiRect(HWND hwnd, const Vector2D<uint16_t>& compose_buf, const Rect& r) {
         const int32_t w = r.Width();
         const int32_t h = r.Height();
@@ -316,23 +305,18 @@ private:
             return;
         }
 
-        EnsureDib32Lut();
-
         const size_t pixel_count = static_cast<size_t>(w) * static_cast<size_t>(h);
         if (dib_buf_.size() < pixel_count) {
             dib_buf_.resize(pixel_count);
         }
 
-        const int32_t src_stride = compose_buf.Width();
-        const uint16_t* src_row = &compose_buf.At(r.left, r.top);
-        uint32_t* dst_row = dib_buf_.data();
-        for (int32_t y = 0; y < h; ++y) {
-            for (int32_t x = 0; x < w; ++x) {
-                dst_row[x] = dib32_lut_[src_row[x]];
-            }
-            src_row += src_stride;
-            dst_row += w;
-        }
+        gfx_simd::ConvertRgb565ToBgrx32Rect(
+            &compose_buf.At(r.left, r.top),
+            compose_buf.Width(),
+            reinterpret_cast<uint8_t*>(dib_buf_.data()),
+            w * 4,
+            w,
+            h);
 
         HDC hdc = ::GetDC(hwnd);
         if (hdc == nullptr) {
@@ -395,13 +379,17 @@ private:
         uint8_t* dst_row = static_cast<uint8_t*>(ddsd.lpSurface);
 
         if (display_bpp_ == 32) {
-            for (int32_t y = 0; y < h; ++y) {
-                uint32_t* dst32 = reinterpret_cast<uint32_t*>(dst_row);
-                for (int32_t x = 0; x < w; ++x) {
-                    dst32[x] = rgb565_to_32_[src_row[x]];
+            if (this->display_is_bgrx8888_) {
+                gfx_simd::ConvertRgb565ToBgrx32Rect(src_row, src_stride, dst_row, ddsd.lPitch, w, h);
+            } else {
+                for (int32_t y = 0; y < h; ++y) {
+                    uint32_t* dst32 = reinterpret_cast<uint32_t*>(dst_row);
+                    for (int32_t x = 0; x < w; ++x) {
+                        dst32[x] = rgb565_to_32_[src_row[x]];
+                    }
+                    src_row += src_stride;
+                    dst_row += ddsd.lPitch;
                 }
-                src_row += src_stride;
-                dst_row += ddsd.lPitch;
             }
         } else if (display_is_rgb565_) {
             for (int32_t y = 0; y < h; ++y) {
@@ -601,14 +589,7 @@ private:
                         SampleRowBilinear32(&compose_buf.At(0, sy1), dst_r.left, w, hrow1);
                         cached_sy1 = sy1;
                     }
-                    const uint32_t inv_wy = 256 - wy;
-                    for (int32_t x = 0; x < w; ++x) {
-                        const uint32_t r0 = hrow0[x];
-                        const uint32_t r1 = hrow1[x];
-                        const uint32_t rb = (((r0 & 0x00FF00FFu) * inv_wy + (r1 & 0x00FF00FFu) * wy) >> 8) & 0x00FF00FFu;
-                        const uint32_t g = (((r0 & 0x0000FF00u) * inv_wy + (r1 & 0x0000FF00u) * wy) >> 8) & 0x0000FF00u;
-                        dst32[x] = rb | g;
-                    }
+                    gfx_simd::BlendRowBilinear32(hrow0, hrow1, dst32, w, wy);
                 }
 
                 dst_row += ddsd.lPitch;
@@ -641,11 +622,10 @@ private:
     bool needs_exclusive_mode_ = false;
     int32_t display_bpp_ = 32;
     bool display_is_rgb565_ = false;
+    bool display_is_bgrx8888_ = false;
     uint32_t rgb565_to_32_[65536] = {};
     uint16_t rgb565_to_16_[65536] = {};
 
-    uint32_t dib32_lut_[65536] = {};
-    bool dib_lut_ready_ = false;
     std::vector<uint32_t> dib_buf_;
 
     int32_t scale_src_w_ = 0;

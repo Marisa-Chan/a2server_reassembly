@@ -1,4 +1,5 @@
 #include "gfx_presenter.h"
+#include "gfx_simd.h"
 
 #ifdef A2CLIENT
 #include "patch/tangar_log.h"
@@ -6,11 +7,18 @@
 
 #include <windows.h>
 #include <GL/gl.h>
+#include <cstdio>
 #include <cstring>
 
 // OpenGL 1.2+ constants that may be missing from older SDK <GL/gl.h>.
 #ifndef GL_CLAMP_TO_EDGE
 #define GL_CLAMP_TO_EDGE 0x812F
+#endif
+#ifndef GL_UNSIGNED_SHORT_5_6_5
+#define GL_UNSIGNED_SHORT_5_6_5 0x8363
+#endif
+#ifndef GL_UNPACK_ROW_LENGTH
+#define GL_UNPACK_ROW_LENGTH 0x0CF2
 #endif
 
 namespace {
@@ -93,18 +101,23 @@ public:
 
         const char* gl_renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
         const char* gl_version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+        int32_t gl_major = 0;
+        int32_t gl_minor = 0;
+        if (gl_version != nullptr) {
+            sscanf(gl_version, "%d.%d", &gl_major, &gl_minor);
+        }
+        this->use_rgb565_tex_ = (gl_major > 1 || (gl_major == 1 && gl_minor >= 2));
 #ifdef A2CLIENT
-        log_format("Presenter: OpenGL device='%s', version='%s'\n",
+        log_format("Presenter: OpenGL device='%s', version='%s', rgb565_tex=%d\n",
                    gl_renderer != nullptr ? gl_renderer : "(null)",
-                   gl_version != nullptr ? gl_version : "(null)");
+                   gl_version != nullptr ? gl_version : "(null)",
+                   this->use_rgb565_tex_ ? 1 : 0);
 #endif
         if (!allow_software_ &&
             (gl_renderer == nullptr || strstr(gl_renderer, "GDI Generic") != nullptr)) {
             Shutdown();
             return false;
         }
-
-        EnsureRgb565Lut();
 
         // Fixed-function pipeline: two streaming textures + fullscreen textured quad.
         glEnable(GL_TEXTURE_2D);
@@ -115,8 +128,13 @@ public:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            if (this->use_rgb565_tex_) {
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
+            } else {
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            }
         }
         glShadeModel(GL_FLAT);
         glDisable(GL_TEXTURE_2D);
@@ -158,6 +176,7 @@ public:
         surf_w_ = 0;
         surf_h_ = 0;
         cur_tex_ = 0;
+        this->use_rgb565_tex_ = false;
     }
 
     void OnPresenterThreadExit() override {
@@ -195,34 +214,42 @@ public:
         }
 
         EnsureTexture(src_w, src_h);
-        EnsureRgb565Lut();
-
-        if (src_w > rgba_buf_w_ || src_h > rgba_buf_h_) {
-            delete[] rgba_buf_;
-            rgba_buf_ = nullptr;
-            rgba_buf_w_ = 0;
-            rgba_buf_h_ = 0;
-        }
-        if (rgba_buf_ == nullptr) {
-            rgba_buf_ = new uint32_t[static_cast<size_t>(src_w) * static_cast<size_t>(src_h)];
-            rgba_buf_w_ = src_w;
-            rgba_buf_h_ = src_h;
-        }
-
-        const uint16_t* src565 = compose_buf.data();
-        uint32_t* rgba = rgba_buf_;
-        const uint32_t* lut = rgb565_to_rgba_;
-        const int32_t pixel_count = src_w * src_h;
-        for (int32_t i = 0; i < pixel_count; ++i) {
-            rgba[i] = lut[src565[i]];
-        }
 
         // Ping-pong texture upload to avoid stalling on the texture currently being drawn.
         const int32_t upload_tex = 1 - cur_tex_;
         glBindTexture(GL_TEXTURE_2D, texture_[upload_tex]);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGBA,
-                        GL_UNSIGNED_BYTE, rgba_buf_);
+        if (this->use_rgb565_tex_) {
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, compose_buf.Width());
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGB,
+                            GL_UNSIGNED_SHORT_5_6_5, compose_buf.data());
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        } else {
+            if (src_w > rgba_buf_w_ || src_h > rgba_buf_h_) {
+                delete[] rgba_buf_;
+                rgba_buf_ = nullptr;
+                rgba_buf_w_ = 0;
+                rgba_buf_h_ = 0;
+            }
+            if (rgba_buf_ == nullptr) {
+                rgba_buf_ = new uint32_t[static_cast<size_t>(src_w) * static_cast<size_t>(src_h)];
+                rgba_buf_w_ = src_w;
+                rgba_buf_h_ = src_h;
+            }
+
+            const int32_t src_stride = compose_buf.Width();
+            const uint16_t* src_row = compose_buf.data();
+            uint32_t* dst_row = rgba_buf_;
+            for (int32_t y = 0; y < src_h; ++y) {
+                gfx_simd::ConvertRgb565ToRgba32Row(src_row, dst_row, src_w);
+                src_row += src_stride;
+                dst_row += src_w;
+            }
+
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGBA,
+                            GL_UNSIGNED_BYTE, rgba_buf_);
+        }
 
         int32_t dst_w = (display_size.right > 0 && display_size.bottom > 0) ? display_size.right : src_w;
         int32_t dst_h = (display_size.right > 0 && display_size.bottom > 0) ? display_size.bottom : src_h;
@@ -283,23 +310,6 @@ public:
     }
 
 private:
-    void EnsureRgb565Lut() {
-        if (lut_ready_) {
-            return;
-        }
-        for (uint32_t c = 0; c < 65536; ++c) {
-            const uint32_t r5 = (c >> 11) & 0x1Fu;
-            const uint32_t g6 = (c >> 5) & 0x3Fu;
-            const uint32_t b5 = c & 0x1Fu;
-            const uint32_t r8 = (r5 << 3) | (r5 >> 2);
-            const uint32_t g8 = (g6 << 2) | (g6 >> 4);
-            const uint32_t b8 = (b5 << 3) | (b5 >> 2);
-            // Little-endian RGBA8888 (bytes: R, G, B, 0xFF) for GL_RGBA + GL_UNSIGNED_BYTE.
-            rgb565_to_rgba_[c] = 0xFF000000u | (b8 << 16) | (g8 << 8) | r8;
-        }
-        lut_ready_ = true;
-    }
-
     void EnsureTexture(int32_t w, int32_t h) {
         if (texture_[0] != 0 && texture_[1] != 0 &&
             tex_w_ >= w && tex_h_ >= h &&
@@ -329,8 +339,13 @@ private:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            if (this->use_rgb565_tex_) {
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
+            } else {
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            }
         }
         tex_w_ = tw;
         tex_h_ = th;
@@ -340,6 +355,7 @@ private:
     }
 
     bool allow_software_ = true;
+    bool use_rgb565_tex_ = false;
     HDC dc_ = nullptr;
     HGLRC rc_ = nullptr;
     HWND hwnd_ = nullptr;
@@ -352,8 +368,6 @@ private:
     uint32_t* rgba_buf_ = nullptr;
     int32_t rgba_buf_w_ = 0;
     int32_t rgba_buf_h_ = 0;
-    uint32_t rgb565_to_rgba_[65536] = {};
-    bool lut_ready_ = false;
 };
 
 } // namespace

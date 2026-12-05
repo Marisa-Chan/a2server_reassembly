@@ -5,6 +5,7 @@
 #include <ddraw.h>
 #include "gfx.h"
 #include "gfx_presenter.h"
+#include "gfx_simd.h"
 #include "2darray.h"
 #ifdef A2CLIENT
 #include <vector>
@@ -248,8 +249,7 @@ CGamePalette* palette_tawny_port = nullptr; //65f5a0
 uint16_t g_colors_human_pals[16][16]; //65e230
 int32_t g_MessageColors; //660f80
 
-uint16_t* g_brightnessLookup = nullptr; //65dd20
-uint32_t g_brightnessLookupCount = 0; //659bf0
+static bool g_pixel_tables_ready = false;
 
 LightingParams g_DeltaCLR; //660e28
 
@@ -609,17 +609,9 @@ void Blit16Masked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
     uint16_t* src = (uint16_t*)(src_data + (((src_height - 1) - t) * src_width + l) * 2);
     for (; h; h--) {
-        for (int32_t ww = w; ww; ww--) {
-            if (*src != 0) {
-                *(uint16_t*)dst = *src;
-            }
-
-            src++;
-            dst += 2;
-        }
-
-        dst += g_selDrawBitmap.lPitch - w * 2;
-        src -= src_width + w;
+        gfx_simd::Blit16MaskedSpan((uint16_t*)dst, src, w);
+        dst += g_selDrawBitmap.lPitch;
+        src -= src_width;
     }
 }
 
@@ -681,14 +673,9 @@ void Blit16Add(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b,
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
     uint16_t* src = (uint16_t*)(src_data + (((src_height - 1) - t) * src_width + l) * 2);
     for (; h; h--) {
-        for (int32_t ww = w; ww; ww--) {
-            *(uint16_t*)dst += *src;
-            src++;
-            dst += 2;
-        }
-
-        dst += g_selDrawBitmap.lPitch - w * 2;
-        src -= src_width + w;
+        gfx_simd::Add16Span((uint16_t*)dst, src, w);
+        dst += g_selDrawBitmap.lPitch;
+        src -= src_width;
     }
 }
 
@@ -903,9 +890,11 @@ void __cdecl BlitLightRle8(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* 
     if (y >= g_clipRect.bottom) {
         return;
     }
+    if (blvl <= 0) {
+        return;
+    }
 
     const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
 
     if (x < g_clipRect.left || x + w > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
         uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + x * 2 + y * dstpitch);
@@ -915,23 +904,18 @@ void __cdecl BlitLightRle8(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* 
             while (xx - x < w) {
                 const Rle8Cmd cmd = *src;
                 src++;
-                uint8_t count = cmd.count;
+                const uint8_t count = cmd.count;
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst += count;
-                        xx += count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + *dst];
-                            }
-                            dst++;
-                            xx++;
-                            count--;
+                    src += count;
+                    if (yy >= g_clipRect.top && yy < g_clipRect.bottom) {
+                        const int32_t c0 = (std::max)(xx, static_cast<int32_t>(g_clipRect.left));
+                        const int32_t c1 = (std::min)(xx + count, static_cast<int32_t>(g_clipRect.right));
+                        if (c0 < c1) {
+                            gfx_simd::DarkenRgb565Span(dst + (c0 - xx), c1 - c0, blvl);
                         }
                     }
+                    dst += count;
+                    xx += count;
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     yy += count;
                     if (h <= count) {
@@ -961,106 +945,8 @@ void __cdecl BlitLightRle8(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* 
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
                     xx += count;
                     src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + *dst];
-                        dst++;
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    if (h <= count) {
-                        return;
-                    }
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch);
-                    h -= count;
-                } else {
+                    gfx_simd::DarkenRgb565Span(dst, count, blvl);
                     dst += count;
-                    xx += count;
-                }
-            }
-
-            dst = (uint16_t*)((uint8_t*)dst - w * 2 + dstpitch);
-            h--;
-        }
-    }
-}
-
-
-// 455f1c (client: 459b5c)
-void __cdecl BlitLightRle8Low(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, int32_t blvl) {
-    if (x + w <= g_clipRect.left) {
-        return;
-    }
-    if (x >= g_clipRect.right) {
-        return;
-    }
-    if (y + h <= g_clipRect.top) {
-        return;
-    }
-    if (y >= g_clipRect.bottom) {
-        return;
-    }
-
-    const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
-
-    if (x < g_clipRect.left || x + w > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + x * 2 + y * dstpitch);
-        int32_t yy = y;
-        int32_t xx = x;
-        while (h != 0) {
-            while (xx - x < w) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst += count;
-                        xx += count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                            }
-                            dst++;
-                            xx++;
-                            count--;
-                        }
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    yy += count;
-                    if (h <= count) {
-                        return;
-                    }
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch);
-                    h -= count;
-                } else {
-                    dst += count;
-                    xx += count;
-                }
-            }
-            xx = x;
-            dst = (uint16_t*)((uint8_t*)dst - w * 2 + dstpitch);
-            yy++;
-            h--;
-        }
-    } else {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + x * 2 + y * dstpitch);
-        while (h > 0) {
-            int32_t xx = 0;
-            while (xx < w) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                const uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    xx += count;
-                    src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                        dst++;
-                    }
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     if (h <= count) {
                         return;
@@ -1094,9 +980,11 @@ void __cdecl BlitLightRle8FlipX(int32_t x, int32_t y, int32_t w, int32_t h, uint
     if (y >= g_clipRect.bottom) {
         return;
     }
+    if (blvl <= 0) {
+        return;
+    }
 
     const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
 
     if (x < g_clipRect.left || x + w > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
         uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + (x + w - 1) * 2 + y * dstpitch);
@@ -1106,23 +994,20 @@ void __cdecl BlitLightRle8FlipX(int32_t x, int32_t y, int32_t w, int32_t h, uint
             while (xx >= x) {
                 const Rle8Cmd cmd = *src;
                 src++;
-                uint8_t count = cmd.count;
+                const uint8_t count = cmd.count;
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst -= count;
-                        xx -= count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + *dst];
-                            }
-                            dst--;
-                            xx--;
-                            count--;
+                    src += count;
+                    if (yy >= g_clipRect.top && yy < g_clipRect.bottom) {
+                        const int32_t span_l = xx - count + 1;
+                        const int32_t span_r = xx + 1;
+                        const int32_t c0 = (std::max)(span_l, static_cast<int32_t>(g_clipRect.left));
+                        const int32_t c1 = (std::min)(span_r, static_cast<int32_t>(g_clipRect.right));
+                        if (c0 < c1) {
+                            gfx_simd::DarkenRgb565Span(dst - count + 1 + (c0 - span_l), c1 - c0, blvl);
                         }
                     }
+                    dst -= count;
+                    xx -= count;
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     yy += count;
                     if (h <= count) {
@@ -1152,105 +1037,8 @@ void __cdecl BlitLightRle8FlipX(int32_t x, int32_t y, int32_t w, int32_t h, uint
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
                     xx += count;
                     src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + *dst];
-                        dst--;
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    if (h <= count) {
-                        return;
-                    }
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch);
-                    h -= count;
-                } else {
+                    gfx_simd::DarkenRgb565Span(dst - count + 1, count, blvl);
                     dst -= count;
-                    xx += count;
-                }
-            }
-
-            dst = (uint16_t*)((uint8_t*)dst + w * 2 + dstpitch);
-            h--;
-        }
-    }
-}
-
-// 456ef8 (client: 45ab38)
-void __cdecl BlitLightRle8FlipXLow(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, int32_t blvl) {
-    if (x + w <= g_clipRect.left) {
-        return;
-    }
-    if (x >= g_clipRect.right) {
-        return;
-    }
-    if (y + h <= g_clipRect.top) {
-        return;
-    }
-    if (y >= g_clipRect.bottom) {
-        return;
-    }
-
-    const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
-
-    if (x < g_clipRect.left || x + w > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + (x + w - 1) * 2 + y * dstpitch);
-        int32_t yy = y;
-        int32_t xx = x + w - 1;
-        while (h != 0) {
-            while (xx >= x) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst -= count;
-                        xx -= count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                            }
-                            dst--;
-                            xx--;
-                            count--;
-                        }
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    yy += count;
-                    if (h <= count) {
-                        return;
-                    }
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch);
-                    h -= count;
-                } else {
-                    dst -= count;
-                    xx -= count;
-                }
-            }
-            xx = x + w - 1;
-            dst = (uint16_t*)((uint8_t*)dst + w * 2 + dstpitch);
-            yy++;
-            h--;
-        }
-    } else {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + (x + w - 1) * 2 + y * dstpitch);
-        while (h > 0) {
-            int32_t xx = 0;
-            while (xx < w) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                const uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    xx += count;
-                    src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                        dst--;
-                    }
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     if (h <= count) {
                         return;
@@ -1479,10 +1267,11 @@ void __cdecl BlitLightRle8Tilt(int32_t x, int32_t y, int32_t w, int32_t h, uint8
     if (y >= g_clipRect.bottom) {
         return;
     }
+    if (blvl <= 0) {
+        return;
+    }
 
     const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
-
     int32_t tl = 0;
 
     if (x - aoff < g_clipRect.left || x + w + aoff > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
@@ -1491,143 +1280,21 @@ void __cdecl BlitLightRle8Tilt(int32_t x, int32_t y, int32_t w, int32_t h, uint8
         int32_t xx = x;
         while (h != 0) {
             while (xx - x < w) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst += count;
-                        xx += count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx + off >= g_clipRect.left && xx + off < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + *dst];
-                            }
-                            dst++;
-                            xx++;
-                            count--;
-                        }
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    yy += count;
-                    if (h <= count) {
-                        return;
-                    }
-
-                    int32_t tmp = tl + count * tilt;
-                    tl = tmp & 0xffff;
-                    tmp = (int16_t)(tmp >> 16);
-                    off -= tmp;
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch - tmp * 2);
-                    h -= count;
-                } else {
-                    dst += count;
-                    xx += count;
-                }
-            }
-            
-            int32_t tmp = tl + tilt;
-            tl = tmp & 0xffff;
-            tmp = (int16_t)(tmp >> 16);
-            off -= tmp;
-
-            xx = x;
-            dst = (uint16_t*)((uint8_t*)dst - (w + tmp) * 2 + dstpitch);
-            yy++;
-            h--;
-        }
-    } else {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + (off + x) * 2 + y * dstpitch);
-        while (h > 0) {
-            int32_t xx = 0;
-            while (xx < w) {
                 const Rle8Cmd cmd = *src;
                 src++;
                 const uint8_t count = cmd.count;
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    xx += count;
                     src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + *dst];
-                        dst++;
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    if (h <= count) {
-                        return;
-                    }
-
-                    int32_t tmp = tl + count * tilt;
-                    tl = tmp & 0xffff;
-                    tmp = (int16_t)(tmp >> 16);
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch - tmp * 2);
-                    h -= count;
-                } else {
-                    dst += count;
-                    xx += count;
-                }
-            }
-            int32_t tmp = tl + tilt;
-            tl = tmp & 0xffff;
-            tmp = (int16_t)(tmp >> 16);
-
-            dst = (uint16_t*)((uint8_t*)dst - (w + tmp) * 2 + dstpitch);
-            h--;
-        }
-    }
-}
-
-// 4563e7 (client: 45a027)
-void __cdecl BlitLightRle8TiltLow(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, int32_t blvl, int32_t tilt) {
-    int32_t off = (tilt * h) / 65536;
-    int32_t aoff = abs(off);
-
-    if (x + w + aoff <= g_clipRect.left) {
-        return;
-    }
-    if (x - aoff >= g_clipRect.right) {
-        return;
-    }
-    if (y + h <= g_clipRect.top) {
-        return;
-    }
-    if (y >= g_clipRect.bottom) {
-        return;
-    }
-
-    const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
-
-    int32_t tl = 0;
-
-    if (x - aoff < g_clipRect.left || x + w + aoff > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + (off + x) * 2 + y * dstpitch);
-        int32_t yy = y;
-        int32_t xx = x;
-        while (h != 0) {
-            while (xx - x < w) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst += count;
-                        xx += count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx + off >= g_clipRect.left && xx + off < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                            }
-                            dst++;
-                            xx++;
-                            count--;
+                    if (yy >= g_clipRect.top && yy < g_clipRect.bottom) {
+                        const int32_t sx = xx + off;
+                        const int32_t c0 = (std::max)(sx, static_cast<int32_t>(g_clipRect.left));
+                        const int32_t c1 = (std::min)(sx + count, static_cast<int32_t>(g_clipRect.right));
+                        if (c0 < c1) {
+                            gfx_simd::DarkenRgb565Span(dst + (c0 - sx), c1 - c0, blvl);
                         }
                     }
+                    dst += count;
+                    xx += count;
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     yy += count;
                     if (h <= count) {
@@ -1668,10 +1335,8 @@ void __cdecl BlitLightRle8TiltLow(int32_t x, int32_t y, int32_t w, int32_t h, ui
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
                     xx += count;
                     src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                        dst++;
-                    }
+                    gfx_simd::DarkenRgb565Span(dst, count, blvl);
+                    dst += count;
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     if (h <= count) {
                         return;
@@ -1679,7 +1344,7 @@ void __cdecl BlitLightRle8TiltLow(int32_t x, int32_t y, int32_t w, int32_t h, ui
 
                     int32_t tmp = tl + count * tilt;
                     tl = tmp & 0xffff;
-                    tmp = (int16_t)(tmp >> 16);;
+                    tmp = (int16_t)(tmp >> 16);
 
                     dst = (uint16_t*)((uint8_t*)dst + count * dstpitch - tmp * 2);
                     h -= count;
@@ -1697,7 +1362,6 @@ void __cdecl BlitLightRle8TiltLow(int32_t x, int32_t y, int32_t w, int32_t h, ui
         }
     }
 }
-
 
 // 4576b1 (client: 45b2f1)
 void __cdecl BlitLightRle8TiltFlipX(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, int32_t blvl, int32_t tilt) {
@@ -1716,10 +1380,11 @@ void __cdecl BlitLightRle8TiltFlipX(int32_t x, int32_t y, int32_t w, int32_t h, 
     if (y >= g_clipRect.bottom) {
         return;
     }
+    if (blvl <= 0) {
+        return;
+    }
 
     const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
-
     int32_t tl = 0;
 
     if (x - aoff < g_clipRect.left || x + w + aoff > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
@@ -1730,23 +1395,20 @@ void __cdecl BlitLightRle8TiltFlipX(int32_t x, int32_t y, int32_t w, int32_t h, 
             while (xx >= x) {
                 const Rle8Cmd cmd = *src;
                 src++;
-                uint8_t count = cmd.count;
+                const uint8_t count = cmd.count;
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst -= count;
-                        xx -= count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx + off >= g_clipRect.left && xx + off < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + *dst];
-                            }
-                            dst--;
-                            xx--;
-                            count--;
+                    src += count;
+                    if (yy >= g_clipRect.top && yy < g_clipRect.bottom) {
+                        const int32_t span_l = xx + off - count + 1;
+                        const int32_t span_r = xx + off + 1;
+                        const int32_t c0 = (std::max)(span_l, static_cast<int32_t>(g_clipRect.left));
+                        const int32_t c1 = (std::min)(span_r, static_cast<int32_t>(g_clipRect.right));
+                        if (c0 < c1) {
+                            gfx_simd::DarkenRgb565Span(dst - count + 1 + (c0 - span_l), c1 - c0, blvl);
                         }
                     }
+                    dst -= count;
+                    xx -= count;
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     yy += count;
                     if (h <= count) {
@@ -1787,128 +1449,8 @@ void __cdecl BlitLightRle8TiltFlipX(int32_t x, int32_t y, int32_t w, int32_t h, 
                 if (cmd.op == Rle8Cmd::OP_PIXELS) {
                     xx += count;
                     src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + *dst];
-                        dst--;
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    if (h <= count) {
-                        return;
-                    }
-
-                    int32_t tmp = tl + count * tilt;
-                    tl = tmp & 0xffff;
-                    tmp = (int16_t)(tmp >> 16);
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch - tmp * 2);
-                    h -= count;
-                } else {
+                    gfx_simd::DarkenRgb565Span(dst - count + 1, count, blvl);
                     dst -= count;
-                    xx += count;
-                }
-            }
-            int32_t tmp = tl + tilt;
-            tl = tmp & 0xffff;
-            tmp = (int16_t)(tmp >> 16);
-
-            dst = (uint16_t*)((uint8_t*)dst + (w - tmp) * 2 + dstpitch);
-            h--;
-        }
-    }
-}
-
-// 457380 (client: 45afc0)
-void __cdecl BlitLightRle8TiltFlipXLow(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, int32_t blvl, int32_t tilt) {
-    int32_t off = (tilt * h) / 65536;
-    int32_t aoff = abs(off);
-
-    if (x + w + aoff <= g_clipRect.left) {
-        return;
-    }
-    if (x - aoff >= g_clipRect.right) {
-        return;
-    }
-    if (y + h <= g_clipRect.top) {
-        return;
-    }
-    if (y >= g_clipRect.bottom) {
-        return;
-    }
-
-    const uint32_t dstpitch = g_selDrawBitmap.lPitch;
-    int32_t bl = blvl * g_brightnessLookupCount;
-
-    int32_t tl = 0;
-
-    if (x - aoff < g_clipRect.left || x + w + aoff > g_clipRect.right || y < g_clipRect.top || y + h > g_clipRect.bottom) {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + (off + x + w - 1) * 2 + y * dstpitch);
-        int32_t yy = y;
-        int32_t xx = x + w - 1;
-        while (h != 0) {
-            while (xx >= x) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    if (yy < g_clipRect.top || yy >= g_clipRect.bottom) {
-                        src += count;
-                        dst -= count;
-                        xx -= count;
-                    } else {
-                        src += count;
-                        while (count) {
-                            if (xx + off >= g_clipRect.left && xx + off < g_clipRect.right) {
-                                *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                            }
-                            dst--;
-                            xx--;
-                            count--;
-                        }
-                    }
-                } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
-                    yy += count;
-                    if (h <= count) {
-                        return;
-                    }
-
-                    int32_t tmp = tl + count * tilt;
-                    tl = tmp & 0xffff;
-                    tmp = (int16_t)(tmp >> 16);
-                    off -= tmp;
-
-                    dst = (uint16_t*)((uint8_t*)dst + count * dstpitch - tmp * 2);
-                    h -= count;
-                } else {
-                    dst -= count;
-                    xx -= count;
-                }
-            }
-
-            int32_t tmp = tl + tilt;
-            tl = tmp & 0xffff;
-            tmp = (int16_t)(tmp >> 16);
-            off -= tmp;
-
-            xx = x + w - 1;
-            dst = (uint16_t*)((uint8_t*)dst + (w - tmp) * 2 + dstpitch);
-            yy++;
-            h--;
-        }
-    } else {
-        uint16_t* dst = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + (off + x + w - 1) * 2 + y * dstpitch);
-        while (h > 0) {
-            int32_t xx = 0;
-            while (xx < w) {
-                const Rle8Cmd cmd = *src;
-                src++;
-                const uint8_t count = cmd.count;
-                if (cmd.op == Rle8Cmd::OP_PIXELS) {
-                    xx += count;
-                    src += count;
-                    for (int i = count; i > 0; i--) {
-                        *dst = g_brightnessLookup[bl + (*dst >> 3)];
-                        dst--;
-                    }
                 } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                     if (h <= count) {
                         return;
@@ -2007,28 +1549,15 @@ void __cdecl BlitRle16(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t* src
                         dst += count;
                         xx += count;
                     } else {
-                        if (g_isLowMemory == 0) {
-                            while (count) {
-                                if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                    const Rle16Pixel px = *src;
-                                    *dst = clr[px.clut_index] + g_brightnessLookup[g_brightnessLookupCount + (static_cast<uint32_t>(px.alpha_level) << 16) + *dst];
-                                }
-                                src++;
-                                dst++;
-                                xx++;
-                                count--;
+                        while (count) {
+                            if (xx >= g_clipRect.left && xx < g_clipRect.right) {
+                                const Rle16Pixel px = *src;
+                                *dst = clr[px.clut_index] + gfx_simd::DarkenRgb565Scalar(*dst, 15u - px.alpha_level);
                             }
-                        } else {
-                            while (count) {
-                                if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                    const Rle16Pixel px = *src;
-                                    *dst = clr[px.clut_index] + g_brightnessLookup[(static_cast<uint32_t>(px.alpha_level) << 13) + (*dst >> 3)];
-                                }
-                                src++;
-                                dst++;
-                                xx++;
-                                count--;
-                            }
+                            src++;
+                            dst++;
+                            xx++;
+                            count--;
                         }
                     }
                 } else if (cmd.op == Rle16Cmd::OP_SKIP_LINES) {
@@ -2059,20 +1588,11 @@ void __cdecl BlitRle16(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t* src
                 const uint16_t count = cmd.count;
                 if (cmd.op == Rle16Cmd::OP_PIXELS) {
                     xx += count;
-                    if (g_isLowMemory == 0) {
-                        for (int i = count; i > 0; i--) {
-                            const Rle16Pixel px = *src;
-                            *dst = clr[px.clut_index] + g_brightnessLookup[g_brightnessLookupCount + (static_cast<uint32_t>(px.alpha_level) << 16) + *dst];
-                            src++;
-                            dst++;
-                        }
-                    } else {
-                        for (int i = count; i > 0; i--) {
-                            const Rle16Pixel px = *src;
-                            *dst = clr[px.clut_index] + g_brightnessLookup[(static_cast<uint32_t>(px.alpha_level) << 13) + (*dst >> 3)];
-                            src++;
-                            dst++;
-                        }
+                    for (int i = count; i > 0; i--) {
+                        const Rle16Pixel px = *src;
+                        *dst = clr[px.clut_index] + gfx_simd::DarkenRgb565Scalar(*dst, 15u - px.alpha_level);
+                        src++;
+                        dst++;
                     }
                 } else if (cmd.op == Rle16Cmd::OP_SKIP_LINES) {
                     if (h <= count) {
@@ -2125,28 +1645,15 @@ void __cdecl BlitRle16FlipX(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t
                         dst -= count;
                         xx -= count;
                     } else {
-                        if (g_isLowMemory == 0) {
-                            while (count) {
-                                if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                    const Rle16Pixel px = *src;
-                                    *dst = clr[px.clut_index] + g_brightnessLookup[g_brightnessLookupCount + (static_cast<uint32_t>(px.alpha_level) << 16) + *dst];
-                                }
-                                src++;
-                                dst--;
-                                xx--;
-                                count--;
+                        while (count) {
+                            if (xx >= g_clipRect.left && xx < g_clipRect.right) {
+                                const Rle16Pixel px = *src;
+                                *dst = clr[px.clut_index] + gfx_simd::DarkenRgb565Scalar(*dst, 15u - px.alpha_level);
                             }
-                        } else {
-                            while (count) {
-                                if (xx >= g_clipRect.left && xx < g_clipRect.right) {
-                                    const Rle16Pixel px = *src;
-                                    *dst = clr[px.clut_index] + g_brightnessLookup[(static_cast<uint32_t>(px.alpha_level) << 13) + (*dst >> 3)];
-                                }
-                                src++;
-                                dst--;
-                                xx--;
-                                count--;
-                            }
+                            src++;
+                            dst--;
+                            xx--;
+                            count--;
                         }
                     }
                 } else if (cmd.op == Rle16Cmd::OP_SKIP_LINES) {
@@ -2177,20 +1684,11 @@ void __cdecl BlitRle16FlipX(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t
                 const uint16_t count = cmd.count;
                 if (cmd.op == Rle16Cmd::OP_PIXELS) {
                     xx += count;
-                    if (g_isLowMemory == 0) {
-                        for (int i = count; i > 0; i--) {
-                            const Rle16Pixel px = *src;
-                            *dst = clr[px.clut_index] + g_brightnessLookup[g_brightnessLookupCount + (static_cast<uint32_t>(px.alpha_level) << 16) + *dst];
-                            src++;
-                            dst--;
-                        }
-                    } else {
-                        for (int i = count; i > 0; i--) {
-                            const Rle16Pixel px = *src;
-                            *dst = clr[px.clut_index] + g_brightnessLookup[(static_cast<uint32_t>(px.alpha_level) << 13) + (*dst >> 3)];
-                            src++;
-                            dst--;
-                        }
+                    for (int i = count; i > 0; i--) {
+                        const Rle16Pixel px = *src;
+                        *dst = clr[px.clut_index] + gfx_simd::DarkenRgb565Scalar(*dst, 15u - px.alpha_level);
+                        src++;
+                        dst--;
                     }
                 } else if (cmd.op == Rle16Cmd::OP_SKIP_LINES) {
                     if (h <= count) {
@@ -2359,18 +1857,9 @@ void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_
         return;
     }
 
-    uint32_t clr2 = ((uint32_t)clr << 16) | clr;
-
     for (int32_t y = t; y < b; y++) {
         if (y >= g_clipRect.top && y < g_clipRect.bottom) {
-            uint32_t* p32 = (uint32_t*)dst;
-            for (int32_t n = width >> 1; n != 0; n--) {
-                *p32 = *p32 + clr2;
-                p32++;
-            }
-            if (width & 1) {
-                *(uint16_t*)p32 = (uint16_t)(*(uint16_t*)p32 + clr);
-            }
+            gfx_simd::Add16ConstSpan(dst, width, clr);
         }
         dst = (uint16_t*)((uint8_t*)dst + g_selDrawBitmap.lPitch);
     }
@@ -2381,7 +1870,6 @@ void __cdecl FillRectBrightness(int32_t l, int32_t t, int32_t r, int32_t b, int3
     uint16_t add = (uint16_t)(((((brightness << 4) - 1) >> (8 - g_RBits)) << g_RBitShift) |
                               ((((brightness << 4) - 1) >> (8 - g_GBits)) << g_GBitShift) |
                               ((((brightness << 4) - 1) >> (8 - g_BBits)) << g_BBitShift));
-    uint16_t* table = g_brightnessLookup + brightness * g_brightnessLookupCount;
 
     if (l < g_clipRect.left) {
         l = g_clipRect.left;
@@ -2399,18 +1887,7 @@ void __cdecl FillRectBrightness(int32_t l, int32_t t, int32_t r, int32_t b, int3
 
     for (int32_t y = t; y < b; y++) {
         if (y >= g_clipRect.top && y < g_clipRect.bottom) {
-            uint16_t* p = dst;
-            if (g_isLowMemory != 0) {
-                for (int32_t n = width; n != 0; n--) {
-                    *p = table[*p >> 3] + add;
-                    p++;
-                }
-            } else {
-                for (int32_t n = width; n != 0; n--) {
-                    *p = table[*p] + add;
-                    p++;
-                }
-            }
+            gfx_simd::DarkenAddRgb565Span(dst, width, brightness, add);
         }
         dst = (uint16_t*)((uint8_t*)dst + g_selDrawBitmap.lPitch);
     }
@@ -2555,46 +2032,30 @@ void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uin
         b = g_clipRect.bottom;
     }
 
-    const uint32_t dcolor = (clr << 16) | clr;
+    const int32_t num = r - l;
+    if (num <= 0) {
+        return;
+    }
 
+    const uint16_t clr16 = static_cast<uint16_t>(clr);
     for (int32_t y = t; y < b; y++) {
         uint16_t* dout = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + l * 2);
-
-        int32_t num = r - l;
-
-        while (num >= 2) {
-            *(uint32_t*)dout = dcolor;
-            dout += 2;
-            num -= 2;
-        }
-
-        if (num == 1) {
-            *dout = clr;
-        }
+        gfx_simd::Fill16Span(dout, num, clr16);
     }
 }
 
 // 457b6f (client: 45b7af)
 void __cdecl ShadowRect(Rect rect, int shadow) {
-    uint16_t* lookup = g_brightnessLookup + shadow * g_brightnessLookupCount;
-
     rect.IntersectRect(rect, g_clipRect);
 
-    if (rect.Width() == 0 || rect.Height() == 0) {
+    const int32_t w = rect.Width();
+    if (w <= 0 || rect.Height() <= 0) {
         return;
     }
 
     uint16_t* px = (uint16_t*)g_selDrawBitmap.lpSurface + (g_selDrawBitmap.lPitch / 2) * rect.top + rect.left;
     for (int32_t y = rect.top; y < rect.bottom; y++) {
-        uint16_t* row = px;
-        for (int32_t x = rect.left; x < rect.right; x++) {
-            if (g_isLowMemory) {
-                *row = lookup[(*row) >> 3];
-            } else {
-                *row = lookup[*row];
-            }
-            row++;
-        }
+        gfx_simd::DarkenRgb565Span(px, w, shadow);
         px += g_selDrawBitmap.lPitch / 2;
     }
 }
@@ -2809,11 +2270,7 @@ static inline void GreyClippedSpan16(uint8_t* row_base, int32_t sx, int32_t ex) 
     int32_t cx0 = (std::max)(sx, (int32_t)g_clipRect.left);
     int32_t cx1 = (std::min)(ex, (int32_t)g_clipRect.right);
     if (cx0 < cx1) {
-        uint16_t* pix = (uint16_t*)(row_base + cx0 * 2);
-        for (int32_t n = cx1 - cx0; n > 0; n--) {
-            *pix = (*pix >> 1) & g_ColorAddMask;
-            pix++;
-        }
+        gfx_simd::HalveRgb565Span((uint16_t*)(row_base + cx0 * 2), cx1 - cx0, g_ColorAddMask);
     }
 }
 #endif
@@ -2977,71 +2434,72 @@ void FillFlatLight(int32_t x, int32_t y, int32_t t0, int32_t t1, int32_t t2, int
     }
 #endif
 
-    const int32_t c = static_cast<int32_t>(g_brightnessLookupCount);
+    const int32_t y_start = (std::max)(y, static_cast<int32_t>(g_clipRect.top));
+    const int32_t y_end = (std::min)(y + 32, static_cast<int32_t>(g_clipRect.bottom));
+    if (y_start >= y_end) {
+        return;
+    }
+
+    const int32_t y_skip = y_start - y;
+    const int32_t pitch = g_selDrawBitmap.lPitch;
+    const int32_t c = 0x10000;
     int32_t tl = ((t1 - t0) * c) >> 4; // top light diff
     int32_t bl = ((t3 - t2) * c) >> 4; // bottom light diff
 
     t0 *= c * 2;
     t2 *= c * 2;
 
-    uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
-    for (int32_t i = 0; i < 32; i++) {
-#ifdef A2CLIENT
-        if (x + i < g_clipRect.left || x + i >= g_clipRect.right) {
+    const __m128i v16 = _mm_set1_epi16(16);
+    const __m128i zero = _mm_setzero_si128();
+    uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y_start * pitch + x * 2;
+
+    for (int32_t col = 0; col < 32; col += 8) {
+        int32_t lght_arr[8];
+        int32_t step_arr[8];
+        for (int32_t k = 0; k < 8; ++k) {
+            const int32_t lstep = (t2 - t0) / 32;
+            step_arr[k] = lstep;
+            lght_arr[k] = t0 + c + y_skip * lstep;
             t0 += tl;
             t2 += bl;
-            dst += 2;
-            continue;
-        }
-#endif
-        int32_t num_row = 32;
-        int32_t lstep = (t2 - t0) / 32;
-
-        if (y + 32 > g_clipRect.bottom) {
-            num_row = g_clipRect.bottom - y;
         }
 
-        if (num_row < 0) {
-            num_row = 0;
-        }
-
-        int32_t lght = t0 + c;
-        int32_t yy = y;
-        uint8_t* pix = dst;
-
-        if (g_isLowMemory) {
-            while (num_row > 0) {
-                if (yy >= g_clipRect.top) {
-                    const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (lght & ~0x3fff));
-                    *(uint16_t*)pix = row[*(uint16_t*)pix >> 3];
-                }
-
-                pix += g_selDrawBitmap.lPitch;
-
-                lght += lstep;
-                yy++;
-                num_row--;
+        const bool group_unclipped = (x + col >= g_clipRect.left && x + col + 8 <= g_clipRect.right);
+        if (group_unclipped) {
+            __m128i lght_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(lght_arr));
+            __m128i lght_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(lght_arr + 4));
+            const __m128i step_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(step_arr));
+            const __m128i step_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(step_arr + 4));
+            uint8_t* row = dst;
+            for (int32_t yy = y_start; yy < y_end; ++yy) {
+                const __m128i lvl = _mm_packs_epi32(_mm_srai_epi32(lght_lo, 17), _mm_srai_epi32(lght_hi, 17));
+                __m128i vbr = _mm_sub_epi16(v16, lvl);
+                vbr = _mm_min_epi16(_mm_max_epi16(vbr, zero), v16);
+                const __m128i p = _mm_loadu_si128(reinterpret_cast<const __m128i*>(row));
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(row), gfx_simd::DarkenRgb565Vec(p, vbr));
+                lght_lo = _mm_add_epi32(lght_lo, step_lo);
+                lght_hi = _mm_add_epi32(lght_hi, step_hi);
+                row += pitch;
             }
         } else {
-            while (num_row > 0) {
-                if (yy >= g_clipRect.top) {
-                    const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (lght & ~0x1ffff));
-                    *(uint16_t*)pix = row[*(uint16_t*)pix];
+            for (int32_t k = 0; k < 8; ++k) {
+                if (x + col + k < g_clipRect.left || x + col + k >= g_clipRect.right) {
+                    continue;
                 }
-
-                pix += g_selDrawBitmap.lPitch;
-
-                lght += lstep;
-                yy++;
-                num_row--;
+                int32_t lght = lght_arr[k];
+                const int32_t lstep = step_arr[k];
+                uint8_t* pix = dst + k * 2;
+                for (int32_t yy = y_start; yy < y_end; ++yy) {
+                    const int32_t level = lght >> 17;
+                    const uint32_t br = level <= 0 ? 16u : (level >= 16 ? 0u : static_cast<uint32_t>(16 - level));
+                    *(uint16_t*)pix = gfx_simd::DarkenRgb565Scalar(*(uint16_t*)pix, br);
+                    lght += lstep;
+                    pix += pitch;
+                }
             }
         }
-        
 
-        t0 += tl;
-        t2 += bl;
-
-        dst += 2;
+        dst += 16;
     }
 }
 
@@ -3060,7 +2518,7 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
 
     int32_t dtop = abs(h1 - h0);
     int32_t dbtm = abs(h3 - h2);
-    const int32_t c = static_cast<int32_t>(g_brightnessLookupCount);
+    const int32_t c = 0x10000;
     int32_t tl = ((t1 - t0) * c * 2) >> 5;
     int32_t bl = ((t3 - t2) * c * 2) >> 5;
 
@@ -3137,13 +2595,9 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
             int32_t yy = h0;
             while (num_rows > 0) {
                 if (yy >= g_clipRect.top) {
-                    if (g_isLowMemory == 1) {
-                        const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (uVar10 & ~0x3fff));
-                        *(uint16_t*)dst = row[(*(uint16_t*)dst) >> 3];
-                    } else {
-                        const uint16_t* row = reinterpret_cast<const uint16_t*>(reinterpret_cast<const uint8_t*>(g_brightnessLookup) + (uVar10 & ~0x1ffff));
-                        *(uint16_t*)dst = row[*(uint16_t*)dst];
-                    }
+                    const int32_t level = uVar10 >> 17;
+                    const uint32_t br = level <= 0 ? 16u : (level >= 16 ? 0u : static_cast<uint32_t>(16 - level));
+                    *(uint16_t*)dst = gfx_simd::DarkenRgb565Scalar(*(uint16_t*)dst, br);
                 }
 
                 uVar10 += light_step;
@@ -3186,11 +2640,7 @@ void FillFlatGrey(int32_t x, int32_t h0, int32_t h2) {
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + x_start * 2;
     int32_t span_cols = x_end - x_start;
     while (num_rows > 0) {
-        uint16_t* pix = (uint16_t*)dst;
-        for (int32_t num = 0; num < span_cols; num++) {
-            *pix = (*pix >> 1) & g_ColorAddMask;
-            pix++;
-        }
+        gfx_simd::HalveRgb565Span((uint16_t*)dst, span_cols, g_ColorAddMask);
 
         dst += g_selDrawBitmap.lPitch;
         num_rows--;
@@ -3198,11 +2648,7 @@ void FillFlatGrey(int32_t x, int32_t h0, int32_t h2) {
 #else
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + x * 2;
     while (num_rows > 0) {
-        uint16_t* pix = (uint16_t*)dst;
-        for (int num = 0; num < 32; num++) {
-            *pix = (*pix >> 1) & g_ColorAddMask;
-            pix++;
-        }
+        gfx_simd::HalveRgb565Span((uint16_t*)dst, 32, g_ColorAddMask);
 
         dst += g_selDrawBitmap.lPitch;
         num_rows--;
@@ -3740,66 +3186,12 @@ int BitmaskHighBound(uint32_t bm) {
     return -1;
 }
 
-// 453cf9 (client: 457939)
-void FreeBrightnessLookup() {
-    if (g_brightnessLookup) {
-        delete[] g_brightnessLookup;
-    }
-    g_brightnessLookup = nullptr;
-}
-
 // 4538eb (client: 45752b)
 void CalculateBrightness() {
     MEMORYSTATUS ms;
     GlobalMemoryStatus(&ms);
-    
+
     g_isLowMemory = ms.dwTotalPhys < 24 * 1000 * 1000;
-
-    int32_t maxR = 1 << g_RBits;
-    int32_t maxG = 1 << g_GBits;
-    int32_t maxB = 1 << g_BBits;
-
-    if (g_isLowMemory == 0) {
-        g_brightnessLookupCount = 0x10000;
-    } else {
-        g_brightnessLookupCount = 0x10000 >> 3;
-    }
-
-    g_brightnessLookup = new uint16_t[g_brightnessLookupCount * 17];
-
-    int db = 1;
-    int sb = 0;
-    if (g_isLowMemory) {
-        db = 1 << 3;
-        sb = (1 << 3) / 2;
-    }
-
-    for (int32_t br = 16; br >= 0; br--) {
-        int32_t off = g_brightnessLookupCount * (16 - br);
-        for (int32_t ri = 0; ri < maxR; ri++) {
-            for (int32_t gi = 0; gi < maxG; gi++) {
-                for (int32_t bi = sb; bi < maxB; bi += db) {
-                    int32_t r = (ri * br / 16) << (8 - g_RBits);
-                    int32_t g = (gi * br / 16) << (8 - g_GBits);
-                    int32_t b = (bi * br / 16) << (8 - g_BBits);
-                    if (r > 255) {
-                        r = 255;
-                    }
-                    if (g > 255) {
-                        g = 255;
-                    }
-                    if (b > 255) {
-                        b = 255;
-                    }
-                    int32_t idx = (ri << g_RBitShift) | (gi << g_GBitShift) | (bi << g_BBitShift);
-                    if (g_isLowMemory) {
-                        idx >>= 3;
-                    }
-                    g_brightnessLookup[off + idx] = GetColorRGB(r, g, b);
-                }
-            }
-        }
-    }
 
     for (int32_t i = 1; i < 128; i++) {
         int32_t val = 0;
@@ -3887,9 +3279,10 @@ uint32_t InitPixelColors() {
     g_GBitMask = 0x07E0;
     g_BBitMask = 0x001F;
 
-    if (g_brightnessLookup == nullptr) {
+    if (!g_pixel_tables_ready) {
         CalculateBrightness();
         CalcColorsAndPalettes();
+        g_pixel_tables_ready = true;
     }
 
     GetMainWindow()->UpdateClipCursor();
@@ -5146,17 +4539,9 @@ void CSprite256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
 void CSprite256::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
-        if (g_isLowMemory == 0) {
-            BlitLightRle8(x, y, frm->width, frm->height, frm->data, blevel);
-        } else {
-            BlitLightRle8Low(x, y, frm->width, frm->height, frm->data, blevel);
-        }
+        BlitLightRle8(x, y, frm->width, frm->height, frm->data, blevel);
     } else {
-        if (g_isLowMemory == 0) {
-            BlitLightRle8FlipX(x, y, frm->width, frm->height, frm->data, blevel);
-        } else {
-            BlitLightRle8FlipXLow(x, y, frm->width, frm->height, frm->data, blevel);
-        }
+        BlitLightRle8FlipX(x, y, frm->width, frm->height, frm->data, blevel);
     }
 }
 
@@ -5184,17 +4569,9 @@ void CSprite256::DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode)
 void CSprite256::DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
-        if (g_isLowMemory == 0) {
-            BlitLightRle8Tilt(x, y, frm->width, frm->height, frm->data, blevel, tilt);
-        } else {
-            BlitLightRle8TiltLow(x, y, frm->width, frm->height, frm->data, blevel, tilt);
-        }
+        BlitLightRle8Tilt(x, y, frm->width, frm->height, frm->data, blevel, tilt);
     } else {
-        if (g_isLowMemory == 0) {
-            BlitLightRle8TiltFlipX(x, y, frm->width, frm->height, frm->data, blevel, tilt);
-        } else {
-            BlitLightRle8TiltFlipXLow(x, y, frm->width, frm->height, frm->data, blevel, tilt);
-        }
+        BlitLightRle8TiltFlipX(x, y, frm->width, frm->height, frm->data, blevel, tilt);
     }
 }
 

@@ -1186,7 +1186,6 @@ int GameApp::ExitInstance() {
     FreeFontData();
     DeleteCursors();
     FreeDDraw();
-    FreeBrightnessLookup();
 
     char path[256];
     GetTempPathA(sizeof(path), path);

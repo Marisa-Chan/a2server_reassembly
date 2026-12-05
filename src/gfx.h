@@ -130,9 +130,6 @@ extern uint16_t g_colors_human_pals[16][16]; //65e230
 extern int32_t g_MessageColors; //660f80
 extern uint16_t g_ColorAddMask; //660f60
 
-extern uint16_t* g_brightnessLookup; //65dd20
-extern uint32_t g_brightnessLookupCount; //659bf0
-
 extern uint32_t g_isLowMemory; //660f58
 
 extern CGamePalette* g_TerPalettes[32]; //661018
@@ -235,7 +232,6 @@ void UnloadGraphics(); // 47961c (client: 47d439)
 
 void FreeFontData(); // 460d7f (client: 464991)
 void FreeDDraw(); // 454219 (client: 457e59)
-void FreeBrightnessLookup(); // 453cf9 (client: 457939)
 void SaveScreenshot(); // 453d33 (client: 457973)
 void UnloadUnitGfxFiles(); // 47c6cd (client: 480587)
 void FlushRect(int32_t l, int32_t t, int32_t r, int32_t b); // 454a1e (client: 45865e)

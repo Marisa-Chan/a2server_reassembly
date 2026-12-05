@@ -1,4 +1,5 @@
 #include "gfx_presenter.h"
+#include "gfx_simd.h"
 
 #include <windows.h>
 #include <cstring>
@@ -17,11 +18,7 @@ public:
     }
 
     bool Init(HWND hwnd) override {
-        if (hwnd == nullptr) {
-            return false;
-        }
-        EnsureDib32Lut();
-        return true;
+        return hwnd != nullptr;
     }
 
     void Shutdown() override {
@@ -64,8 +61,6 @@ public:
             return;
         }
 
-        EnsureDib32Lut();
-
         HDC hdc = ::GetDC(hwnd);
         if (hdc == nullptr) {
             return;
@@ -80,17 +75,13 @@ public:
                     dib_buf_.resize(pixel_count);
                 }
 
-                const int32_t src_stride = compose_buf.Width();
-                const uint16_t* src_row = &compose_buf.At(r.left, r.top);
-                uint32_t* dst_row = dib_buf_.data();
-                const uint32_t* lut = dib32_lut_;
-                for (int32_t y = 0; y < h; ++y) {
-                    for (int32_t x = 0; x < w; ++x) {
-                        dst_row[x] = lut[src_row[x]];
-                    }
-                    src_row += src_stride;
-                    dst_row += w;
-                }
+                gfx_simd::ConvertRgb565ToBgrx32Rect(
+                    &compose_buf.At(r.left, r.top),
+                    compose_buf.Width(),
+                    reinterpret_cast<uint8_t*>(dib_buf_.data()),
+                    w * 4,
+                    w,
+                    h);
 
                 BITMAPINFO bmi = {};
                 bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -116,17 +107,13 @@ public:
                 dib_buf_.resize(pixel_count);
             }
 
-            const int32_t src_stride = compose_buf.Width();
-            const uint16_t* src_row = compose_buf.data();
-            uint32_t* dst_row = dib_buf_.data();
-            const uint32_t* lut = dib32_lut_;
-            for (int32_t y = 0; y < src_h; ++y) {
-                for (int32_t x = 0; x < src_w; ++x) {
-                    dst_row[x] = lut[src_row[x]];
-                }
-                src_row += src_stride;
-                dst_row += src_w;
-            }
+            gfx_simd::ConvertRgb565ToBgrx32Rect(
+                compose_buf.data(),
+                compose_buf.Width(),
+                reinterpret_cast<uint8_t*>(dib_buf_.data()),
+                src_w * 4,
+                src_w,
+                src_h);
 
             BITMAPINFO bmi = {};
             bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -151,25 +138,6 @@ public:
     }
 
 private:
-    void EnsureDib32Lut() {
-        if (lut_ready_) {
-            return;
-        }
-        for (uint32_t c = 0; c < 65536; ++c) {
-            const uint32_t r5 = (c >> 11) & 0x1Fu;
-            const uint32_t g6 = (c >> 5) & 0x3Fu;
-            const uint32_t b5 = c & 0x1Fu;
-            const uint32_t r8 = (r5 << 3) | (r5 >> 2);
-            const uint32_t g8 = (g6 << 2) | (g6 >> 4);
-            const uint32_t b8 = (b5 << 3) | (b5 >> 2);
-            // BI_RGB 32-bit DIB pixel: 0x00RRGGBB (bytes B, G, R, 0).
-            dib32_lut_[c] = (r8 << 16) | (g8 << 8) | b8;
-        }
-        lut_ready_ = true;
-    }
-
-    uint32_t dib32_lut_[65536] = {};
-    bool lut_ready_ = false;
     std::vector<uint32_t> dib_buf_;
 };
 
