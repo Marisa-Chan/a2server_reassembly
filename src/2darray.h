@@ -160,6 +160,10 @@ public:
         return this->at(x + y * _w);
     }
 
+    const T& At(uint32_t x, uint32_t y) const {
+        return this->at(x + y * _w);
+    }
+
     T& At(const CPoint& p) {
         return this->at(p.x + p.y * _w);
     }

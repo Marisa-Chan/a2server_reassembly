@@ -50,6 +50,7 @@ bool original_menu = false;
 bool autoupdate = true;
 bool g_altchat = false;
 int32_t z_softcore = 0; // 0=off, 1=force softcore, 2=force sandbox (no config parse in a2mgr)
+static std::string cfg_presenter = "auto";
 
 namespace {
 
@@ -246,6 +247,8 @@ void Parse2x(std::ifstream& f) {
             menu_medallions = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "original_menu") {
             original_menu = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
+        } else if (cmd[0] == "presenter" && cmd.size() == 2) {
+            cfg_presenter = cmd[1];
         } else if (cmd[0] == "autoupdate") {
             autoupdate = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd.size() == 2 && cmd[0].compare(0, 6, "alias:") == 0) {
@@ -297,6 +300,8 @@ void Parse1x(std::ifstream& f) {
             window = StrToBool(val);
         } else if (prm == "original_menu") {
             original_menu = StrToBool(val);
+        } else if (prm == "presenter" && !val.empty()) {
+            cfg_presenter = val;
         } else if (prm == "autoupdate") {
             autoupdate = StrToBool(val);
         }
@@ -356,6 +361,21 @@ bool IsOriginalMenu() {
         return false;
     }();
     return cli_flag;
+}
+
+const char* GetPresenter() {
+    static std::string resolved;
+    resolved = cfg_presenter.empty() ? "auto" : cfg_presenter;
+
+    std::vector<std::string> args = SplitCommandLine(GetCommandLineA());
+    for (size_t i = 0; i < args.size(); ++i) {
+        if ((args[i] == "-presenter" || args[i] == "--presenter") && i + 1 < args.size()) {
+            resolved = args[++i];
+        } else if (args[i].compare(0, 11, "-presenter=") == 0 && args[i].size() > 11) {
+            resolved = args[i].substr(11);
+        }
+    }
+    return resolved.c_str();
 }
 
 void GetResolution(int32_t* w, int32_t* h) {

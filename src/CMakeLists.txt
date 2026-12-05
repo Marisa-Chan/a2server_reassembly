@@ -18,6 +18,10 @@ set(A2_SOURCES
   gameplay.cpp
   gameobj.cpp
   gfx.cpp
+  gfx_presenter.cpp
+  gfx_presenter_ddraw.cpp
+  gfx_presenter_gdi.cpp
+  gfx_presenter_gl.cpp
   group.cpp
   ingame.cpp
   inn.cpp
