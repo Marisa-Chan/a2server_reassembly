@@ -39,9 +39,6 @@ set(A2_SOURCES
   gameobj.cpp
   gfx.cpp
   gfx_presenter.cpp
-  gfx_presenter_ddraw.cpp
-  gfx_presenter_gdi.cpp
-  gfx_presenter_gl.cpp
   group.cpp
   ingame.cpp
   inn.cpp
@@ -232,7 +229,6 @@ target_compile_definitions(rea2ct PRIVATE A2CLIENT A2TANGAR_HAT)
 set(A2_LINK_LIBS
     kernel32.lib
     shell32.lib
-    opengl32.lib
     user32.lib
     gdi32.lib
     comdlg32.lib

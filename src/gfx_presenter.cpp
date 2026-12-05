@@ -1,46 +1,12 @@
 #include "gfx_presenter.h"
 
-#include "main_window.h"
 #include "sdl_platform.h"
 #ifdef A2CLIENT
 #include "patch/tangar_log.h"
 #endif
 
-#include <windows.h>
 #include <cctype>
-#include <chrono>
-#include <cstring>
 #include <string>
-
-void WaitForDwmOrSleep() {
-    using clock = std::chrono::steady_clock;
-
-    using DwmFlushFn = HRESULT(WINAPI*)();
-    static DwmFlushFn s_dwm_flush = []() -> DwmFlushFn {
-        HMODULE mod = LoadLibraryA("dwmapi.dll");
-        return mod ? reinterpret_cast<DwmFlushFn>(GetProcAddress(mod, "DwmFlush")) : nullptr;
-    }();
-
-    if (s_dwm_flush != nullptr) {
-        auto start = clock::now();
-        if (SUCCEEDED(s_dwm_flush())) {
-            auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - start).count();
-            if (elapsed_us >= 1000) {
-                return;
-            }
-        }
-    }
-
-    Sleep(16);
-}
-
-void IGfxPresenter::WaitForVBlank() {
-    WaitForDwmOrSleep();
-}
-
-bool IGfxPresenter::CanPresent(MainWindow* mwnd) const {
-    return mwnd != nullptr && mwnd->m_hWnd != nullptr && !::IsIconic(mwnd->m_hWnd);
-}
 
 bool ParseGfxPresenterType(const char* name, GfxPresenterType* out) {
     if (name == nullptr || name[0] == '\0' || out == nullptr) {
@@ -49,10 +15,10 @@ bool ParseGfxPresenterType(const char* name, GfxPresenterType* out) {
 
     std::string lower;
     for (const char* p = name; *p != '\0'; ++p) {
-        lower += static_cast<char>(tolower(static_cast<unsigned char>(*p)));
+        lower += static_cast<char>(std::tolower(static_cast<unsigned char>(*p)));
     }
 
-    if (lower == "auto") {
+    if (lower == "auto" || lower == "sdl" || lower == "ddraw" || lower == "directdraw") {
         *out = GfxPresenterType::Auto;
         return true;
     }
@@ -60,12 +26,20 @@ bool ParseGfxPresenterType(const char* name, GfxPresenterType* out) {
         *out = GfxPresenterType::OpenGL;
         return true;
     }
-    if (lower == "gdi") {
-        *out = GfxPresenterType::GDI;
+    if (lower == "d3d11" || lower == "direct3d11") {
+        *out = GfxPresenterType::Direct3D11;
         return true;
     }
-    if (lower == "ddraw" || lower == "directdraw") {
-        *out = GfxPresenterType::DirectDraw;
+    if (lower == "d3d12" || lower == "direct3d12") {
+        *out = GfxPresenterType::Direct3D12;
+        return true;
+    }
+    if (lower == "vulkan") {
+        *out = GfxPresenterType::Vulkan;
+        return true;
+    }
+    if (lower == "software" || lower == "gdi") {
+        *out = GfxPresenterType::Software;
         return true;
     }
     return false;
@@ -77,102 +51,57 @@ const char* GfxPresenterTypeName(GfxPresenterType type) {
         return "auto";
     case GfxPresenterType::OpenGL:
         return "opengl";
-    case GfxPresenterType::GDI:
-        return "gdi";
-    case GfxPresenterType::DirectDraw:
-        return "ddraw";
+    case GfxPresenterType::Direct3D11:
+        return "direct3d11";
+    case GfxPresenterType::Direct3D12:
+        return "direct3d12";
+    case GfxPresenterType::Vulkan:
+        return "vulkan";
+    case GfxPresenterType::Software:
+        return "software";
     }
     return "auto";
 }
 
-static IGfxPresenter* TryInitPresenter(IGfxPresenter* presenter, HWND hwnd) {
-    if (presenter == nullptr) {
-        return nullptr;
-    }
-    if (presenter->Init(hwnd)) {
-        return presenter;
-    }
-    presenter->Shutdown();
-    delete presenter;
-    return nullptr;
-}
-
-IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested, HWND hwnd) {
-    if (SdlPlatformIsActive()) {
-        const char* driver_hint = nullptr;
-        switch (requested) {
-        case GfxPresenterType::OpenGL:
-            driver_hint = "opengl";
-            break;
-        case GfxPresenterType::GDI:
-            driver_hint = "software";
-            break;
-        case GfxPresenterType::Auto:
-        case GfxPresenterType::DirectDraw:
-        default:
-            driver_hint = nullptr;
-            break;
-        }
-        IGfxPresenter* active = TryInitPresenter(CreateSDLPresenter(driver_hint), hwnd);
-#ifdef A2CLIENT
-        if (active != nullptr) {
-            log_format("Presenter: active '%s' (requested '%s')\n",
-                       active->Name(), GfxPresenterTypeName(requested));
-        } else {
-            log_format("Presenter: failed to initialize SDL3 presenter (requested '%s')\n",
-                       GfxPresenterTypeName(requested));
-        }
-#endif
-        return active;
-    }
-
-    IGfxPresenter* active = nullptr;
-
+IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested) {
+    const char* driver_hint = nullptr;
     switch (requested) {
-    case GfxPresenterType::Auto:
-        active = TryInitPresenter(CreateOpenGLPresenter(/*allow_software=*/false), hwnd);
-        if (active == nullptr) {
-#ifdef A2CLIENT
-            log_format("Presenter: hardware OpenGL unavailable, falling back to GDI\n");
-#endif
-            active = TryInitPresenter(CreateGDIPresenter(), hwnd);
-        }
-        break;
-
     case GfxPresenterType::OpenGL:
-        active = TryInitPresenter(CreateOpenGLPresenter(/*allow_software=*/true), hwnd);
-        if (active == nullptr) {
-#ifdef A2CLIENT
-            log_format("Presenter: OpenGL init failed, falling back to GDI\n");
-#endif
-            active = TryInitPresenter(CreateGDIPresenter(), hwnd);
-        }
+        driver_hint = "opengl";
         break;
-
-    case GfxPresenterType::GDI:
-        active = TryInitPresenter(CreateGDIPresenter(), hwnd);
+    case GfxPresenterType::Direct3D11:
+        driver_hint = "direct3d11";
         break;
-
-    case GfxPresenterType::DirectDraw:
-        active = TryInitPresenter(CreateDirectDrawPresenter(), hwnd);
-        if (active == nullptr) {
-#ifdef A2CLIENT
-            log_format("Presenter: DirectDraw init failed, falling back to GDI\n");
-#endif
-            active = TryInitPresenter(CreateGDIPresenter(), hwnd);
-        }
+    case GfxPresenterType::Direct3D12:
+        driver_hint = "direct3d12";
+        break;
+    case GfxPresenterType::Vulkan:
+        driver_hint = "vulkan";
+        break;
+    case GfxPresenterType::Software:
+        driver_hint = "software";
+        break;
+    case GfxPresenterType::Auto:
+    default:
+        driver_hint = nullptr;
         break;
     }
 
+    IGfxPresenter* presenter = CreateSDLPresenter(driver_hint);
+    if (presenter != nullptr && !presenter->Init()) {
+        presenter->Shutdown();
+        delete presenter;
+        presenter = nullptr;
+    }
+
 #ifdef A2CLIENT
-    if (active != nullptr) {
+    if (presenter != nullptr) {
         log_format("Presenter: active '%s' (requested '%s')\n",
-                   active->Name(), GfxPresenterTypeName(requested));
+                   presenter->Name(), GfxPresenterTypeName(requested));
     } else {
-        log_format("Presenter: failed to initialize any presenter (requested '%s')\n",
+        log_format("Presenter: failed to initialize SDL3 presenter (requested '%s')\n",
                    GfxPresenterTypeName(requested));
     }
 #endif
-
-    return active;
+    return presenter;
 }
