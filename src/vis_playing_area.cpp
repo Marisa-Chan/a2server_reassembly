@@ -2882,6 +2882,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
         }
 
         g_mousept.Update();
+        PresentFrameIfDirty(false);
         g_NetStru1_local.ProcessConnections();
     }
 
@@ -2907,6 +2908,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
             }
 
             g_mousept.Update();
+            PresentFrameIfDirty(false);
             g_NetStru1_local.ProcessConnections();
         }
 

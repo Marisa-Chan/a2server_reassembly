@@ -277,12 +277,15 @@ public:
         const char* rname = SDL_GetRendererName(this->renderer_);
         this->active_name_ = (rname != nullptr && rname[0] != '\0') ? std::string("sdl:") + rname : "sdl";
 
-        // Enable vsync unless the user explicitly requested an uncapped/high FPS cap above 60.
-        bool want_vsync = true;
+        // Enable vsync only when max_fps is explicitly capped at <= 60;
+        // max_fps == 0 means uncapped (matches pre-SDL3 behavior).
+        bool want_vsync = false;
 #ifdef A2CLIENT
-        if (tangar_cfg::max_fps > 60) {
-            want_vsync = false;
+        if (tangar_cfg::max_fps > 0 && tangar_cfg::max_fps <= 60) {
+            want_vsync = true;
         }
+#else
+        want_vsync = true;
 #endif
         SDL_SetRenderVSync(this->renderer_, want_vsync ? 1 : 0);
 
@@ -333,6 +336,7 @@ public:
             if (this->texture_ == nullptr) {
                 return;
             }
+            SDL_SetTextureBlendMode(this->texture_, SDL_BLENDMODE_NONE);
             this->tex_w_ = src_w;
             this->tex_h_ = src_h;
         }
@@ -345,8 +349,6 @@ public:
 
         SDL_UpdateTexture(this->texture_, nullptr, compose_buf.data(), src_w * static_cast<int>(sizeof(uint16_t)));
 
-        SDL_SetRenderDrawColor(this->renderer_, 0, 0, 0, 255);
-        SDL_RenderClear(this->renderer_);
         SDL_RenderTexture(this->renderer_, this->texture_, nullptr, nullptr);
         SDL_RenderPresent(this->renderer_);
     }
