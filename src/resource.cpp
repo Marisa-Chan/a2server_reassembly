@@ -129,30 +129,55 @@ bool Resources::TryAddResFile(const char* path) {
     char buf[1024];
     pathStrCpy(path, buf);
 
-    if (this->search_paths.GetSize() <= 0) {
-        return false;
+    const char* stem_start = buf;
+    for (const char* p = buf; *p != '\0'; p++) {
+        if (*p == '\\' || *p == '/') {
+            stem_start = p + 1;
+        }
+    }
+    const char* dot = strrchr(stem_start, '.');
+    size_t stem_len = (dot != nullptr) ? static_cast<size_t>(dot - stem_start) : strlen(stem_start);
+    char stem[16];
+    if (stem_len >= sizeof(stem)) {
+        stem_len = sizeof(stem) - 1;
+    }
+    memcpy(stem, stem_start, stem_len);
+    stem[stem_len] = '\0';
+
+    for (int32_t i = 0; i < this->res_files.GetSize(); i++) {
+        if (this->res_files[i] != nullptr && _stricmp(this->res_files[i]->root.name, stem) == 0) {
+            return true;
+        }
     }
 
-    char pbuf[256];
-    strcpy(pbuf, (const char*)this->search_paths[0]);
-    size_t len = strlen(pbuf);
-    if (pbuf[len - 1] != '\\' || pbuf[len - 2] != ':') {
-        strcat(pbuf, "\\");
-    }
-    strcat(pbuf, buf);
+    for (int32_t i = 0; i < this->search_paths.GetSize(); i++) {
+        char pbuf[1024];
+        strcpy(pbuf, (const char*)this->search_paths[i]);
+        size_t len = strlen(pbuf);
+        if (len > 0 && pbuf[len - 1] != '\\') {
+            strcat(pbuf, "\\");
+        }
+        strcat(pbuf, buf);
 
-    char check_buf[260];
-    strcpy(check_buf, pbuf);
-    if (strchr(pbuf, '.') == nullptr) {
-        strcat(check_buf, ".res");
-    }
-    DWORD attr = GetFileAttributesA(check_buf);
-    if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-        return false;
+        char check_buf[1024];
+        strcpy(check_buf, pbuf);
+        if (dot == nullptr) {
+            strcat(check_buf, ".res");
+        }
+        DWORD attr = GetFileAttributesA(check_buf);
+        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            continue;
+        }
+
+        try {
+            this->res_files.Add(new ResFile(pbuf));
+            return true;
+        } catch (CException* e) {
+            e->Delete();
+        }
     }
 
-    this->res_files.Add(new ResFile(pbuf));
-    return true;
+    return false;
 }
 
 
@@ -168,9 +193,11 @@ void Resources::StaticAddPath(const char* path) {
 // 4e6211 (client: 4eb741)
 void Resources::StaticAddResFile(const char* path) {
 #ifdef A2CLIENT
-    // RES_noLoad hook (client 4EB741): unpacked assets under data\ replace .res archives.
-    (void)path;
-    return;
+    // Unpacked assets under data\ take precedence (see GetFatInfo), while any
+    // .res archives present on disk are mounted as a fallback layer.
+    char buf[1024];
+    pathStrCpy(path, buf);
+    ResFiles.TryAddResFile(buf);
 #else
     char buf[1024];
     pathStrCpy(path, buf);
@@ -179,14 +206,9 @@ void Resources::StaticAddResFile(const char* path) {
 }
 
 bool Resources::TryStaticAddResFile(const char* path) {
-#ifdef A2CLIENT
-    (void)path;
-    return true;
-#else
     char buf[1024];
     pathStrCpy(path, buf);
     return ResFiles.TryAddResFile(buf);
-#endif
 }
 
 
@@ -273,6 +295,28 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             return inf;
         }
     }
+
+#ifdef A2CLIENT
+    // If a localized asset (locale\<lang>\...) wasn't found in unpacked data\ or locale.res,
+    // fall back to its retail archive path (main\graphics\..., patch\patch.txt, or main\text\...)
+    // so retail main.res / patch.res can supply assets omitted from data\locale\.
+    if (strncmp(buf, "locale\\ru\\", 10) == 0 || strncmp(buf, "locale\\en\\", 10) == 0 ||
+        strncmp(buf, "locale/ru/", 10) == 0 || strncmp(buf, "locale/en/", 10) == 0) {
+        const char* rest = buf + 10;
+        char fallback[1024];
+        if (strncmp(rest, "graphics\\", 9) == 0 || strncmp(rest, "graphics/", 9) == 0) {
+            _snprintf(fallback, sizeof(fallback), "main\\%s", rest);
+        } else if (strcmp(rest, "patch.txt") == 0) {
+            _snprintf(fallback, sizeof(fallback), "patch\\patch.txt");
+        } else {
+            _snprintf(fallback, sizeof(fallback), "main\\text\\%s", rest);
+        }
+        FatInfo* inf = this->GetFatInfo(fallback);
+        if (inf != nullptr) {
+            return inf;
+        }
+    }
+#endif
 
     return nullptr;
 #else
@@ -367,10 +411,15 @@ ResFile::ResFile(const char* fpath) {
     char buf[260];
     strcpy(buf, fpath);
 
-    const char *puVar1 = strchr(fpath, '.');
+    char* fname = buf;
+    for (char* p = buf; *p != '\0'; p++) {
+        if (*p == '\\' || *p == '/') {
+            fname = p + 1;
+        }
+    }
 
-    if (puVar1 == NULL) {
-        strcat(buf, ".res");    
+    if (strrchr(fname, '.') == NULL) {
+        strcat(buf, ".res");
     }
 
     this->memory_size = 0;
@@ -378,19 +427,10 @@ ResFile::ResFile(const char* fpath) {
     
     this->file = new CFile(buf, this->memory_size | CFile::shareDenyNone);
 
-    char *pext = strchr(buf, '.');
+    char* pext = strrchr(fname, '.');
     *pext = 0;
 
-    char* pchar = pext;
-    while (*pchar != '\\' && *pchar != '/' && pchar != buf) {
-        pchar--;
-    }
-
-    if (pchar != buf) {
-        pchar++;
-    }
-
-    this->root.SetName(pchar);
+    this->root.SetName(fname);
 
     *pext = '.';
 

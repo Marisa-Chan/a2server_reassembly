@@ -56,6 +56,14 @@ extern bool z_logsdir;
 // menu, and their highlight (default true; off by itself without the medallion images).
 extern bool menu_medallions;
 
+// Main menu: show the original retail 8-button menu instead of the custom Tangar menu
+// ("original_menu true" in allods2.cfg or -original_menu on the CLI; default false).
+extern bool original_menu;
+
+// True when the original retail main menu was requested via allods2.cfg ("original_menu true")
+// or -original_menu on the CLI.
+bool IsOriginalMenu();
+
 // Automatically check and download client updates from GitHub before HAT login (default true).
 extern bool autoupdate;
 

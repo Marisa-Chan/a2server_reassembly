@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #ifdef A2CLIENT
+#include "patch/client_config.h"
 #include "patch/locale.h"
 #include "patch/menu.h"
 #endif
@@ -2930,7 +2931,7 @@ int32_t VisMainMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         this->Redraw();
     }
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    if (msg == WM_KEYDOWN && wparam == VK_RETURN && this->is_active != 0) {
+    if (!tangar_cfg::IsOriginalMenu() && msg == WM_KEYDOWN && wparam == VK_RETURN && this->is_active != 0) {
         this->active_button = 5;
         return this->OnLButtonUp(0, CPoint(-1, -1));
     }
@@ -2948,10 +2949,13 @@ void VisMainMenu::DrawBackground(CRect* rect) {
 // 4ab28f (client: 4af2bf)
 void VisMainMenu::Draw() {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    // Tangar MENU_draw (client 4AF2C8): replaces the whole retail draw block —
-    // ClientRectToScreen and the dialogsMask check are skipped as well.
-    tangar_menu::Draw();
-#else
+    if (!tangar_cfg::IsOriginalMenu()) {
+        // Tangar MENU_draw (client 4AF2C8): replaces the whole retail draw block —
+        // ClientRectToScreen and the dialogsMask check are skipped as well.
+        tangar_menu::Draw();
+        return;
+    }
+#endif
     MainWindow* main_wnd = (MainWindow*)AfxGetMainWnd();
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
@@ -2972,37 +2976,38 @@ void VisMainMenu::Draw() {
     }
     this->sprite->Draw(screen_rect.left + 0x1E0, screen_rect.top + 0x168, 0, 0, 0);
     UnlockBackSurface();
-#endif
 }
 
 
 // 4ab88c (client: 4af8bc)
 int32_t VisMainMenu::OnMouseMove(uint32_t wparam, CPoint pos) {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    // Tangar MENU_hover2 (client 4AF8C3): replaces UpdateButtonState.
-    tangar_menu::Hover(this, pos.x, pos.y, wparam, false);
-    return 0;
-#else
+    if (!tangar_cfg::IsOriginalMenu()) {
+        // Tangar MENU_hover2 (client 4AF8C3): replaces UpdateButtonState.
+        tangar_menu::Hover(this, pos.x, pos.y, wparam, false);
+        return 0;
+    }
+#endif
     this->UpdateButtonState(wparam, pos);
     return 0;
-#endif
 }
 
 
 // 4ab8af (client: 4af8df)
 int32_t VisMainMenu::OnLButtonDown(uint32_t wparam, CPoint pos) {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    // Tangar MENU_hover1 (client 4AF8E6): replaces UpdateButtonState and the
-    // retail click sound (the patch plays it from inside the hit-test).
-    tangar_menu::Hover(this, pos.x, pos.y, wparam, true);
-    return 1;
-#else
+    if (!tangar_cfg::IsOriginalMenu()) {
+        // Tangar MENU_hover1 (client 4AF8E6): replaces UpdateButtonState and the
+        // retail click sound (the patch plays it from inside the hit-test).
+        tangar_menu::Hover(this, pos.x, pos.y, wparam, true);
+        return 1;
+    }
+#endif
     this->UpdateButtonState(wparam, pos);
     if (this->pressed_button != -1) {
         CSound::Play((CSound&)this->snd_btn_click);
     }
     return 1;
-#endif
 }
 
 
@@ -3056,10 +3061,14 @@ int32_t VisMainMenu::OnLButtonUp(uint32_t wparam, CPoint pos) {
     }
     this->pressed_button = -1;
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    // Tangar MENU_hover3 (client 4AFA5B): replaces UpdateButtonState. The
-    // retail switch above already consumed the active_button value that the
-    // hover hook wrote on the preceding button-down event.
-    tangar_menu::Hover(this, pos.x, pos.y, wparam);
+    if (!tangar_cfg::IsOriginalMenu()) {
+        // Tangar MENU_hover3 (client 4AFA5B): replaces UpdateButtonState. The
+        // retail switch above already consumed the active_button value that the
+        // hover hook wrote on the preceding button-down event.
+        tangar_menu::Hover(this, pos.x, pos.y, wparam);
+    } else {
+        this->UpdateButtonState(wparam, pos);
+    }
 #else
     this->UpdateButtonState(wparam, pos);
 #endif
@@ -3108,7 +3117,9 @@ void VisMainMenu::DoOpen() {
     this->pressed_button = -1;
     this->over_button = -1;
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    tangar_menu::Reset();
+    if (!tangar_cfg::IsOriginalMenu()) {
+        tangar_menu::Reset();
+    }
 #endif
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
@@ -3209,21 +3220,48 @@ void VisMainMenu::FreeSfx() {
 }
 
 
+#ifdef A2CLIENT
+// Resolve an original main-menu BMP: first try the active locale path (which also
+// falls back to main\graphics\MainMenu\ via Resources::GetFatInfo), then try the
+// other locale if the active locale omitted the original menu BMPs.
+static CString ResolveMainMenuAsset(const char* localized_path, const char* file_name) {
+    ResArchiveFile f;
+    if (f.Open(localized_path, CFile::modeRead)) {
+        f.Close();
+        return CString(localized_path);
+    }
+
+    CString other_locale_path;
+    other_locale_path.Format("locale\\%s\\graphics\\MainMenu\\%s",
+                             tangar_cfg::z_russian ? "en" : "ru", file_name);
+    if (f.Open(other_locale_path, CFile::modeRead)) {
+        f.Close();
+        return other_locale_path;
+    }
+
+    return CString(localized_path);
+}
+#endif
+
+
 // 4aada7 (client: 4aedd7)
 void VisMainMenu::LoadGraphics() {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    // Tangar MENU_load (client 4AEDF5): the retail graphics load (including
-    // the FreeGraphics call) is skipped entirely; the custom menu assets are
-    // loaded lazily instead. Fatal error if the files are absent, exactly as
-    // in the manager patch.
-    tangar_menu::Load();
-#else
+    if (!tangar_cfg::IsOriginalMenu()) {
+        // Tangar MENU_load (client 4AEDF5): the retail graphics load (including
+        // the FreeGraphics call) is skipped entirely; the custom menu assets are
+        // loaded lazily instead. Fatal error if the files are absent, exactly as
+        // in the manager patch.
+        tangar_menu::Load();
+        return;
+    }
+#endif
     CString str;
     this->FreeGraphics();
 #ifdef A2CLIENT
-    this->bmp_menu_mask = new CBmp256(tangar_locale::gfx_menu_mask);
+    this->bmp_menu_mask = new CBmp256(ResolveMainMenuAsset(tangar_locale::gfx_menu_mask, "MenuMask.bmp"));
     g_mousept.Update();
-    this->bmp_menu = new CBmp64(tangar_locale::gfx_menu);
+    this->bmp_menu = new CBmp64(ResolveMainMenuAsset(tangar_locale::gfx_menu, "menu_.bmp"));
 #else
     this->bmp_menu_mask = new CBmp256("main\\graphics\\MainMenu\\MenuMask.bmp");
     g_mousept.Update();
@@ -3235,29 +3273,32 @@ void VisMainMenu::LoadGraphics() {
     g_mousept.Update();
     for (int32_t i = 0; i < 8; i++) {
 #ifdef A2CLIENT
+        CString rel;
         str.Format(tangar_locale::gfx_button_p_fmt, i + 1);
+        rel.Format("button%dp.bmp", i + 1);
+        this->bmp_pressed.Add(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        g_mousept.Update();
+        str.Format(tangar_locale::gfx_button_fmt, i + 1);
+        rel.Format("button%d.bmp", i + 1);
+        this->bmp_button.Add(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        g_mousept.Update();
+        str.Format(tangar_locale::gfx_text_fmt, i + 1);
+        rel.Format("text%d.bmp", i + 1);
+        this->bmp_labels.Add(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        g_mousept.Update();
 #else
         str.Format("main\\graphics\\MainMenu\\button%dp.bmp", i + 1);
-#endif
         this->bmp_pressed.Add(new CBmp64(str));
         g_mousept.Update();
-#ifdef A2CLIENT
-        str.Format(tangar_locale::gfx_button_fmt, i + 1);
-#else
         str.Format("main\\graphics\\MainMenu\\button%d.bmp", i + 1);
-#endif
         this->bmp_button.Add(new CBmp64(str));
         g_mousept.Update();
-#ifdef A2CLIENT
-        str.Format(tangar_locale::gfx_text_fmt, i + 1);
-#else
         str.Format("main\\graphics\\MainMenu\\text%d.bmp", i + 1);
-#endif
         this->bmp_labels.Add(new CBmp64(str));
         g_mousept.Update();
+#endif
     }
     this->bmp_active_button = nullptr;
-#endif
 }
 
 

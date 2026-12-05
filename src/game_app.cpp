@@ -740,6 +740,7 @@ BOOL GameApp::InitInstance() {
     Resources::StaticAddResFile("main.res");
     Resources::StaticAddResFile("patch.res");
 #ifdef A2CLIENT
+    Resources::TryStaticAddResFile("locale.res");
     Resources::StaticAddResFile("world.res");
 #else
     try {
@@ -751,24 +752,22 @@ BOOL GameApp::InitInstance() {
         Resources::StaticAddResFile("world.res");
     }
 #endif
-    try {
-#ifndef A2CLIENT
-        Resources::TryStaticAddResFile("music.res");
+#ifdef A2CLIENT
+    const bool has_music_res = Resources::TryStaticAddResFile("music.res");
+    uint32_t music_attrib = GetFileAttributesA("data\\music");
+    const bool has_music_dir = (music_attrib != INVALID_FILE_ATTRIBUTES && (music_attrib & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    if (!has_music_dir && !has_music_res) {
+        g_SoundSettings.music_allowed = 0;
+    }
+    Resources::TryStaticAddResFile("video.res");
 #else
-        Resources::StaticAddResFile("music.res");
-#endif
+    try {
+        Resources::TryStaticAddResFile("music.res");
     } catch (CException* e) {
         g_SoundSettings.music_allowed = 0;
         g_IsCdPresent = 0;
         e->Delete();
     }
-#ifdef A2CLIENT
-    // RES_loadDirectories CheckMusic (client 4867E6): disable music if data\music directory is absent.
-    uint32_t music_attrib = GetFileAttributesA("data\\music");
-    if (music_attrib == INVALID_FILE_ATTRIBUTES || (music_attrib & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-        g_SoundSettings.music_allowed = 0;
-    }
-#else
     try {
         Resources::TryStaticAddResFile("video.res");
     } catch (CException* e) {

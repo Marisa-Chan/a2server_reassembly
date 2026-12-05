@@ -46,6 +46,7 @@ bool stats_based_level_selection = true; // a2mgr default: on
 bool z_screendir = true;
 bool z_logsdir = true;
 bool menu_medallions = true;
+bool original_menu = false;
 bool autoupdate = true;
 bool g_altchat = false;
 int32_t z_softcore = 0; // 0=off, 1=force softcore, 2=force sandbox (no config parse in a2mgr)
@@ -243,6 +244,8 @@ void Parse2x(std::ifstream& f) {
             stats_based_level_selection = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "menu_medallions") {
             menu_medallions = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
+        } else if (cmd[0] == "original_menu") {
+            original_menu = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "autoupdate") {
             autoupdate = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd.size() == 2 && cmd[0].compare(0, 6, "alias:") == 0) {
@@ -292,6 +295,8 @@ void Parse1x(std::ifstream& f) {
             g_altchat = StrToBool(val);
         } else if (prm == "window") {
             window = StrToBool(val);
+        } else if (prm == "original_menu") {
+            original_menu = StrToBool(val);
         } else if (prm == "autoupdate") {
             autoupdate = StrToBool(val);
         }
@@ -336,6 +341,22 @@ std::vector<std::string> SplitCommandLine(const std::string& line) {
 }
 
 } // namespace
+
+bool IsOriginalMenu() {
+    if (original_menu) {
+        return true;
+    }
+    static const bool cli_flag = []() {
+        std::vector<std::string> args = SplitCommandLine(GetCommandLineA());
+        for (size_t i = 0; i < args.size(); ++i) {
+            if (args[i] == "-original_menu") {
+                return true;
+            }
+        }
+        return false;
+    }();
+    return cli_flag;
+}
 
 void GetResolution(int32_t* w, int32_t* h) {
     *w = 640;
