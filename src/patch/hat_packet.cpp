@@ -125,6 +125,12 @@ SOCKET SOCK_Connect(const std::string& address, uint16_t port, const std::string
     if (out == INVALID_SOCKET) {
         return SERR_NOTCREATED;
     }
+#ifndef A2CLIENT
+    if (localport != 0) {
+        int32_t reuse = 1;
+        setsockopt(out, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
+    }
+#endif
     if (bind(out, (sockaddr*)&local, sizeof(local)) != 0) {
         closesocket(out);
         return SERR_NOTCREATED;
@@ -161,6 +167,10 @@ SOCKET SOCK_Listen(const std::string& address, uint16_t port) {
     if (out == INVALID_SOCKET) {
         return SERR_NOTCREATED;
     }
+#ifndef A2CLIENT
+    int32_t reuse = 1;
+    setsockopt(out, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
+#endif
     if (bind(out, (sockaddr*)&local, sizeof(local)) != 0) {
         closesocket(out);
         return SERR_NOTCREATED;
