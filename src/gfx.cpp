@@ -87,9 +87,6 @@ bool ShouldRenderFrame() {
 }
 
 void StopGfxPresenter() {
-    if (g_presenter_active && g_active_presenter != nullptr) {
-        g_active_presenter->OnPresenterThreadExit();
-    }
     g_presenter_active = false;
     g_presenter_was_focused = false;
 }
@@ -2976,7 +2973,7 @@ void PresentPrimarySurfaceRect(const Rect& rect) {
         return;
     }
 
-    g_active_presenter->Present(mwnd->m_hWnd, g_compose_buf, g_ScreenSize, GetEffectiveDisplaySize(), rect);
+    g_active_presenter->Present(g_compose_buf, g_ScreenSize, GetEffectiveDisplaySize(), rect);
 }
 
 // 454c74 (client: 4588b4)
@@ -3359,7 +3356,7 @@ int32_t InitVideo() {
     }
 #endif
 
-    g_active_presenter = CreateAndInitGfxPresenter(requested, GetMainWindow()->m_hWnd);
+    g_active_presenter = CreateAndInitGfxPresenter(requested);
     if (g_active_presenter == nullptr) {
         return 0;
     }
@@ -3383,16 +3380,6 @@ int32_t SetVideoMode() {
     }
     if (g_active_presenter == nullptr) {
         return 0;
-    }
-
-    if (g_active_presenter->NeedsSetVideoMode()) {
-        StopGfxPresenter();
-        if (!g_active_presenter->SetVideoMode(GetMainWindow()->m_hWnd, GetEffectiveDisplaySize())) {
-            return 0;
-        }
-        g_frame_dirty.store(true, std::memory_order_release);
-        g_presenter_active = true;
-        g_presenter_was_focused = false;
     }
 
     GetMainWindow()->UpdateClipCursor();

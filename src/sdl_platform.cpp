@@ -250,7 +250,7 @@ public:
         return this->active_name_.empty() ? "sdl" : this->active_name_.c_str();
     }
 
-    bool Init(HWND /*hwnd*/) override {
+    bool Init() override {
         if (this->renderer_ != nullptr) {
             return true;
         }
@@ -310,8 +310,7 @@ public:
         return mwnd != nullptr && g_sdl_window != nullptr && !g_sdl_window_minimized.load(std::memory_order_acquire);
     }
 
-    void Present(HWND /*hwnd*/,
-                 const Vector2D<uint16_t>& compose_buf,
+    void Present(const Vector2D<uint16_t>& compose_buf,
                  const Rect& screen_size,
                  const Rect& /*display_size*/,
                  const Rect& /*dirty_rect*/) override {

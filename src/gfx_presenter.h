@@ -1,8 +1,7 @@
 #pragma once
 
-#include <windows.h>
-#include "core/geom.h"
 #include <cstdint>
+#include "core/geom.h"
 #include "2darray.h"
 
 class MainWindow;
@@ -10,58 +9,39 @@ class MainWindow;
 enum class GfxPresenterType {
     Auto,
     OpenGL,
-    GDI,
-    DirectDraw,
+    Direct3D11,
+    Direct3D12,
+    Vulkan,
+    Software,
 };
 
 class IGfxPresenter {
 public:
     virtual ~IGfxPresenter() = default;
 
-    // Short lowercase identifier for logs/diagnostics ("opengl", "gdi", "ddraw").
+    // Short lowercase identifier for logs/diagnostics (e.g. "sdl:direct3d11", "sdl:opengl").
     virtual const char* Name() const = 0;
 
-    // Initialize backend resources for hwnd on the main thread (called from InitVideo).
-    virtual bool Init(HWND hwnd) = 0;
+    // Initialize backend resources on the main thread (called from InitVideo).
+    virtual bool Init() = 0;
 
-    // Whether SetVideoMode() needs to stop the presenter thread and switch display mode.
-    virtual bool NeedsSetVideoMode() const { return false; }
-
-    // Optional exclusive fullscreen fallback on the main thread (called from SetVideoMode).
-    virtual bool SetVideoMode(HWND hwnd, const Rect& disp_size) { return true; }
-
-    // Release all backend resources on the main thread (called after StopGfxPresenter).
+    // Release all backend resources on the main thread.
     virtual void Shutdown() = 0;
 
-    // Frame pacing / vertical blank synchronization on the presenter thread.
-    virtual void WaitForVBlank();
-
     // Whether the presenter should render this frame given the current window state.
-    virtual bool CanPresent(MainWindow* mwnd) const;
+    virtual bool CanPresent(MainWindow* mwnd) const = 0;
 
-    // Called once on the presenter thread right before it exits.
-    virtual void OnPresenterThreadExit() {}
-
-    // Present compose_buf (logical screen_size, 16-bit RGB565) to hwnd.
-    virtual void Present(HWND hwnd,
-                         const Vector2D<uint16_t>& compose_buf,
+    // Present compose_buf (logical screen_size, 16-bit RGB565).
+    virtual void Present(const Vector2D<uint16_t>& compose_buf,
                          const Rect& screen_size,
                          const Rect& display_size,
                          const Rect& dirty_rect) = 0;
 };
 
-// Default DwmFlush() / Sleep(16) frame pacing helper reusable by backends.
-void WaitForDwmOrSleep();
-
-// Parse a presenter name ("auto", "opengl"/"gl", "gdi", "ddraw"/"directdraw").
+// Parse a presenter/renderer driver name ("auto"/"sdl", "opengl"/"gl", "d3d11", "d3d12", "vulkan", "software"/"gdi", legacy "ddraw").
 // Case-insensitive. Returns true if recognized.
 bool ParseGfxPresenterType(const char* name, GfxPresenterType* out);
 const char* GfxPresenterTypeName(GfxPresenterType type);
 
-// Individual backend factories (implemented in gfx_presenter_*.cpp).
-IGfxPresenter* CreateOpenGLPresenter(bool allow_software);
-IGfxPresenter* CreateGDIPresenter();
-IGfxPresenter* CreateDirectDrawPresenter();
-
-// Create and initialize a presenter for the requested type (with fallback).
-IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested, HWND hwnd);
+// Create and initialize an SDL3 presenter for the requested driver (with automatic fallback).
+IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested);
