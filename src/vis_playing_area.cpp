@@ -1262,7 +1262,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         obj->slot_code = 2;
 
                         if (obj->HasKnownName()) {
-                            VecInsertAt(ct->tokenEntries, i + packet_state->start_index, obj, 1);
+                            VecInsertAt(ct->tokenEntries, i + packet_state->start_index, obj);
                         } else if (g_EnableTrace) {
                             // client 40dac9: only items without a known name are
                             // reported as invalid (mode 1 does the same).
@@ -3246,7 +3246,7 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
         if (mp != nullptr && mp != this->my_main_unit) {
             delete mp;
         }
-        VecRemoveAt(this->map_players, 1, 1);
+        VecRemoveAt(this->map_players, 1);
     }
 
     VecSetAtGrow(this->map_players, this->my_main_unit->index, this->my_main_unit);
@@ -4212,7 +4212,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
         g_NetStru1_local.QueuePacketSend(pkt);
         TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
         if (entry->count == 1) {
-            VecRemoveAt(this->primary_selected_object->tokenEntries, slot, 1);
+            VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
             delete entry;
         } else {
             entry->count--;
@@ -4251,7 +4251,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
                 g_NetStru1_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
                 if (entry->count == 1) {
-                    VecRemoveAt(obj->tokenEntries, slot, 1);
+                    VecRemoveAt(obj->tokenEntries, slot);
                     delete entry;
                 } else {
                     entry->count--;
@@ -4296,7 +4296,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
         g_NetStru1_local.QueuePacketSend(pkt);
         TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
         if (entry->count == 1) {
-            VecRemoveAt(this->primary_selected_object->tokenEntries, slot, 1);
+            VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
             delete entry;
         } else {
             entry->count--;
@@ -4335,7 +4335,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
                 g_NetStru1_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
                 if (entry->count == 1) {
-                    VecRemoveAt(obj->tokenEntries, slot, 1);
+                    VecRemoveAt(obj->tokenEntries, slot);
                     delete entry;
                 } else {
                     entry->count--;
@@ -7495,7 +7495,7 @@ void VisPlayingArea::ApplyLandscapeFlags(std::vector<uint16_t>* data) {
     if (flag != 0) {
         flag = LandscapeTile::SCORCHED_OR_IMP_FLAG;
     }
-    VecRemoveAt(*data, 0, 1);
+    VecRemoveAt(*data, 0);
     uint16_t* land = this->scenario->GetLandscape();
     int32_t x = 8;
     int32_t y = 8;
@@ -7509,7 +7509,7 @@ void VisPlayingArea::ApplyLandscapeFlags(std::vector<uint16_t>* data) {
                 y++;
             }
         }
-        VecRemoveAt(*data, 0, 1);
+        VecRemoveAt(*data, 0);
         flag ^= LandscapeTile::SCORCHED_OR_IMP_FLAG;
     }
 }
@@ -7573,7 +7573,7 @@ VisPlayingArea::~VisPlayingArea() {
     while (!this->hero_inventory.empty()) {
         Item* item = this->hero_inventory[0];
         delete item;
-        VecRemoveAt(this->hero_inventory, 0, 1);
+        VecRemoveAt(this->hero_inventory, 0);
     }
 
     for (int32_t i = 0; i < 12; i++) {
@@ -7922,8 +7922,8 @@ void LoadVfxData() {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
                 inf->move_anim_frames.push_back(local_4d0[0]);
             }
-            VecRemoveAt(local_2b4, 0, 1);
-            VecRemoveAt(local_4d0, 0, 1);
+            VecRemoveAt(local_2b4, 0);
+            VecRemoveAt(local_4d0, 0);
         }
         inf->move_anim_frame_cnt = static_cast<int32_t>(inf->move_anim_frames.size());
 
@@ -7943,8 +7943,8 @@ void LoadVfxData() {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
                 inf->idle_anim_frames.push_back(local_4d0[0]);
             }
-            VecRemoveAt(local_2b4, 0, 1);
-            VecRemoveAt(local_4d0, 0, 1);
+            VecRemoveAt(local_2b4, 0);
+            VecRemoveAt(local_4d0, 0);
         }
         inf->idle_anim_frame_cnt = static_cast<int32_t>(inf->idle_anim_frames.size());
 
@@ -7965,8 +7965,8 @@ void LoadVfxData() {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
                 inf->attack_anim_frames.push_back(local_4d0[0]);
             }
-            VecRemoveAt(local_2b4, 0, 1);
-            VecRemoveAt(local_4d0, 0, 1);
+            VecRemoveAt(local_2b4, 0);
+            VecRemoveAt(local_4d0, 0);
         }
         inf->attack_anim_frame_cnt = static_cast<int32_t>(inf->attack_anim_frames.size());
 
@@ -8380,7 +8380,7 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
             g_NetStru1_local.QueuePacketSend(pkt);
             TokenEntry* entry = obj->tokenEntries[slot];
             if (entry->count == 1) {
-                VecRemoveAt(obj->tokenEntries, slot, 1);
+                VecRemoveAt(obj->tokenEntries, slot);
                 delete entry;
             } else {
                 entry->count--;
@@ -8416,7 +8416,7 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
 #endif
                 delete obj;
             }
-            VecRemoveAt(ids, 0, 1);
+            VecRemoveAt(ids, 0);
         }
     } else {
         Packet2Dwords* pkt = &Packet2Dwords::Inst;

@@ -2963,7 +2963,7 @@ void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
     }
     if (!found) {
         if (static_cast<int32_t>(this->mob_kills_in_session.size()) >= 5) {
-            VecRemoveAt(this->mob_kills_in_session, 0, 1);
+            VecRemoveAt(this->mob_kills_in_session, 0);
         }
         SessionMobKill entry;
         entry.server_id = unit->server_id;

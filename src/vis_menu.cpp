@@ -3320,15 +3320,15 @@ void VisMainMenu::FreeGraphics() {
         if (this->bmp_pressed[0] != nullptr) {
             delete this->bmp_pressed[0];
         }
-        VecRemoveAt(this->bmp_pressed, 0, 1);
+        VecRemoveAt(this->bmp_pressed, 0);
         if (this->bmp_button[0] != nullptr) {
             delete this->bmp_button[0];
         }
-        VecRemoveAt(this->bmp_button, 0, 1);
+        VecRemoveAt(this->bmp_button, 0);
         if (this->bmp_labels[0] != nullptr) {
             delete this->bmp_labels[0];
         }
-        VecRemoveAt(this->bmp_labels, 0, 1);
+        VecRemoveAt(this->bmp_labels, 0);
     }
 }
 

@@ -310,7 +310,7 @@ void VisTav::DoClose(uint32_t code) {
         if (entry != nullptr) {
             delete entry;
         }
-        VecRemoveAt(this->rewards, 0, 1);
+        VecRemoveAt(this->rewards, 0);
     }
 }
 
@@ -2645,7 +2645,7 @@ void VisTavDruid::DoClose(uint32_t code) {
         if (entry != nullptr) {
             delete entry;
         }
-        VecRemoveAt(this->rewards, 0, 1);
+        VecRemoveAt(this->rewards, 0);
     }
 }
 
@@ -2923,7 +2923,7 @@ void VisTavKaarg::DoClose(uint32_t code) {
         if (entry != nullptr) {
             delete entry;
         }
-        VecRemoveAt(this->rewards, 0, 1);
+        VecRemoveAt(this->rewards, 0);
     }
 }
 

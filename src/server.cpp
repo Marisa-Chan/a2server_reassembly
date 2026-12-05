@@ -6626,7 +6626,7 @@ void Server::HatKeepaliveTick() {
                 ParsePlayerFile(&file, &basic_info, &stats, &kill_stats, &equip_pkt, &inv_pkt, &param7, &param8);
                 if (basic_info == nullptr) {
                     LogMessage("Error in character data file. Login: " + login);
-                    VecRemoveAt(this->FileList, 0, 1);
+                    VecRemoveAt(this->FileList, 0);
                     return;
                 }
 
@@ -6671,7 +6671,7 @@ void Server::HatKeepaliveTick() {
         ParsePlayerFile(&file, &basic_info, &stats, &kill_stats, &equip_pkt, &inv_pkt, &param7, &param8);
         if (basic_info == nullptr) {
             LogMessage("Error in character data file. Login: " + login);
-            VecRemoveAt(this->FileList, 0, 1);
+            VecRemoveAt(this->FileList, 0);
             return;
         }
 
@@ -7803,7 +7803,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
                 return;
             }
         
-            VecRemoveAt(this->FileList, 0, 1);
+            VecRemoveAt(this->FileList, 0);
             this->hat_upload_tick = 0;
             std::error_code ec;
             std::filesystem::remove((g_ServerConfig.chr_base + login).c_str(), ec);

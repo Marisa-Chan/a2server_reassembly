@@ -81,7 +81,7 @@ TokenEntry* VisInvBase::SplitItem(TokenEntry* o, int32_t num) {
             return o;
         }
         o = entry;
-        VecRemoveAt(*this->grid_source, i, 1);
+        VecRemoveAt(*this->grid_source, i);
         o->count = num;
         return o;
     }
@@ -101,11 +101,11 @@ int32_t VisInvBase::InsertItem(TokenEntry* o, int32_t idx) {
         return i;
     }
     if (idx >= 0 && idx < static_cast<int32_t>(this->grid_source->size())) {
-        VecInsertAt(*this->grid_source, idx, o, 1);
+        VecInsertAt(*this->grid_source, idx, o);
         return idx;
     }
     if (!this->grid_source->empty() && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
-        VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o, 1);
+        VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o);
         return (static_cast<int32_t>(this->grid_source->size()) - 1) - 1;
     }
     this->grid_source->push_back(o);
@@ -126,7 +126,7 @@ TokenEntry* VisInvBase::TakeItemById(uint32_t id) {
             result->count = 1;
             return result;
         }
-        VecRemoveAt(*this->grid_source, i, 1);
+        VecRemoveAt(*this->grid_source, i);
         entry->count = 1;
         return entry;
     }
@@ -1346,7 +1346,7 @@ void VisInvExtBase::ReplaceGridEntries(std::vector<TokenEntry*>* arr) {
         if (entry != nullptr) {
             delete entry;
         }
-        VecRemoveAt(*this->grid_source, 0, 1);
+        VecRemoveAt(*this->grid_source, 0);
     }
     VecInsertAt(*this->grid_source, 0, arr);
     arr->clear();
@@ -1519,11 +1519,11 @@ int32_t VisShopShelfGrid::InsertItem(TokenEntry* o, int32_t idx) {
         return o->gap_0x1c;
     }
     if (idx >= 0 && idx < static_cast<int32_t>(this->grid_source->size())) {
-        VecInsertAt(*this->grid_source, idx, o, 1);
+        VecInsertAt(*this->grid_source, idx, o);
         return idx;
     }
     if (!this->grid_source->empty() && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
-        VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o, 1);
+        VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o);
         return (static_cast<int32_t>(this->grid_source->size()) - 1) - 1;
     }
     this->grid_source->push_back(o);
@@ -2053,7 +2053,7 @@ TokenEntry* VisShopBuyGrid::TakeItemByIdAndSlot(int32_t id1, int32_t id2) {
             continue;
         }
         if (entry->RemoveCount(1) == 0) {
-            VecRemoveAt(*this->grid_source, i, 1);
+            VecRemoveAt(*this->grid_source, i);
             entry->count = 1;
             this->ClampVisibleStart();
             return entry;
@@ -2075,7 +2075,7 @@ void VisShopBuyGrid::ClearBuyEntries() {
         if (this->entries[0] != nullptr) {
             delete this->entries[0];
         }
-        VecRemoveAt(this->entries, 0, 1);
+        VecRemoveAt(this->entries, 0);
     }
 }
 

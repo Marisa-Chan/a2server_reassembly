@@ -2931,7 +2931,7 @@ void CUnit::UpdateTransientVisualElements() {
         uint32_t remaining = (uint32_t)effect_timer - 1;
         this->effect_timers[i] = (effect & 0xffff0000) | remaining;
         if (remaining == 0) {
-            VecRemoveAt(this->effect_timers, i, 1);
+            VecRemoveAt(this->effect_timers, i);
         } else {
             i++;
         }
@@ -4943,7 +4943,7 @@ int32_t CProjectile::Update() {
 
         if (this->typeId == 10 || this->typeId == 12) {
             if (static_cast<int32_t>(this->path_history.size()) > 5) {
-                VecRemoveAt(this->path_history, 0, 1);
+                VecRemoveAt(this->path_history, 0);
             }
             this->path_history.push_back(old_x | old_y << 0x10);
         }

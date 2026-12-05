@@ -284,8 +284,8 @@ void GlobalMapGraph::BuildAdjacency() {
                             VecInsertAt(*this->adjacencyMatrix[i][j], 0, &foundPoints);
                             reverseBuf.clear();
                             while (!foundPoints.empty()) {
-                                VecInsertAt(reverseBuf, 0, foundPoints[0], 1);
-                                VecRemoveAt(foundPoints, 0, 1);
+                                VecInsertAt(reverseBuf, 0, foundPoints[0]);
+                                VecRemoveAt(foundPoints, 0);
                             }
                             this->adjacencyMatrix[j][i] = new std::vector<Point>();
                             VecInsertAt(*this->adjacencyMatrix[j][i], 0, &reverseBuf);

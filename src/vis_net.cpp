@@ -1251,7 +1251,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
             }
         }
         if (!found) {
-            VecInsertAt(this->phones->phones, 0, dial_str, 1);
+            VecInsertAt(this->phones->phones, 0, dial_str);
         }
         VisListBox* list = (VisListBox*)this->FindChild(7);
         int32_t sel = list->GetSelectedIndex();
@@ -1386,7 +1386,7 @@ int32_t VisListBoxPhoneBook::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_DELETE) {
         if (this->selected_index >= 0) {
             this->RemoveItem(this->selected_index);
-            VecRemoveAt(*this->bound_entries, this->selected_index, 1);
+            VecRemoveAt(*this->bound_entries, this->selected_index);
             if (this->selected_index == static_cast<int32_t>(this->entries.size())) {
                 this->selected_index--;
             }

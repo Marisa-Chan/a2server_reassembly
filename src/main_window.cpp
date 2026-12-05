@@ -7353,9 +7353,9 @@ void CGameSession::DeleteSelectedCharacter() {
 #endif
 
     DeleteFileA(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str());
-    VecRemoveAt(this->characterRosterFilePaths, this->selectedCharacterRosterFileIndex, 1);
-    VecRemoveAt(this->characterRosterNames, this->selectedCharacterRosterFileIndex, 1);
-    VecRemoveAt(this->characterRosterHatId, this->selectedCharacterRosterFileIndex, 1);
+    VecRemoveAt(this->characterRosterFilePaths, this->selectedCharacterRosterFileIndex);
+    VecRemoveAt(this->characterRosterNames, this->selectedCharacterRosterFileIndex);
+    VecRemoveAt(this->characterRosterHatId, this->selectedCharacterRosterFileIndex);
     if (this->selectedCharacterRosterFileIndex == 0) {
         this->selectedCharacterRosterFileIndex++;
     }

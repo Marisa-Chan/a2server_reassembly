@@ -106,7 +106,7 @@ CVisualObject::CVisualObject(int32_t _id, const RECT& r, const char* str) {
 CVisualObject::~CVisualObject() {
     while (!this->childs.empty()) {
         CVisualObject* obj = this->childs[0];
-        VecRemoveAt(this->childs, 0, 1);
+        VecRemoveAt(this->childs, 0);
         if (obj) {
             delete obj;
         }

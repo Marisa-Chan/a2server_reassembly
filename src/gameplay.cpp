@@ -1181,7 +1181,7 @@ void VisChatInputBox::RecallHistoryPrev() {
     this->input_line.clear();
     if (!this->history.empty()) {
         this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
-        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
+        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1));
     }
 }
 
@@ -1212,7 +1212,7 @@ void VisChatInputBox::BackspaceInputChar() {
     StrTrimLeft(this->input_line);
     if (this->input_line.empty() && !this->history.empty()) {
         this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
-        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
+        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1));
         StrTrimLeft(this->input_line);
     }
 }
@@ -1304,7 +1304,7 @@ void VisChatInputBox::CompletePlayerName() {
             std::string cand = candidates[j];
             MakeLowerDosCp(&cand);
             if (i >= static_cast<int32_t>(cand.size()) || word[i] != cand[i]) {
-                VecRemoveAt(candidates, j, 1);
+                VecRemoveAt(candidates, j);
             } else {
                 j++;
             }
