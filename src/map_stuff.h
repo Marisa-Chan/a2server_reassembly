@@ -431,8 +431,8 @@ struct ScenarioLocation {
     CRect& GetRect() { return this->rect; } // 475170 (client: 477c50)
     int32_t GetKind() { return this->kind; }
 
-    void Read(CFile* fl); // scenario.dll: 10003a20
-    void Write(CFile* fl); // scenario.dll: 10003990
+    void Read(BinaryFile* fl); // scenario.dll: 10003a20
+    void Write(BinaryFile* fl); // scenario.dll: 10003990
 
     ScenarioLocation() = default;
 

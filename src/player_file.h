@@ -7,7 +7,7 @@
 
 
 
-class CFile;
+#include "core/binary_file.h"
 class PacketUnitStateVec;
 
 
@@ -102,7 +102,7 @@ void __cdecl DecryptEncryptedData(uint8_t* data, int32_t size, uint16_t key); //
 uint32_t __cdecl CalcChecksum(uint8_t* data, int32_t size); // 4f5308 (client: 4f6887)
 
 int32_t __cdecl ParsePlayerFile(
-    CFile* file,
+    BinaryFile* file,
     FileSectionBasicInfo** basic_info,
     FileSectionStats** stats,
     uint8_t** kill_stats,

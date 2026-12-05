@@ -797,7 +797,7 @@ void __stdcall ScenarioLeaveShop() {
 }
 
 // scenario.dll: 10003686
-void __stdcall ScenarioLoad(CFile* fl) {
+void __stdcall ScenarioLoad(BinaryFile* fl) {
     fl->Read(&g_scenarioState, 0x1000);
 
     for (int i = 0; i < 4; i++) {
@@ -835,7 +835,7 @@ void __stdcall ScenarioLoad(CFile* fl) {
 }
 
 // scenario.dll: 10003585
-void __stdcall ScenarioSave(CFile* fl) {
+void __stdcall ScenarioSave(BinaryFile* fl) {
     fl->Write(&g_scenarioState, 0x1000);
     for (int i = 0; i < 4; i += 1) {
         for (int j = 0; j < 4; j += 1) {
@@ -954,14 +954,14 @@ void __stdcall ScenarioTalkTo(uint32_t t) {
 
 
 // scenario.dll: 10003a20
-void ScenarioLocation::Read(CFile* fl) {
+void ScenarioLocation::Read(BinaryFile* fl) {
     fl->Read(&this->id, 4);
     fl->Read(&this->kind, 4);
     fl->Read(&this->rect, sizeof(CRect));
 }
 
 // scenario.dll: 10003990
-void ScenarioLocation::Write(CFile* fl) {
+void ScenarioLocation::Write(BinaryFile* fl) {
     fl->Write(&this->id, 4);
     fl->Write(&this->kind, 4);
     fl->Write(&this->rect, sizeof(CRect));

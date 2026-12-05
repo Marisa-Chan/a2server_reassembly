@@ -1627,8 +1627,8 @@ static bool HasClubman2hSprites(const char* armor_dir) {
     base.Format("graphics\\units\\%s\\clubman2h\\sprites", armor_dir);
     ResArchiveFile spr;
     ResArchiveFile sprb;
-    return spr.Open(base + ".256", CFile::modeRead) != FALSE &&
-           sprb.Open(base + "b.256", CFile::modeRead) != FALSE;
+    return spr.Open(base + ".256", BinaryFile::kRead) != FALSE &&
+           sprb.Open(base + "b.256", BinaryFile::kRead) != FALSE;
 }
 #endif
 

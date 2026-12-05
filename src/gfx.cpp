@@ -4613,7 +4613,7 @@ CGameBitmap::CGameBitmap() {}
 // 4245c1 (client: 4264f1)
 CGameBitmap::CGameBitmap(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead)) {
+    if (!f.Open(fname, BinaryFile::kRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
@@ -4623,7 +4623,7 @@ CGameBitmap::CGameBitmap(const char* fname) {
         exit(-1);
     }
 
-    f.Seek(-4, CFile::end);
+    f.Seek(-4, BinaryFile::kEnd);
     f.Read(&this->frames_count, 4);
     this->data_size = f.GetLength();
 
@@ -4752,7 +4752,7 @@ int32_t CGameBitmap::GetFrameCount() {
 // 425f8c (client: 427eba)
 CBmp256::CBmp256(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead)) {
+    if (!f.Open(fname, BinaryFile::kRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
@@ -4768,7 +4768,7 @@ CBmp256::CBmp256(const char* fname) {
     BITMAPINFOHEADER binf;
     f.Read(&binf, sizeof(binf)); //0x28
 
-    f.Seek(0x36, CFile::begin);
+    f.Seek(0x36, BinaryFile::kBegin);
 
     const uint32_t pixsz = binf.biWidth * binf.biHeight; //pixel data size
 
@@ -4883,7 +4883,7 @@ void CBmp256::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t
 // 42576d (client: 42769b)
 CBmp64::CBmp64(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead)) {
+    if (!f.Open(fname, BinaryFile::kRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
@@ -4899,7 +4899,7 @@ CBmp64::CBmp64(const char* fname) {
     BITMAPINFOHEADER binf;
     f.Read(&binf, sizeof(binf)); //0x28
 
-    f.Seek(0x36, CFile::begin);
+    f.Seek(0x36, BinaryFile::kBegin);
 
     const uint32_t pixsz = binf.biWidth * binf.biHeight; //pixel data size
 
@@ -5007,7 +5007,7 @@ void CBmp64::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t 
 // 425a17 (client: 427945)
 void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead)) {
+    if (!f.Open(fname, BinaryFile::kRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
@@ -5046,8 +5046,8 @@ void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
 
 // 425b95 (client: 427ac3)
 void CBmp64::WriteFile(const char* fname, CGameBitmap* bmp2) {
-    CFile f;
-    f.Open(fname, CFile::modeCreate | CFile::modeWrite);
+    DiskFile f;
+    f.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite);
 
     BITMAPFILEHEADER fhdr;
     f.Write(&fhdr, sizeof(fhdr)); //0xe
@@ -5085,7 +5085,7 @@ void CBmp64::WriteFile(const char* fname, CGameBitmap* bmp2) {
 CSprite256::CSprite256(const char* fname) {
 
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead)) {
+    if (!f.Open(fname, BinaryFile::kRead)) {
         CString s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
@@ -5096,7 +5096,7 @@ CSprite256::CSprite256(const char* fname) {
     }
 
     SpriteTrailer trailer;
-    f.Seek(-4, CFile::end);
+    f.Seek(-4, BinaryFile::kEnd);
     f.Read(&trailer.raw, 4);
     this->data_size = f.GetLength();
 
@@ -5284,7 +5284,7 @@ CSpriteFont16::CSpriteFont16(const char* fname, int32_t _space) {
     buf += ".dat";
 
     ResArchiveFile f;
-    f.Open(buf, CFile::modeRead);
+    f.Open(buf, BinaryFile::kRead);
 
     this->char_widths = new int32_t[f.GetLength() / 4];
     f.Read(this->char_widths, f.GetLength());
@@ -5353,7 +5353,7 @@ CSpriteFont16a::CSpriteFont16a(const char* fname, int32_t _space) {
     buf += ".dat";
 
     ResArchiveFile f;
-    f.Open(buf, CFile::modeRead);
+    f.Open(buf, BinaryFile::kRead);
 
     this->char_widths = new int32_t[f.GetLength() / 4];
     f.Read(this->char_widths, f.GetLength());
@@ -5961,7 +5961,7 @@ void SaveScreenshot() {
     }
     UnlockPrimarySurface();
 
-    CFile f(fname, CFile::modeWrite | CFile::modeCreate);
+    DiskFile f(fname, BinaryFile::kWrite | BinaryFile::kCreate);
 
     BITMAPFILEHEADER bhdr;
     bhdr.bfType = 0x4d42; //BM

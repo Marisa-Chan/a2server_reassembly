@@ -280,8 +280,7 @@ void VisNetMapSelection::OnCreate() {
 
     this->stop_event = CreateEventA(nullptr, 0, 0, nullptr);
     if (this->stop_event == nullptr) {
-        AfxThrowMemoryException();
-        return;
+        throw std::bad_alloc();
     }
     this->map_context = main_wnd->vis_map_context;
     this->chat_log = &this->map_context->msglog;

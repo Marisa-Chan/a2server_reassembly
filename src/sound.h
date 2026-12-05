@@ -4,6 +4,7 @@
 #include <afxtempl.h>
 #include <mmsystem.h>
 #include <mmreg.h>
+#include "core/binary_file.h"
 #include <dsound.h>
 
 class SoundChannel;
@@ -196,7 +197,7 @@ public:
     int32_t fade_start_volume;
     int32_t end_pos;
     int32_t data_begin_pos;
-    CFile* file = nullptr;
+    BinaryFile* file = nullptr;
     uint8_t* samples = nullptr;
     WAVEFORMATEX format;
     IDirectSoundBuffer* ds_buffer = nullptr;

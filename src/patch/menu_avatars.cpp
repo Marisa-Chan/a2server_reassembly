@@ -170,7 +170,7 @@ static void Shuffle(std::vector<CString>& files) {
 // known kind, and no larger than the buffer it is read into. The limits leave
 // ample room over real files (a full inventory is a few hundred bytes).
 // `equipment_size` receives the size of the equipment section, 0 if there is none.
-static bool SectionsLookSound(CFile* file, uint32_t* equipment_size) {
+static bool SectionsLookSound(BinaryFile* file, uint32_t* equipment_size) {
     *equipment_size = 0;
     uint32_t magic = 0;
     file->Read(&magic, sizeof(magic));
@@ -209,7 +209,7 @@ static bool SectionsLookSound(CFile* file, uint32_t* equipment_size) {
         if (header.tag == player_file::SEC_EQUIPMENT) {
             *equipment_size = header.size;
         }
-        file->Seek(header.size, CFile::current);
+        file->Seek(header.size, BinaryFile::kCurrent);
     }
     return true;
 }
@@ -222,7 +222,7 @@ static bool SpriteLoadable(const CString& path) {
         return true;
     }
     ResArchiveFile file;
-    return file.Open(path, CFile::modeRead) != FALSE;
+    return file.Open(path, BinaryFile::kRead) != FALSE;
 }
 
 // Whether every sprite CUnit::RenderHeroPortrait loads for the item worn in
@@ -241,8 +241,8 @@ static bool HasArt(TokenEntry* token, int32_t index, const CString& sprite_prefi
 // its class, its look and the items it wears. Nothing of the game state is
 // touched, and no file is loaded that has not been found first.
 static bool BuildPaperDoll(const char* path, CBmp64* picture) {
-    CFile file;
-    if (!file.Open(path, CFile::modeRead | CFile::shareDenyNone)) {
+    DiskFile file;
+    if (!file.Open(path, BinaryFile::kRead | BinaryFile::kShareDenyNone)) {
         return false;
     }
     uint32_t equipment_size = 0;
@@ -486,8 +486,8 @@ void Load() {
         bool built = false;
         try {
             built = BuildPaperDoll(files[i], &paper_doll);
-        } catch (CException* e) {
-            e->Delete(); // however damaged a file is, the start screen must not suffer for it
+        } catch (const std::exception&) {
+            // however damaged a file is, the start screen must not suffer for it
         }
         if (built) {
             const uint16_t* paper_doll_pixels = (const uint16_t*)paper_doll.GetData();

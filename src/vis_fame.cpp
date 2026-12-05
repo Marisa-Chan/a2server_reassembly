@@ -688,7 +688,7 @@ void CFameHall::SeedDefaultEntries() {
 
 
 // 4ac839 (client: 4b0849) - save m_Entries to file
-void CFameHall::SaveEntries(CFile* file) {
+void CFameHall::SaveEntries(BinaryFile* file) {
     int32_t count = this->m_Entries.GetSize();
     file->Write(&count, 4);
 
@@ -705,7 +705,7 @@ void CFameHall::SaveEntries(CFile* file) {
 }
 
 // 4ac945 (client: 4b0955)
-void CFameHall::LoadEntries(CFile* file) {
+void CFameHall::LoadEntries(BinaryFile* file) {
     uint32_t num;
     file->Read(&num, 4);
     
@@ -732,7 +732,7 @@ void CFameHall::LoadEntries(CFile* file) {
 }
 
 // 4ac706 (client: 4b0716)
-void CFameHall::SaveDocuments(CFile* file) {
+void CFameHall::SaveDocuments(BinaryFile* file) {
     int32_t num = this->m_Documents.GetSize();
     file->Write(&num, 4);
 
@@ -748,7 +748,7 @@ void CFameHall::SaveDocuments(CFile* file) {
 }
 
 // 4ac7a2 (client: 4b07b2)
-void CFameHall::LoadDocuments(CFile* file) {
+void CFameHall::LoadDocuments(BinaryFile* file) {
     int32_t cnt;
     file->Read(&cnt, 4);
     this->m_Documents.SetSize(cnt);

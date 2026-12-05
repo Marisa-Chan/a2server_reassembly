@@ -158,7 +158,7 @@ void LoadSigns() {
     s_signs.clear();
 
     ResArchiveFile f;
-    if (!f.Open(tangar_locale::signs, CFile::modeRead)) {
+    if (!f.Open(tangar_locale::signs, BinaryFile::kRead)) {
         return;
     }
 

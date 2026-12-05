@@ -286,7 +286,7 @@ void InitCpuAndDistTables() {
     memset(idbuf, 0, 80);
     {
         ResArchiveFile file;
-        file.Open("main\\id", CFile::modeRead, NULL);
+        file.Open("main\\id", BinaryFile::kRead, NULL);
         file.Read(idbuf, file.GetLength());
         file.Close();
     }
@@ -344,7 +344,7 @@ void LogMessage(CString message) {
 void ReadFileToString(const char* fname, CString* str) {
 
     ResArchiveFile f;
-    f.Open(fname, CFile::modeRead);
+    f.Open(fname, BinaryFile::kRead);
 
     uint32_t len = f.GetLength();
     char* buf = (char *)malloc(len + 1);
@@ -747,8 +747,7 @@ BOOL GameApp::InitInstance() {
         if (!Resources::TryStaticAddResFile("world_srv.res")) {
             Resources::StaticAddResFile("world.res");
         }
-    } catch (CException* e) {
-        e->Delete();
+    } catch (const std::exception&) {
         Resources::StaticAddResFile("world.res");
     }
 #endif
@@ -763,17 +762,15 @@ BOOL GameApp::InitInstance() {
 #else
     try {
         Resources::TryStaticAddResFile("music.res");
-    } catch (CException* e) {
+    } catch (const std::exception&) {
         g_SoundSettings.music_allowed = 0;
         g_IsCdPresent = 0;
-        e->Delete();
     }
     try {
         Resources::TryStaticAddResFile("video.res");
-    } catch (CException* e) {
+    } catch (const std::exception&) {
         g_EnableVideo = 0;
         g_IsCdPresent = 0;
-        e->Delete();
     }
 #endif
 
@@ -796,8 +793,7 @@ BOOL GameApp::InitInstance() {
 #else
         Resources::StaticAddResFile("speech.res");
 #endif
-    } catch (CException* e) {
-        e->Delete();
+    } catch (const std::exception&) {
     }
 
     Resources::MarkSubstitutedFiles("update.lst");
@@ -938,8 +934,8 @@ BOOL GameApp::InitInstance() {
 
     ParseTunes();
 
-    CFile ffame;
-    if (!ffame.Open("famehall.dat", CFile::modeRead)) {
+    DiskFile ffame;
+    if (!ffame.Open("famehall.dat", BinaryFile::kRead)) {
         mwnd->m_FameHall.SeedDefaultEntries();
     } else {
         if (!ffame.GetLength()) {

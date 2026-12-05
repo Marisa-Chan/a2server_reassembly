@@ -7,6 +7,7 @@
 #include "patch/scanrange_calc.h"
 #endif
 #include <cmath>
+#include <filesystem>
 #include <typeinfo>
 #include <ws2tcpip.h>
 #include <timeapi.h>
@@ -2523,7 +2524,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             // opens use the maps\-prefixed path.
             fname = TangarMapsPath(fname);
 #endif
-            CFile fl;
+            DiskFile fl;
 
             try {
                 if (packet_file->offset == 0) {
@@ -2539,9 +2540,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         FlushScreen();
                     }
 
-                    fl.Open(fname, CFile::modeCreate | CFile::modeWrite);
+                    fl.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite);
                 } else {
-                    fl.Open(fname, CFile::modeWrite);
+                    fl.Open(fname, BinaryFile::kWrite);
                 }
 
                 fl.Seek(packet_file->offset, 0);
@@ -2576,17 +2577,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 DeleteFile((LPCTSTR)final_name);
                 MoveFile((LPCTSTR)fname, (LPCTSTR)final_name);
 #else
-                try {
-                    CFile::Remove((const char*)packet_file->preamble);
-                }
-                catch(...)
-                {}
-
-                try {
-                    CFile::Rename(fname, (const char*)packet_file->preamble);
-                }
-                catch (...)
-                {}
+                std::error_code ec;
+                std::filesystem::remove((const char*)packet_file->preamble, ec);
+                std::filesystem::rename((const char*)fname, (const char*)packet_file->preamble, ec);
 #endif
 
                 this->SendRequestMapInfo();
@@ -2708,16 +2701,16 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             fname.Format("%u%u.a2c", chr->id1, chr->id2);
 
 #ifndef A2CLIENT
-            CFile fl;
-            if (fl.Open(fname, CFile::modeCreate | CFile::modeWrite)) {
+            DiskFile fl;
+            if (fl.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite)) {
                 fl.Write(packet_data->data + 8, packet_data->count - 8);
                 fl.Close();
             } else
                 g_GameStatusCode = SESSION_ERROR_HAT_CONNECTION_LOST;
 #else
-            CFile fl;
+            DiskFile fl;
             if (packet_data->count < 0x18) {
-                if (fl.Open(fname, CFile::modeRead)) {
+                if (fl.Open(fname, BinaryFile::kRead)) {
                     FileSectionBasicInfo* basic;
                     FileSectionStats* stats;
                     uint8_t* kstat;
@@ -2733,7 +2726,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     wnd->m_GameSession.pending_hat_downloads.Add(*chr);
                 }
             }
-            else if (fl.Open(fname, CFile::modeCreate | CFile::modeWrite)) {
+            else if (fl.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite)) {
                 fl.Write(packet_data->data + 8, packet_data->count - 8);
                 fl.Close();
             }
@@ -3028,8 +3021,8 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const CString& fname) {
     pkt->to_player_id = 0;
     pkt->count = 0;
 
-    CFile fl;
-    if (fl.Open(fname, CFile::modeRead)) {
+    DiskFile fl;
+    if (fl.Open(fname, BinaryFile::kRead)) {
         int32_t len = fl.GetLength();
         if (len < 0x8000) {
             fl.Read(pkt->data, len);
@@ -7880,8 +7873,8 @@ void LoadVfxData() {
             }
 
             ResArchiveFile f;
-            f.Open(pfile, CFile::modeRead);
-            f.Seek(0x36, CFile::begin);
+            f.Open(pfile, BinaryFile::kRead);
+            f.Seek(0x36, BinaryFile::kBegin);
 
             inf->palette_datas[j] = new uint8_t[256 * 4];
             f.Read(inf->palette_datas[j], 256 * 4);
@@ -7982,7 +7975,7 @@ void LoadVfxData() {
     }
 
     ResArchiveFile f;
-    f.Open("graphics\\units\\humans\\human.pal", CFile::modeRead);
+    f.Open("graphics\\units\\humans\\human.pal", BinaryFile::kRead);
     f.Read(g_human_pals_data, 16 * 4 * 256);
     f.Close();
 

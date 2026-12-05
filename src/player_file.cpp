@@ -52,7 +52,7 @@ constexpr int32_t kKillStatsSize = 0x0A00;
 
 
 // split from 4f53ea (client: 4f6969)
-void WriteEncryptedSection(CFile& file, uint32_t tag, uint8_t* data, uint32_t size) {
+void WriteEncryptedSection(BinaryFile& file, uint32_t tag, uint8_t* data, uint32_t size) {
     PlayerFileSectionHeader header = {};
     header.tag = tag;
     header.size = size;
@@ -78,7 +78,7 @@ uint32_t GetPacketPayloadSize(const PacketUnitStateVec* packet) {
 }
 
 // split from 4f53ea (client: 4f6969)
-void MaybeWriteRandomByte(CFile& file, uint16_t key, uint16_t mask) {
+void MaybeWriteRandomByte(BinaryFile& file, uint16_t key, uint16_t mask) {
     if ((key & mask) == 0) {
         return;
     }
@@ -88,7 +88,7 @@ void MaybeWriteRandomByte(CFile& file, uint16_t key, uint16_t mask) {
 }
 
 // split from 4f53ea (client: 4f6969)
-void WriteStatsSection(CFile& file, FileSectionStats* stats) {
+void WriteStatsSection(BinaryFile& file, FileSectionStats* stats) {
     PlayerFileSectionHeader header = {};
     header.tag = player_file::SEC_STATS;
     header.key = GetRandS16(0x7FFF);
@@ -170,7 +170,7 @@ uint32_t s_section_40a_size;
 uint8_t s_compressed_buf[kKillStatsSize];
 
 // split from 4f62e6 (client: 4f7585)
-void MaybeSkipRandomByte(CFile& file, uint16_t key, uint16_t mask) {
+void MaybeSkipRandomByte(BinaryFile& file, uint16_t key, uint16_t mask) {
     if ((key & mask) != 0) {
         uint8_t dummy;
         file.Read(&dummy, 1);
@@ -178,14 +178,14 @@ void MaybeSkipRandomByte(CFile& file, uint16_t key, uint16_t mask) {
 }
 
 // split from 4f62e6 (client: 4f7585)
-bool ReadDecryptAndVerify(CFile& file, const PlayerFileSectionHeader& header, uint8_t* buffer) {
+bool ReadDecryptAndVerify(BinaryFile& file, const PlayerFileSectionHeader& header, uint8_t* buffer) {
     file.Read(buffer, header.size);
     DecryptEncryptedData(buffer, header.size, header.key);
     return CalcChecksum(buffer, header.size) == static_cast<int32_t>(header.checksum);
 }
 
 // split from 4f62e6 (client: 4f7585)
-bool ReadStatsSection(CFile& file, const PlayerFileSectionHeader& header) {
+bool ReadStatsSection(BinaryFile& file, const PlayerFileSectionHeader& header) {
     MaybeSkipRandomByte(file, header.key, 0x0001);
     file.Read(&s_stats_buf.monster_kills, 4);
     s_stats_buf.monster_kills ^= 0x01529251;
@@ -243,7 +243,7 @@ bool ReadStatsSection(CFile& file, const PlayerFileSectionHeader& header) {
 }
 
 // split from 4f62e6 (client: 4f7585)
-bool ReadCompressedKillStats(CFile& file, const PlayerFileSectionHeader& header) {
+bool ReadCompressedKillStats(BinaryFile& file, const PlayerFileSectionHeader& header) {
     file.Read(s_compressed_buf, header.size);
     DecryptEncryptedData(s_compressed_buf, header.size, header.key);
     if (CalcChecksum(s_compressed_buf, header.size) != header.checksum) {
@@ -281,7 +281,7 @@ bool ReadCompressedKillStats(CFile& file, const PlayerFileSectionHeader& header)
 }
 
 // split from 4f53ea (client: 4f6969)
-void WriteKillStatsSection(CFile& file, uint8_t* kill_stats) {
+void WriteKillStatsSection(BinaryFile& file, uint8_t* kill_stats) {
     uint8_t* buffer = new uint8_t[kKillStatsSize];
     if (buffer == nullptr) {
         return;
@@ -351,8 +351,8 @@ int32_t __cdecl WritePlayerFile(const char* filename, FileSectionBasicInfo* basi
     uint8_t* merged_param7 = nullptr;
     uint32_t merged_param8 = 0;
 
-    CFile file;
-    if (file.Open(filename, CFile::modeRead, nullptr)) {
+    DiskFile file;
+    if (file.Open(filename, BinaryFile::kRead, nullptr)) {
         if (file.GetLength() != 0) {
             if (ParsePlayerFile(&file, &merged_basic_info, &merged_stats, &merged_kill_stats, &merged_equip, &merged_inventory, &merged_param7, &merged_param8) == 0) {
                 file.Close();
@@ -363,7 +363,7 @@ int32_t __cdecl WritePlayerFile(const char* filename, FileSectionBasicInfo* basi
         file.Close();
     }
 
-    if (!file.Open(filename, CFile::modeCreate | CFile::modeWrite, nullptr)) {
+    if (!file.Open(filename, BinaryFile::kCreate | BinaryFile::kWrite, nullptr)) {
         return 0;
     }
 
@@ -426,7 +426,7 @@ int32_t __cdecl WritePlayerFile(const char* filename, FileSectionBasicInfo* basi
 }
 
 // 4f62e6 (client: 4f7585)
-int32_t __cdecl ParsePlayerFile(CFile* file, FileSectionBasicInfo** basic_info, FileSectionStats** stats, uint8_t** kill_stats, PacketUnitStateVec** equipment, PacketUnitStateVec** inventory, uint8_t** section_40a, uint32_t* size_40a) {
+int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_info, FileSectionStats** stats, uint8_t** kill_stats, PacketUnitStateVec** equipment, PacketUnitStateVec** inventory, uint8_t** section_40a, uint32_t* size_40a) {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
     // Tangar: parsing a player file means an existing character is being loaded
     // (gui_bugfix.cpp load_character hook, 4F75F5).
@@ -533,8 +533,8 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
     if (mwnd->sessionMode != SESSION_LOCAL_BATTLE) {
         std::vector<std::filesystem::file_time_type> ftimes;
         for (const DirEntry& entry : FindMatchingFiles("*.a2c")) {
-            CFile f;
-            if (!f.Open(entry.filename.c_str(), CFile::modeRead)) {
+            DiskFile f;
+            if (!f.Open(entry.filename.c_str(), BinaryFile::kRead)) {
                 continue;
             }
 

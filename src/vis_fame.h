@@ -2,6 +2,7 @@
 #define A2_VIS_FAME_H
 
 #pragma once
+#include "core/binary_file.h"
 #include "vis_core.h"
 
 //60b288
@@ -139,10 +140,10 @@ struct CFameHall {
     void SetDifficulty(uint32_t difficulty); // 497270 (client: 499fd0)
     uint32_t AddTextDocument(int32_t doc_id); // 4ac566 (client: 4b0576)
     void SeedDefaultEntries(); // 4acafa (client: 4b0b0a)
-    void LoadEntries(CFile* file); // 4ac945 (client: 4b0955)
-    void SaveEntries(CFile* file); // 4ac839 (client: 4b0849) - save m_Entries to file
-    void SaveDocuments(CFile* file); // 4ac706 (client: 4b0716)
-    void LoadDocuments(CFile* file); // 4ac7a2 (client: 4b07b2)
+    void LoadEntries(BinaryFile* file); // 4ac945 (client: 4b0955)
+    void SaveEntries(BinaryFile* file); // 4ac839 (client: 4b0849) - save m_Entries to file
+    void SaveDocuments(BinaryFile* file); // 4ac706 (client: 4b0716)
+    void LoadDocuments(BinaryFile* file); // 4ac7a2 (client: 4b07b2)
     void AddEntry(const FameHallEntry& fame); // 4ac3ce (client: 4b03de)
 
     void AddDifficultyPoint(); // 420050 (client: 420c80)

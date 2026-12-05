@@ -1392,7 +1392,7 @@ void Weapon::WriteState(PacketUnitStateVec* pkt, uint8_t* slot) {
 // 475988 (client: 4796d8)
 void LoadItemNames() {
     ResArchiveFile f;
-    f.Open("world\\data\\itemname.bin", CFile::modeRead);
+    f.Open("world\\data\\itemname.bin", BinaryFile::kRead);
     uint32_t len = f.GetLength();
     int32_t count = len / sizeof(uint16_t);
     uint16_t* data = (uint16_t*)malloc(count * sizeof(uint16_t));
@@ -1404,7 +1404,7 @@ void LoadItemNames() {
     }
     free(data);
 
-    f.Open("world\\data\\itemname.pkt", CFile::modeRead);
+    f.Open("world\\data\\itemname.pkt", BinaryFile::kRead);
     uint32_t pktSize = f.GetLength();
     g_ItemNamePktData = malloc(pktSize);
     f.Read(g_ItemNamePktData, pktSize);

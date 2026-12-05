@@ -100,7 +100,7 @@ void TerrainMap::InitFromUnitList(UnitList* unit_list) {
     this->direction_pairs[12] = PosYX(10, 1);
 
     ResArchiveFile f;
-    f.Open("World\\Data\\map.reg", CFile::modeRead, nullptr);
+    f.Open("World\\Data\\map.reg", BinaryFile::kRead, nullptr);
 
     RegFile reg;
     reg.ReadFromFile(&f, -1);
@@ -3287,7 +3287,7 @@ Scenario::Scenario(const char* fname) {
 // 44ec40 (client: 451f65)
 bool Scenario::ReadAlmInfo(NetMapInfo* info) {
     ResArchiveFile* file = new ResArchiveFile();
-    file->Open(info->mapid, CFile::modeRead, NULL);
+    file->Open(info->mapid, BinaryFile::kRead, NULL);
 
     uint8_t line[0x40];
     ReadRecord((char*)line, file);
@@ -3303,7 +3303,7 @@ bool Scenario::ReadAlmInfo(NetMapInfo* info) {
             uint32_t type;
             memcpy(&type, line + 0xC, 4);
             if (type != 0) {
-                file->Seek(skip, CFile::current);
+                file->Seek(skip, BinaryFile::kCurrent);
                 continue;
             }
 
@@ -3356,6 +3356,6 @@ bool Scenario::ReadAlmInfo(NetMapInfo* info) {
 void __cdecl ReadRecord(char* buf, ResArchiveFile* file) {
     uint32_t header[2];
     file->Read(header, 8);
-    file->Seek(-8, CFile::current);
+    file->Seek(-8, BinaryFile::kCurrent);
     file->Read(buf, header[1]);
 }

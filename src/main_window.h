@@ -235,8 +235,8 @@ struct UserShortcut {
     int32_t MatchesItem(TokenEntry* entry); // 41e3af (client: 41fc31)
     void SetItem(TokenEntry* entry); // 41e343 (client: 41fbc5)
 
-    void WriteToFile(CFile* f); // 41e4d3 (client: 41fd53)
-    void ReadFromFile(CFile* f); // 41e53b (client: 41fdbb)
+    void WriteToFile(BinaryFile* f); // 41e4d3 (client: 41fd53)
+    void ReadFromFile(BinaryFile* f); // 41e53b (client: 41fdbb)
 
     void LoadFromBuffer(uint8_t** buf); // 41e689 (client: 41ff09)
 };

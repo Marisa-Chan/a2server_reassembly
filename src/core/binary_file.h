@@ -53,6 +53,24 @@ public:
         default:     return kGeneric;
         }
     }
+
+    static Cause FromWin32Error(uint32_t err) {
+        switch (err) {
+        case 0:   return kNone;
+        case 2:   return kFileNotFound;
+        case 3:
+        case 123: return kBadPath;
+        case 4:   return kTooManyOpenFiles;
+        case 5:   return kAccessDenied;
+        case 6:   return kInvalidFile;
+        case 16:  return kRemoveCurrentDir;
+        case 32:  return kSharingViolation;
+        case 33:  return kLockViolation;
+        case 39:
+        case 112: return kDiskFull;
+        default:  return kGeneric;
+        }
+    }
 };
 
 class BinaryFile {
@@ -61,6 +79,9 @@ public:
         kRead = 0x0000,
         kWrite = 0x0001,
         kReadWrite = 0x0002,
+        kShareExclusive = 0x0010,
+        kShareDenyWrite = 0x0020,
+        kShareDenyNone = 0x0040,
         kCreate = 0x1000,
         kNoTruncate = 0x2000,
     };
@@ -81,6 +102,9 @@ public:
     virtual void Write(const void* buf, uint32_t count) = 0;
     virtual void Flush() {}
     virtual void Close() = 0;
+
+    uint64_t SeekToBegin() { return this->Seek(0, kBegin); }
+    uint64_t SeekToEnd() { return this->Seek(0, kEnd); }
 };
 
 class DiskFile : public BinaryFile {
@@ -237,6 +261,13 @@ public:
             std::fclose(this->fp);
             this->fp = nullptr;
         }
+    }
+
+    static DiskFile* AttachFp(FILE* f, const char* fname = nullptr) {
+        DiskFile* df = new DiskFile();
+        df->fp = f;
+        df->path = fname ? fname : "";
+        return df;
     }
 
 private:

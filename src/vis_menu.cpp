@@ -3226,7 +3226,7 @@ void VisMainMenu::FreeSfx() {
 // other locale if the active locale omitted the original menu BMPs.
 static CString ResolveMainMenuAsset(const char* localized_path, const char* file_name) {
     ResArchiveFile f;
-    if (f.Open(localized_path, CFile::modeRead)) {
+    if (f.Open(localized_path, BinaryFile::kRead)) {
         f.Close();
         return CString(localized_path);
     }
@@ -3234,7 +3234,7 @@ static CString ResolveMainMenuAsset(const char* localized_path, const char* file
     CString other_locale_path;
     other_locale_path.Format("locale\\%s\\graphics\\MainMenu\\%s",
                              tangar_cfg::z_russian ? "en" : "ru", file_name);
-    if (f.Open(other_locale_path, CFile::modeRead)) {
+    if (f.Open(other_locale_path, BinaryFile::kRead)) {
         f.Close();
         return other_locale_path;
     }

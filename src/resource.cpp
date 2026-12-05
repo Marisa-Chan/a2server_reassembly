@@ -1,4 +1,7 @@
 #include "resource.h"
+#include <fcntl.h>
+#include <io.h>
+#include <new>
 #include <string>
 #include "util.h"
 #include <stdio.h>
@@ -117,12 +120,11 @@ void Resources::AddResFile(const char* path) {
 
             this->res_files.Add(new ResFile(pbuf));
             return;
-        } catch (CFileException* e) {
-            e->Delete();
+        } catch (const FileException&) {
         }
     }
 
-    AfxThrowFileException(CFileException::fileNotFound);
+    throw FileException(FileException::kFileNotFound);
 }
 
 bool Resources::TryAddResFile(const char* path) {
@@ -172,8 +174,7 @@ bool Resources::TryAddResFile(const char* path) {
         try {
             this->res_files.Add(new ResFile(pbuf));
             return true;
-        } catch (CException* e) {
-            e->Delete();
+        } catch (const std::exception&) {
         }
     }
 
@@ -217,13 +218,6 @@ bool Resources::TryStaticAddResFile(const char* path) {
 // the loose-file overrides "data\patch\<file>" then "data\<file>" for files
 // inside the known archive prefixes (TestMap in the manager).
 static bool TangarTestMapPath(const char* file);
-
-struct SharedFile : public CFile {
-    SharedFile(HANDLE h, LPCTSTR path) : CFile(h) {
-        this->m_bCloseOnDelete = TRUE;
-        this->SetFilePath(path);
-    }
-};
 #endif
 
 // 4e646d (client: 4eb99d)
@@ -281,17 +275,27 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             nullptr);
         if (hfile == INVALID_HANDLE_VALUE) {
             DWORD err = ::GetLastError();
-            int cause = CFileException::OsErrorToException(static_cast<LONG>(err));
-            if (cause != CFileException::fileNotFound && cause != CFileException::badPath) {
-                AfxThrowFileException(cause, static_cast<LONG>(err), dbuf);
+            FileException::Cause cause = FileException::FromWin32Error(err);
+            if (cause != FileException::kFileNotFound && cause != FileException::kBadPath) {
+                throw FileException(cause, static_cast<int32_t>(err), dbuf);
             }
         } else {
-            CFile* cfile = new SharedFile(hfile, dbuf);
+            int fd = _open_osfhandle(reinterpret_cast<intptr_t>(hfile), _O_RDONLY | _O_BINARY);
+            FILE* fp = (fd != -1) ? _fdopen(fd, "rb") : nullptr;
+            if (fp == nullptr) {
+                if (fd != -1) {
+                    _close(fd);
+                } else {
+                    ::CloseHandle(hfile);
+                }
+                continue;
+            }
+            BinaryFile* cfile = DiskFile::AttachFp(fp, dbuf);
             this->files.Add(cfile);
             FatInfo* inf = new FatInfo();
             inf->file = cfile;
             inf->offset = 0;
-            inf->size = cfile->GetLength();
+            inf->size = static_cast<uint32_t>(cfile->GetLength());
             return inf;
         }
     }
@@ -320,7 +324,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
     return nullptr;
 #else
-    CFile* cfile = new CFile();
+    DiskFile* cfile = new DiskFile();
     for (uint32_t i = 0; i < this->search_paths.GetSize(); i++) {
         char dbuf[256];
         strcpy(dbuf, this->search_paths[i]);
@@ -332,31 +336,30 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
         strcat(dbuf, buf);
 
-        CFileException exc;
-        if (cfile->Open(dbuf, CFile::modeRead, &exc) == FALSE) {
-            if (exc.m_cause != CFileException::fileNotFound && exc.m_cause != CFileException::badPath) {
-                AfxThrowFileException(exc.m_cause);
+        FileException::Cause cause = FileException::kNone;
+        if (!cfile->Open(dbuf, BinaryFile::kRead, &cause)) {
+            if (cause != FileException::kFileNotFound && cause != FileException::kBadPath) {
+                delete cfile;
+                throw FileException(cause, -1, dbuf);
             }
         } else {
             this->files.Add(cfile);
             FatInfo* inf = new FatInfo();
             inf->file = cfile;
             inf->offset = 0;
-            inf->size = cfile->GetLength();
+            inf->size = static_cast<uint32_t>(cfile->GetLength());
             return inf;
         }
     }
 
-    if (cfile) {
-        delete cfile;
-    }
+    delete cfile;
 
     return nullptr;
 #endif
 }
 
 // 4e6763 (client: 4ebc93)
-void Resources::CloseFile(CFile* fil) {
+void Resources::CloseFile(BinaryFile* fil) {
     for (int i = 0; i < this->files.GetSize(); i++) {
         if (this->files[i] == fil) {
             delete fil;
@@ -425,7 +428,7 @@ ResFile::ResFile(const char* fpath) {
     this->memory_size = 0;
 
     
-    this->file = new CFile(buf, this->memory_size | CFile::shareDenyNone);
+    this->file = new DiskFile(buf, this->memory_size | BinaryFile::kShareDenyNone);
 
     char* pext = strrchr(fname, '.');
     *pext = 0;
@@ -437,7 +440,7 @@ ResFile::ResFile(const char* fpath) {
     this->file->Read(&this->root.magic, 4);
 
     if (this->root.magic != RES_ARCHIVE_MAGIC) {
-        AfxThrowFileException(CFileException::genericException);
+        throw FileException(FileException::kGeneric);
     }
     
     this->file->Read(&this->root.offset, 4);
@@ -457,14 +460,14 @@ ResFile::ResFile(const char* fpath) {
         this->fat_data = (FatEntry*)malloc(this->size * sizeof(FatEntry));
 
         if (this->fat_data == nullptr) {
-            AfxThrowMemoryException();
+            throw std::bad_alloc();
         }
     } else {
         this->size = this->fat_size + 10000 + (this->fat_size / 4);
         this->fat_data = (FatEntry*)malloc(this->size * sizeof(FatEntry));
 
         if (this->fat_data == nullptr) {
-            AfxThrowMemoryException();
+            throw std::bad_alloc();
         }
     }
 
@@ -498,7 +501,7 @@ RegFile::RegFile() {
     this->pdata = (uint8_t *)malloc(this->fat_offset);
 
     if (this->pdata == nullptr) {
-        AfxThrowMemoryException();
+        throw std::bad_alloc();
     }
 
     this->memory_size = 0;
@@ -507,7 +510,7 @@ RegFile::RegFile() {
     this->fat_data = (FatEntry *)malloc(this->size * sizeof(FatEntry));
 
     if (this->fat_data == nullptr) {
-        AfxThrowMemoryException();
+        throw std::bad_alloc();
     }
 
     this->fat_size = 0;
@@ -527,14 +530,12 @@ RegFile::RegFile(const char* fpath) {
 
     ResArchiveFile *cfile = new ResArchiveFile();
 
-    CFileException exc;
-    if (cfile->Open(fpath, CFile::modeRead, &exc) == FALSE) {
-        if (cfile) {
-            delete cfile;
-        }
-        
+    FileException::Cause cause = FileException::kNone;
+    if (!cfile->Open(fpath, BinaryFile::kRead, &cause)) {
+        delete cfile;
+
         char buf[256];
-        sprintf(buf, " Could`t create registry file :%d", exc.m_cause);
+        sprintf(buf, " Could`t create registry file :%d", static_cast<int>(cause));
         throw std::runtime_error(buf);
     }
 
@@ -673,7 +674,7 @@ void ResBase::GrowFat() {
         this->size += 1 + (this->size / 4);
         this->fat_data = (FatEntry*)realloc(this->fat_data, this->size * sizeof(FatEntry));
         if (this->fat_data == nullptr) {
-            AfxThrowMemoryException();
+            throw std::bad_alloc();
         }
     }
 }
@@ -761,7 +762,7 @@ FatEntry* ResBase::RemoveEntry(FatEntry* node) {
     FatEntry *newFat = (FatEntry*)malloc(this->size * sizeof(FatEntry));
 
     if (newFat == nullptr) {
-        AfxThrowMemoryException();
+        throw std::bad_alloc();
         return nullptr;
     }
 
@@ -834,7 +835,7 @@ void ResBase::SortTree(FatEntry* root) {
 }
 
 // 4e8396 (client: 4ed8c6)
-void ResBase::WriteToFile(CFile* cfile, int32_t offset) {
+void ResBase::WriteToFile(BinaryFile* cfile, int32_t offset) {
     this->SortTree(&this->root);
 
     if (offset != -1) {
@@ -853,7 +854,7 @@ void ResBase::WriteToFile(CFile* cfile, int32_t offset) {
 }
 
 // 4e819c (client: 4ed6cc)
-void ResBase::ReadFromFile(CFile* cfile, int32_t offset) {
+void ResBase::ReadFromFile(BinaryFile* cfile, int32_t offset) {
     if (offset != -1) {
         cfile->Seek(offset, 0);
     }
@@ -881,7 +882,7 @@ void ResBase::ReadFromFile(CFile* cfile, int32_t offset) {
     }
 
     if (this->fat_data == nullptr) {
-        AfxThrowMemoryException();
+        throw std::bad_alloc();
         return;
     }
 
@@ -904,7 +905,7 @@ void ResBase::ReadFromFile(CFile* cfile, int32_t offset) {
     }
 
     if (this->pdata == nullptr) {
-        AfxThrowMemoryException();
+        throw std::bad_alloc();
         return;
     }
 
@@ -939,11 +940,11 @@ FatEntry* ResBase::RecreateEntry(const char* fpath, const char* fname) {
 FatEntry* ResBase::RequireFileEntry(const char* fpath) {
     FatEntry* node = this->TracePath(fpath);
     if (node == nullptr) {
-        AfxThrowFileException(CFileException::fileNotFound);
+        throw FileException(FileException::kFileNotFound);
     }
 
     if ((node->flags & FatEntryFlags::DIR_OR_DELETED_MASK) == 0) {
-        AfxThrowFileException(CFileException::badPath);
+        throw FileException(FileException::kBadPath);
     }
 
     return node;
@@ -1092,7 +1093,7 @@ void ResBase::RebuildFat() {
     FatEntry** pnodes = new FatEntry*[this->fat_size]();
 
     if (pnodes == nullptr) {
-        AfxThrowMemoryException();
+        throw std::bad_alloc();
         return;
     }
 
@@ -1145,7 +1146,7 @@ uint8_t *ResBase::AllocData(uint32_t size) {
                 this->pdata = (uint8_t *)realloc(this->pdata, this->fat_offset);
 
                 if (this->pdata == nullptr) {
-                    AfxThrowMemoryException();
+                    throw std::bad_alloc();
                     return nullptr;
                 }
             }
@@ -1155,7 +1156,7 @@ uint8_t *ResBase::AllocData(uint32_t size) {
             this->pdata = (uint8_t*)realloc(this->pdata, this->fat_offset);
 
             if (this->pdata == nullptr) {
-                AfxThrowMemoryException();
+                throw std::bad_alloc();
                 return nullptr;
             }
         }

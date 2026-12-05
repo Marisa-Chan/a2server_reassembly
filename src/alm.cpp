@@ -1,4 +1,4 @@
-﻿#include "alm.h"
+#include "alm.h"
 
 #include "building.h"
 #include "file.h"
@@ -122,7 +122,7 @@ MapAlm::MapAlm(const char* filename) {
     this->loading_player = nullptr;
 
     ResArchiveFile* file = new ResArchiveFile();
-    if (!file->Open(filename, CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
+    if (!file->Open(filename, BinaryFile::kRead | BinaryFile::kShareDenyWrite, nullptr)) {
         delete file;
         return;
     }
@@ -449,7 +449,7 @@ MapAlm::MapAlm(const char* filename) {
             }
             break;
         default:
-            file->Seek(sec.section_size, CFile::current);
+            file->Seek(sec.section_size, BinaryFile::kCurrent);
             break;
         }
     }

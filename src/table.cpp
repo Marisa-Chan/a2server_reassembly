@@ -1285,25 +1285,6 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     return 0;
 }
 
-namespace {
-// Temporary bridge so ResArchiveFile (still inheriting CFile until Commit 8)
-// can feed BinaryArchive directly.
-class CFileBinaryAdapter : public BinaryFile {
-public:
-    explicit CFileBinaryAdapter(CFile* f) : inner(f) {}
-    bool IsOpen() const override { return this->inner != nullptr; }
-    uint64_t GetPosition() const override { return this->inner->GetPosition(); }
-    uint64_t GetLength() const override { return this->inner->GetLength(); }
-    uint64_t Seek(int64_t offset, uint32_t origin) override { return this->inner->Seek(offset, origin); }
-    uint32_t Read(void* buf, uint32_t count) override { return this->inner->Read(buf, count); }
-    void Write(const void* buf, uint32_t count) override { this->inner->Write(buf, count); }
-    void Flush() override { this->inner->Flush(); }
-    void Close() override {}
-private:
-    CFile* inner;
-};
-} // namespace
-
 // 50d421 (client: 502b5a)
 int GameDataRes::ParseDataBin(const CString& path) {
     DiskFile file;
@@ -1315,27 +1296,24 @@ int GameDataRes::ParseDataBin(const CString& path) {
             if (!Resources::TryStaticAddResFile("World_srv.res") && !Resources::TryStaticAddResFile("World.res")) {
                 return 1;
             }
-        } catch (CFileException* e) {
-            e->Delete();
+        } catch (const FileException&) {
             return 1;
         }
 #else
         // Retail: only World.res exists as a fallback (50d545).
         try {
             Resources::StaticAddResFile("World.res");
-        } catch (CFileException* e) {
-            e->Delete();
+        } catch (const FileException&) {
             return 1;
         }
 #endif
 
         ResArchiveFile file2;
-        if (!file2.Open("World\\Data\\Data.bin", CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
+        if (!file2.Open("World\\Data\\Data.bin", BinaryFile::kRead)) {
             return 1;
         }
 
-        CFileBinaryAdapter adapter(&file2);
-        BinaryArchive ar(&adapter, BinaryArchive::kLoad);
+        BinaryArchive ar(&file2, BinaryArchive::kLoad);
         try {
             this->Serialize(ar);
         } catch (const ArchiveException&) {

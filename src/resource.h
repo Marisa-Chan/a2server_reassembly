@@ -5,11 +5,11 @@
 
 #include <afxtempl.h>
 
+#include "core/binary_file.h"
 
-class CFile;
 
 struct FatInfo {
-    CFile* file;
+    BinaryFile* file;
     uint32_t offset;
     uint32_t size;
 };
@@ -86,7 +86,7 @@ struct ResBase {
     FatEntry* modify_fat;
     uint32_t content_size;
     union {
-        CFile* file;
+        BinaryFile* file;
         uint8_t* pdata;
     };
     uint32_t fat_offset;
@@ -102,8 +102,8 @@ struct ResBase {
     void CopyFatExcluding(FatEntry* newFat, int* pCount, const FatEntry* srcFat, const FatEntry* srcRoot, FatEntry* node, FatEntry* dstRoot); // 4ec553 (client: 4f1a03)
     FatEntry* RemoveEntry(FatEntry* node); // 4ec438 (client: 4f18e8)
     void SortTree(FatEntry* root); // 4ec736 (client: 4f1be6)
-    void WriteToFile(CFile* cfile, int32_t offset = -1); // 4e8396 (client: 4ed8c6)
-    void ReadFromFile(CFile* cfile, int32_t offset = -1); // 4e819c (client: 4ed6cc)
+    void WriteToFile(BinaryFile* cfile, int32_t offset = -1); // 4e8396 (client: 4ed8c6)
+    void ReadFromFile(BinaryFile* cfile, int32_t offset = -1); // 4e819c (client: 4ed6cc)
 
     FatEntry* CreateEntry(const char* fpath, const char* fname); // 4ec8c6 (client: 4f1d76)
     FatEntry* RecreateEntry(const char* fpath, const char* fname); // 4ea183 (client: 4ef6b3)
@@ -155,7 +155,7 @@ struct RegFile : ResBase {
 struct Resources {
     CArray<ResBase*> res_files;
     CArray<CString> search_paths;
-    CArray<CFile*> files;
+    CArray<BinaryFile*> files;
 
     Resources(); // 4e5e06 (client: 4eb336)
     ~Resources(); // 4e5e9f (client: 4eb3cf)
@@ -166,7 +166,7 @@ struct Resources {
     bool TryAddResFile(const char* path);
 
     FatInfo* GetFatInfo(const char* fpath); // 4e646d (client: 4eb99d)
-    void CloseFile(CFile* fil); // 4e6763 (client: 4ebc93)
+    void CloseFile(BinaryFile* fil); // 4e6763 (client: 4ebc93)
     void MarkFileSubstituted(const char* fpath); // 4e6409 (client: 4eb939)
 
     static void MarkSubstitutedFiles(const char* fpath); // 4e632d (client: 4eb85d)

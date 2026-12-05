@@ -456,19 +456,12 @@ void Server::ScanSavedCharacters() {
 
     DeleteFileA(g_ServerConfig.chr_base + "info.map");
 #else
+    std::error_code ec;
     for (int i = 0; i < files.GetSize(); i++) {
-        try {
-            CFile::Remove(files[i]);
-        } catch (CFileException* e) {
-            e->Delete();
-        }
+        std::filesystem::remove((const char*)files[i], ec);
     }
 
-    try {
-        CFile::Remove(g_ServerConfig.chr_base + "info.map");
-    } catch (CFileException* e) {
-        e->Delete();
-    }
+    std::filesystem::remove((const char*)(g_ServerConfig.chr_base + "info.map"), ec);
 #endif
 }
 
@@ -2647,7 +2640,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
 // Loads a `Human` unit from a saved character packet.
 // 4ef4e7 (client: 4f346b) - Load character from saved packet.
 Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
-    CMemFile file(static_cast<uint8_t*>(data), size, 0);
+    MemoryFile file(static_cast<uint8_t*>(data), static_cast<size_t>(size));
 
     FileSectionBasicInfo* basic_info = nullptr;
     FileSectionStats* stats = nullptr;
@@ -2658,7 +2651,7 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
     uint32_t size_40a = 0;
 
     int32_t parse_ok = ParsePlayerFile(&file, &basic_info, &stats, &kill_stats, &equipment, &inventory, &section_40a, &size_40a);
-    free(file.Detach());
+    free(data);
 
     if (!parse_ok || basic_info == nullptr || stats == nullptr || equipment == nullptr) {
         return nullptr;
@@ -5536,8 +5529,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             int32_t file_start = packet_2dwords->param1;
 
-            CFile f;
-            if (f.Open(this->current_map_name, CFile::modeRead | CFile::shareDenyNone, nullptr)) {
+            DiskFile f;
+            if (f.Open(this->current_map_name, BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
                 int32_t file_length = f.GetLength();
 #ifndef A2CLIENT
                 if (file_start < 0 || file_start > file_length) {
@@ -5556,7 +5549,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 resp.total_length = file_length;
 
                 resp.count = chunk_size;
-                f.Seek(static_cast<LONG>(file_start), CFile::begin);
+                f.Seek(static_cast<LONG>(file_start), BinaryFile::kBegin);
                 if (chunk_size > 0) {
                     f.Read(resp.var_data, static_cast<UINT>(chunk_size));
                 }
@@ -6181,10 +6174,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         sprintf(chr_path, "%u%u.a2c", player->hat_player_id, player->flags);
                     }
 
-                    CFile file;
+                    DiskFile file;
                     TextFile lock_file;
-                    if (lock_path[0] == '\0' || !file.Open(lock_path, CFile::modeRead)) {
-                        if (file.Open(chr_path, CFile::modeRead)) {
+                    if (lock_path[0] == '\0' || !file.Open(lock_path, BinaryFile::kRead)) {
+                        if (file.Open(chr_path, BinaryFile::kRead)) {
                             packet_data->count = file.GetLength();
                             file.Read(packet_data->data, file.GetLength());
                             file.Close();
@@ -6618,10 +6611,10 @@ void Server::HatKeepaliveTick() {
             } while (player == nullptr);
 
             CString login(player->login);
-            CFile file;
+            DiskFile file;
             CString filename = g_ServerConfig.chr_base + login;
 
-            if (file.Open(filename, CFile::modeRead, nullptr)) {
+            if (file.Open(filename, BinaryFile::kRead, nullptr)) {
                 FileSectionBasicInfo* basic_info = nullptr;
                 FileSectionStats* stats = nullptr;
                 uint8_t* kill_stats = nullptr;
@@ -6637,7 +6630,7 @@ void Server::HatKeepaliveTick() {
                     return;
                 }
 
-                file.Seek(0, CFile::begin);
+                file.Seek(0, BinaryFile::kBegin);
 
                 size_t file_size = file.GetLength();
                 void* file_data = malloc(file_size);
@@ -6663,10 +6656,10 @@ void Server::HatKeepaliveTick() {
     }
 
     CString login(this->FileList.GetAt(0));
-    CFile file;
+    DiskFile file;
     CString filename = g_ServerConfig.chr_base + login;
 
-    if (file.Open(filename, CFile::modeRead, nullptr)) {
+    if (file.Open(filename, BinaryFile::kRead, nullptr)) {
         FileSectionBasicInfo* basic_info = nullptr;
         FileSectionStats* stats = nullptr;
         uint8_t* kill_stats = nullptr;
@@ -6682,7 +6675,7 @@ void Server::HatKeepaliveTick() {
             return;
         }
 
-        file.Seek(0, CFile::begin);
+        file.Seek(0, BinaryFile::kBegin);
 
         size_t file_size = file.GetLength();
         void* file_data = malloc(file_size);
@@ -7648,23 +7641,8 @@ void Server::PrepareSackPickup(Sack* sack) {
     CString filename;
     filename.Format("%s%03d %03d .sck", (LPCTSTR)g_ServerConfig.chr_base, sack->position->GetX(), sack->position->GetY());
 
-#ifndef A2CLIENT
-    // A2SERVER_PATCH deviation: skip the call when the file does not exist.
-    CFileStatus status;
-    if (CFile::GetStatus(filename, status)) {
-        try {
-            CFile::Remove(filename);
-        } catch (CFileException* e) {
-            e->Delete();
-        }
-    }
-#else
-    try {
-        CFile::Remove(filename);
-    } catch (CFileException* e) {
-        e->Delete();
-    }
-#endif
+    std::error_code ec;
+    std::filesystem::remove((const char*)filename, ec);
 }
 
 // 4f9b9e (client: none) - Save sack to file
@@ -7676,7 +7654,7 @@ void Server::SaveSack(Sack* sack) {
         return;
     }
 
-    CFile file;
+    DiskFile file;
     PacketUnitStateVec packet;
     for (POSITION pos = sack->inventory->items.GetHeadPosition(); pos != nullptr;) {
         Item* item = sack->inventory->items.GetNext(pos);
@@ -7686,7 +7664,7 @@ void Server::SaveSack(Sack* sack) {
     CString filename;
     filename.Format("%s%03d %03d .sck", (LPCTSTR)g_ServerConfig.chr_base, sack->position->GetX(), sack->position->GetY());
 
-    if (!file.Open(filename, CFile::modeWrite | CFile::modeCreate)) {
+    if (!file.Open(filename, BinaryFile::kWrite | BinaryFile::kCreate)) {
         LogMessage("Error saving sack file " + filename);
     } else {
         file.Write(&sack->money, 4);
@@ -7727,8 +7705,8 @@ void Server::LoadSavedSacks() {
         }
 
         CString file_path = entry.path.c_str();
-        CFile file;
-        if (!file.Open(file_path, CFile::modeRead)) {
+        DiskFile file;
+        if (!file.Open(file_path, BinaryFile::kRead)) {
             LogMessage("Error opening sack file " + file_path);
             continue;
         }
@@ -7827,15 +7805,8 @@ void Server::ProcessHatPacket(Packet* pkt) {
         
             this->FileList.RemoveAt(0, 1);
             this->hat_upload_tick = 0;
-#ifndef A2CLIENT
-            try {
-#endif
-                CFile::Remove(g_ServerConfig.chr_base + login);
-#ifndef A2CLIENT
-            } catch (CFileException* e) {
-                e->Delete();
-            }
-#endif
+            std::error_code ec;
+            std::filesystem::remove((const char*)(g_ServerConfig.chr_base + login), ec);
             LogMessage(login + "'s character returned to hat");
             if (this->FileList.GetSize() == 0 && this->hat_uploads_pending != 0) {
                 CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
@@ -8723,8 +8694,8 @@ void Server::SaveGame(CString* filename) {
         }
     }
 
-    CFile file;
-    if (!file.Open(*filename, CFile::modeCreate | CFile::modeWrite | CFile::shareExclusive, nullptr)) {
+    DiskFile file;
+    if (!file.Open(*filename, BinaryFile::kCreate | BinaryFile::kWrite | BinaryFile::kShareExclusive, nullptr)) {
         return;
     }
 
@@ -8802,7 +8773,7 @@ void Server::SaveGame(CString* filename) {
         memcpy(footer, "Server Multiplayer save file.", 30);
         file.Write(footer, 0x100);
     }
-    file.Seek(4, CFile::begin);
+    file.Seek(4, BinaryFile::kBegin);
     file.Write(&end_pos, 4);
     file.Close();
 }
@@ -8981,8 +8952,8 @@ void Server::SerializeGame(BinaryArchive& ar) {
 // 4edb83 (client: 4f2955) - Load saved game file
 int32_t Server::LoadSavedGame(const CString& filename) {
     LogMessage("Loading from:" + filename);
-    CFile file;
-    if (!file.Open(filename, CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
+    DiskFile file;
+    if (!file.Open(filename, BinaryFile::kRead | BinaryFile::kShareDenyWrite, nullptr)) {
         return 1;
     }
     uint32_t val;

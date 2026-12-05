@@ -1,3 +1,4 @@
+#include <filesystem>
 #include "players_list.h"
 #include "player.h"
 
@@ -479,9 +480,8 @@ void PlayersList::ProcessPlayerTimeouts() {
                 char buf[260];
                 sprintf(buf, "%schr\\%s\\lockflag", (const char*)g_ServerConfig.chr_base, (const char*)player->login);
 
-                CFileStatus st;
-                if (CFile::GetStatus(buf, st))
-                    CFile::Remove(buf);
+                std::error_code ec;
+                std::filesystem::remove(buf, ec);
             }
 
             g_NetStru1_main.SendInfoPacket(PLAYER_LEFT, player->player_id, 0, nullptr);

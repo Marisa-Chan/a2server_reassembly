@@ -80,7 +80,7 @@ void Visibility::BuildRayTables() {
 // 58e1e4 (client: 55d694)
 Visibility::Visibility() {
     ResArchiveFile f;
-    f.Open("World\\Data\\map.reg", CFile::modeRead, nullptr);
+    f.Open("World\\Data\\map.reg", BinaryFile::kRead, nullptr);
 
     RegFile reg;
     reg.ReadFromFile(&f, -1);

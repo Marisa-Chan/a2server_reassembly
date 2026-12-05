@@ -318,7 +318,7 @@ void SfxSample::LoadSample() {
 
     ResArchiveFile f;
 
-    if (f.Open(this->filename, CFile::modeRead) == 0) {
+    if (f.Open(this->filename, BinaryFile::kRead) == 0) {
         return;
     }
 
@@ -329,7 +329,7 @@ void SfxSample::LoadSample() {
     WAVEFORMATEX& pcm = *(WAVEFORMATEX*)hdr.data();
     ADPCMWAVEFORMAT& adpcm = *(ADPCMWAVEFORMAT*)hdr.data();
 
-    f.Seek(0x14, CFile::begin);
+    f.Seek(0x14, BinaryFile::kBegin);
     f.Read(hdr.data(), sizeof(WAVEFORMAT));
 
 
@@ -356,7 +356,7 @@ void SfxSample::LoadSample() {
             break;
         }
 
-        f.Seek(datsz, CFile::current);
+        f.Seek(datsz, BinaryFile::kCurrent);
     }
 
     memset(&g_dsound_buff_desc, 0, sizeof(g_dsound_buff_desc));
@@ -607,7 +607,7 @@ void MusicPlayer::OpenTrack(int32_t track) {
         this->file_opened = 0;
     }
 
-    this->file = new ResArchiveFile(this->playlist[track], CFile::modeRead);
+    this->file = new ResArchiveFile(this->playlist[track], BinaryFile::kRead);
     this->file->Seek(0x14, 0);
 
     WAVEFORMATEX wav;
@@ -948,28 +948,28 @@ void SfxBank::Load(CString name) {
         CString fname;
         fname.Format("sfx\\characters\\%s\\select\\%d.wav", (const char*)name, i + 1);
         this->select[i] = new SfxSample(fname);
-        if (f.Open(fname, CFile::modeRead)) {
+        if (f.Open(fname, BinaryFile::kRead)) {
             f.Close();
             this->select_count++;
         }
 
         fname.Format("sfx\\characters\\%s\\attack\\%d.wav", (const char*)name, i + 1);
         this->attack[i] = new SfxSample(fname);
-        if (f.Open(fname, CFile::modeRead)) {
+        if (f.Open(fname, BinaryFile::kRead)) {
             f.Close();
             this->attack_count++;
         }
 
         fname.Format("sfx\\characters\\%s\\move\\%d.wav", (const char*)name, i + 1);
         this->move[i] = new SfxSample(fname);
-        if (f.Open(fname, CFile::modeRead)) {
+        if (f.Open(fname, BinaryFile::kRead)) {
             f.Close();
             this->move_count++;
         }
 
         fname.Format("sfx\\characters\\%s\\swarm\\%d.wav", (const char*)name, i + 1);
         this->swarm[i] = new SfxSample(fname);
-        if (f.Open(fname, CFile::modeRead)) {
+        if (f.Open(fname, BinaryFile::kRead)) {
             f.Close();
             this->swarm_count++;
         }

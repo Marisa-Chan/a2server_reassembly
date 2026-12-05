@@ -207,13 +207,12 @@ void World::ConstructMembers() {
     std::memcpy(this->attack_decision_table, a54_init, sizeof(a54_init));
 
     ResArchiveFile file2;
-    file2.Open("World\\Data\\ai.reg", CFile::modeRead, nullptr);
+    file2.Open("World\\Data\\ai.reg", BinaryFile::kRead, nullptr);
 
     RegFile* reg = new RegFile();
     try {
         reg->ReadFromFile(&file2, -1);
-    } catch (CException* e) {
-        e->Delete();
+    } catch (const std::exception&) {
     }
 
     this->MinimalGuardRange = reg->GetInt("Scanning", "MinimalGuardRange", 10);

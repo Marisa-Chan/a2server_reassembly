@@ -10,7 +10,7 @@
 
 // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
 int __cdecl CalcFileChecksum(CString filename) {
-    CFile file;
+    DiskFile file;
     int checksum = 0;
 
 #if !defined(A2CLIENT) && !defined(A2EDITOR)
@@ -36,17 +36,17 @@ int __cdecl CalcFileChecksum(CString filename) {
             }
         }
     }
-    if (!file.Open((const char*)open_path, CFile::modeRead, nullptr) &&
-        (open_path == filename || !file.Open((const char*)filename, CFile::modeRead, nullptr))) {
+    if (!file.Open((const char*)open_path, BinaryFile::kRead) &&
+        (open_path == filename || !file.Open((const char*)filename, BinaryFile::kRead))) {
         return checksum;
     }
 #else
-    if (!file.Open((const char*)filename, CFile::modeRead, nullptr)) {
+    if (!file.Open((const char*)filename, BinaryFile::kRead)) {
         return checksum;
     }
 #endif
 
-    const uint32_t file_length = file.GetLength();
+    const uint32_t file_length = static_cast<uint32_t>(file.GetLength());
     const uint32_t padded_length = (file_length & 0xfffffffc) + 4;
     int32_t* buffer = static_cast<int32_t*>(malloc(padded_length));
     if (buffer == nullptr) {
@@ -74,9 +74,9 @@ ResArchiveFile::ResArchiveFile() {
 
 
 // 4e6813 (client: 4ebd43)
-ResArchiveFile::ResArchiveFile(LPCTSTR lpszFileName, UINT nOpenFlags) {
-    if (!this->Open(lpszFileName, nOpenFlags)) {
-        AfxThrowFileException(CFileException::accessDenied, -1, nullptr);
+ResArchiveFile::ResArchiveFile(const char* filename, uint32_t open_flags) {
+    if (!this->Open(filename, open_flags)) {
+        throw FileException(FileException::kAccessDenied, -1, filename);
     }
 }
 
@@ -85,150 +85,126 @@ ResArchiveFile::~ResArchiveFile() {
     this->Close();
 }
 
+bool ResArchiveFile::IsOpen() const {
+    return this->file != nullptr;
+}
 
 // 4e6d04 (client: 4ec234)
-ULONGLONG ResArchiveFile::GetPosition() const {
-    return this->position;
-};
+uint64_t ResArchiveFile::GetPosition() const {
+    return static_cast<uint64_t>(this->position);
+}
 
 // 4e68d3 (client: 4ebe03)
-BOOL ResArchiveFile::Open(LPCTSTR lpszFileName, UINT nOpenFlags, CFileException* pError) {
+bool ResArchiveFile::Open(const char* filename, uint32_t open_flags, FileException::Cause* out_cause) {
     char fname[1024];
-    pathStrCpy(lpszFileName, fname);
+    pathStrCpy(filename, fname);
 
-    if (nOpenFlags & modeWrite) {
-        return FALSE;
+    if (open_flags & BinaryFile::kWrite) {
+        return false;
     }
-
-    m_strFileName = fname;
 
     char fbuf[1024];
     strcpy(fbuf, fname);
 
     FatInfo* inf = Resources::ResFiles.GetFatInfo(fbuf);
     if (inf == nullptr) {
-        if (pError) {
-            pError->m_cause = CFileException::fileNotFound;
+        if (out_cause != nullptr) {
+            *out_cause = FileException::kFileNotFound;
         }
-        return FALSE;
+        return false;
     }
-    
+
     this->file = inf->file;
-    this->offset = inf->offset;
-    this->size = inf->size;
+    this->offset = static_cast<int32_t>(inf->offset);
+    this->size = static_cast<int32_t>(inf->size);
 
     delete inf;
 
     this->position = 0;
-    m_hFile = this->file->m_hFile;
 
-    if (pError) {
-        pError->m_cause = CFileException::none;
+    if (out_cause != nullptr) {
+        *out_cause = FileException::kNone;
     }
 
-    return TRUE;
-};
-
-// 4e6cec (client: 4ec21c)
-CFile* ResArchiveFile::Duplicate() const {
-    AfxThrowFileException(CFileException::accessDenied);
-    return nullptr;
-};
+    return true;
+}
 
 // 4e6acb (client: 4ebffb)
-ULONGLONG ResArchiveFile::Seek(LONGLONG lOff, UINT nFrom) {
-    if (m_hFile == (HANDLE)-1) {
-        AfxThrowFileException(CFileException::invalidFile);
+uint64_t ResArchiveFile::Seek(int64_t lOff, uint32_t nFrom) {
+    if (this->file == nullptr) {
+        throw FileException(FileException::kInvalidFile);
     }
 
-    if (nFrom == 0) {
-        if (this->size < lOff) {
-            AfxThrowFileException(CFileException::badSeek);
+    if (nFrom == BinaryFile::kBegin) {
+        if (this->size < lOff || lOff < 0) {
+            throw FileException(FileException::kBadSeek);
         }
-        this->position = lOff;
-    } else if (nFrom == 1) {
-        if (this->size < lOff + this->position) {
-            AfxThrowFileException(CFileException::badSeek);
+        this->position = static_cast<int32_t>(lOff);
+    } else if (nFrom == BinaryFile::kCurrent) {
+        if (this->size < lOff + this->position || lOff + this->position < 0) {
+            throw FileException(FileException::kBadSeek);
         }
-        this->position = this->position + lOff;
-    } else if (nFrom == 2) {
-        if (-this->size != lOff && size <= -lOff) {
-            AfxThrowFileException(CFileException::badSeek);
+        this->position = static_cast<int32_t>(this->position + lOff);
+    } else if (nFrom == BinaryFile::kEnd) {
+        if (-this->size != lOff && this->size <= -lOff) {
+            throw FileException(FileException::kBadSeek);
         }
-        this->position = size + lOff;
+        this->position = static_cast<int32_t>(this->size + lOff);
     }
-    return this->position;
-};
-
-// 4e6b83 (client: 4ec0b3)
-void ResArchiveFile::SetLength(ULONGLONG dwNewLen) {
-    AfxThrowFileException(CFileException::accessDenied);
-};
+    return static_cast<uint64_t>(this->position);
+}
 
 // 4e6b9b (client: 4ec0cb)
-ULONGLONG ResArchiveFile::GetLength() const {
-    return this->size;
-};
+uint64_t ResArchiveFile::GetLength() const {
+    return static_cast<uint64_t>(this->size);
+}
 
 // 4e6bac (client: 4ec0dc)
-UINT ResArchiveFile::Read(void* lpBuf, UINT nCount) {
-    if (m_hFile == (HANDLE)-1) {
-        AfxThrowFileException(CFileException::invalidFile);
+uint32_t ResArchiveFile::Read(void* lpBuf, uint32_t nCount) {
+    if (this->file == nullptr) {
+        throw FileException(FileException::kInvalidFile);
     }
 
-    UINT toRead = 0;
-    if (nCount < this->size - this->position) {
+    uint32_t toRead = 0;
+    if (nCount < static_cast<uint32_t>(this->size - this->position)) {
         toRead = nCount;
     } else {
-        toRead = this->size - this->position;
+        toRead = static_cast<uint32_t>(this->size - this->position);
     }
 
-    this->file->Seek(this->offset + this->position, 0);
+    this->file->Seek(this->offset + this->position, BinaryFile::kBegin);
 
     if (toRead == 0) {
         return 0;
     }
 
-    this->position += toRead;
-    
+    this->position += static_cast<int32_t>(toRead);
+
     if (this->size < this->position) {
-        AfxThrowFileException(CFileException::endOfFile);
+        throw FileException(FileException::kEndOfFile);
     }
 
     return this->file->Read(lpBuf, toRead);
-};
+}
 
 // 4e6c68 (client: 4ec198)
-void ResArchiveFile::Write(const void* lpBuf, UINT nCount) {
-    AfxThrowFileException(CFileException::accessDenied);
-};
-
-// 4e6c80 (client: 4ec1b0)
-void ResArchiveFile::LockRange(ULONGLONG dwPos, ULONGLONG dwCount) {
-    AfxThrowFileException(CFileException::accessDenied);
-};
-
-// 4e6c98 (client: 4ec1c8)
-void ResArchiveFile::UnlockRange(ULONGLONG dwPos, ULONGLONG dwCount) {
-    AfxThrowFileException(CFileException::accessDenied);
-};
-
-// 4e6cb0 (client: 4ec1e0)
-void ResArchiveFile::Abort() {
-};
+void ResArchiveFile::Write(const void* lpBuf, uint32_t nCount) {
+    (void)lpBuf;
+    (void)nCount;
+    throw FileException(FileException::kAccessDenied);
+}
 
 // 4e6cbb (client: 4ec1eb)
 void ResArchiveFile::Flush() {
-};
+}
 
 // 4e6cc6 (client: 4ec1f6)
 void ResArchiveFile::Close() {
     Resources::ResFiles.CloseFile(this->file);
     this->file = nullptr;
-};
-
+}
 
 // 4e6a97 (client: 4ebfc7)
 void ResArchiveFile::Rewind() {
-    this->Seek(0, 0);
+    this->Seek(0, BinaryFile::kBegin);
 }

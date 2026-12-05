@@ -574,8 +574,8 @@ void MainWindow::OnDestroy() {
         this->server_ctrl_dlg = nullptr;
     }
 
-    CFile file;
-    if (file.Open("famehall.dat", CFile::modeCreate | CFile::modeWrite, nullptr) != 0) {
+    DiskFile file;
+    if (file.Open("famehall.dat", BinaryFile::kCreate | BinaryFile::kWrite, nullptr) != 0) {
         this->m_FameHall.SaveEntries(&file);
         file.Close();
     }
@@ -3315,9 +3315,9 @@ void MainWindow::AutosaveGame() {
         this->game_tic_counter = 0;
         this->gap_0x43c = 0;
 
-        CFile local_13c;
-        local_13c.Open(this->last_save_info.filename, CFile::modeReadWrite);
-        local_13c.Seek(0, CFile::end);
+        DiskFile local_13c;
+        local_13c.Open(this->last_save_info.filename, BinaryFile::kReadWrite);
+        local_13c.Seek(0, BinaryFile::kEnd);
         local_13c.Write(this->last_save_info.title, 0x100);
         
         int inbattle = this->dialogsMask & DIALOG_MASK_INGAME;
@@ -3581,7 +3581,7 @@ void MainWindow::PlayVideo(int32_t vid_id) {
         sprintf(path, "video\\%s\\%02d.smk", txt_cutpaths.GetLine(vid_id), i);
 
         ResArchiveFile file;
-        if (file.Open(path, CFile::modeRead, nullptr) != 0) {
+        if (file.Open(path, BinaryFile::kRead, nullptr) != 0) {
             if (prepare_screen) {
                 g_mousept.Update();
                 g_mousept.HideMouse();
@@ -4814,7 +4814,7 @@ void MainWindow::BeginLocalCharacterSetup() {
 // 48de6f (client: 4922d2)
 int MainWindow::GetSaveFileInBattle() {
     ResArchiveFile f;
-    f.Open(this->last_save_info.filename, CFile::modeRead);
+    f.Open(this->last_save_info.filename, BinaryFile::kRead);
     f.Seek(4, 0);
 
     int32_t offset;
@@ -4918,7 +4918,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
     if (this->sessionMode == SESSION_LOCAL_BATTLE && mode != 0) {
         ResArchiveFile fil;
-        fil.Open(this->last_save_info.filename, CFile::modeRead);
+        fil.Open(this->last_save_info.filename, BinaryFile::kRead);
         fil.Seek(4, 0);
         int32_t offset;
         fil.Read(&offset, 4);
@@ -5349,7 +5349,7 @@ void MainWindow::LoadProjectileGfx() {
 
     ResArchiveFile fl;
     
-    fl.Open("graphics\\projectiles\\projectiles.pal", CFile::modeRead);
+    fl.Open("graphics\\projectiles\\projectiles.pal", BinaryFile::kRead);
     fl.Seek(0x36, 0);
 
     RGBQUAD colors[256];
@@ -5359,7 +5359,7 @@ void MainWindow::LoadProjectileGfx() {
     g_pal_projectiles->SetPalette(colors, 16, 2, 0);
     fl.Close();
 
-    fl.Open("graphics\\projectiles\\projectile_.pal", CFile::modeRead);
+    fl.Open("graphics\\projectiles\\projectile_.pal", BinaryFile::kRead);
     fl.Seek(0x36, 0);
     fl.Read(colors, sizeof(colors));
 
@@ -5381,7 +5381,7 @@ void MainWindow::LoadProjectileGfx() {
 void MainWindow::LoadSavegame() {
     ResArchiveFile fil;
 
-    fil.Open(this->last_save_info.filename, CFile::modeRead);
+    fil.Open(this->last_save_info.filename, BinaryFile::kRead);
     fil.Seek(4, 0);
 
     int32_t offset;
@@ -6939,7 +6939,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
     }
 
     if (idx >= 0 && idx < this->characterRosterFilePaths.GetSize()) {
-        CFile f(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], CFile::modeRead);
+        DiskFile f(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], BinaryFile::kRead);
 
         FileSectionStats* stats = nullptr;
         FileSectionBasicInfo* basic = nullptr;
@@ -7471,7 +7471,7 @@ void UserShortcut::SetSpell(short spell_id) {
 }
 
 // 41e4d3 (client: 41fd53)
-void UserShortcut::WriteToFile(CFile* f) {
+void UserShortcut::WriteToFile(BinaryFile* f) {
     f->Write(&this->kind, 2);
     f->Write(&this->item_id, 2);
     f->Write(&this->mods_size, 4);
@@ -7481,7 +7481,7 @@ void UserShortcut::WriteToFile(CFile* f) {
 }
 
 // 41e53b (client: 41fdbb)
-void UserShortcut::ReadFromFile(CFile* f) {
+void UserShortcut::ReadFromFile(BinaryFile* f) {
     if (this->mods_size != 0) {
         if (this->mods) {
             free(this->mods);
