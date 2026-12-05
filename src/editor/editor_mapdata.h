@@ -70,12 +70,12 @@ public:
     union {
         uint32_t target_id;                            // +0x12 (struct/unit effect)
         struct {
-            uint16_t param_12;                         // +0x12 (item magic)
-            uint16_t param_14;                         // +0x14 (item magic)
+            uint16_t damage_min;                       // +0x12 (item magic)
+            uint16_t damage_spread;                    // +0x14 (item magic)
         };
     };
-    uint16_t field_16;                                 // +0x16
-    uint16_t field_18;                                 // +0x18
+    uint16_t spell_id;                                 // +0x16
+    uint16_t spell_strength;                           // +0x18
     CArray<EffectSubItem, EffectSubItem> sub_items;    // +0x1A (0x14 bytes)
 };
 ASSERT_SIZE(EffectData, 0x2E);
@@ -85,7 +85,7 @@ ASSERT_OFFSET(EffectData, x, 0x08);
 ASSERT_OFFSET(EffectData, y, 0x0C);
 ASSERT_OFFSET(EffectData, type, 0x10);
 ASSERT_OFFSET(EffectData, target_id, 0x12);
-ASSERT_OFFSET(EffectData, field_16, 0x16);
+ASSERT_OFFSET(EffectData, spell_id, 0x16);
 ASSERT_OFFSET(EffectData, sub_items, 0x1A);
 
 #pragma pack(pop)
@@ -113,10 +113,10 @@ ASSERT_OFFSET(TriggerEntry, run_once, 0xB4);
 
 // Unit group entry (sizeof 0x10)
 struct GroupData {
-    int32_t group_id;  // +0x00
-    int32_t field_04;  // +0x04
-    int32_t field_08;  // +0x08
-    int32_t field_0c;  // +0x0C
+    int32_t group_id;    // +0x00
+    int32_t repop_time;  // +0x04
+    int32_t flags;       // +0x08
+    int32_t instance_id; // +0x0C
 };
 ASSERT_SIZE(GroupData, 0x10);
 
@@ -129,17 +129,17 @@ ASSERT_SIZE(ShopData, 0x54);
 
 // Inn structure settings (sizeof 0x0C)
 struct InnData {
-    uint32_t struct_id; // +0x00
-    int32_t field_04;   // +0x04
-    int32_t field_08;   // +0x08
+    uint32_t struct_id;       // +0x00
+    int32_t flags;            // +0x04
+    int32_t delivery_item_id; // +0x08
 };
 ASSERT_SIZE(InnData, 0x0C);
 
 // Pointer / sign structure settings (sizeof 0x0C)
 struct PointerData {
-    uint32_t struct_id; // +0x00
-    int32_t field_04;   // +0x04
-    int32_t field_08;   // +0x08
+    uint32_t struct_id;  // +0x00
+    int32_t flags;       // +0x04
+    int32_t instance_id; // +0x08
 };
 ASSERT_SIZE(PointerData, 0x0C);
 
@@ -217,7 +217,7 @@ public:
     int32_t rec_players;                                          // +0x0D8
     int32_t level;                                                // +0x0DC
     int32_t map_flags;                                            // +0x0E0
-    int32_t field_e4;                                             // +0x0E4
+    int32_t id0_unk2;                                             // +0x0E4
     char author[512];                                             // +0x0E8
     CArray<SackData*, SackData*> sacks;                           // +0x2E8 (0x14)
     CArray<EffectData*, EffectData*> effects;                     // +0x2FC (0x14)

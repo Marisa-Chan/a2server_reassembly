@@ -97,7 +97,7 @@ public:
     CGameObject(const CGameObject& other); // editor: 40a500
     virtual ~CGameObject(); // editor: 40a9a0
 
-    virtual void SetFlag7E(int32_t val); // editor: 40a490 (slot 3)
+    virtual void SetSelected(int32_t val); // editor: 40a490 (slot 3)
     virtual int32_t GetVMethod4(); // editor: 40a4b0 (slot 4)
     virtual int32_t GetVMethod5(); // editor: 40a4b0 (slot 5)
     virtual int32_t GetTileWidth(); // editor: 40a4b0 (slot 6)
@@ -112,7 +112,7 @@ public:
     virtual void Dump(CDumpContext& dc) const; // editor: 40ade0 (slot 15)
     virtual void VMethod16(); // editor: 40ae00 (slot 16)
 
-    void Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp); // editor: 40aa80
+    void Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, int32_t angle, int32_t anim_frame, int16_t speed, int16_t hp); // editor: 40aa80
     void UpdateScreenCoords(); // editor: 40aae0
     void RegisterOnGrid(int32_t layer, CGameObject* value); // editor: 40acd0
     void DrawHealthBar(int32_t x1, int32_t x2, int32_t y, int32_t filled_w, uint16_t c_hi, uint16_t c_mid, uint16_t c_lo); // editor: 40ae20
@@ -124,14 +124,14 @@ public:
     int32_t y;                     // +0x00A
     int32_t z;                     // +0x00E
     CPlayer* player;               // +0x012
-    int32_t field_16;              // +0x016
-    int32_t field_1a;              // +0x01A
-    int32_t field_1e;              // +0x01E
+    int32_t available_spell_mask;  // +0x016
+    int32_t spells;                // +0x01A
+    int32_t active_spell_effect_mask; // +0x01E
     int32_t type_id;               // +0x022
     int32_t face;                  // +0x026
     int32_t draw_x;                // +0x02A
     int32_t draw_y;                // +0x02E
-    int32_t field_32;              // +0x032
+    int32_t walk_cycle_index;      // +0x032
     int32_t tile_x;                // +0x036
     int32_t tile_y;                // +0x03A
     int32_t grid_min_x;            // +0x03E
@@ -149,38 +149,38 @@ public:
     int32_t angle;                 // +0x06E
     int32_t anim_frame;            // +0x072
     int32_t state;                 // +0x076
-    int32_t field_7a;              // +0x07A
-    int32_t field_7e;              // +0x07E
+    int32_t is_blocked;            // +0x07A
+    int32_t is_selected;           // +0x07E
     int32_t group_id;              // +0x082
-    int32_t field_86;              // +0x086
-    uint8_t field_8a;              // +0x08A
-    uint8_t field_8b;              // +0x08B
-    uint16_t field_8c;             // +0x08C
-    int32_t field_8e;              // +0x08E
-    int32_t field_92;              // +0x092
-    int32_t field_96;              // +0x096
-    int32_t field_9a;              // +0x09A
-    int32_t field_9e;              // +0x09E
-    int32_t field_a2;              // +0x0A2
-    int32_t field_a6;              // +0x0A6
-    int32_t field_aa;              // +0x0AA
+    int32_t control_group_mask;    // +0x086
+    uint8_t action;                // +0x08A
+    uint8_t action_dir;            // +0x08B
+    uint16_t action_target;        // +0x08C
+    int32_t action_x;              // +0x08E
+    int32_t action_y;              // +0x092
+    int32_t action_z;              // +0x096
+    int32_t action_phase;          // +0x09A
+    int32_t move_accum_x;          // +0x09E
+    int32_t move_accum_y;          // +0x0A2
+    int32_t action_segments;       // +0x0A6
+    int32_t action_spell;          // +0x0AA
     CArray<uint16_t> word_array;   // +0x0AE (0x14 bytes)
-    int32_t field_c2;              // +0x0C2
+    int32_t turn_angle;            // +0x0C2
     uint8_t pad_c6[8];             // +0x0C6
     CArray<EditorItem*> items;     // +0x0CE (0x14 bytes)
-    int32_t field_e2;              // +0x0E2
+    int32_t sack_idx;              // +0x0E2
     CMapEditorView* view;          // +0x0E6
-    char name_ea[12];              // +0x0EA
-    char name_f6[12];              // +0x0F6
+    char unit_name[12];            // +0x0EA
+    char clan_name[12];            // +0x0F6
     int16_t hp;                    // +0x102
-    int16_t field_104;             // +0x104
+    int16_t hp_regen;              // +0x104
     int16_t max_hp;                // +0x106
-    int16_t field_108;             // +0x108
-    int16_t hp_regen;              // +0x10A
-    int16_t field_10c;             // +0x10C
+    int16_t scan_range;            // +0x108
+    int16_t speed;                 // +0x10A
+    int16_t carrying_weight_100g;  // +0x10C
     uint8_t pad_10e[4];            // +0x10E
     int32_t dirty;                 // +0x112
-    uint8_t field_116;             // +0x116
+    uint8_t active_spell;          // +0x116
 };
 ASSERT_SIZE(CGameObject, 0x117);
 ASSERT_OFFSET(CGameObject, id, 0x04);
@@ -301,7 +301,7 @@ public:
     virtual void DrawMinimap(int32_t ox, int32_t oy, int32_t shift) override; // editor: 40dbf0
     virtual void RegisterOnView() override; // editor: 40c710
     virtual void Dump(CDumpContext& dc) const; // editor: 40dcd0
-    virtual void InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, CPlayer* player, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp); // editor: 40c690 (slot 17)
+    virtual void InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, CPlayer* player, int32_t angle, int32_t anim_frame, int16_t speed, int16_t hp); // editor: 40c690 (slot 17)
 
 public:
     uint8_t body;                  // +0x117
@@ -310,30 +310,29 @@ public:
     uint8_t spirit;                // +0x11A
     int16_t mana;                  // +0x11B
     int16_t max_mana;              // +0x11D
-    int16_t field_11f;             // +0x11F
-    uint8_t speed;                 // +0x121
-    int16_t carrying_weight;       // +0x122
-    int16_t field_124;             // +0x124
-    uint8_t scan_range;            // +0x126
-    uint8_t field_127;             // +0x127
-    int32_t exp;                   // +0x128
-    int16_t field_12c;             // +0x12C
-    int32_t spells_mask;           // +0x12E
-    uint8_t field_132;             // +0x132
-    uint8_t field_133;             // +0x133
-    uint8_t field_134;             // +0x134
-    int16_t field_135;             // +0x135
+    int16_t mana_regen;            // +0x11F
+    uint8_t absorb;                // +0x121
+    int16_t defence;               // +0x122
+    int16_t attack;                // +0x124
+    uint8_t damage_min;            // +0x126
+    uint8_t damage_spread;         // +0x127
+    uint8_t special_stat_kind;     // +0x128
+    uint8_t skill_levels[5];       // +0x129
+    uint8_t magic_protect[5];      // +0x12E
+    uint8_t unused_133;            // +0x133
+    uint8_t unused_134;            // +0x134
+    int16_t unused_135;            // +0x135
     uint8_t corpse_state;          // +0x137
     EditorItem* equipment[12];     // +0x138
     uint32_t unit_flags;           // +0x168
-    int32_t field_16c;             // +0x16C
-    int32_t field_170;             // +0x170
+    int32_t quest_flags;           // +0x16C
+    int32_t server_id;             // +0x170
     CSprite256* custom_sprites;    // +0x174
     CSprite256* custom_spritesb;   // +0x178
     char hero_picture[16];         // +0x17C
-    int32_t field_18c;             // +0x18C
-    uint16_t field_190;            // +0x190
-    int32_t field_192;             // +0x192
+    int32_t hero_armor_material;   // +0x18C
+    uint16_t legacy_server_id;     // +0x190
+    int32_t view_range;            // +0x192
 };
 ASSERT_SIZE(CUnit, 0x196);
 ASSERT_OFFSET(CUnit, body, 0x117);
@@ -345,8 +344,8 @@ ASSERT_OFFSET(CUnit, unit_flags, 0x168);
 ASSERT_OFFSET(CUnit, custom_sprites, 0x174);
 ASSERT_OFFSET(CUnit, custom_spritesb, 0x178);
 ASSERT_OFFSET(CUnit, hero_picture, 0x17C);
-ASSERT_OFFSET(CUnit, field_18c, 0x18C);
-ASSERT_OFFSET(CUnit, field_192, 0x192);
+ASSERT_OFFSET(CUnit, hero_armor_material, 0x18C);
+ASSERT_OFFSET(CUnit, view_range, 0x192);
 
 // Air unit subtype (CRuntimeClass 469070, sizeof 0x196)
 class CAirUnit : public CUnit {

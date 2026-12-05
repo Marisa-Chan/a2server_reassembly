@@ -111,39 +111,39 @@ CGameObject::CGameObject() {
     this->z = 0;
     this->angle = 0;
     this->anim_frame = 0;
-    this->hp_regen = 0;
+    this->speed = 0;
     this->hp = 0;
     this->max_hp = 0;
     this->group_id = -1;
-    this->field_86 = 0;
-    this->field_7e = 0;
-    this->field_7a = 0;
-    this->field_a6 = 0;
+    this->control_group_mask = 0;
+    this->is_selected = 0;
+    this->is_blocked = 0;
+    this->action_segments = 0;
     this->state = 0;
-    this->field_8a = 0;
-    this->field_108 = 0;
-    this->field_8e = 0;
-    this->field_92 = 0;
-    this->field_96 = 0;
-    this->field_8b = 0;
-    this->field_9a = 0;
-    this->field_9e = 0;
-    this->field_a2 = 0;
-    this->field_aa = 0;
-    this->field_16 = 0;
-    this->field_1a = 0;
-    this->field_1e = 0;
-    this->field_32 = 0;
-    this->field_8c = 0;
-    this->field_c2 = 0;
-    this->field_104 = 0;
-    this->field_10c = 0;
+    this->action = 0;
+    this->scan_range = 0;
+    this->action_x = 0;
+    this->action_y = 0;
+    this->action_z = 0;
+    this->action_dir = 0;
+    this->action_phase = 0;
+    this->move_accum_x = 0;
+    this->move_accum_y = 0;
+    this->action_spell = 0;
+    this->available_spell_mask = 0;
+    this->spells = 0;
+    this->active_spell_effect_mask = 0;
+    this->walk_cycle_index = 0;
+    this->action_target = 0;
+    this->turn_angle = 0;
+    this->hp_regen = 0;
+    this->carrying_weight_100g = 0;
     this->dirty = 1;
-    this->field_116 = 0;
+    this->active_spell = 0;
     this->view = nullptr;
-    this->field_e2 = 0;
-    this->name_ea[0] = '\0';
-    this->name_f6[0] = '\0';
+    this->sack_idx = 0;
+    this->unit_name[0] = '\0';
+    this->clan_name[0] = '\0';
 }
 
 // editor: 40a500
@@ -157,7 +157,7 @@ CGameObject::CGameObject(const CGameObject& other) {
     this->face = other.face;
     this->draw_x = other.draw_x;
     this->draw_y = other.draw_y;
-    this->field_32 = other.field_32;
+    this->walk_cycle_index = other.walk_cycle_index;
     this->tile_x = other.tile_x;
     this->tile_y = other.tile_y;
     this->grid_min_x = other.grid_min_x;
@@ -173,43 +173,43 @@ CGameObject::CGameObject(const CGameObject& other) {
     this->angle = other.angle;
     this->anim_frame = other.anim_frame;
     this->state = other.state;
-    this->field_7a = other.field_7a;
-    this->field_7e = other.field_7e;
+    this->is_blocked = other.is_blocked;
+    this->is_selected = other.is_selected;
     this->group_id = other.group_id;
-    this->field_86 = other.field_86;
-    this->field_8a = other.field_8a;
-    this->field_8e = other.field_8e;
-    this->field_92 = other.field_92;
-    this->field_96 = other.field_96;
-    this->field_8b = other.field_8b;
-    this->field_9a = other.field_9a;
-    this->field_8c = other.field_8c;
-    this->field_9e = other.field_9e;
-    this->field_a2 = other.field_a2;
-    this->field_aa = other.field_aa;
-    this->field_16 = other.field_16;
-    this->field_1a = other.field_1a;
-    this->field_1e = other.field_1e;
-    this->field_a6 = other.field_a6;
-    this->field_c2 = other.field_c2;
-    this->field_e2 = other.field_e2;
+    this->control_group_mask = other.control_group_mask;
+    this->action = other.action;
+    this->action_x = other.action_x;
+    this->action_y = other.action_y;
+    this->action_z = other.action_z;
+    this->action_dir = other.action_dir;
+    this->action_phase = other.action_phase;
+    this->action_target = other.action_target;
+    this->move_accum_x = other.move_accum_x;
+    this->move_accum_y = other.move_accum_y;
+    this->action_spell = other.action_spell;
+    this->available_spell_mask = other.available_spell_mask;
+    this->spells = other.spells;
+    this->active_spell_effect_mask = other.active_spell_effect_mask;
+    this->action_segments = other.action_segments;
+    this->turn_angle = other.turn_angle;
+    this->sack_idx = other.sack_idx;
     this->view = other.view;
     this->hp = other.hp;
-    this->field_104 = other.field_104;
-    this->max_hp = other.max_hp;
-    this->field_108 = other.field_108;
     this->hp_regen = other.hp_regen;
-    this->field_10c = other.field_10c;
+    this->max_hp = other.max_hp;
+    this->scan_range = other.scan_range;
+    this->speed = other.speed;
+    this->carrying_weight_100g = other.carrying_weight_100g;
     this->dirty = other.dirty;
-    this->field_116 = other.field_116;
+    this->active_spell = other.active_spell;
 
     for (int32_t i = 0; i < other.items.GetSize(); i++) {
         EditorItem* copy = new EditorItem(*other.items[i]);
         this->items.Add(copy);
     }
 
-    strcpy(this->name_ea, other.name_ea);
-    strcpy(this->name_f6, other.name_f6);
+    strcpy(this->unit_name, other.unit_name);
+    strcpy(this->clan_name, other.clan_name);
 }
 
 // editor: 40a9a0
@@ -223,9 +223,9 @@ CGameObject::~CGameObject() {
 }
 
 // editor: 40a490
-void CGameObject::SetFlag7E(int32_t val) {
+void CGameObject::SetSelected(int32_t val) {
     this->dirty = 1;
-    this->field_7e = val;
+    this->is_selected = val;
 }
 
 // editor: 40a4b0
@@ -287,7 +287,7 @@ void CGameObject::VMethod16() {
 }
 
 // editor: 40aa80
-void CGameObject::Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp) {
+void CGameObject::Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, int32_t angle, int32_t anim_frame, int16_t speed, int16_t hp) {
     this->id = id;
     this->x = x;
     this->draw_x = x;
@@ -296,7 +296,7 @@ void CGameObject::Init(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32
     this->draw_y = y;
     this->angle = angle;
     this->anim_frame = anim_frame;
-    this->hp_regen = hp_regen;
+    this->speed = speed;
     this->max_hp = hp;
     this->hp = hp;
     this->type_id = type_id;
@@ -916,17 +916,16 @@ CUnit::CUnit() : CGameObject() {
     this->spirit = 0;
     this->max_mana = 0;
     this->mana = 0;
-    this->field_11f = 0;
-    this->speed = 0;
-    this->carrying_weight = 0;
-    this->field_124 = 0;
-    this->scan_range = 0;
-    this->field_127 = 0;
-    this->exp = 0;
-    this->field_12c = 0;
-    this->spells_mask = 0;
-    this->field_132 = 0;
-    this->field_170 = 0;
+    this->mana_regen = 0;
+    this->absorb = 0;
+    this->defence = 0;
+    this->attack = 0;
+    this->damage_min = 0;
+    this->damage_spread = 0;
+    this->special_stat_kind = 0;
+    memset(this->skill_levels, 0, sizeof(this->skill_levels));
+    memset(this->magic_protect, 0, sizeof(this->magic_protect));
+    this->server_id = 0;
     memset(this->equipment, 0, sizeof(this->equipment));
     this->custom_sprites = nullptr;
     this->custom_spritesb = nullptr;
@@ -934,14 +933,14 @@ CUnit::CUnit() : CGameObject() {
     this->draw_y = 0;
     this->draw_x = 0;
     this->unit_flags = 0;
-    this->field_16c = 0;
+    this->quest_flags = 0;
     this->corpse_state = 0;
-    this->field_18c = -1;
-    this->field_133 = 0;
-    this->field_134 = 0;
-    this->field_135 = 0;
-    this->field_190 = 0;
-    this->field_192 = 0;
+    this->hero_armor_material = -1;
+    this->unused_133 = 0;
+    this->unused_134 = 0;
+    this->unused_135 = 0;
+    this->legacy_server_id = 0;
+    this->view_range = 0;
 }
 
 // editor: 40c2a0
@@ -952,19 +951,18 @@ CUnit::CUnit(const CUnit& other) : CGameObject(other) {
     this->spirit = other.spirit;
     this->mana = other.mana;
     this->max_mana = other.max_mana;
-    this->field_11f = other.field_11f;
-    this->speed = other.speed;
-    this->carrying_weight = other.carrying_weight;
-    this->field_124 = other.field_124;
-    this->scan_range = other.scan_range;
-    this->field_127 = other.field_127;
-    this->field_135 = other.field_135;
-    this->field_133 = other.field_133;
-    this->field_134 = other.field_134;
-    this->exp = other.exp;
-    this->field_12c = other.field_12c;
-    this->spells_mask = other.spells_mask;
-    this->field_132 = other.field_132;
+    this->mana_regen = other.mana_regen;
+    this->absorb = other.absorb;
+    this->defence = other.defence;
+    this->attack = other.attack;
+    this->damage_min = other.damage_min;
+    this->damage_spread = other.damage_spread;
+    this->unused_135 = other.unused_135;
+    this->unused_133 = other.unused_133;
+    this->unused_134 = other.unused_134;
+    this->special_stat_kind = other.special_stat_kind;
+    memcpy(this->skill_levels, other.skill_levels, sizeof(this->skill_levels));
+    memcpy(this->magic_protect, other.magic_protect, sizeof(this->magic_protect));
 
     for (int32_t i = 0; i < 12; i++) {
         if (other.equipment[i] == nullptr) {
@@ -976,8 +974,8 @@ CUnit::CUnit(const CUnit& other) : CGameObject(other) {
 
     this->corpse_state = other.corpse_state;
     this->unit_flags = other.unit_flags;
-    this->field_16c = other.field_16c;
-    this->field_170 = other.field_170;
+    this->quest_flags = other.quest_flags;
+    this->server_id = other.server_id;
 
     if (other.custom_sprites == nullptr) {
         this->custom_sprites = nullptr;
@@ -992,9 +990,9 @@ CUnit::CUnit(const CUnit& other) : CGameObject(other) {
     }
 
     strcpy(this->hero_picture, other.hero_picture);
-    this->field_18c = other.field_18c;
-    this->field_190 = other.field_190;
-    this->field_192 = other.field_192;
+    this->hero_armor_material = other.hero_armor_material;
+    this->legacy_server_id = other.legacy_server_id;
+    this->view_range = other.view_range;
 }
 
 // editor: 40c560
@@ -1033,14 +1031,14 @@ int32_t CUnit::GetTileHeight() {
 }
 
 // editor: 40c690
-void CUnit::InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, CPlayer* player, int32_t angle, int32_t anim_frame, int16_t hp_regen, int16_t hp) {
+void CUnit::InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t z, CPlayer* player, int32_t angle, int32_t anim_frame, int16_t speed, int16_t hp) {
     this->id = id;
     this->x = x;
     this->draw_x = x;
     this->y = y;
     this->draw_y = y;
     this->angle = angle;
-    this->hp_regen = hp_regen;
+    this->speed = speed;
     this->z = z;
     this->type_id = type_id;
     this->face = type_id;
@@ -1048,8 +1046,8 @@ void CUnit::InitUnit(uint16_t id, int32_t type_id, int32_t x, int32_t y, int32_t
     this->player = player;
     this->hp = hp;
     this->unit_flags = 0;
-    this->field_16c = 0;
-    this->field_192 = 0;
+    this->quest_flags = 0;
+    this->view_range = 0;
 }
 
 // editor: 40c710

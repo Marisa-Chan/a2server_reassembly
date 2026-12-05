@@ -56,7 +56,7 @@ BOOL CStructEffectDlg::OnInitDialog() {
             eff->type == 4 &&
             eff->target_id == this->owner_id) {
             this->effect_idx = i;
-            this->edit_power = eff->field_18;
+            this->edit_power = eff->spell_strength;
             this->edit_radius = eff->item_idx;
         }
     }
@@ -66,7 +66,7 @@ BOOL CStructEffectDlg::OnInitDialog() {
     if (this->effect_idx == -1) {
         this->combo_spell.SetCurSel(0);
     } else {
-        this->combo_spell.SetCurSel((*this->effects_ptr)[this->effect_idx]->field_16);
+        this->combo_spell.SetCurSel((*this->effects_ptr)[this->effect_idx]->spell_id);
     }
 
     return TRUE;
@@ -89,8 +89,8 @@ void CStructEffectDlg::OnOK() {
         } else {
             eff = (*this->effects_ptr)[this->effect_idx];
         }
-        eff->field_16 = static_cast<uint16_t>(sel);
-        eff->field_18 = static_cast<uint16_t>(this->edit_power);
+        eff->spell_id = static_cast<uint16_t>(sel);
+        eff->spell_strength = static_cast<uint16_t>(this->edit_power);
         eff->item_idx = this->edit_radius;
         CDialog::OnOK();
         return;
@@ -179,8 +179,8 @@ BOOL CTileEffectDlg::OnInitDialog() {
         CString label;
         EffectData* eff = (*this->effects_ptr)[i];
         if ((eff->x != 0 || eff->y != 0) && eff->type != 8 && eff->type != 4) {
-            if (eff->field_16 > 0) {
-                this->combo_spell.GetLBText(eff->field_16 - 1, label);
+            if (eff->spell_id > 0) {
+                this->combo_spell.GetLBText(eff->spell_id - 1, label);
             }
             int32_t lb_idx = this->list_effects.AddString(label);
             this->list_effects.SetItemData(lb_idx, static_cast<DWORD_PTR>(i));
@@ -196,7 +196,7 @@ BOOL CTileEffectDlg::OnInitDialog() {
                 this->edit_area_y1 = eff->sub_items[0].w1;
                 this->edit_area_x2 = eff->sub_items[1].w0;
                 this->edit_area_y2 = eff->sub_items[1].w1;
-                this->edit_power = eff->field_18;
+                this->edit_power = eff->spell_strength;
                 this->edit_target_id = eff->target_id;
                 this->list_effects.SetCurSel(lb_idx);
                 g_TileEffectPrevSel = lb_idx;
@@ -215,8 +215,8 @@ void CTileEffectDlg::OnAddEffect() {
 
     if (sel != -1) {
         EffectData* eff = new EffectData();
-        eff->field_16 = static_cast<uint16_t>(sel + 1);
-        eff->field_18 = static_cast<uint16_t>(this->edit_power);
+        eff->spell_id = static_cast<uint16_t>(sel + 1);
+        eff->spell_strength = static_cast<uint16_t>(this->edit_power);
 
         this->edit_cast_x = this->tile_x;
         eff->x = static_cast<int32_t>(this->tile_x);
@@ -261,8 +261,8 @@ void CTileEffectDlg::OnSelChangeEffect() {
         int32_t prev_eff_idx = static_cast<int32_t>(this->list_effects.GetItemData(g_TileEffectPrevSel));
         EffectData* prev_eff = (*this->effects_ptr)[prev_eff_idx];
         int32_t spell_sel = this->combo_spell.GetCurSel();
-        prev_eff->field_16 = static_cast<uint16_t>(spell_sel + 1);
-        prev_eff->field_18 = static_cast<uint16_t>(this->edit_power);
+        prev_eff->spell_id = static_cast<uint16_t>(spell_sel + 1);
+        prev_eff->spell_strength = static_cast<uint16_t>(this->edit_power);
         prev_eff->x = static_cast<int32_t>(this->edit_cast_x);
         prev_eff->y = static_cast<int32_t>(this->edit_cast_y);
         prev_eff->sub_items[0].w0 = static_cast<uint16_t>(this->edit_area_x1);
@@ -287,7 +287,7 @@ void CTileEffectDlg::OnSelChangeEffect() {
     this->edit_area_y1 = eff->sub_items[0].w1;
     this->edit_area_x2 = eff->sub_items[1].w0;
     this->edit_area_y2 = eff->sub_items[1].w1;
-    this->edit_power = eff->field_18;
+    this->edit_power = eff->spell_strength;
     this->edit_target_id = eff->target_id;
 
     g_TileEffectPrevSel = cur_sel;
@@ -316,8 +316,8 @@ void CTileEffectDlg::OnRemoveEffect() {
         CString label;
         EffectData* eff = (*this->effects_ptr)[i];
         if ((eff->x != 0 || eff->y != 0) && eff->type != 8 && eff->type != 4) {
-            if (eff->field_16 > 0) {
-                this->combo_spell.GetLBText(eff->field_16 - 1, label);
+            if (eff->spell_id > 0) {
+                this->combo_spell.GetLBText(eff->spell_id - 1, label);
             }
             int32_t lb_idx = this->list_effects.AddString(label);
             this->list_effects.SetItemData(lb_idx, static_cast<DWORD_PTR>(i));
@@ -333,7 +333,7 @@ void CTileEffectDlg::OnRemoveEffect() {
                 this->edit_area_y1 = eff->sub_items[0].w1;
                 this->edit_area_x2 = eff->sub_items[1].w0;
                 this->edit_area_y2 = eff->sub_items[1].w1;
-                this->edit_power = eff->field_18;
+                this->edit_power = eff->spell_strength;
                 this->edit_target_id = eff->target_id;
                 this->list_effects.SetCurSel(lb_idx);
                 g_TileEffectPrevSel = lb_idx;
@@ -353,8 +353,8 @@ void CTileEffectDlg::OnOK() {
         int32_t eff_idx = static_cast<int32_t>(this->list_effects.GetItemData(sel));
         EffectData* eff = (*this->effects_ptr)[eff_idx];
         int32_t spell_sel = this->combo_spell.GetCurSel();
-        eff->field_16 = static_cast<uint16_t>(spell_sel + 1);
-        eff->field_18 = static_cast<uint16_t>(this->edit_power);
+        eff->spell_id = static_cast<uint16_t>(spell_sel + 1);
+        eff->spell_strength = static_cast<uint16_t>(this->edit_power);
         eff->x = static_cast<int32_t>(this->edit_cast_x);
         eff->y = static_cast<int32_t>(this->edit_cast_y);
         eff->sub_items[0].w0 = static_cast<uint16_t>(this->edit_area_x1);
@@ -428,7 +428,7 @@ BOOL CUnitEffectDlg::OnInitDialog() {
         CString label;
         EffectData* eff = (*this->effects_ptr)[i];
         if ((eff->x != 0 || eff->y != 0) && eff->type == 8 && eff->target_id == this->owner_id) {
-            this->combo_spell.GetLBText(eff->field_16, label);
+            this->combo_spell.GetLBText(eff->spell_id, label);
             int32_t lb_idx = this->list_effects.AddString(label);
             this->list_effects.SetItemData(lb_idx, static_cast<DWORD_PTR>(i));
         }
@@ -447,8 +447,8 @@ void CUnitEffectDlg::OnOK() {
         int32_t eff_idx = static_cast<int32_t>(this->list_effects.GetItemData(sel));
         EffectData* eff = (*this->effects_ptr)[eff_idx];
         int32_t spell_sel = this->combo_spell.GetCurSel();
-        eff->field_16 = static_cast<uint16_t>(spell_sel);
-        eff->field_18 = static_cast<uint16_t>(this->edit_power);
+        eff->spell_id = static_cast<uint16_t>(spell_sel);
+        eff->spell_strength = static_cast<uint16_t>(this->edit_power);
         eff->x = static_cast<int32_t>(this->tile_x);
         eff->y = this->tile_y;
         eff->type = 8;
@@ -465,8 +465,8 @@ void CUnitEffectDlg::OnAddEffect() {
 
     if (sel != -1) {
         EffectData* eff = new EffectData();
-        eff->field_16 = static_cast<uint16_t>(sel);
-        eff->field_18 = static_cast<uint16_t>(this->edit_power);
+        eff->spell_id = static_cast<uint16_t>(sel);
+        eff->spell_strength = static_cast<uint16_t>(this->edit_power);
         eff->x = static_cast<int32_t>(this->tile_x);
         eff->y = this->tile_y;
         eff->type = 8;
@@ -503,7 +503,7 @@ void CUnitEffectDlg::OnRemoveEffect() {
         CString label;
         EffectData* eff = (*this->effects_ptr)[i];
         if ((eff->x != 0 || eff->y != 0) && eff->type == 8 && eff->target_id == this->owner_id) {
-            this->combo_spell.GetLBText(eff->field_16, label);
+            this->combo_spell.GetLBText(eff->spell_id, label);
             int32_t lb_idx = this->list_effects.AddString(label);
             this->list_effects.SetItemData(lb_idx, static_cast<DWORD_PTR>(i));
         }
@@ -521,8 +521,8 @@ void CUnitEffectDlg::OnSelChangeEffect() {
         int32_t prev_eff_idx = static_cast<int32_t>(this->list_effects.GetItemData(this->prev_sel));
         EffectData* prev_eff = (*this->effects_ptr)[prev_eff_idx];
         int32_t spell_sel = this->combo_spell.GetCurSel();
-        prev_eff->field_16 = static_cast<uint16_t>(spell_sel);
-        prev_eff->field_18 = static_cast<uint16_t>(this->edit_power);
+        prev_eff->spell_id = static_cast<uint16_t>(spell_sel);
+        prev_eff->spell_strength = static_cast<uint16_t>(this->edit_power);
         prev_eff->x = static_cast<int32_t>(this->tile_x);
         prev_eff->y = this->tile_y;
         prev_eff->type = 8;
@@ -535,7 +535,7 @@ void CUnitEffectDlg::OnSelChangeEffect() {
     this->combo_text = label;
 
     EffectData* eff = (*this->effects_ptr)[eff_idx];
-    this->edit_power = eff->field_18;
+    this->edit_power = eff->spell_strength;
     this->edit_owner_id = eff->target_id;
     this->prev_sel = cur_sel;
 

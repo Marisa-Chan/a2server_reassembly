@@ -33,7 +33,6 @@ protected:
 
 public:
     CBmp64k* minimap_bmp;                  // +0x3C
-    int32_t field_40;                      // +0x40
     int32_t zoom;                          // +0x44 (-1, 0, 1, 2)
     std::vector<uint16_t> sw_backbuf;
     int32_t sw_buf_w;

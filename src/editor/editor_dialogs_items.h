@@ -122,11 +122,11 @@ protected:
 public:
     CListBox list_active;   // +0x5C (IDC 0x49E)
     CListBox list_all;      // +0x98 (IDC 0x49B)
-    int32_t combo_type1;    // +0xD4 (IDC 0x499)
-    int32_t combo_type2;    // +0xD8 (IDC 0x49A)
-    uint32_t edit_param14;  // +0xDC (IDC 0x4A0)
-    uint32_t edit_param12;  // +0xE0 (IDC 0x49F)
-    uint32_t edit_field18;  // +0xE4 (IDC 0x4A1)
+    int32_t combo_type1;          // +0xD4 (IDC 0x499)
+    int32_t combo_type2;          // +0xD8 (IDC 0x49A)
+    uint32_t edit_damage_spread;  // +0xDC (IDC 0x4A0)
+    uint32_t edit_damage_min;     // +0xE0 (IDC 0x49F)
+    uint32_t edit_spell_strength; // +0xE4 (IDC 0x4A1)
     int32_t edit_sub_val;   // +0xE8 (IDC 0x4A2)
     EffectData* effect_ptr; // +0xEC
 };

@@ -37,7 +37,7 @@ struct HeaderSnapshot {
     int32_t rec_players;
     int32_t level;
     int32_t map_flags;
-    int32_t field_e4;
+    int32_t id0_unk2;
     char author[512];
     int32_t global_music[7];
 };
@@ -94,8 +94,8 @@ struct EffectSnapshot {
     int32_t y;
     uint16_t type;
     uint32_t target_id;
-    uint16_t field_16;
-    uint16_t field_18;
+    uint16_t spell_id;
+    uint16_t spell_strength;
     std::vector<EffectSubItem> sub_items;
 };
 

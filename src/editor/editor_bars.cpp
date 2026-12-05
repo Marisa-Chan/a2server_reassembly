@@ -436,10 +436,10 @@ BOOL CUnitBar::OnInitDialog() {
     this->edit_hp = g_CurrentUnitTemplate->hp;
     this->edit_max_hp = g_CurrentUnitTemplate->max_hp;
     this->radio_unit_kind = static_cast<int32_t>((~g_CurrentUnitTemplate->unit_flags >> 4) & 1u);
-    this->flag_bit2 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) >> 2) & 1u);
-    this->flag_bit1 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) >> 1) & 1u);
-    this->flag_bit0 = static_cast<int32_t>(static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) & 1u);
-    this->flag_bit3 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) >> 3) & 1u);
+    this->flag_bit2 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) >> 2) & 1u);
+    this->flag_bit1 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) >> 1) & 1u);
+    this->flag_bit0 = static_cast<int32_t>(static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) & 1u);
+    this->flag_bit3 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) >> 3) & 1u);
 
     WPARAM matched_idx = 0;
     if (this->radio_unit_kind == 0) {
@@ -450,7 +450,7 @@ BOOL CUnitBar::OnInitDialog() {
                     this->list_units->m_hWnd, LB_ADDSTRING, 0,
                     reinterpret_cast<LPARAM>(static_cast<const char*>(ht->name)));
                 ::SendMessageA(this->list_units->m_hWnd, LB_SETITEMDATA, static_cast<WPARAM>(lb_idx), i);
-                if (g_CurrentUnitTemplate->field_170 == ht->server_id) {
+                if (g_CurrentUnitTemplate->server_id == ht->server_id) {
                     matched_idx = static_cast<WPARAM>(lb_idx);
                     CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[ht->type_id]);
                     HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
@@ -467,7 +467,7 @@ BOOL CUnitBar::OnInitDialog() {
                     this->list_units->m_hWnd, LB_ADDSTRING, 0,
                     reinterpret_cast<LPARAM>(static_cast<const char*>(mt->name)));
                 ::SendMessageA(this->list_units->m_hWnd, LB_SETITEMDATA, static_cast<WPARAM>(lb_idx), i);
-                if (g_CurrentUnitTemplate->field_170 == mt->server_id) {
+                if (g_CurrentUnitTemplate->server_id == mt->server_id) {
                     matched_idx = static_cast<WPARAM>(lb_idx);
                     CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[mt->type_id]);
                     HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
@@ -507,13 +507,13 @@ void CUnitBar::OnSelChangeUnit() {
         HumanTemplate* ht = g_HumanTemplates[static_cast<int32_t>(tmpl_idx)];
         type_id = ht->type_id;
         g_CurrentUnitTemplate->type_id = ht->type_id;
-        g_CurrentUnitTemplate->field_170 = ht->server_id;
-        g_CurrentUnitTemplate->field_192 = static_cast<int32_t>(
-            static_cast<double>(ht->field_10 + ht->field_0c) * 0.04 + 4.0);
+        g_CurrentUnitTemplate->server_id = ht->server_id;
+        g_CurrentUnitTemplate->view_range = static_cast<int32_t>(
+            static_cast<double>(ht->mind + ht->reaction) * 0.04 + 4.0);
         if (this->edit_hp != -1) {
-            this->edit_max_hp = ht->field_18;
-            this->edit_hp = ht->field_18;
-            g_CurrentUnitTemplate->max_hp = static_cast<int16_t>(ht->field_18);
+            this->edit_max_hp = ht->health_max;
+            this->edit_hp = ht->health_max;
+            g_CurrentUnitTemplate->max_hp = static_cast<int16_t>(ht->health_max);
             g_CurrentUnitTemplate->hp = g_CurrentUnitTemplate->max_hp;
         }
     } else {
@@ -521,12 +521,12 @@ void CUnitBar::OnSelChangeUnit() {
         type_id = mt->type_id;
         g_CurrentUnitTemplate->type_id = mt->type_id;
         g_CurrentUnitTemplate->face = mt->face;
-        g_CurrentUnitTemplate->field_170 = mt->server_id;
-        g_CurrentUnitTemplate->field_192 = mt->vision;
+        g_CurrentUnitTemplate->server_id = mt->server_id;
+        g_CurrentUnitTemplate->view_range = mt->vision;
         if (this->edit_hp != -1) {
-            this->edit_max_hp = mt->field_18;
-            this->edit_hp = mt->field_18;
-            g_CurrentUnitTemplate->max_hp = static_cast<int16_t>(mt->field_18);
+            this->edit_max_hp = mt->health_max;
+            this->edit_hp = mt->health_max;
+            g_CurrentUnitTemplate->max_hp = static_cast<int16_t>(mt->health_max);
             g_CurrentUnitTemplate->hp = g_CurrentUnitTemplate->max_hp;
         }
     }
@@ -552,9 +552,9 @@ void CUnitBar::OnRadioHuman() {
         g_CurrentUnitTemplate->unit_flags |= 0x10;
         HumanTemplate* first = g_HumanTemplates[0];
         g_CurrentUnitTemplate->type_id = first->type_id;
-        g_CurrentUnitTemplate->field_170 = first->server_id;
-        g_CurrentUnitTemplate->field_192 = static_cast<int32_t>(
-            static_cast<double>(first->field_10 + first->field_0c) * 0.04 + 4.0);
+        g_CurrentUnitTemplate->server_id = first->server_id;
+        g_CurrentUnitTemplate->view_range = static_cast<int32_t>(
+            static_cast<double>(first->mind + first->reaction) * 0.04 + 4.0);
         g_CurrentUnitTemplate->max_hp = -1;
         g_CurrentUnitTemplate->hp = -1;
     }
@@ -569,7 +569,7 @@ void CUnitBar::OnRadioHuman() {
                 this->list_units->m_hWnd, LB_ADDSTRING, 0,
                 reinterpret_cast<LPARAM>(static_cast<const char*>(ht->name)));
             ::SendMessageA(this->list_units->m_hWnd, LB_SETITEMDATA, static_cast<WPARAM>(lb_idx), i);
-            if (g_CurrentUnitTemplate->field_170 == ht->server_id) {
+            if (g_CurrentUnitTemplate->server_id == ht->server_id) {
                 ::SendMessageA(this->list_units->m_hWnd, LB_SETCURSEL, static_cast<WPARAM>(lb_idx), 0);
                 this->edit_hp = g_CurrentUnitTemplate->hp;
                 this->edit_max_hp = g_CurrentUnitTemplate->max_hp;
@@ -590,8 +590,8 @@ void CUnitBar::OnRadioMonster() {
         MonsterTemplate* first = g_MonsterTemplates[0];
         g_CurrentUnitTemplate->type_id = first->type_id;
         g_CurrentUnitTemplate->face = first->face;
-        g_CurrentUnitTemplate->field_170 = first->server_id;
-        g_CurrentUnitTemplate->field_192 = first->vision;
+        g_CurrentUnitTemplate->server_id = first->server_id;
+        g_CurrentUnitTemplate->view_range = first->vision;
         g_CurrentUnitTemplate->max_hp = -1;
         g_CurrentUnitTemplate->hp = -1;
     }
@@ -606,7 +606,7 @@ void CUnitBar::OnRadioMonster() {
                 this->list_units->m_hWnd, LB_ADDSTRING, 0,
                 reinterpret_cast<LPARAM>(static_cast<const char*>(mt->name)));
             ::SendMessageA(this->list_units->m_hWnd, LB_SETITEMDATA, static_cast<WPARAM>(lb_idx), i);
-            if (g_CurrentUnitTemplate->field_170 == mt->server_id) {
+            if (g_CurrentUnitTemplate->server_id == mt->server_id) {
                 ::SendMessageA(this->list_units->m_hWnd, LB_SETCURSEL, static_cast<WPARAM>(lb_idx), 0);
                 this->edit_hp = g_CurrentUnitTemplate->hp;
                 this->edit_max_hp = g_CurrentUnitTemplate->max_hp;
@@ -645,10 +645,10 @@ void CUnitBar::OnPaint() {
     this->edit_hp = g_CurrentUnitTemplate->hp;
     this->edit_max_hp = g_CurrentUnitTemplate->max_hp;
     this->radio_unit_kind = static_cast<int32_t>((~g_CurrentUnitTemplate->unit_flags >> 4) & 1u);
-    this->flag_bit2 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) >> 2) & 1u);
-    this->flag_bit1 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) >> 1) & 1u);
-    this->flag_bit0 = static_cast<int32_t>(static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) & 1u);
-    this->flag_bit3 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->field_16c) >> 3) & 1u);
+    this->flag_bit2 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) >> 2) & 1u);
+    this->flag_bit1 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) >> 1) & 1u);
+    this->flag_bit0 = static_cast<int32_t>(static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) & 1u);
+    this->flag_bit3 = static_cast<int32_t>((static_cast<uint32_t>(g_CurrentUnitTemplate->quest_flags) >> 3) & 1u);
 
     this->UpdateData(FALSE);
 
@@ -669,7 +669,7 @@ void CUnitBar::OnPaint() {
         }
         for (int32_t i = 0; i < g_HumanTemplates.GetSize(); i++) {
             HumanTemplate* ht = g_HumanTemplates[i];
-            if (g_CurrentUnitTemplate->field_170 == ht->server_id) {
+            if (g_CurrentUnitTemplate->server_id == ht->server_id) {
                 CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[ht->type_id]);
                 HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
                 ::SendMessageA(this->pic_preview->m_hWnd, STM_SETIMAGE, IMAGE_BITMAP,
@@ -688,7 +688,7 @@ void CUnitBar::OnPaint() {
         }
         for (int32_t i = 0; i < g_MonsterTemplates.GetSize(); i++) {
             MonsterTemplate* mt = g_MonsterTemplates[i];
-            if (mt->server_id >= 100 && g_CurrentUnitTemplate->field_170 == mt->server_id) {
+            if (mt->server_id >= 100 && g_CurrentUnitTemplate->server_id == mt->server_id) {
                 CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[mt->type_id]);
                 HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
                 ::SendMessageA(this->pic_preview->m_hWnd, STM_SETIMAGE, IMAGE_BITMAP,
@@ -714,7 +714,7 @@ void CUnitBar::OnChangeGroupId() {
 void CUnitBar::OnCheckFlags() {
     if (g_UnitBarInitialized != 0) {
         this->UpdateData(TRUE);
-        g_CurrentUnitTemplate->field_16c =
+        g_CurrentUnitTemplate->quest_flags =
             (this->flag_bit3 << 3) |
             (this->flag_bit2 << 2) |
             (this->flag_bit1 << 1) |
@@ -739,17 +739,17 @@ void CUnitBar::OnGroupRepop() {
 
     if (idx < count) {
         GroupData* grp = (*this->groups_ptr)[idx];
-        dlg.flag_repop = (grp->field_08 & 1) != 0 ? 1 : 0;
-        dlg.flag_check = (grp->field_08 & 2) != 0 ? 1 : 0;
-        dlg.flag_4e8 = (grp->field_08 & 4) != 0 ? 1 : 0;
-        dlg.flag_4e9 = (grp->field_08 & 8) != 0 ? 1 : 0;
-        dlg.repop_time = static_cast<uint32_t>(grp->field_04);
-        dlg.selected_check_idx = grp->field_0c;
+        dlg.flag_repop = (grp->flags & 1) != 0 ? 1 : 0;
+        dlg.flag_check = (grp->flags & 2) != 0 ? 1 : 0;
+        dlg.flag_quest_kill = (grp->flags & 4) != 0 ? 1 : 0;
+        dlg.flag_quest_intercept = (grp->flags & 8) != 0 ? 1 : 0;
+        dlg.repop_time = static_cast<uint32_t>(grp->repop_time);
+        dlg.selected_check_idx = grp->instance_id;
     } else {
         dlg.flag_repop = 0;
         dlg.flag_check = 1;
-        dlg.flag_4e8 = 0;
-        dlg.flag_4e9 = 0;
+        dlg.flag_quest_kill = 0;
+        dlg.flag_quest_intercept = 0;
         dlg.repop_time = 0x78;
         dlg.selected_check_idx = -1;
     }
@@ -779,11 +779,11 @@ void CUnitBar::OnGroupRepop() {
         } else {
             grp = (*this->groups_ptr)[idx];
         }
-        grp->field_0c = dlg.selected_check_idx;
-        grp->field_04 = static_cast<int32_t>(dlg.repop_time);
-        grp->field_08 =
-            (dlg.flag_4e9 ? 8 : 0) |
-            (dlg.flag_4e8 ? 4 : 0) |
+        grp->instance_id = dlg.selected_check_idx;
+        grp->repop_time = static_cast<int32_t>(dlg.repop_time);
+        grp->flags =
+            (dlg.flag_quest_intercept ? 8 : 0) |
+            (dlg.flag_quest_kill ? 4 : 0) |
             (dlg.flag_check ? 2 : 0) |
             (dlg.flag_repop ? 1 : 0);
 

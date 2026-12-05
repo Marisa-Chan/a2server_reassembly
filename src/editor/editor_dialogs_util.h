@@ -135,8 +135,8 @@ public:
     BOOL flag_repop;                          // +0xD4 (IDC 0x4E3)
     BOOL flag_check;                          // +0xD8 (IDC 0x4E1)
     uint32_t repop_time;                      // +0xDC (IDC 0x4DF)
-    BOOL flag_4e9;                            // +0xE0 (IDC 0x4E9)
-    BOOL flag_4e8;                            // +0xE4 (IDC 0x4E8)
+    BOOL flag_quest_intercept;                // +0xE0 (IDC 0x4E9)
+    BOOL flag_quest_kill;                     // +0xE4 (IDC 0x4E8)
     CList<LogicItem*, LogicItem*>* checks_ptr;// +0xE8
     int32_t selected_check_idx;               // +0xEC
 };

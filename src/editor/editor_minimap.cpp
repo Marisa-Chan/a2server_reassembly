@@ -35,7 +35,6 @@ static CMapEditorView* GetActiveEditorView() {
 // editor: 42b680
 CMiniMapWnd::CMiniMapWnd() {
     this->minimap_bmp = nullptr;
-    this->field_40 = 0;
     this->zoom = 0;
     this->sw_buf_w = 0;
     this->sw_buf_h = 0;

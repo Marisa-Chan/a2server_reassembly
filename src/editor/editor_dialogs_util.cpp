@@ -352,8 +352,8 @@ CGroupRepopDlg::CGroupRepopDlg(CWnd* pParent)
     , flag_repop(FALSE)
     , flag_check(FALSE)
     , repop_time(0)
-    , flag_4e9(FALSE)
-    , flag_4e8(FALSE)
+    , flag_quest_intercept(FALSE)
+    , flag_quest_kill(FALSE)
     , checks_ptr(nullptr)
     , selected_check_idx(-1) {
 }
@@ -370,8 +370,8 @@ void CGroupRepopDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Check(pDX, 0x4E3, this->flag_repop);
     DDX_Check(pDX, 0x4E1, this->flag_check);
     DDX_Text(pDX, 0x4DF, this->repop_time);
-    DDX_Check(pDX, 0x4E9, this->flag_4e9);
-    DDX_Check(pDX, 0x4E8, this->flag_4e8);
+    DDX_Check(pDX, 0x4E9, this->flag_quest_intercept);
+    DDX_Check(pDX, 0x4E8, this->flag_quest_kill);
 }
 
 // editor: 42f1a0
@@ -441,7 +441,7 @@ void CTavernQuestsDlg::DoDataExchange(CDataExchange* pDX) {
 BOOL CTavernQuestsDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
-    uint32_t flags = static_cast<uint32_t>(g_DefaultInn.field_04);
+    uint32_t flags = static_cast<uint32_t>(g_DefaultInn.flags);
     this->flag_bit1 = (flags >> 1) & 1;
     this->flag_bit2 = (flags >> 2) & 1;
     this->flag_bit4 = (flags >> 4) & 1;
@@ -462,7 +462,7 @@ BOOL CTavernQuestsDlg::OnInitDialog() {
             CString display_name = FormatEditorItemName(static_cast<uint16_t>(item_id));
             int lb_idx = this->m_lstItems.AddString(display_name);
             this->m_lstItems.SetItemData(lb_idx, item_id);
-            if (static_cast<uint32_t>(g_DefaultInn.field_08) == item_id) {
+            if (static_cast<uint32_t>(g_DefaultInn.delivery_item_id) == item_id) {
                 this->m_lstItems.SetCurSel(lb_idx);
             }
         }
@@ -474,13 +474,13 @@ BOOL CTavernQuestsDlg::OnInitDialog() {
 // editor: 433fd0
 void CTavernQuestsDlg::OnOK() {
     this->UpdateData(TRUE);
-    g_DefaultInn.field_04 = (this->flag_bit6 << 6) |
-                            (this->flag_bit5 << 5) |
-                            (this->flag_bit4 << 4) |
-                            (this->flag_bit2 << 2) |
-                            (this->flag_bit1 << 1);
+    g_DefaultInn.flags = (this->flag_bit6 << 6) |
+                         (this->flag_bit5 << 5) |
+                         (this->flag_bit4 << 4) |
+                         (this->flag_bit2 << 2) |
+                         (this->flag_bit1 << 1);
     int sel = this->m_lstItems.GetCurSel();
-    g_DefaultInn.field_08 = static_cast<int32_t>(this->m_lstItems.GetItemData(sel));
+    g_DefaultInn.delivery_item_id = static_cast<int32_t>(this->m_lstItems.GetItemData(sel));
     CDialog::OnOK();
 }
 
@@ -512,7 +512,7 @@ void CPointerInfoDlg::DoDataExchange(CDataExchange* pDX) {
 // editor: 4372a0
 BOOL CPointerInfoDlg::OnInitDialog() {
     CDialog::OnInitDialog();
-    this->usable_flag = g_DefaultPointer.field_04;
+    this->usable_flag = g_DefaultPointer.flags;
     this->UpdateData(FALSE);
 
     if (this->checks_ptr != nullptr) {
@@ -522,7 +522,7 @@ BOOL CPointerInfoDlg::OnInitDialog() {
             LogicItem* item = this->checks_ptr->GetNext(pos);
             int lb_idx = this->m_lstChecks.AddString(item->name);
             this->m_lstChecks.SetItemData(lb_idx, static_cast<DWORD>(idx));
-            if (idx == g_DefaultPointer.field_08) {
+            if (idx == g_DefaultPointer.instance_id) {
                 this->m_lstChecks.SetTopIndex(lb_idx);
                 this->m_lstChecks.SetCurSel(lb_idx);
             }
@@ -536,7 +536,7 @@ BOOL CPointerInfoDlg::OnInitDialog() {
 void CPointerInfoDlg::OnOK() {
     this->UpdateData(TRUE);
     int sel = this->m_lstChecks.GetCurSel();
-    g_DefaultPointer.field_08 = static_cast<int32_t>(this->m_lstChecks.GetItemData(sel));
-    g_DefaultPointer.field_04 = this->usable_flag;
+    g_DefaultPointer.instance_id = static_cast<int32_t>(this->m_lstChecks.GetItemData(sel));
+    g_DefaultPointer.flags = this->usable_flag;
     CDialog::OnOK();
 }

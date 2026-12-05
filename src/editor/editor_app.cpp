@@ -385,16 +385,16 @@ BOOL CMapEditorApp::InitInstance() {
                     if (g_MonsterTemplates.GetSize() > 0) {
                         MonsterTemplate* mt = g_MonsterTemplates[0];
                         g_CurrentUnitTemplate->angle = 0;
-                        g_CurrentUnitTemplate->field_170 = mt->server_id;
+                        g_CurrentUnitTemplate->server_id = mt->server_id;
                         g_CurrentUnitTemplate->type_id = mt->type_id;
                         g_CurrentUnitTemplate->face = mt->face;
                         g_CurrentUnitTemplate->hp = -1;
                         g_CurrentUnitTemplate->max_hp = -1;
-                        g_CurrentUnitTemplate->field_192 = mt->vision;
+                        g_CurrentUnitTemplate->view_range = mt->vision;
                         g_CurrentUnitTemplate->player = nullptr;
                         g_CurrentUnitTemplate->id = 0xFFFF;
                         g_CurrentUnitTemplate->group_id = 0;
-                        g_CurrentUnitTemplate->field_e2 = -1;
+                        g_CurrentUnitTemplate->sack_idx = -1;
                         g_CurrentUnitTemplate->unit_flags = 0;
                     }
                     g_CurrentStructTemplate.Init(0xFFFF, 1, 0, 0, 0, 0, 0, 0, 100);

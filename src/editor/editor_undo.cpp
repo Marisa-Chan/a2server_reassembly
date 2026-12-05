@@ -76,36 +76,36 @@ bool EntityEquals(const EntitySnapshot& a, const EntitySnapshot& b) {
         oa->face != ob->face ||
         oa->angle != ob->angle ||
         oa->group_id != ob->group_id ||
-        oa->field_e2 != ob->field_e2 ||
+        oa->sack_idx != ob->sack_idx ||
         oa->hp != ob->hp ||
         oa->max_hp != ob->max_hp ||
-        oa->hp_regen != ob->hp_regen ||
-        oa->field_16 != ob->field_16 ||
-        oa->field_1a != ob->field_1a ||
-        oa->field_1e != ob->field_1e ||
-        oa->field_32 != ob->field_32 ||
+        oa->speed != ob->speed ||
+        oa->available_spell_mask != ob->available_spell_mask ||
+        oa->spells != ob->spells ||
+        oa->active_spell_effect_mask != ob->active_spell_effect_mask ||
+        oa->walk_cycle_index != ob->walk_cycle_index ||
         oa->anim_frame != ob->anim_frame ||
         oa->state != ob->state ||
-        oa->field_7a != ob->field_7a ||
-        oa->field_7e != ob->field_7e ||
-        oa->field_86 != ob->field_86 ||
-        oa->field_8a != ob->field_8a ||
-        oa->field_8b != ob->field_8b ||
-        oa->field_8c != ob->field_8c ||
-        oa->field_8e != ob->field_8e ||
-        oa->field_92 != ob->field_92 ||
-        oa->field_96 != ob->field_96 ||
-        oa->field_9a != ob->field_9a ||
-        oa->field_9e != ob->field_9e ||
-        oa->field_a2 != ob->field_a2 ||
-        oa->field_a6 != ob->field_a6 ||
-        oa->field_aa != ob->field_aa ||
-        oa->field_c2 != ob->field_c2 ||
-        oa->field_104 != ob->field_104 ||
-        oa->field_108 != ob->field_108 ||
-        oa->field_10c != ob->field_10c ||
-        !StrEqualFixed(oa->name_ea, ob->name_ea, sizeof(oa->name_ea)) ||
-        !StrEqualFixed(oa->name_f6, ob->name_f6, sizeof(oa->name_f6))) {
+        oa->is_blocked != ob->is_blocked ||
+        oa->is_selected != ob->is_selected ||
+        oa->control_group_mask != ob->control_group_mask ||
+        oa->action != ob->action ||
+        oa->action_dir != ob->action_dir ||
+        oa->action_target != ob->action_target ||
+        oa->action_x != ob->action_x ||
+        oa->action_y != ob->action_y ||
+        oa->action_z != ob->action_z ||
+        oa->action_phase != ob->action_phase ||
+        oa->move_accum_x != ob->move_accum_x ||
+        oa->move_accum_y != ob->move_accum_y ||
+        oa->action_segments != ob->action_segments ||
+        oa->action_spell != ob->action_spell ||
+        oa->turn_angle != ob->turn_angle ||
+        oa->hp_regen != ob->hp_regen ||
+        oa->scan_range != ob->scan_range ||
+        oa->carrying_weight_100g != ob->carrying_weight_100g ||
+        !StrEqualFixed(oa->unit_name, ob->unit_name, sizeof(oa->unit_name)) ||
+        !StrEqualFixed(oa->clan_name, ob->clan_name, sizeof(oa->clan_name))) {
         return false;
     }
 
@@ -144,26 +144,25 @@ bool EntityEquals(const EntitySnapshot& a, const EntitySnapshot& b) {
             ua->spirit != ub->spirit ||
             ua->mana != ub->mana ||
             ua->max_mana != ub->max_mana ||
-            ua->field_11f != ub->field_11f ||
-            ua->speed != ub->speed ||
-            ua->carrying_weight != ub->carrying_weight ||
-            ua->field_124 != ub->field_124 ||
-            ua->scan_range != ub->scan_range ||
-            ua->field_127 != ub->field_127 ||
-            ua->exp != ub->exp ||
-            ua->field_12c != ub->field_12c ||
-            ua->spells_mask != ub->spells_mask ||
-            ua->field_132 != ub->field_132 ||
-            ua->field_133 != ub->field_133 ||
-            ua->field_134 != ub->field_134 ||
-            ua->field_135 != ub->field_135 ||
+            ua->mana_regen != ub->mana_regen ||
+            ua->absorb != ub->absorb ||
+            ua->defence != ub->defence ||
+            ua->attack != ub->attack ||
+            ua->damage_min != ub->damage_min ||
+            ua->damage_spread != ub->damage_spread ||
+            ua->special_stat_kind != ub->special_stat_kind ||
+            std::memcmp(ua->skill_levels, ub->skill_levels, sizeof(ua->skill_levels)) != 0 ||
+            std::memcmp(ua->magic_protect, ub->magic_protect, sizeof(ua->magic_protect)) != 0 ||
+            ua->unused_133 != ub->unused_133 ||
+            ua->unused_134 != ub->unused_134 ||
+            ua->unused_135 != ub->unused_135 ||
             ua->corpse_state != ub->corpse_state ||
             ua->unit_flags != ub->unit_flags ||
-            ua->field_16c != ub->field_16c ||
-            ua->field_170 != ub->field_170 ||
-            ua->field_18c != ub->field_18c ||
-            ua->field_190 != ub->field_190 ||
-            ua->field_192 != ub->field_192 ||
+            ua->quest_flags != ub->quest_flags ||
+            ua->server_id != ub->server_id ||
+            ua->hero_armor_material != ub->hero_armor_material ||
+            ua->legacy_server_id != ub->legacy_server_id ||
+            ua->view_range != ub->view_range ||
             !StrEqualFixed(ua->hero_picture, ub->hero_picture, sizeof(ua->hero_picture))) {
             return false;
         }
@@ -184,7 +183,7 @@ bool HeaderEquals(const HeaderSnapshot& a, const HeaderSnapshot& b) {
         a.contrast != b.contrast ||
         a.rec_players != b.rec_players ||
         a.map_flags != b.map_flags ||
-        a.field_e4 != b.field_e4 ||
+        a.id0_unk2 != b.id0_unk2 ||
         !StrEqualFixed(a.map_name, b.map_name, sizeof(a.map_name)) ||
         !StrEqualFixed(a.author, b.author, sizeof(a.author))) {
         return false;
@@ -307,8 +306,8 @@ bool SacksAndEffectsEquals(const SacksAndEffectsSnapshot& a, const SacksAndEffec
             ea.y != eb.y ||
             ea.type != eb.type ||
             ea.target_id != eb.target_id ||
-            ea.field_16 != eb.field_16 ||
-            ea.field_18 != eb.field_18 ||
+            ea.spell_id != eb.spell_id ||
+            ea.spell_strength != eb.spell_strength ||
             ea.sub_items.size() != eb.sub_items.size()) {
             return false;
         }
@@ -418,7 +417,7 @@ std::shared_ptr<HeaderSnapshot> CaptureHeader(const MapData* map) {
     h->rec_players = map->rec_players;
     h->level = map->level;
     h->map_flags = map->map_flags;
-    h->field_e4 = map->field_e4;
+    h->id0_unk2 = map->id0_unk2;
     std::strncpy(h->author, map->author, sizeof(h->author) - 1);
     std::memcpy(h->global_music, map->global_music, sizeof(h->global_music));
     return h;
@@ -544,8 +543,8 @@ std::shared_ptr<SacksAndEffectsSnapshot> CaptureSacksAndEffects(const MapData* m
         snap.y = src->y;
         snap.type = src->type;
         snap.target_id = src->target_id;
-        snap.field_16 = src->field_16;
-        snap.field_18 = src->field_18;
+        snap.spell_id = src->spell_id;
+        snap.spell_strength = src->spell_strength;
         int32_t sub_cnt = src->sub_items.GetSize();
         snap.sub_items.resize(static_cast<size_t>(sub_cnt));
         for (int32_t j = 0; j < sub_cnt; ++j) {
@@ -645,7 +644,7 @@ void RestoreHeader(MapData* map, const HeaderSnapshot& h) {
     map->rec_players = h.rec_players;
     map->level = h.level;
     map->map_flags = h.map_flags;
-    map->field_e4 = h.field_e4;
+    map->id0_unk2 = h.id0_unk2;
     std::memcpy(map->author, h.author, sizeof(map->author));
     std::memcpy(map->global_music, h.global_music, sizeof(map->global_music));
 }
@@ -806,16 +805,16 @@ void RestoreSacksAndEffects(MapData* map, const SacksAndEffectsSnapshot& se) {
         dst->y = src.y;
         dst->type = src.type;
         dst->target_id = src.target_id;
-        dst->field_16 = src.field_16;
-        dst->field_18 = src.field_18;
+        dst->spell_id = src.spell_id;
+        dst->spell_strength = src.spell_strength;
         for (size_t j = 0; j < src.sub_items.size(); ++j) {
             dst->sub_items.Add(src.sub_items[j]);
         }
         map->effects.Add(dst);
     }
 
-    if (g_CurrentUnitTemplate != nullptr && g_CurrentUnitTemplate->field_e2 >= map->sacks.GetSize()) {
-        g_CurrentUnitTemplate->field_e2 = -1;
+    if (g_CurrentUnitTemplate != nullptr && g_CurrentUnitTemplate->sack_idx >= map->sacks.GetSize()) {
+        g_CurrentUnitTemplate->sack_idx = -1;
     }
 }
 

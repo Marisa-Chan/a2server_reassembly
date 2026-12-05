@@ -520,7 +520,7 @@ void CMapEditorView::DrawEntities() {
             CGameObject* air = this->grid_layer3[cell];
 
             if (st != nullptr) {
-                if (st->field_7e != 0) {
+                if (st->is_selected != 0) {
                     st->DrawSelection(tx, ty, h);
                 }
                 if (g_ShowIdLabels != 0) {
@@ -528,7 +528,7 @@ void CMapEditorView::DrawEntities() {
                 }
             }
             if (unit != nullptr) {
-                if (unit->field_7e != 0) {
+                if (unit->is_selected != 0) {
                     unit->DrawSelection(tx, ty, h);
                 }
                 if (g_ShowIdLabels != 0) {
@@ -536,7 +536,7 @@ void CMapEditorView::DrawEntities() {
                 }
             }
             if (air != nullptr) {
-                if (air->field_7e != 0) {
+                if (air->is_selected != 0) {
                     air->DrawSelection(tx, ty, h);
                 }
                 if (g_ShowIdLabels != 0) {
@@ -1266,17 +1266,17 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
             if (g_CurrentUnitTemplate != nullptr && g_MonsterTemplates.GetSize() > 0) {
                 MonsterTemplate* mt = g_MonsterTemplates[0];
                 g_CurrentUnitTemplate->angle = 0;
-                g_CurrentUnitTemplate->field_170 = mt->server_id;
+                g_CurrentUnitTemplate->server_id = mt->server_id;
                 g_CurrentUnitTemplate->type_id = mt->type_id;
                 g_CurrentUnitTemplate->face = mt->face;
                 g_CurrentUnitTemplate->hp = -1;
                 g_CurrentUnitTemplate->max_hp = -1;
-                g_CurrentUnitTemplate->field_192 = mt->vision;
+                g_CurrentUnitTemplate->view_range = mt->vision;
                 g_CurrentUnitTemplate->player = nullptr;
                 g_CurrentUnitTemplate->group_id = 0;
-                g_CurrentUnitTemplate->field_e2 = -1;
+                g_CurrentUnitTemplate->sack_idx = -1;
                 g_CurrentUnitTemplate->unit_flags = 0;
-                g_CurrentUnitTemplate->field_16c = 0;
+                g_CurrentUnitTemplate->quest_flags = 0;
                 g_CurrentUnitTemplate->id = static_cast<uint16_t>(map->FindFreeId());
                 ShowUnitBarForMap(map);
             }
@@ -1285,7 +1285,7 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
             if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
                 delete g_CurrentUnitTemplate;
                 g_CurrentUnitTemplate = new CUnit(*static_cast<CUnit*>(obj));
-                if (g_CurrentUnitTemplate->field_170 == 0) {
+                if (g_CurrentUnitTemplate->server_id == 0) {
                     if (g_CurrentUnitTemplate->type_id < 0x40) {
                         g_CurrentUnitTemplate->unit_flags |= 0x10;
                         int32_t idx = 0;
@@ -1297,9 +1297,9 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
                         }
                         if (idx < g_HumanTemplates.GetSize() &&
                             g_HumanTemplates[idx]->type_id == g_CurrentUnitTemplate->type_id) {
-                            g_CurrentUnitTemplate->field_170 = g_HumanTemplates[idx]->server_id;
+                            g_CurrentUnitTemplate->server_id = g_HumanTemplates[idx]->server_id;
                         } else if (g_HumanTemplates.GetSize() > 0) {
-                            g_CurrentUnitTemplate->field_170 = g_HumanTemplates[0]->server_id;
+                            g_CurrentUnitTemplate->server_id = g_HumanTemplates[0]->server_id;
                         }
                     } else {
                         g_CurrentUnitTemplate->unit_flags = 0;
@@ -1312,9 +1312,9 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
                         }
                         if (idx < g_MonsterTemplates.GetSize() &&
                             g_MonsterTemplates[idx]->type_id == g_CurrentUnitTemplate->type_id) {
-                            g_CurrentUnitTemplate->field_170 = g_MonsterTemplates[idx]->server_id;
+                            g_CurrentUnitTemplate->server_id = g_MonsterTemplates[idx]->server_id;
                         } else if (g_MonsterTemplates.GetSize() > 0) {
-                            g_CurrentUnitTemplate->field_170 = g_MonsterTemplates[0]->server_id;
+                            g_CurrentUnitTemplate->server_id = g_MonsterTemplates[0]->server_id;
                         }
                     }
                 }
@@ -1331,21 +1331,21 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
             CGameObject* obj = LookupObjectByKey(map, key);
             if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
                 CSackPropsDlg dlg;
-                if (obj->field_e2 == -1) {
+                if (obj->sack_idx == -1) {
                     SackData* sack = new SackData();
                     sack->owner_id = obj->id;
                     dlg.sack_ptr = sack;
                     dlg.effects_ptr = &map->effects;
                     if (dlg.DoModal() == IDOK && (sack->item_ids.GetSize() > 0 || sack->money != 0)) {
                         int32_t idx = map->sacks.Add(sack);
-                        obj->field_e2 = idx;
+                        obj->sack_idx = idx;
                     } else {
                         delete sack;
                         doc->CancelUndoTransaction();
                     }
                 } else {
                     dlg.effects_ptr = &map->effects;
-                    dlg.sack_ptr = map->sacks[obj->field_e2];
+                    dlg.sack_ptr = map->sacks[obj->sack_idx];
                     if (dlg.DoModal() != IDOK) {
                         doc->CancelUndoTransaction();
                     }
@@ -1607,7 +1607,7 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                             g_CurrentUnitTemplate->x = existing->x;
                             g_CurrentUnitTemplate->y = existing->y;
                             g_CurrentUnitTemplate->id = existing->id;
-                            g_CurrentUnitTemplate->field_e2 = existing->field_e2;
+                            g_CurrentUnitTemplate->sack_idx = existing->sack_idx;
                             map->RemoveUnitAt(last_tx, last_ty);
                             map->AddUnitFromLoad(g_CurrentUnitTemplate);
                             g_CurrentUnitTemplate = new CUnit(*g_CurrentUnitTemplate);
@@ -1622,10 +1622,10 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                                 g_CurrentUnitTemplate->angle = (std::rand() * 15) / 0x7FFF;
                             }
                             g_CurrentUnitTemplate->id = static_cast<uint16_t>(map->FindFreeId());
-                            if (g_CurrentUnitTemplate->field_e2 != -1) {
-                                SackData* cloned_sack = new SackData(*map->sacks[g_CurrentUnitTemplate->field_e2]);
+                            if (g_CurrentUnitTemplate->sack_idx != -1) {
+                                SackData* cloned_sack = new SackData(*map->sacks[g_CurrentUnitTemplate->sack_idx]);
                                 int32_t new_sack_idx = map->sacks.Add(cloned_sack);
-                                g_CurrentUnitTemplate->field_e2 = new_sack_idx;
+                                g_CurrentUnitTemplate->sack_idx = new_sack_idx;
                                 for (int32_t ei = 0; ei < cloned_sack->effect_indices.GetSize(); ++ei) {
                                     uint32_t eff_1based = cloned_sack->effect_indices[ei];
                                     if (eff_1based != 0) {
@@ -1667,7 +1667,7 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                         if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CBackPack))) {
                             CSackPropsDlg dlg;
                             dlg.effects_ptr = &map->effects;
-                            dlg.sack_ptr = map->sacks[obj->field_e2];
+                            dlg.sack_ptr = map->sacks[obj->sack_idx];
                             if (dlg.DoModal() != IDOK) {
                                 doc->CancelUndoTransaction();
                             }
@@ -2377,7 +2377,7 @@ void CMapEditorView::OnMapInfo() {
                 CUnit* unit = static_cast<CUnit*>(obj);
                 if ((unit->unit_flags & 0x10) == 0) {
                     for (int32_t i = 0; i < g_MonsterTemplates.GetSize(); ++i) {
-                        if (g_MonsterTemplates[i]->server_id == unit->field_170) {
+                        if (g_MonsterTemplates[i]->server_id == unit->server_id) {
                             CString last = g_MonsterTemplates[i]->name.Right(1);
                             char ch = last.IsEmpty() ? '\0' : last[0];
                             if (ch < '1' || ch > '5') {
@@ -2390,7 +2390,7 @@ void CMapEditorView::OnMapInfo() {
                 } else {
                     for (int32_t i = 0; i < g_HumanTemplates.GetSize(); ++i) {
                         HumanTemplate* ht = g_HumanTemplates[i];
-                        if (ht->server_id == unit->field_170) {
+                        if (ht->server_id == unit->server_id) {
                             int32_t max_skill = ht->skills[0];
                             for (int32_t s = 1; s < 5; ++s) {
                                 if (ht->skills[s] > max_skill) {

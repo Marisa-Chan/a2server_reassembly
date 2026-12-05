@@ -49,8 +49,8 @@ SackData::~SackData() {
 
 // editor: 412a00
 EffectData::EffectData() {
-    this->field_18 = 0;
-    this->field_16 = 0;
+    this->spell_strength = 0;
+    this->spell_id = 0;
     this->target_id = 0;
     this->type = 0;
     this->y = 0;
@@ -66,8 +66,8 @@ EffectData::EffectData(const EffectData& other) {
     this->y = other.y;
     this->type = other.type;
     this->target_id = other.target_id;
-    this->field_16 = other.field_16;
-    this->field_18 = other.field_18;
+    this->spell_id = other.spell_id;
+    this->spell_strength = other.spell_strength;
     this->sack_ptr = other.sack_ptr;
     for (int32_t i = 0; i < other.sub_items.GetSize(); ++i) {
         this->sub_items.Add(other.sub_items[i]);
@@ -103,7 +103,7 @@ MapDataBase::MapDataBase(int32_t width, int32_t height, uint16_t default_tile, i
     this->map_name[0] = '\0';
     this->author[0] = '\0';
     this->map_flags = 0;
-    this->field_e4 = 60000000;
+    this->id0_unk2 = 60000000;
 
     for (int32_t i = 0; i < count; ++i) {
         this->heights[i] = default_height;
@@ -140,7 +140,7 @@ MapDataBase::MapDataBase(const MapDataBase& other) {
     this->level = other.level;
     this->rec_players = other.rec_players;
     this->map_flags = other.map_flags;
-    this->field_e4 = other.field_e4;
+    this->id0_unk2 = other.id0_unk2;
     this->next_id = other.next_id;
     this->use_tiles = other.use_tiles;
 
@@ -280,7 +280,7 @@ MapDataBase::MapDataBase(const char* filename) {
     this->rec_players = 1;
     this->level = 1;
     this->map_flags = 0;
-    this->field_e4 = 0;
+    this->id0_unk2 = 0;
     this->map_name[0] = '\0';
     this->author[0] = '\0';
     this->tiles = nullptr;
@@ -392,7 +392,7 @@ MapDataBase::MapDataBase(const char* filename) {
                     file->Read(&this->level, 4);
                     if (hdr.file_version >= 0x488) {
                         file->Read(&this->map_flags, 4);
-                        file->Read(&this->field_e4, 4);
+                        file->Read(&this->id0_unk2, 4);
                     }
                     file->Read(this->author, 0x200);
                     break;
@@ -471,14 +471,14 @@ MapDataBase::MapDataBase(const char* filename) {
                         u->face = uface;
                         file->Read(&u->unit_flags, 4);
                         if (hdr.file_version >= 0x47E) {
-                            file->Read(&u->field_16c, 4);
+                            file->Read(&u->quest_flags, 4);
                         } else {
-                            u->field_16c = 0;
+                            u->quest_flags = 0;
                         }
                         if (hdr.file_version >= 0x3DB) {
-                            file->Read(&u->field_170, 4);
+                            file->Read(&u->server_id, 4);
                         } else {
-                            u->field_170 = 0;
+                            u->server_id = 0;
                         }
                         int32_t pid = 0;
                         file->Read(&pid, 4);
@@ -494,8 +494,8 @@ MapDataBase::MapDataBase(const char* filename) {
                         } else {
                             u->player = this->self_player;
                         }
-                        file->Read(&u->field_e2, 4);
-                        u->field_e2 = -1;
+                        file->Read(&u->sack_idx, 4);
+                        u->sack_idx = -1;
                         file->Read(&u->angle, 4);
                         file->Read(&u->hp, 2);
                         file->Read(&u->max_hp, 2);
@@ -503,22 +503,23 @@ MapDataBase::MapDataBase(const char* filename) {
                             file->Read(&u->mana, 2);
                             file->Read(&u->max_mana, 2);
                             if (hdr.file_version >= 0x3B7) {
-                                file->Read(&u->field_104, 2);
-                                file->Read(&u->field_11f, 2);
+                                file->Read(&u->hp_regen, 2);
+                                file->Read(&u->mana_regen, 2);
                             }
                             file->Read(&u->body, 1);
                             file->Read(&u->reaction, 1);
                             file->Read(&u->mind, 1);
                             file->Read(&u->spirit, 1);
-                            file->Read(&u->field_124, 1);
-                            file->Read(&u->carrying_weight, 1);
+                            file->Read(&u->attack, 1);
+                            file->Read(&u->defence, 1);
                             if (hdr.file_version >= 0x3D9) {
-                                file->Read(&u->speed, 1);
+                                file->Read(&u->absorb, 1);
                             }
-                            file->Read(&u->scan_range, 1);
-                            file->Read(&u->field_127, 1);
-                            file->Read(&u->exp, 6);
-                            file->Read(&u->spells_mask, 5);
+                            file->Read(&u->damage_min, 1);
+                            file->Read(&u->damage_spread, 1);
+                            file->Read(&u->special_stat_kind, 1);
+                            file->Read(u->skill_levels, 5);
+                            file->Read(u->magic_protect, 5);
                         }
                         if (hdr.file_version >= 0x456) {
                             // Matches binary: reads 4 bytes starting at +0x04 (id + low 2 bytes of x)
@@ -530,10 +531,10 @@ MapDataBase::MapDataBase(const char* filename) {
                         if (static_cast<uint32_t>(u->group_id) > this->max_group_id) {
                             this->max_group_id = static_cast<uint32_t>(u->group_id);
                         }
-                        if (u->field_e2 != -1 && u->field_e2 < num_sacks) {
-                            this->sacks[u->field_e2]->owner_id = u->id;
+                        if (u->sack_idx != -1 && u->sack_idx < num_sacks) {
+                            this->sacks[u->sack_idx]->owner_id = u->id;
                         } else {
-                            u->field_e2 = -1;
+                            u->sack_idx = -1;
                         }
                         this->AddUnitFromLoad(u);
                     }
@@ -623,7 +624,7 @@ MapDataBase::MapDataBase(const char* filename) {
                         file->Read(&eff->x, 4);
                         file->Read(&eff->y, 4);
                         file->Read(&eff->type, 6);
-                        file->Read(&eff->field_16, 4);
+                        file->Read(&eff->spell_id, 4);
                         int32_t sub_count = 0;
                         file->Read(&sub_count, 4);
                         for (int32_t j = 0; j < sub_count; ++j) {
@@ -732,7 +733,7 @@ MapDataBase::MapDataBase(const char* filename) {
                     this->players.Add(p);
                 }
                 bp->player = this->self_player;
-                bp->field_e2 = i;
+                bp->sack_idx = i;
                 this->sacks[i]->owner_id = bp_id;
 
                 uint32_t map_key = 1;
@@ -747,7 +748,7 @@ MapDataBase::MapDataBase(const char* filename) {
             } else {
                 CGameObject* owner = this->FindObjectById(owner_id);
                 if (owner != nullptr) {
-                    owner->field_e2 = i;
+                    owner->sack_idx = i;
                 }
             }
         }
@@ -935,7 +936,7 @@ void MapDataBase::AddBackpack(uint32_t id, int32_t tx, int32_t ty, SackData* sac
     bp->player = this->self_player;
 
     int32_t idx = this->sacks.Add(sack);
-    bp->field_e2 = idx;
+    bp->sack_idx = idx;
     sack->owner_id = id;
     sack->x = wx;
     sack->y = wy;
@@ -978,7 +979,7 @@ void MapDataBase::AddUnit(CUnit* unit) {
     unit->draw_y = unit->y;
     unit->anim_frame = 0;
     unit->z = 0;
-    unit->field_8a = 0;
+    unit->action = 0;
     unit->state = 0;
 
     CUnit* copy = new CUnit(*unit);
@@ -1001,7 +1002,7 @@ void MapDataBase::AddUnitFromLoad(CUnit* unit) {
     unit->draw_y = unit->y;
     unit->anim_frame = 0;
     unit->z = 0;
-    unit->field_8a = 0;
+    unit->action = 0;
     unit->state = 0;
 
     CUnit* copy = new CUnit(*unit);
@@ -1015,43 +1016,43 @@ void MapDataBase::AddUnitFromLoad(CUnit* unit) {
         return;
     }
 
-    if (copy->field_170 == 0) {
+    if (copy->server_id == 0) {
         for (int32_t i = 0; i < g_MonsterTemplates.GetSize(); ++i) {
             MonsterTemplate* mt = g_MonsterTemplates[i];
             if (mt->face == copy->face && mt->type_id == copy->type_id) {
-                copy->field_170 = mt->server_id;
-                copy->field_192 = mt->vision;
+                copy->server_id = mt->server_id;
+                copy->view_range = mt->vision;
                 break;
             }
         }
     } else if ((copy->unit_flags & 0x10) == 0 && copy->type_id < 64) {
-        copy->field_192 = 5;
+        copy->view_range = 5;
         for (int32_t i = 0; i < g_HumanTemplates.GetSize(); ++i) {
             HumanTemplate* ht = g_HumanTemplates[i];
             if (ht->type_id == copy->type_id && ht->server_id >= 100 && ht->server_id < 2000) {
-                copy->field_170 = ht->server_id;
-                if (ht->field_10 == static_cast<int32_t>(0xAAAAAAAA)) {
-                    copy->field_192 = ht->field_28;
+                copy->server_id = ht->server_id;
+                if (ht->mind == static_cast<int32_t>(0xAAAAAAAA)) {
+                    copy->view_range = ht->scan_range;
                 } else {
-                    copy->field_192 = static_cast<int32_t>((ht->field_0c + ht->field_10) * 0.04 + 4.0);
+                    copy->view_range = static_cast<int32_t>((ht->reaction + ht->mind) * 0.04 + 4.0);
                 }
                 copy->unit_flags |= 0x10;
                 break;
             }
         }
     } else {
-        copy->field_192 = 5;
+        copy->view_range = 5;
         for (int32_t i = 0; i < g_MonsterTemplates.GetSize(); ++i) {
             MonsterTemplate* mt = g_MonsterTemplates[i];
-            if (mt->server_id == copy->field_170) {
-                copy->field_192 = mt->vision;
+            if (mt->server_id == copy->server_id) {
+                copy->view_range = mt->vision;
                 break;
             }
         }
         for (int32_t i = 0; i < g_HumanTemplates.GetSize(); ++i) {
             HumanTemplate* ht = g_HumanTemplates[i];
-            if (ht->server_id == copy->field_170) {
-                copy->field_192 = static_cast<int32_t>((ht->field_10 + ht->field_0c) * 0.04 + 4.0);
+            if (ht->server_id == copy->server_id) {
+                copy->view_range = static_cast<int32_t>((ht->mind + ht->reaction) * 0.04 + 4.0);
                 break;
             }
         }
@@ -1177,8 +1178,8 @@ void MapDataBase::RemoveUnitAt(int32_t tx, int32_t ty) {
     }
 
     CUnit* u = static_cast<CUnit*>(obj);
-    if (u->field_e2 != -1 && this->sacks[u->field_e2]->owner_id == u->id) {
-        SackData* sack = this->sacks[u->field_e2];
+    if (u->sack_idx != -1 && this->sacks[u->sack_idx]->owner_id == u->id) {
+        SackData* sack = this->sacks[u->sack_idx];
         sack->item_ids.RemoveAll();
         sack->item_flags.RemoveAll();
         for (int32_t j = 0; j < sack->effect_indices.GetSize(); ++j) {
@@ -1195,13 +1196,13 @@ void MapDataBase::RemoveUnitAt(int32_t tx, int32_t ty) {
             }
         }
         sack->effect_indices.RemoveAll();
-        this->sacks.RemoveAt(u->field_e2);
+        this->sacks.RemoveAt(u->sack_idx);
     }
 
     for (int32_t i = 0; i < this->sacks.GetSize(); ++i) {
         CGameObject* owner = this->FindObjectById(this->sacks[i]->owner_id);
         if (owner != nullptr) {
-            owner->field_e2 = i;
+            owner->sack_idx = i;
         }
     }
 
@@ -1255,7 +1256,7 @@ void MapDataBase::UpdateOccupancyFlags(uint32_t mark_occupied) {
             CUnit* u = static_cast<CUnit*>(obj);
             int32_t ux = u->x / 256;
             int32_t uy = u->y / 256;
-            int32_t rad = u->field_192;
+            int32_t rad = u->view_range;
             for (int32_t dx = -rad; dx <= rad; ++dx) {
                 for (int32_t dy = -rad; dy <= rad; ++dy) {
                     int32_t nx = ux + dx;
@@ -1297,7 +1298,7 @@ void MapDataBase::RemoveBackpackAt(int32_t tx, int32_t ty) {
         return;
     }
 
-    int32_t sack_idx = obj->field_e2;
+    int32_t sack_idx = obj->sack_idx;
     SackData* sack = this->sacks[sack_idx];
     sack->item_ids.RemoveAll();
     sack->item_flags.RemoveAll();
@@ -1320,7 +1321,7 @@ void MapDataBase::RemoveBackpackAt(int32_t tx, int32_t ty) {
     for (int32_t i = sack_idx; i < this->sacks.GetSize(); ++i) {
         CGameObject* owner = this->FindObjectById(this->sacks[i]->owner_id);
         if (owner != nullptr) {
-            owner->field_e2 = i;
+            owner->sack_idx = i;
         }
     }
 
@@ -1879,7 +1880,7 @@ void MapDataBase::SaveMapSimple(const char* filename) {
     fwrite(&this->rec_players, 4, 1, f);
     fwrite(&this->level, 4, 1, f);
     fwrite(&this->map_flags, 4, 1, f);
-    fwrite(&this->field_e4, 4, 1, f);
+    fwrite(&this->id0_unk2, 4, 1, f);
     fwrite(this->author, 1, 0x200, f);
 
     bh.data_size = count * 2;
@@ -2012,7 +2013,7 @@ void MapDataBase::SaveMap(const char* filename) {
                     if ((u->unit_flags & 0x10) == 0) {
                         for (int32_t m = 0; m < g_MonsterTemplates.GetSize(); ++m) {
                             MonsterTemplate* mt = g_MonsterTemplates[m];
-                            if (mt->server_id == u->field_170) {
+                            if (mt->server_id == u->server_id) {
                                 CString last_ch = mt->name.Right(1);
                                 char ch = last_ch.IsEmpty() ? '\0' : last_ch[0];
                                 if (ch < '1' || ch > '5') {
@@ -2025,7 +2026,7 @@ void MapDataBase::SaveMap(const char* filename) {
                     } else {
                         for (int32_t h = 0; h < g_HumanTemplates.GetSize(); ++h) {
                             HumanTemplate* ht = g_HumanTemplates[h];
-                            if (ht->server_id == u->field_170) {
+                            if (ht->server_id == u->server_id) {
                                 int32_t max_skill = ht->skills[0];
                                 for (int32_t s = 1; s < 5; ++s) {
                                     if (ht->skills[s] > max_skill) {
@@ -2113,7 +2114,7 @@ void MapDataBase::SaveMap(const char* filename) {
     }
     fwrite(&this->level, 4, 1, f);
     fwrite(&this->map_flags, 4, 1, f);
-    fwrite(&this->field_e4, 4, 1, f);
+    fwrite(&this->id0_unk2, 4, 1, f);
     fwrite(this->author, 1, 0x200, f);
 
     // Block 1: Tiles
@@ -2212,7 +2213,7 @@ void MapDataBase::SaveMap(const char* filename) {
     bh.data_size = 4;
     for (int32_t i = 0; i < this->effects.GetSize(); ++i) {
         EffectData* eff = this->effects[i];
-        if (eff->x == 0 || eff->sack_ptr != nullptr || eff->field_16 != 0) {
+        if (eff->x == 0 || eff->sack_ptr != nullptr || eff->spell_id != 0) {
             bh.data_size += 0x1A + static_cast<uint32_t>(eff->sub_items.GetSize()) * 6;
         } else {
             this->effects.RemoveAt(i);
@@ -2233,7 +2234,7 @@ void MapDataBase::SaveMap(const char* filename) {
         fwrite(&eff->x, 4, 1, f);
         fwrite(&eff->y, 4, 1, f);
         fwrite(&eff->type, 2, 3, f);
-        fwrite(&eff->field_16, 2, 2, f);
+        fwrite(&eff->spell_id, 2, 2, f);
         int32_t sub_cnt = eff->sub_items.GetSize();
         fwrite(&sub_cnt, 4, 1, f);
         for (int32_t j = 0; j < sub_cnt; ++j) {
@@ -2257,7 +2258,7 @@ void MapDataBase::SaveMap(const char* filename) {
             AfxMessageBox(buf, 0, 0);
             owner = this->FindObjectById(1);
             if (owner != nullptr) {
-                owner->field_e2 = i;
+                owner->sack_idx = i;
             }
             sack->owner_id = 1;
         }
@@ -2298,12 +2299,12 @@ void MapDataBase::SaveMap(const char* filename) {
                 fwrite(&utype, 2, 1, f);
                 fwrite(&uface, 2, 1, f);
                 fwrite(&u->unit_flags, 4, 1, f);
-                fwrite(&u->field_16c, 4, 1, f);
-                fwrite(&u->field_170, 4, 1, f);
+                fwrite(&u->quest_flags, 4, 1, f);
+                fwrite(&u->server_id, 4, 1, f);
                 fwrite(&u->player->id, 4, 1, f);
-                ++u->field_e2;
-                fwrite(&u->field_e2, 4, 1, f);
-                --u->field_e2;
+                ++u->sack_idx;
+                fwrite(&u->sack_idx, 4, 1, f);
+                --u->sack_idx;
                 fwrite(&u->angle, 4, 1, f);
                 fwrite(&u->hp, 2, 1, f);
                 fwrite(&u->max_hp, 2, 1, f);

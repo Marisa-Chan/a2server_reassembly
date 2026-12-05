@@ -520,9 +520,9 @@ CSelectMagicDlg::CSelectMagicDlg(CWnd* parent)
     : CDialog(280, parent)
     , combo_type1(-1)
     , combo_type2(-1)
-    , edit_param14(0)
-    , edit_param12(0)
-    , edit_field18(0)
+    , edit_damage_spread(0)
+    , edit_damage_min(0)
+    , edit_spell_strength(0)
     , edit_sub_val(0)
     , effect_ptr(nullptr) {
 }
@@ -538,9 +538,9 @@ void CSelectMagicDlg::DoDataExchange(CDataExchange* pDX) {
     DDX_Control(pDX, 0x049B, this->list_all);
     DDX_CBIndex(pDX, 0x0499, this->combo_type1);
     DDX_CBIndex(pDX, 0x049A, this->combo_type2);
-    DDX_Text(pDX, 0x04A0, this->edit_param14);
-    DDX_Text(pDX, 0x049F, this->edit_param12);
-    DDX_Text(pDX, 0x04A1, this->edit_field18);
+    DDX_Text(pDX, 0x04A0, this->edit_damage_spread);
+    DDX_Text(pDX, 0x049F, this->edit_damage_min);
+    DDX_Text(pDX, 0x04A1, this->edit_spell_strength);
     DDX_Text(pDX, 0x04A2, this->edit_sub_val);
 }
 
@@ -558,10 +558,10 @@ BOOL CSelectMagicDlg::OnInitDialog() {
     }
 
     this->combo_type1 = this->effect_ptr->type;
-    this->edit_param12 = this->effect_ptr->param_12;
-    this->edit_param14 = this->effect_ptr->param_14;
-    this->combo_type2 = this->effect_ptr->field_16;
-    this->edit_field18 = this->effect_ptr->field_18;
+    this->edit_damage_min = this->effect_ptr->damage_min;
+    this->edit_damage_spread = this->effect_ptr->damage_spread;
+    this->combo_type2 = this->effect_ptr->spell_id;
+    this->edit_spell_strength = this->effect_ptr->spell_strength;
 
     this->UpdateData(FALSE);
     return TRUE;
@@ -572,12 +572,12 @@ void CSelectMagicDlg::OnOK() {
     this->UpdateData(TRUE);
 
     this->effect_ptr->type = static_cast<uint16_t>(this->combo_type1);
-    this->effect_ptr->param_12 = static_cast<uint16_t>(this->edit_param12);
-    this->effect_ptr->param_14 = static_cast<uint16_t>(this->edit_param14);
-    this->effect_ptr->field_16 = static_cast<uint16_t>(this->combo_type2);
-    this->effect_ptr->field_18 = static_cast<uint16_t>(this->edit_field18);
+    this->effect_ptr->damage_min = static_cast<uint16_t>(this->edit_damage_min);
+    this->effect_ptr->damage_spread = static_cast<uint16_t>(this->edit_damage_spread);
+    this->effect_ptr->spell_id = static_cast<uint16_t>(this->combo_type2);
+    this->effect_ptr->spell_strength = static_cast<uint16_t>(this->edit_spell_strength);
 
-    if (this->effect_ptr->type != 0 || this->effect_ptr->field_16 != 0 ||
+    if (this->effect_ptr->type != 0 || this->effect_ptr->spell_id != 0 ||
         this->effect_ptr->sub_items.GetSize() != 0) {
         CDialog::OnOK();
     }

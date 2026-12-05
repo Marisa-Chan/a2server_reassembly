@@ -14,8 +14,7 @@ END_MESSAGE_MAP()
 
 // editor: 419880
 CMapEditorDoc::CMapEditorDoc()
-    : field_44(0)
-    , map_data(nullptr) {
+    : map_data(nullptr) {
 }
 
 // editor: 419940
@@ -133,16 +132,6 @@ void CMapEditorDoc::OnSaveSimpleMap() {
     g_SaveSimpleMode = 1;
     this->OnFileSaveAs();
     g_SaveSimpleMode = 0;
-}
-
-// editor: 419ed0
-int32_t CMapEditorDoc::GetExtraField44() const {
-    return this->field_44;
-}
-
-// editor: 419ee0
-void CMapEditorDoc::SetExtraField44(int32_t val) {
-    this->field_44 = val;
 }
 
 void CMapEditorDoc::InitUndoHistory() {

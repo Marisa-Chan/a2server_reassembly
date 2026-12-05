@@ -21,9 +21,6 @@ public:
     virtual BOOL SaveModified() override;
     virtual void SetTitle(LPCTSTR lpszTitle) override; // editor: 419e40
 
-    int32_t GetExtraField44() const; // editor: 419ed0
-    void SetExtraField44(int32_t val); // editor: 419ee0
-
     void InitUndoHistory();
     void BeginUndoTransaction();
     bool CommitUndoTransaction();
@@ -41,7 +38,6 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 public:
-    int32_t field_44;              // +0x44 in original binary
     MapData* map_data;             // +0x50 in original binary
     EditorUndoHistory undo_history;
 };
