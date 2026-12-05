@@ -1145,6 +1145,8 @@ BOOL GameApp::OnIdle(LONG lCount) {
         mwnd->vis_root->MsgProc(VIS_MSG_CURSOR_BLINK, 0, 0);
     }
 
+    PresentFrameIfDirty(false);
+
     return 1;
 }
 

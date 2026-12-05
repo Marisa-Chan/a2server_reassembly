@@ -478,7 +478,7 @@ void Load() {
     // once every hero is painted, whatever became of the files.
     Rect saved_clip;
     GetClipRect(&saved_clip);
-    const DDSURFACEDESC saved_target = g_selDrawBitmap;
+    const DrawSurfaceDesc saved_target = g_selDrawBitmap;
 
     int32_t slot = 0;
     for (size_t i = 0; i < files.size() && slot < kMedallionCount; i++) {

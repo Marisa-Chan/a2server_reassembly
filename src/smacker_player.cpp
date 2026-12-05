@@ -446,6 +446,7 @@ void SmackerPlayer::RenderFrame() {
     }
     UnlockBackSurface();
     FlushScreen();
+    PresentFrameIfDirty(true);
 }
 
 // 4c716a (client: 4cbb0a) - (obj, 1)
