@@ -30,6 +30,64 @@ IDC_CUR_225 CURSOR DISCARDABLE "cur_225.cur"
 IDC_CUR_293 CURSOR DISCARDABLE "cur_293.cur"
 IDC_CUR_294 CURSOR DISCARDABLE "cur_294.cur"
 
+
+#ifdef __clang__
+// Toolbars 
+IDR_MAINFRAME 241 DISCARDABLE
+BEGIN
+    0x0001, 16, 15, 12,
+    ID_FILE_NEW,
+    ID_FILE_OPEN,
+    ID_FILE_SAVE,
+    0,
+    ID_CMD_32853,
+    ID_CMD_32818,
+    ID_EDIT_CUT,
+    ID_EDIT_COPY,
+    ID_EDIT_PASTE,
+    0,
+    ID_APP_ABOUT,
+    ID_CONTEXT_HELP
+END
+
+IDR_TOOLS_BAR 241 DISCARDABLE
+BEGIN
+    0x0001, 16, 16, 16,
+    ID_CMD_32777,
+    ID_CMD_32775,
+    ID_CMD_32805,
+    ID_CMD_32776,
+    ID_CMD_32808,
+    ID_CMD_32835,
+    ID_CMD_32841,
+    ID_CMD_32842,
+    ID_CMD_32850,
+    ID_CMD_32851,
+    ID_CMD_32871,
+    0,
+    ID_CMD_32797,
+    ID_CMD_32802,
+    0,
+    ID_CMD_32784
+END
+
+IDR_TILES_BAR 241 DISCARDABLE
+BEGIN
+    0x0001, 32, 32, 10,
+    ID_CMD_32787,
+    ID_CMD_32788,
+    ID_CMD_32794,
+    ID_CMD_32789,
+    ID_CMD_32791,
+    ID_CMD_32793,
+    ID_CMD_32792,
+    ID_CMD_32798,
+    ID_CMD_32800,
+    ID_CMD_32852
+END
+
+#else
+
 // Toolbars
 IDR_MAINFRAME TOOLBAR DISCARDABLE 16, 15
 BEGIN
@@ -80,6 +138,7 @@ BEGIN
     BUTTON      ID_CMD_32800
     BUTTON      ID_CMD_32852
 END
+#endif
 
 // Menus
 IDR_MAINFRAME MENU PRELOAD DISCARDABLE
@@ -270,9 +329,9 @@ FONT 8, "MS Sans Serif"
 BEGIN
     CONTROL 128, -1, "Static", 0x50000003, 10, 10, 20, 20
     CONTROL "Map Editor Version 1.76c+", -1, "Static", 0x50020080, 38, 10, 145, 8
-    CONTROL "Copyright \xa9 1997-99 Nival Interactive", -1, "Static", 0x50020000, 38, 24, 145, 8
+    CONTROL L"Copyright \x00a9 1997-99 Nival Interactive", -1, "Static", 0x50020000, 38, 24, 145, 8
     CONTROL "OK", 1, "Button", 0x50030001, 188, 8, 34, 16
-    CONTROL "Copyright \xa9 1998-99 Monolith Productions", -1, "Static", 0x50020000, 38, 35, 145, 8
+    CONTROL L"Copyright \x00a9 1998-99 Monolith Productions", -1, "Static", 0x50020000, 38, 35, 145, 8
     CONTROL "Patched by ikacnep", -1, "Static", 0x50020000, 38, 49, 145, 8
 END
 
@@ -1306,7 +1365,7 @@ BEGIN
             VALUE "FileDescription", "ALLODS MAP EDITOR\0"
             VALUE "FileVersion", "1,0,0,1\0"
             VALUE "InternalName", "MAP EDITOR\0"
-            VALUE "LegalCopyright", "Copyright \xA9 1997 Nival Entertainment\0"
+            VALUE "LegalCopyright", L"Copyright \x00A9 1997 Nival Entertainment\0"
             VALUE "LegalTrademarks", "Nival Entertainment\0"
             VALUE "OriginalFilename", "MAP EDITOR.EXE\0"
             VALUE "PrivateBuild", "\0"
@@ -1321,4 +1380,3 @@ BEGIN
     END
 END
 
-#include "afxres.rc"

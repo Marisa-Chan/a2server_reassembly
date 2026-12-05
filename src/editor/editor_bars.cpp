@@ -52,8 +52,8 @@ static CBitmap* MakeUnitPreviewBitmap(UnitInfo* uinfo) {
 // ============================================================================
 
 BEGIN_MESSAGE_MAP(CObjectBar, CDialogBar)
-    ON_MESSAGE(WM_INITDIALOG, OnInitDialogMsg)
-    ON_LBN_SELCHANGE(0x04DC, OnSelChangeObject)
+    ON_MESSAGE(WM_INITDIALOG, &CObjectBar::OnInitDialogMsg)
+    ON_LBN_SELCHANGE(0x04DC, &CObjectBar::OnSelChangeObject)
     ON_WM_PAINT()
 END_MESSAGE_MAP()
 
@@ -163,13 +163,13 @@ void CObjectBar::OnPaint() {
 // ============================================================================
 
 BEGIN_MESSAGE_MAP(CStructBar, CDialogBar)
-    ON_CBN_SELCHANGE(0x0410, OnSelChangePlayer)
-    ON_LBN_SELCHANGE(0x04D9, OnSelChangeStruct)
+    ON_CBN_SELCHANGE(0x0410, &CStructBar::OnSelChangePlayer)
+    ON_LBN_SELCHANGE(0x04D9, &CStructBar::OnSelChangeStruct)
     ON_WM_PAINT()
-    ON_EN_KILLFOCUS(0x0411, OnKillFocusHp)
-    ON_EN_CHANGE(0x0411, OnChangeHp)
-    ON_BN_CLICKED(0x052C, OnStructProps)
-    ON_MESSAGE(WM_INITDIALOG, OnInitDialogMsg)
+    ON_EN_KILLFOCUS(0x0411, &CStructBar::OnKillFocusHp)
+    ON_EN_CHANGE(0x0411, &CStructBar::OnChangeHp)
+    ON_BN_CLICKED(0x052C, &CStructBar::OnStructProps)
+    ON_MESSAGE(WM_INITDIALOG, &CStructBar::OnInitDialogMsg)
 END_MESSAGE_MAP()
 
 // editor: 432ec0
@@ -364,20 +364,20 @@ void CStructBar::OnStructProps() {
 // ============================================================================
 
 BEGIN_MESSAGE_MAP(CUnitBar, CDialogBar)
-    ON_CBN_SELCHANGE(0x0410, OnSelChangePlayer)
-    ON_LBN_SELCHANGE(0x04CF, OnSelChangeUnit)
-    ON_BN_CLICKED(0x04CD, OnRadioHuman)
-    ON_BN_CLICKED(0x04CE, OnRadioMonster)
+    ON_CBN_SELCHANGE(0x0410, &CUnitBar::OnSelChangePlayer)
+    ON_LBN_SELCHANGE(0x04CF, &CUnitBar::OnSelChangeUnit)
+    ON_BN_CLICKED(0x04CD, &CUnitBar::OnRadioHuman)
+    ON_BN_CLICKED(0x04CE, &CUnitBar::OnRadioMonster)
     ON_WM_PAINT()
-    ON_EN_CHANGE(0x0451, OnChangeGroupId)
-    ON_BN_CLICKED(0x04E6, OnCheckFlags)
-    ON_BN_CLICKED(0x04D8, OnGroupRepop)
-    ON_EN_KILLFOCUS(0x04D6, OnKillFocusHp)
-    ON_EN_KILLFOCUS(0x04D7, OnKillFocusMaxHp)
-    ON_MESSAGE(WM_INITDIALOG, OnInitDialogMsg)
-    ON_BN_CLICKED(0x04E5, OnCheckFlags)
-    ON_BN_CLICKED(0x04E4, OnCheckFlags)
-    ON_BN_CLICKED(0x04E7, OnCheckFlags)
+    ON_EN_CHANGE(0x0451, &CUnitBar::OnChangeGroupId)
+    ON_BN_CLICKED(0x04E6, &CUnitBar::OnCheckFlags)
+    ON_BN_CLICKED(0x04D8, &CUnitBar::OnGroupRepop)
+    ON_EN_KILLFOCUS(0x04D6, &CUnitBar::OnKillFocusHp)
+    ON_EN_KILLFOCUS(0x04D7, &CUnitBar::OnKillFocusMaxHp)
+    ON_MESSAGE(WM_INITDIALOG, &CUnitBar::OnInitDialogMsg)
+    ON_BN_CLICKED(0x04E5, &CUnitBar::OnCheckFlags)
+    ON_BN_CLICKED(0x04E4, &CUnitBar::OnCheckFlags)
+    ON_BN_CLICKED(0x04E7, &CUnitBar::OnCheckFlags)
 END_MESSAGE_MAP()
 
 // editor: 4355a0

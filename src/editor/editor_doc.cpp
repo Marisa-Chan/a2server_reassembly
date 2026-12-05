@@ -9,7 +9,7 @@
 IMPLEMENT_DYNCREATE(CMapEditorDoc, CDocument)
 
 BEGIN_MESSAGE_MAP(CMapEditorDoc, CDocument)
-    ON_COMMAND(0x8064, OnSaveSimpleMap)
+    ON_COMMAND(0x8064, &CMapEditorDoc::OnSaveSimpleMap)
 END_MESSAGE_MAP()
 
 // editor: 419880

@@ -115,11 +115,11 @@ void CStructEffectDlg::OnOK() {
 // ============================================================================
 
 BEGIN_MESSAGE_MAP(CTileEffectDlg, CDialog)
-    ON_BN_CLICKED(0x04B8, OnAddEffect)
-    ON_LBN_SELCHANGE(0x04B6, OnSelChangeEffect)
-    ON_BN_CLICKED(0x04B9, OnRemoveEffect)
-    ON_CBN_DBLCLK(0x04C1, OnDblClkCombo)
-    ON_LBN_DBLCLK(0x04B6, OnDblClkList)
+    ON_BN_CLICKED(0x04B8, &CTileEffectDlg::OnAddEffect)
+    ON_LBN_SELCHANGE(0x04B6, &CTileEffectDlg::OnSelChangeEffect)
+    ON_BN_CLICKED(0x04B9, &CTileEffectDlg::OnRemoveEffect)
+    ON_CBN_DBLCLK(0x04C1, &CTileEffectDlg::OnDblClkCombo)
+    ON_LBN_DBLCLK(0x04B6, &CTileEffectDlg::OnDblClkList)
 END_MESSAGE_MAP()
 
 // editor: 434920
@@ -383,9 +383,9 @@ void CTileEffectDlg::OnDblClkList() {
 // ============================================================================
 
 BEGIN_MESSAGE_MAP(CUnitEffectDlg, CDialog)
-    ON_BN_CLICKED(0x04B8, OnAddEffect)
-    ON_BN_CLICKED(0x04B9, OnRemoveEffect)
-    ON_LBN_SELCHANGE(0x04B6, OnSelChangeEffect)
+    ON_BN_CLICKED(0x04B8, &CUnitEffectDlg::OnAddEffect)
+    ON_BN_CLICKED(0x04B9, &CUnitEffectDlg::OnRemoveEffect)
+    ON_LBN_SELCHANGE(0x04B6, &CUnitEffectDlg::OnSelChangeEffect)
 END_MESSAGE_MAP()
 
 // editor: 436a80

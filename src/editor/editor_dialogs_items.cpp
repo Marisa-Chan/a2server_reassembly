@@ -61,12 +61,12 @@ void CDiplomacyDlg::DoDataExchange(CDataExchange* pDX) {
 // ============================================================================
 
 BEGIN_MESSAGE_MAP(CPlayersDlg, CDialog)
-    ON_BN_CLICKED(0x0405, OnRadioHuman)
-    ON_BN_CLICKED(0x0404, OnRadioComputer)
-    ON_CBN_SELCHANGE(0x040D, OnSelChangePlayer)
-    ON_BN_CLICKED(0x040E, OnAddPlayer)
-    ON_BN_CLICKED(0x040F, OnDeletePlayer)
-    ON_BN_CLICKED(0x0444, OnDiplomacy)
+    ON_BN_CLICKED(0x0405, &CPlayersDlg::OnRadioHuman)
+    ON_BN_CLICKED(0x0404, &CPlayersDlg::OnRadioComputer)
+    ON_CBN_SELCHANGE(0x040D, &CPlayersDlg::OnSelChangePlayer)
+    ON_BN_CLICKED(0x040E, &CPlayersDlg::OnAddPlayer)
+    ON_BN_CLICKED(0x040F, &CPlayersDlg::OnDeletePlayer)
+    ON_BN_CLICKED(0x0444, &CPlayersDlg::OnDiplomacy)
 END_MESSAGE_MAP()
 
 // editor: 42d450
@@ -384,10 +384,10 @@ static const int kShopSettingsDataIdx[16] = {
 };
 
 BEGIN_MESSAGE_MAP(CShopSettingsDlg, CDialog)
-    ON_BN_CLICKED(0x04F0, OnShelf0Materials)
-    ON_BN_CLICKED(0x04FA, OnShelf1Materials)
-    ON_BN_CLICKED(0x0504, OnShelf2Materials)
-    ON_BN_CLICKED(0x0509, OnShelf3Materials)
+    ON_BN_CLICKED(0x04F0, &CShopSettingsDlg::OnShelf0Materials)
+    ON_BN_CLICKED(0x04FA, &CShopSettingsDlg::OnShelf1Materials)
+    ON_BN_CLICKED(0x0504, &CShopSettingsDlg::OnShelf2Materials)
+    ON_BN_CLICKED(0x0509, &CShopSettingsDlg::OnShelf3Materials)
 END_MESSAGE_MAP()
 
 // editor: 431f50
@@ -508,11 +508,11 @@ static const char* const kMagicEffectNames[42] = {
 };
 
 BEGIN_MESSAGE_MAP(CSelectMagicDlg, CDialog)
-    ON_LBN_SELCHANGE(0x049E, OnSelChangeActive)
-    ON_BN_CLICKED(0x049C, OnAddSubEffect)
-    ON_BN_CLICKED(0x049D, OnRemoveSubEffect)
-    ON_LBN_SETFOCUS(0x049B, OnSetFocusAllList)
-    ON_EN_KILLFOCUS(0x04A2, OnKillFocusValue)
+    ON_LBN_SELCHANGE(0x049E, &CSelectMagicDlg::OnSelChangeActive)
+    ON_BN_CLICKED(0x049C, &CSelectMagicDlg::OnAddSubEffect)
+    ON_BN_CLICKED(0x049D, &CSelectMagicDlg::OnRemoveSubEffect)
+    ON_LBN_SETFOCUS(0x049B, &CSelectMagicDlg::OnSetFocusAllList)
+    ON_EN_KILLFOCUS(0x04A2, &CSelectMagicDlg::OnKillFocusValue)
 END_MESSAGE_MAP()
 
 // editor: 417080
@@ -634,15 +634,15 @@ void CSelectMagicDlg::OnKillFocusValue() {
 // ============================================================================
 
 BEGIN_MESSAGE_MAP(CSackPropsDlg, CDialog)
-    ON_BN_CLICKED(0x040E, OnAddItem)
-    ON_BN_CLICKED(0x040F, OnRemoveItem)
-    ON_BN_CLICKED(0x048D, OnCheckItemFlag)
-    ON_LBN_SELCHANGE(0x0489, OnSelChangeItem)
-    ON_BN_CLICKED(0x0497, OnAddMagic)
-    ON_BN_CLICKED(0x0498, OnRemoveMagic)
-    ON_NOTIFY(NM_DBLCLK, 0x048A, OnDblClkTree)
-    ON_LBN_DBLCLK(0x048A, OnAddItem)
-    ON_LBN_DBLCLK(0x0489, OnRemoveItem)
+    ON_BN_CLICKED(0x040E, &CSackPropsDlg::OnAddItem)
+    ON_BN_CLICKED(0x040F, &CSackPropsDlg::OnRemoveItem)
+    ON_BN_CLICKED(0x048D, &CSackPropsDlg::OnCheckItemFlag)
+    ON_LBN_SELCHANGE(0x0489, &CSackPropsDlg::OnSelChangeItem)
+    ON_BN_CLICKED(0x0497, &CSackPropsDlg::OnAddMagic)
+    ON_BN_CLICKED(0x0498, &CSackPropsDlg::OnRemoveMagic)
+    ON_NOTIFY(NM_DBLCLK, 0x048A, &CSackPropsDlg::OnDblClkTree)
+    ON_LBN_DBLCLK(0x048A, &CSackPropsDlg::OnAddItem)
+    ON_LBN_DBLCLK(0x0489, &CSackPropsDlg::OnRemoveItem)
 END_MESSAGE_MAP()
 
 // editor: 412ed0
