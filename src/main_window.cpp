@@ -7,6 +7,7 @@
 #include "patch/locale.h"
 #include "patch/signs.h"
 #endif
+#include <atomic>
 #include <ctime>
 #include <cstdio>
 #include <commctrl.h>
@@ -460,6 +461,164 @@ void ServerControlDialog::OnKickPlayer() {
 
 
 
+static AppMessageQueue g_AppMessages;
+static std::atomic<bool> g_AppQuitting{false};
+static std::atomic<int32_t> g_AppQuitCode{0};
+
+void PostMainWindowMessage(uint32_t message, uintptr_t wparam, intptr_t lparam) {
+    g_AppMessages.Push(message, wparam, lparam);
+    MainWindow* mwnd = GetMainWindow();
+    if (mwnd != nullptr && mwnd->m_hWnd != nullptr) {
+        ::PostMessageA(mwnd->m_hWnd, WM_NULL, 0, 0);
+    }
+}
+
+bool PopQueuedMainWindowMessage(AppMessage& out) {
+    return g_AppMessages.Pop(out);
+}
+
+void DropQueuedMainWindowMessage(uint32_t message, uintptr_t wparam) {
+    g_AppMessages.RemoveMatching(message, wparam);
+}
+
+bool HasQueuedMainWindowMessage() {
+    return !g_AppMessages.Empty();
+}
+
+void PostAppQuit(int32_t exit_code) {
+    g_AppQuitCode.store(exit_code, std::memory_order_release);
+    g_AppQuitting.store(true, std::memory_order_release);
+}
+
+bool IsAppQuitting() {
+    return g_AppQuitting.load(std::memory_order_acquire);
+}
+
+int32_t GetAppQuitCode() {
+    return g_AppQuitCode.load(std::memory_order_acquire);
+}
+
+static bool IsInterruptMessage(uint32_t message) {
+    return message == WM_QUIT || message == WM_CLOSE ||
+           message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+           message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+}
+
+LRESULT MainWindow::DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam) {
+    this->wndproc_depth++;
+    LRESULT res = this->WindowProc(static_cast<UINT>(message), static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam));
+    this->wndproc_depth--;
+    if (this->wndproc_depth == 0 && this->pending_delete) {
+        delete this;
+    }
+    return res;
+}
+
+static PumpEventResult PumpOneWin32Event(uint32_t* out_message, bool wait, bool dispatch_interrupt, bool* out_interrupted) {
+    MSG msg{};
+    if (wait) {
+        BOOL ret = ::GetMessageA(&msg, nullptr, 0, 0);
+        if (ret <= 0) {
+            if (ret == 0) {
+                PostAppQuit(static_cast<int32_t>(msg.wParam));
+            }
+            if (out_message != nullptr) {
+                *out_message = WM_QUIT;
+            }
+            return PumpEventResult::kQuit;
+        }
+    } else {
+        if (::PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) == 0) {
+            return PumpEventResult::kNone;
+        }
+        if (msg.message == WM_QUIT) {
+            PostAppQuit(static_cast<int32_t>(msg.wParam));
+            ::PostQuitMessage(static_cast<int>(msg.wParam));
+            if (out_message != nullptr) {
+                *out_message = WM_QUIT;
+            }
+            return PumpEventResult::kQuit;
+        }
+    }
+
+    if (out_message != nullptr) {
+        *out_message = msg.message;
+    }
+
+    const bool interrupted = IsInterruptMessage(msg.message);
+    if (out_interrupted != nullptr && interrupted) {
+        *out_interrupted = true;
+    }
+    if (interrupted && !dispatch_interrupt && msg.message != WM_CLOSE) {
+        return PumpEventResult::kDispatched;
+    }
+
+    MainWindow* mwnd = GetMainWindow();
+    HWND dlg_hwnd = (mwnd != nullptr && mwnd->server_ctrl_dlg != nullptr)
+        ? mwnd->server_ctrl_dlg->m_hWnd
+        : nullptr;
+    if (dlg_hwnd != nullptr && ::IsDialogMessageA(dlg_hwnd, &msg)) {
+        return PumpEventResult::kDispatched;
+    }
+
+    ::TranslateMessage(&msg);
+    ::DispatchMessageA(&msg);
+    return PumpEventResult::kDispatched;
+}
+
+PumpEventResult PumpOneAppEvent(uint32_t* out_message, bool dispatch_interrupt, bool* out_interrupted) {
+    if (out_interrupted != nullptr) {
+        *out_interrupted = false;
+    }
+    if (IsAppQuitting()) {
+        if (out_message != nullptr) {
+            *out_message = WM_QUIT;
+        }
+        return PumpEventResult::kQuit;
+    }
+
+    AppMessage app_msg;
+    if (PopQueuedMainWindowMessage(app_msg)) {
+        if (out_message != nullptr) {
+            *out_message = app_msg.message;
+        }
+        const bool interrupted = IsInterruptMessage(app_msg.message);
+        if (out_interrupted != nullptr && interrupted) {
+            *out_interrupted = true;
+        }
+        MainWindow* mwnd = GetMainWindow();
+        if (mwnd != nullptr && (!interrupted || dispatch_interrupt || app_msg.message == WM_CLOSE)) {
+            mwnd->DispatchAppMessage(app_msg.message, app_msg.wparam, app_msg.lparam);
+        }
+        return IsAppQuitting() ? PumpEventResult::kQuit : PumpEventResult::kDispatched;
+    }
+
+    return PumpOneWin32Event(out_message, /*wait=*/false, dispatch_interrupt, out_interrupted);
+}
+
+PumpEventResult WaitAndPumpOneAppEvent(uint32_t* out_message) {
+    if (IsAppQuitting()) {
+        if (out_message != nullptr) {
+            *out_message = WM_QUIT;
+        }
+        return PumpEventResult::kQuit;
+    }
+
+    AppMessage app_msg;
+    if (PopQueuedMainWindowMessage(app_msg)) {
+        if (out_message != nullptr) {
+            *out_message = app_msg.message;
+        }
+        MainWindow* mwnd = GetMainWindow();
+        if (mwnd != nullptr) {
+            mwnd->DispatchAppMessage(app_msg.message, app_msg.wparam, app_msg.lparam);
+        }
+        return IsAppQuitting() ? PumpEventResult::kQuit : PumpEventResult::kDispatched;
+    }
+
+    return PumpOneWin32Event(out_message, /*wait=*/true, /*dispatch_interrupt=*/true, nullptr);
+}
+
 LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     MainWindow* self = nullptr;
     if (message == WM_NCCREATE) {
@@ -635,6 +794,7 @@ void MainWindow::OnDestroy() {
         this->music_player = nullptr;
     }
 
+    PostAppQuit(0);
     ::PostQuitMessage(0); // Force post WM_QUIT
 }
 
@@ -687,17 +847,8 @@ int32_t MainWindow::WaitHatConnection() {
 #endif 
 
     while (true) {
-        MSG msg;
-        if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(static_cast<int>(msg.wParam));
-                return 0;
-            }
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return 0;
-            }
+        if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+            return 0;
         }
 
         if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -1051,17 +1202,8 @@ int32_t MainWindow::ConnectToServerAddress() {
     g_GameStatusCode = SESSION_ERROR_NONE;
 
     while (true) {
-        MSG msg;
-        if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(static_cast<int>(msg.wParam));
-                return 0;
-            }
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return 0;
-            }
+        if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+            return 0;
         }
 
         if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -1493,22 +1635,28 @@ void MainWindow::ShowFameHallDocDlg() {
 void MainWindow::ModalScreen(VisScreen* scr) {
     this->PopUpScreen(scr);
 
-    MSG msg;
     for (;;) {
-        int32_t gm = GetMessageA(&msg, nullptr, 0, 0);
-        if (gm <= 0) {
-            if (gm == 0) {
-                PostQuitMessage(msg.wParam);
+        if (IsAppQuitting() || this->IsDestroyed()) {
+            return;
+        }
+        AppMessage queued;
+        if (PopQueuedMainWindowMessage(queued)) {
+            if (queued.message == MAIN_MSG_CHILD_CLOSED) {
+                break;
             }
+            this->DispatchAppMessage(queued.message, queued.wparam, queued.lparam);
+            if (this->IsDestroyed()) {
+                return;
+            }
+            g_mousept.Update();
+            continue;
+        }
+        uint32_t msg_id = 0;
+        if (WaitAndPumpOneAppEvent(&msg_id) == PumpEventResult::kQuit || this->IsDestroyed()) {
             return;
         }
-        if (msg.message == MAIN_MSG_CHILD_CLOSED) {
+        if (msg_id == MAIN_MSG_CHILD_CLOSED) {
             break;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageA(&msg);
-        if (this->IsDestroyed()) {
-            return;
         }
         g_mousept.Update();
     }
@@ -3278,17 +3426,8 @@ int32_t MainWindow::ClientWaitErrCode() {
 
     int32_t starttime = GetTickCount();
     while (!g_GameStatusCode) {
-        MSG msg;
-        if (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE) != 0) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(static_cast<int>(msg.wParam));
-                return -1;
-            }
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return -1;
-            }
+        if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+            return -1;
         }
 
         if (g_CmdTimeout < GetTickCount() - starttime) {
@@ -4382,18 +4521,8 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                         this->vis_map_context->ProcessPackets(SERVER_TICK);
                     }
 
-                    MSG msg;
-                    if (PeekMessageA(&msg, NULL, 0, 0, 1) != 0) {
-                        if (msg.message == WM_QUIT) {
-                            PostQuitMessage(static_cast<int>(msg.wParam));
-                            return 0;
-                        }
-
-                        TranslateMessage(&msg);
-                        DispatchMessageA(&msg);
-                        if (this->IsDestroyed()) {
-                            return 0;
-                        }
+                    if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+                        return 0;
                     }
 
                     g_mousept.Update();
@@ -4970,18 +5099,8 @@ int MainWindow::RunSessionBootstrap(int mode) {
                 break;
             }
 
-            MSG msg;
-            if (PeekMessageA(&msg, nullptr, 0, 0, 1)) {
-                if (msg.message == WM_QUIT) {
-                    PostQuitMessage(static_cast<int>(msg.wParam));
-                    return 0;
-                }
-
-                TranslateMessage(&msg);
-                DispatchMessage(&msg);
-                if (this->IsDestroyed()) {
-                    return 0;
-                }
+            if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+                return 0;
             }
 
             while (g_NetStru1_local.GetClientsPktNum() == 0) {
@@ -6284,17 +6403,8 @@ int32_t MainWindow::RunModalLoopServer() {
     uint32_t start_time = timeGetTime();
     g_GameStatusCode = SESSION_ERROR_NONE;
     while(this->net_session.hat_id == 0) {
-        if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(static_cast<int>(msg.wParam));
-                return 0;
-            }
-
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return 0;
-            }
+        if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+            return 0;
         }
 
         if (g_NetStru1_local.GetClientsPktNum() == 0) {
@@ -6337,17 +6447,8 @@ int32_t MainWindow::RunModalLoopServer() {
             g_GameStatusCode = SESSION_ERROR_NONE;
 
             while (true) {
-                if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
-                    if (msg.message == WM_QUIT) {
-                        PostQuitMessage(static_cast<int>(msg.wParam));
-                        return 0;
-                    }
-
-                    TranslateMessage(&msg);
-                    DispatchMessageA(&msg);
-                    if (this->IsDestroyed()) {
-                        return 0;
-                    }
+                if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+                    return 0;
                 }
 
                 if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -6449,19 +6550,8 @@ int32_t MainWindow::RunModalLoopClient() {
     g_GameStatusCode = SESSION_ERROR_NONE;
 
     while (this->net_session.hat_id == 0) {
-        if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
-            if (msg.message == WM_QUIT) {
-#ifdef A2CLIENT
-                PostQuitMessage(msg.wParam);
-#endif
-                return 0;
-            }
-
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return 0;
-            }
+        if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+            return 0;
         }
 
         if (g_NetStru1_local.GetClientsPktNum() == 0) {
@@ -6529,16 +6619,13 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
     Rect progress_rect(0, g_ScreenSize.bottom / 2 + 16, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 48);
 
     while (received < total) {
-        while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(msg.wParam);
+        for (;;) {
+            PumpEventResult res = PumpOneAppEvent();
+            if (res == PumpEventResult::kQuit || this->IsDestroyed()) {
                 return 0;
             }
-
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return 0;
+            if (res == PumpEventResult::kNone) {
+                break;
             }
         }
 
@@ -6717,21 +6804,11 @@ int32_t MainWindow::LeaveServerMode() {
             return 1;
         }
 
-        MSG msg;
-        if (PeekMessageA(&msg, nullptr, 0, 0, 1) != 0) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(static_cast<int>(msg.wParam));
-                return 0;
-            }
-
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return 0;
-            }
-            if (browser != nullptr && this->vis_hatbrowser != browser) {
-                return 0;
-            }
+        if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
+            return 0;
+        }
+        if (browser != nullptr && this->vis_hatbrowser != browser) {
+            return 0;
         }
 
         if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -6776,29 +6853,21 @@ void MainWindow::ShowNoCDIntro() {
 
     UnlockBackSurface();
     FlushScreen();
+    PresentFrameIfDirty(true);
 
     delete logo;
 
     uint32_t start_time = timeGetTime();
-    while(true) {
-        MSG msg;
-        if (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(static_cast<int>(msg.wParam));
-                break;
-            }
-            if (msg.message == WM_QUIT || msg.message == WM_CLOSE || msg.message == WM_LBUTTONDOWN ||
-                msg.message == WM_RBUTTONDOWN || msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) {
-                TranslateMessage(&msg);
-                DispatchMessageA(&msg);
-                break;
-            }
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (this->IsDestroyed()) {
-                return;
-            }
+    while (true) {
+        bool interrupted = false;
+        PumpEventResult res = PumpOneAppEvent(nullptr, /*dispatch_interrupt=*/true, &interrupted);
+        if (res == PumpEventResult::kQuit || interrupted) {
+            break;
         }
+        if (this->IsDestroyed()) {
+            return;
+        }
+        PresentFrameIfDirty(false);
 
         if (timeGetTime() - start_time > 5000) {
             break;
@@ -6887,18 +6956,8 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
     uint32_t stime = timeGetTime();
     while (wnd->vis_map_context->my_unit == nullptr) {
         while (g_NetStru1_local.GetClientsPktNum() == 0) {
-            MSG msg;
-
-            if (PeekMessageA(&msg, NULL, 0, 0, 1) != 0) {
-                if (msg.message == WM_QUIT) {
-                    PostQuitMessage(static_cast<int>(msg.wParam));
-                    return 0;
-                }
-                TranslateMessage(&msg);
-                DispatchMessageA(&msg);
-                if (wnd->IsDestroyed()) {
-                    return 0;
-                }
+            if (PumpOneAppEvent() == PumpEventResult::kQuit || wnd->IsDestroyed()) {
+                return 0;
             }
 
             if (g_CmdTimeout < timeGetTime() - stime) {

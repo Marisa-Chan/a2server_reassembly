@@ -318,7 +318,7 @@ void __cdecl PostConsoleLine(const char* source) {
     size_t len = strlen(source) + 1;
     char* buf = (char*)malloc(len);
     strcpy(buf, source);
-    PostMessageA(g_MainWndHWND, MAIN_MSG_LOG_MESSAGE, (WPARAM)buf, 0);
+    PostMainWindowMessage(MAIN_MSG_LOG_MESSAGE, reinterpret_cast<uintptr_t>(buf), 0);
 
     // Append to log file if configured.
     if (g_ServerConfig.log_file.empty()) {
@@ -998,95 +998,88 @@ int GameApp::Run() {
         return this->ExitInstance();
     }
 
-    MSG msg{};
-    MSG next_msg{};
     BOOL bIdle = TRUE;
     LONG lIdleCount = 0;
     uint32_t last_idle_ts = timeGetTime();
 
-    auto is_idle_msg = [](const MSG& m) -> bool {
-        if (m.message == WM_MOUSEMOVE || m.message == WM_NCMOUSEMOVE || m.message == WM_PAINT) {
+    auto is_idle_msg = [](uint32_t message) -> bool {
+        if (message == WM_MOUSEMOVE || message == WM_NCMOUSEMOVE || message == WM_PAINT) {
             return false;
         }
-        return true;
-    };
-
-    auto pump_one = [&]() -> bool {
-        BOOL ret = ::GetMessageA(&msg, nullptr, 0, 0);
-        if (ret <= 0) {
-            return false;
-        }
-        HWND dlg_hwnd = (this->main_window != nullptr && this->main_window->server_ctrl_dlg != nullptr)
-            ? this->main_window->server_ctrl_dlg->m_hWnd
-            : nullptr;
-        if (dlg_hwnd != nullptr && ::IsDialogMessageA(dlg_hwnd, &msg)) {
-            return true;
-        }
-        ::TranslateMessage(&msg);
-        ::DispatchMessageA(&msg);
         return true;
     };
 
     for (;;) {
-        if (this->main_window == nullptr) {
+        if (this->main_window == nullptr || IsAppQuitting()) {
             return this->ExitInstance();
         }
 
-        while (bIdle && this->main_window != nullptr && !::PeekMessageA(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
+        // Run idle frames while no app or OS event is pending.
+        MSG peek_msg{};
+        while (bIdle && this->main_window != nullptr && !IsAppQuitting() &&
+               !HasQueuedMainWindowMessage() &&
+               !::PeekMessageA(&peek_msg, nullptr, 0, 0, PM_NOREMOVE)) {
             if (!this->OnIdle(lIdleCount++)) {
                 bIdle = FALSE;
             }
             last_idle_ts = timeGetTime();
         }
 
-        if (this->main_window == nullptr) {
+        if (this->main_window == nullptr || IsAppQuitting()) {
             return this->ExitInstance();
         }
 
         int32_t pumped = 0;
-        do {
-            if (!pump_one()) {
+        for (;;) {
+            uint32_t msg_id = 0;
+            PumpEventResult res = (pumped == 0)
+                ? WaitAndPumpOneAppEvent(&msg_id)
+                : PumpOneAppEvent(&msg_id);
+            if (res == PumpEventResult::kQuit) {
+                return this->ExitInstance();
+            }
+            if (res == PumpEventResult::kNone) {
+                break;
+            }
+
+            if (this->main_window == nullptr || IsAppQuitting()) {
                 return this->ExitInstance();
             }
 
-            if (this->main_window == nullptr) {
-                return this->ExitInstance();
-            }
-
-            if (is_idle_msg(msg)) {
+            if (is_idle_msg(msg_id)) {
                 bIdle = TRUE;
                 lIdleCount = 0;
             }
 
             pumped++;
 
+            if (HasQueuedMainWindowMessage()) {
+                continue;
+            }
+
+            MSG next_msg{};
             if (!::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE)) {
                 break;
             }
 
-            // High-polling-rate mice can keep WM_MOUSEMOVE pending continuously in
-            // PeekMessage(PM_NOREMOVE), starving OnIdle() (world ticks, animations,
-            // and g_mousept.Update()). Only run an idle frame mid-pump when the next
-            // pending message is mouse movement — never while posted MAIN_MSG_*
-            // transitions (e.g. MAIN_MSG_CHILD_CLOSED after VisScreen::DoClose) or
-            // discrete input events remain queued.
             if (bIdle && (next_msg.message == WM_MOUSEMOVE || next_msg.message == WM_NCMOUSEMOVE)) {
                 uint32_t now = timeGetTime();
                 if (pumped >= 8 || now - last_idle_ts >= 8) {
                     if (!this->OnIdle(lIdleCount++)) {
                         bIdle = FALSE;
                     }
-                    if (this->main_window == nullptr) {
+                    if (this->main_window == nullptr || IsAppQuitting()) {
                         return this->ExitInstance();
                     }
                     last_idle_ts = timeGetTime();
                     pumped = 0;
-                    if (!::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE)) {
+                    if (!HasQueuedMainWindowMessage() &&
+                        !::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE)) {
                         break;
                     }
                 }
             }
-        } while (true);
+        }
     }
 }
 

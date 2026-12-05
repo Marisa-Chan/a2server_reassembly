@@ -860,13 +860,13 @@ uint32_t VisHatBrowserDlg::ThreadProc(void* pv) {
                 break;
             }
 
-            PostMessageA(g_MainWndHWND, 0x48c, dlg->browser->GetPingError(), 0);
+            PostMainWindowMessage(0x48c, dlg->browser->GetPingError(), 0);
         }
         else
             LeaveCriticalSection(&dlg->connect_cs);
 
         dlg->browser->PingServer();
-        PostMessageA(g_MainWndHWND, 0x48c, dlg->browser->GetPingError(), 0);
+        PostMainWindowMessage(0x48c, dlg->browser->GetPingError(), 0);
         SetEvent(ack_event);
 
         if (WaitForSingleObject(exit_event, 500) == 0)
