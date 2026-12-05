@@ -9,6 +9,7 @@
 #endif
 
 #include <cmath>
+#include <filesystem>
 
 #include "gameobj.h"
 #include "server.h"
@@ -865,23 +866,21 @@ BOOL GameApp::InitInstance() {
 
     CString ffdir = g_ServerConfig.chr_base.Left(g_ServerConfig.chr_base.GetLength() - 1);
 
-    CFileFind fnd;
-    if (fnd.FindFile(ffdir)) {
-        fnd.FindNextFileA();
-
-        if (!fnd.IsDirectory()) {
+    std::error_code ec;
+    const std::filesystem::file_status st = std::filesystem::status((const char*)ffdir, ec);
+    if (!ec && std::filesystem::exists(st)) {
+        if (!std::filesystem::is_directory(st)) {
             CString msg = "Invalid ChrBase directory \"" + ffdir + "\"";
             AfxMessageBox(msg);
             exit(1);
         }
     } else {
-        if (!CreateDirectoryA(ffdir, NULL)) {
+        if (!std::filesystem::create_directory((const char*)ffdir, ec)) {
             CString msg = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
             AfxMessageBox(msg);
             exit(1);
         }
     }
-    fnd.Close();
 #endif
 
     if (!InitVideo()) {

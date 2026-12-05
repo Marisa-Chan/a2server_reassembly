@@ -5,6 +5,7 @@
 #include <cmath>    // sqrt
 #include <set>
 
+#include "core/dir_finder.h"
 #include "alm.h"
 #include "buildings_list.h"
 #include "building.h"
@@ -99,13 +100,9 @@ CString SrvLogFile; // client 631330
 // 4f6bf9 (client: 4f7d8c)
 void PasswordManager::OpenFile(const char* name) {
     this->fname = name;
-    CFileFind find;
-    if (find.FindFile(name)) {
-        find.FindNextFile();
-        FILETIME ft{};
-        if (find.GetLastWriteTime(&ft)) {
-            this->date = DateTime::FromFileTime(ft);
-        }
+    auto entries = FindMatchingFiles(name);
+    if (!entries.empty()) {
+        this->date = FileTimeToDateTime(entries[0].last_write_time);
         this->Load();
     } else {
         this->fname.Empty();
@@ -442,16 +439,12 @@ void Server::ScanSavedCharacters() {
         return;
     }
 
-    CFileFind finder;
     CStringArray files;
 
-    CString pattern = g_ServerConfig.chr_base + "*.sck";
-    BOOL found = finder.FindFile(pattern);
-
-    while (found) {
-        found = finder.FindNextFile();
-        if (!finder.IsDirectory()) {
-            files.SetAtGrow(files.GetSize(), finder.GetFilePath());
+    std::string pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.sck";
+    for (const DirEntry& entry : FindMatchingFiles(pattern)) {
+        if (!entry.is_directory) {
+            files.SetAtGrow(files.GetSize(), entry.path.c_str());
         }
     }
 
@@ -6770,12 +6763,10 @@ int Server::Start(int mode) {
 #ifndef A2CLIENT
     this->FileList.RemoveAll();
 
-    CFileFind fnd;
-    bool res = fnd.FindFile(g_ServerConfig.chr_base + "*.");
-    while (res) {
-        res = fnd.FindNextFileA();
-        if (!fnd.IsDirectory()) {
-            this->FileList.Add(fnd.GetFileName());
+    std::string pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.";
+    for (const DirEntry& entry : FindMatchingFiles(pattern)) {
+        if (!entry.is_directory) {
+            this->FileList.Add(entry.filename.c_str());
         }
     }
 
@@ -6923,12 +6914,11 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     }
     else {
         filename.Format("%schr\\%s\\%u%u.a2c", (const char*)g_ServerConfig.chr_base, (const char*)player->login, player->hat_player_id, player->flags);
-        CFileFind fnd;
-        if (fnd.FindFile(filename) == 0) {
+        std::error_code ec;
+        if (!std::filesystem::exists((const char*)filename, ec)) {
             CString dir = g_ServerConfig.chr_base + "chr\\" + player->login;
-            CreateDirectory(dir, nullptr);
+            std::filesystem::create_directory((const char*)dir, ec);
         }
-        fnd.Close();
     }
 #endif
 
@@ -7728,15 +7718,13 @@ void Server::LoadSavedSacks() {
         return;
     }
 
-    CFileFind fnd;
-    BOOL found = fnd.FindFile(g_ServerConfig.chr_base + "*.sck");
-    while (found) {
-        found = fnd.FindNextFileA();
-        if (fnd.IsDirectory()) {
+    std::string sack_pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.sck";
+    for (const DirEntry& entry : FindMatchingFiles(sack_pattern)) {
+        if (entry.is_directory) {
             continue;
         }
 
-        CString file_path = fnd.GetFilePath();
+        CString file_path = entry.path.c_str();
         CFile file;
         if (!file.Open(file_path, CFile::modeRead)) {
             LogMessage("Error opening sack file " + file_path);
@@ -7762,7 +7750,7 @@ void Server::LoadSavedSacks() {
             }
         }
 
-        CString file_name = fnd.GetFileName();
+        CString file_name = entry.filename.c_str();
         int32_t x = atoi(file_name);
         int32_t y = atoi(file_name.Mid(4));
 
