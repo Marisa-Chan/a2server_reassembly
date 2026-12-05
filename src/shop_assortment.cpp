@@ -25,7 +25,7 @@ void __cdecl StackItemInArray(std::vector<Item*>* arr, Item* item) {
             return;
         }
     }
-    VecSetAtGrow(*arr, static_cast<int32_t>(arr->size()), item);
+    arr->push_back(item);
 }
 
 // 54c42a (client: 52f43e)
@@ -247,7 +247,7 @@ void ShopAssortment::AddItemsFlags(std::vector<WorldEquip>* items, AssortFlags f
     int32_t index = 0;
     while (shape_flags != 0) {
         if ((shape_flags & 1) != 0) {
-            VecSetAtGrow(shape_ids, static_cast<int32_t>(shape_ids.size()), index);
+            shape_ids.push_back(index);
         }
         index++;
         shape_flags >>= 1;
@@ -256,7 +256,7 @@ void ShopAssortment::AddItemsFlags(std::vector<WorldEquip>* items, AssortFlags f
     index = 0;
     while (material_flags != 0) {
         if ((material_flags & 1) != 0) {
-            VecSetAtGrow(material_ids, static_cast<int32_t>(material_ids.size()), index);
+            material_ids.push_back(index);
         }
         index++;
         if (index == material::bone) {
@@ -422,7 +422,7 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
                 if (tangar_items::IsDisabled(item->item_id)) {
                     delete item;
                 } else {
-                    VecSetAtGrow(item_array, static_cast<int32_t>(item_array.size()), item);
+                    item_array.push_back(item);
                 }
             }
         }
@@ -434,19 +434,19 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
             item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
             item->count = (int16_t)(item->count * Config::shop_potions_factor);
-            VecSetAtGrow(item_array, static_cast<int32_t>(item_array.size()), item);
+            item_array.push_back(item);
 
             item = new Item("Potion Medium Healing");
             item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
             item->count = (int16_t)(item->count * Config::shop_potions_factor);
-            VecSetAtGrow(item_array, static_cast<int32_t>(item_array.size()), item);
+            item_array.push_back(item);
 
             item = new Item("Potion Big Healing");
             item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
             item->count = (int16_t)(item->count * Config::shop_potions_factor);
-            VecSetAtGrow(item_array, static_cast<int32_t>(item_array.size()), item);
+            item_array.push_back(item);
         }
 
         Item* item;
@@ -455,19 +455,19 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
         item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
             item->count = (int16_t)(item->count * Config::shop_potions_factor);
-        VecSetAtGrow(item_array, static_cast<int32_t>(item_array.size()), item);
+        item_array.push_back(item);
 
         item = new Item("Potion Medium Mana");
         item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
             item->count = (int16_t)(item->count * Config::shop_potions_factor);
-        VecSetAtGrow(item_array, static_cast<int32_t>(item_array.size()), item);
+        item_array.push_back(item);
 
         item = new Item("Potion Big Mana");
         item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
             item->count = (int16_t)(item->count * Config::shop_potions_factor);
-        VecSetAtGrow(item_array, static_cast<int32_t>(item_array.size()), item);
+        item_array.push_back(item);
     }
 
     if (max_count > 1000) {

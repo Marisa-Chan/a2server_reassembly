@@ -439,16 +439,16 @@ int32_t ParseConfig(const char* fname) {
                 continue; // Empty maps lines don't increment line_num (matches original)
             }
             if (eq_pos == -1) {
-                VecSetAtGrow(g_ServerConfig.map_names, static_cast<int32_t>(g_ServerConfig.map_names.size()), lowered);
-                VecSetAtGrow(g_ServerConfig.map_durations, static_cast<int32_t>(g_ServerConfig.map_durations.size()), 0x7FFFFFFF);
+                g_ServerConfig.map_names.push_back(lowered);
+                g_ServerConfig.map_durations.push_back(0x7FFFFFFF);
             } else {
                 std::string temp(lowered);
                 lowered = StrLeft(lowered, eq_pos);
                 StrTrimRight(lowered);
                 temp = StrMid(temp, eq_pos + 1);
                 StrTrimLeft(temp);
-                VecSetAtGrow(g_ServerConfig.map_names, static_cast<int32_t>(g_ServerConfig.map_names.size()), lowered);
-                VecSetAtGrow(g_ServerConfig.map_durations, static_cast<int32_t>(g_ServerConfig.map_durations.size()), atoi(temp.c_str()));
+                g_ServerConfig.map_names.push_back(lowered);
+                g_ServerConfig.map_durations.push_back(atoi(temp.c_str()));
             }
         } else if (eq_pos != -1 && section_name != "bannedplayers") {
             // Key=value line (not in bannedplayers section)
@@ -573,15 +573,15 @@ int32_t ParseConfig(const char* fname) {
             if (section_name == "bannedips") {
                 StrTrimLeft(lowered);
                 StrTrimRight(lowered);
-                VecSetAtGrow(g_ServerConfig.banned_ips, static_cast<int32_t>(g_ServerConfig.banned_ips.size()), lowered);
+                g_ServerConfig.banned_ips.push_back(lowered);
             } else if (section_name == "bannedplayers") {
                 StrTrimLeft(original_line);
                 StrTrimRight(original_line);
-                VecSetAtGrow(g_ServerConfig.banned_names, static_cast<int32_t>(g_ServerConfig.banned_names.size()), original_line);
+                g_ServerConfig.banned_names.push_back(original_line);
             } else if (section_name == "reporttowww") {
                 StrTrimLeft(lowered);
                 StrTrimRight(lowered);
-                VecSetAtGrow(g_ServerConfig.report_to_www, static_cast<int32_t>(g_ServerConfig.report_to_www.size()), lowered);
+                g_ServerConfig.report_to_www.push_back(lowered);
             } else {
                 StrTrimRight(lowered);
                 if (static_cast<int32_t>(lowered.size()) != 0) {

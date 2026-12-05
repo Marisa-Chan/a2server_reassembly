@@ -79,7 +79,7 @@ int32_t CMultiShopShelf::AddItem(Item** item_ptr) {
         }
     }
 
-    VecSetAtGrow(this->items, static_cast<int32_t>(this->items.size()), item);
+    this->items.push_back(item);
     return 0;
 }
 
@@ -502,7 +502,7 @@ bool CMultiShopTemplate::OpenShopFor(Unit* unit) {
     }
     CMultiShopInstance* shop_instance = this->CreateInstance(unit);
     shop_instance->SetUnit(unit);
-    VecSetAtGrow(this->shop_instances, static_cast<int32_t>(this->shop_instances.size()), shop_instance);
+    this->shop_instances.push_back(shop_instance);
     shop_instance->SendShelfState(-1);
     return true;
 }

@@ -234,7 +234,7 @@ MapAlm::MapAlm(const char* filename) {
                     building->bridge_width = 0;
                     building->bridge_height = 0;
                 }
-                VecSetAtGrow(this->map_buildings, static_cast<int32_t>(this->map_buildings.size()), building);
+                this->map_buildings.push_back(building);
             }
             break;
         case alm_section::players:
@@ -248,7 +248,7 @@ MapAlm::MapAlm(const char* filename) {
                 for (int32_t j = 0; j < 0x10; j++) {
                     file->Read(&player->diplomacy[j], 2);
                 }
-                VecSetAtGrow(this->map_players, static_cast<int32_t>(this->map_players.size()), player);
+                this->map_players.push_back(player);
             }
             this->loading_player = this->map_players.data()[0];
             break;
@@ -315,7 +315,7 @@ MapAlm::MapAlm(const char* filename) {
                 } else {
                     this->sacks.data()[unit->sack_id]->unit_id = unit->unit_id;
                 }
-                VecSetAtGrow(this->units_datas, static_cast<int32_t>(this->units_datas.size()), unit);
+                this->units_datas.push_back(unit);
             }
             break;
         case alm_section::logic: {
@@ -374,16 +374,16 @@ MapAlm::MapAlm(const char* filename) {
                     file->Read(&item_id, 4);
                     file->Read(&wielded, 2);
                     file->Read(&effect_id, 4);
-                    VecSetAtGrow(sack->item_ids, static_cast<int32_t>(sack->item_ids.size()), item_id);
-                    VecSetAtGrow(sack->items_wielded, static_cast<int32_t>(sack->items_wielded.size()), wielded);
-                    VecSetAtGrow(sack->item_effect_ids, static_cast<int32_t>(sack->item_effect_ids.size()), effect_id);
+                    sack->item_ids.push_back(item_id);
+                    sack->items_wielded.push_back(wielded);
+                    sack->item_effect_ids.push_back(effect_id);
                     if (effect_id != 0) {
                         MapEffectData* eff = this->effects[effect_id - 1];
                         eff->effect_id = j;
                         eff->sack = sack;
                     }
                 }
-                VecSetAtGrow(this->sacks, static_cast<int32_t>(this->sacks.size()), sack);
+                this->sacks.push_back(sack);
             }
             break;
         case alm_section::effects: {
@@ -403,9 +403,9 @@ MapAlm::MapAlm(const char* filename) {
                     for (int32_t j = 0; j < num_mods; j++) {
                         MapEffectModifier mod;
                         file->Read(&mod, sizeof(MapEffectModifier));
-                        VecSetAtGrow(eff->modifiers_data, static_cast<int32_t>(eff->modifiers_data.size()), mod);
+                        eff->modifiers_data.push_back(mod);
                     }
-                    VecSetAtGrow(this->effects, static_cast<int32_t>(this->effects.size()), eff);
+                    this->effects.push_back(eff);
                 }
                 break;
             }
@@ -413,24 +413,24 @@ MapAlm::MapAlm(const char* filename) {
             for (int32_t i = 0; i < groups_count; i++) {
                 MapGroupData* grp = new MapGroupData{};
                 file->Read(grp, sizeof(MapGroupData));
-                VecSetAtGrow(this->groups, static_cast<int32_t>(this->groups.size()), grp);
+                this->groups.push_back(grp);
             }
             break;
         case alm_section::inns_shops:
             for (int32_t i = 0; i < tavern_count; i++) {
                 MapInnData* inn = new MapInnData{};
                 file->Read(inn, sizeof(MapInnData));
-                VecSetAtGrow(this->taverns, static_cast<int32_t>(this->taverns.size()), inn);
+                this->taverns.push_back(inn);
             }
             for (int32_t i = 0; i < shop_count; i++) {
                 MapShopData* shop = new MapShopData{};
                 file->Read(shop, sizeof(MapShopData));
-                VecSetAtGrow(this->shops, static_cast<int32_t>(this->shops.size()), shop);
+                this->shops.push_back(shop);
             }
             for (int32_t i = 0; i < pointer_count; i++) {
                 MapPointerData* pointer = new MapPointerData{};
                 file->Read(pointer, sizeof(MapPointerData));
-                VecSetAtGrow(this->pointers, static_cast<int32_t>(this->pointers.size()), pointer);
+                this->pointers.push_back(pointer);
             }
             break;
         case alm_section::music:
@@ -438,7 +438,7 @@ MapAlm::MapAlm(const char* filename) {
             for (int32_t i = 0; i < music_count; i++) {
                 MapMusicInfo* music = new MapMusicInfo{};
                 file->Read(music, sizeof(MapMusicInfo));
-                VecSetAtGrow(this->music_info, static_cast<int32_t>(this->music_info.size()), music);
+                this->music_info.push_back(music);
             }
             break;
         default:
@@ -462,7 +462,7 @@ MapAlm::MapAlm(const char* filename) {
             this->loading_player = new MapPlayerData(1, 1);
             this->loading_player->gold = 5000;
             this->loading_player->flags = 0;
-            VecSetAtGrow(this->map_players, static_cast<int32_t>(this->map_players.size()), this->loading_player);
+            this->map_players.push_back(this->loading_player);
         }
         if (has_info_section == 0) {
             this->map_name[0] = '\0';

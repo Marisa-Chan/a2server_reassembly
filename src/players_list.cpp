@@ -373,7 +373,7 @@ void PlayersList::ProcessPlayerTimeouts() {
                 }
             }
             if (!already_in_list) {
-                VecSetAtGrow(g_Server->FileList, static_cast<int32_t>(g_Server->FileList.size()), player->login);
+                g_Server->FileList.push_back(player->login);
             }
 
             g_Server->HatKeepaliveTick();

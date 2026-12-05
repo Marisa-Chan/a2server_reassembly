@@ -129,7 +129,7 @@ void PasswordManager::Load() {
         strcpy(buf, login.c_str());
         buf[static_cast<int32_t>(login.size())] = '\x01';
         strcpy(buf + static_cast<int32_t>(login.size()) + 1, password.c_str());
-        VecSetAtGrow(this->content, static_cast<int32_t>(this->content.size()), buf);
+        this->content.push_back(buf);
     }
     file.Close();
 }
@@ -445,7 +445,7 @@ void Server::ScanSavedCharacters() {
     std::string pattern = std::string(g_ServerConfig.chr_base.c_str()) + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
-            VecSetAtGrow(files, static_cast<int32_t>(files.size()), entry.path.c_str());
+            files.push_back(entry.path.c_str());
         }
     }
 
@@ -7030,7 +7030,7 @@ int Server::LoadGame(std::string map_name) {
                 uint8_t x = building->position->GetX();
                 uint8_t y = building->position->GetY();
                 uint16_t cell = (x - 1) | ((y - 1) << 8);
-                VecSetAtGrow(this->map_loader.drop_locations, static_cast<int32_t>(this->map_loader.drop_locations.size()), cell);
+                this->map_loader.drop_locations.push_back(cell);
             }
         }
     }
