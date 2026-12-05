@@ -158,15 +158,15 @@ void VisTav::DoOpen() {
         int32_t ids[32];
         int32_t count;
         ScenarioEnterInn(ids, &count);
-        this->entrie_id.RemoveAll();
+        this->entrie_id.clear();
         for (int32_t i = 0; i < count; i++) {
-            this->entrie_id.Add(ids[i]);
+            this->entrie_id.push_back(ids[i]);
         }
     }
 
     this->avail_entries.RemoveAll();
     this->reserved_entries.RemoveAll();
-    for (int32_t i = 0; i < this->entrie_id.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->entrie_id.size()); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
             this->avail_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
@@ -192,44 +192,44 @@ void VisTav::DoOpen() {
 
     this->scene->LoadUnitSprites();
 
-    CStringArray names;
+    std::vector<CString> names;
     CString name;
 
     for (int32_t i = 0; i < 10; i++) {
         name.Format("graphics\\interface\\inn\\candle\\t%.4d.bmp", i);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         this->scene->anims[0].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 0; i < 0x15; i++) {
         name.Format("graphics\\interface\\inn\\cauldron\\t%.4d.bmp", i);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         this->scene->anims[1].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 1; i <= 0x18; i++) {
         name.Format("graphics\\interface\\inn\\tender\\breath\\br%.4d.bmp", i);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         this->scene->anims[2].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 1; i <= 0x28; i++) {
         name.Format("graphics\\interface\\inn\\tender\\drink\\dr%.4d.bmp", i);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         this->scene->anims[3].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     this->right_panel->LoadRightPanelBmps();
     this->right_panel->ResetButtonStates();
@@ -512,7 +512,7 @@ void VisTav::RetalkAvailNpc() {
 
 // 49e2e3 (client: 4a2311)
 int32_t VisTav::FindEntryIndexForUnit(CUnit* unit) {
-    for (int32_t i = 0; i < this->entrie_id.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->entrie_id.size()); i++) {
         if (unit->serverId == ScenarioTavernEntryId(this->entrie_id[i]).entry_id) {
             return i;
         }
@@ -613,7 +613,7 @@ void VisTav::DrawBackground(CRect* rect) {
 VisTav::~VisTav() {
     this->FreeTavernSfx();
     this->avail_entries.RemoveAll();
-    this->entrie_id.RemoveAll();
+    this->entrie_id.clear();
 
     this->RemoveChild(this->info_panel);
     this->info_panel = nullptr;
@@ -1157,7 +1157,7 @@ void VisTavRightPanel::InitRightPanel() {
     }
     this->bmp_area = nullptr;
 
-    this->texts.SetSize(3, -1);
+    this->texts.resize(3);
     this->texts[0] = TxtFile::AllLines[0xF3];
     this->texts[1] = TxtFile::AllLines[0xF2];
     this->texts[2] = TxtFile::AllLines[0xE8];
@@ -1330,17 +1330,17 @@ VisTavSceneAnim::VisTavSceneAnim() {
 // 40105a (client: 40105a)
 VisTavSceneAnim::~VisTavSceneAnim() {
     this->FreeAnimFrames();
-    this->names.RemoveAll();
+    this->names.clear();
 }
 
 
 // 4010ee (client: 4010ee)
-void VisTavSceneAnim::LoadAnimFrames(CStringArray* names) {
+void VisTavSceneAnim::LoadAnimFrames(std::vector<CString>* names) {
     MainWindow* main_wnd = GetMainWindow();
 
-    this->frames.SetSize(names->GetSize(), -1);
+    this->frames.SetSize(static_cast<int32_t>(names->size()), -1);
     for (int32_t i = 0; i < this->frames.GetSize(); i++) {
-        this->frames[i] = new CBmp64(names->GetAt(i));
+        this->frames[i] = new CBmp64((*names)[i]);
         if (main_wnd->music_update_proc != nullptr) {
             main_wnd->music_update_proc();
         }
@@ -2499,15 +2499,15 @@ void VisTavDruid::DoOpen() {
         int32_t ids[32];
         int32_t count;
         ScenarioEnterInn(ids, &count);
-        this->entrie_id.RemoveAll();
+        this->entrie_id.clear();
         for (int32_t i = 0; i < count; i++) {
-            this->entrie_id.Add(ids[i]);
+            this->entrie_id.push_back(ids[i]);
         }
     }
 
     this->avail_entries.RemoveAll();
     this->reserved_entries.RemoveAll();
-    for (int32_t i = 0; i < this->entrie_id.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->entrie_id.size()); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
             this->avail_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
@@ -2535,35 +2535,35 @@ void VisTavDruid::DoOpen() {
 
     VisTavSceneDruid* scene_druid = (VisTavSceneDruid*)this->scene;
 
-    CStringArray names;
+    std::vector<CString> names;
     CString name;
 
     for (int32_t i = 0; i < 10; i++) {
         name.Format("graphics\\interface\\inn_druid\\waterdrop\\d%.4d.bmp", i + 1);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_druid->anims_druid[0].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 0; i < 0x28; i++) {
         name.Format("graphics\\interface\\inn_druid\\taverner\\a1%.4d.bmp", i + 1);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_druid->anims_druid[1].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 0; i < 0x1E; i++) {
         name.Format("graphics\\interface\\inn_druid\\taverner\\a2%.4d.bmp", i + 1);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_druid->anims_druid[2].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     this->right_panel->LoadRightPanelBmps();
     this->right_panel->ResetButtonStates();
@@ -2757,15 +2757,15 @@ void VisTavKaarg::DoOpen() {
         int32_t ids[32];
         int32_t count;
         ScenarioEnterInn(ids, &count);
-        this->entrie_id.RemoveAll();
+        this->entrie_id.clear();
         for (int32_t i = 0; i < count; i++) {
-            this->entrie_id.Add(ids[i]);
+            this->entrie_id.push_back(ids[i]);
         }
     }
 
     this->avail_entries.RemoveAll();
     this->reserved_entries.RemoveAll();
-    for (int32_t i = 0; i < this->entrie_id.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->entrie_id.size()); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
             this->avail_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
@@ -2793,53 +2793,53 @@ void VisTavKaarg::DoOpen() {
 
     VisTavSceneKaarg* scene_kaarg = (VisTavSceneKaarg*)this->scene;
 
-    CStringArray names;
+    std::vector<CString> names;
     CString name;
 
     for (int32_t i = 0; i < 0xF; i++) {
         name.Format("graphics\\interface\\inn_kaarg\\taverner\\a1%.4d.bmp", i + 1);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_kaarg->anims_kaarg[0].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 0; i < 0x19; i++) {
         name.Format("graphics\\interface\\inn_kaarg\\taverner\\a2%.4d.bmp", i + 1);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_kaarg->anims_kaarg[1].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 0; i < 3; i++) {
         name.Format("graphics\\interface\\inn_kaarg\\taverner\\a3%.4d.bmp", i + 1);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_kaarg->anims_kaarg[2].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 0; i < 7; i++) {
         name.Format("graphics\\interface\\inn_kaarg\\taverner\\a4%.4d.bmp", i);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_kaarg->anims_kaarg[3].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     for (int32_t i = 0; i < 0x1D; i++) {
         name.Format("graphics\\interface\\inn_kaarg\\taverner\\a5%.4d.bmp", i);
-        names.Add(name);
+        names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         scene_kaarg->anims_kaarg[4].LoadAnimFrames(&names);
     }
-    names.RemoveAll();
+    names.clear();
 
     this->right_panel->LoadRightPanelBmps();
     this->right_panel->ResetButtonStates();

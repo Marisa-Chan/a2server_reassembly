@@ -167,7 +167,7 @@ void VisFameDocument::UpdateArrowStates() {
     int32_t last = this->fame->m_Documents.GetUpperBound();
     if (this->selected_doc == last) {
         FameDocumentView& doc = this->fame->m_Documents[this->selected_doc];
-        if (doc.wrapped_lines.GetSize() <= (int32_t)doc.top_line + 0x15) {
+        if (static_cast<int32_t>(doc.wrapped_lines.size()) <= (int32_t)doc.top_line + 0x15) {
             this->bmp_cur_right = this->bmp_rightarrow[0];
         }
     }
@@ -541,7 +541,7 @@ void FameDocumentView::Clear() {
 
     this->picture = nullptr;
     this->str.Empty();
-    this->wrapped_lines.RemoveAll();
+    this->wrapped_lines.clear();
 }
 
 // 4abf0f (client: 4aff1f)
@@ -576,7 +576,7 @@ void FameDocumentView::operator=(const FameDocumentView& b) {
 // 4abf35 (client: 4aff45)
 bool FameDocumentView::ScrollDown() {
     int32_t next = this->top_line + 0x15;
-    if (next < this->wrapped_lines.GetSize()) {
+    if (next < static_cast<int32_t>(this->wrapped_lines.size())) {
         this->top_line = next;
         return true;
     }
@@ -625,7 +625,7 @@ void FameDocumentView::LoadDocument() {
         sprintf(buffer, "main\\text\\Docs\\%d.txt", this->doc_id);
 #endif
         ReadFileToString(buffer, &this->str);
-        this->wrapped_lines.Copy(g_font4->StringArrayForRect(this->rect, this->str));
+        this->wrapped_lines = g_font4->StringArrayForRect(this->rect, this->str);
     }
     this->top_line = 0;
 }

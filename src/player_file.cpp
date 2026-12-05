@@ -526,8 +526,8 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
     }
 #endif
 
-    this->characterRosterFilePaths.RemoveAll();
-    this->characterRosterNames.RemoveAll();
+    this->characterRosterFilePaths.clear();
+    this->characterRosterNames.clear();
     this->characterRosterHatId.RemoveAll();
 
     if (mwnd->sessionMode != SESSION_LOCAL_BATTLE) {
@@ -569,8 +569,8 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
                         hatid.id2 = sec->id2;
 #ifndef A2CLIENT
                         ftimes.insert(ftimes.begin() + idx, entry.last_write_time);
-                        this->characterRosterFilePaths.InsertAt(idx, entry.filename.c_str());
-                        this->characterRosterNames.InsertAt(idx, this->character_name);
+                        VecInsertAt(this->characterRosterFilePaths, idx, entry.filename.c_str());
+                        VecInsertAt(this->characterRosterNames, idx, this->character_name);
 
                         if (val == 0) {
                             this->characterRosterHatId.InsertAt(idx, hatid);
@@ -587,16 +587,16 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
                         if (val == 0) {
                             ftimes.insert(ftimes.begin() + idx, entry.last_write_time);
                             this->characterRosterHatId.InsertAt(idx, hatid);
-                            this->characterRosterFilePaths.InsertAt(idx, entry.filename.c_str());
-                            this->characterRosterNames.InsertAt(idx, this->character_name);
+                            VecInsertAt(this->characterRosterFilePaths, idx, entry.filename.c_str());
+                            VecInsertAt(this->characterRosterNames, idx, this->character_name);
                         }
                         else {
                             for (int i = 0; i < this->hat_char_ids.GetSize(); i++) {
                                 if (this->hat_char_ids[i].id == hatid.id) {
                                     ftimes.insert(ftimes.begin() + idx, entry.last_write_time);
                                     this->characterRosterHatId.InsertAt(idx, hatid);
-                                    this->characterRosterFilePaths.InsertAt(idx, entry.filename.c_str());
-                                    this->characterRosterNames.InsertAt(idx, this->character_name);
+                                    VecInsertAt(this->characterRosterFilePaths, idx, entry.filename.c_str());
+                                    VecInsertAt(this->characterRosterNames, idx, this->character_name);
                                     break;
                                 }
                             }
@@ -612,5 +612,5 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
         this->LoadCharacterRosterEntry(this->selectedCharacterRosterFileIndex);
     }
 
-    this->characterRosterNames.Add(txt_main.GetLine(120)); // New character
+    this->characterRosterNames.push_back(txt_main.GetLine(120)); // New character
 }

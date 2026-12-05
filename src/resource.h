@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <afxtempl.h>
+#include "core/vec_util.h"
 
 #include "core/binary_file.h"
 
@@ -132,7 +133,7 @@ struct ResBase {
     int GetInt32Array(const char* fpath, const char* fname, CArray<uint32_t>* array); // 4eae99 (client: 4f03c9)
     int GetInt32Array(const char* fpath, const char* fname, CArray<int32_t>* array); // 4eafb6 (client: 4f04e6)
 
-    int GetStringArray(const char* fpath, const char* fname, CStringArray* array); // 4eb0d3 (client: 4f0603)
+    int GetStringArray(const char* fpath, const char* fname, std::vector<CString>* array); // 4eb0d3 (client: 4f0603)
 
     void RebuildFat(); // 4e99c4 (client: 4eeef4)
     uint8_t* AllocData(uint32_t size); // 4e9bb6 (client: 4ef0e6)

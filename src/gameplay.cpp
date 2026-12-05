@@ -97,15 +97,15 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
         fnt = g_font2;
     }
 
-    bool restart = this->text.GetSize() == 0;
+    bool restart = static_cast<int32_t>(this->text.size()) == 0;
 
 #ifdef A2CLIENT
     // CHAT_logStrings hook (4021FE): every added chat line is echoed
     // to the client log
     LogMessage(CString(msg));
 #endif
-    CStringArray& lines = fnt->StringArrayForRect(this->out_area, msg);
-    for (int i = 0; i < lines.GetSize(); i++) {
+    std::vector<CString>& lines = fnt->StringArrayForRect(this->out_area, msg);
+    for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
         CString& s = lines[i];
         for (int j = 0; j < s.GetLength(); j++) {
             if (s[j] == '\r') {
@@ -113,9 +113,9 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
             }
         }
 
-        this->text.Add(s);
-        this->color.Add(clr);
-        this->times.Add(t);
+        this->text.push_back(s);
+        this->color.push_back(clr);
+        this->times.push_back(t);
     }
 
     if (restart) {
@@ -123,10 +123,10 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
         this->elapsed_time = 0;
     }
 
-    while (this->text.GetSize() > this->max_size) {
-        this->text.RemoveAt(0);
-        this->color.RemoveAt(0);
-        this->times.RemoveAt(0);
+    while (static_cast<int32_t>(this->text.size()) > this->max_size) {
+        VecRemoveAt(this->text, 0);
+        VecRemoveAt(this->color, 0);
+        VecRemoveAt(this->times, 0);
     }
 }
 
@@ -134,8 +134,8 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
 void HudMessageLog::AddWithCheck(const char* msg, uint16_t* clr, uint32_t t) {
     this->dirty = 1;
 
-    CStringArray& lines = g_font1->StringArrayForRect(this->out_area, msg);
-    for (int i = 0; i < lines.GetSize(); i++) {
+    std::vector<CString>& lines = g_font1->StringArrayForRect(this->out_area, msg);
+    for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
         CString& s = lines[i];
         for (int j = 0; j < s.GetLength(); j++) {
             if (s[j] == '\r') {
@@ -143,34 +143,34 @@ void HudMessageLog::AddWithCheck(const char* msg, uint16_t* clr, uint32_t t) {
             }
         }
 
-        if (lines.GetSize() == 1 && this->text.GetSize() != 0) {
-            if (this->text[this->text.GetUpperBound()] == s) {
+        if (static_cast<int32_t>(lines.size()) == 1 && static_cast<int32_t>(this->text.size()) != 0) {
+            if (this->text[(static_cast<int32_t>(this->text.size()) - 1)] == s) {
                 return;
             }
         }
 
-        this->text.Add(s);
-        this->color.Add(clr);
-        this->times.Add(t);
+        this->text.push_back(s);
+        this->color.push_back(clr);
+        this->times.push_back(t);
     }
 
-    if (this->text.GetSize() == 1) {
+    if (static_cast<int32_t>(this->text.size()) == 1) {
         this->timestamp = timeGetTime();
         this->elapsed_time = 0;
     }
 
-    while (this->text.GetSize() > this->max_size) {
-        this->text.RemoveAt(0);
-        this->color.RemoveAt(0);
-        this->times.RemoveAt(0);
+    while (static_cast<int32_t>(this->text.size()) > this->max_size) {
+        VecRemoveAt(this->text, 0);
+        VecRemoveAt(this->color, 0);
+        VecRemoveAt(this->times, 0);
     }
 }
 
 // 4021d2 (client: 4021d2)
 void HudMessageLog::Clear() {
-    this->text.RemoveAll();
-    this->color.RemoveAll();
-    this->times.RemoveAll();
+    this->text.clear();
+    this->color.clear();
+    this->times.clear();
 }
 
 // 40261a (client: 40261a)
@@ -188,7 +188,7 @@ void HudMessageLog::Draw() {
         fnt = g_font2;
     }
 
-    for (int i = 0; i < this->text.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(this->text.size()); i++) {
         CString s = this->text[i];
 #ifdef A2CLIENT
         // CHAT_tilde1/2 hooks (40270A/40275E): double tildes so the font
@@ -227,7 +227,7 @@ void HudMessageLog::SetRect(const CRect& r) {
 
 // 402585 (client: 402585)
 void HudMessageLog::Update() {
-    if (this->text.GetSize() == 0) {
+    if (static_cast<int32_t>(this->text.size()) == 0) {
         return;
     }
 
@@ -239,9 +239,9 @@ void HudMessageLog::Update() {
     if (this->times[0] < this->elapsed_time) {
         this->elapsed_time = 0;
 
-        this->text.RemoveAt(0);
-        this->color.RemoveAt(0);
-        this->times.RemoveAt(0);
+        VecRemoveAt(this->text, 0);
+        VecRemoveAt(this->color, 0);
+        VecRemoveAt(this->times, 0);
     }
 }
 
@@ -1057,11 +1057,11 @@ void VisChatInputBox::Draw() {
     CRect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
-    for (int32_t i = 0; i < this->history.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->history.size()); i++) {
         if (i == 0) {
             this->DrawInputLine(&this->history[0]);
         } else {
-            this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (this->history.GetSize() - i + 1), this->history[i], CGameFont::ALIGN_LEFT_TOP, this->clr);
+            this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) - i + 1), this->history[i], CGameFont::ALIGN_LEFT_TOP, this->clr);
         }
     }
 
@@ -1071,7 +1071,7 @@ void VisChatInputBox::Draw() {
         line = this->input_line;
     }
 
-    if (this->history.GetSize() == 0) {
+    if (static_cast<int32_t>(this->history.size()) == 0) {
         this->DrawInputLine(&line);
     } else {
         this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight(), line, CGameFont::ALIGN_LEFT_TOP, this->clr);
@@ -1096,7 +1096,7 @@ int32_t VisChatInputBox::OnKeyDown(uint32_t wparam) {
         break;
     case VK_RETURN:
         if (this->input_line.GetLength() != 0) {
-            this->history.Add(this->input_line);
+            this->history.push_back(this->input_line);
             this->input_line.Empty();
         }
         // fall through
@@ -1137,7 +1137,7 @@ int32_t VisChatInputBox::OnChar(uint32_t wparam) {
 // 43ad35 (client: 43d144)
 void VisChatInputBox::WriteData(void* buf) {
     CString* out = (CString*)buf;
-    for (int32_t i = 0; i < this->history.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->history.size()); i++) {
         *out += this->history[i];
     }
 }
@@ -1164,24 +1164,24 @@ int32_t VisChatInputBox::GetMatchPlayerIndex() {
 
 // 43ad86 (client: 43d195) - commit current line to history
 void VisChatInputBox::SaveHistoryBackup() {
-    this->history_backup.Copy(this->history);
+    this->history_backup = this->history;
 }
 
 // 43ac8c (client: 43d09b) - reset input/history state
 void VisChatInputBox::ResetInputState() {
     this->match_player_index = -1;
     this->match_name_length = 0;
-    this->history.RemoveAll();
+    this->history.clear();
     this->input_line.Empty();
 }
 
 // 43ada3 (client: 43d1b2) - recall previous line from history
 void VisChatInputBox::RecallHistoryPrev() {
-    this->history.Copy(this->history_backup);
+    this->history = this->history_backup;
     this->input_line.Empty();
-    if (this->history.GetSize() != 0) {
-        this->input_line = this->history[this->history.GetUpperBound()];
-        this->history.RemoveAt(this->history.GetUpperBound(), 1);
+    if (static_cast<int32_t>(this->history.size()) != 0) {
+        this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
+        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
     }
 }
 
@@ -1191,14 +1191,14 @@ void VisChatInputBox::AppendInputChar(uint8_t ch) {
         this->input_line += (char)ch;
         MainWindow* main_wnd = GetMainWindow();
         main_wnd->vis_map_context->full_redraw_requested = 1;
-    } else if (this->history.GetSize() < 2) {
+    } else if (static_cast<int32_t>(this->history.size()) < 2) {
         int32_t pos = this->input_line.ReverseFind(' ');
         if (pos < 10) {
-            this->history.Add(this->input_line);
+            this->history.push_back(this->input_line);
             this->input_line.Empty();
         } else {
             CString left = this->input_line.Left(pos + 1);
-            this->history.Add(left);
+            this->history.push_back(left);
             this->input_line = this->input_line.Right(this->input_line.GetLength() - pos - 1);
         }
         this->input_line.TrimLeft();
@@ -1210,9 +1210,9 @@ void VisChatInputBox::AppendInputChar(uint8_t ch) {
 void VisChatInputBox::BackspaceInputChar() {
     this->input_line = this->input_line.Left(this->input_line.GetLength() - 1);
     this->input_line.TrimLeft();
-    if (this->input_line.GetLength() == 0 && this->history.GetSize() > 0) {
-        this->input_line = this->history[this->history.GetUpperBound()];
-        this->history.RemoveAt(this->history.GetUpperBound(), 1);
+    if (this->input_line.GetLength() == 0 && static_cast<int32_t>(this->history.size()) > 0) {
+        this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
+        VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
         this->input_line.TrimLeft();
     }
 }
@@ -1291,25 +1291,25 @@ void VisChatInputBox::CompletePlayerName() {
     }
     int32_t word_end = pos;
     MakeLowerDosCp(&word);
-    CStringArray candidates;
+    std::vector<CString> candidates;
     for (int32_t i = 0; i < map->map_players.GetSize(); i++) {
         MapPlayerData* player = map->map_players[i];
         if (player != 0 && (player->flags & 1) == 0) {
-            candidates.Add(player->name);
+            candidates.push_back(player->name);
         }
     }
     for (int32_t i = 0; i < word.GetLength(); i++) {
         int32_t j = 0;
-        while (j < candidates.GetSize()) {
+        while (j < static_cast<int32_t>(candidates.size())) {
             CString cand = candidates[j];
             MakeLowerDosCp(&cand);
             if (i >= cand.GetLength() || word[i] != cand[i]) {
-                candidates.RemoveAt(j, 1);
+                VecRemoveAt(candidates, j, 1);
             } else {
                 j++;
             }
         }
-        if (candidates.GetSize() == 0) {
+        if (static_cast<int32_t>(candidates.size()) == 0) {
             return;
         }
     }
@@ -1339,10 +1339,10 @@ void VisChatInputBox::DrawInputLine(CString* str) {
 #ifdef A2CLIENT
     // CHAT_tilde0 hook (43D976): double tildes in the chat input line so
     // the font renderer shows a literal tilde instead of a color-code escape
-    this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (this->history.GetSize() + 1),
+    this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) + 1),
                           TangarDoubleTilde((const char*)*str), CGameFont::ALIGN_LEFT_TOP, this->clr);
 #else
-    this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (this->history.GetSize() + 1), *str, CGameFont::ALIGN_LEFT_TOP, this->clr);
+    this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) + 1), *str, CGameFont::ALIGN_LEFT_TOP, this->clr);
 #endif
     if (!str->IsEmpty() && (*str)[0] == '-') {
         CString name_part = str->Mid(1);
@@ -1391,7 +1391,7 @@ void VisChatBar::OnCreate() {
 // previously sent messages navigable with Up/Down in the chat console.
 // Each entry is the list of wrapped lines; restoring writes all but the
 // last line back into the wrap array and the last line into input_line.
-static std::list<CStringArray*> s_sent_history;
+static std::list<std::vector<CString>*> s_sent_history;
 static int32_t s_history_index = 0;
 #endif
 
@@ -1403,33 +1403,33 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_UP) {
         if (s_history_index > 0 && this->text_block != nullptr) {
             s_history_index--;
-            CStringArray* entry = *ListNth(s_sent_history, s_history_index);
-            this->text_block->history.RemoveAll();
-            for (int32_t i = 0; i < entry->GetSize() - 1; i++) {
-                this->text_block->history.Add((*entry)[i]);
+            std::vector<CString>* entry = *ListNth(s_sent_history, s_history_index);
+            this->text_block->history.clear();
+            for (int32_t i = 0; i < static_cast<int32_t>(entry->size()) - 1; i++) {
+                this->text_block->history.push_back((*entry)[i]);
             }
-            this->text_block->input_line = (*entry)[entry->GetUpperBound()];
+            this->text_block->input_line = (*entry)[(static_cast<int32_t>(entry->size()) - 1)];
         }
         return 1;
     }
     if (wparam == VK_DOWN) {
         if (s_history_index + 1 < static_cast<int32_t>(s_sent_history.size()) && this->text_block != nullptr) {
             s_history_index++;
-            CStringArray* entry = *ListNth(s_sent_history, s_history_index);
-            this->text_block->history.RemoveAll();
-            for (int32_t i = 0; i < entry->GetSize() - 1; i++) {
-                this->text_block->history.Add((*entry)[i]);
+            std::vector<CString>* entry = *ListNth(s_sent_history, s_history_index);
+            this->text_block->history.clear();
+            for (int32_t i = 0; i < static_cast<int32_t>(entry->size()) - 1; i++) {
+                this->text_block->history.push_back((*entry)[i]);
             }
-            this->text_block->input_line = (*entry)[entry->GetUpperBound()];
+            this->text_block->input_line = (*entry)[(static_cast<int32_t>(entry->size()) - 1)];
         }
         return 1;
     }
     if (wparam == VK_RETURN) {
         // consoleEnter + addString: VisChatInputBox::OnKeyDown already moved any
         // non-empty input_line into history; empty Enter closes without sending.
-        if (this->text_block != nullptr && this->text_block->history.GetSize() != 0) {
-            CStringArray* entry = new CStringArray();
-            entry->Copy(this->text_block->history);
+        if (this->text_block != nullptr && static_cast<int32_t>(this->text_block->history.size()) != 0) {
+            std::vector<CString>* entry = new std::vector<CString>();
+            *entry = this->text_block->history;
             s_sent_history.push_back(entry);
             s_history_index = static_cast<int32_t>(s_sent_history.size());
             this->text_block->SaveHistoryBackup();

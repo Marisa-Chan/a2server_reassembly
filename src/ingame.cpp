@@ -44,7 +44,7 @@ CGamePalette* g_pal_projectile_; //665494
 
 CA16* g_spr_smoke[2]; //6610f8
 
-CStringArray g_WwwServerList; // 666a00
+std::vector<CString> g_WwwServerList; // 666a00
 
 
 

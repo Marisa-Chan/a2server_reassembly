@@ -1,6 +1,7 @@
 #pragma once
 #include <winsock2.h>
 #include <afx.h>
+#include "core/vec_util.h"
 #include <afxwin.h>
 #include "vis_core.h"
 #include "vis_fame.h"
@@ -264,7 +265,7 @@ public:
     uint8_t gap_0x68[0x20] = { 0 };
     int32_t color = 0;
     UserShortcut shortcuts[9];
-    CStringArray characterRosterNames;
+    std::vector<CString> characterRosterNames;
     int32_t phased_in = 0;
     int32_t last_autosave_tick = 0;
     int32_t skill_tier1 = 1;
@@ -279,15 +280,15 @@ public:
     // writes 0x10 further than the server's 49248a)
     CArray<HatCharId> pending_hat_downloads;
 #endif
-    CStringArray characterRosterFilePaths;
+    std::vector<CString> characterRosterFilePaths;
     int32_t selectedCharacterRosterFileIndex = -1;
-    CWordArray word_array;
+    std::vector<uint16_t> word_array;
 };
 
 struct PhoneBook {
     CString entry;
     CString dial;
-    CStringArray phones;
+    std::vector<CString> phones;
 
     void Load(HKEY& rkey); // 43ce7d (client: 43f28d)
     void Save(HKEY& rkey); // 43cf29 (client: 43f339)
@@ -529,7 +530,7 @@ public:
     int32_t WaitConnectionCharacterJoin(); // 49152f (client: 495c94)
     void ShowFameHallDocDlg(); // 48d125 (client: 4912a9)
 
-    void SpawnScenarioMissionUnits(int32_t id, const CDWordArray& array); // 50260a (client: 4fc408)
+    void SpawnScenarioMissionUnits(int32_t id, const std::vector<uint32_t>& array); // 50260a (client: 4fc408)
     int32_t RunModalLoopServer(); // 49057b (client: none)
     int32_t RunModalLoopClient(); // server: none (client: 4949cd)
 #ifdef A2CLIENT

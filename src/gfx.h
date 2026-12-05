@@ -2,6 +2,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include "2darray.h"
 
 #include <ddraw.h>
@@ -269,12 +270,12 @@ public:
 
     int32_t GetHeight(); // 402a90 (client: 402860)
 
-    CStringArray& StrToArray(const char* str); // 45e959 (client: 462575) - internal
-    CStringArray& StrSplitToFitWidth(const CRect& r, const char* str); // 45e35f (client: 461f7b) - internal
+    std::vector<CString>& StrToArray(const char* str); // 45e959 (client: 462575) - internal
+    std::vector<CString>& StrSplitToFitWidth(const CRect& r, const char* str); // 45e35f (client: 461f7b) - internal
 
-    CStringArray& StringArrayForRect(const CRect& r, const char* str); // 45eb1d (client: 462739)
-    void DrawTextLinesShadow(const CRect& r, int32_t first, int32_t last, const CStringArray& lines, uint16_t *clr, int32_t dy); // 45f6c2 (client: 4632dd)
-    void DrawTextLines(const CRect& r, int32_t first, int32_t last, const CStringArray& lines, uint16_t* clr, int32_t dy); // 45f33e (client: 462f5a)
+    std::vector<CString>& StringArrayForRect(const CRect& r, const char* str); // 45eb1d (client: 462739)
+    void DrawTextLinesShadow(const CRect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t *clr, int32_t dy); // 45f6c2 (client: 4632dd)
+    void DrawTextLines(const CRect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy); // 45f33e (client: 462f5a)
 
     void DrawTextJustifyInRectShadow(const CRect& r, const char* str, uint16_t* clr, int32_t dy); // 45ed37 (client: 462953)
 

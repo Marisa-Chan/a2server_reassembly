@@ -42,9 +42,9 @@ void VisGlobalMap::PopulateScenarioLocationFlags() {
         this->locationPoints.Add(loc->GetRect().TopLeft());
 
         if (loc->GetRect().BottomRight() == CPoint(0, 0)) {
-            this->locationAvailabilityFlags.Add(1);
+            this->locationAvailabilityFlags.push_back(1);
         } else {
-            this->locationAvailabilityFlags.Add(0);
+            this->locationAvailabilityFlags.push_back(0);
         }
     }
 }
@@ -168,12 +168,12 @@ void VisGlobalMap::Draw() {
     if (this->umoirMapMode == 0 && !this->hoveredLocationTitle.IsEmpty()) {
         g_font4->DrawTxt(screen_x + 0xE6, screen_y + 0x1B, this->hoveredLocationTitle, CGameFont::ALIGN_HCENTER,
             palette_brown_derby->GetPalette(0));
-        int32_t upper = this->hoveredLocationLines.GetUpperBound();
+        int32_t upper = (static_cast<int32_t>(this->hoveredLocationLines.size()) - 1);
         for (int32_t i = 0; i < upper; i++) {
             g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + i * 10,
-                this->hoveredLocationLines.GetAt(i), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
+                this->hoveredLocationLines[i], CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
         }
-        const CString& last_line = this->hoveredLocationLines.GetAt(upper);
+        const CString& last_line = this->hoveredLocationLines[upper];
         CString trimmed = last_line.Left(last_line.GetLength() - 2);
         g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + upper * 10, trimmed, CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
     }
@@ -460,7 +460,7 @@ const char* VisGlobalMap::GetHint() {
     CPoint pt(g_mousept.GetX() - this->rect.left, g_mousept.GetY() - this->rect.top);
     for (int32_t i = 0; i < this->locationHitRects.GetSize(); i++) {
         if (this->locationHitRects.ElementAt(i).PtInRect(pt)) {
-            if (this->locationAvailabilityFlags.ElementAt(i) == 0) {
+            if (this->locationAvailabilityFlags[i] == 0) {
                 return nullptr;
             }
             return g_GlobalMapLocationHints.GetLine(i);
@@ -723,16 +723,16 @@ void VisGlobalMap::ComputeTravelRoute(int32_t fromX, int32_t fromY, int32_t toX,
                 from_node = i;
             }
         }
-        this->routeNodeIndices.RemoveAll();
+        this->routeNodeIndices.clear();
         this->routeNodeIndices.routeCost = 0;
         this->bestRouteCost = 2000000000;
         GlobalMapRouteArray* route = new GlobalMapRouteArray();
-        route->Add(static_cast<uint16_t>(from_node));
+        route->push_back(static_cast<uint16_t>(from_node));
         this->SearchRoute(static_cast<uint16_t>(from_node), static_cast<uint16_t>(to_node), route);
         this->travelRoutePoints.RemoveAll();
-        for (int32_t i = 1; i < this->routeNodeIndices.GetSize(); i++) {
-            uint16_t prev = this->routeNodeIndices.GetAt(i - 1);
-            uint16_t cur = this->routeNodeIndices.GetAt(i);
+        for (int32_t i = 1; i < static_cast<int32_t>(this->routeNodeIndices.size()); i++) {
+            uint16_t prev = this->routeNodeIndices[i - 1];
+            uint16_t cur = this->routeNodeIndices[i];
             CArray<CPoint>*** rows = static_cast<CArray<CPoint>***>(this->routeAdjacencyMatrix);
             this->travelRoutePoints.Append(*rows[prev][cur]);
         }
@@ -773,7 +773,7 @@ void VisGlobalMap::OnMapClick() {
         this->hoveredLocationTitle = this->hoveredLocationTitle.Left(this->hoveredLocationTitle.GetLength() - 2);
         CString desc;
         MissionGetDescription(best_loc->GetKind(), best_loc->GetId(), &desc);
-        this->hoveredLocationLines.Copy(g_font2->StringArrayForRect(CRect(0x46, 0x30, 0x186, 0xC8), desc));
+        this->hoveredLocationLines = g_font2->StringArrayForRect(CRect(0x46, 0x30, 0x186, 0xC8), desc);
     }
 }
 
@@ -819,7 +819,7 @@ void VisGlobalMap::SearchRoute(uint16_t from, uint16_t to, GlobalMapRouteArray* 
     if (from == to) {
         if (route->routeCost < this->bestRouteCost) {
             this->bestRouteCost = route->routeCost;
-            this->routeNodeIndices.Copy(*route);
+            this->routeNodeIndices = *route;
         }
         return;
     }
@@ -828,8 +828,8 @@ void VisGlobalMap::SearchRoute(uint16_t from, uint16_t to, GlobalMapRouteArray* 
             continue;
         }
         bool contained = false;
-        for (int32_t k = 0; k < route->GetSize(); k++) {
-            if (route->GetAt(k) == (uint16_t)n) {
+        for (int32_t k = 0; k < static_cast<int32_t>(route->size()); k++) {
+            if ((*route)[k] == (uint16_t)n) {
                 contained = true;
                 break;
             }
@@ -846,9 +846,9 @@ void VisGlobalMap::SearchRoute(uint16_t from, uint16_t to, GlobalMapRouteArray* 
             continue;
         }
         GlobalMapRouteArray* new_route = new GlobalMapRouteArray();
-        new_route->Copy(*route);
+        *new_route = *route;
         new_route->routeCost = route->routeCost;
-        new_route->Add(static_cast<uint16_t>(n));
+        new_route->push_back(static_cast<uint16_t>(n));
         new_route->routeCost += segment->GetSize();
         this->SearchRoute(static_cast<uint16_t>(n), to, new_route);
         delete new_route;

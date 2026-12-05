@@ -44,7 +44,7 @@ SoundSettings::SoundSettings() {
     this->speech_pos_max = 5000;
     this->speech_pos = -700;
 
-    this->tracklist = new CStringArray();
+    this->tracklist = new std::vector<CString>();
 
     this->music_allowed = 1;
     this->music_enabled = 1;
@@ -649,12 +649,12 @@ void MusicPlayer::OpenTrack(int32_t track) {
 }
 
 // 45b0ff (client: 45ed2f)
-void MusicPlayer::SetPlayList(const CStringArray& plist) {
+void MusicPlayer::SetPlayList(const std::vector<CString>& plist) {
     if (this->ds_buffer) {
         this->OnEndTrack();
-        this->playlist.Copy(plist);
-        int sz = this->playlist.GetSize();
-        this->track_ids.SetSize(sz);
+        this->playlist = plist;
+        int sz = static_cast<int32_t>(this->playlist.size());
+        this->track_ids.resize(sz);
         this->StartPlayTrack(rand() % sz);
     }
     g_CurrentMusicTrack = -1;
@@ -755,7 +755,7 @@ void MusicPlayer::Update(uint32_t tm) {
         if ((sample_count > play_cursor && sample_count > this->end_pos && play_cursor > this->end_pos) ||
             (sample_count < play_cursor && sample_count < this->end_pos && play_cursor > this->end_pos)) {
             if (this->play_mode == 0) {
-                this->current_track_id = (this->current_track_id + 1) % this->playlist.GetSize();
+                this->current_track_id = (this->current_track_id + 1) % static_cast<int32_t>(this->playlist.size());
             }
             this->elapsed_time = 0;
             this->end_pos = this->buffer_size;
@@ -823,12 +823,12 @@ void MusicPlayer::ReadPortion(uint8_t* buf) {
         this->track_wrap_pending = 1;
 
 #ifdef A2CLIENT
-        if (g_CurrentMusicTrack < 0 || g_CurrentMusicTrack >= this->playlist.GetSize()) {
+        if (g_CurrentMusicTrack < 0 || g_CurrentMusicTrack >= static_cast<int32_t>(this->playlist.size())) {
 #else
         if (g_CurrentMusicTrack < 0) {
 #endif
             if (this->play_mode == 0) {
-                this->OpenTrack((this->current_track_id + 1) % this->playlist.GetSize());
+                this->OpenTrack((this->current_track_id + 1) % static_cast<int32_t>(this->playlist.size()));
             } else {
                 this->OpenTrack(this->current_track_id);
             }

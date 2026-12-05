@@ -338,9 +338,9 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         int32_t sel = chat_list->GetSelectedIndex();
         VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(0xB);
         scrollbar->SetPos(sel, count);
-        int32_t size = this->chat_log->text.GetSize();
+        int32_t size = static_cast<int32_t>(this->chat_log->text.size());
         chat_list->AddItem(this->chat_log->text[size - 1]);
-        chat_list->colors.Add(this->chat_log->color.GetAt(size - 1));
+        chat_list->colors.push_back(this->chat_log->color[size - 1]);
         if (chat_list->GetItemCount() - 2 == chat_list->selected_index) {
             chat_list->SelectItem(chat_list->vis_start_index + chat_list->num_vis_entry);
         }
@@ -350,14 +350,14 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
     case VIS_MSG_ROSTER_CHANGED: {
         VisPlayingArea* map_context = main_wnd->vis_map_context;
         VisNetPlayerList* player_list = (VisNetPlayerList*)this->FindChild(5);
-        player_list->entries.RemoveAll();
+        player_list->entries.clear();
         player_list->selected_index = -1;
-        player_list->colors.RemoveAll();
+        player_list->colors.clear();
         for (int32_t i = 0x10; i < map_context->map_players.GetSize(); i++) {
             MapPlayerData* pd = map_context->map_players.GetAt(i);
             if (pd != nullptr) {
                 player_list->AddItem(pd->name);
-                player_list->colors.Add(g_colors_human_pals + pd->color);
+                player_list->colors.push_back(g_colors_human_pals + pd->color);
             }
         }
         player_list->Redraw();
@@ -410,7 +410,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
 }
 
 
-// 450080 (client: 4542a0) - (the CPtrArray `colors` member at 0x94 is member-constructed by the compiler)
+// 450080 (client: 4542a0) - (the std::vector<void*> `colors` member at 0x94 is member-constructed by the compiler)
 VisNetChatList::VisNetChatList(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint)
     : VisListBox(_id, r, _font, _clr1, _clr2, _scrollid, hint) {
 }
@@ -438,7 +438,7 @@ void VisNetChatList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
 }
 
 
-// 450180 (client: 4543a0) - (the CPtrArray `colors` member at 0x94 is member-constructed by the compiler)
+// 450180 (client: 4543a0) - (the std::vector<void*> `colors` member at 0x94 is member-constructed by the compiler)
 VisNetPlayerList::VisNetPlayerList(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint)
     : VisListBox(_id, r, _font, _clr1, _clr2, _scrollid, hint) {
 }
@@ -563,7 +563,7 @@ void VisServerScreenRadio::Draw() {
     r.bottom -= 4;
     r.right -= 4;
 
-    for (int32_t i = 0; i < this->entries.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->entries.size()); i++) {
         int32_t flag = 1 << i;
         if (this->selection & flag) {
             gfx_radiob->DrawBrightened(r.left + 5, y + 4, 5, 4, 0);
@@ -682,8 +682,8 @@ void VisNetDlg::CreateSessionList() {
 // 447c27 (client: 44a2f6)
 void VisNetDlg::CachePlayerRows() {
     for (int32_t i = 0; i < this->cached_player_rows.GetSize(); i++) {
-        CStringArray* row = this->cached_player_rows.GetAt(i);
-        row->RemoveAll();
+        std::vector<CString>* row = this->cached_player_rows.GetAt(i);
+        row->clear();
         if (row != nullptr) {
             delete row;
         }
@@ -708,11 +708,11 @@ void VisNetDlg::CachePlayerRows() {
         int32_t num_names = 0;
         g_CLlDriver.EnumPlayers(&this->sessions->sessions[i], &names, &num_names);
 
-        CStringArray* row = new CStringArray();
-        row->SetSize(num_names, -1);
+        std::vector<CString>* row = new std::vector<CString>();
+        row->resize(num_names);
         for (int32_t j = 0; j < num_names; j++) {
             CString name(names[j].name);
-            row->ElementAt(j) = name;
+            (*row)[j] = name;
         }
         this->cached_player_rows.ElementAt(i) = row;
     }
@@ -769,11 +769,11 @@ void VisNetDlg::UpdatePlayerList() {
     }
 
     if (this->cached_player_rows.GetSize() > 0) {
-        CStringArray* row = this->cached_player_rows.GetAt(this->selected);
-        int32_t size = row->GetSize();
+        std::vector<CString>* row = this->cached_player_rows.GetAt(this->selected);
+        int32_t size = static_cast<int32_t>(row->size());
         int32_t i;
         for (i = 0; i < size; i++) {
-            player_list->AddItem(row->ElementAt(i));
+            player_list->AddItem((*row)[i]);
         }
         ((VisScrollBar*)this->FindChild(8))->SetPos(0, i);
     }
@@ -816,7 +816,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         main_wnd->PostMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
 
         for (int32_t i = 0; i < this->cached_player_rows.GetSize(); i++) {
-            CStringArray* row = this->cached_player_rows.GetAt(i);
+            std::vector<CString>* row = this->cached_player_rows.GetAt(i);
             if (row != nullptr) {
                 delete row;
             }
@@ -854,7 +854,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
 
         for (int32_t i = 0; i < this->cached_player_rows.GetSize(); i++) {
-            CStringArray* row = this->cached_player_rows.GetAt(i);
+            std::vector<CString>* row = this->cached_player_rows.GetAt(i);
             if (row != nullptr) {
                 delete row;
             }
@@ -888,7 +888,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
                 this->AddChild(new VisButton(2, w / 2 - 0x30, h / 2 + 0xC, w / 2 + 0x30, h / 2 + 0x24, txt_dialogs.GetLine(1), g_font1, clrsh_TechBlack, 0x446, 0, ""));
             } else {
                 if (g_CLlDriver.GetProvider() == PROVIDER_MODEM) {
-                    char* word = ExtractFirstWord(main_wnd->phone_book.phones.ElementAt(0));
+                    char* word = ExtractFirstWord(main_wnd->phone_book.phones[0]);
                     if (word != nullptr) {
                         delete[] word;
                     }
@@ -1240,14 +1240,14 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         this->phones->dial = string;
         CString dial_str(string);
         bool found = false;
-        for (int32_t i = 0; i < this->phones->phones.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(this->phones->phones.size()); i++) {
             CString name = this->phones->phones[i];
             if (name == this->phones->dial) {
                 found = true;
             }
         }
         if (!found) {
-            this->phones->phones.InsertAt(0, dial_str, 1);
+            VecInsertAt(this->phones->phones, 0, dial_str, 1);
         }
         VisListBox* list = (VisListBox*)this->FindChild(7);
         int32_t sel = list->GetSelectedIndex();
@@ -1296,7 +1296,7 @@ void VisNetPhoneBook::OnCreate() {
         p_clrsh_ShockingBlack, 2, txt_dialogs.GetLine(0x5a), &this->phones->phones);
     this->AddChild(phone_list);
 
-    for (int32_t i = 0; i < this->phones->phones.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->phones->phones.size()); i++) {
         phone_list->AddItem(this->phones->phones[i]);
     }
 
@@ -1353,7 +1353,7 @@ void VisNetPhoneBook::OnCreate() {
     this->AddChild(back_btn);
 
     const char* str = "";
-    if (this->phones->phones.GetSize() != 0) {
+    if (static_cast<int32_t>(this->phones->phones.size()) != 0) {
         str = this->phones->phones[0];
         edit->ReadData(str);
     }
@@ -1369,7 +1369,7 @@ VisNetPhoneBook::VisNetPhoneBook(int32_t _id, int32_t l, int32_t t, int32_t r, i
 }
 
 // 44fb30 (client: 453a30)
-VisListBoxPhoneBook::VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, CStringArray* _bound_entries)
+VisListBoxPhoneBook::VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, std::vector<CString>* _bound_entries)
     : VisListBox(_id, r, _font, _clr1, _clr2, _entry_height, hint) {
     this->bound_entries = _bound_entries;
 }
@@ -1382,13 +1382,13 @@ int32_t VisListBoxPhoneBook::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_DELETE) {
         if (this->selected_index >= 0) {
             this->RemoveItem(this->selected_index);
-            this->bound_entries->RemoveAt(this->selected_index, 1);
-            if (this->selected_index == this->entries.GetSize()) {
+            VecRemoveAt(*this->bound_entries, this->selected_index, 1);
+            if (this->selected_index == static_cast<int32_t>(this->entries.size())) {
                 this->selected_index--;
             }
             VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
             if (scrollbar != nullptr && this->selected_index != 0) {
-                scrollbar->SetPos(this->selected_index, this->entries.GetSize());
+                scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->entries.size()));
             }
             this->Redraw();
         }
@@ -1703,7 +1703,7 @@ CVisualObject* VisConnectionDlg::CreateContent(const void* data, const RECT& r) 
     VisScrollBar* scrollbar = new VisScrollBar(10, list->GetRect().right, list->GetRect().top, list->GetRect().right + 0x18, list->GetRect().bottom, nullptr);
     this->AddChild(scrollbar);
 
-    CStringArray* names = new CStringArray();
+    std::vector<CString>* names = new std::vector<CString>();
 
     MainWindow* main_wnd = GetMainWindow();
     int32_t no_serial = (main_wnd->sessionMode == SESSION_SERVER) ? 1 : 0;
@@ -1723,7 +1723,7 @@ CVisualObject* VisConnectionDlg::CreateContent(const void* data, const RECT& r) 
                 enc[j] = EncodeChar(name[j]);
             }
             enc[j] = '\0';
-            names->Add(enc);
+            names->push_back(enc);
         }
     }
     list->ReadData(&names);

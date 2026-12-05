@@ -554,7 +554,7 @@ bool IsPeerIpBanned(const char* ip_str) {
         return false;
     }
 
-    for (int i = 0; i < g_ServerConfig.banned_ips.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_ips.size()); i++) {
         if (_stricmp(g_ServerConfig.banned_ips[i], ip_str) == 0) {
             return true;
         }

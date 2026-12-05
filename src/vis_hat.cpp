@@ -554,24 +554,24 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         VisHatBrowserList* list = (VisHatBrowserList*)this->FindChild(1);
         int32_t sel_index = list->GetSelectedIndex();
         int32_t vis_start = list->vis_start_index;
-        list->entries.RemoveAll();
+        list->entries.clear();
         list->selected_index = -1;
         list->state = wparam;
         if (list->state == 0) {
             list->vis_start_index = 0;
             list->SetSelectedIndex(0);
         } else {
-            for (int32_t i = 0; i < g_WwwServerList.GetSize(); i++) {
+            for (int32_t i = 0; i < static_cast<int32_t>(g_WwwServerList.size()); i++) {
                 list->AddItem(g_WwwServerList[i]);
             }
-            if (g_WwwServerList.GetSize() <= sel_index) {
-                sel_index = g_WwwServerList.GetSize() - 1;
+            if (static_cast<int32_t>(g_WwwServerList.size()) <= sel_index) {
+                sel_index = static_cast<int32_t>(g_WwwServerList.size()) - 1;
             }
 #ifdef A2CLIENT
-            if (g_WwwServerList.GetSize() > 0 && sel_index < 0) {
+            if (static_cast<int32_t>(g_WwwServerList.size()) > 0 && sel_index < 0) {
                 sel_index = 0;
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-                for (int32_t i = 0; i < list->entries.GetSize(); i++) {
+                for (int32_t i = 0; i < static_cast<int32_t>(list->entries.size()); i++) {
                     if (list->IsItemEnabled(i) != 0) {
                         sel_index = i;
                         break;
@@ -580,8 +580,8 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #endif
             }
 #endif
-            if (g_WwwServerList.GetSize() <= vis_start) {
-                vis_start = g_WwwServerList.GetSize() - 1;
+            if (static_cast<int32_t>(g_WwwServerList.size()) <= vis_start) {
+                vis_start = static_cast<int32_t>(g_WwwServerList.size()) - 1;
             }
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
             if (vis_start < 0) {
@@ -600,7 +600,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
             VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(list->scrollbox_id);
             if (scrollbar != nullptr) {
-                scrollbar->SetPos(list->GetSelectedIndex(), list->entries.GetSize());
+                scrollbar->SetPos(list->GetSelectedIndex(), static_cast<int32_t>(list->entries.size()));
             }
 #endif
         }
@@ -615,7 +615,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         int32_t prev_vis_start = list->vis_start_index;
 #endif
         list->state = -1;
-        list->entries.RemoveAll();
+        list->entries.clear();
         list->selected_index = -1;
         list->vis_start_index = 0;
         list->SetSelectedIndex(0);
@@ -1071,20 +1071,20 @@ VisHatSession::VisHatSession(int32_t _id, int32_t l, int32_t t, int32_t r, int32
 
 // server: none (client: 4e8545)
 void VisHatSession::Draw() {
-    CDWordArray scores;
-    CDWordArray colors;
-    CStringArray names;
+    std::vector<uint32_t> scores;
+    std::vector<uint32_t> colors;
+    std::vector<CString> names;
     int num = 0;
 
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.deathmatch == 3) {
         CString st = mwnd->vis_map_context->my_main_unit->name;
-        for (int i = 0; i < mwnd->vis_map_context->hat_name_list.GetSize(); i++) {
+        for (int i = 0; i < static_cast<int32_t>(mwnd->vis_map_context->hat_name_list.size()); i++) {
             if (st == mwnd->vis_map_context->hat_name_list[i]) {
-                scores.Add(mwnd->vis_map_context->hat_score_list[i]);
-                colors.Add(mwnd->vis_map_context->my_main_unit->color);
-                st.Format("%d/%d %s", i + 1, mwnd->vis_map_context->hat_name_list.GetSize(), mwnd->vis_map_context->my_main_unit->name);
-                names.Add(st);
+                scores.push_back(mwnd->vis_map_context->hat_score_list[i]);
+                colors.push_back(mwnd->vis_map_context->my_main_unit->color);
+                st.Format("%d/%d %s", i + 1, static_cast<int32_t>(mwnd->vis_map_context->hat_name_list.size()), mwnd->vis_map_context->my_main_unit->name);
+                names.push_back(st);
                 num = 1;
                 break;
             }
@@ -1098,12 +1098,12 @@ void VisHatSession::Draw() {
                     num++;
 
                     int j = 0;
-                    while (j < scores.GetSize() && mwnd->vis_map_context->hat_cursor_slots[i] < scores[j])
+                    while (j < static_cast<int32_t>(scores.size()) && mwnd->vis_map_context->hat_cursor_slots[i] < scores[j])
                         j++;
 
-                    scores.InsertAt(j, mwnd->vis_map_context->hat_cursor_slots[i]);
-                    names.InsertAt(j, pl->name);
-                    colors.InsertAt(j, pl->color);
+                    VecInsertAt(scores, j, mwnd->vis_map_context->hat_cursor_slots[i]);
+                    VecInsertAt(names, j, pl->name);
+                    VecInsertAt(colors, j, pl->color);
                 }
             }
         }

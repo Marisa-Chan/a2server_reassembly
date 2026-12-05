@@ -2,6 +2,7 @@
 #define A2_VIS_INVENTORY_H
 
 #pragma once
+#include "core/vec_util.h"
 #include "vis_core.h"
 
 //60c9b0
@@ -37,14 +38,14 @@ public:
 
 public:
     CArray<CSprite256*> spr_cells;
-    CDWordArray cell_update_counter;
+    std::vector<uint32_t> cell_update_counter;
     CArray<TokenEntry*>* grid_source;
     int32_t visible_columns;
     int32_t visible_rows;
     int32_t* visible_startref;
     int32_t random_offsets1[1024];
     int32_t random_offsets2[1024];
-    CDWordArray anim_frames;
+    std::vector<uint32_t> anim_frames;
     int32_t has_anim_visible_cells;
 };
 

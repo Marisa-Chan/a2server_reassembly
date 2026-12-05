@@ -62,7 +62,7 @@ uint32_t g_RemoteTimestamp = 0;
 int32_t g_SelCutsceneIndex = 0;
 int32_t g_LButtonDown; //660f4c
 uint32_t g_using_vxd = 1; // 62fa9c
-CDWordArray g_DeferredEventIds;
+std::vector<uint32_t> g_DeferredEventIds;
 
 CRect vis_scr_rect; //65fb88
 int32_t g_MainmenuDisableMask = 0; // 665cf8 write-only in a2serv6.exe (client twin 631768)
@@ -639,24 +639,24 @@ void MainWindow::OnDestroy() {
 // 494c91 (client: 4997ec)
 void MainWindow::PlayDefaultMusic() {
     if (g_SoundSettings.music_allowed != 0) {
-        CStringArray* plist = new CStringArray();
-        plist->Add("music\\B00.wav");
-        plist->Add("music\\B01.wav");
-        plist->Add("music\\B02.wav");
-        plist->Add("music\\B03.wav");
-        plist->Add("music\\B04.wav");
-        plist->Add("music\\B05.wav");
-        plist->Add("music\\B06.wav");
-        plist->Add("music\\B07.wav");
-        plist->Add("music\\B08.wav");
-        plist->Add("music\\B09.wav");
-        plist->Add("music\\B10.wav");
-        plist->Add("music\\B11.wav");
-        plist->Add("music\\B12.wav");
-        plist->Add("music\\B13.wav");
-        plist->Add("music\\B14.wav");
-        plist->Add("music\\B15.wav");
-        plist->Add("music\\B16.wav");
+        std::vector<CString>* plist = new std::vector<CString>();
+        plist->push_back("music\\B00.wav");
+        plist->push_back("music\\B01.wav");
+        plist->push_back("music\\B02.wav");
+        plist->push_back("music\\B03.wav");
+        plist->push_back("music\\B04.wav");
+        plist->push_back("music\\B05.wav");
+        plist->push_back("music\\B06.wav");
+        plist->push_back("music\\B07.wav");
+        plist->push_back("music\\B08.wav");
+        plist->push_back("music\\B09.wav");
+        plist->push_back("music\\B10.wav");
+        plist->push_back("music\\B11.wav");
+        plist->push_back("music\\B12.wav");
+        plist->push_back("music\\B13.wav");
+        plist->push_back("music\\B14.wav");
+        plist->push_back("music\\B15.wav");
+        plist->push_back("music\\B16.wav");
         this->music_player->SetPlayList(*plist);
         delete plist;
 
@@ -771,8 +771,8 @@ void MainWindow::ClearDiplomacyEntries() {
         MapPlayerData* mpd = this->vis_map_context->map_players[i];
         if (mpd != nullptr && (mpd->flags & 1) == 0) {
 #ifdef A2CLIENT
-            if (mpd->index >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
-                this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(mpd->index, 0);
+            if (mpd->index >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
+                VecSetAtGrow(this->vis_map_context->my_main_unit->diplomacy, mpd->index, 0);
             }
 #endif
             uint16_t dipl_flags = this->vis_map_context->my_main_unit->diplomacy[mpd->index];
@@ -833,8 +833,8 @@ void MainWindow::SyncDiplomacyRoster() {
         if (mpd == nullptr || (mpd->flags & 1) != 0) {
             continue;
         }
-        if (mpd->index >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
-            this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(mpd->index, 0);
+        if (mpd->index >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
+            VecSetAtGrow(this->vis_map_context->my_main_unit->diplomacy, mpd->index, 0);
         }
 
         int32_t found = -1;
@@ -894,7 +894,7 @@ void MainWindow::SyncDiplomacyValues() {
 
     for (int32_t j = 0; j < count; j++) {
         uint32_t pid = s_diplomacy_meta[j].player_id;
-        if (pid >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
+        if (pid >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
             continue;
         }
 
@@ -969,7 +969,7 @@ int32_t MainWindow::WaitConnectionCharacterJoin() {
 
 // 48d815 (client: 491c7e)
 void MainWindow::ShowCurrentTownDialog() {
-    CStringArray* plist = new CStringArray();
+    std::vector<CString>* plist = new std::vector<CString>();
 #ifdef A2CLIENT
     ReadFileToString(tangar_locale::town, &g_MissionText);
 #else
@@ -980,15 +980,15 @@ void MainWindow::ShowCurrentTownDialog() {
 
     int loc_id = ScenarioGetCurrentLocation()->GetId();
     if (loc_id == 1) {
-        plist->Add("music\\b14.wav");
+        plist->push_back("music\\b14.wav");
         this->vis_root->AddChild(this->vis_town);
         this->vis_town->DoOpen();
     } else if (loc_id == 2) {
-        plist->Add("music\\b16.wav");
+        plist->push_back("music\\b16.wav");
         this->vis_root->AddChild(this->vis_townkaarg);
         this->vis_townkaarg->DoOpen();
     } else if (loc_id == 3) {
-        plist->Add("music\\b15.wav");
+        plist->push_back("music\\b15.wav");
         this->vis_root->AddChild(this->vis_towndruid);
         this->vis_towndruid->DoOpen();
     }
@@ -997,7 +997,7 @@ void MainWindow::ShowCurrentTownDialog() {
     this->app_initialized = 0;
 
     if (g_SoundSettings.music_allowed != 0) {
-        if (this->music_player->GetPlaylist().GetSize() == 0 || this->music_player->GetPlaylist()[0] != (*plist)[0]) {
+        if (static_cast<int32_t>(this->music_player->GetPlaylist().size()) == 0 || this->music_player->GetPlaylist()[0] != (*plist)[0]) {
             this->music_player->SetPlayList(*plist);
         }
         this->music_player->Play();
@@ -1994,7 +1994,7 @@ void PhoneBook::Load(HKEY& rkey) {
         char data[64];
         sz = sizeof(data);
         RegQueryValueExA(rkey, name, nullptr, nullptr, (LPBYTE)data, &sz);
-        this->phones.Add(data);
+        this->phones.push_back(data);
     }
 }
 
@@ -2002,7 +2002,7 @@ void PhoneBook::Load(HKEY& rkey) {
 void PhoneBook::Save(HKEY& rkey) {
     char data[64];
     char name[64];
-    int32_t count = this->phones.GetSize();
+    int32_t count = static_cast<int32_t>(this->phones.size());
 
     RegSetValueExA(rkey, "phonebooksize", 0, REG_DWORD, (const BYTE*)&count, 4);
 
@@ -2309,14 +2309,14 @@ void MainWindow::IdleLoop() {
                 
                 // Check if should shut down.
                 if (this->shutdown_pending != 0) {
-                    if (g_Server->FileList.GetSize() == 0) {
+                    if (static_cast<int32_t>(g_Server->FileList.size()) == 0) {
                         PostMessage(WM_CLOSE, 0, 0);
                     }
                 }
                 
                 if (g_Server->game_started != 0) {
                     if (g_PlayersList->CountHumanPlayers() == 0) {
-                        if (g_Server->FileList.GetSize() == 0) {
+                        if (static_cast<int32_t>(g_Server->FileList.size()) == 0) {
                             g_Server->ProcessPlayers();
 
                             this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
@@ -2328,7 +2328,7 @@ void MainWindow::IdleLoop() {
                 g_Server->map_elapsed_time += this->game_tic_time * 16;
                 g_Server->map_elapsed_time2 += this->game_tic_time * 16;
 
-                int32_t map_duration = g_ServerConfig.map_durations.GetAt(g_ServerConfig.current_map_index);
+                int32_t map_duration = g_ServerConfig.map_durations[g_ServerConfig.current_map_index];
                 
                 // Send "map will change soon" notifications (message 0x0C).
                 if (map_duration != 0x7FFFFFFF) {
@@ -2363,7 +2363,7 @@ void MainWindow::IdleLoop() {
                         if (g_Server->game_started == 0) {
                             g_ServerConfig.current_map_index++;
                             
-                            int32_t size = g_ServerConfig.map_durations.GetSize();
+                            int32_t size = static_cast<int32_t>(g_ServerConfig.map_durations.size());
                             if (g_ServerConfig.current_map_index >= size) {
                                 g_ServerConfig.current_map_index = 0;
                             }
@@ -2441,7 +2441,7 @@ void MainWindow::IdleLoop() {
 
         if (g_Server->tick > g_ServerConfig.map_durations[g_ServerConfig.current_map_index] * 57600) {
             g_ServerConfig.current_map_index++;
-            if (g_ServerConfig.current_map_index >= g_ServerConfig.map_durations.GetSize())
+            if (g_ServerConfig.current_map_index >= static_cast<int32_t>(g_ServerConfig.map_durations.size()))
                 g_ServerConfig.current_map_index = 0;
             vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
             break;
@@ -2688,8 +2688,8 @@ void MainWindow::ReturnToMainMenu() {
     g_Cursors[CURSOR_SELECT]->Use();
 
     if (g_SoundSettings.music_allowed != 0) {
-        CStringArray menu_list;
-        menu_list.Add("music\\menu.wav");
+        std::vector<CString> menu_list;
+        menu_list.push_back("music\\menu.wav");
         if (this->music_player->GetPlaylistSize() == 0 ||
             strcmp(this->music_player->GetPlaylistEntry(0), menu_list[0]) != 0) {
             this->music_player->SetPlayList(menu_list);
@@ -2735,7 +2735,7 @@ void MainWindow::ShowRightPanelInfo() {
 
 // 438d10 (client: 43aaf0)
 int32_t CGameSession::GetCharacterRosterCount() {
-    return this->characterRosterNames.GetSize();
+    return static_cast<int32_t>(this->characterRosterNames.size());
 }
 
 
@@ -3151,8 +3151,8 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                     if (mp == nullptr || (mp->flags & 1) != 0 || strcmp(visdp->name, mp->name) != 0) {
                         continue;
                     }
-                    if (mp->index >= this->vis_map_context->my_main_unit->diplomacy.GetSize()) {
-                        this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(mp->index, 0);
+                    if (mp->index >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
+                        VecSetAtGrow(this->vis_map_context->my_main_unit->diplomacy, mp->index, 0);
                     }
 
                     uint16_t dpl = this->vis_map_context->my_main_unit->diplomacy[mp->index] & (DIPLO_THEY_WAR | DIPLO_THEY_ALLIED | DIPLO_SHARED_VISION);
@@ -3160,7 +3160,8 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                     this->vis_map_context->my_main_unit->diplomacy[mp->index] = dpl;
                 }
 
-                this->vis_map_context->my_main_unit->diplomacy.SetAtGrow(
+                VecSetAtGrow(
+                    this->vis_map_context->my_main_unit->diplomacy,
                     this->vis_map_context->my_main_unit->index,
                     DIPLO_THEY_ALLIED | DIPLO_VISION_SHARE | DIPLO_SHARED_VISION | DIPLO_ALLIANCE);
                 this->vis_map_context->SendDiplomacyState();
@@ -3258,9 +3259,9 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->vis_root->Redraw();
     }
 
-    if (this->dialogsMask == DIALOG_MASK_INGAME && g_DeferredEventIds.GetSize() != 0) {
+    if (this->dialogsMask == DIALOG_MASK_INGAME && static_cast<int32_t>(g_DeferredEventIds.size()) != 0) {
         PostMessage(MAIN_MSG_SHOW_EVENT_DIALOG, g_DeferredEventIds[0], 0);
-        g_DeferredEventIds.RemoveAt(0);
+        VecRemoveAt(g_DeferredEventIds, 0);
     }
 }
 
@@ -3554,7 +3555,7 @@ void MainWindow::EnterServerMode() {
 
 // 48ca7e (client: 490c26)
 int MainWindow::StartServerSession(int mode) {
-    g_DeferredEventIds.RemoveAll();
+    g_DeferredEventIds.clear();
 
     g_Server = new Server();
     if (g_Server->Start(mode) == 0) {
@@ -3895,10 +3896,10 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             int32_t loc;
             int32_t local_894 = ScenarioLeaveLocation(&loc);
 
-            CDWordArray local_8ac;
+            std::vector<uint32_t> local_8ac;
             int32_t var = ScenarioGetVar(0x305);
             if (var != 0) {
-                local_8ac.Add(var);
+                local_8ac.push_back(var);
                 g_Server->DespawnScenarioUnits(ScenarioGetVar(0x300), local_8ac);
                 this->vis_map_context->ProcessPackets(0);
             }
@@ -4118,7 +4119,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             local_850.Format("event%d", this->last_event_id);
             ShowRoleKeyDialog(local_850);
         } else {
-            g_DeferredEventIds.Add(this->last_event_id);
+            g_DeferredEventIds.push_back(this->last_event_id);
         }
         break;
 
@@ -4192,10 +4193,10 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
         }
         else {
-            CStringArray local_934;
+            std::vector<CString> local_934;
             for (int i = 0; i < 32; i++) {
                 if ((g_using_vxd & (1 << i)) != 0) {
-                    local_934.Add(txt_cutscene.GetLine(i));
+                    local_934.push_back(txt_cutscene.GetLine(i));
                 }
             }
             this->vis_cutscenes = new VisCutScenesDlg(17, 100, 30, 540, 450, local_934);
@@ -4420,7 +4421,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case MAIN_MSG_SELECT_MAP: {
         char* token = strstr(GameApp::theApp.m_lpCmdLine, "-map\"");
         if (!token) {
-            if (g_ServerConfig.map_names.GetSize() == 0) {
+            if (static_cast<int32_t>(g_ServerConfig.map_names.size()) == 0) {
                 this->vis_netmapsel = new VisNetMapSelection(1, 0, -64, 640, 480, &this->current_map_name);
                 this->PopUpScreen(this->vis_netmapsel);
             } else {
@@ -4583,13 +4584,13 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_ENTER_SCENARIO_LOCATION:
         if (ScenarioGetCurrentLocation()->GetKind() == 1) {
-            CDWordArray local_95c;
+            std::vector<uint32_t> local_95c;
             for (int i = 0; i < 20; i++) {
                 if (ScenarioGetVar(0x200 + i) != 0 && ScenarioGetVar(0x214 + i) != 0) {
-                    local_95c.Add(i + 1);
+                    local_95c.push_back(i + 1);
                 }
             }
-            if (local_95c.GetSize() != 0) {
+            if (static_cast<int32_t>(local_95c.size()) != 0) {
                 this->SpawnScenarioMissionUnits(ScenarioGetVar(0x300), local_95c);
                 this->vis_map_context->ProcessPackets(0);
             }
@@ -4806,8 +4807,8 @@ void MainWindow::ShowGlobalMapDialog() {
     this->dialogsMask |= DIALOG_MASK_GLOBAL_MAP;
 
     if (g_SoundSettings.music_allowed != 0) {
-        CStringArray playlist;
-        playlist.Add("music\\map.wav");
+        std::vector<CString> playlist;
+        playlist.push_back("music\\map.wav");
 
         this->music_player->SetPlayList(playlist);
         this->music_player->Play();
@@ -5110,7 +5111,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
         ReadFileToString(buf, &g_MissionText);
         MissionGetBriefing(&g_MissionBriefing);
 
-        g_MissionFailures.RemoveAll();
+        g_MissionFailures.clear();
 
         CString tmp;
         for (int i = 2; ; i++) {
@@ -5122,16 +5123,16 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
                 tmp = TxtFile::AllLines[0x118 + i];
             }
-            g_MissionFailures.Add(tmp);
+            g_MissionFailures.push_back(tmp);
         }
 
-        g_MissionSubjs.RemoveAll();
+        g_MissionSubjs.clear();
         for (int i = 0; ; i++) {
             MissionGetSubj(i, &tmp);
             if (tmp.IsEmpty()) {
                 break;
             }
-            g_MissionSubjs.Add(tmp);
+            g_MissionSubjs.push_back(tmp);
         }
 
         if (mode == 0) {
@@ -5273,11 +5274,11 @@ void MainWindow::LoadObjectGfx() {
 
         for (int j = 0; j < animationTime.GetSize() && j < animationFrame.GetSize(); j++) {
             for (int frm = 0; frm < animationTime[j]; frm++) {
-                obj->frames.Add(animationFrame[j]);
+                obj->frames.push_back(animationFrame[j]);
             }
         }
 
-        obj->frame_count = obj->frames.GetSize();
+        obj->frame_count = static_cast<int32_t>(obj->frames.size());
         
         g_GfxObjects.Add(obj);
     }
@@ -5334,11 +5335,11 @@ void MainWindow::LoadStructureGfx() {
 
             for(int j = 0; j < anim_time.GetSize() && j < anim_frame.GetSize(); j++) {
                 for (int frm = 0; frm < anim_time[j]; frm++) {
-                    bld->frames.Add(anim_frame[j]);
+                    bld->frames.push_back(anim_frame[j]);
                 }
             }
 
-            bld->frame_count = bld->frames.GetSize();
+            bld->frame_count = static_cast<int32_t>(bld->frames.size());
 
             bld->anim_mask = new char[1 + bld->tile_width * bld->full_height];
             reg.GetSizedString(buf, "AnimMask", "", bld->anim_mask, bld->tile_width * bld->full_height + 1);
@@ -5630,10 +5631,10 @@ void MainWindow::ShowStartGameSetupForNewSession() {
     g_Cursors[CURSOR_DEFAULT]->Use();
 
     if (g_SoundSettings.music_allowed) {
-        CStringArray lst;
-        lst.Add("music\\chrgen.wav");
+        std::vector<CString> lst;
+        lst.push_back("music\\chrgen.wav");
 
-        CStringArray& playing = this->music_player->GetPlaylist();
+        std::vector<CString>& playing = this->music_player->GetPlaylist();
         if (this->music_player->GetPlaylistSize() == 0 || this->music_player->GetPlaylist()[0] != lst[0]) {
             this->music_player->SetPlayList(lst);
         }
@@ -5663,8 +5664,8 @@ void MainWindow::ShowCreditsDialog() {
     this->dialogsMask |= DIALOG_MASK_CREDITS;
 
     if (g_SoundSettings.music_allowed != 0) {
-        CStringArray playlist;
-        playlist.Add("music\\credit.wav");
+        std::vector<CString> playlist;
+        playlist.push_back("music\\credit.wav");
 
         this->music_player->SetPlayList(playlist);
         this->music_player->Play();
@@ -5801,8 +5802,8 @@ void MainWindow::ShowInnDialog(uint32_t id, int32_t interact_target) {
         int32_t num = 0;
         ScenarioEnterInn(ids, &num);
 
-        CDWordArray arr;
-        arr.SetSize(num);
+        std::vector<uint32_t> arr;
+        arr.resize(num);
 
         for (int i = 0; i < num; i++) {
             arr[i] = ids[i];
@@ -6122,8 +6123,8 @@ void MainWindow::StartHatDedicatedServer() {
 }
 
 // 50260a (client: 4fc408)
-void MainWindow::SpawnScenarioMissionUnits(int32_t id, const CDWordArray& array) {
-    for (int i = 0; i < array.GetSize(); i++) {
+void MainWindow::SpawnScenarioMissionUnits(int32_t id, const std::vector<uint32_t>& array) {
+    for (int i = 0; i < static_cast<int32_t>(array.size()); i++) {
         uint16_t uid = array[i];
 
         int32_t unit_info_id = g_GameDataRes.FindHumanByServerId(uid * 10 + 10000);
@@ -6586,7 +6587,7 @@ int32_t MainWindow::CheckWebVersion(const CString& addr) {
 
     InternetCloseHandle(agent);
 
-    g_WwwServerList.RemoveAll();
+    g_WwwServerList.clear();
     if (!strstr(buf, "CURRENTCOUNT")) {
         return 0;
     }
@@ -6617,7 +6618,7 @@ int32_t MainWindow::CheckWebVersion(const CString& addr) {
             cursor++;
         }
 
-        g_WwwServerList.Add(srv);
+        g_WwwServerList.push_back(srv);
     }
 
     return 1;
@@ -6975,7 +6976,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
         mwnd->vis_map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
     }
 
-    if (idx >= 0 && idx < this->characterRosterFilePaths.GetSize()) {
+    if (idx >= 0 && idx < static_cast<int32_t>(this->characterRosterFilePaths.size())) {
         DiskFile f(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], BinaryFile::kRead);
 
         FileSectionStats* stats = nullptr;
@@ -7193,13 +7194,13 @@ void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
         this->sessionKeyPart1 = k.LowPart;
     }
 
-    this->characterRosterNames.InsertAt(this->characterRosterNames.GetSize() - 1, this->character_name);
+    VecInsertAt(this->characterRosterNames, static_cast<int32_t>(this->characterRosterNames.size()) - 1, this->character_name);
 
     CString fname;
     fname.Format("%u%u.a2c", this->sessionKeyPart1, this->sessionKeyPart2);
-    this->characterRosterFilePaths.Add(fname);
+    this->characterRosterFilePaths.push_back(fname);
 
-    this->selectedCharacterRosterFileIndex = this->characterRosterFilePaths.GetSize() - 1;
+    this->selectedCharacterRosterFileIndex = static_cast<int32_t>(this->characterRosterFilePaths.size()) - 1;
 
     this->flags = 1;
 
@@ -7351,8 +7352,8 @@ void CGameSession::DeleteSelectedCharacter() {
 #endif
 
     DeleteFileA(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]);
-    this->characterRosterFilePaths.RemoveAt(this->selectedCharacterRosterFileIndex, 1);
-    this->characterRosterNames.RemoveAt(this->selectedCharacterRosterFileIndex, 1);
+    VecRemoveAt(this->characterRosterFilePaths, this->selectedCharacterRosterFileIndex, 1);
+    VecRemoveAt(this->characterRosterNames, this->selectedCharacterRosterFileIndex, 1);
     this->characterRosterHatId.RemoveAt(this->selectedCharacterRosterFileIndex, 1);
     if (this->selectedCharacterRosterFileIndex == 0) {
         this->selectedCharacterRosterFileIndex++;
@@ -7394,7 +7395,7 @@ void CGameSession::SetCharacterStats(int32_t body, int32_t reaction, int32_t min
 
 // 420070 (client: 420ca0)
 CString CGameSession::GetSelectedRosterPath() {
-    if (this->selectedCharacterRosterFileIndex < this->characterRosterFilePaths.GetSize()) {
+    if (this->selectedCharacterRosterFileIndex < static_cast<int32_t>(this->characterRosterFilePaths.size())) {
         return this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex];
     }
     return CString();

@@ -5,6 +5,7 @@
 #include <array>
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include <afxwin.h>
 #include "sound.h"
 #include "gameobj.h"
@@ -428,7 +429,7 @@ public:
 public:
     int32_t entry_height;
     int32_t entry_height_full;
-    CStringArray entries;
+    std::vector<CString> entries;
     CGameFont* font;
     uint16_t* clr1;
     uint16_t* clr2;
@@ -495,7 +496,7 @@ public:
 public:
     int32_t mouse_over;
     int32_t gap_0x60;
-    CStringArray entries;
+    std::vector<CString> entries;
     CGameFont* font;
     uint16_t* clr;
     int32_t selection;
@@ -866,9 +867,9 @@ public:
 
     HintedListBox(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // 43ec05 (client: 441069)
 
-    void SetHints(CStringArray* names) { this->hints = names; } // 43ec4e (client: 4410b2)
+    void SetHints(std::vector<CString>* names) { this->hints = names; } // 43ec4e (client: 4410b2)
 public:
-    CStringArray* hints = nullptr;
+    std::vector<CString>* hints = nullptr;
 };
 
 

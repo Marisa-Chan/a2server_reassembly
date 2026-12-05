@@ -119,7 +119,7 @@ void PasswordManager::Load() {
     CString login;
     CString password;
     CString skip;
-    this->content.SetSize(0, -1);
+    this->content.resize(0);
     while (file.GetPosition() < file.GetLength()) {
         file.ReadString(login);
         file.ReadString(password);
@@ -129,7 +129,7 @@ void PasswordManager::Load() {
         strcpy(buf, login);
         buf[login.GetLength()] = '\x01';
         strcpy(buf + login.GetLength() + 1, password);
-        this->content.SetAtGrow(this->content.GetSize(), buf);
+        VecSetAtGrow(this->content, static_cast<int32_t>(this->content.size()), buf);
     }
     file.Close();
 }
@@ -440,24 +440,24 @@ void Server::ScanSavedCharacters() {
         return;
     }
 
-    CStringArray files;
+    std::vector<CString> files;
 
     std::string pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
-            files.SetAtGrow(files.GetSize(), entry.path.c_str());
+            VecSetAtGrow(files, static_cast<int32_t>(files.size()), entry.path.c_str());
         }
     }
 
 #ifndef A2CLIENT
-    for (int32_t i = 0; i < files.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(files.size()); i++) {
         DeleteFileA(files[i]);
     }
 
     DeleteFileA(g_ServerConfig.chr_base + "info.map");
 #else
     std::error_code ec;
-    for (int i = 0; i < files.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(files.size()); i++) {
         std::filesystem::remove((const char*)files[i], ec);
     }
 
@@ -1961,11 +1961,11 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
         pkt.id = TERRAIN_DATA;
         pkt.to_player_id = player->player_id;
 
-        CWordArray encode_list;
+        std::vector<uint16_t> encode_list;
         MapStuff_Instance->EncodeTerrain(&encode_list);
 
-        int32_t count = encode_list.GetSize();
-        uint16_t* src_ptr = encode_list.GetData();
+        int32_t count = static_cast<int32_t>(encode_list.size());
+        uint16_t* src_ptr = encode_list.data();
         std::memcpy(&pkt.buf, src_ptr, count * 2);
         pkt.count = count;
 
@@ -2158,7 +2158,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 6. Banned name check
-    for (int i = 0; i < g_ServerConfig.banned_names.GetSize(); ++i) {
+    for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_names.size()); ++i) {
         if (std::strcmp(nickname, g_ServerConfig.banned_names[i]) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Banned name)");
             if (Block != nullptr) {
@@ -3192,18 +3192,18 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             // Only active on the QUEST_T1 server.
             bool vote_applied = false;
             if (Config::ServerID == QUEST_T1) {
-                CStringArray& map_files = g_ServerConfig.map_names;
-                CDWordArray& map_times = g_ServerConfig.map_durations;
+                std::vector<CString>& map_files = g_ServerConfig.map_names;
+                std::vector<uint32_t>& map_times = g_ServerConfig.map_durations;
                 int32_t map_index = (int32_t)g_ServerConfig.current_map_index;
 
-                if (map_index == map_files.GetSize() - 1) {
+                if (map_index == static_cast<int32_t>(map_files.size()) - 1) {
                     g_NetStru1_main.AnnouncePlayerName("This is the last map in the pool, voting is closed. The next map will be chosen randomly.", player);
-                } else if (map_index == map_files.GetSize() - 2) {
+                } else if (map_index == static_cast<int32_t>(map_files.size()) - 2) {
                     g_NetStru1_main.AnnouncePlayerName("There is only one map left in the pool, voting is closed.", player);
                 } else {
                     // Map basenames for easier matching.
                     std::vector<CString> all_map_names;
-                    for (int32_t i = 0; i < map_files.GetSize(); i++) {
+                    for (int32_t i = 0; i < static_cast<int32_t>(map_files.size()); i++) {
                         CString name = map_files[i];
                         int32_t slash = name.ReverseFind('\\');
                         int32_t slash2 = name.ReverseFind('/');
@@ -3224,7 +3224,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 
                     if (args.GetLength() > 0) {
                         std::vector<CString> matching_maps;
-                        for (int32_t i = map_index + 1; i < map_files.GetSize(); i++) {
+                        for (int32_t i = map_index + 1; i < static_cast<int32_t>(map_files.size()); i++) {
                             if (all_map_names[i].Find((const char*)args) >= 0) {
                                 matching_maps.push_back(all_map_names[i]);
                             }
@@ -3285,7 +3285,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 
                         int32_t next_map_index = -1;
                         if (!next_map.empty()) {
-                            for (int32_t i = 0; i < map_files.GetSize(); i++) {
+                            for (int32_t i = 0; i < static_cast<int32_t>(map_files.size()); i++) {
                                 if (strcmp((const char*)all_map_names[i], next_map.c_str()) == 0) {
                                     next_map_index = i;
                                 }
@@ -3936,7 +3936,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         if (has_gm(GMF_CMD_SET)) {
             if (lowered == "#nextmap") {
                 g_ServerConfig.current_map_index += 1;
-                if (g_ServerConfig.current_map_index >= (uint32_t)g_ServerConfig.map_durations.GetSize()) {
+                if (g_ServerConfig.current_map_index >= (uint32_t)static_cast<int32_t>(g_ServerConfig.map_durations.size())) {
                     g_ServerConfig.current_map_index = 0;
                 }
                 this->SignalGameStart(0);
@@ -3945,7 +3945,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 if (g_ServerConfig.current_map_index > 0) {
                     g_ServerConfig.current_map_index -= 1;
                 } else {
-                    int32_t count = (int32_t)g_ServerConfig.map_durations.GetSize();
+                    int32_t count = (int32_t)static_cast<int32_t>(g_ServerConfig.map_durations.size());
                     if (count > 0) {
                         g_ServerConfig.current_map_index = (uint32_t)(count - 1);
                     } else {
@@ -3997,7 +3997,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     if (change_map) {
                         Printf("Note: map timer beyond total map time. Changing map...");
                         g_ServerConfig.current_map_index += 1;
-                        if (g_ServerConfig.current_map_index >= (uint32_t)g_ServerConfig.map_durations.GetSize()) {
+                        if (g_ServerConfig.current_map_index >= (uint32_t)static_cast<int32_t>(g_ServerConfig.map_durations.size())) {
                             g_ServerConfig.current_map_index = 0;
                         }
                         this->SignalGameStart(0);
@@ -5602,12 +5602,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             // Copy packet_terrain->buf before iterating: SendVisibilityState()
             // below reuses the PacketTerrain::Inst singleton and overwrites buf.
-            CWordArray modification_copy;
-            modification_copy.SetSize(count, -1);
+            std::vector<uint16_t> modification_copy;
+            modification_copy.resize(count);
             if (count > 0) {
-                memcpy(modification_copy.GetData(), packet_terrain->buf, static_cast<size_t>(count) * 2);
+                memcpy(modification_copy.data(), packet_terrain->buf, static_cast<size_t>(count) * 2);
             }
-            const uint16_t* modification = modification_copy.GetData();
+            const uint16_t* modification = modification_copy.data();
 
             for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
                 Player* other = *node++;
@@ -6311,7 +6311,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
     }
 
     if (this->multiplayer) {
-        for (int i = 0; i < g_ServerConfig.banned_names.GetSize(); i++) {
+        for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_names.size()); i++) {
             if (nickname == g_ServerConfig.banned_names[i]) {
                 CString str;
                 str.Format("Player %s rejected (banned name)", (const char*)name);
@@ -6323,7 +6323,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
         }
 
         if (g_CLlDriver.provider == PROVIDER_HAT_TCP) {
-            for (int i = 0; i < g_ServerConfig.banned_ips.GetSize(); i++) {
+            for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_ips.size()); i++) {
                 CString banIP = g_ServerConfig.banned_ips[i];
                 if (false) { //banIP == )
                     CString str;
@@ -6626,7 +6626,7 @@ void Server::HatKeepaliveTick() {
                 ParsePlayerFile(&file, &basic_info, &stats, &kill_stats, &equip_pkt, &inv_pkt, &param7, &param8);
                 if (basic_info == nullptr) {
                     LogMessage("Error in character data file. Login: " + login);
-                    this->FileList.RemoveAt(0, 1);
+                    VecRemoveAt(this->FileList, 0, 1);
                     return;
                 }
 
@@ -6647,7 +6647,7 @@ void Server::HatKeepaliveTick() {
         }
     }
 
-    if (this->FileList.GetSize() == 0) {
+    if (static_cast<int32_t>(this->FileList.size()) == 0) {
         return;
     }
 
@@ -6655,7 +6655,7 @@ void Server::HatKeepaliveTick() {
         return;
     }
 
-    CString login(this->FileList.GetAt(0));
+    CString login(this->FileList[0]);
     DiskFile file;
     CString filename = g_ServerConfig.chr_base + login;
 
@@ -6671,7 +6671,7 @@ void Server::HatKeepaliveTick() {
         ParsePlayerFile(&file, &basic_info, &stats, &kill_stats, &equip_pkt, &inv_pkt, &param7, &param8);
         if (basic_info == nullptr) {
             LogMessage("Error in character data file. Login: " + login);
-            this->FileList.RemoveAt(0, 1);
+            VecRemoveAt(this->FileList, 0, 1);
             return;
         }
 
@@ -6755,18 +6755,18 @@ int Server::Start(int mode) {
     }
 
 #ifndef A2CLIENT
-    this->FileList.RemoveAll();
+    this->FileList.clear();
 
     std::string pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
-            this->FileList.Add(entry.filename.c_str());
+            this->FileList.push_back(entry.filename.c_str());
         }
     }
 
-    if (this->FileList.GetSize()) {
+    if (static_cast<int32_t>(this->FileList.size())) {
         CString str;
-        str.Format("%d unsent characters found. Ordered to return to hat.", this->FileList.GetSize());
+        str.Format("%d unsent characters found. Ordered to return to hat.", static_cast<int32_t>(this->FileList.size()));
         LogMessage(str);
     }
 #endif
@@ -7318,9 +7318,9 @@ Server::Server()
 }
 
 // 501b9e (client: 4fbe72)
-void Server::DespawnScenarioUnits(int32_t var300, CDWordArray& arr) {
+void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
     UnitList ulst;
-    for (int i = 0; i < arr.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(arr.size()); i++) {
         uint32_t serverID = arr[i] & 0xffff;
         bool bVar7 = true;
 
@@ -7587,7 +7587,7 @@ void Server::UpdateHatAnnounce() {
                 (const char*)g_ServerConfig.server_name, (const char*)g_ServerConfig.ip_address);
         }
 
-        for (int i = 0; i < g_ServerConfig.report_to_www.GetSize(); i++) {
+        for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.report_to_www.size()); i++) {
             SendWWWReport(g_ServerConfig.report_to_www[i], str, 1);
         }
     }
@@ -7743,7 +7743,7 @@ void Server::LoadSavedSacks() {
 
 // 4fa348 (client: none)
 void Server::AddArenaFrags(CString* name, int32_t flag) {
-    for (int32_t i = 0; i < this->arena_names.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
         if (this->arena_names[i] == *name) {
             this->arena_scores[i] += flag;
             g_NetStru1_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, nullptr);
@@ -7751,8 +7751,8 @@ void Server::AddArenaFrags(CString* name, int32_t flag) {
         }
     }
 
-    int32_t idx = this->arena_names.GetSize();
-    this->arena_names.SetAtGrow(idx, *name);
+    int32_t idx = static_cast<int32_t>(this->arena_names.size());
+    VecSetAtGrow(this->arena_names, idx, *name);
 
     int32_t idx_23c = this->arena_scores.GetSize();
     this->arena_scores.SetSize(idx_23c + 1, -1);
@@ -7765,7 +7765,7 @@ void Server::AddArenaFrags(CString* name, int32_t flag) {
 // 4fa4bb (client: none)
 void Server::GetArenaFrags(CString* name, int32_t* frags) {
     *frags = 0;
-    for (int32_t i = 0; i < this->arena_names.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
         if (this->arena_names[i] == *name) {
             *frags = this->arena_scores[i];
             return;
@@ -7793,7 +7793,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
 
     case HAT_CHAR_RETURN: { // 0xd3 - Character return confirmation from hat
             CString login(pkt_join->name);
-            if (this->FileList.GetSize() == 0) {
+            if (static_cast<int32_t>(this->FileList.size()) == 0) {
                 LogMessage("Confirmation from hat for non-sended character. Login: " + login);
                 return;
             }
@@ -7803,12 +7803,12 @@ void Server::ProcessHatPacket(Packet* pkt) {
                 return;
             }
         
-            this->FileList.RemoveAt(0, 1);
+            VecRemoveAt(this->FileList, 0, 1);
             this->hat_upload_tick = 0;
             std::error_code ec;
             std::filesystem::remove((const char*)(g_ServerConfig.chr_base + login), ec);
             LogMessage(login + "'s character returned to hat");
-            if (this->FileList.GetSize() == 0 && this->hat_uploads_pending != 0) {
+            if (static_cast<int32_t>(this->FileList.size()) == 0 && this->hat_uploads_pending != 0) {
                 CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
                 this->hat_uploads_pending = 0;
             }
@@ -7824,7 +7824,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
             this->LoadSavedSacks();
         }
         this->hat_id = packet_2dwords->param1;
-        if (this->FileList.GetSize() == 0) {
+        if (static_cast<int32_t>(this->FileList.size()) == 0) {
             this->hat_uploads_pending = 0;
             CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
         } else {
@@ -7890,7 +7890,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
 
 // 4fa551 (client: none) - Arena mode player entry handler
 void Server::HandleArenaPlayer(Player* player) {
-    for (int32_t i = 0; i < this->arena_names.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
         g_NetStru1_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, player);
     }
     SendFragLimit(player);
@@ -8654,7 +8654,7 @@ void Server::SendArenaResults() {
     CString line;
     CString result;
     result.Format("Arena scores %02d.%02d.%02d %02d:%02d:%02d\n", day, month, year, hour, min, sec);
-    int32_t count = this->arena_names.GetSize();
+    int32_t count = static_cast<int32_t>(this->arena_names.size());
     for (int32_t i = 0; i < count; i++) {
         line.Format("\"%s\" %d\n", (const char*)this->arena_names[i], this->arena_scores[i]);
         result += line;
@@ -8665,7 +8665,7 @@ void Server::SendArenaResults() {
 
 // 4fa01f (client: none) - Arena mode file list setup
 void Server::SetupArenaFileList() {
-    this->arena_names.SetSize(0, -1);
+    this->arena_names.resize(0);
     this->arena_scores.SetSize(0, -1);
     g_NetStru1_main.SendBarePacket(HAT_SCORE_CLEAR, nullptr);
     this->map_elapsed_time2 = 0;

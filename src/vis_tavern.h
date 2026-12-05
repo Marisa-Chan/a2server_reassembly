@@ -2,6 +2,7 @@
 #define A2_VIS_TAVERN_H
 
 #pragma once
+#include "core/vec_util.h"
 #include "vis_core.h"
 
 struct ScenarioTavernEntryId {
@@ -34,7 +35,7 @@ class VisTavSceneAnim {
 public:
     VisTavSceneAnim(); // 401000 (client: 401000)
     ~VisTavSceneAnim(); // 40105a (client: 40105a)
-    void LoadAnimFrames(CStringArray* names); // 4010ee (client: 4010ee)
+    void LoadAnimFrames(std::vector<CString>* names); // 4010ee (client: 4010ee)
     void FreeAnimFrames(); // 4014f2 (client: 4014f1)
     bool StepForward(); // 4015c6 (client: 4015c5)
     bool StepBackward(); // 401613 (client: 401612)
@@ -45,7 +46,7 @@ public:
     CArray<CBmp64*> frames;
     CBmp64* current_frame; // 0x14
     int32_t frame_idx; // 0x18
-    CStringArray names;
+    std::vector<CString> names;
 };
 
 //60c5d8
@@ -72,7 +73,7 @@ public:
 
 public:
     VisTav* vis_tav; // 0x5c
-    CStringArray texts; // 0x60
+    std::vector<CString> texts; // 0x60
     CBmp64* bmp_btn_on[3]; // 0x74
     CBmp64* bmp_btn_off[3]; // 0x80
     CBmp64* bmp_area; // 0x8c
@@ -231,7 +232,7 @@ public:
     CArray <CUnit*> avail_entries;
     CArray <CUnit*> selected_entries;
     CArray <CUnit*> reserved_entries;
-    CDWordArray entrie_id;
+    std::vector<uint32_t> entrie_id;
     int32_t dialog_active;
     QuestMap* quest_map;
     int32_t quest_id;

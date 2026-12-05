@@ -2291,7 +2291,7 @@ void Unit::InitFromMonsterName(const CString& name) {
 
     // Equip weapon and shield.
     for (int32_t i = 0; i < 2; i++) {
-        if (i < this->monster_info->equipped_items.GetSize()) {
+        if (i < static_cast<int32_t>(this->monster_info->equipped_items.size())) {
             const CString& item_name = this->monster_info->equipped_items[i];
             if (!item_name.IsEmpty()) {
                 if (item_name.Find("Shield") != -1) {
@@ -3342,7 +3342,7 @@ void Human::InitFromName(CString hname, int32_t is_hero, const char* unk) {
 
         if (load_equipment) {
             for (int32_t slot = 0; slot < 10; slot++) {
-                if (slot < g_GameDataRes.humans[i].equipped_items.GetSize()) {
+                if (slot < static_cast<int32_t>(g_GameDataRes.humans[i].equipped_items.size())) {
                     const CString& item_name = g_GameDataRes.humans[i].equipped_items[slot];
                     if (!item_name.IsEmpty()) {
                         if (slot == 0) {

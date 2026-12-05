@@ -6,6 +6,7 @@
 #include "2darray.h"
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"
 #include "perf.h"
@@ -26,8 +27,8 @@ struct World;
 
 extern CString g_MissionText; //660f2c
 extern CString g_MissionBriefing; //660de8
-extern CStringArray g_MissionFailures; //660f18
-extern CStringArray g_MissionSubjs; //660ea8
+extern std::vector<CString> g_MissionFailures; //660f18
+extern std::vector<CString> g_MissionSubjs; //660ea8
 
 
 namespace obstacle_flag {
@@ -245,7 +246,7 @@ public:
 
     int AddUnitToMap(Unit* unit); // 58e3d1 (client: 55d881) - add unit to map
     void Serialize(BinaryArchive& ar); // 58ab48 (client: 559ff8) - Serialize
-    void EncodeTerrain(CWordArray* encode_buf); // 5948b0 (client: 563d60) - encode map terrain into encode_buf
+    void EncodeTerrain(std::vector<uint16_t>* encode_buf); // 5948b0 (client: 563d60) - encode map terrain into encode_buf
     bool IsInMapBounds(uint8_t x, uint8_t y) const; // 594076 (client: 563526)
     void RelinkAfterLoad(); // 594125 (client: 5635d5) - Post-load map relink helper
     int CanPlaceSack(class Sack* sack); // 58e407 (client: 55d8b7) - Check if sack can be placed on map

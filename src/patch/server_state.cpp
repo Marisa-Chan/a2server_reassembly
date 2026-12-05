@@ -28,8 +28,8 @@ bool ServerState::Save() {
     f << this->map_index << '\n';
 
     // Save map order directly from the game's map array (0x6D15F0).
-    f << "map_order " << g_ServerConfig.map_names.GetSize();
-    for (int i = 0; i < g_ServerConfig.map_names.GetSize(); ++i) {
+    f << "map_order " << static_cast<int32_t>(g_ServerConfig.map_names.size());
+    for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.map_names.size()); ++i) {
         f << ' ' << static_cast<const char*>(g_ServerConfig.map_names[i]);
     }
     f << '\n';

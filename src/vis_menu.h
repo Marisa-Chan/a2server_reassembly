@@ -2,6 +2,7 @@
 #define A2_VIS_MENU_H
 
 #pragma once
+#include "core/vec_util.h"
 #include <string>
 #include "core/map_util.h"
 #include "vis_core.h"
@@ -192,8 +193,8 @@ public:
     CArray<CBmp64*> difficultySelectedHoverBitmaps; // 0xf8;
     CArray<CRect> portraitRects; // 0x10c;
     CArray<CRect> difficultyRects; // 0x120;
-    CUIntArray portraitStateFlags; // 0x134;
-    CUIntArray difficultyStateFlags; // 0x148;
+    std::vector<uint32_t> portraitStateFlags; // 0x134;
+    std::vector<uint32_t> difficultyStateFlags; // 0x148;
     CBmp64* returnToGameButtonBitmap; // 0x15c;
     CBmp64* acceptButtonBitmap; // 0x160;
     CBmp64* tableauBitmap; // 0x164;
@@ -249,8 +250,8 @@ public:
     LoadGameWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, SaveFileInfo* unk); // 43ecfb (client: 44115f)
 public:
     SaveFileInfo* out_info;
-    CStringArray file_names;
-    CStringArray save_times;
+    std::vector<CString> file_names;
+    std::vector<CString> save_times;
     int32_t selected_index;
 };
 
@@ -267,8 +268,8 @@ public:
     static int __cdecl Compare(void const* a, void const* b); // 43faf4 (client: 441f58)
 public:
     SaveFileInfo* out_info;
-    CStringArray file_names;
-    CStringArray save_times;
+    std::vector<CString> file_names;
+    std::vector<CString> save_times;
     int32_t selected_index;
     char* empty_cell_text;
 };
@@ -376,7 +377,7 @@ class VisCutScenesDlg : public VisMessageBox {
 public:
     virtual ~VisCutScenesDlg(); // 450b80 (client: 454880)
 
-    VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CStringArray& _payload); // 44eabb (client: 451de0)
+    VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<CString>& _payload); // 44eabb (client: 451de0)
 
 
     virtual CVisualObject* CreateContent(const void* data, const RECT& r) override; // 44eb08 (client: 451e2d)

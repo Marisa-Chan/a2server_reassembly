@@ -28,7 +28,7 @@
 #include "vis_char.h"
 #include "vis_inventory.h"
 
-CStringArray g_CUnitMaterialSpritePaths; //660e70
+std::vector<CString> g_CUnitMaterialSpritePaths; //660e70
 
 char g_Destination[0x400]; //659558 TokenEntry::GetHintText hint buffer
 char g_StatsHintBuf[1024]; //65f630 CUnit::GetStatsHint spell-list hint buffer
@@ -151,7 +151,7 @@ CGameObject::CGameObject(const CGameObject* obj) {
     this->carrying_weight_100g = obj->carrying_weight_100g;
     this->m_bSelectionDirty = obj->m_bSelectionDirty;
 
-    this->effect_timers.Copy(obj->effect_timers);
+    this->effect_timers = obj->effect_timers;
     this->transientVisualElements.Copy(obj->transientVisualElements);
     this->actionTargets.Copy(obj->actionTargets);
 
@@ -355,7 +355,7 @@ int32_t CGameObject::GetDirTo(int32_t x, int32_t y) {
 
 // 462405 (client: 46600b)
 int32_t CGameObject::FindEffectTimer(int32_t effect_id) {
-    for (int32_t i = 0; i < this->effect_timers.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->effect_timers.size()); i++) {
         if ((this->effect_timers[i] >> 16) == effect_id) {
             return i;
         }
@@ -2870,7 +2870,7 @@ int __cdecl CompareVisualElements(const void* left, const void* right) {
 void CUnit::UpdateTransientVisualElements() {
     CArray<TransientVisualElement> visual_elements;
 
-    for (int32_t i = 0; i < this->effect_timers.GetSize();) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->effect_timers.size());) {
         uint32_t effect = this->effect_timers[i];
         uint16_t effect_timer = (uint16_t)effect;
         uint32_t effect_type = effect >> 16;
@@ -2936,7 +2936,7 @@ void CUnit::UpdateTransientVisualElements() {
         uint32_t remaining = (uint32_t)effect_timer - 1;
         this->effect_timers[i] = (effect & 0xffff0000) | remaining;
         if (remaining == 0) {
-            this->effect_timers.RemoveAt(i, 1);
+            VecRemoveAt(this->effect_timers, i, 1);
         } else {
             i++;
         }
@@ -2967,7 +2967,7 @@ int32_t CUnit::Update() {
     this->UpdateTransientVisualElements();
 
     if (this->action_segments == 0) {
-        if (this->last_action != ACTION_NONE || this->effect_timers.GetSize() != 0 || g_VFX_info[this->typeId]->idle_phases > 0) {
+        if (this->last_action != ACTION_NONE || static_cast<int32_t>(this->effect_timers.size()) != 0 || g_VFX_info[this->typeId]->idle_phases > 0) {
             this->m_bSelectionDirty = 1;
         }
         this->last_action = ACTION_NONE;
@@ -4757,7 +4757,7 @@ CProjectile::CProjectile() {
 
 // 46d85c (client: 4715c7)
 CProjectile::CProjectile(CProjectile* obj) : CGameObject(obj) {
-    this->path_history.Copy(obj->path_history);
+    this->path_history = obj->path_history;
 }
 
 // 46f060 (client: 4731f0)
@@ -4883,7 +4883,7 @@ int32_t CProjectile::Update() {
                 this->x_pos = this->action_x;
                 this->y_pos = this->action_y;
                 this->phase = this->action_phase;
-                target->effect_timers.Add(this->typeId << 0x10 | 0xffff);
+                target->effect_timers.push_back(this->typeId << 0x10 | 0xffff);
             }
             break;
         case 23:
@@ -4942,9 +4942,9 @@ int32_t CProjectile::Update() {
                 this->phase = this->action_phase;
                 int32_t idx = target->FindEffectTimer(this->typeId);
                 if (idx < 0) {
-                    target->effect_timers.Add(this->typeId << 0x10 | 0x20);
+                    target->effect_timers.push_back(this->typeId << 0x10 | 0x20);
                 } else {
-                    target->effect_timers.ElementAt(idx) = this->typeId << 0x10 | 0x20;
+                    target->effect_timers[idx] = this->typeId << 0x10 | 0x20;
                 }
             }
             break;
@@ -4962,10 +4962,10 @@ int32_t CProjectile::Update() {
         }
 
         if (this->typeId == 10 || this->typeId == 12) {
-            if (this->path_history.GetSize() > 5) {
-                this->path_history.RemoveAt(0, 1);
+            if (static_cast<int32_t>(this->path_history.size()) > 5) {
+                VecRemoveAt(this->path_history, 0, 1);
             }
-            this->path_history.Add(old_x | old_y << 0x10);
+            this->path_history.push_back(old_x | old_y << 0x10);
         }
 
         this->UpdateTransientVisualElements();
@@ -5043,12 +5043,12 @@ void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
             if (sprite2 != nullptr) {
                 sprite2->DrawBlend(x, y, sprite_idx, light, flip);
             }
-            if (this->path_history.GetSize() != 0) {
+            if (static_cast<int32_t>(this->path_history.size()) != 0) {
                 int32_t smoke_idx = 0;
                 if (this->typeId == 12) {
                     smoke_idx = 1;
                 }
-                for (int32_t i = 0; i < this->path_history.GetSize(); i++) {
+                for (int32_t i = 0; i < static_cast<int32_t>(this->path_history.size()); i++) {
                     uint32_t packed = this->path_history[i];
                     int32_t sx = ((packed & 0xffff) >> 3) - map->view_x * 0x20 - g_spr_smoke[smoke_idx]->GetWidth(0) / 2;
                     int32_t sy = (packed >> 0x13) - map->view_y * 0x20 - g_spr_smoke[smoke_idx]->GetHeight(0) / 2 - this->terrainHeightOffset - this->z_pos;

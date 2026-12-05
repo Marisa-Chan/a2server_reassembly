@@ -2,6 +2,7 @@
 #define A2_VIS_NET_H
 
 #pragma once
+#include "core/vec_util.h"
 #include "vis_core.h"
 #include <thread>
 
@@ -71,7 +72,7 @@ public:
     int32_t selected;
     AvailNetSession* sessions;
     CRect net_rect;
-    CArray<CStringArray*> cached_player_rows;
+    CArray<std::vector<CString>*> cached_player_rows;
 };
 
 //60a810
@@ -110,10 +111,10 @@ public:
 
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 44fb80 (client: 453a80)
 
-    VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, CStringArray* _bound_entries); // 44fb30 (client: 453a30)
+    VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, std::vector<CString>* _bound_entries); // 44fb30 (client: 453a30)
 
 public:
-    CStringArray* bound_entries; //0x94
+    std::vector<CString>* bound_entries; //0x94
 };
 
 //60a670
@@ -166,7 +167,7 @@ public:
 
     virtual void DrawItem(int32_t idx, CPoint pos, uint16_t* clr) override; // 44c63d (client: 44f962)
 
-    CPtrArray colors; // 0x94
+    std::vector<void*> colors; // 0x94
 };
 
 //60abf0 — player list box
@@ -178,7 +179,7 @@ public:
 
     virtual void DrawItem(int32_t idx, CPoint pos, uint16_t* clr) override; // 44c71d (client: 44fa42)
 
-    CPtrArray colors; // 0x94
+    std::vector<void*> colors; // 0x94
 };
 
 //60ac80 — chat input line

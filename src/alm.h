@@ -5,6 +5,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include "core/list_util.h"
 
 struct MapHeader {
@@ -52,7 +53,7 @@ public:
     uint32_t gold;
     char name[32];
     uint32_t flags;
-    CWordArray diplomacy;
+    std::vector<uint16_t> diplomacy;
 
 public:
     MapPlayerData(); // 43c040 (client: 43e450)

@@ -1556,7 +1556,7 @@ int ResBase::GetInt32Array(const char* fpath, const char* fname, CArray<int32_t>
 
 
 // 4eb0d3 (client: 4f0603)
-int ResBase::GetStringArray(const char* fpath, const char* fname, CStringArray* array) {
+int ResBase::GetStringArray(const char* fpath, const char* fname, std::vector<CString>* array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
 
@@ -1575,12 +1575,12 @@ int ResBase::GetStringArray(const char* fpath, const char* fname, CStringArray* 
     char* dat = (char *)this->pdata + node->offset;
     char* datstart = dat;
     if (tp == FatEntryFlags::TYPE_STRING) {
-        array->SetSize(1);
+        array->resize(1);
         count = 1;
     } else {
         count = *(int32_t*)(dat);
         dat += 4;
-        array->SetSize(count);
+        array->resize(count);
     }
 
     int i = 0;
@@ -1592,7 +1592,7 @@ int ResBase::GetStringArray(const char* fpath, const char* fname, CStringArray* 
             break;
         }
 
-        array->SetAt(i, dat);
+        (*array)[i] = dat;
         int ln = strlen(dat);
         dat += ln + 1;
 

@@ -285,7 +285,7 @@ void VisMissionFailed::OnCreate() {
 }
 
 // 44eabb (client: 451de0)
-VisCutScenesDlg::VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CStringArray& _payload)
+VisCutScenesDlg::VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<CString>& _payload)
     : VisMessageBox(_id, l, t, r, b, (const void*)&_payload, nullptr, 1, txt_dialogs.GetLine(0x99)) {
 }
 
@@ -326,13 +326,13 @@ QuestObjectivesHeaderDialogVisualObject::QuestObjectivesHeaderDialogVisualObject
 void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
     VisMessageBox::OnCreate();
 
-    CStringArray sarr;
+    std::vector<CString> sarr;
 
     CRect r(0, 0, this->rect.Width() - 128, 480);
     int32_t pos = this->FindChild(2)->GetRect().bottom + 16;
 
-    for (int i = 0; i < g_MissionSubjs.GetSize(); i++) {
-        sarr.Copy(g_font1->StringArrayForRect(r, g_MissionSubjs[i]));
+    for (int i = 0; i < static_cast<int32_t>(g_MissionSubjs.size()); i++) {
+        sarr = g_font1->StringArrayForRect(r, g_MissionSubjs[i]);
 
         CRect opos(48, pos - 3, 72, pos + 21);
         uint8_t bits = ScenarioGetVar(752 + i);
@@ -358,12 +358,12 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
                 vis_bitmap = new VisBitmap(pos + 1, opos, bitmap, 10);
             }
 
-            this->AddChild(new VisMultiText(pos, 80, pos, this->rect.Width() - 48, pos + sarr.GetSize() * (g_font1->GetHeight() + 4), g_MissionSubjs[i], g_font1, colorsh, 0));
+            this->AddChild(new VisMultiText(pos, 80, pos, this->rect.Width() - 48, pos + static_cast<int32_t>(sarr.size()) * (g_font1->GetHeight() + 4), g_MissionSubjs[i], g_font1, colorsh, 0));
             if (vis_bitmap) {
                 this->AddChild(vis_bitmap);
             }
 
-            int32_t dy = 10 + sarr.GetSize() * (g_font1->GetHeight() + 4);
+            int32_t dy = 10 + static_cast<int32_t>(sarr.size()) * (g_font1->GetHeight() + 4);
             pos += dy;
             this->rect.bottom += dy;
         }
@@ -778,7 +778,7 @@ int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             return VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
         }
 
-        CStringArray arr;
+        std::vector<CString> arr;
         ((VisListBox*)this->FindChild(3))->WriteData(&arr);
 
         strcpy(this->out_info->title, arr[this->selected_index]);
@@ -802,15 +802,15 @@ int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             mwnd->ModalScreen(mwnd->vis_msgbox_list);
             if (mwnd->vis_msgbox_list->GetCloseCode() == VIS_MSG_BOX_OK) {
                 DeleteFileA(this->file_names[idx]);
-                this->file_names.RemoveAt(idx);
-                this->save_times.RemoveAt(idx);
+                VecRemoveAt(this->file_names, idx);
+                VecRemoveAt(this->save_times, idx);
 
                 lb->RemoveItem(idx);
                 lb->SelectItem(idx);
 
                 this->MsgProc(VIS_MSG_SET_OPTION, lb->GetId(), lb->GetSelectedIndex());
 
-                if (this->file_names.GetSize() == 0) {
+                if (static_cast<int32_t>(this->file_names.size()) == 0) {
                     CVisualObject* obj = this->FindChild(4);
                     obj->ChangeFlags(FLAG_ENABLED, false);
                     obj->Redraw();
@@ -860,12 +860,12 @@ void LoadGameWindow::OnCreate() {
             savename[256] = 0;
 
             list->AddItem(savename);
-            this->file_names.Add(inf->cFileName);
+            this->file_names.push_back(inf->cFileName);
 
             std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
             CString str;
             str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
-            this->save_times.Add(str);
+            this->save_times.push_back(str);
         } else {
             inf->cFileName[0] = 0; // disable this save
         }
@@ -900,7 +900,7 @@ void LoadGameWindow::OnCreate() {
 
     btn->ChangeFlags(FLAG_DEFAULT_BUTTON, true);
 
-    if (this->file_names.GetSize() == 0) {
+    if (static_cast<int32_t>(this->file_names.size()) == 0) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
 
@@ -939,10 +939,10 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
 
             strcpy(this->out_info->title, buf);
 
-            CStringArray arr;
+            std::vector<CString> arr;
             ((VisListBox*)this->FindChild(3))->WriteData(&arr);
 
-            for (int i = 1; i < arr.GetSize(); i++) {
+            for (int i = 1; i < static_cast<int32_t>(arr.size()); i++) {
                 if (strcmp(arr[i], buf) == 0) {
                     this->selected_index = i;
                     break;
@@ -959,7 +959,7 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
     case VIS_MSG_SET_OPTION:
         if (wparam == 3) {
             this->selected_index = lparam;
-            CStringArray local_158;
+            std::vector<CString> local_158;
 
             const char* str = "";
             if (this->selected_index >= 1) {
@@ -985,8 +985,8 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             mwnd->ModalScreen(mwnd->vis_msgbox_list);
             if (mwnd->vis_msgbox_list->GetCloseCode() == VIS_MSG_BOX_OK) {
                 DeleteFileA(this->file_names[idx]);
-                this->file_names.RemoveAt(idx);
-                this->save_times.RemoveAt(idx);
+                VecRemoveAt(this->file_names, idx);
+                VecRemoveAt(this->save_times, idx);
 
                 lb->RemoveItem(idx);
                 lb->SelectItem(idx);
@@ -1031,8 +1031,8 @@ void SaveGameWindow::OnCreate() {
     textbox->SetDownObj(list);
 
     list->AddItem(this->empty_cell_text);
-    this->file_names.Add("");
-    this->save_times.Add("");
+    this->file_names.push_back("");
+    this->save_times.push_back("");
 
     CArray<WIN32_FIND_DATAA> files;
     AppFindSavesList(&files, 0);
@@ -1051,12 +1051,12 @@ void SaveGameWindow::OnCreate() {
             savename[256] = 0;
 
             list->AddItem(savename);
-            this->file_names.Add(inf->cFileName);
+            this->file_names.push_back(inf->cFileName);
 
             std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
             CString str;
             str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
-            this->save_times.Add(str);
+            this->save_times.push_back(str);
         } else {
             inf->cFileName[0] = 0; // disable this save
         }
@@ -1076,7 +1076,7 @@ void SaveGameWindow::OnCreate() {
     */
 
     int next_save_id = 0;
-    int sz = this->file_names.GetSize() - 1;
+    int sz = static_cast<int32_t>(this->file_names.size()) - 1;
     if (sz >= 1) {
         int* ids = new int[sz];
         for (int i = 0; i < sz; i++) {
@@ -1113,7 +1113,7 @@ void SaveGameWindow::OnCreate() {
 
     btn->ChangeFlags(FLAG_DEFAULT_BUTTON, true);
 
-    if (this->file_names.GetSize() == 0) {
+    if (static_cast<int32_t>(this->file_names.size()) == 0) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
 
@@ -1913,86 +1913,86 @@ void VisStartGame::Draw() {
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         for (int32_t i = 0; i < 3; i++) {
-            if (this->difficultyStateFlags.ElementAt(i) == 2) {
+            if (this->difficultyStateFlags[i] == 2) {
                 const CRect& r = this->difficultyRects.ElementAt(i);
                 this->difficultyHoverBitmaps.GetAt(i)->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
-            if (this->difficultyStateFlags.ElementAt(i) == 1) {
+            if (this->difficultyStateFlags[i] == 1) {
                 const CRect& r = this->difficultyRects.ElementAt(i);
                 this->difficultySelectedBitmaps.GetAt(i)->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
-            if (this->difficultyStateFlags.ElementAt(i) == 3) {
+            if (this->difficultyStateFlags[i] == 3) {
                 const CRect& r = this->difficultyRects.ElementAt(i);
                 this->difficultySelectedHoverBitmaps.GetAt(i)->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
         }
     }
-    if (this->portraitStateFlags.ElementAt(0) & 1) {
-        if ((this->portraitStateFlags.ElementAt(1) & 2) == 0) {
+    if (this->portraitStateFlags[0] & 1) {
+        if ((this->portraitStateFlags[1] & 2) == 0) {
             this->portraitHoverBitmaps.GetAt(0)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
             this->portraitSelectedHoverBitmaps.GetAt(0)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
-        if (this->portraitStateFlags.ElementAt(2) & 2) {
+        if (this->portraitStateFlags[2] & 2) {
             const CRect& r = this->portraitRects.ElementAt(2);
             this->portraitSelectedBitmaps.GetAt(2)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
-        if (this->portraitStateFlags.ElementAt(3) & 2) {
+        if (this->portraitStateFlags[3] & 2) {
             const CRect& r = this->portraitRects.ElementAt(3);
             this->portraitSelectedBitmaps.GetAt(3)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     }
-    if (this->portraitStateFlags.ElementAt(1) & 1) {
-        if ((this->portraitStateFlags.ElementAt(0) & 2) == 0) {
+    if (this->portraitStateFlags[1] & 1) {
+        if ((this->portraitStateFlags[0] & 2) == 0) {
             this->portraitHoverBitmaps.GetAt(1)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
             this->portraitSelectedHoverBitmaps.GetAt(1)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
-        if (this->portraitStateFlags.ElementAt(2) & 2) {
+        if (this->portraitStateFlags[2] & 2) {
             const CRect& r = this->portraitRects.ElementAt(2);
             this->portraitSelectedBitmaps.GetAt(2)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
-        if (this->portraitStateFlags.ElementAt(3) & 2) {
+        if (this->portraitStateFlags[3] & 2) {
             const CRect& r = this->portraitRects.ElementAt(3);
             this->portraitSelectedBitmaps.GetAt(3)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     }
-    if (this->portraitStateFlags.ElementAt(2) & 1) {
-        if ((this->portraitStateFlags.ElementAt(3) & 2) == 0) {
+    if (this->portraitStateFlags[2] & 1) {
+        if ((this->portraitStateFlags[3] & 2) == 0) {
             this->portraitHoverBitmaps.GetAt(2)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
             this->portraitSelectedHoverBitmaps.GetAt(2)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
-        if (this->portraitStateFlags.ElementAt(0) & 2) {
+        if (this->portraitStateFlags[0] & 2) {
             const CRect& r = this->portraitRects.ElementAt(0);
             this->portraitSelectedBitmaps.GetAt(0)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
-        if (this->portraitStateFlags.ElementAt(1) & 2) {
+        if (this->portraitStateFlags[1] & 2) {
             const CRect& r = this->portraitRects.ElementAt(1);
             this->portraitSelectedBitmaps.GetAt(1)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     }
-    if (this->portraitStateFlags.ElementAt(3) & 1) {
-        if ((this->portraitStateFlags.ElementAt(2) & 2) == 0) {
+    if (this->portraitStateFlags[3] & 1) {
+        if ((this->portraitStateFlags[2] & 2) == 0) {
             this->portraitHoverBitmaps.GetAt(3)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
             this->portraitSelectedHoverBitmaps.GetAt(3)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
-        if (this->portraitStateFlags.ElementAt(0) & 2) {
+        if (this->portraitStateFlags[0] & 2) {
             const CRect& r = this->portraitRects.ElementAt(0);
             this->portraitSelectedBitmaps.GetAt(0)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
-        if (this->portraitStateFlags.ElementAt(1) & 2) {
+        if (this->portraitStateFlags[1] & 2) {
             const CRect& r = this->portraitRects.ElementAt(1);
             this->portraitSelectedBitmaps.GetAt(1)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
@@ -2095,8 +2095,8 @@ void VisStartGame::OnCreate() {
     this->difficultySelectedHoverBitmaps.SetSize(3, -1);
     this->portraitRects.SetSize(4, -1);
     this->difficultyRects.SetSize(3, -1);
-    this->portraitStateFlags.SetSize(4, -1);
-    this->difficultyStateFlags.SetSize(3, -1);
+    this->portraitStateFlags.resize(4);
+    this->difficultyStateFlags.resize(3);
 
     this->difficultyRects.ElementAt(0) = CRect(CPoint(8, 0), CSize(0x30, 0x48));
     this->difficultyRects.ElementAt(1) = CRect(CPoint(0x128, 0), CSize(0x30, 0x48));
@@ -2297,7 +2297,7 @@ uint32_t VisStartGame::DrawTipsHighlight(uint32_t hotspot) {
         }
         startgame_tips_cycle_len = 3;
         startgame_tips_frame = startgame_tips_frame % 3;
-        if (this->difficultyStateFlags.ElementAt(startgame_tips_frame) == 1) {
+        if (this->difficultyStateFlags[startgame_tips_frame] == 1) {
             const CRect& r = this->difficultyRects.ElementAt(startgame_tips_frame);
             this->difficultySelectedHoverBitmaps.GetAt(startgame_tips_frame)->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
@@ -2355,37 +2355,37 @@ uint32_t VisStartGame::UpdateHotspots(int32_t x, int32_t y, uint32_t pressed) {
         switch (hotspot) {
         case 0x14:
             this->ClearDifficultySelectedFlags();
-            this->difficultyStateFlags.ElementAt(0) |= 1;
+            this->difficultyStateFlags[0] |= 1;
             this->selectedDifficultyIndex = 0;
             break;
         case 0x28:
             this->ClearDifficultySelectedFlags();
-            this->difficultyStateFlags.ElementAt(1) |= 1;
+            this->difficultyStateFlags[1] |= 1;
             this->selectedDifficultyIndex = 1;
             break;
         case 0x3C:
             this->ClearDifficultySelectedFlags();
-            this->difficultyStateFlags.ElementAt(2) |= 1;
+            this->difficultyStateFlags[2] |= 1;
             this->selectedDifficultyIndex = 2;
             break;
         case 0x50:
             this->ClearPortraitSelectedFlags();
-            this->portraitStateFlags.ElementAt(0) |= 1;
+            this->portraitStateFlags[0] |= 1;
             this->selectedPortraitIndex = 0;
             break;
         case 0x64:
             this->ClearPortraitSelectedFlags();
-            this->portraitStateFlags.ElementAt(1) |= 1;
+            this->portraitStateFlags[1] |= 1;
             this->selectedPortraitIndex = 1;
             break;
         case 0x78:
             this->ClearPortraitSelectedFlags();
-            this->portraitStateFlags.ElementAt(2) |= 1;
+            this->portraitStateFlags[2] |= 1;
             this->selectedPortraitIndex = 2;
             break;
         case 0x8C:
             this->ClearPortraitSelectedFlags();
-            this->portraitStateFlags.ElementAt(3) |= 1;
+            this->portraitStateFlags[3] |= 1;
             this->selectedPortraitIndex = 3;
             break;
         }
@@ -2395,25 +2395,25 @@ uint32_t VisStartGame::UpdateHotspots(int32_t x, int32_t y, uint32_t pressed) {
     this->returnToGameHoverBitmap = nullptr;
     switch (hotspot) {
     case 0x14:
-        this->difficultyStateFlags.ElementAt(0) |= 2;
+        this->difficultyStateFlags[0] |= 2;
         break;
     case 0x28:
-        this->difficultyStateFlags.ElementAt(1) |= 2;
+        this->difficultyStateFlags[1] |= 2;
         break;
     case 0x3C:
-        this->difficultyStateFlags.ElementAt(2) |= 2;
+        this->difficultyStateFlags[2] |= 2;
         break;
     case 0x50:
-        this->portraitStateFlags.ElementAt(0) |= 2;
+        this->portraitStateFlags[0] |= 2;
         break;
     case 0x64:
-        this->portraitStateFlags.ElementAt(1) |= 2;
+        this->portraitStateFlags[1] |= 2;
         break;
     case 0x78:
-        this->portraitStateFlags.ElementAt(2) |= 2;
+        this->portraitStateFlags[2] |= 2;
         break;
     case 0x8C:
-        this->portraitStateFlags.ElementAt(3) |= 2;
+        this->portraitStateFlags[3] |= 2;
         break;
     case 0xA0:
         this->returnToGameHoverBitmap = this->returnToGameButtonBitmap;
@@ -2438,16 +2438,16 @@ void VisStartGame::DoOpen() {
     this->blindAnimationPosition = CPoint(0, 0);
     this->blindAnimationFrame = 0;
 
-    for (int32_t i = 0; i < this->portraitStateFlags.GetSize(); i++) {
-        this->portraitStateFlags.ElementAt(i) = 0;
+    for (int32_t i = 0; i < static_cast<int32_t>(this->portraitStateFlags.size()); i++) {
+        this->portraitStateFlags[i] = 0;
     }
-    for (int32_t i = 0; i < this->difficultyStateFlags.GetSize(); i++) {
-        this->difficultyStateFlags.ElementAt(i) = 0;
+    for (int32_t i = 0; i < static_cast<int32_t>(this->difficultyStateFlags.size()); i++) {
+        this->difficultyStateFlags[i] = 0;
     }
 
     this->selectedPortraitIndex = 0;
-    this->portraitStateFlags.ElementAt(this->selectedPortraitIndex) = 1;
-    this->difficultyStateFlags.ElementAt(this->selectedDifficultyIndex) = 1;
+    this->portraitStateFlags[this->selectedPortraitIndex] = 1;
+    this->difficultyStateFlags[this->selectedDifficultyIndex] = 1;
 
     if (IsDefaultNpcName(this->char_name)) {
         this->char_name = txt_npcnames.GetLine(0x14);
@@ -2721,7 +2721,7 @@ void VisStartGame::ResetHoverState() {
 // 435743 (client: 43787b)
 void VisStartGame::ClearDifficultySelectedFlags() {
     for (int32_t i = 0; i < 3; i++) {
-        this->difficultyStateFlags.ElementAt(i) &= ~1u;
+        this->difficultyStateFlags[i] &= ~1u;
     }
 }
 
@@ -2729,7 +2729,7 @@ void VisStartGame::ClearDifficultySelectedFlags() {
 // 43578c (client: 4378c3)
 void VisStartGame::ClearPortraitSelectedFlags() {
     for (int32_t i = 0; i < 4; i++) {
-        this->portraitStateFlags.ElementAt(i) &= ~1u;
+        this->portraitStateFlags[i] &= ~1u;
     }
 }
 
@@ -2737,7 +2737,7 @@ void VisStartGame::ClearPortraitSelectedFlags() {
 // 4357d5 (client: 43790b)
 void VisStartGame::ClearDifficultyHoverFlags() {
     for (int32_t i = 0; i < 3; i++) {
-        this->difficultyStateFlags.ElementAt(i) &= ~2u;
+        this->difficultyStateFlags[i] &= ~2u;
     }
 }
 
@@ -2745,7 +2745,7 @@ void VisStartGame::ClearDifficultyHoverFlags() {
 // 43581e (client: 437953)
 void VisStartGame::ClearPortraitHoverFlags() {
     for (int32_t i = 0; i < 4; i++) {
-        this->portraitStateFlags.ElementAt(i) &= ~2u;
+        this->portraitStateFlags[i] &= ~2u;
     }
 }
 

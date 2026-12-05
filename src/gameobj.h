@@ -4,6 +4,7 @@
 #include <inttypes.h>
 
 #include <afx.h>
+#include "core/vec_util.h"
 #include "alm.h"
 #include "constants.h"
 #include "gfx.h"
@@ -18,7 +19,7 @@ class CSprite256;
 class SfxBank;
 class Unit;
 
-extern CStringArray g_CUnitMaterialSpritePaths; //660e70
+extern std::vector<CString> g_CUnitMaterialSpritePaths; //660e70
 
 
 class TokenEntry : public CObject {
@@ -239,7 +240,7 @@ public:
     uint8_t active_spell; //autoCastSpellId
     uint8_t __pad2[3];
     CArray<TransientVisualElement> transientVisualElements; // 11c
-    CDWordArray effect_timers;
+    std::vector<uint32_t> effect_timers;
 };
 
 
@@ -459,7 +460,7 @@ public:
     CProjectile(CProjectile* obj); // 46d85c (client: 4715c7)
 
 public:
-    CDWordArray path_history;
+    std::vector<uint32_t> path_history;
 };
 
 

@@ -9,7 +9,7 @@
 MapPlayerData::MapPlayerData() {
     this->gold = 0;
     this->flags = 0;
-    this->diplomacy.SetSize(0x20, -1);
+    this->diplomacy.resize(0x20);
 }
 
 // 43c17f (client: 43e58f)
@@ -19,7 +19,7 @@ MapPlayerData::MapPlayerData(int32_t index, int32_t color) {
     this->gold = 0;
     this->flags = 0;
     strcpy(this->name, "NoName");
-    this->diplomacy.SetSize(0x20, -1);
+    this->diplomacy.resize(0x20);
 }
 
 // 43c0be (client: 43e4ce)
@@ -30,7 +30,7 @@ MapPlayerData::MapPlayerData(const MapPlayerData& other) {
     this->gold = other.gold;
     this->flags = other.flags;
     strcpy(this->name, other.name);
-    this->diplomacy.Copy(other.diplomacy);
+    this->diplomacy = other.diplomacy;
 }
 
 // 43c270 (client: 43e680)
@@ -45,7 +45,7 @@ void MapPlayerData::Dump(CDumpContext& dc) const {
 
 // 41edf0 (client: 420c00)
 int32_t MapPlayerData::IsMuted(int32_t idx) {
-    if (idx < 0 || idx >= this->diplomacy.GetSize()) {
+    if (idx < 0 || idx >= static_cast<int32_t>(this->diplomacy.size())) {
         return 0;
     }
     return this->diplomacy[idx] & DIPLO_MUTE;
@@ -53,7 +53,7 @@ int32_t MapPlayerData::IsMuted(int32_t idx) {
 
 // 41ee20 (client: 420c30)
 uint32_t MapPlayerData::IsHostile(int32_t idx) {
-    if (idx < 0 || idx >= this->diplomacy.GetSize()) {
+    if (idx < 0 || idx >= static_cast<int32_t>(this->diplomacy.size())) {
         return 0;
     }
     return this->diplomacy[idx] & DIPLO_WAR;
@@ -61,7 +61,7 @@ uint32_t MapPlayerData::IsHostile(int32_t idx) {
 
 // 41ee50 (client: 420610)
 int32_t MapPlayerData::SharesVisionWithUs(int32_t idx) {
-    if (idx < 0 || idx >= this->diplomacy.GetSize()) {
+    if (idx < 0 || idx >= static_cast<int32_t>(this->diplomacy.size())) {
         return 0;
     }
     return this->diplomacy[idx] & DIPLO_SHARED_VISION;

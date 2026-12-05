@@ -975,13 +975,12 @@ int ReadConfig(const char* filename)
                 }
                 entry = Trim(entry);
                 if (!entry.empty()) {
-                    CStringArray& banned = section == "bannedips"
+                    std::vector<CString>& banned = section == "bannedips"
                                                ? g_ServerConfig.banned_ips
                                                : (section == "bannedplayers"
                                                       ? g_ServerConfig.banned_names
                                                       : g_ServerConfig.report_to_www);
-                    banned.SetAtGrow(banned.GetSize(),
-                                     (section == "bannedplayers" ? entry : ToLower(entry)).c_str());
+                    banned.push_back((section == "bannedplayers" ? entry : ToLower(entry)).c_str());
                 }
 #endif
             } else {
@@ -1047,8 +1046,8 @@ int ReadConfig(const char* filename)
 
     for (auto& map_and_time : maps) {
         // 0x6D15F0 map_names / 0x6D1618 map_durations appends (AppendMaplist)
-        g_ServerConfig.map_names.SetAtGrow(g_ServerConfig.map_names.GetSize(), map_and_time.first.c_str());
-        g_ServerConfig.map_durations.SetAtGrow(g_ServerConfig.map_durations.GetSize(), map_and_time.second);
+        g_ServerConfig.map_names.push_back(map_and_time.first.c_str());
+        g_ServerConfig.map_durations.push_back(map_and_time.second);
     }
 
     return 0;

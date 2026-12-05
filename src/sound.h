@@ -2,6 +2,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include <mmsystem.h>
 #include <mmreg.h>
 #include "core/binary_file.h"
@@ -114,7 +115,7 @@ bool IsSfxPlaying(CSound* sound); // 475110 (client: 477d20)
 
 struct SoundSettings {
     int32_t random;
-    CStringArray* tracklist;
+    std::vector<CString>* tracklist;
     int32_t mus_pos;
     int32_t mus_pos_max;
     int32_t sfx_pos;
@@ -144,7 +145,7 @@ public:
     void SetVolume(int32_t vol); // 451790 (client: 452e30)
     void StartPlayTrack(int32_t track); // 45b6d0 (client: 45f300)
     void OpenTrack(int32_t track); // 45ae1d (client: 45ea4d)
-    void SetPlayList(const CStringArray& plist); // 45b0ff (client: 45ed2f)
+    void SetPlayList(const std::vector<CString>& plist); // 45b0ff (client: 45ed2f)
     void Play(); // 45b565 (client: 45f195)
     void UpdateBufferTime(); // 45cb40 (client: 460710)
     void SetUpdateProc(); // 45a6c0 (client: 45e2f0)
@@ -156,9 +157,9 @@ public:
 
     int32_t ComputeVolumeFade(int32_t volume, uint32_t tm); // 45a8cc (client: 45e4fc)
 
-    int32_t GetPlaylistSize() const { return this->playlist.GetSize(); } // 451890 (client: 452d80)
+    int32_t GetPlaylistSize() const { return static_cast<int32_t>(this->playlist.size()); } // 451890 (client: 452d80)
     CString& GetPlaylistEntry(int32_t idx) { return this->playlist[idx]; } // 451870 (client: 452d60)
-    CStringArray& GetPlaylist() { return this->playlist; } // 4517f0 (client: 452d20)
+    std::vector<CString>& GetPlaylist() { return this->playlist; } // 4517f0 (client: 452d20)
 
     void SetPlayNotify(int _notify) { this->play_notify = _notify; } // 451810 (client: 452d40)
     void SetRandom(int random); // 45b655 (client: 45f285)
@@ -184,8 +185,8 @@ public:
     int32_t track_to_play; //in 1 mode
     int32_t random_mode;
     int32_t use_buffer[2];
-    CDWordArray track_ids;
-    CStringArray playlist;
+    std::vector<uint32_t> track_ids;
+    std::vector<CString> playlist;
     int32_t buffer_size;
     int32_t current_track_id;
     int32_t buffer_time;

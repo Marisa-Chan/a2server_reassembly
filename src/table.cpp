@@ -16,14 +16,14 @@
 #include "spell.h"
 #include "unit.h"
 
-CStringArray g_SpellDisplayNames;
-CStringArray g_ArmorDisplayNames;
-CStringArray g_MaterialDisplayNames;
-CStringArray g_ShapeDisplayNames;
-CStringArray g_MagicDisplayNames;
-CStringArray g_WeaponDisplayNames;
-CStringArray g_ShieldDisplayNames;
-CStringArray g_MagicItemDisplayNames;
+std::vector<CString> g_SpellDisplayNames;
+std::vector<CString> g_ArmorDisplayNames;
+std::vector<CString> g_MaterialDisplayNames;
+std::vector<CString> g_ShapeDisplayNames;
+std::vector<CString> g_MagicDisplayNames;
+std::vector<CString> g_WeaponDisplayNames;
+std::vector<CString> g_ShieldDisplayNames;
+std::vector<CString> g_MagicItemDisplayNames;
 
 
 IMPLEMENT_SERIALIZABLE(TableLine, Serializable, 1); // 6362b0
@@ -155,7 +155,7 @@ void WorldEquip::Serialize(BinaryArchive& ar) {
         ar.Read(this->shape_material_matrix.data(), this->shape_material_matrix.size() * sizeof(uint16_t));
     }
 
-    SerializeStringArray(ar, this->string_array);
+    SerializeStringVector(ar, this->string_array);
 }
 
 // 513268 (client: 5067f2)
@@ -269,11 +269,11 @@ MagicInfo::~MagicInfo() {
 }
 
 // 514085 (client: 507515)
-void __stdcall SplitCsvLine(CString line, int count, CStringArray* items) {
+void __stdcall SplitCsvLine(CString line, int count, std::vector<CString>* items) {
     static char quote_buf[0xA00];
 
     for (int32_t i = 0; i < count; i++) {
-        items->ElementAt(i).Empty();
+        (*items)[i].Empty();
     }
 
     int32_t tab = line.ReverseFind('\t');
@@ -296,12 +296,12 @@ void __stdcall SplitCsvLine(CString line, int count, CStringArray* items) {
     int32_t comma = line.Find(',');
     while ((brace != -1 || comma != -1) && pos < count) {
         if (comma < brace || brace == -1) {
-            items->ElementAt(pos) = line.Left(comma);
+            (*items)[pos] = line.Left(comma);
             pos = pos + 1;
             line = line.Right(line.GetLength() - comma - 1);
         } else {
             brace = line.Find('}');
-            items->ElementAt(pos) = line.Left(brace + 1);
+            (*items)[pos] = line.Left(brace + 1);
             pos = pos + 1;
             line = line.Right(line.GetLength() - brace - 2);
         }
@@ -319,7 +319,7 @@ void MonsterInfo::ParseLine(CString line) {
 
 // 572b90 (client: 543780)
 MonsterInfo::MonsterInfo() {
-    this->equipped_items.SetSize(2, -1);
+    this->equipped_items.resize(2);
 }
 
 // 572ca0 (client: 543820)
@@ -394,7 +394,7 @@ void HumanInfo::ParseLine(CString line) {
 
 // 572d80 (client: 543870)
 HumanInfo::HumanInfo() {
-    this->equipped_items.SetSize(10, -1);
+    this->equipped_items.resize(10);
 }
 
 // 572e90 (client: 543910)
@@ -574,7 +574,7 @@ GameDataRes::~GameDataRes() = default;
 // 50e0f0 (client: 503833)
 void GameDataRes::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        SerializeStringArray(ar, g_MaterialDisplayNames);
+        SerializeStringVector(ar, g_MaterialDisplayNames);
         ar << this->shapes.GetSize();
         for (int32_t i = 0; i < this->shapes.GetSize(); i++) {
             this->shapes[i].Serialize(ar);
@@ -584,13 +584,13 @@ void GameDataRes::Serialize(BinaryArchive& ar) {
             this->materials[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_ShapeDisplayNames);
+        SerializeStringVector(ar, g_ShapeDisplayNames);
         ar << this->magics.GetSize();
         for (int32_t i = 0; i < this->magics.GetSize(); i++) {
             this->magics[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_ArmorDisplayNames);
+        SerializeStringVector(ar, g_ArmorDisplayNames);
         ar << this->armors.GetSize();
         for (int32_t i = 1; i < this->armors.GetSize(); i++) {
             this->armors[i].Serialize(ar);
@@ -604,37 +604,37 @@ void GameDataRes::Serialize(BinaryArchive& ar) {
             this->weapons[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_MagicDisplayNames);
+        SerializeStringVector(ar, g_MagicDisplayNames);
         ar << this->magic_items.GetSize();
         for (int32_t i = 1; i < this->magic_items.GetSize(); i++) {
             this->magic_items[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_WeaponDisplayNames);
+        SerializeStringVector(ar, g_WeaponDisplayNames);
         ar << this->monsters.GetSize();
         for (int32_t i = 1; i < this->monsters.GetSize(); i++) {
             this->monsters[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_ShieldDisplayNames);
+        SerializeStringVector(ar, g_ShieldDisplayNames);
         ar << this->humans.GetSize();
         for (int32_t i = 1; i < this->humans.GetSize(); i++) {
             this->humans[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_MagicItemDisplayNames);
+        SerializeStringVector(ar, g_MagicItemDisplayNames);
         ar << this->buildings.GetSize();
         for (int32_t i = 1; i < this->buildings.GetSize(); i++) {
             this->buildings[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_SpellDisplayNames);
+        SerializeStringVector(ar, g_SpellDisplayNames);
         ar << this->spells.GetSize();
         for (int32_t i = 1; i < this->spells.GetSize(); i++) {
             this->spells[i].Serialize(ar);
         }
     } else {
-        SerializeStringArray(ar, g_MaterialDisplayNames);
+        SerializeStringVector(ar, g_MaterialDisplayNames);
         int32_t count = 0;
         ar >> count;
         this->shapes.SetSize(count, -1);
@@ -647,14 +647,14 @@ void GameDataRes::Serialize(BinaryArchive& ar) {
             this->materials[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_ShapeDisplayNames);
+        SerializeStringVector(ar, g_ShapeDisplayNames);
         ar >> count;
         this->magics.SetSize(count, -1);
         for (int32_t i = 0; i < this->magics.GetSize(); i++) {
             this->magics[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_ArmorDisplayNames);
+        SerializeStringVector(ar, g_ArmorDisplayNames);
         ar >> count;
         this->armors.SetSize(count, -1);
         for (int32_t i = 1; i < this->armors.GetSize(); i++) {
@@ -671,35 +671,35 @@ void GameDataRes::Serialize(BinaryArchive& ar) {
             this->weapons[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_MagicDisplayNames);
+        SerializeStringVector(ar, g_MagicDisplayNames);
         ar >> count;
         this->magic_items.SetSize(count, -1);
         for (int32_t i = 1; i < this->magic_items.GetSize(); i++) {
             this->magic_items[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_WeaponDisplayNames);
+        SerializeStringVector(ar, g_WeaponDisplayNames);
         ar >> count;
         this->monsters.SetSize(count, -1);
         for (int32_t i = 1; i < this->monsters.GetSize(); i++) {
             this->monsters[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_ShieldDisplayNames);
+        SerializeStringVector(ar, g_ShieldDisplayNames);
         ar >> count;
         this->humans.SetSize(count, -1);
         for (int32_t i = 1; i < this->humans.GetSize(); i++) {
             this->humans[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_MagicItemDisplayNames);
+        SerializeStringVector(ar, g_MagicItemDisplayNames);
         ar >> count;
         this->buildings.SetSize(count, -1);
         for (int32_t i = 1; i < this->buildings.GetSize(); i++) {
             this->buildings[i].Serialize(ar);
         }
 
-        SerializeStringArray(ar, g_SpellDisplayNames);
+        SerializeStringVector(ar, g_SpellDisplayNames);
         ar >> count;
         this->spells.SetSize(count, -1);
         for (int32_t i = 1; i < this->spells.GetSize(); i++) {
@@ -1061,8 +1061,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     this->spells.SetSize(35, -1);
 
     // Vanilla code populates these from global strings via `5138ED`, and strings aren't written to, so it seems they're empty.
-    g_SpellDisplayNames.SetSize(0, -1);
-    g_SpellDisplayNames.SetAtGrow(0, "");
+    g_SpellDisplayNames.resize(0);
+    VecSetAtGrow(g_SpellDisplayNames, 0, "");
 
     int32_t index = 1;
     while (file.ReadString(line)) {
@@ -1085,8 +1085,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
         return 1;
     }
     this->armors.SetSize(15, -1);
-    g_ArmorDisplayNames.SetSize(0, -1);
-    g_ArmorDisplayNames.SetAtGrow(0, "");
+    g_ArmorDisplayNames.resize(0);
+    VecSetAtGrow(g_ArmorDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
         if (line.GetLength() < 2 || line[0] == '\t') {
@@ -1104,8 +1104,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
         return 1;
     }
     this->materials.SetSize(16, -1);
-    g_MaterialDisplayNames.SetSize(0, -1);
-    g_MaterialDisplayNames.SetAtGrow(0, "");
+    g_MaterialDisplayNames.resize(0);
+    VecSetAtGrow(g_MaterialDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
         if (line.GetLength() < 12 || line[0] == '\t') {
@@ -1123,8 +1123,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
         return 1;
     }
     this->shapes.SetSize(7, -1);
-    g_ShapeDisplayNames.SetSize(0, -1);
-    g_ShapeDisplayNames.SetAtGrow(0, "");
+    g_ShapeDisplayNames.resize(0);
+    VecSetAtGrow(g_ShapeDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
         if (line.GetLength() < 12 || line[0] == '\t') {
@@ -1142,8 +1142,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
         return 1;
     }
     this->magics.SetSize(24, -1);
-    g_MagicDisplayNames.SetSize(0, -1);
-    g_MagicDisplayNames.SetAtGrow(0, "");
+    g_MagicDisplayNames.resize(0);
+    VecSetAtGrow(g_MagicDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
         if (line.GetLength() < 2 || line[0] == '\t') {
@@ -1166,8 +1166,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
         return 1;
     }
     this->weapons.SetSize(20, -1);
-    g_WeaponDisplayNames.SetSize(0, -1);
-    g_WeaponDisplayNames.SetAtGrow(0, "");
+    g_WeaponDisplayNames.resize(0);
+    VecSetAtGrow(g_WeaponDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
         if (line.GetLength() < 2 || line[0] == '\t') {
@@ -1185,8 +1185,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
         return 1;
     }
     this->shields.SetSize(4, -1);
-    g_ShieldDisplayNames.SetSize(0, -1);
-    g_ShieldDisplayNames.SetAtGrow(0, "");
+    g_ShieldDisplayNames.resize(0);
+    VecSetAtGrow(g_ShieldDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
         if (line.GetLength() < 2 || line[0] == '\t') {
@@ -1204,8 +1204,8 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
         return 1;
     }
     this->magic_items.SetSize(10, -1);
-    g_MagicItemDisplayNames.SetSize(0, -1);
-    g_MagicItemDisplayNames.SetAtGrow(0, "");
+    g_MagicItemDisplayNames.resize(0);
+    VecSetAtGrow(g_MagicItemDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
         if (line.GetLength() < 2 || line[0] == '\t') {

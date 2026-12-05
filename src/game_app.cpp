@@ -300,7 +300,7 @@ void InitCpuAndDistTables() {
         CString key;
         key.Format("Material%d", i);
         CString path = reg.GetValueString(key, "Path", "heroes");
-        g_CUnitMaterialSpritePaths.Add(path);
+        g_CUnitMaterialSpritePaths.push_back(path);
     }
 }
 
@@ -439,16 +439,16 @@ int32_t ParseConfig(const char* fname) {
                 continue; // Empty maps lines don't increment line_num (matches original)
             }
             if (eq_pos == -1) {
-                g_ServerConfig.map_names.SetAtGrow(g_ServerConfig.map_names.GetSize(), lowered);
-                g_ServerConfig.map_durations.SetAtGrow(g_ServerConfig.map_durations.GetSize(), 0x7FFFFFFF);
+                VecSetAtGrow(g_ServerConfig.map_names, static_cast<int32_t>(g_ServerConfig.map_names.size()), lowered);
+                VecSetAtGrow(g_ServerConfig.map_durations, static_cast<int32_t>(g_ServerConfig.map_durations.size()), 0x7FFFFFFF);
             } else {
                 CString temp(lowered);
                 lowered = lowered.Left(eq_pos);
                 lowered.TrimRight();
                 temp = temp.Mid(eq_pos + 1);
                 temp.TrimLeft();
-                g_ServerConfig.map_names.SetAtGrow(g_ServerConfig.map_names.GetSize(), lowered);
-                g_ServerConfig.map_durations.SetAtGrow(g_ServerConfig.map_durations.GetSize(), atoi(temp));
+                VecSetAtGrow(g_ServerConfig.map_names, static_cast<int32_t>(g_ServerConfig.map_names.size()), lowered);
+                VecSetAtGrow(g_ServerConfig.map_durations, static_cast<int32_t>(g_ServerConfig.map_durations.size()), atoi(temp));
             }
         } else if (eq_pos != -1 && section_name != "bannedplayers") {
             // Key=value line (not in bannedplayers section)
@@ -573,15 +573,15 @@ int32_t ParseConfig(const char* fname) {
             if (section_name == "bannedips") {
                 lowered.TrimLeft();
                 lowered.TrimRight();
-                g_ServerConfig.banned_ips.SetAtGrow(g_ServerConfig.banned_ips.GetSize(), lowered);
+                VecSetAtGrow(g_ServerConfig.banned_ips, static_cast<int32_t>(g_ServerConfig.banned_ips.size()), lowered);
             } else if (section_name == "bannedplayers") {
                 original_line.TrimLeft();
                 original_line.TrimRight();
-                g_ServerConfig.banned_names.SetAtGrow(g_ServerConfig.banned_names.GetSize(), original_line);
+                VecSetAtGrow(g_ServerConfig.banned_names, static_cast<int32_t>(g_ServerConfig.banned_names.size()), original_line);
             } else if (section_name == "reporttowww") {
                 lowered.TrimLeft();
                 lowered.TrimRight();
-                g_ServerConfig.report_to_www.SetAtGrow(g_ServerConfig.report_to_www.GetSize(), lowered);
+                VecSetAtGrow(g_ServerConfig.report_to_www, static_cast<int32_t>(g_ServerConfig.report_to_www.size()), lowered);
             } else {
                 lowered.TrimRight();
                 if (lowered.GetLength() != 0) {

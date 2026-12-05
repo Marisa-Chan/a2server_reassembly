@@ -2,9 +2,10 @@
 #define A2_VIS_WORLDMAP_H
 
 #pragma once
+#include "core/vec_util.h"
 #include "vis_core.h"
 
-class GlobalMapRouteArray : public CWordArray {
+class GlobalMapRouteArray : public std::vector<uint16_t> {
 public:
 public:
     int32_t routeCost = 0;
@@ -84,7 +85,7 @@ public:
     CBmp64* scrollp1_bmp; //0x98
     CBmp64* scrollp3_bmp; //0x9c
     CBmp64* scrollp2_bmp; //0xa0
-    CWordArray locationAvailabilityFlags; //0xa4
+    std::vector<uint16_t> locationAvailabilityFlags; //0xa4
     CArray<CRect> locationHitRects; //0xb8
     CArray<CPoint> locationPoints; //0xcc
     CArray<CPoint> travelRoutePoints; //0xe0
@@ -110,7 +111,7 @@ public:
     int32_t routePointSoundIndex; //0x190
     int32_t renderActiveFlag; //0x194
     CString hoveredLocationTitle; //0x198
-    CStringArray hoveredLocationLines; //0x19c
+    std::vector<CString> hoveredLocationLines; //0x19c
     int32_t umoirMapMode; //0x1b0
 };
 

@@ -3,6 +3,7 @@
 #include <array>
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include "gfx.h"
 #include "main_window.h"
 
@@ -37,7 +38,7 @@ extern uint16_t* clr_log_tok1;
 extern uint16_t* clr_log_tok2;
 extern uint16_t* clr_log_tok3;
 
-extern CStringArray g_WwwServerList; // 666a00
+extern std::vector<CString> g_WwwServerList; // 666a00
 
 
 void LoadVfxData(); // 47b24e (client: 47f108)
@@ -147,7 +148,7 @@ public:
     int32_t height;
     int32_t center_x;
     int32_t center_y;
-    CDWordArray frames;
+    std::vector<uint32_t> frames;
     int32_t frame_count;
     int32_t fire_object;
     int32_t dead_object;
@@ -199,7 +200,7 @@ public:
     char* anim_mask = nullptr;
     int32_t anim_frame_stride;
     int32_t frame_count;
-    CDWordArray frames;
+    std::vector<uint32_t> frames;
     char picture[16];
     int32_t indestructible;
     char desc_text[32];

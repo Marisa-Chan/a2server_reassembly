@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 #include "core/list_util.h"
 #include "core/datetime.h"
 #include "map_stuff.h"
@@ -39,7 +40,7 @@ extern UnitList* g_UnitPool;   // Pool of server units for summoning/reuse (0x6B
 extern UnitList* g_ServerUnits;  // Global server unit list (0x6CDB3C) - used for AddTailAllocId
 
 struct PasswordManager {
-    CStringArray content;
+    std::vector<CString> content;
     CString fname;
     DateTime date;
 
@@ -200,7 +201,7 @@ public:
 
     void SetDifficulty(int32_t val) { this->difficulty = (Difficulty)val; }; // 497470 (client: 49aa90)
 
-    void DespawnScenarioUnits(int32_t var300, CDWordArray& arr); // 501b9e (client: 4fbe72)
+    void DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr); // 501b9e (client: 4fbe72)
         
     Server(); // 4ece8b (client: 4f233b)
     ~Server(); // 4f2c26 (client: 4f5180)
@@ -249,7 +250,7 @@ public:
     uint32_t gap_0x1d0;
     uint32_t hat_logged_in;
     uint32_t hat_disconnect_tick;
-    CStringArray FileList;
+    std::vector<CString> FileList;
     uint32_t hat_upload_tick;
     uint32_t hat_id;
     uint32_t hat_ping_tick;
@@ -261,7 +262,7 @@ public:
     uint32_t hat_announce_tick;
     uint32_t hat_announce_player_index;
     uint32_t sacks_loaded;
-    CStringArray arena_names;
+    std::vector<CString> arena_names;
     CArray<uint32_t> arena_scores;
     int32_t map_elapsed_time;
     int32_t map_elapsed_time2;
@@ -315,11 +316,11 @@ struct ServerConfig {
     CString  chr_base;
     CString  server_name;
     uint32_t server_id;
-    CStringArray banned_ips;
-    CStringArray banned_names;
-    CStringArray map_names; // Array of map names. 6D15F0.
-    CStringArray report_to_www;
-    CDWordArray map_durations; // Array of map durations. 0x7FFFFFFF means no limit. 6D1618.
+    std::vector<CString> banned_ips;
+    std::vector<CString> banned_names;
+    std::vector<CString> map_names; // Array of map names. 6D15F0.
+    std::vector<CString> report_to_www;
+    std::vector<uint32_t> map_durations; // Array of map durations. 0x7FFFFFFF means no limit. 6D1618.
     int32_t chat_range; // Chat range for proximity chat.
     uint32_t shout_delay;
     uint32_t current_map_index; // Current map index in map array. 6D1634.

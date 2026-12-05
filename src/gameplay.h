@@ -5,6 +5,7 @@
 // shared message-log helper (HudMessageLog). The playing-area screen itself
 // (VisPlayingArea, ex VisPlayingArea) lives in vis_playing_area.{h,cpp}.
 #pragma once
+#include "core/vec_util.h"
 #include "vis_core.h"
 #include "take_damage.h"
 
@@ -20,9 +21,9 @@ public:
     void SetRect(const CRect& r); // 40212b (client: 40212b)
     void Update(); // 402585 (client: 402585)
 public:
-    CStringArray text;
-    CPtrArray color;
-    CDWordArray times;
+    std::vector<CString> text;
+    std::vector<void*> color;
+    std::vector<uint32_t> times;
     uint32_t timestamp;
     uint32_t elapsed_time;
     int32_t max_size;
@@ -124,8 +125,8 @@ public:
     int32_t GetMatchNameLength(); // 497330 (client: 49a9b0)
 
 public:
-    CStringArray history_backup;
-    CStringArray history; // history
+    std::vector<CString> history_backup;
+    std::vector<CString> history; // history
     CString input_line; // current line
     CGameFont* font; // 0x88
     uint16_t* clr; // 0x8c

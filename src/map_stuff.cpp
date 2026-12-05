@@ -33,8 +33,8 @@
 
 CString g_MissionText; //660f2c
 CString g_MissionBriefing; //660de8
-CStringArray g_MissionFailures; //660f18
-CStringArray g_MissionSubjs; //660ea8
+std::vector<CString> g_MissionFailures; //660f18
+std::vector<CString> g_MissionSubjs; //660ea8
 
 // 587e19 (client: 5572c9)
 TerrainMap::TerrainMap(MapAlm* alm, UnitList* unit_list) {
@@ -834,8 +834,8 @@ void TerrainMap::GatherUnitsNear(uint16_t yx, uint8_t range, Player* owner, Unit
 }
 
 // 5948b0 (client: 563d60) - encode map terrain into encode_buf
-void TerrainMap::EncodeTerrain(CWordArray* encode_buf) {
-    encode_buf->RemoveAll();
+void TerrainMap::EncodeTerrain(std::vector<uint16_t>* encode_buf) {
+    encode_buf->clear();
 
     uint8_t max_x = this->map_max_x;
     uint8_t max_y = this->map_max_y;
@@ -843,7 +843,7 @@ void TerrainMap::EncodeTerrain(CWordArray* encode_buf) {
     PosYX yx(8, 8);
 
     uint8_t cur = this->ObstacleAt(yx).TestBits(obstacle_flag::dynamic_block);
-    encode_buf->Add(cur);
+    encode_buf->push_back(cur);
     uint16_t run_len = 1;
 
     for (;;) {
@@ -853,13 +853,13 @@ void TerrainMap::EncodeTerrain(CWordArray* encode_buf) {
         if (cur == bits) {
             run_len += 1;
         } else {
-            encode_buf->Add(run_len);
+            encode_buf->push_back(run_len);
             cur = bits;
             run_len = 1;
         }
 
         if (yx.x == max_x && yx.y == max_y) {
-            encode_buf->Add(run_len);
+            encode_buf->push_back(run_len);
             break;
         }
 

@@ -50,7 +50,7 @@ uint32_t g_SpellbookDblClickCastable[24] = {0,0,0,1, 1,1,1,0, 1,1,0,0, 0,0,0,1, 
 void VisInvBase::DrawGlowTrail(int32_t x, int32_t y, int32_t idx) {
     static const int32_t trail_alpha[7] = {0x3F, 0x7F, 0xBF, 0xFF, 0xBF, 0x7F, 0x3F};
 
-    int32_t i = this->anim_frames.GetAt(idx) >> 1;
+    int32_t i = this->anim_frames[idx] >> 1;
     for (int32_t k = 0; k < 7; k++) {
         if (i < k) {
             break;
@@ -305,7 +305,7 @@ void VisInvBase::TickCellAnims() {
         if (i >= count) {
             continue;
         }
-        if (this->cell_update_counter.GetAt(i) == 0) {
+        if (this->cell_update_counter[i] == 0) {
             continue;
         }
         TokenEntry* entry = this->grid_source->GetAt(i + *this->visible_startref);
@@ -315,7 +315,7 @@ void VisInvBase::TickCellAnims() {
         if (entry == nullptr || !(entry->flg & 0x20)) {
             continue;
         }
-        this->anim_frames.ElementAt(i)++;
+        this->anim_frames[i]++;
         this->has_anim_visible_cells = 1;
     }
 }
@@ -325,11 +325,11 @@ void VisInvBase::TickCellAnims() {
 void VisInvBase::InitCellArrays() {
     int32_t total = this->visible_columns * this->visible_rows;
     this->spr_cells.SetSize(total, -1);
-    this->cell_update_counter.SetSize(total, -1);
-    this->anim_frames.SetSize(total, -1);
+    this->cell_update_counter.resize(total);
+    this->anim_frames.resize(total);
     for (int32_t i = 0; i < total; i++) {
         this->spr_cells.ElementAt(i) = nullptr;
-        this->cell_update_counter.ElementAt(i) = 0;
+        this->cell_update_counter[i] = 0;
     }
 }
 
@@ -345,7 +345,7 @@ void VisInvBase::BindUnitInventory(CGameObject* uni) {
     }
     int32_t total = this->visible_columns * this->visible_rows;
     for (int32_t i = 0; i < total; i++) {
-        this->cell_update_counter.ElementAt(i) = 0;
+        this->cell_update_counter[i] = 0;
     }
     this->UpdateVisibleStart();
 }
@@ -360,7 +360,7 @@ void VisInvBase::BindGridSource(CArray<TokenEntry*>* arr) {
     }
     int32_t total = this->visible_columns * this->visible_rows;
     for (int32_t i = 0; i < total; i++) {
-        this->cell_update_counter.ElementAt(i) = 0;
+        this->cell_update_counter[i] = 0;
     }
     this->UpdateVisibleStart();
 }
@@ -397,7 +397,7 @@ void VisInvBase::RefreshCellSprites() {
         count = total_cells;
     }
     for (int32_t i = 0; i < count; i++) {
-        if (this->cell_update_counter.GetAt(i) != 0) {
+        if (this->cell_update_counter[i] != 0) {
             continue;
         }
         TokenEntry* entry = this->grid_source->GetAt(i + *this->visible_startref);
@@ -405,7 +405,7 @@ void VisInvBase::RefreshCellSprites() {
             continue;
         }
         if (entry->IsEmpty() != 0 || entry->IsDepleted() != 0) {
-            this->cell_update_counter.ElementAt(i) = 1;
+            this->cell_update_counter[i] = 1;
             continue;
         }
         CSprite256* sprite = this->spr_cells.GetAt(i);
@@ -416,7 +416,7 @@ void VisInvBase::RefreshCellSprites() {
         sprite = new CA16("graphics\\inventory\\" + name + ".16a");
         this->spr_cells.ElementAt(i) = sprite;
         sprite->ResetPalette(0x10, 4, 0);
-        this->cell_update_counter.ElementAt(i) = 1;
+        this->cell_update_counter[i] = 1;
     }
 }
 
@@ -433,11 +433,11 @@ void VisInvBase::ScrollCellsForward() {
     CSprite256* first = this->spr_cells.GetAt(0);
     for (int32_t i = 0; i < total_cells - 1; i++) {
         this->spr_cells.ElementAt(i) = this->spr_cells.GetAt(i + 1);
-        this->anim_frames.ElementAt(i) = this->anim_frames.GetAt(i + 1);
+        this->anim_frames[i] = this->anim_frames[i + 1];
     }
-    this->anim_frames.ElementAt(total_cells - 1) = 0;
+    this->anim_frames[total_cells - 1] = 0;
     this->spr_cells.ElementAt(total_cells - 1) = first;
-    this->cell_update_counter.ElementAt(total_cells - 1) = 0;
+    this->cell_update_counter[total_cells - 1] = 0;
     *this->visible_startref += 1;
     this->RefreshCellSprites();
 }
@@ -455,10 +455,10 @@ void VisInvBase::ScrollCellsBack() {
     CSprite256* last = this->spr_cells.GetAt(total_cells - 1);
     for (int32_t i = total_cells - 1; i > 0; i--) {
         this->spr_cells.ElementAt(i) = this->spr_cells.GetAt(i - 1);
-        this->anim_frames.ElementAt(i) = this->anim_frames.GetAt(i - 1);
+        this->anim_frames[i] = this->anim_frames[i - 1];
     }
     this->spr_cells.ElementAt(0) = last;
-    this->cell_update_counter.ElementAt(0) = 0;
+    this->cell_update_counter[0] = 0;
     *this->visible_startref -= 1;
     this->RefreshCellSprites();
 }
@@ -542,7 +542,7 @@ void VisBagInventory::Draw() {
         if (i >= draw_count) {
             continue;
         }
-        if (this->cell_update_counter.GetAt(i) == 0) {
+        if (this->cell_update_counter[i] == 0) {
             continue;
         }
 
@@ -1001,7 +1001,7 @@ void VisInvExtBase::Draw() {
         if (i >= draw_count) {
             continue;
         }
-        if (this->cell_update_counter.GetAt(i) == 0) {
+        if (this->cell_update_counter[i] == 0) {
             continue;
         }
         TokenEntry* entry = this->grid_source->GetAt(i + *this->visible_startref);
@@ -1271,7 +1271,7 @@ void VisInvExtBase::ClampVisibleStart() {
 void VisInvExtBase::RefreshGrid() {
     this->ClampVisibleStart();
     for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
-        this->cell_update_counter.ElementAt(i) = 0;
+        this->cell_update_counter[i] = 0;
     }
     this->RefreshCellSprites();
 }

@@ -367,13 +367,13 @@ void PlayersList::ProcessPlayerTimeouts() {
 
             // Add login to FileList if not already present.
             uint32_t already_in_list = 0;
-            for (int32_t i = 0; i < g_Server->FileList.GetSize(); i++) {
+            for (int32_t i = 0; i < static_cast<int32_t>(g_Server->FileList.size()); i++) {
                 if (strcmp(g_Server->FileList[i], player->login) == 0) {
                     already_in_list = 1;
                 }
             }
             if (!already_in_list) {
-                g_Server->FileList.SetAtGrow(g_Server->FileList.GetSize(), player->login);
+                VecSetAtGrow(g_Server->FileList, static_cast<int32_t>(g_Server->FileList.size()), player->login);
             }
 
             g_Server->HatKeepaliveTick();

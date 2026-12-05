@@ -523,16 +523,16 @@ inline void SerializePodMap(BinaryArchive& ar, std::unordered_map<K, V>& map) {
 }
 
 #ifdef _AFX
-inline void SerializeStringArray(BinaryArchive& ar, CStringArray& arr) {
+inline void SerializeStringVector(BinaryArchive& ar, std::vector<CString>& arr) {
     if (ar.IsStoring()) {
-        const uint32_t count = static_cast<uint32_t>(arr.GetSize());
+        const uint32_t count = static_cast<uint32_t>(arr.size());
         ar.WriteCount(count);
         for (uint32_t i = 0; i < count; ++i) {
             ar << arr[i];
         }
     } else {
         const uint32_t count = ar.ReadCount();
-        arr.SetSize(static_cast<INT_PTR>(count));
+        arr.resize(count);
         for (uint32_t i = 0; i < count; ++i) {
             ar >> arr[i];
         }

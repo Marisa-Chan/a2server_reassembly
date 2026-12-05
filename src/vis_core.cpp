@@ -1567,7 +1567,7 @@ void VisListBox::Draw() {
 
 // 4dc0bc (client: 4e0a3f)
 void VisListBox::WriteData(void* buf) {
-    ((CStringArray*)buf)->Copy(this->entries);
+    *((std::vector<CString>*)buf) = this->entries;
 }
 
 // 4507e0 (client: 452ef0)
@@ -1577,7 +1577,7 @@ uint32_t VisListBox::DataSize() {
 
 // 4dc0ea (client: 4e0a6d)
 void VisListBox::ReadData(const void* buf) {
-    this->entries.Copy(**(const CStringArray**)buf);
+    this->entries = **(const std::vector<CString>**)buf;
 }
 
 // 4dc62f (client: 4e0fb2)
@@ -1645,10 +1645,10 @@ int32_t VisListBox::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
     int32_t idx = this->YToIndex(pos.y);
     if (idx < this->num_vis_entry) {
-        if (this->vis_start_index + idx < this->entries.GetSize() - 1) {
+        if (this->vis_start_index + idx < static_cast<int32_t>(this->entries.size()) - 1) {
             idx += this->vis_start_index;
         } else {
-            idx = this->entries.GetSize() - 1;
+            idx = static_cast<int32_t>(this->entries.size()) - 1;
         }
     }
 
@@ -1658,7 +1658,7 @@ int32_t VisListBox::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
     VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
     if (scrollbar) {
-        scrollbar->SetPos(this->selected_index, this->entries.GetSize());
+        scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->entries.size()));
     }
 
     this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->selected_index);
@@ -1726,7 +1726,7 @@ int32_t VisListBox::OnKeyDown(uint32_t wparam) {
 
 // 4dc528 (client: 4e0eab)
 int32_t VisListBox::IsValidIndex(int32_t idx) {
-    if (idx > -1 && idx < this->entries.GetSize()) {
+    if (idx > -1 && idx < static_cast<int32_t>(this->entries.size())) {
         return 1;
     }
     return 0;
@@ -1759,8 +1759,8 @@ void VisListBox::SelectItem(int32_t idx) {
         idx = 0;
     }
 
-    if (idx >= this->entries.GetSize()) {
-        idx = this->entries.GetSize() - 1;
+    if (idx >= static_cast<int32_t>(this->entries.size())) {
+        idx = static_cast<int32_t>(this->entries.size()) - 1;
     }
 
     if (idx < 0) {
@@ -1777,7 +1777,7 @@ void VisListBox::SelectItem(int32_t idx) {
 
     VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
     if (scrollbar) {
-        scrollbar->SetPos(this->selected_index, this->entries.GetSize());
+        scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->entries.size()));
     }
 
     this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->selected_index);
@@ -1785,7 +1785,7 @@ void VisListBox::SelectItem(int32_t idx) {
 
 // 4507c0 (client: 452ed0)
 int32_t VisListBox::GetItemCount() {
-    return this->entries.GetSize();
+    return static_cast<int32_t>(this->entries.size());
 }
 
 // 4dc4ee (client: 4e0e71)
@@ -1882,7 +1882,7 @@ int32_t VisListBox::YToIndex(int32_t y) {
 
 // 4507f0 (client: 452ce0)
 void VisListBox::AddItem(const char* str) {
-    this->entries.Add(str);
+    this->entries.push_back(str);
     if (this->selected_index < 0) {
         this->selected_index++;
     }
@@ -1893,8 +1893,8 @@ void VisListBox::SetSelectedIndex(int32_t idx) {
     // Note: vanilla stores the raw index with no clamping.
     if (idx < 0) {
         idx = 0;
-    } else if (idx >= this->entries.GetSize()) {
-        idx = this->entries.GetSize() - 1;
+    } else if (idx >= static_cast<int32_t>(this->entries.size())) {
+        idx = static_cast<int32_t>(this->entries.size()) - 1;
     }
 
     this->selected_index = idx;
@@ -1907,17 +1907,17 @@ CString& VisListBox::GetItem(int32_t idx) {
         return this->entries[0];
     }
 
-    if (idx < this->entries.GetSize()) {
+    if (idx < static_cast<int32_t>(this->entries.size())) {
         return this->entries[idx];
     }
 
-    return this->entries[this->entries.GetSize() - 1];
+    return this->entries[static_cast<int32_t>(this->entries.size()) - 1];
 }
 
 // 450830 (client: 453130)
 void VisListBox::RemoveItem(int32_t idx) {
-    this->entries.RemoveAt(idx);
-    this->selected_index -= (this->entries.GetSize() == 0); // WAT?
+    VecRemoveAt(this->entries, idx);
+    this->selected_index -= (static_cast<int32_t>(this->entries.size()) == 0); // WAT?
 }
 
 
@@ -2436,7 +2436,7 @@ VisRadioBase::VisRadioBase(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
 
 // 450470 (client: 452b30)
 void VisRadioBase::AddEntry(const char* etext) {
-    this->entries.Add(etext);
+    this->entries.push_back(etext);
 }
 
 
@@ -2460,7 +2460,7 @@ void VisCheckBoxGroup::Draw() {
     rt.bottom -= 4;
     rt.right -= 4;
 
-    for (int i = 0; i < this->entries.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(this->entries.size()); i++) {
         if ((this->selection & (1 << i)) == 0) {
             gfx_radiob->DrawBrightened(rt.left + 5, y + 4, 2, 4, 0);
             gfx_radiob->Draw(rt.left + 1, y, 2, 0, 0);
@@ -2550,7 +2550,7 @@ int32_t VisCheckBoxGroup::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
 // 4db2d3 (client: 4dfc58)
 int32_t VisCheckBoxGroup::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_DOWN && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = this->entries.GetSize();
+        int32_t num = static_cast<int32_t>(this->entries.size());
         if (num <= 1) {
             return 0;
         }
@@ -2564,7 +2564,7 @@ int32_t VisCheckBoxGroup::OnKeyDown(uint32_t wparam) {
     }
 
     if (wparam == VK_UP && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = this->entries.GetSize();
+        int32_t num = static_cast<int32_t>(this->entries.size());
         if (num <= 1) {
             return 0;
         }
@@ -2625,7 +2625,7 @@ void VisRadioGroup::Draw() {
     rt.bottom -= 4;
     rt.right -= 4;
 
-    for (int i = 0; i < this->entries.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(this->entries.size()); i++) {
         if (this->selection == i) {
             gfx_radiob->DrawBrightened(rt.left + 5, y + 4, 1, 4, 0);
             gfx_radiob->Draw(rt.left + 1, y, 1, 0, 0);
@@ -2674,7 +2674,7 @@ int32_t VisRadioGroup::OnLButtonDown(uint32_t wparam, CPoint pos) {
     if (idx < 0) {
         return 0;
     }
-    if (idx >= this->entries.GetSize()) {
+    if (idx >= static_cast<int32_t>(this->entries.size())) {
         return 0;
     }
 
@@ -2688,7 +2688,7 @@ int32_t VisRadioGroup::OnLButtonDown(uint32_t wparam, CPoint pos) {
 // 4dba0e (client: 4e0393)
 int32_t VisRadioGroup::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_DOWN && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = this->entries.GetSize();
+        int32_t num = static_cast<int32_t>(this->entries.size());
         if (num <= 0) {
             return 0;
         }
@@ -2704,7 +2704,7 @@ int32_t VisRadioGroup::OnKeyDown(uint32_t wparam) {
     }
 
     if (wparam == VK_UP && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = this->entries.GetSize();
+        int32_t num = static_cast<int32_t>(this->entries.size());
         if (num <= 0) {
             return 0;
         }
@@ -3132,11 +3132,11 @@ void VisMultiText::SelectItem(int32_t idx) {
         idx = 0;
     }
 
-    if (idx < this->entries.GetSize() - this->num_vis_entry) {
+    if (idx < static_cast<int32_t>(this->entries.size()) - this->num_vis_entry) {
         this->selected_index = idx;
         this->vis_start_index = idx;
     } else {
-        this->selected_index = this->entries.GetSize() - this->num_vis_entry;
+        this->selected_index = static_cast<int32_t>(this->entries.size()) - this->num_vis_entry;
         this->vis_start_index = this->selected_index;
     }
 
@@ -3144,7 +3144,7 @@ void VisMultiText::SelectItem(int32_t idx) {
 
     VisScrollBar* scroll = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
     if (scroll) {
-        scroll->SetPos(this->vis_start_index, (this->entries.GetSize() - this->num_vis_entry) + 1);
+        scroll->SetPos(this->vis_start_index, (static_cast<int32_t>(this->entries.size()) - this->num_vis_entry) + 1);
     }
 
     this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->vis_start_index);
@@ -3161,12 +3161,12 @@ VisMultiText::VisMultiText(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
     }
 
     this->entry_height_full = dy;
-    this->entries.Copy( this->font->StringArrayForRect(this->rect, str) );
+    this->entries =  this->font->StringArrayForRect(this->rect, str) ;
 
-    if (this->rect.Height() / this->entry_height_full < this->entries.GetSize()) {
+    if (this->rect.Height() / this->entry_height_full < static_cast<int32_t>(this->entries.size())) {
         this->num_vis_entry = this->rect.Height() / this->entry_height_full;
     } else {
-        this->num_vis_entry = this->entries.GetSize();
+        this->num_vis_entry = static_cast<int32_t>(this->entries.size());
     }
 }
 
@@ -3180,12 +3180,12 @@ VisMultiText::VisMultiText(int32_t _id, const RECT& r, const char* str, CGameFon
     }
 
     this->entry_height_full = dy;
-    this->entries.Copy(this->font->StringArrayForRect(this->rect, str));
+    this->entries = this->font->StringArrayForRect(this->rect, str);
 
-    if (this->rect.Height() / this->entry_height_full < this->entries.GetSize()) {
+    if (this->rect.Height() / this->entry_height_full < static_cast<int32_t>(this->entries.size())) {
         this->num_vis_entry = this->rect.Height() / this->entry_height_full;
     } else {
-        this->num_vis_entry = this->entries.GetSize();
+        this->num_vis_entry = static_cast<int32_t>(this->entries.size());
     }
 }
 
@@ -3193,18 +3193,18 @@ VisMultiText::VisMultiText(int32_t _id, const RECT& r, const char* str, CGameFon
 void VisMultiText::SetText(const char* _text) {
     // Note: vanilla does not store _text into the text member here (only the ctor does);
     // entries are rebuilt from _text but text keeps its ctor value.
-    this->entries.Copy(this->font->StringArrayForRect(this->rect, _text));
+    this->entries = this->font->StringArrayForRect(this->rect, _text);
 
-    if (this->rect.Height() / this->entry_height_full < this->entries.GetSize()) {
+    if (this->rect.Height() / this->entry_height_full < static_cast<int32_t>(this->entries.size())) {
         this->num_vis_entry = this->rect.Height() / this->entry_height_full;
     } else {
-        this->num_vis_entry = this->entries.GetSize();
+        this->num_vis_entry = static_cast<int32_t>(this->entries.size());
     }
 }
 
 // 4d8a3b (client: 4dd34b)
 void VisMultiText::SizesCheck() {
-    this->num_vis_entry = this->entries.GetSize();
+    this->num_vis_entry = static_cast<int32_t>(this->entries.size());
 
     if (this->entry_height * num_vis_entry <= this->rect.Height()) {
         this->rect.bottom = this->rect.top + num_vis_entry * entry_height_full;
@@ -3213,7 +3213,7 @@ void VisMultiText::SizesCheck() {
 
     this->rect.right = this->rect.right - 26;
 
-    this->entries.Copy(this->font->StringArrayForRect(this->rect, this->text));
+    this->entries = this->font->StringArrayForRect(this->rect, this->text);
     
     this->scrollbox_id = 0xdf23;
 
@@ -4201,11 +4201,11 @@ const char* HintedListBox::GetHint() {
     
     idx += this->vis_start_index;
 
-    if (idx >= this->entries.GetSize()) {
+    if (idx >= static_cast<int32_t>(this->entries.size())) {
         return nullptr;
     }
 
-    CString& str = this->hints->ElementAt(idx);
+    CString& str = (*this->hints)[idx];
     if (str.IsEmpty()) {
         return nullptr;
     }

@@ -5,6 +5,7 @@
 // lighting, unit selection and order issue, and world-state packet processing
 // (VisPlayingArea, ex BigStruct2). Extracted from gameplay.{h,cpp}.
 #pragma once
+#include "core/vec_util.h"
 #include "core/map_util.h"
 #include "gameplay.h"
 #include "player.h"
@@ -158,7 +159,7 @@ public:
     CUnit* CreateRemoteHeroStub(int32_t serv_id); // 41de80 (client: 41f702)
     void LeaveInn(int32_t serv_id); // 41ae1c (client: 41c6a8)
 
-    void ApplyLandscapeFlags(CWordArray *data); // 41c630 (client: 41deb8)
+    void ApplyLandscapeFlags(std::vector<uint16_t> *data); // 41c630 (client: 41deb8)
 
     void SendRequestFileChunk(int32_t val); // 41cb67 (client: 41e3eb)
     void SendRequestMapInfo(); // 41cb21 (client: 41e3a5)
@@ -262,7 +263,7 @@ public:
     int32_t cached_msg_count;//unk type
     int32_t lightning_active;//unk type
     CArray<CRect> hit_rects;
-    CWordArray hit_unit_ids;
+    std::vector<uint16_t> hit_unit_ids;
     int32_t hit_count;//unk type
     CGameObject* primary_selected_object; //primarySelectedObject
     int32_t selected_object_count; //selectedObjectCount
@@ -348,7 +349,7 @@ public:
     int32_t hat_player_count; // client 0x4a04 = slot 31 (ctor 0x7fffffff; hat player-list state, packets 0x5c/0xc2)
     int32_t cursor_over_obj_last_index; // client 0x4a08
     int32_t last_focus_obj_index; // client 0x4a0c
-    CStringArray hat_name_list; // client 0x4a10 — hat DM player names (packets 0x5a/0x5b/0x5c)
+    std::vector<CString> hat_name_list; // client 0x4a10 — hat DM player names (packets 0x5a/0x5b/0x5c)
     CArray<int32_t> hat_score_list; // client 0x4a24 — parallel scores (signed), sorted descending
 
     void CloseHatOverlays(); // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays

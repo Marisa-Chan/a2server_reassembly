@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 
 #include "core/binary_archive.h"
 
@@ -75,7 +76,7 @@ public:
 
     std::array<uint16_t, 7> shape_material_matrix;
     uint8_t gap_0x2a[2];
-    CStringArray string_array;
+    std::vector<CString> string_array;
 };
 
 class MagicItem : public WorldEquip { // Inherits from `WorldEquip` at 005727e1.
@@ -335,7 +336,7 @@ public:
     }
 
 public:
-    CStringArray equipped_items;
+    std::vector<CString> equipped_items;
 };
 
 struct HumanInfoData {
@@ -382,7 +383,7 @@ public:
     }
 
 public:
-    CStringArray equipped_items;
+    std::vector<CString> equipped_items;
 };
 
 struct SpellInfoData {
@@ -476,6 +477,6 @@ public:
     int32_t FindMonsterByServerId(int32_t id); // 512625 (client: 5061d9)
 };
 
-void __stdcall SplitCsvLine(CString line, int count, CStringArray* items); // 514085 (client: 507515)
+void __stdcall SplitCsvLine(CString line, int count, std::vector<CString>* items); // 514085 (client: 507515)
 
 #endif

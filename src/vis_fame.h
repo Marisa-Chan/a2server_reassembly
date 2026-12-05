@@ -2,6 +2,7 @@
 #define A2_VIS_FAME_H
 
 #pragma once
+#include "core/vec_util.h"
 #include "core/binary_file.h"
 #include "vis_core.h"
 
@@ -105,7 +106,7 @@ struct FameDocumentView {
     uint32_t is_text;
     CBmp64* picture;
     CString str;
-    CStringArray wrapped_lines;
+    std::vector<CString> wrapped_lines;
     CRect rect;
     uint32_t gap_x34;
     uint32_t top_line;

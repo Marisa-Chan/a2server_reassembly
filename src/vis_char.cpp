@@ -268,7 +268,7 @@ void VisCharSelectButtons::Init() {
         this->gap_0x84[i] = nullptr;
     }
     this->bmp_area = nullptr;
-    this->captions.SetSize(4, -1);
+    this->captions.resize(4);
     this->captions[0] = TxtFile::AllLines[0xEE];
     this->captions[1] = TxtFile::AllLines[0xF0];
     this->captions[2] = TxtFile::AllLines[0xF1];
@@ -716,7 +716,7 @@ void VisCharSelectStats::Init() {
     this->bmp_full_stats = nullptr;
     this->bmp_left_up = nullptr;
     this->cube_sprites = nullptr;
-    this->stat_labels.SetSize(4, -1);
+    this->stat_labels.resize(4);
     this->stat_labels[0] = TxtFile::AllLines[0xF];
     this->stat_labels[1] = TxtFile::AllLines[0x10];
     this->stat_labels[2] = TxtFile::AllLines[0x11];
@@ -874,7 +874,7 @@ void VisCharSelect::DoClose(uint32_t code) {
 
 // 4327f3 (client: 434924)
 void VisCharSelect::OpenRenameWindow() {
-    if (this->session->characterRosterNames.GetUpperBound() == this->roster_list->selected_row) {
+    if ((static_cast<int32_t>(this->session->characterRosterNames.size()) - 1) == this->roster_list->selected_row) {
         return;
     }
     int32_t row_height = this->roster_list->row_rect.Height();
@@ -1400,7 +1400,7 @@ const char* VisCharGenStats::GetHint() {
             return TxtFile::AllLines[0x111];
         }
         if ((this->areas[i][0] + topleft).PtInRect(pt)) {
-            str.Format("%s = %d", (LPCTSTR)this->texts.ElementAt(i), (&this->stat_body)[i]);
+            str.Format("%s = %d", (LPCTSTR)this->texts[i], (&this->stat_body)[i]);
             return str;
         }
 #ifndef A2TANGAR_HAT
@@ -1631,9 +1631,9 @@ void VisCharGenStats::Init() {
     this->stat_reaction = 0x20;
     this->stat_mind = 0x21;
     this->stat_spirit = 0x22;
-    this->texts.SetSize(4, -1);
+    this->texts.resize(4);
     for (int32_t i = 0; i < 4; i++) {
-        this->texts.ElementAt(i) = TxtFile::AllLines[0xF + i];
+        this->texts[i] = TxtFile::AllLines[0xF + i];
     }
     for (int32_t i = 0; i < 4; i++) {
         this->areas[i][0] = CRect(CPoint(0x52, (i << 5) + 0x36), CSize(0x14, 0x14));
@@ -1642,7 +1642,7 @@ void VisCharGenStats::Init() {
     }
     for (int32_t i = 0; i < 4; i++) {
         this->label_rects[i] = CRect(CPoint(0x10, i * 0x21 + 0x39),
-                                    CSize(g_font4->GetStrWidth(this->texts.ElementAt(i)), g_font4->GetHeight()));
+                                    CSize(g_font4->GetStrWidth(this->texts[i]), g_font4->GetHeight()));
     }
     this->points_rect = CRect(CPoint(0x2E, 0xB5), CSize(0x4D, 0x16));
     this->stat_points = 0;
@@ -1738,12 +1738,12 @@ void VisCharGenAction::Draw() {
             this->btn_off[i]->Draw(topleft.x + this->areas[i].left, topleft.y + this->areas[i].top, 0, 0, 0);
             g_font4->DrawTxt(topleft.x + this->areas[i].left + this->areas[i].Width() / 2,
                              topleft.y + this->areas[i].top + this->areas[i].Height() / 2,
-                             this->texts.ElementAt(i), CGameFont::ALIGN_CENTER, pal);
+                             this->texts[i], CGameFont::ALIGN_CENTER, pal);
         } else {
             this->btn_on[i]->Draw(topleft.x + this->areas[i].left, topleft.y + this->areas[i].top, 0, 0, 0);
             g_font4->DrawTxt(topleft.x + this->areas[i].left + this->areas[i].Width() / 2,
                              topleft.y + this->areas[i].top + 1 + this->areas[i].Height() / 2,
-                             this->texts.ElementAt(i), CGameFont::ALIGN_CENTER, pal);
+                             this->texts[i], CGameFont::ALIGN_CENTER, pal);
         }
     }
     UnlockBackSurface();
@@ -1875,10 +1875,10 @@ void VisCharGenAction::Init() {
         this->btn_off[i] = nullptr;
     }
     this->area_bmp = nullptr;
-    this->texts.SetSize(3, -1);
-    this->texts.ElementAt(0) = TxtFile::AllLines[0xEE];
-    this->texts.ElementAt(1) = TxtFile::AllLines[0xEF];
-    this->texts.ElementAt(2) = TxtFile::AllLines[0x104];
+    this->texts.resize(3);
+    this->texts[0] = TxtFile::AllLines[0xEE];
+    this->texts[1] = TxtFile::AllLines[0xEF];
+    this->texts[2] = TxtFile::AllLines[0x104];
     this->flags |= FLAG_CAN_FOCUS;
 }
 

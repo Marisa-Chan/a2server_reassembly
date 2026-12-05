@@ -2,6 +2,7 @@
 #define A2_VIS_SHOP_H
 
 #pragma once
+#include "core/vec_util.h"
 #include "vis_core.h"
 
 //60d480
@@ -226,7 +227,7 @@ public:
     CArray<CBmp64*> bmp_cost_small;
     int32_t hovered_region;
     CArray<CUnit*> selected_units;
-    CWordArray units_order;
+    std::vector<uint16_t> units_order;
     int16_t select_index;
     int16_t select_category;
     uint8_t gap_0x134[0x10];
