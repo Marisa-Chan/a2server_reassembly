@@ -1,6 +1,7 @@
 #include "gfx_presenter.h"
 
 #include "main_window.h"
+#include "sdl_platform.h"
 #ifdef A2CLIENT
 #include "patch/tangar_log.h"
 #endif
@@ -97,6 +98,34 @@ static IGfxPresenter* TryInitPresenter(IGfxPresenter* presenter, HWND hwnd) {
 }
 
 IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested, HWND hwnd) {
+    if (SdlPlatformIsActive()) {
+        const char* driver_hint = nullptr;
+        switch (requested) {
+        case GfxPresenterType::OpenGL:
+            driver_hint = "opengl";
+            break;
+        case GfxPresenterType::GDI:
+            driver_hint = "software";
+            break;
+        case GfxPresenterType::Auto:
+        case GfxPresenterType::DirectDraw:
+        default:
+            driver_hint = nullptr;
+            break;
+        }
+        IGfxPresenter* active = TryInitPresenter(CreateSDLPresenter(driver_hint), hwnd);
+#ifdef A2CLIENT
+        if (active != nullptr) {
+            log_format("Presenter: active '%s' (requested '%s')\n",
+                       active->Name(), GfxPresenterTypeName(requested));
+        } else {
+            log_format("Presenter: failed to initialize SDL3 presenter (requested '%s')\n",
+                       GfxPresenterTypeName(requested));
+        }
+#endif
+        return active;
+    }
+
     IGfxPresenter* active = nullptr;
 
     switch (requested) {

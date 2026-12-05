@@ -16,6 +16,7 @@
 #include "gameobj.h"
 #include "server.h"
 #include "main_window.h"
+#include "sdl_platform.h"
 #include "resource.h"
 #include "file.h"
 #include "table.h"
@@ -1009,16 +1010,33 @@ int GameApp::Run() {
         return true;
     };
 
+    auto has_os_event = []() -> bool {
+        if (SdlPlatformIsActive()) {
+            return SdlPlatformHasPendingEvent();
+        }
+        MSG peek_msg{};
+        return ::PeekMessageA(&peek_msg, nullptr, 0, 0, PM_NOREMOVE) != 0;
+    };
+
+    auto next_os_event_is_mousemove = []() -> bool {
+        if (SdlPlatformIsActive()) {
+            return SdlPlatformNextEventIsMouseMove();
+        }
+        MSG next_msg{};
+        if (::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE) != 0) {
+            return next_msg.message == WM_MOUSEMOVE || next_msg.message == WM_NCMOUSEMOVE;
+        }
+        return false;
+    };
+
     for (;;) {
         if (this->main_window == nullptr || IsAppQuitting()) {
             return this->ExitInstance();
         }
 
         // Run idle frames while no app or OS event is pending.
-        MSG peek_msg{};
         while (bIdle && this->main_window != nullptr && !IsAppQuitting() &&
-               !HasQueuedMainWindowMessage() &&
-               !::PeekMessageA(&peek_msg, nullptr, 0, 0, PM_NOREMOVE)) {
+               !HasQueuedMainWindowMessage() && !has_os_event()) {
             if (!this->OnIdle(lIdleCount++)) {
                 bIdle = FALSE;
             }
@@ -1057,12 +1075,11 @@ int GameApp::Run() {
                 continue;
             }
 
-            MSG next_msg{};
-            if (!::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE)) {
+            if (!has_os_event()) {
                 break;
             }
 
-            if (bIdle && (next_msg.message == WM_MOUSEMOVE || next_msg.message == WM_NCMOUSEMOVE)) {
+            if (bIdle && next_os_event_is_mousemove()) {
                 uint32_t now = timeGetTime();
                 if (pumped >= 8 || now - last_idle_ts >= 8) {
                     if (!this->OnIdle(lIdleCount++)) {
@@ -1073,8 +1090,7 @@ int GameApp::Run() {
                     }
                     last_idle_ts = timeGetTime();
                     pumped = 0;
-                    if (!HasQueuedMainWindowMessage() &&
-                        !::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE)) {
+                    if (!HasQueuedMainWindowMessage() && !has_os_event()) {
                         break;
                     }
                 }
@@ -1180,6 +1196,7 @@ int GameApp::ExitInstance() {
     FreeFontData();
     DeleteCursors();
     FreeDDraw();
+    SdlPlatformShutdown();
 
     char path[256];
     GetTempPathA(sizeof(path), path);

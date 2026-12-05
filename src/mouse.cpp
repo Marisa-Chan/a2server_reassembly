@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "game_app.h"
 #include "main_window.h"
+#include "sdl_platform.h"
 #include "server.h"
 
 static std::mutex g_mouse_render_mutex;
@@ -168,7 +169,10 @@ void CMousePointer::Update() {
 
     MainWindow* wnd = GetMainWindow();
 
-    if (GetAsyncKeyState(VK_RBUTTON) > -1 && wnd->has_focus != 0) {
+    const bool rbutton_down = SdlPlatformIsActive()
+        ? SdlPlatformIsKeyDown(VK_RBUTTON)
+        : (GetAsyncKeyState(VK_RBUTTON) <= -1);
+    if (!rbutton_down && wnd->has_focus != 0) {
         Point pt;
         GetLogicalCursorPos(&pt);
 

@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "sdl_platform.h"
 #include "patch/netlog.h"
 #ifdef A2CLIENT
 #include "patch/client_config.h"
@@ -467,6 +468,10 @@ static std::atomic<int32_t> g_AppQuitCode{0};
 
 void PostMainWindowMessage(uint32_t message, uintptr_t wparam, intptr_t lparam) {
     g_AppMessages.Push(message, wparam, lparam);
+    if (SdlPlatformIsActive()) {
+        SdlPlatformWakeEventLoop();
+        return;
+    }
     MainWindow* mwnd = GetMainWindow();
     if (mwnd != nullptr && mwnd->m_hWnd != nullptr) {
         ::PostMessageA(mwnd->m_hWnd, WM_NULL, 0, 0);
@@ -593,6 +598,9 @@ PumpEventResult PumpOneAppEvent(uint32_t* out_message, bool dispatch_interrupt, 
         return IsAppQuitting() ? PumpEventResult::kQuit : PumpEventResult::kDispatched;
     }
 
+    if (SdlPlatformIsActive()) {
+        return SdlPlatformPumpOneEvent(out_message, /*wait=*/false, dispatch_interrupt, out_interrupted);
+    }
     return PumpOneWin32Event(out_message, /*wait=*/false, dispatch_interrupt, out_interrupted);
 }
 
@@ -616,7 +624,80 @@ PumpEventResult WaitAndPumpOneAppEvent(uint32_t* out_message) {
         return IsAppQuitting() ? PumpEventResult::kQuit : PumpEventResult::kDispatched;
     }
 
+    if (SdlPlatformIsActive()) {
+        return SdlPlatformPumpOneEvent(out_message, /*wait=*/true, /*dispatch_interrupt=*/true, nullptr);
+    }
     return PumpOneWin32Event(out_message, /*wait=*/true, /*dispatch_interrupt=*/true, nullptr);
+}
+
+BOOL MainWindow::SetWindowTextA(const char* text) {
+    if (SdlPlatformIsActive()) {
+        SdlPlatformSetTitle(text);
+        return TRUE;
+    }
+    return this->m_hWnd != nullptr ? ::SetWindowTextA(this->m_hWnd, text) : FALSE;
+}
+
+BOOL MainWindow::ShowWindow(int cmd) {
+    if (SdlPlatformIsActive()) {
+        SdlPlatformShowWindow(cmd != SW_HIDE);
+        return TRUE;
+    }
+    return this->m_hWnd != nullptr ? ::ShowWindow(this->m_hWnd, cmd) : FALSE;
+}
+
+BOOL MainWindow::UpdateWindow() {
+    if (SdlPlatformIsActive()) {
+        MarkFrameDirty();
+        return TRUE;
+    }
+    return this->m_hWnd != nullptr ? ::UpdateWindow(this->m_hWnd) : FALSE;
+}
+
+BOOL MainWindow::IsIconic() const {
+    if (SdlPlatformIsActive()) {
+        return SdlPlatformIsMinimized() ? TRUE : FALSE;
+    }
+    return this->m_hWnd != nullptr ? ::IsIconic(this->m_hWnd) : FALSE;
+}
+
+BOOL MainWindow::GetClientRect(LPRECT rc) const {
+    if (rc == nullptr) {
+        return FALSE;
+    }
+    if (SdlPlatformIsActive()) {
+        int32_t w = 0;
+        int32_t h = 0;
+        SdlPlatformGetWindowSize(&w, &h);
+        rc->left = 0;
+        rc->top = 0;
+        rc->right = w;
+        rc->bottom = h;
+        return TRUE;
+    }
+    return this->m_hWnd != nullptr ? ::GetClientRect(this->m_hWnd, rc) : FALSE;
+}
+
+BOOL MainWindow::DestroyWindow() {
+    if (SdlPlatformIsActive()) {
+        if (this->pending_delete) {
+            return TRUE;
+        }
+        this->pending_delete = true;
+        FreeDDraw();
+        this->OnDestroy();
+        SdlPlatformDestroyWindow();
+        this->m_hWnd = nullptr;
+        g_MainWndHWND = nullptr;
+        if (GameApp::theApp.main_window == this) {
+            GameApp::theApp.main_window = nullptr;
+        }
+        if (this->wndproc_depth == 0) {
+            delete this;
+        }
+        return TRUE;
+    }
+    return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : FALSE;
 }
 
 LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -651,6 +732,13 @@ LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wPara
 }
 
 LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM lParam) {
+    auto def_proc = [&]() -> LRESULT {
+        if (SdlPlatformIsActive() || this->m_hWnd == nullptr) {
+            return 0;
+        }
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    };
+
     switch (message) {
     case WM_CREATE:
         return this->OnCreate(reinterpret_cast<LPCREATESTRUCTA>(lParam));
@@ -664,28 +752,28 @@ LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM 
         if (this->OnSetCursor(reinterpret_cast<HWND>(wParam), LOWORD(lParam), HIWORD(lParam))) {
             return TRUE;
         }
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_SETFOCUS:
         this->OnSetFocus(reinterpret_cast<HWND>(wParam));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_KILLFOCUS:
         this->OnKillFocus(reinterpret_cast<HWND>(wParam));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_KEYDOWN:
         this->OnKeyDown(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_SYSKEYDOWN:
         this->OnSysKeyDown(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_KEYUP:
         this->OnKeyUp(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_SYSKEYUP:
         this->OnSysKeyUp(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_CHAR:
         this->OnChar(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_CLOSE:
         this->OnClose();
         return 0;
@@ -710,20 +798,20 @@ LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM 
                 break;
             }
         }
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
 #ifndef A2CLIENT
     case WM_SIZING:
         this->OnSizing(static_cast<UINT>(wParam), reinterpret_cast<LPRECT>(lParam));
         return TRUE;
     case WM_NCMOUSEMOVE:
         this->OnNcMouseMove(static_cast<UINT>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     case WM_NCLBUTTONDOWN:
         this->OnNcLButtonDown(static_cast<UINT>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
 #endif
     default:
-        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+        return def_proc();
     }
 }
 
@@ -1244,7 +1332,10 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
         // Tangar INFO_fps stopwatch: a Right Shift keydown (VK_SHIFT while the right
         // shift is physically held) freezes the running stopwatch, or toggles it off/on
         // (restarting the timer). The key still falls through to the retail switch.
-        if (tangar_cfg::r_stopwatch && key == VK_SHIFT && (GetAsyncKeyState(VK_RSHIFT) & 0x8000)) {
+        const bool rshift_down = SdlPlatformIsActive()
+            ? SdlPlatformIsKeyDown(VK_RSHIFT)
+            : ((GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0);
+        if (tangar_cfg::r_stopwatch && key == VK_SHIFT && rshift_down) {
             if (tangar_cfg::show_stopwatch && tangar_cfg::show_stopwatch_frozen == 0) {
                 tangar_cfg::show_stopwatch_frozen = (uint32_t)difftime(time(NULL), (time_t)tangar_cfg::stopwatch_start);
             } else {
@@ -1468,6 +1559,16 @@ void MainWindow::OnSetFocus(HWND /*old_wnd*/) {
 
 // 48cc87 (client: 490e11)
 void MainWindow::ApplyCursorClip() {
+    if (SdlPlatformIsActive()) {
+#ifdef A2CLIENT
+        if (IsWindowedClientMode()) {
+            SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
+            return;
+        }
+#endif
+        SdlPlatformSetMouseGrab(true);
+        return;
+    }
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         if (!ShouldClipCursorToClient(this)) {
@@ -1493,7 +1594,11 @@ void MainWindow::OnKillFocus(HWND /*new_wnd*/) {
     if (IsWindowedClientMode()) {
         s_nonclient_activate = false;
         s_in_size_move = false;
-        ClipCursor(nullptr);
+        if (SdlPlatformIsActive()) {
+            SdlPlatformSetMouseGrab(false);
+        } else {
+            ClipCursor(nullptr);
+        }
     }
 #endif
 }
@@ -1502,7 +1607,11 @@ void MainWindow::OnKillFocus(HWND /*new_wnd*/) {
 void MainWindow::OnClose() {
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
-        ClipCursor(nullptr);
+        if (SdlPlatformIsActive()) {
+            SdlPlatformSetMouseGrab(false);
+        } else {
+            ClipCursor(nullptr);
+        }
     }
 #endif
     this->ProcessPlayersTick();
@@ -1960,59 +2069,27 @@ MainWindow::MainWindow() {
     vis_scr_rect.top = (resolution.y - 480) / 2;
     vis_scr_rect.bottom = resolution.y - (resolution.y - 480) / 2;
 
-    HINSTANCE hinst = ::GetModuleHandleA(nullptr);
-    static const char* kMainWndClass = "Allods2MainWnd";
-    WNDCLASSEXA wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc = &MainWindow::StaticWndProc;
-    wc.hInstance = hinst;
-    wc.hbrBackground = (g_IsServer != 0) ? reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1) : nullptr;
-#ifdef A2CLIENT
-    wc.hIcon = (g_IsServer != 0 || tangar_cfg::IsWindowed())
-        ? ::LoadIconA(hinst, MAKEINTRESOURCEA(109))
-        : nullptr;
-#else
-    wc.hIcon = (g_IsServer != 0) ? ::LoadIconA(hinst, MAKEINTRESOURCEA(109)) : nullptr;
-#endif
-    wc.lpszClassName = kMainWndClass;
-    ::RegisterClassExA(&wc);
-
     if (g_IsServer == 0) {
+        bool fullscreen = true;
 #ifdef A2CLIENT
-        if (tangar_cfg::IsWindowed()) {
-            g_DisplaySize.SetRect(0, 0, resolution.x, resolution.y);
-            DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-            RECT win_rc = { 0, 0, resolution.x, resolution.y };
-            AdjustWindowRectEx(&win_rc, style, FALSE, 0);
-            int32_t win_w = win_rc.right - win_rc.left;
-            int32_t win_h = win_rc.bottom - win_rc.top;
-            RECT work_rc = {};
-            int32_t win_x = 0;
-            int32_t win_y = 0;
-            if (SystemParametersInfoA(SPI_GETWORKAREA, 0, &work_rc, 0)) {
-                win_x = work_rc.left + ((work_rc.right - work_rc.left) - win_w) / 2;
-                win_y = work_rc.top + ((work_rc.bottom - work_rc.top) - win_h) / 2;
-                if (win_x < work_rc.left) {
-                    win_x = work_rc.left;
-                }
-                if (win_y < work_rc.top) {
-                    win_y = work_rc.top;
-                }
-            }
-            ::CreateWindowExA(0, kMainWndClass, "Allods", style, win_x, win_y, win_w, win_h, nullptr, nullptr, hinst, this);
-            ::SetWindowPos(this->m_hWnd, nullptr, win_x, win_y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);
-        } else {
-            int32_t disp_w = GetSystemMetrics(SM_CXSCREEN);
-            int32_t disp_h = GetSystemMetrics(SM_CYSCREEN);
-            g_DisplaySize.SetRect(0, 0, disp_w > 0 ? disp_w : resolution.x, disp_h > 0 ? disp_h : resolution.y);
-            ::CreateWindowExA(0, kMainWndClass, "Allods", WS_POPUP, 0, 0, g_DisplaySize.right, g_DisplaySize.bottom, nullptr, nullptr, hinst, this);
-            ::SetWindowPos(this->m_hWnd, nullptr, 0, 0, g_DisplaySize.right, g_DisplaySize.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
-        }
-#else
-        ::CreateWindowExA(0, kMainWndClass, "Allods", WS_POPUP, 0, 0, resolution.x, resolution.y, nullptr, nullptr, hinst, this);
+        fullscreen = !tangar_cfg::IsWindowed();
 #endif
+        SdlPlatformInitWindow(resolution.x, resolution.y, fullscreen, "Allods");
+        this->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
+        this->has_focus = SdlPlatformHasFocus() ? 1 : 0;
     } else {
+        HINSTANCE hinst = ::GetModuleHandleA(nullptr);
+        static const char* kMainWndClass = "Allods2MainWnd";
+        WNDCLASSEXA wc = {};
+        wc.cbSize = sizeof(wc);
+        wc.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
+        wc.lpfnWndProc = &MainWindow::StaticWndProc;
+        wc.hInstance = hinst;
+        wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+        wc.hIcon = ::LoadIconA(hinst, MAKEINTRESOURCEA(109));
+        wc.lpszClassName = kMainWndClass;
+        ::RegisterClassExA(&wc);
+
         ::InitCommonControls();
         HMENU hmenu = ::LoadMenuA(hinst, MAKEINTRESOURCEA(0x65));
         ::CreateWindowExA(0, kMainWndClass, "", WS_TILEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, resolution.x, resolution.y, nullptr, hmenu, hinst, this);
@@ -2792,6 +2869,16 @@ int MainWindow::SetSpeed(int speed) {
 
 // 48cbc8 (client: 490d52)
 BOOL MainWindow::UpdateClipCursor() {
+    if (SdlPlatformIsActive()) {
+#ifdef A2CLIENT
+        if (IsWindowedClientMode()) {
+            SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
+            return TRUE;
+        }
+#endif
+        SdlPlatformSetMouseGrab(true);
+        return TRUE;
+    }
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         if (GetClientScreenRect(this, &this->clip_cursor_rect)) {
@@ -3829,7 +3916,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 #else
         if (this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
 #endif
-            if (this->IsDestroyed()) {
+            if (this->IsDestroyed() || SdlPlatformIsActive()) {
                 return 0;
             }
             return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
@@ -4527,7 +4614,10 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
                     g_mousept.Update();
 
-                    if (GetAsyncKeyState(VK_ESCAPE) < 0) {
+                    const bool esc_down = SdlPlatformIsActive()
+                        ? SdlPlatformIsKeyDown(VK_ESCAPE)
+                        : (GetAsyncKeyState(VK_ESCAPE) < 0);
+                    if (esc_down) {
                         g_GameStatusCode = SESSION_ERROR_CHAR_STILL_ON_SERVER;
                         PostMessage(MAIN_MSG_LEAVE_TO_NETWORK_MENU, 0, 0);
                         return 0;
