@@ -704,17 +704,15 @@ VisHatBrowserDlg::VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r,
     : VisWindow(_id, l, t, r, b, nullptr) {
 
     MainWindow* mwnd = (MainWindow*)AfxGetMainWnd();
-    if (mwnd->hat_settings.ishat)
-    {
+    if (mwnd->hat_settings.ishat) {
         this->browser = new HatBrowserProgress();
-        this->exit_event = CreateEventA(nullptr, 0, 0, nullptr);
+        this->exit_event = CreateEventA(nullptr, TRUE, FALSE, nullptr);
         this->ack_event = CreateEventA(nullptr, 0, 1, nullptr);
         InitializeCriticalSection(&this->connect_cs);
-        this->worker_thread = AfxBeginThread(ThreadProc, this, 0, 0, 0, 0);
-        this->worker_thread->m_bAutoDelete = 1;
+        this->worker_thread = std::thread(ThreadProc, this);
+    } else {
+        this->browser = nullptr;
     }
-    else
-        browser = nullptr;
 }
 
 #ifdef A2CLIENT
@@ -794,7 +792,10 @@ void HatPlayerScoreList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
 // 44ff00 (client: 44e6a3)
 VisHatBrowserDlg::~VisHatBrowserDlg() {
     if (this->browser != nullptr) {
-        WaitForSingleObject(this->ack_event, INFINITE);
+        SetEvent(this->exit_event);
+        if (this->worker_thread.joinable()) {
+            this->worker_thread.join();
+        }
         delete this->browser;
         this->browser = nullptr;
         CloseHandle(this->exit_event);
@@ -804,7 +805,7 @@ VisHatBrowserDlg::~VisHatBrowserDlg() {
 }
 
 // server: none (client: 44e391)
-UINT __cdecl VisHatBrowserDlg::ThreadProc(void* pv) {
+uint32_t VisHatBrowserDlg::ThreadProc(void* pv) {
     VisHatBrowserDlg* dlg = (VisHatBrowserDlg*)pv;
     // Cache the event handles: once the thread acks, the dialog (and these
     // members) may be destroyed while we are still parked in the wait below.

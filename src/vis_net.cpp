@@ -161,13 +161,16 @@ void VisNetMapSelection::ScanMapsThread() {
 
 // 44af45 (client: 44d672)
 VisNetMapSelection::VisNetMapSelection(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CString* pMapName)
-: VisWindow(_id, l, t, r, b, nullptr), thread(VisNetMapThreadProc, this) {
+: VisWindow(_id, l, t, r, b, nullptr) {
     this->p_mapname = pMapName;
 }
 
 
 // 44afd8 (client: 44d705) - (scalar deleting dtor ??_G at 44FEA0)
 VisNetMapSelection::~VisNetMapSelection() {
+    if (this->thread.joinable()) {
+        this->StopThread();
+    }
     for (int32_t i = 0; i < this->avail_maps.GetSize(); i++) {
         delete this->avail_maps.GetAt(i);
     }
@@ -176,12 +179,16 @@ VisNetMapSelection::~VisNetMapSelection() {
 
 // 44aeef (client: 44d61c)
 void VisNetMapSelection::StopThread() {
-    SetEvent(this->stop_event);
-    if (this->thread.m_hThread != nullptr) {
-        WaitForSingleObject(this->thread.m_hThread, INFINITE);
+    if (this->stop_event != nullptr) {
+        SetEvent(this->stop_event);
     }
-    CloseHandle(this->stop_event);
-    this->stop_event = nullptr;
+    if (this->thread.joinable()) {
+        this->thread.join();
+    }
+    if (this->stop_event != nullptr) {
+        CloseHandle(this->stop_event);
+        this->stop_event = nullptr;
+    }
 }
 
 
@@ -279,8 +286,7 @@ void VisNetMapSelection::OnCreate() {
     this->map_context = main_wnd->vis_map_context;
     this->chat_log = &this->map_context->msglog;
     this->selected_map_index = 0;
-    this->thread.CreateThread(0, 0, nullptr);
-    this->thread.m_bAutoDelete = 0;
+    this->thread = std::thread(VisNetMapThreadProc, this);
 }
 
 

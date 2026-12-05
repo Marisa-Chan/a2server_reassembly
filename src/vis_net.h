@@ -3,6 +3,7 @@
 
 #pragma once
 #include "vis_core.h"
+#include <thread>
 
 // 60adf8, radio checkbox on the server screen ("save on server" toggle)
 class VisServerScreenRadio : public VisCheckBoxGroup {
@@ -207,8 +208,8 @@ public:
 public:
     CString* p_mapname;
     CArray<NetMapInfo*> avail_maps;
-    CWinThread thread;
-    HANDLE stop_event;
+    std::thread thread;
+    HANDLE stop_event = nullptr;
     int32_t selected_map_index;
     HudMessageLog* chat_log;
     VisPlayingArea* map_context;
@@ -217,7 +218,7 @@ public:
 
 
 //60a930
-UINT AFX_CDECL VisNetMapThreadProc(LPVOID pParam); // 44aad6 (client: 44d203)
+uint32_t VisNetMapThreadProc(void* pParam); // 44aad6 (client: 44d203)
 
 #endif
 

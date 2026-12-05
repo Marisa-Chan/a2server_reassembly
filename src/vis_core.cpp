@@ -4051,7 +4051,7 @@ VisMessageBoxWithList::VisMessageBoxWithList(int32_t _id, int32_t l, int32_t t, 
 
 
 // 44aad6 (client: 44d203)
-UINT AFX_CDECL VisNetMapThreadProc(LPVOID pParam) {
+uint32_t VisNetMapThreadProc(void* pParam) {
     static_cast<VisNetMapSelection*>(pParam)->ScanMapsThread();
     return 0;
 }

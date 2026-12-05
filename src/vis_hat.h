@@ -3,6 +3,7 @@
 
 #pragma once
 #include "vis_core.h"
+#include <thread>
 #include <vector>
 
 //60a8a0
@@ -44,13 +45,13 @@ public:
 
     VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 44bc35 (client: 44e568)
 
-    static UINT __cdecl ThreadProc(void*); // server: none (client: 44e391)
+    static uint32_t ThreadProc(void*); // server: none (client: 44e391)
 
     // client-only web-browser glue. The retail client's browser object is installed by the
     // a2mgr.dll mod layer; every use is gated on browser != 0, so an un-hooked client (and
     // this port, which leaves it null) no-ops through all of them.
     HatBrowserProgress* browser = nullptr; // 0x68 — 0x21c-byte browser object (client ctor 4b18c0)
-    CWinThread* worker_thread; // 0x6c — worker thread driving browser_step (client 44e391)
+    std::thread worker_thread; // 0x6c — worker thread driving browser_step (client 44e391)
     HANDLE exit_event; // 0x70 — auto-reset; SetEvent from MsgProc 0x445/0x446
     HANDLE ack_event; // 0x74 — auto-reset, initially signaled
     CRITICAL_SECTION connect_cs; // 0x78 — guards connect_addr
