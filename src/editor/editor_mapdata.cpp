@@ -576,11 +576,6 @@ MapDataBase::MapDataBase(const char* filename) {
                     break;
                 }
                 case 8: {
-                    if (EditorHeadless::ShiftHeld()) {
-                        file->Seek(static_cast<LONGLONG>(bh.data_size), CFile::current);
-                        num_sacks = 0;
-                        break;
-                    }
                     for (int32_t i = 0; i < num_sacks; ++i) {
                         SackData* sack = new SackData();
                         int32_t item_count = 0;

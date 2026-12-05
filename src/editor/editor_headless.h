@@ -28,11 +28,6 @@ bool FailBringUp(const char* message);
 // instead, so the verb fails and the run goes on.
 bool LogMessageBox(const char* text, uint32_t type, int32_t* result);
 
-// The loader drops the sacks of a map opened with shift held. The runner has
-// no keyboard of its own: headless never reports the key down, so whoever is
-// typing at the desk cannot change what a script loads.
-bool ShiftHeld();
-
 // Reserved seam for the optional GUI automation mode; does nothing today.
 void AfterMainFrameCreated(CFrameWnd* main_frame, CDocTemplate* doc_template);
 

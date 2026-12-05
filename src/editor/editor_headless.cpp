@@ -2241,10 +2241,6 @@ bool LogMessageBox(const char* text, uint32_t type, int32_t* result) {
     return true;
 }
 
-bool ShiftHeld() {
-    return !g_headless && (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-}
-
 void AfterMainFrameCreated(CFrameWnd* /*main_frame*/, CDocTemplate* /*doc_template*/) {
     // Reserved for the optional GUI automation mode.
 }
