@@ -102,7 +102,10 @@ void PasswordManager::OpenFile(const char* name) {
     CFileFind find;
     if (find.FindFile(name)) {
         find.FindNextFile();
-        find.GetLastWriteTime(this->date);
+        FILETIME ft{};
+        if (find.GetLastWriteTime(&ft)) {
+            this->date = DateTime::FromFileTime(ft);
+        }
         this->Load();
     } else {
         this->fname.Empty();
@@ -8680,15 +8683,13 @@ void Server::UpdateMissionResults() {
 // 4fa5c4 (client: none)
 void Server::SendArenaResults() {
     LogMessage("Sending arena results to hat");
-    CTime now = CTime::GetTickCount();
-    struct tm tm_buf;
-    struct tm* t = now.GetLocalTm(&tm_buf);
-    int32_t sec = t->tm_sec;
-    int32_t min = t->tm_min;
-    int32_t hour = t->tm_hour;
-    int32_t year = t->tm_year + 1900;
-    int32_t month = t->tm_mon + 1;
-    int32_t day = t->tm_mday;
+    std::tm t = DateTime::Now().ToLocalTm();
+    int32_t sec = t.tm_sec;
+    int32_t min = t.tm_min;
+    int32_t hour = t.tm_hour;
+    int32_t year = t.tm_year + 1900;
+    int32_t month = t.tm_mon + 1;
+    int32_t day = t.tm_mday;
     CString line;
     CString result;
     result.Format("Arena scores %02d.%02d.%02d %02d:%02d:%02d\n", day, month, year, hour, min, sec);

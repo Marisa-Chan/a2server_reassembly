@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/datetime.h"
 #include "map_stuff.h"
 #include "token.h"
 
@@ -39,7 +40,7 @@ extern UnitList* g_ServerUnits;  // Global server unit list (0x6CDB3C) - used fo
 struct PasswordManager {
     CStringArray content;
     CString fname;
-    CTime date;
+    DateTime date;
 
     void OpenFile(const char* name); // 4f6bf9 (client: 4f7d8c)
     void Load(); // 4f6c92 (client: 4f7e25)

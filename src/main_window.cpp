@@ -5803,8 +5803,8 @@ void MainWindow::RemoteGameIdle() {
             f.Open("error.log", CFile::modeWrite | CFile::modeNoTruncate | CFile::modeCreate);
             f.SeekToEnd();
 
-            CTime tm = CTime::GetCurrentTime();
-            f.WriteString(tm.Format("%d.%m.%y %H:%M:%S ") + "Connection lost\n");
+            DateTime tm = DateTime::Now();
+            f.WriteString(CString(tm.Format("%d.%m.%y %H:%M:%S ").c_str()) + "Connection lost\n");
             
             f.Close();
 

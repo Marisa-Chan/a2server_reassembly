@@ -1137,7 +1137,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                         CStdioFile f;
                                         f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
                                         f.SeekToEnd();
-                                        f.WriteString(CTime::GetCurrentTime().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
+                                        f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
                                         f.Close();
                                         wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                                     }
@@ -1215,7 +1215,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 CStdioFile f;
                                 f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
                                 f.SeekToEnd();
-                                f.WriteString(CTime::GetCurrentTime().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
+                                f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
                                 f.Close();
                                 wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                             }
@@ -1229,7 +1229,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 CStdioFile f;
                                 f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
                                 f.SeekToEnd();
-                                f.WriteString(CTime::GetCurrentTime().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
+                                f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
                                 f.Close();
                                 wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                             }
@@ -1268,7 +1268,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             CStdioFile f;
                             f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
                             f.SeekToEnd();
-                            f.WriteString(CTime::GetCurrentTime().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
+                            f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
                             f.Close();
                             wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                         }
@@ -1379,7 +1379,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             CStdioFile f;
                             f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
                             f.SeekToEnd();
-                            f.WriteString(CTime::GetCurrentTime().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
+                            f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
                             f.Close();
                             wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                         }

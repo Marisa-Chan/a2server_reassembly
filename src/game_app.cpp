@@ -328,8 +328,8 @@ void __cdecl PostConsoleLine(const char* source) {
     }
     file.SeekToEnd();
 
-    CTime now = CTime::GetCurrentTime();
-    CString timestamp = now.Format("%d.%m.%y %H:%M:%S ");
+    DateTime now = DateTime::Now();
+    CString timestamp = now.Format("%d.%m.%y %H:%M:%S ").c_str();
     file.WriteString(timestamp + source + "\n");
 }
 
@@ -733,8 +733,6 @@ BOOL GameApp::InitInstance() {
 
 
     RegCloseKey(regkey);
-
-    CTime tm = CTime::GetCurrentTime();
 
     Resources::StaticAddResFile("graphics.res");
     Resources::StaticAddResFile("main.res");

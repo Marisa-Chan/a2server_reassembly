@@ -862,9 +862,9 @@ void LoadGameWindow::OnCreate() {
             list->AddItem(savename);
             this->file_names.Add(inf->cFileName);
 
-            CTime t(inf->ftLastWriteTime);
+            std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
             CString str;
-            str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.GetDay(), t.GetMonth(), t.GetYear(), t.GetHour(), t.GetMinute(), t.GetSecond());
+            str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
             this->save_times.Add(str);
         } else {
             inf->cFileName[0] = 0; // disable this save
@@ -1053,9 +1053,9 @@ void SaveGameWindow::OnCreate() {
             list->AddItem(savename);
             this->file_names.Add(inf->cFileName);
 
-            CTime t(inf->ftLastWriteTime);
+            std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
             CString str;
-            str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.GetDay(), t.GetMonth(), t.GetYear(), t.GetHour(), t.GetMinute(), t.GetSecond());
+            str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
             this->save_times.Add(str);
         } else {
             inf->cFileName[0] = 0; // disable this save
