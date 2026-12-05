@@ -155,7 +155,7 @@ CGameObject::CGameObject(const CGameObject* obj) {
     this->transientVisualElements = obj->transientVisualElements;
     this->actionTargets = obj->actionTargets;
 
-    for (int i = 0; i < static_cast<int32_t>(obj->tokenEntries.size()); i++) {
+    for (int i = 0; i < IntSize(obj->tokenEntries); i++) {
         this->tokenEntries.push_back(new TokenEntry(obj->tokenEntries[i]));
     }
 
@@ -350,7 +350,7 @@ int32_t CGameObject::GetDirTo(int32_t x, int32_t y) {
 
 // 462405 (client: 46600b)
 int32_t CGameObject::FindEffectTimer(int32_t effect_id) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->effect_timers.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->effect_timers); i++) {
         if ((this->effect_timers[i] >> 16) == effect_id) {
             return i;
         }
@@ -1987,7 +1987,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
 
     int32_t vfx_idx = this->typeId;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->transientVisualElements); i++) {
         TransientVisualElement* elem = &this->transientVisualElements[i];
         if (elem->z > 0) {
             ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
@@ -2159,7 +2159,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     if (palette_id == 0) {
 #ifdef A2CLIENT
         int32_t color = this->map_player->color;
-        if (color < 0 || color >= static_cast<int32_t>(g_Human_palettes.size())) {
+        if (color < 0 || color >= IntSize(g_Human_palettes)) {
             color = 0xF;
         }
         palette = g_Human_palettes[color];
@@ -2233,7 +2233,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         }
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->transientVisualElements); i++) {
         TransientVisualElement* elem = &this->transientVisualElements[i];
         if (elem->z <= 0) {
             ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
@@ -2558,7 +2558,7 @@ void TransientVisualEffectBuilder::BuildTiltedRing(int32_t x, int32_t y, int32_t
 
     this->BuildCirclePoints(x, y, (int32_t)radius, 4);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->circle_points.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->circle_points); i++) {
         Point* pt = &this->circle_points[i];
         int16_t cos_x = (int16_t)(pt->x * cos_a);
         int16_t sin_x = (int16_t)(pt->x * sin_a);
@@ -2695,7 +2695,7 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
     ys.push_back(py);
     n = 1;
 
-    for (int32_t i = 2; i < static_cast<int32_t>(this->jitter_progress.size()) - 1; i++) {
+    for (int32_t i = 2; i < IntSize(this->jitter_progress) - 1; i++) {
         px = this->jitter_progress[i] * dx + x0;
         py = this->jitter_progress[i] * dy + y0;
         py = this->jitter_wobble[i] * this->wobble_scale + py;
@@ -2712,12 +2712,12 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
     xs.push_back(x1);
     ys.push_back(y1);
 
-    for (int32_t i = 2; i < static_cast<int32_t>(xs.size()); i += 2) {
+    for (int32_t i = 2; i < IntSize(xs); i += 2) {
         this->SampleQuadraticArc(xs[i - 2], ys[i - 2], xs[i - 1], ys[i - 1], xs[i], ys[i]);
     }
 
     bool within_tolerance = true;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->arc_x.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->arc_x); i++) {
         if (std::fabs(this->arc_y[i] - y0) > y_tolerance) {
             within_tolerance = false;
             break;
@@ -2743,7 +2743,7 @@ void TransientVisualEffectBuilder::BuildLightningLine(double x0, double y0, doub
     double step_x = dx / this->line_length;
     double step_y = dy / this->line_length;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->arc_x.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->arc_x); i++) {
         double px_f = (this->arc_x[i] - this->arc_x[0]) * step_x + this->arc_x[0];
         int32_t px = (int32_t)(px_f - (this->arc_y[i] - this->arc_y[0]) * step_y);
         double py_f = (this->arc_x[i] - this->arc_x[0]) * step_y + this->arc_y[0];
@@ -2755,7 +2755,7 @@ void TransientVisualEffectBuilder::BuildLightningLine(double x0, double y0, doub
 // 4cc22d (client: 4d0ba1)
 int32_t TransientVisualEffectBuilder::BuildRisingParticles(std::vector<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id) {
     int16_t age_step = (int16_t)(z_radius / 7.0 + 1.0);
-    for (int32_t i = 0; i < static_cast<int32_t>(existing->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*existing); i++) {
         TransientVisualElement* elem = &(*existing)[i];
         if (elem->vfx_type == 0x38 && elem->phase < 7) {
             elem->phase += 1;
@@ -2785,7 +2785,7 @@ int32_t TransientVisualEffectBuilder::BuildRisingParticles(std::vector<Transient
 // 4cc3fd (client: 4d0d71)
 int32_t TransientVisualEffectBuilder::BuildFallingParticles(std::vector<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id) {
     int16_t age_step = (int16_t)(z_radius / 7.0 + 1.0);
-    for (int32_t i = 0; i < static_cast<int32_t>(existing->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*existing); i++) {
         TransientVisualElement* elem = &(*existing)[i];
         if (elem->vfx_type == 0x3C && elem->phase < 7) {
             elem->phase += 1;
@@ -2822,7 +2822,7 @@ void TransientVisualEffectBuilder::BuildEnergyColumn(int16_t height, float speed
 
     this->BuildCirclePoints(0, 0, span, anim_phase * 2);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->circle_points.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->circle_points); i++) {
         Point* pt = &this->circle_points[i];
         int16_t x = pt->x;
         int16_t z = pt->y;
@@ -2865,7 +2865,7 @@ int __cdecl CompareVisualElements(const void* left, const void* right) {
 void CUnit::UpdateTransientVisualElements() {
     std::vector<TransientVisualElement> visual_elements;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->effect_timers.size());) {
+    for (int32_t i = 0; i < IntSize(this->effect_timers);) {
         uint32_t effect = this->effect_timers[i];
         uint16_t effect_timer = (uint16_t)effect;
         uint32_t effect_type = effect >> 16;
@@ -2938,7 +2938,7 @@ void CUnit::UpdateTransientVisualElements() {
     }
 
     if (!visual_elements.empty()) {
-        std::qsort(visual_elements.data(), static_cast<int32_t>(visual_elements.size()), sizeof(TransientVisualElement), CompareVisualElements);
+        std::qsort(visual_elements.data(), IntSize(visual_elements), sizeof(TransientVisualElement), CompareVisualElements);
     }
     this->transientVisualElements = visual_elements;
 }
@@ -3635,7 +3635,7 @@ void CUnit::PlaySelectVoice() {
 void CUnit::PlayAttackSound() {
 #ifdef A2CLIENT
     int32_t sound_id = g_VFX_info[this->typeId]->sound[0];
-    if (strcmp(this->heroSpritePictureName, "clubman2h") == 0 && 120 < static_cast<int32_t>(g_SfxArray.size())) {
+    if (strcmp(this->heroSpritePictureName, "clubman2h") == 0 && 120 < IntSize(g_SfxArray)) {
         // War Hammer shares typeId 9 (axeman2h) animation timing but plays the club swing SFX.
         sound_id = 120;
     }
@@ -4190,7 +4190,7 @@ void EnterableStructures::RebuildFromMap() {
 
 // 473d10 (client: 477a60)
 int32_t EnterableStructures::FindFlaggedStructureUnit() {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->structure_list.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->structure_list); i++) {
         CUnit* unit = this->structure_list[i];
         if ((unit->unitFlags & UNIT_FLAG_TOKEN_GOLD_ENTRY) != 0) {
             return i;
@@ -4795,7 +4795,7 @@ int32_t CProjectile::Update() {
     CGameObject* target = nullptr;
 
     ProjectileInfo* info = nullptr;
-    if (static_cast<int32_t>(g_ProjectileInfos.size()) > this->typeId && g_ProjectileInfos[this->typeId] != nullptr) {
+    if (IntSize(g_ProjectileInfos) > this->typeId && g_ProjectileInfos[this->typeId] != nullptr) {
         info = g_ProjectileInfos[this->typeId];
     }
 
@@ -4942,7 +4942,7 @@ int32_t CProjectile::Update() {
         }
 
         if (this->typeId == 10 || this->typeId == 12) {
-            if (static_cast<int32_t>(this->path_history.size()) > 5) {
+            if (IntSize(this->path_history) > 5) {
                 VecRemoveAt(this->path_history, 0);
             }
             this->path_history.push_back(old_x | old_y << 0x10);
@@ -4960,7 +4960,7 @@ int32_t CProjectile::Update() {
 
 // 46e291 (client: 471fee)
 void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
-    if (static_cast<int32_t>(g_ProjectileInfos.size()) <= this->typeId || g_ProjectileInfos[this->typeId] == nullptr) {
+    if (IntSize(g_ProjectileInfos) <= this->typeId || g_ProjectileInfos[this->typeId] == nullptr) {
         return;
     }
 
@@ -5026,7 +5026,7 @@ void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
                 if (this->typeId == 12) {
                     smoke_idx = 1;
                 }
-                for (int32_t i = 0; i < static_cast<int32_t>(this->path_history.size()); i++) {
+                for (int32_t i = 0; i < IntSize(this->path_history); i++) {
                     uint32_t packed = this->path_history[i];
                     int32_t sx = ((packed & 0xffff) >> 3) - map->view_x * 0x20 - g_spr_smoke[smoke_idx]->GetWidth(0) / 2;
                     int32_t sy = (packed >> 0x13) - map->view_y * 0x20 - g_spr_smoke[smoke_idx]->GetHeight(0) / 2 - this->terrainHeightOffset - this->z_pos;
@@ -5140,7 +5140,7 @@ void CProjectile::UpdateTransientVisualElements() {
         int32_t y0 = this->screenY - this->terrainHeightOffset - this->z_pos;
 
         this->transientVisualElements.clear();
-        for (int32_t i = 0; i < static_cast<int32_t>(this->actionTargets.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->actionTargets); i++) {
             CGameObject* target = nullptr;
             if (MapLookup(map->objects, this->actionTargets[i], target) && target != nullptr) {
                 builder.BuildLightningLine(x0, y0, target->centerScreenX, target->centerScreenY - target->terrainHeightOffset - target->z_pos, i % 7);

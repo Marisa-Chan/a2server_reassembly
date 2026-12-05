@@ -752,7 +752,7 @@ void World::CollectRayTargets(Unit* caster, Unit* target, std::list<Unit*>* unit
         }
     }
 
-    while (static_cast<int32_t>(units->size()) > ray_count) {
+    while (IntSize(*units) > ray_count) {
         units->pop_back();
     }
 }
@@ -811,7 +811,7 @@ uint8_t World::CanClaimMoveCell(Unit* unit, PosYX yx) {
 
 // 5ab62e (client: 57979e)
 uint32_t World::ComputeListAvgPos(UnitList* list) {
-    int count = static_cast<int32_t>(list->unit_list.size());
+    int count = IntSize(list->unit_list);
     if (count == 0) {
         return 0;
     }
@@ -873,7 +873,7 @@ void World::AiSwarmBrain(Group* group, uint16_t target_yx) {
 
 // 5ab719 (client: 579889) - Compute average position of units in a group.
 uint32_t World::ComputeGroupAvgPos(Group* group) {
-    int count = static_cast<int32_t>(group->unit_list.size());
+    int count = IntSize(group->unit_list);
     if (count == 0) {
         return 0;
     }
@@ -1011,7 +1011,7 @@ void World::ExecuteTriggerActions() {
             this->trigger_results[trigger.trigger_id] = 1;
             if (trigger.once != 0 && g_Server->script_settings->script_tracing != 0) {
                 std::string msg;
-                msg = StrFormat("Script: Trigger %d ( %d ifs, %d instants ).\n", trigger.trigger_id, static_cast<int32_t>(trigger.checks->size()), static_cast<int32_t>(trigger.actions->size()));
+                msg = StrFormat("Script: Trigger %d ( %d ifs, %d instants ).\n", trigger.trigger_id, IntSize(*trigger.checks), IntSize(*trigger.actions));
                 g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
             }
             auto action_it = trigger.actions->begin();
@@ -1141,7 +1141,7 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
     // Pick a random same-player target from the provided list.
     Unit* target = nullptr;
     if (list != nullptr) {
-        int32_t count = static_cast<int32_t>(list->unit_list.size());
+        int32_t count = IntSize(list->unit_list);
         int32_t index = this->RandomScaled(count);
         auto it = ListNth(list->unit_list, index);
         if (it != list->unit_list.end()) {
@@ -1180,7 +1180,7 @@ int32_t World::PickFallbackBuff(Unit* unit, UnitList* list) {
         }
     }
 
-    int32_t index = this->RandomScaled(static_cast<int32_t>(buffs.size()));
+    int32_t index = this->RandomScaled(IntSize(buffs));
     auto buff_pos = ListNth(buffs, index);
     Spell* buff = (buff_pos != buffs.end()) ? *buff_pos : nullptr;
 #ifndef A2CLIENT
@@ -1308,7 +1308,7 @@ Unit* World::PickRelationUnitNear(uint16_t pos_yx, uint8_t range, Player* owner,
         }
     }
 
-    int32_t count = static_cast<int32_t>(list.size());
+    int32_t count = IntSize(list);
     int32_t idx = this->RandomRange(1, count);
     auto selected = ListNth(list, idx - 1);
     if (selected != list.end()) {
@@ -1873,7 +1873,7 @@ void World::DoAutobuff(Unit* unit) {
 
     // Ally-heal.
     Spell* spell = this->GetAutobuffSpell(unit, spell::heal);
-    if (spell != nullptr && static_cast<int32_t>(this->non_targets.unit_list.size()) > 1) {
+    if (spell != nullptr && IntSize(this->non_targets.unit_list) > 1) {
         double best_ratio = 2.0;
         Unit* best_unit = nullptr;
 
@@ -2061,7 +2061,7 @@ void World::DoScriptInstID(int32_t script_id, Player* actor) {
 #else
 void World::DoScriptInstID(int32_t script_id) {
 #endif
-    if (this->trigger_actions == nullptr || script_id < 0 || script_id >= static_cast<int32_t>(this->trigger_actions->size())) {
+    if (this->trigger_actions == nullptr || script_id < 0 || script_id >= IntSize(*this->trigger_actions)) {
         return;
     }
     TriggerAction action = (*this->trigger_actions)[script_id];
@@ -2768,7 +2768,7 @@ int32_t World::PickAttackSpell(Unit* unit, Unit* target) {
         }
     }
 
-    int32_t index = this->RandomScaled(static_cast<int32_t>(spells.size()));
+    int32_t index = this->RandomScaled(IntSize(spells));
     auto pos = ListNth(spells, index);
     Spell* chosen = (pos != spells.end()) ? *pos : nullptr;
     if (chosen == nullptr) {
@@ -4336,7 +4336,7 @@ void World::ProcessGroupRecall(Group* group) {
 
 // 5ab92c (client: 579a9c)
 uint16_t World::UpdateGroupCenter(Group* group) {
-    int32_t count = static_cast<int32_t>(group->unit_list.size());
+    int32_t count = IntSize(group->unit_list);
     if (count == 0) {
         return 0;
     }
@@ -4725,7 +4725,7 @@ void World::DispatchTriggerCheck(TriggerCheck* check) {
 
 // 5b2e91 (client: 581001) - How many units contains this group
 void World::CheckOP_1(TriggerCheck* check) {
-    this->trigger_variables[check->id] = static_cast<int32_t>(check->group->unit_list.size());
+    this->trigger_variables[check->id] = IntSize(check->group->unit_list);
 }
 
 // 5b2ef9 (client: 581069) - Is unit in a box
@@ -4790,7 +4790,7 @@ void World::CheckOP_8(TriggerCheck* check) {
     int32_t count = 0;
     std::list<Group*>& groups = check->player->group_list->groups;
     for (Group* group : groups) {
-        count += static_cast<int32_t>(group->unit_list.size());
+        count += IntSize(group->unit_list);
     }
     this->trigger_variables[check->id] = count;
 }

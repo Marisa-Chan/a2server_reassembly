@@ -301,7 +301,7 @@ void Unit::Serialize(BinaryArchive& ar) {
 
     // Serialize effects.
     if (ar.IsStoring()) {
-        ar << static_cast<int32_t>(this->_effects.size());
+        ar << IntSize(this->_effects);
         for (Effect* effect : this->_effects) {
             ar.WriteObject(effect);
         }
@@ -1660,7 +1660,7 @@ void Unit::Die() {
                 assort.ArrangeShelfs(100, 1, params.min_cost, params.max_cost, &result);
 
                 if (!result.empty()) {
-                    int idx = Random0N(static_cast<int32_t>(result.size()) - 1); // [0, m_nSize-1]
+                    int idx = Random0N(IntSize(result) - 1); // [0, m_nSize-1]
                     Item* item = result[idx];
                     item->count = 1;
                     this->inventory->PutItemIntoBagAtDefault(item);
@@ -1672,7 +1672,7 @@ void Unit::Die() {
 
         // Create sack if inventory has items or gold was dropped.
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-        if ((static_cast<int32_t>(this->inventory->items.size()) >= 0 || gold > 0) && this->pOwner != nullptr) {
+        if ((IntSize(this->inventory->items) >= 0 || gold > 0) && this->pOwner != nullptr) {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
             // imp_drop_partially hook (52DEEF)
             DropPartially(this, this->inventory, gold, is_main);
@@ -2258,7 +2258,7 @@ void Unit::InitFromMonsterName(const std::string& name) {
 
     // Search for monster by name in g_GameDataRes.monsters array
     int32_t idx = 26;
-    while (idx < static_cast<int32_t>(g_GameDataRes.monsters.size())) {
+    while (idx < IntSize(g_GameDataRes.monsters)) {
         if (idx == 30) { // Skip index 30 and jump to 63.
             idx = 63;
         }
@@ -2268,7 +2268,7 @@ void Unit::InitFromMonsterName(const std::string& name) {
         idx++;
     }
 
-    if (idx >= static_cast<int32_t>(g_GameDataRes.monsters.size())) {
+    if (idx >= IntSize(g_GameDataRes.monsters)) {
         LogMessage("Invalid unit " + name + " created");
         return;
     }
@@ -2281,14 +2281,14 @@ void Unit::InitFromMonsterName(const std::string& name) {
     this->ApplyMonsterInfo(this->monster_info->Values());
 
     // Set server_id if extended data exists
-    if (static_cast<int32_t>(this->monster_info->Values().size()) > 55) {
+    if (IntSize(this->monster_info->Values()) > 55) {
         const MonsterInfoData& data = this->monster_info->Values()[0];
         this->server_id = (uint16_t)data.server_id;
     }
 
     // Equip weapon and shield.
     for (int32_t i = 0; i < 2; i++) {
-        if (i < static_cast<int32_t>(this->monster_info->equipped_items.size())) {
+        if (i < IntSize(this->monster_info->equipped_items)) {
             const std::string& item_name = this->monster_info->equipped_items[i];
             if (!item_name.empty()) {
                 if (StrFind(item_name, "Shield") != -1) {
@@ -2325,7 +2325,7 @@ void Unit::InitFromMonsterName(const std::string& name) {
     }
 
     // Create full spell book with bitmask if extended data exists
-    if (static_cast<int32_t>(this->monster_info->Values().size()) > 56) {
+    if (IntSize(this->monster_info->Values()) > 56) {
         uint32_t spell_mask = (uint32_t)data.known_spells_mask;
         if (spell_mask != 0 && spell_mask != 0xFFFFFFFF) {
             this->unit_attrs |= ATTR_HAS_SPELLBOOK | ATTR_MAGE;
@@ -2824,7 +2824,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
     // Diminishing returns: reduce XP if this unit was killed multiple times this session.
     if (target != nullptr) {
-        for (int i = 0; i < static_cast<int32_t>(this->mob_kills_in_session.size()); i++) {
+        for (int i = 0; i < IntSize(this->mob_kills_in_session); i++) {
             if (this->mob_kills_in_session[i].server_id == target->server_id) {
                 new_exp = (new_exp * 10) / (this->mob_kills_in_session[i].kills + 10);
                 break;
@@ -2951,7 +2951,7 @@ void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
         return;
     }
     bool found = false;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->mob_kills_in_session.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->mob_kills_in_session); i++) {
         if (this->mob_kills_in_session[i].server_id == unit->server_id) {
             this->mob_kills_in_session[i].kills++;
             found = true;
@@ -2959,7 +2959,7 @@ void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
         }
     }
     if (!found) {
-        if (static_cast<int32_t>(this->mob_kills_in_session.size()) >= 5) {
+        if (IntSize(this->mob_kills_in_session) >= 5) {
             VecRemoveAt(this->mob_kills_in_session, 0);
         }
         SessionMobKill entry;
@@ -3311,7 +3311,7 @@ void Human::InitFromName(std::string hname, int32_t is_hero, const char* unk) {
         }
     }
 
-    for (int i = 1; i < static_cast<int32_t>(g_GameDataRes.humans.size()); ++i) {
+    for (int i = 1; i < IntSize(g_GameDataRes.humans); ++i) {
         if (hname != g_GameDataRes.humans[i].name) {
             continue;
         }
@@ -3325,7 +3325,7 @@ void Human::InitFromName(std::string hname, int32_t is_hero, const char* unk) {
             is_female = data.gender;
         }
 
-        if (static_cast<int32_t>(g_GameDataRes.humans[i].Values().size()) > 24) {
+        if (IntSize(g_GameDataRes.humans[i].Values()) > 24) {
             uint16_t sid = static_cast<uint16_t>(data.server_id);
             if (sid > 10000) {
                 sid = static_cast<uint16_t>((sid / 10) % 1000);
@@ -3339,7 +3339,7 @@ void Human::InitFromName(std::string hname, int32_t is_hero, const char* unk) {
 
         if (load_equipment) {
             for (int32_t slot = 0; slot < 10; slot++) {
-                if (slot < static_cast<int32_t>(g_GameDataRes.humans[i].equipped_items.size())) {
+                if (slot < IntSize(g_GameDataRes.humans[i].equipped_items)) {
                     const std::string& item_name = g_GameDataRes.humans[i].equipped_items[slot];
                     if (!item_name.empty()) {
                         if (slot == 0) {

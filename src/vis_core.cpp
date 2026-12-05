@@ -217,7 +217,7 @@ void CVisualObject::Draw() {
         return;
     }
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         CVisualObject* obj = this->childs[i];
         if (!obj->TestFlags(FLAG_HIDDEN)) {
             obj->Draw();
@@ -256,7 +256,7 @@ void CVisualObject::Flush() {
 // 4d7d99 (client: 4dc6a9)
 void CVisualObject::WriteData(void* buf) {
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         CVisualObject* obj = this->childs[i];
         obj->WriteData(buf);
         buf = (uint8_t*)buf + obj->DataSize();
@@ -268,7 +268,7 @@ void CVisualObject::WriteData(void* buf) {
 uint32_t CVisualObject::DataSize() {
 
     uint32_t sz = 0;
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         sz += this->childs[i]->DataSize();
     }
     return sz;
@@ -278,7 +278,7 @@ uint32_t CVisualObject::DataSize() {
 // 4d7e02 (client: 4dc712)
 void CVisualObject::ReadData(const void* buf) {
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         CVisualObject* obj = this->childs[i];
         obj->ReadData(buf);
         buf = (const uint8_t*)buf + obj->DataSize();
@@ -405,7 +405,7 @@ int32_t CVisualObject::MsgProcOnChilds(uint32_t msg, uint32_t wparam, uint32_t l
         isMouseEvent = true;
     }
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         CVisualObject* obj = this->childs[i];
 
         Rect r = obj->ClientRectToScreen(obj->rect);
@@ -461,7 +461,7 @@ void CVisualObject::AddChild(CVisualObject* obj) {
 
 // 4d72e9 (client: 4dbbf9)
 void CVisualObject::RemoveChild(CVisualObject* obj) {
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         if (this->childs[i] == obj) {
             VecRemoveAt(this->childs, i);
 
@@ -487,7 +487,7 @@ void CVisualObject::RemoveChild(CVisualObject* obj) {
 
 // 4d7393 (client: 4dbca3)
 void CVisualObject::RemoveChildById(int32_t _id) {
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         CVisualObject* obj = this->childs[i];
         if (obj->id == _id) {
             VecRemoveAt(this->childs, i);
@@ -511,7 +511,7 @@ void CVisualObject::RemoveChildById(int32_t _id) {
 
 // 4d78d4 (client: 4dc1e4)
 void CVisualObject::RemoveAllChilds() {
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         this->childs[i]->parent = nullptr;
     }
     this->childs.clear();
@@ -524,7 +524,7 @@ void CVisualObject::RemoveAllChilds() {
 
 // 4d7430 (client: 4dbd40)
 void CVisualObject::DestroyChild(CVisualObject* obj) {
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         if (this->childs[i] == obj) {
             VecRemoveAt(this->childs, i);
 
@@ -546,7 +546,7 @@ void CVisualObject::DestroyChild(CVisualObject* obj) {
 
 // 4d74cf (client: 4dbddf)
 void CVisualObject::DestroyChildById(int32_t _id) {
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         CVisualObject* obj = this->childs[i];
         if (obj->id == _id) {
             VecRemoveAt(this->childs, i);
@@ -570,7 +570,7 @@ void CVisualObject::DestroyChildById(int32_t _id) {
 
 // 4d7950 (client: 4dc260)
 void CVisualObject::DestroyAllChilds() {
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         delete this->childs[i];
     }
     this->childs.clear();
@@ -583,7 +583,7 @@ void CVisualObject::DestroyAllChilds() {
 
 // 4d7873 (client: 4dc183)
 CVisualObject* CVisualObject::FindChild(int32_t _id) {
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->childs); i++) {
         CVisualObject* obj = this->childs[i];
         if (obj->id == _id) {
             return obj;
@@ -595,7 +595,7 @@ CVisualObject* CVisualObject::FindChild(int32_t _id) {
 
 // 4d7b48 (client: 4dc458)
 CVisualObject* CVisualObject::GetChildAt(POINT pt) {
-    for (int32_t i = static_cast<int32_t>(this->childs.size()) - 1; i >= 0; i--) {
+    for (int32_t i = IntSize(this->childs) - 1; i >= 0; i--) {
         CVisualObject* ret = this->childs[i]->GetChildAt(pt);
         if (ret) {
             return ret;
@@ -665,7 +665,7 @@ void CVisualObject::TabFocus(bool forward, bool update) {
 
     int32_t indx = -1;
     if (this->focus_obj) {
-        for (int32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->childs); i++) {
             if (this->childs[i] == this->focus_obj) {
                 indx = i;
                 break;
@@ -673,7 +673,7 @@ void CVisualObject::TabFocus(bool forward, bool update) {
         }
     }
 
-    if (!static_cast<int32_t>(this->childs.size())) {
+    if (!IntSize(this->childs)) {
         return;
     }
 
@@ -687,10 +687,10 @@ void CVisualObject::TabFocus(bool forward, bool update) {
     while (true) {
         next_indx += inc;
 
-        if (next_indx >= static_cast<int32_t>(this->childs.size())) {
+        if (next_indx >= IntSize(this->childs)) {
             next_indx = 0;
         } else if (next_indx < 0) {
-            next_indx = static_cast<int32_t>(this->childs.size()) - 1;
+            next_indx = IntSize(this->childs) - 1;
         }
 
         if (idIsSet) {
@@ -988,7 +988,7 @@ VisButton::VisButton(int32_t _id, const RECT& r, const char* _caption, CGameFont
     this->clr = _clr;
     this->charid = _charid;
 
-    for (int i = 1; i < static_cast<int32_t>(this->caption.size()); i++) {
+    for (int i = 1; i < IntSize(this->caption); i++) {
         char c0 = this->caption[i - 1];
         char c1 = this->caption[i];
         if (c1 == '~' && c0 == '~') {
@@ -1013,7 +1013,7 @@ VisButton::VisButton(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, co
     this->clr = _clr;
     this->charid = _charid;
 
-    for (int i = 1; i < static_cast<int32_t>(this->caption.size()); i++) {
+    for (int i = 1; i < IntSize(this->caption); i++) {
         char c0 = this->caption[i - 1];
         char c1 = this->caption[i];
         if (c1 == '~' && c0 == '~') {
@@ -1637,10 +1637,10 @@ int32_t VisListBox::OnLButtonDown(uint32_t wparam, Point pos) {
 
     int32_t idx = this->YToIndex(pos.y);
     if (idx < this->num_vis_entry) {
-        if (this->vis_start_index + idx < static_cast<int32_t>(this->entries.size()) - 1) {
+        if (this->vis_start_index + idx < IntSize(this->entries) - 1) {
             idx += this->vis_start_index;
         } else {
-            idx = static_cast<int32_t>(this->entries.size()) - 1;
+            idx = IntSize(this->entries) - 1;
         }
     }
 
@@ -1650,7 +1650,7 @@ int32_t VisListBox::OnLButtonDown(uint32_t wparam, Point pos) {
 
     VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
     if (scrollbar) {
-        scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->entries.size()));
+        scrollbar->SetPos(this->selected_index, IntSize(this->entries));
     }
 
     this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->selected_index);
@@ -1718,7 +1718,7 @@ int32_t VisListBox::OnKeyDown(uint32_t wparam) {
 
 // 4dc528 (client: 4e0eab)
 int32_t VisListBox::IsValidIndex(int32_t idx) {
-    if (idx > -1 && idx < static_cast<int32_t>(this->entries.size())) {
+    if (idx > -1 && idx < IntSize(this->entries)) {
         return 1;
     }
     return 0;
@@ -1751,8 +1751,8 @@ void VisListBox::SelectItem(int32_t idx) {
         idx = 0;
     }
 
-    if (idx >= static_cast<int32_t>(this->entries.size())) {
-        idx = static_cast<int32_t>(this->entries.size()) - 1;
+    if (idx >= IntSize(this->entries)) {
+        idx = IntSize(this->entries) - 1;
     }
 
     if (idx < 0) {
@@ -1769,7 +1769,7 @@ void VisListBox::SelectItem(int32_t idx) {
 
     VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
     if (scrollbar) {
-        scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->entries.size()));
+        scrollbar->SetPos(this->selected_index, IntSize(this->entries));
     }
 
     this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->selected_index);
@@ -1777,7 +1777,7 @@ void VisListBox::SelectItem(int32_t idx) {
 
 // 4507c0 (client: 452ed0)
 int32_t VisListBox::GetItemCount() {
-    return static_cast<int32_t>(this->entries.size());
+    return IntSize(this->entries);
 }
 
 // 4dc4ee (client: 4e0e71)
@@ -1885,8 +1885,8 @@ void VisListBox::SetSelectedIndex(int32_t idx) {
     // Note: vanilla stores the raw index with no clamping.
     if (idx < 0) {
         idx = 0;
-    } else if (idx >= static_cast<int32_t>(this->entries.size())) {
-        idx = static_cast<int32_t>(this->entries.size()) - 1;
+    } else if (idx >= IntSize(this->entries)) {
+        idx = IntSize(this->entries) - 1;
     }
 
     this->selected_index = idx;
@@ -1899,7 +1899,7 @@ std::string& VisListBox::GetItem(int32_t idx) {
         return this->entries[0];
     }
 
-    if (idx < static_cast<int32_t>(this->entries.size())) {
+    if (idx < IntSize(this->entries)) {
         return this->entries[idx];
     }
 
@@ -1938,7 +1938,7 @@ void VisTextBox::Draw() {
     std::string s = this->text;
 #ifdef A2CLIENT
     if (this->is_password != 0) {
-        for (int32_t i = 0; i < static_cast<int32_t>(s.size()); i++) {
+        for (int32_t i = 0; i < IntSize(s); i++) {
             s[i] = '*';
         }
     }
@@ -2094,7 +2094,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
         if (this->cursor_pos != 0) {
             this->cursor_pos--;
 
-            this->text = StrLeft(this->text, this->cursor_pos) + StrRight(this->text, static_cast<int32_t>(this->text.size()) - this->cursor_pos - 1);
+            this->text = StrLeft(this->text, this->cursor_pos) + StrRight(this->text, IntSize(this->text) - this->cursor_pos - 1);
             
             this->ResetBlink();
 
@@ -2106,7 +2106,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
         break;
 
     case VK_END:
-        if (this->cursor_pos < static_cast<int32_t>(this->text.size())) {
+        if (this->cursor_pos < IntSize(this->text)) {
             if (g_kbShiftState == 0) {
                 this->select_end = this->select_start;
             } else {
@@ -2116,10 +2116,10 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
                     this->select_start = this->select_end;
                 }
 
-                this->select_end = static_cast<int32_t>(this->text.size());
+                this->select_end = IntSize(this->text);
             }
 
-            this->cursor_pos = static_cast<int32_t>(this->text.size());
+            this->cursor_pos = IntSize(this->text);
 
             this->ResetBlink();
 
@@ -2174,7 +2174,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
         break;
 
     case VK_RIGHT:
-        if (this->cursor_pos < static_cast<int32_t>(this->text.size())) {
+        if (this->cursor_pos < IntSize(this->text)) {
             this->cursor_pos++;
             if (g_kbShiftState == 0) {
                 this->select_end = this->select_start;
@@ -2196,8 +2196,8 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
 
     case VK_DELETE:
         if (this->select_end == this->select_start || (this->select_end - this->select_start) < 0) {
-            if (this->cursor_pos < static_cast<int32_t>(this->text.size())) {
-                this->text = StrLeft(this->text, this->cursor_pos) + StrRight(this->text, (static_cast<int32_t>(this->text.size()) - this->cursor_pos) - 1);
+            if (this->cursor_pos < IntSize(this->text)) {
+                this->text = StrLeft(this->text, this->cursor_pos) + StrRight(this->text, (IntSize(this->text) - this->cursor_pos) - 1);
             }
         } else {
             this->DelSelection();
@@ -2287,7 +2287,7 @@ VisTextBox::VisTextBox(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _
 
 // 4da067 (client: 4de9e8)
 void VisTextBox::DelSelection() {
-    this->text = StrLeft(this->text, this->select_start) + StrRight(this->text, static_cast<int32_t>(this->text.size()) - this->select_end);
+    this->text = StrLeft(this->text, this->select_start) + StrRight(this->text, IntSize(this->text) - this->select_end);
     this->select_end = this->select_start;
     this->cursor_pos = this->select_start;
 }
@@ -2298,7 +2298,7 @@ void VisTextBox::InsertChar(int32_t chr) {
         this->DelSelection();
     }
 
-    std::string tmp = StrLeft(this->text, this->cursor_pos) + (char)EncodeChar(chr) + StrRight(this->text, static_cast<int32_t>(this->text.size()) - this->cursor_pos);
+    std::string tmp = StrLeft(this->text, this->cursor_pos) + (char)EncodeChar(chr) + StrRight(this->text, IntSize(this->text) - this->cursor_pos);
     if (this->font->GetStrWidth(tmp.c_str()) + 8 < this->rect.Width()) {
         this->text = tmp;
         this->cursor_pos++;
@@ -2327,7 +2327,7 @@ int32_t VisTextBox::GetCursorPosByX(int32_t x) {
 
     const char* ctx = this->text.c_str();
     int32_t inner_pos = x - rt.left;
-    int32_t pos = static_cast<int32_t>(this->text.size());
+    int32_t pos = IntSize(this->text);
     for (int32_t i = 0; ctx[i] != 0; i++) {
         int32_t wd = this->font->GetStrWidth(StrLeft(this->text, i + 1).c_str());
         if (wd >= inner_pos) {
@@ -2343,13 +2343,13 @@ int32_t VisTextBox::GetCursorPosByX(int32_t x) {
     }
     return pos;
 #else
-    for (int32_t i = 0; i < static_cast<int32_t>(this->text.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->text); i++) {
         std::string str = StrLeft(this->text, i + 1);
         if (rt.left + 4 + this->font->GetStrWidth(str.c_str()) >= x) {
             return i;
         }
     }
-    return static_cast<int32_t>(this->text.size());
+    return IntSize(this->text);
 #endif
 }
 
@@ -2449,7 +2449,7 @@ void VisCheckBoxGroup::Draw() {
     rt.bottom -= 4;
     rt.right -= 4;
 
-    for (int i = 0; i < static_cast<int32_t>(this->entries.size()); i++) {
+    for (int i = 0; i < IntSize(this->entries); i++) {
         if ((this->selection & (1 << i)) == 0) {
             gfx_radiob->DrawBrightened(rt.left + 5, y + 4, 2, 4, 0);
             gfx_radiob->Draw(rt.left + 1, y, 2, 0, 0);
@@ -2539,7 +2539,7 @@ int32_t VisCheckBoxGroup::OnLButtonDblClk(uint32_t wparam, Point pos) {
 // 4db2d3 (client: 4dfc58)
 int32_t VisCheckBoxGroup::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_DOWN && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = static_cast<int32_t>(this->entries.size());
+        int32_t num = IntSize(this->entries);
         if (num <= 1) {
             return 0;
         }
@@ -2553,7 +2553,7 @@ int32_t VisCheckBoxGroup::OnKeyDown(uint32_t wparam) {
     }
 
     if (wparam == VK_UP && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = static_cast<int32_t>(this->entries.size());
+        int32_t num = IntSize(this->entries);
         if (num <= 1) {
             return 0;
         }
@@ -2614,7 +2614,7 @@ void VisRadioGroup::Draw() {
     rt.bottom -= 4;
     rt.right -= 4;
 
-    for (int i = 0; i < static_cast<int32_t>(this->entries.size()); i++) {
+    for (int i = 0; i < IntSize(this->entries); i++) {
         if (this->selection == i) {
             gfx_radiob->DrawBrightened(rt.left + 5, y + 4, 1, 4, 0);
             gfx_radiob->Draw(rt.left + 1, y, 1, 0, 0);
@@ -2663,7 +2663,7 @@ int32_t VisRadioGroup::OnLButtonDown(uint32_t wparam, Point pos) {
     if (idx < 0) {
         return 0;
     }
-    if (idx >= static_cast<int32_t>(this->entries.size())) {
+    if (idx >= IntSize(this->entries)) {
         return 0;
     }
 
@@ -2677,7 +2677,7 @@ int32_t VisRadioGroup::OnLButtonDown(uint32_t wparam, Point pos) {
 // 4dba0e (client: 4e0393)
 int32_t VisRadioGroup::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_DOWN && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = static_cast<int32_t>(this->entries.size());
+        int32_t num = IntSize(this->entries);
         if (num <= 0) {
             return 0;
         }
@@ -2693,7 +2693,7 @@ int32_t VisRadioGroup::OnKeyDown(uint32_t wparam) {
     }
 
     if (wparam == VK_UP && TestFlags(FLAG_FOCUS) != 0) {
-        int32_t num = static_cast<int32_t>(this->entries.size());
+        int32_t num = IntSize(this->entries);
         if (num <= 0) {
             return 0;
         }
@@ -3121,11 +3121,11 @@ void VisMultiText::SelectItem(int32_t idx) {
         idx = 0;
     }
 
-    if (idx < static_cast<int32_t>(this->entries.size()) - this->num_vis_entry) {
+    if (idx < IntSize(this->entries) - this->num_vis_entry) {
         this->selected_index = idx;
         this->vis_start_index = idx;
     } else {
-        this->selected_index = static_cast<int32_t>(this->entries.size()) - this->num_vis_entry;
+        this->selected_index = IntSize(this->entries) - this->num_vis_entry;
         this->vis_start_index = this->selected_index;
     }
 
@@ -3133,7 +3133,7 @@ void VisMultiText::SelectItem(int32_t idx) {
 
     VisScrollBar* scroll = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
     if (scroll) {
-        scroll->SetPos(this->vis_start_index, (static_cast<int32_t>(this->entries.size()) - this->num_vis_entry) + 1);
+        scroll->SetPos(this->vis_start_index, (IntSize(this->entries) - this->num_vis_entry) + 1);
     }
 
     this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->vis_start_index);
@@ -3152,10 +3152,10 @@ VisMultiText::VisMultiText(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
     this->entry_height_full = dy;
     this->entries =  this->font->StringArrayForRect(this->rect, str) ;
 
-    if (this->rect.Height() / this->entry_height_full < static_cast<int32_t>(this->entries.size())) {
+    if (this->rect.Height() / this->entry_height_full < IntSize(this->entries)) {
         this->num_vis_entry = this->rect.Height() / this->entry_height_full;
     } else {
-        this->num_vis_entry = static_cast<int32_t>(this->entries.size());
+        this->num_vis_entry = IntSize(this->entries);
     }
 }
 
@@ -3171,10 +3171,10 @@ VisMultiText::VisMultiText(int32_t _id, const RECT& r, const char* str, CGameFon
     this->entry_height_full = dy;
     this->entries = this->font->StringArrayForRect(this->rect, str);
 
-    if (this->rect.Height() / this->entry_height_full < static_cast<int32_t>(this->entries.size())) {
+    if (this->rect.Height() / this->entry_height_full < IntSize(this->entries)) {
         this->num_vis_entry = this->rect.Height() / this->entry_height_full;
     } else {
-        this->num_vis_entry = static_cast<int32_t>(this->entries.size());
+        this->num_vis_entry = IntSize(this->entries);
     }
 }
 
@@ -3184,16 +3184,16 @@ void VisMultiText::SetText(const char* _text) {
     // entries are rebuilt from _text but text keeps its ctor value.
     this->entries = this->font->StringArrayForRect(this->rect, _text);
 
-    if (this->rect.Height() / this->entry_height_full < static_cast<int32_t>(this->entries.size())) {
+    if (this->rect.Height() / this->entry_height_full < IntSize(this->entries)) {
         this->num_vis_entry = this->rect.Height() / this->entry_height_full;
     } else {
-        this->num_vis_entry = static_cast<int32_t>(this->entries.size());
+        this->num_vis_entry = IntSize(this->entries);
     }
 }
 
 // 4d8a3b (client: 4dd34b)
 void VisMultiText::SizesCheck() {
-    this->num_vis_entry = static_cast<int32_t>(this->entries.size());
+    this->num_vis_entry = IntSize(this->entries);
 
     if (this->entry_height * num_vis_entry <= this->rect.Height()) {
         this->rect.bottom = this->rect.top + num_vis_entry * entry_height_full;
@@ -3552,7 +3552,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
                 gender = 't';
             }
             std::string num = StrMid(this->role_name, pos + 4, 5);
-            while (static_cast<int32_t>(num.size()) < 3) {
+            while (IntSize(num) < 3) {
                 num = "0" + num;
             }
             text = StrFormat("talk\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
@@ -3563,7 +3563,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
                 gender = 't';
             }
             std::string num = StrMid(this->role_name, pos + 6, 5);
-            while (static_cast<int32_t>(num.size()) < 3) {
+            while (IntSize(num) < 3) {
                 num = "0" + num;
             }
             text = StrFormat("accept\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
@@ -3572,12 +3572,12 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
                 gender = 't';
             }
             std::string num = StrMid(this->role_name, pos + 6, 5);
-            while (static_cast<int32_t>(num.size()) < 3) {
+            while (IntSize(num) < 3) {
                 num = "0" + num;
             }
             text = StrFormat("reject\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
         } else if (StrFind(this->role_name, "keeper") >= 0 || StrFind(this->role_name, "man") >= 0 || StrFind(this->role_name, "guard") >= 0) {
-            int32_t len = static_cast<int32_t>(this->role_name.size());
+            int32_t len = IntSize(this->role_name);
             while (!isalpha(this->role_name[len - 1])) {
                 len = len - 1;
             }
@@ -3585,7 +3585,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
                 gender = 't';
             }
             std::string num = StrMid(this->role_name, len, 5);
-            while (static_cast<int32_t>(num.size()) < 3) {
+            while (IntSize(num) < 3) {
                 num = "0" + num;
             }
             text = StrFormat("town\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
@@ -3786,10 +3786,10 @@ void VisRoleKeyScreen::LoadText() {
         return;
     }
 
-    std::string body = StrMid(g_MissionText, pos + static_cast<int32_t>(key.size()) + 2);
+    std::string body = StrMid(g_MissionText, pos + IntSize(key) + 2);
     int32_t hash_pos = StrFind(body, '#');
     if (hash_pos == -1) {
-        hash_pos = static_cast<int32_t>(body.size());
+        hash_pos = IntSize(body);
     }
     body = StrLeft(body, hash_pos);
 
@@ -4190,7 +4190,7 @@ const char* HintedListBox::GetHint() {
     
     idx += this->vis_start_index;
 
-    if (idx >= static_cast<int32_t>(this->entries.size())) {
+    if (idx >= IntSize(this->entries)) {
         return nullptr;
     }
 

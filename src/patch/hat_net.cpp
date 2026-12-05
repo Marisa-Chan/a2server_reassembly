@@ -553,7 +553,7 @@ bool IsPeerIpBanned(const char* ip_str) {
         return false;
     }
 
-    for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_ips.size()); i++) {
+    for (int i = 0; i < IntSize(g_ServerConfig.banned_ips); i++) {
         if (_stricmp(g_ServerConfig.banned_ips[i].c_str(), ip_str) == 0) {
             return true;
         }

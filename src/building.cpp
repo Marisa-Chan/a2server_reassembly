@@ -40,11 +40,11 @@ void Building::InitByName(const std::string& name) {
     this->typeId = 0;
     this->scan_range = 0;
     this->hp = this->hp_max = 50;
-    if (static_cast<int32_t>(name.size()) < 2) {
+    if (IntSize(name) < 2) {
         return;
     }
     int32_t info_index = 0;
-    for (int32_t i = static_cast<int32_t>(g_GameDataRes.buildings.size()) - 1; i > 0; i--) {
+    for (int32_t i = IntSize(g_GameDataRes.buildings) - 1; i > 0; i--) {
         if (name == g_GameDataRes.buildings[i].name) {
             info_index = i;
             break;
@@ -60,7 +60,7 @@ void Building::InitByName(const std::string& name) {
 
 // 5427ac (client: 529c04) - Initialize building from info table and place on map.
 void Building::InitFromTable(uint8_t width, uint8_t height) {
-    if (this->object_info_id == 0 || this->object_info_id >= static_cast<int32_t>(g_GameDataRes.buildings.size())) {
+    if (this->object_info_id == 0 || this->object_info_id >= IntSize(g_GameDataRes.buildings)) {
         return;
     }
     this->typeId = this->object_info_id;

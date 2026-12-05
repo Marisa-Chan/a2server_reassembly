@@ -162,7 +162,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
         Printf("[giga] character %s picks up bag at %d. It had %d items and %d money",
                (unit->name).c_str(),
                static_cast<int>(yx),
-               static_cast<int>(static_cast<int32_t>(sack->inventory->items.size())),
+               static_cast<int>(IntSize(sack->inventory->items)),
                static_cast<int>(sack->money));
 
         int32_t position = 0;
@@ -177,7 +177,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
                        static_cast<int>(item->item_id),
                        static_cast<int>(item->count),
                        static_cast<int>(item->worth),
-                       static_cast<int>(static_cast<int32_t>(item->_effects.size())));
+                       static_cast<int>(IntSize(item->_effects)));
                 Item* removed = sack->inventory->TakeItemAt(position, item->count);
                 delete removed;
                 it = next_it;
@@ -187,7 +187,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
                        static_cast<int>(item->item_id),
                        static_cast<int>(item->count),
                        static_cast<int>(item->worth),
-                       static_cast<int>(static_cast<int32_t>(item->_effects.size())));
+                       static_cast<int>(IntSize(item->_effects)));
                 it = next_it;
                 ++position;
             }

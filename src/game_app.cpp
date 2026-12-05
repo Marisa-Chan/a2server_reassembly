@@ -494,7 +494,7 @@ int32_t ParseConfig(const char* fname) {
                 g_ServerConfig.log_file = value_lowered;
             } else if (StrFind(lowered, "chrbase") == 0 && section_name == "settings") {
                 g_ServerConfig.chr_base = value_lowered;
-                int len = static_cast<int32_t>(g_ServerConfig.chr_base.size());
+                int len = IntSize(g_ServerConfig.chr_base);
                 if (len > 0 && (g_ServerConfig.chr_base.c_str())[len - 1] != '\\') {
                     g_ServerConfig.chr_base += '\\';
                 }
@@ -860,7 +860,7 @@ BOOL GameApp::InitInstance() {
         exit(1);
     }
 
-    std::string ffdir = StrLeft(g_ServerConfig.chr_base, static_cast<int32_t>(g_ServerConfig.chr_base.size()) - 1);
+    std::string ffdir = StrLeft(g_ServerConfig.chr_base, IntSize(g_ServerConfig.chr_base) - 1);
 
     std::error_code ec;
     const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
@@ -1253,7 +1253,7 @@ int32_t __cdecl Random1N(int32_t n) {
 // 5498b8 (client: 52dcaf)
 void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id) {
     while (true) {
-        *item_data_id = Random0N(static_cast<int32_t>(table->size()) - 1 - min_id) + min_id;
+        *item_data_id = Random0N(IntSize(*table) - 1 - min_id) + min_id;
         bool has_material = false;
         for (int32_t i = 0; i < 7; i++) {
             if ((*table)[*item_data_id].shape_material_matrix[i] != 0) {
@@ -1455,7 +1455,7 @@ void __cdecl AppFindSavesList(std::vector<WIN32_FIND_DATAA>* list, int p) {
 
     
     if (!list->empty()) {
-        qsort(list->data(), static_cast<int32_t>(list->size()), sizeof(WIN32_FIND_DATAA), SaveListCompare);
+        qsort(list->data(), IntSize(*list), sizeof(WIN32_FIND_DATAA), SaveListCompare);
     }
 
 }

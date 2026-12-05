@@ -2,6 +2,8 @@
 
 #include <unordered_map>
 
+#include "core/int_size.h"
+
 template <typename T>
 struct MapTypeIdentity {
     using type = T;

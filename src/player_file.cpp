@@ -575,7 +575,7 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
                         if (val == 0) {
                             VecInsertAt(this->characterRosterHatId, idx, hatid);
                         } else {
-                            for (int i = 0; i < static_cast<int32_t>(this->hat_char_ids.size()); i++) {
+                            for (int i = 0; i < IntSize(this->hat_char_ids); i++) {
                                 if (this->hat_char_ids[i].id == hatid.id) {
                                     VecInsertAt(this->characterRosterHatId, idx, hatid);
                                     break;
@@ -591,7 +591,7 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
                             VecInsertAt(this->characterRosterNames, idx, this->character_name);
                         }
                         else {
-                            for (int i = 0; i < static_cast<int32_t>(this->hat_char_ids.size()); i++) {
+                            for (int i = 0; i < IntSize(this->hat_char_ids); i++) {
                                 if (this->hat_char_ids[i].id == hatid.id) {
                                     ftimes.insert(ftimes.begin() + idx, entry.last_write_time);
                                     VecInsertAt(this->characterRosterHatId, idx, hatid);

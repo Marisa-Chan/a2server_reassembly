@@ -1071,7 +1071,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
     // bit 0x80000000: unit name (24 chars)
     if (mask & UNIT_UPD_NAME) {
-        int nlen = static_cast<int32_t>(unit->name.size());
+        int nlen = IntSize(unit->name);
         if (nlen == 0) {
             mask &= ~UNIT_UPD_NAME;
         } else {
@@ -1903,7 +1903,7 @@ int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
 #ifndef A2CLIENT
     constexpr INT_PTR kMaxQueuedRecvBuffers = 4096;
     if (this->is_local_player == 0 && this->hldriver != &CHlDriver::HatConnector &&
-        static_cast<int32_t>(this->received_buffers.size()) >= kMaxQueuedRecvBuffers) {
+        IntSize(this->received_buffers) >= kMaxQueuedRecvBuffers) {
         LeaveCriticalSection(&this->critical_section);
         if (this->hldriver != nullptr) {
             this->hldriver->ReleasePacketBuffer(buffer);
@@ -4815,7 +4815,7 @@ void CHlDriver::SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, in
 void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>* units, int32_t flag) {
     PacketTerrain& packet = PacketTerrain::Inst;
     packet.id = EFFECT_MULTI_TARGET;
-    packet.count = static_cast<int32_t>(units->size()) + 1;
+    packet.count = IntSize(*units) + 1;
     packet.buf[0] = caster->building_id;
     if (caster->typeId == 0 || flag != 0) {
         packet.id = EFFECT_MULTI_FROM;
@@ -4878,7 +4878,7 @@ void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std:
     PacketData& packet = PacketData::Inst;
     packet.to_player_id = player_id;
     packet.id = HAT_CHAR_DATA;
-    int32_t name_len = static_cast<int32_t>(name.size());
+    int32_t name_len = IntSize(name);
     packet.count = name_len + size + 0x10;
     uint32_t* p = (uint32_t*)packet.data;
     *p++ = hat_char_id1;
@@ -4895,7 +4895,7 @@ void CHlDriver::SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, std::
     PacketData& packet = PacketData::Inst;
     packet.to_player_id = player_id;
     packet.id = HAT_MESSAGE;
-    int32_t name_len = static_cast<int32_t>(name.size());
+    int32_t name_len = IntSize(name);
     packet.count = name_len + size + 0x10;
     uint32_t* p = (uint32_t*)packet.data;
     *p++ = hat_char_id1;
@@ -4995,7 +4995,7 @@ void CHlDriver::SendMonsterInventory(Unit* unit, Player* player, int32_t start_i
 
     if (start_index + end_index == 0) {
         start_index = 0;
-        end_index = static_cast<int32_t>(unit->inventory->items.size());
+        end_index = IntSize(unit->inventory->items);
     }
 
     PacketUnitStateVec& packet = PacketUnitStateVec::Inst;
@@ -5005,7 +5005,7 @@ void CHlDriver::SendMonsterInventory(Unit* unit, Player* player, int32_t start_i
     packet.data_size = 0;
 
     packet.mode = ITEM_LIST_INVENTORY;
-    if (start_index != 0 || end_index != static_cast<int32_t>(unit->inventory->items.size())) {
+    if (start_index != 0 || end_index != IntSize(unit->inventory->items)) {
         packet.mode |= ITEM_LIST_PARTIAL_UPDATE;
     }
 
@@ -5164,7 +5164,7 @@ void CHlDriver::SendShopShelf(Shop* shop, CMultiShopShelf* shelf, Player* player
     }
     packet.mode = (ItemListMode)slot;
     Item empty_item;
-    int32_t count = static_cast<int32_t>(shelf->items.size());
+    int32_t count = IntSize(shelf->items);
     for (int32_t i = 0; i < count; i++) {
         Item* item = shelf->items[i];
         if (item != nullptr) {
@@ -5409,7 +5409,7 @@ void CHlDriver::SendHatCredentials(const std::string& login, const std::string& 
 
     pkt->id = HAT_CREDENTIALS;
 
-    pkt->player_id = static_cast<int32_t>(login.size());
+    pkt->player_id = IntSize(login);
     pkt->token_id = 0;
     pkt->color = flags;
     pkt->flags = 7;
@@ -5443,7 +5443,7 @@ void CHlDriver::SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reacti
     PacketData* pkt = &PacketData::Inst;
     pkt->to_player_id = 0;
     pkt->Inst.id = HAT_CONNECT_SERVER;
-    pkt->count = static_cast<int32_t>(name.size()) + 16 + static_cast<int32_t>(srv.size());
+    pkt->count = IntSize(name) + 16 + IntSize(srv);
     memcpy(pkt->data, &key, 8);
     pkt->data[8] = body;
     pkt->data[9] = reaction;
@@ -5452,9 +5452,9 @@ void CHlDriver::SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reacti
     pkt->data[12] = sphere;
     pkt->data[13] = type_face;
     pkt->data[14] = color;
-    pkt->data[15] = static_cast<int32_t>(name.size());
-    memcpy(pkt->data + 16, name.c_str(), static_cast<int32_t>(name.size()));
-    memcpy(pkt->data + 16 + static_cast<int32_t>(name.size()), srv.c_str(), static_cast<int32_t>(srv.size()));
+    pkt->data[15] = IntSize(name);
+    memcpy(pkt->data + 16, name.c_str(), IntSize(name));
+    memcpy(pkt->data + 16 + IntSize(name), srv.c_str(), IntSize(srv));
     QueuePacketSend(pkt);
 }
 

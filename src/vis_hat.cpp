@@ -561,17 +561,17 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             list->vis_start_index = 0;
             list->SetSelectedIndex(0);
         } else {
-            for (int32_t i = 0; i < static_cast<int32_t>(g_WwwServerList.size()); i++) {
+            for (int32_t i = 0; i < IntSize(g_WwwServerList); i++) {
                 list->AddItem(g_WwwServerList[i].c_str());
             }
-            if (static_cast<int32_t>(g_WwwServerList.size()) <= sel_index) {
-                sel_index = static_cast<int32_t>(g_WwwServerList.size()) - 1;
+            if (IntSize(g_WwwServerList) <= sel_index) {
+                sel_index = IntSize(g_WwwServerList) - 1;
             }
 #ifdef A2CLIENT
             if (!g_WwwServerList.empty() && sel_index < 0) {
                 sel_index = 0;
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
-                for (int32_t i = 0; i < static_cast<int32_t>(list->entries.size()); i++) {
+                for (int32_t i = 0; i < IntSize(list->entries); i++) {
                     if (list->IsItemEnabled(i) != 0) {
                         sel_index = i;
                         break;
@@ -580,8 +580,8 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #endif
             }
 #endif
-            if (static_cast<int32_t>(g_WwwServerList.size()) <= vis_start) {
-                vis_start = static_cast<int32_t>(g_WwwServerList.size()) - 1;
+            if (IntSize(g_WwwServerList) <= vis_start) {
+                vis_start = IntSize(g_WwwServerList) - 1;
             }
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
             if (vis_start < 0) {
@@ -600,7 +600,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
             VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(list->scrollbox_id);
             if (scrollbar != nullptr) {
-                scrollbar->SetPos(list->GetSelectedIndex(), static_cast<int32_t>(list->entries.size()));
+                scrollbar->SetPos(list->GetSelectedIndex(), IntSize(list->entries));
             }
 #endif
         }
@@ -750,8 +750,8 @@ CVisualObject* HatPlayerListWindow::CreateContent(const void* payload, const REC
     HatPlayerScoreList* list = new HatPlayerScoreList(2, list_r, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 0x29b, nullptr);
     list->ReadData(&payload);
     list->SetSelectedIndex(g_hat_selected_index);
-    list->scores.resize(static_cast<int32_t>(wnd->vis_map_context->hat_score_list.size()));
-    for (int32_t i = 0; i < static_cast<int32_t>(list->scores.size()); i++) {
+    list->scores.resize(IntSize(wnd->vis_map_context->hat_score_list));
+    for (int32_t i = 0; i < IntSize(list->scores); i++) {
         list->scores[i] = wnd->vis_map_context->hat_score_list[i];
     }
     this->AddChild(list);
@@ -1079,11 +1079,11 @@ void VisHatSession::Draw() {
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.deathmatch == 3) {
         std::string st = mwnd->vis_map_context->my_main_unit->name;
-        for (int i = 0; i < static_cast<int32_t>(mwnd->vis_map_context->hat_name_list.size()); i++) {
+        for (int i = 0; i < IntSize(mwnd->vis_map_context->hat_name_list); i++) {
             if (st == mwnd->vis_map_context->hat_name_list[i]) {
                 scores.push_back(mwnd->vis_map_context->hat_score_list[i]);
                 colors.push_back(mwnd->vis_map_context->my_main_unit->color);
-                st = StrFormat("%d/%d %s", i + 1, static_cast<int32_t>(mwnd->vis_map_context->hat_name_list.size()), mwnd->vis_map_context->my_main_unit->name);
+                st = StrFormat("%d/%d %s", i + 1, IntSize(mwnd->vis_map_context->hat_name_list), mwnd->vis_map_context->my_main_unit->name);
                 names.push_back(st);
                 num = 1;
                 break;
@@ -1092,13 +1092,13 @@ void VisHatSession::Draw() {
     }
     else {
         for (int i = 0; i < 16; i++) {
-            if (mwnd->vis_map_context->hat_cursor_slots[i] != 0xf0000003 && i + 16 < static_cast<int32_t>(mwnd->vis_map_context->map_players.size())) {
+            if (mwnd->vis_map_context->hat_cursor_slots[i] != 0xf0000003 && i + 16 < IntSize(mwnd->vis_map_context->map_players)) {
                 MapPlayerData* pl = mwnd->vis_map_context->map_players[i + 16];
                 if (pl) {
                     num++;
 
                     int j = 0;
-                    while (j < static_cast<int32_t>(scores.size()) && mwnd->vis_map_context->hat_cursor_slots[i] < scores[j])
+                    while (j < IntSize(scores) && mwnd->vis_map_context->hat_cursor_slots[i] < scores[j])
                         j++;
 
                     VecInsertAt(scores, j, mwnd->vis_map_context->hat_cursor_slots[i]);

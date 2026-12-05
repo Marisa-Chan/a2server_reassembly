@@ -157,7 +157,7 @@ public:
 
     int32_t ComputeVolumeFade(int32_t volume, uint32_t tm); // 45a8cc (client: 45e4fc)
 
-    int32_t GetPlaylistSize() const { return static_cast<int32_t>(this->playlist.size()); } // 451890 (client: 452d80)
+    int32_t GetPlaylistSize() const { return IntSize(this->playlist); } // 451890 (client: 452d80)
     std::string& GetPlaylistEntry(int32_t idx) { return this->playlist[idx]; } // 451870 (client: 452d60)
     std::vector<std::string>& GetPlaylist() { return this->playlist; } // 4517f0 (client: 452d20)
 

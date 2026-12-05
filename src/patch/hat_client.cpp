@@ -364,7 +364,7 @@ void BuildAuthorizationPacket(PacketJoin* pkt, const std::string& login, const s
     pkt->id = HAT_AUTH;
     pkt->to_player_id = 0;
 
-    uint32_t packed_meta = (static_cast<uint32_t>(static_cast<int32_t>(login.size())) & 0xFFFFu)
+    uint32_t packed_meta = (static_cast<uint32_t>(IntSize(login)) & 0xFFFFu)
                          | ((flags & 0xFFu) << 16)
                          | (PROTO_VER << 24);
     *reinterpret_cast<uint32_t*>(raw + 0x4A) = packed_meta;
@@ -2350,7 +2350,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             std::lock_guard<std::mutex> lock(g_updater_mutex);
             g_updater_progress = UpdaterProgress();
             g_updater_progress.last_ticks = GetTickCount();
-            g_updater_progress.ftotal = static_cast<int32_t>(files_to_download.size());
+            g_updater_progress.ftotal = IntSize(files_to_download);
             g_updater_progress.fnow = 0;
             g_updater_progress.dltotal = batch_bytes > 0.0
                 ? batch_bytes
@@ -2820,7 +2820,7 @@ bool RunAutoUpdater(MainWindow* wnd) {
             g_font1->DrawTextWithShadow(wd / 2, y, header_str, CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 0);
             y += 16;
 
-            int32_t total_old = static_cast<int32_t>(completed_snapshot.size());
+            int32_t total_old = IntSize(completed_snapshot);
             int32_t first_old = total_old - (lines - 2);
             for (int32_t i = first_old; i < total_old; i++) {
                 if (i < 0) {

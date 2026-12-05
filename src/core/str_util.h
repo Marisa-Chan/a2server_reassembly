@@ -10,6 +10,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "core/int_size.h"
+
 namespace detail {
 
 inline const char* FormatArg(const std::string& s) {

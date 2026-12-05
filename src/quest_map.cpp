@@ -179,12 +179,12 @@ Quest* QuestMap::CreateQuest(int quest_kind) {
 
 // 55f441 (client: 53865b)
 int32_t QuestMap::PickRandomOtherInn(int32_t building_id_) {
-    if (static_cast<int32_t>(this->glues_map.size()) < 2) {
+    if (IntSize(this->glues_map) < 2) {
         return 0;
     }
 
     do {
-        int32_t skip = Random0N(static_cast<int32_t>(this->glues_map.size()) - 1);
+        int32_t skip = Random0N(IntSize(this->glues_map) - 1);
         auto it = this->glues_map.begin();
         for (int32_t i = 0; i < skip; ++i) {
             ++it;

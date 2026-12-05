@@ -109,7 +109,7 @@ void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
     }
 
     LockBackSurface();
-    for (int i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+    for (int i = 0; i < IntSize(*arr); i++) {
         if ((*arr)[i].Draw() == 0) {
             VecRemoveAt(*arr, i);
             i--;
@@ -120,7 +120,7 @@ void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
 
 // 45de65 (client: 461a85)
 void __cdecl TakeDamage::UpdateDamages(std::vector<TakeDamage>* arr) {
-    for (int i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+    for (int i = 0; i < IntSize(*arr); i++) {
         (*arr)[i].Update();
     }
 }
@@ -129,7 +129,7 @@ void __cdecl TakeDamage::UpdateDamages(std::vector<TakeDamage>* arr) {
 // Retail bug fix: drop every label that references a unit which is about to
 // be deleted, so Draw() cannot dereference a freed CUnit*.
 void __cdecl TakeDamage::RemoveDamagesFor(std::vector<TakeDamage>* arr, CUnit* ct) {
-    for (int i = static_cast<int32_t>(arr->size()) - 1; i >= 0; i--) {
+    for (int i = IntSize(*arr) - 1; i >= 0; i--) {
         if ((*arr)[i].cunit == ct) {
             VecRemoveAt(*arr, i);
         }

@@ -35,7 +35,7 @@ UnitList::~UnitList() = default;
 void UnitList::Serialize(BinaryArchive& ar) {
     //558ef8 - both binaries write the count as a raw 4-byte int (not WriteCount)
     if (ar.IsStoring()) {
-        uint32_t count = static_cast<int32_t>(this->unit_list.size());
+        uint32_t count = IntSize(this->unit_list);
         ar << count;
 
         auto pos = this->unit_list.begin();
@@ -143,7 +143,7 @@ void UnitList::ProcessTick() {
         if (unit->exec_state == Unit::EXEC_DEAD) {
             // Capture group quest ID before removal
             int32_t group_id = 0;
-            if (unit->group != NULL && static_cast<int32_t>(unit->group->unit_list.size()) == 1 && (unit->group->has_quest_intercept != 0 || unit->group->has_quest_kill != 0)) {
+            if (unit->group != NULL && IntSize(unit->group->unit_list) == 1 && (unit->group->has_quest_intercept != 0 || unit->group->has_quest_kill != 0)) {
                 group_id = unit->group->group_id;
             }
 

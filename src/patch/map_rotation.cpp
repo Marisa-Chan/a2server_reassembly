@@ -64,7 +64,7 @@ void MapRotation()
 {
     int map_index = static_cast<int>(g_ServerConfig.current_map_index);
 
-    Log() << "Rolling maps, new index: " << map_index << " out of " << static_cast<int32_t>(g_ServerConfig.map_durations.size());
+    Log() << "Rolling maps, new index: " << map_index << " out of " << IntSize(g_ServerConfig.map_durations);
 
     server_state.map_index = map_index;
     server_state.Save();

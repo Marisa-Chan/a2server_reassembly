@@ -692,21 +692,21 @@ int32_t Effect::ParseUsage(std::string* str, int32_t* out_value) {
     }
     int32_t pos = StrFind(*str, "charges");
     if (pos != -1) {
-        *str = StrRight(*str, static_cast<int32_t>(str->size()) - pos - 8);
+        *str = StrRight(*str, IntSize(*str) - pos - 8);
         StrTrimLeft(*str);
         *out_value = Effect::AtoI(str);
         return USAGE_CHARGES;
     }
     pos = StrFind(*str, "duration");
     if (pos != -1) {
-        *str = StrRight(*str, static_cast<int32_t>(str->size()) - pos - 9);
+        *str = StrRight(*str, IntSize(*str) - pos - 9);
         StrTrimLeft(*str);
         *out_value = Effect::AtoI(str);
         return USAGE_DURATION;
     }
     pos = StrFind(*str, "continuous");
     if (pos != -1) {
-        *str = StrRight(*str, static_cast<int32_t>(str->size()) - pos - 11);
+        *str = StrRight(*str, IntSize(*str) - pos - 11);
         StrTrimLeft(*str);
         *out_value = Effect::AtoI(str);
         return USAGE_CONTINUOUS;
@@ -749,7 +749,7 @@ Effect* Effect::CreateFromString(const std::string& effect_str) {
     name = StrLeft(str, eq_pos);
     StrTrimLeft(name);
     StrTrimRight(name);
-    str = StrRight(str, static_cast<int32_t>(str.size()) - eq_pos - 1);
+    str = StrRight(str, IntSize(str) - eq_pos - 1);
     StrTrimLeft(str);
     StrTrimLeft(str);
 
@@ -771,14 +771,14 @@ Effect* Effect::CreateFromString(const std::string& effect_str) {
     value = StrLeft(str, comma_pos);
     StrTrimLeft(value);
     StrTrimRight(value);
-    str = StrRight(str, static_cast<int32_t>(str.size()) - comma_pos - 1);
+    str = StrRight(str, IntSize(str) - comma_pos - 1);
 
     int32_t usage_flags;
     if (colon_pos < comma_pos && colon_pos != -1) {
         subpart = StrLeft(value, colon_pos);
         StrTrimLeft(subpart);
         StrTrimRight(subpart);
-        value = StrRight(value, static_cast<int32_t>(value.size()) - colon_pos - 1);
+        value = StrRight(value, IntSize(value) - colon_pos - 1);
         StrTrimLeft(value);
 
         int32_t parsed_value = 0;
@@ -834,7 +834,7 @@ void Effect::ParseDmg(std::string* str, uint8_t* dmg_min, uint8_t* dmg_spread) {
         return;
     }
     std::string left = StrLeft(*str, dash_pos);
-    std::string right = StrRight(*str, static_cast<int32_t>(str->size()) - dash_pos - 1);
+    std::string right = StrRight(*str, IntSize(*str) - dash_pos - 1);
     StrTrimLeft(left);
     StrTrimRight(left);
     StrTrimLeft(right);

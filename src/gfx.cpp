@@ -3484,7 +3484,7 @@ std::vector<std::string>& CGameFont::StrToArray(const char* str) {
             StrTrimLeft(tmp);
             out.push_back( tmp );
 
-            s = StrRight(s, static_cast<int32_t>(s.size()) - (pos + 2));
+            s = StrRight(s, IntSize(s) - (pos + 2));
             StrTrimLeft(s);
         }
     }
@@ -3521,14 +3521,14 @@ std::vector<std::string>& CGameFont::StrSplitToFitWidth(const Rect& r, const cha
 
                 int32_t pos = StrFind(tmp2, ' ');
                 if (pos == -1) {
-                    x = static_cast<int32_t>(s.size());
+                    x = IntSize(s);
                 } else {
                     x += pos + 1;
                 }
 
                 tmp1 = StrLeft(s, x);
 
-                tmp2 = StrRight(s, static_cast<int32_t>(s.size()) - x);
+                tmp2 = StrRight(s, IntSize(s) - x);
 
                 if (tmp2.empty()) {
                     if (this->GetStrWidth(tmp1.c_str()) < w) {
@@ -3543,7 +3543,7 @@ std::vector<std::string>& CGameFont::StrSplitToFitWidth(const Rect& r, const cha
             }
         } else {
             s += '\r';
-            split_pos = static_cast<int32_t>(s.size());
+            split_pos = IntSize(s);
         }
 
         if (w <= this->GetStrWidth(tmp1.c_str()) && split_pos == 0) {
@@ -3555,7 +3555,7 @@ std::vector<std::string>& CGameFont::StrSplitToFitWidth(const Rect& r, const cha
 
         out.push_back(tmp1);
 
-        s = StrRight(s, static_cast<int32_t>(s.size()) - split_pos);
+        s = StrRight(s, IntSize(s) - split_pos);
         StrTrimLeft(s);
     } while (!s.empty());
 
@@ -3571,7 +3571,7 @@ std::vector<std::string>& CGameFont::StringArrayForRect(const Rect& r, const cha
 
     std::vector<std::string>& lines = this->StrToArray(str);
     
-    for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
+    for (int i = 0; i < IntSize(lines); i++) {
         std::vector<std::string>& spl = this->StrSplitToFitWidth(r, lines[i].c_str());
         VecAppend(out, spl);
     }
@@ -3580,8 +3580,8 @@ std::vector<std::string>& CGameFont::StringArrayForRect(const Rect& r, const cha
 
 // 45f6c2 (client: 4632dd)
 void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy) {
-    if (last > static_cast<int32_t>(lines.size())) {
-        last = static_cast<int32_t>(lines.size());
+    if (last > IntSize(lines)) {
+        last = IntSize(lines);
     }
     if (dy == 0) {
         dy = this->GetHeight();
@@ -3590,7 +3590,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
     for (int32_t i = first; i < last; i++) {
         uint8_t flags = 0;
         std::string line = lines[i];
-        if (i != static_cast<int32_t>(lines.size()) - 1) {
+        if (i != IntSize(lines) - 1) {
             if (line.back() != '\r') {
                 flags |= 2;
             }
@@ -3612,7 +3612,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
             }
         }
 
-        if (i == static_cast<int32_t>(lines.size()) - 1) {
+        if (i == IntSize(lines) - 1) {
             flags |= 4;
         } else {
             if (line.back() != '\r') {
@@ -3640,8 +3640,8 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
 
 // 45f33e (client: 462f5a)
 void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy) {
-    if (last > static_cast<int32_t>(lines.size())) {
-        last = static_cast<int32_t>(lines.size());
+    if (last > IntSize(lines)) {
+        last = IntSize(lines);
     }
     if (dy == 0) {
         dy = this->GetHeight();
@@ -3650,7 +3650,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
     for (int32_t i = first; i < last; i++) {
         uint8_t flags = 0;
         std::string line = lines[i];
-        if (i != static_cast<int32_t>(lines.size()) - 1) {
+        if (i != IntSize(lines) - 1) {
             if (line.back() != '\r') {
                 flags |= 2;
             }
@@ -3672,7 +3672,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
             }
         }
 
-        if (i == static_cast<int32_t>(lines.size()) - 1) {
+        if (i == IntSize(lines) - 1) {
             flags |= 4;
         } else {
             if (line.back() != '\r') {
@@ -3712,7 +3712,7 @@ void CGameFont::DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, std::stri
 
         int32_t word_end = StrFind(txt, ' ');
         if (word_end == -1) {
-            word_end = static_cast<int32_t>(txt.size());
+            word_end = IntSize(txt);
         }
 
         std::string wrd = StrLeft(txt, word_end);
@@ -3722,16 +3722,16 @@ void CGameFont::DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, std::stri
 
         words_width += this->GetStrWidth(wrd.c_str());
 
-        txt = StrRight(txt, static_cast<int32_t>(txt.size()) - word_end);
+        txt = StrRight(txt, IntSize(txt) - word_end);
     }
 
     double word_space = (w - words_width);
-    if (static_cast<int32_t>(words.size()) > 1) {
-        word_space /= (double)(static_cast<int32_t>(words.size()) - 1);
+    if (IntSize(words) > 1) {
+        word_space /= (double)(IntSize(words) - 1);
     }
 
     double xx = (double)x;
-    for (int i = 0; i < static_cast<int32_t>(words.size()); i++) {
+    for (int i = 0; i < IntSize(words); i++) {
         this->DrawTextWithShadow((int32_t)xx, y, words[i].c_str(), ALIGN_LEFT_TOP, clr, 1);
         xx += word_space + this->GetStrWidth(words[i].c_str());
     }
@@ -3750,7 +3750,7 @@ void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, std::string txt
 
         int32_t word_end = StrFind(txt, ' ');
         if (word_end == -1) {
-            word_end = static_cast<int32_t>(txt.size());
+            word_end = IntSize(txt);
         }
 
         std::string wrd = StrLeft(txt, word_end);
@@ -3760,16 +3760,16 @@ void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, std::string txt
 
         words_width += this->GetStrWidth(wrd.c_str());
 
-        txt = StrRight(txt, static_cast<int32_t>(txt.size()) - word_end);
+        txt = StrRight(txt, IntSize(txt) - word_end);
     }
 
     double word_space = (w - words_width);
-    if (static_cast<int32_t>(words.size()) > 1) {
-        word_space /= (double)(static_cast<int32_t>(words.size()) - 1);
+    if (IntSize(words) > 1) {
+        word_space /= (double)(IntSize(words) - 1);
     }
 
     double xx = (double)x;
-    for (int i = 0; i < static_cast<int32_t>(words.size()); i++) {
+    for (int i = 0; i < IntSize(words); i++) {
         this->DrawTxt((int32_t)xx, y, words[i].c_str(), ALIGN_LEFT_TOP, clr);
         xx += word_space + this->GetStrWidth(words[i].c_str());
     }
@@ -3784,7 +3784,7 @@ void CGameFont::DrawTextJustifyInRectShadow(const Rect& r, const char* str, uint
         dy = this->GetHeight();
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(array.size()); i++) {
+    for (int32_t i = 0; i < IntSize(array); i++) {
         if (i * dy + this->GetHeight() > r.Height()) {
             break;
         }

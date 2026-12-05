@@ -64,12 +64,12 @@ public:
 public:
     template <typename T>
     TableValuesView<T> ValuesAs() {
-        return TableValuesView<T>(this->values.empty() ? nullptr : this->values.data(), static_cast<int32_t>(this->values.size()));
+        return TableValuesView<T>(this->values.empty() ? nullptr : this->values.data(), IntSize(this->values));
     }
 
     template <typename T>
     TableValuesView<const T> ValuesAs() const {
-        return TableValuesView<const T>(this->values.empty() ? nullptr : this->values.data(), static_cast<int32_t>(this->values.size()));
+        return TableValuesView<const T>(this->values.empty() ? nullptr : this->values.data(), IntSize(this->values));
     }
 };
 

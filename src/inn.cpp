@@ -271,7 +271,7 @@ void Inn::InnCreateQuests(Player* player) {
 #endif
 
             int reward = 0;
-            if (type_id >= 0 && type_id < static_cast<int32_t>(g_GameDataRes.monsters.size())) {
+            if (type_id >= 0 && type_id < IntSize(g_GameDataRes.monsters)) {
                 reward = g_GameDataRes.monsters[type_id].Values()[0].experience * amount;
             }
 
@@ -590,7 +590,7 @@ void Inn::InnCreateQuests(Player* player) {
         };
         std::vector<EscortCandidate> candidates;
 
-        if (static_cast<int32_t>(g_QuestMap.glues_map.size()) >= 2 && this->pOwner != nullptr) {
+        if (IntSize(g_QuestMap.glues_map) >= 2 && this->pOwner != nullptr) {
             auto& owner_units = this->pOwner->unit_list->unit_list;
             for (auto upos = owner_units.begin(); upos != owner_units.end();) {
                 Unit* u = *upos++;
@@ -904,8 +904,8 @@ static bool PickOneRandom(std::vector<Item*>& candidates, std::vector<Item*>& re
     if (candidates.empty()) {
         return false;
     }
-    int pick = Random0N(static_cast<int32_t>(candidates.size()) - 1);
-    for (int i = 0; i < static_cast<int32_t>(candidates.size()); i++) {
+    int pick = Random0N(IntSize(candidates) - 1);
+    for (int i = 0; i < IntSize(candidates); i++) {
         if (i == pick) {
             results.push_back(candidates[i]);
         } else {
@@ -1359,7 +1359,7 @@ void Inn::InnReward(Player* player) {
 
     // --- Phase 12: Create inventory and store reward ---
     Inventory* inv = new Inventory();
-    for (int i = 0; i < static_cast<int32_t>(result_items.size()); i++) {
+    for (int i = 0; i < IntSize(result_items); i++) {
         inv->PutItemIntoBagAtDefault(result_items[i]);
     }
     this->rewards_per_player[player->player_id] = inv;
@@ -1543,7 +1543,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
         // Look up Inventory from rewards_per_player
         Inventory* item_list = nullptr;
         if (MapLookup(this->rewards_per_player, player_id, item_list)) {
-            int32_t inv_count = static_cast<int32_t>(item_list->items.size());
+            int32_t inv_count = IntSize(item_list->items);
             Item* item = item_list->TakeItemAt(id, 0xFFFF);
             if (item != nullptr) {
                 uint16_t item_hash = item->item_id;

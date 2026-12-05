@@ -210,7 +210,7 @@ void VisNetMapSelection::AddNetMapInfo(NetMapInfo* info) {
         prev_sel = prev_sel + 1;
         map_list->SetSelectedIndex(prev_sel);
     }
-    scrollbar->SetPos(prev_sel, static_cast<int32_t>(this->avail_maps.size()));
+    scrollbar->SetPos(prev_sel, IntSize(this->avail_maps));
     map_list->Redraw();
     if (prev_sel == 0) {
         PostMessageA(g_MainWndHWND, 0x46E, 1, 0);
@@ -342,7 +342,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         int32_t sel = chat_list->GetSelectedIndex();
         VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(0xB);
         scrollbar->SetPos(sel, count);
-        int32_t size = static_cast<int32_t>(this->chat_log->text.size());
+        int32_t size = IntSize(this->chat_log->text);
         chat_list->AddItem(this->chat_log->text[size - 1].c_str());
         chat_list->colors.push_back(this->chat_log->color[size - 1]);
         if (chat_list->GetItemCount() - 2 == chat_list->selected_index) {
@@ -357,7 +357,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         player_list->entries.clear();
         player_list->selected_index = -1;
         player_list->colors.clear();
-        for (int32_t i = 0x10; i < static_cast<int32_t>(map_context->map_players.size()); i++) {
+        for (int32_t i = 0x10; i < IntSize(map_context->map_players); i++) {
             MapPlayerData* pd = map_context->map_players[i];
             if (pd != nullptr) {
                 player_list->AddItem(pd->name);
@@ -397,8 +397,8 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         return 0;
     case VIS_MSG_NETMAP_FIND_MAP:
         if (this->mode == 0) {
-            if ((int32_t)lparam >= 0 && (int32_t)lparam < static_cast<int32_t>(this->avail_maps.size())) {
-                for (int32_t i = 0; i < static_cast<int32_t>(this->avail_maps.size()); i++) {
+            if ((int32_t)lparam >= 0 && (int32_t)lparam < IntSize(this->avail_maps)) {
+                for (int32_t i = 0; i < IntSize(this->avail_maps); i++) {
                     if (_strcmpi((const char*)wparam, this->avail_maps[i]->name.c_str()) == 0) {
                         this->selected_map_index = i;
                         break;
@@ -567,7 +567,7 @@ void VisServerScreenRadio::Draw() {
     r.bottom -= 4;
     r.right -= 4;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->entries.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->entries); i++) {
         int32_t flag = 1 << i;
         if (this->selection & flag) {
             gfx_radiob->DrawBrightened(r.left + 5, y + 4, 5, 4, 0);
@@ -773,7 +773,7 @@ void VisNetDlg::UpdatePlayerList() {
 
     if (!this->cached_player_rows.empty()) {
         std::vector<std::string>* row = this->cached_player_rows[this->selected];
-        int32_t size = static_cast<int32_t>(row->size());
+        int32_t size = IntSize(*row);
         int32_t i;
         for (i = 0; i < size; i++) {
             player_list->AddItem((*row)[i].c_str());
@@ -1090,10 +1090,10 @@ void VisServerScreen::Draw() {
     if (g_Server->object_lists->sack_list != nullptr) {
         str = StrFormat(txt_patch.GetLine(0x42),
                    g_PlayersList->CountHumanPlayers(),
-                   static_cast<int32_t>(g_ServerUnits->unit_list.size()),
-                   static_cast<int32_t>(g_Server->object_lists->building_list->size()),
-                   static_cast<int32_t>(g_Server->object_lists->units_list->unit_list.size()),
-                   static_cast<int32_t>(g_Server->object_lists->sack_list->list.size()),
+                   IntSize(g_ServerUnits->unit_list),
+                   IntSize(*g_Server->object_lists->building_list),
+                   IntSize(g_Server->object_lists->units_list->unit_list),
+                   IntSize(g_Server->object_lists->sack_list->list),
                    g_Server->last_window_ms / 10,
                    avg_units_per_10_ticks,
                    main_wnd->current_map_name.c_str());
@@ -1296,7 +1296,7 @@ void VisNetPhoneBook::OnCreate() {
         p_clrsh_ShockingBlack, 2, txt_dialogs.GetLine(0x5a), &this->phones->phones);
     this->AddChild(phone_list);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->phones->phones.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->phones->phones); i++) {
         phone_list->AddItem(this->phones->phones[i].c_str());
     }
 
@@ -1383,12 +1383,12 @@ int32_t VisListBoxPhoneBook::OnKeyDown(uint32_t wparam) {
         if (this->selected_index >= 0) {
             this->RemoveItem(this->selected_index);
             VecRemoveAt(*this->bound_entries, this->selected_index);
-            if (this->selected_index == static_cast<int32_t>(this->entries.size())) {
+            if (this->selected_index == IntSize(this->entries)) {
                 this->selected_index--;
             }
             VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
             if (scrollbar != nullptr && this->selected_index != 0) {
-                scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->entries.size()));
+                scrollbar->SetPos(this->selected_index, IntSize(this->entries));
             }
             this->Redraw();
         }

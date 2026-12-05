@@ -50,7 +50,7 @@ public:
 
     Quest* CreateQuest(int quest_kind); // 55ee42 (client: 538128)
 
-    int32_t GetQuestCount() { return static_cast<int32_t>(this->quests_map.size()); }; // 41ec00 (client: 4206e0)
+    int32_t GetQuestCount() { return IntSize(this->quests_map); }; // 41ec00 (client: 4206e0)
 
 public:
     std::unordered_map<uint32_t, Quest*> quests_map;

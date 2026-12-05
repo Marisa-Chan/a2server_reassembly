@@ -81,7 +81,7 @@ void VisGlobalMap::Draw() {
     }
 
     if (this->travelProgress == 0) {
-        for (int32_t i = 0; i < static_cast<int32_t>(this->travelRoutePoints.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->travelRoutePoints); i++) {
             if (i % 8 == 0) {
                 Point& pt = this->travelRoutePoints[i];
                 int32_t w = this->ballmap->GetWidth(0);
@@ -108,8 +108,8 @@ void VisGlobalMap::Draw() {
         }
     } else {
         int32_t dot_count = this->travelProgress;
-        if (dot_count >= (static_cast<int32_t>(this->travelRoutePoints.size()) - 1)) {
-            dot_count = (static_cast<int32_t>(this->travelRoutePoints.size()) - 1);
+        if (dot_count >= (IntSize(this->travelRoutePoints) - 1)) {
+            dot_count = (IntSize(this->travelRoutePoints) - 1);
         }
         for (int32_t i = 0; i < dot_count; i++) {
             if (i % 8 == 0) {
@@ -129,7 +129,7 @@ void VisGlobalMap::Draw() {
         }
         this->targetCrossAnimationFrame++;
         this->travelProgress += 8;
-        if (this->travelProgress < (static_cast<int32_t>(this->travelRoutePoints.size()) - 1)) {
+        if (this->travelProgress < (IntSize(this->travelRoutePoints) - 1)) {
             CSound& cur_snd = (this->routePointSoundIndex == 0) ? this->snd_point1 : this->snd_point2;
             if (!IsSfxPlaying(&cur_snd)) {
                 this->routePointSoundIndex = (this->routePointSoundIndex + 1) & 1;
@@ -137,13 +137,13 @@ void VisGlobalMap::Draw() {
                 CSound::Play(new_snd);
             }
         }
-        if (this->travelProgress > static_cast<int32_t>(this->travelRoutePoints.size())
+        if (this->travelProgress > IntSize(this->travelRoutePoints)
             && this->targetCrossAnimationFrame > this->cross_spr->GetFrameCount() + 1) {
             this->currentLocationPoint = this->targetLocationPoint;
             this->travelProgress = 0;
             this->travelRoutePoints.clear();
             int32_t i;
-            for (i = 0; i < static_cast<int32_t>(this->locationPoints.size()); i++) {
+            for (i = 0; i < IntSize(this->locationPoints); i++) {
                 Point& pt = this->locationPoints[i];
                 if (pt == this->targetLocationPoint) {
                     break;
@@ -167,13 +167,13 @@ void VisGlobalMap::Draw() {
     if (this->umoirMapMode == 0 && !this->hoveredLocationTitle.empty()) {
         g_font4->DrawTxt(screen_x + 0xE6, screen_y + 0x1B, this->hoveredLocationTitle.c_str(), CGameFont::ALIGN_HCENTER,
             palette_brown_derby->GetPalette(0));
-        int32_t upper = (static_cast<int32_t>(this->hoveredLocationLines.size()) - 1);
+        int32_t upper = (IntSize(this->hoveredLocationLines) - 1);
         for (int32_t i = 0; i < upper; i++) {
             g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + i * 10,
                 this->hoveredLocationLines[i].c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
         }
         const std::string& last_line = this->hoveredLocationLines[upper];
-        std::string trimmed = StrLeft(last_line, static_cast<int32_t>(last_line.size()) - 2);
+        std::string trimmed = StrLeft(last_line, IntSize(last_line) - 2);
         g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + upper * 10, trimmed.c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
     }
 
@@ -207,15 +207,15 @@ void VisGlobalMap::DoClose(uint32_t code) {
     this->FreeSamples();
     if (this->routeAdjacencyMatrix != nullptr) {
         void** rows = static_cast<void**>(this->routeAdjacencyMatrix);
-        for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->graphNodePoints); i++) {
             std::vector<Point>** row = static_cast<std::vector<Point>**>(rows[i]);
-            for (int32_t j = 0; j < static_cast<int32_t>(this->graphNodePoints.size()); j++) {
+            for (int32_t j = 0; j < IntSize(this->graphNodePoints); j++) {
                 if (row[j] != nullptr) {
                     delete row[j];
                 }
             }
         }
-        for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->graphNodePoints); i++) {
             operator delete(rows[i]);
         }
         operator delete(rows);
@@ -273,7 +273,7 @@ void GlobalMapGraph::BuildAdjacency() {
         int32_t size;
         do {
             this->FloodFill(this->floodPos.x, this->floodPos.y, 2, &foundPoints);
-            size = static_cast<int32_t>(foundPoints.size());
+            size = IntSize(foundPoints);
             if (size != 1) {
                 Point last = foundPoints.back();
                 for (int32_t j = 0; j < this->nodeCount; j++) {
@@ -457,7 +457,7 @@ const char* VisGlobalMap::GetHint() {
         return nullptr;
     }
     Point pt(g_mousept.GetX() - this->rect.left, g_mousept.GetY() - this->rect.top);
-    for (int32_t i = 0; i < static_cast<int32_t>(this->locationHitRects.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->locationHitRects); i++) {
         if (this->locationHitRects[i].PtInRect(pt)) {
             if (this->locationAvailabilityFlags[i] == 0) {
                 return nullptr;
@@ -477,7 +477,7 @@ int32_t VisGlobalMap::OnRButtonDown(uint32_t wparam, Point pos) {
     Point screen_pt = this->rect.TopLeft();
     pos -= Size(screen_pt.x, screen_pt.y);
     if (popup_rect.PtInRect(pos)) {
-        int32_t count = static_cast<int32_t>(g_StructEnter.structure_list.size());
+        int32_t count = IntSize(g_StructEnter.structure_list);
         if (count < 2) {
             count = 2;
         }
@@ -562,15 +562,15 @@ VisGlobalMap::~VisGlobalMap() {
     this->locationPoints.clear();
     if (this->routeAdjacencyMatrix != nullptr) {
         void** rows = static_cast<void**>(this->routeAdjacencyMatrix);
-        for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->graphNodePoints); i++) {
             std::vector<Point>** row = static_cast<std::vector<Point>**>(rows[i]);
-            for (int32_t j = 0; j < static_cast<int32_t>(this->graphNodePoints.size()); j++) {
+            for (int32_t j = 0; j < IntSize(this->graphNodePoints); j++) {
                 if (row[j] != nullptr) {
                     delete row[j];
                 }
             }
         }
-        for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->graphNodePoints); i++) {
             operator delete(rows[i]);
         }
         operator delete(rows);
@@ -712,7 +712,7 @@ void VisGlobalMap::ComputeTravelRoute(int32_t fromX, int32_t fromY, int32_t toX,
     if (Point(fromX, fromY) != Point(toX, toY)) {
         int32_t from_node = 0;
         int32_t to_node = 0;
-        for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->graphNodePoints); i++) {
             Point& node = this->graphNodePoints[i];
             if (Point(fromX, fromY) != Point(node.x, node.y)) {
                 if (Point(toX, toY) == Point(node.x, node.y)) {
@@ -729,7 +729,7 @@ void VisGlobalMap::ComputeTravelRoute(int32_t fromX, int32_t fromY, int32_t toX,
         route->push_back(static_cast<uint16_t>(from_node));
         this->SearchRoute(static_cast<uint16_t>(from_node), static_cast<uint16_t>(to_node), route);
         this->travelRoutePoints.clear();
-        for (int32_t i = 1; i < static_cast<int32_t>(this->routeNodeIndices.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->routeNodeIndices); i++) {
             uint16_t prev = this->routeNodeIndices[i - 1];
             uint16_t cur = this->routeNodeIndices[i];
             std::vector<Point>*** rows = static_cast<std::vector<Point>***>(this->routeAdjacencyMatrix);
@@ -768,7 +768,7 @@ void VisGlobalMap::OnMapClick() {
     }
     if (best_loc != nullptr) {
         MissionGetLocName(best_loc->GetKind(), best_loc->GetId(), &this->hoveredLocationTitle);
-        this->hoveredLocationTitle = StrLeft(this->hoveredLocationTitle, static_cast<int32_t>(this->hoveredLocationTitle.size()) - 2);
+        this->hoveredLocationTitle = StrLeft(this->hoveredLocationTitle, IntSize(this->hoveredLocationTitle) - 2);
         std::string desc;
         MissionGetDescription(best_loc->GetKind(), best_loc->GetId(), &desc);
         this->hoveredLocationLines = g_font2->StringArrayForRect(Rect(0x46, 0x30, 0x186, 0xC8), desc.c_str());
@@ -806,7 +806,7 @@ void VisGlobalMap::FreeSamples() {
 // 472684 (client: 4763e2)
 void VisGlobalMap::FinishTravel() {
     if (this->travelProgress != 0) {
-        this->travelProgress = static_cast<int32_t>(this->travelRoutePoints.size()) + 1;
+        this->travelProgress = IntSize(this->travelRoutePoints) + 1;
         this->targetCrossAnimationFrame = this->cross_spr->GetFrameCount() + 1;
     }
 }
@@ -821,12 +821,12 @@ void VisGlobalMap::SearchRoute(uint16_t from, uint16_t to, GlobalMapRouteArray* 
         }
         return;
     }
-    for (int32_t n = 0; n < static_cast<int32_t>(this->graphNodePoints.size()); n++) {
+    for (int32_t n = 0; n < IntSize(this->graphNodePoints); n++) {
         if (n == from) {
             continue;
         }
         bool contained = false;
-        for (int32_t k = 0; k < static_cast<int32_t>(route->size()); k++) {
+        for (int32_t k = 0; k < IntSize(*route); k++) {
             if ((*route)[k] == (uint16_t)n) {
                 contained = true;
                 break;
@@ -840,14 +840,14 @@ void VisGlobalMap::SearchRoute(uint16_t from, uint16_t to, GlobalMapRouteArray* 
         if (segment == nullptr) {
             continue;
         }
-        if (route->routeCost + static_cast<int32_t>(segment->size()) >= this->bestRouteCost) {
+        if (route->routeCost + IntSize(*segment) >= this->bestRouteCost) {
             continue;
         }
         GlobalMapRouteArray* new_route = new GlobalMapRouteArray();
         *new_route = *route;
         new_route->routeCost = route->routeCost;
         new_route->push_back(static_cast<uint16_t>(n));
-        new_route->routeCost += static_cast<int32_t>(segment->size());
+        new_route->routeCost += IntSize(*segment);
         this->SearchRoute(static_cast<uint16_t>(n), to, new_route);
         delete new_route;
     }

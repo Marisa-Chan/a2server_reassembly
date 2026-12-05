@@ -100,7 +100,7 @@ static int32_t __cdecl CompareShopTokenEntries(const void* a, const void* b) {
 
 // 4ba1cc (client: 4beb9c)
 void __cdecl SortTokenEntries(std::vector<TokenEntry*>* arr) {
-    qsort(arr->data(), static_cast<int32_t>(arr->size()), sizeof(TokenEntry*), CompareShopTokenEntries);
+    qsort(arr->data(), IntSize(*arr), sizeof(TokenEntry*), CompareShopTokenEntries);
 }
 
 // 4ba5a0 (client: 4bef70)
@@ -776,7 +776,7 @@ void VisShop::RecalcShopGold() {
 void VisShop::SelectNextPartyUnit() {
     this->gameplay->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
     this->select_index++;
-    if (this->select_index >= static_cast<int32_t>(this->selected_units.size())) {
+    if (this->select_index >= IntSize(this->selected_units)) {
         this->select_index = 0;
     }
     CUnit* unit = this->selected_units[this->select_index];
@@ -797,7 +797,7 @@ void VisShop::SelectPrevPartyUnit() {
     if (this->select_index != 0) {
         this->select_index--;
     } else {
-        this->select_index = (static_cast<int32_t>(this->selected_units.size()) - 1);
+        this->select_index = (IntSize(this->selected_units) - 1);
     }
     CUnit* unit = this->selected_units[this->select_index];
     unit->SetSelected(1);
@@ -853,19 +853,19 @@ void VisShop::CancelItemDrag() {
 // 4bbbd6 (client: 4c05a3)
 void VisShop::SetAssortmentCategory(int32_t category, std::vector<TokenEntry*>* arr) {
     GetMainWindow();
-    for (int32_t i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*arr); i++) {
         (*arr)[i]->slot_code = category + 5;
         (*arr)[i]->gap_0x14 = category;
     }
     std::vector<TokenEntry*>& cat_arr = this->assortiment->category_grids[category];
-    for (int32_t i = 0; i < static_cast<int32_t>(cat_arr.size()); i++) {
+    for (int32_t i = 0; i < IntSize(cat_arr); i++) {
         if (cat_arr[i] != nullptr) {
             delete cat_arr[i];
         }
         cat_arr[i] = nullptr;
     }
     cat_arr.clear();
-    for (int32_t i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*arr); i++) {
         (*arr)[i]->list_index = i;
     }
     SortTokenEntries(arr);
@@ -896,7 +896,7 @@ void VisShop::FreeShopGfx() {
         delete this->bmp_backinvs;
     }
     this->bmp_backinvs = nullptr;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_cost_small.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->bmp_cost_small); i++) {
         if (this->bmp_cost_small[i] != nullptr) {
             delete this->bmp_cost_small[i];
         }

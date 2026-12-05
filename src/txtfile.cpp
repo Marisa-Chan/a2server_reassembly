@@ -41,11 +41,11 @@ void TxtFile::Free() {
     
     if (this->buffer) {
         if (!g_AllLinesDestroyed) {
-            for (int32_t i = 0; i < static_cast<int32_t>(AllLines.size()); i++) {
+            for (int32_t i = 0; i < IntSize(AllLines); i++) {
                 if (AllLines[i] == this->buffer) {
                     int32_t count = this->line_count;
-                    if (i + count > static_cast<int32_t>(AllLines.size())) {
-                        count = static_cast<int32_t>(AllLines.size()) - i;
+                    if (i + count > IntSize(AllLines)) {
+                        count = IntSize(AllLines) - i;
                     }
                     if (count > 0) {
                         VecRemoveAt(AllLines, i, count);
@@ -73,7 +73,7 @@ void TxtFile::LoadChunkFile(const char* fname) {
     fil.Read(this->buffer, fsize);
 
     this->line_count = 0;
-    this->start_index = static_cast<int32_t>(AllLines.size());
+    this->start_index = IntSize(AllLines);
 
     for (char *pcur = this->buffer; pcur < this->buffer + fsize; ) {
         char* linestart = pcur;

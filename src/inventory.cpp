@@ -52,7 +52,7 @@ void Inventory::PutItemIntoBag(int32_t pos, Item* item) {
     }
 
     // Insert item at the specified position
-    int32_t count = static_cast<int32_t>(this->items.size());
+    int32_t count = IntSize(this->items);
     if (pos >= count) {
         // Add at tail
         this->items.push_back(item);
@@ -95,7 +95,7 @@ void Inventory::AddItem(int32_t amount, Item* item) {
     }
 
     // Insert item at the specified position
-    if (amount >= static_cast<int32_t>(this->items.size())) {
+    if (amount >= IntSize(this->items)) {
         // Add at tail
         this->items.push_back(item);
     } else {
@@ -164,7 +164,7 @@ Item* Inventory::TakeItemById(uint16_t item_id) {
 
 // split from 552e42 (client: 533cd8)
 Item* Inventory::PeekItemAt(int32_t item_number, std::list<Item*>::iterator* out_pos) {
-    if (item_number < 0 || item_number >= static_cast<int32_t>(this->items.size())) {
+    if (item_number < 0 || item_number >= IntSize(this->items)) {
         return nullptr;
     }
 

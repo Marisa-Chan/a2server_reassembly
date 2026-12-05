@@ -59,7 +59,7 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
                 int32_t idx = this->parent_screen->roster_list->selected_row;
                 if (idx == this->parent_screen->session->GetCharacterRosterCount() - 1 &&
                     mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
-                    static_cast<int32_t>(this->parent_screen->session->hat_char_ids.size()) > 15) {
+                    IntSize(this->parent_screen->session->hat_char_ids) > 15) {
                     VisScreen* mbox = new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(141), nullptr, 0x2000);
                     mwnd->vis_msgbox_list = mbox;
                     mwnd->ModalScreen(mbox);
@@ -874,7 +874,7 @@ void VisCharSelect::DoClose(uint32_t code) {
 
 // 4327f3 (client: 434924)
 void VisCharSelect::OpenRenameWindow() {
-    if ((static_cast<int32_t>(this->session->characterRosterNames.size()) - 1) == this->roster_list->selected_row) {
+    if ((IntSize(this->session->characterRosterNames) - 1) == this->roster_list->selected_row) {
         return;
     }
     int32_t row_height = this->roster_list->row_rect.Height();
@@ -1043,18 +1043,18 @@ void VisCharGen::OnNextFace() {
     }
     if (this->mage_flag == 0) {
         if (this->female_face == 0) {
-            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[1].size());
+            this->selected_face_set = (this->selected_face_set + 1) % IntSize(this->face_sets[1]);
             this->selected_face = this->face_sets[1][this->selected_face_set];
         } else {
-            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[3].size());
+            this->selected_face_set = (this->selected_face_set + 1) % IntSize(this->face_sets[3]);
             this->selected_face = this->face_sets[3][this->selected_face_set];
         }
     } else {
         if (this->female_face == 0) {
-            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[0].size());
+            this->selected_face_set = (this->selected_face_set + 1) % IntSize(this->face_sets[0]);
             this->selected_face = this->face_sets[0][this->selected_face_set];
         } else {
-            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[2].size());
+            this->selected_face_set = (this->selected_face_set + 1) % IntSize(this->face_sets[2]);
             this->selected_face = this->face_sets[2][this->selected_face_set];
         }
     }
@@ -1072,18 +1072,18 @@ void VisCharGen::OnPrevFace() {
     }
     if (this->mage_flag == 0) {
         if (this->female_face == 0) {
-            this->selected_face_set = (static_cast<int32_t>(this->face_sets[1].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[1].size());
+            this->selected_face_set = (IntSize(this->face_sets[1]) + this->selected_face_set - 1) % IntSize(this->face_sets[1]);
             this->selected_face = this->face_sets[1][this->selected_face_set];
         } else {
-            this->selected_face_set = (static_cast<int32_t>(this->face_sets[3].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[3].size());
+            this->selected_face_set = (IntSize(this->face_sets[3]) + this->selected_face_set - 1) % IntSize(this->face_sets[3]);
             this->selected_face = this->face_sets[3][this->selected_face_set];
         }
     } else {
         if (this->female_face == 0) {
-            this->selected_face_set = (static_cast<int32_t>(this->face_sets[0].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[0].size());
+            this->selected_face_set = (IntSize(this->face_sets[0]) + this->selected_face_set - 1) % IntSize(this->face_sets[0]);
             this->selected_face = this->face_sets[0][this->selected_face_set];
         } else {
-            this->selected_face_set = (static_cast<int32_t>(this->face_sets[2].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[2].size());
+            this->selected_face_set = (IntSize(this->face_sets[2]) + this->selected_face_set - 1) % IntSize(this->face_sets[2]);
             this->selected_face = this->face_sets[2][this->selected_face_set];
         }
     }
@@ -2380,7 +2380,7 @@ void VisCharInfo::Draw() {
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x36, hp_text, CGameFont::ALIGN_HCENTER, clrsh_Oxley, 1);
         } else {
 #ifdef A2CLIENT
-            if (structure->typeId < 0 || structure->typeId >= static_cast<int32_t>(g_StructuresInfo.size()) || g_StructuresInfo[structure->typeId] == nullptr) {
+            if (structure->typeId < 0 || structure->typeId >= IntSize(g_StructuresInfo) || g_StructuresInfo[structure->typeId] == nullptr) {
                 UnlockBackSurface();
                 this->dirty = 0;
                 return;

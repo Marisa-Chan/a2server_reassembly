@@ -100,7 +100,7 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, std::vector
     this->see_radios = new std::vector<VisCheckBoxGroup*>();
     this->mute_radios = new std::vector<VisCheckBoxGroup*>();
 
-    int32_t count = static_cast<int32_t>(this->diplomacy->size());
+    int32_t count = IntSize(*this->diplomacy);
     this->enemy_radios->resize(count);
     this->ally_radios->resize(count);
     this->see_radios->resize(count);
@@ -140,8 +140,8 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, std::vector
 
 // 4dd1b2 (client: 4e1b35)
 void VisListBoxDiplomacy::WriteRadioState() {
-    this->diplomacy->resize(static_cast<int32_t>(this->enemy_radios->size()));
-    for (int32_t i = 0; i < static_cast<int32_t>(this->enemy_radios->size()); i++) {
+    this->diplomacy->resize(IntSize(*this->enemy_radios));
+    for (int32_t i = 0; i < IntSize(*this->enemy_radios); i++) {
         DiplomacyEntry* entry = (*this->diplomacy)[i];
         (*this->enemy_radios)[i]->WriteData(&entry->enemy);
         (*this->ally_radios)[i]->WriteData(&entry->ally);
@@ -158,7 +158,7 @@ void VisListBoxDiplomacy::UpdateScrollBar() {
     }
 
     this->num_vis_entry = this->rect.Height() / this->entry_height_full;
-    int32_t content_height = this->entry_height_full * static_cast<int32_t>(this->diplomacy->size());
+    int32_t content_height = this->entry_height_full * IntSize(*this->diplomacy);
     int32_t height = this->rect.Height();
     if (content_height <= height) {
         return;
@@ -166,12 +166,12 @@ void VisListBoxDiplomacy::UpdateScrollBar() {
 
     if (this->scrollbox_id < 0) {
         this->rect.right -= 0x1A;
-        this->scrollbox_id = static_cast<int32_t>(this->parent->childs.size()) + 1;
+        this->scrollbox_id = IntSize(this->parent->childs) + 1;
         VisScrollBar* scrollbar = new VisScrollBar(this->scrollbox_id, this->rect.right, this->rect.top, this->rect.right + 0x18, this->rect.bottom, nullptr);
         this->parent->AddChild(scrollbar);
     } else {
         VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(this->scrollbox_id);
-        scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->diplomacy->size()));
+        scrollbar->SetPos(this->selected_index, IntSize(*this->diplomacy));
     }
 }
 
@@ -234,10 +234,10 @@ void VisDiplomacy::ReadData(const void* buf) {
             listbox->SetDownObj(dobj);
         }
     }
-    if (old_vis_start > 0 && static_cast<int32_t>(listbox->diplomacy->size()) > listbox->num_vis_entry) {
+    if (old_vis_start > 0 && IntSize(*listbox->diplomacy) > listbox->num_vis_entry) {
         listbox->SelectItem(old_vis_start);
     }
-    if (old_selected >= 0 && old_selected < static_cast<int32_t>(listbox->diplomacy->size())) {
+    if (old_selected >= 0 && old_selected < IntSize(*listbox->diplomacy)) {
         listbox->selected_index = old_selected;
     }
 #endif
@@ -331,7 +331,7 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
     Rect r(0, 0, this->rect.Width() - 128, 480);
     int32_t pos = this->FindChild(2)->GetRect().bottom + 16;
 
-    for (int i = 0; i < static_cast<int32_t>(g_MissionSubjs.size()); i++) {
+    for (int i = 0; i < IntSize(g_MissionSubjs); i++) {
         sarr = g_font1->StringArrayForRect(r, g_MissionSubjs[i].c_str());
 
         Rect opos(48, pos - 3, 72, pos + 21);
@@ -358,12 +358,12 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
                 vis_bitmap = new VisBitmap(pos + 1, opos, bitmap, 10);
             }
 
-            this->AddChild(new VisMultiText(pos, 80, pos, this->rect.Width() - 48, pos + static_cast<int32_t>(sarr.size()) * (g_font1->GetHeight() + 4), g_MissionSubjs[i].c_str(), g_font1, colorsh, 0));
+            this->AddChild(new VisMultiText(pos, 80, pos, this->rect.Width() - 48, pos + IntSize(sarr) * (g_font1->GetHeight() + 4), g_MissionSubjs[i].c_str(), g_font1, colorsh, 0));
             if (vis_bitmap) {
                 this->AddChild(vis_bitmap);
             }
 
-            int32_t dy = 10 + static_cast<int32_t>(sarr.size()) * (g_font1->GetHeight() + 4);
+            int32_t dy = 10 + IntSize(sarr) * (g_font1->GetHeight() + 4);
             pos += dy;
             this->rect.bottom += dy;
         }
@@ -846,7 +846,7 @@ void LoadGameWindow::OnCreate() {
     std::vector<WIN32_FIND_DATAA> files;
     AppFindSavesList(&files, 1);
 
-    for (int i = 0; i < static_cast<int32_t>(files.size()); i++) {
+    for (int i = 0; i < IntSize(files); i++) {
         WIN32_FIND_DATAA* inf = &files[i];
         FILE* f = fopen(inf->cFileName, "rb"); //WAT , LOL!
 
@@ -942,7 +942,7 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             std::vector<std::string> arr;
             ((VisListBox*)this->FindChild(3))->WriteData(&arr);
 
-            for (int i = 1; i < static_cast<int32_t>(arr.size()); i++) {
+            for (int i = 1; i < IntSize(arr); i++) {
                 if (strcmp(arr[i].c_str(), buf) == 0) {
                     this->selected_index = i;
                     break;
@@ -1037,7 +1037,7 @@ void SaveGameWindow::OnCreate() {
     std::vector<WIN32_FIND_DATAA> files;
     AppFindSavesList(&files, 0);
 
-    for (int i = 0; i < static_cast<int32_t>(files.size()); i++) {
+    for (int i = 0; i < IntSize(files); i++) {
         WIN32_FIND_DATAA* inf = &files[i];
         FILE* f = fopen(inf->cFileName, "rb"); //WAT , LOL!
 
@@ -1076,7 +1076,7 @@ void SaveGameWindow::OnCreate() {
     */
 
     int next_save_id = 0;
-    int sz = static_cast<int32_t>(this->file_names.size()) - 1;
+    int sz = IntSize(this->file_names) - 1;
     if (sz >= 1) {
         int* ids = new int[sz];
         for (int i = 0; i < sz; i++) {
@@ -2021,7 +2021,7 @@ void VisStartGame::Draw() {
 
     if (this->blindAnimationFrame == 0) {
         if (now - startgame_blind_ts > startgame_blind_delay) {
-            int32_t idx = rand() / (0x7FFF / static_cast<int32_t>(this->blindSpawnRects.size()));
+            int32_t idx = rand() / (0x7FFF / IntSize(this->blindSpawnRects));
             Rect spawn_rect = this->blindSpawnRects[idx];
             int32_t x_off = rand() / (0x7FFF / spawn_rect.Width());
             int32_t y_off = rand() / (0x7FFF / spawn_rect.Height());
@@ -2108,12 +2108,12 @@ void VisStartGame::OnCreate() {
     this->returnToGameButtonRect = Rect(Point(0x10, 400), Size(0x40, 0x4C));
     this->acceptButtonRect = Rect(Point(0x224, 400), Size(0x50, 0x4C));
 
-    this->blindSpawnRects.resize(static_cast<int32_t>(this->difficultyRects.size()) + 2);
-    for (int32_t i = 0; i < static_cast<int32_t>(this->difficultyRects.size()); i++) {
+    this->blindSpawnRects.resize(IntSize(this->difficultyRects) + 2);
+    for (int32_t i = 0; i < IntSize(this->difficultyRects); i++) {
         this->blindSpawnRects[i] = this->difficultyRects[i];
     }
-    this->blindSpawnRects[static_cast<int32_t>(this->difficultyRects.size())] = this->returnToGameButtonRect;
-    this->blindSpawnRects[static_cast<int32_t>(this->difficultyRects.size()) + 1] = this->acceptButtonRect;
+    this->blindSpawnRects[IntSize(this->difficultyRects)] = this->returnToGameButtonRect;
+    this->blindSpawnRects[IntSize(this->difficultyRects) + 1] = this->acceptButtonRect;
 
     this->char_name = "Master Oberic";
 
@@ -2438,10 +2438,10 @@ void VisStartGame::DoOpen() {
     this->blindAnimationPosition = Point(0, 0);
     this->blindAnimationFrame = 0;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->portraitStateFlags.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->portraitStateFlags); i++) {
         this->portraitStateFlags[i] = 0;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->difficultyStateFlags.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->difficultyStateFlags); i++) {
         this->difficultyStateFlags[i] = 0;
     }
 
@@ -2598,7 +2598,7 @@ void VisStartGame::Accept() {
         if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0) {
             min_len = 3;
         }
-        if (static_cast<int32_t>(this->nameLabel->GetText().size()) >= min_len) {
+        if (IntSize(this->nameLabel->GetText()) >= min_len) {
             if (this->nameLabel->GetText()[0] != ' ') {
                 if (main_wnd->hat_settings.ishat != 0 && main_wnd->net_session.internet_game != 0) {
                     main_wnd->SendHatJoinName(this->nameLabel->GetText().c_str());
@@ -2810,7 +2810,7 @@ void VisStartGame::FreeBitmaps() {
     this->gap_0x1bc = 0;
     this->gap_0x1c0 = 0;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->portraitHoverBitmaps.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->portraitHoverBitmaps); i++) {
         if (this->portraitHoverBitmaps[i] != nullptr) {
             delete this->portraitHoverBitmaps[i];
         }
@@ -2825,7 +2825,7 @@ void VisStartGame::FreeBitmaps() {
         this->portraitSelectedHoverBitmaps[i] = nullptr;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->difficultySelectedBitmaps.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->difficultySelectedBitmaps); i++) {
         if (this->difficultySelectedBitmaps[i] != nullptr) {
             delete this->difficultySelectedBitmaps[i];
         }
@@ -2840,7 +2840,7 @@ void VisStartGame::FreeBitmaps() {
         this->difficultySelectedHoverBitmaps[i] = nullptr;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->leftTorchFrames.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->leftTorchFrames); i++) {
         if (this->leftTorchFrames[i] != nullptr) {
             delete this->leftTorchFrames[i];
         }
@@ -3500,7 +3500,7 @@ void VisCredits::LoadContent() {
         }
         std::string name(line);
         name = StrMid(name, 1);
-        name = StrLeft(name, static_cast<int32_t>(name.size()) - 1);
+        name = StrLeft(name, IntSize(name) - 1);
 #ifdef A2CLIENT
         name = std::string(tangar_locale::gfx_logo_dir) + name;
 #else
@@ -3724,7 +3724,7 @@ int32_t VisStartGameTextBox::OnKeyDown(uint32_t wparam) {
 
 // 432d1b (client: 434e52)
 int32_t VisStartGameTextBox::OnChar(uint32_t wparam) {
-    int32_t len = static_cast<int32_t>(this->text.size());
+    int32_t len = IntSize(this->text);
     if (len < 10) {
         this->AcceptChar(EncodeChar((uint8_t)wparam));
     }
@@ -3756,7 +3756,7 @@ void VisStartGameTextBox::SetText(const std::string& text) {
 
 // 432b80 (client: 434cb7)
 void VisStartGameTextBox::BackspaceChar() {
-    this->text = StrLeft(this->text, static_cast<int32_t>(this->text.size()) - 1);
+    this->text = StrLeft(this->text, IntSize(this->text) - 1);
     this->screen->PlayLabelInputSound();
 }
 
@@ -3794,7 +3794,7 @@ VisStartGameTextBox::VisStartGameTextBox(int32_t _id, int32_t l, int32_t t, int3
 
 // 4dd54c (client: 4e1ecf)
 void VisListBoxDiplomacy::UpdateRadioPositions(int32_t vis_start_index) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->diplomacy->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->diplomacy); i++) {
         bool hidden;
         if (i < this->vis_start_index || this->vis_start_index + this->num_vis_entry <= i) {
             hidden = true;
@@ -3831,7 +3831,7 @@ void VisListBoxDiplomacy::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
 
 // 4dd7f3 (client: 4e2176)
 int32_t VisListBoxDiplomacy::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    int32_t count = static_cast<int32_t>(this->diplomacy->size());
+    int32_t count = IntSize(*this->diplomacy);
 
     if (msg == VIS_MSG_SET_OPTION) {
         if ((int32_t)wparam < count * 2) {
@@ -3864,7 +3864,7 @@ void VisListBoxDiplomacy::SelectItem(int32_t idx) {
         idx = 0;
     }
 
-    int32_t count = static_cast<int32_t>(this->diplomacy->size());
+    int32_t count = IntSize(*this->diplomacy);
 
     int32_t start;
     if (idx < count - this->num_vis_entry) {
@@ -3891,10 +3891,10 @@ void VisListBoxDiplomacy::SelectItem(int32_t idx) {
 int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, Point pos) {
     int32_t idx = this->YToIndex(pos.y);
     if (idx < this->num_vis_entry) {
-        if (this->vis_start_index + idx < static_cast<int32_t>(this->diplomacy->size()) - 1) {
+        if (this->vis_start_index + idx < IntSize(*this->diplomacy) - 1) {
             idx = this->vis_start_index + idx;
         } else {
-            idx = static_cast<int32_t>(this->diplomacy->size()) - 1;
+            idx = IntSize(*this->diplomacy) - 1;
         }
         this->selected_index = idx;
     }
@@ -3904,7 +3904,7 @@ int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, Point pos) {
     if (0 < this->scrollbox_id) {
         VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
         if (scrollbar != nullptr) {
-            scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->diplomacy->size()));
+            scrollbar->SetPos(this->selected_index, IntSize(*this->diplomacy));
         }
     }
 
@@ -3914,7 +3914,7 @@ int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, Point pos) {
 
 // 4dd098 (client: 4e1a1b)
 int32_t VisListBoxDiplomacy::IsValidIndex(int32_t idx) {
-    return idx < static_cast<int32_t>(this->enemy_radios->size());
+    return idx < IntSize(*this->enemy_radios);
 }
 
 // 4dd8c5 (client: 4e2248)

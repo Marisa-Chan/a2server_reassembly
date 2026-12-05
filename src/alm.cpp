@@ -38,7 +38,7 @@ MapPlayerData::~MapPlayerData() {}
 
 // 41edf0 (client: 420c00)
 int32_t MapPlayerData::IsMuted(int32_t idx) {
-    if (idx < 0 || idx >= static_cast<int32_t>(this->diplomacy.size())) {
+    if (idx < 0 || idx >= IntSize(this->diplomacy)) {
         return 0;
     }
     return this->diplomacy[idx] & DIPLO_MUTE;
@@ -46,7 +46,7 @@ int32_t MapPlayerData::IsMuted(int32_t idx) {
 
 // 41ee20 (client: 420c30)
 uint32_t MapPlayerData::IsHostile(int32_t idx) {
-    if (idx < 0 || idx >= static_cast<int32_t>(this->diplomacy.size())) {
+    if (idx < 0 || idx >= IntSize(this->diplomacy)) {
         return 0;
     }
     return this->diplomacy[idx] & DIPLO_WAR;
@@ -54,7 +54,7 @@ uint32_t MapPlayerData::IsHostile(int32_t idx) {
 
 // 41ee50 (client: 420610)
 int32_t MapPlayerData::SharesVisionWithUs(int32_t idx) {
-    if (idx < 0 || idx >= static_cast<int32_t>(this->diplomacy.size())) {
+    if (idx < 0 || idx >= IntSize(this->diplomacy)) {
         return 0;
     }
     return this->diplomacy[idx] & DIPLO_SHARED_VISION;

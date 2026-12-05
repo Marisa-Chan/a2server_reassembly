@@ -7,6 +7,8 @@
 #include <list>
 #include <utility>
 
+#include "core/int_size.h"
+
 template <typename T>
 struct ListTypeIdentity {
     using type = T;

@@ -76,13 +76,13 @@ Resources::Resources() {
 // 4e5e9f (client: 4eb3cf)
 Resources::~Resources() {
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
         if (this->res_files[i] != nullptr) {
             delete static_cast<ResFile*>(this->res_files[i]);
         }
     }
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->files.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->files); i++) {
         if (this->files[i] != nullptr) {
             delete this->files[i];
         }
@@ -109,7 +109,7 @@ void Resources::AddResFile(const char* path) {
     char buf[1024];
     pathStrCpy(path, buf);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->search_paths); i++) {
         try {
             char pbuf[256];
             strcpy(pbuf, this->search_paths[i].c_str());
@@ -147,13 +147,13 @@ bool Resources::TryAddResFile(const char* path) {
     memcpy(stem, stem_start, stem_len);
     stem[stem_len] = '\0';
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->res_files); i++) {
         if (this->res_files[i] != nullptr && _stricmp(this->res_files[i]->root.name, stem) == 0) {
             return true;
         }
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->search_paths); i++) {
         char pbuf[1024];
         strcpy(pbuf, this->search_paths[i].c_str());
         size_t len = strlen(pbuf);
@@ -242,7 +242,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     }
 #endif
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
         FatInfo* inf = this->res_files[i]->GetFatInfo(buf);
         if (inf != nullptr) {
             if (inf != FATINFO_T1) {
@@ -253,7 +253,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     }
 
 #if defined(A2CLIENT) || defined(A2EDITOR)
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
         char dbuf[256];
         strcpy(dbuf, this->search_paths[i].c_str());
 
@@ -326,7 +326,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     return nullptr;
 #else
     DiskFile* cfile = new DiskFile();
-    for (uint32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
         char dbuf[256];
         strcpy(dbuf, this->search_paths[i].c_str());
 
@@ -361,7 +361,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
 // 4e6763 (client: 4ebc93)
 void Resources::CloseFile(BinaryFile* fil) {
-    for (int i = 0; i < static_cast<int32_t>(this->files.size()); i++) {
+    for (int i = 0; i < IntSize(this->files); i++) {
         if (this->files[i] == fil) {
             delete fil;
             VecRemoveAt(this->files, i);
@@ -372,7 +372,7 @@ void Resources::CloseFile(BinaryFile* fil) {
 
 // 4e6409 (client: 4eb939)
 void Resources::MarkFileSubstituted(const char* fname) {
-    for (int i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
+    for (int i = 0; i < IntSize(this->res_files); i++) {
         FatEntry *fat = this->res_files[i]->FindEntry(fname);
         if (fat) {
             fat->flags.is_substituted = 1;
@@ -1271,7 +1271,7 @@ void ResBase::SetInt8Array(const char* fpath, const char* fname, std::vector<uin
         throw std::runtime_error("not an int array associated with specified key");
     }
 
-    uint32_t ln = static_cast<int32_t>(array.size()) * 4;
+    uint32_t ln = IntSize(array) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
         node->size = ln;
@@ -1280,7 +1280,7 @@ void ResBase::SetInt8Array(const char* fpath, const char* fname, std::vector<uin
         this->content_size += node->size - ln;
     }
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(array.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(array); i++) {
         *(uint32_t*)(this->pdata + node->offset + i * 4) = array[i];
     }
 }
@@ -1307,7 +1307,7 @@ void ResBase::SetInt16Array(const char* fpath, const char* fname, std::vector<ui
         throw std::runtime_error("not an int array associated with specified key");
     }
 
-    uint32_t ln = static_cast<int32_t>(array.size()) * 4;
+    uint32_t ln = IntSize(array) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
         node->size = ln;
@@ -1316,7 +1316,7 @@ void ResBase::SetInt16Array(const char* fpath, const char* fname, std::vector<ui
         this->content_size += node->size - ln;
     }
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(array.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(array); i++) {
         *(uint32_t*)(this->pdata + node->offset + i * 4) = array[i];
     }
 }
@@ -1343,7 +1343,7 @@ void ResBase::SetInt32Array(const char* fpath, const char* fname, std::vector<ui
         throw std::runtime_error("not an int array associated with specified key");
     }
 
-    uint32_t ln = static_cast<int32_t>(array.size()) * 4;
+    uint32_t ln = IntSize(array) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
         node->size = ln;
@@ -1352,7 +1352,7 @@ void ResBase::SetInt32Array(const char* fpath, const char* fname, std::vector<ui
         this->content_size += node->size - ln;
     }
 
-    for (uint32_t i = 0; i < static_cast<int32_t>(array.size()); i++) {
+    for (uint32_t i = 0; i < IntSize(array); i++) {
         *(uint32_t*)(this->pdata + node->offset + i * 4) = array[i];
     }
 }

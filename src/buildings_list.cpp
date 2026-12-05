@@ -121,7 +121,7 @@ void BuildingsList::AddBuilding(Building* building) {
 // 558908 (client: 5360fc) - Serialize
 void BuildingsList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        ar << static_cast<int32_t>(this->size());
+        ar << IntSize(*this);
         for (Building* building : *this) {
             ar.WriteObject(building);
         }

@@ -721,7 +721,7 @@ int32_t MainWindow::WaitHatConnection() {
     key_id.id1 = m_GameSession.sessionKeyPart1;
     key_id.id2 = m_GameSession.sessionKeyPart2;
 
-    for (int i = 0; i < static_cast<int32_t>(m_GameSession.characterRosterHatId.size()); i++) {
+    for (int i = 0; i < IntSize(m_GameSession.characterRosterHatId); i++) {
         if (m_GameSession.characterRosterHatId[i].id == key_id.id) {
             has_id = true;
             break;
@@ -767,7 +767,7 @@ void MainWindow::ClearDiplomacyEntries() {
     for (MapPlayerData* mpd : this->vis_map_context->map_players) {
         if (mpd != nullptr && (mpd->flags & 1) == 0) {
 #ifdef A2CLIENT
-            if (mpd->index >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
+            if (mpd->index >= IntSize(this->vis_map_context->my_main_unit->diplomacy)) {
                 VecSetAtGrow(this->vis_map_context->my_main_unit->diplomacy, mpd->index, 0);
             }
 #endif
@@ -798,8 +798,8 @@ void MainWindow::SyncDiplomacyRoster() {
     int32_t expected_idx = 0;
     for (MapPlayerData* mpd : this->vis_map_context->map_players) {
         if (mpd != nullptr && (mpd->flags & 1) == 0) {
-            if (expected_idx >= static_cast<int32_t>(s_diplomacy_meta.size()) ||
-                expected_idx >= static_cast<int32_t>(this->diplomacy_entries->size()) ||
+            if (expected_idx >= IntSize(s_diplomacy_meta) ||
+                expected_idx >= IntSize(*this->diplomacy_entries) ||
                 s_diplomacy_meta[expected_idx].player_id != mpd->index ||
                 strcmp((*this->diplomacy_entries)[expected_idx]->name, mpd->name) != 0) {
                 changed = true;
@@ -808,7 +808,7 @@ void MainWindow::SyncDiplomacyRoster() {
             expected_idx++;
         }
     }
-    if (!changed && expected_idx != static_cast<int32_t>(s_diplomacy_meta.size())) {
+    if (!changed && expected_idx != IntSize(s_diplomacy_meta)) {
         changed = true;
     }
     if (!changed) {
@@ -827,12 +827,12 @@ void MainWindow::SyncDiplomacyRoster() {
         if (mpd == nullptr || (mpd->flags & 1) != 0) {
             continue;
         }
-        if (mpd->index >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
+        if (mpd->index >= IntSize(this->vis_map_context->my_main_unit->diplomacy)) {
             VecSetAtGrow(this->vis_map_context->my_main_unit->diplomacy, mpd->index, 0);
         }
 
         int32_t found = -1;
-        for (int32_t j = 0; j < static_cast<int32_t>(s_diplomacy_meta.size()) && j < static_cast<int32_t>(this->diplomacy_entries->size()); j++) {
+        for (int32_t j = 0; j < IntSize(s_diplomacy_meta) && j < IntSize(*this->diplomacy_entries); j++) {
             if (s_diplomacy_meta[j].player_id == mpd->index &&
                 strcmp((*this->diplomacy_entries)[j]->name, mpd->name) == 0) {
                 found = j;
@@ -878,17 +878,17 @@ void MainWindow::SyncDiplomacyValues() {
         return;
     }
 
-    int32_t count = static_cast<int32_t>(listbox->enemy_radios->size());
-    if (static_cast<int32_t>(s_diplomacy_meta.size()) < count) {
-        count = static_cast<int32_t>(s_diplomacy_meta.size());
+    int32_t count = IntSize(*listbox->enemy_radios);
+    if (IntSize(s_diplomacy_meta) < count) {
+        count = IntSize(s_diplomacy_meta);
     }
-    if (static_cast<int32_t>(this->diplomacy_entries->size()) < count) {
-        count = static_cast<int32_t>(this->diplomacy_entries->size());
+    if (IntSize(*this->diplomacy_entries) < count) {
+        count = IntSize(*this->diplomacy_entries);
     }
 
     for (int32_t j = 0; j < count; j++) {
         uint32_t pid = s_diplomacy_meta[j].player_id;
-        if (pid >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
+        if (pid >= IntSize(this->vis_map_context->my_main_unit->diplomacy)) {
             continue;
         }
 
@@ -1997,7 +1997,7 @@ void PhoneBook::Load(HKEY& rkey) {
 void PhoneBook::Save(HKEY& rkey) {
     char data[64];
     char name[64];
-    int32_t count = static_cast<int32_t>(this->phones.size());
+    int32_t count = IntSize(this->phones);
 
     RegSetValueExA(rkey, "phonebooksize", 0, REG_DWORD, (const BYTE*)&count, 4);
 
@@ -2358,7 +2358,7 @@ void MainWindow::IdleLoop() {
                         if (g_Server->game_started == 0) {
                             g_ServerConfig.current_map_index++;
                             
-                            int32_t size = static_cast<int32_t>(g_ServerConfig.map_durations.size());
+                            int32_t size = IntSize(g_ServerConfig.map_durations);
                             if (g_ServerConfig.current_map_index >= size) {
                                 g_ServerConfig.current_map_index = 0;
                             }
@@ -2436,7 +2436,7 @@ void MainWindow::IdleLoop() {
 
         if (g_Server->tick > g_ServerConfig.map_durations[g_ServerConfig.current_map_index] * 57600) {
             g_ServerConfig.current_map_index++;
-            if (g_ServerConfig.current_map_index >= static_cast<int32_t>(g_ServerConfig.map_durations.size()))
+            if (g_ServerConfig.current_map_index >= IntSize(g_ServerConfig.map_durations))
                 g_ServerConfig.current_map_index = 0;
             vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
             break;
@@ -2463,10 +2463,10 @@ void MainWindow::ServerTickPump() {
     if (g_Server->object_lists->sack_list) {
         std::string str;
         str = StrFormat(txt_patch.GetLine(66), g_PlayersList->CountHumanPlayers(),
-                                            static_cast<int32_t>(g_ServerUnits->unit_list.size()),
-                                            static_cast<int32_t>(g_Server->object_lists->building_list->size()),
-                                            static_cast<int32_t>(g_Server->object_lists->units_list->unit_list.size()),
-                                            static_cast<int32_t>(g_Server->object_lists->sack_list->list.size()),
+                                            IntSize(g_ServerUnits->unit_list),
+                                            IntSize(*g_Server->object_lists->building_list),
+                                            IntSize(g_Server->object_lists->units_list->unit_list),
+                                            IntSize(g_Server->object_lists->sack_list->list),
                                             g_Server->last_window_ms / 10,
                                             sredne,
                                             this->current_map_name.c_str(),
@@ -2728,7 +2728,7 @@ void MainWindow::ShowRightPanelInfo() {
 
 // 438d10 (client: 43aaf0)
 int32_t CGameSession::GetCharacterRosterCount() {
-    return static_cast<int32_t>(this->characterRosterNames.size());
+    return IntSize(this->characterRosterNames);
 }
 
 
@@ -3130,21 +3130,21 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         if (code == VIS_MSG_HIDE_SCREEN) {
 #ifdef A2CLIENT
             if (this->vis_map_context != nullptr && this->vis_map_context->my_main_unit != nullptr) {
-                int32_t count = static_cast<int32_t>(this->diplomacy_entries->size());
-                if (static_cast<int32_t>(s_diplomacy_meta.size()) < count) {
-                    count = static_cast<int32_t>(s_diplomacy_meta.size());
+                int32_t count = IntSize(*this->diplomacy_entries);
+                if (IntSize(s_diplomacy_meta) < count) {
+                    count = IntSize(s_diplomacy_meta);
                 }
                 for (int32_t j = 0; j < count; j++) {
                     uint32_t pid = s_diplomacy_meta[j].player_id;
                     DiplomacyEntry* visdp = (*this->diplomacy_entries)[j];
-                    if (pid >= static_cast<int32_t>(this->vis_map_context->map_players.size())) {
+                    if (pid >= IntSize(this->vis_map_context->map_players)) {
                         continue;
                     }
                     MapPlayerData* mp = this->vis_map_context->map_players[pid];
                     if (mp == nullptr || (mp->flags & 1) != 0 || strcmp(visdp->name, mp->name) != 0) {
                         continue;
                     }
-                    if (mp->index >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
+                    if (mp->index >= IntSize(this->vis_map_context->my_main_unit->diplomacy)) {
                         VecSetAtGrow(this->vis_map_context->my_main_unit->diplomacy, mp->index, 0);
                     }
 
@@ -4640,7 +4640,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             ModalScreen(scr);
             if (scr->GetCloseCode() == VIS_MSG_BOX_OK) {
                 m_GameSession.RefreshCharacterRosterFiles(0);
-                for (int i = 0; i < static_cast<int32_t>(m_GameSession.characterRosterHatId.size()); i++) {
+                for (int i = 0; i < IntSize(m_GameSession.characterRosterHatId); i++) {
                     const HatCharId& hid = m_GameSession.characterRosterHatId[i];
                     if (hid.id1 == m_GameSession.sessionKeyPart1 && hid.id2 == m_GameSession.sessionKeyPart2) {
                         m_GameSession.LoadCharacterRosterEntry(i);
@@ -4997,7 +4997,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
         reg.GetInt16Array("Objects", "Selection", &sel_ids);
 
-        for (int i = 0; i < static_cast<int32_t>(sel_ids.size()); i++) {
+        for (int i = 0; i < IntSize(sel_ids); i++) {
             CGameObject* obj;
             if (MapLookup(this->vis_map_context->objects, sel_ids[i], obj)) {
                 obj->SetSelected(1);
@@ -5010,7 +5010,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
             grp_ids.clear();
             reg.GetInt16Array("Objects", buf, &grp_ids);
 
-            for (int j = 0; j < static_cast<int32_t>(grp_ids.size()); j++) {
+            for (int j = 0; j < IntSize(grp_ids); j++) {
                 CGameObject* obj;
                 if (MapLookup(this->vis_map_context->objects, grp_ids[j], obj) != 0) {
                     obj->AddControlGroup(i);
@@ -5033,7 +5033,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
         this->vis_map_context->next_projectile_id = (uint16_t)reg.GetInt("Projectiles", "FreeIndex", 0);
         reg.GetInt16Array("Projectiles", "IDs", &proj_ids);
 
-        for (int i = 0; i < static_cast<int32_t>(proj_ids.size()); i++) {
+        for (int i = 0; i < IntSize(proj_ids); i++) {
             CProjectile* proj = new CProjectile();
 
             sprintf(buf, "Prj%d", proj_ids[i]);
@@ -5067,7 +5067,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
             uint32_t st = reg.GetInt("Fog", "FirstState", 0);
             reg.GetInt32Array("Fog", "Data", &fog_data);
 
-            for (int i = 0; i < static_cast<int32_t>(fog_data.size()); i++) {
+            for (int i = 0; i < IntSize(fog_data); i++) {
                 for(int j = 0; j < fog_data[i]; j++) {
                     *land |= st;
                     land++;
@@ -5264,13 +5264,13 @@ void MainWindow::LoadObjectGfx() {
             }
         }
 
-        for (int j = 0; j < static_cast<int32_t>(animationTime.size()) && j < static_cast<int32_t>(animationFrame.size()); j++) {
+        for (int j = 0; j < IntSize(animationTime) && j < IntSize(animationFrame); j++) {
             for (int frm = 0; frm < animationTime[j]; frm++) {
                 obj->frames.push_back(animationFrame[j]);
             }
         }
 
-        obj->frame_count = static_cast<int32_t>(obj->frames.size());
+        obj->frame_count = IntSize(obj->frames);
         
         g_GfxObjects.push_back(obj);
     }
@@ -5325,13 +5325,13 @@ void MainWindow::LoadStructureGfx() {
             reg.GetInt32Array(buf, "AnimTime", &anim_time);
             reg.GetInt32Array(buf, "AnimFrame", &anim_frame);
 
-            for(int j = 0; j < static_cast<int32_t>(anim_time.size()) && j < static_cast<int32_t>(anim_frame.size()); j++) {
+            for(int j = 0; j < IntSize(anim_time) && j < IntSize(anim_frame); j++) {
                 for (int frm = 0; frm < anim_time[j]; frm++) {
                     bld->frames.push_back(anim_frame[j]);
                 }
             }
 
-            bld->frame_count = static_cast<int32_t>(bld->frames.size());
+            bld->frame_count = IntSize(bld->frames);
 
             bld->anim_mask = new char[1 + bld->tile_width * bld->full_height];
             reg.GetSizedString(buf, "AnimMask", "", bld->anim_mask, bld->tile_width * bld->full_height + 1);
@@ -5457,7 +5457,7 @@ void MainWindow::LoadSavegame() {
 
     reg.GetInt16Array("Objects", "Selection", &sel_objs);
 
-    for (int i = 0; i < static_cast<int32_t>(sel_objs.size()); i++) {
+    for (int i = 0; i < IntSize(sel_objs); i++) {
         CGameObject* obj = nullptr;
         if (MapLookup(this->vis_map_context->objects, sel_objs[i], obj) && obj) {
             obj->SetSelected(1);
@@ -5471,7 +5471,7 @@ void MainWindow::LoadSavegame() {
         grp_objs.clear();
         reg.GetInt16Array("Objects", buf, &grp_objs);
 
-        for(int j = 0; j < static_cast<int32_t>(grp_objs.size()); j++) {
+        for(int j = 0; j < IntSize(grp_objs); j++) {
             CGameObject* obj = nullptr;
             if (MapLookup(this->vis_map_context->objects, grp_objs[j], obj)) {
                 obj->AddControlGroup(i);
@@ -5500,7 +5500,7 @@ void MainWindow::UnloadMapAssets() {
 
     this->UnloadObjectGfx();
 
-    for (int i = 0; i < static_cast<int32_t>(g_UnitGfxFiles.size()); i++) {
+    for (int i = 0; i < IntSize(g_UnitGfxFiles); i++) {
         if (g_UnitGfxFiles[i]) {
             g_UnitGfxFiles[i]->Deinit();
         }
@@ -6114,7 +6114,7 @@ void MainWindow::StartHatDedicatedServer() {
 
 // 50260a (client: 4fc408)
 void MainWindow::SpawnScenarioMissionUnits(int32_t id, const std::vector<uint32_t>& array) {
-    for (int i = 0; i < static_cast<int32_t>(array.size()); i++) {
+    for (int i = 0; i < IntSize(array); i++) {
         uint16_t uid = array[i];
 
         int32_t unit_info_id = g_GameDataRes.FindHumanByServerId(uid * 10 + 10000);
@@ -6256,12 +6256,12 @@ int32_t MainWindow::RunModalLoopServer() {
 
     this->m_GameSession.RefreshCharacterRosterFiles(0);
 
-    for (int j = 0; j < static_cast<int32_t>(this->m_GameSession.hat_char_ids.size()); j++) {
+    for (int j = 0; j < IntSize(this->m_GameSession.hat_char_ids); j++) {
         HatCharId& curid = this->m_GameSession.hat_char_ids[j];
 
         bool has_file = false;
 
-        for (int k = 0; k < static_cast<int32_t>(this->m_GameSession.characterRosterHatId.size()); k++) {
+        for (int k = 0; k < IntSize(this->m_GameSession.characterRosterHatId); k++) {
             if (curid.id == this->m_GameSession.characterRosterHatId[k].id) {
                 has_file = true;
                 break;
@@ -6305,7 +6305,7 @@ int32_t MainWindow::RunModalLoopServer() {
         FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
 
         std::string local_260;
-        local_260 = StrFormat("%d / %d", j, static_cast<int32_t>(this->m_GameSession.hat_char_ids.size()));
+        local_260 = StrFormat("%d / %d", j, IntSize(this->m_GameSession.hat_char_ids));
         g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, local_260.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
         UnlockBackSurface();
         FlushScreen();
@@ -6442,7 +6442,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
 
     this->m_GameSession.pending_hat_downloads.clear();
 
-    int32_t total = static_cast<int32_t>(this->m_GameSession.hat_char_ids.size());
+    int32_t total = IntSize(this->m_GameSession.hat_char_ids);
     int32_t sent = 0;
     int32_t received = 0;
 
@@ -6510,7 +6510,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
         g_mousept.Update();
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->m_GameSession.pending_hat_downloads.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->m_GameSession.pending_hat_downloads); i++) {
         g_NetStru1_local.SendHatCharRequest(this->m_GameSession.pending_hat_downloads[i]);
     }
     this->m_GameSession.pending_hat_downloads.clear();
@@ -6965,7 +6965,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
         mwnd->vis_map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
     }
 
-    if (idx >= 0 && idx < static_cast<int32_t>(this->characterRosterFilePaths.size())) {
+    if (idx >= 0 && idx < IntSize(this->characterRosterFilePaths)) {
         DiskFile f(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), BinaryFile::kRead);
 
         FileSectionStats* stats = nullptr;
@@ -7183,13 +7183,13 @@ void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
         this->sessionKeyPart1 = k.LowPart;
     }
 
-    VecInsertAt(this->characterRosterNames, static_cast<int32_t>(this->characterRosterNames.size()) - 1, this->character_name);
+    VecInsertAt(this->characterRosterNames, IntSize(this->characterRosterNames) - 1, this->character_name);
 
     std::string fname;
     fname = StrFormat("%u%u.a2c", this->sessionKeyPart1, this->sessionKeyPart2);
     this->characterRosterFilePaths.push_back(fname);
 
-    this->selectedCharacterRosterFileIndex = static_cast<int32_t>(this->characterRosterFilePaths.size()) - 1;
+    this->selectedCharacterRosterFileIndex = IntSize(this->characterRosterFilePaths) - 1;
 
     this->flags = 1;
 
@@ -7331,7 +7331,7 @@ void CGameSession::DeleteSelectedCharacter() {
         HatCharId hid = characterRosterHatId[selectedCharacterRosterFileIndex];
         g_NetStru1_local.SendHatCharRequest(hid);
 
-        for (int i = 0; i < static_cast<int32_t>(hat_char_ids.size()); i++) {
+        for (int i = 0; i < IntSize(hat_char_ids); i++) {
             if (hid.id == hat_char_ids[i].id) {
                 VecRemoveAt(hat_char_ids, i);
                 break;
@@ -7384,7 +7384,7 @@ void CGameSession::SetCharacterStats(int32_t body, int32_t reaction, int32_t min
 
 // 420070 (client: 420ca0)
 std::string CGameSession::GetSelectedRosterPath() {
-    if (this->selectedCharacterRosterFileIndex < static_cast<int32_t>(this->characterRosterFilePaths.size())) {
+    if (this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterFilePaths)) {
         return this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex];
     }
     return std::string();

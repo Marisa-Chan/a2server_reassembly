@@ -18,7 +18,7 @@ static const uint16_t mage_spells[] = { spell::fire_arrow, spell::lightning, spe
 
 // 54c6dd (client: 52f6d1)
 void __cdecl StackItemInArray(std::vector<Item*>* arr, Item* item) {
-    for (int32_t i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*arr); i++) {
         if (item->IsSimpleItem() != 0 && (*arr)[i]->IsSimilar(item)) {
             (*arr)[i]->count += item->count;
             delete item;
@@ -69,7 +69,7 @@ static int32_t __cdecl CompareItemsForSort(const void* a, const void* b) {
 
 // 54c556 (client: 52f566)
 void __cdecl SortItems(std::vector<Item*>* arr) {
-    qsort(arr->data(), static_cast<int32_t>(arr->size()), sizeof(Item*), CompareItemsForSort);
+    qsort(arr->data(), IntSize(*arr), sizeof(Item*), CompareItemsForSort);
 }
 
 // 54f04f (client: 530e71)
@@ -131,7 +131,7 @@ Effect* __cdecl RollItemEffect(int32_t is_warrior, int32_t item_type, int32_t su
     while (attempts < max_attempts) {
         attempts++;
 
-        int32_t last_index = static_cast<int32_t>(g_GameDataRes.magics.size()) - 1;
+        int32_t last_index = IntSize(g_GameDataRes.magics) - 1;
         int32_t* last_slots = &g_GameDataRes.magics[last_index].Values()[0].in_warrior_weapon;
         int32_t total_weight = last_slots[column_index];
 
@@ -228,8 +228,8 @@ void ShopAssortment::ClearItems() {
 // 54c08a (client: 52f328) - reset fields
 void ShopAssortment::Reset() {
     this->arr.resize(0x400);
-    for (int32_t i = 0; i < static_cast<int32_t>(this->arr.size()); i++) {
-        double x = (3.2 / static_cast<int32_t>(this->arr.size())) * i + -1.6;
+    for (int32_t i = 0; i < IntSize(this->arr); i++) {
+        double x = (3.2 / IntSize(this->arr)) * i + -1.6;
         this->arr[i] = 1.0 / std::exp(x * x);
     }
     this->edge_weight = 1.0 / std::exp(2.56);
@@ -265,8 +265,8 @@ void ShopAssortment::AddItemsFlags(std::vector<WorldEquip>* items, AssortFlags f
         material_flags >>= 1;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(shape_ids.size()); i++) {
-        for (int32_t j = 0; j < static_cast<int32_t>(material_ids.size()); j++) {
+    for (int32_t i = 0; i < IntSize(shape_ids); i++) {
+        for (int32_t j = 0; j < IntSize(material_ids); j++) {
             if (flags.allow_warrior_weapons) {
                 this->AddItems(items, shape_ids[i], material_ids[j], ShopAssortment::ADD_WARRIOR_WEAPON, 0);
             }
@@ -285,7 +285,7 @@ void ShopAssortment::AddItemsFlags(std::vector<WorldEquip>* items, AssortFlags f
 
 // 54a420 (client: 52e4fd) - AddItems
 void ShopAssortment::AddItems(std::vector<WorldEquip>* items, int32_t shape, int32_t mat, int32_t item_type, int32_t is_magic) {
-    for (int32_t i = 1; i < static_cast<int32_t>(items->size()); i++) {
+    for (int32_t i = 1; i < IntSize(*items); i++) {
         if ((((*items)[i].shape_material_matrix[shape] >> mat) & 1) == 0) {
             continue;
         }
@@ -334,7 +334,7 @@ void ShopAssortment::AddItems(std::vector<WorldEquip>* items, int32_t shape, int
         }
 
         if (item != nullptr) {
-            int32_t size = static_cast<int32_t>(this->items.size());
+            int32_t size = IntSize(this->items);
             this->items.resize(size + 1);
             this->items[size] = item;
         }
@@ -377,7 +377,7 @@ void ShopAssortment::AddMagicItems(std::vector<MagicItem>* items) {
         effect->effect_id = modifier::teachspell;
         effect->spell_or_damage = (int16_t)spell_id;
 
-        int32_t size = static_cast<int32_t>(this->items.size());
+        int32_t size = IntSize(this->items);
         this->items.resize(size + 1);
         this->items[size] = item;
     }
@@ -397,7 +397,7 @@ void ShopAssortment::AddMagicItems(std::vector<MagicItem>* items) {
             continue;
         }
 
-        int32_t size = static_cast<int32_t>(this->items.size());
+        int32_t size = IntSize(this->items);
         this->items.resize(size + 1);
         this->items[size] = item;
     }
@@ -412,7 +412,7 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
     }
 
     if (this->flags.allow_consumables) {
-        for (int32_t i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->items); i++) {
             if (this->items[i]->item_type == Item::BOOK) {
                 this->items[i]->count = 2;
 
@@ -481,7 +481,7 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
         int32_t pick;
         do {
             attempts++;
-            pick = Random0N(static_cast<int32_t>(this->items.size()) - 1);
+            pick = Random0N(IntSize(this->items) - 1);
             if (this->items[pick]->item_type != Item::BOOK) {
                 break;
             }
@@ -526,14 +526,14 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
 
     if (output == nullptr) {
         Inventory* inv = new Inventory();
-        for (int32_t i = 0; i < static_cast<int32_t>(item_array.size()); i++) {
+        for (int32_t i = 0; i < IntSize(item_array); i++) {
             inv->PutItemIntoBagAtDefault(item_array[i]);
         }
         return inv;
     }
     
-    output->resize(static_cast<int32_t>(item_array.size()));
-    for (int32_t i = 0; i < static_cast<int32_t>(item_array.size()); i++) {
+    output->resize(IntSize(item_array));
+    for (int32_t i = 0; i < IntSize(item_array); i++) {
         output->data()[i] = item_array[i];
     }
     return nullptr;

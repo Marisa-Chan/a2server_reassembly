@@ -63,7 +63,7 @@ void VisInvBase::DrawGlowTrail(int32_t x, int32_t y, int32_t idx) {
 
 // 4a58dc (client: 4a990b)
 TokenEntry* VisInvBase::SplitItem(TokenEntry* o, int32_t num) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
         if (!o->IsStackableWith(entry)) {
             continue;
@@ -91,7 +91,7 @@ TokenEntry* VisInvBase::SplitItem(TokenEntry* o, int32_t num) {
 
 // 4a554f (client: 4a957e)
 int32_t VisInvBase::InsertItem(TokenEntry* o, int32_t idx) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
         if (!o->IsStackableWith(entry)) {
             continue;
@@ -100,22 +100,22 @@ int32_t VisInvBase::InsertItem(TokenEntry* o, int32_t idx) {
         delete o;
         return i;
     }
-    if (idx >= 0 && idx < static_cast<int32_t>(this->grid_source->size())) {
+    if (idx >= 0 && idx < IntSize(*this->grid_source)) {
         VecInsertAt(*this->grid_source, idx, o);
         return idx;
     }
-    if (!this->grid_source->empty() && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
-        VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o);
-        return (static_cast<int32_t>(this->grid_source->size()) - 1) - 1;
+    if (!this->grid_source->empty() && (*this->grid_source)[(IntSize(*this->grid_source) - 1)]->IsEmpty()) {
+        VecInsertAt(*this->grid_source, (IntSize(*this->grid_source) - 1), o);
+        return (IntSize(*this->grid_source) - 1) - 1;
     }
     this->grid_source->push_back(o);
-    return (static_cast<int32_t>(this->grid_source->size()) - 1);
+    return (IntSize(*this->grid_source) - 1);
 }
 
 
 // 4a57a1 (client: 4a97d0)
 TokenEntry* VisInvBase::TakeItemById(uint32_t id) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
         if (id != entry->match_id) {
             continue;
@@ -139,7 +139,7 @@ int32_t VisInvBase::AppendItem(TokenEntry* o) {
     if (this->grid_source == nullptr) {
         return -1;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
         if (!entry->IsStackableWith(o)) {
             continue;
@@ -149,7 +149,7 @@ int32_t VisInvBase::AppendItem(TokenEntry* o) {
         return i;
     }
     this->grid_source->push_back(o);
-    return (static_cast<int32_t>(this->grid_source->size()) - 1);
+    return (IntSize(*this->grid_source) - 1);
 }
 
 
@@ -262,7 +262,7 @@ int32_t VisInvBase::PlaceDraggedItem(int32_t idx) {
 // 4a5aae (client: 4a9add)
 TokenEntry* VisInvBase::PickupSlotItem(int32_t idx, int32_t num) {
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->drag_entry != nullptr || static_cast<int32_t>(this->grid_source->size()) <= idx) {
+    if (main_wnd->drag_entry != nullptr || IntSize(*this->grid_source) <= idx) {
         return nullptr;
     }
     CGameObject* selected = main_wnd->vis_map_context->primary_selected_object;
@@ -296,7 +296,7 @@ void VisInvBase::TickCellAnims() {
         return;
     }
     int32_t total_cells = this->visible_columns * this->visible_rows;
-    int32_t count = static_cast<int32_t>(this->grid_source->size());
+    int32_t count = IntSize(*this->grid_source);
     if (count >= total_cells) {
         count = total_cells;
     }
@@ -371,8 +371,8 @@ void VisInvBase::UpdateVisibleStart() {
     if (this->grid_source == nullptr) {
         return;
     }
-    if (static_cast<int32_t>(this->grid_source->size()) - *this->visible_startref < this->visible_columns * this->visible_rows) {
-        *this->visible_startref = static_cast<int32_t>(this->grid_source->size()) - this->visible_columns * this->visible_rows;
+    if (IntSize(*this->grid_source) - *this->visible_startref < this->visible_columns * this->visible_rows) {
+        *this->visible_startref = IntSize(*this->grid_source) - this->visible_columns * this->visible_rows;
     }
     if (*this->visible_startref < 0) {
         *this->visible_startref = 0;
@@ -392,7 +392,7 @@ void VisInvBase::RefreshCellSprites() {
         return;
     }
     int32_t total_cells = this->visible_columns * this->visible_rows;
-    int32_t count = static_cast<int32_t>(this->grid_source->size());
+    int32_t count = IntSize(*this->grid_source);
     if (count >= total_cells) {
         count = total_cells;
     }
@@ -427,7 +427,7 @@ void VisInvBase::ScrollCellsForward() {
         return;
     }
     int32_t total_cells = this->visible_columns * this->visible_rows;
-    if (static_cast<int32_t>(this->grid_source->size()) <= *this->visible_startref + total_cells) {
+    if (IntSize(*this->grid_source) <= *this->visible_startref + total_cells) {
         return;
     }
     CSprite256* first = this->spr_cells[0];
@@ -516,7 +516,7 @@ void VisBagInventory::Draw() {
                 g_bmp_invarrow1->DrawSubRectMasked(screen_rect.left + edge_width, screen_rect.top + 2, 0, 0, 0x20, 0x58);
             }
         }
-        if (static_cast<int32_t>(this->grid_source->size()) > this->visible_columns + *this->visible_startref) {
+        if (IntSize(*this->grid_source) > this->visible_columns + *this->visible_startref) {
             if (right_arrow_rect.PtInRect(mouse_pt)) {
                 g_bmp_invarrow4->DrawSubRectMasked(screen_rect.left + edge_width + 0x20 + this->visible_columns * 0x50, screen_rect.top + 2, 0, 0, 0x20, 0x58);
             } else {
@@ -532,8 +532,8 @@ void VisBagInventory::Draw() {
     }
 
     int32_t draw_count;
-    if (static_cast<int32_t>(this->grid_source->size()) < this->visible_columns * this->visible_rows) {
-        draw_count = static_cast<int32_t>(this->grid_source->size());
+    if (IntSize(*this->grid_source) < this->visible_columns * this->visible_rows) {
+        draw_count = IntSize(*this->grid_source);
     } else {
         draw_count = this->visible_columns * this->visible_rows;
     }
@@ -737,7 +737,7 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
             // Tangar item_hotkey_find (4AB61A): match against the custom hotkey.
             UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam);
             if (tangar_hotkey != nullptr && this->grid_source != nullptr) {
-                for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+                for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
                     TokenEntry* candidate = (*this->grid_source)[i];
                     // p10mny.xck (4ab621 -> 6e20ee): skip money slot (item_id == 0xFFFF) before MatchesItem
                     if (candidate->item_id != ItemId::REWARD_GOLD && tangar_hotkey->MatchesItem(candidate) != 0) {
@@ -751,7 +751,7 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
             }
 #else
             if (this->grid_source != nullptr) {
-                for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+                for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
                     if (main_wnd->m_GameSession.shortcuts[wparam].MatchesItem((*this->grid_source)[i]) != 0) {
                         TokenEntry* entry = this->PickupSlotItem(i, 1);
                         if (entry != nullptr) {
@@ -793,7 +793,7 @@ const char* VisBagInventory::GetHint() {
     }
 
     int32_t idx = *this->visible_startref + ((mouse_x - 0x20) - edge_width) / 0x50;
-    if (idx >= static_cast<int32_t>(this->grid_source->size())) {
+    if (idx >= IntSize(*this->grid_source)) {
         return TxtFile::AllLines[0x3a];
     }
     TokenEntry* entry = (*this->grid_source)[idx];
@@ -827,14 +827,14 @@ int32_t VisBagInventory::GetSlotAt(const Point& pt) {
             return *this->visible_startref;
         }
         if (pt.x >= edge_width + 0x20 + this->visible_columns * 0x50) {
-            if (*this->visible_startref + this->visible_columns * this->visible_rows - 1 < static_cast<int32_t>(this->grid_source->size())) {
+            if (*this->visible_startref + this->visible_columns * this->visible_rows - 1 < IntSize(*this->grid_source)) {
                 return *this->visible_startref + this->visible_columns * this->visible_rows - 1;
             }
         }
     }
 
     int32_t idx = *this->visible_startref + ((pt.x - 0x20) - edge_width) / 0x50;
-    if (idx >= static_cast<int32_t>(this->grid_source->size())) {
+    if (idx >= IntSize(*this->grid_source)) {
         return -1;
     }
     return idx;
@@ -988,7 +988,7 @@ void VisInvExtBase::Draw() {
     }
 
     int32_t total_cells = this->visible_columns * this->visible_rows;
-    int32_t draw_count = static_cast<int32_t>(this->grid_source->size());
+    int32_t draw_count = IntSize(*this->grid_source);
     if (draw_count >= total_cells) {
         draw_count = total_cells;
     }
@@ -1056,8 +1056,8 @@ void VisInvExtBase::Draw() {
                 cost_arr = &shop->bmp_cost_small;
             }
             int32_t digits = (int32_t)log10((double)entry->GetAttribute(1));
-            if (digits > (static_cast<int32_t>(cost_arr->size()) - 1)) {
-                digits = (static_cast<int32_t>(cost_arr->size()) - 1);
+            if (digits > (IntSize(*cost_arr) - 1)) {
+                digits = (IntSize(*cost_arr) - 1);
             }
             CBmp64* cost_bmp = (*cost_arr)[digits];
             // the tag is right-anchored: shift left by its width before drawing
@@ -1090,7 +1090,7 @@ int32_t VisInvExtBase::OnLButtonDblClk(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
     int32_t idx = this->GetSlotAtPoint(pos);
     MainWindow* main_wnd = GetMainWindow();
-    if (idx >= 0 && static_cast<int32_t>(this->grid_source->size()) > idx) {
+    if (idx >= 0 && IntSize(*this->grid_source) > idx) {
         TokenEntry* entry = (*this->grid_source)[idx];
         if (entry->IsQuestTreasure() == 0) {
             this->PickupSlotItem(idx, 1);
@@ -1183,7 +1183,7 @@ int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, Point pos) {
     }
     if (wparam & 1) {
         MainWindow* main_wnd = GetMainWindow();
-        if (main_wnd->drag_src_slot >= 0 && main_wnd->drag_src_slot < static_cast<int32_t>(this->grid_source->size()) && main_wnd->drag_entry == nullptr) {
+        if (main_wnd->drag_src_slot >= 0 && main_wnd->drag_src_slot < IntSize(*this->grid_source) && main_wnd->drag_entry == nullptr) {
             int32_t stack_count = (*this->grid_source)[main_wnd->drag_src_slot]->count;
             int32_t count;
 #ifdef A2CLIENT
@@ -1225,7 +1225,7 @@ int32_t VisInvExtBase::GetSlotAtPoint(const Point& pt) {
     for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
         if (this->cell_rects[i].PtInRect(rel)) {
             int32_t idx = i + *this->visible_startref;
-            if (idx <= (static_cast<int32_t>(this->grid_source->size()) - 1) && (*this->grid_source)[idx]->item_id != ItemId::EMPTY_EQUIP_SLOT) {
+            if (idx <= (IntSize(*this->grid_source) - 1) && (*this->grid_source)[idx]->item_id != ItemId::EMPTY_EQUIP_SLOT) {
                 return idx;
             }
         }
@@ -1256,7 +1256,7 @@ const char* VisInvExtBase::GetHint() {
 
 // 4b4fd1 (client: 4b99a1)
 void VisInvExtBase::ClampVisibleStart() {
-    int32_t size = static_cast<int32_t>(this->grid_source->size());
+    int32_t size = IntSize(*this->grid_source);
     if (size - *this->visible_startref < this->visible_columns * this->visible_rows) {
         int32_t start = size - this->visible_columns * this->visible_rows;
         if (start <= 0) {
@@ -1337,7 +1337,7 @@ void VisInvExtBase::InitCellRects() {
 // 4b4daa (client: 4b977a)
 void VisInvExtBase::ReplaceGridEntries(std::vector<TokenEntry*>* arr) {
     if (this->GetTransferTab() != 4) {
-        for (int32_t i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+        for (int32_t i = 0; i < IntSize(*arr); i++) {
             (*arr)[i]->slot_code = this->GetTransferTab();
         }
     }
@@ -1438,7 +1438,7 @@ int32_t VisInvExtBase::EndItemDrag() {
 
 // 4b7a9f (client: 4bc469)
 TokenEntry* VisShopShelfGrid::SplitItem(TokenEntry* o, int32_t num) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
         if (!o->IsStackableWith(entry)) {
             continue;
@@ -1493,7 +1493,7 @@ void VisShopShelfGrid::Draw() {
             this->DrawUpArrowIdle();
         }
     }
-    if (static_cast<int32_t>(this->grid_source->size()) - *this->visible_startref > this->visible_columns * this->visible_rows) {
+    if (IntSize(*this->grid_source) - *this->visible_startref > this->visible_columns * this->visible_rows) {
         Point pos(g_mousept.GetX(), g_mousept.GetY());
         Rect rc = this->down_arrow_rect;
         rc.OffsetRect(topleft.x, topleft.y);
@@ -1509,7 +1509,7 @@ void VisShopShelfGrid::Draw() {
 // 4b790d (client: 4bc2d7)
 int32_t VisShopShelfGrid::InsertItem(TokenEntry* o, int32_t idx) {
     o->slot_code = o->gap_0x14 + 5;
-    if (o->slot_code >= 5 && o->slot_code <= 8 && o->gap_0x1c >= 0 && o->gap_0x1c < static_cast<int32_t>(this->grid_source->size())) {
+    if (o->slot_code >= 5 && o->slot_code <= 8 && o->gap_0x1c >= 0 && o->gap_0x1c < IntSize(*this->grid_source)) {
         TokenEntry* entry = (*this->grid_source)[o->gap_0x1c];
         if (entry->IsDepleted()) {
             *entry = *o;
@@ -1518,16 +1518,16 @@ int32_t VisShopShelfGrid::InsertItem(TokenEntry* o, int32_t idx) {
         }
         return o->gap_0x1c;
     }
-    if (idx >= 0 && idx < static_cast<int32_t>(this->grid_source->size())) {
+    if (idx >= 0 && idx < IntSize(*this->grid_source)) {
         VecInsertAt(*this->grid_source, idx, o);
         return idx;
     }
-    if (!this->grid_source->empty() && (*this->grid_source)[(static_cast<int32_t>(this->grid_source->size()) - 1)]->IsEmpty()) {
-        VecInsertAt(*this->grid_source, (static_cast<int32_t>(this->grid_source->size()) - 1), o);
-        return (static_cast<int32_t>(this->grid_source->size()) - 1) - 1;
+    if (!this->grid_source->empty() && (*this->grid_source)[(IntSize(*this->grid_source) - 1)]->IsEmpty()) {
+        VecInsertAt(*this->grid_source, (IntSize(*this->grid_source) - 1), o);
+        return (IntSize(*this->grid_source) - 1) - 1;
     }
     this->grid_source->push_back(o);
-    return (static_cast<int32_t>(this->grid_source->size()) - 1);
+    return (IntSize(*this->grid_source) - 1);
 }
 
 
@@ -1918,7 +1918,7 @@ void VisShopBagGrid::Draw() {
             this->DrawUpArrowIdle();
         }
     }
-    if (static_cast<int32_t>(this->grid_source->size()) - *this->visible_startref > this->visible_columns * this->visible_rows) {
+    if (IntSize(*this->grid_source) - *this->visible_startref > this->visible_columns * this->visible_rows) {
         Point pos(g_mousept.GetX(), g_mousept.GetY());
         Rect rc = this->down_arrow_rect;
         rc.OffsetRect(topleft.x, topleft.y);
@@ -2042,7 +2042,7 @@ TokenEntry* VisShopBuyGrid::TakeItemByIdAndSlot(int32_t id1, int32_t id2) {
     if (this->grid_source == nullptr) {
         return nullptr;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
         if (entry->match_id != id1) {
             continue;
@@ -2316,7 +2316,7 @@ int32_t VisShopBuyGrid::IsBuyGridFull(TokenEntry* o) {
             return 0;
         }
     }
-    return static_cast<int32_t>(this->grid_source->size()) >= this->visible_columns * this->visible_rows;
+    return IntSize(*this->grid_source) >= this->visible_columns * this->visible_rows;
 }
 
 
@@ -2325,7 +2325,7 @@ int32_t VisShopBuyGrid::AppendItem(TokenEntry* o) {
     if (this->grid_source == nullptr) {
         return -1;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
+    for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
         if (entry->match_id != o->match_id) {
             continue;
@@ -2337,10 +2337,10 @@ int32_t VisShopBuyGrid::AppendItem(TokenEntry* o) {
         delete o;
         return i;
     }
-    if (static_cast<int32_t>(this->grid_source->size()) < this->visible_columns * this->visible_rows) {
+    if (IntSize(*this->grid_source) < this->visible_columns * this->visible_rows) {
         this->grid_source->push_back(o);
     }
-    return static_cast<int32_t>(this->grid_source->size()) - 1;
+    return IntSize(*this->grid_source) - 1;
 }
 
 

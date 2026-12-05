@@ -77,7 +77,7 @@ Spell::Spell(const std::string& name) {
     this->max_range = 1;
     this->spell_id = 0;
 
-    for (int i = 0; i < static_cast<int32_t>(g_GameDataRes.spells.size()); i++) {
+    for (int i = 0; i < IntSize(g_GameDataRes.spells); i++) {
         if (g_GameDataRes.spells[i].name == name) {
             this->spell_id = i;
             break;
@@ -327,7 +327,7 @@ SpellBook::~SpellBook() {
         return;
     }
     #endif
-    for (int i = 0; i < static_cast<int32_t>(this->spells.size()); ++i) {
+    for (int i = 0; i < IntSize(this->spells); ++i) {
         delete this->spells[i];
         this->spells[i] = nullptr;
     }
@@ -337,7 +337,7 @@ SpellBook::~SpellBook() {
 void SpellBook::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->current_spell_index;
-        int32_t count = static_cast<int32_t>(this->spells.size());
+        int32_t count = IntSize(this->spells);
         ar << count;
         for (int32_t i = 1; i < count; i++) {
             ar.WriteObject(this->spells[i]);
@@ -356,7 +356,7 @@ void SpellBook::Serialize(BinaryArchive& ar) {
 // 53dd3d (client: 526190) - Calculate spellbook bitmask for this unit's spells.
 int32_t SpellBook::CalcSpellMask() {
     int32_t mask = 0;
-    for (int32_t i = 1; i < static_cast<int32_t>(this->spells.size()); i++) {
+    for (int32_t i = 1; i < IntSize(this->spells); i++) {
         if (this->spells[i] != nullptr) {
             mask |= 1 << i;
         }
@@ -366,7 +366,7 @@ int32_t SpellBook::CalcSpellMask() {
 
 // 53d7f0 (client: 525f8a) - Add/replace a spell in the book
 void SpellBook::SetSpell(int32_t spell_id, Spell* spell) {
-    if (spell_id < static_cast<int32_t>(this->spells.size())) {
+    if (spell_id < IntSize(this->spells)) {
         delete this->spells[spell_id];
     } else {
         this->spells.resize(spell_id + 1);
@@ -376,7 +376,7 @@ void SpellBook::SetSpell(int32_t spell_id, Spell* spell) {
 
 // 53dbc5 (client: 5260d0)
 void SpellBook::RefreshForHumanoid(Humanoid* humanoid) {
-    for (int index = 1; index < static_cast<int32_t>(this->spells.size()); ++index) {
+    for (int index = 1; index < IntSize(this->spells); ++index) {
         Spell* spell = this->spells[index];
         if (spell != nullptr) {
             uint8_t spell_id = spell->spell_id;
@@ -962,7 +962,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
 // 53db79 (client: 52607d) - Look up spell in book by id
 Spell* SpellBook::GetSpell(int spell_id) {
-    if ((uint32_t)spell_id >= static_cast<int32_t>(this->spells.size())) {
+    if ((uint32_t)spell_id >= IntSize(this->spells)) {
         return nullptr;
     }
     

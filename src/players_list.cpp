@@ -356,7 +356,7 @@ void PlayersList::ProcessPlayerTimeouts() {
 
             // Add login to FileList if not already present.
             uint32_t already_in_list = 0;
-            for (int32_t i = 0; i < static_cast<int32_t>(g_Server->FileList.size()); i++) {
+            for (int32_t i = 0; i < IntSize(g_Server->FileList); i++) {
                 if (strcmp(g_Server->FileList[i].c_str(), player->login.c_str()) == 0) {
                     already_in_list = 1;
                 }
@@ -527,7 +527,7 @@ void PlayersList::Serialize(BinaryArchive& ar) {
     g_Server->saved_ptr_map[nullptr] = nullptr;
 
     if (ar.IsStoring()) {
-        ar << static_cast<int32_t>(this->list.size());
+        ar << IntSize(this->list);
         for (Player* player : this->list) {
             ar.WriteObject(player);
         }

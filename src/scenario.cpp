@@ -841,7 +841,7 @@ void __stdcall ScenarioSave(BinaryFile* fl) {
         }
     }
 
-    int32_t num = static_cast<int32_t>(g_availableLocations.size());
+    int32_t num = IntSize(g_availableLocations);
     fl->Write(&num, 4);
 
     int i = 0;

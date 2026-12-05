@@ -82,7 +82,7 @@ std::string XorRegString(const std::string& str) {
     const int32_t key = 0x1c;
 #endif
     std::string tmp = str;
-    for (int i = 0; i < static_cast<int32_t>(str.size()); i++) {
+    for (int i = 0; i < IntSize(str); i++) {
         tmp[i] = tmp[i] ^ (i + key);
     }
     return tmp;

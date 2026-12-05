@@ -521,14 +521,14 @@ void VisTown::UpdateAmbientEvents() {
         this->bbird_delay = GetRandS16(5000) + 2000;
         this->bbird_last_tick = now;
         this->bbird_frame = 0;
-        this->spr_cur_bbird = this->spr_bbird[GetRandS16(static_cast<int32_t>(this->spr_bbird.size()))];
+        this->spr_cur_bbird = this->spr_bbird[GetRandS16(IntSize(this->spr_bbird))];
         this->town_anim |= 0x200;
     }
     if ((now - this->horse_last_tick) > (uint32_t)this->horse_delay) {
         this->horse_delay = GetRandS16(5000) + 2000;
         this->horse_last_tick = now;
         this->horse_frame = 0;
-        this->horse_anim_index = GetRandS16(static_cast<int32_t>(this->spr_horse.size()));
+        this->horse_anim_index = GetRandS16(IntSize(this->spr_horse));
         this->spr_cur_horse = this->spr_horse[this->horse_anim_index];
         this->town_anim |= 0x100;
     }
@@ -836,7 +836,7 @@ void VisTown::FreeTownGfx() {
         delete item;
     }
     this->bmp_flugel.clear();
-    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_birds.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->spr_birds); i++) {
         if (this->spr_birds[i] != nullptr) {
             delete this->spr_birds[i];
         }
@@ -844,7 +844,7 @@ void VisTown::FreeTownGfx() {
     }
     this->spr_birds.clear();
     this->spr_cur_horse = nullptr;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_horse.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->spr_horse); i++) {
         if (this->spr_horse[i] != nullptr) {
             delete this->spr_horse[i];
         }
@@ -852,7 +852,7 @@ void VisTown::FreeTownGfx() {
     }
     this->spr_horse.clear();
     this->spr_cur_bbird = nullptr;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_bbird.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->spr_bbird); i++) {
         if (this->spr_bbird[i] != nullptr) {
             delete this->spr_bbird[i];
         }
@@ -951,7 +951,7 @@ void VisTown::LoadTownGfx() {
     int32_t horse_group = GetRandS16(5);
     this->horse_position.x = horse_spawn_tbl[horse_group][0];
     this->horse_position.y = horse_spawn_tbl[horse_group][1];
-    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_horse.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->spr_horse); i++) {
         std::string name;
         name = StrFormat("graphics\\interface\\TownBirds\\HORSE%d\\A%d\\sprites.16a", horse_group + 1, i + 1);
         CA16* spr = new CA16(name.c_str());
@@ -963,7 +963,7 @@ void VisTown::LoadTownGfx() {
     int32_t bbird_group = GetRandS16(4);
     this->bbird_position.x = bbird_spawn_tbl[bbird_group][0];
     this->bbird_position.y = bbird_spawn_tbl[bbird_group][1];
-    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_bbird.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->spr_bbird); i++) {
         std::string name;
         name = StrFormat("graphics\\interface\\TownBirds\\BABA%d\\A%d\\sprites.16a", bbird_group + 1, i + 1);
         CA16* spr = new CA16(name.c_str());
@@ -1297,7 +1297,7 @@ void VisTownKaarg::AdvanceGateAnim() {
 // 4d65dd (client: 4daef7)
 void VisTownKaarg::AdvanceGirl1Anim() {
     this->bbird_frame++;
-    if (this->bbird_frame == static_cast<int32_t>(this->bmp_girl1[this->girl1_group].size())) {
+    if (this->bbird_frame == IntSize(this->bmp_girl1[this->girl1_group])) {
         this->bbird_frame = 0;
         this->girl1_group = -1;
         this->town_anim &= ~0x200u;
@@ -1308,7 +1308,7 @@ void VisTownKaarg::AdvanceGirl1Anim() {
 // 4d6655 (client: 4daf6c)
 void VisTownKaarg::AdvanceGirl2Anim() {
     this->girl2_frame++;
-    if (this->girl2_frame == static_cast<int32_t>(this->bmp_girl2[this->girl2_group].size())) {
+    if (this->girl2_frame == IntSize(this->bmp_girl2[this->girl2_group])) {
         this->girl2_frame = 0;
         this->girl2_group = -1;
         this->town_anim &= ~4u;
@@ -1319,7 +1319,7 @@ void VisTownKaarg::AdvanceGirl2Anim() {
 // 4d66ca (client: 4dafe1)
 void VisTownKaarg::AdvanceGuardAnim() {
     this->fighter_frame++;
-    if (this->fighter_frame == static_cast<int32_t>(this->bmp_guard.size())) {
+    if (this->fighter_frame == IntSize(this->bmp_guard)) {
         this->fighter_frame = 0;
         this->town_anim &= ~0x800u;
     }
@@ -1329,7 +1329,7 @@ void VisTownKaarg::AdvanceGuardAnim() {
 // 4d6728 (client: 4db03c)
 void VisTownKaarg::AdvanceDervishAnim() {
     this->dervish_frame++;
-    if (this->dervish_frame == static_cast<int32_t>(this->bmp_dervish.size())) {
+    if (this->dervish_frame == IntSize(this->bmp_dervish)) {
         this->dervish_frame = 0;
         this->town_anim &= ~0x400u;
     }
@@ -1752,7 +1752,7 @@ void VisTownDruid::AdvanceTavernAnim() {
     }
     if (this->tavern_group >= 0) {
         this->tavern_frame++;
-        if (this->tavern_frame == static_cast<int32_t>(this->tavern_frame_group[this->tavern_group].size())) {
+        if (this->tavern_frame == IntSize(this->tavern_frame_group[this->tavern_group])) {
             this->tavern_frame = 0;
             this->tavern_group = -1;
             this->town_anim &= ~2u;
@@ -1765,7 +1765,7 @@ void VisTownDruid::AdvanceTavernAnim() {
 void VisTownDruid::AdvanceShopAnim() {
     if (this->shop_group >= 0) {
         this->shop_frame++;
-        if (this->shop_frame == static_cast<int32_t>(this->shop_frame_group[this->shop_group].size())) {
+        if (this->shop_frame == IntSize(this->shop_frame_group[this->shop_group])) {
             this->shop_frame = 0;
             this->shop_group = -1;
             this->town_anim &= ~1u;

@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/int_size.h"
+
 template <typename T>
 struct VecTypeIdentity {
     using type = T;

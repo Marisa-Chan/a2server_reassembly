@@ -653,7 +653,7 @@ void MusicPlayer::SetPlayList(const std::vector<std::string>& plist) {
     if (this->ds_buffer) {
         this->OnEndTrack();
         this->playlist = plist;
-        int sz = static_cast<int32_t>(this->playlist.size());
+        int sz = IntSize(this->playlist);
         this->track_ids.resize(sz);
         this->StartPlayTrack(rand() % sz);
     }
@@ -755,7 +755,7 @@ void MusicPlayer::Update(uint32_t tm) {
         if ((sample_count > play_cursor && sample_count > this->end_pos && play_cursor > this->end_pos) ||
             (sample_count < play_cursor && sample_count < this->end_pos && play_cursor > this->end_pos)) {
             if (this->play_mode == 0) {
-                this->current_track_id = (this->current_track_id + 1) % static_cast<int32_t>(this->playlist.size());
+                this->current_track_id = (this->current_track_id + 1) % IntSize(this->playlist);
             }
             this->elapsed_time = 0;
             this->end_pos = this->buffer_size;
@@ -823,12 +823,12 @@ void MusicPlayer::ReadPortion(uint8_t* buf) {
         this->track_wrap_pending = 1;
 
 #ifdef A2CLIENT
-        if (g_CurrentMusicTrack < 0 || g_CurrentMusicTrack >= static_cast<int32_t>(this->playlist.size())) {
+        if (g_CurrentMusicTrack < 0 || g_CurrentMusicTrack >= IntSize(this->playlist)) {
 #else
         if (g_CurrentMusicTrack < 0) {
 #endif
             if (this->play_mode == 0) {
-                this->OpenTrack((this->current_track_id + 1) % static_cast<int32_t>(this->playlist.size()));
+                this->OpenTrack((this->current_track_id + 1) % IntSize(this->playlist));
             } else {
                 this->OpenTrack(this->current_track_id);
             }
@@ -1206,7 +1206,7 @@ void UpdatePositionalMusic(int32_t x, int32_t y) {
     int32_t best = -1;
     double best_dist = 1e20;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(g_mapmusicinfos.size()); i++) {
+    for (int32_t i = 0; i < IntSize(g_mapmusicinfos); i++) {
         MapMusicInfo* info = g_mapmusicinfos[i];
         if (info->x == 0 && info->y == 0) {
             if (best_dist > 1e15) {

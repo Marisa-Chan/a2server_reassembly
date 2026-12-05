@@ -27,7 +27,7 @@ CMultiShopShelf::~CMultiShopShelf() {
 
 // 545865 (client: 52b591)
 void CMultiShopShelf::ClearItems() {
-    for (int i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
+    for (int i = 0; i < IntSize(this->items); i++) {
         #ifndef A2CLIENT
         // bug_0010: skip deleting zombie items (zeroed vtable)
         if (*reinterpret_cast<void**>(this->items[i]) != nullptr) {
@@ -42,7 +42,7 @@ void CMultiShopShelf::ClearItems() {
 
 // 54546e (client: 52b4fd) - remove item at index
 void CMultiShopShelf::RemoveItemAt(int32_t index) {
-    if (index >= static_cast<int32_t>(this->items.size()) || index < 0) {
+    if (index >= IntSize(this->items) || index < 0) {
         return;
     }
     VecRemoveAt(this->items, index);
@@ -50,7 +50,7 @@ void CMultiShopShelf::RemoveItemAt(int32_t index) {
 
 // 5453e8 (client: 52b473) - pick item from shelf
 Item* CMultiShopShelf::PickItem(int32_t slot, int32_t count) {
-    if (slot >= static_cast<int32_t>(this->items.size()) || slot < 0) {
+    if (slot >= IntSize(this->items) || slot < 0) {
         return nullptr;
     }
 
@@ -84,7 +84,7 @@ int32_t CMultiShopShelf::AddItem(Item** item_ptr) {
 
 // 545528 (client: 52b531) - decrease refcount of all items and remove them from the shelf
 void CMultiShopShelf::ReleaseItems() {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->items); i++) {
         this->items[i]->shelf_refcount -= 1;
     }
     this->items.clear();
@@ -370,7 +370,7 @@ CMultiShopTemplate::CMultiShopTemplate(Shop* shop) {
 
 // 546da4 (client: 52c05e)
 CMultiShopTemplate::~CMultiShopTemplate() {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->shop_instances); i++) {
         CMultiShopInstance* inst = this->shop_instances[i];
         if (inst != nullptr) {
             delete inst;
@@ -394,7 +394,7 @@ void CMultiShopTemplate::NotifyOtherInstances(CMultiShopInstance* inst, int shel
 
 // 54740c (client: 52c395) - find shop instance index for unit's owner
 int CMultiShopTemplate::FindInstanceIndex(Unit* unit) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->shop_instances); i++) {
         if (this->shop_instances[i]->unit->pOwner == unit->pOwner) {
             return i;
         }
@@ -492,7 +492,7 @@ bool CMultiShopTemplate::OpenShopFor(Unit* unit) {
         return true;
     }
 #endif
-    if (static_cast<int32_t>(this->shop_instances.size()) >= 250) {
+    if (IntSize(this->shop_instances) >= 250) {
         return false;
     }
     if (this->shelves[0].items.empty()) {
@@ -522,7 +522,7 @@ int32_t CMultiShopTemplate::GenerateAssortment() {
         AssortGenParams* p = &params[i];
         assort.GenerateAssortment(p);
         assort.ArrangeShelfs(p->max_count, p->max_same_count, p->min_cost, p->max_cost, &this->shelves[i].items);
-        for (int32_t j = 0; j < static_cast<int32_t>(this->shelves[i].items.size()); j++) {
+        for (int32_t j = 0; j < IntSize(this->shelves[i].items); j++) {
             this->shelves[i].items[j]->shelf_id = this->shelves[i].shelf_id;
         }
     }
@@ -536,7 +536,7 @@ CMultiShopInstance* CMultiShopTemplate::CreateInstance(Unit* unit) {
     instance->shop_template = this;
     this->active_instances += 1;
     for (int32_t i = 0; i < 4; i++) {
-        instance->shelves[i].items.resize(static_cast<int32_t>(this->shelves[i].items.size()));
+        instance->shelves[i].items.resize(IntSize(this->shelves[i].items));
         int32_t added_items = 0;
         for (Item* item : this->shelves[i].items) {
             if (item->count != 0) {
@@ -571,7 +571,7 @@ bool CMultiShopTemplate::CloseInstance(Humanoid* humanoid) {
     VecRemoveAt(this->shop_instances, index);
     delete instance;
     for (int32_t i = 0; i < 4; i++) {
-        for (int32_t j = 0; j < static_cast<int32_t>(this->shelves[i].items.size()); j++) {
+        for (int32_t j = 0; j < IntSize(this->shelves[i].items); j++) {
             Item* item = this->shelves[i].items[j];
             if (item->count == 0 && item->shelf_refcount == 0) {
                 this->shelves[i].RemoveItemAt(j);
@@ -592,7 +592,7 @@ void CMultiShopTemplate::RefreshTick() {
         this->refresh_assortment_counter += 1;
         this->TryRefreshAssortment();
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size());) {
+    for (int32_t i = 0; i < IntSize(this->shop_instances);) {
         Unit* unit = this->shop_instances[i]->unit;
         if (unit->pOwner == nullptr) {
             this->CloseInstance(static_cast<Humanoid*>(unit));

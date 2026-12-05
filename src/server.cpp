@@ -127,8 +127,8 @@ void PasswordManager::Load() {
         file.ReadString(skip);
         char buf[1024];
         strcpy(buf, login.c_str());
-        buf[static_cast<int32_t>(login.size())] = '\x01';
-        strcpy(buf + static_cast<int32_t>(login.size()) + 1, password.c_str());
+        buf[IntSize(login)] = '\x01';
+        strcpy(buf + IntSize(login) + 1, password.c_str());
         this->content.push_back(buf);
     }
     file.Close();
@@ -450,14 +450,14 @@ void Server::ScanSavedCharacters() {
     }
 
 #ifndef A2CLIENT
-    for (int32_t i = 0; i < static_cast<int32_t>(files.size()); i++) {
+    for (int32_t i = 0; i < IntSize(files); i++) {
         DeleteFileA(files[i].c_str());
     }
 
     DeleteFileA((g_ServerConfig.chr_base + "info.map").c_str());
 #else
     std::error_code ec;
-    for (int i = 0; i < static_cast<int32_t>(files.size()); i++) {
+    for (int i = 0; i < IntSize(files); i++) {
         std::filesystem::remove(files[i].c_str(), ec);
     }
 
@@ -539,7 +539,7 @@ int MapLoader::LoadMap(std::string map_name) {
     while (pos != g_PlayersList->list.end()) {
         Player* player = *pos++;
 
-        if (static_cast<int32_t>(alm->map_players.size()) > player->player_id - 1) {
+        if (IntSize(alm->map_players) > player->player_id - 1) {
             for (int32_t i = 0; i < 16; i++) {
                 MapPlayerData* mpd = alm->map_players[player->player_id - 1];
                 g_World->diplomacy.diplomacy[player->player_id][i + 1] = mpd->diplomacy[i];
@@ -604,7 +604,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
 
     g_QuestMap.DeleteGlues();
 
-    for (int32_t i = 0; i < static_cast<int32_t>(alm->map_buildings.size()); i++) {
+    for (int32_t i = 0; i < IntSize(alm->map_buildings); i++) {
         MapBuildingData* bd = alm->map_buildings[i];
         if (bd == nullptr) {
             continue;
@@ -843,14 +843,14 @@ void MapLoader::SpawnAiGroupOutposts(MapAlm* alm) {
 
 // 59c3fb (client: 56b2ab)
 void MapLoader::CreatePlayers(MapAlm* alm) {
-    for (int32_t i = 1; i <= static_cast<int32_t>(alm->map_players.size()); i++) {
+    for (int32_t i = 1; i <= IntSize(alm->map_players); i++) {
         MapPlayerData* player_data = alm->map_players[i - 1];
         if (player_data == nullptr) {
             continue;
         }
 
         Player* player;
-        if (g_Server->multiplayer == 0 && i == 1 && static_cast<int32_t>(g_PlayersList->list.size()) == 1) {
+        if (g_Server->multiplayer == 0 && i == 1 && IntSize(g_PlayersList->list) == 1) {
             player = g_PlayersList->list.front();
         } else {
             player = new Player();
@@ -875,7 +875,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         return;
     }
 
-    for (int32_t i = 1; i <= static_cast<int32_t>(alm->units_datas.size()); i++) {
+    for (int32_t i = 1; i <= IntSize(alm->units_datas); i++) {
         MapUnitData* unit_data = alm->units_datas[i - 1];
         if (unit_data == nullptr) {
             continue;
@@ -1457,7 +1457,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
         }
     }
 
-    for (int trig_idx = 0; trig_idx < static_cast<int32_t>(alm->map_logic_triggers.size()); ++trig_idx) {
+    for (int trig_idx = 0; trig_idx < IntSize(alm->map_logic_triggers); ++trig_idx) {
         auto trigger_data = &alm->map_logic_triggers[trig_idx];
         if (trigger_data->check_ids[0] == 0) {
             continue;
@@ -1611,7 +1611,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
         }
         
         // Process items
-        for (int32_t item_idx = 0; item_idx < static_cast<int32_t>(sack_data->item_ids.size()); item_idx++) {
+        for (int32_t item_idx = 0; item_idx < IntSize(sack_data->item_ids); item_idx++) {
             uint16_t item_id = static_cast<uint16_t>(sack_data->item_ids[item_idx]);
             Item* item = g_GameDataRes.CreateItemById(item_id);
             
@@ -1650,7 +1650,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
                     }
                     
                     // Add modifier effects
-                    for (int32_t i = 0; i < static_cast<int32_t>(effect_data->modifiers_data.size()); i++) {
+                    for (int32_t i = 0; i < IntSize(effect_data->modifiers_data); i++) {
                         MapEffectModifier* mod = &effect_data->modifiers_data[i];
                         Effect* effect = new Effect();
                         
@@ -1951,7 +1951,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
         std::vector<uint16_t> encode_list;
         MapStuff_Instance->EncodeTerrain(&encode_list);
 
-        int32_t count = static_cast<int32_t>(encode_list.size());
+        int32_t count = IntSize(encode_list);
         uint16_t* src_ptr = encode_list.data();
         std::memcpy(&pkt.buf, src_ptr, count * 2);
         pkt.count = count;
@@ -2145,7 +2145,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 6. Banned name check
-    for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_names.size()); ++i) {
+    for (int i = 0; i < IntSize(g_ServerConfig.banned_names); ++i) {
         if (std::strcmp(nickname.c_str(), g_ServerConfig.banned_names[i].c_str()) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Banned name)");
             if (Block != nullptr) {
@@ -2165,7 +2165,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // --- 8. Name too short ---
-    if (static_cast<int32_t>(nickname.size()) <= 2) {
+    if (IntSize(nickname) <= 2) {
         LogMessage("Player " + name + " login " + login + " has been rejected (varName too short)");
         if (Block != nullptr) {
             delete[] Block;
@@ -2296,7 +2296,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // Pad to at least length 3 with '-'.
-    while (static_cast<int32_t>(var_34.size()) < 3) {
+    while (IntSize(var_34) < 3) {
         var_34 += '-';
     }
 
@@ -2883,7 +2883,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
         x = player->main_unit->position->GetX();
         y = player->main_unit->position->GetY();
 
-        for (int i = 0; i < static_cast<int32_t>(args.size()); ++i) {
+        for (int i = 0; i < IntSize(args); ++i) {
             switch (args[i]) {
                 case 'n': case 'N': case 'u': case 'U': y -= 1; break;
                 case 's': case 'S': case 'd': case 'D': y += 1; break;
@@ -2989,7 +2989,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
             emit(line);
         }
         if (cs.sack != nullptr) {
-            int item_cnt = (cs.sack->inventory != nullptr) ? (int)static_cast<int32_t>(cs.sack->inventory->items.size()) : -1;
+            int item_cnt = (cs.sack->inventory != nullptr) ? (int)IntSize(cs.sack->inventory->items) : -1;
             line = StrFormat("    sack: %p id=%u gold=%d items=%d",
                         (void*)cs.sack, (unsigned)cs.sack->building_id, (int)cs.sack->money, item_cnt);
             emit(line);
@@ -3180,9 +3180,9 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 std::vector<uint32_t>& map_times = g_ServerConfig.map_durations;
                 int32_t map_index = (int32_t)g_ServerConfig.current_map_index;
 
-                if (map_index == static_cast<int32_t>(map_files.size()) - 1) {
+                if (map_index == IntSize(map_files) - 1) {
                     g_NetStru1_main.AnnouncePlayerName("This is the last map in the pool, voting is closed. The next map will be chosen randomly.", player);
-                } else if (map_index == static_cast<int32_t>(map_files.size()) - 2) {
+                } else if (map_index == IntSize(map_files) - 2) {
                     g_NetStru1_main.AnnouncePlayerName("There is only one map left in the pool, voting is closed.", player);
                 } else {
                     // Map basenames for easier matching.
@@ -3207,7 +3207,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 
                     if (!args.empty()) {
                         std::vector<std::string> matching_maps;
-                        for (int32_t i = map_index + 1; i < static_cast<int32_t>(map_files.size()); i++) {
+                        for (int32_t i = map_index + 1; i < IntSize(map_files); i++) {
                             if (StrFind(all_map_names[i], args.c_str()) >= 0) {
                                 matching_maps.push_back(all_map_names[i]);
                             }
@@ -3268,7 +3268,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 
                         int32_t next_map_index = -1;
                         if (!next_map.empty()) {
-                            for (int32_t i = 0; i < static_cast<int32_t>(map_files.size()); i++) {
+                            for (int32_t i = 0; i < IntSize(map_files); i++) {
                                 if (strcmp(all_map_names[i].c_str(), next_map.c_str()) == 0) {
                                     next_map_index = i;
                                 }
@@ -3919,7 +3919,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         if (has_gm(GMF_CMD_SET)) {
             if (lowered == "#nextmap") {
                 g_ServerConfig.current_map_index += 1;
-                if (g_ServerConfig.current_map_index >= (uint32_t)static_cast<int32_t>(g_ServerConfig.map_durations.size())) {
+                if (g_ServerConfig.current_map_index >= (uint32_t)IntSize(g_ServerConfig.map_durations)) {
                     g_ServerConfig.current_map_index = 0;
                 }
                 this->SignalGameStart(0);
@@ -3928,7 +3928,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 if (g_ServerConfig.current_map_index > 0) {
                     g_ServerConfig.current_map_index -= 1;
                 } else {
-                    int32_t count = (int32_t)static_cast<int32_t>(g_ServerConfig.map_durations.size());
+                    int32_t count = (int32_t)IntSize(g_ServerConfig.map_durations);
                     if (count > 0) {
                         g_ServerConfig.current_map_index = (uint32_t)(count - 1);
                     } else {
@@ -3980,7 +3980,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     if (change_map) {
                         Printf("Note: map timer beyond total map time. Changing map...");
                         g_ServerConfig.current_map_index += 1;
-                        if (g_ServerConfig.current_map_index >= (uint32_t)static_cast<int32_t>(g_ServerConfig.map_durations.size())) {
+                        if (g_ServerConfig.current_map_index >= (uint32_t)IntSize(g_ServerConfig.map_durations)) {
                             g_ServerConfig.current_map_index = 0;
                         }
                         this->SignalGameStart(0);
@@ -4323,7 +4323,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     return;
                 }
                 int32_t spell_id = atoi(cheat_string.c_str());
-                if (spell_id > 0 && spell_id < static_cast<int32_t>(g_GameDataRes.spells.size())) {
+                if (spell_id > 0 && spell_id < IntSize(g_GameDataRes.spells)) {
                     Spell* sp = new Spell((uint8_t)spell_id);
                     spell_book->SetSpell(spell_id, sp);
                 }
@@ -5041,7 +5041,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             Item* item = nullptr;
             if (from_type == TRANSFER_SRC_BAG) {
                 // Pick item from bag.
-                count_before = static_cast<int32_t>(human->inventory->items.size());
+                count_before = IntSize(human->inventory->items);
                 // dont_eat_bad_food hook (505BDF): peek first when equipping from
                 // the bag so forbidden items are never removed from the inventory.
                 auto item_it = human->inventory->items.end();
@@ -5109,7 +5109,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 if (item) {
                     human->inventory->PutItemIntoBag(packet_transfer->param1, item);
                 }
-                if (from_type == TRANSFER_SRC_BAG && static_cast<int32_t>(human->inventory->items.size()) == count_before && item != prev) {
+                if (from_type == TRANSFER_SRC_BAG && IntSize(human->inventory->items) == count_before && item != prev) {
                     bag_pos = packet_transfer->param1;
                     bag_pos_delta = 1;
                 }
@@ -5876,7 +5876,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
             int32_t idx = packet_join->__as_dword;
-            if (idx <= 0 || idx >= static_cast<int32_t>(g_GameDataRes.humans.size())) {
+            if (idx <= 0 || idx >= IntSize(g_GameDataRes.humans)) {
                 break;
             }
 
@@ -6292,7 +6292,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
     }
 
     if (this->multiplayer) {
-        for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_names.size()); i++) {
+        for (int i = 0; i < IntSize(g_ServerConfig.banned_names); i++) {
             if (nickname == g_ServerConfig.banned_names[i]) {
                 std::string str;
                 str = StrFormat("Player %s rejected (banned name)", name.c_str());
@@ -6745,7 +6745,7 @@ int Server::Start(int mode) {
 
     if (!this->FileList.empty()) {
         std::string str;
-        str = StrFormat("%d unsent characters found. Ordered to return to hat.", static_cast<int32_t>(this->FileList.size()));
+        str = StrFormat("%d unsent characters found. Ordered to return to hat.", IntSize(this->FileList));
         LogMessage(str);
     }
 #endif
@@ -7000,7 +7000,7 @@ int Server::LoadGame(std::string map_name) {
 
     g_QuestMap.RemovePlayerQuests(0);
 
-    if (static_cast<int32_t>(this->map_loader.drop_locations.size()) < 3 && g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+    if (IntSize(this->map_loader.drop_locations) < 3 && g_ServerConfig.gameType == GAME_TYPE_ARENA) {
         BuildingsList* building_list = this->object_lists->building_list;
         auto pos = building_list->begin();
         while (pos != building_list->end()) {
@@ -7299,7 +7299,7 @@ Server::Server()
 // 501b9e (client: 4fbe72)
 void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
     UnitList ulst;
-    for (int i = 0; i < static_cast<int32_t>(arr.size()); i++) {
+    for (int i = 0; i < IntSize(arr); i++) {
         uint32_t serverID = arr[i] & 0xffff;
         bool bVar7 = true;
 
@@ -7449,7 +7449,7 @@ void Server::EnsurePlayerGroup(Player* player) {
         player->group_list->groups.push_back(group);
     }
 
-    while (group->unit_list.empty() && static_cast<int32_t>(player->group_list->groups.size()) > 1) {
+    while (group->unit_list.empty() && IntSize(player->group_list->groups) > 1) {
         auto node = ListFind(player->group_list->groups, group);
         if (node != player->group_list->groups.end()) {
             player->group_list->groups.erase(node);
@@ -7470,7 +7470,7 @@ void Server::EnsurePlayerGroup(Player* player) {
     } else {
         std::vector<uint16_t>& drop_locations = this->map_loader.drop_locations;
         if (!drop_locations.empty()) {
-            int32_t index = Random0N(static_cast<int32_t>(drop_locations.size()) - 1);
+            int32_t index = Random0N(IntSize(drop_locations) - 1);
             if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
                 index = player->team;
             }
@@ -7485,7 +7485,7 @@ void Server::EnsurePlayerGroup(Player* player) {
         LogMessage(std::string("Warning - no drop location in .alm - random used"));
     }
 
-    double sqrt_count = std::sqrt((double)static_cast<int32_t>(player->unit_list->unit_list.size()));
+    double sqrt_count = std::sqrt((double)IntSize(player->unit_list->unit_list));
     double radius_f;
     if (sqrt_count + 4.0 < 5.0) {
         radius_f = 5.0;
@@ -7565,7 +7565,7 @@ void Server::UpdateHatAnnounce() {
                 g_ServerConfig.server_name.c_str(), g_ServerConfig.ip_address.c_str());
         }
 
-        for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.report_to_www.size()); i++) {
+        for (int i = 0; i < IntSize(g_ServerConfig.report_to_www); i++) {
             SendWWWReport(g_ServerConfig.report_to_www[i], str, 1);
         }
     }
@@ -7720,7 +7720,7 @@ void Server::LoadSavedSacks() {
 
 // 4fa348 (client: none)
 void Server::AddArenaFrags(std::string* name, int32_t flag) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->arena_names); i++) {
         if (this->arena_names[i] == *name) {
             this->arena_scores[i] += flag;
             g_NetStru1_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, nullptr);
@@ -7728,10 +7728,10 @@ void Server::AddArenaFrags(std::string* name, int32_t flag) {
         }
     }
 
-    int32_t idx = static_cast<int32_t>(this->arena_names.size());
+    int32_t idx = IntSize(this->arena_names);
     VecSetAtGrow(this->arena_names, idx, *name);
 
-    int32_t idx_23c = static_cast<int32_t>(this->arena_scores.size());
+    int32_t idx_23c = IntSize(this->arena_scores);
     this->arena_scores.resize(idx_23c + 1);
     this->arena_scores[idx_23c] = flag;
 
@@ -7742,7 +7742,7 @@ void Server::AddArenaFrags(std::string* name, int32_t flag) {
 // 4fa4bb (client: none)
 void Server::GetArenaFrags(std::string* name, int32_t* frags) {
     *frags = 0;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->arena_names); i++) {
         if (this->arena_names[i] == *name) {
             *frags = this->arena_scores[i];
             return;
@@ -7867,7 +7867,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
 
 // 4fa551 (client: none) - Arena mode player entry handler
 void Server::HandleArenaPlayer(Player* player) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
+    for (int32_t i = 0; i < IntSize(this->arena_names); i++) {
         g_NetStru1_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, player);
     }
     SendFragLimit(player);
@@ -8262,7 +8262,7 @@ int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money
 // 55bc58 (client: 5372d4) - Serialize
 void SackList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        ar << static_cast<int32_t>(this->list.size());
+        ar << IntSize(this->list);
         for (Sack* sack : this->list) {
             ar.WriteObject(sack);
         }
@@ -8332,7 +8332,7 @@ void SackList::UpdateSackVisibility() {
         
         // Check if sack count exceeds limit and remove sacks with `needs_save == 0`.
         if (g_Server->multiplayer != 0) {
-            if (static_cast<int32_t>(this->list.size()) > max_sacks && sack->needs_save == 0) {
+            if (IntSize(this->list) > max_sacks && sack->needs_save == 0) {
                 MapStuff_Instance->RemoveSack(sack);
                 g_NetStru1_main.UntrackToken(sack);
                 this->list.erase(it_before);
@@ -8345,11 +8345,11 @@ void SackList::UpdateSackVisibility() {
     // Random chance to spawn new sacks if count is too low
     if (g_Server->multiplayer != 0 && Random0N(20) == 0) {
         if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
-            if (static_cast<int32_t>(this->list.size()) < max_sacks) {
+            if (IntSize(this->list) < max_sacks) {
                 g_Server->map_loader.SpawnRandomSacks(1);
             }
         } else {
-            if (static_cast<int32_t>(this->list.size()) < max_sacks) {
+            if (IntSize(this->list) < max_sacks) {
                 g_Server->SpawnRandomSack();
             }
         }
@@ -8384,7 +8384,7 @@ SpellEffectList::~SpellEffectList() {
 // 55bf31 (client: 5372ed) - Serialize
 void SpellEffectList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        ar << static_cast<int32_t>(this->list.size());
+        ar << IntSize(this->list);
         for (SpellEffect* effect : this->list) {
             ar.WriteObject(effect);
         }
@@ -8627,13 +8627,13 @@ void Server::SendArenaResults() {
     std::string line;
     std::string result;
     result = StrFormat("Arena scores %02d.%02d.%02d %02d:%02d:%02d\n", day, month, year, hour, min, sec);
-    int32_t count = static_cast<int32_t>(this->arena_names.size());
+    int32_t count = IntSize(this->arena_names);
     for (int32_t i = 0; i < count; i++) {
         line = StrFormat("\"%s\" %d\n", this->arena_names[i].c_str(), this->arena_scores[i]);
         result += line;
     }
     result += "\n";
-    CHlDriver::HatConnector.SendHatRawString(result.c_str(), static_cast<int32_t>(result.size()));
+    CHlDriver::HatConnector.SendHatRawString(result.c_str(), IntSize(result));
 }
 
 // 4fa01f (client: none) - Arena mode file list setup
@@ -8785,7 +8785,7 @@ void Server::SerializeGame(BinaryArchive& ar) {
             g_World->Serialize(ar);
             this->object_lists->sack_list->Serialize(ar);
 
-            int32_t caster_count = static_cast<int32_t>(this->object_lists->virtual_casters_list.size());
+            int32_t caster_count = IntSize(this->object_lists->virtual_casters_list);
             ar << caster_count;
             auto pos = this->object_lists->virtual_casters_list.begin();
             while (pos != this->object_lists->virtual_casters_list.end()) {

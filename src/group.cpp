@@ -93,7 +93,7 @@ void Group::Serialize(BinaryArchive& ar) {
             this->owner = nullptr;
         }
     } else {
-        ar << (uint32_t)static_cast<int32_t>(this->unit_list.size());
+        ar << (uint32_t)IntSize(this->unit_list);
 
         for (Unit* obj : this->unit_list) {
             ar << obj;
@@ -162,7 +162,7 @@ GroupList::GroupList() {
 
 // 555874 (client: 534e74)
 GroupList::~GroupList() {
-    while (static_cast<int32_t>(this->groups.size())) {
+    while (IntSize(this->groups)) {
         Group* grp = ListPopFront(this->groups);
         delete grp;
     }
@@ -192,7 +192,7 @@ Group* GroupList::AllocGroup() {
 // 558be1 (client: 536115)
 void GroupList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        int32_t count = static_cast<int32_t>(this->groups.size());
+        int32_t count = IntSize(this->groups);
         ar.Write(&count, sizeof(count));
         for (Group* grp : this->groups) {
             grp->Serialize(ar);

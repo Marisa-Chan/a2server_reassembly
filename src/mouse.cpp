@@ -256,7 +256,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     out.hint_state = (this->hint_state != 0);
     out.hint_rect = this->hint_rect;
     if (out.hint_state) {
-        out.hint_text.assign(this->hint_text.c_str(), static_cast<int32_t>(this->hint_text.size()));
+        out.hint_text.assign(this->hint_text.c_str(), IntSize(this->hint_text));
     } else {
         out.hint_text.clear();
     }

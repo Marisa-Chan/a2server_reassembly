@@ -50,8 +50,8 @@ TerrainMap::~TerrainMap() {
 void TerrainMap::InitFromUnitList(UnitList* unit_list) {
     this->all_units = unit_list;
     this->scan_presence_grid.unit_list = unit_list;
-    this->scan_presence_grid.num_detected = static_cast<int32_t>(unit_list->unit_list.size());
-    this->scan_presence_grid.scan_delta = static_cast<int32_t>(unit_list->unit_list.size());
+    this->scan_presence_grid.num_detected = IntSize(unit_list->unit_list);
+    this->scan_presence_grid.scan_delta = IntSize(unit_list->unit_list);
 
     this->map_width = 0x80;
     this->map_height = 0x80;
@@ -504,7 +504,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
         unit->eye->dynamic_path_cell = target_yx;
     }
 
-    if (unit->eye->static_age > static_cast<int32_t>(unit->coarse_path.size()) / 3 + 1) {
+    if (unit->eye->static_age > IntSize(unit->coarse_path) / 3 + 1) {
         if (unit->eye->static_path_len > this->static_isnt_needed) {
             this->FindPath(unit, target_yx.x, target_yx.y, 1, target);
         } else {
@@ -512,7 +512,7 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
             unit->coarse_path.push_back(unit->eye->move_target);
         }
 
-        unit->eye->static_path_len = static_cast<int32_t>(unit->coarse_path.size());
+        unit->eye->static_path_len = IntSize(unit->coarse_path);
         unit->eye->static_path_cell = target_yx;
 
         if (!unit->coarse_path.empty()) {
@@ -730,7 +730,7 @@ void TerrainMap::PickNextPathTarget(Unit* unit, Unit* target) {
     PosYX cur_yx = unit->position->CompatGetYX();
     PosYX next_yx;
 
-    int32_t list1_count = static_cast<int32_t>(unit->coarse_path.size());
+    int32_t list1_count = IntSize(unit->coarse_path);
     if (list1_count != 0) {
         next_yx = unit->coarse_path.front();
         distance = this->ChebyshevDistanceXY(cur_yx.x, cur_yx.y, next_yx.x, next_yx.y);
@@ -1326,7 +1326,7 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
         this->RegisterAreaEffect(static_cast<AreaEffect*>(effect));
     }
 
-    this->scan_delta = static_cast<int32_t>(this->unit_list->unit_list.size()) - this->num_detected;
+    this->scan_delta = IntSize(this->unit_list->unit_list) - this->num_detected;
 }
 
 
@@ -1436,7 +1436,7 @@ void __cdecl MissionGetBriefing(std::string* out) {
         std::string txt = StrMid(g_MissionText, pos + 11);
         pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = static_cast<int32_t>(txt.size());
+            pos = IntSize(txt);
         }
 
         *out = StrLeft(txt, pos);
@@ -1452,10 +1452,10 @@ void __cdecl MissionGetFailure(int32_t idx, std::string* out) {
 
     int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        std::string txt = StrMid(g_MissionText, pos + IntSize(str) + 2);
         pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = static_cast<int32_t>(txt.size());
+            pos = IntSize(txt);
         }
 
         *out = StrLeft(txt, pos);
@@ -1471,10 +1471,10 @@ void __cdecl MissionGetTips(int32_t idx, std::string* out) {
 
     int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        std::string txt = StrMid(g_MissionText, pos + IntSize(str) + 2);
         pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = static_cast<int32_t>(txt.size());
+            pos = IntSize(txt);
         }
 
         *out = StrLeft(txt, pos);
@@ -1490,10 +1490,10 @@ void __cdecl MissionGetSubj(int32_t idx, std::string* out) {
 
     int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        std::string txt = StrMid(g_MissionText, pos + IntSize(str) + 2);
         pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = static_cast<int32_t>(txt.size());
+            pos = IntSize(txt);
         }
 
         *out = StrLeft(txt, pos);
@@ -1513,10 +1513,10 @@ void __cdecl MissionGetLocName(int32_t t, int32_t idx, std::string* out) {
 
     int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        std::string txt = StrMid(g_MissionText, pos + IntSize(str) + 2);
         pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = static_cast<int32_t>(txt.size());
+            pos = IntSize(txt);
         }
 
         *out = StrLeft(txt, pos);
@@ -1537,10 +1537,10 @@ void __cdecl MissionGetDescription(int32_t t, int32_t idx, std::string* out) {
 
     int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        std::string txt = StrMid(g_MissionText, pos + IntSize(str) + 2);
         pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = static_cast<int32_t>(txt.size());
+            pos = IntSize(txt);
         }
 
         *out = StrLeft(txt, pos);
@@ -3106,7 +3106,7 @@ Scenario::Scenario(const char* fname) {
         structure->z_pos = 0;
 
         structure->map_player = mwnd->vis_map_context->map_players[0];
-        for (int32_t j = 1; j < static_cast<int32_t>(mwnd->vis_map_context->map_players.size()); j++) {
+        for (int32_t j = 1; j < IntSize(mwnd->vis_map_context->map_players); j++) {
             MapPlayerData* player = mwnd->vis_map_context->map_players[j];
             if (player != nullptr && (int16_t)bld->player_id == player->token_id) {
                 structure->map_player = player;
@@ -3163,7 +3163,7 @@ Scenario::Scenario(const char* fname) {
             temp_unit->itemDataID = (int16_t)g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
             temp_unit->monster_info = &g_GameDataRes.monsters[(uint16_t)temp_unit->itemDataID];
             temp_unit->ApplyMonsterInfo(temp_unit->monster_info->Values());
-            if ((static_cast<int32_t>(temp_unit->monster_info->values.size()) - 1) > 0x36) {
+            if ((IntSize(temp_unit->monster_info->values) - 1) > 0x36) {
                 temp_unit->server_id = (uint16_t)temp_unit->monster_info->values[0x37];
             }
             if (mwnd->sessionMode == SESSION_LOCAL_BATTLE && g_Server != nullptr && g_Server->difficulty != DIFFICULTY_NORMAL) {
@@ -3195,7 +3195,7 @@ Scenario::Scenario(const char* fname) {
             human->itemDataID = (int16_t)g_GameDataRes.FindHumanByServerId(unit_data->server_id);
             human->monster_info = (MonsterInfo*)&g_GameDataRes.humans[(uint16_t)human->itemDataID];
             human->ApplyHumanInfo(human->monster_info->ValuesAs<HumanInfoData>());
-            if ((static_cast<int32_t>(human->monster_info->values.size()) - 1) > 0x17) {
+            if ((IntSize(human->monster_info->values) - 1) > 0x17) {
                 human->server_id = (uint16_t)human->monster_info->values[0x18];
             }
             if (human->server_id > 10000) {
@@ -3252,7 +3252,7 @@ Scenario::Scenario(const char* fname) {
 #endif
 
         unit->map_player = mwnd->vis_map_context->map_players[0];
-        for (int32_t j = 1; j < static_cast<int32_t>(mwnd->vis_map_context->map_players.size()); j++) {
+        for (int32_t j = 1; j < IntSize(mwnd->vis_map_context->map_players); j++) {
             MapPlayerData* player = mwnd->vis_map_context->map_players[j];
             if (player != nullptr && (int16_t)unit_data->player_id == player->token_id) {
                 unit->map_player = player;

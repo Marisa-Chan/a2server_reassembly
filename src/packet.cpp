@@ -101,7 +101,7 @@ PacketJoin::PacketJoin(std::string _name) {
     this->name_len = static_cast<uint16_t>(strlen(this->name));
 #else
     strcpy(this->name, _name.c_str());
-    this->name_len = static_cast<int32_t>(_name.size());
+    this->name_len = IntSize(_name);
 #endif
 }
 

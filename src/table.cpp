@@ -111,7 +111,7 @@ uint32_t AlphaMask(std::string str) {
     StrTrimLeft(str);
     StrTrimRight(str);
     std::string compact;
-    for (int32_t i = 0; i < static_cast<int32_t>(str.size()); i++) {
+    for (int32_t i = 0; i < IntSize(str); i++) {
         if (str[i] != ' ') {
             compact += str[i];
         }
@@ -119,7 +119,7 @@ uint32_t AlphaMask(std::string str) {
     str = compact;
 
     uint32_t mask = 0;
-    int32_t length = static_cast<int32_t>(str.size());
+    int32_t length = IntSize(str);
     if (length > 31) {
         length = 31;
     }
@@ -297,12 +297,12 @@ void __stdcall SplitCsvLine(std::string line, int count, std::vector<std::string
         if (comma < brace || brace == -1) {
             (*items)[pos] = StrLeft(line, comma);
             pos = pos + 1;
-            line = StrRight(line, static_cast<int32_t>(line.size()) - comma - 1);
+            line = StrRight(line, IntSize(line) - comma - 1);
         } else {
             brace = StrFind(line, '}');
             (*items)[pos] = StrLeft(line, brace + 1);
             pos = pos + 1;
-            line = StrRight(line, static_cast<int32_t>(line.size()) - brace - 2);
+            line = StrRight(line, IntSize(line) - brace - 2);
         }
         StrTrimLeft(line);
         brace = StrFind(line, '{');
@@ -349,7 +349,7 @@ void MonsterInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_valu
     case 0x35: {
         *out_value = 0;
         if (!str.empty()) {
-            for (int32_t i = static_cast<int32_t>(g_GameDataRes.spells.size()) - 1; i >= 1; i--) {
+            for (int32_t i = IntSize(g_GameDataRes.spells) - 1; i >= 1; i--) {
                 if (g_GameDataRes.spells[i].name == str) {
                     *out_value = i;
                     break;
@@ -360,7 +360,7 @@ void MonsterInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_valu
     }
     case 0x39:
         *out_value = 0;
-        if (static_cast<int32_t>(str.size()) > 19) {
+        if (IntSize(str) > 19) {
             *out_value = AlphaMask(str);
         }
         break;
@@ -404,7 +404,7 @@ HumanInfo::~HumanInfo() {
 void HumanInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     if (type_id == 0x1A) {
         *out_value = 0;
-        if (static_cast<int32_t>(str.size()) > 19) {
+        if (IntSize(str) > 19) {
             *out_value = AlphaMask(str);
         }
         return;
@@ -445,7 +445,7 @@ BuildingInfo::~BuildingInfo() {
 void BuildingInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     if (5 <= type_id && type_id <= 6) {
         uint32_t mask = 0;
-        int32_t length = static_cast<int32_t>(str.size());
+        int32_t length = IntSize(str);
         if (length > 32) {
             length = 32;
         }
@@ -574,62 +574,62 @@ GameDataRes::~GameDataRes() = default;
 void GameDataRes::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         SerializeStringVector(ar, g_MaterialDisplayNames);
-        ar << static_cast<int32_t>(this->shapes.size());
-        for (int32_t i = 0; i < static_cast<int32_t>(this->shapes.size()); i++) {
+        ar << IntSize(this->shapes);
+        for (int32_t i = 0; i < IntSize(this->shapes); i++) {
             this->shapes[i].Serialize(ar);
         }
-        ar << static_cast<int32_t>(this->materials.size());
-        for (int32_t i = 0; i < static_cast<int32_t>(this->materials.size()); i++) {
+        ar << IntSize(this->materials);
+        for (int32_t i = 0; i < IntSize(this->materials); i++) {
             this->materials[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_ShapeDisplayNames);
-        ar << static_cast<int32_t>(this->magics.size());
-        for (int32_t i = 0; i < static_cast<int32_t>(this->magics.size()); i++) {
+        ar << IntSize(this->magics);
+        for (int32_t i = 0; i < IntSize(this->magics); i++) {
             this->magics[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_ArmorDisplayNames);
-        ar << static_cast<int32_t>(this->armors.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->armors.size()); i++) {
+        ar << IntSize(this->armors);
+        for (int32_t i = 1; i < IntSize(this->armors); i++) {
             this->armors[i].Serialize(ar);
         }
-        ar << static_cast<int32_t>(this->shields.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->shields.size()); i++) {
+        ar << IntSize(this->shields);
+        for (int32_t i = 1; i < IntSize(this->shields); i++) {
             this->shields[i].Serialize(ar);
         }
-        ar << static_cast<int32_t>(this->weapons.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->weapons.size()); i++) {
+        ar << IntSize(this->weapons);
+        for (int32_t i = 1; i < IntSize(this->weapons); i++) {
             this->weapons[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_MagicDisplayNames);
-        ar << static_cast<int32_t>(this->magic_items.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->magic_items.size()); i++) {
+        ar << IntSize(this->magic_items);
+        for (int32_t i = 1; i < IntSize(this->magic_items); i++) {
             this->magic_items[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_WeaponDisplayNames);
-        ar << static_cast<int32_t>(this->monsters.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->monsters.size()); i++) {
+        ar << IntSize(this->monsters);
+        for (int32_t i = 1; i < IntSize(this->monsters); i++) {
             this->monsters[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_ShieldDisplayNames);
-        ar << static_cast<int32_t>(this->humans.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->humans.size()); i++) {
+        ar << IntSize(this->humans);
+        for (int32_t i = 1; i < IntSize(this->humans); i++) {
             this->humans[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_MagicItemDisplayNames);
-        ar << static_cast<int32_t>(this->buildings.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->buildings.size()); i++) {
+        ar << IntSize(this->buildings);
+        for (int32_t i = 1; i < IntSize(this->buildings); i++) {
             this->buildings[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_SpellDisplayNames);
-        ar << static_cast<int32_t>(this->spells.size());
-        for (int32_t i = 1; i < static_cast<int32_t>(this->spells.size()); i++) {
+        ar << IntSize(this->spells);
+        for (int32_t i = 1; i < IntSize(this->spells); i++) {
             this->spells[i].Serialize(ar);
         }
     } else {
@@ -637,71 +637,71 @@ void GameDataRes::Serialize(BinaryArchive& ar) {
         int32_t count = 0;
         ar >> count;
         this->shapes.resize(count);
-        for (int32_t i = 0; i < static_cast<int32_t>(this->shapes.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->shapes); i++) {
             this->shapes[i].Serialize(ar);
         }
         ar >> count;
         this->materials.resize(count);
-        for (int32_t i = 0; i < static_cast<int32_t>(this->materials.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->materials); i++) {
             this->materials[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_ShapeDisplayNames);
         ar >> count;
         this->magics.resize(count);
-        for (int32_t i = 0; i < static_cast<int32_t>(this->magics.size()); i++) {
+        for (int32_t i = 0; i < IntSize(this->magics); i++) {
             this->magics[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_ArmorDisplayNames);
         ar >> count;
         this->armors.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->armors.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->armors); i++) {
             this->armors[i].Serialize(ar);
         }
         ar >> count;
         this->shields.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->shields.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->shields); i++) {
             this->shields[i].Serialize(ar);
         }
         ar >> count;
         this->weapons.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->weapons.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->weapons); i++) {
             this->weapons[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_MagicDisplayNames);
         ar >> count;
         this->magic_items.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->magic_items.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->magic_items); i++) {
             this->magic_items[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_WeaponDisplayNames);
         ar >> count;
         this->monsters.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->monsters.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->monsters); i++) {
             this->monsters[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_ShieldDisplayNames);
         ar >> count;
         this->humans.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->humans.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->humans); i++) {
             this->humans[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_MagicItemDisplayNames);
         ar >> count;
         this->buildings.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->buildings.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->buildings); i++) {
             this->buildings[i].Serialize(ar);
         }
 
         SerializeStringVector(ar, g_SpellDisplayNames);
         ar >> count;
         this->spells.resize(count);
-        for (int32_t i = 1; i < static_cast<int32_t>(this->spells.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->spells); i++) {
             this->spells[i].Serialize(ar);
         }
     }
@@ -709,11 +709,11 @@ void GameDataRes::Serialize(BinaryArchive& ar) {
 
 // 50d8ba (client: 502fe1) - Find shape index by item name string
 uint8_t GameDataRes::FindShapeIndex(std::string* name, std::string* out) {
-    for (int32_t i = static_cast<int32_t>(this->shapes.size()) - 1; i >= 0; i--) {
+    for (int32_t i = IntSize(this->shapes) - 1; i >= 0; i--) {
         int32_t pos = StrFind(*name, this->shapes[i].name);
         if (pos != -1) {
             if (out != nullptr) {
-                *out = StrLeft(*name, pos) + StrMid(*name, static_cast<int32_t>(this->shapes[i].name.size()) + 1);
+                *out = StrLeft(*name, pos) + StrMid(*name, IntSize(this->shapes[i].name) + 1);
             }
             return static_cast<uint8_t>(i);
         }
@@ -727,11 +727,11 @@ uint8_t GameDataRes::FindShapeIndex(std::string* name, std::string* out) {
 
 // 50da04 (client: 50312d) - Find material index by item name string
 uint8_t GameDataRes::FindMaterialIndex(std::string* name, std::string* out) {
-    for (int32_t i = static_cast<int32_t>(this->materials.size()) - 1; i >= 0; i--) {
+    for (int32_t i = IntSize(this->materials) - 1; i >= 0; i--) {
         int32_t pos = StrFind(*name, this->materials[i].name);
         if (pos != -1) {
             if (out != nullptr) {
-                *out = StrLeft(*name, pos) + StrMid(*name, static_cast<int32_t>(this->materials[i].name.size()) + 1);
+                *out = StrLeft(*name, pos) + StrMid(*name, IntSize(this->materials[i].name) + 1);
             }
             return static_cast<uint8_t>(i);
         }
@@ -757,7 +757,7 @@ std::string* GameDataRes::SplitItemName(std::string* out1, const std::string* in
 
     int32_t brace_close = StrFind(*in_name, '}');
     if (brace_close == -1) {
-        brace_close = static_cast<int32_t>(in_name->size());
+        brace_close = IntSize(*in_name);
     }
 
     std::string temp = StrLeft(*in_name, brace_close);
@@ -777,7 +777,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
     std::string stripped_name = base_name;
     this->StripMaterialPrefix(material_id, &stripped_name);
 
-    for (int32_t i = static_cast<int32_t>(this->armors.size()) - 1; i >= 1; i--) {
+    for (int32_t i = IntSize(this->armors) - 1; i >= 1; i--) {
         if (stripped_name == this->armors[i].name) {
             Item* item = new Armor(shape_id, material_id, (uint8_t)i);
             if (!extra.empty()) {
@@ -787,7 +787,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
         }
     }
 
-    for (int32_t i = static_cast<int32_t>(this->weapons.size()) - 1; i >= 1; i--) {
+    for (int32_t i = IntSize(this->weapons) - 1; i >= 1; i--) {
         if (base_name == this->weapons[i].name) {
             Item* item = new Weapon(shape_id, material_id, (uint8_t)i);
             if (!extra.empty()) {
@@ -805,7 +805,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
     }
     this->StripMaterialPrefix(material_id, &stripped_name);
 
-    for (int32_t i = static_cast<int32_t>(this->shields.size()) - 1; i >= 1; i--) {
+    for (int32_t i = IntSize(this->shields) - 1; i >= 1; i--) {
         if (stripped_name == this->shields[i].name) {
             Item* item = new Shield(shape_id, material_id, (uint8_t)i);
             if (!extra.empty()) {
@@ -815,7 +815,7 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
         }
     }
 
-    for (int32_t i = static_cast<int32_t>(this->magic_items.size()) - 1; i >= 1; i--) {
+    for (int32_t i = IntSize(this->magic_items) - 1; i >= 1; i--) {
         if (base_name == this->magic_items[i].name) {
             Item* item = new Item(item_slot::magic_item, (uint8_t)i);
             if (!extra.empty()) {
@@ -872,13 +872,13 @@ void GameDataRes::StripMaterialPrefix(int material_id, std::string* name) {
 // 50ddae (client: 5034d2) - Get monster data index from encoded item type/face
 int GameDataRes::GetMonsterDataIndex(uint8_t type_id, uint8_t face) {
     if (type_id < unit_type::monster_first && type_id != unit_type::boss_a && type_id != unit_type::boss_b) {
-        for (int32_t i = 1; i < static_cast<int32_t>(this->humans.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->humans); i++) {
             if (!this->humans[i].name.empty() && this->humans[i].Values()[0].type_id == type_id) {
                 return i;
             }
         }
     } else {
-        for (int32_t i = 1; i < static_cast<int32_t>(this->monsters.size()); i++) {
+        for (int32_t i = 1; i < IntSize(this->monsters); i++) {
             if (!this->monsters[i].name.empty() && this->monsters[i].Values()[0].type_id == type_id && this->monsters[i].Values()[0].face == face) {
                 return i;
             }
@@ -893,7 +893,7 @@ int GameDataRes::GetRandomRecruitIndex(int experience) {
     int result = 0;
     int best_exp = 1;
 
-    for (int i = 1; i < static_cast<int32_t>(this->monsters.size()); i++) {
+    for (int i = 1; i < IntSize(this->monsters); i++) {
         MonsterInfo& monster = this->monsters[i];
 
         // Skip fake entries?
@@ -978,7 +978,7 @@ int GameDataRes::GetRandomRecruitIndex(int experience) {
 
 // 5126a2 (client: 50625b) - Get monster table index by type and face
 int GameDataRes::GetMonsterTableIndex(uint8_t type, uint8_t face) {
-    for (int32_t i = static_cast<int32_t>(this->monsters.size()) - 1; i > 0; i--) {
+    for (int32_t i = IntSize(this->monsters) - 1; i > 0; i--) {
         if (this->monsters[i].values.empty()) {
             continue;
         }
@@ -994,8 +994,8 @@ int GameDataRes::GetMonsterTableIndex(uint8_t type, uint8_t face) {
 
 // 5125a8 (client: 506157)
 int32_t GameDataRes::FindHumanByServerId(int32_t id) {
-    for (int i = static_cast<int32_t>(this->humans.size()) - 1; i > 0; i--) {
-        if (static_cast<int32_t>(this->humans[i].values.size()) && this->humans[i].Values()[0].server_id == id) {
+    for (int i = IntSize(this->humans) - 1; i > 0; i--) {
+        if (IntSize(this->humans[i].values) && this->humans[i].Values()[0].server_id == id) {
             return i;
         }
     }
@@ -1004,8 +1004,8 @@ int32_t GameDataRes::FindHumanByServerId(int32_t id) {
 
 // 512625 (client: 5061d9)
 int32_t GameDataRes::FindMonsterByServerId(int32_t id) {
-    for (int i = static_cast<int32_t>(this->monsters.size()) - 1; i > 0; i--) {
-        if (static_cast<int32_t>(this->monsters[i].values.size()) && this->monsters[i].Values()[0].server_id == id) {
+    for (int i = IntSize(this->monsters) - 1; i > 0; i--) {
+        if (IntSize(this->monsters[i].values) && this->monsters[i].Values()[0].server_id == id) {
             return i;
         }
     }
@@ -1021,7 +1021,7 @@ void GameDataRes::PostProcessMagicData() {
         base_values[i] = 0;
     }
 
-    int32_t magic_count = static_cast<int32_t>(this->magics.size());
+    int32_t magic_count = IntSize(this->magics);
     for (int32_t col = 4; col < 28; col++) {
         for (int32_t row = 1; row < magic_count; row++) {
             int32_t& value = this->magics[row].values[col];
@@ -1065,14 +1065,14 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
 
     int32_t index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
         if (StrFind(line, "rem") == 0) {
             index++;
             continue;
         }
-        if (static_cast<int32_t>(this->spells.size()) <= index) {
+        if (IntSize(this->spells) <= index) {
             this->spells.resize(index + 1);
         }
         this->spells[index].ParseLine(line);
@@ -1088,10 +1088,10 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     VecSetAtGrow(g_ArmorDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
-        if (static_cast<int32_t>(this->armors.size()) <= index) {
+        if (IntSize(this->armors) <= index) {
             this->armors.resize(index + 1);
         }
         this->armors[index].ParseLine(line);
@@ -1107,10 +1107,10 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     VecSetAtGrow(g_MaterialDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 12 || line[0] == '\t') {
+        if (IntSize(line) < 12 || line[0] == '\t') {
             continue;
         }
-        if (static_cast<int32_t>(this->materials.size()) <= index) {
+        if (IntSize(this->materials) <= index) {
             this->materials.resize(index + 1);
         }
         this->materials[index].ParseLine(line);
@@ -1126,10 +1126,10 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     VecSetAtGrow(g_ShapeDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 12 || line[0] == '\t') {
+        if (IntSize(line) < 12 || line[0] == '\t') {
             continue;
         }
-        if (static_cast<int32_t>(this->shapes.size()) <= index) {
+        if (IntSize(this->shapes) <= index) {
             this->shapes.resize(index + 1);
         }
         this->shapes[index].ParseLine(line);
@@ -1145,14 +1145,14 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     VecSetAtGrow(g_MagicDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
         if (StrFind(line, "rem") == 0) {
             index++;
             continue;
         }
-        if (static_cast<int32_t>(this->magics.size()) <= index) {
+        if (IntSize(this->magics) <= index) {
             this->magics.resize(index + 1);
         }
         this->magics[index].ParseLine(line);
@@ -1169,10 +1169,10 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     VecSetAtGrow(g_WeaponDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
-        if (static_cast<int32_t>(this->weapons.size()) <= index) {
+        if (IntSize(this->weapons) <= index) {
             this->weapons.resize(index + 1);
         }
         this->weapons[index].ParseLine(line);
@@ -1188,10 +1188,10 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     VecSetAtGrow(g_ShieldDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
-        if (static_cast<int32_t>(this->shields.size()) <= index) {
+        if (IntSize(this->shields) <= index) {
             this->shields.resize(index + 1);
         }
         this->shields[index].ParseLine(line);
@@ -1207,10 +1207,10 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     VecSetAtGrow(g_MagicItemDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
-        if (static_cast<int32_t>(this->magic_items.size()) <= index) {
+        if (IntSize(this->magic_items) <= index) {
             this->magic_items.resize(index + 1);
         }
         this->magic_items[index].ParseLine(line);
@@ -1224,7 +1224,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     this->monsters.resize(64);
     index = 64;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
         if (StrFind(line, "rem") == 0) {
@@ -1235,7 +1235,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
             index = 26;
             continue;
         }
-        if (static_cast<int32_t>(this->monsters.size()) <= index) {
+        if (IntSize(this->monsters) <= index) {
             this->monsters.resize(index + 1);
         }
         this->monsters[index].ParseLine(line);
@@ -1249,14 +1249,14 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     this->humans.resize(5);
     index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
         if (StrFind(line, "rem") == 0) {
             index++;
             continue;
         }
-        if (static_cast<int32_t>(this->humans.size()) <= index) {
+        if (IntSize(this->humans) <= index) {
             this->humans.resize(index + 1);
         }
         this->humans[index].ParseLine(line);
@@ -1270,10 +1270,10 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     this->buildings.resize(20);
     index = 1;
     while (file.ReadString(line)) {
-        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
+        if (IntSize(line) < 2 || line[0] == '\t') {
             continue;
         }
-        if (static_cast<int32_t>(this->buildings.size()) <= index) {
+        if (IntSize(this->buildings) <= index) {
             this->buildings.resize(index + 1);
         }
         this->buildings[index].ParseLine(line);
