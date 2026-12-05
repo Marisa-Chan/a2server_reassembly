@@ -6568,6 +6568,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
                 g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
                 UnlockBackSurface();
                 gfxFlushRect(progress_rect);
+                PresentFrameIfDirty(true);
             }
             continue;
         }

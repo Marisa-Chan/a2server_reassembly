@@ -6,9 +6,14 @@
 #include "core/vec_util.h"
 #include "2darray.h"
 
-#include <ddraw.h>
+struct DrawSurfaceDesc {
+    void* lpSurface = nullptr;
+    uint32_t dwWidth = 0;
+    uint32_t dwHeight = 0;
+    int32_t lPitch = 0;
+};
 
-extern thread_local DDSURFACEDESC g_selDrawBitmap; //659c98
+extern thread_local DrawSurfaceDesc g_selDrawBitmap; //659c98
 
 
 
@@ -200,6 +205,7 @@ uint32_t UnlockTerrainSurface(); // 45444f (client: 45808f)
 
 extern Rect g_DisplaySize;
 void PresentPrimarySurfaceRect(const Rect& rect);
+void PresentFrameIfDirty(bool force = false);
 void MarkFrameDirty();
 void StopGfxPresenter();
 bool ShouldRenderFrame();

@@ -230,6 +230,8 @@ void CMousePointer::Update() {
     if (wnd->music_update_proc) {
         wnd->music_update_proc();
     }
+
+    PresentFrameIfDirty(false);
 }
 
 bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
