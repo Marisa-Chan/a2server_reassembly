@@ -3,8 +3,6 @@
 #include <cctype>
 #include <cstring>
 
-#include "util.h"
-
 int g_PathLower = 1; // editor: 47da6c
 
 void pathStrCpy(const char* src, char* dst) {
