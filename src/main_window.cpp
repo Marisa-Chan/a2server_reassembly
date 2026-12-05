@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <timeapi.h>
 #include "smacker_player.h"
+#include "core/text_file.h"
 #include "game_app.h"
 #include "net.h"
 #include "players_list.h"
@@ -5799,14 +5800,12 @@ void MainWindow::RemoteGameIdle() {
         PostMessage(MAIN_MSG_LEAVE_TO_NETWORK_MENU, 0, 0);
 
         if (g_EnableTrace != 0) {
-            CStdioFile f;
-            f.Open("error.log", CFile::modeWrite | CFile::modeNoTruncate | CFile::modeCreate);
-            f.SeekToEnd();
-
-            DateTime tm = DateTime::Now();
-            f.WriteString(CString(tm.Format("%d.%m.%y %H:%M:%S ").c_str()) + "Connection lost\n");
-            
-            f.Close();
+            TextFile f;
+            if (f.Open("error.log", TextFile::kAppend)) {
+                DateTime tm = DateTime::Now();
+                f.WriteString(tm.Format("%d.%m.%y %H:%M:%S ") + "Connection lost\n");
+                f.Close();
+            }
 
             this->vis_map_context->msglog.Add("Connection lost", clrsh_TechBlack, 30000);
         }

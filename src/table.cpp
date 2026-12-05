@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "core/text_file.h"
 #include "game_app.h"
 #include "file.h"
 #include "item.h"
@@ -1037,22 +1038,22 @@ void GameDataRes::PostProcessMagicData() {
 // migrated callers check !OpenText instead. It also consumes the first (header)
 // line via ReadString into a write-only global (006cf388 family), now a local.
 // 50a26b (client: 501bbf)
-int OpenText(const CString& path, CStdioFile& file) {
-    BOOL success = file.Open(path, CFile::modeRead | CFile::typeText | CFile::shareDenyWrite);
+int OpenText(const CString& path, TextFile& file) {
+    bool success = file.Open(path, TextFile::kRead);
     if (!success) {
         LogMessage("Error - file " + path + " not found");
-        return success;
+        return 0;
     }
 
     CString header_line;
     file.ReadString(header_line);
-    return success;
+    return 1;
 }
 
 // 50a345 (client: 501c9e)
 int GameDataRes::ParseTxtFiles(const CString& path) {
     CString line;
-    CStdioFile file;
+    TextFile file;
 
     if (!OpenText(path + "Spells.txt", file)) {
         return 1;

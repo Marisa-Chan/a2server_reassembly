@@ -6,6 +6,7 @@
 #include <set>
 
 #include "core/dir_finder.h"
+#include "core/text_file.h"
 #include "alm.h"
 #include "buildings_list.h"
 #include "building.h"
@@ -111,8 +112,8 @@ void PasswordManager::OpenFile(const char* name) {
 
 // 4f6c92 (client: 4f7e25)
 void PasswordManager::Load() {
-    CStdioFile file;
-    if (!file.Open(this->fname, CFile::modeRead)) {
+    TextFile file;
+    if (!file.Open(this->fname, TextFile::kRead)) {
         return;
     }
     CString login;
@@ -6181,7 +6182,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     }
 
                     CFile file;
-                    CStdioFile lock_file;
+                    TextFile lock_file;
                     if (lock_path[0] == '\0' || !file.Open(lock_path, CFile::modeRead)) {
                         if (file.Open(chr_path, CFile::modeRead)) {
                             packet_data->count = file.GetLength();
@@ -6191,7 +6192,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                             memcpy(buf, packet_data->data, packet_data->count);
                             unit = this->LoadCharacter(buf, packet_data->count, player);
                         }
-                        if (lock_path[0] != '\0' && lock_file.Open(lock_path, CFile::modeCreate | CFile::modeWrite)) {
+                        if (lock_path[0] != '\0' && lock_file.Open(lock_path, TextFile::kWrite)) {
                             lock_file.WriteString("");
                             lock_file.Close();
                         }
@@ -7010,12 +7011,12 @@ int Server::LoadGame(CString map_name) {
     LogMessage("Loaded map \"" + map_name + "\"");
 #endif
 
-    CStdioFile file;
+    TextFile file;
     CString info_map = g_ServerConfig.chr_base + "info.map";
-    if (file.Open(info_map, CFile::modeCreate | CFile::modeWrite)) {
+    if (file.Open(info_map, TextFile::kWrite)) {
         CString content;
         content.Format("%s\n%d\n", (LPCTSTR)map_name, g_MapFileChecksum);
-        file.WriteString(content);
+        file.WriteString((const char*)content);
         file.Close();
     }
 
@@ -7599,13 +7600,14 @@ void Server::UpdateHatAnnounce() {
     }
 
     if (!SrvLogFile.IsEmpty()) {
-        CStdioFile fl;
-        fl.Open(SrvLogFile, CFile::modeCreate | CFile::modeWrite);
-        fl.WriteString(current_map_title);
-        CString str;
-        str.Format("\n%d\n", g_PlayersList->CountHumanPlayers());
-        fl.WriteString(str);
-        fl.Close();
+        TextFile fl;
+        if (fl.Open(SrvLogFile, TextFile::kWrite)) {
+            fl.WriteString((const char*)current_map_title);
+            CString str;
+            str.Format("\n%d\n", g_PlayersList->CountHumanPlayers());
+            fl.WriteString((const char*)str);
+            fl.Close();
+        }
     }
 }
 #endif
@@ -7699,9 +7701,9 @@ void Server::LoadSavedSacks() {
         return;
     }
 
-    CStdioFile info_file;
+    TextFile info_file;
     CString info_map_path = g_ServerConfig.chr_base + "info.map";
-    if (!info_file.Open(info_map_path, CFile::modeRead)) {
+    if (!info_file.Open(info_map_path, TextFile::kRead)) {
         LogMessage("Map info file not found, sacks ignored");
         return;
     }

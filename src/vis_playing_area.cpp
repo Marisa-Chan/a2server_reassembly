@@ -10,6 +10,7 @@
 #include <ws2tcpip.h>
 #include <timeapi.h>
 
+#include "core/text_file.h"
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
@@ -1134,11 +1135,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                     CString logstr = "Invalid item weared " + ct->equipmentTokens[i]->GetSpriteName();
 
                                     if (ct->equipmentTokens[i]->HasKnownName() == 0 && g_EnableTrace != 0) {
-                                        CStdioFile f;
-                                        f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
-                                        f.SeekToEnd();
-                                        f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
-                                        f.Close();
+                                        TextFile f;
+                                        if (f.Open("error.log", TextFile::kAppend)) {
+                                            f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                            f.Close();
+                                        }
                                         wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                                     }
                                 }
@@ -1212,11 +1213,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             if (g_EnableTrace) {
                                 CString logstr = "Invalid inventory update! all items ignored.";
 
-                                CStdioFile f;
-                                f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
-                                f.SeekToEnd();
-                                f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
-                                f.Close();
+                                TextFile f;
+                                if (f.Open("error.log", TextFile::kAppend)) {
+                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                    f.Close();
+                                }
                                 wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                             }
                             break;
@@ -1226,11 +1227,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             if (g_EnableTrace) {
                                 CString logstr = "Invalid inventory update! some items ignored.";
 
-                                CStdioFile f;
-                                f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
-                                f.SeekToEnd();
-                                f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
-                                f.Close();
+                                TextFile f;
+                                if (f.Open("error.log", TextFile::kAppend)) {
+                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                    f.Close();
+                                }
                                 wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                             }
                             packet_state->entry_count = num - packet_state->start_index;
@@ -1265,11 +1266,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             // reported as invalid (mode 1 does the same).
                             CString logstr = "Invalid item in inventory " + obj->GetSpriteName();
 
-                            CStdioFile f;
-                            f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
-                            f.SeekToEnd();
-                            f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
-                            f.Close();
+                            TextFile f;
+                            if (f.Open("error.log", TextFile::kAppend)) {
+                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                f.Close();
+                            }
                             wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                         }
                         
@@ -1376,11 +1377,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         if (g_EnableTrace) {
                             CString logstr = "Invalid item in shop " + d0->GetSpriteName();
 
-                            CStdioFile f;
-                            f.Open("error.log", CFile::modeNoTruncate | CFile::modeCreate | CFile::modeWrite);
-                            f.SeekToEnd();
-                            f.WriteString(CString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ").c_str()) + logstr + "\n");
-                            f.Close();
+                            TextFile f;
+                            if (f.Open("error.log", TextFile::kAppend)) {
+                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                f.Close();
+                            }
                             wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
                         }
                     }

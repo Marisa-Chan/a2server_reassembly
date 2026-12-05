@@ -11,6 +11,8 @@
 #include <cmath>
 #include <filesystem>
 
+#include "core/text_file.h"
+
 #include "gameobj.h"
 #include "server.h"
 #include "main_window.h"
@@ -323,15 +325,14 @@ void __cdecl PostConsoleLine(const char* source) {
         return;
     }
 
-    CStdioFile file;
-    if (!file.Open(g_ServerConfig.log_file, CFile::modeWrite | CFile::modeCreate | CFile::modeNoTruncate)) {
+    TextFile file;
+    if (!file.Open(g_ServerConfig.log_file, TextFile::kAppend)) {
         return;
     }
-    file.SeekToEnd();
 
     DateTime now = DateTime::Now();
     CString timestamp = now.Format("%d.%m.%y %H:%M:%S ").c_str();
-    file.WriteString(timestamp + source + "\n");
+    file.WriteString((const char*)(timestamp + source + "\n"));
 }
 
 // 43aa23 (client: 43ce08)
@@ -387,8 +388,8 @@ int32_t ParseConfig(const char* fname) {
     // block inside it), so an existing config keeps working.
     return ReadConfig(fname);
 #else
-    CStdioFile file;
-    if (!file.Open(fname, CFile::modeRead, nullptr)) {
+    TextFile file;
+    if (!file.Open(fname, TextFile::kRead)) {
         return -1;
     }
 

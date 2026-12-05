@@ -6,6 +6,7 @@
 #include <process.h>
 #include <wininet.h>
 
+#include "core/text_file.h"
 #include "player.h"
 #include "unit.h"
 #include "unit_list.h"
@@ -5294,7 +5295,7 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
 
 // 51f124 (client: 50f846)
 void CHlDriver::WriteStatsLog(CString fname) {
-    CStdioFile f(fname, CFile::modeCreate | CFile::modeWrite);
+    TextFile f(fname, TextFile::kWrite);
 
     f.WriteString("Cmd|Packets|Avg Size| Total Size |Comment\n");
     f.WriteString("-------------------------------------------\n");
