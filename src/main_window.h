@@ -421,10 +421,10 @@ public:
         return TRUE;
     }
     LRESULT SendMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
-        if (this->m_hWnd == nullptr) {
+        if (this->IsDestroyed()) {
             return 0;
         }
-        return ::SendMessageA(this->m_hWnd, msg, wParam, lParam);
+        return this->DispatchAppMessage(msg, static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
     }
     BOOL SetWindowTextA(const char* text);
     BOOL SetDlgItemTextA(int id, const char* text) { return ::SetDlgItemTextA(this->m_hWnd, id, text); }
