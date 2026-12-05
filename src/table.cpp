@@ -1061,7 +1061,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
     this->spells.resize(35);
 
     // Vanilla code populates these from global strings via `5138ED`, and strings aren't written to, so it seems they're empty.
-    g_SpellDisplayNames.resize(0);
+    g_SpellDisplayNames.clear();
     VecSetAtGrow(g_SpellDisplayNames, 0, "");
 
     int32_t index = 1;
@@ -1085,7 +1085,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
         return 1;
     }
     this->armors.resize(15);
-    g_ArmorDisplayNames.resize(0);
+    g_ArmorDisplayNames.clear();
     VecSetAtGrow(g_ArmorDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
@@ -1104,7 +1104,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
         return 1;
     }
     this->materials.resize(16);
-    g_MaterialDisplayNames.resize(0);
+    g_MaterialDisplayNames.clear();
     VecSetAtGrow(g_MaterialDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
@@ -1123,7 +1123,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
         return 1;
     }
     this->shapes.resize(7);
-    g_ShapeDisplayNames.resize(0);
+    g_ShapeDisplayNames.clear();
     VecSetAtGrow(g_ShapeDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
@@ -1142,7 +1142,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
         return 1;
     }
     this->magics.resize(24);
-    g_MagicDisplayNames.resize(0);
+    g_MagicDisplayNames.clear();
     VecSetAtGrow(g_MagicDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
@@ -1166,7 +1166,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
         return 1;
     }
     this->weapons.resize(20);
-    g_WeaponDisplayNames.resize(0);
+    g_WeaponDisplayNames.clear();
     VecSetAtGrow(g_WeaponDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
@@ -1185,7 +1185,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
         return 1;
     }
     this->shields.resize(4);
-    g_ShieldDisplayNames.resize(0);
+    g_ShieldDisplayNames.clear();
     VecSetAtGrow(g_ShieldDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
@@ -1204,7 +1204,7 @@ int GameDataRes::ParseTxtFiles(const std::string& path) {
         return 1;
     }
     this->magic_items.resize(10);
-    g_MagicItemDisplayNames.resize(0);
+    g_MagicItemDisplayNames.clear();
     VecSetAtGrow(g_MagicItemDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {

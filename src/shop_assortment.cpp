@@ -222,7 +222,7 @@ void ShopAssortment::ClearItems() {
     for (int32_t i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
         delete this->items[i];
     }
-    this->items.resize(0);
+    this->items.clear();
 }
 
 // 54c08a (client: 52f328) - reset fields

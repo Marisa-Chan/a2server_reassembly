@@ -378,7 +378,7 @@ CMultiShopTemplate::~CMultiShopTemplate() {
             this->shop_instances[i] = nullptr;
         }
     }
-    this->shop_instances.resize(0);
+    this->shop_instances.clear();
     for (int32_t i = 0; i < 4; i++) {
         this->shelves[i].ClearItems();
     }

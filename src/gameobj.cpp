@@ -4211,8 +4211,8 @@ void EnterableStructures::AddPartyMember(CUnit* unit) {
 
 // 475010 (client: 477b90)
 void EnterableStructures::ClearGroups() {
-    this->structure_list.resize(0);
-    this->party_list.resize(0);
+    this->structure_list.clear();
+    this->party_list.clear();
     this->male_party_count = 0;
     this->female_party_count = 0;
 }

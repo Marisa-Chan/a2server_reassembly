@@ -119,7 +119,7 @@ void PasswordManager::Load() {
     std::string login;
     std::string password;
     std::string skip;
-    this->content.resize(0);
+    this->content.clear();
     while (file.GetPosition() < file.GetLength()) {
         file.ReadString(login);
         file.ReadString(password);
@@ -423,7 +423,7 @@ void Server::ProcessPlayers() {
     }
 
     this->map_loader.is_scenario = 0;
-    this->map_loader.drop_locations.resize(0);
+    this->map_loader.drop_locations.clear();
     this->map_code = 0;
     this->has_world_state = 0;
     this->tick16 = 0;
@@ -8665,8 +8665,8 @@ void Server::SendArenaResults() {
 
 // 4fa01f (client: none) - Arena mode file list setup
 void Server::SetupArenaFileList() {
-    this->arena_names.resize(0);
-    this->arena_scores.resize(0);
+    this->arena_names.clear();
+    this->arena_scores.clear();
     g_NetStru1_main.SendBarePacket(HAT_SCORE_CLEAR, nullptr);
     this->map_elapsed_time2 = 0;
 }

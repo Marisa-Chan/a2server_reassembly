@@ -897,7 +897,7 @@ static void DeleteItemArray(std::vector<Item*>& arr) {
             delete arr[i];
         }
     }
-    arr.resize(0);
+    arr.clear();
 }
 
 // Helper to pick one random item from candidates, add to results, delete the rest.
@@ -997,7 +997,7 @@ void Inn::InnReward(Player* player) {
             delete item;
         }
     }
-    temp_shelf.resize(0);
+    temp_shelf.clear();
 
     // --- Phase 2: Magic item ---
     params.max_cost = (reward * 3) / 2;
@@ -1015,20 +1015,20 @@ void Inn::InnReward(Player* player) {
             delete item;
         }
     }
-    temp_shelf.resize(0);
+    temp_shelf.clear();
 
     // --- Phase 3: Pick one random from each equipment group ---
     if (PickOneRandom(filtered_by_class, result_items)) {
         result_items[static_cast<int32_t>(result_items.size()) - 1]->count = 1; // Set count to 1 for the picked item.
     }
 
-    filtered_by_class.resize(0);
+    filtered_by_class.clear();
 
     if (PickOneRandom(temp_candidates, result_items)) {
         result_items[static_cast<int32_t>(result_items.size()) - 1]->count = 1; // Set count to 1 for the picked item.
     }
 
-    temp_candidates.resize(0);
+    temp_candidates.clear();
 
     // --- Phase 4: Scrolls ---
     for (int i = 0; i < ScrollsList.size(); i++) {
@@ -1071,7 +1071,7 @@ void Inn::InnReward(Player* player) {
 
     // --- Phase 6: Spell books (wizards only) ---
     if (player->main_unit->unit_attrs & Unit::ATTR_MAGE) {
-        temp_candidates.resize(0);
+        temp_candidates.clear();
         for (int i = 0; i < TeachSpellIDs.size(); i++) {
             int32_t known_spells = player->main_unit->spell_book->CalcSpellMask();
             if ((known_spells & (1 << TeachSpellIDs[i])) == 0) {
@@ -1205,7 +1205,7 @@ void Inn::InnReward(Player* player) {
         }
 
         if ((high_skills > 3 && reward >= 1000000) || player->gm_level > 50) {
-            temp_candidates.resize(0);
+            temp_candidates.clear();
 
             for (int slot = item_slot::weapon; slot < item_slot::count; slot++) {
                 Item* equip;
