@@ -268,6 +268,7 @@ set(A2_EDITOR_SOURCES
   editor/editor_objects.cpp
   editor/editor_templates.cpp
   editor/editor_mapdata.cpp
+  editor/editor_undo.cpp
   editor/editor_state.cpp
   editor/editor_bars.cpp
   editor/editor_dialogs_util.cpp

@@ -64,15 +64,7 @@ BOOL CStructEffectDlg::OnInitDialog() {
     this->UpdateData(FALSE);
 
     if (this->effect_idx == -1) {
-        EffectData* eff = new EffectData();
-        eff->type = 4;
-        eff->x = static_cast<int32_t>(this->tile_x);
-        eff->y = this->tile_y;
-        eff->target_id = this->owner_id;
-        eff->item_idx = 4;
-
         this->combo_spell.SetCurSel(0);
-        this->effect_idx = this->effects_ptr->Add(eff);
     } else {
         this->combo_spell.SetCurSel((*this->effects_ptr)[this->effect_idx]->field_16);
     }
@@ -86,7 +78,17 @@ void CStructEffectDlg::OnOK() {
     this->UpdateData(TRUE);
 
     if (sel != 0) {
-        EffectData* eff = (*this->effects_ptr)[this->effect_idx];
+        EffectData* eff = nullptr;
+        if (this->effect_idx == -1) {
+            eff = new EffectData();
+            eff->type = 4;
+            eff->x = static_cast<int32_t>(this->tile_x);
+            eff->y = this->tile_y;
+            eff->target_id = this->owner_id;
+            this->effect_idx = this->effects_ptr->Add(eff);
+        } else {
+            eff = (*this->effects_ptr)[this->effect_idx];
+        }
         eff->field_16 = static_cast<uint16_t>(sel);
         eff->field_18 = static_cast<uint16_t>(this->edit_power);
         eff->item_idx = this->edit_radius;
@@ -94,11 +96,14 @@ void CStructEffectDlg::OnOK() {
         return;
     }
 
-    this->effects_ptr->RemoveAt(this->effect_idx);
-    for (int32_t i = this->effect_idx; i < this->effects_ptr->GetSize(); i++) {
-        EffectData* eff = (*this->effects_ptr)[i];
-        if (eff->sack_ptr != nullptr) {
-            eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<DWORD>(i + 1);
+    if (this->effect_idx != -1) {
+        delete (*this->effects_ptr)[this->effect_idx];
+        this->effects_ptr->RemoveAt(this->effect_idx);
+        for (int32_t i = this->effect_idx; i < this->effects_ptr->GetSize(); i++) {
+            EffectData* eff = (*this->effects_ptr)[i];
+            if (eff->sack_ptr != nullptr) {
+                eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<DWORD>(i + 1);
+            }
         }
     }
 

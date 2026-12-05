@@ -15,19 +15,15 @@ END_MESSAGE_MAP()
 // editor: 419880
 CMapEditorDoc::CMapEditorDoc()
     : field_44(0)
-    , map_data(nullptr)
-    , undo_map_data(nullptr) {
+    , map_data(nullptr) {
 }
 
 // editor: 419940
 CMapEditorDoc::~CMapEditorDoc() {
+    this->undo_history.Clear();
     if (this->map_data != nullptr) {
         delete this->map_data;
         this->map_data = nullptr;
-        if (this->undo_map_data != nullptr) {
-            delete this->undo_map_data;
-            this->undo_map_data = nullptr;
-        }
     }
 }
 
@@ -72,7 +68,7 @@ BOOL CMapEditorDoc::OnNewDocument() {
 
     this->map_data->RecalcLighting(0, 0, 0, 0);
     this->map_data->CopyLightToDyn();
-    this->undo_map_data = new MapData(*this->map_data);
+    this->InitUndoHistory();
     return TRUE;
 }
 
@@ -82,7 +78,7 @@ BOOL CMapEditorDoc::OnOpenDocument(LPCTSTR lpszPathName) {
         return FALSE;
     }
 
-    this->undo_map_data = nullptr;
+    this->undo_history.Clear();
     this->map_data = new MapData(lpszPathName);
     if (this->map_data->tiles == nullptr) {
         return FALSE;
@@ -90,19 +86,33 @@ BOOL CMapEditorDoc::OnOpenDocument(LPCTSTR lpszPathName) {
 
     this->map_data->RecalcLighting(0, 0, 0, 0);
     this->map_data->CopyLightToDyn();
-    this->undo_map_data = new MapData(*this->map_data);
+    this->InitUndoHistory();
     return TRUE;
 }
 
 // editor: 419de0
 BOOL CMapEditorDoc::OnSaveDocument(LPCTSTR lpszPathName) {
+    if (this->undo_history.HasActiveTransaction()) {
+        this->CommitUndoTransaction();
+    }
     if (g_SaveSimpleMode == 0) {
         this->map_data->SaveMap(lpszPathName);
     } else {
         this->map_data->SaveMapSimple(lpszPathName);
     }
+    this->map_data->UpdateOccupancyFlags(1);
+    this->undo_history.MarkSaved(this->map_data);
     this->SetModifiedFlag(FALSE);
     return TRUE;
+}
+
+BOOL CMapEditorDoc::SaveModified() {
+    if (this->undo_history.HasActiveTransaction()) {
+        this->CommitUndoTransaction();
+    } else {
+        this->SyncModifiedFlag();
+    }
+    return CDocument::SaveModified();
 }
 
 // editor: 419e40
@@ -133,4 +143,52 @@ int32_t CMapEditorDoc::GetExtraField44() const {
 // editor: 419ee0
 void CMapEditorDoc::SetExtraField44(int32_t val) {
     this->field_44 = val;
+}
+
+void CMapEditorDoc::InitUndoHistory() {
+    this->undo_history.Init(this->map_data);
+    this->SyncModifiedFlag();
+}
+
+void CMapEditorDoc::BeginUndoTransaction() {
+    this->undo_history.BeginTransaction(this->map_data);
+}
+
+bool CMapEditorDoc::CommitUndoTransaction() {
+    bool committed = this->undo_history.CommitTransaction(this->map_data);
+    this->SyncModifiedFlag();
+    return committed;
+}
+
+void CMapEditorDoc::CancelUndoTransaction() {
+    this->undo_history.CancelTransaction(this->map_data);
+    this->SyncModifiedFlag();
+}
+
+bool CMapEditorDoc::CanUndo() const {
+    return this->undo_history.CanUndo();
+}
+
+bool CMapEditorDoc::CanRedo() const {
+    return this->undo_history.CanRedo();
+}
+
+bool CMapEditorDoc::Undo() {
+    bool ok = this->undo_history.Undo(this->map_data);
+    this->SyncModifiedFlag();
+    return ok;
+}
+
+bool CMapEditorDoc::Redo() {
+    bool ok = this->undo_history.Redo(this->map_data);
+    this->SyncModifiedFlag();
+    return ok;
+}
+
+const int8_t* CMapEditorDoc::GetPendingHeights() const {
+    return this->undo_history.GetPendingHeights();
+}
+
+void CMapEditorDoc::SyncModifiedFlag() {
+    this->SetModifiedFlag(this->undo_history.IsModified() ? TRUE : FALSE);
 }

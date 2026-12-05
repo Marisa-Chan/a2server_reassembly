@@ -34,6 +34,7 @@ public:
 
     int32_t HitTestTileY(int32_t px, int32_t py); // editor: 41c480
     void SerializeSelection(CArchive& ar, int32_t is_cut); // editor: 420190
+    void RefreshAfterUndoRedo();
 
 protected:
     afx_msg void OnUpdateEditCutCopy(CCmdUI* pCmdUI); // editor: 41ff40 (e122, e123)
@@ -52,7 +53,10 @@ protected:
     afx_msg void OnLButtonDown(UINT nFlags, CPoint point); // editor: 41e090
     afx_msg void OnLButtonUp(UINT nFlags, CPoint point); // editor: 41e450
     afx_msg void OnToggleGrid(); // editor: 41f9a0 (801b, 801d)
+    afx_msg void OnUpdateEditUndo(CCmdUI* pCmdUI);
+    afx_msg void OnUpdateEditRedo(CCmdUI* pCmdUI);
     afx_msg void OnEditUndo(); // editor: 41fa50 (e12b, 8055)
+    afx_msg void OnEditRedo();
     afx_msg void OnToggleRandomTiles(); // editor: 41fbe0 (8023, 8022)
     afx_msg void OnToggleObjectBar(); // editor: 41fdb0 (8029)
     afx_msg void OnToggleStructBar(); // editor: 41fe00 (8045)

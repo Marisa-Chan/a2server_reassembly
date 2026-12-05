@@ -47,6 +47,10 @@ public:
     CSliderCtrl m_sldContrast;   // +0x9C (IDC 0x3F1)
     CSliderCtrl m_sldBrightness; // +0xD8 (IDC 0x3F0)
     CSliderCtrl m_sldSunAngle;   // +0x114 (IDC 0x3F2)
+    int32_t init_sun_pos;
+    int32_t init_bright_pos;
+    int32_t init_contrast_pos;
+    int32_t init_time_pos;
 };
 
 // Locate Unit / Structure by ID dialog (IDD 285, vtable 4696c8)

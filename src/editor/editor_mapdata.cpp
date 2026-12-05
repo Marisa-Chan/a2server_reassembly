@@ -142,6 +142,7 @@ MapDataBase::MapDataBase(const MapDataBase& other) {
     this->map_flags = other.map_flags;
     this->field_e4 = other.field_e4;
     this->next_id = other.next_id;
+    this->use_tiles = other.use_tiles;
 
     CPlayer* p0 = new CPlayer(*other.self_player);
     this->self_player = p0;
@@ -158,9 +159,11 @@ MapDataBase::MapDataBase(const MapDataBase& other) {
         other.objects_by_id.GetNextAssoc(pos, key, src_obj);
 
         int32_t player_idx = 0;
-        for (int32_t i = 0; i < other.players.GetSize(); ++i) {
-            if (other.players[i]->id == src_obj->player->id) {
-                player_idx = i;
+        if (src_obj->player != nullptr) {
+            for (int32_t i = 0; i < other.players.GetSize(); ++i) {
+                if (other.players[i]->id == src_obj->player->id) {
+                    player_idx = i;
+                }
             }
         }
 
@@ -209,7 +212,18 @@ MapDataBase::MapDataBase(const MapDataBase& other) {
     }
 
     for (int32_t i = 0; i < other.effects.GetSize(); ++i) {
-        this->effects.Add(new EffectData(*other.effects[i]));
+        EffectData* eff = new EffectData(*other.effects[i]);
+        if (eff->sack_ptr != nullptr) {
+            SackData* remapped = nullptr;
+            for (int32_t j = 0; j < other.sacks.GetSize(); ++j) {
+                if (other.sacks[j] == eff->sack_ptr) {
+                    remapped = this->sacks[j];
+                    break;
+                }
+            }
+            eff->sack_ptr = remapped;
+        }
+        this->effects.Add(eff);
     }
 
     for (int32_t i = 0; i < other.groups.GetSize(); ++i) {
@@ -257,10 +271,18 @@ MapDataBase::MapDataBase(const char* filename) {
     this->width = 16;
     this->height = 16;
     this->sun_angle = 0.0f;
+    this->time_in_minutes = 0;
     this->next_id = 1;
     this->max_group_id = 0;
+    this->use_tiles = 0;
     this->contrast = 32;
     this->darkness = 32;
+    this->rec_players = 1;
+    this->level = 1;
+    this->map_flags = 0;
+    this->field_e4 = 0;
+    this->map_name[0] = '\0';
+    this->author[0] = '\0';
     this->tiles = nullptr;
     this->heights = nullptr;
     this->objects = nullptr;
@@ -2441,7 +2463,7 @@ MapData::MapData(const MapData& other)
     this->dyn_light_map = new uint8_t[count];
     memcpy(this->light_map, other.light_map, count);
     memcpy(this->dyn_light_map, other.dyn_light_map, count);
-    this->light_dirty = 1;
+    this->light_dirty = other.light_dirty;
 }
 
 // editor: 42a2c0

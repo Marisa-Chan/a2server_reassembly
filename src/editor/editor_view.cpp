@@ -38,7 +38,11 @@ BEGIN_MESSAGE_MAP(CMapEditorView, CView)
     ON_WM_LBUTTONDOWN()
     ON_WM_LBUTTONUP()
     ON_COMMAND(0x801B, &CMapEditorView::OnToggleGrid)
+    ON_UPDATE_COMMAND_UI(ID_EDIT_UNDO, &CMapEditorView::OnUpdateEditUndo)
+    ON_UPDATE_COMMAND_UI(0x8055, &CMapEditorView::OnUpdateEditUndo)
+    ON_UPDATE_COMMAND_UI(ID_EDIT_REDO, &CMapEditorView::OnUpdateEditRedo)
     ON_COMMAND(ID_EDIT_UNDO, &CMapEditorView::OnEditUndo)
+    ON_COMMAND(ID_EDIT_REDO, &CMapEditorView::OnEditRedo)
     ON_COMMAND(0x8023, &CMapEditorView::OnToggleRandomTiles)
     ON_COMMAND(0x8029, &CMapEditorView::OnToggleObjectBar)
     ON_COMMAND(0x8045, &CMapEditorView::OnToggleStructBar)
@@ -132,16 +136,6 @@ static CGameObject* LookupObjectByKey(MapData* map, uint32_t key) {
         return obj;
     }
     return nullptr;
-}
-
-static void SaveUndoSnapshot(CMapEditorDoc* doc) {
-    if (doc->undo_map_data != nullptr) {
-        delete doc->undo_map_data;
-        doc->undo_map_data = nullptr;
-    }
-    if (doc->map_data != nullptr) {
-        doc->undo_map_data = new MapData(*doc->map_data);
-    }
 }
 
 static void ShowUnitBarForMap(MapData* map) {
@@ -780,7 +774,7 @@ void CMapEditorView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags) {
                     }
                 }
                 if (target != nullptr) {
-                    SaveUndoSnapshot(doc);
+                    doc->BeginUndoTransaction();
                     int32_t step = 1;
                     if (target->type_id >= 0 && target->type_id < g_UnitInfos.GetSize() &&
                         g_UnitInfos[target->type_id] != nullptr &&
@@ -788,7 +782,7 @@ void CMapEditorView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags) {
                         step = 2;
                     }
                     target->angle = (target->angle + step) & 15;
-                    doc->SetModifiedFlag(TRUE);
+                    doc->CommitUndoTransaction();
                     doc->UpdateAllViews(nullptr, 0, nullptr);
                     return;
                 }
@@ -801,17 +795,22 @@ void CMapEditorView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags) {
 // editor: 41c100
 void CMapEditorView::OnMapProps() {
     CMapEditorDoc* doc = this->GetDocument();
+    doc->BeginUndoTransaction();
     CMapPropsDlg dlg;
     dlg.LoadFromMap(doc->map_data);
     if (dlg.DoModal() == IDOK) {
-        if (g_ShowTimeOfDay == 0) {
-            doc->map_data->RecalcLighting(0, 0, 0, 0);
-        } else {
-            UpdateTimeOfDay(doc->map_data->time_in_minutes);
-            doc->map_data->RecalcLighting(0, 0, 0, 0);
-            ReloadAllPalettes();
+        if (doc->CommitUndoTransaction()) {
+            if (g_ShowTimeOfDay == 0) {
+                doc->map_data->RecalcLighting(0, 0, 0, 0);
+            } else {
+                UpdateTimeOfDay(doc->map_data->time_in_minutes);
+                doc->map_data->RecalcLighting(0, 0, 0, 0);
+                ReloadAllPalettes();
+            }
+            doc->map_data->CopyLightToDyn();
         }
-        doc->SetModifiedFlag(TRUE);
+    } else {
+        doc->CancelUndoTransaction();
     }
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
@@ -1040,27 +1039,31 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
     }
 
     if (g_MouseDownButton != 0) {
-        if (nFlags == MK_RBUTTON) {
+        if ((nFlags & (MK_LBUTTON | MK_RBUTTON)) == 0) {
+            g_MouseDownButton = 0;
+            g_DragHeightActive = 0;
+            doc->CommitUndoTransaction();
+        } else if (nFlags == MK_RBUTTON) {
             if (g_ActiveTool == 0x8008) {
-                int8_t h = map->GetHeight(g_LastTileX, g_LastTileY);
-                doc->SetModifiedFlag(TRUE);
-                map->SetHeight(tx, ty, h);
-                g_BrushRadius = 2;
-                map->SmoothHeights(tx, ty);
-                if (g_FlattenUnderStruct != 0) {
-                    map->FlattenStructuresNear(tx, ty);
+                if (tx != g_LastTileX || ty != g_LastTileY) {
+                    int8_t h = map->GetHeight(g_LastTileX, g_LastTileY);
+                    map->SetHeight(tx, ty, h);
+                    g_BrushRadius = 2;
+                    map->SmoothHeights(tx, ty);
+                    if (g_FlattenUnderStruct != 0) {
+                        map->FlattenStructuresNear(tx, ty);
+                    }
+                    map->RecalcLighting(tx - 2, ty - 6, tx + 2, ty + 6);
+                    map->CopyLightToDyn();
+                    doc->UpdateAllViews(nullptr, 0, nullptr);
+                    g_DragHeightActive = 0;
                 }
-                map->RecalcLighting(tx - 2, ty - 6, tx + 2, ty + 6);
-                map->CopyLightToDyn();
-                doc->UpdateAllViews(nullptr, 0, nullptr);
-                g_DragHeightActive = 0;
             } else if (g_ActiveTool == 0x8009) {
                 if (g_DragTerrainFirst != 0 || tx != g_LastTileX || ty != g_LastTileY) {
                     uint16_t cur_tile = map->GetTile(tx, ty);
                     uint16_t new_tile = ((cur_tile & 0x2000) == 0) ? static_cast<uint16_t>(cur_tile | 0x2000)
                                                                    : static_cast<uint16_t>(cur_tile & 0xDFFF);
                     map->SetTile(tx, ty, new_tile);
-                    doc->SetModifiedFlag(TRUE);
                     doc->UpdateAllViews(nullptr, 0, nullptr);
                     g_DragTerrainFirst = 0;
                     g_LastTileX = tx;
@@ -1086,35 +1089,42 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
             case 0x8007:
                 if (tx != g_LastTileX || ty != g_LastTileY) {
                     map->CycleTileVariant(tx, ty);
-                    doc->SetModifiedFlag(TRUE);
                     need_update = true;
                 }
                 break;
             case 0x8008: {
-                std::memcpy(map->heights, doc->undo_map_data->heights,
-                            static_cast<size_t>(map->width) * static_cast<size_t>(map->height));
+                const int8_t* pending_h = doc->GetPendingHeights();
+                if (pending_h != nullptr) {
+                    std::memcpy(map->heights, pending_h,
+                                static_cast<size_t>(map->width) * static_cast<size_t>(map->height));
+                }
                 int32_t dy = g_MouseDownY - point.y;
-                int32_t base_h = static_cast<int32_t>(map->GetHeight(g_LastTileX, g_LastTileY));
-                int32_t nh = base_h + dy;
-                int8_t clamped_h = (nh >= 128) ? 127 : ((nh < 0) ? 0 : static_cast<int8_t>(nh));
-                doc->SetModifiedFlag(TRUE);
-                map->SetHeight(g_LastTileX, g_LastTileY, clamped_h);
-                int32_t rad = std::abs(g_MouseDownX - point.x) / 32;
-                if (rad < 1) {
-                    rad = 1;
-                }
-                g_BrushRadius = rad;
-                if (g_BrushRadius > g_MaxDragRadius) {
-                    g_MaxDragRadius = g_BrushRadius;
-                }
-                map->SmoothHeights(g_LastTileX, g_LastTileY);
-                if (g_FlattenUnderStruct != 0) {
-                    map->FlattenStructuresNear(g_LastTileX, g_LastTileY);
-                }
                 if (dy != 0) {
+                    int32_t base_h = static_cast<int32_t>(map->GetHeight(g_LastTileX, g_LastTileY));
+                    int32_t nh = base_h + dy;
+                    int8_t clamped_h = (nh >= 128) ? 127 : ((nh < 0) ? 0 : static_cast<int8_t>(nh));
+                    map->SetHeight(g_LastTileX, g_LastTileY, clamped_h);
+                    int32_t rad = std::abs(g_MouseDownX - point.x) / 32;
+                    if (rad < 1) {
+                        rad = 1;
+                    }
+                    g_BrushRadius = rad;
+                    if (g_BrushRadius > g_MaxDragRadius) {
+                        g_MaxDragRadius = g_BrushRadius;
+                    }
+                    map->SmoothHeights(g_LastTileX, g_LastTileY);
+                    if (g_FlattenUnderStruct != 0) {
+                        map->FlattenStructuresNear(g_LastTileX, g_LastTileY);
+                    }
                     map->RecalcLighting(g_LastTileX - g_MaxDragRadius - 1, g_LastTileY - g_MaxDragRadius - 4,
                                         g_LastTileX + g_MaxDragRadius + 1, g_LastTileY + g_MaxDragRadius + 4);
                     g_MaxDragRadius = g_BrushRadius;
+                    map->CopyLightToDyn();
+                    need_update = true;
+                } else if (g_MaxDragRadius > 0) {
+                    map->RecalcLighting(g_LastTileX - g_MaxDragRadius - 1, g_LastTileY - g_MaxDragRadius - 4,
+                                        g_LastTileX + g_MaxDragRadius + 1, g_LastTileY + g_MaxDragRadius + 4);
+                    g_MaxDragRadius = 0;
                     map->CopyLightToDyn();
                     need_update = true;
                 }
@@ -1123,7 +1133,6 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
             case 0x8009:
                 if (tx != g_LastTileX || ty != g_LastTileY) {
                     map->SetTile(tx, ty, TerrainBrushToTileId(g_ActiveTerrainTile));
-                    doc->SetModifiedFlag(TRUE);
                     map->AutoTile(tx, ty);
                     need_update = true;
                 }
@@ -1131,14 +1140,12 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
             case 0x8025:
                 if (tx != g_LastTileX || ty != g_LastTileY) {
                     map->ApplyRoadPattern(tx, ty);
-                    doc->SetModifiedFlag(TRUE);
                     need_update = true;
                 }
                 break;
             case 0x8028:
                 if (g_DragTerrainFirst != 0 && (tx != g_LastTileX || ty != g_LastTileY)) {
                     map->SetObject(tx, ty, g_SelectedObjectId);
-                    doc->SetModifiedFlag(TRUE);
                     need_update = true;
                 }
                 break;
@@ -1155,7 +1162,6 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
                             obj->draw_x = nx;
                             obj->draw_y = ny;
                             map->UpdateOccupancyFlags(1);
-                            doc->SetModifiedFlag(TRUE);
                             need_update = true;
                         }
                     }
@@ -1188,7 +1194,6 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
                             obj->draw_x = nx;
                             obj->draw_y = ny;
                             map->UpdateOccupancyFlags(1);
-                            doc->SetModifiedFlag(TRUE);
                             need_update = true;
                         }
                     }
@@ -1210,7 +1215,7 @@ void CMapEditorView::OnMouseMove(UINT nFlags, CPoint point) {
 // editor: 41cf00
 void CMapEditorView::OnRButtonDown(UINT nFlags, CPoint point) {
     CMapEditorDoc* doc = this->GetDocument();
-    SaveUndoSnapshot(doc);
+    doc->BeginUndoTransaction();
 
     g_MouseDownButton = 1;
     int32_t tx = (point.x / 32) + this->scroll_x;
@@ -1238,11 +1243,15 @@ void CMapEditorView::OnRButtonDown(UINT nFlags, CPoint point) {
 
 // editor: 41d090
 void CMapEditorView::OnLButtonDblClk(UINT nFlags, CPoint point) {
-    CView::OnLButtonDblClk(nFlags, point);
+    this->OnLButtonDown(nFlags, point);
 }
 
 // editor: 41d0a0
 void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
+    if (g_MouseDownButton == 0) {
+        CView::OnRButtonUp(nFlags, point);
+        return;
+    }
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
     g_MouseDownButton = 0;
@@ -1327,23 +1336,26 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
                     sack->owner_id = obj->id;
                     dlg.sack_ptr = sack;
                     dlg.effects_ptr = &map->effects;
-                    if (dlg.DoModal() == IDOK) {
+                    if (dlg.DoModal() == IDOK && (sack->item_ids.GetSize() > 0 || sack->money != 0)) {
                         int32_t idx = map->sacks.Add(sack);
                         obj->field_e2 = idx;
                     } else {
                         delete sack;
+                        doc->CancelUndoTransaction();
                     }
                 } else {
                     dlg.effects_ptr = &map->effects;
                     dlg.sack_ptr = map->sacks[obj->field_e2];
-                    dlg.DoModal();
+                    if (dlg.DoModal() != IDOK) {
+                        doc->CancelUndoTransaction();
+                    }
                 }
-                doc->SetModifiedFlag(TRUE);
             }
         }
     } else if (g_ActiveTool == 0x8053) {
         uint32_t key = map->FindObjectAtTile(tx, ty);
         CGameObject* obj = (key != 0) ? LookupObjectByKey(map, key) : nullptr;
+        bool canceled = false;
         if (obj != nullptr) {
             if (obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
                 CUnitEffectDlg dlg;
@@ -1351,7 +1363,9 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
                 dlg.effects_ptr = &map->effects;
                 dlg.tile_x = static_cast<uint32_t>(tx);
                 dlg.tile_y = ty;
-                dlg.DoModal();
+                if (dlg.DoModal() != IDOK) {
+                    canceled = true;
+                }
             }
             if (obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
                 CStructEffectDlg dlg;
@@ -1359,7 +1373,9 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
                 dlg.effects_ptr = &map->effects;
                 dlg.tile_x = static_cast<uint32_t>(tx);
                 dlg.tile_y = ty;
-                dlg.DoModal();
+                if (dlg.DoModal() != IDOK) {
+                    canceled = true;
+                }
             }
         } else {
             CTileEffectDlg dlg;
@@ -1367,9 +1383,13 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
             dlg.owner_id = 0;
             dlg.tile_x = static_cast<uint32_t>(tx);
             dlg.tile_y = ty;
-            dlg.DoModal();
+            if (dlg.DoModal() != IDOK) {
+                canceled = true;
+            }
         }
-        doc->SetModifiedFlag(TRUE);
+        if (canceled) {
+            doc->CancelUndoTransaction();
+        }
         doc->UpdateAllViews(nullptr, 0, nullptr);
     } else if (g_ActiveTool == 0xE125) {
         g_ActiveTool = g_PrevActiveTool;
@@ -1381,7 +1401,6 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
                 uint16_t ntile = ((tile & 0x2000) == 0) ? static_cast<uint16_t>(tile | 0x2000)
                                                         : static_cast<uint16_t>(tile & 0xDFFF);
                 map->SetTile(tx, ty, ntile);
-                doc->SetModifiedFlag(TRUE);
                 doc->UpdateAllViews(nullptr, 0, nullptr);
                 g_DragTerrainFirst = 0;
             }
@@ -1453,7 +1472,6 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
                     ShowStructBarForMap(map);
                     g_MiniMapWnd.RebuildMiniMap();
                     map->UpdateOccupancyFlags(1);
-                    doc->SetModifiedFlag(TRUE);
                     doc->UpdateAllViews(nullptr, 0, nullptr);
                 }
             }
@@ -1466,6 +1484,7 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
         }
     }
 
+    doc->CommitUndoTransaction();
     CView::OnRButtonUp(nFlags, point);
 }
 
@@ -1473,7 +1492,7 @@ void CMapEditorView::OnRButtonUp(UINT nFlags, CPoint point) {
 void CMapEditorView::OnLButtonDown(UINT nFlags, CPoint point) {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
-    SaveUndoSnapshot(doc);
+    doc->BeginUndoTransaction();
 
     g_MouseDownButton = 1;
     int32_t tx = (point.x / 32) + this->scroll_x;
@@ -1485,11 +1504,11 @@ void CMapEditorView::OnLButtonDown(UINT nFlags, CPoint point) {
     case 0x8008:
         g_MouseDownX = point.x;
         g_MouseDownY = point.y;
+        g_MaxDragRadius = 0;
         break;
     case 0x8009:
         if ((nFlags & MK_SHIFT) == 0) {
             map->SetTile(tx, ty, TerrainBrushToTileId(g_ActiveTerrainTile));
-            doc->SetModifiedFlag(TRUE);
             map->AutoTile(tx, ty);
             doc->UpdateAllViews(nullptr, 0, nullptr);
         }
@@ -1510,7 +1529,6 @@ void CMapEditorView::OnLButtonDown(UINT nFlags, CPoint point) {
             g_MouseDownX = point.x;
             g_MouseDownY = point.y;
             g_ActiveBridge = map->AddBridge(tx, ty, 100, map->light_dirty, 2, 3, 33);
-            doc->SetModifiedFlag(TRUE);
             doc->UpdateAllViews(nullptr, 0, nullptr);
         }
         g_DragTerrainFirst = 1;
@@ -1532,6 +1550,10 @@ void CMapEditorView::OnLButtonDown(UINT nFlags, CPoint point) {
 
 // editor: 41e450
 void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
+    if (g_MouseDownButton == 0) {
+        CView::OnLButtonUp(nFlags, point);
+        return;
+    }
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
     g_MouseDownButton = 0;
@@ -1564,7 +1586,9 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                         dlg.group_id = 0;
                     }
                     if (dlg.DoModal() == IDOK) {
-                        doc->SetModifiedFlag(TRUE);
+                        g_DragTerrainFirst = 0;
+                    } else {
+                        doc->CancelUndoTransaction();
                         g_DragTerrainFirst = 0;
                     }
                 }
@@ -1572,7 +1596,6 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                 if ((nFlags & MK_SHIFT) != 0) {
                     map->RemoveStructureAt(tx, ty);
                 }
-                doc->SetModifiedFlag(TRUE);
                 doc->UpdateAllViews(nullptr, 0, nullptr);
                 g_DragTerrainFirst = 0;
             } else if (g_ActiveTool == 0x804A) {
@@ -1619,7 +1642,6 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                     } else {
                         map->RemoveUnitAt(last_tx, last_ty);
                     }
-                    doc->SetModifiedFlag(TRUE);
                     doc->UpdateAllViews(nullptr, 0, nullptr);
                     g_DragTerrainFirst = 0;
                 }
@@ -1635,10 +1657,10 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                         if (dlg.DoModal() == IDOK && sack->item_ids.GetSize() > 0) {
                             uint32_t new_id = map->FindFreeId();
                             map->AddBackpack(static_cast<uint16_t>(new_id), tx, ty, sack);
-                            doc->SetModifiedFlag(TRUE);
                             doc->UpdateAllViews(nullptr, 0, nullptr);
                         } else {
                             delete sack;
+                            doc->CancelUndoTransaction();
                         }
                     } else {
                         CGameObject* obj = LookupObjectByKey(map, key);
@@ -1646,13 +1668,14 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                             CSackPropsDlg dlg;
                             dlg.effects_ptr = &map->effects;
                             dlg.sack_ptr = map->sacks[obj->field_e2];
-                            dlg.DoModal();
+                            if (dlg.DoModal() != IDOK) {
+                                doc->CancelUndoTransaction();
+                            }
                         }
                     }
                     g_DragTerrainFirst = 0;
                 } else {
                     map->RemoveBackpackAt(tx, ty);
-                    doc->SetModifiedFlag(TRUE);
                     doc->UpdateAllViews(nullptr, 0, nullptr);
                     g_DragTerrainFirst = 0;
                 }
@@ -1685,13 +1708,12 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
                     } else {
                         std::memcpy(map->music[found], dlg.music_data, sizeof(MusicData));
                     }
-                    doc->SetModifiedFlag(TRUE);
                 }
             } else {
                 for (int32_t i = 0; i < map->music.GetSize(); ++i) {
                     if (map->music[i]->data[0] == last_tx && map->music[i]->data[1] == last_ty) {
+                        delete map->music[i];
                         map->music.RemoveAt(i);
-                        doc->SetModifiedFlag(TRUE);
                         --i;
                     }
                 }
@@ -1763,7 +1785,6 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
             } else {
                 map->RemoveStructureAt(tx, ty);
             }
-            doc->SetModifiedFlag(TRUE);
             doc->UpdateAllViews(nullptr, 0, nullptr);
             g_DragTerrainFirst = 0;
         }
@@ -1772,7 +1793,6 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
         switch (g_ActiveTool) {
         case 0x8007:
             map->CycleTileVariant(tx, ty);
-            doc->SetModifiedFlag(TRUE);
             doc->UpdateAllViews(nullptr, 0, nullptr);
             break;
         case 0x8008:
@@ -1795,14 +1815,12 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
             break;
         case 0x8025:
             map->ApplyRoadPattern(tx, ty);
-            doc->SetModifiedFlag(TRUE);
             doc->UpdateAllViews(nullptr, 0, nullptr);
             break;
         case 0x8028:
             if (g_DragTerrainFirst != 0) {
                 uint8_t obj_id = ((nFlags & MK_SHIFT) != 0) ? 0 : g_SelectedObjectId;
                 map->SetObject(tx, ty, obj_id);
-                doc->SetModifiedFlag(TRUE);
                 doc->UpdateAllViews(nullptr, 0, nullptr);
                 g_DragTerrainFirst = 0;
             }
@@ -1830,6 +1848,7 @@ void CMapEditorView::OnLButtonUp(UINT nFlags, CPoint point) {
         }
     }
 
+    doc->CommitUndoTransaction();
     CView::OnLButtonUp(nFlags, point);
 }
 
@@ -1848,31 +1867,55 @@ void CMapEditorView::OnToggleGrid() {
     ::RedrawWindow(this->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 
-// editor: 41fa50
-void CMapEditorView::OnEditUndo() {
+void CMapEditorView::RefreshAfterUndoRedo() {
     CMapEditorDoc* doc = this->GetDocument();
-    if (doc->undo_map_data == nullptr) {
+    if (doc == nullptr || doc->map_data == nullptr) {
         return;
     }
-
-    MapData* saved = new MapData(*doc->map_data);
-    delete doc->map_data;
-    doc->map_data = new MapData(*doc->undo_map_data);
-    delete doc->undo_map_data;
-    doc->undo_map_data = new MapData(*saved);
-    delete saved;
 
     g_DragHeightActive = 0;
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
         main_frame->m_wndUnitBar.players_ptr = &doc->map_data->players;
+        main_frame->m_wndUnitBar.checks_ptr = &doc->map_data->checks;
+        main_frame->m_wndUnitBar.groups_ptr = &doc->map_data->groups;
         ::RedrawWindow(main_frame->m_wndUnitBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
         main_frame->m_wndStructBar.players_ptr = &doc->map_data->players;
+        main_frame->m_wndStructBar.checks_ptr = &doc->map_data->checks;
         ::RedrawWindow(main_frame->m_wndStructBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+    }
+    if (g_ShowTimeOfDay != 0) {
+        UpdateTimeOfDay(doc->map_data->time_in_minutes);
+        ReloadAllPalettes();
     }
     doc->map_data->RecalcLighting(0, 0, 0, 0);
     doc->map_data->CopyLightToDyn();
     doc->UpdateAllViews(nullptr, 0, nullptr);
+}
+
+void CMapEditorView::OnUpdateEditUndo(CCmdUI* pCmdUI) {
+    CMapEditorDoc* doc = this->GetDocument();
+    pCmdUI->Enable(doc != nullptr && doc->CanUndo());
+}
+
+void CMapEditorView::OnUpdateEditRedo(CCmdUI* pCmdUI) {
+    CMapEditorDoc* doc = this->GetDocument();
+    pCmdUI->Enable(doc != nullptr && doc->CanRedo());
+}
+
+// editor: 41fa50
+void CMapEditorView::OnEditUndo() {
+    CMapEditorDoc* doc = this->GetDocument();
+    if (doc != nullptr && doc->Undo()) {
+        this->RefreshAfterUndoRedo();
+    }
+}
+
+void CMapEditorView::OnEditRedo() {
+    CMapEditorDoc* doc = this->GetDocument();
+    if (doc != nullptr && doc->Redo()) {
+        this->RefreshAfterUndoRedo();
+    }
 }
 
 // editor: 41fbe0
@@ -1940,12 +1983,7 @@ void CMapEditorView::OnToggleStructBar() {
 void CMapEditorView::OnRandomizeAllTiles() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
-
-    if (g_DragHeightActive == 0 && doc->undo_map_data != nullptr) {
-        std::memcpy(doc->undo_map_data->heights, map->heights,
-                    static_cast<size_t>(map->width) * static_cast<size_t>(map->height));
-        g_DragHeightActive = 1;
-    }
+    doc->BeginUndoTransaction();
 
     int32_t saved_random = g_RandomTiles;
     g_RandomTiles = 1;
@@ -1955,7 +1993,7 @@ void CMapEditorView::OnRandomizeAllTiles() {
         }
     }
     g_RandomTiles = saved_random;
-    doc->SetModifiedFlag(TRUE);
+    doc->CommitUndoTransaction();
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
@@ -1981,10 +2019,13 @@ void CMapEditorView::OnUpdateEditPaste(CCmdUI* pCmdUI) {
 
 // editor: 41ff90
 void CMapEditorView::OnEditCut() {
+    CMapEditorDoc* doc = this->GetDocument();
+    doc->BeginUndoTransaction();
     CSharedFile sf(GMEM_MOVEABLE | GMEM_DDESHARE, 4096);
     CArchive ar(&sf, CArchive::store);
     this->SerializeSelection(ar, 1);
     ar.Close();
+    doc->CommitUndoTransaction();
     HANDLE hmem = sf.Detach();
     if (!::OpenClipboard(this->m_hWnd)) {
         AfxMessageBox("Cannot open the Clipboard");
@@ -2102,7 +2143,6 @@ void CMapEditorView::SerializeSelection(CArchive& ar, int32_t is_cut) {
                 map->SetObject(x, y, 0);
             }
         }
-        doc->SetModifiedFlag(TRUE);
     }
 
     if (ar.IsLoading() || is_cut != 0) {
@@ -2111,7 +2151,6 @@ void CMapEditorView::SerializeSelection(CArchive& ar, int32_t is_cut) {
                             (this->sel_y2 - this->sel_y1) + 1 + g_LastTileY);
         map->CopyLightToDyn();
         doc->UpdateAllViews(nullptr, 0, nullptr);
-        doc->SetModifiedFlag(TRUE);
     }
 }
 
@@ -2119,12 +2158,7 @@ void CMapEditorView::SerializeSelection(CArchive& ar, int32_t is_cut) {
 void CMapEditorView::OnLowerAllHeights() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
-
-    if (g_DragHeightActive == 0 && doc->undo_map_data != nullptr) {
-        std::memcpy(doc->undo_map_data->heights, map->heights,
-                    static_cast<size_t>(map->width) * static_cast<size_t>(map->height));
-        g_DragHeightActive = 1;
-    }
+    doc->BeginUndoTransaction();
 
     for (int32_t x = 0; x < map->width; ++x) {
         for (int32_t y = 0; y < map->height; ++y) {
@@ -2135,7 +2169,7 @@ void CMapEditorView::OnLowerAllHeights() {
     }
     map->RecalcLighting(0, 0, 0, 0);
     map->CopyLightToDyn();
-    doc->SetModifiedFlag(TRUE);
+    doc->CommitUndoTransaction();
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
@@ -2143,12 +2177,7 @@ void CMapEditorView::OnLowerAllHeights() {
 void CMapEditorView::OnRaiseAllHeights() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
-
-    if (g_DragHeightActive == 0 && doc->undo_map_data != nullptr) {
-        std::memcpy(doc->undo_map_data->heights, map->heights,
-                    static_cast<size_t>(map->width) * static_cast<size_t>(map->height));
-        g_DragHeightActive = 1;
-    }
+    doc->BeginUndoTransaction();
 
     for (int32_t x = 0; x < map->width; ++x) {
         for (int32_t y = 0; y < map->height; ++y) {
@@ -2159,7 +2188,7 @@ void CMapEditorView::OnRaiseAllHeights() {
     }
     map->RecalcLighting(0, 0, 0, 0);
     map->CopyLightToDyn();
-    doc->SetModifiedFlag(TRUE);
+    doc->CommitUndoTransaction();
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
@@ -2258,26 +2287,26 @@ void CMapEditorView::OnMiniMapZoom2x() {
 // editor: 420b10
 void CMapEditorView::OnEditPlayers() {
     CMapEditorDoc* doc = this->GetDocument();
+    doc->BeginUndoTransaction();
     CPlayersDlg dlg;
     dlg.players_ptr = &doc->map_data->players;
     dlg.active_player_idx = doc->map_data->light_dirty - 1;
 
-    MapData* backup = new MapData(*doc->map_data);
     if (dlg.DoModal() == IDOK) {
         doc->map_data->light_dirty = dlg.active_player_idx + 1;
-        delete backup;
+        doc->CommitUndoTransaction();
     } else {
-        delete doc->map_data;
-        doc->map_data = new MapData(*backup);
-        delete backup;
-        doc->SetModifiedFlag(TRUE);
+        doc->CancelUndoTransaction();
     }
 
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
         main_frame->m_wndUnitBar.players_ptr = &doc->map_data->players;
+        main_frame->m_wndUnitBar.checks_ptr = &doc->map_data->checks;
+        main_frame->m_wndUnitBar.groups_ptr = &doc->map_data->groups;
         ::RedrawWindow(main_frame->m_wndUnitBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
         main_frame->m_wndStructBar.players_ptr = &doc->map_data->players;
+        main_frame->m_wndStructBar.checks_ptr = &doc->map_data->checks;
         ::RedrawWindow(main_frame->m_wndStructBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
     }
 }
@@ -2298,12 +2327,7 @@ void CMapEditorView::OnToggleFlattenStruct() {
 void CMapEditorView::OnRandomizeHeights() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
-
-    if (g_DragHeightActive == 0 && doc->undo_map_data != nullptr) {
-        std::memcpy(doc->undo_map_data->tiles, map->tiles,
-                    static_cast<size_t>(map->width) * static_cast<size_t>(map->height));
-        g_DragHeightActive = 1;
-    }
+    doc->BeginUndoTransaction();
 
     int32_t saved_radius = g_BrushRadius;
     int32_t saved_smooth = g_SmoothBrush;
@@ -2324,7 +2348,7 @@ void CMapEditorView::OnRandomizeHeights() {
 
     g_SmoothBrush = saved_smooth;
     g_BrushRadius = saved_radius;
-    doc->SetModifiedFlag(TRUE);
+    doc->CommitUndoTransaction();
     map->RecalcLighting(0, 0, 0, 0);
     map->CopyLightToDyn();
     doc->UpdateAllViews(nullptr, 0, nullptr);
@@ -2339,7 +2363,7 @@ void CMapEditorView::OnToggleUnitBar() {
 void CMapEditorView::OnMapInfo() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
-    map->level = 1;
+    int32_t computed_level = 1;
 
     int32_t visited = 0;
     uint16_t key = 1;
@@ -2377,28 +2401,32 @@ void CMapEditorView::OnMapInfo() {
                         }
                     }
                 }
-                if (unit_lvl > map->level) {
-                    map->level = unit_lvl;
+                if (unit_lvl > computed_level) {
+                    computed_level = unit_lvl;
                 }
             }
         }
         key++;
     }
 
-    if (map->level > 1) {
-        map->level--;
+    if (computed_level > 1) {
+        computed_level--;
     }
 
+    doc->BeginUndoTransaction();
     CMapInfoDlg dlg;
     dlg.map_name = map->map_name;
     dlg.author = map->author;
-    dlg.level = map->level;
+    dlg.level = computed_level;
     dlg.rec_players = map->rec_players;
     if (dlg.DoModal() == IDOK) {
         std::strcpy(map->map_name, dlg.map_name);
         std::strcpy(map->author, dlg.author);
         map->rec_players = dlg.rec_players;
-        doc->SetModifiedFlag(TRUE);
+        map->level = computed_level;
+        doc->CommitUndoTransaction();
+    } else {
+        doc->CancelUndoTransaction();
     }
 }
 
@@ -2501,11 +2529,14 @@ void CMapEditorView::OnToggleOccupancy() {
 void CMapEditorView::OnEditGlobalMusic() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
+    doc->BeginUndoTransaction();
     CMusicDlg dlg;
     std::memcpy(dlg.music_data, map->global_music, sizeof(map->global_music));
     if (dlg.DoModal() == IDOK) {
         std::memcpy(map->global_music, dlg.music_data, sizeof(map->global_music));
-        doc->SetModifiedFlag(TRUE);
+        doc->CommitUndoTransaction();
+    } else {
+        doc->CancelUndoTransaction();
     }
 }
 
@@ -2513,20 +2544,19 @@ void CMapEditorView::OnEditGlobalMusic() {
 void CMapEditorView::OnDeleteEntity() {
     CMapEditorDoc* doc = this->GetDocument();
     MapData* map = doc->map_data;
-    SaveUndoSnapshot(doc);
 
     int32_t tx = (g_LastMouseX / 32) + this->scroll_x;
     int32_t ty = this->HitTestTileY(g_LastMouseX, g_LastMouseY) + this->scroll_y;
     uint32_t key = map->FindObjectAtTile(tx, ty);
     if (key != 0) {
-        SaveUndoSnapshot(doc);
+        doc->BeginUndoTransaction();
         CGameObject* obj = LookupObjectByKey(map, key);
         if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
             map->RemoveStructureAt(tx, ty);
         } else {
             map->RemoveUnitAt(tx, ty);
         }
-        doc->SetModifiedFlag(TRUE);
+        doc->CommitUndoTransaction();
         doc->UpdateAllViews(nullptr, 0, nullptr);
     }
 }

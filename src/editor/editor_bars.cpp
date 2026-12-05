@@ -3,9 +3,11 @@
 #include "editor/editor_assets.h"
 #include "editor/editor_dialogs_items.h"
 #include "editor/editor_dialogs_util.h"
+#include "editor/editor_doc.h"
 #include "editor/editor_gfx.h"
 #include "editor/editor_state.h"
 #include "editor/editor_templates.h"
+#include "editor/editor_view.h"
 
 // Global state flags used by dialog bars
 int32_t g_StructBarHasSettings = 0;      // editor: 4a4a2c
@@ -722,6 +724,10 @@ void CUnitBar::OnCheckFlags() {
 
 // editor: 4367f0
 void CUnitBar::OnGroupRepop() {
+    if (this->groups_ptr == nullptr) {
+        return;
+    }
+
     CGroupRepopDlg dlg;
     int32_t count = this->groups_ptr->GetSize();
     int32_t idx = 0;
@@ -731,25 +737,48 @@ void CUnitBar::OnGroupRepop() {
         }
     }
 
-    if (idx == count) {
-        GroupData* grp = new GroupData();
-        grp->group_id = this->group_id;
-        grp->field_04 = 0x78;
-        grp->field_08 = 2;
-        grp->field_0c = -1;
-        idx = this->groups_ptr->Add(grp);
+    if (idx < count) {
+        GroupData* grp = (*this->groups_ptr)[idx];
+        dlg.flag_repop = (grp->field_08 & 1) != 0 ? 1 : 0;
+        dlg.flag_check = (grp->field_08 & 2) != 0 ? 1 : 0;
+        dlg.flag_4e8 = (grp->field_08 & 4) != 0 ? 1 : 0;
+        dlg.flag_4e9 = (grp->field_08 & 8) != 0 ? 1 : 0;
+        dlg.repop_time = static_cast<uint32_t>(grp->field_04);
+        dlg.selected_check_idx = grp->field_0c;
+    } else {
+        dlg.flag_repop = 0;
+        dlg.flag_check = 1;
+        dlg.flag_4e8 = 0;
+        dlg.flag_4e9 = 0;
+        dlg.repop_time = 0x78;
+        dlg.selected_check_idx = -1;
     }
-
-    GroupData* grp = (*this->groups_ptr)[idx];
-    dlg.flag_repop = (grp->field_08 & 1) != 0 ? 1 : 0;
-    dlg.flag_check = (grp->field_08 & 2) != 0 ? 1 : 0;
-    dlg.flag_4e8 = (grp->field_08 & 4) != 0 ? 1 : 0;
-    dlg.flag_4e9 = (grp->field_08 & 8) != 0 ? 1 : 0;
-    dlg.repop_time = static_cast<uint32_t>(grp->field_04);
     dlg.checks_ptr = this->checks_ptr;
-    dlg.selected_check_idx = grp->field_0c;
 
     if (dlg.DoModal() == IDOK) {
+        CMapEditorDoc* doc = nullptr;
+        CMDIFrameWnd* main_frame = static_cast<CMDIFrameWnd*>(AfxGetMainWnd());
+        if (main_frame != nullptr) {
+            CMDIChildWnd* child = main_frame->MDIGetActive();
+            if (child != nullptr) {
+                CMapEditorView* view = static_cast<CMapEditorView*>(child->GetActiveView());
+                if (view != nullptr) {
+                    doc = view->GetDocument();
+                }
+            }
+        }
+        if (doc != nullptr) {
+            doc->BeginUndoTransaction();
+        }
+
+        GroupData* grp = nullptr;
+        if (idx == count) {
+            grp = new GroupData();
+            grp->group_id = this->group_id;
+            this->groups_ptr->Add(grp);
+        } else {
+            grp = (*this->groups_ptr)[idx];
+        }
         grp->field_0c = dlg.selected_check_idx;
         grp->field_04 = static_cast<int32_t>(dlg.repop_time);
         grp->field_08 =
@@ -757,6 +786,10 @@ void CUnitBar::OnGroupRepop() {
             (dlg.flag_4e8 ? 4 : 0) |
             (dlg.flag_check ? 2 : 0) |
             (dlg.flag_repop ? 1 : 0);
+
+        if (doc != nullptr) {
+            doc->CommitUndoTransaction();
+        }
     }
 }
 

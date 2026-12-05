@@ -48,7 +48,11 @@ END_MESSAGE_MAP()
 // editor: 4143b0
 CMapPropsDlg::CMapPropsDlg(CWnd* pParent)
     : CDialog(137, pParent)
-    , map_ptr(nullptr) {
+    , map_ptr(nullptr)
+    , init_sun_pos(0)
+    , init_bright_pos(0)
+    , init_contrast_pos(0)
+    , init_time_pos(0) {
 }
 
 // editor: 414480
@@ -75,30 +79,46 @@ BOOL CMapPropsDlg::OnInitDialog() {
 
     this->m_sldSunAngle.SetRange(-45, 45, TRUE);
     this->m_sldSunAngle.SetTicFreq(5);
-    this->m_sldSunAngle.SetPos(static_cast<int>(static_cast<double>(this->map_ptr->sun_angle) * (-57.29577951308232)));
+    this->init_sun_pos = static_cast<int32_t>(static_cast<double>(this->map_ptr->sun_angle) * (-57.29577951308232));
+    this->m_sldSunAngle.SetPos(this->init_sun_pos);
 
     this->m_sldBrightness.SetRange(0, 64, TRUE);
     this->m_sldBrightness.SetTicFreq(4);
-    this->m_sldBrightness.SetPos(64 - this->map_ptr->darkness);
+    this->init_bright_pos = 64 - this->map_ptr->darkness;
+    this->m_sldBrightness.SetPos(this->init_bright_pos);
 
     this->m_sldContrast.SetRange(0, 64, TRUE);
     this->m_sldContrast.SetTicFreq(4);
-    this->m_sldContrast.SetPos(this->map_ptr->contrast);
+    this->init_contrast_pos = this->map_ptr->contrast;
+    this->m_sldContrast.SetPos(this->init_contrast_pos);
 
     this->m_sldTime.SetRange(0, 96, TRUE);
     this->m_sldTime.SetTicFreq(4);
-    this->m_sldTime.SetPos(this->map_ptr->time_in_minutes / 15);
+    this->init_time_pos = this->map_ptr->time_in_minutes / 15;
+    this->m_sldTime.SetPos(this->init_time_pos);
 
     return TRUE;
 }
 
 // editor: 4146a0
 void CMapPropsDlg::OnOK() {
-    int sun_pos = this->m_sldSunAngle.GetPos();
-    this->map_ptr->sun_angle = static_cast<float>(static_cast<double>(sun_pos) * (-0.017453292222222222));
-    this->map_ptr->darkness = 64 - this->m_sldBrightness.GetPos();
-    this->map_ptr->contrast = this->m_sldContrast.GetPos();
-    this->map_ptr->time_in_minutes = this->m_sldTime.GetPos() * 15;
+    int32_t sun_pos = this->m_sldSunAngle.GetPos();
+    int32_t bright_pos = this->m_sldBrightness.GetPos();
+    int32_t contrast_pos = this->m_sldContrast.GetPos();
+    int32_t time_pos = this->m_sldTime.GetPos();
+
+    if (sun_pos != this->init_sun_pos) {
+        this->map_ptr->sun_angle = static_cast<float>(static_cast<double>(sun_pos) * (-0.017453292222222222));
+    }
+    if (bright_pos != this->init_bright_pos) {
+        this->map_ptr->darkness = 64 - bright_pos;
+    }
+    if (contrast_pos != this->init_contrast_pos) {
+        this->map_ptr->contrast = contrast_pos;
+    }
+    if (time_pos != this->init_time_pos) {
+        this->map_ptr->time_in_minutes = time_pos * 15;
+    }
     CDialog::OnOK();
 }
 

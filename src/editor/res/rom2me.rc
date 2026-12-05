@@ -125,6 +125,7 @@ BEGIN
     POPUP "&Edit"
     BEGIN
         MENUITEM "&Undo\tCtrl+Z", ID_EDIT_UNDO
+        MENUITEM "&Redo\tCtrl+Y", ID_EDIT_REDO
         MENUITEM SEPARATOR
         MENUITEM "&Select\tCtrl+B", ID_CMD_32814
         MENUITEM "Cu&t\tCtrl+X", ID_EDIT_CUT
@@ -256,7 +257,9 @@ BEGIN
     VK_PRIOR    , ID_CMD_32819            , VIRTKEY, NOINVERT
     VK_SPACE    , ID_CMD_32778            , VIRTKEY, NOINVERT
     "X"         , ID_EDIT_CUT             , VIRTKEY, CONTROL, NOINVERT
+    "Y"         , ID_EDIT_REDO            , VIRTKEY, CONTROL, NOINVERT
     "Z"         , ID_EDIT_UNDO            , VIRTKEY, CONTROL, NOINVERT
+    "Z"         , ID_EDIT_REDO            , VIRTKEY, SHIFT, CONTROL, NOINVERT
 END
 
 // Dialogs

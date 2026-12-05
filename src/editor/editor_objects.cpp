@@ -133,6 +133,11 @@ CGameObject::CGameObject() {
     this->field_16 = 0;
     this->field_1a = 0;
     this->field_1e = 0;
+    this->field_32 = 0;
+    this->field_8c = 0;
+    this->field_c2 = 0;
+    this->field_104 = 0;
+    this->field_10c = 0;
     this->dirty = 1;
     this->field_116 = 0;
     this->view = nullptr;
@@ -183,6 +188,8 @@ CGameObject::CGameObject(const CGameObject& other) {
     this->field_a2 = other.field_a2;
     this->field_aa = other.field_aa;
     this->field_16 = other.field_16;
+    this->field_1a = other.field_1a;
+    this->field_1e = other.field_1e;
     this->field_a6 = other.field_a6;
     this->field_c2 = other.field_c2;
     this->field_e2 = other.field_e2;
@@ -194,6 +201,7 @@ CGameObject::CGameObject(const CGameObject& other) {
     this->hp_regen = other.hp_regen;
     this->field_10c = other.field_10c;
     this->dirty = other.dirty;
+    this->field_116 = other.field_116;
 
     for (int32_t i = 0; i < other.items.GetSize(); i++) {
         EditorItem* copy = new EditorItem(*other.items[i]);
@@ -902,8 +910,22 @@ void CHorisontalWoodenBridge::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t
 
 // editor: 40c1d0
 CUnit::CUnit() : CGameObject() {
+    this->body = 0;
+    this->reaction = 0;
+    this->mind = 0;
+    this->spirit = 0;
     this->max_mana = 0;
     this->mana = 0;
+    this->field_11f = 0;
+    this->speed = 0;
+    this->carrying_weight = 0;
+    this->field_124 = 0;
+    this->scan_range = 0;
+    this->field_127 = 0;
+    this->exp = 0;
+    this->field_12c = 0;
+    this->spells_mask = 0;
+    this->field_132 = 0;
     this->field_170 = 0;
     memset(this->equipment, 0, sizeof(this->equipment));
     this->custom_sprites = nullptr;
@@ -919,6 +941,7 @@ CUnit::CUnit() : CGameObject() {
     this->field_134 = 0;
     this->field_135 = 0;
     this->field_190 = 0;
+    this->field_192 = 0;
 }
 
 // editor: 40c2a0
@@ -970,6 +993,7 @@ CUnit::CUnit(const CUnit& other) : CGameObject(other) {
 
     strcpy(this->hero_picture, other.hero_picture);
     this->field_18c = other.field_18c;
+    this->field_190 = other.field_190;
     this->field_192 = other.field_192;
 }
 
