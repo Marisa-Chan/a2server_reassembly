@@ -750,8 +750,8 @@ CVisualObject* HatPlayerListWindow::CreateContent(const void* payload, const REC
     HatPlayerScoreList* list = new HatPlayerScoreList(2, list_r, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 0x29b, nullptr);
     list->ReadData(&payload);
     list->SetSelectedIndex(g_hat_selected_index);
-    list->scores.SetSize(wnd->vis_map_context->hat_score_list.GetSize(), -1);
-    for (int32_t i = 0; i < list->scores.GetSize(); i++) {
+    list->scores.resize(static_cast<int32_t>(wnd->vis_map_context->hat_score_list.size()));
+    for (int32_t i = 0; i < static_cast<int32_t>(list->scores.size()); i++) {
         list->scores[i] = wnd->vis_map_context->hat_score_list[i];
     }
     this->AddChild(list);
@@ -1092,7 +1092,7 @@ void VisHatSession::Draw() {
     }
     else {
         for (int i = 0; i < 16; i++) {
-            if (mwnd->vis_map_context->hat_cursor_slots[i] != 0xf0000003 && i + 16 < mwnd->vis_map_context->map_players.GetSize()) {
+            if (mwnd->vis_map_context->hat_cursor_slots[i] != 0xf0000003 && i + 16 < static_cast<int32_t>(mwnd->vis_map_context->map_players.size())) {
                 MapPlayerData* pl = mwnd->vis_map_context->map_players[i + 16];
                 if (pl) {
                     num++;

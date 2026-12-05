@@ -262,7 +262,7 @@ public:
     CRect dirty_rect;
     int32_t cached_msg_count;//unk type
     int32_t lightning_active;//unk type
-    CArray<CRect> hit_rects;
+    std::vector<CRect> hit_rects;
     std::vector<uint16_t> hit_unit_ids;
     int32_t hit_count;//unk type
     CGameObject* primary_selected_object; //primarySelectedObject
@@ -302,7 +302,7 @@ public:
     int32_t last_mouse_tile_x;
     int32_t last_mouse_tile_y;
     int32_t order_mode;
-    CArray<MapPlayerData*> map_players;
+    std::vector<MapPlayerData*> map_players;
     MapPlayerData* my_main_unit;
     std::unordered_map<uint16_t, CGameObject*> objects;
     std::unordered_map<uint16_t, CGameObject*> projectiles;
@@ -329,12 +329,12 @@ public:
 
     int32_t shadow_scale; //unk type
     int32_t shadow_shift; //unk type
-    CArray<TakeDamage> damage_labels;
+    std::vector<TakeDamage> damage_labels;
     CBmp256* scratch_tile;
     CUnit* my_unit;
     std::array<uint8_t, 0xa00> kill_stats;
     QuestMap* quest_map;
-    CArray<Item*> hero_inventory;
+    std::vector<Item*> hero_inventory;
     std::array<Item*, 12> hero_equipment;
 #ifdef A2CLIENT
     // client tail layout (retail class is 0x4a48 bytes, client ctor 402af6): the
@@ -350,7 +350,7 @@ public:
     int32_t cursor_over_obj_last_index; // client 0x4a08
     int32_t last_focus_obj_index; // client 0x4a0c
     std::vector<CString> hat_name_list; // client 0x4a10 — hat DM player names (packets 0x5a/0x5b/0x5c)
-    CArray<int32_t> hat_score_list; // client 0x4a24 — parallel scores (signed), sorted descending
+    std::vector<int32_t> hat_score_list; // client 0x4a24 — parallel scores (signed), sorted descending
 
     void CloseHatOverlays(); // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays
 #endif

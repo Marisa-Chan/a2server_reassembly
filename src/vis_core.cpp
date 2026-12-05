@@ -104,9 +104,9 @@ CVisualObject::CVisualObject(int32_t _id, const RECT& r, const char* str) {
 
 // 4d707a (client: 4db98a)
 CVisualObject::~CVisualObject() {
-    while (this->childs.GetSize() != 0) {
+    while (static_cast<int32_t>(this->childs.size()) != 0) {
         CVisualObject* obj = this->childs[0];
-        this->childs.RemoveAt(0, 1);
+        VecRemoveAt(this->childs, 0, 1);
         if (obj) {
             delete obj;
         }
@@ -224,7 +224,7 @@ void CVisualObject::Draw() {
         return;
     }
 
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         CVisualObject* obj = this->childs[i];
         if (!obj->TestFlags(FLAG_HIDDEN)) {
             obj->Draw();
@@ -263,7 +263,7 @@ void CVisualObject::Flush() {
 // 4d7d99 (client: 4dc6a9)
 void CVisualObject::WriteData(void* buf) {
 
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         CVisualObject* obj = this->childs[i];
         obj->WriteData(buf);
         buf = (uint8_t*)buf + obj->DataSize();
@@ -275,7 +275,7 @@ void CVisualObject::WriteData(void* buf) {
 uint32_t CVisualObject::DataSize() {
 
     uint32_t sz = 0;
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         sz += this->childs[i]->DataSize();
     }
     return sz;
@@ -285,7 +285,7 @@ uint32_t CVisualObject::DataSize() {
 // 4d7e02 (client: 4dc712)
 void CVisualObject::ReadData(const void* buf) {
 
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         CVisualObject* obj = this->childs[i];
         obj->ReadData(buf);
         buf = (const uint8_t*)buf + obj->DataSize();
@@ -412,7 +412,7 @@ int32_t CVisualObject::MsgProcOnChilds(uint32_t msg, uint32_t wparam, uint32_t l
         isMouseEvent = true;
     }
 
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         CVisualObject* obj = this->childs[i];
 
         CRect r = obj->ClientRectToScreen(obj->rect);
@@ -465,15 +465,15 @@ CRect CVisualObject::ClientRectToScreen(const CRect& _rect) {
 
 // 4d72c4 (client: 4dbbd4)
 void CVisualObject::AddChild(CVisualObject* obj) {
-    this->childs.Add(obj);
+    this->childs.push_back(obj);
     obj->parent = this;
 }
 
 // 4d72e9 (client: 4dbbf9)
 void CVisualObject::RemoveChild(CVisualObject* obj) {
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         if (this->childs[i] == obj) {
-            this->childs.RemoveAt(i);
+            VecRemoveAt(this->childs, i);
 
             obj->parent = nullptr;
 
@@ -497,10 +497,10 @@ void CVisualObject::RemoveChild(CVisualObject* obj) {
 
 // 4d7393 (client: 4dbca3)
 void CVisualObject::RemoveChildById(int32_t _id) {
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         CVisualObject* obj = this->childs[i];
         if (obj->id == _id) {
-            this->childs.RemoveAt(i);
+            VecRemoveAt(this->childs, i);
 
             obj->parent = nullptr;
 
@@ -521,10 +521,10 @@ void CVisualObject::RemoveChildById(int32_t _id) {
 
 // 4d78d4 (client: 4dc1e4)
 void CVisualObject::RemoveAllChilds() {
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         this->childs[i]->parent = nullptr;
     }
-    this->childs.RemoveAll();
+    this->childs.clear();
 
     this->cursor_over_obj = nullptr;
     this->focus_obj = nullptr;
@@ -534,9 +534,9 @@ void CVisualObject::RemoveAllChilds() {
 
 // 4d7430 (client: 4dbd40)
 void CVisualObject::DestroyChild(CVisualObject* obj) {
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         if (this->childs[i] == obj) {
-            this->childs.RemoveAt(i);
+            VecRemoveAt(this->childs, i);
 
             if (this->cursor_over_obj == obj) {
                 this->cursor_over_obj = nullptr;
@@ -556,10 +556,10 @@ void CVisualObject::DestroyChild(CVisualObject* obj) {
 
 // 4d74cf (client: 4dbddf)
 void CVisualObject::DestroyChildById(int32_t _id) {
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         CVisualObject* obj = this->childs[i];
         if (obj->id == _id) {
-            this->childs.RemoveAt(i);
+            VecRemoveAt(this->childs, i);
 
             if (this->cursor_over_obj == obj) {
                 this->cursor_over_obj = nullptr;
@@ -580,10 +580,10 @@ void CVisualObject::DestroyChildById(int32_t _id) {
 
 // 4d7950 (client: 4dc260)
 void CVisualObject::DestroyAllChilds() {
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         delete this->childs[i];
     }
-    this->childs.RemoveAll();
+    this->childs.clear();
 
     this->cursor_over_obj = nullptr;
     this->focus_obj = nullptr;
@@ -593,7 +593,7 @@ void CVisualObject::DestroyAllChilds() {
 
 // 4d7873 (client: 4dc183)
 CVisualObject* CVisualObject::FindChild(int32_t _id) {
-    for (uint32_t i = 0; i < this->childs.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
         CVisualObject* obj = this->childs[i];
         if (obj->id == _id) {
             return obj;
@@ -605,7 +605,7 @@ CVisualObject* CVisualObject::FindChild(int32_t _id) {
 
 // 4d7b48 (client: 4dc458)
 CVisualObject* CVisualObject::GetChildAt(POINT pt) {
-    for (int32_t i = this->childs.GetSize() - 1; i >= 0; i--) {
+    for (int32_t i = static_cast<int32_t>(this->childs.size()) - 1; i >= 0; i--) {
         CVisualObject* ret = this->childs[i]->GetChildAt(pt);
         if (ret) {
             return ret;
@@ -675,7 +675,7 @@ void CVisualObject::TabFocus(bool forward, bool update) {
 
     int32_t indx = -1;
     if (this->focus_obj) {
-        for (int32_t i = 0; i < this->childs.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(this->childs.size()); i++) {
             if (this->childs[i] == this->focus_obj) {
                 indx = i;
                 break;
@@ -683,7 +683,7 @@ void CVisualObject::TabFocus(bool forward, bool update) {
         }
     }
 
-    if (!this->childs.GetSize()) {
+    if (!static_cast<int32_t>(this->childs.size())) {
         return;
     }
 
@@ -697,10 +697,10 @@ void CVisualObject::TabFocus(bool forward, bool update) {
     while (true) {
         next_indx += inc;
 
-        if (next_indx >= this->childs.GetSize()) {
+        if (next_indx >= static_cast<int32_t>(this->childs.size())) {
             next_indx = 0;
         } else if (next_indx < 0) {
-            next_indx = this->childs.GetSize() - 1;
+            next_indx = static_cast<int32_t>(this->childs.size()) - 1;
         }
 
         if (idIsSet) {

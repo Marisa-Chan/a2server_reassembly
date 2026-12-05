@@ -179,7 +179,7 @@ public:
     void SelectNextPartyUnit(); // 4bb895 (client: 4c0262)
     void SelectPrevPartyUnit(); // 4bba06 (client: 4c03d3)
     void LoadShopGfx(); // 4bb102 (client: 4bfacf)
-    void SetAssortmentCategory(int32_t category, CArray<TokenEntry*>* arr); // 4bbbd6 (client: 4c05a3)
+    void SetAssortmentCategory(int32_t category, std::vector<TokenEntry*>* arr); // 4bbbd6 (client: 4c05a3)
     void UpdateShopTips(); // 4bc8d7 (client: 4c12a4)
     void ReturnPendingBuyItems(); // 4bcc38 (client: 4c1604)
     void CancelItemDrag(); // 4bc97b (client: 4c1348)
@@ -223,10 +223,10 @@ public:
     CBmp64* bmp_backinvs;
     CSprite256* spr_myitem;
     CSprite256* spr_shopitem;
-    CArray<CBmp64*> bmp_cost_medium;
-    CArray<CBmp64*> bmp_cost_small;
+    std::vector<CBmp64*> bmp_cost_medium;
+    std::vector<CBmp64*> bmp_cost_small;
     int32_t hovered_region;
-    CArray<CUnit*> selected_units;
+    std::vector<CUnit*> selected_units;
     std::vector<uint16_t> units_order;
     int16_t select_index;
     int16_t select_category;

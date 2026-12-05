@@ -86,11 +86,11 @@ public:
 
     VisMainMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 4aa926 (client: 4ae956)
 public:
-    CArray<CBmp64*> bmp_button;
-    CArray<CBmp64*> bmp_pressed;
-    CArray<CBmp64*> bmp_labels;
-    CArray<CRect> rect_buttons;
-    CArray<CRect> rect_labels;
+    std::vector<CBmp64*> bmp_button;
+    std::vector<CBmp64*> bmp_pressed;
+    std::vector<CBmp64*> bmp_labels;
+    std::vector<CRect> rect_buttons;
+    std::vector<CRect> rect_labels;
     CBmp64* bmp_menu;
     CBmp256* bmp_menu_mask;
     SfxSample* snd_btn_click;
@@ -184,22 +184,22 @@ public:
     CA16* blindAnimation; // 0x70;
     int32_t blindAnimationFrame; // 0x74;
     CPoint blindAnimationPosition; // 0x78;
-    CArray<CRect> blindSpawnRects; // 0x80;
-    CArray<CBmp64*> portraitSelectedBitmaps; // 0x94;
-    CArray<CBmp64*> portraitHoverBitmaps; // 0xa8;
-    CArray<CBmp64*> portraitSelectedHoverBitmaps; // 0xbc;
-    CArray<CBmp64*> difficultySelectedBitmaps; // 0xd0;
-    CArray<CBmp64*> difficultyHoverBitmaps; // 0xe4;
-    CArray<CBmp64*> difficultySelectedHoverBitmaps; // 0xf8;
-    CArray<CRect> portraitRects; // 0x10c;
-    CArray<CRect> difficultyRects; // 0x120;
+    std::vector<CRect> blindSpawnRects; // 0x80;
+    std::vector<CBmp64*> portraitSelectedBitmaps; // 0x94;
+    std::vector<CBmp64*> portraitHoverBitmaps; // 0xa8;
+    std::vector<CBmp64*> portraitSelectedHoverBitmaps; // 0xbc;
+    std::vector<CBmp64*> difficultySelectedBitmaps; // 0xd0;
+    std::vector<CBmp64*> difficultyHoverBitmaps; // 0xe4;
+    std::vector<CBmp64*> difficultySelectedHoverBitmaps; // 0xf8;
+    std::vector<CRect> portraitRects; // 0x10c;
+    std::vector<CRect> difficultyRects; // 0x120;
     std::vector<uint32_t> portraitStateFlags; // 0x134;
     std::vector<uint32_t> difficultyStateFlags; // 0x148;
     CBmp64* returnToGameButtonBitmap; // 0x15c;
     CBmp64* acceptButtonBitmap; // 0x160;
     CBmp64* tableauBitmap; // 0x164;
-    CArray<CBmp64*> leftTorchFrames; // 0x168;
-    CArray<CBmp64*> rightTorchFrames; // 0x17c;
+    std::vector<CBmp64*> leftTorchFrames; // 0x168;
+    std::vector<CBmp64*> rightTorchFrames; // 0x17c;
     CRect returnToGameButtonRect; // 0x190;
     CRect acceptButtonRect; // 0x1a0;
     int32_t torchFrameTick; // 0x1b0;
@@ -396,7 +396,7 @@ public:
     virtual void SelectItem(int32_t idx) override; // 4dcf98 (client: 4e191b)
     virtual void DrawSelection(CPoint pos, const CRect& r) override; // 4e3d30 (client: 4e9cc0)
 
-    VisListBoxDiplomacy(int32_t _id, const RECT& r, CArray<DiplomacyEntry*>* _diplomacy, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height); // 4dc9fb (client: 4e137e)
+    VisListBoxDiplomacy(int32_t _id, const RECT& r, std::vector<DiplomacyEntry*>* _diplomacy, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height); // 4dc9fb (client: 4e137e)
 
     void WriteRadioState(); // 4dd1b2 (client: 4e1b35)
     void UpdateScrollBar(); // 4dd2c7 (client: 4e1c4a)
@@ -404,11 +404,11 @@ public:
     void UpdateRadioPositions(int32_t vis_start_index); // 4dd54c (client: 4e1ecf)
 
 public:
-    CArray<DiplomacyEntry*>* diplomacy; //0x94
-    CArray<VisCheckBoxGroup*>* enemy_radios; //0x98
-    CArray<VisCheckBoxGroup*>* ally_radios; //0x9c
-    CArray<VisCheckBoxGroup*>* see_radios; //0xa0
-    CArray<VisCheckBoxGroup*>* mute_radios; //0xa4
+    std::vector<DiplomacyEntry*>* diplomacy; //0x94
+    std::vector<VisCheckBoxGroup*>* enemy_radios; //0x98
+    std::vector<VisCheckBoxGroup*>* ally_radios; //0x9c
+    std::vector<VisCheckBoxGroup*>* see_radios; //0xa0
+    std::vector<VisCheckBoxGroup*>* mute_radios; //0xa4
 };
 
 //60a4c8
@@ -416,15 +416,15 @@ class VisDiplomacy : public VisMessageBox {
 public:
     virtual ~VisDiplomacy(); // 445d18 (client: 4483e9)
 
-    VisDiplomacy(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CArray<DiplomacyEntry*>* _payload); // 445bcb (client: 44829c)
+    VisDiplomacy(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<DiplomacyEntry*>* _payload); // 445bcb (client: 44829c)
 
     virtual void ReadData(const void* buf) override; // 445d34 (client: 448405)
     virtual CVisualObject* CreateContent(const void* data, const RECT& r) override; // 445c2e (client: 4482ff)
     virtual void OnResult(int32_t code) override; // 445cf1 (client: 4483c2)
 public:
-    // Points at MainWindow's CArray<DiplomacyEntry*>* variable (the binary puns it
+    // Points at MainWindow's std::vector<DiplomacyEntry*>* variable (the binary puns it
     // through a const CArray* ctor parameter), so ReadData re-reads the current array.
-    CArray<DiplomacyEntry*>** diplomacy; //0x78
+    std::vector<DiplomacyEntry*>** diplomacy; //0x78
 };
 
 //60e650

@@ -327,7 +327,7 @@ public:
     CUnit* current_char;
     int32_t fwd_btn;
     int32_t gap_0x9c;
-    CArray<uint16_t> face_sets[4];
+    std::vector<uint16_t> face_sets[4];
     uint32_t mage_flag;
     int32_t female_face;
     int32_t selected_face;

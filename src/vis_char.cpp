@@ -59,7 +59,7 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
                 int32_t idx = this->parent_screen->roster_list->selected_row;
                 if (idx == this->parent_screen->session->GetCharacterRosterCount() - 1 &&
                     mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
-                    this->parent_screen->session->hat_char_ids.GetSize() > 15) {
+                    static_cast<int32_t>(this->parent_screen->session->hat_char_ids.size()) > 15) {
                     VisScreen* mbox = new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(141), nullptr, 0x2000);
                     mwnd->vis_msgbox_list = mbox;
                     mwnd->ModalScreen(mbox);
@@ -1043,19 +1043,19 @@ void VisCharGen::OnNextFace() {
     }
     if (this->mage_flag == 0) {
         if (this->female_face == 0) {
-            this->selected_face_set = (this->selected_face_set + 1) % this->face_sets[1].GetSize();
-            this->selected_face = this->face_sets[1].GetAt(this->selected_face_set);
+            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[1].size());
+            this->selected_face = this->face_sets[1][this->selected_face_set];
         } else {
-            this->selected_face_set = (this->selected_face_set + 1) % this->face_sets[3].GetSize();
-            this->selected_face = this->face_sets[3].GetAt(this->selected_face_set);
+            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[3].size());
+            this->selected_face = this->face_sets[3][this->selected_face_set];
         }
     } else {
         if (this->female_face == 0) {
-            this->selected_face_set = (this->selected_face_set + 1) % this->face_sets[0].GetSize();
-            this->selected_face = this->face_sets[0].GetAt(this->selected_face_set);
+            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[0].size());
+            this->selected_face = this->face_sets[0][this->selected_face_set];
         } else {
-            this->selected_face_set = (this->selected_face_set + 1) % this->face_sets[2].GetSize();
-            this->selected_face = this->face_sets[2].GetAt(this->selected_face_set);
+            this->selected_face_set = (this->selected_face_set + 1) % static_cast<int32_t>(this->face_sets[2].size());
+            this->selected_face = this->face_sets[2][this->selected_face_set];
         }
     }
     this->current_char->face = this->selected_face;
@@ -1072,19 +1072,19 @@ void VisCharGen::OnPrevFace() {
     }
     if (this->mage_flag == 0) {
         if (this->female_face == 0) {
-            this->selected_face_set = (this->face_sets[1].GetSize() + this->selected_face_set - 1) % this->face_sets[1].GetSize();
-            this->selected_face = this->face_sets[1].GetAt(this->selected_face_set);
+            this->selected_face_set = (static_cast<int32_t>(this->face_sets[1].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[1].size());
+            this->selected_face = this->face_sets[1][this->selected_face_set];
         } else {
-            this->selected_face_set = (this->face_sets[3].GetSize() + this->selected_face_set - 1) % this->face_sets[3].GetSize();
-            this->selected_face = this->face_sets[3].GetAt(this->selected_face_set);
+            this->selected_face_set = (static_cast<int32_t>(this->face_sets[3].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[3].size());
+            this->selected_face = this->face_sets[3][this->selected_face_set];
         }
     } else {
         if (this->female_face == 0) {
-            this->selected_face_set = (this->face_sets[0].GetSize() + this->selected_face_set - 1) % this->face_sets[0].GetSize();
-            this->selected_face = this->face_sets[0].GetAt(this->selected_face_set);
+            this->selected_face_set = (static_cast<int32_t>(this->face_sets[0].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[0].size());
+            this->selected_face = this->face_sets[0][this->selected_face_set];
         } else {
-            this->selected_face_set = (this->face_sets[2].GetSize() + this->selected_face_set - 1) % this->face_sets[2].GetSize();
-            this->selected_face = this->face_sets[2].GetAt(this->selected_face_set);
+            this->selected_face_set = (static_cast<int32_t>(this->face_sets[2].size()) + this->selected_face_set - 1) % static_cast<int32_t>(this->face_sets[2].size());
+            this->selected_face = this->face_sets[2][this->selected_face_set];
         }
     }
     this->current_char->face = this->selected_face;
@@ -1253,10 +1253,10 @@ void VisCharGen::DoOpen() {
     this->AddChild(this->info_panel);
     if (main_wnd->sessionMode == SESSION_SINGLEPLAYER) {
         RegFile reg("scenario\\npc.reg");
-        this->face_sets[0].RemoveAll();
-        this->face_sets[1].RemoveAll();
-        this->face_sets[2].RemoveAll();
-        this->face_sets[3].RemoveAll();
+        this->face_sets[0].clear();
+        this->face_sets[1].clear();
+        this->face_sets[2].clear();
+        this->face_sets[3].clear();
         reg.GetInt16Array("Multiplayer", "FacesMM", &this->face_sets[0]);
         reg.GetInt16Array("Multiplayer", "FacesMF", &this->face_sets[1]);
         reg.GetInt16Array("Multiplayer", "FacesFM", &this->face_sets[2]);
@@ -2380,7 +2380,7 @@ void VisCharInfo::Draw() {
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x36, hp_text, CGameFont::ALIGN_HCENTER, clrsh_Oxley, 1);
         } else {
 #ifdef A2CLIENT
-            if (structure->typeId < 0 || structure->typeId >= g_StructuresInfo.GetSize() || g_StructuresInfo[structure->typeId] == nullptr) {
+            if (structure->typeId < 0 || structure->typeId >= static_cast<int32_t>(g_StructuresInfo.size()) || g_StructuresInfo[structure->typeId] == nullptr) {
                 UnlockBackSurface();
                 this->dirty = 0;
                 return;

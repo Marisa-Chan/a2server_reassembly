@@ -19,7 +19,7 @@ extern IDirectSound* g_dsound; //65dd84
 extern int32_t g_CurrentMusicTrack; //62faa0
 extern int32_t g_dsound_channel_num; //65ddd8
 extern SoundChannel* g_dsound_channels; //65dda4
-extern CArray<SfxSample*> g_SfxArray; //665eb0
+extern std::vector<SfxSample*> g_SfxArray; //665eb0
 extern SoundSettings g_SoundSettings; //660df0
 extern std::vector<MapMusicInfo*> g_mapmusicinfos; //660f00
 extern SfxBank SoundBank_fighter[2]; //6664b0

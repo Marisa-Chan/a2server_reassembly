@@ -171,8 +171,8 @@ VisNetMapSelection::~VisNetMapSelection() {
     if (this->thread.joinable()) {
         this->StopThread();
     }
-    for (int32_t i = 0; i < this->avail_maps.GetSize(); i++) {
-        delete this->avail_maps.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->avail_maps.size()); i++) {
+        delete this->avail_maps[i];
     }
 }
 
@@ -194,7 +194,7 @@ void VisNetMapSelection::StopThread() {
 
 // 44d13d (client: 450465)
 void VisNetMapSelection::AddNetMapInfo(NetMapInfo* info) {
-    this->avail_maps.Add(info);
+    this->avail_maps.push_back(info);
     VisListBox* map_list = (VisListBox*)this->FindChild(1);
     VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(0xA);
     int32_t prev_sel = map_list->GetSelectedIndex();
@@ -206,7 +206,7 @@ void VisNetMapSelection::AddNetMapInfo(NetMapInfo* info) {
         prev_sel = prev_sel + 1;
         map_list->SetSelectedIndex(prev_sel);
     }
-    scrollbar->SetPos(prev_sel, this->avail_maps.GetSize());
+    scrollbar->SetPos(prev_sel, static_cast<int32_t>(this->avail_maps.size()));
     map_list->Redraw();
     if (prev_sel == 0) {
         PostMessageA(g_MainWndHWND, 0x46E, 1, 0);
@@ -303,7 +303,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
             this->StopThread();
             this->VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
             VisListBox* map_list = (VisListBox*)this->FindChild(1);
-            NetMapInfo* info = this->avail_maps.GetAt(map_list->GetSelectedIndex());
+            NetMapInfo* info = this->avail_maps[map_list->GetSelectedIndex()];
             *this->p_mapname = info->mapid;
         }
         return 1;
@@ -353,8 +353,8 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         player_list->entries.clear();
         player_list->selected_index = -1;
         player_list->colors.clear();
-        for (int32_t i = 0x10; i < map_context->map_players.GetSize(); i++) {
-            MapPlayerData* pd = map_context->map_players.GetAt(i);
+        for (int32_t i = 0x10; i < static_cast<int32_t>(map_context->map_players.size()); i++) {
+            MapPlayerData* pd = map_context->map_players[i];
             if (pd != nullptr) {
                 player_list->AddItem(pd->name);
                 player_list->colors.push_back(g_colors_human_pals + pd->color);
@@ -373,7 +373,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
                 this->selected_map_index = lparam;
                 VisListBox* map_list = (VisListBox*)this->FindChild(1);
                 map_list->Redraw();
-                NetMapInfo* info = this->avail_maps.GetAt(this->selected_map_index);
+                NetMapInfo* info = this->avail_maps[this->selected_map_index];
                 this->map_context->SendMapAnnouncement((LPCTSTR)info->name);
                 CString row = map_list->GetItem(lparam);
                 int32_t level = row[row.GetLength() - 1] - '1';
@@ -393,9 +393,9 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         return 0;
     case VIS_MSG_NETMAP_FIND_MAP:
         if (this->mode == 0) {
-            if ((int32_t)lparam >= 0 && (int32_t)lparam < this->avail_maps.GetSize()) {
-                for (int32_t i = 0; i < this->avail_maps.GetSize(); i++) {
-                    if (_strcmpi((const char*)wparam, (LPCTSTR)this->avail_maps.GetAt(i)->name) == 0) {
+            if ((int32_t)lparam >= 0 && (int32_t)lparam < static_cast<int32_t>(this->avail_maps.size())) {
+                for (int32_t i = 0; i < static_cast<int32_t>(this->avail_maps.size()); i++) {
+                    if (_strcmpi((const char*)wparam, (LPCTSTR)this->avail_maps[i]->name) == 0) {
                         this->selected_map_index = i;
                         break;
                     }
@@ -681,14 +681,14 @@ void VisNetDlg::CreateSessionList() {
 
 // 447c27 (client: 44a2f6)
 void VisNetDlg::CachePlayerRows() {
-    for (int32_t i = 0; i < this->cached_player_rows.GetSize(); i++) {
-        std::vector<CString>* row = this->cached_player_rows.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
+        std::vector<CString>* row = this->cached_player_rows[i];
         row->clear();
         if (row != nullptr) {
             delete row;
         }
     }
-    this->cached_player_rows.RemoveAll();
+    this->cached_player_rows.clear();
 
     char* comp_name = new char[0x14];
     netdlg_selected_name = comp_name;
@@ -702,7 +702,7 @@ void VisNetDlg::CachePlayerRows() {
     }
     delete[] comp_name;
 
-    this->cached_player_rows.SetSize(this->sessions->num_sessions, -1);
+    this->cached_player_rows.resize(this->sessions->num_sessions);
     for (int32_t i = 0; i < this->sessions->num_sessions; i++) {
         CLlName* names = nullptr;
         int32_t num_names = 0;
@@ -714,7 +714,7 @@ void VisNetDlg::CachePlayerRows() {
             CString name(names[j].name);
             (*row)[j] = name;
         }
-        this->cached_player_rows.ElementAt(i) = row;
+        this->cached_player_rows[i] = row;
     }
 }
 
@@ -768,8 +768,8 @@ void VisNetDlg::UpdatePlayerList() {
         player_list->RemoveItem(count);
     }
 
-    if (this->cached_player_rows.GetSize() > 0) {
-        std::vector<CString>* row = this->cached_player_rows.GetAt(this->selected);
+    if (static_cast<int32_t>(this->cached_player_rows.size()) > 0) {
+        std::vector<CString>* row = this->cached_player_rows[this->selected];
         int32_t size = static_cast<int32_t>(row->size());
         int32_t i;
         for (i = 0; i < size; i++) {
@@ -815,13 +815,13 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         this->DoClose(msg);
         main_wnd->PostMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
 
-        for (int32_t i = 0; i < this->cached_player_rows.GetSize(); i++) {
-            std::vector<CString>* row = this->cached_player_rows.GetAt(i);
+        for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
+            std::vector<CString>* row = this->cached_player_rows[i];
             if (row != nullptr) {
                 delete row;
             }
         }
-        this->cached_player_rows.RemoveAll();
+        this->cached_player_rows.clear();
         return 1;
     }
     case VIS_MSG_CLOSE_SCREEN: {
@@ -853,13 +853,13 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             }
         }
 
-        for (int32_t i = 0; i < this->cached_player_rows.GetSize(); i++) {
-            std::vector<CString>* row = this->cached_player_rows.GetAt(i);
+        for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
+            std::vector<CString>* row = this->cached_player_rows[i];
             if (row != nullptr) {
                 delete row;
             }
         }
-        this->cached_player_rows.RemoveAll();
+        this->cached_player_rows.clear();
         return 1;
     }
     case VIS_MSG_NET_REFRESH:

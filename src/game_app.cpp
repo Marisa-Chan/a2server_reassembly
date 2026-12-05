@@ -1427,7 +1427,7 @@ int __cdecl SaveListCompare(const void* data1, const void* data2) {
 }
 
 // 43eaa0 (client: 440f04)
-void __cdecl AppFindSavesList(CArray<WIN32_FIND_DATAA>* list, int p) {
+void __cdecl AppFindSavesList(std::vector<WIN32_FIND_DATAA>* list, int p) {
     char buf[260];
     AppGetWorkingDir(260 - 1, buf);
 
@@ -1442,10 +1442,10 @@ void __cdecl AppFindSavesList(CArray<WIN32_FIND_DATAA>* list, int p) {
         if ((fnd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
             if (p == 0) {
                 if (strcmp(fnd.cFileName, "game9999.sav") != 0 && strcmp(fnd.cFileName, "game9998.sav") != 0) {
-                    list->Add(fnd);
+                    list->push_back(fnd);
                 }
             } else {
-                list->Add(fnd);
+                list->push_back(fnd);
             }
         }
 
@@ -1456,8 +1456,8 @@ void __cdecl AppFindSavesList(CArray<WIN32_FIND_DATAA>* list, int p) {
     FindClose(hFindFile);
 
     
-    if (list->GetSize() != 0) {
-        qsort(list->GetData(), list->GetSize(), sizeof(WIN32_FIND_DATAA), SaveListCompare);
+    if (static_cast<int32_t>(list->size()) != 0) {
+        qsort(list->data(), static_cast<int32_t>(list->size()), sizeof(WIN32_FIND_DATAA), SaveListCompare);
     }
 
 }

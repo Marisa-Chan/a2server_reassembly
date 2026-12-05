@@ -34,9 +34,9 @@ public:
     VisFameHall(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 45cd35 (client: 460965)
 public:
     CFameHall* fame;
-    CArray<CRect> name_rects;
-    CArray<CRect> rank_rects;
-    CArray<CRect> score_rects;
+    std::vector<CRect> name_rects;
+    std::vector<CRect> rank_rects;
+    std::vector<CRect> score_rects;
     CRect close_rect;
     CBmp64* bmp_bkg;
     CBmp64* bmp_close_off;
@@ -77,9 +77,9 @@ public:
 public:
     CFameHall* fame;
     CBmp64* bmp_sheet;
-    CArray<CBmp64*> bmp_leftarrow;
-    CArray<CBmp64*> bmp_rightarrow;
-    CArray<CBmp64*> bmp_okbutton;
+    std::vector<CBmp64*> bmp_leftarrow;
+    std::vector<CBmp64*> bmp_rightarrow;
+    std::vector<CBmp64*> bmp_okbutton;
     CBmp64* bmp_cur_left;
     CBmp64* bmp_cur_right;
     CBmp64* bmp_cur_ok;
@@ -131,8 +131,8 @@ struct CFameHall {
     uint32_t m_nTotalTime;
     uint32_t m_nDifficultyWeight;
     uint32_t m_nMaxEntries;
-    CArray<FameHallEntry> m_Entries;
-    CArray<FameDocumentView> m_Documents;
+    std::vector<FameHallEntry> m_Entries;
+    std::vector<FameDocumentView> m_Documents;
 
     CFameHall(); // 4ac2e3 (client: 4b02f3)
     ~CFameHall(); // 4ac352 (client: 4b0362)

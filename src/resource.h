@@ -118,9 +118,9 @@ struct ResBase {
     void SetString(const char* fpath, const char* fname, const char* str); // 4ea73d (client: 4efc6d)
     void SetInt(const char* fpath, const char* fname, int32_t val); // 4ea928 (client: 4efe58)
     void SetDouble(const char* fpath, const char* fname, double val); // 4eaa8b (client: 4effbb)
-    void SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t> &array); // 4eb2a3 (client: 4f07d3)
-    void SetInt16Array(const char* fpath, const char* fname, CArray<uint16_t>& array); // 4eb43a (client: 4f096a)
-    void SetInt32Array(const char* fpath, const char* fname, CArray<uint32_t>& array); // 4eb5d2 (client: 4f0b02)
+    void SetInt8Array(const char* fpath, const char* fname, std::vector<uint8_t> &array); // 4eb2a3 (client: 4f07d3)
+    void SetInt16Array(const char* fpath, const char* fname, std::vector<uint16_t>& array); // 4eb43a (client: 4f096a)
+    void SetInt32Array(const char* fpath, const char* fname, std::vector<uint32_t>& array); // 4eb5d2 (client: 4f0b02)
 
     CString GetValueString(const char* fpath, const char* fname, const char *defval); // 4ea69d (client: 4efbcd)
     int32_t GetInt(const char* fpath, const char* fname, int32_t defval = 0); // 4ea8af (client: 4efddf)
@@ -128,10 +128,10 @@ struct ResBase {
 
     int GetAllNodeNames(char* pbuf, int bufsz); // 4eab6b (client: 4f009b)
 
-    int GetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>* array); // 4eaca7 (client: 4f01d7)
-    int GetInt16Array(const char* fpath, const char* fname, CArray<uint16_t>* array); // 4ead9d (client: 4f02cd)
-    int GetInt32Array(const char* fpath, const char* fname, CArray<uint32_t>* array); // 4eae99 (client: 4f03c9)
-    int GetInt32Array(const char* fpath, const char* fname, CArray<int32_t>* array); // 4eafb6 (client: 4f04e6)
+    int GetInt8Array(const char* fpath, const char* fname, std::vector<uint8_t>* array); // 4eaca7 (client: 4f01d7)
+    int GetInt16Array(const char* fpath, const char* fname, std::vector<uint16_t>* array); // 4ead9d (client: 4f02cd)
+    int GetInt32Array(const char* fpath, const char* fname, std::vector<uint32_t>* array); // 4eae99 (client: 4f03c9)
+    int GetInt32Array(const char* fpath, const char* fname, std::vector<int32_t>* array); // 4eafb6 (client: 4f04e6)
 
     int GetStringArray(const char* fpath, const char* fname, std::vector<CString>* array); // 4eb0d3 (client: 4f0603)
 
@@ -154,9 +154,9 @@ struct RegFile : ResBase {
 
 
 struct Resources {
-    CArray<ResBase*> res_files;
-    CArray<CString> search_paths;
-    CArray<BinaryFile*> files;
+    std::vector<ResBase*> res_files;
+    std::vector<CString> search_paths;
+    std::vector<BinaryFile*> files;
 
     Resources(); // 4e5e06 (client: 4eb336)
     ~Resources(); // 4e5e9f (client: 4eb3cf)

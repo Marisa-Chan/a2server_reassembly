@@ -270,15 +270,15 @@ public:
     int32_t last_autosave_tick = 0;
     int32_t skill_tier1 = 1;
     int32_t skill_tier2 = 1;
-    CArray<HatCharId> characterRosterHatId;
-    CArray<HatCharId> hat_char_ids;
+    std::vector<HatCharId> characterRosterHatId;
+    std::vector<HatCharId> hat_char_ids;
     int32_t gap_0x144 = 0;
     HatCharId hat_ticket = { 0 }; // 0x148
 #ifdef A2CLIENT
     // client-only: the retail CGameSession is 0x190 bytes (server 0x17c) - the
     // pending .a2c download list sits after hat_ticket (client ctor 496cd5
     // writes 0x10 further than the server's 49248a)
-    CArray<HatCharId> pending_hat_downloads;
+    std::vector<HatCharId> pending_hat_downloads;
 #endif
     std::vector<CString> characterRosterFilePaths;
     int32_t selectedCharacterRosterFileIndex = -1;
@@ -579,7 +579,7 @@ public:
     SaveGameWindow* vis_savegame;
     VisMessageBox* vis_msgbox;
     SaveFileInfo last_save_info;
-    CArray<DiplomacyEntry*>* diplomacy_entries;
+    std::vector<DiplomacyEntry*>* diplomacy_entries;
     VisScreen* net_dialog;
     VisConnectionDlg* vis_connectiondlg;
     AvailNetSession net_sessions;

@@ -528,7 +528,7 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
 
     this->characterRosterFilePaths.clear();
     this->characterRosterNames.clear();
-    this->characterRosterHatId.RemoveAll();
+    this->characterRosterHatId.clear();
 
     if (mwnd->sessionMode != SESSION_LOCAL_BATTLE) {
         std::vector<std::filesystem::file_time_type> ftimes;
@@ -573,11 +573,11 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
                         VecInsertAt(this->characterRosterNames, idx, this->character_name);
 
                         if (val == 0) {
-                            this->characterRosterHatId.InsertAt(idx, hatid);
+                            VecInsertAt(this->characterRosterHatId, idx, hatid);
                         } else {
-                            for (int i = 0; i < this->hat_char_ids.GetSize(); i++) {
+                            for (int i = 0; i < static_cast<int32_t>(this->hat_char_ids.size()); i++) {
                                 if (this->hat_char_ids[i].id == hatid.id) {
-                                    this->characterRosterHatId.InsertAt(idx, hatid);
+                                    VecInsertAt(this->characterRosterHatId, idx, hatid);
                                     break;
                                 }
                             }
@@ -586,15 +586,15 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
 
                         if (val == 0) {
                             ftimes.insert(ftimes.begin() + idx, entry.last_write_time);
-                            this->characterRosterHatId.InsertAt(idx, hatid);
+                            VecInsertAt(this->characterRosterHatId, idx, hatid);
                             VecInsertAt(this->characterRosterFilePaths, idx, entry.filename.c_str());
                             VecInsertAt(this->characterRosterNames, idx, this->character_name);
                         }
                         else {
-                            for (int i = 0; i < this->hat_char_ids.GetSize(); i++) {
+                            for (int i = 0; i < static_cast<int32_t>(this->hat_char_ids.size()); i++) {
                                 if (this->hat_char_ids[i].id == hatid.id) {
                                     ftimes.insert(ftimes.begin() + idx, entry.last_write_time);
-                                    this->characterRosterHatId.InsertAt(idx, hatid);
+                                    VecInsertAt(this->characterRosterHatId, idx, hatid);
                                     VecInsertAt(this->characterRosterFilePaths, idx, entry.filename.c_str());
                                     VecInsertAt(this->characterRosterNames, idx, this->character_name);
                                     break;

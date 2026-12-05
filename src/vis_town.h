@@ -2,6 +2,7 @@
 #define A2_VIS_TOWN_H
 
 #pragma once
+#include "core/vec_util.h"
 #include "vis_core.h"
 
 //60dbb0
@@ -61,7 +62,7 @@ public:
     int32_t last_bird;
     int32_t bird_group_index;
     int32_t active_bird;
-    CArray<CA16*> spr_birds;
+    std::vector<CA16*> spr_birds;
     int32_t bird_frame0;
     int32_t bird_frame1;
     int32_t bird_frame2;
@@ -70,13 +71,13 @@ public:
     int32_t guard_frame_step; // signed: compared against -1
     int32_t guard_sound;
     CA16* spr_cur_bbird;
-    CArray<CA16*> spr_bbird;
+    std::vector<CA16*> spr_bbird;
     CPoint bbird_position;
     int32_t bbird_frame;
     uint32_t bbird_last_tick;
     int32_t bbird_delay;
     CA16* spr_cur_horse;
-    CArray<CA16*> spr_horse;
+    std::vector<CA16*> spr_horse;
     CPoint horse_position;
     int32_t horse_frame;
     int32_t horse_anim_index;
@@ -88,14 +89,14 @@ public:
     CA16* spr_tavern;
     CBmp64* bmp_tavern_hover;
     int32_t tavern_frame;
-    CArray<CBmp64*> bmp_sign;
+    std::vector<CBmp64*> bmp_sign;
     CBmp64* bmp_cur_sign;
     int32_t sign_frame;
-    CArray<CBmp64*> bmp_door;
+    std::vector<CBmp64*> bmp_door;
     CBmp64* bmp_cur_door;
     int32_t door_frame;
     uint32_t door_open_flag;
-    CArray<CBmp64*> bmp_stars;
+    std::vector<CBmp64*> bmp_stars;
     CBmp64* bmp_cur_stars;
     int32_t stars_frame;
     CBmp64* bmp_trainer_hover;
@@ -106,7 +107,7 @@ public:
     CA16* spr_shop;
     CBmp64* bmp_shop_hover;
     int32_t shop_frame;
-    CArray<CBmp64*> bmp_flugel;
+    std::vector<CBmp64*> bmp_flugel;
     CBmp64* bmp_cur_flugel;
     int32_t flugel_frame;
     CVisualObject* tips;
@@ -151,11 +152,11 @@ public:
     SfxSample* snd_wolf;
     uint32_t tavern_hover_snd_flag;
     uint32_t mission_exit_hover_snd_flag;
-    CArray<CBmp64*> tavern_frame_group[3];
+    std::vector<CBmp64*> tavern_frame_group[3];
     int32_t tavern_group;
     uint32_t tavern_tick;
     int32_t tavern_delay;
-    CArray<CBmp64*> shop_frame_group[3];
+    std::vector<CBmp64*> shop_frame_group[3];
     int32_t shop_group;
     uint32_t shop_tick;
     int32_t shop_delay;
@@ -209,20 +210,20 @@ public:
     uint32_t guard_snd_flag;
     uint32_t bird_snd_tick;
     uint32_t dervish_snd_tick;
-    CArray<CBmp64*> bmp_guard;
+    std::vector<CBmp64*> bmp_guard;
     uint32_t guard_tick;
     int32_t guard_delay;
-    CArray<CBmp64*> bmp_dervish;
+    std::vector<CBmp64*> bmp_dervish;
     uint32_t dervish_tick;
     int32_t dervish_delay;
-    CArray<CBmp64*> bmp_girl1[2];
+    std::vector<CBmp64*> bmp_girl1[2];
     int32_t girl1_group;
-    CArray<CBmp64*> bmp_girl2[2];
+    std::vector<CBmp64*> bmp_girl2[2];
     int32_t girl2_group;
     int32_t girl2_frame;
     uint32_t girl2_tick;
     int32_t girl2_delay;
-    CArray<CBmp64*> bmp_gate;
+    std::vector<CBmp64*> bmp_gate;
 };
 
 //60a060

@@ -126,11 +126,11 @@ void VisTown::DoOpen() {
     this->dervish_frame = 0;
     this->bbird_last_tick = timeGetTime();
     this->bbird_delay = GetRandS16(2000) + 2000;
-    this->spr_cur_bbird = this->spr_bbird.ElementAt(0);
+    this->spr_cur_bbird = this->spr_bbird[0];
     this->bbird_frame = -1;
     this->horse_last_tick = timeGetTime();
     this->horse_delay = GetRandS16(2000) + 2000;
-    this->spr_cur_horse = this->spr_horse.ElementAt(0);
+    this->spr_cur_horse = this->spr_horse[0];
     this->horse_frame = -1;
     this->hovered_action_mask = -1;
     LockBackSurface();
@@ -304,7 +304,7 @@ void VisTown::DrawBirdFlock() {
     int32_t done_count = 0;
     if ((this->town_anim & 0x80) != 0) {
         for (int32_t i = 0; i < this->active_bird; i++) {
-            CA16* spr = this->spr_birds.ElementAt(this->bird_group_index * 3 + i);
+            CA16* spr = this->spr_birds[this->bird_group_index * 3 + i];
             int32_t frame_count = spr->GetFrameCount();
             if ((&this->bird_frame0)[i] < frame_count) {
                 spr->Draw(this->rect.left, this->rect.top, (&this->bird_frame0)[i], 0, 0);
@@ -521,15 +521,15 @@ void VisTown::UpdateAmbientEvents() {
         this->bbird_delay = GetRandS16(5000) + 2000;
         this->bbird_last_tick = now;
         this->bbird_frame = 0;
-        this->spr_cur_bbird = this->spr_bbird.GetAt(GetRandS16(this->spr_bbird.GetSize()));
+        this->spr_cur_bbird = this->spr_bbird[GetRandS16(static_cast<int32_t>(this->spr_bbird.size()))];
         this->town_anim |= 0x200;
     }
     if ((now - this->horse_last_tick) > (uint32_t)this->horse_delay) {
         this->horse_delay = GetRandS16(5000) + 2000;
         this->horse_last_tick = now;
         this->horse_frame = 0;
-        this->horse_anim_index = GetRandS16(this->spr_horse.GetSize());
-        this->spr_cur_horse = this->spr_horse.GetAt(this->horse_anim_index);
+        this->horse_anim_index = GetRandS16(static_cast<int32_t>(this->spr_horse.size()));
+        this->spr_cur_horse = this->spr_horse[this->horse_anim_index];
         this->town_anim |= 0x100;
     }
 }
@@ -586,7 +586,7 @@ void VisTown::AdvanceSignAnim() {
         this->sign_frame = 0;
         this->town_anim &= ~0x40u;
     }
-    this->bmp_cur_sign = this->bmp_sign.GetAt(this->sign_frame);
+    this->bmp_cur_sign = this->bmp_sign[this->sign_frame];
 }
 
 
@@ -594,7 +594,7 @@ void VisTown::AdvanceSignAnim() {
 void VisTown::AdvanceGateAnim() {
     if (ScenarioGetVar(0x301) == 0) {
         this->door_frame = 8;
-        this->bmp_cur_door = this->bmp_door.GetAt(this->door_frame);
+        this->bmp_cur_door = this->bmp_door[this->door_frame];
         return;
     }
     CPoint pt(g_mousept.GetX(), g_mousept.GetY());
@@ -621,7 +621,7 @@ void VisTown::AdvanceGateAnim() {
             this->town_anim &= ~0x08u;
         }
     }
-    this->bmp_cur_door = this->bmp_door.GetAt(this->door_frame);
+    this->bmp_cur_door = this->bmp_door[this->door_frame];
 }
 
 
@@ -633,7 +633,7 @@ void VisTown::AdvanceStarsAnim() {
     }
     this->stars_frame++;
     if (this->stars_frame < 9) {
-        this->bmp_cur_stars = this->bmp_stars.GetAt(this->stars_frame);
+        this->bmp_cur_stars = this->bmp_stars[this->stars_frame];
     } else {
         stars_repeat++;
         if (stars_repeat == 10) {
@@ -698,7 +698,7 @@ void VisTown::AdvanceFlugelAnim() {
         this->flugel_frame = 0;
         this->town_anim &= ~0x20u;
     }
-    this->bmp_cur_flugel = this->bmp_flugel.GetAt(this->flugel_frame);
+    this->bmp_cur_flugel = this->bmp_flugel[this->flugel_frame];
 }
 
 
@@ -808,24 +808,24 @@ void VisTown::FreeTownGfx() {
         delete this->spr_tavern;
         this->spr_tavern = nullptr;
     }
-    for (int32_t i = 0; i < this->bmp_sign.GetSize(); i++) {
-        if (this->bmp_sign.GetAt(i) != nullptr) {
-            delete this->bmp_sign.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_sign.size()); i++) {
+        if (this->bmp_sign[i] != nullptr) {
+            delete this->bmp_sign[i];
         }
     }
-    this->bmp_sign.RemoveAll();
-    for (int32_t i = 0; i < this->bmp_door.GetSize(); i++) {
-        if (this->bmp_door.GetAt(i) != nullptr) {
-            delete this->bmp_door.GetAt(i);
+    this->bmp_sign.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_door.size()); i++) {
+        if (this->bmp_door[i] != nullptr) {
+            delete this->bmp_door[i];
         }
     }
-    this->bmp_door.RemoveAll();
-    for (int32_t i = 0; i < this->bmp_stars.GetSize(); i++) {
-        if (this->bmp_stars.GetAt(i) != nullptr) {
-            delete this->bmp_stars.GetAt(i);
+    this->bmp_door.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_stars.size()); i++) {
+        if (this->bmp_stars[i] != nullptr) {
+            delete this->bmp_stars[i];
         }
     }
-    this->bmp_stars.RemoveAll();
+    this->bmp_stars.clear();
     if (this->spr_fighter != nullptr) {
         delete this->spr_fighter;
         this->spr_fighter = nullptr;
@@ -838,35 +838,35 @@ void VisTown::FreeTownGfx() {
         delete this->spr_shop;
         this->spr_shop = nullptr;
     }
-    for (int32_t i = 0; i < this->bmp_flugel.GetSize(); i++) {
-        if (this->bmp_flugel.GetAt(i) != nullptr) {
-            delete this->bmp_flugel.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_flugel.size()); i++) {
+        if (this->bmp_flugel[i] != nullptr) {
+            delete this->bmp_flugel[i];
         }
     }
-    this->bmp_flugel.RemoveAll();
-    for (int32_t i = 0; i < this->spr_birds.GetSize(); i++) {
-        if (this->spr_birds.GetAt(i) != nullptr) {
-            delete this->spr_birds.GetAt(i);
+    this->bmp_flugel.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_birds.size()); i++) {
+        if (this->spr_birds[i] != nullptr) {
+            delete this->spr_birds[i];
         }
-        this->spr_birds.ElementAt(i) = nullptr;
+        this->spr_birds[i] = nullptr;
     }
-    this->spr_birds.RemoveAll();
+    this->spr_birds.clear();
     this->spr_cur_horse = nullptr;
-    for (int32_t i = 0; i < this->spr_horse.GetSize(); i++) {
-        if (this->spr_horse.GetAt(i) != nullptr) {
-            delete this->spr_horse.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_horse.size()); i++) {
+        if (this->spr_horse[i] != nullptr) {
+            delete this->spr_horse[i];
         }
-        this->spr_horse.ElementAt(i) = nullptr;
+        this->spr_horse[i] = nullptr;
     }
-    this->spr_horse.RemoveAll();
+    this->spr_horse.clear();
     this->spr_cur_bbird = nullptr;
-    for (int32_t i = 0; i < this->spr_bbird.GetSize(); i++) {
-        if (this->spr_bbird.GetAt(i) != nullptr) {
-            delete this->spr_bbird.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_bbird.size()); i++) {
+        if (this->spr_bbird[i] != nullptr) {
+            delete this->spr_bbird[i];
         }
-        this->spr_bbird.ElementAt(i) = nullptr;
+        this->spr_bbird[i] = nullptr;
     }
-    this->spr_bbird.RemoveAll();
+    this->spr_bbird.clear();
     if (this->spr_dervish != nullptr) {
         delete this->spr_dervish;
         this->spr_dervish = nullptr;
@@ -909,16 +909,16 @@ void VisTown::LoadTownGfx() {
     for (int32_t i = 0; i < 10; i++) {
         CString name;
         name.Format("graphics\\interface\\town\\sign\\V%.2d.bmp", i);
-        this->bmp_sign.Add(new CBmp64(name));
+        this->bmp_sign.push_back(new CBmp64(name));
         g_mousept.Update();
     }
     for (int32_t i = 0; i < 9; i++) {
         CString name;
         name.Format("graphics\\interface\\town\\door\\T%.2d.bmp", i);
-        this->bmp_door.Add(new CBmp64(name));
+        this->bmp_door.push_back(new CBmp64(name));
         g_mousept.Update();
         name.Format("graphics\\interface\\town\\stars\\S%.2d.bmp", i);
-        this->bmp_stars.Add(new CBmp64(name));
+        this->bmp_stars.push_back(new CBmp64(name));
         g_mousept.Update();
     }
     this->spr_fighter = new CA16("graphics\\interface\\townbirds\\fighter\\sprites.16a");
@@ -938,15 +938,15 @@ void VisTown::LoadTownGfx() {
     for (int32_t i = 0; i < 8; i++) {
         CString name;
         name.Format("graphics\\interface\\town\\fluger\\F%.2d.bmp", i);
-        this->bmp_flugel.Add(new CBmp64(name));
+        this->bmp_flugel.push_back(new CBmp64(name));
         g_mousept.Update();
     }
-    this->spr_birds.SetSize(9, -1);
+    this->spr_birds.resize(9);
     for (int32_t i = 0; i < 9; i++) {
         CString name;
         name.Format("graphics\\interface\\TownBirds\\Birds%d\\sprites.16a", i + 1);
         CA16* spr = new CA16(name);
-        this->spr_birds.ElementAt(i) = spr;
+        this->spr_birds[i] = spr;
         spr->ResetPalette(0x10, 4, 0);
         g_mousept.Update();
     }
@@ -955,27 +955,27 @@ void VisTown::LoadTownGfx() {
     this->spr_guard = new CA16("graphics\\interface\\TownBirds\\Guards\\sprites.16a");
     this->spr_guard->ResetPalette(0x10, 4, 0);
     g_mousept.Update();
-    this->spr_horse.SetSize(3, -1);
+    this->spr_horse.resize(3);
     int32_t horse_group = GetRandS16(5);
     this->horse_position.x = horse_spawn_tbl[horse_group][0];
     this->horse_position.y = horse_spawn_tbl[horse_group][1];
-    for (int32_t i = 0; i < this->spr_horse.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_horse.size()); i++) {
         CString name;
         name.Format("graphics\\interface\\TownBirds\\HORSE%d\\A%d\\sprites.16a", horse_group + 1, i + 1);
         CA16* spr = new CA16(name);
-        this->spr_horse.ElementAt(i) = spr;
+        this->spr_horse[i] = spr;
         spr->ResetPalette(0x10, 4, 0);
         g_mousept.Update();
     }
-    this->spr_bbird.SetSize(2, -1);
+    this->spr_bbird.resize(2);
     int32_t bbird_group = GetRandS16(4);
     this->bbird_position.x = bbird_spawn_tbl[bbird_group][0];
     this->bbird_position.y = bbird_spawn_tbl[bbird_group][1];
-    for (int32_t i = 0; i < this->spr_bbird.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->spr_bbird.size()); i++) {
         CString name;
         name.Format("graphics\\interface\\TownBirds\\BABA%d\\A%d\\sprites.16a", bbird_group + 1, i + 1);
         CA16* spr = new CA16(name);
-        this->spr_bbird.ElementAt(i) = spr;
+        this->spr_bbird[i] = spr;
         spr->ResetPalette(0x10, 4, 0);
         g_mousept.Update();
     }
@@ -1164,7 +1164,7 @@ void VisTownKaarg::LoadTownGfx() {
             break;
         }
         f.Close();
-        this->bmp_dervish.Add(new CBmp64(name));
+        this->bmp_dervish.push_back(new CBmp64(name));
         g_mousept.Update();
     }
     for (int32_t i = 0; i < 0x37; i++) {
@@ -1175,7 +1175,7 @@ void VisTownKaarg::LoadTownGfx() {
             break;
         }
         f.Close();
-        this->bmp_guard.Add(new CBmp64(name));
+        this->bmp_guard.push_back(new CBmp64(name));
         g_mousept.Update();
     }
     for (int32_t g = 0; g < 2; g++) {
@@ -1187,7 +1187,7 @@ void VisTownKaarg::LoadTownGfx() {
                 break;
             }
             f.Close();
-            this->bmp_girl1[g].Add(new CBmp64(name));
+            this->bmp_girl1[g].push_back(new CBmp64(name));
             g_mousept.Update();
         }
     }
@@ -1200,7 +1200,7 @@ void VisTownKaarg::LoadTownGfx() {
                 break;
             }
             f.Close();
-            this->bmp_girl2[g].Add(new CBmp64(name));
+            this->bmp_girl2[g].push_back(new CBmp64(name));
             g_mousept.Update();
         }
     }
@@ -1212,7 +1212,7 @@ void VisTownKaarg::LoadTownGfx() {
             break;
         }
         f.Close();
-        this->bmp_gate.Add(new CBmp64(name));
+        this->bmp_gate.push_back(new CBmp64(name));
         g_mousept.Update();
     }
     this->tavern_frame = -1;
@@ -1248,38 +1248,38 @@ void VisTownKaarg::FreeTownGfx() {
         delete this->bmp_shop_hover;
         this->bmp_shop_hover = nullptr;
     }
-    for (int32_t i = 0; i < this->bmp_gate.GetSize(); i++) {
-        if (this->bmp_gate.GetAt(i) != nullptr) {
-            delete this->bmp_gate.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_gate.size()); i++) {
+        if (this->bmp_gate[i] != nullptr) {
+            delete this->bmp_gate[i];
         }
     }
-    this->bmp_gate.RemoveAll();
-    for (int32_t i = 0; i < this->bmp_guard.GetSize(); i++) {
-        if (this->bmp_guard.GetAt(i) != nullptr) {
-            delete this->bmp_guard.GetAt(i);
+    this->bmp_gate.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_guard.size()); i++) {
+        if (this->bmp_guard[i] != nullptr) {
+            delete this->bmp_guard[i];
         }
     }
-    this->bmp_guard.RemoveAll();
+    this->bmp_guard.clear();
     for (int32_t g = 0; g < 2; g++) {
-        for (int32_t i = 0; i < this->bmp_girl1[g].GetSize(); i++) {
-            if (this->bmp_girl1[g].GetAt(i) != nullptr) {
-                delete this->bmp_girl1[g].GetAt(i);
+        for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_girl1[g].size()); i++) {
+            if (this->bmp_girl1[g][i] != nullptr) {
+                delete this->bmp_girl1[g][i];
             }
         }
-        this->bmp_girl1[g].RemoveAll();
-        for (int32_t i = 0; i < this->bmp_girl2[g].GetSize(); i++) {
-            if (this->bmp_girl2[g].GetAt(i) != nullptr) {
-                delete this->bmp_girl2[g].GetAt(i);
+        this->bmp_girl1[g].clear();
+        for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_girl2[g].size()); i++) {
+            if (this->bmp_girl2[g][i] != nullptr) {
+                delete this->bmp_girl2[g][i];
             }
         }
-        this->bmp_girl2[g].RemoveAll();
+        this->bmp_girl2[g].clear();
     }
-    for (int32_t i = 0; i < this->bmp_dervish.GetSize(); i++) {
-        if (this->bmp_dervish.GetAt(i) != nullptr) {
-            delete this->bmp_dervish.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_dervish.size()); i++) {
+        if (this->bmp_dervish[i] != nullptr) {
+            delete this->bmp_dervish[i];
         }
     }
-    this->bmp_dervish.RemoveAll();
+    this->bmp_dervish.clear();
 }
 
 
@@ -1315,7 +1315,7 @@ void VisTownKaarg::AdvanceGateAnim() {
 // 4d65dd (client: 4daef7)
 void VisTownKaarg::AdvanceGirl1Anim() {
     this->bbird_frame++;
-    if (this->bbird_frame == this->bmp_girl1[this->girl1_group].GetSize()) {
+    if (this->bbird_frame == static_cast<int32_t>(this->bmp_girl1[this->girl1_group].size())) {
         this->bbird_frame = 0;
         this->girl1_group = -1;
         this->town_anim &= ~0x200u;
@@ -1326,7 +1326,7 @@ void VisTownKaarg::AdvanceGirl1Anim() {
 // 4d6655 (client: 4daf6c)
 void VisTownKaarg::AdvanceGirl2Anim() {
     this->girl2_frame++;
-    if (this->girl2_frame == this->bmp_girl2[this->girl2_group].GetSize()) {
+    if (this->girl2_frame == static_cast<int32_t>(this->bmp_girl2[this->girl2_group].size())) {
         this->girl2_frame = 0;
         this->girl2_group = -1;
         this->town_anim &= ~4u;
@@ -1337,7 +1337,7 @@ void VisTownKaarg::AdvanceGirl2Anim() {
 // 4d66ca (client: 4dafe1)
 void VisTownKaarg::AdvanceGuardAnim() {
     this->fighter_frame++;
-    if (this->fighter_frame == this->bmp_guard.GetSize()) {
+    if (this->fighter_frame == static_cast<int32_t>(this->bmp_guard.size())) {
         this->fighter_frame = 0;
         this->town_anim &= ~0x800u;
     }
@@ -1347,7 +1347,7 @@ void VisTownKaarg::AdvanceGuardAnim() {
 // 4d6728 (client: 4db03c)
 void VisTownKaarg::AdvanceDervishAnim() {
     this->dervish_frame++;
-    if (this->dervish_frame == this->bmp_dervish.GetSize()) {
+    if (this->dervish_frame == static_cast<int32_t>(this->bmp_dervish.size())) {
         this->dervish_frame = 0;
         this->town_anim &= ~0x400u;
     }
@@ -1644,28 +1644,28 @@ void VisTownKaarg::Draw() {
         this->bmp_tavern_hover->Draw(this->rect.left + 0x1E0, this->rect.top + 0xC4, 0, 0, 0);
     }
     if ((this->town_anim & 0x200) == 0) {
-        this->bmp_girl1[0].GetAt(0)->Draw(this->rect.left + 0xD8, this->rect.top + 0x11C, 0, 0, 0);
+        this->bmp_girl1[0][0]->Draw(this->rect.left + 0xD8, this->rect.top + 0x11C, 0, 0, 0);
     } else {
-        this->bmp_girl1[this->girl1_group].GetAt(this->bbird_frame)->Draw(this->rect.left + 0xD8, this->rect.top + 0x11C, 0, 0, 0);
+        this->bmp_girl1[this->girl1_group][this->bbird_frame]->Draw(this->rect.left + 0xD8, this->rect.top + 0x11C, 0, 0, 0);
     }
     if ((this->town_anim & 4) == 0) {
-        this->bmp_girl2[0].GetAt(0)->Draw(this->rect.left + 0x104, this->rect.top + 0x11C, 0, 0, 0);
+        this->bmp_girl2[0][0]->Draw(this->rect.left + 0x104, this->rect.top + 0x11C, 0, 0, 0);
     } else {
-        this->bmp_girl2[this->girl2_group].GetAt(this->girl2_frame)->Draw(this->rect.left + 0x104, this->rect.top + 0x11C, 0, 0, 0);
+        this->bmp_girl2[this->girl2_group][this->girl2_frame]->Draw(this->rect.left + 0x104, this->rect.top + 0x11C, 0, 0, 0);
     }
     if ((this->town_anim & 0x800) == 0) {
-        this->bmp_guard.GetAt(0)->Draw(this->rect.left + 0xB8, this->rect.top + 0x9C, 0, 0, 0);
+        this->bmp_guard[0]->Draw(this->rect.left + 0xB8, this->rect.top + 0x9C, 0, 0, 0);
     } else if (this->fighter_frame < 0xD || this->fighter_frame > 0x25) {
-        this->bmp_guard.GetAt(this->fighter_frame)->Draw(this->rect.left + 0xB8, this->rect.top + 0x9C, 0, 0, 0);
+        this->bmp_guard[this->fighter_frame]->Draw(this->rect.left + 0xB8, this->rect.top + 0x9C, 0, 0, 0);
     } else {
-        this->bmp_guard.GetAt(this->fighter_frame)->Draw(this->rect.left + 0x8C, this->rect.top + 0x98, 0, 0, 0);
+        this->bmp_guard[this->fighter_frame]->Draw(this->rect.left + 0x8C, this->rect.top + 0x98, 0, 0, 0);
     }
     if ((this->town_anim & 0x400) == 0) {
-        this->bmp_dervish.GetAt(0)->Draw(this->rect.left + 0x1A0, this->rect.top + 0x148, 0, 0, 0);
+        this->bmp_dervish[0]->Draw(this->rect.left + 0x1A0, this->rect.top + 0x148, 0, 0, 0);
     } else {
-        this->bmp_dervish.GetAt(this->dervish_frame)->Draw(this->rect.left + 0x1A0, this->rect.top + 0x148, 0, 0, 0);
+        this->bmp_dervish[this->dervish_frame]->Draw(this->rect.left + 0x1A0, this->rect.top + 0x148, 0, 0, 0);
     }
-    this->bmp_gate.GetAt(this->door_frame)->Draw(this->rect.left + 0x98, this->rect.top + 0x100, 0, 0, 0);
+    this->bmp_gate[this->door_frame]->Draw(this->rect.left + 0x98, this->rect.top + 0x100, 0, 0, 0);
     UnlockBackSurface();
     this->VisScreen::Draw();
 }
@@ -1770,7 +1770,7 @@ void VisTownDruid::AdvanceTavernAnim() {
     }
     if (this->tavern_group >= 0) {
         this->tavern_frame++;
-        if (this->tavern_frame == this->tavern_frame_group[this->tavern_group].GetSize()) {
+        if (this->tavern_frame == static_cast<int32_t>(this->tavern_frame_group[this->tavern_group].size())) {
             this->tavern_frame = 0;
             this->tavern_group = -1;
             this->town_anim &= ~2u;
@@ -1783,7 +1783,7 @@ void VisTownDruid::AdvanceTavernAnim() {
 void VisTownDruid::AdvanceShopAnim() {
     if (this->shop_group >= 0) {
         this->shop_frame++;
-        if (this->shop_frame == this->shop_frame_group[this->shop_group].GetSize()) {
+        if (this->shop_frame == static_cast<int32_t>(this->shop_frame_group[this->shop_group].size())) {
             this->shop_frame = 0;
             this->shop_group = -1;
             this->town_anim &= ~1u;
@@ -1837,7 +1837,7 @@ void VisTownDruid::LoadTownGfx() {
                 break;
             }
             f.Close();
-            this->tavern_frame_group[g].Add(new CBmp64(name));
+            this->tavern_frame_group[g].push_back(new CBmp64(name));
             g_mousept.Update();
         }
     }
@@ -1850,7 +1850,7 @@ void VisTownDruid::LoadTownGfx() {
                 break;
             }
             f.Close();
-            this->shop_frame_group[g].Add(new CBmp64(name));
+            this->shop_frame_group[g].push_back(new CBmp64(name));
             g_mousept.Update();
         }
     }
@@ -1906,18 +1906,18 @@ void VisTownDruid::FreeTownGfx() {
         this->spr_lizard = nullptr;
     }
     for (int32_t g = 0; g < 3; g++) {
-        for (int32_t i = 0; i < this->shop_frame_group[g].GetSize(); i++) {
-            if (this->shop_frame_group[g].GetAt(i) != nullptr) {
-                delete this->shop_frame_group[g].GetAt(i);
+        for (int32_t i = 0; i < static_cast<int32_t>(this->shop_frame_group[g].size()); i++) {
+            if (this->shop_frame_group[g][i] != nullptr) {
+                delete this->shop_frame_group[g][i];
             }
         }
-        this->shop_frame_group[g].RemoveAll();
-        for (int32_t i = 0; i < this->tavern_frame_group[g].GetSize(); i++) {
-            if (this->tavern_frame_group[g].GetAt(i) != nullptr) {
-                delete this->tavern_frame_group[g].GetAt(i);
+        this->shop_frame_group[g].clear();
+        for (int32_t i = 0; i < static_cast<int32_t>(this->tavern_frame_group[g].size()); i++) {
+            if (this->tavern_frame_group[g][i] != nullptr) {
+                delete this->tavern_frame_group[g][i];
             }
         }
-        this->tavern_frame_group[g].RemoveAll();
+        this->tavern_frame_group[g].clear();
     }
 }
 
@@ -2160,12 +2160,12 @@ void VisTownDruid::Draw() {
     }
     if (this->shop_group < 0) {
         if (this->hovered_action_mask == 1) {
-            this->shop_frame_group[2].GetAt(0)->Draw(this->rect.left + 0x154, this->rect.top + 0xE0, 0, 0, 0);
+            this->shop_frame_group[2][0]->Draw(this->rect.left + 0x154, this->rect.top + 0xE0, 0, 0, 0);
         } else {
-            this->shop_frame_group[0].GetAt(0)->Draw(this->rect.left + 0x150, this->rect.top + 0xF4, 0, 0, 0);
+            this->shop_frame_group[0][0]->Draw(this->rect.left + 0x150, this->rect.top + 0xF4, 0, 0, 0);
         }
     } else {
-        this->shop_frame_group[this->shop_group].GetAt(this->shop_frame)->Draw(
+        this->shop_frame_group[this->shop_group][this->shop_frame]->Draw(
             this->rect.left + 0x150 + (this->shop_group / 2) * 4,
             this->rect.top + 0xF4 - (this->shop_group / 2) * 0x14, 0, 0, 0);
     }
@@ -2174,12 +2174,12 @@ void VisTownDruid::Draw() {
     }
     if (this->tavern_group < 0) {
         if (this->hovered_action_mask == 2) {
-            this->tavern_frame_group[2].GetAt(0)->Draw(this->rect.left + 0x98, this->rect.top + 0xB8, 0, 0, 0);
+            this->tavern_frame_group[2][0]->Draw(this->rect.left + 0x98, this->rect.top + 0xB8, 0, 0, 0);
         } else {
-            this->tavern_frame_group[0].GetAt(0)->Draw(this->rect.left + 0xA4, this->rect.top + 0xC8, 0, 0, 0);
+            this->tavern_frame_group[0][0]->Draw(this->rect.left + 0xA4, this->rect.top + 0xC8, 0, 0, 0);
         }
     } else {
-        this->tavern_frame_group[this->tavern_group].GetAt(this->tavern_frame)->Draw(
+        this->tavern_frame_group[this->tavern_group][this->tavern_frame]->Draw(
             this->rect.left + 0xA4 - (this->tavern_group / 2) * 0xC,
             this->rect.top + 0xC8 - (this->tavern_group / 2) * 0x10, 0, 0, 0);
     }

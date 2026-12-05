@@ -26,12 +26,12 @@
 
 
 
-CArray<UnitVFXInfo*> g_VFX_info; //6610e0
-CArray<GfxFile*> g_GfxFiles; //661100
-CArray<GfxObject*> g_GfxObjects; //665330
-CArray<StructureInfo*> g_StructuresInfo; //661098
-CArray<ProjectileInfo*> g_ProjectileInfos; //6610b0
-CArray<UnitGfxFile*> g_UnitGfxFiles; //665118
+std::vector<UnitVFXInfo*> g_VFX_info; //6610e0
+std::vector<GfxFile*> g_GfxFiles; //661100
+std::vector<GfxObject*> g_GfxObjects; //665330
+std::vector<StructureInfo*> g_StructuresInfo; //661098
+std::vector<ProjectileInfo*> g_ProjectileInfos; //6610b0
+std::vector<UnitGfxFile*> g_UnitGfxFiles; //665118
 
 CGamePalette* g_pal_projectiles; //665490
 

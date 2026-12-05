@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/vec_util.h"
 
 class CUnit;
 
@@ -30,14 +31,14 @@ struct TakeDamage {
     int32_t GetScreenX(); // 41f620 (client: 4203d0)
     int32_t GetScreenY(); // 41f640 (client: 4203f0)
 
-    static void __cdecl AddDamage(CArray<TakeDamage>* arr, const TakeDamage& dmg); // 45dea1 (client: 461ac1)
-    static void __cdecl DrawDamages(CArray<TakeDamage>* arr); // 45ddf6 (client: 461a16)
-    static void __cdecl UpdateDamages(CArray<TakeDamage>* arr); // 45de65 (client: 461a85)
+    static void __cdecl AddDamage(std::vector<TakeDamage>* arr, const TakeDamage& dmg); // 45dea1 (client: 461ac1)
+    static void __cdecl DrawDamages(std::vector<TakeDamage>* arr); // 45ddf6 (client: 461a16)
+    static void __cdecl UpdateDamages(std::vector<TakeDamage>* arr); // 45de65 (client: 461a85)
 #ifdef A2CLIENT
     // Crash fix (deviation from retail): labels hold a raw CUnit* for up to 1s;
     // retail deletes units (TOKEN_REMOVE, deep death, player leave, per-frame
     // object expiry) without purging them - use-after-free in Draw().
-    static void __cdecl RemoveDamagesFor(CArray<TakeDamage>* arr, CUnit* ct);
+    static void __cdecl RemoveDamagesFor(std::vector<TakeDamage>* arr, CUnit* ct);
 #endif
 };
 

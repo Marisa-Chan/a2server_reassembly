@@ -55,6 +55,18 @@ inline void VecInsertAt(std::vector<T>& vec, int32_t index, const typename VecTy
 }
 
 template <typename T>
+inline void VecInsertAt(std::vector<T>& vec, int32_t index, const std::vector<T>* other) {
+    if (other == nullptr || other->empty() || index < 0) {
+        return;
+    }
+    const size_t idx = static_cast<size_t>(index);
+    if (idx > vec.size()) {
+        vec.resize(idx);
+    }
+    vec.insert(vec.begin() + idx, other->begin(), other->end());
+}
+
+template <typename T>
 inline int32_t VecAppend(std::vector<T>& dst, const std::vector<T>& src) {
     const int32_t old_size = static_cast<int32_t>(dst.size());
     dst.insert(dst.end(), src.begin(), src.end());

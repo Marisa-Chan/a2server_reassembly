@@ -12,7 +12,7 @@ IDirectSoundBuffer* g_dsound_buffer = nullptr; //65dd88
 int32_t g_dsound_channel_num = 0; //65ddd8
 SoundChannel* g_dsound_channels = nullptr; //65dda4
 
-CArray<SfxSample*> g_SfxArray; //665eb0
+std::vector<SfxSample*> g_SfxArray; //665eb0
 
 SoundSettings g_SoundSettings; //660df0
 
@@ -1138,7 +1138,7 @@ void LoadGameSounds() {
 
     int32_t sfx_count = res.GetInt("Global", "SfxCount", 0);
 
-    g_SfxArray.SetSize(sfx_count + 1);
+    g_SfxArray.resize(sfx_count + 1);
 
     CString tmp;
     for (int32_t i = 1; i <= sfx_count; i++) {
@@ -1151,7 +1151,7 @@ void LoadGameSounds() {
             CString fname = "sfx\\";
             fname += sname;
             fname += ".wav";
-            g_SfxArray.SetAt(i, new SfxSample(fname));
+            g_SfxArray[i] = new SfxSample(fname);
         }
     }
     for (int i = 0; i < 2; i++) {
@@ -1184,13 +1184,13 @@ void LoadGameSounds() {
 
 // 4c86f5 (client: 4cd08f)
 void UnloadAllSfx() {
-    for (int32_t i = 0; i < g_SfxArray.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_SfxArray.size()); i++) {
         SfxSample* sfx = g_SfxArray[i];
         if (sfx != nullptr) {
             delete sfx;
         }
     }
-    g_SfxArray.RemoveAll();
+    g_SfxArray.clear();
 
     for (int32_t i = 0; i < 2; i++) {
         SoundBank_fighter[i].Unload();

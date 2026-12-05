@@ -43,7 +43,7 @@ public:
     void Draw(int32_t x, int32_t y); // 4016ef (client: 4016ee)
 
 public:
-    CArray<CBmp64*> frames;
+    std::vector<CBmp64*> frames;
     CBmp64* current_frame; // 0x14
     int32_t frame_idx; // 0x18
     std::vector<CString> names;
@@ -136,11 +136,11 @@ public:
     VisTav* vis_tav; // 0x5c
     CRect roster_rects[3][6]; // 0x60
     CRect party_rects[3][3]; // 0x180
-    CArray<CSprite256*> roster_sprites; // 0x210
-    CArray<CSprite256*> avail_sprites; // 0x224
-    CArray<CSprite256*> reserved_sprites; // 0x238
-    CArray<uint32_t> avail_frames; // 0x24c
-    CArray<uint32_t> reserved_frames; // 0x260
+    std::vector<CSprite256*> roster_sprites; // 0x210
+    std::vector<CSprite256*> avail_sprites; // 0x224
+    std::vector<CSprite256*> reserved_sprites; // 0x238
+    std::vector<uint32_t> avail_frames; // 0x24c
+    std::vector<uint32_t> reserved_frames; // 0x260
     CBmp64* bmp_man_back; // 0x274
     CBmp64* bmp_man_back_talk; // 0x278
     CBmp64* bmp_background; // 0x27c
@@ -229,16 +229,16 @@ public:
     CSound sounds[13];
     int32_t selection_index;
     int32_t select_party;
-    CArray <CUnit*> avail_entries;
-    CArray <CUnit*> selected_entries;
-    CArray <CUnit*> reserved_entries;
+    std::vector<CUnit*> avail_entries;
+    std::vector<CUnit*> selected_entries;
+    std::vector<CUnit*> reserved_entries;
     std::vector<uint32_t> entrie_id;
     int32_t dialog_active;
     QuestMap* quest_map;
     int32_t quest_id;
     int32_t quest_selection;
     int32_t quest_mirror_selection;
-    CArray<TokenEntry*> rewards;
+    std::vector<TokenEntry*> rewards;
     int32_t inn_id;
     int32_t quest_alt_close;
 };

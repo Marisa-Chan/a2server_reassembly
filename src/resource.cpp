@@ -75,13 +75,13 @@ Resources::Resources() {
 // 4e5e9f (client: 4eb3cf)
 Resources::~Resources() {
 
-    for (uint32_t i = 0; i < this->res_files.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
         if (this->res_files[i] != nullptr) {
             delete static_cast<ResFile*>(this->res_files[i]);
         }
     }
 
-    for (uint32_t i = 0; i < this->files.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->files.size()); i++) {
         if (this->files[i] != nullptr) {
             delete this->files[i];
         }
@@ -100,7 +100,7 @@ void Resources::AddPath(const char* path) {
     char buf[1024];
     pathStrCpy(path, buf);
 
-    this->search_paths.Add(buf);
+    this->search_paths.push_back(buf);
 }
 
 // 4e605a (client: 4eb58a)
@@ -108,7 +108,7 @@ void Resources::AddResFile(const char* path) {
     char buf[1024];
     pathStrCpy(path, buf);
 
-    for (int32_t i = 0; i < this->search_paths.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         try {
             char pbuf[256];
             strcpy(pbuf, (const char*)this->search_paths[i]);
@@ -118,7 +118,7 @@ void Resources::AddResFile(const char* path) {
             }
             strcat(pbuf, buf);
 
-            this->res_files.Add(new ResFile(pbuf));
+            this->res_files.push_back(new ResFile(pbuf));
             return;
         } catch (const FileException&) {
         }
@@ -146,13 +146,13 @@ bool Resources::TryAddResFile(const char* path) {
     memcpy(stem, stem_start, stem_len);
     stem[stem_len] = '\0';
 
-    for (int32_t i = 0; i < this->res_files.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
         if (this->res_files[i] != nullptr && _stricmp(this->res_files[i]->root.name, stem) == 0) {
             return true;
         }
     }
 
-    for (int32_t i = 0; i < this->search_paths.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         char pbuf[1024];
         strcpy(pbuf, (const char*)this->search_paths[i]);
         size_t len = strlen(pbuf);
@@ -172,7 +172,7 @@ bool Resources::TryAddResFile(const char* path) {
         }
 
         try {
-            this->res_files.Add(new ResFile(pbuf));
+            this->res_files.push_back(new ResFile(pbuf));
             return true;
         } catch (const std::exception&) {
         }
@@ -241,7 +241,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     }
 #endif
 
-    for (uint32_t i = 0; i < this->res_files.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
         FatInfo* inf = this->res_files[i]->GetFatInfo(buf);
         if (inf != nullptr) {
             if (inf != FATINFO_T1) {
@@ -252,7 +252,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     }
 
 #if defined(A2CLIENT) || defined(A2EDITOR)
-    for (uint32_t i = 0; i < this->search_paths.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         char dbuf[256];
         strcpy(dbuf, this->search_paths[i]);
 
@@ -291,7 +291,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
                 continue;
             }
             BinaryFile* cfile = DiskFile::AttachFp(fp, dbuf);
-            this->files.Add(cfile);
+            this->files.push_back(cfile);
             FatInfo* inf = new FatInfo();
             inf->file = cfile;
             inf->offset = 0;
@@ -325,7 +325,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     return nullptr;
 #else
     DiskFile* cfile = new DiskFile();
-    for (uint32_t i = 0; i < this->search_paths.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         char dbuf[256];
         strcpy(dbuf, this->search_paths[i]);
 
@@ -343,7 +343,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
                 throw FileException(cause, -1, dbuf);
             }
         } else {
-            this->files.Add(cfile);
+            this->files.push_back(cfile);
             FatInfo* inf = new FatInfo();
             inf->file = cfile;
             inf->offset = 0;
@@ -360,10 +360,10 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
 // 4e6763 (client: 4ebc93)
 void Resources::CloseFile(BinaryFile* fil) {
-    for (int i = 0; i < this->files.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(this->files.size()); i++) {
         if (this->files[i] == fil) {
             delete fil;
-            this->files.RemoveAt(i);
+            VecRemoveAt(this->files, i);
             break;
         }
     }
@@ -371,7 +371,7 @@ void Resources::CloseFile(BinaryFile* fil) {
 
 // 4e6409 (client: 4eb939)
 void Resources::MarkFileSubstituted(const char* fname) {
-    for (int i = 0; i < this->res_files.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(this->res_files.size()); i++) {
         FatEntry *fat = this->res_files[i]->FindEntry(fname);
         if (fat) {
             fat->flags.is_substituted = 1;
@@ -1250,7 +1250,7 @@ void ResBase::SetDouble(const char* fpath, const char* fname, double val) {
 
 
 // 4eb2a3 (client: 4f07d3)
-void ResBase::SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>& array) {
+void ResBase::SetInt8Array(const char* fpath, const char* fname, std::vector<uint8_t>& array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
 
@@ -1270,7 +1270,7 @@ void ResBase::SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>
         throw std::runtime_error("not an int array associated with specified key");
     }
 
-    uint32_t ln = array.GetSize() * 4;
+    uint32_t ln = static_cast<int32_t>(array.size()) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
         node->size = ln;
@@ -1279,14 +1279,14 @@ void ResBase::SetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>
         this->content_size += node->size - ln;
     }
 
-    for (uint32_t i = 0; i < array.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(array.size()); i++) {
         *(uint32_t*)(this->pdata + node->offset + i * 4) = array[i];
     }
 }
 
 
 // 4eb43a (client: 4f096a)
-void ResBase::SetInt16Array(const char* fpath, const char* fname, CArray<uint16_t>& array) {
+void ResBase::SetInt16Array(const char* fpath, const char* fname, std::vector<uint16_t>& array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
 
@@ -1306,7 +1306,7 @@ void ResBase::SetInt16Array(const char* fpath, const char* fname, CArray<uint16_
         throw std::runtime_error("not an int array associated with specified key");
     }
 
-    uint32_t ln = array.GetSize() * 4;
+    uint32_t ln = static_cast<int32_t>(array.size()) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
         node->size = ln;
@@ -1315,14 +1315,14 @@ void ResBase::SetInt16Array(const char* fpath, const char* fname, CArray<uint16_
         this->content_size += node->size - ln;
     }
 
-    for (uint32_t i = 0; i < array.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(array.size()); i++) {
         *(uint32_t*)(this->pdata + node->offset + i * 4) = array[i];
     }
 }
 
 
 // 4eb5d2 (client: 4f0b02)
-void ResBase::SetInt32Array(const char* fpath, const char* fname, CArray<uint32_t>& array) {
+void ResBase::SetInt32Array(const char* fpath, const char* fname, std::vector<uint32_t>& array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
 
@@ -1342,7 +1342,7 @@ void ResBase::SetInt32Array(const char* fpath, const char* fname, CArray<uint32_
         throw std::runtime_error("not an int array associated with specified key");
     }
 
-    uint32_t ln = array.GetSize() * 4;
+    uint32_t ln = static_cast<int32_t>(array.size()) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
         node->size = ln;
@@ -1351,7 +1351,7 @@ void ResBase::SetInt32Array(const char* fpath, const char* fname, CArray<uint32_
         this->content_size += node->size - ln;
     }
 
-    for (uint32_t i = 0; i < array.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(array.size()); i++) {
         *(uint32_t*)(this->pdata + node->offset + i * 4) = array[i];
     }
 }
@@ -1427,7 +1427,7 @@ int ResBase::GetAllNodeNames(char* pbuf, int bufsz) {
 
 
 // 4eaca7 (client: 4f01d7)
-int ResBase::GetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>* array) {
+int ResBase::GetInt8Array(const char* fpath, const char* fname, std::vector<uint8_t>* array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
 
@@ -1437,17 +1437,17 @@ int ResBase::GetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>*
 
     int tp = node->flags.value_type;
     if (tp == FatEntryFlags::TYPE_INT_ARRAY) {
-        array->SetSize(node->size / 4);
+        array->resize(node->size / 4);
         for (int i = 0; i < node->size / 4; i++) {
-            array->SetAt(i, *(int32_t*)(this->pdata + node->offset + i * 4));
+            (*array)[i] = *(int32_t*)(this->pdata + node->offset + i * 4);
         }
 
         return 1;
     }
 
     if (tp == FatEntryFlags::TYPE_INT) {
-        array->SetSize(1);
-        array->SetAt(0, node->offset);
+        array->resize(1);
+        (*array)[0] = node->offset;
         return 1;
     }
 
@@ -1456,7 +1456,7 @@ int ResBase::GetInt8Array(const char* fpath, const char* fname, CArray<uint8_t>*
 }
 
 // 4ead9d (client: 4f02cd)
-int ResBase::GetInt16Array(const char* fpath, const char* fname, CArray<uint16_t>* array) {
+int ResBase::GetInt16Array(const char* fpath, const char* fname, std::vector<uint16_t>* array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
 
@@ -1466,17 +1466,17 @@ int ResBase::GetInt16Array(const char* fpath, const char* fname, CArray<uint16_t
 
     int tp = node->flags.value_type;
     if (tp == FatEntryFlags::TYPE_INT_ARRAY) {
-        array->SetSize(node->size / 4);
+        array->resize(node->size / 4);
         for (int i = 0; i < node->size / 4; i++) {
-            array->SetAt(i, *(int32_t*)(this->pdata + node->offset + i * 4));
+            (*array)[i] = *(int32_t*)(this->pdata + node->offset + i * 4);
         }
 
         return 1;
     }
 
     if (tp == FatEntryFlags::TYPE_INT) {
-        array->SetSize(1);
-        array->SetAt(0, (uint8_t)node->offset);
+        array->resize(1);
+        (*array)[0] = (uint8_t)node->offset;
         return 1;
     }
 
@@ -1485,7 +1485,7 @@ int ResBase::GetInt16Array(const char* fpath, const char* fname, CArray<uint16_t
 }
 
 // 4eae99 (client: 4f03c9)
-int ResBase::GetInt32Array(const char* fpath, const char* fname, CArray<uint32_t>* array) {
+int ResBase::GetInt32Array(const char* fpath, const char* fname, std::vector<uint32_t>* array) {
     //same as 4eafb6?
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
@@ -1496,22 +1496,22 @@ int ResBase::GetInt32Array(const char* fpath, const char* fname, CArray<uint32_t
 
     int tp = node->flags.value_type;
     if (tp == FatEntryFlags::TYPE_INT_ARRAY) {
-        array->SetSize(node->size / 4);
+        array->resize(node->size / 4);
         for (int i = 0; i < node->size / 4; i++) {
-            array->SetAt(i, *(uint32_t*)(this->pdata + node->offset + i * 4));
+            (*array)[i] = *(uint32_t*)(this->pdata + node->offset + i * 4);
         }
 
         return 1;
     }
 
     if (tp == FatEntryFlags::TYPE_INT) {
-        array->SetSize(1);
-        array->SetAt(0, (uint8_t)node->offset);
+        array->resize(1);
+        (*array)[0] = (uint8_t)node->offset;
         return 1;
     }
 
     if (tp == FatEntryFlags::TYPE_STRING && node->size <= 1) {
-        array->RemoveAll();
+        array->clear();
         return 1;
     }
 
@@ -1520,7 +1520,7 @@ int ResBase::GetInt32Array(const char* fpath, const char* fname, CArray<uint32_t
 }
 
 // 4eafb6 (client: 4f04e6)
-int ResBase::GetInt32Array(const char* fpath, const char* fname, CArray<int32_t>* array) {
+int ResBase::GetInt32Array(const char* fpath, const char* fname, std::vector<int32_t>* array) {
     //same as 4eae99?
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
@@ -1531,22 +1531,22 @@ int ResBase::GetInt32Array(const char* fpath, const char* fname, CArray<int32_t>
 
     int tp = node->flags.value_type;
     if (tp == FatEntryFlags::TYPE_INT_ARRAY) {
-        array->SetSize(node->size / 4);
+        array->resize(node->size / 4);
         for (int i = 0; i < node->size / 4; i++) {
-            array->SetAt(i, *(int32_t*)(this->pdata + node->offset + i * 4));
+            (*array)[i] = *(int32_t*)(this->pdata + node->offset + i * 4);
         }
 
         return 1;
     }
 
     if (tp == FatEntryFlags::TYPE_INT) {
-        array->SetSize(1);
-        array->SetAt(0, (uint8_t)node->offset);
+        array->resize(1);
+        (*array)[0] = (uint8_t)node->offset;
         return 1;
     }
 
     if (tp == FatEntryFlags::TYPE_STRING && node->size <= 1) {
-        array->RemoveAll();
+        array->clear();
         return 1;
     }
 

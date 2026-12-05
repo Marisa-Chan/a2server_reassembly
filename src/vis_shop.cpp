@@ -99,8 +99,8 @@ static int32_t __cdecl CompareShopTokenEntries(const void* a, const void* b) {
 
 
 // 4ba1cc (client: 4beb9c)
-void __cdecl SortTokenEntries(CArray<TokenEntry*>* arr) {
-    qsort(arr->GetData(), arr->GetSize(), sizeof(TokenEntry*), CompareShopTokenEntries);
+void __cdecl SortTokenEntries(std::vector<TokenEntry*>* arr) {
+    qsort(arr->data(), static_cast<int32_t>(arr->size()), sizeof(TokenEntry*), CompareShopTokenEntries);
 }
 
 // 4ba5a0 (client: 4bef70)
@@ -457,11 +457,11 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 #ifdef A2CLIENT
         if (this->dialog_active == 0 || this->gameplay == nullptr) {
             if (lparam != 0) {
-                CArray<TokenEntry*>* entries = (CArray<TokenEntry*>*)lparam;
-                for (int32_t i = 0; i < entries->GetSize(); i++) {
+                std::vector<TokenEntry*>* entries = (std::vector<TokenEntry*>*)lparam;
+                for (int32_t i = 0; i < static_cast<int32_t>(entries->size()); i++) {
                     delete (*entries)[i];
                 }
-                entries->RemoveAll();
+                entries->clear();
             }
             break;
         }
@@ -491,11 +491,11 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
                 this->dirty |= 8;
                 break;
             case 2:
-                this->to_sell->ReplaceGridEntries((CArray<TokenEntry*>*)lparam);
+                this->to_sell->ReplaceGridEntries((std::vector<TokenEntry*>*)lparam);
                 this->to_sell->RefreshGrid();
                 break;
             case 4:
-                this->to_buy->ReplaceGridEntries((CArray<TokenEntry*>*)lparam);
+                this->to_buy->ReplaceGridEntries((std::vector<TokenEntry*>*)lparam);
                 this->to_buy->RefreshGrid();
                 this->RecalcShopGold();
                 this->dirty |= 0x20;
@@ -504,11 +504,11 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             case 6:
             case 7:
             case 8:
-                this->SetAssortmentCategory(wparam - 5, (CArray<TokenEntry*>*)lparam);
+                this->SetAssortmentCategory(wparam - 5, (std::vector<TokenEntry*>*)lparam);
                 this->assortiment->RefreshGrid();
                 break;
             }
-            ((CArray<TokenEntry*>*)lparam)->RemoveAll();
+            ((std::vector<TokenEntry*>*)lparam)->clear();
         }
         break;
     case VIS_MSG_SELECT_PREV:
@@ -610,7 +610,7 @@ void VisShop::DoOpen() {
     this->AddChild(this->select_info_panel);
 
     g_StructEnter.RebuildFromMap();
-    this->selected_units.Copy(g_StructEnter.structure_list);
+    this->selected_units = g_StructEnter.structure_list;
     this->select_index = g_StructEnter.FindFlaggedStructureUnit();
 
     this->to_sell->visible_startref = &this->selected_units[0]->shopInventoryVisibleStart;
@@ -695,7 +695,7 @@ void VisShop::ResetInfoPanelButtons() {
 // 4bc8d7 (client: 4c12a4)
 void VisShop::UpdateShopTips() {
     if (this->tips != nullptr) {
-        if (this->to_buy->grid_source->GetSize() != 0 && this->tips_update_flag == 0) {
+        if (static_cast<int32_t>(this->to_buy->grid_source->size()) != 0 && this->tips_update_flag == 0) {
             this->tips_update_flag = 1;
             CString tips_text;
             MissionGetTips(4, &tips_text);
@@ -712,7 +712,7 @@ void VisShop::ReturnPendingBuyItems() {
 #ifdef A2CLIENT
     return;
 #endif
-    while (this->to_buy->grid_source->GetSize() != 0) {
+    while (static_cast<int32_t>(this->to_buy->grid_source->size()) != 0) {
         TokenEntry* first = (*this->to_buy->grid_source)[0];
         removed = this->to_buy->PickupSlotItem(0, first->count);
         if (removed != nullptr) {
@@ -761,7 +761,7 @@ void VisShop::RecalcShopGold() {
     this->current_gold = this->gameplay->my_main_unit->gold;
     this->sell_gold = 0;
     this->buy_gold = 0;
-    for (int32_t i = 0; i < this->to_buy->grid_source->GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->to_buy->grid_source->size()); i++) {
         TokenEntry* entry = (*this->to_buy->grid_source)[i];
         if (entry->slot_code == 2) {
             this->sell_gold += (int32_t)(entry->GetAttribute(1) + 1) / 2 * entry->count;
@@ -777,7 +777,7 @@ void VisShop::RecalcShopGold() {
 void VisShop::SelectNextPartyUnit() {
     this->gameplay->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
     this->select_index++;
-    if (this->select_index >= this->selected_units.GetSize()) {
+    if (this->select_index >= static_cast<int32_t>(this->selected_units.size())) {
         this->select_index = 0;
     }
     CUnit* unit = this->selected_units[this->select_index];
@@ -798,7 +798,7 @@ void VisShop::SelectPrevPartyUnit() {
     if (this->select_index != 0) {
         this->select_index--;
     } else {
-        this->select_index = this->selected_units.GetUpperBound();
+        this->select_index = (static_cast<int32_t>(this->selected_units.size()) - 1);
     }
     CUnit* unit = this->selected_units[this->select_index];
     unit->SetSelected(1);
@@ -852,26 +852,26 @@ void VisShop::CancelItemDrag() {
 }
 
 // 4bbbd6 (client: 4c05a3)
-void VisShop::SetAssortmentCategory(int32_t category, CArray<TokenEntry*>* arr) {
+void VisShop::SetAssortmentCategory(int32_t category, std::vector<TokenEntry*>* arr) {
     GetMainWindow();
-    for (int32_t i = 0; i < arr->GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(arr->size()); i++) {
         (*arr)[i]->slot_code = category + 5;
         (*arr)[i]->gap_0x14 = category;
     }
-    CArray<TokenEntry*>& cat_arr = this->assortiment->category_grids[category];
-    for (int32_t i = 0; i < cat_arr.GetSize(); i++) {
+    std::vector<TokenEntry*>& cat_arr = this->assortiment->category_grids[category];
+    for (int32_t i = 0; i < static_cast<int32_t>(cat_arr.size()); i++) {
         if (cat_arr[i] != nullptr) {
             delete cat_arr[i];
         }
         cat_arr[i] = nullptr;
     }
-    cat_arr.RemoveAll();
-    for (int32_t i = 0; i < arr->GetSize(); i++) {
+    cat_arr.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(arr->size()); i++) {
         (*arr)[i]->list_index = i;
     }
     SortTokenEntries(arr);
-    cat_arr.Copy(*arr);
-    arr->RemoveAll();
+    cat_arr = *arr;
+    arr->clear();
 }
 
 
@@ -897,7 +897,7 @@ void VisShop::FreeShopGfx() {
         delete this->bmp_backinvs;
     }
     this->bmp_backinvs = nullptr;
-    for (int32_t i = 0; i < this->bmp_cost_small.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_cost_small.size()); i++) {
         if (this->bmp_cost_small[i] != nullptr) {
             delete this->bmp_cost_small[i];
         }
@@ -907,8 +907,8 @@ void VisShop::FreeShopGfx() {
         }
         this->bmp_cost_medium[i] = nullptr;
     }
-    this->bmp_cost_small.RemoveAll();
-    this->bmp_cost_medium.RemoveAll();
+    this->bmp_cost_small.clear();
+    this->bmp_cost_medium.clear();
 }
 
 
@@ -925,10 +925,10 @@ void VisShop::LoadShopGfx() {
     g_mousept.Update();
     for (int32_t i = 0; i < 7; i++) {
         sprintf(fname, "graphics\\interface\\costs%d.bmp", i + 1);
-        this->bmp_cost_small.Add(new CBmp64(fname));
+        this->bmp_cost_small.push_back(new CBmp64(fname));
         g_mousept.Update();
         sprintf(fname, "graphics\\interface\\costm%d.bmp", i + 1);
-        this->bmp_cost_medium.Add(new CBmp64(fname));
+        this->bmp_cost_medium.push_back(new CBmp64(fname));
         g_mousept.Update();
     }
     this->bmp_backinvg = new CBmp64("graphics\\interface\\backinvg.bmp");
@@ -2444,7 +2444,7 @@ void VisShopDruid::DoOpen() {
     this->AddChild(this->select_info_panel);
 
     g_StructEnter.RebuildFromMap();
-    this->selected_units.Copy(g_StructEnter.structure_list);
+    this->selected_units = g_StructEnter.structure_list;
     this->select_index = g_StructEnter.FindFlaggedStructureUnit();
 
     this->to_sell->visible_startref = &this->selected_units[0]->shopInventoryVisibleStart;
@@ -2733,7 +2733,7 @@ void VisShopKaarg::DoOpen() {
     this->AddChild(this->select_info_panel);
 
     g_StructEnter.RebuildFromMap();
-    this->selected_units.Copy(g_StructEnter.structure_list);
+    this->selected_units = g_StructEnter.structure_list;
     this->select_index = g_StructEnter.FindFlaggedStructureUnit();
 
     this->to_sell->visible_startref = &this->selected_units[0]->shopInventoryVisibleStart;

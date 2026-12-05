@@ -152,11 +152,11 @@ CGameObject::CGameObject(const CGameObject* obj) {
     this->m_bSelectionDirty = obj->m_bSelectionDirty;
 
     this->effect_timers = obj->effect_timers;
-    this->transientVisualElements.Copy(obj->transientVisualElements);
-    this->actionTargets.Copy(obj->actionTargets);
+    this->transientVisualElements = obj->transientVisualElements;
+    this->actionTargets = obj->actionTargets;
 
-    for (int i = 0; i < obj->tokenEntries.GetSize(); i++) {
-        this->tokenEntries.Add(new TokenEntry(obj->tokenEntries[i]));
+    for (int i = 0; i < static_cast<int32_t>(obj->tokenEntries.size()); i++) {
+        this->tokenEntries.push_back(new TokenEntry(obj->tokenEntries[i]));
     }
 
     strcpy(this->unit_name, obj->unit_name);
@@ -190,11 +190,11 @@ void CGameObject::Dump(CDumpContext& dc) const {
 
 // 46178a (client: 46539a)
 CGameObject::~CGameObject() {
-    for (int i = 0; i < this->tokenEntries.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(this->tokenEntries.size()); i++) {
         delete this->tokenEntries[i];
     }
 
-    this->tokenEntries.RemoveAll();
+    this->tokenEntries.clear();
 }
 
 
@@ -1992,7 +1992,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
 
     int32_t vfx_idx = this->typeId;
 
-    for (int32_t i = 0; i < this->transientVisualElements.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
         TransientVisualElement* elem = &this->transientVisualElements[i];
         if (elem->z > 0) {
             ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
@@ -2164,7 +2164,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     if (palette_id == 0) {
 #ifdef A2CLIENT
         int32_t color = this->map_player->color;
-        if (color < 0 || color >= g_Human_palettes.GetSize()) {
+        if (color < 0 || color >= static_cast<int32_t>(g_Human_palettes.size())) {
             color = 0xF;
         }
         palette = g_Human_palettes[color];
@@ -2238,7 +2238,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         }
     }
 
-    for (int32_t i = 0; i < this->transientVisualElements.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
         TransientVisualElement* elem = &this->transientVisualElements[i];
         if (elem->z <= 0) {
             ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
@@ -2493,24 +2493,24 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
 
 // 4cb0a0 (client: 4cfa20)
 TransientVisualEffectBuilder::TransientVisualEffectBuilder() {
-    this->visual_elements.RemoveAll();
+    this->visual_elements.clear();
 }
 
 // 4cb190 (client: 4cfb10)
 TransientVisualEffectBuilder::~TransientVisualEffectBuilder() {
-    this->visual_elements.RemoveAll();
+    this->visual_elements.clear();
 }
 
 // 46f390 (client: 473270)
 void TransientVisualEffectBuilder::Clear() {
-    this->arc_x.RemoveAll();
-    this->arc_y.RemoveAll();
-    this->visual_elements.RemoveAll();
+    this->arc_x.clear();
+    this->arc_y.clear();
+    this->visual_elements.clear();
 }
 
 // 4cced2 (client: 4d181e)
 void TransientVisualEffectBuilder::AddElement(int16_t height, uint8_t phase) {
-    this->visual_elements.Add(TransientVisualElement(0, -height, 0, 0x14, phase));
+    this->visual_elements.push_back(TransientVisualElement(0, -height, 0, 0x14, phase));
 }
 
 // 4cce04 (client: 4d1754)
@@ -2531,7 +2531,7 @@ void TransientVisualEffectBuilder::AddOffsetElement(int16_t height, uint8_t effe
         y_offset = -6;
         break;
     }
-    this->visual_elements.Add(TransientVisualElement(-x_offset, -height - y_offset, 0, effect_type, phase));
+    this->visual_elements.push_back(TransientVisualElement(-x_offset, -height - y_offset, 0, effect_type, phase));
 }
 
 // 4cd4b0 (client: 4d1e00)
@@ -2546,10 +2546,10 @@ void TransientVisualEffectBuilder::BuildGroundRing(int16_t height, float radius,
         int16_t x = (int16_t)(std::cos(rad) * radius);
         int16_t z = (int16_t)(std::sin(rad) * radius);
         uint8_t anim_phase = 4 - angle / 0x12;
-        this->visual_elements.Add(TransientVisualElement(x, -height, z, 0x30, anim_phase));
-        this->visual_elements.Add(TransientVisualElement(z, -height, -x, 0x30, anim_phase));
-        this->visual_elements.Add(TransientVisualElement(-x, -height, -z, 0x30, anim_phase));
-        this->visual_elements.Add(TransientVisualElement(-z, -height, x, 0x30, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(x, -height, z, 0x30, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(z, -height, -x, 0x30, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(-x, -height, -z, 0x30, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(-z, -height, x, 0x30, anim_phase));
     }
 }
 
@@ -2563,14 +2563,14 @@ void TransientVisualEffectBuilder::BuildTiltedRing(int32_t x, int32_t y, int32_t
 
     this->BuildCirclePoints(x, y, (int32_t)radius, 4);
 
-    for (int32_t i = 0; i < this->circle_points.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->circle_points.size()); i++) {
         CPoint* pt = &this->circle_points[i];
         int16_t cos_x = (int16_t)(pt->x * cos_a);
         int16_t sin_x = (int16_t)(pt->x * sin_a);
         int16_t y_pos = -(int16_t)(pt->y * y_scale);
         uint8_t anim_phase = std::abs(4 - (int32_t)(std::abs(pt->y) * anim_scale));
-        this->visual_elements.Add(TransientVisualElement(x + cos_x, y + y_pos, height + sin_x, 0x3E, anim_phase));
-        this->visual_elements.Add(TransientVisualElement(x - sin_x, y + y_pos, height + cos_x, 0x3E, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(x + cos_x, y + y_pos, height + sin_x, 0x3E, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(x - sin_x, y + y_pos, height + cos_x, 0x3E, anim_phase));
     }
 }
 
@@ -2580,14 +2580,14 @@ void TransientVisualEffectBuilder::BuildCirclePoints(int32_t x, int32_t y, int32
     int32_t py = radius;
     int32_t decision = (1 - radius) * 2;
     int32_t counter = step;
-    this->circle_points.RemoveAll();
+    this->circle_points.clear();
 
     while (py > 0) {
         if (counter >= step) {
-            this->circle_points.Add(CPoint(x + px, y + py));
-            this->circle_points.Add(CPoint(x - px, y + py));
-            this->circle_points.Add(CPoint(x + px, y - py));
-            this->circle_points.Add(CPoint(x - px, y - py));
+            this->circle_points.push_back(CPoint(x + px, y + py));
+            this->circle_points.push_back(CPoint(x - px, y + py));
+            this->circle_points.push_back(CPoint(x + px, y - py));
+            this->circle_points.push_back(CPoint(x - px, y - py));
             counter = 0;
         }
         counter += 1;
@@ -2631,8 +2631,8 @@ void TransientVisualEffectBuilder::SampleQuadraticArc(double px0, double py0, do
 
     for (double t = px0; t < px2; t += 6.0) {
         double y = (quad * t + lin) * t + cst;
-        this->arc_x.Add(t);
-        this->arc_y.Add(y);
+        this->arc_x.push_back(t);
+        this->arc_y.push_back(y);
     }
 }
 
@@ -2644,8 +2644,8 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
     for (int32_t attempt = 0; attempt < 32; attempt++) {
     double y_accum = 0.0;
     double x_accum = 0.0;
-    CArray<double> xs;
-    CArray<double> ys;
+    std::vector<double> xs;
+    std::vector<double> ys;
 
     this->Clear();
     this->wobble_scale = this->line_length * 0.03;
@@ -2657,10 +2657,10 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
         dir = -1.0;
     }
 
-    this->jitter_progress.RemoveAll();
-    this->jitter_wobble.RemoveAll();
-    this->jitter_progress.Add(0.0);
-    this->jitter_wobble.Add(0.0);
+    this->jitter_progress.clear();
+    this->jitter_wobble.clear();
+    this->jitter_progress.push_back(0.0);
+    this->jitter_wobble.push_back(0.0);
 
     do {
         double jitter_x = (double)(std::rand() % 7) * dir;
@@ -2675,54 +2675,54 @@ void TransientVisualEffectBuilder::BuildJitterWalk(double x0, double y0, double 
         if (x_accum < -3.0) {
             x_accum = -3.0;
         }
-        this->jitter_wobble.Add(x_accum);
+        this->jitter_wobble.push_back(x_accum);
         y_accum += jitter_y;
-        this->jitter_progress.Add(y_accum);
+        this->jitter_progress.push_back(y_accum);
         dir = -dir;
     } while (y_accum < 0.7);
 
-    if (this->jitter_progress.GetAt(this->jitter_progress.GetUpperBound()) >= 1.0) {
-        this->jitter_progress.RemoveAt(this->jitter_progress.GetUpperBound());
-        this->jitter_wobble.RemoveAt(this->jitter_wobble.GetUpperBound());
+    if (this->jitter_progress[(static_cast<int32_t>(this->jitter_progress.size()) - 1)] >= 1.0) {
+        VecRemoveAt(this->jitter_progress, (static_cast<int32_t>(this->jitter_progress.size()) - 1));
+        VecRemoveAt(this->jitter_wobble, (static_cast<int32_t>(this->jitter_wobble.size()) - 1));
     }
 
-    this->jitter_progress.Add(1.0);
-    this->jitter_wobble.Add(0.0);
+    this->jitter_progress.push_back(1.0);
+    this->jitter_wobble.push_back(0.0);
 
-    xs.Add(x0);
-    ys.Add(y0);
+    xs.push_back(x0);
+    ys.push_back(y0);
 
     int32_t n = 0;
     double px = this->jitter_progress[1] * dx + x0;
-    xs.Add(px);
+    xs.push_back(px);
     double py = this->jitter_progress[1] * dy + y0;
     py = this->jitter_wobble[1] * this->wobble_scale + py;
-    ys.Add(py);
+    ys.push_back(py);
     n = 1;
 
-    for (int32_t i = 2; i < this->jitter_progress.GetSize() - 1; i++) {
+    for (int32_t i = 2; i < static_cast<int32_t>(this->jitter_progress.size()) - 1; i++) {
         px = this->jitter_progress[i] * dx + x0;
         py = this->jitter_progress[i] * dy + y0;
         py = this->jitter_wobble[i] * this->wobble_scale + py;
         double mid_x = (px - xs[n]) / 2.0 + xs[n];
-        xs.Add(mid_x);
+        xs.push_back(mid_x);
         double mid_y = (py - ys[n]) / 2.0 + ys[n];
-        ys.Add(mid_y);
+        ys.push_back(mid_y);
         n++;
-        xs.Add(px);
-        ys.Add(py);
+        xs.push_back(px);
+        ys.push_back(py);
         n++;
     }
 
-    xs.Add(x1);
-    ys.Add(y1);
+    xs.push_back(x1);
+    ys.push_back(y1);
 
-    for (int32_t i = 2; i < xs.GetSize(); i += 2) {
+    for (int32_t i = 2; i < static_cast<int32_t>(xs.size()); i += 2) {
         this->SampleQuadraticArc(xs[i - 2], ys[i - 2], xs[i - 1], ys[i - 1], xs[i], ys[i]);
     }
 
     bool within_tolerance = true;
-    for (int32_t i = 0; i < this->arc_x.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->arc_x.size()); i++) {
         if (std::fabs(this->arc_y[i] - y0) > y_tolerance) {
             within_tolerance = false;
             break;
@@ -2748,24 +2748,24 @@ void TransientVisualEffectBuilder::BuildLightningLine(double x0, double y0, doub
     double step_x = dx / this->line_length;
     double step_y = dy / this->line_length;
 
-    for (int32_t i = 0; i < this->arc_x.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->arc_x.size()); i++) {
         double px_f = (this->arc_x[i] - this->arc_x[0]) * step_x + this->arc_x[0];
         int32_t px = (int32_t)(px_f - (this->arc_y[i] - this->arc_y[0]) * step_y);
         double py_f = (this->arc_x[i] - this->arc_x[0]) * step_y + this->arc_y[0];
         int32_t py = (int32_t)((this->arc_y[i] - this->arc_y[0]) * step_x + py_f);
-        this->visual_elements.Add(TransientVisualElement((int16_t)px, (int16_t)py, 0, vfx_type, 0));
+        this->visual_elements.push_back(TransientVisualElement((int16_t)px, (int16_t)py, 0, vfx_type, 0));
     }
 }
 
 // 4cc22d (client: 4d0ba1)
-int32_t TransientVisualEffectBuilder::BuildRisingParticles(CArray<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id) {
+int32_t TransientVisualEffectBuilder::BuildRisingParticles(std::vector<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id) {
     int16_t age_step = (int16_t)(z_radius / 7.0 + 1.0);
-    for (int32_t i = 0; i < existing->GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(existing->size()); i++) {
         TransientVisualElement* elem = &(*existing)[i];
         if (elem->vfx_type == 0x38 && elem->phase < 7) {
             elem->phase += 1;
             elem->y -= age_step;
-            this->visual_elements.Add(*elem);
+            this->visual_elements.push_back(*elem);
         }
     }
 
@@ -2782,20 +2782,20 @@ int32_t TransientVisualEffectBuilder::BuildRisingParticles(CArray<TransientVisua
         elem.z = (int16_t)(std::sin(rad) * y_radius);
         elem.vfx_type = 0x38;
         elem.phase = 0;
-        this->visual_elements.Add(elem);
+        this->visual_elements.push_back(elem);
     }
     return 1;
 }
 
 // 4cc3fd (client: 4d0d71)
-int32_t TransientVisualEffectBuilder::BuildFallingParticles(CArray<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id) {
+int32_t TransientVisualEffectBuilder::BuildFallingParticles(std::vector<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id) {
     int16_t age_step = (int16_t)(z_radius / 7.0 + 1.0);
-    for (int32_t i = 0; i < existing->GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(existing->size()); i++) {
         TransientVisualElement* elem = &(*existing)[i];
         if (elem->vfx_type == 0x3C && elem->phase < 7) {
             elem->phase += 1;
             elem->y += age_step;
-            this->visual_elements.Add(*elem);
+            this->visual_elements.push_back(*elem);
         }
     }
 
@@ -2812,7 +2812,7 @@ int32_t TransientVisualEffectBuilder::BuildFallingParticles(CArray<TransientVisu
         elem.z = (int16_t)(std::sin(rad) * y_radius);
         elem.vfx_type = 0x3C;
         elem.phase = 0;
-        this->visual_elements.Add(elem);
+        this->visual_elements.push_back(elem);
     }
     return 1;
 }
@@ -2827,14 +2827,14 @@ void TransientVisualEffectBuilder::BuildEnergyColumn(int16_t height, float speed
 
     this->BuildCirclePoints(0, 0, span, anim_phase * 2);
 
-    for (int32_t i = 0; i < this->circle_points.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->circle_points.size()); i++) {
         CPoint* pt = &this->circle_points[i];
         int16_t x = pt->x;
         int16_t z = pt->y;
         int16_t y_top = -(int16_t)(height + y_offset);
-        this->visual_elements.Add(TransientVisualElement(x, y_top, z, 0x3E, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(x, y_top, z, 0x3E, anim_phase));
         int16_t y_bottom = -(int16_t)(height - y_offset);
-        this->visual_elements.Add(TransientVisualElement(x, y_bottom, z, 0x3E, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(x, y_bottom, z, 0x3E, anim_phase));
     }
 }
 
@@ -2845,10 +2845,10 @@ void TransientVisualEffectBuilder::BuildGroundRingReversed(int16_t height, float
         int16_t x = (int16_t)(std::cos(rad) * radius);
         int16_t z = (int16_t)(std::sin(rad) * radius);
         uint8_t anim_phase = 4 - angle / 0x12;
-        this->visual_elements.Add(TransientVisualElement(x, -height, z, 0x40, anim_phase));
-        this->visual_elements.Add(TransientVisualElement(z, -height, -x, 0x40, anim_phase));
-        this->visual_elements.Add(TransientVisualElement(-x, -height, -z, 0x40, anim_phase));
-        this->visual_elements.Add(TransientVisualElement(-z, -height, x, 0x40, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(x, -height, z, 0x40, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(z, -height, -x, 0x40, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(-x, -height, -z, 0x40, anim_phase));
+        this->visual_elements.push_back(TransientVisualElement(-z, -height, x, 0x40, anim_phase));
     }
 }
 
@@ -2868,7 +2868,7 @@ int __cdecl CompareVisualElements(const void* left, const void* right) {
 
 // 468dcb (client: 46cb51)
 void CUnit::UpdateTransientVisualElements() {
-    CArray<TransientVisualElement> visual_elements;
+    std::vector<TransientVisualElement> visual_elements;
 
     for (int32_t i = 0; i < static_cast<int32_t>(this->effect_timers.size());) {
         uint32_t effect = this->effect_timers[i];
@@ -2882,19 +2882,19 @@ void CUnit::UpdateTransientVisualElements() {
         case 0x2e: {
             TransientVisualEffectBuilder builder;
             builder.AddOffsetElement(this->GetTileWidth() << 5, effect_type, effect_timer % 6);
-            visual_elements.Append(builder.visual_elements);
+            VecAppend(visual_elements, builder.visual_elements);
             break;
         }
         case 0x14: {
             TransientVisualEffectBuilder builder;
             builder.AddElement(this->GetTileWidth() << 5, effect_timer % 6);
-            visual_elements.Append(builder.visual_elements);
+            VecAppend(visual_elements, builder.visual_elements);
             break;
         }
         case 0x30: {
             TransientVisualEffectBuilder builder;
             builder.BuildGroundRing(this->GetTileWidth() << 5, 20.0f, effect_timer % 5);
-            visual_elements.Append(builder.visual_elements);
+            VecAppend(visual_elements, builder.visual_elements);
             break;
         }
         case 0x38: {
@@ -2903,7 +2903,7 @@ void CUnit::UpdateTransientVisualElements() {
             int16_t y_radius = this->GetTileWidth() << 3;
             int16_t x_radius = this->GetTileWidth() << 4;
             builder.BuildRisingParticles(&this->transientVisualElements, x_radius, y_radius, z_radius, effect_timer);
-            visual_elements.Append(builder.visual_elements);
+            VecAppend(visual_elements, builder.visual_elements);
             break;
         }
         case 0x3c: {
@@ -2912,7 +2912,7 @@ void CUnit::UpdateTransientVisualElements() {
             int16_t y_radius = this->GetTileWidth() << 3;
             int16_t x_radius = this->GetTileWidth() << 4;
             builder.BuildFallingParticles(&this->transientVisualElements, x_radius, y_radius, z_radius, effect_timer);
-            visual_elements.Append(builder.visual_elements);
+            VecAppend(visual_elements, builder.visual_elements);
             break;
         }
         case 0x3e: {
@@ -2922,13 +2922,13 @@ void CUnit::UpdateTransientVisualElements() {
             float speed = this->GetTileWidth() * 28;
             int16_t height = this->GetTileWidth() * 11;
             builder.BuildEnergyColumn(height, speed, radius, phase);
-            visual_elements.Append(builder.visual_elements);
+            VecAppend(visual_elements, builder.visual_elements);
             break;
         }
         case 0x40: {
             TransientVisualEffectBuilder builder;
             builder.BuildGroundRingReversed(this->GetTileWidth() << 5, 20.0f, effect_timer % 5);
-            visual_elements.Append(builder.visual_elements);
+            VecAppend(visual_elements, builder.visual_elements);
             break;
         }
         }
@@ -2942,10 +2942,10 @@ void CUnit::UpdateTransientVisualElements() {
         }
     }
 
-    if (visual_elements.GetSize() != 0) {
-        std::qsort(visual_elements.GetData(), visual_elements.GetSize(), sizeof(TransientVisualElement), CompareVisualElements);
+    if (static_cast<int32_t>(visual_elements.size()) != 0) {
+        std::qsort(visual_elements.data(), static_cast<int32_t>(visual_elements.size()), sizeof(TransientVisualElement), CompareVisualElements);
     }
-    this->transientVisualElements.Copy(visual_elements);
+    this->transientVisualElements = visual_elements;
 }
 
 // 46785f (client: 46b5ef)
@@ -3296,7 +3296,7 @@ void CUnit::SpawnSpellProjectile() {
     proj->dir = this->dir;
 
     UnitVFXInfo* vfx = g_VFX_info[this->typeId];
-    if (vfx->shoot_offset.GetSize() == 0 || this->action_spell == 0x36) {
+    if (static_cast<int32_t>(vfx->shoot_offset.size()) == 0 || this->action_spell == 0x36) {
         proj->x_pos = this->centerWorldX8 - vfx->center_x + (vfx->selection.right - vfx->selection.left) / 2;
         proj->y_pos = this->centerWorldY8 - vfx->center_y + (vfx->selection.bottom - vfx->selection.top) / 2;
     } else {
@@ -3320,7 +3320,7 @@ void CUnit::SpawnSpellProjectile() {
         proj->action_z = this->action_z;
     }
 
-    proj->actionTargets.Copy(this->actionTargets);
+    proj->actionTargets = this->actionTargets;
 
     int32_t dx = proj->action_x - this->x_pos;
     int32_t dy = proj->action_y - this->y_pos;
@@ -3640,7 +3640,7 @@ void CUnit::PlaySelectVoice() {
 void CUnit::PlayAttackSound() {
 #ifdef A2CLIENT
     int32_t sound_id = g_VFX_info[this->typeId]->sound[0];
-    if (strcmp(this->heroSpritePictureName, "clubman2h") == 0 && 120 < g_SfxArray.GetSize()) {
+    if (strcmp(this->heroSpritePictureName, "clubman2h") == 0 && 120 < static_cast<int32_t>(g_SfxArray.size())) {
         // War Hammer shares typeId 9 (axeman2h) animation timing but plays the club swing SFX.
         sound_id = 120;
     }
@@ -4195,7 +4195,7 @@ void EnterableStructures::RebuildFromMap() {
 
 // 473d10 (client: 477a60)
 int32_t EnterableStructures::FindFlaggedStructureUnit() {
-    for (int32_t i = 0; i < this->structure_list.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->structure_list.size()); i++) {
         CUnit* unit = this->structure_list[i];
         if ((unit->unitFlags & UNIT_FLAG_TOKEN_GOLD_ENTRY) != 0) {
             return i;
@@ -4206,7 +4206,7 @@ int32_t EnterableStructures::FindFlaggedStructureUnit() {
 
 // 475080 (client: 477f70)
 void EnterableStructures::AddPartyMember(CUnit* unit) {
-    this->party_list.Add(unit);
+    this->party_list.push_back(unit);
     if ((unit->unitFlags & UNIT_FLAG_MAGE) != 0) {
         this->male_party_count++;
     } else {
@@ -4216,15 +4216,15 @@ void EnterableStructures::AddPartyMember(CUnit* unit) {
 
 // 475010 (client: 477b90)
 void EnterableStructures::ClearGroups() {
-    this->structure_list.SetSize(0);
-    this->party_list.SetSize(0);
+    this->structure_list.resize(0);
+    this->party_list.resize(0);
     this->male_party_count = 0;
     this->female_party_count = 0;
 }
 
 // 474ff0 (client: none)
 void EnterableStructures::AddStructureUnit(CUnit* unit) {
-    this->structure_list.Add(unit);
+    this->structure_list.push_back(unit);
 }
 
 // 474f20 (client: 477ac0)
@@ -4815,7 +4815,7 @@ int32_t CProjectile::Update() {
     CGameObject* target = nullptr;
 
     ProjectileInfo* info = nullptr;
-    if (g_ProjectileInfos.GetSize() > this->typeId && g_ProjectileInfos[this->typeId] != nullptr) {
+    if (static_cast<int32_t>(g_ProjectileInfos.size()) > this->typeId && g_ProjectileInfos[this->typeId] != nullptr) {
         info = g_ProjectileInfos[this->typeId];
     }
 
@@ -4893,7 +4893,7 @@ int32_t CProjectile::Update() {
             this->dir = this->action_dir;
             this->phase = this->action_phase;
             if (this->action_phase == 8) {
-                SfxSample* sample = g_SfxArray.GetAt(0x20b);
+                SfxSample* sample = g_SfxArray[0x20b];
                 int32_t vol = 0;
                 int32_t pan = 0;
                 map->ComputeSoundVolumePan(this->x_pos, this->y_pos, &vol, &pan);
@@ -4980,7 +4980,7 @@ int32_t CProjectile::Update() {
 
 // 46e291 (client: 471fee)
 void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
-    if (g_ProjectileInfos.GetSize() <= this->typeId || g_ProjectileInfos[this->typeId] == nullptr) {
+    if (static_cast<int32_t>(g_ProjectileInfos.size()) <= this->typeId || g_ProjectileInfos[this->typeId] == nullptr) {
         return;
     }
 
@@ -5018,14 +5018,14 @@ void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         break;
     }
     case 28:
-        for (int32_t i = 0; i < this->transientVisualElements.GetSize(); i++) {
-            TransientVisualElement& el = this->transientVisualElements.ElementAt(i);
+        for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
+            TransientVisualElement& el = this->transientVisualElements[i];
             g_ProjectileInfos[28]->GetSprite()->Draw(el.x - 8, el.y - 8, this->phase, 0, 0);
         }
         break;
     case 30:
-        for (int32_t i = 0; i < this->transientVisualElements.GetSize(); i++) {
-            TransientVisualElement& el = this->transientVisualElements.ElementAt(i);
+        for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
+            TransientVisualElement& el = this->transientVisualElements[i];
             g_ProjectileInfos[30]->GetSprite()->Draw(el.x - 8, el.y - 8, this->phase + el.vfx_type * 5, 0, 0);
         }
         break;
@@ -5113,8 +5113,8 @@ void CProjectile::UpdateLight() {
     case 28:
     case 30: {
         uint8_t* lightmap = map->corner_light;
-        for (int32_t i = 0; i < this->transientVisualElements.GetSize(); i++) {
-            TransientVisualElement& el = this->transientVisualElements.ElementAt(i);
+        for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
+            TransientVisualElement& el = this->transientVisualElements[i];
             int32_t lx = el.x >> 5;
             int32_t ly = map->ScreenToTileRow(el.x, el.y);
             if (lx < 0 || ly < 0 || lx > map->view_tiles_x || ly > map->view_tiles_y + 4) {
@@ -5155,19 +5155,19 @@ void CProjectile::UpdateTransientVisualElements() {
             int32_t x1 = target->centerScreenX;
             int32_t y1 = target->centerScreenY - target->terrainHeightOffset - target->z_pos;
             builder.BuildLightningLine(x0, y0, x1, y1, 28);
-            this->transientVisualElements.Copy(*builder.GetVisualElements());
+            this->transientVisualElements = *builder.GetVisualElements();
         }
     } else if (this->typeId == 30) {
         TransientVisualEffectBuilder builder;
         int32_t x0 = this->screenX;
         int32_t y0 = this->screenY - this->terrainHeightOffset - this->z_pos;
 
-        this->transientVisualElements.RemoveAll();
-        for (int32_t i = 0; i < this->actionTargets.GetSize(); i++) {
+        this->transientVisualElements.clear();
+        for (int32_t i = 0; i < static_cast<int32_t>(this->actionTargets.size()); i++) {
             CGameObject* target = nullptr;
             if (MapLookup(map->objects, this->actionTargets[i], target) && target != nullptr) {
                 builder.BuildLightningLine(x0, y0, target->centerScreenX, target->centerScreenY - target->terrainHeightOffset - target->z_pos, i % 7);
-                this->transientVisualElements.Append(*builder.GetVisualElements());
+                VecAppend(this->transientVisualElements, *builder.GetVisualElements());
                 builder.Clear();
             }
         }

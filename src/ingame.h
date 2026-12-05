@@ -21,12 +21,12 @@ extern int32_t g_TerrainHidden; //660f68
 extern int32_t g_ShowFps; //660f6c
 extern int32_t g_ShowNetStats; //660f70
 extern int32_t g_SpellOffensive[24]; //62f908
-extern CArray<UnitVFXInfo*> g_VFX_info; //6610e0
-extern CArray<GfxFile*> g_GfxFiles; //661100
-extern CArray<GfxObject*> g_GfxObjects; //665330
-extern CArray<StructureInfo*> g_StructuresInfo; //661098
-extern CArray<ProjectileInfo*> g_ProjectileInfos; //6610b0
-extern CArray<UnitGfxFile*> g_UnitGfxFiles; //665118
+extern std::vector<UnitVFXInfo*> g_VFX_info; //6610e0
+extern std::vector<GfxFile*> g_GfxFiles; //661100
+extern std::vector<GfxObject*> g_GfxObjects; //665330
+extern std::vector<StructureInfo*> g_StructuresInfo; //661098
+extern std::vector<ProjectileInfo*> g_ProjectileInfos; //6610b0
+extern std::vector<UnitGfxFile*> g_UnitGfxFiles; //665118
 
 extern CGamePalette* g_pal_projectiles; //665490
 extern CGamePalette* g_pal_projectile_; //665494
@@ -89,22 +89,22 @@ public:
     int32_t height;
     int32_t center_x;
     int32_t center_y;
-    CArray<int32_t> move_anim_frames;
+    std::vector<int32_t> move_anim_frames;
     int32_t move_anim_frame_cnt;
-    CArray<int32_t> attack_anim_frames;
+    std::vector<int32_t> attack_anim_frames;
     int32_t attack_anim_frame_cnt;
-    CArray<int32_t> idle_anim_frames;
+    std::vector<int32_t> idle_anim_frames;
     int32_t idle_anim_frame_cnt;
     CRect selection;
     int32_t dying;
     int32_t palette;
     std::array <CGamePalette*, 8> palettes;
     std::array<uint8_t*, 8> palette_datas;
-    CArray<uint32_t> sound;
+    std::vector<uint32_t> sound;
     int32_t tile_size;
     int32_t projectile;
     char info_picture[16];
-    CArray<uint32_t> shoot_offset;
+    std::vector<uint32_t> shoot_offset;
     int32_t shoot_delay;
     int32_t attack_delay;
     int32_t z;

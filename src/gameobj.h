@@ -221,10 +221,10 @@ public:
     int32_t move_accum_y; // a4
     int32_t action_segments; // a8
     int32_t action_spell; // ac
-    CArray<uint16_t> actionTargets; // b0
+    std::vector<uint16_t> actionTargets; // b0
     int32_t turn_angle; // c4
     CPoint occupiedLocation; // c8
-    CArray<TokenEntry*> tokenEntries; //0xd0
+    std::vector<TokenEntry*> tokenEntries; //0xd0
     int32_t shopInventoryVisibleStart; // e4
     VisPlayingArea* pMapObject; // e8
     char unit_name[12]; // ec
@@ -239,7 +239,7 @@ public:
     int32_t m_bSelectionDirty; // 114
     uint8_t active_spell; //autoCastSpellId
     uint8_t __pad2[3];
-    CArray<TransientVisualElement> transientVisualElements; // 11c
+    std::vector<TransientVisualElement> transientVisualElements; // 11c
     std::vector<uint32_t> effect_timers;
 };
 
@@ -358,8 +358,8 @@ public:
     TransientVisualEffectBuilder(); // 4cb0a0 (client: 4cfa20)
     ~TransientVisualEffectBuilder(); // 4cb190 (client: 4cfb10)
 
-    int32_t BuildRisingParticles(CArray<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id); // 4cc22d (client: 4d0ba1)
-    int32_t BuildFallingParticles(CArray<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id); // 4cc3fd (client: 4d0d71)
+    int32_t BuildRisingParticles(std::vector<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id); // 4cc22d (client: 4d0ba1)
+    int32_t BuildFallingParticles(std::vector<TransientVisualElement>* existing, int16_t x_radius, int16_t y_radius, int16_t z_radius, uint16_t visual_id); // 4cc3fd (client: 4d0d71)
     void BuildEnergyColumn(int16_t height, float speed, float radius, uint32_t phase); // 4cc944 (client: 4d12b4)
     void BuildGroundRing(int16_t height, float radius, uint32_t phase); // 4ccaf2 (client: 4d1452)
     void BuildGroundRingReversed(int16_t height, float radius, uint32_t phase); // 4ccc7b (client: 4d15d3)
@@ -374,7 +374,7 @@ public:
 
     void Clear(); // 46f390 (client: 473270)
 
-    CArray<TransientVisualElement>* GetVisualElements() { return &this->visual_elements; } // 46f3f0 (client: 4730f0)
+    std::vector<TransientVisualElement>* GetVisualElements() { return &this->visual_elements; } // 46f3f0 (client: 4730f0)
 
 public:
     CPoint gap_0x0;
@@ -386,19 +386,19 @@ public:
     int32_t gap_0x54;
     double wobble_scale;
     double line_length;
-    CArray<CPoint> circle_points;
-    CArray<TransientVisualElement> visual_elements; // 0x7c
-    CArray<double> arc_x;
-    CArray<double> arc_y;
-    CArray<double> jitter_progress;
-    CArray<double> jitter_wobble;
+    std::vector<CPoint> circle_points;
+    std::vector<TransientVisualElement> visual_elements; // 0x7c
+    std::vector<double> arc_x;
+    std::vector<double> arc_y;
+    std::vector<double> jitter_progress;
+    std::vector<double> jitter_wobble;
 };
 
 
 // Enterable structures collection (global at 65fa38)
 struct EnterableStructures {
-    CArray<CUnit*> structure_list;
-    CArray<CUnit*> party_list;
+    std::vector<CUnit*> structure_list;
+    std::vector<CUnit*> party_list;
     int32_t female_party_count;
     int32_t male_party_count;
 

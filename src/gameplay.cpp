@@ -1292,7 +1292,7 @@ void VisChatInputBox::CompletePlayerName() {
     int32_t word_end = pos;
     MakeLowerDosCp(&word);
     std::vector<CString> candidates;
-    for (int32_t i = 0; i < map->map_players.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(map->map_players.size()); i++) {
         MapPlayerData* player = map->map_players[i];
         if (player != 0 && (player->flags & 1) == 0) {
             candidates.push_back(player->name);
@@ -1348,7 +1348,7 @@ void VisChatInputBox::DrawInputLine(CString* str) {
         CString name_part = str->Mid(1);
         MainWindow* main_wnd = GetMainWindow();
         VisPlayingArea* map = main_wnd->vis_map_context;
-        for (int32_t i = 0; i < map->map_players.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(map->map_players.size()); i++) {
             MapPlayerData* player = map->map_players[i];
             if (player != 0) {
                 CString pname = player->name;

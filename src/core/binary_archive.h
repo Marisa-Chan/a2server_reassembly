@@ -539,23 +539,3 @@ inline void SerializeStringVector(BinaryArchive& ar, std::vector<CString>& arr) 
     }
 }
 #endif
-
-#ifdef __AFXTEMPL_H__
-// Transition helpers for MFC template containers until Phases 5-6 replace them with STL.
-template <typename T, typename ArgT>
-inline void SerializePodArray(BinaryArchive& ar, CArray<T, ArgT>& arr) {
-    if (ar.IsStoring()) {
-        const uint32_t count = static_cast<uint32_t>(arr.GetSize());
-        ar.WriteCount(count);
-        if (count > 0) {
-            ar.Write(arr.GetData(), static_cast<uint32_t>(count * sizeof(T)));
-        }
-    } else {
-        const uint32_t count = ar.ReadCount();
-        arr.SetSize(static_cast<INT_PTR>(count));
-        if (count > 0) {
-            ar.ReadExact(arr.GetData(), static_cast<uint32_t>(count * sizeof(T)));
-        }
-    }
-}
-#endif

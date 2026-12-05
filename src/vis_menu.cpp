@@ -78,7 +78,7 @@ VisListBoxDiplomacy::~VisListBoxDiplomacy() {
 
 
 // 4dc9fb (client: 4e137e)
-VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, CArray<DiplomacyEntry*>* _diplomacy, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height)
+VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, std::vector<DiplomacyEntry*>* _diplomacy, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height)
 : VisListBox(_id, r, _font, _clr1, _clr2, -1, nullptr) {
     this->diplomacy = _diplomacy;
     if (_entry_height == 0) {
@@ -95,40 +95,40 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, CArray<Dipl
 #endif
     this->num_vis_entry = this->rect.Height() / this->entry_height_full;
 
-    this->enemy_radios = new CArray<VisCheckBoxGroup*>();
-    this->ally_radios = new CArray<VisCheckBoxGroup*>();
-    this->see_radios = new CArray<VisCheckBoxGroup*>();
-    this->mute_radios = new CArray<VisCheckBoxGroup*>();
+    this->enemy_radios = new std::vector<VisCheckBoxGroup*>();
+    this->ally_radios = new std::vector<VisCheckBoxGroup*>();
+    this->see_radios = new std::vector<VisCheckBoxGroup*>();
+    this->mute_radios = new std::vector<VisCheckBoxGroup*>();
 
-    int32_t count = this->diplomacy->GetSize();
-    this->enemy_radios->SetSize(count);
-    this->ally_radios->SetSize(count);
-    this->see_radios->SetSize(count);
-    this->mute_radios->SetSize(count);
+    int32_t count = static_cast<int32_t>(this->diplomacy->size());
+    this->enemy_radios->resize(count);
+    this->ally_radios->resize(count);
+    this->see_radios->resize(count);
+    this->mute_radios->resize(count);
 
     for (int32_t i = 0; i < count; i++) {
-        DiplomacyEntry* entry = this->diplomacy->ElementAt(i);
+        DiplomacyEntry* entry = (*this->diplomacy)[i];
 
         VisCheckBoxGroup* radio = new VisCheckBoxGroup(i, 0, 0, 0, 0, _font, _clr1, nullptr);
-        this->enemy_radios->ElementAt(i) = radio;
+        (*this->enemy_radios)[i] = radio;
         radio->AddEntry(" ");
         radio->ReadData(&entry->enemy);
         this->AddChild(radio);
 
         radio = new VisCheckBoxGroup(i + count, 0, 0, 0, 0, _font, _clr1, nullptr);
-        this->ally_radios->ElementAt(i) = radio;
+        (*this->ally_radios)[i] = radio;
         radio->AddEntry(" ");
         radio->ReadData(&entry->ally);
         this->AddChild(radio);
 
         radio = new VisCheckBoxGroup(i + count * 2, 0, 0, 0, 0, _font, _clr1, nullptr);
-        this->see_radios->ElementAt(i) = radio;
+        (*this->see_radios)[i] = radio;
         radio->AddEntry(" ");
         radio->ReadData(&entry->see);
         this->AddChild(radio);
 
         radio = new VisCheckBoxGroup(i + count * 3, 0, 0, 0, 0, _font, _clr1, nullptr);
-        this->mute_radios->ElementAt(i) = radio;
+        (*this->mute_radios)[i] = radio;
         radio->AddEntry(" ");
         radio->ReadData(&entry->mute);
         this->AddChild(radio);
@@ -140,13 +140,13 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, CArray<Dipl
 
 // 4dd1b2 (client: 4e1b35)
 void VisListBoxDiplomacy::WriteRadioState() {
-    this->diplomacy->SetSize(this->enemy_radios->GetSize(), -1);
-    for (int32_t i = 0; i < this->enemy_radios->GetSize(); i++) {
-        DiplomacyEntry* entry = this->diplomacy->ElementAt(i);
-        this->enemy_radios->ElementAt(i)->WriteData(&entry->enemy);
-        this->ally_radios->ElementAt(i)->WriteData(&entry->ally);
-        this->see_radios->ElementAt(i)->WriteData(&entry->see);
-        this->mute_radios->ElementAt(i)->WriteData(&entry->mute);
+    this->diplomacy->resize(static_cast<int32_t>(this->enemy_radios->size()));
+    for (int32_t i = 0; i < static_cast<int32_t>(this->enemy_radios->size()); i++) {
+        DiplomacyEntry* entry = (*this->diplomacy)[i];
+        (*this->enemy_radios)[i]->WriteData(&entry->enemy);
+        (*this->ally_radios)[i]->WriteData(&entry->ally);
+        (*this->see_radios)[i]->WriteData(&entry->see);
+        (*this->mute_radios)[i]->WriteData(&entry->mute);
     }
 }
 
@@ -158,7 +158,7 @@ void VisListBoxDiplomacy::UpdateScrollBar() {
     }
 
     this->num_vis_entry = this->rect.Height() / this->entry_height_full;
-    int32_t content_height = this->entry_height_full * this->diplomacy->GetSize();
+    int32_t content_height = this->entry_height_full * static_cast<int32_t>(this->diplomacy->size());
     int32_t height = this->rect.Height();
     if (content_height <= height) {
         return;
@@ -166,12 +166,12 @@ void VisListBoxDiplomacy::UpdateScrollBar() {
 
     if (this->scrollbox_id < 0) {
         this->rect.right -= 0x1A;
-        this->scrollbox_id = this->parent->childs.GetSize() + 1;
+        this->scrollbox_id = static_cast<int32_t>(this->parent->childs.size()) + 1;
         VisScrollBar* scrollbar = new VisScrollBar(this->scrollbox_id, this->rect.right, this->rect.top, this->rect.right + 0x18, this->rect.bottom, nullptr);
         this->parent->AddChild(scrollbar);
     } else {
         VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(this->scrollbox_id);
-        scrollbar->SetPos(this->selected_index, this->diplomacy->GetSize());
+        scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->diplomacy->size()));
     }
 }
 
@@ -185,9 +185,9 @@ void VisListBoxDiplomacy::RestoreRect() {
 
 
 // 445bcb (client: 44829c)
-VisDiplomacy::VisDiplomacy(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CArray<DiplomacyEntry*>* _payload)
-: VisMessageBox(_id, l, t, r, b, *(CArray<DiplomacyEntry*>**)_payload, txt_dialogs.GetLine(0x4F), 1, txt_dialogs.GetLine(0x91)) {
-    this->diplomacy = (CArray<DiplomacyEntry*>**)_payload;
+VisDiplomacy::VisDiplomacy(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<DiplomacyEntry*>* _payload)
+: VisMessageBox(_id, l, t, r, b, *(std::vector<DiplomacyEntry*>**)_payload, txt_dialogs.GetLine(0x4F), 1, txt_dialogs.GetLine(0x91)) {
+    this->diplomacy = (std::vector<DiplomacyEntry*>**)_payload;
 }
 
 
@@ -198,7 +198,7 @@ VisDiplomacy::~VisDiplomacy() {
 
 // 445d34 (client: 448405)
 void VisDiplomacy::ReadData(const void* buf) {
-    this->diplomacy = (CArray<DiplomacyEntry*>**)buf;
+    this->diplomacy = (std::vector<DiplomacyEntry*>**)buf;
 
     VisListBoxDiplomacy* old_listbox = (VisListBoxDiplomacy*)this->FindChild(2);
 #ifdef A2CLIENT
@@ -234,10 +234,10 @@ void VisDiplomacy::ReadData(const void* buf) {
             listbox->SetDownObj(dobj);
         }
     }
-    if (old_vis_start > 0 && listbox->diplomacy->GetSize() > listbox->num_vis_entry) {
+    if (old_vis_start > 0 && static_cast<int32_t>(listbox->diplomacy->size()) > listbox->num_vis_entry) {
         listbox->SelectItem(old_vis_start);
     }
-    if (old_selected >= 0 && old_selected < listbox->diplomacy->GetSize()) {
+    if (old_selected >= 0 && old_selected < static_cast<int32_t>(listbox->diplomacy->size())) {
         listbox->selected_index = old_selected;
     }
 #endif
@@ -248,7 +248,7 @@ void VisDiplomacy::ReadData(const void* buf) {
 CVisualObject* VisDiplomacy::CreateContent(const void* data, const RECT& r) {
     ((RECT&)r).top = 0x50;
 
-    VisListBoxDiplomacy* listbox = new VisListBoxDiplomacy(2, r, (CArray<DiplomacyEntry*>*)data, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 0);
+    VisListBoxDiplomacy* listbox = new VisListBoxDiplomacy(2, r, (std::vector<DiplomacyEntry*>*)data, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 0);
     this->AddChild(listbox);
     listbox->UpdateScrollBar();
 
@@ -843,10 +843,10 @@ void LoadGameWindow::OnCreate() {
 
     HintedListBox* list = new HintedListBox(3, 40, 92, this->rect.Width() - 64, 284, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 10, txt_dialogs.GetLine(25)); //select game for restore
 
-    CArray<WIN32_FIND_DATAA> files;
+    std::vector<WIN32_FIND_DATAA> files;
     AppFindSavesList(&files, 1);
 
-    for (int i = 0; i < files.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(files.size()); i++) {
         WIN32_FIND_DATAA* inf = &files[i];
         FILE* f = fopen(inf->cFileName, "rb"); //WAT , LOL!
 
@@ -1034,10 +1034,10 @@ void SaveGameWindow::OnCreate() {
     this->file_names.push_back("");
     this->save_times.push_back("");
 
-    CArray<WIN32_FIND_DATAA> files;
+    std::vector<WIN32_FIND_DATAA> files;
     AppFindSavesList(&files, 0);
 
-    for (int i = 0; i < files.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(files.size()); i++) {
         WIN32_FIND_DATAA* inf = &files[i];
         FILE* f = fopen(inf->cFileName, "rb"); //WAT , LOL!
 
@@ -1914,87 +1914,87 @@ void VisStartGame::Draw() {
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         for (int32_t i = 0; i < 3; i++) {
             if (this->difficultyStateFlags[i] == 2) {
-                const CRect& r = this->difficultyRects.ElementAt(i);
-                this->difficultyHoverBitmaps.GetAt(i)->DrawSubRectMasked(
+                const CRect& r = this->difficultyRects[i];
+                this->difficultyHoverBitmaps[i]->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
             if (this->difficultyStateFlags[i] == 1) {
-                const CRect& r = this->difficultyRects.ElementAt(i);
-                this->difficultySelectedBitmaps.GetAt(i)->DrawSubRectMasked(
+                const CRect& r = this->difficultyRects[i];
+                this->difficultySelectedBitmaps[i]->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
             if (this->difficultyStateFlags[i] == 3) {
-                const CRect& r = this->difficultyRects.ElementAt(i);
-                this->difficultySelectedHoverBitmaps.GetAt(i)->DrawSubRectMasked(
+                const CRect& r = this->difficultyRects[i];
+                this->difficultySelectedHoverBitmaps[i]->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
         }
     }
     if (this->portraitStateFlags[0] & 1) {
         if ((this->portraitStateFlags[1] & 2) == 0) {
-            this->portraitHoverBitmaps.GetAt(0)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitHoverBitmaps[0]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
-            this->portraitSelectedHoverBitmaps.GetAt(0)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitSelectedHoverBitmaps[0]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[2] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(2);
-            this->portraitSelectedBitmaps.GetAt(2)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[2];
+            this->portraitSelectedBitmaps[2]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[3] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(3);
-            this->portraitSelectedBitmaps.GetAt(3)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[3];
+            this->portraitSelectedBitmaps[3]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     }
     if (this->portraitStateFlags[1] & 1) {
         if ((this->portraitStateFlags[0] & 2) == 0) {
-            this->portraitHoverBitmaps.GetAt(1)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitHoverBitmaps[1]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
-            this->portraitSelectedHoverBitmaps.GetAt(1)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitSelectedHoverBitmaps[1]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[2] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(2);
-            this->portraitSelectedBitmaps.GetAt(2)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[2];
+            this->portraitSelectedBitmaps[2]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[3] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(3);
-            this->portraitSelectedBitmaps.GetAt(3)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[3];
+            this->portraitSelectedBitmaps[3]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     }
     if (this->portraitStateFlags[2] & 1) {
         if ((this->portraitStateFlags[3] & 2) == 0) {
-            this->portraitHoverBitmaps.GetAt(2)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitHoverBitmaps[2]->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
-            this->portraitSelectedHoverBitmaps.GetAt(2)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitSelectedHoverBitmaps[2]->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[0] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(0);
-            this->portraitSelectedBitmaps.GetAt(0)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[0];
+            this->portraitSelectedBitmaps[0]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[1] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(1);
-            this->portraitSelectedBitmaps.GetAt(1)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[1];
+            this->portraitSelectedBitmaps[1]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     }
     if (this->portraitStateFlags[3] & 1) {
         if ((this->portraitStateFlags[2] & 2) == 0) {
-            this->portraitHoverBitmaps.GetAt(3)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitHoverBitmaps[3]->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
-            this->portraitSelectedHoverBitmaps.GetAt(3)->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitSelectedHoverBitmaps[3]->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[0] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(0);
-            this->portraitSelectedBitmaps.GetAt(0)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[0];
+            this->portraitSelectedBitmaps[0]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[1] & 2) {
-            const CRect& r = this->portraitRects.ElementAt(1);
-            this->portraitSelectedBitmaps.GetAt(1)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[1];
+            this->portraitSelectedBitmaps[1]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     }
@@ -2021,8 +2021,8 @@ void VisStartGame::Draw() {
 
     if (this->blindAnimationFrame == 0) {
         if (now - startgame_blind_ts > startgame_blind_delay) {
-            int32_t idx = rand() / (0x7FFF / this->blindSpawnRects.GetSize());
-            CRect spawn_rect = this->blindSpawnRects.ElementAt(idx);
+            int32_t idx = rand() / (0x7FFF / static_cast<int32_t>(this->blindSpawnRects.size()));
+            CRect spawn_rect = this->blindSpawnRects[idx];
             int32_t x_off = rand() / (0x7FFF / spawn_rect.Width());
             int32_t y_off = rand() / (0x7FFF / spawn_rect.Height());
             this->blindAnimationPosition = spawn_rect.TopLeft() + CPoint(x_off, y_off);
@@ -2052,8 +2052,8 @@ void VisStartGame::Draw() {
     }
 
     this->torchFrameTick = this->torchFrameTick + 1;
-    this->leftTorchFrames.GetAt(this->torchFrameTick % 0xF)->Draw(screen_x + 4, screen_y + 200, 0, 0, 0);
-    this->rightTorchFrames.GetAt((this->torchFrameTick + 8) % 0xF)->Draw(screen_x + 0x24C, screen_y + 200, 0, 0, 0);
+    this->leftTorchFrames[this->torchFrameTick % 0xF]->Draw(screen_x + 4, screen_y + 200, 0, 0, 0);
+    this->rightTorchFrames[(this->torchFrameTick + 8) % 0xF]->Draw(screen_x + 0x24C, screen_y + 200, 0, 0, 0);
 
     UnlockBackSurface();
     SetClipRect(old_clip);
@@ -2087,33 +2087,33 @@ void VisStartGame::OnCreate() {
     this->labelInputSound3.sample = nullptr;
     this->labelInputSoundIndex = 0;
 
-    this->portraitHoverBitmaps.SetSize(4, -1);
-    this->portraitSelectedBitmaps.SetSize(4, -1);
-    this->portraitSelectedHoverBitmaps.SetSize(4, -1);
-    this->difficultySelectedBitmaps.SetSize(3, -1);
-    this->difficultyHoverBitmaps.SetSize(3, -1);
-    this->difficultySelectedHoverBitmaps.SetSize(3, -1);
-    this->portraitRects.SetSize(4, -1);
-    this->difficultyRects.SetSize(3, -1);
+    this->portraitHoverBitmaps.resize(4);
+    this->portraitSelectedBitmaps.resize(4);
+    this->portraitSelectedHoverBitmaps.resize(4);
+    this->difficultySelectedBitmaps.resize(3);
+    this->difficultyHoverBitmaps.resize(3);
+    this->difficultySelectedHoverBitmaps.resize(3);
+    this->portraitRects.resize(4);
+    this->difficultyRects.resize(3);
     this->portraitStateFlags.resize(4);
     this->difficultyStateFlags.resize(3);
 
-    this->difficultyRects.ElementAt(0) = CRect(CPoint(8, 0), CSize(0x30, 0x48));
-    this->difficultyRects.ElementAt(1) = CRect(CPoint(0x128, 0), CSize(0x30, 0x48));
-    this->difficultyRects.ElementAt(2) = CRect(CPoint(0x244, 0), CSize(0x30, 0x48));
-    this->portraitRects.ElementAt(0) = CRect(CPoint(0x74, 0x2C), CSize(0x40, 0xF4));
-    this->portraitRects.ElementAt(1) = CRect(CPoint(0xB4, 0x2C), CSize(0x40, 0xF4));
-    this->portraitRects.ElementAt(2) = CRect(CPoint(0x188, 0x2C), CSize(0x40, 0xF4));
-    this->portraitRects.ElementAt(3) = CRect(CPoint(0x1C8, 0x2C), CSize(0x40, 0xF4));
+    this->difficultyRects[0] = CRect(CPoint(8, 0), CSize(0x30, 0x48));
+    this->difficultyRects[1] = CRect(CPoint(0x128, 0), CSize(0x30, 0x48));
+    this->difficultyRects[2] = CRect(CPoint(0x244, 0), CSize(0x30, 0x48));
+    this->portraitRects[0] = CRect(CPoint(0x74, 0x2C), CSize(0x40, 0xF4));
+    this->portraitRects[1] = CRect(CPoint(0xB4, 0x2C), CSize(0x40, 0xF4));
+    this->portraitRects[2] = CRect(CPoint(0x188, 0x2C), CSize(0x40, 0xF4));
+    this->portraitRects[3] = CRect(CPoint(0x1C8, 0x2C), CSize(0x40, 0xF4));
     this->returnToGameButtonRect = CRect(CPoint(0x10, 400), CSize(0x40, 0x4C));
     this->acceptButtonRect = CRect(CPoint(0x224, 400), CSize(0x50, 0x4C));
 
-    this->blindSpawnRects.SetSize(this->difficultyRects.GetSize() + 2, -1);
-    for (int32_t i = 0; i < this->difficultyRects.GetSize(); i++) {
-        this->blindSpawnRects.ElementAt(i) = this->difficultyRects.ElementAt(i);
+    this->blindSpawnRects.resize(static_cast<int32_t>(this->difficultyRects.size()) + 2);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->difficultyRects.size()); i++) {
+        this->blindSpawnRects[i] = this->difficultyRects[i];
     }
-    this->blindSpawnRects.ElementAt(this->difficultyRects.GetSize()) = this->returnToGameButtonRect;
-    this->blindSpawnRects.ElementAt(this->difficultyRects.GetSize() + 1) = this->acceptButtonRect;
+    this->blindSpawnRects[static_cast<int32_t>(this->difficultyRects.size())] = this->returnToGameButtonRect;
+    this->blindSpawnRects[static_cast<int32_t>(this->difficultyRects.size()) + 1] = this->acceptButtonRect;
 
     this->char_name = "Master Oberic";
 
@@ -2274,18 +2274,18 @@ uint32_t VisStartGame::DrawTipsHighlight(uint32_t hotspot) {
         startgame_tips_cycle_len = 4;
         startgame_tips_frame = startgame_tips_frame % 4;
         if (startgame_tips_frame == 1) {
-            this->portraitSelectedHoverBitmaps.GetAt(0)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitSelectedHoverBitmaps[0]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         } else {
-            this->portraitHoverBitmaps.GetAt(0)->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
+            this->portraitHoverBitmaps[0]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (startgame_tips_frame == 2) {
-            const CRect& r = this->portraitRects.ElementAt(2);
-            this->portraitSelectedBitmaps.GetAt(2)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[2];
+            this->portraitSelectedBitmaps[2]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (startgame_tips_frame == 3) {
-            const CRect& r = this->portraitRects.ElementAt(3);
-            this->portraitSelectedBitmaps.GetAt(3)->DrawSubRectMasked(
+            const CRect& r = this->portraitRects[3];
+            this->portraitSelectedBitmaps[3]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     } else if (this->tipsProgress == 1) {
@@ -2298,12 +2298,12 @@ uint32_t VisStartGame::DrawTipsHighlight(uint32_t hotspot) {
         startgame_tips_cycle_len = 3;
         startgame_tips_frame = startgame_tips_frame % 3;
         if (this->difficultyStateFlags[startgame_tips_frame] == 1) {
-            const CRect& r = this->difficultyRects.ElementAt(startgame_tips_frame);
-            this->difficultySelectedHoverBitmaps.GetAt(startgame_tips_frame)->DrawSubRectMasked(
+            const CRect& r = this->difficultyRects[startgame_tips_frame];
+            this->difficultySelectedHoverBitmaps[startgame_tips_frame]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         } else {
-            const CRect& r = this->difficultyRects.ElementAt(startgame_tips_frame);
-            this->difficultyHoverBitmaps.GetAt(startgame_tips_frame)->DrawSubRectMasked(
+            const CRect& r = this->difficultyRects[startgame_tips_frame];
+            this->difficultyHoverBitmaps[startgame_tips_frame]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
     } else if (this->tipsProgress == 2) {
@@ -2810,49 +2810,49 @@ void VisStartGame::FreeBitmaps() {
     this->gap_0x1bc = 0;
     this->gap_0x1c0 = 0;
 
-    for (int32_t i = 0; i < this->portraitHoverBitmaps.GetSize(); i++) {
-        if (this->portraitHoverBitmaps.GetAt(i) != nullptr) {
-            delete this->portraitHoverBitmaps.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->portraitHoverBitmaps.size()); i++) {
+        if (this->portraitHoverBitmaps[i] != nullptr) {
+            delete this->portraitHoverBitmaps[i];
         }
-        this->portraitHoverBitmaps.ElementAt(i) = nullptr;
-        if (this->portraitSelectedBitmaps.GetAt(i) != nullptr) {
-            delete this->portraitSelectedBitmaps.GetAt(i);
+        this->portraitHoverBitmaps[i] = nullptr;
+        if (this->portraitSelectedBitmaps[i] != nullptr) {
+            delete this->portraitSelectedBitmaps[i];
         }
-        this->portraitSelectedBitmaps.ElementAt(i) = nullptr;
-        if (this->portraitSelectedHoverBitmaps.GetAt(i) != nullptr) {
-            delete this->portraitSelectedHoverBitmaps.GetAt(i);
+        this->portraitSelectedBitmaps[i] = nullptr;
+        if (this->portraitSelectedHoverBitmaps[i] != nullptr) {
+            delete this->portraitSelectedHoverBitmaps[i];
         }
-        this->portraitSelectedHoverBitmaps.ElementAt(i) = nullptr;
+        this->portraitSelectedHoverBitmaps[i] = nullptr;
     }
 
-    for (int32_t i = 0; i < this->difficultySelectedBitmaps.GetSize(); i++) {
-        if (this->difficultySelectedBitmaps.GetAt(i) != nullptr) {
-            delete this->difficultySelectedBitmaps.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->difficultySelectedBitmaps.size()); i++) {
+        if (this->difficultySelectedBitmaps[i] != nullptr) {
+            delete this->difficultySelectedBitmaps[i];
         }
-        this->difficultySelectedBitmaps.ElementAt(i) = nullptr;
-        if (this->difficultyHoverBitmaps.GetAt(i) != nullptr) {
-            delete this->difficultyHoverBitmaps.GetAt(i);
+        this->difficultySelectedBitmaps[i] = nullptr;
+        if (this->difficultyHoverBitmaps[i] != nullptr) {
+            delete this->difficultyHoverBitmaps[i];
         }
-        this->difficultyHoverBitmaps.ElementAt(i) = nullptr;
-        if (this->difficultySelectedHoverBitmaps.GetAt(i) != nullptr) {
-            delete this->difficultySelectedHoverBitmaps.GetAt(i);
+        this->difficultyHoverBitmaps[i] = nullptr;
+        if (this->difficultySelectedHoverBitmaps[i] != nullptr) {
+            delete this->difficultySelectedHoverBitmaps[i];
         }
-        this->difficultySelectedHoverBitmaps.ElementAt(i) = nullptr;
+        this->difficultySelectedHoverBitmaps[i] = nullptr;
     }
 
-    for (int32_t i = 0; i < this->leftTorchFrames.GetSize(); i++) {
-        if (this->leftTorchFrames.GetAt(i) != nullptr) {
-            delete this->leftTorchFrames.GetAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->leftTorchFrames.size()); i++) {
+        if (this->leftTorchFrames[i] != nullptr) {
+            delete this->leftTorchFrames[i];
         }
-        this->leftTorchFrames.ElementAt(i) = nullptr;
-        if (this->rightTorchFrames.GetAt(i) != nullptr) {
-            delete this->rightTorchFrames.GetAt(i);
+        this->leftTorchFrames[i] = nullptr;
+        if (this->rightTorchFrames[i] != nullptr) {
+            delete this->rightTorchFrames[i];
         }
-        this->rightTorchFrames.ElementAt(i) = nullptr;
+        this->rightTorchFrames[i] = nullptr;
     }
 
-    this->leftTorchFrames.RemoveAll();
-    this->rightTorchFrames.RemoveAll();
+    this->leftTorchFrames.clear();
+    this->rightTorchFrames.clear();
 }
 
 
@@ -2873,55 +2873,55 @@ void VisStartGame::LoadBitmaps() {
     this->blindAnimation->ResetPalette(0x10, 4, 0);
     g_mousept.Update();
 
-    this->portraitHoverBitmaps.ElementAt(0) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h1sel.bmp");
+    this->portraitHoverBitmaps[0] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h1sel.bmp");
     g_mousept.Update();
-    this->portraitHoverBitmaps.ElementAt(3) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h4sel.bmp");
+    this->portraitHoverBitmaps[3] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h4sel.bmp");
     g_mousept.Update();
-    this->portraitHoverBitmaps.ElementAt(1) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h2sel.bmp");
+    this->portraitHoverBitmaps[1] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h2sel.bmp");
     g_mousept.Update();
-    this->portraitHoverBitmaps.ElementAt(2) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h3sel.bmp");
+    this->portraitHoverBitmaps[2] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h3sel.bmp");
     g_mousept.Update();
-    this->portraitSelectedBitmaps.ElementAt(0) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h1on.bmp");
+    this->portraitSelectedBitmaps[0] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h1on.bmp");
     g_mousept.Update();
-    this->portraitSelectedBitmaps.ElementAt(3) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h4on.bmp");
+    this->portraitSelectedBitmaps[3] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h4on.bmp");
     g_mousept.Update();
-    this->portraitSelectedBitmaps.ElementAt(1) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h2on.bmp");
+    this->portraitSelectedBitmaps[1] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h2on.bmp");
     g_mousept.Update();
-    this->portraitSelectedBitmaps.ElementAt(2) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h3on.bmp");
+    this->portraitSelectedBitmaps[2] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h3on.bmp");
     g_mousept.Update();
-    this->portraitSelectedHoverBitmaps.ElementAt(0) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h1sel2.bmp");
+    this->portraitSelectedHoverBitmaps[0] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h1sel2.bmp");
     g_mousept.Update();
-    this->portraitSelectedHoverBitmaps.ElementAt(3) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h4sel3.bmp");
+    this->portraitSelectedHoverBitmaps[3] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h4sel3.bmp");
     g_mousept.Update();
-    this->portraitSelectedHoverBitmaps.ElementAt(1) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h2sel1.bmp");
+    this->portraitSelectedHoverBitmaps[1] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h2sel1.bmp");
     g_mousept.Update();
-    this->portraitSelectedHoverBitmaps.ElementAt(2) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h3sel4.bmp");
+    this->portraitSelectedHoverBitmaps[2] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Heroes\\h3sel4.bmp");
     g_mousept.Update();
-    this->difficultySelectedBitmaps.ElementAt(0) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level0on.bmp");
+    this->difficultySelectedBitmaps[0] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level0on.bmp");
     g_mousept.Update();
-    this->difficultySelectedBitmaps.ElementAt(1) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level1on.bmp");
+    this->difficultySelectedBitmaps[1] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level1on.bmp");
     g_mousept.Update();
-    this->difficultySelectedBitmaps.ElementAt(2) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level2on.bmp");
+    this->difficultySelectedBitmaps[2] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level2on.bmp");
     g_mousept.Update();
-    this->difficultyHoverBitmaps.ElementAt(0) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level0l.bmp");
+    this->difficultyHoverBitmaps[0] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level0l.bmp");
     g_mousept.Update();
-    this->difficultyHoverBitmaps.ElementAt(1) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level1l.bmp");
+    this->difficultyHoverBitmaps[1] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level1l.bmp");
     g_mousept.Update();
-    this->difficultyHoverBitmaps.ElementAt(2) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level2l.bmp");
+    this->difficultyHoverBitmaps[2] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level2l.bmp");
     g_mousept.Update();
-    this->difficultySelectedHoverBitmaps.ElementAt(0) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level0lon.bmp");
+    this->difficultySelectedHoverBitmaps[0] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level0lon.bmp");
     g_mousept.Update();
-    this->difficultySelectedHoverBitmaps.ElementAt(1) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level1lon.bmp");
+    this->difficultySelectedHoverBitmaps[1] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level1lon.bmp");
     g_mousept.Update();
-    this->difficultySelectedHoverBitmaps.ElementAt(2) = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level2lon.bmp");
+    this->difficultySelectedHoverBitmaps[2] = new CBmp64("graphics\\interface\\chrgen\\PreCreate\\Levels\\level2lon.bmp");
     g_mousept.Update();
 
     for (int32_t i = 0; i < 0xF; i++) {
         CString name;
         name.Format("graphics\\interface\\chrgen\\PreCreate\\torch1\\t1%04d.bmp", i);
-        this->leftTorchFrames.Add(new CBmp64(name));
+        this->leftTorchFrames.push_back(new CBmp64(name));
         name.Format("graphics\\interface\\chrgen\\PreCreate\\torch2\\t2%04d.bmp", i);
-        this->rightTorchFrames.Add(new CBmp64(name));
+        this->rightTorchFrames.push_back(new CBmp64(name));
     }
 }
 
@@ -2967,11 +2967,11 @@ void VisMainMenu::Draw() {
     if (this->bmp_active_button != nullptr) {
         this->bmp_active_button->Draw(this->rect_active_button.left, this->rect_active_button.top, 0, 0, 0);
         if (this->active_button >= 0) {
-            this->bmp_labels.GetAt(this->active_button)->Draw(screen_rect.left + 0xE8, screen_rect.top + 200, 0, 0, 0);
+            this->bmp_labels[this->active_button]->Draw(screen_rect.left + 0xE8, screen_rect.top + 200, 0, 0, 0);
         }
     } else {
         if (this->over_button >= 0) {
-            this->bmp_labels.GetAt(this->over_button)->Draw(screen_rect.left + 0xE8, screen_rect.top + 200, 0, 0, 0);
+            this->bmp_labels[this->over_button]->Draw(screen_rect.left + 0xE8, screen_rect.top + 200, 0, 0, 0);
         }
     }
     this->sprite->Draw(screen_rect.left + 0x1E0, screen_rect.top + 0x168, 0, 0, 0);
@@ -3090,17 +3090,17 @@ void VisMainMenu::OnCreate() {
     this->bmp_active_button = nullptr;
     this->snd_btn_click = nullptr;
     this->sprite = nullptr;
-    this->rect_buttons.RemoveAll();
-    this->rect_labels.RemoveAll();
+    this->rect_buttons.clear();
+    this->rect_labels.clear();
     for (int32_t i = 0; i < 8; i++) {
         r.SetRect(top_left.x + s_MainMenuButtonRects[i][0], top_left.y + s_MainMenuButtonRects[i][1],
             top_left.x + s_MainMenuButtonRects[i][0] + s_MainMenuButtonRects[i][2],
             top_left.y + s_MainMenuButtonRects[i][1] + s_MainMenuButtonRects[i][3]);
-        this->rect_buttons.Add(r);
+        this->rect_buttons.push_back(r);
         r.SetRect(top_left.x + s_MainMenuLabelRects[i][0], top_left.y + s_MainMenuLabelRects[i][1],
             top_left.x + s_MainMenuLabelRects[i][0] + s_MainMenuLabelRects[i][2],
             top_left.y + s_MainMenuLabelRects[i][1] + s_MainMenuLabelRects[i][3]);
-        this->rect_labels.Add(r);
+        this->rect_labels.push_back(r);
     }
     this->disable_mask = 0;
     VisButton* btn = new VisButton(4, 0, 0, 0, 0, "", g_font1, clrsh_TechBlack, 0x7fff, 0, nullptr);
@@ -3193,12 +3193,12 @@ void VisMainMenu::UpdateButtonState(uint32_t wparam, CPoint mouse) {
     }
     if (this->pressed_button == -1) {
         if (this->active_button != -1) {
-            this->bmp_active_button = this->bmp_button.GetAt(this->active_button);
-            this->rect_active_button = this->rect_buttons.GetAt(this->active_button);
+            this->bmp_active_button = this->bmp_button[this->active_button];
+            this->rect_active_button = this->rect_buttons[this->active_button];
         }
     } else if (this->over_button == this->pressed_button) {
-        this->bmp_active_button = this->bmp_pressed.GetAt(this->pressed_button);
-        this->rect_active_button = this->rect_buttons.GetAt(this->pressed_button);
+        this->bmp_active_button = this->bmp_pressed[this->pressed_button];
+        this->rect_active_button = this->rect_buttons[this->pressed_button];
         this->active_button = this->pressed_button;
     }
     if ((((uint8_t)this->disable_mask) & (1u << (this->over_button & 0x1f))) != 0) {
@@ -3276,25 +3276,25 @@ void VisMainMenu::LoadGraphics() {
         CString rel;
         str.Format(tangar_locale::gfx_button_p_fmt, i + 1);
         rel.Format("button%dp.bmp", i + 1);
-        this->bmp_pressed.Add(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        this->bmp_pressed.push_back(new CBmp64(ResolveMainMenuAsset(str, rel)));
         g_mousept.Update();
         str.Format(tangar_locale::gfx_button_fmt, i + 1);
         rel.Format("button%d.bmp", i + 1);
-        this->bmp_button.Add(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        this->bmp_button.push_back(new CBmp64(ResolveMainMenuAsset(str, rel)));
         g_mousept.Update();
         str.Format(tangar_locale::gfx_text_fmt, i + 1);
         rel.Format("text%d.bmp", i + 1);
-        this->bmp_labels.Add(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        this->bmp_labels.push_back(new CBmp64(ResolveMainMenuAsset(str, rel)));
         g_mousept.Update();
 #else
         str.Format("main\\graphics\\MainMenu\\button%dp.bmp", i + 1);
-        this->bmp_pressed.Add(new CBmp64(str));
+        this->bmp_pressed.push_back(new CBmp64(str));
         g_mousept.Update();
         str.Format("main\\graphics\\MainMenu\\button%d.bmp", i + 1);
-        this->bmp_button.Add(new CBmp64(str));
+        this->bmp_button.push_back(new CBmp64(str));
         g_mousept.Update();
         str.Format("main\\graphics\\MainMenu\\text%d.bmp", i + 1);
-        this->bmp_labels.Add(new CBmp64(str));
+        this->bmp_labels.push_back(new CBmp64(str));
         g_mousept.Update();
 #endif
     }
@@ -3316,19 +3316,19 @@ void VisMainMenu::FreeGraphics() {
         delete this->sprite;
     }
     this->sprite = nullptr;
-    while (this->bmp_pressed.GetSize() != 0) {
-        if (this->bmp_pressed.GetAt(0) != nullptr) {
-            delete this->bmp_pressed.GetAt(0);
+    while (static_cast<int32_t>(this->bmp_pressed.size()) != 0) {
+        if (this->bmp_pressed[0] != nullptr) {
+            delete this->bmp_pressed[0];
         }
-        this->bmp_pressed.RemoveAt(0, 1);
-        if (this->bmp_button.GetAt(0) != nullptr) {
-            delete this->bmp_button.GetAt(0);
+        VecRemoveAt(this->bmp_pressed, 0, 1);
+        if (this->bmp_button[0] != nullptr) {
+            delete this->bmp_button[0];
         }
-        this->bmp_button.RemoveAt(0, 1);
-        if (this->bmp_labels.GetAt(0) != nullptr) {
-            delete this->bmp_labels.GetAt(0);
+        VecRemoveAt(this->bmp_button, 0, 1);
+        if (this->bmp_labels[0] != nullptr) {
+            delete this->bmp_labels[0];
         }
-        this->bmp_labels.RemoveAt(0, 1);
+        VecRemoveAt(this->bmp_labels, 0, 1);
     }
 }
 
@@ -3794,7 +3794,7 @@ VisStartGameTextBox::VisStartGameTextBox(int32_t _id, int32_t l, int32_t t, int3
 
 // 4dd54c (client: 4e1ecf)
 void VisListBoxDiplomacy::UpdateRadioPositions(int32_t vis_start_index) {
-    for (int32_t i = 0; i < this->diplomacy->GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->diplomacy->size()); i++) {
         bool hidden;
         if (i < this->vis_start_index || this->vis_start_index + this->num_vis_entry <= i) {
             hidden = true;
@@ -3802,36 +3802,36 @@ void VisListBoxDiplomacy::UpdateRadioPositions(int32_t vis_start_index) {
             hidden = false;
         }
 
-        this->enemy_radios->ElementAt(i)->ChangeFlags(FLAG_HIDDEN, hidden);
-        this->ally_radios->ElementAt(i)->ChangeFlags(FLAG_HIDDEN, hidden);
-        this->see_radios->ElementAt(i)->ChangeFlags(FLAG_HIDDEN, hidden);
-        this->mute_radios->ElementAt(i)->ChangeFlags(FLAG_HIDDEN, hidden);
+        (*this->enemy_radios)[i]->ChangeFlags(FLAG_HIDDEN, hidden);
+        (*this->ally_radios)[i]->ChangeFlags(FLAG_HIDDEN, hidden);
+        (*this->see_radios)[i]->ChangeFlags(FLAG_HIDDEN, hidden);
+        (*this->mute_radios)[i]->ChangeFlags(FLAG_HIDDEN, hidden);
 
         int32_t top = (i - vis_start_index) * this->entry_height_full;
         int32_t bottom = top + 0x18;
-        this->enemy_radios->ElementAt(i)->SetRect(200, top, 0xfa, bottom);
-        this->ally_radios->ElementAt(i)->SetRect(0x10e, top, 0x140, bottom);
-        this->see_radios->ElementAt(i)->SetRect(0x154, top, 0x186, bottom);
-        this->mute_radios->ElementAt(i)->SetRect(0x19a, top, 0x1cc, bottom);
+        (*this->enemy_radios)[i]->SetRect(200, top, 0xfa, bottom);
+        (*this->ally_radios)[i]->SetRect(0x10e, top, 0x140, bottom);
+        (*this->see_radios)[i]->SetRect(0x154, top, 0x186, bottom);
+        (*this->mute_radios)[i]->SetRect(0x19a, top, 0x1cc, bottom);
     }
 }
 
 // 4dd0bd (client: 4e1a40)
 void VisListBoxDiplomacy::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
     if (this->IsValidIndex(idx)) {
-        DiplomacyEntry* entry = this->diplomacy->GetAt(idx);
+        DiplomacyEntry* entry = (*this->diplomacy)[idx];
         this->font->DrawTextWithShadow(pos.x, pos.y + (this->entry_height_full - this->entry_height) / 2, entry->name, CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
-        this->enemy_radios->ElementAt(idx)->Draw();
-        this->ally_radios->ElementAt(idx)->Draw();
-        this->see_radios->ElementAt(idx)->Draw();
-        this->mute_radios->ElementAt(idx)->Draw();
+        (*this->enemy_radios)[idx]->Draw();
+        (*this->ally_radios)[idx]->Draw();
+        (*this->see_radios)[idx]->Draw();
+        (*this->mute_radios)[idx]->Draw();
     }
 }
 
 // 4dd7f3 (client: 4e2176)
 int32_t VisListBoxDiplomacy::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    int32_t count = this->diplomacy->GetSize();
+    int32_t count = static_cast<int32_t>(this->diplomacy->size());
 
     if (msg == VIS_MSG_SET_OPTION) {
         if ((int32_t)wparam < count * 2) {
@@ -3864,7 +3864,7 @@ void VisListBoxDiplomacy::SelectItem(int32_t idx) {
         idx = 0;
     }
 
-    int32_t count = this->diplomacy->GetSize();
+    int32_t count = static_cast<int32_t>(this->diplomacy->size());
 
     int32_t start;
     if (idx < count - this->num_vis_entry) {
@@ -3891,10 +3891,10 @@ void VisListBoxDiplomacy::SelectItem(int32_t idx) {
 int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, CPoint pos) {
     int32_t idx = this->YToIndex(pos.y);
     if (idx < this->num_vis_entry) {
-        if (this->vis_start_index + idx < this->diplomacy->GetSize() - 1) {
+        if (this->vis_start_index + idx < static_cast<int32_t>(this->diplomacy->size()) - 1) {
             idx = this->vis_start_index + idx;
         } else {
-            idx = this->diplomacy->GetSize() - 1;
+            idx = static_cast<int32_t>(this->diplomacy->size()) - 1;
         }
         this->selected_index = idx;
     }
@@ -3904,7 +3904,7 @@ int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, CPoint pos) {
     if (0 < this->scrollbox_id) {
         VisScrollBar* scrollbar = (VisScrollBar*)this->parent->FindChild(this->scrollbox_id);
         if (scrollbar != nullptr) {
-            scrollbar->SetPos(this->selected_index, this->diplomacy->GetSize());
+            scrollbar->SetPos(this->selected_index, static_cast<int32_t>(this->diplomacy->size()));
         }
     }
 
@@ -3914,7 +3914,7 @@ int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 // 4dd098 (client: 4e1a1b)
 int32_t VisListBoxDiplomacy::IsValidIndex(int32_t idx) {
-    return idx < this->enemy_radios->GetSize();
+    return idx < static_cast<int32_t>(this->enemy_radios->size());
 }
 
 // 4dd8c5 (client: 4e2248)

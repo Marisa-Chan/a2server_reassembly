@@ -72,7 +72,7 @@ public:
     int32_t selected;
     AvailNetSession* sessions;
     CRect net_rect;
-    CArray<std::vector<CString>*> cached_player_rows;
+    std::vector<std::vector<CString>*> cached_player_rows;
 };
 
 //60a810
@@ -208,7 +208,7 @@ public:
 
 public:
     CString* p_mapname;
-    CArray<NetMapInfo*> avail_maps;
+    std::vector<NetMapInfo*> avail_maps;
     std::thread thread;
     HANDLE stop_event = nullptr;
     int32_t selected_map_index;

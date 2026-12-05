@@ -19,7 +19,7 @@ public:
     virtual TokenEntry* SplitItem(TokenEntry* entry, int32_t num); // 4a58dc (client: 4a990b)
     virtual int32_t GetSlotAt(const CPoint& pt); // 4a79a0 (client: 4ab810)
     virtual int32_t GetSlotAtPoint(const CPoint& pt); // 4a7990 (client: 4ab800)
-    virtual void BindGridSource(CArray<TokenEntry*>* arr); // 4a4da9 (client: 4a8dd9)
+    virtual void BindGridSource(std::vector<TokenEntry*>* arr); // 4a4da9 (client: 4a8dd9)
     virtual void BindUnitInventory(CGameObject* uni); // 4a4d05 (client: 4a8d35)
     virtual void UpdateVisibleStart(); // 4a4e28 (client: 4a8e58)
     virtual void InitCellArrays(); // 4a4c2f (client: 4a8c5f)
@@ -37,9 +37,9 @@ public:
     void DrawGlowTrail(int32_t x, int32_t y, int32_t idx); // 4a5fab (client: 4a9fda)
 
 public:
-    CArray<CSprite256*> spr_cells;
+    std::vector<CSprite256*> spr_cells;
     std::vector<uint32_t> cell_update_counter;
-    CArray<TokenEntry*>* grid_source;
+    std::vector<TokenEntry*>* grid_source;
     int32_t visible_columns;
     int32_t visible_rows;
     int32_t* visible_startref;
@@ -100,11 +100,11 @@ public:
 
     virtual int32_t GetSlotAt(const CPoint& pt) override; // 4b4fa3 (client: 4b9973)
     virtual int32_t GetSlotAtPoint(const CPoint& pt) override; // 4b4e88 (client: 4b9858)
-    virtual void BindGridSource(CArray<TokenEntry*>* arr) override; // 4b4d91 (client: 4b9761)
+    virtual void BindGridSource(std::vector<TokenEntry*>* arr) override; // 4b4d91 (client: 4b9761)
     virtual int32_t GetTransferTab() override; // 4b9e40 (client: 4be810)
 
     virtual void InitCellRects(); // 4b9e30 (client: 4be800)
-    virtual void ReplaceGridEntries(CArray<TokenEntry*>* arr); // 4b4daa (client: 4b977a)
+    virtual void ReplaceGridEntries(std::vector<TokenEntry*>* arr); // 4b4daa (client: 4b977a)
     virtual void LoadBitmaps(); // 4b9e50 (client: 4be820)
     virtual void FreeBitmaps(); // 4b9e60 (client: 4be830)
 
@@ -168,7 +168,7 @@ public:
     CBmp64* arrow2;
     CBmp64* arrow4;
     CBmp64* shop_inv;
-    CArray<TokenEntry*> category_grids[4];
+    std::vector<TokenEntry*> category_grids[4];
 };
 
 //60d910
@@ -256,7 +256,7 @@ public:
     CRect down_arrow_rect;
     CBmp64* shoptable;
     int32_t gap_0x20f0; //unk type
-    CArray<TokenEntry*> entries;
+    std::vector<TokenEntry*> entries;
 };
 
 // VTable at 60da00

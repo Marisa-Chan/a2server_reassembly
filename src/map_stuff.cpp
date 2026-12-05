@@ -3107,7 +3107,7 @@ Scenario::Scenario(const char* fname) {
         structure->z_pos = 0;
 
         structure->map_player = mwnd->vis_map_context->map_players[0];
-        for (int32_t j = 1; j < mwnd->vis_map_context->map_players.GetSize(); j++) {
+        for (int32_t j = 1; j < static_cast<int32_t>(mwnd->vis_map_context->map_players.size()); j++) {
             MapPlayerData* player = mwnd->vis_map_context->map_players[j];
             if (player != nullptr && (int16_t)bld->player_id == player->token_id) {
                 structure->map_player = player;
@@ -3254,7 +3254,7 @@ Scenario::Scenario(const char* fname) {
 #endif
 
         unit->map_player = mwnd->vis_map_context->map_players[0];
-        for (int32_t j = 1; j < mwnd->vis_map_context->map_players.GetSize(); j++) {
+        for (int32_t j = 1; j < static_cast<int32_t>(mwnd->vis_map_context->map_players.size()); j++) {
             MapPlayerData* player = mwnd->vis_map_context->map_players[j];
             if (player != nullptr && (int16_t)unit_data->player_id == player->token_id) {
                 unit->map_player = player;

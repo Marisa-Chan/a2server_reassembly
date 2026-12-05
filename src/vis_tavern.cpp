@@ -164,25 +164,25 @@ void VisTav::DoOpen() {
         }
     }
 
-    this->avail_entries.RemoveAll();
-    this->reserved_entries.RemoveAll();
+    this->avail_entries.clear();
+    this->reserved_entries.clear();
     for (int32_t i = 0; i < static_cast<int32_t>(this->entrie_id.size()); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
-            this->avail_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->avail_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         } else {
-            this->reserved_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->reserved_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         }
     }
 
-    if (this->avail_entries.GetSize() + this->reserved_entries.GetSize() != 0) {
+    if (static_cast<int32_t>(this->avail_entries.size()) + static_cast<int32_t>(this->reserved_entries.size()) != 0) {
         this->selection_index = 0;
     } else {
         this->selection_index = -1;
     }
 
     g_StructEnter.RebuildFromMap();
-    this->selected_entries.Copy(g_StructEnter.structure_list);
+    this->selected_entries = g_StructEnter.structure_list;
     this->select_party = g_StructEnter.FindFlaggedStructureUnit();
 
     this->map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
@@ -298,19 +298,19 @@ void VisTav::DoClose(uint32_t code) {
 
     this->FreeTavernSfx();
 
-    this->avail_entries.RemoveAll();
-    this->selected_entries.RemoveAll();
-    this->reserved_entries.RemoveAll();
+    this->avail_entries.clear();
+    this->selected_entries.clear();
+    this->reserved_entries.clear();
 
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
 
-    while (this->rewards.GetSize() != 0) {
+    while (static_cast<int32_t>(this->rewards.size()) != 0) {
         TokenEntry* entry = this->rewards[0];
         if (entry != nullptr) {
             delete entry;
         }
-        this->rewards.RemoveAt(0, 1);
+        VecRemoveAt(this->rewards, 0, 1);
     }
 }
 
@@ -332,7 +332,7 @@ void VisTav::OnCreate() {
     this->AddChild(this->scene);
 
     this->selection_index = 0;
-    this->avail_entries.RemoveAll();
+    this->avail_entries.clear();
     this->quest_map = new QuestMap();
 }
 
@@ -348,7 +348,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             break;
         }
 #endif
-        if (this->rewards.GetSize() != 0 || this->quest_map->GetQuestCount() != 0) {
+        if (static_cast<int32_t>(this->rewards.size()) != 0 || this->quest_map->GetQuestCount() != 0) {
             if (this->right_panel->texts[0] == " ") {
                 this->right_panel->UpdateButtonLabels();
             }
@@ -359,7 +359,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         break;
     case VIS_MSG_SELECT_PREV:
 #ifdef A2CLIENT
-        if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.GetSize() == 0) {
+        if (this->dialog_active == 0 || this->map_context == nullptr || static_cast<int32_t>(this->selected_entries.size()) == 0) {
             break;
         }
 #endif
@@ -367,7 +367,7 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         break;
     case VIS_MSG_SELECT_NEXT:
 #ifdef A2CLIENT
-        if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.GetSize() == 0) {
+        if (this->dialog_active == 0 || this->map_context == nullptr || static_cast<int32_t>(this->selected_entries.size()) == 0) {
             break;
         }
 #endif
@@ -437,7 +437,7 @@ void VisTav::SelectPrevPartyUnit() {
     if (this->select_party != 0) {
         this->select_party--;
     } else {
-        this->select_party = this->selected_entries.GetUpperBound();
+        this->select_party = (static_cast<int32_t>(this->selected_entries.size()) - 1);
     }
 
     this->selected_entries[this->select_party]->SetSelected(1);
@@ -450,7 +450,7 @@ void VisTav::SelectNextPartyUnit() {
     this->map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
 
     this->select_party++;
-    if (this->select_party >= this->selected_entries.GetSize()) {
+    if (this->select_party >= static_cast<int32_t>(this->selected_entries.size())) {
         this->select_party = 0;
     }
 
@@ -483,7 +483,7 @@ void VisTav::ShowHireResponseDialog() {
 
 // 49f179 (client: 4a31a7)
 void VisTav::ShowReservedNpcTalk() {
-    CUnit* unit = this->reserved_entries[this->selection_index - this->avail_entries.GetSize()];
+    CUnit* unit = this->reserved_entries[this->selection_index - static_cast<int32_t>(this->avail_entries.size())];
     int32_t entry = this->FindEntryIndexForUnit(unit);
     ScenarioTavernEntryId v(this->entrie_id[entry]);
 
@@ -550,7 +550,7 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
                 if (slot < (int32_t)quests.size()) {
                     idx = quests[slot].quest->GetQuestId();
                 }
-            } else if (slot < this->rewards.GetSize()) {
+            } else if (slot < static_cast<int32_t>(this->rewards.size())) {
                 idx = slot;
             }
 
@@ -576,8 +576,8 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
                     CSound::Play(this->sounds[11]);
                 }
                 return 1;
-            } else if (this->rewards.GetSize() != 0) {
-                if (this->quest_id >= 0 && this->quest_id < this->rewards.GetSize()) {
+            } else if (static_cast<int32_t>(this->rewards.size()) != 0) {
+                if (this->quest_id >= 0 && this->quest_id < static_cast<int32_t>(this->rewards.size())) {
                     if (this->quest_selection == this->quest_id) {
                         this->quest_selection = -1;
                     } else {
@@ -612,7 +612,7 @@ void VisTav::DrawBackground(CRect* rect) {
 // 49dc33 (client: 4a1c61)
 VisTav::~VisTav() {
     this->FreeTavernSfx();
-    this->avail_entries.RemoveAll();
+    this->avail_entries.clear();
     this->entrie_id.clear();
 
     this->RemoveChild(this->info_panel);
@@ -647,11 +647,11 @@ const char* VisTavLeftPanel::GetHint() {
     this->ClientRectToScreen(&client_rect, this->rect);
 
     CUnit* unit = nullptr;
-    if (this->vis_tav->avail_entries.GetSize() != 0 || this->vis_tav->reserved_entries.GetSize() != 0) {
-        if (this->vis_tav->selection_index < this->vis_tav->avail_entries.GetSize()) {
+    if (static_cast<int32_t>(this->vis_tav->avail_entries.size()) != 0 || static_cast<int32_t>(this->vis_tav->reserved_entries.size()) != 0) {
+        if (this->vis_tav->selection_index < static_cast<int32_t>(this->vis_tav->avail_entries.size())) {
             unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
         } else {
-            unit = this->vis_tav->reserved_entries[this->vis_tav->selection_index - this->vis_tav->avail_entries.GetSize()];
+            unit = this->vis_tav->reserved_entries[this->vis_tav->selection_index - static_cast<int32_t>(this->vis_tav->avail_entries.size())];
         }
     }
 
@@ -741,10 +741,10 @@ int32_t VisTavLeftPanel::OnLButtonDown(uint32_t wparam, CPoint pos) {
 void VisTavLeftPanel::Draw() {
     if (this->vis_tav->selection_index < 0) {
         this->DrawUnitPanel(nullptr);
-    } else if (this->vis_tav->selection_index < this->vis_tav->avail_entries.GetSize()) {
+    } else if (this->vis_tav->selection_index < static_cast<int32_t>(this->vis_tav->avail_entries.size())) {
         this->DrawUnitPanel(this->vis_tav->avail_entries[this->vis_tav->selection_index]);
     } else {
-        this->DrawUnitPanel(this->vis_tav->reserved_entries[this->vis_tav->selection_index - this->vis_tav->avail_entries.GetSize()]);
+        this->DrawUnitPanel(this->vis_tav->reserved_entries[this->vis_tav->selection_index - static_cast<int32_t>(this->vis_tav->avail_entries.size())]);
     }
 }
 
@@ -967,7 +967,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
         CRect text_rect = CRect(CPoint(0x12, 0x32), CSize(0x84, 0xEE)) + screen_rect.TopLeft();
         g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text, clrsh_DullGold, 0xA);
     } else {
-        if (this->vis_tav->rewards.GetSize() != 0 && this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
+        if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0 && this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
             MonsterTypeFace ally((uint16_t)this->vis_tav->rewards[this->vis_tav->quest_id]->count);
             char picture[0x100];
             picture[0] = 0;
@@ -1020,7 +1020,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
         if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
             if (button == 0) {
-                if (this->vis_tav->selection_index < this->vis_tav->avail_entries.GetSize()) {
+                if (this->vis_tav->selection_index < static_cast<int32_t>(this->vis_tav->avail_entries.size())) {
                     CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
                     if (this->vis_tav->entrie_id[this->vis_tav->FindEntryIndexForUnit(unit)] & ScenarioTavernEntryId::HIRED_FLAG) {
                         this->vis_tav->RetalkAvailNpc();
@@ -1030,7 +1030,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, CPoint pos) {
                     this->UpdateButtonLabels();
                 }
             } else if (button == 1) {
-                if (this->vis_tav->selection_index < this->vis_tav->avail_entries.GetSize()) {
+                if (this->vis_tav->selection_index < static_cast<int32_t>(this->vis_tav->avail_entries.size())) {
                     if (this->vis_tav->selection_index >= 0) {
                         CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
                         CString str;
@@ -1049,7 +1049,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, CPoint pos) {
                 if (main_wnd->vis_map_context->quest_map->OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, main_wnd->vis_map_context->my_main_unit->index, this->vis_tav->inn_id) != 0) {
                     this->vis_tav->quest_alt_close = (this->vis_tav->quest_alt_close == 0);
                 } else {
-                    if (this->vis_tav->quest_map->GetQuestCount() != 0 || this->vis_tav->rewards.GetSize() != 0) {
+                    if (this->vis_tav->quest_map->GetQuestCount() != 0 || static_cast<int32_t>(this->vis_tav->rewards.size()) != 0) {
                         if (this->vis_tav->quest_selection == this->vis_tav->quest_id) {
                             this->vis_tav->quest_selection = -1;
                         } else {
@@ -1067,7 +1067,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, CPoint pos) {
                     }
                     CSound::Play(this->vis_tav->sounds[12]);
                 } else {
-                    if (this->vis_tav->rewards.GetSize() != 0) {
+                    if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0) {
                         TokenEntry* reward = this->vis_tav->rewards[this->vis_tav->quest_id];
                         if (reward->item_id == ItemId::REWARD_ALLY) {
                             ShowRoleKeyDialog("treasureally");
@@ -1075,7 +1075,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, CPoint pos) {
                             ShowRoleKeyDialog("treasurexp");
                         } else if (reward->item_id == ItemId::REWARD_GOLD) {
                             ShowRoleKeyDialog("treasuremoney");
-                        } else if ((uint32_t)this->vis_tav->quest_id < (uint32_t)(this->vis_tav->rewards.GetSize() - 1)) {
+                        } else if ((uint32_t)this->vis_tav->quest_id < (uint32_t)(static_cast<int32_t>(this->vis_tav->rewards.size()) - 1)) {
                             ShowRoleKeyDialog("treasureitem");
                         } else {
                             ShowRoleKeyDialog("treasureenchant");
@@ -1240,7 +1240,7 @@ void VisTavRightPanel::UpdateButtonLabels() {
     MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        if (this->vis_tav->avail_entries.GetUpperBound() < this->vis_tav->selection_index || this->vis_tav->selection_index == -1) {
+        if ((static_cast<int32_t>(this->vis_tav->avail_entries.size()) - 1) < this->vis_tav->selection_index || this->vis_tav->selection_index == -1) {
             this->texts[0] = "";
         } else {
             CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
@@ -1256,7 +1256,7 @@ void VisTavRightPanel::UpdateButtonLabels() {
             this->texts[0] = TxtFile::AllLines[0x15F];
             this->texts[1] = TxtFile::AllLines[0x160];
         } else {
-            if (this->vis_tav->rewards.GetSize() != 0) {
+            if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0) {
                 this->texts[0] = TxtFile::AllLines[0x164];
                 this->texts[1] = TxtFile::AllLines[0x165];
             } else {
@@ -1338,8 +1338,8 @@ VisTavSceneAnim::~VisTavSceneAnim() {
 void VisTavSceneAnim::LoadAnimFrames(std::vector<CString>* names) {
     MainWindow* main_wnd = GetMainWindow();
 
-    this->frames.SetSize(static_cast<int32_t>(names->size()), -1);
-    for (int32_t i = 0; i < this->frames.GetSize(); i++) {
+    this->frames.resize(static_cast<int32_t>(names->size()));
+    for (int32_t i = 0; i < static_cast<int32_t>(this->frames.size()); i++) {
         this->frames[i] = new CBmp64((*names)[i]);
         if (main_wnd->music_update_proc != nullptr) {
             main_wnd->music_update_proc();
@@ -1354,28 +1354,28 @@ void VisTavSceneAnim::LoadAnimFrames(std::vector<CString>* names) {
 
 // 4014f2 (client: 4014f1)
 void VisTavSceneAnim::FreeAnimFrames() {
-    if (this->frames.GetSize() == 0 && this->current_frame != nullptr) {
+    if (static_cast<int32_t>(this->frames.size()) == 0 && this->current_frame != nullptr) {
         delete this->current_frame;
     }
     this->current_frame = nullptr;
 
-    for (int32_t i = 0; i < this->frames.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->frames.size()); i++) {
         if (this->frames[i] != nullptr) {
             delete this->frames[i];
         }
     }
-    this->frames.RemoveAll();
+    this->frames.clear();
     this->frame_idx = -1;
 }
 
 
 // 4015c6 (client: 4015c5)
 bool VisTavSceneAnim::StepForward() {
-    if (this->frame_idx == this->frames.GetUpperBound()) {
+    if (this->frame_idx == (static_cast<int32_t>(this->frames.size()) - 1)) {
         return false;
     }
     this->frame_idx++;
-    this->current_frame = this->frames.GetAt(this->frame_idx);
+    this->current_frame = this->frames[this->frame_idx];
     return this->current_frame != nullptr;
 }
 
@@ -1386,15 +1386,15 @@ bool VisTavSceneAnim::StepBackward() {
         return false;
     }
     this->frame_idx--;
-    this->current_frame = this->frames.GetAt(this->frame_idx);
+    this->current_frame = this->frames[this->frame_idx];
     return this->current_frame != nullptr;
 }
 
 
 // 401659 (client: 401658)
 void VisTavSceneAnim::NextFrame() {
-    this->frame_idx = (this->frame_idx + 1) % this->frames.GetUpperBound();
-    this->current_frame = this->frames.GetAt(this->frame_idx);
+    this->frame_idx = (this->frame_idx + 1) % (static_cast<int32_t>(this->frames.size()) - 1);
+    this->current_frame = this->frames[this->frame_idx];
 }
 
 
@@ -1488,7 +1488,7 @@ void VisTavScene::Draw() {
         // cell rects are tavern-space (InitSceneRects positions them from this->rect), and the
         // epilogue mask offsets are tavern-space constants: the binary draws both from raw
         // tav_topleft, without this->rect (only bg/anims use it).
-        int32_t avail_count = this->vis_tav->avail_entries.GetSize();
+        int32_t avail_count = static_cast<int32_t>(this->vis_tav->avail_entries.size());
         for (int32_t i = 0; i < avail_count; i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
@@ -1513,7 +1513,7 @@ void VisTavScene::Draw() {
             }
         }
 
-        for (int32_t i = 0; i < this->vis_tav->reserved_entries.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->reserved_entries.size()); i++) {
             int32_t row = (avail_count + i) / 6;
             int32_t col = (avail_count + i) % 6;
             CPoint pt = this->roster_rects[row][col].TopLeft();
@@ -1568,32 +1568,32 @@ void VisTavScene::FreeSceneGfx() {
         }
     }
 
-    for (int32_t i = 0; i < this->roster_sprites.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->roster_sprites.size()); i++) {
         if (this->roster_sprites[i] != nullptr) {
             delete this->roster_sprites[i];
             this->roster_sprites[i] = nullptr;
         }
     }
-    this->roster_sprites.RemoveAll();
+    this->roster_sprites.clear();
 }
 
 
 // 49ced4 (client: 4a0f02)
 void VisTavScene::LoadUnitSprites() {
-    this->avail_sprites.SetSize(this->vis_tav->avail_entries.GetSize(), -1);
-    this->avail_frames.SetSize(this->vis_tav->avail_entries.GetSize(), -1);
-    this->reserved_sprites.SetSize(this->vis_tav->reserved_entries.GetSize(), -1);
-    this->reserved_frames.SetSize(this->vis_tav->reserved_entries.GetSize(), -1);
+    this->avail_sprites.resize(static_cast<int32_t>(this->vis_tav->avail_entries.size()));
+    this->avail_frames.resize(static_cast<int32_t>(this->vis_tav->avail_entries.size()));
+    this->reserved_sprites.resize(static_cast<int32_t>(this->vis_tav->reserved_entries.size()));
+    this->reserved_frames.resize(static_cast<int32_t>(this->vis_tav->reserved_entries.size()));
 
     CString name;
-    for (int32_t i = 0; i < this->vis_tav->avail_entries.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->avail_entries.size()); i++) {
         CUnit* unit = this->vis_tav->avail_entries[i];
         name.Format("graphics\\interface\\inn\\Unit%d\\sprites.16a", unit->typeId);
         this->avail_sprites[i] = new CA16(name);
         this->avail_sprites[i]->ResetPalette(0x10, 4, 0);
     }
 
-    for (int32_t i = 0; i < this->vis_tav->reserved_entries.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->reserved_entries.size()); i++) {
         CUnit* unit = this->vis_tav->reserved_entries[i];
         if (unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) {
             if (unit->unitFlags & UNIT_FLAG_MAGE) {
@@ -1642,7 +1642,7 @@ const char* VisTavScene::GetHint() {
     CPoint tav_topleft = this->vis_tav->rect.TopLeft();
     CPoint pt = CPoint(g_mousept.GetX(), g_mousept.GetY()) - tav_topleft;
 
-    for (int32_t i = 0; i < this->vis_tav->rewards.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->rewards.size()); i++) {
         int32_t row = i / 3;
         int32_t col = i % 3;
         if (this->party_rects[row][col].PtInRect(pt)) {
@@ -1679,7 +1679,7 @@ int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
     }
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        if (this->vis_tav->selection_index < this->vis_tav->avail_entries.GetSize()) {
+        if (this->vis_tav->selection_index < static_cast<int32_t>(this->vis_tav->avail_entries.size())) {
             CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
             int32_t entry = this->vis_tav->FindEntryIndexForUnit(unit);
             if (this->vis_tav->entrie_id[entry] & ScenarioTavernEntryId::HIRED_FLAG) {
@@ -1704,21 +1704,21 @@ int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
 
 // 49d1b0 (client: 4a11de)
 void VisTavScene::FreeUnitSprites() {
-    for (int32_t i = 0; i < this->avail_sprites.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->avail_sprites.size()); i++) {
         if (this->avail_sprites[i] != nullptr) {
             delete this->avail_sprites[i];
         }
     }
-    this->avail_sprites.RemoveAll();
-    this->avail_frames.RemoveAll();
+    this->avail_sprites.clear();
+    this->avail_frames.clear();
 
-    for (int32_t i = 0; i < this->reserved_sprites.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->reserved_sprites.size()); i++) {
         if (this->reserved_sprites[i] != nullptr) {
             delete this->reserved_sprites[i];
         }
     }
-    this->reserved_sprites.RemoveAll();
-    this->reserved_frames.RemoveAll();
+    this->reserved_sprites.clear();
+    this->reserved_frames.clear();
 }
 
 
@@ -1790,7 +1790,7 @@ void VisTavScene::DrawQuestRoster() {
         return;
     }
 
-    for (int32_t i = 0; i < this->vis_tav->rewards.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->rewards.size()); i++) {
         int32_t row = i / 3;
         int32_t col = i % 3;
         CPoint pt = this->party_rects[row][col].TopLeft();
@@ -1798,8 +1798,8 @@ void VisTavScene::DrawQuestRoster() {
         if (this->vis_tav->quest_id == i) {
             FillRectBrightness(tav_topleft.x + pt.x, tav_topleft.y + pt.y, tav_topleft.x + pt.x + 0x50, tav_topleft.y + pt.y + 0x50, 2);
         }
-        if (this->roster_sprites.GetSize() <= i) {
-            this->roster_sprites.SetSize(i + 1, -1);
+        if (static_cast<int32_t>(this->roster_sprites.size()) <= i) {
+            this->roster_sprites.resize(i + 1);
         }
 
         TokenEntry* entry = this->vis_tav->rewards[i];
@@ -1819,8 +1819,8 @@ void VisTavScene::DrawQuestRoster() {
             g_font2->DrawTextWithShadow(tav_topleft.x + pt.x + 3, tav_topleft.y + pt.y + 0x42, text, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
         } else {
             if (this->roster_sprites[i] == nullptr) {
-                if (this->roster_sprites.GetSize() <= i) {
-                    this->roster_sprites.SetSize(i + 1, -1);
+                if (static_cast<int32_t>(this->roster_sprites.size()) <= i) {
+                    this->roster_sprites.resize(i + 1);
                 }
                 CString path = "graphics\\inventory\\" + entry->GetSpriteName() + ".16a";
                 this->roster_sprites[i] = new CA16(path);
@@ -1899,7 +1899,7 @@ int32_t VisTavScene::HitTestRoster(CPoint* pos) {
     MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        int32_t count = this->vis_tav->avail_entries.GetSize() + this->vis_tav->reserved_entries.GetSize();
+        int32_t count = static_cast<int32_t>(this->vis_tav->avail_entries.size()) + static_cast<int32_t>(this->vis_tav->reserved_entries.size());
         for (int32_t i = 0; i < count; i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
@@ -1922,7 +1922,7 @@ int32_t VisTavScene::HitTestRoster(CPoint* pos) {
         return -1;
     }
 
-    for (int32_t i = 0; i < this->vis_tav->rewards.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->rewards.size()); i++) {
         int32_t row = i / 3;
         int32_t col = i % 3;
         if (this->party_rects[row][col].PtInRect(pt)) {
@@ -2039,7 +2039,7 @@ void VisTavSceneDruid::Draw() {
         // cell rects are tavern-space (InitSceneRects positions them from this->rect), and the
         // epilogue mask offsets are tavern-space constants: the binary draws both from raw
         // tav_topleft, without this->rect (only bg/anims use it).
-        int32_t avail_count = this->vis_tav->avail_entries.GetSize();
+        int32_t avail_count = static_cast<int32_t>(this->vis_tav->avail_entries.size());
         for (int32_t i = 0; i < avail_count; i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
@@ -2064,7 +2064,7 @@ void VisTavSceneDruid::Draw() {
             }
         }
 
-        for (int32_t i = 0; i < this->vis_tav->reserved_entries.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->reserved_entries.size()); i++) {
             int32_t row = (avail_count + i) / 6;
             int32_t col = (avail_count + i) % 6;
             CPoint pt = this->roster_rects[row][col].TopLeft();
@@ -2150,13 +2150,13 @@ void VisTavSceneDruid::FreeSceneGfx() {
         }
     }
 
-    for (int32_t i = 0; i < this->roster_sprites.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->roster_sprites.size()); i++) {
         if (this->roster_sprites[i] != nullptr) {
             delete this->roster_sprites[i];
             this->roster_sprites[i] = nullptr;
         }
     }
-    this->roster_sprites.RemoveAll();
+    this->roster_sprites.clear();
 }
 
 
@@ -2300,7 +2300,7 @@ void VisTavSceneKaarg::Draw() {
         // cell rects are tavern-space (InitSceneRects positions them from this->rect), and the
         // epilogue mask offsets are tavern-space constants: the binary draws both from raw
         // tav_topleft, without this->rect (only bg/anims use it).
-        int32_t avail_count = this->vis_tav->avail_entries.GetSize();
+        int32_t avail_count = static_cast<int32_t>(this->vis_tav->avail_entries.size());
         for (int32_t i = 0; i < avail_count; i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
@@ -2325,7 +2325,7 @@ void VisTavSceneKaarg::Draw() {
             }
         }
 
-        for (int32_t i = 0; i < this->vis_tav->reserved_entries.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->reserved_entries.size()); i++) {
             int32_t row = (avail_count + i) / 6;
             int32_t col = (avail_count + i) % 6;
             CPoint pt = this->roster_rects[row][col].TopLeft();
@@ -2430,13 +2430,13 @@ void VisTavSceneKaarg::FreeSceneGfx() {
         }
     }
 
-    for (int32_t i = 0; i < this->roster_sprites.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->roster_sprites.size()); i++) {
         if (this->roster_sprites[i] != nullptr) {
             delete this->roster_sprites[i];
             this->roster_sprites[i] = nullptr;
         }
     }
-    this->roster_sprites.RemoveAll();
+    this->roster_sprites.clear();
 }
 
 
@@ -2505,25 +2505,25 @@ void VisTavDruid::DoOpen() {
         }
     }
 
-    this->avail_entries.RemoveAll();
-    this->reserved_entries.RemoveAll();
+    this->avail_entries.clear();
+    this->reserved_entries.clear();
     for (int32_t i = 0; i < static_cast<int32_t>(this->entrie_id.size()); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
-            this->avail_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->avail_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         } else {
-            this->reserved_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->reserved_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         }
     }
 
-    if (this->avail_entries.GetSize() + this->reserved_entries.GetSize() != 0) {
+    if (static_cast<int32_t>(this->avail_entries.size()) + static_cast<int32_t>(this->reserved_entries.size()) != 0) {
         this->selection_index = 0;
     } else {
         this->selection_index = -1;
     }
 
     g_StructEnter.RebuildFromMap();
-    this->selected_entries.Copy(g_StructEnter.structure_list);
+    this->selected_entries = g_StructEnter.structure_list;
     this->select_party = g_StructEnter.FindFlaggedStructureUnit();
 
     this->map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
@@ -2633,19 +2633,19 @@ void VisTavDruid::DoClose(uint32_t code) {
 
     this->FreeTavernSfx();
 
-    this->avail_entries.RemoveAll();
-    this->selected_entries.RemoveAll();
-    this->reserved_entries.RemoveAll();
+    this->avail_entries.clear();
+    this->selected_entries.clear();
+    this->reserved_entries.clear();
 
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
 
-    while (this->rewards.GetSize() != 0) {
+    while (static_cast<int32_t>(this->rewards.size()) != 0) {
         TokenEntry* entry = this->rewards[0];
         if (entry != nullptr) {
             delete entry;
         }
-        this->rewards.RemoveAt(0, 1);
+        VecRemoveAt(this->rewards, 0, 1);
     }
 }
 
@@ -2670,7 +2670,7 @@ void VisTavDruid::OnCreate() {
     this->AddChild(this->scene);
 
     this->selection_index = 0;
-    this->avail_entries.RemoveAll();
+    this->avail_entries.clear();
     this->quest_map = new QuestMap();
 }
 
@@ -2763,25 +2763,25 @@ void VisTavKaarg::DoOpen() {
         }
     }
 
-    this->avail_entries.RemoveAll();
-    this->reserved_entries.RemoveAll();
+    this->avail_entries.clear();
+    this->reserved_entries.clear();
     for (int32_t i = 0; i < static_cast<int32_t>(this->entrie_id.size()); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
-            this->avail_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->avail_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         } else {
-            this->reserved_entries.Add(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->reserved_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         }
     }
 
-    if (this->avail_entries.GetSize() + this->reserved_entries.GetSize() != 0) {
+    if (static_cast<int32_t>(this->avail_entries.size()) + static_cast<int32_t>(this->reserved_entries.size()) != 0) {
         this->selection_index = 0;
     } else {
         this->selection_index = -1;
     }
 
     g_StructEnter.RebuildFromMap();
-    this->selected_entries.Copy(g_StructEnter.structure_list);
+    this->selected_entries = g_StructEnter.structure_list;
     this->select_party = g_StructEnter.FindFlaggedStructureUnit();
 
     this->map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
@@ -2911,19 +2911,19 @@ void VisTavKaarg::DoClose(uint32_t code) {
 
     this->FreeTavernSfx();
 
-    this->avail_entries.RemoveAll();
-    this->selected_entries.RemoveAll();
-    this->reserved_entries.RemoveAll();
+    this->avail_entries.clear();
+    this->selected_entries.clear();
+    this->reserved_entries.clear();
 
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
 
-    while (this->rewards.GetSize() != 0) {
+    while (static_cast<int32_t>(this->rewards.size()) != 0) {
         TokenEntry* entry = this->rewards[0];
         if (entry != nullptr) {
             delete entry;
         }
-        this->rewards.RemoveAt(0, 1);
+        VecRemoveAt(this->rewards, 0, 1);
     }
 }
 
@@ -2948,7 +2948,7 @@ void VisTavKaarg::OnCreate() {
     this->AddChild(this->scene);
 
     this->selection_index = 0;
-    this->avail_entries.RemoveAll();
+    this->avail_entries.clear();
     this->quest_map = new QuestMap();
 }
 

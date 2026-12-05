@@ -21,13 +21,13 @@ public:
     void LoadPathmap(); // 473508 (client: 477258)
     void FreePathmap(); // 4735e2 (client: 477332)
     void BuildAdjacency(); // 47362d (client: 47737d)
-    int32_t FloodFill(int32_t x, int32_t y, uint16_t mark, CArray<CPoint>* foundPoints); // 47391f (client: 47766f)
+    int32_t FloodFill(int32_t x, int32_t y, uint16_t mark, std::vector<CPoint>* foundPoints); // 47391f (client: 47766f)
 
 public:
     CBmp256* pathmap; //0x0
     int32_t nodeCount; //0x4
-    CArray<CPoint>*** adjacencyMatrix; //0x8
-    CArray<CPoint> nodePoints; //0xc
+    std::vector<CPoint>*** adjacencyMatrix; //0x8
+    std::vector<CPoint> nodePoints; //0xc
     uint16_t visitedGrid[640][480]; //0x20
     uint8_t* bmp_data; // 0x96020
     CPoint floodPos; // 0x96024
@@ -86,9 +86,9 @@ public:
     CBmp64* scrollp3_bmp; //0x9c
     CBmp64* scrollp2_bmp; //0xa0
     std::vector<uint16_t> locationAvailabilityFlags; //0xa4
-    CArray<CRect> locationHitRects; //0xb8
-    CArray<CPoint> locationPoints; //0xcc
-    CArray<CPoint> travelRoutePoints; //0xe0
+    std::vector<CRect> locationHitRects; //0xb8
+    std::vector<CPoint> locationPoints; //0xcc
+    std::vector<CPoint> travelRoutePoints; //0xe0
     CSize heroBitmapSize; //0xf4
     CPoint heroDrawPoint; //0xfc
     CPoint currentLocationPoint; //0x104
@@ -102,8 +102,8 @@ public:
     uint32_t bestRouteCost; //0x138
     GlobalMapRouteArray routeNodeIndices; //0x13c
     void* routeAdjacencyMatrix; //0x154
-    CArray<CPoint> graphNodePoints; //0x158
-    CArray<DWORD> locationMetadata; //0x16c
+    std::vector<CPoint> graphNodePoints; //0x158
+    std::vector<DWORD> locationMetadata; //0x16c
     CSound snd_scrollup; //0x180
     CSound snd_scrolldn; //0x184
     CSound snd_point1; //0x188

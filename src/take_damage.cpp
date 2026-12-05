@@ -89,10 +89,10 @@ int32_t TakeDamage::GetScreenY() {
 
 
 // 45dea1 (client: 461ac1)
-void __cdecl TakeDamage::AddDamage(CArray<TakeDamage>* arr, const TakeDamage& dmg) {
+void __cdecl TakeDamage::AddDamage(std::vector<TakeDamage>* arr, const TakeDamage& dmg) {
 
-    for (int i = 0; i < arr->GetSize(); i++) {
-        TakeDamage& b = arr->ElementAt(i);
+    for (int i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+        TakeDamage& b = (*arr)[i];
         if (b.cunit == dmg.cunit && b.burst_id == dmg.burst_id) {
             b.dmg += dmg.dmg;
             b.txt.Format("%d", b.dmg);
@@ -100,19 +100,19 @@ void __cdecl TakeDamage::AddDamage(CArray<TakeDamage>* arr, const TakeDamage& dm
         }
     }
 
-    arr->Add(dmg);
+    arr->push_back(dmg);
 }
 
 // 45ddf6 (client: 461a16)
-void __cdecl TakeDamage::DrawDamages(CArray<TakeDamage>* arr) {
-    if (arr->GetSize() == 0) {
+void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
+    if (static_cast<int32_t>(arr->size()) == 0) {
         return;
     }
 
     LockBackSurface();
-    for (int i = 0; i < arr->GetSize(); i++) {
-        if (arr->ElementAt(i).Draw() == 0) {
-            arr->RemoveAt(i);
+    for (int i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+        if ((*arr)[i].Draw() == 0) {
+            VecRemoveAt(*arr, i);
             i--;
         }
     }
@@ -120,19 +120,19 @@ void __cdecl TakeDamage::DrawDamages(CArray<TakeDamage>* arr) {
 }
 
 // 45de65 (client: 461a85)
-void __cdecl TakeDamage::UpdateDamages(CArray<TakeDamage>* arr) {
-    for (int i = 0; i < arr->GetSize(); i++) {
-        arr->ElementAt(i).Update();
+void __cdecl TakeDamage::UpdateDamages(std::vector<TakeDamage>* arr) {
+    for (int i = 0; i < static_cast<int32_t>(arr->size()); i++) {
+        (*arr)[i].Update();
     }
 }
 
 #ifdef A2CLIENT
 // Retail bug fix: drop every label that references a unit which is about to
 // be deleted, so Draw() cannot dereference a freed CUnit*.
-void __cdecl TakeDamage::RemoveDamagesFor(CArray<TakeDamage>* arr, CUnit* ct) {
-    for (int i = arr->GetSize() - 1; i >= 0; i--) {
-        if (arr->ElementAt(i).cunit == ct) {
-            arr->RemoveAt(i);
+void __cdecl TakeDamage::RemoveDamagesFor(std::vector<TakeDamage>* arr, CUnit* ct) {
+    for (int i = static_cast<int32_t>(arr->size()) - 1; i >= 0; i--) {
+        if ((*arr)[i].cunit == ct) {
+            VecRemoveAt(*arr, i);
         }
     }
 }

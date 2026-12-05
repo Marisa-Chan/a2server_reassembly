@@ -57,17 +57,17 @@ void VisFameDocument::Draw() {
 void VisFameDocument::LoadBitmaps() {
     this->FreeBitmaps();
     this->bmp_sheet = new CBmp64("graphics\\interface\\Docs\\sheet.bmp");
-    this->bmp_leftarrow.SetSize(3, -1);
+    this->bmp_leftarrow.resize(3);
     this->bmp_leftarrow[0] = new CBmp64("graphics\\interface\\Docs\\Arrows\\00_l.bmp");
     this->bmp_leftarrow[1] = new CBmp64("graphics\\interface\\Docs\\Arrows\\01_l.bmp");
     this->bmp_leftarrow[2] = new CBmp64("graphics\\interface\\Docs\\Arrows\\11_l.bmp");
     this->bmp_cur_left = this->bmp_leftarrow[0];
-    this->bmp_rightarrow.SetSize(3, -1);
+    this->bmp_rightarrow.resize(3);
     this->bmp_rightarrow[0] = new CBmp64("graphics\\interface\\Docs\\Arrows\\00_r.bmp");
     this->bmp_rightarrow[1] = new CBmp64("graphics\\interface\\Docs\\Arrows\\01_r.bmp");
     this->bmp_rightarrow[2] = new CBmp64("graphics\\interface\\Docs\\Arrows\\11_r.bmp");
     this->bmp_cur_right = this->bmp_rightarrow[0];
-    this->bmp_okbutton.SetSize(4, -1);
+    this->bmp_okbutton.resize(4);
     this->bmp_okbutton[0] = new CBmp64("graphics\\interface\\Docs\\OK\\Ok_off.bmp");
     this->bmp_okbutton[1] = new CBmp64("graphics\\interface\\Docs\\OK\\Ok_on.bmp");
     this->bmp_okbutton[2] = new CBmp64("graphics\\interface\\Docs\\OK\\Ok_l_off.bmp");
@@ -82,29 +82,29 @@ void VisFameDocument::FreeBitmaps() {
         delete this->bmp_sheet;
     }
     this->bmp_sheet = nullptr;
-    for (int32_t i = 0; i < this->bmp_leftarrow.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_leftarrow.size()); i++) {
         if (this->bmp_leftarrow[i] != nullptr) {
             delete this->bmp_leftarrow[i];
         }
         this->bmp_leftarrow[i] = nullptr;
     }
-    this->bmp_leftarrow.RemoveAll();
+    this->bmp_leftarrow.clear();
     this->bmp_cur_left = nullptr;
-    for (int32_t i = 0; i < this->bmp_rightarrow.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_rightarrow.size()); i++) {
         if (this->bmp_rightarrow[i] != nullptr) {
             delete this->bmp_rightarrow[i];
         }
         this->bmp_rightarrow[i] = nullptr;
     }
-    this->bmp_rightarrow.RemoveAll();
+    this->bmp_rightarrow.clear();
     this->bmp_cur_right = nullptr;
-    for (int32_t i = 0; i < this->bmp_okbutton.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_okbutton.size()); i++) {
         if (this->bmp_okbutton[i] != nullptr) {
             delete this->bmp_okbutton[i];
         }
         this->bmp_okbutton[i] = nullptr;
     }
-    this->bmp_okbutton.RemoveAll();
+    this->bmp_okbutton.clear();
     this->bmp_cur_ok = nullptr;
 }
 
@@ -112,7 +112,7 @@ void VisFameDocument::FreeBitmaps() {
 // 4ae41b (client: 4b2d5b)
 void VisFameDocument::ClearDocs() {
     if (this->fame != nullptr) {
-        for (int32_t i = 0; i < this->fame->m_Documents.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(this->fame->m_Documents.size()); i++) {
             this->fame->m_Documents[i].Clear();
         }
     }
@@ -122,7 +122,7 @@ void VisFameDocument::ClearDocs() {
 // 4ae3c6 (client: 4b2d06)
 void VisFameDocument::LoadDocs() {
     this->ClearDocs();
-    for (int32_t i = 0; i < this->fame->m_Documents.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->fame->m_Documents.size()); i++) {
         this->fame->m_Documents[i].LoadDocument();
     }
 }
@@ -164,7 +164,7 @@ void VisFameDocument::UpdateArrowStates() {
             this->bmp_cur_left = this->bmp_leftarrow[0];
         }
     }
-    int32_t last = this->fame->m_Documents.GetUpperBound();
+    int32_t last = (static_cast<int32_t>(this->fame->m_Documents.size()) - 1);
     if (this->selected_doc == last) {
         FameDocumentView& doc = this->fame->m_Documents[this->selected_doc];
         if (static_cast<int32_t>(doc.wrapped_lines.size()) <= (int32_t)doc.top_line + 0x15) {
@@ -179,7 +179,7 @@ void VisFameDocument::NextDoc() {
     FameDocumentView& doc = this->fame->m_Documents[this->selected_doc];
     if (!doc.ScrollDown()) {
         this->selected_doc = this->selected_doc + 1;
-        int32_t last = this->fame->m_Documents.GetUpperBound();
+        int32_t last = (static_cast<int32_t>(this->fame->m_Documents.size()) - 1);
         if (this->selected_doc >= last) {
             this->selected_doc = last;
         }
@@ -320,7 +320,7 @@ void VisFameHall::Draw() {
         if (this->bmp_cur_close != nullptr) {
             this->bmp_cur_close->Draw(top_left.x + this->close_rect.left, top_left.y + this->close_rect.top, 0, 0, 0);
         }
-        for (int32_t i = 0; i < this->name_rects.GetSize(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(this->name_rects.size()); i++) {
             str.Format("%d.", i + 1);
             g_font4->DrawTextWithShadow(top_left.x + this->rank_rects[i].left, top_left.y + this->rank_rects[i].top, str, CGameFont::ALIGN_LEFT_TOP, palette_brown_derby->GetPalette(0), 1);
             FameHallEntry& entry = this->fame->m_Entries[i];
@@ -398,9 +398,9 @@ void VisFameHall::DoOpen() {
     this->fame = &main_wnd->m_FameHall;
     this->LoadBitmaps();
     this->LoadSounds();
-    this->name_rects.SetSize(this->fame->m_Entries.GetSize(), -1);
-    this->rank_rects.SetSize(this->fame->m_Entries.GetSize(), -1);
-    this->score_rects.SetSize(this->fame->m_Entries.GetSize(), -1);
+    this->name_rects.resize(static_cast<int32_t>(this->fame->m_Entries.size()));
+    this->rank_rects.resize(static_cast<int32_t>(this->fame->m_Entries.size()));
+    this->score_rects.resize(static_cast<int32_t>(this->fame->m_Entries.size()));
     this->UpdateRects();
     this->visible_flag = 1;
     this->VisScreen::DoOpen();
@@ -423,7 +423,7 @@ void VisFameHall::DoClose(uint32_t code) {
     this->FreeBitmaps();
     this->FreeSounds();
     this->fame = nullptr;
-    this->name_rects.RemoveAll();
+    this->name_rects.clear();
     this->VisScreen::DoClose(code);
     g_mousept.EnableHint();
 }
@@ -455,7 +455,7 @@ void VisFameHall::DrawBackground(CRect* rect) {
 
 // 45cfae (client: 460bde)
 void VisFameHall::UpdateRects() {
-    for (int32_t i = 0; i < this->name_rects.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->name_rects.size()); i++) {
         int32_t font_h = g_font4->GetHeight();
         int32_t y = (int32_t)(font_h * (i * 1.5)) + 0x91;
         this->rank_rects[i] = CRect(CPoint(0x91, y), CSize(0x19, font_h));
@@ -654,7 +654,7 @@ void CFameHall::SetDifficulty(uint32_t difficulty) {
 
 // 4ac566 (client: 4b0576)
 uint32_t CFameHall::AddTextDocument(int32_t doc_id) {
-    for (uint32_t i = 0; i < this->m_Documents.GetSize(); i++) {
+    for (uint32_t i = 0; i < static_cast<int32_t>(this->m_Documents.size()); i++) {
         FameDocumentView& fame = this->m_Documents[i];
         if (fame.GetDocId() == doc_id && fame.GetIsText() != 0) {
             return 0;
@@ -663,7 +663,7 @@ uint32_t CFameHall::AddTextDocument(int32_t doc_id) {
 
     FameDocumentView f;
     f.SetDocument(doc_id, 1);
-    this->m_Documents.Add(f);
+    this->m_Documents.push_back(f);
 
     return 1;
 }
@@ -689,10 +689,10 @@ void CFameHall::SeedDefaultEntries() {
 
 // 4ac839 (client: 4b0849) - save m_Entries to file
 void CFameHall::SaveEntries(BinaryFile* file) {
-    int32_t count = this->m_Entries.GetSize();
+    int32_t count = static_cast<int32_t>(this->m_Entries.size());
     file->Write(&count, 4);
 
-    for (int32_t i = 0; i < this->m_Entries.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->m_Entries.size()); i++) {
         FameHallEntry& fame = this->m_Entries[i];
 
         int32_t len = fame.str.GetLength() + 1;
@@ -710,9 +710,9 @@ void CFameHall::LoadEntries(BinaryFile* file) {
     file->Read(&num, 4);
     
     if (num == 0) {
-        this->m_Entries.RemoveAll();
+        this->m_Entries.clear();
     } else {
-        this->m_Entries.SetSize(num);
+        this->m_Entries.resize(num);
         for (uint32_t i = 0; i < num; i++) {
             uint32_t t;
             file->Read(&t, 4);
@@ -733,7 +733,7 @@ void CFameHall::LoadEntries(BinaryFile* file) {
 
 // 4ac706 (client: 4b0716)
 void CFameHall::SaveDocuments(BinaryFile* file) {
-    int32_t num = this->m_Documents.GetSize();
+    int32_t num = static_cast<int32_t>(this->m_Documents.size());
     file->Write(&num, 4);
 
     for (uint32_t i = 0; i < num; i++) {
@@ -751,7 +751,7 @@ void CFameHall::SaveDocuments(BinaryFile* file) {
 void CFameHall::LoadDocuments(BinaryFile* file) {
     int32_t cnt;
     file->Read(&cnt, 4);
-    this->m_Documents.SetSize(cnt);
+    this->m_Documents.resize(cnt);
 
     for (int i = 0; i < cnt; i++) {
         FameDocumentView& fame = this->m_Documents[i];
@@ -766,24 +766,24 @@ void CFameHall::LoadDocuments(BinaryFile* file) {
 
 // 4ac3ce (client: 4b03de)
 void CFameHall::AddEntry(const FameHallEntry& fame) {
-    if (this->m_Entries.GetSize() == 0) {
-        this->m_Entries.Add(fame);
+    if (static_cast<int32_t>(this->m_Entries.size()) == 0) {
+        this->m_Entries.push_back(fame);
     } else {
         int32_t i = 0;
-        for (i = 0; i < this->m_Entries.GetSize(); i++) {
+        for (i = 0; i < static_cast<int32_t>(this->m_Entries.size()); i++) {
             FameHallEntry& f = this->m_Entries[i];
             if (f.score <= fame.score) {
-                this->m_Entries.InsertAt(i, fame);
+                VecInsertAt(this->m_Entries, i, fame);
                 break;
             }
         }
-        if (i == this->m_Entries.GetSize()) {
-            this->m_Entries.Add(fame);
+        if (i == static_cast<int32_t>(this->m_Entries.size())) {
+            this->m_Entries.push_back(fame);
         }
     }
 
-    if (this->m_Entries.GetSize() > this->m_nMaxEntries) {
-        this->m_Entries.SetSize(this->m_nMaxEntries);
+    if (static_cast<int32_t>(this->m_Entries.size()) > this->m_nMaxEntries) {
+        this->m_Entries.resize(this->m_nMaxEntries);
     }
 }
 

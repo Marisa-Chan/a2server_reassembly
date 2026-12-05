@@ -259,7 +259,7 @@ uint16_t g_ColorAddMask; //660f60
 uint8_t g_TerrainHelper[128][128]; //659d20
 
 RGBQUAD g_human_pals_data[16][256]; //661118
-CArray<CGamePalette*> g_Human_palettes; //6610c8
+std::vector<CGamePalette*> g_Human_palettes; //6610c8
 
 Array2D<CBmp256*, 4, 32> g_ter_tiles; //665130
 
@@ -5785,27 +5785,27 @@ void UnloadGraphics() {
 
 // 47c6cd (client: 480587)
 void UnloadUnitGfxFiles() {
-    for (int32_t i = 0; i < g_UnitGfxFiles.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_UnitGfxFiles.size()); i++) {
         UnitGfxFile* gfx = g_UnitGfxFiles[i];
         if (gfx != nullptr) {
             delete gfx;
         }
     }
-    for (int32_t i = 0; i < g_VFX_info.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_VFX_info.size()); i++) {
         UnitVFXInfo* vfx = g_VFX_info[i];
         if (vfx != nullptr) {
             delete vfx;
         }
     }
-    g_UnitGfxFiles.RemoveAll();
-    g_VFX_info.RemoveAll();
-    for (int32_t i = 0; i < g_Human_palettes.GetSize(); i++) {
+    g_UnitGfxFiles.clear();
+    g_VFX_info.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(g_Human_palettes.size()); i++) {
         CGamePalette* pal = g_Human_palettes[i];
         if (pal != nullptr) {
             delete pal;
         }
     }
-    g_Human_palettes.RemoveAll();
+    g_Human_palettes.clear();
 }
 
 // 460c37 (client: 464849)

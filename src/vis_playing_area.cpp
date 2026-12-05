@@ -148,7 +148,7 @@ void VisPlayingArea::CloseHatOverlays() {
 
             // Drop any already-queued MAIN_MSG_CHILD_CLOSED for `child` so OnChildScreenClosed
             // cannot double-delete it or clear DIALOG_MASK_POPUP for the next overlay.
-            CArray<MSG> kept_msgs;
+            std::vector<MSG> kept_msgs;
             bool quit_seen = false;
             WPARAM quit_code = 0;
             MSG msg;
@@ -159,10 +159,10 @@ void VisPlayingArea::CloseHatOverlays() {
                     break;
                 }
                 if ((CVisualObject*)msg.wParam != child) {
-                    kept_msgs.Add(msg);
+                    kept_msgs.push_back(msg);
                 }
             }
-            for (int32_t i = 0; i < kept_msgs.GetSize(); i++) {
+            for (int32_t i = 0; i < static_cast<int32_t>(kept_msgs.size()); i++) {
                 PostMessageA(wnd->m_hWnd, kept_msgs[i].message, kept_msgs[i].wParam, kept_msgs[i].lParam);
             }
             if (quit_seen) {
@@ -282,7 +282,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case HAT_SCORE_CLEAR:
             // client: 4177e6 — clear the hat DM name/score lists
             this->hat_name_list.clear();
-            this->hat_score_list.RemoveAll();
+            this->hat_score_list.clear();
             break;
 
         case HAT_SCORE_UPDATE: {
@@ -297,11 +297,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             if (i == static_cast<int32_t>(this->hat_name_list.size())) {
                 this->hat_name_list.push_back(name);
-                this->hat_score_list.Add(packet_join->__as_dword);
+                this->hat_score_list.push_back(packet_join->__as_dword);
             }
             // client: 41ffe6 — stable bubble sort descending by signed score
-            for (int32_t j = 0; j < this->hat_score_list.GetSize(); j++) {
-                for (int32_t k = 0; k < this->hat_score_list.GetSize() - 1; k++) {
+            for (int32_t j = 0; j < static_cast<int32_t>(this->hat_score_list.size()); j++) {
+                for (int32_t k = 0; k < static_cast<int32_t>(this->hat_score_list.size()) - 1; k++) {
                     if (this->hat_score_list[k] < this->hat_score_list[k + 1]) {
                         int32_t tmp_score = this->hat_score_list[k];
                         this->hat_score_list[k] = this->hat_score_list[k + 1];
@@ -344,8 +344,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             CUnit* u = this->GetMyUnit();
             if (u) {
                 wnd->m_GameSession.AutosaveCharacter();
-                if (u->tokenEntries.GetSize()) {
-                    TokenEntry* gitem = u->tokenEntries[u->tokenEntries.GetUpperBound()];
+                if (static_cast<int32_t>(u->tokenEntries.size())) {
+                    TokenEntry* gitem = u->tokenEntries[(static_cast<int32_t>(u->tokenEntries.size()) - 1)];
                     if (gitem->IsEmpty()) {
                         gitem->count = this->my_main_unit->gold;
                     }
@@ -491,7 +491,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     pdata += 2;
                 }
 
-                if (ownerid >= this->map_players.GetSize()) {
+                if (ownerid >= static_cast<int32_t>(this->map_players.size())) {
                     if (g_EnableTrace != 0) {
                         sprintf(buf, "Invalid owner. Unit(ext) id=%d", packet_unit->unit_id);
                         this->msglog.Add(buf, clrsh_TechBlack, 30000);
@@ -853,7 +853,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                             ct->controlGroupMask = 0;
                             ct->effect_timers.clear();
-                            ct->transientVisualElements.RemoveAll();
+                            ct->transientVisualElements.clear();
                             if (ct->IsSelected() != 0) {
                                 ct->SetSelected(0);
                                 this->UpdateSelectionState();
@@ -864,7 +864,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         case 5:
                             ct->controlGroupMask = 0;
                             ct->effect_timers.clear();
-                            ct->transientVisualElements.RemoveAll();
+                            ct->transientVisualElements.clear();
                             if (ct->IsSelected() != 0) {
                                 ct->SetSelected(0);
                                 this->UpdateSelectionState();
@@ -1203,9 +1203,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             case ITEM_LIST_INVENTORY: {
                 if (MapLookup(this->objects, packet_state->building_id, *(CGameObject**)&ct) != 0) {
                     if ((packet_state->mode & ITEM_LIST_PARTIAL_UPDATE) == 0) {
-                        ct->tokenEntries.RemoveAll();
+                        ct->tokenEntries.clear();
                     } else {
-                        int num = ct->tokenEntries.GetSize();
+                        int num = static_cast<int32_t>(ct->tokenEntries.size());
 
                         if ((ct->unitFlags & UNIT_FLAG_TOKEN_GOLD_ENTRY) != 0) {
                             num--;
@@ -1240,7 +1240,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         }
 
                         for (int i = 0; i < packet_state->entry_count; i++) {
-                            if ((i + packet_state->start_index) < ct->tokenEntries.GetSize()) {
+                            if ((i + packet_state->start_index) < static_cast<int32_t>(ct->tokenEntries.size())) {
                                 TokenEntry* o = ct->tokenEntries[i + packet_state->start_index];
                                 if (o) {
                                     delete o;
@@ -1249,10 +1249,10 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
                         }
 
-                        ct->tokenEntries.RemoveAt(packet_state->start_index, packet_state->entry_count);
+                        VecRemoveAt(ct->tokenEntries, packet_state->start_index, packet_state->entry_count);
 
                         if ((ct->unitFlags & UNIT_FLAG_TOKEN_GOLD_ENTRY) != 0) {
-                            ct->tokenEntries.RemoveAt(ct->tokenEntries.GetUpperBound());
+                            VecRemoveAt(ct->tokenEntries, (static_cast<int32_t>(ct->tokenEntries.size()) - 1));
                         }
                     }
 
@@ -1262,7 +1262,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         obj->slot_code = 2;
 
                         if (obj->HasKnownName()) {
-                            ct->tokenEntries.InsertAt(i + packet_state->start_index, obj, 1);
+                            VecInsertAt(ct->tokenEntries, i + packet_state->start_index, obj, 1);
                         } else if (g_EnableTrace) {
                             // client 40dac9: only items without a known name are
                             // reported as invalid (mode 1 does the same).
@@ -1295,7 +1295,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
                             uint8_t *pdata = packet_state->data;
                             for (int i = 0; i < packet_state->entry_count; i++) {
-                                if (i + packet_state->start_index < this->hero_inventory.GetSize()) {
+                                if (i + packet_state->start_index < static_cast<int32_t>(this->hero_inventory.size())) {
                                     Item* itm = this->hero_inventory[i + packet_state->start_index];
                                     if (itm) {
                                         delete itm;
@@ -1303,16 +1303,16 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 }
 
                                 Item * itm = ReadItem(&pdata);
-                                this->hero_inventory.SetAtGrow(i + packet_state->start_index, itm);
+                                VecSetAtGrow(this->hero_inventory, i + packet_state->start_index, itm);
                             }
 
                             if ((packet_state->mode & ITEM_LIST_PARTIAL_UPDATE) == 0) {
-                                this->hero_inventory.SetSize(packet_state->entry_count);
+                                this->hero_inventory.resize(packet_state->entry_count);
                             }
                             
                             packet_state->data_size = 0;
 
-                            for (int i = 0; i < this->hero_inventory.GetSize(); i++) {
+                            for (int i = 0; i < static_cast<int32_t>(this->hero_inventory.size()); i++) {
                                 this->hero_inventory[i]->StoreToPacket(packet_state, 0);
                             }
 
@@ -1332,7 +1332,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         gt->flg = 0;
                         gt->mods_count = 0;
                         gt->slot_code = 2;
-                        ct->tokenEntries.Add(gt);
+                        ct->tokenEntries.push_back(gt);
                     }
 
                     this->UpdateSelectionState();
@@ -1361,7 +1361,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             case ITEM_LIST_SHELF_2:
             case ITEM_LIST_SHELF_3:
             case ITEM_LIST_SHELF_4: {
-                CArray<TokenEntry*> tmp;
+                std::vector<TokenEntry*> tmp;
 
                 uint8_t* pdata = packet_state->data;
 
@@ -1374,7 +1374,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     }
                     
                     if (d0->HasKnownName()) {
-                        tmp.Add(d0);
+                        tmp.push_back(d0);
                     } else {
                         if (g_EnableTrace) {
                             CString logstr = "Invalid item in shop " + d0->GetSpriteName();
@@ -1397,19 +1397,19 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if (shop != nullptr) {
                     shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, (uint32_t)&tmp);
                 } else {
-                    for (int32_t i = 0; i < tmp.GetSize(); i++) {
+                    for (int32_t i = 0; i < static_cast<int32_t>(tmp.size()); i++) {
                         delete tmp[i];
                     }
-                    tmp.RemoveAll();
+                    tmp.clear();
                 }
 #else
                 if ((wnd->dialogsMask & DIALOG_MASK_SHOP) == 0) {
-                    for (int i = 0; i < tmp.GetSize(); i++) {
+                    for (int i = 0; i < static_cast<int32_t>(tmp.size()); i++) {
                         if (tmp[i]) {
                             delete tmp[i];
                         }
                     }
-                    tmp.RemoveAll();
+                    tmp.clear();
                 } else {
                     wnd->vis_root->FindChild(1000)->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, (uint32_t)&tmp);
                 }
@@ -1429,7 +1429,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     for (int i = 0; i < packet_state->entry_count; i++) {
                         TokenEntry* d0 = new TokenEntry(&pdata, 0);
                         if (d0->HasKnownName() || d0->item_id > ItemId::GOLD_PSEUDO_MIN) {
-                            tavern->rewards.Add(d0);
+                            tavern->rewards.push_back(d0);
                         //WAT ?  else - delete ???
                         }
                     }
@@ -1468,7 +1468,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                 pak->SetVals(packet_sack->unit_id, 1, packet_sack->xpos, packet_sack->ypos, 0, 0, 0, 0, 1);
 
-                pak->map_player = this->my_main_unit != nullptr ? this->my_main_unit : (this->map_players.GetSize() > 0 ? this->map_players[0] : nullptr);
+                pak->map_player = this->my_main_unit != nullptr ? this->my_main_unit : (static_cast<int32_t>(this->map_players.size()) > 0 ? this->map_players[0] : nullptr);
                 pak->typeId = packet_sack->type_id & 0x3f;
                 if (pak->typeId > 5) {
                     pak->typeId = 5;
@@ -1514,7 +1514,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             // client 40dac9: the whole move-broadcast handler is gated on the
             // join being complete (scenario).
             if (this->scenario != 0) {
-            if ((packet_move->type_id & 1) == 0 || packet_move->type_id >= g_ProjectileInfos.GetSize() || g_ProjectileInfos[packet_move->type_id] == nullptr) {
+            if ((packet_move->type_id & 1) == 0 || packet_move->type_id >= static_cast<int32_t>(g_ProjectileInfos.size()) || g_ProjectileInfos[packet_move->type_id] == nullptr) {
                 CUnit* ct = nullptr;
                 if (MapLookup(this->objects, packet_move->unit_id, *(CGameObject**)&ct) == 0) {
                     if (g_EnableTrace != 0) {
@@ -1526,7 +1526,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     ct->action = ACTION_CAST;
                     ct->action_phase = 0;
 
-                    if (packet_move->type_id < g_ProjectileInfos.GetSize() && g_ProjectileInfos[packet_move->type_id] != nullptr) {
+                    if (packet_move->type_id < static_cast<int32_t>(g_ProjectileInfos.size()) && g_ProjectileInfos[packet_move->type_id] != nullptr) {
                         if (g_ProjectileInfos[packet_move->type_id]->homing == 0) {
                             ct->action_x = packet_move->x * 0x100 + 0x80;
                             ct->action_y = packet_move->y * 0x100 + 0x80;
@@ -1636,9 +1636,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 ct->action = ACTION_CAST;
                 ct->action_phase = 0;
 
-                ct->actionTargets.RemoveAll();
+                ct->actionTargets.clear();
                 for (int i = 1; i < packet_terrain->count; i++) {
-                    ct->actionTargets.Add(packet_terrain->buf[i]);
+                    ct->actionTargets.push_back(packet_terrain->buf[i]);
                 }
 
                 ct->action_target = packet_terrain->buf[1];
@@ -1651,7 +1651,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case EFFECT_FROM: {
             // client 40dac9: gated on scenario.
             if (this->scenario != 0) {
-            if (packet_move->type_id >= g_ProjectileInfos.GetSize() || g_ProjectileInfos[packet_move->type_id] == nullptr) {
+            if (packet_move->type_id >= static_cast<int32_t>(g_ProjectileInfos.size()) || g_ProjectileInfos[packet_move->type_id] == nullptr) {
                 break;
             }
             CProjectile* pj = new CProjectile();
@@ -1710,10 +1710,10 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 pj->render_x = pj->x_pos;
                 pj->render_y = pj->y_pos;
 
-                pj->actionTargets.RemoveAll();
+                pj->actionTargets.clear();
 
                 for (int i = 1; i < packet_terrain->count; i++) {
-                    pj->actionTargets.Add(packet_terrain->buf[i]);
+                    pj->actionTargets.push_back(packet_terrain->buf[i]);
                 }
 
                 pj->action_target = packet_terrain->buf[1];
@@ -1744,7 +1744,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         break;
 
         case CHAT: {
-            if (packet_join->player_id == 0 || packet_join->player_id >= this->map_players.GetSize() || this->map_players[packet_join->player_id] == nullptr) {
+            if (packet_join->player_id == 0 || packet_join->player_id >= static_cast<int32_t>(this->map_players.size()) || this->map_players[packet_join->player_id] == nullptr) {
                 this->msglog.Add(packet_join->name, clr_log_sblack, 10000);
             } else if (this->my_main_unit == nullptr || this->my_main_unit->IsMuted(packet_join->player_id) == 0 || packet_join->token_id == CHAT_TYPE_GLOBAL) {
                 MapPlayerData* dat = this->map_players[packet_join->player_id];
@@ -1843,7 +1843,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_PLAYER_JOINED_NEW:
-                if (this->my_main_unit == nullptr || packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                if (this->my_main_unit == nullptr || packet_2dwords->param2 >= static_cast<int32_t>(this->map_players.size()) || this->map_players[packet_2dwords->param2] == nullptr) {
                     break;
                 }
                 if (packet_2dwords->param2 != this->my_main_unit->index) {
@@ -1853,7 +1853,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_PLAYER_JOINED:
-                if (this->my_main_unit == nullptr || packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                if (this->my_main_unit == nullptr || packet_2dwords->param2 >= static_cast<int32_t>(this->map_players.size()) || this->map_players[packet_2dwords->param2] == nullptr) {
                     break;
                 }
                 if (packet_2dwords->param2 == this->my_main_unit->index) {
@@ -1865,7 +1865,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_PLAYER_FLAGGED:
-                if (packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                if (packet_2dwords->param2 >= static_cast<int32_t>(this->map_players.size()) || this->map_players[packet_2dwords->param2] == nullptr) {
                     break;
                 }
                 sprintf(buf, "%s %s %s", TxtFile::AllLines[0xdd], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xde]);
@@ -1877,7 +1877,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_CHEAT_FAILED:
-                if (packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                if (packet_2dwords->param2 >= static_cast<int32_t>(this->map_players.size()) || this->map_players[packet_2dwords->param2] == nullptr) {
                     break;
                 }
                 sprintf(buf, "%s %s %s", TxtFile::AllLines[0xdf], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xe0]);
@@ -1889,7 +1889,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case TEAM_NOTIFY_CHEAT_OK:
-                if (packet_2dwords->param2 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param2] == nullptr) {
+                if (packet_2dwords->param2 >= static_cast<int32_t>(this->map_players.size()) || this->map_players[packet_2dwords->param2] == nullptr) {
                     break;
                 }
                 sprintf(buf, "%s %s %s", TxtFile::AllLines[0xe1], this->map_players[packet_2dwords->param2]->name, TxtFile::AllLines[0xe2]);
@@ -2013,7 +2013,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             case 0x105:
             case 0x106:
             case 0x107:
-                if (packet_2dwords->param2 < this->map_players.GetSize() &&
+                if (packet_2dwords->param2 < static_cast<int32_t>(this->map_players.size()) &&
                     packet_2dwords->param2 != 0 &&
                     this->map_players[packet_2dwords->param2] != nullptr) {
                     sprintf(buf, txt_patch.GetLine(packet_2dwords->param1 - 0x3e), this->map_players[packet_2dwords->param2]->name);
@@ -2056,8 +2056,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             packet_2dwords->param2 &= 0xffff;
             if (wnd->net_session.internet_game != 0 && wnd->hat_settings.ishat != 0 && wnd->hat_settings.deathmatch != 0) {
                 if (packet_2dwords->param1 != 0 &&
-                    packet_2dwords->param1 < this->map_players.GetSize() && this->map_players[packet_2dwords->param1] != nullptr &&
-                    packet_2dwords->param2 < this->map_players.GetSize() && this->map_players[packet_2dwords->param2] != nullptr) {
+                    packet_2dwords->param1 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param1] != nullptr &&
+                    packet_2dwords->param2 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param2] != nullptr) {
                     if (packet_2dwords->param2 == 0) {
                         str.Format(txt_patch.GetLine((kind - 1) * 3 + 0x8f + Random0N(2)), (const char*)this->map_players[packet_2dwords->param1]->name);
                     } else {
@@ -2070,9 +2070,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
 #endif
             if (packet_2dwords->param1 != 0 &&
-                packet_2dwords->param1 < this->map_players.GetSize() && this->map_players[packet_2dwords->param1] != nullptr &&
+                packet_2dwords->param1 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param1] != nullptr &&
                 packet_2dwords->param2 != 0 &&
-                packet_2dwords->param2 < this->map_players.GetSize() && this->map_players[packet_2dwords->param2] != nullptr) {
+                packet_2dwords->param2 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param2] != nullptr) {
                 str.Format("%s %s %s %s %s", txt_patch.GetLine(0x50), this->map_players[packet_2dwords->param1]->name, txt_patch.GetLine(0x51), this->map_players[packet_2dwords->param2]->name, txt_patch.GetLine(0x52));
                 this->msglog.Add(str, clr_log_sblack, 5000);
             }
@@ -2080,7 +2080,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case PLAYER_INFO: {
-            bool isin = packet_join->player_id < this->map_players.GetSize();
+            bool isin = packet_join->player_id < static_cast<int32_t>(this->map_players.size());
             if (isin) {
                 if (this->map_players[packet_join->player_id] == nullptr) {
                     isin = false;
@@ -2108,7 +2108,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             strncpy(mp->name, packet_join->name, 31);
             mp->name[31] = 0;
 
-            if (this->map_players.GetSize() == 1) {
+            if (static_cast<int32_t>(this->map_players.size()) == 1) {
                 wnd->m_GameSession.phased_in = (packet_join->flags & 2) != 0;
                 this->my_main_unit = mp;
                 VecSetAtGrow(this->my_main_unit->diplomacy, 0, 0);
@@ -2137,7 +2137,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
             }
 
-            this->map_players.SetAtGrow(mp->index, mp);
+            VecSetAtGrow(this->map_players, mp->index, mp);
 
 #ifdef A2CLIENT
             wnd->SyncDiplomacyRoster();
@@ -2164,22 +2164,22 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
             }
 
-            if (packet_2dwords->param1 >= this->map_players.GetSize() || this->map_players[packet_2dwords->param1] == nullptr) {
+            if (packet_2dwords->param1 >= static_cast<int32_t>(this->map_players.size()) || this->map_players[packet_2dwords->param1] == nullptr) {
                 break;
             }
 
-            CArray<uint16_t> tmp;
+            std::vector<uint16_t> tmp;
             for (auto it = this->objects.begin(); it != this->objects.end(); ) {
                 uint16_t key;
                 CGameObject* obj;
                 auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
                 
                 if (obj->map_player == this->map_players[packet_2dwords->param1]) {
-                    tmp.Add(key);
+                    tmp.push_back(key);
                 }
             }
 
-            for (int i = 0; i < tmp.GetSize(); i++) {
+            for (int i = 0; i < static_cast<int32_t>(tmp.size()); i++) {
                 CGameObject* obj;
                 MapLookup(this->objects, tmp[i], obj);
                 this->objects.erase(tmp[i]);
@@ -2385,7 +2385,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             if (this->my_main_unit == nullptr) {
                 break;
             }
-            for (int32_t i = 16; i < packet_terrain->count && i < this->map_players.GetSize(); i++) {
+            for (int32_t i = 16; i < packet_terrain->count && i < static_cast<int32_t>(this->map_players.size()); i++) {
 #else
             for (int i = 16; i < packet_terrain->count; i++) {
 #endif
@@ -2685,11 +2685,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case HAT_CHAR_LIST: {
             wnd->net_session.hat_id = *(int32_t*)packet_data->data;
-            wnd->m_GameSession.hat_char_ids.RemoveAll();
+            wnd->m_GameSession.hat_char_ids.clear();
 
             HatCharId* chars = (HatCharId*)(packet_data->data + 4);
             for (int i = 0; i < packet_data->count / 8; i++) {
-                wnd->m_GameSession.hat_char_ids.Add(chars[i]);
+                wnd->m_GameSession.hat_char_ids.push_back(chars[i]);
             }
         }
             break;
@@ -2721,9 +2721,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     int32_t res = ParsePlayerFile(&fl, &basic, &stats, &kstat, &equip, &state, &a40, &a40_sz);
                     fl.Close();
                     if (res == 0)
-                        wnd->m_GameSession.pending_hat_downloads.Add(*chr);
+                        wnd->m_GameSession.pending_hat_downloads.push_back(*chr);
                 } else {
-                    wnd->m_GameSession.pending_hat_downloads.Add(*chr);
+                    wnd->m_GameSession.pending_hat_downloads.push_back(*chr);
                 }
             }
             else if (fl.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite)) {
@@ -2917,12 +2917,12 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
         return 0;
     }
 
-    if (this->map_players.GetSize() < 2) {
+    if (static_cast<int32_t>(this->map_players.size()) < 2) {
         g_GameStatusCode = SESSION_ERROR_NO_PLAYER_LIST;
         return 0;
     }
 #else
-    while (map_players.GetSize() < 2) {
+    while (static_cast<int32_t>(map_players.size()) < 2) {
         while (g_NetStru1_local.GetClientsPktNum() == 0) {
 
             MSG msg;
@@ -3080,7 +3080,7 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
         this->projectiles.clear();
     }
 
-    this->damage_labels.RemoveAll();
+    this->damage_labels.clear();
 
     if (arg == 0) {
         for (int i = 1; i < 17; i++) {
@@ -3091,14 +3091,14 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
             }
         }
     } else {
-        for (int i = 1; i < this->map_players.GetSize(); i++) {
+        for (int i = 1; i < static_cast<int32_t>(this->map_players.size()); i++) {
             MapPlayerData* mp = this->map_players[i];
             if (mp) {
                 delete mp;
             }
         }
-        if (this->map_players.GetSize()) {
-            this->map_players.SetSize(1);
+        if (static_cast<int32_t>(this->map_players.size())) {
+            this->map_players.resize(1);
         }
 #ifdef A2CLIENT
         this->my_main_unit = nullptr;
@@ -3234,22 +3234,22 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
         this->projectiles.erase(key);
     }
 
-    this->damage_labels.RemoveAll();
+    this->damage_labels.clear();
 
     if (this->scenario) {
         delete this->scenario;
     }
     this->scenario = nullptr;
 
-    while (this->map_players.GetSize() > 1) {
+    while (static_cast<int32_t>(this->map_players.size()) > 1) {
         MapPlayerData* mp = this->map_players[1];
         if (mp != nullptr && mp != this->my_main_unit) {
             delete mp;
         }
-        this->map_players.RemoveAt(1, 1);
+        VecRemoveAt(this->map_players, 1, 1);
     }
 
-    this->map_players.SetAtGrow(this->my_main_unit->index, this->my_main_unit);
+    VecSetAtGrow(this->map_players, this->my_main_unit->index, this->my_main_unit);
 
     this->terrain_light_override_cells.clear();
 
@@ -3385,7 +3385,7 @@ void VisPlayingArea::UpdateSelectionState() {
 
 // split from 416cf7 (client: 41850e)
 void VisPlayingArea::UpdateSpellEffects(CUnit* unit) {
-    for (int i = 0; i < unit->tokenEntries.GetSize(); i++) {
+    for (int i = 0; i < static_cast<int32_t>(unit->tokenEntries.size()); i++) {
         TokenEntry* t = unit->tokenEntries[i];
         if (!t || t->GetType() != TokenEntry::TYPE_SPELL) {
             continue;
@@ -4212,7 +4212,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
         g_NetStru1_local.QueuePacketSend(pkt);
         TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
         if (entry->count == 1) {
-            this->primary_selected_object->tokenEntries.RemoveAt(slot, 1);
+            VecRemoveAt(this->primary_selected_object->tokenEntries, slot, 1);
             delete entry;
         } else {
             entry->count--;
@@ -4234,7 +4234,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
                 if (wnd->vis_spellbook->spell >= 0) {
                     slot = wnd->vis_spellbook->spell;
                 } else {
-                    for (int32_t i = 0; i < obj->tokenEntries.GetSize(); i++) {
+                    for (int32_t i = 0; i < static_cast<int32_t>(obj->tokenEntries.size()); i++) {
                         TokenEntry* entry = obj->tokenEntries[i];
                         if (entry != nullptr && (entry->flg & 0x10) != 0 && entry->GetCastSpellId() == BOOK_POS_TO_SPELL_ID[spell]) {
                             slot = i;
@@ -4251,7 +4251,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
                 g_NetStru1_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
                 if (entry->count == 1) {
-                    obj->tokenEntries.RemoveAt(slot, 1);
+                    VecRemoveAt(obj->tokenEntries, slot, 1);
                     delete entry;
                 } else {
                     entry->count--;
@@ -4296,7 +4296,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
         g_NetStru1_local.QueuePacketSend(pkt);
         TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
         if (entry->count == 1) {
-            this->primary_selected_object->tokenEntries.RemoveAt(slot, 1);
+            VecRemoveAt(this->primary_selected_object->tokenEntries, slot, 1);
             delete entry;
         } else {
             entry->count--;
@@ -4318,7 +4318,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
                 if (wnd->vis_spellbook->spell >= 0) {
                     slot = wnd->vis_spellbook->spell;
                 } else {
-                    for (int32_t i = 0; i < obj->tokenEntries.GetSize(); i++) {
+                    for (int32_t i = 0; i < static_cast<int32_t>(obj->tokenEntries.size()); i++) {
                         TokenEntry* entry = obj->tokenEntries[i];
                         if (entry != nullptr && (entry->flg & 0x10) != 0 && entry->GetCastSpellId() == BOOK_POS_TO_SPELL_ID[spell]) {
                             slot = i;
@@ -4335,7 +4335,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
                 g_NetStru1_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
                 if (entry->count == 1) {
-                    obj->tokenEntries.RemoveAt(slot, 1);
+                    VecRemoveAt(obj->tokenEntries, slot, 1);
                     delete entry;
                 } else {
                     entry->count--;
@@ -4499,8 +4499,8 @@ void VisPlayingArea::RebuildWorldGrids() {
             }
         }
     }
-    for (int32_t i = 0; i < this->damage_labels.GetSize(); i++) {
-        TakeDamage& dmg = this->damage_labels.ElementAt(i);
+    for (int32_t i = 0; i < static_cast<int32_t>(this->damage_labels.size()); i++) {
+        TakeDamage& dmg = this->damage_labels[i];
         int32_t left = (dmg.GetScreenX() - 0x30) & ~0x1F;
         int32_t top = dmg.GetScreenY() - 0x30;
         int32_t right = ((dmg.GetScreenX() + 0x30) & ~0x1F) + 0x20;
@@ -4665,7 +4665,7 @@ void VisPlayingArea::UpdateTileLight() {
 
 // 404da3 (client: 404e40)
 void VisPlayingArea::AddHitRect(CRect* rect, uint16_t unit_id) {
-    this->hit_rects.SetAtGrow(this->hit_count, *rect);
+    VecSetAtGrow(this->hit_rects, this->hit_count, *rect);
     VecSetAtGrow(this->hit_unit_ids, this->hit_count, unit_id);
     this->hit_count++;
 }
@@ -6240,7 +6240,7 @@ VisPlayingArea::VisPlayingArea(int32_t l, int32_t t, int32_t r, int32_t b) : CVi
     this->fps_time_ms = 0;
     this->fps_last_tick = 0;
     this->fps = 0.0;
-    this->hit_rects.SetSize(0x40, 0x20);
+    this->hit_rects.resize(0x40);
     this->hit_unit_ids.resize(0x40);
     this->hit_count = 0;
     this->selected_object_count = 0;
@@ -6273,7 +6273,7 @@ VisPlayingArea::VisPlayingArea(int32_t l, int32_t t, int32_t r, int32_t b) : CVi
     this->shadow_scale = 1 << this->shadow_shift;
     this->BuildShadowTables();
     MapPlayerData* mpd = new MapPlayerData(0, 0xF);
-    this->map_players.Add(mpd);
+    this->map_players.push_back(mpd);
     this->map_players[0]->flags |= 1;
     this->my_unit = nullptr;
     this->my_main_unit = nullptr;
@@ -6661,7 +6661,7 @@ CGameBitmap* VisPlayingArea::BuildUnitPortrait(int32_t serv_id) {
         CBmp64* pic = new CBmp64(0xa0, 0xf0);
         if ((unit->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) == 0) {
             char buf[257];
-            UnitVFXInfo* info = g_VFX_info.GetAt(unit->typeId);
+            UnitVFXInfo* info = g_VFX_info[unit->typeId];
             sprintf(buf, "graphics\\infowindow\\%s%d", info->info_picture, unit->face);
             if (unit->face == 1) {
                 buf[strlen(buf) - 1] = '\0';
@@ -6724,9 +6724,9 @@ CUnit* VisPlayingArea::PickVoiceUnit() {
     if (g_settings.Acknowledgement == 0) {
         return nullptr;
     }
-    CArray<CUnit*> primary;
-    CArray<CUnit*> secondary;
-    CArray<CUnit*> tertiary;
+    std::vector<CUnit*> primary;
+    std::vector<CUnit*> secondary;
+    std::vector<CUnit*> tertiary;
     for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
@@ -6736,25 +6736,25 @@ CUnit* VisPlayingArea::PickVoiceUnit() {
         }
         CUnit* unit = (CUnit*)obj;
         if ((unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
-            primary.Add(unit);
-        } else if (primary.GetSize() == 0 && (unit->unitFlags & UNIT_FLAG_CREATURE) != 0) {
+            primary.push_back(unit);
+        } else if (static_cast<int32_t>(primary.size()) == 0 && (unit->unitFlags & UNIT_FLAG_CREATURE) != 0) {
             if (unit->equipmentTokens[0] != nullptr) {
-                secondary.Add(unit);
-            } else if (secondary.GetSize() == 0) {
-                tertiary.Add(unit);
+                secondary.push_back(unit);
+            } else if (static_cast<int32_t>(secondary.size()) == 0) {
+                tertiary.push_back(unit);
             }
         } else if (unit->serverId != 0 && unit->serverId < 0x15) {
-            secondary.Add(unit);
+            secondary.push_back(unit);
         }
     }
-    if (primary.GetSize() != 0) {
-        return primary[(primary.GetSize() * rand()) / 0x7FFF];
+    if (static_cast<int32_t>(primary.size()) != 0) {
+        return primary[(static_cast<int32_t>(primary.size()) * rand()) / 0x7FFF];
     }
-    if (secondary.GetSize() != 0) {
-        return secondary[(secondary.GetSize() * rand()) / 0x7FFF];
+    if (static_cast<int32_t>(secondary.size()) != 0) {
+        return secondary[(static_cast<int32_t>(secondary.size()) * rand()) / 0x7FFF];
     }
-    if (tertiary.GetSize() != 0) {
-        return tertiary[(tertiary.GetSize() * rand()) / 0x7FFF];
+    if (static_cast<int32_t>(tertiary.size()) != 0) {
+        return tertiary[(static_cast<int32_t>(tertiary.size()) * rand()) / 0x7FFF];
     }
     return nullptr;
 }
@@ -7524,7 +7524,7 @@ void VisPlayingArea::LoadScenario(const char* name) {
     this->minimap_dirty = 1;
     this->SetScenario(this->scenario);
 #ifdef A2CLIENT
-    if (g_StructuresInfo.GetSize() != 0) {
+    if (static_cast<int32_t>(g_StructuresInfo.size()) != 0) {
         for (auto it = this->objects.begin(); it != this->objects.end(); ) {
             uint16_t key;
             CGameObject* obj;
@@ -7561,17 +7561,17 @@ VisPlayingArea::~VisPlayingArea() {
         delete obj;
     }
 
-    for (int32_t i = 0; i < this->map_players.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->map_players.size()); i++) {
         MapPlayerData* data = this->map_players[i];
         delete data;
     }
 
     delete this->quest_map;
 
-    while (this->hero_inventory.GetSize() != 0) {
+    while (static_cast<int32_t>(this->hero_inventory.size()) != 0) {
         Item* item = this->hero_inventory[0];
         delete item;
-        this->hero_inventory.RemoveAt(0, 1);
+        VecRemoveAt(this->hero_inventory, 0, 1);
     }
 
     for (int32_t i = 0; i < 12; i++) {
@@ -7658,7 +7658,7 @@ uint8_t* __cdecl UpdateDayNightLighting(int32_t val) {
 // 47fa75 (client: 48392f)
 void ReloadPalettes() {
     g_mousept.Update();
-    for (int32_t i = 0; i < g_VFX_info.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_VFX_info.size()); i++) {
         UnitVFXInfo* vfx = g_VFX_info[i];
         if (vfx != nullptr) {
             for (int32_t j = 0; j < vfx->palette; j++) {
@@ -7675,7 +7675,7 @@ void ReloadPalettes() {
         if (g_Human_palettes[i] != nullptr) {
             delete g_Human_palettes[i];
         }
-        g_Human_palettes.SetAt(i, pal);
+        g_Human_palettes[i] = pal;
         for (int32_t j = 0; j < 8; j++) {
             uint16_t clr = pal->GetPalette(15 - j)[0xa4];
             g_colors_human_pals[i][j * 2] = clr;
@@ -7690,7 +7690,7 @@ void ReloadPalettes() {
         }
     }
     g_mousept.Update();
-    for (int32_t i = 0; i < g_GfxFiles.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_GfxFiles.size()); i++) {
         GfxFile* gfx = g_GfxFiles[i];
         if (gfx != nullptr && gfx->inited != 0) {
             gfx->spr->palette.Free();
@@ -7698,7 +7698,7 @@ void ReloadPalettes() {
         }
     }
     g_mousept.Update();
-    for (int32_t i = 0; i < g_StructuresInfo.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_StructuresInfo.size()); i++) {
         StructureInfo* structure = g_StructuresInfo[i];
         if (structure != nullptr && structure->inited != 0) {
             structure->spr->palette.Free();
@@ -7706,7 +7706,7 @@ void ReloadPalettes() {
         }
     }
     g_mousept.Update();
-    for (int32_t i = 0; i < g_ProjectileInfos.GetSize(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(g_ProjectileInfos.size()); i++) {
         ProjectileInfo* projectile = g_ProjectileInfos[i];
         if (projectile != nullptr && projectile->inited != 0 && projectile->palette != 0 && projectile->a16 == 0) {
             projectile->sprite1->palette.Free();
@@ -7809,7 +7809,7 @@ void LoadVfxData() {
             reg.GetSizedString("Files", tmp, "", buf, sizeof(buf));
         }
 #endif
-        g_UnitGfxFiles.Add(new UnitGfxFile(buf));
+        g_UnitGfxFiles.push_back(new UnitGfxFile(buf));
     }
 
     for (int32_t i = 0; i < unit_count; i++) {
@@ -7881,8 +7881,8 @@ void LoadVfxData() {
         inf->flip = reg.GetInt(tmp, "Flip", pinfo != nullptr ? pinfo->flip : 0);
 
         reg.GetInt32Array(tmp, "Sound", &inf->sound);
-        if (inf->sound.GetSize() == 0 && pinfo) {
-            inf->sound.Copy(pinfo->sound);
+        if (static_cast<int32_t>(inf->sound.size()) == 0 && pinfo) {
+            inf->sound = pinfo->sound;
         }
 
         inf->tile_size = reg.GetInt(tmp, "TileSize", pinfo != nullptr ? pinfo->tile_size : 1);
@@ -7898,77 +7898,77 @@ void LoadVfxData() {
         inf->z = reg.GetInt(tmp, "Z", pinfo != nullptr ? pinfo->z : 0);
 
         reg.GetInt32Array(tmp, "ShootOffset", &inf->shoot_offset);
-        if (inf->shoot_offset.GetSize() == 0 && pinfo) {
-            inf->shoot_offset.Copy(pinfo->shoot_offset);
+        if (static_cast<int32_t>(inf->shoot_offset.size()) == 0 && pinfo) {
+            inf->shoot_offset = pinfo->shoot_offset;
         }
 
-        CArray<uint32_t> local_2b4;
-        CArray<uint32_t> local_4d0;
+        std::vector<uint32_t> local_2b4;
+        std::vector<uint32_t> local_4d0;
 
         reg.GetInt32Array(tmp, "MoveAnimTime", &local_2b4);
-        if (local_2b4.GetSize() == 0 && pinfo) {
+        if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
             reg.GetInt32Array(ptmp, "MoveAnimTime", &local_2b4);
         }
 
 
         reg.GetInt32Array(tmp, "MoveAnimFrame", &local_4d0);
-        if (local_4d0.GetSize() == 0 && pinfo) {
+        if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
             reg.GetInt32Array(ptmp, "MoveAnimFrame", &local_4d0);
         }
 
-        while (local_2b4.GetSize() != 0 && local_4d0.GetSize() != 0) {
+        while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
-                inf->move_anim_frames.Add(local_4d0[0]);
+                inf->move_anim_frames.push_back(local_4d0[0]);
             }
-            local_2b4.RemoveAt(0, 1);
-            local_4d0.RemoveAt(0, 1);
+            VecRemoveAt(local_2b4, 0, 1);
+            VecRemoveAt(local_4d0, 0, 1);
         }
-        inf->move_anim_frame_cnt = inf->move_anim_frames.GetSize();
+        inf->move_anim_frame_cnt = static_cast<int32_t>(inf->move_anim_frames.size());
 
 
         reg.GetInt32Array(tmp, "IdleAnimTime", &local_2b4);
-        if (local_2b4.GetSize() == 0 && pinfo) {
+        if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
             reg.GetInt32Array(ptmp, "IdleAnimTime", &local_2b4);
         }
 
 
         reg.GetInt32Array(tmp, "IdleAnimFrame", &local_4d0);
-        if (local_4d0.GetSize() == 0 && pinfo) {
+        if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
             reg.GetInt32Array(ptmp, "IdleAnimFrame", &local_4d0);
         }
 
-        while (local_2b4.GetSize() != 0 && local_4d0.GetSize() != 0) {
+        while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
-                inf->idle_anim_frames.Add(local_4d0[0]);
+                inf->idle_anim_frames.push_back(local_4d0[0]);
             }
-            local_2b4.RemoveAt(0, 1);
-            local_4d0.RemoveAt(0, 1);
+            VecRemoveAt(local_2b4, 0, 1);
+            VecRemoveAt(local_4d0, 0, 1);
         }
-        inf->idle_anim_frame_cnt = inf->idle_anim_frames.GetSize();
+        inf->idle_anim_frame_cnt = static_cast<int32_t>(inf->idle_anim_frames.size());
 
 
 
         reg.GetInt32Array(tmp, "AttackAnimTime", &local_2b4);
-        if (local_2b4.GetSize() == 0 && pinfo) {
+        if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
             reg.GetInt32Array(ptmp, "AttackAnimTime", &local_2b4);
         }
 
 
         reg.GetInt32Array(tmp, "AttackAnimFrame", &local_4d0);
-        if (local_4d0.GetSize() == 0 && pinfo) {
+        if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
             reg.GetInt32Array(ptmp, "AttackAnimFrame", &local_4d0);
         }
 
-        while (local_2b4.GetSize() != 0 && local_4d0.GetSize() != 0) {
+        while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
             for (uint32_t j = 0; j < local_2b4[0]; j++) {
-                inf->attack_anim_frames.Add(local_4d0[0]);
+                inf->attack_anim_frames.push_back(local_4d0[0]);
             }
-            local_2b4.RemoveAt(0, 1);
-            local_4d0.RemoveAt(0, 1);
+            VecRemoveAt(local_2b4, 0, 1);
+            VecRemoveAt(local_4d0, 0, 1);
         }
-        inf->attack_anim_frame_cnt = inf->attack_anim_frames.GetSize();
+        inf->attack_anim_frame_cnt = static_cast<int32_t>(inf->attack_anim_frames.size());
 
-        g_VFX_info.SetAtGrow(inf->ID, inf);
+        VecSetAtGrow(g_VFX_info, inf->ID, inf);
     }
 
     ResArchiveFile f;
@@ -7980,7 +7980,7 @@ void LoadVfxData() {
         CGamePalette* pal = new CGamePalette();
 
         pal->SetPalette(g_human_pals_data[i], 16, 2, 1);
-        g_Human_palettes.Add(pal);
+        g_Human_palettes.push_back(pal);
 
         for (int j = 0; j < 8; j++) {
             g_colors_human_pals[i][j * 2] = pal->GetPalette(15 - j)[164];
@@ -7990,7 +7990,7 @@ void LoadVfxData() {
         if (i == 15) {
             pal = new CGamePalette();
             pal->SetPalette(g_human_pals_data[0], 16, 5, 0);
-            g_Human_palettes.Add(pal);
+            g_Human_palettes.push_back(pal);
         }
     }
 }
@@ -8361,7 +8361,7 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
             if (wnd->vis_spellbook->spell >= 0) {
                 slot = wnd->vis_spellbook->spell;
             } else {
-                for (int32_t i = 0; i < obj->tokenEntries.GetSize(); i++) {
+                for (int32_t i = 0; i < static_cast<int32_t>(obj->tokenEntries.size()); i++) {
                     TokenEntry* entry = obj->tokenEntries[i];
                     if (entry != nullptr && (entry->flg & 0x10) != 0 && entry->GetCastSpellId() == BOOK_POS_TO_SPELL_ID[idx]) {
                         slot = i;
@@ -8378,7 +8378,7 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
             g_NetStru1_local.QueuePacketSend(pkt);
             TokenEntry* entry = obj->tokenEntries[slot];
             if (entry->count == 1) {
-                obj->tokenEntries.RemoveAt(slot, 1);
+                VecRemoveAt(obj->tokenEntries, slot, 1);
                 delete entry;
             } else {
                 entry->count--;

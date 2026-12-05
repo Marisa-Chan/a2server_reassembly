@@ -272,7 +272,7 @@ public:
     int32_t id;
     CRect rect;
     uint32_t flags;
-    CArray<CVisualObject*> childs;
+    std::vector<CVisualObject*> childs;
     CVisualObject* parent;
     CVisualObject* cursor_over_obj;
     CVisualObject* focus_obj;
@@ -775,7 +775,7 @@ public:
 
 
 
-void __cdecl SortTokenEntries(CArray<TokenEntry*>* arr); // 4ba1cc (client: 4beb9c)
+void __cdecl SortTokenEntries(std::vector<TokenEntry*>* arr); // 4ba1cc (client: 4beb9c)
 void __cdecl InsertThousandsSeparators(CString* str); // 476987 (client: 47a6d3) - insert thousands separators
 
 
