@@ -4286,7 +4286,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 
         if (!item->IsCheatCreatable()) {
             // Item cannot be freely created; destroy the template copy we got.
-            item->~Item(); // virtual dtor with delete-flag=1 equivalent
+            delete item;
             if (!is_reconnect) {
                 g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
             }

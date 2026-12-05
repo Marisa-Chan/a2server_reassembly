@@ -133,7 +133,6 @@ void Inventory::TransferFrom(Inventory* src) {
     }
 
     src->items.clear();
-    src->~Inventory();
     delete src;
 }
 
