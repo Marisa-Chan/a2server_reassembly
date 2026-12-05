@@ -4930,8 +4930,6 @@ void Server::ProcessClientPacket(Packet* pkt) {
     PacketWord* packet_word = reinterpret_cast<PacketWord*>(pkt);
     PacketTerrain* packet_terrain = reinterpret_cast<PacketTerrain*>(pkt);
 
-    // TODO: re-check 0x39, 0x48
-
     switch (pkt->id) {
     case ENTER_GAME: // Send player stat update?
 #ifdef A2CLIENT
