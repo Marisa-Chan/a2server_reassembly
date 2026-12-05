@@ -4072,31 +4072,31 @@ int32_t CGameFont::GetHeight() {
 
 
 // 45e959 (client: 462575) - internal
-std::vector<CString>& CGameFont::StrToArray(const char* str) {
-    static std::vector<CString> out;  //static for return
+std::vector<std::string>& CGameFont::StrToArray(const char* str) {
+    static std::vector<std::string> out;  //static for return
 
-    CString s = str;
+    std::string s = StrFromCStr(str);
     out.clear();
 
-    CString tmp;
+    std::string tmp;
 
-    while (!s.IsEmpty()) {
-        int pos = s.Find('\r');
+    while (!s.empty()) {
+        int pos = StrFind(s, '\r');
         if (pos == -1) {
             break;
         }
 
         if (s[pos + 1] == '\n') {
-            tmp = s.Left(pos + 1);
-            tmp.TrimLeft();
+            tmp = StrLeft(s, pos + 1);
+            StrTrimLeft(tmp);
             out.push_back( tmp );
 
-            s = s.Right(s.GetLength() - (pos + 2));
-            s.TrimLeft();
+            s = StrRight(s, static_cast<int32_t>(s.size()) - (pos + 2));
+            StrTrimLeft(s);
         }
     }
 
-    if (!s.IsEmpty()) {
+    if (!s.empty()) {
         out.push_back(s);
     }
 
@@ -4104,89 +4104,89 @@ std::vector<CString>& CGameFont::StrToArray(const char* str) {
 }
 
 // 45e35f (client: 461f7b) - internal
-std::vector<CString>& CGameFont::StrSplitToFitWidth(const Rect& r, const char* str) {
-    static std::vector<CString> out;  //static for return
+std::vector<std::string>& CGameFont::StrSplitToFitWidth(const Rect& r, const char* str) {
+    static std::vector<std::string> out;  //static for return
 
-    CString s = str;
-    CString tmp1;
-    CString tmp2;
+    std::string s = StrFromCStr(str);
+    std::string tmp1;
+    std::string tmp2;
 
     out.clear();
 
-    s.TrimLeft();
-    s.TrimRight();
+    StrTrimLeft(s);
+    StrTrimRight(s);
 
     int32_t split_pos;
 
     const int32_t w = r.Width();
     do {
         int32_t x = 0;
-        if (this->GetStrWidth(s) >= w) {
+        if (this->GetStrWidth(s.c_str()) >= w) {
             tmp2 = s;
             while (true) {
                 split_pos = x;
 
-                int32_t pos = tmp2.Find(' ');
+                int32_t pos = StrFind(tmp2, ' ');
                 if (pos == -1) {
-                    x = s.GetLength();
+                    x = static_cast<int32_t>(s.size());
                 } else {
                     x += pos + 1;
                 }
 
-                tmp1 = s.Left(x);
+                tmp1 = StrLeft(s, x);
 
-                tmp2 = s.Right(s.GetLength() - x);
+                tmp2 = StrRight(s, static_cast<int32_t>(s.size()) - x);
 
-                if (tmp2.IsEmpty()) {
-                    if (this->GetStrWidth(tmp1) < w) {
+                if (tmp2.empty()) {
+                    if (this->GetStrWidth(tmp1.c_str()) < w) {
                         split_pos = x;
                         break;
                     }
                 }
 
-                if (this->GetStrWidth(tmp1) >= w) {
+                if (this->GetStrWidth(tmp1.c_str()) >= w) {
                     break;
                 }
             }
         } else {
             s += '\r';
-            split_pos = s.GetLength();
+            split_pos = static_cast<int32_t>(s.size());
         }
 
-        if (w <= this->GetStrWidth(tmp1) && split_pos == 0) {
+        if (w <= this->GetStrWidth(tmp1.c_str()) && split_pos == 0) {
             split_pos = x;
         }
 
-        tmp1 = s.Left(split_pos);
-        tmp1.TrimLeft();
+        tmp1 = StrLeft(s, split_pos);
+        StrTrimLeft(tmp1);
 
         out.push_back(tmp1);
 
-        s = s.Right(s.GetLength() - split_pos);
-        s.TrimLeft();
-    } while (s.GetLength() > 0);
+        s = StrRight(s, static_cast<int32_t>(s.size()) - split_pos);
+        StrTrimLeft(s);
+    } while (static_cast<int32_t>(s.size()) > 0);
 
     return out;
 }
 
 // 45eb1d (client: 462739)
-std::vector<CString>& CGameFont::StringArrayForRect(const Rect& r, const char* str) {
+std::vector<std::string>& CGameFont::StringArrayForRect(const Rect& r, const char* str) {
 
-    static std::vector<CString> out;
+    static std::vector<std::string> out;
 
     out.clear();
 
-    std::vector<CString>& lines = this->StrToArray(str);
+    std::vector<std::string>& lines = this->StrToArray(str);
     
     for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
-        std::vector<CString>& spl = this->StrSplitToFitWidth(r, lines[i]);
+        std::vector<std::string>& spl = this->StrSplitToFitWidth(r, lines[i].c_str());
         VecAppend(out, spl);
     }
     return out;
 }
 
 // 45f6c2 (client: 4632dd)
-void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy) {
+void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy) {
     if (last > static_cast<int32_t>(lines.size())) {
         last = static_cast<int32_t>(lines.size());
     }
@@ -4196,24 +4196,24 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
 
     for (int32_t i = first; i < last; i++) {
         uint8_t flags = 0;
-        CString line = lines[i];
+        std::string line = lines[i];
         if (i != static_cast<int32_t>(lines.size()) - 1) {
-            if (line[line.GetLength() - 1] != '\r') {
+            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
                 flags |= 2;
             }
         }
 
         if (i == 0) {
             flags |= 1;
-            if (this->GetStrWidth(line + ' ') > r.Width()) {
+            if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                 flags |= 2;
             }
         } else {
-            const CString& s = lines[i - 1];
+            const std::string& s = lines[i - 1];
 
-            if (s[s.GetLength() - 1] == '\r') {
+            if (s[static_cast<int32_t>(s.size()) - 1] == '\r') {
                 flags |= 1;
-                if (this->GetStrWidth(line + ' ') > r.Width()) {
+                if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                     flags |= 2;
                 }
             }
@@ -4222,20 +4222,20 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
         if (i == static_cast<int32_t>(lines.size()) - 1) {
             flags |= 4;
         } else {
-            if (line[line.GetLength() - 1] != '\r') {
+            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
                 flags |= 4;
             }
         }
 
-        if (line[line.GetLength() - 1] == '\r') {
-            line.SetAt(line.GetLength() - 1, 0);
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
         }
 
         if ((flags & 2) == 0) {
             if ((flags & 1) == 0) {
-                this->DrawTextWithShadow(r.left, r.top + (i - first) * dy, line, ALIGN_LEFT_TOP, clr, 1);
+                this->DrawTextWithShadow(r.left, r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr, 1);
             } else {
-                this->DrawTextWithShadow(r.left + this->char_widths[' '], r.top + (i - first) * dy, line, ALIGN_LEFT_TOP, clr, 1);
+                this->DrawTextWithShadow(r.left + this->char_widths[' '], r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr, 1);
             }
         } else if ((flags & 1) == 0) {
             this->DrawTextJustifyShadow(r.left, r.top + (i - first) * dy, r.Width(), line, clr);
@@ -4246,7 +4246,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
 }
 
 // 45f33e (client: 462f5a)
-void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy) {
+void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy) {
     if (last > static_cast<int32_t>(lines.size())) {
         last = static_cast<int32_t>(lines.size());
     }
@@ -4256,24 +4256,24 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
 
     for (int32_t i = first; i < last; i++) {
         uint8_t flags = 0;
-        CString line = lines[i];
+        std::string line = lines[i];
         if (i != static_cast<int32_t>(lines.size()) - 1) {
-            if (line[line.GetLength() - 1] != '\r') {
+            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
                 flags |= 2;
             }
         }
 
         if (i == 0) {
             flags |= 1;
-            if (this->GetStrWidth(line + ' ') > r.Width()) {
+            if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                 flags |= 2;
             }
         } else {
-            const CString& s = lines[i - 1];
+            const std::string& s = lines[i - 1];
 
-            if (s[s.GetLength() - 1] == '\r') {
+            if (s[static_cast<int32_t>(s.size()) - 1] == '\r') {
                 flags |= 1;
-                if (this->GetStrWidth(line + ' ') > r.Width()) {
+                if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                     flags |= 2;
                 }
             }
@@ -4282,20 +4282,20 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
         if (i == static_cast<int32_t>(lines.size()) - 1) {
             flags |= 4;
         } else {
-            if (line[line.GetLength() - 1] != '\r') {
+            if (line[static_cast<int32_t>(line.size()) - 1] != '\r') {
                 flags |= 4;
             }
         }
 
-        if (line[line.GetLength() - 1] == '\r') {
-            line.SetAt(line.GetLength() - 1, 0);
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
         }
 
         if ((flags & 2) == 0) {
             if ((flags & 1) == 0) {
-                this->DrawTxt(r.left, r.top + (i - first) * dy, line, ALIGN_LEFT_TOP, clr);
+                this->DrawTxt(r.left, r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr);
             } else {
-                this->DrawTxt(r.left + this->char_widths[' '], r.top + (i - first) * dy, line, ALIGN_LEFT_TOP, clr);
+                this->DrawTxt(r.left + this->char_widths[' '], r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr);
             }
         } else if ((flags & 1) == 0) {
             this->DrawTextJustify(r.left, r.top + (i - first) * dy, r.Width(), line, clr);
@@ -4307,29 +4307,29 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
 
 
 // 45f10b (client: 462d27)
-void CGameFont::DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr) {
+void CGameFont::DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, std::string txt, uint16_t* clr) {
     int32_t space_width = this->char_widths[' '];
 
-    std::vector<CString> words;
+    std::vector<std::string> words;
 
-    txt.TrimRight();
+    StrTrimRight(txt);
     int32_t words_width = 0;
-    while (txt.GetLength() != 0) {
-        txt.TrimLeft();
+    while (static_cast<int32_t>(txt.size()) != 0) {
+        StrTrimLeft(txt);
 
-        int32_t word_end = txt.Find(' ');
+        int32_t word_end = StrFind(txt, ' ');
         if (word_end == -1) {
-            word_end = txt.GetLength();
+            word_end = static_cast<int32_t>(txt.size());
         }
 
-        CString wrd = txt.Left(word_end);
-        wrd.TrimRight();
+        std::string wrd = StrLeft(txt, word_end);
+        StrTrimRight(wrd);
 
         words.push_back(wrd);
 
-        words_width += this->GetStrWidth(wrd);
+        words_width += this->GetStrWidth(wrd.c_str());
 
-        txt = txt.Right(txt.GetLength() - word_end);
+        txt = StrRight(txt, static_cast<int32_t>(txt.size()) - word_end);
     }
 
     double word_space = (w - words_width);
@@ -4339,35 +4339,35 @@ void CGameFont::DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, CString t
 
     double xx = (double)x;
     for (int i = 0; i < static_cast<int32_t>(words.size()); i++) {
-        this->DrawTextWithShadow((int32_t)xx, y, words[i], ALIGN_LEFT_TOP, clr, 1);
-        xx += word_space + this->GetStrWidth(words[i]);
+        this->DrawTextWithShadow((int32_t)xx, y, words[i].c_str(), ALIGN_LEFT_TOP, clr, 1);
+        xx += word_space + this->GetStrWidth(words[i].c_str());
     }
 }
 
 // 45eed7 (client: 462af3)
-void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr) {
+void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, std::string txt, uint16_t* clr) {
     int32_t space_width = this->char_widths[' '];
 
-    std::vector<CString> words;
+    std::vector<std::string> words;
 
-    txt.TrimRight();
+    StrTrimRight(txt);
     int32_t words_width = 0;
-    while (txt.GetLength() != 0) {
-        txt.TrimLeft();
+    while (static_cast<int32_t>(txt.size()) != 0) {
+        StrTrimLeft(txt);
 
-        int32_t word_end = txt.Find(' ');
+        int32_t word_end = StrFind(txt, ' ');
         if (word_end == -1) {
-            word_end = txt.GetLength();
+            word_end = static_cast<int32_t>(txt.size());
         }
 
-        CString wrd = txt.Left(word_end);
-        wrd.TrimRight();
+        std::string wrd = StrLeft(txt, word_end);
+        StrTrimRight(wrd);
 
         words.push_back(wrd);
 
-        words_width += this->GetStrWidth(wrd);
+        words_width += this->GetStrWidth(wrd.c_str());
 
-        txt = txt.Right(txt.GetLength() - word_end);
+        txt = StrRight(txt, static_cast<int32_t>(txt.size()) - word_end);
     }
 
     double word_space = (w - words_width);
@@ -4377,15 +4377,15 @@ void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, CString txt, ui
 
     double xx = (double)x;
     for (int i = 0; i < static_cast<int32_t>(words.size()); i++) {
-        this->DrawTxt((int32_t)xx, y, words[i], ALIGN_LEFT_TOP, clr);
-        xx += word_space + this->GetStrWidth(words[i]);
+        this->DrawTxt((int32_t)xx, y, words[i].c_str(), ALIGN_LEFT_TOP, clr);
+        xx += word_space + this->GetStrWidth(words[i].c_str());
     }
 }
 
 
 // 45ed37 (client: 462953)
 void CGameFont::DrawTextJustifyInRectShadow(const Rect& r, const char* str, uint16_t* clr, int32_t dy) {
-    std::vector<CString>& array = this->StringArrayForRect(r, str);
+    std::vector<std::string>& array = this->StringArrayForRect(r, str);
 
     if (dy == 0) {
         dy = this->GetHeight();
@@ -4614,12 +4614,12 @@ CGameBitmap::CGameBitmap() {}
 CGameBitmap::CGameBitmap(const char* fname) {
     ResArchiveFile f;
     if (!f.Open(fname, BinaryFile::kRead)) {
-        CString s = "FATAL ERROR: can't load ";
+        std::string s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
-        tangar_crash::WriteDiagnostic(s);
+        tangar_crash::WriteDiagnostic(s.c_str());
 #endif
-        ShowMessageBox(s);
+        ShowMessageBox(s.c_str());
         exit(-1);
     }
 
@@ -4753,12 +4753,12 @@ int32_t CGameBitmap::GetFrameCount() {
 CBmp256::CBmp256(const char* fname) {
     ResArchiveFile f;
     if (!f.Open(fname, BinaryFile::kRead)) {
-        CString s = "FATAL ERROR: can't load ";
+        std::string s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
-        tangar_crash::WriteDiagnostic(s);
+        tangar_crash::WriteDiagnostic(s.c_str());
 #endif
-        ShowMessageBox(s);
+        ShowMessageBox(s.c_str());
         exit(-1);
     }
 
@@ -4884,12 +4884,12 @@ void CBmp256::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t
 CBmp64::CBmp64(const char* fname) {
     ResArchiveFile f;
     if (!f.Open(fname, BinaryFile::kRead)) {
-        CString s = "FATAL ERROR: can't load ";
+        std::string s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
-        tangar_crash::WriteDiagnostic(s);
+        tangar_crash::WriteDiagnostic(s.c_str());
 #endif
-        ShowMessageBox(s);
+        ShowMessageBox(s.c_str());
         exit(-1);
     }
 
@@ -5008,12 +5008,12 @@ void CBmp64::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t 
 void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
     ResArchiveFile f;
     if (!f.Open(fname, BinaryFile::kRead)) {
-        CString s = "FATAL ERROR: can't load ";
+        std::string s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
-        tangar_crash::WriteDiagnostic(s);
+        tangar_crash::WriteDiagnostic(s.c_str());
 #endif
-        ShowMessageBox(s);
+        ShowMessageBox(s.c_str());
         exit(-1);
     }
 
@@ -5086,12 +5086,12 @@ CSprite256::CSprite256(const char* fname) {
 
     ResArchiveFile f;
     if (!f.Open(fname, BinaryFile::kRead)) {
-        CString s = "FATAL ERROR: can't load ";
+        std::string s = "FATAL ERROR: can't load ";
         s += fname;
 #ifdef A2CLIENT
-        tangar_crash::WriteDiagnostic(s);
+        tangar_crash::WriteDiagnostic(s.c_str());
 #endif
-        ShowMessageBox(s);
+        ShowMessageBox(s.c_str());
         exit(-1);
     }
 
@@ -5275,16 +5275,16 @@ void CSprite16::DrawRle4(int32_t x, int32_t y, int frame, uint16_t* pcolor, int 
 
 // 45fa44 (client: 46365e)
 CSpriteFont16::CSpriteFont16(const char* fname, int32_t _space) {
-    CString buf = fname;
+    std::string buf = fname;
     buf += ".16";
 
-    this->bitmap = new CSprite16(buf);
+    this->bitmap = new CSprite16(buf.c_str());
 
     buf = fname;
     buf += ".dat";
 
     ResArchiveFile f;
-    f.Open(buf, BinaryFile::kRead);
+    f.Open(buf.c_str(), BinaryFile::kRead);
 
     this->char_widths = new int32_t[f.GetLength() / 4];
     f.Read(this->char_widths, f.GetLength());
@@ -5344,16 +5344,16 @@ uint16_t* CSpriteFont16::GetShadowColors() {
 
 // 45fe02 (client: 463a16)
 CSpriteFont16a::CSpriteFont16a(const char* fname, int32_t _space) {
-    CString buf = fname;
+    std::string buf = fname;
     buf += ".16a";
 
-    this->bitmap = new CA16(buf);
+    this->bitmap = new CA16(buf.c_str());
 
     buf = fname;
     buf += ".dat";
 
     ResArchiveFile f;
-    f.Open(buf, BinaryFile::kRead);
+    f.Open(buf.c_str(), BinaryFile::kRead);
 
     this->char_widths = new int32_t[f.GetLength() / 4];
     f.Read(this->char_widths, f.GetLength());
@@ -5909,28 +5909,28 @@ void SaveScreenshot() {
     lodepng_encode32(&buf, &size, (const unsigned char*)ndata, si_width, si_height);
     delete[] ndata;
 
-    CString fname;
+    std::string fname;
     time_t t = time(NULL);
     struct tm tmv;
     if (localtime_s(&tmv, &t) == 0) {
-        fname.Format("screenshot_%02u-%02u-%04u_%02u-%02u-%02u", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+        fname = StrFormat("screenshot_%02u-%02u-%04u_%02u-%02u-%02u", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
     } else {
         fname = "screenshot";
     }
     if (tangar_cfg::z_screendir) {
-        fname = CString("screenshots") + CString("\\") + fname;
+        fname = std::string("screenshots") + std::string("\\") + fname;
     }
     fname += ".png";
 
     FILE* outf = nullptr;
-    if (fopen_s(&outf, (const char*)fname, "wb") == 0) {
+    if (fopen_s(&outf, fname.c_str(), "wb") == 0) {
         fwrite(buf, 1, size, outf);
         fclose(outf);
 
         const char* fmt = (txt_patch.GetCount() > 226) ? txt_patch.GetLine(226) : "Screenshot saved: %s";
-        CString msg;
-        msg.Format(fmt, (const char*)fname);
-        tangar_cfg::WriteChat(msg);
+        std::string msg;
+        msg = StrFormat(fmt, fname.c_str());
+        tangar_cfg::WriteChat(msg.c_str());
     }
     free(buf);
 }
@@ -5938,8 +5938,8 @@ void SaveScreenshot() {
 // 453d33 (client: 457973)
 void SaveScreenshot() {
     static int32_t screenshot_num = 0; //65dd24
-    CString fname;
-    fname.Format("Allods%04d.bmp", screenshot_num);
+    std::string fname;
+    fname = StrFormat("Allods%04d.bmp", screenshot_num);
     screenshot_num++;
 
     int32_t pixnum = g_ScreenSize.right * g_ScreenSize.bottom;
@@ -5961,7 +5961,7 @@ void SaveScreenshot() {
     }
     UnlockPrimarySurface();
 
-    DiskFile f(fname, BinaryFile::kWrite | BinaryFile::kCreate);
+    DiskFile f(fname.c_str(), BinaryFile::kWrite | BinaryFile::kCreate);
 
     BITMAPFILEHEADER bhdr;
     bhdr.bfType = 0x4d42; //BM

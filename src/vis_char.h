@@ -2,6 +2,7 @@
 #define A2_VIS_CHAR_H
 
 #pragma once
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
 
@@ -65,7 +66,7 @@ public:
 
 public:
     VisCharSelect* parent_screen;
-    std::vector<CString> captions;
+    std::vector<std::string> captions;
     CBmp64* buttons_bmp[4];
     void* gap_0x84[4];
     CBmp64* bmp_area;
@@ -143,7 +144,7 @@ public:
     VisCharSelect* parent_screen;
     CBmp64* bmp_full_stats;
     CBmp64* bmp_left_up;
-    std::vector<CString> stat_labels;
+    std::vector<std::string> stat_labels;
     uint32_t shadow_body;
     uint32_t shadow_reaction;
     uint32_t shadow_mind;
@@ -189,7 +190,7 @@ public:
     Rect areas[4][3]; // 0xb4: per-stat rects [value, plus_btn, minus_btn]
     CBmp64* stat_btn_pairs[4][2]; // 0x174: per-stat [plus, minus] button bitmap pair
     CBmp64* stat_button_bmps[10]; // 0x194: plon/ploff/pnlon/pnloff/pdisable/mlon/mloff/mnlon/mnloff/mdisable
-    std::vector<CString> texts; // 0x1bc
+    std::vector<std::string> texts; // 0x1bc
     int32_t stat_body; // 0x1d0
     int32_t stat_reaction; // 0x1d4
     int32_t stat_mind; // 0x1d8
@@ -237,7 +238,7 @@ private:
     void Init(); // 42ae83 (client: 42cd99)
 public:
     VisCharGen* parent_screen; // 0x5c
-    std::vector<CString> texts; // 0x60
+    std::vector<std::string> texts; // 0x60
     CBmp64* btn_on[3]; // 0x74
     CBmp64* btn_off[3]; // 0x80
     CBmp64* area_bmp; // 0x8c

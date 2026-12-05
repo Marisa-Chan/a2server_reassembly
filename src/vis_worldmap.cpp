@@ -165,17 +165,17 @@ void VisGlobalMap::Draw() {
     }
     this->partyFlagAnimationFrame = (this->partyFlagAnimationFrame + 1) % this->flag_spr->GetFrameCount();
 
-    if (this->umoirMapMode == 0 && !this->hoveredLocationTitle.IsEmpty()) {
-        g_font4->DrawTxt(screen_x + 0xE6, screen_y + 0x1B, this->hoveredLocationTitle, CGameFont::ALIGN_HCENTER,
+    if (this->umoirMapMode == 0 && !this->hoveredLocationTitle.empty()) {
+        g_font4->DrawTxt(screen_x + 0xE6, screen_y + 0x1B, this->hoveredLocationTitle.c_str(), CGameFont::ALIGN_HCENTER,
             palette_brown_derby->GetPalette(0));
         int32_t upper = (static_cast<int32_t>(this->hoveredLocationLines.size()) - 1);
         for (int32_t i = 0; i < upper; i++) {
             g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + i * 10,
-                this->hoveredLocationLines[i], CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
+                this->hoveredLocationLines[i].c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
         }
-        const CString& last_line = this->hoveredLocationLines[upper];
-        CString trimmed = last_line.Left(last_line.GetLength() - 2);
-        g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + upper * 10, trimmed, CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
+        const std::string& last_line = this->hoveredLocationLines[upper];
+        std::string trimmed = StrLeft(last_line, static_cast<int32_t>(last_line.size()) - 2);
+        g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + upper * 10, trimmed.c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
     }
 
     UnlockBackSurface();
@@ -770,10 +770,10 @@ void VisGlobalMap::OnMapClick() {
     }
     if (best_loc != nullptr) {
         MissionGetLocName(best_loc->GetKind(), best_loc->GetId(), &this->hoveredLocationTitle);
-        this->hoveredLocationTitle = this->hoveredLocationTitle.Left(this->hoveredLocationTitle.GetLength() - 2);
-        CString desc;
+        this->hoveredLocationTitle = StrLeft(this->hoveredLocationTitle, static_cast<int32_t>(this->hoveredLocationTitle.size()) - 2);
+        std::string desc;
         MissionGetDescription(best_loc->GetKind(), best_loc->GetId(), &desc);
-        this->hoveredLocationLines = g_font2->StringArrayForRect(Rect(0x46, 0x30, 0x186, 0xC8), desc);
+        this->hoveredLocationLines = g_font2->StringArrayForRect(Rect(0x46, 0x30, 0x186, 0xC8), desc.c_str());
     }
 }
 

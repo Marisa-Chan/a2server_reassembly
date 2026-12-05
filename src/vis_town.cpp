@@ -114,9 +114,9 @@ void VisTown::DoOpen() {
             this->tips = nullptr;
         }
     } else {
-        CString str;
+        std::string str;
         MissionGetTips(1, &str);
-        this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str);
+        this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str.c_str());
         this->AddChild(this->tips);
     }
     this->last_bird = timeGetTime();
@@ -907,18 +907,18 @@ void VisTown::LoadTownGfx() {
     this->spr_tavern = new CA16("graphics\\interface\\townbirds\\tavern\\sprites.16a");
     this->spr_tavern->ResetPalette(0x10, 4, 0);
     for (int32_t i = 0; i < 10; i++) {
-        CString name;
-        name.Format("graphics\\interface\\town\\sign\\V%.2d.bmp", i);
-        this->bmp_sign.push_back(new CBmp64(name));
+        std::string name;
+        name = StrFormat("graphics\\interface\\town\\sign\\V%.2d.bmp", i);
+        this->bmp_sign.push_back(new CBmp64(name.c_str()));
         g_mousept.Update();
     }
     for (int32_t i = 0; i < 9; i++) {
-        CString name;
-        name.Format("graphics\\interface\\town\\door\\T%.2d.bmp", i);
-        this->bmp_door.push_back(new CBmp64(name));
+        std::string name;
+        name = StrFormat("graphics\\interface\\town\\door\\T%.2d.bmp", i);
+        this->bmp_door.push_back(new CBmp64(name.c_str()));
         g_mousept.Update();
-        name.Format("graphics\\interface\\town\\stars\\S%.2d.bmp", i);
-        this->bmp_stars.push_back(new CBmp64(name));
+        name = StrFormat("graphics\\interface\\town\\stars\\S%.2d.bmp", i);
+        this->bmp_stars.push_back(new CBmp64(name.c_str()));
         g_mousept.Update();
     }
     this->spr_fighter = new CA16("graphics\\interface\\townbirds\\fighter\\sprites.16a");
@@ -936,16 +936,16 @@ void VisTown::LoadTownGfx() {
         // empty spin loop, present in the original
     }
     for (int32_t i = 0; i < 8; i++) {
-        CString name;
-        name.Format("graphics\\interface\\town\\fluger\\F%.2d.bmp", i);
-        this->bmp_flugel.push_back(new CBmp64(name));
+        std::string name;
+        name = StrFormat("graphics\\interface\\town\\fluger\\F%.2d.bmp", i);
+        this->bmp_flugel.push_back(new CBmp64(name.c_str()));
         g_mousept.Update();
     }
     this->spr_birds.resize(9);
     for (int32_t i = 0; i < 9; i++) {
-        CString name;
-        name.Format("graphics\\interface\\TownBirds\\Birds%d\\sprites.16a", i + 1);
-        CA16* spr = new CA16(name);
+        std::string name;
+        name = StrFormat("graphics\\interface\\TownBirds\\Birds%d\\sprites.16a", i + 1);
+        CA16* spr = new CA16(name.c_str());
         this->spr_birds[i] = spr;
         spr->ResetPalette(0x10, 4, 0);
         g_mousept.Update();
@@ -960,9 +960,9 @@ void VisTown::LoadTownGfx() {
     this->horse_position.x = horse_spawn_tbl[horse_group][0];
     this->horse_position.y = horse_spawn_tbl[horse_group][1];
     for (int32_t i = 0; i < static_cast<int32_t>(this->spr_horse.size()); i++) {
-        CString name;
-        name.Format("graphics\\interface\\TownBirds\\HORSE%d\\A%d\\sprites.16a", horse_group + 1, i + 1);
-        CA16* spr = new CA16(name);
+        std::string name;
+        name = StrFormat("graphics\\interface\\TownBirds\\HORSE%d\\A%d\\sprites.16a", horse_group + 1, i + 1);
+        CA16* spr = new CA16(name.c_str());
         this->spr_horse[i] = spr;
         spr->ResetPalette(0x10, 4, 0);
         g_mousept.Update();
@@ -972,9 +972,9 @@ void VisTown::LoadTownGfx() {
     this->bbird_position.x = bbird_spawn_tbl[bbird_group][0];
     this->bbird_position.y = bbird_spawn_tbl[bbird_group][1];
     for (int32_t i = 0; i < static_cast<int32_t>(this->spr_bbird.size()); i++) {
-        CString name;
-        name.Format("graphics\\interface\\TownBirds\\BABA%d\\A%d\\sprites.16a", bbird_group + 1, i + 1);
-        CA16* spr = new CA16(name);
+        std::string name;
+        name = StrFormat("graphics\\interface\\TownBirds\\BABA%d\\A%d\\sprites.16a", bbird_group + 1, i + 1);
+        CA16* spr = new CA16(name.c_str());
         this->spr_bbird[i] = spr;
         spr->ResetPalette(0x10, 4, 0);
         g_mousept.Update();
@@ -985,9 +985,9 @@ void VisTown::LoadTownGfx() {
     }
     this->dervish_position.x = dervish_spawn_tbl[bbird_group][0];
     this->dervish_position.y = dervish_spawn_tbl[bbird_group][1];
-    CString name;
-    name.Format("graphics\\interface\\TownBirds\\DERVISH%d\\sprites.16a", bbird_group + 1);
-    this->spr_dervish = new CA16(name);
+    std::string name;
+    name = StrFormat("graphics\\interface\\TownBirds\\DERVISH%d\\sprites.16a", bbird_group + 1);
+    this->spr_dervish = new CA16(name.c_str());
     this->spr_dervish->ResetPalette(0x10, 4, 0);
     g_mousept.Update();
     this->tavern_frame = -1;
@@ -1157,62 +1157,62 @@ void VisTownKaarg::LoadTownGfx() {
     this->bmp_shop_hover = new CBmp64("graphics\\interface\\town_kaarg\\hili_shop.bmp");
     g_mousept.Update();
     for (int32_t i = 0; i < 0x1E; i++) {
-        CString name;
-        name.Format("graphics\\interface\\town_kaarg\\dervish\\d%04d.bmp", i);
+        std::string name;
+        name = StrFormat("graphics\\interface\\town_kaarg\\dervish\\d%04d.bmp", i);
         ResArchiveFile f;
-        if (!f.Open(name, BinaryFile::kRead, nullptr)) {
+        if (!f.Open(name.c_str(), BinaryFile::kRead, nullptr)) {
             break;
         }
         f.Close();
-        this->bmp_dervish.push_back(new CBmp64(name));
+        this->bmp_dervish.push_back(new CBmp64(name.c_str()));
         g_mousept.Update();
     }
     for (int32_t i = 0; i < 0x37; i++) {
-        CString name;
-        name.Format("graphics\\interface\\town_kaarg\\guard\\g%04d.bmp", i);
+        std::string name;
+        name = StrFormat("graphics\\interface\\town_kaarg\\guard\\g%04d.bmp", i);
         ResArchiveFile f;
-        if (!f.Open(name, BinaryFile::kRead, nullptr)) {
+        if (!f.Open(name.c_str(), BinaryFile::kRead, nullptr)) {
             break;
         }
         f.Close();
-        this->bmp_guard.push_back(new CBmp64(name));
+        this->bmp_guard.push_back(new CBmp64(name.c_str()));
         g_mousept.Update();
     }
     for (int32_t g = 0; g < 2; g++) {
         for (int32_t i = g; i < 0x1F; i++) {
-            CString name;
-            name.Format("graphics\\interface\\town_kaarg\\girl1\\g%d%03d.bmp", g + 1, i);
+            std::string name;
+            name = StrFormat("graphics\\interface\\town_kaarg\\girl1\\g%d%03d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, BinaryFile::kRead, nullptr)) {
+            if (!f.Open(name.c_str(), BinaryFile::kRead, nullptr)) {
                 break;
             }
             f.Close();
-            this->bmp_girl1[g].push_back(new CBmp64(name));
+            this->bmp_girl1[g].push_back(new CBmp64(name.c_str()));
             g_mousept.Update();
         }
     }
     for (int32_t g = 0; g < 2; g++) {
         for (int32_t i = g; i < 0x1F; i++) {
-            CString name;
-            name.Format("graphics\\interface\\town_kaarg\\girl2\\g%d%03d.bmp", g + 1, i);
+            std::string name;
+            name = StrFormat("graphics\\interface\\town_kaarg\\girl2\\g%d%03d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, BinaryFile::kRead, nullptr)) {
+            if (!f.Open(name.c_str(), BinaryFile::kRead, nullptr)) {
                 break;
             }
             f.Close();
-            this->bmp_girl2[g].push_back(new CBmp64(name));
+            this->bmp_girl2[g].push_back(new CBmp64(name.c_str()));
             g_mousept.Update();
         }
     }
     for (int32_t i = 0; i <= 10; i++) {
-        CString name;
-        name.Format("graphics\\interface\\town_kaarg\\maingates\\m%04d.bmp", i);
+        std::string name;
+        name = StrFormat("graphics\\interface\\town_kaarg\\maingates\\m%04d.bmp", i);
         ResArchiveFile f;
-        if (!f.Open(name, BinaryFile::kRead, nullptr)) {
+        if (!f.Open(name.c_str(), BinaryFile::kRead, nullptr)) {
             break;
         }
         f.Close();
-        this->bmp_gate.push_back(new CBmp64(name));
+        this->bmp_gate.push_back(new CBmp64(name.c_str()));
         g_mousept.Update();
     }
     this->tavern_frame = -1;
@@ -1540,26 +1540,26 @@ int32_t VisTownKaarg::OnLButtonDown(uint32_t wparam, Point pos) {
             this->HideTownScreen();
             GetMainWindow()->PostMessage(MAIN_MSG_SHOW_INN, 0, 0);
         } else if (mask == 4) {
-            CString name;
-            name.Format("kaargwoman%d", ScenarioGetVar(0x300));
-            ShowRoleKeyDialog(name);
+            std::string name;
+            name = StrFormat("kaargwoman%d", ScenarioGetVar(0x300));
+            ShowRoleKeyDialog(name.c_str());
         }
     } else if (mask < 0x201) {
         if (mask == 0x200) {
-            CString name;
-            name.Format("kaargwoman%d", ScenarioGetVar(0x300));
-            ShowRoleKeyDialog(name);
+            std::string name;
+            name = StrFormat("kaargwoman%d", ScenarioGetVar(0x300));
+            ShowRoleKeyDialog(name.c_str());
         } else if (mask == 0x10) {
             GetMainWindow()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
         }
     } else if (mask == 0x400) {
-        CString name;
-        name.Format("kaargman%d", ScenarioGetVar(0x300));
-        ShowRoleKeyDialog(name);
+        std::string name;
+        name = StrFormat("kaargman%d", ScenarioGetVar(0x300));
+        ShowRoleKeyDialog(name.c_str());
     } else if (mask == 0x800) {
-        CString name;
-        name.Format("kaargguard%d", ScenarioGetVar(0x300));
-        ShowRoleKeyDialog(name);
+        std::string name;
+        name = StrFormat("kaargguard%d", ScenarioGetVar(0x300));
+        ShowRoleKeyDialog(name.c_str());
     }
     return 1;
 }
@@ -1580,9 +1580,9 @@ void VisTownKaarg::DoOpen() {
             this->tips = nullptr;
         }
     } else {
-        CString str;
+        std::string str;
         MissionGetTips(0xC, &str);
-        this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str);
+        this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str.c_str());
         this->AddChild(this->tips);
     }
     this->girl2_frame = -1;
@@ -1830,27 +1830,27 @@ void VisTownDruid::LoadTownGfx() {
     g_mousept.Update();
     for (int32_t g = 0; g < 3; g++) {
         for (int32_t i = 1; i < 0x15; i++) {
-            CString name;
-            name.Format("graphics\\interface\\town_druid\\man\\a%d%04d.bmp", g + 1, i);
+            std::string name;
+            name = StrFormat("graphics\\interface\\town_druid\\man\\a%d%04d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, BinaryFile::kRead, nullptr)) {
+            if (!f.Open(name.c_str(), BinaryFile::kRead, nullptr)) {
                 break;
             }
             f.Close();
-            this->tavern_frame_group[g].push_back(new CBmp64(name));
+            this->tavern_frame_group[g].push_back(new CBmp64(name.c_str()));
             g_mousept.Update();
         }
     }
     for (int32_t g = 0; g < 3; g++) {
         for (int32_t i = 1; i < 0x15; i++) {
-            CString name;
-            name.Format("graphics\\interface\\town_druid\\woman\\a%d%04d.bmp", g + 1, i);
+            std::string name;
+            name = StrFormat("graphics\\interface\\town_druid\\woman\\a%d%04d.bmp", g + 1, i);
             ResArchiveFile f;
-            if (!f.Open(name, BinaryFile::kRead, nullptr)) {
+            if (!f.Open(name.c_str(), BinaryFile::kRead, nullptr)) {
                 break;
             }
             f.Close();
-            this->shop_frame_group[g].push_back(new CBmp64(name));
+            this->shop_frame_group[g].push_back(new CBmp64(name.c_str()));
             g_mousept.Update();
         }
     }
@@ -2211,9 +2211,9 @@ void VisTownDruid::DoOpen() {
             this->tips = nullptr;
         }
     } else {
-        CString str;
+        std::string str;
         MissionGetTips(0xB, &str);
-        this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str);
+        this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str.c_str());
         this->AddChild(this->tips);
     }
     this->shop_tick = timeGetTime();
@@ -2258,13 +2258,13 @@ int32_t VisTownDruid::OnLButtonDown(uint32_t wparam, Point pos) {
     } else if (mask == 0x10) {
         GetMainWindow()->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
     } else if (mask == 0x200) {
-        CString name;
-        name.Format("druidinnkeeper%d", ScenarioGetVar(0x300));
-        ShowRoleKeyDialog(name);
+        std::string name;
+        name = StrFormat("druidinnkeeper%d", ScenarioGetVar(0x300));
+        ShowRoleKeyDialog(name.c_str());
     } else if (mask == 0x1000) {
-        CString name;
-        name.Format("druidshopkeeper%d", ScenarioGetVar(0x300));
-        ShowRoleKeyDialog(name);
+        std::string name;
+        name = StrFormat("druidshopkeeper%d", ScenarioGetVar(0x300));
+        ShowRoleKeyDialog(name.c_str());
     }
     return 1;
 }

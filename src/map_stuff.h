@@ -448,6 +448,27 @@ struct ScenarioLocation {
 void __cdecl MissionGetBriefing(CString* out); // 4e13db (client: 4e5d5c)
 void __cdecl MissionGetFailure(int32_t idx, CString* out); // 4e14a4 (client: 4e5e25)
 void __cdecl MissionGetTips(int32_t idx, CString* out); // 4e15b9 (client: 4e5f3a)
+inline void MissionGetTips(int32_t idx, std::string* out) {
+    CString tmp;
+    MissionGetTips(idx, &tmp);
+    if (out != nullptr) {
+        *out = static_cast<const char*>(tmp);
+    }
+}
 void __cdecl MissionGetSubj(int32_t idx, CString* out); // 4e16ce (client: 4e604f)
 void __cdecl MissionGetLocName(int32_t t, int32_t idx, CString* out); // 4e17e3 (client: 4e6164)
+inline void MissionGetLocName(int32_t t, int32_t idx, std::string* out) {
+    CString tmp;
+    MissionGetLocName(t, idx, &tmp);
+    if (out != nullptr) {
+        *out = static_cast<const char*>(tmp);
+    }
+}
 void __cdecl MissionGetDescription(int32_t t, int32_t idx, CString* out); // 4e1915 (client: 4e6296)
+inline void MissionGetDescription(int32_t t, int32_t idx, std::string* out) {
+    CString tmp;
+    MissionGetDescription(t, idx, &tmp);
+    if (out != nullptr) {
+        *out = static_cast<const char*>(tmp);
+    }
+}

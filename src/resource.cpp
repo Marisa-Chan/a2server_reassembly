@@ -1601,6 +1601,18 @@ int ResBase::GetStringArray(const char* fpath, const char* fname, std::vector<CS
     return 1;
 }
 
+int ResBase::GetStringArray(const char* fpath, const char* fname, std::vector<std::string>* array) {
+    std::vector<CString> tmp;
+    int ok = this->GetStringArray(fpath, fname, &tmp);
+    if (ok != 0 && array != nullptr) {
+        array->resize(tmp.size());
+        for (size_t i = 0; i < tmp.size(); ++i) {
+            (*array)[i] = static_cast<const char*>(tmp[i]);
+        }
+    }
+    return ok;
+}
+
 
 
 

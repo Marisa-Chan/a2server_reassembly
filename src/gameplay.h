@@ -5,6 +5,7 @@
 // shared message-log helper (HudMessageLog). The playing-area screen itself
 // (VisPlayingArea, ex VisPlayingArea) lives in vis_playing_area.{h,cpp}.
 #pragma once
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
@@ -22,7 +23,7 @@ public:
     void SetRect(const Rect& r); // 40212b (client: 40212b)
     void Update(); // 402585 (client: 402585)
 public:
-    std::vector<CString> text;
+    std::vector<std::string> text;
     std::vector<void*> color;
     std::vector<uint32_t> times;
     uint32_t timestamp;
@@ -115,7 +116,7 @@ public:
     void BackspaceInputChar(); // 43b03a (client: 43d445)
     void CompletePlayerName(); // 43b724 (client: 43db33)
     void DeletePreviousWord(); // 43ba75 (client: 43de84)
-    void DrawInputLine(CString* str); // 43b504 (client: 43d913)
+    void DrawInputLine(std::string* str); // 43b504 (client: 43d913)
 
     VisChatInputBox(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameFont* _font, uint16_t* _clr, const char* hint); // 43ab28 (client: 43cf38)
 
@@ -126,9 +127,9 @@ public:
     int32_t GetMatchNameLength(); // 497330 (client: 49a9b0)
 
 public:
-    std::vector<CString> history_backup;
-    std::vector<CString> history; // history
-    CString input_line; // current line
+    std::vector<std::string> history_backup;
+    std::vector<std::string> history; // history
+    std::string input_line; // current line
     CGameFont* font; // 0x88
     uint16_t* clr; // 0x8c
     int32_t match_player_index; // 0x90
@@ -139,7 +140,7 @@ public:
 };
 
     int32_t IsWordSeparator(char ch); // 43aae0 (client: 43cef0) - chat separator test (' ', ',', '.', ':', ';')
-    void MakeLowerDosCp(CString* str); // 476236 (client: 479f82) - lowercase respecting DOS CP
+    void MakeLowerDosCp(std::string* str); // 476236 (client: 479f82) - lowercase respecting DOS CP
 
 //609ad0
 class VisChatBar : public VisScreen {

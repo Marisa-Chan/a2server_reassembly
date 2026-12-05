@@ -639,7 +639,7 @@ void MainWindow::OnDestroy() {
 // 494c91 (client: 4997ec)
 void MainWindow::PlayDefaultMusic() {
     if (g_SoundSettings.music_allowed != 0) {
-        std::vector<CString>* plist = new std::vector<CString>();
+        std::vector<std::string>* plist = new std::vector<std::string>();
         plist->push_back("music\\B00.wav");
         plist->push_back("music\\B01.wav");
         plist->push_back("music\\B02.wav");
@@ -969,7 +969,7 @@ int32_t MainWindow::WaitConnectionCharacterJoin() {
 
 // 48d815 (client: 491c7e)
 void MainWindow::ShowCurrentTownDialog() {
-    std::vector<CString>* plist = new std::vector<CString>();
+    std::vector<std::string>* plist = new std::vector<std::string>();
 #ifdef A2CLIENT
     ReadFileToString(tangar_locale::town, &g_MissionText);
 #else
@@ -2008,7 +2008,7 @@ void PhoneBook::Save(HKEY& rkey) {
     RegSetValueExA(rkey, "phonebooksize", 0, REG_DWORD, (const BYTE*)&count, 4);
 
     for (int32_t i = 0; i < count; i++) {
-        strcpy(data, this->phones[i]);
+        strcpy(data, this->phones[i].c_str());
         sprintf(name, "phone%d", i);
         RegSetValueExA(rkey, name, 0, REG_SZ, (const BYTE*)data, strlen(data) + 1);
     }
@@ -2210,7 +2210,7 @@ int32_t SaveSettings() {
     RegSetValueExA(regkey, "comportsettings", 0, REG_BINARY, (const BYTE*)&wnd->com_settings, 0x14); //inline 43d069
 
     char buf[256];
-    strcpy(buf, wnd->last_ip);
+    strcpy(buf, wnd->last_ip.c_str());
     RegSetValueExA(regkey, "lastip", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1); //inline 43d14a
 
     wnd->hat_settings.Save(regkey);
@@ -2475,7 +2475,7 @@ void MainWindow::ServerTickPump() {
                                             static_cast<int32_t>(g_Server->object_lists->sack_list->list.size()),
                                             g_Server->last_window_ms / 10,
                                             sredne,
-                                            (const char*)this->current_map_name,
+                                            this->current_map_name.c_str(),
                                             txt_main.GetLine(108 + this->game_speed));
         OemToCharA(str, buf);
         SetDlgItemText(0x7de0, buf);
@@ -2689,10 +2689,10 @@ void MainWindow::ReturnToMainMenu() {
     g_Cursors[CURSOR_SELECT]->Use();
 
     if (g_SoundSettings.music_allowed != 0) {
-        std::vector<CString> menu_list;
+        std::vector<std::string> menu_list;
         menu_list.push_back("music\\menu.wav");
         if (this->music_player->GetPlaylistSize() == 0 ||
-            strcmp(this->music_player->GetPlaylistEntry(0), menu_list[0]) != 0) {
+            this->music_player->GetPlaylistEntry(0) != menu_list[0]) {
             this->music_player->SetPlayList(menu_list);
         }
         this->music_player->Play();
@@ -2913,31 +2913,31 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
             if (dododo == 0) 
 #endif
             {
-                CString name = this->vis_startgame->GetName();
-                strcpy(this->m_GameSession.character_name, name);
+                std::string name = this->vis_startgame->GetName();
+                strcpy(this->m_GameSession.character_name, name.c_str());
 
-                CString clan = this->vis_startgame->GetClan();
+                std::string clan = this->vis_startgame->GetClan();
 #ifdef A2CLIENT
                 this->m_GameSession.color = 0;
 #endif
-                if (!clan.IsEmpty()) {
-                    int pos = clan.Find(':');
+                if (!clan.empty()) {
+                    int pos = StrFind(clan, ':');
                     if (pos != -1) {
-                        clan = clan.Mid(pos + 1);
+                        clan = StrMid(clan, pos + 1);
 
-                        this->m_GameSession.color = atoi(clan);
+                        this->m_GameSession.color = atoi(clan.c_str());
 
                         if (this->m_GameSession.color < 1 || this->m_GameSession.color > 16) {
                             this->m_GameSession.color = 0;
                         }
 
-                        clan = this->vis_startgame->GetClan().Left(pos);
+                        clan = StrLeft(this->vis_startgame->GetClan(), pos);
                     }
                 }
 
-                if (!clan.IsEmpty()) {
+                if (!clan.empty()) {
                     strcat(this->m_GameSession.character_name, "|");
-                    strcat(this->m_GameSession.character_name, clan);
+                    strcat(this->m_GameSession.character_name, clan.c_str());
                 }
 
                 this->m_FameHall.SetDifficulty(this->vis_startgame->GetSelectedDifficulty());
@@ -2947,10 +2947,10 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                 this->m_GameSession.type = cls.raw;
 
                 name = this->vis_startgame->GetName();
-                strncpy(this->vis_map_context->GetMyUnit()->unit_name, name, 12);
+                strncpy(this->vis_map_context->GetMyUnit()->unit_name, name.c_str(), 12);
 
                 name = this->vis_startgame->GetClan();
-                strncpy(this->vis_map_context->GetMyUnit()->clan_name, name, 12);
+                strncpy(this->vis_map_context->GetMyUnit()->clan_name, name.c_str(), 12);
 
                 this->m_GameSession.ResetUnitClass();
                 this->ShowCharInfoPane();
@@ -4079,7 +4079,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case MAIN_MSG_SHOW_MISSION_FAILED:
         if (this->mission_failed_reported == 0 && this->sessionMode == SESSION_LOCAL_BATTLE) {
             this->mission_failed_reported = 1;
-            this->vis_missionfailed = new VisMissionFailed(1, 32, 100, 608, 380, g_MissionFailures[wParam - 2]);
+            this->vis_missionfailed = new VisMissionFailed(1, 32, 100, 608, 380, static_cast<const char*>(g_MissionFailures[wParam - 2]));
             this->PopUpScreen(this->vis_missionfailed);
 
             if (!g_SfxArray[sfx_id::defeat]->FindPlayingChannel()) {
@@ -4194,7 +4194,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
         }
         else {
-            std::vector<CString> local_934;
+            std::vector<std::string> local_934;
             for (int i = 0; i < 32; i++) {
                 if ((g_using_vxd & (1 << i)) != 0) {
                     local_934.push_back(txt_cutscene.GetLine(i));
@@ -4426,14 +4426,14 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 this->vis_netmapsel = new VisNetMapSelection(1, 0, -64, 640, 480, &this->current_map_name);
                 this->PopUpScreen(this->vis_netmapsel);
             } else {
-                this->current_map_name = g_ServerConfig.map_names[g_ServerConfig.current_map_index];
+                this->current_map_name = static_cast<const char*>(g_ServerConfig.map_names[g_ServerConfig.current_map_index]);
                 PostMessage(MAIN_MSG_START_MISSION, 0, 0);
             }
         } else {
             this->current_map_name = token + 5;
-            int nidx = this->current_map_name.Find('"');
+            int nidx = StrFind(this->current_map_name, '"');
             if (nidx != 0) {
-                this->current_map_name = this->current_map_name.Left(nidx);
+                this->current_map_name = StrLeft(this->current_map_name, nidx);
             }
 
             PostMessage(MAIN_MSG_START_MISSION, 0, 0);
@@ -4808,7 +4808,7 @@ void MainWindow::ShowGlobalMapDialog() {
     this->dialogsMask |= DIALOG_MASK_GLOBAL_MAP;
 
     if (g_SoundSettings.music_allowed != 0) {
-        std::vector<CString> playlist;
+        std::vector<std::string> playlist;
         playlist.push_back("music\\map.wav");
 
         this->music_player->SetPlayList(playlist);
@@ -4897,7 +4897,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
     if (this->sessionMode == SESSION_LOCAL_BATTLE && mode == 0) {
         sprintf(buf, "%d.alm", ScenarioGetCurrentLocation()->GetId());
     } else {
-        strcpy(buf, this->current_map_name);
+        strcpy(buf, this->current_map_name.c_str());
     }
 
     if (mode == 0 && this->serverBootstrapEnabled != 0) {
@@ -5632,10 +5632,10 @@ void MainWindow::ShowStartGameSetupForNewSession() {
     g_Cursors[CURSOR_DEFAULT]->Use();
 
     if (g_SoundSettings.music_allowed) {
-        std::vector<CString> lst;
+        std::vector<std::string> lst;
         lst.push_back("music\\chrgen.wav");
 
-        std::vector<CString>& playing = this->music_player->GetPlaylist();
+        std::vector<std::string>& playing = this->music_player->GetPlaylist();
         if (this->music_player->GetPlaylistSize() == 0 || this->music_player->GetPlaylist()[0] != lst[0]) {
             this->music_player->SetPlayList(lst);
         }
@@ -5665,7 +5665,7 @@ void MainWindow::ShowCreditsDialog() {
     this->dialogsMask |= DIALOG_MASK_CREDITS;
 
     if (g_SoundSettings.music_allowed != 0) {
-        std::vector<CString> playlist;
+        std::vector<std::string> playlist;
         playlist.push_back("music\\credit.wav");
 
         this->music_player->SetPlayList(playlist);
@@ -6619,7 +6619,7 @@ int32_t MainWindow::CheckWebVersion(const CString& addr) {
             cursor++;
         }
 
-        g_WwwServerList.push_back(srv);
+        g_WwwServerList.push_back(static_cast<const char*>(srv));
     }
 
     return 1;
@@ -6785,7 +6785,7 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
 #else
     if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE && (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0)) {
 #endif
-        wnd->vis_map_context->SendRequestUnitUpdateFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]);
+        wnd->vis_map_context->SendRequestUnitUpdateFile(static_cast<const char*>(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]));
     } else {
         wnd->vis_map_context->SendJoinMap();
     }

@@ -2,6 +2,7 @@
 #define A2_VIS_WORLDMAP_H
 
 #pragma once
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
 
@@ -110,8 +111,8 @@ public:
     CSound snd_point2; //0x18c
     int32_t routePointSoundIndex; //0x190
     int32_t renderActiveFlag; //0x194
-    CString hoveredLocationTitle; //0x198
-    std::vector<CString> hoveredLocationLines; //0x19c
+    std::string hoveredLocationTitle; //0x198
+    std::vector<std::string> hoveredLocationLines; //0x19c
     int32_t umoirMapMode; //0x1b0
 };
 

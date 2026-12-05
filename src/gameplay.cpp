@@ -70,7 +70,7 @@ HudMessageLog::HudMessageLog() {
 #ifdef A2CLIENT
 // conv_double_tilde from a2mgr chat.cpp: double '~' so the game renderer
 // shows a literal tilde instead of treating it as a color-code escape
-static CString TangarDoubleTilde(const char* str)
+static std::string TangarDoubleTilde(const char* str)
 {
     static char tilda_buf[4000];
     char* t = tilda_buf;
@@ -82,7 +82,7 @@ static CString TangarDoubleTilde(const char* str)
         str++;
     }
     *t = 0;
-    return CString(tilda_buf);
+    return std::string(tilda_buf);
 }
 #endif
 
@@ -104,12 +104,12 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
     // to the client log
     LogMessage(CString(msg));
 #endif
-    std::vector<CString>& lines = fnt->StringArrayForRect(this->out_area, msg);
+    std::vector<std::string>& lines = fnt->StringArrayForRect(this->out_area, msg);
     for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
-        CString& s = lines[i];
-        for (int j = 0; j < s.GetLength(); j++) {
+        std::string& s = lines[i];
+        for (int j = 0; j < static_cast<int32_t>(s.size()); j++) {
             if (s[j] == '\r') {
-                s.SetAt(j, ' ');
+                s[j] = ' ';
             }
         }
 
@@ -134,12 +134,12 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
 void HudMessageLog::AddWithCheck(const char* msg, uint16_t* clr, uint32_t t) {
     this->dirty = 1;
 
-    std::vector<CString>& lines = g_font1->StringArrayForRect(this->out_area, msg);
+    std::vector<std::string>& lines = g_font1->StringArrayForRect(this->out_area, msg);
     for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
-        CString& s = lines[i];
-        for (int j = 0; j < s.GetLength(); j++) {
+        std::string& s = lines[i];
+        for (int j = 0; j < static_cast<int32_t>(s.size()); j++) {
             if (s[j] == '\r') {
-                s.SetAt(j, ' ');
+                s[j] = ' ';
             }
         }
 
@@ -189,25 +189,25 @@ void HudMessageLog::Draw() {
     }
 
     for (int i = 0; i < static_cast<int32_t>(this->text.size()); i++) {
-        CString s = this->text[i];
+        std::string s = this->text[i];
 #ifdef A2CLIENT
         // CHAT_tilde1/2 hooks (40270A/40275E): double tildes so the font
         // renderer shows a literal tilde instead of a color-code escape
-        s = TangarDoubleTilde((const char*)s);
+        s = TangarDoubleTilde(s.c_str());
 #endif
 
         while (true) {
-            int rpos = s.Find('\r');
+            int rpos = StrFind(s, '\r');
 
             if (rpos < 0) {
-                fnt->DrawTextWithShadow(out_x, out_y, s, CGameFont::ALIGN_LEFT_TOP, (uint16_t*)this->color[i], 1);
+                fnt->DrawTextWithShadow(out_x, out_y, s.c_str(), CGameFont::ALIGN_LEFT_TOP, (uint16_t*)this->color[i], 1);
                 out_y += 2 + fnt->GetHeight();
                 break;
             }
             
-            fnt->DrawTextWithShadow(out_x, out_y, s.Left(rpos), CGameFont::ALIGN_LEFT_TOP, (uint16_t*)this->color[i], 1);
+            fnt->DrawTextWithShadow(out_x, out_y, StrLeft(s, rpos).c_str(), CGameFont::ALIGN_LEFT_TOP, (uint16_t*)this->color[i], 1);
             out_y += 2 + fnt->GetHeight();
-            s = s.Mid(rpos + 1);
+            s = StrMid(s, rpos + 1);
         }
     }
 }
@@ -1053,7 +1053,7 @@ VisChatInputBox::~VisChatInputBox() = default;
 
 // 43b32f (client: 43d73e)
 void VisChatInputBox::Draw() {
-    CString line;
+    std::string line;
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
@@ -1061,7 +1061,7 @@ void VisChatInputBox::Draw() {
         if (i == 0) {
             this->DrawInputLine(&this->history[0]);
         } else {
-            this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) - i + 1), this->history[i], CGameFont::ALIGN_LEFT_TOP, this->clr);
+            this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) - i + 1), this->history[i].c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
         }
     }
 
@@ -1074,7 +1074,7 @@ void VisChatInputBox::Draw() {
     if (static_cast<int32_t>(this->history.size()) == 0) {
         this->DrawInputLine(&line);
     } else {
-        this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight(), line, CGameFont::ALIGN_LEFT_TOP, this->clr);
+        this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight(), line.c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
     }
 }
 
@@ -1095,9 +1095,9 @@ int32_t VisChatInputBox::OnKeyDown(uint32_t wparam) {
         result = 1;
         break;
     case VK_RETURN:
-        if (this->input_line.GetLength() != 0) {
+        if (static_cast<int32_t>(this->input_line.size()) != 0) {
             this->history.push_back(this->input_line);
-            this->input_line.Empty();
+            this->input_line.clear();
         }
         // fall through
     case VK_ESCAPE:
@@ -1136,7 +1136,7 @@ int32_t VisChatInputBox::OnChar(uint32_t wparam) {
 
 // 43ad35 (client: 43d144)
 void VisChatInputBox::WriteData(void* buf) {
-    CString* out = (CString*)buf;
+    std::string* out = (std::string*)buf;
     for (int32_t i = 0; i < static_cast<int32_t>(this->history.size()); i++) {
         *out += this->history[i];
     }
@@ -1144,7 +1144,7 @@ void VisChatInputBox::WriteData(void* buf) {
 
 // 43acca (client: 43d0d9)
 void VisChatInputBox::ReadData(const void* buf) {
-    this->input_line = (const char*)buf;
+    this->input_line = StrFromCStr((const char*)buf);
 }
 
 // 43c020 (client: 43e3b0)
@@ -1172,13 +1172,13 @@ void VisChatInputBox::ResetInputState() {
     this->match_player_index = -1;
     this->match_name_length = 0;
     this->history.clear();
-    this->input_line.Empty();
+    this->input_line.clear();
 }
 
 // 43ada3 (client: 43d1b2) - recall previous line from history
 void VisChatInputBox::RecallHistoryPrev() {
     this->history = this->history_backup;
-    this->input_line.Empty();
+    this->input_line.clear();
     if (static_cast<int32_t>(this->history.size()) != 0) {
         this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
         VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
@@ -1187,33 +1187,33 @@ void VisChatInputBox::RecallHistoryPrev() {
 
 // 43ae1c (client: 43d22b)
 void VisChatInputBox::AppendInputChar(uint8_t ch) {
-    if (this->font->GetStrWidth(this->input_line) + this->font->GetStrWidth("_") < this->rect.Width()) {
+    if (this->font->GetStrWidth(this->input_line.c_str()) + this->font->GetStrWidth("_") < this->rect.Width()) {
         this->input_line += (char)ch;
         MainWindow* main_wnd = GetMainWindow();
         main_wnd->vis_map_context->full_redraw_requested = 1;
     } else if (static_cast<int32_t>(this->history.size()) < 2) {
-        int32_t pos = this->input_line.ReverseFind(' ');
+        int32_t pos = StrReverseFind(this->input_line, ' ');
         if (pos < 10) {
             this->history.push_back(this->input_line);
-            this->input_line.Empty();
+            this->input_line.clear();
         } else {
-            CString left = this->input_line.Left(pos + 1);
+            std::string left = StrLeft(this->input_line, pos + 1);
             this->history.push_back(left);
-            this->input_line = this->input_line.Right(this->input_line.GetLength() - pos - 1);
+            this->input_line = StrRight(this->input_line, static_cast<int32_t>(this->input_line.size()) - pos - 1);
         }
-        this->input_line.TrimLeft();
+        StrTrimLeft(this->input_line);
         this->AppendInputChar(ch);
     }
 }
 
 // 43b03a (client: 43d445)
 void VisChatInputBox::BackspaceInputChar() {
-    this->input_line = this->input_line.Left(this->input_line.GetLength() - 1);
-    this->input_line.TrimLeft();
-    if (this->input_line.GetLength() == 0 && static_cast<int32_t>(this->history.size()) > 0) {
+    this->input_line = StrLeft(this->input_line, static_cast<int32_t>(this->input_line.size()) - 1);
+    StrTrimLeft(this->input_line);
+    if (static_cast<int32_t>(this->input_line.size()) == 0 && static_cast<int32_t>(this->history.size()) > 0) {
         this->input_line = this->history[(static_cast<int32_t>(this->history.size()) - 1)];
         VecRemoveAt(this->history, (static_cast<int32_t>(this->history.size()) - 1), 1);
-        this->input_line.TrimLeft();
+        StrTrimLeft(this->input_line);
     }
 }
 
@@ -1226,19 +1226,19 @@ int32_t IsWordSeparator(char ch) {
 }
 
 // 476236 (client: 479f82) - lowercase respecting DOS CP
-void MakeLowerDosCp(CString* str) {
-    CString lowered(*str);
-    lowered.MakeLower();
+void MakeLowerDosCp(std::string* str) {
+    std::string lowered(*str);
+    StrMakeLower(lowered);
 
     if (g_isDosCP == 1) {
-        for (int32_t i = 0; i < str->GetLength(); i++) {
+        for (int32_t i = 0; i < static_cast<int32_t>(str->size()); i++) {
             uint8_t c = (*str)[i];
             if (c >= 0x80 && c < 0x90) {
-                str->SetAt(i, c + 0x20);
+                (*str)[i] = c + 0x20;
             } else if (c >= 0x90 && c < 0xA0) {
-                str->SetAt(i, c + 0x50);
+                (*str)[i] = c + 0x50;
             } else if (c < 0x80) {
-                str->SetAt(i, lowered[i]);
+                (*str)[i] = lowered[i];
             }
         }
     } else {
@@ -1247,10 +1247,10 @@ void MakeLowerDosCp(CString* str) {
 }
 
 // 476987 (client: 47a6d3) - insert thousands separators
-void InsertThousandsSeparators(CString* str) {
-    CString work(*str);
-    int32_t len = work.GetLength();
-    str->Empty();
+void InsertThousandsSeparators(std::string* str) {
+    std::string work(*str);
+    int32_t len = static_cast<int32_t>(work.size());
+    str->clear();
 
     while (len > 3) {
         if (len == 4) {
@@ -1259,9 +1259,9 @@ void InsertThousandsSeparators(CString* str) {
                 break;
             }
         }
-        *str = ',' + work.Right(3) + *str;
-        work = work.Left(len - 3);
-        len = work.GetLength();
+        *str = ',' + StrRight(work, 3) + *str;
+        work = StrLeft(work, len - 3);
+        len = static_cast<int32_t>(work.size());
     }
 
     *str = work + *str;
@@ -1271,7 +1271,7 @@ void InsertThousandsSeparators(CString* str) {
 void VisChatInputBox::CompletePlayerName() {
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = main_wnd->vis_map_context;
-    int32_t pos = this->input_line.GetLength() - 1;
+    int32_t pos = static_cast<int32_t>(this->input_line.size()) - 1;
     if (pos == -1) {
         return;
     }
@@ -1285,25 +1285,25 @@ void VisChatInputBox::CompletePlayerName() {
     while (pos >= start && IsWordSeparator(this->input_line[pos]) == 0) {
         pos--;
     }
-    CString word = this->input_line.Mid(pos + 1);
-    if (word.IsEmpty()) {
+    std::string word = StrMid(this->input_line, pos + 1);
+    if (word.empty()) {
         return;
     }
     int32_t word_end = pos;
     MakeLowerDosCp(&word);
-    std::vector<CString> candidates;
+    std::vector<std::string> candidates;
     for (int32_t i = 0; i < static_cast<int32_t>(map->map_players.size()); i++) {
         MapPlayerData* player = map->map_players[i];
         if (player != 0 && (player->flags & 1) == 0) {
             candidates.push_back(player->name);
         }
     }
-    for (int32_t i = 0; i < word.GetLength(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(word.size()); i++) {
         int32_t j = 0;
         while (j < static_cast<int32_t>(candidates.size())) {
-            CString cand = candidates[j];
+            std::string cand = candidates[j];
             MakeLowerDosCp(&cand);
-            if (i >= cand.GetLength() || word[i] != cand[i]) {
+            if (i >= static_cast<int32_t>(cand.size()) || word[i] != cand[i]) {
                 VecRemoveAt(candidates, j, 1);
             } else {
                 j++;
@@ -1313,25 +1313,25 @@ void VisChatInputBox::CompletePlayerName() {
             return;
         }
     }
-    this->input_line = this->input_line.Left(word_end + 1) + candidates[0];
+    this->input_line = StrLeft(this->input_line, word_end + 1) + candidates[0];
     map->full_redraw_requested = 1;
 }
 
 // 43ba75 (client: 43de84)
 void VisChatInputBox::DeletePreviousWord() {
-    int32_t pos = this->input_line.GetLength() - 1;
+    int32_t pos = static_cast<int32_t>(this->input_line.size()) - 1;
     if (pos == -1) {
         return;
     }
     while (pos > 0 && IsWordSeparator(this->input_line[pos]) == 0) {
         this->BackspaceInputChar();
-        pos = this->input_line.GetLength() - 1;
+        pos = static_cast<int32_t>(this->input_line.size()) - 1;
     }
     this->BackspaceInputChar();
 }
 
 // 43b504 (client: 43d913)
-void VisChatInputBox::DrawInputLine(CString* str) {
+void VisChatInputBox::DrawInputLine(std::string* str) {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     this->match_player_index = -1;
@@ -1340,21 +1340,21 @@ void VisChatInputBox::DrawInputLine(CString* str) {
     // CHAT_tilde0 hook (43D976): double tildes in the chat input line so
     // the font renderer shows a literal tilde instead of a color-code escape
     this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) + 1),
-                          TangarDoubleTilde((const char*)*str), CGameFont::ALIGN_LEFT_TOP, this->clr);
+                          TangarDoubleTilde((*str).c_str()).c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
 #else
-    this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) + 1), *str, CGameFont::ALIGN_LEFT_TOP, this->clr);
+    this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (static_cast<int32_t>(this->history.size()) + 1), (*str).c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
 #endif
-    if (!str->IsEmpty() && (*str)[0] == '-') {
-        CString name_part = str->Mid(1);
+    if (!str->empty() && (*str)[0] == '-') {
+        std::string name_part = StrMid(*str, 1);
         MainWindow* main_wnd = GetMainWindow();
         VisPlayingArea* map = main_wnd->vis_map_context;
         for (int32_t i = 0; i < static_cast<int32_t>(map->map_players.size()); i++) {
             MapPlayerData* player = map->map_players[i];
             if (player != 0) {
-                CString pname = player->name;
-                if (pname == name_part.Left(pname.GetLength())) {
+                std::string pname = player->name;
+                if (pname == StrLeft(name_part, static_cast<int32_t>(pname.size()))) {
                     this->match_player_index = i;
-                    this->match_name_length = pname.GetLength() + 1;
+                    this->match_name_length = static_cast<int32_t>(pname.size()) + 1;
                     break;
                 }
             }
@@ -1391,7 +1391,7 @@ void VisChatBar::OnCreate() {
 // previously sent messages navigable with Up/Down in the chat console.
 // Each entry is the list of wrapped lines; restoring writes all but the
 // last line back into the wrap array and the last line into input_line.
-static std::list<std::vector<CString>*> s_sent_history;
+static std::list<std::vector<std::string>*> s_sent_history;
 static int32_t s_history_index = 0;
 #endif
 
@@ -1403,7 +1403,7 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_UP) {
         if (s_history_index > 0 && this->text_block != nullptr) {
             s_history_index--;
-            std::vector<CString>* entry = *ListNth(s_sent_history, s_history_index);
+            std::vector<std::string>* entry = *ListNth(s_sent_history, s_history_index);
             this->text_block->history.clear();
             for (int32_t i = 0; i < static_cast<int32_t>(entry->size()) - 1; i++) {
                 this->text_block->history.push_back((*entry)[i]);
@@ -1415,7 +1415,7 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_DOWN) {
         if (s_history_index + 1 < static_cast<int32_t>(s_sent_history.size()) && this->text_block != nullptr) {
             s_history_index++;
-            std::vector<CString>* entry = *ListNth(s_sent_history, s_history_index);
+            std::vector<std::string>* entry = *ListNth(s_sent_history, s_history_index);
             this->text_block->history.clear();
             for (int32_t i = 0; i < static_cast<int32_t>(entry->size()) - 1; i++) {
                 this->text_block->history.push_back((*entry)[i]);
@@ -1428,7 +1428,7 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
         // consoleEnter + addString: VisChatInputBox::OnKeyDown already moved any
         // non-empty input_line into history; empty Enter closes without sending.
         if (this->text_block != nullptr && static_cast<int32_t>(this->text_block->history.size()) != 0) {
-            std::vector<CString>* entry = new std::vector<CString>();
+            std::vector<std::string>* entry = new std::vector<std::string>();
             *entry = this->text_block->history;
             s_sent_history.push_back(entry);
             s_history_index = static_cast<int32_t>(s_sent_history.size());

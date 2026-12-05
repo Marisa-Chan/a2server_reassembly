@@ -258,8 +258,8 @@ CVisualObject* VisDiplomacy::CreateContent(const void* data, const RECT& r) {
 
 
 // 44e875 (client: 451b9a)
-VisMissionFailed::VisMissionFailed(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CString& _txt)
-    : VisMessageBoxWithList(_id, l, t, r, b, _txt, TxtFile::AllLines[0x8D], 0xFFFF) {
+VisMissionFailed::VisMissionFailed(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::string& _txt)
+    : VisMessageBoxWithList(_id, l, t, r, b, _txt.c_str(), TxtFile::AllLines[0x8D], 0xFFFF) {
 }
 
 // 450b30 (client: 454830) - (this address is the deleting dtor ??_G; the real dtor 450B30 only calls the base dtor)
@@ -285,7 +285,7 @@ void VisMissionFailed::OnCreate() {
 }
 
 // 44eabb (client: 451de0)
-VisCutScenesDlg::VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<CString>& _payload)
+VisCutScenesDlg::VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<std::string>& _payload)
     : VisMessageBox(_id, l, t, r, b, (const void*)&_payload, nullptr, 1, txt_dialogs.GetLine(0x99)) {
 }
 
@@ -326,7 +326,7 @@ QuestObjectivesHeaderDialogVisualObject::QuestObjectivesHeaderDialogVisualObject
 void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
     VisMessageBox::OnCreate();
 
-    std::vector<CString> sarr;
+    std::vector<std::string> sarr;
 
     Rect r(0, 0, this->rect.Width() - 128, 480);
     int32_t pos = this->FindChild(2)->GetRect().bottom + 16;
@@ -448,7 +448,7 @@ void VisQuestStatus::Draw() {
             FillRectBrightness(col_x + 0x16, row_y - 2, col_x + this->rect.Width() - 0x46, row_y + 0x18, 4);
         }
 
-        CString unit_name;
+        std::string unit_name;
         switch (quest->Kind()) {
         case Quest::KIND_KILL_MOB:
         case Quest::KIND_ESCORT:
@@ -458,21 +458,21 @@ void VisQuestStatus::Draw() {
                 CUnit* unit = (CUnit*)obj;
                 if ((unit->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) == 0) {
                     if (unit->typeId < unit_type::zombie || unit->typeId > unit_type::merc_troll) {
-                        unit_name.Format("%s[%d]", txt_unitname.GetLine(unit->typeId), unit->face);
+                        unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(unit->typeId), unit->face);
                     } else {
-                        unit_name.Format("%s", txt_unitname.GetLine(unit->typeId));
+                        unit_name = StrFormat("%s", txt_unitname.GetLine(unit->typeId));
                     }
                 } else {
-                    unit_name.Format("%s", txt_npcnames.GetLine(unit->serverId - 1));
+                    unit_name = StrFormat("%s", txt_npcnames.GetLine(unit->serverId - 1));
                 }
             }
             break;
         }
         case Quest::KIND_KILL_N: {
             if ((quest->GetObj() & 0xFF) < 0x52 || (quest->GetObj() & 0xFF) > 0x66) {
-                unit_name.Format("%s[%d]", txt_unitname.GetLine(quest->GetObj() & 0xFF), quest->GetObj() >> 8);
+                unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(quest->GetObj() & 0xFF), quest->GetObj() >> 8);
             } else {
-                unit_name.Format("%s", txt_unitname.GetLine(quest->GetObj() & 0xFF));
+                unit_name = StrFormat("%s", txt_unitname.GetLine(quest->GetObj() & 0xFF));
             }
             break;
         }
@@ -480,8 +480,8 @@ void VisQuestStatus::Draw() {
             break;
         }
 
-        CString area_name;
-        CString building_name;
+        std::string area_name;
+        std::string building_name;
         CGameObject* landmark;
         if (MapLookup(main_wnd->vis_map_context->objects, quest->GetLandmarkId().building_id, landmark)) {
             building_name = txt_building.GetLine(landmark->typeId - 1);
@@ -490,35 +490,35 @@ void VisQuestStatus::Draw() {
             area_name = TxtFile::AllLines[cell_x + 0x13D + cell_y * 5];
         }
 
-        CString quest_text;
+        std::string quest_text;
         switch (quest->Kind()) {
         case Quest::KIND_KILL_MOB:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)unit_name, (const char*)area_name, (const char*)building_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], unit_name.c_str(), area_name.c_str(), building_name.c_str());
             break;
         case Quest::KIND_KILL_N:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit(), (const char*)unit_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit(), unit_name.c_str());
             break;
         case Quest::KIND_KILL_GROUP:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)area_name, (const char*)building_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], area_name.c_str(), building_name.c_str());
             break;
         case Quest::KIND_ESCORT:
         case Quest::KIND_DELIVER_ITEM:
         case Quest::KIND_KILL_INN_DEFENDERS:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)area_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], area_name.c_str());
             break;
         case Quest::KIND_DELIVER_MAIL:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit() / 0x3C0, (quest->GetLimit() >> 4) % 0x3C, (const char*)area_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit() / 0x3C0, (quest->GetLimit() >> 4) % 0x3C, area_name.c_str());
             break;
         case Quest::KIND_RAISE_ZOMBIES:
         case Quest::KIND_RAISE_SKELETONS:
         case Quest::KIND_RAISE_GHOSTS:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit());
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit());
             break;
         case Quest::KIND_INTERCEPT_UNIT:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)unit_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], unit_name.c_str());
             break;
         case Quest::KIND_INTERCEPT_GROUP:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C]);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C]);
             break;
         default:
             break;
@@ -539,7 +539,7 @@ void VisQuestStatus::Draw() {
             icon_index = 2;
         }
 
-        g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text, clr, 0xA);
+        g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text.c_str(), clr, 0xA);
         this->icon->Draw(col_x - 6, row_y - 2, icon_index, 0, 0);
 
         row_y += 0x20;
@@ -778,11 +778,11 @@ int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             return VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
         }
 
-        std::vector<CString> arr;
+        std::vector<std::string> arr;
         ((VisListBox*)this->FindChild(3))->WriteData(&arr);
 
-        strcpy(this->out_info->title, arr[this->selected_index]);
-        strcpy(this->out_info->filename, this->file_names[this->selected_index]);
+        strcpy(this->out_info->title, arr[this->selected_index].c_str());
+        strcpy(this->out_info->filename, this->file_names[this->selected_index].c_str());
 
         return VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
     }
@@ -797,11 +797,11 @@ int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
         VisListBox* lb = (VisListBox*)this->FindChild(3);
         int32_t idx = lb->GetSelectedIndex();
         if (idx > -1) {
-            CString str = txt_patch.GetLine(50) + lb->GetItem(idx) + txt_patch.GetLine(51); // want to delete save ### ?
-            mwnd->vis_msgbox_list = new VisMessageBoxWithList(1, 64, 100, 380, 594, str, nullptr, 4);
+            std::string str = txt_patch.GetLine(50) + lb->GetItem(idx) + txt_patch.GetLine(51); // want to delete save ### ?
+            mwnd->vis_msgbox_list = new VisMessageBoxWithList(1, 64, 100, 380, 594, str.c_str(), nullptr, 4);
             mwnd->ModalScreen(mwnd->vis_msgbox_list);
             if (mwnd->vis_msgbox_list->GetCloseCode() == VIS_MSG_BOX_OK) {
-                DeleteFileA(this->file_names[idx]);
+                DeleteFileA(this->file_names[idx].c_str());
                 VecRemoveAt(this->file_names, idx);
                 VecRemoveAt(this->save_times, idx);
 
@@ -863,8 +863,8 @@ void LoadGameWindow::OnCreate() {
             this->file_names.push_back(inf->cFileName);
 
             std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
-            CString str;
-            str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
+            std::string str;
+            str = StrFormat("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
             this->save_times.push_back(str);
         } else {
             inf->cFileName[0] = 0; // disable this save
@@ -939,17 +939,17 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
 
             strcpy(this->out_info->title, buf);
 
-            std::vector<CString> arr;
+            std::vector<std::string> arr;
             ((VisListBox*)this->FindChild(3))->WriteData(&arr);
 
             for (int i = 1; i < static_cast<int32_t>(arr.size()); i++) {
-                if (strcmp(arr[i], buf) == 0) {
+                if (strcmp(arr[i].c_str(), buf) == 0) {
                     this->selected_index = i;
                     break;
                 }
             }
 
-            strcpy(this->out_info->filename, this->file_names[this->selected_index]);
+            strcpy(this->out_info->filename, this->file_names[this->selected_index].c_str());
 
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
@@ -959,12 +959,12 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
     case VIS_MSG_SET_OPTION:
         if (wparam == 3) {
             this->selected_index = lparam;
-            std::vector<CString> local_158;
+            std::vector<std::string> local_158;
 
             const char* str = "";
             if (this->selected_index >= 1) {
                 this->FindChild(3)->WriteData(&local_158);
-                str = local_158[this->selected_index];
+                str = local_158[this->selected_index].c_str();
             }
             CVisualObject* obj = this->FindChild(1);
             obj->ReadData(str);
@@ -980,11 +980,11 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
         VisListBox* lb = (VisListBox*)this->FindChild(3);
         int32_t idx = lb->GetSelectedIndex();
         if (idx != 0) {
-            CString str = txt_patch.GetLine(50) + lb->GetItem(idx) + txt_patch.GetLine(51); // want to delete save ### ?
-            mwnd->vis_msgbox_list = new VisMessageBoxWithList(1, 64, 100, 380, 594, str, nullptr, 4);
+            std::string str = txt_patch.GetLine(50) + lb->GetItem(idx) + txt_patch.GetLine(51); // want to delete save ### ?
+            mwnd->vis_msgbox_list = new VisMessageBoxWithList(1, 64, 100, 380, 594, str.c_str(), nullptr, 4);
             mwnd->ModalScreen(mwnd->vis_msgbox_list);
             if (mwnd->vis_msgbox_list->GetCloseCode() == VIS_MSG_BOX_OK) {
-                DeleteFileA(this->file_names[idx]);
+                DeleteFileA(this->file_names[idx].c_str());
                 VecRemoveAt(this->file_names, idx);
                 VecRemoveAt(this->save_times, idx);
 
@@ -1054,8 +1054,8 @@ void SaveGameWindow::OnCreate() {
             this->file_names.push_back(inf->cFileName);
 
             std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
-            CString str;
-            str.Format("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
+            std::string str;
+            str = StrFormat("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
             this->save_times.push_back(str);
         } else {
             inf->cFileName[0] = 0; // disable this save
@@ -1080,7 +1080,7 @@ void SaveGameWindow::OnCreate() {
     if (sz >= 1) {
         int* ids = new int[sz];
         for (int i = 0; i < sz; i++) {
-            CString& s = this->file_names[i + 1];
+            std::string& s = this->file_names[i + 1];
             ids[i] = (s[4] - '0') * 1000 + (s[5] - '0') * 100 + (s[6] - '0') * 10 + (s[7] - '0');
         }
         qsort(ids, sz, sizeof(int), Compare);
@@ -1094,7 +1094,7 @@ void SaveGameWindow::OnCreate() {
         delete[] ids;
     }
 
-    this->file_names[0].Format("game%04ld.sav", next_save_id);
+    this->file_names[0] = StrFormat("game%04ld.sav", next_save_id);
 
     Rect& lr = list->GetRect();
     VisScrollBar* scrl = new VisScrollBar(10, lr.right, lr.top, lr.right + 24, lr.bottom, nullptr);
@@ -1647,12 +1647,12 @@ void SoundPreferencesDialogVisualObject::OnCreate() {
     lst_melody->SetSelectedIndex(this->track_index);
 
     for (int i = 0; i < this->music_player->GetPlaylistSize(); i++) {
-        CString trk = this->music_player->GetPlaylistEntry(i);
-        trk.MakeLower();
-        trk = trk.Mid(6); // music/
+        std::string trk = this->music_player->GetPlaylistEntry(i);
+        StrMakeLower(trk);
+        trk = StrMid(trk, 6); // music/
 
         std::string name;
-        MapLookup(g_TunesMap, std::string(static_cast<const char*>(trk)), name);
+        MapLookup(g_TunesMap, std::string((trk).c_str()), name);
         lst_melody->AddItem(name.c_str());
     }
     this->AddChild(lst_melody);
@@ -2162,8 +2162,8 @@ int32_t VisStartGame::OnLButtonDown(uint32_t wparam, Point pos) {
         break;
     case 0x50:
         if (this->committedPortraitIndex != 0) {
-            CString text = label->GetText();
-            if (IsDefaultNpcName(text)) {
+            std::string text = label->GetText();
+            if (IsDefaultNpcName(text.c_str())) {
                 label->SetText(txt_npcnames.GetLine(0x17));
             }
         }
@@ -2173,8 +2173,8 @@ int32_t VisStartGame::OnLButtonDown(uint32_t wparam, Point pos) {
         break;
     case 100:
         if (this->committedPortraitIndex != 1) {
-            CString text = label->GetText();
-            if (IsDefaultNpcName(text)) {
+            std::string text = label->GetText();
+            if (IsDefaultNpcName(text.c_str())) {
                 label->SetText(txt_npcnames.GetLine(0x18));
             }
         }
@@ -2184,8 +2184,8 @@ int32_t VisStartGame::OnLButtonDown(uint32_t wparam, Point pos) {
         break;
     case 0x78:
         if (this->committedPortraitIndex != 2) {
-            CString text = label->GetText();
-            if (IsDefaultNpcName(text)) {
+            std::string text = label->GetText();
+            if (IsDefaultNpcName(text.c_str())) {
                 label->SetText(txt_npcnames.GetLine(0x1A));
             }
         }
@@ -2195,8 +2195,8 @@ int32_t VisStartGame::OnLButtonDown(uint32_t wparam, Point pos) {
         break;
     case 0x8C:
         if (this->committedPortraitIndex != 3) {
-            CString text = label->GetText();
-            if (IsDefaultNpcName(text)) {
+            std::string text = label->GetText();
+            if (IsDefaultNpcName(text.c_str())) {
                 label->SetText(txt_npcnames.GetLine(0x19));
             }
         }
@@ -2449,7 +2449,7 @@ void VisStartGame::DoOpen() {
     this->portraitStateFlags[this->selectedPortraitIndex] = 1;
     this->difficultyStateFlags[this->selectedDifficultyIndex] = 1;
 
-    if (IsDefaultNpcName(this->char_name)) {
+    if (IsDefaultNpcName(this->char_name.c_str())) {
         this->char_name = txt_npcnames.GetLine(0x14);
     }
     this->committedPortraitIndex = this->selectedPortraitIndex;
@@ -2469,9 +2469,9 @@ void VisStartGame::DoOpen() {
     }
 
     if (g_settings.TipsMode != 0) {
-        CString tips;
+        std::string tips;
         MissionGetTips(8, &tips);
-        this->tipsPrompt = new VisTipsDialog(0x467, 0xE8, 0x30, 0x280, 0xB8, tips);
+        this->tipsPrompt = new VisTipsDialog(0x467, 0xE8, 0x30, 0x280, 0xB8, tips.c_str());
         this->AddChild(this->tipsPrompt);
     } else {
         if (this->tipsPrompt != nullptr) {
@@ -2565,9 +2565,9 @@ void VisStartGame::UpdateTipsProgress(uint32_t hotspot) {
     case 0x8C:
         if (this->tipsProgress == 0) {
             this->tipsProgress++;
-            CString tips;
+            std::string tips;
             MissionGetTips(9, &tips);
-            static_cast<VisTipsDialog*>(this->tipsPrompt)->SetText(tips);
+            static_cast<VisTipsDialog*>(this->tipsPrompt)->SetText(tips.c_str());
         }
         break;
     case 0x14:
@@ -2575,9 +2575,9 @@ void VisStartGame::UpdateTipsProgress(uint32_t hotspot) {
     case 0x3C:
         if (this->tipsProgress == 1) {
             this->tipsProgress++;
-            CString tips;
+            std::string tips;
             MissionGetTips(10, &tips);
-            static_cast<VisTipsDialog*>(this->tipsPrompt)->SetText(tips);
+            static_cast<VisTipsDialog*>(this->tipsPrompt)->SetText(tips.c_str());
         }
         break;
     }
@@ -2588,7 +2588,7 @@ void VisStartGame::UpdateTipsProgress(uint32_t hotspot) {
 void VisStartGame::Accept() {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        if (this->networkNameLabel->GetText().GetLength() > 0) {
+        if (static_cast<int32_t>(this->networkNameLabel->GetText().size()) > 0) {
             CSound::Play(this->acceptSound);
             this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
@@ -2598,10 +2598,10 @@ void VisStartGame::Accept() {
         if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0) {
             min_len = 3;
         }
-        if (this->nameLabel->GetText().GetLength() >= min_len) {
+        if (static_cast<int32_t>(this->nameLabel->GetText().size()) >= min_len) {
             if (this->nameLabel->GetText()[0] != ' ') {
                 if (main_wnd->hat_settings.ishat != 0 && main_wnd->net_session.internet_game != 0) {
-                    main_wnd->SendHatJoinName(this->nameLabel->GetText());
+                    main_wnd->SendHatJoinName(this->nameLabel->GetText().c_str());
                 }
                 CSound::Play(this->acceptSound);
                 this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
@@ -2616,7 +2616,7 @@ void VisStartGame::Accept() {
             main_wnd->ModalScreen(mbox);
         }
 #else
-        if (this->nameLabel->GetText().GetLength() > 0) {
+        if (static_cast<int32_t>(this->nameLabel->GetText().size()) > 0) {
             CSound::Play(this->acceptSound);
             this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
@@ -2917,11 +2917,11 @@ void VisStartGame::LoadBitmaps() {
     g_mousept.Update();
 
     for (int32_t i = 0; i < 0xF; i++) {
-        CString name;
-        name.Format("graphics\\interface\\chrgen\\PreCreate\\torch1\\t1%04d.bmp", i);
-        this->leftTorchFrames.push_back(new CBmp64(name));
-        name.Format("graphics\\interface\\chrgen\\PreCreate\\torch2\\t2%04d.bmp", i);
-        this->rightTorchFrames.push_back(new CBmp64(name));
+        std::string name;
+        name = StrFormat("graphics\\interface\\chrgen\\PreCreate\\torch1\\t1%04d.bmp", i);
+        this->leftTorchFrames.push_back(new CBmp64(name.c_str()));
+        name = StrFormat("graphics\\interface\\chrgen\\PreCreate\\torch2\\t2%04d.bmp", i);
+        this->rightTorchFrames.push_back(new CBmp64(name.c_str()));
     }
 }
 
@@ -3224,22 +3224,22 @@ void VisMainMenu::FreeSfx() {
 // Resolve an original main-menu BMP: first try the active locale path (which also
 // falls back to main\graphics\MainMenu\ via Resources::GetFatInfo), then try the
 // other locale if the active locale omitted the original menu BMPs.
-static CString ResolveMainMenuAsset(const char* localized_path, const char* file_name) {
+static std::string ResolveMainMenuAsset(const char* localized_path, const char* file_name) {
     ResArchiveFile f;
     if (f.Open(localized_path, BinaryFile::kRead)) {
         f.Close();
-        return CString(localized_path);
+        return std::string(localized_path);
     }
 
-    CString other_locale_path;
-    other_locale_path.Format("locale\\%s\\graphics\\MainMenu\\%s",
+    std::string other_locale_path;
+    other_locale_path = StrFormat("locale\\%s\\graphics\\MainMenu\\%s",
                              tangar_cfg::z_russian ? "en" : "ru", file_name);
-    if (f.Open(other_locale_path, BinaryFile::kRead)) {
+    if (f.Open(other_locale_path.c_str(), BinaryFile::kRead)) {
         f.Close();
         return other_locale_path;
     }
 
-    return CString(localized_path);
+    return std::string(localized_path);
 }
 #endif
 
@@ -3256,12 +3256,12 @@ void VisMainMenu::LoadGraphics() {
         return;
     }
 #endif
-    CString str;
+    std::string str;
     this->FreeGraphics();
 #ifdef A2CLIENT
-    this->bmp_menu_mask = new CBmp256(ResolveMainMenuAsset(tangar_locale::gfx_menu_mask, "MenuMask.bmp"));
+    this->bmp_menu_mask = new CBmp256(ResolveMainMenuAsset(tangar_locale::gfx_menu_mask, "MenuMask.bmp").c_str());
     g_mousept.Update();
-    this->bmp_menu = new CBmp64(ResolveMainMenuAsset(tangar_locale::gfx_menu, "menu_.bmp"));
+    this->bmp_menu = new CBmp64(ResolveMainMenuAsset(tangar_locale::gfx_menu, "menu_.bmp").c_str());
 #else
     this->bmp_menu_mask = new CBmp256("main\\graphics\\MainMenu\\MenuMask.bmp");
     g_mousept.Update();
@@ -3273,28 +3273,28 @@ void VisMainMenu::LoadGraphics() {
     g_mousept.Update();
     for (int32_t i = 0; i < 8; i++) {
 #ifdef A2CLIENT
-        CString rel;
-        str.Format(tangar_locale::gfx_button_p_fmt, i + 1);
-        rel.Format("button%dp.bmp", i + 1);
-        this->bmp_pressed.push_back(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        std::string rel;
+        str = StrFormat(tangar_locale::gfx_button_p_fmt, i + 1);
+        rel = StrFormat("button%dp.bmp", i + 1);
+        this->bmp_pressed.push_back(new CBmp64(ResolveMainMenuAsset(str.c_str(), rel.c_str()).c_str()));
         g_mousept.Update();
-        str.Format(tangar_locale::gfx_button_fmt, i + 1);
-        rel.Format("button%d.bmp", i + 1);
-        this->bmp_button.push_back(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        str = StrFormat(tangar_locale::gfx_button_fmt, i + 1);
+        rel = StrFormat("button%d.bmp", i + 1);
+        this->bmp_button.push_back(new CBmp64(ResolveMainMenuAsset(str.c_str(), rel.c_str()).c_str()));
         g_mousept.Update();
-        str.Format(tangar_locale::gfx_text_fmt, i + 1);
-        rel.Format("text%d.bmp", i + 1);
-        this->bmp_labels.push_back(new CBmp64(ResolveMainMenuAsset(str, rel)));
+        str = StrFormat(tangar_locale::gfx_text_fmt, i + 1);
+        rel = StrFormat("text%d.bmp", i + 1);
+        this->bmp_labels.push_back(new CBmp64(ResolveMainMenuAsset(str.c_str(), rel.c_str()).c_str()));
         g_mousept.Update();
 #else
-        str.Format("main\\graphics\\MainMenu\\button%dp.bmp", i + 1);
-        this->bmp_pressed.push_back(new CBmp64(str));
+        str = StrFormat("main\\graphics\\MainMenu\\button%dp.bmp", i + 1);
+        this->bmp_pressed.push_back(new CBmp64(str.c_str()));
         g_mousept.Update();
-        str.Format("main\\graphics\\MainMenu\\button%d.bmp", i + 1);
-        this->bmp_button.push_back(new CBmp64(str));
+        str = StrFormat("main\\graphics\\MainMenu\\button%d.bmp", i + 1);
+        this->bmp_button.push_back(new CBmp64(str.c_str()));
         g_mousept.Update();
-        str.Format("main\\graphics\\MainMenu\\text%d.bmp", i + 1);
-        this->bmp_labels.push_back(new CBmp64(str));
+        str = StrFormat("main\\graphics\\MainMenu\\text%d.bmp", i + 1);
+        this->bmp_labels.push_back(new CBmp64(str.c_str()));
         g_mousept.Update();
 #endif
     }
@@ -3498,15 +3498,15 @@ void VisCredits::LoadContent() {
         if (*line != '"') {
             continue;
         }
-        CString name(line);
-        name = name.Mid(1);
-        name = name.Left(name.GetLength() - 1);
+        std::string name(line);
+        name = StrMid(name, 1);
+        name = StrLeft(name, static_cast<int32_t>(name.size()) - 1);
 #ifdef A2CLIENT
-        name = CString(tangar_locale::gfx_logo_dir) + name;
+        name = std::string(tangar_locale::gfx_logo_dir) + name;
 #else
-        name = CString("main\\graphics\\logo\\") + name;
+        name = std::string("main\\graphics\\logo\\") + name;
 #endif
-        this->bitmaps[this->text.GetLine(i)] = new CBmp64(name);
+        this->bitmaps[this->text.GetLine(i)] = new CBmp64(name.c_str());
     }
 }
 
@@ -3672,7 +3672,7 @@ void VisStartGameTextBox::Draw() {
     Point tl = this->screen->GetRect().TopLeft();
     uint32_t now = timeGetTime();
 
-    CString str;
+    std::string str;
 
     LockBackSurface();
     if (this->is_active != 0 && this->TestFlags(FLAG_FOCUS)) {
@@ -3681,7 +3681,7 @@ void VisStartGameTextBox::Draw() {
         str = this->text;
     }
 
-    g_font4->DrawTxt(tl.x + this->rect.left, tl.y + this->rect.bottom - g_font4->GetHeight(), str, CGameFont::ALIGN_LEFT_TOP, this->clr);
+    g_font4->DrawTxt(tl.x + this->rect.left, tl.y + this->rect.bottom - g_font4->GetHeight(), str.c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
 
     if ((now - this->ts) > 500) {
         this->ts = now;
@@ -3724,7 +3724,7 @@ int32_t VisStartGameTextBox::OnKeyDown(uint32_t wparam) {
 
 // 432d1b (client: 434e52)
 int32_t VisStartGameTextBox::OnChar(uint32_t wparam) {
-    int32_t len = this->text.GetLength();
+    int32_t len = static_cast<int32_t>(this->text.size());
     if (len < 10) {
         this->AcceptChar(EncodeChar((uint8_t)wparam));
     }
@@ -3745,18 +3745,18 @@ const char* VisStartGameTextBox::GetHint() {
 }
 
 // 438d80 (client: 43add0)
-CString VisStartGameTextBox::GetText() {
+std::string VisStartGameTextBox::GetText() {
     return this->text;
 }
 
 // 432c03 (client: 434d3a)
-void VisStartGameTextBox::SetText(const CString& text) {
+void VisStartGameTextBox::SetText(const std::string& text) {
     this->text = text;
 }
 
 // 432b80 (client: 434cb7)
 void VisStartGameTextBox::BackspaceChar() {
-    this->text = this->text.Left(this->text.GetLength() - 1);
+    this->text = StrLeft(this->text, static_cast<int32_t>(this->text.size()) - 1);
     this->screen->PlayLabelInputSound();
 }
 

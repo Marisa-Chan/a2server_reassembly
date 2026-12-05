@@ -116,7 +116,7 @@ void VisNetMapSelection::ScanMapsThread() {
                 Scenario* scenario = new Scenario;
                 if (scenario->ReadAlmInfo(info)) {
                     bool name_printable = false;
-                    const char* psz = (LPCTSTR)info->name;
+                    const char* psz = info->name.c_str();
                     if (psz != nullptr) {
                         for (; *psz != '\0'; psz++) {
                             if (isprint(*psz) || *psz < 0) {
@@ -129,7 +129,7 @@ void VisNetMapSelection::ScanMapsThread() {
                         info->name = find_data.cFileName;
                     }
                     bool tooltip_printable = false;
-                    psz = (LPCTSTR)info->tooltip;
+                    psz = info->tooltip.c_str();
                     if (psz != nullptr) {
                         for (; *psz != '\0'; psz++) {
                             if (isprint(*psz) || *psz < 0) {
@@ -141,9 +141,13 @@ void VisNetMapSelection::ScanMapsThread() {
                     if (!tooltip_printable) {
                         info->tooltip = g_EmptyStrMapTooltip;
                     }
-                    info->name.OemToAnsi();
-                    info->tooltip.OemToAnsi();
-                    if (info->tooltip.IsEmpty()) {
+                    if (!info->name.empty()) {
+                        ::OemToCharBuffA(&info->name[0], &info->name[0], static_cast<DWORD>(info->name.size()));
+                    }
+                    if (!info->tooltip.empty()) {
+                        ::OemToCharBuffA(&info->tooltip[0], &info->tooltip[0], static_cast<DWORD>(info->tooltip.size()));
+                    }
+                    if (info->tooltip.empty()) {
                         info->tooltip = info->name;
                     }
                     delete scenario;
@@ -160,7 +164,7 @@ void VisNetMapSelection::ScanMapsThread() {
 
 
 // 44af45 (client: 44d672)
-VisNetMapSelection::VisNetMapSelection(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CString* pMapName)
+VisNetMapSelection::VisNetMapSelection(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, std::string* pMapName)
 : VisWindow(_id, l, t, r, b, nullptr) {
     this->p_mapname = pMapName;
 }
@@ -199,7 +203,7 @@ void VisNetMapSelection::AddNetMapInfo(NetMapInfo* info) {
     VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(0xA);
     int32_t prev_sel = map_list->GetSelectedIndex();
     char buf[1024];
-    sprintf(buf, "%s#%dx%d#%d#%d", (LPCTSTR)info->name, info->width - 0x10, info->height - 0x10,
+    sprintf(buf, "%s#%dx%d#%d#%d", info->name.c_str(), info->width - 0x10, info->height - 0x10,
             info->players, info->maplevel);
     map_list->AddItem(buf);
     if (prev_sel < 0) {
@@ -316,8 +320,8 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
             this->StopThread();
             if (this->mode == 0) {
                 VisListBox* map_list = (VisListBox*)this->FindChild(1);
-                CString row = map_list->GetItem(this->selected_map_index);
-                int32_t level = row[row.GetLength() - 1] - '1';
+                std::string row = map_list->GetItem(this->selected_map_index);
+                int32_t level = row[static_cast<int32_t>(row.size()) - 1] - '1';
                 if (level < 0) {
                     level = 0;
                 }
@@ -339,7 +343,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(0xB);
         scrollbar->SetPos(sel, count);
         int32_t size = static_cast<int32_t>(this->chat_log->text.size());
-        chat_list->AddItem(this->chat_log->text[size - 1]);
+        chat_list->AddItem(this->chat_log->text[size - 1].c_str());
         chat_list->colors.push_back(this->chat_log->color[size - 1]);
         if (chat_list->GetItemCount() - 2 == chat_list->selected_index) {
             chat_list->SelectItem(chat_list->vis_start_index + chat_list->num_vis_entry);
@@ -374,9 +378,9 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
                 VisListBox* map_list = (VisListBox*)this->FindChild(1);
                 map_list->Redraw();
                 NetMapInfo* info = this->avail_maps[this->selected_map_index];
-                this->map_context->SendMapAnnouncement((LPCTSTR)info->name);
-                CString row = map_list->GetItem(lparam);
-                int32_t level = row[row.GetLength() - 1] - '1';
+                this->map_context->SendMapAnnouncement(info->name.c_str());
+                std::string row = map_list->GetItem(lparam);
+                int32_t level = row[static_cast<int32_t>(row.size()) - 1] - '1';
                 if (level < 0) {
                     level = 0;
                 }
@@ -395,7 +399,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpar
         if (this->mode == 0) {
             if ((int32_t)lparam >= 0 && (int32_t)lparam < static_cast<int32_t>(this->avail_maps.size())) {
                 for (int32_t i = 0; i < static_cast<int32_t>(this->avail_maps.size()); i++) {
-                    if (_strcmpi((const char*)wparam, (LPCTSTR)this->avail_maps[i]->name) == 0) {
+                    if (_strcmpi((const char*)wparam, this->avail_maps[i]->name.c_str()) == 0) {
                         this->selected_map_index = i;
                         break;
                     }
@@ -421,7 +425,7 @@ void VisNetChatList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
         return;
     }
 
-    const char* txt = this->entries[idx];
+    const char* txt = this->entries[idx].c_str();
 
     Rect client;
     this->ClientRectToScreen(&client, this->rect);
@@ -449,7 +453,7 @@ void VisNetPlayerList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
         return;
     }
 
-    const char* txt = this->entries[idx];
+    const char* txt = this->entries[idx].c_str();
     this->font->DrawTextWithShadow(pos.x, pos.y, txt, CGameFont::ALIGN_LEFT_TOP, (uint16_t*)this->colors[idx], 1);
 }
 
@@ -470,10 +474,10 @@ void VisNetMapList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
         g_bmp_server->Draw(pos.x, pos.y, 0, 0, 0);
     }
 
-    CString& item = this->entries[idx];
-    char* txt = (char*)(const char*)item;
+    std::string& item = this->entries[idx];
+    char* txt = (char*)item.c_str();
 
-    int32_t level = item[item.GetLength() - 1] - '1';
+    int32_t level = item[static_cast<int32_t>(item.size()) - 1] - '1';
     if (level < 0) {
         level = 0;
     }
@@ -523,7 +527,7 @@ const char* VisNetMapList::GetHint() {
 
         VisNetMapSelection* screen = (VisNetMapSelection*)this->parent;
         NetMapInfo* info = screen->avail_maps[idx];
-        return info->tooltip;
+        return info->tooltip.c_str();
     }
 
     if (g_mousept.pos.x < client.left + 0x180) {
@@ -580,7 +584,7 @@ void VisServerScreenRadio::Draw() {
             this->clr = clrsh_DullGold;
         }
 
-        this->font->DrawTextWithShadow(txt_x, y + 3, this->entries[i], CGameFont::ALIGN_LEFT_TOP, this->clr, 1);
+        this->font->DrawTextWithShadow(txt_x, y + 3, this->entries[i].c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr, 1);
 
         y += gfx_radiob->GetHeight(4);
     }
@@ -682,7 +686,7 @@ void VisNetDlg::CreateSessionList() {
 // 447c27 (client: 44a2f6)
 void VisNetDlg::CachePlayerRows() {
     for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
-        std::vector<CString>* row = this->cached_player_rows[i];
+        std::vector<std::string>* row = this->cached_player_rows[i];
         row->clear();
         if (row != nullptr) {
             delete row;
@@ -708,10 +712,10 @@ void VisNetDlg::CachePlayerRows() {
         int32_t num_names = 0;
         g_CLlDriver.EnumPlayers(&this->sessions->sessions[i], &names, &num_names);
 
-        std::vector<CString>* row = new std::vector<CString>();
+        std::vector<std::string>* row = new std::vector<std::string>();
         row->resize(num_names);
         for (int32_t j = 0; j < num_names; j++) {
-            CString name(names[j].name);
+            std::string name(names[j].name);
             (*row)[j] = name;
         }
         this->cached_player_rows[i] = row;
@@ -724,7 +728,7 @@ void VisNetDlg::FillServerList() {
     VisListBox* server_list = (VisListBox*)this->FindChild(1);
     int32_t count = server_list->GetItemCount();
 
-    CString sel_name;
+    std::string sel_name;
     if (count > this->selected) {
         sel_name = server_list->GetItem(this->selected);
     } else {
@@ -740,7 +744,7 @@ void VisNetDlg::FillServerList() {
     for (int32_t i = 0; i < num_sessions; i++) {
         server_list->AddItem(this->sessions->sessions[i].name);
 
-        CString item(this->sessions->sessions[i].name);
+        std::string item(this->sessions->sessions[i].name);
         if (item == sel_name) {
             this->selected = i;
             server_list->SetSelectedIndex(i);
@@ -769,11 +773,11 @@ void VisNetDlg::UpdatePlayerList() {
     }
 
     if (static_cast<int32_t>(this->cached_player_rows.size()) > 0) {
-        std::vector<CString>* row = this->cached_player_rows[this->selected];
+        std::vector<std::string>* row = this->cached_player_rows[this->selected];
         int32_t size = static_cast<int32_t>(row->size());
         int32_t i;
         for (i = 0; i < size; i++) {
-            player_list->AddItem((*row)[i]);
+            player_list->AddItem((*row)[i].c_str());
         }
         ((VisScrollBar*)this->FindChild(8))->SetPos(0, i);
     }
@@ -816,7 +820,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         main_wnd->PostMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
 
         for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
-            std::vector<CString>* row = this->cached_player_rows[i];
+            std::vector<std::string>* row = this->cached_player_rows[i];
             if (row != nullptr) {
                 delete row;
             }
@@ -854,7 +858,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
 
         for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
-            std::vector<CString>* row = this->cached_player_rows[i];
+            std::vector<std::string>* row = this->cached_player_rows[i];
             if (row != nullptr) {
                 delete row;
             }
@@ -888,7 +892,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
                 this->AddChild(new VisButton(2, w / 2 - 0x30, h / 2 + 0xC, w / 2 + 0x30, h / 2 + 0x24, txt_dialogs.GetLine(1), g_font1, clrsh_TechBlack, 0x446, 0, ""));
             } else {
                 if (g_CLlDriver.GetProvider() == PROVIDER_MODEM) {
-                    char* word = ExtractFirstWord(main_wnd->phone_book.phones[0]);
+                    char* word = ExtractFirstWord(main_wnd->phone_book.phones[0].c_str());
                     if (word != nullptr) {
                         delete[] word;
                     }
@@ -979,7 +983,7 @@ void VisFameDocument::OnCreate() {
 // 44dbe0 (client: 450f0b)
 void VisServerScreen::Draw() {
     MainWindow* main_wnd = GetMainWindow();
-    CString str;
+    std::string str;
     LockBackSurface();
     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     this->CVisualObject::Draw();
@@ -1019,8 +1023,8 @@ void VisServerScreen::Draw() {
         }
         x += 0xC;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x3A), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        str.Format("%d", (int16_t)player->player_id);
-        g_font2->DrawTxt(x, y, str, CGameFont::ALIGN_HCENTER, colosh);
+        str = StrFormat("%d", (int16_t)player->player_id);
+        g_font2->DrawTxt(x, y, str.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         x += 0xC;
         if (i == this->scroll_pos) {
             FillRectColor(x, row_top, x, row_bottom, 0xffff);
@@ -1034,48 +1038,48 @@ void VisServerScreen::Draw() {
         }
         x += 0x24;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x3C), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        str.Format("%d:%02d:%02d", stat->time / 0xE10, (stat->time % 0xE10) / 0x3C, stat->time % 0x3C);
-        g_font2->DrawTxt(x, y, str, CGameFont::ALIGN_HCENTER, colosh);
+        str = StrFormat("%d:%02d:%02d", stat->time / 0xE10, (stat->time % 0xE10) / 0x3C, stat->time % 0x3C);
+        g_font2->DrawTxt(x, y, str.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         x += 0x24;
         if (i == this->scroll_pos) {
             FillRectColor(x, row_top, x, row_bottom, 0xffff);
         }
         x += 0x18;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x3D), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        str.Format("%d", stat->cur_bs);
-        g_font2->DrawTxt(x, y, str, CGameFont::ALIGN_HCENTER, colosh);
+        str = StrFormat("%d", stat->cur_bs);
+        g_font2->DrawTxt(x, y, str.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         x += 0x18;
         if (i == this->scroll_pos) {
             FillRectColor(x, row_top, x, row_bottom, 0xffff);
         }
         x += 0x18;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x3E), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        str.Format("%d", bytes_per_sec);
-        g_font2->DrawTxt(x, y, str, CGameFont::ALIGN_HCENTER, colosh);
+        str = StrFormat("%d", bytes_per_sec);
+        g_font2->DrawTxt(x, y, str.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         x += 0x18;
         if (i == this->scroll_pos) {
             FillRectColor(x, row_top, x, row_bottom, 0xffff);
         }
         x += 0x18;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x3F), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        str.Format("%d", stat->max_bs);
-        g_font2->DrawTxt(x, y, str, CGameFont::ALIGN_HCENTER, colosh);
+        str = StrFormat("%d", stat->max_bs);
+        g_font2->DrawTxt(x, y, str.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         x += 0x18;
         if (i == this->scroll_pos) {
             FillRectColor(x, row_top, x, row_bottom, 0xffff);
         }
         x += 0x18;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x40), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        str.Format("%d", player->monster_kills);
-        g_font2->DrawTxt(x, y, str, CGameFont::ALIGN_HCENTER, colosh);
+        str = StrFormat("%d", player->monster_kills);
+        g_font2->DrawTxt(x, y, str.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         x += 0x18;
         if (i == this->scroll_pos) {
             FillRectColor(x, row_top, x, row_bottom, 0xffff);
         }
         x += 0xC;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x41), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        str.Format("%d", player->player_kills);
-        g_font2->DrawTxt(x, y, str, CGameFont::ALIGN_HCENTER, colosh);
+        str = StrFormat("%d", player->player_kills);
+        g_font2->DrawTxt(x, y, str.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         if (i == this->scroll_pos) {
             FillRectColor(this->rect.right - 1, row_top, this->rect.right - 1, row_bottom, 0xffff);
         }
@@ -1087,7 +1091,7 @@ void VisServerScreen::Draw() {
         avg_units_per_10_ticks = g_Server->total_ms / g_Server->tic16 / 10;
     }
     if (g_Server->object_lists->sack_list != nullptr) {
-        str.Format(txt_patch.GetLine(0x42),
+        str = StrFormat(txt_patch.GetLine(0x42),
                    g_PlayersList->CountHumanPlayers(),
                    static_cast<int32_t>(g_ServerUnits->unit_list.size()),
                    static_cast<int32_t>(g_Server->object_lists->building_list->size()),
@@ -1095,8 +1099,8 @@ void VisServerScreen::Draw() {
                    static_cast<int32_t>(g_Server->object_lists->sack_list->list.size()),
                    g_Server->last_window_ms / 10,
                    avg_units_per_10_ticks,
-                   (const char*)main_wnd->current_map_name);
-        g_font2->DrawTxt(0, row_bottom + 4, str, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack);
+                   main_wnd->current_map_name.c_str());
+        g_font2->DrawTxt(0, row_bottom + 4, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack);
     }
     this->msg_log->Draw();
     UnlockBackSurface();
@@ -1216,7 +1220,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
             if ((int32_t)lparam < 0) {
                 str = "";
             } else {
-                str = this->phones->phones[lparam];
+                str = this->phones->phones[lparam].c_str();
             }
             this->UpdateConnectButton(str);
             edit->ReadData(str);
@@ -1238,11 +1242,11 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         CVisualObject* edit = this->FindChild(3);
         edit->WriteData(string);
         this->phones->dial = string;
-        CString dial_str(string);
+        std::string dial_str(string);
         bool found = false;
         for (int32_t i = 0; i < static_cast<int32_t>(this->phones->phones.size()); i++) {
-            CString name = this->phones->phones[i];
-            if (name == this->phones->dial) {
+            std::string name = this->phones->phones[i];
+            if (name == static_cast<const char*>(this->phones->dial)) {
                 found = true;
             }
         }
@@ -1297,7 +1301,7 @@ void VisNetPhoneBook::OnCreate() {
     this->AddChild(phone_list);
 
     for (int32_t i = 0; i < static_cast<int32_t>(this->phones->phones.size()); i++) {
-        phone_list->AddItem(this->phones->phones[i]);
+        phone_list->AddItem(this->phones->phones[i].c_str());
     }
 
     Rect rc2(phone_list->GetRect());
@@ -1354,7 +1358,7 @@ void VisNetPhoneBook::OnCreate() {
 
     const char* str = "";
     if (static_cast<int32_t>(this->phones->phones.size()) != 0) {
-        str = this->phones->phones[0];
+        str = this->phones->phones[0].c_str();
         edit->ReadData(str);
     }
     this->UpdateConnectButton(str);
@@ -1369,7 +1373,7 @@ VisNetPhoneBook::VisNetPhoneBook(int32_t _id, int32_t l, int32_t t, int32_t r, i
 }
 
 // 44fb30 (client: 453a30)
-VisListBoxPhoneBook::VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, std::vector<CString>* _bound_entries)
+VisListBoxPhoneBook::VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, std::vector<std::string>* _bound_entries)
     : VisListBox(_id, r, _font, _clr1, _clr2, _entry_height, hint) {
     this->bound_entries = _bound_entries;
 }
@@ -1661,7 +1665,7 @@ int32_t VisNetSerialSettings::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lp
 }
 
 // 449f06 (client: 44c5d8)
-VisNetTcpIp::VisNetTcpIp(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CString* _ip)
+VisNetTcpIp::VisNetTcpIp(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, std::string* _ip)
     : VisMessageBox(_id, l, t, r, b, (const void*)_ip, txt_dialogs.GetLine(0x74), 1, txt_dialogs.GetLine(0x95)) {
     this->ip = _ip;
 }
@@ -1688,7 +1692,7 @@ void VisNetTcpIp::OnResult(int32_t code) {
 CVisualObject* VisNetTcpIp::CreateContent(const void* data, const RECT& r) {
     VisTextBox* textbox = new VisTextBox(2, r.left, r.top, r.right, r.top + 0x18, g_font1, clrsh_TechBlack, txt_dialogs.GetLine(0x75));
     this->AddChild(textbox);
-    textbox->ReadData(*(CString*)data);
+    textbox->ReadData((*(std::string*)data).c_str());
     return textbox;
 }
 
@@ -1703,7 +1707,7 @@ CVisualObject* VisConnectionDlg::CreateContent(const void* data, const RECT& r) 
     VisScrollBar* scrollbar = new VisScrollBar(10, list->GetRect().right, list->GetRect().top, list->GetRect().right + 0x18, list->GetRect().bottom, nullptr);
     this->AddChild(scrollbar);
 
-    std::vector<CString>* names = new std::vector<CString>();
+    std::vector<std::string>* names = new std::vector<std::string>();
 
     MainWindow* main_wnd = GetMainWindow();
     int32_t no_serial = (main_wnd->sessionMode == SESSION_SERVER) ? 1 : 0;

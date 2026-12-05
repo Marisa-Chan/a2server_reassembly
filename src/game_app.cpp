@@ -1363,7 +1363,7 @@ Item* __cdecl RollItemInPriceRange(CString category, int32_t min_price, int32_t 
 // 41d723 (client: 41efa5)
 void __stdcall ShowRoleKeyDialog(const char* str) {
     MainWindow* wnd = GetMainWindow();
-    VisRoleKeyScreen* screen = new VisRoleKeyScreen(MAP_CHILD_ROLEKEY_SCREEN, 0x1E, 0x78, 0x262, 0x168, CString(str));
+    VisRoleKeyScreen* screen = new VisRoleKeyScreen(MAP_CHILD_ROLEKEY_SCREEN, 0x1E, 0x78, 0x262, 0x168, std::string(str));
     if (screen->is_npc != 0) {
         screen->AddChild(new VisBitmap(MAP_CHILD_ROLEKEY_PORTRAIT, 0x1E, 0x36, 0x76, 0xA8, nullptr, 2));
         screen->AddChild(new VisMultiText(MAP_CHILD_ROLEKEY_TEXT, 0x80, 0x24, 0x1AC, 0xAC, "Nothing to say", g_font1, clrsh_ShockingBlack, 0));

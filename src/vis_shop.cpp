@@ -589,9 +589,9 @@ void VisShop::DoOpen() {
     this->select_info_panel = main_wnd->vis_charinfo;
 
     if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        CString tips_text;
+        std::string tips_text;
         MissionGetTips(3, &tips_text);
-        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text);
+        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text.c_str());
         this->shop_compass->AddChild(this->tips);
     } else {
         if (this->tips != nullptr) {
@@ -656,9 +656,9 @@ void VisShop::DoOpen() {
 
     if (this->scenario_talk_target != 0) {
         int32_t npc_id = ScenarioTavernEntryId(this->scenario_talk_target).talk_or_mission_id;
-        CString npc_name;
-        npc_name.Format("shop\\npc31m%d", npc_id);
-        ShowRoleKeyDialog(npc_name);
+        std::string npc_name;
+        npc_name = StrFormat("shop\\npc31m%d", npc_id);
+        ShowRoleKeyDialog(npc_name.c_str());
         ScenarioTalkTo(this->scenario_talk_target);
     }
 
@@ -697,9 +697,9 @@ void VisShop::UpdateShopTips() {
     if (this->tips != nullptr) {
         if (static_cast<int32_t>(this->to_buy->grid_source->size()) != 0 && this->tips_update_flag == 0) {
             this->tips_update_flag = 1;
-            CString tips_text;
+            std::string tips_text;
             MissionGetTips(4, &tips_text);
-            ((VisMultiText*)this->tips->FindChild(MAP_CHILD_TIPS_TEXT))->SetText(tips_text);
+            ((VisMultiText*)this->tips->FindChild(MAP_CHILD_TIPS_TEXT))->SetText(tips_text.c_str());
         }
     }
 }
@@ -746,8 +746,8 @@ void VisShop::FreeShopSfx() {
 
 
 // 4c6b90 (client: 4cb530)
-CString VisShop::GetAssetSubdir() {
-    return CString();
+std::string VisShop::GetAssetSubdir() {
+    return std::string();
 }
 
 
@@ -1550,16 +1550,16 @@ void VisShopCompassKaarg::LoadBaseGfx() {
     this->scrolls_bmp = new CBmp64("graphics\\interface\\shop_kaarg\\hili_potion.bmp");
     this->weapons_bmp = new CBmp64("graphics\\interface\\shop_kaarg\\hili_weapon.bmp");
     for (int32_t i = 0; i < 6; i++) {
-        this->tail_frames[i] = new CBmp64(CString("graphics\\interface\\shop_kaarg\\fire\\dark\\lite") + (char)('1' + i) + ".bmp");
-        this->wpn_tail_frames[i] = new CBmp64(CString("graphics\\interface\\shop_kaarg\\fire\\select\\lite") + (char)('1' + i) + ".bmp");
+        this->tail_frames[i] = new CBmp64((std::string("graphics\\interface\\shop_kaarg\\fire\\dark\\lite") + (char)('1' + i) + ".bmp").c_str());
+        this->wpn_tail_frames[i] = new CBmp64((std::string("graphics\\interface\\shop_kaarg\\fire\\select\\lite") + (char)('1' + i) + ".bmp").c_str());
     }
     for (int32_t i = 0; i < 6; i++) {
-        this->tail_frames[i + 6] = new CBmp64(CString("graphics\\interface\\shop_kaarg\\fire\\dark\\burn") + (char)('1' + i) + ".bmp");
-        this->wpn_tail_frames[i + 6] = new CBmp64(CString("graphics\\interface\\shop_kaarg\\fire\\select\\burn") + (char)('1' + i) + ".bmp");
+        this->tail_frames[i + 6] = new CBmp64((std::string("graphics\\interface\\shop_kaarg\\fire\\dark\\burn") + (char)('1' + i) + ".bmp").c_str());
+        this->wpn_tail_frames[i + 6] = new CBmp64((std::string("graphics\\interface\\shop_kaarg\\fire\\select\\burn") + (char)('1' + i) + ".bmp").c_str());
     }
     for (int32_t i = 0; i < 6; i++) {
-        this->tail_frames[i + 12] = new CBmp64(CString("graphics\\interface\\shop_kaarg\\fire\\dark\\cicle") + (char)('1' + i) + ".bmp");
-        this->wpn_tail_frames[i + 12] = new CBmp64(CString("graphics\\interface\\shop_kaarg\\fire\\select\\cicle") + (char)('1' + i) + ".bmp");
+        this->tail_frames[i + 12] = new CBmp64((std::string("graphics\\interface\\shop_kaarg\\fire\\dark\\cicle") + (char)('1' + i) + ".bmp").c_str());
+        this->wpn_tail_frames[i + 12] = new CBmp64((std::string("graphics\\interface\\shop_kaarg\\fire\\select\\cicle") + (char)('1' + i) + ".bmp").c_str());
     }
     g_mousept.Update();
     this->tail_frame = 0;
@@ -2081,7 +2081,7 @@ int32_t VisShopButtons::OnLButtonUp(uint32_t wparam, Point pos) {
 // 4c04b1 (client: 4c4e6a)
 void VisShopButtons::Draw() {
     Point topleft = this->shop->rect.TopLeft();
-    CString str;
+    std::string str;
     if (this->shop->dialog_active == 0) {
         return;
     }
@@ -2097,40 +2097,40 @@ void VisShopButtons::Draw() {
         pal = palette_husk->GetPalette(0);
     }
     str = TxtFile::AllLines[0x48];
-    g_font4->DrawTxt(topleft.x + this->outer_rects[0].left + this->outer_rects[0].Width() / 2, topleft.y + this->outer_rects[0].top + 6 + this->outer_rects[0].Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-    str.Format("%d", this->shop->current_gold);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[0].left + this->outer_rects[0].Width() / 2, topleft.y + this->outer_rects[0].top + 6 + this->outer_rects[0].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+    str = StrFormat("%d", this->shop->current_gold);
     InsertThousandsSeparators(&str);
-    g_font4->DrawTxt(topleft.x + this->outer_rects[0].left + this->outer_rects[0].Width() / 2, topleft.y + this->outer_rects[0].top - 2 + this->outer_rects[0].Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[0].left + this->outer_rects[0].Width() / 2, topleft.y + this->outer_rects[0].top - 2 + this->outer_rects[0].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
     if (this->hovered_btn == 1) {
         pal = palette_paris_daisy->GetPalette(0);
     } else {
         pal = palette_husk->GetPalette(0);
     }
     str = TxtFile::AllLines[0x46];
-    g_font4->DrawTxt(topleft.x + this->outer_rects[1].left + this->outer_rects[1].Width() / 2, topleft.y + this->outer_rects[1].top + 6 + this->outer_rects[1].Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-    str.Format("%d", this->shop->buy_gold);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[1].left + this->outer_rects[1].Width() / 2, topleft.y + this->outer_rects[1].top + 6 + this->outer_rects[1].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+    str = StrFormat("%d", this->shop->buy_gold);
     InsertThousandsSeparators(&str);
-    g_font4->DrawTxt(topleft.x + this->outer_rects[1].left + this->outer_rects[1].Width() / 2, topleft.y + this->outer_rects[1].top - 2 + this->outer_rects[1].Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[1].left + this->outer_rects[1].Width() / 2, topleft.y + this->outer_rects[1].top - 2 + this->outer_rects[1].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
     if (this->hovered_btn == 2) {
         pal = palette_paris_daisy->GetPalette(0);
     } else {
         pal = palette_husk->GetPalette(0);
     }
     str = TxtFile::AllLines[0x47];
-    g_font4->DrawTxt(topleft.x + this->outer_rects[2].left + this->outer_rects[2].Width() / 2, topleft.y + this->outer_rects[2].top + 8 + this->outer_rects[2].Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-    str.Format("%d", this->shop->sell_gold);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[2].left + this->outer_rects[2].Width() / 2, topleft.y + this->outer_rects[2].top + 8 + this->outer_rects[2].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+    str = StrFormat("%d", this->shop->sell_gold);
     InsertThousandsSeparators(&str);
-    g_font4->DrawTxt(topleft.x + this->outer_rects[2].left + this->outer_rects[2].Width() / 2, topleft.y + this->outer_rects[2].top + this->outer_rects[2].Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[2].left + this->outer_rects[2].Width() / 2, topleft.y + this->outer_rects[2].top + this->outer_rects[2].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
     if (this->hovered_btn == 3) {
         pal = palette_paris_daisy->GetPalette(0);
     } else {
         pal = palette_husk->GetPalette(0);
     }
     str = TxtFile::AllLines[0x49];
-    g_font4->DrawTxt(topleft.x + this->outer_rects[3].left + this->outer_rects[3].Width() / 2, topleft.y + this->outer_rects[3].top + 6 + this->outer_rects[3].Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-    str.Format("%d", this->shop->result_gold);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[3].left + this->outer_rects[3].Width() / 2, topleft.y + this->outer_rects[3].top + 6 + this->outer_rects[3].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+    str = StrFormat("%d", this->shop->result_gold);
     InsertThousandsSeparators(&str);
-    g_font4->DrawTxt(topleft.x + this->outer_rects[3].left + this->outer_rects[3].Width() / 2, topleft.y + this->outer_rects[3].top - 2 + this->outer_rects[3].Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+    g_font4->DrawTxt(topleft.x + this->outer_rects[3].left + this->outer_rects[3].Width() / 2, topleft.y + this->outer_rects[3].top - 2 + this->outer_rects[3].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
     if (this->hovered_btn >= 0 && this->pressed_btn >= 0 && this->pressed_btn == this->hovered_btn) {
         Rect& rect = this->outer_rects[this->hovered_btn];
         this->button_bmps[this->hovered_btn]->DrawSubRectMasked(topleft.x + rect.left, topleft.y + rect.top, 0, 0, rect.Width(), rect.Height());
@@ -2138,31 +2138,31 @@ void VisShopButtons::Draw() {
         switch (this->hovered_btn) {
         case 0:
             str = TxtFile::AllLines[0x48];
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-            str.Format("%d", this->shop->current_gold);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+            str = StrFormat("%d", this->shop->current_gold);
             InsertThousandsSeparators(&str);
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
             break;
         case 1:
             str = TxtFile::AllLines[0x46];
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-            str.Format("%d", this->shop->buy_gold);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+            str = StrFormat("%d", this->shop->buy_gold);
             InsertThousandsSeparators(&str);
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
             break;
         case 2:
             str = TxtFile::AllLines[0x47];
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 9 + rect.Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-            str.Format("%d", this->shop->sell_gold);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 9 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+            str = StrFormat("%d", this->shop->sell_gold);
             InsertThousandsSeparators(&str);
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 1 + rect.Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
             break;
         case 3:
             str = TxtFile::AllLines[0x49];
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str, CGameFont::ALIGN_CENTER, pal);
-            str.Format("%d", this->shop->result_gold);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+            str = StrFormat("%d", this->shop->result_gold);
             InsertThousandsSeparators(&str);
-            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
+            g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
             break;
         }
     }
@@ -2198,17 +2198,17 @@ void VisShopButtons::ReleaseBmp() {
 // 4c0088 (client: 4c4a43)
 void VisShopButtons::LoadBmp() {
     this->ReleaseBmp();
-    CString base = "graphics\\interface\\";
+    std::string base = "graphics\\interface\\";
     if (this->shop != nullptr) {
         base += this->shop->GetAssetSubdir();
     }
 
     for (int32_t i = 0; i < 4; i++) {
-        CString fname = base + "ShopButton" + CString((char)('1' + i), 1) + ".bmp";
-        this->button_bmps[i] = new CBmp64(fname);
+        std::string fname = base + "ShopButton" + std::string(1, static_cast<char>('1' + i)) + ".bmp";
+        this->button_bmps[i] = new CBmp64(fname.c_str());
         g_mousept.Update();
     }
-    this->menu_bmp = new CBmp64(base + "ShopMenu.bmp");
+    this->menu_bmp = new CBmp64((base + "ShopMenu.bmp").c_str());
     g_mousept.Update();
 }
 
@@ -2423,9 +2423,9 @@ void VisShopDruid::DoOpen() {
     this->select_info_panel = main_wnd->vis_charinfo;
 
     if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        CString tips_text;
+        std::string tips_text;
         MissionGetTips(3, &tips_text);
-        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text);
+        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text.c_str());
         this->shop_compass->AddChild(this->tips);
     } else {
         if (this->tips != nullptr) {
@@ -2495,9 +2495,9 @@ void VisShopDruid::DoOpen() {
 
     if (this->scenario_talk_target != 0) {
         int32_t npc_id = ScenarioTavernEntryId(this->scenario_talk_target).talk_or_mission_id;
-        CString npc_name;
-        npc_name.Format("shop\\npc31m%d", npc_id);
-        ShowRoleKeyDialog(npc_name);
+        std::string npc_name;
+        npc_name = StrFormat("shop\\npc31m%d", npc_id);
+        ShowRoleKeyDialog(npc_name.c_str());
         ScenarioTalkTo(this->scenario_talk_target);
     }
 
@@ -2531,7 +2531,7 @@ void VisShopDruid::FreeShopSfx() {
 
 
 // 4c6be0 (client: 4cb580)
-CString VisShopDruid::GetAssetSubdir() {
+std::string VisShopDruid::GetAssetSubdir() {
     return "shop_druid\\";
 }
 
@@ -2559,7 +2559,7 @@ void VisShopKaarg::FreeShopSfx() {
 
 
 // 4c6c10 (client: 4cb5b0)
-CString VisShopKaarg::GetAssetSubdir() {
+std::string VisShopKaarg::GetAssetSubdir() {
     return "shop_kaarg\\";
 }
 
@@ -2712,9 +2712,9 @@ void VisShopKaarg::DoOpen() {
     this->select_info_panel = main_wnd->vis_charinfo;
 
     if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        CString tips_text;
+        std::string tips_text;
         MissionGetTips(3, &tips_text);
-        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text);
+        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text.c_str());
         this->shop_compass->AddChild(this->tips);
     } else {
         if (this->tips != nullptr) {
@@ -2784,9 +2784,9 @@ void VisShopKaarg::DoOpen() {
 
     if (this->scenario_talk_target != 0) {
         int32_t npc_id = ScenarioTavernEntryId(this->scenario_talk_target).talk_or_mission_id;
-        CString npc_name;
-        npc_name.Format("shop\\npc31m%d", npc_id);
-        ShowRoleKeyDialog(npc_name);
+        std::string npc_name;
+        npc_name = StrFormat("shop\\npc31m%d", npc_id);
+        ShowRoleKeyDialog(npc_name.c_str());
         ScenarioTalkTo(this->scenario_talk_target);
     }
 

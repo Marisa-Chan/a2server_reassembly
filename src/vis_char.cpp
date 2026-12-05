@@ -86,8 +86,8 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
             if (this->parent_screen->roster_list->renaming == 0) {
                 int32_t idx = this->parent_screen->roster_list->selected_row;
                 if (idx != this->parent_screen->session->GetCharacterRosterCount() - 1) {
-                    CString str = CString(txt_patch.GetLine(93)) + CString(this->parent_screen->session->character_name) + CString(txt_patch.GetLine(94));
-                    VisScreen* box = new VisMessageBoxWithList(1, 64, 100, 380, 594, str, nullptr, 4);
+                    std::string str = std::string(txt_patch.GetLine(93)) + std::string(this->parent_screen->session->character_name) + std::string(txt_patch.GetLine(94));
+                    VisScreen* box = new VisMessageBoxWithList(1, 64, 100, 380, 594, str.c_str(), nullptr, 4);
                     mwnd->vis_msgbox_list = box;
                     mwnd->ModalScreen(box);
 
@@ -171,13 +171,13 @@ void VisCharSelectButtons::Draw() {
             if (this->mouse_over_box < 0 || this->mouse_down_box != this->mouse_over_box || this->mouse_over_box != i) {
                 g_font4->DrawTxt(top_left.x + this->areas[i].left + this->areas[i].Width() / 2,
                                  top_left.y + this->areas[i].top + this->areas[i].Height() / 2,
-                                 this->captions[i], CGameFont::ALIGN_CENTER, pal);
+                                 this->captions[i].c_str(), CGameFont::ALIGN_CENTER, pal);
             } else {
                 this->buttons_bmp[i]->DrawSubRectMasked(top_left.x + this->areas[i].left, top_left.y + this->areas[i].top,
                                                 0, 0, this->areas[i].Width(), this->areas[i].Height());
                 g_font4->DrawTxt(top_left.x + this->areas[i].left + this->areas[i].Width() / 2,
                                  top_left.y + this->areas[i].top + 1 + this->areas[i].Height() / 2,
-                                 this->captions[i], CGameFont::ALIGN_CENTER, pal);
+                                 this->captions[i].c_str(), CGameFont::ALIGN_CENTER, pal);
             }
         }
         UnlockBackSurface();
@@ -666,28 +666,28 @@ void VisCharSelectStats::Draw() {
             UnlockBackSurface();
             return;
         }
-        CString str;
+        std::string str;
         uint16_t* pal = palette_husk->GetPalette(0);
         int32_t center_x = top_left.x + (this->rect.Width() + 0xC) / 2;
 
-        str.Format("%d", this->parent_screen->session->money);
+        str = StrFormat("%d", this->parent_screen->session->money);
         g_font4->DrawTxt(center_x, top_left.y + 0x35 + g_font2->GetHeight() + g_font4->GetHeight() / 2,
-                         str, CGameFont::ALIGN_CENTER, pal);
+                         str.c_str(), CGameFont::ALIGN_CENTER, pal);
         g_font2->DrawTextWithShadow(center_x, top_left.y + 0x35, TxtFile::AllLines[0x59], CGameFont::ALIGN_CENTER, clrsh_DullGold, 1);
 
-        str.Format("%d", this->parent_screen->session->monster_killed);
+        str = StrFormat("%d", this->parent_screen->session->monster_killed);
         g_font4->DrawTxt(center_x, top_left.y + 0x57 + g_font2->GetHeight() + g_font4->GetHeight() / 2,
-                         str, CGameFont::ALIGN_CENTER, pal);
+                         str.c_str(), CGameFont::ALIGN_CENTER, pal);
         g_font2->DrawTextWithShadow(center_x, top_left.y + 0x57, TxtFile::AllLines[0xF4], CGameFont::ALIGN_CENTER, clrsh_DullGold, 1);
 
-        str.Format("%d", this->parent_screen->session->player_killed);
+        str = StrFormat("%d", this->parent_screen->session->player_killed);
         g_font4->DrawTxt(center_x, top_left.y + 0x79 + g_font2->GetHeight() + g_font4->GetHeight() / 2,
-                         str, CGameFont::ALIGN_CENTER, pal);
+                         str.c_str(), CGameFont::ALIGN_CENTER, pal);
         g_font2->DrawTextWithShadow(center_x, top_left.y + 0x79, TxtFile::AllLines[0xF5], CGameFont::ALIGN_CENTER, clrsh_DullGold, 1);
 
-        str.Format("%d", this->parent_screen->session->death_count);
+        str = StrFormat("%d", this->parent_screen->session->death_count);
         g_font4->DrawTxt(center_x, top_left.y + 0x9B + g_font2->GetHeight() + g_font4->GetHeight() / 2,
-                         str, CGameFont::ALIGN_CENTER, pal);
+                         str.c_str(), CGameFont::ALIGN_CENTER, pal);
         g_font2->DrawTextWithShadow(center_x, top_left.y + 0x9B, TxtFile::AllLines[0xF6], CGameFont::ALIGN_CENTER, clrsh_DullGold, 1);
 
         Rect rc = this->rect + top_left;
@@ -997,9 +997,9 @@ void VisCharGen::OnClickFwd() {
 // 42ea87 (client: 430985)
 void VisCharGen::ShowTipHint() {
     if (g_settings.TipsMode != 0 && this->tips_step == 0 && this->tips != nullptr) {
-        CString str;
+        std::string str;
         MissionGetTips(7, &str);
-        this->tips->SetText(str);
+        this->tips->SetText(str.c_str());
         this->tips_step = this->tips_step + 1;
     }
 }
@@ -1263,13 +1263,13 @@ void VisCharGen::DoOpen() {
         reg.GetInt16Array("Multiplayer", "FacesFF", &this->face_sets[3]);
     }
     if (g_settings.TipsMode != 0) {
-        CString str;
+        std::string str;
         if (this->current_char->unitFlags & UNIT_FLAG_MAGE) {
             MissionGetTips(6, &str);
         } else {
             MissionGetTips(5, &str);
         }
-        this->tips = new VisTipsDialog(0x467, 0, 0x118, 0x138, 0x1E0, str);
+        this->tips = new VisTipsDialog(0x467, 0, 0x118, 0x138, 0x1E0, str.c_str());
         this->skills_panel->AddChild(this->tips);
     } else {
         if (this->tips != nullptr) {
@@ -1388,7 +1388,7 @@ const char* VisCharGenStats::GetHint() {
     if (this->parent_screen->active_flag == 0) {
         return nullptr;
     }
-    static CString str;
+    static std::string str;
     Point pt(g_mousept.GetX(), g_mousept.GetY());
     Point topleft;
     this->ClientPtToScreen(&topleft, this->rect.TopLeft());
@@ -1400,19 +1400,19 @@ const char* VisCharGenStats::GetHint() {
             return TxtFile::AllLines[0x111];
         }
         if ((this->areas[i][0] + topleft).PtInRect(pt)) {
-            str.Format("%s = %d", (LPCTSTR)this->texts[i], (&this->stat_body)[i]);
-            return str;
+            str = StrFormat("%s = %d", this->texts[i].c_str(), (&this->stat_body)[i]);
+            return str.c_str();
         }
 #ifndef A2TANGAR_HAT
         if ((this->areas[i][1] + topleft).PtInRect(pt)) {
-            str.Format("%+d", -this->StatUpCost((&this->stat_body)[i]));
+            str = StrFormat("%+d", -this->StatUpCost((&this->stat_body)[i]));
             InsertThousandsSeparators(&str);
-            return str;
+            return str.c_str();
         }
         if ((this->areas[i][2] + topleft).PtInRect(pt)) {
-            str.Format("%+d", this->StatDownRefund((&this->stat_body)[i]));
+            str = StrFormat("%+d", this->StatDownRefund((&this->stat_body)[i]));
             InsertThousandsSeparators(&str);
-            return str;
+            return str.c_str();
         }
 #endif
     }
@@ -1422,7 +1422,7 @@ const char* VisCharGenStats::GetHint() {
 
 // 429d03 (client: 42bc1b)
 void VisCharGenStats::Draw() {
-    static CString str;
+    static std::string str;
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->parent_screen->active_flag == 0) {
@@ -1431,11 +1431,11 @@ void VisCharGenStats::Draw() {
     LockBackSurface();
     this->bmp->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     for (int32_t i = 0; i < 4; i++) {
-        str.Format("%d", (&this->stat_body)[i]);
+        str = StrFormat("%d", (&this->stat_body)[i]);
         uint16_t* pal = palette_husk->GetPalette(0);
         g_font4->DrawTextWithShadow(screen_rect.left + this->areas[i][0].left + 2,
                                     screen_rect.top + this->areas[i][0].top + 4,
-                                    str, CGameFont::ALIGN_LEFT_TOP, pal, 1);
+                                    str.c_str(), CGameFont::ALIGN_LEFT_TOP, pal, 1);
         CBmp64* plus_bmp = this->stat_btn_pairs[i][0];
         plus_bmp->DrawSubRectMasked(screen_rect.left + this->areas[i][1].left,
                             screen_rect.top + this->areas[i][1].top,
@@ -1444,13 +1444,13 @@ void VisCharGenStats::Draw() {
         minus_bmp->DrawSubRectMasked(screen_rect.left + this->areas[i][2].left,
                              screen_rect.top + this->areas[i][2].top,
                              0, 0, minus_bmp->GetWidth(0), minus_bmp->GetHeight(0));
-        str.Format("%d", this->stat_points);
+        str = StrFormat("%d", this->stat_points);
         InsertThousandsSeparators(&str);
         pal = palette_husk->GetPalette(0);
         g_font4->DrawTextWithShadow(
             screen_rect.left + this->points_rect.left + this->points_rect.Width() / 2,
             screen_rect.top + this->points_rect.top + this->points_rect.Height() / 2 + 2,
-            str, CGameFont::ALIGN_CENTER, pal, 1);
+            str.c_str(), CGameFont::ALIGN_CENTER, pal, 1);
     }
     UnlockBackSurface();
 }
@@ -1642,7 +1642,7 @@ void VisCharGenStats::Init() {
     }
     for (int32_t i = 0; i < 4; i++) {
         this->label_rects[i] = Rect(Point(0x10, i * 0x21 + 0x39),
-                                    Size(g_font4->GetStrWidth(this->texts[i]), g_font4->GetHeight()));
+                                    Size(g_font4->GetStrWidth(this->texts[i].c_str()), g_font4->GetHeight()));
     }
     this->points_rect = Rect(Point(0x2E, 0xB5), Size(0x4D, 0x16));
     this->stat_points = 0;
@@ -1738,12 +1738,12 @@ void VisCharGenAction::Draw() {
             this->btn_off[i]->Draw(topleft.x + this->areas[i].left, topleft.y + this->areas[i].top, 0, 0, 0);
             g_font4->DrawTxt(topleft.x + this->areas[i].left + this->areas[i].Width() / 2,
                              topleft.y + this->areas[i].top + this->areas[i].Height() / 2,
-                             this->texts[i], CGameFont::ALIGN_CENTER, pal);
+                             this->texts[i].c_str(), CGameFont::ALIGN_CENTER, pal);
         } else {
             this->btn_on[i]->Draw(topleft.x + this->areas[i].left, topleft.y + this->areas[i].top, 0, 0, 0);
             g_font4->DrawTxt(topleft.x + this->areas[i].left + this->areas[i].Width() / 2,
                              topleft.y + this->areas[i].top + 1 + this->areas[i].Height() / 2,
-                             this->texts[i], CGameFont::ALIGN_CENTER, pal);
+                             this->texts[i].c_str(), CGameFont::ALIGN_CENTER, pal);
         }
     }
     UnlockBackSurface();
@@ -2853,9 +2853,9 @@ int32_t VisCharInfo::OnMouseMove(uint32_t wparam, Point pos) {
         return 0;
     }
 
-    CString name = main_wnd->drag_entry->GetSpriteName();
-    CString path = "graphics\\inventory\\" + name + ".16a";
-    main_wnd->SetItemCursor(main_wnd->drag_entry, main_wnd->drag_src_slot, path, main_wnd->drag_src_tab);
+    std::string name = main_wnd->drag_entry->GetSpriteName();
+    std::string path = "graphics\\inventory\\" + name + ".16a";
+    main_wnd->SetItemCursor(main_wnd->drag_entry, main_wnd->drag_src_slot, path.c_str(), main_wnd->drag_src_tab);
 
     unit->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
     this->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);

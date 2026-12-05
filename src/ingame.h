@@ -3,6 +3,7 @@
 #include <array>
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
 #include "gfx.h"
@@ -39,7 +40,7 @@ extern uint16_t* clr_log_tok1;
 extern uint16_t* clr_log_tok2;
 extern uint16_t* clr_log_tok3;
 
-extern std::vector<CString> g_WwwServerList; // 666a00
+extern std::vector<std::string> g_WwwServerList; // 666a00
 
 
 void LoadVfxData(); // 47b24e (client: 47f108)
@@ -128,7 +129,7 @@ public:
 public:
     CSprite256* spr;
     CSprite256* spr_b;
-    CString fname;
+    std::string fname;
     int32_t inited;
 };
 
@@ -172,7 +173,7 @@ public:
 public:
     CSprite256* spr;
     CSprite256* spr_b;
-    CString fname;
+    std::string fname;
     int32_t inited;
 };
 
@@ -210,7 +211,7 @@ public:
     int32_t flat;
     int32_t light_radius;
     int32_t light_pulse;
-    CString fname;
+    std::string fname;
     int32_t inited;
 };
 
@@ -228,7 +229,7 @@ public:
 public:
     CSprite256* sprite1 = nullptr;
     CSprite256* sprite2 = nullptr;
-    CString filename;
+    std::string filename;
     int32_t phases;
     int32_t id;
     int32_t rotation_phases;

@@ -2,6 +2,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
 #include "2darray.h"
@@ -282,17 +283,17 @@ public:
 
     int32_t GetHeight(); // 402a90 (client: 402860)
 
-    std::vector<CString>& StrToArray(const char* str); // 45e959 (client: 462575) - internal
-    std::vector<CString>& StrSplitToFitWidth(const Rect& r, const char* str); // 45e35f (client: 461f7b) - internal
+    std::vector<std::string>& StrToArray(const char* str); // 45e959 (client: 462575) - internal
+    std::vector<std::string>& StrSplitToFitWidth(const Rect& r, const char* str); // 45e35f (client: 461f7b) - internal
 
-    std::vector<CString>& StringArrayForRect(const Rect& r, const char* str); // 45eb1d (client: 462739)
-    void DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t *clr, int32_t dy); // 45f6c2 (client: 4632dd)
-    void DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy); // 45f33e (client: 462f5a)
+    std::vector<std::string>& StringArrayForRect(const Rect& r, const char* str); // 45eb1d (client: 462739)
+    void DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t *clr, int32_t dy); // 45f6c2 (client: 4632dd)
+    void DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy); // 45f33e (client: 462f5a)
 
     void DrawTextJustifyInRectShadow(const Rect& r, const char* str, uint16_t* clr, int32_t dy); // 45ed37 (client: 462953)
 
-    void DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr); // 45f10b (client: 462d27)
-    void DrawTextJustify(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr); // 45eed7 (client: 462af3)
+    void DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, std::string txt, uint16_t* clr); // 45f10b (client: 462d27)
+    void DrawTextJustify(int32_t x, int32_t y, int32_t w, std::string txt, uint16_t* clr); // 45eed7 (client: 462af3)
 public:
     CGameBitmap* bitmap;
     int32_t* char_widths;

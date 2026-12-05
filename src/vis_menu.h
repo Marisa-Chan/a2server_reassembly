@@ -2,6 +2,7 @@
 #define A2_VIS_MENU_H
 
 #pragma once
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include <string>
 #include "core/map_util.h"
@@ -114,8 +115,8 @@ public:
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 432ce3 (client: 434e1a)
     virtual int32_t OnChar(uint32_t wparam) override; // 432d1b (client: 434e52)
 
-    CString GetText(); // 438d80 (client: 43add0)
-    void SetText(const CString& text); // 432c03 (client: 434d3a)
+    std::string GetText(); // 438d80 (client: 43add0)
+    void SetText(const std::string& text); // 432c03 (client: 434d3a)
 
     void BackspaceChar(); // 432b80 (client: 434cb7)
     void AcceptChar(uint8_t ch); // 432b33 (client: 434c63)
@@ -123,7 +124,7 @@ public:
 
 public:
     VisStartGame* screen;
-    CString text;
+    std::string text;
     uint16_t* clr;
     uint16_t* clr_active;
     uint16_t* clr_inactive;
@@ -170,13 +171,13 @@ public:
 
     VisStartGame(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 43305b (client: 435193)
 
-    CString GetName() { return this->char_name; } // 4973f0 (client: 49aa10)
-    CString GetClan() { return this->clan_name; } // 497430 (client: 49aa50)
+    std::string GetName() { return this->char_name; } // 4973f0 (client: 49aa10)
+    std::string GetClan() { return this->clan_name; } // 497430 (client: 49aa50)
     int32_t GetSelectedDifficulty() { return this->selectedDifficultyIndex; } // 4973d0 (client: 49a9f0)
     void SetSelectedDifficulty(int diff) { this->selectedDifficultyIndex = diff; } // 497370 (client: 49ab80)
     int32_t GetSelectedPortraitPlayerType() { return PortraitPlayerTypes[this->selectedPortraitIndex]; } // 4973b0 (client: 49a9d0)
     void SetSelectedPortraitPlayerType(int id) { this->selectedPortraitIndex = id; } // 497350 (client: 49ab60)
-    void SetCharName(const CString& name) { this->char_name = name; } // 497390 (client: 49aba0)
+    void SetCharName(const std::string& name) { this->char_name = name; } // 497390 (client: 49aba0)
 
 public:
     CBmp64* mainAreaBitmap; //0x68
@@ -221,8 +222,8 @@ public:
     VisStartGameTextBox* nameLabel; // 0x1f0;
     VisStartGameTextBox* clanLabel; // 0x1f4;
     VisScreen* tipsPrompt; // 0x1f8;
-    CString char_name; // 0x1fc
-    CString clan_name; // 0x200
+    std::string char_name; // 0x1fc
+    std::string clan_name; // 0x200
     int32_t gap_0x204;
     int32_t selectedPortraitIndex; // 0x208;
     int32_t selectedDifficultyIndex; // 0x20c;
@@ -250,8 +251,8 @@ public:
     LoadGameWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, SaveFileInfo* unk); // 43ecfb (client: 44115f)
 public:
     SaveFileInfo* out_info;
-    std::vector<CString> file_names;
-    std::vector<CString> save_times;
+    std::vector<std::string> file_names;
+    std::vector<std::string> save_times;
     int32_t selected_index;
 };
 
@@ -268,8 +269,8 @@ public:
     static int __cdecl Compare(void const* a, void const* b); // 43faf4 (client: 441f58)
 public:
     SaveFileInfo* out_info;
-    std::vector<CString> file_names;
-    std::vector<CString> save_times;
+    std::vector<std::string> file_names;
+    std::vector<std::string> save_times;
     int32_t selected_index;
     char* empty_cell_text;
 };
@@ -369,7 +370,7 @@ public:
     virtual ~VisMissionFailed(); // 450b30 (client: 454830)
     virtual void OnCreate() override; // 44e8ca (client: 451bef)
 
-    VisMissionFailed(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CString& _txt); // 44e875 (client: 451b9a)
+    VisMissionFailed(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::string& _txt); // 44e875 (client: 451b9a)
 };
 
 //60b008
@@ -377,7 +378,7 @@ class VisCutScenesDlg : public VisMessageBox {
 public:
     virtual ~VisCutScenesDlg(); // 450b80 (client: 454880)
 
-    VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<CString>& _payload); // 44eabb (client: 451de0)
+    VisCutScenesDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::vector<std::string>& _payload); // 44eabb (client: 451de0)
 
 
     virtual CVisualObject* CreateContent(const void* data, const RECT& r) override; // 44eb08 (client: 451e2d)

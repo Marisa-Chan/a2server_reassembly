@@ -110,6 +110,13 @@ MainWindow* GetMainWindow();
 int ShowMessageBox(const char* text, uint32_t type = MB_OK, uint32_t help_id = 0);
 
 void ReadFileToString(const char* fname, CString* str); // 4758cd (client: 47961d)
+inline void ReadFileToString(const char* fname, std::string* str) {
+    CString tmp;
+    ReadFileToString(fname, &tmp);
+    if (str != nullptr) {
+        *str = static_cast<const char*>(tmp);
+    }
+}
 
 int32_t GetRandS16(int32_t range); // 4a4720 (client: 4a8090)
 

@@ -5,6 +5,7 @@
 // lighting, unit selection and order issue, and world-state packet processing
 // (VisPlayingArea, ex BigStruct2). Extracted from gameplay.{h,cpp}.
 #pragma once
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
 #include "core/map_util.h"
@@ -172,12 +173,12 @@ public:
     int ConnectAndJoinSession(); // 40d4e2 (client: 40d569)
 
     void SendJoinMap(); // 41cbb8 (client: 41e43c) - 0041cbb8
-    void SendRequestUnitUpdateFile(const CString& str); // 41cc78 (client: 41e4fc)
+    void SendRequestUnitUpdateFile(const std::string& str); // 41cc78 (client: 41e4fc)
     void ResetWorldState(int32_t arg); // 41d2da (client: 41eb5c)
     int32_t IsBookOpen(); // 41b4b0 (client: 41cd38)
     int32_t IsBagOpen(); // 41b495 (client: 41cd1d)
 
-    void SendPlayerName(CString str); // 41afcf (client: 41c857)
+    void SendPlayerName(std::string str); // 41afcf (client: 41c857)
     void SendDiplomacyState(); // 41a735 (client: 41bfc1)
 
     void SendGameMode(int32_t m); // 41cad0 (client: 41e354)
@@ -350,7 +351,7 @@ public:
     int32_t hat_player_count; // client 0x4a04 = slot 31 (ctor 0x7fffffff; hat player-list state, packets 0x5c/0xc2)
     int32_t cursor_over_obj_last_index; // client 0x4a08
     int32_t last_focus_obj_index; // client 0x4a0c
-    std::vector<CString> hat_name_list; // client 0x4a10 — hat DM player names (packets 0x5a/0x5b/0x5c)
+    std::vector<std::string> hat_name_list; // client 0x4a10 — hat DM player names (packets 0x5a/0x5b/0x5c)
     std::vector<int32_t> hat_score_list; // client 0x4a24 — parallel scores (signed), sorted descending
 
     void CloseHatOverlays(); // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays

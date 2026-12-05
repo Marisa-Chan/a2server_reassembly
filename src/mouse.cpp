@@ -28,27 +28,27 @@ CMousePointer::CMousePointer() {
 
 // 42709f (client: 428fcd)
 void CMousePointer::CheckHintValues() {
-    CString ht = this->hint_text;
+    std::string ht = this->hint_text;
     this->hint_lines = 1;
     this->hint_max_width = 0;
 
     while (true) {
-        int fpos = ht.Find('#');
+        int fpos = StrFind(ht, '#');
         if (fpos < 0) {
             break;
         }
 
-        int32_t sw = g_font2->GetStrWidth(ht.Left(fpos));
+        int32_t sw = g_font2->GetStrWidth(StrLeft(ht, fpos).c_str());
         if (this->hint_max_width < sw) {
             this->hint_max_width = sw;
         }
 
-        ht = ht.Mid(fpos + 1);
+        ht = StrMid(ht, fpos + 1);
 
         this->hint_lines++;
     }
 
-    int32_t sw = g_font2->GetStrWidth(ht);
+    int32_t sw = g_font2->GetStrWidth(ht.c_str());
     if (this->hint_max_width < sw) {
         this->hint_max_width = sw;
     }
@@ -204,8 +204,8 @@ void CMousePointer::Update() {
         wnd && wnd->vis_root && wnd->has_focus != 0) {
         CVisualObject* vobj = wnd->vis_root->GetChildAt(this->pos);
         if (vobj) {
-            CString new_hint = vobj->GetHint();
-            if (new_hint != "" && new_hint.Compare(this->hint_text) != 0) {
+            std::string new_hint = StrFromCStr(vobj->GetHint());
+            if (!new_hint.empty() && new_hint.compare(this->hint_text) != 0) {
                 {
                     std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
                     this->hint_text = new_hint;
@@ -256,7 +256,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     out.hint_state = (this->hint_state != 0);
     out.hint_rect = this->hint_rect;
     if (out.hint_state) {
-        out.hint_text.assign(this->hint_text.GetString(), this->hint_text.GetLength());
+        out.hint_text.assign(this->hint_text.c_str(), static_cast<int32_t>(this->hint_text.size()));
     } else {
         out.hint_text.clear();
     }

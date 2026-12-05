@@ -2,6 +2,7 @@
 #define A2_VIS_FAME_H
 
 #pragma once
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "core/binary_file.h"
 #include "vis_core.h"
@@ -94,7 +95,7 @@ public:
 
 
 struct FameHallEntry {
-    CString str;
+    std::string str;
     uint32_t score = 0;
     uint32_t value2 = 0;
     uint32_t value3 = 0;
@@ -105,8 +106,8 @@ struct FameDocumentView {
     int32_t doc_id;
     uint32_t is_text;
     CBmp64* picture;
-    CString str;
-    std::vector<CString> wrapped_lines;
+    std::string str;
+    std::vector<std::string> wrapped_lines;
     Rect rect;
     uint32_t gap_x34;
     uint32_t top_line;

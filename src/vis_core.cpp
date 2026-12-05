@@ -128,13 +128,13 @@ const char* CVisualObject::GetHint() {
         return nullptr;
     }
 
-    return this->hint;
+    return this->hint.c_str();
 }
 
 // 4d7bf9 (client: 4dc509)
 void CVisualObject::SetHint(const char* _name) {
 
-    this->hint = _name;
+    this->hint = StrFromCStr(_name);
 }
 
 
@@ -758,7 +758,7 @@ VisLabel::VisLabel() {
 VisLabel::VisLabel(int32_t _id, const RECT& r, const char* _text, CGameFont* _font, uint16_t* colorsh, uint32_t align)
     : CVisualObject(_id, r, nullptr) {
 
-    this->text = _text;
+    this->text = StrFromCStr(_text);
     this->font = _font;
     this->color_sh = colorsh;
     this->align_flags = align;
@@ -768,7 +768,7 @@ VisLabel::VisLabel(int32_t _id, const RECT& r, const char* _text, CGameFont* _fo
 VisLabel::VisLabel(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* _text, CGameFont* _font, uint16_t* colorsh, uint32_t align)
     : CVisualObject(_id, l, t, r, b, nullptr) {
 
-    this->text = _text;
+    this->text = StrFromCStr(_text);
     this->font = _font;
     this->color_sh = colorsh;
     this->align_flags = align;
@@ -807,7 +807,7 @@ void VisLabel::Draw() {
             outy = res.top;
         }
 
-        this->font->DrawTextWithShadow(outx, outy, this->text, this->align_flags, this->color_sh, 1);
+        this->font->DrawTextWithShadow(outx, outy, this->text.c_str(), this->align_flags, this->color_sh, 1);
 
         UnlockBackSurface();
     }
@@ -864,14 +864,14 @@ void VisButton::Draw() {
 
     if (!this->clr) {
         if ((this->mouse_on == 0 && this->TestFlags(FLAG_FOCUS) == 0) || this->TestFlags(FLAG_ENABLED) == 0) {
-            this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption, CGameFont::ALIGN_CENTER, p_clrsh_Black, dd);
+            this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption.c_str(), CGameFont::ALIGN_CENTER, p_clrsh_Black, dd);
         } else {
-            this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption, CGameFont::ALIGN_CENTER, p_clrsh_Gold, dd);
+            this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption.c_str(), CGameFont::ALIGN_CENTER, p_clrsh_Gold, dd);
         }
     } else if (this->mouse_on == 0) {
-        this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption, CGameFont::ALIGN_CENTER, clrsh_DullGold, dd);
+        this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption.c_str(), CGameFont::ALIGN_CENTER, clrsh_DullGold, dd);
     } else {
-        this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption, CGameFont::ALIGN_CENTER, clrsh_CharlieBrown, dd);
+        this->font->DrawTextWithShadow(r2.left + 1 + r2.Width() / 2, r2.top + r2.Height() / 2, this->caption.c_str(), CGameFont::ALIGN_CENTER, clrsh_CharlieBrown, dd);
     }
 
     FillRectColor(r2.right, r2.top + 2, r2.right, r2.bottom - 2, clr2);
@@ -989,13 +989,13 @@ int32_t VisButton::OnChar(uint32_t wparam) {
 // 4d8e2d (client: 4dd73b)
 VisButton::VisButton(int32_t _id, const RECT& r, const char* _caption, CGameFont* _font, uint16_t* _clr, int32_t _msgid, int32_t _charid, const char* hint)
 : CVisualObject(_id, r, hint) {
-    this->caption = _caption;
+    this->caption = StrFromCStr(_caption);
     this->font = _font;
     this->msgid = _msgid;
     this->clr = _clr;
     this->charid = _charid;
 
-    for (int i = 1; i < this->caption.GetLength(); i++) {
+    for (int i = 1; i < static_cast<int32_t>(this->caption.size()); i++) {
         char c0 = this->caption[i - 1];
         char c1 = this->caption[i];
         if (c1 == '~' && c0 == '~') {
@@ -1014,13 +1014,13 @@ VisButton::VisButton(int32_t _id, const RECT& r, const char* _caption, CGameFont
 // 4d8cd0 (client: 4dd5e0)
 VisButton::VisButton(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* _caption, CGameFont* _font, uint16_t* _clr, int32_t _msgid, int32_t _charid, const char* hint)
 : CVisualObject(_id, l, t, r, b, hint) {
-    this->caption = _caption;
+    this->caption = StrFromCStr(_caption);
     this->font = _font;
     this->msgid = _msgid;
     this->clr = _clr;
     this->charid = _charid;
 
-    for (int i = 1; i < this->caption.GetLength(); i++) {
+    for (int i = 1; i < static_cast<int32_t>(this->caption.size()); i++) {
         char c0 = this->caption[i - 1];
         char c1 = this->caption[i];
         if (c1 == '~' && c0 == '~') {
@@ -1566,7 +1566,7 @@ void VisListBox::Draw() {
 
 // 4dc0bc (client: 4e0a3f)
 void VisListBox::WriteData(void* buf) {
-    *((std::vector<CString>*)buf) = this->entries;
+    *((std::vector<std::string>*)buf) = this->entries;
 }
 
 // 4507e0 (client: 452ef0)
@@ -1576,7 +1576,7 @@ uint32_t VisListBox::DataSize() {
 
 // 4dc0ea (client: 4e0a6d)
 void VisListBox::ReadData(const void* buf) {
-    this->entries = **(const std::vector<CString>**)buf;
+    this->entries = **(const std::vector<std::string>**)buf;
 }
 
 // 4dc62f (client: 4e0fb2)
@@ -1745,7 +1745,7 @@ void VisListBox::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     Rect clip(pos.x, pos.y, rt.right - 6, pos.y + 2 + this->font->GetHeight());
     SetClipRect(clip);
 
-    this->font->DrawTextWithShadow(pos.x, pos.y, this->entries[idx], CGameFont::ALIGN_LEFT_TOP, clr, 1);
+    this->font->DrawTextWithShadow(pos.x, pos.y, this->entries[idx].c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
     SetClipRect(tmp);
 }
@@ -1881,7 +1881,7 @@ int32_t VisListBox::YToIndex(int32_t y) {
 
 // 4507f0 (client: 452ce0)
 void VisListBox::AddItem(const char* str) {
-    this->entries.push_back(str);
+    this->entries.push_back(StrFromCStr(str));
     if (this->selected_index < 0) {
         this->selected_index++;
     }
@@ -1900,7 +1900,7 @@ void VisListBox::SetSelectedIndex(int32_t idx) {
 }
 
 // 4508b0 (client: 453180)
-CString& VisListBox::GetItem(int32_t idx) {
+std::string& VisListBox::GetItem(int32_t idx) {
     // Vanilla: i = (idx < GetSize()) ? idx : GetSize(); no negative guard.
     if (idx < 0) {
         return this->entries[0];
@@ -1942,11 +1942,11 @@ void VisTextBox::Draw() {
     FillRectColor(rt.right, rt.top + 1, rt.right, rt.bottom - 1, GetColorRGB(0x5e, 0x73, 0x65));
     FillRectColor(rt.left + 1, rt.bottom, rt.right - 1, rt.bottom, GetColorRGB(0x5e, 0x73, 0x65));
 
-    CString s = this->text;
+    std::string s = this->text;
 #ifdef A2CLIENT
     if (this->is_password != 0) {
-        for (int32_t i = 0; i < s.GetLength(); i++) {
-            s.SetAt(i, '*');
+        for (int32_t i = 0; i < static_cast<int32_t>(s.size()); i++) {
+            s[i] = '*';
         }
     }
 #endif
@@ -1955,19 +1955,19 @@ void VisTextBox::Draw() {
         Rect rshd;
         rshd.bottom = rt.bottom - 2;
 
-        rshd.right = rt.left + 4 + this->font->GetStrWidth(s.Left(this->select_end));
+        rshd.right = rt.left + 4 + this->font->GetStrWidth(StrLeft(s, this->select_end).c_str());
         rshd.top = rt.top + 2;
 
-        rshd.left = rt.left + 4 + this->font->GetStrWidth(s.Left(this->select_start));
+        rshd.left = rt.left + 4 + this->font->GetStrWidth(StrLeft(s, this->select_start).c_str());
 
         ShadowRect(rshd, shadow_level::text_select);
     }
 
-    this->font->DrawTextWithShadow(rt.left + 4, rt.top + rt.Height() / 2, s, CGameFont::ALIGN_VCENTER, this->clr, 1);
+    this->font->DrawTextWithShadow(rt.left + 4, rt.top + rt.Height() / 2, s.c_str(), CGameFont::ALIGN_VCENTER, this->clr, 1);
 
     if (this->TestFlags(FLAG_FOCUS) != 0 && this->cursor_blink != 0) {
         Rect blink;
-        blink.left = rt.left + 4 + this->font->GetStrWidth(s.Left(this->cursor_pos));
+        blink.left = rt.left + 4 + this->font->GetStrWidth(StrLeft(s, this->cursor_pos).c_str());
         blink.right = blink.left + 2;
         blink.top = rt.top + 2;
         blink.bottom = rt.bottom - 2;
@@ -1983,7 +1983,7 @@ void VisTextBox::Draw() {
 
 // 450440 (client: 454510)
 void VisTextBox::WriteData(void* buf) {
-    strcpy((char*)buf, this->text);
+    strcpy((char*)buf, this->text.c_str());
 }
 
 
@@ -1995,7 +1995,7 @@ uint32_t VisTextBox::DataSize() {
 
 // 450410 (client: 4544e0)
 void VisTextBox::ReadData(const void* buf) {
-    this->text = (const char*)buf;
+    this->text = StrFromCStr((const char*)buf);
 }
 
 
@@ -2101,7 +2101,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
         if (this->cursor_pos != 0) {
             this->cursor_pos--;
 
-            this->text = this->text.Left(this->cursor_pos) + this->text.Right(this->text.GetLength() - this->cursor_pos - 1);
+            this->text = StrLeft(this->text, this->cursor_pos) + StrRight(this->text, static_cast<int32_t>(this->text.size()) - this->cursor_pos - 1);
             
             this->ResetBlink();
 
@@ -2113,7 +2113,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
         break;
 
     case VK_END:
-        if (this->cursor_pos < this->text.GetLength()) {
+        if (this->cursor_pos < static_cast<int32_t>(this->text.size())) {
             if (g_kbShiftState == 0) {
                 this->select_end = this->select_start;
             } else {
@@ -2123,10 +2123,10 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
                     this->select_start = this->select_end;
                 }
 
-                this->select_end = this->text.GetLength();
+                this->select_end = static_cast<int32_t>(this->text.size());
             }
 
-            this->cursor_pos = this->text.GetLength();
+            this->cursor_pos = static_cast<int32_t>(this->text.size());
 
             this->ResetBlink();
 
@@ -2181,7 +2181,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
         break;
 
     case VK_RIGHT:
-        if (this->cursor_pos < this->text.GetLength()) {
+        if (this->cursor_pos < static_cast<int32_t>(this->text.size())) {
             this->cursor_pos++;
             if (g_kbShiftState == 0) {
                 this->select_end = this->select_start;
@@ -2203,8 +2203,8 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
 
     case VK_DELETE:
         if (this->select_end == this->select_start || (this->select_end - this->select_start) < 0) {
-            if (this->cursor_pos < this->text.GetLength()) {
-                this->text = this->text.Left(this->cursor_pos) + this->text.Right((this->text.GetLength() - this->cursor_pos) - 1);
+            if (this->cursor_pos < static_cast<int32_t>(this->text.size())) {
+                this->text = StrLeft(this->text, this->cursor_pos) + StrRight(this->text, (static_cast<int32_t>(this->text.size()) - this->cursor_pos) - 1);
             }
         } else {
             this->DelSelection();
@@ -2294,7 +2294,7 @@ VisTextBox::VisTextBox(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _
 
 // 4da067 (client: 4de9e8)
 void VisTextBox::DelSelection() {
-    this->text = this->text.Left(this->select_start) + this->text.Right(this->text.GetLength() - this->select_end);
+    this->text = StrLeft(this->text, this->select_start) + StrRight(this->text, static_cast<int32_t>(this->text.size()) - this->select_end);
     this->select_end = this->select_start;
     this->cursor_pos = this->select_start;
 }
@@ -2305,8 +2305,8 @@ void VisTextBox::InsertChar(int32_t chr) {
         this->DelSelection();
     }
 
-    CString tmp = this->text.Left(this->cursor_pos) + (char)EncodeChar(chr) + this->text.Right(this->text.GetLength() - this->cursor_pos);
-    if (this->font->GetStrWidth(tmp) + 8 < this->rect.Width()) {
+    std::string tmp = StrLeft(this->text, this->cursor_pos) + (char)EncodeChar(chr) + StrRight(this->text, static_cast<int32_t>(this->text.size()) - this->cursor_pos);
+    if (this->font->GetStrWidth(tmp.c_str()) + 8 < this->rect.Width()) {
         this->text = tmp;
         this->cursor_pos++;
     }
@@ -2327,19 +2327,16 @@ int32_t VisTextBox::GetCursorPosByX(int32_t x) {
     // accurate cursor placement, password-field asterisk measurement, and
     // correct positions for fields not starting at the screen left edge.
     if (this->is_password != 0) {
-        char* ctx = this->text.GetBuffer(0);
-        size_t len = strlen(ctx);
-        for (size_t i = 0; i < len; i++) {
-            ctx[i] = '*';
+        for (size_t i = 0; i < this->text.size(); i++) {
+            this->text[i] = '*';
         }
-        this->text.ReleaseBuffer();
     }
 
-    const char* ctx = (const char*)this->text;
+    const char* ctx = this->text.c_str();
     int32_t inner_pos = x - rt.left;
-    int32_t pos = this->text.GetLength();
+    int32_t pos = static_cast<int32_t>(this->text.size());
     for (int32_t i = 0; ctx[i] != 0; i++) {
-        int32_t wd = this->font->GetStrWidth(this->text.Left(i + 1));
+        int32_t wd = this->font->GetStrWidth(StrLeft(this->text, i + 1).c_str());
         if (wd >= inner_pos) {
             char thissym[2] = { ctx[i], 0 };
             int32_t wdx = (this->font->GetStrWidth(thissym) - 4) / 2;
@@ -2353,13 +2350,13 @@ int32_t VisTextBox::GetCursorPosByX(int32_t x) {
     }
     return pos;
 #else
-    for (int32_t i = 0; i < this->text.GetLength(); i++) {
-        CString str = this->text.Left(i + 1);
-        if (rt.left + 4 + this->font->GetStrWidth(str) >= x) {
+    for (int32_t i = 0; i < static_cast<int32_t>(this->text.size()); i++) {
+        std::string str = StrLeft(this->text, i + 1);
+        if (rt.left + 4 + this->font->GetStrWidth(str.c_str()) >= x) {
             return i;
         }
     }
-    return this->text.GetLength();
+    return static_cast<int32_t>(this->text.size());
 #endif
 }
 
@@ -2474,7 +2471,7 @@ void VisCheckBoxGroup::Draw() {
             this->clr = p_clrsh_Gold;
         }
 
-        this->font->DrawTextWithShadow(x, y + 5, this->entries[i], CGameFont::ALIGN_LEFT_TOP, this->clr, 1);
+        this->font->DrawTextWithShadow(x, y + 5, this->entries[i].c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr, 1);
 
         y += gfx_radiob->GetHeight(0);
     }
@@ -2641,7 +2638,7 @@ void VisRadioGroup::Draw() {
             this->clr = p_clrsh_Black;
         }
 
-        this->font->DrawTextWithShadow(x, y + 5, this->entries[i], CGameFont::ALIGN_LEFT_TOP, this->clr, 1);
+        this->font->DrawTextWithShadow(x, y + 5, this->entries[i].c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr, 1);
 
         y += gfx_radiob->GetHeight(0);
     }
@@ -2823,7 +2820,7 @@ void VisComboBoxText::Draw() {
         clr = p_clrsh_Black;
     }
 
-    this->font->DrawTextWithShadow(rt.left + 4, rt.top + rt.Height() / 2, this->text, CGameFont::ALIGN_VCENTER, clr, 1);
+    this->font->DrawTextWithShadow(rt.left + 4, rt.top + rt.Height() / 2, this->text.c_str(), CGameFont::ALIGN_VCENTER, clr, 1);
 
     UnlockBackSurface();
 }
@@ -3058,7 +3055,7 @@ void VisComboBox::ProcSelectList() {
     this->listbox->SetFocus(false);
     this->listbox->ChangeFlags(FLAG_HIDDEN, true);
 
-    this->textbox->ReadData( this->listbox->GetItem(this->listbox->GetSelectedIndex()) );
+    this->textbox->ReadData( this->listbox->GetItem(this->listbox->GetSelectedIndex()).c_str() );
 
     this->rect.bottom = this->rect.top + 24;
 
@@ -3068,7 +3065,7 @@ void VisComboBox::ProcSelectList() {
 
 // 4e2097 (client: 4e6a1b)
 void VisComboBox::SelectItem(int32_t index) {
-    this->textbox->ReadData(this->listbox->GetItem(index));
+    this->textbox->ReadData(this->listbox->GetItem(index).c_str());
     this->listbox->SetSelectedIndex(index);
 }
 
@@ -3153,7 +3150,7 @@ void VisMultiText::SelectItem(int32_t idx) {
 // 4d86fb (client: 4dd00b)
 VisMultiText::VisMultiText(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* str, CGameFont* _font, uint16_t* _clr, int32_t dy)
 : VisListBox(_id, l, t, r, b, _font, _clr, nullptr, 0, nullptr) {
-    this->text = str;
+    this->text = StrFromCStr(str);
 
     if (dy == 0) {
         dy = this->entry_height + 2;
@@ -3172,7 +3169,7 @@ VisMultiText::VisMultiText(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
 // 4d8629 (client: 4dcf39)
 VisMultiText::VisMultiText(int32_t _id, const RECT& r, const char* str, CGameFont* _font, uint16_t* _clr, int32_t dy)
 : VisListBox(_id, r, _font, _clr, nullptr, 0, nullptr) {
-    this->text = str;
+    this->text = StrFromCStr(str);
 
     if (dy == 0) {
         dy = this->entry_height + 2;
@@ -3212,7 +3209,7 @@ void VisMultiText::SizesCheck() {
 
     this->rect.right = this->rect.right - 26;
 
-    this->entries = this->font->StringArrayForRect(this->rect, this->text);
+    this->entries = this->font->StringArrayForRect(this->rect, this->text.c_str());
     
     this->scrollbox_id = 0xdf23;
 
@@ -3530,7 +3527,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
         this->speech_sample = nullptr;
     }
 
-    CString text;
+    std::string text;
     int32_t id;
     char* name;
     char* name_end;
@@ -3545,7 +3542,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
     textbox->SetText(name);
     *name_end = first_char;
 
-    if (text.GetLength() == 0) {
+    if (static_cast<int32_t>(text.size()) == 0) {
         char gender = 0;
         if (this->spoken_by_player != 0 || id == 0x15) {
             CUnit* unit = main_wnd->vis_map_context->FindOrCreateUnitByServerId(0x15);
@@ -3557,53 +3554,53 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
         }
 
         int32_t pos;
-        if ((pos = this->role_name.Find("talk")) >= 0) {
+        if ((pos = StrFind(this->role_name, "talk")) >= 0) {
             if (gender == 0) {
                 gender = 't';
             }
-            CString num = this->role_name.Mid(pos + 4, 5);
-            while (num.GetLength() < 3) {
+            std::string num = StrMid(this->role_name, pos + 4, 5);
+            while (static_cast<int32_t>(num.size()) < 3) {
                 num = "0" + num;
             }
-            text.Format("talk\\%04d%c%sp%02d", id, gender, (const char*)num, this->line_no);
-        } else if ((pos = this->role_name.Find("about")) >= 0) {
-            text.Format("about\\%04dt000p%02d", id, this->line_no);
-        } else if ((pos = this->role_name.Find("accept")) >= 0) {
+            text = StrFormat("talk\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
+        } else if ((pos = StrFind(this->role_name, "about")) >= 0) {
+            text = StrFormat("about\\%04dt000p%02d", id, this->line_no);
+        } else if ((pos = StrFind(this->role_name, "accept")) >= 0) {
             if (gender == 0) {
                 gender = 't';
             }
-            CString num = this->role_name.Mid(pos + 6, 5);
-            while (num.GetLength() < 3) {
+            std::string num = StrMid(this->role_name, pos + 6, 5);
+            while (static_cast<int32_t>(num.size()) < 3) {
                 num = "0" + num;
             }
-            text.Format("accept\\%04d%c%sp%02d", id, gender, (const char*)num, this->line_no);
-        } else if ((pos = this->role_name.Find("reject")) >= 0) {
+            text = StrFormat("accept\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
+        } else if ((pos = StrFind(this->role_name, "reject")) >= 0) {
             if (gender == 0) {
                 gender = 't';
             }
-            CString num = this->role_name.Mid(pos + 6, 5);
-            while (num.GetLength() < 3) {
+            std::string num = StrMid(this->role_name, pos + 6, 5);
+            while (static_cast<int32_t>(num.size()) < 3) {
                 num = "0" + num;
             }
-            text.Format("reject\\%04d%c%sp%02d", id, gender, (const char*)num, this->line_no);
-        } else if (this->role_name.Find("keeper") >= 0 || this->role_name.Find("man") >= 0 || this->role_name.Find("guard") >= 0) {
-            int32_t len = this->role_name.GetLength();
+            text = StrFormat("reject\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
+        } else if (StrFind(this->role_name, "keeper") >= 0 || StrFind(this->role_name, "man") >= 0 || StrFind(this->role_name, "guard") >= 0) {
+            int32_t len = static_cast<int32_t>(this->role_name.size());
             while (!isalpha(this->role_name[len - 1])) {
                 len = len - 1;
             }
             if (gender == 0) {
                 gender = 't';
             }
-            CString num = this->role_name.Mid(len, 5);
-            while (num.GetLength() < 3) {
+            std::string num = StrMid(this->role_name, len, 5);
+            while (static_cast<int32_t>(num.size()) < 3) {
                 num = "0" + num;
             }
-            text.Format("town\\%04d%c%sp%02d", id, gender, (const char*)num, this->line_no);
+            text = StrFormat("town\\%04d%c%sp%02d", id, gender, num.c_str(), this->line_no);
         }
     }
 
-    if (text.GetLength() != 0) {
-        this->speech_sample = new SfxSample("speech\\" + text + ".wav");
+    if (static_cast<int32_t>(text.size()) != 0) {
+        this->speech_sample = new SfxSample(("speech\\" + text + ".wav").c_str());
         this->speech_sample->LoadSample();
         this->speech_sample->Play(g_SoundSettings.speech_pos, 0, 0, 0x80, 0);
     }
@@ -3626,7 +3623,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
 
 
 // 4e0b43 (client: 4e54c4)
-bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, CString* out_text, char** out_name, char** out_name_end, int32_t* out_music) {
+bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, std::string* out_text, char** out_name, char** out_name_end, int32_t* out_music) {
     MainWindow* main_wnd = GetMainWindow();
     char* p = this->text_buf;
 
@@ -3646,39 +3643,39 @@ bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, CString
         }
         char tag_close = *p;
         *p = '\0';
-        CString tag(tag_start);
-        tag.MakeLower();
+        std::string tag(tag_start);
+        StrMakeLower(tag);
         *p = tag_close;
 
-        CString num;
-        num.Format("part=%d", line_no);
-        if (tag.Find(num) == -1) {
+        std::string num;
+        num = StrFormat("part=%d", line_no);
+        if (StrFind(tag, num) == -1) {
             if (*p == '\0') {
                 return false;
             }
             continue;
         }
 
-        int32_t pos = tag.Find("npc=");
+        int32_t pos = StrFind(tag, "npc=");
         this->is_npc = pos >= 0;
         if (this->is_npc != 0) {
-            num = tag.Mid(pos + 4, 5);
-            sscanf(num, "%d", out_id);
+            num = StrMid(tag, pos + 4, 5);
+            sscanf(num.c_str(), "%d", out_id);
         } else {
             *out_id = 0;
         }
 
-        if (tag.Find("iamfemale") >= 0 || tag.Find("iammale") >= 0 || tag.Find("iammage") >= 0 || tag.Find("iamfighter") >= 0) {
+        if (StrFind(tag, "iamfemale") >= 0 || StrFind(tag, "iammale") >= 0 || StrFind(tag, "iammage") >= 0 || StrFind(tag, "iamfighter") >= 0) {
             this->spoken_by_player = 1;
         } else {
             this->spoken_by_player = 0;
         }
 
         uint32_t unit_flags = main_wnd->vis_map_context->my_unit->unitFlags;
-        if ((tag.Find("iamfemale") >= 0 && (unit_flags & 4) == 0) ||
-            (tag.Find("iammale") >= 0 && (unit_flags & 4) != 0) ||
-            (tag.Find("iammage") >= 0 && (unit_flags & 2) == 0) ||
-            (tag.Find("iamfighter") >= 0 && (unit_flags & 2) != 0)) {
+        if ((StrFind(tag, "iamfemale") >= 0 && (unit_flags & 4) == 0) ||
+            (StrFind(tag, "iammale") >= 0 && (unit_flags & 4) != 0) ||
+            (StrFind(tag, "iammage") >= 0 && (unit_flags & 2) == 0) ||
+            (StrFind(tag, "iamfighter") >= 0 && (unit_flags & 2) != 0)) {
             if (*p == '\0') {
                 return false;
             }
@@ -3687,15 +3684,15 @@ bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, CString
 
         pos = 0;
         while (true) {
-            CString tail = tag.Mid(pos);
-            pos = tail.Find("npcalive=");
+            std::string tail = StrMid(tag, pos);
+            pos = StrFind(tail, "npcalive=");
             if (pos == -1) {
                 break;
             }
             pos = pos + 9;
-            num = tag.Mid(pos, 5);
+            num = StrMid(tag, pos, 5);
             int32_t unit_id = 0;
-            sscanf(num, "%d", &unit_id);
+            sscanf(num.c_str(), "%d", &unit_id);
             CUnit* unit = main_wnd->vis_map_context->FindUnitByServerId(unit_id);
             if (unit == nullptr || pos < 0) {
                 break;
@@ -3710,15 +3707,15 @@ bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, CString
 
         pos = 0;
         while (true) {
-            CString tail = tag.Mid(pos);
-            pos = tail.Find("npcdead=");
+            std::string tail = StrMid(tag, pos);
+            pos = StrFind(tail, "npcdead=");
             if (pos == -1) {
                 break;
             }
             pos = pos + 9;
-            num = tag.Mid(pos, 5);
+            num = StrMid(tag, pos, 5);
             int32_t unit_id = 0;
-            sscanf(num, "%d", &unit_id);
+            sscanf(num.c_str(), "%d", &unit_id);
             CUnit* unit = main_wnd->vis_map_context->FindUnitByServerId(unit_id);
             if (unit != nullptr || pos < 0) {
                 break;
@@ -3731,32 +3728,32 @@ bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, CString
             continue;
         }
 
-        pos = tag.Find("sound=");
+        pos = StrFind(tag, "sound=");
         if (pos == -1) {
             *out_text = "";
         } else {
             pos = pos + 6;
             if (tag[pos] == '"') {
-                *out_text = tag.Mid(pos + 1);
-                *out_text = out_text->Left(out_text->Find('"'));
+                *out_text = StrMid(tag, pos + 1);
+                *out_text = StrLeft(*out_text, StrFind(*out_text, '"'));
             } else {
-                *out_text = tag.Mid(pos);
-                *out_text = out_text->Left(out_text->Find(';'));
+                *out_text = StrMid(tag, pos);
+                *out_text = StrLeft(*out_text, StrFind(*out_text, ';'));
             }
         }
 
-        pos = tag.Find("tune=");
+        pos = StrFind(tag, "tune=");
         if (pos == -1) {
             *out_music = -1;
         } else {
-            num = tag.Mid(pos + 5, 5);
-            sscanf(num, "%d", out_music);
+            num = StrMid(tag, pos + 5, 5);
+            sscanf(num.c_str(), "%d", out_music);
         }
 
-        pos = tag.Find("tips=");
+        pos = StrFind(tag, "tips=");
         if (pos >= 0) {
-            num = tag.Mid(pos + 5, 5);
-            sscanf(num, "%d", &this->tips_id);
+            num = StrMid(tag, pos + 5, 5);
+            sscanf(num.c_str(), "%d", &this->tips_id);
         }
 
         while (*p != '\n' && *p != '\0') {
@@ -3783,11 +3780,11 @@ bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, CString
 
 // 4e0978 (client: 4e52f9)
 void VisRoleKeyScreen::LoadText() {
-    CString key;
-    key.Format("#%s", (const char*)this->role_name);
-    key.MakeLower();
+    std::string key;
+    key = StrFormat("#%s", this->role_name.c_str());
+    StrMakeLower(key);
 
-    int32_t pos = g_MissionText.Find(key);
+    int32_t pos = g_MissionText.Find(key.c_str());
     if (pos == -1) {
         this->text_len = 1;
         this->text_buf = (char*)malloc(this->text_len);
@@ -3796,18 +3793,18 @@ void VisRoleKeyScreen::LoadText() {
         return;
     }
 
-    CString body = g_MissionText.Mid(pos + key.GetLength() + 2);
-    int32_t hash_pos = body.Find('#');
+    std::string body = g_MissionText.Mid(pos + static_cast<int32_t>(key.size()) + 2);
+    int32_t hash_pos = StrFind(body, '#');
     if (hash_pos == -1) {
-        hash_pos = body.GetLength();
+        hash_pos = static_cast<int32_t>(body.size());
     }
-    body = body.Left(hash_pos);
+    body = StrLeft(body, hash_pos);
 
     this->text_len = hash_pos + 1;
     this->text_buf = (char*)malloc(this->text_len);
-    strcpy(this->text_buf, body);
-    body.MakeLower();
-    this->is_npc = body.Find("npc") >= 0;
+    strcpy(this->text_buf, body.c_str());
+    StrMakeLower(body);
+    this->is_npc = StrFind(body, "npc") >= 0;
 }
 
 
@@ -3816,7 +3813,7 @@ VisRoleKeyScreen::~VisRoleKeyScreen()
 {}
 
 // 4dff5c (client: 4e48dd)
-VisRoleKeyScreen::VisRoleKeyScreen(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CString& text)
+VisRoleKeyScreen::VisRoleKeyScreen(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::string& text)
 : VisWindow(_id, l, t, r, b, nullptr) {
     this->role_name = text;
     this->line_no = 0;
@@ -4204,12 +4201,12 @@ const char* HintedListBox::GetHint() {
         return nullptr;
     }
 
-    CString& str = (*this->hints)[idx];
-    if (str.IsEmpty()) {
+    std::string& str = (*this->hints)[idx];
+    if (str.empty()) {
         return nullptr;
     }
     
-    return str;
+    return str.c_str();
 }
 
 // 43ec05 (client: 441069)
@@ -4292,19 +4289,19 @@ HintedListBox::HintedListBox(int32_t _id, int32_t l, int32_t t, int32_t r, int32
 
 // 44e4ce (client: 4517f9)
 void ExecuteAdminChatCommand(const char* cmd) {
-    CString s(cmd);
-    s.MakeLower();
-    if (s.Find("disconnect") == 0) {
-        CString arg = s.Mid(0xB);
-        int32_t id = atoi(arg);
+    std::string s = StrFromCStr(cmd);
+    StrMakeLower(s);
+    if (StrFind(s, "disconnect") == 0) {
+        std::string arg = StrMid(s, 0xB);
+        int32_t id = atoi(arg.c_str());
         NetClientPeer* cli = g_NetStru1_main.GetClientByPlayerID((uint16_t)id);
         Player* player = g_PlayersList->FindById((uint16_t)id);
         if (cli != nullptr && player != nullptr) {
             g_NetStru1_main.DisconnectClient(cli);
         }
-    } else if (s.Find("curse") == 0) {
-        CString arg = s.Mid(6);
-        int32_t id = atoi(arg);
+    } else if (StrFind(s, "curse") == 0) {
+        std::string arg = StrMid(s, 6);
+        int32_t id = atoi(arg.c_str());
         Player* player = g_PlayersList->FindById((uint16_t)id);
         if (player != nullptr && player->main_unit != nullptr) {
             player->main_unit->experience = 0;
@@ -4339,15 +4336,15 @@ VisNetSerialSettings::~VisNetSerialSettings() = default;
 
 
 // 44b37a (client: 44daa7)
-int32_t GetFieldPos(CString str, int32_t field) {
+int32_t GetFieldPos(std::string str, int32_t field) {
     int32_t pos = 0;
     for (int32_t i = 0; i < field; i++) {
-        int32_t sep = str.Find('|');
+        int32_t sep = StrFind(str, '|');
         pos = pos + sep + 1;
         if (i == field - 1) {
             return pos;
         }
-        str = str.Mid(sep + 1);
+        str = StrMid(str, sep + 1);
     }
     return -1;
 }

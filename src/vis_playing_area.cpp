@@ -185,11 +185,11 @@ void VisPlayingArea::CloseHatOverlays() {
 // instead of the game root. Idempotent when the name already carries the
 // prefix — servers that keep maps in maps\ announce them as "maps\..." in
 // MAP_INFO, and the checksum path uses that name unchanged.
-static CString TangarMapsPath(const CString& name) {
-    if (name.Find("maps\\") == 0) {
+static std::string TangarMapsPath(const std::string& name) {
+    if (StrFind(name, "maps\\") == 0) {
         return name;
     }
-    return CString("maps\\") + name;
+    return std::string("maps\\") + name;
 }
 #endif
 
@@ -287,7 +287,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case HAT_SCORE_UPDATE: {
             // client: 4176c7 — update one hat DM name/score pair
-            CString name(packet_join->name);
+            std::string name(packet_join->name);
             int i = 0;
             for (; i < static_cast<int32_t>(this->hat_name_list.size()); i++) {
                 if (this->hat_name_list[i] == name) {
@@ -306,7 +306,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         int32_t tmp_score = this->hat_score_list[k];
                         this->hat_score_list[k] = this->hat_score_list[k + 1];
                         this->hat_score_list[k + 1] = tmp_score;
-                        CString tmp_name = this->hat_name_list[k];
+                        std::string tmp_name = this->hat_name_list[k];
                         this->hat_name_list[k] = this->hat_name_list[k + 1];
                         this->hat_name_list[k + 1] = tmp_name;
                     }
@@ -1134,15 +1134,15 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 ct->equipmentTokens[i] = itm;
 
                                 if (g_EnableTrace) {
-                                    CString logstr = "Invalid item weared " + ct->equipmentTokens[i]->GetSpriteName();
+                                    std::string logstr = "Invalid item weared " + ct->equipmentTokens[i]->GetSpriteName();
 
                                     if (ct->equipmentTokens[i]->HasKnownName() == 0 && g_EnableTrace != 0) {
                                         TextFile f;
                                         if (f.Open("error.log", TextFile::kAppend)) {
-                                            f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                            f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
                                             f.Close();
                                         }
-                                        wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
+                                        wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
                                     }
                                 }
                             }
@@ -1193,8 +1193,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         if (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0 || wnd->hat_settings.deathmatch == 0)
 #endif
                         {
-                            CString fname = wnd->m_GameSession.GetSelectedRosterPath();
-                            WritePlayerFile(fname, nullptr, nullptr, nullptr, packet_state, nullptr, nullptr, 0);
+                            std::string fname = wnd->m_GameSession.GetSelectedRosterPath();
+                            WritePlayerFile(fname.c_str(), nullptr, nullptr, nullptr, packet_state, nullptr, nullptr, 0);
                         }
                     }
                 }
@@ -1213,28 +1213,28 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                         if (num <= packet_state->start_index) {
                             if (g_EnableTrace) {
-                                CString logstr = "Invalid inventory update! all items ignored.";
+                                std::string logstr = "Invalid inventory update! all items ignored.";
 
                                 TextFile f;
                                 if (f.Open("error.log", TextFile::kAppend)) {
-                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
                                     f.Close();
                                 }
-                                wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
+                                wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
                             }
                             break;
                         }
 
                         if (num < (packet_state->start_index + packet_state->entry_count)) {
                             if (g_EnableTrace) {
-                                CString logstr = "Invalid inventory update! some items ignored.";
+                                std::string logstr = "Invalid inventory update! some items ignored.";
 
                                 TextFile f;
                                 if (f.Open("error.log", TextFile::kAppend)) {
-                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
                                     f.Close();
                                 }
-                                wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
+                                wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
                             }
                             packet_state->entry_count = num - packet_state->start_index;
                         }
@@ -1266,14 +1266,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         } else if (g_EnableTrace) {
                             // client 40dac9: only items without a known name are
                             // reported as invalid (mode 1 does the same).
-                            CString logstr = "Invalid item in inventory " + obj->GetSpriteName();
+                            std::string logstr = "Invalid item in inventory " + obj->GetSpriteName();
 
                             TextFile f;
                             if (f.Open("error.log", TextFile::kAppend)) {
-                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
                                 f.Close();
                             }
-                            wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
+                            wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
                         }
                         
                         if ((obj->flg & ItemWireFlags::FLAG_NEWLY_PICKED) != 0) {
@@ -1321,8 +1321,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             if (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0 || wnd->hat_settings.deathmatch == 0)
 #endif
                             {
-                                CString fname = wnd->m_GameSession.GetSelectedRosterPath();
-                                WritePlayerFile(fname, nullptr, nullptr, nullptr, nullptr, packet_state, nullptr, 0);
+                                std::string fname = wnd->m_GameSession.GetSelectedRosterPath();
+                                WritePlayerFile(fname.c_str(), nullptr, nullptr, nullptr, nullptr, packet_state, nullptr, 0);
                             }
                         }
 
@@ -1377,14 +1377,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         tmp.push_back(d0);
                     } else {
                         if (g_EnableTrace) {
-                            CString logstr = "Invalid item in shop " + d0->GetSpriteName();
+                            std::string logstr = "Invalid item in shop " + d0->GetSpriteName();
 
                             TextFile f;
                             if (f.Open("error.log", TextFile::kAppend)) {
-                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + (const char*)logstr + "\n");
+                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
                                 f.Close();
                             }
-                            wnd->vis_map_context->msglog.Add(logstr, clrsh_TechBlack, 30000);
+                            wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
                         }
                     }
                 }
@@ -1749,7 +1749,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             } else if (this->my_main_unit == nullptr || this->my_main_unit->IsMuted(packet_join->player_id) == 0 || packet_join->token_id == CHAT_TYPE_GLOBAL) {
                 MapPlayerData* dat = this->map_players[packet_join->player_id];
 
-                CString chat_text = CString(dat->name) + ": " + packet_join->name;
+                std::string chat_text = std::string(dat->name) + ": " + packet_join->name;
 #ifdef A2CLIENT
                 // Tangar CHAT_prependType (413DF7/413F86) -> chatAddStringCpp: with
                 // altchat on, prefix the message with its type from patch.txt lines
@@ -1765,13 +1765,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         str_type = txt_patch.GetLine(225);
                     }
                     if (str_type != nullptr) {
-                        chat_text = CString("[") + str_type + "] " + chat_text;
+                        chat_text = std::string("[") + str_type + "] " + chat_text;
                     }
                 }
 #endif
 
                 if (g_MessageColors == 0 || (wnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
-                    this->msglog.Add(chat_text, g_colors_human_pals[dat->color], 10000);
+                    this->msglog.Add(chat_text.c_str(), g_colors_human_pals[dat->color], 10000);
                 } else {
                     uint16_t* clr = nullptr;
                     switch (packet_join->token_id) {
@@ -1790,7 +1790,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         break;
                     }
 
-                    this->msglog.Add(chat_text, clr, 10000);
+                    this->msglog.Add(chat_text.c_str(), clr, 10000);
                 }
 
                 g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
@@ -1815,7 +1815,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 int32_t texid = packet_2dwords->param2 & 0xffff;
                 int32_t serv_id = (packet_2dwords->param2 >> 16) & 0xffff;
 
-                CString txt;
+                std::string txt;
 
                 if ((this->my_unit->unitFlags & UNIT_FLAG_MAGE) == 0) {
                     txt = TxtFile::AllLines[texid + 0x81];
@@ -1827,14 +1827,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     CUnit* ct = this->FindUnitByServerId(serv_id);
                     if (ct) {
                         if ((ct->unitFlags & UNIT_FLAG_MAGE) == 0) {
-                            txt = TxtFile::AllLines[texid + 0x81] + CString(" (") + ct->unit_name + ")";
+                            txt = TxtFile::AllLines[texid + 0x81] + std::string(" (") + ct->unit_name + ")";
                         } else {
-                            txt = TxtFile::AllLines[texid + 0x86] + CString(" (") + ct->unit_name + ")";
+                            txt = TxtFile::AllLines[texid + 0x86] + std::string(" (") + ct->unit_name + ")";
                         }
                     }
                 }
 
-                this->msglog.Add(txt, clr_log_sblack, 3000);
+                this->msglog.Add(txt.c_str(), clr_log_sblack, 3000);
 
                 if ((wnd->dialogsMask & DIALOG_MASK_INGAME) != 0) {
                     g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
@@ -2032,7 +2032,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         break;
 
         case PLAYER_ANNOUNCED: {
-            this->msglog.Add(txt_patch.GetLine(0x4e) + CString(" ") + packet_join->name + CString(" ") + txt_patch.GetLine(0x4f), clr_log_sblack, 5000);
+            this->msglog.Add((txt_patch.GetLine(0x4e) + std::string(" ") + packet_join->name + std::string(" ") + txt_patch.GetLine(0x4f)).c_str(), clr_log_sblack, 5000);
             g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
 
             if (this->my_main_unit != nullptr && packet_join->__as_dword == this->my_main_unit->index) {
@@ -2050,7 +2050,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case KILL_NOTICE: {
-            CString str;
+            std::string str;
 #ifdef A2CLIENT
             int32_t kind = (int32_t)packet_2dwords->param2 >> 16;
             packet_2dwords->param2 &= 0xffff;
@@ -2059,12 +2059,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     packet_2dwords->param1 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param1] != nullptr &&
                     packet_2dwords->param2 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param2] != nullptr) {
                     if (packet_2dwords->param2 == 0) {
-                        str.Format(txt_patch.GetLine((kind - 1) * 3 + 0x8f + Random0N(2)), (const char*)this->map_players[packet_2dwords->param1]->name);
+                        str = StrFormat(txt_patch.GetLine((kind - 1) * 3 + 0x8f + Random0N(2)), (const char*)this->map_players[packet_2dwords->param1]->name);
                     } else {
-                        str.Format(txt_patch.GetLine((kind - 1) * 3 + 0x8f + Random0N(2)), (const char*)this->map_players[packet_2dwords->param1]->name, (const char*)this->map_players[packet_2dwords->param2]->name);
+                        str = StrFormat(txt_patch.GetLine((kind - 1) * 3 + 0x8f + Random0N(2)), (const char*)this->map_players[packet_2dwords->param1]->name, (const char*)this->map_players[packet_2dwords->param2]->name);
                     }
                     g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
-                    this->msglog.Add(str, clr_log_sblack, 5000);
+                    this->msglog.Add(str.c_str(), clr_log_sblack, 5000);
                 }
                 break;
             }
@@ -2073,8 +2073,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 packet_2dwords->param1 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param1] != nullptr &&
                 packet_2dwords->param2 != 0 &&
                 packet_2dwords->param2 < static_cast<int32_t>(this->map_players.size()) && this->map_players[packet_2dwords->param2] != nullptr) {
-                str.Format("%s %s %s %s %s", txt_patch.GetLine(0x50), this->map_players[packet_2dwords->param1]->name, txt_patch.GetLine(0x51), this->map_players[packet_2dwords->param2]->name, txt_patch.GetLine(0x52));
-                this->msglog.Add(str, clr_log_sblack, 5000);
+                str = StrFormat("%s %s %s %s %s", txt_patch.GetLine(0x50), this->map_players[packet_2dwords->param1]->name, txt_patch.GetLine(0x51), this->map_players[packet_2dwords->param2]->name, txt_patch.GetLine(0x52));
+                this->msglog.Add(str.c_str(), clr_log_sblack, 5000);
             }
         }
             break;
@@ -2518,7 +2518,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case FILE_CHUNK: {
-            CString fname = CString((const char*)packet_file->preamble) + ".tmp";
+            std::string fname = std::string((const char*)packet_file->preamble) + ".tmp";
 #ifdef A2CLIENT
             // Tangar MAP_CFileOpen1/2 (client 40E0E3/40E0C9): both chunk-write
             // opens use the maps\-prefixed path.
@@ -2531,8 +2531,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     LockBackSurface();
                     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
 
-                    CString cstr = CString(TxtFile::AllLines[0x16b]) + " " + (const char*)packet_file->preamble;
-                    g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, cstr, CGameFont::ALIGN_CENTER, clrsh_ShockingBlack);
+                    std::string cstr = std::string(TxtFile::AllLines[0x16b]) + " " + (const char*)packet_file->preamble;
+                    g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, cstr.c_str(), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack);
 
                     UnlockBackSurface();
 
@@ -2540,9 +2540,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         FlushScreen();
                     }
 
-                    fl.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite);
+                    fl.Open(fname.c_str(), BinaryFile::kCreate | BinaryFile::kWrite);
                 } else {
-                    fl.Open(fname, BinaryFile::kWrite);
+                    fl.Open(fname.c_str(), BinaryFile::kWrite);
                 }
 
                 fl.Seek(packet_file->offset, 0);
@@ -2552,9 +2552,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 LockBackSurface();
                 FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
 
-                CString progress_str;
-                progress_str.Format(TxtFile::AllLines[0x16c], (int32_t)(packet_file->offset + packet_file->count) * 100 / (int32_t)packet_file->total_length);
-                g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, progress_str, CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
+                std::string progress_str;
+                progress_str = StrFormat(TxtFile::AllLines[0x16c], (int32_t)(packet_file->offset + packet_file->count) * 100 / (int32_t)packet_file->total_length);
+                g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, progress_str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
 
                 UnlockBackSurface();
 
@@ -2573,13 +2573,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 // Tangar MAP_loadFromServer (client 40E2BA): the finished
                 // download replaces any old copy under maps\ (plain
                 // DeleteFile + MoveFile, no exceptions).
-                CString final_name = TangarMapsPath((const char*)packet_file->preamble);
-                DeleteFile((LPCTSTR)final_name);
-                MoveFile((LPCTSTR)fname, (LPCTSTR)final_name);
+                std::string final_name = TangarMapsPath((const char*)packet_file->preamble);
+                DeleteFile(final_name.c_str());
+                MoveFile(fname.c_str(), final_name.c_str());
 #else
                 std::error_code ec;
                 std::filesystem::remove((const char*)packet_file->preamble, ec);
-                std::filesystem::rename((const char*)fname, (const char*)packet_file->preamble, ec);
+                std::filesystem::rename(fname.c_str(), (const char*)packet_file->preamble, ec);
 #endif
 
                 this->SendRequestMapInfo();
@@ -2673,7 +2673,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
                 *outpos = 0;
 
-                g_WwwServerList.push_back( CString(bbuf) + '|');
+                g_WwwServerList.push_back( std::string(bbuf) + '|');
             }
 
 
@@ -2697,12 +2697,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case HAT_CHAR_DATA: {
             HatCharId* chr = (HatCharId*)packet_data->data;
 
-            CString fname;
-            fname.Format("%u%u.a2c", chr->id1, chr->id2);
+            std::string fname;
+            fname = StrFormat("%u%u.a2c", chr->id1, chr->id2);
 
 #ifndef A2CLIENT
             DiskFile fl;
-            if (fl.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite)) {
+            if (fl.Open(fname.c_str(), BinaryFile::kCreate | BinaryFile::kWrite)) {
                 fl.Write(packet_data->data + 8, packet_data->count - 8);
                 fl.Close();
             } else
@@ -2710,7 +2710,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 #else
             DiskFile fl;
             if (packet_data->count < 0x18) {
-                if (fl.Open(fname, BinaryFile::kRead)) {
+                if (fl.Open(fname.c_str(), BinaryFile::kRead)) {
                     FileSectionBasicInfo* basic;
                     FileSectionStats* stats;
                     uint8_t* kstat;
@@ -2726,7 +2726,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     wnd->m_GameSession.pending_hat_downloads.push_back(*chr);
                 }
             }
-            else if (fl.Open(fname, BinaryFile::kCreate | BinaryFile::kWrite)) {
+            else if (fl.Open(fname.c_str(), BinaryFile::kCreate | BinaryFile::kWrite)) {
                 fl.Write(packet_data->data + 8, packet_data->count - 8);
                 fl.Close();
             }
@@ -3013,7 +3013,7 @@ void VisPlayingArea::SendJoinMap() {
 }
 
 // 41cc78 (client: 41e4fc)
-void VisPlayingArea::SendRequestUnitUpdateFile(const CString& fname) {
+void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
     PacketData* pkt = &PacketData::Inst;
 
     pkt->id = REQUEST_UNIT_UPDATE;
@@ -3022,7 +3022,7 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const CString& fname) {
     pkt->count = 0;
 
     DiskFile fl;
-    if (fl.Open(fname, BinaryFile::kRead)) {
+    if (fl.Open(fname.c_str(), BinaryFile::kRead)) {
         int32_t len = fl.GetLength();
         if (len < 0x8000) {
             fl.Read(pkt->data, len);
@@ -3157,12 +3157,12 @@ int32_t VisPlayingArea::IsBagOpen() {
 }
 
 // 41afcf (client: 41c857)
-void VisPlayingArea::SendPlayerName(CString str) {
+void VisPlayingArea::SendPlayerName(std::string str) {
     PacketJoin* pkt = &PacketJoin::Inst;
     pkt->id = REQUEST_SAVE_GAME;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
-    strcpy(pkt->name, str);
+    strcpy(pkt->name, str.c_str());
 
     g_NetStru1_local.QueuePacketSend(pkt);
 }
@@ -6177,17 +6177,17 @@ void VisPlayingArea::RenderWorldFrame() {
                 FillRectColorSimple(local_rect.right - 0xb4, local_rect.top + 0x1e, local_rect.right - 0x1e, local_rect.top + 0x69,
                     GetColorRGB(8, 8, 8));
                 g_font1->DrawTextWithShadow(local_rect.right - 0x69, local_rect.top + 0x23, txt_patch.GetLine(74), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-                CString str;
+                std::string str;
                 int32_t speed = 0;
                 if (stat->time != 0) {
                     speed = (int32_t)stat->total_bytes / (int32_t)stat->time;
                 }
-                str.Format("%s %d %s", txt_patch.GetLine(75), stat->cur_bs, txt_patch.GetLine(61));
-                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x34, (const char*)str, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-                str.Format("%s %d %s", txt_patch.GetLine(76), speed, txt_patch.GetLine(61));
-                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x45, (const char*)str, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-                str.Format("%s %d %s", txt_patch.GetLine(77), stat->max_bs, txt_patch.GetLine(61));
-                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x56, (const char*)str, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+                str = StrFormat("%s %d %s", txt_patch.GetLine(75), stat->cur_bs, txt_patch.GetLine(61));
+                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x34, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+                str = StrFormat("%s %d %s", txt_patch.GetLine(76), speed, txt_patch.GetLine(61));
+                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x45, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+                str = StrFormat("%s %d %s", txt_patch.GetLine(77), stat->max_bs, txt_patch.GetLine(61));
+                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x56, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
             }
         }
     }
@@ -7518,11 +7518,11 @@ void VisPlayingArea::ApplyLandscapeFlags(std::vector<uint16_t>* data) {
 void VisPlayingArea::LoadScenario(const char* name) {
     MainWindow* wnd = GetMainWindow();
     delete this->scenario;
-    CString str(name);
+    std::string str(name);
     if (wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         str = "scenario\\" + str;
     }
-    this->scenario = new Scenario(str);
+    this->scenario = new Scenario(str.c_str());
     this->minimap_dirty = 1;
     this->SetScenario(this->scenario);
 #ifdef A2CLIENT
@@ -7798,17 +7798,17 @@ void LoadVfxData() {
     int32_t file_count = reg.GetInt("Global", "FileCount", 0);
     int32_t unit_count = reg.GetInt("Global", "UnitCount", 0);
 
-    CString tmp;
+    std::string tmp;
     for (int32_t i = 0; i < file_count; i++) {
-        tmp.Format("File%d", i);
+        tmp = StrFormat("File%d", i);
         char buf[256];
         buf[0] = 0;
 
-        reg.GetSizedString("Files", tmp, "", buf, sizeof(buf));
+        reg.GetSizedString("Files", tmp.c_str(), "", buf, sizeof(buf));
 #ifdef A2CLIENT
         if (buf[0] == '\0') {
-            tmp.Format("File%d ", i);
-            reg.GetSizedString("Files", tmp, "", buf, sizeof(buf));
+            tmp = StrFormat("File%d ", i);
+            reg.GetSizedString("Files", tmp.c_str(), "", buf, sizeof(buf));
         }
 #endif
         g_UnitGfxFiles.push_back(new UnitGfxFile(buf));
@@ -7817,19 +7817,19 @@ void LoadVfxData() {
     for (int32_t i = 0; i < unit_count; i++) {
         g_mousept.Update();
 
-        tmp.Format("Unit%d", i);
+        tmp = StrFormat("Unit%d", i);
 
         UnitVFXInfo* inf = new UnitVFXInfo();
-        inf->ID = reg.GetInt(tmp, "ID", -1);
+        inf->ID = reg.GetInt(tmp.c_str(), "ID", -1);
         inf->N = i;
 
-        int32_t parentid = reg.GetInt(tmp, "Parent", -1);
+        int32_t parentid = reg.GetInt(tmp.c_str(), "Parent", -1);
 
         UnitVFXInfo* pinfo = nullptr;
-        CString ptmp;
+        std::string ptmp;
         if (parentid != -1) {
             pinfo = g_VFX_info[parentid];
-            ptmp.Format("Unit%d", pinfo->N);
+            ptmp = StrFormat("Unit%d", pinfo->N);
         }
 
         int32_t t = -1;
@@ -7837,42 +7837,42 @@ void LoadVfxData() {
             t = pinfo->file;
         }
 
-        inf->file = reg.GetInt(tmp, "File", pinfo != nullptr ? pinfo->file : -1);
-        inf->index = reg.GetInt(tmp, "Index", pinfo != nullptr ? pinfo->index : -1);
-        inf->move_phases = reg.GetInt(tmp, "MovePhases", pinfo != nullptr ? pinfo->move_phases : -1);
-        inf->move_begin_phases = reg.GetInt(tmp, "MoveBeginPhases", pinfo != nullptr ? pinfo->move_begin_phases : -1);
-        inf->attack_phases = reg.GetInt(tmp, "AttackPhases", pinfo != nullptr ? pinfo->attack_phases : -1);
-        inf->dying_phases = reg.GetInt(tmp, "DyingPhases", pinfo != nullptr ? pinfo->dying_phases : -1);
-        inf->bone_phases = reg.GetInt(tmp, "BonePhases", pinfo != nullptr ? pinfo->bone_phases : -1);
-        inf->idle_phases = reg.GetInt(tmp, "IdlePhases", pinfo != nullptr ? pinfo->idle_phases : 0);
-        inf->width = reg.GetInt(tmp, "Width", pinfo != nullptr ? pinfo->width : -1);
-        inf->height = reg.GetInt(tmp, "Height", pinfo != nullptr ? pinfo->height : -1);
-        inf->center_x = reg.GetInt(tmp, "CenterX", pinfo != nullptr ? pinfo->center_x : -1);
-        inf->center_y = reg.GetInt(tmp, "CenterY", pinfo != nullptr ? pinfo->center_y : -1);
-        inf->selection.left = reg.GetInt(tmp, "SelectionX1", pinfo != nullptr ? pinfo->selection.left : -1);
-        inf->selection.top = reg.GetInt(tmp, "SelectionY1", pinfo != nullptr ? pinfo->selection.top : -1);
-        inf->selection.right = reg.GetInt(tmp, "SelectionX2", pinfo != nullptr ? pinfo->selection.right : -1);
-        inf->selection.bottom = reg.GetInt(tmp, "SelectionY2", pinfo != nullptr ? pinfo->selection.bottom : -1);
-        inf->dying = reg.GetInt(tmp, "Dying", pinfo != nullptr ? pinfo->dying : 0);
-        inf->palette = reg.GetInt(tmp, "Palette", pinfo != nullptr ? pinfo->palette : 0);
+        inf->file = reg.GetInt(tmp.c_str(), "File", pinfo != nullptr ? pinfo->file : -1);
+        inf->index = reg.GetInt(tmp.c_str(), "Index", pinfo != nullptr ? pinfo->index : -1);
+        inf->move_phases = reg.GetInt(tmp.c_str(), "MovePhases", pinfo != nullptr ? pinfo->move_phases : -1);
+        inf->move_begin_phases = reg.GetInt(tmp.c_str(), "MoveBeginPhases", pinfo != nullptr ? pinfo->move_begin_phases : -1);
+        inf->attack_phases = reg.GetInt(tmp.c_str(), "AttackPhases", pinfo != nullptr ? pinfo->attack_phases : -1);
+        inf->dying_phases = reg.GetInt(tmp.c_str(), "DyingPhases", pinfo != nullptr ? pinfo->dying_phases : -1);
+        inf->bone_phases = reg.GetInt(tmp.c_str(), "BonePhases", pinfo != nullptr ? pinfo->bone_phases : -1);
+        inf->idle_phases = reg.GetInt(tmp.c_str(), "IdlePhases", pinfo != nullptr ? pinfo->idle_phases : 0);
+        inf->width = reg.GetInt(tmp.c_str(), "Width", pinfo != nullptr ? pinfo->width : -1);
+        inf->height = reg.GetInt(tmp.c_str(), "Height", pinfo != nullptr ? pinfo->height : -1);
+        inf->center_x = reg.GetInt(tmp.c_str(), "CenterX", pinfo != nullptr ? pinfo->center_x : -1);
+        inf->center_y = reg.GetInt(tmp.c_str(), "CenterY", pinfo != nullptr ? pinfo->center_y : -1);
+        inf->selection.left = reg.GetInt(tmp.c_str(), "SelectionX1", pinfo != nullptr ? pinfo->selection.left : -1);
+        inf->selection.top = reg.GetInt(tmp.c_str(), "SelectionY1", pinfo != nullptr ? pinfo->selection.top : -1);
+        inf->selection.right = reg.GetInt(tmp.c_str(), "SelectionX2", pinfo != nullptr ? pinfo->selection.right : -1);
+        inf->selection.bottom = reg.GetInt(tmp.c_str(), "SelectionY2", pinfo != nullptr ? pinfo->selection.bottom : -1);
+        inf->dying = reg.GetInt(tmp.c_str(), "Dying", pinfo != nullptr ? pinfo->dying : 0);
+        inf->palette = reg.GetInt(tmp.c_str(), "Palette", pinfo != nullptr ? pinfo->palette : 0);
 
-        reg.GetSizedString(tmp, "DescText", "", inf->desc_text, sizeof(inf->desc_text));
+        reg.GetSizedString(tmp.c_str(), "DescText", "", inf->desc_text, sizeof(inf->desc_text));
 
         for (int j = 0; j < inf->palette; j++) {
             inf->palettes[j] = new CGamePalette();
 
-            CString pfile = g_UnitGfxFiles[inf->file]->fname;
-            pfile = pfile.Left(pfile.ReverseFind('\\'));
+            std::string pfile = g_UnitGfxFiles[inf->file]->fname;
+            pfile = StrLeft(pfile, StrReverseFind(pfile, '\\'));
             if (j == 0) {
                 pfile += "\\palette.pal";
             } else {
-                CString pf;
-                pf.Format("\\palette%d.pal", j + 1);
+                std::string pf;
+                pf = StrFormat("\\palette%d.pal", j + 1);
                 pfile += pf;
             }
 
             ResArchiveFile f;
-            f.Open(pfile, BinaryFile::kRead);
+            f.Open(pfile.c_str(), BinaryFile::kRead);
             f.Seek(0x36, BinaryFile::kBegin);
 
             inf->palette_datas[j] = new uint8_t[256 * 4];
@@ -7880,26 +7880,26 @@ void LoadVfxData() {
             f.Close();
         }
         
-        inf->flip = reg.GetInt(tmp, "Flip", pinfo != nullptr ? pinfo->flip : 0);
+        inf->flip = reg.GetInt(tmp.c_str(), "Flip", pinfo != nullptr ? pinfo->flip : 0);
 
-        reg.GetInt32Array(tmp, "Sound", &inf->sound);
+        reg.GetInt32Array(tmp.c_str(), "Sound", &inf->sound);
         if (static_cast<int32_t>(inf->sound.size()) == 0 && pinfo) {
             inf->sound = pinfo->sound;
         }
 
-        inf->tile_size = reg.GetInt(tmp, "TileSize", pinfo != nullptr ? pinfo->tile_size : 1);
-        inf->projectile = reg.GetInt(tmp, "Projectile", pinfo != nullptr ? pinfo->projectile : 0);
+        inf->tile_size = reg.GetInt(tmp.c_str(), "TileSize", pinfo != nullptr ? pinfo->tile_size : 1);
+        inf->projectile = reg.GetInt(tmp.c_str(), "Projectile", pinfo != nullptr ? pinfo->projectile : 0);
 
-        reg.GetSizedString(tmp, "InfoPicture", "", inf->info_picture, sizeof(inf->info_picture));
+        reg.GetSizedString(tmp.c_str(), "InfoPicture", "", inf->info_picture, sizeof(inf->info_picture));
         if (strlen(inf->info_picture) == 0 && pinfo) {
             strcpy(inf->info_picture, pinfo->info_picture);
         }
 
-        inf->shoot_delay = reg.GetInt(tmp, "ShootDelay", pinfo != nullptr ? pinfo->shoot_delay : 0);
-        inf->attack_delay = reg.GetInt(tmp, "AttackDelay", pinfo != nullptr ? pinfo->attack_delay : 0);
-        inf->z = reg.GetInt(tmp, "Z", pinfo != nullptr ? pinfo->z : 0);
+        inf->shoot_delay = reg.GetInt(tmp.c_str(), "ShootDelay", pinfo != nullptr ? pinfo->shoot_delay : 0);
+        inf->attack_delay = reg.GetInt(tmp.c_str(), "AttackDelay", pinfo != nullptr ? pinfo->attack_delay : 0);
+        inf->z = reg.GetInt(tmp.c_str(), "Z", pinfo != nullptr ? pinfo->z : 0);
 
-        reg.GetInt32Array(tmp, "ShootOffset", &inf->shoot_offset);
+        reg.GetInt32Array(tmp.c_str(), "ShootOffset", &inf->shoot_offset);
         if (static_cast<int32_t>(inf->shoot_offset.size()) == 0 && pinfo) {
             inf->shoot_offset = pinfo->shoot_offset;
         }
@@ -7907,15 +7907,15 @@ void LoadVfxData() {
         std::vector<uint32_t> local_2b4;
         std::vector<uint32_t> local_4d0;
 
-        reg.GetInt32Array(tmp, "MoveAnimTime", &local_2b4);
+        reg.GetInt32Array(tmp.c_str(), "MoveAnimTime", &local_2b4);
         if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
-            reg.GetInt32Array(ptmp, "MoveAnimTime", &local_2b4);
+            reg.GetInt32Array(ptmp.c_str(), "MoveAnimTime", &local_2b4);
         }
 
 
-        reg.GetInt32Array(tmp, "MoveAnimFrame", &local_4d0);
+        reg.GetInt32Array(tmp.c_str(), "MoveAnimFrame", &local_4d0);
         if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
-            reg.GetInt32Array(ptmp, "MoveAnimFrame", &local_4d0);
+            reg.GetInt32Array(ptmp.c_str(), "MoveAnimFrame", &local_4d0);
         }
 
         while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
@@ -7928,15 +7928,15 @@ void LoadVfxData() {
         inf->move_anim_frame_cnt = static_cast<int32_t>(inf->move_anim_frames.size());
 
 
-        reg.GetInt32Array(tmp, "IdleAnimTime", &local_2b4);
+        reg.GetInt32Array(tmp.c_str(), "IdleAnimTime", &local_2b4);
         if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
-            reg.GetInt32Array(ptmp, "IdleAnimTime", &local_2b4);
+            reg.GetInt32Array(ptmp.c_str(), "IdleAnimTime", &local_2b4);
         }
 
 
-        reg.GetInt32Array(tmp, "IdleAnimFrame", &local_4d0);
+        reg.GetInt32Array(tmp.c_str(), "IdleAnimFrame", &local_4d0);
         if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
-            reg.GetInt32Array(ptmp, "IdleAnimFrame", &local_4d0);
+            reg.GetInt32Array(ptmp.c_str(), "IdleAnimFrame", &local_4d0);
         }
 
         while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {
@@ -7950,15 +7950,15 @@ void LoadVfxData() {
 
 
 
-        reg.GetInt32Array(tmp, "AttackAnimTime", &local_2b4);
+        reg.GetInt32Array(tmp.c_str(), "AttackAnimTime", &local_2b4);
         if (static_cast<int32_t>(local_2b4.size()) == 0 && pinfo) {
-            reg.GetInt32Array(ptmp, "AttackAnimTime", &local_2b4);
+            reg.GetInt32Array(ptmp.c_str(), "AttackAnimTime", &local_2b4);
         }
 
 
-        reg.GetInt32Array(tmp, "AttackAnimFrame", &local_4d0);
+        reg.GetInt32Array(tmp.c_str(), "AttackAnimFrame", &local_4d0);
         if (static_cast<int32_t>(local_4d0.size()) == 0 && pinfo) {
-            reg.GetInt32Array(ptmp, "AttackAnimFrame", &local_4d0);
+            reg.GetInt32Array(ptmp.c_str(), "AttackAnimFrame", &local_4d0);
         }
 
         while (static_cast<int32_t>(local_2b4.size()) != 0 && static_cast<int32_t>(local_4d0.size()) != 0) {

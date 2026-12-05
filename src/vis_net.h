@@ -2,6 +2,7 @@
 #define A2_VIS_NET_H
 
 #pragma once
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
 #include <thread>
@@ -72,7 +73,7 @@ public:
     int32_t selected;
     AvailNetSession* sessions;
     Rect net_rect;
-    std::vector<std::vector<CString>*> cached_player_rows;
+    std::vector<std::vector<std::string>*> cached_player_rows;
 };
 
 //60a810
@@ -80,12 +81,12 @@ class VisNetTcpIp : public VisMessageBox {
 public:
     virtual ~VisNetTcpIp(); // 44fd40 (client: 453c40)
 
-    VisNetTcpIp(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CString* _ip); // 449f06 (client: 44c5d8)
+    VisNetTcpIp(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, std::string* _ip); // 449f06 (client: 44c5d8)
 
     virtual CVisualObject* CreateContent(const void* data, const RECT& r) override; // 44a014 (client: 44c6e6)
     virtual void OnResult(int32_t code) override; // 449f67 (client: 44c639)
 public:
-    CString* ip;
+    std::string* ip;
 };
 
 //60a788
@@ -111,10 +112,10 @@ public:
 
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 44fb80 (client: 453a80)
 
-    VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, std::vector<CString>* _bound_entries); // 44fb30 (client: 453a30)
+    VisListBoxPhoneBook(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _entry_height, const char* hint, std::vector<std::string>* _bound_entries); // 44fb30 (client: 453a30)
 
 public:
-    std::vector<CString>* bound_entries; //0x94
+    std::vector<std::string>* bound_entries; //0x94
 };
 
 //60a670
@@ -136,9 +137,9 @@ public:
 };
 
 struct NetMapInfo {
-    CString mapid;
-    CString name;
-    CString tooltip;
+    std::string mapid;
+    std::string name;
+    std::string tooltip;
     int32_t players;
     int32_t maplevel;
     int32_t width;
@@ -200,14 +201,14 @@ public:
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 44d8f0 (client: 450c18)
     virtual void OnCreate() override; // 44c788 (client: 44faad)
 
-    VisNetMapSelection(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CString* pMapName); // 44af45 (client: 44d672)
+    VisNetMapSelection(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, std::string* pMapName); // 44af45 (client: 44d672)
 
     void StopThread(); // 44aeef (client: 44d61c)
     void AddNetMapInfo(NetMapInfo* info); // 44d13d (client: 450465)
     void ScanMapsThread(); // 44aae5 (client: 44d212)
 
 public:
-    CString* p_mapname;
+    std::string* p_mapname;
     std::vector<NetMapInfo*> avail_maps;
     std::thread thread;
     HANDLE stop_event = nullptr;

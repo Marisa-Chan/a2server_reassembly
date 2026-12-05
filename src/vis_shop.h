@@ -2,6 +2,7 @@
 #define A2_VIS_SHOP_H
 
 #pragma once
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
 
@@ -170,7 +171,7 @@ public:
     virtual void UpdateShopSfx(); // 4bcf2f (client: 4c18f4)
     virtual void LoadShopSfx(); // 4bd0fb (client: 4c1ac0)
     virtual void FreeShopSfx(); // 4bd251 (client: 4c1c16)
-    virtual CString GetAssetSubdir(); // 4c6b90 (client: 4cb530)
+    virtual std::string GetAssetSubdir(); // 4c6b90 (client: 4cb530)
 
 
     void CloseShopDialog(); // 4bcd02 (client: 4c16d3)
@@ -251,7 +252,7 @@ public:
     virtual void UpdateShopSfx() override; // 4c1958 (client: 4c6311)
     virtual void LoadShopSfx() override; // 4c1b8b (client: 4c6544)
     virtual void FreeShopSfx() override; // 4c1d25 (client: 4c66de)
-    virtual CString GetAssetSubdir() override; // 4c6be0 (client: 4cb580)
+    virtual std::string GetAssetSubdir() override; // 4c6be0 (client: 4cb580)
 
     VisShopDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* btm = nullptr); // 4c15ad (client: 4c5f66)
 public:
@@ -273,7 +274,7 @@ public:
     virtual void UpdateShopSfx() override; // 4c4170 (client: 4c8b27)
     virtual void LoadShopSfx() override; // 4c43a3 (client: 4c8d5a)
     virtual void FreeShopSfx() override; // 4c453d (client: 4c8ef4)
-    virtual CString GetAssetSubdir() override; // 4c6c10 (client: 4cb5b0)
+    virtual std::string GetAssetSubdir() override; // 4c6c10 (client: 4cb5b0)
 
     VisShopKaarg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* btm = nullptr); // 4c37c5 (client: 4c817c)
 public:

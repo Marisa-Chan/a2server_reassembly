@@ -412,8 +412,8 @@ void VisInvBase::RefreshCellSprites() {
         if (sprite != nullptr) {
             delete sprite;
         }
-        CString name = entry->GetSpriteName();
-        sprite = new CA16("graphics\\inventory\\" + name + ".16a");
+        std::string name = entry->GetSpriteName();
+        sprite = new CA16(("graphics\\inventory\\" + name + ".16a").c_str());
         this->spr_cells[i] = sprite;
         sprite->ResetPalette(0x10, 4, 0);
         this->cell_update_counter[i] = 1;
@@ -563,10 +563,10 @@ void VisBagInventory::Draw() {
             g_bmp_backinv->Draw(cell_x, cell_y, 0, 0, 0);
             g_ca16_money->Draw(cell_x, cell_y, 0, 0, 0);
 
-            CString text;
-            text.Format("%d", main_wnd->vis_map_context->my_main_unit->gold);
+            std::string text;
+            text = StrFormat("%d", main_wnd->vis_map_context->my_main_unit->gold);
             InsertThousandsSeparators(&text);
-            g_font2->DrawTextWithShadow(cell_x + 3, screen_rect.bottom - 0xe, text, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            g_font2->DrawTextWithShadow(cell_x + 3, screen_rect.bottom - 0xe, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
             continue;
         }
 
@@ -673,9 +673,9 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, Point pos) {
         main_wnd->vis_map_context->my_main_unit->gold -= main_wnd->drag_entry->count;
         main_wnd->SetItemCursor(main_wnd->drag_entry, main_wnd->drag_src_slot, "graphics\\interface\\money\\money.16a", main_wnd->drag_src_tab);
     } else {
-        CString name = main_wnd->drag_entry->GetSpriteName();
-        CString path = "graphics\\inventory\\" + name + ".16a";
-        main_wnd->SetItemCursor(main_wnd->drag_entry, main_wnd->drag_src_slot, path, main_wnd->drag_src_tab);
+        std::string name = main_wnd->drag_entry->GetSpriteName();
+        std::string path = "graphics\\inventory\\" + name + ".16a";
+        main_wnd->SetItemCursor(main_wnd->drag_entry, main_wnd->drag_src_slot, path.c_str(), main_wnd->drag_src_tab);
     }
 
     return 0;
@@ -1040,10 +1040,10 @@ void VisInvExtBase::Draw() {
         entry = (*this->grid_source)[i + *this->visible_startref];
         if (entry->count > 1) {
             Point bottom_right(this->cell_rects[i].right + off_x, this->cell_rects[i].bottom + off_y);
-            CString text;
-            text.Format("%d", entry->count);
+            std::string text;
+            text = StrFormat("%d", entry->count);
             InsertThousandsSeparators(&text);
-            g_font2->DrawTextWithShadow(pos.x + 10, bottom_right.y - 15, text, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            g_font2->DrawTextWithShadow(pos.x + 10, bottom_right.y - 15, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
         }
 
         entry = (*this->grid_source)[i + *this->visible_startref];
@@ -1072,10 +1072,10 @@ void VisInvExtBase::Draw() {
             } else {
                 amount = entry->GetAttribute(1);
             }
-            CString cost_text;
-            cost_text.Format("%d", amount);
+            std::string cost_text;
+            cost_text = StrFormat("%d", amount);
             InsertThousandsSeparators(&cost_text);
-            g_font2->DrawTextWithShadow(cost_pos.x - 6 + cost_bmp->GetWidth(0), cost_pos.y, cost_text, CGameFont::ALIGN_RIGHT, clrsh_DullGold, 1);
+            g_font2->DrawTextWithShadow(cost_pos.x - 6 + cost_bmp->GetWidth(0), cost_pos.y, cost_text.c_str(), CGameFont::ALIGN_RIGHT, clrsh_DullGold, 1);
         }
     }
 
@@ -1416,10 +1416,10 @@ int32_t VisInvExtBase::StartItemDrag(int32_t idx) {
     MainWindow* main_wnd = GetMainWindow();
     TokenEntry* entry = main_wnd->drag_entry;
     int32_t region = this->GetTransferTab();
-    CString name = entry->GetSpriteName();
-    CString cs1 = "graphics\\inventory\\" + name;
-    CString cs2 = cs1 + ".16a";
-    main_wnd->SetItemCursor(entry, idx, cs2, region);
+    std::string name = entry->GetSpriteName();
+    std::string cs1 = "graphics\\inventory\\" + name;
+    std::string cs2 = cs1 + ".16a";
+    main_wnd->SetItemCursor(entry, idx, cs2.c_str(), region);
     ApplyCursor(main_wnd->item_cursor);
     this->shop->placement_lock = 1;
     return 1;
@@ -2155,12 +2155,12 @@ VisShopBuyGrid::VisShopBuyGrid(int32_t _id, int32_t l, int32_t t, int32_t r, int
 // 4b8d43 (client: 4bd70d)
 void VisShopBuyGrid::LoadBitmaps() {
     this->FreeBitmaps();
-    CString path = "graphics\\interface\\";
+    std::string path = "graphics\\interface\\";
     if (this->shop != nullptr) {
         path += this->shop->GetAssetSubdir();
     }
     path += "ShopTable.bmp";
-    this->shoptable = new CBmp64(path);
+    this->shoptable = new CBmp64(path.c_str());
 }
 
 
@@ -2832,97 +2832,97 @@ const char* VisSpellBook::GetHint() {
     if (idx < 0 || mc->spell_mana_cost1[idx] > 0xFFFE) {
         return nullptr;
     }
-    CString str;
-    CString dmg_str;
-    CString range_str;
-    CString power_str;
-    CString vals_str;
-    str.Format("%s#%s: %d", txt_spells.GetLine(idx), TxtFile::AllLines[0x75],
+    std::string str;
+    std::string dmg_str;
+    std::string range_str;
+    std::string power_str;
+    std::string vals_str;
+    str = StrFormat("%s#%s: %d", txt_spells.GetLine(idx), TxtFile::AllLines[0x75],
         mc->spell_mana_cost1[idx]);
     if (mc->spell_damage_max[idx] != 0) {
         if (mc->spell_damage_min[idx] == mc->spell_damage_max[idx]) {
-            dmg_str.Format("#%s: %d", TxtFile::AllLines[0x76], mc->spell_damage_min[idx]);
+            dmg_str = StrFormat("#%s: %d", TxtFile::AllLines[0x76], mc->spell_damage_min[idx]);
         } else {
-            dmg_str.Format("#%s: %d-%d", TxtFile::AllLines[0x76],
+            dmg_str = StrFormat("#%s: %d-%d", TxtFile::AllLines[0x76],
                 mc->spell_damage_min[idx], mc->spell_damage_max[idx]);
         }
     }
     if (mc->spell_range_max[idx] != 0) {
         if (mc->spell_range_min[idx] == mc->spell_range_max[idx]) {
-            range_str.Format("#%s: %d", TxtFile::AllLines[0x7B], mc->spell_range_min[idx]);
+            range_str = StrFormat("#%s: %d", TxtFile::AllLines[0x7B], mc->spell_range_min[idx]);
         } else {
-            range_str.Format("#%s: %d-%d", TxtFile::AllLines[0x7B],
+            range_str = StrFormat("#%s: %d-%d", TxtFile::AllLines[0x7B],
                 mc->spell_range_min[idx], mc->spell_range_max[idx]);
         }
     }
     if (mc->spell_power_max[idx] != 0) {
         if (mc->spell_power_min[idx] == mc->spell_power_max[idx]) {
-            power_str.Format("#%s: %5.1f", TxtFile::AllLines[0x7C],
+            power_str = StrFormat("#%s: %5.1f", TxtFile::AllLines[0x7C],
                 (double)mc->spell_power_min[idx] / 16.0);
         } else {
-            power_str.Format("#%s: %5.1f -%5.1f", TxtFile::AllLines[0x7C],
+            power_str = StrFormat("#%s: %5.1f -%5.1f", TxtFile::AllLines[0x7C],
                 (double)mc->spell_power_min[idx] / 16.0,
                 (double)mc->spell_power_max[idx] / 16.0);
         }
     }
     if (mc->spell_val1_max[idx] > -0xFFFF) {
         if (mc->spell_val1_min[idx] == mc->spell_val1_max[idx]) {
-            vals_str.Format("#%s: %d", TxtFile::AllLines[0xB6], mc->spell_val1_min[idx]);
+            vals_str = StrFormat("#%s: %d", TxtFile::AllLines[0xB6], mc->spell_val1_min[idx]);
         } else {
-            vals_str.Format("#%s: %d...%d", TxtFile::AllLines[0xB6],
+            vals_str = StrFormat("#%s: %d...%d", TxtFile::AllLines[0xB6],
                 mc->spell_val1_min[idx], mc->spell_val1_max[idx]);
         }
     }
     if (mc->spell_val2_max[idx] != 0) {
         if (mc->spell_val2_min[idx] == mc->spell_val2_max[idx]) {
-            vals_str.Format("#%s: +%d", TxtFile::AllLines[0xB7], mc->spell_val2_min[idx]);
+            vals_str = StrFormat("#%s: +%d", TxtFile::AllLines[0xB7], mc->spell_val2_min[idx]);
         } else {
-            vals_str.Format("#%s: +%d...+%d", TxtFile::AllLines[0xB7],
+            vals_str = StrFormat("#%s: +%d...+%d", TxtFile::AllLines[0xB7],
                 mc->spell_val2_min[idx], mc->spell_val2_max[idx]);
         }
     }
     if (mc->spell_val3_max[idx] > -0xFFFF) {
         if (mc->spell_val3_min[idx] == mc->spell_val3_max[idx]) {
-            vals_str.Format("#%s: %d", TxtFile::AllLines[0xB8], mc->spell_val3_min[idx]);
+            vals_str = StrFormat("#%s: %d", TxtFile::AllLines[0xB8], mc->spell_val3_min[idx]);
         } else {
-            vals_str.Format("#%s: %d...%d", TxtFile::AllLines[0xB8],
+            vals_str = StrFormat("#%s: %d...%d", TxtFile::AllLines[0xB8],
                 mc->spell_val3_min[idx], mc->spell_val3_max[idx]);
         }
     }
     if (mc->spell_val4_max[idx] != 0) {
         if (mc->spell_val4_min[idx] == mc->spell_val4_max[idx]) {
-            vals_str.Format("#%s: +%d%%", TxtFile::AllLines[0xB9], mc->spell_val4_min[idx]);
+            vals_str = StrFormat("#%s: +%d%%", TxtFile::AllLines[0xB9], mc->spell_val4_min[idx]);
         } else {
-            vals_str.Format("#%s: +%d...+%d%%", TxtFile::AllLines[0xB9],
+            vals_str = StrFormat("#%s: +%d...+%d%%", TxtFile::AllLines[0xB9],
                 mc->spell_val4_min[idx], mc->spell_val4_max[idx]);
         }
     }
     if (mc->spell_val5_max[idx] != 0) {
         if (mc->spell_val5_min[idx] == mc->spell_val5_max[idx]) {
-            vals_str.Format("#%s: +%d%%", TxtFile::AllLines[0xBB], mc->spell_val5_min[idx]);
+            vals_str = StrFormat("#%s: +%d%%", TxtFile::AllLines[0xBB], mc->spell_val5_min[idx]);
         } else {
-            vals_str.Format("#%s: +%d...+%d%%", TxtFile::AllLines[0xBB],
+            vals_str = StrFormat("#%s: +%d...+%d%%", TxtFile::AllLines[0xBB],
                 mc->spell_val5_min[idx], mc->spell_val5_max[idx]);
         }
     }
     if (mc->spell_val6_max[idx] != 0) {
         if (mc->spell_val6_min[idx] == mc->spell_val6_max[idx]) {
-            vals_str.Format("#%s: %d", TxtFile::AllLines[0xBA], mc->spell_val6_min[idx]);
+            vals_str = StrFormat("#%s: %d", TxtFile::AllLines[0xBA], mc->spell_val6_min[idx]);
         } else {
-            vals_str.Format("#%s: %d-%d", TxtFile::AllLines[0xBA],
+            vals_str = StrFormat("#%s: %d-%d", TxtFile::AllLines[0xBA],
                 mc->spell_val6_min[idx], mc->spell_val6_max[idx]);
         }
     }
     if (mc->spell_val7_max[idx] != 0) {
         if (mc->spell_val7_min[idx] == mc->spell_val7_max[idx]) {
-            vals_str.Format("#%s: %d", TxtFile::AllLines[0xD9], mc->spell_val7_min[idx]);
+            vals_str = StrFormat("#%s: %d", TxtFile::AllLines[0xD9], mc->spell_val7_min[idx]);
         } else {
-            vals_str.Format("#%s: %d-%d", TxtFile::AllLines[0xD9],
+            vals_str = StrFormat("#%s: %d-%d", TxtFile::AllLines[0xD9],
                 mc->spell_val7_min[idx], mc->spell_val7_max[idx]);
         }
     }
-    sprintf(g_HintBuf, "%s%s%s%s%s", (LPCTSTR)str, (LPCTSTR)dmg_str,
-        (LPCTSTR)range_str, (LPCTSTR)power_str, (LPCTSTR)vals_str);
+    sprintf(g_HintBuf, "%s%s%s%s%s", str.c_str(), dmg_str.c_str(),
+        range_str.c_str(), power_str.c_str(), vals_str.c_str());
     return g_HintBuf;
 }
 

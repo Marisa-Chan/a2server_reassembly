@@ -2,6 +2,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include <mmsystem.h>
 #include <mmreg.h>
@@ -78,7 +79,7 @@ public:
     SoundChannel* FindPlayingChannel(); // 45c004 (client: 45fc34)
 public:
     uint32_t gap_0x4 = 0;
-    CString filename;
+    std::string filename;
     int32_t loaded = 0;
     IDirectSoundBuffer** buffers = nullptr;
 };
@@ -115,7 +116,7 @@ bool IsSfxPlaying(CSound* sound); // 475110 (client: 477d20)
 
 struct SoundSettings {
     int32_t random;
-    std::vector<CString>* tracklist;
+    std::vector<std::string>* tracklist;
     int32_t mus_pos;
     int32_t mus_pos_max;
     int32_t sfx_pos;
@@ -145,7 +146,7 @@ public:
     void SetVolume(int32_t vol); // 451790 (client: 452e30)
     void StartPlayTrack(int32_t track); // 45b6d0 (client: 45f300)
     void OpenTrack(int32_t track); // 45ae1d (client: 45ea4d)
-    void SetPlayList(const std::vector<CString>& plist); // 45b0ff (client: 45ed2f)
+    void SetPlayList(const std::vector<std::string>& plist); // 45b0ff (client: 45ed2f)
     void Play(); // 45b565 (client: 45f195)
     void UpdateBufferTime(); // 45cb40 (client: 460710)
     void SetUpdateProc(); // 45a6c0 (client: 45e2f0)
@@ -158,8 +159,8 @@ public:
     int32_t ComputeVolumeFade(int32_t volume, uint32_t tm); // 45a8cc (client: 45e4fc)
 
     int32_t GetPlaylistSize() const { return static_cast<int32_t>(this->playlist.size()); } // 451890 (client: 452d80)
-    CString& GetPlaylistEntry(int32_t idx) { return this->playlist[idx]; } // 451870 (client: 452d60)
-    std::vector<CString>& GetPlaylist() { return this->playlist; } // 4517f0 (client: 452d20)
+    std::string& GetPlaylistEntry(int32_t idx) { return this->playlist[idx]; } // 451870 (client: 452d60)
+    std::vector<std::string>& GetPlaylist() { return this->playlist; } // 4517f0 (client: 452d20)
 
     void SetPlayNotify(int _notify) { this->play_notify = _notify; } // 451810 (client: 452d40)
     void SetRandom(int random); // 45b655 (client: 45f285)
@@ -186,7 +187,7 @@ public:
     int32_t random_mode;
     int32_t use_buffer[2];
     std::vector<uint32_t> track_ids;
-    std::vector<CString> playlist;
+    std::vector<std::string> playlist;
     int32_t buffer_size;
     int32_t current_track_id;
     int32_t buffer_time;
@@ -211,7 +212,7 @@ public:
     SfxBank() {}; // 4c87ef (client: 4cd189)
     ~SfxBank() {}; // 4c9480 (client: 4cde10)
 
-    void Load(CString name); // 4c880e (client: 4cd1a8)
+    void Load(std::string name); // 4c880e (client: 4cd1a8)
     void Unload(); // 4c926b (client: 4cdbf6)
 public:
     SfxSample* select[4];

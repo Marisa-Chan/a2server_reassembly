@@ -7,6 +7,7 @@
 #include <afxtempl.h>
 #include "core/vec_util.h"
 #include <afxwin.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "sound.h"
 #include "gameobj.h"
@@ -277,7 +278,7 @@ public:
     CVisualObject* parent;
     CVisualObject* cursor_over_obj;
     CVisualObject* focus_obj;
-    CString hint;
+    std::string hint;
     CVisualObject* cursor_over_obj_last;
     CVisualObject* last_focus_obj;
     CVisualObject* up_obj;
@@ -305,7 +306,7 @@ public:
     void SetActiveColor(bool isActive); // 4d85e6 (client: 4dcef6)
 public:
 
-    CString text;
+    std::string text;
     CGameFont* font;
     uint16_t* color_sh;
     uint32_t align_flags;
@@ -329,7 +330,7 @@ public:
 
     void SetDowned(bool down); // 4d94b5 (client: 4dddb1)
 public:
-    CString caption;
+    std::string caption;
     CGameFont* font;
     uint16_t* clr;
     uint32_t mouse_on;
@@ -424,13 +425,13 @@ public:
 
     void SetSelectedIndex(int32_t idx); // 4507a0 (client: 452cc0)
     int32_t GetSelectedIndex() { return this->selected_index; } // 450780 (client: 453110)
-    CString& GetItem(int32_t idx); // 4508b0 (client: 453180)
+    std::string& GetItem(int32_t idx); // 4508b0 (client: 453180)
     void RemoveItem(int32_t idx); // 450830 (client: 453130)
 
 public:
     int32_t entry_height;
     int32_t entry_height_full;
-    std::vector<CString> entries;
+    std::vector<std::string> entries;
     CGameFont* font;
     uint16_t* clr1;
     uint16_t* clr2;
@@ -464,7 +465,7 @@ public:
     int32_t GetCursorPosByX(int32_t x); // 4da153 (client: 4dead4)
 
 public:
-    CString text;
+    std::string text;
     CGameFont* font;
     uint16_t* clr;
     int32_t select_start;
@@ -497,7 +498,7 @@ public:
 public:
     int32_t mouse_over;
     int32_t gap_0x60;
-    std::vector<CString> entries;
+    std::vector<std::string> entries;
     CGameFont* font;
     uint16_t* clr;
     int32_t selection;
@@ -634,7 +635,7 @@ public:
     void SizesCheck(); // 4d8a3b (client: 4dd34b)
 
 public:
-    CString text;
+    std::string text;
 };
 
 
@@ -691,14 +692,14 @@ public:
     virtual void DoOpen() override; // 4e012d (client: 4e4aae)
     virtual void DoClose(uint32_t code) override; // 4e0148 (client: 4e4ac9)
 
-    VisRoleKeyScreen(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CString& text); // 4dff5c (client: 4e48dd)
+    VisRoleKeyScreen(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::string& text); // 4dff5c (client: 4e48dd)
 
     bool AdvanceSpeechLine(); // 4e0169 (client: 4e4aea) - advance to next talk line
-    bool ParseSpeechLine(int32_t line_no, int32_t* out_id, CString* out_text, char** out_name, char** out_name_end, int32_t* out_music); // 4e0b43 (client: 4e54c4)
+    bool ParseSpeechLine(int32_t line_no, int32_t* out_id, std::string* out_text, char** out_name, char** out_name_end, int32_t* out_music); // 4e0b43 (client: 4e54c4)
     void LoadText(); // 4e0978 (client: 4e52f9)
 public:
     int32_t line_no; // 0x68
-    CString role_name; // 0x6c
+    std::string role_name; // 0x6c
     SfxSample* speech_sample; // 0x70 - speech sample currently playing
     char* text_buf; // 0x74
     int32_t text_len; // 0x78
@@ -777,7 +778,7 @@ public:
 
 
 void __cdecl SortTokenEntries(std::vector<TokenEntry*>* arr); // 4ba1cc (client: 4beb9c)
-void __cdecl InsertThousandsSeparators(CString* str); // 476987 (client: 47a6d3) - insert thousands separators
+void __cdecl InsertThousandsSeparators(std::string* str); // 476987 (client: 47a6d3) - insert thousands separators
 
 
 
@@ -868,9 +869,9 @@ public:
 
     HintedListBox(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // 43ec05 (client: 441069)
 
-    void SetHints(std::vector<CString>* names) { this->hints = names; } // 43ec4e (client: 4410b2)
+    void SetHints(std::vector<std::string>* names) { this->hints = names; } // 43ec4e (client: 4410b2)
 public:
-    std::vector<CString>* hints = nullptr;
+    std::vector<std::string>* hints = nullptr;
 };
 
 
@@ -928,7 +929,7 @@ void ExecuteAdminChatCommand(const char* cmd); // 44e4ce (client: 4517f9)
 
 
 // Returns the start position of the field-th (0-based) '|'-separated field of str, or -1.
-int32_t GetFieldPos(CString str, int32_t field); // 44b37a (client: 44daa7)
+int32_t GetFieldPos(std::string str, int32_t field); // 44b37a (client: 44daa7)
 
 
 struct HatBrowserProgress;

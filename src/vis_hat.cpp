@@ -243,7 +243,7 @@ int32_t VisHatBrowserList::IsItemEnabled(int32_t idx) {
         return 0;
     }
 
-    CString& item = this->entries[idx];
+    std::string& item = this->entries[idx];
 
     int32_t pos = GetFieldPos(item, 5);
     if (pos == -1) {
@@ -263,7 +263,7 @@ int32_t VisHatBrowserList::IsItemEnabled(int32_t idx) {
         return 0;
     }
 
-    int32_t players = atoi(item.Mid(pos, 2));
+    int32_t players = atoi(StrMid(item, pos, 2).c_str());
 
     MainWindow* main_wnd = GetMainWindow();
 #ifdef A2CLIENT
@@ -277,7 +277,7 @@ int32_t VisHatBrowserList::IsItemEnabled(int32_t idx) {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
         // Tangar GUI_softcoreEnter (44DD0F): stats-based server-level selection
         // replaces the retail skill-tier brackets (and the players == 16 check).
-        return tangar_stats::StatsBasedLevelSelection((const char*)item) ? 1 : 0;
+        return tangar_stats::StatsBasedLevelSelection(item.c_str()) ? 1 : 0;
 #else
         if (main_wnd->m_GameSession.GetSkillTier1() > level + 1
             || main_wnd->m_GameSession.GetSkillTier2() < level + 1
@@ -321,7 +321,7 @@ void VisHatBrowserList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
         clr = g_colors_human_pals[15];
     }
 
-    CString& item = this->entries[idx];
+    std::string& item = this->entries[idx];
 
     Rect saved_clip;
     GetClipRect(&saved_clip);
@@ -332,22 +332,22 @@ void VisHatBrowserList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     clip.right = vis_scr_rect.left + 0xD9;
     SetClipRect(clip);
 
-    CString text = item.Mid(GetFieldPos(item, 1));
-    text = text.Left(text.Find('|'));
-    this->font->DrawTextWithShadow(pos.x, pos.y, text, CGameFont::ALIGN_LEFT_TOP, clr, 1);
+    std::string text = StrMid(item, GetFieldPos(item, 1));
+    text = StrLeft(text, StrFind(text, '|'));
+    this->font->DrawTextWithShadow(pos.x, pos.y, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
-    text = item.Mid(GetFieldPos(item, 3));
-    text = text.Left(text.Find('|'));
+    text = StrMid(item, GetFieldPos(item, 3));
+    text = StrLeft(text, StrFind(text, '|'));
     clip.right = vis_scr_rect.left + 0x160;
     pos.x = vis_scr_rect.left + 0xDC;
     SetClipRect(clip);
-    this->font->DrawTextWithShadow(pos.x, pos.y, text, CGameFont::ALIGN_LEFT_TOP, clr, 1);
+    this->font->DrawTextWithShadow(pos.x, pos.y, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
-    text = item.Mid(GetFieldPos(item, 4));
-    text = text.Left(text.Find('|'));
+    text = StrMid(item, GetFieldPos(item, 4));
+    text = StrLeft(text, StrFind(text, '|'));
     SetClipRect(saved_clip);
     pos.x = vis_scr_rect.left + 0x163;
-    this->font->DrawTextWithShadow(pos.x, pos.y, text, CGameFont::ALIGN_LEFT_TOP, clr, 1);
+    this->font->DrawTextWithShadow(pos.x, pos.y, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
     int32_t level = item[GetFieldPos(item, 5)] - '1';
     if (level < 0) {
@@ -358,12 +358,12 @@ void VisHatBrowserList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     }
     text = txt_patch.GetLine(level + 0x62);
     pos.x = vis_scr_rect.left + 0x1AE;
-    this->font->DrawTextWithShadow(pos.x, pos.y, text, CGameFont::ALIGN_LEFT_TOP, clr, 1);
+    this->font->DrawTextWithShadow(pos.x, pos.y, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
-    text = item.Mid(GetFieldPos(item, 6));
-    text = text.Left(text.Find('|'));
+    text = StrMid(item, GetFieldPos(item, 6));
+    text = StrLeft(text, StrFind(text, '|'));
     pos.x = vis_scr_rect.left + 0x203;
-    this->font->DrawTextWithShadow(pos.x, pos.y, text, CGameFont::ALIGN_LEFT_TOP, clr, 1);
+    this->font->DrawTextWithShadow(pos.x, pos.y, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 }
 
 
@@ -491,9 +491,9 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
     case VIS_MSG_HIDE_SCREEN: {
         if (this->FindChild(0x14)->TestFlags(FLAG_ENABLED) != 0) {
             VisHatBrowserList* list = (VisHatBrowserList*)this->FindChild(1);
-            CString item = list->GetItem(list->GetSelectedIndex());
+            std::string item = list->GetItem(list->GetSelectedIndex());
             int32_t field_pos = GetFieldPos(item, 7);
-            main_wnd->net_session.connect_address = item.Mid(field_pos);
+            main_wnd->net_session.connect_address = StrMid(item, field_pos).c_str();
             main_wnd->net_session.connect_address = main_wnd->net_session.connect_address.Left(main_wnd->net_session.connect_address.Find('|'));
 #ifdef A2CLIENT
             if (main_wnd->hat_settings.deathmatch == 2) {
@@ -534,10 +534,10 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #ifdef A2CLIENT
                 if (this->browser) {
                     EnterCriticalSection(&this->connect_cs);
-                    CString item = list->GetItem(list->GetSelectedIndex());
+                    std::string item = list->GetItem(list->GetSelectedIndex());
                     int32_t field_pos = GetFieldPos(item, 7);
-                    this->connect_addr = item.Mid(field_pos);
-                    this->connect_addr = this->connect_addr.Left(this->connect_addr.Find('|'));
+                    this->connect_addr = StrMid(item, field_pos);
+                    this->connect_addr = StrLeft(this->connect_addr, StrFind(this->connect_addr, '|'));
                     LeaveCriticalSection(&this->connect_cs);
                 }
 #endif
@@ -562,7 +562,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             list->SetSelectedIndex(0);
         } else {
             for (int32_t i = 0; i < static_cast<int32_t>(g_WwwServerList.size()); i++) {
-                list->AddItem(g_WwwServerList[i]);
+                list->AddItem(g_WwwServerList[i].c_str());
             }
             if (static_cast<int32_t>(g_WwwServerList.size()) <= sel_index) {
                 sel_index = static_cast<int32_t>(g_WwwServerList.size()) - 1;
@@ -660,15 +660,15 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             HatBrowserProgress* prog = (HatBrowserProgress*)this->browser;
             VisLabel* lbl1 = (VisLabel*)this->FindChild(0x2d);
             VisLabel* lbl2 = (VisLabel*)this->FindChild(0x2e);
-            CString s1;
-            CString s2;
+            std::string s1;
+            std::string s2;
             EnterCriticalSection(&prog->cs);
             int32_t step = (int32_t)wparam;
             if (prog->recv_serial + prog->timeouts != 0) {
                 int32_t total = prog->recv_serial + prog->timeouts;
-                s1.Format(txt_patch.GetLine(0x7f), prog->min_rtt, (prog->recv_serial != 0) ? prog->total_rtt / prog->recv_serial : 0, prog->max_rtt, (total != 0) ? prog->timeouts * 100 / total : 0);
+                s1 = StrFormat(txt_patch.GetLine(0x7f), prog->min_rtt, (prog->recv_serial != 0) ? prog->total_rtt / prog->recv_serial : 0, prog->max_rtt, (total != 0) ? prog->timeouts * 100 / total : 0);
                 if (step == 0) {
-                    s2.Format(txt_patch.GetLine(0x80), prog->last_rtt, total);
+                    s2 = StrFormat(txt_patch.GetLine(0x80), prog->last_rtt, total);
                 }
                 else {
                     s2 = txt_patch.GetLine(0x80 - step);
@@ -780,12 +780,12 @@ void HatPlayerScoreList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     bool is_me = (this->entries[idx] == wnd->vis_map_context->my_main_unit->name);
     uint16_t* color = is_me ? (uint16_t*)clrsh_ShockingBlack : g_colors_human_pals[15];
 
-    CString str;
-    str.Format("%d. %s", idx + 1, (const char*)this->entries[idx]);
-    this->font->DrawTextWithShadow(pos.x + 5, pos.y, str, CGameFont::ALIGN_LEFT_TOP, color, 1);
+    std::string str;
+    str = StrFormat("%d. %s", idx + 1, this->entries[idx].c_str());
+    this->font->DrawTextWithShadow(pos.x + 5, pos.y, str.c_str(), CGameFont::ALIGN_LEFT_TOP, color, 1);
 
-    str.Format("%d", this->scores[idx]);
-    this->font->DrawTextWithShadow(pos.x + this->rect.Width() - 10, pos.y, str, CGameFont::ALIGN_RIGHT, color, 1);
+    str = StrFormat("%d", this->scores[idx]);
+    this->font->DrawTextWithShadow(pos.x + this->rect.Width() - 10, pos.y, str.c_str(), CGameFont::ALIGN_RIGHT, color, 1);
 }
 #endif
 
@@ -816,17 +816,17 @@ uint32_t VisHatBrowserDlg::ThreadProc(void* pv) {
         ResetEvent(ack_event);
         EnterCriticalSection(&dlg->connect_cs);
 
-        CString addr = dlg->connect_addr;
+        std::string addr = dlg->connect_addr;
 
-        if (!addr.IsEmpty()) {
-            dlg->connect_addr.Empty();
+        if (!addr.empty()) {
+            dlg->connect_addr.clear();
             LeaveCriticalSection(&dlg->connect_cs);
 
-            int padr = addr.ReverseFind(':');
+            int padr = StrReverseFind(addr, ':');
             if (padr != -1)
-                addr = addr.Left(padr);
+                addr = StrLeft(addr, padr);
 
-            dlg->browser->Init(addr);
+            dlg->browser->Init(addr.c_str());
 
             if (WaitForSingleObject(exit_event, 0) == 0) {
                 SetEvent(ack_event);
@@ -1073,17 +1073,17 @@ VisHatSession::VisHatSession(int32_t _id, int32_t l, int32_t t, int32_t r, int32
 void VisHatSession::Draw() {
     std::vector<uint32_t> scores;
     std::vector<uint32_t> colors;
-    std::vector<CString> names;
+    std::vector<std::string> names;
     int num = 0;
 
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.deathmatch == 3) {
-        CString st = mwnd->vis_map_context->my_main_unit->name;
+        std::string st = mwnd->vis_map_context->my_main_unit->name;
         for (int i = 0; i < static_cast<int32_t>(mwnd->vis_map_context->hat_name_list.size()); i++) {
             if (st == mwnd->vis_map_context->hat_name_list[i]) {
                 scores.push_back(mwnd->vis_map_context->hat_score_list[i]);
                 colors.push_back(mwnd->vis_map_context->my_main_unit->color);
-                st.Format("%d/%d %s", i + 1, static_cast<int32_t>(mwnd->vis_map_context->hat_name_list.size()), mwnd->vis_map_context->my_main_unit->name);
+                st = StrFormat("%d/%d %s", i + 1, static_cast<int32_t>(mwnd->vis_map_context->hat_name_list.size()), mwnd->vis_map_context->my_main_unit->name);
                 names.push_back(st);
                 num = 1;
                 break;
@@ -1159,9 +1159,9 @@ void VisHatSession::Draw() {
         g_font2->DrawTextWithShadow(rect.left + rect.Width() / 2, yoff, txt_patch.GetLine(181), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 1);
     }
     else if (mwnd->vis_map_context->hat_player_count < 0x7fffffff) {
-        CString local_88;
-        local_88.Format(txt_patch.GetLine(186), mwnd->vis_map_context->hat_player_count);
-        g_font2->DrawTextWithShadow(rect.left + rect.Width() / 2, yoff, local_88, CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 1);
+        std::string local_88;
+        local_88 = StrFormat(txt_patch.GetLine(186), mwnd->vis_map_context->hat_player_count);
+        g_font2->DrawTextWithShadow(rect.left + rect.Width() / 2, yoff, local_88.c_str(), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 1);
     }
     else {
         g_font2->DrawTextWithShadow(rect.left + rect.Width() / 2, yoff, txt_patch.GetLine(180), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 1);
@@ -1169,10 +1169,10 @@ void VisHatSession::Draw() {
 
     yoff += 20;
     if (mwnd->hat_settings.deathmatch == 2 && mwnd->vis_map_context->hat_item_slot12 != 0) {
-        CString local_8c;
-        CString local_90;
-        local_8c.Format("%d", mwnd->vis_map_context->hat_item_slot13);
-        local_90.Format("%d", mwnd->vis_map_context->hat_item_slot14);
+        std::string local_8c;
+        std::string local_90;
+        local_8c = StrFormat("%d", mwnd->vis_map_context->hat_item_slot13);
+        local_90 = StrFormat("%d", mwnd->vis_map_context->hat_item_slot14);
 
         int32_t vy1;
         int32_t vy2;
@@ -1188,21 +1188,21 @@ void VisHatSession::Draw() {
 
         g_font2->DrawTextWithShadow(xoff, vy1, txt_patch.GetLine(184), CGameFont::ALIGN_LEFT_TOP, g_colors_human_pals[2], 1);
         g_font2->DrawTextWithShadow(xoff, vy2, txt_patch.GetLine(185), CGameFont::ALIGN_LEFT_TOP, g_colors_human_pals[0], 1);
-        g_font2->DrawTextWithShadow(rect.right - 32, vy1, local_8c, CGameFont::ALIGN_RIGHT, g_colors_human_pals[2], 1);
-        g_font2->DrawTextWithShadow(rect.right - 32, vy2, local_90, CGameFont::ALIGN_RIGHT, g_colors_human_pals[0], 1);
+        g_font2->DrawTextWithShadow(rect.right - 32, vy1, local_8c.c_str(), CGameFont::ALIGN_RIGHT, g_colors_human_pals[2], 1);
+        g_font2->DrawTextWithShadow(rect.right - 32, vy2, local_90.c_str(), CGameFont::ALIGN_RIGHT, g_colors_human_pals[0], 1);
         yoff += 32;
     }
 
     for (int i = 0; i < num; i++) {
-        g_font2->DrawTextWithShadow(xoff, yoff, names[i], CGameFont::ALIGN_LEFT_TOP, g_colors_human_pals[colors[i]], 1);
-        CString st;
+        g_font2->DrawTextWithShadow(xoff, yoff, names[i].c_str(), CGameFont::ALIGN_LEFT_TOP, g_colors_human_pals[colors[i]], 1);
+        std::string st;
         if (mwnd->vis_map_context->hat_item_slot12 == 0) {
             st = txt_patch.GetLine(183 - scores[i]);
         }
         else {
-            st.Format("%d", scores[i]);
+            st = StrFormat("%d", scores[i]);
         }
-        g_font2->DrawTextWithShadow(rect.right - 32, yoff, st, CGameFont::ALIGN_RIGHT, g_colors_human_pals[colors[i]], 1);
+        g_font2->DrawTextWithShadow(rect.right - 32, yoff, st.c_str(), CGameFont::ALIGN_RIGHT, g_colors_human_pals[colors[i]], 1);
 
         yoff += 11;
     }

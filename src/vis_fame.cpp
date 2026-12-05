@@ -313,7 +313,7 @@ VisFameDocument::~VisFameDocument() {
 // 45d7f9 (client: 461429)
 void VisFameHall::Draw() {
     Point top_left = this->rect.TopLeft();
-    CString str;
+    std::string str;
     if (this->visible_flag != 0) {
         LockBackSurface();
         this->bmp_bkg->Draw(top_left.x, top_left.y, 0, 0, 0);
@@ -321,13 +321,13 @@ void VisFameHall::Draw() {
             this->bmp_cur_close->Draw(top_left.x + this->close_rect.left, top_left.y + this->close_rect.top, 0, 0, 0);
         }
         for (int32_t i = 0; i < static_cast<int32_t>(this->name_rects.size()); i++) {
-            str.Format("%d.", i + 1);
-            g_font4->DrawTextWithShadow(top_left.x + this->rank_rects[i].left, top_left.y + this->rank_rects[i].top, str, CGameFont::ALIGN_LEFT_TOP, palette_brown_derby->GetPalette(0), 1);
+            str = StrFormat("%d.", i + 1);
+            g_font4->DrawTextWithShadow(top_left.x + this->rank_rects[i].left, top_left.y + this->rank_rects[i].top, str.c_str(), CGameFont::ALIGN_LEFT_TOP, palette_brown_derby->GetPalette(0), 1);
             FameHallEntry& entry = this->fame->m_Entries[i];
-            g_font4->DrawTextWithShadow(top_left.x + this->name_rects[i].left, top_left.y + this->name_rects[i].top, entry.str, CGameFont::ALIGN_LEFT_TOP, palette_brown_derby->GetPalette(0), 1);
-            str.Format("%d", entry.score);
+            g_font4->DrawTextWithShadow(top_left.x + this->name_rects[i].left, top_left.y + this->name_rects[i].top, entry.str.c_str(), CGameFont::ALIGN_LEFT_TOP, palette_brown_derby->GetPalette(0), 1);
+            str = StrFormat("%d", entry.score);
             InsertThousandsSeparators(&str);
-            g_font4->DrawTextWithShadow(top_left.x + this->score_rects[i].right, top_left.y + this->score_rects[i].top, str, CGameFont::ALIGN_RIGHT, palette_tawny_port->GetPalette(0), 1);
+            g_font4->DrawTextWithShadow(top_left.x + this->score_rects[i].right, top_left.y + this->score_rects[i].top, str.c_str(), CGameFont::ALIGN_RIGHT, palette_tawny_port->GetPalette(0), 1);
         }
         UnlockBackSurface();
     }
@@ -528,7 +528,7 @@ FameDocumentView::FameDocumentView() {
     this->doc_id = -1;
     this->is_text = 1;
     this->picture = nullptr;
-    this->str.Empty();
+    this->str.clear();
     this->gap_x34 = 1;
     this->top_line = 0;
 }
@@ -540,7 +540,7 @@ void FameDocumentView::Clear() {
     }
 
     this->picture = nullptr;
-    this->str.Empty();
+    this->str.clear();
     this->wrapped_lines.clear();
 }
 
@@ -625,7 +625,7 @@ void FameDocumentView::LoadDocument() {
         sprintf(buffer, "main\\text\\Docs\\%d.txt", this->doc_id);
 #endif
         ReadFileToString(buffer, &this->str);
-        this->wrapped_lines = g_font4->StringArrayForRect(this->rect, this->str);
+        this->wrapped_lines = g_font4->StringArrayForRect(this->rect, this->str.c_str());
     }
     this->top_line = 0;
 }
@@ -695,9 +695,9 @@ void CFameHall::SaveEntries(BinaryFile* file) {
     for (int32_t i = 0; i < static_cast<int32_t>(this->m_Entries.size()); i++) {
         FameHallEntry& fame = this->m_Entries[i];
 
-        int32_t len = fame.str.GetLength() + 1;
+        int32_t len = static_cast<int32_t>(fame.str.size()) + 1;
         file->Write(&len, 4);
-        file->Write(fame.str, len);
+        file->Write(fame.str.c_str(), len);
         file->Write(&fame.score, 4);
         file->Write(&fame.value2, 4);
         file->Write(&fame.value3, 4);

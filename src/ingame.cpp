@@ -44,7 +44,7 @@ CGamePalette* g_pal_projectile_; //665494
 
 CA16* g_spr_smoke[2]; //6610f8
 
-std::vector<CString> g_WwwServerList; // 666a00
+std::vector<std::string> g_WwwServerList; // 666a00
 
 
 
@@ -65,7 +65,7 @@ std::vector<CString> g_WwwServerList; // 666a00
 GfxFile::GfxFile(const char* _fname) {
     this->spr = nullptr;
     this->spr_b = nullptr;
-    this->fname = CString("graphics\\objects\\") + _fname;
+    this->fname = std::string("graphics\\objects\\") + _fname;
     this->inited = 0;
 }
 
@@ -76,8 +76,8 @@ GfxFile::~GfxFile() {
 
 // 47af39 (client: 47edf3)
 void GfxFile::Init() {
-    this->spr = new CSprite256(this->fname + ".256");
-    this->spr_b = new CSprite256(this->fname + "b.256");
+    this->spr = new CSprite256((this->fname + ".256").c_str());
+    this->spr_b = new CSprite256((this->fname + "b.256").c_str());
     this->spr->ResetPalette(0x10, 2, 1);
     this->inited = 1;
 }
@@ -118,7 +118,7 @@ CSprite256* GfxFile::GetSpriteB() {
 UnitGfxFile::UnitGfxFile(const char* _fname) {
     this->spr = nullptr;
     this->spr_b = nullptr;
-    this->fname = CString("graphics\\units\\") + _fname;
+    this->fname = std::string("graphics\\units\\") + _fname;
     this->inited = 0;
 }
 
@@ -129,8 +129,8 @@ UnitGfxFile::~UnitGfxFile() {
 
 // 47c943 (client: 4807fd)
 void UnitGfxFile::Init() {
-    this->spr = new CSprite256(this->fname + ".256");
-    this->spr_b = new CSprite256(this->fname + "b.256");
+    this->spr = new CSprite256((this->fname + ".256").c_str());
+    this->spr_b = new CSprite256((this->fname + "b.256").c_str());
     this->inited = 1;
 }
 
@@ -183,7 +183,7 @@ uint8_t* UnitVFXInfo::GetPaletteData(int32_t idx) {
 // 47eca2 (client: 482b5c)
 StructureInfo::StructureInfo(const char* _fname) {
     this->inited = 0;
-    this->fname = CString("graphics\\structures\\") + _fname;
+    this->fname = std::string("graphics\\structures\\") + _fname;
 }
 
 
@@ -199,8 +199,8 @@ StructureInfo::~StructureInfo() {
 
 // 47edd8 (client: 482c92)
 void StructureInfo::Init() {
-    this->spr = new CSprite256(this->fname + ".256");
-    this->spr_b = new CSprite256(this->fname + "b.256");
+    this->spr = new CSprite256((this->fname + ".256").c_str());
+    this->spr_b = new CSprite256((this->fname + "b.256").c_str());
     this->spr->ResetPalette(0x10, 2, 1);
     this->inited = 1;
 }
@@ -257,13 +257,13 @@ void ProjectileInfo::Init() {
         return;
     }
 
-    CString str = CString("graphics\\projectiles\\") + this->filename;
+    std::string str = std::string("graphics\\projectiles\\") + this->filename;
     if (this->a16) {
-        this->sprite1 = new CA16(str + ".16a");
+        this->sprite1 = new CA16((str + ".16a").c_str());
         this->sprite2 = nullptr;
     } else {
-        this->sprite1 = new CSprite256(str + ".256");
-        this->sprite2 = new CSprite256(str + "b.256");
+        this->sprite1 = new CSprite256((str + ".256").c_str());
+        this->sprite2 = new CSprite256((str + "b.256").c_str());
     }
 
     if (this->palette) {

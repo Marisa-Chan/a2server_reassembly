@@ -3287,7 +3287,7 @@ Scenario::Scenario(const char* fname) {
 // 44ec40 (client: 451f65)
 bool Scenario::ReadAlmInfo(NetMapInfo* info) {
     ResArchiveFile* file = new ResArchiveFile();
-    file->Open(info->mapid, BinaryFile::kRead, NULL);
+    file->Open(info->mapid.c_str(), BinaryFile::kRead, NULL);
 
     uint8_t line[0x40];
     ReadRecord((char*)line, file);

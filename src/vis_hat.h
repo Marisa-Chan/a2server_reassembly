@@ -2,6 +2,7 @@
 #define A2_VIS_HAT_H
 
 #pragma once
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
 #include <thread>
@@ -56,7 +57,7 @@ public:
     HANDLE exit_event; // 0x70 — auto-reset; SetEvent from MsgProc 0x445/0x446
     HANDLE ack_event; // 0x74 — auto-reset, initially signaled
     CRITICAL_SECTION connect_cs; // 0x78 — guards connect_addr
-    CString connect_addr; // 0x90 — address handed to the worker
+    std::string connect_addr; // 0x90 — address handed to the worker
 };
 
 // client vtable 5d7238 — hat-DM score dialog popped by VisPlayingArea packet cases 0x5c/0xc3.

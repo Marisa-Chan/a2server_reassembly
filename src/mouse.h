@@ -1,6 +1,7 @@
 #pragma once
 
 #include <afx.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 #include <inttypes.h>
 #include <string>
@@ -112,7 +113,7 @@ public:
     uint32_t frame_ts;
     uint32_t user_msg_ts;
     uint32_t user_msg_delay;
-    CString  hint_text;
+    std::string  hint_text;
     uint32_t hint_lines;
     uint32_t hint_max_width;
     Rect    hint_rect;

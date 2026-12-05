@@ -44,7 +44,7 @@ SoundSettings::SoundSettings() {
     this->speech_pos_max = 5000;
     this->speech_pos = -700;
 
-    this->tracklist = new std::vector<CString>();
+    this->tracklist = new std::vector<std::string>();
 
     this->music_allowed = 1;
     this->music_enabled = 1;
@@ -318,7 +318,7 @@ void SfxSample::LoadSample() {
 
     ResArchiveFile f;
 
-    if (f.Open(this->filename, BinaryFile::kRead) == 0) {
+    if (f.Open(this->filename.c_str(), BinaryFile::kRead) == 0) {
         return;
     }
 
@@ -607,7 +607,7 @@ void MusicPlayer::OpenTrack(int32_t track) {
         this->file_opened = 0;
     }
 
-    this->file = new ResArchiveFile(this->playlist[track], BinaryFile::kRead);
+    this->file = new ResArchiveFile(this->playlist[track].c_str(), BinaryFile::kRead);
     this->file->Seek(0x14, 0);
 
     WAVEFORMATEX wav;
@@ -649,7 +649,7 @@ void MusicPlayer::OpenTrack(int32_t track) {
 }
 
 // 45b0ff (client: 45ed2f)
-void MusicPlayer::SetPlayList(const std::vector<CString>& plist) {
+void MusicPlayer::SetPlayList(const std::vector<std::string>& plist) {
     if (this->ds_buffer) {
         this->OnEndTrack();
         this->playlist = plist;
@@ -937,7 +937,7 @@ void MusicPlayer::QueueTrack(int32_t track) {
 }
 
 // 4c880e (client: 4cd1a8)
-void SfxBank::Load(CString name) {
+void SfxBank::Load(std::string name) {
     this->select_count = 0;
     this->attack_count = 0;
     this->move_count = 0;
@@ -945,44 +945,44 @@ void SfxBank::Load(CString name) {
 
     ResArchiveFile f;
     for (int i = 0; i < 4; i++) {
-        CString fname;
-        fname.Format("sfx\\characters\\%s\\select\\%d.wav", (const char*)name, i + 1);
-        this->select[i] = new SfxSample(fname);
-        if (f.Open(fname, BinaryFile::kRead)) {
+        std::string fname;
+        fname = StrFormat("sfx\\characters\\%s\\select\\%d.wav", name.c_str(), i + 1);
+        this->select[i] = new SfxSample(fname.c_str());
+        if (f.Open(fname.c_str(), BinaryFile::kRead)) {
             f.Close();
             this->select_count++;
         }
 
-        fname.Format("sfx\\characters\\%s\\attack\\%d.wav", (const char*)name, i + 1);
-        this->attack[i] = new SfxSample(fname);
-        if (f.Open(fname, BinaryFile::kRead)) {
+        fname = StrFormat("sfx\\characters\\%s\\attack\\%d.wav", name.c_str(), i + 1);
+        this->attack[i] = new SfxSample(fname.c_str());
+        if (f.Open(fname.c_str(), BinaryFile::kRead)) {
             f.Close();
             this->attack_count++;
         }
 
-        fname.Format("sfx\\characters\\%s\\move\\%d.wav", (const char*)name, i + 1);
-        this->move[i] = new SfxSample(fname);
-        if (f.Open(fname, BinaryFile::kRead)) {
+        fname = StrFormat("sfx\\characters\\%s\\move\\%d.wav", name.c_str(), i + 1);
+        this->move[i] = new SfxSample(fname.c_str());
+        if (f.Open(fname.c_str(), BinaryFile::kRead)) {
             f.Close();
             this->move_count++;
         }
 
-        fname.Format("sfx\\characters\\%s\\swarm\\%d.wav", (const char*)name, i + 1);
-        this->swarm[i] = new SfxSample(fname);
-        if (f.Open(fname, BinaryFile::kRead)) {
+        fname = StrFormat("sfx\\characters\\%s\\swarm\\%d.wav", name.c_str(), i + 1);
+        this->swarm[i] = new SfxSample(fname.c_str());
+        if (f.Open(fname.c_str(), BinaryFile::kRead)) {
             f.Close();
             this->swarm_count++;
         }
     }
 
-    this->retreat = new SfxSample("sfx\\characters\\" + name + "\\retreat\\1.wav");
-    this->defend = new SfxSample("sfx\\characters\\" + name + "\\defend\\1.wav");
-    this->pickup = new SfxSample("sfx\\characters\\" + name + "\\pickup\\1.wav");
+    this->retreat = new SfxSample(("sfx\\characters\\" + name + "\\retreat\\1.wav").c_str());
+    this->defend = new SfxSample(("sfx\\characters\\" + name + "\\defend\\1.wav").c_str());
+    this->pickup = new SfxSample(("sfx\\characters\\" + name + "\\pickup\\1.wav").c_str());
     // easy/hard/dead are flat files (<name>\easy.wav), not subdirectories -
     // retail string table 0x600588/0x6005a4/0x6005c0.
-    this->easy = new SfxSample("sfx\\characters\\" + name + "\\easy.wav");
-    this->hard = new SfxSample("sfx\\characters\\" + name + "\\hard.wav");
-    this->dead = new SfxSample("sfx\\characters\\" + name + "\\dead.wav");
+    this->easy = new SfxSample(("sfx\\characters\\" + name + "\\easy.wav").c_str());
+    this->hard = new SfxSample(("sfx\\characters\\" + name + "\\hard.wav").c_str());
+    this->dead = new SfxSample(("sfx\\characters\\" + name + "\\dead.wav").c_str());
 }
 
 // 4c926b (client: 4cdbf6)
@@ -1140,18 +1140,18 @@ void LoadGameSounds() {
 
     g_SfxArray.resize(sfx_count + 1);
 
-    CString tmp;
+    std::string tmp;
     for (int32_t i = 1; i <= sfx_count; i++) {
-        tmp.Format("Sfx%d", i);
+        tmp = StrFormat("Sfx%d", i);
         char str[256];
         str[0] = '\0';
-        res.GetSizedString("Sfx", tmp, "", str, sizeof(str));
-        CString sname = str;
-        if (!sname.IsEmpty()) {
-            CString fname = "sfx\\";
+        res.GetSizedString("Sfx", tmp.c_str(), "", str, sizeof(str));
+        std::string sname = str;
+        if (!sname.empty()) {
+            std::string fname = "sfx\\";
             fname += sname;
             fname += ".wav";
-            g_SfxArray[i] = new SfxSample(fname);
+            g_SfxArray[i] = new SfxSample(fname.c_str());
         }
     }
     for (int i = 0; i < 2; i++) {

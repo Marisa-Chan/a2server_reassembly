@@ -142,9 +142,9 @@ void VisTav::DoOpen() {
     this->AddChild(this->info_panel);
 
     if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        CString tips_text;
+        std::string tips_text;
         MissionGetTips(2, &tips_text);
-        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text);
+        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text.c_str());
         this->scene->AddChild(this->tips);
     } else {
         if (this->tips != nullptr) {
@@ -192,11 +192,11 @@ void VisTav::DoOpen() {
 
     this->scene->LoadUnitSprites();
 
-    std::vector<CString> names;
-    CString name;
+    std::vector<std::string> names;
+    std::string name;
 
     for (int32_t i = 0; i < 10; i++) {
-        name.Format("graphics\\interface\\inn\\candle\\t%.4d.bmp", i);
+        name = StrFormat("graphics\\interface\\inn\\candle\\t%.4d.bmp", i);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -205,7 +205,7 @@ void VisTav::DoOpen() {
     names.clear();
 
     for (int32_t i = 0; i < 0x15; i++) {
-        name.Format("graphics\\interface\\inn\\cauldron\\t%.4d.bmp", i);
+        name = StrFormat("graphics\\interface\\inn\\cauldron\\t%.4d.bmp", i);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -214,7 +214,7 @@ void VisTav::DoOpen() {
     names.clear();
 
     for (int32_t i = 1; i <= 0x18; i++) {
-        name.Format("graphics\\interface\\inn\\tender\\breath\\br%.4d.bmp", i);
+        name = StrFormat("graphics\\interface\\inn\\tender\\breath\\br%.4d.bmp", i);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -223,7 +223,7 @@ void VisTav::DoOpen() {
     names.clear();
 
     for (int32_t i = 1; i <= 0x28; i++) {
-        name.Format("graphics\\interface\\inn\\tender\\drink\\dr%.4d.bmp", i);
+        name = StrFormat("graphics\\interface\\inn\\tender\\drink\\dr%.4d.bmp", i);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -466,15 +466,15 @@ void VisTav::ShowHireResponseDialog() {
     ScenarioTavernEntryId entry_info(this->entrie_id[entry]);
     uint32_t npc_id = entry_info.entry_id;
 
-    CString text;
+    std::string text;
     if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY) {
-        text.Format("npc%daccept%d", npc_id, ScenarioGetVar(0x300));
-        ShowRoleKeyDialog(text);
+        text = StrFormat("npc%daccept%d", npc_id, ScenarioGetVar(0x300));
+        ShowRoleKeyDialog(text.c_str());
         this->entrie_id[entry] |= ScenarioTavernEntryId::HIRED_FLAG;
         ScenarioTalkTo(this->entrie_id[entry]);
     } else {
-        text.Format("npc%dreject%d", npc_id, ScenarioGetVar(0x300));
-        ShowRoleKeyDialog(text);
+        text = StrFormat("npc%dreject%d", npc_id, ScenarioGetVar(0x300));
+        ShowRoleKeyDialog(text.c_str());
     }
 
     CSound::Play(this->sounds[5]);
@@ -487,9 +487,9 @@ void VisTav::ShowReservedNpcTalk() {
     int32_t entry = this->FindEntryIndexForUnit(unit);
     ScenarioTavernEntryId v(this->entrie_id[entry]);
 
-    CString text;
-    text.Format("npc%dtalk%d", v.entry_id, v.talk_or_mission_id);
-    ShowRoleKeyDialog(text);
+    std::string text;
+    text = StrFormat("npc%dtalk%d", v.entry_id, v.talk_or_mission_id);
+    ShowRoleKeyDialog(text.c_str());
     ScenarioTalkTo(this->entrie_id[entry]);
 
     CSound::Play(this->sounds[12]);
@@ -825,7 +825,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
     if (quest_found != 0) {
         char picture[0x100];
         picture[0] = 0;
-        CString unit_name;
+        std::string unit_name;
         switch (quest->Kind()) {
         case Quest::KIND_KILL_MOB:
         case Quest::KIND_KILL_GROUP:
@@ -882,9 +882,9 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                         memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                     }
                     if (obj->typeId >= unit_type::zombie && obj->typeId <= unit_type::merc_troll) {
-                        unit_name.Format("%s", txt_unitname.GetLine(obj->typeId));
+                        unit_name = StrFormat("%s", txt_unitname.GetLine(obj->typeId));
                     } else {
-                        unit_name.Format("%s[%d]", txt_unitname.GetLine(obj->typeId), target->face);
+                        unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(obj->typeId), target->face);
                     }
                 }
                 this->portrait_bmp->DrawSubRectMasked(screen_rect.left + 0xB, screen_rect.top + 0xF0, 0, 0, 0xA0, 0xF0);
@@ -900,9 +900,9 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 strcat(picture, suffix);
             }
             if (mob.type_id >= unit_type::zombie && mob.type_id <= unit_type::merc_troll) {
-                unit_name.Format("%s", txt_unitname.GetLine(mob.type_id));
+                unit_name = StrFormat("%s", txt_unitname.GetLine(mob.type_id));
             } else {
-                unit_name.Format("%s[%d]", txt_unitname.GetLine(mob.type_id), mob.face);
+                unit_name = StrFormat("%s[%d]", txt_unitname.GetLine(mob.type_id), mob.face);
             }
             if (picture[0] != 0) {
                 if (strcmp(this->picture_name, picture) != 0) {
@@ -920,8 +920,8 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
             break;
         }
 
-        CString area_name;
-        CString building_name;
+        std::string area_name;
+        std::string building_name;
         CGameObject* landmark;
         if (MapLookup(main_wnd->vis_map_context->objects, quest->GetLandmarkId().building_id, landmark)) {
             building_name = txt_building.GetLine(landmark->typeId - 1);
@@ -930,42 +930,42 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
             area_name = TxtFile::AllLines[cell_x + 0x13D + cell_y * 5];
         }
 
-        CString quest_text;
+        std::string quest_text;
         switch (quest->Kind()) {
         case Quest::KIND_KILL_MOB:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)unit_name, (const char*)area_name, (const char*)building_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], unit_name.c_str(), area_name.c_str(), building_name.c_str());
             break;
         case Quest::KIND_KILL_N:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit(), (const char*)unit_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit(), unit_name.c_str());
             break;
         case Quest::KIND_KILL_GROUP:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)area_name, (const char*)building_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], area_name.c_str(), building_name.c_str());
             break;
         case Quest::KIND_ESCORT:
         case Quest::KIND_DELIVER_ITEM:
         case Quest::KIND_KILL_INN_DEFENDERS:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)area_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], area_name.c_str());
             break;
         case Quest::KIND_DELIVER_MAIL:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit() / 0x3C0, (quest->GetLimit() >> 4) % 0x3C, (const char*)area_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit() / 0x3C0, (quest->GetLimit() >> 4) % 0x3C, area_name.c_str());
             break;
         case Quest::KIND_RAISE_ZOMBIES:
         case Quest::KIND_RAISE_SKELETONS:
         case Quest::KIND_RAISE_GHOSTS:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit());
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit());
             break;
         case Quest::KIND_INTERCEPT_UNIT:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C], (const char*)unit_name);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], unit_name.c_str());
             break;
         case Quest::KIND_INTERCEPT_GROUP:
-            quest_text.Format(TxtFile::AllLines[quest->Kind() + 0x11C]);
+            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C]);
             break;
         default:
             break;
         }
 
         Rect text_rect = Rect(Point(0x12, 0x32), Size(0x84, 0xEE)) + screen_rect.TopLeft();
-        g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text, clrsh_DullGold, 0xA);
+        g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text.c_str(), clrsh_DullGold, 0xA);
     } else {
         if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0 && this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
             MonsterTypeFace ally((uint16_t)this->vis_tav->rewards[this->vis_tav->quest_id]->count);
@@ -1033,9 +1033,9 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
                 if (this->vis_tav->selection_index < static_cast<int32_t>(this->vis_tav->avail_entries.size())) {
                     if (this->vis_tav->selection_index >= 0) {
                         CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
-                        CString str;
-                        str.Format("npc%dabout", unit->serverId);
-                        ShowRoleKeyDialog(str);
+                        std::string str;
+                        str = StrFormat("npc%dabout", unit->serverId);
+                        ShowRoleKeyDialog(str.c_str());
                         CSound::Play(this->vis_tav->sounds[12]);
                     }
                 } else {
@@ -1061,9 +1061,9 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
                 if (this->vis_tav->quest_map->GetQuestCount() != 0) {
                     Quest* quest;
                     if (this->vis_tav->quest_map->FindQuest(this->vis_tav->quest_id, &quest) != 0) {
-                        CString quest_str;
-                        quest_str.Format("quest%d", quest->Kind());
-                        ShowRoleKeyDialog(quest_str);
+                        std::string quest_str;
+                        quest_str = StrFormat("quest%d", quest->Kind());
+                        ShowRoleKeyDialog(quest_str.c_str());
                     }
                     CSound::Play(this->vis_tav->sounds[12]);
                 } else {
@@ -1292,10 +1292,10 @@ void VisTavRightPanel::Draw() {
 
     if (this->hovered_btn < 0 || this->pressed_btn != this->hovered_btn || this->hovered_btn != 1) {
         this->bmp_btn_off[1]->Draw(tav_topleft.x + this->btn_rects[1].left, tav_topleft.y + this->btn_rects[1].top, 0, 0, 0);
-        g_font4->DrawTxt(tav_topleft.x + this->btn_rects[1].left + this->btn_rects[1].Width() / 2, tav_topleft.y + this->btn_rects[1].top + this->btn_rects[1].Height() / 2, this->texts[1], CGameFont::ALIGN_CENTER, pal);
+        g_font4->DrawTxt(tav_topleft.x + this->btn_rects[1].left + this->btn_rects[1].Width() / 2, tav_topleft.y + this->btn_rects[1].top + this->btn_rects[1].Height() / 2, this->texts[1].c_str(), CGameFont::ALIGN_CENTER, pal);
     } else {
         this->bmp_btn_on[1]->Draw(tav_topleft.x + this->btn_rects[1].left, tav_topleft.y + this->btn_rects[1].top, 0, 0, 0);
-        g_font4->DrawTxt(tav_topleft.x + this->btn_rects[1].left + this->btn_rects[1].Width() / 2, tav_topleft.y + this->btn_rects[1].top + 1 + this->btn_rects[1].Height() / 2, this->texts[1], CGameFont::ALIGN_CENTER, pal);
+        g_font4->DrawTxt(tav_topleft.x + this->btn_rects[1].left + this->btn_rects[1].Width() / 2, tav_topleft.y + this->btn_rects[1].top + 1 + this->btn_rects[1].Height() / 2, this->texts[1].c_str(), CGameFont::ALIGN_CENTER, pal);
     }
 
     for (int32_t i = 0; i < 3; i++) {
@@ -1309,10 +1309,10 @@ void VisTavRightPanel::Draw() {
         }
         if (this->hovered_btn < 0 || this->pressed_btn != this->hovered_btn || this->hovered_btn != i) {
             this->bmp_btn_off[i]->Draw(tav_topleft.x + this->btn_rects[i].left, tav_topleft.y + this->btn_rects[i].top, 0, 0, 0);
-            g_font4->DrawTxt(tav_topleft.x + this->btn_rects[i].left + this->btn_rects[i].Width() / 2, tav_topleft.y + this->btn_rects[i].top + this->btn_rects[i].Height() / 2, this->texts[i], CGameFont::ALIGN_CENTER, pal);
+            g_font4->DrawTxt(tav_topleft.x + this->btn_rects[i].left + this->btn_rects[i].Width() / 2, tav_topleft.y + this->btn_rects[i].top + this->btn_rects[i].Height() / 2, this->texts[i].c_str(), CGameFont::ALIGN_CENTER, pal);
         } else {
             this->bmp_btn_on[i]->Draw(tav_topleft.x + this->btn_rects[i].left, tav_topleft.y + this->btn_rects[i].top, 0, 0, 0);
-            g_font4->DrawTxt(tav_topleft.x + this->btn_rects[i].left + this->btn_rects[i].Width() / 2, tav_topleft.y + this->btn_rects[i].top + 1 + this->btn_rects[i].Height() / 2, this->texts[i], CGameFont::ALIGN_CENTER, pal);
+            g_font4->DrawTxt(tav_topleft.x + this->btn_rects[i].left + this->btn_rects[i].Width() / 2, tav_topleft.y + this->btn_rects[i].top + 1 + this->btn_rects[i].Height() / 2, this->texts[i].c_str(), CGameFont::ALIGN_CENTER, pal);
         }
     }
 
@@ -1335,12 +1335,12 @@ VisTavSceneAnim::~VisTavSceneAnim() {
 
 
 // 4010ee (client: 4010ee)
-void VisTavSceneAnim::LoadAnimFrames(std::vector<CString>* names) {
+void VisTavSceneAnim::LoadAnimFrames(std::vector<std::string>* names) {
     MainWindow* main_wnd = GetMainWindow();
 
     this->frames.resize(static_cast<int32_t>(names->size()));
     for (int32_t i = 0; i < static_cast<int32_t>(this->frames.size()); i++) {
-        this->frames[i] = new CBmp64((*names)[i]);
+        this->frames[i] = new CBmp64((*names)[i].c_str());
         if (main_wnd->music_update_proc != nullptr) {
             main_wnd->music_update_proc();
         }
@@ -1585,11 +1585,11 @@ void VisTavScene::LoadUnitSprites() {
     this->reserved_sprites.resize(static_cast<int32_t>(this->vis_tav->reserved_entries.size()));
     this->reserved_frames.resize(static_cast<int32_t>(this->vis_tav->reserved_entries.size()));
 
-    CString name;
+    std::string name;
     for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->avail_entries.size()); i++) {
         CUnit* unit = this->vis_tav->avail_entries[i];
-        name.Format("graphics\\interface\\inn\\Unit%d\\sprites.16a", unit->typeId);
-        this->avail_sprites[i] = new CA16(name);
+        name = StrFormat("graphics\\interface\\inn\\Unit%d\\sprites.16a", unit->typeId);
+        this->avail_sprites[i] = new CA16(name.c_str());
         this->avail_sprites[i]->ResetPalette(0x10, 4, 0);
     }
 
@@ -1597,14 +1597,14 @@ void VisTavScene::LoadUnitSprites() {
         CUnit* unit = this->vis_tav->reserved_entries[i];
         if (unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) {
             if (unit->unitFlags & UNIT_FLAG_MAGE) {
-                name.Format("graphics\\interface\\inn\\HeroMage\\sprites.16a");
+                name = StrFormat("graphics\\interface\\inn\\HeroMage\\sprites.16a");
             } else {
-                name.Format("graphics\\interface\\inn\\HeroFighter\\sprites.16a");
+                name = StrFormat("graphics\\interface\\inn\\HeroFighter\\sprites.16a");
             }
         } else {
-            name.Format("graphics\\interface\\inn\\Unit%d\\sprites.16a", unit->typeId);
+            name = StrFormat("graphics\\interface\\inn\\Unit%d\\sprites.16a", unit->typeId);
         }
-        this->reserved_sprites[i] = new CA16(name);
+        this->reserved_sprites[i] = new CA16(name.c_str());
         this->reserved_sprites[i]->ResetPalette(0x10, 4, 0);
     }
 }
@@ -1628,10 +1628,10 @@ void VisTavScene::LoadSceneGfx() {
 
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-        CString name;
+        std::string name;
         for (int32_t i = 0; i < 13; i++) {
-            name.Format("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
-            this->quest_bmps[i] = new CBmp64(name);
+            name = StrFormat("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
+            this->quest_bmps[i] = new CBmp64(name.c_str());
         }
     }
 }
@@ -1807,23 +1807,23 @@ void VisTavScene::DrawQuestRoster() {
             g_font2->DrawTextWithShadow(tav_topleft.x + pt.x + 0x28, tav_topleft.y + pt.y + 0x23, TxtFile::AllLines[0x166], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
         } else if (entry->item_id == ItemId::REWARD_EXP) {
             g_font2->DrawTextWithShadow(tav_topleft.x + pt.x + 0x28, tav_topleft.y + pt.y + 0x23, TxtFile::AllLines[0x2E], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
-            CString text;
-            text.Format("%d", entry->count * Inn::REWARD_GOLD_UNIT);
+            std::string text;
+            text = StrFormat("%d", entry->count * Inn::REWARD_GOLD_UNIT);
             InsertThousandsSeparators(&text);
-            g_font2->DrawTextWithShadow(tav_topleft.x + pt.x + 3, tav_topleft.y + pt.y + 0x42, text, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            g_font2->DrawTextWithShadow(tav_topleft.x + pt.x + 3, tav_topleft.y + pt.y + 0x42, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
         } else if (entry->item_id == ItemId::REWARD_GOLD) {
             g_ca16_money->Draw(tav_topleft.x + pt.x, tav_topleft.y + pt.y, 0, 0, 0);
-            CString text;
-            text.Format("%d", entry->count * Inn::REWARD_GOLD_UNIT);
+            std::string text;
+            text = StrFormat("%d", entry->count * Inn::REWARD_GOLD_UNIT);
             InsertThousandsSeparators(&text);
-            g_font2->DrawTextWithShadow(tav_topleft.x + pt.x + 3, tav_topleft.y + pt.y + 0x42, text, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            g_font2->DrawTextWithShadow(tav_topleft.x + pt.x + 3, tav_topleft.y + pt.y + 0x42, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
         } else {
             if (this->roster_sprites[i] == nullptr) {
                 if (static_cast<int32_t>(this->roster_sprites.size()) <= i) {
                     this->roster_sprites.resize(i + 1);
                 }
-                CString path = "graphics\\inventory\\" + entry->GetSpriteName() + ".16a";
-                this->roster_sprites[i] = new CA16(path);
+                std::string path = "graphics\\inventory\\" + entry->GetSpriteName() + ".16a";
+                this->roster_sprites[i] = new CA16(path.c_str());
                 this->roster_sprites[i]->ResetPalette(0x10, 4, 0);
             }
             this->roster_sprites[i]->Draw(tav_topleft.x + pt.x, tav_topleft.y + pt.y, 0, 0, 0);
@@ -2180,10 +2180,10 @@ void VisTavSceneDruid::LoadSceneGfx() {
 
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-        CString name;
+        std::string name;
         for (int32_t i = 0; i < 13; i++) {
-            name.Format("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
-            this->quest_bmps[i] = new CBmp64(name);
+            name = StrFormat("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
+            this->quest_bmps[i] = new CBmp64(name.c_str());
         }
     }
 }
@@ -2458,10 +2458,10 @@ void VisTavSceneKaarg::LoadSceneGfx() {
 
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-        CString name;
+        std::string name;
         for (int32_t i = 0; i < 13; i++) {
-            name.Format("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
-            this->quest_bmps[i] = new CBmp64(name);
+            name = StrFormat("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
+            this->quest_bmps[i] = new CBmp64(name.c_str());
         }
     }
 }
@@ -2483,9 +2483,9 @@ void VisTavDruid::DoOpen() {
     this->AddChild(this->info_panel);
 
     if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        CString tips_text;
+        std::string tips_text;
         MissionGetTips(2, &tips_text);
-        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text);
+        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text.c_str());
         this->scene->AddChild(this->tips);
     } else {
         if (this->tips != nullptr) {
@@ -2535,11 +2535,11 @@ void VisTavDruid::DoOpen() {
 
     VisTavSceneDruid* scene_druid = (VisTavSceneDruid*)this->scene;
 
-    std::vector<CString> names;
-    CString name;
+    std::vector<std::string> names;
+    std::string name;
 
     for (int32_t i = 0; i < 10; i++) {
-        name.Format("graphics\\interface\\inn_druid\\waterdrop\\d%.4d.bmp", i + 1);
+        name = StrFormat("graphics\\interface\\inn_druid\\waterdrop\\d%.4d.bmp", i + 1);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2548,7 +2548,7 @@ void VisTavDruid::DoOpen() {
     names.clear();
 
     for (int32_t i = 0; i < 0x28; i++) {
-        name.Format("graphics\\interface\\inn_druid\\taverner\\a1%.4d.bmp", i + 1);
+        name = StrFormat("graphics\\interface\\inn_druid\\taverner\\a1%.4d.bmp", i + 1);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2557,7 +2557,7 @@ void VisTavDruid::DoOpen() {
     names.clear();
 
     for (int32_t i = 0; i < 0x1E; i++) {
-        name.Format("graphics\\interface\\inn_druid\\taverner\\a2%.4d.bmp", i + 1);
+        name = StrFormat("graphics\\interface\\inn_druid\\taverner\\a2%.4d.bmp", i + 1);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2741,9 +2741,9 @@ void VisTavKaarg::DoOpen() {
     this->AddChild(this->info_panel);
 
     if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        CString tips_text;
+        std::string tips_text;
         MissionGetTips(2, &tips_text);
-        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text);
+        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text.c_str());
         this->scene->AddChild(this->tips);
     } else {
         if (this->tips != nullptr) {
@@ -2793,11 +2793,11 @@ void VisTavKaarg::DoOpen() {
 
     VisTavSceneKaarg* scene_kaarg = (VisTavSceneKaarg*)this->scene;
 
-    std::vector<CString> names;
-    CString name;
+    std::vector<std::string> names;
+    std::string name;
 
     for (int32_t i = 0; i < 0xF; i++) {
-        name.Format("graphics\\interface\\inn_kaarg\\taverner\\a1%.4d.bmp", i + 1);
+        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a1%.4d.bmp", i + 1);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2806,7 +2806,7 @@ void VisTavKaarg::DoOpen() {
     names.clear();
 
     for (int32_t i = 0; i < 0x19; i++) {
-        name.Format("graphics\\interface\\inn_kaarg\\taverner\\a2%.4d.bmp", i + 1);
+        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a2%.4d.bmp", i + 1);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2815,7 +2815,7 @@ void VisTavKaarg::DoOpen() {
     names.clear();
 
     for (int32_t i = 0; i < 3; i++) {
-        name.Format("graphics\\interface\\inn_kaarg\\taverner\\a3%.4d.bmp", i + 1);
+        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a3%.4d.bmp", i + 1);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2824,7 +2824,7 @@ void VisTavKaarg::DoOpen() {
     names.clear();
 
     for (int32_t i = 0; i < 7; i++) {
-        name.Format("graphics\\interface\\inn_kaarg\\taverner\\a4%.4d.bmp", i);
+        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a4%.4d.bmp", i);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2833,7 +2833,7 @@ void VisTavKaarg::DoOpen() {
     names.clear();
 
     for (int32_t i = 0; i < 0x1D; i++) {
-        name.Format("graphics\\interface\\inn_kaarg\\taverner\\a5%.4d.bmp", i);
+        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a5%.4d.bmp", i);
         names.push_back(name);
     }
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
