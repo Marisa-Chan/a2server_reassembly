@@ -749,10 +749,10 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
         if (res == PumpEventResult::kQuit) {
             return res;
         }
-        // Match Win32 TranslateMessage: MenuButton::OnChar expects '\r' via WM_CHAR on Enter.
+        // Match Win32 TranslateMessage: queue WM_CHAR('\r') on Enter (used by MenuButton::OnChar).
         if ((vk == VK_RETURN) && mwnd != nullptr && !mwnd->IsDestroyed() &&
             (!out_interrupted || !*out_interrupted || dispatch_interrupt)) {
-            mwnd->DispatchAppMessage(WM_CHAR, '\r', 1);
+            PostMainWindowMessage(WM_CHAR, '\r', 1);
         }
         return IsAppQuitting() ? PumpEventResult::kQuit : PumpEventResult::kDispatched;
     }
