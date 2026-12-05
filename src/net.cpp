@@ -5243,7 +5243,7 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
         return;
     }
 
-    if (token->IsKindOf(RUNTIME_CLASS(Sack))) {
+    if (dynamic_cast<const Sack*>(token) != nullptr) {
         Sack* sack = static_cast<Sack*>(token);
         PacketSack& packet = PacketSack::Inst;
         packet.id = SACK_STATE;

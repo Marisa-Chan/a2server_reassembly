@@ -336,13 +336,13 @@ void VisSideStatus::Draw() {
             found = map->objects.Lookup(selected_id, found_obj);
         }
         if (selected_id != 0 && found != 0) {
-            if (found_obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
+            if (dynamic_cast<const CStructure*>(found_obj) != nullptr) {
                 structure = (CStructure*)found_obj;
             } else {
                 unit = (CUnit*)found_obj;
             }
         } else if (map->selected_object_count == 1) {
-            if (map->primary_selected_object->IsKindOf(RUNTIME_CLASS(CStructure))) {
+            if (dynamic_cast<const CStructure*>(map->primary_selected_object) != nullptr) {
                 structure = (CStructure*)map->primary_selected_object;
             } else {
                 unit = (CUnit*)map->primary_selected_object;
@@ -447,7 +447,7 @@ const char* VisSideStatus::GetHint() {
     int32_t moved_up = (screen_rect.Height() >= main_wnd->vis_charinfo->GetRect().Height()) ? 1 : 0;
     if (map->selected_object_count == 1) {
 #ifdef A2CLIENT
-        if (map->primary_selected_object != nullptr && map->primary_selected_object->IsKindOf(RUNTIME_CLASS(CUnit))) {
+        if (map->primary_selected_object != nullptr && dynamic_cast<const CUnit*>(map->primary_selected_object) != nullptr) {
             unit = (CUnit*)map->primary_selected_object;
         }
 #else

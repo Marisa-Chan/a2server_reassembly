@@ -18,7 +18,7 @@ void BuildingsList::RegenTick() {
 Building* BuildingsList::FindPlayerInn(Player* player) {
     for (POSITION it = this->GetHeadPosition(); it != nullptr;) {
         Building* building = this->GetNext(it);
-        if (building->object_info_id != 0 && building->pOwner == player && building->IsKindOf(RUNTIME_CLASS(Inn))) {
+        if (building->object_info_id != 0 && building->pOwner == player && dynamic_cast<const Inn*>(building) != nullptr) {
             return building;
         }
     }
@@ -39,7 +39,7 @@ Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
     uint8_t best_dist = 0xFF;
     for (POSITION it = this->GetHeadPosition(); it != nullptr;) {
         Building* building = this->GetNext(it);
-        if (!building->IsKindOf(RUNTIME_CLASS(Shop))) {
+        if (dynamic_cast<const Shop*>(building) == nullptr) {
             continue;
         }
         uint8_t dist = building->position->Distance(&adjusted);
@@ -63,7 +63,7 @@ Inn* BuildingsList::FindNearestInn(TokenPos* pos) {
     uint8_t best_dist = 0xFF;
     for (POSITION it = this->GetHeadPosition(); it != nullptr;) {
         Building* building = this->GetNext(it);
-        if (!building->IsKindOf(RUNTIME_CLASS(Inn))) {
+        if (dynamic_cast<const Inn*>(building) == nullptr) {
             continue;
         }
         uint8_t dist = building->position->Distance(&adjusted);

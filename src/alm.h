@@ -39,8 +39,7 @@ enum : uint32_t {
 };
 } // namespace alm_section
 
-class MapPlayerData : public CObject {
-    DECLARE_DYNAMIC(MapPlayerData); // original RTTI name: "CPlayer"
+class MapPlayerData {
 public:
     enum Flags : uint32_t {
         FLAG_QUEST_AI = 0x02,

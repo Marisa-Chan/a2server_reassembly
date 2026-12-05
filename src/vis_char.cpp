@@ -2342,7 +2342,7 @@ void VisCharInfo::Draw() {
         found = map->objects.Lookup(selected_id, found_obj);
     }
     if (selected_id != 0 && found != 0) {
-        if (found_obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
+        if (dynamic_cast<const CStructure*>(found_obj) != nullptr) {
             structure = (CStructure*)found_obj;
         } else {
 #ifdef A2CLIENT
@@ -2350,7 +2350,7 @@ void VisCharInfo::Draw() {
             // CGameObject to CUnit*; hovering a short-vtable object (e.g. a
             // Pointer decoration) walks off the CUnit vtable when the portrait
             // path calls RenderHeroPortrait -> jump into .rdata -> AV.
-            if (found_obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
+            if (dynamic_cast<const CUnit*>(found_obj) != nullptr) {
                 unit = (CUnit*)found_obj;
             }
 #else
@@ -2358,11 +2358,11 @@ void VisCharInfo::Draw() {
 #endif
         }
     } else if (map->selected_object_count == 1) {
-        if (map->primary_selected_object->IsKindOf(RUNTIME_CLASS(CStructure))) {
+        if (dynamic_cast<const CStructure*>(map->primary_selected_object) != nullptr) {
             structure = (CStructure*)map->primary_selected_object;
         } else {
 #ifdef A2CLIENT
-            if (map->primary_selected_object->IsKindOf(RUNTIME_CLASS(CUnit))) {
+            if (dynamic_cast<const CUnit*>(map->primary_selected_object) != nullptr) {
                 unit = (CUnit*)map->primary_selected_object;
             }
 #else
@@ -2570,7 +2570,7 @@ const char* VisCharInfo::GetHint() {
     }
 
 #ifdef A2CLIENT
-    if (!sel->IsKindOf(RUNTIME_CLASS(CUnit))) {
+    if (dynamic_cast<const CUnit*>(sel) == nullptr) {
         return nullptr;
     }
 #endif

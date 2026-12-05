@@ -109,7 +109,7 @@ void DropRndItems(Inventory* item_list_src, Inventory* item_list_dst, float prob
 
 void DropRndWearedItems(Unit* unit, Inventory* item_list_dst, float probability)
 {
-    if (unit == nullptr || item_list_dst == nullptr || !unit->IsKindOf(RUNTIME_CLASS(Human))) {
+    if (unit == nullptr || item_list_dst == nullptr || dynamic_cast<const Human*>(unit) == nullptr) {
         return;
     }
 

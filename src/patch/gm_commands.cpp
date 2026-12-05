@@ -134,11 +134,11 @@ void ExecuteCreateCommand(Player* player, const std::string& raw_args) {
             }
 
             uint8_t item_slot = 0;
-            if (t_item->IsKindOf(RUNTIME_CLASS(Weapon))) {
+            if (dynamic_cast<const Weapon*>(t_item) != nullptr) {
                 item_slot = 1;
-            } else if (t_item->IsKindOf(RUNTIME_CLASS(Shield))) {
+            } else if (dynamic_cast<const Shield*>(t_item) != nullptr) {
                 item_slot = 2;
-            } else if (t_item->IsKindOf(RUNTIME_CLASS(Armor))) {
+            } else if (dynamic_cast<const Armor*>(t_item) != nullptr) {
                 item_slot = static_cast<Armor*>(t_item)->slot;
             }
 

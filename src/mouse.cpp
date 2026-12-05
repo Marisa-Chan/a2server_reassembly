@@ -11,8 +11,6 @@ static std::mutex g_mouse_render_mutex;
 CMousePointer g_mousept; //642c68
 CCursor* g_Cursors[28]; //665420
 
-//GetRuntimeClass 423b5f
-IMPLEMENT_DYNAMIC(CMousePointer, CObject);
 
 // 4264eb (client: 428419)
 CMousePointer::CMousePointer() {

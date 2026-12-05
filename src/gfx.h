@@ -289,7 +289,6 @@ public:
 
 
 class CGamePalette : public CObject {
-    DECLARE_DYNAMIC(CGamePalette);
 public:
     virtual ~CGamePalette(); // 423c6d (client: 425b9d)
     virtual void Dump(CDumpContext& dc) const; // 4245a7 (client: 4264d7)
@@ -392,7 +391,6 @@ struct Rle16Pixel {
 
 
 class CGameBitmap : public CObject {
-    DECLARE_DYNAMIC(CGameBitmap);
 public:
     virtual ~CGameBitmap(); // 42496a (client: 42689a)
     virtual void Dump(CDumpContext& dc) const; // 424d3d (client: 426c6d)
@@ -428,7 +426,6 @@ public:
 
 
 class CBmp256 : public CGameBitmap {
-    DECLARE_DYNAMIC(CBmp256);
 public:
     virtual ~CBmp256(); // 428a40 (client: 42aba0)
     virtual void Dump(CDumpContext& dc) const override; // 42649a (client: 4283c8)
@@ -448,7 +445,6 @@ public:
 
 
 class CBmp64 : public CGameBitmap {
-    DECLARE_DYNAMIC(CBmp64);
 public:
     virtual ~CBmp64(); // 4289f0 (client: 42ab40)
     virtual void Dump(CDumpContext& dc) const override; // 425f3b (client: 427e69)
@@ -471,7 +467,6 @@ public:
 };
 
 class CSprite256 : public CGameBitmap {
-    DECLARE_DYNAMIC(CSprite256);
 public:
     virtual ~CSprite256(); // 4289a0 (client: 42aaf0)
     virtual void Dump(CDumpContext& dc) const override; // 425558 (client: 427486)
@@ -497,7 +492,6 @@ public:
 };
 
 class CA16 : public CSprite256 {
-    DECLARE_DYNAMIC(CA16);
 public:
     virtual ~CA16() {}; // 428b10 (client: 42acb0)
 
@@ -507,7 +501,6 @@ public:
 };
 
 class CSprite16 : public CGameBitmap {
-    DECLARE_DYNAMIC(CSprite16);
 public:
     virtual ~CSprite16() {}; // 428950 (client: 42aaa0)
     virtual void Dump(CDumpContext& dc) const override {}; // 424e2b (client: 426d5b)

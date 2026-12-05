@@ -709,7 +709,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
         this->srv_stru->building_list->AddBuilding(building);
 
         // For Inns, create QuestInnGlue
-        if (building->IsKindOf(RUNTIME_CLASS(Inn))) {
+        if (dynamic_cast<const Inn*>(building) != nullptr) {
             QuestInnGlue* glue = new QuestInnGlue(building->building_id, building->position, g_World, 4);
             g_QuestMap.AddInnGlue(glue);
         }
@@ -1947,7 +1947,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
             }
 
             // Check runtime class: is this an AreaEffect?
-            if (!effect->IsKindOf(RUNTIME_CLASS(AreaEffect))) {
+            if (dynamic_cast<const AreaEffect*>(effect) == nullptr) {
                 continue;
             }
             AreaEffect* ae = reinterpret_cast<AreaEffect*>(effect);
@@ -4481,7 +4481,7 @@ Shop* Server::FindShopAt(TokenPos* pos) {
         shop = &g_DefaultShop;
     } else if (this->object_lists->building_list != nullptr) {
         Building* building = this->object_lists->building_list->FindNearby(pos);
-        if (building != nullptr && building->IsKindOf(RUNTIME_CLASS(Shop))) {
+        if (building != nullptr && dynamic_cast<const Shop*>(building) != nullptr) {
             shop = static_cast<Shop*>(building);
         }
     }
@@ -7033,7 +7033,7 @@ int Server::LoadGame(CString map_name) {
         POSITION pos = building_list->GetHeadPosition();
         while (pos != nullptr) {
             Building* building = building_list->GetNext(pos);
-            if (building->IsKindOf(RUNTIME_CLASS(Inn)) || building->IsKindOf(RUNTIME_CLASS(Shop))) {
+            if (dynamic_cast<const Inn*>(building) != nullptr || dynamic_cast<const Shop*>(building) != nullptr) {
                 uint8_t x = building->position->GetX();
                 uint8_t y = building->position->GetY();
                 uint16_t cell = (x - 1) | ((y - 1) << 8);
@@ -8465,7 +8465,7 @@ void SpellEffectList::ProcessTick() {
             effect->caster = nullptr;
         }
 
-        if (effect->seen_by_mask != effect->seen_by_mask_prev && effect->IsKindOf(RUNTIME_CLASS(AreaEffect)) && g_Server->multiplayer != 0) {
+        if (effect->seen_by_mask != effect->seen_by_mask_prev && dynamic_cast<const AreaEffect*>(effect) != nullptr && g_Server->multiplayer != 0) {
             for (int32_t i = 0; i < 16; i++) {
                 if ((effect->seen_by_mask & (1 << i)) != 0 && (effect->seen_by_mask_prev & (1 << i)) == 0) {
                     Player* player = g_PlayersList->FindById(i + 16);
@@ -8534,7 +8534,7 @@ Inn* Server::FindInnAt(TokenPos* pos) {
     if (!building) {
         return nullptr;
     }
-    if (!building->IsKindOf(RUNTIME_CLASS(Inn))) {
+    if (dynamic_cast<const Inn*>(building) == nullptr) {
         return nullptr;
     }
     return static_cast<Inn*>(building);

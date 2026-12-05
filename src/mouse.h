@@ -58,7 +58,6 @@ struct MouseRenderSnapshot {
 };
 
 class CMousePointer : public CObject {
-    DECLARE_DYNAMIC(CMousePointer);
 public:
     virtual ~CMousePointer() {}; // 42693e (client: 42886c)
 

@@ -949,15 +949,15 @@ void Unit::ProcessEffects() {
 #endif
             Building* building = clicked != nullptr ? clicked : building_list->FindNearby(this->position);
             if (building) {
-                if (building->IsKindOf(RUNTIME_CLASS(Shop))) { // Shop
+                if (dynamic_cast<const Shop*>(building) != nullptr) { // Shop
                     g_NetStru1_main.SendInfoPacket(OPEN_SHOP, building->object_info_id, 0, this->pOwner);
                     break;
                 }
-                if (building->IsKindOf(RUNTIME_CLASS(Inn))) { // Inn
+                if (dynamic_cast<const Inn*>(building) != nullptr) { // Inn
                     g_NetStru1_main.SendInfoPacket(OPEN_INN, building->object_info_id, building->building_id, this->pOwner);
                     break;
                 }
-                if (building->IsKindOf(&Pointer::classPointer)) { // Pointer
+                if (dynamic_cast<const Pointer*>(building) != nullptr) { // Pointer
                     Pointer* ptr = static_cast<Pointer*>(building);
 #ifndef A2CLIENT
                     if (ptr->script_instance_id >= 0) {
@@ -2495,7 +2495,7 @@ void Humanoid::ReleaseObjects() {
 
 // 5303e3 (client: 51c1af)
 Item* Humanoid::UseItem(Item* item) {
-    if (item->IsKindOf(RUNTIME_CLASS(Armor)) || item->IsKindOf(RUNTIME_CLASS(Weapon)) || item->IsKindOf(RUNTIME_CLASS(Shield))) {
+    if (dynamic_cast<const Armor*>(item) != nullptr || dynamic_cast<const Weapon*>(item) != nullptr || dynamic_cast<const Shield*>(item) != nullptr) {
         int32_t suitable_for = item->world_equip->Values().GetData()->suitable_for;
         if ((suitable_for & equip_suitable::warrior) == 0 && (this->unit_attrs & Unit::ATTR_MAGE) == 0) {
             return item;

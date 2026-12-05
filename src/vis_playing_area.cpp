@@ -7,6 +7,7 @@
 #include "patch/scanrange_calc.h"
 #endif
 #include <cmath>
+#include <typeinfo>
 #include <ws2tcpip.h>
 #include <timeapi.h>
 
@@ -2115,7 +2116,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     uint16_t key;
                     CGameObject* obj;
                     this->objects.GetNextAssoc(it, key, obj);
-                    if (obj != nullptr && obj->IsKindOf(RUNTIME_CLASS(CBackPack))) {
+                    if (dynamic_cast<const CBackPack*>(obj) != nullptr) {
                         obj->map_player = mp;
                     }
                 }
@@ -3208,7 +3209,7 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
         CGameObject* obj;
         this->objects.GetNextAssoc(it, key, obj);
 
-        if (obj->IsKindOf(RUNTIME_CLASS(CUnit)) == 0) {
+        if (dynamic_cast<const CUnit*>(obj) == nullptr) {
             arr.Add(key);
         } else {
             CUnit* uni = (CUnit*)obj;
@@ -3346,7 +3347,7 @@ void VisPlayingArea::UpdateSelectionState() {
         }
 
         if (mwnd->dialogsMask == DIALOG_MASK_INGAME || (mwnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
-            if (obj->GetRuntimeClass() == RUNTIME_CLASS(CUnit)) {
+            if (typeid(*obj) == typeid(CUnit)) {
                 CUnit* unit = (CUnit*)obj;
 
                 this->selection_flags |= SEL_GROUND_UNIT;
@@ -3361,9 +3362,9 @@ void VisPlayingArea::UpdateSelectionState() {
                 }
 
                 this->UpdateSpellEffects(unit);
-            } else if (obj->GetRuntimeClass() == RUNTIME_CLASS(CAirUnit)) {
+            } else if (typeid(*obj) == typeid(CAirUnit)) {
                 this->selection_flags |= SEL_AIR_UNIT;
-            } else if (obj->GetRuntimeClass() == RUNTIME_CLASS(CStructure)) {
+            } else if (typeid(*obj) == typeid(CStructure)) {
                 this->selection_flags |= SEL_STRUCTURE;
             }
         }
@@ -3906,7 +3907,7 @@ void VisPlayingArea::SelectAllOwnUnits() {
         uint16_t key;
         CGameObject* obj;
         this->objects.GetNextAssoc(it, key, obj);
-        if (obj->IsKindOf(RUNTIME_CLASS(CUnit)) && obj->map_player == this->my_main_unit &&
+        if (dynamic_cast<const CUnit*>(obj) != nullptr && obj->map_player == this->my_main_unit &&
             ((CUnit*)obj)->death_state <= 1 && !(((CUnit*)obj)->unitFlags & UNIT_FLAG_HIDDEN)) {
             obj->SetSelected(1);
         } else {
@@ -4137,7 +4138,7 @@ void VisPlayingArea::SendGroupAggressive() {
 void VisPlayingArea::SendGroupAttackTarget(uint16_t id) {
     POSITION it = this->objects.GetStartPosition();
     CGameObject* obj;
-    if (!this->objects.Lookup(id, obj) || !obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
+    if (!this->objects.Lookup(id, obj) || dynamic_cast<const CUnit*>(obj) == nullptr) {
         return;
     }
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
@@ -4896,14 +4897,13 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         if (!this->objects.Lookup(this->hit_unit_ids[i], obj)) {
             break;
         }
-        const char* class_name = obj->GetRuntimeClass()->m_lpszClassName;
-        if (strcmp(class_name, "CUnit") == 0) {
+        if (typeid(*obj) == typeid(CUnit)) {
             avail |= HOVER_GROUND_UNIT;
         }
-        if (strcmp(class_name, "CAirUnit") == 0) {
+        if (typeid(*obj) == typeid(CAirUnit)) {
             avail |= HOVER_AIR_UNIT;
         }
-        if (strcmp(class_name, "CStructure") == 0) {
+        if (typeid(*obj) == typeid(CStructure)) {
             StructureInfo* info = g_StructuresInfo[obj->typeId];
             if (info->usable != 0) {
                 avail |= HOVER_USABLE_BUILDING;
@@ -4931,7 +4931,7 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
                 if (this->hovered_unit->unit_id == quest->GetBuildingId()) {
                     this->quest_building_some_id = quest->GetQuestId();
                 }
-                if (this->hovered_unit->IsKindOf(RUNTIME_CLASS(CUnit)) && quest->IsInWork() != 0) {
+                if (dynamic_cast<const CUnit*>(static_cast<const CGameObject*>(this->hovered_unit)) != nullptr && quest->IsInWork() != 0) {
                     if (this->hovered_unit->questFlags == quest->GetObj() && (quest->Kind() == Quest::KIND_KILL_GROUP || quest->Kind() == Quest::KIND_INTERCEPT_GROUP)) {
                         this->quest_some_id = quest->GetQuestId();
                     }
@@ -6714,7 +6714,7 @@ CUnit* VisPlayingArea::FindUnitByServerId(int32_t serv_id) {
         uint16_t key;
         CGameObject* obj;
         this->objects.GetNextAssoc(it, key, obj);
-        if (obj->IsKindOf(RUNTIME_CLASS(CUnit))) {
+        if (dynamic_cast<const CUnit*>(obj) != nullptr) {
             CUnit* unit = (CUnit*)obj;
             if (unit->serverId == serv_id) {
                 result = unit;
@@ -7220,7 +7220,7 @@ void VisPlayingArea::IssueOrderAtCursor(CPoint* pt) {
     }
     uint16_t target_id = (uint16_t)this->hovered_unit_id;
     if (cursor_sprite == g_Cursors[CURSOR_ATTACK]->GetSprite()) {
-        if (target_id != 0 && this->hovered_unit->IsKindOf(RUNTIME_CLASS(CUnit))) {
+        if (target_id != 0 && dynamic_cast<const CUnit*>(static_cast<const CGameObject*>(this->hovered_unit)) != nullptr) {
             this->SendGroupAttack(target_id);
         } else {
             this->SendGroupMove(this->last_mouse_tile_x, this->last_mouse_tile_y);
@@ -7245,7 +7245,7 @@ void VisPlayingArea::IssueOrderAtCursor(CPoint* pt) {
         int32_t spell_pos = wnd->vis_spellbook->GetActiveSlot();
         if (spell_pos >= 0) {
             if (target_id != 0) {
-                if (this->hovered_unit->IsKindOf(RUNTIME_CLASS(CUnit)) && wnd->vis_spellbook->NeedsUnitTarget() != 0) {
+                if (dynamic_cast<const CUnit*>(static_cast<const CGameObject*>(this->hovered_unit)) != nullptr && wnd->vis_spellbook->NeedsUnitTarget() != 0) {
                     this->SendGroupCastAtUnit(target_id, spell_pos + 1);
                 } else {
                     this->SendGroupCastAtPosition(this->last_mouse_tile_x, this->last_mouse_tile_y, spell_pos + 1);
@@ -7281,7 +7281,7 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
             if (intersection.Width() * intersection.Height() > 10) {
                 CGameObject* obj;
                 if (this->objects.Lookup(this->hit_unit_ids[i], obj) &&
-                    obj->map_player == this->my_main_unit && !obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
+                    obj->map_player == this->my_main_unit && dynamic_cast<const CStructure*>(obj) == nullptr) {
                     selected = 1;
                 }
             }
@@ -7298,7 +7298,7 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
             intersection.IntersectRect(&unit_rect, rect);
             if (!intersection.IsRectEmpty()) {
                 CGameObject* obj;
-                if (this->objects.Lookup(this->hit_unit_ids[i], obj) && obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
+                if (this->objects.Lookup(this->hit_unit_ids[i], obj) && dynamic_cast<const CStructure*>(obj) != nullptr) {
                     selected = 0;
                 }
             }
@@ -7335,10 +7335,10 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
                 obj->SetSelected(obj->IsSelected() == 0);
             }
         } else if (small_rect == 0) {
-            if (obj->map_player == this->my_main_unit && !obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
+            if (obj->map_player == this->my_main_unit && dynamic_cast<const CStructure*>(obj) == nullptr) {
                 obj->SetSelected(1);
             }
-        } else if (!obj->IsKindOf(RUNTIME_CLASS(CStructure))) {
+        } else if (dynamic_cast<const CStructure*>(obj) == nullptr) {
             obj->SetSelected(1);
         }
         if (small_rect != 0) {
@@ -7479,7 +7479,7 @@ int32_t VisPlayingArea::OnLButtonUp(uint32_t wparam, CPoint pos) {
         if (this->selected_object_count == 1 && this->primary_selected_object != nullptr) {
             int32_t tile_x = this->primary_selected_object->tileX;
             int32_t tile_y = this->primary_selected_object->tileY;
-            if (this->hovered_unit != nullptr && this->hovered_unit->IsKindOf(RUNTIME_CLASS(CUnit)) && (this->hovered_unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0 &&
+            if (this->hovered_unit != nullptr && dynamic_cast<const CUnit*>(static_cast<const CGameObject*>(this->hovered_unit)) != nullptr && (this->hovered_unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0 &&
                 abs(this->hovered_unit->tileX - this->primary_selected_object->tileX) <= 2 && abs(this->hovered_unit->tileY - this->primary_selected_object->tileY) <= 2) {
                 tile_x = this->hovered_unit->tileX;
                 tile_y = this->hovered_unit->tileY;
@@ -8409,7 +8409,7 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
             uint16_t key;
             CGameObject* obj;
             this->objects.GetNextAssoc(it, key, obj);
-            if (obj->IsKindOf(RUNTIME_CLASS(CUnit)) == 0 || (((CUnit*)obj)->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
+            if (dynamic_cast<const CUnit*>(obj) == nullptr || (((CUnit*)obj)->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
                 continue;
             }
             ids.Add(key);
@@ -8462,7 +8462,7 @@ int32_t VisPlayingArea::FindUnitByQuestFlag(int32_t id, CUnit** out) {
         uint16_t key;
         CGameObject* obj;
         this->objects.GetNextAssoc(it, key, obj);
-        if (obj->IsKindOf(RUNTIME_CLASS(CUnit)) == 0) {
+        if (dynamic_cast<const CUnit*>(obj) == nullptr) {
             continue;
         }
         *out = (CUnit*)obj;

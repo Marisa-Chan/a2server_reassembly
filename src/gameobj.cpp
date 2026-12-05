@@ -33,32 +33,7 @@ CStringArray g_CUnitMaterialSpritePaths; //660e70
 char g_Destination[0x400]; //659558 TokenEntry::GetHintText hint buffer
 char g_StatsHintBuf[1024]; //65f630 CUnit::GetStatsHint spell-list hint buffer
 
-//GetRuntimeClass 461020
-IMPLEMENT_DYNAMIC(CGameObject, CObject);
-
-//GetRuntimeClass 461070
-IMPLEMENT_DYNAMIC(CBackPack, CGameObject);
-
-//GetRuntimeClass 4610a0
-IMPLEMENT_DYNAMIC(CProjectile, CGameObject);
-
-//GetRuntimeClass 461080
-IMPLEMENT_DYNAMIC(CUnit, CGameObject);
-
-//GetRuntimeClass 461090
-IMPLEMENT_DYNAMIC(CAirUnit, CUnit);
-
-//GetRuntimeClass 461030
-IMPLEMENT_DYNAMIC(CStructure, CGameObject);
-
-//GetRuntimeClass 461040
-IMPLEMENT_DYNAMIC(CBridge, CStructure);
-
-//GetRuntimeClass 461050
-IMPLEMENT_DYNAMIC(CVerticalWoodenBridge, CBridge);
-
-//GetRuntimeClass 461060
-IMPLEMENT_DYNAMIC(CHorisontalWoodenBridge, CBridge);
+// Client game object runtime types (CGameObject hierarchy uses standard C++ RTTI).
 
 // 4610b0 (client: 464cc0)
 CGameObject::CGameObject() {
@@ -2240,7 +2215,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
             this->sprite_b->DrawWithPaletteBlend(x, y, frame, light, palette, flip);
         }
     } else {
-        this->IsKindOf(RUNTIME_CLASS(CAirUnit)); // result unused in the original binary
+        // result unused in the original binary (was IsKindOf(CAirUnit))
         UnitGfxFile* gfx_file = g_UnitGfxFiles[file_idx];
         int32_t cx = draw_vfx->center_x - draw_vfx->width / 2 + gfx_file->GetSprite()->GetWidth(frame) / 2;
         int32_t cy = draw_vfx->center_y - draw_vfx->height / 2 + gfx_file->GetSprite()->GetHeight(frame) / 2;
@@ -2481,7 +2456,7 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
     } else {
         UnitGfxFile* gfx_file = g_UnitGfxFiles[file_idx];
         int32_t shadow_offset = (int32_t)(std::tan(map->scenario->GetRenderSunAngle()) * (gfx_file->GetSprite()->GetHeight(frame) / 2 + draw_vfx->height / 2 - draw_vfx->center_y));
-        int32_t is_air = this->IsKindOf(RUNTIME_CLASS(CAirUnit));
+        int32_t is_air = (dynamic_cast<const CAirUnit*>(this) != nullptr) ? 1 : 0;
         int32_t cx = draw_vfx->center_x - draw_vfx->width / 2 + gfx_file->GetSprite()->GetWidth(frame) / 2;
         int32_t cy = draw_vfx->center_y - draw_vfx->height / 2 + gfx_file->GetSprite()->GetHeight(frame) / 2;
         int32_t x = this->centerScreenX - cx - shadow_offset;
@@ -4203,7 +4178,7 @@ void EnterableStructures::RebuildFromMap() {
         uint16_t key;
         CGameObject* value;
         map->objects.GetNextAssoc(it, key, value);
-        if (!value->IsKindOf(RUNTIME_CLASS(CUnit))) {
+        if (dynamic_cast<const CUnit*>(value) == nullptr) {
             continue;
         }
         CUnit* unit = (CUnit*)value;

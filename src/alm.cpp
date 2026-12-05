@@ -5,9 +5,6 @@
 #include "world.h"
 #include <stdio.h>
 
-//GetRuntimeClass 43C030
-IMPLEMENT_DYNAMIC(MapPlayerData, CObject); // original RTTI name: "CPlayer"
-
 // 43c040 (client: 43e450)
 MapPlayerData::MapPlayerData() {
     this->gold = 0;

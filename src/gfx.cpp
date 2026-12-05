@@ -25,14 +25,6 @@
 #include <mutex>
 #include <thread>
 
-IMPLEMENT_DYNAMIC(CGamePalette, CObject);
-
-IMPLEMENT_DYNAMIC(CGameBitmap, CObject);
-IMPLEMENT_DYNAMIC(CBmp256, CGameBitmap);
-IMPLEMENT_DYNAMIC(CBmp64, CGameBitmap);
-IMPLEMENT_DYNAMIC(CSprite256, CGameBitmap);
-IMPLEMENT_DYNAMIC(CA16, CSprite256);
-IMPLEMENT_DYNAMIC(CSprite16, CGameBitmap);
 
 
 uint32_t LockPrimarySurface();

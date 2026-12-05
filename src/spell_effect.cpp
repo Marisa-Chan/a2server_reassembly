@@ -344,7 +344,7 @@ void AreaEffect::BroadcastAndApply() {
     g_NetStru1_main.SendAreaEffect(this, 1);
 
     bool spread_damage = false;
-    if (this->effect->IsKindOf(RUNTIME_CLASS(DirectDamage))) {
+    if (dynamic_cast<const DirectDamage*>(this->effect) != nullptr) {
         spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.magic_damage_spread > 0;
     }
 
@@ -440,7 +440,7 @@ void AreaEffect::ApplyAroundPosition() {
     uint8_t y = this->position->GetY();
 
     bool spread_damage = false;
-    if (this->effect->IsKindOf(RUNTIME_CLASS(DirectDamage))) {
+    if (dynamic_cast<const DirectDamage*>(this->effect) != nullptr) {
         spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.magic_damage_spread > 0;
     }
 
@@ -462,7 +462,7 @@ void AreaEffect::ApplyWaveDistribution() {
     uint8_t y = this->position->GetY();
 
     bool spread_damage = false;
-    if (this->effect->IsKindOf(RUNTIME_CLASS(DirectDamage))) {
+    if (dynamic_cast<const DirectDamage*>(this->effect) != nullptr) {
         spread_damage = static_cast<DirectDamage*>(this->effect)->unit_to_hit.magic_damage_spread > 0;
     }
 

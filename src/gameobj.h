@@ -131,7 +131,6 @@ enum UnitAction : uint8_t {
     ACTION_CAST   = 8, // cast spell (SpawnSpellProjectile / PlayCastSound)
 };
 class CGameObject : public CObject {
-    DECLARE_DYNAMIC(CGameObject);
 public:
 
     virtual ~CGameObject(); // 46178a (client: 46539a)
@@ -266,7 +265,6 @@ inline UnitFlag& operator&=(UnitFlag& a, UnitFlag b) { a = a & b; return a; }
 
 
 class CUnit : public CGameObject {
-    DECLARE_DYNAMIC(CUnit);
 public:
 
     virtual ~CUnit(); // 46459d (client: 46826a)
@@ -416,7 +414,6 @@ extern EnterableStructures g_StructEnter; //65fa38
 
 
 class CAirUnit : public CUnit {
-    DECLARE_DYNAMIC(CAirUnit);
 public:
     virtual ~CAirUnit(); // 46f010 (client: 473180)
 
@@ -429,7 +426,6 @@ public:
 
 
 class CBackPack : public CGameObject {
-    DECLARE_DYNAMIC(CBackPack);
 public:
 
     virtual ~CBackPack(); // 46ef30 (client: 472d90)
@@ -446,7 +442,6 @@ public:
 };
 
 class CProjectile : public CGameObject {
-    DECLARE_DYNAMIC(CProjectile);
 public:
     virtual ~CProjectile(); // 46f060 (client: 4731f0)
 
@@ -472,7 +467,6 @@ public:
 
 //60b520
 class CStructure : public CGameObject {
-    DECLARE_DYNAMIC(CStructure);
 public:
     virtual ~CStructure(); // 46f5a0 (client: 472de0)
 
@@ -496,7 +490,6 @@ public:
 
 //60b578
 class CBridge : public CStructure {
-    DECLARE_DYNAMIC(CBridge);
 public:
     virtual ~CBridge(); // 46f580 (client: 472f00)
 
@@ -512,7 +505,6 @@ public:
 
 //60cb70
 class CVerticalWoodenBridge : public CBridge {
-    DECLARE_DYNAMIC(CVerticalWoodenBridge);
 public:
     virtual ~CVerticalWoodenBridge(); // 4a9ef0 (client: 4adc60)
 
@@ -524,7 +516,6 @@ public:
 
 //60cbc8
 class CHorisontalWoodenBridge : public CBridge {
-    DECLARE_DYNAMIC(CHorisontalWoodenBridge);
 public:
     virtual ~CHorisontalWoodenBridge(); // 4a9f70 (client: 4adce0)
 
