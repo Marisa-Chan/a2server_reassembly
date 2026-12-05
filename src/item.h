@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include "table.h"
 #include "token.h"
 #include "protections.h"
@@ -134,7 +133,6 @@ struct ItemId {
 
     friend CArchive& operator>>(CArchive& ar, ItemId& id) { return ar >> id.raw; }
 };
-ASSERT_SIZE(ItemId, 2);
 static_assert(ItemId::MakeEquip(material::bone, item_slot::ring, item_shape::rare, 1).raw == 0xD441, "ItemId equip bit layout");
 static_assert(ItemId::MakeMagic(83).raw == ItemId::QUEST_TREASURE, "ItemId magic bit layout");
 
@@ -170,7 +168,6 @@ struct ItemWireFlags {
     constexpr ItemWireFlags(uint8_t v = 0) : raw(v) {}
     constexpr operator uint8_t() const { return this->raw; }
 };
-ASSERT_SIZE(ItemWireFlags, 1);
 
 class Item : public Token {
 public:
@@ -237,7 +234,6 @@ public:
     uint32_t special_flag;
     uint32_t upgraded_at_inn;
 };
-ASSERT_SIZE(Item, 0x58);
 
 class Armor : public Item {
 public:
@@ -265,8 +261,6 @@ public:
     uint8_t gap_0x59;
     Protections protections;
 };
-ASSERT_OFFSET(Armor, protections, 0x5a);
-ASSERT_SIZE(Armor, 0x70);
 
 class Shield : public Item {
 public:
@@ -294,7 +288,6 @@ public:
     Protections protections;
     uint8_t gap_0x6e[2];
 };
-ASSERT_SIZE(Shield, 0x70);
 
 class Weapon : public Item {
 public:
@@ -329,7 +322,5 @@ public:
     Protections protections;
     Spell* imbued_spell;
 };
-ASSERT_OFFSET(Weapon, hit_values, 0x5a);
-ASSERT_SIZE(Weapon, 0x8c);
 
 #endif

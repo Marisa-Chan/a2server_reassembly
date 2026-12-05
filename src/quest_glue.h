@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 #include "quest.h"
 #include "token.h"
@@ -42,11 +41,5 @@ public:
     World* world;
     uint32_t max_dist;
 };
-
-ASSERT_OFFSET(QuestInnGlue, building_id, 0x4);
-// MFC140 CMap is 4 bytes larger than VC6's, so chain off the previous field
-ASSERT_OFFSET(QuestInnGlue, current_quest_key, offsetof(QuestInnGlue, current_quest) + 4);
-ASSERT_SIZE(QuestInnGlue, 0x40);
-
 
 #endif

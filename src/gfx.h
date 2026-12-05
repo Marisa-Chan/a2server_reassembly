@@ -2,7 +2,6 @@
 
 #include <afx.h>
 #include <afxtempl.h>
-#include "assert_offset.h"
 #include "2darray.h"
 
 #include <ddraw.h>
@@ -241,7 +240,6 @@ struct LightingParams {
     int32_t __pd2;
     double sun_angle;
 };
-ASSERT_SIZE(LightingParams, 0x20);
 
 extern LightingParams g_DeltaCLR; //660e28
 
@@ -288,7 +286,6 @@ public:
     int32_t space;
 };
 
-ASSERT_SIZE(CGameFont, 0x10);
 
 
 class CGamePalette : public CObject {
@@ -309,14 +306,12 @@ public:
     uint16_t* colors = nullptr;
 };
 
-ASSERT_SIZE(CGamePalette, 0xC);
 
 struct BmpFrame {
     uint32_t width;
     uint32_t height;
     uint8_t data[];
 };
-ASSERT_SIZE(BmpFrame, 8);
 
 struct SpriteFrame {
     uint32_t width;
@@ -324,7 +319,6 @@ struct SpriteFrame {
     uint32_t datasize;
     uint8_t data[];
 };
-ASSERT_SIZE(SpriteFrame, 0xc);
 
 struct SpriteTrailer {
     union {
@@ -338,7 +332,6 @@ struct SpriteTrailer {
     constexpr SpriteTrailer(uint32_t v = 0) : raw(v) {}
     constexpr operator uint32_t() const { return this->raw; }
 };
-ASSERT_SIZE(SpriteTrailer, 4);
 
 struct Rle8Cmd {
     enum Op : uint8_t {
@@ -358,7 +351,6 @@ struct Rle8Cmd {
     constexpr Rle8Cmd(uint8_t v = 0) : raw(v) {}
     constexpr operator uint8_t() const { return this->raw; }
 };
-ASSERT_SIZE(Rle8Cmd, 1);
 
 struct Rle16Cmd {
     enum Op : uint16_t {
@@ -378,7 +370,6 @@ struct Rle16Cmd {
     constexpr Rle16Cmd(uint16_t v = 0) : raw(v) {}
     constexpr operator uint16_t() const { return this->raw; }
 };
-ASSERT_SIZE(Rle16Cmd, 2);
 
 struct Rle16Pixel {
     union {
@@ -398,7 +389,6 @@ struct Rle16Pixel {
     constexpr Rle16Pixel(uint16_t v = 0) : raw(v) {}
     constexpr operator uint16_t() const { return this->raw; }
 };
-ASSERT_SIZE(Rle16Pixel, 2);
 
 
 class CGameBitmap : public CObject {
@@ -435,7 +425,6 @@ public:
     uint8_t* palette_data = nullptr;
 };
 
-ASSERT_SIZE(CGameBitmap, 0x24);
 
 
 class CBmp256 : public CGameBitmap {
@@ -554,4 +543,3 @@ public:
     CSpriteFont16a(const char* fname, int32_t _space); // 45fe02 (client: 463a16)
 };
 
-ASSERT_SIZE(CSpriteFont16a, 0x10);

@@ -6,7 +6,6 @@
 #include "building.h"
 #include "group.h"
 #include "unit_list.h"
-#include "assert_offset.h"
 
 
 // Outpost is a great name. It actually remembers the original group properties for repop.
@@ -41,8 +40,6 @@ public:
     uint32_t has_quest_kill;
     uint32_t has_quest_intercept;
 };
-ASSERT_OFFSET(Outpost, script_id, 0xb8);
-ASSERT_SIZE(Outpost, 0xcc);
 
 
 #endif

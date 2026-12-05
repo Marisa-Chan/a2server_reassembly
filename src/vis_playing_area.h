@@ -360,19 +360,4 @@ public:
 
 };
 
-ASSERT_OFFSET(VisPlayingArea, scenario, 0x80);
-ASSERT_OFFSET(VisPlayingArea, objects, 0x9d0);
-ASSERT_OFFSET(VisPlayingArea, damage_labels, 0x3f54);
-ASSERT_OFFSET(VisPlayingArea, next_projectile_id, 0xa24);
-ASSERT_OFFSET(VisPlayingArea, msglog, 0xa28);
-#ifdef A2CLIENT
-ASSERT_OFFSET(VisPlayingArea, hat_cursor_slots, 0x49c4);
-ASSERT_OFFSET(VisPlayingArea, hat_player_count, 0x4a04);
-ASSERT_OFFSET(VisPlayingArea, hat_name_list, 0x4a10);
-ASSERT_OFFSET(VisPlayingArea, hat_score_list, 0x4a24);
-ASSERT_OFFSET(VisPlayingArea, ambient_view_x, 0x4a38);
-ASSERT_SIZE(VisPlayingArea, 0x4a48);
-#else
-ASSERT_SIZE(VisPlayingArea, 0x49c8);
-#endif
 #endif

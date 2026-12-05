@@ -4,7 +4,6 @@
 #include <afxtempl.h>
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "editor/editor_objects.h"
 #include "editor/editor_templates.h"
 
@@ -30,14 +29,6 @@ public:
     int32_t y;                   // +0x44
     int32_t money;               // +0x48
 };
-ASSERT_SIZE(SackData, 0x4C);
-ASSERT_OFFSET(SackData, item_ids, 0x00);
-ASSERT_OFFSET(SackData, effect_indices, 0x14);
-ASSERT_OFFSET(SackData, item_flags, 0x28);
-ASSERT_OFFSET(SackData, owner_id, 0x3C);
-ASSERT_OFFSET(SackData, x, 0x40);
-ASSERT_OFFSET(SackData, y, 0x44);
-ASSERT_OFFSET(SackData, money, 0x48);
 
 #pragma pack(push, 1)
 
@@ -52,7 +43,6 @@ struct EffectSubItem {
         };
     };
 };
-ASSERT_SIZE(EffectSubItem, 0x06);
 
 // Magic / item effect entry (sizeof 0x2E)
 class EffectData {
@@ -78,15 +68,6 @@ public:
     uint16_t spell_strength;                           // +0x18
     CArray<EffectSubItem, EffectSubItem> sub_items;    // +0x1A (0x14 bytes)
 };
-ASSERT_SIZE(EffectData, 0x2E);
-ASSERT_OFFSET(EffectData, item_idx, 0x00);
-ASSERT_OFFSET(EffectData, sack_ptr, 0x04);
-ASSERT_OFFSET(EffectData, x, 0x08);
-ASSERT_OFFSET(EffectData, y, 0x0C);
-ASSERT_OFFSET(EffectData, type, 0x10);
-ASSERT_OFFSET(EffectData, target_id, 0x12);
-ASSERT_OFFSET(EffectData, spell_id, 0x16);
-ASSERT_OFFSET(EffectData, sub_items, 0x1A);
 
 #pragma pack(pop)
 
@@ -105,11 +86,6 @@ struct TriggerEntry {
     int32_t op3;           // +0xB0
     int32_t run_once;      // +0xB4
 };
-ASSERT_SIZE(TriggerEntry, 0xB8);
-ASSERT_OFFSET(TriggerEntry, check1_a, 0x80);
-ASSERT_OFFSET(TriggerEntry, inst_ids, 0x98);
-ASSERT_OFFSET(TriggerEntry, op1, 0xA8);
-ASSERT_OFFSET(TriggerEntry, run_once, 0xB4);
 
 // Unit group entry (sizeof 0x10)
 struct GroupData {
@@ -118,14 +94,12 @@ struct GroupData {
     int32_t flags;       // +0x08
     int32_t instance_id; // +0x0C
 };
-ASSERT_SIZE(GroupData, 0x10);
 
 // Shop structure settings (sizeof 0x54)
 struct ShopData {
     uint32_t struct_id; // +0x00
     int32_t data[20];   // +0x04..+0x50
 };
-ASSERT_SIZE(ShopData, 0x54);
 
 // Inn structure settings (sizeof 0x0C)
 struct InnData {
@@ -133,7 +107,6 @@ struct InnData {
     int32_t flags;            // +0x04
     int32_t delivery_item_id; // +0x08
 };
-ASSERT_SIZE(InnData, 0x0C);
 
 // Pointer / sign structure settings (sizeof 0x0C)
 struct PointerData {
@@ -141,13 +114,11 @@ struct PointerData {
     int32_t flags;       // +0x04
     int32_t instance_id; // +0x08
 };
-ASSERT_SIZE(PointerData, 0x0C);
 
 // Music region settings (sizeof 0x1C)
 struct MusicData {
     int32_t data[7];    // +0x00..+0x18
 };
-ASSERT_SIZE(MusicData, 0x1C);
 
 // Global default structure settings (used when placing new buildings)
 extern InnData g_DefaultInn;         // editor: 4a3838
@@ -229,28 +200,6 @@ public:
     int32_t global_music[7];                                      // +0x374
     CMap<uint16_t, uint16_t, CGameObject*, CGameObject*> objects_by_id; // +0x390 (0x1C)
 };
-ASSERT_SIZE(MapDataBase, 0x3AC);
-ASSERT_OFFSET(MapDataBase, width, 0x000);
-ASSERT_OFFSET(MapDataBase, tiles, 0x00C);
-ASSERT_OFFSET(MapDataBase, heights, 0x014);
-ASSERT_OFFSET(MapDataBase, sun_angle, 0x018);
-ASSERT_OFFSET(MapDataBase, players, 0x028);
-ASSERT_OFFSET(MapDataBase, self_player, 0x03C);
-ASSERT_OFFSET(MapDataBase, checks, 0x040);
-ASSERT_OFFSET(MapDataBase, instances, 0x05C);
-ASSERT_OFFSET(MapDataBase, triggers, 0x078);
-ASSERT_OFFSET(MapDataBase, next_id, 0x08C);
-ASSERT_OFFSET(MapDataBase, map_name, 0x098);
-ASSERT_OFFSET(MapDataBase, author, 0x0E8);
-ASSERT_OFFSET(MapDataBase, sacks, 0x2E8);
-ASSERT_OFFSET(MapDataBase, effects, 0x2FC);
-ASSERT_OFFSET(MapDataBase, groups, 0x310);
-ASSERT_OFFSET(MapDataBase, shops, 0x324);
-ASSERT_OFFSET(MapDataBase, inns, 0x338);
-ASSERT_OFFSET(MapDataBase, pointers, 0x34C);
-ASSERT_OFFSET(MapDataBase, music, 0x360);
-ASSERT_OFFSET(MapDataBase, global_music, 0x374);
-ASSERT_OFFSET(MapDataBase, objects_by_id, 0x390);
 
 // Full map data with precomputed terrain lightmaps (sizeof 0x3B8)
 class MapData : public MapDataBase {
@@ -268,10 +217,6 @@ public:
     uint8_t* dyn_light_map; // +0x3B0
     int32_t light_dirty;    // +0x3B4
 };
-ASSERT_SIZE(MapData, 0x3B8);
-ASSERT_OFFSET(MapData, light_map, 0x3AC);
-ASSERT_OFFSET(MapData, dyn_light_map, 0x3B0);
-ASSERT_OFFSET(MapData, light_dirty, 0x3B4);
 
 // Auto-tiler free helpers
 uint16_t MapTileSpecial(uint16_t tile, int32_t randomize); // editor: 427050

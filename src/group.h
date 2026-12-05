@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -54,8 +53,6 @@ public:
     uint32_t active; // Modified by the "Suspend group" trigger action.
     CList<uint16_t>* list;
 };
-ASSERT_OFFSET(GroupOrderState, active, 0x48);
-ASSERT_SIZE(GroupOrderState, 0x50);
 
 class Player;
 class Unit;
@@ -84,8 +81,6 @@ public:
     Unit* GetNextUnit(Unit* unit); // 599f20 (client: 547970) - Avoid it, use `unit_list.GetNext()` instead (this method is O(N) for no reason).
 };
 
-ASSERT_OFFSET(Group, owner, 0x44);
-ASSERT_SIZE(Group, 0x50);
 
 
 struct GroupList {

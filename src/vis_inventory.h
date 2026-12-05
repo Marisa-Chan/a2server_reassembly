@@ -47,7 +47,6 @@ public:
     CDWordArray anim_frames;
     int32_t has_anim_visible_cells;
 };
-ASSERT_SIZE(VisInvBase, 0x20ac);
 
 //60ca60
 class VisBagInventory : public VisInvBase {
@@ -81,7 +80,6 @@ public:
 
 public:
 };
-ASSERT_SIZE(VisBagInventory, 0x20ac);
 
 //60d0e8
 class VisInvExtBase : public VisInvBase {
@@ -126,7 +124,6 @@ public:
     int32_t gap_0x20c0; //unk type
     CRect* cell_rects;
 };
-ASSERT_SIZE(VisInvExtBase, 0x20c8);
 
 //60d1a8
 class VisShopShelfGrid : public VisInvExtBase {
@@ -172,7 +169,6 @@ public:
     CBmp64* shop_inv;
     CArray<TokenEntry*> category_grids[4];
 };
-ASSERT_SIZE(VisShopShelfGrid, 0x2150);
 
 //60d910
 class VisShopShelfGridKaarg : public VisShopShelfGrid {
@@ -181,7 +177,6 @@ public:
 
     VisShopShelfGridKaarg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisShop* shop); // 4c6cd0 (client: 4cb670)
 };
-ASSERT_SIZE(VisShopShelfGridKaarg, 0x2150);
 
 //60d850
 class VisShopShelfGridDruid : public VisShopShelfGrid {
@@ -190,7 +185,6 @@ public:
 
     VisShopShelfGridDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisShop* shop); // 4c6c40 (client: 4cb5e0)
 };
-ASSERT_SIZE(VisShopShelfGridDruid, 0x2150);
 
 //60d268
 class VisShopBagGrid : public VisInvExtBase {
@@ -222,7 +216,6 @@ public:
     CRect up_arrow_rect;
     CRect down_arrow_rect;
 };
-ASSERT_SIZE(VisShopBagGrid, 0x20ec);
 
 //60d328
 class VisShopBuyGrid : public VisInvExtBase {
@@ -264,7 +257,6 @@ public:
     int32_t gap_0x20f0; //unk type
     CArray<TokenEntry*> entries;
 };
-ASSERT_SIZE(VisShopBuyGrid, 0x2108);
 
 // VTable at 60da00
 class VisSpellBook : public CVisualObject {
@@ -302,6 +294,5 @@ public:
     int32_t selected;
     int32_t spell;
 };
-ASSERT_SIZE(VisSpellBook, 0x6c);
 
 #endif

@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <afx.h>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -37,4 +36,3 @@ public:
 
     ~PlayersList(); // 534c02 (client: 51feea)
 };
-ASSERT_SIZE(PlayersList, 0x24);

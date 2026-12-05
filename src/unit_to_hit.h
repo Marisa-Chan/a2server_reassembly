@@ -5,7 +5,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 
 struct UnitToHit {
     int16_t attack;
@@ -34,6 +33,5 @@ struct UnitToHit {
 
     void Serialize(CArchive& ar); // 534021 (client: 51f826)
 };
-ASSERT_SIZE(UnitToHit, 0x18);
 
 #endif

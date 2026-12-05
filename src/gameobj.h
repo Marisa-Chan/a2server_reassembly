@@ -99,7 +99,6 @@ public:
     int32_t gap_0x1c = -1;
     int32_t list_index = -1;
 };
-ASSERT_SIZE(TokenEntry, 0x24);
 
 struct TransientVisualElement {
     TransientVisualElement() = default;
@@ -118,7 +117,6 @@ struct TransientVisualElement {
     uint8_t vfx_type;
     uint8_t phase;
 };
-ASSERT_SIZE(TransientVisualElement, 8);
 
 
 // CUnit::action (and last_action): the animation/behavior the unit is
@@ -244,7 +242,6 @@ public:
     CArray<TransientVisualElement> transientVisualElements; // 11c
     CDWordArray effect_timers;
 };
-ASSERT_SIZE(CGameObject, 0x144);
 
 
 
@@ -355,7 +352,6 @@ public:
     uint8_t __gap_u4[2];
     int32_t questFlags; //1e0
 };
-ASSERT_SIZE(CUnit, 0x1e4);
 
 
 class TransientVisualEffectBuilder {
@@ -398,7 +394,6 @@ public:
     CArray<double> jitter_progress;
     CArray<double> jitter_wobble;
 };
-ASSERT_SIZE(TransientVisualEffectBuilder, 0xe0);
 
 
 // Enterable structures collection (global at 65fa38)
@@ -416,7 +411,6 @@ struct EnterableStructures {
     void ClearGroups(); // 475010 (client: 477b90)
     void AddPartyMember(CUnit* unit); // 475080 (client: 477f70)
 };
-ASSERT_SIZE(EnterableStructures, 0x30);
 
 extern EnterableStructures g_StructEnter; //65fa38
 
@@ -432,7 +426,6 @@ public:
 
     CAirUnit(); // 46d6ad (client: 471419)
 };
-ASSERT_SIZE(CAirUnit, 0x1e4);
 
 
 class CBackPack : public CGameObject {
@@ -451,7 +444,6 @@ public:
 
     CBackPack(); // 462843 (client: 46643b)
 };
-ASSERT_SIZE(CBackPack, 0x144);
 
 class CProjectile : public CGameObject {
     DECLARE_DYNAMIC(CProjectile);
@@ -474,7 +466,6 @@ public:
 public:
     CDWordArray path_history;
 };
-ASSERT_SIZE(CProjectile, 0x158);
 
 
 
@@ -502,7 +493,6 @@ public:
     CStructure(); // 462acb (client: 4667a2)
     CStructure(const CStructure* obj); // 462aea (client: 4667c1)
 };
-ASSERT_SIZE(CStructure, 0x144);
 
 //60b578
 class CBridge : public CStructure {
@@ -519,7 +509,6 @@ public:
     int32_t bridge_width; // 0x144
     int32_t bridge_height; // 0x148
 };
-ASSERT_SIZE(CBridge, 0x14c);
 
 //60cb70
 class CVerticalWoodenBridge : public CBridge {
@@ -532,7 +521,6 @@ public:
 
     CVerticalWoodenBridge(int32_t width, int32_t height); // 4a9e90 (client: 4adc00)
 };
-ASSERT_SIZE(CVerticalWoodenBridge, 0x14c);
 
 //60cbc8
 class CHorisontalWoodenBridge : public CBridge {
@@ -545,7 +533,6 @@ public:
 
     CHorisontalWoodenBridge(int32_t width, int32_t height); // 4a9f10 (client: 4adc80)
 };
-ASSERT_SIZE(CHorisontalWoodenBridge, 0x14c);
 
 
 

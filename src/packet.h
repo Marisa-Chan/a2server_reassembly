@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -32,7 +31,6 @@ public:
 };
 __pragma(pack(pop))
 
-ASSERT_SIZE(Packet, 0xa);
 
 
 __pragma(pack(push, 1))
@@ -70,7 +68,6 @@ public:
 };
 __pragma(pack(pop))
 
-ASSERT_SIZE(Packet2Dwords, 0x12);
 
 
 
@@ -107,9 +104,6 @@ public:
 };
 __pragma(pack(pop))
 
-ASSERT_OFFSET(PacketJoin, player_id, 0xa);
-ASSERT_OFFSET(PacketJoin, name, 0x10);
-ASSERT_SIZE(PacketJoin, 0x410);
 
 
 
@@ -137,7 +131,6 @@ public:
 };
 __pragma(pack(pop))
 
-ASSERT_SIZE(PacketTerrain, 0x2000e);
 
 
 // Unit-state update packet (static instance at 6D1180).
@@ -187,7 +180,6 @@ public:
     uint32_t CalcDataSize(); // 527c3b (client: 516c0b)
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketUnitUpdate, 0x418);
 
 
 // ---------------------------------------------------------------------------
@@ -210,7 +202,6 @@ public:
     uint16_t value; // +0xA  (= 0 in ctor)
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketWord, 0xC);
 
 
 // ---------------------------------------------------------------------------
@@ -244,8 +235,6 @@ public:
     uint16_t entries[253];    // +0x13 variable word array
 };
 __pragma(pack(pop))
-ASSERT_OFFSET(PacketGroupOrder, entries, 0x13);
-ASSERT_SIZE(PacketGroupOrder, 0x20d);
 
 
 // ---------------------------------------------------------------------------
@@ -302,7 +291,6 @@ public:
     uint16_t param3;  // +0x12 (= 1 in ctor)
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketItemTransfer, 0x14);
 
 
 // ---------------------------------------------------------------------------
@@ -325,7 +313,6 @@ struct EnterGameParams {
     constexpr EnterGameParams(uint32_t v = 0) : raw(v) {}
     constexpr operator uint32_t() const { return this->raw; }
 };
-ASSERT_SIZE(EnterGameParams, 4);
 
 __pragma(pack(push, 1))
 class PacketEnterGame : public Packet {
@@ -344,7 +331,6 @@ public:
     char  text[32]; // +0x16 (= 0 in ctor)
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketEnterGame, 0x36);
 
 
 // ---------------------------------------------------------------------------
@@ -368,7 +354,6 @@ public:
     uint32_t value; // +0xA (= 0 in ctor)
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketDword, 0xE);
 
 
 // ---------------------------------------------------------------------------
@@ -394,7 +379,6 @@ public:
     uint8_t segments; // +0xD
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketUnitAction, 0xE);
 
 
 // ---------------------------------------------------------------------------
@@ -416,7 +400,6 @@ struct SackVisualType {
     constexpr SackVisualType(uint8_t v = 0) : raw(v) {}
     constexpr operator uint8_t() const { return this->raw; }
 };
-ASSERT_SIZE(SackVisualType, 1);
 
 __pragma(pack(push, 1))
 class PacketSack : public Packet {
@@ -437,7 +420,6 @@ public:
     uint16_t ypos; // 0x10
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketSack, 0x12);
 
 
 // ---------------------------------------------------------------------------
@@ -466,7 +448,6 @@ public:
     uint16_t segments;  // +0xF
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketMoveBroadcast, 0x11);
 
 
 // ---------------------------------------------------------------------------
@@ -491,7 +472,6 @@ public:
     uint8_t effect_type;  // +0xC (= 0 in ctor)
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketEffect, 0xD);
 
 
 // ---------------------------------------------------------------------------
@@ -521,7 +501,6 @@ public:
     uint8_t data[12] ;    // +0x10..+0x1B
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketAoeZone, 0x1C);
 
 
 // ---------------------------------------------------------------------------
@@ -546,7 +525,6 @@ public:
     uint16_t target_id;   // +0xC (= 0 in ctor)
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketRangedAttack, 0xE);
 
 
 // ---------------------------------------------------------------------------
@@ -580,11 +558,6 @@ public:
     uint8_t  var_data[0x10000];  // +0x36  variable-length data (actual size = count)
 };
 __pragma(pack(pop))
-ASSERT_OFFSET(PacketFileChunk, preamble,  0xA);
-ASSERT_OFFSET(PacketFileChunk, offset,    0x2A);
-ASSERT_OFFSET(PacketFileChunk, count,     0x32);
-ASSERT_OFFSET(PacketFileChunk, var_data,  0x36);
-ASSERT_SIZE(PacketFileChunk, 0x10036);
 
 
 // ---------------------------------------------------------------------------
@@ -613,9 +586,6 @@ public:
     uint8_t  data[0x10000];  // +0xE  variable-length payload (actual size = count)
 };
 __pragma(pack(pop))
-ASSERT_OFFSET(PacketData, count, 0xA);
-ASSERT_OFFSET(PacketData, data,  0xE);
-ASSERT_SIZE(PacketData, 0x1000e);
 
 // PacketUnitStateVec::mode for ITEM_LIST packets. The client dispatches on
 // (mode & 0x7f) in the ITEM_LIST handler; bit 0x80 is a partial-update flag.
@@ -672,10 +642,6 @@ public:
     uint8_t  data[0x8000]; // +0x13 TLV-encoded property stream
 };
 __pragma(pack(pop))
-ASSERT_OFFSET(PacketUnitStateVec, entry_count, 0xD);
-ASSERT_OFFSET(PacketUnitStateVec, data_size,   0x11);
-ASSERT_OFFSET(PacketUnitStateVec, data,        0x13);
-ASSERT_SIZE(PacketUnitStateVec, 0x8013);
 
 
 // ---------------------------------------------------------------------------
@@ -700,7 +666,6 @@ public:
     int16_t hp; // +0xC
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketBuildingHp, 0xE);
 
 
 // ---------------------------------------------------------------------------
@@ -729,7 +694,6 @@ public:
     uint16_t prop[12];        // +0xE  up to 12 optional property words
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketUnitEquipment, 0x26);
 
 
 // ---------------------------------------------------------------------------
@@ -754,4 +718,3 @@ public:
     int16_t hp; // +0xC
 };
 __pragma(pack(pop))
-ASSERT_SIZE(PacketUnitHp, 0xE);

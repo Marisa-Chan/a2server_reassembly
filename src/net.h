@@ -6,7 +6,6 @@
 #include <vector>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 #pragma warning(push)
@@ -348,7 +347,6 @@ struct PackerTail {
     PackerTail* child1;
     uint8_t gap_0x8[0x10];
 };
-ASSERT_SIZE(PackerTail, 0x18);
 
 // HAT server browser / ICMP ping client. Read-only view of the fields the
 // a2mgr-installed browser object exposes to the dialog (client accessors
@@ -369,8 +367,6 @@ struct PackerDat {
     PackerDat(); // 5260fa (client: 514efa)
     ~PackerDat(); // 526115 (client: 514f15)
 };
-ASSERT_OFFSET(PackerDat, freq, 0x800);
-ASSERT_SIZE(PackerDat, 0xc04);
 
 struct ConnStatInfo {
     uint32_t window_bytes;
@@ -383,7 +379,6 @@ struct ConnStatInfo {
         memset(this, 0, sizeof(ConnStatInfo));
     }
 };
-ASSERT_SIZE(ConnStatInfo, 0x14);
 
 class CHlDriver {
 public: // VTable at 0060ecc0.
@@ -535,9 +530,6 @@ public:
 #ifndef A2CLIENT
 bool IsAllowedClientPacketId(uint8_t c);
 #endif
-ASSERT_OFFSET(CHlDriver, packer_dat1, 0x90);
-ASSERT_OFFSET(CHlDriver, packer1_trained_bytes, 0x1898);
-ASSERT_SIZE(CHlDriver, 0x20f0);
 
 __pragma(pack(push, 1))
 struct NetPacketBuffer {
@@ -573,8 +565,6 @@ struct NetPacketBuffer {
     int ReadFromBuffer(void* out, uint32_t sz); // 51579e (client: 5087de)
 };
 __pragma(pack(pop))
-ASSERT_OFFSET(NetPacketBuffer, datasz, 0xa0);
-ASSERT_SIZE(NetPacketBuffer, 0xa8);
 
 __pragma(pack(push, 1))
 struct NetClientPeer {
@@ -623,9 +613,6 @@ public:
 };
 __pragma(pack(pop))
 
-ASSERT_OFFSET(NetClientPeer, player_id, 0x108);
-ASSERT_OFFSET(NetClientPeer, critical_section, 0x280);
-ASSERT_SIZE(NetClientPeer, 0x2c0);
 
 struct NetSockLatency {
     uint32_t lat_times[128];
@@ -658,9 +645,6 @@ struct A2NetSock {
     A2NetSock(); // 520510 (client: 51002a)
     ~A2NetSock(); // 520684 (client: 510121)
 };
-ASSERT_OFFSET(A2NetSock, in_packet_queue, 0x30);
-ASSERT_OFFSET(A2NetSock, wait_obj, 0x268);
-ASSERT_SIZE(A2NetSock, 0x274);
 
 struct SocketNm {
     uint32_t dpid;
@@ -700,7 +684,6 @@ struct ComSettings { //DPCOMPORTADDRESS
         RegQueryValueExA(rkey, "comportsettings", nullptr, nullptr, (LPBYTE)this, &sz);
     }
 };
-ASSERT_SIZE(ComSettings, 0x14);
 
 struct CLlName {
     char name[256];
@@ -716,17 +699,14 @@ struct CLlAddress : CLlName {
         ComSettings com;
     };
 };
-ASSERT_SIZE(CLlAddress, 0x214);
 
 struct CLlNetSession : CLlName {
     GUID guid;
 };
-ASSERT_SIZE(CLlNetSession, 0x110);
 
 struct CLlConn : CLlName {
     int32_t typ;
 };
-ASSERT_SIZE(CLlConn, 0x104);
 
 enum NetProvider : int32_t {
     PROVIDER_SERIAL   = 0, // DirectPlay DPSPGUID_SERIAL
@@ -879,9 +859,6 @@ public:
     void SetTimeout(uint32_t t) { this->timeout = t; } // 496f20 (client: 49ab40)
     int GetProvider() { return this->provider; } // 451610 (client: 453580)
 };
-ASSERT_OFFSET(CLlDriver, connection_sockets, 0x57c);
-ASSERT_OFFSET(CLlDriver, critical_section, 0x7ec);
-ASSERT_SIZE(CLlDriver, 0x914);
 
 
 

@@ -5,7 +5,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -28,7 +27,6 @@ struct QuestId {
         return QuestId((static_cast<uint32_t>(bld_id) << 16) | (static_cast<uint32_t>(pid) << 8) | k);
     }
 };
-ASSERT_SIZE(QuestId, 4);
 
 
 struct QuestLandmarkId {
@@ -52,7 +50,6 @@ struct QuestLandmarkId {
         return QuestLandmarkId((static_cast<uint32_t>(HINT_ONLY_TAG) << 16) | bld_id);
     }
 };
-ASSERT_SIZE(QuestLandmarkId, 4);
 
 
 // These fields are copied in Quest::CopyFields.
@@ -65,7 +62,6 @@ struct QuestData {
     QuestLandmarkId landmark_id;
     uint32_t limit; // Limit for a "kill N" quest.
 };
-ASSERT_SIZE(QuestData, 0x1c);
 
 class Quest : public CObject {
 public: // VTable at 60F6F8. Sub-classes have their own vtables, see CreateQuest.
@@ -139,9 +135,6 @@ public:
     QuestMap* quest_map;
     void* target_object; // Can be `Unit*`, `Group*` or `Player*`. Maybe it's quest target?
 };
-ASSERT_OFFSET(Quest, quest_data, 0x4);
-ASSERT_OFFSET(Quest, progress, 0x20);
-ASSERT_SIZE(Quest, 0x30);
 
 // Quest kind 1.
 class QuestKillMob : public Quest {

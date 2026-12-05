@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <afx.h>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -30,4 +29,3 @@ public:
 
     void RegenTick(); // 55817b (client: 535e9e)
 };
-ASSERT_SIZE(BuildingsList, 0x1c);

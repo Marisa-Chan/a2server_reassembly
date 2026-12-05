@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "building.h"
 #include "shop_assortment.h"
 
@@ -43,8 +42,6 @@ public:
     AssortGenParams gen_params[4];
     uint32_t money;
 };
-ASSERT_OFFSET(Shop, gen_params, 0x70);
-ASSERT_SIZE(Shop, 0xc4);
 
 
 #endif

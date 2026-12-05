@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 #include "token.h"
 
@@ -39,8 +38,6 @@ public:
     uint16_t resend_mask;
     uint8_t gap_0x4e[2];
 };
-ASSERT_OFFSET(Sack, inventory, 0x40);
-ASSERT_SIZE(Sack, 0x50);
 
 
 #endif

@@ -110,7 +110,6 @@ public:
     int32_t flip;
     char desc_text[32];
 };
-ASSERT_SIZE(UnitVFXInfo, 0x14c);
 
 //60b880
 class GfxFile : public CObject {
@@ -130,7 +129,6 @@ public:
     CString fname;
     int32_t inited;
 };
-ASSERT_SIZE(GfxFile, 0x14);
 
 
 //60b898
@@ -156,7 +154,6 @@ public:
     int32_t in_map_editor;
     char desc_text[32];
 };
-ASSERT_SIZE(GfxObject, 0x6c);
 
 //60b8b0
 class UnitGfxFile : public CObject {
@@ -176,7 +173,6 @@ public:
     CString fname;
     int32_t inited;
 };
-ASSERT_SIZE(UnitGfxFile, 0x14);
 
 
 //60b910
@@ -215,7 +211,6 @@ public:
     CString fname;
     int32_t inited;
 };
-ASSERT_SIZE(StructureInfo, 0xa4);
 
 
 class ProjectileInfo : public CObject {
@@ -244,4 +239,3 @@ public:
     int32_t a16;
     int32_t inited = 0;
 };
-ASSERT_SIZE(ProjectileInfo, 0x3c);

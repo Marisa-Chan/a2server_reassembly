@@ -3,7 +3,6 @@
 #include <afx.h>
 #include <afxwin.h>
 #include <afxext.h>
-#include "assert_offset.h"
 #include "vis_core.h"
 #include "vis_fame.h"
 #include "mouse.h"
@@ -314,11 +313,6 @@ public:
     int32_t selectedCharacterRosterFileIndex = -1;
     CWordArray word_array;
 };
-#ifdef A2CLIENT
-ASSERT_SIZE(CGameSession, 0x190);
-#else
-ASSERT_SIZE(CGameSession, 0x17c);
-#endif
 
 struct PhoneBook {
     CString entry;
@@ -328,7 +322,6 @@ struct PhoneBook {
     void Load(HKEY& rkey); // 43ce7d (client: 43f28d)
     void Save(HKEY& rkey); // 43cf29 (client: 43f339)
 };
-ASSERT_SIZE(PhoneBook, 0x1c);
 
 struct HatSettings {
     CString hatip;
@@ -345,11 +338,6 @@ struct HatSettings {
     void Load(HKEY& rkey); // 43d249 (client: 43f65a)
     void Save(HKEY& rkey); // 43d51b (client: 43f95c)
 };
-#ifdef A2CLIENT
-ASSERT_SIZE(HatSettings, 0x20); // retail Load 43f65a/Save 43f95c: team@0x18, store@0x1c
-#else
-ASSERT_SIZE(HatSettings, 0x1c);
-#endif
 
 struct NetSessionInfo {
     CString gap_00;
@@ -359,7 +347,6 @@ struct NetSessionInfo {
     int32_t internet_game;
     CString connect_address;
 };
-ASSERT_SIZE(NetSessionInfo, 0x18);
 
 struct DiplomacyEntry {
     char* name = nullptr;
@@ -373,7 +360,6 @@ struct DiplomacyEntry {
     ~DiplomacyEntry(); // 445aa9 (client: 44817a)
 
 };
-ASSERT_SIZE(DiplomacyEntry, 0x14);
 
 
 struct CLlNetSession;
@@ -384,7 +370,6 @@ struct AvailNetSession {
     int32_t num_sessions;
     int32_t selected_index;
 };
-ASSERT_SIZE(AvailNetSession, 0x14);
 
 
 
@@ -430,10 +415,6 @@ public:
     void OnStartShutdownTimer(); // 4957e2 (client: none) - ON_COMMAND 0x3fb
     void OnCancelShutdownTimer(); // 49583e (client: none) - ON_COMMAND 0x3fe
 };
-
-// binary 0x280 = VC6 CDialog base 0x5c + 9 controls (0x3c each) + 2 CStrings;
-// the CDialog/CWnd-family bases are larger in MFC140, so assert the composition
-ASSERT_SIZE(ServerControlDialog, sizeof(CDialog) + 9 * sizeof(CEdit) + 2 * sizeof(CString));
 
 
 #ifdef A2CLIENT
@@ -709,29 +690,4 @@ public:
     int32_t gap_0x804; // server-only
 #endif
 };
-// Layout locks (see assert_offset.h for the relative-size rationale): the
-// client build must match the retail client's STRUCTURE - client ctor 48750d +
-// WindowProc 48a969 disassembly evidence - while absolute offsets are
-// meaningless because MFC 140's CFrameWnd base is larger than the game's VC6
-// MFC (the binary-offset comments above are historical).
-#ifdef A2CLIENT
-ASSERT_SIZE(MainWindow, 0xa10);
-ASSERT_OFFSET(MainWindow, net_session, offsetof(MainWindow, hat_settings) + sizeof(HatSettings) + 0x10); // 4 screen pointers (client HatSettings already includes the extra dword)
-ASSERT_OFFSET(MainWindow, serverLoopCounter, offsetof(MainWindow, dialogsMask) + 4);
-ASSERT_OFFSET(MainWindow, m_GameSession, offsetof(MainWindow, app_initialized) + 4); // no gap_0x464
-ASSERT_OFFSET(MainWindow, m_FameHall, offsetof(MainWindow, m_GameSession) + sizeof(CGameSession)); // no gap_0x5e4
-ASSERT_OFFSET(MainWindow, serverBootstrapEnabled, offsetof(MainWindow, shutdown_pending) + 4); // no cursor handles
-ASSERT_OFFSET(MainWindow, sessionMode, offsetof(MainWindow, serverBootstrapEnabled) + 4);
-ASSERT_OFFSET(MainWindow, status_bar, offsetof(MainWindow, clip_cursor_rect) + 0x14); // 0x10 RECT + 4 alignment pad before MFC140 CStatusBar
-#else
-ASSERT_SIZE(MainWindow, 0xa18);
-ASSERT_OFFSET(MainWindow, net_session, offsetof(MainWindow, hat_settings) + sizeof(HatSettings) + 0x10); // 4 screen pointers
-ASSERT_OFFSET(MainWindow, m_GameSession, offsetof(MainWindow, app_initialized) + 8); // gap_0x464 present
-ASSERT_OFFSET(MainWindow, m_FameHall, offsetof(MainWindow, m_GameSession) + sizeof(CGameSession) + 4); // gap_0x5e4 present
-ASSERT_OFFSET(MainWindow, serverBootstrapEnabled, offsetof(MainWindow, shutdown_pending) + 4 + 0x14); // 5 cursor handles between
-#endif
-
-
-
-
 

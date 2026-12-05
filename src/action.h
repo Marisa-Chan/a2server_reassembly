@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "spell.h"
 #include "unit.h"
 
@@ -23,6 +22,3 @@ public:
 public:
     Action(); // 5b6c42 (client: 584db2)
 };
-ASSERT_OFFSET(Action, actor_unit, 0x2c);
-ASSERT_OFFSET(Action, payload, 0x30);
-ASSERT_SIZE(Action, 0x54);

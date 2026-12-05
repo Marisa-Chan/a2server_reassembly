@@ -389,7 +389,6 @@
     <ClInclude Include="2darray.h" />
     <ClInclude Include="action.h" />
     <ClInclude Include="alm.h" />
-    <ClInclude Include="assert_offset.h" />
     <ClInclude Include="bitset.h" />
     <ClInclude Include="building.h" />
     <ClInclude Include="buildings_list.h" />

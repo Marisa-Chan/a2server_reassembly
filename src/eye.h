@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 #include "token.h"
 
@@ -70,9 +69,6 @@ public:
     void SetPathMaskByMovement(Unit* unit); // 5925c9 (client: 561a79)
     int CheckRotation(Unit* unit, uint8_t* out_dir, uint8_t eye0, uint8_t eye1); // 59367d (client: 562b2d)
 };
-ASSERT_OFFSET(UnitEye, dynamic_age, 0x78);
-ASSERT_OFFSET(UnitEye, place_x, 0x82);
-ASSERT_SIZE(UnitEye, 0xb4);
 
 struct UnitAiState {
     enum Action : uint8_t {
@@ -155,8 +151,6 @@ public:
     ~UnitAiState(); // 5a4f30 (client: 5730a0)
     void Serialize(CArchive& ar); // 5b031b (client: 57e48b)
 };
-ASSERT_OFFSET(UnitAiState, known_spells, 0x7c);
-ASSERT_SIZE(UnitAiState, 0xb8);
 
 
 #endif

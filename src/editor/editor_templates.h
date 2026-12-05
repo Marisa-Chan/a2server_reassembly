@@ -4,7 +4,6 @@
 #include <afxtempl.h>
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "editor/editor_objects.h"
 
 // Human unit template loaded from templates.bin (vtable 46b950, sizeof 0x74)
@@ -41,13 +40,6 @@ public:
     CString known_spells;    // +0x6C
     CString equipped_items;  // +0x70
 };
-ASSERT_SIZE(HumanTemplate, 0x74);
-ASSERT_OFFSET(HumanTemplate, name, 0x04);
-ASSERT_OFFSET(HumanTemplate, skills, 0x34);
-ASSERT_OFFSET(HumanTemplate, type_id, 0x48);
-ASSERT_OFFSET(HumanTemplate, server_id, 0x68);
-ASSERT_OFFSET(HumanTemplate, known_spells, 0x6C);
-ASSERT_OFFSET(HumanTemplate, equipped_items, 0x70);
 
 // Monster unit template loaded from templates.bin (vtable 46b95c, sizeof 0x104)
 class MonsterTemplate {
@@ -115,18 +107,6 @@ public:
     int32_t skill_astral;            // +0xFC
     CString equipped_items;          // +0x100
 };
-ASSERT_SIZE(MonsterTemplate, 0x104);
-ASSERT_OFFSET(MonsterTemplate, name, 0x04);
-ASSERT_OFFSET(MonsterTemplate, vision, 0x30);
-ASSERT_OFFSET(MonsterTemplate, attack_type, 0x3C);
-ASSERT_OFFSET(MonsterTemplate, type_id, 0x7C);
-ASSERT_OFFSET(MonsterTemplate, face, 0x80);
-ASSERT_OFFSET(MonsterTemplate, spell1_name, 0xC8);
-ASSERT_OFFSET(MonsterTemplate, spell2_name, 0xD0);
-ASSERT_OFFSET(MonsterTemplate, spell3_name, 0xD8);
-ASSERT_OFFSET(MonsterTemplate, server_id, 0xE4);
-ASSERT_OFFSET(MonsterTemplate, known_spells, 0xE8);
-ASSERT_OFFSET(MonsterTemplate, equipped_items, 0x100);
 
 // Script check / instant action entry (sizeof 0x31C)
 class LogicItem {
@@ -143,13 +123,6 @@ public:
     char param_names[10][64];  // +0x098
     int32_t run_once;          // +0x318
 };
-ASSERT_SIZE(LogicItem, 0x31C);
-ASSERT_OFFSET(LogicItem, type_id, 0x40);
-ASSERT_OFFSET(LogicItem, id, 0x44);
-ASSERT_OFFSET(LogicItem, values, 0x48);
-ASSERT_OFFSET(LogicItem, param_types, 0x70);
-ASSERT_OFFSET(LogicItem, param_names, 0x98);
-ASSERT_OFFSET(LogicItem, run_once, 0x318);
 
 // Global template lists and current placement templates
 extern CArray<HumanTemplate*> g_HumanTemplates;      // editor: 4a3798

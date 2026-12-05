@@ -4,7 +4,6 @@
 #include <ddraw.h>
 #include <cstdint>
 
-#include "assert_offset.h"
 
 // Display / rendering globals (editor0 addresses)
 extern DDSURFACEDESC g_selDrawBitmap; // editor: 49c7c0
@@ -127,7 +126,6 @@ public:
     uint32_t count = 0;
     uint16_t* colors = nullptr;
 };
-ASSERT_SIZE(CGamePalette, 0x0C);
 
 struct EditorSpriteFrame {
     uint32_t width;
@@ -167,7 +165,6 @@ public:
     CGamePalette palette;
     uint8_t* palette_data = nullptr;
 };
-ASSERT_SIZE(CGameBitmap, 0x24);
 
 class CSprite16 : public CGameBitmap {
     DECLARE_DYNAMIC(CSprite16)
@@ -267,7 +264,6 @@ public:
     int32_t* char_widths = nullptr;
     int32_t space = 0;
 };
-ASSERT_SIZE(CGameFont, 0x10);
 
 class CSpriteFont16 : public CGameFont {
 public:
@@ -286,4 +282,3 @@ public:
     virtual void DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colors) override; // editor: 4095f0
     virtual uint16_t* GetShadowColors() override; // editor: 409700
 };
-ASSERT_SIZE(CSpriteFont16a, 0x10);

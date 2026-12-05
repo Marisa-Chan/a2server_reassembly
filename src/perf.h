@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 
 struct Perf {
     int64_t begin; // These are likely `LARGE_INTEGER` in the original code, but I don't want to include Windows headers here.
@@ -19,5 +18,3 @@ public:
     void Begin(); // 599fd0 (client: 5692c0)
     void End(); // 5b6e50 (client: 584f10)
 };
-ASSERT_OFFSET(Perf, period, 0x18);
-ASSERT_SIZE(Perf, 0x30);

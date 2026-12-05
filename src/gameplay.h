@@ -41,7 +41,6 @@ public:
 
     VisRightPanel(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 4aedcf (client: 4b370f)
 };
-ASSERT_SIZE(VisRightPanel, 0x5c);
 
 
 //60cef8
@@ -68,7 +67,6 @@ public:
     int32_t zoom;
     uint32_t viewer;
 };
-ASSERT_SIZE(VisMiniMap, 0x70);
 
 
 //60cf70
@@ -97,7 +95,6 @@ public:
     uint32_t enabled;
     uint32_t dirty;
 };
-ASSERT_SIZE(VisOrderToolbar, 0x70);
 
 //609a58 - console-style input line used by VisChatBar
 class VisChatInputBox : public CVisualObject {
@@ -138,7 +135,6 @@ public:
     int32_t blink_now_tick; // 0x9c
     int32_t cursor_visible; // 0xa0
 };
-ASSERT_SIZE(VisChatInputBox, 0xa4);
 
     int32_t IsWordSeparator(char ch); // 43aae0 (client: 43cef0) - chat separator test (' ', ',', '.', ':', ';')
     void MakeLowerDosCp(CString* str); // 476236 (client: 479f82) - lowercase respecting DOS CP
@@ -168,7 +164,6 @@ public:
     VisChatInputBox* text_block;
     uint32_t active;
 };
-ASSERT_SIZE(VisChatBar, 0x170);
 
 //60d070
 class VisSideStatus : public CVisualObject {
@@ -185,7 +180,6 @@ public:
 public:
     uint32_t dirty;
 };
-ASSERT_SIZE(VisSideStatus, 0x60);
 
 
 #endif

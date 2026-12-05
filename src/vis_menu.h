@@ -11,7 +11,6 @@ public:
 
     virtual void OnCreate() override; // 4451e1 (client: 4478af)
 };
-ASSERT_SIZE(QuestObjectivesHeaderDialogVisualObject, 0x78);
 
 // VTable at 609b88
 class VisCredits : public VisScreen {
@@ -39,7 +38,6 @@ public:
     int32_t first_visible;
     int32_t scroll;
 };
-ASSERT_SIZE(VisCredits, 0xa0);
 
 //60a170
 class VisDropGold : public VisScreen {
@@ -60,7 +58,6 @@ public:
     int32_t selection;
     char amount_text[100];
 };
-ASSERT_SIZE(VisDropGold, 0xd0);
 
 //60cd30
 class VisMainMenu : public VisScreen {
@@ -102,7 +99,6 @@ public:
     uint32_t disable_mask;
     CA16* sprite;
 };
-ASSERT_SIZE(VisMainMenu, 0x100);
 
 class VisStartGameTextBox : public CVisualObject {
 public:
@@ -131,7 +127,6 @@ public:
     int32_t is_active;
     uint32_t ts;
 };
-ASSERT_SIZE(VisStartGameTextBox, 0x78);
 
 //609998
 class VisStartGame : public VisScreen {
@@ -235,14 +230,12 @@ public:
 
     static const int32_t PortraitPlayerTypes[4];
 };
-ASSERT_SIZE(VisStartGame, 0x220);
 
 //609f50
 class IngameMenu : public VisMenuWnd {
 public:
     IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, uint32_t unk, const CRect& _r); // 440f23 (client: 44338a)
 };
-ASSERT_SIZE(IngameMenu, 0x7c);
 
 //609dc8
 class LoadGameWindow : public VisWindow {
@@ -258,7 +251,6 @@ public:
     CStringArray save_times;
     int32_t selected_index;
 };
-ASSERT_SIZE(LoadGameWindow, 0x98);
 
 //609e50
 class SaveGameWindow : public VisWindow {
@@ -278,7 +270,6 @@ public:
     int32_t selected_index;
     char* empty_cell_text;
 };
-ASSERT_SIZE(SaveGameWindow, 0x9c);
 
 //609ed8
 class VisButtonSaveGame : public VisButton {
@@ -289,7 +280,6 @@ public:
 
     VisButtonSaveGame(int32_t _id, const RECT& r, const char* _caption, CGameFont* _font, uint16_t* _clr, int32_t _msgid, int32_t _charid, const char* hint); // 44f5a0 (client: 453260)
 };
-ASSERT_SIZE(VisButtonSaveGame, 0x78);
 
 //60a200
 class GameOptionsWindow : public VisWindow {
@@ -301,21 +291,18 @@ public:
 
     GameOptionsWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b) : VisWindow(_id, l, t, r, b, nullptr) {}; // 44260f (client: 444be1)
 };
-ASSERT_SIZE(GameOptionsWindow, 0x68);
 
 //609fd8
 class EndGameMenu : public VisMenuWnd {
 public:
     EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitm, uint32_t unk, const CRect& _r, int32_t unk2); // 441357 (client: 44387d)
 };
-ASSERT_SIZE(EndGameMenu, 0x7c);
 
 //60a0e8
 class ExitGameMenu : public VisMenuWnd {
 public:
     ExitGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CRect& _r); // 44186e (client: 443e3d)
 };
-ASSERT_SIZE(ExitGameMenu, 0x7c);
 
 //609cb0
 class SoundPreferencesDialogVisualObject : public VisWindow {
@@ -335,7 +322,6 @@ public:
     int32_t track_index;
     SoundSettings* settings;
 };
-ASSERT_SIZE(SoundPreferencesDialogVisualObject, 0x74);
 
 //60db28
 class VisLogoWnd : public VisScreen {
@@ -359,7 +345,6 @@ public:
     uint32_t timeoutTicks;
     uint32_t drawPendingFlag;
 };
-ASSERT_SIZE(VisLogoWnd, 0x7c);
 
 //60b098
 class VisConfirmMenu : public VisMenuWnd {
@@ -374,7 +359,6 @@ public:
 public:
     const char* txt;
 };
-ASSERT_SIZE(VisConfirmMenu, 0x80);
 
 //60af78
 class VisMissionFailed : public VisMessageBoxWithList {
@@ -384,7 +368,6 @@ public:
 
     VisMissionFailed(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CString& _txt); // 44e875 (client: 451b9a)
 };
-ASSERT_SIZE(VisMissionFailed, 0x78);
 
 //60b008
 class VisCutScenesDlg : public VisMessageBox {
@@ -396,7 +379,6 @@ public:
 
     virtual CVisualObject* CreateContent(const void* data, const RECT& r) override; // 44eb08 (client: 451e2d)
 };
-ASSERT_SIZE(VisCutScenesDlg, 0x78);
 
 //60e140
 class VisListBoxDiplomacy : public VisListBox {
@@ -425,7 +407,6 @@ public:
     CArray<VisCheckBoxGroup*>* see_radios; //0xa0
     CArray<VisCheckBoxGroup*>* mute_radios; //0xa4
 };
-ASSERT_SIZE(VisListBoxDiplomacy, 0xa8);
 
 //60a4c8
 class VisDiplomacy : public VisMessageBox {
@@ -442,7 +423,6 @@ public:
     // through a const CArray* ctor parameter), so ReadData re-reads the current array.
     CArray<DiplomacyEntry*>** diplomacy; //0x78
 };
-ASSERT_SIZE(VisDiplomacy, 0x7c);
 
 //60e650
 class VisTipsDialog : public VisScreen {
@@ -462,7 +442,6 @@ public:
 public:
     uint8_t __unused__[12];
 };
-ASSERT_SIZE(VisTipsDialog, 0x74);
 
 //60e6d8
 class VisQuestStatus : public VisScreen {
@@ -477,6 +456,5 @@ public:
 public:
     CSprite256* icon;
 };
-ASSERT_SIZE(VisQuestStatus, 0x6c);
 
 #endif

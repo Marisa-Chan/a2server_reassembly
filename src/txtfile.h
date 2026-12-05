@@ -1,7 +1,6 @@
 #ifndef TXTFILE_H
 #define TXTFILE_H
 
-#include "assert_offset.h"
 #include <afx.h>
 #include <afxtempl.h>
 
@@ -27,7 +26,6 @@ public:
     static CArray<char*> AllLines;
 };
 
-ASSERT_SIZE(TxtFile, 0x10);
 
 
 

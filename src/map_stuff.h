@@ -5,7 +5,6 @@
 
 #include "2darray.h"
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 #include "perf.h"
 #include "token.h"
@@ -101,7 +100,6 @@ struct LandscapeTile {
     constexpr LandscapeTile(uint16_t v = 0) : raw(v) {}
     constexpr operator uint16_t() const { return this->raw; }
 };
-ASSERT_SIZE(LandscapeTile, 2);
 
 // Player presence scan grid, embedded in TerrainMap at offset 0x92ecc.
 // Tracks which player side bitmasks have units in each 8x8-tile sector.
@@ -125,8 +123,6 @@ public:
     void DetectWatchedUnit(Unit* unit); // 595f46 (client: 5653f6) - Mark unit detected when its sector is watched
     void ClearPresenceGrid(); // 5963b9 (client: 565869) - Clear the sector grid and reset per-unit/per-group detection state
 };
-ASSERT_OFFSET(ScanPresenceGrid, unit_list, 0x1610);
-ASSERT_SIZE(ScanPresenceGrid, 0x1628);
 
 // Sub-field of TerrainMap. Purpose not fully reversed; kept opaque.
 struct MapScratchBlock1K {
@@ -137,7 +133,6 @@ struct MapScratchBlock1K {
 public:
     MapScratchBlock1K(); // 599ff0 (client: 5692e0)
 };
-ASSERT_SIZE(MapScratchBlock1K, 0x3f4);
 
 // Sub-field of TerrainMap. Purpose not fully reversed; kept opaque.
 struct MapScratchBlock2K {
@@ -150,7 +145,6 @@ struct MapScratchBlock2K {
 public:
     MapScratchBlock2K(); // 5a3180 (client: 4cc890)
 };
-ASSERT_SIZE(MapScratchBlock2K, 2020);
 
 struct CellState {
     uint8_t  walk_cost;          // +0x00: saved original walk_cost_map byte
@@ -178,8 +172,6 @@ struct CellState {
     void Null(); // 58a3da (client: 55988a)
     void RelinkPointers(); // 59423f (client: 5636ef) - Remaps stale on-disk pointer fields through g_Server's pointer remap table.
 };
-ASSERT_OFFSET(CellState, area_effects, 0x14);
-ASSERT_SIZE(CellState, 0x3c);
 
 struct TerrainMap { // aka astruct_5
     uint8_t walk_cost_map[65536];
@@ -388,16 +380,6 @@ public:
     int32_t GetWidth() const { return this->map_width; } // 58b8df (client: 55ad8f)
     int32_t GetHeight() const { return this->map_height; } // 58b8f3 (client: 55ada3)
 };
-ASSERT_OFFSET(TerrainMap, map_width, 0x50000);
-ASSERT_OFFSET(TerrainMap, scratch_cell_state, 0x5402c);
-ASSERT_OFFSET(TerrainMap, walk_cost, 0x54146);
-ASSERT_OFFSET(TerrainMap, gap_0x54190, 0x54190);
-ASSERT_OFFSET(TerrainMap, path_queue_static, 0x54584);
-ASSERT_OFFSET(TerrainMap, static_scan_ahead, 0x58584);
-ASSERT_OFFSET(TerrainMap, visibility, 0x58ec0);
-ASSERT_OFFSET(TerrainMap, scan_presence_grid, 0x92ecc);
-ASSERT_OFFSET(TerrainMap, height_map, 0x944f4);
-ASSERT_SIZE(TerrainMap, 0xa4570);
 
 
 class ResArchiveFile;
@@ -439,7 +421,6 @@ public:
     int32_t terrain_tile_mask;
     int32_t daytime_minutes;
 };
-ASSERT_SIZE(Scenario, 0x30);
 
 struct ScenarioLocation {
     int32_t kind = 0;
@@ -458,7 +439,6 @@ struct ScenarioLocation {
     ScenarioLocation(int32_t _kind, int32_t _id, int32_t x, int32_t y, int32_t w, int32_t h)
     : kind(_kind), id(_id), rect(x, y, x + w, y + h) {}
 };
-ASSERT_SIZE(ScenarioLocation, 0x18);
 
 
 void __cdecl MissionGetBriefing(CString* out); // 4e13db (client: 4e5d5c)

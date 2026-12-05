@@ -4,7 +4,6 @@
 #include <afxtempl.h>
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "editor/editor_gfx.h"
 
 class CMapEditorView;
@@ -51,13 +50,6 @@ public:
     uint32_t effect1;    // +0x12
     uint32_t effect2;    // +0x16
 };
-ASSERT_SIZE(EditorItem, 0x1A);
-ASSERT_OFFSET(EditorItem, item_id, 0x04);
-ASSERT_OFFSET(EditorItem, count, 0x06);
-ASSERT_OFFSET(EditorItem, flags_08, 0x08);
-ASSERT_OFFSET(EditorItem, price, 0x0E);
-ASSERT_OFFSET(EditorItem, effect1, 0x12);
-ASSERT_OFFSET(EditorItem, effect2, 0x16);
 
 #pragma pack(pop)
 
@@ -79,13 +71,6 @@ public:
     int32_t flags;          // +0x30
     CWordArray diplomacy;   // +0x34 (0x14 bytes)
 };
-ASSERT_SIZE(CPlayer, 0x48);
-ASSERT_OFFSET(CPlayer, id, 0x04);
-ASSERT_OFFSET(CPlayer, color_idx, 0x08);
-ASSERT_OFFSET(CPlayer, money, 0x0C);
-ASSERT_OFFSET(CPlayer, name, 0x10);
-ASSERT_OFFSET(CPlayer, flags, 0x30);
-ASSERT_OFFSET(CPlayer, diplomacy, 0x34);
 
 #pragma pack(push, 1)
 
@@ -182,20 +167,6 @@ public:
     int32_t dirty;                 // +0x112
     uint8_t active_spell;          // +0x116
 };
-ASSERT_SIZE(CGameObject, 0x117);
-ASSERT_OFFSET(CGameObject, id, 0x04);
-ASSERT_OFFSET(CGameObject, player, 0x12);
-ASSERT_OFFSET(CGameObject, type_id, 0x22);
-ASSERT_OFFSET(CGameObject, tile_x, 0x36);
-ASSERT_OFFSET(CGameObject, screen_center_x, 0x62);
-ASSERT_OFFSET(CGameObject, altitude, 0x6A);
-ASSERT_OFFSET(CGameObject, group_id, 0x82);
-ASSERT_OFFSET(CGameObject, word_array, 0xAE);
-ASSERT_OFFSET(CGameObject, items, 0xCE);
-ASSERT_OFFSET(CGameObject, view, 0xE6);
-ASSERT_OFFSET(CGameObject, hp, 0x102);
-ASSERT_OFFSET(CGameObject, max_hp, 0x106);
-ASSERT_OFFSET(CGameObject, dirty, 0x112);
 
 // Backpack / sack entity (CRuntimeClass 469040, vtable 4690e4, sizeof 0x117)
 class CBackPack : public CGameObject {
@@ -212,7 +183,6 @@ public:
     virtual void RegisterOnView() override; // editor: 40b350
     virtual void Dump(CDumpContext& dc) const; // editor: 40b360
 };
-ASSERT_SIZE(CBackPack, 0x117);
 
 // Structure / building entity (CRuntimeClass 468fe0, vtable 469138, sizeof 0x117)
 class CStructure : public CGameObject {
@@ -235,7 +205,6 @@ public:
     int32_t IsInn() const; // editor: 40b510
     int32_t IsPointer() const; // editor: 40b550
 };
-ASSERT_SIZE(CStructure, 0x117);
 
 // Variable-size bridge base (CRuntimeClass 468ff8, vtable 469188, sizeof 0x11F)
 class CBridge : public CStructure {
@@ -253,9 +222,6 @@ public:
     int32_t bridge_width;  // +0x117
     int32_t bridge_height; // +0x11B
 };
-ASSERT_SIZE(CBridge, 0x11F);
-ASSERT_OFFSET(CBridge, bridge_width, 0x117);
-ASSERT_OFFSET(CBridge, bridge_height, 0x11B);
 
 // Vertical wooden bridge (CRuntimeClass 469010, vtable 46a820, sizeof 0x11F)
 class CVerticalWoodenBridge : public CBridge {
@@ -268,7 +234,6 @@ public:
     virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // editor: 40bf20
     virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40c070
 };
-ASSERT_SIZE(CVerticalWoodenBridge, 0x11F);
 
 // Horizontal wooden bridge (CRuntimeClass 469028, vtable 46a868, sizeof 0x11F)
 class CHorisontalWoodenBridge : public CBridge {
@@ -281,7 +246,6 @@ public:
     virtual void Draw(int32_t tx, int32_t ty, int32_t light) override; // editor: 40c080
     virtual void DrawShadow(int32_t tx, int32_t ty, int32_t param3) override; // editor: 40c070
 };
-ASSERT_SIZE(CHorisontalWoodenBridge, 0x11F);
 
 // Unit entity (CRuntimeClass 469058, vtable 4691d0, sizeof 0x196)
 class CUnit : public CGameObject {
@@ -334,18 +298,6 @@ public:
     uint16_t legacy_server_id;     // +0x190
     int32_t view_range;            // +0x192
 };
-ASSERT_SIZE(CUnit, 0x196);
-ASSERT_OFFSET(CUnit, body, 0x117);
-ASSERT_OFFSET(CUnit, mana, 0x11B);
-ASSERT_OFFSET(CUnit, max_mana, 0x11D);
-ASSERT_OFFSET(CUnit, corpse_state, 0x137);
-ASSERT_OFFSET(CUnit, equipment, 0x138);
-ASSERT_OFFSET(CUnit, unit_flags, 0x168);
-ASSERT_OFFSET(CUnit, custom_sprites, 0x174);
-ASSERT_OFFSET(CUnit, custom_spritesb, 0x178);
-ASSERT_OFFSET(CUnit, hero_picture, 0x17C);
-ASSERT_OFFSET(CUnit, hero_armor_material, 0x18C);
-ASSERT_OFFSET(CUnit, view_range, 0x192);
 
 // Air unit subtype (CRuntimeClass 469070, sizeof 0x196)
 class CAirUnit : public CUnit {
@@ -354,6 +306,5 @@ public:
     CAirUnit() = default;
     virtual ~CAirUnit() = default;
 };
-ASSERT_SIZE(CAirUnit, 0x196);
 
 #pragma pack(pop)

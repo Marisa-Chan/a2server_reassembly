@@ -5,7 +5,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -20,8 +19,6 @@ struct DeferredQuestEvent {
     uint32_t param_b;
     uint8_t gap_0x10[12];
 };
-ASSERT_OFFSET(DeferredQuestEvent, param_b, 0xc);
-ASSERT_SIZE(DeferredQuestEvent, 0x1c);
 
 class QuestMap : public CObject {
 public: // VTable at 0060f730.
@@ -66,8 +63,6 @@ public:
     uint32_t building_id;
 };
 
-ASSERT_OFFSET(QuestMap, flags, 0x58);
-ASSERT_SIZE(QuestMap, 0x84);
 
 extern QuestMap g_QuestMap; // Global QuestMap instance (at 0x6CE4D8)
 

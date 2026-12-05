@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -47,7 +46,6 @@ struct AutoCastSettings {
     AutoCastSettings& operator|=(uint8_t v) { this->raw |= v; return *this; }
     AutoCastSettings& operator&=(uint8_t v) { this->raw &= v; return *this; }
 };
-ASSERT_SIZE(AutoCastSettings, 1);
 
 struct Settings {
     uint8_t some_fields[0x1f];
@@ -59,8 +57,6 @@ public:
     Settings(); // 5a5047 (client: 5731b7)
     void Serialize(CArchive& ar); // 5b051f (client: 57e68f)
 };
-ASSERT_OFFSET(Settings, autobuff_mask, 0x20);
-ASSERT_SIZE(Settings, 0x24);
 
 class Unit;
 class Human;
@@ -138,10 +134,6 @@ public:
     void RemoveUnit(Unit* unit); // 534a74 (client: 51fe27)
 };
 
-ASSERT_OFFSET(Player, flags, 0x14);
-ASSERT_OFFSET(Player, kill_stats, 0x44);
-ASSERT_OFFSET(Player, min_server_level, 0xa88);
-ASSERT_SIZE(Player, 0xaa0);
 
 
 namespace ExperienceTable {

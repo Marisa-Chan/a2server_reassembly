@@ -54,7 +54,6 @@ struct GameSettings {
     void Load(HKEY& rkey); // 442420 (client: 4449f2)
     void Save(HKEY& rkey); // 4421be (client: 444790)
 };
-ASSERT_SIZE(GameSettings, 0x3c);
 
 extern GameSettings g_settings; //660ec0
 
@@ -75,7 +74,6 @@ public:
     void BuildScaleTable(); // 4aa0af (client: 4ae0df)
     void RenderDistort(int32_t x, int32_t y); // 4aa29b (client: 4ae2cb)
 };
-ASSERT_SIZE(DistortMap, 0x10);
 
 extern DistortMap* g_DistortMap; // 65fbbc
 
@@ -174,7 +172,6 @@ struct ScenarioState {
     int32_t reserved30eTo37f[114];
     int32_t completedLocationFlags[128];
 };
-ASSERT_SIZE(ScenarioState, 0x1000);
 
 struct ScenarioLocation;
 

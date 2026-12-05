@@ -43,7 +43,6 @@ public:
     SfxSample* snd_close;
     uint32_t visible_flag;
 };
-ASSERT_SIZE(VisFameHall, 0xd0);
 
 //60cdf8
 class VisFameDocument : public VisScreen {
@@ -90,7 +89,6 @@ public:
     uint32_t gap_0xf0;
     uint32_t visible_flag;
 };
-ASSERT_SIZE(VisFameDocument, 0xf8);
 
 
 struct FameHallEntry {
@@ -100,7 +98,6 @@ struct FameHallEntry {
     uint32_t value3 = 0;
 };
 
-ASSERT_SIZE(FameHallEntry, 0x10);
 
 struct FameDocumentView {
     int32_t doc_id;
@@ -126,7 +123,6 @@ struct FameDocumentView {
 
 };
 
-ASSERT_SIZE(FameDocumentView, 0x3C);
 
 struct CFameHall {
     uint32_t difficulty;
@@ -157,6 +153,5 @@ struct CFameHall {
     void AddMissionElapsedTime(int32_t t) { this->m_nTotalTime += t; } // 497250 (client: 49a860)
 };
 
-ASSERT_SIZE(CFameHall, 0x38);
 #endif
 

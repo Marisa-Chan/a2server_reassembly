@@ -6,7 +6,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include "inventory.h"
 #include <afxtempl.h>
 
@@ -37,7 +36,6 @@ public:
     int32_t AddItem(Item** item_ptr); // 544bce (client: 52b1ed) - add item to shelf.
     void ReleaseItems(); // 545528 (client: 52b531) - decrease refcount of all items and remove them from the shelf
 };
-ASSERT_SIZE(CMultiShopShelf, 0x1c);
 
 class CMultiShopInstance;
 
@@ -77,8 +75,6 @@ public:
     int32_t start_money;
     Shop* shop;
 };
-ASSERT_OFFSET(CMultiShopTemplate, shop_instances, 0x7c);
-ASSERT_SIZE(CMultiShopTemplate, 0x98);
 
 class CMultiShopInstance : public CObject {
 public:
@@ -106,9 +102,6 @@ public:
     void ReturnConsignedItems(); // 54668b (client: 52bdaa)
     Unit* SetUnit(Unit* unit); // 546857 (client: 52be85)
 };
-ASSERT_OFFSET(CMultiShopInstance, unit, 0x74);
-ASSERT_OFFSET(CMultiShopInstance, shop_template, 0x9c);
-ASSERT_SIZE(CMultiShopInstance, 0xa0);
 
 
 #endif

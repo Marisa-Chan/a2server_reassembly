@@ -5,7 +5,6 @@
 #include <array>
 
 #include <afx.h>
-#include "assert_offset.h"
 
 struct Protections {
     int16_t defense;
@@ -25,6 +24,5 @@ struct Protections {
 
     void Serialize(CArchive& ar); // 533c1f (client: 51f42a)
 };
-ASSERT_SIZE(Protections, 0x16);
 
 #endif

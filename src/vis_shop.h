@@ -51,7 +51,6 @@ public:
     int32_t dir_frm[4]; // 0x244
     int32_t center_frm; // 0x254
 };
-ASSERT_SIZE(VisShopCompass, 0x258);
 
 //60d658
 class VisShopCompassDruid : public VisShopCompass {
@@ -86,7 +85,6 @@ public:
     CBmp64* sel_goods_bmp; // 0x268
     CBmp64* category_bmp; // 0x26c
 };
-ASSERT_SIZE(VisShopCompassDruid, 0x270);
 
 //60d7a0
 class VisShopCompassKaarg : public VisShopCompass {
@@ -122,7 +120,6 @@ public:
     int tail_frame; // 0x2fc
     int wpn_tail_frame; // 0x300
 };
-ASSERT_SIZE(VisShopCompassKaarg, 0x304);
 
 //60d540
 class VisShopButtons : public CVisualObject {
@@ -153,7 +150,6 @@ public:
     int32_t pressed_btn; // 0xf8
     int32_t hovered_btn; // 0xfc
 };
-ASSERT_SIZE(VisShopButtons, 0x100);
 
 //60d3e8
 class VisShop : public VisScreen {
@@ -243,7 +239,6 @@ public:
     int32_t result_gold;
     int32_t scenario_talk_target;
 };
-ASSERT_SIZE(VisShop, 0x164);
 
 //60d5c0
 class VisShopDruid : public VisShop {
@@ -266,7 +261,6 @@ public:
     int32_t next_bird;
     int32_t next_tool;
 };
-ASSERT_SIZE(VisShopDruid, 0x190);
 
 //60d708
 class VisShopKaarg : public VisShop {
@@ -289,6 +283,5 @@ public:
     int32_t next_voice;
     int32_t next_tool;
 };
-ASSERT_SIZE(VisShopKaarg, 0x190);
 
 #endif

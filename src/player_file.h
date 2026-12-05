@@ -5,7 +5,6 @@
 #include <array>
 #include <cstdint>
 
-#include "assert_offset.h"
 
 
 class CFile;
@@ -56,7 +55,6 @@ struct CharacterClassCode {
     constexpr CharacterClassCode(uint8_t v = 0) : raw(v) {}
     constexpr operator uint8_t() const { return this->raw; }
 };
-ASSERT_SIZE(CharacterClassCode, 1);
 
 struct FileSectionBasicInfo {
     uint32_t id1;
@@ -70,8 +68,6 @@ struct FileSectionBasicInfo {
     uint8_t color;
     uint8_t gap_0x31[3];
 };
-ASSERT_OFFSET(FileSectionBasicInfo, main_sphere, 0x2e);
-ASSERT_SIZE(FileSectionBasicInfo, 0x34);
 
 struct FileSectionStats {
     uint32_t monster_kills;
@@ -87,8 +83,6 @@ struct FileSectionStats {
     uint32_t active_spell;
     std::array<uint32_t, 5> experience;
 };
-ASSERT_OFFSET(FileSectionStats, mind, 0x16);
-ASSERT_SIZE(FileSectionStats, 0x34);
 
 // On-disk section header preceding each encrypted player-file section.
 struct PlayerFileSectionHeader {

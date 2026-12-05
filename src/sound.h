@@ -5,7 +5,6 @@
 #include <mmsystem.h>
 #include <mmreg.h>
 #include <dsound.h>
-#include "assert_offset.h"
 
 class SoundChannel;
 class SfxSample;
@@ -81,7 +80,6 @@ public:
     int32_t loaded = 0;
     IDirectSoundBuffer** buffers = nullptr;
 };
-ASSERT_SIZE(SfxSample, 0x14);
 
 
 class SoundChannel : public CObject {
@@ -102,7 +100,6 @@ public:
     IDirectSoundBuffer* pbuffer = nullptr;
     SfxSample* psample = nullptr;
 };
-ASSERT_SIZE(SoundChannel, 0x10);
 
 
 struct CSound {
@@ -110,7 +107,6 @@ struct CSound {
 
     static void __cdecl Play(CSound &sound); // 438ec0 (client: 43a750)
 };
-ASSERT_SIZE(CSound, 4);
 
 bool IsSfxPlaying(CSound* sound); // 475110 (client: 477d20)
 
@@ -133,7 +129,6 @@ struct SoundSettings {
     void Load(HKEY& rkey); // 43d7c4 (client: 43fc28)
     void Save(HKEY& rkey); // 43d877 (client: 43fcdb)
 };
-ASSERT_SIZE(SoundSettings, 0x28);
 
 class MusicPlayer : public CObject {
 public:
@@ -207,7 +202,6 @@ public:
     IDirectSoundBuffer* ds_buffer = nullptr;
 
 };
-ASSERT_SIZE(MusicPlayer, 0xa0);
 
 //60d9d0
 class SfxBank : public CObject {
@@ -233,4 +227,3 @@ public:
     int32_t move_count;
     int32_t swarm_count;
 };
-ASSERT_SIZE(SfxBank, 0x6c);

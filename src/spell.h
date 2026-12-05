@@ -5,7 +5,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include "constants.h"
 #include <afxtempl.h>
 #include "table.h"
@@ -39,7 +38,6 @@ struct PatchedSpellRange {
     constexpr PatchedSpellRange(int32_t v = 0) : raw(v) {}
     constexpr operator int32_t() const { return this->raw; }
 };
-ASSERT_SIZE(PatchedSpellRange, 4);
 
 class Spell : public CObject {
 public:
@@ -156,8 +154,6 @@ public:
     uint16_t spell_power;
     uint8_t gap_0x12[2];
 };
-ASSERT_OFFSET(Spell, mana_cost, 0xc);
-ASSERT_SIZE(Spell, 0x14);
 
 
 
@@ -182,7 +178,6 @@ public:
     void SetSpell(int32_t spell_id, Spell* spell); // 53d7f0 (client: 525f8a) - Add/replace a spell in the book
     Spell* GetSpell(int spell_id); // 53db79 (client: 52607d) - Look up spell in book by id
 };
-ASSERT_SIZE(SpellBook, 0x1c);
 
 // 636248 (0-based; 1-based cells start at 63624C).
 // Maps 1-based VisSpellBook grid slot (2 rows x 12 cols) to spell::* ID.

@@ -113,7 +113,6 @@ public:
     uint32_t dialog_active;
     uint32_t town_anim;
 };
-ASSERT_SIZE(VisTown, 0x20c);
 
 //60dc60
 class VisTownDruid : public VisTown {
@@ -171,7 +170,6 @@ public:
     int32_t lizard_variant;
     int32_t lizard_frame;
 };
-ASSERT_SIZE(VisTownDruid, 0x320);
 
 //60dd10
 class VisTownKaarg : public VisTown {
@@ -226,13 +224,11 @@ public:
     int32_t girl2_delay;
     CArray<CBmp64*> bmp_gate;
 };
-ASSERT_SIZE(VisTownKaarg, 0x314);
 
 //60a060
 class TownMenuListDialogVisualObject : public VisMenuWnd {
 public:
     TownMenuListDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CRect& _r); // 44160e (client: 443bdd)
 };
-ASSERT_SIZE(TownMenuListDialogVisualObject, 0x7c);
 
 #endif

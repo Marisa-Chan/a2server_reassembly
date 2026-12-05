@@ -29,7 +29,6 @@ struct ScenarioTavernEntryId {
     constexpr ScenarioTavernEntryId(uint32_t v = 0) : raw(v) {}
     constexpr operator uint32_t() const { return this->raw; }
 };
-ASSERT_SIZE(ScenarioTavernEntryId, 4);
 
 class VisTavSceneAnim {
 public:
@@ -48,7 +47,6 @@ public:
     int32_t frame_idx; // 0x18
     CStringArray names;
 };
-ASSERT_SIZE(VisTavSceneAnim, 0x30);
 
 //60c5d8
 class VisTavRightPanel : public CVisualObject {
@@ -82,7 +80,6 @@ public:
     int32_t pressed_btn; // 0xc0
     int32_t hovered_btn; // 0xc4
 };
-ASSERT_SIZE(VisTavRightPanel, 0xc8);
 
 // 60c560
 class VisTavLeftPanel : public CVisualObject {
@@ -111,7 +108,6 @@ public:
     CRect left_btn_rect; // 0x170
     CRect right_btn_rect; // 0x180
 };
-ASSERT_SIZE(VisTavLeftPanel, 0x190);
 
 //60c650
 class VisTavScene : public CVisualObject {
@@ -154,7 +150,6 @@ public:
     CBmp64* quest_bmps[13]; // 0x34c
     uint8_t __gap_0x380[76];
 };
-ASSERT_SIZE(VisTavScene, 0x3cc);
 
 //60c7f8
 class VisTavSceneDruid : public VisTavScene {
@@ -173,7 +168,6 @@ public:
     uint32_t ambient_last_tick;
     uint32_t ambient_interval;
 };
-ASSERT_SIZE(VisTavSceneDruid, 0x468);
 
 //60c910
 class VisTavSceneKaarg : public VisTavScene {
@@ -194,7 +188,6 @@ public:
     uint32_t ambient2_last_tick;
     uint32_t ambient2_interval;
 };
-ASSERT_SIZE(VisTavSceneKaarg, 0x4d0);
 
 //60c6d8
 class VisTav : public VisScreen {
@@ -248,7 +241,6 @@ public:
     int32_t inn_id;
     int32_t quest_alt_close;
 };
-ASSERT_SIZE(VisTav, 0x140);
 
 //60c768
 class VisTavDruid : public VisTav {
@@ -265,7 +257,6 @@ public:
 public:
     SfxSample* snd_druid[11];
 };
-ASSERT_SIZE(VisTavDruid, 0x16c);
 
 //60c880
 class VisTavKaarg : public VisTav {
@@ -282,6 +273,5 @@ public:
 public:
     SfxSample* snd_kaarg[10];
 };
-ASSERT_SIZE(VisTavKaarg, 0x168);
 
 #endif

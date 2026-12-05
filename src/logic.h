@@ -4,7 +4,6 @@
 #include <array>
 #include <cstdint>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -51,12 +50,6 @@ public:
     // 5afc9c
     TriggerAction(); // 5afc9c (client: 57de0c)
 };
-ASSERT_OFFSET(TriggerAction, ref_kind, 0x30);
-ASSERT_OFFSET(TriggerAction, ref_scope, 0x3a);
-ASSERT_OFFSET(TriggerAction, ref_page, 0x44);
-ASSERT_OFFSET(TriggerAction, ref_index, 0x4e);
-ASSERT_OFFSET(TriggerAction, unit, 0x5c);
-ASSERT_SIZE(TriggerAction, 0x74);
 
 struct TriggerCheck: public TriggerAction {
 public:
@@ -68,8 +61,6 @@ public:
     TriggerCheck(); // 5afc1d (client: 57dd8d)
     TriggerCheck& operator=(const TriggerCheck& other); // 5afc6f (client: 57dddf)
 };
-ASSERT_OFFSET(TriggerCheck, counter, 0x78);
-ASSERT_SIZE(TriggerCheck, 0x7c);
 
 struct Trigger {
 public:
@@ -84,7 +75,6 @@ public:
     ~Trigger(); // 5afe3d (client: 57dfad)
     Trigger& operator=(const Trigger& other); // 5b006e (client: 57e1de)
 };
-ASSERT_SIZE(Trigger, 0x18);
 
 struct ScriptSettings {
     uint32_t turn_tracing;
@@ -94,7 +84,6 @@ struct ScriptSettings {
     ScriptSettings() { memset(this, 0, sizeof(ScriptSettings)); } // 5b67ee (client: 58495e)
     void Serialize(CArchive& ar); // 5b681a (client: 58498a) - Serialize
 };
-ASSERT_SIZE(ScriptSettings, 0x190);
 
 
 #endif

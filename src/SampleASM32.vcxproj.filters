@@ -264,9 +264,6 @@
     <ClInclude Include="alm.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="assert_offset.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="bitset.h">
       <Filter>Header Files</Filter>
     </ClInclude>

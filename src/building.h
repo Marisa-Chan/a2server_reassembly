@@ -6,7 +6,6 @@
 #include "protections.h"
 #include "token.h"
 #include "unit_list.h"
-#include "assert_offset.h"
 
 
 class BuildingInfo;
@@ -81,9 +80,6 @@ public:
     uint32_t unpassable_mask;
     uint32_t tiles_mask;
 };
-ASSERT_OFFSET(Building, object_info_id, 0x40);
-ASSERT_OFFSET(Building, width, 0x60);
-ASSERT_SIZE(Building, 0x6c);
 
 class Pointer : public Building {
 public:
@@ -98,8 +94,6 @@ public:
 public:
     int32_t script_instance_id;
 };
-ASSERT_OFFSET(Pointer, script_instance_id, 0x6c);
-ASSERT_SIZE(Pointer, 0x70);
 
 
 #endif

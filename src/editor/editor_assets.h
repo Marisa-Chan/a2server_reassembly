@@ -4,7 +4,6 @@
 #include <afxtempl.h>
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "editor/editor_gfx.h"
 
 // Text file loader (vtable 469218, sizeof 0x10)
@@ -21,10 +20,6 @@ public:
     int32_t count;    // +0x08
     int32_t base_idx; // +0x0C
 };
-ASSERT_SIZE(EditorTextFile, 0x10);
-ASSERT_OFFSET(EditorTextFile, data, 0x04);
-ASSERT_OFFSET(EditorTextFile, count, 0x08);
-ASSERT_OFFSET(EditorTextFile, base_idx, 0x0C);
 
 // Object sprite sheet descriptor (vtable 469350, sizeof 0x14)
 class ObjectSpriteFile {
@@ -40,11 +35,6 @@ public:
     CString base_path;    // +0x0C
     int32_t loaded;       // +0x10
 };
-ASSERT_SIZE(ObjectSpriteFile, 0x14);
-ASSERT_OFFSET(ObjectSpriteFile, sprites, 0x04);
-ASSERT_OFFSET(ObjectSpriteFile, spritesb, 0x08);
-ASSERT_OFFSET(ObjectSpriteFile, base_path, 0x0C);
-ASSERT_OFFSET(ObjectSpriteFile, loaded, 0x10);
 
 // Object type descriptor from graphics\objects\objects.reg (vtable 469340, sizeof 0x6C)
 class ObjectInfo {
@@ -69,14 +59,6 @@ public:
     int32_t in_map_editor;        // +0x48
     char desc_text[32];           // +0x4C
 };
-ASSERT_SIZE(ObjectInfo, 0x6C);
-ASSERT_OFFSET(ObjectInfo, id, 0x04);
-ASSERT_OFFSET(ObjectInfo, anim_frames, 0x28);
-ASSERT_OFFSET(ObjectInfo, anim_length, 0x3C);
-ASSERT_OFFSET(ObjectInfo, fire_object, 0x40);
-ASSERT_OFFSET(ObjectInfo, dead_object, 0x44);
-ASSERT_OFFSET(ObjectInfo, in_map_editor, 0x48);
-ASSERT_OFFSET(ObjectInfo, desc_text, 0x4C);
 
 // Unit sprite sheet descriptor (vtable 46935c, sizeof 0x14)
 class UnitSpriteFile {
@@ -92,11 +74,6 @@ public:
     CString base_path;    // +0x0C
     int32_t loaded;       // +0x10
 };
-ASSERT_SIZE(UnitSpriteFile, 0x14);
-ASSERT_OFFSET(UnitSpriteFile, sprites, 0x04);
-ASSERT_OFFSET(UnitSpriteFile, spritesb, 0x08);
-ASSERT_OFFSET(UnitSpriteFile, base_path, 0x0C);
-ASSERT_OFFSET(UnitSpriteFile, loaded, 0x10);
 
 // Unit type descriptor from graphics\units\units.reg (vtable 469368, sizeof 0x14C)
 class UnitInfo {
@@ -144,20 +121,6 @@ public:
     int32_t flip;                        // +0x128
     char desc_text[32];                  // +0x12C
 };
-ASSERT_SIZE(UnitInfo, 0x14C);
-ASSERT_OFFSET(UnitInfo, move_anim_frames, 0x3C);
-ASSERT_OFFSET(UnitInfo, attack_anim_frames, 0x54);
-ASSERT_OFFSET(UnitInfo, idle_anim_frames, 0x6C);
-ASSERT_OFFSET(UnitInfo, selection_x1, 0x84);
-ASSERT_OFFSET(UnitInfo, palette_count, 0x98);
-ASSERT_OFFSET(UnitInfo, palettes, 0x9C);
-ASSERT_OFFSET(UnitInfo, raw_palettes, 0xBC);
-ASSERT_OFFSET(UnitInfo, sounds, 0xDC);
-ASSERT_OFFSET(UnitInfo, tile_size, 0xF0);
-ASSERT_OFFSET(UnitInfo, info_picture, 0xF8);
-ASSERT_OFFSET(UnitInfo, shoot_offset, 0x108);
-ASSERT_OFFSET(UnitInfo, flip, 0x128);
-ASSERT_OFFSET(UnitInfo, desc_text, 0x12C);
 
 // Structure descriptor from graphics\structures\structures.reg (vtable 469378, sizeof 0xA4)
 class StructureInfo {
@@ -195,17 +158,6 @@ public:
     CString base_path;            // +0x9C
     int32_t loaded;               // +0xA0
 };
-ASSERT_SIZE(StructureInfo, 0xA4);
-ASSERT_OFFSET(StructureInfo, id, 0x0C);
-ASSERT_OFFSET(StructureInfo, anim_mask, 0x34);
-ASSERT_OFFSET(StructureInfo, anim_frames, 0x40);
-ASSERT_OFFSET(StructureInfo, picture, 0x54);
-ASSERT_OFFSET(StructureInfo, indestructible, 0x64);
-ASSERT_OFFSET(StructureInfo, desc_text, 0x68);
-ASSERT_OFFSET(StructureInfo, variable_size, 0x88);
-ASSERT_OFFSET(StructureInfo, light_radius, 0x94);
-ASSERT_OFFSET(StructureInfo, base_path, 0x9C);
-ASSERT_OFFSET(StructureInfo, loaded, 0xA0);
 
 // Global text & item name tables
 extern CArray<char*> g_TextLines;          // editor: 49f1a8

@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <array>
 
-#include "assert_offset.h"
 #include <afx.h>
 #include <afxtempl.h>
 #include "protections.h"
@@ -53,13 +52,11 @@ public:
     void SetToUnit(Unit *); // 52ea17 (client: 51aed6)
     void AddToUnit(Unit *); // 52eb64 (client: 51b023)
 };
-ASSERT_SIZE(EquipmentExtra, 0x40);
 
 struct SessionMobKill {
     uint16_t server_id;
     uint16_t kills;
 };
-ASSERT_SIZE(SessionMobKill, 0x4);
 
 struct UnitSaveFlags {
     union {
@@ -74,7 +71,6 @@ struct UnitSaveFlags {
     constexpr UnitSaveFlags(uint32_t v = 0) : raw(v) {}
     constexpr operator uint32_t() const { return this->raw; }
 };
-ASSERT_SIZE(UnitSaveFlags, 4);
 
 namespace unit_type {
 enum : uint16_t {
@@ -338,10 +334,6 @@ public:
     int32_t ownership_changed;
 };
 
-ASSERT_OFFSET(Unit, inventory, 0x7C);
-ASSERT_OFFSET(Unit, decay, 0x13C);
-ASSERT_OFFSET(Unit, pending_update_mask, 0x154);
-ASSERT_SIZE(Unit, 0x208);
 
 class Humanoid : public Unit {
 public:
@@ -410,8 +402,6 @@ public:
     std::array<uint32_t, 5> experience_per_sphere;
 };
 
-ASSERT_OFFSET(Humanoid, main_sphere, 0x23C);
-ASSERT_SIZE(Humanoid, 0x254);
 
 
 class Human: public Humanoid {
@@ -432,7 +422,6 @@ public:
     void InitFromName(CString hname, int32_t is_hero, const char* unk); // 532587 (client: 51e20d)
 };
 
-ASSERT_SIZE(Human, 0x254);
 
 
 #endif

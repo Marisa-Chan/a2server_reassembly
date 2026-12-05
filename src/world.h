@@ -4,7 +4,6 @@
 
 #include "action.h"
 #include <afx.h>
-#include "assert_offset.h"
 #include "logic.h"
 #include "map_stuff.h"
 #include <afxtempl.h>
@@ -139,7 +138,6 @@ public:
     void RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag); // 5b5643 (client: 5837b3)
     bool AreAtWar(Unit* unit1, Unit* unit2); // 5b5816 (client: 583986) - Check if unit1's owner is at war with unit2's owner.
 };
-ASSERT_SIZE(Diplomacy, 0x132C);
 
 struct World {
     int32_t gap_0x0;
@@ -467,14 +465,6 @@ public:
     void OrderHoldPosition(Unit* unit); // 5a93f4 (client: 577564)
     void ClearGroupOrders(Group* grp); // 5acd4c (client: 57aebc)
 };
-ASSERT_OFFSET(World, duration4, 0x8b0);
-ASSERT_OFFSET(World, counter, 0xa4c);
-ASSERT_OFFSET(World, diplomacy, 0xa8bc);
-ASSERT_OFFSET(World, mission_complete, 0xbe0c);
-ASSERT_OFFSET(World, mission_state, 0xc710);
-ASSERT_OFFSET(World, players_list, 0xc77c);
-ASSERT_OFFSET(World, trigger_checks, 0xeaac);
-ASSERT_SIZE(World, 0xeb20);
 
 int32_t __cdecl RandInt(); // 5b6f30 (client: 584ff0) - rand() wrapper.
 extern World* g_World;

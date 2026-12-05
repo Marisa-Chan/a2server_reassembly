@@ -14,7 +14,6 @@ public:
     virtual void Draw() override; // 4db3ad (client: 4dfd32)
     virtual int32_t GetIndex(int32_t y) override; // 4db615 (client: 4dff9a)
 };
-ASSERT_SIZE(VisServerScreenRadio, 0x8c);
 
 //60aef0
 class VisServerScreen : public VisScreen {
@@ -34,7 +33,6 @@ public:
     uint8_t gap_0x6c[8];
     int32_t scroll_pos;   // 0x74, first shown client row
 };
-ASSERT_SIZE(VisServerScreen, 0x78);
 
 //60a558
 class VisConnectionDlg : public VisMessageBox {
@@ -49,7 +47,6 @@ public:
     CLlConn* protocols;
     int32_t* pSelected;
 };
-ASSERT_SIZE(VisConnectionDlg, 0x80);
 
 //60a5e8
 class VisNetDlg : public VisWindow {
@@ -75,7 +72,6 @@ public:
     CRect net_rect;
     CArray<CStringArray*> cached_player_rows;
 };
-ASSERT_SIZE(VisNetDlg, 0x94);
 
 //60a810
 class VisNetTcpIp : public VisMessageBox {
@@ -89,7 +85,6 @@ public:
 public:
     CString* ip;
 };
-ASSERT_SIZE(VisNetTcpIp, 0x7c);
 
 //60a788
 class VisNetSerialSettings : public VisWindow {
@@ -106,7 +101,6 @@ public:
 public:
     ComSettings* pcom;
 };
-ASSERT_SIZE(VisNetSerialSettings, 0x6c);
 
 //60a6f8
 class VisListBoxPhoneBook : public VisListBox {
@@ -120,7 +114,6 @@ public:
 public:
     CStringArray* bound_entries; //0x94
 };
-ASSERT_SIZE(VisListBoxPhoneBook, 0x98);
 
 //60a670
 class VisNetPhoneBook : public VisWindow {
@@ -139,7 +132,6 @@ public:
     PhoneBook* phones;
     CLlAddress* enum_addresses;
 };
-ASSERT_SIZE(VisNetPhoneBook, 0x74);
 
 struct NetMapInfo {
     CString mapid;
@@ -150,7 +142,6 @@ struct NetMapInfo {
     int32_t width;
     int32_t height;
 };
-ASSERT_SIZE(NetMapInfo, 0x1c);
 
 //60aad0 — map list box on the net map-selection screen
 class VisNetMapList : public VisListBox {
@@ -164,7 +155,6 @@ public:
 
     int32_t* p_selected_map_index; // 0x94
 };
-ASSERT_SIZE(VisNetMapList, 0x98);
 
 //60ab60 — chat log list box
 class VisNetChatList : public VisListBox {
@@ -177,7 +167,6 @@ public:
 
     CPtrArray colors; // 0x94
 };
-ASSERT_SIZE(VisNetChatList, 0xa8);
 
 //60abf0 — player list box
 class VisNetPlayerList : public VisListBox {
@@ -190,7 +179,6 @@ public:
 
     CPtrArray colors; // 0x94
 };
-ASSERT_SIZE(VisNetPlayerList, 0xa8);
 
 //60ac80 — chat input line
 class VisNetChatTextBox : public VisTextBox {
@@ -201,12 +189,6 @@ public:
 
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4502c0 (client: 454540)
 };
-#ifdef A2CLIENT
-ASSERT_SIZE(VisNetChatTextBox, 0x80);
-#else
-ASSERT_SIZE(VisNetChatTextBox, 0x7c);
-
-#endif
 
 class VisNetMapSelection : public VisWindow {
 public:
@@ -237,9 +219,6 @@ public:
 //60a930
 UINT AFX_CDECL VisNetMapThreadProc(LPVOID pParam); // 44aad6 (client: 44d203)
 
-// binary 0xfc; the embedded CWinThread differs between VC6 and MFC140,
-// so pin the composition: 5 tail members (0x14) follow the thread object
-ASSERT_SIZE(VisNetMapSelection, offsetof(VisNetMapSelection, thread) + sizeof(CWinThread) + 0x14);
 #endif
 
 

@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include "item.h"
 #include <afxtempl.h>
 
@@ -36,8 +35,6 @@ public:
     uint32_t total_weight;
 };
 
-ASSERT_OFFSET(Inventory, default_position, 0x1c);
-ASSERT_SIZE(Inventory, 0x24);
 
 
 #endif

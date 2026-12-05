@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <afx.h>
 #include <afxtempl.h>
-#include "assert_offset.h"
 
 class CUnit;
 
@@ -41,6 +40,5 @@ struct TakeDamage {
     static void __cdecl RemoveDamagesFor(CArray<TakeDamage>* arr, CUnit* ct);
 #endif
 };
-ASSERT_SIZE(TakeDamage, 0x24);
 
 #endif

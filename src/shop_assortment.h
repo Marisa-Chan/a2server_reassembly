@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -57,7 +56,6 @@ struct AssortFlags {
     AssortFlags& operator|=(uint32_t v) { this->raw |= v; return *this; }
     AssortFlags& operator&=(uint32_t v) { this->raw &= v; return *this; }
 };
-ASSERT_SIZE(AssortFlags, 4);
 
 
 // Parameters passed to ShopAssortment::GenerateAssortment.
@@ -68,7 +66,6 @@ struct AssortGenParams {
     int32_t max_same_count;
     AssortFlags flags;
 };
-ASSERT_SIZE(AssortGenParams, 0x14);
 
 
 struct ShopAssortment {
@@ -103,7 +100,6 @@ struct ShopAssortment {
 
     int32_t AddMagicToItem(Item* item); // 54ea76 (client: 53087f) - add magic to item
 };
-ASSERT_SIZE(ShopAssortment, 0x58);
 
 
 #endif

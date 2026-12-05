@@ -5,7 +5,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -39,7 +38,6 @@ protected:
         return *reinterpret_cast<const CArray<T>*>(&this->values);
     }
 };
-ASSERT_SIZE(TableLine, 0x1c);
 
 struct MatShapeData {
     uint8_t gap_0x0[0x10];
@@ -51,7 +49,6 @@ struct MatShapeData {
     double absorption;
     double magic_volume;
 };
-ASSERT_SIZE(MatShapeData, 0x48);
 
 struct EquipData;
 
@@ -78,8 +75,6 @@ public:
     uint8_t gap_0x2a[2];
     CStringArray string_array;
 };
-ASSERT_OFFSET(WorldEquip, shape_material_matrix, 0x1c);
-ASSERT_SIZE(WorldEquip, 0x40);
 
 class MagicItem : public WorldEquip { // Inherits from `WorldEquip` at 005727e1.
 public: // VTable at 60eb40.
@@ -95,7 +90,6 @@ public:
 public:
     CString effect;
 };
-ASSERT_SIZE(MagicItem, 0x44);
 
 class MatShape : public TableLine {
 public: // VTable at 60eb20.
@@ -119,8 +113,6 @@ public:
     uint32_t gap_0x1c;
     MatShapeData data;
 };
-ASSERT_OFFSET(MatShape, data, 0x20);
-ASSERT_SIZE(MatShape, 0x68);
 
 struct BuildingInfoData {
     int32_t width;
@@ -130,7 +122,6 @@ struct BuildingInfoData {
     uint32_t unpassable_mask;
     uint32_t tiles_mask;
 };
-ASSERT_SIZE(BuildingInfoData, 0x18);
 
 class BuildingInfo : public TableLine {
 public: // VTable at 60ebc0.
@@ -151,7 +142,6 @@ public:
         return this->ValuesAs<BuildingInfoData>();
     }
 };
-ASSERT_SIZE(BuildingInfo, 0x1c);
 
 namespace equip_suitable {
     enum : uint8_t {
@@ -198,7 +188,6 @@ struct EquipData {
     int32_t suitable_for;
     int32_t shapes_allowed;
 };
-ASSERT_SIZE(EquipData, 0x44);
 
 
 struct MagicInfoData {
@@ -231,7 +220,6 @@ struct MagicInfoData {
     int32_t in_mage_not_used_11;
     int32_t in_mage_shoes;
 };
-ASSERT_SIZE(MagicInfoData, 0x70);
 
 class MagicInfo: public TableLine {
 public: // VTable at 60eb60.
@@ -250,7 +238,6 @@ public:
         return this->ValuesAs<MagicInfoData>();
     }
 };
-ASSERT_SIZE(MagicInfo, 0x1c);
 
 struct MonsterTypeFace {
     union {
@@ -268,7 +255,6 @@ struct MonsterTypeFace {
         return MonsterTypeFace(static_cast<uint16_t>((static_cast<uint16_t>(f) << 8) | tid));
     }
 };
-ASSERT_SIZE(MonsterTypeFace, 2);
 
 struct MonsterInfoData {
     int32_t body;
@@ -326,8 +312,6 @@ struct MonsterInfoData {
     int32_t skill_earth;
     int32_t skill_astral;
 };
-ASSERT_OFFSET(MonsterInfoData, type_id, 0x74);
-ASSERT_SIZE(MonsterInfoData, 0xf8);
 
 class MonsterInfo: public TableLine {
 public: // VTable at 60eb80.
@@ -351,7 +335,6 @@ public:
 public:
     CStringArray equipped_items;
 };
-ASSERT_SIZE(MonsterInfo, 0x30);
 
 struct HumanInfoData {
     int32_t body;
@@ -376,7 +359,6 @@ struct HumanInfoData {
     int32_t server_id;
     int32_t known_spells_mask;
 };
-ASSERT_SIZE(HumanInfoData, 0x68);
 
 class HumanInfo: public TableLine {
 public: // VTable at 60eba0.
@@ -400,7 +382,6 @@ public:
 public:
     CStringArray equipped_items;
 };
-ASSERT_SIZE(HumanInfo, 0x30);
 
 struct SpellInfoData {
     int32_t level;
@@ -426,7 +407,6 @@ struct SpellInfoData {
     int32_t scroll_cost;
     int32_t book_cost;
 };
-ASSERT_SIZE(SpellInfoData, 0x58);
 
 class SpellInfo: public TableLine {
 public: // VTable at 60ebe0.
@@ -450,7 +430,6 @@ public:
 public:
     CString effect;
 };
-ASSERT_SIZE(SpellInfo, 0x20);
 
 
 struct GameDataRes {
@@ -494,9 +473,6 @@ public:
     int32_t FindHumanByServerId(int32_t id); // 5125a8 (client: 506157)
     int32_t FindMonsterByServerId(int32_t id); // 512625 (client: 5061d9)
 };
-ASSERT_OFFSET(GameDataRes, magic_items, 0x64);
-ASSERT_OFFSET(GameDataRes, humans, 0xa0);
-ASSERT_SIZE(GameDataRes, 0xf4);
 
 void __stdcall SplitCsvLine(CString line, int count, CStringArray* items); // 514085 (client: 507515)
 

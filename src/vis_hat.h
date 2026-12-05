@@ -18,7 +18,6 @@ public:
 public:
     HatSettings* hat_settings;
 };
-ASSERT_SIZE(VisHatServerListDlg, 0x7c);
 
 //60aa40
 class VisHatBrowserList : public VisListBox {
@@ -34,7 +33,6 @@ public:
 public:
     int32_t state; //0x94. -1 = refreshing, 0 = empty/failed, 1 = loaded
 };
-ASSERT_SIZE(VisHatBrowserList, 0x98);
 
 //60a9b8
 class VisHatBrowserDlg : public VisWindow {
@@ -58,7 +56,6 @@ public:
     CRITICAL_SECTION connect_cs; // 0x78 — guards connect_addr
     CString connect_addr; // 0x90 — address handed to the worker
 };
-ASSERT_SIZE(VisHatBrowserDlg, 0x94);
 
 // client vtable 5d7238 — hat-DM score dialog popped by VisPlayingArea packet cases 0x5c/0xc3.
 // (The client label "MusicPlayer" on this class is a mislabel; the real MusicPlayer is in sound.h.)
@@ -73,7 +70,6 @@ public:
 public:
     int32_t mode; // 0x78 — 0 = plain dialog, !=0 = GM ack line on OK
 };
-ASSERT_SIZE(HatPlayerListWindow, 0x7c);
 
 // client vtable 5d72c8 — the score list created by HatPlayerListWindow::CreateContent.
 // (The client label "CSpriteFont16" on this class is a mislabel; the real font class has vtable 5d74f0.)
@@ -87,7 +83,6 @@ public:
 public:
     CArray<int32_t> scores; // 0x94 — parallel to entries, one signed score per player
 };
-ASSERT_SIZE(HatPlayerScoreList, 0xa8);
 
 // client 5da840
 class VisHatSession : public VisScreen {

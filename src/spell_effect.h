@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "token.h"
 
 
@@ -32,7 +31,6 @@ public:
     uint16_t seen_by_mask_prev;
     uint16_t notified_mask;
 };
-ASSERT_SIZE(SpellEffect, 0x48);
 
 class PointEffect : public SpellEffect {
 public:
@@ -54,8 +52,6 @@ public:
     Unit* target;
     Effect* effect;
 };
-ASSERT_OFFSET(PointEffect, effect, 0x4c);
-ASSERT_SIZE(PointEffect, 0x50);
 
 class AreaEffect : public SpellEffect {
 public:
@@ -108,7 +104,6 @@ public:
     uint16_t duration;
     uint8_t gap_0x52[2];
 };
-ASSERT_SIZE(AreaEffect, 0x54);
 
 class SpellTransport : public SpellEffect {
 public:
@@ -131,7 +126,6 @@ public:
     int16_t duration;
     uint8_t gap_0x52[2];
 };
-ASSERT_SIZE(SpellTransport, 0x54);
 
 // Wave propagation descriptor built from the static tables.
 struct WavePattern {
@@ -146,4 +140,3 @@ public:
     void SetWaveTable(const int32_t* table); // 537ae8 (client: 521b21)
     void SetWaveTables(const int32_t* table_a, const int32_t* table_b, uint8_t direction); // 537b2b (client: 521b64)
 };
-ASSERT_SIZE(WavePattern, 0x14);

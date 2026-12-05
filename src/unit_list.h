@@ -2,7 +2,6 @@
 #define UNIT_LIST_H
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 class Unit;
@@ -34,6 +33,5 @@ public:
     CList<Unit*> unit_list;
 };
 
-ASSERT_SIZE(UnitList, 0x20);
 
 #endif

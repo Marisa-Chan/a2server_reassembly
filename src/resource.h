@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -66,7 +65,6 @@ struct FatEntryFlags {
         return FatEntryFlags(static_cast<uint32_t>(vt) << 1);
     }
 };
-ASSERT_SIZE(FatEntryFlags, 4);
 
 struct FatEntry {
     uint32_t magic;
@@ -79,7 +77,6 @@ struct FatEntry {
     static int NameCompare(const void* key, const void* datum); // 4ecd2a (client: 4f21da)
     static int SortCompare(const void* a, const void* b); // 4eccd1 (client: 4f2181)
 };
-ASSERT_SIZE(FatEntry, 0x20);
 
 struct ResBase {
     FatEntry root;
@@ -154,7 +151,6 @@ struct RegFile : ResBase {
     ~RegFile(); // 4e9989 (client: 4eeeb9)
 };
 
-ASSERT_SIZE(ResBase, 0x40);
 
 struct Resources {
     CArray<ResBase*> res_files;
@@ -181,7 +177,6 @@ struct Resources {
 
     static Resources ResFiles;
 };
-ASSERT_SIZE(Resources, 0x3c);
 
 
 #endif

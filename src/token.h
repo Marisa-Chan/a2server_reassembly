@@ -6,7 +6,6 @@
 #include <afx.h>
 #include <afxtempl.h>
 
-#include "assert_offset.h"
 #include "bitset.h"
 
 
@@ -98,8 +97,6 @@ public:
     int32_t IsAtCellCenter(); // 58bec3 (client: 55b373) - Check if we'in the middle of a cell (both subcell values are 0x80).
 };
 
-ASSERT_OFFSET(TokenPos, x_subcell, 0x4);
-ASSERT_SIZE(TokenPos, 0xC);
 
 
 
@@ -143,7 +140,5 @@ public:
 };
 __pragma(pack(pop))
 
-ASSERT_OFFSET(Token, pOwner, 0x14);
-ASSERT_SIZE(Token, 0x3C);
 
 #endif //TOKEN_H

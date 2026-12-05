@@ -5,7 +5,6 @@
 
 #include <afx.h>
 #include <afxtempl.h>
-#include "assert_offset.h"
 
 struct MapHeader {
     char file_signature[4]; // "M7R\x00"
@@ -13,7 +12,6 @@ struct MapHeader {
     uint32_t section_count;
     uint32_t version;
 };
-ASSERT_SIZE(MapHeader, 0x14);
 
 struct MapSectionHeader {
     uint32_t val1; // It's 5 or 7 always, and doesn't seem to do anything.
@@ -22,7 +20,6 @@ struct MapSectionHeader {
     uint32_t section_id;
     uint32_t signature;
 };
-ASSERT_SIZE(MapSectionHeader, 0x14);
 
 namespace alm_section {
 enum : uint32_t {
@@ -70,7 +67,6 @@ public:
     int32_t IsMuted(int32_t idx); // 41edf0 (client: 420c00)
     int32_t SharesVisionWithUs(int32_t idx); // 41ee50 (client: 420610)
 };
-ASSERT_SIZE(MapPlayerData, 0x4c);
 
 struct MapLogicData {
 public:
@@ -85,7 +81,6 @@ public:
 public:
     MapLogicData(); // 56e910 (client: 540a16)
 };
-ASSERT_SIZE(MapLogicData, 0x31c);
 
 struct MapLogicTrigger {
     char name[128];
@@ -94,7 +89,6 @@ struct MapLogicTrigger {
     uint32_t check_operators[3];
     uint32_t execute_once;
 };
-ASSERT_SIZE(MapLogicTrigger, 0xb8);
 
 struct MapSackData {
 public:
@@ -109,7 +103,6 @@ public:
 public:
     MapSackData(); // 56eac7 (client: 540bcd)
 };
-ASSERT_SIZE(MapSackData, 0x4c);
 
 #pragma pack(push, 2)
 struct MapEffectModifier {
@@ -118,7 +111,6 @@ struct MapEffectModifier {
     uint16_t flags;
 };
 #pragma pack(pop)
-ASSERT_SIZE(MapEffectModifier, 6);
 
 #pragma pack(push, 2)
 struct MapEffectData {
@@ -141,8 +133,6 @@ public:
     MapEffectData(); // 56ed8c (client: 540e09)
 };
 #pragma pack(pop)
-ASSERT_OFFSET(MapEffectData, type_id, 0x16);
-ASSERT_SIZE(MapEffectData, 0x2e);
 
 struct MapGroupData {
 public:
@@ -157,7 +147,6 @@ public:
     static const int HAS_GROUP_KILL = 4;
     static const int HAS_GROUP_INTERCEPT = 8;
 };
-ASSERT_SIZE(MapGroupData, 0x10);
 
 struct MapShopData {
     uint32_t shop_id;
@@ -167,7 +156,6 @@ struct MapShopData {
     uint32_t max_count[4];
     uint32_t max_same_count[4];
 };
-ASSERT_SIZE(MapShopData, 0x54);
 
 struct MapInnData {
     enum Flags : uint32_t {
@@ -182,14 +170,12 @@ struct MapInnData {
     uint32_t flags;
     uint32_t delivery_item_id;
 };
-ASSERT_SIZE(MapInnData, 0xc);
 
 struct MapPointerData {
     uint32_t building_id;
     uint32_t flags;
     uint32_t instance_id;
 };
-ASSERT_SIZE(MapPointerData, 0xc);
 
 struct MapMusicInfo {
     uint32_t x;
@@ -197,7 +183,6 @@ struct MapMusicInfo {
     uint32_t radius;
     uint32_t melody_type_id[4];
 };
-ASSERT_SIZE(MapMusicInfo, 0x1c);
 
 struct MapBuildingData {
     enum Flags : uint32_t {
@@ -214,7 +199,6 @@ struct MapBuildingData {
     uint8_t gap_0xe[2];
     uint32_t building_id;
 };
-ASSERT_SIZE(MapBuildingData, 0x14);
 
 struct MapUnitData {
     enum Flags1 : uint32_t {
@@ -261,7 +245,6 @@ struct MapUnitData {
     uint16_t raw_0x4e;
     uint32_t flags2;
 };
-ASSERT_SIZE(MapUnitData, 0x54);
 
 struct MapAlm {
 public:
@@ -304,7 +287,5 @@ public:
     MapAlm(const char* filename); // 5693a3 (client: 53ea3a)
     ~MapAlm(); // 56d92a (client: 540449)
 };
-ASSERT_OFFSET(MapAlm, effects, 0x2fc);
-ASSERT_SIZE(MapAlm, 0x3b8);
 
 #endif

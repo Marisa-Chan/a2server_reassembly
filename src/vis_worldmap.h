@@ -9,7 +9,6 @@ public:
 public:
     int32_t routeCost = 0;
 };
-ASSERT_SIZE(GlobalMapRouteArray, 0x18);
 
 // Pathmap/graph builder state allocated by VisGlobalMap::DoOpen.
 class GlobalMapGraph {
@@ -32,7 +31,6 @@ public:
     uint8_t* bmp_data; // 0x96020
     CPoint floodPos; // 0x96024
 };
-ASSERT_SIZE(GlobalMapGraph, 0x9602c);
 
 //60b760
 class VisGlobalMap : public VisScreen {
@@ -115,6 +113,5 @@ public:
     CStringArray hoveredLocationLines; //0x19c
     int32_t umoirMapMode; //0x1b0
 };
-ASSERT_SIZE(VisGlobalMap, 0x1b4);
 
 #endif

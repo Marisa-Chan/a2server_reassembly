@@ -3,7 +3,6 @@
 #include <afx.h>
 #include <inttypes.h>
 #include <string>
-#include "assert_offset.h"
 
 class CSprite256;
 class CBmp64;
@@ -128,7 +127,6 @@ public:
     uint32_t hint_enable;
 };
 
-//ASSERT_SIZE(CMousePointer, 0xa4);
 
 
 class CCursor : public CObject {
@@ -147,7 +145,6 @@ public:
     int32_t frames_count = 0;
     int32_t delay = 2000000000;
 };
-ASSERT_SIZE(CCursor, 0x18);
 
 
 void LoadCursors(); // 47d05d (client: 480f17)

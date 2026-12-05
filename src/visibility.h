@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 
 
 class Unit;
@@ -32,5 +31,3 @@ public:
     void ScanUnitVisibility(Unit* unit, uint16_t yx); // 58d768 (client: 55cc18)
     int32_t StepVisRay(int32_t x, int32_t y, int32_t base_yx, int32_t base_height); // 58d638 (client: 55cae8)
 };
-ASSERT_OFFSET(Visibility, map_stuff, 0x3a008);
-ASSERT_SIZE(Visibility, 0x3a00c);

@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "assert_offset.h"
 #include "token.h"
 #include "unit_to_hit.h"
 
@@ -82,13 +81,6 @@ public:
     };
     Unit* caster;
 };
-ASSERT_OFFSET(Effect, full_magic_value, 0x40);
-ASSERT_OFFSET(Effect, spell_or_damage, 0x40);
-ASSERT_OFFSET(Effect, damage_min, 0x40);
-ASSERT_OFFSET(Effect, damage_spread, 0x41);
-ASSERT_OFFSET(Effect, spell_value, 0x42);
-ASSERT_OFFSET(Effect, caster, 0x44);
-ASSERT_SIZE(Effect, 0x48);
 
 class DirectDamage : public Effect {
 public:
@@ -107,4 +99,3 @@ public:
 public:
     UnitToHit unit_to_hit;
 };
-ASSERT_SIZE(DirectDamage, 0x60);

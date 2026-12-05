@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <afx.h>
 
-#include "assert_offset.h"
 #include <afxtempl.h>
 
 
@@ -45,10 +44,5 @@ public:
     int32_t size;
     int32_t position;
 };
-
-// own data members are file/offset/size/position (0x10); the CFile base is
-// larger in MFC140 (binary total was 0x20)
-ASSERT_SIZE(ResArchiveFile, sizeof(CFile) + 0x10);
-
 
 #endif

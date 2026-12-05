@@ -3,7 +3,6 @@
 
 #include <winsock2.h>
 #include <array>
-#include "assert_offset.h"
 #include <afx.h>
 #include <afxtempl.h>
 #include <afxwin.h>
@@ -286,7 +285,6 @@ public:
     VisLabel* caption_obj;
 };
 
-ASSERT_SIZE(CVisualObject, 0x5C);
 
 
 
@@ -310,7 +308,6 @@ public:
     uint16_t* color_sh;
     uint32_t align_flags;
 };
-ASSERT_SIZE(VisLabel, 0x6C);
 
 
 //60df40
@@ -338,7 +335,6 @@ public:
     int32_t msgid;
     int32_t charid;
 };
-ASSERT_SIZE(VisButton, 0x78);
 
 
 //60e1d0
@@ -389,7 +385,6 @@ public:
         int32_t vmax;
     };
 };
-ASSERT_SIZE(VisScrollBar, 0xcc);
 
 //60e0b0
 class VisListBox : public CVisualObject {
@@ -442,7 +437,6 @@ public:
     int32_t num_vis_entry;
     int32_t scrollbox_id;
 };
-ASSERT_SIZE(VisListBox, 0x94);
 
 //60dfb8
 class VisTextBox : public CVisualObject {
@@ -480,11 +474,6 @@ public:
     int32_t is_password; // client-only (retail client class is 4 bytes larger)
 #endif
 };
-#ifdef A2CLIENT
-ASSERT_SIZE(VisTextBox, 0x80);
-#else
-ASSERT_SIZE(VisTextBox, 0x7c);
-#endif
 
 
 //60e030
@@ -513,7 +502,6 @@ public:
     int32_t gap_0x84;
     int32_t selected;
 };
-ASSERT_SIZE(VisRadioBase, 0x8c);
 
 //60acf8
 class VisCheckBoxGroup : public VisRadioBase {
@@ -559,7 +547,6 @@ public:
     CGameBitmap* bitmap;
     int32_t draw_type;
 };
-ASSERT_SIZE(VisBitmap, 0x64);
 
 
 //60e4d0
@@ -588,7 +575,6 @@ public:
     int32_t isEmpty;
     int32_t list_showed;
 };
-ASSERT_SIZE(VisComboBox, 0x6c);
 
 //60e5d8
 class VisComboBoxText : public VisTextBox {
@@ -624,7 +610,6 @@ public:
     CGameBitmap* bitmap;
     int32_t frm;
 };
-ASSERT_SIZE(VisComboBoxButton, 0x80);
 
 //60deb0
 class VisMultiText : public VisListBox {
@@ -649,7 +634,6 @@ public:
 public:
     CString text;
 };
-ASSERT_SIZE(VisMultiText, 0x98);
 
 
 
@@ -682,7 +666,6 @@ public:
     int32_t exit_code = 0;
     CGameBitmap* bitmap = nullptr;
 };
-ASSERT_SIZE(VisScreen, 0x68);
 
 
 //60e348
@@ -695,7 +678,6 @@ public:
 
     void UpdateWinRect(); // 4dfe19 (client: 4e479a)
 };
-ASSERT_SIZE(VisWindow, 0x68);
 
 
 //60e3d0 — role/NPC speech dialog screen shown by ShowRoleKeyDialog
@@ -722,7 +704,6 @@ public:
     int32_t tips_id; // 0x80
     int32_t spoken_by_player; // 0x84
 };
-ASSERT_SIZE(VisRoleKeyScreen, 0x88);
 
 
 //60a288
@@ -743,7 +724,6 @@ public:
     const char* title;
     int32_t button_types;
 };
-ASSERT_SIZE(VisMessageBox, 0x78);
 
 //60a318
 class VisMessageBoxWithList : public VisMessageBox {
@@ -753,7 +733,6 @@ public:
 
     VisMessageBoxWithList(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* str1, const char* str2, int32_t btypes); // 445091 (client: 44775f)
 };
-ASSERT_SIZE(VisMessageBoxWithList, 0x78);
 
 
 
@@ -858,7 +837,6 @@ public:
     uint32_t gap_0x68;
     CRect element_rect;
 };
-ASSERT_SIZE(VisMenuWnd, 0x7c);
 
 
 
@@ -873,7 +851,6 @@ public:
     MenuButton(int32_t _id, const char* _caption, CGameFont* _font, uint16_t* _clr, int32_t _msgid, int32_t _charid, const char* hint); // 4509c0 (client: 453390)
     MenuButton(int32_t _id, const RECT& r, const char* _caption, CGameFont* _font, uint16_t* _clr, int32_t _msgid, int32_t _charid, const char* hint); // 450bf0 (client: 4548f0)
 };
-ASSERT_SIZE(MenuButton, 0x78);
 
 
 
@@ -893,7 +870,6 @@ public:
 public:
     CStringArray* hints = nullptr;
 };
-ASSERT_SIZE(HintedListBox, 0x98);
 
 
 

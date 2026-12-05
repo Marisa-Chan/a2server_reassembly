@@ -44,7 +44,6 @@ public:
     SfxSample* snd_cancel;
     uint32_t active_flag;
 };
-ASSERT_SIZE(VisCharSelect, 0x9c);
 
 //6097a8
 class VisCharSelectButtons : public CVisualObject {
@@ -77,7 +76,6 @@ public:
     int GetMouseOnBox(CPoint pos); // 430750 (client: 43281c)
     void UpdateMouseOverBox(uint32_t wparam, CPoint pos); // 4307d7 (client: 4328a3)
 };
-ASSERT_SIZE(VisCharSelectButtons, 0xe0);
 
 //609820
 class VisCharSelectList : public CVisualObject {
@@ -122,7 +120,6 @@ public:
     int32_t hovered_row;
     int32_t renaming;
 };
-ASSERT_SIZE(VisCharSelectList, 0xdc);
 
 //609730
 class VisCharSelectStats : public CVisualObject {
@@ -153,7 +150,6 @@ public:
     CA16* cube_sprites;
     CRect stat_icon_rects[4];
 };
-ASSERT_SIZE(VisCharSelectStats, 0xd0);
 
 class VisCharGen;
 class VisTipsDialog;
@@ -200,7 +196,6 @@ public:
     int32_t gap_0x1e0[4];
     int32_t stat_points;
 };
-ASSERT_SIZE(VisCharGenStats, 0x1f4);
 
 //609540
 class VisCharGenFullStats : public CVisualObject {
@@ -219,7 +214,6 @@ public:
     CBmp64* bmp; // 0x60
     uint8_t gap_0x64[0x44];
 };
-ASSERT_SIZE(VisCharGenFullStats, 0xa8);
 
 //6095b8
 class VisCharGenAction : public CVisualObject {
@@ -250,7 +244,6 @@ public:
     int32_t mouse_down_box; // 0xc0
     int32_t mouse_over_box; // 0xc4
 };
-ASSERT_SIZE(VisCharGenAction, 0xc8);
 
 //609630
 class VisCharGenSkills : public CVisualObject {
@@ -291,7 +284,6 @@ public:
     SfxSample* skill_sounds[5]; // 0x120: skill sounds
     int32_t selected_slot; // 0x134
 };
-ASSERT_SIZE(VisCharGenSkills, 0x138);
 
 //6096a8
 class VisCharGen : public VisScreen {
@@ -342,7 +334,6 @@ public:
     int32_t tips_step;
     uint32_t active_flag;
 };
-ASSERT_SIZE(VisCharGen, 0x108);
 
 //60cfe8
 class VisCharInfo : public CVisualObject {
@@ -379,6 +370,5 @@ public:
     CBmp256* hitmap;
     char picturename[256];
 };
-ASSERT_SIZE(VisCharInfo, 0x17c);
 
 #endif

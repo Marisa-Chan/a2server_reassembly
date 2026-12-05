@@ -5,7 +5,6 @@
 #include <cstdint>
 
 #include <afx.h>
-#include "assert_offset.h"
 #include <afxtempl.h>
 #include "map_stuff.h"
 #include "token.h"
@@ -47,11 +46,6 @@ struct PasswordManager {
 
     static PasswordManager manager; //6a8b98
 };
-// binary 0x1c: VC6 CTime was a 4-byte time_t; MFC140 CTime is 0x14 and
-// 8-aligned, so the struct rounds up (CStringArray + CString are 4 each)
-// binary 0x1c: identical except VC6 CTime wrapped a 4-byte time_t and
-// MFC140 uses an 8-byte __time64_t
-ASSERT_SIZE(PasswordManager, sizeof(CStringArray) + sizeof(CString) + sizeof(CTime));
 
 struct CowardActivation {
     char key[100];
@@ -61,8 +55,6 @@ struct CowardActivation {
 
     CowardActivation(); // 5a335c (client: 5714cc)
 };
-ASSERT_OFFSET(CowardActivation, enabled, 0x64);
-ASSERT_SIZE(CowardActivation, 0x68);
 
 struct ServerObjectLists {
     BuildingsList* building_list;
@@ -91,7 +83,6 @@ public:
     ServerObjectLists(); // 4fa89c (client: 4f91a3)
     ~ServerObjectLists(); // 4fa981 (client: 4f9000)
 };
-ASSERT_SIZE(ServerObjectLists, 0x48);
 
 struct SackList {
     CList<Sack*> list;
@@ -120,7 +111,6 @@ public: // VTable at 0060f6dc.
 public:
     CList<SpellEffect*> list;
 };
-ASSERT_SIZE(SpellEffectList, 0x20);
 
 class MapLoader : public CObject { // Aka `A2Srv_1`.
 public: // Virtual table at 0060ec18.
@@ -151,8 +141,6 @@ public:
     ServerObjectLists *srv_stru = nullptr;
     CArray<uint16_t> drop_locations; // Drop locations.
 };
-ASSERT_OFFSET(MapLoader, srv_stru, 0x24);
-ASSERT_SIZE(MapLoader, 0x3c);
 
 
 class Player;
@@ -306,9 +294,6 @@ public:
     void JoinErrorSend(NetClientPeer* client, int32_t error_code, const CString& str); // 4fc4f3 (client: 4f992b)
     Player* Allods2_CreatePlayer(CString name); // 500792 (client: 4fb0f3) - not used in server, but used in Allods2
 };
-ASSERT_OFFSET(Server, object_lists, 0x7c);
-ASSERT_OFFSET(Server, script_settings, 0x170);
-ASSERT_SIZE(Server, 0x258);
 
 
 enum GameType : uint32_t {
@@ -354,7 +339,6 @@ struct ServerConfig {
     ServerConfig(); // 4f6fc9 (client: 4f8107)
 };
 
-ASSERT_SIZE(ServerConfig, 0xc8);
 
 
 

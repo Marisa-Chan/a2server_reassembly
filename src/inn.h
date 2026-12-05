@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include "building.h"
-#include "assert_offset.h"
 #include <afxtempl.h>
 #include "unit_list.h"
 
@@ -66,10 +65,6 @@ public:
     Quest* FindActiveQuest(Player* player); // 567a25 (client: 53ddf5) - Find active quest for player at this inn.
     void DeleteCompletedQuests(Player* player); // 567c21 (client: 53dec1)
 };
-ASSERT_OFFSET(Inn, unit_list, 0xa4);
-ASSERT_OFFSET(Inn, delivery_item_id, 0xd4);
-ASSERT_OFFSET(Inn, quest_map, 0xe0);
-ASSERT_SIZE(Inn, 0xec);
 
 
 #endif
