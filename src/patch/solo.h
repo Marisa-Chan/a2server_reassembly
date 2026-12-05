@@ -1,20 +1,18 @@
 #pragma once
 
 // Solo / Ironman / Pure / Giga character loot & drop restrictions, ported from
-// srvmgr/solo.{h,cpp} (remember_a2server @ 504A99, drop_item_under @ 505E9C,
-// drop_item_to_another @ 505EBE, choose_drop_item @ 50597C, drop_gold @ 5060A4,
-// ClearStapleCells on map load), with pickup checks deferred to EXEC_PICKUP /
-// CollectSackCells instead of replacing orders at click time.
+// srvmgr/solo.{h,cpp} (drop_item_under @ 505E9C, drop_item_to_another @ 505EBE,
+// choose_drop_item @ 50597C, drop_gold @ 5060A4, ClearStapleCells on map load),
+// with pickup checks deferred to EXEC_PICKUP / CollectSackCells instead of
+// replacing orders at click time.
 
 #include <cstdint>
 
 class Player;
 class Sack;
-class Server;
 struct TokenPos;
 class Unit;
 
-void RememberA2Server(Server* server);
 void ClearStapleCells();
 void ClearStapleCell(uint16_t pos_yx);
 

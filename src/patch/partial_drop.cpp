@@ -153,13 +153,12 @@ void DropPartially(Unit* unit, Inventory* /*unused*/, int32_t money, int32_t mai
         DropRndItems(unit->inventory, bag, Config::InventoryDropProbability);
         DropRndWearedItems(unit, bag, Config::WearDropProbability);
 
-        if (bag->items.GetCount() > 0) {
-            PoisonStapleCell(unit->position);
-        }
-
         if (IsGigaPlayer(unit) || IsPurePlayer(unit)) {
             delete bag;
         } else {
+            if (bag->items.GetCount() > 0 || money != 0) {
+                PoisonStapleCell(unit->position);
+            }
             CopyInventoryToMap(unit, bag, money, main_unit);
         }
     } else if (unit->inventory != nullptr) {

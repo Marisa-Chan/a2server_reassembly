@@ -1,8 +1,8 @@
 // Solo / Ironman / Pure / Giga character loot & drop restrictions, ported from
-// srvmgr/solo.cpp (remember_a2server @ 504A99, drop_item_under @ 505E9C,
-// drop_item_to_another @ 505EBE, choose_drop_item @ 50597C, drop_gold @ 5060A4,
-// ClearStapleCells on map load), with pickup checks deferred to EXEC_PICKUP /
-// CollectSackCells instead of replacing orders at click time.
+// srvmgr/solo.cpp (drop_item_under @ 505E9C, drop_item_to_another @ 505EBE,
+// choose_drop_item @ 50597C, drop_gold @ 5060A4, ClearStapleCells on map load),
+// with pickup checks deferred to EXEC_PICKUP / CollectSackCells instead of
+// replacing orders at click time.
 
 #include "solo.h"
 
@@ -10,6 +10,7 @@
 #include "../eye.h"
 #include "../inventory.h"
 #include "../item.h"
+#include "../map_stuff.h"
 #include "../net.h"
 #include "../player.h"
 #include "../sack.h"
@@ -19,21 +20,28 @@
 #include "config_new.h"
 #include "tangar_log.h"
 
-#include <string>
 #include <unordered_map>
 
 namespace {
 
+constexpr uint32_t kPoisonedStaple = 0;
+
 // Solo-characters are allowed to pick up bags only from the stapled cells (from mobs they've killed).
-// When a monster leaves a new bag, this cell is stapled with the ID of last-hit player.
-// If several different players killed mobs in the same cell without picking up a bag, the staple is poisoned (set to -1).
+// When a monster leaves a new bag, this cell is stapled with the character ID (hat_char_id1) of the last-hit player.
+// If several different characters killed mobs in the same cell without picking up a bag, the staple is poisoned (0).
 // If a player adds an item to a staple bag (by dying or moving an item), the staple is also poisoned.
-std::unordered_map<uint16_t, int8_t> staple_cells;
+std::unordered_map<uint16_t, uint32_t> staple_cells;
 
-// Names of characters that have stapled cells. If the name changes, that's due to relogin, so we remove all staples.
-std::unordered_map<int8_t, std::string> staple_char_names;
-
-Server* a2server_instance = nullptr;
+void ClearStaplesForChar(uint32_t char_id)
+{
+    for (auto it = staple_cells.begin(); it != staple_cells.end();) {
+        if (it->second == char_id) {
+            it = staple_cells.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
 
 bool GigaAllowedToPickup(const Item* item, ServerIDType server_id)
 {
@@ -62,36 +70,6 @@ void RefreshPlayerInventory(Unit* unit)
     g_NetStru1_main.SendUnitUpdate(unit, unit->pOwner, 0xFFFFFFFFu, 0x0FFB, 0, 0);
 }
 
-// If the player's name has changed, it means that the player has logged out and another one logged in.
-// The player ID is reused, but we should clear all staples for the logged-out player.
-void CheckStaplesForReloggedCharacter(Unit* unit)
-{
-    if (!unit || !unit->pOwner) {
-        return;
-    }
-
-    const int8_t player_id = static_cast<int8_t>(unit->pOwner->player_id);
-    const char* unit_name = static_cast<const char*>(unit->name);
-    auto stapled_name_it = staple_char_names.find(player_id);
-    if (stapled_name_it == staple_char_names.end()) {
-        staple_char_names[player_id] = unit_name;
-        return;
-    }
-
-    if (stapled_name_it->second != unit_name) {
-        staple_char_names.erase(stapled_name_it);
-        staple_char_names[player_id] = unit_name;
-
-        for (auto it = staple_cells.begin(); it != staple_cells.end();) {
-            if (it->second == player_id) {
-                it = staple_cells.erase(it);
-            } else {
-                ++it;
-            }
-        }
-    }
-}
-
 } // namespace
 
 // Characters with `@` as the first letter of the name are in the solo mode.
@@ -117,19 +95,9 @@ bool IsSoloPlayer(const Unit* unit)
     return IsIronPlayer(unit) || IsGigaPlayer(unit) || IsPurePlayer(unit);
 }
 
-// 504A99
-void RememberA2Server(Server* server)
-{
-    if (a2server_instance != server) {
-        Printf("remembering a2server instance: now 0x%x", reinterpret_cast<unsigned int>(server));
-        a2server_instance = server;
-    }
-}
-
 void ClearStapleCells()
 {
     staple_cells.clear();
-    staple_char_names.clear();
 }
 
 void ClearStapleCell(uint16_t pos_yx)
@@ -147,13 +115,18 @@ bool CanUnitPickUpSack(Unit* unit, const Sack* sack)
         return false;
     }
 
-    CheckStaplesForReloggedCharacter(unit);
+    if (static_cast<int16_t>(unit->pOwner->player_id) < 16 || unit != unit->pOwner->main_unit) {
+        return false;
+    }
+
+    const uint32_t char_id = unit->pOwner->hat_char_id1;
+    if (char_id == kPoisonedStaple) {
+        return false;
+    }
 
     uint16_t yx = sack->position->CompatGetYX();
     auto staple_it = staple_cells.find(yx);
-    if (staple_it == staple_cells.end() ||
-        staple_it->second < 16 ||
-        static_cast<int32_t>(staple_it->second) != static_cast<int32_t>(static_cast<int16_t>(unit->pOwner->player_id))) {
+    if (staple_it == staple_cells.end() || staple_it->second != char_id) {
         return false;
     }
 
@@ -232,37 +205,15 @@ void PoisonStapleCell(const TokenPos* pos)
     if (!pos) {
         return;
     }
-    staple_cells[pos->YX.val] = -1;
+    staple_cells[pos->YX.val] = kPoisonedStaple;
 }
 
 Sack* FindSack(uint16_t pos_yx)
 {
-    Server* server = a2server_instance;
-
-    if (server == nullptr) {
-        Printf("[staple]: nullptr a2server");
-        return nullptr; // Likely there are no sacks yet.
-    }
-
-    ServerObjectLists* server_struct = server->object_lists;
-    if (server_struct == nullptr) {
-        Printf("[staple]: nullptr server_struct");
-        return nullptr; // Likely there are no sacks yet.
-    }
-
-    SackList* sacks = server_struct->sack_list;
-    if (sacks == nullptr || sacks->list.IsEmpty()) {
+    if (MapStuff_Instance == nullptr) {
         return nullptr;
     }
-
-    for (POSITION pos = sacks->list.GetHeadPosition(); pos != nullptr;) {
-        Sack* sack = sacks->list.GetNext(pos);
-        if (sack != nullptr && sack->position != nullptr && sack->position->YX.val == pos_yx) {
-            return sack;
-        }
-    }
-
-    return nullptr;
+    return MapStuff_Instance->GetSackInCell(pos_yx);
 }
 
 void StapleCellOnMobKill(Unit* killed_unit)
@@ -271,28 +222,37 @@ void StapleCellOnMobKill(Unit* killed_unit)
         return;
     }
 
-    int8_t staple_with = -1;
-    if (killed_unit->last_hit_by && killed_unit->last_hit_by->pOwner &&
-        static_cast<int16_t>(killed_unit->last_hit_by->pOwner->player_id) >= 16) {
-        staple_with = static_cast<int8_t>(killed_unit->last_hit_by->pOwner->player_id);
+    uint16_t position = killed_unit->position->YX.val;
+
+    Unit* killer = killed_unit->last_hit_by;
+    if (killer == nullptr || killer->pOwner == nullptr || killer->pOwner->player_id < 16 || killer->pOwner->hat_char_id1 == kPoisonedStaple) {
+        staple_cells[position] = kPoisonedStaple;
+        return;
     }
 
-    uint16_t position = killed_unit->position->YX.val;
+    const uint32_t killer_id = killer->pOwner->hat_char_id1;
+
+    // Solo players must kill mobs with their main character: a kill by a summon/undead
+    // (any non-main unit) wipes all uncollected staples for that character and poisons this cell.
+    if (killer != killer->pOwner->main_unit) {
+        ClearStaplesForChar(killer_id);
+        staple_cells[position] = kPoisonedStaple;
+        return;
+    }
 
     bool sack_exists_here = FindSack(position) != nullptr;
 
-    // If there's no sack, staple the cell with the killer player. Even if the cell was previously stapled with other players.
+    // If there's no sack, staple the cell with the killer character. Even if the cell was previously stapled with another character.
     if (sack_exists_here) {
-        // An existing sack on this cell is only safe if it was already stapled to this exact player.
+        // An existing sack on this cell is only safe if it was already stapled to this exact character.
         auto staple_it = staple_cells.find(position);
-        if (staple_it == staple_cells.end() || staple_it->second != staple_with) {
-            staple_with = -1;
+        if (staple_it == staple_cells.end() || staple_it->second != killer_id) {
+            staple_cells[position] = kPoisonedStaple;
+            return;
         }
     }
 
-    CheckStaplesForReloggedCharacter(killed_unit->last_hit_by);
-
-    staple_cells[position] = staple_with;
+    staple_cells[position] = killer_id;
 }
 
 // 50597C

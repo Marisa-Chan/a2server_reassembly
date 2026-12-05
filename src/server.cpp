@@ -4557,8 +4557,6 @@ void CheckPacketType(Packet* pkt, const char* want_type) {
 // 504a96 (client: 4fdea5)
 void Server::ProcessClientPacket(Packet* pkt) {
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-    // remember_a2server hook (504A99)
-    RememberA2Server(this);
     if (pkt != nullptr) {
         netlog::logf("CLI-DISP", "player=%d id=0x%02X %s", pkt->from_player_id, pkt->id,
                      netlog::pkt_name(pkt->id));
