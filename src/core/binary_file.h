@@ -104,7 +104,6 @@ public:
     virtual void Close() = 0;
 
     uint64_t SeekToBegin() { return this->Seek(0, kBegin); }
-    uint64_t SeekToEnd() { return this->Seek(0, kEnd); }
 };
 
 class DiskFile : public BinaryFile {

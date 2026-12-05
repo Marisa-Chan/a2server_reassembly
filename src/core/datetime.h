@@ -39,13 +39,6 @@ struct DateTime {
         return out;
     }
 
-    int32_t Year() const { return this->ToLocalTm().tm_year + 1900; }
-    int32_t Month() const { return this->ToLocalTm().tm_mon + 1; }
-    int32_t Day() const { return this->ToLocalTm().tm_mday; }
-    int32_t Hour() const { return this->ToLocalTm().tm_hour; }
-    int32_t Minute() const { return this->ToLocalTm().tm_min; }
-    int32_t Second() const { return this->ToLocalTm().tm_sec; }
-
     std::string Format(const char* fmt) const {
         std::tm local = this->ToLocalTm();
         char buf[128];

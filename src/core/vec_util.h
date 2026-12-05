@@ -10,13 +10,6 @@ struct VecTypeIdentity {
 };
 
 template <typename T>
-inline int32_t VecAdd(std::vector<T>& vec, const typename VecTypeIdentity<T>::type& val) {
-    const int32_t idx = static_cast<int32_t>(vec.size());
-    vec.push_back(val);
-    return idx;
-}
-
-template <typename T>
 inline void VecSetAtGrow(std::vector<T>& vec, int32_t index, const typename VecTypeIdentity<T>::type& val) {
     if (index < 0) {
         return;

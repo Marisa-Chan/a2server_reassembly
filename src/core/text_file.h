@@ -44,20 +44,6 @@ public:
         }
     }
 
-    bool IsOpen() const {
-        return this->fp != nullptr;
-    }
-
-    void SeekToEnd() {
-        if (this->fp != nullptr) {
-#ifdef _WIN32
-            _fseeki64(this->fp, 0, SEEK_END);
-#else
-            fseeko(this->fp, 0, SEEK_END);
-#endif
-        }
-    }
-
     int64_t GetPosition() const {
         if (this->fp == nullptr) {
             return 0;
@@ -86,7 +72,7 @@ public:
         return end;
     }
 
-    bool ReadLine(std::string& out) {
+    bool ReadString(std::string& out) {
         out.clear();
         if (this->fp == nullptr) {
             return false;
@@ -109,17 +95,6 @@ public:
             out.pop_back();
         }
         return got_any;
-    }
-
-    template <typename StrT>
-    bool ReadString(StrT& out) {
-        std::string line;
-        if (!this->ReadLine(line)) {
-            out = "";
-            return false;
-        }
-        out = line.c_str();
-        return true;
     }
 
     void WriteString(const char* s) {

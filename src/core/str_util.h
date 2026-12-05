@@ -194,30 +194,9 @@ inline void StrTrimRight(std::string& s, const char* chars) {
     }
 }
 
-inline void StrTrim(std::string& s) {
-    StrTrimLeft(s);
-    StrTrimRight(s);
-}
-
-inline void StrTrim(std::string& s, char ch) {
-    StrTrimLeft(s, ch);
-    StrTrimRight(s, ch);
-}
-
-inline void StrTrim(std::string& s, const char* chars) {
-    StrTrimLeft(s, chars);
-    StrTrimRight(s, chars);
-}
-
 inline void StrMakeLower(std::string& s) {
     for (char& c : s) {
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-}
-
-inline void StrMakeUpper(std::string& s) {
-    for (char& c : s) {
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     }
 }
 

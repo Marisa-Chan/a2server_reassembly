@@ -205,10 +205,6 @@ struct Rect {
         return Point(this->right, this->bottom);
     }
 
-    constexpr Point CenterPoint() const {
-        return Point((this->left + this->right) / 2, (this->top + this->bottom) / 2);
-    }
-
     constexpr bool IsRectEmpty() const {
         return this->left >= this->right || this->top >= this->bottom;
     }
@@ -240,24 +236,6 @@ struct Rect {
         this->top = 0;
         this->right = 0;
         this->bottom = 0;
-    }
-
-    void CopyRect(const Rect* src) {
-        if (src != nullptr) {
-            *this = *src;
-        }
-    }
-
-    void CopyRect(const Rect& src) {
-        *this = src;
-    }
-
-    bool EqualRect(const Rect* other) const {
-        return other != nullptr && *this == *other;
-    }
-
-    bool EqualRect(const Rect& other) const {
-        return *this == other;
     }
 
     void InflateRect(int32_t x, int32_t y) {
@@ -543,17 +521,6 @@ inline POINT ToWinPoint(Point p) {
 
 inline Point FromWinPoint(const POINT& p) {
     return Point(static_cast<int32_t>(p.x), static_cast<int32_t>(p.y));
-}
-
-inline SIZE ToWinSize(Size s) {
-    SIZE out;
-    out.cx = s.cx;
-    out.cy = s.cy;
-    return out;
-}
-
-inline Size FromWinSize(const SIZE& s) {
-    return Size(static_cast<int32_t>(s.cx), static_cast<int32_t>(s.cy));
 }
 
 #endif
