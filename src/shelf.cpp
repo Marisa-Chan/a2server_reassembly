@@ -69,8 +69,7 @@ int32_t CMultiShopShelf::AddItem(Item** item_ptr) {
     Item* item = *item_ptr;
     item->shelf_id = this->shelf_id;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
-        Item* existing = this->items[i];
+    for (Item* existing : this->items) {
         if ((item->IsSimpleItem() && existing->IsSimilar(item)) || (!item->IsSimpleItem() && existing->count == 0 && existing->IsSimilar(item))) {
             existing->count += item->count;
             delete item;
@@ -386,8 +385,7 @@ CMultiShopTemplate::~CMultiShopTemplate() {
 
 // 546f18 (client: 52c16a)
 void CMultiShopTemplate::NotifyOtherInstances(CMultiShopInstance* inst, int shelf_id) {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->shop_instances.size()); i++) {
-        CMultiShopInstance* other = this->shop_instances[i];
+    for (CMultiShopInstance* other : this->shop_instances) {
         if (other != nullptr && other != inst) {
             other->SendShelfState(shelf_id);
         }
@@ -540,8 +538,7 @@ CMultiShopInstance* CMultiShopTemplate::CreateInstance(Unit* unit) {
     for (int32_t i = 0; i < 4; i++) {
         instance->shelves[i].items.resize(static_cast<int32_t>(this->shelves[i].items.size()));
         int32_t added_items = 0;
-        for (int32_t j = 0; j < static_cast<int32_t>(this->shelves[i].items.size()); j++) {
-            Item* item = this->shelves[i].items[j];
+        for (Item* item : this->shelves[i].items) {
             if (item->count != 0) {
                 instance->shelves[i].items[added_items] = item;
                 item->shelf_refcount += 1;

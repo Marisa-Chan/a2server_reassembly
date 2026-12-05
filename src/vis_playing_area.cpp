@@ -1397,17 +1397,15 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if (shop != nullptr) {
                     shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, (uint32_t)&tmp);
                 } else {
-                    for (int32_t i = 0; i < static_cast<int32_t>(tmp.size()); i++) {
-                        delete tmp[i];
+                    for (auto* item : tmp) {
+                        delete item;
                     }
                     tmp.clear();
                 }
 #else
                 if ((wnd->dialogsMask & DIALOG_MASK_SHOP) == 0) {
-                    for (int i = 0; i < static_cast<int32_t>(tmp.size()); i++) {
-                        if (tmp[i]) {
-                            delete tmp[i];
-                        }
+                    for (auto* item : tmp) {
+                        delete item;
                     }
                     tmp.clear();
                 } else {
@@ -3385,8 +3383,7 @@ void VisPlayingArea::UpdateSelectionState() {
 
 // split from 416cf7 (client: 41850e)
 void VisPlayingArea::UpdateSpellEffects(CUnit* unit) {
-    for (int i = 0; i < static_cast<int32_t>(unit->tokenEntries.size()); i++) {
-        TokenEntry* t = unit->tokenEntries[i];
+    for (TokenEntry* t : unit->tokenEntries) {
         if (!t || t->GetType() != TokenEntry::TYPE_SPELL) {
             continue;
         }
@@ -4499,8 +4496,7 @@ void VisPlayingArea::RebuildWorldGrids() {
             }
         }
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->damage_labels.size()); i++) {
-        TakeDamage& dmg = this->damage_labels[i];
+    for (TakeDamage& dmg : this->damage_labels) {
         int32_t left = (dmg.GetScreenX() - 0x30) & ~0x1F;
         int32_t top = dmg.GetScreenY() - 0x30;
         int32_t right = ((dmg.GetScreenX() + 0x30) & ~0x1F) + 0x20;
@@ -7563,8 +7559,7 @@ VisPlayingArea::~VisPlayingArea() {
         delete obj;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->map_players.size()); i++) {
-        MapPlayerData* data = this->map_players[i];
+    for (MapPlayerData* data : this->map_players) {
         delete data;
     }
 
@@ -7660,8 +7655,7 @@ uint8_t* __cdecl UpdateDayNightLighting(int32_t val) {
 // 47fa75 (client: 48392f)
 void ReloadPalettes() {
     g_mousept.Update();
-    for (int32_t i = 0; i < static_cast<int32_t>(g_VFX_info.size()); i++) {
-        UnitVFXInfo* vfx = g_VFX_info[i];
+    for (UnitVFXInfo* vfx : g_VFX_info) {
         if (vfx != nullptr) {
             for (int32_t j = 0; j < vfx->palette; j++) {
                 if (vfx->palettes[j] != nullptr) {
@@ -7692,24 +7686,21 @@ void ReloadPalettes() {
         }
     }
     g_mousept.Update();
-    for (int32_t i = 0; i < static_cast<int32_t>(g_GfxFiles.size()); i++) {
-        GfxFile* gfx = g_GfxFiles[i];
+    for (GfxFile* gfx : g_GfxFiles) {
         if (gfx != nullptr && gfx->inited != 0) {
             gfx->spr->palette.Free();
             gfx->spr->ResetPalette(0x10, 2, 1);
         }
     }
     g_mousept.Update();
-    for (int32_t i = 0; i < static_cast<int32_t>(g_StructuresInfo.size()); i++) {
-        StructureInfo* structure = g_StructuresInfo[i];
+    for (StructureInfo* structure : g_StructuresInfo) {
         if (structure != nullptr && structure->inited != 0) {
             structure->spr->palette.Free();
             structure->spr->ResetPalette(0x10, 2, 1);
         }
     }
     g_mousept.Update();
-    for (int32_t i = 0; i < static_cast<int32_t>(g_ProjectileInfos.size()); i++) {
-        ProjectileInfo* projectile = g_ProjectileInfos[i];
+    for (ProjectileInfo* projectile : g_ProjectileInfos) {
         if (projectile != nullptr && projectile->inited != 0 && projectile->palette != 0 && projectile->a16 == 0) {
             projectile->sprite1->palette.Free();
             projectile->sprite1->ResetPalette(0x10, 2, 1);

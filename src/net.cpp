@@ -5498,8 +5498,7 @@ void SendWWWReport(const std::string& surl, const std::string& data, int val3) {
     }
 
     std::string tmp;
-    for (int i = 0; i < static_cast<int32_t>(data.size()); i++) {
-        char chr = data[i];
+    for (char chr : data) {
         if (chr == ' ') {
             tmp += '+';
         }

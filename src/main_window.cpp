@@ -751,8 +751,7 @@ int32_t MainWindow::WaitHatConnection() {
 
 // 494a9e (client: 4995f9)
 void MainWindow::ClearDiplomacyEntries() {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->diplomacy_entries->size()); i++) {
-        DiplomacyEntry* entry = (*this->diplomacy_entries)[i];
+    for (DiplomacyEntry* entry : *this->diplomacy_entries) {
         if (entry != nullptr) {
             delete entry;
         }
@@ -765,8 +764,7 @@ void MainWindow::ClearDiplomacyEntries() {
     }
 #endif
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_map_context->map_players.size()); i++) {
-        MapPlayerData* mpd = this->vis_map_context->map_players[i];
+    for (MapPlayerData* mpd : this->vis_map_context->map_players) {
         if (mpd != nullptr && (mpd->flags & 1) == 0) {
 #ifdef A2CLIENT
             if (mpd->index >= static_cast<int32_t>(this->vis_map_context->my_main_unit->diplomacy.size())) {
@@ -798,8 +796,7 @@ void MainWindow::SyncDiplomacyRoster() {
 
     bool changed = false;
     int32_t expected_idx = 0;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_map_context->map_players.size()); i++) {
-        MapPlayerData* mpd = this->vis_map_context->map_players[i];
+    for (MapPlayerData* mpd : this->vis_map_context->map_players) {
         if (mpd != nullptr && (mpd->flags & 1) == 0) {
             if (expected_idx >= static_cast<int32_t>(s_diplomacy_meta.size()) ||
                 expected_idx >= static_cast<int32_t>(this->diplomacy_entries->size()) ||
@@ -826,8 +823,7 @@ void MainWindow::SyncDiplomacyRoster() {
     std::vector<DiplomacyEntry*> new_entries;
     std::vector<DiplomacyEntryMeta> new_meta;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->vis_map_context->map_players.size()); i++) {
-        MapPlayerData* mpd = this->vis_map_context->map_players[i];
+    for (MapPlayerData* mpd : this->vis_map_context->map_players) {
         if (mpd == nullptr || (mpd->flags & 1) != 0) {
             continue;
         }
@@ -858,8 +854,8 @@ void MainWindow::SyncDiplomacyRoster() {
         }
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->diplomacy_entries->size()); i++) {
-        delete (*this->diplomacy_entries)[i];
+    for (auto* item : *this->diplomacy_entries) {
+        delete item;
     }
     *this->diplomacy_entries = new_entries;
     s_diplomacy_meta = new_meta;
@@ -3165,8 +3161,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
             }
 #else
             int j = 0;
-            for (int i = 0; i < static_cast<int32_t>(this->vis_map_context->map_players.size()); i++) {
-                MapPlayerData* mp = this->vis_map_context->map_players[i];
+            for (MapPlayerData* mp : this->vis_map_context->map_players) {
                 if (mp != nullptr && (mp->flags & 1) == 0) {
                     DiplomacyEntry* visdp = (*this->diplomacy_entries)[j];
 
@@ -5520,8 +5515,7 @@ void MainWindow::UnloadMapAssets() {
 
 // 47eab6 (client: 482970)
 void MainWindow::UnloadProjectileInfos() {
-    for (int i = 0; i < static_cast<int32_t>(g_ProjectileInfos.size()); i++) {
-        ProjectileInfo* inf = g_ProjectileInfos[i];
+    for (ProjectileInfo* inf : g_ProjectileInfos) {
         if (inf) {
             delete inf;
         }
@@ -5548,8 +5542,7 @@ void MainWindow::UnloadProjectileInfos() {
 
 // 47f5e4 (client: 48349e)
 void MainWindow::UnloadStructureInfos() {
-    for (int i = 0; i < static_cast<int32_t>(g_StructuresInfo.size()); i++) {
-        StructureInfo* inf = g_StructuresInfo[i];
+    for (StructureInfo* inf : g_StructuresInfo) {
         if (inf) {
             delete inf;
         }
@@ -5560,11 +5553,11 @@ void MainWindow::UnloadStructureInfos() {
 
 // 47ad28 (client: 47ebe2)
 void MainWindow::UnloadObjectGfx() {
-    for (int i = 0; i < static_cast<int32_t>(g_GfxFiles.size()); i++) {
-        delete g_GfxFiles[i];
+    for (auto* item : g_GfxFiles) {
+        delete item;
     }
-    for (int i = 0; i < static_cast<int32_t>(g_GfxObjects.size()); i++) {
-        delete g_GfxObjects[i];
+    for (auto* item : g_GfxObjects) {
+        delete item;
     }
     g_GfxFiles.clear();
     g_GfxObjects.clear();
@@ -6533,8 +6526,7 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
     }
 
     std::string tmp;
-    for (int i = 0; i < static_cast<int32_t>(addr.size()); i++) {
-        char chr = addr[i];
+    for (char chr : addr) {
         if (chr == ' ') {
             tmp += '+';
         } else {

@@ -622,8 +622,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             Shop* shop = new Shop(bd->type_id, &pos);
             building = shop;
 
-            for (int32_t j = 0; j < static_cast<int32_t>(alm->shops.size()); j++) {
-                MapShopData* sd = alm->shops[j];
+            for (MapShopData* sd : alm->shops) {
                 if (sd->shop_id != bd->building_id) {
                     continue;
                 }
@@ -642,8 +641,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             Inn* inn = new Inn(bd->type_id, &pos);
             building = inn;
 
-            for (int32_t j = 0; j < static_cast<int32_t>(alm->taverns.size()); j++) {
-                MapInnData* td = alm->taverns[j];
+            for (MapInnData* td : alm->taverns) {
                 if (td->inn_id != bd->building_id) {
                     continue;
                 }
@@ -661,8 +659,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             Pointer* pointer = new Pointer(bd->type_id, &pos, bd->bridge_width, bd->bridge_height);
             building = pointer;
 
-            for (int32_t j = 0; j < static_cast<int32_t>(alm->pointers.size()); j++) {
-                MapPointerData* pd = alm->pointers[j];
+            for (MapPointerData* pd : alm->pointers) {
                 if (pd->building_id != bd->building_id) {
                     continue;
                 }
@@ -785,8 +782,7 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
     outpost->spread = spread;
     outpost->FillUnits(group);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(alm->groups.size()); i++) {
-        MapGroupData* group_data = alm->groups[i];
+    for (MapGroupData* group_data : alm->groups) {
         if (group_data->group_id != group->group_id) {
             continue;
         }
@@ -1541,8 +1537,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
     }
 
     // Process effects (MapEffectData array)
-    for (int32_t effect_idx = 0; effect_idx < static_cast<int32_t>(alm->effects.size()); effect_idx++) {
-        MapEffectData* effect_data = alm->effects[effect_idx];
+    for (MapEffectData* effect_data : alm->effects) {
 
         // Trap.
         if ((effect_data->trap_x != 0 || effect_data->trap_y != 0) && effect_data->values[0] < MapEffectData::KIND_BUILDING_CASTER) {
@@ -1603,8 +1598,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
     }
     
     // Process sacks
-    for (int32_t sack_idx = 0; sack_idx < static_cast<int32_t>(alm->sacks.size()); sack_idx++) {
-        MapSackData* sack_data = alm->sacks[sack_idx];
+    for (MapSackData* sack_data : alm->sacks) {
         
         Inventory* inventory = nullptr;
         Unit* unit = nullptr;
@@ -3193,8 +3187,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 } else {
                     // Map basenames for easier matching.
                     std::vector<std::string> all_map_names;
-                    for (int32_t i = 0; i < static_cast<int32_t>(map_files.size()); i++) {
-                        std::string name = map_files[i];
+                    for (std::string name : map_files) {
                         int32_t slash = StrReverseFind(name, '\\');
                         int32_t slash2 = StrReverseFind(name, '/');
                         if (slash2 > slash) {
@@ -6311,8 +6304,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
         }
 
         if (g_CLlDriver.provider == PROVIDER_HAT_TCP) {
-            for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_ips.size()); i++) {
-                std::string banIP = g_ServerConfig.banned_ips[i];
+            for (std::string banIP : g_ServerConfig.banned_ips) {
                 if (false) { //banIP == )
                     std::string str;
                     str = StrFormat("Player %s rejected (banned ip)", name.c_str());

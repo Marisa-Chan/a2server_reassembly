@@ -219,8 +219,8 @@ void ShopAssortment::GenerateAssortment(AssortGenParams* params) {
 
 // 54bc09 (client: 52f180) - ClearItemsArray: delete all items
 void ShopAssortment::ClearItems() {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->items.size()); i++) {
-        delete this->items[i];
+    for (auto* item : this->items) {
+        delete item;
     }
     this->items.clear();
 }

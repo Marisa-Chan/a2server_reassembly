@@ -485,22 +485,19 @@ MapAlm::~MapAlm() {
         delete[] this->map_objects;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->map_buildings.size()); i++) {
-        MapBuildingData* building = this->map_buildings[i];
+    for (MapBuildingData* building : this->map_buildings) {
         if (building != nullptr) {
             delete building;
         }
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->units_datas.size()); i++) {
-        MapUnitData* unit = this->units_datas[i];
+    for (MapUnitData* unit : this->units_datas) {
         if (unit != nullptr) {
             delete unit;
         }
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->map_players.size()); i++) {
-        MapPlayerData* player = this->map_players[i];
+    for (MapPlayerData* player : this->map_players) {
         if (player != nullptr) {
             delete player;
         }
@@ -516,37 +513,35 @@ MapAlm::~MapAlm() {
         delete data;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->sacks.size()); i++) {
-        MapSackData* sack = this->sacks[i];
+    for (MapSackData* sack : this->sacks) {
         if (sack != nullptr) {
             delete sack;
         }
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->effects.size()); i++) {
-        MapEffectData* effect = this->effects[i];
+    for (MapEffectData* effect : this->effects) {
         if (effect != nullptr) {
             delete effect;
         }
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->groups.size()); i++) {
-        delete this->groups[i];
+    for (auto* item : this->groups) {
+        delete item;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->pointers.size()); i++) {
-        delete this->pointers[i];
+    for (auto* item : this->pointers) {
+        delete item;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->taverns.size()); i++) {
-        delete this->taverns[i];
+    for (auto* item : this->taverns) {
+        delete item;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->shops.size()); i++) {
-        delete this->shops[i];
+    for (auto* item : this->shops) {
+        delete item;
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->music_info.size()); i++) {
-        delete this->music_info[i];
+    for (auto* item : this->music_info) {
+        delete item;
     }
 }

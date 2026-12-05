@@ -1359,10 +1359,8 @@ void VisTavSceneAnim::FreeAnimFrames() {
     }
     this->current_frame = nullptr;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->frames.size()); i++) {
-        if (this->frames[i] != nullptr) {
-            delete this->frames[i];
-        }
+    for (auto* item : this->frames) {
+        delete item;
     }
     this->frames.clear();
     this->frame_idx = -1;
@@ -1704,18 +1702,14 @@ int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, Point pos) {
 
 // 49d1b0 (client: 4a11de)
 void VisTavScene::FreeUnitSprites() {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->avail_sprites.size()); i++) {
-        if (this->avail_sprites[i] != nullptr) {
-            delete this->avail_sprites[i];
-        }
+    for (auto* item : this->avail_sprites) {
+        delete item;
     }
     this->avail_sprites.clear();
     this->avail_frames.clear();
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->reserved_sprites.size()); i++) {
-        if (this->reserved_sprites[i] != nullptr) {
-            delete this->reserved_sprites[i];
-        }
+    for (auto* item : this->reserved_sprites) {
+        delete item;
     }
     this->reserved_sprites.clear();
     this->reserved_frames.clear();

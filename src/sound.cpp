@@ -1184,8 +1184,7 @@ void LoadGameSounds() {
 
 // 4c86f5 (client: 4cd08f)
 void UnloadAllSfx() {
-    for (int32_t i = 0; i < static_cast<int32_t>(g_SfxArray.size()); i++) {
-        SfxSample* sfx = g_SfxArray[i];
+    for (SfxSample* sfx : g_SfxArray) {
         if (sfx != nullptr) {
             delete sfx;
         }

@@ -1611,8 +1611,7 @@ int32_t VisShopShelfGrid::OnWmUser(uint32_t wparam, Point pos) {
 void VisShopShelfGrid::ClearCategoryGrids() {
     for (int32_t i = 0; i < 4; i++) {
         std::vector<TokenEntry*>& arr = this->category_grids[i];
-        for (int32_t j = 0; j < static_cast<int32_t>(arr.size()); j++) {
-            TokenEntry* entry = arr[j];
+        for (TokenEntry* entry : arr) {
             if (entry != nullptr) {
                 delete entry;
             }
@@ -1683,8 +1682,7 @@ int32_t VisShopShelfGrid::OnMouseMove(uint32_t wparam, Point pos) {
 VisShopShelfGrid::~VisShopShelfGrid() {
     for (int32_t i = 0; i < 4; i++) {
         std::vector<TokenEntry*>& arr = this->category_grids[i];
-        for (int32_t j = 0; j < static_cast<int32_t>(arr.size()); j++) {
-            TokenEntry* entry = arr[j];
+        for (TokenEntry* entry : arr) {
             if (entry != nullptr) {
                 delete entry;
             }
@@ -2313,8 +2311,7 @@ int32_t VisShopBuyGrid::IsBuyGridFull(TokenEntry* o) {
     if (o->slot_code == 1) {
         copy.slot_code = 2;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->grid_source->size()); i++) {
-        TokenEntry* entry = (*this->grid_source)[i];
+    for (TokenEntry* entry : *this->grid_source) {
         if (copy.IsStackableWith(entry)) {
             return 0;
         }

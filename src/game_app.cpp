@@ -506,8 +506,7 @@ int32_t ParseConfig(const char* fname) {
                 g_ServerConfig.hat_address = value_lowered;
             } else if (StrFind(lowered, "description") == 0 && section_name == "settings") {
                 g_ServerConfig.server_name.clear();
-                for (int i = 0; i < static_cast<int32_t>(value_original.size()); i++) {
-                    char c = value_original[i];
+                for (char c : value_original) {
                     if (c == '&' || c == '%' || c == '|' || c == '?' || (unsigned char)c >= 0x80) {
                         g_ServerConfig.server_name += '*';
                     } else {

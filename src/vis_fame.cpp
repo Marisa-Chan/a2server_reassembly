@@ -692,8 +692,7 @@ void CFameHall::SaveEntries(BinaryFile* file) {
     int32_t count = static_cast<int32_t>(this->m_Entries.size());
     file->Write(&count, 4);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(this->m_Entries.size()); i++) {
-        FameHallEntry& fame = this->m_Entries[i];
+    for (FameHallEntry& fame : this->m_Entries) {
 
         int32_t len = static_cast<int32_t>(fame.str.size()) + 1;
         file->Write(&len, 4);

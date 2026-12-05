@@ -808,22 +808,16 @@ void VisTown::FreeTownGfx() {
         delete this->spr_tavern;
         this->spr_tavern = nullptr;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_sign.size()); i++) {
-        if (this->bmp_sign[i] != nullptr) {
-            delete this->bmp_sign[i];
-        }
+    for (auto* item : this->bmp_sign) {
+        delete item;
     }
     this->bmp_sign.clear();
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_door.size()); i++) {
-        if (this->bmp_door[i] != nullptr) {
-            delete this->bmp_door[i];
-        }
+    for (auto* item : this->bmp_door) {
+        delete item;
     }
     this->bmp_door.clear();
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_stars.size()); i++) {
-        if (this->bmp_stars[i] != nullptr) {
-            delete this->bmp_stars[i];
-        }
+    for (auto* item : this->bmp_stars) {
+        delete item;
     }
     this->bmp_stars.clear();
     if (this->spr_fighter != nullptr) {
@@ -838,10 +832,8 @@ void VisTown::FreeTownGfx() {
         delete this->spr_shop;
         this->spr_shop = nullptr;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_flugel.size()); i++) {
-        if (this->bmp_flugel[i] != nullptr) {
-            delete this->bmp_flugel[i];
-        }
+    for (auto* item : this->bmp_flugel) {
+        delete item;
     }
     this->bmp_flugel.clear();
     for (int32_t i = 0; i < static_cast<int32_t>(this->spr_birds.size()); i++) {
@@ -1248,36 +1240,26 @@ void VisTownKaarg::FreeTownGfx() {
         delete this->bmp_shop_hover;
         this->bmp_shop_hover = nullptr;
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_gate.size()); i++) {
-        if (this->bmp_gate[i] != nullptr) {
-            delete this->bmp_gate[i];
-        }
+    for (auto* item : this->bmp_gate) {
+        delete item;
     }
     this->bmp_gate.clear();
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_guard.size()); i++) {
-        if (this->bmp_guard[i] != nullptr) {
-            delete this->bmp_guard[i];
-        }
+    for (auto* item : this->bmp_guard) {
+        delete item;
     }
     this->bmp_guard.clear();
     for (int32_t g = 0; g < 2; g++) {
-        for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_girl1[g].size()); i++) {
-            if (this->bmp_girl1[g][i] != nullptr) {
-                delete this->bmp_girl1[g][i];
-            }
+        for (auto* item : this->bmp_girl1[g]) {
+            delete item;
         }
         this->bmp_girl1[g].clear();
-        for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_girl2[g].size()); i++) {
-            if (this->bmp_girl2[g][i] != nullptr) {
-                delete this->bmp_girl2[g][i];
-            }
+        for (auto* item : this->bmp_girl2[g]) {
+            delete item;
         }
         this->bmp_girl2[g].clear();
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->bmp_dervish.size()); i++) {
-        if (this->bmp_dervish[i] != nullptr) {
-            delete this->bmp_dervish[i];
-        }
+    for (auto* item : this->bmp_dervish) {
+        delete item;
     }
     this->bmp_dervish.clear();
 }
@@ -1906,16 +1888,12 @@ void VisTownDruid::FreeTownGfx() {
         this->spr_lizard = nullptr;
     }
     for (int32_t g = 0; g < 3; g++) {
-        for (int32_t i = 0; i < static_cast<int32_t>(this->shop_frame_group[g].size()); i++) {
-            if (this->shop_frame_group[g][i] != nullptr) {
-                delete this->shop_frame_group[g][i];
-            }
+        for (auto* item : this->shop_frame_group[g]) {
+            delete item;
         }
         this->shop_frame_group[g].clear();
-        for (int32_t i = 0; i < static_cast<int32_t>(this->tavern_frame_group[g].size()); i++) {
-            if (this->tavern_frame_group[g][i] != nullptr) {
-                delete this->tavern_frame_group[g][i];
-            }
+        for (auto* item : this->tavern_frame_group[g]) {
+            delete item;
         }
         this->tavern_frame_group[g].clear();
     }

@@ -3087,8 +3087,7 @@ Scenario::Scenario(const char* fname) {
     this->overlay_map = (uint8_t*)malloc(this->width * this->height);
     memset(this->overlay_map, 0, this->width * this->height);
 
-    for (int32_t i = 0; i < static_cast<int32_t>(alm->map_buildings.size()); i++) {
-        MapBuildingData* bld = alm->map_buildings[i];
+    for (MapBuildingData* bld : alm->map_buildings) {
 
         CGameObject* structure;
         if ((int16_t)bld->type_id == Building::TYPE_BRIDGE_VERT) {
@@ -3133,8 +3132,7 @@ Scenario::Scenario(const char* fname) {
 #endif
     }
 
-    for (int32_t i = 0; i < static_cast<int32_t>(alm->units_datas.size()); i++) {
-        MapUnitData* unit_data = alm->units_datas[i];
+    for (MapUnitData* unit_data : alm->units_datas) {
 
         Unit* temp_unit = nullptr;
         CUnit* unit = nullptr;

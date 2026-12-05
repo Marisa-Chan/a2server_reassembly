@@ -91,8 +91,7 @@ int32_t TakeDamage::GetScreenY() {
 // 45dea1 (client: 461ac1)
 void __cdecl TakeDamage::AddDamage(std::vector<TakeDamage>* arr, const TakeDamage& dmg) {
 
-    for (int i = 0; i < static_cast<int32_t>(arr->size()); i++) {
-        TakeDamage& b = (*arr)[i];
+    for (TakeDamage& b : *arr) {
         if (b.cunit == dmg.cunit && b.burst_id == dmg.burst_id) {
             b.dmg += dmg.dmg;
             b.txt = StrFormat("%d", b.dmg);

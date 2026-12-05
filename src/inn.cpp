@@ -892,10 +892,8 @@ static const std::array<int, 22> TeachSpellIDs = {
 // Helper to delete all items in a std::vector<Item*> and clear it.
 // split from 565307 (client: 53c371)
 static void DeleteItemArray(std::vector<Item*>& arr) {
-    for (int i = 0; i < static_cast<int32_t>(arr.size()); i++) {
-        if (arr[i]) {
-            delete arr[i];
-        }
+    for (auto* item : arr) {
+        delete item;
     }
     arr.clear();
 }
@@ -988,8 +986,7 @@ void Inn::InnReward(Player* player) {
     assortment.GenerateAssortment(&params);
     assortment.ArrangeShelfs(100, 1, params.min_cost, params.max_cost, &temp_shelf);
 
-    for (int i = 0; i < static_cast<int32_t>(temp_shelf.size()); i++) {
-        Item* item = temp_shelf[i];
+    for (Item* item : temp_shelf) {
         EquipData* equip_data = &item->world_equip->Values()[0];
         if (equip_data->suitable_for & item_type_filter) {
             filtered_by_class.push_back(item);
@@ -1006,8 +1003,7 @@ void Inn::InnReward(Player* player) {
     assortment.GenerateAssortment(&params);
     assortment.ArrangeShelfs(100, 1, params.min_cost, params.max_cost, &temp_shelf);
 
-    for (int i = 0; i < static_cast<int32_t>(temp_shelf.size()); i++) {
-        Item* item = temp_shelf[i];
+    for (Item* item : temp_shelf) {
         EquipData* equip_data = &item->world_equip->Values()[0];
         if (equip_data->suitable_for & item_type_filter) {
             temp_candidates.push_back(item);

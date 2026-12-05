@@ -105,8 +105,7 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
     LogMessage(std::string(msg));
 #endif
     std::vector<std::string>& lines = fnt->StringArrayForRect(this->out_area, msg);
-    for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
-        std::string& s = lines[i];
+    for (std::string& s : lines) {
         for (int j = 0; j < static_cast<int32_t>(s.size()); j++) {
             if (s[j] == '\r') {
                 s[j] = ' ';
@@ -135,8 +134,7 @@ void HudMessageLog::AddWithCheck(const char* msg, uint16_t* clr, uint32_t t) {
     this->dirty = 1;
 
     std::vector<std::string>& lines = g_font1->StringArrayForRect(this->out_area, msg);
-    for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {
-        std::string& s = lines[i];
+    for (std::string& s : lines) {
         for (int j = 0; j < static_cast<int32_t>(s.size()); j++) {
             if (s[j] == '\r') {
                 s[j] = ' ';
@@ -1292,8 +1290,7 @@ void VisChatInputBox::CompletePlayerName() {
     int32_t word_end = pos;
     MakeLowerDosCp(&word);
     std::vector<std::string> candidates;
-    for (int32_t i = 0; i < static_cast<int32_t>(map->map_players.size()); i++) {
-        MapPlayerData* player = map->map_players[i];
+    for (MapPlayerData* player : map->map_players) {
         if (player != 0 && (player->flags & 1) == 0) {
             candidates.push_back(player->name);
         }

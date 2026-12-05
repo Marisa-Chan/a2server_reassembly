@@ -5140,22 +5140,19 @@ void UnloadGraphics() {
 
 // 47c6cd (client: 480587)
 void UnloadUnitGfxFiles() {
-    for (int32_t i = 0; i < static_cast<int32_t>(g_UnitGfxFiles.size()); i++) {
-        UnitGfxFile* gfx = g_UnitGfxFiles[i];
+    for (UnitGfxFile* gfx : g_UnitGfxFiles) {
         if (gfx != nullptr) {
             delete gfx;
         }
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(g_VFX_info.size()); i++) {
-        UnitVFXInfo* vfx = g_VFX_info[i];
+    for (UnitVFXInfo* vfx : g_VFX_info) {
         if (vfx != nullptr) {
             delete vfx;
         }
     }
     g_UnitGfxFiles.clear();
     g_VFX_info.clear();
-    for (int32_t i = 0; i < static_cast<int32_t>(g_Human_palettes.size()); i++) {
-        CGamePalette* pal = g_Human_palettes[i];
+    for (CGamePalette* pal : g_Human_palettes) {
         if (pal != nullptr) {
             delete pal;
         }

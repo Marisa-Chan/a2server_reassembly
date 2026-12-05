@@ -47,8 +47,7 @@ void TableLine::ParseValues(std::string line, int32_t values_count, double* out_
     std::string sanitized;
     sanitized.clear();
 
-    for (int32_t i = 0; i < static_cast<int32_t>(line.size()); i++) {
-        const char ch = line[i];
+    for (const char ch : line) {
         if (ch != '"') {
             sanitized += ch;
         }

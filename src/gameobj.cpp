@@ -185,8 +185,8 @@ void CGameObject::AssertValid() const {
 
 // 46178a (client: 46539a)
 CGameObject::~CGameObject() {
-    for (int i = 0; i < static_cast<int32_t>(this->tokenEntries.size()); i++) {
-        delete this->tokenEntries[i];
+    for (auto* item : this->tokenEntries) {
+        delete item;
     }
 
     this->tokenEntries.clear();
@@ -4998,14 +4998,12 @@ void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         break;
     }
     case 28:
-        for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
-            TransientVisualElement& el = this->transientVisualElements[i];
+        for (TransientVisualElement& el : this->transientVisualElements) {
             g_ProjectileInfos[28]->GetSprite()->Draw(el.x - 8, el.y - 8, this->phase, 0, 0);
         }
         break;
     case 30:
-        for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
-            TransientVisualElement& el = this->transientVisualElements[i];
+        for (TransientVisualElement& el : this->transientVisualElements) {
             g_ProjectileInfos[30]->GetSprite()->Draw(el.x - 8, el.y - 8, this->phase + el.vfx_type * 5, 0, 0);
         }
         break;
@@ -5093,8 +5091,7 @@ void CProjectile::UpdateLight() {
     case 28:
     case 30: {
         uint8_t* lightmap = map->corner_light;
-        for (int32_t i = 0; i < static_cast<int32_t>(this->transientVisualElements.size()); i++) {
-            TransientVisualElement& el = this->transientVisualElements[i];
+        for (TransientVisualElement& el : this->transientVisualElements) {
             int32_t lx = el.x >> 5;
             int32_t ly = map->ScreenToTileRow(el.x, el.y);
             if (lx < 0 || ly < 0 || lx > map->view_tiles_x || ly > map->view_tiles_y + 4) {

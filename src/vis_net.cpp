@@ -175,8 +175,8 @@ VisNetMapSelection::~VisNetMapSelection() {
     if (this->thread.joinable()) {
         this->StopThread();
     }
-    for (int32_t i = 0; i < static_cast<int32_t>(this->avail_maps.size()); i++) {
-        delete this->avail_maps[i];
+    for (auto* item : this->avail_maps) {
+        delete item;
     }
 }
 
@@ -685,8 +685,7 @@ void VisNetDlg::CreateSessionList() {
 
 // 447c27 (client: 44a2f6)
 void VisNetDlg::CachePlayerRows() {
-    for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
-        std::vector<std::string>* row = this->cached_player_rows[i];
+    for (std::vector<std::string>* row : this->cached_player_rows) {
         row->clear();
         if (row != nullptr) {
             delete row;
@@ -819,8 +818,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         this->DoClose(msg);
         main_wnd->PostMessage(MAIN_MSG_CHILD_CLOSED, (WPARAM)this, 0);
 
-        for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
-            std::vector<std::string>* row = this->cached_player_rows[i];
+        for (std::vector<std::string>* row : this->cached_player_rows) {
             if (row != nullptr) {
                 delete row;
             }
@@ -857,8 +855,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             }
         }
 
-        for (int32_t i = 0; i < static_cast<int32_t>(this->cached_player_rows.size()); i++) {
-            std::vector<std::string>* row = this->cached_player_rows[i];
+        for (std::vector<std::string>* row : this->cached_player_rows) {
             if (row != nullptr) {
                 delete row;
             }
@@ -1244,8 +1241,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         this->phones->dial = string;
         std::string dial_str(string);
         bool found = false;
-        for (int32_t i = 0; i < static_cast<int32_t>(this->phones->phones.size()); i++) {
-            std::string name = this->phones->phones[i];
+        for (std::string name : this->phones->phones) {
             if (name == (this->phones->dial).c_str()) {
                 found = true;
             }

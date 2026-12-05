@@ -95,8 +95,7 @@ std::unordered_map<int, std::string>& MobNamesByServerId() {
     }
 
     std::vector<MonsterInfo>& monsters = g_GameDataRes.monsters;
-    for (int32_t i = 0; i < static_cast<int32_t>(monsters.size()); i++) {
-        MonsterInfo& m = monsters[i];
+    for (MonsterInfo& m : monsters) {
         TableValuesView<MonsterInfoData> values = m.Values();
         if (values.empty()) {
             continue;

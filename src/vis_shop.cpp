@@ -458,8 +458,8 @@ int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         if (this->dialog_active == 0 || this->gameplay == nullptr) {
             if (lparam != 0) {
                 std::vector<TokenEntry*>* entries = (std::vector<TokenEntry*>*)lparam;
-                for (int32_t i = 0; i < static_cast<int32_t>(entries->size()); i++) {
-                    delete (*entries)[i];
+                for (auto* item : *entries) {
+                    delete item;
                 }
                 entries->clear();
             }
@@ -761,8 +761,7 @@ void VisShop::RecalcShopGold() {
     this->current_gold = this->gameplay->my_main_unit->gold;
     this->sell_gold = 0;
     this->buy_gold = 0;
-    for (int32_t i = 0; i < static_cast<int32_t>(this->to_buy->grid_source->size()); i++) {
-        TokenEntry* entry = (*this->to_buy->grid_source)[i];
+    for (TokenEntry* entry : *this->to_buy->grid_source) {
         if (entry->slot_code == 2) {
             this->sell_gold += (int32_t)(entry->GetAttribute(1) + 1) / 2 * entry->count;
         } else {
