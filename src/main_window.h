@@ -2,7 +2,6 @@
 #include <winsock2.h>
 #include <afx.h>
 #include <afxwin.h>
-#include <afxext.h>
 #include "vis_core.h"
 #include "vis_fame.h"
 #include "mouse.h"
@@ -172,35 +171,6 @@ enum MainMsg : uint32_t {
     MAIN_MSG_SHOW_MISSION_END        = 0x48e, // mission end message (wParam = result line)
     MAIN_MSG_MUSIC_POSITION          = 0x467, // sound thread: track id + seconds (no WindowProc case in tree)
     MAIN_MSG_HAT_BROWSER_RESULT      = 0x48a, // posted by the hat browser flow (no WindowProc case in tree)
-};
-
-
-class ServerListBox : public CListBox {
-public:
-    ServerListBox(); // 495033 (client: 499b5c)
-    ~ServerListBox(); // 495052 (client: 499b7b)
-
-    virtual const AFX_MSGMAP* GetMessageMap() const override; // 49506e (client: 499b97)
-
-    static const AFX_MSGMAP_ENTRY _messageEntries[];
-    static AFX_DATA const AFX_MSGMAP messageMap;
-
-    void OnKeyDown(UINT, UINT, UINT); // 49507e (client: 499ba7)
-    void OnLButtonDblClk(UINT, CPoint); // 49509f (client: 499bc8)
-};
-
-
-class ServerCommandEdit : public CEdit {
-public:
-    ServerCommandEdit(); // 494ec0 (client: 499a1b)
-    ~ServerCommandEdit(); // 494edf (client: 499a3a)
-
-    virtual const AFX_MSGMAP* GetMessageMap() const override; // 494efb (client: 499a56)
-
-    static const AFX_MSGMAP_ENTRY _messageEntries[];
-    static AFX_DATA const AFX_MSGMAP messageMap;
-
-    void OnKeyDown(UINT, UINT, UINT); // 494f0b (client: 499a66)
 };
 
 
@@ -375,34 +345,23 @@ struct AvailNetSession {
 
 
 // Server control dialog, resource 0x6b.
-class ServerControlDialog : public CDialog {
+class ServerControlDialog {
 public:
-    CEdit shutdown_delay_edit;        // 0x5c (ID 0x3f9)
-    CStatic shutdown_countdown_label; // 0x98 (ID 0x400)
-    CButton speed_up_btn;             // 0xd4 (ID 0x3f6)
-    CButton speed_down_btn;           // 0x110 (ID 0x3f5)
-    CButton kick_player_btn;          // 0x14c (ID 0x3f4)
-    CButton shutdown_now_btn;         // 0x188 (ID 0x3f7)
-    CButton disconnect_hat_btn;       // 0x1c4 (ID 0x3ff)
-    CButton start_shutdown_btn;       // 0x200 (ID 0x3fb)
-    CButton cancel_shutdown_btn;      // 0x23c (ID 0x3fe)
+    HWND m_hWnd = nullptr;
     CString shutdown_countdown_text;  // 0x278 (ID 0x400)
     CString shutdown_delay_text;      // 0x27c (ID 0x3f9)
 
 public:
-    ServerControlDialog(CWnd* parent_window); // 4951bd (client: 499ca2)
+    explicit ServerControlDialog(HWND parent_window = nullptr); // 4951bd (client: 499ca2)
+    ~ServerControlDialog(); // 496900 (client: 49ae70)
 
-    // VTable at 60C458.
-    virtual ~ServerControlDialog() override; // 496900 (client: 49ae70)
-    virtual const AFX_MSGMAP* GetMessageMap() const override; // 495429 (client: 499ce2)
-protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // 4952fa (client: 499cc9)
-
-public:
+    bool Create(HWND parent_window = nullptr);
+    void DestroyWindow();
+    void SetActiveWindow();
+    void UpdateData(bool save_and_validate);
     void UpdateControlStates(); // 49585b (client: none) - update control states.
 
-    static const AFX_MSGMAP_ENTRY _messageEntries[];
-    static AFX_DATA const AFX_MSGMAP messageMap;
+    static INT_PTR CALLBACK StaticDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     // Message handlers
     void OnDestroy(); // 495439 (client: 499cf2) - ON_WM_DESTROY
@@ -424,13 +383,26 @@ extern int32_t g_InGame; // client 62c9d4 — in-game flag cleared on return to 
 #endif
 
 
-class MainWindow : public CFrameWnd {
-    static const AFX_MSGMAP_ENTRY _messageEntries[];
-    static AFX_DATA const AFX_MSGMAP messageMap;
+class MainWindow {
+public:
+    HWND m_hWnd = nullptr;
 
-public: // VTable at 0060c1a8.
-    virtual const AFX_MSGMAP* GetMessageMap() const override; // 483d54 (client: 4879f0)
-    virtual LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override; // 486c6c (client: 48a969)
+    static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam); // 486c6c (client: 48a969)
+    LRESULT DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM lParam);
+
+    HWND GetSafeHwnd() const { return this != nullptr ? this->m_hWnd : nullptr; }
+    BOOL PostMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) { return ::PostMessageA(this->m_hWnd, msg, wParam, lParam); }
+    LRESULT SendMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) { return ::SendMessageA(this->m_hWnd, msg, wParam, lParam); }
+    BOOL SetWindowTextA(const char* text) { return ::SetWindowTextA(this->m_hWnd, text); }
+    BOOL SetDlgItemTextA(int id, const char* text) { return ::SetDlgItemTextA(this->m_hWnd, id, text); }
+    BOOL ShowWindow(int cmd) { return ::ShowWindow(this->m_hWnd, cmd); }
+    BOOL UpdateWindow() { return ::UpdateWindow(this->m_hWnd); }
+    BOOL IsIconic() const { return ::IsIconic(this->m_hWnd); }
+    BOOL GetClientRect(LPRECT rc) const { return ::GetClientRect(this->m_hWnd, rc); }
+    BOOL ClientToScreen(LPPOINT pt) const { return ::ClientToScreen(this->m_hWnd, pt); }
+    BOOL ScreenToClient(LPPOINT pt) const { return ::ScreenToClient(this->m_hWnd, pt); }
+    BOOL DestroyWindow() { return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : FALSE; }
 
     MainWindow(); // 4837e1 (client: 48750d)
     virtual ~MainWindow(); // 4961b0 (client: 49a500)
@@ -446,14 +418,14 @@ public: // VTable at 0060c1a8.
     void OnDestroy(); // 483ea8 (client: 487b44)
     int OnCreate(LPCREATESTRUCT lpCreateStruct); // 484022 (client: 487cbe)
     void OnPaint(); // 484a1a (client: 4886b4)
-    BOOL OnSetCursor(CWnd*, UINT, UINT); // 486391 (client: 48a02a)
-    void OnSetFocus(CWnd*); // 4863c6 (client: 48a067)
+    BOOL OnSetCursor(HWND hwnd, UINT nHitTest, UINT message); // 486391 (client: 48a02a)
+    void OnSetFocus(HWND old_wnd); // 4863c6 (client: 48a067)
     void OnKeyDown(UINT, UINT, UINT); // 4863f6 (client: 48a097)
     void OnSysKeyDown(UINT, UINT, UINT); // 486a2f (client: 48a72c)
     void OnKeyUp(UINT, UINT, UINT); // 486bb0 (client: 48a8ad)
     void OnSysKeyUp(UINT, UINT, UINT); // 486c25 (client: 48a922)
     void OnChar(UINT, UINT, UINT); // 48a35f (client: 48e5ec)
-    void OnKillFocus(CWnd*); // 48b01d (client: 48effb)
+    void OnKillFocus(HWND new_wnd); // 48b01d (client: 48effb)
     void OnClose(); // 4949f9 (client: 499554)
     void OnSize(UINT, int, int); // 494e8e (client: 4999e9)
     void BeginShutdown(); // 495010 (client: none)
@@ -678,14 +650,14 @@ public:
     int32_t serverBootstrapEnabled; //0x63c / client 0x638
     SessionMode sessionMode; //0x640 / client 0x63c
     RECT clip_cursor_rect; //0x644 / client 0x640
-    CStatusBar status_bar; //0x654 / client 0x650
-    CListBox log_list_box; //0x6d0 / client 0x6cc
-    ServerListBox players_list_box; //0x70c / client 0x708
-    CStatic server_info_label; //0x748 / client 0x744
-    CStatic map_status_label; //0x784 / client 0x780
-    ServerCommandEdit command_edit; //0x7c0 / client 0x7bc
-    ServerControlDialog* server_ctrl_dlg; //0x7fc / client 0x7f8
-    int32_t server_ctrl_shown; //0x800 / client 0x7fc
+    HWND status_bar_hwnd = nullptr; //0x654 / client 0x650
+    HWND log_list_box_hwnd = nullptr; //0x6d0 / client 0x6cc
+    HWND players_list_box_hwnd = nullptr; //0x70c / client 0x708
+    HWND server_info_label_hwnd = nullptr; //0x748 / client 0x744
+    HWND map_status_label_hwnd = nullptr; //0x784 / client 0x780
+    HWND command_edit_hwnd = nullptr; //0x7c0 / client 0x7bc
+    ServerControlDialog* server_ctrl_dlg = nullptr; //0x7fc / client 0x7f8
+    int32_t server_ctrl_shown = 0; //0x800 / client 0x7fc
 #ifndef A2CLIENT
     int32_t gap_0x804; // server-only
 #endif

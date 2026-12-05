@@ -114,7 +114,7 @@ void GfxPresenter() {
             break;
         }
 
-        MainWindow* mwnd = (MainWindow*)AfxGetApp()->m_pMainWnd;
+        MainWindow* mwnd = GetMainWindow();
         if (g_active_presenter == nullptr || !g_active_presenter->CanPresent(mwnd)) {
             was_focused = false;
             continue;
@@ -3509,7 +3509,7 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
         return;
     }
 
-    MainWindow* mwnd = (MainWindow*)AfxGetApp()->m_pMainWnd;
+    MainWindow* mwnd = GetMainWindow();
     if (mwnd == nullptr || mwnd->m_hWnd == nullptr || ::IsIconic(mwnd->m_hWnd)) {
         return;
     }

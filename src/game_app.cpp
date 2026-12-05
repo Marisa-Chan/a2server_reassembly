@@ -701,7 +701,7 @@ BOOL GameApp::InitInstance() {
 
     MainWindow* mwnd = new MainWindow();
 
-    m_pMainWnd = mwnd;
+    this->main_window = mwnd;
 
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
     server_icon::Apply(mwnd->m_hWnd, early_server_id);
@@ -994,52 +994,74 @@ BOOL GameApp::InitInstance() {
     return TRUE;
 }
 
-#ifdef A2CLIENT
 int GameApp::Run() {
-    if (g_IsServer != 0 || this->m_pMainWnd == nullptr) {
-        return CWinApp::Run();
+    if (this->main_window == nullptr) {
+        return this->ExitInstance();
     }
 
-    MSG* pMsg = AfxGetCurrentMessage();
-    MSG next_msg;
+    MSG msg{};
+    MSG next_msg{};
     BOOL bIdle = TRUE;
     LONG lIdleCount = 0;
     uint32_t last_idle_ts = timeGetTime();
 
+    auto is_idle_msg = [](const MSG& m) -> bool {
+        if (m.message == WM_MOUSEMOVE || m.message == WM_NCMOUSEMOVE || m.message == WM_PAINT) {
+            return false;
+        }
+        return true;
+    };
+
+    auto pump_one = [&]() -> bool {
+        BOOL ret = ::GetMessageA(&msg, nullptr, 0, 0);
+        if (ret <= 0) {
+            return false;
+        }
+        HWND dlg_hwnd = (this->main_window != nullptr && this->main_window->server_ctrl_dlg != nullptr)
+            ? this->main_window->server_ctrl_dlg->m_hWnd
+            : nullptr;
+        if (dlg_hwnd != nullptr && ::IsDialogMessageA(dlg_hwnd, &msg)) {
+            return true;
+        }
+        ::TranslateMessage(&msg);
+        ::DispatchMessageA(&msg);
+        return true;
+    };
+
     for (;;) {
-        if (this->m_pMainWnd == nullptr) {
+        if (this->main_window == nullptr) {
             return this->ExitInstance();
         }
 
-        while (bIdle && this->m_pMainWnd != nullptr && !::PeekMessage(pMsg, NULL, NULL, NULL, PM_NOREMOVE)) {
+        while (bIdle && this->main_window != nullptr && !::PeekMessageA(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
             if (!this->OnIdle(lIdleCount++)) {
                 bIdle = FALSE;
             }
             last_idle_ts = timeGetTime();
         }
 
-        if (this->m_pMainWnd == nullptr) {
+        if (this->main_window == nullptr) {
             return this->ExitInstance();
         }
 
         int32_t pumped = 0;
         do {
-            if (!this->PumpMessage()) {
+            if (!pump_one()) {
                 return this->ExitInstance();
             }
 
-            if (this->m_pMainWnd == nullptr) {
+            if (this->main_window == nullptr) {
                 return this->ExitInstance();
             }
 
-            if (this->IsIdleMessage(pMsg)) {
+            if (is_idle_msg(msg)) {
                 bIdle = TRUE;
                 lIdleCount = 0;
             }
 
             pumped++;
 
-            if (!::PeekMessage(&next_msg, NULL, NULL, NULL, PM_NOREMOVE)) {
+            if (!::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE)) {
                 break;
             }
 
@@ -1055,12 +1077,12 @@ int GameApp::Run() {
                     if (!this->OnIdle(lIdleCount++)) {
                         bIdle = FALSE;
                     }
-                    if (this->m_pMainWnd == nullptr) {
+                    if (this->main_window == nullptr) {
                         return this->ExitInstance();
                     }
                     last_idle_ts = timeGetTime();
                     pumped = 0;
-                    if (!::PeekMessage(&next_msg, NULL, NULL, NULL, PM_NOREMOVE)) {
+                    if (!::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE)) {
                         break;
                     }
                 }
@@ -1068,7 +1090,6 @@ int GameApp::Run() {
         } while (true);
     }
 }
-#endif
 
 // 4835b0 (client: 4872dc)
 BOOL GameApp::OnIdle(LONG lCount) {
@@ -1454,7 +1475,7 @@ void LogWarning(const CString& msg) {
 }
 
 MainWindow* GetMainWindow() {
-    return static_cast<MainWindow*>(GameApp::theApp.m_pMainWnd);
+    return GameApp::theApp.main_window;
 }
 
 int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {

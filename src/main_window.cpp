@@ -9,7 +9,9 @@
 #endif
 #include <ctime>
 #include <cstdio>
+#include <commctrl.h>
 #include <timeapi.h>
+#include <windowsx.h>
 #include "smacker_player.h"
 #include "core/text_file.h"
 #include "game_app.h"
@@ -144,86 +146,29 @@ static uint8_t PackDiplomacyEntryFlags(const DiplomacyEntry* entry) {
 
 
 
-// 495033 (client: 499b5c)
-ServerListBox::ServerListBox() = default;
-
-// 495052 (client: 499b7b)
-ServerListBox::~ServerListBox() = default;
-
-// 49506e (client: 499b97)
-const AFX_MSGMAP* ServerListBox::GetMessageMap() const {
-    return &ServerListBox::messageMap;
-}
-
-//60bfa8
-AFX_DATADEF const AFX_MSGMAP ServerListBox::messageMap =
-{ &CListBox::GetThisMessageMap, &ServerListBox::_messageEntries[0] };
-
-const AFX_MSGMAP_ENTRY ServerListBox::_messageEntries[] =
-{
-    {WM_KEYDOWN, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&ServerListBox::OnKeyDown},
-    {WM_LBUTTONDBLCLK, 0, 0, 0, AfxSig_vwp, (AFX_PMSG)&ServerListBox::OnLButtonDblClk},
-    {0, 0, 0, 0, AfxSig_end, (AFX_PMSG)0 }
-};
-
-// 49507e (client: 499ba7)
-void ServerListBox::OnKeyDown(UINT, UINT, UINT) {
-    this->Default();
-}
-
-// 49509f (client: 499bc8)
-void ServerListBox::OnLButtonDblClk(UINT, CPoint) {
-    this->Default();
-}
-
-
-
-
-
-
-
-
-
-
-
-
-// 494ec0 (client: 499a1b)
-ServerCommandEdit::ServerCommandEdit() = default;
-// 494edf (client: 499a3a)
-ServerCommandEdit::~ServerCommandEdit() = default;
-
-// 494efb (client: 499a56)
-const AFX_MSGMAP* ServerCommandEdit::GetMessageMap() const {
-    return &ServerCommandEdit::messageMap;
-}
-
-//60bf70
-AFX_DATADEF const AFX_MSGMAP ServerCommandEdit::messageMap =
-{ &CEdit::GetThisMessageMap, &ServerCommandEdit::_messageEntries[0] };
-
-const AFX_MSGMAP_ENTRY ServerCommandEdit::_messageEntries[] =
-{
-    {WM_KEYDOWN, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&ServerCommandEdit::OnKeyDown},
-    {0, 0, 0, 0, AfxSig_end, (AFX_PMSG)0}
-};
-
+// Subclass proc for the server console command edit box (ID 0x7de1).
 // 494f0b (client: 499a66)
-void ServerCommandEdit::OnKeyDown(UINT nChar, UINT nRepcnt, UINT nFlags) {
-    this->Default();
+static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
+    if (msg == WM_NCDESTROY) {
+        ::RemoveWindowSubclass(hwnd, CommandEditSubclassProc, uIdSubclass);
+        return ::DefSubclassProc(hwnd, msg, wParam, lParam);
+    }
 
-    if (nChar == VK_RETURN) {
-        CString txt;
-        CWnd::GetWindowText(txt);
+    LRESULT res = ::DefSubclassProc(hwnd, msg, wParam, lParam);
 
-        char buf[1024];
-        CharToOemA(txt, buf);
+    if (msg == WM_KEYDOWN && wParam == VK_RETURN) {
+        char raw[1024] = {};
+        ::GetWindowTextA(hwnd, raw, sizeof(raw) - 1);
+
+        char buf[1024] = {};
+        ::CharToOemA(raw, buf);
 
 #ifndef A2CLIENT
         Printf("<server>: %s", buf);
         if (buf[0] != '#') {
-            CString msg;
-            msg.Format("<server>: %s", buf);
-            g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
+            CString msg_str;
+            msg_str.Format("<server>: %s", buf);
+            g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
         } else if (g_Server != nullptr) {
 #ifdef A2TANGAR_HAT
             g_Server->CheatCommand(nullptr, CString(buf));
@@ -253,78 +198,106 @@ void ServerCommandEdit::OnKeyDown(UINT nChar, UINT nRepcnt, UINT nFlags) {
         LogMessage(buf);
 #endif
 
-        SetSel(0xffff0000);
+        ::SendMessageA(hwnd, EM_SETSEL, 0, -1);
     }
+
+    (void)dwRefData;
+    return res;
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // 4951bd (client: 499ca2)
-ServerControlDialog::ServerControlDialog(CWnd* parent_window)
-    : CDialog(0x6b, parent_window) {
+ServerControlDialog::ServerControlDialog(HWND /*parent_window*/) {
 }
 
 // 496900 (client: 49ae70)
 ServerControlDialog::~ServerControlDialog() {
+    this->DestroyWindow();
 }
 
+bool ServerControlDialog::Create(HWND parent_window) {
+    HINSTANCE hinst = ::GetModuleHandleA(nullptr);
+    HWND hwnd = ::CreateDialogParamA(hinst, MAKEINTRESOURCEA(0x6b), parent_window, &ServerControlDialog::StaticDlgProc, reinterpret_cast<LPARAM>(this));
+    this->m_hWnd = hwnd;
+    return hwnd != nullptr;
+}
 
-//60bff8
-AFX_DATADEF const AFX_MSGMAP ServerControlDialog::messageMap =
-{ &CDialog::GetThisMessageMap, &ServerControlDialog::_messageEntries[0] };
+void ServerControlDialog::DestroyWindow() {
+    if (this->m_hWnd != nullptr) {
+        ::DestroyWindow(this->m_hWnd);
+        this->m_hWnd = nullptr;
+    }
+}
 
-const AFX_MSGMAP_ENTRY ServerControlDialog::_messageEntries[] =
-{
-    { WM_DESTROY, 0, 0, 0, AfxSig_vv, (AFX_PMSG)&ServerControlDialog::OnDestroy },
-    { WM_COMMAND, CN_COMMAND, 0x3f5, 0x3f5, AfxSigCmd_v, (AFX_PMSG)&ServerControlDialog::OnSpeedDown},
-    { WM_COMMAND, CN_COMMAND, 0x3f6, 0x3f6, AfxSigCmd_v, (AFX_PMSG)&ServerControlDialog::OnSpeedUp},
-    { WM_COMMAND, CN_COMMAND, 0x3f4, 0x3f4, AfxSigCmd_v, (AFX_PMSG)&ServerControlDialog::OnKickPlayer},
-    { WM_CLOSE, 0, 0, 0, AfxSig_vv, (AFX_PMSG)&ServerControlDialog::OnClose },
-    { WM_COMMAND, CN_COMMAND, 0x3ff, 0x3ff, AfxSigCmd_v, (AFX_PMSG)&ServerControlDialog::OnDisconnectHat},
-    { WM_COMMAND, CN_COMMAND, 0x3f7, 0x3f7, AfxSigCmd_v, (AFX_PMSG)&ServerControlDialog::OnShutdownNow},
-    { WM_COMMAND, CN_COMMAND, 0x3fb, 0x3fb, AfxSigCmd_v, (AFX_PMSG)&ServerControlDialog::OnStartShutdownTimer},
-    { WM_COMMAND, CN_COMMAND, 0x3fe, 0x3fe, AfxSigCmd_v, (AFX_PMSG)&ServerControlDialog::OnCancelShutdownTimer},
-    {0, 0, 0, 0, AfxSig_end, (AFX_PMSG)0 }
-};
+void ServerControlDialog::SetActiveWindow() {
+    if (this->m_hWnd != nullptr) {
+        ::SetActiveWindow(this->m_hWnd);
+    }
+}
 
 // 4952fa (client: 499cc9)
-void ServerControlDialog::DoDataExchange(CDataExchange* pDX) {
-    CDialog::DoDataExchange(pDX);
-    DDX_Control(pDX, 0x3f9, this->shutdown_delay_edit);
-    DDX_Control(pDX, 0x400, this->shutdown_countdown_label);
-    DDX_Control(pDX, 0x3f6, this->speed_up_btn);
-    DDX_Control(pDX, 0x3f5, this->speed_down_btn);
-    DDX_Control(pDX, 0x3f4, this->kick_player_btn);
-    DDX_Control(pDX, 0x3f7, this->shutdown_now_btn);
-    DDX_Control(pDX, 0x3ff, this->disconnect_hat_btn);
-    DDX_Control(pDX, 0x3fb, this->start_shutdown_btn);
-    DDX_Control(pDX, 0x3fe, this->cancel_shutdown_btn);
-    DDX_Text(pDX, 0x400, this->shutdown_countdown_text);
-    DDX_Text(pDX, 0x3f9, this->shutdown_delay_text);
-    DDV_MaxChars(pDX, this->shutdown_delay_text, 2);
+void ServerControlDialog::UpdateData(bool save_and_validate) {
+    if (this->m_hWnd == nullptr) {
+        return;
+    }
+    if (save_and_validate) {
+        char buf[64] = {};
+        ::GetDlgItemTextA(this->m_hWnd, 0x400, buf, sizeof(buf) - 1);
+        this->shutdown_countdown_text = buf;
+        buf[0] = '\0';
+        ::GetDlgItemTextA(this->m_hWnd, 0x3f9, buf, sizeof(buf) - 1);
+        this->shutdown_delay_text = buf;
+    } else {
+        ::SetDlgItemTextA(this->m_hWnd, 0x400, (const char*)this->shutdown_countdown_text);
+        ::SetDlgItemTextA(this->m_hWnd, 0x3f9, (const char*)this->shutdown_delay_text);
+    }
 }
 
-// 495429 (client: 499ce2)
-const AFX_MSGMAP* ServerControlDialog::GetMessageMap() const {
-    return &ServerControlDialog::messageMap;
+INT_PTR CALLBACK ServerControlDialog::StaticDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    ServerControlDialog* self = nullptr;
+    if (msg == WM_INITDIALOG) {
+        self = reinterpret_cast<ServerControlDialog*>(lParam);
+        self->m_hWnd = hwnd;
+        ::SetWindowLongPtrA(hwnd, DWLP_USER, reinterpret_cast<LONG_PTR>(self));
+        ::SendDlgItemMessageA(hwnd, 0x3f9, EM_SETLIMITTEXT, 2, 0);
+        return TRUE;
+    }
+
+    self = reinterpret_cast<ServerControlDialog*>(::GetWindowLongPtrA(hwnd, DWLP_USER));
+    if (self == nullptr) {
+        return FALSE;
+    }
+
+    switch (msg) {
+    case WM_DESTROY:
+        self->OnDestroy();
+        self->m_hWnd = nullptr;
+        return TRUE;
+    case WM_CLOSE:
+        self->OnClose();
+        return TRUE;
+    case WM_COMMAND:
+        if (HIWORD(wParam) == BN_CLICKED) {
+            switch (LOWORD(wParam)) {
+            case 0x3f5: self->OnSpeedDown(); return TRUE;
+            case 0x3f6: self->OnSpeedUp(); return TRUE;
+            case 0x3f4: self->OnKickPlayer(); return TRUE;
+            case 0x3ff: self->OnDisconnectHat(); return TRUE;
+            case 0x3f7: self->OnShutdownNow(); return TRUE;
+            case 0x3fb: self->OnStartShutdownTimer(); return TRUE;
+            case 0x3fe: self->OnCancelShutdownTimer(); return TRUE;
+            default: break;
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    return FALSE;
 }
 
 // 495439 (client: 499cf2) - ON_WM_DESTROY
 void ServerControlDialog::OnDestroy() {
-    CWnd::OnDestroy();
 }
 
 // 49544c (client: 499d05) - ON_COMMAND 0x3f5
@@ -349,14 +322,13 @@ void ServerControlDialog::OnSpeedUp() {
 void ServerControlDialog::OnClose() {
     MainWindow* main_wnd = GetMainWindow();
     main_wnd->server_ctrl_shown = 0;
-    this->UpdateData(1);
+    this->UpdateData(true);
 
     int32_t minutes = atoi(this->shutdown_delay_text);
     if (minutes > 0 && minutes < 100) {
         g_ServerConfig.shutdown_delay = minutes;
     }
 
-    this->Default();
     this->DestroyWindow();
 }
 
@@ -378,7 +350,7 @@ void ServerControlDialog::OnShutdownNow() {
 
 // 4957e2 (client: none) - ON_COMMAND 0x3fb
 void ServerControlDialog::OnStartShutdownTimer() {
-    this->UpdateData(1);
+    this->UpdateData(true);
 
     int32_t minutes = atoi(this->shutdown_delay_text);
     if (minutes > 0 && minutes < 100) {
@@ -396,37 +368,41 @@ void ServerControlDialog::OnCancelShutdownTimer() {
 
 // 49585b (client: none) - update control states.
 void ServerControlDialog::UpdateControlStates() {
+    if (this->m_hWnd == nullptr) {
+        return;
+    }
     MainWindow* main_wnd = GetMainWindow();
+    auto enable_item = [this](int id, bool en) {
+        ::EnableWindow(::GetDlgItem(this->m_hWnd, id), en ? TRUE : FALSE);
+    };
 
     if (g_Server == nullptr) {
-        this->shutdown_now_btn.EnableWindow(0);
-        this->start_shutdown_btn.EnableWindow(0);
-        this->shutdown_delay_edit.EnableWindow(0);
-        this->cancel_shutdown_btn.EnableWindow(0);
-        this->speed_down_btn.EnableWindow(0);
-        this->speed_up_btn.EnableWindow(0);
-        this->kick_player_btn.EnableWindow(0);
-        this->disconnect_hat_btn.EnableWindow(0);
+        enable_item(0x3f7, false);
+        enable_item(0x3fb, false);
+        enable_item(0x3f9, false);
+        enable_item(0x3fe, false);
+        enable_item(0x3f5, false);
+        enable_item(0x3f6, false);
+        enable_item(0x3f4, false);
+        enable_item(0x3ff, false);
         return;
     }
 
-    int32_t enable = 0;
-    if (!g_HatLLDriver.IsListen() && g_Server->hat_disconnect_tick != 1) {
-        enable = 1;
-    }
-    this->disconnect_hat_btn.EnableWindow(enable);
+    bool enable_hat = (!g_HatLLDriver.IsListen() && g_Server->hat_disconnect_tick != 1);
+    enable_item(0x3ff, enable_hat);
 
-    this->kick_player_btn.EnableWindow(main_wnd->players_list_box.GetCurSel() != -1);
-    this->speed_down_btn.EnableWindow(g_Server->has_world_state);
-    this->speed_up_btn.EnableWindow(g_Server->has_world_state);
-    this->shutdown_now_btn.EnableWindow(main_wnd->shutdown_pending == 0);
-    this->shutdown_delay_edit.EnableWindow(g_ShutdownIn == 0x7FFFFFFF);
-    this->cancel_shutdown_btn.EnableWindow(g_ShutdownIn < 0x7FFFFFFF);
+    LRESULT cur_sel = ::SendMessageA(main_wnd->players_list_box_hwnd, LB_GETCURSEL, 0, 0);
+    enable_item(0x3f4, cur_sel != LB_ERR);
+    enable_item(0x3f5, g_Server->has_world_state != 0);
+    enable_item(0x3f6, g_Server->has_world_state != 0);
+    enable_item(0x3f7, main_wnd->shutdown_pending == 0);
+    enable_item(0x3f9, g_ShutdownIn == 0x7FFFFFFF);
+    enable_item(0x3fe, g_ShutdownIn < 0x7FFFFFFF);
 
-    this->UpdateData(1);
+    this->UpdateData(true);
 
     int32_t minutes = atoi(this->shutdown_delay_text);
-    this->start_shutdown_btn.EnableWindow(g_ShutdownIn == 0x7FFFFFFF && minutes > 0 && minutes < 100);
+    enable_item(0x3fb, g_ShutdownIn == 0x7FFFFFFF && minutes > 0 && minutes < 100);
 
     if (g_ShutdownIn == 0x7FFFFFFF) {
         this->shutdown_countdown_text = "";
@@ -434,7 +410,7 @@ void ServerControlDialog::UpdateControlStates() {
         this->shutdown_countdown_text.Format("T-%d:%02d", g_ShutdownIn / 60000, (g_ShutdownIn / 1000) % 60);
     }
 
-    this->UpdateData(0);
+    this->UpdateData(false);
 }
 
 // 4954ea (client: 499d59)
@@ -444,9 +420,8 @@ void ServerControlDialog::OnKickPlayer() {
     }
 
     MainWindow* main_window = GetMainWindow();
-    CString unused;
 
-    int target_index = main_window->players_list_box.GetCurSel();
+    int target_index = static_cast<int>(::SendMessageA(main_window->players_list_box_hwnd, LB_GETCURSEL, 0, 0));
     int index = 0;
 
     Player* selected = nullptr;
@@ -492,48 +467,114 @@ void ServerControlDialog::OnKickPlayer() {
 
 
 
-// 483d54 (client: 4879f0)
-const AFX_MSGMAP* MainWindow::GetMessageMap() const {
-    return &MainWindow::messageMap;
+LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    MainWindow* self = nullptr;
+    if (message == WM_NCCREATE) {
+        CREATESTRUCTA* cs = reinterpret_cast<CREATESTRUCTA*>(lParam);
+        self = static_cast<MainWindow*>(cs->lpCreateParams);
+        self->m_hWnd = hwnd;
+        ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+    } else {
+        self = reinterpret_cast<MainWindow*>(::GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+    }
+
+    if (self != nullptr) {
+        LRESULT res = self->WindowProc(message, wParam, lParam);
+        if (message == WM_NCDESTROY) {
+            self->m_hWnd = nullptr;
+            ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, 0);
+            if (GameApp::theApp.main_window == self) {
+                GameApp::theApp.main_window = nullptr;
+            }
+            delete self;
+        }
+        return res;
+    }
+    return ::DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
-AFX_DATADEF const AFX_MSGMAP MainWindow::messageMap =
-{ &CFrameWnd::GetThisMessageMap, &MainWindow::_messageEntries[0] };
-
-const AFX_MSGMAP_ENTRY MainWindow::_messageEntries[] =
-{
-    {WM_DESTROY, 0, 0, 0, AfxSig_vv, (AFX_PMSG)&MainWindow::OnDestroy},
-    {WM_CREATE, 0, 0, 0, AfxSig_is, (AFX_PMSG)&MainWindow::OnCreate},
-    {WM_PAINT, 0, 0, 0, AfxSig_vv, (AFX_PMSG)&MainWindow::OnPaint},
-    {WM_SETCURSOR, 0, 0, 0, AfxSig_bWww, (AFX_PMSG)&MainWindow::OnSetCursor},
-    {WM_SETFOCUS, 0, 0, 0, AfxSig_vW, (AFX_PMSG)&MainWindow::OnSetFocus},
-    {WM_KEYDOWN, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&MainWindow::OnKeyDown},
-    {WM_KEYDOWN, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&MainWindow::OnKeyDown},
-    {WM_SYSKEYDOWN, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&MainWindow::OnSysKeyDown},
-    {WM_KEYUP, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&MainWindow::OnKeyUp},
-    {WM_SYSKEYUP, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&MainWindow::OnSysKeyUp},
-    {WM_CHAR, 0, 0, 0, AfxSig_vwww, (AFX_PMSG)&MainWindow::OnChar},
-    {WM_KILLFOCUS, 0, 0, 0, AfxSig_vW, (AFX_PMSG)&MainWindow::OnKillFocus},
-    {WM_CLOSE, 0, 0, 0, AfxSig_vv, (AFX_PMSG)&MainWindow::OnClose},
-    {WM_SIZE, 0, 0, 0, AfxSig_vwii, (AFX_PMSG)&MainWindow::OnSize},
-    {WM_COMMAND, CN_COMMAND, 0x9c4e, 0x9c4e, AfxSigCmd_v, (AFX_PMSG)&MainWindow::BeginShutdown},
-    {WM_COMMAND, CN_COMMAND, 0x9c4f, 0x9c4f, AfxSigCmd_v, (AFX_PMSG)&MainWindow::ShowServerControlDialog},
+LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM lParam) {
+    switch (message) {
+    case WM_CREATE:
+        return this->OnCreate(reinterpret_cast<LPCREATESTRUCTA>(lParam));
+    case WM_DESTROY:
+        this->OnDestroy();
+        return 0;
+    case WM_PAINT:
+        this->OnPaint();
+        return 0;
+    case WM_SETCURSOR:
+        if (this->OnSetCursor(reinterpret_cast<HWND>(wParam), LOWORD(lParam), HIWORD(lParam))) {
+            return TRUE;
+        }
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_SETFOCUS:
+        this->OnSetFocus(reinterpret_cast<HWND>(wParam));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_KILLFOCUS:
+        this->OnKillFocus(reinterpret_cast<HWND>(wParam));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_KEYDOWN:
+        this->OnKeyDown(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_SYSKEYDOWN:
+        this->OnSysKeyDown(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_KEYUP:
+        this->OnKeyUp(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_SYSKEYUP:
+        this->OnSysKeyUp(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_CHAR:
+        this->OnChar(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_CLOSE:
+        this->OnClose();
+        return 0;
+    case WM_SIZE:
+        this->OnSize(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return 0;
+    case WM_COMMAND:
+        if (HIWORD(wParam) == 0) {
+            switch (LOWORD(wParam)) {
+            case 0x9c4e:
+                this->BeginShutdown();
+                return 0;
+            case 0x9c4f:
+                this->ShowServerControlDialog();
+                return 0;
 #ifndef A2CLIENT
-    {WM_COMMAND, CN_COMMAND, 0x9c50, 0x9c50, AfxSigCmd_v, (AFX_PMSG)&MainWindow::MarkHatSessionEnded},
-    {WM_SIZING, 0, 0, 0, AfxSig_vwSIZING, (AFX_PMSG)&MainWindow::OnSizing},
-    {WM_NCMOUSEMOVE, 0, 0, 0, AfxSig_vwp, (AFX_PMSG)&MainWindow::OnNcMouseMove},
-    {WM_NCLBUTTONDOWN, 0, 0, 0, AfxSig_vwp, (AFX_PMSG)&MainWindow::OnNcLButtonDown},
+            case 0x9c50:
+                this->MarkHatSessionEnded();
+                return 0;
 #endif
-
-    {0, 0, 0, 0, AfxSig_end, (AFX_PMSG)0}
-};
+            default:
+                break;
+            }
+        }
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+#ifndef A2CLIENT
+    case WM_SIZING:
+        this->OnSizing(static_cast<UINT>(wParam), reinterpret_cast<LPRECT>(lParam));
+        return TRUE;
+    case WM_NCMOUSEMOVE:
+        this->OnNcMouseMove(static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    case WM_NCLBUTTONDOWN:
+        this->OnNcLButtonDown(static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+#endif
+    default:
+        return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+    }
+}
 
 // 486a2f (client: 48a72c)
 void MainWindow::OnSysKeyDown(UINT key, UINT repeat, UINT flags) {
     if (this->input_locked == 0) {
         if (key == VK_F10) {
             this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
-            this->Default();
             g_mousept.ForceDisableHint();
             return;
         }
@@ -557,7 +598,6 @@ void MainWindow::OnSysKeyDown(UINT key, UINT repeat, UINT flags) {
         }
     }
 
-    this->Default();
     g_mousept.ForceDisableHint();
 }
 
@@ -596,9 +636,7 @@ void MainWindow::OnDestroy() {
         delete this->music_player;
     }
 
-    AfxPostQuitMessage(0); // Force post WM_QUIT
-
-    CFrameWnd::OnDestroy();
+    ::PostQuitMessage(0); // Force post WM_QUIT
 }
 
 // 494c91 (client: 4997ec)
@@ -1261,7 +1299,6 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
         }
     }
 
-    this->Default();
     g_mousept.ForceDisableHint();
 }
 
@@ -1276,10 +1313,9 @@ void MainWindow::BeginShutdown() {
 }
 
 // 4863c6 (client: 48a067)
-void MainWindow::OnSetFocus(CWnd* pOldWnd) {
+void MainWindow::OnSetFocus(HWND /*old_wnd*/) {
     this->has_focus = 1;
     g_kbMenuState = 0;
-    CFrameWnd::OnSetFocus(pOldWnd);
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         this->ApplyCursorClip();
@@ -1301,8 +1337,7 @@ void MainWindow::ApplyCursorClip() {
 }
 
 // 48b01d (client: 48effb)
-void MainWindow::OnKillFocus(CWnd* pNewWnd) {
-    this->Default();
+void MainWindow::OnKillFocus(HWND /*new_wnd*/) {
     this->has_focus = 0;
     g_kbMenuState = 0;
     g_kbControlState = 0;
@@ -1331,7 +1366,7 @@ void MainWindow::OnClose() {
     this->dialogsMask = DIALOG_MASK_NONE;
     g_Cursors[0]->Use();
     FreeDistortMap();
-    CFrameWnd::OnClose();
+    this->DestroyWindow();
 }
 
 // 495743 (client: none)
@@ -1344,19 +1379,21 @@ void MainWindow::MarkHatSessionEnded() {
 }
 
 // 494e8e (client: 4999e9)
-void MainWindow::OnSize(UINT nType, int cx, int cy) {
-    CFrameWnd::OnSize(nType, cx, cy);
+void MainWindow::OnSize(UINT /*nType*/, int /*cx*/, int /*cy*/) {
     if (g_IsServer != 0) {
+        if (this->status_bar_hwnd != nullptr) {
+            ::SendMessageA(this->status_bar_hwnd, WM_SIZE, 0, 0);
+        }
         this->SetControlPositions();
     }
 }
 
 // 486391 (client: 48a02a)
-BOOL MainWindow::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message) {
+BOOL MainWindow::OnSetCursor(HWND /*hwnd*/, UINT nHitTest, UINT /*message*/) {
     if (g_IsServer == 0) {
 #ifdef A2CLIENT
         if (tangar_cfg::IsWindowed() && nHitTest != HTCLIENT) {
-            return CFrameWnd::OnSetCursor(pWnd, nHitTest, message);
+            return FALSE;
         }
 #endif
         SetCursor((HCURSOR)nullptr);
@@ -1367,7 +1404,7 @@ BOOL MainWindow::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message) {
         SetCursor(this->cursor_arrow);
 #endif
     }
-    return 1;
+    return TRUE;
 }
 
 // 486c25 (client: 48a922)
@@ -1375,14 +1412,12 @@ void MainWindow::OnSysKeyUp(UINT key, UINT repeat, UINT flags) {
     if (this->input_locked == 0 && key == VK_MENU) {
         g_kbMenuState = 0;
     }
-    this->Default();
     g_mousept.ForceDisableHint();
 }
 
 // 48a35f (client: 48e5ec)
 void MainWindow::OnChar(UINT ch, UINT repeat, UINT flags) {
     this->vis_root->MsgProc(WM_CHAR, ch, 0);
-    this->Default();
 }
 
 // 4919c7 (client: 496227)
@@ -1415,7 +1450,6 @@ void MainWindow::OnKeyUp(UINT key, UINT repeat, UINT flags) {
             g_kbMenuState = 0;
         }
     }
-    this->Default();
     g_mousept.ForceDisableHint();
 }
 
@@ -1528,8 +1562,6 @@ void MainWindow::OnNcMouseMove(UINT nHitTest, CPoint point) {
         SetCursor(this->cursor_sizenesw);
         break;
     }
-
-    this->Default();
 }
 #endif
 
@@ -1544,15 +1576,16 @@ void MainWindow::SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, 
 // 484a1a (client: 4886b4)
 void MainWindow::OnPaint() {
     if (g_IsServer == 0) {
-        CRect rect;
-        CPaintDC dc(this);
-        rect = dc.m_ps.rcPaint;
+        PAINTSTRUCT ps{};
+        ::BeginPaint(this->m_hWnd, &ps);
+        CRect rect = ps.rcPaint;
 #ifdef A2CLIENT
         rect = PhysicalToLogicalRect(rect);
 #endif
         FlushRect(rect.left, rect.top, rect.right, rect.bottom);
+        ::EndPaint(this->m_hWnd, &ps);
     } else {
-        this->Default();
+        ::DefWindowProcA(this->m_hWnd, WM_PAINT, 0, 0);
     }
 }
 
@@ -1594,9 +1627,9 @@ void MainWindow::ShowServerControlDialog() {
     }
 
     if (this->server_ctrl_shown == 0) {
-        this->server_ctrl_dlg->Create(MAKEINTRESOURCE(0x6b), nullptr);
+        this->server_ctrl_dlg->Create(nullptr);
         this->server_ctrl_dlg->shutdown_delay_text.Format("%d", g_ServerConfig.shutdown_delay);
-        this->server_ctrl_dlg->UpdateData(0);
+        this->server_ctrl_dlg->UpdateData(false);
     } else {
         this->server_ctrl_dlg->SetActiveWindow();
     }
@@ -1671,21 +1704,18 @@ void MainWindow::ClearVisualTree() {
 }
 
 // 484022 (client: 487cbe)
-int MainWindow::OnCreate(LPCREATESTRUCT lpCreateStruct) {
-    if (CFrameWnd::OnCreate(lpCreateStruct) == -1) {
-        return -1;
-    }
-
+int MainWindow::OnCreate(LPCREATESTRUCT /*lpCreateStruct*/) {
     if (g_IsServer != 0) {
-        this->status_bar.Create(this, 0x50008200, 0xe801);
-
-        CRect rect;
-        this->log_list_box.Create(0x50600040, rect, this, 0x7dde);
-        // The original passed a pointer to 4 uninitialized bytes at 665d20 as the initial text.
-        this->server_info_label.Create("", 0x5040000c, rect, this, 0x7ddf);
-        this->map_status_label.Create("Map not loaded", 0x50400000, rect, this, 0x7de0);
-        this->command_edit.Create(0x50400480, rect, this, 0x7de1);
-        this->players_list_box.Create(0x50700040, rect, this, 0x7de2);
+        HINSTANCE hinst = ::GetModuleHandleA(nullptr);
+        this->status_bar_hwnd = ::CreateWindowExA(0, STATUSCLASSNAMEA, nullptr, 0x50008200, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0xe801)), hinst, nullptr);
+        this->log_list_box_hwnd = ::CreateWindowExA(WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7dde)), hinst, nullptr);
+        this->server_info_label_hwnd = ::CreateWindowExA(0, "STATIC", "", 0x5040000c, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7ddf)), hinst, nullptr);
+        this->map_status_label_hwnd = ::CreateWindowExA(0, "STATIC", "Map not loaded", 0x50400000, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7de0)), hinst, nullptr);
+        this->command_edit_hwnd = ::CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "", 0x50400480, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7de1)), hinst, nullptr);
+        if (this->command_edit_hwnd != nullptr) {
+            ::SetWindowSubclass(this->command_edit_hwnd, CommandEditSubclassProc, 1, reinterpret_cast<DWORD_PTR>(this));
+        }
+        this->players_list_box_hwnd = ::CreateWindowExA(WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50700040, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7de2)), hinst, nullptr);
     }
 
     return 0;
@@ -1716,8 +1746,6 @@ void MainWindow::OnNcLButtonDown(UINT nHitTest, CPoint point) {
         SetCursor(this->cursor_sizenesw);
         break;
     }
-
-    this->Default();
 }
 #endif
 
@@ -1778,12 +1806,26 @@ MainWindow::MainWindow() {
     vis_scr_rect.top = (resolution.y - 480) / 2;
     vis_scr_rect.bottom = resolution.y - (resolution.y - 480) / 2;
 
+    HINSTANCE hinst = ::GetModuleHandleA(nullptr);
+    static const char* kMainWndClass = "Allods2MainWnd";
+    WNDCLASSEXA wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc = &MainWindow::StaticWndProc;
+    wc.hInstance = hinst;
+    wc.hbrBackground = (g_IsServer != 0) ? reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1) : nullptr;
+#ifdef A2CLIENT
+    wc.hIcon = (g_IsServer != 0 || tangar_cfg::IsWindowed())
+        ? ::LoadIconA(hinst, MAKEINTRESOURCEA(109))
+        : nullptr;
+#else
+    wc.hIcon = (g_IsServer != 0) ? ::LoadIconA(hinst, MAKEINTRESOURCEA(109)) : nullptr;
+#endif
+    wc.lpszClassName = kMainWndClass;
+    ::RegisterClassExA(&wc);
+
     if (g_IsServer == 0) {
 #ifdef A2CLIENT
-        HICON wnd_icon = tangar_cfg::IsWindowed()
-            ? LoadIconA(AfxGetInstanceHandle(), MAKEINTRESOURCEA(109))
-            : nullptr;
-        const char* cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, NULL, NULL, wnd_icon);
         if (tangar_cfg::IsWindowed()) {
             g_DisplaySize.SetRect(0, 0, resolution.x, resolution.y);
             DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
@@ -1804,34 +1846,30 @@ MainWindow::MainWindow() {
                     win_y = work_rc.top;
                 }
             }
-            CFrameWnd::Create(cls, "Allods", style, CRect(win_x, win_y, win_x + win_w, win_y + win_h), NULL, 0, 0, NULL);
-            this->ModifyStyleEx(WS_EX_CLIENTEDGE, 0, SWP_FRAMECHANGED);
-            this->SetWindowPos(nullptr, win_x, win_y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);
+            ::CreateWindowExA(0, kMainWndClass, "Allods", style, win_x, win_y, win_w, win_h, nullptr, nullptr, hinst, this);
+            ::SetWindowPos(this->m_hWnd, nullptr, win_x, win_y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);
         } else {
             int32_t disp_w = GetSystemMetrics(SM_CXSCREEN);
             int32_t disp_h = GetSystemMetrics(SM_CYSCREEN);
             g_DisplaySize.SetRect(0, 0, disp_w > 0 ? disp_w : resolution.x, disp_h > 0 ? disp_h : resolution.y);
-            CFrameWnd::Create(cls, "Allods", WS_POPUP, g_DisplaySize, NULL, 0, 0, NULL);
-            this->ModifyStyleEx(WS_EX_CLIENTEDGE, 0, SWP_FRAMECHANGED);
-            this->SetWindowPos(nullptr, 0, 0, g_DisplaySize.right, g_DisplaySize.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
+            ::CreateWindowExA(0, kMainWndClass, "Allods", WS_POPUP, 0, 0, g_DisplaySize.right, g_DisplaySize.bottom, nullptr, nullptr, hinst, this);
+            ::SetWindowPos(this->m_hWnd, nullptr, 0, 0, g_DisplaySize.right, g_DisplaySize.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
         }
 #else
-        const char* cls = AfxRegisterWndClass(CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW, NULL, NULL, NULL);
-        CFrameWnd::Create(cls, "Allods", WS_POPUP, CRect(0, 0, resolution.x, resolution.y), NULL, 0, 0, NULL);
+        ::CreateWindowExA(0, kMainWndClass, "Allods", WS_POPUP, 0, 0, resolution.x, resolution.y, nullptr, nullptr, hinst, this);
 #endif
     } else {
-        CFrameWnd::LoadFrame(0x65, WS_TILEDWINDOW, NULL, NULL);
+        ::InitCommonControls();
+        HMENU hmenu = ::LoadMenuA(hinst, MAKEINTRESOURCEA(0x65));
+        ::CreateWindowExA(0, kMainWndClass, "", WS_TILEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, resolution.x, resolution.y, nullptr, hmenu, hinst, this);
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
-        if (CMenu* menu = this->GetMenu()) {
-            menu->AppendMenuA(MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
-            this->DrawMenuBar();
+        if (HMENU menu = ::GetMenu(this->m_hWnd)) {
+            ::AppendMenuA(menu, MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
+            ::DrawMenuBar(this->m_hWnd);
         }
 #endif
-        SetWindowPos(0, 0, 0, resolution.x, resolution.y, SWP_NOREPOSITION | SWP_NOMOVE);
+        ::SetWindowPos(this->m_hWnd, nullptr, 0, 0, resolution.x, resolution.y, SWP_NOREPOSITION | SWP_NOMOVE);
         this->SetControlPositions();
-#ifndef A2CLIENT
-        ModifyStyle(0, 0, 0);
-#endif
     }
 
     this->server_ctrl_dlg = 0;
@@ -2188,22 +2226,22 @@ int32_t SaveSettings() {
 // 484127 (client: 487dc3)
 void MainWindow::SetControlPositions() {
     CRect r;
-    GetClientRect(&r);
-    this->map_status_label.SetWindowPos(NULL, 0, 0, r.right, 40, SWP_NOREPOSITION);
-    this->players_list_box.SetWindowPos(NULL, 0, 40, 200, 240, SWP_NOREPOSITION);
+    this->GetClientRect(&r);
+    ::SetWindowPos(this->map_status_label_hwnd, nullptr, 0, 0, r.right, 40, SWP_NOREPOSITION);
+    ::SetWindowPos(this->players_list_box_hwnd, nullptr, 0, 40, 200, 240, SWP_NOREPOSITION);
 
     CRect rl2;
-    this->players_list_box.GetClientRect(&rl2);
+    ::GetClientRect(this->players_list_box_hwnd, &rl2);
     rl2.bottom += 6;
 
-    this->server_info_label.SetWindowPos(NULL, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
-    this->log_list_box.SetWindowPos(NULL, 0, rl2.bottom + 40, r.right, r.bottom - rl2.bottom - 80, SWP_NOREPOSITION);
+    ::SetWindowPos(this->server_info_label_hwnd, nullptr, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
+    ::SetWindowPos(this->log_list_box_hwnd, nullptr, 0, rl2.bottom + 40, r.right, r.bottom - rl2.bottom - 80, SWP_NOREPOSITION);
 
     CRect rl1;
-    this->log_list_box.GetClientRect(&rl1);
+    ::GetClientRect(this->log_list_box_hwnd, &rl1);
     rl1.bottom += 6;
 
-    this->command_edit.SetWindowPos(NULL, 0, rl2.bottom + 40 + rl1.bottom, r.right, r.bottom - rl2.bottom - rl1.bottom - 60, SWP_NOREPOSITION);
+    ::SetWindowPos(this->command_edit_hwnd, nullptr, 0, rl2.bottom + 40 + rl1.bottom, r.right, r.bottom - rl2.bottom - rl1.bottom - 60, SWP_NOREPOSITION);
 }
 
 
@@ -2446,12 +2484,13 @@ void MainWindow::ServerTickPump() {
     }
 
     CString t;
-    int sel = this->players_list_box.GetCurSel();
+    int sel = static_cast<int>(::SendMessageA(this->players_list_box_hwnd, LB_GETCURSEL, 0, 0));
+    char sel_buf[256] = {};
     if (sel >= 0) {
-        this->players_list_box.GetText(sel, t);
+        ::SendMessageA(this->players_list_box_hwnd, LB_GETTEXT, sel, reinterpret_cast<LPARAM>(sel_buf));
     }
 
-    this->players_list_box.ResetContent();
+    ::SendMessageA(this->players_list_box_hwnd, LB_RESETCONTENT, 0, 0);
 
     for (POSITION it = g_PlayersList->list.GetHeadPosition(); it; ) {
         Player* pl = g_PlayersList->list.GetNext(it);
@@ -2461,15 +2500,15 @@ void MainWindow::ServerTickPump() {
                 s = "(-)" + s;
             }
             OemToCharA(s, buf);
-            this->players_list_box.AddString(buf);
+            ::SendMessageA(this->players_list_box_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(buf));
         }
     }
 
     // Unconditional (484534): with nothing selected before the refill the empty string selects
     // the first entry.
-    this->players_list_box.SelectString(0, t);
+    ::SendMessageA(this->players_list_box_hwnd, LB_SELECTSTRING, 0, reinterpret_cast<LPARAM>(sel_buf));
 
-    sel = this->players_list_box.GetCurSel();
+    sel = static_cast<int>(::SendMessageA(this->players_list_box_hwnd, LB_GETCURSEL, 0, 0));
 
     Player* selpl = nullptr;
     
@@ -2950,9 +2989,9 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->dialogsMask &= ~DIALOG_MASK_CREDITS;
 
         if (IsLateCampaignMission() == 0) {
-            CWnd::PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
+            this->PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
         } else {
-            CWnd::PostMessage(MAIN_MSG_SHOW_FAME_HALL, 0, 0);
+            this->PostMessage(MAIN_MSG_SHOW_FAME_HALL, 0, 0);
         }
     } else if (obj == this->vis_dropgold) {
         this->dialogsMask &= ~DIALOG_MASK_POPUP;
@@ -3644,7 +3683,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 #else
         if (this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
 #endif
-            return DefWindowProc(message, wParam, lParam);
+            return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
         }
         break;
 
@@ -3818,7 +3857,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 g_CLlDriver.Close();
                 tick_anchor_time = 0x7fffffff;
                 last_tic_time = 0x7fffffff;
-                CWnd::PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
+                this->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
             }
             else {
                 vis_map_context->SendGroupStopAfk();
@@ -4189,9 +4228,9 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case MAIN_MSG_CONNECT_TO_SERVER:
         if (this->WaitHatConnection() == 0) {
             if (g_CLlDriver.IsListen() == 0) {
-                CWnd::PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+                this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
             } else {
-                CWnd::PostMessage(MAIN_MSG_SHOW_HAT_BROWSER, 0, 0);
+                this->PostMessage(MAIN_MSG_SHOW_HAT_BROWSER, 0, 0);
             }
         } else {
 #ifndef A2CLIENT
@@ -4575,7 +4614,8 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             char buf[2048];
             atoi((const char*)wParam); // dead call in the original binary, result unused
             OemToCharA((const char*)wParam, buf);
-            this->log_list_box.SetCurSel(this->log_list_box.AddString(buf));
+            LRESULT idx = ::SendMessageA(this->log_list_box_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(buf));
+            ::SendMessageA(this->log_list_box_hwnd, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
         }
         break;
 
@@ -4690,7 +4730,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 #endif
     }
 
-    LRESULT result = CWnd::WindowProc(message, wParam, lParam);
+    LRESULT result = this->DispatchStandardMessage(message, wParam, lParam);
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         if ((message == WM_ACTIVATE && (LOWORD(wParam) == WA_INACTIVE || HIWORD(wParam) != 0)) ||

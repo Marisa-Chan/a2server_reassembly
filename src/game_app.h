@@ -87,12 +87,11 @@ extern uint32_t g_CpuFeatureFlags; // 660f84 - bit 1 = MMX available. We're hard
 class GameApp : public CWinApp {
 public:
     static GameApp theApp;
+    MainWindow* main_window = nullptr;
 public:
 
     virtual BOOL InitInstance() override; // 4823bd (client: 48626d)
-#ifdef A2CLIENT
     virtual int Run() override;
-#endif
     virtual BOOL OnIdle(LONG lCount) override; // 4835b0 (client: 4872dc)
     virtual int ExitInstance() override; // 4833f1 (client: 48711d)
 #ifndef A2CLIENT
