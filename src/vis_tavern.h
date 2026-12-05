@@ -56,10 +56,10 @@ public:
 
     virtual const char* GetHint() override; // 4a4710 (client: 4a7eb0)
     virtual void Draw() override; // 499dfa (client: 49de1a)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 49a26e (client: 49e28e)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 49a291 (client: 49e2b1)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 49a30a (client: 49e32a)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos) override; // 49a2e6 (client: 49e306)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 49a26e (client: 49e28e)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 49a291 (client: 49e2b1)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 49a30a (client: 49e32a)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 49a2e6 (client: 49e306)
 
     VisTavRightPanel(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisTav* tav); // 4997c6 (client: 49d7e6)
 
@@ -68,8 +68,8 @@ public:
     void UpdateButtonLabels(); // 49a973 (client: 49e9a2)
     void FreeRightPanelBmps(); // 499cdf (client: 49dcff) - client FreeBitmaps restructured away (both client 283b FreeBitmaps fns belong to VisCharGenAction 42d704 / VisCharSelectButtons 432ae6)
     void InitRightPanel(); // 4998c2 (client: 49d8e2)
-    int32_t HitTestButton(CPoint pos); // 49a873 (client: 49e8a2)
-    void UpdateHoveredButton(uint32_t wparam, CPoint pos); // 49a8fa (client: 49e929) - client FreeBitmaps restructured away (42d41b is VisCharGenAction::UpdateMouseOver)
+    int32_t HitTestButton(Point pos); // 49a873 (client: 49e8a2)
+    void UpdateHoveredButton(uint32_t wparam, Point pos); // 49a8fa (client: 49e929) - client FreeBitmaps restructured away (42d41b is VisCharGenAction::UpdateMouseOver)
 
 public:
     VisTav* vis_tav; // 0x5c
@@ -77,7 +77,7 @@ public:
     CBmp64* bmp_btn_on[3]; // 0x74
     CBmp64* bmp_btn_off[3]; // 0x80
     CBmp64* bmp_area; // 0x8c
-    CRect btn_rects[3]; // 0x90
+    Rect btn_rects[3]; // 0x90
     int32_t pressed_btn; // 0xc0
     int32_t hovered_btn; // 0xc4
 };
@@ -89,7 +89,7 @@ public:
 
     virtual const char* GetHint() override; // 49934d (client: 49d36d)
     virtual void Draw() override; // 497ed0 (client: 49bef0)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 497ec1 (client: 49bee1)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 497ec1 (client: 49bee1)
 
     VisTavLeftPanel(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisTav* tav); // 497990 (client: 49b9b0)
 
@@ -106,8 +106,8 @@ public:
     CBmp256* hitmap; // 0x164
     CBmp64* bmp_left_stats; // 0x168
     CBmp64* bmp_left_picture; // 0x16c
-    CRect left_btn_rect; // 0x170
-    CRect right_btn_rect; // 0x180
+    Rect left_btn_rect; // 0x170
+    Rect right_btn_rect; // 0x180
 };
 
 //60c650
@@ -117,9 +117,9 @@ public:
 
     virtual const char* GetHint() override; // 49cd2b (client: 4a0d59)
     virtual void Draw() override; // 49b22f (client: 49f25e)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 49d8d9 (client: 4a1907)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 49da98 (client: 4a1ac6)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos) override; // 49d8e8 (client: 4a1916)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 49d8d9 (client: 4a1907)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 49da98 (client: 4a1ac6)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 49d8e8 (client: 4a1916)
 
     virtual void LoadUnitSprites(); // 49ced4 (client: 4a0f02)
     virtual void FreeUnitSprites(); // 49d1b0 (client: 4a11de)
@@ -129,13 +129,13 @@ public:
     VisTavScene(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisTav* tav); // 49ad56 (client: 49ed85)
 
     void DrawQuestRoster(); // 49bc23 (client: 49fc52)
-    int32_t HitTestRoster(CPoint* pos); // 49cab8 (client: 4a0ae6)
+    int32_t HitTestRoster(Point* pos); // 49cab8 (client: 4a0ae6)
     void InitSceneRects(); // 49af8c (client: 49efbb)
 
 public:
     VisTav* vis_tav; // 0x5c
-    CRect roster_rects[3][6]; // 0x60
-    CRect party_rects[3][3]; // 0x180
+    Rect roster_rects[3][6]; // 0x60
+    Rect party_rects[3][3]; // 0x180
     std::vector<CSprite256*> roster_sprites; // 0x210
     std::vector<CSprite256*> avail_sprites; // 0x224
     std::vector<CSprite256*> reserved_sprites; // 0x238
@@ -196,9 +196,9 @@ public:
     virtual ~VisTav(); // 49dc33 (client: 4a1c61)
 
     virtual void Draw() override; // 49e044 (client: 4a2072)
-    virtual void DrawBackground(CRect* rect) override; // 49e075 (client: 4a20a3)
+    virtual void DrawBackground(Rect* rect) override; // 49e075 (client: 4a20a3)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 49e082 (client: 4a20b0)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 49e261 (client: 4a228f)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 49e261 (client: 4a228f)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 49e233 (client: 4a2261)
 
     virtual void OnCreate() override; // 49ddaf (client: 4a1ddd)

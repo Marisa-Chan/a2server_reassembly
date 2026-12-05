@@ -5,6 +5,7 @@
 // shared message-log helper (HudMessageLog). The playing-area screen itself
 // (VisPlayingArea, ex VisPlayingArea) lives in vis_playing_area.{h,cpp}.
 #pragma once
+#include "core/geom.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
 #include "take_damage.h"
@@ -18,7 +19,7 @@ public:
     void AddWithCheck(const char* msg, uint16_t* clr, uint32_t t); // 4023aa (client: 4023aa)
     void Clear(); // 4021d2 (client: 4021d2)
     void Draw(); // 40261a (client: 40261a)
-    void SetRect(const CRect& r); // 40212b (client: 40212b)
+    void SetRect(const Rect& r); // 40212b (client: 40212b)
     void Update(); // 402585 (client: 402585)
 public:
     std::vector<CString> text;
@@ -27,7 +28,7 @@ public:
     uint32_t timestamp;
     uint32_t elapsed_time;
     int32_t max_size;
-    CRect out_area;
+    Rect out_area;
     int32_t dirty; //unk type
 };
 
@@ -51,10 +52,10 @@ public:
 
     virtual void Draw() override; // 4afb8e (client: 4b44c4)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4af006 (client: 4b3946)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4b0c2f (client: 4b5561)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4b0788 (client: 4b50be)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4b0c84 (client: 4b55b6)
-    virtual int32_t OnRButtonDown(uint32_t wparam, CPoint pos) override; // 4b0aad (client: 4b53df)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4b0c2f (client: 4b5561)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4b0788 (client: 4b50be)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4b0c84 (client: 4b55b6)
+    virtual int32_t OnRButtonDown(uint32_t wparam, Point pos) override; // 4b0aad (client: 4b53df)
 
     VisMiniMap(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 4aeec3 (client: 4b3803)
 
@@ -78,13 +79,13 @@ public:
     virtual const char* GetHint() override; // 4b0d9a (client: 4b56cc)
     virtual void Draw() override; // 4b12e3 (client: 4b5c15)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4b0ed1 (client: 4b5803)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4b12b3 (client: 4b5be5)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4b107b (client: 4b59ad)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4b124c (client: 4b5b7e)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos) override; // 4b1213 (client: 4b5b45)
-    virtual int32_t OnRButtonDown(uint32_t wparam, CPoint pos) override; // 4b1201 (client: 4b5b33)
-    virtual int32_t OnRButtonUp(uint32_t wparam, CPoint pos) override; // 4b1287 (client: 4b5bb9)
-    virtual int32_t OnRButtonDblClk(uint32_t wparam, CPoint pos) override; // 4b123a (client: 4b5b6c)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4b12b3 (client: 4b5be5)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4b107b (client: 4b59ad)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4b124c (client: 4b5b7e)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 4b1213 (client: 4b5b45)
+    virtual int32_t OnRButtonDown(uint32_t wparam, Point pos) override; // 4b1201 (client: 4b5b33)
+    virtual int32_t OnRButtonUp(uint32_t wparam, Point pos) override; // 4b1287 (client: 4b5bb9)
+    virtual int32_t OnRButtonDblClk(uint32_t wparam, Point pos) override; // 4b123a (client: 4b5b6c)
 
     void UpdateCursor(); // 4b1468 (client: 4b5d9a)
 
@@ -146,7 +147,7 @@ public:
     virtual ~VisChatBar(); // 43c000 (client: 43e420)
 
     virtual void Draw() override; // 43be80 (client: 43e28f)
-    virtual void DrawBackground(CRect* rect) override; // 43be73 (client: 43e282)
+    virtual void DrawBackground(Rect* rect) override; // 43be73 (client: 43e282)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 43bdcb (client: 43e1da)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 43bdec (client: 43e1fb)
 

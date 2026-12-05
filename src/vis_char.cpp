@@ -40,7 +40,7 @@ static int32_t blink_slot = 0;
 static uint8_t blink_inited = 0;
 
 // 4303c8 (client: 4322bb)
-int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* mainwnd = GetMainWindow();
 
     if (this->mouse_down_box > -1 && this->mouse_down_box < 4 &&
@@ -131,7 +131,7 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
 }
 
 // 430750 (client: 43281c)
-int VisCharSelectButtons::GetMouseOnBox(CPoint pos) {
+int VisCharSelectButtons::GetMouseOnBox(Point pos) {
     pos -= this->parent_screen->rect.TopLeft();
 
     for (int i = 0; i < 4; i++) {
@@ -143,7 +143,7 @@ int VisCharSelectButtons::GetMouseOnBox(CPoint pos) {
 }
 
 // 4307d7 (client: 4328a3)
-void VisCharSelectButtons::UpdateMouseOverBox(uint32_t wparam, CPoint pos) {
+void VisCharSelectButtons::UpdateMouseOverBox(uint32_t wparam, Point pos) {
     int over = this->GetMouseOnBox(pos);
     if (over >= 0 && (wparam & 1) == 0) {
         this->mouse_over_box = over;
@@ -157,7 +157,7 @@ void VisCharSelectButtons::UpdateMouseOverBox(uint32_t wparam, CPoint pos) {
 
 // 43005f (client: 431f52)
 void VisCharSelectButtons::Draw() {
-    CPoint top_left = this->parent_screen->rect.TopLeft();
+    Point top_left = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag != 0) {
         LockBackSurface();
         this->bmp_area->Draw(top_left.x + this->rect.left, top_left.y + this->rect.top, 0, 0, 0);
@@ -223,7 +223,7 @@ void VisCharSelectButtons::LoadBitmaps() {
 
 
 // 430318 (client: 43220b)
-int32_t VisCharSelectButtons::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCharSelectButtons::OnLButtonDown(uint32_t wparam, Point pos) {
     (void)wparam;
     this->mouse_down_box = this->GetMouseOnBox(pos);
     int32_t box = this->mouse_down_box;
@@ -242,7 +242,7 @@ int32_t VisCharSelectButtons::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4302f5 (client: 4321e8)
-int32_t VisCharSelectButtons::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisCharSelectButtons::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateMouseOverBox(wparam, pos);
     return 0;
 }
@@ -259,10 +259,10 @@ void VisCharSelectButtons::ResetMouseBoxes() {
 void VisCharSelectButtons::Init() {
     this->mouse_down_box = -1;
     this->mouse_over_box = -1;
-    this->areas[0] = CRect(0x1EE, 0xF, 0x266, 0x43);
-    this->areas[1] = CRect(0x1E3, 0x43, 0x26F, 0x71);
-    this->areas[2] = CRect(0x1E3, 0x72, 0x26F, 0xA0);
-    this->areas[3] = CRect(0x1EE, 0xA0, 0x266, 0xD4);
+    this->areas[0] = Rect(0x1EE, 0xF, 0x266, 0x43);
+    this->areas[1] = Rect(0x1E3, 0x43, 0x26F, 0x71);
+    this->areas[2] = Rect(0x1E3, 0x72, 0x26F, 0xA0);
+    this->areas[3] = Rect(0x1EE, 0xA0, 0x266, 0xD4);
     for (int32_t i = 0; i < 4; i++) {
         this->buttons_bmp[i] = nullptr;
         this->gap_0x84[i] = nullptr;
@@ -295,7 +295,7 @@ VisCharSelectButtons::~VisCharSelectButtons() {
 // 430fec (client: 433143)
 void VisCharSelectList::Draw() {
     if (this->parent_screen->active_flag != 0) {
-        CPoint top_left = this->parent_screen->rect.TopLeft();
+        Point top_left = this->parent_screen->rect.TopLeft();
         int32_t visible_end = this->top_row + this->list_area.Height() / this->row_rect.Height();
         if (visible_end > this->parent_screen->session->GetCharacterRosterCount()) {
             visible_end = this->parent_screen->session->GetCharacterRosterCount();
@@ -316,7 +316,7 @@ void VisCharSelectList::Draw() {
                 pal = palette_husk->GetPalette(0);
             }
             if (i == this->selected_row) {
-                CRect rc(top_left.x + this->list_area.left,
+                Rect rc(top_left.x + this->list_area.left,
                          top_left.y + this->list_area.top + this->row_rect.Height() * ((i - this->top_row) + 1) - 4,
                          top_left.x + this->list_area.right,
                          top_left.y + this->list_area.top + this->row_rect.Height() * ((i - this->top_row) + 2));
@@ -394,16 +394,16 @@ void VisCharSelectList::SelectRow(int32_t row) {
 
 
 // 431872 (client: 4339c9)
-int32_t VisCharSelectList::HitTest(CPoint pos) {
+int32_t VisCharSelectList::HitTest(Point pos) {
     int32_t visible_end = this->top_row + this->list_area.Height() / this->row_rect.Height();
-    CPoint top_left = this->parent_screen->rect.TopLeft();
+    Point top_left = this->parent_screen->rect.TopLeft();
     if (visible_end > this->parent_screen->session->GetCharacterRosterCount()) {
         visible_end = this->parent_screen->session->GetCharacterRosterCount();
     }
     for (int32_t i = this->top_row; i < visible_end; i++) {
-        CPoint origin(top_left.x + this->list_area.left,
+        Point origin(top_left.x + this->list_area.left,
                       top_left.y + this->list_area.top + this->row_rect.Height() * (i - this->top_row + 1));
-        CRect row_rect(origin, this->row_rect.Size());
+        Rect row_rect(origin, this->row_rect.GetSize());
         if (row_rect.PtInRect(pos)) {
             return i;
         }
@@ -449,7 +449,7 @@ int32_t VisCharSelectList::SelectNextRow() {
 
 
 // 431c97 (client: 433dee)
-void VisCharSelectList::UpdateArrows(CPoint pos, bool is_down) {
+void VisCharSelectList::UpdateArrows(Point pos, bool is_down) {
 #ifndef A2CLIENT
     pos -= this->parent_screen->rect.TopLeft();
 #endif
@@ -482,7 +482,7 @@ void VisCharSelectList::UpdateArrows(CPoint pos, bool is_down) {
 
 
 // 431609 (client: 433760)
-int32_t VisCharSelectList::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisCharSelectList::OnMouseMove(uint32_t wparam, Point pos) {
     if (this->renaming != 0) {
         return this->CVisualObject::OnMouseMove(wparam, pos);
     }
@@ -498,7 +498,7 @@ int32_t VisCharSelectList::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 431764 (client: 4338bb)
-int32_t VisCharSelectList::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCharSelectList::OnLButtonDown(uint32_t wparam, Point pos) {
     if (this->renaming != 0) {
         return this->CVisualObject::OnLButtonDown(wparam, pos);
     }
@@ -515,7 +515,7 @@ int32_t VisCharSelectList::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 43182c (client: 433983)
-int32_t VisCharSelectList::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisCharSelectList::OnLButtonUp(uint32_t wparam, Point pos) {
     if (this->renaming != 0) {
         return this->CVisualObject::OnLButtonUp(wparam, pos);
     }
@@ -525,7 +525,7 @@ int32_t VisCharSelectList::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 4316a0 (client: 4337f7)
-int32_t VisCharSelectList::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisCharSelectList::OnLButtonDblClk(uint32_t wparam, Point pos) {
     return this->OnLButtonDown(wparam, pos);
 }
 
@@ -573,8 +573,8 @@ void VisCharSelectList::ResetListState() {
 
 // 430cb3 (client: 432d7f)
 void VisCharSelectList::Init() {
-    this->row_rect = CRect(CPoint(0x38, 0x38), CSize(0xCE, g_font4->GetHeight()));
-    this->list_area = CRect(CPoint(this->rect.left + 0x38, this->rect.top + 0x38), CSize(0xCE, 0xEC));
+    this->row_rect = Rect(Point(0x38, 0x38), Size(0xCE, g_font4->GetHeight()));
+    this->list_area = Rect(Point(this->rect.left + 0x38, this->rect.top + 0x38), Size(0xCE, 0xEC));
     this->bmp_center_area = nullptr;
     this->bmp_up_shine = nullptr;
     this->bmp_up_shine_on = nullptr;
@@ -583,14 +583,14 @@ void VisCharSelectList::Init() {
     this->bmp_arrow_down = nullptr;
     this->bmp_arrow_up = nullptr;
 #ifdef A2CLIENT
-    CPoint top_left = this->rect.TopLeft();
-    CPoint vp = vis_scr_rect.TopLeft();
-    this->up_arrow_rect = CRect(CPoint(0x78, 0), CSize(0x50, 0x3C)) + top_left + vp;
-    this->down_arrow_rect = CRect(CPoint(0x78, 0x188), CSize(0x50, 0x34)) + top_left + vp;
+    Point top_left = this->rect.TopLeft();
+    Point vp = vis_scr_rect.TopLeft();
+    this->up_arrow_rect = Rect(Point(0x78, 0), Size(0x50, 0x3C)) + top_left + vp;
+    this->down_arrow_rect = Rect(Point(0x78, 0x188), Size(0x50, 0x34)) + top_left + vp;
 #else
-    CPoint top_left = this->rect.TopLeft();
-    this->up_arrow_rect = CRect(CPoint(0x78, 0), CSize(0x50, 0x3C)) + top_left;
-    this->down_arrow_rect = CRect(CPoint(0x78, 0x188), CSize(0x50, 0x34)) + top_left;
+    Point top_left = this->rect.TopLeft();
+    this->up_arrow_rect = Rect(Point(0x78, 0), Size(0x50, 0x3C)) + top_left;
+    this->down_arrow_rect = Rect(Point(0x78, 0x188), Size(0x50, 0x34)) + top_left;
 #endif
     this->ResetListState();
 }
@@ -657,7 +657,7 @@ void VisCharSelectStats::ReadUnitStats() {
 
 // 42f7b9 (client: 4316ad)
 void VisCharSelectStats::Draw() {
-    CPoint top_left = this->parent_screen->rect.TopLeft();
+    Point top_left = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag != 0) {
         LockBackSurface();
         this->bmp_left_up->Draw(top_left.x, top_left.y, 0, 0, 0);
@@ -690,8 +690,8 @@ void VisCharSelectStats::Draw() {
                          str, CGameFont::ALIGN_CENTER, pal);
         g_font2->DrawTextWithShadow(center_x, top_left.y + 0x9B, TxtFile::AllLines[0xF6], CGameFont::ALIGN_CENTER, clrsh_DullGold, 1);
 
-        CRect rc = this->rect + top_left;
-        OffsetRect(&rc, 0xC, 0);
+        Rect rc = this->rect + top_left;
+        rc.OffsetRect(0xC, 0);
         rc.top = top_left.y + 0xEE;
         rc.bottom = top_left.y + 0x1E0;
         this->parent_screen->selected_unit->DrawStatsPanel(&rc);
@@ -705,8 +705,8 @@ const char* VisCharSelectStats::GetHint() {
     if (this->parent_screen->active_flag == 0) {
         return nullptr;
     }
-    CRect rc = this->ClientRectToScreen(this->rect);
-    CPoint pos(g_mousept.GetX() - rc.left - 0xC, g_mousept.GetY() - rc.top - 0xEE);
+    Rect rc = this->ClientRectToScreen(this->rect);
+    Point pos(g_mousept.GetX() - rc.left - 0xC, g_mousept.GetY() - rc.top - 0xEE);
     return this->parent_screen->selected_unit->GetStatsHint(pos.x, pos.y);
 }
 
@@ -721,10 +721,10 @@ void VisCharSelectStats::Init() {
     this->stat_labels[1] = TxtFile::AllLines[0x10];
     this->stat_labels[2] = TxtFile::AllLines[0x11];
     this->stat_labels[3] = TxtFile::AllLines[0x12];
-    this->stat_icon_rects[0] = CRect(CPoint(0x70, 0x31), CSize(0x20, 0x20));
-    this->stat_icon_rects[1] = CRect(CPoint(0x70, 0x52), CSize(0x20, 0x20));
-    this->stat_icon_rects[2] = CRect(CPoint(0x70, 0x73), CSize(0x20, 0x20));
-    this->stat_icon_rects[3] = CRect(CPoint(0x70, 0x94), CSize(0x20, 0x20));
+    this->stat_icon_rects[0] = Rect(Point(0x70, 0x31), Size(0x20, 0x20));
+    this->stat_icon_rects[1] = Rect(Point(0x70, 0x52), Size(0x20, 0x20));
+    this->stat_icon_rects[2] = Rect(Point(0x70, 0x73), Size(0x20, 0x20));
+    this->stat_icon_rects[3] = Rect(Point(0x70, 0x94), Size(0x20, 0x20));
     this->shadow_body = 0x1E;
     this->shadow_reaction = 0x1F;
     this->shadow_mind = 0x20;
@@ -758,9 +758,9 @@ void VisCharSelect::OnCreate() {
     this->buttons = new VisCharSelectButtons(0x461, 0x1E0, 0, 0x280, 0xEE, this);
     this->roster_list = new VisCharSelectList(0x463, 0xA0, 0, 0x1E0, 0x1E0, this);
 
-    CPoint top_left = this->roster_list->GetRect().TopLeft();
-    CRect rc = this->roster_list->row_rect;
-    OffsetRect(&rc, top_left.x, top_left.y);
+    Point top_left = this->roster_list->GetRect().TopLeft();
+    Rect rc = this->roster_list->row_rect;
+    rc.OffsetRect(top_left.x, top_left.y);
     rc.left -= top_left.x;
     rc.right -= top_left.x;
 
@@ -827,8 +827,8 @@ void VisCharSelect::DoOpen() {
         this->SelectCharacter(this->selected_unit);
     }
     main_wnd->vis_right_panel->RemoveChild(this->info_panel);
-    CRect& rc = this->info_panel->GetRect();
-    OffsetRect(&rc, 0x280 - rc.Width(), 0);
+    Rect& rc = this->info_panel->GetRect();
+    rc.OffsetRect(0x280 - rc.Width(), 0);
     this->info_panel->SetRect(&rc);
     this->AddChild(this->info_panel);
     this->LoadSfx();
@@ -855,8 +855,8 @@ void VisCharSelect::DoClose(uint32_t code) {
         this->session->InitializeNewCharacterSession(0, nullptr);
     }
     this->active_flag = 0;
-    CRect& rc = this->info_panel->GetRect();
-    OffsetRect(&rc, rc.Width() - 0x280, 0);
+    Rect& rc = this->info_panel->GetRect();
+    rc.OffsetRect(rc.Width() - 0x280, 0);
     this->info_panel->SetRect(&rc);
     this->RemoveChild(this->info_panel);
     main_wnd->vis_right_panel->AddChild(this->info_panel);
@@ -881,7 +881,7 @@ void VisCharSelect::OpenRenameWindow() {
     int32_t sel = this->roster_list->selected_row;
     int32_t first_row = this->roster_list->top_row;
     int32_t list_top = this->roster_list->list_area.top;
-    CRect& rc = this->rename_txt->GetRect();
+    Rect& rc = this->rename_txt->GetRect();
     rc.top = list_top + row_height * (sel + 1 - first_row) - 4;
     rc.bottom = list_top + row_height * (sel + 2 - first_row);
     MainWindow* main_wnd = GetMainWindow();
@@ -893,19 +893,19 @@ void VisCharSelect::OpenRenameWindow() {
 
 
 // 4326ea (client: 43481b)
-int32_t VisCharSelect::OnMouseMove(uint32_t wparam, CPoint pos) {
-    CPoint top_left = this->rect.TopLeft();
-    CRect btn_area = this->buttons->GetRect() + top_left;
+int32_t VisCharSelect::OnMouseMove(uint32_t wparam, Point pos) {
+    Point top_left = this->rect.TopLeft();
+    Rect btn_area = this->buttons->GetRect() + top_left;
     if (!btn_area.PtInRect(pos)) {
         this->buttons->ResetMouseBoxes();
     }
-    CRect list_area = this->roster_list->GetRect() + top_left;
+    Rect list_area = this->roster_list->GetRect() + top_left;
     if (!list_area.PtInRect(pos)) {
         this->roster_list->bmp_arrow_up = nullptr;
         this->roster_list->bmp_arrow_down = nullptr;
         this->roster_list->hovered_row = -1;
     }
-    CRect stats_area = this->vis_stats->GetRect() + top_left;
+    Rect stats_area = this->vis_stats->GetRect() + top_left;
     if (stats_area.PtInRect(pos)) {
         g_Cursors[0]->Use();
     }
@@ -935,7 +935,7 @@ void VisCharSelect::SelectCharacter(CUnit* unit) {
 
 
 // 438d50 (client: 43abf0)
-void VisCharSelect::DrawBackground(CRect* rect) {
+void VisCharSelect::DrawBackground(Rect* rect) {
     (void)rect;
 }
 
@@ -1012,7 +1012,7 @@ void VisCharGen::RollStats() {
     this->stats_panel->stat_points = 0;
     main_wnd->m_GameSession.ResetUnitClass();
     this->stats_panel->ReadUnitStats();
-    this->stats_panel->HandleClick(0, CPoint(0, 0));
+    this->stats_panel->HandleClick(0, Point(0, 0));
     for (int32_t i = 0; i < 5; i++) {
         this->skills_panel->slot_states[i] = 0;
     }
@@ -1030,7 +1030,7 @@ void VisCharGen::RollStats() {
         this->stats_panel->stat_mind,
         this->stats_panel->stat_spirit,
         this->skills_panel->selected_slot + 1);
-    this->stats_panel->HandleClick(0, CPoint(0, 0));
+    this->stats_panel->HandleClick(0, Point(0, 0));
 #endif
 }
 
@@ -1148,13 +1148,13 @@ void VisCharGen::Draw() {
 
 
 // 42eb7f (client: 430a7d)
-void VisCharGen::DrawBackground(CRect* rect) {
+void VisCharGen::DrawBackground(Rect* rect) {
     (void)rect;
 }
 
 
 // 42ea01 (client: 4308ff)
-int32_t VisCharGen::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisCharGen::OnLButtonUp(uint32_t wparam, Point pos) {
     if (this->fwd_btn == 0) {
         return this->CVisualObject::OnLButtonUp(wparam, pos);
     }
@@ -1174,8 +1174,8 @@ int32_t VisCharGen::OnKeyDown(uint32_t wparam) {
 
 
 // 42e196 (client: 4300aa)
-int32_t VisCharGen::OnMouseMove(uint32_t wparam, CPoint pos) {
-    CRect area = this->action_panel->GetRect() + this->rect.TopLeft();
+int32_t VisCharGen::OnMouseMove(uint32_t wparam, Point pos) {
+    Rect area = this->action_panel->GetRect() + this->rect.TopLeft();
     if (!area.PtInRect(pos)) {
         this->action_panel->ResetMouseBoxes();
     }
@@ -1212,8 +1212,8 @@ void VisCharGen::DoClose(uint32_t code) {
     MainWindow* main_wnd = GetMainWindow();
     this->Redraw();
     this->active_flag = 0;
-    CRect& rc = this->info_panel->GetRect();
-    OffsetRect(&rc, rc.Width() - 0x280, 0);
+    Rect& rc = this->info_panel->GetRect();
+    rc.OffsetRect(rc.Width() - 0x280, 0);
     this->info_panel->SetRect(&rc);
     this->RemoveChild(this->info_panel);
     main_wnd->vis_right_panel->AddChild(this->info_panel);
@@ -1247,8 +1247,8 @@ void VisCharGen::DoOpen() {
     this->mage_flag = (this->current_char->unitFlags & UNIT_FLAG_MAGE) << 5;
     this->female_face = (this->current_char->unitFlags & UNIT_FLAG_FEMALE) << 6;
     main_wnd->vis_right_panel->RemoveChild(this->info_panel);
-    CRect& rc = this->info_panel->GetRect();
-    OffsetRect(&rc, 0x280 - rc.Width(), 0);
+    Rect& rc = this->info_panel->GetRect();
+    rc.OffsetRect(0x280 - rc.Width(), 0);
     this->info_panel->SetRect(&rc);
     this->AddChild(this->info_panel);
     if (main_wnd->sessionMode == SESSION_SINGLEPLAYER) {
@@ -1290,7 +1290,7 @@ void VisCharGen::DoOpen() {
     this->skills_panel->LoadSamples(this->current_char->unitFlags & UNIT_FLAG_MAGE);
     this->LoadSamples();
     this->stats_panel->stat_points = 0;
-    this->stats_panel->HandleClick(0, CPoint(0, 0));
+    this->stats_panel->HandleClick(0, Point(0, 0));
     for (int32_t i = 0; i < 5; i++) {
         this->skills_panel->slot_states[i] = 0;
     }
@@ -1389,8 +1389,8 @@ const char* VisCharGenStats::GetHint() {
         return nullptr;
     }
     static CString str;
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
-    CPoint topleft;
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
+    Point topleft;
     this->ClientPtToScreen(&topleft, this->rect.TopLeft());
     for (int32_t i = 0; i < 4; i++) {
         if ((this->label_rects[i] + topleft).PtInRect(pt)) {
@@ -1423,7 +1423,7 @@ const char* VisCharGenStats::GetHint() {
 // 429d03 (client: 42bc1b)
 void VisCharGenStats::Draw() {
     static CString str;
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->parent_screen->active_flag == 0) {
         return;
@@ -1457,8 +1457,8 @@ void VisCharGenStats::Draw() {
 
 
 // 42a02a (client: 42bf42)
-int32_t VisCharGenStats::HitTest(CPoint pt) {
-    CPoint topleft;
+int32_t VisCharGenStats::HitTest(Point pt) {
+    Point topleft;
     this->ClientPtToScreen(&topleft, this->rect.TopLeft());
     for (int32_t i = 0; i < 4; i++) {
         if ((this->areas[i][0] + topleft).PtInRect(pt)) {
@@ -1475,7 +1475,7 @@ int32_t VisCharGenStats::HitTest(CPoint pt) {
 }
 
 // 42a161 (client: 42c077)
-uint32_t VisCharGenStats::HandleClick(int32_t mode, CPoint pt) {
+uint32_t VisCharGenStats::HandleClick(int32_t mode, Point pt) {
 #ifdef A2TANGAR_HAT
     (void)mode;
     (void)pt;
@@ -1564,7 +1564,7 @@ int32_t VisCharGenStats::OnStatDown(int32_t idx) {
 }
 
 // 42a335 (client: 42c24b)
-int32_t VisCharGenStats::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenStats::OnLButtonDown(uint32_t wparam, Point pos) {
 #ifdef A2TANGAR_HAT
     (void)wparam;
     (void)pos;
@@ -1594,24 +1594,24 @@ void VisCharGenStats::ReadUnitStats() {
 }
 
 // 42a312 (client: 42c228)
-int32_t VisCharGenStats::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenStats::OnMouseMove(uint32_t wparam, Point pos) {
     this->HandleClick(wparam, pos);
     return 0;
 }
 
 // 42a3a8 (client: 42c2be)
-int32_t VisCharGenStats::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenStats::OnLButtonUp(uint32_t wparam, Point pos) {
     this->HandleClick(wparam, pos);
     return 1;
 }
 
 // 42a3ce (client: 42c2e4)
-int32_t VisCharGenStats::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenStats::OnLButtonDblClk(uint32_t wparam, Point pos) {
     return this->OnLButtonDown(wparam, pos);
 }
 
 // 42a3f2 (client: 42c308)
-int32_t VisCharGenStats::OnWmUser(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenStats::OnWmUser(uint32_t wparam, Point pos) {
     if (wparam & 1) {
         this->OnLButtonDown(wparam, pos);
         return 1;
@@ -1636,15 +1636,15 @@ void VisCharGenStats::Init() {
         this->texts[i] = TxtFile::AllLines[0xF + i];
     }
     for (int32_t i = 0; i < 4; i++) {
-        this->areas[i][0] = CRect(CPoint(0x52, (i << 5) + 0x36), CSize(0x14, 0x14));
-        this->areas[i][1] = CRect(CPoint(0x6B, (i << 5) + 0x36), CSize(0x14, 0x14));
-        this->areas[i][2] = CRect(CPoint(0x84, (i << 5) + 0x36), CSize(0x14, 0x14));
+        this->areas[i][0] = Rect(Point(0x52, (i << 5) + 0x36), Size(0x14, 0x14));
+        this->areas[i][1] = Rect(Point(0x6B, (i << 5) + 0x36), Size(0x14, 0x14));
+        this->areas[i][2] = Rect(Point(0x84, (i << 5) + 0x36), Size(0x14, 0x14));
     }
     for (int32_t i = 0; i < 4; i++) {
-        this->label_rects[i] = CRect(CPoint(0x10, i * 0x21 + 0x39),
-                                    CSize(g_font4->GetStrWidth(this->texts[i]), g_font4->GetHeight()));
+        this->label_rects[i] = Rect(Point(0x10, i * 0x21 + 0x39),
+                                    Size(g_font4->GetStrWidth(this->texts[i]), g_font4->GetHeight()));
     }
-    this->points_rect = CRect(CPoint(0x2E, 0xB5), CSize(0x4D, 0x16));
+    this->points_rect = Rect(Point(0x2E, 0xB5), Size(0x4D, 0x16));
     this->stat_points = 0;
 }
 
@@ -1664,11 +1664,11 @@ VisCharGenStats::VisCharGenStats(int32_t _id, int32_t l, int32_t t, int32_t r, i
 
 // 42abea (client: 42cb00)
 void VisCharGenFullStats::Draw() {
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     LockBackSurface();
     this->bmp->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-    CRect unit_rect = screen_rect;
+    Rect unit_rect = screen_rect;
     unit_rect.left += 0xC;
     unit_rect.right += 0xC;
     this->parent_screen->current_char->DrawStatsPanel(&unit_rect);
@@ -1689,9 +1689,9 @@ const char* VisCharGenFullStats::GetHint() {
     if (this->parent_screen->active_flag == 0) {
         return nullptr;
     }
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
-    CPoint pt(g_mousept.GetX() - screen_rect.left - 0xC, g_mousept.GetY() - screen_rect.top - 0xC);
+    Point pt(g_mousept.GetX() - screen_rect.left - 0xC, g_mousept.GetY() - screen_rect.top - 0xC);
     return this->parent_screen->current_char->GetStatsHint(pt.x, pt.y);
 }
 
@@ -1721,7 +1721,7 @@ VisCharGenFullStats::VisCharGenFullStats(int32_t _id, int32_t l, int32_t t, int3
 
 // 42b028 (client: 42cf3e)
 void VisCharGenAction::Draw() {
-    CPoint topleft = this->parent_screen->rect.TopLeft();
+    Point topleft = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag == 0) {
         return;
     }
@@ -1790,7 +1790,7 @@ void VisCharGenAction::FreeBitmaps() {
 
 
 // 42b392 (client: 42d2a8)
-int32_t VisCharGenAction::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenAction::OnLButtonUp(uint32_t wparam, Point pos) {
     GetMainWindow();
     if (this->mouse_down_box >= 0 && this->mouse_down_box < 3) {
         if (this->HitTest(pos) == this->mouse_down_box) {
@@ -1811,7 +1811,7 @@ int32_t VisCharGenAction::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 42b303 (client: 42d219)
-int32_t VisCharGenAction::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenAction::OnLButtonDown(uint32_t wparam, Point pos) {
     this->mouse_down_box = this->HitTest(pos);
     if (this->mouse_down_box == 0) {
         CSound::Play((CSound&)this->parent_screen->snd_ok);
@@ -1825,7 +1825,7 @@ int32_t VisCharGenAction::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 42b2e0 (client: 42d1f6)
-int32_t VisCharGenAction::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenAction::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateMouseOver(wparam, pos);
     return 0;
 }
@@ -1839,8 +1839,8 @@ void VisCharGenAction::ResetMouseBoxes() {
 
 
 // 42b47a (client: 42d390)
-int32_t VisCharGenAction::HitTest(CPoint pt) {
-    CPoint topleft = this->parent_screen->rect.TopLeft();
+int32_t VisCharGenAction::HitTest(Point pt) {
+    Point topleft = this->parent_screen->rect.TopLeft();
     for (int32_t i = 0; i < 3; i++) {
         if ((this->areas[i] + topleft).PtInRect(pt)) {
             return i;
@@ -1851,7 +1851,7 @@ int32_t VisCharGenAction::HitTest(CPoint pt) {
 
 
 // 42b505 (client: 42d41b)
-void VisCharGenAction::UpdateMouseOver(uint32_t wparam, CPoint pos) {
+void VisCharGenAction::UpdateMouseOver(uint32_t wparam, Point pos) {
     int32_t hit = this->HitTest(pos);
     if (hit >= 0 && !(wparam & 1)) {
         this->mouse_over_box = hit;
@@ -1867,9 +1867,9 @@ void VisCharGenAction::UpdateMouseOver(uint32_t wparam, CPoint pos) {
 void VisCharGenAction::Init() {
     this->mouse_down_box = -1;
     this->mouse_over_box = -1;
-    this->areas[0] = CRect(0x1E4, 0x2C, 0x270, 0x5A);
-    this->areas[1] = CRect(0x1E4, 0x5B, 0x270, 0x89);
-    this->areas[2] = CRect(0x1E4, 0x8A, 0x270, 0xB8);
+    this->areas[0] = Rect(0x1E4, 0x2C, 0x270, 0x5A);
+    this->areas[1] = Rect(0x1E4, 0x5B, 0x270, 0x89);
+    this->areas[2] = Rect(0x1E4, 0x8A, 0x270, 0xB8);
     for (int32_t i = 0; i < 3; i++) {
         this->btn_on[i] = nullptr;
         this->btn_off[i] = nullptr;
@@ -1899,7 +1899,7 @@ VisCharGenAction::VisCharGenAction(int32_t _id, int32_t l, int32_t t, int32_t r,
 
 // 42c1cc (client: 42e0e0)
 void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
-    CPoint topleft = this->parent_screen->rect.TopLeft();
+    Point topleft = this->parent_screen->rect.TopLeft();
     this->FreeBitmaps();
     this->bmp_roll_stats = new CBmp64("graphics\\interface\\chrgen\\RollStatsR.bmp");
     g_mousept.Update();
@@ -1919,40 +1919,40 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
         g_mousept.Update();
         this->bmp_shine_on[0] = new CBmp64("graphics\\interface\\chrgen\\fighter\\sword\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[0] = CPoint(0xF8 + topleft.x, 0x5D + topleft.y);
-        this->slot_sizes[0] = CPoint(0x8C, 0x2F);
+        this->slot_positions[0] = Point(0xF8 + topleft.x, 0x5D + topleft.y);
+        this->slot_sizes[0] = Point(0x8C, 0x2F);
         this->bmp_on[1] = new CBmp64("graphics\\interface\\chrgen\\fighter\\axe\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[1] = new CBmp64("graphics\\interface\\chrgen\\fighter\\axe\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[1] = new CBmp64("graphics\\interface\\chrgen\\fighter\\axe\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[1] = CPoint(0xFC + topleft.x, 0x7E + topleft.y);
-        this->slot_sizes[1] = CPoint(0x84, 0x39);
+        this->slot_positions[1] = Point(0xFC + topleft.x, 0x7E + topleft.y);
+        this->slot_sizes[1] = Point(0x84, 0x39);
         this->bmp_on[2] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Mace\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[2] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Mace\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[2] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Mace\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[2] = CPoint(0xF8 + topleft.x, 0xB6 + topleft.y);
-        this->slot_sizes[2] = CPoint(0x8C, 0x2E);
+        this->slot_positions[2] = Point(0xF8 + topleft.x, 0xB6 + topleft.y);
+        this->slot_sizes[2] = Point(0x8C, 0x2E);
         this->bmp_on[3] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Pike\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[3] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Pike\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[3] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Pike\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[3] = CPoint(0xF4 + topleft.x, 0xE1 + topleft.y);
-        this->slot_sizes[3] = CPoint(0x94, 0x1C);
+        this->slot_positions[3] = Point(0xF4 + topleft.x, 0xE1 + topleft.y);
+        this->slot_sizes[3] = Point(0x94, 0x1C);
         this->bmp_on[4] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Bow\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[4] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Bow\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[4] = new CBmp64("graphics\\interface\\chrgen\\fighter\\Bow\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[4] = CPoint(0xF8 + topleft.x, 0xFA + topleft.y);
-        this->slot_sizes[4] = CPoint(0x8C, 0x28);
+        this->slot_positions[4] = Point(0xF8 + topleft.x, 0xFA + topleft.y);
+        this->slot_sizes[4] = Point(0x8C, 0x28);
         this->color_keys[0] = 0xFF;
         this->color_keys[1] = 0xBF;
         this->color_keys[2] = 0x98;
@@ -1969,40 +1969,40 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
         g_mousept.Update();
         this->bmp_shine_on[0] = new CBmp64("graphics\\interface\\chrgen\\mag\\fire\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[0] = CPoint(0x168 + topleft.x, 0x96 + topleft.y);
-        this->slot_sizes[0] = CPoint(0x2C, 0x34);
+        this->slot_positions[0] = Point(0x168 + topleft.x, 0x96 + topleft.y);
+        this->slot_sizes[0] = Point(0x2C, 0x34);
         this->bmp_on[1] = new CBmp64("graphics\\interface\\chrgen\\mag\\water\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[1] = new CBmp64("graphics\\interface\\chrgen\\mag\\water\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[1] = new CBmp64("graphics\\interface\\chrgen\\mag\\water\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[1] = CPoint(0xE8 + topleft.x, 0xA5 + topleft.y);
-        this->slot_sizes[1] = CPoint(0x30, 0x24);
+        this->slot_positions[1] = Point(0xE8 + topleft.x, 0xA5 + topleft.y);
+        this->slot_sizes[1] = Point(0x30, 0x24);
         this->bmp_on[2] = new CBmp64("graphics\\interface\\chrgen\\mag\\air\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[2] = new CBmp64("graphics\\interface\\chrgen\\mag\\air\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[2] = new CBmp64("graphics\\interface\\chrgen\\mag\\air\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[2] = CPoint(0x124 + topleft.x, 0x62 + topleft.y);
-        this->slot_sizes[2] = CPoint(0x30, 0x26);
+        this->slot_positions[2] = Point(0x124 + topleft.x, 0x62 + topleft.y);
+        this->slot_sizes[2] = Point(0x30, 0x26);
         this->bmp_on[3] = new CBmp64("graphics\\interface\\chrgen\\mag\\earth\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[3] = new CBmp64("graphics\\interface\\chrgen\\mag\\earth\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[3] = new CBmp64("graphics\\interface\\chrgen\\mag\\earth\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[3] = CPoint(0x12C + topleft.x, 0xE4 + topleft.y);
-        this->slot_sizes[3] = CPoint(0x30, 0x26);
+        this->slot_positions[3] = Point(0x12C + topleft.x, 0xE4 + topleft.y);
+        this->slot_sizes[3] = Point(0x30, 0x26);
         this->bmp_on[4] = new CBmp64("graphics\\interface\\chrgen\\mag\\astral\\on.bmp");
         g_mousept.Update();
         this->bmp_shine_off[4] = new CBmp64("graphics\\interface\\chrgen\\mag\\astral\\shine_off.bmp");
         g_mousept.Update();
         this->bmp_shine_on[4] = new CBmp64("graphics\\interface\\chrgen\\mag\\astral\\shine_on.bmp");
         g_mousept.Update();
-        this->slot_positions[4] = CPoint(0x128 + topleft.x, 0x9E + topleft.y);
-        this->slot_sizes[4] = CPoint(0x30, 0x2D);
+        this->slot_positions[4] = Point(0x128 + topleft.x, 0x9E + topleft.y);
+        this->slot_sizes[4] = Point(0x30, 0x2D);
         this->color_keys[0] = 0x7F;
         this->color_keys[1] = 0x66;
         this->color_keys[2] = 0xFF;
@@ -2054,7 +2054,7 @@ void VisCharGenSkills::FreeBitmaps() {
 
 // 42bb5a (client: 42da70)
 void VisCharGenSkills::Draw() {
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     this->slot_states[4] |= 1;
     if (this->parent_screen->active_flag != 0) {
@@ -2081,7 +2081,7 @@ void VisCharGenSkills::Draw() {
 
 
 // 42c072 (client: 42df86)
-int32_t VisCharGenSkills::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenSkills::OnLButtonDown(uint32_t wparam, Point pos) {
     int32_t hit = this->HitTest(pos);
     if (hit == -1 || hit >= 4) {
         return this->CVisualObject::OnLButtonDown(wparam, pos);
@@ -2122,7 +2122,7 @@ void VisCharGenSkills::LoadSamples(uint32_t mage_flag) {
 
 
 // 42bfcc (client: 42dee1)
-int32_t VisCharGenSkills::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenSkills::OnMouseMove(uint32_t wparam, Point pos) {
     for (int32_t i = 0; i < 5; i++) {
         this->slot_states[i] &= ~2;
     }
@@ -2140,7 +2140,7 @@ const char* VisCharGenSkills::GetHint() {
     if (this->parent_screen->active_flag == 0) {
         return nullptr;
     }
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
     int32_t hit = this->HitTest(pt);
     if (hit == -1) {
         return nullptr;
@@ -2163,13 +2163,13 @@ void VisCharGenSkills::FreeSamples() {
 
 
 // 42c1ab (client: 42e0bf) - (Ghidra-labeled accHitTest)
-int32_t VisCharGenSkills::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisCharGenSkills::OnLButtonUp(uint32_t wparam, Point pos) {
     return this->CVisualObject::OnLButtonUp(wparam, pos);
 }
 
 // 42bd41 (client: 42dc56)
 void VisCharGenSkills::DrawBlinkSlot() {
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
     this->parent_screen->GetRect().TopLeft();
     if ((blink_inited & 1) == 0) {
         blink_inited |= 1;
@@ -2219,15 +2219,15 @@ void VisCharGenSkills::DrawBlinkSlot() {
 }
 
 // 42dadf (client: 42f9f3)
-int32_t VisCharGenSkills::HitTest(CPoint pt) {
+int32_t VisCharGenSkills::HitTest(Point pt) {
     if (this->parent_screen->active_flag == 0) {
         return -1;
     }
     if (!this->parent_screen->rect.PtInRect(pt)) {
         return -1;
     }
-    CPoint topleft = this->parent_screen->rect.TopLeft();
-    pt -= CSize(topleft.x, topleft.y);
+    Point topleft = this->parent_screen->rect.TopLeft();
+    pt -= Size(topleft.x, topleft.y);
     uint8_t* data = (uint8_t*)this->bmp_mask->GetData();
     int32_t stride = this->bmp_mask->GetWidth(0);
     int32_t offset = pt.y * stride + pt.x - 0xA0;
@@ -2281,7 +2281,7 @@ void VisCharInfo::Draw() {
         return;
     }
 
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     int32_t moved_up;
@@ -2489,9 +2489,9 @@ const char* VisCharInfo::GetHint() {
 #endif
 
     VisPlayingArea* map = this->map_context;
-    CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+    Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
 
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     int32_t moved_up;
@@ -2501,12 +2501,12 @@ const char* VisCharInfo::GetHint() {
         moved_up = 0;
     }
 
-    CRect book_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x1C, screen_rect.top + 0x24);
-    CRect backpack_rect(screen_rect.left, screen_rect.bottom - 0x28, screen_rect.left + 0x1C, screen_rect.bottom);
-    CRect mode_btn_rect(screen_rect.left + 0x80, screen_rect.top, screen_rect.right, screen_rect.top + 0x24);
-    CRect ar1_rect(screen_rect.left + 1, screen_rect.top + 0xCD, screen_rect.left + 0x21, screen_rect.top + 0xED);
-    CRect ar2_rect(screen_rect.left + 0x77, screen_rect.top + 0xCD, screen_rect.left + 0x97, screen_rect.top + 0xED);
-    CRect diskette_rect(screen_rect.left + 0x7E, screen_rect.top + 0xCE, screen_rect.left + 0x9E, screen_rect.top + 0xEE);
+    Rect book_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x1C, screen_rect.top + 0x24);
+    Rect backpack_rect(screen_rect.left, screen_rect.bottom - 0x28, screen_rect.left + 0x1C, screen_rect.bottom);
+    Rect mode_btn_rect(screen_rect.left + 0x80, screen_rect.top, screen_rect.right, screen_rect.top + 0x24);
+    Rect ar1_rect(screen_rect.left + 1, screen_rect.top + 0xCD, screen_rect.left + 0x21, screen_rect.top + 0xED);
+    Rect ar2_rect(screen_rect.left + 0x77, screen_rect.top + 0xCD, screen_rect.left + 0x97, screen_rect.top + 0xED);
+    Rect diskette_rect(screen_rect.left + 0x7E, screen_rect.top + 0xCE, screen_rect.left + 0x9E, screen_rect.top + 0xEE);
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP)) != 0 && (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) == 0) {
         if (book_rect.PtInRect(mouse_pt)) {
@@ -2725,8 +2725,8 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
 }
 
 // 4b2346 (client: 4b6c78)
-int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    CRect screen_rect;
+int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, Point pos) {
+    Rect screen_rect;
     MainWindow* main_wnd = GetMainWindow();
     this->ClientRectToScreen(&screen_rect, this->rect);
 
@@ -2739,10 +2739,10 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
     VisPlayingArea* map = this->map_context;
 
-    CRect backpack_rect(screen_rect.left, screen_rect.bottom - 0x28, screen_rect.left + 0x1C, screen_rect.bottom);
-    CRect ar1_rect(screen_rect.left + 1, screen_rect.top + 0xCD, screen_rect.left + 0x21, screen_rect.top + 0xED);
-    CRect ar2_rect(screen_rect.left + 0x77, screen_rect.top + 0xCD, screen_rect.left + 0x97, screen_rect.top + 0xED);
-    CRect diskette_rect(screen_rect.left + 0x7E, screen_rect.top + 0xCE, screen_rect.left + 0x9E, screen_rect.top + 0xEE);
+    Rect backpack_rect(screen_rect.left, screen_rect.bottom - 0x28, screen_rect.left + 0x1C, screen_rect.bottom);
+    Rect ar1_rect(screen_rect.left + 1, screen_rect.top + 0xCD, screen_rect.left + 0x21, screen_rect.top + 0xED);
+    Rect ar2_rect(screen_rect.left + 0x77, screen_rect.top + 0xCD, screen_rect.left + 0x97, screen_rect.top + 0xED);
+    Rect diskette_rect(screen_rect.left + 0x7E, screen_rect.top + 0xCE, screen_rect.left + 0x9E, screen_rect.top + 0xEE);
 
     if (main_wnd->drag_entry != nullptr) {
         TokenEntry* token = main_wnd->drag_entry;
@@ -2771,7 +2771,7 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
         }
     }
 
-    CRect book_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x1C, screen_rect.top + 0x24);
+    Rect book_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x1C, screen_rect.top + 0x24);
     if ((main_wnd->dialogsMask & (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP)) != 0 && (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) == 0) {
         if (book_rect.PtInRect(pos)) {
             this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
@@ -2789,7 +2789,7 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
         }
     }
 
-    CRect mode_btn_rect(screen_rect.left + 0x80, screen_rect.top, screen_rect.right, screen_rect.top + 0x24);
+    Rect mode_btn_rect(screen_rect.left + 0x80, screen_rect.top, screen_rect.right, screen_rect.top + 0x24);
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN)) == 0) {
         if (mode_btn_rect.PtInRect(pos) && moved_up == 0) {
             this->MsgProc(VIS_MSG_TOGGLE_INFO_MODE, 0, 0);
@@ -2818,12 +2818,12 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, CPoint pos) {
 }
 
 // 4b289e (client: 4b71d0)
-int32_t VisCharInfo::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisCharInfo::OnMouseMove(uint32_t wparam, Point pos) {
     if ((wparam & 1) == 0) {
         return 0;
     }
 
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = this->map_context;
@@ -2906,8 +2906,8 @@ int32_t VisCharInfo::TakeEquippedItem(int32_t a) {
 }
 
 // 4b2239 (client: 4b6b6b)
-int32_t VisCharInfo::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
-    CRect screen_rect;
+int32_t VisCharInfo::OnLButtonDblClk(uint32_t wparam, Point pos) {
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     uint8_t* data = (uint8_t*)this->hitmap->GetData();
     VisPlayingArea* map = this->map_context;
@@ -2947,7 +2947,7 @@ int32_t VisCharInfo::OnKeyDown(uint32_t wparam) {
 }
 
 // 4b2857 (client: 4b7189)
-int32_t VisCharInfo::OnRButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisCharInfo::OnRButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = this->map_context;
     if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
@@ -2957,17 +2957,17 @@ int32_t VisCharInfo::OnRButtonUp(uint32_t wparam, CPoint pos) {
 }
 
 // 4b2215 (client: 4b6b47)
-int32_t VisCharInfo::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCharInfo::OnLButtonDown(uint32_t wparam, Point pos) {
     return 1;
 }
 
 // 4b2227 (client: 4b6b59)
-int32_t VisCharInfo::OnRButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCharInfo::OnRButtonDown(uint32_t wparam, Point pos) {
     return 1;
 }
 
 // 4b2334 (client: 4b6c66)
-int32_t VisCharInfo::OnRButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisCharInfo::OnRButtonDblClk(uint32_t wparam, Point pos) {
     return 1;
 }
 
@@ -3000,7 +3000,7 @@ int32_t VisCharInfo::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
 
     MainWindow* main_wnd = GetMainWindow();
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     int32_t moved_up;
@@ -3057,11 +3057,11 @@ void VisCharInfo::UpdateCursor() {
     MainWindow* main_wnd = GetMainWindow();
     CSprite256* cur_sprite = g_mousept.GetCursorSprite();
 
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     CCursor* new_cursor = nullptr;
-    CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+    Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
     if (!screen_rect.PtInRect(mouse_pt)) {
         return;
     }

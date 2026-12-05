@@ -2559,7 +2559,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 UnlockBackSurface();
 
                 if (wnd->has_focus != 0) {
-                    gfxFlushRect(CRect(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40));
+                    gfxFlushRect(Rect(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40));
                 }
 
             }
@@ -4404,10 +4404,10 @@ void VisPlayingArea::RebuildWorldGrids() {
             src_idx++;
             if (tile == LandscapeTile::FOW_VISIBLE) {
                 if (g_Animation != 0) {
-                    CRect rect((x - 3) * 0x20, this->tile_top_y[h_idx] - 0x60, (x + 3) * 0x20, this->tile_bottom_y[h_idx] + 0x60);
+                    Rect rect((x - 3) * 0x20, this->tile_top_y[h_idx] - 0x60, (x + 3) * 0x20, this->tile_bottom_y[h_idx] + 0x60);
                     this->dirty_rect |= rect;
                 } else if (this->minimap_dirty != 0) {
-                    CRect rect((x - 1) * 0x20, this->tile_top_y[h_idx] - 0x60, (x + 2) * 0x20, this->tile_bottom_y[h_idx] + 0x60);
+                    Rect rect((x - 1) * 0x20, this->tile_top_y[h_idx] - 0x60, (x + 2) * 0x20, this->tile_bottom_y[h_idx] + 0x60);
                     this->dirty_rect |= rect;
                 }
                 this->corner_tile_kind[out_idx] = 0;
@@ -4476,7 +4476,7 @@ void VisPlayingArea::RebuildWorldGrids() {
         if (g_Animation == 0) {
             lx -= this->view_x;
             ly -= this->view_y;
-            CRect rect((lx - 1) * 0x20, (ly - 2) * 0x20, (lx + 2) * 0x20, (ly + 2) * 0x20);
+            Rect rect((lx - 1) * 0x20, (ly - 2) * 0x20, (lx + 2) * 0x20, (ly + 2) * 0x20);
             this->dirty_rect |= rect;
         }
     }
@@ -4491,10 +4491,10 @@ void VisPlayingArea::RebuildWorldGrids() {
             lx -= this->view_x;
             ly -= this->view_y;
             if (g_Lightning == 0) {
-                CRect rect((lx - 1) * 0x20, (ly - 3) * 0x20, (lx + 2) * 0x20, (ly + 2) * 0x20);
+                Rect rect((lx - 1) * 0x20, (ly - 3) * 0x20, (lx + 2) * 0x20, (ly + 2) * 0x20);
                 this->dirty_rect |= rect;
             } else {
-                CRect rect((lx - 3) * 0x20, (ly - 3) * 0x20, (lx + 4) * 0x20, (ly + 4) * 0x20);
+                Rect rect((lx - 3) * 0x20, (ly - 3) * 0x20, (lx + 4) * 0x20, (ly + 4) * 0x20);
                 this->dirty_rect |= rect;
             }
         }
@@ -4505,7 +4505,7 @@ void VisPlayingArea::RebuildWorldGrids() {
         int32_t top = dmg.GetScreenY() - 0x30;
         int32_t right = ((dmg.GetScreenX() + 0x30) & ~0x1F) + 0x20;
         int32_t bottom = dmg.GetScreenY() + 0x30;
-        CRect rect(left, top, right, bottom);
+        Rect rect(left, top, right, bottom);
         this->dirty_rect |= rect;
     }
     this->UpdateTileLight();
@@ -4664,7 +4664,7 @@ void VisPlayingArea::UpdateTileLight() {
 }
 
 // 404da3 (client: 404e40)
-void VisPlayingArea::AddHitRect(CRect* rect, uint16_t unit_id) {
+void VisPlayingArea::AddHitRect(Rect* rect, uint16_t unit_id) {
     VecSetAtGrow(this->hit_rects, this->hit_count, *rect);
     VecSetAtGrow(this->hit_unit_ids, this->hit_count, unit_id);
     this->hit_count++;
@@ -4864,9 +4864,9 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
     this->quest_building_some_id = 0;
     this->quest_some_id = 0;
 
-    CRect screen_rect;
-    this->ClientRectToScreen(&screen_rect, &this->rect);
-    CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+    Rect screen_rect;
+    this->ClientRectToScreen(&screen_rect, this->rect);
+    Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
     if (!screen_rect.PtInRect(mouse_pt)) {
         if (this->hovered_unit != old_unit) {
             wnd->vis_charinfo->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
@@ -4875,11 +4875,11 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         return avail;
     }
 
-    CRect mouse_rect(g_mousept.pos.x - 1, g_mousept.pos.y - 1, g_mousept.pos.x + 1, g_mousept.pos.y + 1);
+    Rect mouse_rect(g_mousept.pos.x - 1, g_mousept.pos.y - 1, g_mousept.pos.x + 1, g_mousept.pos.y + 1);
     for (int32_t i = this->hit_count - 1; i >= 0; i--) {
-        CRect unit_rect = this->hit_rects[i];
+        Rect unit_rect = this->hit_rects[i];
         unit_rect.NormalizeRect();
-        CRect intersect_rect;
+        Rect intersect_rect;
         if (!intersect_rect.IntersectRect(&unit_rect, &mouse_rect)) {
             continue;
         }
@@ -4941,14 +4941,14 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
     CVisualObject* child2 = this->FindChild(MAP_CHILD_BAG);
     CVisualObject* child3 = this->FindChild(MAP_CHILD_SPELL_BOOK);
     if (child2 != nullptr) {
-        CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+        Point pt(g_mousept.GetX(), g_mousept.GetY());
         if (child2->GetRect().PtInRect(pt)) {
             this->hovered_unit = nullptr;
             this->hovered_unit_id = 0;
         }
     }
     if (child3 != nullptr) {
-        CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+        Point pt(g_mousept.GetX(), g_mousept.GetY());
         if (child3->GetRect().PtInRect(pt)) {
             this->hovered_unit = nullptr;
             this->hovered_unit_id = 0;
@@ -4992,17 +4992,17 @@ void VisPlayingArea::UpdateMapCursor() {
         return;
     }
     CSprite256* cursor_sprite = g_mousept.GetCursorSprite();
-    CRect screen_rect;
-    this->ClientRectToScreen(&screen_rect, &this->rect);
-    CRect scroll_rect = screen_rect;
+    Rect screen_rect;
+    this->ClientRectToScreen(&screen_rect, this->rect);
+    Rect scroll_rect = screen_rect;
 #ifdef A2CLIENT
     if (g_ScreenSize.bottom == 600) {
         scroll_rect.bottom = 600;
     }
 #endif
     CCursor* cursor = nullptr;
-    CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
-    CRect select_frame = g_mousept.GetSelectFrame();
+    Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+    Rect select_frame = g_mousept.GetSelectFrame();
     select_frame.NormalizeRect();
     if (!scroll_rect.PtInRect(mouse_pt)) {
         this->UpdateMouseHover();
@@ -5211,7 +5211,7 @@ void VisPlayingArea::DrawTerrainFull() {
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
-    CRect rect;
+    Rect rect;
     this->ClientRectToScreen(&rect, this->rect);
     for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
         for (int32_t x = this->view_tiles_x - 1; x >= 0; x--) {
@@ -5277,7 +5277,7 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
-    CRect rect;
+    Rect rect;
     this->ClientRectToScreen(&rect, this->rect);
     int32_t y_off = (this->tile_scroll_y + arg) * 0x20;
     for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
@@ -5343,7 +5343,7 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
-    CRect rect;
+    Rect rect;
     this->ClientRectToScreen(&rect, this->rect);
     int32_t y_off = (this->tile_scroll_y + arg) * 0x20;
     for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
@@ -5415,7 +5415,7 @@ void VisPlayingArea::RedrawLitTerrain() {
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
-    CRect rect;
+    Rect rect;
     this->ClientRectToScreen(&rect, this->rect);
     for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
         for (int32_t x = this->view_tiles_x - 1; x >= 0; x--) {
@@ -5492,8 +5492,8 @@ void VisPlayingArea::RenderWorldFrame() {
         return;
     }
 
-    CRect clip_rect;
-    CRect local_rect;
+    Rect clip_rect;
+    Rect local_rect;
     std::vector<uint32_t> dummy_arr;
 
     this->gap_0xa90++;
@@ -5540,7 +5540,7 @@ void VisPlayingArea::RenderWorldFrame() {
     }
     VisInvBase* child2 = (VisInvBase*)this->FindChild(MAP_CHILD_BAG);
     CVisualObject* child3 = this->FindChild(MAP_CHILD_SPELL_BOOK);
-    CRect childs_rect(0, 0, 0, 0);
+    Rect childs_rect(0, 0, 0, 0);
     int32_t childs_size = (int32_t)child2 + (int32_t)child3 + static_cast<int32_t>(this->msglog.text.size());
     if (child2 != nullptr) {
         childs_rect |= child2->GetRect();
@@ -5581,10 +5581,10 @@ void VisPlayingArea::RenderWorldFrame() {
         if (this->tile_scroll_y >= this->view_tiles_y) {
             this->tile_scroll_y -= this->view_tiles_y;
         }
-        CRect rc1;
-        CRect rc2;
-        CRect rc3;
-        CRect rc4;
+        Rect rc1;
+        Rect rc2;
+        Rect rc3;
+        Rect rc4;
         if (this->scroll_dx != 0) {
             rc1.SetRect(old_tx << 5, 0, this->tile_scroll_x << 5, this->tile_scroll_y << 5);
             rc2.SetRect(old_tx << 5, this->tile_scroll_y << 5, this->tile_scroll_x << 5, this->view_tiles_y << 5);
@@ -5707,7 +5707,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 if (obj94 != nullptr && obj94->IsBlocked() < 2 && g_StructuresInfo[obj94->typeId]->flat != 0) {
                     obj94->Draw(x, y, light);
                     StructureInfo* si = g_StructuresInfo[obj94->typeId];
-                    CRect sel = si->selection;
+                    Rect sel = si->selection;
                     sel.OffsetRect(obj94->mapBoundsLeft << 5,
                         ((obj94->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
                     if (obj94->IsBlocked() == 0) {
@@ -5758,7 +5758,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 if (bld != nullptr && bld->IsBlocked() < 2 && g_StructuresInfo[bld->typeId]->flat == 0) {
                     bld->Draw(x, y, light);
                     StructureInfo* si = g_StructuresInfo[bld->typeId];
-                    CRect sel = si->selection;
+                    Rect sel = si->selection;
                     sel.OffsetRect(bld->mapBoundsLeft << 5,
                         ((bld->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
                     if (bld->IsBlocked() == 0) {
@@ -5768,7 +5768,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 if (unit != nullptr && unit->IsBlocked() == 0 &&
                     (unit->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(unit->map_player->index) != 0)) {
                     UnitVFXInfo* vfx = g_VFX_info[unit->typeId];
-                    CRect sel = vfx->selection;
+                    Rect sel = vfx->selection;
                     sel.OffsetRect(unit->centerScreenX - vfx->center_x,
                         (unit->centerScreenY - vfx->center_y) - unit->terrainHeightOffset - unit->z_pos);
                     if (unit->death_state < 2) {
@@ -5938,7 +5938,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 uint32_t hgt = this->height_cells[x + 4 + (y + 4) * (this->view_tiles_x + 8)];
                 if (obj != nullptr && obj->IsBlocked() == 0) {
                     UnitVFXInfo* vfx = g_VFX_info[obj->typeId];
-                    CRect sel = vfx->selection;
+                    Rect sel = vfx->selection;
                     sel.OffsetRect(obj->centerScreenX - vfx->center_x,
                         (obj->centerScreenY - vfx->center_y) - obj->terrainHeightOffset - obj->z_pos);
                     if (((CUnit*)obj)->death_state < 2) {
@@ -6203,9 +6203,9 @@ void VisPlayingArea::RenderWorldFrame() {
     }
     this->cached_msg_count = childs_size;
     gfxFlushRect(this->dirty_rect);
-    CRect fps_area;
-    CRect fps_flush(0x168, 0, 0x1c2, 0x18);
-    CRect net_flush(300, 0x1e, 0x1c2, 0x69);
+    Rect fps_area;
+    Rect fps_flush(0x168, 0, 0x1c2, 0x18);
+    Rect net_flush(300, 0x1e, 0x1c2, 0x69);
     if (g_ShowFps != 0) {
         gfxFlushRect(fps_flush);
     }
@@ -6226,7 +6226,7 @@ void VisPlayingArea::Draw() {
 }
 
 // 40c60f (client: 40c696)
-int32_t VisPlayingArea::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisPlayingArea::OnLButtonDblClk(uint32_t wparam, Point pos) {
     return this->OnLButtonDown(wparam, pos);
 }
 
@@ -6586,7 +6586,7 @@ void VisPlayingArea::SendRequestMapInfo() {
 }
 
 // 40c56c (client: 40c5f3)
-int32_t VisPlayingArea::OnRButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisPlayingArea::OnRButtonDown(uint32_t wparam, Point pos) {
     if (this->TestFlags(FLAG_OVERCURSOR) == 0) {
         this->SetCursorOver(true);
     }
@@ -6613,7 +6613,7 @@ void VisPlayingArea::SendRequestFileChunk(int32_t val) {
 }
 
 // 40c510 (client: 40c597)
-int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, Point pos) {
     MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return 0;
@@ -6626,7 +6626,7 @@ int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, CPoint pos) {
 }
 
 // 40c59c (client: 40c623)
-int32_t VisPlayingArea::OnRButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisPlayingArea::OnRButtonUp(uint32_t wparam, Point pos) {
     MainWindow* wnd = GetMainWindow();
     if (this->rbtn_drag == 0 && wnd->dialogsMask == DIALOG_MASK_INGAME) {
         this->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
@@ -6674,9 +6674,11 @@ CGameBitmap* VisPlayingArea::BuildUnitPortrait(int32_t serv_id) {
         }
         result->SelectBitmapForDraw();
         memset(g_selDrawBitmap.lpSurface, 0, 0x4a40);
-        CRect rect(-1, -1, -1, -1);
+        Rect rect(-1, -1, -1, -1);
         if (unit->typeId >= unit_type::monster_first && unit->typeId <= unit_type::merc_troll) {
-            rect.TopLeft() = projectile_portrait_pos[unit->typeId - unit_type::monster_first];
+            Point p = projectile_portrait_pos[unit->typeId - unit_type::monster_first];
+            rect.left = p.x;
+            rect.top = p.y;
         }
         g_bmp_t_back->FlipVertical();
         if (rect.top == -1) {
@@ -6778,7 +6780,7 @@ void VisPlayingArea::UpdateDayNightCycle(int32_t arg) {
 }
 
 // 40c83f (client: 40c8c6)
-int32_t VisPlayingArea::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisPlayingArea::OnMouseMove(uint32_t wparam, Point pos) {
     if ((wparam & 2) != 0) {
         int32_t dx = pos.x - g_mousept.GetX();
         int32_t dy = pos.y - g_mousept.GetY();
@@ -7189,9 +7191,9 @@ void VisPlayingArea::UpdateWorld() {
 }
 
 // 417b42 (client: 419313)
-void VisPlayingArea::IssueOrderAtCursor(CPoint* pt) {
+void VisPlayingArea::IssueOrderAtCursor(Point* pt) {
     MainWindow* wnd = GetMainWindow();
-    CRect select_rect = g_mousept.GetSelectFrame();
+    Rect select_rect = g_mousept.GetSelectFrame();
     select_rect.right = pt->x;
     select_rect.bottom = pt->y;
     select_rect.NormalizeRect();
@@ -7256,7 +7258,7 @@ void VisPlayingArea::IssueOrderAtCursor(CPoint* pt) {
 }
 
 // 417f09 (client: 4196d2)
-void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
+void VisPlayingArea::SelectUnitsInRect(Rect* rect) {
     MainWindow* wnd = GetMainWindow();
     int32_t min_size = g_ScreenSize.right * 10 / 0x280;
     int32_t small_rect = rect->Width() < min_size && rect->Height() < min_size;
@@ -7264,8 +7266,8 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
     if (small_rect == 0 && g_kbShiftState == 0) {
         selected = 0;
         for (int32_t i = this->hit_count - 1; i >= 0; i--) {
-            CRect unit_rect = this->hit_rects[i];
-            CRect intersection;
+            Rect unit_rect = this->hit_rects[i];
+            Rect intersection;
             unit_rect.NormalizeRect();
             intersection.IntersectRect(&unit_rect, rect);
             if (intersection.Width() * intersection.Height() > 10) {
@@ -7282,8 +7284,8 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
     }
     if (small_rect != 0 && g_kbShiftState == 0) {
         for (int32_t i = this->hit_count - 1; i >= 0; i--) {
-            CRect unit_rect = this->hit_rects[i];
-            CRect intersection;
+            Rect unit_rect = this->hit_rects[i];
+            Rect intersection;
             unit_rect.NormalizeRect();
             intersection.IntersectRect(&unit_rect, rect);
             if (!intersection.IsRectEmpty()) {
@@ -7303,8 +7305,8 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
         }
     }
     for (int32_t i = this->hit_count - 1; i >= 0; i--) {
-        CRect unit_rect = this->hit_rects[i];
-        CRect intersection;
+        Rect unit_rect = this->hit_rects[i];
+        Rect intersection;
         unit_rect.NormalizeRect();
         int32_t hit;
         if (small_rect != 0) {
@@ -7421,7 +7423,7 @@ int32_t VisPlayingArea::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             g_mousept.ResetStates();
             wnd->ApplyCursorClip();
             this->UpdateMapCursor();
-            CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+            Point pt(g_mousept.GetX(), g_mousept.GetY());
             this->IssueOrderAtCursor(&pt);
         }
         result = 1;
@@ -7436,7 +7438,7 @@ int32_t VisPlayingArea::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             g_mousept.ResetStates();
             wnd->ApplyCursorClip();
             this->UpdateMapCursor();
-            CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+            Point pt(g_mousept.GetX(), g_mousept.GetY());
             this->IssueOrderAtCursor(&pt);
         }
         result = 1;
@@ -7454,7 +7456,7 @@ int32_t VisPlayingArea::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
 }
 
 // 40c633 (client: 40c6ba)
-int32_t VisPlayingArea::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisPlayingArea::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return 0;
@@ -8267,7 +8269,7 @@ void VisPlayingArea::MakeHeightCells() {
 // 406340 (client: 4063c5)
 void VisPlayingArea::ApplyDynamicLight(int32_t tx, int32_t ty, int32_t radius, int32_t brightness) {
     if (g_Animation == 0) {
-        CRect local_2c((tx - this->view_x - 1 - radius) * 32, 
+        Rect local_2c((tx - this->view_x - 1 - radius) * 32, 
                        (ty - this->view_y - 1 - radius) * 32,
                        (tx - this->view_x + 2 + radius) * 32, 
                        (ty - this->view_y + 2 + radius) * 32);

@@ -65,7 +65,7 @@ void CMousePointer::DrawToScreen() {
         }
     }
 
-    CPoint draw_pos = this->pos - this->offset;
+    Point draw_pos = this->pos - this->offset;
     this->cursor_sprite->Draw(draw_pos.x, draw_pos.y, this->frame, 0, 0);
 }
 
@@ -122,7 +122,7 @@ void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int
 }
 
 // 427db1 (client: 429cdf)
-void CMousePointer::StartSelect(const CPoint& point) {
+void CMousePointer::StartSelect(const Point& point) {
     {
         std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
         this->select_frame_state = 1;
@@ -267,13 +267,13 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
 
 void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap) {
     if (snap.select_frame_state && snap.select_frame_rect.Width() && snap.select_frame_rect.Height()) {
-        CRect r = snap.select_frame_rect;
+        Rect r = snap.select_frame_rect;
         r.NormalizeRect();
         DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
     }
 
     if (snap.hint_state) {
-        CRect r = snap.hint_rect;
+        Rect r = snap.hint_rect;
         r.DeflateRect(1, 1, 1, 2);
 
         FillRectColorSimple(r.left, r.top, r.right, r.bottom, GetColorRGB(0x24, 0x2c, 0x27));
@@ -315,7 +315,7 @@ void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap) {
     }
 
     if (snap.cursor_visible && snap.cursor_sprite != nullptr) {
-        CPoint draw_pos = snap.pos - snap.offset;
+        Point draw_pos = snap.pos - snap.offset;
         snap.cursor_sprite->Draw(draw_pos.x, draw_pos.y, snap.frame, 0, 0);
     }
 }
@@ -342,7 +342,7 @@ void CMousePointer::EnableHint() { this->hint_enable = 1; }
 // 41eca0 (client: 420820)
 CSprite256* CMousePointer::GetCursorSprite() { return this->cursor_sprite; }
 // 41ed20 (client: 4208a0)
-CRect& CMousePointer::GetSelectFrame() { return this->select_frame_rect; }
+Rect& CMousePointer::GetSelectFrame() { return this->select_frame_rect; }
 // 41ed00 (client: 420880)
 int32_t CMousePointer::GetSelectState() { return this->select_frame_state; }
 // 41ecc0 (client: 420840)

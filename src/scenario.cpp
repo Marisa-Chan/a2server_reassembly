@@ -957,12 +957,12 @@ void __stdcall ScenarioTalkTo(uint32_t t) {
 void ScenarioLocation::Read(BinaryFile* fl) {
     fl->Read(&this->id, 4);
     fl->Read(&this->kind, 4);
-    fl->Read(&this->rect, sizeof(CRect));
+    fl->Read(&this->rect, sizeof(Rect));
 }
 
 // scenario.dll: 10003990
 void ScenarioLocation::Write(BinaryFile* fl) {
     fl->Write(&this->id, 4);
     fl->Write(&this->kind, 4);
-    fl->Write(&this->rect, sizeof(CRect));
+    fl->Write(&this->rect, sizeof(Rect));
 }

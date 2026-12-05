@@ -169,13 +169,13 @@ int32_t VisInvBase::GetVisibleStart() {
 
 
 // 4a79a0 (client: 4ab810)
-int32_t VisInvBase::GetSlotAt(const CPoint& pt) {
+int32_t VisInvBase::GetSlotAt(const Point& pt) {
     return -1;
 }
 
 
 // 4a7990 (client: 4ab800)
-int32_t VisInvBase::GetSlotAtPoint(const CPoint& pt) {
+int32_t VisInvBase::GetSlotAtPoint(const Point& pt) {
     return -1;
 }
 
@@ -474,7 +474,7 @@ void VisBagInventory::Draw() {
     MainWindow* main_wnd = GetMainWindow();
     this->RefreshCellSprites();
 
-    CRect screen_rect = this->ClientRectToScreen(this->rect);
+    Rect screen_rect = this->ClientRectToScreen(this->rect);
 
     int32_t edge_width = ((g_ScreenSize.right - 0xf0) % 0x50) / 2;
 
@@ -497,11 +497,11 @@ void VisBagInventory::Draw() {
     int32_t frame_h = g_bmp_invframe->GetHeight(0);
     g_bmp_invframe->DrawSubRectMasked(screen_rect.right - edge_width - g_bmp_invframe->GetWidth(0) + 0x110, screen_rect.top, 0x110, 0, frame_w, frame_h);
 
-    CRect left_arrow_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x20 + edge_width, screen_rect.bottom);
-    CRect right_arrow_rect(screen_rect.left + edge_width + 0x20 + this->visible_columns * 0x50, screen_rect.top,
+    Rect left_arrow_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x20 + edge_width, screen_rect.bottom);
+    Rect right_arrow_rect(screen_rect.left + edge_width + 0x20 + this->visible_columns * 0x50, screen_rect.top,
         screen_rect.left + 0x40 + edge_width * 2 + this->visible_columns * 0x50, screen_rect.bottom);
 
-    CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+    Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
 
     if (this->grid_source != nullptr) {
         #ifdef A2CLIENT
@@ -607,7 +607,7 @@ void VisBagInventory::Draw() {
 
 
 // 4a716f (client: 4ab19d)
-int32_t VisBagInventory::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisBagInventory::OnMouseMove(uint32_t wparam, Point pos) {
     if (g_mousept.GetSelectState() != 0) {
         g_mousept.ResetStates();
     }
@@ -712,8 +712,8 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
 
     if (msg == VIS_MSG_SHORTCUT_KEY) {
         if (lparam != 0) {
-            CRect screen_rect = this->ClientRectToScreen(this->rect);
-            CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+            Rect screen_rect = this->ClientRectToScreen(this->rect);
+            Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
             if (screen_rect.PtInRect(mouse_pt)) {
                 int32_t idx = this->GetSlotAt({g_mousept.GetX(), -g_mousept.GetY()});
                 if (idx >= 0) {
@@ -808,7 +808,7 @@ const char* VisBagInventory::GetHint() {
 
 
 // 4a6d11 (client: 4aad40)
-int32_t VisBagInventory::GetSlotAt(const CPoint& pt) {
+int32_t VisBagInventory::GetSlotAt(const Point& pt) {
     if (this->grid_source == nullptr) {
         return -1;
     }
@@ -842,13 +842,13 @@ int32_t VisBagInventory::GetSlotAt(const CPoint& pt) {
 
 
 // 4a6e57 (client: 4aae86)
-int32_t VisBagInventory::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    CRect screen_rect = this->ClientRectToScreen(this->rect);
+int32_t VisBagInventory::OnLButtonDown(uint32_t wparam, Point pos) {
+    Rect screen_rect = this->ClientRectToScreen(this->rect);
 
     int32_t edge_width = ((g_ScreenSize.right - 0xf0) % 0x50) / 2;
 
-    CRect left_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x20 + edge_width, screen_rect.bottom);
-    CRect right_rect(screen_rect.right - 0x30 - edge_width, screen_rect.top, screen_rect.right - 0x10, screen_rect.bottom);
+    Rect left_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x20 + edge_width, screen_rect.bottom);
+    Rect right_rect(screen_rect.right - 0x30 - edge_width, screen_rect.top, screen_rect.right - 0x10, screen_rect.bottom);
 
     if (left_rect.PtInRect(pos)) {
         this->ScrollCellsBack();
@@ -862,7 +862,7 @@ int32_t VisBagInventory::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4a70ec (client: 4ab11a)
-int32_t VisBagInventory::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisBagInventory::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (this->grid_source != nullptr) {
         int32_t idx = this->GetSlotAt(pos);
@@ -876,25 +876,25 @@ int32_t VisBagInventory::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 4a741d (client: 4ab44b)
-int32_t VisBagInventory::OnWmUser(uint32_t wparam, CPoint pos) {
+int32_t VisBagInventory::OnWmUser(uint32_t wparam, Point pos) {
     return this->OnLButtonDown(wparam, pos);
 }
 
 
 // 4a6f32 (client: 4aaf61)
-int32_t VisBagInventory::OnRButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisBagInventory::OnRButtonDown(uint32_t wparam, Point pos) {
     return 1;
 }
 
 
 // 4a715d (client: 4ab18b)
-int32_t VisBagInventory::OnRButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisBagInventory::OnRButtonUp(uint32_t wparam, Point pos) {
     return 1;
 }
 
 
 // 4a70da (client: 4ab108)
-int32_t VisBagInventory::OnRButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisBagInventory::OnRButtonDblClk(uint32_t wparam, Point pos) {
     return 1;
 }
 
@@ -934,7 +934,7 @@ VisBagInventory::VisBagInventory(int32_t _id, int32_t l, int32_t t, int32_t r, i
 
 
 // 4a6f44 (client: 4aaf73)
-int32_t VisBagInventory::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisBagInventory::OnLButtonDblClk(uint32_t wparam, Point pos) {
     if (this->grid_source == nullptr) {
         return 1;
     }
@@ -997,7 +997,7 @@ void VisInvExtBase::Draw() {
     this->TickCellAnims();
 
     for (int32_t i = 0; i < total_cells; i++) {
-        CPoint pos(this->cell_rects[i].left + off_x, this->cell_rects[i].top + off_y);
+        Point pos(this->cell_rects[i].left + off_x, this->cell_rects[i].top + off_y);
         if (i >= draw_count) {
             continue;
         }
@@ -1039,7 +1039,7 @@ void VisInvExtBase::Draw() {
 
         entry = (*this->grid_source)[i + *this->visible_startref];
         if (entry->count > 1) {
-            CPoint bottom_right(this->cell_rects[i].right + off_x, this->cell_rects[i].bottom + off_y);
+            Point bottom_right(this->cell_rects[i].right + off_x, this->cell_rects[i].bottom + off_y);
             CString text;
             text.Format("%d", entry->count);
             InsertThousandsSeparators(&text);
@@ -1048,7 +1048,7 @@ void VisInvExtBase::Draw() {
 
         entry = (*this->grid_source)[i + *this->visible_startref];
         if (entry->IsEmpty() == 0 && entry->IsDepleted() == 0) {
-            CPoint cost_pos(this->cell_rects[i].right + off_x, this->cell_rects[i].top + off_y + 1);
+            Point cost_pos(this->cell_rects[i].right + off_x, this->cell_rects[i].top + off_y + 1);
             std::vector<CBmp64*>* cost_arr;
             if (entry->slot_code == 2) {
                 cost_arr = &shop->bmp_cost_medium;
@@ -1086,7 +1086,7 @@ void VisInvExtBase::Draw() {
 
 
 // 4b5f3f (client: 4ba90d)
-int32_t VisInvExtBase::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisInvExtBase::OnLButtonDblClk(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
     int32_t idx = this->GetSlotAtPoint(pos);
     MainWindow* main_wnd = GetMainWindow();
@@ -1138,7 +1138,7 @@ int32_t VisInvExtBase::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
 
 
 // 4b5d5c (client: 4ba72b)
-int32_t VisInvExtBase::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisInvExtBase::OnLButtonUp(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
@@ -1175,7 +1175,7 @@ int32_t VisInvExtBase::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 4b5bbe (client: 4ba58d)
-int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
     if (shop->hovered_region != this->GetTransferTab()) {
         shop->hovered_region = this->GetTransferTab();
@@ -1219,9 +1219,9 @@ int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4b4e88 (client: 4b9858)
-int32_t VisInvExtBase::GetSlotAtPoint(const CPoint& pt) {
+int32_t VisInvExtBase::GetSlotAtPoint(const Point& pt) {
     VisShop* shop = this->shop;
-    CPoint rel = pt - CPoint(shop->rect.left, shop->rect.top);
+    Point rel = pt - Point(shop->rect.left, shop->rect.top);
     for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
         if (this->cell_rects[i].PtInRect(rel)) {
             int32_t idx = i + *this->visible_startref;
@@ -1287,7 +1287,7 @@ void VisInvExtBase::LoadGridSfx() {
 
 
 // 4b5d19 (client: 4ba6e8)
-int32_t VisInvExtBase::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisInvExtBase::OnLButtonDown(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         main_wnd->drag_src_slot = this->GetSlotAtPoint(pos);
@@ -1312,7 +1312,7 @@ void VisInvExtBase::FreeGridSfx() {
 
 
 // 4b4fa3 (client: 4b9973)
-int32_t VisInvExtBase::GetSlotAt(const CPoint& pt) {
+int32_t VisInvExtBase::GetSlotAt(const Point& pt) {
     return this->GetSlotAtPoint(pt);
 }
 
@@ -1364,19 +1364,19 @@ void VisInvExtBase::FreeBitmaps() {
 
 
 // 4b62a2 (client: 4bac6c)
-int32_t VisInvExtBase::OnRButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisInvExtBase::OnRButtonDown(uint32_t wparam, Point pos) {
     return 1;
 }
 
 
 // 4b62b4 (client: 4bac7e)
-int32_t VisInvExtBase::OnRButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisInvExtBase::OnRButtonUp(uint32_t wparam, Point pos) {
     return 1;
 }
 
 
 // 4b62c6 (client: 4bac90)
-int32_t VisInvExtBase::OnRButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisInvExtBase::OnRButtonDblClk(uint32_t wparam, Point pos) {
     return 1;
 }
 
@@ -1472,7 +1472,7 @@ TokenEntry* VisShopShelfGrid::SplitItem(TokenEntry* o, int32_t num) {
 // 4b70c0 (client: 4bba8a)
 void VisShopShelfGrid::Draw() {
     VisShop* shop = this->shop;
-    CPoint topleft = shop->rect.TopLeft();
+    Point topleft = shop->rect.TopLeft();
 
     if (shop->dialog_active == 0 || this->shop_inv == nullptr) {
         return;
@@ -1484,8 +1484,8 @@ void VisShopShelfGrid::Draw() {
     VisInvExtBase::Draw();
 
     if (*this->visible_startref > 0) {
-        CPoint pos(g_mousept.GetX(), g_mousept.GetY());
-        CRect rc = this->up_arrow_rect;
+        Point pos(g_mousept.GetX(), g_mousept.GetY());
+        Rect rc = this->up_arrow_rect;
         rc.OffsetRect(topleft.x, topleft.y);
         if (rc.PtInRect(pos)) {
             this->DrawUpArrowHover();
@@ -1494,8 +1494,8 @@ void VisShopShelfGrid::Draw() {
         }
     }
     if (static_cast<int32_t>(this->grid_source->size()) - *this->visible_startref > this->visible_columns * this->visible_rows) {
-        CPoint pos(g_mousept.GetX(), g_mousept.GetY());
-        CRect rc = this->down_arrow_rect;
+        Point pos(g_mousept.GetX(), g_mousept.GetY());
+        Rect rc = this->down_arrow_rect;
         rc.OffsetRect(topleft.x, topleft.y);
         if (rc.PtInRect(pos)) {
             this->DrawDownArrowHover();
@@ -1541,8 +1541,8 @@ const char* VisShopShelfGrid::GetHint() {
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
-    CPoint topleft = shop->rect.TopLeft();
-    CPoint rel = g_mousept.pos - topleft;
+    Point topleft = shop->rect.TopLeft();
+    Point rel = g_mousept.pos - topleft;
     // WAT: vanilla (4B6F8D, client 4bb957) passes the already shop-relative point here, but `GetSlotAtPoint` subtracts the shop origin again, so
     // at resolutions above 640x480 every shelf item hints as "shop shelf". We pass the absolute mouse position instead.
     int32_t region = this->GetSlotAtPoint(g_mousept.pos);
@@ -1560,10 +1560,10 @@ const char* VisShopShelfGrid::GetHint() {
 
 
 // 4b7562 (client: 4bbf2c)
-int32_t VisShopShelfGrid::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisShopShelfGrid::OnLButtonDown(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
-    CPoint topleft = shop->rect.TopLeft();
-    CPoint pt = pos - topleft;
+    Point topleft = shop->rect.TopLeft();
+    Point pt = pos - topleft;
     if (this->up_arrow_rect.PtInRect(pt)) {
         this->ScrollCellsBack();
         this->ScrollCellsBack();
@@ -1583,10 +1583,10 @@ int32_t VisShopShelfGrid::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4b7433 (client: 4bbdfd)
-int32_t VisShopShelfGrid::OnWmUser(uint32_t wparam, CPoint pos) {
+int32_t VisShopShelfGrid::OnWmUser(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
-    CPoint topleft = shop->rect.TopLeft();
-    CPoint pt = pos - topleft;
+    Point topleft = shop->rect.TopLeft();
+    Point pt = pos - topleft;
     if (wparam & 1) {
         if (this->up_arrow_rect.PtInRect(pt)) {
             this->ScrollCellsBack();
@@ -1658,7 +1658,7 @@ int32_t VisShopShelfGrid::OnKeyDown(uint32_t wparam) {
 
 
 // 4b7690 (client: 4bc05a)
-int32_t VisShopShelfGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisShopShelfGrid::OnMouseMove(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         switch (main_wnd->drag_entry->slot_code) {
@@ -1696,7 +1696,7 @@ VisShopShelfGrid::~VisShopShelfGrid() {
 
 
 // 4b7412 (client: 4bbddc)
-int32_t VisShopShelfGrid::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisShopShelfGrid::OnLButtonUp(uint32_t wparam, Point pos) {
     return VisInvExtBase::OnLButtonUp(wparam, pos);
 }
 
@@ -1738,16 +1738,16 @@ VisShopShelfGridKaarg::VisShopShelfGridKaarg(int32_t _id, int32_t l, int32_t t, 
 // 4b6d46 (client: 4bb710)
 void VisShopShelfGrid::InitCellRects() {
     int32_t total_cells = this->visible_columns * this->visible_rows;
-    this->cell_rects = new CRect[total_cells];
+    this->cell_rects = new Rect[total_cells];
 
-    CPoint topleft = this->rect.TopLeft();
-    this->up_arrow_rect = CRect(topleft.x + 0x2E, topleft.y, topleft.x + 0x76, topleft.y + 0x20);
-    this->down_arrow_rect = CRect(topleft.x + 0x2E, topleft.y + 0x10F, topleft.x + 0x76, topleft.y + 0x12F);
-    CPoint origin(this->rect.left, this->up_arrow_rect.bottom);
+    Point topleft = this->rect.TopLeft();
+    this->up_arrow_rect = Rect(topleft.x + 0x2E, topleft.y, topleft.x + 0x76, topleft.y + 0x20);
+    this->down_arrow_rect = Rect(topleft.x + 0x2E, topleft.y + 0x10F, topleft.x + 0x76, topleft.y + 0x12F);
+    Point origin(this->rect.left, this->up_arrow_rect.bottom);
 
     for (int32_t i = 0; i < this->visible_columns; i++) {
         for (int32_t j = 0; j < this->visible_rows; j++) {
-            this->cell_rects[j * this->visible_columns + i] = CRect(
+            this->cell_rects[j * this->visible_columns + i] = Rect(
                 origin.x + i * 0x50 + 1,
                 origin.y + j * 0x50 - 1,
                 origin.x + i * 0x50 + 0x51,
@@ -1856,7 +1856,7 @@ int32_t VisShopShelfGrid::PlaceDraggedItem(int32_t idx) {
 
 // 4b7264 (client: 4bbc2e)
 void VisShopShelfGrid::DrawUpArrowHover() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->arrow1 != nullptr) {
         this->arrow1->Draw(topleft.x + 0x2E, topleft.y, 0, 0, 0);
     }
@@ -1865,7 +1865,7 @@ void VisShopShelfGrid::DrawUpArrowHover() {
 
 // 4b72c1 (client: 4bbc8b)
 void VisShopShelfGrid::DrawUpArrowIdle() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->arrow3 != nullptr) {
         this->arrow3->Draw(topleft.x + 0x2E, topleft.y, 0, 0, 0);
     }
@@ -1874,7 +1874,7 @@ void VisShopShelfGrid::DrawUpArrowIdle() {
 
 // 4b731e (client: 4bbce8)
 void VisShopShelfGrid::DrawDownArrowHover() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->arrow2 != nullptr) {
         this->arrow2->Draw(topleft.x + 0x2E, topleft.y + 0x10F, 0, 0, 0);
     }
@@ -1883,7 +1883,7 @@ void VisShopShelfGrid::DrawDownArrowHover() {
 
 // 4b7381 (client: 4bbd4b)
 void VisShopShelfGrid::DrawDownArrowIdle() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->arrow4 != nullptr) {
         this->arrow4->Draw(topleft.x + 0x2E, topleft.y + 0x10F, 0, 0, 0);
     }
@@ -1899,7 +1899,7 @@ int32_t VisShopShelfGrid::GetTransferTab() {
 // 4b846c (client: 4bce36)
 void VisShopBagGrid::Draw() {
     VisShop* shop = this->shop;
-    CPoint topleft = shop->rect.TopLeft();
+    Point topleft = shop->rect.TopLeft();
 
     if (shop->dialog_active == 0) {
         return;
@@ -1911,8 +1911,8 @@ void VisShopBagGrid::Draw() {
     VisInvExtBase::Draw();
 
     if (*this->visible_startref > 0) {
-        CPoint pos(g_mousept.GetX(), g_mousept.GetY());
-        CRect rc = this->up_arrow_rect;
+        Point pos(g_mousept.GetX(), g_mousept.GetY());
+        Rect rc = this->up_arrow_rect;
         rc.OffsetRect(topleft.x, topleft.y);
         if (rc.PtInRect(pos)) {
             this->DrawUpArrowHover();
@@ -1921,8 +1921,8 @@ void VisShopBagGrid::Draw() {
         }
     }
     if (static_cast<int32_t>(this->grid_source->size()) - *this->visible_startref > this->visible_columns * this->visible_rows) {
-        CPoint pos(g_mousept.GetX(), g_mousept.GetY());
-        CRect rc = this->down_arrow_rect;
+        Point pos(g_mousept.GetX(), g_mousept.GetY());
+        Rect rc = this->down_arrow_rect;
         rc.OffsetRect(topleft.x, topleft.y);
         if (rc.PtInRect(pos)) {
             this->DrawDownArrowHover();
@@ -1943,8 +1943,8 @@ const char* VisShopBagGrid::GetHint() {
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
-    CPoint topleft = shop->rect.TopLeft();
-    CPoint rel = g_mousept.pos - topleft;
+    Point topleft = shop->rect.TopLeft();
+    Point rel = g_mousept.pos - topleft;
     int32_t region = this->GetSlotAtPoint(g_mousept.pos);
     if (region < 0) {
         if (this->up_arrow_rect.PtInRect(rel)) {
@@ -1960,10 +1960,10 @@ const char* VisShopBagGrid::GetHint() {
 
 
 // 4b87ce (client: 4bd198)
-int32_t VisShopBagGrid::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisShopBagGrid::OnLButtonDown(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
-    CPoint topleft = shop->rect.TopLeft();
-    CPoint rel = pos - topleft;
+    Point topleft = shop->rect.TopLeft();
+    Point rel = pos - topleft;
 
     if (this->up_arrow_rect.PtInRect(rel)) {
         this->ScrollCellsBack();
@@ -1982,7 +1982,7 @@ int32_t VisShopBagGrid::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4b88ec (client: 4bd2b6)
-int32_t VisShopBagGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisShopBagGrid::OnMouseMove(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         switch (main_wnd->drag_entry->slot_code) {
@@ -2002,7 +2002,7 @@ int32_t VisShopBagGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4b877a (client: 4bd144)
-int32_t VisShopBagGrid::OnWmUser(uint32_t wparam, CPoint pos) {
+int32_t VisShopBagGrid::OnWmUser(uint32_t wparam, Point pos) {
     if (wparam & 1) {
         this->OnLButtonDown(wparam, pos);
     }
@@ -2011,7 +2011,7 @@ int32_t VisShopBagGrid::OnWmUser(uint32_t wparam, CPoint pos) {
 
 
 // 4b87ad (client: 4bd177)
-int32_t VisShopBagGrid::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisShopBagGrid::OnLButtonUp(uint32_t wparam, Point pos) {
     return VisInvExtBase::OnLButtonUp(wparam, pos);
 }
 
@@ -2166,18 +2166,18 @@ void VisShopBuyGrid::LoadBitmaps() {
 
 // 4b8e9a (client: 4bd864)
 void VisShopBuyGrid::InitCellRects() {
-    this->cell_rects = new CRect[this->visible_columns * this->visible_rows];
+    this->cell_rects = new Rect[this->visible_columns * this->visible_rows];
 
-    CPoint topleft = this->rect.TopLeft();
-    CPoint bottomright = this->rect.BottomRight();
+    Point topleft = this->rect.TopLeft();
+    Point bottomright = this->rect.BottomRight();
 
-    this->up_arrow_rect = CRect(topleft.x, topleft.y, topleft.x + 0x20, bottomright.y);
-    this->down_arrow_rect = CRect(topleft.x + 0x1B0, topleft.y, bottomright.x, bottomright.y);
+    this->up_arrow_rect = Rect(topleft.x, topleft.y, topleft.x + 0x20, bottomright.y);
+    this->down_arrow_rect = Rect(topleft.x + 0x1B0, topleft.y, bottomright.x, bottomright.y);
 
-    CPoint start(this->up_arrow_rect.right, this->up_arrow_rect.top);
+    Point start(this->up_arrow_rect.right, this->up_arrow_rect.top);
     for (int32_t col = 0; col < this->visible_columns; col++) {
         for (int32_t row = 0; row < this->visible_rows; row++) {
-            this->cell_rects[row * this->visible_columns + col] = CRect(
+            this->cell_rects[row * this->visible_columns + col] = Rect(
                 start.x + col * 0x50,
                 start.y + row * 0x50,
                 start.x + col * 0x50 + 0x50,
@@ -2244,19 +2244,19 @@ TokenEntry* VisShopBuyGrid::PickupSlotItem(int32_t idx, int32_t num) {
 
 
 // 4b9436 (client: 4bde00)
-int32_t VisShopBuyGrid::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisShopBuyGrid::OnLButtonDblClk(uint32_t wparam, Point pos) {
     return VisInvExtBase::OnLButtonDblClk(wparam, pos);
 }
 
 
 // 4b93ae (client: 4bdd78)
-int32_t VisShopBuyGrid::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisShopBuyGrid::OnLButtonDown(uint32_t wparam, Point pos) {
     return VisInvExtBase::OnLButtonDown(wparam, pos);
 }
 
 
 // 4b93cf (client: 4bdd99)
-int32_t VisShopBuyGrid::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisShopBuyGrid::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry == nullptr) {
         return 1;
@@ -2269,7 +2269,7 @@ int32_t VisShopBuyGrid::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 4b92f9 (client: 4bdcc3)
-int32_t VisShopBuyGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisShopBuyGrid::OnMouseMove(uint32_t wparam, Point pos) {
     if (wparam & 1) {
         MainWindow* main_wnd = GetMainWindow();
         if (main_wnd->drag_entry != nullptr) {
@@ -2291,7 +2291,7 @@ int32_t VisShopBuyGrid::OnMouseMove(uint32_t wparam, CPoint pos) {
 // 4b9155 (client: 4bdb1f)
 void VisShopBuyGrid::Draw() {
     VisShop* shop = this->shop;
-    CPoint topleft = shop->rect.TopLeft();
+    Point topleft = shop->rect.TopLeft();
 
     if (shop->dialog_active == 0) {
         return;
@@ -2367,17 +2367,17 @@ VisShopBagGrid::VisShopBagGrid(int32_t _id, int32_t l, int32_t t, int32_t r, int
 
 // 4b8102 (client: 4bcacc)
 void VisShopBagGrid::InitCellRects() {
-    CPoint topleft = this->rect.TopLeft();
-    CPoint bottomright = this->rect.BottomRight();
+    Point topleft = this->rect.TopLeft();
+    Point bottomright = this->rect.BottomRight();
 
-    this->cell_rects = new CRect[this->visible_columns * this->visible_rows];
-    this->up_arrow_rect = CRect(topleft.x, topleft.y, topleft.x + 0x20, bottomright.y);
-    this->down_arrow_rect = CRect(topleft.x + 0x1B0, topleft.y, bottomright.x, bottomright.y);
+    this->cell_rects = new Rect[this->visible_columns * this->visible_rows];
+    this->up_arrow_rect = Rect(topleft.x, topleft.y, topleft.x + 0x20, bottomright.y);
+    this->down_arrow_rect = Rect(topleft.x + 0x1B0, topleft.y, bottomright.x, bottomright.y);
 
-    CPoint start(this->up_arrow_rect.right, this->up_arrow_rect.top);
+    Point start(this->up_arrow_rect.right, this->up_arrow_rect.top);
     for (int32_t col = 0; col < this->visible_columns; col++) {
         for (int32_t row = 0; row < this->visible_rows; row++) {
-            this->cell_rects[row * this->visible_columns + col] = CRect(
+            this->cell_rects[row * this->visible_columns + col] = Rect(
                 start.x + col * 0x50,
                 start.y + row * 0x50 + 5,
                 start.x + col * 0x50 + 0x50,
@@ -2389,7 +2389,7 @@ void VisShopBagGrid::InitCellRects() {
 
 // 4b860e (client: 4bcfd8)
 void VisShopBagGrid::DrawUpArrowHover() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (g_bmp_invarrow1 != nullptr) {
         g_bmp_invarrow3->DrawSubRectMasked(topleft.x, topleft.y + 0x188, 0, 0, 0x20, 0x58);
     }
@@ -2398,7 +2398,7 @@ void VisShopBagGrid::DrawUpArrowHover() {
 
 // 4b8666 (client: 4bd030)
 void VisShopBagGrid::DrawUpArrowIdle() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (g_bmp_invarrow3 != nullptr) {
         g_bmp_invarrow1->DrawSubRectMasked(topleft.x, topleft.y + 0x188, 0, 0, 0x20, 0x58);
     }
@@ -2407,7 +2407,7 @@ void VisShopBagGrid::DrawUpArrowIdle() {
 
 // 4b86be (client: 4bd088)
 void VisShopBagGrid::DrawDownArrowHover() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (g_bmp_invarrow2 != nullptr) {
         g_bmp_invarrow4->DrawSubRectMasked(topleft.x + 0x1B0, topleft.y + 0x188, 0, 0, 0x20, 0x58);
     }
@@ -2416,7 +2416,7 @@ void VisShopBagGrid::DrawDownArrowHover() {
 
 // 4b871c (client: 4bd0e6)
 void VisShopBagGrid::DrawDownArrowIdle() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (g_bmp_invarrow4 != nullptr) {
         g_bmp_invarrow2->DrawSubRectMasked(topleft.x + 0x1B0, topleft.y + 0x188, 0, 0, 0x20, 0x58);
     }
@@ -2488,16 +2488,16 @@ void VisSpellBook::ClearSpellSelection() {
 
 
 // 4ca7c2 (client: 4cf150)
-int32_t VisSpellBook::HitTestSpellCell(CPoint* pos) {
-    CRect rc;
+int32_t VisSpellBook::HitTestSpellCell(Point* pos) {
+    Rect rc;
     this->ClientRectToScreen(&rc, this->rect);
     MainWindow* main_wnd = GetMainWindow();
-    *pos += CPoint(-5 - rc.left, -5 - rc.top);
+    *pos += Point(-5 - rc.left, -5 - rc.top);
     int32_t left = vis_scr_rect.left;
     if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
         left = 0;
     }
-    *pos += CPoint(-left, 0);
+    *pos += Point(-left, 0);
     if (pos->x < 0) {
         return -1;
     }
@@ -2515,7 +2515,7 @@ int32_t VisSpellBook::HitTestSpellCell(CPoint* pos) {
 
 
 // 4cadd2 (client: 4cf758)
-int32_t VisSpellBook::OnRButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnRButtonDown(uint32_t wparam, Point pos) {
     (void)wparam;
     (void)pos;
     this->pressed = -1;
@@ -2524,7 +2524,7 @@ int32_t VisSpellBook::OnRButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4caf70 (client: 4cf8f6)
-int32_t VisSpellBook::OnRButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnRButtonUp(uint32_t wparam, Point pos) {
     (void)wparam;
     (void)pos;
     this->pressed = -1;
@@ -2533,7 +2533,7 @@ int32_t VisSpellBook::OnRButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 4cae94 (client: 4cf81a)
-int32_t VisSpellBook::OnRButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnRButtonDblClk(uint32_t wparam, Point pos) {
     (void)wparam;
     (void)pos;
     return 1;
@@ -2541,7 +2541,7 @@ int32_t VisSpellBook::OnRButtonDblClk(uint32_t wparam, CPoint pos) {
 
 
 // 4cad6a (client: 4cf6f0)
-int32_t VisSpellBook::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnLButtonDown(uint32_t wparam, Point pos) {
     (void)wparam;
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
@@ -2555,7 +2555,7 @@ int32_t VisSpellBook::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4caf8c (client: 4cf912)
-int32_t VisSpellBook::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnMouseMove(uint32_t wparam, Point pos) {
     if (g_mousept.GetSelectState() != 0) {
         g_mousept.ResetStates();
     }
@@ -2570,13 +2570,13 @@ int32_t VisSpellBook::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4caff5 (client: 4cf97b)
-int32_t VisSpellBook::OnWmUser(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnWmUser(uint32_t wparam, Point pos) {
     return this->OnLButtonDown(wparam, pos);
 }
 
 
 // 4caea6 (client: 4cf82c)
-int32_t VisSpellBook::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnLButtonUp(uint32_t wparam, Point pos) {
     (void)wparam;
     (void)pos;
     MainWindow* main_wnd = GetMainWindow();
@@ -2604,7 +2604,7 @@ int32_t VisSpellBook::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 4cadee (client: 4cf774)
-int32_t VisSpellBook::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisSpellBook::OnLButtonDblClk(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
     int32_t idx = this->HitTestSpellCell(&pos);
@@ -2627,11 +2627,11 @@ int32_t VisSpellBook::OnKeyDown(uint32_t wparam) {
         VisPlayingArea* mc = main_wnd->vis_map_context;
         uint32_t spell_id = 0;
         if (this->pressed == -1) {
-            CPoint pt;
+            Point pt;
 #ifdef A2CLIENT
             GetLogicalCursorPos(&pt);
 #else
-            GetCursorPos(&pt);
+            POINT win_pt{}; GetCursorPos(&win_pt); pt = Point(win_pt);
 #endif
             int32_t idx = this->HitTestSpellCell(&pt);
             if (idx >= 0 && g_SpellbookCastable[idx] != 0) {
@@ -2672,7 +2672,7 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             // Tangar spell_hotkey_set_mouse/set_selected (4CF4EE/4CF562): the
             // custom-hotkey map owns the binding (with its own dedup and persistence).
             if (this->pressed == -1) {
-                CPoint pt;
+                Point pt;
                 GetLogicalCursorPos(&pt);
                 int32_t idx = this->HitTestSpellCell(&pt);
                 if (idx >= 0) {
@@ -2683,8 +2683,8 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             }
 #else
             if (this->pressed == -1) {
-                CPoint pt;
-                GetCursorPos(&pt);
+                Point pt;
+                POINT win_pt{}; GetCursorPos(&win_pt); pt = Point(win_pt);
                 int32_t idx = this->HitTestSpellCell(&pt);
                 if (idx >= 0) {
                     main_wnd->m_GameSession.shortcuts[wparam].SetSpell((short)idx);
@@ -2714,7 +2714,7 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4ca2a1 (client: 4cec31)
 void VisSpellBook::Draw() {
-    CRect rc;
+    Rect rc;
     this->ClientRectToScreen(&rc, this->rect);
     LockBackSurface();
     MainWindow* main_wnd = GetMainWindow();
@@ -2725,7 +2725,7 @@ void VisSpellBook::Draw() {
     }
     if (left != 0) {
 #ifdef A2CLIENT
-        CRect prev_clip;
+        Rect prev_clip;
         GetClipRect(&prev_clip);
         SetClipRect(rc.left, rc.top, rc.right - 0x10, rc.bottom);
         CBmp64* spb_l = (g_ScreenSize.right > 800) ? g_bmp_spb1024l : g_bmp_spb800l;
@@ -2820,7 +2820,7 @@ void VisSpellBook::Draw() {
 const char* VisSpellBook::GetHint() {
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
-    CPoint mpt(g_mousept.GetX(), g_mousept.GetY());
+    Point mpt(g_mousept.GetX(), g_mousept.GetY());
     int32_t idx = this->HitTestSpellCell(&mpt);
     if ((mc->selected_available_spell_mask & (1 << (idx & 0x1F))) == 0) {
         return nullptr;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <afx.h>
+#include "core/geom.h"
 #include <inttypes.h>
 #include <string>
 
@@ -46,15 +47,15 @@ enum {
 
 struct MouseRenderSnapshot {
     CSprite256* cursor_sprite = nullptr;
-    CPoint pos;
-    CPoint offset;
+    Point pos;
+    Point offset;
     int32_t frame = 0;
     bool cursor_visible = false;
     bool hint_state = false;
-    CRect hint_rect;
+    Rect hint_rect;
     std::string hint_text;
     bool select_frame_state = false;
-    CRect select_frame_rect;
+    Rect select_frame_rect;
 };
 
 class CMousePointer : public CObject {
@@ -66,12 +67,12 @@ public:
     void DisableHint(); // 438830 (client: 43aa60)
     void EnableHint(); // 438810 (client: 43aa40)
     CSprite256* GetCursorSprite(); // 41eca0 (client: 420820)
-    CRect& GetSelectFrame(); // 41ed20 (client: 4208a0)
+    Rect& GetSelectFrame(); // 41ed20 (client: 4208a0)
     int32_t GetSelectState(); // 41ed00 (client: 420880)
     int32_t GetX(); // 41ecc0 (client: 420840)
     int32_t GetY(); // 41ece0 (client: 420860)
 
-    inline CPoint GetPos() const { return this->pos; }
+    inline Point GetPos() const { return this->pos; }
 
     void CheckHintValues(); // 42709f (client: 428fcd)
     void DrawToScreen(); // 426ce2 (client: 428c10)
@@ -80,14 +81,14 @@ public:
     // void Paint(); // 426ca3 (client: 428bd1)
     // void PaintHint(); // 4282bb (client: 42a1e9)
     // void PaintSelectFrame(); // 427e71 (client: 429d9f)
-    // void Repaint(CPoint point); // 426eb6 (client: 428de4)
+    // void Repaint(Point point); // 426eb6 (client: 428de4)
     // void RepaintHint(); // 428779 (client: 42a695)
     void ResetUserMsgTimer(); // 42707e (client: 428fac)
     void ResetStates(); // 427e23 (client: 429d51)
-    // void RestoreAfterFlush(const CRect& rect); // 427912 (client: 429840)
-    // void PrepareFlushOverlays(const CRect& rect); // 42751c (client: 42944a)
+    // void RestoreAfterFlush(const Rect& rect); // 427912 (client: 429840)
+    // void PrepareFlushOverlays(const Rect& rect); // 42751c (client: 42944a)
     void SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int32_t count, int32_t delay); // 426aa5 (client: 4289d3)
-    void StartSelect(const CPoint& point); // 427db1 (client: 429cdf)
+    void StartSelect(const Point& point); // 427db1 (client: 429cdf)
     // void Unpaint(); // 426c64 (client: 428b92)
     // void UnpaintSelectFrame(); // 428051 (client: 429f7f)
     void HideMouse();
@@ -102,8 +103,8 @@ public:
     CSprite256* cursor_sprite;
 //    CBmp64* saved_screen_rect;
 //    CBmp64* saved_screen_rect2;
-    CPoint pos;
-    CPoint offset;
+    Point pos;
+    Point offset;
     bool cursor_visible;
     int32_t frame;
     int32_t frame_count;
@@ -114,13 +115,13 @@ public:
     CString  hint_text;
     uint32_t hint_lines;
     uint32_t hint_max_width;
-    CRect    hint_rect;
+    Rect    hint_rect;
     int32_t mouse_hint_time;
     uint32_t mouse_hint_ts;
     uint32_t hint_state;
     // CBmp64* hint_image;
 //    CBmp64* saved_screen_rect_hint;
-    CRect    select_frame_rect;
+    Rect    select_frame_rect;
 //    CBmp64* saved_rect_frame[8];
     uint32_t select_frame_state;
     uint32_t hint_enable;

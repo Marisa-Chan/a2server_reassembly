@@ -213,7 +213,7 @@ void VisDiplomacy::ReadData(const void* buf) {
     }
 #endif
     old_listbox->RestoreRect();
-    CRect rc = old_listbox->GetRect();
+    Rect rc = old_listbox->GetRect();
     this->DestroyChild(old_listbox);
 
     VisListBoxDiplomacy* listbox = new VisListBoxDiplomacy(2, rc, *this->diplomacy, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 0);
@@ -270,8 +270,8 @@ void VisMissionFailed::OnCreate() {
     VisMessageBox::OnCreate();
     this->rect.bottom += 0x40;
 
-    CRect retry_rect(this->rect.Width() / 8, this->rect.Height() - 0x60, this->rect.Width() * 7 / 8, this->rect.Height() - 0x48);
-    CRect load_rect(this->rect.Width() / 8, this->rect.Height() - 0x48, this->rect.Width() * 7 / 8, this->rect.Height() - 0x30);
+    Rect retry_rect(this->rect.Width() / 8, this->rect.Height() - 0x60, this->rect.Width() * 7 / 8, this->rect.Height() - 0x48);
+    Rect load_rect(this->rect.Width() / 8, this->rect.Height() - 0x48, this->rect.Width() * 7 / 8, this->rect.Height() - 0x30);
 
     VisButton* retry_btn = new VisButton(4, retry_rect, txt_dialogs.GetLine(0x2C), g_font1, nullptr, 0x445, 0, g_EmptyStrLoadHint);
     this->AddChild(retry_btn);
@@ -328,13 +328,13 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
 
     std::vector<CString> sarr;
 
-    CRect r(0, 0, this->rect.Width() - 128, 480);
+    Rect r(0, 0, this->rect.Width() - 128, 480);
     int32_t pos = this->FindChild(2)->GetRect().bottom + 16;
 
     for (int i = 0; i < static_cast<int32_t>(g_MissionSubjs.size()); i++) {
         sarr = g_font1->StringArrayForRect(r, g_MissionSubjs[i]);
 
-        CRect opos(48, pos - 3, 72, pos + 21);
+        Rect opos(48, pos - 3, 72, pos + 21);
         uint8_t bits = ScenarioGetVar(752 + i);
         if (bits) {
             uint16_t* colorsh = nullptr;
@@ -375,7 +375,7 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
     int32_t rh = this->rect.Height();
     int32_t rw = this->rect.Width();
 
-    CRect cr(rw / 2 - 48, rh - 60, rw / 2 + 48, rh - 36);
+    Rect cr(rw / 2 - 48, rh - 60, rw / 2 + 48, rh - 36);
     this->AddChild(new VisButton(4, cr, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "")); //accept
 }
 
@@ -387,7 +387,7 @@ void VisQuestStatus::Draw() {
 
     this->rect.bottom = this->rect.top + 0x48 + quest_map->GetQuestCount() * 0x20;
 
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     screen_rect.right -= 8;
     screen_rect.bottom -= 8;
@@ -524,7 +524,7 @@ void VisQuestStatus::Draw() {
             break;
         }
 
-        CRect text_rect(CPoint(col_x + 0x18, row_y), CSize(this->rect.Width() - 0x60, 0x20));
+        Rect text_rect(Point(col_x + 0x18, row_y), Size(this->rect.Width() - 0x60, 0x20));
 
         uint16_t* clr = clrsh_TechBlack;
         int32_t icon_index = 0xA;
@@ -570,14 +570,14 @@ VisQuestStatus::~VisQuestStatus() {
 
 
 // 4e27cd (client: 4e7151)
-void VisTipsDialog::DrawBackground(CRect* rect) {
-    CRect r;
+void VisTipsDialog::DrawBackground(Rect* rect) {
+    Rect r;
     this->ClientRectToScreen(&r, this->rect);
 
     r.right -= 8;
     r.bottom -= 8;
 
-    CRect tmp;
+    Rect tmp;
     GetClipRect(&tmp);
     SetClipRect(*rect);
     LockBackSurface();
@@ -639,7 +639,7 @@ int32_t VisTipsDialog::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     }
 
     if (msg == 0x202) {
-        CPoint pos(lparam & 0xFFFF, lparam >> 0x10);
+        Point pos(lparam & 0xFFFF, lparam >> 0x10);
         this->OnLButtonUp(wparam, pos);
     }
 
@@ -648,7 +648,7 @@ int32_t VisTipsDialog::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 
 // 4e2c42 (client: 4e75c6)
-int32_t VisTipsDialog::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisTipsDialog::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
@@ -695,7 +695,7 @@ VisTipsDialog::~VisTipsDialog() {
 }
 
 // 440f23 (client: 44338a)
-IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, uint32_t unk, const CRect& _r)
+IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, uint32_t unk, const Rect& _r)
 : VisMenuWnd(_id, l, t, r, b, _bitmap, unk, _r) {
     MainWindow* mwnd = GetMainWindow();
 
@@ -883,7 +883,7 @@ void LoadGameWindow::OnCreate() {
             files.RemoveAt(i);
     }
     */
-    CRect& lr = list->GetRect();
+    Rect& lr = list->GetRect();
     VisScrollBar* scrl = new VisScrollBar(10, lr.right, lr.top, lr.right + 24, lr.bottom, nullptr);
 
     this->AddChild(scrl);
@@ -891,9 +891,9 @@ void LoadGameWindow::OnCreate() {
     list->SetCaptionLabel(caption);
     list->SetHints(&this->save_times);
 
-    CRect local_17c((this->rect.Width() * 3) / 20, lr.bottom + 24, (this->rect.Width() * 7) / 20, lr.bottom + 48);
-    CRect local_190((this->rect.Width() * 8) / 20, lr.bottom + 24, (this->rect.Width() * 12) / 20, lr.bottom + 48);
-    CRect local_1a0((this->rect.Width() * 13) / 20, lr.bottom + 24, (this->rect.Width() * 17) / 20, lr.bottom + 48);
+    Rect local_17c((this->rect.Width() * 3) / 20, lr.bottom + 24, (this->rect.Width() * 7) / 20, lr.bottom + 48);
+    Rect local_190((this->rect.Width() * 8) / 20, lr.bottom + 24, (this->rect.Width() * 12) / 20, lr.bottom + 48);
+    Rect local_1a0((this->rect.Width() * 13) / 20, lr.bottom + 24, (this->rect.Width() * 17) / 20, lr.bottom + 48);
 
     VisButton* btn = new VisButton(4, local_17c, txt_dialogs.GetLine(0), g_font1, nullptr, 0x479, 0, txt_dialogs.GetLine(26));
     this->AddChild(btn);
@@ -1096,7 +1096,7 @@ void SaveGameWindow::OnCreate() {
 
     this->file_names[0].Format("game%04ld.sav", next_save_id);
 
-    CRect& lr = list->GetRect();
+    Rect& lr = list->GetRect();
     VisScrollBar* scrl = new VisScrollBar(10, lr.right, lr.top, lr.right + 24, lr.bottom, nullptr);
 
     this->AddChild(scrl);
@@ -1104,9 +1104,9 @@ void SaveGameWindow::OnCreate() {
     list->SetCaptionLabel(caption);
     list->SetHints(&this->save_times);
 
-    CRect local_17c((this->rect.Width() * 3) / 20, lr.bottom + 24, (this->rect.Width() * 7) / 20, lr.bottom + 48);
-    CRect local_190((this->rect.Width() * 8) / 20, lr.bottom + 24, (this->rect.Width() * 12) / 20, lr.bottom + 48);
-    CRect local_1a0((this->rect.Width() * 13) / 20, lr.bottom + 24, (this->rect.Width() * 17) / 20, lr.bottom + 48);
+    Rect local_17c((this->rect.Width() * 3) / 20, lr.bottom + 24, (this->rect.Width() * 7) / 20, lr.bottom + 48);
+    Rect local_190((this->rect.Width() * 8) / 20, lr.bottom + 24, (this->rect.Width() * 12) / 20, lr.bottom + 48);
+    Rect local_1a0((this->rect.Width() * 13) / 20, lr.bottom + 24, (this->rect.Width() * 17) / 20, lr.bottom + 48);
 
     VisButton* btn = new VisButton(4, local_17c, txt_dialogs.GetLine(0), g_font1, nullptr, 0x479, 0, txt_dialogs.GetLine(32));
     this->AddChild(btn);
@@ -1272,7 +1272,7 @@ void GameOptionsWindow::OnCreate() {
 
     scrl->SetCaptionLabel(caption);
 
-    CRect& scr = scrl->GetRect();
+    Rect& scr = scrl->GetRect();
 
     VisCheckBoxGroup* daych = new VisCheckBoxGroup(12, scr.left, scr.bottom + 12, scr.right, scr.bottom + 36, g_font1, p_clrsh_Black, nullptr);
     daych->AddEntry(txt_dialogs.GetLine(55));
@@ -1389,7 +1389,7 @@ void GameOptionsWindow::OnCreate() {
     VisLabel* lbl = new VisLabel(6, 40, scr.bottom + 156, 208, scr.bottom + 180, txt_dialogs.GetLine(58), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP);
     this->AddChild(lbl);
 
-    CRect* lr = &lbl->GetRect();
+    Rect* lr = &lbl->GetRect();
     
     //formation
     VisRadioGroup* formation = new VisRadioGroup(7, 40, lr->bottom, 208, lr->bottom + 72, g_font1, p_clrsh_Black, txt_dialogs.GetLine(59));
@@ -1445,8 +1445,8 @@ void GameOptionsWindow::OnCreate() {
     acast->SetUpObj(neutral);
     neutral->SetDownObj(acast);
 
-    CRect local_30(this->rect.Width() / 7, acast->GetRect().bottom + 8, (this->rect.Width() * 3) / 7, acast->GetRect().bottom + 32);
-    CRect local_40((this->rect.Width() * 4) / 7, acast->GetRect().bottom + 8, (this->rect.Width() * 6) / 7, acast->GetRect().bottom + 32);
+    Rect local_30(this->rect.Width() / 7, acast->GetRect().bottom + 8, (this->rect.Width() * 3) / 7, acast->GetRect().bottom + 32);
+    Rect local_40((this->rect.Width() * 4) / 7, acast->GetRect().bottom + 8, (this->rect.Width() * 6) / 7, acast->GetRect().bottom + 32);
 
     VisButton* acpt = new VisButton(10, local_30, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "");
     this->AddChild(acpt);
@@ -1462,7 +1462,7 @@ void GameOptionsWindow::OnCreate() {
 
 
 // 441357 (client: 44387d)
-EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitm, uint32_t unk, const CRect& _r, int32_t unk2)
+EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitm, uint32_t unk, const Rect& _r, int32_t unk2)
  : VisMenuWnd(_id, l, t, r, b, _bitm, unk, _r) {
     MainWindow* mwnd = GetMainWindow();
 
@@ -1496,7 +1496,7 @@ EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
 
 
 // 44186e (client: 443e3d)
-ExitGameMenu::ExitGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CRect& _r)
+ExitGameMenu::ExitGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const Rect& _r)
 : VisMenuWnd(_id, l, t, r, b, nullptr, 0, _r) {
     MenuButton* btn = new MenuButton(2, txt_dialogs.GetLine(44), g_font1, nullptr, 0x41e, 'E', ""); //exit to main
     this->AddElement(btn, 30);
@@ -1660,7 +1660,7 @@ void SoundPreferencesDialogVisualObject::OnCreate() {
     lst_melody->SetCaptionLabel(lbl_melodies);
 
 
-    CRect r = lst_melody->GetRect();
+    Rect r = lst_melody->GetRect();
     this->AddChild(new VisScrollBar(10, r.right, r.top, r.right + 24, r.bottom, nullptr));
 
     VisButton* btn_play = new VisButton(4, 40, 256, 140, 280, txt_dialogs.GetLine(12), g_font1, nullptr, 0x477, 0, txt_dialogs.GetLine(13)); //Play
@@ -1829,7 +1829,7 @@ int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 }
 
 // 4cd6c2 (client: 4d2012)
-int32_t VisLogoWnd::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisLogoWnd::OnLButtonDown(uint32_t wparam, Point pos) {
     GetMainWindow()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
     this->timeoutTicks = 0x7fffffff;
     return 1;
@@ -1871,7 +1871,7 @@ void VisStartGame::Draw() {
         startgame_blind_ts = timeGetTime();
     }
     uint32_t now = timeGetTime();
-    CPoint screen_pt = this->rect.TopLeft();
+    Point screen_pt = this->rect.TopLeft();
     int32_t screen_x = screen_pt.x;
     int32_t screen_y = screen_pt.y;
 
@@ -1888,7 +1888,7 @@ void VisStartGame::Draw() {
         g_Cursors[CURSOR_SELECT]->Use();
     }
 
-    CRect old_clip;
+    Rect old_clip;
     GetClipRect(&old_clip);
     SetClipRect(this->rect);
     LockBackSurface();
@@ -1914,17 +1914,17 @@ void VisStartGame::Draw() {
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         for (int32_t i = 0; i < 3; i++) {
             if (this->difficultyStateFlags[i] == 2) {
-                const CRect& r = this->difficultyRects[i];
+                const Rect& r = this->difficultyRects[i];
                 this->difficultyHoverBitmaps[i]->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
             if (this->difficultyStateFlags[i] == 1) {
-                const CRect& r = this->difficultyRects[i];
+                const Rect& r = this->difficultyRects[i];
                 this->difficultySelectedBitmaps[i]->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
             if (this->difficultyStateFlags[i] == 3) {
-                const CRect& r = this->difficultyRects[i];
+                const Rect& r = this->difficultyRects[i];
                 this->difficultySelectedHoverBitmaps[i]->DrawSubRectMasked(
                     screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
             }
@@ -1937,12 +1937,12 @@ void VisStartGame::Draw() {
             this->portraitSelectedHoverBitmaps[0]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[2] & 2) {
-            const CRect& r = this->portraitRects[2];
+            const Rect& r = this->portraitRects[2];
             this->portraitSelectedBitmaps[2]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[3] & 2) {
-            const CRect& r = this->portraitRects[3];
+            const Rect& r = this->portraitRects[3];
             this->portraitSelectedBitmaps[3]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
@@ -1954,12 +1954,12 @@ void VisStartGame::Draw() {
             this->portraitSelectedHoverBitmaps[1]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[2] & 2) {
-            const CRect& r = this->portraitRects[2];
+            const Rect& r = this->portraitRects[2];
             this->portraitSelectedBitmaps[2]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[3] & 2) {
-            const CRect& r = this->portraitRects[3];
+            const Rect& r = this->portraitRects[3];
             this->portraitSelectedBitmaps[3]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
@@ -1971,12 +1971,12 @@ void VisStartGame::Draw() {
             this->portraitSelectedHoverBitmaps[2]->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[0] & 2) {
-            const CRect& r = this->portraitRects[0];
+            const Rect& r = this->portraitRects[0];
             this->portraitSelectedBitmaps[0]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[1] & 2) {
-            const CRect& r = this->portraitRects[1];
+            const Rect& r = this->portraitRects[1];
             this->portraitSelectedBitmaps[1]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
@@ -1988,12 +1988,12 @@ void VisStartGame::Draw() {
             this->portraitSelectedHoverBitmaps[3]->DrawSubRectMasked(screen_x + 0x104, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (this->portraitStateFlags[0] & 2) {
-            const CRect& r = this->portraitRects[0];
+            const Rect& r = this->portraitRects[0];
             this->portraitSelectedBitmaps[0]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (this->portraitStateFlags[1] & 2) {
-            const CRect& r = this->portraitRects[1];
+            const Rect& r = this->portraitRects[1];
             this->portraitSelectedBitmaps[1]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
@@ -2022,10 +2022,10 @@ void VisStartGame::Draw() {
     if (this->blindAnimationFrame == 0) {
         if (now - startgame_blind_ts > startgame_blind_delay) {
             int32_t idx = rand() / (0x7FFF / static_cast<int32_t>(this->blindSpawnRects.size()));
-            CRect spawn_rect = this->blindSpawnRects[idx];
+            Rect spawn_rect = this->blindSpawnRects[idx];
             int32_t x_off = rand() / (0x7FFF / spawn_rect.Width());
             int32_t y_off = rand() / (0x7FFF / spawn_rect.Height());
-            this->blindAnimationPosition = spawn_rect.TopLeft() + CPoint(x_off, y_off);
+            this->blindAnimationPosition = spawn_rect.TopLeft() + Point(x_off, y_off);
             startgame_blind_delay = rand() / 0x41 + 500;
             this->blindAnimationFrame = 1;
         }
@@ -2042,12 +2042,12 @@ void VisStartGame::Draw() {
 
     CVisualObject* obj = this->FindChild(0x464);
     if (obj != nullptr) {
-        CPoint pt = obj->GetRect().TopLeft();
+        Point pt = obj->GetRect().TopLeft();
         g_font4->DrawTxt(screen_x + pt.x - 10, screen_y + pt.y, TxtFile::AllLines[0x16D], CGameFont::ALIGN_RIGHT, palette_husk->GetPalette(0));
     }
     obj = this->FindChild(0x465);
     if (obj != nullptr) {
-        CPoint pt = obj->GetRect().TopLeft();
+        Point pt = obj->GetRect().TopLeft();
         g_font4->DrawTxt(screen_x + pt.x - 10, screen_y + pt.y, TxtFile::AllLines[0x16E], CGameFont::ALIGN_RIGHT, palette_husk->GetPalette(0));
     }
 
@@ -2064,7 +2064,7 @@ void VisStartGame::Draw() {
 // 4333b9 (client: 4354f1)
 void VisStartGame::OnCreate() {
     this->dialogActiveFlag = 0;
-    this->blindAnimationPosition = CPoint(0, 0);
+    this->blindAnimationPosition = Point(0, 0);
     this->blindAnimationFrame = 0;
     this->mainAreaBitmap = nullptr;
     this->hotspotMaskBitmap = nullptr;
@@ -2098,15 +2098,15 @@ void VisStartGame::OnCreate() {
     this->portraitStateFlags.resize(4);
     this->difficultyStateFlags.resize(3);
 
-    this->difficultyRects[0] = CRect(CPoint(8, 0), CSize(0x30, 0x48));
-    this->difficultyRects[1] = CRect(CPoint(0x128, 0), CSize(0x30, 0x48));
-    this->difficultyRects[2] = CRect(CPoint(0x244, 0), CSize(0x30, 0x48));
-    this->portraitRects[0] = CRect(CPoint(0x74, 0x2C), CSize(0x40, 0xF4));
-    this->portraitRects[1] = CRect(CPoint(0xB4, 0x2C), CSize(0x40, 0xF4));
-    this->portraitRects[2] = CRect(CPoint(0x188, 0x2C), CSize(0x40, 0xF4));
-    this->portraitRects[3] = CRect(CPoint(0x1C8, 0x2C), CSize(0x40, 0xF4));
-    this->returnToGameButtonRect = CRect(CPoint(0x10, 400), CSize(0x40, 0x4C));
-    this->acceptButtonRect = CRect(CPoint(0x224, 400), CSize(0x50, 0x4C));
+    this->difficultyRects[0] = Rect(Point(8, 0), Size(0x30, 0x48));
+    this->difficultyRects[1] = Rect(Point(0x128, 0), Size(0x30, 0x48));
+    this->difficultyRects[2] = Rect(Point(0x244, 0), Size(0x30, 0x48));
+    this->portraitRects[0] = Rect(Point(0x74, 0x2C), Size(0x40, 0xF4));
+    this->portraitRects[1] = Rect(Point(0xB4, 0x2C), Size(0x40, 0xF4));
+    this->portraitRects[2] = Rect(Point(0x188, 0x2C), Size(0x40, 0xF4));
+    this->portraitRects[3] = Rect(Point(0x1C8, 0x2C), Size(0x40, 0xF4));
+    this->returnToGameButtonRect = Rect(Point(0x10, 400), Size(0x40, 0x4C));
+    this->acceptButtonRect = Rect(Point(0x224, 400), Size(0x50, 0x4C));
 
     this->blindSpawnRects.resize(static_cast<int32_t>(this->difficultyRects.size()) + 2);
     for (int32_t i = 0; i < static_cast<int32_t>(this->difficultyRects.size()); i++) {
@@ -2127,7 +2127,7 @@ void VisStartGame::OnCreate() {
 
 
 // 43769c (client: 4397ce)
-int32_t VisStartGame::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisStartGame::OnLButtonDown(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
 
     VisStartGameTextBox* label;
@@ -2216,7 +2216,7 @@ int32_t VisStartGame::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 // 436e4b (client: 438f7d)
 uint32_t VisStartGame::DrawTipsHighlight(uint32_t hotspot) {
-    CPoint screen_pt = this->rect.TopLeft();
+    Point screen_pt = this->rect.TopLeft();
     int32_t screen_x = screen_pt.x;
     int32_t screen_y = screen_pt.y;
 
@@ -2279,12 +2279,12 @@ uint32_t VisStartGame::DrawTipsHighlight(uint32_t hotspot) {
             this->portraitHoverBitmaps[0]->DrawSubRectMasked(screen_x + 0x70, screen_y + 0x2C, 0, 0, 0x10C, 0x154);
         }
         if (startgame_tips_frame == 2) {
-            const CRect& r = this->portraitRects[2];
+            const Rect& r = this->portraitRects[2];
             this->portraitSelectedBitmaps[2]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
         if (startgame_tips_frame == 3) {
-            const CRect& r = this->portraitRects[3];
+            const Rect& r = this->portraitRects[3];
             this->portraitSelectedBitmaps[3]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
@@ -2298,11 +2298,11 @@ uint32_t VisStartGame::DrawTipsHighlight(uint32_t hotspot) {
         startgame_tips_cycle_len = 3;
         startgame_tips_frame = startgame_tips_frame % 3;
         if (this->difficultyStateFlags[startgame_tips_frame] == 1) {
-            const CRect& r = this->difficultyRects[startgame_tips_frame];
+            const Rect& r = this->difficultyRects[startgame_tips_frame];
             this->difficultySelectedHoverBitmaps[startgame_tips_frame]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         } else {
-            const CRect& r = this->difficultyRects[startgame_tips_frame];
+            const Rect& r = this->difficultyRects[startgame_tips_frame];
             this->difficultyHoverBitmaps[startgame_tips_frame]->DrawSubRectMasked(
                 screen_x + r.left, screen_y + r.top, 0, 0, r.Width(), r.Height());
         }
@@ -2435,7 +2435,7 @@ void VisStartGame::DoOpen() {
     this->LoadBitmaps();
     this->LoadSamples();
     this->ResetHoverState();
-    this->blindAnimationPosition = CPoint(0, 0);
+    this->blindAnimationPosition = Point(0, 0);
     this->blindAnimationFrame = 0;
 
     for (int32_t i = 0; i < static_cast<int32_t>(this->portraitStateFlags.size()); i++) {
@@ -2640,11 +2640,11 @@ int32_t VisStartGame::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4356c2 (client: 4377fa)
 uint32_t VisStartGame::GetHotspotId(int32_t x, int32_t y) {
-    CPoint pt(x, y);
+    Point pt(x, y);
     if (!this->rect.PtInRect(pt)) {
         return 0xFFFFFFFF;
     }
-    CPoint top_left = this->rect.TopLeft();
+    Point top_left = this->rect.TopLeft();
     pt.x -= top_left.x;
     pt.y -= top_left.y;
     int32_t index = pt.y * 0x280 + pt.x;
@@ -2668,7 +2668,7 @@ int32_t VisStartGame::OnKeyDown(uint32_t wparam) {
 
 
 // 437664 (client: 439796)
-int32_t VisStartGame::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisStartGame::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateHotspots(pos.x, pos.y, wparam & 1);
     return CVisualObject::OnMouseMove(wparam, pos);
 }
@@ -2686,7 +2686,7 @@ void VisStartGame::PlayLabelInputSound() {
 }
 
 // 438dc0 (client: 43ac80)
-void VisStartGame::DrawBackground(CRect* rect) {
+void VisStartGame::DrawBackground(Rect* rect) {
 }
 
 
@@ -2933,7 +2933,7 @@ int32_t VisMainMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
     if (!tangar_cfg::IsOriginalMenu() && msg == WM_KEYDOWN && wparam == VK_RETURN && this->is_active != 0) {
         this->active_button = 5;
-        return this->OnLButtonUp(0, CPoint(-1, -1));
+        return this->OnLButtonUp(0, Point(-1, -1));
     }
 #endif
     return this->VisScreen::MsgProc(msg, wparam, lparam);
@@ -2941,7 +2941,7 @@ int32_t VisMainMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 
 // 4ab411 (client: 4af441)
-void VisMainMenu::DrawBackground(CRect* rect) {
+void VisMainMenu::DrawBackground(Rect* rect) {
     (void)rect;
 }
 
@@ -2957,7 +2957,7 @@ void VisMainMenu::Draw() {
     }
 #endif
     MainWindow* main_wnd = GetMainWindow();
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (main_wnd->dialogsMask != DIALOG_MASK_MAIN_MENU) {
         return;
@@ -2980,7 +2980,7 @@ void VisMainMenu::Draw() {
 
 
 // 4ab88c (client: 4af8bc)
-int32_t VisMainMenu::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisMainMenu::OnMouseMove(uint32_t wparam, Point pos) {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
     if (!tangar_cfg::IsOriginalMenu()) {
         // Tangar MENU_hover2 (client 4AF8C3): replaces UpdateButtonState.
@@ -2994,7 +2994,7 @@ int32_t VisMainMenu::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4ab8af (client: 4af8df)
-int32_t VisMainMenu::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisMainMenu::OnLButtonDown(uint32_t wparam, Point pos) {
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
     if (!tangar_cfg::IsOriginalMenu()) {
         // Tangar MENU_hover1 (client 4AF8E6): replaces UpdateButtonState and the
@@ -3012,7 +3012,7 @@ int32_t VisMainMenu::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4ab8f3 (client: 4af923)
-int32_t VisMainMenu::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisMainMenu::OnLButtonUp(uint32_t wparam, Point pos) {
     uint32_t msg = 0;
     switch (this->active_button) {
     case 0:
@@ -3081,10 +3081,10 @@ int32_t VisMainMenu::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 // 4aab71 (client: 4aeba1)
 void VisMainMenu::OnCreate() {
-    CRect screen_rect;
-    CRect r;
+    Rect screen_rect;
+    Rect r;
     this->ClientRectToScreen(&screen_rect, this->rect);
-    CPoint top_left = screen_rect.TopLeft();
+    Point top_left = screen_rect.TopLeft();
     this->bmp_menu = nullptr;
     this->bmp_menu_mask = nullptr;
     this->bmp_active_button = nullptr;
@@ -3140,11 +3140,11 @@ void VisMainMenu::DoClose(uint32_t code) {
 
 
 // 4ab45d (client: 4af48d)
-void VisMainMenu::UpdateButtonState(uint32_t wparam, CPoint mouse) {
+void VisMainMenu::UpdateButtonState(uint32_t wparam, Point mouse) {
     if (!this->rect.PtInRect(mouse)) {
         return;
     }
-    CPoint top_left = this->rect.TopLeft();
+    Point top_left = this->rect.TopLeft();
     mouse.x -= top_left.x;
     mouse.y -= top_left.y;
     int32_t idx = mouse.x + mouse.y * 640;
@@ -3351,13 +3351,13 @@ void VisConfirmMenu::OnCreate() {
     VisLabel* label = new VisLabel(1, 0x28, 0x20, 0xE8, 0x50, this->txt, g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddChild(label);
 
-    CRect ok_rect(
+    Rect ok_rect(
         this->rect.Width() / 8,
         this->rect.Height() - 0x60,
         this->rect.Width() * 7 / 8,
         this->rect.Height() - 0x48);
 
-    CRect cancel_rect(
+    Rect cancel_rect(
         this->rect.Width() / 8,
         this->rect.Height() - 0x48,
         this->rect.Width() * 7 / 8,
@@ -3376,7 +3376,7 @@ int32_t VisConfirmMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
 }
 
 // 44f0a2 (client: 4523c7)
-VisConfirmMenu::VisConfirmMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* _txt, const CRect& _r)
+VisConfirmMenu::VisConfirmMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* _txt, const Rect& _r)
 : VisMenuWnd(_id, l, t, r, b, nullptr, 0, _r) {
     this->txt = _txt;
 }
@@ -3402,8 +3402,8 @@ void VisCredits::Draw() {
     int32_t line_height = g_font1->GetHeight();
     int32_t left = this->rect.TopLeft().x;
     int32_t top = this->rect.TopLeft().y;
-    CRect saved_clip;
-    CRect screen_rect;
+    Rect saved_clip;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     if (now - credits_scroll_time < 0x17) {
@@ -3535,13 +3535,13 @@ int32_t VisCredits::OnKeyDown(uint32_t wparam) {
 }
 
 // 43c5f5 (client: 43ea05)
-int32_t VisCredits::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisCredits::OnLButtonDown(uint32_t wparam, Point pos) {
     this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
     return 0;
 }
 
 // 43c9a8 (client: 43edb8)
-void VisCredits::DrawBackground(CRect* rect) {
+void VisCredits::DrawBackground(Rect* rect) {
 }
 
 // 43c337 (client: 43e747)
@@ -3669,7 +3669,7 @@ VisDropGold::~VisDropGold() {
 
 // 432d58 (client: 434e90)
 void VisStartGameTextBox::Draw() {
-    CPoint tl = this->screen->GetRect().TopLeft();
+    Point tl = this->screen->GetRect().TopLeft();
     uint32_t now = timeGetTime();
 
     CString str;
@@ -3691,8 +3691,8 @@ void VisStartGameTextBox::Draw() {
 }
 
 // 432c1f (client: 434d56)
-int32_t VisStartGameTextBox::OnMouseMove(uint32_t wparam, CPoint pos) {
-    CPoint tl = this->screen->GetRect().TopLeft();
+int32_t VisStartGameTextBox::OnMouseMove(uint32_t wparam, Point pos) {
+    Point tl = this->screen->GetRect().TopLeft();
 
     if ((this->rect + tl).PtInRect(pos)) {
         this->clr = this->clr_active;
@@ -3704,7 +3704,7 @@ int32_t VisStartGameTextBox::OnMouseMove(uint32_t wparam, CPoint pos) {
 }
 
 // 432c9e (client: 434dd5)
-int32_t VisStartGameTextBox::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisStartGameTextBox::OnLButtonDown(uint32_t wparam, Point pos) {
     if (this->rect.PtInRect(pos)) {
         this->screen->FocusTo(this, true);
     }
@@ -3817,7 +3817,7 @@ void VisListBoxDiplomacy::UpdateRadioPositions(int32_t vis_start_index) {
 }
 
 // 4dd0bd (client: 4e1a40)
-void VisListBoxDiplomacy::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
+void VisListBoxDiplomacy::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     if (this->IsValidIndex(idx)) {
         DiplomacyEntry* entry = (*this->diplomacy)[idx];
         this->font->DrawTextWithShadow(pos.x, pos.y + (this->entry_height_full - this->entry_height) / 2, entry->name, CGameFont::ALIGN_LEFT_TOP, clr, 1);
@@ -3888,7 +3888,7 @@ void VisListBoxDiplomacy::SelectItem(int32_t idx) {
 }
 
 // 4dd44a (client: 4e1dcd)
-int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisListBoxDiplomacy::OnLButtonDown(uint32_t wparam, Point pos) {
     int32_t idx = this->YToIndex(pos.y);
     if (idx < this->num_vis_entry) {
         if (this->vis_start_index + idx < static_cast<int32_t>(this->diplomacy->size()) - 1) {
@@ -3923,5 +3923,5 @@ int32_t VisListBoxDiplomacy::OnKeyDown(uint32_t wparam) {
 }
 
 // 4e3d30 (client: 4e9cc0)
-void VisListBoxDiplomacy::DrawSelection(CPoint pos, const CRect& r) {
+void VisListBoxDiplomacy::DrawSelection(Point pos, const Rect& r) {
 }

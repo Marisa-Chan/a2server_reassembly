@@ -135,8 +135,8 @@ void VisTav::DoOpen() {
     this->info_panel = main_wnd->vis_charinfo;
     main_wnd->vis_right_panel->RemoveChild(this->info_panel);
 
-    CRect& panel_rect = this->info_panel->GetRect();
-    CPoint pt(0x280 - panel_rect.Width(), 0);
+    Rect& panel_rect = this->info_panel->GetRect();
+    Point pt(0x280 - panel_rect.Width(), 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->info_panel->SetRect(&panel_rect);
     this->AddChild(this->info_panel);
@@ -273,8 +273,8 @@ void VisTav::DoClose(uint32_t code) {
 
     this->dialog_active = 0;
 
-    CRect& panel_rect = this->info_panel->GetRect();
-    CPoint pt(panel_rect.Width() - 0x280, 0);
+    Rect& panel_rect = this->info_panel->GetRect();
+    Point pt(panel_rect.Width() - 0x280, 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->info_panel->SetRect(&panel_rect);
     this->RemoveChild(this->info_panel);
@@ -420,8 +420,8 @@ VisTav::VisTav(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 
 
 // 49e261 (client: 4a228f)
-int32_t VisTav::OnMouseMove(uint32_t wparam, CPoint pos) {
-    CRect r = this->right_panel->GetRect() + this->rect.TopLeft();
+int32_t VisTav::OnMouseMove(uint32_t wparam, Point pos) {
+    Rect r = this->right_panel->GetRect() + this->rect.TopLeft();
     if (!r.PtInRect(pos)) {
         this->right_panel->ResetButtonStates();
     }
@@ -605,7 +605,7 @@ void VisTav::Draw() {
 
 
 // 49e075 (client: 4a20a3)
-void VisTav::DrawBackground(CRect* rect) {
+void VisTav::DrawBackground(Rect* rect) {
 }
 
 
@@ -640,10 +640,10 @@ const char* VisTavLeftPanel::GetHint() {
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
         return nullptr;
     }
-    CPoint mouse_pt(g_mousept.GetX(), g_mousept.GetY());
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
-    CPoint pt(mouse_pt.x - tav_topleft.x, mouse_pt.y - tav_topleft.y);
-    CRect client_rect;
+    Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
+    Point pt(mouse_pt.x - tav_topleft.x, mouse_pt.y - tav_topleft.y);
+    Rect client_rect;
     this->ClientRectToScreen(&client_rect, this->rect);
 
     CUnit* unit = nullptr;
@@ -655,7 +655,7 @@ const char* VisTavLeftPanel::GetHint() {
         }
     }
 
-    CRect item_rect(CPoint(0, 0), CSize(client_rect.Width(), 0xEE));
+    Rect item_rect(Point(0, 0), Size(client_rect.Width(), 0xEE));
     if (item_rect.PtInRect(pt)) {
         if (unit->unitFlags & UNIT_FLAG_REMOTE_HERO) {
             return nullptr;
@@ -663,9 +663,9 @@ const char* VisTavLeftPanel::GetHint() {
         return unit->GetStatsHint(pt.x, pt.y);
     }
 
-    client_rect.TopLeft().x -= 4;
+    client_rect.left -= 4;
     uint8_t* data = (uint8_t*)this->hitmap->GetData();
-    CPoint client_topleft = client_rect.TopLeft();
+    Point client_topleft = client_rect.TopLeft();
     uint8_t index = data[(mouse_pt.y - client_topleft.y - 0xF0) * 0xA0 + (mouse_pt.x - client_topleft.x) - 0x10];
     if (index == 0) {
         return nullptr;
@@ -719,10 +719,10 @@ VisTavLeftPanel::~VisTavLeftPanel() {
 // 497ace (client: 49baee)
 void VisTavLeftPanel::InitLeftPanel() {
     this->flags |= 2;
-    CRect client_rect;
+    Rect client_rect;
     this->ClientRectToScreen(&client_rect, this->rect);
-    this->left_btn_rect = CRect(CPoint(client_rect.left + 0x11, client_rect.top + 0x1BB), CSize(0x20, 0x20));
-    this->right_btn_rect = CRect(CPoint(client_rect.left + 0x87, client_rect.top + 0x1BB), CSize(0x20, 0x20));
+    this->left_btn_rect = Rect(Point(client_rect.left + 0x11, client_rect.top + 0x1BB), Size(0x20, 0x20));
+    this->right_btn_rect = Rect(Point(client_rect.left + 0x87, client_rect.top + 0x1BB), Size(0x20, 0x20));
     this->hitmap = new CBmp256(0xA0, 0xF0);
     this->portrait_bmp = new CBmp64(0xA0, 0xF0);
     this->picture_name[0] = 0;
@@ -732,7 +732,7 @@ void VisTavLeftPanel::InitLeftPanel() {
 
 
 // 497ec1 (client: 49bee1)
-int32_t VisTavLeftPanel::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisTavLeftPanel::OnLButtonDown(uint32_t wparam, Point pos) {
     return 0;
 }
 
@@ -751,8 +751,8 @@ void VisTavLeftPanel::Draw() {
 
 // 497f82 (client: 49bfa2)
 void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
-    CRect screen_rect;
-    CRect rect_1C(CPoint(0xC, 0), CSize(0xA0, 0xEE));
+    Rect screen_rect;
+    Rect rect_1C(Point(0xC, 0), Size(0xA0, 0xEE));
     this->ClientRectToScreen(&screen_rect, this->rect);
     LockBackSurface();
     this->bmp_left_stats->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
@@ -765,7 +765,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
             g_font2->DrawTextWithShadow(screen_rect.left + 0x58, screen_rect.top + 0x42, TxtFile::AllLines[0x30], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
         } else {
             if ((unit->unitFlags & UNIT_FLAG_REMOTE_HERO) == 0) {
-                CRect unit_rect = rect_1C + screen_rect.TopLeft();
+                Rect unit_rect = rect_1C + screen_rect.TopLeft();
                 unit->DrawStatsPanel(&unit_rect);
             }
             if ((unit->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) == 0) {
@@ -964,7 +964,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
             break;
         }
 
-        CRect text_rect = CRect(CPoint(0x12, 0x32), CSize(0x84, 0xEE)) + screen_rect.TopLeft();
+        Rect text_rect = Rect(Point(0x12, 0x32), Size(0x84, 0xEE)) + screen_rect.TopLeft();
         g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text, clrsh_DullGold, 0xA);
     } else {
         if (static_cast<int32_t>(this->vis_tav->rewards.size()) != 0 && this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
@@ -1010,7 +1010,7 @@ void VisTavLeftPanel::SelectRosterEntry(int32_t idx) {
 
 
 // 49a30a (client: 49e32a)
-int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
 
     if (this->pressed_btn >= 0 && this->pressed_btn < 3 && this->HitTestButton(pos) == this->pressed_btn) {
@@ -1116,7 +1116,7 @@ void VisTavRightPanel::LoadRightPanelBmps() {
 
 
 // 49a8fa (client: 49e929) - client FreeBitmaps restructured away (42d41b is VisCharGenAction::UpdateMouseOver)
-void VisTavRightPanel::UpdateHoveredButton(uint32_t wparam, CPoint pos) {
+void VisTavRightPanel::UpdateHoveredButton(uint32_t wparam, Point pos) {
     int32_t index = this->HitTestButton(pos);
     if (index < 0 || (wparam & 1) != 0) {
         if (index < 0 || index != this->pressed_btn || (wparam & 1) == 0) {
@@ -1131,9 +1131,9 @@ void VisTavRightPanel::UpdateHoveredButton(uint32_t wparam, CPoint pos) {
 
 
 // 49a873 (client: 49e8a2)
-int32_t VisTavRightPanel::HitTestButton(CPoint pos) {
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
-    CPoint pt(pos.x - tav_topleft.x, pos.y - tav_topleft.y);
+int32_t VisTavRightPanel::HitTestButton(Point pos) {
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
+    Point pt(pos.x - tav_topleft.x, pos.y - tav_topleft.y);
 
     for (int32_t i = 0; i < 3; i++) {
         if (this->btn_rects[i].PtInRect(pt)) {
@@ -1148,9 +1148,9 @@ int32_t VisTavRightPanel::HitTestButton(CPoint pos) {
 void VisTavRightPanel::InitRightPanel() {
     this->pressed_btn = -1;
     this->hovered_btn = -1;
-    this->btn_rects[0] = CRect(0x1E4, 0x2C, 0x270, 0x5A);
-    this->btn_rects[1] = CRect(0x1E4, 0x5B, 0x270, 0x89);
-    this->btn_rects[2] = CRect(0x1E4, 0x8A, 0x270, 0xB8);
+    this->btn_rects[0] = Rect(0x1E4, 0x2C, 0x270, 0x5A);
+    this->btn_rects[1] = Rect(0x1E4, 0x5B, 0x270, 0x89);
+    this->btn_rects[2] = Rect(0x1E4, 0x8A, 0x270, 0xB8);
     for (int32_t i = 0; i < 3; i++) {
         this->bmp_btn_on[i] = nullptr;
         this->bmp_btn_off[i] = nullptr;
@@ -1193,20 +1193,20 @@ void VisTavRightPanel::ResetButtonStates() {
 
 
 // 49a26e (client: 49e28e)
-int32_t VisTavRightPanel::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisTavRightPanel::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateHoveredButton(wparam, pos);
     return 0;
 }
 
 
 // 49a2e6 (client: 49e306)
-int32_t VisTavRightPanel::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisTavRightPanel::OnLButtonDblClk(uint32_t wparam, Point pos) {
     return this->OnLButtonDown(wparam, pos);
 }
 
 
 // 49a291 (client: 49e2b1)
-int32_t VisTavRightPanel::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisTavRightPanel::OnLButtonDown(uint32_t wparam, Point pos) {
     this->pressed_btn = this->HitTestButton(pos);
     if (this->pressed_btn == 2) {
         CSound::Play(this->vis_tav->sounds[11]);
@@ -1275,7 +1275,7 @@ void VisTavRightPanel::UpdateButtonLabels() {
 
 // 499dfa (client: 49de1a)
 void VisTavRightPanel::Draw() {
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
     if (this->vis_tav->dialog_active == 0) {
         return;
     }
@@ -1424,7 +1424,7 @@ void VisTavScene::Draw() {
     }
 
     LockBackSurface();
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
     int32_t y = tav_topleft.y + this->rect.top;
 
@@ -1492,7 +1492,7 @@ void VisTavScene::Draw() {
         for (int32_t i = 0; i < avail_count; i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
-            CPoint pt = this->roster_rects[row][col].TopLeft();
+            Point pt = this->roster_rects[row][col].TopLeft();
             if (this->vis_tav->selection_index == -1) {
                 continue;
             }
@@ -1508,7 +1508,7 @@ void VisTavScene::Draw() {
             CUnit* unit = this->vis_tav->avail_entries[i];
             int32_t entry = this->vis_tav->FindEntryIndexForUnit(unit);
             if (this->vis_tav->entrie_id[entry] & ScenarioTavernEntryId::HIRED_FLAG) {
-                CRect& r = this->roster_rects[row][col];
+                Rect& r = this->roster_rects[row][col];
                 g_font2->DrawTextWithShadow(tav_topleft.x + r.left + r.Width() / 2, tav_topleft.y + r.top + r.Height() / 2, TxtFile::AllLines[0x101], CGameFont::ALIGN_CENTER, clrsh_CoralRed, 1);
             }
         }
@@ -1516,7 +1516,7 @@ void VisTavScene::Draw() {
         for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->reserved_entries.size()); i++) {
             int32_t row = (avail_count + i) / 6;
             int32_t col = (avail_count + i) % 6;
-            CPoint pt = this->roster_rects[row][col].TopLeft();
+            Point pt = this->roster_rects[row][col].TopLeft();
             if (this->vis_tav->selection_index == -1) {
                 continue;
             }
@@ -1639,8 +1639,8 @@ void VisTavScene::LoadSceneGfx() {
 
 // 49cd2b (client: 4a0d59)
 const char* VisTavScene::GetHint() {
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
-    CPoint pt = CPoint(g_mousept.GetX(), g_mousept.GetY()) - tav_topleft;
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
+    Point pt = Point(g_mousept.GetX(), g_mousept.GetY()) - tav_topleft;
 
     for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->rewards.size()); i++) {
         int32_t row = i / 3;
@@ -1664,7 +1664,7 @@ const char* VisTavScene::GetHint() {
 
 
 // 49d8e8 (client: 4a1916)
-int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, CPoint pos) {
+int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
@@ -1723,7 +1723,7 @@ void VisTavScene::FreeUnitSprites() {
 
 
 // 49da98 (client: 4a1ac6)
-int32_t VisTavScene::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisTavScene::OnLButtonDown(uint32_t wparam, Point pos) {
     int32_t idx = this->HitTestRoster(&pos);
     if (idx == -1) {
         return 0;
@@ -1734,7 +1734,7 @@ int32_t VisTavScene::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 49d8d9 (client: 4a1907)
-int32_t VisTavScene::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisTavScene::OnMouseMove(uint32_t wparam, Point pos) {
     return 0;
 }
 
@@ -1756,17 +1756,17 @@ VisTavScene::VisTavScene(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
 // 49bc23 (client: 49fc52)
 void VisTavScene::DrawQuestRoster() {
     MainWindow* main_wnd = GetMainWindow();
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
 
     int32_t quest_found = main_wnd->vis_map_context->quest_map->OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, main_wnd->vis_map_context->my_main_unit->index, this->vis_tav->inn_id);
     if (quest_found != 0) {
         Quest* quest = nullptr;
         main_wnd->vis_map_context->quest_map->FindQuest(quest_found, &quest);
-        CPoint pt = this->roster_rects[0][0].TopLeft();
+        Point pt = this->roster_rects[0][0].TopLeft();
         int32_t kind = quest->Kind();
         this->quest_bmps[kind - 1]->Draw(tav_topleft.x + pt.x, tav_topleft.y + pt.y, 0, 0, 0);
         if (this->vis_tav->quest_alt_close == 0) {
-            CRect& r = this->roster_rects[0][0];
+            Rect& r = this->roster_rects[0][0];
             g_font2->DrawTextWithShadow(tav_topleft.x + r.left + r.Width() / 2, tav_topleft.y + r.top + r.Height() / 2, TxtFile::AllLines[0x158], CGameFont::ALIGN_CENTER, clrsh_CoralRed, 1);
         }
         return;
@@ -1779,11 +1779,11 @@ void VisTavScene::DrawQuestRoster() {
             Quest* quest = quests[i].quest;
             int32_t row = i / 6;
             int32_t col = i % 6;
-            CPoint pt = this->roster_rects[row][col].TopLeft();
+            Point pt = this->roster_rects[row][col].TopLeft();
             int32_t kind = quest->Kind();
             this->quest_bmps[kind - 1]->Draw(tav_topleft.x + pt.x, tav_topleft.y + pt.y, 0, 0, 0);
             if (this->vis_tav->quest_selection == key) {
-                CRect& r = this->roster_rects[row][col];
+                Rect& r = this->roster_rects[row][col];
                 g_font2->DrawTextWithShadow(tav_topleft.x + r.left + r.Width() / 2, tav_topleft.y + r.top + r.Height() / 2, TxtFile::AllLines[0x158], CGameFont::ALIGN_CENTER, clrsh_CoralRed, 1);
             }
         }
@@ -1793,7 +1793,7 @@ void VisTavScene::DrawQuestRoster() {
     for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->rewards.size()); i++) {
         int32_t row = i / 3;
         int32_t col = i % 3;
-        CPoint pt = this->party_rects[row][col].TopLeft();
+        Point pt = this->party_rects[row][col].TopLeft();
         g_bmp_backinv->Draw(tav_topleft.x + pt.x, tav_topleft.y + pt.y, 0, 0, 0);
         if (this->vis_tav->quest_id == i) {
             FillRectBrightness(tav_topleft.x + pt.x, tav_topleft.y + pt.y, tav_topleft.x + pt.x + 0x50, tav_topleft.y + pt.y + 0x50, 2);
@@ -1863,19 +1863,19 @@ void VisTavScene::DrawQuestRoster() {
 
 // 49af8c (client: 49efbb)
 void VisTavScene::InitSceneRects() {
-    CPoint base(this->rect.left + 0x10, this->rect.bottom);
+    Point base(this->rect.left + 0x10, this->rect.bottom);
 
     for (int32_t i = 0; i < 3; i++) {
         for (int32_t j = 0; j < 6; j++) {
-            CPoint pt = base + CPoint(j * 0x30, -(i + 1) * 0x40);
-            this->roster_rects[i][j] = CRect(pt, CSize(0x30, 0x40));
+            Point pt = base + Point(j * 0x30, -(i + 1) * 0x40);
+            this->roster_rects[i][j] = Rect(pt, Size(0x30, 0x40));
         }
     }
 
     for (int32_t i = 0; i < 3; i++) {
         for (int32_t j = 0; j < 3; j++) {
-            CPoint pt = base + CPoint(j * 0x50 + 0x18, -(i + 1) * 0x50);
-            this->party_rects[i][j] = CRect(pt, CSize(0x50, 0x50));
+            Point pt = base + Point(j * 0x50 + 0x18, -(i + 1) * 0x50);
+            this->party_rects[i][j] = Rect(pt, Size(0x50, 0x50));
         }
     }
 
@@ -1892,9 +1892,9 @@ void VisTavScene::InitSceneRects() {
 
 
 // 49cab8 (client: 4a0ae6)
-int32_t VisTavScene::HitTestRoster(CPoint* pos) {
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
-    CPoint pt = *pos - tav_topleft;
+int32_t VisTavScene::HitTestRoster(Point* pos) {
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
+    Point pt = *pos - tav_topleft;
 
     MainWindow* main_wnd = GetMainWindow();
 
@@ -1949,7 +1949,7 @@ void VisTavSceneDruid::Draw() {
 
     uint32_t now = timeGetTime();
     LockBackSurface();
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
     int32_t y = tav_topleft.y + this->rect.top;
 
@@ -2043,7 +2043,7 @@ void VisTavSceneDruid::Draw() {
         for (int32_t i = 0; i < avail_count; i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
-            CPoint pt = this->roster_rects[row][col].TopLeft();
+            Point pt = this->roster_rects[row][col].TopLeft();
             if (this->vis_tav->selection_index == -1) {
                 continue;
             }
@@ -2059,7 +2059,7 @@ void VisTavSceneDruid::Draw() {
             CUnit* unit = this->vis_tav->avail_entries[i];
             int32_t entry = this->vis_tav->FindEntryIndexForUnit(unit);
             if (this->vis_tav->entrie_id[entry] & ScenarioTavernEntryId::HIRED_FLAG) {
-                CRect& r = this->roster_rects[row][col];
+                Rect& r = this->roster_rects[row][col];
                 g_font2->DrawTextWithShadow(tav_topleft.x + r.left + r.Width() / 2, tav_topleft.y + r.top + r.Height() / 2, TxtFile::AllLines[0x101], CGameFont::ALIGN_CENTER, clrsh_CoralRed, 1);
             }
         }
@@ -2067,7 +2067,7 @@ void VisTavSceneDruid::Draw() {
         for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->reserved_entries.size()); i++) {
             int32_t row = (avail_count + i) / 6;
             int32_t col = (avail_count + i) % 6;
-            CPoint pt = this->roster_rects[row][col].TopLeft();
+            Point pt = this->roster_rects[row][col].TopLeft();
             if (this->vis_tav->selection_index == -1) {
                 continue;
             }
@@ -2205,7 +2205,7 @@ void VisTavSceneKaarg::Draw() {
 
     uint32_t now = timeGetTime();
     LockBackSurface();
-    CPoint tav_topleft = this->vis_tav->rect.TopLeft();
+    Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
     int32_t y = tav_topleft.y + this->rect.top;
 
@@ -2304,7 +2304,7 @@ void VisTavSceneKaarg::Draw() {
         for (int32_t i = 0; i < avail_count; i++) {
             int32_t row = i / 6;
             int32_t col = i % 6;
-            CPoint pt = this->roster_rects[row][col].TopLeft();
+            Point pt = this->roster_rects[row][col].TopLeft();
             if (this->vis_tav->selection_index == -1) {
                 continue;
             }
@@ -2320,7 +2320,7 @@ void VisTavSceneKaarg::Draw() {
             CUnit* unit = this->vis_tav->avail_entries[i];
             int32_t entry = this->vis_tav->FindEntryIndexForUnit(unit);
             if (this->vis_tav->entrie_id[entry] & ScenarioTavernEntryId::HIRED_FLAG) {
-                CRect& r = this->roster_rects[row][col];
+                Rect& r = this->roster_rects[row][col];
                 g_font2->DrawTextWithShadow(tav_topleft.x + r.left + r.Width() / 2, tav_topleft.y + r.top + r.Height() / 2, TxtFile::AllLines[0x101], CGameFont::ALIGN_CENTER, clrsh_CoralRed, 1);
             }
         }
@@ -2328,7 +2328,7 @@ void VisTavSceneKaarg::Draw() {
         for (int32_t i = 0; i < static_cast<int32_t>(this->vis_tav->reserved_entries.size()); i++) {
             int32_t row = (avail_count + i) / 6;
             int32_t col = (avail_count + i) % 6;
-            CPoint pt = this->roster_rects[row][col].TopLeft();
+            Point pt = this->roster_rects[row][col].TopLeft();
             if (this->vis_tav->selection_index == -1) {
                 continue;
             }
@@ -2476,8 +2476,8 @@ void VisTavDruid::DoOpen() {
     this->info_panel = main_wnd->vis_charinfo;
     main_wnd->vis_right_panel->RemoveChild(this->info_panel);
 
-    CRect& panel_rect = this->info_panel->GetRect();
-    CPoint pt(0x280 - panel_rect.Width(), 0);
+    Rect& panel_rect = this->info_panel->GetRect();
+    Point pt(0x280 - panel_rect.Width(), 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->info_panel->SetRect(&panel_rect);
     this->AddChild(this->info_panel);
@@ -2608,8 +2608,8 @@ void VisTavDruid::DoClose(uint32_t code) {
 
     this->dialog_active = 0;
 
-    CRect& panel_rect = this->info_panel->GetRect();
-    CPoint pt(panel_rect.Width() - 0x280, 0);
+    Rect& panel_rect = this->info_panel->GetRect();
+    Point pt(panel_rect.Width() - 0x280, 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->info_panel->SetRect(&panel_rect);
     this->RemoveChild(this->info_panel);
@@ -2734,8 +2734,8 @@ void VisTavKaarg::DoOpen() {
     this->info_panel = main_wnd->vis_charinfo;
     main_wnd->vis_right_panel->RemoveChild(this->info_panel);
 
-    CRect& panel_rect = this->info_panel->GetRect();
-    CPoint pt(0x280 - panel_rect.Width(), 0);
+    Rect& panel_rect = this->info_panel->GetRect();
+    Point pt(0x280 - panel_rect.Width(), 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->info_panel->SetRect(&panel_rect);
     this->AddChild(this->info_panel);
@@ -2884,8 +2884,8 @@ void VisTavKaarg::DoClose(uint32_t code) {
 
     this->dialog_active = 0;
 
-    CRect& panel_rect = this->info_panel->GetRect();
-    CPoint pt(panel_rect.Width() - 0x280, 0);
+    Rect& panel_rect = this->info_panel->GetRect();
+    Point pt(panel_rect.Width() - 0x280, 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->info_panel->SetRect(&panel_rect);
     this->RemoveChild(this->info_panel);

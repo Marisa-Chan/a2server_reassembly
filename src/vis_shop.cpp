@@ -169,7 +169,7 @@ int32_t VisShop::OnKeyDown(uint32_t wparam) {
 
 
 // 4bb045 (client: 4bfa12)
-int32_t VisShop::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisShop::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr && this->spell_panel != nullptr) {
         if (this->spell_panel->GetRect().PtInRect(pos)) {
@@ -186,8 +186,8 @@ int32_t VisShop::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 
 // 4bb79a (client: 4c0167)
-void VisShop::DrawBackground(CRect* rect) {
-    CRect screen_rect;
+void VisShop::DrawBackground(Rect* rect) {
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->dialog_active != 0) {
         LockBackSurface();
@@ -293,8 +293,8 @@ void VisShop::DoClose(uint32_t code) {
 
     this->shop_compass->state = 0;
 
-    CRect& panel_rect = this->select_info_panel->GetRect();
-    CPoint pt(panel_rect.Width() - 0x280, 0);
+    Rect& panel_rect = this->select_info_panel->GetRect();
+    Point pt(panel_rect.Width() - 0x280, 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->select_info_panel->SetRect(&panel_rect);
     this->RemoveChild(this->select_info_panel);
@@ -327,7 +327,7 @@ void VisShop::DoClose(uint32_t code) {
 
 
 // 4badcb (client: 4bf798)
-int32_t VisShop::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisShop::OnMouseMove(uint32_t wparam, Point pos) {
 #ifdef A2CLIENT
     if (this->dialog_active == 0 || this->select_info_panel == nullptr) {
         return 0;
@@ -335,7 +335,7 @@ int32_t VisShop::OnMouseMove(uint32_t wparam, CPoint pos) {
 #endif
     MainWindow* main_wnd = GetMainWindow();
 
-    pos -= CPoint(this->rect.left, this->rect.top);
+    pos -= Point(this->rect.left, this->rect.top);
 
     if (main_wnd->drag_entry != nullptr) {
         TokenEntry* item = main_wnd->drag_entry;
@@ -603,8 +603,8 @@ void VisShop::DoOpen() {
     this->tips_update_flag = 0;
 
     main_wnd->vis_right_panel->RemoveChild(this->select_info_panel);
-    CRect& panel_rect = this->select_info_panel->GetRect();
-    CPoint pt(0x280 - panel_rect.Width(), 0);
+    Rect& panel_rect = this->select_info_panel->GetRect();
+    Point pt(0x280 - panel_rect.Width(), 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->select_info_panel->SetRect(&panel_rect);
     this->AddChild(this->select_info_panel);
@@ -942,7 +942,7 @@ void VisShop::LoadShopGfx() {
 
 // 4bad1d (client: 4bf6ea)
 void VisShop::DrawInfoPanelEdge() {
-    CRect screen_rect;
+    Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->dialog_active && this->select_info_panel) {
         if (((VisCharInfo*)this->select_info_panel)->info_mode == 0) {
@@ -957,19 +957,19 @@ void VisShop::DrawInfoPanelEdge() {
 // 4bd495 (client: 4c1e5a)
 VisShopCompass::VisShopCompass(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisShop* shop)
     : CVisualObject(_id, l, t, r, b, nullptr) {
-    CPoint topleft = this->rect.TopLeft();
-    this->inner_rects[3] = CRect(topleft.x + 0x25, topleft.y + 0x14, topleft.x + 0x95, topleft.y + 0x6C);
-    this->inner_rects[2] = CRect(topleft.x + 0x95, topleft.y + 0x14, topleft.x + 0x119, topleft.y + 0x6C);
-    this->inner_rects[1] = CRect(topleft.x + 0x21, topleft.y + 0x6C, topleft.x + 0x71, topleft.y + 0xDC);
-    this->inner_rects[0] = CRect(topleft.x + 0xBD, topleft.y + 0x6C, topleft.x + 0x10D, topleft.y + 0xDC);
-    this->outer_rects[0] = CRect(topleft.x + 0xBE, topleft.y + 0x6E, topleft.x + 0x127, topleft.y + 0x127);
-    this->outer_rects[1] = CRect(topleft.x + 5, topleft.y + 0x6E, topleft.x + 0x6E, topleft.y + 0x127);
-    this->outer_rects[2] = CRect(topleft.x + 0x96, topleft.y + 5, topleft.x + 0x122, topleft.y + 0x69);
-    this->outer_rects[3] = CRect(topleft.x + 8, topleft.y + 5, topleft.x + 0x96, topleft.y + 0x69);
-    this->center_rect = CRect(topleft.x + 0x6E, topleft.y + 0x6E, topleft.x + 0xBE, topleft.y + 0x127);
-    this->confirm_rect = CRect(0xDC, 0x14, 0x1C7, 0x73);
-    this->confirm_yes_rect = CRect((int32_t)(this->confirm_rect.Width() * 0.25) - 9, 0x22, (int32_t)(this->confirm_rect.Width() * 0.25) + 9, 0x2E);
-    this->confirm_no_rect = CRect((int32_t)(this->confirm_rect.Width() * 0.75) - 9, 0x22, (int32_t)(this->confirm_rect.Width() * 0.75) + 9, 0x2E);
+    Point topleft = this->rect.TopLeft();
+    this->inner_rects[3] = Rect(topleft.x + 0x25, topleft.y + 0x14, topleft.x + 0x95, topleft.y + 0x6C);
+    this->inner_rects[2] = Rect(topleft.x + 0x95, topleft.y + 0x14, topleft.x + 0x119, topleft.y + 0x6C);
+    this->inner_rects[1] = Rect(topleft.x + 0x21, topleft.y + 0x6C, topleft.x + 0x71, topleft.y + 0xDC);
+    this->inner_rects[0] = Rect(topleft.x + 0xBD, topleft.y + 0x6C, topleft.x + 0x10D, topleft.y + 0xDC);
+    this->outer_rects[0] = Rect(topleft.x + 0xBE, topleft.y + 0x6E, topleft.x + 0x127, topleft.y + 0x127);
+    this->outer_rects[1] = Rect(topleft.x + 5, topleft.y + 0x6E, topleft.x + 0x6E, topleft.y + 0x127);
+    this->outer_rects[2] = Rect(topleft.x + 0x96, topleft.y + 5, topleft.x + 0x122, topleft.y + 0x69);
+    this->outer_rects[3] = Rect(topleft.x + 8, topleft.y + 5, topleft.x + 0x96, topleft.y + 0x69);
+    this->center_rect = Rect(topleft.x + 0x6E, topleft.y + 0x6E, topleft.x + 0xBE, topleft.y + 0x127);
+    this->confirm_rect = Rect(0xDC, 0x14, 0x1C7, 0x73);
+    this->confirm_yes_rect = Rect((int32_t)(this->confirm_rect.Width() * 0.25) - 9, 0x22, (int32_t)(this->confirm_rect.Width() * 0.25) + 9, 0x2E);
+    this->confirm_no_rect = Rect((int32_t)(this->confirm_rect.Width() * 0.75) - 9, 0x22, (int32_t)(this->confirm_rect.Width() * 0.75) + 9, 0x2E);
     this->shop = shop;
     this->frame_sprite = 0;
     this->bkg_bmp = nullptr;
@@ -998,7 +998,7 @@ VisShopCompass::VisShopCompass(int32_t _id, int32_t l, int32_t t, int32_t r, int
 void VisShopCompass::Draw() {
     static uint32_t last_frame_tick = timeGetTime() - 100;
     static uint32_t idle_tick = timeGetTime();
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->shop->dialog_active == 0) {
         return;
     }
@@ -1061,15 +1061,15 @@ void VisShopCompass::Draw() {
         this->idle_bmp->Draw(topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, 0);
     }
     if (this->state & 0x80) {
-        CPoint pt(g_mousept.GetX(), g_mousept.GetY());
-        CRect dlg_rect(pt.x + this->confirm_rect.left, pt.y + this->confirm_rect.top, pt.x + this->confirm_rect.right, pt.y + this->confirm_rect.bottom);
+        Point pt(g_mousept.GetX(), g_mousept.GetY());
+        Rect dlg_rect(pt.x + this->confirm_rect.left, pt.y + this->confirm_rect.top, pt.x + this->confirm_rect.right, pt.y + this->confirm_rect.bottom);
         ShadowRect(dlg_rect, shadow_level::char_selected);
         g_font2->DrawTxt(pt.x + this->confirm_rect.left + this->confirm_rect.Width() / 2, pt.y + this->confirm_rect.top + 5, TxtFile::AllLines[0x4F], CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
         g_font2->DrawTxt(pt.x + this->confirm_rect.left + this->confirm_rect.Width() / 2, pt.y + this->confirm_rect.top + 0xF, TxtFile::AllLines[0x50], CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        CRect yes_rect = this->confirm_yes_rect + this->confirm_rect.TopLeft() + pt;
+        Rect yes_rect = this->confirm_yes_rect + this->confirm_rect.TopLeft() + pt;
         uint16_t* color = yes_rect.PtInRect(pt) ? clrsh_DullGold : clrsh_ShockingBlack;
         g_font2->DrawTxt(yes_rect.left + yes_rect.Width() / 2, yes_rect.top + 1, "Yes", CGameFont::ALIGN_HCENTER, color);
-        CRect no_rect = this->confirm_no_rect + this->confirm_rect.TopLeft() + pt;
+        Rect no_rect = this->confirm_no_rect + this->confirm_rect.TopLeft() + pt;
         color = no_rect.PtInRect(pt) ? clrsh_DullGold : clrsh_ShockingBlack;
         g_font2->DrawTxt(no_rect.left + no_rect.Width() / 2, no_rect.top + 1, "No", CGameFont::ALIGN_HCENTER, color);
     }
@@ -1079,12 +1079,12 @@ void VisShopCompass::Draw() {
 
 
 // 4bf748 (client: 4c410b)
-int32_t VisShopCompass::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisShopCompass::OnLButtonDown(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->state & 0x80) {
-        CRect yes_rect = this->confirm_yes_rect + this->confirm_rect.TopLeft() + topleft;
-        CRect no_rect = this->confirm_no_rect + this->confirm_rect.TopLeft() + topleft;
+        Rect yes_rect = this->confirm_yes_rect + this->confirm_rect.TopLeft() + topleft;
+        Rect no_rect = this->confirm_no_rect + this->confirm_rect.TopLeft() + topleft;
         if (yes_rect.PtInRect(pos) || no_rect.PtInRect(pos)) {
             this->state &= ~0x80;
             this->shop->CancelItemDrag();
@@ -1092,7 +1092,7 @@ int32_t VisShopCompass::OnLButtonDown(uint32_t wparam, CPoint pos) {
         }
     } else {
         for (int32_t i = 0; i < 4; i++) {
-            CRect hit_rect = this->outer_rects[i] + topleft;
+            Rect hit_rect = this->outer_rects[i] + topleft;
             if (hit_rect.PtInRect(pos) && this->SelectCategory(i) != 0) {
                 this->state |= 0x20;
                 this->LoadYesFrames();
@@ -1111,8 +1111,8 @@ const char* VisShopCompass::GetHint() {
     if (this->shop->dialog_active == 0) {
         return nullptr;
     }
-    CPoint topleft = this->shop->rect.TopLeft();
-    CPoint pt(g_mousept.GetX() - topleft.x, g_mousept.GetY() - topleft.y);
+    Point topleft = this->shop->rect.TopLeft();
+    Point pt(g_mousept.GetX() - topleft.x, g_mousept.GetY() - topleft.y);
     if (this->state & 0x80) {
         return nullptr;
     }
@@ -1278,7 +1278,7 @@ void VisShopCompass::FreeAllAnimFrames() {
 
 
 // 4bf6ce (client: 4c4091)
-int32_t VisShopCompass::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisShopCompass::OnMouseMove(uint32_t wparam, Point pos) {
     if (this->shop->hovered_region != this->GetHoverRegion()) {
         this->shop->hovered_region = this->GetHoverRegion();
         this->shop->buttons->ResetSelected();
@@ -1305,7 +1305,7 @@ VisShopCompass::~VisShopCompass() {
 
 
 // 4bfa01 (client: 4c43bc)
-int32_t VisShopCompass::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisShopCompass::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         this->shop->placement_lock = 0;
@@ -1338,15 +1338,15 @@ void VisShopCompass::AdvanceDirectionFrames(int32_t dir) {
 // 4c247b (client: 4c6e34)
 VisShopCompassDruid::VisShopCompassDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisShop* shop)
     : VisShopCompass(_id, l, t, r, b, shop) {
-    CPoint topleft = this->rect.TopLeft();
-    this->outer_rects[0] = CRect(CPoint(topleft.x, topleft.y + 0x68), CSize(0x58, 0x70));
-    this->outer_rects[1] = CRect(CPoint(topleft.x, topleft.y + 0x2C), CSize(0x60, 0x3C));
-    this->outer_rects[2] = CRect(CPoint(topleft.x + 0x74, topleft.y + 0x1C), CSize(0x48, 0x70));
-    this->outer_rects[3] = CRect(CPoint(topleft.x + 0x58, topleft.y + 0xA4), CSize(0x60, 0x68));
+    Point topleft = this->rect.TopLeft();
+    this->outer_rects[0] = Rect(Point(topleft.x, topleft.y + 0x68), Size(0x58, 0x70));
+    this->outer_rects[1] = Rect(Point(topleft.x, topleft.y + 0x2C), Size(0x60, 0x3C));
+    this->outer_rects[2] = Rect(Point(topleft.x + 0x74, topleft.y + 0x1C), Size(0x48, 0x70));
+    this->outer_rects[3] = Rect(Point(topleft.x + 0x58, topleft.y + 0xA4), Size(0x60, 0x68));
     for (int32_t i = 0; i < 4; i++) {
         this->outer_rects[i].OffsetRect(5, 5);
     }
-    this->center_rect = CRect(CPoint(topleft.x + 0xC0, topleft.y + 0x54), CSize(0x48, 0xA4));
+    this->center_rect = Rect(Point(topleft.x + 0xC0, topleft.y + 0x54), Size(0x48, 0xA4));
     this->center_rect.OffsetRect(5, 5);
     this->armor_bmp = nullptr;
     this->magic_bmp = nullptr;
@@ -1360,7 +1360,7 @@ VisShopCompassDruid::VisShopCompassDruid(int32_t _id, int32_t l, int32_t t, int3
 void VisShopCompassDruid::Draw() {
     static uint32_t last_frame_tick = timeGetTime() - 100;
     static uint32_t idle_tick = timeGetTime();
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->shop->dialog_active == 0) {
         return;
     }
@@ -1494,8 +1494,8 @@ const char* VisShopCompassDruid::GetHint() {
     if (this->shop->dialog_active == 0) {
         return nullptr;
     }
-    CPoint topleft = this->shop->rect.TopLeft();
-    CPoint pt(g_mousept.GetX() - topleft.x, g_mousept.GetY() - topleft.y);
+    Point topleft = this->shop->rect.TopLeft();
+    Point pt(g_mousept.GetX() - topleft.x, g_mousept.GetY() - topleft.y);
     if (this->state & 0x80) {
         return nullptr;
     }
@@ -1514,15 +1514,15 @@ const char* VisShopCompassDruid::GetHint() {
 // 4c4693 (client: 4c904a)
 VisShopCompassKaarg::VisShopCompassKaarg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisShop* shop)
     : VisShopCompass(_id, l, t, r, b, shop) {
-    CPoint topleft = this->rect.TopLeft();
-    this->outer_rects[0] = CRect(CPoint(topleft.x, topleft.y), CSize(0x3C, 0xCA));
-    this->outer_rects[1] = CRect(CPoint(topleft.x + 0x3C, topleft.y + 0x3A), CSize(0x30, 0x96));
-    this->outer_rects[2] = CRect(CPoint(topleft.x + 0x3C, topleft.y), CSize(0x7C, 0x3A));
-    this->outer_rects[3] = CRect(CPoint(topleft.x + 0xBE, topleft.y), CSize(0x62, 0x104));
+    Point topleft = this->rect.TopLeft();
+    this->outer_rects[0] = Rect(Point(topleft.x, topleft.y), Size(0x3C, 0xCA));
+    this->outer_rects[1] = Rect(Point(topleft.x + 0x3C, topleft.y + 0x3A), Size(0x30, 0x96));
+    this->outer_rects[2] = Rect(Point(topleft.x + 0x3C, topleft.y), Size(0x7C, 0x3A));
+    this->outer_rects[3] = Rect(Point(topleft.x + 0xBE, topleft.y), Size(0x62, 0x104));
     for (int32_t i = 0; i < 4; i++) {
         this->outer_rects[i].OffsetRect(5, 5);
     }
-    this->center_rect = CRect(CPoint(topleft.x + 0x78, topleft.y + 0x6C), CSize(0x48, 0x60));
+    this->center_rect = Rect(Point(topleft.x + 0x78, topleft.y + 0x6C), Size(0x48, 0x60));
     this->center_rect.OffsetRect(5, 5);
     this->armor_bmp = nullptr;
     this->magic_bmp = nullptr;
@@ -1571,7 +1571,7 @@ void VisShopCompassKaarg::LoadBaseGfx() {
 void VisShopCompassKaarg::Draw() {
     static uint32_t last_frame_tick = timeGetTime() - 100;
     static uint32_t idle_tick = timeGetTime();
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     if (this->shop->dialog_active == 0) {
         return;
     }
@@ -1712,8 +1712,8 @@ const char* VisShopCompassKaarg::GetHint() {
     if (this->shop->dialog_active == 0) {
         return nullptr;
     }
-    CPoint topleft = this->shop->rect.TopLeft();
-    CPoint pt(g_mousept.GetX() - topleft.x, g_mousept.GetY() - topleft.y);
+    Point topleft = this->shop->rect.TopLeft();
+    Point pt(g_mousept.GetX() - topleft.x, g_mousept.GetY() - topleft.y);
     if (this->state & 0x80) {
         return nullptr;
     }
@@ -1762,11 +1762,11 @@ int32_t VisShopCompassKaarg::SelectCategory(int32_t arg) {
 
 
 // 4c359d (client: 4c7f56)
-int32_t VisShopCompassDruid::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisShopCompassDruid::OnLButtonDown(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     for (int32_t i = 0; i < 4; i++) {
-        CRect hit_rect = this->outer_rects[i] + topleft;
+        Rect hit_rect = this->outer_rects[i] + topleft;
         if (hit_rect.PtInRect(pos) && (i != 3 || this->IsDruidShopAvailable() != 0) && this->SelectCategory(i) != 0) {
             this->shop->assortiment->SelectCategoryGrid((uint16_t)this->shop->select_category);
             this->shop->assortiment->Redraw();
@@ -1885,11 +1885,11 @@ int32_t VisShopCompassDruid::IsDruidShopAvailable() {
 
 
 // 4c671f (client: 4cb0bc)
-int32_t VisShopCompassKaarg::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisShopCompassKaarg::OnLButtonDown(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     for (int32_t i = 0; i < 4; i++) {
-        CRect hit_rect = this->outer_rects[i] + topleft;
+        Rect hit_rect = this->outer_rects[i] + topleft;
         if (hit_rect.PtInRect(pos) && this->SelectCategory(i) != 0) {
             this->shop->assortiment->SelectCategoryGrid((uint16_t)this->shop->select_category);
             this->shop->assortiment->Redraw();
@@ -1980,14 +1980,14 @@ VisShopCompassKaarg::~VisShopCompassKaarg() {
 VisShopButtons::VisShopButtons(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisShop* shop)
     : CVisualObject(_id, l, t, r, b, nullptr) {
     this->shop = shop;
-    this->outer_rects[0] = CRect(0x1EE, 0x0F, 0x266, 0x43);
-    this->outer_rects[1] = CRect(0x1E3, 0x43, 0x26F, 0x71);
-    this->outer_rects[2] = CRect(0x1E3, 0x72, 0x26F, 0xA0);
-    this->outer_rects[3] = CRect(0x1EE, 0xA0, 0x266, 0xD4);
-    this->inner_rects[0] = CRect(0x203, 0x0F, 0x24E, 0x23);
-    this->inner_rects[1] = CRect(0x1EE, 0x23, 0x27B, 0x43);
-    this->inner_rects[2] = CRect(0x1EE, 0xA0, 0x266, 0xC0);
-    this->inner_rects[3] = CRect(0x203, 0xC0, 0x24E, 0xD4);
+    this->outer_rects[0] = Rect(0x1EE, 0x0F, 0x266, 0x43);
+    this->outer_rects[1] = Rect(0x1E3, 0x43, 0x26F, 0x71);
+    this->outer_rects[2] = Rect(0x1E3, 0x72, 0x26F, 0xA0);
+    this->outer_rects[3] = Rect(0x1EE, 0xA0, 0x266, 0xD4);
+    this->inner_rects[0] = Rect(0x203, 0x0F, 0x24E, 0x23);
+    this->inner_rects[1] = Rect(0x1EE, 0x23, 0x27B, 0x43);
+    this->inner_rects[2] = Rect(0x1EE, 0xA0, 0x266, 0xC0);
+    this->inner_rects[3] = Rect(0x203, 0xC0, 0x24E, 0xD4);
     this->menu_bmp = nullptr;
     this->button_bmps[3] = nullptr;
     this->button_bmps[2] = nullptr;
@@ -2013,7 +2013,7 @@ int32_t VisShopButtons::GetHoverRegion() {
 
 
 // 4c10c4 (client: 4c5a7d)
-int32_t VisShopButtons::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisShopButtons::OnMouseMove(uint32_t wparam, Point pos) {
     if (this->shop->hovered_region != this->GetHoverRegion()) {
         this->shop->hovered_region = this->GetHoverRegion();
         this->shop->dirty |= 0x2F;
@@ -2024,7 +2024,7 @@ int32_t VisShopButtons::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4c1134 (client: 4c5aed)
-int32_t VisShopButtons::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisShopButtons::OnLButtonDown(uint32_t wparam, Point pos) {
     this->pressed_btn = this->GetButtonAt(pos);
     this->shop->dirty |= 0x20;
     switch (this->pressed_btn) {
@@ -2040,7 +2040,7 @@ int32_t VisShopButtons::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4c11c2 (client: 4c5b7b)
-int32_t VisShopButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisShopButtons::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
         this->shop->CancelItemDrag();
@@ -2080,7 +2080,7 @@ int32_t VisShopButtons::OnLButtonUp(uint32_t wparam, CPoint pos) {
 
 // 4c04b1 (client: 4c4e6a)
 void VisShopButtons::Draw() {
-    CPoint topleft = this->shop->rect.TopLeft();
+    Point topleft = this->shop->rect.TopLeft();
     CString str;
     if (this->shop->dialog_active == 0) {
         return;
@@ -2132,7 +2132,7 @@ void VisShopButtons::Draw() {
     InsertThousandsSeparators(&str);
     g_font4->DrawTxt(topleft.x + this->outer_rects[3].left + this->outer_rects[3].Width() / 2, topleft.y + this->outer_rects[3].top - 2 + this->outer_rects[3].Height() * 3 / 4, str, CGameFont::ALIGN_CENTER, pal);
     if (this->hovered_btn >= 0 && this->pressed_btn >= 0 && this->pressed_btn == this->hovered_btn) {
-        CRect& rect = this->outer_rects[this->hovered_btn];
+        Rect& rect = this->outer_rects[this->hovered_btn];
         this->button_bmps[this->hovered_btn]->DrawSubRectMasked(topleft.x + rect.left, topleft.y + rect.top, 0, 0, rect.Width(), rect.Height());
         pal = palette_paris_daisy->GetPalette(0);
         switch (this->hovered_btn) {
@@ -2213,7 +2213,7 @@ void VisShopButtons::LoadBmp() {
 }
 
 // 4c14c4 (client: 4c5e7d)
-void VisShopButtons::UpdateHoveredState(uint32_t wparam, CPoint pos) {
+void VisShopButtons::UpdateHoveredState(uint32_t wparam, Point pos) {
     int32_t idx = this->GetButtonAt(pos);
     if (idx < 0 || (wparam & 1) != 0) {
         if (idx < 0 || idx != this->pressed_btn || (wparam & 1) == 0) {
@@ -2229,8 +2229,8 @@ void VisShopButtons::UpdateHoveredState(uint32_t wparam, CPoint pos) {
 }
 
 // 4c137d (client: 4c5d36)
-int32_t VisShopButtons::GetButtonAt(CPoint pos) {
-    CPoint pt = pos - this->shop->rect.TopLeft();
+int32_t VisShopButtons::GetButtonAt(Point pos) {
+    Point pt = pos - this->shop->rect.TopLeft();
     int32_t idx = -1;
     for (int i = 0; i < 4; i++) {
         if (this->outer_rects[i].PtInRect(pt)) {
@@ -2437,8 +2437,8 @@ void VisShopDruid::DoOpen() {
     this->tips_update_flag = 0;
 
     main_wnd->vis_right_panel->RemoveChild(this->select_info_panel);
-    CRect& panel_rect = this->select_info_panel->GetRect();
-    CPoint pt(0x280 - panel_rect.Width(), 0);
+    Rect& panel_rect = this->select_info_panel->GetRect();
+    Point pt(0x280 - panel_rect.Width(), 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->select_info_panel->SetRect(&panel_rect);
     this->AddChild(this->select_info_panel);
@@ -2726,8 +2726,8 @@ void VisShopKaarg::DoOpen() {
     this->tips_update_flag = 0;
 
     main_wnd->vis_right_panel->RemoveChild(this->select_info_panel);
-    CRect& panel_rect = this->select_info_panel->GetRect();
-    CPoint pt(0x280 - panel_rect.Width(), 0);
+    Rect& panel_rect = this->select_info_panel->GetRect();
+    Point pt(0x280 - panel_rect.Width(), 0);
     panel_rect.OffsetRect(pt.x, pt.y);
     this->select_info_panel->SetRect(&panel_rect);
     this->AddChild(this->select_info_panel);

@@ -4,6 +4,7 @@
 #include <inttypes.h>
 
 #include <afx.h>
+#include "core/geom.h"
 #include "core/vec_util.h"
 #include "alm.h"
 #include "constants.h"
@@ -223,7 +224,7 @@ public:
     int32_t action_spell; // ac
     std::vector<uint16_t> actionTargets; // b0
     int32_t turn_angle; // c4
-    CPoint occupiedLocation; // c8
+    Point occupiedLocation; // c8
     std::vector<TokenEntry*> tokenEntries; //0xd0
     int32_t shopInventoryVisibleStart; // e4
     VisPlayingArea* pMapObject; // e8
@@ -308,7 +309,7 @@ public:
     void ReloadSprite(); // 46b91c (client: 46f688)
     SfxBank* GetSfxBank(); // 46978b (client: 46d507)
     const char* GetStatsHint(int32_t x, int32_t y); // 46d0f7 (client: 470e63)
-    void DrawStatsPanel(CRect* rect); // 46c124 (client: 46fe90)
+    void DrawStatsPanel(Rect* rect); // 46c124 (client: 46fe90)
     int32_t IsItemRestricted(TokenEntry* entry); // 46c0c9 (client: 46fe35)
 
 public:
@@ -377,16 +378,16 @@ public:
     std::vector<TransientVisualElement>* GetVisualElements() { return &this->visual_elements; } // 46f3f0 (client: 4730f0)
 
 public:
-    CPoint gap_0x0;
+    Point gap_0x0;
     uint8_t gap_0x8[0x1c];
-    CPoint gap_0x24;
-    CPoint gap_0x2c;
-    CPoint gap_0x34[2];
-    CPoint gap_0x44[2];
+    Point gap_0x24;
+    Point gap_0x2c;
+    Point gap_0x34[2];
+    Point gap_0x44[2];
     int32_t gap_0x54;
     double wobble_scale;
     double line_length;
-    std::vector<CPoint> circle_points;
+    std::vector<Point> circle_points;
     std::vector<TransientVisualElement> visual_elements; // 0x7c
     std::vector<double> arc_x;
     std::vector<double> arc_y;

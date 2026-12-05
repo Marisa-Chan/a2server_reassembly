@@ -6,6 +6,7 @@
 #include "2darray.h"
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/geom.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"
@@ -428,10 +429,10 @@ public:
 struct ScenarioLocation {
     int32_t kind = 0;
     int32_t id = 0;
-    CRect rect;
+    Rect rect;
 
     int GetId() { return this->id; } // 475150 (client: 477f20)
-    CRect& GetRect() { return this->rect; } // 475170 (client: 477c50)
+    Rect& GetRect() { return this->rect; } // 475170 (client: 477c50)
     int32_t GetKind() { return this->kind; }
 
     void Read(BinaryFile* fl); // scenario.dll: 10003a20

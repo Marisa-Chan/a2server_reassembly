@@ -3,6 +3,7 @@
 #include <array>
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/geom.h"
 #include "core/vec_util.h"
 #include "gfx.h"
 #include "main_window.h"
@@ -95,7 +96,7 @@ public:
     int32_t attack_anim_frame_cnt;
     std::vector<int32_t> idle_anim_frames;
     int32_t idle_anim_frame_cnt;
-    CRect selection;
+    Rect selection;
     int32_t dying;
     int32_t palette;
     std::array <CGamePalette*, 8> palettes;
@@ -195,7 +196,7 @@ public:
     int32_t tile_height;
     int32_t full_height;
     int32_t phases;
-    CRect selection;
+    Rect selection;
     int32_t shadow_y;
     char* anim_mask = nullptr;
     int32_t anim_frame_stride;

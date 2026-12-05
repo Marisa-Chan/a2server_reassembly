@@ -302,7 +302,7 @@ VisHatBrowserList::~VisHatBrowserList() {
 }
 
 // 44b60c (client: 44dd68)
-void VisHatBrowserList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
+void VisHatBrowserList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     if (this->state == 0 && idx == 0) {
         this->font->DrawTextWithShadow(pos.x + 5, pos.y, txt_patch.GetLine(0x71), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
         return;
@@ -323,12 +323,12 @@ void VisHatBrowserList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
 
     CString& item = this->entries[idx];
 
-    CRect saved_clip;
+    Rect saved_clip;
     GetClipRect(&saved_clip);
 
     pos.x += 5;
 
-    CRect clip(saved_clip);
+    Rect clip(saved_clip);
     clip.right = vis_scr_rect.left + 0xD9;
     SetClipRect(clip);
 
@@ -450,12 +450,12 @@ void VisHatBrowserDlg::OnCreate() {
 
     list->SetCaptionLabel((VisLabel*)this->FindChild(0x1a));
 
-    CRect list_rect = list->GetRect();
+    Rect list_rect = list->GetRect();
     VisScrollBar* scrollbar = new VisScrollBar(0xa, list_rect.right, list_rect.top, list_rect.right + 0x18, list_rect.bottom, nullptr);
     this->AddChild(scrollbar);
 
-    CPoint btn_center(0xc0, this->rect.Height() - 0x30);
-    CRect btn_rect(btn_center.x - 0x30, btn_center.y - 0xc, btn_center.x + 0x30, btn_center.y + 0xc);
+    Point btn_center(0xc0, this->rect.Height() - 0x30);
+    Rect btn_rect(btn_center.x - 0x30, btn_center.y - 0xc, btn_center.x + 0x30, btn_center.y + 0xc);
 #ifdef A2CLIENT
     // extend_servers.txt (44ef07): shift button row right (+4 instead of -0x48) for 704px width
     btn_rect.OffsetRect(4, 0);
@@ -770,7 +770,7 @@ HatPlayerScoreList::~HatPlayerScoreList() {
 }
 
 // server: none (client: 45265b)
-void HatPlayerScoreList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
+void HatPlayerScoreList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     (void)clr;
     if (!this->IsValidIndex(idx)) {
         return;
@@ -1116,7 +1116,7 @@ void VisHatSession::Draw() {
     int32_t hsz = idoff + 2 + num;
 
     rect.bottom = rect.top + 72 + ((hsz + 2) / 3) * 32;
-    CRect local_20 = ClientRectToScreen(rect);
+    Rect local_20 = ClientRectToScreen(rect);
 
     local_20.bottom -= 8;
     local_20.right -= 8;

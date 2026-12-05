@@ -1,6 +1,7 @@
 #pragma once
 
 #include <afx.h>
+#include "core/geom.h"
 #include <cstdint>
 #include "2darray.h"
 
@@ -27,7 +28,7 @@ public:
     virtual bool NeedsSetVideoMode() const { return false; }
 
     // Optional exclusive fullscreen fallback on the main thread (called from SetVideoMode).
-    virtual bool SetVideoMode(HWND hwnd, const CRect& disp_size) { return true; }
+    virtual bool SetVideoMode(HWND hwnd, const Rect& disp_size) { return true; }
 
     // Release all backend resources on the main thread (called after StopGfxPresenter).
     virtual void Shutdown() = 0;
@@ -44,9 +45,9 @@ public:
     // Present compose_buf (logical screen_size, 16-bit RGB565) to hwnd.
     virtual void Present(HWND hwnd,
                          const Vector2D<uint16_t>& compose_buf,
-                         const CRect& screen_size,
-                         const CRect& display_size,
-                         const CRect& dirty_rect) = 0;
+                         const Rect& screen_size,
+                         const Rect& display_size,
+                         const Rect& dirty_rect) = 0;
 };
 
 // Default DwmFlush() / Sleep(16) frame pacing helper reusable by backends.

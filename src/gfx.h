@@ -2,6 +2,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/geom.h"
 #include "core/vec_util.h"
 #include "2darray.h"
 
@@ -20,7 +21,7 @@ class CA16;
 class CGamePalette;
 
 
-extern CRect g_ScreenSize; //65fb78
+extern Rect g_ScreenSize; //65fb78
 
 
 extern CBmp64* g_bmp_t_back; //0066512c
@@ -142,8 +143,8 @@ extern Array2D<CBmp256*, 4, 32> g_ter_tiles; //665130
 extern CGameBitmap* g_TerDirtBmp; //665344
 
 
-void GetClipRect(CRect* r); // 454a0c (client: 45864c)
-void SetClipRect(CRect& r); // 4549ba (client: 4585fa)
+void GetClipRect(Rect* r); // 454a0c (client: 45864c)
+void SetClipRect(Rect& r); // 4549ba (client: 4585fa)
 
 void __cdecl SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b); // 4549e5 (client: 458625)
 void __cdecl CopyScreenBlock(int32_t sx, int32_t sy, int32_t w, int32_t h); // 454e40 (client: 458a80)
@@ -179,13 +180,13 @@ void __cdecl SetPixelColor(int32_t x, int32_t y, uint32_t clr); // 4586a4 (clien
 void __cdecl FillRectColor(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr); // 457dcc (client: 45ba0c)
 void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr); // 4579d8 (client: 45b618)
 void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_t clr); // 457aa6 (client: 45b6e6)
-void __cdecl ShadowRect(CRect rect, int shadow); // 457b6f (client: 45b7af)
+void __cdecl ShadowRect(Rect rect, int shadow); // 457b6f (client: 45b7af)
 
 void __cdecl FillRectBrightness(int32_t l, int32_t t, int32_t r, int32_t b, int32_t brightness); // 457c5d (client: 45b89d)
 void __cdecl PlotPixelBlend(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t alpha); // 4586fe (client: 45c32c)
 void __cdecl PlotGlowDot(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t alpha); // 4588ec (client: 45c51a)
 
-void __cdecl gfxFlushRect(const CRect& rect); // 454c74 (client: 4588b4)
+void __cdecl gfxFlushRect(const Rect& rect); // 454c74 (client: 4588b4)
 void __cdecl DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr); // 458035 (client: 45bc73)
 
 void __cdecl FlushScreen(); // 454e18 (client: 458a58)
@@ -200,16 +201,27 @@ uint32_t UnlockTerrainSurface(); // 45444f (client: 45808f)
 //uint32_t UnlockPrimarySurface(); // 454378 (client: 457fb8)
 
 
-extern CRect g_DisplaySize;
-void PresentPrimarySurfaceRect(const CRect& rect);
+extern Rect g_DisplaySize;
+void PresentPrimarySurfaceRect(const Rect& rect);
 void MarkFrameDirty();
 void StopGfxPresenter();
 bool ShouldRenderFrame();
-CPoint PhysicalToLogicalPoint(POINT pt);
-CPoint LogicalToPhysicalPoint(int32_t x, int32_t y);
-CRect LogicalToPhysicalRect(const CRect& rect);
-CRect PhysicalToLogicalRect(const CRect& rect);
+Point PhysicalToLogicalPoint(POINT pt);
+Point LogicalToPhysicalPoint(int32_t x, int32_t y);
+Rect LogicalToPhysicalRect(const Rect& rect);
+Rect PhysicalToLogicalRect(const Rect& rect);
 BOOL GetLogicalCursorPos(LPPOINT lpPoint);
+inline BOOL GetLogicalCursorPos(Point* pt) {
+    if (pt == nullptr) {
+        return FALSE;
+    }
+    POINT win_pt{};
+    BOOL ok = GetLogicalCursorPos(&win_pt);
+    if (ok) {
+        *pt = Point(win_pt);
+    }
+    return ok;
+}
 BOOL SetLogicalCursorPos(int32_t x, int32_t y);
 
 
@@ -271,13 +283,13 @@ public:
     int32_t GetHeight(); // 402a90 (client: 402860)
 
     std::vector<CString>& StrToArray(const char* str); // 45e959 (client: 462575) - internal
-    std::vector<CString>& StrSplitToFitWidth(const CRect& r, const char* str); // 45e35f (client: 461f7b) - internal
+    std::vector<CString>& StrSplitToFitWidth(const Rect& r, const char* str); // 45e35f (client: 461f7b) - internal
 
-    std::vector<CString>& StringArrayForRect(const CRect& r, const char* str); // 45eb1d (client: 462739)
-    void DrawTextLinesShadow(const CRect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t *clr, int32_t dy); // 45f6c2 (client: 4632dd)
-    void DrawTextLines(const CRect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy); // 45f33e (client: 462f5a)
+    std::vector<CString>& StringArrayForRect(const Rect& r, const char* str); // 45eb1d (client: 462739)
+    void DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t *clr, int32_t dy); // 45f6c2 (client: 4632dd)
+    void DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy); // 45f33e (client: 462f5a)
 
-    void DrawTextJustifyInRectShadow(const CRect& r, const char* str, uint16_t* clr, int32_t dy); // 45ed37 (client: 462953)
+    void DrawTextJustifyInRectShadow(const Rect& r, const char* str, uint16_t* clr, int32_t dy); // 45ed37 (client: 462953)
 
     void DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr); // 45f10b (client: 462d27)
     void DrawTextJustify(int32_t x, int32_t y, int32_t w, CString txt, uint16_t* clr); // 45eed7 (client: 462af3)

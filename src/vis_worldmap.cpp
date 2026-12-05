@@ -41,7 +41,7 @@ void VisGlobalMap::PopulateScenarioLocationFlags() {
         ScenarioLocation* loc = *pos++;
         this->locationPoints.push_back(loc->GetRect().TopLeft());
 
-        if (loc->GetRect().BottomRight() == CPoint(0, 0)) {
+        if (loc->GetRect().BottomRight() == Point(0, 0)) {
             this->locationAvailabilityFlags.push_back(1);
         } else {
             this->locationAvailabilityFlags.push_back(0);
@@ -52,7 +52,7 @@ void VisGlobalMap::PopulateScenarioLocationFlags() {
 
 // 4714e7 (client: 475245)
 void VisGlobalMap::Draw() {
-    CPoint screen_pt = this->rect.TopLeft();
+    Point screen_pt = this->rect.TopLeft();
     int32_t screen_x = screen_pt.x;
     int32_t screen_y = screen_pt.y;
     int32_t travel_arrived = 0;
@@ -72,7 +72,7 @@ void VisGlobalMap::Draw() {
     } else {
         if (this->travelProgress < 8) {
             ScenarioLocation* loc = ScenarioGetAvailableLocations()->front();
-            CPoint loc_pt = loc->GetRect().TopLeft();
+            Point loc_pt = loc->GetRect().TopLeft();
             this->targetLocationPoint = loc_pt;
             this->ComputeTravelRoute(this->currentLocationPoint.x, this->currentLocationPoint.y,
                 this->targetLocationPoint.x, this->targetLocationPoint.y);
@@ -83,7 +83,7 @@ void VisGlobalMap::Draw() {
     if (this->travelProgress == 0) {
         for (int32_t i = 0; i < static_cast<int32_t>(this->travelRoutePoints.size()); i++) {
             if (i % 8 == 0) {
-                CPoint& pt = this->travelRoutePoints[i];
+                Point& pt = this->travelRoutePoints[i];
                 int32_t w = this->ballmap->GetWidth(0);
                 int32_t h = this->ballmap->GetHeight(0);
                 this->ballmap->DrawSubRectMasked(screen_x + pt.x - w / 2, screen_y + pt.y - h / 2, 0, 0, w, h);
@@ -91,10 +91,10 @@ void VisGlobalMap::Draw() {
         }
         for (auto pos = ScenarioGetAvailableLocations()->begin(); pos != ScenarioGetAvailableLocations()->end();) {
             ScenarioLocation* loc = *pos++;
-            CPoint loc_pt = loc->GetRect().TopLeft();
+            Point loc_pt = loc->GetRect().TopLeft();
             if (this->umoirMapMode == 0) {
-                if (this->currentLocationPoint != CPoint(loc_pt.x, loc_pt.y)) {
-                    if (this->targetLocationPoint == CPoint(loc_pt.x, loc_pt.y)) {
+                if (this->currentLocationPoint != Point(loc_pt.x, loc_pt.y)) {
+                    if (this->targetLocationPoint == Point(loc_pt.x, loc_pt.y)) {
                         this->mission_flg->Draw(screen_x - 5 + loc_pt.x, screen_y - 0x29 + loc_pt.y,
                             this->mapFlagAnimationFrame, 0, 0);
                     } else {
@@ -114,7 +114,7 @@ void VisGlobalMap::Draw() {
         }
         for (int32_t i = 0; i < dot_count; i++) {
             if (i % 8 == 0) {
-                CPoint& pt = this->travelRoutePoints[i];
+                Point& pt = this->travelRoutePoints[i];
                 int32_t w = this->ballmap->GetWidth(0);
                 int32_t h = this->ballmap->GetHeight(0);
                 this->ballmap->DrawSubRectMasked(screen_x + pt.x - w / 2, screen_y + pt.y - h / 2, 0, 0, w, h);
@@ -145,7 +145,7 @@ void VisGlobalMap::Draw() {
             this->travelRoutePoints.clear();
             int32_t i;
             for (i = 0; i < static_cast<int32_t>(this->locationPoints.size()); i++) {
-                CPoint& pt = this->locationPoints[i];
+                Point& pt = this->locationPoints[i];
                 if (pt == this->targetLocationPoint) {
                     break;
                 }
@@ -187,8 +187,8 @@ void VisGlobalMap::Draw() {
         if (this->umoirMapMode == 0) {
             for (auto pos = locs->begin(); pos != locs->end();) {
                 ScenarioLocation* loc = *pos++;
-                CPoint loc_pt = loc->GetRect().TopLeft();
-                if (this->targetLocationPoint == CPoint(loc_pt.x, loc_pt.y)) {
+                Point loc_pt = loc->GetRect().TopLeft();
+                if (this->targetLocationPoint == Point(loc_pt.x, loc_pt.y)) {
                     ScenarioEnterLocation(loc);
                     break;
                 }
@@ -197,7 +197,7 @@ void VisGlobalMap::Draw() {
             ScenarioEnterLocation(locs->front());
         }
     }
-    this->UpdateHoveredLocation(CPoint(g_mousept.GetX(), g_mousept.GetY()));
+    this->UpdateHoveredLocation(Point(g_mousept.GetX(), g_mousept.GetY()));
 }
 
 
@@ -209,7 +209,7 @@ void VisGlobalMap::DoClose(uint32_t code) {
     if (this->routeAdjacencyMatrix != nullptr) {
         void** rows = static_cast<void**>(this->routeAdjacencyMatrix);
         for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
-            std::vector<CPoint>** row = static_cast<std::vector<CPoint>**>(rows[i]);
+            std::vector<Point>** row = static_cast<std::vector<Point>**>(rows[i]);
             for (int32_t j = 0; j < static_cast<int32_t>(this->graphNodePoints.size()); j++) {
                 if (row[j] != nullptr) {
                     delete row[j];
@@ -244,13 +244,13 @@ GlobalMapGraph::GlobalMapGraph() {
             int32_t offset = y * 640 + x;
             if (this->bmp_data[offset] == 2) {
                 this->nodeCount++;
-                this->nodePoints.push_back(CPoint(x, y));
+                this->nodePoints.push_back(Point(x, y));
             }
         }
     }
-    this->adjacencyMatrix = static_cast<std::vector<CPoint>***>(operator new(this->nodeCount * 4));
+    this->adjacencyMatrix = static_cast<std::vector<Point>***>(operator new(this->nodeCount * 4));
     for (int32_t i = 0; i < this->nodeCount; i++) {
-        this->adjacencyMatrix[i] = static_cast<std::vector<CPoint>**>(operator new(this->nodeCount * 4));
+        this->adjacencyMatrix[i] = static_cast<std::vector<Point>**>(operator new(this->nodeCount * 4));
     }
     for (int32_t i = 0; i < this->nodeCount; i++) {
         for (int32_t j = 0; j < this->nodeCount; j++) {
@@ -263,12 +263,12 @@ GlobalMapGraph::GlobalMapGraph() {
 
 // 47362d (client: 47737d)
 void GlobalMapGraph::BuildAdjacency() {
-    std::vector<CPoint> foundPoints;
-    std::vector<CPoint> reverseBuf;
+    std::vector<Point> foundPoints;
+    std::vector<Point> reverseBuf;
     for (int32_t i = 0; i < this->nodeCount; i++) {
         foundPoints.clear();
         foundPoints.push_back(this->nodePoints[i]);
-        CPoint node = this->nodePoints[i];
+        Point node = this->nodePoints[i];
         this->visitedGrid[node.x][node.y] = 1;
         this->floodPos = node;
         int32_t size;
@@ -276,18 +276,18 @@ void GlobalMapGraph::BuildAdjacency() {
             this->FloodFill(this->floodPos.x, this->floodPos.y, 2, &foundPoints);
             size = static_cast<int32_t>(foundPoints.size());
             if (size != 1) {
-                CPoint last = foundPoints[(static_cast<int32_t>(foundPoints.size()) - 1)];
+                Point last = foundPoints[(static_cast<int32_t>(foundPoints.size()) - 1)];
                 for (int32_t j = 0; j < this->nodeCount; j++) {
                     if (this->nodePoints[j] == last) {
                         if (this->adjacencyMatrix[i][j] == nullptr) {
-                            this->adjacencyMatrix[i][j] = new std::vector<CPoint>();
+                            this->adjacencyMatrix[i][j] = new std::vector<Point>();
                             VecInsertAt(*this->adjacencyMatrix[i][j], 0, &foundPoints);
                             reverseBuf.clear();
                             while (static_cast<int32_t>(foundPoints.size()) != 0) {
                                 VecInsertAt(reverseBuf, 0, foundPoints[0], 1);
                                 VecRemoveAt(foundPoints, 0, 1);
                             }
-                            this->adjacencyMatrix[j][i] = new std::vector<CPoint>();
+                            this->adjacencyMatrix[j][i] = new std::vector<Point>();
                             VecInsertAt(*this->adjacencyMatrix[j][i], 0, &reverseBuf);
                             foundPoints.push_back(this->nodePoints[i]);
                         }
@@ -306,7 +306,7 @@ GlobalMapGraph::~GlobalMapGraph() {
     if (this->adjacencyMatrix != nullptr) {
         for (int32_t i = 0; i < this->nodeCount; i++) {
             for (int32_t j = 0; j < this->nodeCount; j++) {
-                std::vector<CPoint>* cell = this->adjacencyMatrix[i][j];
+                std::vector<Point>* cell = this->adjacencyMatrix[i][j];
                 if (cell != nullptr) {
                     delete cell;
                 }
@@ -321,7 +321,7 @@ GlobalMapGraph::~GlobalMapGraph() {
 
 
 // 47391f (client: 47766f)
-int32_t GlobalMapGraph::FloodFill(int32_t x, int32_t y, uint16_t mark, std::vector<CPoint>* foundPoints) {
+int32_t GlobalMapGraph::FloodFill(int32_t x, int32_t y, uint16_t mark, std::vector<Point>* foundPoints) {
     int32_t centerOffset = y * 640 + x;
     for (int32_t nx = x - 1; nx <= x + 1; nx++) {
         if (nx < 0 || nx >= 640) {
@@ -331,22 +331,22 @@ int32_t GlobalMapGraph::FloodFill(int32_t x, int32_t y, uint16_t mark, std::vect
             if (ny < 0 || ny >= 480) {
                 continue;
             }
-            CPoint pt(nx, ny);
-            if (pt == CPoint(x, y)) {
+            Point pt(nx, ny);
+            if (pt == Point(x, y)) {
                 continue;
             }
             int32_t offset = ny * 640 + nx;
             if (this->bmp_data[offset] == 1) {
                 if (this->visitedGrid[nx][ny] == 0) {
                     this->visitedGrid[nx][ny] = mark;
-                    foundPoints->push_back(CPoint(nx, ny));
+                    foundPoints->push_back(Point(nx, ny));
                     if (this->FloodFill(nx, ny, mark + 1, foundPoints) == 0) {
                         return 0;
                     }
                 }
             } else if (this->bmp_data[offset] == 2) {
-                if (this->floodPos != CPoint(nx, ny)) {
-                    foundPoints->push_back(CPoint(nx, ny));
+                if (this->floodPos != Point(nx, ny)) {
+                    foundPoints->push_back(Point(nx, ny));
                     return 0;
                 }
             } else if (this->bmp_data[offset] == 1 && this->bmp_data[centerOffset] == 2 && this->visitedGrid[nx][ny] != 0) {
@@ -381,9 +381,9 @@ void GlobalMapGraph::FreePathmap() {
 
 // 473b4a (client: 47789a)
 void* GlobalMapGraph::TakeAdjacency(void* nodePoints) {
-    std::vector<CPoint>*** matrix = this->adjacencyMatrix;
+    std::vector<Point>*** matrix = this->adjacencyMatrix;
     this->adjacencyMatrix = nullptr;
-    VecInsertAt(*static_cast<std::vector<CPoint>*>(nodePoints), 0, &this->nodePoints);
+    VecInsertAt(*static_cast<std::vector<Point>*>(nodePoints), 0, &this->nodePoints);
     return matrix;
 }
 
@@ -443,7 +443,7 @@ void VisGlobalMap::OnCreate() {
     this->mapFlagAnimationFrame = 0;
     this->travelProgress = 0;
     this->hoveredLocationIndex = -1;
-    this->heroBitmapSize = CSize(0xA, 0x14);
+    this->heroBitmapSize = Size(0xA, 0x14);
 
     this->AddChild(new VisButton(4, 0x21C, 0x1C2, 0x21C, 0x1C2, " ", g_font1, clrsh_TechBlack, 0x7FFF, 0, nullptr));
 }
@@ -457,7 +457,7 @@ const char* VisGlobalMap::GetHint() {
     if (!this->partDetailsRect.IsRectNull()) {
         return nullptr;
     }
-    CPoint pt(g_mousept.GetX() - this->rect.left, g_mousept.GetY() - this->rect.top);
+    Point pt(g_mousept.GetX() - this->rect.left, g_mousept.GetY() - this->rect.top);
     for (int32_t i = 0; i < static_cast<int32_t>(this->locationHitRects.size()); i++) {
         if (this->locationHitRects[i].PtInRect(pt)) {
             if (this->locationAvailabilityFlags[i] == 0) {
@@ -471,18 +471,18 @@ const char* VisGlobalMap::GetHint() {
 
 
 // 473077 (client: 476dc7)
-int32_t VisGlobalMap::OnRButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisGlobalMap::OnRButtonDown(uint32_t wparam, Point pos) {
     // Binary builds the popup rect from heroDrawPoint, which nothing ever
     // writes (stays (0,0) from the ctor) — vanilla quirk, kept faithfully.
-    CRect popup_rect(CPoint(this->heroDrawPoint), this->heroBitmapSize);
-    CPoint screen_pt = this->rect.TopLeft();
-    pos -= CSize(screen_pt.x, screen_pt.y);
+    Rect popup_rect(Point(this->heroDrawPoint), this->heroBitmapSize);
+    Point screen_pt = this->rect.TopLeft();
+    pos -= Size(screen_pt.x, screen_pt.y);
     if (popup_rect.PtInRect(pos)) {
         int32_t count = static_cast<int32_t>(g_StructEnter.structure_list.size());
         if (count < 2) {
             count = 2;
         }
-        this->partDetailsRect = CRect(0x64, 0x64, 0x15E, count * 0x14 + 0x78);
+        this->partDetailsRect = Rect(0x64, 0x64, 0x15E, count * 0x14 + 0x78);
     }
     return 1;
 }
@@ -504,7 +504,7 @@ int32_t VisGlobalMap::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 
 // 473038 (client: 476d88)
-int32_t VisGlobalMap::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisGlobalMap::OnLButtonDown(uint32_t wparam, Point pos) {
     if (this->travelProgress == 0) {
         this->travelProgress = 8;
     } else {
@@ -515,7 +515,7 @@ int32_t VisGlobalMap::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 472d99 (client: 476ae9)
-int32_t VisGlobalMap::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisGlobalMap::OnMouseMove(uint32_t wparam, Point pos) {
     if (this->travelProgress == 0) {
         this->OnMapClick();
     }
@@ -525,7 +525,7 @@ int32_t VisGlobalMap::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 473175 (client: 476ec5)
-int32_t VisGlobalMap::OnRButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisGlobalMap::OnRButtonUp(uint32_t wparam, Point pos) {
     this->partDetailsRect.SetRectEmpty();
     return 1;
 }
@@ -546,13 +546,13 @@ int32_t VisGlobalMap::OnKeyDown(uint32_t wparam) {
 
 
 // 474f10 (client: 477c10)
-int32_t VisGlobalMap::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisGlobalMap::OnLButtonUp(uint32_t wparam, Point pos) {
     return 0;
 }
 
 
 // 471f08 (client: 475c66)
-void VisGlobalMap::DrawBackground(CRect* rect) {
+void VisGlobalMap::DrawBackground(Rect* rect) {
 }
 
 
@@ -564,7 +564,7 @@ VisGlobalMap::~VisGlobalMap() {
     if (this->routeAdjacencyMatrix != nullptr) {
         void** rows = static_cast<void**>(this->routeAdjacencyMatrix);
         for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
-            std::vector<CPoint>** row = static_cast<std::vector<CPoint>**>(rows[i]);
+            std::vector<Point>** row = static_cast<std::vector<Point>**>(rows[i]);
             for (int32_t j = 0; j < static_cast<int32_t>(this->graphNodePoints.size()); j++) {
                 if (row[j] != nullptr) {
                     delete row[j];
@@ -618,7 +618,7 @@ void VisGlobalMap::LoadBitmaps() {
     g_mousept.Update();
     this->hero_bmp = new CBmp64("graphics\\Global.Map\\Hero.bmp");
     g_mousept.Update();
-    this->heroBitmapSize = CSize(this->hero_bmp->GetWidth(0), this->hero_bmp->GetHeight(0));
+    this->heroBitmapSize = Size(this->hero_bmp->GetWidth(0), this->hero_bmp->GetHeight(0));
     this->flg_on_map = new CA16("graphics\\Global.Map\\FlagOnMap\\sprites.16a");
     this->flg_on_map->ResetPalette(0x10, 4, 0);
     g_mousept.Update();
@@ -710,13 +710,13 @@ void VisGlobalMap::FreeBitmaps() {
 
 // 472820 (client: 47657e)
 void VisGlobalMap::ComputeTravelRoute(int32_t fromX, int32_t fromY, int32_t toX, int32_t toY) {
-    if (CPoint(fromX, fromY) != CPoint(toX, toY)) {
+    if (Point(fromX, fromY) != Point(toX, toY)) {
         int32_t from_node = 0;
         int32_t to_node = 0;
         for (int32_t i = 0; i < static_cast<int32_t>(this->graphNodePoints.size()); i++) {
-            CPoint& node = this->graphNodePoints[i];
-            if (CPoint(fromX, fromY) != CPoint(node.x, node.y)) {
-                if (CPoint(toX, toY) == CPoint(node.x, node.y)) {
+            Point& node = this->graphNodePoints[i];
+            if (Point(fromX, fromY) != Point(node.x, node.y)) {
+                if (Point(toX, toY) == Point(node.x, node.y)) {
                     to_node = i;
                 }
             } else {
@@ -733,29 +733,29 @@ void VisGlobalMap::ComputeTravelRoute(int32_t fromX, int32_t fromY, int32_t toX,
         for (int32_t i = 1; i < static_cast<int32_t>(this->routeNodeIndices.size()); i++) {
             uint16_t prev = this->routeNodeIndices[i - 1];
             uint16_t cur = this->routeNodeIndices[i];
-            std::vector<CPoint>*** rows = static_cast<std::vector<CPoint>***>(this->routeAdjacencyMatrix);
+            std::vector<Point>*** rows = static_cast<std::vector<Point>***>(this->routeAdjacencyMatrix);
             VecAppend(this->travelRoutePoints, *rows[prev][cur]);
         }
         delete route;
     } else {
         this->travelRoutePoints.clear();
-        this->travelRoutePoints.push_back(CPoint(fromX, fromY));
-        this->travelRoutePoints.push_back(CPoint(toX, toY));
+        this->travelRoutePoints.push_back(Point(fromX, fromY));
+        this->travelRoutePoints.push_back(Point(toX, toY));
     }
 }
 
 
 // 472dca (client: 476b1a)
 void VisGlobalMap::OnMapClick() {
-    CPoint old_target = this->targetLocationPoint;
-    CPoint mouse(g_mousept.GetX(), g_mousept.GetY());
-    CPoint screen_pt = this->rect.TopLeft();
-    mouse -= CSize(screen_pt.x, screen_pt.y);
+    Point old_target = this->targetLocationPoint;
+    Point mouse(g_mousept.GetX(), g_mousept.GetY());
+    Point screen_pt = this->rect.TopLeft();
+    mouse -= Size(screen_pt.x, screen_pt.y);
     int32_t best_dist = 0x7FFFFFFF;
     ScenarioLocation* best_loc = nullptr;
     for (auto pos = ScenarioGetAvailableLocations()->begin(); pos != ScenarioGetAvailableLocations()->end();) {
         ScenarioLocation* loc = *pos++;
-        CPoint loc_pt = loc->GetRect().TopLeft();
+        Point loc_pt = loc->GetRect().TopLeft();
         int32_t dist = (loc_pt.x - mouse.x) * (loc_pt.x - mouse.x)
             + (loc_pt.y - mouse.y) * (loc_pt.y - mouse.y);
         if (dist < best_dist) {
@@ -773,15 +773,15 @@ void VisGlobalMap::OnMapClick() {
         this->hoveredLocationTitle = this->hoveredLocationTitle.Left(this->hoveredLocationTitle.GetLength() - 2);
         CString desc;
         MissionGetDescription(best_loc->GetKind(), best_loc->GetId(), &desc);
-        this->hoveredLocationLines = g_font2->StringArrayForRect(CRect(0x46, 0x30, 0x186, 0xC8), desc);
+        this->hoveredLocationLines = g_font2->StringArrayForRect(Rect(0x46, 0x30, 0x186, 0xC8), desc);
     }
 }
 
 
 // 472d4b (client: 476a9b)
-void VisGlobalMap::UpdateHoveredLocation(CPoint pos) {
-    CPoint screen_pt = this->rect.TopLeft();
-    pos -= CSize(screen_pt.x, screen_pt.y);
+void VisGlobalMap::UpdateHoveredLocation(Point pos) {
+    Point screen_pt = this->rect.TopLeft();
+    pos -= Size(screen_pt.x, screen_pt.y);
     ApplyCursor(g_Cursors[CURSOR_SELECT]);
 }
 
@@ -837,8 +837,8 @@ void VisGlobalMap::SearchRoute(uint16_t from, uint16_t to, GlobalMapRouteArray* 
         if (contained) {
             continue;
         }
-        std::vector<CPoint>*** rows = static_cast<std::vector<CPoint>***>(this->routeAdjacencyMatrix);
-        std::vector<CPoint>* segment = rows[from][n];
+        std::vector<Point>*** rows = static_cast<std::vector<Point>***>(this->routeAdjacencyMatrix);
+        std::vector<Point>* segment = rows[from][n];
         if (segment == nullptr) {
             continue;
         }

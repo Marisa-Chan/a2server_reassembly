@@ -7,6 +7,7 @@
 #include <afxtempl.h>
 #include "core/vec_util.h"
 #include <afxwin.h>
+#include "core/geom.h"
 #include "sound.h"
 #include "gameobj.h"
 #include "txtfile.h"
@@ -206,21 +207,21 @@ public:
     virtual void SetCursorOver(bool isOver); // 4d7a3a (client: 4dc34a)
     virtual void SetFocus(bool isFocus); // 4d7aa9 (client: 4dc3b9)
     virtual void Draw(); // 4d7c40 (client: 4dc550)
-    virtual void DrawBackground(CRect* rect); // 41ed60 (client: 420190)
+    virtual void DrawBackground(Rect* rect); // 41ed60 (client: 420190)
     virtual void Redraw(); // 4d7cc8 (client: 4dc5d8)
     virtual void Flush(); // 4d7d03 (client: 4dc613)
     virtual void WriteData(void* buf); // 4d7d99 (client: 4dc6a9)
     virtual uint32_t DataSize(); // 4d7d37 (client: 4dc647)
     virtual void ReadData(const void* buf); // 4d7e02 (client: 4dc712)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam); // 4d7fc9 (client: 4dc8d9)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos); // 41ed70 (client: 420950)
-    virtual int32_t OnWmUser(uint32_t wparam, CPoint pos); // 41ed80 (client: 4201a0)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos); // 438850 (client: 43a7c0)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos); // 438860 (client: 43a7d0)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos); // 438870 (client: 43a7e0)
-    virtual int32_t OnRButtonDown(uint32_t wparam, CPoint pos); // 438880 (client: 43a600)
-    virtual int32_t OnRButtonUp(uint32_t wparam, CPoint pos); // 438890 (client: 43a610)
-    virtual int32_t OnRButtonDblClk(uint32_t wparam, CPoint pos); // 41ed90 (client: 4201b0)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos); // 41ed70 (client: 420950)
+    virtual int32_t OnWmUser(uint32_t wparam, Point pos); // 41ed80 (client: 4201a0)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos); // 438850 (client: 43a7c0)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos); // 438860 (client: 43a7d0)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos); // 438870 (client: 43a7e0)
+    virtual int32_t OnRButtonDown(uint32_t wparam, Point pos); // 438880 (client: 43a600)
+    virtual int32_t OnRButtonUp(uint32_t wparam, Point pos); // 438890 (client: 43a610)
+    virtual int32_t OnRButtonDblClk(uint32_t wparam, Point pos); // 41ed90 (client: 4201b0)
     virtual int32_t OnKeyDown(uint32_t wparam); // 4388a0 (client: 43a620)
     virtual int32_t OnKeyUp(uint32_t wparam); // 41eda0 (client: 4201c0)
     virtual int32_t OnChar(uint32_t wparam); // 4388b0 (client: 43a630)
@@ -245,11 +246,11 @@ public:
     CVisualObject* FindChild(int32_t _id); // 4d7873 (client: 4dc183)
     CVisualObject* GetChildAt(POINT pt); // 4d7b48 (client: 4dc458)
 
-    void ClientPtToScreen(CPoint* out, const CPoint& _point); // split from 4d71f3 (client: 4dbb03)
-    void ClientRectToScreen(CRect* out, const CRect& _rect); // split from 4d7283 (client: 4dbb93)
+    void ClientPtToScreen(Point* out, const Point& _point); // split from 4d71f3 (client: 4dbb03)
+    void ClientRectToScreen(Rect* out, const Rect& _rect); // split from 4d7283 (client: 4dbb93)
 
-    CPoint ClientPtToScreen(const CPoint& _point); // split from 4d71f3 (client: 4dbb03)
-    CRect ClientRectToScreen(const CRect& _rect); // split from 4d7283 (client: 4dbb93)
+    Point ClientPtToScreen(const Point& _point); // split from 4d71f3 (client: 4dbb03)
+    Rect ClientRectToScreen(const Rect& _rect); // split from 4d7283 (client: 4dbb93)
 
     void SetLeftObj(CVisualObject* obj); // 4d82cd (client: 4dcbdd)
     void SetRightObj(CVisualObject* obj); // 4d82ec (client: 4dcbfc)
@@ -261,16 +262,16 @@ public:
     void FocusTo(CVisualObject* obj, bool update); // 4d7816 (client: 4dc126)
     void TabFocus(bool forward, bool update); // 4d7674 (client: 4dbf84)
 
-    void SetRect(RECT r); // split from 4d7178 (client: 4dba88)
-    void SetRect(const RECT* r); // split from 4d7178 (client: 4dba88)
+    void SetRect(const Rect& r); // split from 4d7178 (client: 4dba88)
+    void SetRect(const Rect* r); // split from 4d7178 (client: 4dba88)
     void SetRect(int32_t l, int32_t t, int32_t r, int32_t b); // split from 4d7178 (client: 4dba88)
 
     int32_t GetId() { return this->id; } // 4503f0 (client: 4530f0)
-    CRect& GetRect() { return this->rect; } // 41ed40 (client: 4205f0)
+    Rect& GetRect() { return this->rect; } // 41ed40 (client: 4205f0)
 
 public:
     int32_t id;
-    CRect rect;
+    Rect rect;
     uint32_t flags;
     std::vector<CVisualObject*> childs;
     CVisualObject* parent;
@@ -317,9 +318,9 @@ public:
     virtual ~VisButton(); // 450a40 (client: 453330)
 
     virtual void Draw() override; // 4d8f7e (client: 4dd88a)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4d958f (client: 4dde8b)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4d96a1 (client: 4ddf9d)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4d96e8 (client: 4ddfe4)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4d958f (client: 4dde8b)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4d96a1 (client: 4ddf9d)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4d96e8 (client: 4ddfe4)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4d9783 (client: 4de07f)
     virtual int32_t OnChar(uint32_t wparam) override; // 4d97d4 (client: 4de0d0)
 
@@ -349,11 +350,11 @@ public:
     virtual void WriteData(void* buf) override; // 4e3d90 (client: 4e9bc0)
     virtual void ReadData(const void* buf) override; // 4e3dc0 (client: 4e9bf0)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4df055 (client: 4e39d6)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4deb32 (client: 4e34b3)
-    virtual int32_t OnWmUser(uint32_t wparam, CPoint pos) override; // 4deebd (client: 4e383e)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4de701 (client: 4e3082)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4defc7 (client: 4e3948)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos) override; // 4e3df0 (client: 4e9c20)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4deb32 (client: 4e34b3)
+    virtual int32_t OnWmUser(uint32_t wparam, Point pos) override; // 4deebd (client: 4e383e)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4de701 (client: 4e3082)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4defc7 (client: 4e3948)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 4e3df0 (client: 4e9c20)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4df087 (client: 4e3a08)
 
     VisScrollBar(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* hint); // 4dde6a (client: 4e27eb)
@@ -372,11 +373,11 @@ public:
     int32_t mouse_on_plus;
     int32_t mousedown_on_hbox;
     int32_t down_on_part;
-    CRect btn_minus;
-    CRect btn_plus;
-    CRect horiz_box_pos;
-    CRect horiz_track_left;
-    CRect horiz_track_right;
+    Rect btn_minus;
+    Rect btn_plus;
+    Rect horiz_box_pos;
+    Rect horiz_track_left;
+    Rect horiz_track_right;
     int32_t val;
     int32_t val_max;
 
@@ -397,17 +398,17 @@ public:
     virtual uint32_t DataSize() override; // 4507e0 (client: 452ef0)
     virtual void ReadData(const void* buf) override; // 4dc0ea (client: 4e0a6d)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4dc62f (client: 4e0fb2)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4dc8a4 (client: 4e1227)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4dc73f (client: 4e10c2)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4dc832 (client: 4e11b5)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos) override; // 4dc86b (client: 4e11ee)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4dc8a4 (client: 4e1227)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4dc73f (client: 4e10c2)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4dc832 (client: 4e11b5)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 4dc86b (client: 4e11ee)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4dc8f6 (client: 4e1279)
 
     virtual int32_t IsValidIndex(int32_t idx); // 4dc528 (client: 4e0eab)
-    virtual void DrawItem(int32_t idx, CPoint pos, uint16_t* clr); // 4dc560 (client: 4e0ee3)
+    virtual void DrawItem(int32_t idx, Point pos, uint16_t* clr); // 4dc560 (client: 4e0ee3)
     virtual void SelectItem(int32_t idx); // 4dbe7f (client: 4e0802)
     virtual int32_t GetItemCount(); // 4507c0 (client: 452ed0)
-    virtual void DrawSelection(CPoint pos, const CRect& r); // 4dc4ee (client: 4e0e71)
+    virtual void DrawSelection(Point pos, const Rect& r); // 4dc4ee (client: 4e0e71)
 
     VisListBox(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // 4dbd31 (client: 4e06b5)
     VisListBox(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // 4dbc11 (client: 4e0596)
@@ -449,8 +450,8 @@ public:
     virtual uint32_t DataSize() override; // 450430 (client: 454500)
     virtual void ReadData(const void* buf) override; // 450410 (client: 4544e0)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4daa2b (client: 4df3b0)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4da22e (client: 4debaf)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4da37c (client: 4decfd)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4da22e (client: 4debaf)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4da37c (client: 4decfd)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4da3ed (client: 4ded6e)
     virtual int32_t OnChar(uint32_t wparam) override; // 4da96a (client: 4df2eb)
 
@@ -486,7 +487,7 @@ public:
     virtual void WriteData(void* buf) override; // 4504f0 (client: 452bb0)
     virtual uint32_t DataSize() override; // 4504e0 (client: 452ba0)
     virtual void ReadData(const void* buf) override; // 4506c0 (client: 453740)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4dacef (client: 4df674)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4dacef (client: 4df674)
 
     virtual int32_t GetIndex(int32_t y); // 4dac81 (client: 4df606)
 
@@ -510,9 +511,9 @@ public:
     virtual ~VisCheckBoxGroup(); // 450590 (client: 452c50)
     virtual void Draw() override; // 4dadf8 (client: 4df77d)
     virtual void ReadData(const void* buf) override; // 450510 (client: 452bd0)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4db134 (client: 4dfab9)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4db062 (client: 4df9e7)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos) override; // 450530 (client: 452bf0)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4db134 (client: 4dfab9)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4db062 (client: 4df9e7)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 450530 (client: 452bf0)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4db2d3 (client: 4dfc58)
     virtual int32_t OnChar(uint32_t wparam) override; // 4db20d (client: 4dfb92)
 
@@ -524,8 +525,8 @@ class VisRadioGroup : public VisRadioBase {
 public:
     virtual ~VisRadioGroup(); // 450720 (client: 4537a0)
     virtual void Draw() override; // 4db680 (client: 4e0005)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4dbb7b (client: 4e0500)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4db8e7 (client: 4e026c)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4dbb7b (client: 4e0500)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4db8e7 (client: 4e026c)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4dba0e (client: 4e0393)
     virtual int32_t OnChar(uint32_t wparam) override; // 4db993 (client: 4e0318)
 
@@ -555,14 +556,14 @@ class VisComboBox : public CVisualObject {
 public:
     virtual ~VisComboBox() = default; // 4e44c0 (client: 4e9860)
 
-    virtual void DrawBackground(CRect* rect) override; // 4e2481 (client: 4e6e05)
+    virtual void DrawBackground(Rect* rect) override; // 4e2481 (client: 4e6e05)
     virtual void Redraw() override; // 4e201e (client: 4e69a2)
     virtual void WriteData(void* buf) override; // 4e2031 (client: 4e69b5)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4e22d8 (client: 4e6c5c)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4e2410 (client: 4e6d94)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4e2410 (client: 4e6d94)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4e2422 (client: 4e6da6)
 
-    VisComboBox(int32_t _id, CRect r, const char* hint); // 4e1e10 (client: 4e6791)
+    VisComboBox(int32_t _id, Rect r, const char* hint); // 4e1e10 (client: 4e6791)
 
     void AddItem(const char* str); // 4e2053 (client: 4e69d7)
     void ToggleList(); // 4e2150 (client: 4e6ad4)
@@ -602,9 +603,9 @@ public:
 
     virtual void SetCursorOver(bool isOver) override; // 4e1cb6 (client: 4e6637)
     virtual void Draw() override; // 4e1d7d (client: 4e66fe)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4e1d5c (client: 4e66dd)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4e1d3b (client: 4e66bc)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4e1c16 (client: 4e6597)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4e1d5c (client: 4e66dd)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4e1d3b (client: 4e66bc)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4e1c16 (client: 4e6597)
 
     VisComboBoxButton(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, int32_t _frm, int32_t _msgid, int32_t _charid, const char* hint); // 4e1b5c (client: 4e64dd)
 public:
@@ -619,9 +620,9 @@ public:
 
     virtual void Draw() override; // 4d8994 (client: 4dd2a4)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4d8b99 (client: 4dd4a9)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4d8bba (client: 4dd4ca)
-    virtual int32_t OnWmUser(uint32_t wparam, CPoint pos) override; // 4d8bdb (client: 4dd4eb)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4d8c3f (client: 4dd54f)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4d8bba (client: 4dd4ca)
+    virtual int32_t OnWmUser(uint32_t wparam, Point pos) override; // 4d8bdb (client: 4dd4eb)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4d8c3f (client: 4dd54f)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4d8c60 (client: 4dd570)
 
     virtual void SelectItem(int32_t idx) override; // 4d889d (client: 4dd1ad)
@@ -645,9 +646,9 @@ class VisScreen : public CVisualObject {
 public:
     virtual ~VisScreen(); // 4df5ec (client: 4e3f6d)
     virtual void Draw() override; // 4df63d (client: 4e3fbe)
-    virtual void DrawBackground(CRect* rect) override; // 4df67c (client: 4e3ffd)
+    virtual void DrawBackground(Rect* rect) override; // 4df67c (client: 4e3ffd)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4dfbcd (client: 4e454e)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4dfee7 (client: 4e4868)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4dfee7 (client: 4e4868)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4dfc43 (client: 4e45c4)
 
     virtual void OnCreate(); // 450900 (client: 453380)
@@ -831,12 +832,12 @@ public:
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 440e54 (client: 4432bb)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 440ece (client: 443335)
 
-    VisMenuWnd(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, uint32_t unk, const CRect &_r); // 451990 (client: 453430)
+    VisMenuWnd(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameBitmap* _bitmap, uint32_t unk, const Rect &_r); // 451990 (client: 453430)
 
     void AddElement(CVisualObject *obj, int32_t height); // 440e11 (client: 443278)
 public:
     uint32_t gap_0x68;
-    CRect element_rect;
+    Rect element_rect;
 };
 
 
@@ -845,7 +846,7 @@ public:
 //60ae78
 class MenuButton : public VisButton {
 public:
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4dd933 (client: 4e22b6)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4dd933 (client: 4e22b6)
     virtual int32_t OnKeyDown(uint32_t wparam) override { return 0; } // 4dda31 (client: 4e23b2)
     virtual int32_t OnChar(uint32_t wparam); // 4dd9b3 (client: 4e2336)
 

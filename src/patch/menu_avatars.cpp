@@ -476,7 +476,7 @@ void Load() {
     // Painting goes through the game's draw target and clip rectangle, which
     // may be whatever the last drawn control left behind: both are put back
     // once every hero is painted, whatever became of the files.
-    CRect saved_clip;
+    Rect saved_clip;
     GetClipRect(&saved_clip);
     const DDSURFACEDESC saved_target = g_selDrawBitmap;
 

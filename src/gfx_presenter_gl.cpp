@@ -168,14 +168,14 @@ public:
 
     void Present(HWND hwnd,
                  const Vector2D<uint16_t>& compose_buf,
-                 const CRect& screen_size,
-                 const CRect& display_size,
-                 const CRect& dirty_rect) override {
+                 const Rect& screen_size,
+                 const Rect& display_size,
+                 const Rect& dirty_rect) override {
         if (compose_buf.IsNull() || hwnd == nullptr || ::IsIconic(hwnd)) {
             return;
         }
 
-        CRect r;
+        Rect r;
         if (!r.IntersectRect(&dirty_rect, &screen_size)) {
             return;
         }

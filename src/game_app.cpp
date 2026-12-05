@@ -212,7 +212,7 @@ void DistortMap::BuildScaleTable() {
 
 // 4aa29b (client: 4ae2cb)
 void DistortMap::RenderDistort(int32_t x, int32_t y) {
-    CRect clip;
+    Rect clip;
     GetClipRect(&clip);
     uint16_t* surface = (uint16_t*)g_selDrawBitmap.lpSurface;
 
@@ -220,36 +220,36 @@ void DistortMap::RenderDistort(int32_t x, int32_t y) {
         for (int32_t j = this->radius - 1; j >= 0; j--) {
             int32_t off_x = this->offsets[i][j * 2];
             int32_t off_y = this->offsets[i][j * 2 + 1];
-            CPoint pt(x + i, y + j);
+            Point pt(x + i, y + j);
             if (clip.PtInRect(pt)) {
-                CPoint src_pt(x + off_x, y + off_y);
+                Point src_pt(x + off_x, y + off_y);
                 if (clip.PtInRect(src_pt)) {
                     int32_t dst_idx = (y + j) * g_selDrawBitmap.dwWidth + (x + i);
                     int32_t src_idx = (y + off_y) * g_selDrawBitmap.dwWidth + (x + off_x);
                     surface[dst_idx] = surface[src_idx];
                 }
             }
-            CPoint pt2(x + i, y - j);
+            Point pt2(x + i, y - j);
             if (clip.PtInRect(pt2)) {
-                CPoint src_pt(x + off_x, y - off_y);
+                Point src_pt(x + off_x, y - off_y);
                 if (clip.PtInRect(src_pt)) {
                     int32_t dst_idx = (y - j) * g_selDrawBitmap.dwWidth + (x + i);
                     int32_t src_idx = (y - off_y) * g_selDrawBitmap.dwWidth + (x + off_x);
                     surface[dst_idx] = surface[src_idx];
                 }
             }
-            CPoint pt3(x - i, y + j);
+            Point pt3(x - i, y + j);
             if (clip.PtInRect(pt3)) {
-                CPoint src_pt(x - off_x, y + off_y);
+                Point src_pt(x - off_x, y + off_y);
                 if (clip.PtInRect(src_pt)) {
                     int32_t dst_idx = (y + j) * g_selDrawBitmap.dwWidth + (x - i);
                     int32_t src_idx = (y + off_y) * g_selDrawBitmap.dwWidth + (x - off_x);
                     surface[dst_idx] = surface[src_idx];
                 }
             }
-            CPoint pt4(x - i, y - j);
+            Point pt4(x - i, y - j);
             if (clip.PtInRect(pt4)) {
-                CPoint src_pt(x - off_x, y - off_y);
+                Point src_pt(x - off_x, y - off_y);
                 if (clip.PtInRect(src_pt)) {
                     int32_t dst_idx = (y - j) * g_selDrawBitmap.dwWidth + (x - i);
                     int32_t src_idx = (y - off_y) * g_selDrawBitmap.dwWidth + (x - off_x);

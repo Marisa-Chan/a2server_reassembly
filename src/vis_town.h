@@ -12,10 +12,10 @@ public:
 
     virtual const char* GetHint() override; // 4d1602 (client: 4d5f33)
     virtual void Draw() override; // 4ce886 (client: 4d31cd)
-    virtual void DrawBackground(CRect* rect) override; // 4ce719 (client: 4d3063)
+    virtual void DrawBackground(Rect* rect) override; // 4ce719 (client: 4d3063)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4ce3b8 (client: 4d2d05)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4ce4e5 (client: 4d2e32)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4ce50a (client: 4d2e57)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4ce4e5 (client: 4d2e32)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4ce50a (client: 4d2e57)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4ce4af (client: 4d2dfc)
 
     virtual void OnCreate() override; // 4cddad (client: 4d26fd)
@@ -26,8 +26,8 @@ public:
     virtual void FreeTownSfx(); // 4d184a (client: 4d617b)
 
     virtual void StartAmbientSfx(); // 4d1709 (client: 4d603a)
-    virtual int32_t HitTestHotspot(CPoint pos); // 4d10f0 (client: 4d5a27)
-    virtual void UpdateHoverState(CPoint pos); // 4d1429 (client: 4d5d5a)
+    virtual int32_t HitTestHotspot(Point pos); // 4d10f0 (client: 4d5a27)
+    virtual void UpdateHoverState(Point pos); // 4d1429 (client: 4d5d5a)
     virtual void UpdateAmbientEvents(); // 4d12cb (client: 4d5c02)
     virtual void LoadTownGfx(); // 4ceeef (client: 4d3836)
     virtual void FreeTownGfx(); // 4cfd0e (client: 4d4655)
@@ -72,19 +72,19 @@ public:
     int32_t guard_sound;
     CA16* spr_cur_bbird;
     std::vector<CA16*> spr_bbird;
-    CPoint bbird_position;
+    Point bbird_position;
     int32_t bbird_frame;
     uint32_t bbird_last_tick;
     int32_t bbird_delay;
     CA16* spr_cur_horse;
     std::vector<CA16*> spr_horse;
-    CPoint horse_position;
+    Point horse_position;
     int32_t horse_frame;
     int32_t horse_anim_index;
     uint32_t horse_last_tick;
     int32_t horse_delay;
     CA16* spr_dervish;
-    CPoint dervish_position;
+    Point dervish_position;
     int32_t dervish_frame;
     CA16* spr_tavern;
     CBmp64* bmp_tavern_hover;
@@ -121,12 +121,12 @@ public:
     virtual ~VisTownDruid(); // 4d6be0 (client: 4db4f0)
 
     virtual void Draw() override; // 4d2e99 (client: 4d77ca)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4d3f18 (client: 4d883c)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4d3f18 (client: 4d883c)
     virtual void DoOpen() override; // 4d1e80 (client: 4d67b1)
     virtual void LoadTownSfx() override; // 4d2aff (client: 4d7430)
     virtual void FreeTownSfx() override; // 4d2d1b (client: 4d764c)
     virtual void StartAmbientSfx() override; // 4d2ae3 (client: 4d7414)
-    virtual void UpdateHoverState(CPoint pos) override; // 4d359c (client: 4d7ec8)
+    virtual void UpdateHoverState(Point pos) override; // 4d359c (client: 4d7ec8)
     virtual void UpdateAmbientEvents() override; // 4d3922 (client: 4d824e)
     virtual void LoadTownGfx() override; // 4d2153 (client: 4d6a84)
     virtual void FreeTownGfx() override; // 4d27ff (client: 4d7130)
@@ -179,12 +179,12 @@ public:
 
     virtual const char* GetHint() override; // 4d6a1c (client: 4db32d)
     virtual void Draw() override; // 4d57b9 (client: 4da0dd)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4d6802 (client: 4db113)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4d6802 (client: 4db113)
     virtual void DoOpen() override; // 4d4592 (client: 4d8eb6)
     virtual void LoadTownSfx() override; // 4d54cf (client: 4d9df3)
     virtual void FreeTownSfx() override; // 4d5682 (client: 4d9fa6)
     virtual void StartAmbientSfx() override; // 4d54b5 (client: 4d9dd9)
-    virtual void UpdateHoverState(CPoint pos) override; // 4d5c9a (client: 4da5be)
+    virtual void UpdateHoverState(Point pos) override; // 4d5c9a (client: 4da5be)
     virtual void UpdateAmbientEvents() override; // 4d5ef0 (client: 4da814)
     virtual void LoadTownGfx() override; // 4d4866 (client: 4d918a)
     virtual void FreeTownGfx() override; // 4d5112 (client: 4d9a36)
@@ -229,7 +229,7 @@ public:
 //60a060
 class TownMenuListDialogVisualObject : public VisMenuWnd {
 public:
-    TownMenuListDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CRect& _r); // 44160e (client: 443bdd)
+    TownMenuListDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const Rect& _r); // 44160e (client: 443bdd)
 };
 
 #endif

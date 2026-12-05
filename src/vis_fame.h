@@ -13,11 +13,11 @@ public:
 
     virtual const char* GetHint() override; // 45db50 (client: 4616c0)
     virtual void Draw() override; // 45d7f9 (client: 461429)
-    virtual void DrawBackground(CRect* rect) override; // 45da6a (client: 461692)
+    virtual void DrawBackground(Rect* rect) override; // 45da6a (client: 461692)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 45d57f (client: 4611af)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 45d5f0 (client: 461220)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 45d6c3 (client: 4612f3)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 45d773 (client: 4613a3)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 45d5f0 (client: 461220)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 45d6c3 (client: 4612f3)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 45d773 (client: 4613a3)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 45d5be (client: 4611ee)
     virtual int32_t OnChar(uint32_t wparam) override; // 45d5d7 (client: 461207)
 
@@ -34,10 +34,10 @@ public:
     VisFameHall(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 45cd35 (client: 460965)
 public:
     CFameHall* fame;
-    std::vector<CRect> name_rects;
-    std::vector<CRect> rank_rects;
-    std::vector<CRect> score_rects;
-    CRect close_rect;
+    std::vector<Rect> name_rects;
+    std::vector<Rect> rank_rects;
+    std::vector<Rect> score_rects;
+    Rect close_rect;
     CBmp64* bmp_bkg;
     CBmp64* bmp_close_off;
     CBmp64* bmp_close_on;
@@ -53,11 +53,11 @@ public:
 
     virtual const char* GetHint() override; // 4aeda0 (client: 4b36e0)
     virtual void Draw() override; // 4ae7a3 (client: 4b30e3)
-    virtual void DrawBackground(CRect* rect) override; // 4ae926 (client: 4b3266)
+    virtual void DrawBackground(Rect* rect) override; // 4ae926 (client: 4b3266)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4ae57f (client: 4b2ebf)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4ae5be (client: 4b2efe)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4ae607 (client: 4b2f47)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4ae717 (client: 4b3057)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4ae5be (client: 4b2efe)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4ae607 (client: 4b2f47)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4ae717 (client: 4b3057)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4ae791 (client: 4b30d1)
 
     virtual void OnCreate() override; // 4adab6 (client: 4b23f6)
@@ -70,7 +70,7 @@ public:
     void FreeBitmaps(); // 4ae17a (client: 4b2aba)
     void ClearDocs(); // 4ae41b (client: 4b2d5b)
     void LoadDocs(); // 4ae3c6 (client: 4b2d06)
-    int32_t UpdateButtons(CPoint pos, bool is_down); // 4ae952 (client: 4b3292)
+    int32_t UpdateButtons(Point pos, bool is_down); // 4ae952 (client: 4b3292)
     void UpdateArrowStates(); // 4aec7a (client: 4b35ba)
     void NextDoc(); // 4ae638 (client: 4b2f78)
     void PrevDoc(); // 4ae6b3 (client: 4b2ff3)
@@ -85,9 +85,9 @@ public:
     CBmp64* bmp_cur_ok;
     int32_t selected_doc;
     uint32_t gap_0xbc;
-    CRect rect_prev;
-    CRect rect_next;
-    CRect rect_ok;
+    Rect rect_prev;
+    Rect rect_next;
+    Rect rect_ok;
     uint32_t gap_0xf0;
     uint32_t visible_flag;
 };
@@ -107,7 +107,7 @@ struct FameDocumentView {
     CBmp64* picture;
     CString str;
     std::vector<CString> wrapped_lines;
-    CRect rect;
+    Rect rect;
     uint32_t gap_x34;
     uint32_t top_line;
 

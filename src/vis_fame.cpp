@@ -29,7 +29,7 @@
 
 // 4ae7a3 (client: 4b30e3)
 void VisFameDocument::Draw() {
-    CPoint top_left = this->rect.TopLeft();
+    Point top_left = this->rect.TopLeft();
     if (this->visible_flag != 0) {
         LockBackSurface();
         FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
@@ -129,7 +129,7 @@ void VisFameDocument::LoadDocs() {
 
 
 // 4ae952 (client: 4b3292)
-int32_t VisFameDocument::UpdateButtons(CPoint pos, bool is_down) {
+int32_t VisFameDocument::UpdateButtons(Point pos, bool is_down) {
     pos -= this->rect.TopLeft();
     if (this->rect_prev.PtInRect(pos)) {
         this->bmp_cur_left = this->bmp_leftarrow[is_down ? 2 : 1];
@@ -211,7 +211,7 @@ int32_t VisFameDocument::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
 
 
 // 4ae5be (client: 4b2efe)
-int32_t VisFameDocument::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisFameDocument::OnMouseMove(uint32_t wparam, Point pos) {
     int32_t hit = this->UpdateButtons(pos, (wparam & 1) != 0);
     this->UpdateArrowStates();
     if (hit != -1) {
@@ -223,7 +223,7 @@ int32_t VisFameDocument::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 4ae607 (client: 4b2f47)
-int32_t VisFameDocument::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisFameDocument::OnLButtonDown(uint32_t wparam, Point pos) {
     this->UpdateButtons(pos, (wparam & 1) != 0);
     this->UpdateArrowStates();
     return 1;
@@ -231,7 +231,7 @@ int32_t VisFameDocument::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 4ae717 (client: 4b3057)
-int32_t VisFameDocument::OnLButtonUp(uint32_t wparam, CPoint pos) {
+int32_t VisFameDocument::OnLButtonUp(uint32_t wparam, Point pos) {
     int32_t hit = this->UpdateButtons(pos, (wparam & 1) != 0);
     if (hit == 1) {
         this->PrevDoc();
@@ -254,7 +254,7 @@ void VisFameDocument::DoOpen() {
     this->LoadBitmaps();
     this->LoadDocs();
     this->selected_doc = 0;
-    this->UpdateButtons(CPoint(0, 0), false);
+    this->UpdateButtons(Point(0, 0), false);
     this->UpdateArrowStates();
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
@@ -285,7 +285,7 @@ int32_t VisFameDocument::OnKeyDown(uint32_t wparam) {
 
 
 // 4ae926 (client: 4b3266)
-void VisFameDocument::DrawBackground(CRect* rect) {
+void VisFameDocument::DrawBackground(Rect* rect) {
     (void)rect;
 }
 
@@ -312,7 +312,7 @@ VisFameDocument::~VisFameDocument() {
 
 // 45d7f9 (client: 461429)
 void VisFameHall::Draw() {
-    CPoint top_left = this->rect.TopLeft();
+    Point top_left = this->rect.TopLeft();
     CString str;
     if (this->visible_flag != 0) {
         LockBackSurface();
@@ -343,15 +343,15 @@ void VisFameHall::OnCreate() {
     this->bmp_close_off = nullptr;
     this->bmp_close_on = nullptr;
     this->snd_close = nullptr;
-    this->close_rect = CRect(CPoint(0x230, 0x1A0), CSize(0x2C, 0x20));
+    this->close_rect = Rect(Point(0x230, 0x1A0), Size(0x2C, 0x20));
     this->AddChild(new VisButton(4, 0, 0, 0, 0, "", g_font1, clrsh_TechBlack, 0x445, 0, nullptr));
     this->visible_flag = 0;
 }
 
 
 // 45d5f0 (client: 461220)
-int32_t VisFameHall::OnMouseMove(uint32_t wparam, CPoint pos) {
-    CPoint top_left = this->rect.TopLeft();
+int32_t VisFameHall::OnMouseMove(uint32_t wparam, Point pos) {
+    Point top_left = this->rect.TopLeft();
     if (g_mousept.GetCursorSprite() != g_Cursors[CURSOR_SELECT]->GetSprite()) {
         g_Cursors[CURSOR_SELECT]->Use();
     }
@@ -369,8 +369,8 @@ int32_t VisFameHall::OnMouseMove(uint32_t wparam, CPoint pos) {
 
 
 // 45d6c3 (client: 4612f3)
-int32_t VisFameHall::OnLButtonDown(uint32_t wparam, CPoint pos) {
-    CPoint top_left = this->rect.TopLeft();
+int32_t VisFameHall::OnLButtonDown(uint32_t wparam, Point pos) {
+    Point top_left = this->rect.TopLeft();
     if ((this->close_rect + top_left).PtInRect(pos)) {
         CSound::Play((CSound&)this->snd_close);
         this->bmp_cur_close = this->bmp_close_on;
@@ -382,8 +382,8 @@ int32_t VisFameHall::OnLButtonDown(uint32_t wparam, CPoint pos) {
 
 
 // 45d773 (client: 4613a3)
-int32_t VisFameHall::OnLButtonUp(uint32_t wparam, CPoint pos) {
-    CPoint top_left = this->rect.TopLeft();
+int32_t VisFameHall::OnLButtonUp(uint32_t wparam, Point pos) {
+    Point top_left = this->rect.TopLeft();
     if ((this->close_rect + top_left).PtInRect(pos)) {
         this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
     }
@@ -448,7 +448,7 @@ const char* VisFameHall::GetHint() {
 
 
 // 45da6a (client: 461692)
-void VisFameHall::DrawBackground(CRect* rect) {
+void VisFameHall::DrawBackground(Rect* rect) {
     (void)rect;
 }
 
@@ -458,9 +458,9 @@ void VisFameHall::UpdateRects() {
     for (int32_t i = 0; i < static_cast<int32_t>(this->name_rects.size()); i++) {
         int32_t font_h = g_font4->GetHeight();
         int32_t y = (int32_t)(font_h * (i * 1.5)) + 0x91;
-        this->rank_rects[i] = CRect(CPoint(0x91, y), CSize(0x19, font_h));
-        this->name_rects[i] = CRect(CPoint(0xAF, y), CSize(200, font_h));
-        this->score_rects[i] = CRect(CPoint(0x181, y), CSize(100, font_h));
+        this->rank_rects[i] = Rect(Point(0x91, y), Size(0x19, font_h));
+        this->name_rects[i] = Rect(Point(0xAF, y), Size(200, font_h));
+        this->score_rects[i] = Rect(Point(0x181, y), Size(100, font_h));
     }
 }
 
@@ -605,14 +605,14 @@ void FameDocumentView::Draw(int32_t x, int32_t y) {
     }
 
     uint16_t* clr = palette_brown_derby->GetPalette(0);
-    CRect r = this->rect + CPoint(x, y);
+    Rect r = this->rect + Point(x, y);
     g_font4->DrawTextLines(r, this->top_line, this->top_line + 0x15, this->wrapped_lines, clr, 0);
 }
 
 // 4ac0af (client: 4b00bf)
 void FameDocumentView::LoadDocument() {
     this->Clear();
-    this->rect = CRect(CPoint(0x5c, 0x48), CSize(0x1c8, 0x158));
+    this->rect = Rect(Point(0x5c, 0x48), Size(0x1c8, 0x158));
 
     char buffer[1024];
     if (this->is_text == 0) {

@@ -4,6 +4,7 @@
 #include <array>
 #include <vector>
 #include <afx.h>
+#include "core/geom.h"
 
 template <class T, std::size_t XW, std::size_t XH>
 struct Array2D : protected std::array<T, (XW* XH)> {
@@ -35,7 +36,7 @@ public:
         return this->at(x + y * XW);
     }
 
-    T& At(const CPoint& p) {
+    T& At(const Point& p) {
         return this->at(p.x + p.y * XW);
     }
 
@@ -47,7 +48,7 @@ public:
         return this->at(x + y * XW);
     }
 
-    T& operator()(const CPoint& p) {
+    T& operator()(const Point& p) {
         return this->at(p.x + p.y * XW);
     }
 
@@ -67,7 +68,7 @@ public:
         return this->at(x + y * XW);
     }
 
-    T At(const CPoint& p) const {
+    T At(const Point& p) const {
         return this->at(p.x + p.y * XW);
     }
 
@@ -75,8 +76,8 @@ public:
         return this->at(n);
     }
 
-    CPoint Size() const {
-        return CPoint(XW, XH);
+    Point Size() const {
+        return Point(XW, XH);
     }
 
     size_t GetID(uint32_t x, uint32_t y) const {
@@ -87,11 +88,11 @@ public:
         return -1;
     }
 
-    CPoint GetPos(size_t id) const {
+    Point GetPos(size_t id) const {
         if (id >= 0 && id < this->size()) {
-            return CPoint(id % XW, id / XW);
+            return Point(id % XW, id / XW);
         }
-        return CPoint(-1, -1);
+        return Point(-1, -1);
     }
 
     uint32_t Width() const {
@@ -134,7 +135,7 @@ public:
         this->Resize(w, h);
     }
 
-    Vector2D(const CPoint& sz) {
+    Vector2D(const Point& sz) {
         this->Resize(sz);
     }
 
@@ -144,7 +145,7 @@ public:
         return tmp;
     }
 
-    void Resize(const CPoint& sz) {
+    void Resize(const Point& sz) {
         this->_w = sz.x;
         this->_h = sz.y;
         this->resize(this->_w * _h);
@@ -164,7 +165,7 @@ public:
         return this->at(x + y * _w);
     }
 
-    T& At(const CPoint& p) {
+    T& At(const Point& p) {
         return this->at(p.x + p.y * _w);
     }
 
@@ -176,7 +177,7 @@ public:
         return this->at(x + y * _w);
     }
 
-    T& operator()(const CPoint& p) {
+    T& operator()(const Point& p) {
         return this->at(p.x + p.y * _w);
     }
 
@@ -192,8 +193,8 @@ public:
         return &(this->at(y * _w));
     }
 
-    CPoint Size() const {
-        return CPoint(this->_w, this->_h);
+    Point Size() const {
+        return Point(this->_w, this->_h);
     }
 
     size_t GetID(uint32_t x, uint32_t y) const {
@@ -204,11 +205,11 @@ public:
         return -1;
     }
 
-    CPoint GetPos(size_t id) const {
+    Point GetPos(size_t id) const {
         if (id >= 0 && id < this->size()) {
-            return CPoint(id % this->_w, id / this->_w);
+            return Point(id % this->_w, id / this->_w);
         }
-        return CPoint(-1, -1);
+        return Point(-1, -1);
     }
 
     uint32_t Width() const {

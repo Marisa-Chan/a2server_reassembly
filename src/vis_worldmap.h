@@ -21,16 +21,16 @@ public:
     void LoadPathmap(); // 473508 (client: 477258)
     void FreePathmap(); // 4735e2 (client: 477332)
     void BuildAdjacency(); // 47362d (client: 47737d)
-    int32_t FloodFill(int32_t x, int32_t y, uint16_t mark, std::vector<CPoint>* foundPoints); // 47391f (client: 47766f)
+    int32_t FloodFill(int32_t x, int32_t y, uint16_t mark, std::vector<Point>* foundPoints); // 47391f (client: 47766f)
 
 public:
     CBmp256* pathmap; //0x0
     int32_t nodeCount; //0x4
-    std::vector<CPoint>*** adjacencyMatrix; //0x8
-    std::vector<CPoint> nodePoints; //0xc
+    std::vector<Point>*** adjacencyMatrix; //0x8
+    std::vector<Point> nodePoints; //0xc
     uint16_t visitedGrid[640][480]; //0x20
     uint8_t* bmp_data; // 0x96020
-    CPoint floodPos; // 0x96024
+    Point floodPos; // 0x96024
 };
 
 //60b760
@@ -40,13 +40,13 @@ public:
 
     virtual const char* GetHint() override; // 472729 (client: 476487)
     virtual void Draw() override; // 4714e7 (client: 475245)
-    virtual void DrawBackground(CRect* rect) override; // 471f08 (client: 475c66)
+    virtual void DrawBackground(Rect* rect) override; // 471f08 (client: 475c66)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 472cc5 (client: 476a15)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 472d99 (client: 476ae9)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 473038 (client: 476d88)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 474f10 (client: 477c10)
-    virtual int32_t OnRButtonDown(uint32_t wparam, CPoint pos) override; // 473077 (client: 476dc7)
-    virtual int32_t OnRButtonUp(uint32_t wparam, CPoint pos) override; // 473175 (client: 476ec5)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 472d99 (client: 476ae9)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 473038 (client: 476d88)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 474f10 (client: 477c10)
+    virtual int32_t OnRButtonDown(uint32_t wparam, Point pos) override; // 473077 (client: 476dc7)
+    virtual int32_t OnRButtonUp(uint32_t wparam, Point pos) override; // 473175 (client: 476ec5)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4726e6 (client: 47642a)
     virtual int32_t OnChar(uint32_t wparam) override; // 4726cc (client: 476444)
 
@@ -54,13 +54,13 @@ public:
     virtual void DoOpen() override; // 47115d (client: 474ebb)
     virtual void DoClose(uint32_t code) override; // 471367 (client: 4750c5)
 
-    void SetTravelOrigin(const CPoint& pt) { this->currentLocationPoint = pt; } // 4972a0 (client: 49a880)
+    void SetTravelOrigin(const Point& pt) { this->currentLocationPoint = pt; } // 4972a0 (client: 49a880)
 
     void RebuildScenarioLocations(); // 47024a (client: 473faa)
     void PopulateScenarioLocationFlags(); // 47025d (client: 473fbd)
     void ComputeTravelRoute(int32_t fromX, int32_t fromY, int32_t toX, int32_t toY); // 472820 (client: 47657e)
     void OnMapClick(); // 472dca (client: 476b1a)
-    void UpdateHoveredLocation(CPoint pos); // 472d4b (client: 476a9b)
+    void UpdateHoveredLocation(Point pos); // 472d4b (client: 476a9b)
     void FreeBitmaps(); // 470cd9 (client: 474a37)
     void FreeSamples(); // 470571 (client: 4742cf)
     void LoadBitmaps(); // 4705c2 (client: 474320)
@@ -86,14 +86,14 @@ public:
     CBmp64* scrollp3_bmp; //0x9c
     CBmp64* scrollp2_bmp; //0xa0
     std::vector<uint16_t> locationAvailabilityFlags; //0xa4
-    std::vector<CRect> locationHitRects; //0xb8
-    std::vector<CPoint> locationPoints; //0xcc
-    std::vector<CPoint> travelRoutePoints; //0xe0
-    CSize heroBitmapSize; //0xf4
-    CPoint heroDrawPoint; //0xfc
-    CPoint currentLocationPoint; //0x104
-    CPoint targetLocationPoint; //0x10c
-    CRect partDetailsRect; //0x114
+    std::vector<Rect> locationHitRects; //0xb8
+    std::vector<Point> locationPoints; //0xcc
+    std::vector<Point> travelRoutePoints; //0xe0
+    Size heroBitmapSize; //0xf4
+    Point heroDrawPoint; //0xfc
+    Point currentLocationPoint; //0x104
+    Point targetLocationPoint; //0x10c
+    Rect partDetailsRect; //0x114
     int32_t hoveredLocationIndex; //0x124
     int32_t mapFlagAnimationFrame; //0x128
     int32_t travelProgress; //0x12c
@@ -102,7 +102,7 @@ public:
     uint32_t bestRouteCost; //0x138
     GlobalMapRouteArray routeNodeIndices; //0x13c
     void* routeAdjacencyMatrix; //0x154
-    std::vector<CPoint> graphNodePoints; //0x158
+    std::vector<Point> graphNodePoints; //0x158
     std::vector<DWORD> locationMetadata; //0x16c
     CSound snd_scrollup; //0x180
     CSound snd_scrolldn; //0x184

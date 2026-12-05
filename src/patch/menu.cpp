@@ -84,7 +84,7 @@ void Load() {
 void Draw() {
     LockBackSurface();
 
-    const CRect& pRect = g_ScreenSize;
+    const Rect& pRect = g_ScreenSize;
 
     int32_t xMin = pRect.right / 2 - 320;
     int32_t yMin = pRect.bottom / 2 - 240;
@@ -128,7 +128,7 @@ void Reset() {
 }
 
 void Hover(VisMainMenu* menu, int32_t x, int32_t y, uint32_t buttons, bool is_button_down) {
-    const CRect& pRect = g_ScreenSize;
+    const Rect& pRect = g_ScreenSize;
 
     int32_t xMin = pRect.right / 2 - 320;
     int32_t yMin = pRect.bottom / 2 - 240;

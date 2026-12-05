@@ -437,7 +437,7 @@ bool MouseOverMagic() {
         return false;
     }
 
-    CPoint cursor = g_mousept.pos;
+    Point cursor = g_mousept.pos;
     return wnd->vis_spellbook->HitTestSpellCell(&cursor) >= 0;
 }
 
@@ -453,7 +453,7 @@ bool MouseOverItem() {
     }
 
     VisBagInventory* inv = wnd->vis_invtype1;
-    CRect screen_rect = inv->ClientRectToScreen(inv->rect);
+    Rect screen_rect = inv->ClientRectToScreen(inv->rect);
     if (!screen_rect.PtInRect(g_mousept.pos)) {
         return false;
     }

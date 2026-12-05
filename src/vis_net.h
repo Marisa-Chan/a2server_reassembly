@@ -23,7 +23,7 @@ public:
     virtual ~VisServerScreen(); // 450ae0 (client: 4547e0)
 
     virtual void Draw() override; // 44dbe0 (client: 450f0b)
-    virtual void DrawBackground(CRect* rect) override; // 44dbae (client: 450ed9)
+    virtual void DrawBackground(Rect* rect) override; // 44dbae (client: 450ed9)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 44e7c8 (client: 451aed)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 44e6de (client: 451a03)
     virtual void OnCreate() override; // 44d909 (client: 450c31)
@@ -71,7 +71,7 @@ private:
 public:
     int32_t selected;
     AvailNetSession* sessions;
-    CRect net_rect;
+    Rect net_rect;
     std::vector<std::vector<CString>*> cached_player_rows;
 };
 
@@ -153,7 +153,7 @@ public:
     VisNetMapList(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint, int32_t* p_selected_map_index); // 44ffd0 (client: 4541f0)
 
     virtual const char* GetHint() override; // 44b2bf (client: 44d9ec)
-    virtual void DrawItem(int32_t idx, CPoint pos, uint16_t* clr) override; // 44b09e (client: 44d7cb)
+    virtual void DrawItem(int32_t idx, Point pos, uint16_t* clr) override; // 44b09e (client: 44d7cb)
 
     int32_t* p_selected_map_index; // 0x94
 };
@@ -165,7 +165,7 @@ public:
 
     VisNetChatList(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // 450080 (client: 4542a0)
 
-    virtual void DrawItem(int32_t idx, CPoint pos, uint16_t* clr) override; // 44c63d (client: 44f962)
+    virtual void DrawItem(int32_t idx, Point pos, uint16_t* clr) override; // 44c63d (client: 44f962)
 
     std::vector<void*> colors; // 0x94
 };
@@ -177,7 +177,7 @@ public:
 
     VisNetPlayerList(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // 450180 (client: 4543a0)
 
-    virtual void DrawItem(int32_t idx, CPoint pos, uint16_t* clr) override; // 44c71d (client: 44fa42)
+    virtual void DrawItem(int32_t idx, Point pos, uint16_t* clr) override; // 44c71d (client: 44fa42)
 
     std::vector<void*> colors; // 0x94
 };

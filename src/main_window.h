@@ -3,6 +3,7 @@
 #include <afx.h>
 #include "core/vec_util.h"
 #include <afxwin.h>
+#include "core/geom.h"
 #include "vis_core.h"
 #include "vis_fame.h"
 #include "mouse.h"
@@ -401,8 +402,38 @@ public:
     BOOL UpdateWindow() { return ::UpdateWindow(this->m_hWnd); }
     BOOL IsIconic() const { return ::IsIconic(this->m_hWnd); }
     BOOL GetClientRect(LPRECT rc) const { return ::GetClientRect(this->m_hWnd, rc); }
+    BOOL GetClientRect(Rect* rc) const {
+        RECT win_rc{};
+        BOOL ok = ::GetClientRect(this->m_hWnd, &win_rc);
+        if (ok && rc != nullptr) {
+            *rc = Rect(win_rc);
+        }
+        return ok;
+    }
     BOOL ClientToScreen(LPPOINT pt) const { return ::ClientToScreen(this->m_hWnd, pt); }
+    BOOL ClientToScreen(Point* pt) const {
+        if (pt == nullptr) {
+            return FALSE;
+        }
+        POINT win_pt = ToWinPoint(*pt);
+        BOOL ok = ::ClientToScreen(this->m_hWnd, &win_pt);
+        if (ok) {
+            *pt = Point(win_pt);
+        }
+        return ok;
+    }
     BOOL ScreenToClient(LPPOINT pt) const { return ::ScreenToClient(this->m_hWnd, pt); }
+    BOOL ScreenToClient(Point* pt) const {
+        if (pt == nullptr) {
+            return FALSE;
+        }
+        POINT win_pt = ToWinPoint(*pt);
+        BOOL ok = ::ScreenToClient(this->m_hWnd, &win_pt);
+        if (ok) {
+            *pt = Point(win_pt);
+        }
+        return ok;
+    }
     BOOL DestroyWindow() { return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : FALSE; }
 
     MainWindow(); // 4837e1 (client: 48750d)
@@ -434,8 +465,8 @@ public:
     void MarkHatSessionEnded(); // 495743 (client: none)
 #ifndef A2CLIENT
     void OnSizing(UINT, LPRECT); // 495ab2 (client: none)
-    void OnNcMouseMove(UINT, CPoint); // 495b9c (client: none)
-    void OnNcLButtonDown(UINT, CPoint); // 495c6e (client: none)
+    void OnNcMouseMove(UINT, Point); // 495b9c (client: none)
+    void OnNcLButtonDown(UINT, Point); // 495c6e (client: none)
 #endif
     
 public:

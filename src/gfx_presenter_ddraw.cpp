@@ -98,7 +98,7 @@ public:
         return needs_exclusive_mode_;
     }
 
-    bool SetVideoMode(HWND hwnd, const CRect& disp_size) override {
+    bool SetVideoMode(HWND hwnd, const Rect& disp_size) override {
         if (!needs_exclusive_mode_ && surface_ != nullptr) {
             return true;
         }
@@ -193,14 +193,14 @@ public:
 
     void Present(HWND hwnd,
                  const Vector2D<uint16_t>& compose_buf,
-                 const CRect& screen_size,
-                 const CRect& display_size,
-                 const CRect& dirty_rect) override {
+                 const Rect& screen_size,
+                 const Rect& display_size,
+                 const Rect& dirty_rect) override {
         if (compose_buf.IsNull() || hwnd == nullptr || ::IsIconic(hwnd)) {
             return;
         }
 
-        CRect r;
+        Rect r;
         if (!r.IntersectRect(&dirty_rect, &screen_size)) {
             return;
         }
@@ -309,7 +309,7 @@ private:
         dib_lut_ready_ = true;
     }
 
-    void PresentWindowedGdiRect(HWND hwnd, const Vector2D<uint16_t>& compose_buf, const CRect& r) {
+    void PresentWindowedGdiRect(HWND hwnd, const Vector2D<uint16_t>& compose_buf, const Rect& r) {
         const int32_t w = r.Width();
         const int32_t h = r.Height();
         if (w <= 0 || h <= 0) {
@@ -369,7 +369,7 @@ private:
     }
 
     void PresentUnscaled(HWND hwnd, const Vector2D<uint16_t>& compose_buf,
-                         const CRect& screen_size, CRect r, int32_t dst_w, int32_t dst_h) {
+                         const Rect& screen_size, Rect r, int32_t dst_w, int32_t dst_h) {
         DDSURFACEDESC ddsd = {};
         ddsd.dwSize = sizeof(DDSURFACEDESC);
         RECT lock_rc = r;
@@ -533,7 +533,7 @@ private:
     }
 
     void PresentScaled(HWND hwnd, const Vector2D<uint16_t>& compose_buf,
-                       const CRect& r, int32_t src_w, int32_t src_h,
+                       const Rect& r, int32_t src_w, int32_t src_h,
                        int32_t dst_w, int32_t dst_h) {
         EnsureScaleTables(src_w, src_h, dst_w, dst_h);
 
@@ -543,7 +543,7 @@ private:
         const int32_t dt = static_cast<int32_t>((static_cast<int64_t>(r.top) * dst_h) / src_h) - pad_y;
         const int32_t dr = static_cast<int32_t>((static_cast<int64_t>(r.right) * dst_w + src_w - 1) / src_w) + pad_x;
         const int32_t db = static_cast<int32_t>((static_cast<int64_t>(r.bottom) * dst_h + src_h - 1) / src_h) + pad_y;
-        CRect dst_r((std::max)(0, dl), (std::max)(0, dt), (std::min)(dst_w, dr), (std::min)(dst_h, db));
+        Rect dst_r((std::max)(0, dl), (std::max)(0, dt), (std::min)(dst_w, dr), (std::min)(dst_h, db));
         if (dst_r.IsRectEmpty()) {
             return;
         }

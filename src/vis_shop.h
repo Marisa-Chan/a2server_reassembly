@@ -11,9 +11,9 @@ public:
     virtual ~VisShopCompass(); // 4be1df (client: 4c2ba4)
     virtual const char* GetHint() override; // 4bea64 (client: 4c3429)
     virtual void Draw() override; // 4beb77 (client: 4c353c)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4bf6ce (client: 4c4091)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4bf748 (client: 4c410b)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4bfa01 (client: 4c43bc)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4bf6ce (client: 4c4091)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4bf748 (client: 4c410b)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4bfa01 (client: 4c43bc)
 
     virtual void LoadBaseGfx(); // 4be238 (client: 4c2bfd)
     virtual void FreeBaseGfx(); // 4be372 (client: 4c2d37)
@@ -35,12 +35,12 @@ public:
 
 public:
     VisShop* shop; // 0x5c
-    CRect outer_rects[4]; // 0x60
-    CRect inner_rects[4]; // 0xa0
-    CRect center_rect; // 0xe0
-    CRect confirm_rect; // 0xf0
-    CRect confirm_yes_rect; // 0x100
-    CRect confirm_no_rect; // 0x110
+    Rect outer_rects[4]; // 0x60
+    Rect inner_rects[4]; // 0xa0
+    Rect center_rect; // 0xe0
+    Rect confirm_rect; // 0xf0
+    Rect confirm_yes_rect; // 0x100
+    Rect confirm_no_rect; // 0x110
     CSprite256* frame_sprite; // 0x120
     CBmp64* bkg_bmp; // 0x124
     CBmp64* idle_bmp; // 0x128
@@ -60,7 +60,7 @@ public:
 
     virtual const char* GetHint() override; // 4c3690 (client: 4c8047)
     virtual void Draw() override; // 4c30b4 (client: 4c7a6d)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4c359d (client: 4c7f56)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4c359d (client: 4c7f56)
     virtual void LoadBaseGfx() override; // 4c2882 (client: 4c723b)
     virtual void FreeBaseGfx() override; // 4c2b29 (client: 4c74e2)
     virtual void LoadYesFrames() override; // 4c2d8a (client: 4c7743)
@@ -94,7 +94,7 @@ public:
 
     virtual const char* GetHint() override; // 4c6800 (client: 4cb19b)
     virtual void Draw() override; // 4c608e (client: 4caa2b)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4c671f (client: 4cb0bc)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4c671f (client: 4cb0bc)
     virtual void LoadBaseGfx() override; // 4c4a78 (client: 4c942f)
     virtual void FreeBaseGfx() override; // 4c5a80 (client: 4ca41d)
     virtual void LoadYesFrames() override; // 4c5d64 (client: 4ca701)
@@ -128,14 +128,14 @@ public:
     virtual ~VisShopButtons(); // 4c0020 (client: 4c49db)
     virtual const char* GetHint() override { return nullptr; } // 4c04a4 (client: 4c4e5d)
     virtual void Draw() override; // 4c04b1 (client: 4c4e6a)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4c10c4 (client: 4c5a7d)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 4c1134 (client: 4c5aed)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4c11c2 (client: 4c5b7b)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4c10c4 (client: 4c5a7d)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4c1134 (client: 4c5aed)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4c11c2 (client: 4c5b7b)
     virtual int32_t GetHoverRegion(); // 4c6bd0 (client: 4cb570)
 
     void ReleaseBmp(); // 4c0352 (client: 4c4d0b)
-    void UpdateHoveredState(uint32_t wparam, CPoint pos); // 4c14c4 (client: 4c5e7d)
-    int32_t GetButtonAt(CPoint pos); // 4c137d (client: 4c5d36)
+    void UpdateHoveredState(uint32_t wparam, Point pos); // 4c14c4 (client: 4c5e7d)
+    int32_t GetButtonAt(Point pos); // 4c137d (client: 4c5d36)
     void LoadBmp(); // 4c0088 (client: 4c4a43)
     void ResetSelected(); // 4c1358 (client: 4c5d11)
 
@@ -146,8 +146,8 @@ public:
     int32_t gap_0x60;
     CBmp64* button_bmps[4]; // 0x64
     CBmp64* menu_bmp; // 0x74
-    CRect outer_rects[4]; // 0x78
-    CRect inner_rects[4]; // 0xb8
+    Rect outer_rects[4]; // 0x78
+    Rect inner_rects[4]; // 0xb8
     int32_t pressed_btn; // 0xf8
     int32_t hovered_btn; // 0xfc
 };
@@ -157,10 +157,10 @@ class VisShop : public VisScreen {
 public:
     virtual ~VisShop(); // 4ba5a0 (client: 4bef70)
 
-    virtual void DrawBackground(CRect* rect) override; // 4bb79a (client: 4c0167)
+    virtual void DrawBackground(Rect* rect) override; // 4bb79a (client: 4c0167)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4ba892 (client: 4bf262)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 4badcb (client: 4bf798)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 4bb045 (client: 4bfa12)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4badcb (client: 4bf798)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4bb045 (client: 4bfa12)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4ba832 (client: 4bf202)
 
     virtual void OnCreate() override; // 4bbd75 (client: 4c0742)

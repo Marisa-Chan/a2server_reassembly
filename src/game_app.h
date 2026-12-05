@@ -7,6 +7,7 @@
 #include "core/vec_util.h"
 #include "core/list_util.h"
 #include <afxwin.h>
+#include "core/geom.h"
 
 #include "core/map_util.h"
 #include "net.h"
@@ -135,7 +136,7 @@ void __cdecl AppFindSavesList(std::vector<WIN32_FIND_DATAA>* list, int p); // 43
 
 extern int32_t g_kbShiftState; //660f44
 extern int32_t g_kbControlState; //660f40
-extern CRect vis_scr_rect; //65fb88
+extern Rect vis_scr_rect; //65fb88
 extern int32_t g_kbMenuState; //660f48
 
 

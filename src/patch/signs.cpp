@@ -125,7 +125,7 @@ public:
             }
         }
 
-        CRect content_rect(kMarginX, content_top, this->rect.Width() - kMarginX, this->rect.Height() - kOkGapBottom);
+        Rect content_rect(kMarginX, content_top, this->rect.Width() - kMarginX, this->rect.Height() - kOkGapBottom);
         VisMultiText* txt = new VisMultiText(2, content_rect, static_cast<const char*>(this->payload), g_font1, p_clrsh_Black, 0);
         this->AddChild(txt);
         txt->SizesCheck();
@@ -145,7 +145,7 @@ public:
             }
         }
 
-        CRect ok_rect(this->rect.Width() / 2 - 48, this->rect.Height() - 60, this->rect.Width() / 2 + 48, this->rect.Height() - 36);
+        Rect ok_rect(this->rect.Width() / 2 - 48, this->rect.Height() - 60, this->rect.Width() / 2 + 48, this->rect.Height() - 36);
         VisButton* btn = new VisButton(4, ok_rect, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "");
         this->AddChild(btn);
         btn->ChangeFlags(FLAG_DEFAULT_BUTTON, true);

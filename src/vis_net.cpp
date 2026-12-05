@@ -228,7 +228,7 @@ void VisNetMapSelection::OnCreate() {
                                                 txt_dialogs.GetLine(0x76), &this->selected_map_index);
     this->AddChild(map_list);
     map_list->SetCaptionLabel((VisLabel*)this->FindChild(0x1A));
-    CRect list_rc = map_list->GetRect();
+    Rect list_rc = map_list->GetRect();
     this->AddChild(new VisScrollBar(0xA, list_rc.right, list_rc.top, list_rc.right + 0x18, list_rc.bottom, nullptr));
 
     list_rc.top = 0x11C;
@@ -243,9 +243,9 @@ void VisNetMapSelection::OnCreate() {
     list_rc = chat_list->GetRect();
     this->AddChild(new VisScrollBar(0xB, list_rc.right, list_rc.top, list_rc.right + 0x18, list_rc.bottom, nullptr));
 
-    CPoint btn_center(this->rect.Width() / 2, this->rect.Height() - 0x30);
-    CRect btn_rc(btn_center.x - 0x30, btn_center.y - 0xC, btn_center.x + 0x30, btn_center.y + 0xC);
-    OffsetRect(&btn_rc, -0x48, 0);
+    Point btn_center(this->rect.Width() / 2, this->rect.Height() - 0x30);
+    Rect btn_rc(btn_center.x - 0x30, btn_center.y - 0xC, btn_center.x + 0x30, btn_center.y + 0xC);
+    btn_rc.OffsetRect(-0x48, 0);
     VisButton* ok_btn = new VisButton(0x14, btn_rc, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "");
     this->AddChild(ok_btn);
     if (this->mode == 0) {
@@ -273,7 +273,7 @@ void VisNetMapSelection::OnCreate() {
     list_rc = player_list->GetRect();
     this->AddChild(new VisScrollBar(0xC, list_rc.right, list_rc.top, list_rc.right + 0x18, list_rc.bottom, nullptr));
 
-    OffsetRect(&btn_rc, 0x90, 0);
+    btn_rc.OffsetRect(0x90, 0);
     VisButton* cancel_btn = new VisButton(0x15, btn_rc, txt_dialogs.GetLine(1), g_font1, nullptr, 0x446, 0, "");
     this->AddChild(cancel_btn);
     cancel_btn->SetLeftObj(this->FindChild(0x14));
@@ -416,20 +416,20 @@ VisNetChatList::VisNetChatList(int32_t _id, const RECT& r, CGameFont* _font, uin
 }
 
 // 44c63d (client: 44f962)
-void VisNetChatList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
+void VisNetChatList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     if (!this->IsValidIndex(idx)) {
         return;
     }
 
     const char* txt = this->entries[idx];
 
-    CRect client;
+    Rect client;
     this->ClientRectToScreen(&client, this->rect);
 
-    CRect saved;
+    Rect saved;
     GetClipRect(&saved);
 
-    CRect clip(pos.x, pos.y, client.right - 6, pos.y + this->font->GetHeight() + 2);
+    Rect clip(pos.x, pos.y, client.right - 6, pos.y + this->font->GetHeight() + 2);
     SetClipRect(clip);
 
     this->font->DrawTextWithShadow(pos.x, pos.y, txt, CGameFont::ALIGN_LEFT_TOP, (uint16_t*)this->colors[idx], 1);
@@ -444,7 +444,7 @@ VisNetPlayerList::VisNetPlayerList(int32_t _id, const RECT& r, CGameFont* _font,
 }
 
 // 44c71d (client: 44fa42)
-void VisNetPlayerList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
+void VisNetPlayerList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     if (!this->IsValidIndex(idx)) {
         return;
     }
@@ -461,7 +461,7 @@ VisNetMapList::VisNetMapList(int32_t _id, int32_t l, int32_t t, int32_t r, int32
 }
 
 // 44b09e (client: 44d7cb)
-void VisNetMapList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
+void VisNetMapList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     if (!this->IsValidIndex(idx)) {
         return;
     }
@@ -512,7 +512,7 @@ void VisNetMapList::DrawItem(int32_t idx, CPoint pos, uint16_t* clr) {
 
 // 44b2bf (client: 44d9ec)
 const char* VisNetMapList::GetHint() {
-    CRect client;
+    Rect client;
     this->ClientRectToScreen(&client, this->rect);
 
     if (g_mousept.GetX() < client.left + 0x12C) {
@@ -541,7 +541,7 @@ VisServerScreenRadio::VisServerScreenRadio(int32_t _id, int32_t l, int32_t t, in
 
 // 4db3ad (client: 4dfd32)
 void VisServerScreenRadio::Draw() {
-    CRect r;
+    Rect r;
     this->ClientRectToScreen(&r, this->rect);
     r.bottom += 4;
     r.right += 4;
@@ -573,7 +573,7 @@ void VisServerScreenRadio::Draw() {
             gfx_radiob->Draw(r.left + 1, y, 4, 0, 0);
         }
 
-        CRect entry(r.left, y, r.right, y + gfx_radiob->GetHeight(4));
+        Rect entry(r.left, y, r.right, y + gfx_radiob->GetHeight(4));
         if (entry.PtInRect(cursor)) {
             this->clr = clrsh_CharlieBrown;
         } else {
@@ -586,9 +586,9 @@ void VisServerScreenRadio::Draw() {
     }
 
     if (!this->TestFlags(FLAG_ENABLED)) {
-        CRect r2;
+        Rect r2;
         this->ClientRectToScreen(&r2, this->rect);
-        ShadowRect(CRect(r2.left - 1, r2.top - 1, r2.right + 1, r2.bottom + 1), shadow_level::disabled);
+        ShadowRect(Rect(r2.left - 1, r2.top - 1, r2.right + 1, r2.bottom + 1), shadow_level::disabled);
     }
 
     UnlockBackSurface();
@@ -596,7 +596,7 @@ void VisServerScreenRadio::Draw() {
 
 // 4db615 (client: 4dff9a)
 int32_t VisServerScreenRadio::GetIndex(int32_t y) {
-    CRect client;
+    Rect client;
     this->ClientRectToScreen(&client, this->rect);
     return (y - client.top) / gfx_radiob->GetHeight(4);
 }
@@ -627,7 +627,7 @@ int32_t VisNetChatTextBox::OnKeyDown(uint32_t wparam) {
 void VisNetDlg::CreateSessionList() {
     int32_t x = (this->rect.Width() - 0xB0) / 2;
     int32_t y = this->rect.Height() - 0x90;
-    CRect rc_list(0x28, 0x50, x + 0x28, y + 0x30);
+    Rect rc_list(0x28, 0x50, x + 0x28, y + 0x30);
 
     this->AddChild(new VisLabel(0x19, 0x28, 0x20, this->rect.Width() - 0x28, 0x38, txt_dialogs.GetLine(0x8E), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER));
 
@@ -640,7 +640,7 @@ void VisNetDlg::CreateSessionList() {
     this->AddChild(new VisLabel(4, server_list->GetRect().left, server_list->GetRect().top - 0x18, server_list->GetRect().right, server_list->GetRect().top, txt_dialogs.GetLine(0x53), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP));
     server_list->SetCaptionLabel((VisLabel*)this->FindChild(4));
 
-    CRect rc_players(server_scroll->GetRect().right + 0x18, server_list->GetRect().top, server_scroll->GetRect().right + x + 0x18, server_list->GetRect().bottom);
+    Rect rc_players(server_scroll->GetRect().right + 0x18, server_list->GetRect().top, server_scroll->GetRect().right + x + 0x18, server_list->GetRect().bottom);
     VisListBox* player_list = new VisListBox(7, rc_players, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 8, txt_dialogs.GetLine(0x54));
     this->AddChild(player_list);
 
@@ -653,10 +653,10 @@ void VisNetDlg::CreateSessionList() {
     int32_t btn_top = this->rect.Height() - 0x3C;
     int32_t btn_bottom = this->rect.Height() - 0x24;
     int32_t w = this->rect.Width();
-    CRect rc_refresh(w * 3 / 26, btn_top, w * 7 / 26, btn_bottom);
-    CRect rc_join(w * 8 / 26, btn_top, w * 12 / 26, btn_bottom);
-    CRect rc_create(w * 13 / 26, btn_top, w * 17 / 26, btn_bottom);
-    CRect rc_exit(w * 18 / 26, btn_top, w * 22 / 26, btn_bottom);
+    Rect rc_refresh(w * 3 / 26, btn_top, w * 7 / 26, btn_bottom);
+    Rect rc_join(w * 8 / 26, btn_top, w * 12 / 26, btn_bottom);
+    Rect rc_create(w * 13 / 26, btn_top, w * 17 / 26, btn_bottom);
+    Rect rc_exit(w * 18 / 26, btn_top, w * 22 / 26, btn_bottom);
 
     VisButton* refresh_btn = new VisButton(0x11, rc_refresh, txt_dialogs.GetLine(0x53), g_font1, nullptr, 0x450, 0, "");
     this->AddChild(refresh_btn);
@@ -918,7 +918,7 @@ void VisNetDlg::OnCreate() {
     int32_t provider = g_CLlDriver.GetProvider();
     if (provider == PROVIDER_SERIAL || provider == PROVIDER_MODEM) {
         this->net_rect = this->rect;
-        this->rect = CRect(0, 0, 0x17C, 0xC4);
+        this->rect = Rect(0, 0, 0x17C, 0xC4);
         this->UpdateWinRect();
 
         if (g_CLlDriver.GetProvider() == PROVIDER_MODEM) {
@@ -966,9 +966,9 @@ VisNetDlg::~VisNetDlg()
 void VisFameDocument::OnCreate() {
     this->fame = nullptr;
     this->bmp_sheet = nullptr;
-    this->rect_prev = CRect(CPoint(0, 200), CSize(0x38, 0x28));
-    this->rect_next = CRect(CPoint(0x240, 200), CSize(0x3C, 0x28));
-    this->rect_ok = CRect(CPoint(0x230, 0x1A0), CSize(0x2C, 0x20));
+    this->rect_prev = Rect(Point(0, 200), Size(0x38, 0x28));
+    this->rect_next = Rect(Point(0x240, 200), Size(0x3C, 0x28));
+    this->rect_ok = Rect(Point(0x230, 0x1A0), Size(0x2C, 0x20));
     this->bmp_cur_left = nullptr;
     this->bmp_cur_right = nullptr;
     this->bmp_cur_ok = nullptr;
@@ -1185,7 +1185,7 @@ int32_t VisServerScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
 
 
 // 44dbae (client: 450ed9)
-void VisServerScreen::DrawBackground(CRect* rect) {
+void VisServerScreen::DrawBackground(Rect* rect) {
     FillRectColorSimple(rect->left, rect->top, rect->right, rect->bottom, 0);
 }
 
@@ -1290,7 +1290,7 @@ void VisNetPhoneBook::OnCreate() {
     this->AddChild(title);
 
     int32_t third_width = this->rect.Width() / 3;
-    CRect rc(0x28, 0x50, third_width + 0x28, this->rect.Height() - 0x40);
+    Rect rc(0x28, 0x50, third_width + 0x28, this->rect.Height() - 0x40);
 
     VisListBoxPhoneBook* phone_list = new VisListBoxPhoneBook(1, rc, g_font1, p_clrsh_Black,
         p_clrsh_ShockingBlack, 2, txt_dialogs.GetLine(0x5a), &this->phones->phones);
@@ -1300,7 +1300,7 @@ void VisNetPhoneBook::OnCreate() {
         phone_list->AddItem(this->phones->phones[i]);
     }
 
-    CRect rc2(phone_list->GetRect());
+    Rect rc2(phone_list->GetRect());
 
     VisScrollBar* scrollbar = new VisScrollBar(2, rc2.right, rc2.top, rc2.right + 0x18, rc2.bottom, nullptr);
     this->AddChild(scrollbar);
@@ -1319,7 +1319,7 @@ void VisNetPhoneBook::OnCreate() {
         g_font1, p_clrsh_Black, txt_dialogs.GetLine(0x5b));
     this->AddChild(edit);
 
-    CRect rc3(edit->GetRect());
+    Rect rc3(edit->GetRect());
     rc3.OffsetRect(0, rc3.Height() + 4);
     rc3.bottom = rc3.top + 0x30;
 
@@ -1473,7 +1473,7 @@ void VisNetSerialSettings::OnCreate() {
         txt_dialogs.GetLine(0x94), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddChild(title);
 
-    CRect rc(0x28, 0x38, 0xd0, 0x3c);
+    Rect rc(0x28, 0x38, 0xd0, 0x3c);
 
     VisLabel* com_label = new VisLabel(0x1e, rc, txt_dialogs.GetLine(0x6a), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP);
     this->AddChild(com_label);
@@ -1494,7 +1494,7 @@ void VisNetSerialSettings::OnCreate() {
     VisLabel* stop_label = new VisLabel(0x22, rc, txt_dialogs.GetLine(0x6e), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP);
     this->AddChild(stop_label);
 
-    VisComboBox* com_combo = new VisComboBox(1, CRect(0xe4, 0x38, this->rect.Width() - 0x2c, 0xb0),
+    VisComboBox* com_combo = new VisComboBox(1, Rect(0xe4, 0x38, this->rect.Width() - 0x2c, 0xb0),
         txt_dialogs.GetLine(0x6f));
     this->AddChild(com_combo);
     com_combo->AddItem("COM1");
@@ -1503,7 +1503,7 @@ void VisNetSerialSettings::OnCreate() {
     com_combo->AddItem("COM4");
     com_combo->SelectItem(this->pcom->index - 1);
 
-    CRect rc2(com_combo->GetRect());
+    Rect rc2(com_combo->GetRect());
     rc2.OffsetRect(0, 0x28);
     rc2.bottom = rc2.top + 0xc0;
 
@@ -1580,7 +1580,7 @@ void VisNetSerialSettings::OnCreate() {
     stop_combo->AddItem(txt_dialogs.GetLine(0x64));
     stop_combo->SelectItem(this->pcom->stop_bits);
 
-    CRect btn_rc(60, 272, 321, 296);
+    Rect btn_rc(60, 272, 321, 296);
 
     VisButton* join_btn = new VisButton(10, btn_rc, txt_dialogs.GetLine(0x7a), g_font1, nullptr, 0x480, 0,
         txt_dialogs.GetLine(0x80));

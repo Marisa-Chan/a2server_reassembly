@@ -26,7 +26,7 @@ class VisHatBrowserList : public VisListBox {
 public:
     virtual ~VisHatBrowserList(); // 44ffb0 (client: 453ff0)
 
-    virtual void DrawItem(int32_t idx, CPoint pos, uint16_t* clr) override; // 44b60c (client: 44dd68)
+    virtual void DrawItem(int32_t idx, Point pos, uint16_t* clr) override; // 44b60c (client: 44dd68)
 
     VisHatBrowserList(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // 44ff20 (client: 453f60)
 
@@ -78,7 +78,7 @@ public:
 class HatPlayerScoreList : public VisListBox {
 public:
     ~HatPlayerScoreList(); // server: none (client: 454a20) - (deleting dtor 4549f0)
-    void DrawItem(int32_t idx, CPoint pos, uint16_t* clr) override; // server: none (client: 45265b)
+    void DrawItem(int32_t idx, Point pos, uint16_t* clr) override; // server: none (client: 45265b)
 
     HatPlayerScoreList(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _clr1, uint16_t* _clr2, int32_t _scrollid, const char* hint); // server: none (client: 454970)
 

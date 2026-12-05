@@ -64,7 +64,7 @@ int32_t g_LButtonDown; //660f4c
 uint32_t g_using_vxd = 1; // 62fa9c
 std::vector<uint32_t> g_DeferredEventIds;
 
-CRect vis_scr_rect; //65fb88
+Rect vis_scr_rect; //65fb88
 int32_t g_MainmenuDisableMask = 0; // 665cf8 write-only in a2serv6.exe (client twin 631768)
 #ifdef A2CLIENT
 int32_t g_hat_selected_index = 0; //62c9e8
@@ -93,7 +93,7 @@ static LPARAM ScaleMouseLParam(LPARAM lParam) {
     POINT pt;
     pt.x = static_cast<int16_t>(LOWORD(lParam));
     pt.y = static_cast<int16_t>(HIWORD(lParam));
-    CPoint lpt = PhysicalToLogicalPoint(pt);
+    Point lpt = PhysicalToLogicalPoint(pt);
     return static_cast<LPARAM>((lpt.x & 0xFFFF) | ((lpt.y & 0xFFFF) << 16));
 }
 
@@ -101,7 +101,7 @@ static bool GetClientScreenRect(MainWindow* wnd, RECT* out_rect) {
     if (wnd == nullptr || wnd->GetSafeHwnd() == nullptr || wnd->IsIconic()) {
         return false;
     }
-    CRect rc;
+    Rect rc;
     wnd->GetClientRect(&rc);
     if (rc.IsRectEmpty()) {
         return false;
@@ -556,10 +556,10 @@ LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM 
         this->OnSizing(static_cast<UINT>(wParam), reinterpret_cast<LPRECT>(lParam));
         return TRUE;
     case WM_NCMOUSEMOVE:
-        this->OnNcMouseMove(static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        this->OnNcMouseMove(static_cast<UINT>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
         return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
     case WM_NCLBUTTONDOWN:
-        this->OnNcLButtonDown(static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        this->OnNcLButtonDown(static_cast<UINT>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
         return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
 #endif
     default:
@@ -1511,12 +1511,12 @@ void MainWindow::ModalScreen(VisScreen* scr) {
 
 // 48cbe2 (client: 490d6c)
 void MainWindow::UpdateMapRect() {
-    CRect rect(*this->vis_map_context->GetRect());
+    Rect rect(this->vis_map_context->GetRect());
 
     if (this->vis_map_context->IsBookOpen() != 0) {
-        rect.BottomRight().y = this->vis_spellbook->GetRect().TopLeft().y;
+        rect.bottom = this->vis_spellbook->GetRect().TopLeft().y;
     } else if (this->vis_map_context->IsBagOpen() != 0) {
-        rect.BottomRight().y = this->vis_invtype1->GetRect().TopLeft().y;
+        rect.bottom = this->vis_invtype1->GetRect().TopLeft().y;
     }
 
 #ifdef A2CLIENT
@@ -1531,12 +1531,13 @@ void MainWindow::UpdateMapRect() {
         }
     }
 #endif
-    ClipCursor(rect);
+    RECT clip_rc = ToWinRect(rect);
+    ClipCursor(&clip_rc);
 }
 
 #ifndef A2CLIENT
 // 495b9c (client: none)
-void MainWindow::OnNcMouseMove(UINT nHitTest, CPoint point) {
+void MainWindow::OnNcMouseMove(UINT nHitTest, Point point) {
     switch (nHitTest) {
     case 4:
     case 0xd:
@@ -1575,7 +1576,7 @@ void MainWindow::OnPaint() {
     if (g_IsServer == 0) {
         PAINTSTRUCT ps{};
         ::BeginPaint(this->m_hWnd, &ps);
-        CRect rect = ps.rcPaint;
+        Rect rect = ps.rcPaint;
 #ifdef A2CLIENT
         rect = PhysicalToLogicalRect(rect);
 #endif
@@ -1720,7 +1721,7 @@ int MainWindow::OnCreate(LPCREATESTRUCT /*lpCreateStruct*/) {
 
 #ifndef A2CLIENT
 // 495c6e (client: none)
-void MainWindow::OnNcLButtonDown(UINT nHitTest, CPoint point) {
+void MainWindow::OnNcLButtonDown(UINT nHitTest, Point point) {
     switch (nHitTest) {
     case 4:
     case 0xd:
@@ -1756,7 +1757,7 @@ MainWindow::MainWindow() {
     this->has_focus = 0;
 #endif
 
-    CPoint resolution;
+    Point resolution;
 
     if (g_IsServer == 0) {
 #ifdef A2CLIENT
@@ -2222,19 +2223,19 @@ int32_t SaveSettings() {
 
 // 484127 (client: 487dc3)
 void MainWindow::SetControlPositions() {
-    CRect r;
+    Rect r;
     this->GetClientRect(&r);
     ::SetWindowPos(this->map_status_label_hwnd, nullptr, 0, 0, r.right, 40, SWP_NOREPOSITION);
     ::SetWindowPos(this->players_list_box_hwnd, nullptr, 0, 40, 200, 240, SWP_NOREPOSITION);
 
-    CRect rl2;
+    RECT rl2{};
     ::GetClientRect(this->players_list_box_hwnd, &rl2);
     rl2.bottom += 6;
 
     ::SetWindowPos(this->server_info_label_hwnd, nullptr, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
     ::SetWindowPos(this->log_list_box_hwnd, nullptr, 0, rl2.bottom + 40, r.right, r.bottom - rl2.bottom - 80, SWP_NOREPOSITION);
 
-    CRect rl1;
+    RECT rl1{};
     ::GetClientRect(this->log_list_box_hwnd, &rl1);
     rl1.bottom += 6;
 
@@ -3772,7 +3773,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_SHOW_INGAME_MENU:
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
-            this->PopUpScreen(new IngameMenu(1, 100, 60, 440, 400, nullptr, 0, CRect(0, 0, 240, 40)));
+            this->PopUpScreen(new IngameMenu(1, 100, 60, 440, 400, nullptr, 0, Rect(0, 0, 240, 40)));
         }
         break;
 
@@ -3825,9 +3826,9 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_SHOW_END_MENU:
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
-            this->PopUpScreen(new EndGameMenu(1, 100, 100, 440, 340, nullptr, 0, CRect(0, 0, 300, 50), this->in_famehall_mission));
+            this->PopUpScreen(new EndGameMenu(1, 100, 100, 440, 340, nullptr, 0, Rect(0, 0, 300, 50), this->in_famehall_mission));
         } else if (this->dialogsMask == 0) {
-            this->PopUpScreen(new ExitGameMenu(1, 100, 100, 440, 340, CRect(0, 0, 300, 70)));
+            this->PopUpScreen(new ExitGameMenu(1, 100, 100, 440, 340, Rect(0, 0, 300, 70)));
         }
         break;
 
@@ -3935,7 +3936,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
 
     case MAIN_MSG_SHOW_TOWN_MENU:
-        this->PopUpScreen(new TownMenuListDialogVisualObject(1, 100, 100, 440, 340, CRect(0, 0, 240, 40)));
+        this->PopUpScreen(new TownMenuListDialogVisualObject(1, 100, 100, 440, 340, Rect(0, 0, 240, 40)));
         break;
 
     case MAIN_MSG_SHOW_QUEST_OBJECTIVES:
@@ -4062,8 +4063,8 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         if (IsLateCampaignMission() == 0) {
             this->in_famehall_mission = 1;
 
-            CRect local_8d0(128, 200, 512, 380);
-            CRect local_8c0(local_8d0.Width() / 8, local_8d0.Height() - 120, local_8d0.Width() * 7 / 8, local_8d0.Height() - 96);
+            Rect local_8d0(128, 200, 512, 380);
+            Rect local_8c0(local_8d0.Width() / 8, local_8d0.Height() - 120, local_8d0.Width() * 7 / 8, local_8d0.Height() - 96);
             this->vis_2action = new VisConfirmMenu(1, local_8d0.left, local_8d0.top, local_8d0.right, local_8d0.bottom, TxtFile::AllLines[140], local_8c0);
             this->PopUpScreen(this->vis_2action);
             if (!g_SfxArray[sfx_id::victory]->FindPlayingChannel()) {
@@ -4877,7 +4878,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
     }
 
     if (this->sessionMode == SESSION_SERVER) {
-        CRect r = g_ScreenSize;
+        Rect r = g_ScreenSize;
         r.bottom -= 72;
 
         this->vis_map_context->msglog.SetRect(r);
@@ -6463,7 +6464,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
 
     uint32_t start_time = timeGetTime();
     uint32_t last_draw_time = 0;
-    CRect progress_rect(0, g_ScreenSize.bottom / 2 + 16, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 48);
+    Rect progress_rect(0, g_ScreenSize.bottom / 2 + 16, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 48);
 
     while (received < total) {
         while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {

@@ -5,6 +5,7 @@
 // lighting, unit selection and order issue, and world-state packet processing
 // (VisPlayingArea, ex BigStruct2). Extracted from gameplay.{h,cpp}.
 #pragma once
+#include "core/geom.h"
 #include "core/vec_util.h"
 #include "core/map_util.h"
 #include "gameplay.h"
@@ -57,12 +58,12 @@ public:
     // VTable at 609088.
     virtual void Draw() override; // 406f1a (client: 406f89)
     virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 40c232 (client: 40c2b9)
-    virtual int32_t OnMouseMove(uint32_t wparam, CPoint pos) override; // 40c83f (client: 40c8c6)
-    virtual int32_t OnLButtonDown(uint32_t wparam, CPoint pos) override; // 40c510 (client: 40c597)
-    virtual int32_t OnLButtonUp(uint32_t wparam, CPoint pos) override; // 40c633 (client: 40c6ba)
-    virtual int32_t OnLButtonDblClk(uint32_t wparam, CPoint pos) override; // 40c60f (client: 40c696)
-    virtual int32_t OnRButtonDown(uint32_t wparam, CPoint pos) override; // 40c56c (client: 40c5f3)
-    virtual int32_t OnRButtonUp(uint32_t wparam, CPoint pos) override; // 40c59c (client: 40c623)
+    virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 40c83f (client: 40c8c6)
+    virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 40c510 (client: 40c597)
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 40c633 (client: 40c6ba)
+    virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 40c60f (client: 40c696)
+    virtual int32_t OnRButtonDown(uint32_t wparam, Point pos) override; // 40c56c (client: 40c5f3)
+    virtual int32_t OnRButtonUp(uint32_t wparam, Point pos) override; // 40c59c (client: 40c623)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 40c902 (client: 40c989)
 #ifdef A2CLIENT
     // Tangar f_key_handler: the F-key shortcut logic, callable for any bound key.
@@ -77,7 +78,7 @@ public:
     void DrawTerrainAnimated(int32_t arg); // 405399 (client: 405434)
     void DrawTerrainScrolled(int32_t arg); // 40587b (client: 405908)
     void RedrawLitTerrain(); // 405d0e (client: 405d9b)
-    void AddHitRect(CRect* rect, uint16_t unit_id); // 404da3 (client: 404e40)
+    void AddHitRect(Rect* rect, uint16_t unit_id); // 404da3 (client: 404e40)
     void DrawTileOverlayFx(int32_t x, int32_t y, uint32_t flags, int32_t flag); // 40afc5 (client: 40b010)
     int32_t IsGfxObjectHidden(int32_t gfx_id, int32_t x, int32_t y, int32_t height); // 40b173 (client: 40b1be)
     void FreeTileGrids(); // 40328e (client: 403311)
@@ -87,8 +88,8 @@ public:
     void UpdateMapCursor(); // 40b314 (client: 40b35f)
     uint32_t UpdateMouseHover(); // 41864d (client: 419e12)
     int32_t ScreenToTileRow(int32_t x, int32_t y); // 4184b8 (client: 419c7d)
-    void IssueOrderAtCursor(CPoint* pt); // 417b42 (client: 419313)
-    void SelectUnitsInRect(CRect* rect); // 417f09 (client: 4196d2)
+    void IssueOrderAtCursor(Point* pt); // 417b42 (client: 419313)
+    void SelectUnitsInRect(Rect* rect); // 417f09 (client: 4196d2)
     void SendGroupMove(uint16_t x, uint16_t y); // 419154 (client: 41a90f)
     void SendGroupAttack(uint16_t id); // 419246 (client: 41a9ff)
     void SendGroupAttackMove(uint16_t x, uint16_t y); // 41930d (client: 41aac4)
@@ -259,10 +260,10 @@ public:
     int32_t tile_scroll_y; // 0xe8
     int32_t prev_view_x; // 0xec
     int32_t prev_view_y; // 0xf0
-    CRect dirty_rect;
+    Rect dirty_rect;
     int32_t cached_msg_count;//unk type
     int32_t lightning_active;//unk type
-    std::vector<CRect> hit_rects;
+    std::vector<Rect> hit_rects;
     std::vector<uint16_t> hit_unit_ids;
     int32_t hit_count;//unk type
     CGameObject* primary_selected_object; //primarySelectedObject

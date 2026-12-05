@@ -1770,7 +1770,7 @@ void CUnit::ReloadSprite() {
 void CGameObject::DrawBarFill(int32_t left, int32_t right, int32_t y, int32_t fill_width, uint16_t color_lo, uint16_t color_mid, uint16_t color_hi) {
     VisPlayingArea* map = this->pMapObject;
     if (map->show_hp != 0 && this->IsSelected() == 0) {
-        ShadowRect(CRect(left + 4, y - 2, left + fill_width + 4, y + 2), shadow_level::char_selected);
+        ShadowRect(Rect(left + 4, y - 2, left + fill_width + 4, y + 2), shadow_level::char_selected);
         FillRectClipped(left + 4, y - 2, left + fill_width + 4, y - 1, color_hi);
         FillRectClipped(left + 4, y - 1, left + fill_width + 4, y, color_lo);
         FillRectClipped(left + 4, y, left + fill_width + 4, y + 1, color_mid);
@@ -2564,7 +2564,7 @@ void TransientVisualEffectBuilder::BuildTiltedRing(int32_t x, int32_t y, int32_t
     this->BuildCirclePoints(x, y, (int32_t)radius, 4);
 
     for (int32_t i = 0; i < static_cast<int32_t>(this->circle_points.size()); i++) {
-        CPoint* pt = &this->circle_points[i];
+        Point* pt = &this->circle_points[i];
         int16_t cos_x = (int16_t)(pt->x * cos_a);
         int16_t sin_x = (int16_t)(pt->x * sin_a);
         int16_t y_pos = -(int16_t)(pt->y * y_scale);
@@ -2584,10 +2584,10 @@ void TransientVisualEffectBuilder::BuildCirclePoints(int32_t x, int32_t y, int32
 
     while (py > 0) {
         if (counter >= step) {
-            this->circle_points.push_back(CPoint(x + px, y + py));
-            this->circle_points.push_back(CPoint(x - px, y + py));
-            this->circle_points.push_back(CPoint(x + px, y - py));
-            this->circle_points.push_back(CPoint(x - px, y - py));
+            this->circle_points.push_back(Point(x + px, y + py));
+            this->circle_points.push_back(Point(x - px, y + py));
+            this->circle_points.push_back(Point(x + px, y - py));
+            this->circle_points.push_back(Point(x - px, y - py));
             counter = 0;
         }
         counter += 1;
@@ -2828,7 +2828,7 @@ void TransientVisualEffectBuilder::BuildEnergyColumn(int16_t height, float speed
     this->BuildCirclePoints(0, 0, span, anim_phase * 2);
 
     for (int32_t i = 0; i < static_cast<int32_t>(this->circle_points.size()); i++) {
-        CPoint* pt = &this->circle_points[i];
+        Point* pt = &this->circle_points[i];
         int16_t x = pt->x;
         int16_t z = pt->y;
         int16_t y_top = -(int16_t)(height + y_offset);
@@ -3533,7 +3533,7 @@ void CUnit::UpdateTileLayer() {
         UnitVFXInfo* vfx = g_VFX_info[this->typeId];
         int32_t x = this->centerScreenX - vfx->center_x;
         int32_t y = this->centerScreenY - vfx->center_y - this->terrainHeightOffset - this->z_pos;
-        CRect rect(x & 0xffffffe0, y, ((x + vfx->width) & 0xffffffe0) + 0x20, y + vfx->height);
+        Rect rect(x & 0xffffffe0, y, ((x + vfx->width) & 0xffffffe0) + 0x20, y + vfx->height);
         map->dirty_rect |= rect;
     }
 
@@ -3784,7 +3784,7 @@ static void TangarFormatWithSpaces(int32_t number, char* out_buf, size_t buf_siz
 #endif
 
 // 46c124 (client: 46fe90)
-void CUnit::DrawStatsPanel(CRect* rect) {
+void CUnit::DrawStatsPanel(Rect* rect) {
     VisPlayingArea* map = this->pMapObject;
     uint16_t* label_color = clrsh_DullGold;
     uint16_t* value_color = clrsh_Oxley;
@@ -4438,7 +4438,7 @@ void CStructure::UpdateLight() {
 
     map->lightning_active++;
 
-    CRect rect((this->mapBoundsLeft - 2) * 0x20, (this->mapBoundsTop - 2) * 0x20, (this->mapBoundsRight + 3) * 0x20, (this->mapBoundsBottom + 3) * 0x20);
+    Rect rect((this->mapBoundsLeft - 2) * 0x20, (this->mapBoundsTop - 2) * 0x20, (this->mapBoundsRight + 3) * 0x20, (this->mapBoundsBottom + 3) * 0x20);
     map->dirty_rect |= rect;
 }
 
@@ -4796,7 +4796,7 @@ CBackPack::CBackPack() {
 int32_t CProjectile::Update() {
     VisPlayingArea* map = this->pMapObject;
 
-    CRect rect((this->screenX - 0x40) & 0xffffffe0,
+    Rect rect((this->screenX - 0x40) & 0xffffffe0,
                this->screenY - this->terrainHeightOffset - 0x40,
                ((this->screenX + 0x40) & 0xffffffe0) + 0x20,
                this->screenY - this->terrainHeightOffset + 0x40);
@@ -5127,14 +5127,14 @@ void CProjectile::UpdateLight() {
             lightmap[idx2] = this->phase * 10;
             lightmap[idx2 + 1] = this->phase * 10;
             map->lightning_active += 1;
-            CRect rect((lx - 1) * 0x20, (ly - 1) * 0x20, (lx + 2) * 0x20, (ly + 2) * 0x20);
+            Rect rect((lx - 1) * 0x20, (ly - 1) * 0x20, (lx + 2) * 0x20, (ly + 2) * 0x20);
             map->dirty_rect |= rect;
         }
         break;
     }
     default:
         if (g_Animation == 0) {
-            CRect rect((this->tileX - 2) * 0x20, (this->tileY - 2) * 0x20, (this->tileX + 3) * 0x20, (this->tileY + 3) * 0x20);
+            Rect rect((this->tileX - 2) * 0x20, (this->tileY - 2) * 0x20, (this->tileX + 3) * 0x20, (this->tileY + 3) * 0x20);
             map->dirty_rect |= rect;
         }
         break;
@@ -5191,7 +5191,7 @@ void CAirUnit::UpdateTileLayer() {
     int32_t x = this->centerScreenX - vfx->center_x;
     int32_t y = this->centerScreenY - vfx->center_y - this->terrainHeightOffset - this->z_pos;
 
-    CRect rect(x & 0xffffffe0,
+    Rect rect(x & 0xffffffe0,
                y,
                ((x + vfx->width) & 0xffffffe0) + 0x20,
                y + vfx->height);

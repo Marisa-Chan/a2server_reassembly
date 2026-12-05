@@ -31,7 +31,7 @@ static const int32_t lizard_seq3[] = { 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8, 8, 8, 8,
 static const int32_t* const lizard_seqs[4] = { lizard_seq0, lizard_seq1, lizard_seq2, lizard_seq3 };
 
 // 44160e (client: 443bdd)
-TownMenuListDialogVisualObject::TownMenuListDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const CRect& _r)
+TownMenuListDialogVisualObject::TownMenuListDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const Rect& _r)
 : VisMenuWnd(_id, l, t, r, b, nullptr, 0, _r) {
     MenuButton* btn = new MenuButton(2, txt_dialogs.GetLine(34), g_font1, nullptr, 0x41a, 'S', ""); //Save the game
     this->AddElement(btn, 30);
@@ -146,13 +146,13 @@ void VisTown::DoOpen() {
 
 
 // 4ce719 (client: 4d3063)
-void VisTown::DrawBackground(CRect* rect) {
+void VisTown::DrawBackground(Rect* rect) {
     (void)rect;
 }
 
 
 // 4ce4e5 (client: 4d2e32)
-int32_t VisTown::OnMouseMove(uint32_t wparam, CPoint pos) {
+int32_t VisTown::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateHoverState(pos);
     return 0;
 }
@@ -190,7 +190,7 @@ int32_t VisTown::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 
 // 4ce50a (client: 4d2e57)
-int32_t VisTown::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisTown::OnLButtonDown(uint32_t wparam, Point pos) {
     switch (this->HitTestHotspot(pos)) {
     case 1:
         this->HideTownScreen();
@@ -263,7 +263,7 @@ const char* VisTown::GetHint() {
     if (this->dialog_active == 0) {
         return nullptr;
     }
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
     switch (this->HitTestHotspot(pt)) {
     case 1:
         return TxtFile::AllLines[0xE9];
@@ -340,7 +340,7 @@ void VisTown::Draw() {
     }
     uint32_t now = timeGetTime();
     if ((now - hover_tick) > 0x43) {
-        CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+        Point pt(g_mousept.GetX(), g_mousept.GetY());
         this->UpdateHoverState(pt);
         if (GetRandS16(100) > 0x5E) {
             this->town_anim |= 0x40;
@@ -441,7 +441,7 @@ void VisTown::HideTownScreen() {
 
 
 // 4d10f0 (client: 4d5a27)
-int32_t VisTown::HitTestHotspot(CPoint pos) {
+int32_t VisTown::HitTestHotspot(Point pos) {
     if (!this->rect.PtInRect(pos) || this->bmp_hover_mask == nullptr) {
         return -1;
     }
@@ -473,7 +473,7 @@ int32_t VisTown::HitTestHotspot(CPoint pos) {
 
 
 // 4d1429 (client: 4d5d5a)
-void VisTown::UpdateHoverState(CPoint pos) {
+void VisTown::UpdateHoverState(Point pos) {
     int32_t mask = this->HitTestHotspot(pos);
     this->guard_frame_step = 1;
     this->hovered_action_mask = mask;
@@ -597,7 +597,7 @@ void VisTown::AdvanceGateAnim() {
         this->bmp_cur_door = this->bmp_door[this->door_frame];
         return;
     }
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
     if (this->HitTestHotspot(pt) != 8) {
         if (this->door_open_flag != 0) {
             ReloadSfx(&this->sounds[1], "SFX\\Town\\GateDn.wav");
@@ -1086,7 +1086,7 @@ void VisTownKaarg::FreeTownSfx() {
 
 
 // 4d5c9a (client: 4da5be)
-void VisTownKaarg::UpdateHoverState(CPoint pos) {
+void VisTownKaarg::UpdateHoverState(Point pos) {
     int32_t mask = this->HitTestHotspot(pos);
     this->guard_frame_step = 1;
     this->hovered_action_mask = mask;
@@ -1285,7 +1285,7 @@ void VisTownKaarg::FreeTownGfx() {
 
 // 4d6480 (client: 4dad9c)
 void VisTownKaarg::AdvanceGateAnim() {
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
     if (this->HitTestHotspot(pt) != 8) {
         if (this->door_open_flag != 0) {
             ReloadSfx(&this->sounds[1], "SFX\\Town_kaarg\\Kdoor2.wav");
@@ -1502,7 +1502,7 @@ const char* VisTownKaarg::GetHint() {
     if (this->dialog_active == 0) {
         return nullptr;
     }
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
     switch (this->HitTestHotspot(pt)) {
     case 1:
         return TxtFile::AllLines[0xE9];
@@ -1526,7 +1526,7 @@ const char* VisTownKaarg::GetHint() {
 
 
 // 4d6802 (client: 4db113)
-int32_t VisTownKaarg::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisTownKaarg::OnLButtonDown(uint32_t wparam, Point pos) {
     int32_t mask = this->HitTestHotspot(pos);
     if (mask < 9) {
         if (mask == 8) {
@@ -1627,7 +1627,7 @@ void VisTownKaarg::Draw() {
     }
     uint32_t now = timeGetTime();
     if ((now - hover_tick) > 100) {
-        CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+        Point pt(g_mousept.GetX(), g_mousept.GetY());
         this->UpdateHoverState(pt);
         this->AdvanceAnims();
         hover_tick = timeGetTime();
@@ -1940,7 +1940,7 @@ void VisTownDruid::AdvanceAnims() {
 
 
 // 4d359c (client: 4d7ec8)
-void VisTownDruid::UpdateHoverState(CPoint pos) {
+void VisTownDruid::UpdateHoverState(Point pos) {
     int32_t mask = this->HitTestHotspot(pos);
     this->guard_frame_step = 1;
     int32_t old_mask = this->hovered_action_mask;
@@ -2029,7 +2029,7 @@ void VisTownDruid::UpdateAmbientEvents() {
     static uint32_t tree_delay; // 6669B4
 
     uint32_t now = timeGetTime();
-    CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+    Point pt(g_mousept.GetX(), g_mousept.GetY());
     int32_t mask = this->HitTestHotspot(pt);
     if ((now - this->shop_tick) > (uint32_t)this->shop_delay) {
         this->shop_delay = GetRandS16(5000) + 0xDAC;
@@ -2145,7 +2145,7 @@ void VisTownDruid::Draw() {
     }
     uint32_t now = timeGetTime();
     if ((now - hover_tick) > 100) {
-        CPoint pt(g_mousept.GetX(), g_mousept.GetY());
+        Point pt(g_mousept.GetX(), g_mousept.GetY());
         this->UpdateHoverState(pt);
         this->AdvanceAnims();
         hover_tick = timeGetTime();
@@ -2241,7 +2241,7 @@ void VisTownDruid::DoOpen() {
 
 
 // 4d3f18 (client: 4d883c)
-int32_t VisTownDruid::OnLButtonDown(uint32_t wparam, CPoint pos) {
+int32_t VisTownDruid::OnLButtonDown(uint32_t wparam, Point pos) {
     int32_t mask = this->HitTestHotspot(pos);
     if (mask < 9) {
         if (mask == 8) {

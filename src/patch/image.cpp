@@ -142,7 +142,7 @@ void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16
         h = (int16_t)this->myHeight - inY;
     }
 
-    const CRect& pRect = g_ScreenSize;
+    const Rect& pRect = g_ScreenSize;
     if (x > pRect.right || y > pRect.bottom) {
         return;
     }

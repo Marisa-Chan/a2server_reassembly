@@ -39,7 +39,7 @@ int32_t g_ddsurf_lock3 = 0; //659bf8
 
 static IGfxPresenter* g_active_presenter = nullptr;
 
-CRect g_DisplaySize;
+Rect g_DisplaySize;
 static Vector2D<uint16_t> g_compose_buf;
 static Vector2D<uint16_t> g_surf1_buf;
 static std::mutex g_surf1_mutex;
@@ -172,11 +172,11 @@ void GfxPresenter() {
             const int32_t ver_y = 2;
             const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
             const int32_t ver_h = g_font2->GetHeight() + 6;
-            CRect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
-            CRect ver_rect;
+            Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
+            Rect ver_rect;
             ver_rect.IntersectRect(&candidate, &g_ScreenSize);
             if (!ver_rect.IsRectEmpty()) {
-                CRect prev_clip;
+                Rect prev_clip;
                 GetClipRect(&prev_clip);
                 SetClipRect(ver_rect);
                 g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
@@ -187,7 +187,7 @@ void GfxPresenter() {
 
         CMousePointer::DrawOverlays(mouse_snap);
 
-        PresentPrimarySurfaceRect(CRect(g_ScreenSize));
+        PresentPrimarySurfaceRect(Rect(g_ScreenSize));
     }
 
     if (g_active_presenter != nullptr) {
@@ -196,9 +196,9 @@ void GfxPresenter() {
 }
 
 
-thread_local CRect g_clipRect; //659d08
+thread_local Rect g_clipRect; //659d08
 thread_local DDSURFACEDESC g_selDrawBitmap; //659c98
-CRect g_ScreenSize; //65fb78
+Rect g_ScreenSize; //65fb78
 
 uint32_t g_isLowMemory = 0; //660f58
 
@@ -335,12 +335,12 @@ CGameFont* g_font4 = nullptr; //65f530
 
 
 // 454a0c (client: 45864c)
-void GetClipRect(CRect* r) {
+void GetClipRect(Rect* r) {
     *r = g_clipRect;
 }
 
 // 4549ba (client: 4585fa)
-void SetClipRect(CRect& r) {
+void SetClipRect(Rect& r) {
     g_clipRect = r;
 }
 
@@ -354,7 +354,7 @@ void __cdecl SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b) {
 
 // 454a1e (client: 45865e)
 void __cdecl FlushRect(int32_t l, int32_t t, int32_t r, int32_t b) {
-    CRect rc(l, t, r, b);
+    Rect rc(l, t, r, b);
     gfxFlushRect(rc);
 }
 
@@ -2575,7 +2575,7 @@ void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uin
 }
 
 // 457b6f (client: 45b7af)
-void __cdecl ShadowRect(CRect rect, int shadow) {
+void __cdecl ShadowRect(Rect rect, int shadow) {
     uint16_t* lookup = g_brightnessLookup + shadow * g_brightnessLookupCount;
 
     rect.IntersectRect(rect, g_clipRect);
@@ -3396,51 +3396,51 @@ void __cdecl CopyScreenBlock(int32_t sx, int32_t sy, int32_t w, int32_t h) {
     UnlockTerrainSurface();
 }
 
-static CRect GetEffectiveDisplaySize() {
+static Rect GetEffectiveDisplaySize() {
     if (g_DisplaySize.right > 0 && g_DisplaySize.bottom > 0) {
         return g_DisplaySize;
     }
     return g_ScreenSize;
 }
 
-CPoint PhysicalToLogicalPoint(POINT pt) {
-    CRect disp = GetEffectiveDisplaySize();
+Point PhysicalToLogicalPoint(POINT pt) {
+    Rect disp = GetEffectiveDisplaySize();
     int32_t disp_w = disp.right;
     int32_t disp_h = disp.bottom;
     int32_t scr_w = g_ScreenSize.right;
     int32_t scr_h = g_ScreenSize.bottom;
     if (disp_w <= 1 || disp_h <= 1 || scr_w <= 1 || scr_h <= 1 ||
         (disp_w == scr_w && disp_h == scr_h)) {
-        return CPoint(pt.x, pt.y);
+        return Point(pt.x, pt.y);
     }
 
     int32_t px = (std::max)(0L, (std::min)(pt.x, static_cast<LONG>(disp_w - 1)));
     int32_t py = (std::max)(0L, (std::min)(pt.y, static_cast<LONG>(disp_h - 1)));
     int32_t lx = static_cast<int32_t>((static_cast<int64_t>(px) * (scr_w - 1) + (disp_w - 1) / 2) / (disp_w - 1));
     int32_t ly = static_cast<int32_t>((static_cast<int64_t>(py) * (scr_h - 1) + (disp_h - 1) / 2) / (disp_h - 1));
-    return CPoint(lx, ly);
+    return Point(lx, ly);
 }
 
-CPoint LogicalToPhysicalPoint(int32_t x, int32_t y) {
-    CRect disp = GetEffectiveDisplaySize();
+Point LogicalToPhysicalPoint(int32_t x, int32_t y) {
+    Rect disp = GetEffectiveDisplaySize();
     int32_t disp_w = disp.right;
     int32_t disp_h = disp.bottom;
     int32_t scr_w = g_ScreenSize.right;
     int32_t scr_h = g_ScreenSize.bottom;
     if (disp_w <= 1 || disp_h <= 1 || scr_w <= 1 || scr_h <= 1 ||
         (disp_w == scr_w && disp_h == scr_h)) {
-        return CPoint(x, y);
+        return Point(x, y);
     }
 
     int32_t lx = (std::max)(0, (std::min)(x, scr_w - 1));
     int32_t ly = (std::max)(0, (std::min)(y, scr_h - 1));
     int32_t px = static_cast<int32_t>((static_cast<int64_t>(lx) * (disp_w - 1) + (scr_w - 1) / 2) / (scr_w - 1));
     int32_t py = static_cast<int32_t>((static_cast<int64_t>(ly) * (disp_h - 1) + (scr_h - 1) / 2) / (scr_h - 1));
-    return CPoint(px, py);
+    return Point(px, py);
 }
 
-CRect LogicalToPhysicalRect(const CRect& rect) {
-    CRect disp = GetEffectiveDisplaySize();
+Rect LogicalToPhysicalRect(const Rect& rect) {
+    Rect disp = GetEffectiveDisplaySize();
     int32_t disp_w = disp.right;
     int32_t disp_h = disp.bottom;
     int32_t scr_w = g_ScreenSize.right;
@@ -3454,11 +3454,11 @@ CRect LogicalToPhysicalRect(const CRect& rect) {
     int32_t pt = static_cast<int32_t>((static_cast<int64_t>(rect.top) * disp_h) / scr_h);
     int32_t pr = static_cast<int32_t>((static_cast<int64_t>(rect.right) * disp_w + scr_w - 1) / scr_w);
     int32_t pb = static_cast<int32_t>((static_cast<int64_t>(rect.bottom) * disp_h + scr_h - 1) / scr_h);
-    return CRect(pl, pt, pr, pb);
+    return Rect(pl, pt, pr, pb);
 }
 
-CRect PhysicalToLogicalRect(const CRect& rect) {
-    CRect disp = GetEffectiveDisplaySize();
+Rect PhysicalToLogicalRect(const Rect& rect) {
+    Rect disp = GetEffectiveDisplaySize();
     int32_t disp_w = disp.right;
     int32_t disp_h = disp.bottom;
     int32_t scr_w = g_ScreenSize.right;
@@ -3472,7 +3472,7 @@ CRect PhysicalToLogicalRect(const CRect& rect) {
     int32_t lt = static_cast<int32_t>((static_cast<int64_t>(rect.top) * scr_h) / disp_h) - 2;
     int32_t lr = static_cast<int32_t>((static_cast<int64_t>(rect.right) * scr_w + disp_w - 1) / disp_w) + 2;
     int32_t lb = static_cast<int32_t>((static_cast<int64_t>(rect.bottom) * scr_h + disp_h - 1) / disp_h) + 2;
-    CRect out((std::max)(0, ll), (std::max)(0, lt), (std::min)(scr_w, lr), (std::min)(scr_h, lb));
+    Rect out((std::max)(0, ll), (std::max)(0, lt), (std::min)(scr_w, lr), (std::min)(scr_h, lb));
     return out;
 }
 
@@ -3485,7 +3485,7 @@ BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
         if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
             mwnd->ScreenToClient(lpPoint);
         }
-        CPoint lpt = PhysicalToLogicalPoint(*lpPoint);
+        Point lpt = PhysicalToLogicalPoint(*lpPoint);
         lpPoint->x = lpt.x;
         lpPoint->y = lpt.y;
     }
@@ -3494,7 +3494,7 @@ BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
 
 BOOL SetLogicalCursorPos(int32_t x, int32_t y) {
     if (g_IsServer == 0) {
-        CPoint ppt = LogicalToPhysicalPoint(x, y);
+        Point ppt = LogicalToPhysicalPoint(x, y);
         MainWindow* mwnd = GetMainWindow();
         if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
             mwnd->ClientToScreen(&ppt);
@@ -3504,7 +3504,7 @@ BOOL SetLogicalCursorPos(int32_t x, int32_t y) {
     return SetCursorPos(x, y);
 }
 
-void PresentPrimarySurfaceRect(const CRect& rect) {
+void PresentPrimarySurfaceRect(const Rect& rect) {
     if (g_IsServer != 0 || g_compose_buf.IsNull() || g_active_presenter == nullptr) {
         return;
     }
@@ -3518,11 +3518,11 @@ void PresentPrimarySurfaceRect(const CRect& rect) {
 }
 
 // 454c74 (client: 4588b4)
-void __cdecl gfxFlushRect(const CRect& rect) {
+void __cdecl gfxFlushRect(const Rect& rect) {
     MainWindow* mwnd = GetMainWindow();
 
     if (mwnd != nullptr && g_IsServer == 0 && g_surf1_buf.IsNotNull() && g_surf2_buf.IsNotNull()) {
-        CRect r;
+        Rect r;
         r.IntersectRect(&rect, &g_ScreenSize);
 
         int32_t w = r.Width();
@@ -3560,7 +3560,7 @@ void __cdecl gfxFlushRect(const CRect& rect) {
 
 // 454e18 (client: 458a58)
 void __cdecl FlushScreen() {
-    gfxFlushRect(CRect(g_ScreenSize));
+    gfxFlushRect(Rect(g_ScreenSize));
 }
 
 
@@ -4104,7 +4104,7 @@ std::vector<CString>& CGameFont::StrToArray(const char* str) {
 }
 
 // 45e35f (client: 461f7b) - internal
-std::vector<CString>& CGameFont::StrSplitToFitWidth(const CRect& r, const char* str) {
+std::vector<CString>& CGameFont::StrSplitToFitWidth(const Rect& r, const char* str) {
     static std::vector<CString> out;  //static for return
 
     CString s = str;
@@ -4170,7 +4170,7 @@ std::vector<CString>& CGameFont::StrSplitToFitWidth(const CRect& r, const char* 
 }
 
 // 45eb1d (client: 462739)
-std::vector<CString>& CGameFont::StringArrayForRect(const CRect& r, const char* str) {
+std::vector<CString>& CGameFont::StringArrayForRect(const Rect& r, const char* str) {
 
     static std::vector<CString> out;
 
@@ -4186,7 +4186,7 @@ std::vector<CString>& CGameFont::StringArrayForRect(const CRect& r, const char* 
 }
 
 // 45f6c2 (client: 4632dd)
-void CGameFont::DrawTextLinesShadow(const CRect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy) {
+void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy) {
     if (last > static_cast<int32_t>(lines.size())) {
         last = static_cast<int32_t>(lines.size());
     }
@@ -4246,7 +4246,7 @@ void CGameFont::DrawTextLinesShadow(const CRect& r, int32_t first, int32_t last,
 }
 
 // 45f33e (client: 462f5a)
-void CGameFont::DrawTextLines(const CRect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy) {
+void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<CString>& lines, uint16_t* clr, int32_t dy) {
     if (last > static_cast<int32_t>(lines.size())) {
         last = static_cast<int32_t>(lines.size());
     }
@@ -4384,7 +4384,7 @@ void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, CString txt, ui
 
 
 // 45ed37 (client: 462953)
-void CGameFont::DrawTextJustifyInRectShadow(const CRect& r, const char* str, uint16_t* clr, int32_t dy) {
+void CGameFont::DrawTextJustifyInRectShadow(const Rect& r, const char* str, uint16_t* clr, int32_t dy) {
     std::vector<CString>& array = this->StringArrayForRect(r, str);
 
     if (dy == 0) {
