@@ -476,11 +476,15 @@ void VisHatBrowserDlg::OnCreate() {
     VisButton* refresh_btn = new VisButton(0x16, btn_rect, txt_patch.GetLine(0x6c), g_font1, nullptr, 0x48b, 0, "");
     this->AddChild(refresh_btn);
     refresh_btn->SetLeftObj(this->FindChild(0x15));
+    refresh_btn->ChangeFlags(FLAG_ENABLED, false);
 }
 
 // 44c1a9 (client: 44f11d)
 int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd == nullptr || main_wnd->IsDestroyed()) {
+        return 0;
+    }
 
     switch (msg) {
     case VIS_MSG_LIST_ACTIVATE:
@@ -605,10 +609,18 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #endif
         }
         this->MsgProc(VIS_MSG_SET_OPTION, 1, list->GetSelectedIndex());
+        CVisualObject* refresh_btn = this->FindChild(0x16);
+        if (refresh_btn != nullptr) {
+            refresh_btn->ChangeFlags(FLAG_ENABLED, true);
+            refresh_btn->Redraw();
+        }
         list->Redraw();
         return 1;
     }
     case VIS_MSG_HATBROWSER_ABORT: {
+        if (main_wnd->leaving_server_mode) {
+            return 1;
+        }
         VisHatBrowserList* list = (VisHatBrowserList*)this->FindChild(1);
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
         int32_t prev_sel = list->GetSelectedIndex();
@@ -624,19 +636,34 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, false);
         this->FindChild(0x14)->Redraw();
 #endif
+        CVisualObject* refresh_btn = this->FindChild(0x16);
+        if (refresh_btn != nullptr) {
+            refresh_btn->ChangeFlags(FLAG_ENABLED, false);
+            refresh_btn->Redraw();
+        }
 
         int32_t res = 1; // 44c55e: left uninitialized when hat_settings.ishat == 0
 #ifdef A2CLIENT
         if (main_wnd->hat_settings.ishat == 0) {
             res = main_wnd->CheckWebVersion(main_wnd->hat_settings.hatip);
-        } else if (main_wnd->LeaveServerMode() == 0) {
-            g_CLlDriver.Close();
-            main_wnd->PostMessage(0x446, 0, 0);
-            return VisScreen::MsgProc(msg, wparam, lparam);
+        } else {
+            int32_t leave_res = main_wnd->LeaveServerMode();
+            if (main_wnd->IsDestroyed() || main_wnd->vis_hatbrowser != this) {
+                return 1;
+            }
+            if (leave_res == 0) {
+                g_CLlDriver.Close();
+                main_wnd->PostMessage(0x446, 0, 0);
+                return VisScreen::MsgProc(msg, wparam, lparam);
+            }
         }
 #else
         if (main_wnd->hat_settings.ishat != 0) {
-            if (main_wnd->LeaveServerMode() == 0) {
+            int32_t leave_res = main_wnd->LeaveServerMode();
+            if (main_wnd->IsDestroyed() || main_wnd->vis_hatbrowser != this) {
+                return 1;
+            }
+            if (leave_res == 0) {
                 g_CLlDriver.Close();
                 main_wnd->PostMessage(0x446, 0, 0);
                 return VisScreen::MsgProc(msg, wparam, lparam);

@@ -474,6 +474,7 @@ LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wPara
     }
 
     if (self != nullptr) {
+        self->wndproc_depth++;
         LRESULT res = self->WindowProc(message, wParam, lParam);
         if (message == WM_NCDESTROY) {
             self->m_hWnd = nullptr;
@@ -481,6 +482,10 @@ LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wPara
             if (GameApp::theApp.main_window == self) {
                 GameApp::theApp.main_window = nullptr;
             }
+            self->pending_delete = true;
+        }
+        self->wndproc_depth--;
+        if (self->wndproc_depth == 0 && self->pending_delete) {
             delete self;
         }
         return res;
@@ -629,6 +634,7 @@ void MainWindow::OnDestroy() {
 
     if (this->music_player != nullptr) {
         delete this->music_player;
+        this->music_player = nullptr;
     }
 
     ::PostQuitMessage(0); // Force post WM_QUIT
@@ -691,6 +697,9 @@ int32_t MainWindow::WaitHatConnection() {
             }
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return 0;
+            }
         }
 
         if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -1052,6 +1061,9 @@ int32_t MainWindow::ConnectToServerAddress() {
             }
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return 0;
+            }
         }
 
         if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -1497,6 +1509,9 @@ void MainWindow::ModalScreen(VisScreen* scr) {
         }
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
+        if (this->IsDestroyed()) {
+            return;
+        }
         g_mousept.Update();
     }
 
@@ -1671,6 +1686,7 @@ void MainWindow::ClearVisualTree() {
     delete this->vis_ordertoolbar;
     delete this->vis_minimap;
     delete this->vis_map_context;
+    this->vis_map_context = nullptr;
     delete this->vis_invtype1;
     delete this->vis_spellbook;
     delete this->vis_shop;
@@ -3272,6 +3288,9 @@ int32_t MainWindow::ClientWaitErrCode() {
             }
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return -1;
+            }
         }
 
         if (g_CmdTimeout < GetTickCount() - starttime) {
@@ -3673,6 +3692,9 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 #else
         if (this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
 #endif
+            if (this->IsDestroyed()) {
+                return 0;
+            }
             return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
         }
         break;
@@ -4371,6 +4393,9 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
                         TranslateMessage(&msg);
                         DispatchMessageA(&msg);
+                        if (this->IsDestroyed()) {
+                            return 0;
+                        }
                     }
 
                     g_mousept.Update();
@@ -4627,39 +4652,48 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_CONNECT_DONE:
 #if A2CLIENT
-        if (this->RunModalLoopClient() == 0)
-            PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-        else if (net_session.connect_address.empty()) {
-            if (ClientRefreshUpdateCharacters() == 0)
-                PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-            else
-                PostMessage(MAIN_MSG_SHOW_CHAR_LOADER, 0, 0);
-        }
-        else {
+        if (this->RunModalLoopClient() == 0) {
+            if (!this->IsDestroyed()) {
+                this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+            }
+        } else if (this->IsDestroyed()) {
+            break;
+        } else if (this->net_session.connect_address.empty()) {
+            if (this->ClientRefreshUpdateCharacters() == 0) {
+                if (!this->IsDestroyed()) {
+                    this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+                }
+            } else if (!this->IsDestroyed()) {
+                this->PostMessage(MAIN_MSG_SHOW_CHAR_LOADER, 0, 0);
+            }
+        } else {
             VisScreen* scr = new VisMessageBoxWithList(1, 64, 100, 428, 594, txt_main.GetLine(210), nullptr, 4);
-            ModalScreen(scr);
+            this->ModalScreen(scr);
+            if (this->IsDestroyed()) {
+                break;
+            }
             if (scr->GetCloseCode() == VIS_MSG_BOX_OK) {
-                m_GameSession.RefreshCharacterRosterFiles(0);
-                for (int i = 0; i < IntSize(m_GameSession.characterRosterHatId); i++) {
-                    const HatCharId& hid = m_GameSession.characterRosterHatId[i];
-                    if (hid.id1 == m_GameSession.sessionKeyPart1 && hid.id2 == m_GameSession.sessionKeyPart2) {
-                        m_GameSession.LoadCharacterRosterEntry(i);
+                this->m_GameSession.RefreshCharacterRosterFiles(0);
+                for (int32_t i = 0; i < IntSize(this->m_GameSession.characterRosterHatId); i++) {
+                    const HatCharId& hid = this->m_GameSession.characterRosterHatId[i];
+                    if (hid.id1 == this->m_GameSession.sessionKeyPart1 && hid.id2 == this->m_GameSession.sessionKeyPart2) {
+                        this->m_GameSession.LoadCharacterRosterEntry(i);
                         break;
                     }
                 }
-                PostMessage(MAIN_MSG_CONNECT_ADDRESS, 0, 0);
-            }
-            else {
+                this->PostMessage(MAIN_MSG_CONNECT_ADDRESS, 0, 0);
+            } else {
                 g_CLlDriver.Close();
-                PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+                this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
             }
         }
 #else
         if (this->RunModalLoopServer() == 0) {
-            PostMessage(MAIN_MSG_SHOW_SOUND_PREFS, 0, 0);
-        }
-        else {
-            PostMessage(MAIN_MSG_SHOW_CHAR_LOADER, 0, 0);
+            if (!this->IsDestroyed()) {
+                this->PostMessage(MAIN_MSG_SHOW_SOUND_PREFS, 0, 0);
+            }
+        } else if (!this->IsDestroyed()) {
+            this->PostMessage(MAIN_MSG_SHOW_CHAR_LOADER, 0, 0);
         }
 #endif        
         break;
@@ -4678,46 +4712,64 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
             res = this->CheckWebVersion(this->hat_settings.hatip);
         } else {
             res = this->LeaveServerMode();
+            if (this->IsDestroyed() || this->vis_hatbrowser == nullptr) {
+                break;
+            }
             if (res == 0) {
                 g_CLlDriver.Close();
 #ifdef A2CLIENT
-                if (this->vis_hatbrowser)
+                if (this->vis_hatbrowser != nullptr) {
                     this->vis_hatbrowser->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
+                }
 #else
-                PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+                this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
 #endif
                 break;
             }
         }
-        PostMessage(MAIN_MSG_HAT_BROWSER_RESULT, res, 0);
+        this->PostMessage(MAIN_MSG_HAT_BROWSER_RESULT, res, 0);
     }
         break;
 
 #ifdef A2CLIENT
     case MAIN_MSG_CONNECT_ADDRESS:
-        if (ConnectToServerAddress() == 0)
-            PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-        else if (WaitConnectionCharacterJoin() == 0)
-            PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-        else
-            PostMessage(MAIN_MSG_START_MISSION, 0, 0);
+        if (this->ConnectToServerAddress() == 0) {
+            if (!this->IsDestroyed()) {
+                this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+            }
+        } else if (this->IsDestroyed()) {
+            break;
+        } else if (this->WaitConnectionCharacterJoin() == 0) {
+            if (!this->IsDestroyed()) {
+                this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+            }
+        } else if (!this->IsDestroyed()) {
+            this->PostMessage(MAIN_MSG_START_MISSION, 0, 0);
+        }
         break;
 
     case MAIN_MSG_SHOW_MISSION_END:
-        vis_map_context->ResetWorldState(0);
-        if ((this->dialogsMask & DIALOG_MASK_INGAME) != 0)
-            UnloadMapAssets();
+        this->vis_map_context->ResetWorldState(0);
+        if ((this->dialogsMask & DIALOG_MASK_INGAME) != 0) {
+            this->UnloadMapAssets();
+        }
 
         if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0 || this->hat_settings.deathmatch == 0) {
-            ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, txt_patch.GetLine(189), nullptr, 0));
+            this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, txt_patch.GetLine(189), nullptr, 0));
+        } else {
+            this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, txt_patch.GetLine(187 + wParam), nullptr, 0x1000));
         }
-        else {
-            ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, txt_patch.GetLine(187 + wParam), nullptr, 0x1000));
+        if (this->IsDestroyed()) {
+            break;
         }
-        PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-        vis_map_context->ResetWorldState(1);
+        this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+        this->vis_map_context->ResetWorldState(1);
         break;
 #endif
+    }
+
+    if (this->IsDestroyed()) {
+        return 0;
     }
 
     LRESULT result = this->DispatchStandardMessage(message, wParam, lParam);
@@ -4929,6 +4981,9 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
                 TranslateMessage(&msg);
                 DispatchMessage(&msg);
+                if (this->IsDestroyed()) {
+                    return 0;
+                }
             }
 
             while (g_NetStru1_local.GetClientsPktNum() == 0) {
@@ -6231,6 +6286,9 @@ int32_t MainWindow::RunModalLoopServer() {
 
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return 0;
+            }
         }
 
         if (g_NetStru1_local.GetClientsPktNum() == 0) {
@@ -6281,6 +6339,9 @@ int32_t MainWindow::RunModalLoopServer() {
 
                     TranslateMessage(&msg);
                     DispatchMessageA(&msg);
+                    if (this->IsDestroyed()) {
+                        return 0;
+                    }
                 }
 
                 if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -6392,6 +6453,9 @@ int32_t MainWindow::RunModalLoopClient() {
 
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return 0;
+            }
         }
 
         if (g_NetStru1_local.GetClientsPktNum() == 0) {
@@ -6409,6 +6473,9 @@ int32_t MainWindow::RunModalLoopClient() {
         if (this->net_session.hat_id == -1) {
             VisScreen* scr = new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(16), nullptr, 4);
             this->ModalScreen(scr);
+            if (this->IsDestroyed()) {
+                return 0;
+            }
             if (scr->GetCloseCode() == VIS_MSG_BOX_OK) {
                 g_NetStru1_local.SendHatSessionConfirm();
                 this->net_session.hat_id = 0;
@@ -6464,6 +6531,9 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
 
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return 0;
+            }
         }
 
         bool made_progress = false;
@@ -6615,6 +6685,17 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
 
 // 490eb3 (client: 4952fb)
 int32_t MainWindow::LeaveServerMode() {
+    if (this->leaving_server_mode || this->IsDestroyed()) {
+        return 0;
+    }
+
+    struct LeaveServerModeGuard {
+        bool& flag;
+        explicit LeaveServerModeGuard(bool& f) : flag(f) { this->flag = true; }
+        ~LeaveServerModeGuard() { this->flag = false; }
+    };
+    LeaveServerModeGuard guard(this->leaving_server_mode);
+    VisHatBrowserDlg* browser = this->vis_hatbrowser;
 
 #ifdef A2CLIENT
     g_NetStru1_local.SendHatLogout();
@@ -6638,6 +6719,12 @@ int32_t MainWindow::LeaveServerMode() {
 
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return 0;
+            }
+            if (browser != nullptr && this->vis_hatbrowser != browser) {
+                return 0;
+            }
         }
 
         if (g_NetStru1_local.GetClientsPktNum() != 0) {
@@ -6701,10 +6788,18 @@ void MainWindow::ShowNoCDIntro() {
             }
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (this->IsDestroyed()) {
+                return;
+            }
         }
 
-        if (timeGetTime() - start_time > 5000)
+        if (timeGetTime() - start_time > 5000) {
             break;
+        }
+    }
+
+    if (this->IsDestroyed()) {
+        return;
     }
 
     dialogsMask &= ~DIALOG_MASK_VIDEO;
@@ -6794,6 +6889,9 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
                 }
                 TranslateMessage(&msg);
                 DispatchMessageA(&msg);
+                if (wnd->IsDestroyed()) {
+                    return 0;
+                }
             }
 
             if (g_CmdTimeout < timeGetTime() - stime) {

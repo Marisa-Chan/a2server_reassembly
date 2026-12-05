@@ -394,8 +394,19 @@ public:
     LRESULT DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM lParam);
 
     HWND GetSafeHwnd() const { return this != nullptr ? this->m_hWnd : nullptr; }
-    BOOL PostMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) { return ::PostMessageA(this->m_hWnd, msg, wParam, lParam); }
-    LRESULT SendMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) { return ::SendMessageA(this->m_hWnd, msg, wParam, lParam); }
+    bool IsDestroyed() const { return this->pending_delete || this->m_hWnd == nullptr; }
+    BOOL PostMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
+        if (this->m_hWnd == nullptr) {
+            return FALSE;
+        }
+        return ::PostMessageA(this->m_hWnd, msg, wParam, lParam);
+    }
+    LRESULT SendMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
+        if (this->m_hWnd == nullptr) {
+            return 0;
+        }
+        return ::SendMessageA(this->m_hWnd, msg, wParam, lParam);
+    }
     BOOL SetWindowTextA(const char* text) { return ::SetWindowTextA(this->m_hWnd, text); }
     BOOL SetDlgItemTextA(int id, const char* text) { return ::SetDlgItemTextA(this->m_hWnd, id, text); }
     BOOL ShowWindow(int cmd) { return ::ShowWindow(this->m_hWnd, cmd); }
@@ -693,5 +704,8 @@ public:
 #ifndef A2CLIENT
     int32_t gap_0x804; // server-only
 #endif
+    int32_t wndproc_depth = 0;
+    bool pending_delete = false;
+    bool leaving_server_mode = false;
 };
 

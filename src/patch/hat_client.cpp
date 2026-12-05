@@ -2878,6 +2878,11 @@ bool RunAutoUpdater(MainWindow* wnd) {
             }
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
+            if (wnd != nullptr && wnd->IsDestroyed()) {
+                quit_requested = true;
+                g_updater_abort.store(true);
+                break;
+            }
         }
         if (quit_requested) {
             break;
