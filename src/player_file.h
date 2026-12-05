@@ -134,8 +134,5 @@ int32_t __cdecl WritePlayerFile(
 // TODO: rewrite in a better way.
 FileSectionStats* GetParsedPlayerStats();
 
-// Basic-info section from the most recent ParsePlayerFile call (client 0x69c058 twin).
-FileSectionBasicInfo* GetParsedPlayerBasicInfo();
-
 
 #endif

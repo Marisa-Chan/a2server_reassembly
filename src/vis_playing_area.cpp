@@ -6833,20 +6833,21 @@ void VisPlayingArea::TangarHandleHotkey(uint32_t key) {
     MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
 
     UserShortcut* shortcut = tangar_hotkeys::LookupHotkey((int32_t)key);
-    if (shortcut == nullptr) {
-        if (g_kbShiftState == 0 && g_kbControlState == 0) {
-            return;
-        }
-        shortcut = tangar_hotkeys::NewCustomHotkey((int32_t)key);
+    if (shortcut == nullptr && g_kbShiftState == 0 && g_kbControlState == 0) {
+        return;
     }
 
-    if ((shortcut->kind != 2 || g_kbControlState != 0) && g_kbShiftState == 0) {
-        wnd->vis_spellbook->MsgProc(VIS_MSG_SHORTCUT_KEY, key - VK_F4, g_kbControlState);
+    uint16_t kind = shortcut != nullptr ? shortcut->kind : 0;
+    if ((kind != 2 || g_kbControlState != 0) && g_kbShiftState == 0) {
+        wnd->vis_spellbook->MsgProc(VIS_MSG_SHORTCUT_KEY, key, g_kbControlState);
     }
-    if ((shortcut->kind != 1 || g_kbShiftState != 0) && g_kbControlState == 0) {
-        wnd->vis_invtype1->MsgProc(VIS_MSG_SHORTCUT_KEY, key - VK_F4, g_kbShiftState);
+    if ((kind != 1 || g_kbShiftState != 0) && g_kbControlState == 0) {
+        wnd->vis_invtype1->MsgProc(VIS_MSG_SHORTCUT_KEY, key, g_kbShiftState);
     }
-    if (shortcut->kind == 1) {
+
+    // Re-lookup because ItemHotkeySet may erase the binding on toggle.
+    shortcut = tangar_hotkeys::LookupHotkey((int32_t)key);
+    if (shortcut != nullptr && shortcut->kind == 1) {
         if (this->IsBookOpen() == 0 && wnd->vis_spellbook->IsSpellAvailable(shortcut->item_id) != 0) {
             this->SetOrderMode(ORDER_MODE_SHORTCUT_CAST);
         } else if (this->IsBookOpen() == 0 && wnd->vis_spellbook->IsSpellEffectActive(shortcut->item_id) != 0) {
@@ -6860,11 +6861,8 @@ void VisPlayingArea::TangarHandleHotkey(uint32_t key) {
 int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
     MainWindow* wnd = (MainWindow*)AfxGetMainWnd();
 #ifdef A2CLIENT
-    // Tangar hotkey_handler (40c997): remember the live objects, route bound
-    // keys straight into the F-key logic, and re-enter the retail switch with
-    // aliased action keys.
-    tangar_hotkeys::RememberKeyHandler(this);
-    tangar_hotkeys::RememberWindow(wnd);
+    // Tangar hotkey_handler (40c997): route bound keys straight into the F-key
+    // logic, and re-enter the retail switch with aliased action keys.
     if (tangar_hotkeys::ShouldHandleHotkey(wparam)) {
         this->TangarHandleHotkey(wparam);
         return 1;

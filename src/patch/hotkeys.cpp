@@ -1,14 +1,15 @@
 // Tangar custom hotkeys, ported from a2mgr hotkey.cpp (see hotkeys.h for the
-// feature summary). The retail helpers the patch reached through raw pointers are
-// called directly here: UserShortcut (the "Hotkey" struct), VisPlayingArea /
-// MainWindow fields, and the parsed player-file sections.
+// feature summary). Queries MainWindow / VisPlayingArea / CGameSession directly
+// rather than caching pointers or parse buffers from hook sites.
 
 #include "hotkeys.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -21,8 +22,6 @@
 #include "../gameobj.h"
 #include "../main_window.h"
 #include "../mouse.h"
-#include "../player_file.h"
-#include "../vis_char.h"
 #include "../vis_inventory.h"
 #include "../vis_playing_area.h"
 #include "client_config.h"
@@ -30,6 +29,41 @@
 namespace tangar_hotkeys {
 
 namespace {
+
+// Each action is the retail virtual key whose switch case in MainWindow::OnKeyDown
+// or VisPlayingArea::OnKeyDown implements it.
+enum class Action : uint32_t {
+    NONE = 0,
+
+    // Top-level actions (MainWindow::OnKeyDown).
+    HELP = VK_F1,
+    DIPLOMACY = VK_F3, // diplomacy in MP, load game in SP
+
+    // Unit order actions (VisPlayingArea::OnKeyDown, no Ctrl).
+    // CAST, STAND_STILL, and STAND_GROUND also double as Ctrl+<key> global toggles.
+    ATTACK = 'A',
+    CAST = 'C',         // Ctrl+C: toggle message colors
+    DEFEND = 'D',
+    GUARD = 'G',
+    STAND_STILL = 'L',  // do not attack; Ctrl+L: toggle flying damage
+    MOVE = 'M',
+    PICKUP_SACKS = 'P', // pick up all sacks (heroes only)
+    RETREAT = 'R',
+    SWARM = 'S',        // move & attack
+    STAND_GROUND = 'T', // Ctrl+T: toggle network statistics
+
+    // Global actions (VisPlayingArea::OnKeyDown).
+    TOGGLE_SPELLBOOK = 'B',
+    SELECT_ALL_UNITS = 'E',
+    CYCLE_FORMATION = 'F',           // Ctrl+F: change formation mode
+    TOGGLE_HEALTH = 'H',             // Ctrl+H: show health on/off
+    TOGGLE_INVENTORY = 'I',
+    TOGGLE_CLAN_NAMES = 'K',         // Ctrl+K: show player names and clans on/off
+    TOGGLE_DAY_NIGHT = 'N',          // Ctrl+N: day/night changes on/off
+    TOGGLE_SMOOTHING = 'O',          // Ctrl+O: smoothing on/off
+    HURT_SELF_OR_AUTOCAST = 'U',     // U: hurt self; Ctrl+U: change autocasting mode
+    QUEST_LOG_OR_RETREAT_MODE = 'W', // W: quest log; Ctrl+W: change retreat (wimpy) mode
+};
 
 // Minimal byte-buffer stream (the used subset of a2mgr lib/serialize.hpp).
 class BinaryStream {
@@ -148,26 +182,26 @@ std::unordered_map<int, std::string> CreateLabels() {
 const std::map<std::string, Action> alias_names = {
     {"help", Action::HELP},
     {"diplomacy", Action::DIPLOMACY},
-    {"a", Action::UNIT_A},
-    {"c", Action::UNIT_C},
-    {"d", Action::UNIT_D},
-    {"g", Action::UNIT_G},
-    {"l", Action::UNIT_L},
-    {"m", Action::UNIT_M},
-    {"p", Action::UNIT_P},
-    {"r", Action::UNIT_R},
-    {"s", Action::UNIT_S},
-    {"t", Action::UNIT_T},
-    {"b", Action::ACTION_B},
-    {"e", Action::ACTION_E},
-    {"f", Action::ACTION_F},
-    {"h", Action::ACTION_H},
-    {"i", Action::ACTION_I},
-    {"k", Action::ACTION_K},
-    {"n", Action::ACTION_N},
-    {"o", Action::ACTION_O},
-    {"u", Action::ACTION_U},
-    {"w", Action::ACTION_W},
+    {"a", Action::ATTACK},
+    {"c", Action::CAST},
+    {"d", Action::DEFEND},
+    {"g", Action::GUARD},
+    {"l", Action::STAND_STILL},
+    {"m", Action::MOVE},
+    {"p", Action::PICKUP_SACKS},
+    {"r", Action::RETREAT},
+    {"s", Action::SWARM},
+    {"t", Action::STAND_GROUND},
+    {"b", Action::TOGGLE_SPELLBOOK},
+    {"e", Action::SELECT_ALL_UNITS},
+    {"f", Action::CYCLE_FORMATION},
+    {"h", Action::TOGGLE_HEALTH},
+    {"i", Action::TOGGLE_INVENTORY},
+    {"k", Action::TOGGLE_CLAN_NAMES},
+    {"n", Action::TOGGLE_DAY_NIGHT},
+    {"o", Action::TOGGLE_SMOOTHING},
+    {"u", Action::HURT_SELF_OR_AUTOCAST},
+    {"w", Action::QUEST_LOG_OR_RETREAT_MODE},
 };
 
 int KeyFromName(const std::string& name) {
@@ -271,43 +305,26 @@ bool LoadHotkeysFile(BinaryStream& stream, std::unordered_map<int, std::unique_p
     return true;
 }
 
-} // namespace
-
 std::unordered_map<int, std::string> labels = CreateLabels();
 std::map<int, Action> aliases;
 std::unordered_map<int, std::unique_ptr<UserShortcut>> custom_hotkeys;
-uint32_t custom_hotkeys_loaded_for = 0;
+std::optional<uint32_t> custom_hotkeys_loaded_for;
 
-// The patch remembered the objects seen at its hook entry points; the typed
-// equivalents are kept the same way (set from OnKeyDown entry / panel toggle).
-MainWindow* window_object = nullptr;
-VisPlayingArea* key_handler_object = nullptr;
-VisCharInfo* panel_object = nullptr;
+MainWindow* GetMainWindow() {
+    return (MainWindow*)AfxGetMainWnd();
+}
 
-// No clean way to check the spell book, so track whether the open or closed book
-// was rendered (is_spell_book_open hook).
-bool spell_book_is_open = false;
-
-void ParseAlias(const std::string& name, const std::string& action) {
-    if (name.empty()) {
-        return;
+uint32_t GetCurrentCharacterId() {
+    MainWindow* wnd = GetMainWindow();
+    if (wnd == nullptr || wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+        return 0;
     }
-
-    int key = KeyFromName(name);
-    if (key == 0) {
-        return;
-    }
-
-    auto it = alias_names.find(action);
-    if (it == alias_names.end()) {
-        return;
-    }
-    aliases[key] = it->second;
+    return (uint32_t)wnd->m_GameSession.sessionKeyPart1;
 }
 
 void LoadCustomHotkeys() {
-    uint32_t id1 = GetParsedPlayerBasicInfo()->id1;
-    if (custom_hotkeys_loaded_for == id1) {
+    uint32_t id1 = GetCurrentCharacterId();
+    if (custom_hotkeys_loaded_for.has_value() && *custom_hotkeys_loaded_for == id1) {
         return;
     }
 
@@ -318,12 +335,15 @@ void LoadCustomHotkeys() {
     if (!stream.LoadFromFile(filename)) {
         // File doesn't exist, so no hotkeys are defined.
         custom_hotkeys.clear();
+        custom_hotkeys_loaded_for = id1;
         return;
     }
 
     std::unordered_map<int, std::unique_ptr<UserShortcut>> new_hotkeys;
     if (!LoadHotkeysFile(stream, new_hotkeys)) {
         LogMessage("Failed to load hotkeys!");
+        custom_hotkeys.clear();
+        custom_hotkeys_loaded_for = id1;
         return;
     }
 
@@ -349,12 +369,124 @@ void SaveCustomHotkeys() {
         stream.WriteData(buffer, size);
     }
 
+    uint32_t id1 = GetCurrentCharacterId();
     char filename[64];
-    sprintf(filename, "hotkey.%u.a2key", GetParsedPlayerBasicInfo()->id1);
+    sprintf(filename, "hotkey.%u.a2key", id1);
 
     if (!stream.SaveToFile(filename)) {
         LogMessage("Failed to save hotkeys!");
     }
+}
+
+bool IsTyping() {
+    MainWindow* wnd = GetMainWindow();
+    return wnd != nullptr && wnd->console_active != 0;
+}
+
+bool AllowedWhileTyping(int key) {
+    return (VK_F1 <= key && key <= VK_F24) || key == VK_INSERT || key == VK_DELETE || key == VK_HOME || key == VK_END;
+}
+
+bool HotkeysAvailable() {
+    MainWindow* wnd = GetMainWindow();
+    return wnd != nullptr && wnd->vis_map_context != nullptr
+        && wnd->dialogsMask == DIALOG_MASK_INGAME
+        && wnd->vis_map_context->scenario != nullptr;
+}
+
+bool IsUnitSelected() {
+    MainWindow* wnd = GetMainWindow();
+    if (wnd == nullptr || wnd->vis_map_context == nullptr) {
+        return false;
+    }
+    VisPlayingArea* map = wnd->vis_map_context;
+    return g_kbControlState == 0 && map->selected_object_count != 0
+        && (map->selection_flags & VisPlayingArea::SEL_NON_CONTROLLABLE) == 0;
+}
+
+bool IsTopLevelAction(Action action) {
+    return action == Action::DIPLOMACY || action == Action::HELP;
+}
+
+bool MaybeUnitAction(Action action) {
+    return action == Action::ATTACK || action == Action::CAST || action == Action::DEFEND
+        || action == Action::GUARD || action == Action::STAND_STILL || action == Action::MOVE
+        || action == Action::PICKUP_SACKS || action == Action::RETREAT || action == Action::SWARM
+        || action == Action::STAND_GROUND;
+}
+
+bool MaybeGlobalAction(Action action) {
+    // CAST ('C'), STAND_STILL ('L'), and STAND_GROUND ('T') also act as global
+    // Ctrl+<key> toggles when no controllable unit order applies.
+    return action == Action::TOGGLE_SPELLBOOK || action == Action::CAST || action == Action::SELECT_ALL_UNITS
+        || action == Action::CYCLE_FORMATION || action == Action::TOGGLE_HEALTH || action == Action::TOGGLE_INVENTORY
+        || action == Action::TOGGLE_CLAN_NAMES || action == Action::STAND_STILL || action == Action::TOGGLE_DAY_NIGHT
+        || action == Action::TOGGLE_SMOOTHING || action == Action::STAND_GROUND || action == Action::HURT_SELF_OR_AUTOCAST
+        || action == Action::QUEST_LOG_OR_RETREAT_MODE;
+}
+
+bool SpellBookOpen() {
+    MainWindow* wnd = GetMainWindow();
+    return wnd != nullptr && wnd->vis_map_context != nullptr && wnd->vis_map_context->IsBookOpen() != 0;
+}
+
+bool SpellHighlighted() {
+    MainWindow* wnd = GetMainWindow();
+    return wnd != nullptr && wnd->vis_spellbook != nullptr && wnd->vis_spellbook->pressed >= 0;
+}
+
+bool MouseOverMagic() {
+    MainWindow* wnd = GetMainWindow();
+    if (wnd == nullptr || wnd->vis_spellbook == nullptr) {
+        return false;
+    }
+
+    CPoint cursor = g_mousept.pos;
+    return wnd->vis_spellbook->HitTestSpellCell(&cursor) >= 0;
+}
+
+bool InventoryOpen() {
+    MainWindow* wnd = GetMainWindow();
+    return wnd != nullptr && wnd->vis_map_context != nullptr && wnd->vis_map_context->IsBagOpen() != 0;
+}
+
+bool MouseOverItem() {
+    MainWindow* wnd = GetMainWindow();
+    if (wnd == nullptr || wnd->vis_invtype1 == nullptr) {
+        return false;
+    }
+
+    VisBagInventory* inv = wnd->vis_invtype1;
+    CRect screen_rect = inv->ClientRectToScreen(inv->rect);
+    if (!screen_rect.PtInRect(g_mousept.pos)) {
+        return false;
+    }
+
+    return inv->GetSlotAt({g_mousept.pos.x, -g_mousept.pos.y}) >= 0;
+}
+
+UserShortcut* NewCustomHotkey(int key) {
+    custom_hotkeys[key].reset(new UserShortcut());
+    return custom_hotkeys[key].get();
+}
+
+} // namespace
+
+void ParseAlias(const std::string& name, const std::string& action) {
+    if (name.empty()) {
+        return;
+    }
+
+    int key = KeyFromName(name);
+    if (key == 0) {
+        return;
+    }
+
+    auto it = alias_names.find(action);
+    if (it == alias_names.end()) {
+        return;
+    }
+    aliases[key] = it->second;
 }
 
 const char* Label(int key) {
@@ -365,36 +497,8 @@ const char* Label(int key) {
     return "";
 }
 
-void RememberKeyHandler(void* obj) {
-    key_handler_object = (VisPlayingArea*)obj;
-}
-
-void RememberWindow(void* window) {
-    window_object = (MainWindow*)window;
-}
-
-void SetSpellBookOpen(bool open) {
-    spell_book_is_open = open;
-}
-
-bool SpellBookOpen() {
-    return spell_book_is_open;
-}
-
-bool IsTyping() {
-    return window_object != nullptr && window_object->console_active != 0;
-}
-
-bool AllowedWhileTyping(int key) {
-    return (VK_F1 <= key && key <= VK_F24) || key == VK_INSERT || key == VK_DELETE || key == VK_HOME || key == VK_END;
-}
-
 UserShortcut* LookupHotkey(int key) {
-    if (labels.count(key) == 0) {
-        return nullptr;
-    }
-
-    if (window_object == nullptr) {
+    if (labels.count(key) == 0 || GetMainWindow() == nullptr) {
         return nullptr;
     }
 
@@ -412,86 +516,6 @@ UserShortcut* LookupHotkey(int key) {
     return nullptr;
 }
 
-bool HotkeysAvailable() {
-    if (window_object == nullptr || key_handler_object == nullptr) {
-        return false;
-    }
-
-    return window_object->dialogsMask == DIALOG_MASK_INGAME && key_handler_object->scenario != nullptr;
-}
-
-bool IsUnitSelected() {
-    if (key_handler_object == nullptr) {
-        return false;
-    }
-
-    return g_kbControlState == 0 && key_handler_object->selected_object_count != 0
-        && (key_handler_object->selection_flags & VisPlayingArea::SEL_NON_CONTROLLABLE) == 0;
-}
-
-bool IsTopLevelAction(Action action) {
-    return action == Action::DIPLOMACY || action == Action::HELP;
-}
-
-bool MaybeUnitAction(Action action) {
-    return action == Action::UNIT_A || action == Action::UNIT_C || action == Action::UNIT_D
-        || action == Action::UNIT_G || action == Action::UNIT_L || action == Action::UNIT_M
-        || action == Action::UNIT_P || action == Action::UNIT_R || action == Action::UNIT_S
-        || action == Action::UNIT_T;
-}
-
-bool MaybeGlobalAction(Action action) {
-    // [C], [L] and [T] are taken as unit actions; the global variants share the
-    // same key in this encoding, so ToGlobalAction is the identity here.
-    return action == Action::ACTION_B || action == Action::UNIT_C || action == Action::ACTION_E
-        || action == Action::ACTION_F || action == Action::ACTION_H || action == Action::ACTION_I
-        || action == Action::ACTION_K || action == Action::UNIT_L || action == Action::ACTION_N
-        || action == Action::ACTION_O || action == Action::UNIT_T || action == Action::ACTION_U
-        || action == Action::ACTION_W;
-}
-
-bool SpellHighlighted() {
-    if (window_object == nullptr || window_object->vis_spellbook == nullptr) {
-        return false;
-    }
-
-    return window_object->vis_spellbook->pressed >= 0;
-}
-
-bool MouseOverMagic() {
-    if (window_object == nullptr || window_object->vis_spellbook == nullptr) {
-        return false;
-    }
-
-    CPoint cursor = g_mousept.pos;
-    return window_object->vis_spellbook->HitTestSpellCell(&cursor) >= 0;
-}
-
-bool InventoryOpen() {
-    if (panel_object == nullptr) {
-        return false;
-    }
-
-    return panel_object->selection_panel_state != 0;
-}
-
-bool MouseOverItem() {
-    if (window_object == nullptr || window_object->vis_invtype1 == nullptr) {
-        return false;
-    }
-
-    VisBagInventory* inv = window_object->vis_invtype1;
-    if (PtInRect(&inv->rect, g_mousept.pos) == 0) {
-        return false;
-    }
-
-    return inv->GetSlotAt({g_mousept.pos.y, -g_mousept.pos.y}) >= 0;
-}
-
-void RememberPanel(void* panel) {
-    panel_object = (VisCharInfo*)panel;
-}
-
 bool ShouldHandleHotkey(int key) {
     if (labels.count(key) == 0 || !HotkeysAvailable()) {
         return false;
@@ -505,25 +529,17 @@ bool ShouldHandleHotkey(int key) {
         if (g_kbControlState != 0) {
             // Bind to the spell under the cursor / highlighted spell.
             return SpellBookOpen() && (SpellHighlighted() || MouseOverMagic()) && key != 'A';
-        } else if (g_kbShiftState != 0) {
-            // Bind to the item under the cursor.
-            return InventoryOpen() && MouseOverItem();
-        } else {
-            return true;
         }
-    } else {
-        UserShortcut* hotkey = LookupHotkey(key);
-        if (hotkey != nullptr) {
-            return true;
-        }
+        // Bind to the item under the cursor.
+        return InventoryOpen() && MouseOverItem();
     }
 
-    return false;
+    return LookupHotkey(key) != nullptr;
 }
 
 int HandleAliasKey(int key) {
     auto it = aliases.find(key);
-    if (it == aliases.end() || it->second == Action::DEFAULT) {
+    if (it == aliases.end() || it->second == Action::NONE) {
         return 0;
     }
 
@@ -542,15 +558,10 @@ int HandleAliasKey(int key) {
     return 0;
 }
 
-UserShortcut* NewCustomHotkey(int key) {
-    custom_hotkeys[key].reset(new UserShortcut());
-    return custom_hotkeys[key].get();
-}
-
 void ItemHotkeySet(int key, TokenEntry* entry) {
     LoadCustomHotkeys();
 
-    UserShortcut* hotkey = tangar_hotkeys::LookupHotkey(key);
+    UserShortcut* hotkey = LookupHotkey(key);
     if (hotkey == nullptr) {
         hotkey = NewCustomHotkey(key);
     }
@@ -636,7 +647,7 @@ int32_t TopLevelKeyDispatch(int key) {
     }
 
     auto it = aliases.find(key);
-    if (it != aliases.end() && it->second != Action::DEFAULT && !IsTopLevelAction(it->second)) {
+    if (it != aliases.end() && it->second != Action::NONE && !IsTopLevelAction(it->second)) {
         return -1;
     }
 

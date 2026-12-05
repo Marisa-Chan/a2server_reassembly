@@ -719,8 +719,8 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
                 if (idx >= 0) {
 #ifdef A2CLIENT
                     // Tangar item_hotkey_set (4AB545): the custom-hotkey map
-                    // owns the binding (with its own dedup); retail dedup skipped.
-                    tangar_hotkeys::ItemHotkeySet((int32_t)wparam + VK_F4, this->grid_source->GetAt(idx));
+                    // owns the binding (with its own dedup and persistence).
+                    tangar_hotkeys::ItemHotkeySet((int32_t)wparam, this->grid_source->GetAt(idx));
 #else
                     main_wnd->m_GameSession.shortcuts[wparam].SetItem(this->grid_source->GetAt(idx));
                     for (int32_t i = 0; i < 9; i++) {
@@ -728,14 +728,14 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
                             main_wnd->m_GameSession.shortcuts[i].kind = 0;
                         }
                     }
-#endif
                     main_wnd->m_GameSession.SaveShortcuts();
+#endif
                 }
             }
         } else {
 #ifdef A2CLIENT
             // Tangar item_hotkey_find (4AB61A): match against the custom hotkey.
-            UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam + VK_F4);
+            UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam);
             if (tangar_hotkey != nullptr && this->grid_source != nullptr) {
                 for (int32_t i = 0; i < this->grid_source->GetSize(); i++) {
                     TokenEntry* candidate = this->grid_source->GetAt(i);
@@ -2658,7 +2658,7 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         if (lparam == 0) {
 #ifdef A2CLIENT
             // Tangar spell_hotkey_use (4CF5DF): select from the custom hotkey.
-            UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam + VK_F4);
+            UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam);
             if (tangar_hotkey != nullptr && tangar_hotkey->kind == 1) {
                 this->pressed = tangar_hotkey->item_id;
             }
@@ -2670,16 +2670,16 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         } else {
 #ifdef A2CLIENT
             // Tangar spell_hotkey_set_mouse/set_selected (4CF4EE/4CF562): the
-            // custom-hotkey map owns the binding (with its own dedup).
+            // custom-hotkey map owns the binding (with its own dedup and persistence).
             if (this->pressed == -1) {
                 CPoint pt;
                 GetLogicalCursorPos(&pt);
                 int32_t idx = this->HitTestSpellCell(&pt);
                 if (idx >= 0) {
-                    tangar_hotkeys::SpellHotkeySet((int32_t)wparam + VK_F4, (short)idx);
+                    tangar_hotkeys::SpellHotkeySet((int32_t)wparam, (short)idx);
                 }
             } else {
-                tangar_hotkeys::SpellHotkeySet((int32_t)wparam + VK_F4, (short)this->pressed);
+                tangar_hotkeys::SpellHotkeySet((int32_t)wparam, (short)this->pressed);
             }
 #else
             if (this->pressed == -1) {
@@ -2704,8 +2704,8 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
                     }
                 }
             }
-#endif
             main_wnd->m_GameSession.SaveShortcuts();
+#endif
         }
     }
     return this->CVisualObject::MsgProc(msg, wparam, lparam);
