@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/map_util.h"
 
 
 class Quest;
@@ -50,14 +51,13 @@ public:
 
     Quest* CreateQuest(int quest_kind); // 55ee42 (client: 538128)
 
-    int32_t GetQuestCount() { return this->quests_map.GetCount(); }; // 41ec00 (client: 4206e0)
+    int32_t GetQuestCount() { return static_cast<int32_t>(this->quests_map.size()); }; // 41ec00 (client: 4206e0)
 
 public:
-    CMap<uint32_t, uint32_t, Quest*, Quest*> quests_map;
+    std::unordered_map<uint32_t, Quest*> quests_map;
     CList<DeferredQuestEvent*> substructs;
-    CMap<uint32_t, uint32_t, QuestInnGlue*, QuestInnGlue*> glues_map;
-    CMap<uint32_t, uint32_t, uint32_t, uint32_t> flags;
-    POSITION assoc; // Not sure about the specific argument type, usage seems transient.
+    std::unordered_map<uint32_t, QuestInnGlue*> glues_map;
+    std::unordered_map<uint32_t, uint32_t> flags;
     Quest* quest;
     QuestInnGlue* glue;
     uint32_t building_id;

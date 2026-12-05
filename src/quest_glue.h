@@ -5,6 +5,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/map_util.h"
 #include "quest.h"
 #include "token.h"
 
@@ -32,9 +33,8 @@ public:
 
 public:
     uint32_t building_id;
-    CMap<uint32_t, uint32_t, Quest*, Quest*> map;
+    std::unordered_map<uint32_t, Quest*> map;
     QuestMap* quest_map;
-    POSITION current_assoc;
     Quest* current_quest;
     uint32_t current_quest_key;
     TokenPos* position;

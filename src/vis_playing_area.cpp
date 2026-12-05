@@ -357,7 +357,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case UNIT_SHOWN:
         case UNIT_HIDDEN: {
             CUnit* unit;
-            if (this->objects.Lookup(packet_word->value, *(CGameObject**)&unit)) {
+            if (MapLookup(this->objects, packet_word->value, *(CGameObject**)&unit)) {
                 if (pkt->id == UNIT_HIDDEN) {
                     unit->unitFlags |= UNIT_FLAG_HIDDEN;
                 } else {
@@ -370,11 +370,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case TOKEN_REMOVE: {
             CUnit* unit;
-            if (this->objects.Lookup(packet_word->value, *(CGameObject**)&unit)) {
+            if (MapLookup(this->objects, packet_word->value, *(CGameObject**)&unit)) {
 #ifdef A2CLIENT
                 TakeDamage::RemoveDamagesFor(&this->damage_labels, unit);
 #endif
-                this->objects.RemoveKey(packet_word->value);
+                this->objects.erase(packet_word->value);
                 delete unit;
             }
         }
@@ -382,7 +382,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case UNIT_MOVE: {
             CUnit* unit;
-            if (!this->objects.Lookup(packet_action->unit_id, *(CGameObject**)&unit)) {
+            if (!MapLookup(this->objects, packet_action->unit_id, *(CGameObject**)&unit)) {
                 sprintf(buf, "Invalid unit #%d. Command Move.", packet_action->unit_id);
                 if (g_EnableTrace) {
                     this->msglog.Add(buf, clrsh_TechBlack, 5000);
@@ -543,7 +543,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         CUnit* ct = nullptr;
                         bool ct_exist = true;
 
-                        if (this->objects.Lookup(packet_unit->unit_id, *(CGameObject**)&ct) == 0) {
+                        if (MapLookup(this->objects, packet_unit->unit_id, *(CGameObject**)&ct) == 0) {
                             ct_exist = false;
 
                             if ((packet_unit->flags_mask & (UNIT_UPD_SERVER_ID | UNIT_UPD_TYPE_FACE)) == 0) {
@@ -564,7 +564,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 ct->ReloadSprite();
                             }
 
-                            this->objects.SetAt(packet_unit->unit_id, ct);
+                            this->objects[packet_unit->unit_id] = ct;
                             ct->unit_id = packet_unit->unit_id;
                         }
 
@@ -874,7 +874,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 #ifdef A2CLIENT
                                 TakeDamage::RemoveDamagesFor(&this->damage_labels, ct);
 #endif
-                                this->objects.RemoveKey(packet_unit->unit_id);
+                                this->objects.erase(packet_unit->unit_id);
                                 if (ct) {
                                     delete ct;
                                 }
@@ -905,7 +905,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case UNIT_TURN: {
             CUnit* ct = nullptr;
-            if (this->objects.Lookup(packet_action->unit_id, *(CGameObject**)&ct) == 0) {
+            if (MapLookup(this->objects, packet_action->unit_id, *(CGameObject**)&ct) == 0) {
                 if (g_EnableTrace != 0) {
                     sprintf(buf, "Invalid unit #%d. Command Turn.", packet_action->unit_id);
                     this->msglog.Add(buf, clrsh_TechBlack, 5000);
@@ -952,7 +952,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case UNIT_ATTACK: {
             CUnit* ct = nullptr;
-            if (this->objects.Lookup(packet_action->unit_id, *(CGameObject**)&ct) == 0) {
+            if (MapLookup(this->objects, packet_action->unit_id, *(CGameObject**)&ct) == 0) {
                 if (g_EnableTrace != 0) {
                     sprintf(buf, "Invalid unit #%d. Command Attack.", packet_action->unit_id);
                     this->msglog.Add(buf, clrsh_TechBlack, 5000);
@@ -1023,7 +1023,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case RANGED_ATTACK: {
             CUnit* ct = nullptr;
-            if (this->objects.Lookup(packet_ranged_attack->unit_id, *(CGameObject**)&ct) == 0) {
+            if (MapLookup(this->objects, packet_ranged_attack->unit_id, *(CGameObject**)&ct) == 0) {
                 if (g_EnableTrace) {
                     sprintf(buf, "Invalid unit #%d. Command Ranged Attack.", packet_ranged_attack->unit_id);
                     this->msglog.Add(buf, clrsh_TechBlack, 5000);
@@ -1067,7 +1067,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case UNIT_DAMAGED: {
             CUnit* ct = nullptr;
-            if (this->objects.Lookup(packet_unit_hp->unit_id, *(CGameObject**)&ct) == 0) {
+            if (MapLookup(this->objects, packet_unit_hp->unit_id, *(CGameObject**)&ct) == 0) {
                 if (g_EnableTrace) {
                     sprintf(buf, "Invalid unit #%d. Command Take damage.", packet_unit_hp->unit_id);
                     this->msglog.Add(buf, clrsh_TechBlack, 5000);
@@ -1117,7 +1117,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             CUnit* ct = nullptr;
             switch (packet_state->mode & 0x7f) {
             case ITEM_LIST_EQUIPMENT:
-                if (this->objects.Lookup(packet_state->building_id, *(CGameObject**)&ct) != 0) {
+                if (MapLookup(this->objects, packet_state->building_id, *(CGameObject**)&ct) != 0) {
                     uint8_t *pdata = packet_state->data;
                     for (int i = 0; i < 12; i++) {
                         if ((packet_state->start_index & (1 << i)) != 0) {
@@ -1201,7 +1201,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 break;
 
             case ITEM_LIST_INVENTORY: {
-                if (this->objects.Lookup(packet_state->building_id, *(CGameObject**)&ct) != 0) {
+                if (MapLookup(this->objects, packet_state->building_id, *(CGameObject**)&ct) != 0) {
                     if ((packet_state->mode & ITEM_LIST_PARTIAL_UPDATE) == 0) {
                         ct->tokenEntries.RemoveAll();
                     } else {
@@ -1280,7 +1280,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             obj->flg &= ~ItemWireFlags::FLAG_NEWLY_PICKED;
 
                             char* itmname = nullptr;
-                            g_ItemNameMap.Lookup(obj->item_id, *(void **)&itmname);
+                            MapLookup(g_ItemNameMap, obj->item_id, *(void **)&itmname);
 
                             if (obj->count < 2) {
                                 sprintf(buf, "%s %s", TxtFile::AllLines[85], itmname);
@@ -1443,7 +1443,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case SACK_STATE: {
             CGameObject* ct = nullptr;
-            if (this->objects.Lookup(packet_sack->unit_id, ct)) {
+            if (MapLookup(this->objects, packet_sack->unit_id, ct)) {
                 if (this->my_main_unit != nullptr) {
                     ct->map_player = this->my_main_unit;
                 }
@@ -1492,7 +1492,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case BUILDING_HP: {
             CUnit* ct = nullptr;
-            if (this->objects.Lookup(packet_building_hp->building_id, *(CGameObject**)&ct)) {
+            if (MapLookup(this->objects, packet_building_hp->building_id, *(CGameObject**)&ct)) {
                 ct->hp = packet_building_hp->hp;
                 if (this->primary_selected_object == ct) {
                     wnd->vis_charinfo->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
@@ -1516,7 +1516,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             if (this->scenario != 0) {
             if ((packet_move->type_id & 1) == 0 || packet_move->type_id >= g_ProjectileInfos.GetSize() || g_ProjectileInfos[packet_move->type_id] == nullptr) {
                 CUnit* ct = nullptr;
-                if (this->objects.Lookup(packet_move->unit_id, *(CGameObject**)&ct) == 0) {
+                if (MapLookup(this->objects, packet_move->unit_id, *(CGameObject**)&ct) == 0) {
                     if (g_EnableTrace != 0) {
                         sprintf(buf, "Invalid unit #%d. Command Cast spell.", packet_move->unit_id);
                         this->msglog.Add(buf, clrsh_TechBlack, 5000);
@@ -1596,7 +1596,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case EFFECT_HANG: {
             CGameObject* ct = nullptr;
-            if (this->objects.Lookup(packet_effect->unit_id, ct) != 0) {
+            if (MapLookup(this->objects, packet_effect->unit_id, ct) != 0) {
                 int32_t idx = ct->FindEffectTimer(packet_effect->effect_type);
                 if (idx < 0) {
                     ct->effect_timers.Add((packet_effect->effect_type << 0x10) | 0xffff);
@@ -1611,7 +1611,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case EFFECT_GONE: {
             CGameObject* ct = nullptr;
-            if (this->objects.Lookup(packet_effect->unit_id, ct) != 0) {
+            if (MapLookup(this->objects, packet_effect->unit_id, ct) != 0) {
                 int32_t idx = ct->FindEffectTimer(packet_effect->effect_type);
                 if (idx > -1) {
                     ct->effect_timers.RemoveAt(idx);
@@ -1628,7 +1628,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             CGameObject* ct = nullptr;
             // Retail 415fee omits the Lookup return check; EFFECT_MULTI_TARGET can arrive
             // before UNIT_UPDATE creates the caster (e.g. a joining player casting on spawn).
-            if (packet_terrain->count < 2 || this->objects.Lookup(packet_terrain->buf[0], ct) == 0) {
+            if (packet_terrain->count < 2 || MapLookup(this->objects, packet_terrain->buf[0], ct) == 0) {
                 break;
             }
             if (ct->action_segments == 0 && g_VFX_info[ct->typeId]->attack_phases != 0) {
@@ -2113,10 +2113,10 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 this->my_main_unit = mp;
                 this->my_main_unit->diplomacy.SetAtGrow(0, 0);
                 this->my_main_unit->diplomacy.SetAtGrow(mp->index, 0x3a);
-                for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+                for (auto it = this->objects.begin(); it != this->objects.end(); ) {
                     uint16_t key;
                     CGameObject* obj;
-                    this->objects.GetNextAssoc(it, key, obj);
+                    auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
                     if (dynamic_cast<const CBackPack*>(obj) != nullptr) {
                         obj->map_player = mp;
                     }
@@ -2169,10 +2169,10 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
 
             CArray<uint16_t> tmp;
-            for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+            for (auto it = this->objects.begin(); it != this->objects.end(); ) {
                 uint16_t key;
                 CGameObject* obj;
-                this->objects.GetNextAssoc(it, key, obj);
+                auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
                 
                 if (obj->map_player == this->map_players[packet_2dwords->param1]) {
                     tmp.Add(key);
@@ -2181,8 +2181,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             for (int i = 0; i < tmp.GetSize(); i++) {
                 CGameObject* obj;
-                this->objects.Lookup(tmp[i], obj);
-                this->objects.RemoveKey(tmp[i]);
+                MapLookup(this->objects, tmp[i], obj);
+                this->objects.erase(tmp[i]);
 
 #ifdef A2CLIENT
                 TakeDamage::RemoveDamagesFor(&this->damage_labels, (CUnit*)obj);
@@ -2224,7 +2224,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case ENEMY_EQUIPMENT: {
             CUnit* ct = nullptr;
-            if (packet_equip->unit_id != 0 && this->objects.Lookup(packet_equip->unit_id, *(CGameObject**)&ct) != 0) {
+            if (packet_equip->unit_id != 0 && MapLookup(this->objects, packet_equip->unit_id, *(CGameObject**)&ct) != 0) {
                 int pr = 0;
                 for (int i = 0; i < 12; i++) {
                     if ((packet_equip->flags & (1 << i)) != 0) {
@@ -2873,7 +2873,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
     pkt->value3 = enter_params;
     pkt->to_player_id = 0;
 
-    this->objects.RemoveAll();
+    this->objects.clear();
 
     if (this->my_unit) {
         delete this->my_unit;
@@ -3041,7 +3041,6 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
     this->my_unit = nullptr;
 #ifdef A2CLIENT
     this->primary_selected_object = nullptr;
-    this->primary_selected_assoc = nullptr;
     this->selected_object_count = 0;
     this->selection_flags = SEL_NONE;
     this->hovered_unit = nullptr;
@@ -3053,32 +3052,32 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
     }
 #endif
 
-    if (!this->objects.IsEmpty()) {
-        POSITION it = this->objects.GetStartPosition();
-        while (it != nullptr) {
+    if (!this->objects.empty()) {
+        auto it = this->objects.begin();
+        while (it != this->objects.end()) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             if (obj) {
                 delete obj;
             }
         }
 
-        this->objects.RemoveAll();
+        this->objects.clear();
     }
 
-    if (!this->projectiles.IsEmpty()) {
-        POSITION it = this->projectiles.GetStartPosition();
-        while (it != nullptr) {
+    if (!this->projectiles.empty()) {
+        auto it = this->projectiles.begin();
+        while (it != this->projectiles.end()) {
             uint16_t key;
             CGameObject* obj;
-            this->projectiles.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             if (obj) {
                 delete obj;
             }
         }
 
-        this->projectiles.RemoveAll();
+        this->projectiles.clear();
     }
 
     this->damage_labels.RemoveAll();
@@ -3106,7 +3105,7 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
 #endif
     }
 
-    this->terrain_light_override_cells.RemoveAll();
+    this->terrain_light_override_cells.clear();
 
     if (this->scenario) {
         delete this->scenario;
@@ -3197,10 +3196,10 @@ void VisPlayingArea::StopAmbientSounds() {
 // 41ce5a (client: 41e6de)
 void VisPlayingArea::CleanupCompletedMissionMapState() {
     CDWordArray arr;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
 
         if (dynamic_cast<const CUnit*>(obj) == nullptr) {
             arr.Add(key);
@@ -3222,17 +3221,17 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
     //Remove it here or while iteration
     for (int i = 0; i < arr.GetSize(); i++) {
         delete this->objects[arr[i]];
-        this->objects.RemoveKey(arr[i]);
+        this->objects.erase(arr[i]);
     }
     arr.RemoveAll();
 
-    for (POSITION it = this->projectiles.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->projectiles.begin(); it != this->projectiles.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->projectiles.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
 
         delete obj;
-        this->projectiles.RemoveKey(key);
+        this->projectiles.erase(key);
     }
 
     this->damage_labels.RemoveAll();
@@ -3252,7 +3251,7 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
 
     this->map_players.SetAtGrow(this->my_main_unit->index, this->my_main_unit);
 
-    this->terrain_light_override_cells.RemoveAll();
+    this->terrain_light_override_cells.clear();
 
     while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
     {}
@@ -3316,11 +3315,10 @@ void VisPlayingArea::UpdateSelectionState() {
 
     bool firstsel = false;
 
-    for (POSITION it = this->objects.GetStartPosition(); it;) {
-        POSITION curpos = it;
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
 
         if (obj->IsSelected() == 0) {
             continue;
@@ -3335,7 +3333,6 @@ void VisPlayingArea::UpdateSelectionState() {
 
         if (!firstsel) {
             this->primary_selected_object = obj;
-            this->primary_selected_assoc = curpos;
             firstsel = true;
         }
 
@@ -3817,10 +3814,10 @@ int32_t VisPlayingArea::GetFormation() {
 
 // 416983 (client: 41819a)
 void VisPlayingArea::SelectControlGroup(int32_t digit) {
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsInControlGroup(digit)) {
             obj->SetSelected(1);
         } else if (g_kbShiftState == 0) {
@@ -3835,10 +3832,10 @@ void VisPlayingArea::AssignControlGroup(int32_t digit) {
     if (this->selection_flags & SEL_FOREIGN) {
         return;
     }
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsInControlGroup(digit)) {
             obj->RemoveControlGroup(digit);
         }
@@ -3854,10 +3851,10 @@ void VisPlayingArea::AddToControlGroup(int32_t digit) {
     if (this->selection_flags & SEL_FOREIGN) {
         return;
     }
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsInControlGroup(digit)) {
             obj->RemoveControlGroup(digit);
         }
@@ -3873,10 +3870,10 @@ void VisPlayingArea::SelectControlGroupAndCenter(int32_t digit) {
     int32_t sum_x = 0;
     int32_t sum_y = 0;
     int32_t count = 0;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsInControlGroup(digit)) {
             obj->SetSelected(1);
             count++;
@@ -3896,10 +3893,10 @@ void VisPlayingArea::SelectControlGroupAndCenter(int32_t digit) {
 
 // 416c4c (client: 418463)
 void VisPlayingArea::SelectAllOwnUnits() {
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (dynamic_cast<const CUnit*>(obj) != nullptr && obj->map_player == this->my_main_unit &&
             ((CUnit*)obj)->death_state <= 1 && !(((CUnit*)obj)->unitFlags & UNIT_FLAG_HIDDEN)) {
             obj->SetSelected(1);
@@ -3921,10 +3918,10 @@ void VisPlayingArea::CancelOrderMode() {
         this->order_mode = ORDER_MODE_NONE;
         wnd->vis_ordertoolbar->MsgProc(VIS_MSG_ORDERS_CLEAR, 0, 0);
     } else {
-        for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+        for (auto it = this->objects.begin(); it != this->objects.end(); ) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             obj->SetSelected(0);
         }
         this->UpdateSelectionState();
@@ -4006,7 +4003,7 @@ void VisPlayingArea::SetOrderMode(int32_t arg) {
 
 // 419154 (client: 41a90f)
 void VisPlayingArea::SendGroupMove(uint16_t x, uint16_t y) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_MOVE;
     pkt->from_player_id = this->my_main_unit->index;
@@ -4016,10 +4013,10 @@ void VisPlayingArea::SendGroupMove(uint16_t x, uint16_t y) {
     pkt->y = tile_y;
     pkt->y_high = tile_y >> 8;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4033,17 +4030,17 @@ void VisPlayingArea::SendGroupMove(uint16_t x, uint16_t y) {
 
 // 419246 (client: 41a9ff)
 void VisPlayingArea::SendGroupAttack(uint16_t id) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_ATTACK;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param = id;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4057,7 +4054,7 @@ void VisPlayingArea::SendGroupAttack(uint16_t id) {
 
 // 41930d (client: 41aac4)
 void VisPlayingArea::SendGroupAttackMove(uint16_t x, uint16_t y) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_ATTACK_MOVE;
     pkt->from_player_id = this->my_main_unit->index;
@@ -4066,10 +4063,10 @@ void VisPlayingArea::SendGroupAttackMove(uint16_t x, uint16_t y) {
     pkt->y_high = y >> 8;
     pkt->to_player_id = 0;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4083,16 +4080,16 @@ void VisPlayingArea::SendGroupAttackMove(uint16_t x, uint16_t y) {
 
 // 4193e8 (client: 41ab9d)
 void VisPlayingArea::SendGroupGuard() {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_GUARD;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4106,16 +4103,16 @@ void VisPlayingArea::SendGroupGuard() {
 
 // 4194a2 (client: 41ac55)
 void VisPlayingArea::SendGroupAggressive() {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_AGGRESSIVE;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4129,9 +4126,9 @@ void VisPlayingArea::SendGroupAggressive() {
 
 // 41955c (client: 41ad0d)
 void VisPlayingArea::SendGroupAttackTarget(uint16_t id) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     CGameObject* obj;
-    if (!this->objects.Lookup(id, obj) || dynamic_cast<const CUnit*>(obj) == nullptr) {
+    if (!MapLookup(this->objects, id, obj) || dynamic_cast<const CUnit*>(obj) == nullptr) {
         return;
     }
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
@@ -4140,9 +4137,9 @@ void VisPlayingArea::SendGroupAttackTarget(uint16_t id) {
     pkt->to_player_id = 0;
     pkt->param = id;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4156,7 +4153,7 @@ void VisPlayingArea::SendGroupAttackTarget(uint16_t id) {
 
 // 41965d (client: 41ae0a)
 void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_PATROL;
     pkt->from_player_id = this->my_main_unit->index;
@@ -4165,10 +4162,10 @@ void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
     pkt->y = y;
     pkt->y_high = y >> 8;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4182,7 +4179,7 @@ void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
 
 // 41972f (client: 41aeda)
 void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spell) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_CAST_POS;
@@ -4195,10 +4192,10 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
     if (wnd->vis_spellbook->IsSpellAvailable(spell - 1) != 0 && wnd->vis_spellbook->spell == -1) {
         pkt->id = GROUP_CAST_POS;
         pkt->slot = spell;
-        while (it != nullptr) {
+        while (it != this->objects.end()) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             if (obj->IsSelected() && (obj->availableSpellMask & (1 << (spell - 1))) != 0) {
                 pkt->AppendWord(obj->unit_id);
             }
@@ -4224,10 +4221,10 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
         wnd->vis_spellbook->selected = -1;
     } else {
         if (wnd->vis_spellbook->IsSpellEffectActive(spell - 1) != 0) {
-            for (it = this->objects.GetStartPosition(); it != nullptr;) {
+            for (it = this->objects.begin(); it != this->objects.end();) {
                 uint16_t key;
                 CGameObject* obj;
-                this->objects.GetNextAssoc(it, key, obj);
+                auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
                 if (!obj->IsSelected() || (obj->activeSpellEffectMask & (1 << (spell - 1))) == 0) {
                     continue;
                 }
@@ -4269,7 +4266,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
 
 // 419ba1 (client: 41b346)
 void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->from_player_id = this->my_main_unit->index;
@@ -4279,10 +4276,10 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
     if (wnd->vis_spellbook->IsSpellAvailable(spell - 1) != 0 && wnd->vis_spellbook->spell == -1) {
         pkt->id = GROUP_CAST_UNIT;
         pkt->slot = spell;
-        while (it != nullptr) {
+        while (it != this->objects.end()) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             if (obj->IsSelected() && (obj->availableSpellMask & (1 << (spell - 1))) != 0) {
                 pkt->AppendWord(obj->unit_id);
             }
@@ -4308,10 +4305,10 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
         wnd->vis_spellbook->selected = -1;
     } else {
         if (wnd->vis_spellbook->IsSpellEffectActive(spell - 1) != 0) {
-            for (it = this->objects.GetStartPosition(); it != nullptr;) {
+            for (it = this->objects.begin(); it != this->objects.end();) {
                 uint16_t key;
                 CGameObject* obj;
-                this->objects.GetNextAssoc(it, key, obj);
+                auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
                 if (!obj->IsSelected() || (obj->activeSpellEffectMask & (1 << (spell - 1))) == 0) {
                     continue;
                 }
@@ -4382,10 +4379,10 @@ void VisPlayingArea::RebuildWorldGrids() {
     }
     memset(this->corner_light, 0xFF, this->corner_grid_bytes / 4);
     this->lightning_active = 0;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         obj->UpdateMapPosition();
         obj->UpdateTileLayer();
         obj->UpdateLight();
@@ -4424,17 +4421,17 @@ void VisPlayingArea::RebuildWorldGrids() {
         src_idx += this->map_width - this->view_tiles_x - 7;
     }
     memcpy(this->corner_tile_kind_prev, this->corner_tile_kind, this->corner_grid_bytes);
-    for (POSITION it = this->projectiles.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->projectiles.begin(); it != this->projectiles.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->projectiles.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         obj->UpdateMapPosition();
         obj->UpdateLight();
     }
-    for (POSITION it = this->lightning_cells.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->lightning_cells.begin(); it != this->lightning_cells.end(); ) {
         uint16_t key;
         uint32_t value;
-        this->lightning_cells.GetNextAssoc(it, key, value);
+        auto _cur_it = it++; key = _cur_it->first; value = _cur_it->second;
         int32_t brightness = -1;
         switch (value >> 1) {
         case 0:
@@ -4483,10 +4480,10 @@ void VisPlayingArea::RebuildWorldGrids() {
             this->dirty_rect |= rect;
         }
     }
-    for (POSITION it = this->terrain_light_override_cells.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->terrain_light_override_cells.begin(); it != this->terrain_light_override_cells.end(); ) {
         uint16_t key;
         uint32_t value;
-        this->terrain_light_override_cells.GetNextAssoc(it, key, value);
+        auto _cur_it = it++; key = _cur_it->first; value = _cur_it->second;
         int32_t lx = key & 0xFF;
         int32_t ly = key >> 8;
         if (this->view_x - 3 <= lx && lx < this->view_x + 3 + this->view_tiles_x &&
@@ -4517,10 +4514,10 @@ void VisPlayingArea::RebuildWorldGrids() {
 // 404912 (client: 4049b7)
 void VisPlayingArea::ApplyTerrainLightOverrides() {
     uint8_t* buf = this->scenario->GetOverlayMap();
-    for (POSITION it = this->terrain_light_override_cells.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->terrain_light_override_cells.begin(); it != this->terrain_light_override_cells.end(); ) {
         uint16_t key;
         uint32_t value;
-        this->terrain_light_override_cells.GetNextAssoc(it, key, value);
+        auto _cur_it = it++; key = _cur_it->first; value = _cur_it->second;
         int32_t x = key & 0xFF;
         int32_t y = key >> 8;
         int32_t idx = y * this->map_width + x;
@@ -4600,10 +4597,10 @@ void VisPlayingArea::SendDropGold(int32_t arg1, int32_t arg2) {
 void VisPlayingArea::UpdateTileLight() {
     int32_t delta = g_DeltaCLR.brightness;
     memset(this->tile_light, delta >> 2, this->tile_grid_bytes / 4);
-    for (POSITION it = this->terrain_light_override_cells.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->terrain_light_override_cells.begin(); it != this->terrain_light_override_cells.end(); ) {
         uint16_t key;
         uint32_t value;
-        this->terrain_light_override_cells.GetNextAssoc(it, key, value);
+        auto _cur_it = it++; key = _cur_it->first; value = _cur_it->second;
         int32_t x = key & 0xFF;
         int32_t y = key >> 8;
         if (x < this->view_x - 3 || y < this->view_y - 3 ||
@@ -4689,16 +4686,16 @@ void VisPlayingArea::CycleAutoCastGroup() {
 
 // 41a66e (client: 41befc)
 void VisPlayingArea::SendGroupEnterBuilding(uint16_t id) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_ENTER_BUILDING;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->param = id;
             pkt->AppendWord(obj->unit_id);
@@ -4733,10 +4730,10 @@ void VisPlayingArea::SendGroupStop() {
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->count = 0;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4750,7 +4747,7 @@ void VisPlayingArea::SendGroupStop() {
 
 // 41a33f (client: 41bae8)
 void VisPlayingArea::SendGroupPickup(uint16_t x, uint16_t y) {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_PICKUP;
     pkt->from_player_id = this->my_main_unit->index;
@@ -4759,10 +4756,10 @@ void VisPlayingArea::SendGroupPickup(uint16_t x, uint16_t y) {
     pkt->y = y;
     pkt->y_high = y >> 8;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->param = obj->shopInventoryVisibleStart;
             pkt->AppendWord(obj->unit_id);
@@ -4777,16 +4774,16 @@ void VisPlayingArea::SendGroupPickup(uint16_t x, uint16_t y) {
 
 // 41a425 (client: 41bbcc)
 void VisPlayingArea::SendGroupGoHome() {
-    POSITION it = this->objects.GetStartPosition();
+    auto it = this->objects.begin();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     pkt->id = GROUP_GO_HOME;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->count = 0;
-    while (it != nullptr) {
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected()) {
             pkt->AppendWord(obj->unit_id);
         }
@@ -4805,10 +4802,10 @@ void VisPlayingArea::SendGroupGather() {
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->count = 0;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected() && (((CUnit*)obj)->unitFlags & UNIT_FLAG_PLAYER_CLASS)) {
             pkt->AppendWord(obj->unit_id);
             break;
@@ -4887,7 +4884,7 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
             continue;
         }
         CGameObject* obj;
-        if (!this->objects.Lookup(this->hit_unit_ids[i], obj)) {
+        if (!MapLookup(this->objects, this->hit_unit_ids[i], obj)) {
             break;
         }
         if (typeid(*obj) == typeid(CUnit)) {
@@ -4910,10 +4907,10 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         }
         this->hovered_unit = (CUnit*)obj;
         if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-            for (POSITION it = this->quest_map->quests_map.GetStartPosition(); it != nullptr;) {
+            for (auto it = this->quest_map->quests_map.begin(); it != this->quest_map->quests_map.end(); ) {
                 uint32_t quest_id;
                 Quest* quest;
-                this->quest_map->quests_map.GetNextAssoc(it, quest_id, quest);
+                auto _cur_it = it++; quest_id = _cur_it->first; quest = _cur_it->second;
                 if (this->hovered_unit->unit_id == quest->GetObj() && quest->IsInWork() != 0) {
                     if (quest->Kind() != Quest::KIND_KILL_GROUP && quest->Kind() != Quest::KIND_INTERCEPT_GROUP) {
                         this->quest_some_id_2 = quest->GetQuestId();
@@ -4979,7 +4976,7 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
             this->hovered_unit->m_bSelectionDirty = 1;
         }
         CGameObject* prev_obj = old_unit;
-        if (this->objects.Lookup(old_id, prev_obj)) {
+        if (MapLookup(this->objects, old_id, prev_obj)) {
             prev_obj->m_bSelectionDirty = 1;
         }
     }
@@ -5785,7 +5782,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 if (g_Lightning != 0) {
                     uint16_t lkey = (x + this->view_x) | ((y + this->view_y) << 8);
                     uint32_t lval;
-                    if (this->lightning_cells.Lookup(lkey, lval)) {
+                    if (MapLookup(this->lightning_cells, lkey, lval)) {
                         int32_t terrain = (uint16_t)(landscape[cell] & LandscapeTile::CLIENT_TERRAIN_MASK) >> 6;
                         if (lval < 0x12 && terrain > 7 && terrain < 0xC) {
                             ProjectileInfo* proj = g_ProjectileInfos[8];
@@ -5862,7 +5859,7 @@ void VisPlayingArea::RenderWorldFrame() {
                     }
                     uint16_t fkey = (x + this->view_x) | ((y + this->view_y) << 8);
                     uint32_t fval;
-                    if (this->lightning_cells.Lookup(fkey, fval)) {
+                    if (MapLookup(this->lightning_cells, fkey, fval)) {
                         ProjectileInfo* proj = g_ProjectileInfos[0xF];
                         proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
                             ((y * 0x20 + 0x10) - hgt2) - proj->height / 2, (int32_t)fval / 2, 0, 0);
@@ -5872,7 +5869,7 @@ void VisPlayingArea::RenderWorldFrame() {
             if (y > -4 && y < this->view_tiles_y + 7 && x > -4 && x < this->view_tiles_x + 3) {
                 uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
                 uint32_t tval;
-                if (this->terrain_light_override_cells.Lookup(tkey, tval) && tval != 0 && lflags == LandscapeTile::FOW_VISIBLE) {
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0 && lflags == LandscapeTile::FOW_VISIBLE) {
                     int32_t tidx = x + 3 + (y + 3) * (this->view_tiles_x + 6);
                     this->DrawTileOverlayFx(x * 0x20 + 0x10,
                         (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 1);
@@ -5904,11 +5901,11 @@ void VisPlayingArea::RenderWorldFrame() {
         }
     }
 
-    POSITION it = this->projectiles.GetStartPosition();
-    while (it != nullptr) {
+    auto it = this->projectiles.begin();
+    while (it != this->projectiles.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->projectiles.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         obj->Draw(0, 0, 0);
     }
 
@@ -5920,7 +5917,7 @@ void VisPlayingArea::RenderWorldFrame() {
             if (y > -1 && y < this->view_tiles_y + 4 && x > -1 && x < this->view_tiles_x) {
                 uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
                 uint32_t tval;
-                if (this->terrain_light_override_cells.Lookup(tkey, tval) && tval != 0 && lflags == LandscapeTile::FOW_VISIBLE) {
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0 && lflags == LandscapeTile::FOW_VISIBLE) {
                     int32_t tidx = x + 3 + (y + 3) * (this->view_tiles_x + 6);
                     this->DrawTileOverlayFx(x * 0x20 + 0x10,
                         (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 0);
@@ -6176,7 +6173,7 @@ void VisPlayingArea::RenderWorldFrame() {
         if (client != nullptr) {
             uint32_t uid = client->GetUid();
             ConnStatInfo* stat;
-            if (g_NetStru1_local.client_stat.Lookup(uid, stat)) {
+            if (MapLookup(g_NetStru1_local.client_stat, uid, stat)) {
                 FillRectColorSimple(local_rect.right - 0xb4, local_rect.top + 0x1e, local_rect.right - 0x1e, local_rect.top + 0x69,
                     GetColorRGB(8, 8, 8));
                 g_font1->DrawTextWithShadow(local_rect.right - 0x69, local_rect.top + 0x23, txt_patch.GetLine(74), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
@@ -6532,12 +6529,12 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
             }
             uint16_t packed = (x + i) | ((y + j) << 8);
             uint32_t value;
-            if (this->terrain_light_override_cells.Lookup(packed, value) == 0) {
+            if (MapLookup(this->terrain_light_override_cells, packed, value) == 0) {
                 value = 0;
             }
             if (unk2 != 0) {
                 value |= 1 << unk1;
-                this->terrain_light_override_cells.SetAt(packed, value);
+                this->terrain_light_override_cells[packed] = value;
                 int32_t idx = (x + i) + (y + j) * this->map_width;
                 if (unk1 == 0xF) {
                     overlay[idx] = 0;
@@ -6555,7 +6552,7 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
                     if ((land[idx] & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0) {
                         uint8_t gfx_id = this->scenario->GetObjectMap()[idx];
                         if (gfx_id != 0 && g_GfxObjects[gfx_id - 1]->dead_object != -1) {
-                            this->lightning_cells.SetAt(packed, zero_val);
+                            this->lightning_cells[packed] = zero_val;
                         }
                     }
                     this->ambient_view_x++;
@@ -6564,9 +6561,9 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
             } else {
                 value &= ~(1 << unk1);
                 if (value != 0) {
-                    this->terrain_light_override_cells.SetAt(packed, value);
+                    this->terrain_light_override_cells[packed] = value;
                 } else {
-                    this->terrain_light_override_cells.RemoveKey(packed);
+                    this->terrain_light_override_cells.erase(packed);
                 }
                 if (unk1 == 3) {
                     this->ambient_view_x++;
@@ -6702,11 +6699,11 @@ CGameBitmap* VisPlayingArea::BuildUnitPortrait(int32_t serv_id) {
 // 41df23 (client: 41f7a5)
 CUnit* VisPlayingArea::FindUnitByServerId(int32_t serv_id) {
     CUnit* result = nullptr;
-    POSITION it = this->objects.GetStartPosition();
-    while (it != nullptr) {
+    auto it = this->objects.begin();
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (dynamic_cast<const CUnit*>(obj) != nullptr) {
             CUnit* unit = (CUnit*)obj;
             if (unit->serverId == serv_id) {
@@ -6730,10 +6727,10 @@ CUnit* VisPlayingArea::PickVoiceUnit() {
     CArray<CUnit*> primary;
     CArray<CUnit*> secondary;
     CArray<CUnit*> tertiary;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (!obj->IsSelected() || obj->hp <= 0) {
             continue;
         }
@@ -7137,18 +7134,18 @@ void VisPlayingArea::UpdateWorld() {
     }
 
     CDWordArray arr;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->Update() == 0) {
             arr.Add(key);
         }
     }
     for (int32_t i = 0; i < arr.GetSize(); i++) {
         CGameObject* obj;
-        this->objects.Lookup(arr[i], obj);
-        this->objects.RemoveKey(arr[i]);
+        MapLookup(this->objects, arr[i], obj);
+        this->objects.erase(arr[i]);
 #ifdef A2CLIENT
         TakeDamage::RemoveDamagesFor(&this->damage_labels, (CUnit*)obj);
 #endif
@@ -7164,10 +7161,10 @@ void VisPlayingArea::UpdateWorld() {
     }
 
     this->TickLightningCells();
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         update_selection = update_selection | obj->UpdateBlockedState();
     }
     if (update_selection != 0) {
@@ -7175,18 +7172,18 @@ void VisPlayingArea::UpdateWorld() {
     }
 
     arr.RemoveAll();
-    for (POSITION it = this->projectiles.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->projectiles.begin(); it != this->projectiles.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->projectiles.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->Update() == 0) {
             arr.Add(key);
         }
     }
     for (int32_t i = 0; i < arr.GetSize(); i++) {
         CGameObject* obj;
-        this->projectiles.Lookup(arr[i], obj);
-        this->projectiles.RemoveKey(arr[i]);
+        MapLookup(this->projectiles, arr[i], obj);
+        this->projectiles.erase(arr[i]);
         delete obj;
     }
 }
@@ -7273,7 +7270,7 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
             intersection.IntersectRect(&unit_rect, rect);
             if (intersection.Width() * intersection.Height() > 10) {
                 CGameObject* obj;
-                if (this->objects.Lookup(this->hit_unit_ids[i], obj) &&
+                if (MapLookup(this->objects, this->hit_unit_ids[i], obj) &&
                     obj->map_player == this->my_main_unit && dynamic_cast<const CStructure*>(obj) == nullptr) {
                     selected = 1;
                 }
@@ -7291,17 +7288,17 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
             intersection.IntersectRect(&unit_rect, rect);
             if (!intersection.IsRectEmpty()) {
                 CGameObject* obj;
-                if (this->objects.Lookup(this->hit_unit_ids[i], obj) && dynamic_cast<const CStructure*>(obj) != nullptr) {
+                if (MapLookup(this->objects, this->hit_unit_ids[i], obj) && dynamic_cast<const CStructure*>(obj) != nullptr) {
                     selected = 0;
                 }
             }
         }
     }
     if (selected != 0) {
-        for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+        for (auto it = this->objects.begin(); it != this->objects.end(); ) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             obj->SetSelected(0);
         }
     }
@@ -7320,7 +7317,7 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
             continue;
         }
         CGameObject* obj;
-        if (!this->objects.Lookup(this->hit_unit_ids[i], obj)) {
+        if (!MapLookup(this->objects, this->hit_unit_ids[i], obj)) {
             continue;
         }
         if (g_kbShiftState != 0) {
@@ -7355,15 +7352,15 @@ void VisPlayingArea::SelectUnitsInRect(CRect* rect) {
 
 // 40c112 (client: 40c199)
 void VisPlayingArea::TickLightningCells() {
-    for (POSITION it = this->lightning_cells.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->lightning_cells.begin(); it != this->lightning_cells.end(); ) {
         uint16_t key;
         uint32_t value;
-        this->lightning_cells.GetNextAssoc(it, key, value);
+        auto _cur_it = it++; key = _cur_it->first; value = _cur_it->second;
         value++;
         if (value < 0x16) {
-            this->lightning_cells.SetAt(key, value);
+            this->lightning_cells[key] = value;
         } else {
-            this->lightning_cells.RemoveKey(key);
+            this->lightning_cells.erase(key);
         }
     }
 }
@@ -7377,10 +7374,10 @@ void VisPlayingArea::RebuildLandscapeOccupancy() {
     for (int32_t i = 0; i < count; i++) {
         landscape[i] &= ~LandscapeTile::FOW_VISIBLE_NOW_BIT;
     }
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         obj->MarkOccupancy();
     }
 }
@@ -7528,10 +7525,10 @@ void VisPlayingArea::LoadScenario(const char* name) {
     this->SetScenario(this->scenario);
 #ifdef A2CLIENT
     if (g_StructuresInfo.GetSize() != 0) {
-        for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+        for (auto it = this->objects.begin(); it != this->objects.end(); ) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             obj->UpdateMapPosition();
         }
     }
@@ -7548,19 +7545,19 @@ VisPlayingArea::~VisPlayingArea() {
     this->FreeTileGrids();
     delete this->scenario;
 
-    POSITION it = this->objects.GetStartPosition();
-    while (it != nullptr) {
+    auto it = this->objects.begin();
+    while (it != this->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         delete obj;
     }
 
-    it = this->projectiles.GetStartPosition();
-    while (it != nullptr) {
+    it = this->projectiles.begin();
+    while (it != this->projectiles.end()) {
         uint16_t key;
         CGameObject* obj;
-        this->projectiles.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         delete obj;
     }
 
@@ -8091,7 +8088,7 @@ void VisPlayingArea::UpdateAmbientSounds() {
                 }
 
                 uint32_t local_88;
-                if (this->terrain_light_override_cells.Lookup(PosYX(xx, yy).val, local_88) != 0 && (local_88 & 8) != 0) {
+                if (MapLookup(this->terrain_light_override_cells, PosYX(xx, yy).val, local_88) != 0 && (local_88 & 8) != 0) {
                     int32_t scale = (dx * 2000) / this->view_tiles_x;
                     if (scale < -2000) {
                         scale = -2000;
@@ -8329,11 +8326,11 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
     MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
     if (wnd->vis_spellbook->IsSpellAvailable(idx - 1) != 0 && wnd->vis_spellbook->spell == -1) {
-        POSITION it = this->objects.GetStartPosition();
-        while (it != nullptr) {
+        auto it = this->objects.begin();
+        while (it != this->objects.end()) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             if (obj->IsSelected() && (obj->availableSpellMask & (1 << (idx - 1))) != 0) {
                 pkt->from_player_id = this->my_main_unit->index;
                 pkt->to_player_id = 0;
@@ -8347,11 +8344,11 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
         }
     }
     if (wnd->vis_spellbook->IsSpellEffectActive(idx - 1) != 0) {
-        POSITION it = this->objects.GetStartPosition();
-        while (it != nullptr) {
+        auto it = this->objects.begin();
+        while (it != this->objects.end()) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             if (!obj->IsSelected() || (obj->activeSpellEffectMask & (1 << (idx - 1))) == 0) {
                 continue;
             }
@@ -8398,10 +8395,10 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
     MainWindow* wnd = GetMainWindow();
     if (wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         CWordArray ids;
-        for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+        for (auto it = this->objects.begin(); it != this->objects.end(); ) {
             uint16_t key;
             CGameObject* obj;
-            this->objects.GetNextAssoc(it, key, obj);
+            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
             if (dynamic_cast<const CUnit*>(obj) == nullptr || (((CUnit*)obj)->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
                 continue;
             }
@@ -8409,8 +8406,8 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
         }
         while (ids.GetSize() != 0) {
             CGameObject* obj = nullptr;
-            this->objects.Lookup(ids[0], obj);
-            this->objects.RemoveKey(ids[0]);
+            MapLookup(this->objects, ids[0], obj);
+            this->objects.erase(ids[0]);
             if (obj != nullptr) {
 #ifdef A2CLIENT
                 TakeDamage::RemoveDamagesFor(&this->damage_labels, (CUnit*)obj);
@@ -8433,10 +8430,10 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
 // 41ace2 (client: 41c56e)
 void VisPlayingArea::SendAutoSpellSelect(int32_t spell_id) {
     Packet2Dwords* pkt = &Packet2Dwords::Inst;
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->IsSelected() && (obj->spells & (1 << spell_id)) != 0) {
             pkt->id = SET_PARAMETER;
             pkt->from_player_id = this->my_main_unit->index;
@@ -8451,10 +8448,10 @@ void VisPlayingArea::SendAutoSpellSelect(int32_t spell_id) {
 
 // 41e2af (client: 41fb31)
 int32_t VisPlayingArea::FindUnitByQuestFlag(int32_t id, CUnit** out) {
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (dynamic_cast<const CUnit*>(obj) == nullptr) {
             continue;
         }
@@ -8468,10 +8465,10 @@ int32_t VisPlayingArea::FindUnitByQuestFlag(int32_t id, CUnit** out) {
 
 // 40c0a8 (client: 40c12f)
 uint32_t VisPlayingArea::FindObjectAtTile(int32_t x, int32_t y) {
-    for (POSITION it = this->objects.GetStartPosition(); it != nullptr;) {
+    for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
-        this->objects.GetNextAssoc(it, key, obj);
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
         if (obj->bIsBlocked != 0 || obj->tileX != x || obj->tileY != y) {
             continue;
         }

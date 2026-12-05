@@ -6,6 +6,7 @@
 #include "2darray.h"
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/map_util.h"
 #include "perf.h"
 #include "token.h"
 #include "unit_list.h"
@@ -186,7 +187,7 @@ struct TerrainMap { // aka astruct_5
     UnitList nearby_units;
     CellState scratch_cell_state; // Scratch `CellState` buffer.
     CList<uint16_t> gap_0x54068;
-    CMap<uint16_t, uint16_t, CellState, CellState> cell_states; // Tile yx -> cell state.
+    std::unordered_map<uint16_t, CellState> cell_states; // Tile yx -> cell state.
     MapAlm* alm;
     uint8_t gap_0x540a4[2];
     uint8_t direction_costs[4][16];

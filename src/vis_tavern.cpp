@@ -66,11 +66,11 @@ static std::vector<TavernQuestEntry> GetOrderedTavernQuests(QuestMap* quest_map)
         return entries;
     }
     entries.reserve(quest_map->GetQuestCount());
-    POSITION it = quest_map->quests_map.GetStartPosition();
-    while (it != nullptr) {
+    auto it = quest_map->quests_map.begin();
+    while (it != quest_map->quests_map.end()) {
         uint32_t key = 0;
         Quest* quest = nullptr;
-        quest_map->quests_map.GetNextAssoc(it, key, quest);
+        auto _cur_it = it++; key = _cur_it->first; quest = _cur_it->second;
         entries.push_back({key, quest});
     }
     std::sort(entries.begin(), entries.end(), [](const TavernQuestEntry& a, const TavernQuestEntry& b) {
@@ -837,7 +837,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
             if (quest->Kind() == Quest::KIND_KILL_GROUP || quest->Kind() == Quest::KIND_INTERCEPT_GROUP) {
                 found = main_wnd->vis_map_context->FindUnitByQuestFlag(quest->GetObj(), (CUnit**)&obj);
             } else {
-                found = main_wnd->vis_map_context->objects.Lookup((uint16_t)quest->GetObj(), obj);
+                found = MapLookup(main_wnd->vis_map_context->objects, (uint16_t)quest->GetObj(), obj);
             }
             CUnit* target = (CUnit*)obj;
             if (found != 0) {
@@ -923,7 +923,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
         CString area_name;
         CString building_name;
         CGameObject* landmark;
-        if (main_wnd->vis_map_context->objects.Lookup(quest->GetLandmarkId().building_id, landmark)) {
+        if (MapLookup(main_wnd->vis_map_context->objects, quest->GetLandmarkId().building_id, landmark)) {
             building_name = txt_building.GetLine(landmark->typeId - 1);
             int32_t cell_x = ((landmark->tileX - 8) * 5) / (main_wnd->vis_map_context->map_width - 0x10);
             int32_t cell_y = ((landmark->tileY - 8) * 5) / (main_wnd->vis_map_context->map_height - 0x10);

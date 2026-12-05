@@ -715,10 +715,10 @@ void CHlDriver::SendPlayerQuests(QuestMap* quest_map, Player* player, int32_t fl
     packet.buf[0] = 0;
     uint8_t* ptr = reinterpret_cast<uint8_t*>(&packet.buf[1]);
 
-    POSITION pos = quest_map->quests_map.GetStartPosition();
-    while (pos != nullptr) {
+    auto pos = quest_map->quests_map.begin();
+    while (pos != quest_map->quests_map.end()) {
         Quest* quest;
-        quest_map->quests_map.GetNextAssoc(pos, quest_map->building_id, quest);
+        auto _cur_pos = pos++; quest_map->building_id = _cur_pos->first; quest = _cur_pos->second;
         quest_map->quest = quest;
         if (quest->quest_data.player_id != player->player_id) {
             continue;
@@ -762,9 +762,9 @@ void CHlDriver::SendTeamState(uint16_t to_player_id) {
 void CHlDriver::UpdateConnStats() {
     int32_t key;
     ConnStatInfo* info;
-    POSITION pos = this->client_stat.GetStartPosition();
-    while (pos != nullptr) {
-        this->client_stat.GetNextAssoc(pos, key, info);
+    auto pos = this->client_stat.begin();
+    while (pos != this->client_stat.end()) {
+        auto _cur_pos = pos++; key = _cur_pos->first; info = _cur_pos->second;
         info->time += 1;
         info->total_bytes += info->window_bytes;
         if (info->window_bytes > info->max_bs) {
@@ -1637,8 +1637,8 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
     }
 
     ConnStatInfo* stat = nullptr;
-    if (this->client_stat.Lookup(cli->uid, stat)) {
-        this->client_stat.RemoveKey(cli->uid);
+    if (MapLookup(this->client_stat, cli->uid, stat)) {
+        this->client_stat.erase(cli->uid);
         if (stat) {
             delete stat;
         }
@@ -1714,7 +1714,7 @@ NetClientPeer* CHlDriver::GetClientByLowUid(uint32_t low_uid) {
 // 51eff8 (client: 50f79c)
 void CHlDriver::AddClientWindowBytes(NetClientPeer* client, int32_t value) {
     ConnStatInfo* stat = nullptr;
-    this->client_stat.Lookup(client->uid, stat);
+    MapLookup(this->client_stat, client->uid, stat);
 
     if (stat) {
         stat->window_bytes += value;

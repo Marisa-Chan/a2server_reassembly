@@ -84,12 +84,12 @@ void Group::Serialize(BinaryArchive& ar) {
         ar >> this->group_id;
 
         ar >> tmp;
-        if (!g_Server->saved_ptr_map.Lookup((void *)tmp, *(void**)&this->saved_ptr)) {
+        if (!MapLookup(g_Server->saved_ptr_map, (void *)tmp, *(void**)&this->saved_ptr)) {
             this->saved_ptr = 0;
         }
 
         ar >> tmp;
-        if (!g_Server->saved_ptr_map.Lookup((void*)tmp, *(void**)&this->owner)) {
+        if (!MapLookup(g_Server->saved_ptr_map, (void*)tmp, *(void**)&this->owner)) {
             this->owner = nullptr;
         }
     } else {

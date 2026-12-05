@@ -142,7 +142,7 @@ void Player::Serialize(BinaryArchive& ar) {
     if (ar.IsLoading()) {
         // Resolve raw main_unit pointer via the server's pointer-remap table.
         void* remapped = nullptr;
-        if (g_Server->saved_ptr_map.Lookup((void*)this->main_unit, remapped)) {
+        if (MapLookup(g_Server->saved_ptr_map, (void*)this->main_unit, remapped)) {
             this->main_unit = (Human*)remapped;
         } else {
             this->main_unit = nullptr;

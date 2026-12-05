@@ -400,7 +400,7 @@ void UnitList::RegenTick() {
 
     Unit* unit = summon_pool.GetNext(pos);
 
-    CMap<uint32_t, uint32_t, int32_t, int32_t> map;
+    std::unordered_map<uint32_t, int32_t> map;
     while (unit != NULL) {
         if (unit->summon_id != 0 && unit->decay <= Unit::DECAY_UNCONSCIOUS && unit->exec_state != Unit::EXEC_DEAD) {
             map[unit->summon_id]++;
@@ -413,13 +413,9 @@ void UnitList::RegenTick() {
     }
 
     // Probabilistically mark summon groups for culling
-    POSITION map_pos = map.GetStartPosition();
-    while (map_pos != NULL) {
-        uint32_t summon_id;
-        int32_t count;
-        map.GetNextAssoc(map_pos, summon_id, count);
-        if (Random1N(100) < count) {
-            map[summon_id] = -1;
+    for (auto& kv : map) {
+        if (Random1N(100) < kv.second) {
+            kv.second = -1;
         }
     }
 

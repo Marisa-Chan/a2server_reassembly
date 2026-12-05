@@ -1064,7 +1064,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
 }
 
 // 59d3c0 (client: 56c270)
-Unit* MapLoader::GetScenarioScriptUnit(CMap<int32_t, int32_t, Unit*, Unit*>& umap, uint32_t idx) {
+Unit* MapLoader::GetScenarioScriptUnit(std::unordered_map<int32_t, Unit*>& umap, uint32_t idx) {
     Unit* result = nullptr;
     if (idx < 10001) {
         result = umap[idx];
@@ -1088,7 +1088,7 @@ Unit* MapLoader::GetScenarioScriptUnit(CMap<int32_t, int32_t, Unit*, Unit*>& uma
 }
 
 // 59d808 (client: 56c6b8)
-Group* MapLoader::GetScenarioScriptGroup(CMap<int32_t, int32_t, Group*, Group*>& gmap, uint32_t idx) {
+Group* MapLoader::GetScenarioScriptGroup(std::unordered_map<int32_t, Group*>& gmap, uint32_t idx) {
     Group* g = gmap[idx];
     if (!g) {
         CString msg;
@@ -1099,7 +1099,7 @@ Group* MapLoader::GetScenarioScriptGroup(CMap<int32_t, int32_t, Group*, Group*>&
 }
 
 // 59d77f (client: 56c62f)
-Player* MapLoader::GetScenarioScriptPlayer(CMap<int32_t, int32_t, Player*, Player*>& pmap, uint32_t idx) {
+Player* MapLoader::GetScenarioScriptPlayer(std::unordered_map<int32_t, Player*>& pmap, uint32_t idx) {
     Player* p = pmap[idx];
     if (!p) {
         CString msg;
@@ -1111,10 +1111,10 @@ Player* MapLoader::GetScenarioScriptPlayer(CMap<int32_t, int32_t, Player*, Playe
 
 // 59d891 (client: 56c741)
 void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
-    CMap<int32_t, int32_t, Unit*, Unit*> units_map;
-    CMap<int32_t, int32_t, Group*, Group*> groups_map;
-    CMap<int32_t, int32_t, Player*, Player*> players_map;
-    CMap<int32_t, int32_t, Building*, Building*> buildings_map;
+    std::unordered_map<int32_t, Unit*> units_map;
+    std::unordered_map<int32_t, Group*> groups_map;
+    std::unordered_map<int32_t, Player*> players_map;
+    std::unordered_map<int32_t, Building*> buildings_map;
 
     // Build buildings map
     POSITION building_iter = this->srv_stru->building_list->GetHeadPosition();
@@ -1186,7 +1186,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
         }
     }
 
-    CMap<int32_t, int32_t, int32_t, int32_t> instance_idx_map;
+    std::unordered_map<int32_t, int32_t> instance_idx_map;
     g_World->trigger_actions->SetSize(instance_count, -1);
 
     instance_iter = alm->logic_instances.GetHeadPosition();
@@ -1323,7 +1323,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
         }
     }
 
-    CMap<int32_t, int32_t, int32_t, int32_t> check_idx_map;
+    std::unordered_map<int32_t, int32_t> check_idx_map;
     POSITION check_iter = alm->logic_checks.GetHeadPosition();
     int32_t check_idx = 0;
 
@@ -1519,8 +1519,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
 // 59f1be (client: 56e06e)
 void MapLoader::LoadSacks(MapAlm* alm) {
     // Build lookup maps
-    CMap<int32_t, int32_t, Building*, Building*> buildings_map;
-    CMap<int32_t, int32_t, Unit*, Unit*> units_map;
+    std::unordered_map<int32_t, Building*> buildings_map;
+    std::unordered_map<int32_t, Unit*> units_map;
     
     // Build units map
     POSITION unit_iter = g_ServerUnits->unit_list.GetHeadPosition();
@@ -2939,7 +2939,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
     bool in_bounds = map->IsInMapBounds((uint8_t)x, (uint8_t)y);
 
     CellState cs;
-    bool has_cs = map->cell_states.Lookup(yx.val, cs) != 0;
+    bool has_cs = MapLookup(map->cell_states, yx.val, cs) != 0;
 
     int pass_land = ((obs1 & path_mask::land) == 0 && (obs2 & path_mask::land) == 0) ? 1 : 0;
     int pass_amph = ((obs1 & path_mask::amphibious) == 0 && (obs2 & path_mask::amphibious) == 0) ? 1 : 0;
@@ -7185,10 +7185,10 @@ void Server::ServerTic() {
         g_NetStru1_main.UpdateConnStats();
         g_QuestMap.ProcessDeferredEvents();
 
-        POSITION pos = g_QuestMap.flags.GetStartPosition();
-        while (pos != nullptr) {
+        auto pos = g_QuestMap.flags.begin();
+        while (pos != g_QuestMap.flags.end()) {
             uint32_t k, v;
-            g_QuestMap.flags.GetNextAssoc(pos, k, v);
+            auto _cur_pos = pos++; k = _cur_pos->first; v = _cur_pos->second;
             Player* p = g_PlayersList->FindById(k);
             if (v != 0 && p != nullptr) {
                 g_NetStru1_main.SendPlayerQuests(&g_QuestMap, p, 0);
@@ -7206,7 +7206,7 @@ void Server::ServerTic() {
                 }
             }
         }
-        g_QuestMap.flags.RemoveAll();
+        g_QuestMap.flags.clear();
     }
 
     this->Tick();

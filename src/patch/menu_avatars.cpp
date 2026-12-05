@@ -298,7 +298,7 @@ static bool BuildPaperDoll(const char* path, CBmp64* picture) {
         for (int32_t index = 0; index < 12 && data + 3 <= end; index++) {
             const ItemId id = *(uint16_t*)data;
             ItemNamePktEntry* known = nullptr;
-            if (id != ItemId::NONE && id < ItemId::GOLD_PSEUDO_MIN && g_ItemNamePktMap.Lookup(id, *(void**)&known) == 0) {
+            if (id != ItemId::NONE && id < ItemId::GOLD_PSEUDO_MIN && MapLookup(g_ItemNamePktMap, id, *(void**)&known) == 0) {
                 break;
             }
             TokenEntry* token = new TokenEntry(&data, 0);

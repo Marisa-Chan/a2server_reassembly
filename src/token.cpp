@@ -136,7 +136,7 @@ void TokenPos::FixupInstance() {
     }
 
     TerrainMap* stuf = nullptr;
-    if (g_Server->saved_ptr_map.Lookup(this->pInstance, *(void**)&stuf)) {
+    if (MapLookup(g_Server->saved_ptr_map, this->pInstance, *(void**)&stuf)) {
         this->pInstance = stuf;
     }
 }
@@ -311,7 +311,7 @@ void Token::Serialize(BinaryArchive& ar) {
         ar.Read(&ptr, 4);//32
 
         void* remapped_owner = nullptr;
-        if (g_Server->saved_ptr_map.Lookup(ptr, remapped_owner)) {
+        if (MapLookup(g_Server->saved_ptr_map, ptr, remapped_owner)) {
             this->pOwner = (Player*)remapped_owner;
         } else {
             this->pOwner = nullptr;

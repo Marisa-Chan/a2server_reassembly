@@ -5,6 +5,7 @@
 // lighting, unit selection and order issue, and world-state packet processing
 // (VisPlayingArea, ex BigStruct2). Extracted from gameplay.{h,cpp}.
 #pragma once
+#include "core/map_util.h"
 #include "gameplay.h"
 #include "player.h"
 
@@ -264,7 +265,6 @@ public:
     CWordArray hit_unit_ids;
     int32_t hit_count;//unk type
     CGameObject* primary_selected_object; //primarySelectedObject
-    POSITION primary_selected_assoc; //primarySelectedAssoc
     int32_t selected_object_count; //selectedObjectCount
     uint32_t selection_flags;
     uint32_t selected_available_spell_mask; //selectedAvailableSpellMask
@@ -303,16 +303,16 @@ public:
     int32_t order_mode;
     CArray<MapPlayerData*> map_players;
     MapPlayerData* my_main_unit;
-    CMap<uint16_t, uint16_t, CGameObject*, CGameObject*> objects;
-    CMap<uint16_t, uint16_t, CGameObject*, CGameObject*> projectiles;
-    CMap<uint16_t, uint16_t, uint32_t, uint32_t> terrain_light_override_cells; //terrainLightOverrideCells
+    std::unordered_map<uint16_t, CGameObject*> objects;
+    std::unordered_map<uint16_t, CGameObject*> projectiles;
+    std::unordered_map<uint16_t, uint32_t> terrain_light_override_cells; //terrainLightOverrideCells
     uint16_t next_projectile_id; // 0xa24 - 16-bit counter in the binary (word access at every site)
     uint16_t gap_0xa26;
     HudMessageLog msglog; // 0xa28
     int32_t anim_tick;
     int32_t anim_redraw_tick;
     int32_t gap_0xa90;
-    CMap<uint16_t, uint16_t, uint32_t, uint32_t> lightning_cells;
+    std::unordered_map<uint16_t, uint32_t> lightning_cells;
     int32_t formation;
     int32_t wimpy;
     int32_t show_hp;

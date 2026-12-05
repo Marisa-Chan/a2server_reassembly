@@ -16,8 +16,8 @@
 void* g_ItemNamePktData; // Area for item names.
 
 
-CMapWordToPtr g_ItemNamePktMap;
-CMapWordToPtr g_ItemNameMap;
+std::unordered_map<uint16_t, void*> g_ItemNamePktMap;
+std::unordered_map<uint16_t, void*> g_ItemNameMap;
 
 
 // Deserialize item.

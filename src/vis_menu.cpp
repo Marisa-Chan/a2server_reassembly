@@ -431,11 +431,11 @@ void VisQuestStatus::Draw() {
         g_font2->DrawTextWithShadow(this->rect.left + this->rect.Width() / 2, row_y - 0xE, TxtFile::AllLines[0x157], CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 1);
     }
 
-    POSITION quest_it = quest_map->quests_map.GetStartPosition();
+    auto quest_it = quest_map->quests_map.begin();
     uint32_t quest_key;
     Quest* quest;
-    while (quest_it != nullptr) {
-        quest_map->quests_map.GetNextAssoc(quest_it, quest_key, quest);
+    while (quest_it != quest_map->quests_map.end()) {
+        auto _cur_quest_it = quest_it++; quest_key = _cur_quest_it->first; quest = _cur_quest_it->second;
 
         bool is_shown = (
             main_wnd->vis_map_context->quest_some_id_2 == quest->GetQuestId() ||
@@ -454,7 +454,7 @@ void VisQuestStatus::Draw() {
         case Quest::KIND_ESCORT:
         case Quest::KIND_INTERCEPT_UNIT: {
             CGameObject* obj;
-            if (main_wnd->vis_map_context->objects.Lookup((uint16_t)quest->GetObj(), obj)) {
+            if (MapLookup(main_wnd->vis_map_context->objects, (uint16_t)quest->GetObj(), obj)) {
                 CUnit* unit = (CUnit*)obj;
                 if ((unit->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) == 0) {
                     if (unit->typeId < unit_type::zombie || unit->typeId > unit_type::merc_troll) {
@@ -483,7 +483,7 @@ void VisQuestStatus::Draw() {
         CString area_name;
         CString building_name;
         CGameObject* landmark;
-        if (main_wnd->vis_map_context->objects.Lookup(quest->GetLandmarkId().building_id, landmark)) {
+        if (MapLookup(main_wnd->vis_map_context->objects, quest->GetLandmarkId().building_id, landmark)) {
             building_name = txt_building.GetLine(landmark->typeId - 1);
             int32_t cell_x = ((landmark->tileX - 8) * 5) / (main_wnd->vis_map_context->map_width - 0x10);
             int32_t cell_y = ((landmark->tileY - 8) * 5) / (main_wnd->vis_map_context->map_height - 0x10);
@@ -1651,9 +1651,9 @@ void SoundPreferencesDialogVisualObject::OnCreate() {
         trk.MakeLower();
         trk = trk.Mid(6); // music/
 
-        CString name;
-        g_TunesMap.Lookup(trk, name);
-        lst_melody->AddItem(name);
+        std::string name;
+        MapLookup(g_TunesMap, std::string(static_cast<const char*>(trk)), name);
+        lst_melody->AddItem(name.c_str());
     }
     this->AddChild(lst_melody);
 
@@ -3431,9 +3431,8 @@ void VisCredits::Draw() {
     for (int32_t i = first; i < last; i++) {
         char* line = this->text.GetLine(i);
         if (*line == '"') {
-            CObject* value = nullptr;
-            if (this->bitmaps.Lookup(this->text.GetLine(i), value) != 0) {
-                CBmp64* bmp = (CBmp64*)value;
+            CBmp64* bmp = nullptr;
+            if (MapLookup(this->bitmaps, std::string(this->text.GetLine(i)), bmp) && bmp != nullptr) {
                 int32_t width = bmp->GetWidth();
                 bmp->Draw(left + 0x140 - width / 2, top + this->scroll + i * line_height, 0, 0, 0);
             }
@@ -3460,7 +3459,7 @@ void VisCredits::Draw() {
 
 // 43c438 (client: 43e848)
 void VisCredits::OnCreate() {
-    this->bitmaps.RemoveAll();
+    this->bitmaps.clear();
     this->AddChild(new VisButton(4, 0, 0, 0, 0, " ", g_font1, clrsh_TechBlack, 0x445, 0, nullptr));
 }
 
@@ -3507,22 +3506,16 @@ void VisCredits::LoadContent() {
 #else
         name = CString("main\\graphics\\logo\\") + name;
 #endif
-        this->bitmaps.SetAt(this->text.GetLine(i), new CBmp64(name));
+        this->bitmaps[this->text.GetLine(i)] = new CBmp64(name);
     }
 }
 
 // 43cb77 (client: 43ef87)
 void VisCredits::FreeContent() {
-    POSITION it = this->bitmaps.GetStartPosition();
-    CString key;
-    while (it != nullptr) {
-        CObject* value = nullptr;
-        this->bitmaps.GetNextAssoc(it, key, value);
-        if (value != nullptr) {
-            delete value;
-        }
+    for (auto& kv : this->bitmaps) {
+        delete kv.second;
     }
-    this->bitmaps.RemoveAll();
+    this->bitmaps.clear();
     this->text.Free();
 }
 

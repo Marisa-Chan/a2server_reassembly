@@ -49,7 +49,7 @@ char g_InitialWorkingDir[1024]; //6654c0
 char g_WorkingDir[1024]; //65fbc8
 
 GameSettings g_settings; //660ec0
-CMapStringToString g_TunesMap; //660d80
+std::unordered_map<std::string, std::string> g_TunesMap; //660d80
 
 uint32_t g_CmdLatency;
 uint32_t g_CmdTimeout = 15000;
@@ -367,7 +367,7 @@ void ParseTunes() {
         int32_t pos = line.Find('=');
         CString key = line.Left(pos);
         CString value = line.Mid(pos + 1);
-        g_TunesMap.SetAt(key, value);
+        g_TunesMap[static_cast<const char*>(key)] = static_cast<const char*>(value);
     }
 }
 

@@ -993,11 +993,11 @@ void VisServerScreen::Draw() {
     int32_t row_bottom = 0xC8;
     int32_t y = 0x24;
     int32_t i = 0;
-    POSITION it = g_NetStru1_main.client_stat.GetStartPosition();
-    while (it != nullptr && i < this->scroll_pos + 0x10) {
+    auto it = g_NetStru1_main.client_stat.begin();
+    while (it != g_NetStru1_main.client_stat.end() && i < this->scroll_pos + 0x10) {
         int32_t key;
         ConnStatInfo* stat;
-        g_NetStru1_main.client_stat.GetNextAssoc(it, key, stat);
+        auto _cur_it = it++; key = _cur_it->first; stat = _cur_it->second;
         if (i < this->scroll_pos) {
             i++;
             continue;

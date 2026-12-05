@@ -128,16 +128,15 @@ public:
     void SpawnAiGroupOutposts(MapAlm* alm); // 59c37a (client: 56b22a)
     void SpawnGroupOutpost(Group* group, MapAlm* alm); // 59bedb (client: 56ad8b)
 
-    Unit* GetScenarioScriptUnit(CMap<int32_t, int32_t, Unit*, Unit*>& umap, uint32_t idx); // 59d3c0 (client: 56c270)
+    Unit* GetScenarioScriptUnit(std::unordered_map<int32_t, Unit*>& umap, uint32_t idx); // 59d3c0 (client: 56c270)
     Unit* GetScenarioScriptHero(uint32_t idx); // 59d664 (client: 56c514)
     static Unit* GetScenarioScriptPCUnit(CString name); // 59d4b8 (client: 56c368) - cdecl in the binary, takes the name by value
-    Group* GetScenarioScriptGroup(CMap<int32_t, int32_t, Group*, Group*>& gmap, uint32_t idx); // 59d808 (client: 56c6b8)
-    Player* GetScenarioScriptPlayer(CMap<int32_t, int32_t, Player*, Player*>& gmap, uint32_t idx); // 59d77f (client: 56c62f)
+    Group* GetScenarioScriptGroup(std::unordered_map<int32_t, Group*>& gmap, uint32_t idx); // 59d808 (client: 56c6b8)
+    Player* GetScenarioScriptPlayer(std::unordered_map<int32_t, Player*>& gmap, uint32_t idx); // 59d77f (client: 56c62f)
 
     int32_t GetMapCenterX() { return MapStuff_Instance->GetWidth() / 2; } // 59fc7c (client: 56eb2c)
 
 public:
-    CMapStringToOb gap_0x4;
     uint32_t is_scenario = 0;
     ServerObjectLists *srv_stru = nullptr;
     CArray<uint16_t> drop_locations; // Drop locations.
@@ -220,7 +219,7 @@ public:
     MapLoader map_loader;
     uint32_t map_code;
     Difficulty difficulty; // 1..3 (saved as raw int in games)
-    CMapPtrToPtr saved_ptr_map;
+    std::unordered_map<void*, void*> saved_ptr_map;
     std::array<Spell*, 30> spells;
     ScriptSettings* script_settings;
     uint32_t skip_ai_units;

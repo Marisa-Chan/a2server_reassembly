@@ -64,14 +64,14 @@ int32_t Quest::OnEvent(int32_t event_type, int32_t a, int32_t b) {
         if (a == this->quest_data.quest_id && this->quest_data.state == Quest::STATE_IN_WORK) {
             this->MarkCompleted();
             uint32_t old_flags = 0;
-            this->quest_map->flags.Lookup(this->quest_data.player_id, old_flags);
+            MapLookup(this->quest_map->flags, this->quest_data.player_id, old_flags);
             this->quest_map->flags[this->quest_data.player_id] = old_flags | QuestMap::FLAG_COMPLETED;
         }
     } else if (event_type == Quest::EVENT_FORCE_FAIL) {
         if (a == this->quest_data.quest_id && this->quest_data.state == Quest::STATE_IN_WORK) {
             this->MarkFailed();
             uint32_t old_flags = 0;
-            this->quest_map->flags.Lookup(this->quest_data.player_id, old_flags);
+            MapLookup(this->quest_map->flags, this->quest_data.player_id, old_flags);
             this->quest_map->flags[this->quest_data.player_id] = old_flags | QuestMap::FLAG_FAILED;
         }
     } else if (event_type == Quest::EVENT_QUERY_PLAYER_INN_QUEST) {

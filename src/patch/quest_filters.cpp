@@ -99,11 +99,11 @@ void InitializeMobNames() {
 
 // True if the player has a live quest of this Kind with this obj.
 bool PlayerHasQuest(int32_t kind, uint32_t player_id, uint32_t obj, bool obj_low16) {
-    POSITION pos = g_QuestMap.quests_map.GetStartPosition();
+    auto pos = g_QuestMap.quests_map.begin();
     Quest* quest = nullptr;
     uint32_t key = 0;
-    while (pos != nullptr) {
-        g_QuestMap.quests_map.GetNextAssoc(pos, key, quest);
+    while (pos != g_QuestMap.quests_map.end()) {
+        auto _cur_pos = pos++; key = _cur_pos->first; quest = _cur_pos->second;
         if (quest == nullptr || quest->Kind() != kind) {
             continue;
         }
@@ -206,11 +206,11 @@ std::vector<std::string> QuestStateNMonsters(Player* player) {
 
     InitializeMobNames();
 
-    POSITION pos = g_QuestMap.quests_map.GetStartPosition();
+    auto pos = g_QuestMap.quests_map.begin();
     Quest* quest = nullptr;
     uint32_t key = 0;
-    while (pos != nullptr) {
-        g_QuestMap.quests_map.GetNextAssoc(pos, key, quest);
+    while (pos != g_QuestMap.quests_map.end()) {
+        auto _cur_pos = pos++; key = _cur_pos->first; quest = _cur_pos->second;
         if (quest == nullptr || quest->Kind() != Quest::KIND_KILL_N) {
             continue;
         }

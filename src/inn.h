@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "building.h"
+#include "core/map_util.h"
 #include <afxtempl.h>
 #include "unit_list.h"
 
@@ -39,8 +40,8 @@ public: // VTable at 60fa30.
     virtual ~Inn(); // 56073e (client: 53940c)
 
 public:
-    CMap<uint32_t, uint32_t, QuestMap*, QuestMap*> quest_map_per_player;
-    CMap<uint32_t, uint32_t, Inventory*, Inventory*> rewards_per_player;
+    std::unordered_map<uint32_t, QuestMap*> quest_map_per_player;
+    std::unordered_map<uint32_t, Inventory*> rewards_per_player;
     UnitList unit_list; // Maybe current visitors of the inn?
     uint32_t has_kill_all_humans;
     uint32_t has_kill_all_monsters;

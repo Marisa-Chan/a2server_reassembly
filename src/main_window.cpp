@@ -2543,7 +2543,7 @@ void MainWindow::ServerTickPump() {
                 local_a44 = con->buf;
             }
             ConnStatInfo* stat;
-            if (g_NetStru1_main.client_stat.Lookup(conid, stat)) {
+            if (MapLookup(g_NetStru1_main.client_stat, conid, stat)) {
                 stat1.Format("%d:%02d:%02d", stat->time / 3600, (stat->time % 3600) / 60, stat->time % 60);
 
                 int bs = 0;
@@ -2664,7 +2664,7 @@ void MainWindow::ReturnToMainMenu() {
 
     this->m_FameHall.ZeroFactors();
 
-    this->vis_map_context->objects.RemoveAll();
+    this->vis_map_context->objects.clear();
     if (this->vis_map_context->my_unit != nullptr) {
         delete this->vis_map_context->my_unit;
         this->vis_map_context->my_unit = nullptr;
@@ -2879,8 +2879,8 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->dialogsMask &= ~DIALOG_MASK_START_GAME;
 
         if (this->vis_startgame->GetCloseCode() == VIS_MSG_CLOSE_SCREEN) {
-            if (!this->vis_map_context->objects.IsEmpty()) {
-                this->vis_map_context->objects.RemoveAll();
+            if (!this->vis_map_context->objects.empty()) {
+                this->vis_map_context->objects.clear();
 
                 CUnit *uni = this->vis_map_context->GetMyUnit();
                 if (uni) {
@@ -3382,12 +3382,12 @@ void MainWindow::AutosaveGame() {
         CArray<uint16_t> local_12c;
         CArray<uint16_t> local_248[10];
 
-        if (!this->vis_map_context->objects.IsEmpty()) {
-            for (POSITION pos = this->vis_map_context->objects.GetStartPosition(); pos != nullptr;) {
+        if (!this->vis_map_context->objects.empty()) {
+            for (auto pos = this->vis_map_context->objects.begin(); pos != this->vis_map_context->objects.end(); ) {
                 uint16_t key;
                 CGameObject* obj;
 
-                this->vis_map_context->objects.GetNextAssoc(pos, key, obj);
+                auto _cur_pos = pos++; key = _cur_pos->first; obj = _cur_pos->second;
 
                 if (obj->IsSelected() != 0) {
                     local_12c.Add(key);
@@ -3419,11 +3419,11 @@ void MainWindow::AutosaveGame() {
 
             local_180.SetInt("Projectiles", "FreeIndex", this->vis_map_context->next_projectile_id);
 
-            if (!this->vis_map_context->projectiles.IsEmpty()) {
-                for (POSITION pos = this->vis_map_context->projectiles.GetStartPosition(); pos != nullptr;) {
+            if (!this->vis_map_context->projectiles.empty()) {
+                for (auto pos = this->vis_map_context->projectiles.begin(); pos != this->vis_map_context->projectiles.end(); ) {
                     uint16_t key;
                     CGameObject* obj;
-                    this->vis_map_context->projectiles.GetNextAssoc(pos, key, obj);
+                    auto _cur_pos = pos++; key = _cur_pos->first; obj = _cur_pos->second;
 
                     local_27c.Add(key);
 
@@ -5009,7 +5009,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
         for (int i = 0; i < sel_ids.GetSize(); i++) {
             CGameObject* obj;
-            if (this->vis_map_context->objects.Lookup(sel_ids[i], obj)) {
+            if (MapLookup(this->vis_map_context->objects, sel_ids[i], obj)) {
                 obj->SetSelected(1);
             }
         }
@@ -5022,7 +5022,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
             for (int j = 0; j < grp_ids.GetSize(); j++) {
                 CGameObject* obj;
-                if (this->vis_map_context->objects.Lookup(grp_ids[j], obj) != 0) {
+                if (MapLookup(this->vis_map_context->objects, grp_ids[j], obj) != 0) {
                     obj->AddControlGroup(i);
                 }
             }
@@ -5469,7 +5469,7 @@ void MainWindow::LoadSavegame() {
 
     for (int i = 0; i < sel_objs.GetSize(); i++) {
         CGameObject* obj = nullptr;
-        if (this->vis_map_context->objects.Lookup(sel_objs[i], obj) && obj) {
+        if (MapLookup(this->vis_map_context->objects, sel_objs[i], obj) && obj) {
             obj->SetSelected(1);
         }
     }
@@ -5483,7 +5483,7 @@ void MainWindow::LoadSavegame() {
 
         for(int j = 0; j < grp_objs.GetSize(); j++) {
             CGameObject* obj = nullptr;
-            if (this->vis_map_context->objects.Lookup(grp_objs[j], obj)) {
+            if (MapLookup(this->vis_map_context->objects, grp_objs[j], obj)) {
                 obj->AddControlGroup(i);
             }
         }
@@ -7134,7 +7134,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
                     ItemId peek_id = *reinterpret_cast<const uint16_t*>(eq_data);
                     if (peek_id != ItemId::NONE) {
                         void* known = nullptr;
-                        if (peek_id >= ItemId::GOLD_PSEUDO_MIN || g_ItemNamePktMap.Lookup(peek_id, known) == 0) {
+                        if (peek_id >= ItemId::GOLD_PSEUDO_MIN || MapLookup(g_ItemNamePktMap, peek_id, known) == 0) {
                             break;
                         }
                         ItemWireFlags peek_flags = eq_data[2];

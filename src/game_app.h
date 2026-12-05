@@ -6,6 +6,7 @@
 #include <afxtempl.h>
 #include <afxwin.h>
 
+#include "core/map_util.h"
 #include "net.h"
 #include "table.h"
 #include "txtfile.h"
@@ -58,7 +59,7 @@ struct GameSettings {
 
 extern GameSettings g_settings; //660ec0
 
-extern CMapStringToString g_TunesMap; //660d80
+extern std::unordered_map<std::string, std::string> g_TunesMap; //660d80
 
 
 // Base address 0x65fbbc; consumed by CProjectile::Draw (46e291) case 7 -> RenderDistort, freed by FreeDistortMap.

@@ -62,7 +62,7 @@ void TerrainMap::InitFromUnitList(UnitList* unit_list) {
     memset(this->obstacle_map2, 0, sizeof(this->obstacle_map2));
     memset(this->height_map, 0, sizeof(this->height_map));
 
-    this->cell_states.InitHashTable(100, 1);
+    this->cell_states.reserve(100);
 
     this->neighbor_dx[0] = 0;   this->neighbor_dy[0] = -1;
     this->neighbor_dx[1] = 1;   this->neighbor_dy[1] = -1;
@@ -624,7 +624,7 @@ void TerrainMap::UpdateEyeMoveTime(Unit* unit) {
     this->MoveUnitBlockers(unit, 0, 1);
     unit->local_path.RemoveAll();
 
-    if (!this->cell_states.Lookup(unit->position->CompatGetYX(), this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, unit->position->CompatGetYX(), this->scratch_cell_state)) {
         return;
     }
 
@@ -768,23 +768,23 @@ int TerrainMap::CanPlaceSack(Sack* sack) {
         return 0;
     }
 
-    if (this->cell_states.Lookup(sack->position->CompatGetYX(), this->scratch_cell_state)) {
+    if (MapLookup(this->cell_states, sack->position->CompatGetYX(), this->scratch_cell_state)) {
         if (this->scratch_cell_state.sack != nullptr) {
             return 0;
         }
         this->scratch_cell_state.sack = sack;
-        this->cell_states.SetAt(sack->position->CompatGetYX(), this->scratch_cell_state);
+        this->cell_states[sack->position->CompatGetYX()] = this->scratch_cell_state;
         return 1;
     }
 
     this->SnapshotCellState(sack->position->CompatGetYX());
 
-    if (!this->cell_states.Lookup(sack->position->CompatGetYX(), this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, sack->position->CompatGetYX(), this->scratch_cell_state)) {
         return 0;
     }
 
     this->scratch_cell_state.sack = sack;
-    this->cell_states.SetAt(sack->position->CompatGetYX(), this->scratch_cell_state);
+    this->cell_states[sack->position->CompatGetYX()] = this->scratch_cell_state;
     this->RefreshCellObstacles(sack->position->CompatGetYX());
     return 1;
 }
@@ -795,21 +795,21 @@ int TerrainMap::ApplyTerrainMod(uint16_t yx, void* src) {
         return 0;
     }
 
-    if (this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         bool had_spell = this->scratch_cell_state.spell_id != 0;
         memcpy(&this->scratch_cell_state.spell_id, src, 6);
-        this->cell_states.SetAt(yx, this->scratch_cell_state);
+        this->cell_states[yx] = this->scratch_cell_state;
         return had_spell ? 0 : 1;
     }
 
     this->SnapshotCellState(yx);
 
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         return 0;
     }
 
     memcpy(&this->scratch_cell_state.spell_id, src, 6);
-    this->cell_states.SetAt(yx, this->scratch_cell_state);
+    this->cell_states[yx] = this->scratch_cell_state;
     this->RefreshCellObstacles(yx);
     return 1;
 }
@@ -931,7 +931,7 @@ int32_t TerrainMap::CanOccupyCell(Unit* unit, uint8_t x, uint8_t y) {
     CellState& cell = this->scratch_cell_state;
 
     if (movement_type != 0 && movement_type <= 2) {
-        if (this->cell_states.Lookup(yx, cell)) {
+        if (MapLookup(this->cell_states, yx, cell)) {
             if (cell.spell_id != 0) {
                 if (cell.spell_id == spell::teleport) {
                     unit->ai_state->teleport_pos = PosYX{cell.teleport_x, cell.teleport_y}.val;
@@ -945,38 +945,38 @@ int32_t TerrainMap::CanOccupyCell(Unit* unit, uint8_t x, uint8_t y) {
                 return 0;
             }
             cell.small_unit = unit;
-            this->cell_states.SetAt(yx, cell);
+            this->cell_states[yx] = cell;
             this->RefreshCellObstacles(yx);
             return 1;
         }
 
         this->SnapshotCellState(yx);
-        if (!this->cell_states.Lookup(yx, cell)) {
+        if (!MapLookup(this->cell_states, yx, cell)) {
             return 0;
         }
         cell.small_unit = unit;
-        this->cell_states.SetAt(yx, cell);
+        this->cell_states[yx] = cell;
         this->RefreshCellObstacles(yx);
         return 1;
     }
 
     if (movement_type == 3) {
-        if (this->cell_states.Lookup(yx, cell)) {
+        if (MapLookup(this->cell_states, yx, cell)) {
             if (cell.large_unit != nullptr) {
                 return 0;
             }
             cell.large_unit = unit;
-            this->cell_states.SetAt(yx, cell);
+            this->cell_states[yx] = cell;
             this->RefreshCellObstacles(yx);
             return 1;
         }
 
         this->SnapshotCellState(yx);
-        if (!this->cell_states.Lookup(yx, cell)) {
+        if (!MapLookup(this->cell_states, yx, cell)) {
             return 0;
         }
         cell.large_unit = unit;
-        this->cell_states.SetAt(yx, cell);
+        this->cell_states[yx] = cell;
         this->RefreshCellObstacles(yx);
         return 1;
     }
@@ -1070,14 +1070,14 @@ void TerrainMap::ApplyCellState(CellState& cell) {
 
 // 58b4a6 (client: 55a956)
 int TerrainMap::RestoreCellState(PosYX yx) {
-    if (!this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         return 0;
     }
 
     Obstacle old = this->ObstacleAt(yx);
     this->WalkCostAt(yx) = this->scratch_cell_state.walk_cost;
     this->ObstacleAt(yx) = this->scratch_cell_state.obstacle;
-    this->cell_states.RemoveKey(yx.val);
+    this->cell_states.erase(yx.val);
 
     if (old.TestBits(obstacle_flag::dynamic_block)) {
         this->ObstacleAt(yx).SetBits(obstacle_flag::dynamic_block);
@@ -1088,7 +1088,7 @@ int TerrainMap::RestoreCellState(PosYX yx) {
 
 // 596d3e (client: 5661ee)
 void TerrainMap::ClearBlockerAt(Unit* unit, PosYX yx) {
-    if (this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state) && this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state) && MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         if ((unit->GetMovementType() & 0xff) == 3) {
             if (this->scratch_cell_state.dynamic_blocker == unit) {
                 this->scratch_cell_state.dynamic_blocker = nullptr;
@@ -1109,7 +1109,7 @@ void TerrainMap::ClearBlockerAt(Unit* unit, PosYX yx) {
 
 // 58b3e0 (client: 55a890)
 void TerrainMap::SnapshotCellState(PosYX yx) {
-    if (!this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         this->scratch_cell_state.Null();
         this->scratch_cell_state.walk_cost = this->WalkCostAt(yx);
         this->scratch_cell_state.obstacle = this->ObstacleAt(yx);
@@ -1123,10 +1123,10 @@ void TerrainMap::SnapshotCellState(PosYX yx) {
 
 // 596e0e (client: 5662be)
 void TerrainMap::SetBlockerAt(Unit* unit, PosYX yx) {
-    if (this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state) == 0 || !this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state) == 0 || !MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         this->SnapshotCellState(yx);
 
-        if (!this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+        if (!MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
             return;
         }
     }
@@ -1401,26 +1401,26 @@ void CellState::Null() {
 void CellState::RelinkPointers() {
     void* remapped;
 
-    if (this->small_unit != nullptr && g_Server->saved_ptr_map.Lookup(this->small_unit, remapped)) {
+    if (this->small_unit != nullptr && MapLookup(g_Server->saved_ptr_map, this->small_unit, remapped)) {
         this->small_unit = (Unit*)remapped;
     }
-    if (this->large_unit != nullptr && g_Server->saved_ptr_map.Lookup(this->large_unit, remapped)) {
+    if (this->large_unit != nullptr && MapLookup(g_Server->saved_ptr_map, this->large_unit, remapped)) {
         this->large_unit = (Unit*)remapped;
     }
-    if (this->building != nullptr && g_Server->saved_ptr_map.Lookup(this->building, remapped)) {
+    if (this->building != nullptr && MapLookup(g_Server->saved_ptr_map, this->building, remapped)) {
         this->building = (Building*)remapped;
     }
-    if (this->sack != nullptr && g_Server->saved_ptr_map.Lookup(this->sack, remapped)) {
+    if (this->sack != nullptr && MapLookup(g_Server->saved_ptr_map, this->sack, remapped)) {
         this->sack = (Sack*)remapped;
     }
-    if (this->static_blocker != nullptr && g_Server->saved_ptr_map.Lookup(this->static_blocker, remapped)) {
+    if (this->static_blocker != nullptr && MapLookup(g_Server->saved_ptr_map, this->static_blocker, remapped)) {
         this->static_blocker = (Unit*)remapped;
     }
-    if (this->dynamic_blocker != nullptr && g_Server->saved_ptr_map.Lookup(this->dynamic_blocker, remapped)) {
+    if (this->dynamic_blocker != nullptr && MapLookup(g_Server->saved_ptr_map, this->dynamic_blocker, remapped)) {
         this->dynamic_blocker = (Unit*)remapped;
     }
     for (int32_t i = 0; i < 6; i++) {
-        if (this->area_effects[i] != nullptr && g_Server->saved_ptr_map.Lookup(this->area_effects[i], remapped)) {
+        if (this->area_effects[i] != nullptr && MapLookup(g_Server->saved_ptr_map, this->area_effects[i], remapped)) {
             this->area_effects[i] = (AreaEffect*)remapped;
         }
     }
@@ -1552,7 +1552,7 @@ Unit* TerrainMap::GetUnitAt(PosYX yx) {
     if (!this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state)) {
         return nullptr;
     }
-    if (!this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         return nullptr;
     }
     return this->scratch_cell_state.small_unit;
@@ -1615,7 +1615,7 @@ Unit* TerrainMap::GetSmallUnitAt(uint16_t yx) {
     if (!this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state)) {
         return nullptr;
     }
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         return nullptr;
     }
     return this->scratch_cell_state.small_unit;
@@ -1626,7 +1626,7 @@ Unit* TerrainMap::GetLargeUnitAt(uint16_t yx) {
     if (!this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state)) {
         return nullptr;
     }
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         return nullptr;
     }
     return this->scratch_cell_state.large_unit;
@@ -1642,7 +1642,7 @@ void TerrainMap::FindPath(Unit* unit, uint8_t x, uint8_t y, int32_t flag, Unit* 
 // 58b27f (client: 55a72f) - Clear unit occupancy from cell (x,y), refresh state, cache eye position
 int TerrainMap::ClearUnitCell(Unit* unit, uint8_t x, uint8_t y) {
     PosYX yx(x, y);
-    if (!this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         return 0;
     }
 
@@ -1690,7 +1690,7 @@ int TerrainMap::UnitFitsAt(Unit* unit) {
 
 // 58b593 (client: 55aa43) - Refresh derived obstacle bits for cell yx from its stored cell state
 void TerrainMap::RefreshCellObstacles(PosYX yx) {
-    if (this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         this->ApplyCellState(this->scratch_cell_state);
     }
 }
@@ -1700,7 +1700,7 @@ Sack* TerrainMap::GetSackInCell(uint16_t yx) {
     if (!this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state)) {
         return nullptr;
     }
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         return nullptr;
     }
     return this->scratch_cell_state.sack;
@@ -1708,7 +1708,7 @@ Sack* TerrainMap::GetSackInCell(uint16_t yx) {
 
 // 59449a (client: 56394a) - Clear building from the cell state at yx
 int TerrainMap::ClearCellBuilding(Building* building, PosYX yx) {
-    if (!this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         return 0;
     }
 
@@ -1806,7 +1806,7 @@ void TerrainMap::RemoveSack(Sack* sack) {
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
     ClearStapleCell(yx.val);
 #endif
-    if (this->cell_states.Lookup(yx.val, this->scratch_cell_state)) {
+    if (MapLookup(this->cell_states, yx.val, this->scratch_cell_state)) {
         this->scratch_cell_state.sack = nullptr;
         this->cell_states[yx.val] = this->scratch_cell_state;
         this->RefreshCellObstacles(yx);
@@ -1896,7 +1896,7 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
 
         DWORD key;
         ar >> key;
-        g_Server->saved_ptr_map.SetAt((void*)key, this);
+        g_Server->saved_ptr_map[(void*)key] = this;
 
         POSITION pos = obstacle_diffs.GetHeadPosition();
         while (pos != nullptr) {
@@ -1912,19 +1912,19 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
 // each cell_states entry via g_Server's pointer remap table (RelinkPointers).
 // 594125 (client: 5635d5) - Post-load map relink helper
 void TerrainMap::RelinkAfterLoad() {
-    POSITION pos = this->cell_states.GetStartPosition();
-    while (pos != nullptr) {
+    auto pos = this->cell_states.begin();
+    while (pos != this->cell_states.end()) {
         uint16_t key;
         CellState val;
-        this->cell_states.GetNextAssoc(pos, key, val);
+        auto _cur_pos = pos++; key = _cur_pos->first; val = _cur_pos->second;
         val.RelinkPointers();
-        this->cell_states.SetAt(key, val);
+        this->cell_states[key] = val;
     }
 }
 
 // 5943d0 (client: 563880) - set building pointer in cell state at yx
 int TerrainMap::SetCellBuilding(Building* building, uint16_t yx) {
-    if (this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         if (this->scratch_cell_state.building != nullptr) {
             return 0;
         }
@@ -1934,7 +1934,7 @@ int TerrainMap::SetCellBuilding(Building* building, uint16_t yx) {
     }
 
     this->SnapshotCellState(yx);
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         return 0;
     }
     this->scratch_cell_state.building = building;
@@ -1981,9 +1981,9 @@ int32_t TerrainMap::PlaceBuilding(Building* building) {
 
 // 594eba (client: 56436a) - register area effect into cell state at yx
 int TerrainMap::RegisterAreaEffectCell(AreaEffect* ae, uint16_t yx) {
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         this->SnapshotCellState(yx);
-        if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+        if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
             return 0;
         }
     }
@@ -2002,7 +2002,7 @@ int TerrainMap::RegisterAreaEffectCell(AreaEffect* ae, uint16_t yx) {
 
 // 595073 (client: 564523) - remove area effect from cell state at yx
 int TerrainMap::RemoveAreaEffectAt(AreaEffect* ae, uint16_t yx) {
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         return 0;
     }
     uint8_t idx = ae->GetLayerIndex();
@@ -2030,7 +2030,7 @@ AreaEffect** TerrainMap::GetAreaEffectsAt(uint32_t yx) {
     if (!this->ObstacleAt(key).TestBits(obstacle_flag::cell_state)) {
         return nullptr;
     }
-    if (!this->cell_states.Lookup(key, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, key, this->scratch_cell_state)) {
         return nullptr;
     }
     return this->scratch_cell_state.area_effects.data();
@@ -2041,7 +2041,7 @@ AreaEffect* TerrainMap::AreaEffectCovers(AreaEffect* ae, uint16_t coord) {
     if (!this->ObstacleAt(coord).TestBits(obstacle_flag::cell_state)) {
         return nullptr;
     }
-    if (!this->cell_states.Lookup(coord, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, coord, this->scratch_cell_state)) {
         return nullptr;
     }
     uint8_t idx = ae->GetLayerIndex();
@@ -2731,7 +2731,7 @@ Building* TerrainMap::GetBuildingAt(uint16_t yx) {
     if (!this->ObstacleAt(yx).TestBits(obstacle_flag::cell_state)) {
         return nullptr;
     }
-    if (!this->cell_states.Lookup(yx, this->scratch_cell_state)) {
+    if (!MapLookup(this->cell_states, yx, this->scratch_cell_state)) {
         return nullptr;
     }
     return this->scratch_cell_state.building;
@@ -2758,7 +2758,7 @@ uint8_t TerrainMap::GetWalkCost(uint16_t yx) {
     }
 
     CellState cell;
-    if (!this->cell_states.Lookup(yx, cell)) {
+    if (!MapLookup(this->cell_states, yx, cell)) {
         return this->WalkCostAt(yx);
     }
 
@@ -2883,7 +2883,7 @@ int32_t TerrainMap::IsCellPassableDynamicIgnoringSelf(Unit* unit, uint16_t yx) {
                 return 0;
             }
             CellState cs;
-            if (!this->cell_states.Lookup(cell.val, cs)) {
+            if (!MapLookup(this->cell_states, cell.val, cs)) {
                 return 0;
             }
             Unit* blocker = is_flying ? cs.dynamic_blocker : cs.static_blocker;
@@ -3100,7 +3100,7 @@ Scenario::Scenario(const char* fname) {
         }
 
         structure->unit_id = (uint16_t)(bld->building_id + 0x6000);
-        mwnd->vis_map_context->objects.SetAt(structure->unit_id, structure);
+        mwnd->vis_map_context->objects[structure->unit_id] = structure;
         structure->typeId = (int16_t)bld->type_id;
         structure->x_pos = ((int16_t)bld->x << 8) + 0x80;
         structure->y_pos = ((int16_t)bld->y << 8) + 0x80;
@@ -3263,7 +3263,7 @@ Scenario::Scenario(const char* fname) {
 
         delete temp_unit;
 
-        mwnd->vis_map_context->objects.SetAt(unit->unit_id, unit);
+        mwnd->vis_map_context->objects[unit->unit_id] = unit;
         unit->unitFlags |= UNIT_FLAG_HIDDEN;
     }
 

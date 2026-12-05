@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <afx.h>
+#include "core/map_util.h"
 #include "table.h"
 #include "token.h"
 #include "protections.h"
@@ -13,8 +14,8 @@ class Spell;
 class Unit;
 class PacketUnitStateVec;
 
-extern CMapWordToPtr g_ItemNamePktMap;
-extern CMapWordToPtr g_ItemNameMap;
+extern std::unordered_map<uint16_t, void*> g_ItemNamePktMap;
+extern std::unordered_map<uint16_t, void*> g_ItemNameMap;
 
 extern void* g_ItemNamePktData; // 65fbb8 - item name packet area
 

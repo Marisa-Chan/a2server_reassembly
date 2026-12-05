@@ -333,7 +333,7 @@ void VisSideStatus::Draw() {
         CGameObject* found_obj = nullptr;
         int32_t found = 0;
         if (selected_id != 0 && main_wnd->drag_entry == nullptr) {
-            found = map->objects.Lookup(selected_id, found_obj);
+            found = MapLookup(map->objects, selected_id, found_obj);
         }
         if (selected_id != 0 && found != 0) {
             if (dynamic_cast<const CStructure*>(found_obj) != nullptr) {
@@ -988,11 +988,11 @@ void VisMiniMap::Draw() {
         }
         mc->minimap_dirty = 0;
     }
-    POSITION pos = mc->objects.GetStartPosition();
-    while (pos != nullptr) {
+    auto pos = mc->objects.begin();
+    while (pos != mc->objects.end()) {
         uint16_t key;
         CGameObject* obj;
-        mc->objects.GetNextAssoc(pos, key, obj);
+        auto _cur_pos = pos++; key = _cur_pos->first; obj = _cur_pos->second;
         obj->DrawMinimapRect(rc.left + ox, rc.top + oy, this->zoom);
     }
     if (mode == 1) {

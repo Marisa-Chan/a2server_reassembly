@@ -223,7 +223,7 @@ void PointEffect::Serialize(BinaryArchive& ar) {
         uint32_t key;
         ar.Read(&key, sizeof(key));
         void* found;
-        if (g_Server->saved_ptr_map.Lookup(reinterpret_cast<void*>(key), found)) {
+        if (MapLookup(g_Server->saved_ptr_map, reinterpret_cast<void*>(key), found)) {
             this->target = static_cast<Unit*>(found);
         } else {
             this->target = nullptr;

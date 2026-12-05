@@ -2,6 +2,8 @@
 #define A2_VIS_MENU_H
 
 #pragma once
+#include <string>
+#include "core/map_util.h"
 #include "vis_core.h"
 
 //60a3a8
@@ -32,7 +34,7 @@ public:
 
     VisCredits(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 43c337 (client: 43e747)
 public:
-    CMapStringToOb bitmaps;
+    std::unordered_map<std::string, CBmp64*> bitmaps;
     TxtFile text;
     uint32_t flag;
     int32_t first_visible;

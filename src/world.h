@@ -196,9 +196,9 @@ struct World {
     char gap_0xc554[10][44];
     uint8_t gap_0xc70c[4];
     int32_t mission_state;
-    CMap<uint32_t, uint32_t, uint32_t, uint32_t> gap_0xc714;
-    CMap<uint32_t, uint32_t, uint32_t, uint32_t> gap_0xc730;
-    CMap<uint32_t, uint32_t, uint32_t, uint32_t> gap_0xc74c;
+    std::unordered_map<uint32_t, uint32_t> gap_0xc714;
+    std::unordered_map<uint32_t, uint32_t> gap_0xc730;
+    std::unordered_map<uint32_t, uint32_t> gap_0xc74c;
     CArray<uint32_t> gap_0xc768;
     PlayersList* players_list;
     int32_t joined_count;

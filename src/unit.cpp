@@ -475,31 +475,31 @@ void Unit::FixupPointers() {
 
     void* result;
 
-    if (g_Server->saved_ptr_map.Lookup(this->cast_target, result)) {
+    if (MapLookup(g_Server->saved_ptr_map, this->cast_target, result)) {
         this->cast_target = (Unit*)result;
     } else {
         this->cast_target = nullptr;
     }
 
-    if (g_Server->saved_ptr_map.Lookup(this->casting_spell, result)) {
+    if (MapLookup(g_Server->saved_ptr_map, this->casting_spell, result)) {
         this->casting_spell = (Spell*)result;
     } else {
         this->casting_spell = nullptr;
     }
 
-    if (g_Server->saved_ptr_map.Lookup(this->queued_spell, result)) {
+    if (MapLookup(g_Server->saved_ptr_map, this->queued_spell, result)) {
         this->queued_spell = (Spell*)result;
     } else {
         this->queued_spell = nullptr;
     }
 
-    if (g_Server->saved_ptr_map.Lookup(this->casting_item, result)) {
+    if (MapLookup(g_Server->saved_ptr_map, this->casting_item, result)) {
         this->casting_item = (Item*)result;
     } else {
         this->casting_item = nullptr;
     }
 
-    if (g_Server->saved_ptr_map.Lookup(this->last_hit_by, result)) {
+    if (MapLookup(g_Server->saved_ptr_map, this->last_hit_by, result)) {
         this->last_hit_by = (Unit*)result;
     } else {
         this->last_hit_by = nullptr;
@@ -507,32 +507,32 @@ void Unit::FixupPointers() {
 
     // UnitEye pointer fixup (5941C1)
     if (this->eye->target_unit != nullptr) {
-        if (g_Server->saved_ptr_map.Lookup(this->eye->target_unit, result)) {
+        if (MapLookup(g_Server->saved_ptr_map, this->eye->target_unit, result)) {
             this->eye->target_unit = (Unit*)result;
         }
     }
 
     // UnitAiState pointer fixups (5B2BC9)
-    if (this->ai_state->attack_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->attack_target, result)) {
+    if (this->ai_state->attack_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->attack_target, result)) {
         this->ai_state->attack_target = (Unit*)result;
     }
-    if (this->ai_state->follow_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->follow_target, result)) {
+    if (this->ai_state->follow_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->follow_target, result)) {
         this->ai_state->follow_target = (Unit*)result;
     }
-    if (this->ai_state->approach_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->approach_target, result)) {
+    if (this->ai_state->approach_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->approach_target, result)) {
         this->ai_state->approach_target = (Unit*)result;
     }
-    if (this->ai_state->auto_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->auto_target, result)) {
+    if (this->ai_state->auto_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->auto_target, result)) {
         this->ai_state->auto_target = (Unit*)result;
     }
-    if (this->ai_state->cast_target != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->cast_target, result)) {
+    if (this->ai_state->cast_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->cast_target, result)) {
         this->ai_state->cast_target = (Unit*)result;
     }
-    if (this->ai_state->spell != nullptr && g_Server->saved_ptr_map.Lookup(this->ai_state->spell, result)) {
+    if (this->ai_state->spell != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->spell, result)) {
         this->ai_state->spell = (Spell*)result;
     }
     if (this->ai_state->enter_building != nullptr) {
-        if (g_Server->saved_ptr_map.Lookup(this->ai_state->enter_building, result)) {
+        if (MapLookup(g_Server->saved_ptr_map, this->ai_state->enter_building, result)) {
             this->ai_state->enter_building = (Building*)result;
         }
     }

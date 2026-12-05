@@ -2339,7 +2339,7 @@ void VisCharInfo::Draw() {
     CGameObject* found_obj = nullptr;
     int32_t found = 0;
     if (selected_id != 0 && main_wnd->drag_entry == nullptr && main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
-        found = map->objects.Lookup(selected_id, found_obj);
+        found = MapLookup(map->objects, selected_id, found_obj);
     }
     if (selected_id != 0 && found != 0) {
         if (dynamic_cast<const CStructure*>(found_obj) != nullptr) {

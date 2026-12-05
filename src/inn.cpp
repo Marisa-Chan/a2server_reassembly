@@ -61,11 +61,11 @@ Inn::Inn(uint8_t type_id, TokenPos* pos) : Building(type_id, pos, 0, 0) {
 
 // 56073e (client: 53940c)
 Inn::~Inn() {
-    POSITION pos = this->quest_map_per_player.GetStartPosition();
-    while (pos) {
+    auto pos = this->quest_map_per_player.begin();
+    while (pos != this->quest_map_per_player.end()) {
         uint32_t player_id;
         QuestMap* qmap;
-        this->quest_map_per_player.GetNextAssoc(pos, player_id, qmap);
+        auto _cur_pos = pos++; player_id = _cur_pos->first; qmap = _cur_pos->second;
         delete qmap;
     }
 }
@@ -88,16 +88,16 @@ static void RegisterQuest(Inn* inn, Quest* q, int quest_id, int player_id, int b
 
 // 567b4d (client: 53de79) - Check if this player has a quest taken in this inn.
 bool Inn::HasQuest(Player* player) {
-    if (!this->quest_map_per_player.Lookup(player->player_id, this->quest_map)) {
+    if (!MapLookup(this->quest_map_per_player, player->player_id, this->quest_map)) {
         return false;
     }
-    return this->quest_map->quests_map.GetCount() > 0;
+    return static_cast<int32_t>(this->quest_map->quests_map.size()) > 0;
 }
 
 // 562148 (client: 53a15e)
 void Inn::InnCreateQuests(Player* player) {
     // ---- QuestMap lookup / creation ----
-    if (!this->quest_map_per_player.Lookup(player->player_id, this->quest_map)) {
+    if (!MapLookup(this->quest_map_per_player, player->player_id, this->quest_map)) {
         this->quest_map = new QuestMap();
         this->quest_map_per_player[player->player_id] = this->quest_map;
     }
@@ -590,7 +590,7 @@ void Inn::InnCreateQuests(Player* player) {
         };
         std::vector<EscortCandidate> candidates;
 
-        if (g_QuestMap.glues_map.GetCount() >= 2) {
+        if (static_cast<int32_t>(g_QuestMap.glues_map.size()) >= 2) {
             POSITION upos = this->pOwner ? this->pOwner->unit_list->unit_list.GetHeadPosition() : nullptr;
             while (upos) {
                 Unit* u = this->pOwner->unit_list->unit_list.GetNext(upos);
@@ -602,11 +602,11 @@ void Inn::InnCreateQuests(Player* player) {
                 }
 
                 std::vector<int32_t> dest_inns;
-                POSITION gpos = g_QuestMap.glues_map.GetStartPosition();
-                while (gpos) {
+                auto gpos = g_QuestMap.glues_map.begin();
+                while (gpos != g_QuestMap.glues_map.end()) {
                     uint32_t inn_id = 0;
                     QuestInnGlue* glue = nullptr;
-                    g_QuestMap.glues_map.GetNextAssoc(gpos, inn_id, glue);
+                    auto _cur_gpos = gpos++; inn_id = _cur_gpos->first; glue = _cur_gpos->second;
                     if (inn_id == static_cast<uint32_t>(this->building_id) || glue == nullptr || glue->position == nullptr) {
                         continue;
                     }
@@ -816,11 +816,11 @@ void Inn::RegenTick() {
 #endif;
 
     if (this->quest_roll_counter > roll_interval && this->unit_list.unit_list.IsEmpty()) {
-        POSITION qpos = this->quest_map_per_player.GetStartPosition();
-        while (qpos) {
+        auto qpos = this->quest_map_per_player.begin();
+        while (qpos != this->quest_map_per_player.end()) {
             uint32_t player_id;
             QuestMap* qmap;
-            this->quest_map_per_player.GetNextAssoc(qpos, player_id, qmap);
+            auto _cur_qpos = qpos++; player_id = _cur_qpos->first; qmap = _cur_qpos->second;
             qmap->RemovePlayerQuests(player_id);
         }
         this->quest_roll_counter = 0;
@@ -924,11 +924,11 @@ void Inn::InnReward(Player* player) {
     int reward = 0;
 
     // Find completed quest for this player at this inn.
-    POSITION pos = g_QuestMap.quests_map.GetStartPosition();
-    while (pos) {
+    auto pos = g_QuestMap.quests_map.begin();
+    while (pos != g_QuestMap.quests_map.end()) {
         uint32_t key;
         Quest* quest;
-        g_QuestMap.quests_map.GetNextAssoc(pos, key, quest);
+        auto _cur_pos = pos++; key = _cur_pos->first; quest = _cur_pos->second;
         if (quest && quest->quest_data.player_id == player->player_id && quest->quest_data.building_id == this->building_id && quest->quest_data.state == Quest::STATE_COMPLETED) {
             reward = quest->reward;
             break;
@@ -960,7 +960,7 @@ void Inn::InnReward(Player* player) {
 
     // Check if player already has a reward stored.
     Inventory* existing;
-    if (this->rewards_per_player.Lookup(player->player_id, existing)) {
+    if (MapLookup(this->rewards_per_player, player->player_id, existing)) {
         return;
     }
 
@@ -1371,11 +1371,11 @@ void Inn::InnReward(Player* player) {
 
 // 567a25 (client: 53ddf5) - Find active quest for player at this inn.
 Quest* Inn::FindActiveQuest(Player* player) {
-    POSITION quest_it = g_QuestMap.quests_map.GetStartPosition();
-    while (quest_it) {
+    auto quest_it = g_QuestMap.quests_map.begin();
+    while (quest_it != g_QuestMap.quests_map.end()) {
         uint32_t key;
         Quest* quest;
-        g_QuestMap.quests_map.GetNextAssoc(quest_it, key, quest);
+        auto _cur_quest_it = quest_it++; key = _cur_quest_it->first; quest = _cur_quest_it->second;
         if (quest && quest->quest_data.player_id == player->player_id && quest->quest_data.building_id == this->building_id && quest->quest_data.state == Quest::STATE_COMPLETED) {
             return quest;
         }
@@ -1394,7 +1394,7 @@ void Inn::UpdateQuests(Unit* unit) {
     } else {
         this->InnReward(player);
         Inventory* inventory = nullptr;
-        if (this->rewards_per_player.Lookup(player->player_id, inventory)) {
+        if (MapLookup(this->rewards_per_player, player->player_id, inventory)) {
             g_NetStru1_main.SendShopTable(unit, inventory, player, ITEM_LIST_INN_REWARDS);
         }
     }
@@ -1406,15 +1406,16 @@ void Inn::UpdateQuests(Unit* unit) {
 
 // 567c21 (client: 53dec1)
 void Inn::DeleteCompletedQuests(Player* player) {
-    POSITION pos = g_QuestMap.quests_map.GetStartPosition();
-    while (pos) {
-        uint32_t key;
-        Quest* quest;
-        g_QuestMap.quests_map.GetNextAssoc(pos, key, quest);
+    std::vector<Quest*> failed;
+    for (const auto& kv : g_QuestMap.quests_map) {
+        Quest* quest = kv.second;
         if (quest && quest->quest_data.player_id == player->player_id && quest->quest_data.building_id == this->building_id && quest->quest_data.state == Quest::STATE_FAILED) {
-            g_QuestMap.UnregisterQuest(quest);
-            delete quest;
+            failed.push_back(quest);
         }
+    }
+    for (Quest* quest : failed) {
+        g_QuestMap.UnregisterQuest(quest);
+        delete quest;
     }
 }
 
@@ -1459,12 +1460,12 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
 
         // Look up QuestMap for this player
         QuestMap* qm = nullptr;
-        if (this->quest_map_per_player.Lookup(player_id, qm)) {
+        if (MapLookup(this->quest_map_per_player, player_id, qm)) {
             this->quest_map = qm;
 
             // Look up quest by id in the quest map
             Quest* quest = nullptr;
-            if (qm->quests_map.Lookup(id, quest)) {
+            if (MapLookup(qm->quests_map, id, quest)) {
                 this->active_quest = quest;
 
                 // Process the quest
@@ -1545,7 +1546,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
 
         // Look up Inventory from rewards_per_player
         Inventory* item_list = nullptr;
-        if (this->rewards_per_player.Lookup(player_id, item_list)) {
+        if (MapLookup(this->rewards_per_player, player_id, item_list)) {
             int32_t inv_count = item_list->items.GetCount();
             Item* item = item_list->TakeItemAt(id, 0xFFFF);
             if (item != nullptr) {
@@ -1676,7 +1677,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
             }
 
             // Clean up the rewards_per_player entry
-            this->rewards_per_player.RemoveKey(player_id);
+            this->rewards_per_player.erase(player_id);
 
             // Delete all remaining items from the inventory
             while (item_list->items.GetCount() > 0) {

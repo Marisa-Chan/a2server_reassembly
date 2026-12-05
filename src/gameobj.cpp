@@ -589,7 +589,7 @@ TokenEntry::TokenEntry(uint8_t** data, int id1) {
 
     ItemNamePktEntry* pkt = nullptr;
     if (this->item_id < ItemId::GOLD_PSEUDO_MIN) {
-        if (g_ItemNamePktMap.Lookup(this->item_id, *(void**)&pkt) == 0) {
+        if (MapLookup(g_ItemNamePktMap, this->item_id, *(void**)&pkt) == 0) {
             *data = pdata;
             return;
         }
@@ -684,7 +684,7 @@ const char* TokenEntry::GetHintText() {
     g_Destination[0] = '\0';
 
     void* name = nullptr;
-    if (g_ItemNameMap.Lookup(this->item_id, name) == 0) {
+    if (MapLookup(g_ItemNameMap, this->item_id, name) == 0) {
         return g_Destination;
     }
 
@@ -978,7 +978,7 @@ int32_t TokenEntry::IsDepleted() {
 // 4396d6 (client: 43b9f4)
 int TokenEntry::HasKnownName() {
     void* ptr = nullptr;
-    return g_ItemNameMap.Lookup(this->item_id, ptr);
+    return MapLookup(g_ItemNameMap, this->item_id, ptr);
 }
 
 
@@ -1904,11 +1904,11 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     if (session_mode == SESSION_LOCAL_BATTLE || g_settings.ClanNames == 0 || this->unit_name[0] == 0 || (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0) {
         if (session_mode != SESSION_LOCAL_BATTLE && g_settings.ClanNames != 0) {
             int32_t quest_flag = 0;
-            POSITION pos = map->quest_map->quests_map.GetStartPosition();
-            while (pos != nullptr) {
+            auto pos = map->quest_map->quests_map.begin();
+            while (pos != map->quest_map->quests_map.end()) {
                 uint32_t quest_id;
                 Quest* quest;
-                map->quest_map->quests_map.GetNextAssoc(pos, quest_id, quest);
+                auto _cur_pos = pos++; quest_id = _cur_pos->first; quest = _cur_pos->second;
 
                 if (quest->IsInWork() != 0) {
                     uint32_t obj = quest->GetObj();
@@ -3283,7 +3283,7 @@ int32_t CUnit::Update() {
 void CUnit::SpawnSpellProjectile() {
     VisPlayingArea* map = this->pMapObject;
     CGameObject* xd90_target = nullptr;
-    if (this->action_target != 0 && map->objects.Lookup(this->action_target, xd90_target) == 0) {
+    if (this->action_target != 0 && MapLookup(map->objects, this->action_target, xd90_target) == 0) {
         return;
     }
 
@@ -3419,7 +3419,7 @@ void CUnit::PlayHitSound(int32_t kind) {
 void CUnit::SpawnAttackProjectile() {
     VisPlayingArea* map = this->pMapObject;
     CGameObject* target = nullptr;
-    if (map->objects.Lookup(this->action_target, target) == 0) {
+    if (MapLookup(map->objects, this->action_target, target) == 0) {
         return;
     }
 
@@ -4172,12 +4172,12 @@ void CUnit::PlayCastSound() {
 void EnterableStructures::RebuildFromMap() {
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* map = main_wnd->vis_map_context;
-    POSITION it = map->objects.GetStartPosition();
+    auto it = map->objects.begin();
     this->ClearGroups();
-    while (it != NULL) {
+    while (it != map->objects.end()) {
         uint16_t key;
         CGameObject* value;
-        map->objects.GetNextAssoc(it, key, value);
+        auto _cur_it = it++; key = _cur_it->first; value = _cur_it->second;
         if (dynamic_cast<const CUnit*>(value) == nullptr) {
             continue;
         }
@@ -4820,7 +4820,7 @@ int32_t CProjectile::Update() {
     }
 
     if (this->action == ACTION_MOVE) {
-        if (this->action_target != 0 && map->objects.Lookup(this->action_target, target)) {
+        if (this->action_target != 0 && MapLookup(map->objects, this->action_target, target)) {
             this->action_x = target->centerWorldX8;
             this->action_y = target->centerWorldY8;
             this->action_z = target->z_pos;
@@ -4856,11 +4856,11 @@ int32_t CProjectile::Update() {
                             uint16_t packed = (uint16_t)((this->tileX + i) | (this->tileY + j) << 8);
                             uint8_t gfx_idx = map->scenario->GetObjectMap()[idx];
                             if (gfx_idx != 0 && g_GfxObjects[gfx_idx - 1]->dead_object != -1) {
-                                map->lightning_cells.SetAt(packed, 0);
+                                map->lightning_cells[packed] = 0;
                             }
                             int32_t height = LandscapeTile(landscape[idx]).terrain_group;
                             if (height > 7 && height < 12) {
-                                map->lightning_cells.SetAt(packed, 0);
+                                map->lightning_cells[packed] = 0;
                             }
                         }
                     }
@@ -5151,7 +5151,7 @@ void CProjectile::UpdateTransientVisualElements() {
         int32_t y0 = this->screenY - this->terrainHeightOffset - this->z_pos;
 
         CGameObject* target = nullptr;
-        if (map->objects.Lookup(this->action_target, target) && target != nullptr) {
+        if (MapLookup(map->objects, this->action_target, target) && target != nullptr) {
             int32_t x1 = target->centerScreenX;
             int32_t y1 = target->centerScreenY - target->terrainHeightOffset - target->z_pos;
             builder.BuildLightningLine(x0, y0, x1, y1, 28);
@@ -5165,7 +5165,7 @@ void CProjectile::UpdateTransientVisualElements() {
         this->transientVisualElements.RemoveAll();
         for (int32_t i = 0; i < this->actionTargets.GetSize(); i++) {
             CGameObject* target = nullptr;
-            if (map->objects.Lookup(this->actionTargets[i], target) && target != nullptr) {
+            if (MapLookup(map->objects, this->actionTargets[i], target) && target != nullptr) {
                 builder.BuildLightningLine(x0, y0, target->centerScreenX, target->centerScreenY - target->terrainHeightOffset - target->z_pos, i % 7);
                 this->transientVisualElements.Append(*builder.GetVisualElements());
                 builder.Clear();

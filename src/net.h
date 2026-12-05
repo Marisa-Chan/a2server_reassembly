@@ -7,6 +7,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/map_util.h"
 
 #pragma warning(push)
 #pragma warning(disable: 4005) // dplay.h redefines INTERFACE without a guard
@@ -404,7 +405,7 @@ public:
     uint32_t make_statistics; // calculate statistic
     NetClientPeer* local_client;
     CList<NetClientPeer*> active_connects;
-    CMap<int32_t, int32_t, ConnStatInfo*, ConnStatInfo*> client_stat;
+    std::unordered_map<int32_t, ConnStatInfo*> client_stat;
     uint32_t stat_pkt_num[256];
     uint32_t stat_pkt_size[256];
 

@@ -28,14 +28,11 @@ QuestInnGlue::~QuestInnGlue() {
 
 // 55f589 (client: 5386f6)
 void QuestInnGlue::ProcessQuests() {
-    POSITION pos = this->map.GetStartPosition();
-    while (pos != nullptr) {
-        uint32_t key;
-        Quest* quest;
-        this->map.GetNextAssoc(pos, key, quest);
-        this->current_quest_key = key;
-        this->current_quest = quest;
-        switch (quest->GetGlueEvent()) {
+    for (auto it = this->map.begin(); it != this->map.end(); ) {
+        auto cur = it++;
+        this->current_quest_key = cur->first;
+        this->current_quest = cur->second;
+        switch (this->current_quest->GetGlueEvent()) {
         case Quest::EVENT_UNIT_REACHED_INN:  this->ProcessEscortTarget(this->current_quest); break;
         case Quest::EVENT_ITEM_DELIVERED:    this->ProcessDeliverItem(this->current_quest); break;
         case Quest::EVENT_ZOMBIES_RAISED:    this->SpawnZombieMobs(this->current_quest); break;
