@@ -191,7 +191,7 @@ void PollControlActions() {
                 if (pp != nullptr) {
                     Printf("[ctl] %s: %s", act.caster.c_str(), act.text.c_str());
                     g_full_rights_override = true;
-                    g_Server->CheatCommand(pp, std::string(act.text.c_str()));
+                    g_Server->CheatCommand(pp, act.text);
                     g_full_rights_override = false;
                 }
             } else {
@@ -201,7 +201,7 @@ void PollControlActions() {
                 Printf("[ctl] ignored a command without a player: %s", act.text.c_str());
 #else
                 Printf("[ctl] <server>: %s", act.text.c_str());
-                g_Server->CheatCommand(nullptr, std::string(act.text.c_str()));
+                g_Server->CheatCommand(nullptr, act.text);
 #endif
             }
         }

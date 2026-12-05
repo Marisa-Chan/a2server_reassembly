@@ -1652,7 +1652,7 @@ void SoundPreferencesDialogVisualObject::OnCreate() {
         trk = StrMid(trk, 6); // music/
 
         std::string name;
-        MapLookup(g_TunesMap, std::string((trk).c_str()), name);
+        MapLookup(g_TunesMap, trk, name);
         lst_melody->AddItem(name.c_str());
     }
     this->AddChild(lst_melody);

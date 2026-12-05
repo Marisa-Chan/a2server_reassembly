@@ -1046,7 +1046,7 @@ int ReadConfig(const char* filename)
 
     for (auto& map_and_time : maps) {
         // 0x6D15F0 map_names / 0x6D1618 map_durations appends (AppendMaplist)
-        g_ServerConfig.map_names.push_back(map_and_time.first.c_str());
+        g_ServerConfig.map_names.push_back(map_and_time.first);
         g_ServerConfig.map_durations.push_back(map_and_time.second);
     }
 

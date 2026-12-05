@@ -83,7 +83,7 @@ struct PlayerInfo {
 };
 
 void Send(const Player* p, const std::string& message) {
-    g_NetStru1_main.AnnouncePlayerName(std::string(message.c_str()), (Player*)p);
+    g_NetStru1_main.AnnouncePlayerName(message, (Player*)p);
 }
 
 // server id -> monster name, from the game data monster table
@@ -132,7 +132,7 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
         }
     }
 
-    std::string full_name = player->name.c_str();
+    std::string full_name = player->name;
     std::string clan;
     size_t separator = full_name.find('|');
     if (separator != std::string::npos) {

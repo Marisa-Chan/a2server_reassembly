@@ -331,8 +331,8 @@ void __cdecl PostConsoleLine(const char* source) {
     }
 
     DateTime now = DateTime::Now();
-    std::string timestamp = now.Format("%d.%m.%y %H:%M:%S ").c_str();
-    file.WriteString((timestamp + source + "\n").c_str());
+    std::string timestamp = now.Format("%d.%m.%y %H:%M:%S ");
+    file.WriteString(timestamp + source + "\n");
 }
 
 // 43aa23 (client: 43ce08)

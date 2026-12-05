@@ -1139,7 +1139,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                     if (ct->equipmentTokens[i]->HasKnownName() == 0 && g_EnableTrace != 0) {
                                         TextFile f;
                                         if (f.Open("error.log", TextFile::kAppend)) {
-                                            f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
+                                            f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
                                             f.Close();
                                         }
                                         wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
@@ -1217,7 +1217,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                                 TextFile f;
                                 if (f.Open("error.log", TextFile::kAppend)) {
-                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
+                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
                                     f.Close();
                                 }
                                 wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
@@ -1231,7 +1231,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                                 TextFile f;
                                 if (f.Open("error.log", TextFile::kAppend)) {
-                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
+                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
                                     f.Close();
                                 }
                                 wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
@@ -1270,7 +1270,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                             TextFile f;
                             if (f.Open("error.log", TextFile::kAppend)) {
-                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
+                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
                                 f.Close();
                             }
                             wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
@@ -1381,7 +1381,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                             TextFile f;
                             if (f.Open("error.log", TextFile::kAppend)) {
-                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr.c_str() + "\n");
+                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
                                 f.Close();
                             }
                             wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);

@@ -55,7 +55,7 @@ void InitializeMobNames() {
 
         // Add necros share the same type_id=99. Same with druids (100) and
         // catapults (101).
-        std::string name = m.name.c_str();
+        std::string name = m.name;
         if (d.type_id == unit_type::necromancer) {
             name = "Necro";
         } else if (d.type_id == unit_type::druid) {

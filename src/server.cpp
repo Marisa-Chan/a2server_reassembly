@@ -442,10 +442,10 @@ void Server::ScanSavedCharacters() {
 
     std::vector<std::string> files;
 
-    std::string pattern = std::string(g_ServerConfig.chr_base.c_str()) + "*.sck";
+    std::string pattern = g_ServerConfig.chr_base + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
-            files.push_back(entry.path.c_str());
+            files.push_back(entry.path);
         }
     }
 
@@ -6757,14 +6757,14 @@ int Server::Start(int mode) {
 #ifndef A2CLIENT
     this->FileList.clear();
 
-    std::string pattern = std::string(g_ServerConfig.chr_base.c_str()) + "*.";
+    std::string pattern = g_ServerConfig.chr_base + "*.";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
-            this->FileList.push_back(entry.filename.c_str());
+            this->FileList.push_back(entry.filename);
         }
     }
 
-    if (static_cast<int32_t>(this->FileList.size())) {
+    if (!this->FileList.empty()) {
         std::string str;
         str = StrFormat("%d unsent characters found. Ordered to return to hat.", static_cast<int32_t>(this->FileList.size()));
         LogMessage(str);
@@ -7009,7 +7009,7 @@ int Server::LoadGame(std::string map_name) {
     if (file.Open(info_map.c_str(), TextFile::kWrite)) {
         std::string content;
         content = StrFormat("%s\n%d\n", map_name.c_str(), g_MapFileChecksum);
-        file.WriteString(content.c_str());
+        file.WriteString(content);
         file.Close();
     }
 
@@ -7595,10 +7595,10 @@ void Server::UpdateHatAnnounce() {
     if (!SrvLogFile.empty()) {
         TextFile fl;
         if (fl.Open(SrvLogFile.c_str(), TextFile::kWrite)) {
-            fl.WriteString(current_map_title.c_str());
+            fl.WriteString(current_map_title);
             std::string str;
             str = StrFormat("\n%d\n", g_PlayersList->CountHumanPlayers());
-            fl.WriteString(str.c_str());
+            fl.WriteString(str);
             fl.Close();
         }
     }
@@ -7698,13 +7698,13 @@ void Server::LoadSavedSacks() {
         return;
     }
 
-    std::string sack_pattern = std::string(g_ServerConfig.chr_base.c_str()) + "*.sck";
+    std::string sack_pattern = g_ServerConfig.chr_base + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(sack_pattern)) {
         if (entry.is_directory) {
             continue;
         }
 
-        std::string file_path = entry.path.c_str();
+        std::string file_path = entry.path;
         DiskFile file;
         if (!file.Open(file_path.c_str(), BinaryFile::kRead)) {
             LogMessage("Error opening sack file " + file_path);
@@ -7730,7 +7730,7 @@ void Server::LoadSavedSacks() {
             }
         }
 
-        std::string file_name = entry.filename.c_str();
+        std::string file_name = entry.filename;
         int32_t x = atoi(file_name.c_str());
         int32_t y = atoi(StrMid(file_name, 4).c_str());
 
@@ -7806,7 +7806,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
             VecRemoveAt(this->FileList, 0);
             this->hat_upload_tick = 0;
             std::error_code ec;
-            std::filesystem::remove((g_ServerConfig.chr_base + login).c_str(), ec);
+            std::filesystem::remove(g_ServerConfig.chr_base + login, ec);
             LogMessage(login + "'s character returned to hat");
             if (this->FileList.empty() && this->hat_uploads_pending != 0) {
                 CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);

@@ -72,7 +72,7 @@ Player* FindPlayerByNickname(const char* nickname) {
         if (other == nullptr) {
             continue;
         }
-        std::string pl_nickname = other->name.c_str();
+        std::string pl_nickname = other->name;
         if (other->is_ai) {
             // convert to cp-866
             for (size_t i = 0; i < pl_nickname.length(); i++) {
