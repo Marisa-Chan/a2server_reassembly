@@ -148,26 +148,7 @@ void VisPlayingArea::CloseHatOverlays() {
 
             // Drop any already-queued MAIN_MSG_CHILD_CLOSED for `child` so OnChildScreenClosed
             // cannot double-delete it or clear DIALOG_MASK_POPUP for the next overlay.
-            std::vector<MSG> kept_msgs;
-            bool quit_seen = false;
-            WPARAM quit_code = 0;
-            MSG msg;
-            while (PeekMessageA(&msg, wnd->m_hWnd, MAIN_MSG_CHILD_CLOSED, MAIN_MSG_CHILD_CLOSED, PM_REMOVE | PM_NOYIELD)) {
-                if (msg.message == WM_QUIT) {
-                    quit_seen = true;
-                    quit_code = msg.wParam;
-                    break;
-                }
-                if ((CVisualObject*)msg.wParam != child) {
-                    kept_msgs.push_back(msg);
-                }
-            }
-            for (int32_t i = 0; i < IntSize(kept_msgs); i++) {
-                PostMessageA(wnd->m_hWnd, kept_msgs[i].message, kept_msgs[i].wParam, kept_msgs[i].lParam);
-            }
-            if (quit_seen) {
-                PostQuitMessage(static_cast<int>(quit_code));
-            }
+            DropQueuedMainWindowMessage(MAIN_MSG_CHILD_CLOSED, reinterpret_cast<uintptr_t>(child));
             wnd->vis_root->RemoveChild(child);
             delete child;
         }
@@ -2891,15 +2872,8 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
 #ifndef A2CLIENT
     while (g_NetStru1_local.GetClientsPktNum() == 0) {
 
-        MSG msg;
-        if (PeekMessageA(&msg, NULL, 0, 0, 1) != 0) {
-            if (msg.message == WM_QUIT) {
-                PostQuitMessage(static_cast<int>(msg.wParam));
-                return 0;
-            }
-
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
+        if (PumpOneAppEvent() == PumpEventResult::kQuit) {
+            return 0;
         }
 
         if (g_CmdTimeout < timeGetTime() - stime) {
@@ -2923,15 +2897,8 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
     while (IntSize(map_players) < 2) {
         while (g_NetStru1_local.GetClientsPktNum() == 0) {
 
-            MSG msg;
-            if (PeekMessageA(&msg, NULL, 0, 0, 1) != 0) {
-                if (msg.message == WM_QUIT) {
-                    PostQuitMessage(static_cast<int>(msg.wParam));
-                    return 0;
-                }
-
-                TranslateMessage(&msg);
-                DispatchMessageA(&msg);
+            if (PumpOneAppEvent() == PumpEventResult::kQuit) {
+                return 0;
             }
 
             if (g_CmdTimeout < timeGetTime() - stime) {

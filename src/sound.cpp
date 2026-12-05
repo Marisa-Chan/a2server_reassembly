@@ -615,7 +615,7 @@ void MusicPlayer::OpenTrack(int32_t track) {
 
     if (this->file->Read(&wav, 0x10) == 0) {
         this->file_opened = 0;
-        PostMessageA(g_dsound_hwnd, MAIN_MSG_QUIT, 0, 0);
+        PostMainWindowMessage(MAIN_MSG_QUIT, 0, 0);
     } else {
         if (memcmp(&this->format, &wav, 0x10) != 0) {
             this->format.wFormatTag = wav.wFormatTag;
@@ -705,7 +705,7 @@ void MusicPlayer::Update(uint32_t tm) {
         this->elapsed_time += this->buffer_time;
 
         if (this->play_notify != 0) {
-            PostMessageA(g_dsound_hwnd, MAIN_MSG_MUSIC_POSITION, this->current_track_id, this->GetElapsedSeconds());
+            PostMainWindowMessage(MAIN_MSG_MUSIC_POSITION, this->current_track_id, this->GetElapsedSeconds());
         }
         
         if (play_cursor < sample_count && use_buffer[1] != 0) {
@@ -810,7 +810,7 @@ void MusicPlayer::ReadPortion(uint8_t* buf) {
 
         if (this->file->Read(buf + (this->buffer_size / 2) - buffer_space, rsz) == 0) {
             this->file_opened = 0;
-            PostMessageA(g_dsound_hwnd, MAIN_MSG_QUIT, 0, 0);
+            PostMainWindowMessage(MAIN_MSG_QUIT, 0, 0);
             break;
         }
 

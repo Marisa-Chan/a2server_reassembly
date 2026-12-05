@@ -53,19 +53,10 @@ static int __cdecl CompareSessionsByName(const void* elem1, const void* elem2) {
 
 // 447105 (client: 4497d4)
 static int EnumSessionsPump() {
-    MSG msg;
-    if (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
-        if (msg.message == WM_QUIT) {
-            PostQuitMessage(static_cast<int>(msg.wParam));
-            return 0;
-        }
-        if (msg.message == VIS_MSG_CLOSE_SCREEN) {
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            return 0;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageA(&msg);
+    uint32_t msg_id = 0;
+    PumpEventResult res = PumpOneAppEvent(&msg_id);
+    if (res == PumpEventResult::kQuit || msg_id == VIS_MSG_CLOSE_SCREEN) {
+        return 0;
     }
     g_mousept.Update();
     return 1;
@@ -151,7 +142,7 @@ void VisNetMapSelection::ScanMapsThread() {
                         info->tooltip = info->name;
                     }
                     delete scenario;
-                    PostMessageA(g_MainWndHWND, 0x461, (WPARAM)info, 0);
+                    PostMainWindowMessage(0x461, reinterpret_cast<uintptr_t>(info), 0);
                 } else {
                     delete scenario;
                     delete info;
@@ -213,7 +204,7 @@ void VisNetMapSelection::AddNetMapInfo(NetMapInfo* info) {
     scrollbar->SetPos(prev_sel, IntSize(this->avail_maps));
     map_list->Redraw();
     if (prev_sel == 0) {
-        PostMessageA(g_MainWndHWND, 0x46E, 1, 0);
+        PostMainWindowMessage(0x46E, 1, 0);
     }
 }
 
@@ -273,7 +264,7 @@ void VisNetMapSelection::OnCreate() {
                                                          txt_dialogs.GetLine(0x89));
     this->AddChild(player_list);
     player_list->SetCaptionLabel((VisLabel*)this->FindChild(0x1C));
-    PostMessageA(g_MainWndHWND, 0x460, 0, 0);
+    PostMainWindowMessage(0x460, 0, 0);
     list_rc = player_list->GetRect();
     this->AddChild(new VisScrollBar(0xC, list_rc.right, list_rc.top, list_rc.right + 0x18, list_rc.bottom, nullptr));
 
@@ -797,7 +788,7 @@ void VisNetDlg::RefreshSessions() {
 
     g_CLlDriver.EnumSessions(&this->sessions->sessions, &this->sessions->num_sessions, EnumSessionsPump, timeout);
     this->CachePlayerRows();
-    PostMessageA(g_MainWndHWND, 0x471, 0, 0);
+    PostMainWindowMessage(0x471, 0, 0);
 }
 
 // 447214 (client: 4498e3)
@@ -833,24 +824,24 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         int32_t provider = g_CLlDriver.GetProvider();
         if (provider == PROVIDER_MODEM) {
             g_CLlDriver.Close();
-            PostMessageA(g_MainWndHWND, MAIN_MSG_SHOW_PHONE_BOOK, 0, 0);
+            PostMainWindowMessage(MAIN_MSG_SHOW_PHONE_BOOK, 0, 0);
         } else {
             provider = g_CLlDriver.GetProvider();
             if (provider == PROVIDER_SERIAL) {
                 g_CLlDriver.Close();
-                PostMessageA(g_MainWndHWND, MAIN_MSG_SHOW_SERIAL_SETTINGS, 0, 0);
+                PostMainWindowMessage(MAIN_MSG_SHOW_SERIAL_SETTINGS, 0, 0);
             } else {
                 provider = g_CLlDriver.GetProvider();
                 if (provider == PROVIDER_DP_TCPIP) {
                     g_CLlDriver.Close();
                     if (main_wnd->net_session.internet_game == 0) {
-                        PostMessageA(g_MainWndHWND, MAIN_MSG_SHOW_TCP_SETTINGS, 0, 0);
+                        PostMainWindowMessage(MAIN_MSG_SHOW_TCP_SETTINGS, 0, 0);
                     } else {
-                        PostMessageA(g_MainWndHWND, MAIN_MSG_SHOW_HAT_BROWSER, 0, 0);
+                        PostMainWindowMessage(MAIN_MSG_SHOW_HAT_BROWSER, 0, 0);
                     }
                 } else {
                     g_CLlDriver.Close();
-                    PostMessageA(g_MainWndHWND, MAIN_MSG_SHOW_CONNECT_DLG, 0, 0);
+                    PostMainWindowMessage(MAIN_MSG_SHOW_CONNECT_DLG, 0, 0);
                 }
             }
         }
@@ -936,7 +927,7 @@ void VisNetDlg::OnCreate() {
     }
 
     this->selected = 0;
-    PostMessageA(g_MainWndHWND, 0x450, 0, 0);
+    PostMainWindowMessage(0x450, 0, 0);
 }
 
 
@@ -1165,7 +1156,7 @@ int32_t VisServerScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
     switch (msg) {
     case VIS_MSG_CLOSE_SCREEN:  // "disconnect" button
         this->VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
-        PostMessageA(g_MainWndHWND, MAIN_MSG_LEAVE_MISSION, 0, 0);
+        PostMainWindowMessage(MAIN_MSG_LEAVE_MISSION, 0, 0);
         return 1;
 
     case VIS_MSG_SET_OPTION:  // "save on server" checkbox changed
@@ -1201,8 +1192,8 @@ VisServerScreen::VisServerScreen(int32_t _id, int32_t l, int32_t t, int32_t r, i
 int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     switch (msg) {
     case VIS_MSG_LIST_ACTIVATE:
-        PostMessageA(g_MainWndHWND, 0x46e, wparam, lparam);
-        PostMessageA(g_MainWndHWND, 0x47d, 0, 0);
+        PostMainWindowMessage(0x46e, wparam, lparam);
+        PostMainWindowMessage(0x47d, 0, 0);
         return 1;
     case VIS_MSG_CLOSE_SCREEN: {
         int32_t res = this->VisScreen::MsgProc(msg, wparam, lparam);

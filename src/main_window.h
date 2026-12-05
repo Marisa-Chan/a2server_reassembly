@@ -1,6 +1,7 @@
 #pragma once
 #include <winsock2.h>
 #include <windows.h>
+#include "core/app_events.h"
 #include "core/vec_util.h"
 #include "core/str_util.h"
 #include "core/geom.h"
@@ -385,6 +386,22 @@ extern int32_t g_InGame; // client 62c9d4 — in-game flag cleared on return to 
 #endif
 
 
+enum class PumpEventResult {
+    kNone,
+    kDispatched,
+    kQuit,
+};
+
+void PostMainWindowMessage(uint32_t message, uintptr_t wparam = 0, intptr_t lparam = 0);
+bool PopQueuedMainWindowMessage(AppMessage& out);
+void DropQueuedMainWindowMessage(uint32_t message, uintptr_t wparam);
+bool HasQueuedMainWindowMessage();
+void PostAppQuit(int32_t exit_code = 0);
+bool IsAppQuitting();
+int32_t GetAppQuitCode();
+PumpEventResult PumpOneAppEvent(uint32_t* out_message = nullptr, bool dispatch_interrupt = true, bool* out_interrupted = nullptr);
+PumpEventResult WaitAndPumpOneAppEvent(uint32_t* out_message = nullptr);
+
 class MainWindow {
 public:
     HWND m_hWnd = nullptr;
@@ -392,14 +409,16 @@ public:
     static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam); // 486c6c (client: 48a969)
     LRESULT DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM lParam);
+    LRESULT DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam);
 
     HWND GetSafeHwnd() const { return this != nullptr ? this->m_hWnd : nullptr; }
     bool IsDestroyed() const { return this->pending_delete || this->m_hWnd == nullptr; }
     BOOL PostMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
-        if (this->m_hWnd == nullptr) {
+        if (this->IsDestroyed()) {
             return FALSE;
         }
-        return ::PostMessageA(this->m_hWnd, msg, wParam, lParam);
+        PostMainWindowMessage(msg, static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
+        return TRUE;
     }
     LRESULT SendMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
         if (this->m_hWnd == nullptr) {

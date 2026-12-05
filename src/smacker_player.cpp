@@ -7,6 +7,7 @@
 
 #include "gfx.h"
 #include "game_app.h"
+#include "main_window.h"
 #include "resource.h"
 #include "sound.h"
 
@@ -531,26 +532,17 @@ int32_t PlaySmackerVideo(HWND hwnd, const char* path) {
             player.SetPaneSize(w, h);
         }
 
-        MSG msg;
         for (;;) {
-            while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
-                if (msg.message == WM_QUIT) {
-                    PostQuitMessage(static_cast<int>(msg.wParam));
+            for (;;) {
+                bool interrupted = false;
+                PumpEventResult res = PumpOneAppEvent(nullptr, /*dispatch_interrupt=*/false, &interrupted);
+                if (res == PumpEventResult::kQuit || interrupted) {
                     player.Stop();
                     return 0;
                 }
-                if (msg.message == WM_QUIT || msg.message == WM_CLOSE ||
-                    msg.message == WM_LBUTTONDOWN || msg.message == WM_RBUTTONDOWN ||
-                    msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) {
-                    if (msg.message == WM_QUIT || msg.message == WM_CLOSE) {
-                        TranslateMessage(&msg);
-                        DispatchMessage(&msg);
-                    }
-                    player.Stop();
-                    return 0;
+                if (res == PumpEventResult::kNone) {
+                    break;
                 }
-                TranslateMessage(&msg);
-                DispatchMessage(&msg);
             }
 
             if (!player.DoFrame()) {
