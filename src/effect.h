@@ -11,11 +11,11 @@ class Unit;
 
 class Effect : public Token {
 public: // Runtime class definition at 637098.
-    DECLARE_SERIAL(Effect);
+    DECLARE_SERIALIZABLE(Effect);
 
 public: // VTable at 0060f288.
     virtual ~Effect() override; // 57c350 (client: 54ce00)
-    virtual void Serialize(CArchive& ar) override; // 53e1ce (client: 5262d9)
+    virtual void Serialize(BinaryArchive& ar) override; // 53e1ce (client: 5262d9)
     virtual void TickOnUnit(Unit* unit); // 53ee54 (client: 52698b)
     virtual void RemoveFromUnit(Unit* unit); // 53efb2 (client: 526afe)
     virtual void ApplyToUnit(Unit* unit); // 53f761 (client: 526e61)
@@ -84,11 +84,11 @@ public:
 
 class DirectDamage : public Effect {
 public:
-    DECLARE_SERIAL(DirectDamage); // Runtime class definition at 6370b0.
+    DECLARE_SERIALIZABLE(DirectDamage); // Runtime class definition at 6370b0.
 
 public: // VTable at 60f2e0.
     virtual ~DirectDamage() override; // 57c120 (client: 54cde0)
-    virtual void Serialize(CArchive& ar) override; // 53e422 (client: 526379)
+    virtual void Serialize(BinaryArchive& ar) override; // 53e422 (client: 526379)
     virtual void RemoveFromUnit(Unit* unit) override; // 540c77 (client: 52832c)
 
 public:

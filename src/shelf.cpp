@@ -14,7 +14,7 @@
 #include "shop_assortment.h"
 #include "unit.h"
 
-IMPLEMENT_SERIAL(CMultiShopShelf, CObject, 1); // 637270
+IMPLEMENT_SERIALIZABLE(CMultiShopShelf, Serializable, 1); // 637270
 
 // 544a9d (client: 52b138)
 CMultiShopShelf::CMultiShopShelf() {
@@ -92,7 +92,7 @@ void CMultiShopShelf::ReleaseItems() {
 }
 
 
-IMPLEMENT_SERIAL(CMultiShopInstance, CObject, 1); // 637288
+IMPLEMENT_SERIALIZABLE(CMultiShopInstance, Serializable, 1); // 637288
 
 // 545bd7 (client: 52b62f)
 CMultiShopInstance::CMultiShopInstance() {
@@ -343,7 +343,7 @@ int32_t CMultiShopInstance::StowItemInShelf(Item* item, int32_t dst_slot) {
 }
 
 
-IMPLEMENT_SERIAL(CMultiShopTemplate, CObject, 1); // 6372a0
+IMPLEMENT_SERIALIZABLE(CMultiShopTemplate, Serializable, 1); // 6372a0
 
 // 54687b (client: 52bea9)
 CMultiShopTemplate::CMultiShopTemplate() {

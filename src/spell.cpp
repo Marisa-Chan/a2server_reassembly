@@ -1,4 +1,4 @@
-﻿#include "spell.h"
+#include "spell.h"
 #ifdef A2TANGAR_HAT
 #include "patch/summon.h"
 #include "patch/damage_filter.h"
@@ -22,13 +22,13 @@
 #include "unit_list.h"
 #include "world.h"
 
-IMPLEMENT_SERIAL(Spell, CObject, 1);
+IMPLEMENT_SERIALIZABLE(Spell, Serializable, 1);
 
-IMPLEMENT_SERIAL(SpellBook, CObject, 1);
+IMPLEMENT_SERIALIZABLE(SpellBook, Serializable, 1);
 
 
 // 53cf8d (client: 525c30)
-void Spell::Serialize(CArchive& ar) {
+void Spell::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar.Write(&this->spell_id, 1);
         ar.Write(&this->max_range, 1);
@@ -336,7 +336,7 @@ SpellBook::~SpellBook() {
 }
 
 // 53dd9a (client: 5261f1)
-void SpellBook::Serialize(CArchive& ar) {
+void SpellBook::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->current_spell_index;
         int32_t count = this->spells.GetSize();
@@ -350,7 +350,7 @@ void SpellBook::Serialize(CArchive& ar) {
         ar >> count;
         this->spells.SetSize(count);
         for (int32_t i = 1; i < count; i++) {
-            this->spells[i] = (Spell*)ar.ReadObject(RUNTIME_CLASS(Spell));
+            this->spells[i] = (Spell*)ar.ReadObject(SERIAL_CLASS(Spell));
         }
     }
 }

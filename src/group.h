@@ -5,6 +5,8 @@
 
 #include <afxtempl.h>
 
+#include "core/binary_archive.h"
+
 
 struct GroupOrderState {
 public:
@@ -24,7 +26,7 @@ public:
     GroupOrderState(); // 5a4f6e (client: 5730de)
     ~GroupOrderState(); // 5a500c (client: 57317c)
 
-    void Serialize(CArchive& ar); // 5b0429 (client: 57e599)
+    void Serialize(BinaryArchive& ar); // 5b0429 (client: 57e599)
 
 public:
     uint16_t gap_0x0;
@@ -72,7 +74,7 @@ public:
     Group(); // 554d9e (client: 534b65) - Constructor
     ~Group(); // 554eea (client: 534c21)
 
-    void Serialize(CArchive& ar); // 55c94d (client: 537654)
+    void Serialize(BinaryArchive& ar); // 55c94d (client: 537654)
 
     // Member functions
     void RemoveUnit(Unit* unit); // 5552e6 (client: 534cf4) - Remove unit from group
@@ -89,7 +91,7 @@ struct GroupList {
     GroupList(); // 5555f2 (client: 534d7b)
     ~GroupList(); // 555874 (client: 534e74)
     Group* AllocGroup(); // 55564e (client: 534d91)
-    void Serialize(CArchive& ar); // 558be1 (client: 536115)
+    void Serialize(BinaryArchive& ar); // 558be1 (client: 536115)
 };
 
 

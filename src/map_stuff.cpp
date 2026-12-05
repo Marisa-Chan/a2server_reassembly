@@ -1873,7 +1873,7 @@ uint8_t TerrainMap::ChebyshevDistance(PosYX yx1, PosYX yx2) {
 }
 
 // 58ab48 (client: 559ff8) - Serialize - serialize obstacle/cell state
-void TerrainMap::Serialize(CArchive& ar) {
+void TerrainMap::Serialize(BinaryArchive& ar) {
     CList<uint32_t> obstacle_diffs;
 
     if (ar.IsStoring()) {
@@ -1885,14 +1885,14 @@ void TerrainMap::Serialize(CArchive& ar) {
                 obstacle_diffs.AddTail(packed);
             }
         }
-        obstacle_diffs.Serialize(ar);
-        this->cell_states.Serialize(ar);
+        SerializePodList(ar, obstacle_diffs);
+        SerializePodMap(ar, this->cell_states);
         ar << (DWORD)this;
     }
 
     if (ar.IsLoading()) {
-        obstacle_diffs.Serialize(ar);
-        this->cell_states.Serialize(ar);
+        SerializePodList(ar, obstacle_diffs);
+        SerializePodMap(ar, this->cell_states);
 
         DWORD key;
         ar >> key;

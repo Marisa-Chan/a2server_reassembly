@@ -5,6 +5,7 @@
 #include <array>
 
 #include <afx.h>
+#include "core/binary_archive.h"
 
 struct Protections {
     int16_t defense;
@@ -22,7 +23,7 @@ struct Protections {
 
     void Clear(); // 533a0e (client: 51f219)
 
-    void Serialize(CArchive& ar); // 533c1f (client: 51f42a)
+    void Serialize(BinaryArchive& ar); // 533c1f (client: 51f42a)
 };
 
 #endif

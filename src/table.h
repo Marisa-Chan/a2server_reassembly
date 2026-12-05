@@ -7,19 +7,21 @@
 #include <afx.h>
 #include <afxtempl.h>
 
+#include "core/binary_archive.h"
+
 
 class Item;
 
 
-class TableLine : public CObject {
+class TableLine : public Serializable {
 public:
-    DECLARE_SERIAL(TableLine); // Runtime class definition at 6362b0.
+    DECLARE_SERIALIZABLE(TableLine); // Runtime class definition at 6362b0.
 
 public:
     TableLine(); // 512b33 (client: 50642b)
 
 public: // VTable at 60eae8.
-    virtual void Serialize(CArchive& ar) override; // 513a4f (client: 506f55)
+    virtual void Serialize(BinaryArchive& ar) override; // 513a4f (client: 506f55)
     virtual void ParseValues(CString line, int32_t values_count, double* out_values); // 512c4d (client: 5064df)
     virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double); // 5131c1 (client: 506744)
 
@@ -55,7 +57,7 @@ struct EquipData;
 class WorldEquip: public TableLine {
 public: // VTable at 60eac8.
     virtual ~WorldEquip() override; // 5724b0 (client: 5433c0)
-    virtual void Serialize(CArchive& ar) override; // 513aa3 (client: 506fa3)
+    virtual void Serialize(BinaryArchive& ar) override; // 513aa3 (client: 506fa3)
     virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 513268 (client: 5067f2)
 
 public:
@@ -79,7 +81,7 @@ public:
 class MagicItem : public WorldEquip { // Inherits from `WorldEquip` at 005727e1.
 public: // VTable at 60eb40.
     virtual ~MagicItem() override; // 5728f0 (client: 5436c0)
-    virtual void Serialize(CArchive& ar) override; // 513c13 (client: 507107)
+    virtual void Serialize(BinaryArchive& ar) override; // 513c13 (client: 507107)
     virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 572850 (client: 543620)
 
 public:
@@ -94,7 +96,7 @@ public:
 class MatShape : public TableLine {
 public: // VTable at 60eb20.
     virtual ~MatShape() override; // 572670 (client: 5435a0)
-    virtual void Serialize(CArchive& ar) override; // 513b05 (client: 506fff)
+    virtual void Serialize(BinaryArchive& ar) override; // 513b05 (client: 506fff)
 
 public:
     MatShape(); // 572590 (client: 543550)
@@ -126,7 +128,7 @@ struct BuildingInfoData {
 class BuildingInfo : public TableLine {
 public: // VTable at 60ebc0.
     virtual ~BuildingInfo() override; // 573050 (client: 5439b0)
-    virtual void Serialize(CArchive& ar) override; // 514bce (client: 507e8e)
+    virtual void Serialize(BinaryArchive& ar) override; // 514bce (client: 507e8e)
     virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 514ac9 (client: 507d92)
 
 public:
@@ -316,7 +318,7 @@ struct MonsterInfoData {
 class MonsterInfo: public TableLine {
 public: // VTable at 60eb80.
     virtual ~MonsterInfo() override; // 572ca0 (client: 543820)
-    virtual void Serialize(CArchive& ar) override; // 513ff6 (client: 507486)
+    virtual void Serialize(BinaryArchive& ar) override; // 513ff6 (client: 507486)
     virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 513c82 (client: 507170)
 
 public:
@@ -363,7 +365,7 @@ struct HumanInfoData {
 class HumanInfo: public TableLine {
 public: // VTable at 60eba0.
     virtual ~HumanInfo() override; // 572e90 (client: 543910)
-    virtual void Serialize(CArchive& ar) override; // 514a3a (client: 507d03)
+    virtual void Serialize(BinaryArchive& ar) override; // 514a3a (client: 507d03)
     virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 5143a6 (client: 50781d)
 
 public:
@@ -411,7 +413,7 @@ struct SpellInfoData {
 class SpellInfo: public TableLine {
 public: // VTable at 60ebe0.
     virtual ~SpellInfo() override; // 573210 (client: 543a60)
-    virtual void Serialize(CArchive& ar) override; // 51520f (client: 508293)
+    virtual void Serialize(BinaryArchive& ar) override; // 51520f (client: 508293)
     virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 514f41 (client: 507fe7)
 
 public:
@@ -455,7 +457,7 @@ public:
     int ParseDataBin(const CString& path); // 50d421 (client: 502b5a)
     int ParseTxtFiles(const CString& path); // 50a345 (client: 501c9e)
     void WriteDataBin(const CString& path); // 50d7c2 (client: 502eec)
-    void Serialize(CArchive& ar); // 50e0f0 (client: 503833)
+    void Serialize(BinaryArchive& ar); // 50e0f0 (client: 503833)
     Item* FindItemTemplate(CString* name); // 510502 (client: 504609) - Look up an item template by name
     int GetMonsterTableIndex(uint8_t type, uint8_t face); // 5126a2 (client: 50625b) - Get monster table index by type and face
     Item* CreateItem(uint8_t slot, uint8_t shape_id, uint8_t material_id, uint8_t item_data_id); // 510f88 (client: 504b43) - Create an item.

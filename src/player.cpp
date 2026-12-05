@@ -1,4 +1,4 @@
-﻿#include "player.h"
+#include "player.h"
 
 #include <cstring>
 #include "game_app.h"
@@ -64,7 +64,7 @@ Player::Player() {
 }
 
 // 5b051f (client: 57e68f)
-void Settings::Serialize(CArchive& ar) {
+void Settings::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar.Write(this, sizeof(Settings));
     } else {
@@ -73,7 +73,7 @@ void Settings::Serialize(CArchive& ar) {
 }
 
 // 55b343 (client: 536ee7)
-void Player::Serialize(CArchive& ar) {
+void Player::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->name;
         ar << this->player_id;
@@ -193,7 +193,7 @@ Player::~Player() {
 Player player_instantiation_check;
 
 // 609088
-IMPLEMENT_SERIAL(Player, CObject, 1);
+IMPLEMENT_SERIALIZABLE(Player, Serializable, 1);
 
 
 

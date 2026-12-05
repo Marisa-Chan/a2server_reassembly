@@ -47,7 +47,7 @@ public:
 public:
     EquipmentExtra(); // 52e9e3 (client: 51aea2)
     EquipmentExtra& operator=(const EquipmentExtra&); // 52eaa3 (client: 51af62)
-    void Serialize(CArchive& ar); // 52ec3d (client: 51b0f8)
+    void Serialize(BinaryArchive& ar); // 52ec3d (client: 51b0f8)
 
     void SetToUnit(Unit *); // 52ea17 (client: 51aed6)
     void AddToUnit(Unit *); // 52eb64 (client: 51b023)
@@ -112,7 +112,7 @@ enum : uint16_t {
 
 class Unit : public Token {
 public:
-    DECLARE_SERIAL(Unit); // Runtime class definition at 6363e8.
+    DECLARE_SERIALIZABLE(Unit); // Runtime class definition at 6363e8.
 
     enum Attr : uint8_t {
         ATTR_HAS_SPELLBOOK = 0x02,
@@ -179,7 +179,7 @@ public:
 
 public: // VTable at 60efc0.
     virtual ~Unit() override; // 52a330 (client: 51897e)
-    virtual void Serialize(CArchive& ar) override; // 5593b6 (client: 53633a)
+    virtual void Serialize(BinaryArchive& ar) override; // 5593b6 (client: 53633a)
     virtual void RegenTick() override; // 52bad9 (client: 51985d)
     virtual void ProcessEffects() override; // 52a857 (client: 518d2f)
     virtual uint8_t GetTokenSize() override; // 57b790 (client: 54c350) - TokenSize
@@ -337,7 +337,7 @@ public:
 
 class Humanoid : public Unit {
 public:
-    DECLARE_SERIAL(Humanoid);
+    DECLARE_SERIALIZABLE(Humanoid);
 
 public:
     enum EquipmentSlot {
@@ -356,7 +356,7 @@ public:
 public:
     //virtual CRuntimeClass* GetRuntimeClass() const override;  // declared by DECLARE_SERIAL
     virtual ~Humanoid() override; // 53015b (client: 51bf2c)
-    virtual void Serialize(CArchive& ar) override; // 55c760 (client: 5374ea)
+    virtual void Serialize(BinaryArchive& ar) override; // 55c760 (client: 5374ea)
     // CObject AssertValid  override
     // CObject Dump  override
     //virtual void RegenTick() override;
@@ -406,12 +406,12 @@ public:
 
 class Human: public Humanoid {
 public:
-    DECLARE_SERIAL(Human);
+    DECLARE_SERIALIZABLE(Human);
 
 public:
     //virtual CRuntimeClass* GetRuntimeClass() const override;
     virtual ~Human() override; // 57bbd0 (client: 54c7b0)
-    virtual void Serialize(CArchive& ar) override; // 55c81c (client: 53759d)
+    virtual void Serialize(BinaryArchive& ar) override; // 55c81c (client: 53759d)
 
     virtual void GiveLevelReward() override; // 5339a6 (client: 51f1b1)
 

@@ -7,7 +7,7 @@
 #include "unit.h"
 
 
-IMPLEMENT_SERIAL(Shop, Building, 1);
+IMPLEMENT_SERIALIZABLE(Shop, Building, 1);
 
 // 5442ca (client: 52a9f2)
 Shop::Shop() {
@@ -44,7 +44,7 @@ Shop::~Shop() {
 }
 
 // 5447b7 (client: 52aecc)
-void Shop::Serialize(CArchive& ar) {
+void Shop::Serialize(BinaryArchive& ar) {
     Building::Serialize(ar);
     if (ar.IsStoring()) {
         ar << this->money;

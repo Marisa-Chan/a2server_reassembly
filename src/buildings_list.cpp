@@ -125,7 +125,7 @@ void BuildingsList::AddBuilding(Building* building) {
 }
 
 // 558908 (client: 5360fc) - Serialize
-void BuildingsList::Serialize(CArchive& ar) {
+void BuildingsList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->GetCount();
         for (POSITION it = this->GetHeadPosition(); it != nullptr;) {

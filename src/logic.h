@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include <afxtempl.h>
+#include "core/binary_archive.h"
 
 
 struct Check {
@@ -82,7 +83,7 @@ struct ScriptSettings {
     uint8_t gap_0x8[392];
 
     ScriptSettings() { memset(this, 0, sizeof(ScriptSettings)); } // 5b67ee (client: 58495e)
-    void Serialize(CArchive& ar); // 5b681a (client: 58498a) - Serialize
+    void Serialize(BinaryArchive& ar); // 5b681a (client: 58498a) - Serialize
 };
 
 

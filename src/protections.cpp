@@ -49,7 +49,7 @@ Protections& Protections::operator-=(const Protections &b) {
 }
 
 // 533c1f (client: 51f42a)
-void Protections::Serialize(CArchive& ar) {
+void Protections::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         //ar.Write(this, sizeof(Protections));
         ar.Write(this, 0x16);

@@ -12,7 +12,7 @@
 // Why is it derived from Building, Nival? Why?
 class Outpost : public Building {
 public:
-    DECLARE_SERIAL(Outpost); // Runtime class definition at 637240.
+    DECLARE_SERIALIZABLE(Outpost); // Runtime class definition at 637240.
 
 public: // VTable at 60f3b8.
     Outpost(); // 54326a (client: 52a1e8)

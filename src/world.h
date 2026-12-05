@@ -223,7 +223,7 @@ public:
     void ConstructMembers(); // 5a3f9b (client: 57210b)
     void DestroyMembers(); // 5a4284 (client: 5723f4)
     void ResetMatchState(); // 5a4757 (client: 5728c7)
-    void Serialize(CArchive& ar); // 5b0556 (client: 57e6c6) - Serialize
+    void Serialize(BinaryArchive& ar); // 5b0556 (client: 57e6c6) - Serialize
     void RelinkPointers(); // 5b2e7a (client: 580fea) - Post-load world relink helper
 
     void IncrementJoinedCount(); // 5afbfd (client: 57dd6d) - increments joined_count

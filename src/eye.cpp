@@ -56,16 +56,16 @@ UnitAiState::~UnitAiState() {
 }
 
 // 5b031b (client: 57e48b)
-void UnitAiState::Serialize(CArchive& ar) {
+void UnitAiState::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar.Write(this, 0xB8);
-        this->positions_list->Serialize(ar);
+        SerializePodList(ar, *this->positions_list);
     } else {
         if (this->positions_list != nullptr) {
             delete this->positions_list;
         }
         ar.Read(this, 0xB8);
         this->positions_list = new CList<uint16_t>();
-        this->positions_list->Serialize(ar);
+        SerializePodList(ar, *this->positions_list);
     }
 }

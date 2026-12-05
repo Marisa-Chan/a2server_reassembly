@@ -1,4 +1,4 @@
-﻿#include "inn.h"
+#include "inn.h"
 
 #include <algorithm>
 #include <array>
@@ -37,7 +37,7 @@
 #include "patch/player_settings.h"
 #endif
 
-IMPLEMENT_SERIAL(Inn, Building, 1); // 637330.
+IMPLEMENT_SERIALIZABLE(Inn, Building, 1); // 637330.
 
 // 56046b (client: 539266)
 Inn::Inn() {

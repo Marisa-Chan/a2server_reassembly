@@ -90,7 +90,7 @@ void UnitToHit::AddHits(const UnitToHit &b) {
 }
 
 // 534021 (client: 51f826)
-void UnitToHit::Serialize(CArchive& ar) {
+void UnitToHit::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         //ar.Write(this, sizeof(UnitToHit));
         ar.Write(this, 0x18);

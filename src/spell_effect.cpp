@@ -102,7 +102,7 @@ const int32_t g_AcidWaveB[6][41] = {
 };
 
 // 636488
-IMPLEMENT_SERIAL(SpellEffect, Token, 1);
+IMPLEMENT_SERIALIZABLE(SpellEffect, Token, 1);
 
 // 537371 (client: 5213ba)
 SpellEffect::SpellEffect() : Token() {
@@ -130,7 +130,7 @@ SpellEffect::SpellEffect(const TokenPos* pos) : Token(pos) {
 SpellEffect::~SpellEffect() {}
 
 // 53e44a (client: 5263a1)
-void SpellEffect::Serialize(CArchive& ar) {
+void SpellEffect::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
     if (ar.IsStoring()) {
         ar << this->expired;
@@ -149,7 +149,7 @@ void SpellEffect::ExpireOnUnit(Unit* /*unit*/) {}
 
 
 // 6364A0
-IMPLEMENT_SERIAL(PointEffect, SpellEffect, 1);
+IMPLEMENT_SERIALIZABLE(PointEffect, SpellEffect, 1);
 
 // 5375a4 (client: 5215ea)
 void PointEffect::FinishHit() {
@@ -212,7 +212,7 @@ PointEffect::~PointEffect() {
 }
 
 // 53e6d4 (client: 5264d1)
-void PointEffect::Serialize(CArchive& ar) {
+void PointEffect::Serialize(BinaryArchive& ar) {
     SpellEffect::Serialize(ar);
 
     if (ar.IsStoring()) {
@@ -515,7 +515,7 @@ void AreaEffect::TickAcidBlizzard() {
 }
 
 // 6364B8
-IMPLEMENT_SERIAL(AreaEffect, SpellEffect, 1);
+IMPLEMENT_SERIALIZABLE(AreaEffect, SpellEffect, 1);
 
 // 537846 (client: 521881)
 AreaEffect::AreaEffect() : SpellEffect() {
@@ -541,7 +541,7 @@ AreaEffect::~AreaEffect() {
 }
 
 // 53e81f (client: 52657a)
-void AreaEffect::Serialize(CArchive& ar) {
+void AreaEffect::Serialize(BinaryArchive& ar) {
     SpellEffect::Serialize(ar);
     if (ar.IsStoring()) {
         ar << this->zone_active;
@@ -605,7 +605,7 @@ void AreaEffect::FixupPointers() {
     }
 }
 
-IMPLEMENT_SERIAL(SpellTransport, SpellEffect, 1); // 636FC8
+IMPLEMENT_SERIALIZABLE(SpellTransport, SpellEffect, 1); // 636FC8
 
 // 5389e2 (client: 5229b2)
 SpellTransport::SpellTransport() : SpellEffect() {
@@ -644,7 +644,7 @@ SpellTransport::~SpellTransport() {
 }
 
 // 53e588 (client: 526404)
-void SpellTransport::Serialize(CArchive& ar) {
+void SpellTransport::Serialize(BinaryArchive& ar) {
     SpellEffect::Serialize(ar);
     if (ar.IsStoring()) {
         ar.WriteObject(this->spell_effect);

@@ -11,11 +11,11 @@ class Unit;
 
 class SpellEffect : public Token {
 public:
-    DECLARE_SERIAL(SpellEffect); // Runtime class definition at 636488.
+    DECLARE_SERIALIZABLE(SpellEffect); // Runtime class definition at 636488.
 
 public: // VTable at 0060f170.
     virtual ~SpellEffect() override; // 57c080 (client: 54ccd0)
-    virtual void Serialize(CArchive& ar) override; // 53e44a (client: 5263a1)
+    virtual void Serialize(BinaryArchive& ar) override; // 53e44a (client: 5263a1)
     virtual void ProcessEffects() override; // 53742d (client: 521476)
     virtual void ExpireOnUnit(Unit* unit); // 537438 (client: 521481)
 
@@ -34,11 +34,11 @@ public:
 
 class PointEffect : public SpellEffect {
 public:
-    DECLARE_SERIAL(PointEffect); // Runtime class definition at 6364A0.
+    DECLARE_SERIALIZABLE(PointEffect); // Runtime class definition at 6364A0.
 
 public: // VTable at 60f1b0.
     virtual ~PointEffect() override; // 537703 (client: 521741)
-    virtual void Serialize(CArchive& ar) override; // 53e6d4 (client: 5264d1)
+    virtual void Serialize(BinaryArchive& ar) override; // 53e6d4 (client: 5264d1)
     virtual void ProcessEffects() override; // 57c0a0 (client: 54ccf0)
     virtual void FixupPointers() override; // 53e7f2 (client: 52654d)
 
@@ -71,11 +71,11 @@ public:
         MODE_PHASED_WAVE = 2,
     };
 
-    DECLARE_SERIAL(AreaEffect); // Runtime class definition at 6364B8.
+    DECLARE_SERIALIZABLE(AreaEffect); // Runtime class definition at 6364B8.
 
 public: // VTable at 60f1f0.
     virtual ~AreaEffect() override; // 5378d8 (client: 521913)
-    virtual void Serialize(CArchive& ar) override; // 53e81f (client: 52657a)
+    virtual void Serialize(BinaryArchive& ar) override; // 53e81f (client: 52657a)
     virtual void ProcessEffects() override; // 537964 (client: 52199f)
     virtual void FixupPointers() override; // 53eb1e (client: 526658)
     virtual void ExpireOnUnit(Unit* unit) override; // 5382fb (client: 522300)
@@ -107,11 +107,11 @@ public:
 
 class SpellTransport : public SpellEffect {
 public:
-    DECLARE_SERIAL(SpellTransport); // Runtime class definition at 636FC8.
+    DECLARE_SERIALIZABLE(SpellTransport); // Runtime class definition at 636FC8.
 
 public: // VTable at 0060f230.
     virtual ~SpellTransport() override; // 538b27 (client: 522af7)
-    virtual void Serialize(CArchive& ar) override; // 53e588 (client: 526404)
+    virtual void Serialize(BinaryArchive& ar) override; // 53e588 (client: 526404)
     virtual void ProcessEffects() override; // 538bf4 (client: 522bc4)
     virtual void FixupPointers() override; // 53e68d (client: 52648a)
 

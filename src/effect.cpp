@@ -14,7 +14,7 @@
 #include "patch/damage_filter.h"
 #include "patch/flags.h"
 
-IMPLEMENT_SERIAL(Effect, Token, 1); // 637098.
+IMPLEMENT_SERIALIZABLE(Effect, Token, 1); // 637098.
 
 // 53f761 (client: 526e61)
 void Effect::ApplyToUnit(Unit* unit) {
@@ -112,7 +112,7 @@ Effect::~Effect() {
 }
 
 // 53e1ce (client: 5262d9)
-void Effect::Serialize(CArchive& ar) {
+void Effect::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
     if (ar.IsStoring()) {
         ar << this->effect_id;
@@ -912,7 +912,7 @@ int64_t Effect::MagicPriceBonus(int32_t total) {
     return (int64_t)((std::pow(1.5, total / 70.0) + 1.0) * total * 50.0);
 }
 
-IMPLEMENT_SERIAL(DirectDamage, Effect, 1); // 6370b0
+IMPLEMENT_SERIALIZABLE(DirectDamage, Effect, 1); // 6370b0
 
 // 540b21 (client: 5281d6)
 DirectDamage::DirectDamage() {
@@ -936,7 +936,7 @@ DirectDamage::DirectDamage(DirectDamage* src) : Effect(src) {
 DirectDamage::~DirectDamage() {}
 
 // 53e422 (client: 526379)
-void DirectDamage::Serialize(CArchive& ar) {
+void DirectDamage::Serialize(BinaryArchive& ar) {
     Effect::Serialize(ar);
     this->unit_to_hit.Serialize(ar);
 }

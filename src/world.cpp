@@ -3262,7 +3262,7 @@ void World::RelinkPointers() {
 
 // Serialize/Deserialize world state.
 // 5b0556 (client: 57e6c6) - Serialize
-void World::Serialize(CArchive& ar) {
+void World::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar.Write(this->trigger_variables, sizeof(this->trigger_variables));
         ar.Write(this->trigger_results, sizeof(this->trigger_results));

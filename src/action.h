@@ -15,7 +15,7 @@ public:
         Unit* actor_unit;
         Group* actor_group;
     };
-    CObject* payload; // Can be spell or unit.
+    Serializable* payload; // Can be spell or unit.
     Unit* target;
     uint8_t gap_0x38[28];
 

@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include <afx.h>
+#include "core/binary_archive.h"
 #include "inventory.h"
 #include <afxtempl.h>
 
@@ -16,9 +17,9 @@ class Shop;
 class Unit;
 
 
-class CMultiShopShelf : public CObject {
+class CMultiShopShelf : public Serializable {
 public:
-    DECLARE_SERIAL(CMultiShopShelf); // Runtime class definition at 637270.
+    DECLARE_SERIALIZABLE(CMultiShopShelf); // Runtime class definition at 637270.
 
 public: // VTable at 60f468
     virtual ~CMultiShopShelf(); // 544b0c (client: 52b199)
@@ -39,9 +40,9 @@ public:
 
 class CMultiShopInstance;
 
-class CMultiShopTemplate : public CObject {
+class CMultiShopTemplate : public Serializable {
 public:
-    DECLARE_SERIAL(CMultiShopTemplate); // Runtime class at 6372A0
+    DECLARE_SERIALIZABLE(CMultiShopTemplate); // Runtime class at 6372A0
 
 public: // VTable at 60f468
     virtual ~CMultiShopTemplate(); // 546da4 (client: 52c05e)
@@ -76,9 +77,9 @@ public:
     Shop* shop;
 };
 
-class CMultiShopInstance : public CObject {
+class CMultiShopInstance : public Serializable {
 public:
-    DECLARE_SERIAL(CMultiShopInstance); // Runtime class at 637288
+    DECLARE_SERIALIZABLE(CMultiShopInstance); // Runtime class at 637288
 
 public:
     virtual ~CMultiShopInstance(); // 545c8c (client: 52b6e3)

@@ -7,6 +7,7 @@
 #include <afxtempl.h>
 
 #include "bitset.h"
+#include "core/binary_archive.h"
 
 
 extern BitSet<0x6000> g_buildingIdSet;
@@ -79,7 +80,7 @@ public:
     void FixupInstance(); // 594200 (client: 563671)
     int ClampToMap(uint8_t x, uint8_t y); // 58a7e8 (client: 559c98)
 
-    void Serialize(CArchive& ar); // 58ab11 (client: 559fc1)
+    void Serialize(BinaryArchive& ar); // 58ab11 (client: 559fc1)
 
     uint8_t GetX() const; // 58aaf0 (client: 559fa0)
     uint8_t GetY() const; // 58ab00 (client: 559fb0)
@@ -100,13 +101,13 @@ public:
 
 
 
-class Token : public CObject {
+class Token : public Serializable {
 public:
-    DECLARE_SERIAL(Token); // Runtime class definition at 6363b8.
+    DECLARE_SERIALIZABLE(Token); // Runtime class definition at 6363b8.
 
 public:
     virtual ~Token(); // 5283d6 (client: 5172c7)
-    virtual void Serialize(CArchive& ar); // 55ab39 (client: 536caf)
+    virtual void Serialize(BinaryArchive& ar); // 55ab39 (client: 536caf)
     // CObject AssertValid
     // CObject Dump
     virtual void RegenTick(); // 57b290 (client: 54bfc0)

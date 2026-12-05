@@ -5,6 +5,8 @@
 
 #include <afxtempl.h>
 
+#include "core/binary_archive.h"
+
 
 class Building;
 class Player;
@@ -21,7 +23,7 @@ public:
     Building* FindClosest(TokenPos* pos); // 557f69 (client: 535d62) - Find nearest building to position
     Building* FindPlayerInn(Player* player); // 558055 (client: 535de3) - Find inn owned by given player
     void AddBuilding(Building* building); // 558228 (client: 535ee0) - AddTailAndSetID
-    void Serialize(CArchive& ar); // 558908 (client: 5360fc) - Serialize
+    void Serialize(BinaryArchive& ar); // 558908 (client: 5360fc) - Serialize
 #ifndef A2CLIENT
     Shop* FindNearestShop(TokenPos* pos); // Shop-only variant of FindNearby (see buildings_list.cpp)
     Inn* FindNearestInn(TokenPos* pos); // Inn-only variant of FindNearby (see buildings_list.cpp)

@@ -149,7 +149,7 @@ struct UnitAiState {
 public:
     UnitAiState(); // 5a4e83 (client: 572ff3)
     ~UnitAiState(); // 5a4f30 (client: 5730a0)
-    void Serialize(CArchive& ar); // 5b031b (client: 57e48b)
+    void Serialize(BinaryArchive& ar); // 5b031b (client: 57e48b)
 };
 
 

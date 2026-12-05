@@ -29,7 +29,7 @@ public:
         DEFAULT_ROLL_INTERVAL = 120,
     };
 
-    DECLARE_SERIAL(Inn); // Runtime class definition at 637330.
+    DECLARE_SERIALIZABLE(Inn); // Runtime class definition at 637330.
 
 public:
     Inn(); // 56046b (client: 539266)

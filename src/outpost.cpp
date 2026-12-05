@@ -11,7 +11,7 @@
 #include "patch/flags.h"
 #endif
 
-IMPLEMENT_SERIAL(Outpost, Building, 1);
+IMPLEMENT_SERIALIZABLE(Outpost, Building, 1);
 
 // 54326a (client: 52a1e8)
 Outpost::Outpost() {

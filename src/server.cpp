@@ -1,4 +1,4 @@
-﻿#include "server.h"
+#include "server.h"
 
 #include <cstring>
 #include <cstdlib>  // atoi
@@ -8313,7 +8313,7 @@ int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money
 }
 
 // 55bc58 (client: 5372d4) - Serialize
-void SackList::Serialize(CArchive& ar) {
+void SackList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->list.GetCount();
         for (POSITION pos = this->list.GetHeadPosition(); pos != nullptr;) {
@@ -8325,7 +8325,7 @@ void SackList::Serialize(CArchive& ar) {
         int32_t count;
         ar >> count;
         for (int32_t i = 0; i < count; i++) {
-            Sack* sack = (Sack*)ar.ReadObject(RUNTIME_CLASS(Sack));
+            Sack* sack = (Sack*)ar.ReadObject(SERIAL_CLASS(Sack));
             this->list.AddTail(sack);
         }
     }
@@ -8437,7 +8437,7 @@ SpellEffectList::~SpellEffectList() {
 }
 
 // 55bf31 (client: 5372ed) - Serialize
-void SpellEffectList::Serialize(CArchive& ar) {
+void SpellEffectList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->list.GetCount();
         for (POSITION it = this->list.GetHeadPosition(); it != nullptr;) {
@@ -8449,7 +8449,7 @@ void SpellEffectList::Serialize(CArchive& ar) {
         int32_t count;
         ar >> count;
         for (int32_t i = 0; i < count; i++) {
-            SpellEffect* effect = (SpellEffect*)ar.ReadObject(RUNTIME_CLASS(SpellEffect));
+            SpellEffect* effect = (SpellEffect*)ar.ReadObject(SERIAL_CLASS(SpellEffect));
             this->list.AddTail(effect);
         }
     }
@@ -8728,26 +8728,29 @@ void Server::SaveGame(CString* filename) {
         return;
     }
 
-    CMemFile mem_file;
-    CArchive ar(&mem_file, CArchive::store);
+    MemoryFile mem_file;
+    BinaryArchive ar(&mem_file, BinaryArchive::kStore);
     this->SerializeGame(ar);
     ar.Close();
 
-    uint32_t mem_size = mem_file.GetLength();
+    uint32_t mem_size = static_cast<uint32_t>(mem_file.GetLength());
     if (mem_size & 1) {
         ++mem_size;
         uint8_t pad = 0;
         mem_file.Write(&pad, 1);
     }
 
-    uint16_t* detached = (uint16_t*)mem_file.Detach();
     int32_t num_words = mem_size / 2;
+    // Pad by one extra zero word so src[1] lookahead on the final word stays in-bounds.
+    mem_file.Buffer().push_back(0);
+    mem_file.Buffer().push_back(0);
+    uint16_t* src_base = reinterpret_cast<uint16_t*>(mem_file.Buffer().data());
 
-    uint8_t* out_buf = new uint8_t[num_words * 2];
+    uint8_t* out_buf = new uint8_t[num_words * 2 + 16];
     *(uint32_t*)out_buf = num_words;
     uint8_t* out_ptr = out_buf + 4;
 
-    uint16_t* src = detached;
+    uint16_t* src = src_base;
     int32_t i = 0;
     while (i < num_words) {
         if (src[0] == src[1]) {
@@ -8780,8 +8783,7 @@ void Server::SaveGame(CString* filename) {
         }
     }
 
-    uint32_t compressed_size = out_ptr - out_buf;
-    delete[] (uint8_t*)detached;
+    uint32_t compressed_size = static_cast<uint32_t>(out_ptr - out_buf);
 
     uint32_t magic = save_file::SAV_MAGIC;
     file.Write(&magic, 4);
@@ -8806,7 +8808,7 @@ void Server::SaveGame(CString* filename) {
 }
 
 // 4f3188 (client: 4f54f6) - deserialise saved game state from archive
-void Server::SerializeGame(CArchive& ar) {
+void Server::SerializeGame(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->tick;
         ar << this->tick16;
@@ -8934,7 +8936,7 @@ void Server::SerializeGame(CArchive& ar) {
             int32_t caster_count = 0;
             ar >> caster_count;
             for (int32_t i = 0; i < caster_count; i++) {
-                CObject* obj = ar.ReadObject(RUNTIME_CLASS(VirtualCaster));
+                Serializable* obj = ar.ReadObject(SERIAL_CLASS(VirtualCaster));
                 this->object_lists->virtual_casters_list.AddTail(static_cast<VirtualCaster*>(obj));
             }
 
@@ -9031,8 +9033,8 @@ int32_t Server::LoadSavedGame(const CString& filename) {
     }
     delete[] buffer;
 
-    CMemFile mem_file(out_base, num_words * 2, 0);
-    CArchive ar(&mem_file, CArchive::load);
+    MemoryFile mem_file(out_base, static_cast<size_t>(num_words) * 2);
+    BinaryArchive ar(&mem_file, BinaryArchive::kLoad);
 #ifndef A2CLIENT
     try {
 #endif
@@ -9040,8 +9042,7 @@ int32_t Server::LoadSavedGame(const CString& filename) {
         ar.Close();
         mem_file.Close();
 #ifndef A2CLIENT
-    } catch (CArchiveException* e) {
-        e->Delete();
+    } catch (const ArchiveException&) {
         delete[] out_base;
         return 1;
     }

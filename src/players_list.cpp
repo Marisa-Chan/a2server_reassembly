@@ -541,7 +541,7 @@ PlayersList::~PlayersList() {
 }
 
 // 55afb3 (client: 536e8d) - Serialize
-void PlayersList::Serialize(CArchive& ar) {
+void PlayersList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->next_player_id;
     } else {

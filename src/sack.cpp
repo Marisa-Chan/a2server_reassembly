@@ -3,7 +3,7 @@
 
 uint32_t BldIdSet_AllocBit();
 
-IMPLEMENT_SERIAL(Sack, Token, 1); // 637318
+IMPLEMENT_SERIALIZABLE(Sack, Token, 1); // 637318
 
 // 553d5d (client: 534311)
 Sack::Sack() {
@@ -53,7 +53,7 @@ Sack::~Sack() {
 }
 
 // 55c889 (client: 537600)
-void Sack::Serialize(CArchive& ar) {
+void Sack::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
     if (ar.IsStoring()) {
         ar << this->money;

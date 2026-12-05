@@ -25,9 +25,9 @@ public:
     Item* FindItemById(uint16_t item_id); // 552b6b (client: 533c07) - Find item by item_id
     Item* TakeItemById(uint16_t item_id); // 552c37 (client: 533c61) - Remove and return item matching item_id from inventory
     Item* FindItemByName(const char* name); // 5530a2 (client: none) - Find item by name, returns nullptr if not found
-    void Serialize(CArchive& ar); // 55cce4 (client: 53776f) - Serialize
+    void Serialize(BinaryArchive& ar); // 55cce4 (client: 53776f) - Serialize
 
-    void SerializeItems(CArchive& ar); // split from 55cce4 (client: 53776f) - Serialize items list
+    void SerializeItems(BinaryArchive& ar); // split from 55cce4 (client: 53776f) - Serialize items list
 
 public:
     CList<Item*> items;

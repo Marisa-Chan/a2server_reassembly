@@ -26,20 +26,20 @@ CStringArray g_ShieldDisplayNames;
 CStringArray g_MagicItemDisplayNames;
 
 
-IMPLEMENT_SERIAL(TableLine, CObject, 1); // 6362b0
+IMPLEMENT_SERIALIZABLE(TableLine, Serializable, 1); // 6362b0
 
 // 512b33 (client: 50642b)
 TableLine::TableLine() {
 }
 
 // 513a4f (client: 506f55)
-void TableLine::Serialize(CArchive& ar) {
+void TableLine::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->name;
     } else {
         ar >> this->name;
     }
-    this->values.Serialize(ar);
+    SerializePodArray(ar, this->values);
 }
 
 // 512c4d (client: 5064df)
@@ -146,7 +146,7 @@ WorldEquip::~WorldEquip() {
 }
 
 // 513aa3 (client: 506fa3)
-void WorldEquip::Serialize(CArchive& ar) {
+void WorldEquip::Serialize(BinaryArchive& ar) {
     TableLine::Serialize(ar);
 
     if (ar.IsStoring()) {
@@ -155,7 +155,7 @@ void WorldEquip::Serialize(CArchive& ar) {
         ar.Read(this->shape_material_matrix.data(), this->shape_material_matrix.size() * sizeof(uint16_t));
     }
 
-    this->string_array.Serialize(ar);
+    SerializeStringArray(ar, this->string_array);
 }
 
 // 513268 (client: 5067f2)
@@ -214,7 +214,7 @@ MagicItem::~MagicItem() {
 }
 
 // 513c13 (client: 507107)
-void MagicItem::Serialize(CArchive& ar) {
+void MagicItem::Serialize(BinaryArchive& ar) {
     TableLine::Serialize(ar);
 
     if (ar.IsStoring()) {
@@ -245,7 +245,7 @@ void MatShape::ParseLine(CString line) {
 }
 
 // 513b05 (client: 506fff)
-void MatShape::Serialize(CArchive& ar) {
+void MatShape::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << this->name;
         ar.Write(&this->data, sizeof(this->data));
@@ -372,7 +372,7 @@ void MonsterInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, d
 }
 
 // 513ff6 (client: 507486)
-void MonsterInfo::Serialize(CArchive& ar) {
+void MonsterInfo::Serialize(BinaryArchive& ar) {
     TableLine::Serialize(ar);
 
     if (ar.IsStoring()) {
@@ -415,7 +415,7 @@ void HumanInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, dou
 }
 
 // 514a3a (client: 507d03)
-void HumanInfo::Serialize(CArchive& ar) {
+void HumanInfo::Serialize(BinaryArchive& ar) {
     TableLine::Serialize(ar);
 
     if (ar.IsStoring()) {
@@ -465,7 +465,7 @@ void BuildingInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, 
 }
 
 // 514bce (client: 507e8e)
-void BuildingInfo::Serialize(CArchive& ar) {
+void BuildingInfo::Serialize(BinaryArchive& ar) {
     TableLine::Serialize(ar);
 }
 
@@ -553,7 +553,7 @@ void SpellInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, dou
 }
 
 // 51520f (client: 508293)
-void SpellInfo::Serialize(CArchive& ar) {
+void SpellInfo::Serialize(BinaryArchive& ar) {
     TableLine::Serialize(ar);
 
     if (ar.IsStoring()) {
@@ -572,9 +572,9 @@ GameDataRes::GameDataRes() {
 GameDataRes::~GameDataRes() = default;
 
 // 50e0f0 (client: 503833)
-void GameDataRes::Serialize(CArchive& ar) {
+void GameDataRes::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
-        g_MaterialDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_MaterialDisplayNames);
         ar << this->shapes.GetSize();
         for (int32_t i = 0; i < this->shapes.GetSize(); i++) {
             this->shapes[i].Serialize(ar);
@@ -584,13 +584,13 @@ void GameDataRes::Serialize(CArchive& ar) {
             this->materials[i].Serialize(ar);
         }
 
-        g_ShapeDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_ShapeDisplayNames);
         ar << this->magics.GetSize();
         for (int32_t i = 0; i < this->magics.GetSize(); i++) {
             this->magics[i].Serialize(ar);
         }
 
-        g_ArmorDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_ArmorDisplayNames);
         ar << this->armors.GetSize();
         for (int32_t i = 1; i < this->armors.GetSize(); i++) {
             this->armors[i].Serialize(ar);
@@ -604,37 +604,37 @@ void GameDataRes::Serialize(CArchive& ar) {
             this->weapons[i].Serialize(ar);
         }
 
-        g_MagicDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_MagicDisplayNames);
         ar << this->magic_items.GetSize();
         for (int32_t i = 1; i < this->magic_items.GetSize(); i++) {
             this->magic_items[i].Serialize(ar);
         }
 
-        g_WeaponDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_WeaponDisplayNames);
         ar << this->monsters.GetSize();
         for (int32_t i = 1; i < this->monsters.GetSize(); i++) {
             this->monsters[i].Serialize(ar);
         }
 
-        g_ShieldDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_ShieldDisplayNames);
         ar << this->humans.GetSize();
         for (int32_t i = 1; i < this->humans.GetSize(); i++) {
             this->humans[i].Serialize(ar);
         }
 
-        g_MagicItemDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_MagicItemDisplayNames);
         ar << this->buildings.GetSize();
         for (int32_t i = 1; i < this->buildings.GetSize(); i++) {
             this->buildings[i].Serialize(ar);
         }
 
-        g_SpellDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_SpellDisplayNames);
         ar << this->spells.GetSize();
         for (int32_t i = 1; i < this->spells.GetSize(); i++) {
             this->spells[i].Serialize(ar);
         }
     } else {
-        g_MaterialDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_MaterialDisplayNames);
         int32_t count = 0;
         ar >> count;
         this->shapes.SetSize(count, -1);
@@ -647,14 +647,14 @@ void GameDataRes::Serialize(CArchive& ar) {
             this->materials[i].Serialize(ar);
         }
 
-        g_ShapeDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_ShapeDisplayNames);
         ar >> count;
         this->magics.SetSize(count, -1);
         for (int32_t i = 0; i < this->magics.GetSize(); i++) {
             this->magics[i].Serialize(ar);
         }
 
-        g_ArmorDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_ArmorDisplayNames);
         ar >> count;
         this->armors.SetSize(count, -1);
         for (int32_t i = 1; i < this->armors.GetSize(); i++) {
@@ -671,35 +671,35 @@ void GameDataRes::Serialize(CArchive& ar) {
             this->weapons[i].Serialize(ar);
         }
 
-        g_MagicDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_MagicDisplayNames);
         ar >> count;
         this->magic_items.SetSize(count, -1);
         for (int32_t i = 1; i < this->magic_items.GetSize(); i++) {
             this->magic_items[i].Serialize(ar);
         }
 
-        g_WeaponDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_WeaponDisplayNames);
         ar >> count;
         this->monsters.SetSize(count, -1);
         for (int32_t i = 1; i < this->monsters.GetSize(); i++) {
             this->monsters[i].Serialize(ar);
         }
 
-        g_ShieldDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_ShieldDisplayNames);
         ar >> count;
         this->humans.SetSize(count, -1);
         for (int32_t i = 1; i < this->humans.GetSize(); i++) {
             this->humans[i].Serialize(ar);
         }
 
-        g_MagicItemDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_MagicItemDisplayNames);
         ar >> count;
         this->buildings.SetSize(count, -1);
         for (int32_t i = 1; i < this->buildings.GetSize(); i++) {
             this->buildings[i].Serialize(ar);
         }
 
-        g_SpellDisplayNames.Serialize(ar);
+        SerializeStringArray(ar, g_SpellDisplayNames);
         ar >> count;
         this->spells.SetSize(count, -1);
         for (int32_t i = 1; i < this->spells.GetSize(); i++) {
@@ -1285,12 +1285,31 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     return 0;
 }
 
+namespace {
+// Temporary bridge so ResArchiveFile (still inheriting CFile until Commit 8)
+// can feed BinaryArchive directly.
+class CFileBinaryAdapter : public BinaryFile {
+public:
+    explicit CFileBinaryAdapter(CFile* f) : inner(f) {}
+    bool IsOpen() const override { return this->inner != nullptr; }
+    uint64_t GetPosition() const override { return this->inner->GetPosition(); }
+    uint64_t GetLength() const override { return this->inner->GetLength(); }
+    uint64_t Seek(int64_t offset, uint32_t origin) override { return this->inner->Seek(offset, origin); }
+    uint32_t Read(void* buf, uint32_t count) override { return this->inner->Read(buf, count); }
+    void Write(const void* buf, uint32_t count) override { this->inner->Write(buf, count); }
+    void Flush() override { this->inner->Flush(); }
+    void Close() override {}
+private:
+    CFile* inner;
+};
+} // namespace
+
 // 50d421 (client: 502b5a)
 int GameDataRes::ParseDataBin(const CString& path) {
-    CFile file;
+    DiskFile file;
     CString filename = path + "Data.bin";
 
-    if (!file.Open(filename, CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
+    if (!file.Open((const char*)filename, BinaryFile::kRead)) {
 #ifndef A2CLIENT
         try {
             if (!Resources::TryStaticAddResFile("World_srv.res") && !Resources::TryStaticAddResFile("World.res")) {
@@ -1315,11 +1334,11 @@ int GameDataRes::ParseDataBin(const CString& path) {
             return 1;
         }
 
-        CArchive ar(&file2, CArchive::load, 0x1000, nullptr);
+        CFileBinaryAdapter adapter(&file2);
+        BinaryArchive ar(&adapter, BinaryArchive::kLoad);
         try {
             this->Serialize(ar);
-        } catch (CArchiveException* e) {
-            e->Delete();
+        } catch (const ArchiveException&) {
             LogMessage("Invalid or outdated " + filename);
             ar.Close();
             return 2;
@@ -1329,11 +1348,10 @@ int GameDataRes::ParseDataBin(const CString& path) {
         return 0;
     }
 
-    CArchive ar(&file, CArchive::load, 0x1000, nullptr);
+    BinaryArchive ar(&file, BinaryArchive::kLoad);
     try {
         this->Serialize(ar);
-    } catch (CArchiveException* e) {
-        e->Delete();
+    } catch (const ArchiveException&) {
         LogMessage("Invalid or outdated " + filename);
         ar.Close();
         return 2;
@@ -1345,14 +1363,14 @@ int GameDataRes::ParseDataBin(const CString& path) {
 
 // 50d7c2 (client: 502eec)
 void GameDataRes::WriteDataBin(const CString& path) {
-    CFile file;
+    DiskFile file;
     CString filename = path + "Data.bin";
 
-    if (!file.Open(filename, CFile::modeCreate | CFile::modeWrite | CFile::shareExclusive, nullptr)) {
+    if (!file.Open((const char*)filename, BinaryFile::kCreate | BinaryFile::kWrite)) {
         return;
     }
 
-    CArchive ar(&file, CArchive::store);
+    BinaryArchive ar(&file, BinaryArchive::kStore);
     this->Serialize(ar);
     ar.Close();
     file.Close();

@@ -242,7 +242,7 @@ public:
     void MarkMapBorder(); // 58e670 (client: 55db20) - Marks an 8-tile-thick obstacle border around the map edges
 
     int AddUnitToMap(Unit* unit); // 58e3d1 (client: 55d881) - add unit to map
-    void Serialize(CArchive& ar); // 58ab48 (client: 559ff8) - Serialize
+    void Serialize(BinaryArchive& ar); // 58ab48 (client: 559ff8) - Serialize
     void EncodeTerrain(CWordArray* encode_buf); // 5948b0 (client: 563d60) - encode map terrain into encode_buf
     bool IsInMapBounds(uint8_t x, uint8_t y) const; // 594076 (client: 563526)
     void RelinkAfterLoad(); // 594125 (client: 5635d5) - Post-load map relink helper

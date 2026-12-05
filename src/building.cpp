@@ -5,8 +5,8 @@
 #include "unit_to_hit.h"
 #include "virtual_caster.h"
 
-//  542341   CArchive& AFXAPI operator>>(CArchive& ar, class_name* &pOb)  
-IMPLEMENT_SERIAL(Building, Token, 1);
+//  542341   BinaryArchive& AFXAPI operator>>(BinaryArchive& ar, class_name* &pOb)  
+IMPLEMENT_SERIALIZABLE(Building, Token, 1);
 
 // 542599 (client: 529a5d)
 Building::Building(uint8_t type_id, TokenPos* pos, uint8_t width, uint8_t height)
@@ -94,7 +94,7 @@ Building::~Building() {
 }
 
 // 542ce7 (client: 529f6d)
-void Building::Serialize(CArchive& ar) {
+void Building::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
     this->protections.Serialize(ar);
     if (ar.IsStoring()) {
@@ -185,7 +185,7 @@ int32_t Building::RollDamage(UnitToHit* to_hit, Unit* /*caster*/) {
     return damage;
 }
 
-IMPLEMENT_SERIAL(Pointer, Building, 1);
+IMPLEMENT_SERIALIZABLE(Pointer, Building, 1);
 
 // 5a3140 (client: 5712b0)
 Pointer::Pointer(uint8_t type_id, TokenPos* pos, uint8_t width, uint8_t height)
@@ -203,7 +203,7 @@ Pointer::Pointer()
 Pointer::~Pointer() {}
 
 // 5430fb (client: 52a0ec)
-void Pointer::Serialize(CArchive& ar) {
+void Pointer::Serialize(BinaryArchive& ar) {
     Building::Serialize(ar);
     if (ar.IsStoring()) {
         ar << this->script_instance_id;

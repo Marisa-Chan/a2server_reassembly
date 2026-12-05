@@ -131,7 +131,7 @@ struct ItemId {
                this->raw <= MakeMagic(SUPERSCROLL_OFFSET + 29).raw;
     }
 
-    friend CArchive& operator>>(CArchive& ar, ItemId& id) { return ar >> id.raw; }
+    friend BinaryArchive& operator>>(BinaryArchive& ar, ItemId& id) { return ar >> id.raw; }
 };
 static_assert(ItemId::MakeEquip(material::bone, item_slot::ring, item_shape::rare, 1).raw == 0xD441, "ItemId equip bit layout");
 static_assert(ItemId::MakeMagic(83).raw == ItemId::QUEST_TREASURE, "ItemId magic bit layout");
@@ -171,11 +171,11 @@ struct ItemWireFlags {
 
 class Item : public Token {
 public:
-    DECLARE_SERIAL(Item); // Runtime class definition at 6372b8.
+    DECLARE_SERIALIZABLE(Item); // Runtime class definition at 6372b8.
 
 public: // VTable at 60f498.
     virtual ~Item(); // 54840e (client: 52cfb7)
-    virtual void Serialize(CArchive& ar) override; // 55c2f1 (client: 53737c)
+    virtual void Serialize(BinaryArchive& ar) override; // 55c2f1 (client: 53737c)
     virtual void RegenTick() override; // 548da5 (client: 52d541)
     virtual void ProcessEffects() override; // 548d9a (client: 52d536)
     virtual int32_t IsItem() override; // 57ce40 (client: 54e0d0)
@@ -237,11 +237,11 @@ public:
 
 class Armor : public Item {
 public:
-    DECLARE_SERIAL(Armor); // Runtime class definition at 6372d0.
+    DECLARE_SERIALIZABLE(Armor); // Runtime class definition at 6372d0.
 
 public: // VTable at 60f508.
     virtual ~Armor() override; // 54f9d1 (client: 531698)
-    virtual void Serialize(CArchive& ar) override; // 55cf2b (client: 5377f2)
+    virtual void Serialize(BinaryArchive& ar) override; // 55cf2b (client: 5377f2)
     virtual Item* Equip(Unit* unit) override; // 54fa6e (client: 531735)
     virtual void Unequip(Unit* unit) override; // 54fb7e (client: 531843)
     virtual Item* TakeOne() override; // 54fc19 (client: 5318dc)
@@ -264,11 +264,11 @@ public:
 
 class Shield : public Item {
 public:
-    DECLARE_SERIAL(Shield); // Runtime class definition at 6372e8.
+    DECLARE_SERIALIZABLE(Shield); // Runtime class definition at 6372e8.
 
 public: // VTable at 60f560.
     virtual ~Shield() override; // 55044b (client: 532070)
-    virtual void Serialize(CArchive& ar) override; // 55af5e (client: 536e3d)
+    virtual void Serialize(BinaryArchive& ar) override; // 55af5e (client: 536e3d)
     virtual Item* Equip(Unit*) override; // 55056b (client: 53218d)
     virtual void Unequip(Unit*) override; // 550686 (client: 5322a3)
     virtual Item* TakeOne() override; // 5504dc (client: 532101)
@@ -291,11 +291,11 @@ public:
 
 class Weapon : public Item {
 public:
-    DECLARE_SERIAL(Weapon); // Runtime class definition at 637300.
+    DECLARE_SERIALIZABLE(Weapon); // Runtime class definition at 637300.
 
 public: // VTable at 60f5b8.
     virtual ~Weapon() override; // 551159 (client: 532c65)
-    virtual void Serialize(CArchive& ar) override; // 55929f (client: 536298)
+    virtual void Serialize(BinaryArchive& ar) override; // 55929f (client: 536298)
     virtual Item* Equip(Unit* unit) override; // 5512e7 (client: 532dee)
     virtual void Unequip(Unit* unit) override; // 5515b9 (client: 5330b4)
     virtual Item* TakeOne() override; // 5517c3 (client: 5332bc)

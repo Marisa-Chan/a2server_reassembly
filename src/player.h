@@ -6,6 +6,8 @@
 #include <afx.h>
 #include <afxtempl.h>
 
+#include "core/binary_archive.h"
+
 
 class UnitList;
 struct GroupList;
@@ -55,19 +57,19 @@ struct Settings {
 
 public:
     Settings(); // 5a5047 (client: 5731b7)
-    void Serialize(CArchive& ar); // 5b051f (client: 57e68f)
+    void Serialize(BinaryArchive& ar); // 5b051f (client: 57e68f)
 };
 
 class Unit;
 class Human;
 
-class Player : public CObject {
+class Player : public Serializable {
 public: // VTable at 0060f140.
 
-    DECLARE_SERIAL(Player);
+    DECLARE_SERIALIZABLE(Player);
 
     virtual ~Player(); // 53442f (client: 51fbc2)
-    virtual void Serialize(CArchive& ar); // 55b343 (client: 536ee7)
+    virtual void Serialize(BinaryArchive& ar); // 55b343 (client: 536ee7)
 
 public:
     uint16_t player_id;

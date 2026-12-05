@@ -130,7 +130,7 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
     return item;
 }
 
-IMPLEMENT_SERIAL(Item, Token, 1); // Runtime class definition at 6372b8.
+IMPLEMENT_SERIALIZABLE(Item, Token, 1); // Runtime class definition at 6372b8.
 
 // 547f80 (client: 52cb56) - default constructor (blank item)
 Item::Item() : Token() {
@@ -381,7 +381,7 @@ void Item::WriteEffects(PacketUnitStateVec* packet, uint8_t* slot) {
 }
 
 // 55c2f1 (client: 53737c)
-void Item::Serialize(CArchive& ar) {
+void Item::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
     if (ar.IsStoring()) {
         ar << (int32_t)this->_effects.GetCount();
@@ -674,7 +674,7 @@ void Item::RecalcFromTemplate() {
 }
 
 
-IMPLEMENT_SERIAL(Armor, Item, 1); // Runtime class definition at 6372d0.
+IMPLEMENT_SERIALIZABLE(Armor, Item, 1); // Runtime class definition at 6372d0.
 
 // 54f2e9 (client: 53109a) - default constructor
 Armor::Armor() : Item() {
@@ -803,7 +803,7 @@ Armor::~Armor() {
 }
 
 // 55cf2b (client: 5377f2)
-void Armor::Serialize(CArchive& ar) {
+void Armor::Serialize(BinaryArchive& ar) {
     Item::Serialize(ar);
     this->protections.Serialize(ar);
     if (ar.IsStoring()) {
@@ -907,7 +907,7 @@ void Armor::WriteState(PacketUnitStateVec* pkt, uint8_t* slot) {
 }
 
 
-IMPLEMENT_SERIAL(Shield, Item, 1); // Runtime class definition at 6372e8.
+IMPLEMENT_SERIALIZABLE(Shield, Item, 1); // Runtime class definition at 6372e8.
 
 // 54fe1b (client: 531ad2) - default constructor
 Shield::Shield() : Item() {
@@ -993,7 +993,7 @@ Shield::~Shield() {
 }
 
 // 55af5e (client: 536e3d)
-void Shield::Serialize(CArchive& ar) {
+void Shield::Serialize(BinaryArchive& ar) {
     Item::Serialize(ar);
     this->protections.Serialize(ar);
     if (!ar.IsStoring()) {
@@ -1092,7 +1092,7 @@ void Shield::WriteState(PacketUnitStateVec* pkt, uint8_t* slot) {
 }
 
 
-IMPLEMENT_SERIAL(Weapon, Item, 1); // Runtime class definition at 637300.
+IMPLEMENT_SERIALIZABLE(Weapon, Item, 1); // Runtime class definition at 637300.
 
 // 550872 (client: 532484) - default constructor
 Weapon::Weapon() {
@@ -1192,7 +1192,7 @@ Weapon::~Weapon() {
 }
 
 // 55929f (client: 536298)
-void Weapon::Serialize(CArchive& ar) {
+void Weapon::Serialize(BinaryArchive& ar) {
     Item::Serialize(ar);
     this->hit_values.Serialize(ar);
     this->protections.Serialize(ar);
@@ -1201,7 +1201,7 @@ void Weapon::Serialize(CArchive& ar) {
         ar.WriteObject(this->imbued_spell);
     } else {
         ar >> this->range;
-        this->imbued_spell = (Spell*)ar.ReadObject(RUNTIME_CLASS(Spell));
+        this->imbued_spell = (Spell*)ar.ReadObject(SERIAL_CLASS(Spell));
         this->world_equip = &g_GameDataRes.weapons[this->itemDataID];
     }
 }

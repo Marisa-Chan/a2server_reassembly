@@ -56,7 +56,7 @@ EquipmentExtra::EquipmentExtra() = default;
 EquipmentExtra& EquipmentExtra::operator=(const EquipmentExtra&) = default;
 
 // 52ec3d (client: 51b0f8)
-void EquipmentExtra::Serialize(CArchive& ar) {
+void EquipmentExtra::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         //ar.Write(this, sizeof(EquipmentExtra));
         ar.Write(this, 0x40);
@@ -292,12 +292,12 @@ void __cdecl ExecuteAttack(Unit* self, Unit* target) {
         ExecuteRangedAttack(self, target);
         return;
     }
-    LogMessage(CString("I don't know how to attack ") + target->GetRuntimeClass()->m_lpszClassName);
+    LogMessage(CString("I don't know how to attack ") + target->GetRuntimeClass()->class_name);
 }
 
 
 // 5593b6 (client: 53633a)
-void Unit::Serialize(CArchive& ar) {
+void Unit::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
 
     // Serialize effects.
@@ -318,8 +318,8 @@ void Unit::Serialize(CArchive& ar) {
         }
     }
 
-    this->coarse_path.Serialize(ar);
-    this->local_path.Serialize(ar);
+    SerializePodList(ar, this->coarse_path);
+    SerializePodList(ar, this->local_path);
 
     this->hit_values.Serialize(ar);
     this->protections.Serialize(ar);
@@ -409,8 +409,8 @@ void Unit::Serialize(CArchive& ar) {
         ar.Read(&this->area_cast_x, 1);
         ar.Read(&this->area_cast_y, 1);
         ar.Read(&this->charge_countdown, 1);
-        this->weapon = (Weapon*)ar.ReadObject(RUNTIME_CLASS(Item));
-        this->shield = (Shield*)ar.ReadObject(RUNTIME_CLASS(Item));
+        this->weapon = (Weapon*)ar.ReadObject(SERIAL_CLASS(Item));
+        this->shield = (Shield*)ar.ReadObject(SERIAL_CLASS(Item));
         ar >> this->name;
         ar >> this->body;
         ar >> this->reaction;
@@ -440,7 +440,7 @@ void Unit::Serialize(CArchive& ar) {
         UnitSaveFlags packed;
         ar.Read(&packed.raw, 4);
         ar.Read(&this->enchantments, 4);
-        this->casting_item = (Item*)ar.ReadObject(RUNTIME_CLASS(Item));
+        this->casting_item = (Item*)ar.ReadObject(SERIAL_CLASS(Item));
         uint8_t has_inventory;
         ar >> has_inventory;
         if (has_inventory) {
@@ -2372,7 +2372,7 @@ Inventory* Unit::DetachInventory() {
 
 
 // 6363e8.
-IMPLEMENT_SERIAL(Unit, Token, 1);
+IMPLEMENT_SERIALIZABLE(Unit, Token, 1);
 
 /*  Created by IMPLEMENT_SERIAL
 // 6363e8
@@ -2382,7 +2382,7 @@ AFX_DATA CRuntimeClass Unit::classUnit =
 CObject* PASCAL Unit::CreateObject() // 528a35
 CRuntimeClass* Unit::GetRuntimeClass() const //528aa5
 
-CArchive& AFXAPI operator>>(CArchive& ar, Unit* &pOb) //528ad3
+BinaryArchive& AFXAPI operator>>(BinaryArchive& ar, Unit* &pOb) //528ad3
 
 //528ab5
 static const AFX_CLASSINIT _init_Unit((CRuntimeClass*)&Unit::classUnit);
@@ -2396,7 +2396,7 @@ static const AFX_CLASSINIT _init_Unit((CRuntimeClass*)&Unit::classUnit);
 
 /***************   Humanoid   *******************/
 
-IMPLEMENT_SERIAL(Humanoid, Unit, 1);
+IMPLEMENT_SERIALIZABLE(Humanoid, Unit, 1);
 /*
 * Humanoid::classHumanoid   636400
 * CreateObject     52fee4
@@ -2407,7 +2407,7 @@ IMPLEMENT_SERIAL(Humanoid, Unit, 1);
 
 
 // 55c760 (client: 5374ea)
-void Humanoid::Serialize(CArchive& ar) {
+void Humanoid::Serialize(BinaryArchive& ar) {
     Unit::Serialize(ar);
     if (ar.IsStoring()) {
         ar.Write(&this->main_sphere, 0x18);
@@ -2417,7 +2417,7 @@ void Humanoid::Serialize(CArchive& ar) {
     } else {
         ar.Read(&this->main_sphere, 0x18);
         for (int32_t i = 1; i < 13; i++) {
-            this->equipment[i] = (Item*)ar.ReadObject(RUNTIME_CLASS(Item));
+            this->equipment[i] = (Item*)ar.ReadObject(SERIAL_CLASS(Item));
         }
     }
 }
@@ -3262,7 +3262,7 @@ void Humanoid::ApplyHumanInfo(CArray<HumanInfoData>* data) {
 
 /***************   Human   *******************/
 
-IMPLEMENT_SERIAL(Human, Humanoid, 1);
+IMPLEMENT_SERIALIZABLE(Human, Humanoid, 1);
 /*
 * Human::classHuman   636418
 * CreateObject     532273
@@ -3402,7 +3402,7 @@ Human::~Human()
 {}
 
 // 55c81c (client: 53759d)
-void Human::Serialize(CArchive& ar) {
+void Human::Serialize(BinaryArchive& ar) {
     Humanoid::Serialize(ar);
     if (!ar.IsStoring()) {
         if (this->typeId < unit_type::hero_fighter_male) {

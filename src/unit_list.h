@@ -4,12 +4,14 @@
 #include <afx.h>
 #include <afxtempl.h>
 
+#include "core/binary_archive.h"
+
 class Unit;
 class Player;
 
 class UnitList {
 public:
-    virtual void Serialize(CArchive& ar); // 558ef8 (client: 536222)
+    virtual void Serialize(BinaryArchive& ar); // 558ef8 (client: 536222)
     virtual void FixupPointers(); // 5591da (client: 53623e)
 
     UnitList(); // 555a1d (client: 534ebc)

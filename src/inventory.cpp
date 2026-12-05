@@ -240,7 +240,7 @@ Item* Inventory::FindItemByName(const char* name) {
 }
 
 // split from 55cce4 (client: 53776f) - Serialize items list
-void Inventory::SerializeItems(CArchive& ar) {
+void Inventory::SerializeItems(BinaryArchive& ar) {
     uint32_t cnt;
     if (ar.IsStoring()) {
         cnt = this->items.GetCount();
@@ -254,14 +254,14 @@ void Inventory::SerializeItems(CArchive& ar) {
         this->items.RemoveAll();
         ar.Read(&cnt, 4);
         for (int i = 0; i < cnt; i++) {
-            Item* itm = (Item*)ar.ReadObject(RUNTIME_CLASS(Item));
+            Item* itm = (Item*)ar.ReadObject(SERIAL_CLASS(Item));
             this->items.AddTail(itm);
         }
     }
 }
 
 // 55cce4 (client: 53776f) - Serialize
-void Inventory::Serialize(CArchive& ar) {
+void Inventory::Serialize(BinaryArchive& ar) {
     this->SerializeItems(ar);
 
     if (ar.IsStoring()) {

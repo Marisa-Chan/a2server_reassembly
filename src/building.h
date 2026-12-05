@@ -15,7 +15,7 @@ struct UnitToHit;
 
 class Building : public Token {
 public:
-    DECLARE_SERIAL(Building);
+    DECLARE_SERIALIZABLE(Building);
 
     enum TypeId : uint8_t {
         TYPE_MAGIC_WELL_HP  = 0x0F,
@@ -51,7 +51,7 @@ public:
 public: // VTable at 60f378
     virtual ~Building(); // 54293a (client: 529d8e)
     virtual void RegenTick() override; // 5429b6 (client: 529e08)
-    virtual void Serialize(CArchive& ar) override; // 542ce7 (client: 529f6d)
+    virtual void Serialize(BinaryArchive& ar) override; // 542ce7 (client: 529f6d)
     virtual int32_t IsBuilding() override; // 57c3a0 (client: 54d380)
     virtual int32_t IsOutpost(); // 57c3b0 (client: 54d390)
 
@@ -83,13 +83,13 @@ public:
 
 class Pointer : public Building {
 public:
-    DECLARE_SERIAL(Pointer);
+    DECLARE_SERIALIZABLE(Pointer);
 
 public:
     Pointer(uint8_t type_id, TokenPos* pos, uint8_t width, uint8_t height); // 5a3140 (client: 5712b0)
     Pointer(); // 54235d (client: 54d350) - default, used by CreateObject
     virtual ~Pointer() override; // 57c3f0 (client: 54d3d0)
-    virtual void Serialize(CArchive& ar) override; // 5430fb (client: 52a0ec)
+    virtual void Serialize(BinaryArchive& ar) override; // 5430fb (client: 52a0ec)
 
 public:
     int32_t script_instance_id;

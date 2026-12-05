@@ -39,7 +39,7 @@ struct PatchedSpellRange {
     constexpr operator int32_t() const { return this->raw; }
 };
 
-class Spell : public CObject {
+class Spell : public Serializable {
 public:
     enum TargetType : uint8_t {
         TARGET_UNIT = 1,
@@ -64,10 +64,10 @@ public:
         APPLY_HANG_ON_UNIT = 2,
     };
 
-    DECLARE_SERIAL(Spell);
+    DECLARE_SERIALIZABLE(Spell);
 
     virtual ~Spell(); // 5392fe (client: 523042)
-    virtual void Serialize(CArchive& ar) override; // 53cf8d (client: 525c30)
+    virtual void Serialize(BinaryArchive& ar) override; // 53cf8d (client: 525c30)
 
 public:
     Spell(); // 538fa5 (client: 522cfd)
@@ -157,13 +157,13 @@ public:
 
 
 
-class SpellBook : public CObject {
+class SpellBook : public Serializable {
 public:
-    DECLARE_SERIAL(SpellBook); // Runtime class definition at 636ff8.
+    DECLARE_SERIALIZABLE(SpellBook); // Runtime class definition at 636ff8.
 
 public: // VTable at 60ec30.
     virtual ~SpellBook(); // 53d368 (client: 525dc4)
-    virtual void Serialize(CArchive& ar) override; // 53dd9a (client: 5261f1)
+    virtual void Serialize(BinaryArchive& ar) override; // 53dd9a (client: 5261f1)
 
 public:
     SpellBook() {}; // server: none (client: 544530) - inlined at every construction site; 53d28e is only the IMPLEMENT_SERIAL CreateObject helper

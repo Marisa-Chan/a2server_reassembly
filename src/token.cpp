@@ -51,7 +51,7 @@ TokenPos::TokenPos(TokenPos&&) = default;
 TokenPos& TokenPos::operator=(const TokenPos&) = default;
 
 // 58ab11 (client: 559fc1)
-void TokenPos::Serialize(CArchive& ar) {
+void TokenPos::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         //ar.Write(this, sizeof(TokenPos));
         ar.Write(this, 0xc);
@@ -221,7 +221,7 @@ Token::Token(const TokenPos* tpos, Player* pl) {
 }
 
 // 6363b8
-IMPLEMENT_SERIAL(Token, CObject, 1);
+IMPLEMENT_SERIALIZABLE(Token, Serializable, 1);
 
 // 5283d6 (client: 5172c7)
 Token::~Token() {
@@ -281,7 +281,7 @@ int32_t Token::IsBuilding() {
 
 
 // 55ab39 (client: 536caf)
-void Token::Serialize(CArchive& ar) {
+void Token::Serialize(BinaryArchive& ar) {
     this->position->Serialize(ar);
     if (ar.IsStoring()) {
         ar.Write(&this->building_id, 4);

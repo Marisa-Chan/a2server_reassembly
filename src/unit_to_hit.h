@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include <afx.h>
+#include "core/binary_archive.h"
 
 struct UnitToHit {
     int16_t attack;
@@ -31,7 +32,7 @@ struct UnitToHit {
 
     void Clear(); // 533c72 (client: 51f477)
 
-    void Serialize(CArchive& ar); // 534021 (client: 51f826)
+    void Serialize(BinaryArchive& ar); // 534021 (client: 51f826)
 };
 
 #endif

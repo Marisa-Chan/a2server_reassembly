@@ -14,11 +14,11 @@ class Unit;
 
 class Shop : public Building {
 public:
-    DECLARE_SERIAL(Shop); // Runtime class definition at 637258.
+    DECLARE_SERIALIZABLE(Shop); // Runtime class definition at 637258.
 
 public: // VTable at 60f3f8.
     virtual ~Shop(); // 544564 (client: 52ac81)
-    virtual void Serialize(CArchive& ar) override; // 5447b7 (client: 52aecc)
+    virtual void Serialize(BinaryArchive& ar) override; // 5447b7 (client: 52aecc)
     virtual void RegenTick() override; // 544629 (client: 52ad3e)
 
 public:

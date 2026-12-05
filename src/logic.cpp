@@ -49,7 +49,7 @@ Trigger& Trigger::operator=(const Trigger& other) {
 }
 
 // 5b681a (client: 58498a) - Serialize
-void ScriptSettings::Serialize(CArchive& ar) {
+void ScriptSettings::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar.Write(this, sizeof(ScriptSettings));
     } else {

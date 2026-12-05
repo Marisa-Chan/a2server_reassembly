@@ -32,7 +32,7 @@ UnitList::UnitList() = default;
 UnitList::~UnitList() = default;
 
 // 558ef8 (client: 536222)
-void UnitList::Serialize(CArchive& ar) {
+void UnitList::Serialize(BinaryArchive& ar) {
     //558ef8 - both binaries write the count as a raw 4-byte int (not WriteCount)
     if (ar.IsStoring()) {
         uint32_t count = this->unit_list.GetCount();

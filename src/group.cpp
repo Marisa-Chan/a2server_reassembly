@@ -25,16 +25,16 @@ GroupOrderState::~GroupOrderState() {
 }
 
 // 5b0429 (client: 57e599)
-void GroupOrderState::Serialize(CArchive& ar) {
+void GroupOrderState::Serialize(BinaryArchive& ar) {
     if (ar.IsLoading()) {
         ar.Read(this, 0x50);
         this->list = new CList<uint16_t>();
 
-        this->list->Serialize(ar);
+        SerializePodList(ar, *this->list);
     } else {
         ar.Write(this, 0x50);
 
-        this->list->Serialize(ar);
+        SerializePodList(ar, *this->list);
     }
 }
 
@@ -66,8 +66,8 @@ Group::~Group() {
 
 
 // 55c94d (client: 537654)
-void Group::Serialize(CArchive& ar) {
-    this->saved_positions.Serialize(ar);
+void Group::Serialize(BinaryArchive& ar) {
+    SerializePodList(ar, this->saved_positions);
     this->order_state->Serialize(ar);
 
     if (ar.IsLoading()) {
@@ -191,7 +191,7 @@ Group* GroupList::AllocGroup() {
 
 
 // 558be1 (client: 536115)
-void GroupList::Serialize(CArchive& ar) {
+void GroupList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         int32_t count = this->groups.GetCount();
         ar.Write(&count, sizeof(count));

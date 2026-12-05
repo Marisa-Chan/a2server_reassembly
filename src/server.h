@@ -93,7 +93,7 @@ public:
     void DropInventoryAt(TokenPos* pos, Inventory* inventory, int money, int is_main_player_unit); // 554927 (client: 534a18)
     int32_t DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money, int force_save); // 554460 (client: 534829)
     int32_t AddSack(Sack* sack); // 55496e (client: 534a5f) - Add sack to list and map
-    void Serialize(CArchive& ar); // 55bc58 (client: 5372d4) - Serialize
+    void Serialize(BinaryArchive& ar); // 55bc58 (client: 5372d4) - Serialize
 
     void UpdateSackVisibility(); // 5540ed (client: 534615)
 
@@ -105,7 +105,7 @@ public: // VTable at 0060f6dc.
     virtual void FixupPointers(); // 55c213 (client: 537309)
 
     void ProcessTick(); // 5585f2 (client: 535f9b)
-    void Serialize(CArchive& ar); // 55bf31 (client: 5372ed) - Serialize
+    void Serialize(BinaryArchive& ar); // 55bf31 (client: 5372ed) - Serialize
 
     SpellEffectList(); // 55837d (client: 535f0b)
     ~SpellEffectList(); // 5583ed (client: 535f2d)
@@ -289,7 +289,7 @@ public:
     int  JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1, CString name, CString login,
                     void* Block, int32_t block_size, int32_t team_id); // 4fc644 (client: none)
 
-    void SerializeGame(CArchive& ar); // 4f3188 (client: 4f54f6) - deserialise saved game state from archive
+    void SerializeGame(BinaryArchive& ar); // 4f3188 (client: 4f54f6) - deserialise saved game state from archive
 
     void Allods2_JoinPlayer(int32_t id, int32_t, CString name, NetClientPeer* client, uint32_t); // server: none (client: 4f9a78) - Allods2.exe Join Player
     void JoinErrorSend(NetClientPeer* client, int32_t error_code, const CString& str); // 4fc4f3 (client: 4f992b)

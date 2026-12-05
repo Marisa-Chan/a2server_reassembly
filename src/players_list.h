@@ -5,6 +5,8 @@
 
 #include <afxtempl.h>
 
+#include "core/binary_archive.h"
+
 
 class Player;
 
@@ -29,7 +31,7 @@ public:
     int CountCD(); // 536092 (client: 52057e)
     int32_t GetMaxPlayerId(); // 535f97 (client: 52052f) - returns max player_id in list
     void ResetFrags(); // 536286 (client: none) - Reset all players' frags to 0
-    void Serialize(CArchive& ar); // 55afb3 (client: 536e8d) - Serialize
+    void Serialize(BinaryArchive& ar); // 55afb3 (client: 536e8d) - Serialize
 
     Player* GetHead(); // 5b70f0 (client: 585150) - 5b70f0 is a stub; the body lives at 5a0100
     Player* GetNext(Player* player); // 5b7110 (client: 547970) - Avoid this O(N^2) crap, use normal iteration over `list`.

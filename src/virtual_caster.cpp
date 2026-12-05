@@ -1,6 +1,6 @@
 #include "virtual_caster.h"
 
-IMPLEMENT_SERIAL(VirtualCaster, Token, 1); // Runtime class definition at 6363d0.
+IMPLEMENT_SERIALIZABLE(VirtualCaster, Token, 1); // Runtime class definition at 6363d0.
 
 // 528900 (client: 517649)
 VirtualCaster::VirtualCaster() {
@@ -14,7 +14,7 @@ VirtualCaster::~VirtualCaster() {
 }
 
 // 55d009 (client: 537860)
-void VirtualCaster::Serialize(CArchive& ar) {
+void VirtualCaster::Serialize(BinaryArchive& ar) {
     Token::Serialize(ar);
     if (ar.IsStoring()) {
         ar << this->range;
