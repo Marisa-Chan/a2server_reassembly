@@ -8,8 +8,7 @@ Inventory::Inventory() {
 
 // 551e55 (client: 533747)
 Inventory::Inventory(const Inventory* src) {
-    for (auto it = src->items.begin(); it != src->items.end(); ++it) {
-        Item* item = *it;
+    for (Item* item : src->items) {
         this->PutItemIntoBagAtDefault(item->Clone());
     }
     this->default_position = src->default_position;
@@ -18,8 +17,8 @@ Inventory::Inventory(const Inventory* src) {
 
 // 551c7a (client: 5336ff)
 Inventory::~Inventory() {
-    for (auto it = this->items.begin(); it != this->items.end(); ++it) {
-        delete *it;
+    for (auto* item : this->items) {
+        delete item;
     }
     this->items.clear();
 }
@@ -40,8 +39,7 @@ void Inventory::PutItemIntoBag(int32_t pos, Item* item) {
     // Check if item is stackable
     if (item->IsSimpleItem() != 0) {
         // Try to find an existing stackable item with the same item_id
-        for (auto it = this->items.begin(); it != this->items.end(); ++it) {
-            Item* existing = *it;
+        for (Item* existing : this->items) {
             if (existing->item_id == item->item_id && existing->IsSimpleItem() != 0) {
                 // Stack them together
                 this->total_weight += item->weight * item->count;
@@ -84,8 +82,7 @@ void Inventory::AddItem(int32_t amount, Item* item) {
     // Check if item is stackable
     if (item->IsSimpleItem() != 0) {
         // Try to find an existing stackable item with the same item_id and shelf id
-        for (auto it = this->items.begin(); it != this->items.end(); ++it) {
-            Item* existing = *it;
+        for (Item* existing : this->items) {
             if (existing->item_id == item->item_id && existing->IsSimpleItem() != 0 && existing->shelf_id == item->shelf_id) {
                 // Stack them together
                 this->total_weight += item->weight * item->count;
@@ -138,8 +135,7 @@ void Inventory::TransferFrom(Inventory* src) {
 
 // 552b6b (client: 533c07) - Find item by item_id
 Item* Inventory::FindItemById(uint16_t item_id) {
-    for (auto it = this->items.begin(); it != this->items.end(); ++it) {
-        Item* item = *it;
+    for (Item* item : this->items) {
         if (item->item_id == item_id) {
             return item;
         }
@@ -223,8 +219,7 @@ Item* Inventory::TakeItemAt(int32_t item_number, int32_t count) {
 
 // 5530a2 (client: none) - Find item by name, returns nullptr if not found
 Item* Inventory::FindItemByName(const char* name) {
-    for (auto it = this->items.begin(); it != this->items.end(); ++it) {
-        Item* item = *it;
+    for (Item* item : this->items) {
         if (item->item_id.slot == item_slot::magic_item) {
             if (item->world_equip->name == name) {
                 return item;
@@ -241,8 +236,7 @@ void Inventory::SerializeItems(BinaryArchive& ar) {
         cnt = static_cast<uint32_t>(this->items.size());
         ar.Write(&cnt, 4);
 
-        for (auto it = this->items.begin(); it != this->items.end(); ++it) {
-            Item* itm = *it;
+        for (Item* itm : this->items) {
             ar.WriteObject(itm);
         }
     } else {

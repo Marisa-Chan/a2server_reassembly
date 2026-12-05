@@ -431,8 +431,7 @@ int32_t __stdcall ScenarioGetVar(int32_t id) {
 
 // scenario.dll: 10003871
 int32_t __stdcall ScenarioIsMissionAvailable(int32_t id) {
-    for (auto pos = g_availableLocations.begin(); pos != g_availableLocations.end();) {
-        ScenarioLocation* loc = *pos++;
+    for (ScenarioLocation* loc : g_availableLocations) {
         if (loc->GetKind() == 1 && loc->GetId() == id) {
             return 1;
         }
@@ -442,8 +441,7 @@ int32_t __stdcall ScenarioIsMissionAvailable(int32_t id) {
 
 // scenario.dll: 10003800
 int32_t __stdcall ScenarioIsTownAvailable(int32_t id) {
-    for (auto pos = g_availableLocations.begin(); pos != g_availableLocations.end();) {
-        ScenarioLocation* loc = *pos++;
+    for (ScenarioLocation* loc : g_availableLocations) {
         if (loc->GetKind() == 2) {
             if (id == 0 || loc->GetId() == id) {
                 return 1;

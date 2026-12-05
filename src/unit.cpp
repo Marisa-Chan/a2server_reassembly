@@ -263,8 +263,7 @@ void __cdecl CalcAttackCharge(Unit* self, Unit* target, int32_t* out_charge) {
     int16_t dist = CalcMeleeDist(self, target);
     if (self->HasEnchantment(spell::invisibility)) {
         // Attacker is invisible: reset its spell_value to 1 so the invisibility finishes.
-        for (auto pos = self->_effects.begin(); pos != self->_effects.end(); ) {
-            Effect* effect = *pos++;
+        for (Effect* effect : self->_effects) {
             if (effect->itemDataID == spell::invisibility) {
                 effect->spell_value = 1;
             }
@@ -303,8 +302,7 @@ void Unit::Serialize(BinaryArchive& ar) {
     // Serialize effects.
     if (ar.IsStoring()) {
         ar << static_cast<int32_t>(this->_effects.size());
-        for (auto pos = this->_effects.begin(); pos != this->_effects.end(); ) {
-            Effect* effect = *pos++;
+        for (Effect* effect : this->_effects) {
             ar.WriteObject(effect);
         }
     } else {
@@ -1340,8 +1338,7 @@ int32_t Unit::GetCorpseDecayTime() {
 
 // 52c757 (client: 51a2f7) - Find first Effect in _effects list matching the given itemDataID.
 Effect* Unit::FindEnchantment(uint16_t effect_id) {
-    for (auto p = this->_effects.begin(); p != this->_effects.end(); ) {
-        Effect* e = *p++;
+    for (Effect* e : this->_effects) {
         if ((uint16_t)e->itemDataID == effect_id) {
             return e;
         }

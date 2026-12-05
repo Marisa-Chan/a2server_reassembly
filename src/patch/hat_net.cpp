@@ -322,8 +322,7 @@ bool NetHatProcess() {
                 struct tm parsedTime;
                 localtime_s(&parsedTime, &unmutedate);
                 Player* player = nullptr;
-                for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
-                    Player* p = *pos++;
+                for (Player* p : g_PlayersList->list) {
                     if (p != nullptr && p->is_ai == 0 && p->login.compare(login.c_str()) == 0) {
                         player = p;
                         break;

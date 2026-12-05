@@ -39,8 +39,7 @@ void Sack::Init() {
 // 55401e (client: 5345b7)
 void Sack::CalcContentsValue() {
     this->worth = this->money;
-    for (auto pos = this->inventory->items.begin(); pos != this->inventory->items.end();) {
-        Item* item = *pos++;
+    for (Item* item : this->inventory->items) {
         this->worth += item->worth;
     }
 }

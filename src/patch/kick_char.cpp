@@ -67,8 +67,7 @@ void DisconnectPlayer(Player* player) {
 // Port of zxmgr::FindByNickname: match a player by name; AI names are stored
 // in CP-866 and get converted before comparing.
 Player* FindPlayerByNickname(const char* nickname) {
-    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
-        Player* other = *pos++;
+    for (Player* other : g_PlayersList->list) {
         if (other == nullptr) {
             continue;
         }

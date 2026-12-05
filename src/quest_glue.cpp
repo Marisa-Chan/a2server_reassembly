@@ -160,10 +160,8 @@ void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
     Player* player = (Player*)quest->target_object;
     int32_t count = 0;
     int16_t hp_sum = 0;
-    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
-        Group* group = *gpos++;
-        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
-            Unit* unit = *upos++;
+    for (Group* group : player->group_list->groups) {
+        for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -184,10 +182,8 @@ void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
 
     this->quest_map->QueueEvent(Quest::EVENT_ZOMBIES_RAISED, (hp_sum << 16) | count, (this->building_id << 16) | player_id);
 
-    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
-        Group* group = *gpos++;
-        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
-            Unit* unit = *upos++;
+    for (Group* group : player->group_list->groups) {
+        for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -214,10 +210,8 @@ void QuestInnGlue::SpawnSkeletonMobs(Quest* quest) {
     Player* player = (Player*)quest->target_object;
     int32_t count = 0;
     int16_t hp_sum = 0;
-    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
-        Group* group = *gpos++;
-        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
-            Unit* unit = *upos++;
+    for (Group* group : player->group_list->groups) {
+        for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -236,10 +230,8 @@ void QuestInnGlue::SpawnSkeletonMobs(Quest* quest) {
         return;
     }
 
-    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
-        Group* group = *gpos++;
-        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
-            Unit* unit = *upos++;
+    for (Group* group : player->group_list->groups) {
+        for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -267,10 +259,8 @@ void QuestInnGlue::SpawnGhostMobs(Quest* quest) {
     Player* player = (Player*)quest->target_object;
     int32_t count = 0;
     int16_t hp_sum = 0;
-    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
-        Group* group = *gpos++;
-        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
-            Unit* unit = *upos++;
+    for (Group* group : player->group_list->groups) {
+        for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }
@@ -289,10 +279,8 @@ void QuestInnGlue::SpawnGhostMobs(Quest* quest) {
         return;
     }
 
-    for (auto gpos = player->group_list->groups.begin(); gpos != player->group_list->groups.end();) {
-        Group* group = *gpos++;
-        for (auto upos = group->unit_list.begin(); upos != group->unit_list.end();) {
-            Unit* unit = *upos++;
+    for (Group* group : player->group_list->groups) {
+        for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }

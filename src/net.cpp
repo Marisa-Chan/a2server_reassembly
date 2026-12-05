@@ -1681,8 +1681,7 @@ NetPacketBuffer* CHlDriver::AcquirePacketBuffer() {
 
 // 518544 (client: 50a128)
 NetClientPeer* CHlDriver::GetClientByPlayerID(uint16_t player_id) {
-    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
-        NetClientPeer* cli = *it++;
+    for (NetClientPeer* cli : this->active_connects) {
         if (cli->player_id == player_id) {
             return cli;
         }
@@ -1698,8 +1697,7 @@ NetClientPeer* CHlDriver::GetClientByPlayerID(uint16_t player_id) {
 // 5185d5 (client: 50a1ab)
 NetClientPeer* CHlDriver::GetClientByLowUid(uint32_t low_uid) {
     uint32_t luid = low_uid & UNCLAIMED_CLIENT_UID_MASK;
-    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
-        NetClientPeer* cli = *it++;
+    for (NetClientPeer* cli : this->active_connects) {
         if ((cli->uid & UNCLAIMED_CLIENT_UID_MASK) == luid) {
             return cli;
         }
@@ -1811,8 +1809,7 @@ void CHlDriver::QueuePacketSend(Packet* pkt) {
 // 518a6b (client: 50a4de)
 uint32_t CHlDriver::GetClientsPktNum() {
     uint32_t sum = 0;
-    for (auto it = this->active_connects.begin(); it != this->active_connects.end();) {
-        NetClientPeer* cli = *it++;
+    for (NetClientPeer* cli : this->active_connects) {
         if (cli) {
             sum += cli->GetBuffersPktNum();
         }
@@ -2044,8 +2041,7 @@ void NetClientPeer::ReturnBuffers() {
 // 5167a5 (client: 5092a4)
 void NetClientPeer::ReleaseNetBuf() {
     EnterCriticalSection(&this->critical_section);
-    for (auto pos = this->received_buffers.begin(); pos != this->received_buffers.end();) {
-        NetPacketBuffer* buffer = *pos++;
+    for (NetPacketBuffer* buffer : this->received_buffers) {
         if (buffer->pkt_num != 0) {
             buffer->pkt_num--;
             break;
@@ -4345,8 +4341,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
     if (this->guaranteed == 0) {
         uint32_t unsent_size = 0;
 
-        for (auto it = sock->out_packet_queue.begin(); it != sock->out_packet_queue.end();) {
-            NetPacketBuffer* dat = *it++;
+        for (NetPacketBuffer* dat : sock->out_packet_queue) {
             unsent_size += 8 + dat->datasz;
         }
 

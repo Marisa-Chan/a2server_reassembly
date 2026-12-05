@@ -95,8 +95,7 @@ void Group::Serialize(BinaryArchive& ar) {
     } else {
         ar << (uint32_t)static_cast<int32_t>(this->unit_list.size());
 
-        for (auto pos = this->unit_list.begin(); pos != this->unit_list.end();) {
-            Unit* obj = *pos++;
+        for (Unit* obj : this->unit_list) {
             ar << obj;
         }
 
@@ -195,8 +194,7 @@ void GroupList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         int32_t count = static_cast<int32_t>(this->groups.size());
         ar.Write(&count, sizeof(count));
-        for (auto pos = this->groups.begin(); pos != this->groups.end();) {
-            Group* grp = *pos++;
+        for (Group* grp : this->groups) {
             grp->Serialize(ar);
         }
     } else {

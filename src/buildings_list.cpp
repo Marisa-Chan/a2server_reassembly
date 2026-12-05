@@ -16,8 +16,7 @@ void BuildingsList::RegenTick() {
 
 // 558055 (client: 535de3) - Find inn owned by given player
 Building* BuildingsList::FindPlayerInn(Player* player) {
-    for (auto it = this->begin(); it != this->end(); ++it) {
-        Building* building = *it;
+    for (Building* building : *this) {
         if (building->object_info_id != 0 && building->pOwner == player && dynamic_cast<const Inn*>(building) != nullptr) {
             return building;
         }
@@ -37,8 +36,7 @@ Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
     TokenPos adjusted(pos->GetX() - 1, pos->GetY() - 1, MapStuff_Instance);
     Shop* best_shop = nullptr;
     uint8_t best_dist = 0xFF;
-    for (auto it = this->begin(); it != this->end(); ++it) {
-        Building* building = *it;
+    for (Building* building : *this) {
         if (dynamic_cast<const Shop*>(building) == nullptr) {
             continue;
         }
@@ -61,8 +59,7 @@ Inn* BuildingsList::FindNearestInn(TokenPos* pos) {
     TokenPos adjusted(pos->GetX() - 1, pos->GetY() - 1, MapStuff_Instance);
     Inn* best_inn = nullptr;
     uint8_t best_dist = 0xFF;
-    for (auto it = this->begin(); it != this->end(); ++it) {
-        Building* building = *it;
+    for (Building* building : *this) {
         if (dynamic_cast<const Inn*>(building) == nullptr) {
             continue;
         }
@@ -81,8 +78,7 @@ Inn* BuildingsList::FindNearestInn(TokenPos* pos) {
 
 // 557db2 (client: 535cc5) - Look up building by ID
 Building* BuildingsList::FindById(uint16_t id) {
-    for (auto it = this->begin(); it != this->end(); ++it) {
-        Building* building = *it;
+    for (Building* building : *this) {
         if (building->building_id == id) {
             return building;
         }
@@ -92,8 +88,7 @@ Building* BuildingsList::FindById(uint16_t id) {
 
 // 557ea5 (client: 535d09) - Get nearest building at position
 Building* BuildingsList::FindNearbyExact(TokenPos* pos) {
-    for (auto it = this->begin(); it != this->end(); ++it) {
-        Building* building = *it;
+    for (Building* building : *this) {
         if (building->position->Distance(pos) <= 2) {
             return building;
         }
@@ -105,8 +100,7 @@ Building* BuildingsList::FindNearbyExact(TokenPos* pos) {
 Building* BuildingsList::FindClosest(TokenPos* pos) {
     int32_t best_distance = 0x7FFF;
     Building* best_building = nullptr;
-    for (auto it = this->begin(); it != this->end(); ++it) {
-        Building* building = *it;
+    for (Building* building : *this) {
         if (building->object_info_id != 0) {
             uint8_t distance = building->position->Distance(pos);
             if (distance <= best_distance) {
@@ -128,8 +122,7 @@ void BuildingsList::AddBuilding(Building* building) {
 void BuildingsList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << static_cast<int32_t>(this->size());
-        for (auto it = this->begin(); it != this->end(); ++it) {
-            Building* building = *it;
+        for (Building* building : *this) {
             ar.WriteObject(building);
         }
     } else {

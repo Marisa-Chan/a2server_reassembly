@@ -136,8 +136,7 @@ bool CanUnitPickUpSack(Unit* unit, const Sack* sack)
         }
 
         bool allowed = false;
-        for (auto it = sack->inventory->items.begin(); it != sack->inventory->items.end();) {
-            const Item* item = *it++;
+        for (const Item* item : sack->inventory->items) {
             if (GigaAllowedToPickup(item, Config::ServerID)) {
                 allowed = true;
                 break;

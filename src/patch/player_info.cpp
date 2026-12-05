@@ -34,8 +34,7 @@ void PI_Reset() {
         PI_Clear(g_PlayerInfo[i]);
     }
 
-    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
-        Player* player = *pos++;
+    for (Player* player : g_PlayersList->list) {
         if (player == nullptr) {
             continue;
         }

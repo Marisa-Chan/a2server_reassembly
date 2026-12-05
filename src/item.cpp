@@ -487,8 +487,7 @@ void Item::StoreToPacket(PacketUnitStateVec* pkt, int with_shelf_id) {
 
         pkt->data_size += 7;
 
-        for (auto pos = this->_effects.begin(); pos != this->_effects.end();) {
-            Effect* eff = *pos++;
+        for (Effect* eff : this->_effects) {
             if (eff->effect_id != modifier::price) {
                 pkt->data[pkt->data_size] = eff->effect_id;
                 pkt->data_size++;

@@ -390,8 +390,7 @@ void KillPlayerUnits(Player* target, Player* caster) {
     }
 
     std::list<Unit*>& list = g_ServerUnits->unit_list;
-    for (auto pos = list.begin(); pos != list.end();) {
-        Unit* unit = *pos++;
+    for (Unit* unit : list) {
         if (unit == nullptr || unit->pOwner != target) {
             continue;
         }
@@ -410,8 +409,7 @@ void KillAllUnits(Player* caster, bool ai_only) {
     }
 
     std::list<Unit*>& list = g_ServerUnits->unit_list;
-    for (auto pos = list.begin(); pos != list.end();) {
-        Unit* unit = *pos++;
+    for (Unit* unit : list) {
         if (unit == nullptr) {
             continue;
         }

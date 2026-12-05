@@ -150,8 +150,7 @@ void Spell::SetPowerFromCaster(Unit* unit) {
 void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
     int32_t rays = 7;
     if (caster->casting_item != nullptr) {
-        for (auto it = caster->casting_item->_effects.begin(); it != caster->casting_item->_effects.end(); ) {
-            Effect* effect = *it++;
+        for (Effect* effect : caster->casting_item->_effects) {
             if (effect->effect_id == modifier::castspell) {
                 rays = (int16_t)effect->spell_value / 20 + 2;
                 break;
@@ -272,8 +271,7 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
     }
 
     if (target != caster && (caster->enchantments & (1u << spell::invisibility))) {
-        for (auto p = caster->_effects.begin(); p != caster->_effects.end(); ) {
-            Effect* eff = *p++;
+        for (Effect* eff : caster->_effects) {
             if (eff->itemDataID == spell::invisibility) {
                 eff->spell_value = 1;
             }
@@ -641,8 +639,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 Unit* dead_unit = nullptr;
                 auto& unit_list = g_Server->object_lists->units_list->unit_list;
                 for (int decay_target = Unit::DECAY_CORPSE; decay_target <= Unit::DECAY_OLD_BONES && dead_unit == nullptr; ++decay_target) {
-                    for (auto p = unit_list.begin(); p != unit_list.end(); ) {
-                        Unit* u = *p++;
+                    for (Unit* u : unit_list) {
                         if (u->decay != decay_target) {
                             continue;
                         }

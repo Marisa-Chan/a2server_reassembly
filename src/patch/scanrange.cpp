@@ -120,8 +120,7 @@ void SR_Step() {
         memset(g_PlayerInfo[i].Vision, 0, sizeof(g_PlayerInfo[i].Vision));
     }
 
-    for (auto it = units.begin(); it != units.end();) {
-        Unit* unit = *it++;
+    for (Unit* unit : units) {
         if (unit != nullptr && unit->pOwner != nullptr && unit != unit->pOwner->main_unit) {
             SR_UpdateUnit(unit);
         }

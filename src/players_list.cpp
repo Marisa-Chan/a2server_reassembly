@@ -28,8 +28,7 @@ static void DetachPlayerOwnedTokens(Player* player) {
         if (ul == nullptr) {
             return;
         }
-        for (auto unit_it = ul->unit_list.begin(); unit_it != ul->unit_list.end();) {
-            Unit* u = *unit_it++;
+        for (Unit* u : ul->unit_list) {
             if (u != nullptr && u->pOwner == player) {
                 u->pOwner = nullptr;
             }
@@ -40,16 +39,14 @@ static void DetachPlayerOwnedTokens(Player* player) {
     if (g_Server != nullptr && g_Server->object_lists != nullptr) {
         clear_unit_owner(g_Server->object_lists->units_list);
         if (g_Server->object_lists->building_list != nullptr) {
-            for (auto building_it = g_Server->object_lists->building_list->begin(); building_it != g_Server->object_lists->building_list->end();) {
-                Building* bld = *building_it++;
+            for (Building* bld : *g_Server->object_lists->building_list) {
                 if (bld != nullptr && bld->pOwner == player) {
                     bld->pOwner = nullptr;
                 }
             }
         }
         if (g_Server->object_lists->sack_list != nullptr) {
-            for (auto sack_it = g_Server->object_lists->sack_list->list.begin(); sack_it != g_Server->object_lists->sack_list->list.end();) {
-                Sack* sack = *sack_it++;
+            for (Sack* sack : g_Server->object_lists->sack_list->list) {
                 if (sack != nullptr && sack->pOwner == player) {
                     sack->pOwner = nullptr;
                 }
@@ -63,8 +60,7 @@ static void DetachPlayerOwnedTokens(Player* player) {
 void PlayersList::AddPlayer(Player* player) {
     // Build a bitmask of player_id values (1..31) already in use.
     uint32_t used_mask = 0;
-    for (auto it = this->list.begin(); it != this->list.end();) {
-        Player* other = *it++;
+    for (Player* other : this->list) {
         if (other->player_id < 32) {
             used_mask |= 1 << (other->player_id - 1);
         }
@@ -112,8 +108,7 @@ void PlayersList::AddPlayer(Player* player) {
 // Find player by numeric id.
 // 535b50 (client: 520402) - find player by numeric id
 Player* PlayersList::FindById(uint16_t player_id) {
-    for (auto it = this->list.begin(); it != this->list.end(); ++it) {
-        Player* player = *it;
+    for (Player* player : this->list) {
         if (player->player_id == player_id) {
             return player;
         }
@@ -125,8 +120,7 @@ Player* PlayersList::FindById(uint16_t player_id) {
 // Find player by token id.
 // 535c46 (client: 520449) - GetByTokenID
 Player* PlayersList::FindByTokenId(int16_t token_id) {
-    for (auto it = this->list.begin(); it != this->list.end(); ++it) {
-        Player* player = *it;
+    for (Player* player : this->list) {
         if (player->token_id == token_id) {
             return player;
         }
@@ -138,8 +132,7 @@ Player* PlayersList::FindByTokenId(int16_t token_id) {
 // Reset all players' frags to 0.
 // 536286 (client: none) - Reset all players' frags to 0
 void PlayersList::ResetFrags() {
-    for (auto it = this->list.begin(); it != this->list.end();) {
-        Player* player = *it++;
+    for (Player* player : this->list) {
         player->frags = 0;
     }
 }
@@ -148,8 +141,7 @@ void PlayersList::ResetFrags() {
 // 535f97 (client: 52052f) - returns max player_id in list
 int32_t PlayersList::GetMaxPlayerId() {
     int32_t max_id = 0;
-    for (auto it = this->list.begin(); it != this->list.end();) {
-        Player* player = *it++;
+    for (Player* player : this->list) {
         if (player->player_id > max_id) {
             max_id = player->player_id;
         }
@@ -160,8 +152,7 @@ int32_t PlayersList::GetMaxPlayerId() {
 // Find player by exact name match.
 // 535d39 (client: 52048d) - find player by name (name compared against player->name)
 Player* PlayersList::FindByName(std::string name) {
-    for (auto it = this->list.begin(); it != this->list.end(); ++it) {
-        Player* player = *it;
+    for (Player* player : this->list) {
         if (player->name == name) {
             return player;
         }
@@ -172,8 +163,7 @@ Player* PlayersList::FindByName(std::string name) {
 
 // 535e94 (client: none) - find player by HAT character id (hat_char_id1==a && hat_char_id2==b)
 Player* PlayersList::FindByHatCharId(int32_t a, int32_t b) {
-    for (auto it = this->list.begin(); it != this->list.end(); ++it) {
-        Player* player = *it;
+    for (Player* player : this->list) {
         if (player->hat_char_id1 == a && player->hat_char_id2 == b) {
             return player;
         }
@@ -221,8 +211,7 @@ int PlayersList::AreTeamsStarted() {
     int32_t has_blue = 0;
     int32_t has_red = 0;
 
-    for (auto it = this->list.begin(); it != this->list.end();) {
-        Player* player = *it++;
+    for (Player* player : this->list) {
         if (player->is_ai) {
             continue;
         }
@@ -401,8 +390,7 @@ void PlayersList::ProcessPlayerTimeouts() {
             // Team mode: check if either team is now empty.
             if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
                 int32_t team_counts[2] = {0, 0};
-                for (auto pp = this->list.begin(); pp != this->list.end();) {
-                    Player* p = *pp++;
+                for (Player* p : this->list) {
                     if (!p->is_ai) {
                         team_counts[p->team]++;
                     }
@@ -540,8 +528,7 @@ void PlayersList::Serialize(BinaryArchive& ar) {
 
     if (ar.IsStoring()) {
         ar << static_cast<int32_t>(this->list.size());
-        for (auto it = this->list.begin(); it != this->list.end();) {
-            Player* player = *it++;
+        for (Player* player : this->list) {
             ar.WriteObject(player);
         }
     } else {

@@ -160,8 +160,7 @@ void Effect::RemoveFromUnit(Unit* unit) {
     unit->item_op_dirty_flags = 0;
     if ((this->usage_type & USAGE_TICKING_MASK) != 0 && (this->itemDataID == spell::bless || this->itemDataID == spell::curse)) {
         Effect* counterpart = nullptr; // Note: can reuse Unit::FindEnchantment here.
-        for (auto pos = unit->_effects.begin(); pos != unit->_effects.end(); ) {
-            Effect* e = *pos++;
+        for (Effect* e : unit->_effects) {
             if (e->itemDataID == spell::bless && this->itemDataID == spell::curse) {
                 counterpart = e;
                 break;
@@ -187,8 +186,7 @@ void Effect::RemoveFromUnit(Unit* unit) {
         this->ApplyToUnit(unit);
     } else {
         Effect* existing = nullptr;
-        for (auto pos = unit->_effects.begin(); pos != unit->_effects.end(); ) {
-            Effect* e = *pos++;
+        for (Effect* e : unit->_effects) {
             if (e->itemDataID == this->itemDataID) {
                 existing = e;
                 break;

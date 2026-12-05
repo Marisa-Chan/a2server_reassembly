@@ -1007,15 +1007,13 @@ Unit* MapLoader::GetScenarioScriptPCUnit(std::string name) {
         name = "PC_" + name;
 
         Player* first_player = g_PlayersList->GetHead();
-        for (auto pos = first_player->unit_list->unit_list.begin(); pos != first_player->unit_list->unit_list.end();) {
-            Unit* unit = *pos++;
+        for (Unit* unit : first_player->unit_list->unit_list) {
             if (StrFind(unit->monster_info->name, name) == 0) {
                 return unit;
             }
         }
 
-        for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
-            Unit* unit = *pos++;
+        for (Unit* unit : g_ServerUnits->unit_list) {
             if (StrFind(unit->monster_info->name, name) == 0) {
                 return unit;
             }
@@ -1031,8 +1029,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
         if (first_player->main_unit == nullptr) { // 59d69b: nothing is searched without a main unit
             return nullptr;
         }
-        for (auto pos = first_player->unit_list->unit_list.begin(); pos != first_player->unit_list->unit_list.end();) {
-            Unit* unit = *pos++;
+        for (Unit* unit : first_player->unit_list->unit_list) {
             if (unit->server_id - 21 == idx) {
                 return unit;
             }
@@ -1040,8 +1037,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
 
 #ifndef A2CLIENT
         // A2SERVER_PATCH deviation: examine every unit.
-        for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
-            Unit* unit = *pos++;
+        for (Unit* unit : g_ServerUnits->unit_list) {
             if (unit->server_id - 21 == idx) {
                 return unit;
             }
@@ -1786,8 +1782,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                 g_World->diplomacy.diplomacy[self_id][player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
 
                 // Walk all non-AI players and update alliance / vision masks.
-                for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
-                    Player* p = *node++;
+                for (Player* p : g_PlayersList->list) {
                     auto p_id = p->player_id;
                     if (p->is_ai != 0 || p_id == player_id) {
                         continue;
@@ -1873,8 +1868,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     }
 
     // Send updated terrain/diplomacy state to every non-AI player.
-    for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
-        Player* p = *node++;
+    for (Player* p : g_PlayersList->list) {
         if (p != nullptr && p->is_ai == 0) {
             g_NetStru1_main.SendVisibilityState(p);
         }
@@ -1933,8 +1927,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     // Send any active area effects to the player.
     if (this->object_lists->effects_list != nullptr) {
         std::list<SpellEffect*>& effect_list = this->object_lists->effects_list->list;
-        for (auto node = effect_list.begin(); node != effect_list.end(); ) {
-            SpellEffect* effect = *node++;
+        for (SpellEffect* effect : effect_list) {
             if (effect == nullptr) {
                 continue;
             }
@@ -2365,8 +2358,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         g_World->diplomacy.diplomacy[partner_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
 
         // Set team pairing bytes and vision masks.
-        for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
-            Player* other = *node++;
+        for (Player* other : g_PlayersList->list) {
 
             if (other != nullptr && other->is_ai == 0 && player->player_id != other->player_id) {
                 int16_t other_id = other->player_id;
@@ -3026,8 +3018,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
     }
 
     if (g_ServerUnits != nullptr) {
-        for (auto it = g_ServerUnits->unit_list.begin(); it != g_ServerUnits->unit_list.end();) {
-            Unit* u = *it++;
+        for (Unit* u : g_ServerUnits->unit_list) {
             if (u == nullptr || u->position == nullptr) {
                 continue;
             }
@@ -3047,8 +3038,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
     }
 
     if (srv != nullptr && srv->object_lists != nullptr && srv->object_lists->building_list != nullptr) {
-        for (auto it = srv->object_lists->building_list->begin(); it != srv->object_lists->building_list->end();) {
-            Building* b = *it++;
+        for (Building* b : *srv->object_lists->building_list) {
             if (b == nullptr || b->position == nullptr) {
                 continue;
             }
@@ -4661,8 +4651,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             uint8_t spell_id = BOOK_POS_TO_SPELL_ID[packet_order->slot];
             packet_order->slot = spell_id;
             // Find hero unit in group that matches the spell type
-            for (auto node = group->unit_list.begin(); node != group->unit_list.end(); ) {
-                Unit* u = *node++;
+            for (Unit* u : group->unit_list) {
                 // An empty book position (spell id 0) is skipped, and cast_spell keeps the last
                 // non-null spell when a later member lacks this spell (504ec1-504ef4).
                 if (u && u->spell_book && spell_id != 0) {
@@ -5609,8 +5598,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             const uint16_t* modification = modification_copy.data();
 
-            for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
-                Player* other = *node++;
+            for (Player* other : g_PlayersList->list) {
                 if (!other) {
                     break;
                 }
@@ -6454,8 +6442,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
         for (int i = 0; i < 16; i++) {
             bool used = false;
 
-            for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
-                Player* pl = *pos++;
+            for (Player* pl : g_PlayersList->list) {
                 if (pl->color_slot == i && pl->is_ai == 0) {
                     used = true;
                     break;
@@ -7370,8 +7357,7 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
         if (bVar7) {
             bool has = false;
             Player* pl = g_PlayersList->list.front();
-            for (auto it = pl->unit_list->unit_list.begin(); it != pl->unit_list->unit_list.end();) {
-                Unit* u = *it++;
+            for (Unit* u : pl->unit_list->unit_list) {
                 if (u->server_id == serverID) {
                     has = true;
                     break;
@@ -7656,8 +7642,7 @@ void Server::SaveSack(Sack* sack) {
 
     DiskFile file;
     PacketUnitStateVec packet;
-    for (auto pos = sack->inventory->items.begin(); pos != sack->inventory->items.end();) {
-        Item* item = *pos++;
+    for (Item* item : sack->inventory->items) {
         item->StoreToPacket(&packet, 0);
         packet.entry_count++;
     }
@@ -8187,8 +8172,7 @@ ServerObjectLists::~ServerObjectLists() {
 
 // 554b03 (client: 534ac8) - Clear unit vision mask bits for player across this sack list
 void SackList::ClearSentToMask(Player* player) {
-    for (auto pos = this->list.begin(); pos != this->list.end();) {
-        Sack* sack = *pos++;
+    for (Sack* sack : this->list) {
         
         if (sack) {
             sack->sent_to_mask = sack->sent_to_mask & ~player->vision_sharing_id;
@@ -8287,8 +8271,7 @@ int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money
 void SackList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << static_cast<int32_t>(this->list.size());
-        for (auto pos = this->list.begin(); pos != this->list.end();) {
-            Sack* sack = *pos++;
+        for (Sack* sack : this->list) {
             ar.WriteObject(sack);
         }
     } else {
@@ -8386,8 +8369,7 @@ SpellEffectList::SpellEffectList() {}
 
 // 55c213 (client: 537309)
 void SpellEffectList::FixupPointers() {
-    for (auto pos = this->list.begin(); pos != this->list.end();) {
-        SpellEffect* eff = *pos++;
+    for (SpellEffect* eff : this->list) {
         if (eff != nullptr) {
             eff->FixupPointers();
         }
@@ -8411,8 +8393,7 @@ SpellEffectList::~SpellEffectList() {
 void SpellEffectList::Serialize(BinaryArchive& ar) {
     if (ar.IsStoring()) {
         ar << static_cast<int32_t>(this->list.size());
-        for (auto it = this->list.begin(); it != this->list.end();) {
-            SpellEffect* effect = *it++;
+        for (SpellEffect* effect : this->list) {
             ar.WriteObject(effect);
         }
     } else {

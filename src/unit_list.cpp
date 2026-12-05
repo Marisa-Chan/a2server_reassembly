@@ -442,8 +442,7 @@ void UnitList::RegenTick() {
 // 557ab0 (client: 535b90) - Check if player has a rewarded unit
 int UnitList::CountKillableMonsters() {
     int32_t count = 0;
-    for (auto it = this->unit_list.begin(); it != this->unit_list.end(); ) {
-        Unit* unit = *it++;
+    for (Unit* unit : this->unit_list) {
         if (unit->summon_id == 0 && unit->hp > -10 && unit_type::monster_first <= unit->typeId && unit->typeId <= unit_type::skeleton_mage_b) {
             // Ghost.1, F_Zombie.1 and F_Skeleton.1 are excluded. They can be "summoned" via "raise dead".
             if ((unit->typeId != unit_type::ghost || unit->face != 1) && unit->typeId != unit_type::zombie && unit->typeId != unit_type::skeleton) {

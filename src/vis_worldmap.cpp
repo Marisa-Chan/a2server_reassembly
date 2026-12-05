@@ -89,8 +89,7 @@ void VisGlobalMap::Draw() {
                 this->ballmap->DrawSubRectMasked(screen_x + pt.x - w / 2, screen_y + pt.y - h / 2, 0, 0, w, h);
             }
         }
-        for (auto pos = ScenarioGetAvailableLocations()->begin(); pos != ScenarioGetAvailableLocations()->end();) {
-            ScenarioLocation* loc = *pos++;
+        for (ScenarioLocation* loc : *(ScenarioGetAvailableLocations())) {
             Point loc_pt = loc->GetRect().TopLeft();
             if (this->umoirMapMode == 0) {
                 if (this->currentLocationPoint != Point(loc_pt.x, loc_pt.y)) {
@@ -753,8 +752,7 @@ void VisGlobalMap::OnMapClick() {
     mouse -= Size(screen_pt.x, screen_pt.y);
     int32_t best_dist = 0x7FFFFFFF;
     ScenarioLocation* best_loc = nullptr;
-    for (auto pos = ScenarioGetAvailableLocations()->begin(); pos != ScenarioGetAvailableLocations()->end();) {
-        ScenarioLocation* loc = *pos++;
+    for (ScenarioLocation* loc : *(ScenarioGetAvailableLocations())) {
         Point loc_pt = loc->GetRect().TopLeft();
         int32_t dist = (loc_pt.x - mouse.x) * (loc_pt.x - mouse.x)
             + (loc_pt.y - mouse.y) * (loc_pt.y - mouse.y);

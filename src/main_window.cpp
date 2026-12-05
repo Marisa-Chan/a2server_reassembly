@@ -178,8 +178,7 @@ static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wPar
             // give the admin commands. Without one (dedicated server) it is logged
             // and dropped.
             Player* console_player = nullptr;
-            for (auto it = g_NetStru1_main.active_connects.begin(); it != g_NetStru1_main.active_connects.end();) {
-                NetClientPeer* cli = *it++;
+            for (NetClientPeer* cli : g_NetStru1_main.active_connects) {
                 if (cli->is_local_player != 0 && g_PlayersList != nullptr) {
                     console_player = g_PlayersList->FindById(cli->player_id);
                     break;
@@ -426,8 +425,7 @@ void ServerControlDialog::OnKickPlayer() {
 
     Player* selected = nullptr;
 
-    for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end(); ++it) {
-        Player* player = *it;
+    for (Player* player : g_PlayersList->list) {
         if (player->is_ai == 0) {
             if (index == target_index) {
                 selected = player;
@@ -2490,8 +2488,7 @@ void MainWindow::ServerTickPump() {
 
     ::SendMessageA(this->players_list_box_hwnd, LB_RESETCONTENT, 0, 0);
 
-    for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end(); ) {
-        Player* pl = *it++;
+    for (Player* pl : g_PlayersList->list) {
         if (pl->is_ai == 0) {
             std::string s = pl->name;
             if (pl->is_logged_in == 0) {
@@ -2512,8 +2509,7 @@ void MainWindow::ServerTickPump() {
     
     if (sel >= 0) {
         int i = 0;
-        for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end(); ) {
-            Player* pl = *it++;
+        for (Player* pl : g_PlayersList->list) {
             if (pl->is_ai == 0) {
                 if (i == sel) {
                     selpl = pl;
