@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <afx.h>
+#include "core/str_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"
 #include "table.h"
@@ -22,7 +23,7 @@ extern void* g_ItemNamePktData; // 65fbb8 - item name packet area
 
 Item* __cdecl ReadItem(uint8_t** packet_data); // 4f499b (client: 4f63b9)
 void LoadItemNames(); // 475988 (client: 4796d8)
-void ParseEffectString(const CString& effect_str, std::list<Effect*>* effects); // 540daa (client: 52845f) - parse effect string into effects list
+void ParseEffectString(const std::string& effect_str, std::list<Effect*>* effects); // 540daa (client: 52845f) - parse effect string into effects list
 int32_t TotalEffectPrice(Item* item); // 54f176 (client: 530f95) - total EffectPrice() of all effects
 
 namespace item_slot {
@@ -192,14 +193,14 @@ public: // VTable at 60f498.
 
 public:
     Item(); // 547f80 (client: 52cb56) - default constructor (blank item)
-    Item(const CString& name); // 5480e3 (client: 52ccb9) - construct item from name string
+    Item(const std::string& name); // 5480e3 (client: 52ccb9) - construct item from name string
     Item(uint8_t type, uint8_t subtype); // 54800e (client: 52cbe4) - construct item from type and subtype
     Item(const Item* src); // 54842a (client: 52cfd3) - copy constructor
     void InitFromTemplate(uint8_t slot); // 5482ab (client: 52ce60) - init item fields from magic_items table
     void AddEffect(Effect* effect); // 548faa (client: 52d6a0) - Add effect to item
     int IsArtifact(); // 548f07 (client: none) - IsArtifact: returns 1 if the item has magic and price 2.
     int IsCheatCreatable(); // 548f6a (client: 52d660) - Returns 1 if this item template can be given via #create cheat
-    void ApplyPropertyString(const CString& str); // 548f3f (client: 52d635) - Apply special property string to item effects, then call CalcValue
+    void ApplyPropertyString(const std::string& str); // 548f3f (client: 52d635) - Apply special property string to item effects, then call CalcValue
     void RecalcFromTemplate(); // 54a0be (client: none) - Recalculate item properties from template data
 
     Effect* FindCastSpellEffect(); // 548e4e (client: 52d5e7) - Find the cast-spell Effect on this item (returns nullptr if none)
@@ -253,7 +254,7 @@ public: // VTable at 60f508.
 
 public:
     Armor(); // 54f2e9 (client: 53109a) - default constructor
-    Armor(const CString& name); // 54f361 (client: 531112) - construct from name string
+    Armor(const std::string& name); // 54f361 (client: 531112) - construct from name string
     Armor(uint8_t shape_id, uint8_t material_id, uint8_t item_data_id); // 54f5ab (client: 5312f4)
     Armor(const Armor* src); // 54f9ed (client: 5316b4) - copy constructor
     void LoadInfo(); // 54f634 (client: 53137d)
@@ -280,7 +281,7 @@ public: // VTable at 60f560.
 
 public:
     Shield(); // 54fe1b (client: 531ad2) - default constructor
-    Shield(const CString& name); // 54fe8e (client: 531b45) - construct from name string
+    Shield(const std::string& name); // 54fe8e (client: 531b45) - construct from name string
     Shield(uint8_t shape_id, uint8_t material_id, uint8_t item_data_id); // 5500fa (client: 531da6)
     Shield(const Shield* src); // 550467 (client: 53208c) - copy constructor
 
@@ -307,7 +308,7 @@ public: // VTable at 60f5b8.
 
 public:
     Weapon(); // 550872 (client: 532484) - default constructor
-    Weapon(const CString& name); // 550929 (client: 53252a) - construct weapon from name string
+    Weapon(const std::string& name); // 550929 (client: 53252a) - construct weapon from name string
     Weapon(uint8_t shape_id, uint8_t material_id, uint8_t item_data_id); // 550b8f (client: 532729)
     Weapon(const Weapon* src); // 5511ee (client: 532cfa) - copy constructor
     void LoadEquipInfo(WorldEquip* params); // 550e26 (client: 5329b4)

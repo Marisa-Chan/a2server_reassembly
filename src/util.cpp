@@ -75,15 +75,15 @@ uint8_t __cdecl ToLowerChar(uint8_t c) {
 
 
 // 43d1a9 (client: 43f5b9)
-CString XorRegString(const CString& str) {
+std::string XorRegString(const std::string& str) {
 #ifdef A2CLIENT
     const int32_t key = 0x9c; // client Allods2.exe
 #else
     const int32_t key = 0x1c;
 #endif
-    CString tmp = str;
-    for (int i = 0; i < str.GetLength(); i++) {
-        tmp.SetAt(i, tmp[i] ^ (i + key));
+    std::string tmp = str;
+    for (int i = 0; i < static_cast<int32_t>(str.size()); i++) {
+        tmp[i] = tmp[i] ^ (i + key);
     }
     return tmp;
 }
@@ -103,11 +103,11 @@ void pathStrCpy(const char* src, char* dst) {
 
 // 527de3 (client: 516dbd)
 void __cdecl ReportWarning(const char* warn) {
-    CString str;
-    str.Format("WARNING!\n%s", warn);
+    std::string str;
+    str = StrFormat("WARNING!\n%s", warn);
 
     // The original formats the message and discards it without ever printing it (likely debug-only). But we're gonna print it.
-    puts(str);
+    puts(str.c_str());
 }
 
 // 51fd7d (client: 50feed)

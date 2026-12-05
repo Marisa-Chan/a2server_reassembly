@@ -6,6 +6,7 @@
 #include "2darray.h"
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
@@ -26,10 +27,10 @@ class TokenPos;
 class Unit;
 struct World;
 
-extern CString g_MissionText; //660f2c
-extern CString g_MissionBriefing; //660de8
-extern std::vector<CString> g_MissionFailures; //660f18
-extern std::vector<CString> g_MissionSubjs; //660ea8
+extern std::string g_MissionText; //660f2c
+extern std::string g_MissionBriefing; //660de8
+extern std::vector<std::string> g_MissionFailures; //660f18
+extern std::vector<std::string> g_MissionSubjs; //660ea8
 
 
 namespace obstacle_flag {
@@ -445,30 +446,9 @@ struct ScenarioLocation {
 };
 
 
-void __cdecl MissionGetBriefing(CString* out); // 4e13db (client: 4e5d5c)
-void __cdecl MissionGetFailure(int32_t idx, CString* out); // 4e14a4 (client: 4e5e25)
-void __cdecl MissionGetTips(int32_t idx, CString* out); // 4e15b9 (client: 4e5f3a)
-inline void MissionGetTips(int32_t idx, std::string* out) {
-    CString tmp;
-    MissionGetTips(idx, &tmp);
-    if (out != nullptr) {
-        *out = static_cast<const char*>(tmp);
-    }
-}
-void __cdecl MissionGetSubj(int32_t idx, CString* out); // 4e16ce (client: 4e604f)
-void __cdecl MissionGetLocName(int32_t t, int32_t idx, CString* out); // 4e17e3 (client: 4e6164)
-inline void MissionGetLocName(int32_t t, int32_t idx, std::string* out) {
-    CString tmp;
-    MissionGetLocName(t, idx, &tmp);
-    if (out != nullptr) {
-        *out = static_cast<const char*>(tmp);
-    }
-}
-void __cdecl MissionGetDescription(int32_t t, int32_t idx, CString* out); // 4e1915 (client: 4e6296)
-inline void MissionGetDescription(int32_t t, int32_t idx, std::string* out) {
-    CString tmp;
-    MissionGetDescription(t, idx, &tmp);
-    if (out != nullptr) {
-        *out = static_cast<const char*>(tmp);
-    }
-}
+void __cdecl MissionGetBriefing(std::string* out); // 4e13db (client: 4e5d5c)
+void __cdecl MissionGetFailure(int32_t idx, std::string* out); // 4e14a4 (client: 4e5e25)
+void __cdecl MissionGetTips(int32_t idx, std::string* out); // 4e15b9 (client: 4e5f3a)
+void __cdecl MissionGetSubj(int32_t idx, std::string* out); // 4e16ce (client: 4e604f)
+void __cdecl MissionGetLocName(int32_t t, int32_t idx, std::string* out); // 4e17e3 (client: 4e6164)
+void __cdecl MissionGetDescription(int32_t t, int32_t idx, std::string* out); // 4e1915 (client: 4e6296)

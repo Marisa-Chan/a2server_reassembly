@@ -75,7 +75,7 @@ Effect::Effect() {
 
 
 // 53ec55 (client: 52678c)
-Effect::Effect(const CString& name) {
+Effect::Effect(const std::string& name) {
     Effect* tmp = CreateFromString(name);
     if (tmp) {
         this->effect_id = tmp->effect_id;
@@ -682,9 +682,9 @@ int32_t Effect::CalcEffectLevel(int32_t budget, int32_t magic_volume) {
 }
 
 // 541a5d (client: 528f6d)
-int32_t Effect::ParseUsage(CString* str, int32_t* out_value) {
-    str->TrimLeft();
-    str->TrimRight();
+int32_t Effect::ParseUsage(std::string* str, int32_t* out_value) {
+    StrTrimLeft(*str);
+    StrTrimRight(*str);
 
     if (*str == "permanent") {
         return USAGE_PERMANENT;
@@ -692,24 +692,24 @@ int32_t Effect::ParseUsage(CString* str, int32_t* out_value) {
     if (*str == "singleuse") {
         return USAGE_SINGLE_USE;
     }
-    int32_t pos = str->Find("charges");
+    int32_t pos = StrFind(*str, "charges");
     if (pos != -1) {
-        *str = str->Right(str->GetLength() - pos - 8);
-        str->TrimLeft();
+        *str = StrRight(*str, static_cast<int32_t>(str->size()) - pos - 8);
+        StrTrimLeft(*str);
         *out_value = Effect::AtoI(str);
         return USAGE_CHARGES;
     }
-    pos = str->Find("duration");
+    pos = StrFind(*str, "duration");
     if (pos != -1) {
-        *str = str->Right(str->GetLength() - pos - 9);
-        str->TrimLeft();
+        *str = StrRight(*str, static_cast<int32_t>(str->size()) - pos - 9);
+        StrTrimLeft(*str);
         *out_value = Effect::AtoI(str);
         return USAGE_DURATION;
     }
-    pos = str->Find("continuous");
+    pos = StrFind(*str, "continuous");
     if (pos != -1) {
-        *str = str->Right(str->GetLength() - pos - 11);
-        str->TrimLeft();
+        *str = StrRight(*str, static_cast<int32_t>(str->size()) - pos - 11);
+        StrTrimLeft(*str);
         *out_value = Effect::AtoI(str);
         return USAGE_CONTINUOUS;
     }
@@ -729,31 +729,31 @@ static const char* const g_EffectNames[50] = {
 };
 
 // 541046 (client: 5285cb)
-Effect* Effect::CreateFromString(const CString& effect_str) {
-    if (effect_str.GetLength() == 0) {
+Effect* Effect::CreateFromString(const std::string& effect_str) {
+    if (static_cast<int32_t>(effect_str.size()) == 0) {
         return nullptr;
     }
 
-    CString name;    // effect name part (before '=')
-    CString value;   // first part after '=' (before ',' or ':')
-    CString subpart; // part before ':' when present
-    CString str = effect_str;
+    std::string name;    // effect name part (before '=')
+    std::string value;   // first part after '=' (before ',' or ':')
+    std::string subpart; // part before ':' when present
+    std::string str = effect_str;
     Effect* effect = new Effect();
     str += ',';
-    str.MakeLower();
+    StrMakeLower(str);
 
-    int32_t eq_pos = str.Find('=');
+    int32_t eq_pos = StrFind(str, '=');
     if (eq_pos == -1) {
         delete effect;
         return nullptr;
     }
 
-    name = str.Left(eq_pos);
-    name.TrimLeft();
-    name.TrimRight();
-    str = str.Right(str.GetLength() - eq_pos - 1);
-    str.TrimLeft();
-    str.TrimLeft();
+    name = StrLeft(str, eq_pos);
+    StrTrimLeft(name);
+    StrTrimRight(name);
+    str = StrRight(str, static_cast<int32_t>(str.size()) - eq_pos - 1);
+    StrTrimLeft(str);
+    StrTrimLeft(str);
 
     int32_t effect_id = 0;
     for (int32_t i = 0; i < 50; i++) {
@@ -768,20 +768,20 @@ Effect* Effect::CreateFromString(const CString& effect_str) {
     }
     effect->effect_id = effect_id;
 
-    int32_t colon_pos = str.Find(':');
-    int32_t comma_pos = str.Find(',');
-    value = str.Left(comma_pos);
-    value.TrimLeft();
-    value.TrimRight();
-    str = str.Right(str.GetLength() - comma_pos - 1);
+    int32_t colon_pos = StrFind(str, ':');
+    int32_t comma_pos = StrFind(str, ',');
+    value = StrLeft(str, comma_pos);
+    StrTrimLeft(value);
+    StrTrimRight(value);
+    str = StrRight(str, static_cast<int32_t>(str.size()) - comma_pos - 1);
 
     int32_t usage_flags;
     if (colon_pos < comma_pos && colon_pos != -1) {
-        subpart = value.Left(colon_pos);
-        subpart.TrimLeft();
-        subpart.TrimRight();
-        value = value.Right(value.GetLength() - colon_pos - 1);
-        value.TrimLeft();
+        subpart = StrLeft(value, colon_pos);
+        StrTrimLeft(subpart);
+        StrTrimRight(subpart);
+        value = StrRight(value, static_cast<int32_t>(value.size()) - colon_pos - 1);
+        StrTrimLeft(value);
 
         int32_t parsed_value = 0;
         if (effect_id == modifier::castspell || effect_id == modifier::teachspell) {
@@ -830,17 +830,17 @@ Effect* Effect::CreateFromString(const CString& effect_str) {
 }
 
 // 54180c (client: 528d43)
-void Effect::ParseDmg(CString* str, uint8_t* dmg_min, uint8_t* dmg_spread) {
-    int32_t dash_pos = str->Find('-');
+void Effect::ParseDmg(std::string* str, uint8_t* dmg_min, uint8_t* dmg_spread) {
+    int32_t dash_pos = StrFind(*str, '-');
     if (dash_pos == -1) {
         return;
     }
-    CString left = str->Left(dash_pos);
-    CString right = str->Right(str->GetLength() - dash_pos - 1);
-    left.TrimLeft();
-    left.TrimRight();
-    right.TrimLeft();
-    right.TrimRight();
+    std::string left = StrLeft(*str, dash_pos);
+    std::string right = StrRight(*str, static_cast<int32_t>(str->size()) - dash_pos - 1);
+    StrTrimLeft(left);
+    StrTrimRight(left);
+    StrTrimLeft(right);
+    StrTrimRight(right);
     *dmg_min = (uint8_t)Effect::AtoI(&left);
     *dmg_spread = (uint8_t)Effect::AtoI(&right) - *dmg_min;
 }
@@ -856,7 +856,7 @@ static const char* const g_SpellNames[30] = {
 };
 
 // 541963 (client: 528e94)
-int32_t Effect::GetSpellIDByName(CString* name) {
+int32_t Effect::GetSpellIDByName(std::string* name) {
     for (int32_t i = 0; i < 30; i++) {
         if (*name == g_SpellNames[i]) {
             return i;
@@ -866,19 +866,19 @@ int32_t Effect::GetSpellIDByName(CString* name) {
 }
 
 // 5418f1 (client: 528e22)
-int32_t Effect::_StrToInt(CString* str) {
-    str->TrimLeft();
-    str->TrimRight();
-    CString span = str->SpanIncluding("+1234567890");
+int32_t Effect::_StrToInt(std::string* str) {
+    StrTrimLeft(*str);
+    StrTrimRight(*str);
+    std::string span = StrSpanIncluding(*str, "+1234567890");
     return Effect::AtoI(&span);
 }
 
 // 5419c3 (client: 528edb)
-int32_t Effect::AtoI(CString* str) {
+int32_t Effect::AtoI(std::string* str) {
     int32_t value = 0;
-    if (str->GetLength() != 0) {
-        *str = str->SpanIncluding("+-1234567890");
-        sscanf(*str, "%d", &value);
+    if (static_cast<int32_t>(str->size()) != 0) {
+        *str = StrSpanIncluding(*str, "+-1234567890");
+        sscanf((*str).c_str(), "%d", &value);
     }
     return value;
 }

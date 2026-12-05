@@ -240,7 +240,7 @@ void Inn::InnCreateQuests(Player* player) {
             // quest_change_kill_n_count hook (562996): rebalanced ranges
             // plus the player's quest_mob_count preference
             {
-                settings::PlayerSettings* ps = settings::Find((const char*)player->name);
+                settings::PlayerSettings* ps = settings::Find(player->name.c_str());
                 int desired = ps != nullptr ? ps->quest_mob_count : 0;
                 int min_mobs = 0, max_mobs = 0;
                 if (candidate.count < 2) {
@@ -1032,7 +1032,7 @@ void Inn::InnReward(Player* player) {
 
     // --- Phase 4: Scrolls ---
     for (int i = 0; i < ScrollsList.size(); i++) {
-        CString scroll_name(ScrollsList[i]);
+        std::string scroll_name(ScrollsList[i]);
         Item* scroll = new Item(scroll_name);
 
         int32_t exp_800 = scroll->worth * 800;
@@ -1075,7 +1075,7 @@ void Inn::InnReward(Player* player) {
         for (int i = 0; i < TeachSpellIDs.size(); i++) {
             int32_t known_spells = player->main_unit->spell_book->CalcSpellMask();
             if ((known_spells & (1 << TeachSpellIDs[i])) == 0) {
-                CString book_name(TeachSpellBooks[i]);
+                std::string book_name(TeachSpellBooks[i]);
                 Item* book = new Item(book_name);
 
                 book->ApplyPropertyString(TeachSpellMagics[i]);

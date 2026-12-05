@@ -189,10 +189,10 @@ void UnitList::ProcessTick() {
                         // player_killed hook (557005)
                         TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), Config::KilledExpMult);
                         #endif
-                        CString msg;
+                        std::string msg;
                         uint8_t y = unit->position->GetY();
                         uint8_t x = unit->position->GetX();
-                        msg.Format("Player %s killed by %s ID=%d at %d,%d", (const char*)unit->pOwner->name, (const char*)unit->last_hit_by->monster_info->name, unit->last_hit_by->building_id, x, y);
+                        msg = StrFormat("Player %s killed by %s ID=%d at %d,%d", unit->pOwner->name.c_str(), unit->last_hit_by->monster_info->name.c_str(), unit->last_hit_by->building_id, x, y);
                         LogMessage(msg);
                         if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
                             if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && unit->last_hit_by->pOwner != nullptr) {
@@ -225,8 +225,8 @@ void UnitList::ProcessTick() {
                         TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), Config::DeathExpMult);
                         #endif
 
-                        CString msg;
-                        msg.Format("Player %s has died.", (const char*)unit->pOwner->name);
+                        std::string msg;
+                        msg = StrFormat("Player %s has died.", unit->pOwner->name.c_str());
                         LogMessage(msg);
                     }
                     unit->last_hit_by = nullptr;
@@ -255,11 +255,11 @@ void UnitList::ProcessTick() {
                         TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), Config::PKExpMult);
                         #endif
 
-                        CString msg;
+                        std::string msg;
                         uint8_t y = unit->position->GetY();
                         uint8_t x = unit->position->GetX();
                         // pkill_msg hook (556C0F): pushes killer owner name (unit->last_hit_by->pOwner->name).
-                        msg.Format("Player %s pkilled by %s at %d,%d", (const char*)unit->pOwner->name, (const char*)unit->last_hit_by->pOwner->name, x, y);
+                        msg = StrFormat("Player %s pkilled by %s at %d,%d", unit->pOwner->name.c_str(), unit->last_hit_by->pOwner->name.c_str(), x, y);
                         LogMessage(msg);
                         uint32_t kill_sphere = 0;
                         if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {

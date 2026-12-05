@@ -75,17 +75,17 @@ uint32_t StrToUInt(const std::string& s) {
 
 // Solo-mode name prefixes (srvmgr solo.cpp): '@' ironman, '!' pure, '_' legend.
 bool IsIronPlayer(const Unit* unit) {
-    const char* name = unit->pOwner != nullptr ? (const char*)unit->pOwner->name : "";
+    const char* name = unit->pOwner != nullptr ? unit->pOwner->name.c_str() : "";
     return name[0] == '@';
 }
 
 bool IsPurePlayer(const Unit* unit) {
-    const char* name = unit->pOwner != nullptr ? (const char*)unit->pOwner->name : "";
+    const char* name = unit->pOwner != nullptr ? unit->pOwner->name.c_str() : "";
     return name[0] == '!';
 }
 
 bool IsGigaPlayer(const Unit* unit) {
-    const char* name = unit->pOwner != nullptr ? (const char*)unit->pOwner->name : "";
+    const char* name = unit->pOwner != nullptr ? unit->pOwner->name.c_str() : "";
     return name[0] == '_';
 }
 

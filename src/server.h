@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
 #include "core/datetime.h"
@@ -40,8 +41,8 @@ extern UnitList* g_UnitPool;   // Pool of server units for summoning/reuse (0x6B
 extern UnitList* g_ServerUnits;  // Global server unit list (0x6CDB3C) - used for AddTailAllocId
 
 struct PasswordManager {
-    std::vector<CString> content;
-    CString fname;
+    std::vector<std::string> content;
+    std::string fname;
     DateTime date;
 
     void OpenFile(const char* name); // 4f6bf9 (client: 4f7d8c)
@@ -122,7 +123,7 @@ public: // Virtual table at 0060ec18.
 public:
     void CreateBuildings(MapAlm* alm); // 59c56e (client: 56b41e) - CreateBuildings
     void SpawnRandomSacks(int count); // 59fc97 (client: 56eb47) - Spawn 'count' random sacks on the map; count=0 defaults to max(10, map_width/4).
-    int LoadMap(CString mapName); // 59b7ea (client: 56a69a) - Load ALM map file
+    int LoadMap(std::string mapName); // 59b7ea (client: 56a69a) - Load ALM map file
     void CreatePlayers(MapAlm* alm); // 59c3fb (client: 56b2ab)
     void CreateUnits(MapAlm* alm); // 59cd45 (client: 56bbf5)
     void LoadTriggers(MapAlm* alm, int flag); // 59d891 (client: 56c741)
@@ -132,7 +133,7 @@ public:
 
     Unit* GetScenarioScriptUnit(std::unordered_map<int32_t, Unit*>& umap, uint32_t idx); // 59d3c0 (client: 56c270)
     Unit* GetScenarioScriptHero(uint32_t idx); // 59d664 (client: 56c514)
-    static Unit* GetScenarioScriptPCUnit(CString name); // 59d4b8 (client: 56c368) - cdecl in the binary, takes the name by value
+    static Unit* GetScenarioScriptPCUnit(std::string name); // 59d4b8 (client: 56c368) - cdecl in the binary, takes the name by value
     Group* GetScenarioScriptGroup(std::unordered_map<int32_t, Group*>& gmap, uint32_t idx); // 59d808 (client: 56c6b8)
     Player* GetScenarioScriptPlayer(std::unordered_map<int32_t, Player*>& gmap, uint32_t idx); // 59d77f (client: 56c62f)
 
@@ -163,8 +164,8 @@ public:
     void ResetArenaRound(int end_reason); // 4fa78e (client: none)
     void KickAllPlayers(); // 4f8831 (client: none)
     void HatKeepaliveTick(); // 4f0ecf (client: none)
-    int LoadGame(CString map_name); // 4f1471 (client: 4f44d5) - Load map / saved game
-    int LoadSavedGame(const CString& filename); // 4edb83 (client: 4f2955) - Load saved game file
+    int LoadGame(std::string map_name); // 4f1471 (client: 4f44d5) - Load map / saved game
+    int LoadSavedGame(const std::string& filename); // 4edb83 (client: 4f2955) - Load saved game file
     void SetupArenaFileList(); // 4fa01f (client: none) - Arena mode file list setup
 
     Human* LoadCharacter(void* data, int32_t size, Player* player); // 4ef4e7 (client: 4f346b) - Load character from saved packet.
@@ -173,8 +174,8 @@ public:
     void EnsurePlayerGroup(Player* player); // 5013d4 (client: 4fb99d)
     void UpdateHatAnnounce(); // 4f4570 (client: 4f5e75)
     void ProcessHatConnections(); // 4f0d58 (client: none)
-    void GetArenaFrags(CString* name, int32_t* frags); // 4fa4bb (client: none)
-    void AddArenaFrags(CString* name, int32_t flag); // 4fa348 (client: none)
+    void GetArenaFrags(std::string* name, int32_t* frags); // 4fa4bb (client: none)
+    void AddArenaFrags(std::string* name, int32_t flag); // 4fa348 (client: none)
     void HandleArenaPlayer(Player* player); // 4fa551 (client: none) - Arena mode player entry handler
     void SendWorldState(Player* player, int32_t enter_world); // 4ff937 (client: 4faab6) - Mission join: send full world state to connecting player
 
@@ -183,7 +184,7 @@ public:
     void SpawnRandomSack(); // 4f8b74 (client: none) - Spawn random sack on map
     void SaveSack(Sack* sack); // 4f9b9e (client: none) - Save sack to file
     void PrepareSackPickup(class Sack* sack); // 4f9ad3 (client: none) - Pre-process a sack before pickup
-    Human* SummonUnit(CString* unit_name, class Unit* origin, int is_hero); // 509879 (client: 50157b) - Summon a unit; returns the new unit (or nullptr on failure)
+    Human* SummonUnit(std::string* unit_name, class Unit* origin, int is_hero); // 509879 (client: 50157b) - Summon a unit; returns the new unit (or nullptr on failure)
     void ProcessHatPackets(); // 509042 (client: none)
     void UpdateMissionResults(); // 5096e4 (client: 5014cc)
     void Tick(); // 5090a7 (client: 5010c9)
@@ -191,7 +192,7 @@ public:
     void ProcessHatPacket(Packet* pkt); // 5088df (client: none)
     void LoadSavedSacks(); // 4f950f (client: none)
     void UpdateMissionResult(Player* player); // 5090fa (client: 501114)
-    void CheatCommand(Player* player, CString cheat_string); // 502d0b (client: 4fcab0)
+    void CheatCommand(Player* player, std::string cheat_string); // 502d0b (client: 4fcab0)
 
     int ConnectToHat(); // 4f0bef (client: none) - Connect to hat server
     int Start(int mode); // 4f06f5 (client: 4f4116)
@@ -211,12 +212,12 @@ public:
     CowardActivation coward_activation;
     int32_t send_full_state;
     int32_t multiplayer; // Is server flag?
-    CString base_dir;
+    std::string base_dir;
     ServerObjectLists* object_lists;
     uint8_t gap_0x80[8];
     HANDLE thread_handle;
     int32_t gap_0x8c;
-    CString current_map_name;
+    std::string current_map_name;
     uint32_t has_world_state;
     MapLoader map_loader;
     uint32_t map_code;
@@ -245,12 +246,12 @@ public:
     int32_t total_ms;
     int32_t tic16;
     int32_t max_window_ms;
-    CString current_map_title;
+    std::string current_map_title;
     int32_t MapLevel;
     uint32_t gap_0x1d0;
     uint32_t hat_logged_in;
     uint32_t hat_disconnect_tick;
-    std::vector<CString> FileList;
+    std::vector<std::string> FileList;
     uint32_t hat_upload_tick;
     uint32_t hat_id;
     uint32_t hat_ping_tick;
@@ -262,7 +263,7 @@ public:
     uint32_t hat_announce_tick;
     uint32_t hat_announce_player_index;
     uint32_t sacks_loaded;
-    std::vector<CString> arena_names;
+    std::vector<std::string> arena_names;
     std::vector<uint32_t> arena_scores;
     int32_t map_elapsed_time;
     int32_t map_elapsed_time2;
@@ -282,19 +283,19 @@ public:
     Inn* FindInnFor(Unit* unit);
     #endif
     Player* FindPlayerById(uint16_t player_id); // 502b4a (client: 4fc8f1)
-    void SaveGame(CString* str); // 4ed2dc (client: 4f25d6)
+    void SaveGame(std::string* str); // 4ed2dc (client: 4f25d6)
     void SendMapInfo(Player* player); // 4ff878 (client: 4fa9f7)
     void ProcessClientPacket(Packet* packet); // 504a96 (client: 4fdea5)
 
     void SignalGameStart(int32_t start_kind); // 4f94c0 (client: none)
-    int  JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1, CString name, CString login,
+    int  JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1, std::string name, std::string login,
                     void* Block, int32_t block_size, int32_t team_id); // 4fc644 (client: none)
 
     void SerializeGame(BinaryArchive& ar); // 4f3188 (client: 4f54f6) - deserialise saved game state from archive
 
-    void Allods2_JoinPlayer(int32_t id, int32_t, CString name, NetClientPeer* client, uint32_t); // server: none (client: 4f9a78) - Allods2.exe Join Player
-    void JoinErrorSend(NetClientPeer* client, int32_t error_code, const CString& str); // 4fc4f3 (client: 4f992b)
-    Player* Allods2_CreatePlayer(CString name); // 500792 (client: 4fb0f3) - not used in server, but used in Allods2
+    void Allods2_JoinPlayer(int32_t id, int32_t, std::string name, NetClientPeer* client, uint32_t); // server: none (client: 4f9a78) - Allods2.exe Join Player
+    void JoinErrorSend(NetClientPeer* client, int32_t error_code, const std::string& str); // 4fc4f3 (client: 4f992b)
+    Player* Allods2_CreatePlayer(std::string name); // 500792 (client: 4fb0f3) - not used in server, but used in Allods2
 };
 
 
@@ -309,17 +310,17 @@ struct ServerConfig {
     uint32_t repop_delay;
     int32_t protocol; // Legacy protocol setting? Unset when reading the config. Only relevant values are 0 and 1. Default: 2.
     uint32_t game_speed;
-    CString  log_file;
-    CString  ip_address;
-    CString  ip_address2;
-    CString  hat_address;
-    CString  chr_base;
-    CString  server_name;
+    std::string  log_file;
+    std::string  ip_address;
+    std::string  ip_address2;
+    std::string  hat_address;
+    std::string  chr_base;
+    std::string  server_name;
     uint32_t server_id;
-    std::vector<CString> banned_ips;
-    std::vector<CString> banned_names;
-    std::vector<CString> map_names; // Array of map names. 6D15F0.
-    std::vector<CString> report_to_www;
+    std::vector<std::string> banned_ips;
+    std::vector<std::string> banned_names;
+    std::vector<std::string> map_names; // Array of map names. 6D15F0.
+    std::vector<std::string> report_to_www;
     std::vector<uint32_t> map_durations; // Array of map durations. 0x7FFFFFFF means no limit. 6D1618.
     int32_t chat_range; // Chat range for proximity chat.
     uint32_t shout_delay;

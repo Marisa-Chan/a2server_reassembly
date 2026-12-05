@@ -28,7 +28,7 @@
 #include "vis_char.h"
 #include "vis_inventory.h"
 
-std::vector<CString> g_CUnitMaterialSpritePaths; //660e70
+std::vector<std::string> g_CUnitMaterialSpritePaths; //660e70
 
 char g_Destination[0x400]; //659558 TokenEntry::GetHintText hint buffer
 char g_StatsHintBuf[1024]; //65f630 CUnit::GetStatsHint spell-list hint buffer
@@ -176,10 +176,10 @@ void CGameObject::AssertValid() const {
          this->action_x < -256 || this->action_y < -256 ||
          (this->pMapObject->map_width - 8) * 256 <= this->action_x || 
          (this->pMapObject->map_height - 8) * 256 <= this->action_y)) {
-        CString str;
-        str.Format("Shit! Invalid GameObject #%d coordinates X:%d Y:%d player:%d picture:%d", this->unit_id, this->x_pos >> 8, this->y_pos >> 8, this->map_player->index, this->typeId);
+        std::string str;
+        str = StrFormat("Shit! Invalid GameObject #%d coordinates X:%d Y:%d player:%d picture:%d", this->unit_id, this->x_pos >> 8, this->y_pos >> 8, this->map_player->index, this->typeId);
 
-        ShowMessageBox(str);
+        ShowMessageBox(str.c_str());
     }
 }
 
@@ -766,68 +766,68 @@ const char* TokenEntry::GetHintText() {
                 spell.spell_power >>= 1;
             }
 
-            CString mana_str;
-            CString damage_str;
-            CString power_str;
-            CString misc_str;
+            std::string mana_str;
+            std::string damage_str;
+            std::string power_str;
+            std::string misc_str;
 
             if (spell.damage_spread != 0) {
-                damage_str.Format("#%s: %d-%d", TxtFile::AllLines[0x76], spell.damage_min, spell.damage_min + spell.damage_spread);
+                damage_str = StrFormat("#%s: %d-%d", TxtFile::AllLines[0x76], spell.damage_min, spell.damage_min + spell.damage_spread);
             }
 
             if (this->GetType() == TYPE_SPELL) {
                 if (spell.max_range != 0) {
-                    mana_str.Format("#%s: %d", TxtFile::AllLines[0x7b], spell.max_range);
+                    mana_str = StrFormat("#%s: %d", TxtFile::AllLines[0x7b], spell.max_range);
                 }
             } else {
                 Item* item = g_GameDataRes.CreateItemById(this->item_id);
                 // Byte 0x58 of the derived object: Weapon::range / Armor::slot / Shield::protections[0]
-                mana_str.Format("#%s: %d", TxtFile::AllLines[0x7b], *((uint8_t*)item + 0x58));
+                mana_str = StrFormat("#%s: %d", TxtFile::AllLines[0x7b], *((uint8_t*)item + 0x58));
                 delete item;
             }
 
             if (spell.spell_power != 0) {
                 if (cast_spell_id == spell::stone_curse) {
-                    power_str.Format("#%s: 0.0 -%5.1f", TxtFile::AllLines[0x7c], (double)spell.spell_power / 16.0);
+                    power_str = StrFormat("#%s: 0.0 -%5.1f", TxtFile::AllLines[0x7c], (double)spell.spell_power / 16.0);
                 } else {
-                    power_str.Format("#%s: %5.1f", TxtFile::AllLines[0x7c], (double)spell.spell_power / 16.0);
+                    power_str = StrFormat("#%s: %5.1f", TxtFile::AllLines[0x7c], (double)spell.spell_power / 16.0);
                 }
             }
 
             uint8_t speed = spell.GetSpeed(value);
             if (speed != 0) {
-                misc_str.Format("#%s: %d", TxtFile::AllLines[0xb6], speed);
+                misc_str = StrFormat("#%s: %d", TxtFile::AllLines[0xb6], speed);
             }
 
             uint8_t max_prob = spell.GetMaximumDamageProbability(value);
             if (max_prob != 0) {
-                misc_str.Format("#%s: +%d%%", TxtFile::AllLines[0xb9], max_prob);
+                misc_str = StrFormat("#%s: +%d%%", TxtFile::AllLines[0xb9], max_prob);
             }
 
             uint8_t min_prob = spell.GetMinimumDamageProbability(value);
             if (min_prob != 0) {
-                misc_str.Format("#%s: +%d%%", TxtFile::AllLines[0xbb], min_prob);
+                misc_str = StrFormat("#%s: +%d%%", TxtFile::AllLines[0xbb], min_prob);
             }
 
             uint8_t resist = spell.GetResistance(value);
             if (resist != 0) {
-                misc_str.Format("#%s: +%d", TxtFile::AllLines[0xb7], resist);
+                misc_str = StrFormat("#%s: +%d", TxtFile::AllLines[0xb7], resist);
             }
 
             uint8_t rays = spell.GetRays(value);
             if (rays != 0) {
-                misc_str.Format("#%s: %d", TxtFile::AllLines[0xba], rays);
+                misc_str = StrFormat("#%s: %d", TxtFile::AllLines[0xba], rays);
             }
 
             int16_t sight = spell.GetSight(value);
             if (sight != 0) {
-                misc_str.Format("#%s: %d", TxtFile::AllLines[0xb8], sight);
+                misc_str = StrFormat("#%s: %d", TxtFile::AllLines[0xb8], sight);
             }
 
-            strcat(g_Destination, (LPCTSTR)damage_str);
-            strcat(g_Destination, (LPCTSTR)mana_str);
-            strcat(g_Destination, (LPCTSTR)power_str);
-            strcat(g_Destination, (LPCTSTR)misc_str);
+            strcat(g_Destination, damage_str.c_str());
+            strcat(g_Destination, mana_str.c_str());
+            strcat(g_Destination, power_str.c_str());
+            strcat(g_Destination, misc_str.c_str());
             break;
         }
 
@@ -904,13 +904,13 @@ int32_t TokenEntry::IsQuestItem() {
     MainWindow* main_wnd = GetMainWindow();
     MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
 
-    if (item.name.Find("Crown") != -1) {
+    if (StrFind(item.name, "Crown") != -1) {
         return 1;
     }
-    if (item.name.Find("Documents") != -1) {
+    if (StrFind(item.name, "Documents") != -1) {
         return 1;
     }
-    if (item.name.Find("Treasure") == -1 || main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (StrFind(item.name, "Treasure") == -1 || main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         return 0;
     }
 
@@ -935,7 +935,7 @@ int32_t TokenEntry::IsPotion() {
     }
 
     MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
-    return item.name.Find("Potion") == 0;
+    return StrFind(item.name, "Potion") == 0;
 }
 
 // server: none (client: 43ca7a)
@@ -945,7 +945,7 @@ int32_t TokenEntry::IsScroll() {
     }
 
     MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
-    if (item.name.Find("Scroll") == 0 || item.name.Find("SuperScroll") == 0) {
+    if (StrFind(item.name, "Scroll") == 0 || StrFind(item.name, "SuperScroll") == 0) {
         return 1;
     }
     return 0;
@@ -996,7 +996,7 @@ int32_t TokenEntry::AddCount(int32_t num) {
 
 
 // 4394f3 (client: 43b811)
-CString TokenEntry::GetSpriteName() {
+std::string TokenEntry::GetSpriteName() {
     char buffer[0x50];
 
     if (this->GetType() == TYPE_SPELL) {
@@ -1005,7 +1005,7 @@ CString TokenEntry::GetSpriteName() {
         sprintf(buffer, "%02d%02d%1d%02d", this->GetMaterial(), this->GetType(), this->GetShape(), this->GetId());
     }
 
-    return CString(buffer);
+    return std::string(buffer);
 }
 
 
@@ -1162,10 +1162,10 @@ void CUnit::RenderHeroPortrait(const char* str, CBmp64* bmp1, CGameBitmap* bmp2)
 
     for (int i = 0; i < 12; ++i) {
         if (this->equipmentTokens[i] != nullptr) {
-            CString base_name = sprite_prefix;
-            CString extra_name = sprite_prefix;
-            CString item_name = this->equipmentTokens[i]->GetSpriteName();
-            CString item_name2 = this->equipmentTokens[i]->GetSpriteName();
+            std::string base_name = sprite_prefix;
+            std::string extra_name = sprite_prefix;
+            std::string item_name = this->equipmentTokens[i]->GetSpriteName();
+            std::string item_name2 = this->equipmentTokens[i]->GetSpriteName();
 
             base_name += "primary\\";
             base_name += item_name;
@@ -1178,23 +1178,23 @@ void CUnit::RenderHeroPortrait(const char* str, CBmp64* bmp1, CGameBitmap* bmp2)
 #ifdef A2CLIENT
             // Tangar ITEMPNG_loadPng (client 46E014): PNG replacement for the
             // equipment sprite, if a data\<...>.png twin exists.
-            item_sprites[i] = TangarLoadItemSprite(base_name);
+            item_sprites[i] = TangarLoadItemSprite(base_name.c_str());
             item_cached[i] = (item_sprites[i] != nullptr);
             if (item_sprites[i] == nullptr)
 #endif
             {
-                item_sprites[i] = new CSprite256(base_name);
+                item_sprites[i] = new CSprite256(base_name.c_str());
                 item_sprites[i]->ResetPalette(1, 1, 0);
             }
 
             if (i == 3 || i == 8 || i == 9 || (i == 7 && (this->unitFlags & UNIT_FLAG_MAGE) != 0)) {
 #ifdef A2CLIENT
-                extra_sprites[i] = TangarLoadItemSprite(extra_name);
+                extra_sprites[i] = TangarLoadItemSprite(extra_name.c_str());
                 extra_cached[i] = (extra_sprites[i] != nullptr);
                 if (extra_sprites[i] == nullptr)
 #endif
                 {
-                    extra_sprites[i] = new CSprite256(extra_name);
+                    extra_sprites[i] = new CSprite256(extra_name.c_str());
                     if (extra_sprites[i]) {
                         extra_sprites[i]->ResetPalette(1, 1, 0);
                     }
@@ -1623,19 +1623,19 @@ void CUnit::ApplyFace(int32_t _face) {
 
 #ifdef A2CLIENT
 static bool HasClubman2hSprites(const char* armor_dir) {
-    CString base;
-    base.Format("graphics\\units\\%s\\clubman2h\\sprites", armor_dir);
+    std::string base;
+    base = StrFormat("graphics\\units\\%s\\clubman2h\\sprites", armor_dir);
     ResArchiveFile spr;
     ResArchiveFile sprb;
-    return spr.Open(base + ".256", BinaryFile::kRead) != FALSE &&
-           sprb.Open(base + "b.256", BinaryFile::kRead) != FALSE;
+    return spr.Open((base + ".256").c_str(), BinaryFile::kRead) != FALSE &&
+           sprb.Open((base + "b.256").c_str(), BinaryFile::kRead) != FALSE;
 }
 #endif
 
 // 46b91c (client: 46f688)
 void CUnit::ReloadSprite() {
     if ((this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
-        CString sname;
+        std::string sname;
 
         if (this->action == ACTION_DIE) {
             sname = "unarmed";
@@ -1664,7 +1664,7 @@ void CUnit::ReloadSprite() {
                 if ((this->unitFlags & UNIT_FLAG_MAGE) != 0) {
                     armor_dir = "heroes";
                 } else if (this->equipmentTokens[7] != nullptr) {
-                    armor_dir = g_CUnitMaterialSpritePaths[this->equipmentTokens[7]->GetMaterial()];
+                    armor_dir = g_CUnitMaterialSpritePaths[this->equipmentTokens[7]->GetMaterial()].c_str();
                 }
                 if (HasClubman2hSprites(armor_dir)) {
                     sname = "clubman2h";
@@ -1698,7 +1698,7 @@ void CUnit::ReloadSprite() {
                 delete this->sprite_b;
             }
 
-            CString sprite_name = "graphics\\units\\";
+            std::string sprite_name = "graphics\\units\\";
 
             if (this->unitFlags & UNIT_FLAG_MAGE) {
                 sprite_name += "heroes";
@@ -1713,15 +1713,15 @@ void CUnit::ReloadSprite() {
             sprite_name += "\\";
             sprite_name += sname;
 
-            CString sprite_name_b = sprite_name;
+            std::string sprite_name_b = sprite_name;
 
             sprite_name += "\\sprites.256";
             sprite_name_b += "\\spritesb.256";
 
-            this->sprite = new CSprite256(sprite_name);
-            this->sprite_b = new CSprite256(sprite_name_b);
+            this->sprite = new CSprite256(sprite_name.c_str());
+            this->sprite_b = new CSprite256(sprite_name_b.c_str());
 
-            strcpy(this->heroSpritePictureName, sname);
+            strcpy(this->heroSpritePictureName, sname.c_str());
 
             if (strcmp(this->heroSpritePictureName, "unarmed") == 0) {
                 this->typeId = 1;
@@ -3879,10 +3879,10 @@ void CUnit::DrawStatsPanel(Rect* rect) {
 #endif
             {
                 spell.SetPower(this->equipmentTokens[0]->GetAttribute('2'));
-                CString str;
+                std::string str;
                 if (spell.damage_min + spell.damage_spread != 0) {
                     // NB: the binary formats this string but never draws it
-                    str.Format("#%s: %d-%d", TxtFile::AllLines[0x76], spell.damage_min, spell.damage_min + spell.damage_spread);
+                    str = StrFormat("#%s: %d-%d", TxtFile::AllLines[0x76], spell.damage_min, spell.damage_min + spell.damage_spread);
                     g_font2->DrawTextWithShadow(rect->left + 6, rect->top + 0x58, TxtFile::AllLines[0x17], CGameFont::ALIGN_LEFT_TOP, label_color, 1);
                     sprintf(buf2, "%d-%d", spell.damage_min, spell.damage_min + spell.damage_spread);
                     g_font2->DrawTextWithShadow(rect->left + 0x46, rect->top + 0x58, buf2, CGameFont::ALIGN_RIGHT, value_color, 1);
@@ -4040,7 +4040,7 @@ const char* CUnit::GetStatsHint(int32_t x, int32_t y) {
     }
 
     if ((this->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0 && this->spells != 0 && x > 0xf && x < 0x90 && y > 0xad && y < 0xb8) {
-        CString str(TxtFile::AllLines[0xc0]);
+        std::string str(TxtFile::AllLines[0xc0]);
         str += '#';
 
         int32_t count = 0;
@@ -4068,7 +4068,7 @@ const char* CUnit::GetStatsHint(int32_t x, int32_t y) {
                 }
             }
         }
-        strcpy(g_StatsHintBuf, (LPCTSTR)str);
+        strcpy(g_StatsHintBuf, str.c_str());
         return g_StatsHintBuf;
     }
 

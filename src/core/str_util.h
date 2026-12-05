@@ -16,12 +16,6 @@ inline const char* FormatArg(const std::string& s) {
     return s.c_str();
 }
 
-#ifdef _AFX
-inline const char* FormatArg(const CString& s) {
-    return static_cast<const char*>(s);
-}
-#endif
-
 template <size_t N>
 inline const char* FormatArg(const char (&val)[N]) {
     return val;

@@ -48,7 +48,7 @@ Player::Player() {
     this->is_ai = 1;
     this->settings = new Settings();
     this->building_entered_from_yx = 0;
-    this->login.Empty();
+    this->login.clear();
     this->quest_ai = 0;
     this->respawn_requested = 0;
     this->shout_cooldown = 0;
@@ -187,7 +187,7 @@ Player::~Player() {
         delete this->settings;
         this->settings = nullptr;
     }
-    // name, str, login: ~CString() called automatically
+    // name, str, login: ~std::string() called automatically
 }
 
 Player player_instantiation_check;
@@ -262,7 +262,7 @@ void Player::ResetAfkTimer() {
         g_NetStru1_main.SendTeamNotify(0xf, 0, this);
         // cancel_camp hook (534B59)
         if (Config::LogMode & SVL_CAMPING) {
-            Printf("Player %s cancelled camping.", (const char*)this->name);
+            Printf("Player %s cancelled camping.", this->name.c_str());
         }
     }
 }

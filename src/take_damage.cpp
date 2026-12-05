@@ -32,7 +32,7 @@ TakeDamage::~TakeDamage() = default;
 TakeDamage::TakeDamage(int32_t _dmg, uint16_t* clr, int32_t unk, int32_t _dx, int32_t _dy, CUnit* ct) {
     this->dmg = _dmg;
 
-    this->txt.Format("%d", this->dmg);
+    this->txt = StrFormat("%d", this->dmg);
 
     this->drift_left = unk;
     this->dx = _dx;
@@ -72,7 +72,7 @@ int TakeDamage::Draw() {
     }
 
     if (this->cunit->bIsBlocked == 0) {
-        g_font2->DrawTextWithShadow(this->cunit->centerScreenX + this->dx, this->cunit->centerScreenY + this->dy - this->cunit->terrainHeightOffset, this->txt, CGameFont::ALIGN_LEFT_TOP, this->color, 1);
+        g_font2->DrawTextWithShadow(this->cunit->centerScreenX + this->dx, this->cunit->centerScreenY + this->dy - this->cunit->terrainHeightOffset, this->txt.c_str(), CGameFont::ALIGN_LEFT_TOP, this->color, 1);
     }
     return 1;
 }
@@ -95,7 +95,7 @@ void __cdecl TakeDamage::AddDamage(std::vector<TakeDamage>* arr, const TakeDamag
         TakeDamage& b = (*arr)[i];
         if (b.cunit == dmg.cunit && b.burst_id == dmg.burst_id) {
             b.dmg += dmg.dmg;
-            b.txt.Format("%d", b.dmg);
+            b.txt = StrFormat("%d", b.dmg);
             return;
         }
     }

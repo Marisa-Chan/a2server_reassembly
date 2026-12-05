@@ -87,7 +87,7 @@ PacketJoin::PacketJoin(const PacketJoin *src) {
 }
 
 // 526d59 (client: 515bf3)
-PacketJoin::PacketJoin(CString _name) {
+PacketJoin::PacketJoin(std::string _name) {
     this->id = CHAT;
 
     this->player_id = 0;
@@ -96,12 +96,12 @@ PacketJoin::PacketJoin(CString _name) {
     this->flags = 0;
 
 #ifndef A2CLIENT
-    strncpy(this->name, _name, sizeof(this->name) - 1);
+    strncpy(this->name, _name.c_str(), sizeof(this->name) - 1);
     this->name[sizeof(this->name) - 1] = '\0';
     this->name_len = static_cast<uint16_t>(strlen(this->name));
 #else
-    strcpy(this->name, _name);
-    this->name_len = _name.GetLength();
+    strcpy(this->name, _name.c_str());
+    this->name_len = static_cast<int32_t>(_name.size());
 #endif
 }
 

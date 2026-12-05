@@ -95,7 +95,7 @@ UnitList* g_UnitPool; // 6b37c4
 
 PasswordManager PasswordManager::manager; //6a8b98
 
-CString SrvLogFile; // client 631330
+std::string SrvLogFile; // client 631330
 
 
 // 4f6bf9 (client: 4f7d8c)
@@ -106,19 +106,19 @@ void PasswordManager::OpenFile(const char* name) {
         this->date = FileTimeToDateTime(entries[0].last_write_time);
         this->Load();
     } else {
-        this->fname.Empty();
+        this->fname.clear();
     }
 }
 
 // 4f6c92 (client: 4f7e25)
 void PasswordManager::Load() {
     TextFile file;
-    if (!file.Open(this->fname, TextFile::kRead)) {
+    if (!file.Open(this->fname.c_str(), TextFile::kRead)) {
         return;
     }
-    CString login;
-    CString password;
-    CString skip;
+    std::string login;
+    std::string password;
+    std::string skip;
     this->content.resize(0);
     while (file.GetPosition() < file.GetLength()) {
         file.ReadString(login);
@@ -126,9 +126,9 @@ void PasswordManager::Load() {
         file.ReadString(skip);
         file.ReadString(skip);
         char buf[1024];
-        strcpy(buf, login);
-        buf[login.GetLength()] = '\x01';
-        strcpy(buf + login.GetLength() + 1, password);
+        strcpy(buf, login.c_str());
+        buf[static_cast<int32_t>(login.size())] = '\x01';
+        strcpy(buf + static_cast<int32_t>(login.size()) + 1, password.c_str());
         VecSetAtGrow(this->content, static_cast<int32_t>(this->content.size()), buf);
     }
     file.Close();
@@ -147,24 +147,24 @@ void BldIdSet_Clear();         // Clear allocated token/building ID bits
 // Strip an optional leading integer count from *str (modifies str in-place),
 // returns the parsed count (or 1 if none present).
 // 5049d1 (client: 4fddcb)
-int32_t ParseCountPrefix(CString* str) {
+int32_t ParseCountPrefix(std::string* str) {
     int32_t count = 1;
-    int32_t pos = str->Find(' ');
+    int32_t pos = StrFind(*str, ' ');
     if (pos != 0) {
-        count = atoi(str->Left(pos));
+        count = atoi(StrLeft(*str, pos).c_str());
         if (count <= 0) {
             count = 1;
         } else {
-            *str = str->Mid(pos + 1);
+            *str = StrMid(*str, pos + 1);
         }
     }
     return count;
 }
 
 // ---- Helpers used by LoadGame ----
-// itoa -> CString
+// itoa -> std::string
 // 43a820 (client: 43cc10)
-CString* IntToCString(CString* out, uint32_t value) {
+std::string* IntToCString(std::string* out, uint32_t value) {
     char buf[21];
     _itoa(value, buf, 10);
     *out = buf;
@@ -194,10 +194,10 @@ Server::~Server() {
     Config::ExitingCleanly = true;
     Config::MapLoaded = false;
     {
-        CString title;
-        title.Format("Server ID %u (map not loaded)", Config::ServerID);
+        std::string title;
+        title = StrFormat("Server ID %u (map not loaded)", Config::ServerID);
         if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title);
+            main_wnd->SetWindowTextA(title.c_str());
         }
     }
     Printf("Server closed.");
@@ -440,9 +440,9 @@ void Server::ScanSavedCharacters() {
         return;
     }
 
-    std::vector<CString> files;
+    std::vector<std::string> files;
 
-    std::string pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.sck";
+    std::string pattern = std::string(g_ServerConfig.chr_base.c_str()) + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
             VecSetAtGrow(files, static_cast<int32_t>(files.size()), entry.path.c_str());
@@ -451,31 +451,31 @@ void Server::ScanSavedCharacters() {
 
 #ifndef A2CLIENT
     for (int32_t i = 0; i < static_cast<int32_t>(files.size()); i++) {
-        DeleteFileA(files[i]);
+        DeleteFileA(files[i].c_str());
     }
 
-    DeleteFileA(g_ServerConfig.chr_base + "info.map");
+    DeleteFileA((g_ServerConfig.chr_base + "info.map").c_str());
 #else
     std::error_code ec;
     for (int i = 0; i < static_cast<int32_t>(files.size()); i++) {
-        std::filesystem::remove((const char*)files[i], ec);
+        std::filesystem::remove(files[i].c_str(), ec);
     }
 
-    std::filesystem::remove((const char*)(g_ServerConfig.chr_base + "info.map"), ec);
+    std::filesystem::remove((g_ServerConfig.chr_base + "info.map").c_str(), ec);
 #endif
 }
 
 
 // 59b7ea (client: 56a69a) - Load ALM map file
-int MapLoader::LoadMap(CString map_name) {
+int MapLoader::LoadMap(std::string map_name) {
     if (this->is_scenario != 0) {
         map_name = "Scenario\\" + map_name;
     }
 
-    MapAlm* alm = new MapAlm(map_name);
+    MapAlm* alm = new MapAlm(map_name.c_str());
 
     if (alm->map_heights == nullptr) {
-        CString error;
+        std::string error;
         switch (alm->error_loading) {
         case 1:
             error = "File not found";
@@ -501,14 +501,14 @@ int MapLoader::LoadMap(CString map_name) {
         }
     // imp_MapLoadError callback (59B969)
     {
-        CString what;
-        what.Format("Error: map \"%s\" not loaded (%s)", (const char*)map_name, (const char*)error);
-            Printf("%s", (const char*)what);
+        std::string what;
+        what = StrFormat("Error: map \"%s\" not loaded (%s)", map_name.c_str(), error.c_str());
+            Printf("%s", what.c_str());
             Config::MapLoaded = false;
-            CString title;
-            title.Format("Server ID %u (map not loaded)", Config::ServerID);
+            std::string title;
+            title = StrFormat("Server ID %u (map not loaded)", Config::ServerID);
             if (MainWindow* main_wnd = GetMainWindow()) {
-                main_wnd->SetWindowTextA(title);
+                main_wnd->SetWindowTextA(title.c_str());
             }
         }
         LogMessage("Map error :" + error + ", in " + map_name);
@@ -887,8 +887,8 @@ void MapLoader::CreateUnits(MapAlm* alm) {
 
         Player* player = g_PlayersList->FindByTokenId(unit_data->player_id);
         if (player == nullptr) {
-            CString msg;
-            msg.Format("Can't resolve player %d for unit %d.", (int)unit_data->player_id, (int)unit_data->unit_id);
+            std::string msg;
+            msg = StrFormat("Can't resolve player %d for unit %d.", (int)unit_data->player_id, (int)unit_data->unit_id);
             LogWarning(msg);
             continue;
         }
@@ -902,17 +902,17 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
         if (is_human && human_idx == 0 && monster_idx != 0) {
             is_human = false;
-            CString msg;
-            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a monster.", unit_data->unit_id, unit_data->server_id);
+            std::string msg;
+            msg = StrFormat("WARNING! Unit %d (server_id=%d) is reset to a monster.", unit_data->unit_id, unit_data->server_id);
             LogMessage(msg);
         } else if (!is_human && monster_idx == 0 && human_idx != 0) {
             is_human = true;
-            CString msg;
-            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a human.", unit_data->unit_id, unit_data->server_id);
+            std::string msg;
+            msg = StrFormat("WARNING! Unit %d (server_id=%d) is reset to a human.", unit_data->unit_id, unit_data->server_id);
             LogMessage(msg);
         } else if (monster_idx == 0 && human_idx == 0) {
-            CString msg;
-            msg.Format("Invalid unit %d (server_id=%d) during loading.", unit_data->unit_id, unit_data->server_id);
+            std::string msg;
+            msg = StrFormat("Invalid unit %d (server_id=%d) during loading.", unit_data->unit_id, unit_data->server_id);
             LogWarning(msg);
             continue;
         }
@@ -936,7 +936,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
             }
         } else {
             int32_t idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
-            int32_t is_hero = g_GameDataRes.humans[idx].name.Find("_Hero") > 0 ? 1 : 0;
+            int32_t is_hero = StrFind(g_GameDataRes.humans[idx].name, "_Hero") > 0 ? 1 : 0;
             unit = new Human(g_GameDataRes.humans[idx].name, is_hero, nullptr);
         }
 
@@ -946,8 +946,8 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         unit->summoned   = (unit_data->flags2 & MapUnitData::FLAG_SUMMONED) ? 1 : 0;
 
         if (unit->typeId == 0) {
-            CString msg;
-            msg.Format("Invalid unit %d during loading.", unit_data->unit_id);
+            std::string msg;
+            msg = StrFormat("Invalid unit %d during loading.", unit_data->unit_id);
             LogWarning(msg);
             delete unit;
             continue;
@@ -970,8 +970,8 @@ void MapLoader::CreateUnits(MapAlm* alm) {
 
         int32_t placed = unit->PlaceOnMap(unit_data->x >> 8, unit_data->y >> 8, 0);
         if (!placed) {
-            CString msg;
-            msg.Format("Can't place unit %d during loading on the tile(%d, %d).", unit_data->unit_id, unit_data->x >> 8, unit_data->y >> 8);
+            std::string msg;
+            msg = StrFormat("Can't place unit %d during loading on the tile(%d, %d).", unit_data->unit_id, unit_data->x >> 8, unit_data->y >> 8);
             LogWarning(msg);
             delete unit;
             continue;
@@ -1002,21 +1002,21 @@ void MapLoader::CreateUnits(MapAlm* alm) {
 }
 
 // 59d4b8 (client: 56c368)
-Unit* MapLoader::GetScenarioScriptPCUnit(CString name) {
+Unit* MapLoader::GetScenarioScriptPCUnit(std::string name) {
     if (g_Server->multiplayer == 0) {
         name = "PC_" + name;
 
         Player* first_player = g_PlayersList->GetHead();
         for (auto pos = first_player->unit_list->unit_list.begin(); pos != first_player->unit_list->unit_list.end();) {
             Unit* unit = *pos++;
-            if (unit->monster_info->name.Find(name) == 0) {
+            if (StrFind(unit->monster_info->name, name) == 0) {
                 return unit;
             }
         }
 
         for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
             Unit* unit = *pos++;
-            if (unit->monster_info->name.Find(name) == 0) {
+            if (StrFind(unit->monster_info->name, name) == 0) {
                 return unit;
             }
         }
@@ -1051,7 +1051,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
         // that does not match advances the cursor twice, so the unit after it is never examined.
         for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
             Unit* unit = *pos++;
-            if (unit->name.GetLength() != 0) {
+            if (static_cast<int32_t>(unit->name.size()) != 0) {
                 if (unit->server_id - 21 == idx) {
                     return unit;
                 }
@@ -1075,11 +1075,11 @@ Unit* MapLoader::GetScenarioScriptUnit(std::unordered_map<int32_t, Unit*>& umap,
         result = MapLoader::GetScenarioScriptPCUnit(PCUnitNames[idx - 11001]);
     }
     if (!result) {
-        CString msg;
+        std::string msg;
         if (idx < 10001) {
-            msg.Format("Can\'t resolve unit %d.", idx);
+            msg = StrFormat("Can\'t resolve unit %d.", idx);
         } else {
-            msg.Format("Can\'t resolve hero %d.", idx);
+            msg = StrFormat("Can\'t resolve hero %d.", idx);
         }
 
         LogWarning(msg);
@@ -1091,8 +1091,8 @@ Unit* MapLoader::GetScenarioScriptUnit(std::unordered_map<int32_t, Unit*>& umap,
 Group* MapLoader::GetScenarioScriptGroup(std::unordered_map<int32_t, Group*>& gmap, uint32_t idx) {
     Group* g = gmap[idx];
     if (!g) {
-        CString msg;
-        msg.Format("Can\'t resolve group %d.", idx);
+        std::string msg;
+        msg = StrFormat("Can\'t resolve group %d.", idx);
         LogWarning(msg);
     }
     return g;
@@ -1102,8 +1102,8 @@ Group* MapLoader::GetScenarioScriptGroup(std::unordered_map<int32_t, Group*>& gm
 Player* MapLoader::GetScenarioScriptPlayer(std::unordered_map<int32_t, Player*>& pmap, uint32_t idx) {
     Player* p = pmap[idx];
     if (!p) {
-        CString msg;
-        msg.Format("Can\'t resolve player %d.", idx);
+        std::string msg;
+        msg = StrFormat("Can\'t resolve player %d.", idx);
         LogWarning(msg);
     }
     return p;
@@ -1281,8 +1281,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                     case 9: // Building
                         action.building = buildings_map[arg_value];
                         if (action.building == nullptr) {
-                            CString msg;
-                            msg.Format("Can't resolve building %d.", arg_value);
+                            std::string msg;
+                            msg = StrFormat("Can't resolve building %d.", arg_value);
                             LogWarning(msg);
                             valid = 0;
                         }
@@ -1313,8 +1313,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 action_idx++;
             } else {
                 action = TriggerAction();
-                CString message;
-                message.Format("Failed to create instant %d %s",action_data->index, action_data->name);
+                std::string message;
+                message = StrFormat("Failed to create instant %d %s",action_data->index, action_data->name);
                 LogMessage(message);
             }
         } else if (action_data->type_id == script_action_op::drop_location) {
@@ -1422,8 +1422,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                     case 9: // Building
                         check.building = buildings_map[arg_value];
                         if (check.building == nullptr) {
-                            CString msg;
-                            msg.Format("Can't resolve building %d.", arg_value);
+                            std::string msg;
+                            msg = StrFormat("Can't resolve building %d.", arg_value);
                             LogWarning(msg);
                             valid = false;
                         }
@@ -1453,8 +1453,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 check_idx++;
             } else {
                 check_idx_map[check_data->index] = 0;
-                CString msg;
-                msg.Format("Failed to create check %d %s", check_data->index, check_data->name);
+                std::string msg;
+                msg = StrFormat("Failed to create check %d %s", check_data->index, check_data->name);
                 LogMessage(msg);
             }
         } else {
@@ -1502,8 +1502,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
         for (int action_idx = 0; action_idx < 4; action_idx = action_idx + 1) {
             if (trigger_data->instance_ids[action_idx] != 0) {
                 if (5000 < trigger_data->instance_ids[action_idx]) {
-                    CString msg;
-                    msg.Format("Reference to suspicsious instant (%d) from pattern %d.", trigger_data->instance_ids[action_idx], trig_idx);
+                    std::string msg;
+                    msg = StrFormat("Reference to suspicsious instant (%d) from pattern %d.", trigger_data->instance_ids[action_idx], trig_idx);
                     LogMessage(msg);
                 }
                 auto instance_id = instance_idx_map[trigger_data->instance_ids[action_idx]];
@@ -1566,8 +1566,8 @@ void MapLoader::LoadSacks(MapAlm* alm) {
         if (effect_data->sack == nullptr && (effect_data->values[0] & MapEffectData::KIND_UNIT_SPELLBOOK)) {
             Unit* unit = units_map[effect_data->values[1]];
             if (unit == nullptr) {
-                CString msg;
-                msg.Format("Can't resolve unit %d for spellbook.", effect_data->values[1]);
+                std::string msg;
+                msg = StrFormat("Can't resolve unit %d for spellbook.", effect_data->values[1]);
                 LogMessage(msg);
                 continue;
             }
@@ -1587,8 +1587,8 @@ void MapLoader::LoadSacks(MapAlm* alm) {
         } else if ((effect_data->trap_x != 0 || effect_data->trap_y != 0) && effect_data->sack == nullptr && (effect_data->values[0] & MapEffectData::KIND_BUILDING_CASTER)) {
             Building* building = buildings_map[effect_data->values[1]];
             if (building == nullptr) {
-                CString msg;
-                msg.Format("Can't resolve building %d for building - caster", effect_data->values[1]);
+                std::string msg;
+                msg = StrFormat("Can't resolve building %d for building - caster", effect_data->values[1]);
                 LogMessage(msg);
                 continue;
             }
@@ -1712,11 +1712,11 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     const bool check = (player->hat_player_id == 0xF6D04773 && player->flags == 4);
     #endif
     if (check) {
-        CString player_nick(player->name);
+        std::string player_nick(player->name);
 
-        int pipe_pos = player_nick.Find('|');
+        int pipe_pos = StrFind(player_nick, '|');
         if (pipe_pos != -1) {
-            player_nick = player_nick.Mid(pipe_pos + 1);
+            player_nick = StrMid(player_nick, pipe_pos + 1);
         }
 
         Player* found_player = g_PlayersList->FindByName(player_nick);
@@ -1803,11 +1803,11 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                     // default diplomacy (both directions) and the GM players-ally
                     // override, then sync vision_sharing_mask with DIPLO_VISION_SHARE.
                     {
-                        settings::PlayerSettings* ps = settings::Find((const char*)player->name);
+                        settings::PlayerSettings* ps = settings::Find(player->name.c_str());
                         if (ps != nullptr && ps->default_diplomacy != 0) {
                             g_World->diplomacy.diplomacy[player->player_id][p_id] = ps->default_diplomacy;
                         }
-                        settings::PlayerSettings* ps2 = settings::Find((const char*)p->name);
+                        settings::PlayerSettings* ps2 = settings::Find(p->name.c_str());
                         if (ps2 != nullptr && ps2->default_diplomacy != 0) {
                             g_World->diplomacy.diplomacy[p_id][player->player_id] = ps2->default_diplomacy;
                         }
@@ -2036,7 +2036,7 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
                 }
 
                 if (should_send) {
-                    std::strcpy(packet.name, (LPCTSTR)player->name);
+                    std::strcpy(packet.name, player->name.c_str());
                     packet.id = PLAYER_INFO;
                     packet.player_id = player->player_id;
                     packet.token_id = player->token_id;
@@ -2066,7 +2066,7 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
     // imp_LogIP hook (4FF783): include the client address in the join log
     NetClientPeer* join_client = g_NetStru1_main.GetClientByPlayerID(player->player_id);
     LogMessage("Player " + player->name + " has joined the game (from: "
-               + CString(join_client != nullptr ? (const char*)join_client->buf : "n/a") + ")");
+               + std::string(join_client != nullptr ? (const char*)join_client->buf : "n/a") + ")");
 #else
     LogMessage("Player " + player->name + " has joined the game");
 #endif
@@ -2091,8 +2091,8 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
 // `name` / `login` are CStrings passed by value (caller owns them; function may assign into them).
 // 4fc644 (client: none)
 int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
-                       CString name,          // player display name (in/out)
-                       CString login,         // player login credential
+                       std::string name,          // player display name (in/out)
+                       std::string login,         // player login credential
                        void* Block,           // raw network packet (heap-allocated, ownership transferred here)
                        int32_t block_size,
                        int32_t team_id) {
@@ -2138,7 +2138,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
         Player* existing = *node++;
 
-        if (existing && std::strcmp(name, existing->name) == 0) {
+        if (existing && std::strcmp(name.c_str(), existing->name.c_str()) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Duplicated name)");
             if (Block != nullptr) {
                 delete[] Block;
@@ -2148,18 +2148,18 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 5. Split nickname and clan.
-    CString nickname(name);
-    CString clan;
+    std::string nickname(name);
+    std::string clan;
 
-    int pipe_pos = nickname.Find('|');
+    int pipe_pos = StrFind(nickname, '|');
     if (pipe_pos != -1) {
-        clan = nickname.Mid(pipe_pos + 1);
-        nickname = nickname.Left(pipe_pos);
+        clan = StrMid(nickname, pipe_pos + 1);
+        nickname = StrLeft(nickname, pipe_pos);
     }
 
     // 6. Banned name check
     for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_names.size()); ++i) {
-        if (std::strcmp(nickname, g_ServerConfig.banned_names[i]) == 0) {
+        if (std::strcmp(nickname.c_str(), g_ServerConfig.banned_names[i].c_str()) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Banned name)");
             if (Block != nullptr) {
                 delete[] Block;
@@ -2178,7 +2178,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // --- 8. Name too short ---
-    if (nickname.GetLength() <= 2) {
+    if (static_cast<int32_t>(nickname.size()) <= 2) {
         LogMessage("Player " + name + " login " + login + " has been rejected (varName too short)");
         if (Block != nullptr) {
             delete[] Block;
@@ -2234,7 +2234,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     // non-GMs are rejected when SVF_CLOSED is set.
     if ((player->flags & GMF_ANY) != GMF_ANY) {
         if ((Config::ServerFlags & SVF_CLOSED) != 0) {
-            Printf("Player %s login %s has been rejected (Map closed)", (const char*)name, (const char*)login);
+            Printf("Player %s login %s has been rejected (Map closed)", name.c_str(), login.c_str());
             if (player != nullptr) {
                 delete player;
                 player = nullptr;
@@ -2294,27 +2294,27 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
 
     // Normalize the player's stored name (var_34 / var_14 split).
     // Re-read name from the character data (player->name at +0x18, which was set by packet processing)
-    CString var_34(player->name);
-    CString var_14;
+    std::string var_34(player->name);
+    std::string var_14;
 
-    int pipe_pos2 = var_34.Find('|');
+    int pipe_pos2 = StrFind(var_34, '|');
     if (pipe_pos2 != -1) {
-        var_14 = var_34.Mid(pipe_pos2 + 1);
-        var_34 = var_34.Left(pipe_pos2);
+        var_14 = StrMid(var_34, pipe_pos2 + 1);
+        var_34 = StrLeft(var_34, pipe_pos2);
     }
 
     // Replace leading space with '-'.
     if (var_34[0] == ' ') {
-        var_34.SetAt(0, '-');
+        var_34[0] = '-';
     }
 
     // Pad to at least length 3 with '-'.
-    while (var_34.GetLength() < 3) {
+    while (static_cast<int32_t>(var_34.size()) < 3) {
         var_34 += '-';
     }
 
     // Rebuild name: if var_38 is non-empty, include suffix; otherwise just var_34.
-    if (clan.GetLength() != 0) {
+    if (static_cast<int32_t>(clan.size()) != 0) {
         name = var_34 + '|' + clan;
     } else {
         name = var_34;
@@ -2541,7 +2541,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     // Create a new character.
     // Build file extension: ".f5" (default), or ".f"/".m" + (class & 0x3F)
     CharacterClassCode cls(character_class);
-    CString filename;
+    std::string filename;
     if (cls.raw == 0) {
         filename = ".f5";
     } else {
@@ -2549,7 +2549,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
         cls = FilterAllowedCharacterPicture(cls.raw);
         #endif
         const char* ext = cls.is_female ? ".f" : ".m";
-        filename.Format("%s%u", ext, static_cast<unsigned>(cls.portrait_index));
+        filename = StrFormat("%s%u", ext, static_cast<unsigned>(cls.portrait_index));
     }
 
     // Pick "Start_XX" prefix: bit6 = is_mage, bit7 = is_female
@@ -2560,7 +2560,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
                        : ( is_mage && !is_female) ? "Start_MM"
                        :                            "Start_FM";
 
-    Human* unit = new Human(CString(prefix) + filename, 1, nullptr);
+    Human* unit = new Human(std::string(prefix) + filename, 1, nullptr);
 
 #ifdef A2TANGAR_HAT
     // skip_new_character_stats hook (501049 -> 50100B): accept stats from the hat.
@@ -2830,14 +2830,14 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
     return unit;
 }
 
-static CString FormatObstacleBits(uint8_t bits) {
+static std::string FormatObstacleBits(uint8_t bits) {
     if (bits == 0) {
         return "none";
     }
-    CString out;
+    std::string out;
     auto add = [&](uint8_t mask, const char* name) {
         if ((bits & mask) != 0) {
-            if (!out.IsEmpty()) {
+            if (!out.empty()) {
                 out += '|';
             }
             out += name;
@@ -2854,24 +2854,24 @@ static CString FormatObstacleBits(uint8_t bits) {
     return out;
 }
 
-static CString FormatCellUnit(Unit* u) {
+static std::string FormatCellUnit(Unit* u) {
     if (u == nullptr) {
         return "null";
     }
-    const char* owner_name = (u->pOwner != nullptr) ? (const char*)u->pOwner->name : "<no-owner>";
+    const char* owner_name = (u->pOwner != nullptr) ? u->pOwner->name.c_str() : "<no-owner>";
     int ux = (u->position != nullptr) ? u->position->GetX() : -1;
     int uy = (u->position != nullptr) ? u->position->GetY() : -1;
     int gx = (u->eye != nullptr) ? u->eye->guard_cell.x : -1;
     int gy = (u->eye != nullptr) ? u->eye->guard_cell.y : -1;
     bool in_srv = (g_ServerUnits != nullptr && ListContains(g_ServerUnits->unit_list, u));
-    CString s;
-    s.Format("%p id=%u owner='%s' pos=(%d,%d) guard=(%d,%d) hp=%d attrs=0x%x active=%d",
+    std::string s;
+    s = StrFormat("%p id=%u owner='%s' pos=(%d,%d) guard=(%d,%d) hp=%d attrs=0x%x active=%d",
              (void*)u, (unsigned)u->building_id, owner_name, ux, uy, gx, gy, (int)u->hp, (unsigned)u->unit_attrs, in_srv ? 1 : 0);
     return s;
 }
 
-static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
-    auto emit = [player](const CString& line) {
+static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string args) {
+    auto emit = [player](const std::string& line) {
         LogMessage(line);
         if (player) {
             g_NetStru1_main.AnnouncePlayerName(line, player);
@@ -2883,21 +2883,21 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
         return;
     }
 
-    args.TrimLeft();
-    args.TrimRight();
-    args.Replace(',', ' ');
-    args.Replace(':', ' ');
+    StrTrimLeft(args);
+    StrTrimRight(args);
+    StrReplace(args, ',', ' ');
+    StrReplace(args, ':', ' ');
 
     int x = -1;
     int y = -1;
 
-    if (sscanf((const char*)args, "%d %d", &x, &y) == 2 && x >= 0 && x <= 255 && y >= 0 && y <= 255) {
+    if (sscanf(args.c_str(), "%d %d", &x, &y) == 2 && x >= 0 && x <= 255 && y >= 0 && y <= 255) {
         // OK, valid direct coordinates.
-    } else if (player != nullptr && player->main_unit != nullptr && player->main_unit->position != nullptr && !args.IsEmpty()) {
+    } else if (player != nullptr && player->main_unit != nullptr && player->main_unit->position != nullptr && !args.empty()) {
         x = player->main_unit->position->GetX();
         y = player->main_unit->position->GetY();
 
-        for (int i = 0; i < args.GetLength(); ++i) {
+        for (int i = 0; i < static_cast<int32_t>(args.size()); ++i) {
             switch (args[i]) {
                 case 'n': case 'N': case 'u': case 'U': y -= 1; break;
                 case 's': case 'S': case 'd': case 'D': y += 1; break;
@@ -2945,22 +2945,22 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
     int pass_amph = ((obs1 & path_mask::amphibious) == 0 && (obs2 & path_mask::amphibious) == 0) ? 1 : 0;
     int pass_air  = ((obs1 & path_mask::flying) == 0 && (obs2 & path_mask::flying) == 0) ? 1 : 0;
 
-    CString line;
-    line.Format("[cell (%d,%d) yx=0x%04x] in_bounds=%d (min=%u,%u max=%u,%u) hgt=%u walk_cost=%u",
+    std::string line;
+    line = StrFormat("[cell (%d,%d) yx=0x%04x] in_bounds=%d (min=%u,%u max=%u,%u) hgt=%u walk_cost=%u",
                 x, y, (unsigned)yx.val, in_bounds ? 1 : 0,
                 (unsigned)map->map_min_x, (unsigned)map->map_min_y,
                 (unsigned)map->map_max_x, (unsigned)map->map_max_y,
                 (unsigned)hgt, (unsigned)wcost);
     emit(line);
 
-    line.Format("  obs_static=0x%02x (%s) | obs_dyn=0x%02x (%s) | pass(land/amph/air)=%d/%d/%d",
-                (unsigned)obs1, (const char*)FormatObstacleBits(obs1),
-                (unsigned)obs2, (const char*)FormatObstacleBits(obs2),
+    line = StrFormat("  obs_static=0x%02x (%s) | obs_dyn=0x%02x (%s) | pass(land/amph/air)=%d/%d/%d",
+                (unsigned)obs1, FormatObstacleBits(obs1).c_str(),
+                (unsigned)obs2, FormatObstacleBits(obs2).c_str(),
                 pass_land, pass_amph, pass_air);
     emit(line);
 
     if (((obs1 & obstacle_flag::cell_state) != 0) != has_cs) {
-        line.Format("  WARN: cell_state bit in obs_static (%d) != cell_states.Lookup (%d)!",
+        line = StrFormat("  WARN: cell_state bit in obs_static (%d) != cell_states.Lookup (%d)!",
                     (obs1 & obstacle_flag::cell_state) ? 1 : 0, has_cs ? 1 : 0);
         emit(line);
     }
@@ -2974,8 +2974,8 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
     if (!has_cs) {
         emit("  cell_states: <no entry>");
     } else {
-        line.Format("  cell_states: saved_obs=0x%02x (%s) saved_cost=%u is_empty=%d effect_cnt=%u",
-                    (unsigned)cs.obstacle, (const char*)FormatObstacleBits(cs.obstacle),
+        line = StrFormat("  cell_states: saved_obs=0x%02x (%s) saved_cost=%u is_empty=%d effect_cnt=%u",
+                    (unsigned)cs.obstacle, FormatObstacleBits(cs.obstacle).c_str(),
                     (unsigned)cs.walk_cost, cs.IsEmpty(), (unsigned)cs.effect_count);
         emit(line);
         if (cs.small_unit != nullptr) {
@@ -2992,32 +2992,32 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
         }
         if (cs.building != nullptr) {
             Building* b = cs.building;
-            const char* bname = (b->building_info != nullptr) ? (const char*)b->building_info->name : "<unknown>";
+            const char* bname = (b->building_info != nullptr) ? b->building_info->name.c_str() : "<unknown>";
             int bx = (b->position != nullptr) ? b->position->GetX() : 0;
             int by = (b->position != nullptr) ? b->position->GetY() : 0;
             int bit_idx = (y - by) * b->width + (x - bx);
             int unp_bit = (bit_idx >= 0 && bit_idx < 32) ? ((b->unpassable_mask >> bit_idx) & 1) : -1;
-            line.Format("    building: id=%u type=0x%02x ('%s') pos=(%d,%d) %ux%u unpass=0x%x bit[%d]=%d",
+            line = StrFormat("    building: id=%u type=0x%02x ('%s') pos=(%d,%d) %ux%u unpass=0x%x bit[%d]=%d",
                         (unsigned)b->building_id, (unsigned)b->typeId, bname, bx, by,
                         (unsigned)b->width, (unsigned)b->height, (unsigned)b->unpassable_mask, bit_idx, unp_bit);
             emit(line);
         }
         if (cs.sack != nullptr) {
             int item_cnt = (cs.sack->inventory != nullptr) ? (int)static_cast<int32_t>(cs.sack->inventory->items.size()) : -1;
-            line.Format("    sack: %p id=%u gold=%d items=%d",
+            line = StrFormat("    sack: %p id=%u gold=%d items=%d",
                         (void*)cs.sack, (unsigned)cs.sack->building_id, (int)cs.sack->money, item_cnt);
             emit(line);
         }
         for (int i = 0; i < AreaEffect::LAYER_COUNT; i++) {
             if (cs.area_effects[i] != nullptr) {
                 AreaEffect* ae = cs.area_effects[i];
-                line.Format("    area_effect[%d]: %p type=%u dur=%u expired=%u",
+                line = StrFormat("    area_effect[%d]: %p type=%u dur=%u expired=%u",
                             i, (void*)ae, (unsigned)ae->typeId, (unsigned)ae->duration, (unsigned)ae->expired);
                 emit(line);
             }
         }
         if (cs.spell_id != 0) {
-            line.Format("    tile_spell: spell_id=%u dmg=%u src=(%u,%u) tp=(%u,%u)",
+            line = StrFormat("    tile_spell: spell_id=%u dmg=%u src=(%u,%u) tp=(%u,%u)",
                         (unsigned)cs.spell_id, (unsigned)cs.spell_damage,
                         (unsigned)cs.spell_x, (unsigned)cs.spell_y,
                         (unsigned)cs.teleport_x, (unsigned)cs.teleport_y);
@@ -3038,9 +3038,9 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
             bool on_guard = (u->eye != nullptr && u->eye->guard_cell.val == yx.val);
             bool on_pos1 = (u->eye != nullptr && u->eye->next_cell == yx.val);
             if (on_pos || on_guard || on_pos1) {
-                line.Format("  live_unit(pos=%d,guard=%d,next=%d): %s",
+                line = StrFormat("  live_unit(pos=%d,guard=%d,next=%d): %s",
                             on_pos ? 1 : 0, on_guard ? 1 : 0, on_pos1 ? 1 : 0,
-                            (const char*)FormatCellUnit(u));
+                            FormatCellUnit(u).c_str());
                 emit(line);
             }
         }
@@ -3056,8 +3056,8 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
             int by = b->position->GetY();
             if (x >= bx && x < bx + b->width && y >= by && y < by + b->height) {
                 if (!has_cs || cs.building != b) {
-                    const char* bname = (b->building_info != nullptr) ? (const char*)b->building_info->name : "<unknown>";
-                    line.Format("  live_bld(not in cs): id=%u type=0x%02x ('%s') pos=(%d,%d) %ux%u",
+                    const char* bname = (b->building_info != nullptr) ? b->building_info->name.c_str() : "<unknown>";
+                    line = StrFormat("  live_bld(not in cs): id=%u type=0x%02x ('%s') pos=(%d,%d) %ux%u",
                                 (unsigned)b->building_id, (unsigned)b->typeId, bname, bx, by,
                                 (unsigned)b->width, (unsigned)b->height);
                     emit(line);
@@ -3091,7 +3091,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, CString args) {
 //   #victory:             trigger a victory event for the player's team
 //   #event <id>:          fire an in-game script event
 // 502d0b (client: 4fcab0)
-void Server::CheatCommand(Player* player, CString cheat_string) {
+void Server::CheatCommand(Player* player, std::string cheat_string) {
 #ifdef A2TANGAR_HAT
     if (player != nullptr) {
         LogMessage("Server::CheatCommand: player " + player->name + " sent cheat command: " + cheat_string);
@@ -3101,12 +3101,12 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 #endif
 
     {
-        CString trimmed_ver(cheat_string);
-        trimmed_ver.TrimLeft();
-        trimmed_ver.TrimRight();
-        if (trimmed_ver.CompareNoCase("#version") == 0) {
-            CString msg;
-            msg.Format("Server version: %s", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
+        std::string trimmed_ver(cheat_string);
+        StrTrimLeft(trimmed_ver);
+        StrTrimRight(trimmed_ver);
+        if (StrCompareNoCase(trimmed_ver, "#version") == 0) {
+            std::string msg;
+            msg = StrFormat("Server version: %s", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
             LogMessage(msg);
             if (player != nullptr) {
                 g_NetStru1_main.AnnouncePlayerName(msg, player);
@@ -3119,16 +3119,16 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
     // Selectively reconciled commands from the manager's cheat engine.
     // Player-facing settings commands come first (available to everyone).
     {
-        CString trimmed(cheat_string);
-        trimmed.TrimLeft();
-        if (trimmed.IsEmpty() || trimmed[0] != '#') {
+        std::string trimmed(cheat_string);
+        StrTrimLeft(trimmed);
+        if (trimmed.empty() || trimmed[0] != '#') {
             return;
         }
 
-        CString lowered(trimmed);
-        lowered.MakeLower();
+        std::string lowered(trimmed);
+        StrMakeLower(lowered);
 
-        if (lowered.Find("#mapinfo") == 0) {
+        if (StrFind(lowered, "#mapinfo") == 0) {
             // Tangar #mapinfo: current map, elapsed and total time (available to
             // everyone; the console path of the DLL falls back to Printf).
             uint32_t tme = (uint32_t)(g_Server->map_elapsed_time2 / 1000);
@@ -3141,25 +3141,25 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             uint32_t tt_m = tme / 60 - tt_h * 60;
             uint32_t tt_s = tme - (tt_h * 3600 + tt_m * 60);
 
-            CString time_left = "infinite";
+            std::string time_left = "infinite";
             if (!Config::Suspended && total_min != 0x7FFFFFFF) {
-                time_left.Format("%u:%02u:%02u", tt_h, tt_m, tt_s);
+                time_left = StrFormat("%u:%02u:%02u", tt_h, tt_m, tt_s);
             }
 
             if (player != nullptr) {
-                CString msg;
-                msg.Format("map: \"%s\" in \"%s\", time elapsed: %u:%02u:%02u, time total: %s",
-                           Config::CurrentMapTitle.c_str(), Config::CurrentMapName.c_str(), tm_h, tm_m, tm_s, (const char*)time_left);
+                std::string msg;
+                msg = StrFormat("map: \"%s\" in \"%s\", time elapsed: %u:%02u:%02u, time total: %s",
+                           Config::CurrentMapTitle.c_str(), Config::CurrentMapName.c_str(), tm_h, tm_m, tm_s, time_left.c_str());
                 g_NetStru1_main.AnnouncePlayerName(msg, player);
             } else {
                 Printf("Map: \"%s\" in \"%s\", time elapsed: %u:%02u:%02u, time total: %s",
-                       Config::CurrentMapTitle.c_str(), Config::CurrentMapName.c_str(), tm_h, tm_m, tm_s, (const char*)time_left);
+                       Config::CurrentMapTitle.c_str(), Config::CurrentMapName.c_str(), tm_h, tm_m, tm_s, time_left.c_str());
             }
             return;
         }
 
-        if (lowered == "#check_cell" || lowered.Find("#check_cell ") == 0) {
-            ExecuteCheckCellCommand(this, player, cheat_string.Mid(11));
+        if (lowered == "#check_cell" || StrFind(lowered, "#check_cell ") == 0) {
+            ExecuteCheckCellCommand(this, player, StrMid(cheat_string, 11));
             return;
         }
 
@@ -3182,7 +3182,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             reborn::RebornReadinessInfo(Config::ServerID, player, true);
             return;
         }
-        if (lowered == "#vote_map" || lowered.Find("#vote_map ") == 0) {
+        if (lowered == "#vote_map" || StrFind(lowered, "#vote_map ") == 0) {
             if (player == nullptr) {
                 Printf("This command may not be used from the console.");
                 return;
@@ -3192,7 +3192,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             // Only active on the QUEST_T1 server.
             bool vote_applied = false;
             if (Config::ServerID == QUEST_T1) {
-                std::vector<CString>& map_files = g_ServerConfig.map_names;
+                std::vector<std::string>& map_files = g_ServerConfig.map_names;
                 std::vector<uint32_t>& map_times = g_ServerConfig.map_durations;
                 int32_t map_index = (int32_t)g_ServerConfig.current_map_index;
 
@@ -3202,54 +3202,54 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     g_NetStru1_main.AnnouncePlayerName("There is only one map left in the pool, voting is closed.", player);
                 } else {
                     // Map basenames for easier matching.
-                    std::vector<CString> all_map_names;
+                    std::vector<std::string> all_map_names;
                     for (int32_t i = 0; i < static_cast<int32_t>(map_files.size()); i++) {
-                        CString name = map_files[i];
-                        int32_t slash = name.ReverseFind('\\');
-                        int32_t slash2 = name.ReverseFind('/');
+                        std::string name = map_files[i];
+                        int32_t slash = StrReverseFind(name, '\\');
+                        int32_t slash2 = StrReverseFind(name, '/');
                         if (slash2 > slash) {
                             slash = slash2;
                         }
                         if (slash >= 0) {
-                            name = name.Mid(slash + 1);
+                            name = StrMid(name, slash + 1);
                         }
                         all_map_names.push_back(name);
                     }
 
-                    CString args = cheat_string.Mid(9);
-                    args.TrimLeft();
-                    args.TrimRight();
+                    std::string args = StrMid(cheat_string, 9);
+                    StrTrimLeft(args);
+                    StrTrimRight(args);
 
-                    settings::PlayerSettings* player_settings = settings::FindOrCreate((const char*)player->name);
+                    settings::PlayerSettings* player_settings = settings::FindOrCreate(player->name.c_str());
 
-                    if (args.GetLength() > 0) {
-                        std::vector<CString> matching_maps;
+                    if (static_cast<int32_t>(args.size()) > 0) {
+                        std::vector<std::string> matching_maps;
                         for (int32_t i = map_index + 1; i < static_cast<int32_t>(map_files.size()); i++) {
-                            if (all_map_names[i].Find((const char*)args) >= 0) {
+                            if (StrFind(all_map_names[i], args.c_str()) >= 0) {
                                 matching_maps.push_back(all_map_names[i]);
                             }
                         }
 
                         if (matching_maps.size() == 0) {
-                            CString m;
-                            m.Format("Map '%s' is not available for selection", (const char*)args);
+                            std::string m;
+                            m = StrFormat("Map '%s' is not available for selection", args.c_str());
                             g_NetStru1_main.AnnouncePlayerName(m, player);
                         } else if (matching_maps.size() > 1) {
-                            CString names;
+                            std::string names;
                             for (size_t i = 0; i < matching_maps.size(); i++) {
-                                if (names.GetLength() > 0) {
+                                if (static_cast<int32_t>(names.size()) > 0) {
                                     names += ", ";
                                 }
                                 names += matching_maps[i];
                             }
-                            CString m;
-                            m.Format("Multiple maps match '%s': %s", (const char*)args, (const char*)names);
+                            std::string m;
+                            m = StrFormat("Multiple maps match '%s': %s", args.c_str(), names.c_str());
                             g_NetStru1_main.AnnouncePlayerName(m, player);
                         } else {
-                            CString m;
-                            m.Format("You voted for map '%s'", (const char*)matching_maps[0]);
+                            std::string m;
+                            m = StrFormat("You voted for map '%s'", matching_maps[0].c_str());
                             g_NetStru1_main.AnnouncePlayerName(m, player);
-                            player_settings->map_vote = (const char*)matching_maps[0];
+                            player_settings->map_vote = matching_maps[0].c_str();
                             player_settings->last_modified = time(nullptr);
                         }
                     }
@@ -3263,11 +3263,11 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                         }
                     });
 
-                    if (args.GetLength() == 0) {
+                    if (static_cast<int32_t>(args.size()) == 0) {
                         // No vote cast: show the current tally.
                         for (auto vote_it = current_votes.begin(); vote_it != current_votes.end(); ++vote_it) {
-                            CString m;
-                            m.Format("Map '%s' has %d votes", vote_it->first.c_str(), vote_it->second);
+                            std::string m;
+                            m = StrFormat("Map '%s' has %d votes", vote_it->first.c_str(), vote_it->second);
                             g_NetStru1_main.AnnouncePlayerName(m, player);
                         }
                     } else {
@@ -3286,7 +3286,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                         int32_t next_map_index = -1;
                         if (!next_map.empty()) {
                             for (int32_t i = 0; i < static_cast<int32_t>(map_files.size()); i++) {
-                                if (strcmp((const char*)all_map_names[i], next_map.c_str()) == 0) {
+                                if (strcmp(all_map_names[i].c_str(), next_map.c_str()) == 0) {
                                     next_map_index = i;
                                 }
                             }
@@ -3294,7 +3294,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                             if (next_map_index != -1 && next_map_index > map_index + 1) {
                                 // Rotate names and durations so the voted map follows
                                 // the current one (std::rotate(begin, middle, end)).
-                                CString chosen_name = map_files[next_map_index];
+                                std::string chosen_name = map_files[next_map_index];
                                 uint32_t chosen_duration = map_times[next_map_index];
                                 for (int32_t i = next_map_index; i > map_index + 1; i--) {
                                     map_files[i] = map_files[i - 1];
@@ -3304,8 +3304,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                                 map_times[map_index + 1] = (int32_t)chosen_duration;
                                 vote_applied = true;
                             } else if (next_map_index != -1) {
-                                CString m;
-                                m.Format("The next map will be '%s' with %d vote(s).", next_map.c_str(), most_votes);
+                                std::string m;
+                                m = StrFormat("The next map will be '%s' with %d vote(s).", next_map.c_str(), most_votes);
                                 g_NetStru1_main.AnnouncePlayerName(m, player);
                             }
                         }
@@ -3318,17 +3318,17 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             return;
         }
 
-        if (lowered == "#autobuff" || lowered.Find("#autobuff ") == 0 || lowered == "#ab" || lowered.Find("#ab ") == 0) {
+        if (lowered == "#autobuff" || StrFind(lowered, "#autobuff ") == 0 || lowered == "#ab" || StrFind(lowered, "#ab ") == 0) {
             if (player == nullptr) {
                 Printf("This command may not be used from the console.");
                 return;
             }
-            CString args = trimmed.Mid(lowered.Find("#autobuff") == 0 ? 9 : 3);
-            args.TrimLeft();
-            args.MakeLower();
+            std::string args = StrMid(trimmed, StrFind(lowered, "#autobuff") == 0 ? 9 : 3);
+            StrTrimLeft(args);
+            StrMakeLower(args);
             // ProcessCheat_Autobuff from the manager: toggle one spell in the
             // player's persisted autobuff mask (prefix match on the name)
-            settings::PlayerSettings* player_settings = settings::FindOrCreate((const char*)player->name);
+            settings::PlayerSettings* player_settings = settings::FindOrCreate(player->name.c_str());
             static const struct { const char* name; uint32_t spell_number; } autobuff_spells[] = {
                 {"heal", 0x18},
                 {"haste", 0x15},
@@ -3341,12 +3341,12 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 {"earth protection", 0x13},
             };
 
-            if (args.GetLength() == 0) {
+            if (static_cast<int32_t>(args.size()) == 0) {
                 player_settings->autobuff_mask = 0;
                 player_settings->last_modified = time(nullptr);
                 g_NetStru1_main.AnnouncePlayerName("Autobuff mask reset, all spells are allowed", player);
             } else {
-                const char* command = (const char*)args;
+                const char* command = args.c_str();
                 if (strcmp(command, "h") == 0) {
                     command = "heal"; // the only disambiguation needed
                 }
@@ -3356,11 +3356,11 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                         uint32_t mask = 1u << spell.spell_number;
                         player_settings->autobuff_mask ^= mask;
                         player_settings->last_modified = time(nullptr);
-                        CString reply;
+                        std::string reply;
                         if ((player_settings->autobuff_mask & mask) != 0) {
-                            reply.Format("Filtered out *%s*, you will not cast it during autobuff", spell.name);
+                            reply = StrFormat("Filtered out *%s*, you will not cast it during autobuff", spell.name);
                         } else {
-                            reply.Format("You will cast *%s* during autobuff normally", spell.name);
+                            reply = StrFormat("You will cast *%s* during autobuff normally", spell.name);
                         }
                         g_NetStru1_main.AnnouncePlayerName(reply, player);
                         matched = true;
@@ -3368,8 +3368,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     }
                 }
                 if (!matched) {
-                    CString reply;
-                    reply.Format("'%s' does not match any spells. Autobuff mask left unchanged.", command);
+                    std::string reply;
+                    reply = StrFormat("'%s' does not match any spells. Autobuff mask left unchanged.", command);
                     g_NetStru1_main.AnnouncePlayerName(reply, player);
                 }
             }
@@ -3379,35 +3379,35 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 
         // ProcessCheat_Diplomacy from the manager: the player's default
         // diplomacy toward newly met players (persisted).
-        auto describe_diplomacy = [](int diplomacy) -> CString {
-            CString description;
+        auto describe_diplomacy = [](int diplomacy) -> std::string {
+            std::string description;
             if (diplomacy & 1) {
                 description += "war";
             }
             if (diplomacy & 2) {
-                description += description.IsEmpty() ? "" : "+";
+                description += description.empty() ? "" : "+";
                 description += "ally";
             }
             if (diplomacy & 4) {
-                description += description.IsEmpty() ? "" : "+";
+                description += description.empty() ? "" : "+";
                 description += "silent";
             }
             if (diplomacy & 16) {
-                description += description.IsEmpty() ? "" : "+";
+                description += description.empty() ? "" : "+";
                 description += "vision";
             }
-            if (description.IsEmpty()) {
+            if (description.empty()) {
                 description = "nothing";
             }
             return description;
         };
 
         bool is_diplomacy = false;
-        CString diplomacy_args;
-        if (lowered == "#diplomacy" || lowered.Find("#diplomacy ") == 0) {
+        std::string diplomacy_args;
+        if (lowered == "#diplomacy" || StrFind(lowered, "#diplomacy ") == 0) {
             is_diplomacy = true;
-            diplomacy_args = trimmed.Mid(10);
-        } else if (lowered == "#fren" || lowered.Find("#fren ") == 0) { // easter-egg alias
+            diplomacy_args = StrMid(trimmed, 10);
+        } else if (lowered == "#fren" || StrFind(lowered, "#fren ") == 0) { // easter-egg alias
             is_diplomacy = true;
             diplomacy_args = "ally+vision";
         }
@@ -3416,23 +3416,23 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 Printf("This command may not be used from the console.");
                 return;
             }
-            diplomacy_args.TrimLeft();
-            diplomacy_args.TrimRight();
-            diplomacy_args.MakeLower();
-            settings::PlayerSettings* player_settings = settings::FindOrCreate((const char*)player->name);
+            StrTrimLeft(diplomacy_args);
+            StrTrimRight(diplomacy_args);
+            StrMakeLower(diplomacy_args);
+            settings::PlayerSettings* player_settings = settings::FindOrCreate(player->name.c_str());
 
-            if (diplomacy_args.IsEmpty()) {
-                CString reply;
-                reply.Format("Your default diplomacy is: %s", (const char*)describe_diplomacy(player_settings->default_diplomacy));
+            if (diplomacy_args.empty()) {
+                std::string reply;
+                reply = StrFormat("Your default diplomacy is: %s", describe_diplomacy(player_settings->default_diplomacy).c_str());
                 g_NetStru1_main.AnnouncePlayerName(reply, player);
                 return;
             }
 
             int new_diplomacy = 0;
-            if (CheckInt((const char*)diplomacy_args)) {
-                new_diplomacy = StrToUInt((const char*)diplomacy_args) & 0x17;
+            if (CheckInt(diplomacy_args.c_str())) {
+                new_diplomacy = StrToUInt(diplomacy_args.c_str()) & 0x17;
             } else {
-                for (const auto& part : Explode((const char*)diplomacy_args, "+")) {
+                for (const auto& part : Explode(diplomacy_args.c_str(), "+")) {
                     std::string mode = Trim(part);
                     if (mode == "war") {
                         new_diplomacy |= 1;
@@ -3445,8 +3445,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     } else if (mode == "nothing") {
                         // Pass.
                     } else {
-                        CString reply;
-                        reply.Format("Unknown diplomacy mode '%s'. Supported values: nothing, war, ally, silent, vision. Example: 'ally+vision'.", mode.c_str());
+                        std::string reply;
+                        reply = StrFormat("Unknown diplomacy mode '%s'. Supported values: nothing, war, ally, silent, vision. Example: 'ally+vision'.", mode.c_str());
                         g_NetStru1_main.AnnouncePlayerName(reply, player);
                         return;
                     }
@@ -3459,20 +3459,20 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 
             player_settings->default_diplomacy = new_diplomacy;
             player_settings->last_modified = time(nullptr);
-            CString reply;
-            reply.Format("Default diplomacy set to: %s", (const char*)describe_diplomacy(player_settings->default_diplomacy));
+            std::string reply;
+            reply = StrFormat("Default diplomacy set to: %s", describe_diplomacy(player_settings->default_diplomacy).c_str());
             g_NetStru1_main.AnnouncePlayerName(reply, player);
             server_state.ThrottledSave(); // Save diplomacy settings.
             return;
         }
 
         // #quest_state/#qs and #quest/#q (cheat_codes_new.cpp:178-241, quests.cpp:144-160).
-        CString cmd_token = lowered;
-        CString cmd_rest;
-        int first_space = trimmed.Find(' ');
+        std::string cmd_token = lowered;
+        std::string cmd_rest;
+        int first_space = StrFind(trimmed, ' ');
         if (first_space >= 0) {
-            cmd_token = lowered.Left(first_space);
-            cmd_rest = trimmed.Mid(first_space + 1);
+            cmd_token = StrLeft(lowered, first_space);
+            cmd_rest = StrMid(trimmed, first_space + 1);
         }
 
         if (cmd_token == "#quest_state" || cmd_token == "#qs") {
@@ -3493,46 +3493,46 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 g_NetStru1_main.AnnouncePlayerName("Quest filtering is disabled", player);
                 return;
             }
-            CString args_str = cmd_rest;
-            args_str.TrimLeft();
-            args_str.MakeLower(); // NormalizeMobName (lower + '-'->'_')
-            args_str.Replace('-', '_');
+            std::string args_str = cmd_rest;
+            StrTrimLeft(args_str);
+            StrMakeLower(args_str); // NormalizeMobName (lower + '-'->'_')
+            StrReplace(args_str, '-', '_');
 
-            CString filter = args_str;
+            std::string filter = args_str;
             int mob_count = 0;
-            int spacepos = filter.Find(' ');
+            int spacepos = StrFind(filter, ' ');
             if (spacepos >= 0) {
-                CString raw_count = filter.Mid(spacepos + 1);
-                raw_count.TrimLeft();
-                filter = filter.Left(spacepos);
-                if (CheckInt((const char*)raw_count)) {
-                    mob_count = (int)StrToUInt((const char*)raw_count);
+                std::string raw_count = StrMid(filter, spacepos + 1);
+                StrTrimLeft(raw_count);
+                filter = StrLeft(filter, spacepos);
+                if (CheckInt(raw_count.c_str())) {
+                    mob_count = (int)StrToUInt(raw_count.c_str());
                 } else {
-                    CString warn;
-                    warn.Format("'%s' is not an integer, ignored", (const char*)raw_count);
+                    std::string warn;
+                    warn = StrFormat("'%s' is not an integer, ignored", raw_count.c_str());
                     g_NetStru1_main.AnnouncePlayerName(warn, player);
                 }
             }
 
-            if (filter.GetLength() > 0) {
-                if (tangar_quests::CountMatchingMobs((const char*)filter) == 0) {
-                    CString nomatch;
-                    nomatch.Format("'%s' does not match any mobs, quest filter unchanged", (const char*)filter);
+            if (static_cast<int32_t>(filter.size()) > 0) {
+                if (tangar_quests::CountMatchingMobs(filter.c_str()) == 0) {
+                    std::string nomatch;
+                    nomatch = StrFormat("'%s' does not match any mobs, quest filter unchanged", filter.c_str());
                     g_NetStru1_main.AnnouncePlayerName(nomatch, player);
                     return;
                 }
             }
 
-            settings::PlayerSettings* player_settings = settings::FindOrCreate((const char*)player->name);
-            player_settings->quest_filter = (const char*)filter;
+            settings::PlayerSettings* player_settings = settings::FindOrCreate(player->name.c_str());
+            player_settings->quest_filter = filter.c_str();
             player_settings->quest_mob_count = mob_count;
             player_settings->last_modified = time(nullptr);
 
-            CString reply2;
-            if (filter.GetLength() > 0 && mob_count > 0) {
-                reply2.Format("Quest filter set to '%s', mob count set to %d", (const char*)filter, mob_count);
-            } else if (filter.GetLength() > 0) {
-                reply2.Format("Quest filter set to '%s'", (const char*)filter);
+            std::string reply2;
+            if (static_cast<int32_t>(filter.size()) > 0 && mob_count > 0) {
+                reply2 = StrFormat("Quest filter set to '%s', mob count set to %d", filter.c_str(), mob_count);
+            } else if (static_cast<int32_t>(filter.size()) > 0) {
+                reply2 = StrFormat("Quest filter set to '%s'", filter.c_str());
             } else {
                 reply2 = "Quest filter reset";
             }
@@ -3558,23 +3558,23 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         };
 
         if (has_gm(GMF_CMD_CHAT)) {
-            if (trimmed.Find("#@") == 0) {
-                CString body = trimmed.Mid(2);
-                CString what;
+            if (StrFind(trimmed, "#@") == 0) {
+                std::string body = StrMid(trimmed, 2);
+                std::string what;
                 if (player == nullptr) {
-                    what.Format("[broadcast] <server%u>: %s", Config::ServerID, (const char*)body);
+                    what = StrFormat("[broadcast] <server%u>: %s", Config::ServerID, body.c_str());
                 } else {
-                    what.Format("[broadcast] %s: %s", (const char*)player->name, (const char*)body);
+                    what = StrFormat("[broadcast] %s: %s", player->name.c_str(), body.c_str());
                 }
-                tangar_hat::NetCmdBroadcast((const char*)what);
+                tangar_hat::NetCmdBroadcast(what.c_str());
                 return;
-            } else if (trimmed.Find("#!") == 0) {
-                CString body = trimmed.Mid(2);
-                CString msg;
+            } else if (StrFind(trimmed, "#!") == 0) {
+                std::string body = StrMid(trimmed, 2);
+                std::string msg;
                 if (player == nullptr) {
-                    msg.Format("<server>: %s", (const char*)body);
+                    msg = StrFormat("<server>: %s", body.c_str());
                 } else {
-                    msg.Format("%s: %s", (const char*)player->name, (const char*)body);
+                    msg = StrFormat("%s: %s", player->name.c_str(), body.c_str());
                 }
                 g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
                 return;
@@ -3583,35 +3583,35 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 
         if (has_gm(GMF_CMD_INFO)) {
             if (cmd_token == "#locate") {
-                CString target_name = cmd_rest;
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+                std::string target_name = cmd_rest;
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target != nullptr && target->main_unit != nullptr && target->main_unit->position != nullptr) {
                     uint32_t p_x = target->main_unit->position->x;
                     uint32_t p_y = target->main_unit->position->y;
                     if (player == nullptr) {
-                        Printf("%s (%u:%u)", (const char*)target->name, p_x, p_y);
+                        Printf("%s (%u:%u)", target->name.c_str(), p_x, p_y);
                     } else {
-                        CString msg;
-                        msg.Format("%s (%u:%u)", (const char*)target->name, p_x, p_y);
+                        std::string msg;
+                        msg = StrFormat("%s (%u:%u)", target->name.c_str(), p_x, p_y);
                         g_NetStru1_main.AnnouncePlayerName(msg, player);
                     }
                 }
                 return;
             } else if (cmd_token == "#info") {
-                CString target_name = cmd_rest;
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+                std::string target_name = cmd_rest;
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target == nullptr || target->main_unit == nullptr) {
                     return;
                 }
 
-                const char* p_charname = (const char*)target->name;
-                const char* p_logname = (const char*)target->login;
+                const char* p_charname = target->name.c_str();
+                const char* p_logname = target->login.c_str();
                 NetClientPeer* netinf = g_NetStru1_main.GetClientByPlayerID(target->player_id);
-                CString p_state;
+                std::string p_state;
                 if (netinf != nullptr) {
-                    p_state.Format("connected (%s)", (const char*)netinf->buf);
+                    p_state = StrFormat("connected (%s)", (const char*)netinf->buf);
                 } else {
                     p_state = "disconnected";
                 }
@@ -3625,12 +3625,12 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 
                 if (player == nullptr) {
                     Printf("nickname: \"%s\", login: \"%s\", state: %s, stats: [%u,%u,%u,%u], strong: %s",
-                           p_charname, p_logname, (const char*)p_state,
+                           p_charname, p_logname, p_state.c_str(),
                            (unsigned)p_body, (unsigned)p_reaction, (unsigned)p_mind, (unsigned)p_spirit, p_strong);
                 } else {
-                    CString msg;
-                    msg.Format("nickname: \"%s\", login: \"%s\", state: %s, stats: [%u,%u,%u,%u], strong: %s\n",
-                               p_charname, p_logname, (const char*)p_state,
+                    std::string msg;
+                    msg = StrFormat("nickname: \"%s\", login: \"%s\", state: %s, stats: [%u,%u,%u,%u], strong: %s\n",
+                               p_charname, p_logname, p_state.c_str(),
                                (unsigned)p_body, (unsigned)p_reaction, (unsigned)p_mind, (unsigned)p_spirit, p_strong);
                     g_NetStru1_main.AnnouncePlayerName(msg, player);
                 }
@@ -3642,14 +3642,14 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     tangar_scanrange::SR_DumpToFile(player);
                 }
                 return;
-            } else if (lowered.Find("#show map") == 0) {
+            } else if (StrFind(lowered, "#show map") == 0) {
                 if (player == nullptr) {
                     Printf("This command may not be used from the console.");
                     return;
                 }
                 g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 1, 0, player);
                 return;
-            } else if (lowered.Find("#hide map") == 0) {
+            } else if (StrFind(lowered, "#hide map") == 0) {
                 if (player == nullptr) {
                     Printf("This command may not be used from the console.");
                     return;
@@ -3673,17 +3673,17 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             };
 
             if (cmd_token == "#kill") {
-                CString target_name = cmd_rest;
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+                std::string target_name = cmd_rest;
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target != nullptr && !target_god_protected(target)) {
                     tangar_gm::KillPlayerUnits(target, player);
                 }
                 return;
             } else if (cmd_token == "#murder") {
-                CString target_name = cmd_rest;
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+                std::string target_name = cmd_rest;
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target != nullptr && !target_god_protected(target)) {
                     tangar_gm::KillPlayerUnits(target, player);
                     if (target->main_unit != nullptr && target != player) {
@@ -3705,11 +3705,11 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     Printf("This command may not be used from the console.");
                     return;
                 }
-                CString pickup_arg = cmd_rest;
-                pickup_arg.TrimLeft();
-                pickup_arg.TrimRight();
-                pickup_arg.MakeLower();
-                if ((pickup_arg.IsEmpty() || pickup_arg.Find("all") == 0) && player->main_unit != nullptr &&
+                std::string pickup_arg = cmd_rest;
+                StrTrimLeft(pickup_arg);
+                StrTrimRight(pickup_arg);
+                StrMakeLower(pickup_arg);
+                if ((pickup_arg.empty() || StrFind(pickup_arg, "all") == 0) && player->main_unit != nullptr &&
                     this->object_lists != nullptr && this->object_lists->sack_list != nullptr) {
                     SackList* sack_list = this->object_lists->sack_list;
                     auto pos = sack_list->list.begin();
@@ -3730,7 +3730,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             auto find_player_any = [](const char* nick) -> Player* {
                 Player* p = FindPlayerByNickname(nick);
                 if (p == nullptr && g_PlayersList != nullptr) {
-                    p = g_PlayersList->FindByName(CString(nick));
+                    p = g_PlayersList->FindByName(std::string(nick));
                 }
                 return p;
             };
@@ -3740,9 +3740,9 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     Printf("This command may not be used from the console.");
                     return;
                 }
-                CString from_name = cmd_rest;
-                from_name.TrimLeft();
-                Player* from = find_player_any((const char*)from_name);
+                std::string from_name = cmd_rest;
+                StrTrimLeft(from_name);
+                Player* from = find_player_any(from_name.c_str());
                 if (from != nullptr) {
                     tangar_gm::OwnUnits(from, player);
                 }
@@ -3760,7 +3760,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 };
 
                 std::vector<std::string> args;
-                if (!tangar_gm::ParseSpaceDelimited((const char*)cmd_rest, args) || args.size() != 2) {
+                if (!tangar_gm::ParseSpaceDelimited(cmd_rest.c_str(), args) || args.size() != 2) {
                     reply_own_err("Invalid arguments");
                     return;
                 }
@@ -3785,7 +3785,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     return;
                 }
                 if (player->main_unit != nullptr) {
-                    std::string command = Trim((const char*)cmd_rest);
+                    std::string command = Trim(cmd_rest.c_str());
                     if (command.empty()) {
                         return;
                     }
@@ -3804,7 +3804,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     if (command.empty()) {
                         return;
                     }
-                    CString unit_name(command.c_str());
+                    std::string unit_name(command.c_str());
                     for (uint32_t i = 0; i < count; i++) {
                         Unit* unit = this->SummonUnit(&unit_name, player->main_unit, 0);
                         if (unit != nullptr) {
@@ -3821,13 +3821,13 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     Printf("This command may not be used from the console.");
                     return;
                 }
-                tangar_gm::ExecuteCreateCommand(player, (const char*)cmd_rest);
+                tangar_gm::ExecuteCreateCommand(player, cmd_rest.c_str());
                 return;
             }
         }
         if (has_gm(GMF_CMD_MODIFY)) {
             if (cmd_token == "#modify") {
-                tangar_gm::ExecuteModifyCommand(player, (const char*)cmd_rest);
+                tangar_gm::ExecuteModifyCommand(player, cmd_rest.c_str());
                 return;
             }
         }
@@ -3842,28 +3842,28 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             } else if (lowered == "#kickall") {
                 TangarKickAll(nullptr, false);
                 return;
-            } else if (lowered.Find("#kick_silent ") == 0) {
-                CString target_name = trimmed.Mid(12);
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+            } else if (StrFind(lowered, "#kick_silent ") == 0) {
+                std::string target_name = StrMid(trimmed, 12);
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target != nullptr) {
                     KickPlayer(target, true);
                 }
                 return;
-            } else if (lowered.Find("#disconnect ") == 0) {
-                CString target_name = trimmed.Mid(11);
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+            } else if (StrFind(lowered, "#disconnect ") == 0) {
+                std::string target_name = StrMid(trimmed, 11);
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target != nullptr) {
                     DisconnectPlayer(target);
                 }
                 return;
-            } else if (lowered.Find("#kick ") == 0) {
+            } else if (StrFind(lowered, "#kick ") == 0) {
                 // The manager's #kick performs the real kick (the baseline
                 // variant only announces).
-                CString target_name = trimmed.Mid(6);
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+                std::string target_name = StrMid(trimmed, 6);
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target != nullptr) {
                     KickPlayer(target, false);
                 }
@@ -3872,28 +3872,28 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         }
 
         if (has_gm(GMF_CMD_SCREENSHOT)) {
-            if (lowered == "#screenshot" || lowered.Find("#screenshot ") == 0) {
-                auto reply_ss = [player](const CString& msg) {
+            if (lowered == "#screenshot" || StrFind(lowered, "#screenshot ") == 0) {
+                auto reply_ss = [player](const std::string& msg) {
                     if (player != nullptr) {
                         g_NetStru1_main.AnnouncePlayerName(msg, player);
                     } else {
-                        Printf("%s", (const char*)msg);
+                        Printf("%s", msg.c_str());
                     }
                 };
-                CString target_name = trimmed.Mid(11);
-                target_name.TrimLeft();
-                Player* target = FindPlayerByNickname((const char*)target_name);
+                std::string target_name = StrMid(trimmed, 11);
+                StrTrimLeft(target_name);
+                Player* target = FindPlayerByNickname(target_name.c_str());
                 if (target == nullptr) {
-                    CString msg;
-                    msg.Format("screenshot: Player %s not found", (const char*)target_name);
+                    std::string msg;
+                    msg = StrFormat("screenshot: Player %s not found", target_name.c_str());
                     reply_ss(msg);
                     return;
                 }
 
                 PlayerInfo* target_pi = PI_Get(target);
                 if (target_pi == nullptr) {
-                    CString msg;
-                    msg.Format("screenshot: Player %s has no playerinfo!", (const char*)target->name);
+                    std::string msg;
+                    msg = StrFormat("screenshot: Player %s has no playerinfo!", target->name.c_str());
                     reply_ss(msg);
                     return;
                 }
@@ -3911,8 +3911,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     }
                 }
                 if (target_sock == INVALID_SOCKET) {
-                    CString msg;
-                    msg.Format("screenshot: Player %s has no socket (AI or disconnected?)", (const char*)target->name);
+                    std::string msg;
+                    msg = StrFormat("screenshot: Player %s has no socket (AI or disconnected?)", target->name.c_str());
                     reply_ss(msg);
                     return;
                 }
@@ -3920,12 +3920,12 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 uint32_t uid = ClientScreenshot_Enqueue(player, target);
                 tangar_hat::Packet cmd;
                 cmd.WriteUInt8(0x01);
-                cmd.WriteString((const char*)target->login);
+                cmd.WriteString(target->login.c_str());
                 cmd.WriteUInt32(uid);
                 target_pi->EnqueuedPackets.push_back(cmd);
 
-                CString msg;
-                msg.Format("screenshot: Request sent to player %s", (const char*)target->name);
+                std::string msg;
+                msg = StrFormat("screenshot: Request sent to player %s", target->name.c_str());
                 reply_ss(msg);
                 return;
             }
@@ -4005,12 +4005,12 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 }
                 Config::Suspended = !Config::Suspended;
                 return;
-            } else if (lowered.Find("#speed") == 0) {
-                CString speed_str = trimmed.Mid(6);
-                speed_str.TrimLeft();
-                speed_str.TrimRight();
-                if (CheckInt((const char*)speed_str)) {
-                    uint32_t speed = StrToUInt((const char*)speed_str);
+            } else if (StrFind(lowered, "#speed") == 0) {
+                std::string speed_str = StrMid(trimmed, 6);
+                StrTrimLeft(speed_str);
+                StrTrimRight(speed_str);
+                if (CheckInt(speed_str.c_str())) {
+                    uint32_t speed = StrToUInt(speed_str.c_str());
                     if (speed == 0) {
                         speed = 1;
                     }
@@ -4021,36 +4021,36 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                     g_NetStru1_main.SendGameInfo(speed, nullptr);
                 }
                 return;
-            } else if (lowered.Find("#set mode") == 0) {
-                CString mode_str = trimmed.Mid(9);
-                mode_str.TrimLeft();
-                if (mode_str.IsEmpty()) {
+            } else if (StrFind(lowered, "#set mode") == 0) {
+                std::string mode_str = StrMid(trimmed, 9);
+                StrTrimLeft(mode_str);
+                if (mode_str.empty()) {
                     if (player == nullptr) {
                         Printf("Mode is set to %08X.", Config::ServerFlags);
                     } else {
-                        CString reply;
-                        reply.Format("mode is set to %08X", Config::ServerFlags);
+                        std::string reply;
+                        reply = StrFormat("mode is set to %08X", Config::ServerFlags);
                         g_NetStru1_main.AnnouncePlayerName(reply, player);
                     }
                 } else {
                     int32_t add_flags = 0;
                     if (mode_str[0] == '+') {
                         add_flags = 1;
-                        mode_str = mode_str.Mid(1);
+                        mode_str = StrMid(mode_str, 1);
                     } else if (mode_str[0] == '-') {
                         add_flags = -1;
-                        mode_str = mode_str.Mid(1);
+                        mode_str = StrMid(mode_str, 1);
                     } else if (mode_str[0] != '=') {
                         return;
                     }
-                    if (mode_str.IsEmpty() || mode_str[0] != '=') {
+                    if (mode_str.empty() || mode_str[0] != '=') {
                         return;
                     }
-                    mode_str = mode_str.Mid(1); // the '='
-                    mode_str.TrimLeft();
+                    mode_str = StrMid(mode_str, 1); // the '='
+                    StrTrimLeft(mode_str);
 
                     uint32_t old_mode = Config::ServerFlags;
-                    uint32_t flags = ParseFlags((const char*)mode_str);
+                    uint32_t flags = ParseFlags(mode_str.c_str());
                     if (add_flags == -1) {
                         Config::ServerFlags &= ~flags;
                     } else if (add_flags == 1) {
@@ -4063,8 +4063,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                         if (player == nullptr) {
                             Printf("Mode is set to %08X (was: %08X).", Config::ServerFlags, old_mode);
                         } else {
-                            CString reply;
-                            reply.Format("mode is set to %08X (was: %08X)", Config::ServerFlags, old_mode);
+                            std::string reply;
+                            reply = StrFormat("mode is set to %08X (was: %08X)", Config::ServerFlags, old_mode);
                             g_NetStru1_main.AnnouncePlayerName(reply, player);
                         }
                         if (Config::ServerFlags & SVF_SOFTCORE) {
@@ -4078,14 +4078,14 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                         if (player == nullptr) {
                             Printf("Mode is set to %08X.", Config::ServerFlags);
                         } else {
-                            CString reply;
-                            reply.Format("mode is set to %08X", Config::ServerFlags);
+                            std::string reply;
+                            reply = StrFormat("mode is set to %08X", Config::ServerFlags);
                             g_NetStru1_main.AnnouncePlayerName(reply, player);
                         }
                     }
                 }
                 return;
-            } else if (lowered == "#mapwide" || lowered.Find("#mapwide ") == 0) {
+            } else if (lowered == "#mapwide" || StrFind(lowered, "#mapwide ") == 0) {
                 // Tangar #mapwide (GMF_CMD_SET-gated in the manager): rain an area
                 // spell over a 51x51 cell grid centered on the caster. Only a few
                 // effect ids are allowed; anything else is ignored.
@@ -4095,11 +4095,11 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 }
                 uint32_t what = 7; // blizzard
                 {
-                    CString arg = trimmed.Mid(8);
-                    arg.TrimLeft();
-                    arg.TrimRight();
-                    if (arg.GetLength() > 0 && CheckInt((const char*)arg)) {
-                        what = StrToUInt((const char*)arg);
+                    std::string arg = StrMid(trimmed, 8);
+                    StrTrimLeft(arg);
+                    StrTrimRight(arg);
+                    if (static_cast<int32_t>(arg.size()) > 0 && CheckInt(arg.c_str())) {
+                        what = StrToUInt(arg.c_str());
                     }
                 }
                 switch (what) {
@@ -4151,8 +4151,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 if (unit == nullptr || unit->weapon == nullptr) {
                     return;
                 }
-                CString msg;
-                msg.Format("%04x", unit->weapon->item_id.raw);
+                std::string msg;
+                msg = StrFormat("%04x", unit->weapon->item_id.raw);
                 g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
                 return;
             }
@@ -4163,10 +4163,10 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         // Non-admin commands.
         NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(player->player_id);
         if (ns2 == nullptr || ns2->is_local_player == 0) {
-            if (cheat_string.Find("#set latency ") == 0) {
-                cheat_string = cheat_string.Mid(13);
-                cheat_string.TrimLeft();
-                int32_t lat = atoi(cheat_string);
+            if (StrFind(cheat_string, "#set latency ") == 0) {
+                cheat_string = StrMid(cheat_string, 13);
+                StrTrimLeft(cheat_string);
+                int32_t lat = atoi(cheat_string.c_str());
                 if (lat != 0) {
                     if (lat < 50 || lat > 10000) {
                         g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, player);
@@ -4178,16 +4178,16 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                         g_NetStru1_main.SendLatency(lat, player);
                     }
                 }
-            } else if (cheat_string.Find("#show latency") == 0) {
+            } else if (StrFind(cheat_string, "#show latency") == 0) {
                 NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(player->player_id);
                 if (ns2 != nullptr) {
                     int32_t lat  = g_CLlDriver.GetLatency(ns2->uid);
                     int32_t loss = g_CLlDriver.GetPacketLoss(ns2->uid);
-                    cheat_string.Format("%s: latency %dms, packet loss %d.%03d%%",
-                        (const char*)player->name, lat, loss / 1000, loss % 1000);
+                    cheat_string = StrFormat("%s: latency %dms, packet loss %d.%03d%%",
+                        player->name.c_str(), lat, loss / 1000, loss % 1000);
                     g_NetStru1_main.AnnouncePlayerName(cheat_string, player);
                 }
-            } else if (cheat_string.Find("#ready") == 0) {
+            } else if (StrFind(cheat_string, "#ready") == 0) {
                 if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
                     if (g_PlayersList->AreTeamsStarted() == 0 && player->team_ready == 0) {
                         player->team_ready = 1;
@@ -4204,9 +4204,9 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
             }
         } else {
             // Admin commands.
-            if (cheat_string.Find("#kick ") == 0) {
-                cheat_string = cheat_string.Mid(6);
-                cheat_string.TrimLeft();
+            if (StrFind(cheat_string, "#kick ") == 0) {
+                cheat_string = StrMid(cheat_string, 6);
+                StrTrimLeft(cheat_string);
                 Player* target = g_PlayersList->FindByName(cheat_string);
                 if (target != nullptr) {
                     NetClientPeer* tns2 = g_NetStru1_main.GetClientByPlayerID(target->player_id);
@@ -4214,16 +4214,16 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                         g_NetStru1_main.AnnouncePlayer(target);
                     }
                 }
-            } else if (cheat_string.Find("#locate ") == 0) {
-                cheat_string = cheat_string.Mid(8);
-                cheat_string.TrimLeft();
+            } else if (StrFind(cheat_string, "#locate ") == 0) {
+                cheat_string = StrMid(cheat_string, 8);
+                StrTrimLeft(cheat_string);
                 Player* target = g_PlayersList->FindByName(cheat_string);
                 if (target != nullptr && target->is_ai == 0) {
                     NetClientPeer* tns2 = g_NetStru1_main.GetClientByPlayerID(target->player_id);
                     if (tns2 != nullptr) {
-                        CString msg;
-                        msg.Format("%s (%d,%d)",
-                            (LPCTSTR)target->name,
+                        std::string msg;
+                        msg = StrFormat("%s (%d,%d)",
+                            target->name.c_str(),
                             target->main_unit->position->GetX(),
                             target->main_unit->position->GetY());
                         g_NetStru1_main.AnnouncePlayerName(msg, player);
@@ -4241,8 +4241,8 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
 
     // Players whose cheat level is not yet elevated must supply the activation secret.
     if (player->gm_level <= 50) {
-        if (this->coward_activation.CheckActivationKey(cheat_string) == 1) {
-            CString msg = "Player " + player->name + " enable cheating.";
+        if (this->coward_activation.CheckActivationKey(cheat_string.c_str()) == 1) {
+            std::string msg = "Player " + player->name + " enable cheating.";
             LogMessage(msg);
             player->gm_level = 0xFF;
             if (!is_reconnect) {
@@ -4253,9 +4253,9 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
     }
 
     // player->gm_level > 50: elevated cheat commands available.
-    if (cheat_string.Find("#create ") == 0) {
-        cheat_string = cheat_string.Mid(8);
-        cheat_string.TrimLeft();
+    if (StrFind(cheat_string, "#create ") == 0) {
+        cheat_string = StrMid(cheat_string, 8);
+        StrTrimLeft(cheat_string);
 
         if (player->main_unit->decay != Unit::DECAY_ALIVE) {
             // Unit is dead/decayed --- cannot receive items.
@@ -4268,7 +4268,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         // ParseCountPrefix trims an optional leading integer from cheat_string and returns it.
         int32_t count = ParseCountPrefix(&cheat_string);
 
-        if (_stricmp((const char*)cheat_string, "Gold") == 0) {
+        if (_stricmp(cheat_string.c_str(), "Gold") == 0) {
             player->AddMoney(count, 0);
             if (!is_reconnect) {
                 g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
@@ -4300,24 +4300,24 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         if (!is_reconnect) {
             g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, 0);
         }
-    } else if (cheat_string.Find("#modify ") == 0) {
-        cheat_string = cheat_string.Mid(8);
-        cheat_string.TrimLeft();
+    } else if (StrFind(cheat_string, "#modify ") == 0) {
+        cheat_string = StrMid(cheat_string, 8);
+        StrTrimLeft(cheat_string);
 
         int target_mode = 0; // 1 = self, 2 = army
-        if (cheat_string.Find("self") == 0) {
-            cheat_string = cheat_string.Mid(4);
-            cheat_string.TrimLeft();
+        if (StrFind(cheat_string, "self") == 0) {
+            cheat_string = StrMid(cheat_string, 4);
+            StrTrimLeft(cheat_string);
             target_mode = 1;
-        } else if (cheat_string.Find("army") == 0) {
-            cheat_string = cheat_string.Mid(4);
-            cheat_string.TrimLeft();
+        } else if (StrFind(cheat_string, "army") == 0) {
+            cheat_string = StrMid(cheat_string, 4);
+            StrTrimLeft(cheat_string);
             target_mode = 2;
         } else {
             return; // unknown target keyword
         }
 
-        if (cheat_string.Find("+god") == 0) {
+        if (StrFind(cheat_string, "+god") == 0) {
             if (target_mode == 1) {
                 player->main_unit->ApplyInvincibility();
                 g_NetStru1_main.SendUnitUpdate(player->main_unit, 0, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
@@ -4331,15 +4331,15 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 }
             }
             g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
-        } else if (cheat_string.Find("+spell ") == 0) {
-            cheat_string = cheat_string.Mid(7);
-            cheat_string.TrimLeft();
+        } else if (StrFind(cheat_string, "+spell ") == 0) {
+            cheat_string = StrMid(cheat_string, 7);
+            StrTrimLeft(cheat_string);
             if (target_mode == 1) {
                 SpellBook* spell_book = player->main_unit->spell_book;
                 if (spell_book == nullptr) {
                     return;
                 }
-                int32_t spell_id = atoi(cheat_string);
+                int32_t spell_id = atoi(cheat_string.c_str());
                 if (spell_id > 0 && spell_id < static_cast<int32_t>(g_GameDataRes.spells.size())) {
                     Spell* sp = new Spell((uint8_t)spell_id);
                     spell_book->SetSpell(spell_id, sp);
@@ -4347,7 +4347,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
                 g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
             }
-        } else if (cheat_string.Find("+spells") == 0) {
+        } else if (StrFind(cheat_string, "+spells") == 0) {
             if (target_mode == 1) {
                 SpellBook* spell_book = player->main_unit->spell_book;
                 if (spell_book == nullptr) {
@@ -4365,12 +4365,12 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         }
 
         // +knowledge --- all above paths fall through here
-        if (cheat_string.Find("+knowledge") == 0) {
+        if (StrFind(cheat_string, "+knowledge") == 0) {
             g_NetStru1_main.SendKillStats(0, player);
         }
-    } else if (cheat_string.Find("#summon ") == 0) {
-        cheat_string = cheat_string.Mid(8);
-        cheat_string.TrimLeft();
+    } else if (StrFind(cheat_string, "#summon ") == 0) {
+        cheat_string = StrMid(cheat_string, 8);
+        StrTrimLeft(cheat_string);
 
         if (player->main_unit == nullptr) {
             return;
@@ -4379,17 +4379,17 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         int32_t count = ParseCountPrefix(&cheat_string);
         int32_t is_hero = 0;
 
-        if (cheat_string.Find("hero") == 0) {
+        if (StrFind(cheat_string, "hero") == 0) {
             is_hero = 1;
             count = 1;
-            cheat_string = cheat_string.Mid(5);
-            cheat_string.TrimLeft();
+            cheat_string = StrMid(cheat_string, 5);
+            StrTrimLeft(cheat_string);
         }
 
         for (int i = 1; i <= count; i++) {
             this->SummonUnit(&cheat_string, player->main_unit, is_hero);
         }
-    } else if (cheat_string.Find("#killall") == 0 || cheat_string.Find("#kill all") == 0) {
+    } else if (StrFind(cheat_string, "#killall") == 0 || StrFind(cheat_string, "#kill all") == 0) {
         // Kill every enemy player.
         for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
             Player* p = *node++;
@@ -4405,7 +4405,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         if (!is_reconnect) {
             g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
-    } else if (cheat_string.Find("#kill cheaters") == 0) {
+    } else if (StrFind(cheat_string, "#kill cheaters") == 0) {
         for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
             Player* p = *node++;
             if (p != nullptr && p->gm_level > 50 && p != player) {
@@ -4413,9 +4413,9 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 p->KillAllUnits();
             }
         }
-    } else if (cheat_string.Find("#kill ") == 0) {
-        cheat_string = cheat_string.Mid(6);
-        cheat_string.TrimLeft();
+    } else if (StrFind(cheat_string, "#kill ") == 0) {
+        cheat_string = StrMid(cheat_string, 6);
+        StrTrimLeft(cheat_string);
         Player* target = g_PlayersList->FindByName(cheat_string);
         if (target != nullptr) {
             target->KillAllUnits();
@@ -4423,7 +4423,7 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
                 g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, target->player_id, nullptr);
             }
         }
-    } else if (cheat_string.Find("#pickup all") == 0) {
+    } else if (StrFind(cheat_string, "#pickup all") == 0) {
         if (player->main_unit == nullptr) {
             return;
         }
@@ -4444,22 +4444,22 @@ void Server::CheatCommand(Player* player, CString cheat_string) {
         }
 
         LogMessage("All sacks picked up");
-    } else if (cheat_string.Find("#show map") == 0) {
+    } else if (StrFind(cheat_string, "#show map") == 0) {
         g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 1, 0, player);
         if (!is_reconnect) {
             g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
-    } else if (cheat_string.Find("#hide map") == 0) {
+    } else if (StrFind(cheat_string, "#hide map") == 0) {
         g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 0, 0, player);
         if (!is_reconnect) {
             g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
-    } else if (cheat_string.Find("#victory") == 0) {
+    } else if (StrFind(cheat_string, "#victory") == 0) {
         g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 2, 0, player);
-    } else if (cheat_string.Find("#event ") == 0) {
-        cheat_string = cheat_string.Mid(7);
-        cheat_string.TrimLeft();
-        int32_t event_id = atoi(cheat_string);
+    } else if (StrFind(cheat_string, "#event ") == 0) {
+        cheat_string = StrMid(cheat_string, 7);
+        StrTrimLeft(cheat_string);
+        int32_t event_id = atoi(cheat_string.c_str());
         g_NetStru1_main.SendGameEvent(player, event_id, 0);
     }
 #endif
@@ -4534,11 +4534,11 @@ const char* PacketType(Packet *pkt) {
 void CheckPacketType(Packet* pkt, const char* want_type) {
     const char* got_type = PacketType(pkt);
     if (strcmp(got_type, want_type) != 0) {
-        CString msg;
+        std::string msg;
         if (pkt->order_mode != 0) {
-            msg.Format("ProcessClientPacket [group 0x%x]: Packet type mismatch: incoming packet is '%s', but handler is '%s'", pkt->id, got_type, want_type);
+            msg = StrFormat("ProcessClientPacket [group 0x%x]: Packet type mismatch: incoming packet is '%s', but handler is '%s'", pkt->id, got_type, want_type);
         } else {
-            msg.Format("ProcessClientPacket [0x%x]: Packet type mismatch: incoming packet is '%s', but handler is '%s'", pkt->id, got_type, want_type);
+            msg = StrFormat("ProcessClientPacket [0x%x]: Packet type mismatch: incoming packet is '%s', but handler is '%s'", pkt->id, got_type, want_type);
         }
         LogMessage(msg);
     }
@@ -4561,10 +4561,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
         Player* bad_player = g_PlayersList ? g_PlayersList->FindById(pkt->from_player_id) : nullptr;
         if (bad_player != nullptr) {
 #ifdef A2TANGAR_HAT
-            Printf("Invalid packet '%.2X' from '%s'", static_cast<unsigned int>(pkt->id), (const char*)bad_player->login);
+            Printf("Invalid packet '%.2X' from '%s'", static_cast<unsigned int>(pkt->id), bad_player->login.c_str());
 #else
-            CString inv_msg;
-            inv_msg.Format("Invalid packet '%.2X' from '%s'", static_cast<unsigned int>(pkt->id), (const char*)bad_player->login);
+            std::string inv_msg;
+            inv_msg = StrFormat("Invalid packet '%.2X' from '%s'", static_cast<unsigned int>(pkt->id), bad_player->login.c_str());
             LogMessage(inv_msg);
 #endif
             NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(bad_player->player_id);
@@ -4584,10 +4584,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
             Player* crasher = g_PlayersList ? g_PlayersList->FindById(pkt->from_player_id) : nullptr;
             if (crasher != nullptr) {
 #ifdef A2TANGAR_HAT
-                Printf("Player %s tried to use color crash bug", (const char*)crasher->name);
+                Printf("Player %s tried to use color crash bug", crasher->name.c_str());
 #else
-                CString crash_msg;
-                crash_msg.Format("Player %s tried to use color crash bug", (const char*)crasher->name);
+                std::string crash_msg;
+                crash_msg = StrFormat("Player %s tried to use color crash bug", crasher->name.c_str());
                 LogMessage(crash_msg);
 #endif
             }
@@ -4785,8 +4785,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 player->ResetAfkTimer();
                 Sack* sack = MapStuff_Instance->GetSackAt(x, y);
                 if (!sack) {
-                    CString msg;
-                    msg.Format("Sack not found at %d,%d", x, y);
+                    std::string msg;
+                    msg = StrFormat("Sack not found at %d,%d", x, y);
                     LogMessage(msg);
                     break;
                 }
@@ -4811,8 +4811,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 player->ResetAfkTimer();
                 auto* building = this->object_lists->building_list->FindById(packet_order->param);
                 if (!building) {
-                    CString msg;
-                    msg.Format("No building #%d", packet_order->param);
+                    std::string msg;
+                    msg = StrFormat("No building #%d", packet_order->param);
                     LogMessage(msg);
                     break;
                 }
@@ -4881,13 +4881,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     player->StartAfkTimer();
                     if (Config::LogMode & SVL_CAMPING) {
                         if (Player* p = g_PlayersList->FindById(packet_order->from_player_id)) {
-                            Printf("Player %s initiated camping.", (const char*)p->name);
+                            Printf("Player %s initiated camping.", p->name.c_str());
                         }
                     }
                 } else {
                     if (Config::LogMode & SVL_CAMPING) {
                         if (Player* p = g_PlayersList->FindById(packet_order->from_player_id)) {
-                            Printf("Player %s tried to camp from building.", (const char*)p->name);
+                            Printf("Player %s tried to camp from building.", p->name.c_str());
                         }
                     }
                 }
@@ -4968,7 +4968,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
-            CString cmd(packet_join->name);
+            std::string cmd(packet_join->name);
             this->SaveGame(&cmd);
             break;
         }
@@ -5203,8 +5203,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #endif
             player = g_PlayersList->FindById(packet_2dwords->from_player_id);
             if (!player) {
-                CString msg;
-                msg.Format("Order error: no such Player %d", packet_2dwords->from_player_id);
+                std::string msg;
+                msg = StrFormat("Order error: no such Player %d", packet_2dwords->from_player_id);
                 LogMessage(msg);
                 break;
             }
@@ -5288,7 +5288,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             unit->pOwner->building_entered_from_yx = unit->position->GetY() * 0x100 + unit->position->GetX();
             if (Config::LogMode & SVL_BUILDINGS) {
                 Printf("Player %s entered shop ID=%u from (%u, %u).",
-                       (const char*)unit->pOwner->name,
+                       unit->pOwner->name.c_str(),
                        static_cast<uint32_t>(shop->TokenID & 0xFFFF),
                        static_cast<uint32_t>(unit->position->GetX()),
                        static_cast<uint32_t>(unit->position->GetY()));
@@ -5405,7 +5405,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #ifndef A2CLIENT
             // left_shop hook (5065E5)
             if (Config::LogMode & SVL_BUILDINGS) {
-                Printf("Player %s left shop.", (const char*)unit->pOwner->name);
+                Printf("Player %s left shop.", unit->pOwner->name.c_str());
             }
 #endif
             shop->ReturnItems(unit);
@@ -5442,7 +5442,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             unit->pOwner->building_entered_from_yx = unit->position->GetY() * 0x100 + unit->position->GetX();
             if (Config::LogMode & SVL_BUILDINGS) {
                 Printf("Player %s entered inn! ID=%u from (%u, %u).",
-                       (const char*)unit->pOwner->name,
+                       unit->pOwner->name.c_str(),
                        static_cast<uint32_t>(inn->TokenID & 0xFFFF),
                        static_cast<uint32_t>(unit->position->GetX()),
                        static_cast<uint32_t>(unit->position->GetY()));
@@ -5493,12 +5493,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #ifndef A2CLIENT
             // left_inn hook (5063B6)
             if (Config::LogMode & SVL_BUILDINGS) {
-                Printf("Player %s left inn.", (const char*)unit->pOwner->name);
+                Printf("Player %s left inn.", unit->pOwner->name.c_str());
             }
 #endif
             inn->RemoveUnit(static_cast<Humanoid*>(unit), packet_2dwords->param2);
-            CString m;
-            m.Format("Exit inn: player %d, unit %d, field: %x", packet_2dwords->from_player_id, packet_2dwords->param1, packet_2dwords->param2);
+            std::string m;
+            m = StrFormat("Exit inn: player %d, unit %d, field: %x", packet_2dwords->from_player_id, packet_2dwords->param1, packet_2dwords->param2);
             LogMessage(m);
             break;
         }
@@ -5516,21 +5516,21 @@ void Server::ProcessClientPacket(Packet* pkt) {
             resp.id = FILE_CHUNK;
 
             // Copy the map file name into preamble.
-            int backslash_pos = this->current_map_name.ReverseFind('\\');
-            CString tail;
+            int backslash_pos = StrReverseFind(this->current_map_name, '\\');
+            std::string tail;
             const char* name_src;
             if (backslash_pos == -1) {
-                name_src = this->current_map_name;
+                name_src = this->current_map_name.c_str();
             } else {
-                tail = this->current_map_name.Mid(backslash_pos + 1);
-                name_src = tail;
+                tail = StrMid(this->current_map_name, backslash_pos + 1);
+                name_src = tail.c_str();
             }
             std::strcpy(reinterpret_cast<char*>(resp.preamble), name_src);
 
             int32_t file_start = packet_2dwords->param1;
 
             DiskFile f;
-            if (f.Open(this->current_map_name, BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
+            if (f.Open(this->current_map_name.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
                 int32_t file_length = f.GetLength();
 #ifndef A2CLIENT
                 if (file_start < 0 || file_start > file_length) {
@@ -5643,10 +5643,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     static const uint8_t diplo_flags[4] = {1, 2, 4, 0x10};
                     for (int i = 0; i < 4; ++i) {
                         if ((old_val & diplo_flags[i]) != 0 && (requested_val & diplo_flags[i]) == 0) {
-                            Printf("Player %s unset %s to player %s", (const char*)player->name, diplo_names[i], (const char*)other->name);
+                            Printf("Player %s unset %s to player %s", player->name.c_str(), diplo_names[i], other->name.c_str());
                         }
                         if ((old_val & diplo_flags[i]) == 0 && (requested_val & diplo_flags[i]) != 0) {
-                            Printf("Player %s set %s to player %s", (const char*)player->name, diplo_names[i], (const char*)other->name);
+                            Printf("Player %s set %s to player %s", player->name.c_str(), diplo_names[i], other->name.c_str());
                         }
                     }
                 }
@@ -5699,8 +5699,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             int32_t param_value = packet_2dwords->param2;
 
             if (param_type >= set_param_op::hotkey_broadcast) {
-                CString msg;
-                msg.Format("Request to set unknown parameter %d unprocessed", param_type);
+                std::string msg;
+                msg = StrFormat("Request to set unknown parameter %d unprocessed", param_type);
                 LogMessage(msg);
                 break;
             }
@@ -5755,8 +5755,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
             default: {
-                CString msg;
-                msg.Format("Request to set unknown parameter %d unprocessed", param_type);
+                std::string msg;
+                msg = StrFormat("Request to set unknown parameter %d unprocessed", param_type);
                 LogMessage(msg);
                 break;
             }
@@ -5797,7 +5797,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     pi->Casted = true;
                     allow_join_buffs = true;
                 } else {
-                    Printf("Warning: player %s tried to use shield bug!", (const char*)player->name);
+                    Printf("Warning: player %s tried to use shield bug!", player->name.c_str());
                 }
                 if (allow_join_buffs)
 #endif
@@ -5901,7 +5901,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             Human* new_unit = this->SummonUnit(&g_GameDataRes.humans[idx].name, player->main_unit, 1);
             if (new_unit) {
-                new_unit->name = CString(packet_join->name);
+                new_unit->name = std::string(packet_join->name);
                 g_NetStru1_main.SendUnitUpdate(new_unit, new_unit->pOwner, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
             }
             break;
@@ -5967,8 +5967,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 }
             }
 #endif
-            CString msg(packet_join->name);
-            if (msg.IsEmpty()) {
+            std::string msg(packet_join->name);
+            if (msg.empty()) {
                 break;
             }
 
@@ -5990,13 +5990,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
             {
                 char chat_line[5000];
                 if (chat_type == CHAT_TYPE_ALLIES) {
-                    _snprintf(chat_line, sizeof(chat_line) - 1, "--> %s: %s", (const char*)player->name, (const char*)msg);
+                    _snprintf(chat_line, sizeof(chat_line) - 1, "--> %s: %s", player->name.c_str(), msg.c_str());
                 } else if (chat_type == CHAT_TYPE_PRIVATE) {
                     Player* to_player = g_PlayersList->FindById(recipient_id);
-                    const char* to_name = (to_player != nullptr) ? (const char*)to_player->name : "(null)";
-                    _snprintf(chat_line, sizeof(chat_line) - 1, "%s >>> %s: %s", (const char*)player->name, to_name, (const char*)msg);
+                    const char* to_name = (to_player != nullptr) ? to_player->name.c_str() : "(null)";
+                    _snprintf(chat_line, sizeof(chat_line) - 1, "%s >>> %s: %s", player->name.c_str(), to_name, msg.c_str());
                 } else {
-                    _snprintf(chat_line, sizeof(chat_line) - 1, "%s: %s", (const char*)player->name, (const char*)msg);
+                    _snprintf(chat_line, sizeof(chat_line) - 1, "%s: %s", player->name.c_str(), msg.c_str());
                 }
                 chat_line[sizeof(chat_line) - 1] = '\0';
                 PostConsoleLine(chat_line);
@@ -6167,9 +6167,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     char chr_path[256];
                     char lock_path[256];
                     lock_path[0] = '\0';
-                    if (!player->login.IsEmpty()) {
-                        sprintf(chr_path, "%schr\\%s\\%u%u.a2c", (const char*)g_ServerConfig.chr_base, (const char*)player->login, player->hat_player_id, player->flags);
-                        sprintf(lock_path, "%schr\\%s\\lockflag", (const char*)g_ServerConfig.chr_base, (const char*)player->login);
+                    if (!player->login.empty()) {
+                        sprintf(chr_path, "%schr\\%s\\%u%u.a2c", g_ServerConfig.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
+                        sprintf(lock_path, "%schr\\%s\\lockflag", g_ServerConfig.chr_base.c_str(), player->login.c_str());
                     } else {
                         sprintf(chr_path, "%u%u.a2c", player->hat_player_id, player->flags);
                     }
@@ -6227,8 +6227,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             if (unit->has_flagged_item != 0) {
                 g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, player->player_id, nullptr);
-                CString msg;
-                msg.Format("Cheating detected! Player: %s file: %u%u.a2c", (const char*)player->name, player->hat_player_id, player->flags);
+                std::string msg;
+                msg = StrFormat("Cheating detected! Player: %s file: %u%u.a2c", player->name.c_str(), player->hat_player_id, player->flags);
                 LogMessage(msg);
             }
             break;
@@ -6287,11 +6287,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
 
 // server: none (client: 4f9a78) - Allods2.exe Join Player
-void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClientPeer* client, uint32_t params) {
+void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetClientPeer* client, uint32_t params) {
     //Allods2.exe 4f9a78    Join Player
-    if (name.GetLength() < 1) {
-        CString str;
-        str.Format("Illegal player %s ID: %d", (const char*)name, id);
+    if (static_cast<int32_t>(name.size()) < 1) {
+        std::string str;
+        str = StrFormat("Illegal player %s ID: %d", name.c_str(), id);
         LogMessage(str);
 
         this->JoinErrorSend(client, 1, "Your name too short. At least 1 letter required.");
@@ -6302,19 +6302,19 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
         name = g_PlayersList->list.front()->name;
     }
 
-    CString nickname = name;
+    std::string nickname = name;
 
-    int pipe_pos = nickname.Find('|');
+    int pipe_pos = StrFind(nickname, '|');
 
     if (pipe_pos != -1) {
-        nickname = nickname.Left(pipe_pos);
+        nickname = StrLeft(nickname, pipe_pos);
     }
 
     if (this->multiplayer) {
         for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_names.size()); i++) {
             if (nickname == g_ServerConfig.banned_names[i]) {
-                CString str;
-                str.Format("Player %s rejected (banned name)", (const char*)name);
+                std::string str;
+                str = StrFormat("Player %s rejected (banned name)", name.c_str());
                 LogMessage(str);
 
                 this->JoinErrorSend(client, 2, "Restricted name. Try different.");
@@ -6324,10 +6324,10 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
 
         if (g_CLlDriver.provider == PROVIDER_HAT_TCP) {
             for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_ips.size()); i++) {
-                CString banIP = g_ServerConfig.banned_ips[i];
+                std::string banIP = g_ServerConfig.banned_ips[i];
                 if (false) { //banIP == )
-                    CString str;
-                    str.Format("Player %s rejected (banned ip)", (const char*)name);
+                    std::string str;
+                    str = StrFormat("Player %s rejected (banned ip)", name.c_str());
                     LogMessage(str);
 
                     this->JoinErrorSend(client, 2, "Restricted ip.");
@@ -6375,23 +6375,23 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
             if (strong > this->MapLevel) {
                 this->JoinErrorSend(client, 14, "Character is too strong for this map.");
 
-                CString str;
-                str.Format("Player %s rejected(too strong for this map)", (const char*)name);
+                std::string str;
+                str = StrFormat("Player %s rejected(too strong for this map)", name.c_str());
                 LogMessage(str);                
                 return;
             }
             if (weak < this->MapLevel) {
                 this->JoinErrorSend(client, 15, "Character is too weak for this map.");
 
-                CString str;
-                str.Format("Player %s rejected (too weak for this map)", (const char*)name);
+                std::string str;
+                str = StrFormat("Player %s rejected (too weak for this map)", name.c_str());
                 LogMessage(str);
                 return;
             }
         }
 
-        CString str;
-        str.Format("Player %s returns to game.", (const char*)player->name);
+        std::string str;
+        str = StrFormat("Player %s returns to game.", player->name.c_str());
         LogMessage(str);
 
         player->drop_deadline_tick16 = 0;
@@ -6402,16 +6402,16 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
             if (strong > this->MapLevel) {
                 this->JoinErrorSend(client, 14, "Character is too strong for this map.");
 
-                CString str;
-                str.Format("Player %s rejected(too strong for this map)", (const char*)name);
+                std::string str;
+                str = StrFormat("Player %s rejected(too strong for this map)", name.c_str());
                 LogMessage(str);
                 return;
             }
             if (weak < this->MapLevel) {
                 this->JoinErrorSend(client, 15, "Character is too weak for this map.");
 
-                CString str;
-                str.Format("Player %s rejected (too weak for this map)", (const char*)name);
+                std::string str;
+                str = StrFormat("Player %s rejected (too weak for this map)", name.c_str());
                 LogMessage(str);
                 return;
             }
@@ -6474,7 +6474,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
     }
 
     PacketJoin& pkt = PacketJoin::Inst;
-    strcpy(pkt.name, player->name);
+    strcpy(pkt.name, player->name.c_str());
     pkt.id = PLAYER_INFO;
     pkt.to_player_id = 0;
     pkt.player_id = player->player_id;
@@ -6508,12 +6508,12 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, CString name, NetClient
 }
 
 // 4fc4f3 (client: 4f992b)
-void Server::JoinErrorSend(NetClientPeer* client, int32_t error_code, const CString& str) {
+void Server::JoinErrorSend(NetClientPeer* client, int32_t error_code, const std::string& str) {
     g_NetStru1_main.SendAllData();
     Player pl;
     pl.player_id = 9999;
     client->player_id = 9999;
-    if (!str.IsEmpty()) {
+    if (!str.empty()) {
         g_NetStru1_main.AnnouncePlayerName(str, &pl);
     }
     g_NetStru1_main.SendInfoPacket(JOIN_ERROR, error_code, 0, &pl);
@@ -6524,7 +6524,7 @@ void Server::JoinErrorSend(NetClientPeer* client, int32_t error_code, const CStr
 
 
 // 500792 (client: 4fb0f3) - not used in server, but used in Allods2
-Player* Server::Allods2_CreatePlayer(CString name) {
+Player* Server::Allods2_CreatePlayer(std::string name) {
     Player* player = nullptr;
     if (this->multiplayer == 0) {
         player = g_PlayersList->FindByName("Self");
@@ -6563,17 +6563,17 @@ int32_t Server::ConnectToHat() {
     }
 
     CLlAddress addr;
-    if (g_ServerConfig.ip_address2.IsEmpty()) {
-        strcpy(addr.address, g_ServerConfig.ip_address);
+    if (g_ServerConfig.ip_address2.empty()) {
+        strcpy(addr.address, g_ServerConfig.ip_address.c_str());
     } else {
-        strcpy(addr.address, g_ServerConfig.ip_address2);
+        strcpy(addr.address, g_ServerConfig.ip_address2.c_str());
     }
 
     LogMessage("Connecting to hat...");
 
-    int result = g_HatLLDriver.PrepareForConnect(g_ServerConfig.hat_address, &addr);
+    int result = g_HatLLDriver.PrepareForConnect(g_ServerConfig.hat_address.c_str(), &addr);
     if (result != 0) {
-        result = g_HatLLDriver.Connect(g_ServerConfig.server_name, nullptr);
+        result = g_HatLLDriver.Connect(g_ServerConfig.server_name.c_str(), nullptr);
     }
 
     if (result == 0) {
@@ -6610,11 +6610,11 @@ void Server::HatKeepaliveTick() {
                 player = g_PlayersList->FindById(this->hat_announce_player_index);
             } while (player == nullptr);
 
-            CString login(player->login);
+            std::string login(player->login);
             DiskFile file;
-            CString filename = g_ServerConfig.chr_base + login;
+            std::string filename = g_ServerConfig.chr_base + login;
 
-            if (file.Open(filename, BinaryFile::kRead, nullptr)) {
+            if (file.Open(filename.c_str(), BinaryFile::kRead, nullptr)) {
                 FileSectionBasicInfo* basic_info = nullptr;
                 FileSectionStats* stats = nullptr;
                 uint8_t* kill_stats = nullptr;
@@ -6655,11 +6655,11 @@ void Server::HatKeepaliveTick() {
         return;
     }
 
-    CString login(this->FileList[0]);
+    std::string login(this->FileList[0]);
     DiskFile file;
-    CString filename = g_ServerConfig.chr_base + login;
+    std::string filename = g_ServerConfig.chr_base + login;
 
-    if (file.Open(filename, BinaryFile::kRead, nullptr)) {
+    if (file.Open(filename.c_str(), BinaryFile::kRead, nullptr)) {
         FileSectionBasicInfo* basic_info = nullptr;
         FileSectionStats* stats = nullptr;
         uint8_t* kill_stats = nullptr;
@@ -6757,7 +6757,7 @@ int Server::Start(int mode) {
 #ifndef A2CLIENT
     this->FileList.clear();
 
-    std::string pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.";
+    std::string pattern = std::string(g_ServerConfig.chr_base.c_str()) + "*.";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
             this->FileList.push_back(entry.filename.c_str());
@@ -6765,8 +6765,8 @@ int Server::Start(int mode) {
     }
 
     if (static_cast<int32_t>(this->FileList.size())) {
-        CString str;
-        str.Format("%d unsent characters found. Ordered to return to hat.", static_cast<int32_t>(this->FileList.size()));
+        std::string str;
+        str = StrFormat("%d unsent characters found. Ordered to return to hat.", static_cast<int32_t>(this->FileList.size()));
         LogMessage(str);
     }
 #endif
@@ -6777,10 +6777,10 @@ int Server::Start(int mode) {
     Config::MapLoaded = false;
     Config::ServerStarted = true;
     {
-        CString title;
-        title.Format("Server ID %u (map not loaded)", Config::ServerID);
+        std::string title;
+        title = StrFormat("Server ID %u (map not loaded)", Config::ServerID);
         if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title);
+            main_wnd->SetWindowTextA(title.c_str());
         }
     }
     Printf("Server started (version: %s).", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
@@ -6822,7 +6822,7 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     basic_info.id1 = player->hat_player_id;
     basic_info.id2 = player->flags;
     basic_info.hat_id = this->hat_id;
-    strcpy(basic_info.nick, (const char*)player->name);
+    strcpy(basic_info.nick, player->name.c_str());
     basic_info.character_class = cls;
     basic_info.picture = humanoid->face;
     basic_info.main_sphere = humanoid->main_sphere;
@@ -6899,43 +6899,43 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     }
 
     // Format filename and save
-    CString filename;
+    std::string filename;
 #ifndef A2CLIENT
-    filename.Format("%s%s", (const char*)g_ServerConfig.chr_base, (const char*)player->login);
+    filename = StrFormat("%s%s", g_ServerConfig.chr_base.c_str(), player->login.c_str());
 #else
-    if (player->login.IsEmpty()) {
-        filename.Format("%u%u.a2c", player->hat_player_id, player->flags);
+    if (player->login.empty()) {
+        filename = StrFormat("%u%u.a2c", player->hat_player_id, player->flags);
     }
     else {
-        filename.Format("%schr\\%s\\%u%u.a2c", (const char*)g_ServerConfig.chr_base, (const char*)player->login, player->hat_player_id, player->flags);
+        filename = StrFormat("%schr\\%s\\%u%u.a2c", g_ServerConfig.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
         std::error_code ec;
-        if (!std::filesystem::exists((const char*)filename, ec)) {
-            CString dir = g_ServerConfig.chr_base + "chr\\" + player->login;
-            std::filesystem::create_directory((const char*)dir, ec);
+        if (!std::filesystem::exists(filename.c_str(), ec)) {
+            std::string dir = g_ServerConfig.chr_base + "chr\\" + player->login;
+            std::filesystem::create_directory(dir.c_str(), ec);
         }
     }
 #endif
 
     // part_of_save_char hook (4EE563): log character save start under SVL_SAVES.
     if (Config::LogMode & SVL_SAVES) {
-        Printf("Saving character to file \"%s\"...", (const char*)filename);
+        Printf("Saving character to file \"%s\"...", filename.c_str());
     }
-    WritePlayerFile((const char*)filename, &basic_info, &stats, player->kill_stats, &equip_pkt, &inv_pkt, nullptr, 0);
+    WritePlayerFile(filename.c_str(), &basic_info, &stats, player->kill_stats, &equip_pkt, &inv_pkt, nullptr, 0);
 }
 
 
 // Load map (or a saved game?)
 // 4f1471 (client: 4f44d5) - Load map / saved game
-int Server::LoadGame(CString map_name) {
+int Server::LoadGame(std::string map_name) {
     // Forget the per-player shop clones before the building list is reloaded.
     ClearShops();
     // imp_LoadingMap callback (4F1471): track the map being loaded.
     Config::MapLoaded = false;
     {
-        CString title;
-        title.Format("Server ID %u (loading map...)", Config::ServerID);
+        std::string title;
+        title = StrFormat("Server ID %u (loading map...)", Config::ServerID);
         if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title);
+            main_wnd->SetWindowTextA(title.c_str());
         }
     }
     this->gap_0x8c = 0;
@@ -6944,23 +6944,23 @@ int Server::LoadGame(CString map_name) {
 
     SrandInit();
 
-    CString map_code;
+    std::string map_code;
 
     if (this->map_code == 0) {
-        CString lower = this->current_map_name;
-        lower.MakeLower();
-        int ext = lower.Find(".alm");
+        std::string lower = this->current_map_name;
+        StrMakeLower(lower);
+        int ext = StrFind(lower, ".alm");
         if (ext == -1) {
             return 3;
         }
-        map_code = lower.Left(ext);
-        int code = atoi(map_code);
+        map_code = StrLeft(lower, ext);
+        int code = atoi(map_code.c_str());
         if (code > 0) {
             this->map_code = code;
         }
     } else {
         // I don't get this branch. Looks useless?
-        CString tmp;
+        std::string tmp;
         IntToCString(&tmp, this->map_code);
         map_code = tmp;
     }
@@ -7005,11 +7005,11 @@ int Server::LoadGame(CString map_name) {
 #endif
 
     TextFile file;
-    CString info_map = g_ServerConfig.chr_base + "info.map";
-    if (file.Open(info_map, TextFile::kWrite)) {
-        CString content;
-        content.Format("%s\n%d\n", (LPCTSTR)map_name, g_MapFileChecksum);
-        file.WriteString((const char*)content);
+    std::string info_map = g_ServerConfig.chr_base + "info.map";
+    if (file.Open(info_map.c_str(), TextFile::kWrite)) {
+        std::string content;
+        content = StrFormat("%s\n%d\n", map_name.c_str(), g_MapFileChecksum);
+        file.WriteString(content.c_str());
         file.Close();
     }
 
@@ -7043,8 +7043,8 @@ int Server::LoadGame(CString map_name) {
     {
         // imp_LoadedMap callback (4F191D): track the loaded map & title, update
         // the window title, rebuild PlayerInfo, and clear per-player map votes.
-        Config::CurrentMapName = static_cast<const char*>(this->current_map_name);
-        Config::CurrentMapTitle = static_cast<const char*>(this->current_map_title);
+        Config::CurrentMapName = (this->current_map_name).c_str();
+        Config::CurrentMapTitle = (this->current_map_title).c_str();
         Config::MapLoaded = true;
 
         std::string map_title;
@@ -7055,10 +7055,10 @@ int Server::LoadGame(CString map_name) {
         }
         map_title += Config::CurrentMapTitle;
 
-        CString title;
-        title.Format("Server ID %u (%s)", Config::ServerID, map_title.c_str());
+        std::string title;
+        title = StrFormat("Server ID %u (%s)", Config::ServerID, map_title.c_str());
         if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title);
+            main_wnd->SetWindowTextA(title.c_str());
         }
         Printf("Loaded map \"%s\".", Config::CurrentMapName.c_str());
         PI_Reset();
@@ -7438,7 +7438,7 @@ void Server::ProcessHatConnections() {
                 CHlDriver::HatConnector.ProcessConnections();
                 this->hat_disconnect_tick = GetTickCount();
                 this->hat_logged_in = 0;
-                LogMessage(CString("Login to hat failed. Hat does not respond."));
+                LogMessage(std::string("Login to hat failed. Hat does not respond."));
             }
         }
         if (GetTickCount() - this->hat_ping_tick > 15000) {
@@ -7466,7 +7466,7 @@ void Server::EnsurePlayerGroup(Player* player) {
         group = player->group_list->groups.front();
     }
     if (group == nullptr) {
-        // Original builds a discarded "Oops - player has no groups" CString (no logging).
+        // Original builds a discarded "Oops - player has no groups" std::string (no logging).
         group = new Group();
         player->group_list->groups.push_back(group);
     }
@@ -7504,7 +7504,7 @@ void Server::EnsurePlayerGroup(Player* player) {
     if (x * y == 0) {
         x = Random0N(70) + 30;
         y = Random0N(70) + 30;
-        LogMessage(CString("Warning - no drop location in .alm - random used"));
+        LogMessage(std::string("Warning - no drop location in .alm - random used"));
     }
 
     double sqrt_count = std::sqrt((double)static_cast<int32_t>(player->unit_list->unit_list.size()));
@@ -7535,7 +7535,7 @@ void Server::EnsurePlayerGroup(Player* player) {
                 placed = unit->PlaceOnMap(x, y, radius);
             }
             if (placed == 0) {
-                LogMessage(CString("Error - can't place hero from previous mission on map."));
+                LogMessage(std::string("Error - can't place hero from previous mission on map."));
             }
 
             g_ServerUnits->AddTail(unit);
@@ -7576,15 +7576,15 @@ void Server::UpdateHatAnnounce() {
 // 4f4570 (client: 4f5e75)
 void Server::UpdateHatAnnounce() {
     if (g_CLlDriver.provider == PROVIDER_DP_TCPIP) {
-        CString str;
-        if (!current_map_name.IsEmpty()) {
-            str.Format("servername=%s&version=1.01&mapname=%s&mapsize=%dx%d&difficultyleve l=%d&players=%d&ip=%s",
-                (const char*)g_ServerConfig.server_name, (const char*)current_map_title, MapStuff_Instance->GetWidth() - 16, MapStuff_Instance->GetHeight() - 16,
-                MapLevel, g_PlayersList->CountHumanPlayers(), (const char*)g_ServerConfig.ip_address);
+        std::string str;
+        if (!current_map_name.empty()) {
+            str = StrFormat("servername=%s&version=1.01&mapname=%s&mapsize=%dx%d&difficultyleve l=%d&players=%d&ip=%s",
+                g_ServerConfig.server_name.c_str(), current_map_title.c_str(), MapStuff_Instance->GetWidth() - 16, MapStuff_Instance->GetHeight() - 16,
+                MapLevel, g_PlayersList->CountHumanPlayers(), g_ServerConfig.ip_address.c_str());
         }
         else {
-            str.Format("servername=%s&version=1.01&mapname=no map&mapsize=0x0&difficultylevel=9&players=-1&ip=%s",
-                (const char*)g_ServerConfig.server_name, (const char*)g_ServerConfig.ip_address);
+            str = StrFormat("servername=%s&version=1.01&mapname=no map&mapsize=0x0&difficultylevel=9&players=-1&ip=%s",
+                g_ServerConfig.server_name.c_str(), g_ServerConfig.ip_address.c_str());
         }
 
         for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.report_to_www.size()); i++) {
@@ -7592,13 +7592,13 @@ void Server::UpdateHatAnnounce() {
         }
     }
 
-    if (!SrvLogFile.IsEmpty()) {
+    if (!SrvLogFile.empty()) {
         TextFile fl;
-        if (fl.Open(SrvLogFile, TextFile::kWrite)) {
-            fl.WriteString((const char*)current_map_title);
-            CString str;
-            str.Format("\n%d\n", g_PlayersList->CountHumanPlayers());
-            fl.WriteString((const char*)str);
+        if (fl.Open(SrvLogFile.c_str(), TextFile::kWrite)) {
+            fl.WriteString(current_map_title.c_str());
+            std::string str;
+            str = StrFormat("\n%d\n", g_PlayersList->CountHumanPlayers());
+            fl.WriteString(str.c_str());
             fl.Close();
         }
     }
@@ -7638,11 +7638,11 @@ void Server::PrepareSackPickup(Sack* sack) {
     if (sack == nullptr || sack->position == nullptr) {
         return;
     }
-    CString filename;
-    filename.Format("%s%03d %03d .sck", (LPCTSTR)g_ServerConfig.chr_base, sack->position->GetX(), sack->position->GetY());
+    std::string filename;
+    filename = StrFormat("%s%03d %03d .sck", g_ServerConfig.chr_base.c_str(), sack->position->GetX(), sack->position->GetY());
 
     std::error_code ec;
-    std::filesystem::remove((const char*)filename, ec);
+    std::filesystem::remove(filename.c_str(), ec);
 }
 
 // 4f9b9e (client: none) - Save sack to file
@@ -7661,10 +7661,10 @@ void Server::SaveSack(Sack* sack) {
         item->StoreToPacket(&packet, 0);
         packet.entry_count++;
     }
-    CString filename;
-    filename.Format("%s%03d %03d .sck", (LPCTSTR)g_ServerConfig.chr_base, sack->position->GetX(), sack->position->GetY());
+    std::string filename;
+    filename = StrFormat("%s%03d %03d .sck", g_ServerConfig.chr_base.c_str(), sack->position->GetX(), sack->position->GetY());
 
-    if (!file.Open(filename, BinaryFile::kWrite | BinaryFile::kCreate)) {
+    if (!file.Open(filename.c_str(), BinaryFile::kWrite | BinaryFile::kCreate)) {
         LogMessage("Error saving sack file " + filename);
     } else {
         file.Write(&sack->money, 4);
@@ -7680,33 +7680,33 @@ void Server::LoadSavedSacks() {
     }
 
     TextFile info_file;
-    CString info_map_path = g_ServerConfig.chr_base + "info.map";
-    if (!info_file.Open(info_map_path, TextFile::kRead)) {
+    std::string info_map_path = g_ServerConfig.chr_base + "info.map";
+    if (!info_file.Open(info_map_path.c_str(), TextFile::kRead)) {
         LogMessage("Map info file not found, sacks ignored");
         return;
     }
 
-    CString saved_map_name;
-    CString saved_checksum_str;
+    std::string saved_map_name;
+    std::string saved_checksum_str;
     info_file.ReadString(saved_map_name);
     info_file.ReadString(saved_checksum_str);
     info_file.Close();
 
-    int32_t saved_checksum = atoi(saved_checksum_str);
+    int32_t saved_checksum = atoi(saved_checksum_str.c_str());
     if (saved_checksum != g_MapFileChecksum || saved_map_name != this->current_map_name) {
         LogMessage("Server restarted with new map, sacks ignored");
         return;
     }
 
-    std::string sack_pattern = std::string((const char*)g_ServerConfig.chr_base) + "*.sck";
+    std::string sack_pattern = std::string(g_ServerConfig.chr_base.c_str()) + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(sack_pattern)) {
         if (entry.is_directory) {
             continue;
         }
 
-        CString file_path = entry.path.c_str();
+        std::string file_path = entry.path.c_str();
         DiskFile file;
-        if (!file.Open(file_path, BinaryFile::kRead)) {
+        if (!file.Open(file_path.c_str(), BinaryFile::kRead)) {
             LogMessage("Error opening sack file " + file_path);
             continue;
         }
@@ -7730,9 +7730,9 @@ void Server::LoadSavedSacks() {
             }
         }
 
-        CString file_name = entry.filename.c_str();
-        int32_t x = atoi(file_name);
-        int32_t y = atoi(file_name.Mid(4));
+        std::string file_name = entry.filename.c_str();
+        int32_t x = atoi(file_name.c_str());
+        int32_t y = atoi(StrMid(file_name, 4).c_str());
 
         TokenPos pos(x, y, MapStuff_Instance);
         this->object_lists->sack_list->DumpInventoryAt(&pos, inventory, money, 1);
@@ -7742,7 +7742,7 @@ void Server::LoadSavedSacks() {
 }
 
 // 4fa348 (client: none)
-void Server::AddArenaFrags(CString* name, int32_t flag) {
+void Server::AddArenaFrags(std::string* name, int32_t flag) {
     for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
         if (this->arena_names[i] == *name) {
             this->arena_scores[i] += flag;
@@ -7763,7 +7763,7 @@ void Server::AddArenaFrags(CString* name, int32_t flag) {
 }
 
 // 4fa4bb (client: none)
-void Server::GetArenaFrags(CString* name, int32_t* frags) {
+void Server::GetArenaFrags(std::string* name, int32_t* frags) {
     *frags = 0;
     for (int32_t i = 0; i < static_cast<int32_t>(this->arena_names.size()); i++) {
         if (this->arena_names[i] == *name) {
@@ -7792,7 +7792,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
         break;
 
     case HAT_CHAR_RETURN: { // 0xd3 - Character return confirmation from hat
-            CString login(pkt_join->name);
+            std::string login(pkt_join->name);
             if (static_cast<int32_t>(this->FileList.size()) == 0) {
                 LogMessage("Confirmation from hat for non-sended character. Login: " + login);
                 return;
@@ -7806,7 +7806,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
             VecRemoveAt(this->FileList, 0, 1);
             this->hat_upload_tick = 0;
             std::error_code ec;
-            std::filesystem::remove((const char*)(g_ServerConfig.chr_base + login), ec);
+            std::filesystem::remove((g_ServerConfig.chr_base + login).c_str(), ec);
             LogMessage(login + "'s character returned to hat");
             if (static_cast<int32_t>(this->FileList.size()) == 0 && this->hat_uploads_pending != 0) {
                 CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
@@ -7847,8 +7847,8 @@ void Server::ProcessHatPacket(Packet* pkt) {
             void*    block      = malloc(block_size);
             memcpy(block, data, block_size);
 
-            CString login(data + block_size, login_len);
-            CString name(data + block_size + login_len, name_len);
+            std::string login(data + block_size, login_len);
+            std::string name(data + block_size + login_len, name_len);
 
             int32_t result = this->JoinPlayer(id1, id2, name, login, block, block_size, team_id);
             if (result == 0) {
@@ -7880,8 +7880,8 @@ void Server::ProcessHatPacket(Packet* pkt) {
         }
 
     default: {
-            CString msg;
-            msg.Format("Invalid command <%d> from hat", pkt->id);
+            std::string msg;
+            msg = StrFormat("Invalid command <%d> from hat", pkt->id);
             LogMessage(msg);
             break;
         }
@@ -8466,7 +8466,7 @@ Player* Server::FindPlayerById(uint16_t player_id) {
 #endif
     Player* player = g_PlayersList->FindById(player_id);
     if (!player) {
-        CString id_str;
+        std::string id_str;
         IntToCString(&id_str, (int16_t)player_id);
         LogMessage("Order error: no such Player " + id_str);
         return nullptr;
@@ -8651,16 +8651,16 @@ void Server::SendArenaResults() {
     int32_t year = t.tm_year + 1900;
     int32_t month = t.tm_mon + 1;
     int32_t day = t.tm_mday;
-    CString line;
-    CString result;
-    result.Format("Arena scores %02d.%02d.%02d %02d:%02d:%02d\n", day, month, year, hour, min, sec);
+    std::string line;
+    std::string result;
+    result = StrFormat("Arena scores %02d.%02d.%02d %02d:%02d:%02d\n", day, month, year, hour, min, sec);
     int32_t count = static_cast<int32_t>(this->arena_names.size());
     for (int32_t i = 0; i < count; i++) {
-        line.Format("\"%s\" %d\n", (const char*)this->arena_names[i], this->arena_scores[i]);
+        line = StrFormat("\"%s\" %d\n", this->arena_names[i].c_str(), this->arena_scores[i]);
         result += line;
     }
     result += "\n";
-    CHlDriver::HatConnector.SendHatRawString(result, result.GetLength());
+    CHlDriver::HatConnector.SendHatRawString(result.c_str(), static_cast<int32_t>(result.size()));
 }
 
 // 4fa01f (client: none) - Arena mode file list setup
@@ -8672,7 +8672,7 @@ void Server::SetupArenaFileList() {
 }
 
 // 4ed2dc (client: 4f25d6)
-void Server::SaveGame(CString* filename) {
+void Server::SaveGame(std::string* filename) {
     LogMessage("Saving to:" + *filename);
 
     // Drop empty groups from every human player's group_list before saving.
@@ -8695,7 +8695,7 @@ void Server::SaveGame(CString* filename) {
     }
 
     DiskFile file;
-    if (!file.Open(*filename, BinaryFile::kCreate | BinaryFile::kWrite | BinaryFile::kShareExclusive, nullptr)) {
+    if (!file.Open((*filename).c_str(), BinaryFile::kCreate | BinaryFile::kWrite | BinaryFile::kShareExclusive, nullptr)) {
         return;
     }
 
@@ -8884,12 +8884,12 @@ void Server::SerializeGame(BinaryArchive& ar) {
             }
             this->object_lists->effects_list->Serialize(ar);
 
-            CString map_name = this->current_map_name;
+            std::string map_name = this->current_map_name;
             if (this->map_code != 0) {
                 map_name = "Scenario\\" + map_name;
             }
 
-            MapAlm* alm = new MapAlm((const char*)map_name);
+            MapAlm* alm = new MapAlm(map_name.c_str());
             MapStuff_Instance = new TerrainMap(alm, g_ServerUnits);
             MapStuff_Instance->Serialize(ar);
 
@@ -8950,10 +8950,10 @@ void Server::SerializeGame(BinaryArchive& ar) {
 }
 
 // 4edb83 (client: 4f2955) - Load saved game file
-int32_t Server::LoadSavedGame(const CString& filename) {
+int32_t Server::LoadSavedGame(const std::string& filename) {
     LogMessage("Loading from:" + filename);
     DiskFile file;
-    if (!file.Open(filename, BinaryFile::kRead | BinaryFile::kShareDenyWrite, nullptr)) {
+    if (!file.Open(filename.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyWrite, nullptr)) {
         return 1;
     }
     uint32_t val;
@@ -9024,7 +9024,7 @@ int32_t Server::LoadSavedGame(const CString& filename) {
 }
 
 // 509879 (client: 50157b) - Summon a unit; returns the new unit (or nullptr on failure)
-Human* Server::SummonUnit(CString* unit_name, Unit* origin, int32_t is_hero) {
+Human* Server::SummonUnit(std::string* unit_name, Unit* origin, int32_t is_hero) {
     Unit* unit = new Unit(*unit_name);
 
     if (unit->typeId == 0) {
@@ -9081,7 +9081,7 @@ void Server::SpawnRandomSack() {
         "SuperScroll Stone Curse",
         "SuperScroll Prismatic Spray",
     };
-    Item* item = new Item(CString(scroll_names[scroll_type]));
+    Item* item = new Item(std::string(scroll_names[scroll_type]));
     if (!item) {
         return;
     }

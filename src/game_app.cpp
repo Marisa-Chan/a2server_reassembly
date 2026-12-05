@@ -67,7 +67,7 @@ int32_t g_kbMenuState; //660f48
 uint32_t g_VideoOptionFlags;
 
 
-CString g_HelpStr;
+std::string g_HelpStr;
 
 TxtFile txt_main;
 TxtFile txt_heropicture;
@@ -297,9 +297,9 @@ void InitCpuAndDistTables() {
 
     RegFile reg("graphics\\units\\material.reg");
     for (int32_t i = 0; i < 16; i++) {
-        CString key;
-        key.Format("Material%d", i);
-        CString path = reg.GetValueString(key, "Path", "heroes");
+        std::string key;
+        key = StrFormat("Material%d", i);
+        std::string path = reg.GetValueString(key.c_str(), "Path", "heroes");
         g_CUnitMaterialSpritePaths.push_back(path);
     }
 }
@@ -321,27 +321,27 @@ void __cdecl PostConsoleLine(const char* source) {
     PostMessageA(g_MainWndHWND, MAIN_MSG_LOG_MESSAGE, (WPARAM)buf, 0);
 
     // Append to log file if configured.
-    if (g_ServerConfig.log_file.IsEmpty()) {
+    if (g_ServerConfig.log_file.empty()) {
         return;
     }
 
     TextFile file;
-    if (!file.Open(g_ServerConfig.log_file, TextFile::kAppend)) {
+    if (!file.Open(g_ServerConfig.log_file.c_str(), TextFile::kAppend)) {
         return;
     }
 
     DateTime now = DateTime::Now();
-    CString timestamp = now.Format("%d.%m.%y %H:%M:%S ").c_str();
-    file.WriteString((const char*)(timestamp + source + "\n"));
+    std::string timestamp = now.Format("%d.%m.%y %H:%M:%S ").c_str();
+    file.WriteString((timestamp + source + "\n").c_str());
 }
 
 // 43aa23 (client: 43ce08)
-void LogMessage(CString message) {
-    PostConsoleLine(message);
+void LogMessage(std::string message) {
+    PostConsoleLine(message.c_str());
 }
 
 // 4758cd (client: 47961d)
-void ReadFileToString(const char* fname, CString* str) {
+void ReadFileToString(const char* fname, std::string* str) {
 
     ResArchiveFile f;
     f.Open(fname, BinaryFile::kRead);
@@ -363,11 +363,11 @@ void ReadFileToString(const char* fname, CString* str) {
 // 476b21 (client: 47a86d)
 void ParseTunes() {
     for (int32_t i = 0; i < txt_tunes.GetCount(); i++) {
-        CString line(txt_tunes.GetLine(i));
-        int32_t pos = line.Find('=');
-        CString key = line.Left(pos);
-        CString value = line.Mid(pos + 1);
-        g_TunesMap[static_cast<const char*>(key)] = static_cast<const char*>(value);
+        std::string line(txt_tunes.GetLine(i));
+        int32_t pos = StrFind(line, '=');
+        std::string key = StrLeft(line, pos);
+        std::string value = StrMid(line, pos + 1);
+        g_TunesMap[(key).c_str()] = (value).c_str();
     }
 }
 
@@ -393,89 +393,89 @@ int32_t ParseConfig(const char* fname) {
         return -1;
     }
 
-    CString section_name;
+    std::string section_name;
     int32_t line_num = 1;
 
     while (file.GetPosition() < file.GetLength()) {
-        CString original_line;
+        std::string original_line;
         file.ReadString(original_line);
 
-        CString lowered(original_line);
-        lowered.MakeLower();
+        std::string lowered(original_line);
+        StrMakeLower(lowered);
 
-        int semicolon_pos = lowered.Find(';');
-        int eq_pos = lowered.Find('=');
+        int semicolon_pos = StrFind(lowered, ';');
+        int eq_pos = StrFind(lowered, '=');
 
         if (semicolon_pos >= 0 && eq_pos >= semicolon_pos) {
             eq_pos = -1;
         }
 
         if (semicolon_pos != -1) {
-            lowered = lowered.Left(semicolon_pos);
+            lowered = StrLeft(lowered, semicolon_pos);
         }
 
 
-        if (lowered.IsEmpty()) {
+        if (lowered.empty()) {
             line_num++;
             continue;
         }
 
         if (lowered[0] == '[') {
             // Section header
-            lowered = lowered.Mid(1);
-            lowered.TrimLeft();
-            int close_bracket = lowered.Find(']');
+            lowered = StrMid(lowered, 1);
+            StrTrimLeft(lowered);
+            int close_bracket = StrFind(lowered, ']');
             if (close_bracket == -1) {
                 return line_num;
             }
-            lowered = lowered.Left(close_bracket);
-            lowered.TrimRight();
+            lowered = StrLeft(lowered, close_bracket);
+            StrTrimRight(lowered);
             section_name = lowered;
         } else if (section_name == "maps") {
             // Maps section
-            lowered.TrimLeft();
-            lowered.TrimRight();
-            if (lowered.GetLength() == 0) {
+            StrTrimLeft(lowered);
+            StrTrimRight(lowered);
+            if (static_cast<int32_t>(lowered.size()) == 0) {
                 continue; // Empty maps lines don't increment line_num (matches original)
             }
             if (eq_pos == -1) {
                 VecSetAtGrow(g_ServerConfig.map_names, static_cast<int32_t>(g_ServerConfig.map_names.size()), lowered);
                 VecSetAtGrow(g_ServerConfig.map_durations, static_cast<int32_t>(g_ServerConfig.map_durations.size()), 0x7FFFFFFF);
             } else {
-                CString temp(lowered);
-                lowered = lowered.Left(eq_pos);
-                lowered.TrimRight();
-                temp = temp.Mid(eq_pos + 1);
-                temp.TrimLeft();
+                std::string temp(lowered);
+                lowered = StrLeft(lowered, eq_pos);
+                StrTrimRight(lowered);
+                temp = StrMid(temp, eq_pos + 1);
+                StrTrimLeft(temp);
                 VecSetAtGrow(g_ServerConfig.map_names, static_cast<int32_t>(g_ServerConfig.map_names.size()), lowered);
-                VecSetAtGrow(g_ServerConfig.map_durations, static_cast<int32_t>(g_ServerConfig.map_durations.size()), atoi(temp));
+                VecSetAtGrow(g_ServerConfig.map_durations, static_cast<int32_t>(g_ServerConfig.map_durations.size()), atoi(temp.c_str()));
             }
         } else if (eq_pos != -1 && section_name != "bannedplayers") {
             // Key=value line (not in bannedplayers section)
-            CString value_lowered = lowered.Mid(eq_pos + 1);
-            value_lowered.TrimLeft();
-            value_lowered.TrimRight();
+            std::string value_lowered = StrMid(lowered, eq_pos + 1);
+            StrTrimLeft(value_lowered);
+            StrTrimRight(value_lowered);
 
-            CString value_original = original_line.Mid(eq_pos + 1);
-            value_original.TrimLeft();
-            value_original.TrimRight();
+            std::string value_original = StrMid(original_line, eq_pos + 1);
+            StrTrimLeft(value_original);
+            StrTrimRight(value_original);
 
-            int int_value = atoi(value_lowered);
+            int int_value = atoi(value_lowered.c_str());
 
-            if (lowered.Find("repopdelay") == 0 && section_name == "settings") {
+            if (StrFind(lowered, "repopdelay") == 0 && section_name == "settings") {
                 if (int_value < 20) { int_value = 20; }
                 if (int_value > 500) { int_value = 500; }
                 g_ServerConfig.repop_delay = int_value;
-            } else if (lowered.Find("logintimeout") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "logintimeout") == 0 && section_name == "settings") {
                 if (int_value < 10) { int_value = 10; }
                 if (int_value > 300) { int_value = 300; }
                 g_ServerConfig.login_timeout = int_value;
-            } else if (lowered.Find("reconnectdelay") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "reconnectdelay") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 1; }
                 g_ServerConfig.reconnect_delay = int_value;
-            } else if (lowered.Find("protocol") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "protocol") == 0 && section_name == "settings") {
                 // Protocol setting is read but ignored.
-            } else if (lowered.Find("gametype") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "gametype") == 0 && section_name == "settings") {
                 if (value_lowered == "cooperative") {
                     g_ServerConfig.gameType = GAME_TYPE_COOPERATIVE;
                 } else if (value_lowered == "deathmatch") {
@@ -487,26 +487,26 @@ int32_t ParseConfig(const char* fname) {
                 } else {
                     return line_num;
                 }
-            } else if (lowered.Find("gamespeed") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "gamespeed") == 0 && section_name == "settings") {
                 if (int_value < 0 || int_value > 8) { int_value = 4; }
                 g_ServerConfig.game_speed = int_value;
-            } else if (lowered.Find("logfile") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "logfile") == 0 && section_name == "settings") {
                 g_ServerConfig.log_file = value_lowered;
-            } else if (lowered.Find("chrbase") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "chrbase") == 0 && section_name == "settings") {
                 g_ServerConfig.chr_base = value_lowered;
-                int len = g_ServerConfig.chr_base.GetLength();
-                if (len > 0 && ((LPCTSTR)g_ServerConfig.chr_base)[len - 1] != '\\') {
+                int len = static_cast<int32_t>(g_ServerConfig.chr_base.size());
+                if (len > 0 && (g_ServerConfig.chr_base.c_str())[len - 1] != '\\') {
                     g_ServerConfig.chr_base += '\\';
                 }
-            } else if (lowered.Find("ipaddress2") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "ipaddress2") == 0 && section_name == "settings") {
                 g_ServerConfig.ip_address2 = value_lowered;
-            } else if (lowered.Find("ipaddress") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "ipaddress") == 0 && section_name == "settings") {
                 g_ServerConfig.ip_address = value_lowered;
-            } else if (lowered.Find("hataddress") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "hataddress") == 0 && section_name == "settings") {
                 g_ServerConfig.hat_address = value_lowered;
-            } else if (lowered.Find("description") == 0 && section_name == "settings") {
-                g_ServerConfig.server_name.Empty();
-                for (int i = 0; i < value_original.GetLength(); i++) {
+            } else if (StrFind(lowered, "description") == 0 && section_name == "settings") {
+                g_ServerConfig.server_name.clear();
+                for (int i = 0; i < static_cast<int32_t>(value_original.size()); i++) {
                     char c = value_original[i];
                     if (c == '&' || c == '%' || c == '|' || c == '?' || (unsigned char)c >= 0x80) {
                         g_ServerConfig.server_name += '*';
@@ -514,30 +514,30 @@ int32_t ParseConfig(const char* fname) {
                         g_ServerConfig.server_name += c;
                     }
                 }
-            } else if (lowered.Find("serverid") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "serverid") == 0 && section_name == "settings") {
                 g_ServerConfig.server_id = int_value;
-            } else if (lowered.Find("sayrange") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "sayrange") == 0 && section_name == "settings") {
                 if (int_value < 1 || int_value > 255) { int_value = 255; }
                 g_ServerConfig.chat_range = int_value;
-            } else if (lowered.Find("shoutdelay") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "shoutdelay") == 0 && section_name == "settings") {
                 if (int_value < 0) { int_value = 0; }
                 g_ServerConfig.shout_delay = int_value;
-            } else if (lowered.Find("shutdowndelay") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "shutdowndelay") == 0 && section_name == "settings") {
                 if (int_value < 1 || int_value > 60) { int_value = 5; }
                 g_ServerConfig.shutdown_delay = int_value;
-            } else if (lowered.Find("maxplayers") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "maxplayers") == 0 && section_name == "settings") {
                 if (int_value < 1 || int_value > 16) { int_value = 16; }
                 g_ServerConfig.max_players = int_value;
-            } else if (lowered.Find("fraglimit") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "fraglimit") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 0x7FFFFFFF; }
                 g_ServerConfig.frag_limit = int_value;
-            } else if (lowered.Find("arenatimelimit") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "arenatimelimit") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 0x7FFFFFFF; }
                 g_ServerConfig.arena_time_limit = int_value;
-            } else if (lowered.Find("flagscore") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "flagscore") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 1; }
                 g_ServerConfig.flag_score = int_value;
-            } else if (lowered.Find("save") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "save") == 0 && section_name == "settings") {
                 if (value_lowered == "client") {
                     g_ServerConfig.save_is_server = 0;
                 } else if (value_lowered == "server") {
@@ -545,7 +545,7 @@ int32_t ParseConfig(const char* fname) {
                 } else {
                     return line_num;
                 }
-            } else if (lowered.Find("scaledmaps") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "scaledmaps") == 0 && section_name == "settings") {
                 if (value_lowered == "on") {
                     g_ServerConfig.map_range_check = 1;
                 } else if (value_lowered == "off") {
@@ -553,7 +553,7 @@ int32_t ParseConfig(const char* fname) {
                 } else {
                     return line_num;
                 }
-            } else if (lowered.Find("alwaysloadsacks") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "alwaysloadsacks") == 0 && section_name == "settings") {
                 if (value_lowered == "on") {
                     g_ServerConfig.always_load_sacks = 1;
                 } else if (value_lowered == "off") {
@@ -561,7 +561,7 @@ int32_t ParseConfig(const char* fname) {
                 } else {
                     return line_num;
                 }
-            } else if (lowered.Find("treasureprobability") == 0 && section_name == "settings") {
+            } else if (StrFind(lowered, "treasureprobability") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 0; }
                 if (int_value > 100) { int_value = 100; }
                 g_ServerConfig.treasure_probability = int_value;
@@ -571,20 +571,20 @@ int32_t ParseConfig(const char* fname) {
         } else {
             // No '=' or section is "bannedplayers"
             if (section_name == "bannedips") {
-                lowered.TrimLeft();
-                lowered.TrimRight();
+                StrTrimLeft(lowered);
+                StrTrimRight(lowered);
                 VecSetAtGrow(g_ServerConfig.banned_ips, static_cast<int32_t>(g_ServerConfig.banned_ips.size()), lowered);
             } else if (section_name == "bannedplayers") {
-                original_line.TrimLeft();
-                original_line.TrimRight();
+                StrTrimLeft(original_line);
+                StrTrimRight(original_line);
                 VecSetAtGrow(g_ServerConfig.banned_names, static_cast<int32_t>(g_ServerConfig.banned_names.size()), original_line);
             } else if (section_name == "reporttowww") {
-                lowered.TrimLeft();
-                lowered.TrimRight();
+                StrTrimLeft(lowered);
+                StrTrimRight(lowered);
                 VecSetAtGrow(g_ServerConfig.report_to_www, static_cast<int32_t>(g_ServerConfig.report_to_www.size()), lowered);
             } else {
-                lowered.TrimRight();
-                if (lowered.GetLength() != 0) {
+                StrTrimRight(lowered);
+                if (static_cast<int32_t>(lowered.size()) != 0) {
                     return line_num;
                 }
             }
@@ -816,26 +816,26 @@ BOOL GameApp::InitInstance() {
     if (stmp) {
         const char* qend = strchr(stmp + 5, '\"');
         if (qend) {
-            CString confname(stmp + 5, qend - (stmp + 5));
-            int32_t ierr = ParseConfig( confname );
+            std::string confname(stmp + 5, qend - (stmp + 5));
+            int32_t ierr = ParseConfig( confname.c_str() );
             if (ierr != 0) {
-                CString msg;
+                std::string msg;
                 if (ierr < 1) {
                     msg = "Error loading " + confname + ".";
                 } else {
-                    msg.Format("Error in %s. Line %d.", (const char*)confname, ierr);
+                    msg = StrFormat("Error in %s. Line %d.", confname.c_str(), ierr);
                 }
 
-                ShowMessageBox(msg);
+                ShowMessageBox(msg.c_str());
             }
         }
     } else {
         int32_t ierr = ParseConfig("server.cfg");
         if (ierr > 0) {
-            CString msg;
-            msg.Format("Error in server.cfg. Line %d.", ierr);
+            std::string msg;
+            msg = StrFormat("Error in server.cfg. Line %d.", ierr);
 
-            ShowMessageBox(msg);
+            ShowMessageBox(msg.c_str());
         }
     }
 
@@ -856,25 +856,25 @@ BOOL GameApp::InitInstance() {
     tangar_ctl::StartControlThread();
 #endif
 #ifndef A2CLIENT
-    if (g_ServerConfig.chr_base.IsEmpty()) {
+    if (g_ServerConfig.chr_base.empty()) {
         ShowMessageBox("Missing \'ChrBase\' parameter in config file.");
         exit(1);
     }
 
-    CString ffdir = g_ServerConfig.chr_base.Left(g_ServerConfig.chr_base.GetLength() - 1);
+    std::string ffdir = StrLeft(g_ServerConfig.chr_base, static_cast<int32_t>(g_ServerConfig.chr_base.size()) - 1);
 
     std::error_code ec;
-    const std::filesystem::file_status st = std::filesystem::status((const char*)ffdir, ec);
+    const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
     if (!ec && std::filesystem::exists(st)) {
         if (!std::filesystem::is_directory(st)) {
-            CString msg = "Invalid ChrBase directory \"" + ffdir + "\"";
-            ShowMessageBox(msg);
+            std::string msg = "Invalid ChrBase directory \"" + ffdir + "\"";
+            ShowMessageBox(msg.c_str());
             exit(1);
         }
     } else {
-        if (!std::filesystem::create_directory((const char*)ffdir, ec)) {
-            CString msg = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
-            ShowMessageBox(msg);
+        if (!std::filesystem::create_directory(ffdir.c_str(), ec)) {
+            std::string msg = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
+            ShowMessageBox(msg.c_str());
             exit(1);
         }
     }
@@ -1191,21 +1191,21 @@ int GameApp::ExitInstance() {
     char path[256];
     GetTempPathA(sizeof(path), path);
 
-    CString fpath = path;
+    std::string fpath = path;
 #ifdef A2CLIENT
-    fpath.AppendFormat("allods-%u-*.$$$", GetCurrentProcessId());
+    fpath += StrFormat("allods-%u-*.$$$", GetCurrentProcessId());
 #else
     fpath += "allods-2-*.$$$";
 #endif
 
     WIN32_FIND_DATAA fnd;
-    HANDLE fhndl = FindFirstFileA(fpath, &fnd);
+    HANDLE fhndl = FindFirstFileA(fpath.c_str(), &fnd);
     if (fhndl != INVALID_HANDLE_VALUE) {
         while (true) {
             fpath = path;
             fpath += fnd.cFileName;
 
-            DeleteFileA(fpath);
+            DeleteFileA(fpath.c_str());
 
             if (FindNextFileA(fhndl, &fnd) == 0) {
                 break;
@@ -1278,7 +1278,7 @@ void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, i
 
 // Create item of given category in price range.
 // 549372 (client: 52d7df) - create item of given category in price range
-Item* __cdecl RollItemInPriceRange(CString category, int32_t min_price, int32_t max_price) {
+Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int32_t max_price) {
     Item* item = nullptr;
     if (max_price - min_price < 10) {
         return nullptr;
@@ -1464,8 +1464,8 @@ void __cdecl AppFindSavesList(std::vector<WIN32_FIND_DATAA>* list, int p) {
 
 
 // 59b753 (client: 56a603)
-void LogWarning(const CString& msg) {
-    CString str("WARNING! : ");
+void LogWarning(const std::string& msg) {
+    std::string str("WARNING! : ");
     str += msg;
     if (g_Server->multiplayer == 0) {
         g_NetStru1_main.AnnouncePlayerName(str, nullptr);

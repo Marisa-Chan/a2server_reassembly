@@ -1,5 +1,6 @@
 #ifndef BUILDING_H
 #define BUILDING_H
+#include "core/str_util.h"
 
 #include <cstdint>
 
@@ -58,10 +59,10 @@ public: // VTable at 60f378
 public:
     Building(uint8_t type_id, TokenPos* pos, uint8_t width, uint8_t height); // 542599 (client: 529a5d)
     Building(); // 54242a (client: 5298ee)
-    Building(const CString& name); // 542534 (client: 5299f8)
+    Building(const std::string& name); // 542534 (client: 5299f8)
     Building(TokenPos* pos); // 5424ac (client: 529970)
     void InitFromTable(uint8_t width, uint8_t height); // 5427ac (client: 529c04) - Initialize building from info table and place on map.
-    void InitByName(const CString& name); // 542624 (client: 529ae6) - Initialize building fields and look up type by name.
+    void InitByName(const std::string& name); // 542624 (client: 529ae6) - Initialize building fields and look up type by name.
     int32_t RollDamage(UnitToHit* to_hit, Unit* caster); // 542a31 (client: 529e83) - Building attack.
 
 public:

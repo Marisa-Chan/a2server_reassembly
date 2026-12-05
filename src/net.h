@@ -7,6 +7,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"
 
@@ -423,7 +424,7 @@ public:
     void UntrackToken(Token* token); // 51c61e (client: 50d7b2) - Remove unit/sack from network tracking
     void AnnouncePlayer(Player* recpt); // 51d49b (client: 50e2cc)
 
-    void AnnouncePlayerName(const CString& name, Player* player); // 51cd89 (client: 50de98)
+    void AnnouncePlayerName(const std::string& name, Player* player); // 51cd89 (client: 50de98)
 
     NetClientPeer* GetClientByPlayerID(uint16_t player_id); // 518544 (client: 50a128)
     NetClientPeer* GetClientByLowUid(uint32_t low_uid); // 5185d5 (client: 50a1ab)
@@ -470,7 +471,7 @@ public:
 
     void SendLatency(int32_t latency, Player* player); // 51c7cc (client: 50d8ab) - Send latency update to player
     void SendGameEvent(Player* player, int32_t event_id, int32_t value2); // 51cd2a (client: 50de39) - Send in-game event trigger
-    void SendArenaScore(CString& name, uint32_t score, char type, Player* player); // 51cdfb (client: none) - send arena score
+    void SendArenaScore(std::string& name, uint32_t score, char type, Player* player); // 51cdfb (client: none) - send arena score
 
     void ResendPlayerUnits(Player* player); // 51c46e (client: 50d66d)
     void SendLevelUp(Unit* unit, int unused); // 51c601 (client: 50d795) - Send unit-level-up packet
@@ -508,20 +509,20 @@ public:
     void SendHatJoinFail(int32_t a, int32_t b, int32_t error_code); // 51e63f (client: none) - Send HAT join-failure reply (pkt 0xD9)
     void SendHatPlayerCheck(int32_t a, int32_t b, uint8_t status, int16_t player_id); // 51e794 (client: none) - Send HAT player-check reply (pkt 0xE1)
 
-    void SendHatLogin(CString name); // 51e205 (client: 50ec0e) - Send hat login packet
-    void SendHatLobbyInfo(int32_t player_count, CString source, int32_t map_level, int32_t game_type, int32_t map_range); // 51e289 (client: 50ec97) - Send hat lobby info packet
-    void SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, CString name, void* data, uint32_t size, uint16_t player_id); // 51dfa7 (client: 50eb05)
-    void SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, CString name, void* data, uint32_t size, uint16_t player_id); // 51e0b7 (client: none)
+    void SendHatLogin(std::string name); // 51e205 (client: 50ec0e) - Send hat login packet
+    void SendHatLobbyInfo(int32_t player_count, std::string source, int32_t map_level, int32_t game_type, int32_t map_range); // 51e289 (client: 50ec97) - Send hat lobby info packet
+    void SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id); // 51dfa7 (client: 50eb05)
+    void SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id); // 51e0b7 (client: none)
     void SendHatKeepalive(uint16_t player_id); // 51e1c7 (client: none)
     void SendHatRawString(const char* str, int32_t len); // 51e40c (client: 50ede9) - Send raw string data to HAT
 
-    void SendHatCredentials(const CString& login, const CString& password, uint32_t flags); // 51d8d6 (client: 50e48b)
+    void SendHatCredentials(const std::string& login, const std::string& password, uint32_t flags); // 51d8d6 (client: 50e48b)
     void SendHatCharId(HatCharId charid); // 51d9d0 (client: 50e58b)
     void SendHatLogout(); // 51d9a0 (client: 50e55b)
 
-    void WriteStatsLog(CString fname); // 51f124 (client: 50f846)
+    void WriteStatsLog(std::string fname); // 51f124 (client: 50f846)
 
-    void SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reaction, uint8_t mind, uint8_t spirit, uint8_t sphere, uint8_t type_face, uint8_t color, const CString& name, const CString& srv); // 51da14 (client: 50e5cf)
+    void SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reaction, uint8_t mind, uint8_t spirit, uint8_t sphere, uint8_t type_face, uint8_t color, const std::string& name, const std::string& srv); // 51da14 (client: 50e5cf)
 
     void SendServerConnectHatTicket(HatCharId ticket, uint16_t player_id); // 51dce5 (client: 50e8c0)
     void SendHatSessionConfirm(); // 51e513 (client: 50eede) - client-only helper
@@ -586,7 +587,7 @@ struct NetClientPeer {
     uint32_t gap_0x2a4;
     uint32_t is_claimed;
     uint32_t gap_0x2ac;
-    CString str;
+    std::string str;
     int32_t gap_0x2b4;
     uint32_t gap_0x2b8;
     uint32_t gap_0x2bc;
@@ -876,4 +877,4 @@ extern CLlDriver g_HatLLDriver; //6cdbc0
 
 
 // Intentional signature deviation from retail int(const char*, const char*, int).
-void SendWWWReport(const CString& surl, const CString& data, int val3); // 4e505f (client: 4ea58f)
+void SendWWWReport(const std::string& surl, const std::string& data, int val3); // 4e505f (client: 4ea58f)

@@ -70,7 +70,7 @@ Spell::Spell(uint8_t id) {
 }
 
 // 539055 (client: 522dab)
-Spell::Spell(const CString& name) {
+Spell::Spell(const std::string& name) {
     this->spell_info = nullptr;
     this->is_defensive = false;
     this->spell_id = 0;
@@ -85,7 +85,7 @@ Spell::Spell(const CString& name) {
     }
 
     if (this->spell_id == 0) {
-        CString msg("Invalid spell ");
+        std::string msg("Invalid spell ");
         LogMessage(msg + name);
     } else {
         this->Init();
@@ -104,8 +104,8 @@ void Spell::Init() {
 #else
     if (this->spell_id == 0) {
 #endif
-        CString msg;
-        msg.Format("Invalid spell #%d - no such ID", this->spell_id);
+        std::string msg;
+        msg = StrFormat("Invalid spell #%d - no such ID", this->spell_id);
         LogMessage(msg);
     } else {
         this->spell_info = &g_GameDataRes.spells[this->spell_id];
@@ -690,7 +690,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
                 switch (corpse_decay) {
                 case Unit::DECAY_CORPSE:
-                    unit->InitDefaults(CString("F_Zombie.1"));
+                    unit->InitDefaults(std::string("F_Zombie.1"));
                     unit->body = dead_unit->body;
                     unit->reaction = dead_unit->reaction / 2 + 1;
                     unit->mind = dead_unit->mind;
@@ -701,7 +701,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                     unit->protections.defense = dead_unit->protections.defense;
                     break;
                 case Unit::DECAY_BONES:
-                    unit->InitDefaults(CString("F_Skeleton.1"));
+                    unit->InitDefaults(std::string("F_Skeleton.1"));
                     unit->body = dead_unit->body / 2 + 1;
                     unit->reaction = dead_unit->reaction / 2 + 1;
                     unit->mind = dead_unit->mind;
@@ -712,7 +712,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                     unit->protections.defense = dead_unit->protections.defense;
                     break;
                 case Unit::DECAY_OLD_BONES:
-                    unit->InitDefaults(CString("Ghost"));
+                    unit->InitDefaults(std::string("Ghost"));
                     unit->reaction = dead_unit->reaction / 2 + 1;
                     unit->mind = dead_unit->mind;
                     unit->spirit = dead_unit->spirit;
@@ -804,14 +804,14 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                     tier = 4;
                 }
 
-                CString name;
+                std::string name;
                 switch (roll) {
                 case 1: name = "Squirrel"; break;
                 case 2: name = "Turtle"; break;
                 case 3: name = "Foot_Animated"; break;
                 }
                 if (tier > 1) {
-                    CString dot_tier = "." + CString((char)('0' + tier), 1);
+                    std::string dot_tier = "." + std::string(1, static_cast<char>('0' + tier));
                     name += dot_tier;
                 }
                 unit->InitDefaults(name);

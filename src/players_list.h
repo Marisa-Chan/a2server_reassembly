@@ -4,6 +4,7 @@
 #include <afx.h>
 
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/list_util.h"
 
 #include "core/binary_archive.h"
@@ -24,7 +25,7 @@ public:
     int AreTeamsStarted(); // 53636e (client: none) - checks if team play is already started
     void ProcessPlayerTimeouts(); // 534ddd (client: 51ff32)
     void AddPlayer(Player* player); // 5357c6 (client: 520219) - AddTail: append player to list
-    Player* FindByName(CString name); // 535d39 (client: 52048d) - find player by name (name compared against player->name)
+    Player* FindByName(std::string name); // 535d39 (client: 52048d) - find player by name (name compared against player->name)
     Player* FindById(uint16_t player_id); // 535b50 (client: 520402) - find player by numeric id
     Player* FindByHatCharId(int32_t a, int32_t b); // 535e94 (client: none) - find player by HAT character id (hat_char_id1==a && hat_char_id2==b)
 

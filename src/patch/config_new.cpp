@@ -975,7 +975,7 @@ int ReadConfig(const char* filename)
                 }
                 entry = Trim(entry);
                 if (!entry.empty()) {
-                    std::vector<CString>& banned = section == "bannedips"
+                    std::vector<std::string>& banned = section == "bannedips"
                                                ? g_ServerConfig.banned_ips
                                                : (section == "bannedplayers"
                                                       ? g_ServerConfig.banned_names

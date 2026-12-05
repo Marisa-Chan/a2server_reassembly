@@ -38,9 +38,9 @@ static bool CheckInvisibleTarget(Player* attacker, Token* target, const char* fm
     }
 
     log_format(fmt,
-               static_cast<const char*>(attacker->login),
-               static_cast<const char*>(attacker->name),
-               static_cast<const char*>(target_unit->pOwner->name));
+               (attacker->login).c_str(),
+               (attacker->name).c_str(),
+               (target_unit->pOwner->name).c_str());
 
     return block_invis;
 }

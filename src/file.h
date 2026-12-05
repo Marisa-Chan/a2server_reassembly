@@ -3,11 +3,12 @@
 
 #include <cstdint>
 #include <afx.h>
+#include "core/str_util.h"
 
 #include "core/binary_file.h"
 
 
-int __cdecl CalcFileChecksum(CString filename); // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
+int __cdecl CalcFileChecksum(std::string filename); // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
 
 
 class ResArchiveFile : public BinaryFile {

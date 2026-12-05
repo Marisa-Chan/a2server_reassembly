@@ -31,10 +31,10 @@
 #include "patch/solo.h"
 #endif
 
-CString g_MissionText; //660f2c
-CString g_MissionBriefing; //660de8
-std::vector<CString> g_MissionFailures; //660f18
-std::vector<CString> g_MissionSubjs; //660ea8
+std::string g_MissionText; //660f2c
+std::string g_MissionBriefing; //660de8
+std::vector<std::string> g_MissionFailures; //660f18
+std::vector<std::string> g_MissionSubjs; //660ea8
 
 // 587e19 (client: 5572c9)
 TerrainMap::TerrainMap(MapAlm* alm, UnitList* unit_list) {
@@ -1429,121 +1429,121 @@ void CellState::RelinkPointers() {
 
 
 // 4e13db (client: 4e5d5c)
-void __cdecl MissionGetBriefing(CString* out) {
-    out->Empty();
-    int pos = g_MissionText.Find("#briefing");
+void __cdecl MissionGetBriefing(std::string* out) {
+    out->clear();
+    int pos = StrFind(g_MissionText, "#briefing");
     if (pos != -1) {
-        CString txt = g_MissionText.Mid(pos + 11);
-        pos = txt.Find('#');
+        std::string txt = StrMid(g_MissionText, pos + 11);
+        pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = txt.GetLength();
+            pos = static_cast<int32_t>(txt.size());
         }
 
-        *out = txt.Left(pos);
+        *out = StrLeft(txt, pos);
     }
 }
 
 // 4e14a4 (client: 4e5e25)
-void __cdecl MissionGetFailure(int32_t idx, CString* out) {
-    out->Empty();
+void __cdecl MissionGetFailure(int32_t idx, std::string* out) {
+    out->clear();
 
-    CString str;
-    str.Format("#failure%d", idx);
+    std::string str;
+    str = StrFormat("#failure%d", idx);
 
-    int pos = g_MissionText.Find(str);
+    int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        CString txt = g_MissionText.Mid(pos + str.GetLength() + 2);
-        pos = txt.Find('#');
+        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = txt.GetLength();
+            pos = static_cast<int32_t>(txt.size());
         }
 
-        *out = txt.Left(pos);
+        *out = StrLeft(txt, pos);
     }
 }
 
 // 4e15b9 (client: 4e5f3a)
-void __cdecl MissionGetTips(int32_t idx, CString* out) {
-    out->Empty();
+void __cdecl MissionGetTips(int32_t idx, std::string* out) {
+    out->clear();
 
-    CString str;
-    str.Format("#tips%d", idx);
+    std::string str;
+    str = StrFormat("#tips%d", idx);
 
-    int pos = g_MissionText.Find(str);
+    int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        CString txt = g_MissionText.Mid(pos + str.GetLength() + 2);
-        pos = txt.Find('#');
+        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = txt.GetLength();
+            pos = static_cast<int32_t>(txt.size());
         }
 
-        *out = txt.Left(pos);
+        *out = StrLeft(txt, pos);
     }
 }
 
 // 4e16ce (client: 4e604f)
-void __cdecl MissionGetSubj(int32_t idx, CString* out) {
-    out->Empty();
+void __cdecl MissionGetSubj(int32_t idx, std::string* out) {
+    out->clear();
 
-    CString str;
-    str.Format("#subobjective%d", idx);
+    std::string str;
+    str = StrFormat("#subobjective%d", idx);
 
-    int pos = g_MissionText.Find(str);
+    int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        CString txt = g_MissionText.Mid(pos + str.GetLength() + 2);
-        pos = txt.Find('#');
+        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = txt.GetLength();
+            pos = static_cast<int32_t>(txt.size());
         }
 
-        *out = txt.Left(pos);
+        *out = StrLeft(txt, pos);
     }
 }
 
 // 4e17e3 (client: 4e6164)
-void __cdecl MissionGetLocName(int32_t t, int32_t idx, CString* out) {
-    out->Empty();
+void __cdecl MissionGetLocName(int32_t t, int32_t idx, std::string* out) {
+    out->clear();
 
-    CString str;
+    std::string str;
     if (t == 1) {
-        str.Format("#title%d", idx);
+        str = StrFormat("#title%d", idx);
     } else {
-        str.Format("#town%d", idx);
+        str = StrFormat("#town%d", idx);
     }
 
-    int pos = g_MissionText.Find(str);
+    int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        CString txt = g_MissionText.Mid(pos + str.GetLength() + 2);
-        pos = txt.Find('#');
+        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = txt.GetLength();
+            pos = static_cast<int32_t>(txt.size());
         }
 
-        *out = txt.Left(pos);
+        *out = StrLeft(txt, pos);
     }
 }
 
 
 // 4e1915 (client: 4e6296)
-void __cdecl MissionGetDescription(int32_t t, int32_t idx, CString* out) {
-    out->Empty();
+void __cdecl MissionGetDescription(int32_t t, int32_t idx, std::string* out) {
+    out->clear();
 
-    CString str;
+    std::string str;
     if (t == 1) {
-        str.Format("#briefing%d", idx);
+        str = StrFormat("#briefing%d", idx);
     } else {
-        str.Format("#description%d", idx);
+        str = StrFormat("#description%d", idx);
     }
 
-    int pos = g_MissionText.Find(str);
+    int pos = StrFind(g_MissionText, str);
     if (pos != -1) {
-        CString txt = g_MissionText.Mid(pos + str.GetLength() + 2);
-        pos = txt.Find('#');
+        std::string txt = StrMid(g_MissionText, pos + static_cast<int32_t>(str.size()) + 2);
+        pos = StrFind(txt, '#');
         if (pos == -1) {
-            pos = txt.GetLength();
+            pos = static_cast<int32_t>(txt.size());
         }
 
-        *out = txt.Left(pos);
+        *out = StrLeft(txt, pos);
     }
 }
 
@@ -3144,17 +3144,17 @@ Scenario::Scenario(const char* fname) {
         int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
         if (is_human && human_idx == 0 && monster_idx != 0) {
             is_human = false;
-            CString msg;
-            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a monster.", unit_data->unit_id, unit_data->server_id);
+            std::string msg;
+            msg = StrFormat("WARNING! Unit %d (server_id=%d) is reset to a monster.", unit_data->unit_id, unit_data->server_id);
             LogMessage(msg);
         } else if (!is_human && monster_idx == 0 && human_idx != 0) {
             is_human = true;
-            CString msg;
-            msg.Format("WARNING! Unit %d (server_id=%d) is reset to a human.", unit_data->unit_id, unit_data->server_id);
+            std::string msg;
+            msg = StrFormat("WARNING! Unit %d (server_id=%d) is reset to a human.", unit_data->unit_id, unit_data->server_id);
             LogMessage(msg);
         } else if (monster_idx == 0 && human_idx == 0) {
-            CString msg;
-            msg.Format("WARNING! : Unknown unit %d (server_id=%d) during scenario loading, skipping.",
+            std::string msg;
+            msg = StrFormat("WARNING! : Unknown unit %d (server_id=%d) during scenario loading, skipping.",
                        unit_data->unit_id, unit_data->server_id);
             LogMessage(msg);
             continue;
@@ -3223,8 +3223,8 @@ Scenario::Scenario(const char* fname) {
             }
             for (int32_t j = 0; j < 10; j++) {
                 HumanInfo* info = &g_GameDataRes.humans[(uint16_t)human->itemDataID];
-                CString& item_name = info->equipped_items[j];
-                if (item_name.GetLength() > 0) {
+                std::string& item_name = info->equipped_items[j];
+                if (static_cast<int32_t>(item_name.size()) > 0) {
                     if (j == 0) {
                         human->UseItemOrStash(new Weapon(item_name));
                     } else if (j == 1) {

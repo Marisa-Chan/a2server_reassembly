@@ -3784,7 +3784,7 @@ void VisRoleKeyScreen::LoadText() {
     key = StrFormat("#%s", this->role_name.c_str());
     StrMakeLower(key);
 
-    int32_t pos = g_MissionText.Find(key.c_str());
+    int32_t pos = StrFind(g_MissionText, key.c_str());
     if (pos == -1) {
         this->text_len = 1;
         this->text_buf = (char*)malloc(this->text_len);
@@ -3793,7 +3793,7 @@ void VisRoleKeyScreen::LoadText() {
         return;
     }
 
-    std::string body = g_MissionText.Mid(pos + static_cast<int32_t>(key.size()) + 2);
+    std::string body = StrMid(g_MissionText, pos + static_cast<int32_t>(key.size()) + 2);
     int32_t hash_pos = StrFind(body, '#');
     if (hash_pos == -1) {
         hash_pos = static_cast<int32_t>(body.size());

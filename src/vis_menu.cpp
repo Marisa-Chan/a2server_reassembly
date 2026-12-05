@@ -319,7 +319,7 @@ void VisDiplomacy::OnResult(int32_t code) {
 
 // 445173 (client: 447841)
 QuestObjectivesHeaderDialogVisualObject::QuestObjectivesHeaderDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
-: VisMessageBoxWithList(_id, l, t, r, b, g_MissionBriefing, txt_dialogs.GetLine(68), 0xffff)
+: VisMessageBoxWithList(_id, l, t, r, b, g_MissionBriefing.c_str(), txt_dialogs.GetLine(68), 0xffff)
 {}
 
 // 4451e1 (client: 4478af)
@@ -332,7 +332,7 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
     int32_t pos = this->FindChild(2)->GetRect().bottom + 16;
 
     for (int i = 0; i < static_cast<int32_t>(g_MissionSubjs.size()); i++) {
-        sarr = g_font1->StringArrayForRect(r, g_MissionSubjs[i]);
+        sarr = g_font1->StringArrayForRect(r, g_MissionSubjs[i].c_str());
 
         Rect opos(48, pos - 3, 72, pos + 21);
         uint8_t bits = ScenarioGetVar(752 + i);
@@ -358,7 +358,7 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
                 vis_bitmap = new VisBitmap(pos + 1, opos, bitmap, 10);
             }
 
-            this->AddChild(new VisMultiText(pos, 80, pos, this->rect.Width() - 48, pos + static_cast<int32_t>(sarr.size()) * (g_font1->GetHeight() + 4), g_MissionSubjs[i], g_font1, colorsh, 0));
+            this->AddChild(new VisMultiText(pos, 80, pos, this->rect.Width() - 48, pos + static_cast<int32_t>(sarr.size()) * (g_font1->GetHeight() + 4), g_MissionSubjs[i].c_str(), g_font1, colorsh, 0));
             if (vis_bitmap) {
                 this->AddChild(vis_bitmap);
             }

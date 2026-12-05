@@ -16,14 +16,14 @@
 #include "spell.h"
 #include "unit.h"
 
-std::vector<CString> g_SpellDisplayNames;
-std::vector<CString> g_ArmorDisplayNames;
-std::vector<CString> g_MaterialDisplayNames;
-std::vector<CString> g_ShapeDisplayNames;
-std::vector<CString> g_MagicDisplayNames;
-std::vector<CString> g_WeaponDisplayNames;
-std::vector<CString> g_ShieldDisplayNames;
-std::vector<CString> g_MagicItemDisplayNames;
+std::vector<std::string> g_SpellDisplayNames;
+std::vector<std::string> g_ArmorDisplayNames;
+std::vector<std::string> g_MaterialDisplayNames;
+std::vector<std::string> g_ShapeDisplayNames;
+std::vector<std::string> g_MagicDisplayNames;
+std::vector<std::string> g_WeaponDisplayNames;
+std::vector<std::string> g_ShieldDisplayNames;
+std::vector<std::string> g_MagicItemDisplayNames;
 
 
 IMPLEMENT_SERIALIZABLE(TableLine, Serializable, 1); // 6362b0
@@ -43,11 +43,11 @@ void TableLine::Serialize(BinaryArchive& ar) {
 }
 
 // 512c4d (client: 5064df)
-void TableLine::ParseValues(CString line, int32_t values_count, double* out_values) {
-    CString sanitized;
-    sanitized.Empty();
+void TableLine::ParseValues(std::string line, int32_t values_count, double* out_values) {
+    std::string sanitized;
+    sanitized.clear();
 
-    for (int32_t i = 0; i < line.GetLength(); i++) {
+    for (int32_t i = 0; i < static_cast<int32_t>(line.size()); i++) {
         const char ch = line[i];
         if (ch != '"') {
             sanitized += ch;
@@ -60,23 +60,23 @@ void TableLine::ParseValues(CString line, int32_t values_count, double* out_valu
     this->values.resize(values_count);
 
     int32_t value_index = 0;
-    int32_t tab_index = line.Find('\t');
+    int32_t tab_index = StrFind(line, '\t');
     while (tab_index >= 0) {
         if (value_index == 0) {
-            this->name = line.Left(tab_index);
+            this->name = StrLeft(line, tab_index);
         } else if (out_values != nullptr) {
-            CString token = line.Left(tab_index);
+            std::string token = StrLeft(line, tab_index);
             this->ParseValue(token, value_index, nullptr, &out_values[value_index - 1]);
         } else if (tab_index > 0) {
-            CString token = line.Left(tab_index);
+            std::string token = StrLeft(line, tab_index);
             int32_t* dst = &this->values[value_index - 1];
             this->ParseValue(token, value_index, dst, nullptr);
         } else {
             this->values[value_index - 1] = -1;
         }
 
-        line = line.Mid(tab_index + 1);
-        tab_index = line.Find('\t');
+        line = StrMid(line, tab_index + 1);
+        tab_index = StrFind(line, '\t');
         value_index++;
         if (value_index > values_count) {
             break;
@@ -85,14 +85,14 @@ void TableLine::ParseValues(CString line, int32_t values_count, double* out_valu
 }
 
 // 5131c1 (client: 506744)
-void TableLine::ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) {
+void TableLine::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     if (type_id == 0) {
         this->name = str;
         return;
     }
 
     if (out_double != nullptr) {
-        *out_double = atof(str);
+        *out_double = atof(str.c_str());
         return;
     }
 
@@ -100,19 +100,19 @@ void TableLine::ParseValue(CString str, int32_t type_id, int32_t* out_value, dou
         return;
     }
 
-    if (str.GetLength() > 0) {
-        *out_value = atoi(str);
+    if (static_cast<int32_t>(str.size()) > 0) {
+        *out_value = atoi(str.c_str());
     } else {
         *out_value = -1;
     }
 }
 
 // inlined in 510502 (client: 501c9e)
-uint32_t AlphaMask(CString str) {
-    str.TrimLeft();
-    str.TrimRight();
-    CString compact;
-    for (int32_t i = 0; i < str.GetLength(); i++) {
+uint32_t AlphaMask(std::string str) {
+    StrTrimLeft(str);
+    StrTrimRight(str);
+    std::string compact;
+    for (int32_t i = 0; i < static_cast<int32_t>(str.size()); i++) {
         if (str[i] != ' ') {
             compact += str[i];
         }
@@ -120,7 +120,7 @@ uint32_t AlphaMask(CString str) {
     str = compact;
 
     uint32_t mask = 0;
-    int32_t length = str.GetLength();
+    int32_t length = static_cast<int32_t>(str.size());
     if (length > 31) {
         length = 31;
     }
@@ -159,7 +159,7 @@ void WorldEquip::Serialize(BinaryArchive& ar) {
 }
 
 // 513268 (client: 5067f2)
-void WorldEquip::ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) {
+void WorldEquip::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     if (type_id == 1) {
         *out_value = 0;
     } else if (type_id == 2) {
@@ -194,15 +194,15 @@ void WorldEquip::ParseValue(CString str, int32_t type_id, int32_t* out_value, do
 }
 
 // 578040 (client: 548240)
-void WorldEquip::ParseLine(CString line) {
+void WorldEquip::ParseLine(std::string line) {
     this->ParseValues(line, 0x11, nullptr);
 }
 
 // 513b68 (client: 50705c)
-void MagicItem::ParseLine(CString line) {
+void MagicItem::ParseLine(std::string line) {
     this->ParseValues(line, 2, nullptr);
-    int32_t tabIndex = line.ReverseFind('\t');
-    this->effect = line.Mid(tabIndex + 1);
+    int32_t tabIndex = StrReverseFind(line, '\t');
+    this->effect = StrMid(line, tabIndex + 1);
 }
 
 // 572740 (client: 5435c0)
@@ -227,7 +227,7 @@ void MagicItem::Serialize(BinaryArchive& ar) {
 }
 
 // 572850 (client: 543620)
-void MagicItem::ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) {
+void MagicItem::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     TableLine::ParseValue(str, type_id, out_value, out_double);
 }
 
@@ -240,7 +240,7 @@ MatShape::~MatShape() {
 }
 
 // 5780b0 (client: 5482e0)
-void MatShape::ParseLine(CString line) {
+void MatShape::ParseLine(std::string line) {
     this->ParseValues(line, 9, (double*)&this->data);
 }
 
@@ -256,7 +256,7 @@ void MatShape::Serialize(BinaryArchive& ar) {
 }
 
 // 578120 (client: 5483b0)
-void MagicInfo::ParseLine(CString line) {
+void MagicInfo::ParseLine(std::string line) {
     this->ParseValues(line, 0x1c, nullptr);
 }
 
@@ -269,17 +269,17 @@ MagicInfo::~MagicInfo() {
 }
 
 // 514085 (client: 507515)
-void __stdcall SplitCsvLine(CString line, int count, std::vector<CString>* items) {
+void __stdcall SplitCsvLine(std::string line, int count, std::vector<std::string>* items) {
     static char quote_buf[0xA00];
 
     for (int32_t i = 0; i < count; i++) {
-        (*items)[i].Empty();
+        (*items)[i].clear();
     }
 
-    int32_t tab = line.ReverseFind('\t');
-    line = line.Mid(tab + 1) + ',';
-    line.TrimLeft();
-    line.TrimRight();
+    int32_t tab = StrReverseFind(line, '\t');
+    line = StrMid(line, tab + 1) + ',';
+    StrTrimLeft(line);
+    StrTrimRight(line);
 
     int32_t len = 0;
     for (int32_t i = 0; line[i] != '\0'; i++) {
@@ -292,27 +292,27 @@ void __stdcall SplitCsvLine(CString line, int count, std::vector<CString>* items
     line = quote_buf;
 
     int32_t pos = 0;
-    int32_t brace = line.Find('{');
-    int32_t comma = line.Find(',');
+    int32_t brace = StrFind(line, '{');
+    int32_t comma = StrFind(line, ',');
     while ((brace != -1 || comma != -1) && pos < count) {
         if (comma < brace || brace == -1) {
-            (*items)[pos] = line.Left(comma);
+            (*items)[pos] = StrLeft(line, comma);
             pos = pos + 1;
-            line = line.Right(line.GetLength() - comma - 1);
+            line = StrRight(line, static_cast<int32_t>(line.size()) - comma - 1);
         } else {
-            brace = line.Find('}');
-            (*items)[pos] = line.Left(brace + 1);
+            brace = StrFind(line, '}');
+            (*items)[pos] = StrLeft(line, brace + 1);
             pos = pos + 1;
-            line = line.Right(line.GetLength() - brace - 2);
+            line = StrRight(line, static_cast<int32_t>(line.size()) - brace - 2);
         }
-        line.TrimLeft();
-        brace = line.Find('{');
-        comma = line.Find(',');
+        StrTrimLeft(line);
+        brace = StrFind(line, '{');
+        comma = StrFind(line, ',');
     }
 }
 
 // 578190 (client: 548450)
-void MonsterInfo::ParseLine(CString line) {
+void MonsterInfo::ParseLine(std::string line) {
     this->ParseValues(line, 0x3e, nullptr);
     SplitCsvLine(line, 2, &this->equipped_items);
 }
@@ -327,7 +327,7 @@ MonsterInfo::~MonsterInfo() {
 }
 
 // 513c82 (client: 507170)
-void MonsterInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) {
+void MonsterInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     if (out_value == nullptr) {
         TableLine::ParseValue(str, type_id, out_value, out_double);
         return;
@@ -335,7 +335,7 @@ void MonsterInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, d
 
     switch (type_id) {
     case 0xe:
-        if (str.IsEmpty()) {
+        if (str.empty()) {
             *out_value = 0;
         } else if (str == "Poison") {
             *out_value = 1;
@@ -349,7 +349,7 @@ void MonsterInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, d
     case 0x33:
     case 0x35: {
         *out_value = 0;
-        if (!str.IsEmpty()) {
+        if (!str.empty()) {
             for (int32_t i = static_cast<int32_t>(g_GameDataRes.spells.size()) - 1; i >= 1; i--) {
                 if (g_GameDataRes.spells[i].name == str) {
                     *out_value = i;
@@ -361,7 +361,7 @@ void MonsterInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, d
     }
     case 0x39:
         *out_value = 0;
-        if (str.GetLength() > 19) {
+        if (static_cast<int32_t>(str.size()) > 19) {
             *out_value = AlphaMask(str);
         }
         break;
@@ -387,7 +387,7 @@ void MonsterInfo::Serialize(BinaryArchive& ar) {
 }
 
 // 578220 (client: 548510)
-void HumanInfo::ParseLine(CString line) {
+void HumanInfo::ParseLine(std::string line) {
     this->ParseValues(line, 0x1a, nullptr);
     SplitCsvLine(line, 10, &this->equipped_items);
 }
@@ -402,10 +402,10 @@ HumanInfo::~HumanInfo() {
 }
 
 // 5143a6 (client: 50781d)
-void HumanInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) {
+void HumanInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     if (type_id == 0x1A) {
         *out_value = 0;
-        if (str.GetLength() > 19) {
+        if (static_cast<int32_t>(str.size()) > 19) {
             *out_value = AlphaMask(str);
         }
         return;
@@ -430,7 +430,7 @@ void HumanInfo::Serialize(BinaryArchive& ar) {
 }
 
 // 5782b0 (client: 5485d0)
-void BuildingInfo::ParseLine(CString line) {
+void BuildingInfo::ParseLine(std::string line) {
     this->ParseValues(line, 6, nullptr);
 }
 
@@ -443,10 +443,10 @@ BuildingInfo::~BuildingInfo() {
 }
 
 // 514ac9 (client: 507d92)
-void BuildingInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) {
+void BuildingInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     if (5 <= type_id && type_id <= 6) {
         uint32_t mask = 0;
-        int32_t length = str.GetLength();
+        int32_t length = static_cast<int32_t>(str.size());
         if (length > 32) {
             length = 32;
         }
@@ -470,10 +470,10 @@ void BuildingInfo::Serialize(BinaryArchive& ar) {
 }
 
 // 578320 (client: 548670)
-void SpellInfo::ParseLine(CString line) {
+void SpellInfo::ParseLine(std::string line) {
     this->ParseValues(line, 0x16, nullptr);
-    int32_t tabIndex = line.ReverseFind('\t');
-    this->effect = line.Mid(tabIndex + 1);
+    int32_t tabIndex = StrReverseFind(line, '\t');
+    this->effect = StrMid(line, tabIndex + 1);
 }
 
 // 573120 (client: 5439d0)
@@ -485,13 +485,13 @@ SpellInfo::~SpellInfo() {
 }
 
 // 514f41 (client: 507fe7)
-void SpellInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) {
+void SpellInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) {
     switch (type_id) {
     case 0:
         this->name = str;
         return;
     case 3:
-        if (str.IsEmpty()) {
+        if (str.empty()) {
             *out_value = magic_sphere::none;
         } else {
             switch (str[0]) {
@@ -517,36 +517,36 @@ void SpellInfo::ParseValue(CString str, int32_t type_id, int32_t* out_value, dou
         }
         break;
     case 5:
-        *out_value = (_stricmp(str, "Unit") == 0) ? Spell::TARGET_UNIT : Spell::TARGET_AREA;
+        *out_value = (_stricmp(str.c_str(), "Unit") == 0) ? Spell::TARGET_UNIT : Spell::TARGET_AREA;
         break;
     case 6:
-        *out_value = (_stricmp(str, "Spell Effect") == 0) ? Spell::DELIVERY_PROJECTILE : Spell::DELIVERY_INSTANT;
+        *out_value = (_stricmp(str.c_str(), "Spell Effect") == 0) ? Spell::DELIVERY_PROJECTILE : Spell::DELIVERY_INSTANT;
         break;
     case 9:
         if (str == "Point") {
             *out_value = Spell::DIST_POINT;
-        } else if (str.Find("Round") > 0) {
+        } else if (StrFind(str, "Round") > 0) {
             *out_value = Spell::DIST_ROUND;
-        } else if (str.Find("Long") > 0) {
+        } else if (StrFind(str, "Long") > 0) {
             *out_value = Spell::DIST_LONG_WALL;
-        } else if (str.Find("Phase") > 0) {
+        } else if (StrFind(str, "Phase") > 0) {
             *out_value = Spell::DIST_PHASED_WAVE;
         } else {
             *out_value = Spell::DIST_DEFAULT_AREA;
         }
         break;
     case 0x0E:
-        *out_value = (_stricmp(str, "Hang On Unit") == 0) ? Spell::APPLY_HANG_ON_UNIT : Spell::APPLY_INSTANT;
+        *out_value = (_stricmp(str.c_str(), "Hang On Unit") == 0) ? Spell::APPLY_HANG_ON_UNIT : Spell::APPLY_INSTANT;
         break;          
     default:
         if (out_double == nullptr) {
-            if (str.IsEmpty()) {
+            if (str.empty()) {
                 *out_value = -1;
             } else {
-                *out_value = atoi(str);
+                *out_value = atoi(str.c_str());
             }
         } else {
-            *out_double = atof(str);
+            *out_double = atof(str.c_str());
         }
         break;
     }
@@ -709,12 +709,12 @@ void GameDataRes::Serialize(BinaryArchive& ar) {
 }
 
 // 50d8ba (client: 502fe1) - Find shape index by item name string
-uint8_t GameDataRes::FindShapeIndex(CString* name, CString* out) {
+uint8_t GameDataRes::FindShapeIndex(std::string* name, std::string* out) {
     for (int32_t i = static_cast<int32_t>(this->shapes.size()) - 1; i >= 0; i--) {
-        int32_t pos = name->Find(this->shapes[i].name);
+        int32_t pos = StrFind(*name, this->shapes[i].name);
         if (pos != -1) {
             if (out != nullptr) {
-                *out = name->Left(pos) + name->Mid(this->shapes[i].name.GetLength() + 1);
+                *out = StrLeft(*name, pos) + StrMid(*name, static_cast<int32_t>(this->shapes[i].name.size()) + 1);
             }
             return static_cast<uint8_t>(i);
         }
@@ -727,12 +727,12 @@ uint8_t GameDataRes::FindShapeIndex(CString* name, CString* out) {
 }
 
 // 50da04 (client: 50312d) - Find material index by item name string
-uint8_t GameDataRes::FindMaterialIndex(CString* name, CString* out) {
+uint8_t GameDataRes::FindMaterialIndex(std::string* name, std::string* out) {
     for (int32_t i = static_cast<int32_t>(this->materials.size()) - 1; i >= 0; i--) {
-        int32_t pos = name->Find(this->materials[i].name);
+        int32_t pos = StrFind(*name, this->materials[i].name);
         if (pos != -1) {
             if (out != nullptr) {
-                *out = name->Left(pos) + name->Mid(this->materials[i].name.GetLength() + 1);
+                *out = StrLeft(*name, pos) + StrMid(*name, static_cast<int32_t>(this->materials[i].name.size()) + 1);
             }
             return static_cast<uint8_t>(i);
         }
@@ -745,43 +745,43 @@ uint8_t GameDataRes::FindMaterialIndex(CString* name, CString* out) {
 }
 
 // 50db4e (client: 503270) - Extract base name and braced property from item name
-CString* GameDataRes::SplitItemName(CString* out1, const CString* in_name, CString* base_name_out) {
-    int32_t brace_open = in_name->Find('{');
+std::string* GameDataRes::SplitItemName(std::string* out1, const std::string* in_name, std::string* base_name_out) {
+    int32_t brace_open = StrFind(*in_name, '{');
     if (brace_open == -1) {
         *base_name_out = *in_name;
         *out1 = "";
         return out1;
     }
 
-    *base_name_out = in_name->Left(brace_open);
-    base_name_out->TrimRight();
+    *base_name_out = StrLeft(*in_name, brace_open);
+    StrTrimRight(*base_name_out);
 
-    int32_t brace_close = in_name->Find('}');
+    int32_t brace_close = StrFind(*in_name, '}');
     if (brace_close == -1) {
-        brace_close = in_name->GetLength();
+        brace_close = static_cast<int32_t>(in_name->size());
     }
 
-    CString temp = in_name->Left(brace_close);
-    *out1 = temp.Mid(brace_open + 1);
+    std::string temp = StrLeft(*in_name, brace_close);
+    *out1 = StrMid(temp, brace_open + 1);
     return out1;
 }
 
 // 510502 (client: 504609) - Look up an item template by name
-Item* GameDataRes::FindItemTemplate(CString* name) {
-    CString base_name;
-    CString extra;
+Item* GameDataRes::FindItemTemplate(std::string* name) {
+    std::string base_name;
+    std::string extra;
     this->SplitItemName(&extra, name, &base_name);
 
     uint8_t shape_id = this->FindShapeIndex(&base_name, &base_name);
     uint8_t material_id = this->FindMaterialIndex(&base_name, &base_name);
 
-    CString stripped_name = base_name;
+    std::string stripped_name = base_name;
     this->StripMaterialPrefix(material_id, &stripped_name);
 
     for (int32_t i = static_cast<int32_t>(this->armors.size()) - 1; i >= 1; i--) {
         if (stripped_name == this->armors[i].name) {
             Item* item = new Armor(shape_id, material_id, (uint8_t)i);
-            if (extra.GetLength() > 0) {
+            if (static_cast<int32_t>(extra.size()) > 0) {
                 item->ApplyPropertyString(extra);
             }
             return item;
@@ -791,16 +791,16 @@ Item* GameDataRes::FindItemTemplate(CString* name) {
     for (int32_t i = static_cast<int32_t>(this->weapons.size()) - 1; i >= 1; i--) {
         if (base_name == this->weapons[i].name) {
             Item* item = new Weapon(shape_id, material_id, (uint8_t)i);
-            if (extra.GetLength() > 0) {
+            if (static_cast<int32_t>(extra.size()) > 0) {
                 item->ApplyPropertyString(extra);
             }
             return item;
         }
     }
 
-    int32_t shield_pos = base_name.Find(" Shield");
+    int32_t shield_pos = StrFind(base_name, " Shield");
     if (shield_pos > 0) {
-        stripped_name = base_name.Left(shield_pos);
+        stripped_name = StrLeft(base_name, shield_pos);
     } else {
         stripped_name = base_name;
     }
@@ -809,7 +809,7 @@ Item* GameDataRes::FindItemTemplate(CString* name) {
     for (int32_t i = static_cast<int32_t>(this->shields.size()) - 1; i >= 1; i--) {
         if (stripped_name == this->shields[i].name) {
             Item* item = new Shield(shape_id, material_id, (uint8_t)i);
-            if (extra.GetLength() > 0) {
+            if (static_cast<int32_t>(extra.size()) > 0) {
                 item->ApplyPropertyString(extra);
             }
             return item;
@@ -819,7 +819,7 @@ Item* GameDataRes::FindItemTemplate(CString* name) {
     for (int32_t i = static_cast<int32_t>(this->magic_items.size()) - 1; i >= 1; i--) {
         if (base_name == this->magic_items[i].name) {
             Item* item = new Item(item_slot::magic_item, (uint8_t)i);
-            if (extra.GetLength() > 0) {
+            if (static_cast<int32_t>(extra.size()) > 0) {
                 item->_effects.clear();
                 item->ApplyPropertyString(extra);
             }
@@ -860,12 +860,12 @@ Item* GameDataRes::CreateItemById(uint16_t raw_item_id) {
 }
 
 // 50dc69 (client: 50338b) - Strip material-specific prefix from item name
-void GameDataRes::StripMaterialPrefix(int material_id, CString* name) {
-    if (this->materials[material_id].name.Find("Leather") != -1) {
-        name->TrimLeft();
+void GameDataRes::StripMaterialPrefix(int material_id, std::string* name) {
+    if (StrFind(this->materials[material_id].name, "Leather") != -1) {
+        StrTrimLeft(*name);
         *name = "Soft " + *name;
-    } else if (this->materials[material_id].name.Find("Wood") != -1) {
-        name->TrimLeft();
+    } else if (StrFind(this->materials[material_id].name, "Wood") != -1) {
+        StrTrimLeft(*name);
         *name = "Wooden " + *name;
     }
 }
@@ -874,13 +874,13 @@ void GameDataRes::StripMaterialPrefix(int material_id, CString* name) {
 int GameDataRes::GetMonsterDataIndex(uint8_t type_id, uint8_t face) {
     if (type_id < unit_type::monster_first && type_id != unit_type::boss_a && type_id != unit_type::boss_b) {
         for (int32_t i = 1; i < static_cast<int32_t>(this->humans.size()); i++) {
-            if (this->humans[i].name.GetLength() != 0 && this->humans[i].Values()[0].type_id == type_id) {
+            if (static_cast<int32_t>(this->humans[i].name.size()) != 0 && this->humans[i].Values()[0].type_id == type_id) {
                 return i;
             }
         }
     } else {
         for (int32_t i = 1; i < static_cast<int32_t>(this->monsters.size()); i++) {
-            if (this->monsters[i].name.GetLength() != 0 && this->monsters[i].Values()[0].type_id == type_id && this->monsters[i].Values()[0].face == face) {
+            if (static_cast<int32_t>(this->monsters[i].name.size()) != 0 && this->monsters[i].Values()[0].type_id == type_id && this->monsters[i].Values()[0].face == face) {
                 return i;
             }
         }
@@ -898,7 +898,7 @@ int GameDataRes::GetRandomRecruitIndex(int experience) {
         MonsterInfo& monster = this->monsters[i];
 
         // Skip fake entries?
-        if (monster.name.GetLength() == 0) {
+        if (static_cast<int32_t>(monster.name.size()) == 0) {
             continue;
         }
 
@@ -963,7 +963,7 @@ int GameDataRes::GetRandomRecruitIndex(int experience) {
 #endif
 
         // Skip level 5 mobs
-        if (monster.name.Find(".5") != -1) {
+        if (StrFind(monster.name, ".5") != -1) {
             continue;
         }
 
@@ -1038,21 +1038,21 @@ void GameDataRes::PostProcessMagicData() {
 // migrated callers check !OpenText instead. It also consumes the first (header)
 // line via ReadString into a write-only global (006cf388 family), now a local.
 // 50a26b (client: 501bbf)
-int OpenText(const CString& path, TextFile& file) {
-    bool success = file.Open(path, TextFile::kRead);
+int OpenText(const std::string& path, TextFile& file) {
+    bool success = file.Open(path.c_str(), TextFile::kRead);
     if (!success) {
         LogMessage("Error - file " + path + " not found");
         return 0;
     }
 
-    CString header_line;
+    std::string header_line;
     file.ReadString(header_line);
     return 1;
 }
 
 // 50a345 (client: 501c9e)
-int GameDataRes::ParseTxtFiles(const CString& path) {
-    CString line;
+int GameDataRes::ParseTxtFiles(const std::string& path) {
+    std::string line;
     TextFile file;
 
     if (!OpenText(path + "Spells.txt", file)) {
@@ -1066,10 +1066,10 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
 
     int32_t index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
-        if (line.Find("rem") == 0) {
+        if (StrFind(line, "rem") == 0) {
             index++;
             continue;
         }
@@ -1089,7 +1089,7 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     VecSetAtGrow(g_ArmorDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
         if (static_cast<int32_t>(this->armors.size()) <= index) {
@@ -1108,7 +1108,7 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     VecSetAtGrow(g_MaterialDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 12 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 12 || line[0] == '\t') {
             continue;
         }
         if (static_cast<int32_t>(this->materials.size()) <= index) {
@@ -1127,7 +1127,7 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     VecSetAtGrow(g_ShapeDisplayNames, 0, "");
     index = 0;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 12 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 12 || line[0] == '\t') {
             continue;
         }
         if (static_cast<int32_t>(this->shapes.size()) <= index) {
@@ -1146,10 +1146,10 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     VecSetAtGrow(g_MagicDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
-        if (line.Find("rem") == 0) {
+        if (StrFind(line, "rem") == 0) {
             index++;
             continue;
         }
@@ -1170,7 +1170,7 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     VecSetAtGrow(g_WeaponDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
         if (static_cast<int32_t>(this->weapons.size()) <= index) {
@@ -1189,7 +1189,7 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     VecSetAtGrow(g_ShieldDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
         if (static_cast<int32_t>(this->shields.size()) <= index) {
@@ -1208,7 +1208,7 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     VecSetAtGrow(g_MagicItemDisplayNames, 0, "");
     index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
         if (static_cast<int32_t>(this->magic_items.size()) <= index) {
@@ -1225,14 +1225,14 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     this->monsters.resize(64);
     index = 64;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
-        if (line.Find("rem") == 0) {
+        if (StrFind(line, "rem") == 0) {
             index++;
             continue;
         }
-        if (line.Find("goto") == 0) {
+        if (StrFind(line, "goto") == 0) {
             index = 26;
             continue;
         }
@@ -1250,10 +1250,10 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     this->humans.resize(5);
     index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
-        if (line.Find("rem") == 0) {
+        if (StrFind(line, "rem") == 0) {
             index++;
             continue;
         }
@@ -1271,7 +1271,7 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
     this->buildings.resize(20);
     index = 1;
     while (file.ReadString(line)) {
-        if (line.GetLength() < 2 || line[0] == '\t') {
+        if (static_cast<int32_t>(line.size()) < 2 || line[0] == '\t') {
             continue;
         }
         if (static_cast<int32_t>(this->buildings.size()) <= index) {
@@ -1286,11 +1286,11 @@ int GameDataRes::ParseTxtFiles(const CString& path) {
 }
 
 // 50d421 (client: 502b5a)
-int GameDataRes::ParseDataBin(const CString& path) {
+int GameDataRes::ParseDataBin(const std::string& path) {
     DiskFile file;
-    CString filename = path + "Data.bin";
+    std::string filename = path + "Data.bin";
 
-    if (!file.Open((const char*)filename, BinaryFile::kRead)) {
+    if (!file.Open(filename.c_str(), BinaryFile::kRead)) {
 #ifndef A2CLIENT
         try {
             if (!Resources::TryStaticAddResFile("World_srv.res") && !Resources::TryStaticAddResFile("World.res")) {
@@ -1340,11 +1340,11 @@ int GameDataRes::ParseDataBin(const CString& path) {
 }
 
 // 50d7c2 (client: 502eec)
-void GameDataRes::WriteDataBin(const CString& path) {
+void GameDataRes::WriteDataBin(const std::string& path) {
     DiskFile file;
-    CString filename = path + "Data.bin";
+    std::string filename = path + "Data.bin";
 
-    if (!file.Open((const char*)filename, BinaryFile::kCreate | BinaryFile::kWrite)) {
+    if (!file.Open(filename.c_str(), BinaryFile::kCreate | BinaryFile::kWrite)) {
         return;
     }
 
@@ -1355,7 +1355,7 @@ void GameDataRes::WriteDataBin(const CString& path) {
 }
 
 // 50a15f (client: 501ab3)
-int GameDataRes::ParseWorldIn(const CString& path) {
+int GameDataRes::ParseWorldIn(const std::string& path) {
     if (this->loaded != 0) {
         return 0;
     }

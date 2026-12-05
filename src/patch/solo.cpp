@@ -75,18 +75,18 @@ void RefreshPlayerInventory(Unit* unit)
 // Characters with `@` as the first letter of the name are in the solo mode.
 bool IsIronPlayer(const Unit* unit)
 {
-    return unit != nullptr && !unit->name.IsEmpty() && unit->name[0] == '@';
+    return unit != nullptr && !unit->name.empty() && unit->name[0] == '@';
 }
 
 bool IsPurePlayer(const Unit* unit)
 {
-    return unit != nullptr && !unit->name.IsEmpty() && unit->name[0] == '!';
+    return unit != nullptr && !unit->name.empty() && unit->name[0] == '!';
 }
 
 // Giga-players --- solo players which get reverted to checkpoint if they die.
 bool IsGigaPlayer(const Unit* unit)
 {
-    return unit != nullptr && !unit->name.IsEmpty() && unit->name[0] == '_';
+    return unit != nullptr && !unit->name.empty() && unit->name[0] == '_';
 }
 
 // All solo characters.
@@ -161,7 +161,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
     if (IsGigaPlayer(unit) && EASY < Config::ServerID) {
         uint16_t yx = sack->position->CompatGetYX();
         Printf("[giga] character %s picks up bag at %d. It had %d items and %d money",
-               static_cast<const char*>(unit->name),
+               (unit->name).c_str(),
                static_cast<int>(yx),
                static_cast<int>(static_cast<int32_t>(sack->inventory->items.size())),
                static_cast<int>(sack->money));
@@ -263,7 +263,7 @@ bool ChooseDropItem(uint8_t from_type, uint8_t to_type, Unit* unit)
             Printf("[giga-drop] %d->%d for player %s is not allowed",
                    static_cast<int>(from_type),
                    static_cast<int>(to_type),
-                   static_cast<const char*>(unit->name));
+                   (unit->name).c_str());
 
             // Refresh player's inventory so that client knows that nothing was dropped.
             RefreshPlayerInventory(unit);
@@ -282,7 +282,7 @@ bool HandleDropGoldSolo(Player* player)
         Unit* main_unit = player->main_unit;
         if (IsGigaPlayer(main_unit) || IsPurePlayer(main_unit)) {
             Printf("[giga-drop] dropping gold for player %s is not allowed",
-                   static_cast<const char*>(main_unit->name));
+                   (main_unit->name).c_str());
 
             // Refresh player's inventory so that client knows that nothing was dropped.
             RefreshPlayerInventory(main_unit);

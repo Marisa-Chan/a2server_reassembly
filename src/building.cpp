@@ -24,7 +24,7 @@ Building::Building(TokenPos* pos)
 }
 
 // 542534 (client: 5299f8)
-Building::Building(const CString& name) {
+Building::Building(const std::string& name) {
     this->InitByName(name);
 }
 
@@ -34,13 +34,13 @@ Building::Building() {
 }
 
 // 542624 (client: 529ae6) - Initialize building fields and look up type by name.
-void Building::InitByName(const CString& name) {
+void Building::InitByName(const std::string& name) {
     this->object_info_id = 0;
     this->building_info = nullptr;
     this->typeId = 0;
     this->scan_range = 0;
     this->hp = this->hp_max = 50;
-    if (name.GetLength() < 2) {
+    if (static_cast<int32_t>(name.size()) < 2) {
         return;
     }
     int32_t info_index = 0;

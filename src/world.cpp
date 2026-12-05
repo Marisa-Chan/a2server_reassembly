@@ -635,7 +635,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
 #ifndef A2CLIENT
             // auto_war_1 hook (5B56EF)
             if (Config::LogMode & SVL_DIPLOMACY) {
-                Printf("Player %s (%s) set auto-war to player %s", (const char*)attacker->pOwner->name, "attacker", (const char*)target->pOwner->name);
+                Printf("Player %s (%s) set auto-war to player %s", attacker->pOwner->name.c_str(), "attacker", target->pOwner->name.c_str());
             }
 #endif
             g_NetStru1_main.SendVisibilityState(attacker->pOwner);
@@ -654,7 +654,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
 #ifndef A2CLIENT
             // auto_war_2 hook (5B57C6)
             if (Config::LogMode & SVL_DIPLOMACY) {
-                Printf("Player %s (%s) set auto-war to player %s", (const char*)target->pOwner->name, "victim", (const char*)attacker->pOwner->name);
+                Printf("Player %s (%s) set auto-war to player %s", target->pOwner->name.c_str(), "victim", attacker->pOwner->name.c_str());
             }
 #endif
             g_NetStru1_main.SendVisibilityState(attacker->pOwner);
@@ -970,8 +970,8 @@ void World::ProcessTick(PlayersList* players) {
     this->total5 += (int32_t)this->perf_tick.period64;
 
     if (g_Server->script_settings->turn_tracing != 0) {
-        CString str;
-        str.Format("Stats: last turn - %d, average: %d.\n", this->duration5, this->total5 / this->counter);
+        std::string str;
+        str = StrFormat("Stats: last turn - %d, average: %d.\n", this->duration5, this->total5 / this->counter);
         g_NetStru1_main.AnnouncePlayerName(str, nullptr);
     }
 }
@@ -1015,8 +1015,8 @@ void World::ExecuteTriggerActions() {
         if (all_pass) {
             this->trigger_results[trigger.trigger_id] = 1;
             if (trigger.once != 0 && g_Server->script_settings->script_tracing != 0) {
-                CString msg;
-                msg.Format("Script: Trigger %d ( %d ifs, %d instants ).\n", trigger.trigger_id, static_cast<int32_t>(trigger.checks->size()), static_cast<int32_t>(trigger.actions->size()));
+                std::string msg;
+                msg = StrFormat("Script: Trigger %d ( %d ifs, %d instants ).\n", trigger.trigger_id, static_cast<int32_t>(trigger.checks->size()), static_cast<int32_t>(trigger.actions->size()));
                 g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
             }
             auto action_it = trigger.actions->begin();
@@ -2075,7 +2075,7 @@ void World::DoScriptInstID(int32_t script_id) {
     if (g_Server->script_settings->script_tracing != 0) {
         char buf[100];
         sprintf(buf, "Script: Instant %d ( type: %d ).\n", script_id, (int)action.type);
-        CString msg(buf);
+        std::string msg(buf);
         g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
     }
 
@@ -2166,7 +2166,7 @@ void World::DoScriptInstID(int32_t script_id) {
             if (g_Server->script_settings->turn_tracing != 0) {
                 char buf[100];
                 sprintf(buf, "Script: Bad instant %d.\n", (int)action.type);
-                CString msg(buf);
+                std::string msg(buf);
                 g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
             }
         }
@@ -2838,7 +2838,7 @@ Spell* World::GetCastableSpell(Unit* unit, int32_t spell_number, int32_t /*flag*
 Spell* World::GetAutobuffSpell(Unit* unit, int32_t spell_number) {
 #ifndef A2CLIENT
     if (!unit->pOwner->is_ai) {
-        settings::PlayerSettings* ps = settings::Find((const char*)unit->pOwner->name);
+        settings::PlayerSettings* ps = settings::Find(unit->pOwner->name.c_str());
         if (ps != nullptr && (ps->autobuff_mask & (1u << spell_number)) != 0) {
             return nullptr;
         }

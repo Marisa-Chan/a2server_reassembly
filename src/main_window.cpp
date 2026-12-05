@@ -166,12 +166,12 @@ static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wPar
 #ifndef A2CLIENT
         Printf("<server>: %s", buf);
         if (buf[0] != '#') {
-            CString msg_str;
-            msg_str.Format("<server>: %s", buf);
+            std::string msg_str;
+            msg_str = StrFormat("<server>: %s", buf);
             g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
         } else if (g_Server != nullptr) {
 #ifdef A2TANGAR_HAT
-            g_Server->CheatCommand(nullptr, CString(buf));
+            g_Server->CheatCommand(nullptr, std::string(buf));
 #else
             // The retail cheat interpreter dereferences the player, so a console
             // command runs as the local host player - the one the retail rules
@@ -186,7 +186,7 @@ static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wPar
                 }
             }
             if (console_player != nullptr) {
-                g_Server->CheatCommand(console_player, CString(buf));
+                g_Server->CheatCommand(console_player, std::string(buf));
             } else {
                 Printf("Console command ignored, there is no local player to run it as: %s", buf);
             }
@@ -248,8 +248,8 @@ void ServerControlDialog::UpdateData(bool save_and_validate) {
         ::GetDlgItemTextA(this->m_hWnd, 0x3f9, buf, sizeof(buf) - 1);
         this->shutdown_delay_text = buf;
     } else {
-        ::SetDlgItemTextA(this->m_hWnd, 0x400, (const char*)this->shutdown_countdown_text);
-        ::SetDlgItemTextA(this->m_hWnd, 0x3f9, (const char*)this->shutdown_delay_text);
+        ::SetDlgItemTextA(this->m_hWnd, 0x400, this->shutdown_countdown_text.c_str());
+        ::SetDlgItemTextA(this->m_hWnd, 0x3f9, this->shutdown_delay_text.c_str());
     }
 }
 
@@ -324,7 +324,7 @@ void ServerControlDialog::OnClose() {
     main_wnd->server_ctrl_shown = 0;
     this->UpdateData(true);
 
-    int32_t minutes = atoi(this->shutdown_delay_text);
+    int32_t minutes = atoi(this->shutdown_delay_text.c_str());
     if (minutes > 0 && minutes < 100) {
         g_ServerConfig.shutdown_delay = minutes;
     }
@@ -352,7 +352,7 @@ void ServerControlDialog::OnShutdownNow() {
 void ServerControlDialog::OnStartShutdownTimer() {
     this->UpdateData(true);
 
-    int32_t minutes = atoi(this->shutdown_delay_text);
+    int32_t minutes = atoi(this->shutdown_delay_text.c_str());
     if (minutes > 0 && minutes < 100) {
         g_ServerConfig.shutdown_delay = minutes;
         g_ShutdownIn = minutes * 60000;
@@ -401,13 +401,13 @@ void ServerControlDialog::UpdateControlStates() {
 
     this->UpdateData(true);
 
-    int32_t minutes = atoi(this->shutdown_delay_text);
+    int32_t minutes = atoi(this->shutdown_delay_text.c_str());
     enable_item(0x3fb, g_ShutdownIn == 0x7FFFFFFF && minutes > 0 && minutes < 100);
 
     if (g_ShutdownIn == 0x7FFFFFFF) {
         this->shutdown_countdown_text = "";
     } else {
-        this->shutdown_countdown_text.Format("T-%d:%02d", g_ShutdownIn / 60000, (g_ShutdownIn / 1000) % 60);
+        this->shutdown_countdown_text = StrFormat("T-%d:%02d", g_ShutdownIn / 60000, (g_ShutdownIn / 1000) % 60);
     }
 
     this->UpdateData(false);
@@ -1024,9 +1024,9 @@ int32_t MainWindow::ConnectToServerAddress() {
     CLlAddress addr;
     strcpy(addr.address, "0.0.0.0");
     netlog::logf("EVT", "connecting to game server addr='%s' char='%s'",
-                 (const char*)this->net_session.connect_address,
+                 this->net_session.connect_address.c_str(),
                  (const char*)this->m_GameSession.character_name);
-    int32_t result = g_CLlDriver.PrepareForConnect(this->net_session.connect_address, &addr);
+    int32_t result = g_CLlDriver.PrepareForConnect(this->net_session.connect_address.c_str(), &addr);
     if (result != 0) {
         result = g_CLlDriver.Connect(this->m_GameSession.character_name, nullptr);
     }
@@ -1202,7 +1202,7 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
                     this->m_GameSession.AutosaveCharacter();
                 }
             } else if (this->dialogsMask == 0) {
-                if (!this->net_session.key_capture_str.IsEmpty()) {
+                if (!this->net_session.key_capture_str.empty()) {
                     this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
                 } else if (this->sessionMode == SESSION_LOCAL_BATTLE) {
                     this->PostMessage(MAIN_MSG_SHOW_TOWN_MENU, 0, 0);
@@ -1626,7 +1626,7 @@ void MainWindow::ShowServerControlDialog() {
 
     if (this->server_ctrl_shown == 0) {
         this->server_ctrl_dlg->Create(nullptr);
-        this->server_ctrl_dlg->shutdown_delay_text.Format("%d", g_ServerConfig.shutdown_delay);
+        this->server_ctrl_dlg->shutdown_delay_text = StrFormat("%d", g_ServerConfig.shutdown_delay);
         this->server_ctrl_dlg->UpdateData(false);
     } else {
         this->server_ctrl_dlg->SetActiveWindow();
@@ -1893,8 +1893,8 @@ MainWindow::MainWindow() {
     this->vis_hatbrowser = nullptr;
     this->vis_map_context = nullptr;
 
-    this->net_session.key_capture_str.Empty();
-    this->net_session.gap_00.Empty();
+    this->net_session.key_capture_str.clear();
+    this->net_session.gap_00.clear();
     this->net_session.hat_id = 0;
     this->net_session.internet_game = 0;
 
@@ -2023,7 +2023,7 @@ void HatSettings::Load(HKEY& rkey) {
     RegQueryValueExA(rkey, "hatip", nullptr, nullptr, (LPBYTE)buf, &sz);
 
     this->hatip = buf;
-    if (this->hatip.IsEmpty()) {
+    if (this->hatip.empty()) {
         this->hatip = txt_patch.GetLine(118);
     }
 
@@ -2037,7 +2037,7 @@ void HatSettings::Load(HKEY& rkey) {
     RegQueryValueExA(rkey, "hatprogip", nullptr, nullptr, (LPBYTE)buf, &sz);
 
     this->hatprogip = buf;
-    if (this->hatprogip.IsEmpty()) {
+    if (this->hatprogip.empty()) {
         this->hatprogip = txt_patch.GetLine(119);
     }
 #endif
@@ -2079,10 +2079,10 @@ void HatSettings::Save(HKEY& rkey) {
     char buf[256];
     DWORD cbData;
 
-    strcpy(buf, this->hatip);
+    strcpy(buf, this->hatip.c_str());
     RegSetValueExA(rkey, "hatip", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1);
 
-    strcpy(buf, this->hatprogip);
+    strcpy(buf, this->hatprogip.c_str());
     RegSetValueExA(rkey, "hatprogip", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1);
 
     cbData = 4;
@@ -2106,14 +2106,14 @@ void HatSettings::Save(HKEY& rkey) {
 #endif
 
     if (this->store != 0) {
-        strcpy(buf, XorRegString(this->login));
+        strcpy(buf, XorRegString(this->login).c_str());
     } else {
         buf[0] = '\0';
     }
     RegSetValueExA(rkey, "login", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1);
 
     if (this->store != 0) {
-        strcpy(buf, XorRegString(this->password));
+        strcpy(buf, XorRegString(this->password).c_str());
     } else {
         buf[0] = '\0';
     }
@@ -2467,8 +2467,8 @@ void MainWindow::ServerTickPump() {
     char buf[2560];
 
     if (g_Server->object_lists->sack_list) {
-        CString str;
-        str.Format(txt_patch.GetLine(66), g_PlayersList->CountHumanPlayers(),
+        std::string str;
+        str = StrFormat(txt_patch.GetLine(66), g_PlayersList->CountHumanPlayers(),
                                             static_cast<int32_t>(g_ServerUnits->unit_list.size()),
                                             static_cast<int32_t>(g_Server->object_lists->building_list->size()),
                                             static_cast<int32_t>(g_Server->object_lists->units_list->unit_list.size()),
@@ -2477,11 +2477,11 @@ void MainWindow::ServerTickPump() {
                                             sredne,
                                             this->current_map_name.c_str(),
                                             txt_main.GetLine(108 + this->game_speed));
-        OemToCharA(str, buf);
+        OemToCharA(str.c_str(), buf);
         SetDlgItemText(0x7de0, buf);
     }
 
-    CString t;
+    std::string t;
     int sel = static_cast<int>(::SendMessageA(this->players_list_box_hwnd, LB_GETCURSEL, 0, 0));
     char sel_buf[256] = {};
     if (sel >= 0) {
@@ -2493,11 +2493,11 @@ void MainWindow::ServerTickPump() {
     for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end(); ) {
         Player* pl = *it++;
         if (pl->is_ai == 0) {
-            CString s = pl->name;
+            std::string s = pl->name;
             if (pl->is_logged_in == 0) {
                 s = "(-)" + s;
             }
-            OemToCharA(s, buf);
+            OemToCharA(s.c_str(), buf);
             ::SendMessageA(this->players_list_box_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(buf));
         }
     }
@@ -2527,10 +2527,10 @@ void MainWindow::ServerTickPump() {
     if (!selpl) {
         SetDlgItemText(0x7ddf, "");
     } else {
-        CString local_a54;
-        CString local_a44;
-        CString stat1;
-        CString stat2;
+        std::string local_a54;
+        std::string local_a44;
+        std::string stat1;
+        std::string stat2;
 
         NetClientPeer* con = g_NetStru1_main.GetClientByPlayerID(selpl->player_id);
         if (con) {
@@ -2538,18 +2538,18 @@ void MainWindow::ServerTickPump() {
             if (g_CLlDriver.GetProvider() == PROVIDER_HAT_TCP) {
                 con = g_NetStru1_main.GetClientByLowUid(conid & 0x3fff);
                 local_a54 = con->str;
-                local_a44 = con->buf;
+                local_a44 = reinterpret_cast<const char*>(con->buf);
             }
             ConnStatInfo* stat;
             if (MapLookup(g_NetStru1_main.client_stat, conid, stat)) {
-                stat1.Format("%d:%02d:%02d", stat->time / 3600, (stat->time % 3600) / 60, stat->time % 60);
+                stat1 = StrFormat("%d:%02d:%02d", stat->time / 3600, (stat->time % 3600) / 60, stat->time % 60);
 
                 int bs = 0;
                 if (stat->time) {
                     bs = stat->total_bytes / stat->time;
                 }
 
-                stat2.Format("%d/%d/%d", stat->cur_bs, bs, stat->max_bs);
+                stat2 = StrFormat("%d/%d/%d", stat->cur_bs, bs, stat->max_bs);
             }
         }
 
@@ -2559,11 +2559,11 @@ void MainWindow::ServerTickPump() {
             xpos = selpl->main_unit->position->GetX();
             ypos = selpl->main_unit->position->GetY();
         }
-        CString txt;
-        txt.Format(txt_patch.GetLine(67),
-            (const char*)selpl->name, "\n",
-            (const char*)local_a54, "\n",
-            (const char*)local_a44, "\n",
+        std::string txt;
+        txt = StrFormat(txt_patch.GetLine(67),
+            selpl->name.c_str(), "\n",
+            local_a54.c_str(), "\n",
+            local_a44.c_str(), "\n",
             selpl->hat_player_id, selpl->flags, "\n",
             (int16_t)selpl->player_id, "\n",
             selpl->monster_kills, "\n",
@@ -2572,10 +2572,10 @@ void MainWindow::ServerTickPump() {
             selpl->deaths, "\n",
             selpl->money, "\n",
             xpos, ypos, "\n",
-            (const char*)stat1, "\n",
-            (const char*)stat2);
+            stat1.c_str(), "\n",
+            stat2.c_str());
 
-        OemToCharA(txt, buf);
+        OemToCharA(txt.c_str(), buf);
         SetDlgItemText(0x7ddf, buf);
     }
 }
@@ -2657,7 +2657,7 @@ BOOL MainWindow::UpdateClipCursor() {
 // 48d49b (client: 491619)
 void MainWindow::ReturnToMainMenu() {
     this->net_session.internet_game = 0;
-    this->net_session.connect_address.Empty();
+    this->net_session.connect_address.clear();
     this->net_session.hat_id = 0;
 
     this->m_FameHall.ZeroFactors();
@@ -2712,7 +2712,7 @@ void MainWindow::ReturnToMainMenu()
 {
 
     net_session.internet_game = 0;
-    net_session.connect_address.Empty();
+    net_session.connect_address.clear();
     DestroyServer();
     PostMessage(MAIN_MSG_START_HAT_DEDICATED, 0, 0);
 }
@@ -2793,26 +2793,26 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
 
         if (this->vis_1200->GetCloseCode() == VIS_MSG_HIDE_SCREEN) {
 
-            CString str;
+            std::string str;
             this->vis_1200->WriteData(&str);
 #ifdef A2CLIENT
             // CHAT_getMessageLast (client 48F167): swallow '/'-prefixed client commands.
-            if (!str.IsEmpty() && str[0] == '/') {
-                str.Empty();
+            if (!str.empty() && str[0] == '/') {
+                str.clear();
             }
 #endif
-            if (!str.IsEmpty()) {
+            if (!str.empty()) {
                 if (str[0] == '=') {
-                    this->vis_map_context->SendChatPacket(str.Mid(1), CHAT_TYPE_YELL, 0);
+                    this->vis_map_context->SendChatPacket(StrMid(str, 1).c_str(), CHAT_TYPE_YELL, 0);
                 } else if (str[0] == '-') {
                     int32_t val = this->vis_1200->GetMatchPlayerIndex();
                     if (val == -1) {
-                        this->vis_map_context->SendChatPacket(str.Mid(1), CHAT_TYPE_ALLIES, 0);
+                        this->vis_map_context->SendChatPacket(StrMid(str, 1).c_str(), CHAT_TYPE_ALLIES, 0);
                     } else {
-                        this->vis_map_context->SendChatPacket(str.Mid(this->vis_1200->GetMatchNameLength()), CHAT_TYPE_PRIVATE, val);
+                        this->vis_map_context->SendChatPacket(StrMid(str, this->vis_1200->GetMatchNameLength()).c_str(), CHAT_TYPE_PRIVATE, val);
                     }
                 } else {
-                    this->vis_map_context->SendChatPacket(str, CHAT_TYPE_REGULAR, 0);
+                    this->vis_map_context->SendChatPacket(str.c_str(), CHAT_TYPE_REGULAR, 0);
                 }
             }
         }
@@ -2968,7 +2968,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                 PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
             }
 #else
-            if (!this->net_session.key_capture_str.IsEmpty()) {
+            if (!this->net_session.key_capture_str.empty()) {
                 PostMessage(WM_CLOSE, 0, 0);
             } else {
                 PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
@@ -3346,7 +3346,7 @@ void MainWindow::ShowCharInfoPane() {
 // 48f905 (client: 493d5d)
 void MainWindow::AutosaveGame() {
     if (this->sessionMode == SESSION_LOCAL_BATTLE) {
-        CString local_2a4 = this->last_save_info.filename;
+        std::string local_2a4 = this->last_save_info.filename;
         g_Server->SaveGame(&local_2a4);
 
         this->tick_anchor_time = timeGetTime();
@@ -4079,7 +4079,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case MAIN_MSG_SHOW_MISSION_FAILED:
         if (this->mission_failed_reported == 0 && this->sessionMode == SESSION_LOCAL_BATTLE) {
             this->mission_failed_reported = 1;
-            this->vis_missionfailed = new VisMissionFailed(1, 32, 100, 608, 380, static_cast<const char*>(g_MissionFailures[wParam - 2]));
+            this->vis_missionfailed = new VisMissionFailed(1, 32, 100, 608, 380, (g_MissionFailures[wParam - 2]).c_str());
             this->PopUpScreen(this->vis_missionfailed);
 
             if (!g_SfxArray[sfx_id::defeat]->FindPlayingChannel()) {
@@ -4116,9 +4116,9 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 break;
             }
 #endif
-            CString local_850;
-            local_850.Format("event%d", this->last_event_id);
-            ShowRoleKeyDialog(local_850);
+            std::string local_850;
+            local_850 = StrFormat("event%d", this->last_event_id);
+            ShowRoleKeyDialog(local_850.c_str());
         } else {
             g_DeferredEventIds.push_back(this->last_event_id);
         }
@@ -4126,7 +4126,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_SHOW_HELP:
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
-            this->PopUpScreen(new VisMessageBoxWithList(1, 32, 48, 608, 432, g_HelpStr, nullptr, 0));
+            this->PopUpScreen(new VisMessageBoxWithList(1, 32, 48, 608, 432, g_HelpStr.c_str(), nullptr, 0));
         }
         break;
 
@@ -4269,7 +4269,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case MAIN_MSG_SHOW_CONNECT_DLG:
 #ifndef A2CLIENT
         // client: 48a969 has no phone-dial prologue here
-        if (this->net_session.key_capture_str.IsEmpty() == 0) {
+        if (this->net_session.key_capture_str.empty() == 0) {
             this->WaitConnectionCharacterJoin();
         } else 
 #endif
@@ -4323,7 +4323,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 int num;
                 g_CLlDriver.EnumAddresses(&addresses, &num);
 
-                g_CLlDriver.PrepareForConnect(this->net_session.connect_address, nullptr);
+                g_CLlDriver.PrepareForConnect(this->net_session.connect_address.c_str(), nullptr);
             }
         }
 
@@ -4426,7 +4426,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 this->vis_netmapsel = new VisNetMapSelection(1, 0, -64, 640, 480, &this->current_map_name);
                 this->PopUpScreen(this->vis_netmapsel);
             } else {
-                this->current_map_name = static_cast<const char*>(g_ServerConfig.map_names[g_ServerConfig.current_map_index]);
+                this->current_map_name = (g_ServerConfig.map_names[g_ServerConfig.current_map_index]).c_str();
                 PostMessage(MAIN_MSG_START_MISSION, 0, 0);
             }
         } else {
@@ -4455,7 +4455,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
     case MAIN_MSG_SHOW_TIPS:
         if (g_settings.TipsMode != 0) {
-            CString tip;
+            std::string tip;
             MissionGetTips(wParam, &tip);
 
             CVisualObject* local_960 = this->vis_map_context->FindChild(MAP_CHILD_TIPS_DIALOG);
@@ -4464,7 +4464,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                 delete local_960;
             }
 
-            this->vis_map_context->AddChild(new VisTipsDialog(MAP_CHILD_TIPS_DIALOG, 10, 20, 370, 188, tip));
+            this->vis_map_context->AddChild(new VisTipsDialog(MAP_CHILD_TIPS_DIALOG, 10, 20, 370, 188, tip.c_str()));
         }
         break;
 
@@ -4472,7 +4472,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         // client: 48a969 has no phone-dial prologue here (and its trailing
         // IsDplayAvail stub call in the PROVIDER_DP_TCPIP path is a pure no-op, dropped)
 #ifndef A2CLIENT
-        if (this->net_session.key_capture_str.IsEmpty() == 0) {
+        if (this->net_session.key_capture_str.empty() == 0) {
             PostMessage(WM_CLOSE, 0, 0);
         } else 
 #endif
@@ -4638,7 +4638,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 #if A2CLIENT
         if (this->RunModalLoopClient() == 0)
             PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-        else if (net_session.connect_address.IsEmpty()) {
+        else if (net_session.connect_address.empty()) {
             if (ClientRefreshUpdateCharacters() == 0)
                 PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
             else
@@ -4788,12 +4788,12 @@ void MainWindow::PopUpScreen(VisScreen* screen) {
 }
 
 // server: none (client: 41be72)
-void MainWindow::SendHatJoinName(CString name) {
+void MainWindow::SendHatJoinName(std::string name) {
     PacketJoin* pkt = &PacketJoin::Inst;
     pkt->from_player_id = 0;
     pkt->to_player_id = 0;
     pkt->id = HAT_JOIN_NAME;
-    strcpy(pkt->name, name);
+    strcpy(pkt->name, name.c_str());
     g_NetStru1_local.QueuePacketSend(pkt);
 }
 
@@ -5114,10 +5114,10 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
         g_MissionFailures.clear();
 
-        CString tmp;
+        std::string tmp;
         for (int i = 2; ; i++) {
             MissionGetFailure(i, &tmp);
-            if (tmp.IsEmpty()) {
+            if (tmp.empty()) {
                 if (i > 4) {
                     break;
                 }
@@ -5130,7 +5130,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
         g_MissionSubjs.clear();
         for (int i = 0; ; i++) {
             MissionGetSubj(i, &tmp);
-            if (tmp.IsEmpty()) {
+            if (tmp.empty()) {
                 break;
             }
             g_MissionSubjs.push_back(tmp);
@@ -6061,7 +6061,7 @@ void MainWindow::StartHatDedicatedServer() {
     Printf("[tcp] StartHatDedicatedServer (pid=%lu, server_id=%u): initializing TCP/IP (ip_address=\"%s\", max_players=%u, name=\"%s\")",
            GetCurrentProcessId(),
            g_ServerConfig.server_id,
-           (const char*)g_ServerConfig.ip_address,
+           g_ServerConfig.ip_address.c_str(),
            g_ServerConfig.max_players,
            (const char*)this->m_GameSession.character_name);
     int32_t reset_ok = g_CLlDriver.ResetProvider(PROVIDER_HAT_TCP);
@@ -6088,7 +6088,7 @@ void MainWindow::StartHatDedicatedServer() {
         }
     }
 #else
-    strcpy(addr.address, g_ServerConfig.ip_address);
+    strcpy(addr.address, g_ServerConfig.ip_address.c_str());
 #endif
 
     if (g_CLlDriver.StartServer(g_ServerConfig.max_players, this->m_GameSession.character_name, &addr) == 0) {
@@ -6101,7 +6101,7 @@ void MainWindow::StartHatDedicatedServer() {
         Printf("Error: Error initializing TCP/IP connection (pid=%lu, server_id=%u, ip_address=\"%s\", max_players=%u, reset_provider=%d)",
                GetCurrentProcessId(),
                g_ServerConfig.server_id,
-               (const char*)g_ServerConfig.ip_address,
+               g_ServerConfig.ip_address.c_str(),
                g_ServerConfig.max_players,
                reset_ok);
         Config::ExitingCleanly = true;
@@ -6212,7 +6212,7 @@ int32_t MainWindow::RunModalLoopServer() {
     CLlAddress local_224;
     strcpy(local_224.address, "0.0.0.0");
 
-    int local_230 = g_CLlDriver.PrepareForConnect(this->hat_settings.hatprogip, &local_224);
+    int local_230 = g_CLlDriver.PrepareForConnect(this->hat_settings.hatprogip.c_str(), &local_224);
     if (local_230) {
         local_230 = g_CLlDriver.Connect(this->m_GameSession.character_name, nullptr);
     }
@@ -6315,9 +6315,9 @@ int32_t MainWindow::RunModalLoopServer() {
         LockBackSurface();
         FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
 
-        CString local_260;
-        local_260.Format("%d / %d", j, static_cast<int32_t>(this->m_GameSession.hat_char_ids.size()));
-        g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, local_260, CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+        std::string local_260;
+        local_260 = StrFormat("%d / %d", j, static_cast<int32_t>(this->m_GameSession.hat_char_ids.size()));
+        g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, local_260.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
         UnlockBackSurface();
         FlushScreen();
     }
@@ -6368,7 +6368,7 @@ int32_t MainWindow::RunModalLoopClient() {
     netlog::logf("EVT", "connecting to hat addr='%s'", (const char*)tangar_cfg::HatAddress());
     int local_230 = g_CLlDriver.PrepareForConnect((char*)tangar_cfg::HatAddress(), &local_224);
 #else
-    int local_230 = g_CLlDriver.PrepareForConnect(this->hat_settings.hatprogip, &local_224);
+    int local_230 = g_CLlDriver.PrepareForConnect(this->hat_settings.hatprogip.c_str(), &local_224);
 #endif
     if (local_230) {
         local_230 = g_CLlDriver.Connect(this->m_GameSession.character_name, nullptr);
@@ -6387,7 +6387,7 @@ int32_t MainWindow::RunModalLoopClient() {
     g_NetStru1_local.SendHatCredentials(this->hat_settings.login, this->hat_settings.password, this->hat_settings.deathmatch);
 
     this->net_session.hat_id = 0;
-    this->net_session.connect_address.Empty();
+    this->net_session.connect_address.clear();
 
     uint32_t start_time = timeGetTime();
     g_GameStatusCode = SESSION_ERROR_NONE;
@@ -6423,7 +6423,7 @@ int32_t MainWindow::RunModalLoopClient() {
             if (scr->GetCloseCode() == VIS_MSG_BOX_OK) {
                 g_NetStru1_local.SendHatSessionConfirm();
                 this->net_session.hat_id = 0;
-                this->net_session.connect_address.Empty();
+                this->net_session.connect_address.clear();
                 start_time = timeGetTime();
                 g_GameStatusCode = SESSION_ERROR_NONE;
             } else {
@@ -6503,10 +6503,10 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
                 LockBackSurface();
                 FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 16, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 48, 0);
 
-                CString str;
-                str.Format("%d / %d", received, total);
+                std::string str;
+                str = StrFormat("%d / %d", received, total);
 
-                g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, str, CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+                g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
                 UnlockBackSurface();
                 gfxFlushRect(progress_rect);
             }
@@ -6530,14 +6530,14 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
 #endif
 
 // 4e5466 (client: 4ea996)
-int32_t MainWindow::CheckWebVersion(const CString& addr) {
+int32_t MainWindow::CheckWebVersion(const std::string& addr) {
     HINTERNET agent = InternetOpenA("RageOfMages2", 0, 0, 0, 0);
     if (!agent) {
         return 0;
     }
 
-    CString tmp;
-    for (int i = 0; i < addr.GetLength(); i++) {
+    std::string tmp;
+    for (int i = 0; i < static_cast<int32_t>(addr.size()); i++) {
         char chr = addr[i];
         if (chr == ' ') {
             tmp += '+';
@@ -6546,14 +6546,14 @@ int32_t MainWindow::CheckWebVersion(const CString& addr) {
         }
     }
 
-    CString proto = tmp.Left(7);
-    proto.MakeLower();
+    std::string proto = StrLeft(tmp, 7);
+    StrMakeLower(proto);
 
     if (proto != "http://") {
         tmp = "http://" + tmp;
     }
 
-    HINTERNET url = InternetOpenUrlA(agent, tmp, nullptr, 0, INTERNET_FLAG_DONT_CACHE | INTERNET_FLAG_RELOAD, 0);
+    HINTERNET url = InternetOpenUrlA(agent, tmp.c_str(), nullptr, 0, INTERNET_FLAG_DONT_CACHE | INTERNET_FLAG_RELOAD, 0);
     if (!url) {
         InternetCloseHandle(agent);
         return 0;
@@ -6613,13 +6613,13 @@ int32_t MainWindow::CheckWebVersion(const CString& addr) {
             cursor++;
         }
 
-        CString srv = '|';
+        std::string srv = "|";
         while(*cursor >= ' ') {
             srv += *cursor;
             cursor++;
         }
 
-        g_WwwServerList.push_back(static_cast<const char*>(srv));
+        g_WwwServerList.push_back((srv).c_str());
     }
 
     return 1;
@@ -6785,7 +6785,7 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
 #else
     if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE && (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0)) {
 #endif
-        wnd->vis_map_context->SendRequestUnitUpdateFile(static_cast<const char*>(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]));
+        wnd->vis_map_context->SendRequestUnitUpdateFile((this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]).c_str());
     } else {
         wnd->vis_map_context->SendJoinMap();
     }
@@ -6883,7 +6883,7 @@ void CGameSession::ResetCharacter() {
         this->shortcuts[i].ToBuffer(&bufpos);
     }
     
-    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], &local_40, &local_74, wnd->vis_map_context->kill_stats.data(), &PacketUnitStateVec::Inst, nullptr, buffer, bufpos - buffer);
+    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &local_40, &local_74, wnd->vis_map_context->kill_stats.data(), &PacketUnitStateVec::Inst, nullptr, buffer, bufpos - buffer);
 }
 
 
@@ -6978,7 +6978,7 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
     }
 
     if (idx >= 0 && idx < static_cast<int32_t>(this->characterRosterFilePaths.size())) {
-        DiskFile f(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], BinaryFile::kRead);
+        DiskFile f(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), BinaryFile::kRead);
 
         FileSectionStats* stats = nullptr;
         FileSectionBasicInfo* basic = nullptr;
@@ -7197,8 +7197,8 @@ void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
 
     VecInsertAt(this->characterRosterNames, static_cast<int32_t>(this->characterRosterNames.size()) - 1, this->character_name);
 
-    CString fname;
-    fname.Format("%u%u.a2c", this->sessionKeyPart1, this->sessionKeyPart2);
+    std::string fname;
+    fname = StrFormat("%u%u.a2c", this->sessionKeyPart1, this->sessionKeyPart2);
     this->characterRosterFilePaths.push_back(fname);
 
     this->selectedCharacterRosterFileIndex = static_cast<int32_t>(this->characterRosterFilePaths.size()) - 1;
@@ -7228,20 +7228,20 @@ void CGameSession::SetNameAndColor(char* name) {
     MainWindow* mwnd = GetMainWindow();
     CUnit* unit = mwnd->vis_map_context->GetMyUnit();
 
-    CString str(name);
-    CString clan(name);
-    int32_t colon = str.Find(':');
+    std::string str(name);
+    std::string clan(name);
+    int32_t colon = StrFind(str, ':');
     if (colon != -1) {
-        str = str.Mid(colon + 1);
-        clan = clan.Left(colon);
-        this->color = atoi(str);
+        str = StrMid(str, colon + 1);
+        clan = StrLeft(clan, colon);
+        this->color = atoi(str.c_str());
         if (this->color < 1 || this->color > 0x10) {
             this->color = 0;
         }
     }
 
-    clan = clan.Left(11);
-    strcpy(unit->clan_name, clan);
+    clan = StrLeft(clan, 11);
+    strcpy(unit->clan_name, clan.c_str());
 
     this->characterRosterNames[this->selectedCharacterRosterFileIndex] = unit->unit_name;
     if (unit->clan_name[0] != '\0') {
@@ -7249,12 +7249,12 @@ void CGameSession::SetNameAndColor(char* name) {
         this->characterRosterNames[this->selectedCharacterRosterFileIndex] += unit->clan_name;
     }
 
-    strcpy(this->character_name, this->characterRosterNames[this->selectedCharacterRosterFileIndex]);
+    strcpy(this->character_name, this->characterRosterNames[this->selectedCharacterRosterFileIndex].c_str());
 
     FileSectionBasicInfo info;
     memcpy(&info, &this->sessionKeyPart1, 8);
     info.hat_id = this->hat_id;
-    strcpy(info.nick, this->characterRosterNames[this->selectedCharacterRosterFileIndex]);
+    strcpy(info.nick, this->characterRosterNames[this->selectedCharacterRosterFileIndex].c_str());
     info.character_class = (uint8_t)this->type;
     this->face = unit->face;
     info.picture = (uint8_t)this->face;
@@ -7262,7 +7262,7 @@ void CGameSession::SetNameAndColor(char* name) {
     info.flags = (uint8_t)this->flags;
     info.color = (uint8_t)this->color;
 
-    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], &info, nullptr, nullptr, nullptr, nullptr, nullptr, 0);
+    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &info, nullptr, nullptr, nullptr, nullptr, nullptr, 0);
 }
 
 // 4946e0 (client: 4991ec)
@@ -7311,7 +7311,7 @@ void CGameSession::AutosaveCharacter() {
     stats.experience[3] = unit->experience_per_sphere[3];
     stats.experience[4] = unit->experience_per_sphere[4];
 
-    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], &info, &stats, nullptr, nullptr, nullptr, nullptr, 0);
+    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &info, &stats, nullptr, nullptr, nullptr, nullptr, 0);
 
     this->last_autosave_tick = GetTickCount();
 }
@@ -7332,7 +7332,7 @@ void CGameSession::SaveShortcuts() {
         this->shortcuts[i].ToBuffer(&buf);
     }
 
-    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], nullptr, nullptr, nullptr, nullptr, nullptr, buffer, buf - buffer);
+    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), nullptr, nullptr, nullptr, nullptr, nullptr, buffer, buf - buffer);
 }
 
 // 493cd8 (client: 4986a3)
@@ -7352,7 +7352,7 @@ void CGameSession::DeleteSelectedCharacter() {
     }
 #endif
 
-    DeleteFileA(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]);
+    DeleteFileA(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str());
     VecRemoveAt(this->characterRosterFilePaths, this->selectedCharacterRosterFileIndex, 1);
     VecRemoveAt(this->characterRosterNames, this->selectedCharacterRosterFileIndex, 1);
     VecRemoveAt(this->characterRosterHatId, this->selectedCharacterRosterFileIndex, 1);
@@ -7375,7 +7375,7 @@ void CGameSession::SaveKillStats() {
     VisPlayingArea* map = mwnd->vis_map_context;
     map->GetMyUnit();
 
-    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex], nullptr, nullptr, map->kill_stats.data(), nullptr, nullptr, nullptr, 0);
+    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), nullptr, nullptr, map->kill_stats.data(), nullptr, nullptr, nullptr, 0);
 }
 
 // 494148 (client: 498c2a)
@@ -7395,11 +7395,11 @@ void CGameSession::SetCharacterStats(int32_t body, int32_t reaction, int32_t min
 }
 
 // 420070 (client: 420ca0)
-CString CGameSession::GetSelectedRosterPath() {
+std::string CGameSession::GetSelectedRosterPath() {
     if (this->selectedCharacterRosterFileIndex < static_cast<int32_t>(this->characterRosterFilePaths.size())) {
         return this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex];
     }
-    return CString();
+    return std::string();
 }
 
 // 4946ae (client: 49918c)

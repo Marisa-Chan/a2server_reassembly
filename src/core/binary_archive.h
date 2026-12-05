@@ -259,20 +259,6 @@ public:
         return *this;
     }
 
-#ifdef _AFX
-    BinaryArchive& operator<<(const CString& s) {
-        this->WriteStringBytes(static_cast<const char*>(s), static_cast<uint32_t>(s.GetLength()));
-        return *this;
-    }
-
-    BinaryArchive& operator>>(CString& s) {
-        std::string tmp;
-        this->ReadStringBytes(tmp);
-        s = CString(tmp.data(), static_cast<int>(tmp.size()));
-        return *this;
-    }
-#endif
-
     // MFC WriteObject / ReadObject (exact class/object PID encoding).
     void WriteObject(const Serializable* obj) {
         if (!this->IsStoring()) {
@@ -521,21 +507,3 @@ inline void SerializePodMap(BinaryArchive& ar, std::unordered_map<K, V>& map) {
         }
     }
 }
-
-#ifdef _AFX
-inline void SerializeStringVector(BinaryArchive& ar, std::vector<CString>& arr) {
-    if (ar.IsStoring()) {
-        const uint32_t count = static_cast<uint32_t>(arr.size());
-        ar.WriteCount(count);
-        for (uint32_t i = 0; i < count; ++i) {
-            ar << arr[i];
-        }
-    } else {
-        const uint32_t count = ar.ReadCount();
-        arr.resize(count);
-        for (uint32_t i = 0; i < count; ++i) {
-            ar >> arr[i];
-        }
-    }
-}
-#endif

@@ -1031,7 +1031,7 @@ void VisServerScreen::Draw() {
         }
         x += 0x30;
         g_font2->DrawTxt(x, 0x14, txt_patch.GetLine(0x3B), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-        g_font2->DrawTxt(x, y, player->name, CGameFont::ALIGN_HCENTER, colosh);
+        g_font2->DrawTxt(x, y, player->name.c_str(), CGameFont::ALIGN_HCENTER, colosh);
         x += 0x30;
         if (i == this->scroll_pos) {
             FillRectColor(x, row_top, x, row_bottom, 0xffff);
@@ -1246,7 +1246,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         bool found = false;
         for (int32_t i = 0; i < static_cast<int32_t>(this->phones->phones.size()); i++) {
             std::string name = this->phones->phones[i];
-            if (name == static_cast<const char*>(this->phones->dial)) {
+            if (name == (this->phones->dial).c_str()) {
                 found = true;
             }
         }
@@ -1256,7 +1256,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         VisListBox* list = (VisListBox*)this->FindChild(7);
         int32_t sel = list->GetSelectedIndex();
         CLlAddress* addr = this->enum_addresses + sel;
-        if (g_CLlDriver.PrepareForConnect(this->phones->dial, addr)) {
+        if (g_CLlDriver.PrepareForConnect(this->phones->dial.c_str(), addr)) {
             MainWindow* main_wnd = GetMainWindow();
             main_wnd->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
             this->VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);

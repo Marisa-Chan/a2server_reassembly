@@ -4,6 +4,7 @@
 #include <inttypes.h>
 
 #include <afx.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
 #include "alm.h"
@@ -20,7 +21,7 @@ class CSprite256;
 class SfxBank;
 class Unit;
 
-extern std::vector<CString> g_CUnitMaterialSpritePaths; //660e70
+extern std::vector<std::string> g_CUnitMaterialSpritePaths; //660e70
 
 
 class TokenEntry : public CObject {
@@ -52,7 +53,7 @@ public:
 
     void operator=(const TokenEntry& obj); // 43a3cd (client: 43c6cb)
 
-    CString GetSpriteName(); // 4394f3 (client: 43b811)
+    std::string GetSpriteName(); // 4394f3 (client: 43b811)
     int HasKnownName(); // 4396d6 (client: 43b9f4)
     const char* GetHintText(); // 439973 (client: 43bc8f)
 

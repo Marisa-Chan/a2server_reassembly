@@ -111,7 +111,7 @@ void Resources::AddResFile(const char* path) {
     for (int32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         try {
             char pbuf[256];
-            strcpy(pbuf, (const char*)this->search_paths[i]);
+            strcpy(pbuf, this->search_paths[i].c_str());
             size_t len = strlen(pbuf);
             if (pbuf[len - 1] != '\\' || pbuf[len - 2] != ':') {
                 strcat(pbuf, "\\");
@@ -154,7 +154,7 @@ bool Resources::TryAddResFile(const char* path) {
 
     for (int32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         char pbuf[1024];
-        strcpy(pbuf, (const char*)this->search_paths[i]);
+        strcpy(pbuf, this->search_paths[i].c_str());
         size_t len = strlen(pbuf);
         if (len > 0 && pbuf[len - 1] != '\\') {
             strcat(pbuf, "\\");
@@ -254,7 +254,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 #if defined(A2CLIENT) || defined(A2EDITOR)
     for (uint32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         char dbuf[256];
-        strcpy(dbuf, this->search_paths[i]);
+        strcpy(dbuf, this->search_paths[i].c_str());
 
         int ln = strlen(dbuf);
         if (dbuf[ln - 1] != '\\' || dbuf[ln - 2] != ':') {
@@ -327,7 +327,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     DiskFile* cfile = new DiskFile();
     for (uint32_t i = 0; i < static_cast<int32_t>(this->search_paths.size()); i++) {
         char dbuf[256];
-        strcpy(dbuf, this->search_paths[i]);
+        strcpy(dbuf, this->search_paths[i].c_str());
 
         int ln = strlen(dbuf);
         if (dbuf[ln - 1] != '\\' || dbuf[ln - 2] != ':') {
@@ -1358,7 +1358,7 @@ void ResBase::SetInt32Array(const char* fpath, const char* fname, std::vector<ui
 
 
 // 4ea69d (client: 4efbcd)
-CString ResBase::GetValueString(const char* fpath, const char* fname, const char* defval) {
+std::string ResBase::GetValueString(const char* fpath, const char* fname, const char* defval) {
 
     char buf[0x800];
     this->GetSizedString(fpath, fname, defval, buf, 0x800);
@@ -1556,7 +1556,7 @@ int ResBase::GetInt32Array(const char* fpath, const char* fname, std::vector<int
 
 
 // 4eb0d3 (client: 4f0603)
-int ResBase::GetStringArray(const char* fpath, const char* fname, std::vector<CString>* array) {
+int ResBase::GetStringArray(const char* fpath, const char* fname, std::vector<std::string>* array) {
     FatEntry* nodePath = this->Find(&this->root, fpath);
     FatEntry* node = this->Find(nodePath, fname);
 
@@ -1599,18 +1599,6 @@ int ResBase::GetStringArray(const char* fpath, const char* fname, std::vector<CS
     }
 
     return 1;
-}
-
-int ResBase::GetStringArray(const char* fpath, const char* fname, std::vector<std::string>* array) {
-    std::vector<CString> tmp;
-    int ok = this->GetStringArray(fpath, fname, &tmp);
-    if (ok != 0 && array != nullptr) {
-        array->resize(tmp.size());
-        for (size_t i = 0; i < tmp.size(); ++i) {
-            (*array)[i] = static_cast<const char*>(tmp[i]);
-        }
-    }
-    return ok;
 }
 
 

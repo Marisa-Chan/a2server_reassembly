@@ -7,6 +7,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/vec_util.h"
 
 #include "core/binary_archive.h"
@@ -54,11 +55,11 @@ public:
 
 public: // VTable at 60eae8.
     virtual void Serialize(BinaryArchive& ar) override; // 513a4f (client: 506f55)
-    virtual void ParseValues(CString line, int32_t values_count, double* out_values); // 512c4d (client: 5064df)
-    virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double); // 5131c1 (client: 506744)
+    virtual void ParseValues(std::string line, int32_t values_count, double* out_values); // 512c4d (client: 5064df)
+    virtual void ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double); // 5131c1 (client: 506744)
 
 public:
-    CString name;
+    std::string name;
     std::vector<int32_t> values;
 
 public:
@@ -90,12 +91,12 @@ class WorldEquip: public TableLine {
 public: // VTable at 60eac8.
     virtual ~WorldEquip() override; // 5724b0 (client: 5433c0)
     virtual void Serialize(BinaryArchive& ar) override; // 513aa3 (client: 506fa3)
-    virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 513268 (client: 5067f2)
+    virtual void ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) override; // 513268 (client: 5067f2)
 
 public:
     WorldEquip(); // 571e50 (client: 5431e0)
 
-    void ParseLine(CString line); // 578040 (client: 548240)
+    void ParseLine(std::string line); // 578040 (client: 548240)
 
     TableValuesView<EquipData> Values() {
         return this->ValuesAs<EquipData>();
@@ -107,22 +108,22 @@ public:
 
     std::array<uint16_t, 7> shape_material_matrix;
     uint8_t gap_0x2a[2];
-    std::vector<CString> string_array;
+    std::vector<std::string> string_array;
 };
 
 class MagicItem : public WorldEquip { // Inherits from `WorldEquip` at 005727e1.
 public: // VTable at 60eb40.
     virtual ~MagicItem() override; // 5728f0 (client: 5436c0)
     virtual void Serialize(BinaryArchive& ar) override; // 513c13 (client: 507107)
-    virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 572850 (client: 543620)
+    virtual void ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) override; // 572850 (client: 543620)
 
 public:
     MagicItem(); // 572740 (client: 5435c0)
 
-    void ParseLine(CString line); // 513b68 (client: 50705c)
+    void ParseLine(std::string line); // 513b68 (client: 50705c)
 
 public:
-    CString effect;
+    std::string effect;
 };
 
 class MatShape : public TableLine {
@@ -133,7 +134,7 @@ public: // VTable at 60eb20.
 public:
     MatShape(); // 572590 (client: 543550)
 
-    void ParseLine(CString line); // 5780b0 (client: 5482e0)
+    void ParseLine(std::string line); // 5780b0 (client: 5482e0)
 
     std::vector<int32_t>& Values() {
         return this->values;
@@ -161,12 +162,12 @@ class BuildingInfo : public TableLine {
 public: // VTable at 60ebc0.
     virtual ~BuildingInfo() override; // 573050 (client: 5439b0)
     virtual void Serialize(BinaryArchive& ar) override; // 514bce (client: 507e8e)
-    virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 514ac9 (client: 507d92)
+    virtual void ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) override; // 514ac9 (client: 507d92)
 
 public:
     BuildingInfo(); // 572f70 (client: 543960)
 
-    void ParseLine(CString line); // 5782b0 (client: 5485d0)
+    void ParseLine(std::string line); // 5782b0 (client: 5485d0)
 
     TableValuesView<BuildingInfoData> Values() {
         return this->ValuesAs<BuildingInfoData>();
@@ -262,7 +263,7 @@ public: // VTable at 60eb60.
 public:
     MagicInfo(); // 5729e0 (client: 543710)
 
-    void ParseLine(CString line); // 578120 (client: 5483b0)
+    void ParseLine(std::string line); // 578120 (client: 5483b0)
 
     TableValuesView<MagicInfoData> Values() {
         return this->ValuesAs<MagicInfoData>();
@@ -351,12 +352,12 @@ class MonsterInfo: public TableLine {
 public: // VTable at 60eb80.
     virtual ~MonsterInfo() override; // 572ca0 (client: 543820)
     virtual void Serialize(BinaryArchive& ar) override; // 513ff6 (client: 507486)
-    virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 513c82 (client: 507170)
+    virtual void ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) override; // 513c82 (client: 507170)
 
 public:
     MonsterInfo(); // 572b90 (client: 543780)
 
-    void ParseLine(CString line); // 578190 (client: 548450)
+    void ParseLine(std::string line); // 578190 (client: 548450)
 
     TableValuesView<MonsterInfoData> Values() {
         return this->ValuesAs<MonsterInfoData>();
@@ -367,7 +368,7 @@ public:
     }
 
 public:
-    std::vector<CString> equipped_items;
+    std::vector<std::string> equipped_items;
 };
 
 struct HumanInfoData {
@@ -398,12 +399,12 @@ class HumanInfo: public TableLine {
 public: // VTable at 60eba0.
     virtual ~HumanInfo() override; // 572e90 (client: 543910)
     virtual void Serialize(BinaryArchive& ar) override; // 514a3a (client: 507d03)
-    virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 5143a6 (client: 50781d)
+    virtual void ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) override; // 5143a6 (client: 50781d)
 
 public:
     HumanInfo(); // 572d80 (client: 543870)
 
-    void ParseLine(CString line); // 578220 (client: 548510)
+    void ParseLine(std::string line); // 578220 (client: 548510)
 
     TableValuesView<HumanInfoData> Values() {
         return this->ValuesAs<HumanInfoData>();
@@ -414,7 +415,7 @@ public:
     }
 
 public:
-    std::vector<CString> equipped_items;
+    std::vector<std::string> equipped_items;
 };
 
 struct SpellInfoData {
@@ -446,12 +447,12 @@ class SpellInfo: public TableLine {
 public: // VTable at 60ebe0.
     virtual ~SpellInfo() override; // 573210 (client: 543a60)
     virtual void Serialize(BinaryArchive& ar) override; // 51520f (client: 508293)
-    virtual void ParseValue(CString str, int32_t type_id, int32_t* out_value, double* out_double) override; // 514f41 (client: 507fe7)
+    virtual void ParseValue(std::string str, int32_t type_id, int32_t* out_value, double* out_double) override; // 514f41 (client: 507fe7)
 
 public:
     SpellInfo(); // 573120 (client: 5439d0)
 
-    void ParseLine(CString line); // 578320 (client: 548670)
+    void ParseLine(std::string line); // 578320 (client: 548670)
 
     TableValuesView<SpellInfoData> Values() {
         return this->ValuesAs<SpellInfoData>();
@@ -462,7 +463,7 @@ public:
     }
 
 public:
-    CString effect;
+    std::string effect;
 };
 
 
@@ -485,22 +486,22 @@ public:
     GameDataRes(); // 509e1a (client: 5019b3)
     ~GameDataRes(); // 56f280 (client: 540f70)
 
-    int ParseWorldIn(const CString& str); // 50a15f (client: 501ab3)
-    int ParseDataBin(const CString& path); // 50d421 (client: 502b5a)
-    int ParseTxtFiles(const CString& path); // 50a345 (client: 501c9e)
-    void WriteDataBin(const CString& path); // 50d7c2 (client: 502eec)
+    int ParseWorldIn(const std::string& str); // 50a15f (client: 501ab3)
+    int ParseDataBin(const std::string& path); // 50d421 (client: 502b5a)
+    int ParseTxtFiles(const std::string& path); // 50a345 (client: 501c9e)
+    void WriteDataBin(const std::string& path); // 50d7c2 (client: 502eec)
     void Serialize(BinaryArchive& ar); // 50e0f0 (client: 503833)
-    Item* FindItemTemplate(CString* name); // 510502 (client: 504609) - Look up an item template by name
+    Item* FindItemTemplate(std::string* name); // 510502 (client: 504609) - Look up an item template by name
     int GetMonsterTableIndex(uint8_t type, uint8_t face); // 5126a2 (client: 50625b) - Get monster table index by type and face
     Item* CreateItem(uint8_t slot, uint8_t shape_id, uint8_t material_id, uint8_t item_data_id); // 510f88 (client: 504b43) - Create an item.
     Item* CreateItemById(uint16_t item_id); // 510ee6 (client: 504aab) - Create a new item instance by item data ID
     int GetRandomRecruitIndex(int experience); // 50df19 (client: 503646) - Get random recruitable monster index for inn reward
     int GetMonsterDataIndex(uint8_t type_id, uint8_t face); // 50ddae (client: 5034d2) - Get monster data index from encoded item type/face
 
-    uint8_t FindShapeIndex(CString* name, CString* out); // 50d8ba (client: 502fe1) - Find shape index by item name string
-    uint8_t FindMaterialIndex(CString* name, CString* out); // 50da04 (client: 50312d) - Find material index by item name string
-    CString* SplitItemName(CString* out1, const CString* in_name, CString* base_name_out); // 50db4e (client: 503270) - Extract base name and braced property from item name
-    void StripMaterialPrefix(int material_id, CString* name); // 50dc69 (client: 50338b) - Strip material-specific prefix from item name
+    uint8_t FindShapeIndex(std::string* name, std::string* out); // 50d8ba (client: 502fe1) - Find shape index by item name string
+    uint8_t FindMaterialIndex(std::string* name, std::string* out); // 50da04 (client: 50312d) - Find material index by item name string
+    std::string* SplitItemName(std::string* out1, const std::string* in_name, std::string* base_name_out); // 50db4e (client: 503270) - Extract base name and braced property from item name
+    void StripMaterialPrefix(int material_id, std::string* name); // 50dc69 (client: 50338b) - Strip material-specific prefix from item name
 
     void PostProcessMagicData(); // 514be7 (client: 507ea7) - post-process magic data after parsing Magic.txt
 
@@ -508,6 +509,6 @@ public:
     int32_t FindMonsterByServerId(int32_t id); // 512625 (client: 5061d9)
 };
 
-void __stdcall SplitCsvLine(CString line, int count, std::vector<CString>* items); // 514085 (client: 507515)
+void __stdcall SplitCsvLine(std::string line, int count, std::vector<std::string>* items); // 514085 (client: 507515)
 
 #endif

@@ -102,7 +102,7 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
 #ifdef A2CLIENT
     // CHAT_logStrings hook (4021FE): every added chat line is echoed
     // to the client log
-    LogMessage(CString(msg));
+    LogMessage(std::string(msg));
 #endif
     std::vector<std::string>& lines = fnt->StringArrayForRect(this->out_area, msg);
     for (int i = 0; i < static_cast<int32_t>(lines.size()); i++) {

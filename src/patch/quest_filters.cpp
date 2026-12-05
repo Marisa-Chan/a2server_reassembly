@@ -55,7 +55,7 @@ void InitializeMobNames() {
 
         // Add necros share the same type_id=99. Same with druids (100) and
         // catapults (101).
-        std::string name = (const char*)m.name;
+        std::string name = m.name.c_str();
         if (d.type_id == unit_type::necromancer) {
             name = "Necro";
         } else if (d.type_id == unit_type::druid) {
@@ -67,7 +67,7 @@ void InitializeMobNames() {
         const int mob_type = MonsterTypeFace::Make(d.type_id, d.face);
         mob_names[mob_type] = NormalizeMobName(name.c_str());
         mob_names_raw[mob_type] = name;
-        mob_names_by_server_id[d.server_id] = (const char*)m.name;
+        mob_names_by_server_id[d.server_id] = m.name.c_str();
     }
 
     // Human mobs don't have MonsterInfoData attached to them. Hardcode these
@@ -132,7 +132,7 @@ bool FilterKillNCandidate(Player* player, int32_t quest_monster_type) {
     if (Config::AllowQuestFilters) {
         InitializeMobNames();
 
-        settings::PlayerSettings* player_settings = settings::Find((const char*)player->name);
+        settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
         if (player_settings != nullptr) {
             const std::string& name_filter = player_settings->quest_filter;
             if (mob_names[quest_monster_type].find(name_filter) == std::string::npos) {
@@ -155,7 +155,7 @@ bool FilterKillMobCandidate(Player* player, Unit* candidate) {
     if (Config::AllowQuestFilters) {
         InitializeMobNames();
 
-        settings::PlayerSettings* player_settings = settings::Find((const char*)player->name);
+        settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
         if (player_settings != nullptr) {
             const std::string& name_filter = player_settings->quest_filter;
             if (mob_names_by_server_id_normed[candidate->server_id].find(name_filter) == std::string::npos) {
@@ -171,7 +171,7 @@ bool FilterKillGroupCandidateUnit(Player* player, Unit* unit) {
     if (Config::AllowQuestFilters) {
         InitializeMobNames();
 
-        settings::PlayerSettings* player_settings = settings::Find((const char*)player->name);
+        settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
         if (player_settings != nullptr) {
             const std::string& name_filter = player_settings->quest_filter;
             if (mob_names_by_server_id_normed[unit->server_id].find(name_filter) == std::string::npos) {

@@ -1,5 +1,6 @@
 #ifndef SHOP_H
 #define SHOP_H
+#include "core/str_util.h"
 
 #include <cstdint>
 
@@ -23,7 +24,7 @@ public: // VTable at 60f3f8.
 
 public:
     Shop(); // 5442ca (client: 52a9f2)
-    Shop(const CString& name); // 5443ef (client: 52ab14)
+    Shop(const std::string& name); // 5443ef (client: 52ab14)
     Shop(uint8_t type_id, TokenPos* pos); // 544495 (client: 52abb7)
 
     void SellItemFor(Humanoid* humanoid, int amount, Item* item); // 544793 (client: 52aea8)

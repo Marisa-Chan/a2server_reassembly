@@ -169,7 +169,7 @@ Item::Item(uint8_t type, uint8_t subtype) : Token() {
 }
 
 // 5480e3 (client: 52ccb9) - construct item from name string
-Item::Item(const CString& name) : Token() {
+Item::Item(const std::string& name) : Token() {
     this->world_equip = nullptr;
     this->item_id = 0;
     this->count = 1;
@@ -203,17 +203,17 @@ void Item::InitFromTemplate(uint8_t slot) {
     }
     MagicItem& magic_item = g_GameDataRes.magic_items[this->itemDataID];
     this->world_equip = &magic_item;
-    if (magic_item.name.Find("Potion") == 0) {
+    if (StrFind(magic_item.name, "Potion") == 0) {
         this->item_type = ItemType::POTION;
-    } else if (magic_item.name.Find("Book") == 0) {
+    } else if (StrFind(magic_item.name, "Book") == 0) {
         this->item_type = ItemType::BOOK;
-    } else if (magic_item.name.Find("Scroll") == 0) {
+    } else if (StrFind(magic_item.name, "Scroll") == 0) {
         this->item_type = ItemType::SCROLL;
-    } else if (magic_item.name.Find("SuperScroll") == 0) {
+    } else if (StrFind(magic_item.name, "SuperScroll") == 0) {
         this->item_type = ItemType::SCROLL;
     }
     this->item_id = ItemId::MakeMagic((uint8_t)this->itemDataID, slot, this->material_id);
-    if (!magic_item.effect.IsEmpty()) {
+    if (!magic_item.effect.empty()) {
         this->ApplyPropertyString(magic_item.effect);
     }
     this->CalcValue();
@@ -274,10 +274,10 @@ Item* Item::Equip(Unit* pUnit) {
 
     pUnit->RecalcExperience(); // WAT: what's this for? Does nothing.
 
-    int stat_bottle = this->world_equip->name.Find("ody") >= 0 ||
-            this->world_equip->name.Find("ind") >= 0 ||
-            this->world_equip->name.Find("eaction") >= 0 ||
-            this->world_equip->name.Find("pirit") >= 0;
+    int stat_bottle = StrFind(this->world_equip->name, "ody") >= 0 ||
+            StrFind(this->world_equip->name, "ind") >= 0 ||
+            StrFind(this->world_equip->name, "eaction") >= 0 ||
+            StrFind(this->world_equip->name, "pirit") >= 0;
 
 #ifdef A2CLIENT
     // Retail dereferences pOwner unconditionally. The client-side roster preview
@@ -578,36 +578,36 @@ int Item::IsArtifact() {
 }
 
 // 540daa (client: 52845f) - parse effect string into effects list
-void ParseEffectString(const CString& effect_str, std::list<Effect*>* effects) {
-    CString name;
-    CString str;
+void ParseEffectString(const std::string& effect_str, std::list<Effect*>* effects) {
+    std::string name;
+    std::string str;
 
     str = effect_str;
-    str.MakeLower();
-    str.TrimLeft();
-    str.TrimRight();
+    StrMakeLower(str);
+    StrTrimLeft(str);
+    StrTrimRight(str);
     str += ',';
 
-    int32_t index = str.Find(',');
+    int32_t index = StrFind(str, ',');
     while (index != -1) {
-        name = str.Left(index);
-        name.TrimLeft();
-        name.TrimRight();
+        name = StrLeft(str, index);
+        StrTrimLeft(name);
+        StrTrimRight(name);
 
         Effect* effect = Effect::CreateFromString(name);
         if (effect != nullptr) {
             effects->push_back(effect);
         }
 
-        str = str.Right(str.GetLength() - index - 1);
-        str.TrimLeft();
-        str.TrimRight();
-        index = str.Find(',');
+        str = StrRight(str, static_cast<int32_t>(str.size()) - index - 1);
+        StrTrimLeft(str);
+        StrTrimRight(str);
+        index = StrFind(str, ',');
     }
 }
 
 // 548f3f (client: 52d635) - Apply special property string to item effects, then call CalcValue
-void Item::ApplyPropertyString(const CString& str) {
+void Item::ApplyPropertyString(const std::string& str) {
     ParseEffectString(str, &this->_effects);
     this->CalcValue();
 }
@@ -685,13 +685,13 @@ Armor::Armor() : Item() {
 }
 
 // 54f361 (client: 531112) - construct from name string
-Armor::Armor(const CString& name) : Item() {
+Armor::Armor(const std::string& name) : Item() {
     this->slot = 0;
     this->itemDataID = 0;
     this->special_flag = 0;
 
-    CString base_name;
-    CString extra;
+    std::string base_name;
+    std::string extra;
     g_GameDataRes.SplitItemName(&extra, &name, &base_name);
 
     this->shape_id = g_GameDataRes.FindShapeIndex(&base_name, &base_name);
@@ -714,7 +714,7 @@ Armor::Armor(const CString& name) : Item() {
     }
 
     this->LoadInfo();
-    if (extra.GetLength() > 0) {
+    if (static_cast<int32_t>(extra.size()) > 0) {
         this->ApplyPropertyString(extra);
     }
 }
@@ -748,8 +748,8 @@ void Armor::LoadInfo() {
     this->slot = (uint8_t)data->slot;
 
     if (this->slot >= item_slot::count) {
-        CString s;
-        s.Format("Invalid armor part %d created - discarded.", this->slot);
+        std::string s;
+        s = StrFormat("Invalid armor part %d created - discarded.", this->slot);
         LogMessage(s);
         return;
     }
@@ -817,7 +817,7 @@ void Armor::Serialize(BinaryArchive& ar) {
 // 54fa6e (client: 531735)
 Item* Armor::Equip(Unit* unit) {
     if (this->slot == item_slot::none) {
-        LogMessage(CString("Illegal armor"));
+        LogMessage(std::string("Illegal armor"));
         return this;
     }
     if (unit->IsHumanoid() == 0) {
@@ -917,21 +917,21 @@ Shield::Shield() : Item() {
 }
 
 // 54fe8e (client: 531b45) - construct from name string
-Shield::Shield(const CString& name) : Item() {
+Shield::Shield(const std::string& name) : Item() {
     this->itemDataID = 0;
     this->special_flag = 0;
 
-    CString base_name;
-    CString extra;
+    std::string base_name;
+    std::string extra;
     g_GameDataRes.SplitItemName(&extra, &name, &base_name);
 
     this->shape_id = g_GameDataRes.FindShapeIndex(&base_name, &base_name);
     this->material_id = g_GameDataRes.FindMaterialIndex(&base_name, &base_name);
     g_GameDataRes.StripMaterialPrefix(this->material_id, &base_name);
 
-    int32_t pos = base_name.Find(" Shield");
+    int32_t pos = StrFind(base_name, " Shield");
     if (pos > 0) {
-        base_name = base_name.Left(pos);
+        base_name = StrLeft(base_name, pos);
     }
 
     int32_t count = static_cast<int32_t>(g_GameDataRes.shields.size());
@@ -950,7 +950,7 @@ Shield::Shield(const CString& name) : Item() {
     }
 
     this->LoadInfo();
-    if (extra.GetLength() > 0) {
+    if (static_cast<int32_t>(extra.size()) > 0) {
         this->ApplyPropertyString(extra);
     }
 }
@@ -1104,14 +1104,14 @@ Weapon::Weapon() {
 }
 
 // 550929 (client: 53252a) - construct weapon from name string
-Weapon::Weapon(const CString& name) : Item() {
+Weapon::Weapon(const std::string& name) : Item() {
     this->range = 1;
     this->itemDataID = 0;
     this->imbued_spell = nullptr;
     this->special_flag = 0;
 
-    CString base_name;
-    CString extra;
+    std::string base_name;
+    std::string extra;
     g_GameDataRes.SplitItemName(&extra, &name, &base_name);
 
     this->shape_id = g_GameDataRes.FindShapeIndex(&base_name, &base_name);
@@ -1133,7 +1133,7 @@ Weapon::Weapon(const CString& name) : Item() {
     }
 
     this->LoadInfo();
-    if (extra.GetLength() > 0) {
+    if (static_cast<int32_t>(extra.size()) > 0) {
         this->ApplyPropertyString(extra);
     }
 }
@@ -1154,8 +1154,8 @@ void Weapon::LoadInfo() {
 
     int32_t count = static_cast<int32_t>(g_GameDataRes.weapons.size());
     if (this->material_id > material::none || this->itemDataID >= count) {
-        CString s;
-        s.Format("Invalid weapon %d %d - no such ID", (int)this->material_id, (int)this->itemDataID);
+        std::string s;
+        s = StrFormat("Invalid weapon %d %d - no such ID", (int)this->material_id, (int)this->itemDataID);
         LogMessage(s);
         return;
     }

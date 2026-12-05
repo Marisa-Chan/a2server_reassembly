@@ -9,14 +9,14 @@
 
 
 // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
-int __cdecl CalcFileChecksum(CString filename) {
+int __cdecl CalcFileChecksum(std::string filename) {
     DiskFile file;
     int checksum = 0;
 
 #if !defined(A2CLIENT) && !defined(A2EDITOR)
     // loading_map_bug hook (4F1D4A): resolve relative map paths against the server executable directory.
-    CString open_path = filename;
-    const char* raw_name = (const char*)filename;
+    std::string open_path = filename;
+    const char* raw_name = filename.c_str();
     const bool is_abs = (raw_name[0] != '\0' && raw_name[1] == ':') ||
                         raw_name[0] == '\\' || raw_name[0] == '/';
     if (!is_abs) {
@@ -36,12 +36,12 @@ int __cdecl CalcFileChecksum(CString filename) {
             }
         }
     }
-    if (!file.Open((const char*)open_path, BinaryFile::kRead) &&
-        (open_path == filename || !file.Open((const char*)filename, BinaryFile::kRead))) {
+    if (!file.Open(open_path.c_str(), BinaryFile::kRead) &&
+        (open_path == filename || !file.Open(filename.c_str(), BinaryFile::kRead))) {
         return checksum;
     }
 #else
-    if (!file.Open((const char*)filename, BinaryFile::kRead)) {
+    if (!file.Open(filename.c_str(), BinaryFile::kRead)) {
         return checksum;
     }
 #endif

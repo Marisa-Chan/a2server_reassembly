@@ -168,7 +168,7 @@ void SR_DumpToFile(Player* player) {
     }
     uint32_t ticks_count = GetTickCount(); // ms from the moment the system was started
 
-    Log() << "SR_DumpToFile: dump initiated (for player " << (const char*)player->name << ").";
+    Log() << "SR_DumpToFile: dump initiated (for player " << player->name.c_str() << ").";
 
     for (uint32_t y = 0; y < 256; y++) {
         std::string row;

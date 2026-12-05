@@ -3,6 +3,7 @@
 #include <afx.h>
 #include "core/vec_util.h"
 #include <afxwin.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 #include "vis_core.h"
 #include "vis_fame.h"
@@ -227,7 +228,7 @@ public:
     void AutosaveCharacter(); // 4946e0 (client: 4991ec)
     void AutosaveTick(); // 4946ae (client: 49918c)
 
-    CString GetSelectedRosterPath(); // 420070 (client: 420ca0)
+    std::string GetSelectedRosterPath(); // 420070 (client: 420ca0)
     void SaveKillStats(); // 494982 (client: 4994b7)
 
     int32_t GetSkillTier2() { return this->skill_tier2; }; // 420110 (client: 420b50)
@@ -266,7 +267,7 @@ public:
     uint8_t gap_0x68[0x20] = { 0 };
     int32_t color = 0;
     UserShortcut shortcuts[9];
-    std::vector<CString> characterRosterNames;
+    std::vector<std::string> characterRosterNames;
     int32_t phased_in = 0;
     int32_t last_autosave_tick = 0;
     int32_t skill_tier1 = 1;
@@ -281,14 +282,14 @@ public:
     // writes 0x10 further than the server's 49248a)
     std::vector<HatCharId> pending_hat_downloads;
 #endif
-    std::vector<CString> characterRosterFilePaths;
+    std::vector<std::string> characterRosterFilePaths;
     int32_t selectedCharacterRosterFileIndex = -1;
     std::vector<uint16_t> word_array;
 };
 
 struct PhoneBook {
-    CString entry;
-    CString dial;
+    std::string entry;
+    std::string dial;
     std::vector<std::string> phones;
 
     void Load(HKEY& rkey); // 43ce7d (client: 43f28d)
@@ -296,11 +297,11 @@ struct PhoneBook {
 };
 
 struct HatSettings {
-    CString hatip;
-    CString hatprogip;
+    std::string hatip;
+    std::string hatprogip;
     int32_t ishat;
-    CString login;
-    CString password;
+    std::string login;
+    std::string password;
     int32_t deathmatch;
 #ifdef A2CLIENT
     int32_t team; // client-only registry value "team"
@@ -312,12 +313,12 @@ struct HatSettings {
 };
 
 struct NetSessionInfo {
-    CString gap_00;
-    CString gap_04;
-    CString key_capture_str;
+    std::string gap_00;
+    std::string gap_04;
+    std::string key_capture_str;
     int32_t hat_id;
     int32_t internet_game;
-    CString connect_address;
+    std::string connect_address;
 };
 
 struct DiplomacyEntry {
@@ -336,7 +337,7 @@ struct DiplomacyEntry {
 
 struct CLlNetSession;
 struct AvailNetSession {
-    CString character_name;
+    std::string character_name;
     int32_t selected_row;
     CLlNetSession* sessions;
     int32_t num_sessions;
@@ -350,8 +351,8 @@ struct AvailNetSession {
 class ServerControlDialog {
 public:
     HWND m_hWnd = nullptr;
-    CString shutdown_countdown_text;  // 0x278 (ID 0x400)
-    CString shutdown_delay_text;      // 0x27c (ID 0x3f9)
+    std::string shutdown_countdown_text;  // 0x278 (ID 0x400)
+    std::string shutdown_delay_text;      // 0x27c (ID 0x3f9)
 
 public:
     explicit ServerControlDialog(HWND parent_window = nullptr); // 4951bd (client: 499ca2)
@@ -548,7 +549,7 @@ public:
     void ShowInnDialog(uint32_t id, int32_t interact_target); // 48d4da (client: 491943)
 
     void PopUpScreen(VisScreen* screen); // 48d26a (client: 4913eb) - popup screen
-    void SendHatJoinName(CString name); // server: none (client: 41be72)
+    void SendHatJoinName(std::string name); // server: none (client: 41be72)
     void SetMusicProc(void (*func)()) { this->music_update_proc = func; } // 45cc80 (client: 4606b0)
 
     void SetControlPositions(); // 484127 (client: 487dc3)
@@ -567,7 +568,7 @@ public:
 #ifdef A2CLIENT
     int32_t ClientRefreshUpdateCharacters(); // server: none (client: 494f53)
 #endif
-    int32_t CheckWebVersion(const CString& str); // 4e5466 (client: 4ea996)
+    int32_t CheckWebVersion(const std::string& str); // 4e5466 (client: 4ea996)
     int32_t LeaveServerMode(); // 490eb3 (client: 4952fb)
 
     void ShowNoCDIntro(); // 491d8a (client: 4965e4)

@@ -3,6 +3,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 
 extern int32_t g_isDosCP; //660f64
 
@@ -15,7 +16,7 @@ void pathStrCpy(const char* src, char* dst); // 4e5fd9 (client: 4eb509)
 void __cdecl ReportWarning(const char* warn); // 527de3 (client: 516dbd)
 void __cdecl XorData(void* data, uint32_t size); // 51fd7d (client: 50feed)
 
-CString XorRegString(const CString& str); // 43d1a9 (client: 43f5b9)
+std::string XorRegString(const std::string& str); // 43d1a9 (client: 43f5b9)
 
 
 inline void SetU8(void* buf, uint8_t value) {

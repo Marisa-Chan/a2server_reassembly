@@ -120,8 +120,8 @@ CMultiShopInstance::~CMultiShopInstance() {
 
 #ifndef A2CLIENT
 static void LogMoneyCheatAttempt(Player* player) {
-    CString msg;
-    msg.Format("E667: Money cheat attempt from character \"%s\"", static_cast<const char*>(player->name));
+    std::string msg;
+    msg = StrFormat("E667: Money cheat attempt from character \"%s\"", (player->name).c_str());
     LogMessage(msg);
 }
 #endif

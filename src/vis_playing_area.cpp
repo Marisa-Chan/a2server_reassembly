@@ -2770,13 +2770,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             wnd->m_GameSession.hat_ticket.id2 = *(int32_t*)(p + 8);
             wnd->m_GameSession.sessionKeyPart1 = *(int32_t*)(p + 0xc);
             wnd->m_GameSession.sessionKeyPart2 = *(int32_t*)(p + 0x10);
-            wnd->net_session.connect_address = CString((char*)p + 0x14, packet_data->count - 0x14);
+            wnd->net_session.connect_address = std::string((char*)p + 0x14, packet_data->count - 0x14);
             netlog::logf("HAT->C", "SESSION_SETUP hat_id=%d ticket=%08X/%08X keys=%08X/%08X addr=%s",
                          wnd->net_session.hat_id, (unsigned)wnd->m_GameSession.hat_ticket.id1,
                          (unsigned)wnd->m_GameSession.hat_ticket.id2,
                          (unsigned)wnd->m_GameSession.sessionKeyPart1,
                          (unsigned)wnd->m_GameSession.sessionKeyPart2,
-                         (const char*)wnd->net_session.connect_address);
+                         wnd->net_session.connect_address.c_str());
         } break;
 
         case HAT_SESSION_FAIL:

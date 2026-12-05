@@ -138,7 +138,7 @@ Effect* __cdecl RollItemEffect(int32_t is_warrior, int32_t item_type, int32_t su
         int32_t roll = Random1N(total_weight);
 
         for (int32_t i = 1; i <= last_index; i++) {
-            if (g_GameDataRes.magics[i].name.GetLength() == 0) {
+            if (static_cast<int32_t>(g_GameDataRes.magics[i].name.size()) == 0) {
                 continue;
             }
 

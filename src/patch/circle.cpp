@@ -12,7 +12,7 @@ int Circle(const Unit* unit) {
     if (unit->pOwner == nullptr) {
         return 0;
     }
-    const char* name = (const char*)unit->pOwner->name;
+    const char* name = unit->pOwner->name.c_str();
 
     char maybe_circle = name[0];
     if (name[0] == '_' || name[0] == '@') {

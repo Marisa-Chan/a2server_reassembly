@@ -5,12 +5,13 @@
 #include <cstdint>
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/vec_util.h"
 
 class CUnit;
 
 struct TakeDamage {
-    CString txt;
+    std::string txt;
     int32_t dmg = 0;
     uint16_t* color = nullptr;
     int32_t dx = 0;

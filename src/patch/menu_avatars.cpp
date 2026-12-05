@@ -139,7 +139,7 @@ static bool LoadAssets() {
     return loaded;
 }
 
-static void ListCharacterFiles(std::vector<CString>& files) {
+static void ListCharacterFiles(std::vector<std::string>& files) {
     WIN32_FIND_DATAA found;
     const HANDLE search = FindFirstFileA("*.a2c", &found);
     if (search == INVALID_HANDLE_VALUE) {
@@ -153,10 +153,10 @@ static void ListCharacterFiles(std::vector<CString>& files) {
     FindClose(search);
 }
 
-static void Shuffle(std::vector<CString>& files) {
+static void Shuffle(std::vector<std::string>& files) {
     for (size_t i = files.size(); i > 1; i--) {
         const size_t j = (size_t)(rand() % (int32_t)i);
-        const CString file = files[j];
+        const std::string file = files[j];
         files[j] = files[i - 1];
         files[i - 1] = file;
     }
@@ -217,18 +217,18 @@ static bool SectionsLookSound(BinaryFile* file, uint32_t* equipment_size) {
 // Whether the game can load this sprite: a PNG twin under data\ (the Tangar
 // replacement), or the .256 itself. CUnit::RenderHeroPortrait stops the game
 // when a sprite is missing, so everything it loads is checked first.
-static bool SpriteLoadable(const CString& path) {
-    if (TangarLoadItemSprite(path) != nullptr) {
+static bool SpriteLoadable(const std::string& path) {
+    if (TangarLoadItemSprite(path.c_str()) != nullptr) {
         return true;
     }
     ResArchiveFile file;
-    return file.Open(path, BinaryFile::kRead) != FALSE;
+    return file.Open(path.c_str(), BinaryFile::kRead) != FALSE;
 }
 
 // Whether every sprite CUnit::RenderHeroPortrait loads for the item worn in
 // equipment slot `index` is there: its main one, and for some slots a second.
-static bool HasArt(TokenEntry* token, int32_t index, const CString& sprite_prefix, bool mage) {
-    const CString name = token->GetSpriteName();
+static bool HasArt(TokenEntry* token, int32_t index, const std::string& sprite_prefix, bool mage) {
+    const std::string name = token->GetSpriteName();
     if (!SpriteLoadable(sprite_prefix + "primary\\" + name + ".256")) {
         return false;
     }
@@ -269,7 +269,7 @@ static bool BuildPaperDoll(const char* path, CBmp64* picture) {
 
     const bool mage = basic->character_class.is_mage != 0;
     const bool female = basic->character_class.is_female != 0;
-    CString sprite_prefix = "graphics\\equipment\\";
+    std::string sprite_prefix = "graphics\\equipment\\";
     sprite_prefix += mage ? (female ? "fmage" : "mmage") : (female ? "ffighter" : "mfighter");
     sprite_prefix += "\\";
 
@@ -278,8 +278,8 @@ static bool BuildPaperDoll(const char* path, CBmp64* picture) {
     unit->typeId = static_cast<uint16_t>(unit_type::hero_fighter_male + 2 * mage + female);
     unit->ApplyFace(basic->picture);
 
-    CString body;
-    body.Format("%s%d.256", sprite_prefix.GetString(), basic->picture);
+    std::string body;
+    body = StrFormat("%s%d.256", sprite_prefix.c_str(), basic->picture);
     bool shown = SpriteLoadable(body);
 
     // The equipment stream holds twelve items in slot order, each as
@@ -469,7 +469,7 @@ void Load() {
     }
     g_assets_ready = true;
 
-    std::vector<CString> files;
+    std::vector<std::string> files;
     ListCharacterFiles(files);
     Shuffle(files);
 
@@ -485,7 +485,7 @@ void Load() {
         CBmp64 paper_doll(kPaperDollWidth, kPaperDollHeight);
         bool built = false;
         try {
-            built = BuildPaperDoll(files[i], &paper_doll);
+            built = BuildPaperDoll(files[i].c_str(), &paper_doll);
         } catch (const std::exception&) {
             // however damaged a file is, the start screen must not suffer for it
         }

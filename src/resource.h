@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include <string>
 #include "core/vec_util.h"
 
@@ -123,7 +124,7 @@ struct ResBase {
     void SetInt16Array(const char* fpath, const char* fname, std::vector<uint16_t>& array); // 4eb43a (client: 4f096a)
     void SetInt32Array(const char* fpath, const char* fname, std::vector<uint32_t>& array); // 4eb5d2 (client: 4f0b02)
 
-    CString GetValueString(const char* fpath, const char* fname, const char *defval); // 4ea69d (client: 4efbcd)
+    std::string GetValueString(const char* fpath, const char* fname, const char *defval); // 4ea69d (client: 4efbcd)
     int32_t GetInt(const char* fpath, const char* fname, int32_t defval = 0); // 4ea8af (client: 4efddf)
     double GetDouble(const char* fpath, const char* fname, double defval = 0.0); // 4eaa06 (client: 4eff36)
 
@@ -134,8 +135,7 @@ struct ResBase {
     int GetInt32Array(const char* fpath, const char* fname, std::vector<uint32_t>* array); // 4eae99 (client: 4f03c9)
     int GetInt32Array(const char* fpath, const char* fname, std::vector<int32_t>* array); // 4eafb6 (client: 4f04e6)
 
-    int GetStringArray(const char* fpath, const char* fname, std::vector<CString>* array); // 4eb0d3 (client: 4f0603)
-    int GetStringArray(const char* fpath, const char* fname, std::vector<std::string>* array);
+    int GetStringArray(const char* fpath, const char* fname, std::vector<std::string>* array); // 4eb0d3 (client: 4f0603)
 
     void RebuildFat(); // 4e99c4 (client: 4eeef4)
     uint8_t* AllocData(uint32_t size); // 4e9bb6 (client: 4ef0e6)
@@ -157,7 +157,7 @@ struct RegFile : ResBase {
 
 struct Resources {
     std::vector<ResBase*> res_files;
-    std::vector<CString> search_paths;
+    std::vector<std::string> search_paths;
     std::vector<BinaryFile*> files;
 
     Resources(); // 4e5e06 (client: 4eb336)

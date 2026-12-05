@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include <afxtempl.h>
+#include "core/str_util.h"
 
 
 class NetClientPeer;
@@ -79,7 +80,7 @@ public:
 public:
     PacketJoin(); // 526c12 (client: 515aac)
     PacketJoin(const PacketJoin* src); // 526c52 (client: 515aec)
-    PacketJoin(CString name); // 526d59 (client: 515bf3)
+    PacketJoin(std::string name); // 526d59 (client: 515bf3)
 
 public:
     virtual ~PacketJoin(); // 526e4f (client: 515ce9)

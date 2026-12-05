@@ -7,6 +7,7 @@
 #include <afx.h>
 #include "constants.h"
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/vec_util.h"
 #include "table.h"
 
@@ -73,7 +74,7 @@ public:
 public:
     Spell(); // 538fa5 (client: 522cfd)
     Spell(uint8_t spell_id); // 538fdd (client: 522d34)
-    Spell(const CString& name); // 539055 (client: 522dab)
+    Spell(const std::string& name); // 539055 (client: 522dab)
 
     void Init(); // 5391ab (client: 522ef5)
 

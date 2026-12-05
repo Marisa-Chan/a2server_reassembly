@@ -24,7 +24,7 @@ Shop::Shop() {
 }
 
 // 5443ef (client: 52ab14)
-Shop::Shop(const CString& name) : Building(name) {
+Shop::Shop(const std::string& name) : Building(name) {
     this->money = 10000000;
     this->shop_template = new CMultiShopTemplate(this);
 }

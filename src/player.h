@@ -5,6 +5,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 
 #include "core/binary_archive.h"
 
@@ -78,8 +79,8 @@ public:
     uint8_t gap_0xc[4];
     uint32_t hat_player_id;
     uint32_t flags;
-    CString name;
-    CString str;
+    std::string name;
+    std::string str;
     int32_t gap_0x20;
     UnitList* unit_list;
     GroupList* group_list;
@@ -110,7 +111,7 @@ public:
     uint32_t team; // Team play: 0 for blue team, 1 for red team.
     uint16_t building_entered_from_yx;
     uint8_t gap_0xa76[2];
-    CString login;
+    std::string login;
     uint32_t last_save_tick;
     uint32_t hat_char_id1;
     uint32_t hat_char_id2;

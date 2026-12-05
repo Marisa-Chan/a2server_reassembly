@@ -6,6 +6,7 @@
 
 #include <afx.h>
 #include <afxtempl.h>
+#include "core/str_util.h"
 #include "core/list_util.h"
 #include "protections.h"
 #include "table.h"
@@ -207,12 +208,12 @@ public: // VTable at 60efc0.
 
 public:
     Unit(); // 528aef (client: 51781c)
-    Unit(const CString&); // 528c97 (client: 517932)
-    Unit(const CString&, const TokenPos*); // 528e24 (client: 517a2b)
+    Unit(const std::string&); // 528c97 (client: 517932)
+    Unit(const std::string&, const TokenPos*); // 528e24 (client: 517a2b)
     Unit(const TokenPos*); // 528fb7 (client: 517b28)
     Unit(const TokenPos*, Player*); // 529167 (client: 517c44)
 
-    void InitDefaults(const CString& str); // 52931b (client: 517d64)
+    void InitDefaults(const std::string& str); // 52931b (client: 517d64)
     void ApplyInvincibility(); // 537251 (client: 52129d) - Apply invincibility (god-mode) enchantments to unit
     void AddCarriedWeight(int32_t delta_weight); // 52a790 (client: 518c68) - Add inventory weight and notify clients after item change.
     void InitDefaultStats(); // 52a215 (client: 518863) - Initialize default unit stats (for newly created units)
@@ -238,7 +239,7 @@ public:
     int32_t GetQuestDefense(); // 52d904 (client: 51a629) - Defense value for quests. Flyers get +25, mages get +50.
     int32_t HasEnchantment(uint8_t spell_id); // 52c735 (client: 51a2d5) - HasEnchantment.
     uint8_t GetSpellPower(uint8_t sphere); // 52f5bb (client: 51b54f) - clamped spell power for sphere: max(0, skill_levels[sphere] + mind - 30)
-    void InitFromMonsterName(const CString& value); // 52f601 (client: 51b595)
+    void InitFromMonsterName(const std::string& value); // 52f601 (client: 51b595)
     int32_t MovementType(); // 59a030 (client: 569320) - Returns movement type.
     int32_t IsMage(); // 5b6fb0 (client: 5444d0) - IsMage.
 
@@ -279,7 +280,7 @@ public:
     Weapon* weapon;
     Shield* shield;
     Inventory* inventory;
-    CString name;
+    std::string name;
     int16_t body;    // the four stats are read signed (MOVSX) everywhere in the binary
     int16_t reaction;
     int16_t mind;
@@ -418,9 +419,9 @@ public:
 
 public:
     Human(); // 53232d (client: 51dfb3)
-    Human(const CString& hname, int32_t is_hero, const char* unk); // 53239a (client: 51e020)
+    Human(const std::string& hname, int32_t is_hero, const char* unk); // 53239a (client: 51e020)
 
-    void InitFromName(CString hname, int32_t is_hero, const char* unk); // 532587 (client: 51e20d)
+    void InitFromName(std::string hname, int32_t is_hero, const char* unk); // 532587 (client: 51e20d)
 };
 
 

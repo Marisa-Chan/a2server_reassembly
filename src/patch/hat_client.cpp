@@ -351,20 +351,20 @@ void EnsureFileHashes() {
 }
 
 // client: 50e48b (NETPROTO_createAuthorizationPacket)
-void BuildAuthorizationPacket(PacketJoin* pkt, const CString& login, const CString& password, uint32_t flags) {
+void BuildAuthorizationPacket(PacketJoin* pkt, const std::string& login, const std::string& password, uint32_t flags) {
     EnsureFileHashes();
 
     uint8_t* raw = reinterpret_cast<uint8_t*>(pkt);
     memset(raw + 0x0A, 0, 0x46);
 
-    CString namepwd = login + password;
-    strncpy(reinterpret_cast<char*>(raw + 0x50), static_cast<const char*>(namepwd), sizeof(pkt->name) - 0x41);
+    std::string namepwd = login + password;
+    strncpy(reinterpret_cast<char*>(raw + 0x50), (namepwd).c_str(), sizeof(pkt->name) - 0x41);
     raw[0x50 + sizeof(pkt->name) - 0x41] = '\0';
 
     pkt->id = HAT_AUTH;
     pkt->to_player_id = 0;
 
-    uint32_t packed_meta = (static_cast<uint32_t>(login.GetLength()) & 0xFFFFu)
+    uint32_t packed_meta = (static_cast<uint32_t>(static_cast<int32_t>(login.size())) & 0xFFFFu)
                          | ((flags & 0xFFu) << 16)
                          | (PROTO_VER << 24);
     *reinterpret_cast<uint32_t*>(raw + 0x4A) = packed_meta;

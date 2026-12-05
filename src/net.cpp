@@ -173,14 +173,14 @@ PackerDat::~PackerDat() {
 }
 
 // 51cd89 (client: 50de98)
-void CHlDriver::AnnouncePlayerName(const CString& name, Player* player) {
+void CHlDriver::AnnouncePlayerName(const std::string& name, Player* player) {
     PacketJoin& pkt = PacketJoin::Inst;
     pkt.id = CHAT;
 #ifndef A2CLIENT
-    strncpy(pkt.name, name, sizeof(pkt.name) - 1);
+    strncpy(pkt.name, name.c_str(), sizeof(pkt.name) - 1);
     pkt.name[sizeof(pkt.name) - 1] = '\0';
 #else
-    strcpy(pkt.name, name);
+    strcpy(pkt.name, name.c_str());
 #endif
 
     if (player) {
@@ -217,10 +217,10 @@ void CHlDriver::SendExistingPlayers(Player* player) {
         PacketJoin& packet = PacketJoin::Inst;
 
 #ifndef A2CLIENT
-        strncpy(packet.name, p->name, sizeof(packet.name) - 1);
+        strncpy(packet.name, p->name.c_str(), sizeof(packet.name) - 1);
         packet.name[sizeof(packet.name) - 1] = '\0';
 #else
-        strcpy(packet.name, p->name);
+        strcpy(packet.name, p->name.c_str());
 #endif
         packet.id = PLAYER_INFO;
         packet.to_player_id = player->player_id;
@@ -292,10 +292,10 @@ void CHlDriver::AnnouncePlayer(Player* player) {
     PacketJoin& packet = PacketJoin::Inst;
     packet.id = PLAYER_ANNOUNCED;
 #ifndef A2CLIENT
-    strncpy(packet.name, player->name, sizeof(packet.name) - 1);
+    strncpy(packet.name, player->name.c_str(), sizeof(packet.name) - 1);
     packet.name[sizeof(packet.name) - 1] = '\0';
 #else
-    strcpy(packet.name, player->name);
+    strcpy(packet.name, player->name.c_str());
 #endif
     packet.to_player_id = 0;
     packet.__as_dword = player->player_id;
@@ -332,7 +332,7 @@ void CHlDriver::SendGameEvent(Player* player, int32_t event_id, int32_t value2) 
 }
 
 // 51cdfb (client: none) - send arena score
-void CHlDriver::SendArenaScore(CString& name, uint32_t score, char type, Player* player) {
+void CHlDriver::SendArenaScore(std::string& name, uint32_t score, char type, Player* player) {
     PacketJoin& packet = PacketJoin::Inst;
     if (type != 0) {
         packet.id = type;
@@ -340,10 +340,10 @@ void CHlDriver::SendArenaScore(CString& name, uint32_t score, char type, Player*
         packet.id = CHAT;
     }
 #ifndef A2CLIENT
-    strncpy(packet.name, name, sizeof(packet.name) - 1);
+    strncpy(packet.name, name.c_str(), sizeof(packet.name) - 1);
     packet.name[sizeof(packet.name) - 1] = '\0';
 #else
-    strcpy(packet.name, name);
+    strcpy(packet.name, name.c_str());
 #endif
     packet.to_player_id = player ? player->player_id : 0;
     packet.__as_dword = score;
@@ -573,8 +573,8 @@ void CHlDriver::SendVisibilityState(Player* player) {
         uint16_t crossd = g_World->diplomacy.diplomacy[this_player_id][pid] | (g_World->diplomacy.diplomacy[pid][this_player_id] << 8);
 #ifdef A2CLIENT
         if (p->is_ai == 0 && Server::somewords[this_player_id][pid] != crossd && this_player_id != pid) {
-            CString str;
-            str.Format("Diplomacy changed: %s -> %s =", (const char*)p->name, (const char*)player->name);
+            std::string str;
+            str = StrFormat("Diplomacy changed: %s -> %s =", p->name.c_str(), player->name.c_str());
 
             if ((g_World->diplomacy.diplomacy[pid][this_player_id] & DIPLO_ALLIANCE)) {
                 str += " Alliance";
@@ -776,11 +776,11 @@ void CHlDriver::UpdateConnStats() {
 }
 
 // 51e289 (client: 50ec97) - Send hat lobby info packet
-void CHlDriver::SendHatLobbyInfo(int32_t player_count, CString source, int32_t map_level, int32_t game_type, int32_t map_range) {
+void CHlDriver::SendHatLobbyInfo(int32_t player_count, std::string source, int32_t map_level, int32_t game_type, int32_t map_range) {
     // imp_UpdateInfo hook (51E289): push server status over the HAT control
     // layer instead of legacy 0xD2 HAT_LOBBY_INFO so HAT preserves SERVER_CAP_DETAILED_INFO.
     if ((Config::ServerCaps & SVC_DETAILED_INFO) != 0) {
-        tangar_hat::NetHatUpdateInfo(static_cast<uint8_t>(player_count), static_cast<const char*>(source),
+        tangar_hat::NetHatUpdateInfo(static_cast<uint8_t>(player_count), (source).c_str(),
                                      static_cast<uint8_t>(map_level), static_cast<uint8_t>(game_type),
                                      static_cast<uint8_t>(map_range));
         return;
@@ -789,10 +789,10 @@ void CHlDriver::SendHatLobbyInfo(int32_t player_count, CString source, int32_t m
     pkt.id = HAT_LOBBY_INFO;
     pkt.__as_dword = player_count | (map_level << 8) | (game_type << 16) | (map_range << 24);
 #ifndef A2CLIENT
-    strncpy(pkt.name, source, sizeof(pkt.name) - 1);
+    strncpy(pkt.name, source.c_str(), sizeof(pkt.name) - 1);
     pkt.name[sizeof(pkt.name) - 1] = '\0';
 #else
-    strcpy(pkt.name, source);
+    strcpy(pkt.name, source.c_str());
 #endif
     pkt.to_player_id = 0;
     this->QueuePacketSend(&pkt);
@@ -1071,12 +1071,12 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
     // bit 0x80000000: unit name (24 chars)
     if (mask & UNIT_UPD_NAME) {
-        int nlen = unit->name.GetLength();
+        int nlen = static_cast<int32_t>(unit->name.size());
         if (nlen == 0) {
             mask &= ~UNIT_UPD_NAME;
         } else {
             char* dst = (char*)pkt->data + pkt->data_offset;
-            strncpy(dst, unit->name, 24);
+            strncpy(dst, unit->name.c_str(), 24);
             dst[23] = 0;
             pkt->data_offset += 24; // 24 + terminator that already nulled
             pkt->flags_mask |= 0x80000000u;
@@ -1162,10 +1162,10 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
         Player* bad_player = (g_PlayersList != nullptr && ns2->player_id != 0)
             ? g_PlayersList->FindById(ns2->player_id)
             : nullptr;
-        CString inv_msg;
-        inv_msg.Format("Invalid packet '%.2X' from '%s' (disconnecting)",
+        std::string inv_msg;
+        inv_msg = StrFormat("Invalid packet '%.2X' from '%s' (disconnecting)",
                        static_cast<unsigned int>(cmd),
-                       bad_player != nullptr ? (const char*)bad_player->login : (const char*)ns2->buf);
+                       bad_player != nullptr ? bad_player->login.c_str() : (const char*)ns2->buf);
         LogMessage(inv_msg);
         if (bad_player != nullptr) {
             g_NetStru1_main.AnnouncePlayer(bad_player);
@@ -1218,7 +1218,7 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
         break;
 
     default:
-        LogMessage(CString("Drv: unknown cmd type!"));
+        LogMessage(std::string("Drv: unknown cmd type!"));
         pkt = &Packet::Inst;
         pkt->ReadFrom(ns2);
         break;
@@ -1998,7 +1998,7 @@ NetClientPeer::NetClientPeer() {
     this->is_claimed = 0;
     this->gap_0x2ac = 0;
     this->gap_0x2b4 = -1;
-    this->str.Empty();
+    this->str.clear();
     this->gap_0x2b8 = 0;
     this->hldriver = nullptr;
     this->lldriver = nullptr;
@@ -4879,11 +4879,11 @@ void CHlDriver::SendGameInfo(int32_t game_speed, Player* player) {
 }
 
 // 51dfa7 (client: 50eb05)
-void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, CString name, void* data, uint32_t size, uint16_t player_id) {
+void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id) {
     PacketData& packet = PacketData::Inst;
     packet.to_player_id = player_id;
     packet.id = HAT_CHAR_DATA;
-    int32_t name_len = name.GetLength();
+    int32_t name_len = static_cast<int32_t>(name.size());
     packet.count = name_len + size + 0x10;
     uint32_t* p = (uint32_t*)packet.data;
     *p++ = hat_char_id1;
@@ -4891,16 +4891,16 @@ void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, CStr
     *p++ = name_len;
     *p++ = size;
     memcpy(p, data, size);
-    memcpy(packet.data + 0x10 + size, (const char*)name, name_len);
+    memcpy(packet.data + 0x10 + size, name.c_str(), name_len);
     this->QueuePacketSend(&packet);
 }
 
 // 51e0b7 (client: none)
-void CHlDriver::SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, CString name, void* data, uint32_t size, uint16_t player_id) {
+void CHlDriver::SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id) {
     PacketData& packet = PacketData::Inst;
     packet.to_player_id = player_id;
     packet.id = HAT_MESSAGE;
-    int32_t name_len = name.GetLength();
+    int32_t name_len = static_cast<int32_t>(name.size());
     packet.count = name_len + size + 0x10;
     uint32_t* p = (uint32_t*)packet.data;
     *p++ = hat_char_id1;
@@ -4908,7 +4908,7 @@ void CHlDriver::SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, CStri
     *p++ = name_len;
     *p++ = size;
     memcpy(p, data, size);
-    memcpy(packet.data + 0x10 + size, (const char*)name, name_len);
+    memcpy(packet.data + 0x10 + size, name.c_str(), name_len);
     this->QueuePacketSend(&packet);
 }
 
@@ -4922,11 +4922,11 @@ void CHlDriver::SendHatKeepalive(uint16_t player_id) {
 }
 
 // 51e205 (client: 50ec0e) - Send hat login packet
-void CHlDriver::SendHatLogin(CString name) {
+void CHlDriver::SendHatLogin(std::string name) {
     PacketJoin& packet = PacketJoin::Inst;
     packet.id = HAT_LOGIN;
     packet.__as_dword = 0;
-    strcpy(packet.name, name);
+    strcpy(packet.name, name.c_str());
     packet.to_player_id = 0;
     this->QueuePacketSend(&packet);
 }
@@ -5290,15 +5290,15 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
 
 
 // 51f124 (client: 50f846)
-void CHlDriver::WriteStatsLog(CString fname) {
-    TextFile f(fname, TextFile::kWrite);
+void CHlDriver::WriteStatsLog(std::string fname) {
+    TextFile f(fname.c_str(), TextFile::kWrite);
 
     f.WriteString("Cmd|Packets|Avg Size| Total Size |Comment\n");
     f.WriteString("-------------------------------------------\n");
 
     for (int32_t i = 0; i < 0x100; i++) {
         if (this->stat_pkt_num[i] != 0) {
-            CString pname;
+            std::string pname;
             switch (i) {
             case SERVER_TICK:
                 pname = "GM_ReportNewSegment";
@@ -5392,8 +5392,8 @@ void CHlDriver::WriteStatsLog(CString fname) {
                 break;
             }
 
-            CString msg;
-            msg.Format("%3d|%7d|%8d|%11d|%s\n", i, this->stat_pkt_num[i], this->stat_pkt_size[i] / this->stat_pkt_num[i], this->stat_pkt_size[i], (const char*)pname);
+            std::string msg;
+            msg = StrFormat("%3d|%7d|%8d|%11d|%s\n", i, this->stat_pkt_num[i], this->stat_pkt_size[i] / this->stat_pkt_num[i], this->stat_pkt_size[i], pname.c_str());
             
             f.WriteString(msg);
         }
@@ -5402,19 +5402,19 @@ void CHlDriver::WriteStatsLog(CString fname) {
 }
 
 // 51d8d6 (client: 50e48b)
-void CHlDriver::SendHatCredentials(const CString& login, const CString& password, uint32_t flags) {
+void CHlDriver::SendHatCredentials(const std::string& login, const std::string& password, uint32_t flags) {
     PacketJoin* pkt = &PacketJoin::Inst;
 #ifdef A2CLIENT
     // v20 HAT_AUTH (0x00) is client-only; dedicated servers authenticate via SendHatLogin (0xD1).
     tangar_client::BuildAuthorizationPacket(pkt, login, password, flags);
 #else
-    CString namepwd = login + password;
+    std::string namepwd = login + password;
 
-    strcpy(pkt->name, namepwd);
+    strcpy(pkt->name, namepwd.c_str());
 
     pkt->id = HAT_CREDENTIALS;
 
-    pkt->player_id = login.GetLength();
+    pkt->player_id = static_cast<int32_t>(login.size());
     pkt->token_id = 0;
     pkt->color = flags;
     pkt->flags = 7;
@@ -5444,11 +5444,11 @@ void CHlDriver::SendHatLogout() {
 
 
 // 51da14 (client: 50e5cf)
-void CHlDriver::SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reaction, uint8_t mind, uint8_t spirit, uint8_t sphere, uint8_t type_face, uint8_t color, const CString& name, const CString& srv) {
+void CHlDriver::SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reaction, uint8_t mind, uint8_t spirit, uint8_t sphere, uint8_t type_face, uint8_t color, const std::string& name, const std::string& srv) {
     PacketData* pkt = &PacketData::Inst;
     pkt->to_player_id = 0;
     pkt->Inst.id = HAT_CONNECT_SERVER;
-    pkt->count = name.GetLength() + 16 + srv.GetLength();
+    pkt->count = static_cast<int32_t>(name.size()) + 16 + static_cast<int32_t>(srv.size());
     memcpy(pkt->data, &key, 8);
     pkt->data[8] = body;
     pkt->data[9] = reaction;
@@ -5457,9 +5457,9 @@ void CHlDriver::SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reacti
     pkt->data[12] = sphere;
     pkt->data[13] = type_face;
     pkt->data[14] = color;
-    pkt->data[15] = name.GetLength();
-    memcpy(pkt->data + 16, (const char*)name, name.GetLength());
-    memcpy(pkt->data + 16 + name.GetLength(), (const char*)srv, srv.GetLength());
+    pkt->data[15] = static_cast<int32_t>(name.size());
+    memcpy(pkt->data + 16, name.c_str(), static_cast<int32_t>(name.size()));
+    memcpy(pkt->data + 16 + static_cast<int32_t>(name.size()), srv.c_str(), static_cast<int32_t>(srv.size()));
     QueuePacketSend(pkt);
 }
 
@@ -5495,15 +5495,15 @@ void CHlDriver::SendHatCharRequest(HatCharId id) {
 
 
 // 4e505f (client: 4ea58f) - intentional signature deviation from retail int(const char*, const char*, int)
-void SendWWWReport(const CString& surl, const CString& data, int val3) {
+void SendWWWReport(const std::string& surl, const std::string& data, int val3) {
     // 4e509d PUSH 3: INTERNET_OPEN_TYPE_PROXY with an empty proxy setup, not PRECONFIG.
     HINTERNET agent = InternetOpenA("RageOfMages2", INTERNET_OPEN_TYPE_PROXY, nullptr, nullptr, 0);
     if (!agent) {
         return;
     }
 
-    CString tmp;
-    for (int i = 0; i < data.GetLength(); i++) {
+    std::string tmp;
+    for (int i = 0; i < static_cast<int32_t>(data.size()); i++) {
         char chr = data[i];
         if (chr == ' ') {
             tmp += '+';
@@ -5515,14 +5515,14 @@ void SendWWWReport(const CString& surl, const CString& data, int val3) {
 
     tmp = surl + '?' + tmp;
 
-    CString proto = tmp.Left(7);
-    proto.MakeLower();
+    std::string proto = StrLeft(tmp, 7);
+    StrMakeLower(proto);
 
     if (proto != "http://") {
         tmp = "http://" + tmp;
     }
 
-    HINTERNET url = InternetOpenUrlA(agent, tmp, nullptr, 0, INTERNET_FLAG_DONT_CACHE | INTERNET_FLAG_RELOAD, 0);
+    HINTERNET url = InternetOpenUrlA(agent, tmp.c_str(), nullptr, 0, INTERNET_FLAG_DONT_CACHE | INTERNET_FLAG_RELOAD, 0);
     if (!url) {
         InternetCloseHandle(agent);
         return;

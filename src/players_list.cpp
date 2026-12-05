@@ -159,7 +159,7 @@ int32_t PlayersList::GetMaxPlayerId() {
 
 // Find player by exact name match.
 // 535d39 (client: 52048d) - find player by name (name compared against player->name)
-Player* PlayersList::FindByName(CString name) {
+Player* PlayersList::FindByName(std::string name) {
     for (auto it = this->list.begin(); it != this->list.end(); ++it) {
         Player* player = *it;
         if (player->name == name) {
@@ -368,7 +368,7 @@ void PlayersList::ProcessPlayerTimeouts() {
             // Add login to FileList if not already present.
             uint32_t already_in_list = 0;
             for (int32_t i = 0; i < static_cast<int32_t>(g_Server->FileList.size()); i++) {
-                if (strcmp(g_Server->FileList[i], player->login) == 0) {
+                if (strcmp(g_Server->FileList[i].c_str(), player->login.c_str()) == 0) {
                     already_in_list = 1;
                 }
             }
@@ -464,9 +464,9 @@ void PlayersList::ProcessPlayerTimeouts() {
                 player->group_list->groups.clear();
             }
 
-            if (!player->login.IsEmpty()) {
+            if (!player->login.empty()) {
                 char buf[260];
-                sprintf(buf, "%schr\\%s\\lockflag", (const char*)g_ServerConfig.chr_base, (const char*)player->login);
+                sprintf(buf, "%schr\\%s\\lockflag", g_ServerConfig.chr_base.c_str(), player->login.c_str());
 
                 std::error_code ec;
                 std::filesystem::remove(buf, ec);

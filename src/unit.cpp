@@ -45,10 +45,10 @@
 #include "patch/tangar_log.h"
 
 // 6cdb98
-std::array<CString, 10> MALE_HUMAN_NAMES = {"", "Biker", "Vasya", "Duke Killer", "Samuil", "Danath", "Legolas", "Fat Sam", "Ragnar", "Sir Gerald"};
+std::array<std::string, 10> MALE_HUMAN_NAMES = {"", "Biker", "Vasya", "Duke Killer", "Samuil", "Danath", "Legolas", "Fat Sam", "Ragnar", "Sir Gerald"};
 
 // 6d0768
-std::array<CString, 7> FEMALE_HUMAN_NAMES = {"", "Lady Moro", "Reniesta", "Scilla", "Red Hat", "Alice", "Khisanth"};
+std::array<std::string, 7> FEMALE_HUMAN_NAMES = {"", "Lady Moro", "Reniesta", "Scilla", "Red Hat", "Alice", "Khisanth"};
 
 // 52e9e3 (client: 51aea2)
 EquipmentExtra::EquipmentExtra() = default;
@@ -111,7 +111,7 @@ Unit::Unit() {
 }
 
 // 528c97 (client: 517932)
-Unit::Unit(const CString &str) {
+Unit::Unit(const std::string &str) {
     this->InitDefaults(str);
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
@@ -119,7 +119,7 @@ Unit::Unit(const CString &str) {
 }
 
 // 528e24 (client: 517a2b)
-Unit::Unit(const CString &str, const TokenPos *pos)
+Unit::Unit(const std::string &str, const TokenPos *pos)
     : Token(pos) {
     this->InitDefaults(str);
     this->last_hit_by = nullptr;
@@ -292,7 +292,7 @@ void __cdecl ExecuteAttack(Unit* self, Unit* target) {
         ExecuteRangedAttack(self, target);
         return;
     }
-    LogMessage(CString("I don't know how to attack ") + target->GetRuntimeClass()->class_name);
+    LogMessage(std::string("I don't know how to attack ") + target->GetRuntimeClass()->class_name);
 }
 
 
@@ -869,10 +869,10 @@ void Unit::ProcessEffects() {
                         if (this->casting_spell->spell_info != expected) {
                             uint8_t sid = this->casting_spell->spell_id;
                             if (sid == 0 || sid >= 30) {
-                                LogMessage(CString("Bad spell data, casting rejected"));
+                                LogMessage(std::string("Bad spell data, casting rejected"));
                                 break;
                             }
-                            LogMessage(CString("Bad spell data, restoring spell"));
+                            LogMessage(std::string("Bad spell data, restoring spell"));
                             this->casting_spell->spell_info = expected;
                         }
                         if (this->exec_state == EXEC_CAST_UNIT) {
@@ -991,11 +991,11 @@ void Unit::ProcessEffects() {
                 if (near_building->object_info_id == Building::TYPE_MAGIC_WELL_HP && near_building->hp > 0) {
                     near_building->hp--;
                     g_NetStru1_main.BroadcastTokenState(near_building, nullptr, 0);
-                    this->UseItemOrStash(new Item(CString("Potion Big Healing")));
+                    this->UseItemOrStash(new Item(std::string("Potion Big Healing")));
                 } else if (near_building->object_info_id == Building::TYPE_MAGIC_WELL_MP && near_building->hp > 0) {
                     near_building->hp--;
                     g_NetStru1_main.BroadcastTokenState(near_building, nullptr, 0);
-                    this->UseItemOrStash(new Item(CString("Potion Big Mana")));
+                    this->UseItemOrStash(new Item(std::string("Potion Big Mana")));
                 }
             }
             break;
@@ -1253,7 +1253,7 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
                 spell_dmg = TangarOnDamage(attacker, this, static_cast<int16_t>(spell_dmg));
             }
         } else {
-            LogMessage(CString("Unknown magic damage type"));
+            LogMessage(std::string("Unknown magic damage type"));
         }
         if (spell_dmg > 0) {
             cumulative += spell_dmg;
@@ -1401,7 +1401,7 @@ int32_t Unit::ReturnToMap() {
                 if (PlayerInfo* pi = PI_Get(this->pOwner)) {
                     pi->ShouldReturn = true;
                     pi->LastReturn = GetTickCount();
-                    Printf("Warning: unit of player %s couldn't return to map.", (const char*)this->pOwner->name);
+                    Printf("Warning: unit of player %s couldn't return to map.", this->pOwner->name.c_str());
                 }
             }
             return 0;
@@ -1445,14 +1445,14 @@ void Unit::PickUpSack(Sack* sack) {
                 bool apply_buff = false;
 
                 // Check for consumable buff scrolls.
-                if (item->world_equip->name.Find("Scroll Protection") != -1 ||
-                        item->world_equip->name.Find("Scroll Bless") != -1 ||
-                        item->world_equip->name.Find("Scroll Shield") != -1 ||
-                        item->world_equip->name.Find("Scroll Haste") != -1 ||
-                        item->world_equip->name.Find("Scroll Invisibility") != -1) {
+                if (StrFind(item->world_equip->name, "Scroll Protection") != -1 ||
+                        StrFind(item->world_equip->name, "Scroll Bless") != -1 ||
+                        StrFind(item->world_equip->name, "Scroll Shield") != -1 ||
+                        StrFind(item->world_equip->name, "Scroll Haste") != -1 ||
+                        StrFind(item->world_equip->name, "Scroll Invisibility") != -1) {
                     sack->inventory->items.erase(cur_node);
                     apply_buff = true;
-                } else if (item->world_equip->name.Find("Quest Meta") == 0) {
+                } else if (StrFind(item->world_equip->name, "Quest Meta") == 0) {
                     // "Quest Meta X": digit at name[10] gives per-sphere skill boost.
                     int16_t boost = (item->world_equip->name[10] - '0') * 5;
                     sack->inventory->items.erase(cur_node);
@@ -1512,7 +1512,7 @@ void Unit::PickUpSack(Sack* sack) {
                 if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && item != nullptr) {
                     bool rune_scored = false;
 
-                    if (item->world_equip->name.Find("Quest RuneF") != -1) {
+                    if (StrFind(item->world_equip->name, "Quest RuneF") != -1) {
                         // Original logic: remove item from inventory and call `57b990`. Looks equivalent to calling `items.RemoveAt`.
                         sack->inventory->items.erase(cur_node);
 
@@ -1529,7 +1529,7 @@ void Unit::PickUpSack(Sack* sack) {
                             g_NetStru1_main.SendTeamState(0);
                             g_NetStru1_main.SendTeamNotify(0x102, this->pOwner->player_id, nullptr);
                         }
-                    } else if (item->world_equip->name.Find("Quest RuneA") != -1) {
+                    } else if (StrFind(item->world_equip->name, "Quest RuneA") != -1) {
                         sack->inventory->items.erase(cur_node);
                         delete item;
                         item = nullptr;
@@ -1620,7 +1620,7 @@ void Unit::Die() {
         this->UnequipAll();
 #endif
 
-        bool is_npc = (this->monster_info->name.Find("NPC") != -1);
+        bool is_npc = (StrFind(this->monster_info->name, "NPC") != -1);
         bool should_drop = false;
 
 #ifndef A2CLIENT
@@ -1701,10 +1701,10 @@ void Unit::Die() {
                 Item* rune;
                 if (this->pOwner->team == 0) {
                     // Blue team was holding red's rune.
-                    rune = new Item(CString("Quest RuneA"));
+                    rune = new Item(std::string("Quest RuneA"));
                 } else {
                     // Red team was holding blue's rune.
-                    rune = new Item(CString("Quest RuneF"));
+                    rune = new Item(std::string("Quest RuneF"));
                 }
                 this->inventory->PutItemIntoBagAtDefault(rune);
 
@@ -1924,7 +1924,7 @@ void Unit::DecayTick() {
 }
 
 // 52931b (client: 517d64)
-void Unit::InitDefaults(const CString& str) {
+void Unit::InitDefaults(const std::string& str) {
     this->last_hit_by = nullptr;
     this->last_hit_spell_id = 0;
     this->queued_spell = nullptr;
@@ -1975,7 +1975,7 @@ void Unit::InitDefaults(const CString& str) {
     this->local_path.clear();
     memset(this->pending_update_mask, 0, 0x40);
     this->InitDefaultStats();
-    if (!str.IsEmpty()) {
+    if (!str.empty()) {
         this->InitFromMonsterName(str);
     }
 }
@@ -2033,7 +2033,7 @@ void Unit::RemoveFromMap() {
 // 52c36d (client: 519f1b)
 bool Unit::AddToMap(uint8_t x, uint8_t y, uint8_t flags) {
     if (!this->PlaceOnMap(x, y, flags)) {
-        CString msg("Unit can't enter map - no free place");
+        std::string msg("Unit can't enter map - no free place");
         LogMessage(msg);
         return false;
     }
@@ -2256,7 +2256,7 @@ uint8_t Unit::GetSpellPower(uint8_t sphere) {
 }
 
 // 52f601 (client: 51b595)
-void Unit::InitFromMonsterName(const CString& name) {
+void Unit::InitFromMonsterName(const std::string& name) {
     this->typeId = 0;
 
     // Search for monster by name in g_GameDataRes.monsters array
@@ -2292,9 +2292,9 @@ void Unit::InitFromMonsterName(const CString& name) {
     // Equip weapon and shield.
     for (int32_t i = 0; i < 2; i++) {
         if (i < static_cast<int32_t>(this->monster_info->equipped_items.size())) {
-            const CString& item_name = this->monster_info->equipped_items[i];
-            if (!item_name.IsEmpty()) {
-                if (item_name.Find("Shield") != -1) {
+            const std::string& item_name = this->monster_info->equipped_items[i];
+            if (!item_name.empty()) {
+                if (StrFind(item_name, "Shield") != -1) {
                     this->UseItemOrStash(new Shield(item_name));
                 } else {
                     this->UseItemOrStash(new Weapon(item_name));
@@ -3038,7 +3038,7 @@ void Humanoid::ReviveWithPenalty() {
     #ifndef A2CLIENT
     // player_respawned_init hook (53118A)
     if (this->pOwner != nullptr) {
-        Printf("Player %s respawned.\n", (const char*)this->pOwner->name);
+        Printf("Player %s respawned.\n", this->pOwner->name.c_str());
     }
     #endif
     this->experience = 0;
@@ -3092,8 +3092,8 @@ void Humanoid::RecalcExperienceFromSkills() {
 
 // 533345 (client: 51eb95) - Character creation: set skills and give initial weapon.
 void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
-    CString m;
-    m.Format("InitCreationSkills: (main skill %d, level %d)", main_skill, skill_level);
+    std::string m;
+    m = StrFormat("InitCreationSkills: (main skill %d, level %d)", main_skill, skill_level);
     LogMessage(m);
     // Unequip and delete current weapon.
     Item* old_weapon = this->Unequip(this->weapon);
@@ -3141,7 +3141,7 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
 #endif
     if (this->unit_attrs & Unit::ATTR_MAGE) {
         // Mage: create a staff with cast spell.
-        CString spell_name;
+        std::string spell_name;
         switch (main_skill) {
             case 1: spell_name = "Fire_Arrow"; break;
             case 2: spell_name = "Ice_Missile"; break;
@@ -3150,7 +3150,7 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
             case 5: spell_name = "Drain_Life"; break;
         }
 
-        CString weapon_name;
+        std::string weapon_name;
         if (this->typeId == unit_type::hero_fighter_female || this->typeId == unit_type::hero_mage_female) {
             weapon_name = "Wood Staff {castSpell=" + spell_name + ":20}";
         } else {
@@ -3222,7 +3222,7 @@ void Humanoid::ApplyHumanInfo(TableValuesView<const HumanInfoData> data) {
     }
     this->hit_values.attack = 0;
 
-    bool is_hero = this->monster_info->name.Find("_Hero") != -1 || this->monster_info->name.Find("Start_") != -1;
+    bool is_hero = StrFind(this->monster_info->name, "_Hero") != -1 || StrFind(this->monster_info->name, "Start_") != -1;
 
     int best_sphere = 0;
     int best_val = 0;
@@ -3273,33 +3273,33 @@ IMPLEMENT_SERIALIZABLE(Human, Humanoid, 1);
 
 // 53232d (client: 51dfb3)
 Human::Human() {
-    this->InitFromName(CString("Man_Unarmed"), 0, nullptr);
+    this->InitFromName(std::string("Man_Unarmed"), 0, nullptr);
 }
 
 // 53239a (client: 51e020)
-Human::Human(const CString& hname, int32_t t, const char* unk) {
+Human::Human(const std::string& hname, int32_t t, const char* unk) {
     this->InitFromName(hname, t, unk);
 }
 
 // 532587 (client: 51e20d)
-void Human::InitFromName(CString hname, int32_t is_hero, const char* unk) {
+void Human::InitFromName(std::string hname, int32_t is_hero, const char* unk) {
     this->typeId = 0;
     bool load_equipment = (unk == nullptr);
     int32_t face_index = -1;
     int32_t is_female = 1;
 
-    int32_t dot_pos = hname.ReverseFind('.');
+    int32_t dot_pos = StrReverseFind(hname, '.');
     if (dot_pos != -1) {
-        face_index = atoi(hname.Mid(dot_pos + 2));
+        face_index = atoi(StrMid(hname, dot_pos + 2).c_str());
         is_female = (hname[dot_pos + 1] == 'f') ? 1 : 0;
-        hname = hname.Left(dot_pos);
+        hname = StrLeft(hname, dot_pos);
     }
 
-    if (hname.Find("Hero") == 0) {
+    if (StrFind(hname, "Hero") == 0) {
         is_hero = 1;
         load_equipment = false;
-        hname = hname.Mid(5);
-        if (hname.Find("Man") != 0) {
+        hname = StrMid(hname, 5);
+        if (StrFind(hname, "Man") != 0) {
             hname = "Man_" + hname;
         }
         this->name = "Unknown";
@@ -3343,8 +3343,8 @@ void Human::InitFromName(CString hname, int32_t is_hero, const char* unk) {
         if (load_equipment) {
             for (int32_t slot = 0; slot < 10; slot++) {
                 if (slot < static_cast<int32_t>(g_GameDataRes.humans[i].equipped_items.size())) {
-                    const CString& item_name = g_GameDataRes.humans[i].equipped_items[slot];
-                    if (!item_name.IsEmpty()) {
+                    const std::string& item_name = g_GameDataRes.humans[i].equipped_items[slot];
+                    if (!item_name.empty()) {
                         if (slot == 0) {
                             this->UseItemOrStash(new Weapon(item_name));
                         } else if (slot == 1) {

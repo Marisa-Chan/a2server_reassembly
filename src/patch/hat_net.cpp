@@ -100,8 +100,8 @@ bool NetCmdUpdateInfo() {
 
         pack.WriteUInt32((uint32_t)tmp_players.size());
         for (Player* player : tmp_players) {
-            const char* player_nickname = (const char*)player->name;
-            const char* player_login = (const char*)player->login;
+            const char* player_nickname = player->name.c_str();
+            const char* player_login = player->login.c_str();
             uint32_t player_id1 = player->hat_char_id1;
             uint32_t player_id2 = player->flags;
             pack.WriteString(player_nickname);
@@ -183,7 +183,7 @@ bool NetCmdUnlockLogin(const std::string& login) {
 void NetHatPrepare() {
     // HatAddress2 ([network]/ipaddress2): the control connection binds a
     // local port of (its port + 1000) and connects to HatAddress.
-    std::string dadr((const char*)g_ServerConfig.ip_address2);
+    std::string dadr(g_ServerConfig.ip_address2.c_str());
     std::vector<std::string> ipd = Explode(dadr, ":");
     if (ipd.size() > 0) {
         ControlAddr = ipd[0];
@@ -192,7 +192,7 @@ void NetHatPrepare() {
         ControlPort = (uint16_t)(StrToUInt(ipd[1]) + 1000);
     }
 
-    std::string dadd((const char*)g_ServerConfig.hat_address);
+    std::string dadd(g_ServerConfig.hat_address.c_str());
     ipd = Explode(dadd, ":");
     if (ipd.size() > 0) {
         HatAddr = ipd[0];
@@ -289,15 +289,15 @@ bool NetHatProcess() {
                         Printf("screenshot: %s: Comeback transmission initiated.", login.c_str());
                     }
                 } else if (cs->SourcePlayer != nullptr) {
-                    CString msg;
+                    std::string msg;
                     if (done) {
                         if (!url.empty()) {
-                            msg.Format("screenshot: %s: Transmission succeeded (saved to %s).", login.c_str(), url.c_str());
+                            msg = StrFormat("screenshot: %s: Transmission succeeded (saved to %s).", login.c_str(), url.c_str());
                         } else {
-                            msg.Format("screenshot: %s: Transmission failed.", login.c_str());
+                            msg = StrFormat("screenshot: %s: Transmission failed.", login.c_str());
                         }
                     } else {
-                        msg.Format("screenshot: %s: Transmission initiated.", login.c_str());
+                        msg = StrFormat("screenshot: %s: Transmission initiated.", login.c_str());
                     }
                     g_NetStru1_main.AnnouncePlayerName(msg, cs->SourcePlayer);
                 } else {
@@ -324,7 +324,7 @@ bool NetHatProcess() {
                 Player* player = nullptr;
                 for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
                     Player* p = *pos++;
-                    if (p != nullptr && p->is_ai == 0 && p->login.Compare(login.c_str()) == 0) {
+                    if (p != nullptr && p->is_ai == 0 && p->login.compare(login.c_str()) == 0) {
                         player = p;
                         break;
                     }
@@ -333,7 +333,7 @@ bool NetHatProcess() {
                 if (pi != nullptr) {
                     pi->UnmuteDate = (uint32_t)unmutedate;
                     Printf("Player %s (login %s) should be muted until %02d.%02d.%04d %02d:%02d:%02d.",
-                           (const char*)player->name, login.c_str(), parsedTime.tm_mday, parsedTime.tm_mon + 1,
+                           player->name.c_str(), login.c_str(), parsedTime.tm_mday, parsedTime.tm_mon + 1,
                            parsedTime.tm_year + 1900, parsedTime.tm_hour, parsedTime.tm_min, parsedTime.tm_sec);
                 }
                 break;
@@ -555,7 +555,7 @@ bool IsPeerIpBanned(const char* ip_str) {
     }
 
     for (int i = 0; i < static_cast<int32_t>(g_ServerConfig.banned_ips.size()); i++) {
-        if (_stricmp(g_ServerConfig.banned_ips[i], ip_str) == 0) {
+        if (_stricmp(g_ServerConfig.banned_ips[i].c_str(), ip_str) == 0) {
             return true;
         }
     }

@@ -383,10 +383,10 @@ void VisHatBrowserDlg::OnCreate() {
     VisLabel* title_label = new VisLabel(0x19, 0x28, title_top, this->rect.Width() - 0x28, 0x38, txt_patch.GetLine(0x6a), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddChild(title_label);
 
-    const char* ip_text = main_wnd->hat_settings.hatip;
+    const char* ip_text = main_wnd->hat_settings.hatip.c_str();
 #ifdef A2CLIENT
     if (main_wnd->hat_settings.ishat != 0) {
-        ip_text = main_wnd->hat_settings.hatprogip;
+        ip_text = main_wnd->hat_settings.hatprogip.c_str();
     }
 #endif
     VisLabel* ip_label = new VisLabel(0x7e, 0x28, ip_top, this->rect.Width() - 0x28, 0x44, ip_text, g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
@@ -494,7 +494,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             std::string item = list->GetItem(list->GetSelectedIndex());
             int32_t field_pos = GetFieldPos(item, 7);
             main_wnd->net_session.connect_address = StrMid(item, field_pos).c_str();
-            main_wnd->net_session.connect_address = main_wnd->net_session.connect_address.Left(main_wnd->net_session.connect_address.Find('|'));
+            main_wnd->net_session.connect_address = StrLeft(main_wnd->net_session.connect_address, StrFind(main_wnd->net_session.connect_address, '|'));
 #ifdef A2CLIENT
             if (main_wnd->hat_settings.deathmatch == 2) {
                 ((VisRadioGroup*)this->FindChild(0x31))->WriteData(&main_wnd->hat_settings.team);
@@ -920,10 +920,10 @@ int32_t VisHatServerListDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpa
     char buffer[256];
     this->FindChild(2)->WriteData(buffer);
     if (lparam == 1) {
-        this->FindChild(2)->ReadData(this->hat_settings->hatprogip);
+        this->FindChild(2)->ReadData(this->hat_settings->hatprogip.c_str());
         this->hat_settings->hatip = buffer;
     } else {
-        this->FindChild(2)->ReadData(this->hat_settings->hatip);
+        this->FindChild(2)->ReadData(this->hat_settings->hatip.c_str());
         this->hat_settings->hatprogip = buffer;
     }
     this->Redraw();
@@ -947,9 +947,9 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
 #endif
     this->AddChild(ip_box);
     if (hat->ishat == 0) {
-        ip_box->ReadData(hat->hatip);
+        ip_box->ReadData(hat->hatip.c_str());
     } else {
-        ip_box->ReadData(hat->hatprogip);
+        ip_box->ReadData(hat->hatprogip.c_str());
     }
 
 #if defined(A2CLIENT) && defined(A2TANGAR_HAT)
@@ -1026,7 +1026,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
 
     VisTextBox* login_box = new VisTextBox(6, r.left, 0xfc + dy, r.right, 0x114 + dy, g_font1, p_clrsh_Black, nullptr);
     this->AddChild(login_box);
-    login_box->ReadData(hat->login);
+    login_box->ReadData(hat->login.c_str());
     if (hat->ishat == 0) {
         login_box->ChangeFlags(FLAG_ENABLED, false);
     }
@@ -1035,7 +1035,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
 
     VisTextBox* password_box = new VisTextBox(8, r.left, 0x144 + dy, r.right, 0x15c + dy, g_font1, p_clrsh_Black, nullptr);
     this->AddChild(password_box);
-    password_box->ReadData(hat->password);
+    password_box->ReadData(hat->password.c_str());
 #ifdef A2CLIENT
     password_box->is_password = 1;
 #endif

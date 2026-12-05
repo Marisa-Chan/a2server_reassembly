@@ -81,7 +81,7 @@ Item* ConstructItem(const std::string& definition) {
     if (definition.empty()) {
         return nullptr;
     }
-    CString cdef(definition.c_str());
+    std::string cdef(definition.c_str());
     return g_GameDataRes.FindItemTemplate(&cdef);
 }
 

@@ -325,7 +325,7 @@ void VisCharSelectList::Draw() {
             if (this->selected_row != i || this->renaming == 0) {
                 g_font4->DrawTextWithShadow(top_left.x + this->list_area.left + this->list_area.Width() / 2,
                                             top_left.y + this->list_area.top + this->row_rect.Height() * ((i - this->top_row) + 1),
-                                            this->parent_screen->session->characterRosterNames[i], CGameFont::ALIGN_HCENTER, pal, 1);
+                                            this->parent_screen->session->characterRosterNames[i].c_str(), CGameFont::ALIGN_HCENTER, pal, 1);
             }
         }
         UnlockBackSurface();

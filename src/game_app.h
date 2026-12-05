@@ -7,6 +7,7 @@
 #include "core/vec_util.h"
 #include "core/list_util.h"
 #include <afxwin.h>
+#include "core/str_util.h"
 #include "core/geom.h"
 
 #include "core/map_util.h"
@@ -109,22 +110,15 @@ int GameAppWinMain(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow);
 MainWindow* GetMainWindow();
 int ShowMessageBox(const char* text, uint32_t type = MB_OK, uint32_t help_id = 0);
 
-void ReadFileToString(const char* fname, CString* str); // 4758cd (client: 47961d)
-inline void ReadFileToString(const char* fname, std::string* str) {
-    CString tmp;
-    ReadFileToString(fname, &tmp);
-    if (str != nullptr) {
-        *str = static_cast<const char*>(tmp);
-    }
-}
+void ReadFileToString(const char* fname, std::string* str); // 4758cd (client: 47961d)
 
 int32_t GetRandS16(int32_t range); // 4a4720 (client: 4a8090)
 
 
 void __cdecl PostConsoleLine(const char* source); // 43a857 (client: 43cc47)
 
-void LogMessage(CString message); // 43aa23 (client: 43ce08)
-void LogWarning(const CString& msg); // 59b753 (client: 56a603)
+void LogMessage(std::string message); // 43aa23 (client: 43ce08)
+void LogWarning(const std::string& msg); // 59b753 (client: 56a603)
 
 int32_t ParseConfig(const char* fname); // 4f7188 (client: 4f8233)
 
@@ -157,7 +151,7 @@ int32_t __cdecl Random1N(int32_t n); // 54223f (client: 52971f) - returns [1, n]
 Item* __cdecl RollRandomItem(int32_t level, int32_t max_gold); // 5499a6 (client: 52dd92)
 
 double __cdecl Rand01(); // 5421fd (client: 5296dd) - returns rand()/RAND_MAX in [0,1)
-Item* __cdecl RollItemInPriceRange(CString category, int32_t min_price, int32_t max_price); // 549372 (client: 52d7df) - create item of given category in price range
+Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int32_t max_price); // 549372 (client: 52d7df) - create item of given category in price range
 // pick a random (shape, material, item_data_id) combo from an equip table, skipping empty shape/material slots
 void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id); // 5498b8 (client: 52dcaf)
 
@@ -233,7 +227,7 @@ extern uint32_t g_MapRevealed; //660f74
 
 extern uint32_t g_VideoOptionFlags; //659d18
 
-extern CString g_HelpStr; //660e68
+extern std::string g_HelpStr; //660e68
 
 extern TxtFile txt_main; //660e98
 extern TxtFile txt_heropicture; //65fb98

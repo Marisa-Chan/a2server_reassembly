@@ -10,6 +10,7 @@
 #include <winsock2.h>
 #endif
 #include <afx.h>
+#include "core/str_util.h"
 
 #include "hat_packet.h"
 
@@ -41,7 +42,7 @@ void EnsureFileHashes();
 
 // Populate PacketJoin as a v20 HAT authorization packet (id = 0) and apply
 // the crcmain gamemode -> z_softcore side effect (client: 50e48b).
-void BuildAuthorizationPacket(PacketJoin* pkt, const CString& login, const CString& password, uint32_t flags);
+void BuildAuthorizationPacket(PacketJoin* pkt, const std::string& login, const std::string& password, uint32_t flags);
 
 // Handle extended server->client manager packets (pkt_flags == 0x80100000).
 bool ProcessServerPacket(tangar_hat::Packet& pack);
