@@ -6,6 +6,7 @@
 #include "core/vec_util.h"
 #include "vis_core.h"
 #include <thread>
+#include "core/sync_event.h"
 
 // 60adf8, radio checkbox on the server screen ("save on server" toggle)
 class VisServerScreenRadio : public VisCheckBoxGroup {
@@ -211,7 +212,7 @@ public:
     std::string* p_mapname;
     std::vector<NetMapInfo*> avail_maps;
     std::thread thread;
-    HANDLE stop_event = nullptr;
+    SyncEvent stop_event{true, false};
     int32_t selected_map_index;
     HudMessageLog* chat_log;
     VisPlayingArea* map_context;

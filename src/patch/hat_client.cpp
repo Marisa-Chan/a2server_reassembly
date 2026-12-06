@@ -14,6 +14,8 @@
 #include <direct.h>
 #include <mutex>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -21,6 +23,8 @@
 #ifdef A2TANGAR_HAT
 #include <wininet.h>
 #endif
+
+#include "../core/sync_event.h"
 
 #include "client_config.h"
 #include "config_new.h"
@@ -542,10 +546,9 @@ void ProcLastScreenshot() {
         memcpy(dst + static_cast<size_t>(y) * row_bytes, src_base + y * src_pitch, row_bytes);
     }
 
-    HANDLE thread = CreateThread(nullptr, 0, ScreenshotUploadThread, si, 0, nullptr);
-    if (thread != nullptr) {
-        CloseHandle(thread);
-    } else {
+    try {
+        std::thread(ScreenshotUploadThread, si).detach();
+    } catch (const std::system_error&) {
         delete[] si->data;
         delete si;
     }
@@ -2369,25 +2372,20 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             ? files_to_download.size()
             : kDownloadPoolSize;
 
-        std::vector<HANDLE> workers;
+        std::vector<std::thread> workers;
         workers.reserve(worker_count);
         for (size_t w = 0; w < worker_count; w++) {
-            HANDLE th = CreateThread(nullptr, 0, DownloadWorkerProc, &pool_ctx, 0, nullptr);
-            if (th != nullptr) {
-                workers.push_back(th);
+            try {
+                workers.emplace_back(DownloadWorkerProc, &pool_ctx);
+            } catch (const std::system_error&) {
             }
         }
 
         if (workers.empty()) {
             DownloadWorkerProc(&pool_ctx);
         } else {
-            WaitForMultipleObjects(
-                static_cast<DWORD>(workers.size()),
-                workers.data(),
-                TRUE,
-                INFINITE);
-            for (size_t w = 0; w < workers.size(); w++) {
-                CloseHandle(workers[w]);
+            for (std::thread& th : workers) {
+                th.join();
             }
         }
 
@@ -2703,8 +2701,14 @@ bool EnsureDataBootstrapped() {
     params.bootstrap_mode = true;
     params.result = 0;
 
-    HANDLE thread = CreateThread(nullptr, 0, UpdaterThreadProc, &params, 0, nullptr);
-    if (thread == nullptr) {
+    SyncEvent updater_done(true, false);
+    std::thread thread;
+    try {
+        thread = std::thread([&]() {
+            UpdaterThreadProc(&params);
+            updater_done.Set();
+        });
+    } catch (const std::system_error&) {
         if (hwnd != nullptr) {
             DestroyWindow(hwnd);
         }
@@ -2712,7 +2716,7 @@ bool EnsureDataBootstrapped() {
     }
 
     bool quit_posted = false;
-    while (WaitForSingleObject(thread, 16) != WAIT_OBJECT_0) {
+    while (!updater_done.WaitFor(16)) {
         if (hwnd != nullptr) {
             InvalidateRect(hwnd, nullptr, FALSE);
         }
@@ -2733,8 +2737,7 @@ bool EnsureDataBootstrapped() {
         }
     }
 
-    WaitForSingleObject(thread, INFINITE);
-    CloseHandle(thread);
+    thread.join();
 
     bool ok = !win_state.user_cancelled && !quit_posted && params.result == 1 && IsDataBootstrapped();
     if (!ok && !win_state.user_cancelled && !quit_posted) {
@@ -2778,14 +2781,20 @@ bool RunAutoUpdater(MainWindow* wnd) {
     UpdaterThreadParams params;
     params.bootstrap_mode = false;
     params.result = 0;
-    HANDLE thread = CreateThread(nullptr, 0, UpdaterThreadProc, &params, 0, nullptr);
-    if (thread == nullptr) {
+    SyncEvent updater_done(true, false);
+    std::thread thread;
+    try {
+        thread = std::thread([&]() {
+            UpdaterThreadProc(&params);
+            updater_done.Set();
+        });
+    } catch (const std::system_error&) {
         return true;
     }
 
     bool quit_requested = false;
 
-    while (WaitForSingleObject(thread, 1) != WAIT_OBJECT_0) {
+    while (!updater_done.WaitFor(1)) {
         UpdaterProgress snapshot;
         std::vector<std::string> completed_snapshot;
         {
@@ -2891,8 +2900,7 @@ bool RunAutoUpdater(MainWindow* wnd) {
         SleepMs(1);
     }
 
-    WaitForSingleObject(thread, INFINITE);
-    CloseHandle(thread);
+    thread.join();
 
     if (quit_requested) {
         return false;

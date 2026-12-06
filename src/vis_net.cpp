@@ -101,7 +101,7 @@ void VisNetMapSelection::ScanMapsThread() {
     AppGetWorkingDir(0x103, path);
     std::string pattern = std::string(path) + "\\*.alm";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
-        if (WaitForSingleObject(this->stop_event, 0) == 0) {
+        if (this->stop_event.WaitFor(0)) {
             break;
         }
         if (!entry.is_directory) {
@@ -175,15 +175,9 @@ VisNetMapSelection::~VisNetMapSelection() {
 
 // 44aeef (client: 44d61c)
 void VisNetMapSelection::StopThread() {
-    if (this->stop_event != nullptr) {
-        SetEvent(this->stop_event);
-    }
+    this->stop_event.Set();
     if (this->thread.joinable()) {
         this->thread.join();
-    }
-    if (this->stop_event != nullptr) {
-        CloseHandle(this->stop_event);
-        this->stop_event = nullptr;
     }
 }
 
@@ -274,10 +268,7 @@ void VisNetMapSelection::OnCreate() {
     this->AddChild(cancel_btn);
     cancel_btn->SetLeftObj(this->FindChild(0x14));
 
-    this->stop_event = CreateEventA(nullptr, 0, 0, nullptr);
-    if (this->stop_event == nullptr) {
-        throw std::bad_alloc();
-    }
+    this->stop_event.Reset();
     this->map_context = main_wnd->vis_map_context;
     this->chat_log = &this->map_context->msglog;
     this->selected_map_index = 0;

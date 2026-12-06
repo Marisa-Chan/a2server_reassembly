@@ -9,16 +9,16 @@
 #include "../core/charset.h"
 #include "../core/dir_finder.h"
 #include "../core/fs_util.h"
+#include "../core/sync_event.h"
 #include "../net.h"
 #include "../player.h"
 #include "../server.h"
-
-#include <windows.h>
 
 #include <deque>
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace tangar_ctl {
@@ -36,8 +36,8 @@ struct ControlAction {
     std::string text;
 };
 
-HANDLE g_thread_handle = nullptr;
-HANDLE g_stop_event = nullptr;
+std::thread g_control_thread;
+SyncEvent g_stop_event(true, false);
 std::mutex g_queue_mutex;
 std::deque<ControlAction> g_pending_actions;
 bool g_full_rights_override = false;
@@ -64,12 +64,12 @@ std::vector<std::string> ReadLines(const std::string& filename) {
     return lines;
 }
 
-DWORD WINAPI ControlThreadProc(LPVOID /*lpParam*/) {
-    if (WaitForSingleObject(g_stop_event, 5000) == WAIT_OBJECT_0) {
-        return 0;
+void ControlThreadProc() {
+    if (g_stop_event.WaitFor(5000)) {
+        return;
     }
 
-    while (WaitForSingleObject(g_stop_event, 0) != WAIT_OBJECT_0) {
+    while (!g_stop_event.WaitFor(0)) {
         if (!Config::ControlDirectory.empty()) {
             std::string mask = Config::ControlDirectory + "\\*";
             for (const DirEntry& entry : FindMatchingFiles(mask)) {
@@ -120,46 +120,27 @@ DWORD WINAPI ControlThreadProc(LPVOID /*lpParam*/) {
             }
         }
 
-        if (WaitForSingleObject(g_stop_event, 100) == WAIT_OBJECT_0) {
+        if (g_stop_event.WaitFor(100)) {
             break;
         }
     }
-
-    return 0;
 }
 
 } // namespace
 
 void StartControlThread() {
-    if (g_thread_handle != nullptr) {
+    if (g_control_thread.joinable()) {
         return;
     }
 
-    g_stop_event = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-    if (g_stop_event == nullptr) {
-        return;
-    }
-
-    DWORD thread_id = 0;
-    g_thread_handle = CreateThread(nullptr, 0, &ControlThreadProc, nullptr, 0, &thread_id);
-    if (g_thread_handle == nullptr) {
-        CloseHandle(g_stop_event);
-        g_stop_event = nullptr;
-    }
+    g_stop_event.Reset();
+    g_control_thread = std::thread(&ControlThreadProc);
 }
 
 void StopControlThread() {
-    if (g_stop_event != nullptr) {
-        SetEvent(g_stop_event);
-    }
-    if (g_thread_handle != nullptr) {
-        WaitForSingleObject(g_thread_handle, INFINITE);
-        CloseHandle(g_thread_handle);
-        g_thread_handle = nullptr;
-    }
-    if (g_stop_event != nullptr) {
-        CloseHandle(g_stop_event);
-        g_stop_event = nullptr;
+    g_stop_event.Set();
+    if (g_control_thread.joinable()) {
+        g_control_thread.join();
     }
 }
 

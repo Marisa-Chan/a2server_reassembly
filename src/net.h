@@ -3,12 +3,14 @@
 #include <ws2tcpip.h>
 #include <array>
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 #include <windows.h>
 #include "core/str_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"
+#include "core/sync_event.h"
 
 #pragma warning(push)
 #pragma warning(disable: 4005) // dplay.h redefines INTERFACE without a guard
@@ -393,8 +395,8 @@ public:
     std::list<NetClientPeer*> disconnect_list;
     std::list<NetClientPeer*> new_connects;
     std::list<NetPacketBuffer*> free_net3;
-    CRITICAL_SECTION critical_section;
-    CRITICAL_SECTION critical_section2;
+    std::recursive_mutex critical_section;
+    std::recursive_mutex critical_section2;
     PackerDat packer_dat1; //huffman tables for Pack/Unpack channel 1
     PackerDat packer_dat2; //huffman tables for Pack/Unpack channel 2
     uint32_t packer1_trained_bytes; //packer1 trained-bytes statistic
@@ -568,7 +570,6 @@ struct NetPacketBuffer {
 };
 __pragma(pack(pop))
 
-__pragma(pack(push, 1))
 struct NetClientPeer {
     CHlDriver* hldriver;
     CLlDriver* lldriver;
@@ -579,7 +580,7 @@ struct NetClientPeer {
     NetPacketBuffer out_buffers[2]; // buffers with send data
     int32_t out_buff_id; // currenct send buffer
     std::list<NetPacketBuffer*> received_buffers; //buffers with received data
-    CRITICAL_SECTION critical_section;
+    std::recursive_mutex critical_section;
     uint32_t compression_type; // 0 - disabled, 1,2 - compression types
     uint32_t is_local_player;
     uint32_t gap_0x2a0;
@@ -613,7 +614,6 @@ public:
 
     uint32_t GetUid() { return this->uid; }; // 41f500 (client: 420700)
 };
-__pragma(pack(pop))
 
 
 struct NetSockLatency {
@@ -640,7 +640,7 @@ struct A2NetSock {
     uint32_t latency;
     int32_t stat_pkts_queued;
     int32_t stat_pkts_sent;
-    HANDLE wait_obj;
+    SyncEvent* wait_obj;
     NetPacketBuffer* current_buffer;
     int32_t copy_num;
 
@@ -749,10 +749,10 @@ struct CLlDriver {
     };
     HANDLE ev_create_player;
     HANDLE ev_close;
-    HANDLE ev_new_session;
+    SyncEvent* ev_new_session;
     uint32_t session_lost;
     CLlAddress cur_address;
-    CRITICAL_SECTION critical_section;
+    std::recursive_mutex critical_section;
     uint32_t timeout;
     uint32_t keepalive;
     uint32_t dplay_is_4;

@@ -5,7 +5,9 @@
 #include "core/str_util.h"
 #include "core/vec_util.h"
 #include "vis_core.h"
+#include <mutex>
 #include <thread>
+#include "core/sync_event.h"
 #include <vector>
 
 //60a8a0
@@ -54,9 +56,9 @@ public:
     // this port, which leaves it null) no-ops through all of them.
     HatBrowserProgress* browser = nullptr; // 0x68 — 0x21c-byte browser object (client ctor 4b18c0)
     std::thread worker_thread; // 0x6c — worker thread driving browser_step (client 44e391)
-    HANDLE exit_event; // 0x70 — auto-reset; SetEvent from MsgProc 0x445/0x446
-    HANDLE ack_event; // 0x74 — auto-reset, initially signaled
-    CRITICAL_SECTION connect_cs; // 0x78 — guards connect_addr
+    SyncEvent exit_event{true, false}; // 0x70 — manual-reset; signaled from MsgProc 0x445/0x446
+    SyncEvent ack_event{false, true};  // 0x74 — auto-reset, initially signaled
+    std::recursive_mutex connect_cs;   // 0x78 — guards connect_addr
     std::string connect_addr; // 0x90 — address handed to the worker
 };
 
@@ -122,7 +124,7 @@ struct HatBrowserProgress {
     int32_t active;
     int32_t wsa_started;
     uint32_t timestamp;
-    CRITICAL_SECTION cs;
+    std::recursive_mutex cs;
 
     static void InitBuf(uint8_t* buf, int32_t ln) { // server: none (client: 4b2187)
         buf[0] = 8;

@@ -47,10 +47,8 @@ HatBrowserProgress::HatBrowserProgress() {
     last_rtt = 0;
     total_rtt = 0;
     recv_serial = 0;
-    timeouts = 0;
-    error = 0;
-
-    InitializeCriticalSection(&cs);
+    this->timeouts = 0;
+    this->error = 0;
 
     if (WSAStartup(0x101, &wsa) == 0) {
         send_buf.resize(0x400);
@@ -69,12 +67,12 @@ HatBrowserProgress::HatBrowserProgress() {
 
 // server: none (client: 4b1a22)
 HatBrowserProgress::~HatBrowserProgress() {
-    if (wsa_started != 0) {
-        if (sock != INVALID_SOCKET)
-            closesocket(sock);
+    if (this->wsa_started != 0) {
+        if (this->sock != INVALID_SOCKET) {
+            closesocket(this->sock);
+        }
         WSACleanup();
     }
-    DeleteCriticalSection(&cs);
 }
 
 
@@ -85,18 +83,17 @@ void HatBrowserProgress::Init(const char* hst) {
 
     active = 0;
 
-    EnterCriticalSection(&cs);
+    this->cs.lock();
 
-    min_rtt = 1000;
-    last_rtt = 0;
-    max_rtt = 0;
-    last_rtt = 0;
-    total_rtt = 0;
-    recv_serial = 0;
-    timeouts = 0;
-    error = 0;
+    this->min_rtt = 1000;
+    this->last_rtt = 0;
+    this->max_rtt = 0;
+    this->total_rtt = 0;
+    this->recv_serial = 0;
+    this->timeouts = 0;
+    this->error = 0;
 
-    LeaveCriticalSection(&cs);
+    this->cs.unlock();
 
     if (sock != INVALID_SOCKET)
         closesocket(sock);
@@ -194,10 +191,10 @@ void HatBrowserProgress::PingServer() {
 
     if (err == -1) {
         if (WSAGetLastError() == WSAETIMEDOUT) {
-            EnterCriticalSection(&cs);
-            timeouts++;
-            error = -8;
-            LeaveCriticalSection(&cs);
+            this->cs.lock();
+            this->timeouts++;
+            this->error = -8;
+            this->cs.unlock();
         }
         else
             error = -9;
@@ -215,17 +212,19 @@ void HatBrowserProgress::PingServer() {
         return;
     }
 
-    EnterCriticalSection(&cs);
-    last_rtt = timestamp - rdat[2];
-    recv_serial++;
-    total_rtt += last_rtt;
+    this->cs.lock();
+    this->last_rtt = this->timestamp - rdat[2];
+    this->recv_serial++;
+    this->total_rtt += this->last_rtt;
 
-    if (min_rtt >= last_rtt)
-        min_rtt = last_rtt;
+    if (this->min_rtt >= this->last_rtt) {
+        this->min_rtt = this->last_rtt;
+    }
 
-    if (last_rtt >= max_rtt)
-        max_rtt = last_rtt;
-    LeaveCriticalSection(&cs);
+    if (this->last_rtt >= this->max_rtt) {
+        this->max_rtt = this->last_rtt;
+    }
+    this->cs.unlock();
 }
 
 // server: none (client: 453df0) - returns error
@@ -508,7 +507,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
 #ifdef A2CLIENT
             if (this->browser != nullptr) {
-                SetEvent(this->exit_event);
+                this->exit_event.Set();
             }
 #endif
         }
@@ -518,7 +517,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
 #ifdef A2CLIENT
         if (this->browser != nullptr) {
-            SetEvent(this->exit_event);
+            this->exit_event.Set();
         }
 #endif
         return 1;
@@ -537,12 +536,12 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                 this->FindChild(0x14)->Redraw();
 #ifdef A2CLIENT
                 if (this->browser) {
-                    EnterCriticalSection(&this->connect_cs);
+                    this->connect_cs.lock();
                     std::string item = list->GetItem(list->GetSelectedIndex());
                     int32_t field_pos = GetFieldPos(item, 7);
                     this->connect_addr = StrMid(item, field_pos);
                     this->connect_addr = StrLeft(this->connect_addr, StrFind(this->connect_addr, '|'));
-                    LeaveCriticalSection(&this->connect_cs);
+                    this->connect_cs.unlock();
                 }
 #endif
             } else {
@@ -689,7 +688,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             VisLabel* lbl2 = (VisLabel*)this->FindChild(0x2e);
             std::string s1;
             std::string s2;
-            EnterCriticalSection(&prog->cs);
+            prog->cs.lock();
             int32_t step = (int32_t)wparam;
             if (prog->recv_serial + prog->timeouts != 0) {
                 int32_t total = prog->recv_serial + prog->timeouts;
@@ -711,7 +710,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                     s2 = " ";
                 }
             }
-            LeaveCriticalSection(&prog->cs);
+            prog->cs.unlock();
             lbl1->text = s1;
             lbl1->Redraw();
             lbl2->text = s2;
@@ -733,9 +732,8 @@ VisHatBrowserDlg::VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r,
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.ishat) {
         this->browser = new HatBrowserProgress();
-        this->exit_event = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-        this->ack_event = CreateEventA(nullptr, 0, 1, nullptr);
-        InitializeCriticalSection(&this->connect_cs);
+        this->exit_event.Reset();
+        this->ack_event.Set();
         this->worker_thread = std::thread(ThreadProc, this);
     } else {
         this->browser = nullptr;
@@ -819,58 +817,53 @@ void HatPlayerScoreList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
 // 44ff00 (client: 44e6a3)
 VisHatBrowserDlg::~VisHatBrowserDlg() {
     if (this->browser != nullptr) {
-        SetEvent(this->exit_event);
+        this->exit_event.Set();
         if (this->worker_thread.joinable()) {
             this->worker_thread.join();
         }
         delete this->browser;
         this->browser = nullptr;
-        CloseHandle(this->exit_event);
-        CloseHandle(this->ack_event);
-        DeleteCriticalSection(&this->connect_cs);
     }
 }
 
 // server: none (client: 44e391)
 uint32_t VisHatBrowserDlg::ThreadProc(void* pv) {
     VisHatBrowserDlg* dlg = (VisHatBrowserDlg*)pv;
-    // Cache the event handles: once the thread acks, the dialog (and these
-    // members) may be destroyed while we are still parked in the wait below.
-    HANDLE exit_event = dlg->exit_event;
-    HANDLE ack_event = dlg->ack_event;
 
-    while (WaitForSingleObject(exit_event, 0) != WAIT_OBJECT_0) {
-        ResetEvent(ack_event);
-        EnterCriticalSection(&dlg->connect_cs);
+    while (!dlg->exit_event.WaitFor(0)) {
+        dlg->ack_event.Reset();
+        dlg->connect_cs.lock();
 
         std::string addr = dlg->connect_addr;
 
         if (!addr.empty()) {
             dlg->connect_addr.clear();
-            LeaveCriticalSection(&dlg->connect_cs);
+            dlg->connect_cs.unlock();
 
             int padr = StrReverseFind(addr, ':');
-            if (padr != -1)
+            if (padr != -1) {
                 addr = StrLeft(addr, padr);
+            }
 
             dlg->browser->Init(addr.c_str());
 
-            if (WaitForSingleObject(exit_event, 0) == 0) {
-                SetEvent(ack_event);
+            if (dlg->exit_event.WaitFor(0)) {
+                dlg->ack_event.Set();
                 break;
             }
 
             PostMainWindowMessage(0x48c, dlg->browser->GetPingError(), 0);
+        } else {
+            dlg->connect_cs.unlock();
         }
-        else
-            LeaveCriticalSection(&dlg->connect_cs);
 
         dlg->browser->PingServer();
         PostMainWindowMessage(0x48c, dlg->browser->GetPingError(), 0);
-        SetEvent(ack_event);
+        dlg->ack_event.Set();
 
-        if (WaitForSingleObject(exit_event, 500) == 0)
+        if (dlg->exit_event.WaitFor(500)) {
             break;
+        }
     }
     return 0;
 }

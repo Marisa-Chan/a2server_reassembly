@@ -3,7 +3,8 @@
 
 #include <cmath>
 #include <cstring>
-#include <process.h>
+#include <system_error>
+#include <thread>
 #include <wininet.h>
 
 #include "core/text_file.h"
@@ -1420,25 +1421,25 @@ Packet* CHlDriver::ReceiveAnyPacket() {
 
 // 517e91 (client: 509b9b)
 void CHlDriver::EnqueueDisconnectClient(NetClientPeer*& net2) {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     this->disconnect_list.push_back(net2);
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 }
 
 // 517b00 (client: 509a73)
 void CHlDriver::ReleasePacketBuffer(NetPacketBuffer* net3) {
-    EnterCriticalSection(&this->critical_section2);
+    this->critical_section2.lock();
     CHlDriver* pool = this;
     if (this->linked_hl && make_statistics == 0) {
         pool = this->linked_hl;
     }
     pool->free_net3.push_front(net3);
-    LeaveCriticalSection(&this->critical_section2);
+    this->critical_section2.unlock();
 }
 
 // 51755c (client: 509889)
 void CHlDriver::ProcessNewConnects() {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     while (!this->new_connects.empty()) {
         NetClientPeer* cli = ListPopFront(this->new_connects);
         if (cli) {
@@ -1453,12 +1454,12 @@ void CHlDriver::ProcessNewConnects() {
             this->OnClientConnect(cli);
         }
     }
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 }
 
 // 51725b (client: 509799)
 void CHlDriver::ProcessDisconnectList() {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     while (!this->disconnect_list.empty()) {
         NetClientPeer* cli = ListPopFront(this->disconnect_list);
         if (cli) {
@@ -1471,7 +1472,7 @@ void CHlDriver::ProcessDisconnectList() {
             delete cli;
         }
     }
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 }
 
 // 51800f (client: 509be7)
@@ -1505,8 +1506,6 @@ CHlDriver::CHlDriver(int param) {
     this->linked_hl = nullptr;
     this->local_client = nullptr;
     this->make_statistics = param;
-    InitializeCriticalSection(&this->critical_section);
-    InitializeCriticalSection(&this->critical_section2);
     this->packer2_packed_bytes = 0;
     this->packer2_trained_bytes = 0;
     this->packer1_packed_bytes = 0;
@@ -1527,15 +1526,12 @@ CHlDriver::~CHlDriver() {
     this->ProcessDisconnectList();
 
     //inline 51710f
-    EnterCriticalSection(&this->critical_section2);
+    this->critical_section2.lock();
     while (!this->free_net3.empty()) {
         NetPacketBuffer* buf = ListPopFront(this->free_net3);
         delete buf;
     }
-    LeaveCriticalSection(&this->critical_section2);
-
-    DeleteCriticalSection(&this->critical_section);
-    DeleteCriticalSection(&this->critical_section2);
+    this->critical_section2.unlock();
 
     this->lldriver = nullptr;
     this->linked_hl = nullptr;
@@ -1666,14 +1662,14 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
 
 // 517c99 (client: 509ad7)
 NetClientPeer* CHlDriver::AllocClientBufManager(uint32_t uid) {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
 
     NetClientPeer* mgr = new NetClientPeer();
     mgr->uid = uid;
     mgr->SetDrivers(this, this->lldriver);
 
     this->new_connects.push_back(mgr);
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 
     return mgr;
 }
@@ -1681,7 +1677,7 @@ NetClientPeer* CHlDriver::AllocClientBufManager(uint32_t uid) {
 
 // 5177f5 (client: 50994f)
 NetPacketBuffer* CHlDriver::AcquirePacketBuffer() {
-    EnterCriticalSection(&this->critical_section2);
+    this->critical_section2.lock();
     CHlDriver* pool = this;
     if (this->linked_hl && make_statistics == 0) {
         pool = this->linked_hl;
@@ -1693,7 +1689,7 @@ NetPacketBuffer* CHlDriver::AcquirePacketBuffer() {
     } else {
         buf = ListPopFront(pool->free_net3);
     }
-    LeaveCriticalSection(&this->critical_section2);
+    this->critical_section2.unlock();
     return buf;
 }
 
@@ -1879,14 +1875,14 @@ int NetClientPeer::WriteData(void* buf, uint32_t size) {
 
 // 515f9c (client: 508d13)
 int NetClientPeer::ReadData(void* buf, uint32_t size) {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     while (!this->received_buffers.empty()) {
         NetPacketBuffer* buffer = this->received_buffers.front();
         int32_t remain = buffer->datasz - buffer->readpos;
         
         if (size <= remain) {
             buffer->ReadFromBuffer(buf, size);
-            LeaveCriticalSection(&this->critical_section);
+            this->critical_section.unlock();
             return 1;
         }
 
@@ -1903,7 +1899,7 @@ int NetClientPeer::ReadData(void* buf, uint32_t size) {
         memset(buf, 0, size);
     }
 #endif
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
     return 0;
 }
 
@@ -1917,12 +1913,12 @@ void NetClientPeer::SetDrivers(CHlDriver* HlDriver, CLlDriver* LlDriver) {
 
 // 5161bf (client: 508e04)
 int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
 #ifndef A2CLIENT
     constexpr INT_PTR kMaxQueuedRecvBuffers = 4096;
     if (this->is_local_player == 0 && this->hldriver != &CHlDriver::HatConnector &&
         IntSize(this->received_buffers) >= kMaxQueuedRecvBuffers) {
-        LeaveCriticalSection(&this->critical_section);
+        this->critical_section.unlock();
         if (this->hldriver != nullptr) {
             this->hldriver->ReleasePacketBuffer(buffer);
         }
@@ -1941,7 +1937,7 @@ int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
             ReportWarning("CBufferManager::ReceiveData().\nError during unpacking buffer.\n");
             hldriver->ReleasePacketBuffer(buffer);
             hldriver->ReleasePacketBuffer(tbuf);
-            LeaveCriticalSection(&critical_section);
+            this->critical_section.unlock();
             return 0;
         }
         tbuf->datasz = num;
@@ -1952,7 +1948,7 @@ int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
 
     this->received_buffers.push_back(buffer);
 
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
     return 1;
 }
 
@@ -2025,13 +2021,11 @@ NetClientPeer::NetClientPeer() {
     this->uid = 0;
     this->is_local_player = 0;
     this->buf[0] = 0;
-    InitializeCriticalSection(&this->critical_section);
 }
 
 // 515c27 (client: 508acc)
 NetClientPeer::~NetClientPeer() {
     this->ReturnBuffers();
-    DeleteCriticalSection(&this->critical_section);
     this->is_local_player = 0;
     this->player_id = 0;
     this->uid = 0;
@@ -2046,37 +2040,37 @@ void NetClientPeer::ReturnBuffers() {
         return;
     }
 
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
 
     while (!this->received_buffers.empty()) {
         this->hldriver->ReleasePacketBuffer( ListPopFront(this->received_buffers) );
     }
 
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 }
 
 
 // 5167a5 (client: 5092a4)
 void NetClientPeer::ReleaseNetBuf() {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     for (NetPacketBuffer* buffer : this->received_buffers) {
         if (buffer->pkt_num != 0) {
             buffer->pkt_num--;
             break;
         }
     }
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 }
 
 // 51670a (client: 509208) - Get received_buffers summary of pkt_num
 uint32_t NetClientPeer::GetBuffersPktNum() {
     //51670a  Get received_buffers summary of pkt_num
     uint32_t sum = 0;
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     for (auto pos = this->received_buffers.begin(); pos != this->received_buffers.end();) {
        sum += (*pos++)->pkt_num;        
     }
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
     return sum;
 }
 
@@ -2316,7 +2310,6 @@ CLlDriver::CLlDriver(GUID _appid, CHlDriver* net1) {
     this->keepalive = 0;
     this->dplay_is_4 = 0;
     this->timeout = 12000;
-    InitializeCriticalSection(&this->critical_section);
     this->ev_create_player = nullptr;
     this->ev_close = nullptr;
     this->ev_new_session = nullptr;
@@ -2342,8 +2335,6 @@ CLlDriver::~CLlDriver() {
         delete[] this->connections_info;
         this->connections_info = nullptr;
     }
-
-    DeleteCriticalSection(&this->critical_section);
 
     this->Free();
 
@@ -2395,8 +2386,8 @@ void CLlDriver::CloseTcpSocket(A2NetSock* sock) {
     }
 
     if (sock->wait_obj) {
-        WaitForSingleObject(sock->wait_obj, -1);
-        CloseHandle(sock->wait_obj);
+        sock->wait_obj->Wait();
+        delete sock->wait_obj;
         sock->wait_obj = nullptr;
     }
 
@@ -2417,8 +2408,8 @@ void CLlDriver::CloseTcpSocket(A2NetSock* sock) {
 void CLlDriver::CloseDp() {
     if (this->listen_socket.wait_obj) {
         SetEvent(this->ev_close);
-        WaitForSingleObject(this->listen_socket.wait_obj, -1);
-        CloseHandle(this->listen_socket.wait_obj);
+        this->listen_socket.wait_obj->Wait();
+        delete this->listen_socket.wait_obj;
         this->listen_socket.wait_obj = nullptr;
     }
 
@@ -2749,12 +2740,14 @@ int CLlDriver::EnumSessions(CLlNetSession** sessions, int* num, CBUPDATECALLBACK
     memset(&desc, 0, sizeof(desc));
     desc.dwSize = sizeof(desc);
     desc.guidApplication = this->application_guid;
-    this->ev_new_session = CreateEventA(NULL, FALSE, FALSE, NULL);
+    this->ev_new_session = new SyncEvent(false, false);
 
     if (timeout == 0) {
         DPCAPS caps;
         caps.dwSize = sizeof(caps);
         if (this->dplay4->GetCaps(&caps, (this->guaranteed != 0 ? DPGETCAPS_GUARANTEED : 0)) != 0) {
+            delete this->ev_new_session;
+            this->ev_new_session = nullptr;
             ReportWarning("CLlDriver::GetActiveServers().\nUnable to get caps.\n");
             return 1;
         }
@@ -2773,7 +2766,7 @@ int CLlDriver::EnumSessions(CLlNetSession** sessions, int* num, CBUPDATECALLBACK
             break;
         }
 
-        if (WaitForSingleObject(this->ev_new_session, 10) == 0) {
+        if (this->ev_new_session->WaitFor(10)) {
             break;
         }
 
@@ -2783,7 +2776,7 @@ int CLlDriver::EnumSessions(CLlNetSession** sessions, int* num, CBUPDATECALLBACK
         }
     }
 
-    CloseHandle(this->ev_new_session);
+    delete this->ev_new_session;
     this->ev_new_session = nullptr;
     
     *sessions = this->enum_sessions;
@@ -3064,7 +3057,7 @@ A2NetSock* CLlDriver::GetClientBySocketId(uint32_t uid) {
 // 522318 (client: 511a58)
 void CLlDriver::SetEventNewSession() {
     if (this->ev_new_session) {
-        SetEvent(this->ev_new_session);
+        this->ev_new_session->Set();
     }
 }
 
@@ -3225,29 +3218,22 @@ int CLlDriver::StartServerTcp() {
         return 0;
     }
 
-    this->listen_socket.wait_obj = CreateEventA(NULL, 0, 0, NULL);
-    if (this->listen_socket.wait_obj == nullptr) {
-#ifndef A2CLIENT
-        int32_t err = static_cast<int32_t>(GetLastError());
-        Printf("[tcp:%s] StartServerTcp: CreateEventA failed: %s",
-               TcpDriverLabel(this), FormatWinSockError(err).c_str());
-#endif
-        this->CloseTcp();
-        return 0;
-    }
+    this->listen_socket.wait_obj = new SyncEvent(false, false);
 
     this->guaranteed = 1;
     this->listen_socket.is_in_use = 1;
 
-    if (_beginthread(AcceptThreadTcp, 0, this) == -1L) {
+    try {
+        std::thread(AcceptThreadTcp, this).detach();
+    } catch (const std::system_error& e) {
 #ifndef A2CLIENT
-        int32_t crt_err = errno;
-        uint32_t dos_err = _doserrno;
-        Printf("[tcp:%s] StartServerTcp: _beginthread(AcceptThreadTcp) failed: errno=%d (%s), doserrno=%u",
-               TcpDriverLabel(this), crt_err, std::strerror(crt_err), dos_err);
+        Printf("[tcp:%s] StartServerTcp: std::thread(AcceptThreadTcp) failed: %s",
+               TcpDriverLabel(this), e.what());
+#else
+        (void)e;
 #endif
         this->listen_socket.is_in_use = 0;
-        CloseHandle(this->listen_socket.wait_obj);
+        delete this->listen_socket.wait_obj;
         this->listen_socket.wait_obj = nullptr;
         this->CloseTcp();
         return 0;
@@ -3277,8 +3263,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
 
     while (true) {
         if (drv->listen_socket.is_in_use != 1) {
-            SetEvent(drv->listen_socket.wait_obj);
-            _endthread();
+            drv->listen_socket.wait_obj->Set();
             return;
         }
 
@@ -3349,7 +3334,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
 
             SetSockOptions(nsock, 1);
 
-            EnterCriticalSection(&drv->critical_section);
+            drv->critical_section.lock();
 
             int32_t idx = -1;
             for (int i = 0; i < drv->max_connections; i++) {
@@ -3375,7 +3360,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
                 drv->num_connections++;
             }
 
-            LeaveCriticalSection(&drv->critical_section);
+            drv->critical_section.unlock();
         }
 
         for (uint32_t i = 0; i < drv->max_connections; i++) {
@@ -3670,8 +3655,12 @@ int CLlDriver::StartServerDp() {
 
     this->listen_socket.next_in_pktid = 0;
     this->listen_socket.next_out_pktid = 0;
-    this->listen_socket.wait_obj = CreateEventA(NULL, 0, 0, NULL);
-    if (_beginthread(RecvThreadDp, 0, this) == -1L || this->listen_socket.wait_obj == nullptr) {
+    this->listen_socket.wait_obj = new SyncEvent(false, false);
+    try {
+        std::thread(RecvThreadDp, this).detach();
+    } catch (const std::system_error&) {
+        delete this->listen_socket.wait_obj;
+        this->listen_socket.wait_obj = nullptr;
         this->CloseDp();
         return 0;
     }
@@ -3701,11 +3690,10 @@ void __cdecl CLlDriver::RecvThreadDp(void* context) {
     while (true) {
         if (WaitForMultipleObjects(2, handles, 0, -1) != 1) {
             free(mem);
-            SetEvent(drv->listen_socket.wait_obj);
-            _endthread();
+            drv->listen_socket.wait_obj->Set();
             return;
         }
-        EnterCriticalSection(&drv->critical_section);
+        drv->critical_section.lock();
         while (true) {
             DPID from;
             DPID to;
@@ -3721,7 +3709,7 @@ void __cdecl CLlDriver::RecvThreadDp(void* context) {
                 ReportWarning("CLlDriverRecvThreadDp().\nError during receiving messages.\n");
             }
         }
-        LeaveCriticalSection(&drv->critical_section);
+        drv->critical_section.unlock();
     }
 }
 
@@ -4119,9 +4107,13 @@ int CLlDriver::ConnectDp(const char* name, CLlNetSession* session) {
     this->listen_socket.latency_check.calc_latency = this->latency;
     
     this->listen_socket.manager = this->hl_driver->AllocClientBufManager(this->listen_socket.uid);
-    this->listen_socket.wait_obj = CreateEventA(NULL, 0, 0, NULL);
+    this->listen_socket.wait_obj = new SyncEvent(false, false);
 
-    if (_beginthread(RecvThreadDp, 0, this) == -1L || this->listen_socket.wait_obj == nullptr) {
+    try {
+        std::thread(RecvThreadDp, this).detach();
+    } catch (const std::system_error&) {
+        delete this->listen_socket.wait_obj;
+        this->listen_socket.wait_obj = nullptr;
         this->CloseDp();
         return 0;
     }
@@ -4192,31 +4184,24 @@ int CLlDriver::ConnectTcp() {
 
     this->listen_socket.uid = this->next_uid;
     this->listen_socket.manager = this->hl_driver->AllocClientBufManager(this->listen_socket.uid);
-    this->listen_socket.wait_obj = CreateEventA(NULL, 0, 0, NULL);
-    if (this->listen_socket.wait_obj == nullptr) {
-#ifndef A2CLIENT
-        int32_t err = static_cast<int32_t>(GetLastError());
-        Printf("[tcp:%s] ConnectTcp: CreateEventA failed: %s",
-               TcpDriverLabel(this), FormatWinSockError(err).c_str());
-#endif
-        this->CloseTcp();
-        return 0;
-    }
+    this->listen_socket.wait_obj = new SyncEvent(false, false);
 
     this->num_connections = 1;
     this->guaranteed = 1;
     this->listen_socket.is_in_use = 1;
 
-    if (_beginthread(AcceptThreadTcp, 0x400, this) == -1L) {
+    try {
+        std::thread(AcceptThreadTcp, this).detach();
+    } catch (const std::system_error& e) {
 #ifndef A2CLIENT
-        int32_t crt_err = errno;
-        uint32_t dos_err = _doserrno;
-        Printf("[tcp:%s] ConnectTcp: _beginthread(AcceptThreadTcp) failed: errno=%d (%s), doserrno=%u",
-               TcpDriverLabel(this), crt_err, std::strerror(crt_err), dos_err);
+        Printf("[tcp:%s] ConnectTcp: std::thread(AcceptThreadTcp) failed: %s",
+               TcpDriverLabel(this), e.what());
+#else
+        (void)e;
 #endif
         this->listen_socket.is_in_use = 0;
         this->num_connections = 0;
-        CloseHandle(this->listen_socket.wait_obj);
+        delete this->listen_socket.wait_obj;
         this->listen_socket.wait_obj = nullptr;
         this->CloseTcp();
         return 0;
@@ -4438,7 +4423,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
 
 // 5226c4 (client: 511dfc)
 int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
 
     A2NetSock* sock = this->GetClientBySocketId(uid);
 
@@ -4446,7 +4431,7 @@ int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
         if (buffer) {
             this->hl_driver->ReleasePacketBuffer(buffer);
         }
-        LeaveCriticalSection(&this->critical_section);
+        this->critical_section.unlock();
         return 0;
     }
 
@@ -4456,12 +4441,12 @@ int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
         XorData(buffer->buf, buffer->datasz);
 
         if (this->SendDataTcp(sock, buffer) != 0) {
-            LeaveCriticalSection(&this->critical_section);
+            this->critical_section.unlock();
             return 1;
         }
     } else {
         if (this->SendDataDp(sock, buffer) != 0) {
-            LeaveCriticalSection(&this->critical_section);
+            this->critical_section.unlock();
             return 1;
         }
     }
@@ -4472,7 +4457,7 @@ int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
         ReportWarning("CLlDriver::SendData().\nConnection lost.\n");
     }
 
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
     return 0;
 }
 
@@ -4491,7 +4476,7 @@ void CLlDriver::SendAllPendingDp(A2NetSock* sock) {
 
 // 522526 (client: 511c62)
 void CLlDriver::DisconnectClient(uint32_t uid) {
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     A2NetSock* sock = this->GetClientBySocketId(uid);
     if (sock) {
         if (this->IsInUse(sock)) {
@@ -4504,20 +4489,20 @@ void CLlDriver::DisconnectClient(uint32_t uid) {
             sock->is_in_use = 0;
         }
     }
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 }
 
 // 52262a (client: 511d62)
 void CLlDriver::CleanupInvalidTcpClient(uint32_t uid) {
     if (this->provider == PROVIDER_HAT_TCP) {
-        EnterCriticalSection(&this->critical_section);
+        this->critical_section.lock();
         A2NetSock* sock = this->GetClientBySocketId(uid);
         if (sock && IsInUse(sock)) {
             if (sock->socket == INVALID_SOCKET) {
                 this->CloseTcpSocket(sock);
             }
         }
-        LeaveCriticalSection(&this->critical_section);
+        this->critical_section.unlock();
     }
 }
 
@@ -4527,7 +4512,7 @@ void CLlDriver::CleanupAllInvalid() {
         return;
     }
         
-    EnterCriticalSection(&this->critical_section);
+    this->critical_section.lock();
     if (this->is_server == 0) {
         if (this->provider == PROVIDER_HAT_TCP) {
             if (this->listen_socket.socket == INVALID_SOCKET) {
@@ -4550,7 +4535,7 @@ void CLlDriver::CleanupAllInvalid() {
             }
         }
     }
-    LeaveCriticalSection(&this->critical_section);
+    this->critical_section.unlock();
 }
 
 
