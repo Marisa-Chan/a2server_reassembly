@@ -20,6 +20,7 @@ set(A2_SOURCES
   gfx_presenter_ddraw.cpp
   gfx_presenter_gdi.cpp
   gfx_presenter_gl.cpp
+  gfx_presenter_gl3.cpp
   group.cpp
   ingame.cpp
   inn.cpp

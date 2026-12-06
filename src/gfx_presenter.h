@@ -60,6 +60,7 @@ const char* GfxPresenterTypeName(GfxPresenterType type);
 
 // Individual backend factories (implemented in gfx_presenter_*.cpp).
 IGfxPresenter* CreateOpenGLPresenter(bool allow_software);
+IGfxPresenter* CreateOpenGL3Presenter(bool allow_software);
 IGfxPresenter* CreateGDIPresenter();
 IGfxPresenter* CreateDirectDrawPresenter();
 

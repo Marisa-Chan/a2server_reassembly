@@ -46,6 +46,17 @@ static Vector2D<uint16_t> g_surf1_buf;
 static std::mutex g_surf1_mutex;
 static std::atomic<bool> g_presenter{false};
 static std::atomic<bool> g_frame_dirty{false};
+// Dirty rectangles flushed to the primary surface during the current frame (screen coords).
+// Accumulated by gfxFlushRect() and consumed by the GfxPresenter thread so only the changed
+// region is copied into the compose buffer.
+static Rect g_dirty_rect(0, 0, 0, 0);
+static std::mutex g_dirty_mutex;
+// True until the compose buffer has received one full frame (it starts zeroed).
+static std::atomic<bool> g_first_present{true};
+// Previous-frame cursor draw position, used to erase the old cursor position when copying
+// only the dirty region into the compose buffer.
+static Point g_last_cursor_draw_pos;
+static bool g_had_cursor = false;
 static std::thread g_presenterThrd;
 static Vector2D<uint16_t> g_surf2_buf;
 static Vector2D<uint16_t> g_surf3_buf;
@@ -96,6 +107,35 @@ void StopGfxPresenter() {
     }
 }
 
+// Unions `src` into `dst` (screen-coordinate rects). Empty rects are no-ops.
+static void UnionDirtyRect(Rect& dst, const Rect& src) {
+    if (src.IsRectEmpty()) {
+        return;
+    }
+    if (dst.IsRectEmpty()) {
+        dst = src;
+        return;
+    }
+    dst.left = (std::min)(dst.left, src.left);
+    dst.top = (std::min)(dst.top, src.top);
+    dst.right = (std::max)(dst.right, src.right);
+    dst.bottom = (std::max)(dst.bottom, src.bottom);
+}
+
+// Bounding rectangle of the mouse cursor drawn at `draw_pos`.
+static Rect CursorRect(const Point& draw_pos, CSprite256* spr, int32_t frame) {
+    Rect r;
+    r.SetRectEmpty();
+    if (spr != nullptr) {
+        const int32_t cw = spr->GetWidth(frame);
+        const int32_t ch = spr->GetHeight(frame);
+        if (cw > 0 && ch > 0) {
+            r = Rect(draw_pos.x, draw_pos.y, draw_pos.x + cw, draw_pos.y + ch);
+        }
+    }
+    return r;
+}
+
 void GfxPresenter() {
     bool was_focused = false;
     MouseRenderSnapshot mouse_snap;
@@ -133,10 +173,10 @@ void GfxPresenter() {
 #endif
 
         bool anim_changed = g_mousept.SnapshotRenderState(mouse_snap);
-        bool dirty = g_frame_dirty.exchange(false, std::memory_order_acq_rel) || anim_changed || !was_focused;
+        bool frame_dirty = g_frame_dirty.exchange(false, std::memory_order_acq_rel) || anim_changed || !was_focused;
         was_focused = true;
 
-        if (!dirty) {
+        if (!frame_dirty) {
             continue;
         }
 
@@ -152,12 +192,63 @@ void GfxPresenter() {
         }
 #endif
 
+        // Build the dirty rectangle: game changes flushed to the primary surface, plus the
+        // old and new cursor positions so the cursor is correctly erased/drawn, and any
+        // overlay rects (hint, select frame, version text) drawn onto the compose buffer.
+        Rect dirty(0, 0, 0, 0);
+        {
+            std::lock_guard<std::mutex> dlock(g_dirty_mutex);
+            dirty = g_dirty_rect;
+            g_dirty_rect = Rect(0, 0, 0, 0);
+        }
+
+        const Point new_draw_pos(mouse_snap.pos.x - mouse_snap.offset.x,
+                                  mouse_snap.pos.y - mouse_snap.offset.y);
+        if (g_had_cursor) {
+            UnionDirtyRect(dirty, CursorRect(g_last_cursor_draw_pos, mouse_snap.cursor_sprite, mouse_snap.frame));
+        }
+        if (mouse_snap.cursor_visible) {
+            UnionDirtyRect(dirty, CursorRect(new_draw_pos, mouse_snap.cursor_sprite, mouse_snap.frame));
+        }
+        UnionDirtyRect(dirty, mouse_snap.hint_rect);
+        UnionDirtyRect(dirty, mouse_snap.select_frame_rect);
+
+#ifdef A2CLIENT
+        if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
+            const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
+            const int32_t ver_y = 2;
+            const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
+            const int32_t ver_h = g_font2->GetHeight() + 6;
+            Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
+            Rect ver_rect;
+            ver_rect.IntersectRect(&candidate, &g_ScreenSize);
+            UnionDirtyRect(dirty, ver_rect);
+        }
+#endif
+
+        dirty.IntersectRect(&dirty, &g_ScreenSize);
+        if (g_first_present.exchange(false, std::memory_order_acq_rel) || dirty.IsRectEmpty()) {
+            // First frame after compose-buffer creation/resize, or a dirty frame with no
+            // specific region: present the whole screen.
+            dirty = g_ScreenSize;
+        }
+
+        // Copy only the dirty region from the primary surface into the compose buffer.
         {
             std::lock_guard<std::mutex> lock(g_surf1_mutex);
-            if (g_surf1_buf.IsNull() || g_compose_buf.size() != g_surf1_buf.size()) {
+            if (g_surf1_buf.IsNull() || g_compose_buf.IsNull() ||
+                g_compose_buf.size() != g_surf1_buf.size()) {
                 continue;
             }
-            memcpy(g_compose_buf.data(), g_surf1_buf.data(), g_surf1_buf.size() * sizeof(uint16_t));
+            const int32_t pitch = static_cast<int32_t>(g_ScreenSize.Width()) * 2;
+            uint8_t* dst = (uint8_t*)g_compose_buf.data() + dirty.top * pitch + dirty.left * 2;
+            const uint8_t* src = (uint8_t*)g_surf1_buf.data() + dirty.top * pitch + dirty.left * 2;
+            const int32_t row_bytes = dirty.Width() * 2;
+            for (int32_t y = dirty.top; y < dirty.bottom; ++y) {
+                memcpy(dst, src, static_cast<size_t>(row_bytes));
+                dst += pitch;
+                src += pitch;
+            }
         }
 
         g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
@@ -188,7 +279,11 @@ void GfxPresenter() {
 
         CMousePointer::DrawOverlays(mouse_snap);
 
-        PresentPrimarySurfaceRect(Rect(g_ScreenSize));
+        PresentPrimarySurfaceRect(dirty);
+
+        // Remember cursor draw position so we can erase the old position next frame.
+        g_last_cursor_draw_pos = new_draw_pos;
+        g_had_cursor = mouse_snap.cursor_visible;
     }
 
     if (g_active_presenter != nullptr) {
@@ -514,7 +609,7 @@ void Blit16(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, ui
     if (x + w >= g_clipRect.right) {
         w = g_clipRect.right - x;
     }
-    
+
     if (y + h >= g_clipRect.bottom) {
         h = g_clipRect.bottom - y;
     }
@@ -2092,7 +2187,7 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int3
 
     l1 <<= 9;
     l3 <<= 9;
-    
+
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
     for (int32_t i = 0; i < 32; i++) {
 #ifdef A2CLIENT
@@ -2109,7 +2204,7 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int3
         if (y + 32 > g_clipRect.bottom) {
             num_row = g_clipRect.bottom - y;
         }
-        
+
         if (num_row < 0) {
             num_row = 0;
         }
@@ -3000,6 +3095,14 @@ void __cdecl gfxFlushRect(const Rect& rect) {
         g_selDrawBitmap.lpSurface = sv;
 
         UnlockBackSurface();
+
+        // Record the flushed region so the presenter can copy only the changed part
+        // into the compose buffer (dirty rect).
+        {
+            std::lock_guard<std::mutex> dlock(g_dirty_mutex);
+            UnionDirtyRect(g_dirty_rect, r);
+        }
+
         MarkFrameDirty();
     }
 }
@@ -3334,6 +3437,9 @@ int32_t InitVideo() {
     g_surf2_buf.Fill(0);
     g_surf3_buf.Fill(0);
 
+    // Compose buffer starts zeroed, so the presenter must upload a full frame first.
+    g_first_present.store(true, std::memory_order_release);
+
     memset(&g_selDrawBitmap, 0, sizeof(DDSURFACEDESC));
     g_selDrawBitmap.dwSize = sizeof(DDSURFACEDESC);
     g_selDrawBitmap.lpSurface = g_surf2_buf.data();
@@ -3570,7 +3676,7 @@ std::vector<std::string>& CGameFont::StringArrayForRect(const Rect& r, const cha
     out.clear();
 
     std::vector<std::string>& lines = this->StrToArray(str);
-    
+
     for (int i = 0; i < IntSize(lines); i++) {
         std::vector<std::string>& spl = this->StrSplitToFitWidth(r, lines[i].c_str());
         VecAppend(out, spl);
@@ -3960,7 +4066,7 @@ void CGamePalette::SetPalette(RGBQUAD* rgb, uint32_t _count, int mode, int useCo
                 } else if (b > 255) {
                     b = 255;
                 }
-                    
+
                 clrs[i] = GetColorRGB(r, g, b);
             }
             clrs += 256;
@@ -4109,7 +4215,7 @@ int CGameBitmap::GetPixelSize() {
 
 // 41ec60 (client: 420460)
 void* CGameBitmap::GetData() {
-    return this->pdata + sizeof(BmpFrame); 
+    return this->pdata + sizeof(BmpFrame);
 }
 
 // 424cb0 (client: 426be0)
@@ -4120,7 +4226,7 @@ void CGameBitmap::ResetPalette(uint32_t count, int mode, int useColor) {
 
 // 4387f0 (client: 43ae10)
 int32_t CGameBitmap::GetFrameCount() {
-    return this->frames_count; 
+    return this->frames_count;
 }
 
 
@@ -4147,7 +4253,7 @@ CBmp256::CBmp256(const char* fname) {
 
     BITMAPFILEHEADER fhdr;
     f.Read(&fhdr, sizeof(fhdr)); //0xe
-    
+
     BITMAPINFOHEADER binf;
     f.Read(&binf, sizeof(binf)); //0x28
 
@@ -4315,7 +4421,7 @@ CBmp64::CBmp64(const char* fname) {
 CBmp64::CBmp64(uint32_t w, uint32_t h) {
     this->data_size = w * h * 2 + sizeof(BmpFrame);
     this->pdata = new uint8_t[this->data_size];
-    
+
     this->palette_data = nullptr;
 
     BmpFrame* frm = (BmpFrame*)this->pdata;

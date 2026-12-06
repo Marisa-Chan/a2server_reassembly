@@ -14,11 +14,18 @@
 #ifndef GL_CLAMP_TO_EDGE
 #define GL_CLAMP_TO_EDGE 0x812F
 #endif
-#ifndef GL_UNSIGNED_SHORT_5_6_5
-#define GL_UNSIGNED_SHORT_5_6_5 0x8363
+#ifndef GL_BGRA
+#define GL_BGRA 0x80E1
 #endif
-#ifndef GL_UNPACK_ROW_LENGTH
-#define GL_UNPACK_ROW_LENGTH 0x0CF2
+
+// Выбор формата текстуры OpenGL. Раскомментируйте для использования BGRA.
+// BGRA может быть быстрее на некоторых драйверах (нет swizzle компонент),
+// но под Wine/Mesa может вызывать сбои при загрузке текстуры.
+#define A2_OPENGL_USE_BGRA
+#ifdef A2_OPENGL_USE_BGRA
+#define A2_OPENGL_TEXTURE_FORMAT GL_BGRA
+#else
+#define A2_OPENGL_TEXTURE_FORMAT GL_RGBA
 #endif
 
 namespace {
@@ -119,23 +126,17 @@ public:
             return false;
         }
 
-        // Fixed-function pipeline: two streaming textures + fullscreen textured quad.
+        // Fixed-function pipeline: a single streaming texture + fullscreen textured quad.
+        // Use plain GL_RGBA for maximum driver compatibility under Wine.
         glEnable(GL_TEXTURE_2D);
-        glGenTextures(2, texture_);
-        for (int i = 0; i < 2; ++i) {
-            glBindTexture(GL_TEXTURE_2D, texture_[i]);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            if (this->use_rgb565_tex_) {
-                glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
-            } else {
-                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-            }
-        }
+        glGenTextures(1, &texture_);
+        glBindTexture(GL_TEXTURE_2D, texture_);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, texture_format_, GL_UNSIGNED_BYTE, nullptr);
         glShadeModel(GL_FLAT);
         glDisable(GL_TEXTURE_2D);
 
@@ -146,19 +147,17 @@ public:
 
     void Shutdown() override {
         if (rc_ != nullptr) {
-            if (dc_ != nullptr && (texture_[0] != 0 || texture_[1] != 0)) {
+            if (dc_ != nullptr && texture_ != 0) {
                 if (::wglMakeCurrent(dc_, rc_)) {
-                    glDeleteTextures(2, texture_);
+                    glDeleteTextures(1, &texture_);
                 }
             }
-            texture_[0] = 0;
-            texture_[1] = 0;
+            texture_ = 0;
             ::wglMakeCurrent(nullptr, nullptr);
             ::wglDeleteContext(rc_);
             rc_ = nullptr;
         } else {
-            texture_[0] = 0;
-            texture_[1] = 0;
+            texture_ = 0;
         }
 
         if (dc_ != nullptr && hwnd_ != nullptr) {
@@ -175,8 +174,6 @@ public:
         tex_h_ = 0;
         surf_w_ = 0;
         surf_h_ = 0;
-        cur_tex_ = 0;
-        this->use_rgb565_tex_ = false;
     }
 
     void OnPresenterThreadExit() override {
@@ -215,40 +212,44 @@ public:
 
         EnsureTexture(src_w, src_h);
 
-        // Ping-pong texture upload to avoid stalling on the texture currently being drawn.
-        const int32_t upload_tex = 1 - cur_tex_;
-        glBindTexture(GL_TEXTURE_2D, texture_[upload_tex]);
-        if (this->use_rgb565_tex_) {
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
-            glPixelStorei(GL_UNPACK_ROW_LENGTH, compose_buf.Width());
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGB,
-                            GL_UNSIGNED_SHORT_5_6_5, compose_buf.data());
-            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-        } else {
-            if (src_w > rgba_buf_w_ || src_h > rgba_buf_h_) {
+        // The texture is a persistent cache of the whole screen. On the first frame
+        // (or after a resize) we (re)upload the entire screen; afterwards only the
+        // dirty rectangle is converted RGB565->RGBA and uploaded with glTexSubImage2D.
+        const bool full_upload = surf_w_ != src_w || surf_h_ != src_h;
+        const Rect upload_rect = full_upload ? Rect(0, 0, src_w, src_h) : r;
+
+        const int32_t up_w = upload_rect.Width();
+        const int32_t up_h = upload_rect.Height();
+        if (up_w > 0 && up_h > 0) {
+            if (up_w > rgba_buf_w_ || up_h > rgba_buf_h_) {
                 delete[] rgba_buf_;
                 rgba_buf_ = nullptr;
                 rgba_buf_w_ = 0;
                 rgba_buf_h_ = 0;
             }
             if (rgba_buf_ == nullptr) {
-                rgba_buf_ = new uint32_t[static_cast<size_t>(src_w) * static_cast<size_t>(src_h)];
-                rgba_buf_w_ = src_w;
-                rgba_buf_h_ = src_h;
+                rgba_buf_ = new uint32_t[static_cast<size_t>(up_w) * static_cast<size_t>(up_h)];
+                rgba_buf_w_ = up_w;
+                rgba_buf_h_ = up_h;
             }
 
-            const int32_t src_stride = compose_buf.Width();
-            const uint16_t* src_row = compose_buf.data();
-            uint32_t* dst_row = rgba_buf_;
-            for (int32_t y = 0; y < src_h; ++y) {
-                gfx_simd::ConvertRgb565ToRgba32Row(src_row, dst_row, src_w);
-                src_row += src_stride;
-                dst_row += src_w;
+            const uint16_t* src565 = &compose_buf.At(upload_rect.left, upload_rect.top);
+            uint32_t* rgba = rgba_buf_;
+            const int32_t src_stride = static_cast<int32_t>(compose_buf.Width());
+            for (int32_t y = 0; y < up_h; ++y) {
+#ifdef A2_OPENGL_USE_BGRA
+                gfx_simd::ConvertRgb565ToBgrx32Row(src565, rgba, up_w);
+#else
+                gfx_simd::ConvertRgb565ToRgba32Row(src565, rgba, up_w);
+#endif
+                src565 += src_stride;
+                rgba += up_w;
             }
 
+            glBindTexture(GL_TEXTURE_2D, texture_);
             glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, src_w, src_h, GL_RGBA,
-                            GL_UNSIGNED_BYTE, rgba_buf_);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, upload_rect.left, upload_rect.top,
+                            up_w, up_h, texture_format_, GL_UNSIGNED_BYTE, rgba_buf_);
         }
 
         int32_t dst_w = (display_size.right > 0 && display_size.bottom > 0) ? display_size.right : src_w;
@@ -273,10 +274,12 @@ public:
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
 
-        glClearColor(0, 0, 0, 1);
-        glClear(GL_COLOR_BUFFER_BIT);
+        // No glClear() here: the fullscreen textured quad below completely covers the
+        // viewport, so clearing the color buffer is a wasted fullscreen pass on large
+        // resolutions (2k/4k). The texture already holds the previous frame contents
+        // outside the dirty rectangle.
 
-        glBindTexture(GL_TEXTURE_2D, texture_[upload_tex]);
+        glBindTexture(GL_TEXTURE_2D, texture_);
         if (dst_w == src_w && dst_h == src_h) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -305,22 +308,19 @@ public:
         glDisable(GL_TEXTURE_2D);
         glFlush();
         ::SwapBuffers(dc_);
-
-        cur_tex_ = upload_tex;
     }
 
 private:
     void EnsureTexture(int32_t w, int32_t h) {
-        if (texture_[0] != 0 && texture_[1] != 0 &&
+        if (texture_ != 0 &&
             tex_w_ >= w && tex_h_ >= h &&
             surf_w_ == w && surf_h_ == h) {
             return;
         }
 
-        if (texture_[0] != 0 || texture_[1] != 0) {
-            glDeleteTextures(2, texture_);
-            texture_[0] = 0;
-            texture_[1] = 0;
+        if (texture_ != 0) {
+            glDeleteTextures(1, &texture_);
+            texture_ = 0;
         }
 
         int32_t tw = 1;
@@ -332,26 +332,18 @@ private:
             th <<= 1;
         }
 
-        glGenTextures(2, texture_);
-        for (int i = 0; i < 2; ++i) {
-            glBindTexture(GL_TEXTURE_2D, texture_[i]);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            if (this->use_rgb565_tex_) {
-                glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
-            } else {
-                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-            }
-        }
+        glGenTextures(1, &texture_);
+        glBindTexture(GL_TEXTURE_2D, texture_);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, texture_format_, GL_UNSIGNED_BYTE, nullptr);
         tex_w_ = tw;
         tex_h_ = th;
         surf_w_ = w;
         surf_h_ = h;
-        cur_tex_ = 0;
     }
 
     bool allow_software_ = true;
@@ -359,8 +351,8 @@ private:
     HDC dc_ = nullptr;
     HGLRC rc_ = nullptr;
     HWND hwnd_ = nullptr;
-    GLuint texture_[2] = { 0, 0 };
-    int32_t cur_tex_ = 0;
+    GLuint texture_ = 0;
+    GLenum texture_format_ = A2_OPENGL_TEXTURE_FORMAT;
     int32_t tex_w_ = 0;
     int32_t tex_h_ = 0;
     int32_t surf_w_ = 0;

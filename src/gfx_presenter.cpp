@@ -101,20 +101,36 @@ IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested, HWND hwnd) 
 
     switch (requested) {
     case GfxPresenterType::Auto:
-        active = TryInitPresenter(CreateOpenGLPresenter(/*allow_software=*/false), hwnd);
+        // Try the modern OpenGL 3.3+ path (PBO + shader + GPU 565 conversion).
+        // If the driver or Wine does not provide a GL 3.3 core context, fall back
+        // to OpenGL 1.2 (RGBA), then to GDI.
+        active = TryInitPresenter(CreateOpenGL3Presenter(/*allow_software=*/false), hwnd);
         if (active == nullptr) {
 #ifdef A2CLIENT
-            log_format("Presenter: hardware OpenGL unavailable, falling back to GDI\n");
+            log_format("Presenter: OpenGL3 unavailable, trying OpenGL 1.2\n");
+#endif
+            active = TryInitPresenter(CreateOpenGLPresenter(/*allow_software=*/false), hwnd);
+        }
+        if (active == nullptr) {
+#ifdef A2CLIENT
+            log_format("Presenter: OpenGL unavailable, falling back to GDI\n");
 #endif
             active = TryInitPresenter(CreateGDIPresenter(), hwnd);
         }
         break;
 
     case GfxPresenterType::OpenGL:
-        active = TryInitPresenter(CreateOpenGLPresenter(/*allow_software=*/true), hwnd);
+        // Prefer OpenGL3, fall back to OpenGL 1.2, then GDI.
+        active = TryInitPresenter(CreateOpenGL3Presenter(/*allow_software=*/true), hwnd);
         if (active == nullptr) {
 #ifdef A2CLIENT
-            log_format("Presenter: OpenGL init failed, falling back to GDI\n");
+            log_format("Presenter: OpenGL3 unavailable, trying OpenGL 1.2\n");
+#endif
+            active = TryInitPresenter(CreateOpenGLPresenter(/*allow_software=*/true), hwnd);
+        }
+        if (active == nullptr) {
+#ifdef A2CLIENT
+            log_format("Presenter: OpenGL unavailable, falling back to GDI\n");
 #endif
             active = TryInitPresenter(CreateGDIPresenter(), hwnd);
         }
