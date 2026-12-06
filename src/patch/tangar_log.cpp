@@ -1,5 +1,6 @@
 #include "tangar_log.h"
 
+#include "../core/charset.h"
 #include "../game_app.h"
 #include "../util.h"
 #include "config_new.h"
@@ -21,7 +22,7 @@ void log_format(const char* format, ...)
     va_end(va);
 #ifdef A2CLIENT
     if (g_isDosCP != 0) {
-        OemToCharA(line, line);
+        Cp866ToCp1251(line, line);
     }
 #endif
     SYSTEMTIME tm;

@@ -12,6 +12,7 @@
 #include <ctime>
 #include <cstdio>
 #include <commctrl.h>
+#include "core/charset.h"
 #include "core/time_util.h"
 #include <windowsx.h>
 #include "smacker_player.h"
@@ -132,7 +133,7 @@ static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wPar
         ::GetWindowTextA(hwnd, raw, sizeof(raw) - 1);
 
         char buf[1024] = {};
-        ::CharToOemA(raw, buf);
+        Cp1251ToCp866(raw, buf);
 
 #ifndef A2CLIENT
         Printf("<server>: %s", buf);
@@ -2654,7 +2655,7 @@ void MainWindow::ServerTickPump() {
                                             sredne,
                                             this->current_map_name.c_str(),
                                             txt_main.GetLine(108 + this->game_speed));
-        OemToCharA(str.c_str(), buf);
+        Cp866ToCp1251(str.c_str(), buf);
         SetDlgItemText(0x7de0, buf);
     }
 
@@ -2673,7 +2674,7 @@ void MainWindow::ServerTickPump() {
             if (pl->is_logged_in == 0) {
                 s = "(-)" + s;
             }
-            OemToCharA(s.c_str(), buf);
+            Cp866ToCp1251(s.c_str(), buf);
             ::SendMessageA(this->players_list_box_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(buf));
         }
     }
@@ -2750,7 +2751,7 @@ void MainWindow::ServerTickPump() {
             stat1.c_str(), "\n",
             stat2.c_str());
 
-        OemToCharA(txt.c_str(), buf);
+        Cp866ToCp1251(txt.c_str(), buf);
         SetDlgItemText(0x7ddf, buf);
     }
 }
@@ -4752,7 +4753,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         } else {
             char buf[2048];
             atoi((const char*)wParam); // dead call in the original binary, result unused
-            OemToCharA((const char*)wParam, buf);
+            Cp866ToCp1251((const char*)wParam, buf);
             LRESULT idx = ::SendMessageA(this->log_list_box_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(buf));
             ::SendMessageA(this->log_list_box_hwnd, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
         }

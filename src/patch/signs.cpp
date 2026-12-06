@@ -1,5 +1,6 @@
 #include "patch/signs.h"
 
+#include "core/charset.h"
 #include "file.h"
 #include "game_app.h"
 #include "gfx.h"
@@ -12,7 +13,6 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <windows.h>
 
 namespace tangar_signs {
 namespace {
@@ -172,7 +172,7 @@ void LoadSigns() {
     f.Read(buf.data(), len);
     f.Close();
 
-    CharToOemA(buf.data(), buf.data());
+    Cp1251ToCp866(buf.data(), buf.data());
 
     int32_t current_id = -1;
     std::string current_title;

@@ -1,7 +1,6 @@
 #include "txtfile.h"
 #include "file.h"
-
-#include <windows.h>
+#include "core/charset.h"
 
 namespace {
 
@@ -84,7 +83,7 @@ void TxtFile::LoadChunkFile(const char* fname) {
 
         if (pcur >= this->buffer + fsize) {
             this->line_count++;
-            CharToOemA(linestart, linestart);
+            Cp1251ToCp866(linestart, linestart);
             break;
         }
 
@@ -92,7 +91,7 @@ void TxtFile::LoadChunkFile(const char* fname) {
         pcur += 2;
 
         this->line_count++;
-        CharToOemA(linestart, linestart);
+        Cp1251ToCp866(linestart, linestart);
     }
 }
 

@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include "core/charset.h"
 #include "core/time_util.h"
 
 #include "server.h"
@@ -134,10 +135,10 @@ void VisNetMapSelection::ScanMapsThread() {
                         info->tooltip = g_EmptyStrMapTooltip;
                     }
                     if (!info->name.empty()) {
-                        ::OemToCharBuffA(&info->name[0], &info->name[0], static_cast<DWORD>(info->name.size()));
+                        Cp866ToCp1251Buf(&info->name[0], &info->name[0], info->name.size());
                     }
                     if (!info->tooltip.empty()) {
-                        ::OemToCharBuffA(&info->tooltip[0], &info->tooltip[0], static_cast<DWORD>(info->tooltip.size()));
+                        Cp866ToCp1251Buf(&info->tooltip[0], &info->tooltip[0], info->tooltip.size());
                     }
                     if (info->tooltip.empty()) {
                         info->tooltip = info->name;

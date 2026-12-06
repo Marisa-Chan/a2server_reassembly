@@ -12,6 +12,7 @@
 #include <filesystem>
 #include "core/time_util.h"
 
+#include "core/charset.h"
 #include "core/text_file.h"
 
 #include "gameobj.h"
@@ -355,7 +356,7 @@ void ReadFileToString(const char* fname, std::string* str) {
     f.Close();
 
     buf[len] = 0;
-    CharToOemA(buf, buf);
+    Cp1251ToCp866(buf, buf);
 
     *str = buf;
 
@@ -946,7 +947,7 @@ BOOL GameApp::InitInstance() {
     }
 
     char wintext[256];
-    OemToCharA(TxtFile::AllLines[0x96], wintext);
+    Cp866ToCp1251(TxtFile::AllLines[0x96], wintext);
     mwnd->SetWindowText(wintext);
 
     g_GameDataRes.ParseWorldIn("World\\Data\\");

@@ -6,6 +6,7 @@
 #include "kick_char.h"
 #include "tangar_log.h"
 
+#include "../core/charset.h"
 #include "../net.h"
 #include "../player.h"
 #include "../server.h"
@@ -44,7 +45,7 @@ void ConvertLineFromWin1251(std::string& s) {
         s.pop_back();
     }
     if (!s.empty()) {
-        CharToOemBuffA(s.c_str(), &s[0], static_cast<DWORD>(s.size()));
+        Cp1251ToCp866Buf(s.c_str(), &s[0], s.size());
     }
 }
 
