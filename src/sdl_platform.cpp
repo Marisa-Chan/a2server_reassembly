@@ -492,6 +492,7 @@ bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const
 
 void SdlPlatformDestroyWindow() {
     if (g_sdl_window != nullptr) {
+        SDL_SetWindowMouseRect(g_sdl_window, nullptr);
         SDL_SetWindowMouseGrab(g_sdl_window, false);
         SDL_ShowCursor();
         SDL_StopTextInput(g_sdl_window);
@@ -583,6 +584,27 @@ void SdlPlatformShowWindow(bool show) {
 void SdlPlatformSetMouseGrab(bool grab) {
     if (g_sdl_window != nullptr) {
         SDL_SetWindowMouseGrab(g_sdl_window, grab);
+    }
+}
+
+void SdlPlatformSetMouseRect(const Rect* logical_rect) {
+    if (g_sdl_window == nullptr) {
+        return;
+    }
+    if (logical_rect == nullptr) {
+        SDL_SetWindowMouseRect(g_sdl_window, nullptr);
+        return;
+    }
+    Rect phys = LogicalToPhysicalRect(*logical_rect);
+    SDL_Rect r{};
+    r.x = phys.left;
+    r.y = phys.top;
+    r.w = phys.right - phys.left;
+    r.h = phys.bottom - phys.top;
+    if (r.w > 0 && r.h > 0) {
+        SDL_SetWindowMouseRect(g_sdl_window, &r);
+    } else {
+        SDL_SetWindowMouseRect(g_sdl_window, nullptr);
     }
 }
 

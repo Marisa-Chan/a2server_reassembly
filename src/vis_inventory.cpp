@@ -1627,9 +1627,7 @@ int32_t VisShopShelfGrid::OnKeyDown(uint32_t wparam) {
 #ifdef A2CLIENT
     // Tangar pack_scrolling (PSCRL_shopShelfOnKeyDown, client vtable slot
     // 0x5D92F4): the shelf page keys only reach the retail handler with Ctrl held.
-    const bool ctrl_down = SdlPlatformIsActive()
-        ? SdlPlatformIsKeyDown(VK_CONTROL)
-        : (GetAsyncKeyState(VK_CONTROL) != 0);
+    const bool ctrl_down = SdlPlatformIsKeyDown(VK_CONTROL);
     if (!ctrl_down) {
         return 0;
     }
@@ -2629,11 +2627,7 @@ int32_t VisSpellBook::OnKeyDown(uint32_t wparam) {
         uint32_t spell_id = 0;
         if (this->pressed == -1) {
             Point pt;
-#ifdef A2CLIENT
             GetLogicalCursorPos(&pt);
-#else
-            POINT win_pt{}; GetCursorPos(&win_pt); pt = Point(win_pt);
-#endif
             int32_t idx = this->HitTestSpellCell(&pt);
             if (idx >= 0 && g_SpellbookCastable[idx] != 0) {
                 spell_id = BOOK_POS_TO_SPELL_ID[idx + 1];
@@ -2685,7 +2679,7 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 #else
             if (this->pressed == -1) {
                 Point pt;
-                POINT win_pt{}; GetCursorPos(&win_pt); pt = Point(win_pt);
+                GetLogicalCursorPos(&pt);
                 int32_t idx = this->HitTestSpellCell(&pt);
                 if (idx >= 0) {
                     main_wnd->m_GameSession.shortcuts[wparam].SetSpell((short)idx);

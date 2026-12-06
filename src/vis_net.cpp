@@ -545,12 +545,8 @@ void VisServerScreenRadio::Draw() {
     int32_t txt_x = r.left + gfx_radiob->GetWidth(4) + 6;
     int32_t y = r.top;
 
-    POINT cursor;
-#ifdef A2CLIENT
+    POINT cursor{};
     GetLogicalCursorPos(&cursor);
-#else
-    GetCursorPos(&cursor);
-#endif
 
     LockBackSurface();
 

@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+struct Rect;
 class IGfxPresenter;
 enum class PumpEventResult;
 
@@ -12,7 +13,7 @@ void SdlPlatformDestroyWindow();
 void SdlPlatformShutdown();
 bool SdlPlatformIsActive();
 
-// Returns the underlying native Win32 HWND on Windows (e.g., for DirectSound), or nullptr elsewhere.
+// Returns the underlying native Win32 HWND on Windows, or nullptr elsewhere.
 void* SdlPlatformGetNativeHwnd();
 
 void SdlPlatformSetTitle(const char* title);
@@ -22,6 +23,7 @@ bool SdlPlatformHasFocus();
 void SdlPlatformGetWindowSize(int32_t* out_w, int32_t* out_h);
 void SdlPlatformShowWindow(bool show);
 void SdlPlatformSetMouseGrab(bool grab);
+void SdlPlatformSetMouseRect(const Rect* logical_rect);
 void SdlPlatformSetCursorVisible(bool visible);
 
 bool SdlPlatformGetLogicalCursorPos(int32_t* out_x, int32_t* out_y);

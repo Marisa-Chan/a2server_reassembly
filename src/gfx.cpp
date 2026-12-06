@@ -2916,44 +2916,24 @@ Rect PhysicalToLogicalRect(const Rect& rect) {
 }
 
 BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
-    if (SdlPlatformIsActive()) {
-        int32_t lx = 0;
-        int32_t ly = 0;
-        if (!SdlPlatformGetLogicalCursorPos(&lx, &ly)) {
-            return FALSE;
-        }
-        lpPoint->x = lx;
-        lpPoint->y = ly;
-        return TRUE;
-    }
-    if (!GetCursorPos(lpPoint)) {
+    if (lpPoint == nullptr || !SdlPlatformIsActive()) {
         return FALSE;
     }
-    if (g_IsServer == 0) {
-        MainWindow* mwnd = GetMainWindow();
-        if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
-            mwnd->ScreenToClient(lpPoint);
-        }
-        Point lpt = PhysicalToLogicalPoint(*lpPoint);
-        lpPoint->x = lpt.x;
-        lpPoint->y = lpt.y;
+    int32_t lx = 0;
+    int32_t ly = 0;
+    if (!SdlPlatformGetLogicalCursorPos(&lx, &ly)) {
+        return FALSE;
     }
+    lpPoint->x = lx;
+    lpPoint->y = ly;
     return TRUE;
 }
 
 BOOL SetLogicalCursorPos(int32_t x, int32_t y) {
-    if (SdlPlatformIsActive()) {
-        return SdlPlatformSetLogicalCursorPos(x, y) ? TRUE : FALSE;
+    if (!SdlPlatformIsActive()) {
+        return FALSE;
     }
-    if (g_IsServer == 0) {
-        Point ppt = LogicalToPhysicalPoint(x, y);
-        MainWindow* mwnd = GetMainWindow();
-        if (mwnd != nullptr && mwnd->GetSafeHwnd() != nullptr && !mwnd->IsIconic()) {
-            mwnd->ClientToScreen(&ppt);
-        }
-        return SetCursorPos(ppt.x, ppt.y);
-    }
-    return SetCursorPos(x, y);
+    return SdlPlatformSetLogicalCursorPos(x, y) ? TRUE : FALSE;
 }
 
 void PresentPrimarySurfaceRect(const Rect& rect) {

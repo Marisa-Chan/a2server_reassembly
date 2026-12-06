@@ -1551,7 +1551,7 @@ int32_t SoundPreferencesDialogVisualObject::MsgProc(uint32_t msg, uint32_t wpara
 
         case 7:
             this->settings->sfx_pos = this->ConvSliderToVolume(lparam, this->settings->sfx_pos_max);
-            PostMessage(g_MainWndHWND, 0x485, 0, 0);
+            PostMainWindowMessage(0x485, 0, 0);
             result = 1;
             break;
 

@@ -170,9 +170,7 @@ void CMousePointer::Update() {
 
     MainWindow* wnd = GetMainWindow();
 
-    const bool rbutton_down = SdlPlatformIsActive()
-        ? SdlPlatformIsKeyDown(VK_RBUTTON)
-        : (GetAsyncKeyState(VK_RBUTTON) <= -1);
+    const bool rbutton_down = SdlPlatformIsKeyDown(VK_RBUTTON);
     if (!rbutton_down && wnd->has_focus != 0) {
         Point pt;
         GetLogicalCursorPos(&pt);

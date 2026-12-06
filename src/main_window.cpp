@@ -72,21 +72,12 @@ int32_t g_InGame = 0; //62c9d4
 #endif
 
 #ifdef A2CLIENT
-static bool s_nonclient_activate = false;
-static bool s_in_size_move = false;
-
 static bool IsWindowedClientMode() {
     return g_IsServer == 0;
 }
 
 static bool ShouldClipCursorToClient(MainWindow* wnd) {
-    if (wnd->has_focus == 0) {
-        return false;
-    }
-    if (tangar_cfg::IsWindowed() && (s_nonclient_activate || s_in_size_move)) {
-        return false;
-    }
-    return true;
+    return wnd->has_focus != 0;
 }
 
 static LPARAM ScaleMouseLParam(LPARAM lParam) {
@@ -95,26 +86,6 @@ static LPARAM ScaleMouseLParam(LPARAM lParam) {
     pt.y = static_cast<int16_t>(HIWORD(lParam));
     Point lpt = PhysicalToLogicalPoint(pt);
     return static_cast<LPARAM>((lpt.x & 0xFFFF) | ((lpt.y & 0xFFFF) << 16));
-}
-
-static bool GetClientScreenRect(MainWindow* wnd, RECT* out_rect) {
-    if (wnd == nullptr || wnd->GetSafeHwnd() == nullptr || wnd->IsIconic()) {
-        return false;
-    }
-    Rect rc;
-    wnd->GetClientRect(&rc);
-    if (rc.IsRectEmpty()) {
-        return false;
-    }
-    POINT tl = { rc.left, rc.top };
-    POINT br = { rc.right, rc.bottom };
-    wnd->ClientToScreen(&tl);
-    wnd->ClientToScreen(&br);
-    out_rect->left = tl.x;
-    out_rect->top = tl.y;
-    out_rect->right = br.x;
-    out_rect->bottom = br.y;
-    return true;
 }
 
 struct DiplomacyEntryMeta {
@@ -848,11 +819,8 @@ void MainWindow::OnSysKeyDown(UINT key, UINT repeat, UINT flags) {
 
 // 483ea8 (client: 487b44)
 void MainWindow::OnDestroy() {
-#ifdef A2CLIENT
-    if (IsWindowedClientMode()) {
-        ClipCursor(nullptr);
-    }
-#endif
+    SdlPlatformSetMouseRect(nullptr);
+    SdlPlatformSetMouseGrab(false);
     if (g_IsServer != 0 && this->server_ctrl_dlg != nullptr) {
         this->server_ctrl_dlg->DestroyWindow();
         delete this->server_ctrl_dlg;
@@ -1334,9 +1302,7 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
         // Tangar INFO_fps stopwatch: a Right Shift keydown (VK_SHIFT while the right
         // shift is physically held) freezes the running stopwatch, or toggles it off/on
         // (restarting the timer). The key still falls through to the retail switch.
-        const bool rshift_down = SdlPlatformIsActive()
-            ? SdlPlatformIsKeyDown(VK_RSHIFT)
-            : ((GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0);
+        const bool rshift_down = SdlPlatformIsKeyDown(VK_RSHIFT);
         if (tangar_cfg::r_stopwatch && key == VK_SHIFT && rshift_down) {
             if (tangar_cfg::show_stopwatch && tangar_cfg::show_stopwatch_frozen == 0) {
                 tangar_cfg::show_stopwatch_frozen = (uint32_t)difftime(time(NULL), (time_t)tangar_cfg::stopwatch_start);
@@ -1561,25 +1527,17 @@ void MainWindow::OnSetFocus(HWND /*old_wnd*/) {
 
 // 48cc87 (client: 490e11)
 void MainWindow::ApplyCursorClip() {
-    if (SdlPlatformIsActive()) {
-#ifdef A2CLIENT
-        if (IsWindowedClientMode()) {
-            SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
-            return;
-        }
-#endif
-        SdlPlatformSetMouseGrab(true);
+    if (!SdlPlatformIsActive()) {
         return;
     }
+    SdlPlatformSetMouseRect(nullptr);
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
-        if (!ShouldClipCursorToClient(this)) {
-            return;
-        }
-        GetClientScreenRect(this, &this->clip_cursor_rect);
+        SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
+        return;
     }
 #endif
-    ClipCursor(&this->clip_cursor_rect);
+    SdlPlatformSetMouseGrab(true);
 }
 
 // 48b01d (client: 48effb)
@@ -1594,13 +1552,8 @@ void MainWindow::OnKillFocus(HWND /*new_wnd*/) {
         g_mousept.ResetStates();
     }
     if (IsWindowedClientMode()) {
-        s_nonclient_activate = false;
-        s_in_size_move = false;
-        if (SdlPlatformIsActive()) {
-            SdlPlatformSetMouseGrab(false);
-        } else {
-            ClipCursor(nullptr);
-        }
+        SdlPlatformSetMouseRect(nullptr);
+        SdlPlatformSetMouseGrab(false);
     }
 #endif
 }
@@ -1609,11 +1562,8 @@ void MainWindow::OnKillFocus(HWND /*new_wnd*/) {
 void MainWindow::OnClose() {
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
-        if (SdlPlatformIsActive()) {
-            SdlPlatformSetMouseGrab(false);
-        } else {
-            ClipCursor(nullptr);
-        }
+        SdlPlatformSetMouseRect(nullptr);
+        SdlPlatformSetMouseGrab(false);
     }
 #endif
     this->ProcessPlayersTick();
@@ -1788,20 +1738,9 @@ void MainWindow::UpdateMapRect() {
         rect.bottom = this->vis_invtype1->GetRect().TopLeft().y;
     }
 
-#ifdef A2CLIENT
-    if (IsWindowedClientMode()) {
-        if (this->has_focus == 0) {
-            return;
-        }
-        rect = LogicalToPhysicalRect(rect);
-        RECT wnd_rc;
-        if (GetClientScreenRect(this, &wnd_rc)) {
-            rect.OffsetRect(wnd_rc.left, wnd_rc.top);
-        }
+    if (this->has_focus != 0) {
+        SdlPlatformSetMouseRect(&rect);
     }
-#endif
-    RECT clip_rc = ToWinRect(rect);
-    ClipCursor(&clip_rc);
 }
 
 #ifndef A2CLIENT
@@ -2874,27 +2813,18 @@ int MainWindow::SetSpeed(int speed) {
 
 // 48cbc8 (client: 490d52)
 BOOL MainWindow::UpdateClipCursor() {
-    if (SdlPlatformIsActive()) {
-#ifdef A2CLIENT
-        if (IsWindowedClientMode()) {
-            SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
-            return TRUE;
-        }
-#endif
-        SdlPlatformSetMouseGrab(true);
+    if (!SdlPlatformIsActive()) {
         return TRUE;
     }
+    SdlPlatformSetMouseRect(nullptr);
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
-        if (GetClientScreenRect(this, &this->clip_cursor_rect)) {
-            if (ShouldClipCursorToClient(this)) {
-                return ClipCursor(&this->clip_cursor_rect);
-            }
-            return TRUE;
-        }
+        SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
+        return TRUE;
     }
 #endif
-    return GetClipCursor(&this->clip_cursor_rect);
+    SdlPlatformSetMouseGrab(true);
+    return TRUE;
 }
 
 
@@ -3892,29 +3822,6 @@ void MainWindow::PlayVideo(int32_t vid_id) {
 
 // 486c6c (client: 48a969)
 LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
-#ifdef A2CLIENT
-    if (IsWindowedClientMode() && tangar_cfg::IsWindowed()) {
-        if (message == WM_SYSCOMMAND && (wParam & 0xFFF0) == SC_KEYMENU) {
-            return 0;
-        }
-        if (message == WM_MOUSEACTIVATE) {
-            s_nonclient_activate = (LOWORD(lParam) != HTCLIENT);
-            if (s_nonclient_activate) {
-                ClipCursor(nullptr);
-            }
-        } else if (message == WM_NCLBUTTONDOWN) {
-            s_nonclient_activate = true;
-            ClipCursor(nullptr);
-        } else if (message == WM_ENTERSIZEMOVE) {
-            s_in_size_move = true;
-            s_nonclient_activate = true;
-            ClipCursor(nullptr);
-        } else if (message == WM_EXITSIZEMOVE) {
-            s_in_size_move = false;
-        }
-    }
-#endif
-
     switch (message) {
     default:
 #ifdef A2CLIENT
@@ -3939,14 +3846,13 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_MOUSEMOVE:
         if (this->vis_root) {
 #ifdef A2CLIENT
-            if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, ScaleMouseLParam(lParam)) != 0) {
+            const LPARAM scaled_lp = ScaleMouseLParam(lParam);
+#else
+            const LPARAM scaled_lp = lParam;
+#endif
+            if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, scaled_lp) != 0) {
                 SetLogicalCursorPos(g_mousept.GetX(), g_mousept.GetY());
             }
-#else
-            if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, lParam) != 0) {
-                SetCursorPos(g_mousept.GetX(), g_mousept.GetY());
-            }
-#endif
         }
 
         g_mousept.ResetUserMsgTimer();
@@ -3955,8 +3861,6 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_LBUTTONDOWN:
 #ifdef A2CLIENT
         if (IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
-            s_nonclient_activate = false;
-            s_in_size_move = false;
             this->ApplyCursorClip();
         }
         if (this->vis_root) {
@@ -3991,8 +3895,6 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_RBUTTONDBLCLK:
 #ifdef A2CLIENT
         if (message == WM_RBUTTONDOWN && IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
-            s_nonclient_activate = false;
-            s_in_size_move = false;
             this->ApplyCursorClip();
         }
         if (this->vis_root) {
@@ -4621,9 +4523,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
                     g_mousept.Update();
                     PresentFrameIfDirty(false);
 
-                    const bool esc_down = SdlPlatformIsActive()
-                        ? SdlPlatformIsKeyDown(VK_ESCAPE)
-                        : (GetAsyncKeyState(VK_ESCAPE) < 0);
+                    const bool esc_down = SdlPlatformIsKeyDown(VK_ESCAPE);
                     if (esc_down) {
                         g_GameStatusCode = SESSION_ERROR_CHAR_STILL_ON_SERVER;
                         PostMessage(MAIN_MSG_LEAVE_TO_NETWORK_MENU, 0, 0);
@@ -4997,25 +4897,6 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     }
 
     LRESULT result = this->DispatchStandardMessage(message, wParam, lParam);
-#ifdef A2CLIENT
-    if (IsWindowedClientMode()) {
-        if ((message == WM_ACTIVATE && (LOWORD(wParam) == WA_INACTIVE || HIWORD(wParam) != 0)) ||
-            (message == WM_ACTIVATEAPP && wParam == FALSE)) {
-            s_nonclient_activate = false;
-            s_in_size_move = false;
-            ClipCursor(nullptr);
-        } else if (message == WM_ACTIVATE || message == WM_ACTIVATEAPP ||
-                   message == WM_MOVE || message == WM_DISPLAYCHANGE) {
-            if (ShouldClipCursorToClient(this)) {
-                if (g_mousept.GetSelectState() != 0 && this->vis_map_context != nullptr) {
-                    this->UpdateMapRect();
-                } else {
-                    this->ApplyCursorClip();
-                }
-            }
-        }
-    }
-#endif
     return result;
 }
 
