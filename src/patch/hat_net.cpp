@@ -102,7 +102,7 @@ bool NetCmdUpdateInfo() {
         for (Player* player : tmp_players) {
             const char* player_nickname = player->name.c_str();
             const char* player_login = player->login.c_str();
-            uint32_t player_id1 = player->hat_char_id1;
+            uint32_t player_id1 = player->hat_player_id;
             uint32_t player_id2 = player->flags;
             pack.WriteString(player_nickname);
             pack.WriteString(player_login != nullptr ? player_login : "");
