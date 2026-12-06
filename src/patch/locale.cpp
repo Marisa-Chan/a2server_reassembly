@@ -3,8 +3,10 @@
 #include "locale.h"
 #include "client_config.h"
 
+#include <SDL3/SDL_locale.h>
+#include <SDL3/SDL_stdinc.h>
 #include <cstdio>
-#include <windows.h>
+#include <cstring>
 
 namespace tangar_locale {
 
@@ -45,8 +47,14 @@ const char* gfx_text_fmt = "main\\graphics\\MainMenu\\text%u.bmp";
 
 void DecideLanguage() {
     if (!tangar_cfg::z_lang_override) {
-        LANGID lid = GetSystemDefaultUILanguage();
-        tangar_cfg::z_russian = (lid == 0x419);
+        int count = 0;
+        SDL_Locale** locales = SDL_GetPreferredLocales(&count);
+        bool is_ru = false;
+        if (locales != nullptr && count > 0 && locales[0] != nullptr && locales[0]->language != nullptr) {
+            is_ru = (SDL_strcasecmp(locales[0]->language, "ru") == 0);
+        }
+        SDL_free(locales);
+        tangar_cfg::z_russian = is_ru;
     }
     bool is_russian = tangar_cfg::z_russian;
 
