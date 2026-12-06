@@ -62,13 +62,14 @@ Inn::Inn(uint8_t type_id, TokenPos* pos) : Building(type_id, pos, 0, 0) {
 
 // 56073e (client: 53940c)
 Inn::~Inn() {
-    auto pos = this->quest_map_per_player.begin();
-    while (pos != this->quest_map_per_player.end()) {
-        uint32_t player_id;
-        QuestMap* qmap;
-        auto _cur_pos = pos++; player_id = _cur_pos->first; qmap = _cur_pos->second;
-        delete qmap;
+    for (const auto& kv : this->quest_map_per_player) {
+        delete kv.second;
     }
+#ifndef A2CLIENT
+    for (const auto& kv : this->rewards_per_player) {
+        delete kv.second;
+    }
+#endif
 }
 
 // Helper: store a new quest as active_quest.
@@ -119,6 +120,7 @@ void Inn::InnCreateQuests(Player* player) {
     if (player == nullptr || player->main_unit == nullptr) {
         return;
     }
+    this->quest_roll_counter_per_player[player->player_id] = 0;
 #endif
     int32_t exp = player->main_unit->experience;
     int max_skill = 0;
@@ -789,15 +791,56 @@ void Inn::InnCreateQuests(Player* player) {
     }
 }
 
+#ifndef A2CLIENT
+bool Inn::HasPlayerInside(uint32_t player_id) {
+    for (Unit* unit : this->unit_list.unit_list) {
+        if (unit != nullptr && unit->pOwner != nullptr && unit->pOwner->player_id == player_id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Inn::ClearPlayerState(uint32_t player_id) {
+    auto unit_it = this->unit_list.unit_list.begin();
+    while (unit_it != this->unit_list.unit_list.end()) {
+        auto cur_it = unit_it++;
+        Unit* unit = *cur_it;
+        if (unit == nullptr || unit->pOwner == nullptr || unit->pOwner->player_id == player_id) {
+            this->unit_list.unit_list.erase(cur_it);
+        }
+    }
+
+    auto quest_it = this->quest_map_per_player.find(player_id);
+    if (quest_it != this->quest_map_per_player.end()) {
+        if (this->quest_map == quest_it->second) {
+            this->quest_map = nullptr;
+        }
+        delete quest_it->second;
+        this->quest_map_per_player.erase(quest_it);
+    }
+
+    auto reward_it = this->rewards_per_player.find(player_id);
+    if (reward_it != this->rewards_per_player.end()) {
+        delete reward_it->second;
+        this->rewards_per_player.erase(reward_it);
+    }
+
+    this->quest_roll_counter_per_player.erase(player_id);
+}
+#endif
+
 // 567d74 (client: 53df77)
 void Inn::RegenTick() {
     // Phase 1: Remove visitors whose owner has disconnected (is_active == 0).
-    auto pos = this->unit_list.unit_list.begin();
-    while (pos != this->unit_list.unit_list.end()) {
-        Unit* unit = *pos++;
+    auto unit_it = this->unit_list.unit_list.begin();
+    while (unit_it != this->unit_list.unit_list.end()) {
+        auto cur_it = unit_it++;
+        Unit* unit = *cur_it;
 #ifndef A2CLIENT
-        if (unit->pOwner == nullptr) {
-            break;
+        if (unit == nullptr || unit->pOwner == nullptr) {
+            this->unit_list.unit_list.erase(cur_it);
+            continue;
         }
 #endif
         if (unit->pOwner->is_active == 0) {
@@ -805,27 +848,41 @@ void Inn::RegenTick() {
         }
     }
 
-    // Phase 2: Tick the quest-roll counter; when it exceeds 120 and the inn is
-    // empty, refresh quests for each player and reset the counter.
+    // Phase 2: Tick the quest-roll counter; when it exceeds the interval and the
+    // visitor has left, refresh candidate quests and reset the counter.
+#ifndef A2CLIENT
+    uint32_t roll_interval = Config::QuestRollInterval;
+    auto quest_it = this->quest_map_per_player.begin();
+    while (quest_it != this->quest_map_per_player.end()) {
+        auto cur_it = quest_it++;
+        uint32_t player_id = cur_it->first;
+        QuestMap* qmap = cur_it->second;
+
+        uint32_t& counter = this->quest_roll_counter_per_player[player_id];
+        counter++;
+        if (counter > roll_interval && !this->HasPlayerInside(player_id)) {
+            qmap->RemovePlayerQuests(player_id);
+            counter = 0;
+        }
+    }
+#else
     this->quest_roll_counter++;
 
-    int roll_interval;
-#ifndef A2CLIENT
-    roll_interval = Config::QuestRollInterval;
-#else
-    roll_interval = Inn::DEFAULT_ROLL_INTERVAL;
-#endif;
+    int32_t roll_interval = Inn::DEFAULT_ROLL_INTERVAL;
 
     if (this->quest_roll_counter > roll_interval && this->unit_list.unit_list.empty()) {
-        auto qpos = this->quest_map_per_player.begin();
-        while (qpos != this->quest_map_per_player.end()) {
+        auto quest_it = this->quest_map_per_player.begin();
+        while (quest_it != this->quest_map_per_player.end()) {
             uint32_t player_id;
             QuestMap* qmap;
-            auto _cur_qpos = qpos++; player_id = _cur_qpos->first; qmap = _cur_qpos->second;
+            auto cur_it = quest_it++;
+            player_id = cur_it->first;
+            qmap = cur_it->second;
             qmap->RemovePlayerQuests(player_id);
         }
         this->quest_roll_counter = 0;
     }
+#endif
 }
 
 // Data arrays for InnReward scroll/book/spell generation.
@@ -1395,7 +1452,13 @@ void Inn::UpdateQuests(Unit* unit) {
             g_NetStru1_main.SendShopTable(unit, inventory, player, ITEM_LIST_INN_REWARDS);
         }
     }
+#ifndef A2CLIENT
+    if (!ListContains(this->unit_list.unit_list, unit)) {
+        this->unit_list.AddTail(unit);
+    }
+#else
     this->unit_list.AddTail(unit);
+#endif
     if (g_Server->multiplayer != 0) {
         unit->RemoveFromMap();
     }

@@ -7,6 +7,9 @@
 #include "effect.h"
 #include "game_app.h"
 #include "group.h"
+#ifndef A2CLIENT
+#include "inn.h"
+#endif
 #include "map_stuff.h"
 #include "net.h"
 #include "quest_map.h"
@@ -44,6 +47,11 @@ static void DetachPlayerOwnedTokens(Player* player) {
                 if (bld != nullptr && bld->pOwner == player) {
                     bld->pOwner = nullptr;
                 }
+#ifndef A2CLIENT
+                if (Inn* inn = dynamic_cast<Inn*>(bld)) {
+                    inn->ClearPlayerState(player->player_id);
+                }
+#endif
             }
         }
         if (g_Server->object_lists->sack_list != nullptr) {

@@ -52,6 +52,9 @@ public:
     QuestMap* quest_map;
     Quest* active_quest;
     uint8_t gap_0xe8[4];
+#ifndef A2CLIENT
+    std::unordered_map<uint32_t, uint32_t> quest_roll_counter_per_player;
+#endif
 
 public:
     virtual void RegenTick() override; // 567d74 (client: 53df77)
@@ -63,6 +66,10 @@ public:
     bool HasQuest(Player* player); // 567b4d (client: 53de79) - Check if this player has a quest taken in this inn.
     Quest* FindActiveQuest(Player* player); // 567a25 (client: 53ddf5) - Find active quest for player at this inn.
     void DeleteCompletedQuests(Player* player); // 567c21 (client: 53dec1)
+#ifndef A2CLIENT
+    bool HasPlayerInside(uint32_t player_id);
+    void ClearPlayerState(uint32_t player_id);
+#endif
 };
 
 
