@@ -103,6 +103,44 @@ uint8_t UnicodeToCp1251(uint32_t cp) {
     }
 }
 
+// Convert a Windows-1251 string to UTF-8 for SDL3 APIs (e.g. window titles).
+std::string Cp1251ToUtf8(const char* text) {
+    static const uint16_t kCp1251Table[64] = {
+        0x0402, 0x0403, 0x201A, 0x0453, 0x201E, 0x2026, 0x2020, 0x2021,
+        0x20AC, 0x2030, 0x0409, 0x2039, 0x040A, 0x040C, 0x040B, 0x040F,
+        0x0452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+        0xFFFD, 0x2122, 0x0459, 0x203A, 0x045A, 0x045C, 0x045B, 0x045F,
+        0x00A0, 0x040E, 0x045E, 0x0408, 0x00A4, 0x0490, 0x00A6, 0x00A7,
+        0x0401, 0x00A9, 0x0404, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x0407,
+        0x00B0, 0x00B1, 0x0406, 0x0456, 0x0491, 0x00B5, 0x00B6, 0x00B7,
+        0x0451, 0x2116, 0x0454, 0x00BB, 0x0458, 0x0405, 0x0455, 0x0457,
+    };
+
+    std::string out;
+    if (text == nullptr) {
+        return out;
+    }
+    for (const uint8_t* p = reinterpret_cast<const uint8_t*>(text); *p != 0; ++p) {
+        uint32_t cp = *p;
+        if (cp >= 0xC0) {
+            cp = 0x0410u + (cp - 0xC0u);
+        } else if (cp >= 0x80) {
+            cp = kCp1251Table[cp - 0x80u];
+        }
+        if (cp < 0x80u) {
+            out.push_back(static_cast<char>(cp));
+        } else if (cp < 0x800u) {
+            out.push_back(static_cast<char>(0xC0u | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        } else {
+            out.push_back(static_cast<char>(0xE0u | (cp >> 12)));
+            out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
+            out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        }
+    }
+    return out;
+}
+
 uint32_t NextUtf8Codepoint(const char*& p) {
     const uint8_t b0 = static_cast<uint8_t>(*p);
     if (b0 == 0) {
@@ -394,7 +432,8 @@ bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const
         }
     }
 
-    g_sdl_window = SDL_CreateWindow(title != nullptr ? title : "Allods", create_w, create_h, flags);
+    const std::string utf8_title = Cp1251ToUtf8(title != nullptr ? title : "Allods");
+    g_sdl_window = SDL_CreateWindow(utf8_title.c_str(), create_w, create_h, flags);
     if (g_sdl_window == nullptr) {
 #ifdef A2CLIENT
         log_format("SDL_CreateWindow failed: %s\n", SDL_GetError());
@@ -473,7 +512,8 @@ void* SdlPlatformGetNativeHwnd() {
 
 void SdlPlatformSetTitle(const char* title) {
     if (g_sdl_window != nullptr && title != nullptr) {
-        SDL_SetWindowTitle(g_sdl_window, title);
+        const std::string utf8_title = Cp1251ToUtf8(title);
+        SDL_SetWindowTitle(g_sdl_window, utf8_title.c_str());
     }
 }
 
