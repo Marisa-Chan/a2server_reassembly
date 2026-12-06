@@ -776,8 +776,9 @@ const char* TokenEntry::GetHintText() {
                 }
             } else {
                 Item* item = g_GameDataRes.CreateItemById(this->item_id);
-                // Byte 0x58 of the derived object: Weapon::range / Armor::slot / Shield::protections[0]
-                mana_str = StrFormat("#%s: %d", TxtFile::AllLines[0x7b], *((uint8_t*)item + 0x58));
+                if (Weapon* weapon = dynamic_cast<Weapon*>(item)) {
+                    mana_str = StrFormat("#%s: %d", TxtFile::AllLines[0x7b], weapon->range);
+                }
                 delete item;
             }
 
