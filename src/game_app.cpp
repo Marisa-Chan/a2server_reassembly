@@ -639,9 +639,6 @@ BOOL GameApp::InitInstance() {
         }
     }
     tangar_cfg::ParseConfig();
-    if (g_IsServer == 0 && !tangar_cfg::IsWindowed()) {
-        SetProcessDPIAware();
-    }
     tangar_cfg::InitClientLogFile();
 #ifdef A2TANGAR_HAT
     tangar_client::CleanupOldUpdateFiles();

@@ -14,6 +14,7 @@
 #include "gfx_presenter.h"
 #include "main_window.h"
 #include "mouse.h"
+#include "res/app_icon_rgba.h"
 #ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/tangar_log.h"
@@ -286,18 +287,9 @@ void SyncNativeWindowState() {
     g_sdl_window_minimized.store(minimized, std::memory_order_release);
 
 #ifdef _WIN32
-    HWND native_hwnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
-    if (native_hwnd != nullptr) {
-        HINSTANCE hinst = ::GetModuleHandleA(nullptr);
-        HICON hicon = ::LoadIconA(hinst, MAKEINTRESOURCEA(109));
-        if (hicon != nullptr) {
-            ::SendMessageA(native_hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hicon));
-            ::SendMessageA(native_hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hicon));
-        }
-    }
     MainWindow* mwnd = GetMainWindow();
     if (mwnd != nullptr) {
-        mwnd->m_hWnd = native_hwnd;
+        mwnd->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
         mwnd->has_focus = has_focus ? 1 : 0;
     }
 #endif
@@ -340,9 +332,9 @@ public:
             return false;
         }
 
-        // OpenGL renderer creation may recreate the underlying native HWND on Windows;
-        // refresh MainWindow::m_hWnd (used by DirectSound) and reapply the window icon.
-        SyncNativeWindowState();
+    // OpenGL renderer creation may recreate the underlying native HWND on Windows;
+    // refresh MainWindow::m_hWnd and focus state.
+    SyncNativeWindowState();
 
         const char* rname = SDL_GetRendererName(this->renderer_);
         this->active_name_ = (rname != nullptr && rname[0] != '\0') ? std::string("sdl:") + rname : "sdl";
@@ -475,6 +467,14 @@ bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const
 
     if (!fullscreen) {
         SDL_SetWindowPosition(g_sdl_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+
+    SDL_Surface* icon_surf = SDL_CreateSurfaceFrom(
+        kAppIconWidth, kAppIconHeight, SDL_PIXELFORMAT_RGBA32,
+        const_cast<uint8_t*>(kAppIconRgba), kAppIconWidth * 4);
+    if (icon_surf != nullptr) {
+        SDL_SetWindowIcon(g_sdl_window, icon_surf);
+        SDL_DestroySurface(icon_surf);
     }
 
     int actual_w = create_w;
