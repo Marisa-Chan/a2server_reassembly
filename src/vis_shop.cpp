@@ -1,6 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -244,9 +244,9 @@ void VisShop::UpdateShopSfx() {
 
     if ((snd_timing_init & 1) == 0) {
         snd_timing_init |= 1;
-        last_snd_time = timeGetTime();
+        last_snd_time = GetTicksMs();
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     uint32_t delay = GetRandS16(30000) + 30000;
     uint32_t compass_flags = this->shop_compass->state;
     if ((compass_flags & 0x10) == 0 && (compass_flags & 0x20) == 0 && (compass_flags & 0x40) == 0) {
@@ -995,21 +995,21 @@ VisShopCompass::VisShopCompass(int32_t _id, int32_t l, int32_t t, int32_t r, int
 
 // 4beb77 (client: 4c353c)
 void VisShopCompass::Draw() {
-    static uint32_t last_frame_tick = timeGetTime() - 100;
-    static uint32_t idle_tick = timeGetTime();
+    static uint32_t last_frame_tick = GetTicksMs() - 100;
+    static uint32_t idle_tick = GetTicksMs();
     Point topleft = this->shop->rect.TopLeft();
     if (this->shop->dialog_active == 0) {
         return;
     }
-    if (timeGetTime() - last_frame_tick >= 100) {
+    if (GetTicksMs() - last_frame_tick >= 100) {
         this->shop->UpdateShopSfx();
-        last_frame_tick = timeGetTime();
+        last_frame_tick = GetTicksMs();
         for (int32_t i = 0; i < 4; i++) {
             if ((this->state & (1 << i)) != 0 && this->direction_frames[i][this->dir_frm[i]] != nullptr) {
                 this->AdvanceDirectionFrames(i);
             }
         }
-        if (timeGetTime() - idle_tick >= (uint32_t)(rand() % 5 * 1000 + 5000) &&
+        if (GetTicksMs() - idle_tick >= (uint32_t)(rand() % 5 * 1000 + 5000) &&
             (this->state & 0x10) == 0 && (this->state & 0x20) == 0 && (this->state & 0x40) == 0) {
             this->state |= 0x10;
         }
@@ -1017,14 +1017,14 @@ void VisShopCompass::Draw() {
             this->AdvanceCenterFrame();
             if (this->center_frm == 0x1C) {
                 this->state &= ~0x10;
-                idle_tick = timeGetTime();
+                idle_tick = GetTicksMs();
                 this->center_frm = 0;
             }
         } else if (this->state & 0x20) {
             this->center_frm++;
             if (this->center_frm == 0xC) {
                 this->state &= ~0x20;
-                idle_tick = timeGetTime();
+                idle_tick = GetTicksMs();
                 this->center_frm = 0;
                 this->FreeYesFrames();
             }
@@ -1032,7 +1032,7 @@ void VisShopCompass::Draw() {
             this->center_frm++;
             if (this->center_frm == 0xC) {
                 this->state &= ~0x40;
-                idle_tick = timeGetTime();
+                idle_tick = GetTicksMs();
                 this->center_frm = 0;
                 this->FreeNoFrames();
             }
@@ -1357,23 +1357,23 @@ VisShopCompassDruid::VisShopCompassDruid(int32_t _id, int32_t l, int32_t t, int3
 
 // 4c30b4 (client: 4c7a6d)
 void VisShopCompassDruid::Draw() {
-    static uint32_t last_frame_tick = timeGetTime() - 100;
-    static uint32_t idle_tick = timeGetTime();
+    static uint32_t last_frame_tick = GetTicksMs() - 100;
+    static uint32_t idle_tick = GetTicksMs();
     Point topleft = this->shop->rect.TopLeft();
     if (this->shop->dialog_active == 0) {
         return;
     }
-    if (timeGetTime() - last_frame_tick >= 100) {
+    if (GetTicksMs() - last_frame_tick >= 100) {
         this->shop->UpdateShopSfx();
-        last_frame_tick = timeGetTime();
-        if (timeGetTime() - idle_tick >= (uint32_t)(rand() % 5 * 1000 + 5000) &&
+        last_frame_tick = GetTicksMs();
+        if (GetTicksMs() - idle_tick >= (uint32_t)(rand() % 5 * 1000 + 5000) &&
             (this->state & 0x10) == 0 && (this->state & 0x20) == 0) {
             this->state |= 0x10 << (GetRandS16(2) & 0x1F);
         }
         if (this->state & 0x30) {
             this->AdvanceCenterFrame();
             if (this->center_frm == 0) {
-                idle_tick = timeGetTime();
+                idle_tick = GetTicksMs();
             }
         }
     }
@@ -1568,23 +1568,23 @@ void VisShopCompassKaarg::LoadBaseGfx() {
 
 // 4c608e (client: 4caa2b)
 void VisShopCompassKaarg::Draw() {
-    static uint32_t last_frame_tick = timeGetTime() - 100;
-    static uint32_t idle_tick = timeGetTime();
+    static uint32_t last_frame_tick = GetTicksMs() - 100;
+    static uint32_t idle_tick = GetTicksMs();
     Point topleft = this->shop->rect.TopLeft();
     if (this->shop->dialog_active == 0) {
         return;
     }
-    if (timeGetTime() - last_frame_tick >= 100) {
+    if (GetTicksMs() - last_frame_tick >= 100) {
         this->shop->UpdateShopSfx();
-        last_frame_tick = timeGetTime();
-        if (timeGetTime() - idle_tick >= (uint32_t)(rand() % 5 * 1000 + 5000) &&
+        last_frame_tick = GetTicksMs();
+        if (GetTicksMs() - idle_tick >= (uint32_t)(rand() % 5 * 1000 + 5000) &&
             (this->state & 0x10) == 0 && (this->state & 0x20) == 0) {
             this->state |= 0x10 << (GetRandS16(2) & 0x1F);
         }
         if (this->state & 0x30) {
             this->AdvanceCenterFrame();
             if (this->center_frm == 0) {
-                idle_tick = timeGetTime();
+                idle_tick = GetTicksMs();
             }
         }
         if (this->wpn_tail_frame == 0) {
@@ -2351,9 +2351,9 @@ void VisShopDruid::UpdateShopSfx() {
 
     if ((snd_timing_init & 1) == 0) {
         snd_timing_init |= 1;
-        last_snd_time = timeGetTime();
+        last_snd_time = GetTicksMs();
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     GetRandS16(30000);
     if ((this->shop_compass->state & 0x10) != 0 && this->shop_compass->center_frm == 1) {
         this->snd_pov1->Play();
@@ -2376,7 +2376,7 @@ void VisShopDruid::UpdateShopSfx() {
         (void)bird;
 #endif
         this->next_bird = GetRandS16(2000) + 2000;
-        this->bird_tick = timeGetTime();
+        this->bird_tick = GetTicksMs();
     }
     if (now - this->tool_tick > (uint32_t)this->next_tool) {
         int32_t tool = GetRandS16(4) + 1;
@@ -2400,7 +2400,7 @@ void VisShopDruid::UpdateShopSfx() {
         (void)tool;
 #endif
         this->next_tool = GetRandS16(2000) + 2000;
-        this->tool_tick = timeGetTime();
+        this->tool_tick = GetTicksMs();
     }
 }
 
@@ -2478,9 +2478,9 @@ void VisShopDruid::DoOpen() {
     PlayAmbientSfx(&this->snd_inshop);
 
     this->next_bird = GetRandS16(2000) + 2000;
-    this->bird_tick = timeGetTime();
+    this->bird_tick = GetTicksMs();
     this->next_tool = GetRandS16(2000) + 2000;
-    this->tool_tick = timeGetTime();
+    this->tool_tick = GetTicksMs();
 
     if (this->snd_start != nullptr && this->snd_start->FindPlayingChannel() == nullptr) {
         this->snd_start->Play(g_SoundSettings.speech_pos, 0, 0, 0x80, 0);
@@ -2604,9 +2604,9 @@ void VisShopKaarg::UpdateShopSfx() {
 
     if ((snd_timing_init & 1) == 0) {
         snd_timing_init |= 1;
-        last_snd_time = timeGetTime();
+        last_snd_time = GetTicksMs();
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     GetRandS16(30000);
     if ((this->shop_compass->state & 0x10) != 0 && this->shop_compass->center_frm == 1) {
         this->snd_pov1->Play();
@@ -2624,7 +2624,7 @@ void VisShopKaarg::UpdateShopSfx() {
             this->snd_voice[2]->Play();
         }
         this->next_voice = GetRandS16(2000) + 2000;
-        this->voice_tick = timeGetTime();
+        this->voice_tick = GetTicksMs();
     }
     if (now - this->tool_tick > (uint32_t)this->next_tool) {
         int32_t tool = GetRandS16(4) + 1;
@@ -2643,7 +2643,7 @@ void VisShopKaarg::UpdateShopSfx() {
             break;
         }
         this->next_tool = GetRandS16(2000) + 2000;
-        this->tool_tick = timeGetTime();
+        this->tool_tick = GetTicksMs();
     }
 }
 
@@ -2767,9 +2767,9 @@ void VisShopKaarg::DoOpen() {
     PlayAmbientSfx(&this->snd_inshop);
 
     this->next_voice = GetRandS16(2000) + 2000;
-    this->voice_tick = timeGetTime();
+    this->voice_tick = GetTicksMs();
     this->next_tool = GetRandS16(2000) + 2000;
-    this->tool_tick = timeGetTime();
+    this->tool_tick = GetTicksMs();
 
     if (this->snd_start != nullptr && this->snd_start->FindPlayingChannel() == nullptr) {
         this->snd_start->Play(g_SoundSettings.speech_pos, 0, 0, 0x80, 0);

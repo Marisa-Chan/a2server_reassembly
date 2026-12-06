@@ -1,6 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -119,16 +119,16 @@ void VisTown::DoOpen() {
         this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str.c_str());
         this->AddChild(this->tips);
     }
-    this->last_bird = timeGetTime();
+    this->last_bird = GetTicksMs();
     this->guard_frame = this->spr_guard->GetFrameCount() - 1;
     this->guard_frame_step = 0;
     this->town_anim |= 0x400;
     this->dervish_frame = 0;
-    this->bbird_last_tick = timeGetTime();
+    this->bbird_last_tick = GetTicksMs();
     this->bbird_delay = GetRandS16(2000) + 2000;
     this->spr_cur_bbird = this->spr_bbird[0];
     this->bbird_frame = -1;
-    this->horse_last_tick = timeGetTime();
+    this->horse_last_tick = GetTicksMs();
     this->horse_delay = GetRandS16(2000) + 2000;
     this->spr_cur_horse = this->spr_horse[0];
     this->horse_frame = -1;
@@ -291,7 +291,7 @@ int32_t VisTown::StartBirdFlight() {
         CSound::Play((CSound&)this->sounds[4]);
     }
     int32_t delay = GetRandS16(2000) + 1000;
-    this->last_bird = timeGetTime();
+    this->last_bird = GetTicksMs();
     this->bird_frame0 = 0;
     this->bird_frame1 = 0;
     this->bird_frame2 = 0;
@@ -316,7 +316,7 @@ void VisTown::DrawBirdFlock() {
         if (done_count == this->active_bird) {
             this->town_anim &= ~0x80u;
         }
-        this->last_bird = timeGetTime();
+        this->last_bird = GetTicksMs();
     }
 }
 
@@ -332,13 +332,13 @@ void VisTown::Draw() {
     }
     if ((anim_init_flags & 1) == 0) {
         anim_init_flags |= 1;
-        hover_tick = timeGetTime();
+        hover_tick = GetTicksMs();
     }
     if ((anim_init_flags & 2) == 0) {
         anim_init_flags |= 2;
         bird_anim_delay = (uint32_t)(GetRandS16(2000) + 1000);
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if ((now - hover_tick) > 0x43) {
         Point pt(g_mousept.GetX(), g_mousept.GetY());
         this->UpdateHoverState(pt);
@@ -349,7 +349,7 @@ void VisTown::Draw() {
             this->town_anim |= 0x20;
         }
         this->AdvanceAnims();
-        hover_tick = timeGetTime();
+        hover_tick = GetTicksMs();
     }
     this->UpdateAmbientEvents();
     if ((now - this->last_bird) > bird_anim_delay && (this->town_anim & 0x80) == 0) {
@@ -516,7 +516,7 @@ void VisTown::UpdateHoverState(Point pos) {
 
 // 4d12cb (client: 4d5c02)
 void VisTown::UpdateAmbientEvents() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if ((now - this->bbird_last_tick) > (uint32_t)this->bbird_delay) {
         this->bbird_delay = GetRandS16(5000) + 2000;
         this->bbird_last_tick = now;
@@ -706,7 +706,7 @@ void VisTown::AdvanceFlugelAnim() {
 void VisTown::AdvanceBlackBirdAnim() {
     if (this->spr_cur_bbird != nullptr && (this->town_anim & 0x200) != 0 && this->bbird_frame != -1) {
         this->bbird_frame++;
-        this->bbird_last_tick = timeGetTime();
+        this->bbird_last_tick = GetTicksMs();
         if (this->spr_cur_bbird->GetFrameCount() <= this->bbird_frame) {
             this->bbird_frame = -1;
             this->town_anim &= ~0x200u;
@@ -719,7 +719,7 @@ void VisTown::AdvanceBlackBirdAnim() {
 void VisTown::AdvanceHorseAnim() {
     if (this->spr_cur_horse != nullptr && (this->town_anim & 0x100) != 0 && this->horse_frame != -1) {
         this->horse_frame++;
-        this->horse_last_tick = timeGetTime();
+        this->horse_last_tick = GetTicksMs();
         if (this->spr_cur_horse->GetFrameCount() <= this->horse_frame) {
             this->horse_frame = -1;
             this->town_anim &= ~0x100u;
@@ -1360,7 +1360,7 @@ void VisTownKaarg::UpdateAmbientEvents() {
     static uint32_t voice_delay; // 666994
     static uint32_t bird_delay; // 6669B0
 
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if ((now - this->dervish_tick) > (uint32_t)this->dervish_delay) {
         this->dervish_delay = GetRandS16(500) + 0xE74;
         this->dervish_tick = now;
@@ -1405,7 +1405,7 @@ void VisTownKaarg::UpdateAmbientEvents() {
             CSound::Play((CSound&)this->snd_voice[2]);
         }
         voice_delay = (uint32_t)(GetRandS16(2000) + 2000);
-        this->last_bird = timeGetTime();
+        this->last_bird = GetTicksMs();
     }
     if ((now - this->bird_snd_tick) > bird_delay) {
         switch (GetRandS16(4)) {
@@ -1423,11 +1423,11 @@ void VisTownKaarg::UpdateAmbientEvents() {
             break;
         }
         bird_delay = (uint32_t)(GetRandS16(2000) + 2000);
-        this->bird_snd_tick = timeGetTime();
+        this->bird_snd_tick = GetTicksMs();
     }
     if ((now - this->dervish_snd_tick) > 45000) {
         CSound::Play((CSound&)this->snd_dervish);
-        this->dervish_snd_tick = timeGetTime();
+        this->dervish_snd_tick = GetTicksMs();
     }
     if ((this->town_anim & 0x800) != 0) {
         switch (this->fighter_frame) {
@@ -1569,13 +1569,13 @@ void VisTownKaarg::DoOpen() {
     }
     this->girl2_frame = -1;
     this->girl2_group = -1;
-    this->bbird_last_tick = timeGetTime();
+    this->bbird_last_tick = GetTicksMs();
     this->bbird_delay = GetRandS16(2000) + 2000;
-    this->girl2_tick = timeGetTime();
+    this->girl2_tick = GetTicksMs();
     this->girl2_delay = GetRandS16(2000) + 2000;
-    this->guard_tick = timeGetTime();
+    this->guard_tick = GetTicksMs();
     this->guard_delay = GetRandS16(2000) + 2000;
-    this->dervish_tick = timeGetTime();
+    this->dervish_tick = GetTicksMs();
     this->dervish_delay = GetRandS16(500) + 4000;
     this->hovered_action_mask = -1;
     LockBackSurface();
@@ -1601,18 +1601,18 @@ void VisTownKaarg::Draw() {
     }
     if ((anim_init_flags & 1) == 0) {
         anim_init_flags |= 1;
-        hover_tick = timeGetTime();
+        hover_tick = GetTicksMs();
     }
     if ((anim_init_flags & 2) == 0) {
         anim_init_flags |= 2;
         bird_anim_delay = (uint32_t)(GetRandS16(2000) + 1000);
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if ((now - hover_tick) > 100) {
         Point pt(g_mousept.GetX(), g_mousept.GetY());
         this->UpdateHoverState(pt);
         this->AdvanceAnims();
-        hover_tick = timeGetTime();
+        hover_tick = GetTicksMs();
     }
     this->UpdateAmbientEvents();
     LockBackSurface();
@@ -1944,7 +1944,7 @@ void VisTownDruid::UpdateHoverState(Point pos) {
             case 2:
                 if (this->shop_group != 2 && old_mask != this->hovered_action_mask) {
                     StopSfx(&this->snd_shop);
-                    this->shop_tick = timeGetTime();
+                    this->shop_tick = GetTicksMs();
                     this->shop_group = 2;
                     this->shop_frame = -1;
                     this->town_anim |= mask;
@@ -1963,7 +1963,7 @@ void VisTownDruid::UpdateHoverState(Point pos) {
             case 3:
                 if (this->tavern_group != 2 && old_mask != this->hovered_action_mask) {
                     StopSfx(&this->snd_tavern);
-                    this->tavern_tick = timeGetTime();
+                    this->tavern_tick = GetTicksMs();
                     this->tavern_group = 2;
                     this->tavern_frame = -1;
                     this->town_anim |= mask;
@@ -2006,7 +2006,7 @@ void VisTownDruid::UpdateAmbientEvents() {
     static uint32_t bird_delay; // 6669A4
     static uint32_t tree_delay; // 6669B4
 
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     Point pt(g_mousept.GetX(), g_mousept.GetY());
     int32_t mask = this->HitTestHotspot(pt);
     if ((now - this->shop_tick) > (uint32_t)this->shop_delay) {
@@ -2057,17 +2057,17 @@ void VisTownDruid::UpdateAmbientEvents() {
             CSound::Play((CSound&)this->snd_bird[2]);
         }
         bird_delay = (uint32_t)(GetRandS16(2000) + 2000);
-        this->last_bird = timeGetTime();
+        this->last_bird = GetTicksMs();
     }
     if ((now - this->tree_tick) > tree_delay) {
         int32_t tree_index = GetRandS16(4);
         CSound::Play((CSound&)this->snd_tree[tree_index]);
         tree_delay = (uint32_t)(GetRandS16(2000) + 2000);
-        this->tree_tick = timeGetTime();
+        this->tree_tick = GetTicksMs();
     }
     if ((now - this->wolf_tick) > 60000) {
         CSound::Play((CSound&)this->snd_wolf);
-        this->wolf_tick = timeGetTime();
+        this->wolf_tick = GetTicksMs();
     }
     if ((now - this->bug_tick) > (uint32_t)this->bug_delay) {
         int32_t bug_index = GetRandS16(3) + 1;
@@ -2081,7 +2081,7 @@ void VisTownDruid::UpdateAmbientEvents() {
         this->bug_variant = bug_index - 1;
         this->town_anim |= 0x80;
         this->bug_delay = GetRandS16(10000) + 10000;
-        this->bug_tick = timeGetTime();
+        this->bug_tick = GetTicksMs();
     }
     if (this->lizard_variant == -1) {
         int32_t roll = GetRandS16(0xF) + 1;
@@ -2115,18 +2115,18 @@ void VisTownDruid::Draw() {
     }
     if ((anim_init_flags & 1) == 0) {
         anim_init_flags |= 1;
-        hover_tick = timeGetTime();
+        hover_tick = GetTicksMs();
     }
     if ((anim_init_flags & 2) == 0) {
         anim_init_flags |= 2;
         bird_anim_delay = (uint32_t)(GetRandS16(2000) + 1000);
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if ((now - hover_tick) > 100) {
         Point pt(g_mousept.GetX(), g_mousept.GetY());
         this->UpdateHoverState(pt);
         this->AdvanceAnims();
-        hover_tick = timeGetTime();
+        hover_tick = GetTicksMs();
     }
     this->UpdateAmbientEvents();
     LockBackSurface();
@@ -2194,15 +2194,15 @@ void VisTownDruid::DoOpen() {
         this->tips = new VisTipsDialog(0x467, 0x148, 0, 0x280, 0xC8, str.c_str());
         this->AddChild(this->tips);
     }
-    this->shop_tick = timeGetTime();
+    this->shop_tick = GetTicksMs();
     this->shop_delay = GetRandS16(2000) + 2000;
-    this->tavern_tick = timeGetTime();
+    this->tavern_tick = GetTicksMs();
     this->tavern_delay = GetRandS16(2000) + 2000;
-    this->last_bird = timeGetTime();
-    this->tree_tick = timeGetTime();
-    this->wolf_tick = timeGetTime();
+    this->last_bird = GetTicksMs();
+    this->tree_tick = GetTicksMs();
+    this->wolf_tick = GetTicksMs();
     this->bug_delay = GetRandS16(5000) + 7000;
-    this->bug_tick = timeGetTime();
+    this->bug_tick = GetTicksMs();
     this->bug_frame = -1;
     this->lizard_frame = -1;
     this->hovered_action_mask = -1;

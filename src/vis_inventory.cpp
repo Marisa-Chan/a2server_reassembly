@@ -3,7 +3,7 @@
 #include "patch/hotkeys.h"
 #endif
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"

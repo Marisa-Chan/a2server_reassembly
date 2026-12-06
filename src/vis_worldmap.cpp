@@ -3,7 +3,7 @@
 #include "patch/locale.h"
 #endif
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -490,12 +490,12 @@ int32_t VisGlobalMap::OnRButtonDown(uint32_t wparam, Point pos) {
 int32_t VisGlobalMap::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     if ((gmap_repaint_init & 1) == 0) {
         gmap_repaint_init |= 1;
-        gmap_repaint_ts = timeGetTime() - 100;
+        gmap_repaint_ts = GetTicksMs() - 100;
     }
     if (msg == VIS_MSG_FRAME_TICK) {
-        if (timeGetTime() - gmap_repaint_ts >= 100) {
+        if (GetTicksMs() - gmap_repaint_ts >= 100) {
             this->Redraw();
-            gmap_repaint_ts = timeGetTime();
+            gmap_repaint_ts = GetTicksMs();
         }
     }
     return VisScreen::MsgProc(msg, wparam, lparam);

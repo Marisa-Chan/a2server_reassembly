@@ -1,7 +1,7 @@
 #include "constants.h"
 #include "gameobj.h"
 #include "main_window.h"
-#include <timeapi.h>
+#include "core/time_util.h"
 #include "item.h"
 #include "game_app.h"
 #include "spell.h"
@@ -3367,7 +3367,7 @@ void CUnit::SpawnSpellProjectile() {
 // 469535 (client: 46d2b5)
 void CUnit::PlayHitSound(int32_t kind) {
     if (0 < kind && kind < 3) {
-        uint32_t now = timeGetTime();
+        uint32_t now = GetTicksMs();
         if (now - this->lastVoicePlaybackTick < 1500) {
             return;
         }
@@ -3539,7 +3539,7 @@ void CUnit::UpdateTileLayer() {
 
 // 4698c0 (client: 46d63c)
 void CUnit::PlayAttackVoice() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - this->lastVoicePlaybackTick < 3000) {
         return;
     }
@@ -3563,7 +3563,7 @@ void CUnit::PlayAttackVoice() {
 
 // 46999f (client: 46d719)
 void CUnit::PlayMoveVoice() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - this->lastVoicePlaybackTick < 3000) {
         return;
     }
@@ -3587,7 +3587,7 @@ void CUnit::PlayMoveVoice() {
 
 // 469a7e (client: 46d7f6)
 void CUnit::PlaySwarmVoice() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - this->lastVoicePlaybackTick < 3000) {
         return;
     }
@@ -3611,7 +3611,7 @@ void CUnit::PlaySwarmVoice() {
 
 // 469b5d (client: 46d8d3)
 void CUnit::PlaySelectVoice() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - this->lastVoicePlaybackTick < 2000) {
         return;
     }
@@ -4097,7 +4097,7 @@ void CUnit::SetSelected(int32_t selected) {
 
 // 469c3c (client: 46d9b0)
 void CUnit::PlayDefendVoice() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - this->lastVoicePlaybackTick < 3000) {
         return;
     }
@@ -4116,7 +4116,7 @@ void CUnit::PlayDefendVoice() {
 
 // 469cf5 (client: 46da67)
 void CUnit::PlayRetreatVoice() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - this->lastVoicePlaybackTick < 3000) {
         return;
     }
@@ -4135,7 +4135,7 @@ void CUnit::PlayRetreatVoice() {
 
 // 469dae (client: 46db1e)
 void CUnit::PlayPickupVoice() {
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - this->lastVoicePlaybackTick < 3000) {
         return;
     }

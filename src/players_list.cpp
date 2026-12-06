@@ -18,6 +18,7 @@
 #include "world.h"
 #if !defined(A2CLIENT) || defined(A2TANGAR_HAT)
 #include "patch/player_info.h"
+#include "core/time_util.h"
 #endif
 
 // Clear any remaining pOwner references on dead corpses, pooled summons,
@@ -242,7 +243,7 @@ void PlayersList::ProcessPlayerTimeouts() {
     while (player != nullptr) {
         // Inactivity timer check.
         if (player->afk_expire_tick != 0) {
-            uint32_t now = GetTickCount();
+            uint32_t now = GetTicksMs();
             if (now > player->afk_expire_tick) {
                 // Timer expired.
                 // part_of_camp hook (534E87): forced save upon AFK

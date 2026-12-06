@@ -24,6 +24,7 @@
 #include "../players_list.h"
 #include "../server.h"
 #include "../unit.h"
+#include "core/time_util.h"
 
 namespace tangar_hat {
 
@@ -221,7 +222,7 @@ bool NetHatInit() {
 
     Connected = true;
     Receiver.Connect(Socket);
-    LastUpdate = GetTickCount();
+    LastUpdate = GetTicksMs();
     netlog::logf("EVT", "hat control layer connected (socket=%llx)",
                  (unsigned long long)Socket);
 
@@ -237,7 +238,7 @@ bool NetHatInit() {
         if (!NetCmdUpdateInfo()) {
             Connected = false;
         }
-        LastUpdate = GetTickCount();
+        LastUpdate = GetTicksMs();
     }
 
     return true;
@@ -254,11 +255,11 @@ bool NetHatProcess() {
         return false;
     }
 
-    if (GetTickCount() - LastUpdate > 15000 && HaveInfo) {
+    if (GetTicksMs() - LastUpdate > 15000 && HaveInfo) {
         if (!NetCmdUpdateInfo()) {
             Connected = false;
         }
-        LastUpdate = GetTickCount();
+        LastUpdate = GetTicksMs();
     }
 
     Packet pack;
@@ -366,10 +367,10 @@ void NetHatShutdown() {
 
 void NetRegularProc() {
     if (ControlPort != 0 && !ControlAddr.empty() && !ShuttingDown) {
-        if (!NetHatProcess() && (GetTickCount() - LastReconnect > 5000)) {
+        if (!NetHatProcess() && (GetTicksMs() - LastReconnect > 5000)) {
             NetHatShutdown();
             NetHatInit(); // reconnect
-            LastReconnect = GetTickCount();
+            LastReconnect = GetTicksMs();
         }
     }
 }

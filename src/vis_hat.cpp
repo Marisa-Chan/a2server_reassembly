@@ -1,6 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -154,7 +154,7 @@ void HatBrowserProgress::Init(const char* hst) {
     InitBuf(send_buf.data(), send_len);
 
     active = 1;
-    timestamp = GetTickCount();
+    timestamp = GetTicksMs();
 }
 
 
@@ -171,7 +171,7 @@ void HatBrowserProgress::PingServer() {
     send_buf[2] = 0;
     send_buf[3] = 0;
 
-    *(uint32_t *)(send_buf.data() + 8) = GetTickCount();
+    *(uint32_t *)(send_buf.data() + 8) = GetTicksMs();
     *(uint16_t*)(send_buf.data() + 6) = send_serial;
 
     send_serial++;
@@ -179,7 +179,7 @@ void HatBrowserProgress::PingServer() {
     *(uint16_t*)(send_buf.data() + 2) = CalcCrc(send_buf.data(), send_len);
 
     int32_t res = sendto(sock, (char*)send_buf.data(), send_len, 0, (sockaddr*)&send_addr, 0x10);
-    timestamp = GetTickCount();
+    timestamp = GetTicksMs();
 
     if (res == -1) {
         if (WSAGetLastError() == WSAETIMEDOUT)
@@ -190,7 +190,7 @@ void HatBrowserProgress::PingServer() {
     }
 
     err = recvfrom(sock, (char*)recv_buf.data(), recv_buf.size(), 0, (sockaddr*)&recv_addr, &recv_addr_len);
-    timestamp = GetTickCount();
+    timestamp = GetTicksMs();
 
     if (err == -1) {
         if (WSAGetLastError() == WSAETIMEDOUT) {

@@ -43,6 +43,7 @@
 #include "patch/damage_filter.h"
 #include "patch/player_info.h"
 #include "patch/tangar_log.h"
+#include "core/time_util.h"
 
 // 6cdb98
 std::array<std::string, 10> MALE_HUMAN_NAMES = {"", "Biker", "Vasya", "Duke Killer", "Samuil", "Danath", "Legolas", "Fat Sam", "Ragnar", "Sir Gerald"};
@@ -1397,7 +1398,7 @@ int32_t Unit::ReturnToMap() {
             if (this->pOwner != nullptr && this == this->pOwner->main_unit) {
                 if (PlayerInfo* pi = PI_Get(this->pOwner)) {
                     pi->ShouldReturn = true;
-                    pi->LastReturn = GetTickCount();
+                    pi->LastReturn = GetTicksMs();
                     Printf("Warning: unit of player %s couldn't return to map.", this->pOwner->name.c_str());
                 }
             }
@@ -2932,7 +2933,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
     }
 
     // Trigger periodic save when XP is gained in tournament mode.
-    if (new_exp != 0 && g_Server->multiplayer != 0 && GetTickCount() - this->pOwner->last_save_tick > 15000) {
+    if (new_exp != 0 && g_Server->multiplayer != 0 && GetTicksMs() - this->pOwner->last_save_tick > 15000) {
         g_Server->SaveCharacter(this);
     }
 }

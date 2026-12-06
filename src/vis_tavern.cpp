@@ -1,6 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include <algorithm>
 #include <vector>
@@ -1408,14 +1408,14 @@ void VisTavScene::Draw() {
     if (!tavscene_statics_inited) {
         tavscene_statics_inited = true;
         tavscene_anim_delay = 3000 + rand() / 16;
-        uint32_t t = timeGetTime();
+        uint32_t t = GetTicksMs();
         tavscene_frame_ts = t;
         tavscene_anims_ts = t;
         tavscene_state_ts = t;
         tavscene_ambient_ts = t;
     }
 
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - tavscene_ambient_ts > 10000) {
         CSound::Play(this->vis_tav->sounds[2]);
         tavscene_ambient_ts = now;
@@ -1828,7 +1828,7 @@ void VisTavScene::DrawQuestRoster() {
             }
 
             if (entry->flg & ItemWireFlags::FLAG_MAGIC_EFFECTS) {
-                uint32_t t = GetTickCount() / 120;
+                uint32_t t = GetTicksMs() / 120;
                 int32_t cell_x = tav_topleft.x + pt.x;
                 int32_t cell_y = tav_topleft.y + pt.y;
                 static const uint32_t sparkle_alpha[7] = {0x3F, 0x7F, 0xBF, 0xFF, 0xBF, 0x7F, 0x3F};
@@ -1934,14 +1934,14 @@ void VisTavSceneDruid::Draw() {
     if (!tavscene_druid_statics_inited) {
         tavscene_druid_statics_inited = true;
         tavscene_druid_anim_delay = 3200 + rand() / 16;
-        uint32_t t = timeGetTime();
+        uint32_t t = GetTicksMs();
         tavscene_druid_frame_ts = t;
         tavscene_druid_anims_ts = t;
         tavscene_druid_state_ts = t;
         tavscene_druid_ambient_ts = t;
     }
 
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     LockBackSurface();
     Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
@@ -2101,7 +2101,7 @@ void VisTavSceneDruid::Draw() {
             break;
         }
         this->ambient_interval = GetRandS16(2000) + 2000;
-        this->ambient_last_tick = timeGetTime();
+        this->ambient_last_tick = GetTicksMs();
     }
 }
 
@@ -2113,7 +2113,7 @@ VisTavSceneDruid::~VisTavSceneDruid() {}
 // 4a05a0 (client: 4a45ce)
 VisTavSceneDruid::VisTavSceneDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisTav* tav)
 : VisTavScene(_id, l, t, r, b, tav) {
-    this->ambient_last_tick = timeGetTime();
+    this->ambient_last_tick = GetTicksMs();
     this->ambient_interval = GetRandS16(2000) + 2000;
     this->bmp_flash = nullptr;
 }
@@ -2190,14 +2190,14 @@ void VisTavSceneKaarg::Draw() {
     if (!tavscene_kaarg_statics_inited) {
         tavscene_kaarg_statics_inited = true;
         tavscene_kaarg_unused_rand = rand() / 0x41;
-        uint32_t t = timeGetTime();
+        uint32_t t = GetTicksMs();
         tavscene_kaarg_frame_ts = t;
         tavscene_kaarg_unused_ts1 = t;
         tavscene_kaarg_state_ts = t;
         tavscene_kaarg_unused_ts2 = t;
     }
 
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     LockBackSurface();
     Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
@@ -2361,7 +2361,7 @@ void VisTavSceneKaarg::Draw() {
             break;
         }
         this->ambient2_interval = GetRandS16(2000) + 2000;
-        this->ambient2_last_tick = timeGetTime();
+        this->ambient2_last_tick = GetTicksMs();
     }
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE && now - this->ambient1_last_tick > this->ambient1_interval) {
@@ -2380,7 +2380,7 @@ void VisTavSceneKaarg::Draw() {
             break;
         }
         this->ambient1_interval = GetRandS16(2000) + 2000;
-        this->ambient1_last_tick = timeGetTime();
+        this->ambient1_last_tick = GetTicksMs();
     }
 
     CVisualObject::Draw();
@@ -2390,9 +2390,9 @@ void VisTavSceneKaarg::Draw() {
 // 4a2aa4 (client: 4a6ad2)
 VisTavSceneKaarg::VisTavSceneKaarg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisTav* tav)
 : VisTavScene(_id, l, t, r, b, tav) {
-    this->ambient1_last_tick = timeGetTime();
+    this->ambient1_last_tick = GetTicksMs();
     this->ambient1_interval = GetRandS16(2000) + 2000;
-    this->ambient2_last_tick = timeGetTime();
+    this->ambient2_last_tick = GetTicksMs();
     this->ambient2_interval = GetRandS16(2000) + 2000;
 }
 

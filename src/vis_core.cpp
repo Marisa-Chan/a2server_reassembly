@@ -1,5 +1,5 @@
 #include "vis_core.h"
-#include <timeapi.h>
+#include "core/time_util.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
@@ -1994,8 +1994,8 @@ void VisTextBox::ReadData(const void* buf) {
 
 // 4daa2b (client: 4df3b0)
 int32_t VisTextBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    if (msg == VIS_MSG_CURSOR_BLINK && (timeGetTime() - this->cursor_blink_ts) > 500) {
-        this->cursor_blink_ts = timeGetTime();
+    if (msg == VIS_MSG_CURSOR_BLINK && (GetTicksMs() - this->cursor_blink_ts) > 500) {
+        this->cursor_blink_ts = GetTicksMs();
         this->cursor_blink = 1 - this->cursor_blink;
 
         if (this->TestFlags(FLAG_ENABLED)) {
@@ -2017,7 +2017,7 @@ int32_t VisTextBox::OnMouseMove(uint32_t wparam, Point pos) {
         this->parent->FocusTo(this, true);
     }
 
-    this->cursor_blink_ts = timeGetTime();
+    this->cursor_blink_ts = GetTicksMs();
 
     if ((wparam & 1) == 0) {
         return 0;
@@ -2063,7 +2063,7 @@ int32_t VisTextBox::OnLButtonDown(uint32_t wparam, Point pos) {
         return 0;
     }
 
-    this->cursor_blink_ts = timeGetTime();
+    this->cursor_blink_ts = GetTicksMs();
 
     this->cursor_pos = this->GetCursorPosByX(pos.x);;
 
@@ -2085,7 +2085,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
         return 0;
     }
 
-    this->cursor_blink_ts = timeGetTime();
+    this->cursor_blink_ts = GetTicksMs();
 
     int32_t res = 0;
 
@@ -2230,7 +2230,7 @@ int32_t VisTextBox::OnChar(uint32_t wparam) {
         return 0;
     }
 
-    this->cursor_blink_ts = timeGetTime();
+    this->cursor_blink_ts = GetTicksMs();
 
 #ifdef A2CLIENT
     if (wparam >= ' ' && wparam != '~') {
@@ -2308,7 +2308,7 @@ void VisTextBox::InsertChar(int32_t chr) {
 
 // 4daab3 (client: 4df438)
 void VisTextBox::ResetBlink() {
-    this->cursor_blink_ts = timeGetTime();
+    this->cursor_blink_ts = GetTicksMs();
     this->cursor_blink = 1;
 }
 

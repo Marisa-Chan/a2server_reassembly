@@ -52,6 +52,7 @@
 #include "patch/hat_net.h"
 
 #include "patch/netlog.h"
+#include "core/time_util.h"
 
 namespace {
 // Netlog direction tag for a CLlDriver TCP socket, by peer port: the HAT
@@ -1566,7 +1567,7 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
     if (this == &HatConnector) {
         LogMessage("Connection with hat has been lost.");
         if (g_Server) {
-            g_Server->hat_disconnect_tick = GetTickCount();
+            g_Server->hat_disconnect_tick = GetTicksMs();
         }
         return;
     }
@@ -2760,9 +2761,9 @@ int CLlDriver::EnumSessions(CLlNetSession** sessions, int* num, CBUPDATECALLBACK
         timeout = caps.dwTimeout;
     }
 
-    uint32_t t1 = GetTickCount();
+    uint32_t t1 = GetTicksMs();
     while (true) {
-        uint32_t t2 = GetTickCount();
+        uint32_t t2 = GetTicksMs();
         if (t2 - t1 >= timeout) {
             break;
         }
@@ -3297,7 +3298,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
         }
 
         if (fd.fd_count == 0) {
-            Sleep(10);
+            SleepMs(10);
             continue;
         }
 
@@ -3315,7 +3316,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
             if (drv->listen_socket.is_in_use == 1) {
                 ReportWarning("CLlDriverAcceptThreadTcp().\nSelect error.\n");
             }
-            Sleep(1);
+            SleepMs(1);
             continue;
         }
 
@@ -3806,7 +3807,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
             NetPacketBuffer* buf = *pos++;
             if (buf->pktid == *(uint32_t*)data) {
                 uint32_t latency = 0;
-                const uint32_t ticks = GetTickCount();
+                const uint32_t ticks = GetTicksMs();
                 if (buf->timestamp < ticks) {
                     latency = ticks - buf->timestamp;
                 }
@@ -3838,7 +3839,7 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
 
     while (this->dplay4->Send(this->listen_socket.player_dpid, from, 0, data, 8) == DPERR_BUSY) {
         ReportWarning("CLlDriver::HandleMessageDp().\nDirectPlay is busy, I go to sleep for 10ms.\n");
-        Sleep(10);
+        SleepMs(10);
     }
 
     uint32_t pktid = buf->pktid;
@@ -4311,7 +4312,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
         return 0;
     }
 
-    uint32_t currentTick = GetTickCount();
+    uint32_t currentTick = GetTicksMs();
     if (this->guaranteed == 0) {
         if (buffer) {
             buffer->timestamp = currentTick;
@@ -4414,7 +4415,7 @@ int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
         HRESULT res = this->dplay4->Send(this->listen_socket.player_dpid, to, (this->guaranteed != 0 ? DPSEND_GUARANTEED : 0), &buffer->full_data, tosentsz);
         while (this->guaranteed != 0 && res == DPERR_BUSY) { //if guaranteed try and try if BUSY
             ReportWarning("CLlDriver::SendDataDp().\nDirectPlay is busy, I go to sleep for 10ms.\n");
-            Sleep(10);
+            SleepMs(10);
             res = this->dplay4->Send(this->listen_socket.player_dpid, to, (this->guaranteed != 0 ? DPSEND_GUARANTEED : 0), &buffer->full_data, tosentsz);
         }
 
@@ -4483,7 +4484,7 @@ void CLlDriver::SendAllPendingDp(A2NetSock* sock) {
                 break;
             }
 
-            Sleep(10);
+            SleepMs(10);
         }
     }
 }

@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <typeinfo>
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "core/text_file.h"
 #include "server.h"
@@ -2868,7 +2868,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
         g_Server->PumpNetwork();
     }
     
-    uint32_t stime = timeGetTime();
+    uint32_t stime = GetTicksMs();
 #ifndef A2CLIENT
     while (g_NetStru1_local.GetClientsPktNum() == 0) {
 
@@ -2876,7 +2876,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
             return 0;
         }
 
-        if (g_CmdTimeout < timeGetTime() - stime) {
+        if (g_CmdTimeout < GetTicksMs() - stime) {
             g_GameStatusCode = SESSION_ERROR_SERVER_NO_RESPONSE;
             return 0;
         }
@@ -2902,7 +2902,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
                 return 0;
             }
 
-            if (g_CmdTimeout < timeGetTime() - stime) {
+            if (g_CmdTimeout < GetTicksMs() - stime) {
                 g_GameStatusCode = SESSION_ERROR_SERVER_NO_RESPONSE;
                 return 0;
             }
@@ -5172,7 +5172,7 @@ void VisPlayingArea::UpdateMapCursor() {
 // 404e1a (client: 404eb5)
 void VisPlayingArea::DrawTerrainFull() {
     GetMainWindow();
-    timeGetTime();
+    GetTicksMs();
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
@@ -5304,7 +5304,7 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
 // 40587b (client: 405908)
 void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
     GetMainWindow();
-    timeGetTime();
+    GetTicksMs();
     //this->scenario->GetMapHeights();
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
@@ -5469,7 +5469,7 @@ void VisPlayingArea::RenderWorldFrame() {
     // to g_scrollintv milliseconds between steps
     {
         static uint32_t tangar_last_scroll_time = 0;
-        uint32_t now = timeGetTime();
+        uint32_t now = GetTicksMs();
         if (now - tangar_last_scroll_time < tangar_cfg::g_scrollintv) {
             this->scroll_dx = 0;
             this->scroll_dy = 0;
@@ -6078,7 +6078,7 @@ void VisPlayingArea::RenderWorldFrame() {
     TakeDamage::DrawDamages(&this->damage_labels);
     this->msglog.Draw();
     this->fps_frames++;
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (this->fps_last_tick == 0) {
         this->fps_last_tick = now;
     }
@@ -7968,7 +7968,7 @@ void VisPlayingArea::UpdateAmbientSounds() {
         local_d8 = true;
     }
 
-    bool local_10 = timeGetTime() > this->ambient_sound_deadline;
+    bool local_10 = GetTicksMs() > this->ambient_sound_deadline;
     if (local_d8 || local_10) {
         if (local_d8) {
             this->ambient_view_x = this->view_x;
@@ -8182,7 +8182,7 @@ void VisPlayingArea::UpdateAmbientSounds() {
             }
 
             smpl->Play(g_SoundSettings.sfx_pos, local_28, 0, 220);
-            this->ambient_sound_deadline = timeGetTime() + 5000 + rand() / 7;
+            this->ambient_sound_deadline = GetTicksMs() + 5000 + rand() / 7;
         }
     }
 }

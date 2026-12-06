@@ -84,6 +84,7 @@
 #include "patch/hat_net.h"
 #include "patch/ctl_handle.h"
 #include "main_window.h"
+#include "core/time_util.h"
 
 // ---- Global variables used by JoinPlayer ----
 UnitList* g_ServerUnits;  // pending-unit list
@@ -5169,7 +5170,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             g_NetStru1_main.SendUnitUpdate(human, nullptr,
                                     update_mask | human->item_op_dirty_flags,
                                     equip_mask, bag_pos, bag_pos + bag_pos_delta);
-            DWORD tick = GetTickCount();
+            DWORD tick = GetTicksMs();
             if (tick - human->pOwner->last_save_tick > 15000 || to_type == TRANSFER_DST_GROUND) {
                 this->SaveCharacter(human);
             }
@@ -5236,7 +5237,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 this->object_lists->sack_list->DumpInventoryAt(unit->position, nullptr, amount, 1);
             }
 
-            if (GetTickCount() - unit->pOwner->last_save_tick > 15000) {
+            if (GetTicksMs() - unit->pOwner->last_save_tick > 15000) {
                 this->SaveCharacter((Humanoid*)unit);
             }
             break;
@@ -5305,7 +5306,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
             shop->ConfirmBuy(unit);
-            if (GetTickCount() - unit->pOwner->last_save_tick > 15000) {
+            if (GetTicksMs() - unit->pOwner->last_save_tick > 15000) {
                 this->SaveCharacter((Humanoid*)unit);
             }
             break;
@@ -5333,7 +5334,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
             shop->ConfirmSell(unit);
-            if (GetTickCount() - unit->pOwner->last_save_tick > 15000) {
+            if (GetTicksMs() - unit->pOwner->last_save_tick > 15000) {
                 this->SaveCharacter((Humanoid*)unit);
             }
             break;
@@ -5758,7 +5759,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                                             (packet_2dwords->param2 >> 8) & 0xff );
             g_NetStru1_main.SendTickPacket(human->pOwner);
 
-            if (GetTickCount() - human->pOwner->last_save_tick > 15000) {
+            if (GetTicksMs() - human->pOwner->last_save_tick > 15000) {
                 this->SaveCharacter(human);
             }
         }
@@ -6573,7 +6574,7 @@ void Server::HatKeepaliveTick() {
         return;
     }
 
-    DWORD tick_count = GetTickCount();
+    DWORD tick_count = GetTicksMs();
 
     if (tick_count - this->hat_announce_tick > 60000) {
         this->hat_announce_tick = tick_count;
@@ -6783,7 +6784,7 @@ void Server::SaveCharacter(Humanoid* humanoid) {
 #endif
 
     Player* player = humanoid->pOwner;
-    player->last_save_tick = GetTickCount();
+    player->last_save_tick = GetTicksMs();
 
     PacketUnitStateVec equip_pkt;
     PacketUnitStateVec inv_pkt;
@@ -7069,7 +7070,7 @@ void Server::ServerTic() {
         if (g_PlayerInfo[i].Class->is_ai || g_PlayerInfo[i].Class->main_unit == nullptr) {
             continue;
         }
-        if (g_PlayerInfo[i].ShouldReturn && GetTickCount() - g_PlayerInfo[i].LastReturn > 5000) {
+        if (g_PlayerInfo[i].ShouldReturn && GetTicksMs() - g_PlayerInfo[i].LastReturn > 5000) {
             if ((g_PlayerInfo[i].Class->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0 ||
                 g_PlayerInfo[i].Class->main_unit->ReturnToMap() != 0) {
                 g_PlayerInfo[i].ShouldReturn = false;
@@ -7079,13 +7080,13 @@ void Server::ServerTic() {
 #ifdef A2TANGAR_HAT
     // imp_ServerTic callback (4FBB79), Tangar only: step scanrange and yield.
     tangar_scanrange::SR_Step();
-    Sleep(1);
+    SleepMs(1);
 #endif
     if (this->has_world_state == 0) {
         return;
     }
 
-    uint32_t tick_count = GetTickCount();
+    uint32_t tick_count = GetTicksMs();
     static uint32_t tick_after_5min = 0;
 
     if (tick_count - tick_after_5min > 300000) {
@@ -7195,7 +7196,7 @@ void Server::ServerTic() {
         this->tick16++;
     }
 
-    uint32_t dt = GetTickCount();
+    uint32_t dt = GetTicksMs();
     this->window_ms += (dt - tick_count);
     if ((this->tick & 0xf) == 15) {
         this->last_window_ms = this->window_ms;
@@ -7412,25 +7413,25 @@ void Server::ProcessHatConnections() {
             } else {
                 first_client = CHlDriver::HatConnector.active_connects.front();
             }
-            if ((first_client == nullptr || first_client->is_claimed == 0) && GetTickCount() - this->hat_logged_in > 30000) {
+            if ((first_client == nullptr || first_client->is_claimed == 0) && GetTicksMs() - this->hat_logged_in > 30000) {
                 g_HatLLDriver.Close();
                 CHlDriver::HatConnector.ProcessConnections();
-                this->hat_disconnect_tick = GetTickCount();
+                this->hat_disconnect_tick = GetTicksMs();
                 this->hat_logged_in = 0;
                 LogMessage(std::string("Login to hat failed. Hat does not respond."));
             }
         }
-        if (GetTickCount() - this->hat_ping_tick > 15000) {
+        if (GetTicksMs() - this->hat_ping_tick > 15000) {
             CHlDriver::HatConnector.SendServerTickFlush(1, 0);
-            this->hat_ping_tick = GetTickCount();
+            this->hat_ping_tick = GetTicksMs();
         }
     } else {
-        if (this->hat_disconnect_tick != 0 && GetTickCount() - this->hat_disconnect_tick > g_ServerConfig.reconnect_delay * 60000) {
+        if (this->hat_disconnect_tick != 0 && GetTicksMs() - this->hat_disconnect_tick > g_ServerConfig.reconnect_delay * 60000) {
             if (!this->ConnectToHat()) {
-                this->hat_disconnect_tick = GetTickCount();
+                this->hat_disconnect_tick = GetTicksMs();
             } else {
                 this->hat_disconnect_tick = 0;
-                this->hat_logged_in = GetTickCount();
+                this->hat_logged_in = GetTicksMs();
             }
         }
     }

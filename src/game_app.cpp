@@ -10,7 +10,7 @@
 
 #include <cmath>
 #include <filesystem>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "core/text_file.h"
 
@@ -635,7 +635,7 @@ BOOL GameApp::InitInstance() {
     if (stmp != nullptr && (stmp[6] == ' ' || stmp[6] == '\t')) {
         int32_t delay = atoi(stmp + 6);
         if (delay > 0 && delay <= 60000) {
-            Sleep(static_cast<DWORD>(delay));
+            SleepMs(static_cast<DWORD>(delay));
         }
     }
     tangar_cfg::ParseConfig();
@@ -1002,7 +1002,7 @@ int GameApp::Run() {
 
     BOOL bIdle = TRUE;
     LONG lIdleCount = 0;
-    uint32_t last_idle_ts = timeGetTime();
+    uint32_t last_idle_ts = GetTicksMs();
 
     auto is_idle_msg = [](uint32_t message) -> bool {
         if (message == WM_MOUSEMOVE || message == WM_NCMOUSEMOVE || message == WM_PAINT) {
@@ -1041,7 +1041,7 @@ int GameApp::Run() {
             if (!this->OnIdle(lIdleCount++)) {
                 bIdle = FALSE;
             }
-            last_idle_ts = timeGetTime();
+            last_idle_ts = GetTicksMs();
         }
 
         if (this->main_window == nullptr || IsAppQuitting()) {
@@ -1081,7 +1081,7 @@ int GameApp::Run() {
             }
 
             if (bIdle && next_os_event_is_mousemove()) {
-                uint32_t now = timeGetTime();
+                uint32_t now = GetTicksMs();
                 if (pumped >= 8 || now - last_idle_ts >= 8) {
                     if (!this->OnIdle(lIdleCount++)) {
                         bIdle = FALSE;
@@ -1089,7 +1089,7 @@ int GameApp::Run() {
                     if (this->main_window == nullptr || IsAppQuitting()) {
                         return this->ExitInstance();
                     }
-                    last_idle_ts = timeGetTime();
+                    last_idle_ts = GetTicksMs();
                     pumped = 0;
                     if (!HasQueuedMainWindowMessage() && !has_os_event()) {
                         break;
@@ -1119,7 +1119,7 @@ BOOL GameApp::OnIdle(LONG lCount) {
 
             mwnd->vis_map_context->ProcessPackets(0);
         } else {
-            uint32_t tick = GetTickCount();
+            uint32_t tick = GetTicksMs();
             if (tick - idle_tick > 62) {
                 g_Server->PumpNetwork();
                 mwnd->vis_map_context->ProcessPackets(0);
@@ -1131,7 +1131,7 @@ BOOL GameApp::OnIdle(LONG lCount) {
             if (ShouldRenderFrame()) {
                 mwnd->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
             } else {
-                Sleep(1);
+                SleepMs(1);
             }
         }
 
@@ -1238,7 +1238,7 @@ int IsLateCampaignMission() {
 
 // 5421e9 (client: 5296c9)
 void SrandInit() {
-    srand(timeGetTime());
+    srand(GetTicksMs());
 }
 
 // Returns rand() / 32767.0 in [0, 1].

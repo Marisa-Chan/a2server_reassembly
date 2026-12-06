@@ -234,7 +234,6 @@ set(A2_LINK_LIBS
     comdlg32.lib
     wininet.lib
     ws2_32.lib
-    winmm.lib
     ole32.lib
     comctl32.lib
     legacy_stdio_definitions.lib

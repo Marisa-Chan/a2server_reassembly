@@ -6,7 +6,7 @@
 #include <windows.h>
 
 #include <stdio.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 #include <vector>
 
 #include "../gameobj.h"
@@ -501,16 +501,16 @@ void Load() {
     SetClipRect(saved_clip);
     g_selDrawBitmap = saved_target;
     // The first highlight comes one period after the menu is shown.
-    g_highlight_deadline = timeGetTime() + kHighlightPeriod;
+    g_highlight_deadline = GetTicksMs() + kHighlightPeriod;
 }
 
 void Draw(int32_t left, int32_t top) {
     if (g_IsServer != 0 || g_selDrawBitmap.lpSurface == nullptr) {
         return;
     }
-    if ((int32_t)(timeGetTime() - g_highlight_deadline) >= 0) {
+    if ((int32_t)(GetTicksMs() - g_highlight_deadline) >= 0) {
         g_highlighted = NextHighlighted();
-        g_highlight_deadline = timeGetTime() + kHighlightPeriod;
+        g_highlight_deadline = GetTicksMs() + kHighlightPeriod;
     }
     uint16_t* surface = (uint16_t*)g_selDrawBitmap.lpSurface;
     const int32_t pitch = g_selDrawBitmap.lPitch / 2;

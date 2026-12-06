@@ -10,6 +10,7 @@
 #include "patch/flags.h"
 #include "patch/tangar_log.h"
 #include "patch/config_new.h"
+#include "core/time_util.h"
 
 // 5a5047 (client: 5731b7)
 Settings::Settings() {
@@ -249,7 +250,7 @@ void Player::AddMoney(int32_t amount, uint32_t notify_flag) {
 // 534b17 (client: none) - Initialize inactivity timer (sets this+0A90h/0A94h from GetTickCount)
 void Player::StartAfkTimer() {
     if (this->afk_expire_tick == 0) {
-        this->afk_expire_tick = GetTickCount() + 30500;
+        this->afk_expire_tick = GetTicksMs() + 30500;
         this->afk_notify_tick = this->afk_expire_tick - 35500;
     }
 }

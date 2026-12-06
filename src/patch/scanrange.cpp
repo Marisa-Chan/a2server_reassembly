@@ -18,6 +18,7 @@
 #include "../player.h"
 #include "../token.h"
 #include "../map_stuff.h"
+#include "core/time_util.h"
 
 namespace tangar_scanrange {
 
@@ -60,7 +61,7 @@ static void SR_UpdateUnit(Unit* unit) {
         return;
     }
     // number of milliseconds from the moment the system was started
-    uint32_t ticks_count = GetTickCount();
+    uint32_t ticks_count = GetTicksMs();
     bool dCalc = false;
     for (int i = 0; i < 32; i++) {
         if (!g_PlayerInfo[i].Exists) {
@@ -148,7 +149,7 @@ bool SR_CheckVision(Player* player, uint8_t check_x, uint8_t check_y) {
     if (!SR_CheckValid(check_x, check_y)) {
         return false;
     }
-    uint32_t ticks_count = GetTickCount();
+    uint32_t ticks_count = GetTicksMs();
     for (int32_t x = -1; x <= 1; x++) {
         for (int32_t y = -1; y <= 1; y++) {
             if (ticks_count - pi->Vision[check_x + x][check_y + y] <= 3000) {
@@ -165,7 +166,7 @@ void SR_DumpToFile(Player* player) {
     if (pi == nullptr) {
         return;
     }
-    uint32_t ticks_count = GetTickCount(); // ms from the moment the system was started
+    uint32_t ticks_count = GetTicksMs(); // ms from the moment the system was started
 
     Log() << "SR_DumpToFile: dump initiated (for player " << player->name.c_str() << ").";
 

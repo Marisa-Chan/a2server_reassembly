@@ -5,7 +5,7 @@
 #include "resource.h"
 
 #include <SDL3/SDL.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include <algorithm>
 #include <cmath>
@@ -898,7 +898,7 @@ void MusicPlayer::SetUpdateProc() {
         mwnd->SetMusicProc(MusicUpdaterProc);
     }
 
-    const uint32_t now = timeGetTime();
+    const uint32_t now = GetTicksMs();
     this->last_update_time = now;
     this->next_update_time = now + this->buffer_time;
 }
@@ -998,7 +998,7 @@ void MusicPlayer::Update(uint32_t tm) {
 // 45a99c (client: 45e5cc)
 void MusicPlayer::MusicUpdaterProc() {
     if (Player != nullptr) {
-        Player->Update(timeGetTime());
+        Player->Update(GetTicksMs());
     }
 }
 
@@ -1194,7 +1194,7 @@ void SfxBank::Unload() {
 
 // replaces 45c489 (client: 4600b7) - SDL3 audio
 int InitSound(HWND /*hwnd*/, int channels, const void* /*lpGuid*/) {
-    srand(timeGetTime());
+    srand(GetTicksMs());
 
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         g_dsound_channels = nullptr;

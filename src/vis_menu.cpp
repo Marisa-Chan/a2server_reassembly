@@ -5,7 +5,7 @@
 #include "patch/menu.h"
 #endif
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -1802,7 +1802,7 @@ int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             this->Redraw();
         }
 
-        if (this->timeoutTicks < timeGetTime() - this->timeoutStart) {
+        if (this->timeoutTicks < GetTicksMs() - this->timeoutStart) {
             GetMainWindow()->PostMessage(MAIN_MSG_ADVANCE_LOGO, this->step, 0);
             this->timeoutTicks = 0x7fffffff;
         }
@@ -1814,7 +1814,7 @@ int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
     case VIS_MSG_LOGO_SET_TIMEOUT:
         this->timeoutTicks = wparam;
-        this->timeoutStart = timeGetTime();
+        this->timeoutStart = GetTicksMs();
         break;
 
     case VIS_MSG_LOGO_SET_STEP:
@@ -1868,21 +1868,21 @@ void VisStartGame::Draw() {
     }
     if ((startgame_init_flags & 2) == 0) {
         startgame_init_flags |= 2;
-        startgame_blind_ts = timeGetTime();
+        startgame_blind_ts = GetTicksMs();
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     Point screen_pt = this->rect.TopLeft();
     int32_t screen_x = screen_pt.x;
     int32_t screen_y = screen_pt.y;
 
     if ((startgame_init_flags & 4) == 0) {
         startgame_init_flags |= 4;
-        startgame_frame_ts = timeGetTime();
+        startgame_frame_ts = GetTicksMs();
     }
-    if (timeGetTime() - startgame_frame_ts <= 0x43) {
+    if (GetTicksMs() - startgame_frame_ts <= 0x43) {
         return;
     }
-    startgame_frame_ts = timeGetTime();
+    startgame_frame_ts = GetTicksMs();
 
     if (g_mousept.GetCursorSprite() != g_Cursors[CURSOR_SELECT]->GetSprite()) {
         g_Cursors[CURSOR_SELECT]->Use();
@@ -2222,13 +2222,13 @@ uint32_t VisStartGame::DrawTipsHighlight(uint32_t hotspot) {
 
     if ((startgame_tips_init_flags & 1) == 0) {
         startgame_tips_init_flags |= 1;
-        startgame_tips_show_ts = timeGetTime();
+        startgame_tips_show_ts = GetTicksMs();
     }
     if ((startgame_tips_init_flags & 2) == 0) {
         startgame_tips_init_flags |= 2;
-        startgame_tips_frame_ts = timeGetTime();
+        startgame_tips_frame_ts = GetTicksMs();
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     if (now - startgame_tips_show_ts < 500) {
         startgame_tips_frame_ts = now;
         return now;
@@ -3395,10 +3395,10 @@ void VisCredits::Draw() {
     static uint32_t credits_scroll_time = 0; // 659958
     if (credits_timing_init == 0) {
         credits_timing_init = 1;
-        credits_scroll_time = timeGetTime();
+        credits_scroll_time = GetTicksMs();
     }
 
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     int32_t line_height = g_font1->GetHeight();
     int32_t left = this->rect.TopLeft().x;
     int32_t top = this->rect.TopLeft().y;
@@ -3454,7 +3454,7 @@ void VisCredits::Draw() {
         this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
     }
 
-    credits_scroll_time = timeGetTime();
+    credits_scroll_time = GetTicksMs();
 }
 
 // 43c438 (client: 43e848)
@@ -3670,7 +3670,7 @@ VisDropGold::~VisDropGold() {
 // 432d58 (client: 434e90)
 void VisStartGameTextBox::Draw() {
     Point tl = this->screen->GetRect().TopLeft();
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
 
     std::string str;
 
@@ -3766,7 +3766,7 @@ void VisStartGameTextBox::InitTextBox() {
     this->clr_inactive = palette_paris_daisy->GetPalette(0);
     this->clr = this->clr_inactive;
     this->is_active = 1;
-    this->ts = timeGetTime();
+    this->ts = GetTicksMs();
     this->flags |= 2;
 }
 
@@ -3774,7 +3774,7 @@ void VisStartGameTextBox::InitTextBox() {
 // 432b33 (client: 434c63)
 void VisStartGameTextBox::AcceptChar(uint8_t ch) {
     this->is_active = 1;
-    this->ts = timeGetTime();
+    this->ts = GetTicksMs();
 #ifdef A2CLIENT
     if (ch >= ' ' && ch != '~') {
 #else

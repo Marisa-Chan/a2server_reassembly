@@ -26,6 +26,7 @@
 #include "unit_list.h"
 #include "world.h"
 #include "map_stuff.h"
+#include "core/time_util.h"
 
 #ifndef A2CLIENT
 #include "patch/config_new.h"
@@ -1490,7 +1491,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         break;
                     }
                     case Quest::KIND_DELIVER_MAIL: { // DeliverMail
-                        this->active_quest->progress = GetTickCount();
+                        this->active_quest->progress = GetTicksMs();
                         break;
                     }
                     case Quest::KIND_INTERCEPT_UNIT: { // Intercept unit

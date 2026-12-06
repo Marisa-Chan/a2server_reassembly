@@ -12,6 +12,7 @@
 #include "server.h"
 #include "unit.h"
 #include "player.h"
+#include "core/time_util.h"
 
 void* g_ItemNamePktData; // Area for item names.
 
@@ -283,9 +284,9 @@ Item* Item::Equip(Unit* pUnit) {
     // Retail dereferences pOwner unconditionally. The client-side roster preview
     // (CGameSession::LoadCharacterRosterEntry) equips save-file items on an ownerless
     // Human, so a stat potion in the equipment stream crashes the client on login.
-    if (stat_bottle && pUnit->pOwner != nullptr && (GetTickCount() - pUnit->pOwner->last_save_tick > 15000)) {
+    if (stat_bottle && pUnit->pOwner != nullptr && (GetTicksMs() - pUnit->pOwner->last_save_tick > 15000)) {
 #else
-    if (stat_bottle && (GetTickCount() - pUnit->pOwner->last_save_tick > 15000)) {
+    if (stat_bottle && (GetTicksMs() - pUnit->pOwner->last_save_tick > 15000)) {
 #endif
         g_Server->SaveCharacter(static_cast<Humanoid*>(pUnit));
     }

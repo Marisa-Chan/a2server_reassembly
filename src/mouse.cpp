@@ -4,7 +4,7 @@
 #include "gfx.h"
 #include "game_app.h"
 #include "main_window.h"
-#include <timeapi.h>
+#include "core/time_util.h"
 #include "sdl_platform.h"
 #include "server.h"
 
@@ -58,7 +58,7 @@ void CMousePointer::CheckHintValues() {
 
 // 426ce2 (client: 428c10)
 void CMousePointer::DrawToScreen() {
-    uint32_t ts = timeGetTime();
+    uint32_t ts = GetTicksMs();
     if (this->frame_delay < ts - this->frame_ts) {
         this->frame_ts = ts;
         this->frame++;
@@ -88,7 +88,7 @@ void CMousePointer::ForceDisableHint() {
 
 // 42707e (client: 428fac)
 void CMousePointer::ResetUserMsgTimer() {
-    this->user_msg_ts = timeGetTime();
+    this->user_msg_ts = GetTicksMs();
     this->user_msg_delay = 150;
 }
 
@@ -98,7 +98,7 @@ void CMousePointer::ResetStates() {
         std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
         this->select_frame_state = 0;
         this->mouse_hint_time = 0;
-        this->mouse_hint_ts = timeGetTime();
+        this->mouse_hint_ts = GetTicksMs();
     }
     MarkFrameDirty();
 }
@@ -166,7 +166,7 @@ void CMousePointer::Update() {
         return;
     }
 
-    uint32_t ts = timeGetTime();
+    uint32_t ts = GetTicksMs();
 
     MainWindow* wnd = GetMainWindow();
 
@@ -181,7 +181,7 @@ void CMousePointer::Update() {
             {
                 std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
                 this->mouse_hint_time = 0;
-                this->mouse_hint_ts = timeGetTime();
+                this->mouse_hint_ts = GetTicksMs();
                 this->hint_state = 0;
                 this->pos = pt;
                 this->select_frame_rect.SetRect(this->select_frame_rect.left, this->select_frame_rect.top, this->pos.x, this->pos.y);
@@ -242,7 +242,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
 
     bool anim_changed = false;
     if (this->cursor_visible && this->cursor_sprite != nullptr && this->frame_count > 1) {
-        uint32_t ts = timeGetTime();
+        uint32_t ts = GetTicksMs();
         if (this->frame_delay < ts - this->frame_ts) {
             this->frame_ts = ts;
             this->frame++;

@@ -34,6 +34,7 @@
 #include "../net.h"
 #include "../packet.h"
 #include "../vis_core.h"
+#include "core/time_util.h"
 
 namespace tangar_client {
 
@@ -1821,7 +1822,7 @@ void AddProgressBytes(DownloadPoolContext* ctx, double delta_bytes, uint64_t net
     }
     if (net_bytes > 0) {
         g_updater_progress.window_bytes += net_bytes;
-        uint32_t now = GetTickCount();
+        uint32_t now = GetTicksMs();
         uint32_t elapsed = now - g_updater_progress.last_ticks;
         if (elapsed >= 500u || g_updater_progress.speed == 0) {
             uint64_t bps = elapsed > 0
@@ -1894,7 +1895,7 @@ StageOutcome StageSingleFile(DownloadPoolContext* ctx, HINTERNET* raw_conn_slot,
                 InternetCloseHandle(*raw_conn_slot);
                 *raw_conn_slot = nullptr;
             }
-            Sleep(static_cast<DWORD>(150 * attempt));
+            SleepMs(static_cast<DWORD>(150 * attempt));
         }
 
         if (*raw_conn_slot == nullptr) {
@@ -2084,7 +2085,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         return static_cast<DWORD>(pass_through_rc);
     }
 
-    uint32_t check_start_ms = GetTickCount();
+    uint32_t check_start_ms = GetTicksMs();
 
     UpdateCache cache;
     LoadUpdateCache(&cache);
@@ -2144,7 +2145,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         if (IsExistingDirectory(kUpdaterStageDir)) {
             RemoveDirectoryRecursive(kUpdaterStageDir);
         }
-        uint32_t elapsed_ms = GetTickCount() - check_start_ms;
+        uint32_t elapsed_ms = GetTicksMs() - check_start_ms;
         log_format(
             "[autoupdate] Got 304 Not Modified, local version %s is up to date (%u ms)\n",
             cache.commit_sha.c_str(),
@@ -2177,7 +2178,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         if (IsExistingDirectory(kUpdaterStageDir)) {
             RemoveDirectoryRecursive(kUpdaterStageDir);
         }
-        uint32_t elapsed_ms = GetTickCount() - check_start_ms;
+        uint32_t elapsed_ms = GetTicksMs() - check_start_ms;
         log_format("[autoupdate] Up to date at %s (%u ms)\n", remote_commit_sha.c_str(), elapsed_ms);
         params->result = 1;
         return 1;
@@ -2295,7 +2296,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         if (IsExistingDirectory(kUpdaterStageDir)) {
             RemoveDirectoryRecursive(kUpdaterStageDir);
         }
-        uint32_t elapsed_ms = GetTickCount() - check_start_ms;
+        uint32_t elapsed_ms = GetTicksMs() - check_start_ms;
         log_format(
             "[autoupdate] Verified %zu managed files: all match %s (%u ms)\n",
             remote_entries.size(),
@@ -2349,7 +2350,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         {
             std::lock_guard<std::mutex> lock(g_updater_mutex);
             g_updater_progress = UpdaterProgress();
-            g_updater_progress.last_ticks = GetTickCount();
+            g_updater_progress.last_ticks = GetTicksMs();
             g_updater_progress.ftotal = IntSize(files_to_download);
             g_updater_progress.fnow = 0;
             g_updater_progress.dltotal = batch_bytes > 0.0
@@ -2887,7 +2888,7 @@ bool RunAutoUpdater(MainWindow* wnd) {
         if (quit_requested) {
             break;
         }
-        Sleep(1);
+        SleepMs(1);
     }
 
     WaitForSingleObject(thread, INFINITE);

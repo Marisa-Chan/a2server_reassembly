@@ -12,7 +12,7 @@
 #include <ctime>
 #include <cstdio>
 #include <commctrl.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 #include <windowsx.h>
 #include "smacker_player.h"
 #include "core/text_file.h"
@@ -924,7 +924,7 @@ void MainWindow::PlayDefaultMusic() {
 
 // 490f6c (client: 49547a)
 int32_t MainWindow::WaitHatConnection() {
-    uint32_t start_time = timeGetTime();
+    uint32_t start_time = GetTicksMs();
     g_GameStatusCode = SESSION_ERROR_NONE;
 
 #ifdef A2CLIENT
@@ -943,7 +943,7 @@ int32_t MainWindow::WaitHatConnection() {
             break;
         }
 
-        if (g_CmdTimeout < timeGetTime() - start_time) {
+        if (g_CmdTimeout < GetTicksMs() - start_time) {
             VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(0x12), nullptr, 0);
             this->ModalScreen(mbox);
 #ifndef A2CLIENT
@@ -1287,7 +1287,7 @@ int32_t MainWindow::ConnectToServerAddress() {
 #ifdef A2CLIENT
     g_NetStru1_local.SendServerConnectHatTicket(this->m_GameSession.hat_ticket, 0);
 #endif
-    uint32_t start_time = timeGetTime();
+    uint32_t start_time = GetTicksMs();
     g_GameStatusCode = SESSION_ERROR_NONE;
 
     while (true) {
@@ -1311,7 +1311,7 @@ int32_t MainWindow::ConnectToServerAddress() {
             return 1;
         }
 
-        if (g_CmdTimeout < timeGetTime() - start_time) {
+        if (g_CmdTimeout < GetTicksMs() - start_time) {
             break;
         }
         g_mousept.Update();
@@ -1489,7 +1489,7 @@ void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
                 }
             } else {
                 this->unlimited_speed = 0;
-                this->tick_anchor_time = timeGetTime();
+                this->tick_anchor_time = GetTicksMs();
                 this->game_tic_counter = 0;
                 this->gap_0x43c = 0;
             }
@@ -2491,12 +2491,12 @@ void MainWindow::IdleLoop() {
         // Calculate next tick time
         uint32_t next_tick_time = static_cast<uint32_t>(this->last_tic_time)
             + static_cast<uint32_t>((this->game_tic_counter + 1) * this->game_tic_time);
-        DWORD current_time = GetTickCount();
+        DWORD current_time = GetTicksMs();
 
         if (this->last_tic_time != 0x7fffffff && static_cast<int32_t>(current_time - next_tick_time) >= 0) {
             // Initialize timestamp on first tick
             if (this->game_tic_counter == 0) {
-                this->last_tic_time = GetTickCount();
+                this->last_tic_time = GetTicksMs();
             }
             
             // Increment and wrap tick counter (0-15)
@@ -2647,13 +2647,13 @@ void MainWindow::IdleLoop() {
             
             // Calculate sleep time for timing control
             int32_t desired_time = this->last_tic_time + (this->game_tic_counter + 1) * this->game_tic_time;
-            int32_t sleep_time = desired_time - GetTickCount();
+            int32_t sleep_time = desired_time - GetTicksMs();
             
             if (sleep_time > 1) {
-                Sleep(sleep_time - 1);
+                SleepMs(sleep_time - 1);
             }
         } else {
-            Sleep(1);
+            SleepMs(1);
         }
         
         g_mousept.Update();
@@ -2663,9 +2663,9 @@ void MainWindow::IdleLoop() {
 void MainWindow::IdleLoop() {
     g_mousept.Update();
 
-    while (last_tic_time + game_tic_time * (game_tic_counter + 1) <= timeGetTime()) {
+    while (last_tic_time + game_tic_time * (game_tic_counter + 1) <= GetTicksMs()) {
         if (game_tic_counter == 0)
-            last_tic_time = timeGetTime();
+            last_tic_time = GetTicksMs();
 
         game_tic_counter = (game_tic_counter + 1) & 0xf;
 
@@ -2864,8 +2864,8 @@ int MainWindow::SetSpeed(int speed) {
     this->game_tic_time = 1000 / ticks_per_second;
     this->game_tic_counter = 0;
     this->gap_0x43c = 0;
-    this->tick_anchor_time = timeGetTime();
-    this->last_tic_time = timeGetTime(); //GetTickCount??
+    this->tick_anchor_time = GetTicksMs();
+    this->last_tic_time = GetTicksMs(); //GetTickCount??
     this->gap_0x440 = 0;
     return old_speed != this->game_speed;
 }
@@ -3240,7 +3240,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
     } else if (obj == this->vis_dropgold) {
         this->dialogsMask &= ~DIALOG_MASK_POPUP;
 
-        this->tick_anchor_time = timeGetTime();
+        this->tick_anchor_time = GetTicksMs();
         this->game_tic_counter = 0;
         this->gap_0x43c = 0;
     } else if (obj == this->gap_0x12c) {
@@ -3263,7 +3263,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         }
 
         if (this->dialogsMask == DIALOG_MASK_INGAME && this->serverBootstrapEnabled != 0) {
-            this->tick_anchor_time = timeGetTime();
+            this->tick_anchor_time = GetTicksMs();
             this->game_tic_counter = 0;
             this->gap_0x43c = 0;
         }
@@ -3283,7 +3283,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         }
 
         if (this->dialogsMask == DIALOG_MASK_INGAME && this->serverBootstrapEnabled != 0) {
-            this->tick_anchor_time = timeGetTime();
+            this->tick_anchor_time = GetTicksMs();
             this->game_tic_counter = 0;
             this->gap_0x43c = 0;
         }
@@ -3487,7 +3487,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->dialogsMask &= ~DIALOG_MASK_POPUP;
 
         if (this->dialogsMask == DIALOG_MASK_INGAME && this->sessionMode == SESSION_LOCAL_BATTLE) {
-            this->tick_anchor_time = timeGetTime();
+            this->tick_anchor_time = GetTicksMs();
             this->game_tic_counter = 0;
             this->gap_0x43c = 0;
         }
@@ -3516,13 +3516,13 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
 int32_t MainWindow::ClientWaitErrCode() {
     g_GameStatusCode = SESSION_ERROR_NONE;
 
-    int32_t starttime = GetTickCount();
+    int32_t starttime = GetTicksMs();
     while (!g_GameStatusCode) {
         if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
             return -1;
         }
 
-        if (g_CmdTimeout < GetTickCount() - starttime) {
+        if (g_CmdTimeout < GetTicksMs() - starttime) {
             return -1;
         }
         g_mousept.Update();
@@ -3589,7 +3589,7 @@ void MainWindow::AutosaveGame() {
         std::string local_2a4 = this->last_save_info.filename;
         g_Server->SaveGame(&local_2a4);
 
-        this->tick_anchor_time = timeGetTime();
+        this->tick_anchor_time = GetTicksMs();
         this->game_tic_counter = 0;
         this->gap_0x43c = 0;
 
@@ -4495,7 +4495,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
         }
         sprintf(this->last_save_info.filename, "game%d.sav", 9999 - wParam);
         this->AutosaveGame();
-        this->tick_anchor_time = timeGetTime();
+        this->tick_anchor_time = GetTicksMs();
         this->game_tic_counter = 0;
         this->gap_0x43c = 0;
         break;
@@ -4605,7 +4605,7 @@ LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
 
                 while (this->enter_ack_received == 0) {
                     if (g_NetStru1_local.GetClientsPktNum() == 0) {
-                        uint32_t ticks = GetTickCount();
+                        uint32_t ticks = GetTicksMs();
                         if (abs((int32_t)(ticks - g_RemoteTimestamp)) > 1000) {
                             g_NetStru1_local.SendServerTickFlush(1, 0);
                             g_RemoteTimestamp = ticks;
@@ -5189,7 +5189,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
             g_Server->ServerTic();
         }
 
-        uint32_t tm = timeGetTime();
+        uint32_t tm = GetTicksMs();
         while (true) {
             if (this->vis_map_context->scenario) {
                 this->pending_game_mode = 0;
@@ -5201,7 +5201,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
             }
 
             while (g_NetStru1_local.GetClientsPktNum() == 0) {
-                if (timeGetTime() - tm > g_CmdTimeout) {
+                if (GetTicksMs() - tm > g_CmdTimeout) {
                     g_GameStatusCode = SESSION_ERROR_SWITCHMAP_TIMEOUT;
                     return 0;
                 }
@@ -6111,7 +6111,7 @@ void MainWindow::RemoteGameIdle() {
         g_mousept.Update();
 
         if (g_NetStru1_local.GetClientsPktNum() == 0) {
-            uint32_t tick = GetTickCount();
+            uint32_t tick = GetTicksMs();
             if (std::abs((int)(tick - g_RemoteTimestamp)) > 1000) {
                 g_NetStru1_local.SendServerTickFlush(1, 0);
                 g_RemoteTimestamp = tick;
@@ -6124,7 +6124,7 @@ void MainWindow::RemoteGameIdle() {
                 if (g_NetStru1_local.GetClientsPktNum() > 3) {
                     while (g_NetStru1_local.GetClientsPktNum() > 3) {
                         this->game_tic_counter = 0;
-                        this->last_tic_time = GetTickCount();
+                        this->last_tic_time = GetTicksMs();
 
                         this->vis_map_context->ProcessPackets(100);
                         this->vis_root->MsgProc(VIS_MSG_WORLD_TICK, 0, 0);
@@ -6133,7 +6133,7 @@ void MainWindow::RemoteGameIdle() {
                     }
                 }
 
-                while (this->last_tic_time + this->game_tic_time * (this->game_tic_counter + 1) <= GetTickCount()
+                while (this->last_tic_time + this->game_tic_time * (this->game_tic_counter + 1) <= GetTicksMs()
                     && g_NetStru1_local.GetClientsPktNum() != 0) {
                     this->game_tic_counter++;
 
@@ -6161,7 +6161,7 @@ void MainWindow::RemoteGameIdle() {
                     }
                 }
             }
-            g_RemoteTimestamp = GetTickCount();
+            g_RemoteTimestamp = GetTicksMs();
         }
 
         if (g_mousept.GetSelectState() == 0 && this->dialogsMask == DIALOG_MASK_INGAME) {
@@ -6186,7 +6186,7 @@ void MainWindow::RemoteGameIdle() {
             if (ShouldRenderFrame()) {
                 this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
             } else {
-                Sleep(1);
+                SleepMs(1);
             }
         }
 
@@ -6199,9 +6199,9 @@ void MainWindow::SingleGameTimedIdle() {
     g_mousept.Update();
 
     //uint32_t ticks = timeGetTime();
-    while (timeGetTime() >= this->last_tic_time + this->game_tic_time * (this->game_tic_counter + 1)) {
+    while (GetTicksMs() >= this->last_tic_time + this->game_tic_time * (this->game_tic_counter + 1)) {
         if (this->game_tic_counter == 0) {
-            this->last_tic_time = timeGetTime();
+            this->last_tic_time = GetTicksMs();
         }
 
         this->game_tic_counter++;
@@ -6251,7 +6251,7 @@ void MainWindow::SingleGameTimedIdle() {
         if (ShouldRenderFrame()) {
             this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
         } else {
-            Sleep(1);
+            SleepMs(1);
         }
     }
 
@@ -6498,7 +6498,7 @@ int32_t MainWindow::RunModalLoopServer() {
     g_NetStru1_local.SendHatCredentials(this->hat_settings.login, this->hat_settings.password, this->hat_settings.deathmatch);
     this->net_session.hat_id = 0;
 
-    uint32_t start_time = timeGetTime();
+    uint32_t start_time = GetTicksMs();
     g_GameStatusCode = SESSION_ERROR_NONE;
     while(this->net_session.hat_id == 0) {
         if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
@@ -6506,7 +6506,7 @@ int32_t MainWindow::RunModalLoopServer() {
         }
 
         if (g_NetStru1_local.GetClientsPktNum() == 0) {
-            if (g_CmdTimeout < timeGetTime() - start_time) {
+            if (g_CmdTimeout < GetTicksMs() - start_time) {
                 this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(18), nullptr, 0));
                 PostMessage(WM_CLOSE, 0, 0);
                 return 0;
@@ -6560,7 +6560,7 @@ int32_t MainWindow::RunModalLoopServer() {
                     break;
                 }
 
-                if (g_CmdTimeout < timeGetTime() - start_time) {
+                if (g_CmdTimeout < GetTicksMs() - start_time) {
                     this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(18), nullptr, 0));
                     PostMessage(WM_CLOSE, 0, 0);
                     return 0;
@@ -6648,7 +6648,7 @@ int32_t MainWindow::RunModalLoopClient() {
     this->net_session.hat_id = 0;
     this->net_session.connect_address.clear();
 
-    uint32_t start_time = timeGetTime();
+    uint32_t start_time = GetTicksMs();
     g_GameStatusCode = SESSION_ERROR_NONE;
 
     while (this->net_session.hat_id == 0) {
@@ -6657,7 +6657,7 @@ int32_t MainWindow::RunModalLoopClient() {
         }
 
         if (g_NetStru1_local.GetClientsPktNum() == 0) {
-            if (g_CmdTimeout < timeGetTime() - start_time) {
+            if (g_CmdTimeout < GetTicksMs() - start_time) {
                 this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(18), nullptr, 0));
                 return 0;
             }
@@ -6679,7 +6679,7 @@ int32_t MainWindow::RunModalLoopClient() {
                 g_NetStru1_local.SendHatSessionConfirm();
                 this->net_session.hat_id = 0;
                 this->net_session.connect_address.clear();
-                start_time = timeGetTime();
+                start_time = GetTicksMs();
                 g_GameStatusCode = SESSION_ERROR_NONE;
             } else {
                 return 0;
@@ -6717,7 +6717,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
         sent++;
     }
 
-    uint32_t start_time = timeGetTime();
+    uint32_t start_time = GetTicksMs();
     uint32_t last_draw_time = 0;
     Rect progress_rect(0, g_ScreenSize.bottom / 2 + 16, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 48);
 
@@ -6743,7 +6743,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
 
             received++;
             made_progress = true;
-            start_time = timeGetTime();
+            start_time = GetTicksMs();
 
             if (sent < total) {
                 g_NetStru1_local.SendHatCharId(this->m_GameSession.hat_char_ids[sent]);
@@ -6769,7 +6769,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
             continue;
         }
 
-        if (g_CmdTimeout < timeGetTime() - start_time) {
+        if (g_CmdTimeout < GetTicksMs() - start_time) {
             this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(18), nullptr, 0));
             this->PostMessage(WM_CLOSE, 0, 0);
             return 0;
@@ -6902,7 +6902,7 @@ int32_t MainWindow::LeaveServerMode() {
 #endif
     g_GameStatusCode = SESSION_ERROR_NONE;
 
-    uint32_t start_time = timeGetTime();
+    uint32_t start_time = GetTicksMs();
     while (true) {
         if (false) {
             return 1;
@@ -6919,7 +6919,7 @@ int32_t MainWindow::LeaveServerMode() {
             break;
         }
 
-        if (timeGetTime() - start_time > g_CmdTimeout) {
+        if (GetTicksMs() - start_time > g_CmdTimeout) {
             return 0;
         }
 
@@ -6962,7 +6962,7 @@ void MainWindow::ShowNoCDIntro() {
 
     delete logo;
 
-    uint32_t start_time = timeGetTime();
+    uint32_t start_time = GetTicksMs();
     while (true) {
         bool interrupted = false;
         PumpEventResult res = PumpOneAppEvent(nullptr, /*dispatch_interrupt=*/true, &interrupted);
@@ -6974,7 +6974,7 @@ void MainWindow::ShowNoCDIntro() {
         }
         PresentFrameIfDirty(false);
 
-        if (timeGetTime() - start_time > 5000) {
+        if (GetTicksMs() - start_time > 5000) {
             break;
         }
     }
@@ -7058,14 +7058,14 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
         g_Server->PumpNetwork();
     }
 
-    uint32_t stime = timeGetTime();
+    uint32_t stime = GetTicksMs();
     while (wnd->vis_map_context->my_unit == nullptr) {
         while (g_NetStru1_local.GetClientsPktNum() == 0) {
             if (PumpOneAppEvent() == PumpEventResult::kQuit || wnd->IsDestroyed()) {
                 return 0;
             }
 
-            if (g_CmdTimeout < timeGetTime() - stime) {
+            if (g_CmdTimeout < GetTicksMs() - stime) {
                 g_GameStatusCode = SESSION_ERROR_NO_LOGIN_CONFIRM;
                 return 0;
             }
@@ -7446,7 +7446,7 @@ void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
     LARGE_INTEGER k;
     if (QueryPerformanceCounter(&k) == 0) {
         this->sessionKeyPart2 = k.HighPart;
-        this->sessionKeyPart1 = timeGetTime();
+        this->sessionKeyPart1 = GetTicksMs();
     }
     else {
         this->sessionKeyPart2 = k.HighPart;
@@ -7571,7 +7571,7 @@ void CGameSession::AutosaveCharacter() {
 
     WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &info, &stats, nullptr, nullptr, nullptr, nullptr, 0);
 
-    this->last_autosave_tick = GetTickCount();
+    this->last_autosave_tick = GetTicksMs();
 }
 
 // 4948b2 (client: 4993e7)
@@ -7662,7 +7662,7 @@ std::string CGameSession::GetSelectedRosterPath() {
 
 // 4946ae (client: 49918c)
 void CGameSession::AutosaveTick() {
-    DWORD tick = GetTickCount();
+    DWORD tick = GetTicksMs();
 #ifdef A2CLIENT
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch == 0)

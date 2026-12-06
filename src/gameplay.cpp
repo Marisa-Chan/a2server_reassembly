@@ -1,7 +1,7 @@
 #include <winsock2.h>
 #include <cmath>
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -118,7 +118,7 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
     }
 
     if (restart) {
-        this->timestamp = timeGetTime();
+        this->timestamp = GetTicksMs();
         this->elapsed_time = 0;
     }
 
@@ -153,7 +153,7 @@ void HudMessageLog::AddWithCheck(const char* msg, uint16_t* clr, uint32_t t) {
     }
 
     if (IntSize(this->text) == 1) {
-        this->timestamp = timeGetTime();
+        this->timestamp = GetTicksMs();
         this->elapsed_time = 0;
     }
 
@@ -229,7 +229,7 @@ void HudMessageLog::Update() {
         return;
     }
 
-    uint32_t ts = timeGetTime();
+    uint32_t ts = GetTicksMs();
 
     this->elapsed_time += (ts - this->timestamp);
     this->timestamp = ts;
@@ -1107,7 +1107,7 @@ int32_t VisChatInputBox::OnKeyDown(uint32_t wparam) {
 // 43b283 (client: 43d692)
 int32_t VisChatInputBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
-        this->blink_now_tick = timeGetTime();
+        this->blink_now_tick = GetTicksMs();
         if (this->blink_now_tick - this->blink_last_tick > 500) {
             this->blink_last_tick = this->blink_now_tick;
             if (this->cursor_visible == 0) {
@@ -1466,7 +1466,7 @@ void VisChatBar::DoOpen() {
     this->text_block->ResetInputState();
     VisScreen::DoOpen();
     this->active = 1;
-    this->text_block->blink_last_tick = timeGetTime();
+    this->text_block->blink_last_tick = GetTicksMs();
 }
 
 // 43bdcb (client: 43e1da)

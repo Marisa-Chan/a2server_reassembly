@@ -4,7 +4,7 @@
 #include "patch/stats_level.h"
 #endif
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -2173,13 +2173,13 @@ void VisCharGenSkills::DrawBlinkSlot() {
     this->parent_screen->GetRect().TopLeft();
     if ((blink_inited & 1) == 0) {
         blink_inited |= 1;
-        blink_hover_time = timeGetTime();
+        blink_hover_time = GetTicksMs();
     }
     if ((blink_inited & 2) == 0) {
         blink_inited |= 2;
-        blink_cycle_time = timeGetTime();
+        blink_cycle_time = GetTicksMs();
     }
-    uint32_t now = timeGetTime();
+    uint32_t now = GetTicksMs();
     int32_t hover = this->HitTest(pt);
     if (this->parent_screen->tips_step != 0 || this->parent_screen->tips == nullptr) {
         return;

@@ -3,6 +3,7 @@
 
 #include <windows.h>
 #include <cstring>
+#include "core/time_util.h"
 
 // 55d0e0 (client: 5378c7)
 Quest::Quest() {
@@ -251,7 +252,7 @@ QuestDeliverMail::~QuestDeliverMail() {}
 int32_t QuestDeliverMail::OnEvent(int32_t event_type, int32_t a, int32_t b) {
     if (event_type == Quest::EVENT_UNIT_REACHED_INN) {
         if (a == this->quest_data.obj && (b >> 16) == this->quest_data.landmark_id && this->quest_data.state != Quest::STATE_COMPLETED && this->quest_data.state != Quest::STATE_FAILED) {
-            DWORD tick = GetTickCount();
+            DWORD tick = GetTicksMs();
             if (tick < ((this->quest_data.limit * 1000) >> 4) + this->progress) {
                 this->quest_map->QueueEvent(Quest::EVENT_FORCE_COMPLETE, this->quest_data.quest_id, 0);
             } else {
@@ -259,7 +260,7 @@ int32_t QuestDeliverMail::OnEvent(int32_t event_type, int32_t a, int32_t b) {
             }
         }
     } else if (event_type == Quest::EVENT_START_MAIL_TIMER && a == this->quest_data.quest_id) {
-        this->progress = GetTickCount();
+        this->progress = GetTicksMs();
     }
 
     return Quest::OnEvent(event_type, a, b);

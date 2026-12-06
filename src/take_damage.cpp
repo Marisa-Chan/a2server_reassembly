@@ -1,6 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "server.h"
 #include "main_window.h"
@@ -45,7 +45,7 @@ TakeDamage::TakeDamage(int32_t _dmg, uint16_t* clr, int32_t unk, int32_t _dx, in
         this->color = clr;
     }
 
-    this->timestamp = timeGetTime();
+    this->timestamp = GetTicksMs();
 
     MainWindow* wnd = GetMainWindow();
     this->burst_id = wnd->serverLoopCounter;
@@ -66,7 +66,7 @@ void TakeDamage::Update() {
 
 // 45dd6d (client: 46198d)
 int TakeDamage::Draw() {
-    uint32_t t = timeGetTime();
+    uint32_t t = GetTicksMs();
     if (t - this->timestamp > 1000) {
         return 0;
     }

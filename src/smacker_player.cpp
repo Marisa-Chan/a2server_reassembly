@@ -4,7 +4,7 @@
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <cstring>
-#include <timeapi.h>
+#include "core/time_util.h"
 
 #include "gfx.h"
 #include "game_app.h"
@@ -182,7 +182,7 @@ bool SmackerPlayer::Open(const char* path, int32_t pane_w, int32_t pane_h) {
     this->video_h = (int32_t)h;
     this->frame_count = (uint32_t)frames;
     this->usf = usf;
-    this->next_frame_ms = (double)timeGetTime();
+    this->next_frame_ms = (double)GetTicksMs();
 
     // 4cbdd0: a video at most half the pane in either dimension uses SMACKBLIT2X
     // (halved source pane + halved dest position, doubled back by RenderFrame).
@@ -381,8 +381,8 @@ bool SmackerPlayer::DoFrame() {
     }
 
     // 4c714d: wait out the frame time
-    while ((double)timeGetTime() < this->next_frame_ms) {
-        Sleep(1);
+    while ((double)GetTicksMs() < this->next_frame_ms) {
+        SleepMs(1);
     }
 
     unsigned long cur = 0;
