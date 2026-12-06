@@ -3513,8 +3513,7 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
     if (this->speech_sample != nullptr) {
         SoundChannel* channel = this->speech_sample->FindPlayingChannel();
         if (channel != nullptr) {
-            channel->Stop();
-            channel->pbuffer = nullptr;
+            channel->Clear();
         }
         delete this->speech_sample;
         this->speech_sample = nullptr;

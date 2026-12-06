@@ -1,6 +1,7 @@
 #include "constants.h"
 #include "gameobj.h"
 #include "main_window.h"
+#include <timeapi.h>
 #include "item.h"
 #include "game_app.h"
 #include "spell.h"

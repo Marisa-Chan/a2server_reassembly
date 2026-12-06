@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <timeapi.h>
 
 #include "core/text_file.h"
 

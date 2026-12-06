@@ -17,7 +17,7 @@
 #include "file.h"
 #include "lib/smacker.h"
 
-struct IDirectSoundBuffer;
+struct SDL_AudioStream;
 
 // One in-flight video. Field/method comments give the binary counterpart.
 class SmackerPlayer {
@@ -97,16 +97,9 @@ private:
     int32_t pan_stepx = 0;       // [0x360]
     int32_t pan_stepy = 0;       // [0x364]
 
-    // Audio track 0, streamed into a ~2s DirectSound ring buffer on the
-    // game's g_dsound object (the RAD SDK played through its own DirectSound
-    // object instead; sharing the game's is equivalent here since music is
-    // stopped while a video runs). One decoded chunk is appended per frame,
-    // clamped to the free space ahead of the play cursor.
-    IDirectSoundBuffer* audio_buffer = nullptr;
-    uint32_t audio_buffer_size = 0;
-    uint32_t audio_block_align = 0;
-    uint32_t audio_write_pos = 0;
-    bool audio_playing = false;
+    // Audio track 0, streamed into an SDL3 audio stream bound to the shared
+    // playback device (music is stopped while a video runs).
+    SDL_AudioStream* audio_stream = nullptr;
 };
 
 // Plays one .smk file fullscreen. Returns 1 when the video ran to its last

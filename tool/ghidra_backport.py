@@ -7,8 +7,9 @@ address is known - from its standardized dual-VA comment (`// <srv> (client: <cl
 `// <srv> (client: none)`, `// server: none (client: <cli>)`) or legacy VA marker -
 is applied to Ghidra as name + class + calling convention + return/param types + names.
 
-Split helpers (`split from ...`), inlined snippets (`inlined in ...`), and
-Scenario.dll entries (`fnptr: ...` / `scenario.dll: ...`) are excluded from normal
+Split helpers (`split from ...`), inlined snippets (`inlined in ...`),
+replaced signatures (`replaces ...`), and Scenario.dll entries
+(`fnptr: ...` / `scenario.dll: ...`) are excluded from normal
 .text prototype pushes, while `--verify` validates their comment format and parity.
 
     python tool/ghidra_backport.py --dry-run                 # list what would be applied (server)
@@ -38,6 +39,7 @@ PROGRAM = None  # explicit program selection ("server"/"client"/...); None = dae
 EXCLUDED_BASENAMES = {
     "mfc_templ_impl.h", "dplay.h", "dplobby.h", "2darray.h", "bitset.h",
     "asm_mfc.cpp", "a2_ucrt.cpp", "cmain.cpp", "decomp.c",
+    "sdl_platform.h", "sdl_platform.cpp", "gfx_presenter.h", "gfx_presenter.cpp",
 }
 
 SPECIAL_PP_SYMS = ("A2CLIENT", "A2TANGAR_HAT", "A2EDITOR")
@@ -60,6 +62,17 @@ NON_RETAIL_SKIPS = {
     ("PacketUnitEquipment", "ReadFrom", "*"),
     ("SmackerPlayer", "CreateAudioBuffer", "*"),
     ("SmackerPlayer", "WriteAudioChunk", "*"),
+    ("None", "GetSdlAudioDevice", "*"),
+    ("None", "DbToLinearGain", "*"),
+    ("None", "ComputeStereoGains", "*"),
+    ("None", "ClampSample16", "*"),
+    ("None", "ParseWavHeader", "*"),
+    ("SoundChannel", "InitStream", "*"),
+    ("SoundChannel", "DestroyStream", "*"),
+    ("SoundChannel", "IsPlaying", "*"),
+    ("SoundChannel", "AudioCallback", "*"),
+    ("MusicPlayer", "ShutdownStream", "*"),
+    ("MusicPlayer", "FeedStream", "*"),
     ("World", "GetAutobuffSpell", "*"),
 }
 
@@ -86,7 +99,7 @@ CANONICAL_COMMENT_RE = re.compile(
     r"^("
     r"[0-9a-f]{6} \(client: (?:none|[0-9a-f]{6})\)"
     r"|server: none \(client: [0-9a-f]{6}\)"
-    r"|(?:split from|inlined in) (?:[0-9a-f]{6}|server: none) \(client: (?:none|[0-9a-f]{6})\)"
+    r"|(?:split from|inlined in|replaces) (?:[0-9a-f]{6}|server: none) \(client: (?:none|[0-9a-f]{6})\)"
     r"|fnptr: [0-9a-f]{6} \(client: [0-9a-f]{6}\), scenario\.dll: [0-9a-f]{8}"
     r"|(?:split from )?scenario\.dll: [0-9a-f]{8}"
     r")(?:\s+(?:-|—)\s+.+)?$"
@@ -342,14 +355,20 @@ def parse_va_comment(tail):
         base["dll_va"] = mdll_bare.group(1).upper()
         return base
 
-    # 2. Split / inlined markers (never push as own standalone function entry)
+    # 2. Split / inlined / replaces markers (never push as own standalone function entry)
     mspl = re.match(
-        r"^(split\s+from|inlined\s+in)\s+(?:(server:\s*none)|([0-9A-Fa-f]{6}))\s+\(client:\s*(none|([0-9A-Fa-f]{6}))\)",
+        r"^(split\s+from|inlined\s+in|replaces)\s+(?:(server:\s*none)|([0-9A-Fa-f]{6}))\s+\(client:\s*(none|([0-9A-Fa-f]{6}))\)",
         cmt,
         re.I,
     )
     if mspl:
-        base["kind"] = "inlined" if mspl.group(1).lower().startswith("inlined") else "split"
+        kw = mspl.group(1).lower()
+        if kw.startswith("inlined"):
+            base["kind"] = "inlined"
+        elif kw.startswith("replaces"):
+            base["kind"] = "replaces"
+        else:
+            base["kind"] = "split"
         if mspl.group(2):
             base["srv_none"] = True
         elif mspl.group(3):
@@ -848,7 +867,7 @@ def _va_tuple(item):
         return None
     if k == "normal":
         return ("normal", (item["addr"] or "").lower() or None, (item["client_addr"] or "").lower() or None)
-    if k in ("split", "inlined"):
+    if k in ("split", "inlined", "replaces"):
         return (k, (item["split_srv"] or "").lower() or None, (item["split_cli"] or "").lower() or None)
     if k in ("fnptr", "scenario_dll", "scenario_split"):
         return ("scenario_dll", (item["dll_va"] or "").lower())
@@ -1090,7 +1109,7 @@ def main():
             tag = " [cpp-only]" if d.get("cpp_only") else ""
             print(f"  {d['_push_addr']}  {d['ret']} {d['cc']} {scope}{d['name']}({ps})  [{d['file']}:{d['line']}]{tag}")
         for d, why in skipped:
-            if why not in ("no address", "split", "inlined", "fnptr", "scenario_dll", "scenario_split"):
+            if why not in ("no address", "split", "inlined", "replaces", "fnptr", "scenario_dll", "scenario_split"):
                 print(f"  SKIP ({why}) {d['cls']}::{d['name']} [{d['file']}:{d['line']}]")
         return
 

@@ -1,6 +1,7 @@
 #include <winsock2.h>
 #include "smacker_player.h"
 
+#include <SDL3/SDL.h>
 #include <cstdio>
 #include <cstring>
 #include <timeapi.h>
@@ -204,7 +205,8 @@ bool SmackerPlayer::Open(const char* path, int32_t pane_w, int32_t pane_h) {
 }
 
 void SmackerPlayer::CreateAudioBuffer(uint8_t channels, uint8_t bitdepth, uint32_t rate) {
-    if (g_dsound == nullptr || channels == 0 || rate == 0) {
+    const SDL_AudioDeviceID dev = GetSdlAudioDevice();
+    if (dev == 0 || channels == 0 || rate == 0) {
         return;
     }
 
@@ -212,116 +214,36 @@ void SmackerPlayer::CreateAudioBuffer(uint8_t channels, uint8_t bitdepth, uint32
         return;
     }
 
-    WAVEFORMATEX fmt;
-    memset(&fmt, 0, sizeof(fmt));
-    fmt.wFormatTag = WAVE_FORMAT_PCM;
-    fmt.nChannels = channels;
-    fmt.nSamplesPerSec = rate;
-    fmt.wBitsPerSample = bitdepth;
-    fmt.nBlockAlign = fmt.nChannels * bitdepth / 8;
-    fmt.nAvgBytesPerSec = rate * fmt.nBlockAlign;
+    SDL_AudioSpec in_spec{};
+    in_spec.format = (bitdepth == 8) ? SDL_AUDIO_U8 : SDL_AUDIO_S16;
+    in_spec.channels = channels;
+    in_spec.freq = static_cast<int>(rate);
 
-    // ~2 second ring (the first frame's chunk carries ~1s of lead audio and
-    // must fit without clamping), rounded down to whole samples
-    this->audio_block_align = fmt.nBlockAlign;
-    this->audio_buffer_size = (fmt.nAvgBytesPerSec * 2) & ~(uint32_t)fmt.nBlockAlign;
-    if (this->audio_buffer_size < fmt.nBlockAlign) {
+    SDL_AudioStream* stream = SDL_CreateAudioStream(&in_spec, nullptr);
+    if (stream == nullptr) {
         return;
     }
-
-    DSBUFFERDESC desc;
-    memset(&desc, 0, sizeof(desc));
-    desc.dwSize = sizeof(desc);
-    desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN | DSBCAPS_CTRLFREQUENCY | DSBCAPS_STATIC;
-    desc.dwBufferBytes = this->audio_buffer_size;
-    desc.lpwfxFormat = &fmt;
-
-    IDirectSoundBuffer* buffer = nullptr;
-    if (FAILED(g_dsound->CreateSoundBuffer(&desc, &buffer, nullptr))) {
-        this->audio_buffer_size = 0;
+    if (!SDL_BindAudioStream(dev, stream)) {
+        SDL_DestroyAudioStream(stream);
         return;
     }
-    this->audio_buffer = buffer;
-    this->audio_write_pos = 0;
-    this->audio_playing = false;
-
-    // DirectSound does not guarantee zeroed buffers; start silent so the
-    // first frame's chunk is not preceded by noise.
-    void* part1 = nullptr;
-    void* part2 = nullptr;
-    DWORD size1 = 0;
-    DWORD size2 = 0;
-    if (SUCCEEDED(buffer->Lock(0, 0, &part1, &size1, &part2, &size2, DSBLOCK_ENTIREBUFFER))) {
-        if (part1 != nullptr) {
-            memset(part1, 0, size1);
-        }
-        if (part2 != nullptr) {
-            memset(part2, 0, size2);
-        }
-        buffer->Unlock(part1, size1, part2, size2);
-    }
+    this->audio_stream = stream;
 }
 
 void SmackerPlayer::WriteAudioChunk(const uint8_t* data, uint32_t size) {
-    if (this->audio_buffer == nullptr || data == nullptr || size == 0) {
+    if (this->audio_stream == nullptr || data == nullptr || size == 0) {
         return;
     }
-
-    DWORD play_pos = 0;
-    DWORD write_cursor = 0;
-    if (FAILED(this->audio_buffer->GetCurrentPosition(&play_pos, &write_cursor))) {
-        return;
-    }
-
-    // Free space between the play cursor and our write position, keeping one
-    // sample ahead of the cursor untouched. Computed as capacity minus used:
-    // the naive (play - write) % size reports 0 both for an empty and a full
-    // ring, which starved the very first write and left the buffer silent.
-    // Late frames write only what fits; the tail of that chunk is dropped
-    // (inaudible unless the system stalls).
-    const uint32_t used_bytes = (this->audio_buffer_size + this->audio_write_pos - play_pos) % this->audio_buffer_size;
-    uint32_t free_bytes = this->audio_buffer_size - used_bytes;
-    if (free_bytes < size + this->audio_block_align) {
-        size = free_bytes > this->audio_block_align ? free_bytes - this->audio_block_align : 0;
-    }
-    if (size == 0) {
-        return;
-    }
-
-    void* part1 = nullptr;
-    void* part2 = nullptr;
-    DWORD size1 = 0;
-    DWORD size2 = 0;
-    if (FAILED(this->audio_buffer->Lock(this->audio_write_pos, size, &part1, &size1, &part2, &size2, 0))) {
-        return;
-    }
-
-    if (part1 != nullptr) {
-        memcpy(part1, data, size1);
-    }
-    if (part2 != nullptr) {
-        memcpy(part2, data + size1, size2);
-    }
-    this->audio_buffer->Unlock(part1, size1, part2, size2);
-
-    this->audio_write_pos = (this->audio_write_pos + size) % this->audio_buffer_size;
-
-    if (!this->audio_playing) {
-        this->audio_buffer->Play(0, 0, DSBPLAY_LOOPING);
-        this->audio_playing = true;
-    }
+    SDL_PutAudioStreamData(this->audio_stream, data, static_cast<int>(size));
 }
 
 // 4c7556 (client: 4cbef5) - (+ the wrapper free of 4c6db3, done in Stop/dtor)
 void SmackerPlayer::Close() {
     // 4c7556 (SmackClose + SmackSoundOnOff(smk, 0))
-    if (this->audio_buffer != nullptr) {
-        this->audio_buffer->Stop();
-        this->audio_buffer->Release();
-        this->audio_buffer = nullptr;
+    if (this->audio_stream != nullptr) {
+        SDL_DestroyAudioStream(this->audio_stream);
+        this->audio_stream = nullptr;
     }
-    this->audio_playing = false;
-    this->audio_write_pos = 0;
 
     if (this->video != nullptr) {
         smk_close(this->video);
@@ -494,7 +416,7 @@ bool SmackerPlayer::DoFrame() {
 
     // The audio chunk belongs to the current frame and is only valid until
     // smk_next advances, so append it right after rendering.
-    if (this->audio_buffer != nullptr) {
+    if (this->audio_stream != nullptr) {
         const unsigned char* chunk = smk_get_audio(this->video, 0);
         unsigned long chunk_size = smk_get_audio_size(this->video, 0);
         this->WriteAudioChunk(chunk, chunk_size);

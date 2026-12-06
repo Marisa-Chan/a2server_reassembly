@@ -232,13 +232,11 @@ set(A2_LINK_LIBS
     user32.lib
     gdi32.lib
     comdlg32.lib
-    msacm32.lib
     wininet.lib
     ws2_32.lib
     winmm.lib
     ole32.lib
     comctl32.lib
-    dsound.lib
     legacy_stdio_definitions.lib
     advapi32.lib
     oleaut32.lib

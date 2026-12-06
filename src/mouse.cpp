@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "game_app.h"
 #include "main_window.h"
+#include <timeapi.h>
 #include "sdl_platform.h"
 #include "server.h"
 

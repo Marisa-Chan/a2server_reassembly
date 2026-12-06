@@ -1,12 +1,14 @@
 #pragma once
 
 #include <windows.h>
+#include <cstdint>
+#include <string>
+#include <vector>
 #include "core/str_util.h"
 #include "core/vec_util.h"
-#include <mmsystem.h>
-#include <mmreg.h>
 #include "core/binary_file.h"
-#include <dsound.h>
+
+struct SDL_AudioStream;
 
 class SoundChannel;
 class SfxSample;
@@ -15,7 +17,6 @@ struct SoundSettings;
 struct MapMusicInfo;
 
 
-extern IDirectSound* g_dsound; //65dd84
 extern int32_t g_CurrentMusicTrack; //62faa0
 extern int32_t g_dsound_channel_num; //65ddd8
 extern SoundChannel* g_dsound_channels; //65dda4
@@ -44,8 +45,9 @@ enum : int32_t {
 };
 } // namespace sfx_id
 
-int InitSound(HWND hwnd, int channels, LPCGUID lpGuid = nullptr); // 45c489 (client: 4600b7)
-void FreeDSound(); // 45c7c5 (client: 4603f3)
+int InitSound(HWND hwnd, int channels, const void* lpGuid = nullptr); // replaces 45c489 (client: 4600b7) - SDL3 audio
+void FreeDSound(); // 45c7c5 (client: 4603f3) - reimplemented on SDL3
+uint32_t GetSdlAudioDevice();
 void LoadGameSounds(); // 4c8217 (client: 4ccbb7)
 void UpdatePositionalMusic(int32_t x, int32_t y); // 476c0d (client: 47a959)
 void ReloadSfx(SfxSample** sample, const char* fname); // 438e40 (client: 43a8c0)
@@ -58,12 +60,12 @@ void FreeDistortMap(); // 47619a (client: 479ee6)
 
 class SfxSample {
 public:
-    SfxSample() {}; // 45b7d7 (client: 45f407)
+    SfxSample() = default; // 45b7d7 (client: 45f407)
     SfxSample(const char* fname) { this->filename = fname; } // 45b842 (client: 45f472)
 
-    ~SfxSample(); // 45b8c2 (client: 45f4f2)
+    ~SfxSample(); // 45b8c2 (client: 45f4f2) - reimplemented on SDL3
 
-    void Play(int volume, int pan, int loop, uint8_t priority, int freq = 0); // 45c0cf (client: 45fcff)
+    void Play(int volume, int pan, int loop, uint8_t priority, int freq = 0); // 45c0cf (client: 45fcff) - reimplemented on SDL3
 
     void Play(); // split from 438ec0 (client: 43a750) - alt
     static void Play(SfxSample* smpl) { // split from 438ec0 (client: 43a750)
@@ -72,35 +74,51 @@ public:
         }
     } //438ec0 alt
 
-    void LoadSample(); // 45ba94 (client: 45f6c4)
+    void LoadSample(); // 45ba94 (client: 45f6c4) - reimplemented on SDL3
 
-    void Release(); // 45ba0f (client: 45f63f)
-    SoundChannel* FindPlayingChannel(); // 45c004 (client: 45fc34)
+    void Release(); // 45ba0f (client: 45f63f) - reimplemented on SDL3
+    SoundChannel* FindPlayingChannel(); // 45c004 (client: 45fc34) - reimplemented on SDL3
 public:
     uint32_t gap_0x4 = 0;
     std::string filename;
     int32_t loaded = 0;
-    IDirectSoundBuffer** buffers = nullptr;
+    std::vector<int16_t> pcm_data;
+    int32_t channels = 0;
+    int32_t sample_rate = 0;
+    int32_t frame_count = 0;
 };
 
 
 class SoundChannel {
 public:
     SoundChannel() = default; // 45cc20 (client: 460810)
-    ~SoundChannel() = default; // 45cc60 (client: 460850)
+    ~SoundChannel(); // 45cc60 (client: 460850) - reimplemented on SDL3
 
-    void Clear(); // 41fdd0 (client: 4210a0)
-    void Stop(); // 41ff90 (client: 421060)
-    void Play(bool bLoop); // 45c408 (client: 460036)
-    void SetVolume(int32_t volume); // 41fea0 (client: 420fe0)
-    void SetPan(int32_t pan); // 41ff60 (client: 421030)
+    void InitStream(uint32_t device_id);
+    void DestroyStream();
+    bool IsPlaying();
 
-    static SoundChannel* __cdecl GetChannel(int32_t priority); // 45c23e (client: 45fe6c)
+    void Clear(); // 41fdd0 (client: 4210a0) - reimplemented on SDL3
+    void Stop(); // 41ff90 (client: 421060) - reimplemented on SDL3
+    void Play(bool bLoop); // 45c408 (client: 460036) - reimplemented on SDL3
+    void SetVolume(int32_t volume); // 41fea0 (client: 420fe0) - reimplemented on SDL3
+    void SetPan(int32_t pan); // 41ff60 (client: 421030) - reimplemented on SDL3
+
+    static SoundChannel* __cdecl GetChannel(int32_t priority); // 45c23e (client: 45fe6c) - reimplemented on SDL3
+    static void AudioCallback(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount);
 public:
     uint8_t priority = 0;
-    uint8_t __pad[3];
-    IDirectSoundBuffer* pbuffer = nullptr;
+    uint8_t __pad[3] = {};
+    SDL_AudioStream* stream = nullptr;
     SfxSample* psample = nullptr;
+    bool playing = false;
+    bool looping = false;
+    bool eof_reached = false;
+    int32_t cursor_frame = 0;
+    int32_t volume_db = 0;
+    int32_t pan_db = 0;
+    float gain_l = 1.0f;
+    float gain_r = 1.0f;
 };
 
 
@@ -136,73 +154,79 @@ class MusicPlayer {
 public:
     static MusicPlayer *Player;
 public:
-    MusicPlayer(int32_t bufsz); // 45b16d (client: 45ed9d)
-    ~MusicPlayer(); // 45b321 (client: 45ef51)
+    MusicPlayer(int32_t bufsz); // 45b16d (client: 45ed9d) - reimplemented on SDL3
+    ~MusicPlayer(); // 45b321 (client: 45ef51) - reimplemented on SDL3
 
-    int GetState(); // 451700 (client: 452da0)
-    void OnEndTrack(); // 45b5cf (client: 45f1ff)
+    void ShutdownStream();
+
+    int GetState(); // 451700 (client: 452da0) - reimplemented on SDL3
+    void OnEndTrack(); // 45b5cf (client: 45f1ff) - reimplemented on SDL3
     void UnsetUpdateProc(); // 45a6ee (client: 45e31e)
-    void SetVolume(int32_t vol); // 451790 (client: 452e30)
-    void StartPlayTrack(int32_t track); // 45b6d0 (client: 45f300)
-    void OpenTrack(int32_t track); // 45ae1d (client: 45ea4d)
-    void SetPlayList(const std::vector<std::string>& plist); // 45b0ff (client: 45ed2f)
-    void Play(); // 45b565 (client: 45f195)
-    void UpdateBufferTime(); // 45cb40 (client: 460710)
-    void SetUpdateProc(); // 45a6c0 (client: 45e2f0)
-    void Update(uint32_t tm); // 45a9b3 (client: 45e5e3)
+    void SetVolume(int32_t vol); // 451790 (client: 452e30) - reimplemented on SDL3
+    void StartPlayTrack(int32_t track); // 45b6d0 (client: 45f300) - reimplemented on SDL3
+    void OpenTrack(int32_t track); // 45ae1d (client: 45ea4d) - reimplemented on SDL3
+    void SetPlayList(const std::vector<std::string>& plist); // 45b0ff (client: 45ed2f) - reimplemented on SDL3
+    void Play(); // 45b565 (client: 45f195) - reimplemented on SDL3
+    void UpdateBufferTime(); // 45cb40 (client: 460710) - reimplemented on SDL3
+    void SetUpdateProc(); // 45a6c0 (client: 45e2f0) - reimplemented on SDL3
+    void Update(uint32_t tm); // 45a9b3 (client: 45e5e3) - reimplemented on SDL3
 
-    uint32_t GetElapsedSeconds(); // 45cbe0 (client: 4606d0)
+    uint32_t GetElapsedSeconds(); // 45cbe0 (client: 4606d0) - reimplemented on SDL3
 
-    void ReadPortion(uint8_t* buf); // 45a707 (client: 45e337)
+    void FeedStream();
 
-    int32_t ComputeVolumeFade(int32_t volume, uint32_t tm); // 45a8cc (client: 45e4fc)
+    int32_t ComputeVolumeFade(int32_t volume, uint32_t tm); // 45a8cc (client: 45e4fc) - reimplemented on SDL3
 
     int32_t GetPlaylistSize() const { return IntSize(this->playlist); } // 451890 (client: 452d80)
     std::string& GetPlaylistEntry(int32_t idx) { return this->playlist[idx]; } // 451870 (client: 452d60)
     std::vector<std::string>& GetPlaylist() { return this->playlist; } // 4517f0 (client: 452d20)
 
     void SetPlayNotify(int _notify) { this->play_notify = _notify; } // 451810 (client: 452d40)
-    void SetRandom(int random); // 45b655 (client: 45f285)
+    void SetRandom(int random); // 45b655 (client: 45f285) - reimplemented on SDL3
 
     void SetFadeout(int fade) { this->fadeout_enabled = fade; } // 451830 (client: 452e90)
     int32_t GetCurrentTrackIndex() const { return this->track_ids[this->current_track_id]; } // 451850 (client: 452eb0)
 
-    int32_t GetVolume(); // 451750 (client: 452df0)
-    int32_t GetBufPosition(); // 45cba0 (client: 4607a0)
+    int32_t GetVolume(); // 451750 (client: 452df0) - reimplemented on SDL3
 
-    void BeginFadeOut(int32_t len, int32_t vol); // 45b408 (client: 45f038)
+    void BeginFadeOut(int32_t len, int32_t vol); // 45b408 (client: 45f038) - reimplemented on SDL3
 
     void QueueTrack(int32_t track); // 45b681 (client: 45f2b1)
 
     static void MusicUpdaterProc(); // 45a99c (client: 45e5cc)
 public:
-    int32_t gap_0x4;
-    uint32_t next_update_time;
-    int32_t update_disabled;
-    int32_t file_opened;
-    int32_t fadeout_enabled;
-    int32_t play_mode;
-    int32_t track_to_play; //in 1 mode
-    int32_t random_mode;
-    int32_t use_buffer[2];
+    int32_t gap_0x4 = 0;
+    uint32_t next_update_time = 0;
+    uint32_t last_update_time = 0;
+    int32_t update_disabled = 1;
+    int32_t file_opened = 0;
+    int32_t fadeout_enabled = 0;
+    int32_t play_mode = 0;
+    int32_t track_to_play = 0;
+    int32_t random_mode = 1;
     std::vector<uint32_t> track_ids;
     std::vector<std::string> playlist;
-    int32_t buffer_size;
-    int32_t current_track_id;
-    int32_t buffer_time;
-    int32_t fade_length;
-    int32_t fade_to_volume;
-    int32_t play_notify;
-    int32_t track_wrap_pending;
-    int32_t elapsed_time;
-    int32_t fade_start_volume;
-    int32_t end_pos;
-    int32_t data_begin_pos;
+    int32_t buffer_size = 0;
+    int32_t current_track_id = 0;
+    int32_t next_track_id = 0;
+    int32_t track_switch_remain_ms = -1;
+    int32_t buffer_time = 50;
+    int32_t fade_length = 0;
+    int32_t fade_to_volume = 0;
+    int32_t play_notify = 0;
+    int32_t elapsed_time = 0;
+    int32_t fade_start_volume = 0;
+    int32_t volume_db = 0;
+    uint32_t data_begin_pos = 0;
+    uint32_t data_length = 0;
+    uint32_t bytes_remaining = 0;
+    int32_t channels = 2;
+    int32_t sample_rate = 22050;
+    int32_t bits_per_sample = 16;
+    int32_t bytes_per_sec = 88200;
     BinaryFile* file = nullptr;
     uint8_t* samples = nullptr;
-    WAVEFORMATEX format;
-    IDirectSoundBuffer* ds_buffer = nullptr;
-
+    SDL_AudioStream* stream = nullptr;
 };
 
 //60d9d0
