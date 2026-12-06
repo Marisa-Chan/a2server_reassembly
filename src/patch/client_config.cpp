@@ -464,7 +464,7 @@ void InitClientLogFile() {
         }
     }
 
-    DWORD self_pid = GetCurrentProcessId();
+    uint32_t self_pid = GetCurrentProcessId();
     char self_path[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, self_path, MAX_PATH);
     const char* self_base = strrchr(self_path, '\\');

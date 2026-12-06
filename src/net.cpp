@@ -1915,7 +1915,7 @@ void NetClientPeer::SetDrivers(CHlDriver* HlDriver, CLlDriver* LlDriver) {
 int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
     this->critical_section.lock();
 #ifndef A2CLIENT
-    constexpr INT_PTR kMaxQueuedRecvBuffers = 4096;
+    constexpr int32_t kMaxQueuedRecvBuffers = 4096;
     if (this->is_local_player == 0 && this->hldriver != &CHlDriver::HatConnector &&
         IntSize(this->received_buffers) >= kMaxQueuedRecvBuffers) {
         this->critical_section.unlock();

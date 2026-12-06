@@ -1887,16 +1887,16 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
         }
         SerializePodList(ar, obstacle_diffs);
         SerializePodMap(ar, this->cell_states);
-        ar << (DWORD)this;
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this));
     }
 
     if (ar.IsLoading()) {
         SerializePodList(ar, obstacle_diffs);
         SerializePodMap(ar, this->cell_states);
 
-        DWORD key;
+        uint32_t key;
         ar >> key;
-        g_Server->saved_ptr_map[(void*)key] = this;
+        g_Server->saved_ptr_map[reinterpret_cast<void*>(static_cast<uintptr_t>(key))] = this;
 
         auto pos = obstacle_diffs.begin();
         while (pos != obstacle_diffs.end()) {

@@ -426,8 +426,7 @@ void SendScreenshotStatus(SOCKET s, const ScreenshotInfo* si, uint8_t done, cons
 }
 
 // Ported from a2mgr/network_protocol_ext.cpp:707 (Cl_ScreenshotThread).
-DWORD WINAPI ScreenshotUploadThread(LPVOID param) {
-    ScreenshotInfo* si = static_cast<ScreenshotInfo*>(param);
+void ScreenshotUploadThread(ScreenshotInfo* si) {
     SOCKET s = tangar_hat::SOCK_Connect(ExtractHatHost(), 8000, "0.0.0.0", 0);
 
     SendScreenshotStatus(s, si, 0, "");
@@ -473,7 +472,7 @@ DWORD WINAPI ScreenshotUploadThread(LPVOID param) {
             free(png_buf);
         }
         delete si;
-        return 0;
+        return;
     }
 
     static const char kBoundaryPre[] =
@@ -521,7 +520,6 @@ DWORD WINAPI ScreenshotUploadThread(LPVOID param) {
         tangar_hat::SOCK_Destroy(s);
     }
     delete si;
-    return 0;
 }
 
 } // namespace
@@ -1898,7 +1896,7 @@ StageOutcome StageSingleFile(DownloadPoolContext* ctx, HINTERNET* raw_conn_slot,
                 InternetCloseHandle(*raw_conn_slot);
                 *raw_conn_slot = nullptr;
             }
-            SleepMs(static_cast<DWORD>(150 * attempt));
+            SleepMs(static_cast<uint32_t>(150 * attempt));
         }
 
         if (*raw_conn_slot == nullptr) {
@@ -2044,8 +2042,7 @@ StageOutcome StageSingleFile(DownloadPoolContext* ctx, HINTERNET* raw_conn_slot,
     return last_err;
 }
 
-DWORD WINAPI DownloadWorkerProc(LPVOID param) {
-    DownloadPoolContext* ctx = static_cast<DownloadPoolContext*>(param);
+void DownloadWorkerProc(DownloadPoolContext* ctx) {
     HINTERNET raw_conn = nullptr;
 
     const size_t total = ctx->files->size();
@@ -2069,7 +2066,6 @@ DWORD WINAPI DownloadWorkerProc(LPVOID param) {
     if (raw_conn != nullptr) {
         InternetCloseHandle(raw_conn);
     }
-    return 0;
 }
 
 struct UpdaterThreadParams {
@@ -2077,15 +2073,14 @@ struct UpdaterThreadParams {
     int32_t result = 0;
 };
 
-DWORD WINAPI UpdaterThreadProc(LPVOID param) {
-    UpdaterThreadParams* params = static_cast<UpdaterThreadParams*>(param);
+void UpdaterThreadProc(UpdaterThreadParams* params) {
     const bool bootstrap_mode = params->bootstrap_mode;
     const int32_t pass_through_rc = bootstrap_mode ? 0 : 1;
 
     char exe_path[MAX_PATH] = {};
     if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1) == 0 || exe_path[0] == '\0') {
         params->result = pass_through_rc;
-        return static_cast<DWORD>(pass_through_rc);
+        return;
     }
 
     uint32_t check_start_ms = GetTicksMs();
@@ -2121,7 +2116,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     if (!net.Init()) {
         log_format("[autoupdate] WinINet init failed (err=%lu), skipping\n", static_cast<unsigned long>(GetLastError()));
         params->result = pass_through_rc;
-        return static_cast<DWORD>(pass_through_rc);
+        return;
     }
 
     std::string commits_url = std::string("/repos/") + kGitHubOwnerRepo + "/commits/" + kGitHubBranch;
@@ -2133,7 +2128,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     if (g_updater_abort.load()) {
         log_format("[autoupdate] Aborted during version check\n");
         params->result = 0;
-        return 0;
+        return;
     }
 
     if (!commit_res.net_ok) {
@@ -2141,7 +2136,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             "[autoupdate] GitHub unreachable on version check (err=%lu), skipping\n",
             static_cast<unsigned long>(commit_res.win32_err));
         params->result = pass_through_rc;
-        return static_cast<DWORD>(pass_through_rc);
+        return;
     }
 
     if (commit_res.status == 304 && can_short_circuit) {
@@ -2154,7 +2149,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             cache.commit_sha.c_str(),
             elapsed_ms);
         params->result = 1;
-        return 1;
+        return;
     }
 
     if (commit_res.status != 200) {
@@ -2162,14 +2157,14 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             "[autoupdate] Version check returned HTTP %lu, skipping\n",
             static_cast<unsigned long>(commit_res.status));
         params->result = pass_through_rc;
-        return static_cast<DWORD>(pass_through_rc);
+        return;
     }
 
     std::string remote_commit_sha;
     if (!ParseCommitShaResponse(commit_res.body, &remote_commit_sha)) {
         log_format("[autoupdate] Failed to parse commit SHA JSON (%zu bytes), skipping\n", commit_res.body.size());
         params->result = pass_through_rc;
-        return static_cast<DWORD>(pass_through_rc);
+        return;
     }
 
     log_format(
@@ -2184,7 +2179,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         uint32_t elapsed_ms = GetTicksMs() - check_start_ms;
         log_format("[autoupdate] Up to date at %s (%u ms)\n", remote_commit_sha.c_str(), elapsed_ms);
         params->result = 1;
-        return 1;
+        return;
     }
 
     log_format("[autoupdate] Fetching file tree for %s\n", remote_commit_sha.c_str());
@@ -2194,7 +2189,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     if (g_updater_abort.load()) {
         log_format("[autoupdate] Aborted during tree fetch\n");
         params->result = 0;
-        return 0;
+        return;
     }
     if (!tree_res.net_ok || tree_res.status != 200) {
         log_format(
@@ -2203,7 +2198,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             static_cast<unsigned long>(tree_res.status),
             static_cast<unsigned long>(tree_res.win32_err));
         params->result = pass_through_rc;
-        return static_cast<DWORD>(pass_through_rc);
+        return;
     }
 
     std::vector<RemoteTreeEntry> remote_entries;
@@ -2211,7 +2206,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     if (!ParseGitTreeResponse(tree_res.body, &remote_entries, &tree_truncated) || remote_entries.empty()) {
         log_format("[autoupdate] Failed to parse tree JSON (%zu bytes), skipping\n", tree_res.body.size());
         params->result = pass_through_rc;
-        return static_cast<DWORD>(pass_through_rc);
+        return;
     }
     if (tree_truncated) {
         log_format("[autoupdate] Warning: GitHub tree response reported truncated=true\n");
@@ -2228,7 +2223,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     for (size_t i = 0; i < remote_entries.size(); i++) {
         if (g_updater_abort.load()) {
             params->result = 0;
-            return 0;
+            return;
         }
 
         const RemoteTreeEntry& item = remote_entries[i];
@@ -2306,7 +2301,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             remote_commit_sha.c_str(),
             elapsed_ms);
         params->result = 1;
-        return 1;
+        return;
     }
 
     log_format(
@@ -2330,7 +2325,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
     if (!files_to_download.empty()) {
         if (!EnsureDirectoryRecursive(kUpdaterStageDir)) {
             params->result = 0;
-            return 0;
+            return;
         }
 
         std::unordered_set<std::string> stage_dirs;
@@ -2343,7 +2338,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
         for (const std::string& sdir : stage_dirs) {
             if (!EnsureDirectoryRecursive(sdir)) {
                 params->result = 0;
-                return 0;
+                return;
             }
         }
 
@@ -2391,7 +2386,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
 
         if (g_updater_abort.load()) {
             params->result = 0;
-            return 0;
+            return;
         }
 
         if (pool_ctx.failure_outcome != StageOutcome::Ok) {
@@ -2404,7 +2399,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
                 && pool_ctx.net_downloaded_files.load() == 0) {
                 log_format("[autoupdate] raw.githubusercontent.com unreachable, skipping update\n");
                 params->result = 1;
-                return 1;
+                return;
             }
             log_format(
                 "[autoupdate] Staging failed (outcome=%d, downloaded=%zu/%zu; staged progress kept in %s)\n",
@@ -2413,7 +2408,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
                 files_to_download.size(),
                 kUpdaterStageDir);
             params->result = 0;
-            return 0;
+            return;
         }
     }
 
@@ -2445,7 +2440,7 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
             }
             SaveUpdateCache(next_cache);
             params->result = 0;
-            return 0;
+            return;
         }
 
         any_file_modified = true;
@@ -2486,7 +2481,6 @@ DWORD WINAPI UpdaterThreadProc(LPVOID param) {
 
     log_format("[autoupdate] Applied version %s, continuing startup\n", remote_commit_sha.c_str());
     params->result = 1;
-    return 1;
 }
 
 // ------------------------------------------------------------ Startup Bootstrap Window (GDI)

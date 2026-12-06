@@ -625,8 +625,8 @@ bool SdlPlatformGetLogicalCursorPos(int32_t* out_x, int32_t* out_y) {
     SDL_GetMouseState(&mx, &my);
 
     POINT pt{};
-    pt.x = static_cast<LONG>(std::lround(mx));
-    pt.y = static_cast<LONG>(std::lround(my));
+    pt.x = static_cast<int32_t>(std::lround(mx));
+    pt.y = static_cast<int32_t>(std::lround(my));
     Point lpt = PhysicalToLogicalPoint(pt);
     *out_x = lpt.x;
     *out_y = lpt.y;

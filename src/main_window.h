@@ -409,64 +409,64 @@ public:
     HWND m_hWnd = nullptr;
 
     static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
-    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam); // 486c6c (client: 48a969)
-    LRESULT DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM lParam);
-    LRESULT DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam);
+    intptr_t WindowProc(uint32_t message, uintptr_t wParam, intptr_t lParam); // 486c6c (client: 48a969)
+    intptr_t DispatchStandardMessage(uint32_t message, uintptr_t wParam, intptr_t lParam);
+    intptr_t DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam);
 
     HWND GetSafeHwnd() const { return this != nullptr ? this->m_hWnd : nullptr; }
     bool IsDestroyed() const { return this->pending_delete || this->m_hWnd == nullptr; }
-    BOOL PostMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
-        if (this->IsDestroyed()) {
-            return FALSE;
-        }
-        PostMainWindowMessage(msg, static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
-        return TRUE;
-    }
-    LRESULT SendMessageA(UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
+    int32_t PostMessageA(uint32_t msg, uintptr_t wParam = 0, intptr_t lParam = 0) {
         if (this->IsDestroyed()) {
             return 0;
         }
-        return this->DispatchAppMessage(msg, static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
+        PostMainWindowMessage(msg, wParam, lParam);
+        return 1;
     }
-    BOOL SetWindowTextA(const char* text);
-    BOOL SetDlgItemTextA(int id, const char* text) { return ::SetDlgItemTextA(this->m_hWnd, id, text); }
-    BOOL ShowWindow(int cmd);
-    BOOL UpdateWindow();
-    BOOL IsIconic() const;
-    BOOL GetClientRect(LPRECT rc) const;
-    BOOL GetClientRect(Rect* rc) const {
+    intptr_t SendMessageA(uint32_t msg, uintptr_t wParam = 0, intptr_t lParam = 0) {
+        if (this->IsDestroyed()) {
+            return 0;
+        }
+        return this->DispatchAppMessage(msg, wParam, lParam);
+    }
+    int32_t SetWindowTextA(const char* text);
+    int32_t SetDlgItemTextA(int32_t id, const char* text) { return ::SetDlgItemTextA(this->m_hWnd, id, text); }
+    int32_t ShowWindow(int32_t cmd);
+    int32_t UpdateWindow();
+    int32_t IsIconic() const;
+    int32_t GetClientRect(LPRECT rc) const;
+    int32_t GetClientRect(Rect* rc) const {
         RECT win_rc{};
-        BOOL ok = this->GetClientRect(&win_rc);
+        int32_t ok = this->GetClientRect(&win_rc);
         if (ok && rc != nullptr) {
             *rc = FromWinRect(win_rc);
         }
         return ok;
     }
-    BOOL ClientToScreen(LPPOINT pt) const { return ::ClientToScreen(this->m_hWnd, pt); }
-    BOOL ClientToScreen(Point* pt) const {
+    int32_t ClientToScreen(LPPOINT pt) const { return ::ClientToScreen(this->m_hWnd, pt); }
+    int32_t ClientToScreen(Point* pt) const {
         if (pt == nullptr) {
-            return FALSE;
+            return 0;
         }
         POINT win_pt = ToWinPoint(*pt);
-        BOOL ok = ::ClientToScreen(this->m_hWnd, &win_pt);
+        int32_t ok = ::ClientToScreen(this->m_hWnd, &win_pt);
         if (ok) {
             *pt = FromWinPoint(win_pt);
         }
         return ok;
     }
-    BOOL ScreenToClient(LPPOINT pt) const { return ::ScreenToClient(this->m_hWnd, pt); }
-    BOOL ScreenToClient(Point* pt) const {
+    int32_t ScreenToClient(LPPOINT pt) const { return ::ScreenToClient(this->m_hWnd, pt); }
+    int32_t ScreenToClient(Point* pt) const {
         if (pt == nullptr) {
-            return FALSE;
+            return 0;
         }
         POINT win_pt = ToWinPoint(*pt);
-        BOOL ok = ::ScreenToClient(this->m_hWnd, &win_pt);
+        int32_t ok = ::ScreenToClient(this->m_hWnd, &win_pt);
         if (ok) {
             *pt = FromWinPoint(win_pt);
         }
         return ok;
     }
-    BOOL DestroyWindow();
+    int32_t DestroyWindow();
 
     MainWindow(); // 4837e1 (client: 48750d)
     virtual ~MainWindow(); // 4961b0 (client: 49a500)
@@ -482,23 +482,23 @@ public:
     void OnDestroy(); // 483ea8 (client: 487b44)
     int OnCreate(LPCREATESTRUCT lpCreateStruct); // 484022 (client: 487cbe)
     void OnPaint(); // 484a1a (client: 4886b4)
-    BOOL OnSetCursor(HWND hwnd, UINT nHitTest, UINT message); // 486391 (client: 48a02a)
+    int32_t OnSetCursor(HWND hwnd, uint32_t nHitTest, uint32_t message); // 486391 (client: 48a02a)
     void OnSetFocus(HWND old_wnd); // 4863c6 (client: 48a067)
-    void OnKeyDown(UINT, UINT, UINT); // 4863f6 (client: 48a097)
-    void OnSysKeyDown(UINT, UINT, UINT); // 486a2f (client: 48a72c)
-    void OnKeyUp(UINT, UINT, UINT); // 486bb0 (client: 48a8ad)
-    void OnSysKeyUp(UINT, UINT, UINT); // 486c25 (client: 48a922)
-    void OnChar(UINT, UINT, UINT); // 48a35f (client: 48e5ec)
+    void OnKeyDown(uint32_t, uint32_t, uint32_t); // 4863f6 (client: 48a097)
+    void OnSysKeyDown(uint32_t, uint32_t, uint32_t); // 486a2f (client: 48a72c)
+    void OnKeyUp(uint32_t, uint32_t, uint32_t); // 486bb0 (client: 48a8ad)
+    void OnSysKeyUp(uint32_t, uint32_t, uint32_t); // 486c25 (client: 48a922)
+    void OnChar(uint32_t, uint32_t, uint32_t); // 48a35f (client: 48e5ec)
     void OnKillFocus(HWND new_wnd); // 48b01d (client: 48effb)
     void OnClose(); // 4949f9 (client: 499554)
-    void OnSize(UINT, int, int); // 494e8e (client: 4999e9)
+    void OnSize(uint32_t, int32_t, int32_t); // 494e8e (client: 4999e9)
     void BeginShutdown(); // 495010 (client: none)
     void ShowServerControlDialog(); // 4950c0 (client: 499be9)
     void MarkHatSessionEnded(); // 495743 (client: none)
 #ifndef A2CLIENT
-    void OnSizing(UINT, LPRECT); // 495ab2 (client: none)
-    void OnNcMouseMove(UINT, Point); // 495b9c (client: none)
-    void OnNcLButtonDown(UINT, Point); // 495c6e (client: none)
+    void OnSizing(uint32_t, LPRECT); // 495ab2 (client: none)
+    void OnNcMouseMove(uint32_t, Point); // 495b9c (client: none)
+    void OnNcLButtonDown(uint32_t, Point); // 495c6e (client: none)
 #endif
     
 public:
@@ -507,7 +507,7 @@ public:
 
     int SetSpeed(int speed); // 48dc02 (client: 492068)
 
-    BOOL UpdateClipCursor(); // 48cbc8 (client: 490d52)
+    int32_t UpdateClipCursor(); // 48cbc8 (client: 490d52)
 
     void ReturnToMainMenu(); // 48d49b (client: 491619)
 

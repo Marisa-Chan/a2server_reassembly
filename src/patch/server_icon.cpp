@@ -18,7 +18,7 @@ namespace server_icon {
 
 namespace {
 
-constexpr WORD kServerIconResourceId = 109; // Icon_1.ico in res/a2server.rc
+constexpr uint16_t kServerIconResourceId = 109; // Icon_1.ico in res/a2server.rc
 
 std::string TrimAscii(const std::string& str) {
     size_t first = str.find_first_not_of(" \t\r\n");

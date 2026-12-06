@@ -104,7 +104,7 @@ public:
     GlobalMapRouteArray routeNodeIndices; //0x13c
     void* routeAdjacencyMatrix; //0x154
     std::vector<Point> graphNodePoints; //0x158
-    std::vector<DWORD> locationMetadata; //0x16c
+    std::vector<uint32_t> locationMetadata; //0x16c
     CSound snd_scrollup; //0x180
     CSound snd_scrolldn; //0x184
     CSound snd_point1; //0x188

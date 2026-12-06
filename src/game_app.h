@@ -94,18 +94,18 @@ public:
     static GameApp theApp;
 
     HINSTANCE m_hInstance = nullptr;
-    LPSTR m_lpCmdLine = nullptr;
+    char* m_lpCmdLine = nullptr;
     int m_nCmdShow = SW_SHOWDEFAULT;
     MainWindow* main_window = nullptr;
 
-    int WinMainRun(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow);
-    BOOL InitInstance(); // 4823bd (client: 48626d)
+    int WinMainRun(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow);
+    int32_t InitInstance(); // 4823bd (client: 48626d)
     int Run();
-    BOOL OnIdle(LONG lCount); // 4835b0 (client: 4872dc)
+    int32_t OnIdle(int32_t lCount); // 4835b0 (client: 4872dc)
     int ExitInstance(); // 4833f1 (client: 48711d)
 };
 
-int GameAppWinMain(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow);
+int GameAppWinMain(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow);
 
 MainWindow* GetMainWindow();
 int ShowMessageBox(const char* text, uint32_t type = MB_OK, uint32_t help_id = 0);

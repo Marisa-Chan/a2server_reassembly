@@ -261,7 +261,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             FILE_ATTRIBUTE_NORMAL,
             nullptr);
         if (hfile == INVALID_HANDLE_VALUE) {
-            DWORD err = ::GetLastError();
+            uint32_t err = ::GetLastError();
             FileException::Cause cause = FileException::FromWin32Error(err);
             if (cause != FileException::kFileNotFound && cause != FileException::kBadPath) {
                 throw FileException(cause, static_cast<int32_t>(err), dbuf);

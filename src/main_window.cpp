@@ -482,9 +482,9 @@ static bool IsInterruptMessage(uint32_t message) {
            message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
 }
 
-LRESULT MainWindow::DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam) {
+intptr_t MainWindow::DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam) {
     this->wndproc_depth++;
-    LRESULT res = this->WindowProc(static_cast<UINT>(message), static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam));
+    intptr_t res = this->WindowProc(message, wParam, lParam);
     this->wndproc_depth--;
     if (this->wndproc_depth == 0 && this->pending_delete) {
         delete this;
@@ -495,7 +495,7 @@ LRESULT MainWindow::DispatchAppMessage(uint32_t message, uintptr_t wParam, intpt
 static PumpEventResult PumpOneWin32Event(uint32_t* out_message, bool wait, bool dispatch_interrupt, bool* out_interrupted) {
     MSG msg{};
     if (wait) {
-        BOOL ret = ::GetMessageA(&msg, nullptr, 0, 0);
+        int32_t ret = ::GetMessageA(&msg, nullptr, 0, 0);
         if (ret <= 0) {
             if (ret == 0) {
                 PostAppQuit(static_cast<int32_t>(msg.wParam));
@@ -603,40 +603,40 @@ PumpEventResult WaitAndPumpOneAppEvent(uint32_t* out_message) {
     return PumpOneWin32Event(out_message, /*wait=*/true, /*dispatch_interrupt=*/true, nullptr);
 }
 
-BOOL MainWindow::SetWindowTextA(const char* text) {
+int32_t MainWindow::SetWindowTextA(const char* text) {
     if (SdlPlatformIsActive()) {
         SdlPlatformSetTitle(text);
-        return TRUE;
+        return 1;
     }
-    return this->m_hWnd != nullptr ? ::SetWindowTextA(this->m_hWnd, text) : FALSE;
+    return this->m_hWnd != nullptr ? ::SetWindowTextA(this->m_hWnd, text) : 0;
 }
 
-BOOL MainWindow::ShowWindow(int cmd) {
+int32_t MainWindow::ShowWindow(int32_t cmd) {
     if (SdlPlatformIsActive()) {
         SdlPlatformShowWindow(cmd != SW_HIDE);
-        return TRUE;
+        return 1;
     }
-    return this->m_hWnd != nullptr ? ::ShowWindow(this->m_hWnd, cmd) : FALSE;
+    return this->m_hWnd != nullptr ? ::ShowWindow(this->m_hWnd, cmd) : 0;
 }
 
-BOOL MainWindow::UpdateWindow() {
+int32_t MainWindow::UpdateWindow() {
     if (SdlPlatformIsActive()) {
         MarkFrameDirty();
-        return TRUE;
+        return 1;
     }
-    return this->m_hWnd != nullptr ? ::UpdateWindow(this->m_hWnd) : FALSE;
+    return this->m_hWnd != nullptr ? ::UpdateWindow(this->m_hWnd) : 0;
 }
 
-BOOL MainWindow::IsIconic() const {
+int32_t MainWindow::IsIconic() const {
     if (SdlPlatformIsActive()) {
-        return SdlPlatformIsMinimized() ? TRUE : FALSE;
+        return SdlPlatformIsMinimized() ? 1 : 0;
     }
-    return this->m_hWnd != nullptr ? ::IsIconic(this->m_hWnd) : FALSE;
+    return this->m_hWnd != nullptr ? ::IsIconic(this->m_hWnd) : 0;
 }
 
-BOOL MainWindow::GetClientRect(LPRECT rc) const {
+int32_t MainWindow::GetClientRect(LPRECT rc) const {
     if (rc == nullptr) {
-        return FALSE;
+        return 0;
     }
     if (SdlPlatformIsActive()) {
         int32_t w = 0;
@@ -646,15 +646,15 @@ BOOL MainWindow::GetClientRect(LPRECT rc) const {
         rc->top = 0;
         rc->right = w;
         rc->bottom = h;
-        return TRUE;
+        return 1;
     }
-    return this->m_hWnd != nullptr ? ::GetClientRect(this->m_hWnd, rc) : FALSE;
+    return this->m_hWnd != nullptr ? ::GetClientRect(this->m_hWnd, rc) : 0;
 }
 
-BOOL MainWindow::DestroyWindow() {
+int32_t MainWindow::DestroyWindow() {
     if (SdlPlatformIsActive()) {
         if (this->pending_delete) {
-            return TRUE;
+            return 1;
         }
         this->pending_delete = true;
         FreeDDraw();
@@ -668,9 +668,9 @@ BOOL MainWindow::DestroyWindow() {
         if (this->wndproc_depth == 0) {
             delete this;
         }
-        return TRUE;
+        return 1;
     }
-    return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : FALSE;
+    return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : 0;
 }
 
 LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -704,8 +704,8 @@ LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wPara
     return ::DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
-LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM lParam) {
-    auto def_proc = [&]() -> LRESULT {
+intptr_t MainWindow::DispatchStandardMessage(uint32_t message, uintptr_t wParam, intptr_t lParam) {
+    auto def_proc = [&]() -> intptr_t {
         if (SdlPlatformIsActive() || this->m_hWnd == nullptr) {
             return 0;
         }
@@ -723,7 +723,7 @@ LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM 
         return 0;
     case WM_SETCURSOR:
         if (this->OnSetCursor(reinterpret_cast<HWND>(wParam), LOWORD(lParam), HIWORD(lParam))) {
-            return TRUE;
+            return 1;
         }
         return def_proc();
     case WM_SETFOCUS:
@@ -733,25 +733,25 @@ LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM 
         this->OnKillFocus(reinterpret_cast<HWND>(wParam));
         return def_proc();
     case WM_KEYDOWN:
-        this->OnKeyDown(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        this->OnKeyDown(static_cast<uint32_t>(wParam), LOWORD(lParam), HIWORD(lParam));
         return def_proc();
     case WM_SYSKEYDOWN:
-        this->OnSysKeyDown(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        this->OnSysKeyDown(static_cast<uint32_t>(wParam), LOWORD(lParam), HIWORD(lParam));
         return def_proc();
     case WM_KEYUP:
-        this->OnKeyUp(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        this->OnKeyUp(static_cast<uint32_t>(wParam), LOWORD(lParam), HIWORD(lParam));
         return def_proc();
     case WM_SYSKEYUP:
-        this->OnSysKeyUp(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        this->OnSysKeyUp(static_cast<uint32_t>(wParam), LOWORD(lParam), HIWORD(lParam));
         return def_proc();
     case WM_CHAR:
-        this->OnChar(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        this->OnChar(static_cast<uint32_t>(wParam), LOWORD(lParam), HIWORD(lParam));
         return def_proc();
     case WM_CLOSE:
         this->OnClose();
         return 0;
     case WM_SIZE:
-        this->OnSize(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        this->OnSize(static_cast<uint32_t>(wParam), LOWORD(lParam), HIWORD(lParam));
         return 0;
     case WM_COMMAND:
         if (HIWORD(wParam) == 0) {
@@ -774,13 +774,13 @@ LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM 
         return def_proc();
 #ifndef A2CLIENT
     case WM_SIZING:
-        this->OnSizing(static_cast<UINT>(wParam), reinterpret_cast<LPRECT>(lParam));
-        return TRUE;
+        this->OnSizing(static_cast<uint32_t>(wParam), reinterpret_cast<LPRECT>(lParam));
+        return 1;
     case WM_NCMOUSEMOVE:
-        this->OnNcMouseMove(static_cast<UINT>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        this->OnNcMouseMove(static_cast<uint32_t>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
         return def_proc();
     case WM_NCLBUTTONDOWN:
-        this->OnNcLButtonDown(static_cast<UINT>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        this->OnNcLButtonDown(static_cast<uint32_t>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
         return def_proc();
 #endif
     default:
@@ -789,7 +789,7 @@ LRESULT MainWindow::DispatchStandardMessage(UINT message, WPARAM wParam, LPARAM 
 }
 
 // 486a2f (client: 48a72c)
-void MainWindow::OnSysKeyDown(UINT key, UINT repeat, UINT flags) {
+void MainWindow::OnSysKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
         if (key == VK_F10) {
             this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
@@ -1298,7 +1298,7 @@ int32_t MainWindow::ConnectToServerAddress() {
 
 // 4863f6 client 48a097
 // 4863f6 (client: 48a097)
-void MainWindow::OnKeyDown(UINT key, UINT repeat, UINT flags) {
+void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
 #ifdef A2CLIENT
         // Tangar INFO_fps stopwatch: a Right Shift keydown (VK_SHIFT while the right
@@ -1585,7 +1585,7 @@ void MainWindow::MarkHatSessionEnded() {
 }
 
 // 494e8e (client: 4999e9)
-void MainWindow::OnSize(UINT /*nType*/, int /*cx*/, int /*cy*/) {
+void MainWindow::OnSize(uint32_t /*nType*/, int32_t /*cx*/, int32_t /*cy*/) {
     if (g_IsServer != 0) {
         if (this->status_bar_hwnd != nullptr) {
             ::SendMessageA(this->status_bar_hwnd, WM_SIZE, 0, 0);
@@ -1595,11 +1595,11 @@ void MainWindow::OnSize(UINT /*nType*/, int /*cx*/, int /*cy*/) {
 }
 
 // 486391 (client: 48a02a)
-BOOL MainWindow::OnSetCursor(HWND /*hwnd*/, UINT nHitTest, UINT /*message*/) {
+int32_t MainWindow::OnSetCursor(HWND /*hwnd*/, uint32_t nHitTest, uint32_t /*message*/) {
     if (g_IsServer == 0) {
 #ifdef A2CLIENT
         if (tangar_cfg::IsWindowed() && nHitTest != HTCLIENT) {
-            return FALSE;
+            return 0;
         }
 #endif
         SetCursor((HCURSOR)nullptr);
@@ -1610,11 +1610,11 @@ BOOL MainWindow::OnSetCursor(HWND /*hwnd*/, UINT nHitTest, UINT /*message*/) {
         SetCursor(this->cursor_arrow);
 #endif
     }
-    return TRUE;
+    return 1;
 }
 
 // 486c25 (client: 48a922)
-void MainWindow::OnSysKeyUp(UINT key, UINT repeat, UINT flags) {
+void MainWindow::OnSysKeyUp(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0 && key == VK_MENU) {
         g_kbMenuState = 0;
     }
@@ -1622,7 +1622,7 @@ void MainWindow::OnSysKeyUp(UINT key, UINT repeat, UINT flags) {
 }
 
 // 48a35f (client: 48e5ec)
-void MainWindow::OnChar(UINT ch, UINT repeat, UINT flags) {
+void MainWindow::OnChar(uint32_t ch, uint32_t repeat, uint32_t flags) {
     this->vis_root->MsgProc(WM_CHAR, ch, 0);
 }
 
@@ -1646,7 +1646,7 @@ void MainWindow::UnloadTerrainTiles() {
 }
 
 // 486bb0 (client: 48a8ad)
-void MainWindow::OnKeyUp(UINT key, UINT repeat, UINT flags) {
+void MainWindow::OnKeyUp(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
         if (key == VK_SHIFT) {
             g_kbShiftState = 0;
@@ -1747,7 +1747,7 @@ void MainWindow::UpdateMapRect() {
 
 #ifndef A2CLIENT
 // 495b9c (client: none)
-void MainWindow::OnNcMouseMove(UINT nHitTest, Point point) {
+void MainWindow::OnNcMouseMove(uint32_t nHitTest, Point point) {
     switch (nHitTest) {
     case 4:
     case 0xd:
@@ -1799,7 +1799,7 @@ void MainWindow::OnPaint() {
 
 #ifndef A2CLIENT
 // 495ab2 (client: none)
-void MainWindow::OnSizing(UINT nSide, LPRECT rect) {
+void MainWindow::OnSizing(uint32_t nSide, LPRECT rect) {
     switch (nSide) {
     case 1:
     case 2:
@@ -1932,7 +1932,7 @@ int MainWindow::OnCreate(LPCREATESTRUCT /*lpCreateStruct*/) {
 
 #ifndef A2CLIENT
 // 495c6e (client: none)
-void MainWindow::OnNcLButtonDown(UINT nHitTest, Point point) {
+void MainWindow::OnNcLButtonDown(uint32_t nHitTest, Point point) {
     switch (nHitTest) {
     case 4:
     case 0xd:
@@ -2430,7 +2430,7 @@ void MainWindow::IdleLoop() {
         // Calculate next tick time
         uint32_t next_tick_time = static_cast<uint32_t>(this->last_tic_time)
             + static_cast<uint32_t>((this->game_tic_counter + 1) * this->game_tic_time);
-        DWORD current_time = GetTicksMs();
+        uint32_t current_time = GetTicksMs();
 
         if (this->last_tic_time != 0x7fffffff && static_cast<int32_t>(current_time - next_tick_time) >= 0) {
             // Initialize timestamp on first tick
@@ -2812,19 +2812,19 @@ int MainWindow::SetSpeed(int speed) {
 
 
 // 48cbc8 (client: 490d52)
-BOOL MainWindow::UpdateClipCursor() {
+int32_t MainWindow::UpdateClipCursor() {
     if (!SdlPlatformIsActive()) {
-        return TRUE;
+        return 1;
     }
     SdlPlatformSetMouseRect(nullptr);
 #ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
-        return TRUE;
+        return 1;
     }
 #endif
     SdlPlatformSetMouseGrab(true);
-    return TRUE;
+    return 1;
 }
 
 
@@ -3821,7 +3821,7 @@ void MainWindow::PlayVideo(int32_t vid_id) {
 
 
 // 486c6c (client: 48a969)
-LRESULT MainWindow::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
+intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lParam) {
     switch (message) {
     default:
 #ifdef A2CLIENT
@@ -7543,7 +7543,7 @@ std::string CGameSession::GetSelectedRosterPath() {
 
 // 4946ae (client: 49918c)
 void CGameSession::AutosaveTick() {
-    DWORD tick = GetTicksMs();
+    uint32_t tick = GetTicksMs();
 #ifdef A2CLIENT
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch == 0)

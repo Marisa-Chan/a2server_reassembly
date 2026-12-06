@@ -602,7 +602,7 @@ int32_t ParseConfig(const char* fname) {
 
 
 // 4823bd (client: 48626d)
-BOOL GameApp::InitInstance() {
+int32_t GameApp::InitInstance() {
 #ifdef A2CLIENT
     g_IsServer = 0;
 #else
@@ -635,7 +635,7 @@ BOOL GameApp::InitInstance() {
     if (stmp != nullptr && (stmp[6] == ' ' || stmp[6] == '\t')) {
         int32_t delay = atoi(stmp + 6);
         if (delay > 0 && delay <= 60000) {
-            SleepMs(static_cast<DWORD>(delay));
+            SleepMs(static_cast<uint32_t>(delay));
         }
     }
     tangar_cfg::ParseConfig();
@@ -646,7 +646,7 @@ BOOL GameApp::InitInstance() {
     if (tangar_cfg::autoupdate) {
         if (!tangar_client::EnsureDataBootstrapped()) {
             Config::ExitingCleanly = true;
-            return FALSE;
+            return 0;
         }
     } else {
         log_format("[autoupdate] Disabled in config (autoupdate = false)\n");
@@ -969,7 +969,7 @@ BOOL GameApp::InitInstance() {
     ExperienceTable::InitTable();
     SetMessageColors(g_MessageColors);
 
-    return TRUE;
+    return 1;
 }
 
 int GameApp::Run() {
@@ -977,8 +977,8 @@ int GameApp::Run() {
         return this->ExitInstance();
     }
 
-    BOOL bIdle = TRUE;
-    LONG lIdleCount = 0;
+    bool bIdle = true;
+    int32_t lIdleCount = 0;
     uint32_t last_idle_ts = GetTicksMs();
 
     auto is_idle_msg = [](uint32_t message) -> bool {
@@ -1016,7 +1016,7 @@ int GameApp::Run() {
         while (bIdle && this->main_window != nullptr && !IsAppQuitting() &&
                !HasQueuedMainWindowMessage() && !has_os_event()) {
             if (!this->OnIdle(lIdleCount++)) {
-                bIdle = FALSE;
+                bIdle = false;
             }
             last_idle_ts = GetTicksMs();
         }
@@ -1043,7 +1043,7 @@ int GameApp::Run() {
             }
 
             if (is_idle_msg(msg_id)) {
-                bIdle = TRUE;
+                bIdle = true;
                 lIdleCount = 0;
             }
 
@@ -1061,7 +1061,7 @@ int GameApp::Run() {
                 uint32_t now = GetTicksMs();
                 if (pumped >= 8 || now - last_idle_ts >= 8) {
                     if (!this->OnIdle(lIdleCount++)) {
-                        bIdle = FALSE;
+                        bIdle = false;
                     }
                     if (this->main_window == nullptr || IsAppQuitting()) {
                         return this->ExitInstance();
@@ -1078,7 +1078,7 @@ int GameApp::Run() {
 }
 
 // 4835b0 (client: 4872dc)
-BOOL GameApp::OnIdle(LONG lCount) {
+int32_t GameApp::OnIdle(int32_t lCount) {
     static uint32_t idle_tick = 0;
 
     MainWindow* mwnd = GetMainWindow();
@@ -1440,7 +1440,7 @@ int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
 #endif
 }
 
-int GameApp::WinMainRun(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow) {
+int GameApp::WinMainRun(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow) {
     this->m_hInstance = hInstance;
     this->m_lpCmdLine = lpCmdLine;
     this->m_nCmdShow = nCmdShow;
@@ -1454,6 +1454,6 @@ int GameApp::WinMainRun(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow) {
     return this->ExitInstance();
 }
 
-int GameAppWinMain(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow) {
+int GameAppWinMain(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow) {
     return GameApp::theApp.WinMainRun(hInstance, lpCmdLine, nCmdShow);
 }

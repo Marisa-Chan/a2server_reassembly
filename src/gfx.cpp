@@ -2853,8 +2853,8 @@ Point PhysicalToLogicalPoint(POINT pt) {
         return Point(pt.x, pt.y);
     }
 
-    int32_t px = (std::max)(0L, (std::min)(pt.x, static_cast<LONG>(disp_w - 1)));
-    int32_t py = (std::max)(0L, (std::min)(pt.y, static_cast<LONG>(disp_h - 1)));
+    int32_t px = (std::max)(int32_t(0), (std::min)(static_cast<int32_t>(pt.x), disp_w - 1));
+    int32_t py = (std::max)(int32_t(0), (std::min)(static_cast<int32_t>(pt.y), disp_h - 1));
     int32_t lx = static_cast<int32_t>((static_cast<int64_t>(px) * (scr_w - 1) + (disp_w - 1) / 2) / (disp_w - 1));
     int32_t ly = static_cast<int32_t>((static_cast<int64_t>(py) * (scr_h - 1) + (disp_h - 1) / 2) / (disp_h - 1));
     return Point(lx, ly);
@@ -2915,25 +2915,25 @@ Rect PhysicalToLogicalRect(const Rect& rect) {
     return out;
 }
 
-BOOL GetLogicalCursorPos(LPPOINT lpPoint) {
+int32_t GetLogicalCursorPos(LPPOINT lpPoint) {
     if (lpPoint == nullptr || !SdlPlatformIsActive()) {
-        return FALSE;
+        return 0;
     }
     int32_t lx = 0;
     int32_t ly = 0;
     if (!SdlPlatformGetLogicalCursorPos(&lx, &ly)) {
-        return FALSE;
+        return 0;
     }
     lpPoint->x = lx;
     lpPoint->y = ly;
-    return TRUE;
+    return 1;
 }
 
-BOOL SetLogicalCursorPos(int32_t x, int32_t y) {
+int32_t SetLogicalCursorPos(int32_t x, int32_t y) {
     if (!SdlPlatformIsActive()) {
-        return FALSE;
+        return 0;
     }
-    return SdlPlatformSetLogicalCursorPos(x, y) ? TRUE : FALSE;
+    return SdlPlatformSetLogicalCursorPos(x, y) ? 1 : 0;
 }
 
 void PresentPrimarySurfaceRect(const Rect& rect) {

@@ -5162,7 +5162,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             g_NetStru1_main.SendUnitUpdate(human, nullptr,
                                     update_mask | human->item_op_dirty_flags,
                                     equip_mask, bag_pos, bag_pos + bag_pos_delta);
-            DWORD tick = GetTicksMs();
+            uint32_t tick = GetTicksMs();
             if (tick - human->pOwner->last_save_tick > 15000 || to_type == TRANSFER_DST_GROUND) {
                 this->SaveCharacter(human);
             }
@@ -5525,9 +5525,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 resp.total_length = file_length;
 
                 resp.count = chunk_size;
-                f.Seek(static_cast<LONG>(file_start), BinaryFile::kBegin);
+                f.Seek(static_cast<int32_t>(file_start), BinaryFile::kBegin);
                 if (chunk_size > 0) {
-                    f.Read(resp.var_data, static_cast<UINT>(chunk_size));
+                    f.Read(resp.var_data, static_cast<uint32_t>(chunk_size));
                 }
                 f.Close();
             }
@@ -6566,7 +6566,7 @@ void Server::HatKeepaliveTick() {
         return;
     }
 
-    DWORD tick_count = GetTicksMs();
+    uint32_t tick_count = GetTicksMs();
 
     if (tick_count - this->hat_announce_tick > 60000) {
         this->hat_announce_tick = tick_count;

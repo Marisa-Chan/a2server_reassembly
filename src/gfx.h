@@ -213,19 +213,19 @@ Point PhysicalToLogicalPoint(POINT pt);
 Point LogicalToPhysicalPoint(int32_t x, int32_t y);
 Rect LogicalToPhysicalRect(const Rect& rect);
 Rect PhysicalToLogicalRect(const Rect& rect);
-BOOL GetLogicalCursorPos(LPPOINT lpPoint);
-inline BOOL GetLogicalCursorPos(Point* pt) {
+int32_t GetLogicalCursorPos(LPPOINT lpPoint);
+inline int32_t GetLogicalCursorPos(Point* pt) {
     if (pt == nullptr) {
-        return FALSE;
+        return 0;
     }
     POINT win_pt{};
-    BOOL ok = GetLogicalCursorPos(&win_pt);
+    int32_t ok = GetLogicalCursorPos(&win_pt);
     if (ok) {
         *pt = FromWinPoint(win_pt);
     }
     return ok;
 }
-BOOL SetLogicalCursorPos(int32_t x, int32_t y);
+int32_t SetLogicalCursorPos(int32_t x, int32_t y);
 
 
 uint32_t GetBackSurfaceLockCount(); // 4538e1 (client: 457521)

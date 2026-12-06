@@ -52,7 +52,7 @@ struct PasswordManager {
 
 struct CowardActivation {
     char key[100];
-    BOOL enabled;
+    int32_t enabled;
 
     int CheckActivationKey(const char* str); // 5a3498 (client: 571608) - CheckActivationKey
 

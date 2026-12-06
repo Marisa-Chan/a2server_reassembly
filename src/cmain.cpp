@@ -100,7 +100,7 @@ void Traceback(EXCEPTION_POINTERS *info) {
     frame.AddrStack.Offset = ctx->Esp;
     frame.AddrStack.Mode = AddrModeFlat;
 
-    DWORD machineType = IMAGE_FILE_MACHINE_I386;
+    uint32_t machineType = IMAGE_FILE_MACHINE_I386;
 
     if (!SymInitialize(hProcess, NULL, TRUE)) {
         printf("[crash_filter] Failed to initialize symbol table\n");
@@ -129,12 +129,12 @@ void Traceback(EXCEPTION_POINTERS *info) {
             break;
         }
 
-        DWORD64 addr = frame.AddrPC.Offset;
+        uint64_t addr = frame.AddrPC.Offset;
         if (i && addr == 0) {
             break;
         }
 
-        BYTE symbolBuffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME] = {};
+        uint8_t symbolBuffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME] = {};
         SYMBOL_INFO* symbol = (SYMBOL_INFO*)symbolBuffer;
         symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
         symbol->MaxNameLen = MAX_SYM_NAME;
@@ -152,7 +152,7 @@ void Traceback(EXCEPTION_POINTERS *info) {
     printf("=== Stack Trace End ===\n");
 }
 
-DWORD ExceptionHandler(EXCEPTION_POINTERS *info) {
+uint32_t ExceptionHandler(EXCEPTION_POINTERS *info) {
     __try {
         EnsureCrashConsole();
         Traceback(info);
@@ -174,7 +174,7 @@ void SetExceptionFilter() {
     SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&ExceptionHandler);
 }
 
-int GameAppWinMain(HINSTANCE hInstance, LPSTR lpCmdLine, int nCmdShow);
+int GameAppWinMain(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow);
 
 int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE /*hInstPrev*/, PSTR cmdline, int cmdshow) {
     memset(a2_pioinfo, 0, sizeof(a2_pioinfo));
