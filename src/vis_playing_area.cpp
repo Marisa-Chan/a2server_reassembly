@@ -403,6 +403,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
 
                 if (unit->hp > 0) {
+                    if (unit->action_segments > 0 && unit->action == ACTION_MOVE) {
+                        unit->x_pos += unit->action_x;
+                        unit->y_pos += unit->action_y;
+                        unit->render_x = unit->x_pos;
+                        unit->render_y = unit->y_pos;
+                    }
                     unit->action_segments = packet_action->segments;
                     unit->action = ACTION_MOVE;
                     unit->action_dir = packet_action->angle;
@@ -586,6 +592,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             ct->render_x = ct->x_pos;
                             ct->render_y = ct->y_pos;
                             ct->z_pos = 0;
+                            if (ct->action_segments > 0 && ct->action == ACTION_MOVE) {
+                                ct->action_segments = 0;
+                                ct->action_x = 0;
+                                ct->action_y = 0;
+                            }
                         }
 
                         if (packet_unit->flags_mask & UNIT_UPD_SERVER_ID) {
@@ -920,6 +931,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     }
                 }
                 if (ct->hp > 0) {
+                    if (ct->action_segments > 0 && ct->action == ACTION_MOVE) {
+                        ct->x_pos += ct->action_x;
+                        ct->y_pos += ct->action_y;
+                        ct->render_x = ct->x_pos;
+                        ct->render_y = ct->y_pos;
+                        ct->action_x = 0;
+                        ct->action_y = 0;
+                    }
                     ct->action_segments = packet_action->segments;
                     ct->action = ACTION_TURN;
                     ct->action_dir = packet_action->angle;

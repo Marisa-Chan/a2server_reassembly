@@ -3519,10 +3519,12 @@ int32_t CUnit::UpdateBlockedState() {
 
 // 464765 (client: 468432)
 void CUnit::UpdateTileLayer() {
-    if (this->death_state < 2 && (this->unitFlags & UNIT_FLAG_HIDDEN) == 0) {
-        this->SetTileLayerCell(2, this);
-    } else {
-        this->SetTileLayerCell(4, this);
+    if ((this->unitFlags & UNIT_FLAG_HIDDEN) == 0) {
+        if (this->death_state < 2) {
+            this->SetTileLayerCell(2, this);
+        } else if (this->death_state < 5) {
+            this->SetTileLayerCell(4, this);
+        }
     }
 
     if (g_Animation == 0 && this->IsBlocked() == 0 && this->m_bSelectionDirty != 0) {
@@ -5155,9 +5157,18 @@ void CProjectile::UpdateTransientVisualElements() {
 
 // 46d6fb (client: 471467)
 void CAirUnit::UpdateTileLayer() {
-    this->SetTileLayerCell(3, this);
+    // Vanilla bug: retail unconditionally wrote every CAirUnit into layer 3
+    // (tile_air_units), allowing retained dead (death_state >= 5, unit_id >= 0x6000)
+    // and UNIT_FLAG_HIDDEN flyers to overwrite live flyers on the same tile.
+    if ((this->unitFlags & UNIT_FLAG_HIDDEN) == 0) {
+        if (this->death_state < 2) {
+            this->SetTileLayerCell(3, this);
+        } else if (this->death_state < 5) {
+            this->SetTileLayerCell(4, this);
+        }
+    }
 
-    if (g_Animation != 0) {
+    if (g_Animation != 0 || this->death_state >= 5) {
         return;
     }
 
