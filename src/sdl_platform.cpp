@@ -275,6 +275,34 @@ bool IsInterruptMessage(uint32_t message) {
            message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
 }
 
+void SyncNativeWindowState() {
+    if (g_sdl_window == nullptr) {
+        return;
+    }
+    const SDL_WindowFlags win_flags = SDL_GetWindowFlags(g_sdl_window);
+    const bool has_focus = (win_flags & SDL_WINDOW_INPUT_FOCUS) != 0;
+    const bool minimized = (win_flags & SDL_WINDOW_MINIMIZED) != 0;
+    g_sdl_window_has_focus.store(has_focus, std::memory_order_release);
+    g_sdl_window_minimized.store(minimized, std::memory_order_release);
+
+#ifdef _WIN32
+    HWND native_hwnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
+    if (native_hwnd != nullptr) {
+        HINSTANCE hinst = ::GetModuleHandleA(nullptr);
+        HICON hicon = ::LoadIconA(hinst, MAKEINTRESOURCEA(109));
+        if (hicon != nullptr) {
+            ::SendMessageA(native_hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hicon));
+            ::SendMessageA(native_hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hicon));
+        }
+    }
+    MainWindow* mwnd = GetMainWindow();
+    if (mwnd != nullptr) {
+        mwnd->m_hWnd = native_hwnd;
+        mwnd->has_focus = has_focus ? 1 : 0;
+    }
+#endif
+}
+
 class SdlPresenter final : public IGfxPresenter {
 public:
     explicit SdlPresenter(const char* driver_hint)
@@ -311,6 +339,10 @@ public:
 #endif
             return false;
         }
+
+        // OpenGL renderer creation may recreate the underlying native HWND on Windows;
+        // refresh MainWindow::m_hWnd (used by DirectSound) and reapply the window icon.
+        SyncNativeWindowState();
 
         const char* rname = SDL_GetRendererName(this->renderer_);
         this->active_name_ = (rname != nullptr && rname[0] != '\0') ? std::string("sdl:") + rname : "sdl";
@@ -450,26 +482,10 @@ bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const
     SDL_GetWindowSize(g_sdl_window, &actual_w, &actual_h);
     g_DisplaySize.SetRect(0, 0, actual_w > 0 ? actual_w : width, actual_h > 0 ? actual_h : height);
 
-    g_sdl_window_has_focus.store((SDL_GetWindowFlags(g_sdl_window) & SDL_WINDOW_INPUT_FOCUS) != 0,
-                                 std::memory_order_release);
-    g_sdl_window_minimized.store((SDL_GetWindowFlags(g_sdl_window) & SDL_WINDOW_MINIMIZED) != 0,
-                                 std::memory_order_release);
+    SyncNativeWindowState();
 
     SDL_StartTextInput(g_sdl_window);
     SDL_HideCursor();
-
-#ifdef _WIN32
-    // Set the embedded Win32 application icon (resource 109) on the SDL window.
-    HWND native_hwnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
-    if (native_hwnd != nullptr) {
-        HINSTANCE hinst = ::GetModuleHandleA(nullptr);
-        HICON hicon = ::LoadIconA(hinst, MAKEINTRESOURCEA(109));
-        if (hicon != nullptr) {
-            ::SendMessageA(native_hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hicon));
-            ::SendMessageA(native_hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hicon));
-        }
-    }
-#endif
 
     return true;
 }
