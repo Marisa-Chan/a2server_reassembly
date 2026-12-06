@@ -767,7 +767,9 @@ void MusicPlayer::OnEndTrack() {
         if (this->play_mode == 0) {
             this->UnsetUpdateProc();
             this->update_disabled = 1;
-            SDL_UnbindAudioStream(this->stream);
+            if (SDL_GetAudioStreamDevice(this->stream) != 0) {
+                SDL_UnbindAudioStream(this->stream);
+            }
         } else {
             this->fadeout_enabled = 0;
             this->StartPlayTrack(this->track_to_play);
@@ -871,7 +873,9 @@ void MusicPlayer::Play() {
             this->SetUpdateProc();
         }
         this->update_disabled = 0;
-        SDL_BindAudioStream(g_audio_device, this->stream);
+        if (SDL_GetAudioStreamDevice(this->stream) == 0) {
+            SDL_BindAudioStream(g_audio_device, this->stream);
+        }
     }
 }
 
