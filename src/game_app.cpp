@@ -1495,7 +1495,8 @@ int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
     tangar_crash::WriteDiagnostic(text != nullptr ? text : "Error box");
     return IDOK;
 #else
-    return ::MessageBoxA(g_MainWndHWND, text != nullptr ? text : "", "Allods 2", type);
+    SdlPlatformShowMessageBox("Allods 2", text != nullptr ? text : "", type);
+    return IDOK;
 #endif
 }
 

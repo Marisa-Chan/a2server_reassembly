@@ -533,6 +533,19 @@ void SdlPlatformSetTitle(const char* title) {
     }
 }
 
+bool SdlPlatformShowMessageBox(const char* title, const char* message, uint32_t mb_flags) {
+    SDL_MessageBoxFlags sdl_flags = SDL_MESSAGEBOX_INFORMATION;
+    const uint32_t icon_bits = mb_flags & 0xF0u;
+    if (icon_bits == MB_ICONERROR) {
+        sdl_flags = SDL_MESSAGEBOX_ERROR;
+    } else if (icon_bits == MB_ICONWARNING) {
+        sdl_flags = SDL_MESSAGEBOX_WARNING;
+    }
+    const std::string utf8_title = Cp1251ToUtf8(title != nullptr ? title : "Allods 2");
+    const std::string utf8_msg = Cp1251ToUtf8(message != nullptr ? message : "");
+    return SDL_ShowSimpleMessageBox(sdl_flags, utf8_title.c_str(), utf8_msg.c_str(), g_sdl_window);
+}
+
 bool SdlPlatformIsMinimized() {
     return g_sdl_window_minimized.load(std::memory_order_acquire);
 }

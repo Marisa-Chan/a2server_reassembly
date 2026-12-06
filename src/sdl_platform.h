@@ -16,6 +16,7 @@ bool SdlPlatformIsActive();
 void* SdlPlatformGetNativeHwnd();
 
 void SdlPlatformSetTitle(const char* title);
+bool SdlPlatformShowMessageBox(const char* title, const char* message, uint32_t mb_flags);
 bool SdlPlatformIsMinimized();
 bool SdlPlatformHasFocus();
 void SdlPlatformGetWindowSize(int32_t* out_w, int32_t* out_h);
