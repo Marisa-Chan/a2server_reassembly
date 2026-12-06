@@ -212,6 +212,12 @@ void CHlDriver::SendExistingPlayers(Player* player) {
         if ((p->flags & GMF_INVISIBLE) == GMF_INVISIBLE) {
             continue;
         }
+        // Hide pre-login ghosts that have not yet completed ENTER_GAME / AssignPlayerSlot.
+        if (!p->is_ai && p->is_logged_in == 0 && p->main_unit != nullptr &&
+            (p->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0 &&
+            p->building_entered_from_yx == 0) {
+            continue;
+        }
 #endif
 
         PacketJoin& packet = PacketJoin::Inst;
@@ -1634,6 +1640,17 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
             }
 #endif
         }
+#ifndef A2CLIENT
+        else if (pl && !pl->is_ai && pl->player_id >= 16 && !pl->is_logged_in) {
+            if (pl->main_unit && (pl->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0 && pl->building_entered_from_yx == 0) {
+                // Client disconnected after HAT_TICKET but before completing ENTER_GAME:
+                // the hero never phased into the world, so expire the ghost slot immediately.
+                LogMessage("Player " + pl->name + " disconnected before completing login.");
+                pl->Deactivate();
+                pl->drop_deadline_tick16 = (g_Server->tick16 > 1) ? (g_Server->tick16 - 1) : 1;
+            }
+        }
+#endif
     }
 
     ConnStatInfo* stat = nullptr;

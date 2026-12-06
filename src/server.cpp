@@ -2315,7 +2315,8 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     player->name = name;
     unit->name = name;
     player->is_ai = 0;
-    player->drop_deadline_tick16 = this->tick16 + 300;
+    int32_t login_timeout = (g_ServerConfig.login_timeout > 0) ? static_cast<int32_t>(g_ServerConfig.login_timeout) : 60;
+    player->drop_deadline_tick16 = this->tick16 + login_timeout;
     player->is_logged_in = 0;
 
     // Team game flags.
@@ -7851,7 +7852,11 @@ void Server::ProcessHatPacket(Packet* pkt) {
                 CHlDriver::HatConnector.SendHatPlayerCheck(id1, id2, 2, 0);
             } else {
                 CHlDriver::HatConnector.SendHatPlayerCheck(id1, id2, 0, 0);
-                player->drop_deadline_tick16 = this->tick16 + 300;
+                int32_t login_timeout = (g_ServerConfig.login_timeout > 0) ? static_cast<int32_t>(g_ServerConfig.login_timeout) : 60;
+                int32_t min_deadline = this->tick16 + login_timeout;
+                if (player->drop_deadline_tick16 <= 0 || player->drop_deadline_tick16 < min_deadline) {
+                    player->drop_deadline_tick16 = min_deadline;
+                }
             }
             break;
         }

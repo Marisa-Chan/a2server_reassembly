@@ -18,20 +18,20 @@ void KickPlayer(Player* player, bool silent) {
         return;
     }
 
-    g_Server->SaveCharacter(player->main_unit);
-
-    NetClientPeer* node = g_NetStru1_main.GetClientByPlayerID(player->player_id);
-    if (node == nullptr) {
-        return;
+    if (player->main_unit != nullptr) {
+        g_Server->SaveCharacter(player->main_unit);
     }
 
-    g_NetStru1_main.DisconnectClient(node);
-    g_NetStru1_main.ProcessConnections();
+    NetClientPeer* node = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+    if (node != nullptr) {
+        g_NetStru1_main.DisconnectClient(node);
+        g_NetStru1_main.ProcessConnections();
+    }
 
     if (!silent && (player->flags & GMF_INVISIBLE) != GMF_INVISIBLE) {
         g_NetStru1_main.AnnouncePlayer(player);
     }
-    player->drop_deadline_tick16 = g_Server->tick16 - 1;
+    player->drop_deadline_tick16 = (g_Server->tick16 > 1) ? (g_Server->tick16 - 1) : 1;
     g_PlayersList->ProcessPlayerTimeouts();
 }
 
