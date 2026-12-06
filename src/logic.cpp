@@ -26,6 +26,12 @@ Trigger::Trigger() {
     this->actions = new std::list<int32_t>();
 }
 
+Trigger::Trigger(const Trigger& other) {
+    memcpy(this, &other, sizeof(Trigger));
+    this->checks = (other.checks != nullptr) ? new std::list<Check>(*other.checks) : new std::list<Check>();
+    this->actions = (other.actions != nullptr) ? new std::list<int32_t>(*other.actions) : new std::list<int32_t>();
+}
+
 // 5afe3d (client: 57dfad)
 Trigger::~Trigger() {
     delete this->checks;
@@ -34,17 +40,14 @@ Trigger::~Trigger() {
 
 // 5b006e (client: 57e1de)
 Trigger& Trigger::operator=(const Trigger& other) {
+    if (this == &other) {
+        return *this;
+    }
+    delete this->checks;
+    delete this->actions;
     memcpy(this, &other, sizeof(Trigger));
-    this->checks = new std::list<Check>();
-    this->actions = new std::list<int32_t>();
-    for (auto it = other.checks->begin(); it != other.checks->end();) {
-        Check& check = *it++;
-        this->checks->push_back(check);
-    }
-    for (auto it = other.actions->begin(); it != other.actions->end();) {
-        int32_t action = *it++;
-        this->actions->push_back(action);
-    }
+    this->checks = (other.checks != nullptr) ? new std::list<Check>(*other.checks) : new std::list<Check>();
+    this->actions = (other.actions != nullptr) ? new std::list<int32_t>(*other.actions) : new std::list<int32_t>();
     return *this;
 }
 

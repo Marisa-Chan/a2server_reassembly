@@ -73,6 +73,7 @@ public:
 
 public:
     Trigger(); // 5afd79 (client: 57dee9)
+    Trigger(const Trigger& other);
     ~Trigger(); // 5afe3d (client: 57dfad)
     Trigger& operator=(const Trigger& other); // 5b006e (client: 57e1de)
 };
