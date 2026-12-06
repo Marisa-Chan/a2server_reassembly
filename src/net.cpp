@@ -3151,15 +3151,6 @@ int CLlDriver::StartServerTcp() {
         this->CloseTcp();
         return 0;
     }
-#ifndef A2CLIENT
-    int32_t reuse = 1;
-    if (setsockopt(this->listen_socket.socket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse)) != 0) {
-        int32_t err = WSAGetLastError();
-        Printf("[tcp:%s] StartServerTcp: setsockopt(SO_REUSEADDR) warning on socket=0x%llx: %s",
-               TcpDriverLabel(this), static_cast<unsigned long long>(this->listen_socket.socket),
-               FormatWinSockError(err).c_str());
-    }
-#endif
     u_long nonblock = 1;
     if (ioctlsocket(this->listen_socket.socket, FIONBIO, &nonblock) != 0) {
 #ifndef A2CLIENT
@@ -4137,16 +4128,6 @@ int CLlDriver::ConnectTcp() {
         this->CloseTcp();
         return 0;
     }
-
-#ifndef A2CLIENT
-    int32_t reuse = 1;
-    if (setsockopt(this->listen_socket.socket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse)) != 0) {
-        int32_t err = WSAGetLastError();
-        Printf("[tcp:%s] ConnectTcp: setsockopt(SO_REUSEADDR) warning on socket=0x%llx: %s",
-               TcpDriverLabel(this), static_cast<unsigned long long>(this->listen_socket.socket),
-               FormatWinSockError(err).c_str());
-    }
-#endif
 
     sockaddr connaddr;
     sockaddr bindaddr;
