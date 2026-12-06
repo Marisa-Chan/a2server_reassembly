@@ -10,6 +10,7 @@
 #include "core/str_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"
+#include "core/settings_store.h"
 #include "core/sync_event.h"
 
 #pragma warning(push)
@@ -680,10 +681,9 @@ struct ComSettings { //DPCOMPORTADDRESS
         this->flow_control = 4;
     }
 
-    void Load(HKEY& rkey) { // 43d02e (client: 43f43e)
+    void Load(SettingsStore& store) { // replaces 43d02e (client: 43f43e) - reads from settings.conf instead of registry
         this->Reset();
-        DWORD sz = 0x14;
-        RegQueryValueExA(rkey, "comportsettings", nullptr, nullptr, (LPBYTE)this, &sz);
+        store.GetBinary("comportsettings", this, 0x14);
     }
 };
 

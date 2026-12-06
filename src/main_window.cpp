@@ -2161,111 +2161,86 @@ void MainWindow::LoadData() {
     this->music_player->SetVolume(g_SoundSettings.mus_pos);
 }
 
-// 43ce7d (client: 43f28d)
-void PhoneBook::Load(HKEY& rkey) {
-    DWORD sz = 4;
+// replaces 43ce7d (client: 43f28d) - reads from settings.conf instead of registry
+void PhoneBook::Load(SettingsStore& store) {
     int32_t num = 0;
-    RegQueryValueExA(rkey, "phonebooksize", nullptr, nullptr, (LPBYTE)&num, &sz);
+    store.GetInt32("phonebooksize", num);
 
     for (int32_t i = 0; i < num; i++) {
         char name[64];
         sprintf(name, "phone%d", i);
 
-        char data[64];
-        sz = sizeof(data);
-        RegQueryValueExA(rkey, name, nullptr, nullptr, (LPBYTE)data, &sz);
+        std::string data;
+        store.GetString(name, data);
         this->phones.push_back(data);
     }
 }
 
-// 43cf29 (client: 43f339)
-void PhoneBook::Save(HKEY& rkey) {
-    char data[64];
+// replaces 43cf29 (client: 43f339) - writes to settings.conf instead of registry
+void PhoneBook::Save(SettingsStore& store) {
     char name[64];
     int32_t count = IntSize(this->phones);
 
-    RegSetValueExA(rkey, "phonebooksize", 0, REG_DWORD, (const BYTE*)&count, 4);
+    store.SetInt32("phonebooksize", count);
 
     for (int32_t i = 0; i < count; i++) {
-        strcpy(data, this->phones[i].c_str());
         sprintf(name, "phone%d", i);
-        RegSetValueExA(rkey, name, 0, REG_SZ, (const BYTE*)data, strlen(data) + 1);
+        store.SetString(name, this->phones[i]);
     }
 }
 
-// 43d249 (client: 43f65a)
-void HatSettings::Load(HKEY& rkey) {
-    char buf[256];
-
-    DWORD sz = 255;
-    buf[0] = '\0';
-    RegQueryValueExA(rkey, "hatip", nullptr, nullptr, (LPBYTE)buf, &sz);
-
-    this->hatip = buf;
+// replaces 43d249 (client: 43f65a) - reads from settings.conf instead of registry
+void HatSettings::Load(SettingsStore& store) {
+    this->hatip.clear();
+    store.GetString("hatip", this->hatip);
     if (this->hatip.empty()) {
         this->hatip = txt_patch.GetLine(118);
     }
 
 #ifdef A2CLIENT
     // Tangar HATENT_url_text (43F738): the hat address comes from the -hat
-    // command line (default "hat.rom2.ru"); the registry value is ignored.
+    // command line (default "hat.rom2.ru"); the stored value is ignored.
     this->hatprogip = tangar_cfg::HatAddress();
 #else
-    buf[0] = '\0';
-    sz = 255;
-    RegQueryValueExA(rkey, "hatprogip", nullptr, nullptr, (LPBYTE)buf, &sz);
-
-    this->hatprogip = buf;
+    this->hatprogip.clear();
+    store.GetString("hatprogip", this->hatprogip);
     if (this->hatprogip.empty()) {
         this->hatprogip = txt_patch.GetLine(119);
     }
 #endif
 
-    buf[0] = '\0';
-    sz = 255;
-    RegQueryValueExA(rkey, "login", nullptr, nullptr, (LPBYTE)buf, &sz);
+    std::string raw_login;
+    store.GetString("login", raw_login);
+    this->login = XorRegString(raw_login);
 
-    this->login = XorRegString(buf);
+    std::string raw_password;
+    store.GetString("password", raw_password);
+    this->password = XorRegString(raw_password);
 
-    buf[0] = '\0';
-    sz = 255;
-    RegQueryValueExA(rkey, "password", nullptr, nullptr, (LPBYTE)buf, &sz);
-
-    this->password = XorRegString(buf);
-
-    sz = 4;
 #ifdef A2CLIENT
-    // p10lck.xck (43f895, 43f8b6): lock client to HAT mode (ishat = 1, ignore registry)
+    // p10lck.xck (43f895, 43f8b6): lock client to HAT mode (ishat = 1, ignore stored value)
     this->ishat = 1;
 #else
     this->ishat = 0;
-    RegQueryValueExA(rkey, "ishat", nullptr, nullptr, (LPBYTE)&this->ishat, &sz);
+    store.GetInt32("ishat", this->ishat);
 #endif
 
     this->deathmatch = 0;
-    RegQueryValueExA(rkey, "deathmatch", nullptr, nullptr, (LPBYTE)&this->deathmatch, &sz);
+    store.GetInt32("deathmatch", this->deathmatch);
 
     this->store = 1;
-    RegQueryValueExA(rkey, "store", nullptr, nullptr, (LPBYTE)&this->store, &sz);
+    store.GetInt32("store", this->store);
 #ifdef A2CLIENT
     this->team = 0;
-    RegQueryValueExA(rkey, "team", nullptr, nullptr, (LPBYTE)&this->team, &sz);
+    store.GetInt32("team", this->team);
 #endif
 }
 
-// 43d51b (client: 43f95c)
-void HatSettings::Save(HKEY& rkey) {
-    char buf[256];
-    DWORD cbData;
-
-    strcpy(buf, this->hatip.c_str());
-    RegSetValueExA(rkey, "hatip", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1);
-
-    strcpy(buf, this->hatprogip.c_str());
-    RegSetValueExA(rkey, "hatprogip", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1);
-
-    cbData = 4;
-    RegSetValueExA(rkey, "ishat", 0, REG_DWORD, (const BYTE*)&this->ishat, cbData);
+// replaces 43d51b (client: 43f95c) - writes to settings.conf instead of registry
+void HatSettings::Save(SettingsStore& store) {
+    store.SetString("hatip", this->hatip);
+    store.SetString("hatprogip", this->hatprogip);
+    store.SetInt32("ishat", this->ishat);
 #ifdef A2CLIENT
     // Tangar GUI_softcoreSaveSwitch (43FA41): when the dialog left PvP (0) and
     // config forces a mode, persist the forced mode instead.
@@ -2274,45 +2249,97 @@ void HatSettings::Save(HKEY& rkey) {
         if (dm_value == 0 && tangar_cfg::z_softcore != 0) {
             dm_value = (tangar_cfg::z_softcore == 2) ? 4 : 2;
         }
-        RegSetValueExA(rkey, "deathmatch", 0, REG_DWORD, (const BYTE*)&dm_value, 4);
+        store.SetInt32("deathmatch", dm_value);
     }
 #else
-    RegSetValueExA(rkey, "deathmatch", 0, REG_DWORD, (const BYTE*)&this->deathmatch, cbData);
+    store.SetInt32("deathmatch", this->deathmatch);
 #endif
-    RegSetValueExA(rkey, "store", 0, REG_DWORD, (const BYTE*)&this->store, cbData);
+    store.SetInt32("store", this->store);
 #ifdef A2CLIENT
-    RegSetValueExA(rkey, "team", 0, REG_DWORD, (const BYTE*)&this->team, cbData);
+    store.SetInt32("team", this->team);
 #endif
 
     if (this->store != 0) {
-        strcpy(buf, XorRegString(this->login).c_str());
+        store.SetString("login", XorRegString(this->login));
+        store.SetString("password", XorRegString(this->password));
     } else {
-        buf[0] = '\0';
+        store.SetString("login", "");
+        store.SetString("password", "");
     }
-    RegSetValueExA(rkey, "login", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1);
-
-    if (this->store != 0) {
-        strcpy(buf, XorRegString(this->password).c_str());
-    } else {
-        buf[0] = '\0';
-    }
-    RegSetValueExA(rkey, "password", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1);
 }
 
+#ifdef _WIN32
+static void ImportRegistryKey(HKEY root, const char* subkey, SettingsStore& store) {
+    HKEY regkey = nullptr;
+    if (RegOpenKeyExA(root, subkey, 0, KEY_READ, &regkey) != ERROR_SUCCESS) {
+        return;
+    }
 
-#ifdef A2CLIENT
-// A2CLIENT_PATCH deviation from the retail client: the retail binaries are
-// manifest-less, so Windows applies UAC registry virtualization to their
-// HKLM\SOFTWARE\1C\Allods 2 access - reads merge the per-user VirtualStore copy
-// over the raw hive, writes land in the VirtualStore. Our build carries a UAC
-// manifest (no virtualization), so replicate that here: prefer the VirtualStore
-// copy for reads (SaveSettings writes the full value set, so when it exists it
-// is complete), and save there when HKLM is not writable - plain HKLM needs
-// elevation, which is why the in-game "save settings" never persisted anything
-// before.
-static const char* VIRTUALSTORE_SETTINGS_KEY =
-    "Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\WOW6432Node\\1C\\Allods 2";
+    DWORD value_count = 0;
+    DWORD max_name_len = 0;
+    DWORD max_data_len = 0;
+    if (RegQueryInfoKeyA(
+            regkey, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+            &value_count, &max_name_len, &max_data_len, nullptr, nullptr) == ERROR_SUCCESS) {
+        std::vector<char> name_buf((std::max)(static_cast<size_t>(max_name_len) + 1, static_cast<size_t>(256)));
+        std::vector<uint8_t> data_buf((std::max)(static_cast<size_t>(max_data_len) + 1, static_cast<size_t>(256)));
+
+        for (DWORD i = 0; i < value_count; i++) {
+            DWORD name_len = static_cast<DWORD>(name_buf.size());
+            DWORD data_len = static_cast<DWORD>(data_buf.size());
+            DWORD type = 0;
+            if (RegEnumValueA(regkey, i, name_buf.data(), &name_len, nullptr, &type, data_buf.data(), &data_len) != ERROR_SUCCESS) {
+                continue;
+            }
+            if (name_len == 0) {
+                continue;
+            }
+            name_buf[name_len] = '\0';
+
+            if (type == REG_DWORD && data_len >= sizeof(uint32_t)) {
+                uint32_t val = 0;
+                memcpy(&val, data_buf.data(), sizeof(val));
+                store.SetUInt32(name_buf.data(), val);
+            } else if (type == REG_SZ || type == REG_EXPAND_SZ) {
+                size_t str_len = data_len;
+                while (str_len > 0 && data_buf[str_len - 1] == 0) {
+                    str_len--;
+                }
+                store.SetString(name_buf.data(), std::string(reinterpret_cast<const char*>(data_buf.data()), str_len));
+            } else if (type == REG_BINARY) {
+                store.SetBinary(name_buf.data(), data_buf.data(), data_len);
+            }
+        }
+    }
+
+    RegCloseKey(regkey);
+}
 #endif
+
+bool LoadOrMigrateSettings(SettingsStore& store) {
+    if (FsExists(kSettingsFileName)) {
+        return store.LoadFile(kSettingsFileName);
+    }
+
+#ifdef _WIN32
+    // One-time migration from the legacy Windows Registry (HKLM base overlaid
+    // with per-user UAC VirtualStore, matching how manifest-less retail builds
+    // resolved HKLM\SOFTWARE\1C\Allods 2).
+    static const char* LEGACY_SETTINGS_KEY = "SOFTWARE\\1C\\Allods 2";
+    static const char* VIRTUALSTORE_SETTINGS_KEY =
+        "Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\WOW6432Node\\1C\\Allods 2";
+
+    ImportRegistryKey(HKEY_LOCAL_MACHINE, LEGACY_SETTINGS_KEY, store);
+    ImportRegistryKey(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, store);
+
+    if (!store.Empty()) {
+        store.SaveFile(kSettingsFileName);
+        return true;
+    }
+#endif
+
+    return false;
+}
 
 // 441a03 (client: 443fd2)
 int32_t MainWindow::LoadSettings() {
@@ -2320,83 +2347,54 @@ int32_t MainWindow::LoadSettings() {
     this->last_protocol = 0;
     this->com_settings.Reset();
 
-    HKEY regkey;
-#ifdef A2CLIENT
-    if (RegOpenKeyExA(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, 0, KEY_READ, &regkey) != 0) {
-        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_READ, &regkey) != 0) {
-            return 0;
-        }
-    }
-#else
-    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_READ, &regkey) != 0) {
+    SettingsStore store;
+    if (!LoadOrMigrateSettings(store)) {
         return 0;
     }
-#endif
 
-    g_SoundSettings.Load(regkey);
-    g_settings.Load(regkey);
+    g_SoundSettings.Load(store);
+    g_settings.Load(store);
 
-    DWORD sz = 4;
     this->last_protocol = 0;
-    RegQueryValueExA(regkey, "lastprotocol", nullptr, nullptr, (LPBYTE)&this->last_protocol, &sz); //inline 43d091
+    store.GetInt32("lastprotocol", this->last_protocol); // inline 43d091
 
-    this->phone_book.Load(regkey);
+    this->phone_book.Load(store);
 
-    this->com_settings.Load(regkey); //43d02e
+    this->com_settings.Load(store); // 43d02e
 
-    char buf[256];
-    sz = 255;
-    buf[0] = 0;
-    RegQueryValueExA(regkey, "lastip", nullptr, nullptr, (LPBYTE)buf, &sz); //inline 43d0f5
-    this->last_ip = buf;
+    this->last_ip.clear();
+    store.GetString("lastip", this->last_ip); // inline 43d0f5
 
-    this->hat_settings.Load(regkey);
+    this->hat_settings.Load(store);
 
-    sz = 4;
-    RegQueryValueExA(regkey, "Using VxD", nullptr, nullptr, (LPBYTE)&g_using_vxd, &sz);
+    store.GetUInt32("Using VxD", g_using_vxd);
     if (g_using_vxd == 0) {
         g_using_vxd = 1;
     }
 
-    RegCloseKey(regkey);
     return 1;
 }
 
 
 // 441b1e (client: 4440ed)
 int32_t SaveSettings() {
-    HKEY regkey;
-#ifdef A2CLIENT
-    // A2CLIENT_PATCH deviation: write where a virtualized retail build would
-    // (HKLM when elevated, otherwise the per-user VirtualStore copy).
-    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_WRITE, &regkey) != 0) {
-        if (RegCreateKeyExA(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, 0, nullptr, REG_OPTION_NON_VOLATILE,
-                            KEY_WRITE, nullptr, &regkey, nullptr) != 0) {
-            return 0;
-        }
-    }
-#else
-    RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_READ, &regkey);
-#endif
+    SettingsStore store;
+    store.LoadFile(kSettingsFileName);
 
-    g_SoundSettings.Save(regkey);
-    g_settings.Save(regkey);
+    g_SoundSettings.Save(store);
+    g_settings.Save(store);
 
     MainWindow* wnd = GetMainWindow();
 
-    RegSetValueExA(regkey, "lastprotocol", 0, REG_DWORD, (const BYTE*)&wnd->last_protocol, 4); //inline 43d0cd
-    wnd->phone_book.Save(regkey);
-    RegSetValueExA(regkey, "comportsettings", 0, REG_BINARY, (const BYTE*)&wnd->com_settings, 0x14); //inline 43d069
+    store.SetInt32("lastprotocol", wnd->last_protocol); // inline 43d0cd
+    wnd->phone_book.Save(store);
+    store.SetBinary("comportsettings", &wnd->com_settings, 0x14); // inline 43d069
+    store.SetString("lastip", wnd->last_ip); // inline 43d14a
 
-    char buf[256];
-    strcpy(buf, wnd->last_ip.c_str());
-    RegSetValueExA(regkey, "lastip", 0, REG_SZ, (const BYTE*)buf, strlen(buf) + 1); //inline 43d14a
+    wnd->hat_settings.Save(store);
 
-    wnd->hat_settings.Save(regkey);
-
-    RegSetValueExA(regkey, "Using VxD", 0, REG_DWORD, (const BYTE*)&g_using_vxd, 4);
-    RegCloseKey(regkey);
-    return 1;
+    store.SetUInt32("Using VxD", g_using_vxd);
+    return store.SaveFile(kSettingsFileName) ? 1 : 0;
 }
 
 

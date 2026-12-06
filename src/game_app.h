@@ -10,6 +10,7 @@
 #include "core/geom.h"
 
 #include "core/map_util.h"
+#include "core/settings_store.h"
 #include "net.h"
 #include "table.h"
 #include "txtfile.h"
@@ -56,8 +57,8 @@ struct GameSettings {
     int32_t* pMessageColors = nullptr;
 
     void Init(); // 442386 (client: 444958)
-    void Load(HKEY& rkey); // 442420 (client: 4449f2)
-    void Save(HKEY& rkey); // 4421be (client: 444790)
+    void Load(SettingsStore& store); // replaces 442420 (client: 4449f2) - reads from settings.conf instead of registry
+    void Save(SettingsStore& store); // replaces 4421be (client: 444790) - writes to settings.conf instead of registry
 };
 
 extern GameSettings g_settings; //660ec0

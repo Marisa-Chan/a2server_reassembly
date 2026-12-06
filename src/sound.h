@@ -7,6 +7,7 @@
 #include "core/str_util.h"
 #include "core/vec_util.h"
 #include "core/binary_file.h"
+#include "core/settings_store.h"
 
 struct SDL_AudioStream;
 
@@ -146,8 +147,8 @@ struct SoundSettings {
     SoundSettings(); // 477860 (client: 47b5a0)
     ~SoundSettings(); // 477920 (client: 47b660)
 
-    void Load(HKEY& rkey); // 43d7c4 (client: 43fc28)
-    void Save(HKEY& rkey); // 43d877 (client: 43fcdb)
+    void Load(SettingsStore& store); // replaces 43d7c4 (client: 43fc28) - reads from settings.conf instead of registry
+    void Save(SettingsStore& store); // replaces 43d877 (client: 43fcdb) - writes to settings.conf instead of registry
 };
 
 class MusicPlayer {

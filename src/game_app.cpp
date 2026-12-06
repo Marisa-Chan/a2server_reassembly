@@ -117,45 +117,42 @@ void GameSettings::Init() {
     this->pMessageColors = &g_MessageColors;
 }
 
-// 442420 (client: 4449f2)
-void GameSettings::Load(HKEY& rkey) {
-    DWORD sz = 4;
-    RegQueryValueExA(rkey, "GameSpeed", nullptr, nullptr, (LPBYTE)this->pGameSpeed, &sz);
-    RegQueryValueExA(rkey, "FormationMode", nullptr, nullptr, (LPBYTE)this->pFormationMode, &sz);
-    RegQueryValueExA(rkey, "WimpyMode", nullptr, nullptr, (LPBYTE)this->pWimpyMode, &sz);
-    RegQueryValueExA(rkey, "ShowAllHitPoints", nullptr, nullptr, (LPBYTE)this->pShowAllHitPoints, &sz);
-    RegQueryValueExA(rkey, "Smoothing", nullptr, nullptr, (LPBYTE)&g_settings.Smoothing, &sz);
-    RegQueryValueExA(rkey, "ShowFlyingHP", nullptr, nullptr, (LPBYTE)this->pShowFlyingHP, &sz);
-    RegQueryValueExA(rkey, "ShowTimeFlow", nullptr, nullptr, (LPBYTE)&g_settings.ShowTimeFlow, &sz);
-    RegQueryValueExA(rkey, "TipsMode", nullptr, nullptr, (LPBYTE)&g_settings.TipsMode, &sz);
-    RegQueryValueExA(rkey, "AutoCasting", nullptr, nullptr, (LPBYTE)&this->AutoCasting, &sz);
-    RegQueryValueExA(rkey, "Acknowledgement", nullptr, nullptr, (LPBYTE)&this->Acknowledgement, &sz);
-    RegQueryValueExA(rkey, "Shadows", nullptr, nullptr, (LPBYTE)this->pShadows, &sz);
-    RegQueryValueExA(rkey, "Lighting", nullptr, nullptr, (LPBYTE)this->pLightning, &sz);
-    RegQueryValueExA(rkey, "Animation", nullptr, nullptr, (LPBYTE)this->pAnimation, &sz);
-    RegQueryValueExA(rkey, "ClanNames", nullptr, nullptr, (LPBYTE)&this->ClanNames, &sz);
-    RegQueryValueExA(rkey, "MessageColors", nullptr, nullptr, (LPBYTE)this->pMessageColors, &sz);
+// replaces 442420 (client: 4449f2) - reads from settings.conf instead of registry
+void GameSettings::Load(SettingsStore& store) {
+    store.GetInt32("GameSpeed", *this->pGameSpeed);
+    store.GetInt32("FormationMode", *this->pFormationMode);
+    store.GetInt32("WimpyMode", *this->pWimpyMode);
+    store.GetInt32("ShowAllHitPoints", *this->pShowAllHitPoints);
+    store.GetInt32("Smoothing", g_settings.Smoothing);
+    store.GetInt32("ShowFlyingHP", *this->pShowFlyingHP);
+    store.GetInt32("ShowTimeFlow", g_settings.ShowTimeFlow);
+    store.GetInt32("TipsMode", g_settings.TipsMode);
+    store.GetInt32("AutoCasting", this->AutoCasting);
+    store.GetInt32("Acknowledgement", this->Acknowledgement);
+    store.GetInt32("Shadows", *this->pShadows);
+    store.GetInt32("Lighting", *this->pLightning);
+    store.GetInt32("Animation", *this->pAnimation);
+    store.GetInt32("ClanNames", this->ClanNames);
+    store.GetInt32("MessageColors", *this->pMessageColors);
 }
 
-// 4421be (client: 444790)
-void GameSettings::Save(HKEY& rkey) {
-    DWORD cbData = 4;
-
-    RegSetValueExA(rkey, "GameSpeed", 0, REG_DWORD, (const BYTE*)this->pGameSpeed, cbData);
-    RegSetValueExA(rkey, "FormationMode", 0, REG_DWORD, (const BYTE*)this->pFormationMode, cbData);
-    RegSetValueExA(rkey, "WimpyMode", 0, REG_DWORD, (const BYTE*)this->pWimpyMode, cbData);
-    RegSetValueExA(rkey, "ShowAllHitPoints", 0, REG_DWORD, (const BYTE*)this->pShowAllHitPoints, cbData);
-    RegSetValueExA(rkey, "Smoothing", 0, REG_DWORD, (const BYTE*)&this->Smoothing, cbData);
-    RegSetValueExA(rkey, "ShowFlyingHP", 0, REG_DWORD, (const BYTE*)this->pShowFlyingHP, cbData);
-    RegSetValueExA(rkey, "ShowTimeFlow", 0, REG_DWORD, (const BYTE*)&this->ShowTimeFlow, cbData);
-    RegSetValueExA(rkey, "TipsMode", 0, REG_DWORD, (const BYTE*)&this->TipsMode, cbData);
-    RegSetValueExA(rkey, "AutoCasting", 0, REG_DWORD, (const BYTE*)&this->AutoCasting, cbData);
-    RegSetValueExA(rkey, "Acknowledgement", 0, REG_DWORD, (const BYTE*)&this->Acknowledgement, cbData);
-    RegSetValueExA(rkey, "Shadows", 0, REG_DWORD, (const BYTE*)this->pShadows, cbData);
-    RegSetValueExA(rkey, "Lighting", 0, REG_DWORD, (const BYTE*)this->pLightning, cbData);
-    RegSetValueExA(rkey, "Animation", 0, REG_DWORD, (const BYTE*)this->pAnimation, cbData);
-    RegSetValueExA(rkey, "ClanNames", 0, REG_DWORD, (const BYTE*)&this->ClanNames, cbData);
-    RegSetValueExA(rkey, "MessageColors", 0, REG_DWORD, (const BYTE*)this->pMessageColors, cbData);
+// replaces 4421be (client: 444790) - writes to settings.conf instead of registry
+void GameSettings::Save(SettingsStore& store) {
+    store.SetInt32("GameSpeed", *this->pGameSpeed);
+    store.SetInt32("FormationMode", *this->pFormationMode);
+    store.SetInt32("WimpyMode", *this->pWimpyMode);
+    store.SetInt32("ShowAllHitPoints", *this->pShowAllHitPoints);
+    store.SetInt32("Smoothing", this->Smoothing);
+    store.SetInt32("ShowFlyingHP", *this->pShowFlyingHP);
+    store.SetInt32("ShowTimeFlow", this->ShowTimeFlow);
+    store.SetInt32("TipsMode", this->TipsMode);
+    store.SetInt32("AutoCasting", this->AutoCasting);
+    store.SetInt32("Acknowledgement", this->Acknowledgement);
+    store.SetInt32("Shadows", *this->pShadows);
+    store.SetInt32("Lighting", *this->pLightning);
+    store.SetInt32("Animation", *this->pAnimation);
+    store.SetInt32("ClanNames", this->ClanNames);
+    store.SetInt32("MessageColors", *this->pMessageColors);
 }
 
 // 4a9f90 (client: 4adfc0)
@@ -667,34 +664,18 @@ BOOL GameApp::InitInstance() {
     }
 #endif
 
-    HKEY regkey;
-    if (RegOpenKeyA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", &regkey) != ERROR_SUCCESS) {
-        char buf[1024];
-        sprintf(buf, "%s\\%s", "SOFTWARE", "1C");
-        RegCreateKeyA(HKEY_LOCAL_MACHINE, buf, &regkey);
-        strcat(buf, "\\Allods 2");
-        RegCreateKeyA(HKEY_LOCAL_MACHINE, buf, &regkey);
-    }
-    RegCloseKey(regkey);
+    SettingsStore settings_store;
+    LoadOrMigrateSettings(settings_store);
 
-    RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\1C\\Allods 2", 0, KEY_READ, &regkey);
-
-    DWORD bufsz = 255;
-    if (RegQueryValueExA(regkey, "CDSPEED", NULL, NULL, (uint8_t*)g_CdSpeed, &bufsz) != ERROR_SUCCESS) {
+    if (!settings_store.GetStringBuf("CDSPEED", g_CdSpeed, sizeof(g_CdSpeed))) {
         strcpy(g_CdSpeed, "-4x");
     }
 
-    bufsz = 255;
-    if (RegQueryValueExA(regkey, "RESOLUTION", NULL, NULL, (uint8_t*)g_resolution, &bufsz) != ERROR_SUCCESS) {
+    if (!settings_store.GetStringBuf("RESOLUTION", g_resolution, sizeof(g_resolution))) {
         strcpy(g_resolution, "-640");
     }
 
     FsGetCurrentDir(g_InitialWorkingDir, sizeof(g_InitialWorkingDir));
-
-    char pathbuf[256];
-    bufsz = 255;
-    if (RegQueryValueExA(regkey, "INSTALLDIR", NULL, NULL, (uint8_t*)pathbuf, &bufsz) == ERROR_SUCCESS) {
-    }
 
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
     uint32_t early_server_id = server_icon::InitProcessIdentity(m_lpCmdLine);
@@ -733,9 +714,6 @@ BOOL GameApp::InitInstance() {
     Resources::StaticAddPath(path);
 
     g_IsCdPresent = 1;
-
-
-    RegCloseKey(regkey);
 
     Resources::StaticAddResFile("graphics.res");
     Resources::StaticAddResFile("main.res");

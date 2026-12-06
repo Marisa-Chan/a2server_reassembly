@@ -5,6 +5,7 @@
 #include "core/vec_util.h"
 #include "core/str_util.h"
 #include "core/geom.h"
+#include "core/settings_store.h"
 #include "vis_core.h"
 #include "vis_fame.h"
 #include "mouse.h"
@@ -66,6 +67,7 @@ extern SessionError g_GameStatusCode; //660f8c
 
 
 
+bool LoadOrMigrateSettings(SettingsStore& store);
 int32_t SaveSettings(); // 441b1e (client: 4440ed) - returns 1
 
 enum SessionMode : int32_t {
@@ -292,8 +294,8 @@ struct PhoneBook {
     std::string dial;
     std::vector<std::string> phones;
 
-    void Load(HKEY& rkey); // 43ce7d (client: 43f28d)
-    void Save(HKEY& rkey); // 43cf29 (client: 43f339)
+    void Load(SettingsStore& store); // replaces 43ce7d (client: 43f28d) - reads from settings.conf instead of registry
+    void Save(SettingsStore& store); // replaces 43cf29 (client: 43f339) - writes to settings.conf instead of registry
 };
 
 struct HatSettings {
@@ -308,8 +310,8 @@ struct HatSettings {
 #endif
     int32_t store;
 
-    void Load(HKEY& rkey); // 43d249 (client: 43f65a)
-    void Save(HKEY& rkey); // 43d51b (client: 43f95c)
+    void Load(SettingsStore& store); // replaces 43d249 (client: 43f65a) - reads from settings.conf instead of registry
+    void Save(SettingsStore& store); // replaces 43d51b (client: 43f95c) - writes to settings.conf instead of registry
 };
 
 struct NetSessionInfo {
@@ -471,7 +473,7 @@ public:
 
     void CreateUI(); // 484ab0 (client: 48874a)
     void LoadData(); // 483d64 (client: 487a00)
-    int32_t LoadSettings(); // 441a03 (client: 443fd2) - returns 1 when loaded, 0 when the key could not be opened
+    int32_t LoadSettings(); // 441a03 (client: 443fd2) - returns 1 when loaded, 0 when settings could not be loaded
 
     void RemoteGameIdle(); // 48acac (client: 48eb54)
     void SingleGameTimedIdle(); // 48a543 (client: 48e7d0)

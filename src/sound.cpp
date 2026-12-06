@@ -171,25 +171,22 @@ SoundSettings::~SoundSettings() {
     }
 }
 
-// 43d7c4 (client: 43fc28)
-void SoundSettings::Load(HKEY& rkey) {
-    DWORD sz = 4;
-    RegQueryValueExA(rkey, "SoundRandom", nullptr, nullptr, (LPBYTE)&this->random, &sz);
-    RegQueryValueExA(rkey, "SoundMusPos", nullptr, nullptr, (LPBYTE)&this->mus_pos, &sz);
-    RegQueryValueExA(rkey, "SoundSfxPos", nullptr, nullptr, (LPBYTE)&this->sfx_pos, &sz);
-    RegQueryValueExA(rkey, "SoundSpeechPos", nullptr, nullptr, (LPBYTE)&this->speech_pos, &sz);
-    RegQueryValueExA(rkey, "MusicEnabled", nullptr, nullptr, (LPBYTE)&this->music_enabled, &sz);
+// replaces 43d7c4 (client: 43fc28) - reads from settings.conf instead of registry
+void SoundSettings::Load(SettingsStore& store) {
+    store.GetInt32("SoundRandom", this->random);
+    store.GetInt32("SoundMusPos", this->mus_pos);
+    store.GetInt32("SoundSfxPos", this->sfx_pos);
+    store.GetInt32("SoundSpeechPos", this->speech_pos);
+    store.GetInt32("MusicEnabled", this->music_enabled);
 }
 
-// 43d877 (client: 43fcdb)
-void SoundSettings::Save(HKEY& rkey) {
-    DWORD cbData = 4;
-
-    RegSetValueExA(rkey, "SoundRandom", 0, REG_DWORD, (const BYTE*)&this->random, cbData);
-    RegSetValueExA(rkey, "SoundMusPos", 0, REG_DWORD, (const BYTE*)&this->mus_pos, cbData);
-    RegSetValueExA(rkey, "SoundSfxPos", 0, REG_DWORD, (const BYTE*)&this->sfx_pos, cbData);
-    RegSetValueExA(rkey, "SoundSpeechPos", 0, REG_DWORD, (const BYTE*)&this->speech_pos, cbData);
-    RegSetValueExA(rkey, "MusicEnabled", 0, REG_DWORD, (const BYTE*)&this->music_enabled, cbData);
+// replaces 43d877 (client: 43fcdb) - writes to settings.conf instead of registry
+void SoundSettings::Save(SettingsStore& store) {
+    store.SetInt32("SoundRandom", this->random);
+    store.SetInt32("SoundMusPos", this->mus_pos);
+    store.SetInt32("SoundSfxPos", this->sfx_pos);
+    store.SetInt32("SoundSpeechPos", this->speech_pos);
+    store.SetInt32("MusicEnabled", this->music_enabled);
 }
 
 
