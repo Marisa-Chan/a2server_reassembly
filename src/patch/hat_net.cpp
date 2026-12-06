@@ -4,6 +4,7 @@
 // id2 = flags, login = Player::login, IP = NetClientPeer::buf (the join-time address).
 
 #include "hat_net.h"
+#include "../core/dir_finder.h"
 
 #include <ctime>
 #include <mutex>
@@ -123,21 +124,11 @@ bool NetCmdUpdateInfo() {
         std::vector<std::string> logins;
         std::string mask = Config::ChrBase;
         mask += "*";
-        WIN32_FIND_DATAA fd;
-        HANDLE h = FindFirstFileA(mask.c_str(), &fd);
-        if (h != INVALID_HANDLE_VALUE) {
-            bool found = true;
-            while (found) {
-                std::string login = std::string(fd.cFileName);
-                found = (FindNextFileA(h, &fd) != 0);
-
-                if (login.find(".") != std::string::npos) {
-                    continue;
-                }
-
-                logins.push_back(login);
+        for (const DirEntry& entry : FindMatchingFiles(mask)) {
+            if (entry.filename.find('.') != std::string::npos) {
+                continue;
             }
-            FindClose(h);
+            logins.push_back(entry.filename);
         }
 
         pack.WriteUInt32((uint32_t)logins.size());

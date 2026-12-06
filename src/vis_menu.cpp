@@ -5,6 +5,8 @@
 #include "patch/menu.h"
 #endif
 #include <ws2tcpip.h>
+#include "core/dir_finder.h"
+#include "core/fs_util.h"
 #include "core/time_util.h"
 
 #include "server.h"
@@ -801,7 +803,7 @@ int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             mwnd->vis_msgbox_list = new VisMessageBoxWithList(1, 64, 100, 380, 594, str.c_str(), nullptr, 4);
             mwnd->ModalScreen(mwnd->vis_msgbox_list);
             if (mwnd->vis_msgbox_list->GetCloseCode() == VIS_MSG_BOX_OK) {
-                DeleteFileA(this->file_names[idx].c_str());
+                FsRemoveFile(this->file_names[idx].c_str());
                 VecRemoveAt(this->file_names, idx);
                 VecRemoveAt(this->save_times, idx);
 
@@ -843,12 +845,12 @@ void LoadGameWindow::OnCreate() {
 
     HintedListBox* list = new HintedListBox(3, 40, 92, this->rect.Width() - 64, 284, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 10, txt_dialogs.GetLine(25)); //select game for restore
 
-    std::vector<WIN32_FIND_DATAA> files;
+    std::vector<DirEntry> files;
     AppFindSavesList(&files, 1);
 
     for (int i = 0; i < IntSize(files); i++) {
-        WIN32_FIND_DATAA* inf = &files[i];
-        FILE* f = fopen(inf->cFileName, "rb"); //WAT , LOL!
+        DirEntry* inf = &files[i];
+        FILE* f = fopen(inf->filename.c_str(), "rb"); //WAT , LOL!
 
         uint32_t headers[2];
         fread(headers, 4, 2, f);
@@ -860,14 +862,14 @@ void LoadGameWindow::OnCreate() {
             savename[256] = 0;
 
             list->AddItem(savename);
-            this->file_names.push_back(inf->cFileName);
+            this->file_names.push_back(inf->filename);
 
-            std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
+            std::tm t = FileTimeToDateTime(inf->last_write_time).ToLocalTm();
             std::string str;
             str = StrFormat("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
             this->save_times.push_back(str);
         } else {
-            inf->cFileName[0] = 0; // disable this save
+            inf->filename.clear(); // disable this save
         }
 
         fclose(f);
@@ -984,7 +986,7 @@ int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) 
             mwnd->vis_msgbox_list = new VisMessageBoxWithList(1, 64, 100, 380, 594, str.c_str(), nullptr, 4);
             mwnd->ModalScreen(mwnd->vis_msgbox_list);
             if (mwnd->vis_msgbox_list->GetCloseCode() == VIS_MSG_BOX_OK) {
-                DeleteFileA(this->file_names[idx].c_str());
+                FsRemoveFile(this->file_names[idx].c_str());
                 VecRemoveAt(this->file_names, idx);
                 VecRemoveAt(this->save_times, idx);
 
@@ -1034,12 +1036,12 @@ void SaveGameWindow::OnCreate() {
     this->file_names.push_back("");
     this->save_times.push_back("");
 
-    std::vector<WIN32_FIND_DATAA> files;
+    std::vector<DirEntry> files;
     AppFindSavesList(&files, 0);
 
     for (int i = 0; i < IntSize(files); i++) {
-        WIN32_FIND_DATAA* inf = &files[i];
-        FILE* f = fopen(inf->cFileName, "rb"); //WAT , LOL!
+        DirEntry* inf = &files[i];
+        FILE* f = fopen(inf->filename.c_str(), "rb"); //WAT , LOL!
 
         uint32_t headers[2];
         fread(headers, 4, 2, f);
@@ -1051,14 +1053,14 @@ void SaveGameWindow::OnCreate() {
             savename[256] = 0;
 
             list->AddItem(savename);
-            this->file_names.push_back(inf->cFileName);
+            this->file_names.push_back(inf->filename);
 
-            std::tm t = DateTime::FromFileTime(inf->ftLastWriteTime).ToLocalTm();
+            std::tm t = FileTimeToDateTime(inf->last_write_time).ToLocalTm();
             std::string str;
             str = StrFormat("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
             this->save_times.push_back(str);
         } else {
-            inf->cFileName[0] = 0; // disable this save
+            inf->filename.clear(); // disable this save
         }
 
         fclose(f);

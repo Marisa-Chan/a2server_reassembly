@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <typeinfo>
 #include <ws2tcpip.h>
+#include "core/fs_util.h"
 #include "core/time_util.h"
 
 #include "core/text_file.h"
@@ -2553,8 +2554,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 // download replaces any old copy under maps\ (plain
                 // DeleteFile + MoveFile, no exceptions).
                 std::string final_name = TangarMapsPath((const char*)packet_file->preamble);
-                DeleteFile(final_name.c_str());
-                MoveFile(fname.c_str(), final_name.c_str());
+                FsReplaceFile(fname.c_str(), final_name.c_str());
 #else
                 std::error_code ec;
                 std::filesystem::remove((const char*)packet_file->preamble, ec);

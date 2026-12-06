@@ -13,6 +13,8 @@
 #include "core/time_util.h"
 
 #include "core/charset.h"
+#include "core/dir_finder.h"
+#include "core/fs_util.h"
 #include "core/text_file.h"
 
 #include "gameobj.h"
@@ -643,7 +645,7 @@ BOOL GameApp::InitInstance() {
     tangar_cfg::InitClientLogFile();
 #ifdef A2TANGAR_HAT
     tangar_client::CleanupOldUpdateFiles();
-    bool had_cfg_before_bootstrap = (GetFileAttributesA("allods2.cfg") != INVALID_FILE_ATTRIBUTES);
+    bool had_cfg_before_bootstrap = FsExists("allods2.cfg");
     if (tangar_cfg::autoupdate) {
         if (!tangar_client::EnsureDataBootstrapped()) {
             Config::ExitingCleanly = true;
@@ -652,16 +654,16 @@ BOOL GameApp::InitInstance() {
     } else {
         log_format("[autoupdate] Disabled in config (autoupdate = false)\n");
     }
-    if (!had_cfg_before_bootstrap && GetFileAttributesA("allods2.cfg") != INVALID_FILE_ATTRIBUTES) {
+    if (!had_cfg_before_bootstrap && FsExists("allods2.cfg")) {
         tangar_cfg::ParseConfig();
     }
 #endif
     tangar_locale::DecideLanguage();
-    if (GetFileAttributesA("maps") == INVALID_FILE_ATTRIBUTES) {
-        CreateDirectoryA("maps", nullptr);
+    if (!FsExists("maps")) {
+        FsCreateDirectory("maps");
     }
-    if (tangar_cfg::z_screendir && GetFileAttributesA("screenshots") == INVALID_FILE_ATTRIBUTES) {
-        CreateDirectoryA("screenshots", nullptr);
+    if (tangar_cfg::z_screendir && !FsExists("screenshots")) {
+        FsCreateDirectory("screenshots");
     }
 #endif
 
@@ -687,7 +689,7 @@ BOOL GameApp::InitInstance() {
         strcpy(g_resolution, "-640");
     }
 
-    GetCurrentDirectoryA(sizeof(g_InitialWorkingDir), g_InitialWorkingDir);
+    FsGetCurrentDir(g_InitialWorkingDir, sizeof(g_InitialWorkingDir));
 
     char pathbuf[256];
     bufsz = 255;
@@ -721,10 +723,10 @@ BOOL GameApp::InitInstance() {
 #endif
     }
 
-    GetCurrentDirectoryA(sizeof(g_WorkingDir), g_WorkingDir);
+    FsGetCurrentDir(g_WorkingDir, sizeof(g_WorkingDir));
 
     char path[260];
-    GetTempPathA(256, path);
+    FsGetTempDir(path, sizeof(path));
 
     path[strlen(path) - 1] = 0;
 
@@ -752,8 +754,7 @@ BOOL GameApp::InitInstance() {
 #endif
 #ifdef A2CLIENT
     const bool has_music_res = Resources::TryStaticAddResFile("music.res");
-    uint32_t music_attrib = GetFileAttributesA("data\\music");
-    const bool has_music_dir = (music_attrib != INVALID_FILE_ATTRIBUTES && (music_attrib & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    const bool has_music_dir = FsIsDirectory("data\\music");
     if (!has_music_dir && !has_music_res) {
         g_SoundSettings.music_allowed = 0;
     }
@@ -1198,7 +1199,7 @@ int GameApp::ExitInstance() {
     SdlPlatformShutdown();
 
     char path[256];
-    GetTempPathA(sizeof(path), path);
+    FsGetTempDir(path, sizeof(path));
 
     std::string fpath = path;
 #ifdef A2CLIENT
@@ -1207,21 +1208,9 @@ int GameApp::ExitInstance() {
     fpath += "allods-2-*.$$$";
 #endif
 
-    WIN32_FIND_DATAA fnd;
-    HANDLE fhndl = FindFirstFileA(fpath.c_str(), &fnd);
-    if (fhndl != INVALID_HANDLE_VALUE) {
-        while (true) {
-            fpath = path;
-            fpath += fnd.cFileName;
-
-            DeleteFileA(fpath.c_str());
-
-            if (FindNextFileA(fhndl, &fnd) == 0) {
-                break;
-            }
-        }
+    for (const DirEntry& entry : FindMatchingFiles(fpath)) {
+        FsRemoveFile(entry.path.c_str());
     }
-    FindClose(fhndl);
 
     return 0;
 }
@@ -1417,58 +1406,33 @@ int32_t __cdecl AppGetWorkingDir(int maxchar, char* buf) {
 int __cdecl AppHasAnySaveFile() {
     char buf[260];
     AppGetWorkingDir(260 - 1, buf);
-
-    strcat(buf, "\\game*.sav");
-
-    _WIN32_FIND_DATAA fnd;
-    HANDLE hFindFile = FindFirstFileA(buf, &fnd);
-    if (hFindFile == INVALID_HANDLE_VALUE) {
-        return 0;
-    }
-
-    FindClose(hFindFile);
-    return 1;
+    std::string pattern = std::string(buf) + "\\game*.sav";
+    return FindMatchingFiles(pattern).empty() ? 0 : 1;
 }
 
-// 43ea5b (client: 440ebf)
-int __cdecl SaveListCompare(const void* data1, const void* data2) {
-    return CompareFileTime(&((WIN32_FIND_DATAA*)data2)->ftLastWriteTime, &((WIN32_FIND_DATAA*)data1)->ftLastWriteTime);
-}
-
-// 43eaa0 (client: 440f04)
-void __cdecl AppFindSavesList(std::vector<WIN32_FIND_DATAA>* list, int p) {
+// replaces 43eaa0 (client: 440f04) - uses DirEntry
+void __cdecl AppFindSavesList(std::vector<DirEntry>* list, int p) {
     char buf[260];
     AppGetWorkingDir(260 - 1, buf);
+    std::string pattern = std::string(buf) + "\\game*.sav";
 
-    strcat(buf, "\\game*.sav");
-    _WIN32_FIND_DATAA fnd;
-    HANDLE hFindFile = FindFirstFileA(buf, &fnd);
-    if (hFindFile == INVALID_HANDLE_VALUE) {
-        return;
-    }
-
-    while (true) {
-        if ((fnd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+    for (const DirEntry& entry : FindMatchingFiles(pattern)) {
+        if (!entry.is_directory) {
             if (p == 0) {
-                if (strcmp(fnd.cFileName, "game9999.sav") != 0 && strcmp(fnd.cFileName, "game9998.sav") != 0) {
-                    list->push_back(fnd);
+                if (entry.filename != "game9999.sav" && entry.filename != "game9998.sav") {
+                    list->push_back(entry);
                 }
             } else {
-                list->push_back(fnd);
+                list->push_back(entry);
             }
         }
-
-        if (FindNextFileA(hFindFile, &fnd) == 0) {
-            break;
-        }
     }
-    FindClose(hFindFile);
 
-    
     if (!list->empty()) {
-        qsort(list->data(), IntSize(*list), sizeof(WIN32_FIND_DATAA), SaveListCompare);
+        std::sort(list->begin(), list->end(), [](const DirEntry& a, const DirEntry& b) {
+            return b.last_write_time < a.last_write_time;
+        });
     }
-
 }
 
 

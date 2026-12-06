@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <commctrl.h>
 #include "core/charset.h"
+#include "core/fs_util.h"
 #include "core/time_util.h"
 #include <windowsx.h>
 #include "smacker_player.h"
@@ -7492,7 +7493,7 @@ void CGameSession::DeleteSelectedCharacter() {
     }
 #endif
 
-    DeleteFileA(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str());
+    FsRemoveFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str());
     VecRemoveAt(this->characterRosterFilePaths, this->selectedCharacterRosterFileIndex);
     VecRemoveAt(this->characterRosterNames, this->selectedCharacterRosterFileIndex);
     VecRemoveAt(this->characterRosterHatId, this->selectedCharacterRosterFileIndex);

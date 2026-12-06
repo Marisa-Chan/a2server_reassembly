@@ -5,6 +5,7 @@
 #include <windows.h>
 #include "core/vec_util.h"
 #include "core/list_util.h"
+#include "core/dir_finder.h"
 #include "core/str_util.h"
 #include "core/geom.h"
 
@@ -130,7 +131,7 @@ void SrandInit(); // 5421e9 (client: 5296c9)
 
 int32_t __cdecl AppGetWorkingDir(int maxchar, char* buf); // 4761dd (client: 479f29)
 int __cdecl AppHasAnySaveFile(); // 440d96 (client: 4431fd)
-void __cdecl AppFindSavesList(std::vector<WIN32_FIND_DATAA>* list, int p); // 43eaa0 (client: 440f04)
+void __cdecl AppFindSavesList(std::vector<DirEntry>* list, int p); // replaces 43eaa0 (client: 440f04) - uses DirEntry
 
 
 extern int32_t g_kbShiftState; //660f44

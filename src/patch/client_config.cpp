@@ -2,6 +2,7 @@
 // the knobs consumed by ported client features).
 
 #include "client_config.h"
+#include "../core/fs_util.h"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -443,8 +444,8 @@ const char* HatAddress() {
 }
 
 void InitClientLogFile() {
-    if (z_logsdir && GetFileAttributesA("logs") == INVALID_FILE_ATTRIBUTES) {
-        CreateDirectoryA("logs", nullptr);
+    if (z_logsdir && !FsExists("logs")) {
+        FsCreateDirectory("logs");
     }
 
     std::string wherelog = "allods2";
@@ -491,7 +492,7 @@ void InitClientLogFile() {
     }
     wherelog += ".log";
 
-    bool pre_exists = (GetFileAttributesA(wherelog.c_str()) != INVALID_FILE_ATTRIBUTES);
+    bool pre_exists = FsExists(wherelog.c_str());
     Config::LogFile = wherelog;
     if (pre_exists) {
         FILE* fp = fopen(Config::LogFile.c_str(), "a");

@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include "core/fs_util.h"
 #include "core/time_util.h"
 
 #include <algorithm>
@@ -787,7 +788,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 char temp_path[0x100];
                 char fname[0x100];
                 char full_path[0x100];
-                GetTempPathA(0x100, temp_path);
+                FsGetTempDir(temp_path, sizeof(temp_path));
 #ifdef A2CLIENT
                 sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), unit->unit_id);
 #else
@@ -845,7 +846,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char temp_path[0x100];
                     char fname[0x100];
                     char full_path[0x100];
-                    GetTempPathA(0x100, temp_path);
+                    FsGetTempDir(temp_path, sizeof(temp_path));
 #ifdef A2CLIENT
                     sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), target->unit_id);
 #else

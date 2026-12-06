@@ -4,6 +4,7 @@
 #include "patch/stats_level.h"
 #endif
 #include <ws2tcpip.h>
+#include "core/fs_util.h"
 #include "core/time_util.h"
 
 #include "server.h"
@@ -2413,7 +2414,7 @@ void VisCharInfo::Draw() {
                 char temp_path[0x100];
                 char fname[0x100];
                 char full_path[0x100];
-                GetTempPathA(0x100, temp_path);
+                FsGetTempDir(temp_path, sizeof(temp_path));
 #ifdef A2CLIENT
                 sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), unit->unit_id);
 #else

@@ -7,6 +7,8 @@
 #include "tangar_log.h"
 
 #include "../core/charset.h"
+#include "../core/dir_finder.h"
+#include "../core/fs_util.h"
 #include "../net.h"
 #include "../player.h"
 #include "../server.h"
@@ -70,58 +72,51 @@ DWORD WINAPI ControlThreadProc(LPVOID /*lpParam*/) {
     while (WaitForSingleObject(g_stop_event, 0) != WAIT_OBJECT_0) {
         if (!Config::ControlDirectory.empty()) {
             std::string mask = Config::ControlDirectory + "\\*";
-            WIN32_FIND_DATAA fd = {};
-            HANDLE h = FindFirstFileA(mask.c_str(), &fd);
-            if (h != INVALID_HANDLE_VALUE) {
-                bool found = true;
-                while (found) {
-                    if (fd.cFileName[0] != '.' &&
-                        (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-                        std::string full_path = Config::ControlDirectory + "\\" + std::string(fd.cFileName);
-                        std::string prefix = fd.cFileName;
-                        size_t dot_pos = prefix.find('.');
-                        if (dot_pos != std::string::npos) {
-                            prefix.erase(dot_pos);
-                        }
-
-                        bool identified = true;
-                        if (prefix == "say") {
-                            std::vector<std::string> ll = ReadLines(full_path);
-                            if (!ll.empty()) {
-                                ConvertLineFromWin1251(ll[0]);
-                                ControlAction act;
-                                act.kind = ActionKind::Say;
-                                act.text = ll[0];
-                                std::lock_guard<std::mutex> lock(g_queue_mutex);
-                                g_pending_actions.push_back(std::move(act));
-                            }
-                        } else if (prefix == "cheat") {
-                            std::vector<std::string> ll = ReadLines(full_path);
-                            if (!ll.empty()) {
-                                ConvertLineFromWin1251(ll[0]);
-                                ControlAction act;
-                                act.kind = ActionKind::Cheat;
-                                if (ll.size() == 1) {
-                                    act.text = ll[0];
-                                } else {
-                                    ConvertLineFromWin1251(ll[1]);
-                                    act.caster = ll[0];
-                                    act.text = ll[1];
-                                }
-                                std::lock_guard<std::mutex> lock(g_queue_mutex);
-                                g_pending_actions.push_back(std::move(act));
-                            }
-                        } else {
-                            identified = false;
-                        }
-
-                        if (identified) {
-                            DeleteFileA(full_path.c_str());
-                        }
-                    }
-                    found = (FindNextFileA(h, &fd) != 0);
+            for (const DirEntry& entry : FindMatchingFiles(mask)) {
+                if (entry.filename.empty() || entry.filename[0] == '.' || entry.is_directory) {
+                    continue;
                 }
-                FindClose(h);
+                const std::string& full_path = entry.path;
+                std::string prefix = entry.filename;
+                size_t dot_pos = prefix.find('.');
+                if (dot_pos != std::string::npos) {
+                    prefix.erase(dot_pos);
+                }
+
+                bool identified = true;
+                if (prefix == "say") {
+                    std::vector<std::string> ll = ReadLines(full_path);
+                    if (!ll.empty()) {
+                        ConvertLineFromWin1251(ll[0]);
+                        ControlAction act;
+                        act.kind = ActionKind::Say;
+                        act.text = ll[0];
+                        std::lock_guard<std::mutex> lock(g_queue_mutex);
+                        g_pending_actions.push_back(std::move(act));
+                    }
+                } else if (prefix == "cheat") {
+                    std::vector<std::string> ll = ReadLines(full_path);
+                    if (!ll.empty()) {
+                        ConvertLineFromWin1251(ll[0]);
+                        ControlAction act;
+                        act.kind = ActionKind::Cheat;
+                        if (ll.size() == 1) {
+                            act.text = ll[0];
+                        } else {
+                            ConvertLineFromWin1251(ll[1]);
+                            act.caster = ll[0];
+                            act.text = ll[1];
+                        }
+                        std::lock_guard<std::mutex> lock(g_queue_mutex);
+                        g_pending_actions.push_back(std::move(act));
+                    }
+                } else {
+                    identified = false;
+                }
+
+                if (identified) {
+                    FsRemoveFile(full_path.c_str());
+                }
             }
         }
 

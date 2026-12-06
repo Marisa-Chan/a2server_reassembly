@@ -1,6 +1,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include "core/charset.h"
+#include "core/dir_finder.h"
 #include "core/time_util.h"
 
 #include "server.h"
@@ -97,62 +98,60 @@ int32_t VisNetMapSelection::OnKeyDown(uint32_t wparam) {
 // 44aae5 (client: 44d212)
 void VisNetMapSelection::ScanMapsThread() {
     char path[MAX_PATH];
-    WIN32_FIND_DATAA find_data;
     AppGetWorkingDir(0x103, path);
-    strcat(path, "\\*.alm");
-    HANDLE find_handle = FindFirstFileA(path, &find_data);
-    if (find_handle != INVALID_HANDLE_VALUE) {
-        do {
-            if ((find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-                NetMapInfo* info = new NetMapInfo;
-                info->mapid = find_data.cFileName;
-                Scenario* scenario = new Scenario;
-                if (scenario->ReadAlmInfo(info)) {
-                    bool name_printable = false;
-                    const char* psz = info->name.c_str();
-                    if (psz != nullptr) {
-                        for (; *psz != '\0'; psz++) {
-                            if (isprint(*psz) || *psz < 0) {
-                                name_printable = true;
-                                break;
-                            }
+    std::string pattern = std::string(path) + "\\*.alm";
+    for (const DirEntry& entry : FindMatchingFiles(pattern)) {
+        if (WaitForSingleObject(this->stop_event, 0) == 0) {
+            break;
+        }
+        if (!entry.is_directory) {
+            NetMapInfo* info = new NetMapInfo;
+            info->mapid = entry.filename;
+            Scenario* scenario = new Scenario;
+            if (scenario->ReadAlmInfo(info)) {
+                bool name_printable = false;
+                const char* psz = info->name.c_str();
+                if (psz != nullptr) {
+                    for (; *psz != '\0'; psz++) {
+                        if (isprint(*psz) || *psz < 0) {
+                            name_printable = true;
+                            break;
                         }
                     }
-                    if (!name_printable) {
-                        info->name = find_data.cFileName;
-                    }
-                    bool tooltip_printable = false;
-                    psz = info->tooltip.c_str();
-                    if (psz != nullptr) {
-                        for (; *psz != '\0'; psz++) {
-                            if (isprint(*psz) || *psz < 0) {
-                                tooltip_printable = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!tooltip_printable) {
-                        info->tooltip = g_EmptyStrMapTooltip;
-                    }
-                    if (!info->name.empty()) {
-                        Cp866ToCp1251Buf(&info->name[0], &info->name[0], info->name.size());
-                    }
-                    if (!info->tooltip.empty()) {
-                        Cp866ToCp1251Buf(&info->tooltip[0], &info->tooltip[0], info->tooltip.size());
-                    }
-                    if (info->tooltip.empty()) {
-                        info->tooltip = info->name;
-                    }
-                    delete scenario;
-                    PostMainWindowMessage(0x461, reinterpret_cast<uintptr_t>(info), 0);
-                } else {
-                    delete scenario;
-                    delete info;
                 }
+                if (!name_printable) {
+                    info->name = entry.filename;
+                }
+                bool tooltip_printable = false;
+                psz = info->tooltip.c_str();
+                if (psz != nullptr) {
+                    for (; *psz != '\0'; psz++) {
+                        if (isprint(*psz) || *psz < 0) {
+                            tooltip_printable = true;
+                            break;
+                        }
+                    }
+                }
+                if (!tooltip_printable) {
+                    info->tooltip = g_EmptyStrMapTooltip;
+                }
+                if (!info->name.empty()) {
+                    Cp866ToCp1251Buf(&info->name[0], &info->name[0], info->name.size());
+                }
+                if (!info->tooltip.empty()) {
+                    Cp866ToCp1251Buf(&info->tooltip[0], &info->tooltip[0], info->tooltip.size());
+                }
+                if (info->tooltip.empty()) {
+                    info->tooltip = info->name;
+                }
+                delete scenario;
+                PostMainWindowMessage(0x461, reinterpret_cast<uintptr_t>(info), 0);
+            } else {
+                delete scenario;
+                delete info;
             }
-        } while (FindNextFileA(find_handle, &find_data) && WaitForSingleObject(this->stop_event, 0) != 0);
+        }
     }
-    FindClose(find_handle);
 }
 
 

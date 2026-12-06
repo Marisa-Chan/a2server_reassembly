@@ -450,20 +450,12 @@ void Server::ScanSavedCharacters() {
         }
     }
 
-#ifndef A2CLIENT
-    for (int32_t i = 0; i < IntSize(files); i++) {
-        DeleteFileA(files[i].c_str());
-    }
-
-    DeleteFileA((g_ServerConfig.chr_base + "info.map").c_str());
-#else
     std::error_code ec;
-    for (int i = 0; i < IntSize(files); i++) {
+    for (int32_t i = 0; i < IntSize(files); i++) {
         std::filesystem::remove(files[i].c_str(), ec);
     }
 
     std::filesystem::remove((g_ServerConfig.chr_base + "info.map").c_str(), ec);
-#endif
 }
 
 

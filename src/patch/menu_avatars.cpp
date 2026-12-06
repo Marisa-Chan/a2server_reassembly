@@ -2,6 +2,7 @@
 // menunew.png start screen. See menu_avatars.h.
 
 #include "menu_avatars.h"
+#include "../core/dir_finder.h"
 
 #include <windows.h>
 
@@ -140,17 +141,11 @@ static bool LoadAssets() {
 }
 
 static void ListCharacterFiles(std::vector<std::string>& files) {
-    WIN32_FIND_DATAA found;
-    const HANDLE search = FindFirstFileA("*.a2c", &found);
-    if (search == INVALID_HANDLE_VALUE) {
-        return;
-    }
-    do {
-        if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-            files.push_back(found.cFileName);
+    for (const DirEntry& entry : FindMatchingFiles("*.a2c")) {
+        if (!entry.is_directory) {
+            files.push_back(entry.filename);
         }
-    } while (FindNextFileA(search, &found) != 0);
-    FindClose(search);
+    }
 }
 
 static void Shuffle(std::vector<std::string>& files) {

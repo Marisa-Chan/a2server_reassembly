@@ -1,6 +1,7 @@
 // Centralized network debug logging - see netlog.h.
 
 #include "netlog.h"
+#include "../core/fs_util.h"
 
 #include <windows.h>
 
@@ -60,7 +61,7 @@ void open_file() {
     char* slash = strrchr(dirbuf, '\\');
     if (slash != nullptr) {
         *slash = '\0';
-        CreateDirectoryA(dirbuf, nullptr); // ok if it already exists
+        FsCreateDirectory(dirbuf); // ok if it already exists
     }
 
     g_file = fopen(path, "a");

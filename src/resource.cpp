@@ -1,4 +1,5 @@
 #include "resource.h"
+#include "core/fs_util.h"
 #include <windows.h>
 #include <fcntl.h>
 #include <io.h>
@@ -22,32 +23,18 @@ FatEntry* ResBase::g_lastDstRoot = nullptr;
 
 // 4e6de0 (client: 4ec310)
 uint16_t Resources::GetPathType(const char* path) {
-
-    WIN32_FIND_DATAA fnd;
-    HANDLE hfind = FindFirstFileA(path, &fnd);
-    FindClose(hfind);
-    if (hfind == INVALID_HANDLE_VALUE) {
-        char letter = tolower(*path);
-
-        char buf[104];
-        DWORD num = GetLogicalDriveStringsA(100, buf);
-        for (DWORD i = 0; i < num; i++) {
-            if (isalpha(buf[i])) {
-                buf[i] = tolower(buf[i]);
-            }
-        }
-        if (isalnum(letter) &&
-            strcmp(path + 1, ":\\") == 0 &&
-            memchr(buf, letter, num - 2) != NULL) {
-            return 2;
-        }
-
+    if (path == nullptr || path[0] == '\0') {
         return 0;
-    } else if ((fnd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-        return 1;
     }
-    
-    return 2;
+    std::error_code ec;
+    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(path), ec);
+    if (ec || !std::filesystem::exists(st)) {
+        return 0;
+    }
+    if (std::filesystem::is_directory(st)) {
+        return 2;
+    }
+    return 1;
 }
 
 // 4e5e06 (client: 4eb336)
@@ -64,12 +51,12 @@ Resources::Resources() {
         }
         if (slash != nullptr) {
             *slash = '\0';
-            SetCurrentDirectoryA(exe_path);
+            FsSetCurrentDir(exe_path);
         }
     }
 
     char path[260];
-    GetCurrentDirectoryA(256, path);
+    FsGetCurrentDir(path, sizeof(path));
     this->AddPath(path);
 }
 
@@ -167,8 +154,7 @@ bool Resources::TryAddResFile(const char* path) {
         if (dot == nullptr) {
             strcat(check_buf, ".res");
         }
-        DWORD attr = GetFileAttributesA(check_buf);
-        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        if (!FsIsRegularFile(check_buf)) {
             continue;
         }
 
