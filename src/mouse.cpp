@@ -208,7 +208,7 @@ void CMousePointer::Update() {
         CVisualObject* vobj = wnd->vis_root->GetChildAt(ToWinPoint(this->pos));
         if (vobj) {
             std::string new_hint = StrFromCStr(vobj->GetHint());
-            if (!new_hint.empty() && new_hint != this->hint_text) {
+            if (!new_hint.empty()) {
                 {
                     std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
                     this->hint_text = new_hint;
