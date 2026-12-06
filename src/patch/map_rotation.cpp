@@ -8,16 +8,37 @@
 #include "../net.h"
 #include "../server.h"
 #include "config_new.h"
+#include "ctl_handle.h"
+#include "hat_net.h"
 #include "server_state.h"
 #include "tangar_log.h"
+
+#include <windows.h>
 
 #include <cstdlib>
 #include <string>
 
 namespace {
 
+HANDLE g_server_instance_mutex = nullptr;
+
+std::string MakeServerMutexName(uint32_t server_id, const std::string& ip_address)
+{
+    if (server_id != 0) {
+        return "Local\\rea2s_server_" + std::to_string(server_id);
+    }
+    std::string sanitized = ip_address;
+    for (char& ch : sanitized) {
+        if (ch == ':' || ch == '\\' || ch == '/') {
+            ch = '_';
+        }
+    }
+    return "Local\\rea2s_server_addr_" + sanitized;
+}
+
 void StopServer()
 {
+    ReleaseServerInstanceMutex();
     Config::ExitingCleanly = true;
     std::exit(0);
 }
@@ -35,6 +56,15 @@ void RestartProcess()
 
     Log() << "Restarting server on map change...";
 
+    // Close all listening/HAT sockets and release the single-instance mutex
+    // before spawning the replacement process so it can bind ports and claim
+    // ownership immediately without racing the exiting parent.
+    tangar_ctl::StopControlThread();
+    g_CLlDriver.Close();
+    g_HatLLDriver.Close();
+    tangar_hat::NetHatShutdown();
+    ReleaseServerInstanceMutex();
+
     BOOL created = CreateProcessW(
         path,
         cmd_line.empty() ? nullptr : &cmd_line[0],
@@ -51,13 +81,48 @@ void RestartProcess()
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
 
+        Config::ExitingCleanly = true;
         ExitProcess(0);
     } else {
-        Log() << "Restarting server: failed to create new process, error " << GetLastError() << ". Retaining the current process";
+        Log() << "Restarting server: failed to create new process, error " << GetLastError() << ". Exiting.";
+        Config::ExitingCleanly = true;
+        ExitProcess(1);
     }
 }
 
 } // namespace
+
+bool AcquireServerInstanceMutex(uint32_t server_id, const std::string& ip_address)
+{
+    if (g_server_instance_mutex != nullptr) {
+        return true;
+    }
+
+    std::string mutex_name = MakeServerMutexName(server_id, ip_address);
+    HANDLE h = CreateMutexA(nullptr, FALSE, mutex_name.c_str());
+    if (h == nullptr) {
+        Log() << "Warning: CreateMutexA(" << mutex_name << ") failed with error " << GetLastError();
+        return true;
+    }
+
+    DWORD wait_res = WaitForSingleObject(h, 0);
+    if (wait_res == WAIT_OBJECT_0 || wait_res == WAIT_ABANDONED) {
+        g_server_instance_mutex = h;
+        return true;
+    }
+
+    CloseHandle(h);
+    return false;
+}
+
+void ReleaseServerInstanceMutex()
+{
+    if (g_server_instance_mutex != nullptr) {
+        ReleaseMutex(g_server_instance_mutex);
+        CloseHandle(g_server_instance_mutex);
+        g_server_instance_mutex = nullptr;
+    }
+}
 
 // 48ABA4
 void MapRotation()

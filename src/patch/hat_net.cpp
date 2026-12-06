@@ -352,6 +352,12 @@ void NetHatShutdown() {
     if (Socket != 0) {
         netlog::logf("EVT", "hat control layer closed (socket=%llx)",
                      (unsigned long long)Socket);
+        // Send RST on close so the fixed ControlPort (port+1000) does not enter
+        // TIME_WAIT and block immediate rebind after a map-change restart.
+        linger lngr;
+        lngr.l_onoff = 1;
+        lngr.l_linger = 0;
+        setsockopt(Socket, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&lngr), sizeof(lngr));
         SOCK_Destroy(Socket);
     }
     Socket = 0;

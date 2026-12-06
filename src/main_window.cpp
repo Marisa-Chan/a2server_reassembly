@@ -42,8 +42,6 @@
 #ifndef A2CLIENT
 #include "patch/build_version.h"
 #include "patch/kick_char.h"
-#endif
-#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
 #include "patch/map_rotation.h"
 #endif
 #include "gameplay.h"
@@ -6102,6 +6100,14 @@ void MainWindow::StartHatDedicatedServer() {
     g_NetStru1_main.SetLLDriver(&g_CLlDriver);
     g_CLlDriver.SetHlDriver(&g_NetStru1_main);
 #ifndef A2CLIENT
+    if (!AcquireServerInstanceMutex(g_ServerConfig.server_id, g_ServerConfig.ip_address)) {
+        Printf("Error: another server instance is already running (pid=%lu, server_id=%u, ip_address=\"%s\"); exiting.",
+               GetCurrentProcessId(),
+               g_ServerConfig.server_id,
+               g_ServerConfig.ip_address.c_str());
+        Config::ExitingCleanly = true;
+        exit(0);
+    }
     Printf("[tcp] StartHatDedicatedServer (pid=%lu, server_id=%u): initializing TCP/IP (ip_address=\"%s\", max_players=%u, name=\"%s\")",
            GetCurrentProcessId(),
            g_ServerConfig.server_id,
