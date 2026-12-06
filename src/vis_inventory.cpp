@@ -441,6 +441,7 @@ void VisInvBase::ScrollCellsForward() {
     this->cell_update_counter[total_cells - 1] = 0;
     *this->visible_startref += 1;
     this->RefreshCellSprites();
+    g_mousept.ForceDisableHint();
 }
 
 
@@ -462,6 +463,7 @@ void VisInvBase::ScrollCellsBack() {
     this->cell_update_counter[0] = 0;
     *this->visible_startref -= 1;
     this->RefreshCellSprites();
+    g_mousept.ForceDisableHint();
 }
 
 // 41f940 (client: 4207b0)

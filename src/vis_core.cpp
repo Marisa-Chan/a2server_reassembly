@@ -3387,6 +3387,7 @@ void VisScreen::OnDestroy() {
 
 // 4dfb4f (client: 4e44d0)
 void VisScreen::DoOpen() {
+    g_mousept.ForceDisableHint();
     this->is_active = 1;
     this->SetCursorOver(true);
     this->SetFocus(true);
@@ -3397,6 +3398,7 @@ void VisScreen::DoOpen() {
 void VisScreen::DoClose(uint32_t code) {
     //4dfb8a 29 method
     if (this->is_active) {
+        g_mousept.ForceDisableHint();
         this->is_active = 0;
         this->SetCursorOver(false);
         this->SetFocus(false);

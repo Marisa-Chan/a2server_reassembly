@@ -793,7 +793,6 @@ void MainWindow::OnSysKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
         if (key == VK_F10) {
             this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
-            g_mousept.ForceDisableHint();
             return;
         }
 
@@ -815,8 +814,6 @@ void MainWindow::OnSysKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
             }
         }
     }
-
-    g_mousept.ForceDisableHint();
 }
 
 // 483ea8 (client: 487b44)
@@ -1502,8 +1499,6 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
             break;
         }
     }
-
-    g_mousept.ForceDisableHint();
 }
 
 // 495010 (client: none)
@@ -1618,7 +1613,6 @@ void MainWindow::OnSysKeyUp(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0 && key == VK_MENU) {
         g_kbMenuState = 0;
     }
-    g_mousept.ForceDisableHint();
 }
 
 // 48a35f (client: 48e5ec)
@@ -1628,6 +1622,7 @@ void MainWindow::OnChar(uint32_t ch, uint32_t repeat, uint32_t flags) {
 
 // 4919c7 (client: 496227)
 void MainWindow::OpenConsoleInput() {
+    g_mousept.ForceDisableHint();
     this->vis_map_context->full_redraw_requested = 1;
     this->vis_map_context->AddChild(this->vis_1200);
     this->vis_1200->RepositionAboveDialogs();
@@ -1656,7 +1651,6 @@ void MainWindow::OnKeyUp(uint32_t key, uint32_t repeat, uint32_t flags) {
             g_kbMenuState = 0;
         }
     }
-    g_mousept.ForceDisableHint();
 }
 
 // client: 490ce4 — no CHlDriver/hat-connector teardown after Close()
@@ -4903,6 +4897,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
 // 48d26a (client: 4913eb) - popup screen
 void MainWindow::PopUpScreen(VisScreen* screen) {
+    g_mousept.ForceDisableHint();
     if (screen == this->vis_msgbox_list) {
         this->dialogsMask |= DIALOG_MASK_MSGBOX_LIST;
     } else {

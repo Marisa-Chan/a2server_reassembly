@@ -836,9 +836,11 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
         if (vk == 0) {
             return PumpEventResult::kDispatched;
         }
-        const bool is_alt = (ev.key.mod & SDL_KMOD_ALT) != 0 || vk == VK_MENU || vk == VK_F10;
-        const uint32_t msg = is_alt ? WM_SYSKEYDOWN : WM_KEYDOWN;
-        PumpEventResult res = dispatch(msg, vk, ev.key.repeat ? 0x40000001 : 1);
+        const bool alt_down = (ev.key.mod & SDL_KMOD_ALT) != 0 || vk == VK_MENU;
+        const bool is_sys = alt_down || vk == VK_F10;
+        const uint32_t msg = is_sys ? WM_SYSKEYDOWN : WM_KEYDOWN;
+        const uint32_t lparam = 1u | (ev.key.repeat ? 0x40000000u : 0u) | (alt_down ? 0x20000000u : 0u);
+        PumpEventResult res = dispatch(msg, vk, static_cast<intptr_t>(lparam));
         if (res == PumpEventResult::kQuit) {
             return res;
         }
@@ -855,9 +857,11 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
         if (vk == 0) {
             return PumpEventResult::kDispatched;
         }
-        const bool is_alt = (ev.key.mod & SDL_KMOD_ALT) != 0 || vk == VK_MENU || vk == VK_F10;
-        const uint32_t msg = is_alt ? WM_SYSKEYUP : WM_KEYUP;
-        return dispatch(msg, vk, 0xC0000001);
+        const bool alt_down = (ev.key.mod & SDL_KMOD_ALT) != 0;
+        const bool is_sys = alt_down || vk == VK_MENU || vk == VK_F10;
+        const uint32_t msg = is_sys ? WM_SYSKEYUP : WM_KEYUP;
+        const uint32_t lparam = 0xC0000001u | (alt_down ? 0x20000000u : 0u);
+        return dispatch(msg, vk, static_cast<intptr_t>(lparam));
     }
 
     case SDL_EVENT_TEXT_INPUT: {

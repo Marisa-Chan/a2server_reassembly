@@ -8,6 +8,7 @@
 #include "2darray.h"
 #ifdef A2CLIENT
 #include <vector>
+#include "core/fs_util.h"
 #include "patch/build_version.h"
 #include "patch/client_config.h"
 #include "patch/crash_filter.h"
@@ -91,6 +92,44 @@ void StopGfxPresenter() {
     g_presenter_was_focused = false;
 }
 
+static void ComposePresentBuffer(const MouseRenderSnapshot& mouse_snap) {
+    memcpy(g_compose_buf.data(), g_surf1_buf.data(), g_surf1_buf.size() * sizeof(uint16_t));
+
+    const DrawSurfaceDesc prev_surf = g_selDrawBitmap;
+    Rect prev_clip;
+    GetClipRect(&prev_clip);
+
+    g_selDrawBitmap.lpSurface = g_compose_buf.data();
+    g_selDrawBitmap.dwWidth = g_ScreenSize.right;
+    g_selDrawBitmap.dwHeight = g_ScreenSize.bottom + 1;
+    g_selDrawBitmap.lPitch = g_ScreenSize.right * 2;
+    SetClipRect(g_ScreenSize);
+
+#ifdef A2CLIENT
+    if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
+        const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
+        const int32_t ver_y = 2;
+        const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
+        const int32_t ver_h = g_font2->GetHeight() + 6;
+        Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
+        Rect ver_rect;
+        ver_rect.IntersectRect(&candidate, &g_ScreenSize);
+        if (!ver_rect.IsRectEmpty()) {
+            Rect saved_clip;
+            GetClipRect(&saved_clip);
+            SetClipRect(ver_rect);
+            g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            SetClipRect(saved_clip);
+        }
+    }
+#endif
+
+    CMousePointer::DrawOverlays(mouse_snap);
+
+    g_selDrawBitmap = prev_surf;
+    SetClipRect(prev_clip);
+}
+
 void PresentFrameIfDirty(bool force) {
     if (g_IsServer != 0 || !g_presenter_active || g_active_presenter == nullptr) {
         return;
@@ -150,41 +189,7 @@ void PresentFrameIfDirty(bool force) {
         last_present = now;
     }
 
-    memcpy(g_compose_buf.data(), g_surf1_buf.data(), g_surf1_buf.size() * sizeof(uint16_t));
-
-    const DrawSurfaceDesc prev_surf = g_selDrawBitmap;
-    Rect prev_clip;
-    GetClipRect(&prev_clip);
-
-    g_selDrawBitmap.lpSurface = g_compose_buf.data();
-    g_selDrawBitmap.dwWidth = g_ScreenSize.right;
-    g_selDrawBitmap.dwHeight = g_ScreenSize.bottom + 1;
-    g_selDrawBitmap.lPitch = g_ScreenSize.right * 2;
-    SetClipRect(g_ScreenSize);
-
-#ifdef A2CLIENT
-    if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
-        const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
-        const int32_t ver_y = 2;
-        const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
-        const int32_t ver_h = g_font2->GetHeight() + 6;
-        Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
-        Rect ver_rect;
-        ver_rect.IntersectRect(&candidate, &g_ScreenSize);
-        if (!ver_rect.IsRectEmpty()) {
-            Rect saved_clip;
-            GetClipRect(&saved_clip);
-            SetClipRect(ver_rect);
-            g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
-            SetClipRect(saved_clip);
-        }
-    }
-#endif
-
-    CMousePointer::DrawOverlays(mouse_snap);
-
-    g_selDrawBitmap = prev_surf;
-    SetClipRect(prev_clip);
+    ComposePresentBuffer(mouse_snap);
 
     PresentPrimarySurfaceRect(Rect(g_ScreenSize));
 }
@@ -5215,8 +5220,18 @@ void SaveScreenshot() {
     uint32_t* ndata = new uint32_t[si_width * si_height];
     uint32_t* ndatap = ndata;
 
-    uint8_t* sdata = g_surf1_buf.IsNotNull() ? (uint8_t*)g_surf1_buf.data() : (uint8_t*)g_selDrawBitmap.lpSurface;
-    uint32_t spitch = g_surf1_buf.IsNotNull() ? g_surf1_buf.Width() * 2 : g_selDrawBitmap.lPitch;
+    uint8_t* sdata = (uint8_t*)g_selDrawBitmap.lpSurface;
+    uint32_t spitch = g_selDrawBitmap.lPitch;
+    if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
+        MouseRenderSnapshot mouse_snap;
+        g_mousept.SnapshotRenderState(mouse_snap);
+        ComposePresentBuffer(mouse_snap);
+        sdata = (uint8_t*)g_compose_buf.data();
+        spitch = g_compose_buf.Width() * 2;
+    } else if (g_surf1_buf.IsNotNull()) {
+        sdata = (uint8_t*)g_surf1_buf.data();
+        spitch = g_surf1_buf.Width() * 2;
+    }
 
     for (int32_t y = 0; y < si_height; y++) {
         uint16_t* row = (uint16_t*)(sdata + y * spitch);
@@ -5246,6 +5261,9 @@ void SaveScreenshot() {
         fname = "screenshot";
     }
     if (tangar_cfg::z_screendir) {
+        if (!FsExists("screenshots")) {
+            FsCreateDirectory("screenshots");
+        }
         fname = std::string("screenshots") + std::string("\\") + fname;
     }
     fname += ".png";
@@ -5273,21 +5291,39 @@ void SaveScreenshot() {
     int32_t pixnum = g_ScreenSize.right * g_ScreenSize.bottom;
     uint8_t* data = new uint8_t[pixnum * 3];
 
-    LockPrimarySurface();
     uint8_t* dst = data;
-    for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
-        uint16_t* src = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + y * g_ScreenSize.right * 2);
-        for (int32_t x = 0; x < g_ScreenSize.right; x++) {
-            uint16_t clr = *src;
-            dst[0] = ((clr & g_BBitMask) >> g_BBitShift) << (8 - g_BBits);
-            dst[1] = ((clr & g_GBitMask) >> g_GBitShift) << (8 - g_GBits);
-            dst[2] = ((clr & g_RBitMask) >> g_RBitShift) << (8 - g_RBits);
+    if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
+        MouseRenderSnapshot mouse_snap;
+        g_mousept.SnapshotRenderState(mouse_snap);
+        ComposePresentBuffer(mouse_snap);
+        for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
+            uint16_t* src = (uint16_t*)((uint8_t*)g_compose_buf.data() + y * g_compose_buf.Width() * 2);
+            for (int32_t x = 0; x < g_ScreenSize.right; x++) {
+                uint16_t clr = *src;
+                dst[0] = ((clr & g_BBitMask) >> g_BBitShift) << (8 - g_BBits);
+                dst[1] = ((clr & g_GBitMask) >> g_GBitShift) << (8 - g_GBits);
+                dst[2] = ((clr & g_RBitMask) >> g_RBitShift) << (8 - g_RBits);
 
-            src++;
-            dst += 3;
+                src++;
+                dst += 3;
+            }
         }
+    } else {
+        LockPrimarySurface();
+        for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
+            uint16_t* src = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + y * g_ScreenSize.right * 2);
+            for (int32_t x = 0; x < g_ScreenSize.right; x++) {
+                uint16_t clr = *src;
+                dst[0] = ((clr & g_BBitMask) >> g_BBitShift) << (8 - g_BBits);
+                dst[1] = ((clr & g_GBitMask) >> g_GBitShift) << (8 - g_GBits);
+                dst[2] = ((clr & g_RBitMask) >> g_RBitShift) << (8 - g_RBits);
+
+                src++;
+                dst += 3;
+            }
+        }
+        UnlockPrimarySurface();
     }
-    UnlockPrimarySurface();
 
     DiskFile f(fname.c_str(), BinaryFile::kWrite | BinaryFile::kCreate);
 

@@ -339,7 +339,10 @@ void CMousePointer::UpdateHint() {
 
 
 // 438830 (client: 43aa60)
-void CMousePointer::DisableHint() { this->hint_enable = 0; }
+void CMousePointer::DisableHint() {
+    this->hint_enable = 0;
+    this->ForceDisableHint();
+}
 // 438810 (client: 43aa40)
 void CMousePointer::EnableHint() { this->hint_enable = 1; }
 // 41eca0 (client: 420820)
