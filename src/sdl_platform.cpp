@@ -25,6 +25,7 @@ namespace {
 SDL_Window* g_sdl_window = nullptr;
 bool g_sdl_initialized = false;
 uint32_t g_sdl_wake_event_type = 0;
+SDL_MouseButtonFlags g_sdl_dispatched_mouse_buttons = 0;
 std::atomic<bool> g_sdl_window_has_focus{false};
 std::atomic<bool> g_sdl_window_minimized{false};
 
@@ -242,9 +243,8 @@ uint32_t ScancodeToVk(SDL_Scancode sc) {
     }
 }
 
-uintptr_t BuildMouseWParam() {
+uintptr_t BuildMouseWParam(SDL_MouseButtonFlags buttons) {
     uintptr_t wp = 0;
-    const SDL_MouseButtonFlags buttons = SDL_GetMouseState(nullptr, nullptr);
     if ((buttons & SDL_BUTTON_LMASK) != 0) {
         wp |= MK_LBUTTON;
     }
@@ -499,6 +499,7 @@ void SdlPlatformDestroyWindow() {
         SDL_DestroyWindow(g_sdl_window);
         g_sdl_window = nullptr;
     }
+    g_sdl_dispatched_mouse_buttons = 0;
     g_sdl_window_has_focus.store(false, std::memory_order_release);
     g_sdl_window_minimized.store(false, std::memory_order_release);
 }
@@ -764,11 +765,13 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
         return dispatch(WM_SETFOCUS, 0, 0);
 
     case SDL_EVENT_WINDOW_FOCUS_LOST:
+        g_sdl_dispatched_mouse_buttons = 0;
         g_sdl_window_has_focus.store(false, std::memory_order_release);
         SDL_ShowCursor();
         return dispatch(WM_KILLFOCUS, 0, 0);
 
     case SDL_EVENT_WINDOW_MINIMIZED:
+        g_sdl_dispatched_mouse_buttons = 0;
         g_sdl_window_minimized.store(true, std::memory_order_release);
         g_sdl_window_has_focus.store(false, std::memory_order_release);
         return dispatch(WM_KILLFOCUS, 0, 0);
@@ -798,9 +801,11 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
     }
 
     case SDL_EVENT_MOUSE_MOTION:
-        return dispatch(WM_MOUSEMOVE, BuildMouseWParam(), PackPointLParam(ev.motion.x, ev.motion.y));
+        g_sdl_dispatched_mouse_buttons = ev.motion.state;
+        return dispatch(WM_MOUSEMOVE, BuildMouseWParam(ev.motion.state), PackPointLParam(ev.motion.x, ev.motion.y));
 
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+        g_sdl_dispatched_mouse_buttons |= SDL_BUTTON_MASK(ev.button.button);
         uint32_t msg = 0;
         const bool is_dblclk = (ev.button.clicks > 0 && (ev.button.clicks % 2) == 0);
         if (ev.button.button == SDL_BUTTON_LEFT) {
@@ -810,10 +815,11 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
         } else {
             return PumpEventResult::kDispatched;
         }
-        return dispatch(msg, BuildMouseWParam(), PackPointLParam(ev.button.x, ev.button.y));
+        return dispatch(msg, BuildMouseWParam(g_sdl_dispatched_mouse_buttons), PackPointLParam(ev.button.x, ev.button.y));
     }
 
     case SDL_EVENT_MOUSE_BUTTON_UP: {
+        g_sdl_dispatched_mouse_buttons &= ~SDL_BUTTON_MASK(ev.button.button);
         uint32_t msg = 0;
         if (ev.button.button == SDL_BUTTON_LEFT) {
             msg = WM_LBUTTONUP;
@@ -822,12 +828,12 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
         } else {
             return PumpEventResult::kDispatched;
         }
-        return dispatch(msg, BuildMouseWParam(), PackPointLParam(ev.button.x, ev.button.y));
+        return dispatch(msg, BuildMouseWParam(g_sdl_dispatched_mouse_buttons), PackPointLParam(ev.button.x, ev.button.y));
     }
 
     case SDL_EVENT_MOUSE_WHEEL: {
         const int16_t delta = static_cast<int16_t>(std::lround(ev.wheel.y * 120.0f));
-        const uintptr_t wp = (static_cast<uintptr_t>(static_cast<uint16_t>(delta)) << 16) | BuildMouseWParam();
+        const uintptr_t wp = (static_cast<uintptr_t>(static_cast<uint16_t>(delta)) << 16) | BuildMouseWParam(g_sdl_dispatched_mouse_buttons);
         return dispatch(WM_MOUSEWHEEL, wp, PackPointLParam(ev.wheel.mouse_x, ev.wheel.mouse_y));
     }
 

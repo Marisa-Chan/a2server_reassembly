@@ -1108,15 +1108,74 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         
 
         case ITEM_LIST: {
-            if (wnd->drag_entry && (packet_state->mode & 0x7f) == wnd->drag_src_tab) {
-                g_Cursors[CURSOR_DEFAULT]->Use();
-                if (wnd->drag_entry) {
+            const uint8_t list_mode = packet_state->mode & 0x7f;
+            bool restored_bag_drag = false;
+            if (wnd->drag_entry != nullptr && list_mode == wnd->drag_src_tab) {
+                if (list_mode == ITEM_LIST_EQUIPMENT) {
+                    CUnit* drag_unit = nullptr;
+                    if (MapLookup(this->objects, packet_state->building_id, *(CGameObject**)&drag_unit) != 0 &&
+                        drag_unit == this->primary_selected_object) {
+                        g_Cursors[CURSOR_DEFAULT]->Use();
+                        int32_t slot = wnd->drag_src_slot;
+                        if (slot >= 0 && slot < 12 &&
+                            (packet_state->start_index & (1 << slot)) == 0 &&
+                            drag_unit->equipmentTokens[slot] == nullptr) {
+                            // Partial equipment update does not cover the dragged slot:
+                            // put the item back instead of deleting it.
+                            drag_unit->equipmentTokens[slot] = wnd->drag_entry;
+                        } else {
+                            delete wnd->drag_entry;
+                        }
+                        wnd->ResetItemCursor();
+                    }
+                } else if (list_mode == ITEM_LIST_INVENTORY) {
+                    CUnit* drag_unit = nullptr;
+                    if (MapLookup(this->objects, packet_state->building_id, *(CGameObject**)&drag_unit) != 0 &&
+                        drag_unit == this->primary_selected_object) {
+                        g_Cursors[CURSOR_DEFAULT]->Use();
+                        if (wnd->drag_entry->IsEmpty() != 0 && this->my_main_unit != nullptr) {
+                            this->my_main_unit->gold += wnd->drag_entry->count;
+                        }
+                        if ((packet_state->mode & ITEM_LIST_PARTIAL_UPDATE) != 0) {
+                            // Partial inventory update only replaces a slice of tokenEntries:
+                            // restore the dragged item locally before applying the slice so
+                            // indices and count stay in sync with the server.
+                            TokenEntry* restored = wnd->drag_entry;
+                            restored->slot_code = 2;
+                            bool stacked = false;
+                            for (int32_t i = 0; i < IntSize(drag_unit->tokenEntries); i++) {
+                                TokenEntry* existing = drag_unit->tokenEntries[i];
+                                if (existing != nullptr && restored->IsStackableWith(existing) != 0) {
+                                    existing->AddCount(restored->count);
+                                    delete restored;
+                                    stacked = true;
+                                    break;
+                                }
+                            }
+                            if (!stacked) {
+                                int32_t slot = wnd->drag_src_slot;
+                                if (slot >= 0 && slot < IntSize(drag_unit->tokenEntries)) {
+                                    VecInsertAt(drag_unit->tokenEntries, slot, restored);
+                                } else if (!drag_unit->tokenEntries.empty() && drag_unit->tokenEntries.back()->IsEmpty() != 0) {
+                                    VecInsertAt(drag_unit->tokenEntries, IntSize(drag_unit->tokenEntries) - 1, restored);
+                                } else {
+                                    drag_unit->tokenEntries.push_back(restored);
+                                }
+                            }
+                            restored_bag_drag = true;
+                        } else {
+                            delete wnd->drag_entry;
+                        }
+                        wnd->ResetItemCursor();
+                    }
+                } else {
+                    g_Cursors[CURSOR_DEFAULT]->Use();
                     delete wnd->drag_entry;
+                    wnd->ResetItemCursor();
                 }
-                wnd->ResetItemCursor();
             }
             CUnit* ct = nullptr;
-            switch (packet_state->mode & 0x7f) {
+            switch (list_mode) {
             case ITEM_LIST_EQUIPMENT:
                 if (MapLookup(this->objects, packet_state->building_id, *(CGameObject**)&ct) != 0) {
                     uint8_t *pdata = packet_state->data;
@@ -1222,6 +1281,16 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                     f.Close();
                                 }
                                 wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
+                            }
+                            if (restored_bag_drag) {
+                                if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
+                                    CVisualObject* shop = wnd->vis_root->FindChild(1000);
+                                    if (shop != nullptr) {
+                                        shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, list_mode, 0);
+                                    }
+                                } else if (this->selected_object_count == 1 && this->primary_selected_object == ct) {
+                                    wnd->vis_invtype1->BindUnitInventory(ct);
+                                }
                             }
                             break;
                         }
