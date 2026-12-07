@@ -5960,6 +5960,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             uint8_t chat_type = packet_join->token_id;   // chat type (byte 0xb)
             uint8_t recipient_id = packet_join->player_id;  // private message target (byte 0xa)
 
+            const ServerLogCategory chat_category = (msg[0] == '#')
+                ? ServerLogCategory::kGeneric
+                : ServerLogCategory::kChat;
 #ifndef A2CLIENT
             // chat_log hook (50721C): format ally ("--> ") and private (">>>") chat lines.
             {
@@ -5974,10 +5977,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     _snprintf(chat_line, sizeof(chat_line) - 1, "%s: %s", player->name.c_str(), msg.c_str());
                 }
                 chat_line[sizeof(chat_line) - 1] = '\0';
-                PostConsoleLine(chat_line);
+                PostConsoleLine(chat_line, chat_category);
             }
 #else
-            LogMessage(player->name + ": " + msg);
+            PostConsoleLine((player->name + ": " + msg).c_str(), chat_category);
 #endif
 
             if (msg[0] == '#') {

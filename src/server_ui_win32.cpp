@@ -1,5 +1,6 @@
 #include "server_ui_win32.h"
 
+#include <algorithm>
 #include <commctrl.h>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +34,14 @@ constexpr int32_t kCtrlIdServerInfo = 0x7ddf;
 constexpr int32_t kCtrlIdMapStatus = 0x7de0;
 constexpr int32_t kCtrlIdCommandEdit = 0x7de1;
 constexpr int32_t kCtrlIdPlayersListBox = 0x7de2;
+constexpr int32_t kCtrlIdChatListBox = 0x7de3;
+constexpr int32_t kCtrlIdLogTabGeneric = 0x7de4;
+constexpr int32_t kCtrlIdLogTabChat = 0x7de5;
+
+constexpr int32_t kLogToggleBarHeight = 24;
+constexpr int32_t kLogToggleButtonWidth = 110;
+constexpr int32_t kMinServerWindowWidth = 0x110;
+constexpr int32_t kMinServerWindowHeight = 460;
 
 // Control IDs inside the ServerControlDialog resource (107 / 0x6b)
 constexpr int32_t kDlgItemKickPlayer = 0x3f4; // 1012
@@ -342,6 +351,14 @@ bool Win32ServerUI::Create(MainWindow* owner, int32_t width, int32_t height) {
     wc.lpszClassName = kMainWndClass;
     ::RegisterClassExA(&wc);
 
+    RECT work_area{};
+    if (::SystemParametersInfoA(SPI_GETWORKAREA, 0, &work_area, 0) != 0) {
+        int32_t max_h = work_area.bottom - work_area.top;
+        if (max_h > kMinServerWindowHeight && height > max_h) {
+            height = max_h;
+        }
+    }
+
     ::InitCommonControls();
     HMENU hmenu = ::LoadMenuA(hinst, MAKEINTRESOURCEA(kMenuServerMain));
     HWND hwnd = ::CreateWindowExA(
@@ -382,6 +399,9 @@ void Win32ServerUI::Destroy() {
     }
     this->status_bar_hwnd_ = nullptr;
     this->log_list_box_hwnd_ = nullptr;
+    this->chat_list_box_hwnd_ = nullptr;
+    this->log_tab_generic_hwnd_ = nullptr;
+    this->log_tab_chat_hwnd_ = nullptr;
     this->players_list_box_hwnd_ = nullptr;
     this->server_info_label_hwnd_ = nullptr;
     this->map_status_label_hwnd_ = nullptr;
@@ -440,6 +460,29 @@ void Win32ServerUI::CreateChildControls() {
     this->log_list_box_hwnd_ = ::CreateWindowExA(
         WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogListBox)), hinst, nullptr);
+    this->chat_list_box_hwnd_ = ::CreateWindowExA(
+        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040 & ~WS_VISIBLE, 0, 0, 0, 0,
+        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdChatListBox)), hinst, nullptr);
+    this->log_tab_generic_hwnd_ = ::CreateWindowExA(
+        0, "BUTTON", "Generic log",
+        WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_AUTORADIOBUTTON | BS_PUSHLIKE,
+        0, 0, 0, 0,
+        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabGeneric)), hinst, nullptr);
+    this->log_tab_chat_hwnd_ = ::CreateWindowExA(
+        0, "BUTTON", "Player chat",
+        WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON | BS_PUSHLIKE,
+        0, 0, 0, 0,
+        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabChat)), hinst, nullptr);
+    HGDIOBJ ui_font = ::GetStockObject(DEFAULT_GUI_FONT);
+    if (ui_font != nullptr) {
+        if (this->log_tab_generic_hwnd_ != nullptr) {
+            ::SendMessageA(this->log_tab_generic_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
+        }
+        if (this->log_tab_chat_hwnd_ != nullptr) {
+            ::SendMessageA(this->log_tab_chat_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
+        }
+    }
+    this->SetLogCategory(this->active_log_category_);
     this->server_info_label_hwnd_ = ::CreateWindowExA(
         0, "STATIC", "", 0x5040000c, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdServerInfo)), hinst, nullptr);
@@ -477,13 +520,23 @@ void Win32ServerUI::LayoutControls() {
     rl2.bottom += 6;
 
     ::SetWindowPos(this->server_info_label_hwnd_, nullptr, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
-    ::SetWindowPos(this->log_list_box_hwnd_, nullptr, 0, rl2.bottom + 40, r.right, r.bottom - rl2.bottom - 80, SWP_NOREPOSITION);
+
+    int32_t toggle_top = rl2.bottom + 40;
+    ::SetWindowPos(this->log_tab_generic_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
+    ::SetWindowPos(this->log_tab_chat_hwnd_, nullptr, kLogToggleButtonWidth, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
+
+    int32_t log_top = toggle_top + kLogToggleBarHeight;
+    int32_t log_avail_h = (std::max)(24, static_cast<int32_t>(r.bottom) - log_top - 40);
+    ::SetWindowPos(this->log_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOREPOSITION);
+    ::SetWindowPos(this->chat_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOREPOSITION);
 
     RECT rl1{};
     ::GetClientRect(this->log_list_box_hwnd_, &rl1);
     rl1.bottom += 6;
 
-    ::SetWindowPos(this->command_edit_hwnd_, nullptr, 0, rl2.bottom + 40 + rl1.bottom, r.right, r.bottom - rl2.bottom - rl1.bottom - 60, SWP_NOREPOSITION);
+    int32_t cmd_top = log_top + rl1.bottom;
+    int32_t cmd_h = (std::max)(20, static_cast<int32_t>(r.bottom) - cmd_top - 20);
+    ::SetWindowPos(this->command_edit_hwnd_, nullptr, 0, cmd_top, r.right, cmd_h, SWP_NOREPOSITION);
 }
 
 // 495ab2 (client: none)
@@ -509,11 +562,11 @@ void Win32ServerUI::HandleSizing(uint32_t side, LPRECT rect) {
         break;
     }
 
-    if (rect->right - rect->left < 0x110) {
-        rect->right = rect->left + 0x110;
+    if (rect->right - rect->left < kMinServerWindowWidth) {
+        rect->right = rect->left + kMinServerWindowWidth;
     }
-    if (rect->bottom - rect->top < 0x1ae) {
-        rect->bottom = rect->top + 0x1ae;
+    if (rect->bottom - rect->top < kMinServerWindowHeight) {
+        rect->bottom = rect->top + kMinServerWindowHeight;
     }
 }
 
@@ -585,13 +638,38 @@ void Win32ServerUI::RefreshSelectedPlayerDetails(const ServerPlayerDetails& deta
     ::SetDlgItemTextA(this->hwnd_, kCtrlIdServerInfo, text.c_str());
 }
 
-void Win32ServerUI::AppendLogLine(const char* line_cp866) {
-    if (this->log_list_box_hwnd_ == nullptr || line_cp866 == nullptr) {
+void Win32ServerUI::AppendLogLine(const char* line_cp866, ServerLogCategory category) {
+    HWND target_hwnd = (category == ServerLogCategory::kChat)
+        ? this->chat_list_box_hwnd_
+        : this->log_list_box_hwnd_;
+    if (target_hwnd == nullptr || line_cp866 == nullptr) {
         return;
     }
     std::string text = ConvertCp866ToCp1251(line_cp866);
-    LRESULT idx = ::SendMessageA(this->log_list_box_hwnd_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.c_str()));
-    ::SendMessageA(this->log_list_box_hwnd_, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+    LRESULT idx = ::SendMessageA(target_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.c_str()));
+    ::SendMessageA(target_hwnd, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+}
+
+void Win32ServerUI::SetLogCategory(ServerLogCategory category) {
+    this->active_log_category_ = category;
+    const bool show_chat = (category == ServerLogCategory::kChat);
+
+    if (this->log_list_box_hwnd_ != nullptr) {
+        ::ShowWindow(this->log_list_box_hwnd_, show_chat ? SW_HIDE : SW_SHOW);
+    }
+    if (this->chat_list_box_hwnd_ != nullptr) {
+        ::ShowWindow(this->chat_list_box_hwnd_, show_chat ? SW_SHOW : SW_HIDE);
+    }
+    if (this->log_tab_generic_hwnd_ != nullptr) {
+        ::SendMessageA(this->log_tab_generic_hwnd_, BM_SETCHECK, show_chat ? BST_UNCHECKED : BST_CHECKED, 0);
+    }
+    if (this->log_tab_chat_hwnd_ != nullptr) {
+        ::SendMessageA(this->log_tab_chat_hwnd_, BM_SETCHECK, show_chat ? BST_CHECKED : BST_UNCHECKED, 0);
+    }
+}
+
+ServerLogCategory Win32ServerUI::GetLogCategory() const {
+    return this->active_log_category_;
 }
 
 int32_t Win32ServerUI::GetSelectedPlayerIndex() const {
@@ -747,6 +825,12 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
                 self->controls_->DisconnectHat();
                 return 0;
 #endif
+            case kCtrlIdLogTabGeneric:
+                self->SetLogCategory(ServerLogCategory::kGeneric);
+                return 0;
+            case kCtrlIdLogTabChat:
+                self->SetLogCategory(ServerLogCategory::kChat);
+                return 0;
             default:
                 break;
             }
@@ -783,6 +867,9 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self->hwnd_ = nullptr;
         self->status_bar_hwnd_ = nullptr;
         self->log_list_box_hwnd_ = nullptr;
+        self->chat_list_box_hwnd_ = nullptr;
+        self->log_tab_generic_hwnd_ = nullptr;
+        self->log_tab_chat_hwnd_ = nullptr;
         self->players_list_box_hwnd_ = nullptr;
         self->server_info_label_hwnd_ = nullptr;
         self->map_status_label_hwnd_ = nullptr;

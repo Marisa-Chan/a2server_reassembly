@@ -34,7 +34,9 @@ public:
     virtual void RefreshStatus(const ServerStatusSnapshot& status) = 0;
     virtual void RefreshPlayers(const std::vector<ServerPlayerEntry>& players) = 0;
     virtual void RefreshSelectedPlayerDetails(const ServerPlayerDetails& details) = 0;
-    virtual void AppendLogLine(const char* line_cp866) = 0;
+    virtual void AppendLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kGeneric) = 0;
+    virtual void SetLogCategory(ServerLogCategory category) = 0;
+    virtual ServerLogCategory GetLogCategory() const = 0;
 
     // Currently selected human player index in the UI list, or -1 if none.
     virtual int32_t GetSelectedPlayerIndex() const = 0;

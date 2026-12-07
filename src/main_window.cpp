@@ -1501,9 +1501,11 @@ MainWindow::MainWindow() : server_controls(this) {
         this->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
         this->has_focus = SdlPlatformHasFocus() ? 1 : 0;
     } else {
+        constexpr int32_t kDefaultServerWindowWidth = 640;
+        constexpr int32_t kDefaultServerWindowHeight = 760;
         this->server_ui = CreateWin32ServerUI(this->server_controls);
         if (this->server_ui != nullptr) {
-            this->server_ui->Create(this, resolution.x, resolution.y);
+            this->server_ui->Create(this, kDefaultServerWindowWidth, kDefaultServerWindowHeight);
             this->m_hWnd = static_cast<HWND>(this->server_ui->GetNativeHandle());
         }
     }
@@ -4041,7 +4043,8 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             }
         } else {
             if (this->server_ui != nullptr) {
-                this->server_ui->AppendLogLine(reinterpret_cast<const char*>(wParam));
+                ServerLogCategory category = static_cast<ServerLogCategory>(lParam);
+                this->server_ui->AppendLogLine(reinterpret_cast<const char*>(wParam), category);
             }
             free(reinterpret_cast<void*>(wParam));
         }

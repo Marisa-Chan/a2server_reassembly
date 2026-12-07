@@ -7,6 +7,12 @@
 class MainWindow;
 class Player;
 
+// UI log filter categories (file logs always receive every message).
+enum class ServerLogCategory : uint8_t {
+    kGeneric = 0,
+    kChat = 1,
+};
+
 // Snapshot of server control availability and shutdown timer state.
 // All text fields use the game's internal CP866 encoding.
 struct ServerControlState {

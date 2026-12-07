@@ -7,6 +7,7 @@
 #include "game_app.h"
 #include "main_window.h"
 #include "net.h"
+#include "patch/config_new.h"
 #include "patch/tangar_log.h"
 #include "player.h"
 #include "players_list.h"
@@ -241,35 +242,42 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
     }
 
 #ifndef A2CLIENT
-    Printf("<server>: %s", text_cp866);
     if (text_cp866[0] != '#') {
         std::string msg_str = StrFormat("<server>: %s", text_cp866);
-        g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
-    } else if (g_Server != nullptr) {
-#ifdef A2TANGAR_HAT
-        g_Server->CheatCommand(nullptr, std::string(text_cp866));
-#else
-        // The retail cheat interpreter dereferences the player, so a console
-        // command runs as the local host player - the one the retail rules
-        // give the admin commands. Without one (dedicated server) it is logged
-        // and dropped.
-        Player* console_player = nullptr;
-        for (NetClientPeer* cli : g_NetStru1_main.active_connects) {
-            if (cli->is_local_player != 0 && g_PlayersList != nullptr) {
-                console_player = g_PlayersList->FindById(cli->player_id);
-                break;
-            }
-        }
-        if (console_player != nullptr) {
-            g_Server->CheatCommand(console_player, std::string(text_cp866));
+        if (Config::ServerStarted) {
+            PostConsoleLine(msg_str.c_str(), ServerLogCategory::kChat);
         } else {
-            Printf("Console command ignored, there is no local player to run it as: %s", text_cp866);
+            log_format("%s\n", msg_str.c_str());
         }
+        g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
+    } else {
+        Printf("<server>: %s", text_cp866);
+        if (g_Server != nullptr) {
+#ifdef A2TANGAR_HAT
+            g_Server->CheatCommand(nullptr, std::string(text_cp866));
+#else
+            // The retail cheat interpreter dereferences the player, so a console
+            // command runs as the local host player - the one the retail rules
+            // give the admin commands. Without one (dedicated server) it is logged
+            // and dropped.
+            Player* console_player = nullptr;
+            for (NetClientPeer* cli : g_NetStru1_main.active_connects) {
+                if (cli->is_local_player != 0 && g_PlayersList != nullptr) {
+                    console_player = g_PlayersList->FindById(cli->player_id);
+                    break;
+                }
+            }
+            if (console_player != nullptr) {
+                g_Server->CheatCommand(console_player, std::string(text_cp866));
+            } else {
+                Printf("Console command ignored, there is no local player to run it as: %s", text_cp866);
+            }
 #endif
+        }
     }
 #else
     g_NetStru1_main.AnnouncePlayerName(text_cp866, nullptr);
-    LogMessage(text_cp866);
+    PostConsoleLine(text_cp866, ServerLogCategory::kChat);
 #endif
 }
 

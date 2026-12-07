@@ -115,7 +115,10 @@ void ReadFileToString(const char* fname, std::string* str); // 4758cd (client: 4
 int32_t GetRandS16(int32_t range); // 4a4720 (client: 4a8090)
 
 
+enum class ServerLogCategory : uint8_t;
+
 void __cdecl PostConsoleLine(const char* source); // 43a857 (client: 43cc47)
+void PostConsoleLine(const char* source, ServerLogCategory category);
 
 void LogMessage(std::string message); // 43aa23 (client: 43ce08)
 void LogWarning(const std::string& msg); // 59b753 (client: 56a603)

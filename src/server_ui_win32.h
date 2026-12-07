@@ -64,7 +64,9 @@ public:
     void RefreshStatus(const ServerStatusSnapshot& status) override;
     void RefreshPlayers(const std::vector<ServerPlayerEntry>& players) override;
     void RefreshSelectedPlayerDetails(const ServerPlayerDetails& details) override;
-    void AppendLogLine(const char* line_cp866) override;
+    void AppendLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kGeneric) override;
+    void SetLogCategory(ServerLogCategory category) override;
+    ServerLogCategory GetLogCategory() const override;
 
     int32_t GetSelectedPlayerIndex() const override;
 
@@ -91,10 +93,14 @@ private:
     HWND hwnd_ = nullptr;
     HWND status_bar_hwnd_ = nullptr;
     HWND log_list_box_hwnd_ = nullptr;
+    HWND chat_list_box_hwnd_ = nullptr;
+    HWND log_tab_generic_hwnd_ = nullptr;
+    HWND log_tab_chat_hwnd_ = nullptr;
     HWND players_list_box_hwnd_ = nullptr;
     HWND server_info_label_hwnd_ = nullptr;
     HWND map_status_label_hwnd_ = nullptr;
     HWND command_edit_hwnd_ = nullptr;
+    ServerLogCategory active_log_category_ = ServerLogCategory::kGeneric;
 
     HCURSOR cursor_sizewe_ = nullptr;
     HCURSOR cursor_sizens_ = nullptr;

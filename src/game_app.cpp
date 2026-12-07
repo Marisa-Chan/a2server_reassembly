@@ -309,6 +309,10 @@ void InitCpuAndDistTables() {
 
 // 43a857 (client: 43cc47)
 void __cdecl PostConsoleLine(const char* source) {
+    PostConsoleLine(source, ServerLogCategory::kGeneric);
+}
+
+void PostConsoleLine(const char* source, ServerLogCategory category) {
     // redir_log (server 43A872) / CHAT_logStrings (client 4021FE): write to Tangar's timestamped log file.
     log_format("%s\n", source != nullptr ? source : "");
     MainWindow* mainWnd = GetMainWindow();
@@ -320,7 +324,7 @@ void __cdecl PostConsoleLine(const char* source) {
     size_t len = strlen(source) + 1;
     char* buf = (char*)malloc(len);
     strcpy(buf, source);
-    PostMainWindowMessage(MAIN_MSG_LOG_MESSAGE, reinterpret_cast<uintptr_t>(buf), 0);
+    PostMainWindowMessage(MAIN_MSG_LOG_MESSAGE, reinterpret_cast<uintptr_t>(buf), static_cast<intptr_t>(category));
 
     // Append to log file if configured.
     if (g_ServerConfig.log_file.empty()) {
