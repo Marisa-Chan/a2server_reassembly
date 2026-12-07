@@ -931,8 +931,10 @@ uint32_t World::ComputeGroupAvgPos(Group* group) {
 // player's groups, and log turn timing statistics when tracing is enabled.
 // 5abd16 (client: 579e86)
 void World::ProcessTick(PlayersList* players) {
+    ScopedPerfSample perf_world_sample(PerfBucket::kWorld);
     this->perf_tick.Begin();
     if (this->skip_presence_grid == 0) {
+        ScopedPerfSample perf_presence_sample(PerfBucket::kWorldPresence);
         this->perf_presence.Begin();
         this->map_stuff->scan_presence_grid.RebuildPresenceGrid();
         this->perf_presence.End();
@@ -940,22 +942,28 @@ void World::ProcessTick(PlayersList* players) {
         this->total1 += (int32_t)this->perf_presence.period64;
     }
 
-    this->perf_triggers.Begin();
-    this->ProcessTriggers();
-    this->perf_triggers.End();
-    this->duration2 = (int32_t)this->perf_triggers.period64;
-    this->total2 += (int32_t)this->perf_triggers.period64;
-
-    this->perf_ai.Begin();
-    auto players_iter = players->list.begin();
-    while (players_iter != players->list.end()) {
-        Player* player = *players_iter++;
-        this->ProcessPlayerGroupAi(player);
+    {
+        ScopedPerfSample perf_triggers_sample(PerfBucket::kWorldTriggers);
+        this->perf_triggers.Begin();
+        this->ProcessTriggers();
+        this->perf_triggers.End();
+        this->duration2 = (int32_t)this->perf_triggers.period64;
+        this->total2 += (int32_t)this->perf_triggers.period64;
     }
-    this->ProcessVirtualCasters();
-    this->perf_ai.End();
-    this->duration3 = (int32_t)this->perf_ai.period64;
-    this->total3 += (int32_t)this->perf_ai.period64;
+
+    {
+        ScopedPerfSample perf_ai_sample(PerfBucket::kWorldAi);
+        this->perf_ai.Begin();
+        auto players_iter = players->list.begin();
+        while (players_iter != players->list.end()) {
+            Player* player = *players_iter++;
+            this->ProcessPlayerGroupAi(player);
+        }
+        this->ProcessVirtualCasters();
+        this->perf_ai.End();
+        this->duration3 = (int32_t)this->perf_ai.period64;
+        this->total3 += (int32_t)this->perf_ai.period64;
+    }
 
     this->counter += 1;
     this->perf_tick.End();

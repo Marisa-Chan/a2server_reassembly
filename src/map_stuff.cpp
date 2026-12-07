@@ -2206,6 +2206,7 @@ void TerrainMap::RelaxDynamicMapToStaticQueue(Unit* unit, uint16_t yx, uint8_t f
 
 // 5882ae (client: 55775e) - pathfinding BFS from (cur_x, cur_y) to (x, y)
 void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, int32_t flag, Unit* target) {
+    ScopedPerfSample perf_path(flag != 0 ? PerfBucket::kPathCoarse : PerfBucket::kPathLocal);
     PosYX dest(x, y);
     int32_t unit_size = unit->GetTokenSize();
 
@@ -2389,6 +2390,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
 }
 
 void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
+    ScopedPerfSample perf_path(PerfBucket::kPathBuilding);
     PosYX cur = unit->position->GetYX();
     int32_t unit_size = unit->GetTokenSize();
 

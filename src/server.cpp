@@ -281,6 +281,7 @@ void Server::AnnounceHatGameStart() {
 
 // 4f1e2a (client: 4f4b1f)
 void Server::ProcessPlayers() {
+    ScopedPerfSample perf_players(PerfBucket::kPlayers);
     this->AnnounceHatGameStart();
     this->gap_0x8c = 1;
 
@@ -3982,6 +3983,11 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 }
                 Config::Suspended = !Config::Suspended;
                 return;
+            } else if (lowered == "#perf" || lowered == "#perf on" || lowered == "#perf off") {
+                bool enable = (lowered == "#perf") ? !g_ServerPerf.IsEnabled() : (lowered == "#perf on");
+                g_ServerPerf.SetEnabled(enable);
+                Printf("[PERF] Tracing %s (10s window).", enable ? "enabled" : "disabled");
+                return;
             } else if (StrFind(lowered, "#speed") == 0) {
                 std::string speed_str = StrMid(trimmed, 6);
                 StrTrimLeft(speed_str);
@@ -7081,6 +7087,8 @@ void Server::ServerTic() {
         return;
     }
 
+    int64_t perf_step_start = g_ServerPerf.IsEnabled() ? ServerPerfTrace::NowQpc() : 0;
+
     uint32_t tick_count = GetTicksMs();
     static uint32_t tick_after_5min = 0;
 
@@ -7201,6 +7209,11 @@ void Server::ServerTic() {
             this->max_window_ms = this->window_ms;
         }
         this->window_ms = 0;
+    }
+
+    if (perf_step_start != 0) {
+        g_ServerPerf.Record(PerfBucket::kStep, ServerPerfTrace::NowQpc() - perf_step_start);
+        g_ServerPerf.MaybeFlush();
     }
 }
 
@@ -8514,11 +8527,23 @@ void Server::SendMapInfo(Player* player) {
 // 5090a7 (client: 5010c9)
 void Server::Tick() {
     this->tick++;
-    this->ProcessAvailPackets();
-    this->ProcessHatPackets();
-    this->object_lists->ProcessTick();
-    g_ServerUnits->ProcessTick();
-    g_NetStru1_main.SendServerTickFlush(this->tick, 0);
+    {
+        ScopedPerfSample perf_packets(PerfBucket::kPackets);
+        this->ProcessAvailPackets();
+        this->ProcessHatPackets();
+    }
+    {
+        ScopedPerfSample perf_objects(PerfBucket::kObjects);
+        this->object_lists->ProcessTick();
+    }
+    {
+        ScopedPerfSample perf_units(PerfBucket::kUnits);
+        g_ServerUnits->ProcessTick();
+    }
+    {
+        ScopedPerfSample perf_flush(PerfBucket::kNetFlush);
+        g_NetStru1_main.SendServerTickFlush(this->tick, 0);
+    }
 }
 
 // 50979a (client: 501511)

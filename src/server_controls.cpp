@@ -7,8 +7,10 @@
 #include "game_app.h"
 #include "main_window.h"
 #include "net.h"
+#include "perf.h"
 #include "patch/config_new.h"
 #include "patch/tangar_log.h"
+#include "patch/tangar_utils.h"
 #include "player.h"
 #include "players_list.h"
 #include "sack.h"
@@ -252,6 +254,13 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
         g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
     } else {
         Printf("<server>: %s", text_cp866);
+        std::string cmd_lower = ToLower(Trim(std::string(text_cp866)));
+        if (cmd_lower == "#perf" || cmd_lower == "#perf on" || cmd_lower == "#perf off") {
+            bool enable = (cmd_lower == "#perf") ? !g_ServerPerf.IsEnabled() : (cmd_lower == "#perf on");
+            g_ServerPerf.SetEnabled(enable);
+            Printf("[PERF] Tracing %s (10s window).", enable ? "enabled" : "disabled");
+            return;
+        }
         if (g_Server != nullptr) {
 #ifdef A2TANGAR_HAT
             g_Server->CheatCommand(nullptr, std::string(text_cp866));

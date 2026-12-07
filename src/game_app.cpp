@@ -1,4 +1,5 @@
 #include "game_app.h"
+#include "perf.h"
 #ifdef A2CLIENT
 #include "patch/client_config.h"
 #ifdef A2TANGAR_HAT
@@ -757,6 +758,10 @@ int32_t GameApp::InitInstance() {
 
     if (strstr(m_lpCmdLine, "-trace")) {
         g_EnableTrace = 1;
+    }
+
+    if (strstr(m_lpCmdLine, "-perf")) {
+        g_ServerPerf.SetEnabled(true);
     }
 
     g_CLlDriver.keepalive = 0;
