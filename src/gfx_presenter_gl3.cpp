@@ -584,7 +584,9 @@ private:
         }
         glGenTextures(1, &texture_);
         glBindTexture(GL_TEXTURE_2D, texture_);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        // Use linear filtering for minification to avoid staircase/aliasing artifacts.
+        // Mag filter keeps NEAREST for pixel-perfect display when enlarged.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -628,11 +630,11 @@ private:
             GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT));
         if (pbo_ptr != nullptr) {
             // Compose buffer is full-screen RGB565 with pitch = surf_w_ pixels.
-            // Copy only the dirty rows into the PBO at their full-screen offsets.
+            // Copy only the dirty rows into the PBO starting at offset 0 with full
+            // screen pitch so the data layout matches what the texture expects.
             const int32_t pitch = surf_w_;
             const uint16_t* src_row = &compose_buf.At(rect.left, rect.top);
-            uint16_t* dst_row = reinterpret_cast<uint16_t*>(pbo_ptr + rect.top * pitch * sizeof(uint16_t) +
-                                                             rect.left * sizeof(uint16_t));
+            uint16_t* dst_row = reinterpret_cast<uint16_t*>(pbo_ptr);
             for (int32_t y = 0; y < rect.Height(); ++y) {
                 std::memcpy(dst_row, src_row, static_cast<size_t>(rect.Width()) * sizeof(uint16_t));
                 src_row += pitch;
@@ -641,18 +643,16 @@ private:
             glUnmapBuffer_(GL_PIXEL_UNPACK_BUFFER);
         }
 
-        // Upload from PBO into the texture. Row-stride is handled by UNPACK_ROW_LENGTH
-        // and skip offsets, so only the dirty rectangle is transferred to the GPU.
-        // Data is raw RGB565 (GL_UNSIGNED_SHORT), color conversion happens in shader.
+        // Upload from PBO into the texture.
+        // PBO data was written starting at offset 0 with full-screen pitch (surf_w_ pixels/row).
+        // Set row length so OpenGL knows the stride, and use destination offset in
+        // glTexSubImage2D to position the dirty rect in the texture.
         glBindTexture(GL_TEXTURE_2D, texture_);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, surf_w_);
-        glPixelStorei(GL_UNPACK_SKIP_PIXELS, rect.left);
-        glPixelStorei(GL_UNPACK_SKIP_ROWS, rect.top);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, rect.Width(), rect.Height(),
-                        GL_RED, GL_UNSIGNED_SHORT, nullptr);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
         glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
         glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, rect.left, rect.top, rect.Width(), rect.Height(),
+                        GL_RED, GL_UNSIGNED_SHORT, nullptr);
         glBindTexture(GL_TEXTURE_2D, 0);
 
         glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, 0);
