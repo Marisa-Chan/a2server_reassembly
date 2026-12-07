@@ -471,6 +471,81 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
     }
 }
 
+void TerrainMap::MoveStepTowardBuilding(Unit* unit, Building* building) {
+    int32_t in_cell_middle = unit->position->IsAtCellCenter();
+
+    if (!in_cell_middle) {
+        this->UpdateEyeMoveTime(unit);
+        return;
+    }
+
+    PosYX cur_yx = unit->position->GetYX();
+    if (building->IsAdjacent(cur_yx)) {
+        PosYX face_tile = building->NearestTileTo(cur_yx);
+        if (face_tile.val != cur_yx.val) {
+            this->FacePosition(unit, face_tile);
+        }
+        return;
+    }
+
+    unit->eye->dynamic_age++;
+
+    PosYX bld_key = building->position->GetYX();
+    bool target_blocked = false;
+    if (unit->eye->static_path_cell == bld_key && !unit->coarse_path.empty() && unit->eye->move_target != cur_yx) {
+        if ((unit->local_path.empty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) && this->IsCellPassableDynamicIgnoringSelf(unit, unit->eye->move_target.val) == 0) {
+            target_blocked = true;
+        }
+    }
+
+    if (unit->eye->static_path_cell != bld_key || unit->eye->static_age > this->static_refresh_rate || target_blocked) {
+        this->FindPathToBuilding(unit, building);
+        unit->eye->target_reached = 0;
+        unit->eye->static_path_cell = bld_key;
+
+        if (!unit->coarse_path.empty()) {
+            unit->eye->move_target = unit->coarse_path.back();
+        } else {
+            unit->eye->move_target = cur_yx;
+            unit->eye->order_arrived = 1;
+        }
+        unit->eye->static_age = 0;
+        unit->local_path.clear();
+    }
+
+    if (cur_yx == unit->eye->move_target) {
+        unit->eye->target_reached = 1;
+        return;
+    }
+
+    uint8_t ok = 0;
+    if (unit->local_path.empty() || unit->eye->dynamic_age > this->dynamic_refresh_rate) {
+        uint16_t next_yx = this->PeekNextStep(unit);
+        ok = 0;
+        if (next_yx != 0) {
+            if (this->IsAreaClear(unit, next_yx, 0) == 0) {
+                ok = this->world->CanClaimMoveCell(unit, next_yx);
+            }
+        }
+        if (ok) {
+            uint8_t facing = this->GetFacingFor(unit, next_yx);
+            if (unit->eye->facing != facing) {
+                this->FacePosition(unit, next_yx);
+                unit->ai_state->cast_action = UnitAiState::ACTION_TURN;
+            } else {
+                unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
+            }
+        } else {
+            this->PickNextPathTarget(unit, nullptr);
+            unit->eye->static_age++;
+            unit->eye->dynamic_age = 0;
+        }
+    }
+    if (!ok) {
+        this->AdvanceLocalPath(unit);
+    }
+}
+
 // 59028d (client: 55f73d) - AI movement tick for unit pursuing target.
 void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range) {
     PosYX target_yx = target->position->GetYX();
@@ -2310,6 +2385,172 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
         this->BuildLocalPath(unit, cur_x, cur_y, x, y);
     } else {
         this->BuildCoarsePath(unit, cur_x, cur_y, x, y);
+    }
+}
+
+void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
+    PosYX cur = unit->position->GetYX();
+    int32_t unit_size = unit->GetTokenSize();
+
+    unit->coarse_path.clear();
+
+    if (building == nullptr || building->position == nullptr || building->IsAdjacent(cur)) {
+        return;
+    }
+
+    PosYX origin = building->position->GetYX();
+    int32_t min_x = (std::max)(static_cast<int32_t>(this->map_min_x), static_cast<int32_t>(origin.x) - 1);
+    int32_t max_x = (std::min)(static_cast<int32_t>(this->map_max_x), static_cast<int32_t>(origin.x) + static_cast<int32_t>(building->width));
+    int32_t min_y = (std::max)(static_cast<int32_t>(this->map_min_y), static_cast<int32_t>(origin.y) - 1);
+    int32_t max_y = (std::min)(static_cast<int32_t>(this->map_max_y), static_cast<int32_t>(origin.y) + static_cast<int32_t>(building->height));
+
+    PosYX candidates[64];
+    int32_t candidate_count = 0;
+    bool any_free_candidate = false;
+    uint16_t min_dist = 0xFFFF;
+
+    for (int32_t y = min_y; y <= max_y; y++) {
+        for (int32_t x = min_x; x <= max_x; x++) {
+            PosYX p(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+            if (building->IsAdjacent(p) && this->IsCellPassableStatic(unit, p.val) != 0) {
+                if (candidate_count < 64) {
+                    candidates[candidate_count++] = p;
+                    uint16_t d = static_cast<uint16_t>(this->ChebyshevDistanceXY(cur.x, cur.y, p.x, p.y));
+                    if (d < min_dist) {
+                        min_dist = d;
+                    }
+                    if (this->IsCellPassableDynamicIgnoringSelf(unit, p.val) != 0) {
+                        any_free_candidate = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (candidate_count == 0) {
+        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        return;
+    }
+
+    this->static_queue_count = 0;
+    this->dynamic_queue_count = 0;
+    this->path_queue_scratch[0] = cur.x;
+    this->path_queue_scratch[0x1000] = cur.y;
+    this->static_queue_count = 1;
+
+    uint16_t ring = 0;
+
+    if (unit_size == 1) {
+        this->path_queue_static[0] = cur;
+        uint8_t flag_byte = unit->eye->path_mask;
+        int32_t cond_flag = (unit->MovementType() == 1) ? 1 : 0;
+
+        int32_t extra = min_dist >> 2;
+        if (extra < this->static_scan_ahead) {
+            extra = this->static_scan_ahead;
+        }
+        int32_t ring_limit = min_dist + extra;
+
+        if (unit->pOwner->is_ai == 0) {
+            ring_limit = 1000;
+            memset(this->path_cost, 0xFF, 0x20000);
+            *this->GetCostGridAt(cur.x, cur.y) = 0;
+        } else {
+            int32_t cur_packed = cur.val;
+            int32_t half_width = (ring_limit << 8) + ring_limit + 0x200;
+            int32_t lo = cur_packed - half_width;
+            if (lo < 0) {
+                lo = 0;
+            }
+            int32_t hi = cur_packed + half_width;
+            if (static_cast<uint32_t>(hi) >= 0x10000) {
+                hi = 0x10000;
+            }
+            memset(this->path_cost + lo, 0xFF, (hi - lo) * 2);
+            *this->GetCostGridAt(cur.x, cur.y) = 0;
+        }
+
+        int32_t stop_ring = ring_limit;
+        while (this->static_queue_count != 0 && static_cast<int32_t>(ring) < stop_ring) {
+            this->dynamic_queue_count = 0;
+            for (int32_t i = 0; i < this->static_queue_count; i++) {
+                this->RelaxStaticMapToDynamicQueue(unit, this->path_queue_static[i], flag_byte, cond_flag);
+            }
+            this->static_queue_count = 0;
+            for (int32_t i = 0; i < this->dynamic_queue_count; i++) {
+                this->RelaxStaticMapToStaticQueue(unit, this->path_queue_dynamic[i], flag_byte, cond_flag);
+            }
+            ring += 2;
+
+            if (stop_ring == ring_limit) {
+                for (int32_t c = 0; c < candidate_count; c++) {
+                    if (this->path_cost[candidates[c].val] != 0xFFFF) {
+                        if (!any_free_candidate || this->IsCellPassableDynamicIgnoringSelf(unit, candidates[c].val) != 0) {
+                            stop_ring = (std::min)(ring_limit, static_cast<int32_t>(ring) + 6);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        int32_t ring_limit = (unit->pOwner->is_ai == 0) ? 1000 : (min_dist + this->static_scan_ahead);
+        memset(this->path_cost, 0xFF, 0x20000);
+        *this->GetCostGridAt(cur.x, cur.y) = 0;
+
+        int32_t stop_ring = ring_limit;
+        while (this->static_queue_count != 0 && static_cast<int32_t>(ring) < stop_ring) {
+            this->dynamic_queue_count = 0;
+            for (int32_t i = 0; i < this->static_queue_count; i++) {
+                this->ExpandStaticCostsToDynamicQueue(unit, this->path_queue_scratch[i], this->path_queue_scratch[0x1000 + i]);
+            }
+            this->static_queue_count = 0;
+            for (int32_t i = 0; i < this->dynamic_queue_count; i++) {
+                this->ExpandStaticCostsToStaticQueue(unit, this->path_queue_scratch[0x2000 + i], this->path_queue_scratch[0x3000 + i]);
+            }
+            ring += 2;
+
+            if (stop_ring == ring_limit) {
+                for (int32_t c = 0; c < candidate_count; c++) {
+                    if (this->path_cost[candidates[c].val] != 0xFFFF) {
+                        if (!any_free_candidate || this->IsCellPassableDynamicIgnoringSelf(unit, candidates[c].val) != 0) {
+                            stop_ring = (std::min)(ring_limit, static_cast<int32_t>(ring) + 6);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    uint16_t best_cost = 0xFFFF;
+    PosYX best_yx(0);
+    for (int32_t c = 0; c < candidate_count; c++) {
+        uint16_t cost = this->path_cost[candidates[c].val];
+        if (cost < best_cost && this->IsCellPassableDynamicIgnoringSelf(unit, candidates[c].val) != 0) {
+            best_cost = cost;
+            best_yx = candidates[c];
+        }
+    }
+    if (best_cost == 0xFFFF) {
+        for (int32_t c = 0; c < candidate_count; c++) {
+            uint16_t cost = this->path_cost[candidates[c].val];
+            if (cost < best_cost) {
+                best_cost = cost;
+                best_yx = candidates[c];
+            }
+        }
+    }
+
+    if (best_cost != 0xFFFF) {
+        this->BuildCoarsePath(unit, cur.x, cur.y, best_yx.x, best_yx.y);
+    } else {
+        PosYX fallback_dest = building->NearestTileTo(cur);
+        uint16_t step = this->FindCheapestCellNear(unit, 0, fallback_dest.val, (min_dist >> 2) + 4);
+        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        if (step != 0) {
+            this->BuildCoarsePath(unit, cur.x, cur.y, static_cast<uint8_t>(step), static_cast<uint8_t>(step >> 8));
+        }
     }
 }
 

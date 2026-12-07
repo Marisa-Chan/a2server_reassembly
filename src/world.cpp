@@ -3212,21 +3212,8 @@ void World::OrderEnterBuilding(Unit* unit, Building* building) {
     unit->ai_state->enter_building = building;
     unit->ai_state->max_range = 1;
     unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
-
-    PosYX command_to = building->position->CompatGetYX();
-    unit->ai_state->command_to = command_to.val;
-
-    switch (building->width) {
-    case 1: case 2:
-        break;
-    case 3: case 4:
-        unit->ai_state->max_range = 2;
-        unit->ai_state->command_to = PosYX(command_to.x + 1, command_to.y + 1).val;
-        break;
-    default:
-        unit->ai_state->max_range = 3;
-        unit->ai_state->command_to = PosYX(command_to.x + 2, command_to.y + 2).val;
-    }
+    unit->ai_state->command_to = building->NearestTileTo(unit->position->GetYX()).val;
+    unit->eye->static_age = 0xFF;
 }
 
 // 5ac881 (client: 57a9f1)
@@ -3335,6 +3322,19 @@ void World::DoMoveStepTo(Unit* unit, PosYX yx, uint8_t max_range) {
     unit->exec_state = Unit::EXEC_STEP;
 }
 
+void World::DoMoveStepToBuilding(Unit* unit, Building* building) {
+    unit->eye->moving_to = 1;
+
+    this->map_stuff->MoveStepTowardBuilding(unit, building);
+
+    if (unit->position->IsAtCellCenter() == 0) {
+        unit->ai_state->ai_state = 3;
+        unit->ai_state->action_ticks = 0;
+    }
+
+    unit->exec_state = Unit::EXEC_STEP;
+}
+
 // 5aa485 (client: 5785f5) - pick a new random wander facing for a monster unit.
 void World::DoIdleFidget(Unit* unit) {
     if (unit->eye->facing == unit->eye->target_facing) {
@@ -3354,17 +3354,30 @@ void World::DoIdleFidget(Unit* unit) {
 
 // 5aab85 (client: 578cf5) - resume moving toward the unit's current command target.
 void World::ApproachBuilding(Unit* unit_same, Unit* unit) {
-    int result = this->map_stuff->FacesPosInRange(unit, unit->ai_state->command_to, unit->ai_state->max_range);
-    if (result != 0) {
-        if (unit->exec_state == Unit::EXEC_INTERACT_BUILDING) {
-            this->ResetUnitToIdle(unit);
-        } else {
-            unit->exec_state = Unit::EXEC_INTERACT_BUILDING;
-        }
-    } else {
-        this->DoMoveStepTo(unit, unit->ai_state->command_to, unit->ai_state->max_range);
-        unit->exec_state = Unit::EXEC_STEP;
+    Building* building = unit->ai_state->enter_building;
+    if (building == nullptr || g_Server->object_lists == nullptr || g_Server->object_lists->building_list == nullptr || !ListContains(*g_Server->object_lists->building_list, building)) {
+        this->ResetUnitToIdle(unit);
+        return;
     }
+
+    PosYX cur_pos = unit->position->GetYX();
+    if (unit->position->IsAtCellCenter() != 0 && building->IsAdjacent(cur_pos)) {
+        PosYX face_tile = building->NearestTileTo(cur_pos);
+        if (face_tile.val == cur_pos.val || unit->eye->facing == this->map_stuff->GetFacingFor(unit, face_tile)) {
+            if (unit->exec_state == Unit::EXEC_INTERACT_BUILDING) {
+                this->ResetUnitToIdle(unit);
+            } else {
+                unit->exec_state = Unit::EXEC_INTERACT_BUILDING;
+            }
+            return;
+        }
+        this->map_stuff->FacePosition(unit, face_tile);
+        unit->exec_state = Unit::EXEC_STEP;
+        return;
+    }
+
+    this->DoMoveStepToBuilding(unit, building);
+    unit->exec_state = Unit::EXEC_STEP;
 }
 
 // 5aaebc (client: 57902c) - start a melee/cast action against the unit's current target.

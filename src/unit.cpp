@@ -934,8 +934,7 @@ void Unit::ProcessEffects() {
     case EXEC_INTERACT_BUILDING: { // Interact with building
             BuildingsList* building_list = g_Server->object_lists->building_list;
 
-#ifndef A2CLIENT
-            // Prefer the building the player actually clicked; fall back to the retail "scan a nearby building 2 cells away".
+            // Prefer the building the player actually clicked; fall back to scanning an adjacent building.
             Building* clicked = this->ai_state != nullptr ? this->ai_state->enter_building : nullptr;
             if (clicked != nullptr) {
                 this->ai_state->enter_building = nullptr;
@@ -943,9 +942,6 @@ void Unit::ProcessEffects() {
                     clicked = nullptr;
                 }
             }
-#else
-            Building* clicked = nullptr;
-#endif
             Building* building = clicked != nullptr ? clicked : building_list->FindNearby(this->position);
             if (building) {
                 if (dynamic_cast<const Shop*>(building) != nullptr) { // Shop

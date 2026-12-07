@@ -24,29 +24,28 @@ Building* BuildingsList::FindPlayerInn(Player* player) {
     return nullptr;
 }
 
-// 558128 (client: 535e4b) - Find building at exact position (adjusts pos by -1)
+// 558128 (client: 535e4b) - Find building adjacent to position
 Building* BuildingsList::FindNearby(TokenPos* pos) {
-    TokenPos adjusted(pos->GetX() - 1, pos->GetY() - 1, MapStuff_Instance);
-    return this->FindNearbyExact(&adjusted);
+    return this->FindNearbyExact(pos);
 }
 
 #ifndef A2CLIENT
 // A2SERVER_PATCH: Shop-only variant of FindNearby to prevent non-shop buildings from hijacking the lookup.
 Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
-    TokenPos adjusted(pos->GetX() - 1, pos->GetY() - 1, MapStuff_Instance);
+    PosYX yx = pos->GetYX();
     Shop* best_shop = nullptr;
     uint8_t best_dist = 0xFF;
     for (Building* building : *this) {
         if (dynamic_cast<const Shop*>(building) == nullptr) {
             continue;
         }
-        uint8_t dist = building->position->Distance(&adjusted);
+        uint8_t dist = building->DistanceTo(yx);
         if (dist < best_dist) {
             best_dist = dist;
             best_shop = static_cast<Shop*>(building);
         }
     }
-    if (best_shop != nullptr && best_dist > 2) {
+    if (best_shop != nullptr && best_dist > 1) {
         return nullptr;
     }
     return best_shop;
@@ -56,20 +55,20 @@ Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
 #ifndef A2CLIENT
 // A2SERVER_PATCH: Inn-only variant of FindNearby to prevent non-inn buildings from hijacking the lookup.
 Inn* BuildingsList::FindNearestInn(TokenPos* pos) {
-    TokenPos adjusted(pos->GetX() - 1, pos->GetY() - 1, MapStuff_Instance);
+    PosYX yx = pos->GetYX();
     Inn* best_inn = nullptr;
     uint8_t best_dist = 0xFF;
     for (Building* building : *this) {
         if (dynamic_cast<const Inn*>(building) == nullptr) {
             continue;
         }
-        uint8_t dist = building->position->Distance(&adjusted);
+        uint8_t dist = building->DistanceTo(yx);
         if (dist < best_dist) {
             best_dist = dist;
             best_inn = static_cast<Inn*>(building);
         }
     }
-    if (best_inn != nullptr && best_dist > 2) {
+    if (best_inn != nullptr && best_dist > 1) {
         return nullptr;
     }
     return best_inn;
@@ -86,14 +85,19 @@ Building* BuildingsList::FindById(uint16_t id) {
     return nullptr;
 }
 
-// 557ea5 (client: 535d09) - Get nearest building at position
+// 557ea5 (client: 535d09) - Get nearest building adjacent to position
 Building* BuildingsList::FindNearbyExact(TokenPos* pos) {
+    PosYX yx = pos->GetYX();
+    Building* best_building = nullptr;
+    uint8_t best_dist = 0xFF;
     for (Building* building : *this) {
-        if (building->position->Distance(pos) <= 2) {
-            return building;
+        uint8_t dist = building->DistanceTo(yx);
+        if (dist <= 1 && dist < best_dist) {
+            best_dist = dist;
+            best_building = building;
         }
     }
-    return nullptr;
+    return best_building;
 }
 
 // 557f69 (client: 535d62) - Find nearest building to position

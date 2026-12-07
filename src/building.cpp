@@ -1,4 +1,6 @@
 #include "building.h"
+#include <algorithm>
+#include <cstdlib>
 #include "game_app.h"
 #include "map_stuff.h"
 #include "net.h"
@@ -183,6 +185,85 @@ int32_t Building::RollDamage(UnitToHit* to_hit, Unit* /*caster*/) {
     }
 
     return damage;
+}
+
+uint8_t Building::DistanceTo(PosYX pos) const {
+    if (this->position == nullptr) {
+        return 0xFF;
+    }
+
+    PosYX origin = this->position->GetYX();
+    uint32_t mask = this->tiles_mask & this->unpassable_mask;
+    if (mask == 0) {
+        mask = this->tiles_mask;
+    }
+
+    if (this->width == 0 || this->height == 0 || mask == 0) {
+        int32_t dx = std::abs(static_cast<int32_t>(pos.x) - static_cast<int32_t>(origin.x));
+        int32_t dy = std::abs(static_cast<int32_t>(pos.y) - static_cast<int32_t>(origin.y));
+        return static_cast<uint8_t>((std::max)(dx, dy));
+    }
+
+    uint8_t best_dist = 0xFF;
+    int32_t bit_index = 0;
+    for (int32_t row = 0; row < this->height; row++) {
+        for (int32_t col = 0; col < this->width; col++) {
+            if (bit_index < 32 && (mask & (1u << bit_index)) != 0) {
+                int32_t dx = std::abs(static_cast<int32_t>(pos.x) - (static_cast<int32_t>(origin.x) + col));
+                int32_t dy = std::abs(static_cast<int32_t>(pos.y) - (static_cast<int32_t>(origin.y) + row));
+                uint8_t dist = static_cast<uint8_t>((std::max)(dx, dy));
+                if (dist < best_dist) {
+                    best_dist = dist;
+                }
+            }
+            bit_index++;
+        }
+    }
+    return best_dist;
+}
+
+bool Building::IsAdjacent(PosYX pos) const {
+    return this->DistanceTo(pos) <= 1;
+}
+
+PosYX Building::NearestTileTo(PosYX pos) const {
+    if (this->position == nullptr) {
+        return pos;
+    }
+
+    PosYX origin = this->position->GetYX();
+    uint32_t mask = this->tiles_mask & this->unpassable_mask;
+    if (mask == 0) {
+        mask = this->tiles_mask;
+    }
+
+    if (this->width == 0 || this->height == 0 || mask == 0) {
+        return origin;
+    }
+
+    uint8_t best_dist = 0xFF;
+    int32_t best_euclid = 0x7FFFFFFF;
+    PosYX best_pos = origin;
+    int32_t bit_index = 0;
+    for (int32_t row = 0; row < this->height; row++) {
+        for (int32_t col = 0; col < this->width; col++) {
+            if (bit_index < 32 && (mask & (1u << bit_index)) != 0) {
+                int32_t tx = static_cast<int32_t>(origin.x) + col;
+                int32_t ty = static_cast<int32_t>(origin.y) + row;
+                int32_t dx = std::abs(static_cast<int32_t>(pos.x) - tx);
+                int32_t dy = std::abs(static_cast<int32_t>(pos.y) - ty);
+                uint8_t dist = static_cast<uint8_t>((std::max)(dx, dy));
+                int32_t euclid = dx * dx + dy * dy;
+                if (dist < best_dist || (dist == best_dist && euclid < best_euclid)) {
+                    best_dist = dist;
+                    best_euclid = euclid;
+                    best_pos = PosYX(static_cast<uint8_t>(tx), static_cast<uint8_t>(ty));
+                }
+            }
+            bit_index++;
+        }
+    }
+    return best_pos;
 }
 
 IMPLEMENT_SERIALIZABLE(Pointer, Building, 1);

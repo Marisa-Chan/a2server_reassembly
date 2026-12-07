@@ -64,6 +64,9 @@ public:
     void InitFromTable(uint8_t width, uint8_t height); // 5427ac (client: 529c04) - Initialize building from info table and place on map.
     void InitByName(const std::string& name); // 542624 (client: 529ae6) - Initialize building fields and look up type by name.
     int32_t RollDamage(UnitToHit* to_hit, Unit* caster); // 542a31 (client: 529e83) - Building attack.
+    uint8_t DistanceTo(PosYX pos) const;
+    bool IsAdjacent(PosYX pos) const;
+    PosYX NearestTileTo(PosYX pos) const;
 
 public:
     BuildingInfo* building_info;

@@ -270,8 +270,10 @@ public:
     int FacesTargetInRange(Unit* unit, Unit* target, uint8_t max_range); // 58fe6d (client: 55f31d) - Check if unit faces target and is in range.
     int FacesPosInRange(Unit* unit, PosYX yx, uint8_t max_range); // 58feda (client: 55f38a) - Check if unit faces yx and is in range.
     void MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range); // 58ff51 (client: 55f401) - AI movement tick for unit toward yx.
+    void MoveStepTowardBuilding(Unit* unit, class Building* building);
     void MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range); // 59028d (client: 55f73d) - AI movement tick for unit pursuing target.
     void FindPath(Unit* unit, uint8_t x, uint8_t y, int32_t flag, Unit* target); // 58826d (client: 55771d)
+    void FindPathToBuilding(Unit* unit, class Building* building);
     void UpdateEyeMoveTime(Unit* unit); // 590678 (client: 55fb28)
     void AdvanceLocalPath(Unit* unit); // 5907be (client: 55fc6e)
     void StepRotateToTarget(Unit* unit); // 58fd2f (client: 55f1df) - Rotates eye->facing toward eye->target_facing by up to rotation_speed.

@@ -272,6 +272,7 @@ public:
     void SetFormation(Player* player, uint8_t formation); // 5af683 (client: 57d7f3)
     void MonsterAiTick(Unit* unit); // 5a9b6b (client: 577cdb) - AI tick for a monster unit?
     void DoMoveStepTo(Unit* unit, PosYX yx, uint8_t max_range); // 5aa375 (client: 5784e5)
+    void DoMoveStepToBuilding(Unit* unit, Building* building);
     void DoTurnTo(Unit* unit, uint8_t facing); // 5aa426 (client: 578596)
     void DoIdleFidget(Unit* unit); // 5aa485 (client: 5785f5)
     void StartAttack(Unit* unit); // 5aa78c (client: 5788fc)
