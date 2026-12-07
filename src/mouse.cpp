@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <mutex>
+#include <vector>
 #include "mouse.h"
 #include "gfx.h"
 #include "game_app.h"
@@ -9,6 +10,7 @@
 #include "server.h"
 
 static std::mutex g_mouse_render_mutex;
+static uint64_t g_next_cursor_image_id = 1;
 
 CMousePointer g_mousept; //642c68
 CCursor* g_Cursors[28]; //665420
@@ -17,6 +19,7 @@ CCursor* g_Cursors[28]; //665420
 // 4264eb (client: 428419)
 CMousePointer::CMousePointer() {
     this->cursor_sprite = nullptr;
+    this->current_cursor = nullptr;
 
     this->cursor_visible = true;
     this->frame = 0;
@@ -111,6 +114,7 @@ void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int
 
     {
         std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->current_cursor = nullptr;
         this->cursor_sprite = spr;
         this->offset.x = off_x;
         this->offset.y = off_y;
@@ -121,6 +125,46 @@ void CMousePointer::SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int
         this->frame_count = count;
     }
     MarkFrameDirty();
+}
+
+void CMousePointer::SetCursor(CCursor* cur) {
+    if (g_IsServer || cur == nullptr) {
+        return;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        this->current_cursor = cur;
+        this->cursor_sprite = cur->GetSprite();
+        this->offset.x = cur->x_off;
+        this->offset.y = cur->y_off;
+        this->frame = 0;
+        this->frame_ts = 0;
+        this->user_msg_ts = 0;
+        this->frame_delay = cur->delay;
+        this->frame_count = cur->frames_count;
+    }
+    MarkCursorDirty();
+}
+
+void CMousePointer::OnCursorDestroyed(CCursor* cur) {
+    if (cur == nullptr) {
+        return;
+    }
+
+    bool was_active = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        if (this->current_cursor == cur) {
+            this->current_cursor = nullptr;
+            this->cursor_sprite = nullptr;
+            was_active = true;
+        }
+    }
+
+    if (was_active && !g_IsServer) {
+        MarkCursorDirty();
+    }
 }
 
 // 427db1 (client: 429cdf)
@@ -138,12 +182,16 @@ void CMousePointer::HideMouse() {
     if (g_IsServer) {
         return;
     }
-    if (this->cursor_visible) {
-        {
-            std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        if (this->cursor_visible) {
             this->cursor_visible = false;
+            changed = true;
         }
-        MarkFrameDirty();
+    }
+    if (changed) {
+        MarkCursorDirty();
     }
 }
 
@@ -151,12 +199,16 @@ void CMousePointer::ShowMouse() {
     if (g_IsServer) {
         return;
     }
-    if (!this->cursor_visible) {
-        {
-            std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+        if (!this->cursor_visible) {
             this->cursor_visible = true;
+            changed = true;
         }
-        MarkFrameDirty();
+    }
+    if (changed) {
+        MarkCursorDirty();
     }
 }
 
@@ -175,16 +227,22 @@ void CMousePointer::Update() {
         Point pt;
         GetLogicalCursorPos(&pt);
 
-        if (this->pos != pt && this->cursor_sprite ) {
+        if (this->pos != pt && this->cursor_sprite) {
+            bool need_frame_redraw = false;
             {
                 std::lock_guard<std::mutex> lock(g_mouse_render_mutex);
+                need_frame_redraw = (this->hint_state != 0) || (this->select_frame_state != 0) || (this->current_cursor == nullptr);
                 this->mouse_hint_time = 0;
                 this->mouse_hint_ts = GetTicksMs();
                 this->hint_state = 0;
                 this->pos = pt;
                 this->select_frame_rect.SetRect(this->select_frame_rect.left, this->select_frame_rect.top, this->pos.x, this->pos.y);
             }
-            MarkFrameDirty();
+            if (need_frame_redraw) {
+                MarkFrameDirty();
+            } else {
+                MarkCursorDirty();
+            }
         }
     }
 
@@ -256,6 +314,19 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     out.offset = this->offset;
     out.frame = this->frame;
     out.cursor_visible = (this->cursor_visible && this->cursor_sprite != nullptr);
+    out.gpu_cursor = GpuCursorOverlay{};
+    if (this->cursor_visible && this->current_cursor != nullptr) {
+        const CursorRgbaFrame* rgba = this->current_cursor->GetRgbaFrame(this->frame);
+        if (rgba != nullptr && !rgba->pixels.empty()) {
+            out.gpu_cursor.pixels = rgba->pixels.data();
+            out.gpu_cursor.width = rgba->width;
+            out.gpu_cursor.height = rgba->height;
+            out.gpu_cursor.draw_x = this->pos.x - this->offset.x;
+            out.gpu_cursor.draw_y = this->pos.y - this->offset.y;
+            out.gpu_cursor.image_id = rgba->image_id;
+            out.gpu_cursor.visible = true;
+        }
+    }
     out.hint_state = (this->hint_state != 0);
     out.hint_rect = this->hint_rect;
     if (out.hint_state) {
@@ -268,7 +339,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     return anim_changed;
 }
 
-void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap) {
+void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap, bool draw_cursor) {
     if (snap.select_frame_state && snap.select_frame_rect.Width() && snap.select_frame_rect.Height()) {
         Rect r = snap.select_frame_rect;
         r.NormalizeRect();
@@ -317,7 +388,7 @@ void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap) {
         }
     }
 
-    if (snap.cursor_visible && snap.cursor_sprite != nullptr) {
+    if (snap.cursor_visible && snap.cursor_sprite != nullptr && (draw_cursor || !snap.gpu_cursor.visible)) {
         Point draw_pos = snap.pos - snap.offset;
         snap.cursor_sprite->Draw(draw_pos.x, draw_pos.y, snap.frame, 0, 0);
     }
@@ -357,8 +428,95 @@ int32_t CMousePointer::GetX() { return this->pos.x; }
 int32_t CMousePointer::GetY() { return this->pos.y; }
 
 
+static void DecodeRle16FrameToPremultArgb(const SpriteFrame* frm, const RGBQUAD* pal, uint32_t* dst) {
+    if (frm == nullptr || pal == nullptr || dst == nullptr) {
+        return;
+    }
+
+    const int32_t fw = static_cast<int32_t>(frm->width);
+    const int32_t fh = static_cast<int32_t>(frm->height);
+    const uint16_t* src = reinterpret_cast<const uint16_t*>(frm->data);
+    const uint16_t* src_end = src + (frm->datasize / sizeof(uint16_t));
+
+    int32_t y = 0;
+    while (y < fh && src < src_end) {
+        int32_t x = 0;
+        while (x < fw && src < src_end) {
+            const Rle16Cmd cmd = *src++;
+            const uint16_t count = cmd.count;
+            if (cmd.op == Rle16Cmd::OP_PIXELS) {
+                for (uint16_t i = 0; i < count && src < src_end; ++i) {
+                    const Rle16Pixel px = *src++;
+                    if (x >= 0 && x < fw && y >= 0 && y < fh) {
+                        const RGBQUAD& c = pal[px.color_index];
+                        const uint32_t j = static_cast<uint32_t>(px.alpha_level) + 1u;
+                        const uint32_t a = (j * 255u + 8u) / 16u;
+                        const uint32_t r = (static_cast<uint32_t>(c.rgbRed) * j + 8u) / 16u;
+                        const uint32_t g = (static_cast<uint32_t>(c.rgbGreen) * j + 8u) / 16u;
+                        const uint32_t b = (static_cast<uint32_t>(c.rgbBlue) * j + 8u) / 16u;
+                        dst[static_cast<size_t>(y) * static_cast<size_t>(fw) + static_cast<size_t>(x)] =
+                            (a << 24) | (r << 16) | (g << 8) | b;
+                    }
+                    x++;
+                }
+            } else if (cmd.op == Rle16Cmd::OP_SKIP_LINES) {
+                y += count;
+                if (y >= fh) {
+                    return;
+                }
+            } else if (cmd.op == Rle16Cmd::OP_SKIP_PIXELS) {
+                x += count;
+            }
+        }
+        y++;
+    }
+}
+
+static void DecodeRle8FrameToPremultArgb(const SpriteFrame* frm, const RGBQUAD* pal, uint32_t* dst) {
+    if (frm == nullptr || pal == nullptr || dst == nullptr) {
+        return;
+    }
+
+    const int32_t fw = static_cast<int32_t>(frm->width);
+    const int32_t fh = static_cast<int32_t>(frm->height);
+    const uint8_t* src = frm->data;
+    const uint8_t* src_end = src + frm->datasize;
+
+    int32_t y = 0;
+    while (y < fh && src < src_end) {
+        int32_t x = 0;
+        while (x < fw && src < src_end) {
+            const Rle8Cmd cmd = *src++;
+            const uint8_t count = cmd.count;
+            if (cmd.op == Rle8Cmd::OP_PIXELS) {
+                for (uint8_t i = 0; i < count && src < src_end; ++i) {
+                    const uint8_t idx = *src++;
+                    if (x >= 0 && x < fw && y >= 0 && y < fh) {
+                        const RGBQUAD& c = pal[idx];
+                        dst[static_cast<size_t>(y) * static_cast<size_t>(fw) + static_cast<size_t>(x)] =
+                            0xFF000000u |
+                            (static_cast<uint32_t>(c.rgbRed) << 16) |
+                            (static_cast<uint32_t>(c.rgbGreen) << 8) |
+                            static_cast<uint32_t>(c.rgbBlue);
+                    }
+                    x++;
+                }
+            } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
+                y += count;
+                if (y >= fh) {
+                    return;
+                }
+            } else {
+                x += count;
+            }
+        }
+        y++;
+    }
+}
+
 // 47cf99 (client: 480e53)
 CCursor::~CCursor() {
+    g_mousept.OnCursorDestroyed(this);
     if (this->sprite) {
         delete this->sprite;
     }
@@ -367,7 +525,8 @@ CCursor::~CCursor() {
 
 // 47ce66 (client: 480d20)
 CCursor::CCursor(const char* fname, int32_t xof, int32_t yof, int32_t _delay) {
-    if (strstr(fname, "16a") == nullptr) {
+    this->is_16a = (strstr(fname, "16a") != nullptr);
+    if (!this->is_16a) {
         this->sprite = new CSprite256(fname);
         this->sprite->ResetPalette(1, 1, 0);
     } else {
@@ -381,9 +540,48 @@ CCursor::CCursor(const char* fname, int32_t xof, int32_t yof, int32_t _delay) {
     this->frames_count = this->sprite->GetFrameCount();
 }
 
+const CursorRgbaFrame* CCursor::GetRgbaFrame(int32_t frame) {
+    if (this->sprite == nullptr || this->sprite->frames == nullptr ||
+        this->sprite->frames_count == 0 || this->sprite->palette_data == nullptr) {
+        return nullptr;
+    }
+
+    if (!this->rgba_decoded) {
+        this->rgba_decoded = true;
+        const int32_t count = static_cast<int32_t>(this->sprite->frames_count);
+        const RGBQUAD* pal = reinterpret_cast<const RGBQUAD*>(this->sprite->palette_data);
+        this->rgba_frames.resize(static_cast<size_t>(count));
+
+        for (int32_t f = 0; f < count; ++f) {
+            const SpriteFrame* frm = static_cast<const SpriteFrame*>(this->sprite->frames[f]);
+            CursorRgbaFrame& out = this->rgba_frames[static_cast<size_t>(f)];
+            if (frm == nullptr || frm->width == 0 || frm->height == 0) {
+                continue;
+            }
+            out.width = static_cast<int32_t>(frm->width);
+            out.height = static_cast<int32_t>(frm->height);
+            out.image_id = g_next_cursor_image_id++;
+            out.pixels.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height), 0u);
+            if (this->is_16a) {
+                DecodeRle16FrameToPremultArgb(frm, pal, out.pixels.data());
+            } else {
+                DecodeRle8FrameToPremultArgb(frm, pal, out.pixels.data());
+            }
+        }
+    }
+
+    if (this->rgba_frames.empty()) {
+        return nullptr;
+    }
+    if (frame < 0 || frame >= static_cast<int32_t>(this->rgba_frames.size())) {
+        frame = 0;
+    }
+    return &this->rgba_frames[static_cast<size_t>(frame)];
+}
+
 // 47d025 (client: 480edf)
 void CCursor::Use() {
-    g_mousept.SetCursor(this->sprite, this->x_off, this->y_off, this->frames_count, this->delay);
+    g_mousept.SetCursor(this);
 }
 
 

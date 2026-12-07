@@ -361,6 +361,13 @@ public:
     }
 
     void Shutdown() override {
+        if (this->cursor_tex_ != nullptr) {
+            SDL_DestroyTexture(this->cursor_tex_);
+            this->cursor_tex_ = nullptr;
+        }
+        this->cursor_tex_w_ = 0;
+        this->cursor_tex_h_ = 0;
+        this->cursor_tex_id_ = 0;
         if (this->texture_ != nullptr) {
             SDL_DestroyTexture(this->texture_);
             this->texture_ = nullptr;
@@ -380,7 +387,9 @@ public:
     void Present(const Vector2D<uint16_t>& compose_buf,
                  const Rect& screen_size,
                  const Rect& /*display_size*/,
-                 const Rect& /*dirty_rect*/) override {
+                 const Rect& /*dirty_rect*/,
+                 bool upload_frame,
+                 const GpuCursorOverlay* cursor) override {
         if (this->renderer_ == nullptr || g_sdl_window == nullptr || compose_buf.IsNull()) {
             return;
         }
@@ -403,17 +412,60 @@ public:
             SDL_SetTextureBlendMode(this->texture_, SDL_BLENDMODE_NONE);
             this->tex_w_ = src_w;
             this->tex_h_ = src_h;
+            upload_frame = true;
         }
 
         int out_w = src_w;
         int out_h = src_h;
         SDL_GetRenderOutputSize(this->renderer_, &out_w, &out_h);
-        SDL_SetTextureScaleMode(this->texture_,
-                                (out_w == src_w && out_h == src_h) ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
+        const SDL_ScaleMode scale_mode =
+            (out_w == src_w && out_h == src_h) ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR;
+        SDL_SetTextureScaleMode(this->texture_, scale_mode);
 
-        SDL_UpdateTexture(this->texture_, nullptr, compose_buf.data(), src_w * static_cast<int>(sizeof(uint16_t)));
+        if (upload_frame) {
+            SDL_UpdateTexture(this->texture_, nullptr, compose_buf.data(), src_w * static_cast<int>(sizeof(uint16_t)));
+        }
 
         SDL_RenderTexture(this->renderer_, this->texture_, nullptr, nullptr);
+
+        if (cursor != nullptr && cursor->visible && cursor->pixels != nullptr &&
+            cursor->width > 0 && cursor->height > 0) {
+            bool upload_cursor = false;
+            if (this->cursor_tex_ == nullptr ||
+                this->cursor_tex_w_ != cursor->width ||
+                this->cursor_tex_h_ != cursor->height) {
+                if (this->cursor_tex_ != nullptr) {
+                    SDL_DestroyTexture(this->cursor_tex_);
+                    this->cursor_tex_ = nullptr;
+                }
+                this->cursor_tex_ = SDL_CreateTexture(this->renderer_, SDL_PIXELFORMAT_ARGB8888,
+                                                      SDL_TEXTUREACCESS_STREAMING,
+                                                      cursor->width, cursor->height);
+                if (this->cursor_tex_ != nullptr) {
+                    SDL_SetTextureBlendMode(this->cursor_tex_, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+                    this->cursor_tex_w_ = cursor->width;
+                    this->cursor_tex_h_ = cursor->height;
+                    upload_cursor = true;
+                }
+            }
+            if (this->cursor_tex_ != nullptr) {
+                if (upload_cursor || this->cursor_tex_id_ != cursor->image_id) {
+                    SDL_UpdateTexture(this->cursor_tex_, nullptr, cursor->pixels,
+                                      cursor->width * static_cast<int>(sizeof(uint32_t)));
+                    this->cursor_tex_id_ = cursor->image_id;
+                }
+                SDL_SetTextureScaleMode(this->cursor_tex_, scale_mode);
+                const float sx = static_cast<float>(out_w) / static_cast<float>(src_w);
+                const float sy = static_cast<float>(out_h) / static_cast<float>(src_h);
+                SDL_FRect dst{};
+                dst.x = static_cast<float>(cursor->draw_x) * sx;
+                dst.y = static_cast<float>(cursor->draw_y) * sy;
+                dst.w = static_cast<float>(cursor->width) * sx;
+                dst.h = static_cast<float>(cursor->height) * sy;
+                SDL_RenderTexture(this->renderer_, this->cursor_tex_, nullptr, &dst);
+            }
+        }
+
         SDL_RenderPresent(this->renderer_);
     }
 
@@ -424,6 +476,10 @@ private:
     SDL_Texture* texture_ = nullptr;
     int32_t tex_w_ = 0;
     int32_t tex_h_ = 0;
+    SDL_Texture* cursor_tex_ = nullptr;
+    int32_t cursor_tex_w_ = 0;
+    int32_t cursor_tex_h_ = 0;
+    uint64_t cursor_tex_id_ = 0;
 };
 
 } // namespace

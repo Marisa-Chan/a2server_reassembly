@@ -25,20 +25,28 @@ public:
     void Present(const Vector2D<uint16_t>& compose_buf,
                  const Rect& screen_size,
                  const Rect& display_size,
-                 const Rect& dirty_rect) override;
+                 const Rect& dirty_rect,
+                 bool upload_frame,
+                 const GpuCursorOverlay* cursor) override;
 
 private:
     bool CompileAndLinkShaders();
     void RecreateTexture(int32_t w, int32_t h);
     void UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect);
+    void DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor);
 
     SDL_GLContext sdl_gl_context_ = nullptr;
 
     bool initialized_ = false;
     GLuint program_ = 0;
+    GLuint cursor_program_ = 0;
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
     GLuint texture_ = 0;
+    GLuint cursor_tex_ = 0;
+    int32_t cursor_tex_w_ = 0;
+    int32_t cursor_tex_h_ = 0;
+    uint64_t cursor_tex_id_ = 0;
     GLuint pbos_[2] = { 0, 0 };
     int32_t cur_pbo_ = 0;
     size_t pbo_size_ = 0;
@@ -80,6 +88,7 @@ private:
     PFNGLUSEPROGRAMPROC              glUseProgram_              = nullptr;
     PFNGLGETUNIFORMLOCATIONPROC      glGetUniformLocation_      = nullptr;
     PFNGLUNIFORM1IPROC               glUniform1i_               = nullptr;
+    PFNGLUNIFORM4FPROC               glUniform4f_               = nullptr;
     PFNGLDELETESHADERPROC            glDeleteShader_            = nullptr;
     PFNGLDELETEPROGRAMPROC           glDeleteProgram_           = nullptr;
     PFNGLACTIVETEXTUREPROC           glActiveTexture_           = nullptr;
@@ -177,6 +186,7 @@ bool OpenGL3Presenter::Init() {
     glUseProgram_              = (PFNGLUSEPROGRAMPROC)         SDL_GL_GetProcAddress("glUseProgram");
     glGetUniformLocation_      = (PFNGLGETUNIFORMLOCATIONPROC) SDL_GL_GetProcAddress("glGetUniformLocation");
     glUniform1i_               = (PFNGLUNIFORM1IPROC)           SDL_GL_GetProcAddress("glUniform1i");
+    glUniform4f_               = (PFNGLUNIFORM4FPROC)           SDL_GL_GetProcAddress("glUniform4f");
     glDeleteShader_            = (PFNGLDELETESHADERPROC)       SDL_GL_GetProcAddress("glDeleteShader");
     glDeleteProgram_           = (PFNGLDELETEPROGRAMPROC)      SDL_GL_GetProcAddress("glDeleteProgram");
     glActiveTexture_           = (PFNGLACTIVETEXTUREPROC)      SDL_GL_GetProcAddress("glActiveTexture");
@@ -276,6 +286,60 @@ bool OpenGL3Presenter::Init() {
         return false;
     }
 
+    // ----- Cursor overlay shader (premultiplied ARGB8888 / BGRA quad) -----
+    static const char* kCursorVertexShader =
+        "#version 330 core\n"
+        "layout(location = 0) in vec2 pos;\n"
+        "layout(location = 1) in vec2 uv;\n"
+        "uniform vec4 u_rect;\n"
+        "out vec2 v_uv;\n"
+        "void main() {\n"
+        "    vec2 p = vec2(mix(u_rect.x, u_rect.z, uv.x), mix(u_rect.y, u_rect.w, uv.y));\n"
+        "    gl_Position = vec4(p, 0.0, 1.0);\n"
+        "    v_uv = uv;\n"
+        "}\n";
+
+    static const char* kCursorFragmentShader =
+        "#version 330 core\n"
+        "in vec2 v_uv;\n"
+        "out vec4 fragColor;\n"
+        "uniform sampler2D tex;\n"
+        "void main() {\n"
+        "    fragColor = texture(tex, v_uv);\n"
+        "}\n";
+
+    this->cursor_program_ = this->glCreateProgram_();
+    if (this->cursor_program_ != 0) {
+        GLuint cvs = this->glCreateShader_(GL_VERTEX_SHADER);
+        this->glShaderSource_(cvs, 1, &kCursorVertexShader, nullptr);
+        this->glCompileShader_(cvs);
+        GLint cvs_ok = 0;
+        this->glGetShaderiv_(cvs, GL_COMPILE_STATUS, &cvs_ok);
+
+        GLuint cfs = this->glCreateShader_(GL_FRAGMENT_SHADER);
+        this->glShaderSource_(cfs, 1, &kCursorFragmentShader, nullptr);
+        this->glCompileShader_(cfs);
+        GLint cfs_ok = 0;
+        this->glGetShaderiv_(cfs, GL_COMPILE_STATUS, &cfs_ok);
+
+        if (cvs_ok == GL_TRUE && cfs_ok == GL_TRUE) {
+            this->glAttachShader_(this->cursor_program_, cvs);
+            this->glAttachShader_(this->cursor_program_, cfs);
+            this->glLinkProgram_(this->cursor_program_);
+            GLint link_ok = 0;
+            this->glGetProgramiv_(this->cursor_program_, GL_LINK_STATUS, &link_ok);
+            if (link_ok != GL_TRUE) {
+                this->glDeleteProgram_(this->cursor_program_);
+                this->cursor_program_ = 0;
+            }
+        } else {
+            this->glDeleteProgram_(this->cursor_program_);
+            this->cursor_program_ = 0;
+        }
+        this->glDeleteShader_(cvs);
+        this->glDeleteShader_(cfs);
+    }
+
     // ----- Fullscreen quad: two triangles (4 vertices, triangle strip). -----
     float quad[] = {
         // pos        uv
@@ -321,37 +385,62 @@ bool OpenGL3Presenter::Init() {
 }
 
 void OpenGL3Presenter::Shutdown() {
-    if (!initialized_) {
+    if (!this->initialized_) {
         return;
+    }
+
+    if (g_sdl_window != nullptr && this->sdl_gl_context_ != nullptr &&
+        SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
+        if (this->vao_ != 0) {
+            this->glDeleteVertexArrays_(1, &this->vao_);
+        }
+        if (this->vbo_ != 0) {
+            this->glDeleteBuffers_(1, &this->vbo_);
+        }
+        if (this->texture_ != 0) {
+            glDeleteTextures(1, &this->texture_);
+        }
+        if (this->cursor_tex_ != 0) {
+            glDeleteTextures(1, &this->cursor_tex_);
+        }
+        if (this->pbos_[0] != 0 || this->pbos_[1] != 0) {
+            this->glDeleteBuffers_(2, this->pbos_);
+        }
+        if (this->program_ != 0) {
+            this->glDeleteProgram_(this->program_);
+        }
+        if (this->cursor_program_ != 0) {
+            this->glDeleteProgram_(this->cursor_program_);
+        }
     }
 
     // Release the context.
     SDL_GL_MakeCurrent(nullptr, nullptr);
-    SDL_GL_DestroyContext(sdl_gl_context_);
-    sdl_gl_context_ = nullptr;
+    SDL_GL_DestroyContext(this->sdl_gl_context_);
+    this->sdl_gl_context_ = nullptr;
 
-    if (vao_ != 0) glDeleteVertexArrays_(1, &vao_);
-    if (vbo_ != 0) glDeleteBuffers_(1, &vbo_);
-    if (texture_ != 0) glDeleteTextures(1, &texture_);
-    if (pbos_[0] != 0 || pbos_[1] != 0) glDeleteBuffers_(2, pbos_);
-
-    if (rgba_buf_ != nullptr) {
-        delete[] rgba_buf_;
-        rgba_buf_ = nullptr;
+    if (this->rgba_buf_ != nullptr) {
+        delete[] this->rgba_buf_;
+        this->rgba_buf_ = nullptr;
     }
 
-    vao_ = 0;
-    vbo_ = 0;
-    texture_ = 0;
-    pbos_[0] = pbos_[1] = 0;
-    program_ = 0;
+    this->vao_ = 0;
+    this->vbo_ = 0;
+    this->texture_ = 0;
+    this->cursor_tex_ = 0;
+    this->cursor_tex_w_ = 0;
+    this->cursor_tex_h_ = 0;
+    this->cursor_tex_id_ = 0;
+    this->pbos_[0] = this->pbos_[1] = 0;
+    this->program_ = 0;
+    this->cursor_program_ = 0;
 
-    tex_w_ = 0;
-    tex_h_ = 0;
-    surf_w_ = 0;
-    surf_h_ = 0;
-    pbo_size_ = 0;
-    initialized_ = false;
+    this->tex_w_ = 0;
+    this->tex_h_ = 0;
+    this->surf_w_ = 0;
+    this->surf_h_ = 0;
+    this->pbo_size_ = 0;
+    this->initialized_ = false;
 }
 
 bool OpenGL3Presenter::CanPresent(MainWindow* mwnd) const {
@@ -364,13 +453,10 @@ bool OpenGL3Presenter::CanPresent(MainWindow* mwnd) const {
 void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
                                const Rect& screen_size,
                                const Rect& display_size,
-                               const Rect& dirty_rect) {
-    if (!initialized_ || compose_buf.IsNull()) {
-        return;
-    }
-
-    Rect r;
-    if (!r.IntersectRect(&dirty_rect, &screen_size)) {
+                               const Rect& dirty_rect,
+                               bool upload_frame,
+                               const GpuCursorOverlay* cursor) {
+    if (!this->initialized_ || compose_buf.IsNull()) {
         return;
     }
 
@@ -381,19 +467,25 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     }
 
     // Make sure the context is current on the presenting thread.
-    if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), sdl_gl_context_)) {
+    if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
         return;
     }
 
     // Recreate texture if the screen size changed.
-    if (surf_w_ != src_w || surf_h_ != src_h || texture_ == 0) {
-        RecreateTexture(src_w, src_h);
+    bool force_upload = false;
+    if (this->surf_w_ != src_w || this->surf_h_ != src_h || this->texture_ == 0) {
+        this->RecreateTexture(src_w, src_h);
+        force_upload = true;
     }
 
-    const int32_t up_w = r.Width();
-    const int32_t up_h = r.Height();
-    if (up_w > 0 && up_h > 0) {
-        UploadDirtyRect(compose_buf, r);
+    if (upload_frame || force_upload) {
+        Rect r;
+        const Rect src_rect = force_upload ? screen_size : dirty_rect;
+        if (r.IntersectRect(&src_rect, &screen_size) && r.Width() > 0 && r.Height() > 0) {
+            this->UploadDirtyRect(compose_buf, r);
+            // Flip PBO: next frame CPU fills the other PBO while GPU may still consume the previous upload.
+            this->cur_pbo_ = 1 - this->cur_pbo_;
+        }
     }
 
     // Set up the viewport.
@@ -401,7 +493,8 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     int32_t dst_h = (display_size.right > 0 && display_size.bottom > 0) ? display_size.bottom : src_h;
 
     // Get window size from SDL for proper viewport.
-    int actual_w, actual_h;
+    int actual_w = 0;
+    int actual_h = 0;
     SDL_GetWindowSize(reinterpret_cast<SDL_Window*>(g_sdl_window), &actual_w, &actual_h);
     if (actual_w > 0 && actual_h > 0) {
         dst_w = actual_w;
@@ -410,27 +503,85 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
 
     glViewport(0, 0, dst_w, dst_h);
 
-    glUseProgram_(program_);
-    GLint tex_loc = glGetUniformLocation_(program_, "tex");
+    this->glUseProgram_(this->program_);
+    GLint tex_loc = this->glGetUniformLocation_(this->program_, "tex");
     if (tex_loc >= 0) {
-        glUniform1i_(tex_loc, 0);
+        this->glUniform1i_(tex_loc, 0);
     }
 
-    glBindVertexArray_(vao_);
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture_);
+    this->glBindVertexArray_(this->vao_);
+    this->glActiveTexture_(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, this->texture_);
 
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
-    glBindTexture(GL_TEXTURE_2D, 0);
-    glBindVertexArray_(0);
-    glUseProgram_(0);
+    this->DrawCursorOverlay(src_w, src_h, dst_w, dst_h, cursor);
 
-    // Flip PBO: next frame CPU fills the other PBO while GPU may still consume the previous upload.
-    cur_pbo_ = 1 - cur_pbo_;
+    glBindTexture(GL_TEXTURE_2D, 0);
+    this->glBindVertexArray_(0);
+    this->glUseProgram_(0);
 
     // Swap buffers to present.
     SDL_GL_SwapWindow(reinterpret_cast<SDL_Window*>(g_sdl_window));
+}
+
+void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor) {
+    if (cursor == nullptr || !cursor->visible || cursor->pixels == nullptr ||
+        cursor->width <= 0 || cursor->height <= 0 ||
+        this->cursor_program_ == 0 || this->glUniform4f_ == nullptr) {
+        return;
+    }
+
+    this->glActiveTexture_(GL_TEXTURE0);
+    bool upload_cursor = false;
+    if (this->cursor_tex_ == 0 || this->cursor_tex_w_ != cursor->width || this->cursor_tex_h_ != cursor->height) {
+        if (this->cursor_tex_ != 0) {
+            glDeleteTextures(1, &this->cursor_tex_);
+            this->cursor_tex_ = 0;
+        }
+        glGenTextures(1, &this->cursor_tex_);
+        glBindTexture(GL_TEXTURE_2D, this->cursor_tex_);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, cursor->width, cursor->height, 0, GL_BGRA, GL_UNSIGNED_BYTE, cursor->pixels);
+        this->cursor_tex_w_ = cursor->width;
+        this->cursor_tex_h_ = cursor->height;
+        this->cursor_tex_id_ = cursor->image_id;
+        upload_cursor = true;
+    } else {
+        glBindTexture(GL_TEXTURE_2D, this->cursor_tex_);
+    }
+
+    const GLint filter = (dst_w == src_w && dst_h == src_h) ? GL_NEAREST : GL_LINEAR;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+
+    if (!upload_cursor && this->cursor_tex_id_ != cursor->image_id) {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cursor->width, cursor->height, GL_BGRA, GL_UNSIGNED_BYTE, cursor->pixels);
+        this->cursor_tex_id_ = cursor->image_id;
+    }
+
+    const float ndc_l = (2.0f * static_cast<float>(cursor->draw_x)) / static_cast<float>(src_w) - 1.0f;
+    const float ndc_r = (2.0f * static_cast<float>(cursor->draw_x + cursor->width)) / static_cast<float>(src_w) - 1.0f;
+    const float ndc_t = 1.0f - (2.0f * static_cast<float>(cursor->draw_y)) / static_cast<float>(src_h);
+    const float ndc_b = 1.0f - (2.0f * static_cast<float>(cursor->draw_y + cursor->height)) / static_cast<float>(src_h);
+
+    this->glUseProgram_(this->cursor_program_);
+    GLint tex_loc = this->glGetUniformLocation_(this->cursor_program_, "tex");
+    if (tex_loc >= 0) {
+        this->glUniform1i_(tex_loc, 0);
+    }
+    GLint rect_loc = this->glGetUniformLocation_(this->cursor_program_, "u_rect");
+    if (rect_loc >= 0) {
+        this->glUniform4f_(rect_loc, ndc_l, ndc_t, ndc_r, ndc_b);
+    }
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_BLEND);
 }
 
 bool OpenGL3Presenter::CompileAndLinkShaders() {

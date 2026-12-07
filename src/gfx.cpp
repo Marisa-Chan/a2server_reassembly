@@ -44,17 +44,19 @@ static Vector2D<uint16_t> g_compose_buf;
 static Vector2D<uint16_t> g_surf1_buf;
 static bool g_presenter_active = false;
 static bool g_presenter_was_focused = false;
+static bool g_compose_buf_valid = false;
 static std::atomic<bool> g_frame_dirty{false};
+static std::atomic<bool> g_cursor_dirty{false};
 // Dirty rectangles flushed to the primary surface during the current frame (screen coords).
-// Accumulated by gfxFlushRect() and consumed by the GfxPresenter thread so only the changed
+// Accumulated by gfxFlushRect() and consumed by PresentFrameIfDirty() so only the changed
 // region is copied into the compose buffer.
 static Rect g_dirty_rect(0, 0, 0, 0);
 static std::mutex g_dirty_mutex;
 // True until the compose buffer has received one full frame (it starts zeroed).
 static std::atomic<bool> g_first_present{true};
-// Previous-frame cursor draw position, used to erase the old cursor position when copying
+// Previous-frame software cursor rect, used to erase the old cursor position when copying
 // only the dirty region into the compose buffer.
-static Point g_last_cursor_draw_pos;
+static Rect g_last_cursor_rect(0, 0, 0, 0);
 static bool g_had_cursor = false;
 
 // Unions `src` into `dst` (screen-coordinate rects). Empty rects are no-ops.
@@ -85,7 +87,6 @@ static Rect CursorRect(const Point& draw_pos, CSprite256* spr, int32_t frame) {
     }
     return r;
 }
-
 static Vector2D<uint16_t> g_surf2_buf;
 static Vector2D<uint16_t> g_surf3_buf;
 static int32_t g_surf3_w = 0;
@@ -93,6 +94,10 @@ static int32_t g_surf3_h = 0;
 
 void MarkFrameDirty() {
     g_frame_dirty.store(true, std::memory_order_release);
+}
+
+void MarkCursorDirty() {
+    g_cursor_dirty.store(true, std::memory_order_release);
 }
 
 bool ShouldRenderFrame() {
@@ -131,10 +136,12 @@ bool ShouldRenderFrame() {
 void StopGfxPresenter() {
     g_presenter_active = false;
     g_presenter_was_focused = false;
+    g_compose_buf_valid = false;
+    g_had_cursor = false;
+    g_last_cursor_rect = Rect(0, 0, 0, 0);
 }
 
-static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& mouse_snap) {
-
+static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& mouse_snap, bool draw_cursor = false) {
     if (dirty == g_ScreenSize) {
         memcpy(g_compose_buf.data(), g_surf1_buf.data(), g_surf1_buf.size() * sizeof(uint16_t));
     } else {
@@ -178,7 +185,7 @@ static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& m
     }
 #endif
 
-    CMousePointer::DrawOverlays(mouse_snap);
+    CMousePointer::DrawOverlays(mouse_snap, draw_cursor);
 
     g_selDrawBitmap = prev_surf;
     SetClipRect(prev_clip);
@@ -215,52 +222,16 @@ void PresentFrameIfDirty(bool force) {
 
     MouseRenderSnapshot mouse_snap;
     const bool anim_changed = g_mousept.SnapshotRenderState(mouse_snap);
-    bool frame_dirty = g_frame_dirty.exchange(false, std::memory_order_acq_rel) || anim_changed || !g_presenter_was_focused || force;
+    const bool need_software_cursor = mouse_snap.cursor_visible && !mouse_snap.gpu_cursor.visible;
+    const bool cursor_dirty = g_cursor_dirty.exchange(false, std::memory_order_acq_rel) || anim_changed;
+    const bool frame_dirty = g_frame_dirty.exchange(false, std::memory_order_acq_rel) ||
+                             (cursor_dirty && need_software_cursor) ||
+                             (g_had_cursor && !need_software_cursor) ||
+                             !g_compose_buf_valid || !g_presenter_was_focused || force;
     g_presenter_was_focused = true;
 
-    if (!frame_dirty) {
+    if (!frame_dirty && !cursor_dirty) {
         return;
-    }
-
-    // Build the dirty rectangle: game changes flushed to the primary surface, plus the
-    // old and new cursor positions so the cursor is correctly erased/drawn, and any
-    // overlay rects (hint, select frame, version text) drawn onto the compose buffer.
-    Rect dirty(0, 0, 0, 0);
-    {
-        std::lock_guard<std::mutex> dlock(g_dirty_mutex);
-        dirty = g_dirty_rect;
-        g_dirty_rect = Rect(0, 0, 0, 0);
-    }
-
-    const Point new_draw_pos(mouse_snap.pos.x - mouse_snap.offset.x,
-                              mouse_snap.pos.y - mouse_snap.offset.y);
-    if (g_had_cursor) {
-        UnionDirtyRect(dirty, CursorRect(g_last_cursor_draw_pos, mouse_snap.cursor_sprite, mouse_snap.frame));
-    }
-    if (mouse_snap.cursor_visible) {
-        UnionDirtyRect(dirty, CursorRect(new_draw_pos, mouse_snap.cursor_sprite, mouse_snap.frame));
-    }
-    UnionDirtyRect(dirty, mouse_snap.hint_rect);
-    UnionDirtyRect(dirty, mouse_snap.select_frame_rect);
-
-#ifdef A2CLIENT
-    if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
-        const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
-        const int32_t ver_y = 2;
-        const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
-        const int32_t ver_h = g_font2->GetHeight() + 6;
-        Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
-        Rect ver_rect;
-        ver_rect.IntersectRect(&candidate, &g_ScreenSize);
-        UnionDirtyRect(dirty, ver_rect);
-    }
-#endif
-
-    dirty.IntersectRect(&dirty, &g_ScreenSize);
-    if (g_first_present.exchange(false, std::memory_order_acq_rel) || dirty.IsRectEmpty()) {
-        // First frame after compose-buffer creation/resize, or a dirty frame with no
-        // specific region: present the whole screen.
-        dirty = g_ScreenSize;
     }
 
     if (g_surf1_buf.IsNull() || g_compose_buf.size() != g_surf1_buf.size()) {
@@ -284,12 +255,62 @@ void PresentFrameIfDirty(bool force) {
         last_present = now;
     }
 
-    ComposePresentBuffer(dirty, mouse_snap);
+    Rect dirty(g_ScreenSize);
+    if (frame_dirty) {
+        // Build the dirty rectangle: game changes flushed to the primary surface, plus the
+        // old and new software cursor positions so a software cursor is correctly erased/drawn,
+        // and any overlay rects (hint, select frame, version text) drawn onto the compose buffer.
+        dirty = Rect(0, 0, 0, 0);
+        {
+            std::lock_guard<std::mutex> dlock(g_dirty_mutex);
+            dirty = g_dirty_rect;
+            g_dirty_rect = Rect(0, 0, 0, 0);
+        }
 
-    PresentPrimarySurfaceRect(dirty);
+        const Point new_draw_pos(mouse_snap.pos.x - mouse_snap.offset.x,
+                                  mouse_snap.pos.y - mouse_snap.offset.y);
+        Rect new_cursor_rect;
+        new_cursor_rect.SetRectEmpty();
+        if (g_had_cursor) {
+            UnionDirtyRect(dirty, g_last_cursor_rect);
+        }
+        if (need_software_cursor) {
+            new_cursor_rect = CursorRect(new_draw_pos, mouse_snap.cursor_sprite, mouse_snap.frame);
+            UnionDirtyRect(dirty, new_cursor_rect);
+        }
+        UnionDirtyRect(dirty, mouse_snap.hint_rect);
+        Rect sel_rect = mouse_snap.select_frame_rect;
+        sel_rect.NormalizeRect();
+        UnionDirtyRect(dirty, sel_rect);
 
-    g_last_cursor_draw_pos = new_draw_pos;
-    g_had_cursor = mouse_snap.cursor_visible;
+#ifdef A2CLIENT
+        if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
+            const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
+            const int32_t ver_y = 2;
+            const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
+            const int32_t ver_h = g_font2->GetHeight() + 6;
+            Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
+            Rect ver_rect;
+            ver_rect.IntersectRect(&candidate, &g_ScreenSize);
+            UnionDirtyRect(dirty, ver_rect);
+        }
+#endif
+
+        dirty.IntersectRect(&dirty, &g_ScreenSize);
+        if (g_first_present.exchange(false, std::memory_order_acq_rel) || !g_compose_buf_valid || dirty.IsRectEmpty()) {
+            // First frame after compose-buffer creation/resize, or a dirty frame with no
+            // specific region: present the whole screen.
+            dirty = g_ScreenSize;
+        }
+
+        ComposePresentBuffer(dirty, mouse_snap, false);
+        g_compose_buf_valid = true;
+        g_last_cursor_rect = new_cursor_rect;
+        g_had_cursor = need_software_cursor;
+    }
+
+    const GpuCursorOverlay* gpu_cur = mouse_snap.gpu_cursor.visible ? &mouse_snap.gpu_cursor : nullptr;
+    PresentPrimarySurfaceRect(dirty, frame_dirty, gpu_cur);
 }
 
 
@@ -3039,7 +3060,7 @@ int32_t SetLogicalCursorPos(int32_t x, int32_t y) {
     return SdlPlatformSetLogicalCursorPos(x, y) ? 1 : 0;
 }
 
-void PresentPrimarySurfaceRect(const Rect& rect) {
+void PresentPrimarySurfaceRect(const Rect& rect, bool upload_frame, const GpuCursorOverlay* cursor) {
     if (g_IsServer != 0 || g_compose_buf.IsNull() || g_active_presenter == nullptr) {
         return;
     }
@@ -3056,7 +3077,7 @@ void PresentPrimarySurfaceRect(const Rect& rect) {
         return;
     }
 
-    g_active_presenter->Present(g_compose_buf, g_ScreenSize, GetEffectiveDisplaySize(), rect);
+    g_active_presenter->Present(g_compose_buf, g_ScreenSize, GetEffectiveDisplaySize(), rect, upload_frame, cursor);
 }
 
 // 454c74 (client: 4588b4)
@@ -5334,7 +5355,8 @@ void SaveScreenshot() {
     if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
         MouseRenderSnapshot mouse_snap;
         g_mousept.SnapshotRenderState(mouse_snap);
-        ComposePresentBuffer(g_ScreenSize, mouse_snap);
+        ComposePresentBuffer(g_ScreenSize, mouse_snap, true);
+        g_compose_buf_valid = false;
         sdata = (uint8_t*)g_compose_buf.data();
         spitch = g_compose_buf.Width() * 2;
     } else if (g_surf1_buf.IsNotNull()) {
@@ -5404,7 +5426,8 @@ void SaveScreenshot() {
     if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
         MouseRenderSnapshot mouse_snap;
         g_mousept.SnapshotRenderState(mouse_snap);
-        ComposePresentBuffer(g_ScreenSize, mouse_snap);
+        ComposePresentBuffer(g_ScreenSize, mouse_snap, true);
+        g_compose_buf_valid = false;
         for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
             uint16_t* src = (uint16_t*)((uint8_t*)g_compose_buf.data() + y * g_compose_buf.Width() * 2);
             for (int32_t x = 0; x < g_ScreenSize.right; x++) {

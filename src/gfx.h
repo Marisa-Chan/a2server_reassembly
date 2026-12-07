@@ -203,10 +203,13 @@ uint32_t UnlockTerrainSurface(); // 45444f (client: 45808f)
 //uint32_t UnlockPrimarySurface(); // 454378 (client: 457fb8)
 
 
+struct GpuCursorOverlay;
+
 extern Rect g_DisplaySize;
-void PresentPrimarySurfaceRect(const Rect& rect);
+void PresentPrimarySurfaceRect(const Rect& rect, bool upload_frame = true, const GpuCursorOverlay* cursor = nullptr);
 void PresentFrameIfDirty(bool force = false);
 void MarkFrameDirty();
+void MarkCursorDirty();
 void StopGfxPresenter();
 bool ShouldRenderFrame();
 Point PhysicalToLogicalPoint(POINT pt);

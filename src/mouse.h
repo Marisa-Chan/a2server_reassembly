@@ -2,8 +2,10 @@
 
 #include "core/str_util.h"
 #include "core/geom.h"
+#include "gfx_presenter.h"
 #include <inttypes.h>
 #include <string>
+#include <vector>
 
 class CSprite256;
 class CBmp64;
@@ -51,6 +53,7 @@ struct MouseRenderSnapshot {
     Point offset;
     int32_t frame = 0;
     bool cursor_visible = false;
+    GpuCursorOverlay gpu_cursor;
     bool hint_state = false;
     Rect hint_rect;
     std::string hint_text;
@@ -88,6 +91,8 @@ public:
     // void RestoreAfterFlush(const Rect& rect); // 427912 (client: 429840)
     // void PrepareFlushOverlays(const Rect& rect); // 42751c (client: 42944a)
     void SetCursor(CSprite256* spr, int32_t off_x, int32_t off_y, int32_t count, int32_t delay); // 426aa5 (client: 4289d3)
+    void SetCursor(CCursor* cur);
+    void OnCursorDestroyed(CCursor* cur);
     void StartSelect(const Point& point); // 427db1 (client: 429cdf)
     // void Unpaint(); // 426c64 (client: 428b92)
     // void UnpaintSelectFrame(); // 428051 (client: 429f7f)
@@ -97,10 +102,11 @@ public:
     void UpdateHint(); // 42819d (client: 42a0cb)
 
     bool SnapshotRenderState(MouseRenderSnapshot& out);
-    static void DrawOverlays(const MouseRenderSnapshot& snap);
+    static void DrawOverlays(const MouseRenderSnapshot& snap, bool draw_cursor = false);
 
 public:
     CSprite256* cursor_sprite;
+    CCursor* current_cursor;
 //    CBmp64* saved_screen_rect;
 //    CBmp64* saved_screen_rect2;
     Point pos;
@@ -129,6 +135,13 @@ public:
 
 
 
+struct CursorRgbaFrame {
+    std::vector<uint32_t> pixels; // Premultiplied-alpha ARGB8888 (0xAARRGGBB)
+    int32_t width = 0;
+    int32_t height = 0;
+    uint64_t image_id = 0;
+};
+
 class CCursor {
 public:
     virtual ~CCursor(); // 47cf99 (client: 480e53)
@@ -138,12 +151,16 @@ public:
     void Use(); // 47d025 (client: 480edf)
 
     CSprite256* GetSprite() const { return this->sprite; }; // 41f8d0 (client: 4208c0)
+    const CursorRgbaFrame* GetRgbaFrame(int32_t frame);
 public:
     CSprite256* sprite = nullptr;
     int32_t x_off = 0;
     int32_t y_off = 0;
     int32_t frames_count = 0;
     int32_t delay = 2000000000;
+    bool is_16a = false;
+    bool rgba_decoded = false;
+    std::vector<CursorRgbaFrame> rgba_frames;
 };
 
 

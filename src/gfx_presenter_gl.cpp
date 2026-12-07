@@ -8,6 +8,7 @@
 #endif
 
 #include <cstring>
+#include <vector>
 
 #define A2_OPENGL_USE_BGRA
 #ifdef A2_OPENGL_USE_BGRA
@@ -30,11 +31,14 @@ public:
     void Present(const Vector2D<uint16_t>& compose_buf,
                  const Rect& screen_size,
                  const Rect& display_size,
-                 const Rect& dirty_rect) override;
+                 const Rect& dirty_rect,
+                 bool upload_frame,
+                 const GpuCursorOverlay* cursor) override;
 
 private:
     void EnsureTexture(int32_t w, int32_t h);
     void UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect);
+    void DrawCursorOverlay(const Rect& screen_size, const Rect& display_size, const GpuCursorOverlay* cursor);
 
     SDL_GLContext sdl_gl_context_ = nullptr;
 
@@ -47,6 +51,10 @@ private:
     uint32_t* rgba_buf_ = nullptr;
     int32_t rgba_buf_w_ = 0;
     int32_t rgba_buf_h_ = 0;
+    GLuint cursor_tex_ = 0;
+    int32_t cursor_tex_w_ = 0;
+    int32_t cursor_tex_h_ = 0;
+    uint64_t cursor_tex_id_ = 0;
 };
 
 // -------------------------------------------------------------------
@@ -136,30 +144,48 @@ bool OpenGL12Presenter::Init() {
 }
 
 void OpenGL12Presenter::Shutdown() {
-    if (sdl_gl_context_ != nullptr) {
+    if (this->sdl_gl_context_ != nullptr) {
+        if (g_sdl_window != nullptr &&
+            SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
+            if (this->cursor_tex_ != 0) {
+                glDeleteTextures(1, &this->cursor_tex_);
+                this->cursor_tex_ = 0;
+            }
+            if (this->texture_ != 0) {
+                glDeleteTextures(1, &this->texture_);
+                this->texture_ = 0;
+            }
+        }
         // Release the context from any thread.
         SDL_GL_MakeCurrent(nullptr, nullptr);
-        SDL_GL_DestroyContext(sdl_gl_context_);
-        sdl_gl_context_ = nullptr;
+        SDL_GL_DestroyContext(this->sdl_gl_context_);
+        this->sdl_gl_context_ = nullptr;
     } else {
         // If already cleaned up, just reset textures.
-        if (texture_ != 0) {
-            glDeleteTextures(1, &texture_);
-            texture_ = 0;
+        if (this->cursor_tex_ != 0) {
+            glDeleteTextures(1, &this->cursor_tex_);
+            this->cursor_tex_ = 0;
+        }
+        if (this->texture_ != 0) {
+            glDeleteTextures(1, &this->texture_);
+            this->texture_ = 0;
         }
     }
 
-    if (rgba_buf_ != nullptr) {
-        delete[] rgba_buf_;
-        rgba_buf_ = nullptr;
+    if (this->rgba_buf_ != nullptr) {
+        delete[] this->rgba_buf_;
+        this->rgba_buf_ = nullptr;
     }
 
-    rgba_buf_w_ = 0;
-    rgba_buf_h_ = 0;
-    tex_w_ = 0;
-    tex_h_ = 0;
-    surf_w_ = 0;
-    surf_h_ = 0;
+    this->rgba_buf_w_ = 0;
+    this->rgba_buf_h_ = 0;
+    this->tex_w_ = 0;
+    this->tex_h_ = 0;
+    this->surf_w_ = 0;
+    this->surf_h_ = 0;
+    this->cursor_tex_w_ = 0;
+    this->cursor_tex_h_ = 0;
+    this->cursor_tex_id_ = 0;
 }
 
 bool OpenGL12Presenter::CanPresent(MainWindow* mwnd) const {
@@ -173,25 +199,32 @@ bool OpenGL12Presenter::CanPresent(MainWindow* mwnd) const {
 void OpenGL12Presenter::Present(const Vector2D<uint16_t>& compose_buf,
                                 const Rect& screen_size,
                                 const Rect& display_size,
-                                const Rect& dirty_rect) {
-    if (compose_buf.IsNull() || sdl_gl_context_ == nullptr) {
+                                const Rect& dirty_rect,
+                                bool upload_frame,
+                                const GpuCursorOverlay* cursor) {
+    if (compose_buf.IsNull() || this->sdl_gl_context_ == nullptr) {
         return;
     }
 
     // Make the context current on the presenting thread.
-    if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), sdl_gl_context_)) {
+    if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
         return;
     }
 
     // Recreate texture if the screen size changed.
-    if (surf_w_ != screen_size.Width() || surf_h_ != screen_size.Height() || texture_ == 0) {
-        EnsureTexture(screen_size.Width(), screen_size.Height());
+    bool force_upload = false;
+    if (this->surf_w_ != screen_size.Width() || this->surf_h_ != screen_size.Height() || this->texture_ == 0) {
+        this->EnsureTexture(screen_size.Width(), screen_size.Height());
+        force_upload = true;
     }
 
-    const int32_t up_w = dirty_rect.Width();
-    const int32_t up_h = dirty_rect.Height();
-    if (up_w > 0 && up_h > 0) {
-        UploadDirtyRect(compose_buf, dirty_rect);
+    if (upload_frame || force_upload) {
+        const Rect upload_rect = force_upload ? screen_size : dirty_rect;
+        const int32_t up_w = upload_rect.Width();
+        const int32_t up_h = upload_rect.Height();
+        if (up_w > 0 && up_h > 0) {
+            this->UploadDirtyRect(compose_buf, upload_rect);
+        }
     }
 
     // Set up the viewport and render a fullscreen textured quad.
@@ -206,7 +239,7 @@ void OpenGL12Presenter::Present(const Vector2D<uint16_t>& compose_buf,
 
     glColor4ub(255, 255, 255, 255);
     glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, texture_);
+    glBindTexture(GL_TEXTURE_2D, this->texture_);
 
     // Disable color clearing: the fullscreen quad below completely covers the viewport,
     // so clearing the color buffer is a wasted fullscreen pass on large resolutions.
@@ -214,15 +247,85 @@ void OpenGL12Presenter::Present(const Vector2D<uint16_t>& compose_buf,
 
     glBegin(GL_QUADS);
     glTexCoord2f(0, 0); glVertex2f(0, 0);
-    glTexCoord2f(1, 0); glVertex2f(screen_size.Width(), 0);
-    glTexCoord2f(1, 1); glVertex2f(screen_size.Width(), screen_size.Height());
-    glTexCoord2f(0, 1); glVertex2f(0, screen_size.Height());
+    glTexCoord2f(1, 0); glVertex2f(static_cast<GLfloat>(screen_size.Width()), 0);
+    glTexCoord2f(1, 1); glVertex2f(static_cast<GLfloat>(screen_size.Width()), static_cast<GLfloat>(screen_size.Height()));
+    glTexCoord2f(0, 1); glVertex2f(0, static_cast<GLfloat>(screen_size.Height()));
     glEnd();
+
+    this->DrawCursorOverlay(screen_size, display_size, cursor);
 
     glDisable(GL_TEXTURE_2D);
 
     // Swap buffers to present.
     SDL_GL_SwapWindow(reinterpret_cast<SDL_Window*>(g_sdl_window));
+}
+
+void OpenGL12Presenter::DrawCursorOverlay(const Rect& screen_size, const Rect& display_size, const GpuCursorOverlay* cursor) {
+    if (cursor == nullptr || !cursor->visible || cursor->pixels == nullptr ||
+        cursor->width <= 0 || cursor->height <= 0) {
+        return;
+    }
+
+    int32_t ctw = 1;
+    while (ctw < cursor->width) {
+        ctw <<= 1;
+    }
+    int32_t cth = 1;
+    while (cth < cursor->height) {
+        cth <<= 1;
+    }
+
+    bool upload_cursor = false;
+    if (this->cursor_tex_ == 0 || this->cursor_tex_w_ != ctw || this->cursor_tex_h_ != cth) {
+        if (this->cursor_tex_ != 0) {
+            glDeleteTextures(1, &this->cursor_tex_);
+            this->cursor_tex_ = 0;
+        }
+        glGenTextures(1, &this->cursor_tex_);
+        glBindTexture(GL_TEXTURE_2D, this->cursor_tex_);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        std::vector<uint32_t> empty(static_cast<size_t>(ctw) * static_cast<size_t>(cth), 0u);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ctw, cth, 0, GL_BGRA, GL_UNSIGNED_BYTE, empty.data());
+        this->cursor_tex_w_ = ctw;
+        this->cursor_tex_h_ = cth;
+        upload_cursor = true;
+    } else {
+        glBindTexture(GL_TEXTURE_2D, this->cursor_tex_);
+    }
+
+    const GLint filter = (display_size.Width() == screen_size.Width() && display_size.Height() == screen_size.Height())
+                             ? GL_NEAREST
+                             : GL_LINEAR;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+
+    if (upload_cursor || this->cursor_tex_id_ != cursor->image_id) {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cursor->width, cursor->height, GL_BGRA, GL_UNSIGNED_BYTE, cursor->pixels);
+        this->cursor_tex_id_ = cursor->image_id;
+    }
+
+    const GLfloat u_max = static_cast<GLfloat>(cursor->width) / static_cast<GLfloat>(this->cursor_tex_w_);
+    const GLfloat v_max = static_cast<GLfloat>(cursor->height) / static_cast<GLfloat>(this->cursor_tex_h_);
+    const GLfloat x0 = static_cast<GLfloat>(cursor->draw_x);
+    const GLfloat y0 = static_cast<GLfloat>(cursor->draw_y);
+    const GLfloat x1 = static_cast<GLfloat>(cursor->draw_x + cursor->width);
+    const GLfloat y1 = static_cast<GLfloat>(cursor->draw_y + cursor->height);
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glColor4ub(255, 255, 255, 255);
+
+    glBegin(GL_QUADS);
+    glTexCoord2f(0.0f, 0.0f); glVertex2f(x0, y0);
+    glTexCoord2f(u_max, 0.0f); glVertex2f(x1, y0);
+    glTexCoord2f(u_max, v_max); glVertex2f(x1, y1);
+    glTexCoord2f(0.0f, v_max); glVertex2f(x0, y1);
+    glEnd();
+
+    glDisable(GL_BLEND);
 }
 
 
