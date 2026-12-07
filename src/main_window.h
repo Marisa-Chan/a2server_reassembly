@@ -1,11 +1,14 @@
 #pragma once
 #include <winsock2.h>
 #include <windows.h>
+#include <memory>
 #include "core/app_events.h"
 #include "core/vec_util.h"
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/settings_store.h"
+#include "server_controls.h"
+#include "server_ui.h"
 #include "vis_core.h"
 #include "vis_fame.h"
 #include "mouse.h"
@@ -349,38 +352,6 @@ struct AvailNetSession {
 
 
 
-// Server control dialog, resource 0x6b.
-class ServerControlDialog {
-public:
-    HWND m_hWnd = nullptr;
-    std::string shutdown_countdown_text;  // 0x278 (ID 0x400)
-    std::string shutdown_delay_text;      // 0x27c (ID 0x3f9)
-
-public:
-    explicit ServerControlDialog(HWND parent_window = nullptr); // 4951bd (client: 499ca2)
-    ~ServerControlDialog(); // 496900 (client: 49ae70)
-
-    bool Create(HWND parent_window = nullptr);
-    void DestroyWindow();
-    void SetActiveWindow();
-    void UpdateData(bool save_and_validate);
-    void UpdateControlStates(); // 49585b (client: none) - update control states.
-
-    static INT_PTR CALLBACK StaticDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
-
-    // Message handlers
-    void OnDestroy(); // 495439 (client: 499cf2) - ON_WM_DESTROY
-    void OnSpeedDown(); // 49544c (client: 499d05) - ON_COMMAND 0x3f5
-    void OnSpeedUp(); // 49549b (client: 499d2f) - ON_COMMAND 0x3f6
-    void OnKickPlayer(); // 4954ea (client: 499d59)
-    void OnClose(); // 4956d5 (client: 499ec7) - ON_WM_CLOSE
-    void OnDisconnectHat(); // 495774 (client: none) - ON_COMMAND 0x3ff
-    void OnShutdownNow(); // 4957ad (client: none) - ON_COMMAND 0x3f7
-    void OnStartShutdownTimer(); // 4957e2 (client: none) - ON_COMMAND 0x3fb
-    void OnCancelShutdownTimer(); // 49583e (client: none) - ON_COMMAND 0x3fe
-};
-
-
 #ifdef A2CLIENT
 extern int32_t g_hat_selected_index; // client 62c9e8 — last hat-DM list selection (written by packet 0x44c path)
 extern int32_t g_EnableMusic; // client 62c870 — music master switch, set by InitInstance/LoadData
@@ -408,7 +379,6 @@ class MainWindow {
 public:
     HWND m_hWnd = nullptr;
 
-    static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
     intptr_t WindowProc(uint32_t message, uintptr_t wParam, intptr_t lParam); // 486c6c (client: 48a969)
     intptr_t DispatchStandardMessage(uint32_t message, uintptr_t wParam, intptr_t lParam);
     intptr_t DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam);
@@ -429,7 +399,6 @@ public:
         return this->DispatchAppMessage(msg, wParam, lParam);
     }
     int32_t SetWindowTextA(const char* text);
-    int32_t SetDlgItemTextA(int32_t id, const char* text) { return ::SetDlgItemTextA(this->m_hWnd, id, text); }
     int32_t ShowWindow(int32_t cmd);
     int32_t UpdateWindow();
     int32_t IsIconic() const;
@@ -480,7 +449,6 @@ public:
     void SingleGameIdle(); // 48a3a2 (client: 48e62f)
 
     void OnDestroy(); // 483ea8 (client: 487b44)
-    int OnCreate(LPCREATESTRUCT lpCreateStruct); // 484022 (client: 487cbe)
     void OnPaint(); // 484a1a (client: 4886b4)
     int32_t OnSetCursor(HWND hwnd, uint32_t nHitTest, uint32_t message); // 486391 (client: 48a02a)
     void OnSetFocus(HWND old_wnd); // 4863c6 (client: 48a067)
@@ -492,14 +460,6 @@ public:
     void OnKillFocus(HWND new_wnd); // 48b01d (client: 48effb)
     void OnClose(); // 4949f9 (client: 499554)
     void OnSize(uint32_t, int32_t, int32_t); // 494e8e (client: 4999e9)
-    void BeginShutdown(); // 495010 (client: none)
-    void ShowServerControlDialog(); // 4950c0 (client: 499be9)
-    void MarkHatSessionEnded(); // 495743 (client: none)
-#ifndef A2CLIENT
-    void OnSizing(uint32_t, LPRECT); // 495ab2 (client: none)
-    void OnNcMouseMove(uint32_t, Point); // 495b9c (client: none)
-    void OnNcLButtonDown(uint32_t, Point); // 495c6e (client: none)
-#endif
     
 public:
     void IdleLoop(); // 48a756 (client: 48e9d4) - Game loop tick processing function, called from GameApp::OnIdle when server is active.
@@ -582,8 +542,6 @@ public:
     void PopUpScreen(VisScreen* screen); // 48d26a (client: 4913eb) - popup screen
     void SendHatJoinName(std::string name); // server: none (client: 41be72)
     void SetMusicProc(void (*func)()) { this->music_update_proc = func; } // 45cc80 (client: 4606b0)
-
-    void SetControlPositions(); // 484127 (client: 487dc3)
 
     void StartHatDedicatedServer(); // 49172d (client: 495dd8)
 
@@ -701,32 +659,14 @@ public:
     std::string current_map_name; //620 / client 630
     int32_t shutdown_pending; //624 / client 634 — the client also uses this slot as the
     // hat player-list visibility flag (HatPlayerListWindow CreateContent/dtor write it)
-#ifndef A2CLIENT
-    // The retail client has no stored cursor handles: it loads cursors on demand
-    // (client InitInstance calls LoadCursor(IDC_ARROW) instead of reading a field),
-    // so these five fields are server-only.
-    HCURSOR cursor_sizewe;
-    HCURSOR cursor_sizens;
-    HCURSOR cursor_sizenwse;
-    HCURSOR cursor_sizenesw;
-    HCURSOR cursor_arrow;
-#endif
     int32_t serverBootstrapEnabled; //0x63c / client 0x638
     SessionMode sessionMode; //0x640 / client 0x63c
     RECT clip_cursor_rect; //0x644 / client 0x640
-    HWND status_bar_hwnd = nullptr; //0x654 / client 0x650
-    HWND log_list_box_hwnd = nullptr; //0x6d0 / client 0x6cc
-    HWND players_list_box_hwnd = nullptr; //0x70c / client 0x708
-    HWND server_info_label_hwnd = nullptr; //0x748 / client 0x744
-    HWND map_status_label_hwnd = nullptr; //0x784 / client 0x780
-    HWND command_edit_hwnd = nullptr; //0x7c0 / client 0x7bc
-    ServerControlDialog* server_ctrl_dlg = nullptr; //0x7fc / client 0x7f8
-    int32_t server_ctrl_shown = 0; //0x800 / client 0x7fc
-#ifndef A2CLIENT
-    int32_t gap_0x804; // server-only
-#endif
+    ServerControls server_controls;
+    std::unique_ptr<IServerUI> server_ui;
     int32_t wndproc_depth = 0;
     bool pending_delete = false;
+    bool destroyed = false;
     bool leaving_server_mode = false;
 };
 

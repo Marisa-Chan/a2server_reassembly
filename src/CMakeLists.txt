@@ -66,6 +66,8 @@ set(A2_SOURCES
   scenario.cpp
   sdl_platform.cpp
   server.cpp
+  server_controls.cpp
+  server_ui_win32.cpp
   shelf.cpp
   shop.cpp
   smacker_player.cpp

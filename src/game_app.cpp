@@ -696,12 +696,7 @@ int32_t GameApp::InitInstance() {
     if (g_IsServer == 0) {
         SetCursor(NULL);
     } else {
-#ifdef A2CLIENT
-        // client: 48626d loads the arrow cursor on demand here
         SetCursor(::LoadCursorA(0, IDC_ARROW));
-#else
-        SetCursor(mwnd->cursor_arrow);
-#endif
     }
 
     FsGetCurrentDir(g_WorkingDir, sizeof(g_WorkingDir));
@@ -988,21 +983,22 @@ int GameApp::Run() {
         return true;
     };
 
-    auto has_os_event = []() -> bool {
+    auto has_os_event = [this]() -> bool {
         if (SdlPlatformIsActive()) {
             return SdlPlatformHasPendingEvent();
         }
-        MSG peek_msg{};
-        return ::PeekMessageA(&peek_msg, nullptr, 0, 0, PM_NOREMOVE) != 0;
+        if (this->main_window != nullptr && this->main_window->server_ui != nullptr) {
+            return this->main_window->server_ui->HasPendingEvent();
+        }
+        return false;
     };
 
-    auto next_os_event_is_mousemove = []() -> bool {
+    auto next_os_event_is_mousemove = [this]() -> bool {
         if (SdlPlatformIsActive()) {
             return SdlPlatformNextEventIsMouseMove();
         }
-        MSG next_msg{};
-        if (::PeekMessageA(&next_msg, nullptr, 0, 0, PM_NOREMOVE) != 0) {
-            return next_msg.message == WM_MOUSEMOVE || next_msg.message == WM_NCMOUSEMOVE;
+        if (this->main_window != nullptr && this->main_window->server_ui != nullptr) {
+            return this->main_window->server_ui->NextEventIsMouseMove();
         }
         return false;
     };

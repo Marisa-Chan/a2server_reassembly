@@ -11,7 +11,6 @@
 #include <atomic>
 #include <ctime>
 #include <cstdio>
-#include <commctrl.h>
 #include "core/charset.h"
 #include "core/fs_util.h"
 #include "core/time_util.h"
@@ -44,8 +43,6 @@
 #include "patch/config_new.h"
 #include "patch/tangar_log.h"
 #ifndef A2CLIENT
-#include "patch/build_version.h"
-#include "patch/kick_char.h"
 #include "patch/map_rotation.h"
 #endif
 #include "gameplay.h"
@@ -121,322 +118,6 @@ static uint8_t PackDiplomacyEntryFlags(const DiplomacyEntry* entry) {
 
 
 
-// Subclass proc for the server console command edit box (ID 0x7de1).
-// 494f0b (client: 499a66)
-static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
-    if (msg == WM_NCDESTROY) {
-        ::RemoveWindowSubclass(hwnd, CommandEditSubclassProc, uIdSubclass);
-        return ::DefSubclassProc(hwnd, msg, wParam, lParam);
-    }
-
-    LRESULT res = ::DefSubclassProc(hwnd, msg, wParam, lParam);
-
-    if (msg == WM_KEYDOWN && wParam == VK_RETURN) {
-        char raw[1024] = {};
-        ::GetWindowTextA(hwnd, raw, sizeof(raw) - 1);
-
-        char buf[1024] = {};
-        Cp1251ToCp866(raw, buf);
-
-#ifndef A2CLIENT
-        Printf("<server>: %s", buf);
-        if (buf[0] != '#') {
-            std::string msg_str;
-            msg_str = StrFormat("<server>: %s", buf);
-            g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
-        } else if (g_Server != nullptr) {
-#ifdef A2TANGAR_HAT
-            g_Server->CheatCommand(nullptr, std::string(buf));
-#else
-            // The retail cheat interpreter dereferences the player, so a console
-            // command runs as the local host player - the one the retail rules
-            // give the admin commands. Without one (dedicated server) it is logged
-            // and dropped.
-            Player* console_player = nullptr;
-            for (NetClientPeer* cli : g_NetStru1_main.active_connects) {
-                if (cli->is_local_player != 0 && g_PlayersList != nullptr) {
-                    console_player = g_PlayersList->FindById(cli->player_id);
-                    break;
-                }
-            }
-            if (console_player != nullptr) {
-                g_Server->CheatCommand(console_player, std::string(buf));
-            } else {
-                Printf("Console command ignored, there is no local player to run it as: %s", buf);
-            }
-#endif
-        }
-#else
-        g_NetStru1_main.AnnouncePlayerName(buf, nullptr);
-
-        LogMessage(buf);
-#endif
-
-        ::SendMessageA(hwnd, EM_SETSEL, 0, -1);
-    }
-
-    (void)dwRefData;
-    return res;
-}
-
-
-// 4951bd (client: 499ca2)
-ServerControlDialog::ServerControlDialog(HWND /*parent_window*/) {
-}
-
-// 496900 (client: 49ae70)
-ServerControlDialog::~ServerControlDialog() {
-    this->DestroyWindow();
-}
-
-bool ServerControlDialog::Create(HWND parent_window) {
-    HINSTANCE hinst = ::GetModuleHandleA(nullptr);
-    HWND hwnd = ::CreateDialogParamA(hinst, MAKEINTRESOURCEA(0x6b), parent_window, &ServerControlDialog::StaticDlgProc, reinterpret_cast<LPARAM>(this));
-    this->m_hWnd = hwnd;
-    return hwnd != nullptr;
-}
-
-void ServerControlDialog::DestroyWindow() {
-    if (this->m_hWnd != nullptr) {
-        ::DestroyWindow(this->m_hWnd);
-        this->m_hWnd = nullptr;
-    }
-}
-
-void ServerControlDialog::SetActiveWindow() {
-    if (this->m_hWnd != nullptr) {
-        ::SetActiveWindow(this->m_hWnd);
-    }
-}
-
-// 4952fa (client: 499cc9)
-void ServerControlDialog::UpdateData(bool save_and_validate) {
-    if (this->m_hWnd == nullptr) {
-        return;
-    }
-    if (save_and_validate) {
-        char buf[64] = {};
-        ::GetDlgItemTextA(this->m_hWnd, 0x400, buf, sizeof(buf) - 1);
-        this->shutdown_countdown_text = buf;
-        buf[0] = '\0';
-        ::GetDlgItemTextA(this->m_hWnd, 0x3f9, buf, sizeof(buf) - 1);
-        this->shutdown_delay_text = buf;
-    } else {
-        ::SetDlgItemTextA(this->m_hWnd, 0x400, this->shutdown_countdown_text.c_str());
-        ::SetDlgItemTextA(this->m_hWnd, 0x3f9, this->shutdown_delay_text.c_str());
-    }
-}
-
-INT_PTR CALLBACK ServerControlDialog::StaticDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    ServerControlDialog* self = nullptr;
-    if (msg == WM_INITDIALOG) {
-        self = reinterpret_cast<ServerControlDialog*>(lParam);
-        self->m_hWnd = hwnd;
-        ::SetWindowLongPtrA(hwnd, DWLP_USER, reinterpret_cast<LONG_PTR>(self));
-        ::SendDlgItemMessageA(hwnd, 0x3f9, EM_SETLIMITTEXT, 2, 0);
-        return TRUE;
-    }
-
-    self = reinterpret_cast<ServerControlDialog*>(::GetWindowLongPtrA(hwnd, DWLP_USER));
-    if (self == nullptr) {
-        return FALSE;
-    }
-
-    switch (msg) {
-    case WM_DESTROY:
-        self->OnDestroy();
-        self->m_hWnd = nullptr;
-        return TRUE;
-    case WM_CLOSE:
-        self->OnClose();
-        return TRUE;
-    case WM_COMMAND:
-        if (HIWORD(wParam) == BN_CLICKED) {
-            switch (LOWORD(wParam)) {
-            case 0x3f5: self->OnSpeedDown(); return TRUE;
-            case 0x3f6: self->OnSpeedUp(); return TRUE;
-            case 0x3f4: self->OnKickPlayer(); return TRUE;
-            case 0x3ff: self->OnDisconnectHat(); return TRUE;
-            case 0x3f7: self->OnShutdownNow(); return TRUE;
-            case 0x3fb: self->OnStartShutdownTimer(); return TRUE;
-            case 0x3fe: self->OnCancelShutdownTimer(); return TRUE;
-            default: break;
-            }
-        }
-        break;
-    default:
-        break;
-    }
-    return FALSE;
-}
-
-// 495439 (client: 499cf2) - ON_WM_DESTROY
-void ServerControlDialog::OnDestroy() {
-}
-
-// 49544c (client: 499d05) - ON_COMMAND 0x3f5
-void ServerControlDialog::OnSpeedDown() {
-    MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->SetSpeed(main_wnd->game_speed - 1)) {
-        g_ServerConfig.game_speed = main_wnd->game_speed;
-        g_NetStru1_main.SendGameInfo(g_ServerConfig.game_speed, nullptr);
-    }
-}
-
-// 49549b (client: 499d2f) - ON_COMMAND 0x3f6
-void ServerControlDialog::OnSpeedUp() {
-    MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->SetSpeed(main_wnd->game_speed + 1)) {
-        g_ServerConfig.game_speed = main_wnd->game_speed;
-        g_NetStru1_main.SendGameInfo(g_ServerConfig.game_speed, nullptr);
-    }
-}
-
-// 4956d5 (client: 499ec7) - ON_WM_CLOSE
-void ServerControlDialog::OnClose() {
-    MainWindow* main_wnd = GetMainWindow();
-    main_wnd->server_ctrl_shown = 0;
-    this->UpdateData(true);
-
-    int32_t minutes = atoi(this->shutdown_delay_text.c_str());
-    if (minutes > 0 && minutes < 100) {
-        g_ServerConfig.shutdown_delay = minutes;
-    }
-
-    this->DestroyWindow();
-}
-
-// 495774 (client: none) - ON_COMMAND 0x3ff
-void ServerControlDialog::OnDisconnectHat() {
-    if (g_Server != nullptr && !g_HatLLDriver.IsListen()) {
-        g_Server->hat_disconnect_tick = 1;
-    }
-    this->UpdateControlStates();
-}
-
-// 4957ad (client: none) - ON_COMMAND 0x3f7
-void ServerControlDialog::OnShutdownNow() {
-    MainWindow* main_wnd = GetMainWindow();
-    g_Server->KickAllPlayers();
-    main_wnd->shutdown_pending = 1;
-    this->UpdateControlStates();
-}
-
-// 4957e2 (client: none) - ON_COMMAND 0x3fb
-void ServerControlDialog::OnStartShutdownTimer() {
-    this->UpdateData(true);
-
-    int32_t minutes = atoi(this->shutdown_delay_text.c_str());
-    if (minutes > 0 && minutes < 100) {
-        g_ServerConfig.shutdown_delay = minutes;
-        g_ShutdownIn = minutes * 60000;
-    }
-    this->UpdateControlStates();
-}
-
-// 49583e (client: none) - ON_COMMAND 0x3fe
-void ServerControlDialog::OnCancelShutdownTimer() {
-    g_ShutdownIn = 0x7fffffff;
-    this->UpdateControlStates();
-}
-
-// 49585b (client: none) - update control states.
-void ServerControlDialog::UpdateControlStates() {
-    if (this->m_hWnd == nullptr) {
-        return;
-    }
-    MainWindow* main_wnd = GetMainWindow();
-    auto enable_item = [this](int id, bool en) {
-        ::EnableWindow(::GetDlgItem(this->m_hWnd, id), en ? TRUE : FALSE);
-    };
-
-    if (g_Server == nullptr) {
-        enable_item(0x3f7, false);
-        enable_item(0x3fb, false);
-        enable_item(0x3f9, false);
-        enable_item(0x3fe, false);
-        enable_item(0x3f5, false);
-        enable_item(0x3f6, false);
-        enable_item(0x3f4, false);
-        enable_item(0x3ff, false);
-        return;
-    }
-
-    bool enable_hat = (!g_HatLLDriver.IsListen() && g_Server->hat_disconnect_tick != 1);
-    enable_item(0x3ff, enable_hat);
-
-    LRESULT cur_sel = ::SendMessageA(main_wnd->players_list_box_hwnd, LB_GETCURSEL, 0, 0);
-    enable_item(0x3f4, cur_sel != LB_ERR);
-    enable_item(0x3f5, g_Server->has_world_state != 0);
-    enable_item(0x3f6, g_Server->has_world_state != 0);
-    enable_item(0x3f7, main_wnd->shutdown_pending == 0);
-    enable_item(0x3f9, g_ShutdownIn == 0x7FFFFFFF);
-    enable_item(0x3fe, g_ShutdownIn < 0x7FFFFFFF);
-
-    this->UpdateData(true);
-
-    int32_t minutes = atoi(this->shutdown_delay_text.c_str());
-    enable_item(0x3fb, g_ShutdownIn == 0x7FFFFFFF && minutes > 0 && minutes < 100);
-
-    if (g_ShutdownIn == 0x7FFFFFFF) {
-        this->shutdown_countdown_text = "";
-    } else {
-        this->shutdown_countdown_text = StrFormat("T-%d:%02d", g_ShutdownIn / 60000, (g_ShutdownIn / 1000) % 60);
-    }
-
-    this->UpdateData(false);
-}
-
-// 4954ea (client: 499d59)
-void ServerControlDialog::OnKickPlayer() {
-    if (g_Server == nullptr) {
-        return;
-    }
-
-    MainWindow* main_window = GetMainWindow();
-
-    int target_index = static_cast<int>(::SendMessageA(main_window->players_list_box_hwnd, LB_GETCURSEL, 0, 0));
-    int index = 0;
-
-    Player* selected = nullptr;
-
-    for (Player* player : g_PlayersList->list) {
-        if (player->is_ai == 0) {
-            if (index == target_index) {
-                selected = player;
-                break;
-            }
-            ++index;
-        }
-    }
-
-    Player* player = selected;
-    if (player == nullptr) {
-        return;
-    }
-
-    LogMessage("Player " + player->name + " kicked from server");
-
-#ifdef A2CLIENT
-    NetClientPeer* node = g_NetStru1_main.GetClientByPlayerID(player->player_id);
-    if (node == nullptr) {
-        return;
-    }
-
-    g_NetStru1_main.DisconnectClient(node);
-    g_NetStru1_main.ProcessConnections();
-    g_NetStru1_main.AnnouncePlayer(player);
-
-    player->drop_deadline_tick16 = g_Server->tick16 - 1;
-
-    g_PlayersList->ProcessPlayerTimeouts();
-#else
-    KickPlayer(player);
-#endif
-}
-
-
-
 static AppMessageQueue g_AppMessages;
 static std::atomic<bool> g_AppQuitting{false};
 static std::atomic<int32_t> g_AppQuitCode{0};
@@ -448,8 +129,8 @@ void PostMainWindowMessage(uint32_t message, uintptr_t wparam, intptr_t lparam) 
         return;
     }
     MainWindow* mwnd = GetMainWindow();
-    if (mwnd != nullptr && mwnd->m_hWnd != nullptr) {
-        ::PostMessageA(mwnd->m_hWnd, WM_NULL, 0, 0);
+    if (mwnd != nullptr && mwnd->server_ui != nullptr) {
+        mwnd->server_ui->WakeEventLoop();
     }
 }
 
@@ -494,58 +175,6 @@ intptr_t MainWindow::DispatchAppMessage(uint32_t message, uintptr_t wParam, intp
     return res;
 }
 
-static PumpEventResult PumpOneWin32Event(uint32_t* out_message, bool wait, bool dispatch_interrupt, bool* out_interrupted) {
-    MSG msg{};
-    if (wait) {
-        int32_t ret = ::GetMessageA(&msg, nullptr, 0, 0);
-        if (ret <= 0) {
-            if (ret == 0) {
-                PostAppQuit(static_cast<int32_t>(msg.wParam));
-            }
-            if (out_message != nullptr) {
-                *out_message = WM_QUIT;
-            }
-            return PumpEventResult::kQuit;
-        }
-    } else {
-        if (::PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) == 0) {
-            return PumpEventResult::kNone;
-        }
-        if (msg.message == WM_QUIT) {
-            PostAppQuit(static_cast<int32_t>(msg.wParam));
-            ::PostQuitMessage(static_cast<int>(msg.wParam));
-            if (out_message != nullptr) {
-                *out_message = WM_QUIT;
-            }
-            return PumpEventResult::kQuit;
-        }
-    }
-
-    if (out_message != nullptr) {
-        *out_message = msg.message;
-    }
-
-    const bool interrupted = IsInterruptMessage(msg.message);
-    if (out_interrupted != nullptr && interrupted) {
-        *out_interrupted = true;
-    }
-    if (interrupted && !dispatch_interrupt && msg.message != WM_CLOSE) {
-        return PumpEventResult::kDispatched;
-    }
-
-    MainWindow* mwnd = GetMainWindow();
-    HWND dlg_hwnd = (mwnd != nullptr && mwnd->server_ctrl_dlg != nullptr)
-        ? mwnd->server_ctrl_dlg->m_hWnd
-        : nullptr;
-    if (dlg_hwnd != nullptr && ::IsDialogMessageA(dlg_hwnd, &msg)) {
-        return PumpEventResult::kDispatched;
-    }
-
-    ::TranslateMessage(&msg);
-    ::DispatchMessageA(&msg);
-    return PumpEventResult::kDispatched;
-}
-
 PumpEventResult PumpOneAppEvent(uint32_t* out_message, bool dispatch_interrupt, bool* out_interrupted) {
     if (out_interrupted != nullptr) {
         *out_interrupted = false;
@@ -576,7 +205,11 @@ PumpEventResult PumpOneAppEvent(uint32_t* out_message, bool dispatch_interrupt, 
     if (SdlPlatformIsActive()) {
         return SdlPlatformPumpOneEvent(out_message, /*wait=*/false, dispatch_interrupt, out_interrupted);
     }
-    return PumpOneWin32Event(out_message, /*wait=*/false, dispatch_interrupt, out_interrupted);
+    MainWindow* mwnd = GetMainWindow();
+    if (mwnd != nullptr && mwnd->server_ui != nullptr) {
+        return mwnd->server_ui->PumpOneEvent(out_message, /*wait=*/false, dispatch_interrupt, out_interrupted);
+    }
+    return PumpEventResult::kNone;
 }
 
 PumpEventResult WaitAndPumpOneAppEvent(uint32_t* out_message) {
@@ -602,12 +235,20 @@ PumpEventResult WaitAndPumpOneAppEvent(uint32_t* out_message) {
     if (SdlPlatformIsActive()) {
         return SdlPlatformPumpOneEvent(out_message, /*wait=*/true, /*dispatch_interrupt=*/true, nullptr);
     }
-    return PumpOneWin32Event(out_message, /*wait=*/true, /*dispatch_interrupt=*/true, nullptr);
+    MainWindow* mwnd = GetMainWindow();
+    if (mwnd != nullptr && mwnd->server_ui != nullptr) {
+        return mwnd->server_ui->PumpOneEvent(out_message, /*wait=*/true, /*dispatch_interrupt=*/true, nullptr);
+    }
+    return PumpEventResult::kNone;
 }
 
 int32_t MainWindow::SetWindowTextA(const char* text) {
     if (SdlPlatformIsActive()) {
         SdlPlatformSetTitle(text);
+        return 1;
+    }
+    if (this->server_ui != nullptr) {
+        this->server_ui->SetTitle(text);
         return 1;
     }
     return this->m_hWnd != nullptr ? ::SetWindowTextA(this->m_hWnd, text) : 0;
@@ -618,6 +259,10 @@ int32_t MainWindow::ShowWindow(int32_t cmd) {
         SdlPlatformShowWindow(cmd != SW_HIDE);
         return 1;
     }
+    if (this->server_ui != nullptr) {
+        this->server_ui->Show(cmd);
+        return 1;
+    }
     return this->m_hWnd != nullptr ? ::ShowWindow(this->m_hWnd, cmd) : 0;
 }
 
@@ -626,12 +271,19 @@ int32_t MainWindow::UpdateWindow() {
         MarkFrameDirty();
         return 1;
     }
+    if (this->server_ui != nullptr) {
+        this->server_ui->Update();
+        return 1;
+    }
     return this->m_hWnd != nullptr ? ::UpdateWindow(this->m_hWnd) : 0;
 }
 
 int32_t MainWindow::IsIconic() const {
     if (SdlPlatformIsActive()) {
         return SdlPlatformIsMinimized() ? 1 : 0;
+    }
+    if (this->server_ui != nullptr) {
+        return this->server_ui->IsWindowMinimized() ? 1 : 0;
     }
     return this->m_hWnd != nullptr ? ::IsIconic(this->m_hWnd) : 0;
 }
@@ -644,6 +296,18 @@ int32_t MainWindow::GetClientRect(LPRECT rc) const {
         int32_t w = 0;
         int32_t h = 0;
         SdlPlatformGetWindowSize(&w, &h);
+        rc->left = 0;
+        rc->top = 0;
+        rc->right = w;
+        rc->bottom = h;
+        return 1;
+    }
+    if (this->server_ui != nullptr) {
+        int32_t w = 0;
+        int32_t h = 0;
+        if (!this->server_ui->GetClientSize(&w, &h)) {
+            return 0;
+        }
         rc->left = 0;
         rc->top = 0;
         rc->right = w;
@@ -672,38 +336,28 @@ int32_t MainWindow::DestroyWindow() {
         }
         return 1;
     }
+    if (this->server_ui != nullptr) {
+        if (this->pending_delete) {
+            return 1;
+        }
+        this->pending_delete = true;
+        this->wndproc_depth++;
+        this->server_ui->Destroy();
+        if (!this->destroyed) {
+            this->OnDestroy();
+        }
+        this->m_hWnd = nullptr;
+        g_MainWndHWND = nullptr;
+        if (GameApp::theApp.main_window == this) {
+            GameApp::theApp.main_window = nullptr;
+        }
+        this->wndproc_depth--;
+        if (this->wndproc_depth == 0) {
+            delete this;
+        }
+        return 1;
+    }
     return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : 0;
-}
-
-LRESULT CALLBACK MainWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
-    MainWindow* self = nullptr;
-    if (message == WM_NCCREATE) {
-        CREATESTRUCTA* cs = reinterpret_cast<CREATESTRUCTA*>(lParam);
-        self = static_cast<MainWindow*>(cs->lpCreateParams);
-        self->m_hWnd = hwnd;
-        ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
-    } else {
-        self = reinterpret_cast<MainWindow*>(::GetWindowLongPtrA(hwnd, GWLP_USERDATA));
-    }
-
-    if (self != nullptr) {
-        self->wndproc_depth++;
-        LRESULT res = self->WindowProc(message, wParam, lParam);
-        if (message == WM_NCDESTROY) {
-            self->m_hWnd = nullptr;
-            ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, 0);
-            if (GameApp::theApp.main_window == self) {
-                GameApp::theApp.main_window = nullptr;
-            }
-            self->pending_delete = true;
-        }
-        self->wndproc_depth--;
-        if (self->wndproc_depth == 0 && self->pending_delete) {
-            delete self;
-        }
-        return res;
-    }
-    return ::DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
 intptr_t MainWindow::DispatchStandardMessage(uint32_t message, uintptr_t wParam, intptr_t lParam) {
@@ -715,8 +369,6 @@ intptr_t MainWindow::DispatchStandardMessage(uint32_t message, uintptr_t wParam,
     };
 
     switch (message) {
-    case WM_CREATE:
-        return this->OnCreate(reinterpret_cast<LPCREATESTRUCTA>(lParam));
     case WM_DESTROY:
         this->OnDestroy();
         return 0;
@@ -755,36 +407,6 @@ intptr_t MainWindow::DispatchStandardMessage(uint32_t message, uintptr_t wParam,
     case WM_SIZE:
         this->OnSize(static_cast<uint32_t>(wParam), LOWORD(lParam), HIWORD(lParam));
         return 0;
-    case WM_COMMAND:
-        if (HIWORD(wParam) == 0) {
-            switch (LOWORD(wParam)) {
-            case 0x9c4e:
-                this->BeginShutdown();
-                return 0;
-            case 0x9c4f:
-                this->ShowServerControlDialog();
-                return 0;
-#ifndef A2CLIENT
-            case 0x9c50:
-                this->MarkHatSessionEnded();
-                return 0;
-#endif
-            default:
-                break;
-            }
-        }
-        return def_proc();
-#ifndef A2CLIENT
-    case WM_SIZING:
-        this->OnSizing(static_cast<uint32_t>(wParam), reinterpret_cast<LPRECT>(lParam));
-        return 1;
-    case WM_NCMOUSEMOVE:
-        this->OnNcMouseMove(static_cast<uint32_t>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
-        return def_proc();
-    case WM_NCLBUTTONDOWN:
-        this->OnNcLButtonDown(static_cast<uint32_t>(wParam), Point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
-        return def_proc();
-#endif
     default:
         return def_proc();
     }
@@ -820,12 +442,15 @@ void MainWindow::OnSysKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
 
 // 483ea8 (client: 487b44)
 void MainWindow::OnDestroy() {
+    if (this->destroyed) {
+        return;
+    }
+    this->destroyed = true;
+
     SdlPlatformSetMouseRect(nullptr);
     SdlPlatformSetMouseGrab(false);
-    if (g_IsServer != 0 && this->server_ctrl_dlg != nullptr) {
-        this->server_ctrl_dlg->DestroyWindow();
-        delete this->server_ctrl_dlg;
-        this->server_ctrl_dlg = nullptr;
+    if (this->server_ui != nullptr) {
+        this->server_ui->CloseControlsDialog();
     }
 
     DiskFile file;
@@ -1503,16 +1128,6 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     }
 }
 
-// 495010 (client: none)
-void MainWindow::BeginShutdown() {
-#ifndef A2CLIENT
-    g_Server->KickAllPlayers();
-    this->shutdown_pending = 1;
-#else
-    PostMessage(WM_CLOSE, 0, 0);
-#endif
-}
-
 // 4863c6 (client: 48a067)
 void MainWindow::OnSetFocus(HWND /*old_wnd*/) {
     this->has_focus = 1;
@@ -1572,23 +1187,8 @@ void MainWindow::OnClose() {
     this->DestroyWindow();
 }
 
-// 495743 (client: none)
-void MainWindow::MarkHatSessionEnded() {
-    if (g_Server != nullptr) {
-        if (g_HatLLDriver.IsListen() == 0) {
-            g_Server->hat_disconnect_tick = 1;
-        }
-    }
-}
-
 // 494e8e (client: 4999e9)
 void MainWindow::OnSize(uint32_t /*nType*/, int32_t /*cx*/, int32_t /*cy*/) {
-    if (g_IsServer != 0) {
-        if (this->status_bar_hwnd != nullptr) {
-            ::SendMessageA(this->status_bar_hwnd, WM_SIZE, 0, 0);
-        }
-        this->SetControlPositions();
-    }
 }
 
 // 486391 (client: 48a02a)
@@ -1601,11 +1201,7 @@ int32_t MainWindow::OnSetCursor(HWND /*hwnd*/, uint32_t nHitTest, uint32_t /*mes
 #endif
         SetCursor((HCURSOR)nullptr);
     } else {
-#ifdef A2CLIENT
         SetCursor(LoadCursor(0, IDC_ARROW));
-#else
-        SetCursor(this->cursor_arrow);
-#endif
     }
     return 1;
 }
@@ -1741,34 +1337,6 @@ void MainWindow::UpdateMapRect() {
     }
 }
 
-#ifndef A2CLIENT
-// 495b9c (client: none)
-void MainWindow::OnNcMouseMove(uint32_t nHitTest, Point point) {
-    switch (nHitTest) {
-    case 4:
-    case 0xd:
-    case 0x11:
-        SetCursor(this->cursor_sizenwse);
-        break;
-    default:
-        SetCursor(this->cursor_arrow);
-        break;
-    case 10:
-    case 0xb:
-        SetCursor(this->cursor_sizewe);
-        break;
-    case 0xc:
-    case 0xf:
-        SetCursor(this->cursor_sizens);
-        break;
-    case 0xe:
-    case 0x10:
-        SetCursor(this->cursor_sizenesw);
-        break;
-    }
-}
-#endif
-
 // 48cca1 (client: 490e2b)
 void MainWindow::SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, int32_t tab) {
     this->item_cursor = new CCursor(str, 0x28, 0x28, 1000000000);
@@ -1793,56 +1361,6 @@ void MainWindow::OnPaint() {
     }
 }
 
-#ifndef A2CLIENT
-// 495ab2 (client: none)
-void MainWindow::OnSizing(uint32_t nSide, LPRECT rect) {
-    switch (nSide) {
-    case 1:
-    case 2:
-        SetCursor(this->cursor_sizewe);
-        break;
-    case 3:
-    case 6:
-        SetCursor(this->cursor_sizens);
-        break;
-    case 4:
-    case 8:
-        SetCursor(this->cursor_sizenwse);
-        break;
-    case 5:
-    case 7:
-        SetCursor(this->cursor_sizenesw);
-        break;
-    }
-
-    if (rect->right - rect->left < 0x110) {
-        rect->right = rect->left + 0x110;
-    }
-    if (rect->bottom - rect->top < 0x1ae) {
-        rect->bottom = rect->top + 0x1ae;
-    }
-}
-#endif
-
-// 4950c0 (client: 499be9)
-void MainWindow::ShowServerControlDialog() {
-    if (this->server_ctrl_dlg == nullptr) {
-        this->server_ctrl_dlg = new ServerControlDialog(nullptr);
-    }
-
-    if (this->server_ctrl_shown == 0) {
-        this->server_ctrl_dlg->Create(nullptr);
-        this->server_ctrl_dlg->shutdown_delay_text = StrFormat("%d", g_ServerConfig.shutdown_delay);
-        this->server_ctrl_dlg->UpdateData(false);
-    } else {
-        this->server_ctrl_dlg->SetActiveWindow();
-    }
-
-    this->server_ctrl_shown = 1;
-    this->server_ctrl_dlg->UpdateControlStates();
-}
-
-// 4919b1 client 49619e
 // 4919b1 (client: 49619e)
 void MainWindow::ProcessPlayersTick() {
 #ifndef A2CLIENT
@@ -1908,55 +1426,8 @@ void MainWindow::ClearVisualTree() {
     delete this->vis_famedocument;
 }
 
-// 484022 (client: 487cbe)
-int MainWindow::OnCreate(LPCREATESTRUCT /*lpCreateStruct*/) {
-    if (g_IsServer != 0) {
-        HINSTANCE hinst = ::GetModuleHandleA(nullptr);
-        this->status_bar_hwnd = ::CreateWindowExA(0, STATUSCLASSNAMEA, nullptr, 0x50008200, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0xe801)), hinst, nullptr);
-        this->log_list_box_hwnd = ::CreateWindowExA(WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7dde)), hinst, nullptr);
-        this->server_info_label_hwnd = ::CreateWindowExA(0, "STATIC", "", 0x5040000c, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7ddf)), hinst, nullptr);
-        this->map_status_label_hwnd = ::CreateWindowExA(0, "STATIC", "Map not loaded", 0x50400000, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7de0)), hinst, nullptr);
-        this->command_edit_hwnd = ::CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "", 0x50400480, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7de1)), hinst, nullptr);
-        if (this->command_edit_hwnd != nullptr) {
-            ::SetWindowSubclass(this->command_edit_hwnd, CommandEditSubclassProc, 1, reinterpret_cast<DWORD_PTR>(this));
-        }
-        this->players_list_box_hwnd = ::CreateWindowExA(WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50700040, 0, 0, 0, 0, this->m_hWnd, reinterpret_cast<HMENU>(static_cast<uintptr_t>(0x7de2)), hinst, nullptr);
-    }
-
-    return 0;
-}
-
-#ifndef A2CLIENT
-// 495c6e (client: none)
-void MainWindow::OnNcLButtonDown(uint32_t nHitTest, Point point) {
-    switch (nHitTest) {
-    case 4:
-    case 0xd:
-    case 0x11:
-        SetCursor(this->cursor_sizenwse);
-        break;
-    default:
-        SetCursor(this->cursor_arrow);
-        break;
-    case 10:
-    case 0xb:
-        SetCursor(this->cursor_sizewe);
-        break;
-    case 0xc:
-    case 0xf:
-        SetCursor(this->cursor_sizens);
-        break;
-    case 0xe:
-    case 0x10:
-        SetCursor(this->cursor_sizenesw);
-        break;
-    }
-}
-#endif
-
-
 // 4837e1 (client: 48750d)
-MainWindow::MainWindow() {
+MainWindow::MainWindow() : server_controls(this) {
     this->diplomacy_entries = new std::vector<DiplomacyEntry*>; //avoid struct with only one this field
 
     this->vis_root = nullptr;
@@ -2030,33 +1501,13 @@ MainWindow::MainWindow() {
         this->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
         this->has_focus = SdlPlatformHasFocus() ? 1 : 0;
     } else {
-        HINSTANCE hinst = ::GetModuleHandleA(nullptr);
-        static const char* kMainWndClass = "Allods2MainWnd";
-        WNDCLASSEXA wc = {};
-        wc.cbSize = sizeof(wc);
-        wc.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
-        wc.lpfnWndProc = &MainWindow::StaticWndProc;
-        wc.hInstance = hinst;
-        wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-        wc.hIcon = ::LoadIconA(hinst, MAKEINTRESOURCEA(109));
-        wc.lpszClassName = kMainWndClass;
-        ::RegisterClassExA(&wc);
-
-        ::InitCommonControls();
-        HMENU hmenu = ::LoadMenuA(hinst, MAKEINTRESOURCEA(0x65));
-        ::CreateWindowExA(0, kMainWndClass, "", WS_TILEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, resolution.x, resolution.y, nullptr, hmenu, hinst, this);
-#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
-        if (HMENU menu = ::GetMenu(this->m_hWnd)) {
-            ::AppendMenuA(menu, MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
-            ::DrawMenuBar(this->m_hWnd);
+        this->server_ui = CreateWin32ServerUI(this->server_controls);
+        if (this->server_ui != nullptr) {
+            this->server_ui->Create(this, resolution.x, resolution.y);
+            this->m_hWnd = static_cast<HWND>(this->server_ui->GetNativeHandle());
         }
-#endif
-        ::SetWindowPos(this->m_hWnd, nullptr, 0, 0, resolution.x, resolution.y, SWP_NOREPOSITION | SWP_NOMOVE);
-        this->SetControlPositions();
     }
 
-    this->server_ctrl_dlg = 0;
-    this->server_ctrl_shown = 0;
     this->music_player = nullptr;
     this->drag_entry = nullptr;
     this->drag_src_slot = -1;
@@ -2084,15 +1535,6 @@ MainWindow::MainWindow() {
     this->net_session.internet_game = 0;
 
     this->shutdown_pending = 0;
-
-#ifndef A2CLIENT
-    // the client class has no stored cursor handles (loaded on demand instead)
-    this->cursor_sizewe = LoadCursorA(0, IDC_SIZEWE);
-    this->cursor_sizens = LoadCursorA(0, IDC_SIZENS);
-    this->cursor_sizenwse = LoadCursorA(0, IDC_SIZENWSE);
-    this->cursor_sizenesw = LoadCursorA(0, IDC_SIZENESW);
-    this->cursor_arrow = LoadCursorA(0, IDC_ARROW);
-#endif
 }
 
 
@@ -2404,28 +1846,6 @@ int32_t SaveSettings() {
 }
 
 
-// 484127 (client: 487dc3)
-void MainWindow::SetControlPositions() {
-    Rect r;
-    this->GetClientRect(&r);
-    ::SetWindowPos(this->map_status_label_hwnd, nullptr, 0, 0, r.right, 40, SWP_NOREPOSITION);
-    ::SetWindowPos(this->players_list_box_hwnd, nullptr, 0, 40, 200, 240, SWP_NOREPOSITION);
-
-    RECT rl2{};
-    ::GetClientRect(this->players_list_box_hwnd, &rl2);
-    rl2.bottom += 6;
-
-    ::SetWindowPos(this->server_info_label_hwnd, nullptr, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
-    ::SetWindowPos(this->log_list_box_hwnd, nullptr, 0, rl2.bottom + 40, r.right, r.bottom - rl2.bottom - 80, SWP_NOREPOSITION);
-
-    RECT rl1{};
-    ::GetClientRect(this->log_list_box_hwnd, &rl1);
-    rl1.bottom += 6;
-
-    ::SetWindowPos(this->command_edit_hwnd, nullptr, 0, rl2.bottom + 40 + rl1.bottom, r.right, r.bottom - rl2.bottom - rl1.bottom - 60, SWP_NOREPOSITION);
-}
-
-
 #ifndef A2CLIENT
 // Game loop tick processing function
 // Called from GameApp::OnIdle when server is active
@@ -2457,38 +1877,10 @@ void MainWindow::IdleLoop() {
                 // Process network packets?
                 this->ServerTickPump();
                     
-                // Server shutdown notifications (message 0x0D).
-                if (g_ShutdownIn != 0x7FFFFFFF) {
-                    if (g_ShutdownIn < 6000000 && g_ShutdownIn > 1000) { // > 1 second
-                        int32_t tick_interval = this->game_tic_time * 16;
-                        if ((g_ShutdownIn % 60000) < tick_interval) {
-                            if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
-                                g_NetStru1_main.SendTeamNotify(0x0D, g_ShutdownIn / 1000, nullptr);
-                            }
-                        }
+                this->server_controls.TickShutdownCountdown(this->game_tic_time * 16);
 
-                        if (g_ShutdownIn < 60000) {
-                            int32_t tick_interval = this->game_tic_time * 16;
-                            if ((g_ShutdownIn % 15000) < tick_interval) {
-                                if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
-                                    g_NetStru1_main.SendTeamNotify(0x0D, g_ShutdownIn / 1000, nullptr);
-                                }
-                            }
-                        }
-                    }
-                        
-                    int32_t tick_interval = this->game_tic_time * 16;
-                    g_ShutdownIn -= tick_interval;
-                        
-                    if (g_ShutdownIn < 0) {
-                        g_ShutdownIn = 0;
-                        g_Server->KickAllPlayers();
-                        this->shutdown_pending = 1;
-                    }
-                }
-                
-                if (this->server_ctrl_shown != 0) {
-                    this->server_ctrl_dlg->UpdateControlStates();
+                if (this->server_ui != nullptr) {
+                    this->server_ui->RefreshControlStates();
                 }
                 
                 // Check if should shut down.
@@ -2638,127 +2030,19 @@ void MainWindow::IdleLoop() {
 
 // 484259 (client: 487ef5)
 void MainWindow::ServerTickPump() {
-    if (!g_Server) {
+    if (g_Server == nullptr || this->server_ui == nullptr) {
         return;
     }
 
-    int32_t sredne = 0;
-    if (g_Server->tic16) {
-        sredne = g_Server->total_ms / g_Server->tic16 / 10;
-    }
+    ServerStatusSnapshot status = this->server_controls.GetStatusSnapshot();
+    this->server_ui->RefreshStatus(status);
 
-    char buf[2560];
+    std::vector<ServerPlayerEntry> players = this->server_controls.GetHumanPlayers();
+    this->server_ui->RefreshPlayers(players);
 
-    if (g_Server->object_lists->sack_list) {
-        std::string str;
-        str = StrFormat(txt_patch.GetLine(66), g_PlayersList->CountHumanPlayers(),
-                                            IntSize(g_ServerUnits->unit_list),
-                                            IntSize(*g_Server->object_lists->building_list),
-                                            IntSize(g_Server->object_lists->units_list->unit_list),
-                                            IntSize(g_Server->object_lists->sack_list->list),
-                                            g_Server->last_window_ms / 10,
-                                            sredne,
-                                            this->current_map_name.c_str(),
-                                            txt_main.GetLine(108 + this->game_speed));
-        Cp866ToCp1251(str.c_str(), buf);
-        SetDlgItemText(0x7de0, buf);
-    }
-
-    std::string t;
-    int sel = static_cast<int>(::SendMessageA(this->players_list_box_hwnd, LB_GETCURSEL, 0, 0));
-    char sel_buf[256] = {};
-    if (sel >= 0) {
-        ::SendMessageA(this->players_list_box_hwnd, LB_GETTEXT, sel, reinterpret_cast<LPARAM>(sel_buf));
-    }
-
-    ::SendMessageA(this->players_list_box_hwnd, LB_RESETCONTENT, 0, 0);
-
-    for (Player* pl : g_PlayersList->list) {
-        if (pl->is_ai == 0) {
-            std::string s = pl->name;
-            if (pl->is_logged_in == 0) {
-                s = "(-)" + s;
-            }
-            Cp866ToCp1251(s.c_str(), buf);
-            ::SendMessageA(this->players_list_box_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(buf));
-        }
-    }
-
-    // Unconditional (484534): with nothing selected before the refill the empty string selects
-    // the first entry.
-    ::SendMessageA(this->players_list_box_hwnd, LB_SELECTSTRING, 0, reinterpret_cast<LPARAM>(sel_buf));
-
-    sel = static_cast<int>(::SendMessageA(this->players_list_box_hwnd, LB_GETCURSEL, 0, 0));
-
-    Player* selpl = nullptr;
-    
-    if (sel >= 0) {
-        int i = 0;
-        for (Player* pl : g_PlayersList->list) {
-            if (pl->is_ai == 0) {
-                if (i == sel) {
-                    selpl = pl;
-                    break;
-                }
-                i++;
-            }
-        }
-    }
-
-    if (!selpl) {
-        SetDlgItemText(0x7ddf, "");
-    } else {
-        std::string local_a54;
-        std::string local_a44;
-        std::string stat1;
-        std::string stat2;
-
-        NetClientPeer* con = g_NetStru1_main.GetClientByPlayerID(selpl->player_id);
-        if (con) {
-            uint32_t conid = con->GetUid();
-            if (g_CLlDriver.GetProvider() == PROVIDER_HAT_TCP) {
-                con = g_NetStru1_main.GetClientByLowUid(conid & 0x3fff);
-                local_a54 = con->str;
-                local_a44 = reinterpret_cast<const char*>(con->buf);
-            }
-            ConnStatInfo* stat;
-            if (MapLookup(g_NetStru1_main.client_stat, conid, stat)) {
-                stat1 = StrFormat("%d:%02d:%02d", stat->time / 3600, (stat->time % 3600) / 60, stat->time % 60);
-
-                int bs = 0;
-                if (stat->time) {
-                    bs = stat->total_bytes / stat->time;
-                }
-
-                stat2 = StrFormat("%d/%d/%d", stat->cur_bs, bs, stat->max_bs);
-            }
-        }
-
-        int32_t xpos = 0;
-        int32_t ypos = 0;
-        if (selpl->main_unit) {
-            xpos = selpl->main_unit->position->GetX();
-            ypos = selpl->main_unit->position->GetY();
-        }
-        std::string txt;
-        txt = StrFormat(txt_patch.GetLine(67),
-            selpl->name.c_str(), "\n",
-            local_a54.c_str(), "\n",
-            local_a44.c_str(), "\n",
-            selpl->hat_player_id, selpl->flags, "\n",
-            (int16_t)selpl->player_id, "\n",
-            selpl->monster_kills, "\n",
-            selpl->player_kills, "\n",
-            selpl->frags, "\n",
-            selpl->deaths, "\n",
-            selpl->money, "\n",
-            xpos, ypos, "\n",
-            stat1.c_str(), "\n",
-            stat2.c_str());
-
-        Cp866ToCp1251(txt.c_str(), buf);
-        SetDlgItemText(0x7ddf, buf);
-    }
+    int32_t selected_index = this->server_ui->GetSelectedPlayerIndex();
+    ServerPlayerDetails details = this->server_controls.GetPlayerDetailsByIndex(selected_index);
+    this->server_ui->RefreshSelectedPlayerDetails(details);
 }
 
 
@@ -4756,11 +4040,10 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                 free((void*)wParam);
             }
         } else {
-            char buf[2048];
-            atoi((const char*)wParam); // dead call in the original binary, result unused
-            Cp866ToCp1251((const char*)wParam, buf);
-            LRESULT idx = ::SendMessageA(this->log_list_box_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(buf));
-            ::SendMessageA(this->log_list_box_hwnd, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+            if (this->server_ui != nullptr) {
+                this->server_ui->AppendLogLine(reinterpret_cast<const char*>(wParam));
+            }
+            free(reinterpret_cast<void*>(wParam));
         }
         break;
 
