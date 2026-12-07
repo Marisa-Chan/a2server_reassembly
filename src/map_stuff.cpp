@@ -2405,6 +2405,7 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
     int32_t max_y = (std::min)(static_cast<int32_t>(this->map_max_y), static_cast<int32_t>(origin.y) + static_cast<int32_t>(building->height));
 
     PosYX candidates[64];
+    bool candidate_free[64];
     int32_t candidate_count = 0;
     bool any_free_candidate = false;
     uint16_t min_dist = 0xFFFF;
@@ -2412,14 +2413,17 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
     for (int32_t y = min_y; y <= max_y; y++) {
         for (int32_t x = min_x; x <= max_x; x++) {
             PosYX p(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-            if (building->IsAdjacent(p) && this->IsCellPassableStatic(unit, p.val) != 0) {
+            if (this->IsCellPassableStatic(unit, p.val) != 0 && building->IsAdjacent(p)) {
                 if (candidate_count < 64) {
-                    candidates[candidate_count++] = p;
+                    bool is_free = this->IsCellPassableDynamicIgnoringSelf(unit, p.val) != 0;
+                    candidates[candidate_count] = p;
+                    candidate_free[candidate_count] = is_free;
+                    candidate_count++;
                     uint16_t d = static_cast<uint16_t>(this->ChebyshevDistanceXY(cur.x, cur.y, p.x, p.y));
                     if (d < min_dist) {
                         min_dist = d;
                     }
-                    if (this->IsCellPassableDynamicIgnoringSelf(unit, p.val) != 0) {
+                    if (is_free) {
                         any_free_candidate = true;
                     }
                 }
@@ -2432,29 +2436,21 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
         return;
     }
 
-    this->static_queue_count = 0;
-    this->dynamic_queue_count = 0;
-    this->path_queue_scratch[0] = cur.x;
-    this->path_queue_scratch[0x1000] = cur.y;
-    this->static_queue_count = 1;
+    int32_t cond_flag = (unit->MovementType() == 1) ? 1 : 0;
+    int32_t min_step_cost = (cond_flag != 0) ? (std::min)(this->walk_cost[5], this->walk_cost[10]) : 2;
+    if (min_step_cost < 1) {
+        min_step_cost = 1;
+    }
 
-    uint16_t ring = 0;
+    auto run_flood = [&](int32_t ring_limit, bool full_clear) -> bool {
+        this->static_queue_count = 0;
+        this->dynamic_queue_count = 0;
+        this->path_queue_scratch[0] = cur.x;
+        this->path_queue_scratch[0x1000] = cur.y;
+        this->static_queue_count = 1;
 
-    if (unit_size == 1) {
-        this->path_queue_static[0] = cur;
-        uint8_t flag_byte = unit->eye->path_mask;
-        int32_t cond_flag = (unit->MovementType() == 1) ? 1 : 0;
-
-        int32_t extra = min_dist >> 2;
-        if (extra < this->static_scan_ahead) {
-            extra = this->static_scan_ahead;
-        }
-        int32_t ring_limit = min_dist + extra;
-
-        if (unit->pOwner->is_ai == 0) {
-            ring_limit = 1000;
+        if (full_clear) {
             memset(this->path_cost, 0xFF, 0x20000);
-            *this->GetCostGridAt(cur.x, cur.y) = 0;
         } else {
             int32_t cur_packed = cur.val;
             int32_t half_width = (ring_limit << 8) + ring_limit + 0x200;
@@ -2467,67 +2463,90 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
                 hi = 0x10000;
             }
             memset(this->path_cost + lo, 0xFF, (hi - lo) * 2);
-            *this->GetCostGridAt(cur.x, cur.y) = 0;
         }
-
-        int32_t stop_ring = ring_limit;
-        while (this->static_queue_count != 0 && static_cast<int32_t>(ring) < stop_ring) {
-            this->dynamic_queue_count = 0;
-            for (int32_t i = 0; i < this->static_queue_count; i++) {
-                this->RelaxStaticMapToDynamicQueue(unit, this->path_queue_static[i], flag_byte, cond_flag);
-            }
-            this->static_queue_count = 0;
-            for (int32_t i = 0; i < this->dynamic_queue_count; i++) {
-                this->RelaxStaticMapToStaticQueue(unit, this->path_queue_dynamic[i], flag_byte, cond_flag);
-            }
-            ring += 2;
-
-            if (stop_ring == ring_limit) {
-                for (int32_t c = 0; c < candidate_count; c++) {
-                    if (this->path_cost[candidates[c].val] != 0xFFFF) {
-                        if (!any_free_candidate || this->IsCellPassableDynamicIgnoringSelf(unit, candidates[c].val) != 0) {
-                            stop_ring = (std::min)(ring_limit, static_cast<int32_t>(ring) + 6);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        int32_t ring_limit = (unit->pOwner->is_ai == 0) ? 1000 : (min_dist + this->static_scan_ahead);
-        memset(this->path_cost, 0xFF, 0x20000);
         *this->GetCostGridAt(cur.x, cur.y) = 0;
 
+        uint16_t ring = 0;
         int32_t stop_ring = ring_limit;
-        while (this->static_queue_count != 0 && static_cast<int32_t>(ring) < stop_ring) {
-            this->dynamic_queue_count = 0;
-            for (int32_t i = 0; i < this->static_queue_count; i++) {
-                this->ExpandStaticCostsToDynamicQueue(unit, this->path_queue_scratch[i], this->path_queue_scratch[0x1000 + i]);
-            }
-            this->static_queue_count = 0;
-            for (int32_t i = 0; i < this->dynamic_queue_count; i++) {
-                this->ExpandStaticCostsToStaticQueue(unit, this->path_queue_scratch[0x2000 + i], this->path_queue_scratch[0x3000 + i]);
-            }
-            ring += 2;
+        bool reached_any = false;
 
-            if (stop_ring == ring_limit) {
+        if (unit_size == 1) {
+            this->path_queue_static[0] = cur;
+            uint8_t flag_byte = unit->eye->path_mask;
+
+            while (this->static_queue_count != 0 && static_cast<int32_t>(ring) < stop_ring) {
+                this->dynamic_queue_count = 0;
+                for (int32_t i = 0; i < this->static_queue_count; i++) {
+                    this->RelaxStaticMapToDynamicQueue(unit, this->path_queue_static[i], flag_byte, cond_flag);
+                }
+                this->static_queue_count = 0;
+                for (int32_t i = 0; i < this->dynamic_queue_count; i++) {
+                    this->RelaxStaticMapToStaticQueue(unit, this->path_queue_dynamic[i], flag_byte, cond_flag);
+                }
+                ring += 2;
+
+                uint16_t best_target_cost = 0xFFFF;
                 for (int32_t c = 0; c < candidate_count; c++) {
-                    if (this->path_cost[candidates[c].val] != 0xFFFF) {
-                        if (!any_free_candidate || this->IsCellPassableDynamicIgnoringSelf(unit, candidates[c].val) != 0) {
-                            stop_ring = (std::min)(ring_limit, static_cast<int32_t>(ring) + 6);
-                            break;
+                    uint16_t cost = this->path_cost[candidates[c].val];
+                    if (cost != 0xFFFF) {
+                        reached_any = true;
+                        if ((!any_free_candidate || candidate_free[c]) && cost < best_target_cost) {
+                            best_target_cost = cost;
                         }
                     }
                 }
+                if (best_target_cost != 0xFFFF) {
+                    int32_t max_useful_ring = (static_cast<int32_t>(best_target_cost) + min_step_cost - 1) / min_step_cost;
+                    stop_ring = (std::min)(stop_ring, (std::min)(static_cast<int32_t>(ring) + 2, max_useful_ring));
+                }
+            }
+        } else {
+            while (this->static_queue_count != 0 && static_cast<int32_t>(ring) < stop_ring) {
+                this->dynamic_queue_count = 0;
+                for (int32_t i = 0; i < this->static_queue_count; i++) {
+                    this->ExpandStaticCostsToDynamicQueue(unit, this->path_queue_scratch[i], this->path_queue_scratch[0x1000 + i]);
+                }
+                this->static_queue_count = 0;
+                for (int32_t i = 0; i < this->dynamic_queue_count; i++) {
+                    this->ExpandStaticCostsToStaticQueue(unit, this->path_queue_scratch[0x2000 + i], this->path_queue_scratch[0x3000 + i]);
+                }
+                ring += 2;
+
+                uint16_t best_target_cost = 0xFFFF;
+                for (int32_t c = 0; c < candidate_count; c++) {
+                    uint16_t cost = this->path_cost[candidates[c].val];
+                    if (cost != 0xFFFF) {
+                        reached_any = true;
+                        if ((!any_free_candidate || candidate_free[c]) && cost < best_target_cost) {
+                            best_target_cost = cost;
+                        }
+                    }
+                }
+                if (best_target_cost != 0xFFFF) {
+                    int32_t max_useful_ring = (static_cast<int32_t>(best_target_cost) + min_step_cost - 1) / min_step_cost;
+                    stop_ring = (std::min)(stop_ring, (std::min)(static_cast<int32_t>(ring) + 2, max_useful_ring));
+                }
             }
         }
+        return reached_any;
+    };
+
+    int32_t extra = min_dist >> 2;
+    if (extra < this->static_scan_ahead) {
+        extra = this->static_scan_ahead;
+    }
+    int32_t bounded_limit = min_dist + extra;
+
+    bool reached = run_flood(bounded_limit, unit_size != 1);
+    if (!reached && unit->pOwner->is_ai == 0 && bounded_limit < 1000) {
+        run_flood(1000, true);
     }
 
     uint16_t best_cost = 0xFFFF;
     PosYX best_yx(0);
     for (int32_t c = 0; c < candidate_count; c++) {
         uint16_t cost = this->path_cost[candidates[c].val];
-        if (cost < best_cost && this->IsCellPassableDynamicIgnoringSelf(unit, candidates[c].val) != 0) {
+        if (candidate_free[c] && cost < best_cost) {
             best_cost = cost;
             best_yx = candidates[c];
         }

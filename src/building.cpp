@@ -193,27 +193,47 @@ uint8_t Building::DistanceTo(PosYX pos) const {
     }
 
     PosYX origin = this->position->GetYX();
+    int32_t ox = static_cast<int32_t>(origin.x);
+    int32_t oy = static_cast<int32_t>(origin.y);
+    int32_t px = static_cast<int32_t>(pos.x);
+    int32_t py = static_cast<int32_t>(pos.y);
+
     uint32_t mask = this->tiles_mask & this->unpassable_mask;
     if (mask == 0) {
         mask = this->tiles_mask;
     }
 
     if (this->width == 0 || this->height == 0 || mask == 0) {
-        int32_t dx = std::abs(static_cast<int32_t>(pos.x) - static_cast<int32_t>(origin.x));
-        int32_t dy = std::abs(static_cast<int32_t>(pos.y) - static_cast<int32_t>(origin.y));
+        int32_t dx = std::abs(px - ox);
+        int32_t dy = std::abs(py - oy);
         return static_cast<uint8_t>((std::max)(dx, dy));
+    }
+
+    int32_t w = static_cast<int32_t>(this->width);
+    int32_t h = static_cast<int32_t>(this->height);
+    int32_t dx = (px < ox) ? (ox - px) : (px >= ox + w ? px - (ox + w - 1) : 0);
+    int32_t dy = (py < oy) ? (oy - py) : (py >= oy + h ? py - (oy + h - 1) : 0);
+    uint8_t box_dist = static_cast<uint8_t>((std::max)(dx, dy));
+
+    int32_t area = w * h;
+    uint32_t full_mask = (area >= 32) ? 0xFFFFFFFFu : ((1u << area) - 1u);
+    if ((mask & full_mask) == full_mask) {
+        return box_dist;
     }
 
     uint8_t best_dist = 0xFF;
     int32_t bit_index = 0;
-    for (int32_t row = 0; row < this->height; row++) {
-        for (int32_t col = 0; col < this->width; col++) {
+    for (int32_t row = 0; row < h; row++) {
+        for (int32_t col = 0; col < w; col++) {
             if (bit_index < 32 && (mask & (1u << bit_index)) != 0) {
-                int32_t dx = std::abs(static_cast<int32_t>(pos.x) - (static_cast<int32_t>(origin.x) + col));
-                int32_t dy = std::abs(static_cast<int32_t>(pos.y) - (static_cast<int32_t>(origin.y) + row));
-                uint8_t dist = static_cast<uint8_t>((std::max)(dx, dy));
+                int32_t cdx = std::abs(px - (ox + col));
+                int32_t cdy = std::abs(py - (oy + row));
+                uint8_t dist = static_cast<uint8_t>((std::max)(cdx, cdy));
                 if (dist < best_dist) {
                     best_dist = dist;
+                    if (best_dist == box_dist) {
+                        return best_dist;
+                    }
                 }
             }
             bit_index++;
@@ -223,7 +243,51 @@ uint8_t Building::DistanceTo(PosYX pos) const {
 }
 
 bool Building::IsAdjacent(PosYX pos) const {
-    return this->DistanceTo(pos) <= 1;
+    if (this->position == nullptr) {
+        return false;
+    }
+
+    PosYX origin = this->position->GetYX();
+    int32_t ox = static_cast<int32_t>(origin.x);
+    int32_t oy = static_cast<int32_t>(origin.y);
+    int32_t px = static_cast<int32_t>(pos.x);
+    int32_t py = static_cast<int32_t>(pos.y);
+
+    uint32_t mask = this->tiles_mask & this->unpassable_mask;
+    if (mask == 0) {
+        mask = this->tiles_mask;
+    }
+
+    int32_t w = static_cast<int32_t>(this->width);
+    int32_t h = static_cast<int32_t>(this->height);
+    if (w == 0 || h == 0 || mask == 0) {
+        return std::abs(px - ox) <= 1 && std::abs(py - oy) <= 1;
+    }
+
+    if (px + 1 < ox || px > ox + w || py + 1 < oy || py > oy + h) {
+        return false;
+    }
+
+    int32_t area = w * h;
+    uint32_t full_mask = (area >= 32) ? 0xFFFFFFFFu : ((1u << area) - 1u);
+    if ((mask & full_mask) == full_mask) {
+        return true;
+    }
+
+    int32_t r0 = (std::max)(0, py - 1 - oy);
+    int32_t r1 = (std::min)(h - 1, py + 1 - oy);
+    int32_t c0 = (std::max)(0, px - 1 - ox);
+    int32_t c1 = (std::min)(w - 1, px + 1 - ox);
+    for (int32_t row = r0; row <= r1; row++) {
+        int32_t row_base = row * w;
+        for (int32_t col = c0; col <= c1; col++) {
+            int32_t bit_index = row_base + col;
+            if (bit_index < 32 && (mask & (1u << bit_index)) != 0) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 PosYX Building::NearestTileTo(PosYX pos) const {
@@ -232,26 +296,41 @@ PosYX Building::NearestTileTo(PosYX pos) const {
     }
 
     PosYX origin = this->position->GetYX();
+    int32_t ox = static_cast<int32_t>(origin.x);
+    int32_t oy = static_cast<int32_t>(origin.y);
+    int32_t px = static_cast<int32_t>(pos.x);
+    int32_t py = static_cast<int32_t>(pos.y);
+
     uint32_t mask = this->tiles_mask & this->unpassable_mask;
     if (mask == 0) {
         mask = this->tiles_mask;
     }
 
-    if (this->width == 0 || this->height == 0 || mask == 0) {
+    int32_t w = static_cast<int32_t>(this->width);
+    int32_t h = static_cast<int32_t>(this->height);
+    if (w == 0 || h == 0 || mask == 0) {
         return origin;
+    }
+
+    int32_t area = w * h;
+    uint32_t full_mask = (area >= 32) ? 0xFFFFFFFFu : ((1u << area) - 1u);
+    if ((mask & full_mask) == full_mask) {
+        int32_t cx = (std::max)(ox, (std::min)(ox + w - 1, px));
+        int32_t cy = (std::max)(oy, (std::min)(oy + h - 1, py));
+        return PosYX(static_cast<uint8_t>(cx), static_cast<uint8_t>(cy));
     }
 
     uint8_t best_dist = 0xFF;
     int32_t best_euclid = 0x7FFFFFFF;
     PosYX best_pos = origin;
     int32_t bit_index = 0;
-    for (int32_t row = 0; row < this->height; row++) {
-        for (int32_t col = 0; col < this->width; col++) {
+    for (int32_t row = 0; row < h; row++) {
+        for (int32_t col = 0; col < w; col++) {
             if (bit_index < 32 && (mask & (1u << bit_index)) != 0) {
-                int32_t tx = static_cast<int32_t>(origin.x) + col;
-                int32_t ty = static_cast<int32_t>(origin.y) + row;
-                int32_t dx = std::abs(static_cast<int32_t>(pos.x) - tx);
-                int32_t dy = std::abs(static_cast<int32_t>(pos.y) - ty);
+                int32_t tx = ox + col;
+                int32_t ty = oy + row;
+                int32_t dx = std::abs(px - tx);
+                int32_t dy = std::abs(py - ty);
                 uint8_t dist = static_cast<uint8_t>((std::max)(dx, dy));
                 int32_t euclid = dx * dx + dy * dy;
                 if (dist < best_dist || (dist == best_dist && euclid < best_euclid)) {

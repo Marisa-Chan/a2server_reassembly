@@ -3355,9 +3355,15 @@ void World::DoIdleFidget(Unit* unit) {
 // 5aab85 (client: 578cf5) - resume moving toward the unit's current command target.
 void World::ApproachBuilding(Unit* unit_same, Unit* unit) {
     Building* building = unit->ai_state->enter_building;
-    if (building == nullptr || g_Server->object_lists == nullptr || g_Server->object_lists->building_list == nullptr || !ListContains(*g_Server->object_lists->building_list, building)) {
+    if (building == nullptr) {
         this->ResetUnitToIdle(unit);
         return;
+    }
+    if (this->map_stuff->GetBuildingAt(unit->ai_state->command_to) != building) {
+        if (g_Server->object_lists == nullptr || g_Server->object_lists->building_list == nullptr || !ListContains(*g_Server->object_lists->building_list, building)) {
+            this->ResetUnitToIdle(unit);
+            return;
+        }
     }
 
     PosYX cur_pos = unit->position->GetYX();
