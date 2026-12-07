@@ -6040,26 +6040,26 @@ void MainWindow::RemoteGameIdle() {
             g_RemoteTimestamp = GetTicksMs();
         }
 
-        if (g_mousept.GetSelectState() == 0 && this->dialogsMask == DIALOG_MASK_INGAME) {
-            if (g_mousept.GetX() == 0) {
-                this->vis_map_context->ScrollMapX(-1);
-            }
-
-            if (g_mousept.GetY() == 0) {
-                this->vis_map_context->ScrollMapY(-1);
-            }
-
-            if (g_mousept.GetX() >= g_ScreenSize.right - 2) {
-                this->vis_map_context->ScrollMapX(1);
-            }
-
-            if (g_mousept.GetY() >= g_ScreenSize.bottom - 2) {
-                this->vis_map_context->ScrollMapY(1);
-            }
-        }
-
         if (this->has_focus != 0) {
             if (ShouldRenderFrame()) {
+                if (g_mousept.GetSelectState() == 0 && this->dialogsMask == DIALOG_MASK_INGAME) {
+                    if (g_mousept.GetX() == 0) {
+                        this->vis_map_context->ScrollMapX(-1);
+                    }
+
+                    if (g_mousept.GetY() == 0) {
+                        this->vis_map_context->ScrollMapY(-1);
+                    }
+
+                    if (g_mousept.GetX() >= g_ScreenSize.right - 2) {
+                        this->vis_map_context->ScrollMapX(1);
+                    }
+
+                    if (g_mousept.GetY() >= g_ScreenSize.bottom - 2) {
+                        this->vis_map_context->ScrollMapY(1);
+                    }
+                }
+
                 this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
             } else {
                 SleepMs(1);
@@ -6094,37 +6094,37 @@ void MainWindow::SingleGameTimedIdle() {
     }
 
 
-    if (g_mousept.GetSelectState() == 0 && this->dialogsMask == DIALOG_MASK_INGAME) {
-        bool scroll = false;
-
-        if (g_mousept.GetX() == 0) {
-            this->vis_map_context->ScrollMapX(-1);
-            scroll = true;
-        }
-
-
-        if (g_mousept.GetY() == 0) {
-            this->vis_map_context->ScrollMapY(-1);
-            scroll = true;
-        }
-
-        if (g_mousept.GetX() >= g_ScreenSize.right - 2) {
-            this->vis_map_context->ScrollMapX(1);
-            scroll = true;
-        }
-
-        if (g_mousept.GetY() >= g_ScreenSize.bottom - 2) {
-            this->vis_map_context->ScrollMapY(1);
-            scroll = true;
-        }
-
-        if (scroll) {
-            this->vis_minimap->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
-        }
-    }
-
     if (this->has_focus != 0) {
         if (ShouldRenderFrame()) {
+            if (g_mousept.GetSelectState() == 0 && this->dialogsMask == DIALOG_MASK_INGAME) {
+                bool scroll = false;
+
+                if (g_mousept.GetX() == 0) {
+                    this->vis_map_context->ScrollMapX(-1);
+                    scroll = true;
+                }
+
+
+                if (g_mousept.GetY() == 0) {
+                    this->vis_map_context->ScrollMapY(-1);
+                    scroll = true;
+                }
+
+                if (g_mousept.GetX() >= g_ScreenSize.right - 2) {
+                    this->vis_map_context->ScrollMapX(1);
+                    scroll = true;
+                }
+
+                if (g_mousept.GetY() >= g_ScreenSize.bottom - 2) {
+                    this->vis_map_context->ScrollMapY(1);
+                    scroll = true;
+                }
+
+                if (scroll) {
+                    this->vis_minimap->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
+                }
+            }
+
             this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
         } else {
             SleepMs(1);
@@ -6148,35 +6148,35 @@ void MainWindow::SingleGameIdle() {
     g_mousept.Update();
 
 
-    if (g_mousept.GetSelectState() == 0 && this->dialogsMask == DIALOG_MASK_INGAME) {
-        bool scroll = false;
-
-        if (g_mousept.GetX() == 0) {
-            this->vis_map_context->ScrollMapX(-1);
-            scroll = true;
-        }
-
-        if (g_mousept.GetY() == 0) {
-            this->vis_map_context->ScrollMapY(-1);
-            scroll = true;
-        }
-
-        if (g_mousept.GetX() >= g_ScreenSize.right - 2) {
-            this->vis_map_context->ScrollMapX(1);
-            scroll = true;
-        }
-
-        if (g_mousept.GetY() >= g_ScreenSize.bottom - 2) {
-            this->vis_map_context->ScrollMapY(1);
-            scroll = true;
-        }
-
-        if (scroll) {
-            this->vis_minimap->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
-        }
-    }
-
     if (this->has_focus != 0 && ShouldRenderFrame()) {
+        if (g_mousept.GetSelectState() == 0 && this->dialogsMask == DIALOG_MASK_INGAME) {
+            bool scroll = false;
+
+            if (g_mousept.GetX() == 0) {
+                this->vis_map_context->ScrollMapX(-1);
+                scroll = true;
+            }
+
+            if (g_mousept.GetY() == 0) {
+                this->vis_map_context->ScrollMapY(-1);
+                scroll = true;
+            }
+
+            if (g_mousept.GetX() >= g_ScreenSize.right - 2) {
+                this->vis_map_context->ScrollMapX(1);
+                scroll = true;
+            }
+
+            if (g_mousept.GetY() >= g_ScreenSize.bottom - 2) {
+                this->vis_map_context->ScrollMapY(1);
+                scroll = true;
+            }
+
+            if (scroll) {
+                this->vis_minimap->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
+            }
+        }
+
         this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
         #ifndef A2CLIENT
         SaveScreenshot();
