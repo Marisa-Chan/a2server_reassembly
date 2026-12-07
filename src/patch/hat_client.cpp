@@ -29,6 +29,7 @@
 #include "client_config.h"
 #include "config_new.h"
 #include "tangar_log.h"
+#include "../cli.h"
 #include "../game_app.h"
 #include "../gfx.h"
 #include "../lib/happyhttp.h"
@@ -1225,7 +1226,7 @@ bool InstallStagedFile(const std::string& stage_path, const std::string& dst_pat
 
 void SpawnRestartAndExit(const char* exe_path) {
     std::string newcmd = GetCommandLineA();
-    if (strstr(newcmd.c_str(), "-delay") == nullptr) {
+    if (!g_Cli.has_delay) {
         newcmd += " -delay 4000";
     }
     std::vector<char> cmd_buf(newcmd.begin(), newcmd.end());

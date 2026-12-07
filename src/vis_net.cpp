@@ -5,6 +5,7 @@
 #include "core/time_util.h"
 
 #include "server.h"
+#include "cli.h"
 #include "main_window.h"
 #include "gfx.h"
 #include "mouse.h"
@@ -1098,8 +1099,7 @@ void VisServerScreen::OnCreate() {
     this->AddChild(save_on_server);
 
     int32_t checked = 1;
-    if (strstr(GameApp::theApp.m_lpCmdLine, "-saveonserver") != nullptr
-        || strstr(GameApp::theApp.m_lpCmdLine, "-internetserver") != nullptr) {
+    if (g_Cli.save_on_server || g_Cli.internet_server) {
         g_Server->save_on_server = 0;
     }
     if (g_Server->save_on_server != 0) {

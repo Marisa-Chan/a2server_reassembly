@@ -9,6 +9,8 @@
 
 #include <dbghelp.h> // must be included after windows.h
 
+#include "cli.h"
+
 int       a2_argc;
 const char** a2_argv;
 uint8_t a2_mbctype[257];
@@ -29,31 +31,8 @@ static void RedirectStdioToConsole() {
     freopen_s(&f, "CONIN$", "r", stdin);
 }
 
-static bool HasConsoleFlag() {
-    const char* cli = GetCommandLineA();
-    if (cli == nullptr) {
-        return false;
-    }
-    const char* p = cli;
-    while (*p != '\0') {
-        while (*p == ' ' || *p == '\t' || *p == '"') {
-            p++;
-        }
-        const char* tok = p;
-        while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '"') {
-            p++;
-        }
-        size_t len = static_cast<size_t>(p - tok);
-        if ((len == 8 && strncmp(tok, "-console", 8) == 0) ||
-            (len == 9 && strncmp(tok, "--console", 9) == 0)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static void InitGuiConsole() {
-    if (HasConsoleFlag()) {
+    if (g_Cli.console) {
         if (GetConsoleWindow() == nullptr && !AttachConsole(ATTACH_PARENT_PROCESS)) {
             AllocConsole();
         }
@@ -174,9 +153,9 @@ void SetExceptionFilter() {
     SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&ExceptionHandler);
 }
 
-int GameAppWinMain(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow);
+int GameAppWinMain(HINSTANCE hInstance, int nCmdShow);
 
-int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE /*hInstPrev*/, PSTR cmdline, int cmdshow) {
+int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE /*hInstPrev*/, PSTR /*cmdline*/, int cmdshow) {
     memset(a2_pioinfo, 0, sizeof(a2_pioinfo));
     memset(a2_mbctype, 0, sizeof(a2_mbctype));
     a2_stdout = stdout;
@@ -184,8 +163,16 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE /*hInstPrev*/, PSTR cmdline, int
     a2_argc = __argc;
     a2_argv = (const char**)__argv;
 
+    InitCli(__argc, (const char* const*)__argv);
     InitGuiConsole();
+    if (g_Cli.help) {
+        PrintCliUsage(stdout);
+        fflush(stdout);
+        return 0;
+    }
+    PrintCliWarnings(stderr);
+    fflush(stderr);
     SetExceptionFilter();
 
-    return GameAppWinMain(hInst, cmdline, cmdshow);
+    return GameAppWinMain(hInst, cmdshow);
 }

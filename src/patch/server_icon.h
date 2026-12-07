@@ -5,9 +5,9 @@
 
 namespace server_icon {
 
-// Peek ServerID from -cfg"..." (or server.cfg) before MainWindow is created,
-// and assign a per-ServerID AppUserModelID for taskbar identity.
-uint32_t InitProcessIdentity(const char* cmd_line);
+// Peek ServerID from `cfg_path` (defaults to "server.cfg" if null/empty)
+// before MainWindow is created, and assign a per-ServerID AppUserModelID for taskbar identity.
+uint32_t InitProcessIdentity(const char* cfg_path);
 
 // Set ICON_BIG, ICON_SMALL, and window-class icons on `hwnd`, drawing
 // `server_id` onto the base Allods server icon when `server_id > 0`.

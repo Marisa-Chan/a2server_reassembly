@@ -1,6 +1,7 @@
 // Centralized network debug logging - see netlog.h.
 
 #include "netlog.h"
+#include "../cli.h"
 #include "../core/fs_util.h"
 
 #include <windows.h>
@@ -29,25 +30,11 @@ void open_file() {
     g_tried = true;
 
     // Logging is opt-in: only write when the command line carries
-    // --net-log=DIRECTORY (the value ends at whitespace or a quote).
-    const char* cli = GetCommandLineA();
-    const char* flag = cli != nullptr ? strstr(cli, "--net-log=") : nullptr;
-    if (flag == nullptr) {
+    // --net-log=DIRECTORY or --net-log DIRECTORY.
+    if (g_Cli.net_log_dir.empty()) {
         return;
     }
-    flag += strlen("--net-log=");
-
-    char dir[MAX_PATH] = {};
-    size_t n = 0;
-    while (*flag != '\0' && *flag != ' ' && *flag != '\t' && *flag != '"') {
-        if (n < sizeof(dir) - 1) {
-            dir[n++] = *flag;
-        }
-        flag++;
-    }
-    if (n == 0) {
-        return;
-    }
+    const char* dir = g_Cli.net_log_dir.c_str();
 
     char path[MAX_PATH];
 #ifdef A2CLIENT
@@ -55,9 +42,11 @@ void open_file() {
 #else
     _snprintf(path, sizeof(path) - 1, "%s\\server.log", dir);
 #endif
+    path[sizeof(path) - 1] = '\0';
 
     char dirbuf[MAX_PATH];
     strncpy(dirbuf, path, sizeof(dirbuf) - 1);
+    dirbuf[sizeof(dirbuf) - 1] = '\0';
     char* slash = strrchr(dirbuf, '\\');
     if (slash != nullptr) {
         *slash = '\0';
@@ -65,6 +54,9 @@ void open_file() {
     }
 
     g_file = fopen(path, "a");
+    if (g_file == nullptr) {
+        return;
+    }
 
     SYSTEMTIME tm = {};
     GetLocalTime(&tm);

@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "cli.h"
 #include "sdl_platform.h"
 #include "patch/netlog.h"
 #ifdef A2CLIENT
@@ -1447,18 +1448,10 @@ MainWindow::MainWindow() : server_controls(this) {
         resolution.x = res_w;
         resolution.y = res_h;
 #else
-        const char* cmdline = GameApp::theApp.m_lpCmdLine;
-
-        if (strstr(cmdline, "-800")) {
-            resolution.x = 800;
-            resolution.y = 600;
-        } else if (strstr(cmdline, "-1024")) {
-            resolution.x = 1024;
-            resolution.y = 768;
-        } else if (strstr(cmdline, "-640")) {
-            resolution.x = 640;
-            resolution.y = 480;
-        } else if(strstr(g_resolution, "-800")) {
+        if (g_Cli.has_resolution) {
+            resolution.x = g_Cli.res_width;
+            resolution.y = g_Cli.res_height;
+        } else if (strstr(g_resolution, "-800")) {
             resolution.x = 800;
             resolution.y = 600;
         } else if (strstr(g_resolution, "-1024")) {
@@ -2968,13 +2961,11 @@ void MainWindow::EnterSinglePlayerMode() {
     g_NetStru1_local.SetLLDriver(&g_CLlDriver);
     g_CLlDriver.SetHlDriver(&g_NetStru1_local);
 
-    LPTSTR cmdline = GameApp::theApp.m_lpCmdLine;
-
-    if (strstr(cmdline, "-waitforever")) {
+    if (g_Cli.wait_forever) {
         g_CLlDriver.SetTimeout(-1);
     }
 
-    if (strstr(cmdline, "-timeout")) {
+    if (g_Cli.has_timeout) {
         g_CLlDriver.SetTimeout(g_CmdTimeout);
     }
 
@@ -3039,9 +3030,7 @@ void MainWindow::EnterClientMode() {
     g_NetStru1_main.SetLLDriver(&g_CLlDriver);
     g_CLlDriver.SetHlDriver(&g_NetStru1_main);
 
-    LPTSTR cmdline = GameApp::theApp.m_lpCmdLine;
-
-    if (strstr(cmdline, "-timeout")) {
+    if (g_Cli.has_timeout) {
         g_CLlDriver.SetTimeout(g_CmdTimeout);
     }
 
@@ -3720,23 +3709,11 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                 this->vis_connectiondlg = new VisConnectionDlg(1, 0, 0, 640, 350, &this->last_protocol);
                 this->PopUpScreen(this->vis_connectiondlg);
 
-                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol0")) {
-                    ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(0);
-                }
-                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol1")) {
-                    ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(1);
-                }
-                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol2")) {
-                    ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(2);
-                }
-                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol3")) {
-                    ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(3);
-                }
-                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol4")) {
-                    ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(4);
+                if (g_Cli.protocol >= 0 && g_Cli.protocol <= 4) {
+                    ((VisListBox*)this->vis_connectiondlg->FindChild(2))->SetSelectedIndex(g_Cli.protocol);
                 }
 
-                if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol")) {
+                if (g_Cli.has_protocol) {
                     this->vis_connectiondlg->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
                 }
 
@@ -3774,7 +3751,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
     case MAIN_MSG_SHOW_TCP_SETTINGS:
         this->PopUpScreen( new VisNetTcpIp(1, 0, 100, 640, 300, &this->last_ip) );
-        if (strstr(GameApp::theApp.m_lpCmdLine, "-protocol") != nullptr) {
+        if (g_Cli.has_protocol) {
             PostMessage(0x445, 0, 0);
         }
         if (g_ServerConfig.protocol > -1) {
@@ -3852,8 +3829,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
         
     case MAIN_MSG_SELECT_MAP: {
-        char* token = strstr(GameApp::theApp.m_lpCmdLine, "-map\"");
-        if (!token) {
+        if (!g_Cli.has_map) {
             if (g_ServerConfig.map_names.empty()) {
                 this->vis_netmapsel = new VisNetMapSelection(1, 0, -64, 640, 480, &this->current_map_name);
                 this->PopUpScreen(this->vis_netmapsel);
@@ -3862,12 +3838,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                 PostMessage(MAIN_MSG_START_MISSION, 0, 0);
             }
         } else {
-            this->current_map_name = token + 5;
-            int nidx = StrFind(this->current_map_name, '"');
-            if (nidx != 0) {
-                this->current_map_name = StrLeft(this->current_map_name, nidx);
-            }
-
+            this->current_map_name = g_Cli.map_name;
             PostMessage(MAIN_MSG_START_MISSION, 0, 0);
         }
     }
@@ -5015,23 +4986,18 @@ void MainWindow::InitNewCampaignSession() {
 
     if (this->StartServerSession(this->sessionMode) == 0) {
         CharacterClassCode cls;
-        if (strstr(GameApp::theApp.m_lpCmdLine, "-female") != nullptr) {
+        if (g_Cli.female) {
             cls.is_female = 1;
         }
-        if (strstr(GameApp::theApp.m_lpCmdLine, "-mage") != nullptr) {
+        if (g_Cli.mage) {
             cls.is_mage = 1;
         }
         this->m_GameSession.type = cls.raw;
-        const char* nm = strstr(GameApp::theApp.m_lpCmdLine, "-name");
-
-        if (!nm) {
+        if (g_Cli.char_name.empty()) {
             strcpy(this->m_GameSession.character_name, "Unnamed");
         } else {
-            strncpy(this->m_GameSession.character_name, nm + 5, 32 - 1);
-            char* nm_sp = strstr(this->m_GameSession.character_name, " ");
-            if (nm_sp) {
-                *nm_sp = 0;
-            }
+            strncpy(this->m_GameSession.character_name, g_Cli.char_name.c_str(), 32 - 1);
+            this->m_GameSession.character_name[31] = '\0';
         }
     } else {
         ShowMessageBox("Suxx");
@@ -5515,18 +5481,12 @@ void MainWindow::StartHatDedicatedServer() {
 
     CLlAddress addr;
 #ifdef A2CLIENT
-    strcpy(addr.address, "0.0.0.0");
-    char* ip_arg = strstr(GameApp::theApp.m_lpCmdLine, "-ip\"");
-    if (ip_arg != nullptr) {
-        char* ip_end = strstr(ip_arg + 4, "\"");
-        if (ip_end != nullptr) {
-            memset(addr.address, 0, sizeof(addr.address));
-            int32_t len = (int32_t)(ip_end - (ip_arg + 4));
-            if (len >= 0xff) {
-                len = 0xff;
-            }
-            strncpy(addr.address, ip_arg + 4, len);
-        }
+    if (!g_Cli.bind_ip.empty()) {
+        memset(addr.address, 0, sizeof(addr.address));
+        strncpy(addr.address, g_Cli.bind_ip.c_str(), 0xff);
+        addr.address[0xff] = '\0';
+    } else {
+        strcpy(addr.address, "0.0.0.0");
     }
 #else
     strcpy(addr.address, g_ServerConfig.ip_address.c_str());
@@ -5646,7 +5606,7 @@ int32_t MainWindow::RunModalLoopServer() {
     g_CLlDriver.SetHlDriver(&g_NetStru1_local);
     g_CLlDriver.ResetProvider(PROVIDER_HAT_TCP);
 
-    if (strstr(GameApp::theApp.m_lpCmdLine, "-timeout")) {
+    if (g_Cli.has_timeout) {
         g_CLlDriver.SetTimeout(g_CmdTimeout);
     }
 
@@ -5788,7 +5748,7 @@ int32_t MainWindow::RunModalLoopClient() {
     g_CLlDriver.SetHlDriver(&g_NetStru1_local);
     g_CLlDriver.ResetProvider(PROVIDER_HAT_TCP);
 
-    if (strstr(GameApp::theApp.m_lpCmdLine, "-timeout")) {
+    if (g_Cli.has_timeout) {
         g_CLlDriver.SetTimeout(g_CmdTimeout);
     }
 

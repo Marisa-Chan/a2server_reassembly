@@ -30,6 +30,7 @@ set(A2_SOURCES
   alm.cpp
   building.cpp
   buildings_list.cpp
+  cli.cpp
   cmain.cpp
   effect.cpp
   eye.cpp

@@ -118,17 +118,10 @@ void PeekServerIdFromFile(const std::string& filename,
     }
 }
 
-uint32_t PeekServerId(const char* cmd_line) {
-    std::string cfg_path = "server.cfg";
-    if (cmd_line != nullptr) {
-        const char* stmp = strstr(cmd_line, "-cfg\"");
-        if (stmp != nullptr) {
-            const char* qend = strchr(stmp + 5, '"');
-            if (qend != nullptr && qend > stmp + 5) {
-                cfg_path.assign(stmp + 5, static_cast<size_t>(qend - (stmp + 5)));
-            }
-        }
-    }
+uint32_t PeekServerId(const char* cfg_path_arg) {
+    std::string cfg_path = (cfg_path_arg != nullptr && cfg_path_arg[0] != '\0')
+        ? std::string(cfg_path_arg)
+        : std::string("server.cfg");
 
     uint32_t server_id = 0;
     std::vector<std::string> visited;
@@ -336,8 +329,8 @@ HICON CreateBadgedServerIcon(int w, int h, uint32_t server_id) {
 
 } // namespace
 
-uint32_t InitProcessIdentity(const char* cmd_line) {
-    uint32_t server_id = PeekServerId(cmd_line);
+uint32_t InitProcessIdentity(const char* cfg_path) {
+    uint32_t server_id = PeekServerId(cfg_path);
 
     wchar_t app_id[64];
     if (server_id > 0) {

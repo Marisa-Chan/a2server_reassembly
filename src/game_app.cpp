@@ -1,4 +1,5 @@
 #include "game_app.h"
+#include "cli.h"
 #include "perf.h"
 #ifdef A2CLIENT
 #include "patch/client_config.h"
@@ -615,33 +616,14 @@ int32_t GameApp::InitInstance() {
 #endif
     tangar_crash::SetExceptionFilter();
 
-    const char* stmp = strstr(m_lpCmdLine, "-latency");
-    if (stmp) {
-        g_CmdLatency = atoi(stmp + 8);
-        if (g_CmdLatency && (g_CmdLatency < 50 || g_CmdLatency > 10000)) {
-            g_CmdLatency = 0;
-        }
-    }
-
-    stmp = strstr(m_lpCmdLine, "-timeout");
-    if (stmp) {
-        g_CmdTimeout = atoi(stmp + 8);
-        if (g_CmdTimeout == 0 || g_CmdTimeout > 120) {
-            g_CmdTimeout = 15;
-        }
-
-        g_CmdTimeout *= 1000;
-    }
+    g_CmdLatency = g_Cli.latency_ms;
+    g_CmdTimeout = g_Cli.timeout_ms;
 
 #ifdef A2CLIENT
     // Tangar a2mgr DllMain_Init: wait before video/window initialization after
     // an auto-updater self-restart ("-delay 4000").
-    stmp = strstr(this->m_lpCmdLine, "-delay");
-    if (stmp != nullptr && (stmp[6] == ' ' || stmp[6] == '\t')) {
-        int32_t delay = atoi(stmp + 6);
-        if (delay > 0 && delay <= 60000) {
-            SleepMs(static_cast<uint32_t>(delay));
-        }
+    if (g_Cli.delay_ms > 0) {
+        SleepMs(g_Cli.delay_ms);
     }
     tangar_cfg::ParseConfig();
     tangar_cfg::InitClientLogFile();
@@ -683,7 +665,7 @@ int32_t GameApp::InitInstance() {
     FsGetCurrentDir(g_InitialWorkingDir, sizeof(g_InitialWorkingDir));
 
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    uint32_t early_server_id = server_icon::InitProcessIdentity(m_lpCmdLine);
+    uint32_t early_server_id = server_icon::InitProcessIdentity(g_Cli.EffectiveCfgPath());
 #endif
 
     MainWindow* mwnd = new MainWindow();
@@ -752,15 +734,15 @@ int32_t GameApp::InitInstance() {
     }
 #endif
 
-    if (strstr(m_lpCmdLine, "-nomusic")) {
+    if (g_Cli.nomusic) {
         g_SoundSettings.music_allowed = 0;
     }
 
-    if (strstr(m_lpCmdLine, "-trace")) {
+    if (g_Cli.trace) {
         g_EnableTrace = 1;
     }
 
-    if (strstr(m_lpCmdLine, "-perf")) {
+    if (g_Cli.perf) {
         g_ServerPerf.SetEnabled(true);
     }
 
@@ -790,26 +772,21 @@ int32_t GameApp::InitInstance() {
 
     g_VideoOptionFlags = 0;
 
-    if (strstr(m_lpCmdLine, "-safevideo")) {
+    if (g_Cli.safevideo) {
         g_CmdSafeVideo = 1;
     }
 
-    stmp = strstr(m_lpCmdLine, "-cfg\"");
-    if (stmp) {
-        const char* qend = strchr(stmp + 5, '\"');
-        if (qend) {
-            std::string confname(stmp + 5, qend - (stmp + 5));
-            int32_t ierr = ParseConfig( confname.c_str() );
-            if (ierr != 0) {
-                std::string msg;
-                if (ierr < 1) {
-                    msg = "Error loading " + confname + ".";
-                } else {
-                    msg = StrFormat("Error in %s. Line %d.", confname.c_str(), ierr);
-                }
-
-                ShowMessageBox(msg.c_str());
+    if (g_Cli.has_cfg) {
+        int32_t ierr = ParseConfig(g_Cli.cfg_path.c_str());
+        if (ierr != 0) {
+            std::string msg;
+            if (ierr < 1) {
+                msg = "Error loading " + g_Cli.cfg_path + ".";
+            } else {
+                msg = StrFormat("Error in %s. Line %d.", g_Cli.cfg_path.c_str(), ierr);
             }
+
+            ShowMessageBox(msg.c_str());
         }
     } else {
         int32_t ierr = ParseConfig("server.cfg");
@@ -870,7 +847,7 @@ int32_t GameApp::InitInstance() {
 #ifdef A2CLIENT
     if (!tangar_cfg::IsWindowed() && !SetVideoMode()) {
 #else
-    if (strstr(m_lpCmdLine, "-window") == NULL && !SetVideoMode()) {
+    if (!g_Cli.window && !SetVideoMode()) {
 #endif
         ShowMessageBox("Unable to set video mode");
         exit(1);
@@ -951,7 +928,7 @@ int32_t GameApp::InitInstance() {
     }
     else {
 #ifndef A2TANGAR_HAT
-        if (strstr(m_lpCmdLine, "-startserver") == nullptr && strstr(m_lpCmdLine, "-cfg") == nullptr && strstr(m_lpCmdLine, ".asl") == nullptr) {
+        if (!g_Cli.start_server && !g_Cli.has_cfg && !g_Cli.has_asl) {
             if (mwnd->PlayIntroVideos()) {
                 mwnd->PlayVideo(0);
             }
@@ -1445,9 +1422,8 @@ int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
 #endif
 }
 
-int GameApp::WinMainRun(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow) {
+int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
     this->m_hInstance = hInstance;
-    this->m_lpCmdLine = lpCmdLine;
     this->m_nCmdShow = nCmdShow;
 
     if (this->InitInstance()) {
@@ -1459,6 +1435,6 @@ int GameApp::WinMainRun(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow) {
     return this->ExitInstance();
 }
 
-int GameAppWinMain(HINSTANCE hInstance, char* lpCmdLine, int nCmdShow) {
-    return GameApp::theApp.WinMainRun(hInstance, lpCmdLine, nCmdShow);
+int GameAppWinMain(HINSTANCE hInstance, int nCmdShow) {
+    return GameApp::theApp.WinMainRun(hInstance, nCmdShow);
 }

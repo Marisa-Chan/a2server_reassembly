@@ -2,6 +2,7 @@
 // the knobs consumed by ported client features).
 
 #include "client_config.h"
+#include "../cli.h"
 #include "../core/fs_util.h"
 
 #include <winsock2.h>
@@ -312,74 +313,27 @@ void Parse1x(std::ifstream& f) {
 } // namespace
 
 bool IsWindowed() {
-    if (window) {
-        return true;
-    }
-    if (GameApp::theApp.m_lpCmdLine != nullptr &&
-        strstr(GameApp::theApp.m_lpCmdLine, "-window") != nullptr) {
-        return true;
-    }
-    return false;
+    return window || g_Cli.window;
 }
-
-namespace {
-
-std::vector<std::string> SplitCommandLine(const std::string& line) {
-    std::vector<std::string> out;
-    std::string cur;
-    bool in_quotes = false;
-    for (char c : line) {
-        if (c == '"') {
-            in_quotes = !in_quotes;
-        } else if (!in_quotes && (c == ' ' || c == '\t')) {
-            if (!cur.empty()) {
-                out.push_back(cur);
-                cur.clear();
-            }
-        } else {
-            cur += c;
-        }
-    }
-    if (!cur.empty()) {
-        out.push_back(cur);
-    }
-    return out;
-}
-
-} // namespace
 
 bool IsOriginalMenu() {
-    if (original_menu) {
-        return true;
-    }
-    static const bool cli_flag = []() {
-        std::vector<std::string> args = SplitCommandLine(GetCommandLineA());
-        for (size_t i = 0; i < args.size(); ++i) {
-            if (args[i] == "-original_menu") {
-                return true;
-            }
-        }
-        return false;
-    }();
-    return cli_flag;
+    return original_menu || g_Cli.original_menu;
 }
 
 const char* GetPresenter() {
-    static std::string resolved;
-    resolved = cfg_presenter.empty() ? "auto" : cfg_presenter;
-
-    std::vector<std::string> args = SplitCommandLine(GetCommandLineA());
-    for (size_t i = 0; i < args.size(); ++i) {
-        if ((args[i] == "-presenter" || args[i] == "--presenter") && i + 1 < args.size()) {
-            resolved = args[++i];
-        } else if (args[i].compare(0, 11, "-presenter=") == 0 && args[i].size() > 11) {
-            resolved = args[i].substr(11);
-        }
+    if (!g_Cli.presenter.empty()) {
+        return g_Cli.presenter.c_str();
     }
-    return resolved.c_str();
+    return cfg_presenter.empty() ? "auto" : cfg_presenter.c_str();
 }
 
 void GetResolution(int32_t* w, int32_t* h) {
+    if (g_Cli.has_resolution) {
+        *w = g_Cli.res_width;
+        *h = g_Cli.res_height;
+        return;
+    }
+
     *w = 640;
     *h = 480;
 
@@ -395,52 +349,16 @@ void GetResolution(int32_t* w, int32_t* h) {
             *h = 600;
         }
     } else {
-        *w = (int32_t)r_width;
-        *h = (int32_t)r_height;
-    }
-
-    std::vector<std::string> parms = SplitCommandLine(GetCommandLineA());
-    for (size_t i = 0; i < parms.size(); ++i) {
-        if (parms[i] == "-640") {
-            *w = 640;
-            *h = 480;
-        } else if (parms[i] == "-800") {
-            *w = 800;
-            *h = 600;
-        } else if (parms[i] == "-1024") {
-            *w = 1024;
-            *h = 768;
-        } else if (parms[i].compare(0, 6, "--res:") == 0) {
-            int w1 = 0;
-            int h1 = 0;
-            if (sscanf_s(parms[i].c_str(), "--res:%dx%d", &w1, &h1) == 2 && w1 > 0 && h1 > 0) {
-                *w = w1;
-                *h = h1;
-            }
-        }
+        *w = static_cast<int32_t>(r_width);
+        *h = static_cast<int32_t>(r_height);
     }
 }
 
 const char* HatAddress() {
-    static std::string hat;
-    if (!hat.empty()) {
-        return hat.c_str();
+    if (!g_Cli.hat_address.empty()) {
+        return g_Cli.hat_address.c_str();
     }
-
-    std::vector<std::string> args = SplitCommandLine(GetCommandLineA());
-    for (size_t i = 0; i + 1 < args.size(); ++i) {
-        if (args[i] == "-hat") {
-            hat = args[i + 1];
-        }
-    }
-
-    if (hat.empty()) {
-        hat = "hat.rom2.ru";
-    }
-    if (hat.size() > 255) {
-        hat.resize(255);
-    }
-    return hat.c_str();
+    return "hat.rom2.ru";
 }
 
 void InitClientLogFile() {

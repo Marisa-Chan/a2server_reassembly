@@ -1,0 +1,77 @@
+#pragma once
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+struct CliOptions {
+    // --- Common (client & server) ---
+    bool help = false;              // -h, --help, -?
+    bool console = false;           // -console, --console
+    std::string net_log_dir;        // --net-log=<dir>, --net-log <dir>, -net-log ...
+
+    uint32_t latency_ms = 0;        // -latency <ms> (valid: 50..10000, else 0)
+    uint32_t timeout_ms = 15000;    // -timeout <sec> (valid: 1..120 -> ms; default 15000)
+    bool has_timeout = false;       // true when -timeout was explicitly passed
+
+    std::string cfg_path;           // -cfg <path>, -cfg=<path>, -cfg"<path>"
+    bool has_cfg = false;
+
+    std::string map_name;           // -map <name>, -map=<name>, -map"<name>"
+    bool has_map = false;
+
+    bool perf = false;              // -perf, --perf
+    bool window = false;            // -window, --window
+    bool save_on_server = false;    // -saveonserver
+    bool internet_server = false;   // -internetserver
+
+    // --- Client-specific (parsed only when A2CLIENT is defined) ---
+    bool has_delay = false;         // -delay <ms> (auto-updater self-restart)
+    uint32_t delay_ms = 0;          // valid: 1..60000
+
+    bool original_menu = false;     // -original_menu, --original-menu
+    std::string presenter;          // -presenter <name>, --presenter=<name>
+    std::string hat_address;        // -hat <addr>, --hat=<addr> (max 255 chars)
+    std::string bind_ip;            // -ip <addr>, -ip=<addr>, -ip"<addr>"
+
+    bool has_resolution = false;    // -640, -800, -1024, --res:WxH, --res=WxH, -res WxH
+    int32_t res_width = 0;
+    int32_t res_height = 0;
+
+    bool nomusic = false;           // -nomusic, --nomusic
+    bool safevideo = false;         // -safevideo, --safevideo
+    bool trace = false;             // -trace, --trace
+    bool wait_forever = false;      // -waitforever
+
+    bool has_protocol = false;      // -protocol, -protocol0..4, -protocol <0..4>
+    int32_t protocol = -1;          // 0..4 when specified, else -1
+
+    bool female = false;            // -female
+    bool mage = false;              // -mage
+    std::string char_name;          // -name <name>, -name=<name>, -name<name>
+
+    bool start_server = false;      // -startserver (skip intro on non-Tangar client)
+    bool has_asl = false;           // *.asl positional argument (skip intro)
+
+    // Diagnostics recorded during parsing (unknown flags, missing/invalid values).
+    std::vector<std::string> warnings;
+
+    const char* EffectiveCfgPath() const {
+        return this->has_cfg ? this->cfg_path.c_str() : "server.cfg";
+    }
+};
+
+extern CliOptions g_Cli;
+
+// Parse argv[1..argc-1] into `out` (resets `*out` first).
+void ParseCli(int32_t argc, const char* const* argv, CliOptions* out);
+
+// Parse process argv into `g_Cli`.
+void InitCli(int32_t argc, const char* const* argv);
+
+// Print supported command-line options for the current binary (client or server).
+void PrintCliUsage(FILE* stream);
+
+// Print any warnings recorded in `g_Cli.warnings` to `stream`.
+void PrintCliWarnings(FILE* stream);
