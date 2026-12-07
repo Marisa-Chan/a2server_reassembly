@@ -9,6 +9,8 @@ class MainWindow;
 enum class GfxPresenterType {
     Auto,
     OpenGL,
+    RawOpenGL12,
+    RawOpenGL3,
     Direct3D11,
     Direct3D12,
     Vulkan,
@@ -45,3 +47,7 @@ const char* GfxPresenterTypeName(GfxPresenterType type);
 
 // Create and initialize an SDL3 presenter for the requested driver (with automatic fallback).
 IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested);
+
+
+IGfxPresenter* CreateOpenGL12Presenter();
+IGfxPresenter* CreateOpenGL3Presenter();

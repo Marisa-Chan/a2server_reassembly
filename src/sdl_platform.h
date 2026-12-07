@@ -3,12 +3,16 @@
 
 #include <cstdint>
 
+#include <SDL3/SDL_video.h>
+
+extern SDL_Window* g_sdl_window;
+
 struct Rect;
 class IGfxPresenter;
 enum class PumpEventResult;
 
 // SDL3 window, event/input, cursor, and renderer platform layer (used for interactive/client mode).
-bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const char* title);
+bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const char* title, uint32_t flags = 0);
 void SdlPlatformDestroyWindow();
 void SdlPlatformShutdown();
 bool SdlPlatformIsActive();

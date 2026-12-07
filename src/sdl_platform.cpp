@@ -9,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+#include "SDL3/SDL_video.h"
 #include "game_app.h"
 #include "gfx.h"
 #include "gfx_presenter.h"
@@ -20,9 +21,10 @@
 #include "patch/tangar_log.h"
 #endif
 
+SDL_Window* g_sdl_window = nullptr;
+
 namespace {
 
-SDL_Window* g_sdl_window = nullptr;
 bool g_sdl_initialized = false;
 uint32_t g_sdl_wake_event_type = 0;
 SDL_MouseButtonFlags g_sdl_dispatched_mouse_buttons = 0;
@@ -426,7 +428,7 @@ private:
 
 } // namespace
 
-bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const char* title) {
+bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const char* title, uint32_t wflags) {
     if (!g_sdl_initialized) {
         if (!SDL_Init(SDL_INIT_VIDEO)) {
 #ifdef A2CLIENT
@@ -454,6 +456,10 @@ bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const
             create_w = mode->w;
             create_h = mode->h;
         }
+    }
+
+    if (wflags & 1) {
+        flags |= SDL_WINDOW_OPENGL;
     }
 
     const std::string utf8_title = Cp1251ToUtf8(title != nullptr ? title : "Allods");

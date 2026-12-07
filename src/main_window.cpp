@@ -60,6 +60,8 @@
 #include "vis_worldmap.h"
 #include "vis_hat.h"
 
+#include "gfx_presenter.h"
+
 uint32_t g_RemoteTimestamp = 0;
 int32_t g_SelCutsceneIndex = 0;
 int32_t g_LButtonDown; //660f4c
@@ -2011,10 +2013,20 @@ MainWindow::MainWindow() {
 
     if (g_IsServer == 0) {
         bool fullscreen = true;
+        uint32_t wflags = 0;
 #ifdef A2CLIENT
         fullscreen = !tangar_cfg::IsWindowed();
+
+        const char* cfg_name = tangar_cfg::GetPresenter();
+        GfxPresenterType requested;
+        if (ParseGfxPresenterType(cfg_name, &requested)) {
+            if (requested == GfxPresenterType::RawOpenGL12 || requested == GfxPresenterType::RawOpenGL3) {
+                wflags |= 1;
+            }
+        }
 #endif
-        SdlPlatformInitWindow(resolution.x, resolution.y, fullscreen, "Allods");
+
+        SdlPlatformInitWindow(resolution.x, resolution.y, fullscreen, "Allods", wflags);
         this->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
         this->has_focus = SdlPlatformHasFocus() ? 1 : 0;
     } else {

@@ -39,6 +39,8 @@ set(A2_SOURCES
   gameobj.cpp
   gfx.cpp
   gfx_presenter.cpp
+  gfx_presenter_gl.cpp
+  gfx_presenter_gl3.cpp
   group.cpp
   ingame.cpp
   inn.cpp
@@ -230,6 +232,7 @@ set(A2_LINK_LIBS
     kernel32.lib
     shell32.lib
     user32.lib
+    opengl32.lib
     gdi32.lib
     comdlg32.lib
     wininet.lib

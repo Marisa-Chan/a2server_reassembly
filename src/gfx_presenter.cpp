@@ -42,6 +42,14 @@ bool ParseGfxPresenterType(const char* name, GfxPresenterType* out) {
         *out = GfxPresenterType::Software;
         return true;
     }
+    if (lower == "rawgl12") {
+        *out = GfxPresenterType::RawOpenGL12;
+        return true;
+    }
+    if (lower == "rawgl3") {
+        *out = GfxPresenterType::RawOpenGL3;
+        return true;
+    }
     return false;
 }
 
@@ -59,35 +67,49 @@ const char* GfxPresenterTypeName(GfxPresenterType type) {
         return "vulkan";
     case GfxPresenterType::Software:
         return "software";
+    case GfxPresenterType::RawOpenGL12:
+        return "rawgl12";
+    case GfxPresenterType::RawOpenGL3:
+        return "rawgl3";
     }
     return "auto";
 }
 
 IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested) {
-    const char* driver_hint = nullptr;
-    switch (requested) {
-    case GfxPresenterType::OpenGL:
-        driver_hint = "opengl";
-        break;
-    case GfxPresenterType::Direct3D11:
-        driver_hint = "direct3d11";
-        break;
-    case GfxPresenterType::Direct3D12:
-        driver_hint = "direct3d12";
-        break;
-    case GfxPresenterType::Vulkan:
-        driver_hint = "vulkan";
-        break;
-    case GfxPresenterType::Software:
-        driver_hint = "software";
-        break;
-    case GfxPresenterType::Auto:
-    default:
-        driver_hint = nullptr;
-        break;
+    IGfxPresenter* presenter = nullptr;
+
+    if (requested == GfxPresenterType::RawOpenGL12) {
+        presenter = CreateOpenGL12Presenter();
+    } else if (requested == GfxPresenterType::RawOpenGL3) {
+        presenter = CreateOpenGL3Presenter();
+    } else {
+
+        const char* driver_hint = nullptr;
+        switch (requested) {
+        case GfxPresenterType::OpenGL:
+            driver_hint = "opengl";
+            break;
+        case GfxPresenterType::Direct3D11:
+            driver_hint = "direct3d11";
+            break;
+        case GfxPresenterType::Direct3D12:
+            driver_hint = "direct3d12";
+            break;
+        case GfxPresenterType::Vulkan:
+            driver_hint = "vulkan";
+            break;
+        case GfxPresenterType::Software:
+            driver_hint = "software";
+            break;
+        case GfxPresenterType::Auto:
+        default:
+            driver_hint = nullptr;
+            break;
+        }
+
+        presenter = CreateSDLPresenter(driver_hint);
     }
 
-    IGfxPresenter* presenter = CreateSDLPresenter(driver_hint);
     if (presenter != nullptr && !presenter->Init()) {
         presenter->Shutdown();
         delete presenter;
