@@ -4,7 +4,6 @@
 #ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/hotkeys.h"
-#include "patch/scanrange_calc.h"
 #endif
 #include <cmath>
 #include <filesystem>
@@ -37,6 +36,7 @@
 #include "world.h"
 #include "gameplay.h"
 #include "vis_playing_area.h"
+#include "visibility.h"
 #include "take_damage.h"
 #include "vis_inventory.h"
 #include "vis_shop.h"
@@ -6489,86 +6489,10 @@ void VisPlayingArea::BuildShadowTables() {
     this->shadow_step[0x13][0x14][1] = 0;
 }
 
-// 403CA0
-#ifdef A2CLIENT
-// Tangar CalcVisMapCLIENT (client 403D47): the retail inline shadow-field
-// walk is replaced by the shared CScanrangeCalc table algorithm (terrain-
-// aware vision). Height/bounds lookups go through the scenario, exactly as
-// the manager's raw-offset helpers did.
-static VisPlayingArea* tangar_scanrange_map = nullptr;
-
-static bool TangarShadowCheckValid(int16_t x, int16_t y) {
-    return (x >= 7 && y >= 7 &&
-            x < (int16_t)tangar_scanrange_map->map_width - 7 &&
-            y < (int16_t)tangar_scanrange_map->map_height - 7);
-}
-
-static uint8_t TangarShadowGetHeight(int16_t x, int16_t y) {
-    if (!TangarShadowCheckValid(x, y)) {
-        return 0;
-    }
-    Scenario* mapthis = tangar_scanrange_map->scenario;
-    uint32_t mapwidth = (uint32_t)mapthis->GetWidth();
-    int8_t* heightmap = mapthis->GetMapHeights();
-    return (uint8_t)heightmap[y * mapwidth + x];
-}
-#endif
-
 // 403ca0 (client: 403d47)
 void VisPlayingArea::BuildShadowField(CGameObject* obj) {
-#ifdef A2CLIENT
-    static CScanrangeCalc tangar_scanrange;
-    static bool tangar_scanrange_initialized = false;
-
-    tangar_scanrange_map = this;
-    if (!tangar_scanrange_initialized) {
-        tangar_scanrange.InitializeTables();
-        tangar_scanrange_initialized = true;
-    }
-
-    // Darkness underflow fix: a strong darkness spell can push scan_range below zero, which is equivalent for unlimited scan range.
-    int32_t effective_scan_range = obj->scan_range;
-    if (effective_scan_range < 0) {
-        effective_scan_range = 0;
-    }
-    tangar_scanrange.CalculateVision(obj->tileX, obj->tileY, effective_scan_range, &TangarShadowGetHeight, &TangarShadowCheckValid);
-    memcpy(this->shadow_light, tangar_scanrange.pTablesVision, 0x1A44);
-#else
-    int32_t base_x = obj->tileX - 20;
-    int32_t base_y = obj->tileY - 20;
-    int32_t base_idx = base_y * this->map_width + base_x;
-    memset(this->shadow_light, 0, 0x1A44);
-    this->shadow_light[20][20] = (obj->scan_range >> (8 - this->shadow_shift)) + (1 << (this->shadow_shift - 1));
-    int8_t base_height = this->scenario->GetMapHeights()[obj->tileY * this->map_width + obj->tileX];
-    for (int32_t r = 1; r < 0x14; r++) {
-        int32_t ring_ok = 1;
-        for (int32_t d = -r; d < r + 1; d++) {
-            int32_t cx = d + 20;
-            int32_t cy = 20 - r;
-            if (this->scenario->IsInShadedBounds(base_x + cx, base_y + cy) != 0 && this->StepShadowRay(cx, cy, base_idx, base_height) == 0) {
-                ring_ok = 0;
-            }
-            cx = d + 20;
-            cy = r + 20;
-            if (this->scenario->IsInShadedBounds(base_x + cx, base_y + cy) != 0 && this->StepShadowRay(cx, cy, base_idx, base_height) == 0) {
-                ring_ok = 0;
-            }
-            cx = 20 - r;
-            cy = d + 20;
-            if (this->scenario->IsInShadedBounds(base_x + cx, base_y + cy) != 0 && this->StepShadowRay(cx, cy, base_idx, base_height) == 0) {
-                ring_ok = 0;
-            }
-            cx = r + 20;
-            cy = 20 - d;
-            if (this->scenario->IsInShadedBounds(base_x + cx, base_y + cy) != 0 && this->StepShadowRay(cx, cy, base_idx, base_height) == 0) {
-                ring_ok = 0;
-            }
-        }
-        if (ring_ok != 0) {
-            break;
-        }
-    }
-#endif
+    static Visibility visibility;
+    visibility.ScanShadowField(obj->tileX, obj->tileY, obj->scan_range, this->scenario->GetMapHeights(), this->scenario->GetWidth(), this->scenario->GetHeight(), this->shadow_light);
 }
 
 // 41c74b (client: 41dfd3)

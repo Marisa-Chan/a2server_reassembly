@@ -1,5 +1,6 @@
 #include "visibility.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -79,16 +80,17 @@ void Visibility::BuildRayTables() {
 
 // 58e1e4 (client: 55d694)
 Visibility::Visibility() {
+    int32_t scan_shift = 7;
     ResArchiveFile f;
-    f.Open("World\\Data\\map.reg", BinaryFile::kRead, nullptr);
-
-    RegFile reg;
-    reg.ReadFromFile(&f, -1);
-
-    int32_t scan_shift = reg.GetInt("Scanning", "ScanShift", 7);
+    if (f.Open("World\\Data\\map.reg", BinaryFile::kRead, nullptr)) {
+        RegFile reg;
+        reg.ReadFromFile(&f, -1);
+        scan_shift = reg.GetInt("Scanning", "ScanShift", 7);
+    }
 
     this->scan_shift = scan_shift;
     this->scan_radius = 1 << scan_shift;
+    this->map_stuff = nullptr;
 
     this->BuildDistSqTable();
     this->BuildRayTables();
@@ -133,33 +135,103 @@ void Visibility::ScanUnitVisibility(Unit* unit, uint16_t yx) {
     // heights >= 128 are rare. Patched builds read it unsigned, which keeps such cells visible.
     int32_t base_height = this->map_stuff->height_map[unit_yx];
 
+    auto in_bounds = [this](int32_t wx, int32_t wy) -> bool {
+        return wx >= 0 && wx <= 255 && wy >= 0 && wy <= 255 && this->map_stuff->IsInMapBounds(wx, wy);
+    };
+
     bool keep_going = true;
     for (int32_t radius = 1; radius < Visibility::CENTER && keep_going; radius++) {
         keep_going = false;
         for (int32_t offset = -radius; offset <= radius; offset++) {
             int32_t x1 = Visibility::CENTER + offset;
             int32_t y1 = Visibility::CENTER - radius;
-            if (this->map_stuff->IsInMapBounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
+            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
                 keep_going = true;
             }
 
             x1 = Visibility::CENTER + offset;
             y1 = Visibility::CENTER + radius;
-            if (this->map_stuff->IsInMapBounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
+            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
                 keep_going = true;
             }
 
             x1 = Visibility::CENTER - radius;
             y1 = Visibility::CENTER + offset;
-            if (this->map_stuff->IsInMapBounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
+            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
                 keep_going = true;
             }
 
             x1 = Visibility::CENTER + radius;
             y1 = Visibility::CENTER - offset;
-            if (this->map_stuff->IsInMapBounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
+            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
                 keep_going = true;
             }
         }
+    }
+}
+
+void Visibility::ScanShadowField(int32_t origin_x, int32_t origin_y, int32_t scan_range, const int8_t* heights, int32_t map_width, int32_t map_height, int32_t out_light[41][41]) {
+    memset(this->vis_budget_scratch, 0, sizeof(this->vis_budget_scratch));
+
+    if (heights == nullptr) {
+        memset(out_light, 0, 41 * 41 * sizeof(int32_t));
+        return;
+    }
+
+    auto in_bounds = [map_width, map_height](int32_t wx, int32_t wy) -> bool {
+        return wx >= 7 && wy >= 7 && wx < map_width - 7 && wy < map_height - 7;
+    };
+
+    auto get_height = [heights, map_width, &in_bounds](int32_t wx, int32_t wy) -> int32_t {
+        if (!in_bounds(wx, wy)) {
+            return 0;
+        }
+        return static_cast<uint8_t>(heights[wy * map_width + wx]);
+    };
+
+    // Darkness underflow fix: a strong darkness spell can push scan_range below zero,
+    // which otherwise wraps into an effectively unlimited scan range.
+    int32_t effective_scan_range = (std::max)(0, scan_range);
+    int32_t initial_budget = (effective_scan_range >> (8 - this->scan_shift)) + (1 << (this->scan_shift - 1));
+    int32_t base_height = get_height(origin_x, origin_y);
+    int32_t base_x = origin_x - Visibility::CENTER;
+    int32_t base_y = origin_y - Visibility::CENTER;
+
+    this->vis_budget_scratch[Visibility::CENTER][Visibility::CENTER] = initial_budget;
+
+    auto step_ray = [this, base_x, base_y, base_height, &in_bounds, &get_height](int32_t x, int32_t y) -> bool {
+        int32_t wx = base_x + x;
+        int32_t wy = base_y + y;
+        if (!in_bounds(wx, wy)) {
+            return false;
+        }
+        PosYX direction = PosYX(this->ray_dir_table[x][y]);
+        PosYX with_direction = PosYX(x + direction.x, y + direction.y);
+        int32_t height = get_height(wx, wy);
+        this->vis_budget_scratch[x][y] = this->vis_budget_scratch[with_direction.x][with_direction.y] - (this->dist_scale_table[x][y] + height - base_height);
+        return this->vis_budget_scratch[x][y] >= 1;
+    };
+
+    bool keep_going = true;
+    for (int32_t radius = 1; radius < Visibility::CENTER && keep_going; radius++) {
+        keep_going = false;
+        for (int32_t offset = -radius; offset <= radius; offset++) {
+            if (step_ray(Visibility::CENTER + offset, Visibility::CENTER - radius)) {
+                keep_going = true;
+            }
+            if (step_ray(Visibility::CENTER + offset, Visibility::CENTER + radius)) {
+                keep_going = true;
+            }
+            if (step_ray(Visibility::CENTER - radius, Visibility::CENTER + offset)) {
+                keep_going = true;
+            }
+            if (step_ray(Visibility::CENTER + radius, Visibility::CENTER - offset)) {
+                keep_going = true;
+            }
+        }
+    }
+
+    for (int32_t x = 0; x < 41; x++) {
+        memcpy(out_light[x], this->vis_budget_scratch[x], 41 * sizeof(int32_t));
     }
 }

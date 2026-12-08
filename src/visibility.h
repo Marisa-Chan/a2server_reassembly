@@ -30,4 +30,5 @@ public:
     void RefreshUnitVisibility(Unit* unit, uint16_t yx); // 58de69 (client: 55d319)
     void ScanUnitVisibility(Unit* unit, uint16_t yx); // 58d768 (client: 55cc18)
     int32_t StepVisRay(int32_t x, int32_t y, int32_t base_yx, int32_t base_height); // 58d638 (client: 55cae8)
+    void ScanShadowField(int32_t origin_x, int32_t origin_y, int32_t scan_range, const int8_t* heights, int32_t map_width, int32_t map_height, int32_t out_light[41][41]);
 };

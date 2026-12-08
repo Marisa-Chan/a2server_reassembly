@@ -191,7 +191,6 @@ set(A2CLIENT_PATCHES
   patch/pvm2.cpp
   patch/quest_filters.cpp
   patch/reborn.cpp
-  patch/scanrange_calc.cpp
   patch/screenshots.cpp
   patch/server_state.cpp
   patch/signs.cpp
