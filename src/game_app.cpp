@@ -572,6 +572,14 @@ int32_t ParseConfig(const char* fname) {
                 if (int_value < 1) { int_value = 0; }
                 if (int_value > 100) { int_value = 100; }
                 g_ServerConfig.treasure_probability = int_value;
+            } else if ((StrFind(lowered, "astar_pathfinding") == 0 || StrFind(lowered, "astarpathfinding") == 0) && section_name == "settings") {
+                if (value_lowered == "on" || value_lowered == "yes" || value_lowered == "y" || value_lowered == "true" || value_lowered == "1") {
+                    g_ServerConfig.astar_pathfinding = true;
+                } else if (value_lowered == "off" || value_lowered == "no" || value_lowered == "n" || value_lowered == "false" || value_lowered == "0") {
+                    g_ServerConfig.astar_pathfinding = false;
+                } else {
+                    return line_num;
+                }
             } else {
                 return line_num;
             }

@@ -261,6 +261,12 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
             Printf("[PERF] Tracing %s (10s window).", enable ? "enabled" : "disabled");
             return;
         }
+        if (cmd_lower == "#astar" || cmd_lower == "#astar on" || cmd_lower == "#astar off") {
+            bool enable = (cmd_lower == "#astar") ? !g_ServerConfig.astar_pathfinding : (cmd_lower == "#astar on");
+            g_ServerConfig.astar_pathfinding = enable;
+            Printf("[PATH] A* pathfinding %s.", enable ? "enabled" : "disabled");
+            return;
+        }
         if (g_Server != nullptr) {
 #ifdef A2TANGAR_HAT
             g_Server->CheatCommand(nullptr, std::string(text_cp866));

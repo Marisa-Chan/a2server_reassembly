@@ -338,6 +338,8 @@ struct ServerConfig {
     uint32_t arena_time_limit;
     int32_t treasure_probability;
 //#endif
+    bool astar_pathfinding;
+
     ServerConfig(); // 4f6fc9 (client: 4f8107)
 };
 

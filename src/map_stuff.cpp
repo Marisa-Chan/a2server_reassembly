@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <intrin.h>
 
 #include "alm.h"
 #include "constants.h"
@@ -140,6 +142,15 @@ void TerrainMap::InitFromUnitList(UnitList* unit_list) {
     this->dynamic_refresh_rate = reg.GetInt("Path Finding", "DynamicRefreshRate", 32);
     this->dynamic_by_static_lookup = reg.GetInt("Path Finding", "DynamicByStaticLookup", 3);
     this->static_isnt_needed = reg.GetInt("Path Finding", "StaticIsntNeeded", 5);
+
+    this->astar.Reset();
+    uint8_t min_wc = 0xFF;
+    for (int32_t i = 1; i <= 10; i++) {
+        if (this->walk_cost[i] > 0 && this->walk_cost[i] < min_wc) {
+            min_wc = this->walk_cost[i];
+        }
+    }
+    this->astar.min_walk_cost = (min_wc < 0xFF) ? min_wc : 1;
 }
 
 // Marks an 8-tile-thick obstacle border around the map edges — 58E670
@@ -2207,6 +2218,10 @@ void TerrainMap::RelaxDynamicMapToStaticQueue(Unit* unit, uint16_t yx, uint8_t f
 // 5882ae (client: 55775e) - pathfinding BFS from (cur_x, cur_y) to (x, y)
 void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, int32_t flag, Unit* target) {
     ScopedPerfSample perf_path(flag != 0 ? PerfBucket::kPathCoarse : PerfBucket::kPathLocal);
+    if (g_ServerConfig.astar_pathfinding) {
+        this->FindPathInternalAStar(unit, cur_x, cur_y, x, y, flag, target);
+        return;
+    }
     PosYX dest(x, y);
     int32_t unit_size = unit->GetTokenSize();
 
@@ -2368,7 +2383,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
                 }
             }
 
-            if (unit->group->order_state->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == UnitAiState::ACTION_CHASE_ATTACK) {
+            if (unit->group && unit->group->order_state && unit->ai_state && unit->group->order_state->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == UnitAiState::ACTION_CHASE_ATTACK) {
                 int32_t size = unit->GetTokenSize();
                 uint8_t range = this->BoxDistance(step, dest.val, size);
                 if (this->world->UnitMaxRange(unit) < range) {
@@ -2391,6 +2406,10 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
 
 void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
     ScopedPerfSample perf_path(PerfBucket::kPathBuilding);
+    if (g_ServerConfig.astar_pathfinding) {
+        this->FindPathToBuildingAStar(unit, building);
+        return;
+    }
     PosYX cur = unit->position->GetYX();
     int32_t unit_size = unit->GetTokenSize();
 
@@ -2571,6 +2590,797 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
         g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
         if (step != 0) {
             this->BuildCoarsePath(unit, cur.x, cur.y, static_cast<uint8_t>(step), static_cast<uint8_t>(step >> 8));
+        }
+    }
+}
+
+static inline uint32_t Ctz32(uint32_t v) {
+    unsigned long bit = 0;
+    _BitScanForward(&bit, v);
+    return static_cast<uint32_t>(bit);
+}
+
+static inline uint32_t OctileHeuristicToBox(
+    int32_t x, int32_t y,
+    int32_t min_x, int32_t min_y, int32_t max_x, int32_t max_y,
+    uint32_t min_orth, uint32_t min_diag) {
+    int32_t dx = 0;
+    if (x < min_x) {
+        dx = min_x - x;
+    } else if (x > max_x) {
+        dx = x - max_x;
+    }
+    int32_t dy = 0;
+    if (y < min_y) {
+        dy = min_y - y;
+    } else if (y > max_y) {
+        dy = y - max_y;
+    }
+    int32_t d_min = (dx < dy) ? dx : dy;
+    int32_t d_max = (dx > dy) ? dx : dy;
+    return static_cast<uint32_t>(d_min) * min_diag +
+           static_cast<uint32_t>(d_max - d_min) * min_orth;
+}
+
+void AStarScratch::Reset() {
+    std::memset(this->cells, 0, sizeof(this->cells));
+    std::memset(this->non_empty, 0, sizeof(this->non_empty));
+    for (uint32_t i = 0; i < kNumBuckets; i++) {
+        this->buckets[i].clear();
+    }
+    this->open_stamp = 0;
+    this->cur_f = 0;
+    this->open_count = 0;
+    this->min_walk_cost = 1;
+}
+
+void AStarScratch::BeginSearch(uint32_t start_f) {
+    if (this->open_stamp >= 0xFFFCu) {
+        for (int32_t i = 0; i < 65536; i++) {
+            this->cells[i].stamp = 0;
+        }
+        this->open_stamp = 0;
+    }
+    this->open_stamp += 2;
+    if (this->open_count > 0) {
+        for (uint32_t w = 0; w < kMaskWords; w++) {
+            uint32_t bits = this->non_empty[w];
+            while (bits != 0) {
+                uint32_t bit = Ctz32(bits);
+                this->buckets[(w << 5) + bit].clear();
+                bits &= bits - 1;
+            }
+            this->non_empty[w] = 0;
+        }
+        this->open_count = 0;
+    }
+    this->cur_f = start_f;
+}
+
+uint32_t AStarScratch::GetCost(uint16_t yx) const {
+    return (this->cells[yx].stamp >= this->open_stamp) ? static_cast<uint32_t>(this->cells[yx].g_cost) : UINT32_MAX;
+}
+
+void AStarScratch::BucketPush(uint16_t yx, uint32_t f) {
+    if (f < this->cur_f) {
+        f = this->cur_f;
+    } else if (f - this->cur_f >= kNumBuckets) {
+        f = this->cur_f + kNumBuckets - 1;
+    }
+    uint32_t b = f & kBucketMask;
+    std::vector<uint16_t>& vec = this->buckets[b];
+    if (vec.empty()) {
+        this->non_empty[b >> 5] |= (1u << (b & 31));
+    }
+    vec.push_back(yx);
+    this->open_count++;
+}
+
+uint16_t AStarScratch::PopMin() {
+    uint32_t b = this->cur_f & kBucketMask;
+    if (this->buckets[b].empty()) {
+        uint32_t w = b >> 5;
+        uint32_t bit_off = b & 31;
+        uint32_t masked = this->non_empty[w] & (~0u << bit_off);
+        uint32_t next_b = 0;
+        if (masked != 0) {
+            next_b = (w << 5) + Ctz32(masked);
+        } else {
+            for (uint32_t step = 1; step <= kMaskWords; step++) {
+                uint32_t nw = (w + step) & (kMaskWords - 1);
+                if (this->non_empty[nw] != 0) {
+                    next_b = (nw << 5) + Ctz32(this->non_empty[nw]);
+                    break;
+                }
+            }
+        }
+        uint32_t delta = (next_b - b) & kBucketMask;
+        this->cur_f += delta;
+        b = next_b;
+    }
+    std::vector<uint16_t>& vec = this->buckets[b];
+    uint16_t yx = vec.back();
+    vec.pop_back();
+    if (vec.empty()) {
+        this->non_empty[b >> 5] &= ~(1u << (b & 31));
+    }
+    this->open_count--;
+    return yx;
+}
+
+void TerrainMap::ReconstructAStarPath(PosYX start_yx, PosYX goal_yx, std::list<PosYX>& path) {
+    path.clear();
+    if (start_yx.val == goal_yx.val) {
+        return;
+    }
+    uint16_t cur = goal_yx.val;
+    uint16_t steps = 0;
+    while (cur != start_yx.val) {
+        steps++;
+        if (steps > 1000) {
+            path.clear();
+            return;
+        }
+        path.push_front(PosYX(cur));
+        cur = this->astar.cells[cur].parent;
+    }
+}
+
+uint16_t TerrainMap::FindCheapestCellNearAStar(PosYX yx, uint32_t radius) const {
+    uint32_t best_cost = UINT32_MAX;
+    uint16_t best_yx = 0;
+    int32_t max_ring = static_cast<int32_t>(radius & 0xFFFF);
+    int32_t cx = yx.x;
+    int32_t cy = yx.y;
+
+    auto consider = [&](int32_t px, int32_t py) {
+        if (static_cast<uint32_t>(px) >= static_cast<uint32_t>(this->map_width) ||
+            static_cast<uint32_t>(py) >= static_cast<uint32_t>(this->map_height)) {
+            return;
+        }
+        uint16_t pos = PosYX(static_cast<uint8_t>(px), static_cast<uint8_t>(py)).val;
+        uint32_t cost = this->astar.GetCost(pos);
+        if (cost < best_cost) {
+            best_cost = cost;
+            best_yx = pos;
+        }
+    };
+
+    for (int32_t ring = 1; ring < max_ring; ring++) {
+        for (int32_t offset = -ring; offset <= ring; offset++) {
+            consider(cx + offset, cy + ring);
+            consider(cx + offset, cy - ring);
+            consider(cx + ring, cy + offset);
+            consider(cx - ring, cy + offset);
+        }
+        if (best_cost < UINT32_MAX) {
+            break;
+        }
+    }
+
+    return (best_cost == UINT32_MAX) ? 0 : best_yx;
+}
+
+uint16_t TerrainMap::PickAttackPositionAStar(Unit* unit, Unit* target) {
+    int32_t box_max_x = target->position->GetX() + target->GetTokenSize();
+    int32_t box_max_y = target->position->GetY() + target->GetTokenSize();
+    int32_t box_min_x = target->position->GetX() - unit->GetTokenSize();
+    int32_t box_min_y = target->position->GetY() - unit->GetTokenSize();
+
+    uint8_t direction = this->ClassifyDirection16(target, unit);
+    int32_t quadrant = (((direction + 2) & 0xC) >> 2) + 4; // 4..7
+
+    float dx = static_cast<float>(static_cast<int32_t>(target->GetRightXx()) - static_cast<int32_t>(unit->GetRightXx()));
+    float dy = static_cast<float>(static_cast<int32_t>(target->GetBottomYy()) - static_cast<int32_t>(unit->GetBottomYy()));
+
+    float slope;
+    int32_t intercept;
+    if (quadrant & 1) {
+        if (dx == 0.0f) {
+            dx = 1.0f;
+        }
+        slope = dy / dx;
+        intercept = static_cast<int32_t>(target->GetBottomYy() - target->GetRightXx() * slope);
+    } else {
+        if (dy == 0.0f) {
+            dy = 1.0f;
+        }
+        slope = dx / dy;
+        intercept = static_cast<int32_t>(target->GetRightXx() - target->GetBottomYy() * slope);
+    }
+
+    uint32_t best_cost = UINT32_MAX;
+    uint16_t best_x = 0;
+    uint16_t best_y = 0;
+    int32_t attempts = 0;
+
+    while (best_cost == UINT32_MAX && attempts < 8) {
+        attempts++;
+
+        int32_t seed_x = 0;
+        int32_t seed_y = 0;
+        int32_t edge;
+        switch (quadrant) {
+        case 4:
+            edge = (box_min_y << 8) + 0x80;
+            seed_x = static_cast<int32_t>(edge * slope + intercept) >> 8;
+            seed_y = box_min_y;
+            break;
+        case 5:
+            edge = (box_max_x << 8) + 0x80;
+            seed_x = box_max_x;
+            seed_y = static_cast<int32_t>(edge * slope + intercept) >> 8;
+            break;
+        case 6:
+            edge = (box_max_y << 8) + 0x80;
+            seed_x = static_cast<int32_t>(edge * slope + intercept) >> 8;
+            seed_y = box_max_y;
+            break;
+        case 7:
+            edge = (box_min_x << 8) + 0x80;
+            seed_x = box_min_x;
+            seed_y = static_cast<int32_t>(edge * slope + intercept) >> 8;
+            break;
+        }
+
+        int32_t dir_a = quadrant;
+        int32_t dir_b = quadrant;
+        int32_t x_a = seed_x;
+        int32_t y_a = seed_y;
+        int32_t x_b = seed_x;
+        int32_t y_b = seed_y;
+
+        int32_t perimeter_len = (box_max_x - box_min_x) + (box_max_y - box_min_y) + 1;
+
+        for (int32_t step = 0; step < perimeter_len; step++) {
+            if (static_cast<uint32_t>(x_a) < static_cast<uint32_t>(this->map_width) &&
+                static_cast<uint32_t>(y_a) < static_cast<uint32_t>(this->map_height)) {
+                uint32_t cost_a = this->astar.GetCost(PosYX(static_cast<uint8_t>(x_a), static_cast<uint8_t>(y_a)).val);
+                if (cost_a < best_cost) {
+                    best_cost = cost_a;
+                    best_x = static_cast<uint16_t>(x_a);
+                    best_y = static_cast<uint16_t>(y_a);
+                }
+            }
+
+            if (static_cast<uint32_t>(x_b) < static_cast<uint32_t>(this->map_width) &&
+                static_cast<uint32_t>(y_b) < static_cast<uint32_t>(this->map_height)) {
+                uint32_t cost_b = this->astar.GetCost(PosYX(static_cast<uint8_t>(x_b), static_cast<uint8_t>(y_b)).val);
+                if (cost_b < best_cost) {
+                    best_cost = cost_b;
+                    best_x = static_cast<uint16_t>(x_b);
+                    best_y = static_cast<uint16_t>(y_b);
+                }
+            }
+
+            switch (dir_a % 4) {
+            case 0: if (x_a == box_max_x) { dir_a++; } break;
+            case 1: if (y_a == box_max_y) { dir_a++; } break;
+            case 2: if (x_a == box_min_x) { dir_a++; } break;
+            case 3: if (y_a == box_min_y) { dir_a++; } break;
+            }
+
+            switch (dir_b % 4) {
+            case 0: if (x_b == box_min_x) { dir_b--; } break;
+            case 1: if (y_b == box_min_y) { dir_b--; } break;
+            case 2: if (x_b == box_max_x) { dir_b--; } break;
+            case 3: if (y_b == box_max_y) { dir_b--; } break;
+            }
+
+            x_a += this->line_walk_delta[dir_a][0];
+            y_a += this->line_walk_delta[dir_a][1];
+            x_b -= this->line_walk_delta[dir_b][0];
+            y_b -= this->line_walk_delta[dir_b][1];
+
+            if (step > 100) {
+                break;
+            }
+        }
+
+        box_min_x--;
+        box_min_y--;
+        box_max_x++;
+        box_max_y++;
+    }
+
+    if (best_cost == UINT32_MAX) {
+        return 0;
+    }
+    return PosYX(static_cast<uint8_t>(best_x), static_cast<uint8_t>(best_y)).val;
+}
+
+void TerrainMap::FindPathInternalAStar(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, int32_t flag, Unit* target) {
+    const PosYX start(cur_x, cur_y);
+    const PosYX dest(x, y);
+    const int32_t unit_size = unit->GetTokenSize();
+
+    if (flag != 0) {
+        unit->coarse_path.clear();
+    } else {
+        unit->local_path.clear();
+    }
+
+    if (cur_x == x && cur_y == y) {
+        return;
+    }
+
+    const uint16_t distance = static_cast<uint16_t>(this->ChebyshevDistanceXY(cur_x, cur_y, x, y));
+    const uint8_t flag_byte = unit->eye->path_mask;
+    const int32_t cond_flag = (unit->MovementType() == 1) ? 1 : 0;
+    const uint32_t min_orth = (cond_flag != 0) ? this->astar.min_walk_cost : 2u;
+    const uint32_t min_diag = (cond_flag != 0) ? (min_orth + (min_orth >> 1)) : 3u;
+    Obstacle* obs_grid = (flag == 0) ? this->obstacle_map2 : this->obstacle_map;
+
+    if (flag == 0) {
+        this->MoveUnitBlockers(unit, unit->position->CompatGetYX(), 2);
+    }
+
+    int32_t step_limit = 0;
+    if (flag == 0) {
+        if (unit_size == 1) {
+            int32_t extra = distance >> 2;
+            if (extra < this->dynamic_scan_ahead) {
+                extra = this->dynamic_scan_ahead;
+            }
+            step_limit = distance + extra;
+        } else {
+            step_limit = distance + this->dynamic_scan_ahead;
+        }
+    } else if (unit_size == 1) {
+        int32_t extra = distance >> 2;
+        if (extra < this->static_scan_ahead) {
+            extra = this->static_scan_ahead;
+        }
+        step_limit = distance + extra;
+        if (unit->pOwner != nullptr && unit->pOwner->is_ai == 0 && this->IsCellPassableStatic(unit, dest.val) != 0) {
+            step_limit = 1000;
+        }
+    } else {
+        step_limit = distance + this->static_scan_ahead;
+    }
+    step_limit = (step_limit + 1) & ~1;
+
+    auto is_passable = [&](uint16_t cell_yx) -> bool {
+        if (unit_size == 1) {
+            return !obs_grid[cell_yx].TestBits(flag_byte);
+        }
+        if (flag == 0) {
+            return this->IsCellPassableDynamic(unit, cell_yx) != 0;
+        }
+        return this->IsCellPassableStatic(unit, cell_yx) != 0;
+    };
+
+    const bool exact_dest_goal = is_passable(dest.val);
+    uint16_t multi_goals[64];
+    int32_t multi_goal_count = 0;
+    int32_t goal_min_x = dest.x;
+    int32_t goal_max_x = dest.x;
+    int32_t goal_min_y = dest.y;
+    int32_t goal_max_y = dest.y;
+
+    auto mark_goal_cell = [&](int32_t gx, int32_t gy) {
+        if (static_cast<uint32_t>(gx) >= static_cast<uint32_t>(this->map_width) ||
+            static_cast<uint32_t>(gy) >= static_cast<uint32_t>(this->map_height)) {
+            return;
+        }
+        uint16_t gyx = PosYX(static_cast<uint8_t>(gx), static_cast<uint8_t>(gy)).val;
+        if (!is_passable(gyx)) {
+            return;
+        }
+        for (int32_t k = 0; k < multi_goal_count; k++) {
+            if (multi_goals[k] == gyx) {
+                return;
+            }
+        }
+        if (multi_goal_count < 64) {
+            multi_goals[multi_goal_count] = gyx;
+            if (multi_goal_count == 0) {
+                goal_min_x = gx;
+                goal_max_x = gx;
+                goal_min_y = gy;
+                goal_max_y = gy;
+            } else {
+                if (gx < goal_min_x) { goal_min_x = gx; }
+                if (gx > goal_max_x) { goal_max_x = gx; }
+                if (gy < goal_min_y) { goal_min_y = gy; }
+                if (gy > goal_max_y) { goal_max_y = gy; }
+            }
+            multi_goal_count++;
+        }
+    };
+
+    if (!exact_dest_goal) {
+        if (flag == 0 && target != nullptr && target->position != nullptr) {
+            int32_t tx = target->position->GetX();
+            int32_t ty = target->position->GetY();
+            int32_t tsz = target->GetTokenSize();
+            if (dest.x >= tx && dest.x < tx + tsz && dest.y >= ty && dest.y < ty + tsz) {
+                int32_t bmin_x = tx - unit_size;
+                int32_t bmax_x = tx + tsz;
+                int32_t bmin_y = ty - unit_size;
+                int32_t bmax_y = ty + tsz;
+                for (int32_t gx = bmin_x; gx <= bmax_x; gx++) {
+                    mark_goal_cell(gx, bmin_y);
+                    mark_goal_cell(gx, bmax_y);
+                }
+                for (int32_t gy = bmin_y + 1; gy < bmax_y; gy++) {
+                    mark_goal_cell(bmin_x, gy);
+                    mark_goal_cell(bmax_x, gy);
+                }
+            }
+        } else {
+            int32_t max_probe_ring = (flag == 0) ? 1 : (std::min)(4, static_cast<int32_t>((distance >> 2) + 3));
+            for (int32_t ring = 1; ring <= max_probe_ring; ring++) {
+                for (int32_t offset = -ring; offset <= ring; offset++) {
+                    mark_goal_cell(static_cast<int32_t>(dest.x) + offset, static_cast<int32_t>(dest.y) + ring);
+                    mark_goal_cell(static_cast<int32_t>(dest.x) + offset, static_cast<int32_t>(dest.y) - ring);
+                    mark_goal_cell(static_cast<int32_t>(dest.x) + ring, static_cast<int32_t>(dest.y) + offset);
+                    mark_goal_cell(static_cast<int32_t>(dest.x) - ring, static_cast<int32_t>(dest.y) + offset);
+                }
+                if (multi_goal_count > 0) {
+                    break;
+                }
+            }
+        }
+    }
+
+    const bool has_multi_goal = (multi_goal_count > 0);
+    static const int8_t kDx[8] = { -1, 1, -1, 1, 0, -1, 1, 0 };
+    static const int8_t kDy[8] = { -1, -1, 1, 1, -1, 0, 0, 1 };
+
+    uint32_t start_h = OctileHeuristicToBox(start.x, start.y, goal_min_x, goal_min_y, goal_max_x, goal_max_y, min_orth, min_diag);
+    this->astar.BeginSearch(start_h);
+    const uint16_t open_s = this->astar.open_stamp;
+    const uint16_t closed_s = open_s + 1;
+
+    AStarCell& start_cell = this->astar.cells[start.val];
+    start_cell.stamp = open_s;
+    start_cell.g_cost = 0;
+    start_cell.parent = start.val;
+    start_cell.depth = 0;
+    this->astar.BucketPush(start.val, start_h);
+
+    bool found_goal = false;
+    PosYX found_yx(0);
+    const uint32_t map_w = static_cast<uint32_t>(this->map_width);
+    const uint32_t map_h = static_cast<uint32_t>(this->map_height);
+
+    while (this->astar.open_count > 0) {
+        uint16_t u = this->astar.PopMin();
+        AStarCell& u_cell = this->astar.cells[u];
+        if (u_cell.stamp == closed_s) {
+            continue;
+        }
+        u_cell.stamp = closed_s;
+
+        int32_t cx = u & 0xFF;
+        int32_t cy = u >> 8;
+
+        if (exact_dest_goal) {
+            if (u == dest.val) {
+                found_goal = true;
+                found_yx = PosYX(u);
+                break;
+            }
+        } else if (has_multi_goal) {
+            if (cx >= goal_min_x && cx <= goal_max_x && cy >= goal_min_y && cy <= goal_max_y) {
+                for (int32_t k = 0; k < multi_goal_count; k++) {
+                    if (multi_goals[k] == u) {
+                        found_goal = true;
+                        found_yx = PosYX(u);
+                        break;
+                    }
+                }
+                if (found_goal) {
+                    break;
+                }
+            }
+        }
+
+        uint16_t cur_depth = u_cell.depth;
+        if (static_cast<int32_t>(cur_depth) >= step_limit) {
+            continue;
+        }
+
+        uint32_t cur_g = u_cell.g_cost;
+        uint16_t next_depth = cur_depth + 1;
+
+        for (int32_t i = 0; i < 8; i++) {
+            int32_t nx = cx + kDx[i];
+            int32_t ny = cy + kDy[i];
+            if (static_cast<uint32_t>(nx) >= map_w || static_cast<uint32_t>(ny) >= map_h) {
+                continue;
+            }
+
+            uint16_t nb = static_cast<uint16_t>((ny << 8) | nx);
+            if (!is_passable(nb)) {
+                continue;
+            }
+
+            AStarCell& nb_cell = this->astar.cells[nb];
+            uint16_t nb_stamp = nb_cell.stamp;
+            if (nb_stamp == closed_s) {
+                continue;
+            }
+
+            bool diagonal = (i < 4);
+            uint32_t step_cost;
+            if (cond_flag != 0) {
+                uint32_t wc = this->walk_cost_map[nb];
+                if (wc == 0) {
+                    wc = 1;
+                }
+                step_cost = diagonal ? (wc + (wc >> 1)) : wc;
+            } else {
+                step_cost = diagonal ? 3u : 2u;
+            }
+
+            uint32_t new_g = cur_g + step_cost;
+            if (new_g > 0xFFFEu) {
+                new_g = 0xFFFEu;
+            }
+            if (nb_stamp < open_s || new_g < nb_cell.g_cost) {
+                nb_cell.stamp = open_s;
+                nb_cell.g_cost = static_cast<uint16_t>(new_g);
+                nb_cell.parent = u;
+                nb_cell.depth = next_depth;
+                uint32_t nh = OctileHeuristicToBox(nx, ny, goal_min_x, goal_min_y, goal_max_x, goal_max_y, min_orth, min_diag);
+                this->astar.BucketPush(nb, new_g + nh);
+            }
+        }
+    }
+
+    if (flag == 0) {
+        this->MoveUnitBlockers(unit, unit->position->CompatGetYX(), 1);
+    }
+
+    if (exact_dest_goal && found_goal) {
+        if (flag == 0) {
+            this->ReconstructAStarPath(start, dest, unit->local_path);
+        } else {
+            this->ReconstructAStarPath(start, dest, unit->coarse_path);
+        }
+    } else if (flag == 0) {
+        uint16_t result_yx = 0;
+        if (has_multi_goal && found_goal) {
+            result_yx = found_yx.val;
+        } else if (target == nullptr) {
+            result_yx = this->FindCheapestCellNearAStar(dest, 8);
+        } else {
+            result_yx = this->PickAttackPositionAStar(unit, target);
+        }
+        if (result_yx != 0) {
+            this->ReconstructAStarPath(start, PosYX(result_yx), unit->local_path);
+        }
+    } else {
+        uint16_t step = (has_multi_goal && found_goal)
+            ? found_yx.val
+            : this->FindCheapestCellNearAStar(dest, (distance >> 2) + 4);
+        Building* reached = this->GetBuildingAt(dest.val);
+        if (reached == nullptr) {
+            if (this->ChebyshevDistance(PosYX(step), dest) > 1) {
+                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+            }
+        } else {
+            if (this->ChebyshevDistance(PosYX(step), dest) > 2) {
+                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+            }
+        }
+
+        if (unit->group != nullptr && unit->group->order_state != nullptr && unit->ai_state != nullptr &&
+            unit->group->order_state->order == GroupOrderState::ORDER_DEFEND && unit->ai_state->cast_action == UnitAiState::ACTION_CHASE_ATTACK) {
+            int32_t size = unit->GetTokenSize();
+            uint8_t range = this->BoxDistance(step, dest.val, size);
+            if (this->world->UnitMaxRange(unit) < range) {
+                unit->ai_state->tick16 = g_Server->tick16;
+            }
+        }
+
+        if (step == 0) {
+            unit->coarse_path.clear();
+        } else {
+            this->ReconstructAStarPath(start, PosYX(step), unit->coarse_path);
+        }
+    }
+}
+
+void TerrainMap::FindPathToBuildingAStar(Unit* unit, Building* building) {
+    const PosYX cur = unit->position->GetYX();
+    const int32_t unit_size = unit->GetTokenSize();
+
+    unit->coarse_path.clear();
+
+    if (building == nullptr || building->position == nullptr || building->IsAdjacent(cur)) {
+        return;
+    }
+
+    PosYX origin = building->position->GetYX();
+    int32_t min_x = (std::max)(static_cast<int32_t>(this->map_min_x), static_cast<int32_t>(origin.x) - 1);
+    int32_t max_x = (std::min)(static_cast<int32_t>(this->map_max_x), static_cast<int32_t>(origin.x) + static_cast<int32_t>(building->width));
+    int32_t min_y = (std::max)(static_cast<int32_t>(this->map_min_y), static_cast<int32_t>(origin.y) - 1);
+    int32_t max_y = (std::min)(static_cast<int32_t>(this->map_max_y), static_cast<int32_t>(origin.y) + static_cast<int32_t>(building->height));
+
+    uint16_t candidates[64];
+    bool candidate_free[64];
+    int32_t candidate_count = 0;
+    bool any_free_candidate = false;
+    uint16_t min_dist = 0xFFFF;
+    int32_t cand_min_x = 255;
+    int32_t cand_max_x = 0;
+    int32_t cand_min_y = 255;
+    int32_t cand_max_y = 0;
+
+    for (int32_t y = min_y; y <= max_y; y++) {
+        for (int32_t x = min_x; x <= max_x; x++) {
+            PosYX p(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+            if (this->IsCellPassableStatic(unit, p.val) != 0 && building->IsAdjacent(p)) {
+                if (candidate_count < 64) {
+                    bool is_free = this->IsCellPassableDynamicIgnoringSelf(unit, p.val) != 0;
+                    candidates[candidate_count] = p.val;
+                    candidate_free[candidate_count] = is_free;
+                    candidate_count++;
+                    uint16_t d = static_cast<uint16_t>(this->ChebyshevDistanceXY(cur.x, cur.y, p.x, p.y));
+                    if (d < min_dist) {
+                        min_dist = d;
+                    }
+                    if (is_free) {
+                        any_free_candidate = true;
+                    }
+                    if (x < cand_min_x) { cand_min_x = x; }
+                    if (x > cand_max_x) { cand_max_x = x; }
+                    if (y < cand_min_y) { cand_min_y = y; }
+                    if (y > cand_max_y) { cand_max_y = y; }
+                }
+            }
+        }
+    }
+
+    if (candidate_count == 0) {
+        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        return;
+    }
+
+    const uint8_t flag_byte = unit->eye->path_mask;
+    const int32_t cond_flag = (unit->MovementType() == 1) ? 1 : 0;
+    const uint32_t min_orth = (cond_flag != 0) ? this->astar.min_walk_cost : 2u;
+    const uint32_t min_diag = (cond_flag != 0) ? (min_orth + (min_orth >> 1)) : 3u;
+
+    int32_t extra = min_dist >> 2;
+    if (extra < this->static_scan_ahead) {
+        extra = this->static_scan_ahead;
+    }
+    int32_t bounded_limit = (min_dist + extra + 1) & ~1;
+    int32_t step_limit = (unit->pOwner != nullptr && unit->pOwner->is_ai == 0) ? (std::max)(bounded_limit, 1000) : bounded_limit;
+    uint32_t max_free_detour = (std::max)(256u, min_orth * static_cast<uint32_t>(2 * (building->width + building->height) + 24));
+
+    static const int8_t kDx[8] = { -1, 1, -1, 1, 0, -1, 1, 0 };
+    static const int8_t kDy[8] = { -1, -1, 1, 1, -1, 0, 0, 1 };
+
+    uint32_t start_h = OctileHeuristicToBox(cur.x, cur.y, cand_min_x, cand_min_y, cand_max_x, cand_max_y, min_orth, min_diag);
+    this->astar.BeginSearch(start_h);
+    const uint16_t open_s = this->astar.open_stamp;
+    const uint16_t closed_s = open_s + 1;
+
+    AStarCell& start_cell = this->astar.cells[cur.val];
+    start_cell.stamp = open_s;
+    start_cell.g_cost = 0;
+    start_cell.parent = cur.val;
+    start_cell.depth = 0;
+    this->astar.BucketPush(cur.val, start_h);
+
+    uint32_t best_free_g = UINT32_MAX;
+    PosYX best_free_yx(0);
+    uint32_t best_occupied_g = UINT32_MAX;
+    PosYX best_occupied_yx(0);
+
+    const uint32_t map_w = static_cast<uint32_t>(this->map_width);
+    const uint32_t map_h = static_cast<uint32_t>(this->map_height);
+
+    while (this->astar.open_count > 0) {
+        uint16_t u = this->astar.PopMin();
+        AStarCell& u_cell = this->astar.cells[u];
+        if (u_cell.stamp == closed_s) {
+            continue;
+        }
+        if (best_occupied_g != UINT32_MAX && this->astar.cur_f > best_occupied_g + max_free_detour) {
+            break;
+        }
+        u_cell.stamp = closed_s;
+
+        uint32_t cur_g = u_cell.g_cost;
+        int32_t cx = u & 0xFF;
+        int32_t cy = u >> 8;
+
+        if (cx >= cand_min_x && cx <= cand_max_x && cy >= cand_min_y && cy <= cand_max_y) {
+            bool stop_now = false;
+            for (int32_t c = 0; c < candidate_count; c++) {
+                if (candidates[c] == u) {
+                    if (candidate_free[c]) {
+                        best_free_g = cur_g;
+                        best_free_yx = PosYX(u);
+                        stop_now = true;
+                    } else if (!any_free_candidate) {
+                        best_occupied_g = cur_g;
+                        best_occupied_yx = PosYX(u);
+                        stop_now = true;
+                    } else if (best_occupied_g == UINT32_MAX) {
+                        best_occupied_g = cur_g;
+                        best_occupied_yx = PosYX(u);
+                    }
+                    break;
+                }
+            }
+            if (stop_now) {
+                break;
+            }
+        }
+
+        uint16_t cur_depth = u_cell.depth;
+        if (static_cast<int32_t>(cur_depth) >= step_limit) {
+            continue;
+        }
+
+        uint16_t next_depth = cur_depth + 1;
+
+        for (int32_t i = 0; i < 8; i++) {
+            int32_t nx = cx + kDx[i];
+            int32_t ny = cy + kDy[i];
+            if (static_cast<uint32_t>(nx) >= map_w || static_cast<uint32_t>(ny) >= map_h) {
+                continue;
+            }
+
+            uint16_t nb = static_cast<uint16_t>((ny << 8) | nx);
+            if (unit_size == 1) {
+                if (this->obstacle_map[nb].TestBits(flag_byte)) {
+                    continue;
+                }
+            } else if (this->IsCellPassableStatic(unit, nb) == 0) {
+                continue;
+            }
+
+            AStarCell& nb_cell = this->astar.cells[nb];
+            uint16_t nb_stamp = nb_cell.stamp;
+            if (nb_stamp == closed_s) {
+                continue;
+            }
+
+            bool diagonal = (i < 4);
+            uint32_t step_cost;
+            if (cond_flag != 0) {
+                uint32_t wc = this->walk_cost_map[nb];
+                if (wc == 0) {
+                    wc = 1;
+                }
+                step_cost = diagonal ? (wc + (wc >> 1)) : wc;
+            } else {
+                step_cost = diagonal ? 3u : 2u;
+            }
+
+            uint32_t new_g = cur_g + step_cost;
+            if (new_g > 0xFFFEu) {
+                new_g = 0xFFFEu;
+            }
+            if (nb_stamp < open_s || new_g < nb_cell.g_cost) {
+                nb_cell.stamp = open_s;
+                nb_cell.g_cost = static_cast<uint16_t>(new_g);
+                nb_cell.parent = u;
+                nb_cell.depth = next_depth;
+                uint32_t nh = OctileHeuristicToBox(nx, ny, cand_min_x, cand_min_y, cand_max_x, cand_max_y, min_orth, min_diag);
+                this->astar.BucketPush(nb, new_g + nh);
+            }
+        }
+    }
+
+    if (best_free_g != UINT32_MAX) {
+        this->ReconstructAStarPath(cur, best_free_yx, unit->coarse_path);
+    } else if (best_occupied_g != UINT32_MAX) {
+        this->ReconstructAStarPath(cur, best_occupied_yx, unit->coarse_path);
+    } else {
+        PosYX fallback_dest = building->NearestTileTo(cur);
+        uint16_t step = this->FindCheapestCellNearAStar(fallback_dest, (min_dist >> 2) + 4);
+        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        if (step != 0) {
+            this->ReconstructAStarPath(cur, PosYX(step), unit->coarse_path);
         }
     }
 }

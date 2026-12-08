@@ -176,6 +176,33 @@ struct CellState {
     void RelinkPointers(); // 59423f (client: 5636ef) - Remaps stale on-disk pointer fields through g_Server's pointer remap table.
 };
 
+struct AStarCell {
+    uint16_t stamp;
+    uint16_t g_cost;
+    uint16_t parent;
+    uint16_t depth;
+};
+
+struct AStarScratch {
+    static constexpr uint32_t kNumBuckets = 1024;
+    static constexpr uint32_t kBucketMask = kNumBuckets - 1;
+    static constexpr uint32_t kMaskWords = kNumBuckets / 32;
+
+    AStarCell cells[65536];
+    std::vector<uint16_t> buckets[kNumBuckets];
+    uint32_t non_empty[kMaskWords];
+    uint16_t open_stamp;
+    uint32_t cur_f;
+    uint32_t open_count;
+    uint8_t min_walk_cost;
+
+    void Reset();
+    void BeginSearch(uint32_t start_f);
+    uint32_t GetCost(uint16_t yx) const;
+    void BucketPush(uint16_t yx, uint32_t f);
+    uint16_t PopMin();
+};
+
 struct TerrainMap { // aka astruct_5
     uint8_t walk_cost_map[65536];
     Obstacle obstacle_map[65536];
@@ -234,6 +261,7 @@ struct TerrainMap { // aka astruct_5
     std::list<uint16_t> sack_cells;
     Array2D<uint8_t, 8, 8> footprint_scratch;
     UnitList* all_units;
+    AStarScratch astar;
 
 public:
     TerrainMap(MapAlm* alm, UnitList* unit_list); // 587e19 (client: 5572c9)
@@ -351,6 +379,11 @@ public:
     void WalkCostPath(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, std::list<PosYX>& path); // split from 5890cc (client: 55857c)
 
     void FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, int32_t flag, Unit* target); // 5882ae (client: 55775e)
+    void FindPathInternalAStar(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, int32_t flag, Unit* target);
+    void FindPathToBuildingAStar(Unit* unit, class Building* building);
+    void ReconstructAStarPath(PosYX start_yx, PosYX goal_yx, std::list<PosYX>& path);
+    uint16_t FindCheapestCellNearAStar(PosYX yx, uint32_t radius) const;
+    uint16_t PickAttackPositionAStar(Unit* unit, Unit* target);
 
     inline Obstacle& ObstacleAt(PosYX yx) { return this->obstacle_map[yx.val]; } // 59a7a0 (client: 569a60)
     inline Obstacle& DynamicObstacleAt(PosYX yx) { return this->obstacle_map2[yx.val]; } // 59a7c0 (client: 569a80)

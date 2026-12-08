@@ -843,6 +843,15 @@ int ReadConfig(const char* filename)
                     Config::ServerCaps |= caps & ~SVC_SOFTCORE;
                 } else if (parameter == "controldirectory") {
                     Config::ControlDirectory = value;
+                } else if (parameter == "astar_pathfinding" || parameter == "astarpathfinding") {
+                    std::string mode = ToLower(Trim(value));
+                    if (mode == "on" || mode == "yes" || mode == "y" || mode == "true" || mode == "1") {
+                        g_ServerConfig.astar_pathfinding = true;
+                    } else if (mode == "off" || mode == "no" || mode == "n" || mode == "false" || mode == "0") {
+                        g_ServerConfig.astar_pathfinding = false;
+                    } else {
+                        return lnid;
+                    }
 #ifndef A2TANGAR_HAT
                 // Retail server.cfg compatibility: keys the stock ParseConfig read
                 // from [settings]. Tangar treats them as obsolete.

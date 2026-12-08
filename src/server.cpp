@@ -2495,6 +2495,7 @@ ServerConfig::ServerConfig() {
     this->always_load_sacks = 0;
     this->arena_time_limit = 0x7fffffff;
     this->treasure_probability = 100;
+    this->astar_pathfinding = false;
 }
 
 // Create (or revive) the hero for a player who is joining via the magic-packet path.
