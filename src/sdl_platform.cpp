@@ -387,7 +387,7 @@ public:
     void Present(const Vector2D<uint16_t>& compose_buf,
                  const Rect& screen_size,
                  const Rect& /*display_size*/,
-                 const Rect& /*dirty_rect*/,
+                 const Rect& dirty_rect,
                  bool upload_frame,
                  const GpuCursorOverlay* cursor) override {
         if (this->renderer_ == nullptr || g_sdl_window == nullptr || compose_buf.IsNull()) {
@@ -399,6 +399,7 @@ public:
             return;
         }
 
+        bool full_upload = false;
         if (this->texture_ == nullptr || this->tex_w_ != src_w || this->tex_h_ != src_h) {
             if (this->texture_ != nullptr) {
                 SDL_DestroyTexture(this->texture_);
@@ -413,6 +414,7 @@ public:
             this->tex_w_ = src_w;
             this->tex_h_ = src_h;
             upload_frame = true;
+            full_upload = true;
         }
 
         int out_w = src_w;
@@ -423,7 +425,20 @@ public:
         SDL_SetTextureScaleMode(this->texture_, scale_mode);
 
         if (upload_frame) {
-            SDL_UpdateTexture(this->texture_, nullptr, compose_buf.data(), src_w * static_cast<int>(sizeof(uint16_t)));
+            const int pitch = src_w * static_cast<int>(sizeof(uint16_t));
+            if (full_upload) {
+                SDL_UpdateTexture(this->texture_, nullptr, compose_buf.data(), pitch);
+            } else {
+                Rect r;
+                if (r.IntersectRect(&dirty_rect, &screen_size) && r.Width() > 0 && r.Height() > 0) {
+                    if (r.left == 0 && r.top == 0 && r.right == src_w && r.bottom == src_h) {
+                        SDL_UpdateTexture(this->texture_, nullptr, compose_buf.data(), pitch);
+                    } else {
+                        SDL_Rect sdl_r{ r.left, r.top, r.Width(), r.Height() };
+                        SDL_UpdateTexture(this->texture_, &sdl_r, &compose_buf.At(r.left, r.top), pitch);
+                    }
+                }
+            }
         }
 
         SDL_RenderTexture(this->renderer_, this->texture_, nullptr, nullptr);

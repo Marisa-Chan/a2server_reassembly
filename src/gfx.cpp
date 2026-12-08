@@ -54,10 +54,52 @@ static Rect g_dirty_rect(0, 0, 0, 0);
 static std::mutex g_dirty_mutex;
 // True until the compose buffer has received one full frame (it starts zeroed).
 static std::atomic<bool> g_first_present{true};
-// Previous-frame software cursor rect, used to erase the old cursor position when copying
-// only the dirty region into the compose buffer.
+// Previous-frame overlay rects, used to erase old overlay positions when copying
+// only the dirty region into the compose buffer without blowing up dirty_rect on idle frames.
 static Rect g_last_cursor_rect(0, 0, 0, 0);
 static bool g_had_cursor = false;
+static Rect g_last_hint_rect(0, 0, 0, 0);
+static std::string g_last_hint_text;
+static bool g_had_hint = false;
+static Rect g_last_sel_rect(0, 0, 0, 0);
+static bool g_had_sel = false;
+#ifdef A2CLIENT
+static bool g_ver_drawn = false;
+static Rect g_cached_ver_rect(0, 0, 0, 0);
+static const CGameFont* g_cached_ver_font = nullptr;
+static const char* g_cached_ver_str = nullptr;
+static int32_t g_cached_ver_screen_w = 0;
+static int32_t g_cached_ver_screen_h = 0;
+
+static Rect GetCachedBuildVersionRect() {
+    if (g_font2 == nullptr || g_BuildVersion == nullptr || g_BuildVersion[0] == '\0') {
+        return Rect(0, 0, 0, 0);
+    }
+    if (g_cached_ver_font != g_font2 ||
+        g_cached_ver_str != g_BuildVersion ||
+        g_cached_ver_screen_w != g_ScreenSize.right ||
+        g_cached_ver_screen_h != g_ScreenSize.bottom) {
+        const int32_t ver_x = (std::max)(4, static_cast<int32_t>(g_ScreenSize.right) - 296);
+        const int32_t ver_y = 2;
+        const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
+        const int32_t ver_h = g_font2->GetHeight() + 6;
+        Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
+        g_cached_ver_rect.IntersectRect(&candidate, &g_ScreenSize);
+        g_cached_ver_font = g_font2;
+        g_cached_ver_str = g_BuildVersion;
+        g_cached_ver_screen_w = g_ScreenSize.right;
+        g_cached_ver_screen_h = g_ScreenSize.bottom;
+    }
+    return g_cached_ver_rect;
+}
+#endif
+
+static bool RectIntersects(const Rect& a, const Rect& b) {
+    if (a.IsRectEmpty() || b.IsRectEmpty()) {
+        return false;
+    }
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
 
 // Unions `src` into `dst` (screen-coordinate rects). Empty rects are no-ops.
 static void UnionDirtyRect(Rect& dst, const Rect& src) {
@@ -139,9 +181,17 @@ void StopGfxPresenter() {
     g_compose_buf_valid = false;
     g_had_cursor = false;
     g_last_cursor_rect = Rect(0, 0, 0, 0);
+    g_had_hint = false;
+    g_last_hint_rect = Rect(0, 0, 0, 0);
+    g_last_hint_text.clear();
+    g_had_sel = false;
+    g_last_sel_rect = Rect(0, 0, 0, 0);
+#ifdef A2CLIENT
+    g_ver_drawn = false;
+#endif
 }
 
-static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& mouse_snap, bool draw_cursor = false) {
+static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& mouse_snap, bool draw_ver, bool draw_cursor = false) {
     if (dirty == g_ScreenSize) {
         memcpy(g_compose_buf.data(), g_surf1_buf.data(), g_surf1_buf.size() * sizeof(uint16_t));
     } else {
@@ -164,28 +214,45 @@ static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& m
     g_selDrawBitmap.dwWidth = g_ScreenSize.right;
     g_selDrawBitmap.dwHeight = g_ScreenSize.bottom + 1;
     g_selDrawBitmap.lPitch = g_ScreenSize.right * 2;
-    SetClipRect(g_ScreenSize);
+    SetClipRect(const_cast<Rect&>(dirty));
 
 #ifdef A2CLIENT
-    if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
-        const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
-        const int32_t ver_y = 2;
-        const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
-        const int32_t ver_h = g_font2->GetHeight() + 6;
-        Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
-        Rect ver_rect;
-        ver_rect.IntersectRect(&candidate, &g_ScreenSize);
+    if (draw_ver && g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
+        Rect ver_rect = GetCachedBuildVersionRect();
         if (!ver_rect.IsRectEmpty()) {
+            const int32_t ver_x = (std::max)(4, static_cast<int32_t>(g_ScreenSize.right) - 296);
+            const int32_t ver_y = 2;
             Rect saved_clip;
             GetClipRect(&saved_clip);
-            SetClipRect(ver_rect);
-            g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            Rect clipped_ver;
+            clipped_ver.IntersectRect(&ver_rect, &dirty);
+            if (!clipped_ver.IsRectEmpty()) {
+                SetClipRect(clipped_ver);
+                g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            }
             SetClipRect(saved_clip);
         }
     }
+#else
+    (void)draw_ver;
 #endif
 
-    CMousePointer::DrawOverlays(mouse_snap, draw_cursor);
+    if (draw_cursor || mouse_snap.hint_state || mouse_snap.select_frame_state) {
+        MouseRenderSnapshot overlay_snap = mouse_snap;
+        if (overlay_snap.hint_state && !RectIntersects(dirty, overlay_snap.hint_rect)) {
+            overlay_snap.hint_state = false;
+        }
+        if (overlay_snap.select_frame_state) {
+            Rect sel = overlay_snap.select_frame_rect;
+            sel.NormalizeRect();
+            if (!RectIntersects(dirty, sel)) {
+                overlay_snap.select_frame_state = false;
+            }
+        }
+        if (draw_cursor || overlay_snap.hint_state || overlay_snap.select_frame_state) {
+            CMousePointer::DrawOverlays(overlay_snap, draw_cursor);
+        }
+    }
 
     g_selDrawBitmap = prev_surf;
     SetClipRect(prev_clip);
@@ -278,35 +345,79 @@ void PresentFrameIfDirty(bool force) {
             new_cursor_rect = CursorRect(new_draw_pos, mouse_snap.cursor_sprite, mouse_snap.frame);
             UnionDirtyRect(dirty, new_cursor_rect);
         }
-        UnionDirtyRect(dirty, mouse_snap.hint_rect);
-        Rect sel_rect = mouse_snap.select_frame_rect;
-        sel_rect.NormalizeRect();
-        UnionDirtyRect(dirty, sel_rect);
 
+        const bool hint_active = mouse_snap.hint_state && !mouse_snap.hint_rect.IsRectEmpty();
+        const bool hint_changed = (hint_active != g_had_hint) ||
+                                  (hint_active && (mouse_snap.hint_rect != g_last_hint_rect || mouse_snap.hint_text != g_last_hint_text));
+        if (hint_changed) {
+            if (g_had_hint) {
+                UnionDirtyRect(dirty, g_last_hint_rect);
+            }
+            if (hint_active) {
+                UnionDirtyRect(dirty, mouse_snap.hint_rect);
+            }
+        } else if (hint_active && RectIntersects(dirty, mouse_snap.hint_rect)) {
+            UnionDirtyRect(dirty, mouse_snap.hint_rect);
+        }
+
+        Rect sel_rect(0, 0, 0, 0);
+        bool sel_active = false;
+        if (mouse_snap.select_frame_state) {
+            sel_rect = mouse_snap.select_frame_rect;
+            sel_rect.NormalizeRect();
+            sel_active = !sel_rect.IsRectEmpty();
+        }
+        const bool sel_changed = (sel_active != g_had_sel) || (sel_active && sel_rect != g_last_sel_rect);
+        if (sel_changed) {
+            if (g_had_sel) {
+                UnionDirtyRect(dirty, g_last_sel_rect);
+            }
+            if (sel_active) {
+                UnionDirtyRect(dirty, sel_rect);
+            }
+        } else if (sel_active && RectIntersects(dirty, sel_rect)) {
+            UnionDirtyRect(dirty, sel_rect);
+        }
+
+        const bool force_full = g_first_present.exchange(false, std::memory_order_acq_rel) || !g_compose_buf_valid;
+        bool draw_ver = false;
 #ifdef A2CLIENT
-        if (g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
-            const int32_t ver_x = (std::max)(4, (int32_t)g_ScreenSize.right - 296);
-            const int32_t ver_y = 2;
-            const int32_t ver_w = g_font2->GetStrWidth(g_BuildVersion) + 6;
-            const int32_t ver_h = g_font2->GetHeight() + 6;
-            Rect candidate(ver_x, ver_y, ver_x + ver_w, ver_y + ver_h);
-            Rect ver_rect;
-            ver_rect.IntersectRect(&candidate, &g_ScreenSize);
-            UnionDirtyRect(dirty, ver_rect);
+        const Rect ver_rect = GetCachedBuildVersionRect();
+        if (!ver_rect.IsRectEmpty()) {
+            if (force_full || !g_ver_drawn || RectIntersects(dirty, ver_rect)) {
+                UnionDirtyRect(dirty, ver_rect);
+                draw_ver = true;
+                g_ver_drawn = true;
+            }
         }
 #endif
 
         dirty.IntersectRect(&dirty, &g_ScreenSize);
-        if (g_first_present.exchange(false, std::memory_order_acq_rel) || !g_compose_buf_valid || dirty.IsRectEmpty()) {
+        if (force_full || dirty.IsRectEmpty()) {
             // First frame after compose-buffer creation/resize, or a dirty frame with no
             // specific region: present the whole screen.
             dirty = g_ScreenSize;
+#ifdef A2CLIENT
+            if (!ver_rect.IsRectEmpty()) {
+                draw_ver = true;
+                g_ver_drawn = true;
+            }
+#endif
         }
 
-        ComposePresentBuffer(dirty, mouse_snap, false);
+        ComposePresentBuffer(dirty, mouse_snap, draw_ver, false);
         g_compose_buf_valid = true;
         g_last_cursor_rect = new_cursor_rect;
         g_had_cursor = need_software_cursor;
+        g_had_hint = hint_active;
+        g_last_hint_rect = hint_active ? mouse_snap.hint_rect : Rect(0, 0, 0, 0);
+        if (hint_active) {
+            g_last_hint_text = mouse_snap.hint_text;
+        } else {
+            g_last_hint_text.clear();
+        }
+        g_had_sel = sel_active;
+        g_last_sel_rect = sel_active ? sel_rect : Rect(0, 0, 0, 0);
     }
 
     const GpuCursorOverlay* gpu_cur = mouse_snap.gpu_cursor.visible ? &mouse_snap.gpu_cursor : nullptr;

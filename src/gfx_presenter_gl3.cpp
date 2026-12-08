@@ -610,64 +610,59 @@ void OpenGL3Presenter::RecreateTexture(int32_t w, int32_t h) {
 }
 
 // Upload RGB565 dirty rect via PBO. Raw 16-bit RGB565 is stored in the texture
-// (GL_R16UI); color conversion happens in the fragment shader.
+// (GL_R16); color conversion happens in the fragment shader.
 void OpenGL3Presenter::UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect) {
-    const size_t full_bytes =
-        static_cast<size_t>(surf_w_) * static_cast<size_t>(surf_h_) * sizeof(uint16_t);
-
-    // Ensure PBO is big enough for a full-screen upload (row-stride layout).
-    if (pbo_size_ < full_bytes) {
-        if (pbos_[0] != 0) glDeleteBuffers_(2, pbos_);
-        glGenBuffers_(2, pbos_);
-        for (int i = 0; i < 2; ++i) {
-            glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, pbos_[i]);
-            glBufferData_(GL_PIXEL_UNPACK_BUFFER, full_bytes, nullptr, GL_STREAM_DRAW);
-        }
-        glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, 0);
-        pbo_size_ = full_bytes;
+    const int32_t up_w = rect.Width();
+    const int32_t up_h = rect.Height();
+    if (up_w <= 0 || up_h <= 0) {
+        return;
     }
 
-    const int32_t cur_pbo = cur_pbo_;
-    glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, pbos_[cur_pbo]);
+    const size_t dirty_bytes =
+        static_cast<size_t>(up_w) * static_cast<size_t>(up_h) * sizeof(uint16_t);
 
-    // Orphan the buffer so the driver can hand us fresh memory while the GPU
-    // may still be reading the previous upload.
-    glBufferData_(GL_PIXEL_UNPACK_BUFFER, full_bytes, nullptr, GL_STREAM_DRAW);
+    if (this->pbos_[0] == 0) {
+        this->glGenBuffers_(2, this->pbos_);
+    }
 
-    uint8_t* pbo_ptr = static_cast<uint8_t*>(glMapBufferRange_(
-        GL_PIXEL_UNPACK_BUFFER, 0, full_bytes,
+    const int32_t cur_pbo = this->cur_pbo_;
+    this->glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, this->pbos_[cur_pbo]);
+
+    // Orphan only the dirty rect size so partial updates don't allocate/map a full-screen buffer.
+    this->glBufferData_(GL_PIXEL_UNPACK_BUFFER, dirty_bytes, nullptr, GL_STREAM_DRAW);
+
+    uint8_t* pbo_ptr = static_cast<uint8_t*>(this->glMapBufferRange_(
+        GL_PIXEL_UNPACK_BUFFER, 0, dirty_bytes,
         GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT));
     if (pbo_ptr != nullptr) {
-        // Compose buffer is full-screen RGB565 with pitch = surf_w_ pixels.
-        // Copy only the dirty rows into the PBO at their full-screen offsets.
-        const int32_t pitch = surf_w_;
+        const int32_t src_pitch = this->surf_w_;
         const uint16_t* src_row = &compose_buf.At(rect.left, rect.top);
-        uint16_t* dst_row = reinterpret_cast<uint16_t*>(pbo_ptr + rect.top * pitch * sizeof(uint16_t) +
-                                                         rect.left * sizeof(uint16_t));
-        for (int32_t y = 0; y < rect.Height(); ++y) {
-            std::memcpy(dst_row, src_row, static_cast<size_t>(rect.Width()) * sizeof(uint16_t));
-            src_row += pitch;
-            dst_row += pitch;
+        uint16_t* dst_row = reinterpret_cast<uint16_t*>(pbo_ptr);
+        if (up_w == src_pitch) {
+            std::memcpy(dst_row, src_row, dirty_bytes);
+        } else {
+            const size_t row_bytes = static_cast<size_t>(up_w) * sizeof(uint16_t);
+            for (int32_t y = 0; y < up_h; ++y) {
+                std::memcpy(dst_row, src_row, row_bytes);
+                src_row += src_pitch;
+                dst_row += up_w;
+            }
         }
-        glUnmapBuffer_(GL_PIXEL_UNPACK_BUFFER);
+        this->glUnmapBuffer_(GL_PIXEL_UNPACK_BUFFER);
     }
 
-    // Upload from PBO into the texture.
-    // PBO data was written starting at offset 0 with full-screen pitch (surf_w_ pixels/row).
-    // Set row length so OpenGL knows the stride, and use destination offset in
-    // glTexSubImage2D to position the dirty rect in the texture.
-    glBindTexture(GL_TEXTURE_2D, texture_);
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, surf_w_);
-    glPixelStorei(GL_UNPACK_SKIP_PIXELS, rect.left);
-    glPixelStorei(GL_UNPACK_SKIP_ROWS, rect.top);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, rect.Width(), rect.Height(),
-                    GL_RED, GL_UNSIGNED_SHORT, nullptr);
+    // Tightly packed dirty rect starting at offset 0 of the PBO, uploaded to (rect.left, rect.top).
+    glBindTexture(GL_TEXTURE_2D, this->texture_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, rect.left, rect.top, up_w, up_h,
+                    GL_RED, GL_UNSIGNED_SHORT, nullptr);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, 0);
+    this->glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, 0);
 }
 
 // ============================================================================

@@ -49,8 +49,7 @@ private:
     int32_t surf_w_ = 0;
     int32_t surf_h_ = 0;
     uint32_t* rgba_buf_ = nullptr;
-    int32_t rgba_buf_w_ = 0;
-    int32_t rgba_buf_h_ = 0;
+    size_t rgba_buf_cap_ = 0;
     GLuint cursor_tex_ = 0;
     int32_t cursor_tex_w_ = 0;
     int32_t cursor_tex_h_ = 0;
@@ -71,8 +70,7 @@ OpenGL12Presenter::OpenGL12Presenter()
     , surf_w_(0)
     , surf_h_(0)
     , rgba_buf_(nullptr)
-    , rgba_buf_w_(0)
-    , rgba_buf_h_(0)
+    , rgba_buf_cap_(0)
 {
 }
 
@@ -131,10 +129,9 @@ bool OpenGL12Presenter::Init() {
     surf_w_ = 1;
     surf_h_ = 1;
 
-    // Allocate the RGBA conversion buffer.
-    rgba_buf_w_ = 0;
-    rgba_buf_h_ = 0;
-    rgba_buf_ = nullptr;
+    // Allocate the RGBA conversion buffer lazily in EnsureTexture / UploadDirtyRect.
+    this->rgba_buf_cap_ = 0;
+    this->rgba_buf_ = nullptr;
 
     // Detach from the main thread so the GfxPresenter thread can bind it.
     // SDL_GL_MakeCurrent(NULL, NULL) will release the context from the current thread.
@@ -177,8 +174,7 @@ void OpenGL12Presenter::Shutdown() {
         this->rgba_buf_ = nullptr;
     }
 
-    this->rgba_buf_w_ = 0;
-    this->rgba_buf_h_ = 0;
+    this->rgba_buf_cap_ = 0;
     this->tex_w_ = 0;
     this->tex_h_ = 0;
     this->surf_w_ = 0;
@@ -219,10 +215,9 @@ void OpenGL12Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     }
 
     if (upload_frame || force_upload) {
-        const Rect upload_rect = force_upload ? screen_size : dirty_rect;
-        const int32_t up_w = upload_rect.Width();
-        const int32_t up_h = upload_rect.Height();
-        if (up_w > 0 && up_h > 0) {
+        const Rect src_rect = force_upload ? screen_size : dirty_rect;
+        Rect upload_rect;
+        if (upload_rect.IntersectRect(&src_rect, &screen_size) && upload_rect.Width() > 0 && upload_rect.Height() > 0) {
             this->UploadDirtyRect(compose_buf, upload_rect);
         }
     }
@@ -353,30 +348,32 @@ void OpenGL12Presenter::EnsureTexture(int32_t w, int32_t h) {
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 
-    tex_w_ = tw;
-    tex_h_ = th;
-    surf_w_ = w;
-    surf_h_ = h;
+    this->tex_w_ = tw;
+    this->tex_h_ = th;
+    this->surf_w_ = w;
+    this->surf_h_ = h;
+
+    const size_t full_pixels = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (full_pixels > this->rgba_buf_cap_) {
+        delete[] this->rgba_buf_;
+        this->rgba_buf_ = new uint32_t[full_pixels];
+        this->rgba_buf_cap_ = full_pixels;
+    }
 }
 
 void OpenGL12Presenter::UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect) {
     const int32_t up_w = rect.Width();
     const int32_t up_h = rect.Height();
     if (up_w > 0 && up_h > 0) {
-        if (up_w > rgba_buf_w_ || up_h > rgba_buf_h_) {
-            delete[] rgba_buf_;
-            rgba_buf_ = nullptr;
-            rgba_buf_w_ = 0;
-            rgba_buf_h_ = 0;
-        }
-        if (rgba_buf_ == nullptr) {
-            rgba_buf_ = new uint32_t[static_cast<size_t>(up_w) * static_cast<size_t>(up_h)];
-            rgba_buf_w_ = up_w;
-            rgba_buf_h_ = up_h;
+        const size_t needed = static_cast<size_t>(up_w) * static_cast<size_t>(up_h);
+        if (needed > this->rgba_buf_cap_ || this->rgba_buf_ == nullptr) {
+            delete[] this->rgba_buf_;
+            this->rgba_buf_ = new uint32_t[needed];
+            this->rgba_buf_cap_ = needed;
         }
 
         const uint16_t* src565 = &compose_buf.At(rect.left, rect.top);
-        uint32_t* rgba = rgba_buf_;
+        uint32_t* rgba = this->rgba_buf_;
         const int32_t src_stride = static_cast<int32_t>(compose_buf.Width());
         for (int32_t y = 0; y < up_h; ++y) {
 #ifdef A2_OPENGL_USE_BGRA
@@ -388,9 +385,9 @@ void OpenGL12Presenter::UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, c
             rgba += up_w;
         }
 
-        glBindTexture(GL_TEXTURE_2D, texture_);
+        glBindTexture(GL_TEXTURE_2D, this->texture_);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, rect.left, rect.top, up_w, up_h, texture_format_, GL_UNSIGNED_BYTE, rgba_buf_);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, rect.left, rect.top, up_w, up_h, this->texture_format_, GL_UNSIGNED_BYTE, this->rgba_buf_);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 }
