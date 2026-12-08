@@ -2303,82 +2303,159 @@ void CopyIndexedSkip0(uint8_t* dst, uint8_t* src, int32_t size) {
 }
 
 
+struct DeformDivTables {
+    int32_t pix_step[256];
+    uint32_t recip[256];
+};
+
+static constexpr DeformDivTables MakeDeformDivTables() {
+    DeformDivTables t{};
+    t.pix_step[0] = 0;
+    t.recip[0] = 0;
+    t.pix_step[1] = 32 << 16;
+    t.recip[1] = 0;
+    for (uint32_t d = 2; d < 256; ++d) {
+        t.pix_step[d] = (32 << 16) / static_cast<int32_t>(d);
+        t.recip[d] = static_cast<uint32_t>(((1ULL << 32) + d - 1) / d);
+    }
+    return t;
+}
+
+static constexpr DeformDivTables kDeformDiv = MakeDeformDivTables();
+
+static inline int32_t FastDivByRows(int32_t diff, int32_t rows) {
+    if (diff == 0) {
+        return 0;
+    }
+    if (rows == 1) {
+        return diff;
+    }
+    const uint32_t mag = diff < 0 ? (0u - static_cast<uint32_t>(diff)) : static_cast<uint32_t>(diff);
+    if (rows < 256 && mag < 0x1000000u) {
+        const int32_t q = static_cast<int32_t>((static_cast<uint64_t>(mag) * kDeformDiv.recip[rows]) >> 32);
+        return diff < 0 ? -q : q;
+    }
+    return diff / rows;
+}
+
 // 458b29 (client: 45c757)
 void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int32_t l4, uint8_t* src, uint16_t* pal) {
 #ifdef A2CLIENT
-    if (x + 32 <= g_clipRect.left || x >= g_clipRect.right || y >= g_clipRect.bottom || y + 32 < g_clipRect.top) {
+    if (x + 32 <= g_clipRect.left || x >= g_clipRect.right || y >= g_clipRect.bottom || y + 32 <= g_clipRect.top) {
+        return;
+    }
+    const int32_t i_start = (std::max)(0, static_cast<int32_t>(g_clipRect.left) - x);
+    const int32_t i_end = (std::min)(32, static_cast<int32_t>(g_clipRect.right) - x);
+    if (i_start >= i_end) {
         return;
     }
 #else
-    if (x < g_clipRect.left || x + 32 > g_clipRect.right || y >= g_clipRect.bottom || y + 32 < g_clipRect.top) {
+    if (x < g_clipRect.left || x + 32 > g_clipRect.right || y >= g_clipRect.bottom || y + 32 <= g_clipRect.top) {
         return;
     }
+    const int32_t i_start = 0;
+    const int32_t i_end = 32;
 #endif
 
-    int32_t tl = (l2 - l1) << 4; // top light diff
-    int32_t bl = (l4 - l3) << 4; // bottom light diff
+    const int32_t y_start = (std::max)(y, static_cast<int32_t>(g_clipRect.top));
+    const int32_t y_end = (std::min)(y + 32, static_cast<int32_t>(g_clipRect.bottom));
+    if (y_start >= y_end) {
+        return;
+    }
 
-    l1 <<= 9;
-    l3 <<= 9;
+    const int32_t y_skip = y_start - y;
+    const int32_t pitch = g_selDrawBitmap.lPitch;
+    uint8_t* dst_row = static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y_start * pitch + x * 2;
+    const uint8_t* src_row = src + y_skip * 32;
 
-    uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
-    for (int32_t i = 0; i < 32; i++) {
-#ifdef A2CLIENT
-        if (x + i < g_clipRect.left || x + i >= g_clipRect.right) {
-            l1 += tl;
-            l3 += bl;
-            dst += 2;
-            continue;
-        }
-#endif
-        int32_t num_row = 32;
-        int32_t lstep = (l3 - l1) / 32;
-
-        if (y + 32 > g_clipRect.bottom) {
-            num_row = g_clipRect.bottom - y;
-        }
-
-        if (num_row < 0) {
-            num_row = 0;
-        }
-
-        uint8_t* srcpx = src + i;
-
-        int32_t lght = l1 + 0x100;
-        int32_t yy = y;
-        uint8_t* out_dst = dst;
-
-        while (num_row > 0) {
-            if (yy >= g_clipRect.top) {
-                const int32_t pal_idx = (lght & ~0x1ff) >> 1; // 256 entries per light level
-                *(uint16_t*)out_dst = pal[pal_idx + *srcpx];
+    if (l1 == l2 && l1 == l3 && l1 == l4) {
+        const uint16_t* pal_row = pal + (l1 << 8);
+        for (int32_t yy = y_start; yy < y_end; yy++) {
+            uint16_t* dst16 = reinterpret_cast<uint16_t*>(dst_row);
+            for (int32_t i = i_start; i < i_end; i++) {
+                dst16[i] = pal_row[src_row[i]];
             }
-
-            out_dst += g_selDrawBitmap.lPitch;
-
-            lght += lstep;
-            srcpx += 32;
-            yy++;
-            num_row--;
+            dst_row += pitch;
+            src_row += 32;
         }
+        return;
+    }
 
-        l1 += tl;
-        l3 += bl;
+    const int32_t tl = (l2 - l1) << 4; // top light diff
+    const int32_t bl = (l4 - l3) << 4; // bottom light diff
 
-        dst += 2;
+    int32_t cur_l1 = (l1 << 9) + i_start * tl;
+    int32_t cur_l3 = (l3 << 9) + i_start * bl;
+
+    // Process 4 columns at a time so light accumulators stay in registers and writes are contiguous.
+    int32_t i = i_start;
+    for (; i + 4 <= i_end; i += 4) {
+        const int32_t lstep0 = (cur_l3 - cur_l1) / 32;
+        int32_t lght0 = cur_l1 + 0x100 + y_skip * lstep0;
+        cur_l1 += tl;
+        cur_l3 += bl;
+
+        const int32_t lstep1 = (cur_l3 - cur_l1) / 32;
+        int32_t lght1 = cur_l1 + 0x100 + y_skip * lstep1;
+        cur_l1 += tl;
+        cur_l3 += bl;
+
+        const int32_t lstep2 = (cur_l3 - cur_l1) / 32;
+        int32_t lght2 = cur_l1 + 0x100 + y_skip * lstep2;
+        cur_l1 += tl;
+        cur_l3 += bl;
+
+        const int32_t lstep3 = (cur_l3 - cur_l1) / 32;
+        int32_t lght3 = cur_l1 + 0x100 + y_skip * lstep3;
+        cur_l1 += tl;
+        cur_l3 += bl;
+
+        uint8_t* row_dst = dst_row + i * 2;
+        const uint8_t* row_src = src_row + i;
+        for (int32_t yy = y_start; yy < y_end; yy++) {
+            uint16_t* dst16 = reinterpret_cast<uint16_t*>(row_dst);
+            dst16[0] = pal[((lght0 & ~0x1ff) >> 1) + row_src[0]];
+            dst16[1] = pal[((lght1 & ~0x1ff) >> 1) + row_src[1]];
+            dst16[2] = pal[((lght2 & ~0x1ff) >> 1) + row_src[2]];
+            dst16[3] = pal[((lght3 & ~0x1ff) >> 1) + row_src[3]];
+            lght0 += lstep0;
+            lght1 += lstep1;
+            lght2 += lstep2;
+            lght3 += lstep3;
+            row_dst += pitch;
+            row_src += 32;
+        }
+    }
+    for (; i < i_end; i++) {
+        const int32_t lstep = (cur_l3 - cur_l1) / 32;
+        int32_t lght = cur_l1 + 0x100 + y_skip * lstep;
+        uint8_t* col_dst = dst_row + i * 2;
+        const uint8_t* col_src = src_row + i;
+        for (int32_t yy = y_start; yy < y_end; yy++) {
+            *reinterpret_cast<uint16_t*>(col_dst) = pal[((lght & ~0x1ff) >> 1) + *col_src];
+            lght += lstep;
+            col_dst += pitch;
+            col_src += 32;
+        }
+        cur_l1 += tl;
+        cur_l3 += bl;
     }
 }
 
 
 // 458ca0 (client: 45c8ce)
 void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2, int32_t h3, int32_t l1, int32_t l2, int32_t l3, int32_t l4, uint8_t* src, uint16_t* pal) {
+    const int32_t clip_left = g_clipRect.left;
+    const int32_t clip_right = g_clipRect.right;
+    const int32_t clip_top = g_clipRect.top;
+    const int32_t clip_bottom = g_clipRect.bottom;
 #ifdef A2CLIENT
-    if (x1 <= g_clipRect.left || x0 >= g_clipRect.right ||
+    if (x1 <= clip_left || x0 >= clip_right ||
 #else
-    if (x0 < g_clipRect.left || x1 > g_clipRect.right ||
+    if (x0 < clip_left || x1 > clip_right ||
 #endif
-        (h0 >= g_clipRect.bottom && h1 >= g_clipRect.bottom) ||
-        (h2 < g_clipRect.top && h3 < g_clipRect.top)) {
+        (h0 >= clip_bottom && h1 >= clip_bottom) ||
+        (h2 < clip_top && h3 < clip_top)) {
         return;
     }
 
@@ -2404,9 +2481,10 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
     bool bVar2 = false;
     bool bVar3 = false;
 
-    for (int i = 0; i < 32; i++) {
-        uint8_t* srcpx = src + i;
+    const int32_t pitch = g_selDrawBitmap.lPitch;
+    uint8_t* const surf_base = static_cast<uint8_t*>(g_selDrawBitmap.lpSurface);
 
+    for (int32_t i = 0; i < 32; i++) {
         if (!bVar2) {
             if (h0 < h1) {
                 while (g_TerrainHelper[dtop][tidx] <= i && tidx < dtop) {
@@ -2443,38 +2521,40 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             }
         }
 
-        uint8_t* out_dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + i * 2 + x0 * 2;
-        int32_t num_rows = h2 - h0;
-
+        const int32_t orig_rows = h2 - h0;
 #ifdef A2CLIENT
-        if (num_rows > 0 && x0 + i >= g_clipRect.left && x0 + i < g_clipRect.right) {
+        if (orig_rows > 0 && x0 + i >= clip_left && x0 + i < clip_right) {
 #else
-        if (num_rows > 0) {
+        if (orig_rows > 0) {
 #endif
-            int32_t pix_step = (32 << 16) / num_rows;
-            int32_t light_step = (l3 - l1) / num_rows;
-            if (g_clipRect.bottom < h2) {
-                num_rows = g_clipRect.bottom - h0;
-            }
-            if (num_rows < 0) {
-                num_rows = 0;
-            }
-            int32_t pix_float = 0;
-            int32_t lght = l1 + 0x100;
-            int32_t yy = h0;
+            const int32_t y_start = (std::max)(h0, clip_top);
+            const int32_t y_end = (std::min)(h2, clip_bottom);
+            if (y_start < y_end) {
+                const int32_t pix_step = (orig_rows < 256) ? kDeformDiv.pix_step[orig_rows] : ((32 << 16) / orig_rows);
+                const int32_t light_step = FastDivByRows(l3 - l1, orig_rows);
+                const int32_t skip = y_start - h0;
+                int32_t num_rows = y_end - y_start;
+                int32_t pix_float = skip * pix_step;
+                int32_t lght = l1 + 0x100 + skip * light_step;
+                const uint8_t* srcpx = src + i;
+                uint8_t* out_dst = surf_base + y_start * pitch + (x0 + i) * 2;
 
-            while (num_rows > 0) {
-                if (yy >= g_clipRect.top) {
-                    const int32_t pal_idx = (lght & ~0x1ff) >> 1; // 256 entries per light level
-                    const int32_t pixuse = (pix_float >> 16) * 32;
-                    *(uint16_t*)out_dst = pal[pal_idx + *(srcpx + pixuse)];
+                if (light_step == 0) {
+                    const uint16_t* pal_col = pal + ((lght & ~0x1ff) >> 1);
+                    do {
+                        *reinterpret_cast<uint16_t*>(out_dst) = pal_col[srcpx[(pix_float >> 16) << 5]];
+                        out_dst += pitch;
+                        pix_float += pix_step;
+                    } while (--num_rows > 0);
+                } else {
+                    do {
+                        const int32_t pal_idx = (lght & ~0x1ff) >> 1; // 256 entries per light level
+                        *reinterpret_cast<uint16_t*>(out_dst) = pal[pal_idx + srcpx[(pix_float >> 16) << 5]];
+                        out_dst += pitch;
+                        lght += light_step;
+                        pix_float += pix_step;
+                    } while (--num_rows > 0);
                 }
-
-                out_dst += g_selDrawBitmap.lPitch;
-                lght += light_step;
-                pix_float += pix_step;
-                yy++;
-                num_rows--;
             }
         }
 
@@ -2733,14 +2813,17 @@ void FillFlatLight(int32_t x, int32_t y, int32_t t0, int32_t t1, int32_t t2, int
 
 // 4595fd (client: 45d22b)
 void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2, int32_t h3, int32_t t0, int32_t t1, int32_t t2, int32_t t3) {
-
+    const int32_t clip_left = g_clipRect.left;
+    const int32_t clip_right = g_clipRect.right;
+    const int32_t clip_top = g_clipRect.top;
+    const int32_t clip_bottom = g_clipRect.bottom;
 #ifdef A2CLIENT
-    if (x1 <= g_clipRect.left || x0 >= g_clipRect.right ||
+    if (x1 <= clip_left || x0 >= clip_right ||
 #else
-    if (x0 < g_clipRect.left || x1 > g_clipRect.right ||
+    if (x0 < clip_left || x1 > clip_right ||
 #endif
-        (h0 >= g_clipRect.bottom && h1 >= g_clipRect.bottom) ||
-        (h2 < g_clipRect.top && h3 < g_clipRect.top)) {
+        (h0 >= clip_bottom && h1 >= clip_bottom) ||
+        (h2 < clip_top && h3 < clip_top)) {
         return;
     }
 
@@ -2765,7 +2848,10 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
 
     bool bVar2 = false;
     bool bVar3 = false;
-    for (int i = 0; i < 32; i++) {
+    const int32_t pitch = g_selDrawBitmap.lPitch;
+    uint8_t* const surf_base = static_cast<uint8_t*>(g_selDrawBitmap.lpSurface);
+
+    for (int32_t i = 0; i < 32; i++) {
         if (!bVar2) {
             if (h0 < h1) {
                 while (i >= g_TerrainHelper[dtop][tidx] && tidx < dtop) {
@@ -2801,37 +2887,44 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
             }
         }
 
-        int32_t num_rows = h2 - h0;
+        const int32_t orig_rows = h2 - h0;
 #ifdef A2CLIENT
-        if (num_rows > 0 && x0 + i >= g_clipRect.left && x0 + i < g_clipRect.right) {
+        if (orig_rows > 0 && x0 + i >= clip_left && x0 + i < clip_right) {
 #else
-        if (num_rows > 0) {
+        if (orig_rows > 0) {
 #endif
-            int32_t light_step = (t2 - t0) / num_rows;
+            const int32_t y_start = (std::max)(h0, clip_top);
+            const int32_t y_end = (std::min)(h2, clip_bottom);
+            if (y_start < y_end) {
+                const int32_t light_step = FastDivByRows(t2 - t0, orig_rows);
+                const int32_t skip = y_start - h0;
+                int32_t num_rows = y_end - y_start;
+                int32_t uVar10 = t0 + c + skip * light_step;
+                uint8_t* dst = surf_base + y_start * pitch + (x0 + i) * 2;
 
-            uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + (x0 + i) * 2;
-
-            if (h2 > g_clipRect.bottom) {
-                num_rows = g_clipRect.bottom - h0;
-            }
-
-            if (num_rows < 0) {
-                num_rows = 0;
-            }
-
-            int32_t uVar10 = t0 + c;
-            int32_t yy = h0;
-            while (num_rows > 0) {
-                if (yy >= g_clipRect.top) {
+                if (light_step == 0) {
                     const int32_t level = uVar10 >> 17;
                     const uint32_t br = level <= 0 ? 16u : (level >= 16 ? 0u : static_cast<uint32_t>(16 - level));
-                    *(uint16_t*)dst = gfx_simd::DarkenRgb565Scalar(*(uint16_t*)dst, br);
+                    if (br == 0u) {
+                        do {
+                            *reinterpret_cast<uint16_t*>(dst) = 0;
+                            dst += pitch;
+                        } while (--num_rows > 0);
+                    } else if (br < 16u) {
+                        do {
+                            *reinterpret_cast<uint16_t*>(dst) = gfx_simd::DarkenRgb565Scalar(*reinterpret_cast<uint16_t*>(dst), br);
+                            dst += pitch;
+                        } while (--num_rows > 0);
+                    }
+                } else {
+                    do {
+                        const int32_t level = uVar10 >> 17;
+                        const uint32_t br = level <= 0 ? 16u : (level >= 16 ? 0u : static_cast<uint32_t>(16 - level));
+                        *reinterpret_cast<uint16_t*>(dst) = gfx_simd::DarkenRgb565Scalar(*reinterpret_cast<uint16_t*>(dst), br);
+                        uVar10 += light_step;
+                        dst += pitch;
+                    } while (--num_rows > 0);
                 }
-
-                uVar10 += light_step;
-                yy++;
-                dst += g_selDrawBitmap.lPitch;
-                num_rows--;
             }
         }
 
