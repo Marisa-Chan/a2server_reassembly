@@ -5959,7 +5959,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             uint8_t chat_type = packet_join->token_id;   // chat type (byte 0xb)
             uint8_t recipient_id = packet_join->player_id;  // private message target (byte 0xa)
 
-            const ServerLogCategory chat_category = (msg[0] == '#')
+            const bool is_chat_broadcast_cmd = (msg.size() >= 2 && msg[0] == '#' && (msg[1] == '!' || msg[1] == '@'));
+            const ServerLogCategory chat_category = (msg[0] == '#' && !is_chat_broadcast_cmd)
                 ? ServerLogCategory::kGeneric
                 : ServerLogCategory::kChat;
 #ifndef A2CLIENT

@@ -2,6 +2,7 @@
 
 #include "../core/charset.h"
 #include "../game_app.h"
+#include "../server_controls.h"
 #include "../util.h"
 #include "config_new.h"
 
@@ -57,6 +58,22 @@ void Printf(const char* format, ...)
 
     if (Config::ServerStarted) {
         PostConsoleLine(line);
+    } else {
+        log_format("%s\n", line);
+    }
+}
+
+void PrintfChat(const char* format, ...)
+{
+    char line[4096];
+    va_list list;
+    va_start(list, format);
+    vsnprintf(line, sizeof(line) - 1, format, list);
+    line[sizeof(line) - 1] = '\0';
+    va_end(list);
+
+    if (Config::ServerStarted) {
+        PostConsoleLine(line, ServerLogCategory::kChat);
     } else {
         log_format("%s\n", line);
     }

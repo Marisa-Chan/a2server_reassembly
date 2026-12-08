@@ -260,6 +260,7 @@ bool NetHatProcess() {
         switch (packet_id) {
             case hat_ctrl_cmd::recv_broadcast: { // broadcast from hat
                 std::string message = pack.ReadString();
+                PrintfChat("%s", message.c_str());
                 g_NetStru1_main.AnnouncePlayerName(message.c_str(), nullptr);
                 break;
             }

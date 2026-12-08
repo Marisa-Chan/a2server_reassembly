@@ -12,6 +12,7 @@
 
 void log_format(const char* format, ...);
 void Printf(const char* format, ...);
+void PrintfChat(const char* format, ...);
 void LogString(const std::string& s);
 
 // Logger gathers the message parts in a string stream and the destructor logs

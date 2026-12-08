@@ -246,14 +246,14 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
 #ifndef A2CLIENT
     if (text_cp866[0] != '#') {
         std::string msg_str = StrFormat("<server>: %s", text_cp866);
-        if (Config::ServerStarted) {
-            PostConsoleLine(msg_str.c_str(), ServerLogCategory::kChat);
-        } else {
-            log_format("%s\n", msg_str.c_str());
-        }
+        PrintfChat("%s", msg_str.c_str());
         g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
     } else {
-        Printf("<server>: %s", text_cp866);
+        if (text_cp866[1] == '!' || text_cp866[1] == '@') {
+            PrintfChat("<server>: %s", text_cp866);
+        } else {
+            Printf("<server>: %s", text_cp866);
+        }
         std::string cmd_lower = ToLower(Trim(std::string(text_cp866)));
         if (cmd_lower == "#perf" || cmd_lower == "#perf on" || cmd_lower == "#perf off") {
             bool enable = (cmd_lower == "#perf") ? !g_ServerPerf.IsEnabled() : (cmd_lower == "#perf on");

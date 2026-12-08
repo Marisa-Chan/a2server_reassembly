@@ -160,7 +160,7 @@ void PollControlActions() {
 
     for (const ControlAction& act : batch) {
         if (act.kind == ActionKind::Say) {
-            Printf("[ctl] %s", act.text.c_str());
+            PrintfChat("[ctl] %s", act.text.c_str());
             g_NetStru1_main.AnnouncePlayerName(act.text.c_str(), nullptr);
         } else if (act.kind == ActionKind::Cheat) {
             if (!act.caster.empty()) {
