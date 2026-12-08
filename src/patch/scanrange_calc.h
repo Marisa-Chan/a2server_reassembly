@@ -1,9 +1,8 @@
 #pragma once
 
-// Terrain-aware scan-range vision calculator, shared by the client fog
-// (CalcVisMapCLIENT, a2mgr scanrange.cpp) and the server-side player
-// vision stamps (srvmgr scanrange.cpp / lib/ScanrangeCalc). Ported
-// verbatim from srvmgr/lib/ScanrangeCalc.{hpp,cpp}.
+// Terrain-aware scan-range vision calculator used by the client fog
+// (CalcVisMapCLIENT, a2mgr scanrange.cpp). Ported verbatim from
+// srvmgr/lib/ScanrangeCalc.{hpp,cpp}.
 
 #include <stdint.h>
 

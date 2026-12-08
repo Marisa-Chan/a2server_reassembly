@@ -147,8 +147,6 @@ set(A2SERVER_PATCHES
   patch/pvm2.cpp
   patch/quest_filters.cpp
   patch/reborn.cpp
-  patch/scanrange.cpp
-  patch/scanrange_calc.cpp
   patch/screenshots.cpp
   patch/server_icon.cpp
   patch/server_state.cpp
@@ -193,7 +191,6 @@ set(A2CLIENT_PATCHES
   patch/pvm2.cpp
   patch/quest_filters.cpp
   patch/reborn.cpp
-  patch/scanrange.cpp
   patch/scanrange_calc.cpp
   patch/screenshots.cpp
   patch/server_state.cpp

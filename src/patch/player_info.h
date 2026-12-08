@@ -33,10 +33,6 @@ struct PlayerInfo {
     uint32_t UnmuteDate;
 
     std::vector<tangar_hat::Packet> EnqueuedPackets;
-
-    // used in scanrange (patch/scanrange.cpp): GetTickCount() stamps of the
-    // cells the player currently sees
-    uint32_t Vision[256][256];
 };
 
 extern PlayerInfo g_PlayerInfo[32];

@@ -40,7 +40,6 @@
 
 #include "patch/allowed_picture.h"
 #include "patch/flags.h"
-#include "patch/scanrange.h"
 
 #include "patch/build_version.h"
 #include "patch/kick_char.h"
@@ -3613,13 +3612,6 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     g_NetStru1_main.AnnouncePlayerName(msg, player);
                 }
                 return;
-            } else if (cmd_token == "#scan") {
-                // Tangar #scan (GMF_CMD_INFO-gated in the manager): dump the
-                // issuing player's scanrange vision grid into the log.
-                if (player != nullptr && player->main_unit != nullptr) {
-                    tangar_scanrange::SR_DumpToFile(player);
-                }
-                return;
             } else if (StrFind(lowered, "#show map") == 0) {
                 if (player == nullptr) {
                     Printf("This command may not be used from the console.");
@@ -7078,11 +7070,7 @@ void Server::ServerTic() {
             }
         }
     }
-#ifdef A2TANGAR_HAT
-    // imp_ServerTic callback (4FBB79), Tangar only: step scanrange and yield.
-    tangar_scanrange::SR_Step();
-    SleepMs(1);
-#endif
+
     if (this->has_world_state == 0) {
         return;
     }

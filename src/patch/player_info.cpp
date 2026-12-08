@@ -26,7 +26,6 @@ void PI_Clear(PlayerInfo& struc) {
     struc.SpellSetter = nullptr;
     struc.UnmuteDate = 0;
     struc.EnqueuedPackets.clear();
-    memset(struc.Vision, 0, sizeof(struc.Vision));
 }
 
 void PI_Reset() {
