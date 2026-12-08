@@ -494,7 +494,11 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
     case VIS_MSG_HIDE_SCREEN: {
         if (this->FindChild(0x14)->TestFlags(FLAG_ENABLED) != 0) {
             VisHatBrowserList* list = (VisHatBrowserList*)this->FindChild(1);
-            std::string item = list->GetItem(list->GetSelectedIndex());
+            int32_t sel_idx = list->GetSelectedIndex();
+            if (!list->IsValidIndex(sel_idx)) {
+                return 1;
+            }
+            std::string item = list->GetItem(sel_idx);
             int32_t field_pos = GetFieldPos(item, 7);
             main_wnd->net_session.connect_address = StrMid(item, field_pos).c_str();
             main_wnd->net_session.connect_address = StrLeft(main_wnd->net_session.connect_address, StrFind(main_wnd->net_session.connect_address, '|'));
@@ -536,11 +540,16 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                 this->FindChild(0x14)->Redraw();
 #ifdef A2CLIENT
                 if (this->browser) {
+                    int32_t sel_idx = list->GetSelectedIndex();
                     this->connect_cs.lock();
-                    std::string item = list->GetItem(list->GetSelectedIndex());
-                    int32_t field_pos = GetFieldPos(item, 7);
-                    this->connect_addr = StrMid(item, field_pos);
-                    this->connect_addr = StrLeft(this->connect_addr, StrFind(this->connect_addr, '|'));
+                    if (list->IsValidIndex(sel_idx)) {
+                        std::string item = list->GetItem(sel_idx);
+                        int32_t field_pos = GetFieldPos(item, 7);
+                        this->connect_addr = StrMid(item, field_pos);
+                        this->connect_addr = StrLeft(this->connect_addr, StrFind(this->connect_addr, '|'));
+                    } else {
+                        this->connect_addr.clear();
+                    }
                     this->connect_cs.unlock();
                 }
 #endif

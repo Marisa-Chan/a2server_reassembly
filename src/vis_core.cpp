@@ -1881,7 +1881,9 @@ void VisListBox::SetSelectedIndex(int32_t idx) {
     // Note: vanilla stores the raw index with no clamping.
     if (idx < 0) {
         idx = 0;
-    } else if (idx >= IntSize(this->entries)) {
+    }
+
+    if (idx >= IntSize(this->entries)) {
         idx = IntSize(this->entries) - 1;
     }
 
@@ -1891,6 +1893,12 @@ void VisListBox::SetSelectedIndex(int32_t idx) {
 // 4508b0 (client: 453180)
 std::string& VisListBox::GetItem(int32_t idx) {
     // Vanilla: i = (idx < GetSize()) ? idx : GetSize(); no negative guard.
+    if (this->entries.empty()) {
+        static std::string empty;
+        empty.clear();
+        return empty;
+    }
+
     if (idx < 0) {
         return this->entries[0];
     }
