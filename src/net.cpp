@@ -441,7 +441,8 @@ void CHlDriver::BroadcastEffectMove(Effect* effect, uint8_t type) {
 }
 
 // 51be8f (client: 50d21d) - Send area-effect packet
-void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag) {
+void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_player) {
+    uint16_t dest_player_id = (target_player != nullptr) ? target_player->player_id : 0;
     if (obj->itemDataID == 2) {
         PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
         packet.id = EFFECT_MOVE;
@@ -450,7 +451,7 @@ void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag) {
         packet.segments = 0x16;
         packet.unit_id = (uint16_t)obj->building_id;
         packet.type_id = (uint8_t)obj->typeId;
-        packet.to_player_id = 0;
+        packet.to_player_id = dest_player_id;
         this->BroadcastMovePacket(&packet, obj->position);
     } else {
         PacketAoeZone& packet = PacketAoeZone::Inst;
@@ -485,7 +486,7 @@ void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag) {
         }
         packet.set_flag = (uint8_t)flag;
         packet.type_id = (uint8_t)obj->typeId;
-        packet.to_player_id = 0;
+        packet.to_player_id = dest_player_id;
         this->BroadcastAoeZone(&packet, obj);
     }
 }
@@ -1115,11 +1116,11 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
     // Send effects.
     if (needs_refresh || has_enchantments) {
-        auto iter = unit->_effects.begin();
-        while (iter != unit->_effects.end()) { 
-            Effect* effect = *iter++;
+        auto it = unit->_effects.begin();
+        while (it != unit->_effects.end()) {
+            Effect* effect = *it++;
             if (effect && effect->itemDataID != 0) {
-                this->BroadcastEffect(effect, unit, 0);
+                this->BroadcastEffect(effect, unit, 0, player);
             }
         }
     }
@@ -4821,14 +4822,41 @@ void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>*
 }
 
 // 51bda4 (client: 50d132)
-void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id) {
+void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, Player* target_player) {
     PacketEffect& packet = PacketEffect::Inst;
     packet.id = packet_id ? packet_id : EFFECT_HANG;
     packet.unit_id = unit->building_id;
     packet.effect_type = effect->typeId;
-    packet.to_player_id = 0;
-    // This reinterpret_cast is kinda weird, but it works, because `BroadcastMovePacket` only reads the 2-byte 0xa field from non-Packet fields.
-    this->BroadcastMovePacket(reinterpret_cast<PacketMoveBroadcast*>(&packet), unit->position);
+
+    auto send_or_mark = [&](Player* player) {
+        packet.to_player_id = player->player_id;
+        if (IsVisibleTo(unit->position, player)) {
+            this->QueuePacketSend(&packet);
+        } else if (packet.id >= EFFECT_HANG && packet.id <= EFFECT_GONE) {
+            int32_t pid = player->player_id;
+            if (0x10 <= pid && pid < 0x20) {
+                unit->pending_update_mask[pid - 0x10] |= 0x800000;
+            }
+        }
+    };
+
+    if (target_player != nullptr) {
+        send_or_mark(target_player);
+        return;
+    }
+
+    if (g_PlayersList == nullptr) {
+        return;
+    }
+
+    auto it = g_PlayersList->list.begin();
+    while (it != g_PlayersList->list.end()) {
+        Player* player = *it++;
+        if (!player->is_active) {
+            continue;
+        }
+        send_or_mark(player);
+    }
 }
 
 // 51c822 (client: 50d901) - Send spectator/alliance state
@@ -5182,6 +5210,72 @@ void CHlDriver::SendShopShelves(CMultiShopInstance* inst, Player* player, int32_
 
 // 51ac77 (client: 50c2ea) - Broadcast token state to players
 void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) {
+    if (token == nullptr) {
+        // Original code here constructs a string "Token Change with NULL\n" and then discards it :) Guess it's from debugging.
+        return;
+    }
+
+    if (dynamic_cast<const Sack*>(token) != nullptr) {
+        Sack* sack = static_cast<Sack*>(token);
+
+        auto compute_sack_type = [&]() -> SackVisualType {
+            SackVisualType sack_type((uint8_t)log10(sack->worth));
+#ifndef A2CLIENT
+            if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && sack->inventory != nullptr) {
+                for (Item* item : sack->inventory->items) {
+                    if (item == nullptr || item->item_id.slot != item_slot::magic_item || item->world_equip == nullptr) {
+                        continue;
+                    }
+                    if (item->world_equip->name == "Quest RuneF") {
+                        sack_type.has_rune_f = 1;
+                    } else if (item->world_equip->name == "Quest RuneA") {
+                        sack_type.has_rune_a = 1;
+                    }
+                    if (sack_type.has_rune_f && sack_type.has_rune_a) {
+                        break;
+                    }
+                }
+            }
+#endif
+            return sack_type;
+        };
+
+        auto send_sack_to = [&](Player* p, bool& type_ready, SackVisualType& cached_type) {
+            if (g_Server->multiplayer != 0 && !IsVisibleTo(sack->position, p)) {
+                return;
+            }
+            if (!type_ready) {
+                cached_type = compute_sack_type();
+                type_ready = true;
+            }
+            PacketSack& packet = PacketSack::Inst;
+            packet.id = SACK_STATE;
+            packet.to_player_id = p->player_id;
+            packet.xpos = sack->position->GetXx();
+            packet.ypos = sack->position->GetYy();
+            packet.unit_id = (uint16_t)sack->building_id;
+            packet.type_id = cached_type;
+            sack->sent_to_mask |= p->vision_sharing_id;
+            sack->resend_mask &= ~p->vision_sharing_id;
+            this->QueuePacketSend(&packet);
+        };
+
+        bool type_ready = false;
+        SackVisualType cached_type(0);
+        if (player == nullptr) {
+            auto it = g_PlayersList->list.begin();
+            while (it != g_PlayersList->list.end()) {
+                Player* p = *it++;
+                if (p->is_active || p == token->pOwner) {
+                    send_sack_to(p, type_ready, cached_type);
+                }
+            }
+        } else {
+            send_sack_to(player, type_ready, cached_type);
+        }
+        return;
+    }
+
     if (player == nullptr) {
         auto pos = g_PlayersList->list.begin();
         while (pos != g_PlayersList->list.end()) {
@@ -5190,11 +5284,6 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
                 this->BroadcastTokenState(token, p, flag);
             }
         }
-        return;
-    }
-
-    if (token == nullptr) {
-        // Original code here constructs a string "Token Change with NULL\n" and then discards it :) Guess it's from debugging.
         return;
     }
 
@@ -5215,40 +5304,6 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
             packet.hp = unit->hp;
             this->QueuePacketSend(&packet);
         }
-        return;
-    }
-
-    if (dynamic_cast<const Sack*>(token) != nullptr) {
-        Sack* sack = static_cast<Sack*>(token);
-        PacketSack& packet = PacketSack::Inst;
-        packet.id = SACK_STATE;
-        packet.to_player_id = player->player_id;
-        packet.xpos = sack->position->GetXx();
-        packet.ypos = sack->position->GetYy();
-        packet.unit_id = (uint16_t)sack->building_id;
-        SackVisualType sack_type((uint8_t)log10(sack->worth));
-
-#ifndef A2CLIENT
-        if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-            if (sack->inventory->FindItemByName("Quest RuneF")) {
-                sack_type.has_rune_f = 1;
-            }
-            if (sack->inventory->FindItemByName("Quest RuneA")) {
-                sack_type.has_rune_a = 1;
-            }
-        }
-#endif
-        packet.type_id = sack_type;
-
-        if (g_Server->multiplayer != 0) {
-            if (!IsVisibleTo(sack->position, player)) {
-                return;
-            }
-        }
-
-        sack->sent_to_mask |= player->vision_sharing_id;
-        sack->resend_mask &= ~player->vision_sharing_id;
-        this->QueuePacketSend(&packet);
         return;
     }
 

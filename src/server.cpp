@@ -8418,7 +8418,7 @@ void SpellEffectList::ProcessTick() {
                 if ((effect->seen_by_mask & (1 << i)) != 0 && (effect->seen_by_mask_prev & (1 << i)) == 0) {
                     Player* player = g_PlayersList->FindById(i + 16);
                     if (player != nullptr) {
-                        g_NetStru1_main.SendAreaEffect((AreaEffect*)effect, 1);
+                        g_NetStru1_main.SendAreaEffect((AreaEffect*)effect, 1, player);
                     }
                 }
             }

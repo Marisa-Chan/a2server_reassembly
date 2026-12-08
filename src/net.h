@@ -453,7 +453,7 @@ public:
 
     void SendHumanoidProps(Unit* unit, Player* player, int32_t flags); // 51a0ef (client: 50b9df)
     void SendMonsterInventory(Unit* unit, Player* player, int32_t start_index, int32_t end_index); // 51a6d5 (client: 50beae)
-    void BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id); // 51bda4 (client: 50d132)
+    void BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, Player* target_player = nullptr); // 51bda4 (client: 50d132)
 
     void SendGameInfo(int32_t game_speed, Player* player); // 51d837 (client: none) - Send server state / player list to player
     void SendExistingPlayers(Player* player); // 51c8b1 (client: 50d96e) - Send all existing players (PacketJoin) to new player
@@ -463,7 +463,7 @@ public:
     void SendKillStats(uint16_t player_id, Player* player); // 51d1a8 (client: 50e1b7) - Send kill stats (pass 0,nullptr for all)
     void BroadcastUnitState(Unit* unit); // 51b870 (client: 50cc7f) - Broadcast unit to all players.
     void SendUnitVisibility(Unit* unit, int flag, Player* player); // 51cf5c (client: 50dfdd) - Send unit visibility packet (retn 0Ch)
-    void SendAreaEffect(AreaEffect* obj, int flag); // 51be8f (client: 50d21d) - Send area-effect packet
+    void SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_player = nullptr); // 51be8f (client: 50d21d) - Send area-effect packet
     void BroadcastEffectMove(Effect* effect, uint8_t type); // 51be0e (client: 50d19c) - Broadcast move packet for an effect token
     void SendPlayerQuests(QuestMap* quest_map, Player* player, int flag); // 51d4f6 (client: 50e326) - Send player or inn quest list packet
     void SendShopTable(Token* token, Inventory* inventory, Player* player, int32_t mode); // 51a8b2 (client: 50c006)
