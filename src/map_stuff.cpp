@@ -151,6 +151,7 @@ void TerrainMap::InitFromUnitList(UnitList* unit_list) {
         }
     }
     this->astar.min_walk_cost = (min_wc < 0xFF) ? min_wc : 1;
+    this->spatial_units.Reset();
 }
 
 // Marks an 8-tile-thick obstacle border around the map edges — 58E670
@@ -900,10 +901,92 @@ int TerrainMap::ApplyTerrainMod(uint16_t yx, void* src) {
     return 1;
 }
 
+void SpatialUnitGrid::Reset() {
+    std::memset(this->sector_start, 0, sizeof(this->sector_start));
+    std::memset(this->sector_cursor, 0, sizeof(this->sector_cursor));
+    this->raw.clear();
+    this->sorted.clear();
+    this->query_scratch.clear();
+    this->active = false;
+}
+
+void SpatialUnitGrid::Build(UnitList* all_units) {
+    std::memset(this->sector_start, 0, sizeof(this->sector_start));
+    this->raw.clear();
+
+    if (all_units != nullptr) {
+        std::list<Unit*>& list = all_units->unit_list;
+        uint32_t order = 0;
+        for (auto it = list.begin(); it != list.end();) {
+            Unit* unit = *it++;
+            PosYX yx(unit->position->x, unit->position->y);
+            uint32_t sec = SectorIndex(unit->position->x, unit->position->y);
+            this->raw.push_back({ unit, order, yx });
+            this->sector_start[sec + 1]++;
+            order++;
+        }
+    }
+
+    for (int32_t i = 1; i <= kNumSectors; i++) {
+        this->sector_start[i] += this->sector_start[i - 1];
+    }
+    std::memcpy(this->sector_cursor, this->sector_start, sizeof(this->sector_cursor));
+
+    this->sorted.resize(this->raw.size());
+    for (const SpatialUnitEntry& e : this->raw) {
+        uint32_t sec = SectorIndex(e.yx.x, e.yx.y);
+        this->sorted[this->sector_cursor[sec]++] = e;
+    }
+
+    this->active = true;
+}
+
+void SpatialUnitGrid::Invalidate() {
+    this->active = false;
+}
+
 // 5964d7 (client: 565987) - Gather units near yx within range into out_list.
 void TerrainMap::GatherUnitsNear(uint16_t yx, uint8_t range, Player* owner, UnitList* out_list) {
     out_list->unit_list.clear();
     if (this->all_units == nullptr) {
+        return;
+    }
+
+    if (this->spatial_units.active) {
+        PosYX center(yx);
+        int32_t min_x = (std::max)(0, static_cast<int32_t>(center.x) - static_cast<int32_t>(range));
+        int32_t max_x = (std::min)(255, static_cast<int32_t>(center.x) + static_cast<int32_t>(range));
+        int32_t min_y = (std::max)(0, static_cast<int32_t>(center.y) - static_cast<int32_t>(range));
+        int32_t max_y = (std::min)(255, static_cast<int32_t>(center.y) + static_cast<int32_t>(range));
+
+        int32_t sx0 = min_x >> SpatialUnitGrid::kSectorShift;
+        int32_t sx1 = max_x >> SpatialUnitGrid::kSectorShift;
+        int32_t sy0 = min_y >> SpatialUnitGrid::kSectorShift;
+        int32_t sy1 = max_y >> SpatialUnitGrid::kSectorShift;
+
+        std::vector<SpatialUnitEntry>& matches = this->spatial_units.query_scratch;
+        matches.clear();
+
+        for (int32_t sy = sy0; sy <= sy1; sy++) {
+            uint32_t row_base = static_cast<uint32_t>(sy) << 5;
+            uint32_t begin = this->spatial_units.sector_start[row_base + static_cast<uint32_t>(sx0)];
+            uint32_t end = this->spatial_units.sector_start[row_base + static_cast<uint32_t>(sx1) + 1];
+            for (uint32_t idx = begin; idx < end; idx++) {
+                const SpatialUnitEntry& e = this->spatial_units.sorted[idx];
+                if (this->ChebyshevDistance(center, e.yx) <= range) {
+                    matches.push_back(e);
+                }
+            }
+        }
+
+        if (matches.size() > 1) {
+            std::sort(matches.begin(), matches.end(), [](const SpatialUnitEntry& a, const SpatialUnitEntry& b) {
+                return a.order_idx < b.order_idx;
+            });
+        }
+        for (const SpatialUnitEntry& e : matches) {
+            out_list->AddTail(e.unit);
+        }
         return;
     }
 
@@ -916,6 +999,79 @@ void TerrainMap::GatherUnitsNear(uint16_t yx, uint8_t range, Player* owner, Unit
         if (distance <= range) {
             out_list->AddTail(unit);
         }
+    }
+}
+
+void TerrainMap::GatherVisibleUnits(UnitList* out_list) {
+    if (this->all_units == nullptr) {
+        return;
+    }
+
+    if (!this->spatial_units.active) {
+        std::list<Unit*>& src = this->all_units->unit_list;
+        for (auto it = src.begin(); it != src.end();) {
+            Unit* unit = *it++;
+            if (this->visibility.IsCellVisible(unit->position->CompatGetYX())) {
+                out_list->unit_list.push_back(unit);
+            }
+        }
+        return;
+    }
+
+    std::vector<SpatialUnitEntry>& matches = this->spatial_units.query_scratch;
+    matches.clear();
+
+    const std::vector<VisSectorBox>& boxes = this->visibility.vis_boxes;
+    if (boxes.size() == 1) {
+        const VisSectorBox& b = boxes[0];
+        for (int32_t sy = b.sy0; sy <= b.sy1; sy++) {
+            uint32_t row_base = static_cast<uint32_t>(sy) << 5;
+            uint32_t begin = this->spatial_units.sector_start[row_base + b.sx0];
+            uint32_t end = this->spatial_units.sector_start[row_base + b.sx1 + 1];
+            for (uint32_t idx = begin; idx < end; idx++) {
+                const SpatialUnitEntry& e = this->spatial_units.sorted[idx];
+                if (this->visibility.IsCellVisible(e.yx.val)) {
+                    matches.push_back(e);
+                }
+            }
+        }
+    } else if (!boxes.empty()) {
+        uint32_t visited[SpatialUnitGrid::kGridDim] = {};
+        for (const VisSectorBox& b : boxes) {
+            uint32_t width = static_cast<uint32_t>(b.sx1 - b.sx0) + 1u;
+            uint32_t xmask = (width >= 32u) ? 0xFFFFFFFFu : (((1u << width) - 1u) << b.sx0);
+            for (int32_t sy = b.sy0; sy <= b.sy1; sy++) {
+                uint32_t todo = xmask & ~visited[sy];
+                if (todo == 0) {
+                    continue;
+                }
+                visited[sy] |= todo;
+                uint32_t row_base = static_cast<uint32_t>(sy) << 5;
+                while (todo != 0) {
+                    unsigned long sx = 0;
+                    _BitScanForward(&sx, todo);
+                    todo &= todo - 1;
+                    uint32_t sec = row_base + static_cast<uint32_t>(sx);
+                    uint32_t begin = this->spatial_units.sector_start[sec];
+                    uint32_t end = this->spatial_units.sector_start[sec + 1];
+                    for (uint32_t idx = begin; idx < end; idx++) {
+                        const SpatialUnitEntry& e = this->spatial_units.sorted[idx];
+                        if (this->visibility.IsCellVisible(e.yx.val)) {
+                            matches.push_back(e);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (matches.size() > 1) {
+        std::sort(matches.begin(), matches.end(), [](const SpatialUnitEntry& a, const SpatialUnitEntry& b) {
+            return a.order_idx < b.order_idx;
+        });
+    }
+    for (const SpatialUnitEntry& e : matches) {
+        out_list->unit_list.push_back(e.unit);
     }
 }
 

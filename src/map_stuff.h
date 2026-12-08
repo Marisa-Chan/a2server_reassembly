@@ -203,6 +203,33 @@ struct AStarScratch {
     uint16_t PopMin();
 };
 
+struct SpatialUnitEntry {
+    Unit* unit;
+    uint32_t order_idx;
+    PosYX yx;
+};
+
+struct SpatialUnitGrid {
+    static constexpr int32_t kSectorShift = 3; // 8x8 tiles per sector -> 32x32 grid
+    static constexpr int32_t kGridDim = 32;
+    static constexpr int32_t kNumSectors = kGridDim * kGridDim;
+
+    static inline uint32_t SectorIndex(uint8_t x, uint8_t y) {
+        return ((static_cast<uint32_t>(y) >> kSectorShift) * kGridDim) + (static_cast<uint32_t>(x) >> kSectorShift);
+    }
+
+    uint32_t sector_start[kNumSectors + 1];
+    uint32_t sector_cursor[kNumSectors];
+    std::vector<SpatialUnitEntry> raw;
+    std::vector<SpatialUnitEntry> sorted;
+    std::vector<SpatialUnitEntry> query_scratch;
+    bool active;
+
+    void Reset();
+    void Build(UnitList* all_units);
+    void Invalidate();
+};
+
 struct TerrainMap { // aka astruct_5
     uint8_t walk_cost_map[65536];
     Obstacle obstacle_map[65536];
@@ -262,6 +289,7 @@ struct TerrainMap { // aka astruct_5
     Array2D<uint8_t, 8, 8> footprint_scratch;
     UnitList* all_units;
     AStarScratch astar;
+    SpatialUnitGrid spatial_units;
 
 public:
     TerrainMap(MapAlm* alm, UnitList* unit_list); // 587e19 (client: 5572c9)
@@ -312,6 +340,7 @@ public:
     uint16_t PeekNextStep(Unit* unit); // 593aa4 (client: 562f54)
     uint8_t ChebyshevDistance(PosYX yx1, PosYX yx2); // 593b29 (client: 562fd9) - Chebyshev distance between two YX positions.
     void GatherUnitsNear(uint16_t yx, uint8_t range, Player* owner, UnitList* out_list); // 5964d7 (client: 565987) - Gather units near yx within range into out_list.
+    void GatherVisibleUnits(UnitList* out_list);
     int32_t CalcMoveStep(Unit* unit, uint16_t yx, uint8_t val); // 593cd5 (client: 563185) - Computes movement step magnitude/heading toward yx.
     int IsAreaClear(Unit* unit, PosYX yx, int32_t flag); // 597140 (client: 566590)
     int32_t RemoveBuilding(class Building* building); // 5945ef (client: 563a9f) - Remove building from map

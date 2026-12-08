@@ -444,7 +444,6 @@ void World::BuildAllyList(Group* group) {
 
     Visibility* visibility = &this->map_stuff->visibility;
     visibility->ClearVisScratch();
-    uint8_t* scratch = visibility->vis_scratch;
 
     for (; it != group->unit_list.end();) {
         Unit* u = *it++;
@@ -452,7 +451,7 @@ void World::BuildAllyList(Group* group) {
         visibility->RefreshUnitVisibility(u, yx);
 
         if (u->pOwner->is_ai != 0 && u->ai_state->retaliate_pos != 0) {
-            scratch[u->ai_state->retaliate_pos] += 1;
+            visibility->MarkExtraVisible(u->ai_state->retaliate_pos);
             u->ai_state->retaliate_ticks += 1;
             if (u->ai_state->retaliate_ticks > 20) {
                 u->ai_state->retaliate_pos = 0;
@@ -460,17 +459,7 @@ void World::BuildAllyList(Group* group) {
         }
     }
 
-    UnitList* all = this->map_stuff->all_units;
-    std::list<Unit*>* src = all != nullptr ? &all->unit_list : nullptr;
-    if (src != nullptr) {
-        for (auto it = src->begin(); it != src->end();) {
-            Unit* u = *it++;
-            uint16_t yx = u->position->CompatGetYX();
-            if (scratch[yx] != 0) {
-                this->nearby_list.unit_list.push_back(u);
-            }
-        }
-    }
+    this->map_stuff->GatherVisibleUnits(&this->nearby_list);
 
     this->PruneUnconsciousTargets();
 
@@ -499,7 +488,6 @@ void World::ScanNearbyUnits(Group* group) {
 
     Visibility* visibility = &this->map_stuff->visibility;
     visibility->ClearVisScratch();
-    uint8_t* scratch = visibility->vis_scratch;
 
     for (; it != group->unit_list.end();) {
         Unit* u = *it++;
@@ -507,7 +495,7 @@ void World::ScanNearbyUnits(Group* group) {
         visibility->RefreshUnitVisibility(u, yx);
 
         if (u->pOwner->is_ai && u->ai_state->retaliate_pos != 0) {
-            scratch[u->ai_state->retaliate_pos] += 1;
+            visibility->MarkExtraVisible(u->ai_state->retaliate_pos);
             u->ai_state->retaliate_ticks += 1;
             if (u->ai_state->retaliate_ticks > 20) {
                 u->ai_state->retaliate_pos = 0;
@@ -515,17 +503,7 @@ void World::ScanNearbyUnits(Group* group) {
         }
     }
 
-    UnitList* all = this->map_stuff->all_units;
-    std::list<Unit*>* src = all != nullptr ? &all->unit_list : nullptr;
-    if (src != nullptr) {
-        for (auto src_it = src->begin(); src_it != src->end();) {
-            Unit* u = *src_it++;
-            uint16_t yx = u->position->CompatGetYX();
-            if (scratch[yx] != 0) {
-                this->nearby_list.unit_list.push_back(u);
-            }
-        }
-    }
+    this->map_stuff->GatherVisibleUnits(&this->nearby_list);
 
     Unit* head = group->unit_list.front();
     this->FilterByRelation(head, &this->nearby_list, 0);
@@ -954,12 +932,14 @@ void World::ProcessTick(PlayersList* players) {
     {
         ScopedPerfSample perf_ai_sample(PerfBucket::kWorldAi);
         this->perf_ai.Begin();
+        this->map_stuff->spatial_units.Build(this->map_stuff->all_units);
         auto players_iter = players->list.begin();
         while (players_iter != players->list.end()) {
             Player* player = *players_iter++;
             this->ProcessPlayerGroupAi(player);
         }
         this->ProcessVirtualCasters();
+        this->map_stuff->spatial_units.Invalidate();
         this->perf_ai.End();
         this->duration3 = (int32_t)this->perf_ai.period64;
         this->total3 += (int32_t)this->perf_ai.period64;
@@ -1591,11 +1571,11 @@ void World::AcquireNearestTarget(Unit* unit) {
     }
 
     if (all != nullptr) {
+        uint8_t max_range = this->UnitMaxRange(unit);
         auto unit_it = all->begin();
         while (unit_it != all->end()) {
             Unit* other = *unit_it++;
             uint8_t dist = other->position->Distance(unit->position);
-            uint8_t max_range = this->UnitMaxRange(unit);
             if (dist <= max_range && dist <= best_distance && other != unit) {
                 this->nearby_list.AddTail(other);
                 best_distance = dist;
@@ -2575,13 +2555,12 @@ uint8_t World::UnitMaxRange(Unit* unit) {
 void World::BuildTargetLists(Unit* unit) {
     Visibility* visibility = &this->map_stuff->visibility;
     visibility->ClearVisScratch();
-    uint8_t* scratch = visibility->vis_scratch;
 
     uint16_t yx = unit->position->CompatGetYX();
     visibility->RefreshUnitVisibility(unit, yx);
 
     if (unit->pOwner->is_ai && unit->ai_state->retaliate_pos != 0) {
-        scratch[unit->ai_state->retaliate_pos] += 1;
+        visibility->MarkExtraVisible(unit->ai_state->retaliate_pos);
         unit->ai_state->retaliate_ticks++;
         if (unit->ai_state->retaliate_ticks > 20) {
             unit->ai_state->retaliate_pos = 0;
@@ -2589,18 +2568,7 @@ void World::BuildTargetLists(Unit* unit) {
     }
 
     this->nearby_list.unit_list.clear();
-
-    UnitList* all = this->map_stuff->all_units;
-    if (all != nullptr) {
-        auto it = all->unit_list.begin();
-        while (it != all->unit_list.end()) {
-            Unit* other = *it++;
-            uint16_t other_yx = other->position->CompatGetYX();
-            if (scratch[other_yx] != 0) {
-                this->nearby_list.unit_list.push_back(other);
-            }
-        }
-    }
+    this->map_stuff->GatherVisibleUnits(&this->nearby_list);
 
     this->FilterByRelation(unit, &this->nearby_list, 0);
     this->PruneUnconsciousTargets();

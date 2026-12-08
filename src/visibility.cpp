@@ -12,7 +12,21 @@
 
 // 58e1c1 (client: 514f28)
 void Visibility::ClearVisScratch() {
-    memset(this->vis_scratch, 0, sizeof(this->vis_scratch));
+    if (this->cur_vis_stamp >= 0xFFFEu) {
+        std::memset(this->vis_stamp, 0, sizeof(this->vis_stamp));
+        this->cur_vis_stamp = 0;
+    }
+    this->cur_vis_stamp++;
+    this->vis_boxes.clear();
+}
+
+void Visibility::MarkExtraVisible(uint16_t yx) {
+    if (this->vis_stamp[yx] != this->cur_vis_stamp) {
+        this->vis_stamp[yx] = this->cur_vis_stamp;
+        uint8_t sx = static_cast<uint8_t>((yx & 0xFFu) >> 3);
+        uint8_t sy = static_cast<uint8_t>(yx >> 11);
+        this->vis_boxes.push_back({ sx, sx, sy, sy });
+    }
 }
 
 // 58de69 (client: 55d319)
@@ -96,6 +110,11 @@ Visibility::Visibility() {
     this->BuildRayTables();
 
     memset(this->gap_0x0, 0, sizeof(this->gap_0x0));
+    std::memset(this->vis_scratch, 0, sizeof(this->vis_scratch));
+    std::memset(this->vis_stamp, 0, sizeof(this->vis_stamp));
+    std::memset(this->vis_budget_compact, 0, sizeof(this->vis_budget_compact));
+    this->cur_vis_stamp = 1;
+    this->vis_boxes.reserve(16);
 }
 
 // 58d638 (client: 55cae8)
@@ -111,7 +130,7 @@ int32_t Visibility::StepVisRay(int32_t x, int32_t y, int32_t base_yx, int32_t ba
     this->vis_budget_scratch[x][y] = this->vis_budget_scratch[with_direction.x][with_direction.y] - (this->dist_scale_table[x][y] + height - base_height);
 
     if (this->vis_budget_scratch[x][y] >= 1) {
-        this->vis_scratch[with_offset.val] = 1;
+        this->vis_stamp[with_offset.val] = this->cur_vis_stamp;
         return 0;
     }
 
@@ -121,52 +140,94 @@ int32_t Visibility::StepVisRay(int32_t x, int32_t y, int32_t base_yx, int32_t ba
 // 58d768 (client: 55cc18)
 void Visibility::ScanUnitVisibility(Unit* unit, uint16_t yx) {
     PosYX pos = PosYX(yx);
-    int32_t base_x = pos.x - Visibility::CENTER;
-    int32_t base_y = pos.y - Visibility::CENTER;
-    int32_t base_yx = base_y * 0x100 + base_x;
+    const int32_t base_x = static_cast<int32_t>(pos.x) - Visibility::CENTER;
+    const int32_t base_y = static_cast<int32_t>(pos.y) - Visibility::CENTER;
+    const int32_t base_yx = base_y * 0x100 + base_x;
 
-    memset(this->vis_budget_scratch, 0, sizeof(this->vis_budget_scratch));
-    this->vis_budget_scratch[Visibility::CENTER][Visibility::CENTER] = ((unit->EffectiveScanRange() >> 8) << this->scan_shift) + (1 << (this->scan_shift - 1));
+    this->vis_budget_compact[Visibility::CENTER][Visibility::CENTER] = ((unit->EffectiveScanRange() >> 8) << this->scan_shift) + (1 << (this->scan_shift - 1));
 
-    uint16_t unit_yx = unit->position->CompatGetYX();
-    this->vis_scratch[unit_yx] = 1;
+    const uint16_t unit_yx = unit->position->CompatGetYX();
+    const uint16_t stamp = this->cur_vis_stamp;
+    this->vis_stamp[unit_yx] = stamp;
 
     // The retail binaries read the height byte signed (58d82a MOVSX), so 255 is -1; maps with
     // heights >= 128 are rare. Patched builds read it unsigned, which keeps such cells visible.
-    int32_t base_height = this->map_stuff->height_map[unit_yx];
+    const uint8_t* height_map = this->map_stuff->height_map;
+    const int32_t base_height = height_map[unit_yx];
 
-    auto in_bounds = [this](int32_t wx, int32_t wy) -> bool {
-        return wx >= 0 && wx <= 255 && wy >= 0 && wy <= 255 && this->map_stuff->IsInMapBounds(wx, wy);
+    const int32_t min_x = this->map_stuff->map_min_x;
+    const int32_t max_x = this->map_stuff->map_max_x;
+    const int32_t min_y = this->map_stuff->map_min_y;
+    const int32_t max_y = this->map_stuff->map_max_y;
+
+    auto step_or_zero = [this, height_map, base_x, base_y, base_yx, base_height, stamp, min_x, max_x, min_y, max_y](int32_t x1, int32_t y1) -> bool {
+        int32_t wx = base_x + x1;
+        int32_t wy = base_y + y1;
+        if (wx >= min_x && wx <= max_x && wy >= min_y && wy <= max_y) {
+            PosYX direction(this->ray_dir_table[x1][y1]);
+            uint16_t world_yx = static_cast<uint16_t>(base_yx + (y1 << 8) + x1);
+            int32_t height = height_map[world_yx];
+            uint8_t px = static_cast<uint8_t>(x1 + direction.x);
+            uint8_t py = static_cast<uint8_t>(y1 + direction.y);
+            int32_t budget = this->vis_budget_compact[px][py] - (this->dist_scale_table[x1][y1] + height - base_height);
+            this->vis_budget_compact[x1][y1] = budget;
+            if (budget >= 1) {
+                this->vis_stamp[world_yx] = stamp;
+                return true;
+            }
+            return false;
+        }
+        this->vis_budget_compact[x1][y1] = 0;
+        return false;
     };
 
+    int32_t last_visible_radius = 0;
     bool keep_going = true;
     for (int32_t radius = 1; radius < Visibility::CENTER && keep_going; radius++) {
         keep_going = false;
+        int32_t top_y = Visibility::CENTER - radius;
+        int32_t bot_y = Visibility::CENTER + radius;
         for (int32_t offset = -radius; offset <= radius; offset++) {
             int32_t x1 = Visibility::CENTER + offset;
-            int32_t y1 = Visibility::CENTER - radius;
-            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
+            if (step_or_zero(x1, top_y)) {
                 keep_going = true;
             }
-
-            x1 = Visibility::CENTER + offset;
-            y1 = Visibility::CENTER + radius;
-            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
-                keep_going = true;
-            }
-
-            x1 = Visibility::CENTER - radius;
-            y1 = Visibility::CENTER + offset;
-            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
-                keep_going = true;
-            }
-
-            x1 = Visibility::CENTER + radius;
-            y1 = Visibility::CENTER - offset;
-            if (in_bounds(base_x + x1, base_y + y1) && !this->StepVisRay(x1, y1, base_yx, base_height)) {
+            if (step_or_zero(x1, bot_y)) {
                 keep_going = true;
             }
         }
+        int32_t left_x = Visibility::CENTER - radius;
+        int32_t right_x = Visibility::CENTER + radius;
+        for (int32_t offset = -radius + 1; offset <= radius - 1; offset++) {
+            int32_t y1 = Visibility::CENTER + offset;
+            if (step_or_zero(left_x, y1)) {
+                keep_going = true;
+            }
+            if (step_or_zero(right_x, y1)) {
+                keep_going = true;
+            }
+        }
+        if (keep_going) {
+            last_visible_radius = radius;
+        }
+    }
+
+    int32_t bx0 = (std::max)(min_x, static_cast<int32_t>(pos.x) - last_visible_radius);
+    int32_t bx1 = (std::min)(max_x, static_cast<int32_t>(pos.x) + last_visible_radius);
+    int32_t by0 = (std::max)(min_y, static_cast<int32_t>(pos.y) - last_visible_radius);
+    int32_t by1 = (std::min)(max_y, static_cast<int32_t>(pos.y) + last_visible_radius);
+    if (bx0 <= bx1 && by0 <= by1) {
+        this->vis_boxes.push_back({
+            static_cast<uint8_t>(bx0 >> 3),
+            static_cast<uint8_t>(bx1 >> 3),
+            static_cast<uint8_t>(by0 >> 3),
+            static_cast<uint8_t>(by1 >> 3),
+        });
+    }
+    if (unit_yx != yx || bx0 > bx1 || by0 > by1) {
+        uint8_t usx = static_cast<uint8_t>((unit_yx & 0xFFu) >> 3);
+        uint8_t usy = static_cast<uint8_t>(unit_yx >> 11);
+        this->vis_boxes.push_back({ usx, usx, usy, usy });
     }
 }
 
