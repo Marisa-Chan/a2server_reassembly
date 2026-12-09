@@ -181,6 +181,35 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
     char buf[256];
     MainWindow* wnd = GetMainWindow();
 
+    auto erase_object = [&](uint16_t id, CGameObject* obj) {
+        this->objects.erase(id);
+#ifdef A2CLIENT
+        TakeDamage::RemoveDamagesFor(&this->damage_labels, static_cast<CUnit*>(obj));
+#endif
+        if (this->hovered_unit == obj) {
+            this->hovered_unit = nullptr;
+            this->hovered_unit_id = 0;
+        }
+        if (this->my_unit == obj) {
+            this->my_unit = nullptr;
+        }
+        bool was_selected = (obj->IsSelected() != 0 || this->primary_selected_object == obj);
+        if (was_selected) {
+            obj->SetSelected(0);
+            this->order_mode = ORDER_MODE_NONE;
+            if (wnd->vis_spellbook != nullptr) {
+                wnd->vis_spellbook->ClearSpellSelection();
+            }
+            if (wnd->vis_ordertoolbar != nullptr) {
+                wnd->vis_ordertoolbar->MsgProc(VIS_MSG_ORDERS_CLEAR, 0, 0);
+            }
+        }
+        delete obj;
+        if (was_selected) {
+            this->UpdateSelectionState();
+        }
+    };
+
     bool loop = true;
     while (loop) {
         Packet* pkt = g_Director->net_local.ReceiveAnyPacket();
@@ -352,13 +381,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             
 
         case TOKEN_REMOVE: {
-            CUnit* unit;
-            if (MapLookup(this->objects, packet_word->value, *(CGameObject**)&unit)) {
-#ifdef A2CLIENT
-                TakeDamage::RemoveDamagesFor(&this->damage_labels, unit);
-#endif
-                this->objects.erase(packet_word->value);
-                delete unit;
+            CGameObject* obj = nullptr;
+            if (MapLookup(this->objects, packet_word->value, obj)) {
+                erase_object(packet_word->value, obj);
             }
         }
         break;
@@ -529,13 +554,23 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
                         }
 
-                        CUnit* ct = nullptr;
-                        bool ct_exist = true;
+                        CGameObject* existing_obj = nullptr;
+                        if (MapLookup(this->objects, packet_unit->unit_id, existing_obj) != 0 && dynamic_cast<CUnit*>(existing_obj) == nullptr) {
+                            erase_object(packet_unit->unit_id, existing_obj);
+                            existing_obj = nullptr;
+                        }
 
-                        if (MapLookup(this->objects, packet_unit->unit_id, *(CGameObject**)&ct) == 0) {
-                            ct_exist = false;
+                        CUnit* ct = static_cast<CUnit*>(existing_obj);
+                        bool ct_exist = (ct != nullptr);
 
+                        if (!ct_exist) {
                             if ((packet_unit->flags_mask & (UNIT_UPD_SERVER_ID | UNIT_UPD_TYPE_FACE)) == 0) {
+                                delete uni;
+                                break;
+                            }
+
+                            if (!groundunit && (g_CUnitStatic.typeId < 0 || g_CUnitStatic.typeId >= IntSize(g_VFX_info) || g_VFX_info[g_CUnitStatic.typeId] == nullptr)) {
+                                delete uni;
                                 break;
                             }
 
@@ -556,6 +591,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             this->objects[packet_unit->unit_id] = ct;
                             ct->unit_id = packet_unit->unit_id;
                         }
+                        delete uni;
 
                         if (packet_unit->flags_mask & UNIT_UPD_OWNER) {
                             ct->map_player = mpl;
@@ -865,13 +901,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
 
                             if (ct->unit_id < 0x6000) {
-#ifdef A2CLIENT
-                                TakeDamage::RemoveDamagesFor(&this->damage_labels, ct);
-#endif
-                                this->objects.erase(packet_unit->unit_id);
-                                if (ct) {
-                                    delete ct;
-                                }
+                                erase_object(packet_unit->unit_id, ct);
                             }
                             break;
                         }
@@ -1512,7 +1542,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case SACK_STATE: {
             CGameObject* ct = nullptr;
-            if (MapLookup(this->objects, packet_sack->unit_id, ct)) {
+            if (MapLookup(this->objects, packet_sack->unit_id, ct) && dynamic_cast<CBackPack*>(ct) == nullptr) {
+                erase_object(packet_sack->unit_id, ct);
+                ct = nullptr;
+            }
+            if (ct != nullptr) {
                 if (this->my_main_unit != nullptr) {
                     ct->map_player = this->my_main_unit;
                 }
@@ -1527,7 +1561,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if ((packet_sack->type_id & 0x80) != 0) {
                     ct->typeId = 7;
                 }
-                if ((packet_sack->type_id & 0xc0) != 0) {
+                if ((packet_sack->type_id & 0xc0) == 0xc0) {
                     ct->typeId = 8;
                 }
 #endif
@@ -1548,6 +1582,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
                 if ((packet_sack->type_id & 0x80) != 0) {
                     pak->typeId = 7;
+                }
+                if ((packet_sack->type_id & 0xc0) == 0xc0) {
+                    pak->typeId = 8;
                 }
 #endif
 

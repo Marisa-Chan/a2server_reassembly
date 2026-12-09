@@ -336,6 +336,10 @@ void UnitList::ProcessTick() {
             // Clear pathfinding tracking
             }
             if (unit->building_id != 0 && unit->movement_type > 1) {
+                if (unit->building_id < 0x6000) {
+                    g_Director->net_main.UntrackToken(unit);
+                    unit->sent_to_mask = 0;
+                }
                 g_Director->building_id_set.Unset(unit->building_id);
                 unit->building_id = 0;
             }

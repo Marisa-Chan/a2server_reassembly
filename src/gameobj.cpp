@@ -2956,6 +2956,9 @@ int32_t CUnit::Update() {
     }
 #endif
     MainWindow* main_wnd = GetMainWindow();
+    if (this->typeId < 0 || this->typeId >= IntSize(g_VFX_info) || g_VFX_info[this->typeId] == nullptr) {
+        return 1;
+    }
     UnitVFXInfo* vfx = g_VFX_info[this->typeId];
 
     if (this->death_state >= 5) {
@@ -2965,7 +2968,7 @@ int32_t CUnit::Update() {
     this->UpdateTransientVisualElements();
 
     if (this->action_segments == 0) {
-        if (this->last_action != ACTION_NONE || !this->effect_timers.empty() || g_VFX_info[this->typeId]->idle_phases > 0) {
+        if (this->last_action != ACTION_NONE || !this->effect_timers.empty() || vfx->idle_phases > 0) {
             this->m_bSelectionDirty = 1;
         }
         this->last_action = ACTION_NONE;

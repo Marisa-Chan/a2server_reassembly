@@ -663,6 +663,12 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 dead_unit->hp = -10001;
                 dead_unit->decay = Unit::DECAY_REMOVED;
                 g_Director->net_main.SendUnitUpdate(dead_unit, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+                if (dead_unit->building_id != 0 && dead_unit->building_id < 0x6000) {
+                    g_Director->net_main.UntrackToken(dead_unit);
+                    dead_unit->sent_to_mask = 0;
+                    g_Director->building_id_set.Unset(dead_unit->building_id);
+                    dead_unit->building_id = 0;
+                }
                 Player* owner_player = caster->pOwner;
 
                 Unit* unit = nullptr;

@@ -242,6 +242,10 @@ void CHlDriver::SendExistingPlayers(Player* player) {
 
 // 51c61e (client: 50d7b2) - Remove unit/sack from network tracking
 void CHlDriver::UntrackToken(Token* token) {
+    if (g_Director->players == nullptr) {
+        return;
+    }
+
     PacketWord& packet = g_Director->packets.packet_word;
 
     packet.id = TOKEN_REMOVE;

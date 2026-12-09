@@ -1910,6 +1910,10 @@ void Unit::DecayTick() {
             g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
         }
         if (this->building_id != 0 && this->movement_type < 2) {
+            if (this->building_id < 0x6000) {
+                g_Director->net_main.UntrackToken(this);
+                this->sent_to_mask = 0;
+            }
             BldIdSet_Unset(this->building_id);
             this->building_id = 0;
         }
