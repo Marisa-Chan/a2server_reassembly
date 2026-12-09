@@ -4,6 +4,7 @@
 // lands; the rest of the filter is complete.
 
 #include "damage_filter.h"
+#include "../director.h"
 
 #include <cmath>
 
@@ -93,13 +94,13 @@ int32_t TangarOnDamage(Unit* attacker, Unit* victim, int16_t damage) {
             // This method is being called twice, so it needs to reduce the
             // factor like shown below. If the method would be called once, it
             // would be unnecessary: factor*x = k*(k*x) => k = sqrt(factor)
-            float factor = (float)std::sqrt(Config::mage_pvp_dmg_factor);
+            float factor = (float)std::sqrt(g_Director->config.mage_pvp_dmg_factor);
             damage = (uint16_t)(damage * factor);
             retval = damage;
         }
 
         // limit maximum damage dealt to player
-        int16_t pvp_dmg_lim = (int16_t)Config::max_pvp_dmg;
+        int16_t pvp_dmg_lim = (int16_t)g_Director->config.max_pvp_dmg;
         if (damage > pvp_dmg_lim) {
             retval = pvp_dmg_lim;
         }
@@ -109,7 +110,7 @@ int32_t TangarOnDamage(Unit* attacker, Unit* victim, int16_t damage) {
     uint32_t rights2 = 0;
 
     // PvM: players cannot damage players
-    if ((Config::ServerFlags & SVF_PVM) != 0) {
+    if ((g_Director->config.ServerFlags & SVF_PVM) != 0) {
         if (attacker_player != nullptr && attacker_player->is_ai == 0 &&
             victim_player != nullptr && victim_player->is_ai == 0) {
             retval = 0;
@@ -117,7 +118,7 @@ int32_t TangarOnDamage(Unit* attacker, Unit* victim, int16_t damage) {
     }
 
     // Advanced PvM: strong players cannot attack weak players and vice versa
-    if ((Config::ServerFlags & SVF_ADVPVM) != 0) {
+    if ((g_Director->config.ServerFlags & SVF_ADVPVM) != 0) {
         if (tangar_pvm2::VerifyDamage2(attacker, victim)) {
             retval = 0;
         }

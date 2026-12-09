@@ -1,4 +1,5 @@
 #include "gm_commands.h"
+#include "../director.h"
 
 #include <cstdio>
 
@@ -161,7 +162,7 @@ void ExecuteCreateCommand(Player* player, const std::string& raw_args) {
         GiveItemTo(t_item, player);
     }
 
-    g_NetStru1_main.SendUnitUpdate(player->main_unit, player, 0xFFFFFFFFu, 0xFFB, 0, 0);
+    g_Director->net_main.SendUnitUpdate(player->main_unit, player, 0xFFFFFFFFu, 0xFFB, 0, 0);
 }
 
 void ExecuteModifyCommand(Player* caster, const std::string& raw_args) {
@@ -291,7 +292,7 @@ void ExecuteModifyCommand(Player* caster, const std::string& raw_args) {
             }
         }
 
-        g_NetStru1_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
+        g_Director->net_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
     } else if (command == "knowledge" && unit != nullptr) {
         // Intentional no-op stub matching srvmgr/cheat_codes_new.cpp:1334-1344.
     }
@@ -322,7 +323,7 @@ void SetSpells(Unit* unit, uint32_t spells) {
 }
 
 void CreateSack(const char* item_definition, uint8_t x, uint8_t y, int money) {
-    if (g_Server == nullptr || g_Server->object_lists == nullptr || g_Server->object_lists->sack_list == nullptr) {
+    if (g_Director->server == nullptr || g_Director->server->object_lists == nullptr || g_Director->server->object_lists->sack_list == nullptr) {
         return;
     }
 
@@ -334,12 +335,12 @@ void CreateSack(const char* item_definition, uint8_t x, uint8_t y, int money) {
         }
     }
 
-    TokenPos pos(x, y, MapStuff_Instance);
-    g_Server->object_lists->sack_list->DumpInventoryAt(&pos, inv, money, 0);
+    TokenPos pos(x, y, g_Director->map);
+    g_Director->server->object_lists->sack_list->DumpInventoryAt(&pos, inv, money, 0);
 }
 
 void DropEverything(Unit* unit, bool full) {
-    if (Config::GameMode != GAMEMODE_COOPERATIVE) {
+    if (g_Director->config.GameMode != GAMEMODE_COOPERATIVE) {
         return;
     }
     if (unit == nullptr || unit->position == nullptr) {
@@ -360,7 +361,7 @@ void DropEverything(Unit* unit, bool full) {
     }
 
     SetSpells(unit, 0);
-    g_NetStru1_main.SendUnitUpdate(unit, nullptr, 0xA31FFFFFu, 0xFFB, 0, 0);
+    g_Director->net_main.SendUnitUpdate(unit, nullptr, 0xA31FFFFFu, 0xFFB, 0, 0);
 
     if (!full) {
         return;
@@ -385,11 +386,11 @@ void DropEverything(Unit* unit, bool full) {
 }
 
 void KillPlayerUnits(Player* target, Player* caster) {
-    if (target == nullptr || g_ServerUnits == nullptr) {
+    if (target == nullptr || g_Director->server_units == nullptr) {
         return;
     }
 
-    std::list<Unit*>& list = g_ServerUnits->unit_list;
+    std::list<Unit*>& list = g_Director->server_units->unit_list;
     for (Unit* unit : list) {
         if (unit == nullptr || unit->pOwner != target) {
             continue;
@@ -399,16 +400,16 @@ void KillPlayerUnits(Player* target, Player* caster) {
         }
         unit->last_hit_by = nullptr;
         unit->hp = -50;
-        g_NetStru1_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
+        g_Director->net_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
     }
 }
 
 void KillAllUnits(Player* caster, bool ai_only) {
-    if (g_ServerUnits == nullptr) {
+    if (g_Director->server_units == nullptr) {
         return;
     }
 
-    std::list<Unit*>& list = g_ServerUnits->unit_list;
+    std::list<Unit*>& list = g_Director->server_units->unit_list;
     for (Unit* unit : list) {
         if (unit == nullptr) {
             continue;
@@ -421,16 +422,16 @@ void KillAllUnits(Player* caster, bool ai_only) {
         }
         unit->last_hit_by = nullptr;
         unit->hp = -50;
-        g_NetStru1_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
+        g_Director->net_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
     }
 }
 
 void OwnUnits(Player* from, Player* to) {
-    if (from == nullptr || to == nullptr || g_ServerUnits == nullptr || g_Server == nullptr || g_Server->object_lists == nullptr) {
+    if (from == nullptr || to == nullptr || g_Director->server_units == nullptr || g_Director->server == nullptr || g_Director->server->object_lists == nullptr) {
         return;
     }
 
-    std::list<Unit*>& list = g_ServerUnits->unit_list;
+    std::list<Unit*>& list = g_Director->server_units->unit_list;
     for (auto pos = list.begin(); pos != list.end();) {
         Unit* unit = *pos++;
         if (unit == nullptr) {
@@ -439,7 +440,7 @@ void OwnUnits(Player* from, Player* to) {
         if (unit->pOwner != from || unit == from->main_unit) {
             continue;
         }
-        g_Server->object_lists->TransferUnitOwnership(unit, to);
+        g_Director->server->object_lists->TransferUnitOwnership(unit, to);
     }
 }
 

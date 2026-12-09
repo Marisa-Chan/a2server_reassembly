@@ -4,6 +4,7 @@
 // named obstacle_map / obstacle_map2 fields. eye->byte5 is path_mask.
 
 #include "gm_noclip.h"
+#include "../director.h"
 
 #include "flags.h"
 
@@ -19,7 +20,7 @@ static void MakeUnitNoClip(Unit* unit) {
     int x = unit->position->x;
     int y = unit->position->y;
     // clear unit radius
-    TerrainMap* map = MapStuff_Instance;
+    TerrainMap* map = g_Director->map;
     unit->position->pInstance = map;
     int unit_size = unit->GetTokenSize();
     if (map != nullptr) {
@@ -42,5 +43,5 @@ void TangarCheckPlayerNoClip(Player* player) {
         MakeUnitNoClip(unit);
     }
 
-    g_NetStru1_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
 }

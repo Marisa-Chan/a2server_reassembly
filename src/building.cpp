@@ -1,4 +1,5 @@
 #include "building.h"
+#include "director.h"
 #include <algorithm>
 #include <cstdlib>
 #include "game_app.h"
@@ -82,7 +83,7 @@ void Building::InitFromTable(uint8_t width, uint8_t height) {
         this->unpassable_mask = values[0].unpassable_mask;
         this->tiles_mask = values[0].tiles_mask;
     }
-    MapStuff_Instance->PlaceBuilding(this);
+    g_Director->map->PlaceBuilding(this);
 }
 
 // 54293a (client: 529d8e)
@@ -90,8 +91,8 @@ Building::~Building() {
     if (this->building_id != 0) {
         BldIdSet_Unset((uint16_t)this->building_id);
     }
-    if (MapStuff_Instance != nullptr) {
-        MapStuff_Instance->RemoveBuilding(this);
+    if (g_Director->map != nullptr) {
+        g_Director->map->RemoveBuilding(this);
     }
 }
 
@@ -131,7 +132,7 @@ void Building::Serialize(BinaryArchive& ar) {
 // of up to 16 hp every 16 * 60 ticks.
 // 5429b6 (client: 529e08)
 void Building::RegenTick() {
-    if (g_Server->tick16 % 60 != 0) {
+    if (g_Director->server->tick16 % 60 != 0) {
         return;
     }
     // 15 is "Magic Well 2" (restores health), 16 is "Magic Well 3" (restores mana).
@@ -142,7 +143,7 @@ void Building::RegenTick() {
         return;
     }
     this->hp++;
-    g_NetStru1_main.BroadcastTokenState(this, nullptr, 0);
+    g_Director->net_main.BroadcastTokenState(this, nullptr, 0);
 }
 
 // 57c3a0 (client: 54d380)
@@ -173,7 +174,7 @@ int32_t Building::RollDamage(UnitToHit* to_hit, Unit* /*caster*/) {
         return damage;
     }
 
-    std::list<VirtualCaster*>& vc_list = g_Server->object_lists->virtual_casters_list;
+    std::list<VirtualCaster*>& vc_list = g_Director->server->object_lists->virtual_casters_list;
     auto pos = vc_list.begin();
     while (pos != vc_list.end()) {
         auto cur = pos;

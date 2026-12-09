@@ -1,4 +1,5 @@
 #include "unit_list.h"
+#include "director.h"
 #include "unit.h"
 #include "player.h"
 #include "effect.h"
@@ -71,7 +72,7 @@ void UnitList::AddTail(Unit* unit) {
 // 555d67 (client: 534f68)
 void UnitList::AddTailAllocId(Unit* unit) {
     this->unit_list.push_back(unit);
-    unit->building_id = g_buildingIdSet.AllocBit();
+    unit->building_id = g_Director->building_id_set.AllocBit();
 }
 
 // 555f1c (client: 534fa3)
@@ -115,12 +116,12 @@ void UnitList::ProcessTick() {
         }
 
         // Send knowledge flag updates to players when visibility tracking diverges
-        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Server->multiplayer != 0) {
+        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Director->server->multiplayer != 0) {
             for (int i = 0; i < 16; i++) {
                 if ((unit->seen_by_mask & (1 << i)) != 0 && (unit->seen_by_mask_prev & (1 << i)) == 0) {
-                    Player* player = g_PlayersList->FindById(i + 16);
+                    Player* player = g_Director->players->FindById(i + 16);
                     if (player != NULL) {
-                        g_NetStru1_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
                     }
                 }
             }
@@ -154,7 +155,7 @@ void UnitList::ProcessTick() {
 
             // Remove from this list and add to dead units pool
             this->unit_list.erase(cur_pos);
-            g_Server->object_lists->units_list->AddTail(unit);
+            g_Director->server->object_lists->units_list->AddTail(unit);
 
             // Clean up effects
             auto epos = unit->_effects.begin();
@@ -187,33 +188,33 @@ void UnitList::ProcessTick() {
                     if (unit_type::hero_sprite_base < unit->typeId && unit->typeId < unit_type::monster_first && unit->last_hit_by->IsUnit() != 0 && unit->last_hit_by->monster_info != NULL) {
                         #ifdef A2TANGAR_HAT
                         // player_killed hook (557005)
-                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), Config::KilledExpMult);
+                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.KilledExpMult);
                         #endif
                         std::string msg;
                         uint8_t y = unit->position->GetY();
                         uint8_t x = unit->position->GetX();
                         msg = StrFormat("Player %s killed by %s ID=%d at %d,%d", unit->pOwner->name.c_str(), unit->last_hit_by->monster_info->name.c_str(), unit->last_hit_by->building_id, x, y);
                         LogMessage(msg);
-                        if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
-                            if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && unit->last_hit_by->pOwner != nullptr) {
+                        if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
+                            if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY && unit->last_hit_by->pOwner != nullptr) {
                                 if (unit->last_hit_by->pOwner->name == "Red" && unit->pOwner->team == 1) {
-                                    g_Server->ctf_score[0]++;
+                                    g_Director->server->ctf_score[0]++;
                                 } else if (unit->last_hit_by->pOwner->name == "Blue" && unit->pOwner->team == 0) {
-                                    g_Server->ctf_score[1]++;
+                                    g_Director->server->ctf_score[1]++;
                                 } else {
-                                    g_Server->ctf_score[unit->pOwner->team]--;
+                                    g_Director->server->ctf_score[unit->pOwner->team]--;
                                     unit->pOwner->frags--;
                                 }
                             } else {
-                                g_Server->ctf_score[unit->pOwner->team]--;
+                                g_Director->server->ctf_score[unit->pOwner->team]--;
                                 unit->pOwner->frags--;
                             }
-                            if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-                                g_NetStru1_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, 0xb0000, nullptr);
-                                g_NetStru1_main.SendTeamState(0);
-                            } else if (g_ServerConfig.gameType == GAME_TYPE_ARENA && g_Server->tick > 50) {
-                                g_NetStru1_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, 0xb0000, nullptr);
-                                g_Server->AddArenaFrags(&unit->pOwner->name, -1);
+                            if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+                                g_Director->net_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, 0xb0000, nullptr);
+                                g_Director->net_main.SendTeamState(0);
+                            } else if (g_Director->server_config.gameType == GAME_TYPE_ARENA && g_Director->server->tick > 50) {
+                                g_Director->net_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, 0xb0000, nullptr);
+                                g_Director->server->AddArenaFrags(&unit->pOwner->name, -1);
                             }
                         }
                     }
@@ -222,7 +223,7 @@ void UnitList::ProcessTick() {
                     if (unit->pOwner->is_ai == 0) {
                         #ifdef A2TANGAR_HAT
                         // player_died hook (556A56)
-                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), Config::DeathExpMult);
+                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.DeathExpMult);
                         #endif
 
                         std::string msg;
@@ -230,14 +231,14 @@ void UnitList::ProcessTick() {
                         LogMessage(msg);
                     }
                     unit->last_hit_by = nullptr;
-                    if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE && unit->pOwner->is_ai == 0 && g_Server->tick > 50) {
+                    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE && unit->pOwner->is_ai == 0 && g_Director->server->tick > 50) {
                         unit->pOwner->frags--;
-                        g_Server->ctf_score[unit->pOwner->team]--;
-                        g_NetStru1_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, 0xc0000, nullptr);
-                        if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-                            g_NetStru1_main.SendTeamState(0);
+                        g_Director->server->ctf_score[unit->pOwner->team]--;
+                        g_Director->net_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, 0xc0000, nullptr);
+                        if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+                            g_Director->net_main.SendTeamState(0);
                         } else {
-                            g_Server->AddArenaFrags(&unit->pOwner->name, -1);
+                            g_Director->server->AddArenaFrags(&unit->pOwner->name, -1);
                         }
                     }
                 } else {
@@ -252,7 +253,7 @@ void UnitList::ProcessTick() {
 
                         #ifdef A2TANGAR_HAT
                         // player_pkilled hook (556BE6)
-                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), Config::PKExpMult);
+                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.PKExpMult);
                         #endif
 
                         std::string msg;
@@ -262,50 +263,50 @@ void UnitList::ProcessTick() {
                         msg = StrFormat("Player %s pkilled by %s at %d,%d", unit->pOwner->name.c_str(), unit->last_hit_by->pOwner->name.c_str(), x, y);
                         LogMessage(msg);
                         uint32_t kill_sphere = 0;
-                        if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
+                        if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
                             if ((unit->last_hit_by->unit_attrs & Unit::ATTR_MAGE) == 0) {
                                 kill_sphere = unit->last_hit_by->hit_values.physical_damage_type;
                             } else if (unit->last_hit_spell_id != 0) {
                                 kill_sphere = g_GameDataRes.spells[unit->last_hit_spell_id].Values().data()->sphere + 5;
                             }
                         }
-                        if (g_Server->multiplayer != 0 && kill_sphere != 0) {
-                            g_NetStru1_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, unit->last_hit_by->pOwner->player_id | (kill_sphere << 16), nullptr);
+                        if (g_Director->server->multiplayer != 0 && kill_sphere != 0) {
+                            g_Director->net_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, unit->last_hit_by->pOwner->player_id | (kill_sphere << 16), nullptr);
                         }
-                        if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
+                        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
                             unit->last_hit_by->pOwner->player_kills++;
                         } else {
-                            g_Server->ctf_score[unit->last_hit_by->pOwner->team]++;
+                            g_Director->server->ctf_score[unit->last_hit_by->pOwner->team]++;
                             unit->last_hit_by->pOwner->frags++;
-                            if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH) {
-                                if (unit->last_hit_by->pOwner->frags < g_ServerConfig.frag_limit) {
-                                    g_NetStru1_main.SendTeamState(0);
+                            if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH) {
+                                if (unit->last_hit_by->pOwner->frags < g_Director->server_config.frag_limit) {
+                                    g_Director->net_main.SendTeamState(0);
                                 } else {
-                                    g_Server->SignalGameStart(1);
+                                    g_Director->server->SignalGameStart(1);
                                 }
-                            } else if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-                                if (g_Server->ctf_score[unit->last_hit_by->pOwner->team] < g_ServerConfig.frag_limit) {
-                                    g_NetStru1_main.SendTeamState(0);
+                            } else if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+                                if (g_Director->server->ctf_score[unit->last_hit_by->pOwner->team] < g_Director->server_config.frag_limit) {
+                                    g_Director->net_main.SendTeamState(0);
                                 } else {
-                                    g_Server->SignalGameStart(1);
+                                    g_Director->server->SignalGameStart(1);
                                 }
-                            } else if (g_ServerConfig.gameType == GAME_TYPE_ARENA && g_Server->tick > 50) {
-                                g_Server->AddArenaFrags(&unit->last_hit_by->pOwner->name, 1);
-                                if (g_ServerConfig.frag_limit <= unit->last_hit_by->pOwner->frags) {
-                                    g_Server->ResetArenaRound(1);
+                            } else if (g_Director->server_config.gameType == GAME_TYPE_ARENA && g_Director->server->tick > 50) {
+                                g_Director->server->AddArenaFrags(&unit->last_hit_by->pOwner->name, 1);
+                                if (g_Director->server_config.frag_limit <= unit->last_hit_by->pOwner->frags) {
+                                    g_Director->server->ResetArenaRound(1);
                                 }
                             }
                         }
                     }
                     // Knowledge update for killer
-                    g_NetStru1_main.SendUnitUpdate(unit->last_hit_by, unit->last_hit_by->pOwner, UNIT_UPD_KILL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                    g_Director->net_main.SendUnitUpdate(unit->last_hit_by, unit->last_hit_by->pOwner, UNIT_UPD_KILL_STATS, EQUIP_SLOTS_ALL, 0, 0);
                     // Update kill stats
                     if (unit->server_id != 0 && unit->server_id < 0xa00) {
                         uint8_t* kills = &unit->last_hit_by->pOwner->kill_stats[unit->server_id];
                         if (*kills < 14) {
                             (*kills)++;
                             if ((*kills & 1) == 0) { // Opens a new monster stat every 2 kills.
-                                g_NetStru1_main.SendKillStats(unit->server_id, unit->last_hit_by->pOwner);
+                                g_Director->net_main.SendKillStats(unit->server_id, unit->last_hit_by->pOwner);
                             }
                         }
                     }
@@ -320,22 +321,22 @@ void UnitList::ProcessTick() {
 
             // Quest event: unit death
             if (unit->summon_id == 0) {
-                g_QuestMap.QueueEvent(Quest::EVENT_UNIT_KILLED, unit->building_id, (static_cast<int32_t>(MonsterTypeFace::Make(unit->typeId, unit->face).raw) << 16) | killer_pid);
+                g_Director->quest_map.QueueEvent(Quest::EVENT_UNIT_KILLED, unit->building_id, (static_cast<int32_t>(MonsterTypeFace::Make(unit->typeId, unit->face).raw) << 16) | killer_pid);
 
             // Quest event: group death
             }
             if (group_id != 0) {
-                g_QuestMap.QueueEvent(Quest::EVENT_GROUP_WIPED, group_id, killer_pid);
+                g_Director->quest_map.QueueEvent(Quest::EVENT_GROUP_WIPED, group_id, killer_pid);
             }
 
             // Quest event: player has no more units alive
             if (unit->pOwner != NULL && unit->pOwner->quest_ai != 0 && unit->pOwner->unit_list->unit_list.empty()) {
-                g_QuestMap.QueueEvent(Quest::EVENT_INN_DEFENDERS_WIPED, unit->pOwner->player_id, killer_pid);
+                g_Director->quest_map.QueueEvent(Quest::EVENT_INN_DEFENDERS_WIPED, unit->pOwner->player_id, killer_pid);
 
             // Clear pathfinding tracking
             }
             if (unit->building_id != 0 && unit->movement_type > 1) {
-                g_buildingIdSet.Unset(unit->building_id);
+                g_Director->building_id_set.Unset(unit->building_id);
                 unit->building_id = 0;
             }
         }
@@ -349,12 +350,12 @@ void UnitList::SendVisibilityUpdates() {
         Unit* unit = *it++;
 
         // Update the unit for a player if visibility tracking diverges
-        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Server->multiplayer != 0) {
+        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Director->server->multiplayer != 0) {
             for (int32_t i = 0; i < 16; i++) {
                 if ((unit->seen_by_mask & (1 << i)) != 0 && (unit->seen_by_mask_prev & (1 << i)) == 0) {
-                    Player* player = g_PlayersList->FindById(i + 16);
+                    Player* player = g_Director->players->FindById(i + 16);
                     if (player != NULL) {
-                        g_NetStru1_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
                     }
                 }
             }
@@ -383,14 +384,14 @@ void UnitList::RegenTick() {
     }
 
     // Process corpse decay on dead units
-    std::list<Unit*>& dead_list = g_Server->object_lists->units_list->unit_list;
+    std::list<Unit*>& dead_list = g_Director->server->object_lists->units_list->unit_list;
     for (auto dead_it = dead_list.begin(); dead_it != dead_list.end();) {
         Unit* unit = *dead_it++;
         unit->DecayTick();
     }
 
     // Count summons per summon_id in the summon pool
-    std::list<Unit*>& summon_pool = g_UnitPool->unit_list;
+    std::list<Unit*>& summon_pool = g_Director->unit_pool->unit_list;
     auto summon_it = summon_pool.begin();
 
     if (summon_it == summon_pool.end()) {

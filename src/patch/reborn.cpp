@@ -4,6 +4,7 @@
 // Player::kill_stats, the character name (with the |clan suffix) is Player::name.
 
 #include "reborn.h"
+#include "../director.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -83,7 +84,7 @@ struct PlayerInfo {
 };
 
 void Send(const Player* p, const std::string& message) {
-    g_NetStru1_main.AnnouncePlayerName(message, (Player*)p);
+    g_Director->net_main.AnnouncePlayerName(message, (Player*)p);
 }
 
 // server id -> monster name, from the game data monster table
@@ -269,7 +270,7 @@ void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& message
         if (info.deaths == 0) {
             new_exp[4] = info.experience_per_sphere[4] / 2;
         } else if (info.warrior) {
-            new_exp[4] = info.experience_per_sphere[4] / (int)(Config::ServerID + 1);
+            new_exp[4] = info.experience_per_sphere[4] / (int)(g_Director->config.ServerID + 1);
         } else {
             new_exp[4] = 0;
         }

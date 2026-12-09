@@ -5,6 +5,7 @@
 
 #include "../alm.h"
 #include "../buildings_list.h"
+#include "../director.h"
 #include "../game_app.h"
 #include "../player.h"
 #include "../players_list.h"
@@ -16,14 +17,12 @@
 #include <cstdint>
 #include <map>
 
-static std::map<uint32_t, Shop*> s_ShopReplacements;
-
 static Shop* CreateShopFromALMStructure(MapBuildingData* struc, MapAlm* mapdata)
 {
-    TokenPos pos(static_cast<uint8_t>(struc->x), static_cast<uint8_t>(struc->y), MapStuff_Instance);
+    TokenPos pos(static_cast<uint8_t>(struc->x), static_cast<uint8_t>(struc->y), g_Director->map);
     Shop* shop = new Shop(static_cast<uint8_t>(struc->type_id), &pos);
     shop->TokenID = static_cast<int32_t>(struc->building_id);
-    shop->pOwner = (g_PlayersList != nullptr) ? g_PlayersList->FindById(struc->player_id) : nullptr;
+    shop->pOwner = (g_Director->players != nullptr) ? g_Director->players->FindById(struc->player_id) : nullptr;
 
     for (MapShopData* sd : mapdata->shops) {
         if (sd != nullptr && sd->shop_id == struc->building_id) {
@@ -51,11 +50,11 @@ Shop* CreateMultiShops(MapBuildingData* struc, MapAlm* mapdata)
         Shop* add_shop = CreateShopFromALMStructure(struc, mapdata);
         add_shop->TokenID = static_cast<int32_t>(additional_id);
 
-        if (g_Server != nullptr && g_Server->object_lists != nullptr && g_Server->object_lists->building_list != nullptr) {
-            g_Server->object_lists->building_list->AddBuilding(add_shop);
+        if (g_Director->server != nullptr && g_Director->server->object_lists != nullptr && g_Director->server->object_lists->building_list != nullptr) {
+            g_Director->server->object_lists->building_list->AddBuilding(add_shop);
         }
 
-        s_ShopReplacements[additional_id] = add_shop;
+        g_Director->shop_replacements[additional_id] = add_shop;
     }
 
     return main_shop;
@@ -63,7 +62,7 @@ Shop* CreateMultiShops(MapBuildingData* struc, MapAlm* mapdata)
 
 void ClearShops()
 {
-    s_ShopReplacements.clear();
+    g_Director->shop_replacements.clear();
 }
 
 Shop* CheckReplacementBuilding(Shop* shop, Unit* unit)
@@ -73,6 +72,6 @@ Shop* CheckReplacementBuilding(Shop* shop, Unit* unit)
     }
 
     uint32_t replacement_id = (static_cast<uint32_t>(unit->pOwner->player_id) << 24) | (shop->TokenID & 0x00FFFFFFu);
-    auto it = s_ShopReplacements.find(replacement_id);
-    return (it != s_ShopReplacements.end()) ? it->second : nullptr;
+    auto it = g_Director->shop_replacements.find(replacement_id);
+    return (it != g_Director->shop_replacements.end()) ? it->second : nullptr;
 }

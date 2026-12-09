@@ -69,26 +69,18 @@ long netlog_peer_port(SOCKET s) {
 } // namespace
 
 
-uint32_t g_SpectatorState;
+#include "director.h"
 
-GUID Allods2GUID = {0x65450caa, 0x57ca, 0x11d2, {0xbb, 0xcc,0x00, 0x60, 0x97, 0xd2, 0xee, 0x9f}};
-
-
-CHlDriver CHlDriver::HatConnector(0); // 6a6a98
-CHlDriver g_NetStru1_main(1);  //6c3a08
-CHlDriver g_NetStru1_local(0);  //6b16b0
-
-CLlDriver g_CLlDriver(Allods2GUID, &g_NetStru1_main); //6d07a0
-CLlDriver g_HatLLDriver(Allods2GUID, &CHlDriver::HatConnector); //6cdbc0
+const GUID Allods2GUID = {0x65450caa, 0x57ca, 0x11d2, {0xbb, 0xcc,0x00, 0x60, 0x97, 0xd2, 0xee, 0x9f}};
 
 #ifndef A2CLIENT
 namespace {
 
 const char* TcpDriverLabel(const CLlDriver* drv) {
-    if (drv == &g_CLlDriver) {
+    if (drv == &g_Director->ll_driver) {
         return "server";
     }
-    if (drv == &g_HatLLDriver) {
+    if (drv == &g_Director->hat_ll_driver) {
         return "hat";
     }
     return "other";
@@ -176,7 +168,7 @@ PackerDat::~PackerDat() {
 
 // 51cd89 (client: 50de98)
 void CHlDriver::AnnouncePlayerName(const std::string& name, Player* player) {
-    PacketJoin& pkt = PacketJoin::Inst;
+    PacketJoin& pkt = g_Director->packets.packet_join;
     pkt.id = CHAT;
 #ifndef A2CLIENT
     strncpy(pkt.name, name.c_str(), sizeof(pkt.name) - 1);
@@ -202,8 +194,8 @@ void CHlDriver::AnnouncePlayerName(const std::string& name, Player* player) {
 // 51c8b1 (client: 50d96e) - Send all existing players (PacketJoin) to new player
 void CHlDriver::SendExistingPlayers(Player* player) {
     LogMessage("CHlDriver::SendExistingPlayers");
-    auto pos = g_PlayersList->list.begin();
-    while (pos != g_PlayersList->list.end()) {
+    auto pos = g_Director->players->list.begin();
+    while (pos != g_Director->players->list.end()) {
         Player* p = *pos++;
         if (p == player) {
             continue;
@@ -222,7 +214,7 @@ void CHlDriver::SendExistingPlayers(Player* player) {
         }
 #endif
 
-        PacketJoin& packet = PacketJoin::Inst;
+        PacketJoin& packet = g_Director->packets.packet_join;
 
 #ifndef A2CLIENT
         strncpy(packet.name, p->name.c_str(), sizeof(packet.name) - 1);
@@ -240,22 +232,22 @@ void CHlDriver::SendExistingPlayers(Player* player) {
 
         if (p->main_unit != nullptr && p->main_unit->has_flagged_item != 0
 #ifndef A2CLIENT
-            && g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE
+            && g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE
 #endif
         ) {
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, p->player_id, player);
+            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, p->player_id, player);
         }
     }
 }
 
 // 51c61e (client: 50d7b2) - Remove unit/sack from network tracking
 void CHlDriver::UntrackToken(Token* token) {
-    PacketWord& packet = PacketWord::Inst;
+    PacketWord& packet = g_Director->packets.packet_word;
 
     packet.id = TOKEN_REMOVE;
     packet.value = token->building_id;
-    auto pos = g_PlayersList->list.begin();
-    while (pos != g_PlayersList->list.end()) {
+    auto pos = g_Director->players->list.begin();
+    while (pos != g_Director->players->list.end()) {
         Player* player = *pos++;
         if (token->sent_to_mask & player->vision_sharing_id) {
             packet.to_player_id = player->player_id;
@@ -266,10 +258,10 @@ void CHlDriver::UntrackToken(Token* token) {
 
 // 51c748 (client: 50d82f)
 void CHlDriver::SendTickPacket(Player* player) {
-    PacketDword& packet = PacketDword::Inst;
+    PacketDword& packet = g_Director->packets.packet_dword;
     packet.to_player_id = 0;
     packet.id = SERVER_TICK;
-    packet.value = g_Server->tick;
+    packet.value = g_Director->server->tick;
     if (player == nullptr) {
         NetClientPeer* client = this->GetClientByPlayerID(0);
         if (client != nullptr) {
@@ -289,7 +281,7 @@ void CHlDriver::SendTeamNotify(uint32_t msg_type, uint32_t player_id, Player* re
 
 // 51ceac (client: 50df2d)
 void CHlDriver::SendBarePacket(uint8_t id, Player* player) {
-    Packet& packet = Packet::Inst;
+    Packet& packet = g_Director->packets.packet;
     packet.id = id; 
     packet.to_player_id = player ? player->player_id : 0;
     this->QueuePacketSend(&packet);
@@ -297,7 +289,7 @@ void CHlDriver::SendBarePacket(uint8_t id, Player* player) {
 
 // 51d49b (client: 50e2cc)
 void CHlDriver::AnnouncePlayer(Player* player) {
-    PacketJoin& packet = PacketJoin::Inst;
+    PacketJoin& packet = g_Director->packets.packet_join;
     packet.id = PLAYER_ANNOUNCED;
 #ifndef A2CLIENT
     strncpy(packet.name, player->name.c_str(), sizeof(packet.name) - 1);
@@ -312,7 +304,7 @@ void CHlDriver::AnnouncePlayer(Player* player) {
 
 // 51cefb (client: 50df7c)
 void CHlDriver::SendInfoPacket(uint8_t id, int32_t value1, int32_t value2, Player* target) {
-    Packet2Dwords& packet = Packet2Dwords::Inst;
+    Packet2Dwords& packet = g_Director->packets.packet_2dwords;
     packet.id = id;
     packet.to_player_id = target ? target->player_id : 0;
     packet.param1 = value1;
@@ -322,7 +314,7 @@ void CHlDriver::SendInfoPacket(uint8_t id, int32_t value1, int32_t value2, Playe
 
 // 51c7cc (client: 50d8ab) - Send latency update to player
 void CHlDriver::SendLatency(int32_t latency, Player* player) {
-    PacketDword& packet = PacketDword::Inst;
+    PacketDword& packet = g_Director->packets.packet_dword;
     packet.id = LATENCY;
     packet.value = latency;
     packet.to_player_id = player ? player->player_id : 0;
@@ -331,7 +323,7 @@ void CHlDriver::SendLatency(int32_t latency, Player* player) {
 
 // 51cd2a (client: 50de39) - Send in-game event trigger
 void CHlDriver::SendGameEvent(Player* player, int32_t event_id, int32_t value2) {
-    Packet2Dwords& packet = Packet2Dwords::Inst;
+    Packet2Dwords& packet = g_Director->packets.packet_2dwords;
     packet.id = GAME_EVENT;
     packet.to_player_id = player ? player->player_id : 0;
     packet.param1 = event_id;
@@ -341,7 +333,7 @@ void CHlDriver::SendGameEvent(Player* player, int32_t event_id, int32_t value2) 
 
 // 51cdfb (client: none) - send arena score
 void CHlDriver::SendArenaScore(std::string& name, uint32_t score, char type, Player* player) {
-    PacketJoin& packet = PacketJoin::Inst;
+    PacketJoin& packet = g_Director->packets.packet_join;
     if (type != 0) {
         packet.id = type;
     } else {
@@ -360,8 +352,8 @@ void CHlDriver::SendArenaScore(std::string& name, uint32_t score, char type, Pla
 
 // 51ca5d (client: 50da69) - Send server state to player
 void CHlDriver::SendServerState(Player* player) {
-    auto pos = g_Server->object_lists->sack_list->list.begin();
-    while (pos != g_Server->object_lists->sack_list->list.end()) {
+    auto pos = g_Director->server->object_lists->sack_list->list.begin();
+    while (pos != g_Director->server->object_lists->sack_list->list.end()) {
         Sack* sack = *pos++;
         this->BroadcastTokenState(sack, player, 0);
     }
@@ -374,8 +366,8 @@ void CHlDriver::SendLevelUp(Unit* unit, int unused) {
 
 // 51b870 (client: 50cc7f) - Broadcast unit to all players.
 void CHlDriver::BroadcastUnitState(Unit* unit) {
-    auto pos = g_PlayersList->list.begin();
-    while (pos != g_PlayersList->list.end()) {
+    auto pos = g_Director->players->list.begin();
+    while (pos != g_Director->players->list.end()) {
         Player* player = *pos++;
         if (player->is_active && unit->NeedsRefreshFor(player)) {
             unit->position->IsAtCellCenter(); // WAT: Useless call?
@@ -390,7 +382,7 @@ void CHlDriver::BroadcastUnitState(Unit* unit) {
 
 // 51b99e (client: 50cd3c)
 void CHlDriver::SendUnitActionPacket(Unit* unit, uint8_t angle, uint8_t speed_dir, uint8_t mode) {
-    PacketUnitAction& packet = PacketUnitAction::Inst;
+    PacketUnitAction& packet = g_Director->packets.packet_unit_action;
     if (mode == 0) {
         packet.id = UNIT_MOVE;
     } else {
@@ -399,7 +391,7 @@ void CHlDriver::SendUnitActionPacket(Unit* unit, uint8_t angle, uint8_t speed_di
     packet.segments = speed_dir;
     packet.angle = angle;
     unit->GetTicksSinceAction();
-    unit->last_action_tick = g_Server->tick + speed_dir;
+    unit->last_action_tick = g_Director->server->tick + speed_dir;
     packet.unit_id = (uint16_t)unit->building_id;
     packet.to_player_id = 0;
     this->SendUnitAction(&packet, unit);
@@ -407,12 +399,12 @@ void CHlDriver::SendUnitActionPacket(Unit* unit, uint8_t angle, uint8_t speed_di
 
 // 51ba2f (client: 50cdcd)
 void CHlDriver::SendRangedAttackPacket(Unit* unit) {
-    PacketRangedAttack& packet = PacketRangedAttack::Inst;
+    PacketRangedAttack& packet = g_Director->packets.packet_ranged_attack;
     packet.id = RANGED_ATTACK;
     packet.unit_id = (uint16_t)unit->building_id;
     packet.target_id = (uint16_t)unit->cast_target->building_id;
     packet.to_player_id = 0;
-    unit->last_action_tick = g_Server->tick + unit->charge + unit->relax;
+    unit->last_action_tick = g_Director->server->tick + unit->charge + unit->relax;
     this->SendUnitAction(&packet, unit);
 }
 
@@ -421,15 +413,15 @@ void CHlDriver::SendUnitTurn(Unit* unit, Unit* target) {
     if (unit->max_range < 2) {
         const uint8_t speed_dir = unit->charge + unit->relax;
         const uint8_t angle = unit->eye->GetFacingHalf();
-        g_NetStru1_main.SendUnitActionPacket(unit, angle, speed_dir, UNIT_ATTACK);
+        g_Director->net_main.SendUnitActionPacket(unit, angle, speed_dir, UNIT_ATTACK);
     } else {
-        g_NetStru1_main.SendRangedAttackPacket(unit);
+        g_Director->net_main.SendRangedAttackPacket(unit);
     }
 }
 
 // 51be0e (client: 50d19c) - Broadcast move packet for an effect token
 void CHlDriver::BroadcastEffectMove(Effect* effect, uint8_t type) {
-    PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
+    PacketMoveBroadcast& packet = g_Director->packets.packet_move_broadcast;
     packet.id = EFFECT_MOVE;
     packet.x = effect->position->GetX();
     packet.y = effect->position->GetY();
@@ -444,7 +436,7 @@ void CHlDriver::BroadcastEffectMove(Effect* effect, uint8_t type) {
 void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_player) {
     uint16_t dest_player_id = (target_player != nullptr) ? target_player->player_id : 0;
     if (obj->itemDataID == 2) {
-        PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
+        PacketMoveBroadcast& packet = g_Director->packets.packet_move_broadcast;
         packet.id = EFFECT_MOVE;
         packet.x = obj->position->GetX();
         packet.y = obj->position->GetY();
@@ -454,7 +446,7 @@ void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_pla
         packet.to_player_id = dest_player_id;
         this->BroadcastMovePacket(&packet, obj->position);
     } else {
-        PacketAoeZone& packet = PacketAoeZone::Inst;
+        PacketAoeZone& packet = g_Director->packets.packet_aoe_zone;
         packet.id = AOE_ZONE;
 
         const int8_t radius = obj->radius;
@@ -472,7 +464,7 @@ void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_pla
             for (int32_t dy = 0; dy <= radius * 2; ++dy) {
                 int32_t bit_index = dx + dy * size;
                 int32_t coordinate = (packet.x + dx) + ((packet.y + dy) << 8);
-                AreaEffect* applicable = MapStuff_Instance->AreaEffectCovers(obj, coordinate);
+                AreaEffect* applicable = g_Director->map->AreaEffectCovers(obj, coordinate);
                 if (flag != 0) {
                     if (applicable != 0) {
                         packet.data[bit_index >> 3] |= (1 << (bit_index & 7));
@@ -493,22 +485,22 @@ void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_pla
 
 // 51c0f7 (client: 50d485) - Send units from pending unit list to player
 void CHlDriver::SendPendingUnits(Player* player) {
-    if (g_ServerUnits != nullptr) {
-        auto pos = g_ServerUnits->unit_list.begin();
-        while (pos != g_ServerUnits->unit_list.end()) {
+    if (g_Director->server_units != nullptr) {
+        auto pos = g_Director->server_units->unit_list.begin();
+        while (pos != g_Director->server_units->unit_list.end()) {
             Unit* unit = *pos++;
             uint32_t flags = (unit->building_id < 0x6000) ? UNIT_UPD_ALL_STATS_EQUIPMENT : (UNIT_UPD_HP | UNIT_UPD_MP | UNIT_UPD_DIR_POS | UNIT_UPD_SPELLS);
             if (unit->ownership_changed != 0) {
                 flags |= UNIT_UPD_OWNER;
             }
-            if (g_Server->multiplayer == 0 && 0x16 <= unit->server_id && unit->server_id <= 0x17) {
+            if (g_Director->server->multiplayer == 0 && 0x16 <= unit->server_id && unit->server_id <= 0x17) {
                 flags |= UNIT_UPD_SEND_INVENTORY;
             }
-            g_NetStru1_main.SendUnitUpdate(unit, player, flags, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(unit, player, flags, EQUIP_SLOTS_ALL, 0, 0);
         }
     }
 
-    UnitList* units_list = g_Server->object_lists->units_list;
+    UnitList* units_list = g_Director->server->object_lists->units_list;
     if (units_list != nullptr) {
         auto pos = units_list->unit_list.begin();
         while (pos != units_list->unit_list.end()) {
@@ -518,17 +510,17 @@ void CHlDriver::SendPendingUnits(Player* player) {
                 flags |= UNIT_UPD_OWNER;
             }
             if (unit->decay < Unit::DECAY_REMOVED) {
-                g_NetStru1_main.SendUnitUpdate(unit, player, flags, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(unit, player, flags, EQUIP_SLOTS_ALL, 0, 0);
             }
         }
     }
 
-    BuildingsList* building_list = g_Server->object_lists->building_list;
+    BuildingsList* building_list = g_Director->server->object_lists->building_list;
     auto pos = building_list->begin();
     while (pos != building_list->end()) {
         Building* building = *pos++;
         if (building->hp != building->hp_max) {
-            g_NetStru1_main.BroadcastTokenState(building, player, 0);
+            g_Director->net_main.BroadcastTokenState(building, player, 0);
         }
     }
 }
@@ -543,7 +535,7 @@ void CHlDriver::ResendPlayerUnits(Player* player) {
         while (pos != player->unit_list->unit_list.end()) {
             Unit* unit = *pos++;
             unit->sent_to_mask &= ~player->vision_sharing_id;
-            g_NetStru1_main.SendUnitUpdate(unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
         }
     }
     this->SendTickPacket(player);
@@ -551,24 +543,24 @@ void CHlDriver::ResendPlayerUnits(Player* player) {
 
 // 51cb21 (client: 50dabc) - Send terrain/diplomacy visibility state to player
 void CHlDriver::SendVisibilityState(Player* player) {
-    if (g_World == nullptr) {
+    if (g_Director->world == nullptr) {
         return;
     }
-    PacketTerrain& packet = PacketTerrain::Inst;
+    PacketTerrain& packet = g_Director->packets.packet_terrain;
     packet.id = DIPLOMACY_STATE;
     packet.to_player_id = player->player_id;
-    int32_t count = g_PlayersList->GetMaxPlayerId() + 1;
+    int32_t count = g_Director->players->GetMaxPlayerId() + 1;
     packet.count = count;
     memset(packet.buf, 0, (size_t)count * 2);
 
     int32_t this_player_id = player->player_id;
-    auto pos = g_PlayersList->list.begin();
-    while (pos != g_PlayersList->list.end()) {
+    auto pos = g_Director->players->list.begin();
+    while (pos != g_Director->players->list.end()) {
         Player* p = *pos++;
         int32_t pid = p->player_id;
-        packet.buf[pid] = g_World->diplomacy.diplomacy[this_player_id][pid];
+        packet.buf[pid] = g_Director->world->diplomacy.diplomacy[this_player_id][pid];
 
-        int8_t diplomacy = g_World->diplomacy.diplomacy[pid][this_player_id];
+        int8_t diplomacy = g_Director->world->diplomacy.diplomacy[pid][this_player_id];
         if (diplomacy & DIPLO_VISION_SHARE) {
             packet.buf[pid] |= DIPLO_SHARED_VISION;
         }
@@ -579,29 +571,29 @@ void CHlDriver::SendVisibilityState(Player* player) {
             packet.buf[pid] |= DIPLO_THEY_WAR;
         }
 
-        uint16_t crossd = g_World->diplomacy.diplomacy[this_player_id][pid] | (g_World->diplomacy.diplomacy[pid][this_player_id] << 8);
+        uint16_t crossd = g_Director->world->diplomacy.diplomacy[this_player_id][pid] | (g_Director->world->diplomacy.diplomacy[pid][this_player_id] << 8);
 #ifdef A2CLIENT
-        if (p->is_ai == 0 && Server::somewords[this_player_id][pid] != crossd && this_player_id != pid) {
+        if (p->is_ai == 0 && g_Director->somewords[this_player_id][pid] != crossd && this_player_id != pid) {
             std::string str;
             str = StrFormat("Diplomacy changed: %s -> %s =", p->name.c_str(), player->name.c_str());
 
-            if ((g_World->diplomacy.diplomacy[pid][this_player_id] & DIPLO_ALLIANCE)) {
+            if ((g_Director->world->diplomacy.diplomacy[pid][this_player_id] & DIPLO_ALLIANCE)) {
                 str += " Alliance";
             }
-            else if ((g_World->diplomacy.diplomacy[pid][this_player_id] & DIPLO_WAR)) {
+            else if ((g_Director->world->diplomacy.diplomacy[pid][this_player_id] & DIPLO_WAR)) {
                 str += " War";
             }
             else
                 str += " Neutrality";
 
-            if ((g_World->diplomacy.diplomacy[pid][this_player_id] & DIPLO_VISION_SHARE) != 0) {
+            if ((g_Director->world->diplomacy.diplomacy[pid][this_player_id] & DIPLO_VISION_SHARE) != 0) {
                 str += " + Vision";
             }
             LogMessage(str);
         }
 
-        Server::somewords[this_player_id][pid] = crossd;
-        Server::somewords[pid][this_player_id] = g_World->diplomacy.diplomacy[pid][this_player_id] | (g_World->diplomacy.diplomacy[this_player_id][pid] << 8);
+        g_Director->somewords[this_player_id][pid] = crossd;
+        g_Director->somewords[pid][this_player_id] = g_Director->world->diplomacy.diplomacy[pid][this_player_id] | (g_Director->world->diplomacy.diplomacy[this_player_id][pid] << 8);
 #endif
     }
 
@@ -610,13 +602,13 @@ void CHlDriver::SendVisibilityState(Player* player) {
 
 // 51cf5c (client: 50dfdd) - Send unit visibility packet (retn 0Ch)
 void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
-    PacketWord& packet = PacketWord::Inst;
+    PacketWord& packet = g_Director->packets.packet_word;
     packet.id = flag ? UNIT_HIDDEN : UNIT_SHOWN;
     packet.value = unit->building_id;
 
     if (player != nullptr) {
         packet.to_player_id = player->player_id;
-        if (g_Server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0) {
             if ((unit->seen_by_mask & player->vision_sharing_id) == 0) {
                 int32_t pid = player->player_id;
                 if (pid >= 0x10 && pid < 0x20) {
@@ -631,14 +623,14 @@ void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
         return;
     }
 
-    auto pos = g_PlayersList->list.begin();
-    while (pos != g_PlayersList->list.end()) {
+    auto pos = g_Director->players->list.begin();
+    while (pos != g_Director->players->list.end()) {
         Player* p = *pos++;
         if (!p->is_active) {
             continue;
         }
         packet.to_player_id = p->player_id;
-        if (g_Server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0) {
             if ((unit->seen_by_mask & p->vision_sharing_id) == 0) {
                 int32_t pid = p->player_id;
                 if (pid >= 0x10 && pid < 0x20) {
@@ -657,7 +649,7 @@ void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
 // 51d1a8 (client: 50e1b7) - Send kill stats (pass 0,nullptr for all)
 void CHlDriver::SendKillStats(uint16_t player_id, Player* player) {
     if (player_id != 0) {
-        PacketDword& packet = PacketDword::Inst;
+        PacketDword& packet = g_Director->packets.packet_dword;
         packet.id = KILL_STAT;
         packet.to_player_id = player ? player->player_id : 0;
         packet.value = (uint32_t)player_id | ((uint32_t)player->kill_stats[player_id] << 16);
@@ -665,7 +657,7 @@ void CHlDriver::SendKillStats(uint16_t player_id, Player* player) {
         return;
     }
 
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.id = CREATURE_KNOWLEDGE;
     packet.to_player_id = player ? player->player_id : 0;
 
@@ -716,7 +708,7 @@ void CHlDriver::SendKillStats(uint16_t player_id, Player* player) {
 
 // 51d4f6 (client: 50e326) - Send player or inn quest list packet
 void CHlDriver::SendPlayerQuests(QuestMap* quest_map, Player* player, int32_t flag) {
-    PacketTerrain& packet = PacketTerrain::Inst;
+    PacketTerrain& packet = g_Director->packets.packet_terrain;
     packet.id = flag ? INN_QUESTS : PLAYER_QUESTS;
     packet.to_player_id = player->player_id;
     packet.count = 1;
@@ -744,20 +736,20 @@ void CHlDriver::SendPlayerQuests(QuestMap* quest_map, Player* player, int32_t fl
 
 // 51d6b4 (client: none)
 void CHlDriver::SendTeamState(uint16_t to_player_id) {
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.to_player_id = to_player_id;
     packet.id = TEAM_STATE;
     packet.count = 0x58;
     uint32_t* ptr = reinterpret_cast<uint32_t*>(packet.data);
-    int32_t teams_started = g_PlayersList->AreTeamsStarted();
+    int32_t teams_started = g_Director->players->AreTeamsStarted();
     *ptr++ = teams_started;
-    *ptr++ = g_ServerConfig.frag_limit;
-    *ptr++ = g_Server->ctf_carrying[0];
-    *ptr++ = g_Server->ctf_carrying[1];
-    *ptr++ = teams_started ? g_Server->ctf_score[0] : 0xF0000001u;
-    *ptr++ = teams_started ? g_Server->ctf_score[1] : 0xF0000001u;
+    *ptr++ = g_Director->server_config.frag_limit;
+    *ptr++ = g_Director->server->ctf_carrying[0];
+    *ptr++ = g_Director->server->ctf_carrying[1];
+    *ptr++ = teams_started ? g_Director->server->ctf_score[0] : 0xF0000001u;
+    *ptr++ = teams_started ? g_Director->server->ctf_score[1] : 0xF0000001u;
     for (int32_t i = 0x10; i < 0x20; i++) {
-        Player* p = g_PlayersList->FindById(i);
+        Player* p = g_Director->players->FindById(i);
         if (p == nullptr) {
             *ptr++ = 0xF0000003u;
         } else {
@@ -788,13 +780,13 @@ void CHlDriver::UpdateConnStats() {
 void CHlDriver::SendHatLobbyInfo(int32_t player_count, std::string source, int32_t map_level, int32_t game_type, int32_t map_range) {
     // imp_UpdateInfo hook (51E289): push server status over the HAT control
     // layer instead of legacy 0xD2 HAT_LOBBY_INFO so HAT preserves SERVER_CAP_DETAILED_INFO.
-    if ((Config::ServerCaps & SVC_DETAILED_INFO) != 0) {
+    if ((g_Director->config.ServerCaps & SVC_DETAILED_INFO) != 0) {
         tangar_hat::NetHatUpdateInfo(static_cast<uint8_t>(player_count), (source).c_str(),
                                      static_cast<uint8_t>(map_level), static_cast<uint8_t>(game_type),
                                      static_cast<uint8_t>(map_range));
         return;
     }
-    PacketJoin& pkt = PacketJoin::Inst;
+    PacketJoin& pkt = g_Director->packets.packet_join;
     pkt.id = HAT_LOBBY_INFO;
     pkt.__as_dword = player_count | (map_level << 8) | (game_type << 16) | (map_range << 24);
 #ifndef A2CLIENT
@@ -815,17 +807,17 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         return;
     }
 #endif
-    if (!g_PlayersList && !player)
+    if (!g_Director->players && !player)
         return;
 
     if (player == nullptr) {
-        if (!g_PlayersList) {
+        if (!g_Director->players) {
             return;
         }
 
         // Broadcast to all players.
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (p->is_active != 0 || unit->pOwner == p) {
                 this->SendUnitUpdate(unit, p, mask, props_flags, inv_start_index, inv_end_index);
@@ -836,7 +828,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
 
     // Check unit visibility to this player (unit->seen_by_mask & player->vision_sharing_id).
     if (!(unit->seen_by_mask & player->vision_sharing_id)) {
-        if (g_Server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0) {
             int16_t pid = player->player_id;
             if (pid >= 0x10 && pid < 0x20) {
                 unit->pending_update_mask[pid - 16] |= mask;
@@ -847,7 +839,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
     }
 
     // Fill in packet header.
-    PacketUnitUpdate* pkt = &PacketUnitUpdate::Inst;
+    PacketUnitUpdate* pkt = &g_Director->packets.packet_unit_update;
 
     pkt->to_player_id = player->player_id;
     pkt->unit_id = (uint16_t)unit->building_id;
@@ -861,7 +853,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
             if (unit->server_id > 20) {
                 mask &= UNIT_UPD_SUMMON_MASK;
             }
-        } else if (g_Server->multiplayer != 0) {
+        } else if (g_Director->server->multiplayer != 0) {
             mask &= ~UNIT_UPD_SERVER_ID;
         }
 
@@ -875,10 +867,10 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
             {
                 int32_t max_hp = unit->monster_info->Values()[0].health_max;
 
-                if (g_Server->multiplayer == 0) {
-                    if (g_Server->difficulty == DIFFICULTY_EASY) {
+                if (g_Director->server->multiplayer == 0) {
+                    if (g_Director->server->difficulty == DIFFICULTY_EASY) {
                         max_hp = (int32_t)((double)max_hp * 0.5);
-                    } else if (g_Server->difficulty == DIFFICULTY_HARD) {
+                    } else if (g_Director->server->difficulty == DIFFICULTY_HARD) {
                         max_hp = (int32_t)((double)max_hp * 1.5);
                     }
                 }
@@ -897,16 +889,16 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
             #ifndef A2CLIENT
             // bug_0001: unit->pOwner may be null here - skip the vision-share
             // check (keep the full mask) instead of crashing
-            else if (g_World != nullptr && unit->pOwner != nullptr) {
+            else if (g_Director->world != nullptr && unit->pOwner != nullptr) {
             #else
-            else if (g_World != nullptr) {
+            else if (g_Director->world != nullptr) {
             #endif
-                if ((g_World->diplomacy.diplomacy[unit->pOwner->player_id][player->player_id] & DIPLO_VISION_SHARE) == 0) {
+                if ((g_Director->world->diplomacy.diplomacy[unit->pOwner->player_id][player->player_id] & DIPLO_VISION_SHARE) == 0) {
                     mask &= UNIT_UPD_OTHER_HERO_MASK;
                 }
             }
         }
-        if (g_Server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0) {
             mask &= ~UNIT_UPD_SERVER_ID;
         }
     }
@@ -1021,7 +1013,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
     // bit 0x2000000: battle stats (owner only).
     if (mask & UNIT_UPD_KILL_STATS) {
         Player* owner = unit->pOwner;
-        if (g_Server->multiplayer == 0 || owner == nullptr || player != owner || owner->main_unit != unit) {
+        if (g_Director->server->multiplayer == 0 || owner == nullptr || player != owner || owner->main_unit != unit) {
             mask &= ~UNIT_UPD_KILL_STATS;
         } else {
             pkt->PutInt(UNIT_UPD_KILL_STATS, owner->monster_kills);
@@ -1126,7 +1118,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
     }
 
     if ((needs_refresh && (unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) || (mask & 0x40000000) != 0) {
-        g_NetStru1_main.SendUnitVisibility(unit, (unit->unit_attrs & Unit::ATTR_PHASED_OUT) ? 1 : 0, player);
+        g_Director->net_main.SendUnitVisibility(unit, (unit->unit_attrs & Unit::ATTR_PHASED_OUT) ? 1 : 0, player);
     }
 
     // Mark unit as not needing the refresh in the sent_to_mask bitmask.
@@ -1167,9 +1159,9 @@ bool IsAllowedClientPacketId(uint8_t c) {
 // 51e7fc (client: 50f04e)
 Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
 #ifndef A2CLIENT
-    if (this != &HatConnector && ns2 != nullptr && ns2->is_local_player == 0 && !IsAllowedClientPacketId(cmd)) {
-        Player* bad_player = (g_PlayersList != nullptr && ns2->player_id != 0)
-            ? g_PlayersList->FindById(ns2->player_id)
+    if (this != &g_Director->hat_connector && ns2 != nullptr && ns2->is_local_player == 0 && !IsAllowedClientPacketId(cmd)) {
+        Player* bad_player = (g_Director->players != nullptr && ns2->player_id != 0)
+            ? g_Director->players->FindById(ns2->player_id)
             : nullptr;
         std::string inv_msg;
         inv_msg = StrFormat("Invalid packet '%.2X' from '%s' (disconnecting)",
@@ -1177,7 +1169,7 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
                        bad_player != nullptr ? bad_player->login.c_str() : (const char*)ns2->buf);
         LogMessage(inv_msg);
         if (bad_player != nullptr) {
-            g_NetStru1_main.AnnouncePlayer(bad_player);
+            g_Director->net_main.AnnouncePlayer(bad_player);
         }
         ns2->ReturnBuffers();
         this->DisconnectClient(ns2);
@@ -1188,24 +1180,24 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
 
     switch (cmd) {
     case ENTER_GAME:
-        pkt = &PacketEnterGame::Inst;
+        pkt = &g_Director->packets.packet_enter_game;
         pkt->ReadFrom(ns2);
         break;
 
     case MISSION_ENTERED: case SERVER_SHUTDOWN: case ENTER_BUILDING: case LEAVE_BUILDING:
-        pkt = &Packet::Inst;
+        pkt = &g_Director->packets.packet;
         pkt->ReadFrom(ns2);
         break;
 
     case JOIN_MISSION: case JOIN_ERROR: case REQUEST_MAP_INFO: case REQUEST_FILE_CHUNK: case HAT_SCORE_LIST: case HAT_PICK_CHAR:
     case HAT_CHAR_REQUEST: case HAT_TICKET: case HAT_LOGIN_OK: case HAT_JOIN_OK: case HAT_PLAYER_CHECK:
-        pkt = &Packet2Dwords::Inst;
+        pkt = &g_Director->packets.packet_2dwords;
         pkt->ReadFrom(ns2);
         break;
 
     case PLAYER_LEAVE: case CLIENT_SHUTDOWN: case UNKNOWN_0A: case REQUEST_UNITS_RESEND: case REQUEST_RESPAWN: case HURT_SELF:
     case HAT_SCORE_CLEAR: case HAT_LOGOUT: case UNKNOWN_D_6: case HAT_SESSION_FAIL: case UNKNOWN_DC:
-        pkt = &Packet::Inst;
+        pkt = &g_Director->packets.packet;
         pkt->ReadFrom(ns2);
 #ifdef A2CLIENT
         if (cmd == UNKNOWN_0A) {
@@ -1216,155 +1208,155 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
 
     case START_GAME: case REQUEST_SAVE_GAME: case REQUEST_LOAD_GAME: case HAT_JOIN_NAME: case HAT_SCORE_UPDATE: case PLAYER_ANNOUNCED:
     case MAP_INFO: case HAT_CREDENTIALS: case HAT_LOGIN: case HAT_LOBBY_INFO: case HAT_CHAR_RETURN:
-        pkt = &PacketJoin::Inst;
+        pkt = &g_Director->packets.packet_join;
         pkt->ReadFrom(ns2);
         break;
         
     case HAT_AUTH:
-        pkt = &PacketJoin::Inst;
+        pkt = &g_Director->packets.packet_join;
         pkt->id = cmd;
         pkt->ReadFrom(ns2);
         break;
 
     default:
         LogMessage(std::string("Drv: unknown cmd type!"));
-        pkt = &Packet::Inst;
+        pkt = &g_Director->packets.packet;
         pkt->ReadFrom(ns2);
         break;
 
     case JOIN_DONE: case GAME_SPEED: case KILL_STAT: case LATENCY: case HAT_ERROR:
-        pkt = &PacketDword::Inst;
+        pkt = &g_Director->packets.packet_dword;
         pkt->ReadFrom(ns2);
         break;
 
     case UNKNOWN_0F: case CHEAT_SUMMON: case CHAT: case PLAYER_INFO: case ANNOUNCEMENT:
-        pkt = &PacketJoin::Inst;
+        pkt = &g_Director->packets.packet_join;
         pkt->id = cmd;
         pkt->ReadFrom(ns2);
         break;
 
     case GROUP_STOP: case GROUP_GATHER: case GROUP_GO_HOME: case GROUP_GUARD: case GROUP_AGGRESSIVE: case GROUP_STOP_AFK:
-        pkt = &PacketGroupOrder::Inst;
+        pkt = &g_Director->packets.packet_group_order;
         pkt->ReadFrom(ns2);
         pkt->order_mode = 1;
         break;
 
     case GROUP_MOVE: case GROUP_ATTACK_MOVE: case GROUP_DEFEND: case GROUP_PATROL: case GROUP_CAST_POS: case GROUP_PICKUP: case GROUP_ENTER_BUILDING: case SCROLL_CAST_POS:
-        pkt = &PacketGroupOrder::Inst;
+        pkt = &g_Director->packets.packet_group_order;
         pkt->ReadFrom(ns2);
         pkt->order_mode = 2;
         break;
 
     case GROUP_ATTACK: case GROUP_ATTACK_TARGET: case GROUP_CAST_UNIT: case SCROLL_CAST_UNIT:
-        pkt = &PacketGroupOrder::Inst;
+        pkt = &g_Director->packets.packet_group_order;
         pkt->ReadFrom(ns2);
         pkt->order_mode = 3;
         break;
 
     case ITEM_OPERATION:
-        pkt = &PacketItemTransfer::Inst;
+        pkt = &g_Director->packets.packet_item_transfer;
         pkt->ReadFrom(ns2);
         break;
 
     case DROP_GOLD: case EXIT_INN: case UNKNOWN_3D: case CHEAT_MONEY: case CHEAT_SHOP: case UNKNOWN_40:
     case SET_PARAMETER: case JOIN_MAP: case OPEN_SHOP: case OPEN_INN: case TEAM_NOTIFY: case KILL_NOTICE:
     case MAP_REVEAL: case GAME_START:
-        pkt = &Packet2Dwords::Inst;
+        pkt = &g_Director->packets.packet_2dwords;
         pkt->ReadFrom(ns2);
         break;
 
     case ENTER_SHOP: case SHOP_BUY: case SHOP_SELL: case SHOP_TAKE_BACK: case SHOP_CLOSE: case ENTER_INN:
     case UNIT_SHOWN: case TOKEN_REMOVE: case UNIT_HIDDEN:
-        pkt = &PacketWord::Inst;
+        pkt = &g_Director->packets.packet_word;
         pkt->ReadFrom(ns2);
         break;
 
     case SET_DIPLOMACY: case EFFECT_MULTI_TARGET: case EFFECT_MULTI_FROM: case TERRAIN_DATA: case DIPLOMACY_STATE: case PLAYER_QUESTS: case INN_QUESTS:
-        pkt = &PacketTerrain::Inst;
+        pkt = &g_Director->packets.packet_terrain;
         pkt->ReadFrom(ns2);
         break;
 
     case SERVER_TICK:
-        pkt = &PacketDword::Inst;
+        pkt = &g_Director->packets.packet_dword;
         pkt->ReadFrom(ns2);
         ns2->ReleaseNetBuf();
         break;
 
     case UNKNOWN_65: case MONEY_UPDATE: case PLAYER_LEFT: case VIEW_POSITION: case UNKNOWN_AC: case UNKNOWN_AD:
     case MISSION_RESULT: case MISSION_COMPLETE: case GAME_EVENT:
-        pkt = &Packet2Dwords::Inst;
+        pkt = &g_Director->packets.packet_2dwords;
         pkt->ReadFrom(ns2);
         break;
 
     case UNIT_MOVE: case UNIT_TURN: case UNIT_ATTACK:
-        pkt = &PacketUnitAction::Inst;
+        pkt = &g_Director->packets.packet_unit_action;
         pkt->ReadFrom(ns2);
         break;
 
     case UNIT_CHANGE_4: case UNIT_CHANGE_1: case UNIT_CHANGE_2: case UNIT_CHANGE_3:
-        pkt = &PacketUnitUpdate::Inst;
+        pkt = &g_Director->packets.packet_unit_update;
         pkt->id = cmd;
         pkt->ReadFrom(ns2);
         break;
 
     case RANGED_ATTACK:
-        pkt = &PacketRangedAttack::Inst;
+        pkt = &g_Director->packets.packet_ranged_attack;
         pkt->ReadFrom(ns2);
         break;
 
     case UNIT_DAMAGED:
-        pkt = &PacketUnitHp::Inst;
+        pkt = &g_Director->packets.packet_unit_hp;
         pkt->ReadFrom(ns2);
         break;
 
     case ITEM_LIST:
-        pkt = &PacketUnitStateVec::Inst;
+        pkt = &g_Director->packets.packet_unit_state_vec;
         pkt->ReadFrom(ns2);
         break;
 
     case SACK_STATE:
-        pkt = &PacketSack::Inst;
+        pkt = &g_Director->packets.packet_sack;
         pkt->ReadFrom(ns2);
         break;
 
     case BUILDING_HP:
-        pkt = &PacketBuildingHp::Inst;
+        pkt = &g_Director->packets.packet_building_hp;
         pkt->ReadFrom(ns2);
         break;
 
     case EFFECT_MOVE: case EFFECT_FROM:
-        pkt = &PacketMoveBroadcast::Inst;
+        pkt = &g_Director->packets.packet_move_broadcast;
         pkt->ReadFrom(ns2);
         break;
 
     case AOE_ZONE:
-        pkt = &PacketAoeZone::Inst;
+        pkt = &g_Director->packets.packet_aoe_zone;
         pkt->ReadFrom(ns2);
         break;
 
     case EFFECT_HANG: case EFFECT_GONE:
-        pkt = &PacketEffect::Inst;
+        pkt = &g_Director->packets.packet_effect;
         pkt->ReadFrom(ns2);
         break;
 
     case ENEMY_EQUIPMENT:
-        pkt = &PacketUnitEquipment::Inst;
+        pkt = &g_Director->packets.packet_unit_equipment;
         pkt->ReadFrom(ns2);
         break;
 
     case CREATURE_KNOWLEDGE: case TEAM_STATE: case HAT_CONNECT_SERVER: case SERVER_LIST: case HAT_CHAR_LIST: case HAT_CHAR_DATA:
     case HAT_RAW_DATA: case HAT_JOIN_FAIL: case HAT_SESSION_SETUP: case HAT_PLAYER_JOIN: case UNKNOWN_DE: case HAT_MESSAGE:
-        pkt = &PacketData::Inst;
+        pkt = &g_Director->packets.packet_data;
         pkt->ReadFrom(ns2);
         break;
 
     case REQUEST_UNIT_UPDATE:
-        pkt = &PacketData::Inst;
+        pkt = &g_Director->packets.packet_data;
         pkt->ReadFrom(ns2);
         break;
 
     case FILE_CHUNK:
-        pkt = &PacketFileChunk::Inst;
+        pkt = &g_Director->packets.packet_file_chunk;
         pkt->ReadFrom(ns2);
         break;
     }
@@ -1548,7 +1540,7 @@ CHlDriver::~CHlDriver() {
 
 // 51fc72 (client: 50fe58)
 void CHlDriver::OnClientConnect(NetClientPeer* cli) {
-    if (this != &HatConnector) {
+    if (this != &g_Director->hat_connector) {
         this->client_stat[cli->uid] = new ConnStatInfo;
 
         if (this->lldriver && lldriver->provider != PROVIDER_HAT_TCP) {
@@ -1561,10 +1553,10 @@ void CHlDriver::OnClientConnect(NetClientPeer* cli) {
 
 // 51f561 (client: 50fc92)
 void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
-    if (this == &HatConnector) {
+    if (this == &g_Director->hat_connector) {
         LogMessage("Connection with hat has been lost.");
-        if (g_Server) {
-            g_Server->hat_disconnect_tick = GetTicksMs();
+        if (g_Director->server) {
+            g_Director->server->hat_disconnect_tick = GetTicksMs();
         }
         return;
     }
@@ -1574,11 +1566,11 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
     }
 
 #ifndef A2CLIENT
-    if (g_Server && g_PlayersList) {
+    if (g_Director->server && g_Director->players) {
 #else
-    if (g_Server) {
+    if (g_Director->server) {
 #endif
-        Player* pl = g_PlayersList->FindById(cli->player_id);
+        Player* pl = g_Director->players->FindById(cli->player_id);
         if (pl && pl->drop_deadline_tick16 == 0) {
 #ifdef A2CLIENT
             // The client variant has no AI-warning branch and no gameType/teams
@@ -1586,21 +1578,21 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
             pl->Deactivate();
 
             if (this->lldriver && this->lldriver->provider == PROVIDER_HAT_TCP) {
-                pl->drop_deadline_tick16 = g_Server->tick16 + 300;
+                pl->drop_deadline_tick16 = g_Director->server->tick16 + 300;
             }
 
-            if (!MapStuff_Instance && g_Server->multiplayer) {
+            if (!g_Director->map && g_Director->server->multiplayer) {
                 this->SendInfoPacket(PLAYER_LEFT, pl->player_id, 0, nullptr);
                 LogMessage("Player " + pl->name + " disconnected.");
 
-                auto pos = ListFind(g_PlayersList->list, pl);
-                if (pos != g_PlayersList->list.end()) {
-                    g_PlayersList->list.erase(pos);
+                auto pos = ListFind(g_Director->players->list, pl);
+                if (pos != g_Director->players->list.end()) {
+                    g_Director->players->list.erase(pos);
                 }
 
                 delete pl;
 
-                g_Server->UpdateHatAnnounce();
+                g_Director->server->UpdateHatAnnounce();
             }
 #else
             if (pl->is_ai == 1 || pl->player_id <= 15) {
@@ -1611,29 +1603,29 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
                 pl->Deactivate();
 
                 if (lldriver && lldriver->provider == PROVIDER_HAT_TCP &&
-                    g_ServerConfig.gameType != GAME_TYPE_DEATHMATCH &&
-                    g_ServerConfig.gameType != GAME_TYPE_ARENA &&
-                    g_Server->game_started == 0) {
-                    if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-                        if (g_PlayersList->AreTeamsStarted()) {
+                    g_Director->server_config.gameType != GAME_TYPE_DEATHMATCH &&
+                    g_Director->server_config.gameType != GAME_TYPE_ARENA &&
+                    g_Director->server->game_started == 0) {
+                    if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+                        if (g_Director->players->AreTeamsStarted()) {
                             pl->drop_deadline_tick16 = MAXINT32;
                         }
                     } else {
-                        pl->drop_deadline_tick16 = g_Server->tick16 + 300;
+                        pl->drop_deadline_tick16 = g_Director->server->tick16 + 300;
                     }
                 }
-                if (!MapStuff_Instance && g_Server->multiplayer) {
+                if (!g_Director->map && g_Director->server->multiplayer) {
                     this->SendInfoPacket(PLAYER_LEFT, pl->player_id, 0, nullptr);
                     LogMessage("Player " + pl->name + " has disconnected and leaved game.");
 
-                    auto pos = ListFind(g_PlayersList->list, pl);
-                    if (pos != g_PlayersList->list.end()) {
-                        g_PlayersList->list.erase(pos);
+                    auto pos = ListFind(g_Director->players->list, pl);
+                    if (pos != g_Director->players->list.end()) {
+                        g_Director->players->list.erase(pos);
                     }
 
                     delete pl;
 
-                    g_Server->UpdateHatAnnounce();
+                    g_Director->server->UpdateHatAnnounce();
                 }
             }
 #endif
@@ -1645,7 +1637,7 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
                 // the hero never phased into the world, so expire the ghost slot immediately.
                 LogMessage("Player " + pl->name + " disconnected before completing login.");
                 pl->Deactivate();
-                pl->drop_deadline_tick16 = (g_Server->tick16 > 1) ? (g_Server->tick16 - 1) : 1;
+                pl->drop_deadline_tick16 = (g_Director->server->tick16 > 1) ? (g_Director->server->tick16 - 1) : 1;
             }
         }
 #endif
@@ -1748,7 +1740,7 @@ void CHlDriver::SendAllData() {
 
 // 51d88d (client: 50e446)
 void CHlDriver::SendServerTickFlush(uint32_t val, uint16_t player_id) {
-    PacketDword& pkt = PacketDword::Inst;
+    PacketDword& pkt = g_Director->packets.packet_dword;
     pkt.id = SERVER_TICK;
     pkt.value = val;
     pkt.to_player_id = player_id;
@@ -1917,7 +1909,7 @@ int NetClientPeer::ReceiveData(NetPacketBuffer* buffer) {
     this->critical_section.lock();
 #ifndef A2CLIENT
     constexpr int32_t kMaxQueuedRecvBuffers = 4096;
-    if (this->is_local_player == 0 && this->hldriver != &CHlDriver::HatConnector &&
+    if (this->is_local_player == 0 && this->hldriver != &g_Director->hat_connector &&
         IntSize(this->received_buffers) >= kMaxQueuedRecvBuffers) {
         this->critical_section.unlock();
         if (this->hldriver != nullptr) {
@@ -2184,7 +2176,7 @@ A2NetSock::~A2NetSock() {
 
 // 51fdf7 (client: 50ff67)
 void NetSockLatency::AddLatency(uint32_t lat_time) {
-    static std::array<uint32_t, 128> storage;
+    std::array<uint32_t, 128> storage;
 
     this->lat_times[this->num] = lat_time;
     this->num++;
@@ -3224,6 +3216,10 @@ int CLlDriver::StartServerTcp() {
     this->guaranteed = 1;
     this->listen_socket.is_in_use = 1;
 
+    if (this->director == nullptr) {
+        this->director = g_Director;
+    }
+
     try {
         std::thread(AcceptThreadTcp, this).detach();
     } catch (const std::system_error& e) {
@@ -3260,6 +3256,7 @@ int CLlDriver::StartServerTcp() {
 // 522e8f (client: 51258b)
 void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
     CLlDriver* drv = (CLlDriver*)context;
+    ScopedDirector director_guard(drv->director);
 
 
     while (true) {
@@ -3400,8 +3397,8 @@ void __cdecl CLlDriver::SetSockOptions(SOCKET s, int enlinger) {
 // 522b95 (client: 5122d1)
 int CLlDriver::RecvThreadTcp(A2NetSock* sock) {
 #ifdef A2CLIENT
-    static uint8_t databuf[51200];
-    int rsz = tangar_client::RecvClientFramed(sock->socket, reinterpret_cast<char*>(databuf), sizeof(databuf), 0);
+    uint8_t* databuf = g_Director->net_scratch.recv_databuf;
+    int rsz = tangar_client::RecvClientFramed(sock->socket, reinterpret_cast<char*>(databuf), sizeof(g_Director->net_scratch.recv_databuf), 0);
 #else
     // Server side of the v20 framing (every patched server): whole packets and
     // demultiplexed 0x80100000 extended frames instead of the retail recv().
@@ -3656,6 +3653,9 @@ int CLlDriver::StartServerDp() {
 
     this->listen_socket.next_in_pktid = 0;
     this->listen_socket.next_out_pktid = 0;
+    if (this->director == nullptr) {
+        this->director = g_Director;
+    }
     this->listen_socket.wait_obj = new SyncEvent(false, false);
     try {
         std::thread(RecvThreadDp, this).detach();
@@ -3677,6 +3677,7 @@ int CLlDriver::StartServerDp() {
 // 523b7a (client: 513226)
 void __cdecl CLlDriver::RecvThreadDp(void* context) {
     CLlDriver* drv = (CLlDriver*)context;
+    ScopedDirector director_guard(drv->director);
 
 #ifndef A2CLIENT
     // SYSTEM_setThreadPriority hook (client 51259D): patched client skips
@@ -4109,6 +4110,9 @@ int CLlDriver::ConnectDp(const char* name, CLlNetSession* session) {
     
     this->listen_socket.manager = this->hl_driver->AllocClientBufManager(this->listen_socket.uid);
     this->listen_socket.wait_obj = new SyncEvent(false, false);
+    if (this->director == nullptr) {
+        this->director = g_Director;
+    }
 
     try {
         std::thread(RecvThreadDp, this).detach();
@@ -4190,6 +4194,10 @@ int CLlDriver::ConnectTcp() {
     this->num_connections = 1;
     this->guaranteed = 1;
     this->listen_socket.is_in_use = 1;
+
+    if (this->director == nullptr) {
+        this->director = g_Director;
+    }
 
     try {
         std::thread(AcceptThreadTcp, this).detach();
@@ -4602,13 +4610,13 @@ int32_t CLlDriver::GetPacketLoss(uint32_t conn_uid) {
 // Returns true if player can see the position, or fog is disabled, or map is null.
 // split from 51b370 (client: 50c867)
 bool IsVisibleTo(TokenPos* pos, Player* player) {
-    if (MapStuff_Instance == nullptr || g_Server->multiplayer == 0) {
+    if (g_Director->map == nullptr || g_Director->server->multiplayer == 0) {
         return true;
     }
 
     uint32_t x = pos->GetX() >> 3;
     uint32_t y = pos->GetY() >> 3;
-    return MapStuff_Instance->scan_presence_grid.sector_grid[x+1][y+1] & player->vision_sharing_id;
+    return g_Director->map->scan_presence_grid.sector_grid[x+1][y+1] & player->vision_sharing_id;
 }
 
 // Helper: handle "unit hidden" case for effect packets (ids 0x88/0x89).
@@ -4618,7 +4626,7 @@ void MarkUnitHiddenForPlayer(PacketMoveBroadcast* packet, Player* player) {
         return;
     }
 
-    Unit* affected_unit = g_ServerUnits->FindById(packet->unit_id);
+    Unit* affected_unit = g_Director->server_units->FindById(packet->unit_id);
     if (affected_unit == nullptr) {
         return;
     }
@@ -4632,13 +4640,13 @@ void MarkUnitHiddenForPlayer(PacketMoveBroadcast* packet, Player* player) {
 // 51b0f0 (client: 50c65a) - send unit action packet to relevant players
 void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
     if (packet->to_player_id != 0) {
-        Player* player = g_PlayersList->FindById(packet->to_player_id);
-        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Server->multiplayer != 0) {
+        Player* player = g_Director->players->FindById(packet->to_player_id);
+        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Director->server->multiplayer != 0) {
             int32_t pid = player->player_id;
             if (pid >= 0x10 && pid < 0x20 && packet->id == UNIT_MOVE &&
                 (unit->pending_update_mask[pid - 0x10] & 0x40000000) == 0) {
                 unit->pending_update_mask[pid - 0x10] |= 0x40000010;
-                g_NetStru1_main.SendUnitVisibility(unit, 1, player);
+                g_Director->net_main.SendUnitVisibility(unit, 1, player);
             }
         } else {
             this->QueuePacketSend(packet);
@@ -4646,18 +4654,18 @@ void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
         return;
     }
 
-    auto it = g_PlayersList->list.begin();
-    while (it != g_PlayersList->list.end()) {
+    auto it = g_Director->players->list.begin();
+    while (it != g_Director->players->list.end()) {
         Player* player = *it++;
         if (!player->is_active) {
             continue;
         }
-        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Server->multiplayer != 0) {
+        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Director->server->multiplayer != 0) {
             int32_t pid = player->player_id;
             if (pid >= 0x10 && pid < 0x20 && packet->id == UNIT_MOVE &&
                 (unit->pending_update_mask[pid - 0x10] & 0x40000000) == 0) {
                 unit->pending_update_mask[pid - 0x10] |= 0x40000010;
-                g_NetStru1_main.SendUnitVisibility(unit, 1, player);
+                g_Director->net_main.SendUnitVisibility(unit, 1, player);
             }
         } else {
             packet->to_player_id = player->player_id;
@@ -4669,7 +4677,7 @@ void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
 // 51b370 (client: 50c867) - Broadcast move packet to all players in visibility
 void CHlDriver::BroadcastMovePacket(PacketMoveBroadcast* packet, TokenPos* pos) {
     if (packet->to_player_id != 0) {
-        Player* player = g_PlayersList->FindById(packet->to_player_id);
+        Player* player = g_Director->players->FindById(packet->to_player_id);
         if (IsVisibleTo(pos, player)) {
             this->QueuePacketSend(packet);
         } else {
@@ -4678,8 +4686,8 @@ void CHlDriver::BroadcastMovePacket(PacketMoveBroadcast* packet, TokenPos* pos) 
         return;
     }
 
-    auto iter = g_PlayersList->list.begin();
-    while (iter != g_PlayersList->list.end()) {
+    auto iter = g_Director->players->list.begin();
+    while (iter != g_Director->players->list.end()) {
         Player* player = *iter++;
         if (!player->is_active) {
             continue;
@@ -4696,8 +4704,8 @@ void CHlDriver::BroadcastMovePacket(PacketMoveBroadcast* packet, TokenPos* pos) 
 // 51b638 (client: 50cab9) - Broadcast AoE-zone packet to all players in visibility.
 void CHlDriver::BroadcastAoeZone(PacketAoeZone* packet, AreaEffect* area_effect) {
     if (packet->to_player_id != 0) {
-        Player* player = g_PlayersList->FindById(packet->to_player_id);
-        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Server->multiplayer == 0) {
+        Player* player = g_Director->players->FindById(packet->to_player_id);
+        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Director->server->multiplayer == 0) {
             this->QueuePacketSend(packet);
         } else {
             auto pid = player->player_id;
@@ -4712,13 +4720,13 @@ void CHlDriver::BroadcastAoeZone(PacketAoeZone* packet, AreaEffect* area_effect)
         return;
     }
 
-    auto iter = g_PlayersList->list.begin();
-    while (iter != g_PlayersList->list.end()) {
+    auto iter = g_Director->players->list.begin();
+    while (iter != g_Director->players->list.end()) {
         Player* player = *iter++;
         if (!player->is_active) {
             continue;
         }
-        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Server->multiplayer == 0) {
+        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Director->server->multiplayer == 0) {
             packet->to_player_id = player->player_id;
             this->QueuePacketSend(packet);
         } else {
@@ -4737,7 +4745,7 @@ void CHlDriver::BroadcastAoeZone(PacketAoeZone* packet, AreaEffect* area_effect)
 
 // 51bab0 (client: 50ce4e) - Send targeted-unit spell packet
 void CHlDriver::SendSpellCastAtUnit(Unit* caster, Spell* spell, Unit* target, int16_t delay) {
-    PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
+    PacketMoveBroadcast& packet = g_Director->packets.packet_move_broadcast;
     packet.id = EFFECT_MOVE;
     packet.unit_id = caster->building_id;
     packet.type_id = 0;
@@ -4754,14 +4762,14 @@ void CHlDriver::SendSpellCastAtUnit(Unit* caster, Spell* spell, Unit* target, in
         packet.segments = delay;
     }
     if (caster->IsUnit()) {
-        caster->last_action_tick = g_Server->tick;
+        caster->last_action_tick = g_Director->server->tick;
     }
     packet.to_player_id = 0;
     this->BroadcastMovePacket(&packet, caster->position);
 }
 
 void CHlDriver::SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* target, int16_t delay) {
-    PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
+    PacketMoveBroadcast& packet = g_Director->packets.packet_move_broadcast;
     packet.id = EFFECT_FROM;
     packet.unit_id = caster->position->GetX() | (caster->position->GetY() << 8);
     packet.type_id = (spell->spell_id * 2 + 8);
@@ -4777,7 +4785,7 @@ void CHlDriver::SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* targe
 
 // 51bb94 (client: 50cf32) - Send point/area spell packet
 void CHlDriver::SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, int16_t delay) {
-    PacketMoveBroadcast& packet = PacketMoveBroadcast::Inst;
+    PacketMoveBroadcast& packet = g_Director->packets.packet_move_broadcast;
     packet.id = EFFECT_MOVE;
     packet.unit_id = caster->building_id;
     if (caster->typeId == 0) {
@@ -4790,7 +4798,7 @@ void CHlDriver::SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, in
     packet.y = pos->GetY();
     packet.segments = delay;
     if (caster->IsUnit()) {
-        caster->last_action_tick = g_Server->tick;
+        caster->last_action_tick = g_Director->server->tick;
     }
     packet.to_player_id = 0;
     this->BroadcastMovePacket(&packet, caster->position);
@@ -4798,7 +4806,7 @@ void CHlDriver::SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, in
 
 // 51bc6b (client: 50d009) - Send multi-target spell packet
 void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>* units, int32_t flag) {
-    PacketTerrain& packet = PacketTerrain::Inst;
+    PacketTerrain& packet = g_Director->packets.packet_terrain;
     packet.id = EFFECT_MULTI_TARGET;
     packet.count = IntSize(*units) + 1;
     packet.buf[0] = caster->building_id;
@@ -4814,7 +4822,7 @@ void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>*
         i++;
     }
     if (caster->IsUnit()) {
-        caster->last_action_tick = g_Server->tick;
+        caster->last_action_tick = g_Director->server->tick;
     }
     packet.to_player_id = 0;
     // This reinterpret_cast is kinda weird, but it works, because `BroadcastMovePacket` only reads the 2-byte 0xa field from non-Packet fields.
@@ -4823,7 +4831,7 @@ void CHlDriver::SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>*
 
 // 51bda4 (client: 50d132)
 void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, Player* target_player) {
-    PacketEffect& packet = PacketEffect::Inst;
+    PacketEffect& packet = g_Director->packets.packet_effect;
     packet.id = packet_id ? packet_id : EFFECT_HANG;
     packet.unit_id = unit->building_id;
     packet.effect_type = effect->typeId;
@@ -4845,12 +4853,12 @@ void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, P
         return;
     }
 
-    if (g_PlayersList == nullptr) {
+    if (g_Director->players == nullptr) {
         return;
     }
 
-    auto it = g_PlayersList->list.begin();
-    while (it != g_PlayersList->list.end()) {
+    auto it = g_Director->players->list.begin();
+    while (it != g_Director->players->list.end()) {
         Player* player = *it++;
         if (!player->is_active) {
             continue;
@@ -4861,12 +4869,12 @@ void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, P
 
 // 51c822 (client: 50d901) - Send spectator/alliance state
 void CHlDriver::SendSpectatorState(NetClientPeer* ns2) {
-    PacketDword& packet = PacketDword::Inst;
+    PacketDword& packet = g_Director->packets.packet_dword;
     packet.id = JOIN_DONE;
-    packet.value = g_SpectatorState;
+    packet.value = g_Director->spectator_state;
     packet.WriteTo(ns2);
     packet.id = SERVER_TICK;
-    packet.value = (uint32_t)g_Server->tick;
+    packet.value = (uint32_t)g_Director->server->tick;
     packet.WriteTo(ns2);
     ns2->out_buffers[ns2->out_buff_id].pkt_num += 1;
     this->SendAllData();
@@ -4874,7 +4882,7 @@ void CHlDriver::SendSpectatorState(NetClientPeer* ns2) {
 
 // 51d837 (client: none) - Send server state / player list to player
 void CHlDriver::SendGameInfo(int32_t game_speed, Player* player) {
-    PacketDword& packet = PacketDword::Inst;
+    PacketDword& packet = g_Director->packets.packet_dword;
     packet.id = GAME_SPEED;
     if (player != nullptr) {
         packet.to_player_id = player->player_id;
@@ -4887,7 +4895,7 @@ void CHlDriver::SendGameInfo(int32_t game_speed, Player* player) {
 
 // 51dfa7 (client: 50eb05)
 void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id) {
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.to_player_id = player_id;
     packet.id = HAT_CHAR_DATA;
     int32_t name_len = IntSize(name);
@@ -4904,7 +4912,7 @@ void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std:
 
 // 51e0b7 (client: none)
 void CHlDriver::SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id) {
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.to_player_id = player_id;
     packet.id = HAT_MESSAGE;
     int32_t name_len = IntSize(name);
@@ -4921,7 +4929,7 @@ void CHlDriver::SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, std::
 
 // 51e1c7 (client: none)
 void CHlDriver::SendHatKeepalive(uint16_t player_id) {
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.to_player_id = player_id;
     packet.id = HAT_MESSAGE;
     packet.count = 1;
@@ -4930,7 +4938,7 @@ void CHlDriver::SendHatKeepalive(uint16_t player_id) {
 
 // 51e205 (client: 50ec0e) - Send hat login packet
 void CHlDriver::SendHatLogin(std::string name) {
-    PacketJoin& packet = PacketJoin::Inst;
+    PacketJoin& packet = g_Director->packets.packet_join;
     packet.id = HAT_LOGIN;
     packet.__as_dword = 0;
     strcpy(packet.name, name.c_str());
@@ -4940,7 +4948,7 @@ void CHlDriver::SendHatLogin(std::string name) {
 
 // 51e40c (client: 50ede9) - Send raw string data to HAT
 void CHlDriver::SendHatRawString(const char* str, int32_t len) {
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.to_player_id = 0;
     packet.id = HAT_RAW_DATA;
     while (len != 0) {
@@ -4958,7 +4966,7 @@ void CHlDriver::SendHatRawString(const char* str, int32_t len) {
 
 // 51e5fb (client: 50efc6) - Send HAT join-success reply (pkt 0xD8)
 void CHlDriver::SendHatJoinOk(int32_t a, int32_t b) {
-    Packet2Dwords& packet = Packet2Dwords::Inst;
+    Packet2Dwords& packet = g_Director->packets.packet_2dwords;
     packet.id = HAT_JOIN_OK;
     packet.param1 = a;
     packet.param2 = b;
@@ -4971,7 +4979,7 @@ void CHlDriver::SendHatJoinOk(int32_t a, int32_t b) {
 
 // 51e63f (client: none) - Send HAT join-failure reply (pkt 0xD9)
 void CHlDriver::SendHatJoinFail(int32_t a, int32_t b, int32_t error_code) {
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.to_player_id = 0;
     packet.id = HAT_JOIN_FAIL;
     packet.count = 0xC;
@@ -4988,7 +4996,7 @@ void CHlDriver::SendHatJoinFail(int32_t a, int32_t b, int32_t error_code) {
 
 // 51e794 (client: none) - Send HAT player-check reply (pkt 0xE1)
 void CHlDriver::SendHatPlayerCheck(int32_t a, int32_t b, uint8_t status, int16_t player_id) {
-    PacketData& packet = PacketData::Inst;
+    PacketData& packet = g_Director->packets.packet_data;
     packet.to_player_id = player_id;
     packet.id = HAT_PLAYER_CHECK;
     packet.count = 0xC;
@@ -5010,7 +5018,7 @@ void CHlDriver::SendMonsterInventory(Unit* unit, Player* player, int32_t start_i
         end_index = IntSize(unit->inventory->items);
     }
 
-    PacketUnitStateVec& packet = PacketUnitStateVec::Inst;
+    PacketUnitStateVec& packet = g_Director->packets.packet_unit_state_vec;
     packet.id = ITEM_LIST;
     packet.entry_count = (uint16_t)(end_index - start_index);
     packet.start_index = (uint16_t)start_index;
@@ -5053,8 +5061,8 @@ void CHlDriver::SendHumanoidProps(Unit* unit, Player* player, int32_t flags) {
     }
 
     if (player == nullptr) {
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (p->is_active || p == unit->pOwner) {
                 this->SendHumanoidProps(unit, p, EQUIP_SLOTS_ALL);
@@ -5069,7 +5077,7 @@ void CHlDriver::SendHumanoidProps(Unit* unit, Player* player, int32_t flags) {
         }
 
         if (unit->pOwner != player) {
-            PacketUnitEquipment& packet = PacketUnitEquipment::Inst;
+            PacketUnitEquipment& packet = g_Director->packets.packet_unit_equipment;
             packet.id = ENEMY_EQUIPMENT;
             packet.unit_id = (uint16_t)unit->building_id;
             packet.flags = (uint16_t)flags;
@@ -5094,7 +5102,7 @@ void CHlDriver::SendHumanoidProps(Unit* unit, Player* player, int32_t flags) {
         }
     }
 
-    PacketUnitStateVec& packet = PacketUnitStateVec::Inst;
+    PacketUnitStateVec& packet = g_Director->packets.packet_unit_state_vec;
     packet.id = ITEM_LIST;
     packet.entry_count = 0;
     packet.start_index = (uint16_t)flags;
@@ -5137,7 +5145,7 @@ void CHlDriver::SendHumanoidProps(Unit* unit, Player* player, int32_t flags) {
 
 // 51a8b2 (client: 50c006)
 void CHlDriver::SendShopTable(Token* token, Inventory* inventory, Player* player, int32_t mode) {
-    PacketUnitStateVec& packet = PacketUnitStateVec::Inst;
+    PacketUnitStateVec& packet = g_Director->packets.packet_unit_state_vec;
     packet.id = ITEM_LIST;
     packet.entry_count = 0;
     packet.start_index = 0;
@@ -5162,7 +5170,7 @@ void CHlDriver::SendShopTable(Token* token, Inventory* inventory, Player* player
 
 // 51aa26 (client: 50c10b) - send single shop shelf contents
 void CHlDriver::SendShopShelf(Shop* shop, CMultiShopShelf* shelf, Player* player, uint8_t slot) {
-    PacketUnitStateVec& packet = PacketUnitStateVec::Inst;
+    PacketUnitStateVec& packet = g_Director->packets.packet_unit_state_vec;
     packet.id = ITEM_LIST;
     packet.entry_count = 0;
     packet.start_index = 0;
@@ -5221,7 +5229,7 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
         auto compute_sack_type = [&]() -> SackVisualType {
             SackVisualType sack_type((uint8_t)log10(sack->worth));
 #ifndef A2CLIENT
-            if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && sack->inventory != nullptr) {
+            if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY && sack->inventory != nullptr) {
                 for (Item* item : sack->inventory->items) {
                     if (item == nullptr || item->item_id.slot != item_slot::magic_item || item->world_equip == nullptr) {
                         continue;
@@ -5241,14 +5249,14 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
         };
 
         auto send_sack_to = [&](Player* p, bool& type_ready, SackVisualType& cached_type) {
-            if (g_Server->multiplayer != 0 && !IsVisibleTo(sack->position, p)) {
+            if (g_Director->server->multiplayer != 0 && !IsVisibleTo(sack->position, p)) {
                 return;
             }
             if (!type_ready) {
                 cached_type = compute_sack_type();
                 type_ready = true;
             }
-            PacketSack& packet = PacketSack::Inst;
+            PacketSack& packet = g_Director->packets.packet_sack;
             packet.id = SACK_STATE;
             packet.to_player_id = p->player_id;
             packet.xpos = sack->position->GetXx();
@@ -5263,8 +5271,8 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
         bool type_ready = false;
         SackVisualType cached_type(0);
         if (player == nullptr) {
-            auto it = g_PlayersList->list.begin();
-            while (it != g_PlayersList->list.end()) {
+            auto it = g_Director->players->list.begin();
+            while (it != g_Director->players->list.end()) {
                 Player* p = *it++;
                 if (p->is_active || p == token->pOwner) {
                     send_sack_to(p, type_ready, cached_type);
@@ -5277,8 +5285,8 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
     }
 
     if (player == nullptr) {
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (p->is_active || p == token->pOwner) {
                 this->BroadcastTokenState(token, p, flag);
@@ -5290,14 +5298,14 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
     if (token->IsUnit()) {
         Unit* unit = static_cast<Unit*>(token);
         if (flag == UNIT_DAMAGED) {
-            if (!(unit->seen_by_mask & player->vision_sharing_id) && g_Server->multiplayer != 0) {
+            if (!(unit->seen_by_mask & player->vision_sharing_id) && g_Director->server->multiplayer != 0) {
                 int32_t pid = player->player_id;
                 if (0x10 <= pid && pid < 0x20) {
                     unit->pending_update_mask[pid - 0x10] |= 1;
                 }
                 return;
             }
-            PacketUnitHp& packet = PacketUnitHp::Inst;
+            PacketUnitHp& packet = g_Director->packets.packet_unit_hp;
             packet.id = flag;
             packet.to_player_id = player->player_id;
             packet.unit_id = (uint16_t)unit->building_id;
@@ -5311,7 +5319,7 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
         Building* building = static_cast<Building*>(token);
         building->sent_to_mask |= (player ? player->vision_sharing_id : 0xFFFF);
         if (building->typeId != 0 && building->hp_max != 0) {
-            PacketBuildingHp& packet = PacketBuildingHp::Inst;
+            PacketBuildingHp& packet = g_Director->packets.packet_building_hp;
             packet.id = BUILDING_HP;
             packet.to_player_id = player ? player->player_id : 0;
             packet.building_id = (uint16_t)building->building_id;
@@ -5437,7 +5445,7 @@ void CHlDriver::WriteStatsLog(std::string fname) {
 
 // 51d8d6 (client: 50e48b)
 void CHlDriver::SendHatCredentials(const std::string& login, const std::string& password, uint32_t flags) {
-    PacketJoin* pkt = &PacketJoin::Inst;
+    PacketJoin* pkt = &g_Director->packets.packet_join;
 #ifdef A2CLIENT
     // v20 HAT_AUTH (0x00) is client-only; dedicated servers authenticate via SendHatLogin (0xD1).
     tangar_client::BuildAuthorizationPacket(pkt, login, password, flags);
@@ -5460,7 +5468,7 @@ void CHlDriver::SendHatCredentials(const std::string& login, const std::string& 
 
 // 51d9d0 (client: 50e58b)
 void CHlDriver::SendHatCharId(HatCharId chid) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = HAT_PICK_CHAR;
     pkt->param1 = chid.id1;
     pkt->param2 = chid.id2;
@@ -5470,7 +5478,7 @@ void CHlDriver::SendHatCharId(HatCharId chid) {
 
 // 51d9a0 (client: 50e55b)
 void CHlDriver::SendHatLogout() {
-    Packet* pkt = &Packet::Inst;
+    Packet* pkt = &g_Director->packets.packet;
     pkt->id = HAT_LOGOUT;
     pkt->to_player_id = 0;
     this->QueuePacketSend(pkt);
@@ -5479,9 +5487,9 @@ void CHlDriver::SendHatLogout() {
 
 // 51da14 (client: 50e5cf)
 void CHlDriver::SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reaction, uint8_t mind, uint8_t spirit, uint8_t sphere, uint8_t type_face, uint8_t color, const std::string& name, const std::string& srv) {
-    PacketData* pkt = &PacketData::Inst;
+    PacketData* pkt = &g_Director->packets.packet_data;
     pkt->to_player_id = 0;
-    pkt->Inst.id = HAT_CONNECT_SERVER;
+    pkt->id = HAT_CONNECT_SERVER;
     pkt->count = IntSize(name) + 16 + IntSize(srv);
     memcpy(pkt->data, &key, 8);
     pkt->data[8] = body;
@@ -5499,7 +5507,7 @@ void CHlDriver::SendHatConnectServer(HatCharId key, uint8_t body, uint8_t reacti
 
 // 51dce5 (client: 50e8c0)
 void CHlDriver::SendServerConnectHatTicket(HatCharId ticket, uint16_t player_id) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = HAT_TICKET;
     pkt->param1 = ticket.id1;
     pkt->param2 = ticket.id2;
@@ -5509,7 +5517,7 @@ void CHlDriver::SendServerConnectHatTicket(HatCharId ticket, uint16_t player_id)
 
 // 51e513 (client: 50eede) - client-only helper
 void CHlDriver::SendHatSessionConfirm() {
-    Packet* pkt = &Packet::Inst;
+    Packet* pkt = &g_Director->packets.packet;
     pkt->id = UNKNOWN_DC;
     pkt->to_player_id = 0;
     QueuePacketSend(pkt);
@@ -5517,7 +5525,7 @@ void CHlDriver::SendHatSessionConfirm() {
 
 // 51db5c (client: 50e70d) - client-only helper
 void CHlDriver::SendHatCharRequest(HatCharId id) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = HAT_CHAR_REQUEST;
     pkt->to_player_id = 0;
     pkt->param1 = id.id1;
@@ -5561,7 +5569,7 @@ void SendWWWReport(const std::string& surl, const std::string& data, int val3) {
         return;
     }
 
-    static char buf[1000];
+    char buf[1000];
     DWORD readed = 0;
 
     char* buf_pos = buf;

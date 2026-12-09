@@ -4,6 +4,7 @@
 
 #include "map_rotation.h"
 
+#include "../director.h"
 #include "../game_app.h"
 #include "../net.h"
 #include "../server.h"
@@ -19,8 +20,6 @@
 #include <string>
 
 namespace {
-
-HANDLE g_server_instance_mutex = nullptr;
 
 std::string MakeServerMutexName(uint32_t server_id, const std::string& ip_address)
 {
@@ -39,7 +38,7 @@ std::string MakeServerMutexName(uint32_t server_id, const std::string& ip_addres
 void StopServer()
 {
     ReleaseServerInstanceMutex();
-    Config::ExitingCleanly = true;
+    g_Director->config.ExitingCleanly = true;
     std::exit(0);
 }
 
@@ -60,8 +59,8 @@ void RestartProcess()
     // before spawning the replacement process so it can bind ports and claim
     // ownership immediately without racing the exiting parent.
     tangar_ctl::StopControlThread();
-    g_CLlDriver.Close();
-    g_HatLLDriver.Close();
+    g_Director->ll_driver.Close();
+    g_Director->hat_ll_driver.Close();
     tangar_hat::NetHatShutdown();
     ReleaseServerInstanceMutex();
 
@@ -81,11 +80,11 @@ void RestartProcess()
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
 
-        Config::ExitingCleanly = true;
+        g_Director->config.ExitingCleanly = true;
         ExitProcess(0);
     } else {
         Log() << "Restarting server: failed to create new process, error " << GetLastError() << ". Exiting.";
-        Config::ExitingCleanly = true;
+        g_Director->config.ExitingCleanly = true;
         ExitProcess(1);
     }
 }
@@ -94,7 +93,7 @@ void RestartProcess()
 
 bool AcquireServerInstanceMutex(uint32_t server_id, const std::string& ip_address)
 {
-    if (g_server_instance_mutex != nullptr) {
+    if (g_Director->server_instance_mutex != nullptr) {
         return true;
     }
 
@@ -107,7 +106,7 @@ bool AcquireServerInstanceMutex(uint32_t server_id, const std::string& ip_addres
 
     DWORD wait_res = WaitForSingleObject(h, 0);
     if (wait_res == WAIT_OBJECT_0 || wait_res == WAIT_ABANDONED) {
-        g_server_instance_mutex = h;
+        g_Director->server_instance_mutex = h;
         return true;
     }
 
@@ -117,29 +116,29 @@ bool AcquireServerInstanceMutex(uint32_t server_id, const std::string& ip_addres
 
 void ReleaseServerInstanceMutex()
 {
-    if (g_server_instance_mutex != nullptr) {
-        ReleaseMutex(g_server_instance_mutex);
-        CloseHandle(g_server_instance_mutex);
-        g_server_instance_mutex = nullptr;
+    if (g_Director->server_instance_mutex != nullptr) {
+        ReleaseMutex(g_Director->server_instance_mutex);
+        CloseHandle(g_Director->server_instance_mutex);
+        g_Director->server_instance_mutex = nullptr;
     }
 }
 
 // 48ABA4
 void MapRotation()
 {
-    int map_index = static_cast<int>(g_ServerConfig.current_map_index);
+    int map_index = static_cast<int>(g_Director->server_config.current_map_index);
 
-    Log() << "Rolling maps, new index: " << map_index << " out of " << IntSize(g_ServerConfig.map_durations);
+    Log() << "Rolling maps, new index: " << map_index << " out of " << IntSize(g_Director->server_config.map_durations);
 
-    server_state.map_index = map_index;
-    server_state.Save();
+    g_Director->server_state.map_index = map_index;
+    g_Director->server_state.Save();
 
-    if (Config::server_restart_on_map_change) {
+    if (g_Director->config.server_restart_on_map_change) {
         RestartProcess();
         return;
     }
 
-    if (!Config::server_rotate_maps && map_index == 0) {
+    if (!g_Director->config.server_rotate_maps && map_index == 0) {
         Log() << "Stopping server after the last map";
         StopServer();
     }
@@ -148,7 +147,7 @@ void MapRotation()
 // 48AA87
 void NotifyAboutMapRotation(int32_t remaining_ms, int32_t throttle_div_16)
 {
-    if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE && g_ServerConfig.gameType != GAME_TYPE_ARENA) {
+    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE && g_Director->server_config.gameType != GAME_TYPE_ARENA) {
         return;
     }
 
@@ -157,16 +156,16 @@ void NotifyAboutMapRotation(int32_t remaining_ms, int32_t throttle_div_16)
 
     // Vanilla logic: post "server will restart in X minutes" every minute for the last 10 minutes.
     if (1 < remaining && remaining < 660 && (remaining_ms % 60000) < throttle) {
-        g_NetStru1_main.SendTeamNotify(0x0C, remaining, nullptr);
+        g_Director->net_main.SendTeamNotify(0x0C, remaining, nullptr);
     }
 
     // Vanilla logic: post "server will restart in X seconds" every 15 sec for the minute.
     if (1 < remaining && remaining < 60 && (remaining_ms % 15000) < throttle) {
-        g_NetStru1_main.SendTeamNotify(0x0C, remaining, nullptr);
+        g_Director->net_main.SendTeamNotify(0x0C, remaining, nullptr);
     }
 
     // Post "server will restart in X seconds" every second for the last 10 seconds.
     if (remaining <= 10 && (remaining_ms % 1000) < throttle) {
-        g_NetStru1_main.SendTeamNotify(0x0C, remaining, nullptr);
+        g_Director->net_main.SendTeamNotify(0x0C, remaining, nullptr);
     }
 }

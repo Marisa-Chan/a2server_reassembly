@@ -1,4 +1,5 @@
 #include <winsock2.h>
+#include "director.h"
 #include <ws2tcpip.h>
 #include "core/charset.h"
 #include "core/dir_finder.h"
@@ -273,7 +274,11 @@ void VisNetMapSelection::OnCreate() {
     this->map_context = main_wnd->vis_map_context;
     this->chat_log = &this->map_context->msglog;
     this->selected_map_index = 0;
-    this->thread = std::thread(VisNetMapThreadProc, this);
+    Director* owner = g_Director;
+    this->thread = std::thread([this, owner]() {
+        ScopedDirector director_guard(owner);
+        VisNetMapThreadProc(this);
+    });
 }
 
 
@@ -689,7 +694,7 @@ void VisNetDlg::CachePlayerRows() {
     for (int32_t i = 0; i < this->sessions->num_sessions; i++) {
         CLlName* names = nullptr;
         int32_t num_names = 0;
-        g_CLlDriver.EnumPlayers(&this->sessions->sessions[i], &names, &num_names);
+        g_Director->ll_driver.EnumPlayers(&this->sessions->sessions[i], &names, &num_names);
 
         std::vector<std::string>* row = new std::vector<std::string>();
         row->resize(num_names);
@@ -766,7 +771,7 @@ void VisNetDlg::UpdatePlayerList() {
 // 447173 (client: 449842)
 void VisNetDlg::RefreshSessions() {
     uint32_t timeout = 0;
-    int32_t provider = g_CLlDriver.GetProvider();
+    int32_t provider = g_Director->ll_driver.GetProvider();
     if (provider == PROVIDER_DP_TCPIP) {
         timeout = 0x5DC;
     } else if (provider == PROVIDER_IPX) {
@@ -775,7 +780,7 @@ void VisNetDlg::RefreshSessions() {
         timeout = 0xEA60;
     }
 
-    g_CLlDriver.EnumSessions(&this->sessions->sessions, &this->sessions->num_sessions, EnumSessionsPump, timeout);
+    g_Director->ll_driver.EnumSessions(&this->sessions->sessions, &this->sessions->num_sessions, EnumSessionsPump, timeout);
     this->CachePlayerRows();
     PostMainWindowMessage(0x471, 0, 0);
 }
@@ -810,26 +815,26 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         VisScreen::MsgProc(msg, wparam, lparam);
         main_wnd->dialogsMask = DIALOG_MASK_NONE;
 
-        int32_t provider = g_CLlDriver.GetProvider();
+        int32_t provider = g_Director->ll_driver.GetProvider();
         if (provider == PROVIDER_MODEM) {
-            g_CLlDriver.Close();
+            g_Director->ll_driver.Close();
             PostMainWindowMessage(MAIN_MSG_SHOW_PHONE_BOOK, 0, 0);
         } else {
-            provider = g_CLlDriver.GetProvider();
+            provider = g_Director->ll_driver.GetProvider();
             if (provider == PROVIDER_SERIAL) {
-                g_CLlDriver.Close();
+                g_Director->ll_driver.Close();
                 PostMainWindowMessage(MAIN_MSG_SHOW_SERIAL_SETTINGS, 0, 0);
             } else {
-                provider = g_CLlDriver.GetProvider();
+                provider = g_Director->ll_driver.GetProvider();
                 if (provider == PROVIDER_DP_TCPIP) {
-                    g_CLlDriver.Close();
+                    g_Director->ll_driver.Close();
                     if (main_wnd->net_session.internet_game == 0) {
                         PostMainWindowMessage(MAIN_MSG_SHOW_TCP_SETTINGS, 0, 0);
                     } else {
                         PostMainWindowMessage(MAIN_MSG_SHOW_HAT_BROWSER, 0, 0);
                     }
                 } else {
-                    g_CLlDriver.Close();
+                    g_Director->ll_driver.Close();
                     PostMainWindowMessage(MAIN_MSG_SHOW_CONNECT_DLG, 0, 0);
                 }
             }
@@ -853,7 +858,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         return 1;
     case VIS_MSG_NET_APPLY_PROVIDER: {
-        int32_t provider = g_CLlDriver.GetProvider();
+        int32_t provider = g_Director->ll_driver.GetProvider();
         if (provider == PROVIDER_SERIAL || provider == PROVIDER_MODEM) {
             this->rect = this->net_rect;
             this->sessions->character_name = main_wnd->m_GameSession.character_name;
@@ -868,7 +873,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
                 int32_t w = this->rect.Width();
                 this->AddChild(new VisButton(2, w / 2 - 0x30, h / 2 + 0xC, w / 2 + 0x30, h / 2 + 0x24, txt_dialogs.GetLine(1), g_font1, clrsh_TechBlack, 0x446, 0, ""));
             } else {
-                if (g_CLlDriver.GetProvider() == PROVIDER_MODEM) {
+                if (g_Director->ll_driver.GetProvider() == PROVIDER_MODEM) {
                     char* word = ExtractFirstWord(main_wnd->phone_book.phones[0].c_str());
                     if (word != nullptr) {
                         delete[] word;
@@ -886,7 +891,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         return 1;
     }
     case VIS_MSG_NET_NEW_SESSION:
-        g_CLlDriver.SetEventNewSession();
+        g_Director->ll_driver.SetEventNewSession();
         return 1;
     default:
         return VisScreen::MsgProc(msg, wparam, lparam);
@@ -896,13 +901,13 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 446e97 (client: 449566)
 void VisNetDlg::OnCreate() {
-    int32_t provider = g_CLlDriver.GetProvider();
+    int32_t provider = g_Director->ll_driver.GetProvider();
     if (provider == PROVIDER_SERIAL || provider == PROVIDER_MODEM) {
         this->net_rect = this->rect;
         this->rect = Rect(0, 0, 0x17C, 0xC4);
         this->UpdateWinRect();
 
-        if (g_CLlDriver.GetProvider() == PROVIDER_MODEM) {
+        if (g_Director->ll_driver.GetProvider() == PROVIDER_MODEM) {
             this->AddChild(new VisLabel(1, 0x28, 0x30, 0xDC, 0x4A, txt_dialogs.GetLine(0x77), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP));
         } else {
             this->AddChild(new VisLabel(1, 0x28, 0x30, 0xDC, 0x4A, txt_dialogs.GetLine(0xA3), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP));
@@ -974,8 +979,8 @@ void VisServerScreen::Draw() {
     int32_t row_bottom = 0xC8;
     int32_t y = 0x24;
     int32_t i = 0;
-    auto it = g_NetStru1_main.client_stat.begin();
-    while (it != g_NetStru1_main.client_stat.end() && i < this->scroll_pos + 0x10) {
+    auto it = g_Director->net_main.client_stat.begin();
+    while (it != g_Director->net_main.client_stat.end() && i < this->scroll_pos + 0x10) {
         int32_t key;
         ConnStatInfo* stat;
         auto _cur_it = it++; key = _cur_it->first; stat = _cur_it->second;
@@ -983,8 +988,8 @@ void VisServerScreen::Draw() {
             i++;
             continue;
         }
-        NetClientPeer* client = g_NetStru1_main.GetClientByLowUid((uint32_t)key >> 16);
-        Player* player = g_PlayersList->FindById(client->player_id);
+        NetClientPeer* client = g_Director->net_main.GetClientByLowUid((uint32_t)key >> 16);
+        Player* player = g_Director->players->FindById(client->player_id);
         if (player == nullptr) {
             i++;
             continue;
@@ -1064,17 +1069,17 @@ void VisServerScreen::Draw() {
     }
 
     int32_t avg_units_per_10_ticks = 0;
-    if (g_Server->tic16 != 0) {
-        avg_units_per_10_ticks = g_Server->total_ms / g_Server->tic16 / 10;
+    if (g_Director->server->tic16 != 0) {
+        avg_units_per_10_ticks = g_Director->server->total_ms / g_Director->server->tic16 / 10;
     }
-    if (g_Server->object_lists->sack_list != nullptr) {
+    if (g_Director->server->object_lists->sack_list != nullptr) {
         str = StrFormat(txt_patch.GetLine(0x42),
-                   g_PlayersList->CountHumanPlayers(),
-                   IntSize(g_ServerUnits->unit_list),
-                   IntSize(*g_Server->object_lists->building_list),
-                   IntSize(g_Server->object_lists->units_list->unit_list),
-                   IntSize(g_Server->object_lists->sack_list->list),
-                   g_Server->last_window_ms / 10,
+                   g_Director->players->CountHumanPlayers(),
+                   IntSize(g_Director->server_units->unit_list),
+                   IntSize(*g_Director->server->object_lists->building_list),
+                   IntSize(g_Director->server->object_lists->units_list->unit_list),
+                   IntSize(g_Director->server->object_lists->sack_list->list),
+                   g_Director->server->last_window_ms / 10,
                    avg_units_per_10_ticks,
                    main_wnd->current_map_name.c_str());
         g_font2->DrawTxt(0, row_bottom + 4, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack);
@@ -1100,9 +1105,9 @@ void VisServerScreen::OnCreate() {
 
     int32_t checked = 1;
     if (g_Cli.save_on_server || g_Cli.internet_server) {
-        g_Server->save_on_server = 0;
+        g_Director->server->save_on_server = 0;
     }
-    if (g_Server->save_on_server != 0) {
+    if (g_Director->server->save_on_server != 0) {
         checked = 0;
     }
     save_on_server->ReadData(&checked);
@@ -1114,7 +1119,7 @@ void VisServerScreen::OnCreate() {
 // 44e6de (client: 451a03)
 int32_t VisServerScreen::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_RETURN) {  // Enter: send the chat text box content
-        PacketJoin& pkt = PacketJoin::Inst;
+        PacketJoin& pkt = g_Director->packets.packet_join;
         pkt.id = CHAT;
         pkt.to_player_id = 0;
         pkt.__as_dword = 0;
@@ -1126,7 +1131,7 @@ int32_t VisServerScreen::OnKeyDown(uint32_t wparam) {
             ExecuteAdminChatCommand(&pkt.name[1]);
         } else {
             LogMessage(pkt.name);
-            g_NetStru1_main.QueuePacketSend(&pkt);
+            g_Director->net_main.QueuePacketSend(&pkt);
         }
 
         CVisualObject* textbox_clear = this->FindChild(0x68);
@@ -1149,7 +1154,7 @@ int32_t VisServerScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
 
     case VIS_MSG_SET_OPTION:  // "save on server" checkbox changed
         if (wparam == 0x65) {
-            g_Server->save_on_server = (lparam == 0) ? 1 : 0;
+            g_Director->server->save_on_server = (lparam == 0) ? 1 : 0;
             return 1;
         }
         return this->VisScreen::MsgProc(msg, wparam, lparam);
@@ -1231,7 +1236,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         VisListBox* list = (VisListBox*)this->FindChild(7);
         int32_t sel = list->GetSelectedIndex();
         CLlAddress* addr = this->enum_addresses + sel;
-        if (g_CLlDriver.PrepareForConnect(this->phones->dial.c_str(), addr)) {
+        if (g_Director->ll_driver.PrepareForConnect(this->phones->dial.c_str(), addr)) {
             MainWindow* main_wnd = GetMainWindow();
             main_wnd->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
             this->VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
@@ -1244,7 +1249,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         VisListBox* list = (VisListBox*)this->FindChild(7);
         int32_t sel = list->GetSelectedIndex();
         CLlAddress* addr = this->enum_addresses + sel;
-        if (g_CLlDriver.StartServer(2, main_wnd->m_GameSession.character_name, addr) == 0) {
+        if (g_Director->ll_driver.StartServer(2, main_wnd->m_GameSession.character_name, addr) == 0) {
             VisMessageBoxWithList* msgbox = new VisMessageBoxWithList(
                 1, 100, 100, 0x21c, 0x17c, TxtFile::AllLines[0x9a], nullptr, 0);
             main_wnd->ModalScreen(msgbox);
@@ -1262,7 +1267,7 @@ int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
 
 // 447ef2 (client: 44a5c1)
 void VisNetPhoneBook::OnCreate() {
-    g_CLlDriver.EnumAddresses(&this->enum_addresses, &this->enum_addresses_num);
+    g_Director->ll_driver.EnumAddresses(&this->enum_addresses, &this->enum_addresses_num);
 
     VisLabel* title = new VisLabel(-1, 0x28, 0x14, this->rect.Width() - 0x28, 0x2c,
         txt_dialogs.GetLine(0x93), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
@@ -1603,7 +1608,7 @@ int32_t VisNetSerialSettings::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lp
 
         CLlAddress addr;
         addr.com = *this->pcom;
-        if (g_CLlDriver.PrepareForConnect("", &addr) != 0) {
+        if (g_Director->ll_driver.PrepareForConnect("", &addr) != 0) {
             GetMainWindow()->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
@@ -1616,7 +1621,7 @@ int32_t VisNetSerialSettings::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lp
 
         CLlAddress addr;
         addr.com = *this->pcom;
-        if (g_CLlDriver.StartServer(2, main_wnd->m_GameSession.character_name, &addr) != 0) {
+        if (g_Director->ll_driver.StartServer(2, main_wnd->m_GameSession.character_name, &addr) != 0) {
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
             main_wnd->PostMessage(MAIN_MSG_ENTER_CLIENT_MODE2, 0, 0);
         }
@@ -1658,7 +1663,7 @@ void VisNetTcpIp::OnResult(int32_t code) {
         main_wnd->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
         main_wnd->net_session.connect_address = buffer;
     } else {
-        g_CLlDriver.Close();
+        g_Director->ll_driver.Close();
         main_wnd->PostMessage(MAIN_MSG_SHOW_CONNECT_DLG, 0, 0);
     }
 }
@@ -1688,7 +1693,7 @@ CVisualObject* VisConnectionDlg::CreateContent(const void* data, const RECT& r) 
     int32_t no_serial = (main_wnd->sessionMode == SESSION_SERVER) ? 1 : 0;
 
     int32_t count = 0;
-    g_CLlDriver.EnumConnections(&this->protocols, &count);
+    g_Director->ll_driver.EnumConnections(&this->protocols, &count);
     for (int32_t i = 0; i < count; i++) {
         if (this->protocols[i].typ == 4 || (no_serial != 0 && (this->protocols[i].typ == 1 || this->protocols[i].typ == 0))) {
             memmove(this->protocols + i, this->protocols + i + 1, (count - i - 1) * sizeof(CLlConn));
@@ -1724,7 +1729,7 @@ void VisConnectionDlg::OnResult(int32_t code) {
         VisListBox* list = (VisListBox*)this->FindChild(2);
         *this->pSelected = list->GetSelectedIndex();
         int32_t typ = this->protocols[*this->pSelected].typ;
-        if (g_CLlDriver.ResetProvider(typ) == 0) {
+        if (g_Director->ll_driver.ResetProvider(typ) == 0) {
             VisMessageBoxWithList* msg = new VisMessageBoxWithList(1, 100, 100, 0x21c, 0x17c, TxtFile::AllLines[0x98], nullptr, 0);
             main_wnd->ModalScreen(msg);
             main_wnd->PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);

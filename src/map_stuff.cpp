@@ -1,4 +1,5 @@
 #include "map_stuff.h"
+#include "director.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -1180,7 +1181,7 @@ int32_t TerrainMap::CanOccupyCell(Unit* unit, uint8_t x, uint8_t y) {
                 } else {
                     // WAT: original code guards this call with a stub that always returns true here,
                     // so the else branch (ServerObjectLists::MakeAreaSpellEffect) is unreachable.
-                    g_Server->object_lists->MakeTargetSpellEffect(cell.spell_x, cell.spell_y, unit, cell.spell_id, cell.spell_damage);
+                    g_Director->server->object_lists->MakeTargetSpellEffect(cell.spell_x, cell.spell_y, unit, cell.spell_id, cell.spell_damage);
                 }
             }
             if (this->scratch_cell_state.small_unit != nullptr) {
@@ -1507,8 +1508,8 @@ void ScanPresenceGrid::DetectWatchedUnit(Unit* unit) {
 // 5963b9 (client: 565869) - Clear the sector grid and reset per-unit/per-group detection state
 void ScanPresenceGrid::ClearPresenceGrid() {
     memset(this->sector_grid, 0, sizeof(this->sector_grid));
-    auto player_it = g_PlayersList->list.begin();
-    while (player_it != g_PlayersList->list.end()) {
+    auto player_it = g_Director->players->list.begin();
+    while (player_it != g_Director->players->list.end()) {
         Player* player = *player_it++;
         if (player->is_ai) {
             auto group_it = player->group_list->groups.begin();
@@ -1518,9 +1519,9 @@ void ScanPresenceGrid::ClearPresenceGrid() {
             }
         }
     }
-    if (g_ServerUnits != nullptr) {
-        auto it = g_ServerUnits->unit_list.begin();
-        while (it != g_ServerUnits->unit_list.end()) {
+    if (g_Director->server_units != nullptr) {
+        auto it = g_Director->server_units->unit_list.begin();
+        while (it != g_Director->server_units->unit_list.end()) {
             Unit* unit = *it++;
             unit->seen_by_mask = 0;
         }
@@ -1539,8 +1540,8 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
         this->MarkWatchedSector(unit);
     }
 
-    auto player_it = g_PlayersList->list.begin();
-    while (player_it != g_PlayersList->list.end()) {
+    auto player_it = g_Director->players->list.begin();
+    while (player_it != g_Director->players->list.end()) {
         Player* player = *player_it++;
         if (!player->is_ai && player->main_unit != nullptr) {
             this->MarkWatchedSector(player->main_unit);
@@ -1553,8 +1554,8 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
         this->DetectWatchedUnit(unit);
     }
 
-    auto server_unit_it = g_Server->object_lists->units_list->unit_list.begin();
-    while (server_unit_it != g_Server->object_lists->units_list->unit_list.end()) {
+    auto server_unit_it = g_Director->server->object_lists->units_list->unit_list.begin();
+    while (server_unit_it != g_Director->server->object_lists->units_list->unit_list.end()) {
         Unit* unit = *server_unit_it++;
         uint32_t sector = this->sector_grid[(unit->position->GetX() >> 3) + 1][(unit->position->GetY() >> 3) + 1];
         if (sector != 0) {
@@ -1562,8 +1563,8 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
         }
     }
 
-    auto effect_it = g_Server->object_lists->effects_list->list.begin();
-    while (effect_it != g_Server->object_lists->effects_list->list.end()) {
+    auto effect_it = g_Director->server->object_lists->effects_list->list.begin();
+    while (effect_it != g_Director->server->object_lists->effects_list->list.end()) {
         SpellEffect* effect = *effect_it++;
         this->RegisterAreaEffect(static_cast<AreaEffect*>(effect));
     }
@@ -1643,26 +1644,26 @@ void CellState::Null() {
 void CellState::RelinkPointers() {
     void* remapped;
 
-    if (this->small_unit != nullptr && MapLookup(g_Server->saved_ptr_map, this->small_unit, remapped)) {
+    if (this->small_unit != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->small_unit, remapped)) {
         this->small_unit = (Unit*)remapped;
     }
-    if (this->large_unit != nullptr && MapLookup(g_Server->saved_ptr_map, this->large_unit, remapped)) {
+    if (this->large_unit != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->large_unit, remapped)) {
         this->large_unit = (Unit*)remapped;
     }
-    if (this->building != nullptr && MapLookup(g_Server->saved_ptr_map, this->building, remapped)) {
+    if (this->building != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->building, remapped)) {
         this->building = (Building*)remapped;
     }
-    if (this->sack != nullptr && MapLookup(g_Server->saved_ptr_map, this->sack, remapped)) {
+    if (this->sack != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->sack, remapped)) {
         this->sack = (Sack*)remapped;
     }
-    if (this->static_blocker != nullptr && MapLookup(g_Server->saved_ptr_map, this->static_blocker, remapped)) {
+    if (this->static_blocker != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->static_blocker, remapped)) {
         this->static_blocker = (Unit*)remapped;
     }
-    if (this->dynamic_blocker != nullptr && MapLookup(g_Server->saved_ptr_map, this->dynamic_blocker, remapped)) {
+    if (this->dynamic_blocker != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->dynamic_blocker, remapped)) {
         this->dynamic_blocker = (Unit*)remapped;
     }
     for (int32_t i = 0; i < 6; i++) {
-        if (this->area_effects[i] != nullptr && MapLookup(g_Server->saved_ptr_map, this->area_effects[i], remapped)) {
+        if (this->area_effects[i] != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->area_effects[i], remapped)) {
             this->area_effects[i] = (AreaEffect*)remapped;
         }
     }
@@ -2138,7 +2139,7 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
 
         uint32_t key;
         ar >> key;
-        g_Server->saved_ptr_map[reinterpret_cast<void*>(static_cast<uintptr_t>(key))] = this;
+        g_Director->server->saved_ptr_map[reinterpret_cast<void*>(static_cast<uintptr_t>(key))] = this;
 
         auto pos = obstacle_diffs.begin();
         while (pos != obstacle_diffs.end()) {
@@ -2316,7 +2317,7 @@ bool TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
     unit->coarse_path.clear();
     unit->local_path.clear();
     this->world->ResetUnitToHold(unit);
-    g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     return placed && added != 0;
 }
 
@@ -2374,7 +2375,7 @@ void TerrainMap::RelaxDynamicMapToStaticQueue(Unit* unit, uint16_t yx, uint8_t f
 // 5882ae (client: 55775e) - pathfinding BFS from (cur_x, cur_y) to (x, y)
 void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint8_t x, uint8_t y, int32_t flag, Unit* target) {
     ScopedPerfSample perf_path(flag != 0 ? PerfBucket::kPathCoarse : PerfBucket::kPathLocal);
-    if (g_ServerConfig.astar_pathfinding) {
+    if (g_Director->server_config.astar_pathfinding) {
         this->FindPathInternalAStar(unit, cur_x, cur_y, x, y, flag, target);
         return;
     }
@@ -2531,11 +2532,11 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
             Building* reached = this->GetBuildingAt(dest.val);
             if (reached == nullptr) {
                 if (this->ChebyshevDistance(PosYX(step), dest) > 1) {
-                    g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+                    g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
                 }
             } else {
                 if (this->ChebyshevDistance(PosYX(step), dest) > 2) {
-                    g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+                    g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
                 }
             }
 
@@ -2543,7 +2544,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
                 int32_t size = unit->GetTokenSize();
                 uint8_t range = this->BoxDistance(step, dest.val, size);
                 if (this->world->UnitMaxRange(unit) < range) {
-                    unit->ai_state->tick16 = g_Server->tick16;
+                    unit->ai_state->tick16 = g_Director->server->tick16;
                 }
             }
 
@@ -2562,7 +2563,7 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
 
 void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
     ScopedPerfSample perf_path(PerfBucket::kPathBuilding);
-    if (g_ServerConfig.astar_pathfinding) {
+    if (g_Director->server_config.astar_pathfinding) {
         this->FindPathToBuildingAStar(unit, building);
         return;
     }
@@ -2609,7 +2610,7 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
     }
 
     if (candidate_count == 0) {
-        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
         return;
     }
 
@@ -2743,7 +2744,7 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
     } else {
         PosYX fallback_dest = building->NearestTileTo(cur);
         uint16_t step = this->FindCheapestCellNear(unit, 0, fallback_dest.val, (min_dist >> 2) + 4);
-        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
         if (step != 0) {
             this->BuildCoarsePath(unit, cur.x, cur.y, static_cast<uint8_t>(step), static_cast<uint8_t>(step >> 8));
         }
@@ -3315,11 +3316,11 @@ void TerrainMap::FindPathInternalAStar(Unit* unit, uint8_t cur_x, uint8_t cur_y,
         Building* reached = this->GetBuildingAt(dest.val);
         if (reached == nullptr) {
             if (this->ChebyshevDistance(PosYX(step), dest) > 1) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
             }
         } else {
             if (this->ChebyshevDistance(PosYX(step), dest) > 2) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
             }
         }
 
@@ -3328,7 +3329,7 @@ void TerrainMap::FindPathInternalAStar(Unit* unit, uint8_t cur_x, uint8_t cur_y,
             int32_t size = unit->GetTokenSize();
             uint8_t range = this->BoxDistance(step, dest.val, size);
             if (this->world->UnitMaxRange(unit) < range) {
-                unit->ai_state->tick16 = g_Server->tick16;
+                unit->ai_state->tick16 = g_Director->server->tick16;
             }
         }
 
@@ -3392,7 +3393,7 @@ void TerrainMap::FindPathToBuildingAStar(Unit* unit, Building* building) {
     }
 
     if (candidate_count == 0) {
-        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
         return;
     }
 
@@ -3534,7 +3535,7 @@ void TerrainMap::FindPathToBuildingAStar(Unit* unit, Building* building) {
     } else {
         PosYX fallback_dest = building->NearestTileTo(cur);
         uint16_t step = this->FindCheapestCellNearAStar(fallback_dest, (min_dist >> 2) + 4);
-        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
+        g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_UNREACHABLE, 0, unit->pOwner);
         if (step != 0) {
             this->ReconstructAStarPath(cur, PosYX(step), unit->coarse_path);
         }
@@ -4394,8 +4395,8 @@ Scenario::Scenario(const char* fname) {
             if ((IntSize(temp_unit->monster_info->values) - 1) > 0x36) {
                 temp_unit->server_id = (uint16_t)temp_unit->monster_info->values[0x37];
             }
-            if (mwnd->sessionMode == SESSION_LOCAL_BATTLE && g_Server != nullptr && g_Server->difficulty != DIFFICULTY_NORMAL) {
-                if (g_Server->difficulty == DIFFICULTY_EASY) {
+            if (mwnd->sessionMode == SESSION_LOCAL_BATTLE && g_Director->server != nullptr && g_Director->server->difficulty != DIFFICULTY_NORMAL) {
+                if (g_Director->server->difficulty == DIFFICULTY_EASY) {
                     temp_unit->hp_max = temp_unit->hp_max / 2.0;
                     temp_unit->hp = temp_unit->hp_max;
                 } else {

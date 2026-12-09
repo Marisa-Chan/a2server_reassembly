@@ -2,8 +2,10 @@
 // (InitializeMobNames + NormalizeMobName).
 
 #include "quest_filters.h"
+#include "../director.h"
 
 #include <cstdio>
+#include <mutex>
 #include <unordered_map>
 
 #include "config_new.h"
@@ -38,71 +40,71 @@ std::unordered_map<int, std::string> mob_names;                     // (face<<8|
 std::unordered_map<int, std::string> mob_names_raw;                 // (face<<8|typeId) -> raw display name
 std::unordered_map<int, std::string> mob_names_by_server_id_normed; // server_id -> normalized name
 
+std::once_flag mob_names_once;
+
 void InitializeMobNames() {
-    if (!mob_names.empty()) {
-        return;
-    }
+    std::call_once(mob_names_once, []() {
+        std::unordered_map<int, std::string> mob_names_by_server_id;
 
-    std::unordered_map<int, std::string> mob_names_by_server_id;
+        const std::vector<MonsterInfo>& monsters = g_GameDataRes.monsters;
+        for (int i = 0; i < static_cast<int>(monsters.size()); i++) {
+            const MonsterInfo& m = monsters[i];
+            if (m.Values().empty()) {
+                continue;
+            }
+            const MonsterInfoData& d = m.Values()[0];
 
-    const std::vector<MonsterInfo>& monsters = g_GameDataRes.monsters;
-    for (int i = 0; i < static_cast<int>(monsters.size()); i++) {
-        const MonsterInfo& m = monsters[i];
-        if (m.Values().empty()) {
-            continue;
+            // Add necros share the same type_id=99. Same with druids (100) and
+            // catapults (101).
+            std::string name = m.name;
+            if (d.type_id == unit_type::necromancer) {
+                name = "Necro";
+            } else if (d.type_id == unit_type::druid) {
+                name = "Druid";
+            } else if (d.type_id == unit_type::catapult) {
+                name = "Catapult";
+            }
+
+            const int mob_type = MonsterTypeFace::Make(d.type_id, d.face);
+            mob_names[mob_type] = NormalizeMobName(name.c_str());
+            mob_names_raw[mob_type] = name;
+            mob_names_by_server_id[d.server_id] = m.name.c_str();
         }
-        const MonsterInfoData& d = m.Values()[0];
 
-        // Add necros share the same type_id=99. Same with druids (100) and
-        // catapults (101).
-        std::string name = m.name;
-        if (d.type_id == unit_type::necromancer) {
-            name = "Necro";
-        } else if (d.type_id == unit_type::druid) {
-            name = "Druid";
-        } else if (d.type_id == unit_type::catapult) {
-            name = "Catapult";
+        // Human mobs don't have MonsterInfoData attached to them. Hardcode these
+        // two for #reborn.
+        mob_names_by_server_id[2130] = "2H_Knight4";
+        mob_names_by_server_id[2132] = "2F_KnightLeader4";
+
+        for (auto it = mob_names_by_server_id.begin(); it != mob_names_by_server_id.end(); ++it) {
+            mob_names_by_server_id_normed[it->first] = NormalizeMobName(it->second.c_str());
         }
 
-        const int mob_type = MonsterTypeFace::Make(d.type_id, d.face);
-        mob_names[mob_type] = NormalizeMobName(name.c_str());
-        mob_names_raw[mob_type] = name;
-        mob_names_by_server_id[d.server_id] = m.name.c_str();
-    }
-
-    // Human mobs don't have MonsterInfoData attached to them. Hardcode these
-    // two for #reborn.
-    mob_names_by_server_id[2130] = "2H_Knight4";
-    mob_names_by_server_id[2132] = "2F_KnightLeader4";
-
-    for (auto it = mob_names_by_server_id.begin(); it != mob_names_by_server_id.end(); ++it) {
-        mob_names_by_server_id_normed[it->first] = NormalizeMobName(it->second.c_str());
-    }
-
-    // Most mobs of the first level don't have a suffix, which makes it
-    // impossible to choose only them with filters. For example, the ghost is
-    // `Ghost`, but a filter `Ghost` would also match `Ghost.2`. Append `.1`
-    // to each mob name that doesn't have a level.
-    for (auto it = mob_names_by_server_id_normed.begin(); it != mob_names_by_server_id_normed.end(); ++it) {
-        const char mob_name_end = it->second.back();
-        if (mob_name_end < '0' || mob_name_end > '9') {
-            it->second += ".1";
+        // Most mobs of the first level don't have a suffix, which makes it
+        // impossible to choose only them with filters. For example, the ghost is
+        // `Ghost`, but a filter `Ghost` would also match `Ghost.2`. Append `.1`
+        // to each mob name that doesn't have a level.
+        for (auto it = mob_names_by_server_id_normed.begin(); it != mob_names_by_server_id_normed.end(); ++it) {
+            const char mob_name_end = it->second.back();
+            if (mob_name_end < '0' || mob_name_end > '9') {
+                it->second += ".1";
+            }
         }
-    }
-    for (auto it = mob_names.begin(); it != mob_names.end(); ++it) {
-        const char mob_name_end = it->second.back();
-        if (mob_name_end < '0' || mob_name_end > '9') {
-            it->second += ".1";
+        for (auto it = mob_names.begin(); it != mob_names.end(); ++it) {
+            const char mob_name_end = it->second.back();
+            if (mob_name_end < '0' || mob_name_end > '9') {
+                it->second += ".1";
+            }
         }
-    }
+    });
 }
 
 // True if the player has a live quest of this Kind with this obj.
 bool PlayerHasQuest(int32_t kind, uint32_t player_id, uint32_t obj, bool obj_low16) {
-    auto pos = g_QuestMap.quests_map.begin();
+    auto pos = g_Director->quest_map.quests_map.begin();
     Quest* quest = nullptr;
     uint32_t key = 0;
-    while (pos != g_QuestMap.quests_map.end()) {
+    while (pos != g_Director->quest_map.quests_map.end()) {
         auto _cur_pos = pos++; key = _cur_pos->first; quest = _cur_pos->second;
         if (quest == nullptr || quest->Kind() != kind) {
             continue;
@@ -125,11 +127,11 @@ bool PlayerHasQuest(int32_t kind, uint32_t player_id, uint32_t obj, bool obj_low
 
 bool FilterKillNCandidate(Player* player, int32_t quest_monster_type) {
     // Is this unit type already in the player's quests?
-    if (Config::AllowOnlyOneQuest_KillNMonsters && PlayerHasQuest(Quest::KIND_KILL_N, player->player_id, (uint32_t)quest_monster_type, false)) {
+    if (g_Director->config.AllowOnlyOneQuest_KillNMonsters && PlayerHasQuest(Quest::KIND_KILL_N, player->player_id, (uint32_t)quest_monster_type, false)) {
         return false;
     }
 
-    if (Config::AllowQuestFilters) {
+    if (g_Director->config.AllowQuestFilters) {
         InitializeMobNames();
 
         settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
@@ -148,11 +150,11 @@ bool FilterKillMobCandidate(Player* player, Unit* candidate) {
     // Is this unit already in the player's quests? A kill-the-monster quest stores
     // the unit's id (Token::building_id, low 16 bits like the DLL's id_ext.id);
     // server_id is the monster type id, used only by the name filter below.
-    if (Config::AllowOnlyOneQuest_KillTheMonster && PlayerHasQuest(Quest::KIND_KILL_MOB, player->player_id, candidate->building_id, true)) {
+    if (g_Director->config.AllowOnlyOneQuest_KillTheMonster && PlayerHasQuest(Quest::KIND_KILL_MOB, player->player_id, candidate->building_id, true)) {
         return false;
     }
 
-    if (Config::AllowQuestFilters) {
+    if (g_Director->config.AllowQuestFilters) {
         InitializeMobNames();
 
         settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
@@ -168,7 +170,7 @@ bool FilterKillMobCandidate(Player* player, Unit* candidate) {
 }
 
 bool FilterKillGroupCandidateUnit(Player* player, Unit* unit) {
-    if (Config::AllowQuestFilters) {
+    if (g_Director->config.AllowQuestFilters) {
         InitializeMobNames();
 
         settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
@@ -206,10 +208,10 @@ std::vector<std::string> QuestStateNMonsters(Player* player) {
 
     InitializeMobNames();
 
-    auto pos = g_QuestMap.quests_map.begin();
+    auto pos = g_Director->quest_map.quests_map.begin();
     Quest* quest = nullptr;
     uint32_t key = 0;
-    while (pos != g_QuestMap.quests_map.end()) {
+    while (pos != g_Director->quest_map.quests_map.end()) {
         auto _cur_pos = pos++; key = _cur_pos->first; quest = _cur_pos->second;
         if (quest == nullptr || quest->Kind() != Quest::KIND_KILL_N) {
             continue;
@@ -239,7 +241,7 @@ uint32_t InnScrollsReward(Player* player, uint32_t reward) {
 
 // 5660C8
 bool SkipPotionReward() {
-    return Config::ServerID >= NIGHTMARE;
+    return g_Director->config.ServerID >= NIGHTMARE;
 }
 
 // 5666C1

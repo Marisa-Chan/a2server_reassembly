@@ -35,8 +35,6 @@ struct PlayerInfo {
     std::vector<tangar_hat::Packet> EnqueuedPackets;
 };
 
-extern PlayerInfo g_PlayerInfo[32];
-
 PlayerInfo* PI_Get(Player* player);
 void PI_Reset();
 void PI_Clear(PlayerInfo& struc);

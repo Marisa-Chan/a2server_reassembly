@@ -1,4 +1,5 @@
 #include <winsock2.h>
+#include "director.h"
 #include <ws2tcpip.h>
 #include "core/time_util.h"
 
@@ -660,7 +661,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                 return 1;
             }
             if (leave_res == 0) {
-                g_CLlDriver.Close();
+                g_Director->ll_driver.Close();
                 main_wnd->PostMessage(0x446, 0, 0);
                 return VisScreen::MsgProc(msg, wparam, lparam);
             }
@@ -672,7 +673,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                 return 1;
             }
             if (leave_res == 0) {
-                g_CLlDriver.Close();
+                g_Director->ll_driver.Close();
                 main_wnd->PostMessage(0x446, 0, 0);
                 return VisScreen::MsgProc(msg, wparam, lparam);
             }
@@ -743,7 +744,11 @@ VisHatBrowserDlg::VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r,
         this->browser = new HatBrowserProgress();
         this->exit_event.Reset();
         this->ack_event.Set();
-        this->worker_thread = std::thread(ThreadProc, this);
+        Director* owner = g_Director;
+        this->worker_thread = std::thread([this, owner]() {
+            ScopedDirector director_guard(owner);
+            ThreadProc(this);
+        });
     } else {
         this->browser = nullptr;
     }

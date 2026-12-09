@@ -10,6 +10,7 @@
 #include "../core/dir_finder.h"
 #include "../core/fs_util.h"
 #include "../core/sync_event.h"
+#include "../director.h"
 #include "../net.h"
 #include "../player.h"
 #include "../server.h"
@@ -24,23 +25,6 @@
 namespace tangar_ctl {
 
 namespace {
-
-enum class ActionKind {
-    Say,
-    Cheat,
-};
-
-struct ControlAction {
-    ActionKind kind;
-    std::string caster;
-    std::string text;
-};
-
-std::thread g_control_thread;
-SyncEvent g_stop_event(true, false);
-std::mutex g_queue_mutex;
-std::deque<ControlAction> g_pending_actions;
-bool g_full_rights_override = false;
 
 void ConvertLineFromWin1251(std::string& s) {
     if (!s.empty() && s.back() == '\r') {
@@ -64,14 +48,17 @@ std::vector<std::string> ReadLines(const std::string& filename) {
     return lines;
 }
 
-void ControlThreadProc() {
-    if (g_stop_event.WaitFor(5000)) {
+void ControlThreadProc(Director* owner) {
+    ScopedDirector director_guard(owner);
+    ControlState& ctl = g_Director->ctl;
+
+    if (ctl.stop_event.WaitFor(5000)) {
         return;
     }
 
-    while (!g_stop_event.WaitFor(0)) {
-        if (!Config::ControlDirectory.empty()) {
-            std::string mask = Config::ControlDirectory + "\\*";
+    while (!ctl.stop_event.WaitFor(0)) {
+        if (!g_Director->config.ControlDirectory.empty()) {
+            std::string mask = g_Director->config.ControlDirectory + "\\*";
             for (const DirEntry& entry : FindMatchingFiles(mask)) {
                 if (entry.filename.empty() || entry.filename[0] == '.' || entry.is_directory) {
                     continue;
@@ -91,8 +78,8 @@ void ControlThreadProc() {
                         ControlAction act;
                         act.kind = ActionKind::Say;
                         act.text = ll[0];
-                        std::lock_guard<std::mutex> lock(g_queue_mutex);
-                        g_pending_actions.push_back(std::move(act));
+                        std::lock_guard<std::mutex> lock(ctl.queue_mutex);
+                        ctl.pending_actions.push_back(std::move(act));
                     }
                 } else if (prefix == "cheat") {
                     std::vector<std::string> ll = ReadLines(full_path);
@@ -107,8 +94,8 @@ void ControlThreadProc() {
                             act.caster = ll[0];
                             act.text = ll[1];
                         }
-                        std::lock_guard<std::mutex> lock(g_queue_mutex);
-                        g_pending_actions.push_back(std::move(act));
+                        std::lock_guard<std::mutex> lock(ctl.queue_mutex);
+                        ctl.pending_actions.push_back(std::move(act));
                     }
                 } else {
                     identified = false;
@@ -120,7 +107,7 @@ void ControlThreadProc() {
             }
         }
 
-        if (g_stop_event.WaitFor(100)) {
+        if (ctl.stop_event.WaitFor(100)) {
             break;
         }
     }
@@ -129,47 +116,51 @@ void ControlThreadProc() {
 } // namespace
 
 void StartControlThread() {
-    if (g_control_thread.joinable()) {
+    ControlState& ctl = g_Director->ctl;
+    if (ctl.control_thread.joinable()) {
         return;
     }
 
-    g_stop_event.Reset();
-    g_control_thread = std::thread(&ControlThreadProc);
+    Director* owner = g_Director;
+    ctl.stop_event.Reset();
+    ctl.control_thread = std::thread(&ControlThreadProc, owner);
 }
 
 void StopControlThread() {
-    g_stop_event.Set();
-    if (g_control_thread.joinable()) {
-        g_control_thread.join();
+    ControlState& ctl = g_Director->ctl;
+    ctl.stop_event.Set();
+    if (ctl.control_thread.joinable()) {
+        ctl.control_thread.join();
     }
 }
 
 void PollControlActions() {
-    if (g_Server == nullptr) {
+    if (g_Director->server == nullptr) {
         return;
     }
 
+    ControlState& ctl = g_Director->ctl;
     std::deque<ControlAction> batch;
     {
-        std::lock_guard<std::mutex> lock(g_queue_mutex);
-        if (g_pending_actions.empty()) {
+        std::lock_guard<std::mutex> lock(ctl.queue_mutex);
+        if (ctl.pending_actions.empty()) {
             return;
         }
-        batch.swap(g_pending_actions);
+        batch.swap(ctl.pending_actions);
     }
 
     for (const ControlAction& act : batch) {
         if (act.kind == ActionKind::Say) {
             PrintfChat("[ctl] %s", act.text.c_str());
-            g_NetStru1_main.AnnouncePlayerName(act.text.c_str(), nullptr);
+            g_Director->net_main.AnnouncePlayerName(act.text.c_str(), nullptr);
         } else if (act.kind == ActionKind::Cheat) {
             if (!act.caster.empty()) {
                 Player* pp = FindPlayerByNickname(act.caster.c_str());
                 if (pp != nullptr) {
                     Printf("[ctl] %s: %s", act.caster.c_str(), act.text.c_str());
-                    g_full_rights_override = true;
-                    g_Server->CheatCommand(pp, act.text);
-                    g_full_rights_override = false;
+                    ctl.full_rights_override = true;
+                    g_Director->server->CheatCommand(pp, act.text);
+                    ctl.full_rights_override = false;
                 }
             } else {
 #ifndef A2TANGAR_HAT
@@ -178,7 +169,7 @@ void PollControlActions() {
                 Printf("[ctl] ignored a command without a player: %s", act.text.c_str());
 #else
                 Printf("[ctl] <server>: %s", act.text.c_str());
-                g_Server->CheatCommand(nullptr, act.text);
+                g_Director->server->CheatCommand(nullptr, act.text);
 #endif
             }
         }
@@ -186,7 +177,7 @@ void PollControlActions() {
 }
 
 bool IsFullRightsOverride() {
-    return g_full_rights_override;
+    return g_Director->ctl.full_rights_override;
 }
 
 } // namespace tangar_ctl

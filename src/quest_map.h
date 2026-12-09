@@ -62,7 +62,4 @@ public:
     uint32_t building_id;
 };
 
-
-extern QuestMap g_QuestMap; // Global QuestMap instance (at 0x6CE4D8)
-
 #endif

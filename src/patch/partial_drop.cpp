@@ -3,6 +3,7 @@
 
 #define _USE_MATH_DEFINES
 #include "partial_drop.h"
+#include "../director.h"
 
 #include "../game_app.h"
 #include "../inventory.h"
@@ -149,8 +150,8 @@ void DropPartially(Unit* unit, Inventory* /*unused*/, int32_t money, int32_t mai
     if (unit->pOwner->is_ai == 0) {
         Inventory* bag = new Inventory();
 
-        DropRndItems(unit->inventory, bag, Config::InventoryDropProbability);
-        DropRndWearedItems(unit, bag, Config::WearDropProbability);
+        DropRndItems(unit->inventory, bag, g_Director->config.InventoryDropProbability);
+        DropRndWearedItems(unit, bag, g_Director->config.WearDropProbability);
 
         if (IsGigaPlayer(unit) || IsPurePlayer(unit)) {
             delete bag;

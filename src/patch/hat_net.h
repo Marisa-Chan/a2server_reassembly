@@ -27,11 +27,26 @@ enum : uint8_t {
 } // namespace hat_ctrl_cmd
 
 struct ServerInfo {
-    uint32_t PlayerCount;
-    uint32_t MapLevel;
+    uint32_t PlayerCount = 0;
+    uint32_t MapLevel = 0;
     std::string MapName;
-    uint32_t GameMode;
-    uint32_t MapSize;
+    uint32_t GameMode = 0;
+    uint32_t MapSize = 0;
+};
+
+struct HatControlState {
+    std::string HatAddr;
+    uint16_t HatPort = 0;
+    std::string ControlAddr;
+    uint16_t ControlPort = 0;
+    SOCKET Socket = 0;
+    bool Connected = false;
+    uint32_t LastReconnect = 0;
+    PacketReceiver Receiver;
+    bool HaveInfo = false;
+    ServerInfo Info;
+    bool ShuttingDown = false;
+    uint32_t LastUpdate = 0;
 };
 
 // Read HatAddress/HatAddress2 from the parsed server config into the

@@ -2,6 +2,7 @@
 // extended with timestamped MiniDumpWriteDump (.dmp) output via dbghelp.
 
 #include "crash_filter.h"
+#include "../director.h"
 
 #include "config_new.h"
 #include "netlog.h"
@@ -229,21 +230,21 @@ void Traceback(const CONTEXT* orig_ctx) {
 }
 
 __declspec(noinline) void EmergencySaveAllCharacters() {
-    if (g_Server == nullptr || g_PlayersList == nullptr) {
+    if (g_Director->server == nullptr || g_Director->players == nullptr) {
         return;
     }
 
-    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+    for (auto pos = g_Director->players->list.begin(); pos != g_Director->players->list.end();) {
         Player* player = *pos++;
         if (player == nullptr || player->is_ai != 0 || player->main_unit == nullptr) {
             continue;
         }
-        g_Server->SaveCharacter(player->main_unit);
+        g_Director->server->SaveCharacter(player->main_unit);
     }
 }
 
 void EmergencySaveWithSEH() {
-    if (Config::MapLoaded) {
+    if (g_Director->config.MapLoaded) {
         log_format("Trying to save characters...\n");
         __try {
             EmergencySaveAllCharacters();
@@ -257,7 +258,7 @@ void EmergencySaveWithSEH() {
 }
 
 LONG WINAPI UnhandledCrashFilter(EXCEPTION_POINTERS* info) {
-    if (Config::ExitingCleanly) {
+    if (g_Director->config.ExitingCleanly) {
         return EXCEPTION_EXECUTE_HANDLER;
     }
 

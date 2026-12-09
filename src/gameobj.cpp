@@ -1,4 +1,5 @@
 #include "constants.h"
+#include "director.h"
 #include "gameobj.h"
 #include "main_window.h"
 #include "core/time_util.h"
@@ -1522,7 +1523,7 @@ void CUnit::CopyFromUnit(const Unit& uni) {
 
         this->exp_summary = this->experience_per_sphere[0] + this->experience_per_sphere[1] + this->experience_per_sphere[2] + this->experience_per_sphere[3] + this->experience_per_sphere[4];
 
-        PacketUnitStateVec* local_20 = &PacketUnitStateVec::Inst;
+        PacketUnitStateVec* local_20 = &g_Director->packets.packet_unit_state_vec;
         local_20->entry_count = 0;
         local_20->start_index = 0;
         local_20->data_size = 0;

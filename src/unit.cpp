@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include "director.h"
 #include <stdlib.h>
 #include <cmath>
 
@@ -202,7 +203,7 @@ void __cdecl ExecuteMeleeAttack(Unit* self, Unit* target) {
             } else {
                 self->casting_spell->ExecuteOnTarget(self, target);
                 if (spell_id == spell::lightning) {
-                    g_NetStru1_main.SendSpellCastFromUnitPos(self, self->casting_spell, target, 13);
+                    g_Director->net_main.SendSpellCastFromUnitPos(self, self->casting_spell, target, 13);
                 }
             }
             self->casting_spell = nullptr;
@@ -211,7 +212,7 @@ void __cdecl ExecuteMeleeAttack(Unit* self, Unit* target) {
     }
 
     if (was_alive || target->hp > -10) {
-        g_NetStru1_main.SendLevelUp(target, damage);
+        g_Director->net_main.SendLevelUp(target, damage);
     }
 
     if (damage > 0 && was_alive && target->hp > -10) {
@@ -236,7 +237,7 @@ void __cdecl ExecuteRangedAttack(Unit* self, Unit* target) {
     building->hp -= damage;
 
     if (was_alive || building->hp > -10) {
-        g_NetStru1_main.SendLevelUp(target, damage);
+        g_Director->net_main.SendLevelUp(target, damage);
     }
 }
 
@@ -244,7 +245,7 @@ void __cdecl ExecuteRangedAttack(Unit* self, Unit* target) {
 // 530dcb (client: 51cb80)
 uint32_t __cdecl ClampExperienceGain(uint32_t experience, int32_t skill_level) {
     int32_t max_gain = ExperienceTable::GetExp(skill_level + 1) - ExperienceTable::GetExp(skill_level);
-    if (g_Server->multiplayer != 0) {
+    if (g_Director->server->multiplayer != 0) {
         max_gain /= 5;
     }
     if (max_gain < (int32_t)experience) {
@@ -275,7 +276,7 @@ void __cdecl CalcAttackCharge(Unit* self, Unit* target, int32_t* out_charge) {
         *out_charge = (dist * 256 + 0x80) / 200;
     }
 
-    g_NetStru1_main.SendUnitTurn(self, target);
+    g_Director->net_main.SendUnitTurn(self, target);
 }
 
 // Execute attack.
@@ -474,31 +475,31 @@ void Unit::FixupPointers() {
 
     void* result;
 
-    if (MapLookup(g_Server->saved_ptr_map, this->cast_target, result)) {
+    if (MapLookup(g_Director->server->saved_ptr_map, this->cast_target, result)) {
         this->cast_target = (Unit*)result;
     } else {
         this->cast_target = nullptr;
     }
 
-    if (MapLookup(g_Server->saved_ptr_map, this->casting_spell, result)) {
+    if (MapLookup(g_Director->server->saved_ptr_map, this->casting_spell, result)) {
         this->casting_spell = (Spell*)result;
     } else {
         this->casting_spell = nullptr;
     }
 
-    if (MapLookup(g_Server->saved_ptr_map, this->queued_spell, result)) {
+    if (MapLookup(g_Director->server->saved_ptr_map, this->queued_spell, result)) {
         this->queued_spell = (Spell*)result;
     } else {
         this->queued_spell = nullptr;
     }
 
-    if (MapLookup(g_Server->saved_ptr_map, this->casting_item, result)) {
+    if (MapLookup(g_Director->server->saved_ptr_map, this->casting_item, result)) {
         this->casting_item = (Item*)result;
     } else {
         this->casting_item = nullptr;
     }
 
-    if (MapLookup(g_Server->saved_ptr_map, this->last_hit_by, result)) {
+    if (MapLookup(g_Director->server->saved_ptr_map, this->last_hit_by, result)) {
         this->last_hit_by = (Unit*)result;
     } else {
         this->last_hit_by = nullptr;
@@ -506,32 +507,32 @@ void Unit::FixupPointers() {
 
     // UnitEye pointer fixup (5941C1)
     if (this->eye->target_unit != nullptr) {
-        if (MapLookup(g_Server->saved_ptr_map, this->eye->target_unit, result)) {
+        if (MapLookup(g_Director->server->saved_ptr_map, this->eye->target_unit, result)) {
             this->eye->target_unit = (Unit*)result;
         }
     }
 
     // UnitAiState pointer fixups (5B2BC9)
-    if (this->ai_state->attack_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->attack_target, result)) {
+    if (this->ai_state->attack_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->attack_target, result)) {
         this->ai_state->attack_target = (Unit*)result;
     }
-    if (this->ai_state->follow_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->follow_target, result)) {
+    if (this->ai_state->follow_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->follow_target, result)) {
         this->ai_state->follow_target = (Unit*)result;
     }
-    if (this->ai_state->approach_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->approach_target, result)) {
+    if (this->ai_state->approach_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->approach_target, result)) {
         this->ai_state->approach_target = (Unit*)result;
     }
-    if (this->ai_state->auto_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->auto_target, result)) {
+    if (this->ai_state->auto_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->auto_target, result)) {
         this->ai_state->auto_target = (Unit*)result;
     }
-    if (this->ai_state->cast_target != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->cast_target, result)) {
+    if (this->ai_state->cast_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->cast_target, result)) {
         this->ai_state->cast_target = (Unit*)result;
     }
-    if (this->ai_state->spell != nullptr && MapLookup(g_Server->saved_ptr_map, this->ai_state->spell, result)) {
+    if (this->ai_state->spell != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->spell, result)) {
         this->ai_state->spell = (Spell*)result;
     }
     if (this->ai_state->enter_building != nullptr) {
-        if (MapLookup(g_Server->saved_ptr_map, this->ai_state->enter_building, result)) {
+        if (MapLookup(g_Director->server->saved_ptr_map, this->ai_state->enter_building, result)) {
             this->ai_state->enter_building = (Building*)result;
         }
     }
@@ -680,9 +681,9 @@ void Unit::RegenTick() {
 
     if (this->hp < 0) {
         // Fallen or dead unit: decrement HP periodically.
-        if (g_Server->tick16 % 4 == 0) {
+        if (g_Director->server->tick16 % 4 == 0) {
             this->hp -= 1;
-            g_NetStru1_main.SendUnitUpdate(this, this->pOwner, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(this, this->pOwner, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
         }
     } else if (this->hp > 0) {
         // Alive unit: HP and MP regeneration
@@ -695,7 +696,7 @@ void Unit::RegenTick() {
 
         // HP regeneration
         if (this->hp < this->hp_max && this->hp_regen != 0) {
-            if (g_Server->tick16 % 4 == this->building_id % 4) {
+            if (g_Director->server->tick16 % 4 == this->building_id % 4) {
                 int32_t hp_accum = this->hp * 100 + this->hp_regen_carry;
                 hp_accum += (this->hp_max * 2 * (this->equipment_extra.hp_regen + 100) * regen_mult) / this->hp_regen;
                 this->hp_regen_carry = hp_accum % 100;
@@ -703,7 +704,7 @@ void Unit::RegenTick() {
                 if (this->hp > this->hp_max) {
                     this->hp = this->hp_max;
                 }
-                g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
             }
         }
 
@@ -720,7 +721,7 @@ void Unit::RegenTick() {
                 if (this->mp > this->mp_max) {
                     this->mp = this->mp_max;
                 }
-                g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_MP, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_MP, EQUIP_SLOTS_ALL, 0, 0);
             }
         }
     }
@@ -763,7 +764,7 @@ void Unit::ProcessEffects() {
             this->CancelQueuedSpell();
             this->protections.defense /= 2;
             this->charge_countdown = (int8_t)(this->GetCorpseDecayTime() - 1);
-            g_NetStru1_main.SendUnitUpdate(this, nullptr, (UNIT_UPD_HP | UNIT_UPD_DEFENSE), EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(this, nullptr, (UNIT_UPD_HP | UNIT_UPD_DEFENSE), EQUIP_SLOTS_ALL, 0, 0);
         } else if (this->charge_countdown < 1) {
             if (this->movement_type > 1) {
                 this->hp = -1000;
@@ -778,9 +779,9 @@ void Unit::ProcessEffects() {
         return;
     }
 
-    if (g_Server && g_Server->multiplayer) {
+    if (g_Director->server && g_Director->server->multiplayer) {
         if (this->pOwner && this == this->pOwner->main_unit && this->GetTicksSinceAction() == 0x50) {
-            g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
         }
     }
 
@@ -790,7 +791,7 @@ void Unit::ProcessEffects() {
     uint8_t eye_f1 = this->eye->target_facing;
 
     if (this->monster_info) {
-        g_World->MonsterAiTick(this);
+        g_Director->world->MonsterAiTick(this);
     }
 
     switch (this->exec_state) {
@@ -800,18 +801,18 @@ void Unit::ProcessEffects() {
         break;
 
     case EXEC_PICKUP: { // Pick up sack.
-            Sack* sack = MapStuff_Instance->GetSackAtPos(this->position);
+            Sack* sack = g_Director->map->GetSackAtPos(this->position);
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
             if (sack && !PrepareUnitSackPickup(this, sack)) {
                 sack = nullptr;
             }
 #endif
             if (sack) {
-                g_Server->PrepareSackPickup(sack);
-                MapStuff_Instance->RemoveSack(sack);
-                auto pos = ListFind(g_Server->object_lists->sack_list->list, sack);
-                if (pos != g_Server->object_lists->sack_list->list.end()) {
-                    g_Server->object_lists->sack_list->list.erase(pos);
+                g_Director->server->PrepareSackPickup(sack);
+                g_Director->map->RemoveSack(sack);
+                auto pos = ListFind(g_Director->server->object_lists->sack_list->list, sack);
+                if (pos != g_Director->server->object_lists->sack_list->list.end()) {
+                    g_Director->server->object_lists->sack_list->list.erase(pos);
                 }
                 this->PickUpSack(sack);
             }
@@ -932,7 +933,7 @@ void Unit::ProcessEffects() {
         }
 
     case EXEC_INTERACT_BUILDING: { // Interact with building
-            BuildingsList* building_list = g_Server->object_lists->building_list;
+            BuildingsList* building_list = g_Director->server->object_lists->building_list;
 
             // Prefer the building the player actually clicked; fall back to scanning an adjacent building.
             Building* clicked = this->ai_state != nullptr ? this->ai_state->enter_building : nullptr;
@@ -945,38 +946,38 @@ void Unit::ProcessEffects() {
             Building* building = clicked != nullptr ? clicked : building_list->FindNearby(this->position);
             if (building) {
                 if (dynamic_cast<const Shop*>(building) != nullptr) { // Shop
-                    g_NetStru1_main.SendInfoPacket(OPEN_SHOP, building->object_info_id, 0, this->pOwner);
+                    g_Director->net_main.SendInfoPacket(OPEN_SHOP, building->object_info_id, 0, this->pOwner);
                     break;
                 }
                 if (dynamic_cast<const Inn*>(building) != nullptr) { // Inn
-                    g_NetStru1_main.SendInfoPacket(OPEN_INN, building->object_info_id, building->building_id, this->pOwner);
+                    g_Director->net_main.SendInfoPacket(OPEN_INN, building->object_info_id, building->building_id, this->pOwner);
                     break;
                 }
                 if (dynamic_cast<const Pointer*>(building) != nullptr) { // Pointer
                     Pointer* ptr = static_cast<Pointer*>(building);
 #ifndef A2CLIENT
                     if (ptr->script_instance_id >= 0) {
-                        g_World->DoScriptInstID(ptr->script_instance_id, this->pOwner);
+                        g_Director->world->DoScriptInstID(ptr->script_instance_id, this->pOwner);
                     }
 #else
                     if (ptr->script_instance_id > 0) {
-                        g_World->DoScriptInstID(ptr->script_instance_id);
+                        g_Director->world->DoScriptInstID(ptr->script_instance_id);
                     }
 #endif
                     break;
                 }
-                if (building->typeId == Building::TYPE_HAT_PORTAL && g_CLlDriver.provider == PROVIDER_HAT_TCP) {
-                    NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(this->pOwner->player_id);
+                if (building->typeId == Building::TYPE_HAT_PORTAL && g_Director->ll_driver.provider == PROVIDER_HAT_TCP) {
+                    NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(this->pOwner->player_id);
                     if (ns2) {
-                        g_NetStru1_main.DisconnectClient(ns2);
+                        g_Director->net_main.DisconnectClient(ns2);
                     }
-                    g_NetStru1_main.ProcessConnections();
-                    this->pOwner->drop_deadline_tick16 = (uint32_t)g_Server->tick16;
+                    g_Director->net_main.ProcessConnections();
+                    this->pOwner->drop_deadline_tick16 = (uint32_t)g_Director->server->tick16;
                 }
                 // Toggles.
                 if (building->typeId == Building::TYPE_GATE_A || building->typeId == Building::TYPE_GATE_B || building->typeId == Building::TYPE_GATE_C || building->typeId == Building::TYPE_GATE_D) {
                     building->hp = (building->hp == 0) ? 1 : 0;
-                    g_NetStru1_main.BroadcastTokenState(building, nullptr, 0);
+                    g_Director->net_main.BroadcastTokenState(building, nullptr, 0);
                 }
             }
 
@@ -985,11 +986,11 @@ void Unit::ProcessEffects() {
             if (near_building) {
                 if (near_building->object_info_id == Building::TYPE_MAGIC_WELL_HP && near_building->hp > 0) {
                     near_building->hp--;
-                    g_NetStru1_main.BroadcastTokenState(near_building, nullptr, 0);
+                    g_Director->net_main.BroadcastTokenState(near_building, nullptr, 0);
                     this->UseItemOrStash(new Item(std::string("Potion Big Healing")));
                 } else if (near_building->object_info_id == Building::TYPE_MAGIC_WELL_MP && near_building->hp > 0) {
                     near_building->hp--;
-                    g_NetStru1_main.BroadcastTokenState(near_building, nullptr, 0);
+                    g_Director->net_main.BroadcastTokenState(near_building, nullptr, 0);
                     this->UseItemOrStash(new Item(std::string("Potion Big Mana")));
                 }
             }
@@ -1134,7 +1135,7 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
     }
 
     // Target has bless AND is a humanoid -> damage x4??
-    if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+    if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
         if ((attacker->enchantments & (1u << 0x14)) && attacker->IsHumanoid() != 0) {
             dmg_min *= 4;
             dmg_spread *= 4;
@@ -1274,8 +1275,8 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
             }
         }
         if (attacker->pOwner != nullptr && this->pOwner != nullptr) {
-            if (g_Server->multiplayer == 0 || attacker->pOwner->is_ai == 0 || this->pOwner->is_ai != 0) {
-                g_World->RecordUnitHit(attacker, this, 0);
+            if (g_Director->server->multiplayer == 0 || attacker->pOwner->is_ai == 0 || this->pOwner->is_ai != 0) {
+                g_Director->world->RecordUnitHit(attacker, this, 0);
             }
         }
     }
@@ -1406,11 +1407,11 @@ int32_t Unit::ReturnToMap() {
             pi->ShouldReturn = false;
         }
     }
-    g_ServerUnits->AddTail(this);
+    g_Director->server_units->AddTail(this);
     this->unit_attrs &= ~ATTR_PHASED_OUT;
-    g_NetStru1_main.BroadcastUnitState(this);
-    g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
-    g_NetStru1_main.SendUnitVisibility(this, 0, nullptr);
+    g_Director->net_main.BroadcastUnitState(this);
+    g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitVisibility(this, 0, nullptr);
     return 1;
 }
 
@@ -1435,7 +1436,7 @@ void Unit::PickUpSack(Sack* sack) {
             auto cur_node = next_node;
             Item* item = *next_node++;
 
-            if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 bool apply_buff = false;
 
                 // Check for consumable buff scrolls.
@@ -1457,7 +1458,7 @@ void Unit::PickUpSack(Sack* sack) {
                     human->experience = 0;
 #ifdef A2TANGAR_HAT
                     // imp_Experience4 hook (52CD2D): raise skill cap to MAX_SKILL.
-                    const int max_skill = static_cast<int>(MAX_SKILL);
+                    const int max_skill = static_cast<int>(g_Director->config.max_skill);
 #else
                     const int max_skill = 100;
 #endif
@@ -1471,14 +1472,14 @@ void Unit::PickUpSack(Sack* sack) {
                     }
                     human->RecalcStats();
                     update_mask = UNIT_UPD_STAT_BOOST;
-                    g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_STAT_BOOST, boost, human->pOwner);
+                    g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_STAT_BOOST, boost, human->pOwner);
                 } else {
                     item->TokenID = 1;
                 }
 
                 // In team mode, discard buff if this player is the current rune-holder.
-                if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && apply_buff && item != nullptr) {
-                    uint32_t player_id = g_Server->ctf_carrying[1 - this->pOwner->team];
+                if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY && apply_buff && item != nullptr) {
+                    uint32_t player_id = g_Director->server->ctf_carrying[1 - this->pOwner->team];
                     if (player_id == this->pOwner->player_id) {
                         apply_buff = false;
                         delete item;
@@ -1503,7 +1504,7 @@ void Unit::PickUpSack(Sack* sack) {
                 }
 
                 // Quest rune logic (team deathmatch only).
-                if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && item != nullptr) {
+                if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY && item != nullptr) {
                     bool rune_scored = false;
 
                     if (StrFind(item->world_equip->name, "Quest RuneF") != -1) {
@@ -1514,28 +1515,28 @@ void Unit::PickUpSack(Sack* sack) {
                         item = nullptr;
 
                         if (this->pOwner->team == 0) {
-                            g_Server->UpdateQuestRune(0, 0);
-                            g_NetStru1_main.SendTeamNotify(0x100, 0, nullptr);
+                            g_Director->server->UpdateQuestRune(0, 0);
+                            g_Director->net_main.SendTeamNotify(0x100, 0, nullptr);
                         } else {
                             rune_scored = true;
-                            g_Server->ctf_carrying[0] = this->pOwner->player_id;
-                            g_Server->ctf_dropped[0] = 0;
-                            g_NetStru1_main.SendTeamState(0);
-                            g_NetStru1_main.SendTeamNotify(0x102, this->pOwner->player_id, nullptr);
+                            g_Director->server->ctf_carrying[0] = this->pOwner->player_id;
+                            g_Director->server->ctf_dropped[0] = 0;
+                            g_Director->net_main.SendTeamState(0);
+                            g_Director->net_main.SendTeamNotify(0x102, this->pOwner->player_id, nullptr);
                         }
                     } else if (StrFind(item->world_equip->name, "Quest RuneA") != -1) {
                         sack->inventory->items.erase(cur_node);
                         delete item;
                         item = nullptr;
                         if (this->pOwner->team == 1) {
-                            g_Server->UpdateQuestRune(1, 0);
-                            g_NetStru1_main.SendTeamNotify(0x101, 0, nullptr);
+                            g_Director->server->UpdateQuestRune(1, 0);
+                            g_Director->net_main.SendTeamNotify(0x101, 0, nullptr);
                         } else {
                             rune_scored = true;
-                            g_Server->ctf_carrying[1] = this->pOwner->player_id;
-                            g_Server->ctf_dropped[1] = 0;
-                            g_NetStru1_main.SendTeamState(0);
-                            g_NetStru1_main.SendTeamNotify(0x103, this->pOwner->player_id, nullptr);
+                            g_Director->server->ctf_carrying[1] = this->pOwner->player_id;
+                            g_Director->server->ctf_dropped[1] = 0;
+                            g_Director->net_main.SendTeamState(0);
+                            g_Director->net_main.SendTeamNotify(0x103, this->pOwner->player_id, nullptr);
                         }
                     }
 
@@ -1570,10 +1571,10 @@ void Unit::PickUpSack(Sack* sack) {
         this->AddCarriedWeight(0); // Add weight.
     } // end if sack->inventory
 
-    g_NetStru1_main.UntrackToken(sack);
+    g_Director->net_main.UntrackToken(sack);
     delete sack;
 
-    g_NetStru1_main.SendUnitUpdate(this, nullptr, update_mask | UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(this, nullptr, update_mask | UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
 }
 
 // 52d94e (client: 51a673) - Kill this unit (sets some_state to 0x10 and runs death cleanup)
@@ -1587,14 +1588,14 @@ void Unit::Die() {
     this->exec_state = EXEC_DEAD;
     this->order_state = ORDER_DEAD;
 
-    MapStuff_Instance->AddUnitToMap(this);
+    g_Director->map->AddUnitToMap(this);
 
     // Inline 58FD16: reset subcell position to cell center.
     this->position->x_subcell = 0x80;
     this->position->y_subcell = 0x80;
 
 #ifndef A2CLIENT
-    if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE || (g_ServerConfig.gameType == GAME_TYPE_ARENA && this->typeId >= unit_type::monster_first)) {
+    if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || (g_Director->server_config.gameType == GAME_TYPE_ARENA && this->typeId >= unit_type::monster_first)) {
 #else
     {
 #endif
@@ -1620,7 +1621,7 @@ void Unit::Die() {
 #ifndef A2CLIENT
         if (this->typeId >= unit_type::monster_first) {
             int roll = Random0N(99); // [0, 99]
-            should_drop = (roll < 100 - g_ServerConfig.treasure_probability);
+            should_drop = (roll < 100 - g_Director->server_config.treasure_probability);
         }
 #endif
 
@@ -1679,16 +1680,16 @@ void Unit::Die() {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
             // Inline CreateSackFromInventory: drop inventory as a sack on the map.
             Inventory* sack_items = this->DetachInventory();
-            g_Server->object_lists->sack_list->DropInventoryAt(this->position, sack_items, gold, is_main);
+            g_Director->server->object_lists->sack_list->DropInventoryAt(this->position, sack_items, gold, is_main);
         }
 #endif
     } 
 #ifndef A2CLIENT
-    else if (this->pOwner != nullptr && g_ServerConfig.gameType != GAME_TYPE_ARENA) {
-        if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+    else if (this->pOwner != nullptr && g_Director->server_config.gameType != GAME_TYPE_ARENA) {
+        if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
             // Check if this unit's player is holding the opposing team's rune.
             int32_t opposite_team = 1 - this->pOwner->team;
-            int32_t rune_holder = g_Server->ctf_carrying[opposite_team];
+            int32_t rune_holder = g_Director->server->ctf_carrying[opposite_team];
 
             if (rune_holder == this->pOwner->player_id) {
                 // Drop the appropriate rune item.
@@ -1703,11 +1704,11 @@ void Unit::Die() {
                 this->inventory->PutItemIntoBagAtDefault(rune);
 
                 // Clear rune-holder state and flag rune as on the ground.
-                g_Server->ctf_carrying[opposite_team] = 0;
-                g_Server->ctf_dropped[opposite_team] = 1;
+                g_Director->server->ctf_carrying[opposite_team] = 0;
+                g_Director->server->ctf_dropped[opposite_team] = 1;
 
-                g_NetStru1_main.SendTeamNotify(this->pOwner->team ? 0x104 : 0x105, this->pOwner->player_id, nullptr);
-                g_NetStru1_main.SendTeamState(0);
+                g_Director->net_main.SendTeamNotify(this->pOwner->team ? 0x104 : 0x105, this->pOwner->player_id, nullptr);
+                g_Director->net_main.SendTeamState(0);
             }
         }
 
@@ -1719,7 +1720,7 @@ void Unit::Die() {
             DropPartially(this, this->inventory, 0, is_main);
 #else
             Inventory* sack_inventory = this->DetachInventory();
-            g_Server->object_lists->sack_list->DropInventoryAt(this->position, sack_inventory, 0, is_main);
+            g_Director->server->object_lists->sack_list->DropInventoryAt(this->position, sack_inventory, 0, is_main);
 #endif
         }
     }
@@ -1747,15 +1748,15 @@ void Unit::Die() {
     // Hero-death: increment death counter and notify clients.
     if (this->pOwner != nullptr && this->pOwner->main_unit == this) {
         this->pOwner->deaths += 1;
-        g_NetStru1_main.SendUnitUpdate(this, this->pOwner, (UNIT_UPD_KILL_STATS | UNIT_UPD_SEND_EQUIPMENT), EQUIP_SLOTS_ALL, 0, 0);
-        g_Server->SaveCharacter(this->pOwner->main_unit);
+        g_Director->net_main.SendUnitUpdate(this, this->pOwner, (UNIT_UPD_KILL_STATS | UNIT_UPD_SEND_EQUIPMENT), EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->server->SaveCharacter(this->pOwner->main_unit);
         this->hp = -50;
     }
 
     // Respawn notification for player character types (typeId 0x21-0x3F).
-    if (!g_Server->multiplayer && this->pOwner != nullptr && !this->pOwner->is_ai && unit_type::hero_fighter_male <= this->typeId && this->typeId <= unit_type::humanoid_last) {
+    if (!g_Director->server->multiplayer && this->pOwner != nullptr && !this->pOwner->is_ai && unit_type::hero_fighter_male <= this->typeId && this->typeId <= unit_type::humanoid_last) {
         this->pOwner->mission_result = (uint8_t)(this->server_id - 0x13);
-        g_NetStru1_main.SendInfoPacket(MISSION_RESULT, this->pOwner->mission_result, 0, this->pOwner);
+        g_Director->net_main.SendInfoPacket(MISSION_RESULT, this->pOwner->mission_result, 0, this->pOwner);
     }
 
     this->DecayTick();
@@ -1763,7 +1764,7 @@ void Unit::Die() {
 
 // 52babd (client: 519841) - last_action_tick
 int32_t Unit::GetTicksSinceAction() {
-    return g_Server->tick - this->last_action_tick;
+    return g_Director->server->tick - this->last_action_tick;
 }
 
 // 59a030 (client: 569320) - Returns movement type.
@@ -1850,7 +1851,7 @@ void Unit::Revive() {
     this->protections.defense <<= 1;
     this->RecalcStats();
     this->hp = (this->hp < 1) ? 1 : this->hp;
-    g_World->ResetUnitToHold(this);
+    g_Director->world->ResetUnitToHold(this);
 }
 
 // 52c641 (client: 51a1e9)
@@ -1882,7 +1883,7 @@ void Unit::DecayTick() {
     }
 
     // Decrement HP on every even tick16.
-    if ((g_Server->tick16 & 1) == 0) {
+    if ((g_Director->server->tick16 & 1) == 0) {
         if (unit_type::hero_fighter_male <= this->typeId && this->typeId <= unit_type::hero_mage_female) {
             if (this->hp > -61) {
                 this->hp -= 1;
@@ -1906,14 +1907,14 @@ void Unit::DecayTick() {
         this->decay = DECAY_REMOVED;
         this->hp = -10001;
         if (old_decay != this->decay) {
-            g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
         }
         if (this->building_id != 0 && this->movement_type < 2) {
             BldIdSet_Unset(this->building_id);
             this->building_id = 0;
         }
     } else if (old_decay != this->decay) {
-        g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
     }
 }
 
@@ -2005,7 +2006,7 @@ void Unit::CancelQueuedSpell() {
 
 // 52d8d3 (client: 51a5f8) - Create a sack from this unit's inventory and money.
 void Unit::CreateSackFromInventory(Inventory* inventory, int32_t money, int32_t is_main_player_unit) {
-    g_Server->object_lists->sack_list->DropInventoryAt(this->position, inventory, money, is_main_player_unit);
+    g_Director->server->object_lists->sack_list->DropInventoryAt(this->position, inventory, money, is_main_player_unit);
 }
 
 // 52c163 (client: 519ea6)
@@ -2014,14 +2015,14 @@ void Unit::RemoveFromMap() {
         return;
     }
 
-    MapStuff_Instance->AddUnitToMap(this);
+    g_Director->map->AddUnitToMap(this);
     this->unit_attrs |= ATTR_PHASED_OUT;
-    auto pos = ListFind(g_ServerUnits->unit_list, this);
-    if (pos != g_ServerUnits->unit_list.end()) {
-        g_ServerUnits->unit_list.erase(pos);
+    auto pos = ListFind(g_Director->server_units->unit_list, this);
+    if (pos != g_Director->server_units->unit_list.end()) {
+        g_Director->server_units->unit_list.erase(pos);
     }
-    g_NetStru1_main.SendUnitVisibility(this, 1, nullptr);
-    g_NetStru1_main.SendUnitVisibility(this, 0, this->pOwner);
+    g_Director->net_main.SendUnitVisibility(this, 1, nullptr);
+    g_Director->net_main.SendUnitVisibility(this, 0, this->pOwner);
 }
 
 // 52c36d (client: 519f1b)
@@ -2031,10 +2032,10 @@ bool Unit::AddToMap(uint8_t x, uint8_t y, uint8_t flags) {
         LogMessage(msg);
         return false;
     }
-    g_ServerUnits->AddTail(this);
+    g_Director->server_units->AddTail(this);
     this->unit_attrs &= ~ATTR_PHASED_OUT;
-    g_NetStru1_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
-    g_NetStru1_main.SendUnitVisibility(this, 0, nullptr);
+    g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitVisibility(this, 0, nullptr);
     return true;
 }
 
@@ -2045,15 +2046,15 @@ int Unit::PlaceOnMap(uint8_t x, uint8_t y, uint8_t size) {
     uint8_t radius = size / 2;
     bool placed = false;
 
-    this->position->Set(x, y, MapStuff_Instance);
+    this->position->Set(x, y, g_Director->map);
 
     for (int i = 0; i <= max_tries; i++) {
         uint8_t try_y = y - radius + Random0N(size);
         uint8_t try_x = x - radius + Random0N(size);
         this->position->ClampToMap(try_x, try_y);
         uint8_t gy = this->position->GetY();
-        if (gy > 11 || g_Server->multiplayer == 0) { // WAT: why don't we allow placing units at `y <= 11`?
-            if (MapStuff_Instance->CanPlaceUnit(this)) {
+        if (gy > 11 || g_Director->server->multiplayer == 0) { // WAT: why don't we allow placing units at `y <= 11`?
+            if (g_Director->map->CanPlaceUnit(this)) {
                 placed = true;
                 break;
             }
@@ -2067,9 +2068,9 @@ int Unit::PlaceOnMap(uint8_t x, uint8_t y, uint8_t size) {
         int32_t y_end = y + radius;
         for (int32_t tx = x_start; tx <= x_end; tx++) {
             for (int32_t ty = y_start; ty <= y_end; ty++) {
-                if (ty > 11 || g_Server->multiplayer == 0) {
+                if (ty > 11 || g_Director->server->multiplayer == 0) {
                     this->position->ClampToMap((uint8_t)tx, (uint8_t)ty);
-                    if (MapStuff_Instance->CanPlaceUnit(this)) {
+                    if (g_Director->map->CanPlaceUnit(this)) {
                         placed = true;
                         break;
                     }
@@ -2085,7 +2086,7 @@ int Unit::PlaceOnMap(uint8_t x, uint8_t y, uint8_t size) {
         return 0;
     }
 
-    return MapStuff_Instance->PlaceUnit(this);
+    return g_Director->map->PlaceUnit(this);
 }
 
 // 52bdd7 (client: 519b30) - Process movement step
@@ -2096,7 +2097,7 @@ void Unit::ProcessMoveStep(uint16_t xx, uint16_t yy, uint8_t eye0, uint8_t eye1)
         uint8_t out_dir = 0;
         if (this->eye->CheckRotation(this, &out_dir, eye0, eye1)) {
             uint8_t angle = (this->eye->target_facing + 8) / 16;
-            g_NetStru1_main.SendUnitActionPacket(this, angle, out_dir, 'm');
+            g_Director->net_main.SendUnitActionPacket(this, angle, out_dir, 'm');
         }
         return;
     }
@@ -2104,7 +2105,7 @@ void Unit::ProcessMoveStep(uint16_t xx, uint16_t yy, uint8_t eye0, uint8_t eye1)
     if ((xx & 0xFF) == 0x80 && (yy & 0xFF) == 0x80) {
         uint8_t dir = this->eye->move_dir * 2;
         uint8_t step_dir = this->eye->move_step_total;
-        g_NetStru1_main.SendUnitActionPacket(this, dir, step_dir, 0);
+        g_Director->net_main.SendUnitActionPacket(this, dir, step_dir, 0);
     }
 }
 
@@ -2354,7 +2355,7 @@ void Unit::InitFromMonsterName(const std::string& name) {
 
     // Initialize eye and world state
     this->eye->SetPathMaskByMovement(this);
-    g_World->InitUnitCombatProfile(this);
+    g_Director->world->InitUnitCombatProfile(this);
 }
 
 // split from 52d94e (client: 51a673)
@@ -2529,7 +2530,7 @@ void Humanoid::UnequipAll() {
 
 // 53111b (client: 51ceb7)
 void Humanoid::AwardKillMoney(Unit* unit) {
-    if (g_Server->multiplayer == 0) {
+    if (g_Director->server->multiplayer == 0) {
         return;
     }
     if (unit->IsHumanoid() != 0) {
@@ -2552,8 +2553,8 @@ void Humanoid::RecalcStats() {
     // set_*_max_parameters hooks (531650/53166C/531696/5316B8): the
     // class/gender stat caps come from config (defaults = retail values)
     const MainCharacterParameters& caps = fighter
-        ? (female ? Config::WarriorFemaleMaxParameters : Config::WarriorMaleMaxParameters)
-        : (female ? Config::MageFemaleMaxParameters : Config::MageMaleMaxParameters);
+        ? (female ? g_Director->config.WarriorFemaleMaxParameters : g_Director->config.WarriorMaleMaxParameters)
+        : (female ? g_Director->config.MageFemaleMaxParameters : g_Director->config.MageMaleMaxParameters);
     max_body = caps.Body;
     max_reaction = caps.Reaction;
     max_mind = caps.Mind;
@@ -2650,7 +2651,7 @@ void Humanoid::RecalcStats() {
     // ServerID-dependent range (EASY 15..15 ... beyond HARD 8..35)
     {
         uint16_t min_speed = 8, max_speed = 35;
-        switch (Config::ServerID) {
+        switch (g_Director->config.ServerID) {
             case EASY: min_speed = 15; max_speed = 15; break;
             case KIDS: min_speed = 12; max_speed = 21; break;
             case NIVAL: min_speed = 11; max_speed = 23; break;
@@ -2680,7 +2681,7 @@ void Humanoid::RecalcStats() {
 
 #ifdef A2TANGAR_HAT
     // imp_Experience5 (531C52) & imp_Experience6 (531D03): raise skill cap to MAX_SKILL.
-    const int16_t max_skill = static_cast<int16_t>(MAX_SKILL);
+    const int16_t max_skill = static_cast<int16_t>(g_Director->config.max_skill);
 #else
     const int16_t max_skill = 100;
 #endif
@@ -2752,8 +2753,8 @@ void Humanoid::RecalcStats() {
         // imp_limit_magic_resist_wrapper hook (532243): per-class/gender
         // resist caps from config clamp the retail spirit-based ceiling more
         const MainCharacterParameters& resist_caps = fighter
-            ? (female ? Config::WarriorFemaleMaxParameters : Config::WarriorMaleMaxParameters)
-            : (female ? Config::MageFemaleMaxParameters : Config::MageMaleMaxParameters);
+            ? (female ? g_Director->config.WarriorFemaleMaxParameters : g_Director->config.WarriorMaleMaxParameters)
+            : (female ? g_Director->config.MageFemaleMaxParameters : g_Director->config.MageMaleMaxParameters);
         uint16_t resist_limit = 100;
         switch (i) {
             case 1: resist_limit = resist_caps.ResistFire; break;
@@ -2792,7 +2793,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         return;
     }
     #endif
-    if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
         return;
     }
 
@@ -2818,17 +2819,17 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         }
 
         // Boost low-skill combat experience on servers with ServerID <= 3 (EASY..NIVAL).
-        if (Config::ServerID >= EASY && Config::ServerID <= NIVAL && this->pOwner != nullptr && !this->pOwner->is_ai && eff_sphere >= 1 && eff_sphere <= 5) {
+        if (g_Director->config.ServerID >= EASY && g_Director->config.ServerID <= NIVAL && this->pOwner != nullptr && !this->pOwner->is_ai && eff_sphere >= 1 && eff_sphere <= 5) {
             const int16_t skill = this->base_hit_values.skill_levels[eff_sphere];
             const bool is_mage = (this->unit_attrs & Unit::ATTR_MAGE) != 0;
             const bool is_solo = IsSoloPlayer(this);
             uint32_t bonus_pct = 0;
 
-            if (Config::ServerID == EASY) {
+            if (g_Director->config.ServerID == EASY) {
                 bonus_pct += 30;
                 if (is_mage) bonus_pct += 20;
                 if (!is_solo) bonus_pct += 25;
-            } else if (Config::ServerID == KIDS) {
+            } else if (g_Director->config.ServerID == KIDS) {
                 if (skill < 10) bonus_pct += 50;
                 else if (skill < 20) bonus_pct += 40;
                 else if (skill < 30) bonus_pct += 30;
@@ -2842,7 +2843,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
                     else if (skill < 40) bonus_pct += 5;
                 }
                 if (!is_solo) bonus_pct += 15;
-            } else if (Config::ServerID == NIVAL) {
+            } else if (g_Director->config.ServerID == NIVAL) {
                 uint32_t tier = 0;
                 if (skill < 10) tier = 30;
                 else if (skill < 20) tier = 20;
@@ -2875,7 +2876,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         if (target->pOwner == this->pOwner || this->pOwner == nullptr) {
             return;
         }
-        if (g_World != nullptr && (g_World->diplomacy.diplomacy[target->pOwner->player_id][this->pOwner->player_id] & DIPLO_ALLIANCE) != 0) {
+        if (g_Director->world != nullptr && (g_Director->world->diplomacy.diplomacy[target->pOwner->player_id][this->pOwner->player_id] & DIPLO_ALLIANCE) != 0) {
             return;
         }
     }
@@ -2890,7 +2891,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 #ifdef A2TANGAR_HAT
     // imp_Experience1 (530D47), imp_Experience2 (530AEA), imp_Experience3 (530918):
     // raise skill cap from 100 to MAX_SKILL.
-    const int16_t max_skill = static_cast<int16_t>(MAX_SKILL);
+    const int16_t max_skill = static_cast<int16_t>(g_Director->config.max_skill);
 #else
     const int16_t max_skill = 100;
 #endif
@@ -2920,7 +2921,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
                     this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
                 }
                 if (this->pOwner->is_ai == 0) {
-                    g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, phys_sphere | ((uint32_t)this->server_id << 16), this->pOwner);
+                    g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, phys_sphere | ((uint32_t)this->server_id << 16), this->pOwner);
                 }
             }
         }
@@ -2945,7 +2946,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
                 }
                 this->hit_values.skill_levels[sphere]++;
                 if (this->pOwner->is_ai == 0) {
-                    g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, sphere | ((uint32_t)this->server_id << 16), this->pOwner);
+                    g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, sphere | ((uint32_t)this->server_id << 16), this->pOwner);
                 }
                 for (int i = 1; i <= 5; i++) {
                     this->base_hit_values.skill_levels[i] = this->hit_values.skill_levels[i];
@@ -2958,10 +2959,10 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
     // Post-processing: recalculate stats and notify clients.
     if (leveled_up) {
         this->RecalcStats();
-        g_NetStru1_main.SendUnitUpdate(this, nullptr, update_mask | UNIT_UPD_COMBAT_STATS, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(this, nullptr, update_mask | UNIT_UPD_COMBAT_STATS, EQUIP_SLOTS_ALL, 0, 0);
     } else {
         if (new_exp != 0) {
-            g_NetStru1_main.SendUnitUpdate(this, nullptr, update_mask, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(this, nullptr, update_mask, EQUIP_SLOTS_ALL, 0, 0);
         }
         // Apply equipment bonuses on top of base skill levels.
         for (int i = 1; i <= 5; i++) {
@@ -2971,8 +2972,8 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
     }
 
     // Trigger periodic save when XP is gained in tournament mode.
-    if (new_exp != 0 && g_Server->multiplayer != 0 && GetTicksMs() - this->pOwner->last_save_tick > 15000) {
-        g_Server->SaveCharacter(this);
+    if (new_exp != 0 && g_Director->server->multiplayer != 0 && GetTicksMs() - this->pOwner->last_save_tick > 15000) {
+        g_Director->server->SaveCharacter(this);
     }
 }
 
@@ -3084,18 +3085,18 @@ void Humanoid::ReviveWithPenalty() {
     if (!(this->pOwner != nullptr && (this->pOwner->flags & GMF_ANY) == GMF_ANY))
     #endif
     for (int32_t i = 1; i < 6; i++) {
-        if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+        if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
             this->hit_values.skill_levels[i] = 70;
             this->experience_per_sphere[i - 1] = ExperienceTable::GetExp(this->hit_values.skill_levels[i]);
             this->experience += this->experience_per_sphere[i - 1];
-        } else if (g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+        } else if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
             this->experience += this->experience_per_sphere[i - 1];
             this->hit_values.skill_levels[i] = ExperienceTable::GetLevel(this->experience_per_sphere[i - 1]);
         } else {
             #ifdef A2TANGAR_HAT
             // player_respawned hook (531278): respawn experience multiplier
             // from config (retail: integer *9/10)
-            this->experience_per_sphere[i - 1] = (uint32_t)(this->experience_per_sphere[i - 1] * Config::RespawnExpMult2);
+            this->experience_per_sphere[i - 1] = (uint32_t)(this->experience_per_sphere[i - 1] * g_Director->config.RespawnExpMult2);
             #else
             this->experience_per_sphere[i - 1] = (this->experience_per_sphere[i - 1] * 9) / 10;
             #endif

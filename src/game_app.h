@@ -144,7 +144,6 @@ extern int32_t g_kbMenuState; //660f48
 
 
 extern GameDataRes g_GameDataRes; //6d0668
-extern PlayersList* g_PlayersList; //6cdb24
 
 int32_t __cdecl Random0N(int32_t n); // 542216 (client: 5296f6) - returns [0, n]
 int32_t __cdecl Random1N(int32_t n); // 54223f (client: 52971f) - returns [1, n]
@@ -247,7 +246,6 @@ extern TxtFile txt_tunes; //660F30
 extern TxtFile txt_patch; //65FFE0
 extern TxtFile g_GlobalMapLocationHints; //660e88
 
-extern ServerConfig g_ServerConfig; //6D15A0
 extern int32_t g_EnableVideo; //62f87c  client:5fb96c
 
 #endif

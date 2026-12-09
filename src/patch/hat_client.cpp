@@ -3,6 +3,7 @@
 // a2mgr/lib/sha1.cpp, and a2mgr/a2mgr.cpp.
 
 #include "hat_client.h"
+#include "../director.h"
 
 #include "netlog.h"
 
@@ -1253,7 +1254,7 @@ void SpawnRestartAndExit(const char* exe_path) {
         if (pi.hProcess != nullptr) {
             CloseHandle(pi.hProcess);
         }
-        Config::ExitingCleanly = true;
+        g_Director->config.ExitingCleanly = true;
         TerminateProcess(GetCurrentProcess(), 0);
         ExitProcess(0);
     }

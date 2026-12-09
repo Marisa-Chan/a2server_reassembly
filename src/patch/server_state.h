@@ -17,5 +17,3 @@ struct ServerState {
     bool ThrottledSave(); // Saves at most once per minute.
     bool Load();
 };
-
-extern ServerState server_state;

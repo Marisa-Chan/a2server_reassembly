@@ -10,6 +10,7 @@
 #include <dbghelp.h> // must be included after windows.h
 
 #include "cli.h"
+#include "director.h"
 
 int       a2_argc;
 const char** a2_argv;
@@ -156,6 +157,7 @@ void SetExceptionFilter() {
 int GameAppWinMain(HINSTANCE hInstance, int nCmdShow);
 
 int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE /*hInstPrev*/, PSTR /*cmdline*/, int cmdshow) {
+    InitPrimaryDirector();
     memset(a2_pioinfo, 0, sizeof(a2_pioinfo));
     memset(a2_mbctype, 0, sizeof(a2_mbctype));
     a2_stdout = stdout;

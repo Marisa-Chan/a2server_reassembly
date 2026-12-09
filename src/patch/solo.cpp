@@ -6,6 +6,7 @@
 
 #include "solo.h"
 
+#include "../director.h"
 #include "../game_app.h"
 #include "../eye.h"
 #include "../inventory.h"
@@ -26,14 +27,9 @@ namespace {
 
 constexpr uint32_t kPoisonedStaple = 0;
 
-// Solo-characters are allowed to pick up bags only from the stapled cells (from mobs they've killed).
-// When a monster leaves a new bag, this cell is stapled with the character ID (hat_char_id1) of the last-hit player.
-// If several different characters killed mobs in the same cell without picking up a bag, the staple is poisoned (0).
-// If a player adds an item to a staple bag (by dying or moving an item), the staple is also poisoned.
-std::unordered_map<uint16_t, uint32_t> staple_cells;
-
 void ClearStaplesForChar(uint32_t char_id)
 {
+    auto& staple_cells = g_Director->staple_cells;
     for (auto it = staple_cells.begin(); it != staple_cells.end();) {
         if (it->second == char_id) {
             it = staple_cells.erase(it);
@@ -67,7 +63,7 @@ void RefreshPlayerInventory(Unit* unit)
     if (unit == nullptr) {
         return;
     }
-    g_NetStru1_main.SendUnitUpdate(unit, unit->pOwner, 0xFFFFFFFFu, 0x0FFB, 0, 0);
+    g_Director->net_main.SendUnitUpdate(unit, unit->pOwner, 0xFFFFFFFFu, 0x0FFB, 0, 0);
 }
 
 } // namespace
@@ -97,12 +93,12 @@ bool IsSoloPlayer(const Unit* unit)
 
 void ClearStapleCells()
 {
-    staple_cells.clear();
+    g_Director->staple_cells.clear();
 }
 
 void ClearStapleCell(uint16_t pos_yx)
 {
-    staple_cells.erase(pos_yx);
+    g_Director->staple_cells.erase(pos_yx);
 }
 
 bool CanUnitPickUpSack(Unit* unit, const Sack* sack)
@@ -125,19 +121,19 @@ bool CanUnitPickUpSack(Unit* unit, const Sack* sack)
     }
 
     uint16_t yx = sack->position->CompatGetYX();
-    auto staple_it = staple_cells.find(yx);
-    if (staple_it == staple_cells.end() || staple_it->second != char_id) {
+    auto staple_it = g_Director->staple_cells.find(yx);
+    if (staple_it == g_Director->staple_cells.end() || staple_it->second != char_id) {
         return false;
     }
 
-    if (IsGigaPlayer(unit) && EASY < Config::ServerID) {
+    if (IsGigaPlayer(unit) && EASY < g_Director->config.ServerID) {
         if (sack->inventory == nullptr) {
             return false;
         }
 
         bool allowed = false;
         for (const Item* item : sack->inventory->items) {
-            if (GigaAllowedToPickup(item, Config::ServerID)) {
+            if (GigaAllowedToPickup(item, g_Director->config.ServerID)) {
                 allowed = true;
                 break;
             }
@@ -157,7 +153,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
     }
 
     // Giga-players are allowed to pick up only certain items: strip forbidden items and gold right before pickup.
-    if (IsGigaPlayer(unit) && EASY < Config::ServerID) {
+    if (IsGigaPlayer(unit) && EASY < g_Director->config.ServerID) {
         uint16_t yx = sack->position->CompatGetYX();
         Printf("[giga] character %s picks up bag at %d. It had %d items and %d money",
                (unit->name).c_str(),
@@ -171,7 +167,7 @@ bool PrepareUnitSackPickup(Unit* unit, Sack* sack)
             auto next_it = it;
             Item* item = *next_it++;
 
-            if (!GigaAllowedToPickup(item, Config::ServerID)) {
+            if (!GigaAllowedToPickup(item, g_Director->config.ServerID)) {
                 Printf("[giga] deleting item in sack at position %d: id=%d, amount=%d, price=%d, effects total=%d",
                        position,
                        static_cast<int>(item->item_id),
@@ -204,15 +200,15 @@ void PoisonStapleCell(const TokenPos* pos)
     if (!pos) {
         return;
     }
-    staple_cells[pos->YX.val] = kPoisonedStaple;
+    g_Director->staple_cells[pos->YX.val] = kPoisonedStaple;
 }
 
 Sack* FindSack(uint16_t pos_yx)
 {
-    if (MapStuff_Instance == nullptr) {
+    if (g_Director->map == nullptr) {
         return nullptr;
     }
-    return MapStuff_Instance->GetSackInCell(pos_yx);
+    return g_Director->map->GetSackInCell(pos_yx);
 }
 
 void StapleCellOnMobKill(Unit* killed_unit)
@@ -223,6 +219,7 @@ void StapleCellOnMobKill(Unit* killed_unit)
 
     uint16_t position = killed_unit->position->YX.val;
 
+    auto& staple_cells = g_Director->staple_cells;
     Unit* killer = killed_unit->last_hit_by;
     if (killer == nullptr || killer->pOwner == nullptr || killer->pOwner->player_id < 16 || killer->pOwner->hat_char_id1 == kPoisonedStaple) {
         staple_cells[position] = kPoisonedStaple;

@@ -1,6 +1,7 @@
 // Ported from srvmgr/circle.cpp.
 
 #include "circle.h"
+#include "../director.h"
 
 #include "config_new.h"
 
@@ -79,8 +80,8 @@ int IncreaseDamage(Unit* attacker, Unit* target, int damage) {
         return damage;
     }
 
-    double multiplier = 1 + Multiplier(circle_number, Config::ServerID);
-    int bonus = Bonus(circle_number, Config::ServerID);
+    double multiplier = 1 + Multiplier(circle_number, g_Director->config.ServerID);
+    int bonus = Bonus(circle_number, g_Director->config.ServerID);
     return static_cast<int>(damage * multiplier + bonus);
 }
 

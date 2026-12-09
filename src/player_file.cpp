@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "core/dir_finder.h"
+#include "director.h"
 #include "file.h"
 #include "game_app.h"
 #include "packet.h"
@@ -159,16 +160,6 @@ void WriteStatsSection(BinaryFile& file, FileSectionStats* stats) {
     }
 }
 
-// Static buffers for ParsePlayerFile
-PacketUnitStateVec s_equip_packet;
-PacketUnitStateVec s_inv_packet;
-FileSectionBasicInfo s_basic_info_buf;
-FileSectionStats s_stats_buf;
-uint8_t s_kill_stats_buf[kKillStatsSize];
-uint8_t s_section_40a_buf[kKillStatsSize];
-uint32_t s_section_40a_size;
-uint8_t s_compressed_buf[kKillStatsSize];
-
 // split from 4f62e6 (client: 4f7585)
 void MaybeSkipRandomByte(BinaryFile& file, uint16_t key, uint16_t mask) {
     if ((key & mask) != 0) {
@@ -186,74 +177,76 @@ bool ReadDecryptAndVerify(BinaryFile& file, const PlayerFileSectionHeader& heade
 
 // split from 4f62e6 (client: 4f7585)
 bool ReadStatsSection(BinaryFile& file, const PlayerFileSectionHeader& header) {
+    FileSectionStats& stats_buf = g_Director->player_file.stats_buf;
     MaybeSkipRandomByte(file, header.key, 0x0001);
-    file.Read(&s_stats_buf.monster_kills, 4);
-    s_stats_buf.monster_kills ^= 0x01529251;
+    file.Read(&stats_buf.monster_kills, 4);
+    stats_buf.monster_kills ^= 0x01529251;
 
     MaybeSkipRandomByte(file, header.key, 0x0002);
-    file.Read(&s_stats_buf.player_kills, 4);
-    s_stats_buf.player_kills += s_stats_buf.monster_kills * 5 + 0x13141516;
+    file.Read(&stats_buf.player_kills, 4);
+    stats_buf.player_kills += stats_buf.monster_kills * 5 + 0x13141516;
 
     MaybeSkipRandomByte(file, header.key, 0x0004);
-    file.Read(&s_stats_buf.frags, 4);
-    s_stats_buf.frags += s_stats_buf.player_kills * 7 + 0x00ABCDEF;
+    file.Read(&stats_buf.frags, 4);
+    stats_buf.frags += stats_buf.player_kills * 7 + 0x00ABCDEF;
 
     MaybeSkipRandomByte(file, header.key, 0x0008);
-    file.Read(&s_stats_buf.deaths, 4);
-    s_stats_buf.deaths ^= 0x17FF12AA;
+    file.Read(&stats_buf.deaths, 4);
+    stats_buf.deaths ^= 0x17FF12AA;
 
     MaybeSkipRandomByte(file, header.key, 0x0010);
-    file.Read(&s_stats_buf.money, 4);
-    s_stats_buf.money += s_stats_buf.monster_kills * 3 - 0x21524542;
+    file.Read(&stats_buf.money, 4);
+    stats_buf.money += stats_buf.monster_kills * 3 - 0x21524542;
 
     MaybeSkipRandomByte(file, header.key, 0x0020);
-    file.Read(&s_stats_buf.body, 1);
-    s_stats_buf.body += static_cast<uint8_t>(s_stats_buf.money * 0x11 + s_stats_buf.monster_kills * 0x13);
+    file.Read(&stats_buf.body, 1);
+    stats_buf.body += static_cast<uint8_t>(stats_buf.money * 0x11 + stats_buf.monster_kills * 0x13);
 
     MaybeSkipRandomByte(file, header.key, 0x0040);
-    file.Read(&s_stats_buf.reaction, 1);
-    s_stats_buf.reaction += static_cast<uint8_t>(s_stats_buf.body * 3);
+    file.Read(&stats_buf.reaction, 1);
+    stats_buf.reaction += static_cast<uint8_t>(stats_buf.body * 3);
 
     MaybeSkipRandomByte(file, header.key, 0x0080);
-    file.Read(&s_stats_buf.mind, 1);
-    s_stats_buf.mind += static_cast<uint8_t>(s_stats_buf.body + s_stats_buf.reaction * 5);
+    file.Read(&stats_buf.mind, 1);
+    stats_buf.mind += static_cast<uint8_t>(stats_buf.body + stats_buf.reaction * 5);
 
     MaybeSkipRandomByte(file, header.key, 0x0100);
-    file.Read(&s_stats_buf.spirit, 1);
-    s_stats_buf.spirit += static_cast<uint8_t>(s_stats_buf.body * 7 + s_stats_buf.mind * 9);
+    file.Read(&stats_buf.spirit, 1);
+    stats_buf.spirit += static_cast<uint8_t>(stats_buf.body * 7 + stats_buf.mind * 9);
 
     MaybeSkipRandomByte(file, header.key, 0x4000);
-    file.Read(&s_stats_buf.spells, 4);
-    s_stats_buf.spells -= 0x10121974;
+    file.Read(&stats_buf.spells, 4);
+    stats_buf.spells -= 0x10121974;
 
     MaybeSkipRandomByte(file, header.key, 0x2000);
-    file.Read(&s_stats_buf.active_spell, 4);
+    file.Read(&stats_buf.active_spell, 4);
 
     for (int32_t i = 0; i < 5; i++) {
         MaybeSkipRandomByte(file, header.key, 0x200 << i);
-        file.Read(&s_stats_buf.experience[i], 4);
+        file.Read(&stats_buf.experience[i], 4);
         if (i == 0) {
-            s_stats_buf.experience[i] ^= 0xDADEDADE;
+            stats_buf.experience[i] ^= 0xDADEDADE;
         } else {
-            s_stats_buf.experience[i] -= s_stats_buf.experience[i - 1] * 0x771;
+            stats_buf.experience[i] -= stats_buf.experience[i - 1] * 0x771;
         }
     }
 
-    return CalcChecksum(reinterpret_cast<uint8_t*>(&s_stats_buf), sizeof(FileSectionStats)) == header.checksum;
+    return CalcChecksum(reinterpret_cast<uint8_t*>(&stats_buf), sizeof(FileSectionStats)) == header.checksum;
 }
 
 // split from 4f62e6 (client: 4f7585)
 bool ReadCompressedKillStats(BinaryFile& file, const PlayerFileSectionHeader& header) {
-    file.Read(s_compressed_buf, header.size);
-    DecryptEncryptedData(s_compressed_buf, header.size, header.key);
-    if (CalcChecksum(s_compressed_buf, header.size) != header.checksum) {
+    uint8_t* compressed_buf = g_Director->player_file.compressed_buf;
+    file.Read(compressed_buf, header.size);
+    DecryptEncryptedData(compressed_buf, header.size, header.key);
+    if (CalcChecksum(compressed_buf, header.size) != header.checksum) {
         return false;
     }
 
-    uint32_t uncompressed_size = *reinterpret_cast<uint32_t*>(s_compressed_buf);
+    uint32_t uncompressed_size = *reinterpret_cast<uint32_t*>(compressed_buf);
     uint8_t* temp = new uint8_t[uncompressed_size];
 
-    uint8_t* read_ptr = s_compressed_buf + 4;
+    uint8_t* read_ptr = compressed_buf + 4;
     int32_t read_offset = 4;
     uint8_t* write_ptr = temp;
 
@@ -275,7 +268,7 @@ bool ReadCompressedKillStats(BinaryFile& file, const PlayerFileSectionHeader& he
         }
     }
 
-    std::memcpy(s_kill_stats_buf, temp, uncompressed_size);
+    std::memcpy(g_Director->player_file.kill_stats_buf, temp, uncompressed_size);
     delete[] temp;
     return true;
 }
@@ -338,7 +331,7 @@ void WriteKillStatsSection(BinaryFile& file, uint8_t* kill_stats) {
 // Stats section from the most recent ParsePlayerFile call (client 0x6995a8 twin).
 // Outside the anonymous namespace so the Tangar client patch can reach it.
 FileSectionStats* GetParsedPlayerStats() {
-    return &s_stats_buf;
+    return &g_Director->player_file.stats_buf;
 }
 
 // 4f53ea (client: 4f6969)
@@ -417,7 +410,7 @@ int32_t __cdecl WritePlayerFile(const char* filename, FileSectionBasicInfo* basi
 
 #ifndef A2CLIENT
     // part_of_save hook (4F62B1): log character save completion under SVL_SAVES.
-    if (Config::LogMode & SVL_SAVES) {
+    if (g_Director->config.LogMode & SVL_SAVES) {
         Printf("Saved successfully!");
     }
 #endif
@@ -450,12 +443,13 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
         PlayerFileSectionHeader header = {};
         file->Read(&header, sizeof(header));
 
+        Director::PlayerFileScratch& pf = g_Director->player_file;
         switch (header.tag) {
             case player_file::SEC_BASIC_INFO: {
-                if (!ReadDecryptAndVerify(*file, header, reinterpret_cast<uint8_t*>(&s_basic_info_buf))) {
+                if (!ReadDecryptAndVerify(*file, header, reinterpret_cast<uint8_t*>(&pf.basic_info_buf))) {
                     return 0;
                 }
-                *basic_info = &s_basic_info_buf;
+                *basic_info = &pf.basic_info_buf;
                 break;
             }
             case player_file::SEC_STATS: {
@@ -465,45 +459,45 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
 #ifdef A2TANGAR_HAT
                 // imp_FixExperience hook (4F6888): clamp loaded sphere XP and money.
                 for (int i = 0; i < 5; i++) {
-                    if (s_stats_buf.experience[i] > MAX_EXP_ON_SKILL) {
-                        s_stats_buf.experience[i] = MAX_EXP_ON_SKILL;
+                    if (pf.stats_buf.experience[i] > g_Director->config.max_exp_on_skill) {
+                        pf.stats_buf.experience[i] = g_Director->config.max_exp_on_skill;
                     }
                 }
-                if (s_stats_buf.money > 0x7FFFFFFFu) {
-                    s_stats_buf.money = 0x7FFFFFFFu;
+                if (pf.stats_buf.money > 0x7FFFFFFFu) {
+                    pf.stats_buf.money = 0x7FFFFFFFu;
                 }
 #endif
-                *stats = &s_stats_buf;
+                *stats = &pf.stats_buf;
                 break;
             }
             case player_file::SEC_KILL_STATS: {
                 if (!ReadCompressedKillStats(*file, header)) {
                     return 0;
                 }
-                *kill_stats = s_kill_stats_buf;
+                *kill_stats = pf.kill_stats_buf;
                 break;
             }
             case player_file::SEC_INVENTORY: {
-                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&s_inv_packet))) {
+                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.inv_packet))) {
                     return 0;
                 }
-                *inventory = &s_inv_packet;
+                *inventory = &pf.inv_packet;
                 break;
             }
             case player_file::SEC_UNKNOWN_40A: {
-                if (!ReadDecryptAndVerify(*file, header, s_section_40a_buf)) {
+                if (!ReadDecryptAndVerify(*file, header, pf.section_40a_buf)) {
                     return 0;
                 }
-                s_section_40a_size = header.size;
-                *section_40a = s_section_40a_buf;
-                *size_40a = s_section_40a_size;
+                pf.section_40a_size = header.size;
+                *section_40a = pf.section_40a_buf;
+                *size_40a = pf.section_40a_size;
                 break;
             }
             case player_file::SEC_EQUIPMENT: {
-                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&s_equip_packet))) {
+                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.equip_packet))) {
                     return 0;
                 }
-                *equipment = &s_equip_packet;
+                *equipment = &pf.equip_packet;
                 break;
             }
             default:

@@ -1,21 +1,16 @@
 #include "token.h"
+#include "director.h"
 #include "server.h"
 #include "game_app.h"
 
-//6b16a8
-TerrainMap* MapStuff_Instance = nullptr;
-
-//70a7e0
-BitSet<0x6000> g_buildingIdSet;
-
 // 509cfb (client: 501896)
-void BldIdSet_Set(uint32_t index) { g_buildingIdSet.Set(index); }
+void BldIdSet_Set(uint32_t index) { g_Director->building_id_set.Set(index); }
 // 509d4c (client: 5018e7)
-void BldIdSet_Unset(uint32_t index) { g_buildingIdSet.Unset(index); }
+void BldIdSet_Unset(uint32_t index) { g_Director->building_id_set.Unset(index); }
 // 509cd8 (client: 501873)
-void BldIdSet_Clear() { g_buildingIdSet.Clear(); }
+void BldIdSet_Clear() { g_Director->building_id_set.Clear(); }
 // 509d9f (client: 50193a)
-uint32_t BldIdSet_AllocBit() { return g_buildingIdSet.AllocBit(); }
+uint32_t BldIdSet_AllocBit() { return g_Director->building_id_set.AllocBit(); }
 
 
 // 58a4b1 (client: 559961)
@@ -136,7 +131,7 @@ void TokenPos::FixupInstance() {
     }
 
     TerrainMap* stuf = nullptr;
-    if (MapLookup(g_Server->saved_ptr_map, this->pInstance, *(void**)&stuf)) {
+    if (MapLookup(g_Director->server->saved_ptr_map, this->pInstance, *(void**)&stuf)) {
         this->pInstance = stuf;
     }
 }
@@ -178,7 +173,7 @@ int32_t TokenPos::IsAtCellCenter() {
 // 5280ad (client: 517084)
 Token::Token() {
     this->pOwner = nullptr;
-    this->position = new TokenPos(0, MapStuff_Instance);
+    this->position = new TokenPos(0, g_Director != nullptr ? g_Director->map : nullptr);
     this->sent_to_mask = 0;
     this->worth = 0;
     this->building_id = 0;
@@ -306,12 +301,12 @@ void Token::Serialize(BinaryArchive& ar) {
         ar.Read(&this->worth, 4);
         void* ptr = nullptr;
         ar.Read(&ptr, 4); //32
-        g_Server->saved_ptr_map[ptr] = this;
+        g_Director->server->saved_ptr_map[ptr] = this;
 
         ar.Read(&ptr, 4);//32
 
         void* remapped_owner = nullptr;
-        if (MapLookup(g_Server->saved_ptr_map, ptr, remapped_owner)) {
+        if (MapLookup(g_Director->server->saved_ptr_map, ptr, remapped_owner)) {
             this->pOwner = (Player*)remapped_owner;
         } else {
             this->pOwner = nullptr;

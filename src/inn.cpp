@@ -1,4 +1,5 @@
 #include "inn.h"
+#include "director.h"
 
 #include <algorithm>
 #include <array>
@@ -105,10 +106,10 @@ void Inn::InnCreateQuests(Player* player) {
     }
 
     // ---- Early-out conditions ----
-    if (g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+    if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
         return;
     }
-    if (g_QuestMap.OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, player->player_id, this->building_id) != 0) {
+    if (g_Director->quest_map.OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, player->player_id, this->building_id) != 0) {
         return;
     }
     if (this->HasQuest(player)) {
@@ -137,11 +138,11 @@ void Inn::InnCreateQuests(Player* player) {
 #endif
 
     // ---- Map width and distance thresholds (kept as 32-bit values, 562479-56249f) ----
-    int32_t map_width = MapStuff_Instance->map_width;
+    int32_t map_width = g_Director->map->map_width;
     int32_t dist_threshold  = (map_width - 16 < 128) ? 64 : map_width / 2;
     uint8_t dist_threshold2 = 64;
 
-    BuildingsList* building_list = g_Server->object_lists->building_list;
+    BuildingsList* building_list = g_Director->server->object_lists->building_list;
 
     // =====================================================================
     //  KillN (vtable: 60F9C0)
@@ -157,8 +158,8 @@ void Inn::InnCreateQuests(Player* player) {
         static const int FACE_MAX = 5;
         int counts[FACE_MAX][TYPE_MAX] = {};
 
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (!p->is_ai) {
                 continue;
@@ -292,8 +293,8 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Unit*> candidates;
 
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (!p->is_ai || p == this->pOwner) {
                 continue;
@@ -358,8 +359,8 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Group*> candidates;
 
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (!p->is_ai || p == this->pOwner) {
                 continue;
@@ -374,7 +375,7 @@ void Inn::InnCreateQuests(Player* player) {
 #ifdef A2TANGAR_HAT
                 // remove_existing_group_quests_wrapper hook (563355):
                 // groups already covered by a live quest are skipped
-                if (Config::AllowOnlyOneQuest_KillTheGroup && tangar_quests::HasQuestForMonsterGroup(player, grp->group_id)) {
+                if (g_Director->config.AllowOnlyOneQuest_KillTheGroup && tangar_quests::HasQuestForMonsterGroup(player, grp->group_id)) {
                     continue;
                 }
 #endif
@@ -389,7 +390,7 @@ void Inn::InnCreateQuests(Player* player) {
                     if (this->position->Distance(u->position) >= dist_threshold) {
                         continue;
                     }
-                    if (g_QuestMap.OnEvent(Quest::EVENT_QUERY_GROUP_ACTIVE, grp->group_id, 0)) {
+                    if (g_Director->quest_map.OnEvent(Quest::EVENT_QUERY_GROUP_ACTIVE, grp->group_id, 0)) {
                         continue;
                     }
 #ifdef A2TANGAR_HAT
@@ -432,7 +433,7 @@ void Inn::InnCreateQuests(Player* player) {
             avg_x /= count;
             avg_y /= count;
 
-            TokenPos pos(avg_x, avg_y, g_World->map_stuff);
+            TokenPos pos(avg_x, avg_y, g_Director->world->map_stuff);
             Building* near_building = building_list->FindClosest(&pos);
 
             int32_t obj = grp->group_id;
@@ -457,13 +458,13 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Unit*> candidates;
 
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (!p->is_ai) {
                 continue;
             }
-            if (!(g_World->diplomacy.diplomacy[player->player_id][p->player_id] & DIPLO_WAR)) {
+            if (!(g_Director->world->diplomacy.diplomacy[player->player_id][p->player_id] & DIPLO_WAR)) {
                 continue;
             }
 
@@ -490,7 +491,7 @@ void Inn::InnCreateQuests(Player* player) {
                 if (def <= def_min || def >= def_max) {
                     continue;
                 }
-                if (g_QuestMap.OnEvent(Quest::EVENT_QUERY_UNIT_ACTIVE, u->building_id, 0)) {
+                if (g_Director->quest_map.OnEvent(Quest::EVENT_QUERY_UNIT_ACTIVE, u->building_id, 0)) {
                     continue;
                 }
 
@@ -519,13 +520,13 @@ void Inn::InnCreateQuests(Player* player) {
     {
         std::vector<Group*> candidates;
 
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (!p->is_ai) {
                 continue;
             }
-            if (!(g_World->diplomacy.diplomacy[player->player_id][p->player_id] & DIPLO_WAR)) {
+            if (!(g_Director->world->diplomacy.diplomacy[player->player_id][p->player_id] & DIPLO_WAR)) {
                 continue;
             }
 
@@ -549,7 +550,7 @@ void Inn::InnCreateQuests(Player* player) {
                     if (this->position->Distance(u->position) >= dist_threshold2) {
                         continue;
                     }
-                    if (g_QuestMap.OnEvent(Quest::EVENT_QUERY_GROUP_ACTIVE, grp->group_id, 0)) {
+                    if (g_Director->quest_map.OnEvent(Quest::EVENT_QUERY_GROUP_ACTIVE, grp->group_id, 0)) {
                         continue;
                     }
                     candidates.push_back(grp);
@@ -593,20 +594,20 @@ void Inn::InnCreateQuests(Player* player) {
         };
         std::vector<EscortCandidate> candidates;
 
-        if (IntSize(g_QuestMap.glues_map) >= 2 && this->pOwner != nullptr) {
+        if (IntSize(g_Director->quest_map.glues_map) >= 2 && this->pOwner != nullptr) {
             auto& owner_units = this->pOwner->unit_list->unit_list;
             for (auto upos = owner_units.begin(); upos != owner_units.end();) {
                 Unit* u = *upos++;
                 if (!u->quest_escort_mark || u->decay != Unit::DECAY_ALIVE) {
                     continue;
                 }
-                if (g_QuestMap.OnEvent(Quest::EVENT_QUERY_UNIT_ACTIVE, u->building_id, 0)) {
+                if (g_Director->quest_map.OnEvent(Quest::EVENT_QUERY_UNIT_ACTIVE, u->building_id, 0)) {
                     continue;
                 }
 
                 std::vector<int32_t> dest_inns;
-                auto gpos = g_QuestMap.glues_map.begin();
-                while (gpos != g_QuestMap.glues_map.end()) {
+                auto gpos = g_Director->quest_map.glues_map.begin();
+                while (gpos != g_Director->quest_map.glues_map.end()) {
                     uint32_t inn_id = 0;
                     QuestInnGlue* glue = nullptr;
                     auto _cur_gpos = gpos++; inn_id = _cur_gpos->first; glue = _cur_gpos->second;
@@ -640,7 +641,7 @@ void Inn::InnCreateQuests(Player* player) {
 #else
         std::vector<Unit*> candidates;
 
-        int escort_dest = g_QuestMap.PickRandomOtherInn(this->building_id);
+        int escort_dest = g_Director->quest_map.PickRandomOtherInn(this->building_id);
         if (escort_dest != 0 && this->pOwner != nullptr) {
             auto& owner_units = this->pOwner->unit_list->unit_list;
             for (auto upos = owner_units.begin(); upos != owner_units.end();) {
@@ -648,7 +649,7 @@ void Inn::InnCreateQuests(Player* player) {
                 if (!u->quest_escort_mark || u->decay != Unit::DECAY_ALIVE) {
                     continue;
                 }
-                if (g_QuestMap.OnEvent(Quest::EVENT_QUERY_UNIT_ACTIVE, u->building_id, 0)) {
+                if (g_Director->quest_map.OnEvent(Quest::EVENT_QUERY_UNIT_ACTIVE, u->building_id, 0)) {
                     continue;
                 }
                 candidates.push_back(u);
@@ -701,13 +702,13 @@ void Inn::InnCreateQuests(Player* player) {
         struct Candidate { Player* p; Building* b; };
         std::vector<Candidate> candidates;
 
-        auto pos = g_PlayersList->list.begin();
-        while (pos != g_PlayersList->list.end()) {
+        auto pos = g_Director->players->list.begin();
+        while (pos != g_Director->players->list.end()) {
             Player* p = *pos++;
             if (!p->is_ai || !this->pOwner) {
                 continue;
             }
-            if (!(g_World->diplomacy.diplomacy[this->pOwner->player_id][p->player_id] & DIPLO_WAR)) {
+            if (!(g_Director->world->diplomacy.diplomacy[this->pOwner->player_id][p->player_id] & DIPLO_WAR)) {
                 continue;
             }
             if (!p->quest_ai) {
@@ -753,7 +754,7 @@ void Inn::InnCreateQuests(Player* player) {
 #ifdef A2TANGAR_HAT
         int32_t dest_id = 0;
 #else
-        int32_t dest_id = g_QuestMap.PickRandomOtherInn(this->building_id);
+        int32_t dest_id = g_Director->quest_map.PickRandomOtherInn(this->building_id);
 #endif
         if (dest_id != 0) {
             Building* target_building = building_list->FindById(dest_id);
@@ -779,7 +780,7 @@ void Inn::InnCreateQuests(Player* player) {
     //  DeliverItem (vtable: 60F918)
     // =====================================================================
     {
-        int32_t dest_id = g_QuestMap.PickRandomOtherInn(this->building_id);
+        int32_t dest_id = g_Director->quest_map.PickRandomOtherInn(this->building_id);
         if (dest_id != 0 && this->delivery_item_id != 0) {
             Quest* q = MakeActiveQuest(this, new QuestDeliverItem());
             int32_t reward = static_cast<int32_t>(player->main_unit->experience) / 100;
@@ -851,7 +852,7 @@ void Inn::RegenTick() {
     // Phase 2: Tick the quest-roll counter; when it exceeds the interval and the
     // visitor has left, refresh candidate quests and reset the counter.
 #ifndef A2CLIENT
-    uint32_t roll_interval = Config::QuestRollInterval;
+    uint32_t roll_interval = g_Director->config.QuestRollInterval;
     auto quest_it = this->quest_map_per_player.begin();
     while (quest_it != this->quest_map_per_player.end()) {
         auto cur_it = quest_it++;
@@ -980,8 +981,8 @@ void Inn::InnReward(Player* player) {
     int reward = 0;
 
     // Find completed quest for this player at this inn.
-    auto pos = g_QuestMap.quests_map.begin();
-    while (pos != g_QuestMap.quests_map.end()) {
+    auto pos = g_Director->quest_map.quests_map.begin();
+    while (pos != g_Director->quest_map.quests_map.end()) {
         uint32_t key;
         Quest* quest;
         auto _cur_pos = pos++; key = _cur_pos->first; quest = _cur_pos->second;
@@ -1003,8 +1004,8 @@ void Inn::InnReward(Player* player) {
 #ifdef A2TANGAR_HAT
     // bound_quest_reward hook (565406): configurable reward bounds
     // (defaults equal the retail constants)
-    max_quest_reward = Config::MaxQuestReward;
-    min_quest_reward = Config::MinQuestReward;
+    max_quest_reward = g_Director->config.MaxQuestReward;
+    min_quest_reward = g_Director->config.MinQuestReward;
 #endif
 
     if (reward > max_quest_reward) {
@@ -1162,8 +1163,8 @@ void Inn::InnReward(Player* player) {
         // set_*_max_parameters_taking_potion hooks (566149/56617A/5661B6/
         // 5661EA): the stat-potion caps come from config
         const MainCharacterParameters& caps = is_fighter
-            ? (is_female ? Config::WarriorFemaleMaxParameters : Config::WarriorMaleMaxParameters)
-            : (is_female ? Config::MageFemaleMaxParameters : Config::MageMaleMaxParameters);
+            ? (is_female ? g_Director->config.WarriorFemaleMaxParameters : g_Director->config.WarriorMaleMaxParameters)
+            : (is_female ? g_Director->config.MageFemaleMaxParameters : g_Director->config.MageMaleMaxParameters);
         max_body = caps.Body;
         max_reaction = caps.Reaction;
         max_mind = caps.Mind;
@@ -1227,9 +1228,9 @@ void Inn::InnReward(Player* player) {
     // --- Phase 9: Experience ---
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
     // skip_experience_reward hook (5666C1)
-    if (!tangar_quests::SkipExperienceReward() && g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
+    if (!tangar_quests::SkipExperienceReward() && g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
 #else
-    if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
 #endif
         Item* experience = new Item();
         experience->item_id = ItemId::REWARD_EXP;
@@ -1425,8 +1426,8 @@ void Inn::InnReward(Player* player) {
 
 // 567a25 (client: 53ddf5) - Find active quest for player at this inn.
 Quest* Inn::FindActiveQuest(Player* player) {
-    auto quest_it = g_QuestMap.quests_map.begin();
-    while (quest_it != g_QuestMap.quests_map.end()) {
+    auto quest_it = g_Director->quest_map.quests_map.begin();
+    while (quest_it != g_Director->quest_map.quests_map.end()) {
         uint32_t key;
         Quest* quest;
         auto _cur_quest_it = quest_it++; key = _cur_quest_it->first; quest = _cur_quest_it->second;
@@ -1444,12 +1445,12 @@ void Inn::UpdateQuests(Unit* unit) {
     Quest* quest = this->FindActiveQuest(player);
     if (quest == nullptr) {
         this->InnCreateQuests(player);
-        g_NetStru1_main.SendPlayerQuests(this->quest_map, player, 1);
+        g_Director->net_main.SendPlayerQuests(this->quest_map, player, 1);
     } else {
         this->InnReward(player);
         Inventory* inventory = nullptr;
         if (MapLookup(this->rewards_per_player, player->player_id, inventory)) {
-            g_NetStru1_main.SendShopTable(unit, inventory, player, ITEM_LIST_INN_REWARDS);
+            g_Director->net_main.SendShopTable(unit, inventory, player, ITEM_LIST_INN_REWARDS);
         }
     }
 #ifndef A2CLIENT
@@ -1459,7 +1460,7 @@ void Inn::UpdateQuests(Unit* unit) {
 #else
     this->unit_list.AddTail(unit);
 #endif
-    if (g_Server->multiplayer != 0) {
+    if (g_Director->server->multiplayer != 0) {
         unit->RemoveFromMap();
     }
 }
@@ -1467,14 +1468,14 @@ void Inn::UpdateQuests(Unit* unit) {
 // 567c21 (client: 53dec1)
 void Inn::DeleteCompletedQuests(Player* player) {
     std::vector<Quest*> failed;
-    for (const auto& kv : g_QuestMap.quests_map) {
+    for (const auto& kv : g_Director->quest_map.quests_map) {
         Quest* quest = kv.second;
         if (quest && quest->quest_data.player_id == player->player_id && quest->quest_data.building_id == this->building_id && quest->quest_data.state == Quest::STATE_FAILED) {
             failed.push_back(quest);
         }
     }
     for (Quest* quest : failed) {
-        g_QuestMap.UnregisterQuest(quest);
+        g_Director->quest_map.UnregisterQuest(quest);
         delete quest;
     }
 }
@@ -1504,14 +1505,14 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
     }
 
     // Notify if server field is set
-    if (g_Server->multiplayer != 0) {
+    if (g_Director->server->multiplayer != 0) {
         humanoid->ReturnToMap();
     }
 
     // Special cancel sentinel?
     if (id == Inn::EXIT_CANCEL_QUEST) {
-        int32_t result = g_QuestMap.OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, humanoid->pOwner->player_id, this->building_id);
-        g_QuestMap.OnEvent(Quest::EVENT_FORCE_FAIL, result, 0);
+        int32_t result = g_Director->quest_map.OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, humanoid->pOwner->player_id, this->building_id);
+        g_Director->quest_map.OnEvent(Quest::EVENT_FORCE_FAIL, result, 0);
         return;
     }
 
@@ -1531,18 +1532,18 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                 // Process the quest
                 qm->UnregisterQuest(this->active_quest);
                 this->active_quest->quest_data.state = Quest::STATE_IN_WORK;
-                g_QuestMap.RegisterQuest(this->active_quest);
-                g_NetStru1_main.SendPlayerQuests(&g_QuestMap, humanoid->pOwner, 0);
-                g_NetStru1_main.SendTeamNotify(QuestMap::FLAG_ACCEPTED, 0, humanoid->pOwner);
+                g_Director->quest_map.RegisterQuest(this->active_quest);
+                g_Director->net_main.SendPlayerQuests(&g_Director->quest_map, humanoid->pOwner, 0);
+                g_Director->net_main.SendTeamNotify(QuestMap::FLAG_ACCEPTED, 0, humanoid->pOwner);
 
                 int32_t kind = this->active_quest->Kind();
                 switch (kind) {
                     case Quest::KIND_ESCORT: { // Escort
-                        Unit* escort_unit = g_ServerUnits->FindById(this->active_quest->quest_data.obj);
+                        Unit* escort_unit = g_Director->server_units->FindById(this->active_quest->quest_data.obj);
                         if (escort_unit == nullptr || humanoid == nullptr) {
-                            g_QuestMap.UnregisterQuest(this->active_quest);
+                            g_Director->quest_map.UnregisterQuest(this->active_quest);
                         } else {
-                            g_Server->object_lists->TransferUnitOwnership(escort_unit, humanoid->pOwner);
+                            g_Director->server->object_lists->TransferUnitOwnership(escort_unit, humanoid->pOwner);
                         }
                         break;
                     }
@@ -1550,7 +1551,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         uint8_t subtype = this->active_quest->quest_data.obj;
                         Item* new_item = new Item(item_slot::magic_item, subtype);
                         humanoid->inventory->PutItemIntoBagAtDefault(new_item);
-                        g_NetStru1_main.SendUnitUpdate(humanoid, humanoid->pOwner, UNIT_UPD_INVENTORY_WEIGHT, EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(humanoid, humanoid->pOwner, UNIT_UPD_INVENTORY_WEIGHT, EQUIP_SLOTS_ALL, 0, 0);
                         break;
                     }
                     case Quest::KIND_DELIVER_MAIL: { // DeliverMail
@@ -1559,21 +1560,21 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                     }
                     case Quest::KIND_INTERCEPT_UNIT: { // Intercept unit
                         uint16_t unit_id = this->active_quest->quest_data.obj;
-                        Unit* target_unit = g_ServerUnits->FindById(unit_id);
+                        Unit* target_unit = g_Director->server_units->FindById(unit_id);
                         if (target_unit == nullptr) {
-                            g_QuestMap.UnregisterQuest(this->active_quest);
+                            g_Director->quest_map.UnregisterQuest(this->active_quest);
                         } else {
                             target_unit->group->order_state->active = 1;
                             uint8_t y = this->position->GetY();
                             uint8_t x = this->position->GetX();
-                            g_World->GroupAttackMoveCommand(target_unit->group, x, y);
+                            g_Director->world->GroupAttackMoveCommand(target_unit->group, x, y);
                         }
                         break;
                     }
                     case Quest::KIND_INTERCEPT_GROUP: { // Intercept group
-                        auto ppos = g_PlayersList->list.begin();
+                        auto ppos = g_Director->players->list.begin();
                         Player* pl = nullptr;
-                        while (ppos != g_PlayersList->list.end()) {
+                        while (ppos != g_Director->players->list.end()) {
                             pl = *ppos++;
                             if (pl->is_ai) {
                                 auto gpos = pl->group_list->groups.begin();
@@ -1584,7 +1585,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                                         grp->order_state->active = 1;
                                         uint8_t y = this->position->GetY();
                                         uint8_t x = this->position->GetX();
-                                        g_World->GroupAttackMoveCommand(grp, x, y);
+                                        g_Director->world->GroupAttackMoveCommand(grp, x, y);
                                         pl = nullptr;
                                         found_group = true;
                                         break;
@@ -1623,7 +1624,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         uint8_t x = humanoid->position->GetX();
                         int placed = new_unit->PlaceOnMap(x, y, 5);
                         if (placed != 0) {
-                            g_ServerUnits->AddTailAllocId(new_unit);
+                            g_Director->server_units->AddTailAllocId(new_unit);
                             new_unit->pOwner = humanoid->pOwner;
                             humanoid->pOwner->unit_list->AddTail(new_unit);
 
@@ -1632,9 +1633,9 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                             grp_list.push_back(new_group);
 
                             new_group->AddUnit(new_unit);
-                            g_World->ResetUnitToHold(new_unit);
-                            g_World->ProcessAnimateDeadGroup(new_group);
-                            g_NetStru1_main.SendUnitUpdate(new_unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+                            g_Director->world->ResetUnitToHold(new_unit);
+                            g_Director->world->ProcessAnimateDeadGroup(new_group);
+                            g_Director->net_main.SendUnitUpdate(new_unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
                         } else {
                             // Placement failed вЂ” clean up
                             delete new_unit;
@@ -1646,7 +1647,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                     int32_t carry = 0;
 #ifdef A2TANGAR_HAT
                     // imp_Experience7 hook (5610DC): raise skill XP cap to MAX_SKILL.
-                    int32_t max_skill_exp = ExperienceTable::GetExp(MAX_SKILL);
+                    int32_t max_skill_exp = ExperienceTable::GetExp(g_Director->config.max_skill);
 #else
                     int32_t max_skill_exp = ExperienceTable::GetExp(100);
 #endif
@@ -1672,7 +1673,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
 
                             int32_t new_level = ExperienceTable::GetLevel(humanoid->experience_per_sphere[sphere - 1]);
                             if (new_level > humanoid->base_hit_values.skill_levels[sphere]) {
-                                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, sphere, humanoid->pOwner);
+                                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_SPHERE_LEVELUP, sphere, humanoid->pOwner);
 
                                 int16_t clamped_level;
                                 humanoid->base_hit_values.skill_levels[sphere] = new_level;
@@ -1691,7 +1692,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                     for (int32_t sphere = 1; sphere <= 5; sphere++) {
                         humanoid->experience += humanoid->experience_per_sphere[sphere - 1];
                     }
-                    g_NetStru1_main.SendUnitUpdate(humanoid, nullptr, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                    g_Director->net_main.SendUnitUpdate(humanoid, nullptr, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
                 } else if (item_hash == ItemId::REWARD_GOLD) {
                     // ---- Money reward ----
                     humanoid->pOwner->AddMoney(((uint32_t)item->count) * Inn::REWARD_GOLD_UNIT, 0);
@@ -1703,7 +1704,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         // Not last item --- just give it to the unit
                         item->TokenID = 1;
                         humanoid->inventory->PutItemIntoBagAtDefault(item);
-                        g_NetStru1_main.SendUnitUpdate(humanoid, nullptr, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(humanoid, nullptr, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
                     } else {
                         // Last item --- try to equip it, so `equipped` would be the item that was on the player before.
                         Item* equipped = item->Equip(humanoid);
@@ -1726,12 +1727,12 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                                 delete equipped;
                             }
 #endif
-                            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, humanoid->pOwner->player_id, humanoid->pOwner);
+                            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, humanoid->pOwner->player_id, humanoid->pOwner);
                         } else {
                             // Use succeeded --- clean up equipped placeholder
                             delete equipped;
                         }
-                        g_NetStru1_main.SendUnitUpdate(humanoid, nullptr, UNIT_UPD_EQUIP_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(humanoid, nullptr, UNIT_UPD_EQUIP_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
                     }
                 }
             }
@@ -1754,7 +1755,7 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
         // Find and clean up any pending quest for this player
         this->active_quest = this->FindActiveQuest(humanoid->pOwner);
         if (this->active_quest != nullptr) {
-            g_QuestMap.UnregisterQuest(this->active_quest);
+            g_Director->quest_map.UnregisterQuest(this->active_quest);
             delete this->active_quest;
         }
     }

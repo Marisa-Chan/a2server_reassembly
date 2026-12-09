@@ -1,4 +1,5 @@
 #include "effect.h"
+#include "director.h"
 
 #include <cmath>
 
@@ -34,7 +35,7 @@ void Effect::ApplyToUnit(Unit* unit) {
                     this->caster->AwardDamageExperience(unit, damage, spell::poison_cloud);
                 }
             }
-            g_NetStru1_main.SendLevelUp(unit, 0);
+            g_Director->net_main.SendLevelUp(unit, 0);
         }
     } else if (this->itemDataID == spell::light) {
         if (unit->IsHumanoid() == 0) {
@@ -138,18 +139,18 @@ void Effect::TickOnUnit(Unit* unit) {
     if ((this->usage_type & USAGE_CONTINUOUS) != 0 && (this->spell_value & 7) == 0) {
         unit->item_op_dirty_flags = 0;
         this->ApplyToUnit(unit);
-        g_NetStru1_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
     }
     this->spell_value -= 1;
     if (this->spell_value == 0) {
         if ((this->usage_type & USAGE_CONTINUOUS) == 0) {
             unit->item_op_dirty_flags = 0;
             this->ModifyVision(unit);
-            g_NetStru1_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
         }
         unit->enchantments &= ~(1u << (this->itemDataID & 0x1f));
         if (this->itemDataID != 0) {
-            g_NetStru1_main.BroadcastEffect(this, unit, EFFECT_GONE);
+            g_Director->net_main.BroadcastEffect(this, unit, EFFECT_GONE);
         }
         this->usage_type |= USAGE_EXPIRED;
     }
@@ -174,10 +175,10 @@ void Effect::RemoveFromUnit(Unit* unit) {
         if (counterpart != nullptr) {
             unit->enchantments &= ~(1u << (counterpart->itemDataID & 0x1f));
             counterpart->ModifyVision(unit);
-            g_NetStru1_main.BroadcastEffect(counterpart, unit, EFFECT_GONE);
+            g_Director->net_main.BroadcastEffect(counterpart, unit, EFFECT_GONE);
             ListRemoveFirst(unit->_effects, counterpart);
             delete counterpart;
-            g_NetStru1_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
             return;
         }
     }
@@ -200,7 +201,7 @@ void Effect::RemoveFromUnit(Unit* unit) {
             unit->_effects.push_back(new_effect);
             unit->enchantments |= 1u << (this->itemDataID & 0x1f);
             if (this->itemDataID != 0) {
-                g_NetStru1_main.BroadcastEffect(this, unit, 0);
+                g_Director->net_main.BroadcastEffect(this, unit, 0);
             }
         } else {
             existing->ModifyVision(unit);
@@ -229,14 +230,14 @@ void Effect::RemoveFromUnit(Unit* unit) {
             }
         }
     }
-    g_NetStru1_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
 }
 
 // 53fa2b (client: 527122)
 void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
     // test_health hook (53FA2B): block single-use health potions when SVF_NOHEALING is active.
-    if (this->effect_id == modifier::health && this->usage_type == USAGE_SINGLE_USE && (Config::ServerFlags & SVF_NOHEALING) != 0) {
+    if (this->effect_id == modifier::health && this->usage_type == USAGE_SINGLE_USE && (g_Director->config.ServerFlags & SVF_NOHEALING) != 0) {
         return;
     }
 #endif
@@ -941,7 +942,7 @@ void DirectDamage::RemoveFromUnit(Unit* unit) {
                 building->hp = 0;
             }
             if (damage > 0) {
-                g_NetStru1_main.SendLevelUp(unit, damage);
+                g_Director->net_main.SendLevelUp(unit, damage);
             }
         }
     } else {
@@ -951,7 +952,7 @@ void DirectDamage::RemoveFromUnit(Unit* unit) {
             if (this->caster != nullptr && this->itemDataID != 0) {
                 this->caster->AwardDamageExperience(unit, damage, this->itemDataID);
             }
-            g_NetStru1_main.SendLevelUp(unit, damage);
+            g_Director->net_main.SendLevelUp(unit, damage);
         }
     }
 }

@@ -1,4 +1,5 @@
 #include "tangar_log.h"
+#include "../director.h"
 
 #include "../core/charset.h"
 #include "../game_app.h"
@@ -31,7 +32,8 @@ void log_format(const char* format, ...)
     _snprintf(l2, sizeof(l2) - 1, "[%d.%.2d.%.4d %d:%.2d:%.2d.%.3d] %s", tm.wDay, tm.wMonth, tm.wYear,
               tm.wHour, tm.wMinute, tm.wSecond, tm.wMilliseconds, line);
     l2[sizeof(l2) - 1] = '\0';
-    FILE* fp = fopen(Config::LogFile.c_str(), "a");
+    const char* log_path = (g_Director != nullptr) ? g_Director->config.LogFile.c_str() : "server.log";
+    FILE* fp = fopen(log_path, "a");
     if (fp != nullptr) {
         fprintf(fp, "%s", l2);
         fclose(fp);
@@ -40,7 +42,7 @@ void log_format(const char* format, ...)
 
 void LogString(const std::string& s)
 {
-    if (Config::ServerStarted) {
+    if (g_Director != nullptr && g_Director->config.ServerStarted) {
         PostConsoleLine(s.c_str());
     } else {
         log_format("%s\n", s.c_str());
@@ -56,7 +58,7 @@ void Printf(const char* format, ...)
     line[sizeof(line) - 1] = '\0';
     va_end(list);
 
-    if (Config::ServerStarted) {
+    if (g_Director != nullptr && g_Director->config.ServerStarted) {
         PostConsoleLine(line);
     } else {
         log_format("%s\n", line);
@@ -72,7 +74,7 @@ void PrintfChat(const char* format, ...)
     line[sizeof(line) - 1] = '\0';
     va_end(list);
 
-    if (Config::ServerStarted) {
+    if (g_Director != nullptr && g_Director->config.ServerStarted) {
         PostConsoleLine(line, ServerLogCategory::kChat);
     } else {
         log_format("%s\n", line);

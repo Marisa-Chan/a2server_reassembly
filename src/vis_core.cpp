@@ -1,4 +1,5 @@
 #include "vis_core.h"
+#include "director.h"
 #include "core/time_util.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -4292,15 +4293,15 @@ void ExecuteAdminChatCommand(const char* cmd) {
     if (StrFind(s, "disconnect") == 0) {
         std::string arg = StrMid(s, 0xB);
         int32_t id = atoi(arg.c_str());
-        NetClientPeer* cli = g_NetStru1_main.GetClientByPlayerID((uint16_t)id);
-        Player* player = g_PlayersList->FindById((uint16_t)id);
+        NetClientPeer* cli = g_Director->net_main.GetClientByPlayerID((uint16_t)id);
+        Player* player = g_Director->players->FindById((uint16_t)id);
         if (cli != nullptr && player != nullptr) {
-            g_NetStru1_main.DisconnectClient(cli);
+            g_Director->net_main.DisconnectClient(cli);
         }
     } else if (StrFind(s, "curse") == 0) {
         std::string arg = StrMid(s, 6);
         int32_t id = atoi(arg.c_str());
-        Player* player = g_PlayersList->FindById((uint16_t)id);
+        Player* player = g_Director->players->FindById((uint16_t)id);
         if (player != nullptr && player->main_unit != nullptr) {
             player->main_unit->experience = 0;
             player->main_unit->body = 10;
@@ -4308,7 +4309,7 @@ void ExecuteAdminChatCommand(const char* cmd) {
             player->main_unit->reaction = 10;
             player->main_unit->spirit = 1;
             player->main_unit->RecalcStats();
-            g_NetStru1_main.SendUnitUpdate(player->main_unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(player->main_unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
         }
     }
 }

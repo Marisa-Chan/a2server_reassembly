@@ -2,6 +2,7 @@
 // the knobs consumed by ported client features).
 
 #include "client_config.h"
+#include "../director.h"
 #include "../cli.h"
 #include "../core/fs_util.h"
 
@@ -411,9 +412,9 @@ void InitClientLogFile() {
     wherelog += ".log";
 
     bool pre_exists = FsExists(wherelog.c_str());
-    Config::LogFile = wherelog;
+    g_Director->config.LogFile = wherelog;
     if (pre_exists) {
-        FILE* fp = fopen(Config::LogFile.c_str(), "a");
+        FILE* fp = fopen(g_Director->config.LogFile.c_str(), "a");
         if (fp != nullptr) {
             fputc('\n', fp);
             fclose(fp);

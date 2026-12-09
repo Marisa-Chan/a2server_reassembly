@@ -1,4 +1,5 @@
 #include "table.h"
+#include "director.h"
 #ifdef A2TANGAR_HAT
 #include "patch/config_new.h"
 #include "patch/flags.h"
@@ -269,7 +270,7 @@ MagicInfo::~MagicInfo() {
 
 // 514085 (client: 507515)
 void __stdcall SplitCsvLine(std::string line, int count, std::vector<std::string>* items) {
-    static char quote_buf[0xA00];
+    char quote_buf[0xA00];
 
     for (int32_t i = 0; i < count; i++) {
         (*items)[i].clear();
@@ -925,7 +926,7 @@ int GameDataRes::GetRandomRecruitIndex(int experience) {
             unit_type::spider,
             unit_type::succubus,
         };
-        if (Config::ServerID >= QUEST_T1) {
+        if (g_Director->config.ServerID >= QUEST_T1) {
             if (data->type_id != unit_type::summon_turtle) {
                 continue;
             }

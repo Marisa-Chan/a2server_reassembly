@@ -1,4 +1,5 @@
 #include "quest_glue.h"
+#include "director.h"
 
 #include "building.h"
 #include "buildings_list.h"
@@ -61,9 +62,9 @@ void QuestInnGlue::ProcessEscortTarget(Quest* quest) {
         return;
     }
     if (quest->Kind() == Quest::KIND_ESCORT) {
-        Building* building = g_Server->object_lists->building_list->FindClosest(this->position);
+        Building* building = g_Director->server->object_lists->building_list->FindClosest(this->position);
         if (building != nullptr) {
-            g_Server->object_lists->TransferUnitOwnership(unit, building->pOwner);
+            g_Director->server->object_lists->TransferUnitOwnership(unit, building->pOwner);
         }
     }
     this->quest_map->QueueEvent(Quest::EVENT_UNIT_REACHED_INN, inn_id, this->building_id << 16);
@@ -93,7 +94,7 @@ void QuestInnGlue::ProcessDeliverItem(Quest* quest) {
         if (item != nullptr) {
             delete item;
         }
-        g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_INVENTORY_WEIGHT, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_INVENTORY_WEIGHT, EQUIP_SLOTS_ALL, 0, 0);
         player_id = (int32_t)player->player_id;
     }
 
@@ -154,7 +155,7 @@ void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
     int32_t player_id = quest->GetGlueParam() & 0xFFFF;
     int32_t count_needed = quest->GetGlueParam() >> 16;
     if (quest->target_object == nullptr) {
-        quest->target_object = g_PlayersList->FindById(player_id);
+        quest->target_object = g_Director->players->FindById(player_id);
     }
 
     Player* player = (Player*)quest->target_object;
@@ -204,7 +205,7 @@ void QuestInnGlue::SpawnSkeletonMobs(Quest* quest) {
     int32_t player_id = quest->GetGlueParam() & 0xFFFF;
     int32_t count_needed = quest->GetGlueParam() >> 16;
     if (quest->target_object == nullptr) {
-        quest->target_object = g_PlayersList->FindById(player_id);
+        quest->target_object = g_Director->players->FindById(player_id);
     }
 
     Player* player = (Player*)quest->target_object;
@@ -253,7 +254,7 @@ void QuestInnGlue::SpawnGhostMobs(Quest* quest) {
     int32_t player_id = quest->GetGlueParam() & 0xFFFF;
     int32_t count_needed = quest->GetGlueParam() >> 16;
     if (quest->target_object == nullptr) {
-        quest->target_object = g_PlayersList->FindById(player_id);
+        quest->target_object = g_Director->players->FindById(player_id);
     }
 
     Player* player = (Player*)quest->target_object;

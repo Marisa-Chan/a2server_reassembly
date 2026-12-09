@@ -18,6 +18,7 @@
 #include "tangar_log.h"
 #include "tangar_utils.h"
 
+#include "../director.h"
 #include "../game_app.h"
 #include "../map_stuff.h"
 #include "../net.h"
@@ -29,71 +30,57 @@
 
 namespace tangar_hat {
 
-namespace {
-
-std::string HatAddr;
-uint16_t HatPort = 0;
-std::string ControlAddr;
-uint16_t ControlPort = 0;
-SOCKET Socket = 0;
-bool Connected = false;
-uint32_t LastReconnect = 0;
-PacketReceiver Receiver;
-bool HaveInfo = false;
-ServerInfo Info;
-bool ShuttingDown = false;
-uint32_t LastUpdate = 0;
-
-} // namespace
-
 // ------------------------------------------------------------- outbound cmds
 
 bool NetCmdHatAuth() {
+    HatControlState& hc = g_Director->hat_ctrl;
     Packet pack;
     pack.WriteUInt8(hat_ctrl_cmd::auth);
-    pack.WriteUInt32(Config::ServerCaps);
+    pack.WriteUInt32(g_Director->config.ServerCaps);
 
-    return SOCK_SendPacket(Socket, pack, Config::ProtocolVersion) == 0;
+    return SOCK_SendPacket(hc.Socket, pack, g_Director->config.ProtocolVersion) == 0;
 }
 
 bool NetCmdShutdown() {
-    ShuttingDown = true;
+    HatControlState& hc = g_Director->hat_ctrl;
+    hc.ShuttingDown = true;
 
     Packet pack;
     pack.WriteUInt8(hat_ctrl_cmd::shutdown);
 
-    if (SOCK_SendPacket(Socket, pack, Config::ProtocolVersion) != 0) {
-        Connected = false;
+    if (SOCK_SendPacket(hc.Socket, pack, g_Director->config.ProtocolVersion) != 0) {
+        hc.Connected = false;
         return false;
     }
     return true;
 }
 
 bool NetCmdUpdateInfo() {
-    if (Config::ServerCaps & SVC_DETAILED_INFO) {
+    HatControlState& hc = g_Director->hat_ctrl;
+    if (g_Director->config.ServerCaps & SVC_DETAILED_INFO) {
         Packet pack;
         pack.WriteUInt8(hat_ctrl_cmd::update_info);
         // base information
-        if (Info.PlayerCount == 0xFF && Info.MapLevel == 0xFF &&
-            Info.GameMode == 0xFF && Info.MapSize == 0xFF) { // shutdown
+        if (hc.Info.PlayerCount == 0xFF && hc.Info.MapLevel == 0xFF &&
+            hc.Info.GameMode == 0xFF && hc.Info.MapSize == 0xFF) { // shutdown
             return NetCmdShutdown();
         }
 
-        pack.WriteUInt32(Info.GameMode);
-        pack.WriteString(Info.MapName);
-        pack.WriteUInt8((uint8_t)Info.MapLevel);
+        pack.WriteUInt32(hc.Info.GameMode);
+        pack.WriteString(hc.Info.MapName);
+        pack.WriteUInt8((uint8_t)hc.Info.MapLevel);
 
-        uint32_t p_mapwidth = MapStuff_Instance != nullptr ? (uint32_t)MapStuff_Instance->map_width : 0;
-        uint32_t p_mapheight = MapStuff_Instance != nullptr ? (uint32_t)MapStuff_Instance->map_height : 0;
-        uint32_t p_maptime = g_Server != nullptr ? (uint32_t)g_Server->map_elapsed_time2 / 1000 : 0;
+        uint32_t p_mapwidth = g_Director->map != nullptr ? (uint32_t)g_Director->map->map_width : 0;
+        uint32_t p_mapheight = g_Director->map != nullptr ? (uint32_t)g_Director->map->map_height : 0;
+        uint32_t p_maptime = g_Director->server != nullptr ? (uint32_t)g_Director->server->map_elapsed_time2 / 1000 : 0;
         pack.WriteUInt32(p_mapwidth - 16);  // Map Width
         pack.WriteUInt32(p_mapheight - 16); // Map Height
         pack.WriteUInt32(p_maptime);        // Map Time
-        pack.WriteUInt32(Config::ServerFlags);
+        pack.WriteUInt32(g_Director->config.ServerFlags);
 
         // non-AI player roster
         std::vector<Player*> tmp_players;
-        for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+        for (auto pos = g_Director->players->list.begin(); pos != g_Director->players->list.end();) {
             Player* player = *pos++;
             if (player != nullptr && player->is_ai == 0) {
                 tmp_players.push_back(player);
@@ -110,7 +97,7 @@ bool NetCmdUpdateInfo() {
             pack.WriteString(player_login != nullptr ? player_login : "");
             pack.WriteUInt32(player_id1);
             pack.WriteUInt32(player_id2);
-            NetClientPeer* vd = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+            NetClientPeer* vd = g_Director->net_main.GetClientByPlayerID(player->player_id);
             bool player_connected = (vd != nullptr);
             pack.WriteUInt8(player_connected ? 1 : 0);
             if (player->is_ai != 0 || !player_connected) { // AI or disconnected
@@ -122,7 +109,7 @@ bool NetCmdUpdateInfo() {
 
         // send the logins to return
         std::vector<std::string> logins;
-        std::string mask = Config::ChrBase;
+        std::string mask = g_Director->config.ChrBase;
         mask += "*";
         for (const DirEntry& entry : FindMatchingFiles(mask)) {
             if (entry.filename.find('.') != std::string::npos) {
@@ -136,86 +123,90 @@ bool NetCmdUpdateInfo() {
             pack.WriteString(login);
         }
 
-        return SOCK_SendPacket(Socket, pack, Config::ProtocolVersion) == 0;
+        return SOCK_SendPacket(hc.Socket, pack, g_Director->config.ProtocolVersion) == 0;
     } else {
         Packet pack;
         pack.WriteUInt8(HAT_LOBBY_INFO);
-        pack.WriteUInt8((uint8_t)Info.PlayerCount);
-        pack.WriteUInt8((uint8_t)Info.MapLevel);
-        pack.WriteUInt8((uint8_t)Info.GameMode);
-        pack.WriteUInt8((uint8_t)Info.MapSize);
-        pack.WriteString(Info.MapName);
+        pack.WriteUInt8((uint8_t)hc.Info.PlayerCount);
+        pack.WriteUInt8((uint8_t)hc.Info.MapLevel);
+        pack.WriteUInt8((uint8_t)hc.Info.GameMode);
+        pack.WriteUInt8((uint8_t)hc.Info.MapSize);
+        pack.WriteString(hc.Info.MapName);
 
-        return SOCK_SendPacket(Socket, pack, Config::ProtocolVersion) == 0;
+        return SOCK_SendPacket(hc.Socket, pack, g_Director->config.ProtocolVersion) == 0;
     }
 }
 
 bool NetCmdBroadcast(const std::string& what) {
+    HatControlState& hc = g_Director->hat_ctrl;
     Packet pack;
     pack.WriteUInt8(hat_ctrl_cmd::broadcast);
     pack.WriteString(what);
 
-    if (SOCK_SendPacket(Socket, pack, Config::ProtocolVersion) != 0) {
-        Connected = false;
+    if (SOCK_SendPacket(hc.Socket, pack, g_Director->config.ProtocolVersion) != 0) {
+        hc.Connected = false;
         return false;
     }
     return true;
 }
 
 bool NetCmdUnlockLogin(const std::string& login) {
+    HatControlState& hc = g_Director->hat_ctrl;
     Packet pack;
     pack.WriteUInt8(hat_ctrl_cmd::unlock_login);
     pack.WriteString(login);
 
-    return SOCK_SendPacket(Socket, pack, Config::ProtocolVersion) == 0;
+    return SOCK_SendPacket(hc.Socket, pack, g_Director->config.ProtocolVersion) == 0;
 }
 
 // --------------------------------------------------------- connection control
 
 void NetHatPrepare() {
+    HatControlState& hc = g_Director->hat_ctrl;
     // HatAddress2 ([network]/ipaddress2): the control connection binds a
     // local port of (its port + 1000) and connects to HatAddress.
-    std::string dadr(g_ServerConfig.ip_address2.c_str());
+    std::string dadr(g_Director->server_config.ip_address2.c_str());
     std::vector<std::string> ipd = Explode(dadr, ":");
     if (ipd.size() > 0) {
-        ControlAddr = ipd[0];
+        hc.ControlAddr = ipd[0];
     }
     if (ipd.size() == 2) {
-        ControlPort = (uint16_t)(StrToUInt(ipd[1]) + 1000);
+        hc.ControlPort = (uint16_t)(StrToUInt(ipd[1]) + 1000);
     }
 
-    std::string dadd(g_ServerConfig.hat_address.c_str());
+    std::string dadd(g_Director->server_config.hat_address.c_str());
     ipd = Explode(dadd, ":");
     if (ipd.size() > 0) {
-        HatAddr = ipd[0];
+        hc.HatAddr = ipd[0];
     }
     if (ipd.size() == 2) {
-        HatPort = (uint16_t)StrToUInt(ipd[1]);
+        hc.HatPort = (uint16_t)StrToUInt(ipd[1]);
     }
 
-    ShuttingDown = false;
-    LastReconnect = 0;
+    hc.ShuttingDown = false;
+    hc.LastReconnect = 0;
 }
 
 bool NetHatInit() {
-    if (ControlPort == 0 && ControlAddr.empty()) {
+    HatControlState& hc = g_Director->hat_ctrl;
+    if (hc.ControlPort == 0 && hc.ControlAddr.empty()) {
         return false;
     }
-    if (ShuttingDown) {
+    if (hc.ShuttingDown) {
         return false;
     }
 
-    Socket = SOCK_Connect(HatAddr, HatPort, ControlAddr, ControlPort);
-    if (Socket == SERR_NOTCREATED) {
+    hc.Socket = SOCK_Connect(hc.HatAddr, hc.HatPort, hc.ControlAddr, hc.ControlPort);
+    if (hc.Socket == SERR_NOTCREATED) {
         NetHatShutdown();
         return false;
     }
 
-    Connected = true;
-    Receiver.Connect(Socket);
-    LastUpdate = GetTicksMs();
+    hc.Connected = true;
+    hc.Receiver.Connect(hc.Socket);
+    hc.LastUpdate = GetTicksMs();
     netlog::logf("EVT", "hat control layer connected (socket=%llx)",
-                 (unsigned long long)Socket);
+                 (unsigned long long)hc.Socket);
 
     if (!NetCmdHatAuth()) {
         NetHatShutdown();
@@ -225,43 +216,44 @@ bool NetHatInit() {
 
     Printf("Control connection to hat established.");
 
-    if (HaveInfo) {
+    if (hc.HaveInfo) {
         if (!NetCmdUpdateInfo()) {
-            Connected = false;
+            hc.Connected = false;
         }
-        LastUpdate = GetTicksMs();
+        hc.LastUpdate = GetTicksMs();
     }
 
     return true;
 }
 
 bool NetHatProcess() {
-    if (ShuttingDown) {
+    HatControlState& hc = g_Director->hat_ctrl;
+    if (hc.ShuttingDown) {
         return false;
     }
-    if (!Connected) {
+    if (!hc.Connected) {
         return false;
     }
-    if (!Receiver.Receive(Config::ProtocolVersion)) {
+    if (!hc.Receiver.Receive(g_Director->config.ProtocolVersion)) {
         return false;
     }
 
-    if (GetTicksMs() - LastUpdate > 15000 && HaveInfo) {
+    if (GetTicksMs() - hc.LastUpdate > 15000 && hc.HaveInfo) {
         if (!NetCmdUpdateInfo()) {
-            Connected = false;
+            hc.Connected = false;
         }
-        LastUpdate = GetTicksMs();
+        hc.LastUpdate = GetTicksMs();
     }
 
     Packet pack;
-    while (Receiver.GetPacket(pack)) {
+    while (hc.Receiver.GetPacket(pack)) {
         uint8_t packet_id = pack.ReadUInt8();
 
         switch (packet_id) {
             case hat_ctrl_cmd::recv_broadcast: { // broadcast from hat
                 std::string message = pack.ReadString();
                 PrintfChat("%s", message.c_str());
-                g_NetStru1_main.AnnouncePlayerName(message.c_str(), nullptr);
+                g_Director->net_main.AnnouncePlayerName(message.c_str(), nullptr);
                 break;
             }
             case hat_ctrl_cmd::recv_screenshot: { // screenshot information
@@ -292,7 +284,7 @@ bool NetHatProcess() {
                     } else {
                         msg = StrFormat("screenshot: %s: Transmission initiated.", login.c_str());
                     }
-                    g_NetStru1_main.AnnouncePlayerName(msg, cs->SourcePlayer);
+                    g_Director->net_main.AnnouncePlayerName(msg, cs->SourcePlayer);
                 } else {
                     if (done) {
                         if (!url.empty()) {
@@ -315,7 +307,7 @@ bool NetHatProcess() {
                 struct tm parsedTime;
                 localtime_s(&parsedTime, &unmutedate);
                 Player* player = nullptr;
-                for (Player* p : g_PlayersList->list) {
+                for (Player* p : g_Director->players->list) {
                     if (p != nullptr && p->is_ai == 0 && p->login.compare(login.c_str()) == 0) {
                         player = p;
                         break;
@@ -339,44 +331,47 @@ bool NetHatProcess() {
 }
 
 void NetHatShutdown() {
-    if (Connected && Socket == 0) {
+    HatControlState& hc = g_Director->hat_ctrl;
+    if (hc.Connected && hc.Socket == 0) {
         return;
     }
-    if (Socket != 0) {
+    if (hc.Socket != 0) {
         netlog::logf("EVT", "hat control layer closed (socket=%llx)",
-                     (unsigned long long)Socket);
+                     (unsigned long long)hc.Socket);
         // Send RST on close so the fixed ControlPort (port+1000) does not enter
         // TIME_WAIT and block immediate rebind after a map-change restart.
         linger lngr;
         lngr.l_onoff = 1;
         lngr.l_linger = 0;
-        setsockopt(Socket, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&lngr), sizeof(lngr));
-        SOCK_Destroy(Socket);
+        setsockopt(hc.Socket, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&lngr), sizeof(lngr));
+        SOCK_Destroy(hc.Socket);
     }
-    Socket = 0;
-    Connected = false;
+    hc.Socket = 0;
+    hc.Connected = false;
 }
 
 void NetRegularProc() {
-    if (ControlPort != 0 && !ControlAddr.empty() && !ShuttingDown) {
-        if (!NetHatProcess() && (GetTicksMs() - LastReconnect > 5000)) {
+    HatControlState& hc = g_Director->hat_ctrl;
+    if (hc.ControlPort != 0 && !hc.ControlAddr.empty() && !hc.ShuttingDown) {
+        if (!NetHatProcess() && (GetTicksMs() - hc.LastReconnect > 5000)) {
             NetHatShutdown();
             NetHatInit(); // reconnect
-            LastReconnect = GetTicksMs();
+            hc.LastReconnect = GetTicksMs();
         }
     }
 }
 
 void NetHatUpdateInfo(uint8_t player_count, const char* name, uint8_t level, uint8_t type, uint8_t size) {
-    Info.PlayerCount = player_count;
-    Info.MapLevel = level;
-    Info.MapName = name;
-    Info.GameMode = type;
-    Info.MapSize = size;
-    HaveInfo = true;
+    HatControlState& hc = g_Director->hat_ctrl;
+    hc.Info.PlayerCount = player_count;
+    hc.Info.MapLevel = level;
+    hc.Info.MapName = name;
+    hc.Info.GameMode = type;
+    hc.Info.MapSize = size;
+    hc.HaveInfo = true;
 
     if (!NetCmdUpdateInfo()) {
-        Connected = false;
+        hc.Connected = false;
     }
 }
 
@@ -414,12 +409,12 @@ bool ProcessClientExtendedPacket(int16_t player_id, Packet& pack) {
 
 // Ported from srvmgr/srvmgr.cpp:2475 (send0).
 void FlushEnqueuedPackets(SOCKET s) {
-    if (g_CLlDriver.connection_sockets == nullptr || g_PlayersList == nullptr) {
+    if (g_Director->ll_driver.connection_sockets == nullptr || g_Director->players == nullptr) {
         return;
     }
 
-    for (uint32_t i = 0; i < g_CLlDriver.max_connections; i++) {
-        A2NetSock* conn = g_CLlDriver.connection_sockets + i;
+    for (uint32_t i = 0; i < g_Director->ll_driver.max_connections; i++) {
+        A2NetSock* conn = g_Director->ll_driver.connection_sockets + i;
         if (conn->is_in_use == 0 || conn->socket != s || conn->manager == nullptr) {
             continue;
         }
@@ -429,7 +424,7 @@ void FlushEnqueuedPackets(SOCKET s) {
             break;
         }
 
-        Player* player = g_PlayersList->FindById(player_id);
+        Player* player = g_Director->players->FindById(player_id);
         PlayerInfo* pi = PI_Get(player);
         if (pi != nullptr && !pi->EnqueuedPackets.empty()) {
             for (Packet& cmd : pi->EnqueuedPackets) {
@@ -443,12 +438,12 @@ void FlushEnqueuedPackets(SOCKET s) {
 
 // Ported from srvmgr/srvmgr.cpp:2539 (recv0).
 int RecvServerFramed(SOCKET s, char* buf, int len, int flags) {
-    SOCKET hat_socket = g_HatLLDriver.listen_socket.socket;
+    SOCKET hat_socket = g_Director->hat_ll_driver.listen_socket.socket;
 
     int16_t p_id = -1;
-    if (g_CLlDriver.connection_sockets != nullptr) {
-        for (uint32_t i = 0; i < g_CLlDriver.max_connections; i++) {
-            A2NetSock* conn = g_CLlDriver.connection_sockets + i;
+    if (g_Director->ll_driver.connection_sockets != nullptr) {
+        for (uint32_t i = 0; i < g_Director->ll_driver.max_connections; i++) {
+            A2NetSock* conn = g_Director->ll_driver.connection_sockets + i;
             if (conn->socket == s) {
                 if (conn->manager == nullptr) {
                     netlog::logf("EVT", "recv: socket=%llx has NULL network structure",
@@ -552,8 +547,8 @@ bool IsPeerIpBanned(const char* ip_str) {
         return false;
     }
 
-    for (int i = 0; i < IntSize(g_ServerConfig.banned_ips); i++) {
-        if (_stricmp(g_ServerConfig.banned_ips[i].c_str(), ip_str) == 0) {
+    for (int i = 0; i < IntSize(g_Director->server_config.banned_ips); i++) {
+        if (_stricmp(g_Director->server_config.banned_ips[i].c_str(), ip_str) == 0) {
             return true;
         }
     }

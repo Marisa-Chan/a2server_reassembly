@@ -72,7 +72,7 @@ HudMessageLog::HudMessageLog() {
 // shows a literal tilde instead of treating it as a color-code escape
 static std::string TangarDoubleTilde(const char* str)
 {
-    static char tilda_buf[4000];
+    char tilda_buf[4000];
     char* t = tilda_buf;
     while (*str && t < (tilda_buf + sizeof(tilda_buf) - 3)) {
         *t++ = *str;

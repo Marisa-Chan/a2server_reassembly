@@ -468,4 +468,3 @@ public:
 };
 
 int32_t __cdecl RandInt(); // 5b6f30 (client: 584ff0) - rand() wrapper.
-extern World* g_World;

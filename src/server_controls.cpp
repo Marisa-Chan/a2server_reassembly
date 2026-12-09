@@ -1,4 +1,5 @@
 #include "server_controls.h"
+#include "director.h"
 
 #include "buildings_list.h"
 #include "core/int_size.h"
@@ -80,20 +81,20 @@ bool ServerControls::SetSpeed(int32_t speed) {
         return false;
     }
     if (main_wnd->SetSpeed(speed) != 0) {
-        g_ServerConfig.game_speed = main_wnd->game_speed;
-        g_NetStru1_main.SendGameInfo(g_ServerConfig.game_speed, nullptr);
+        g_Director->server_config.game_speed = main_wnd->game_speed;
+        g_Director->net_main.SendGameInfo(g_Director->server_config.game_speed, nullptr);
         return true;
     }
     return false;
 }
 
 Player* ServerControls::FindHumanPlayerByIndex(int32_t human_index) const {
-    if (human_index < 0 || g_PlayersList == nullptr) {
+    if (human_index < 0 || g_Director->players == nullptr) {
         return nullptr;
     }
 
     int32_t index = 0;
-    for (Player* player : g_PlayersList->list) {
+    for (Player* player : g_Director->players->list) {
         if (player->is_ai == 0) {
             if (index == human_index) {
                 return player;
@@ -105,11 +106,11 @@ Player* ServerControls::FindHumanPlayerByIndex(int32_t human_index) const {
 }
 
 Player* ServerControls::FindHumanPlayerById(uint32_t player_id) const {
-    if (g_PlayersList == nullptr) {
+    if (g_Director->players == nullptr) {
         return nullptr;
     }
 
-    for (Player* player : g_PlayersList->list) {
+    for (Player* player : g_Director->players->list) {
         if (player->is_ai == 0 && player->player_id == player_id) {
             return player;
         }
@@ -119,7 +120,7 @@ Player* ServerControls::FindHumanPlayerById(uint32_t player_id) const {
 
 // 4954ea (client: 499d59)
 bool ServerControls::KickPlayerByIndex(int32_t human_index) {
-    if (g_Server == nullptr) {
+    if (g_Director->server == nullptr) {
         return false;
     }
     Player* player = this->FindHumanPlayerByIndex(human_index);
@@ -127,7 +128,7 @@ bool ServerControls::KickPlayerByIndex(int32_t human_index) {
 }
 
 bool ServerControls::KickPlayerById(uint32_t player_id) {
-    if (g_Server == nullptr) {
+    if (g_Director->server == nullptr) {
         return false;
     }
     Player* player = this->FindHumanPlayerById(player_id);
@@ -135,25 +136,25 @@ bool ServerControls::KickPlayerById(uint32_t player_id) {
 }
 
 bool ServerControls::KickPlayer(Player* player) {
-    if (g_Server == nullptr || player == nullptr) {
+    if (g_Director->server == nullptr || player == nullptr) {
         return false;
     }
 
     LogMessage("Player " + player->name + " kicked from server");
 
 #ifdef A2CLIENT
-    NetClientPeer* node = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+    NetClientPeer* node = g_Director->net_main.GetClientByPlayerID(player->player_id);
     if (node == nullptr) {
         return false;
     }
 
-    g_NetStru1_main.DisconnectClient(node);
-    g_NetStru1_main.ProcessConnections();
-    g_NetStru1_main.AnnouncePlayer(player);
+    g_Director->net_main.DisconnectClient(node);
+    g_Director->net_main.ProcessConnections();
+    g_Director->net_main.AnnouncePlayer(player);
 
-    player->drop_deadline_tick16 = g_Server->tick16 - 1;
+    player->drop_deadline_tick16 = g_Director->server->tick16 - 1;
 
-    g_PlayersList->ProcessPlayerTimeouts();
+    g_Director->players->ProcessPlayerTimeouts();
 #else
     ::KickPlayer(player);
 #endif
@@ -162,8 +163,8 @@ bool ServerControls::KickPlayer(Player* player) {
 
 // 495774 / 495743 (client: none)
 bool ServerControls::DisconnectHat() {
-    if (g_Server != nullptr && !g_HatLLDriver.IsListen()) {
-        g_Server->hat_disconnect_tick = 1;
+    if (g_Director->server != nullptr && !g_Director->hat_ll_driver.IsListen()) {
+        g_Director->server->hat_disconnect_tick = 1;
         return true;
     }
     return false;
@@ -172,8 +173,8 @@ bool ServerControls::DisconnectHat() {
 // 4957ad / 495010 (client: none)
 void ServerControls::ShutdownNow() {
     MainWindow* main_wnd = this->ResolveMainWindow();
-    if (g_Server != nullptr) {
-        g_Server->KickAllPlayers();
+    if (g_Director->server != nullptr) {
+        g_Director->server->KickAllPlayers();
     }
     if (main_wnd != nullptr) {
         main_wnd->shutdown_pending = 1;
@@ -185,54 +186,54 @@ bool ServerControls::StartShutdownTimer(int32_t minutes) {
     if (!ServerControls::IsValidShutdownDelay(minutes)) {
         return false;
     }
-    g_ServerConfig.shutdown_delay = minutes;
-    g_ShutdownIn = minutes * 60000;
+    g_Director->server_config.shutdown_delay = minutes;
+    g_Director->shutdown_in = minutes * 60000;
     return true;
 }
 
 // 49583e (client: none)
 void ServerControls::CancelShutdownTimer() {
-    g_ShutdownIn = kNoShutdownScheduled;
+    g_Director->shutdown_in = kNoShutdownScheduled;
 }
 
 bool ServerControls::SetDefaultShutdownDelay(int32_t minutes) {
     if (!ServerControls::IsValidShutdownDelay(minutes)) {
         return false;
     }
-    g_ServerConfig.shutdown_delay = minutes;
+    g_Director->server_config.shutdown_delay = minutes;
     return true;
 }
 
 int32_t ServerControls::GetDefaultShutdownDelay() const {
-    return g_ServerConfig.shutdown_delay;
+    return g_Director->server_config.shutdown_delay;
 }
 
 void ServerControls::TickShutdownCountdown(int32_t elapsed_ms) {
-    if (g_ShutdownIn == kNoShutdownScheduled) {
+    if (g_Director->shutdown_in == kNoShutdownScheduled) {
         return;
     }
 
     // Server shutdown notifications (message 0x0D).
-    if (g_ShutdownIn < 6000000 && g_ShutdownIn > 1000) { // > 1 second
-        if ((g_ShutdownIn % 60000) < elapsed_ms) {
-            if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
-                g_NetStru1_main.SendTeamNotify(0x0D, g_ShutdownIn / 1000, nullptr);
+    if (g_Director->shutdown_in < 6000000 && g_Director->shutdown_in > 1000) { // > 1 second
+        if ((g_Director->shutdown_in % 60000) < elapsed_ms) {
+            if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
+                g_Director->net_main.SendTeamNotify(0x0D, g_Director->shutdown_in / 1000, nullptr);
             }
         }
 
-        if (g_ShutdownIn < 60000) {
-            if ((g_ShutdownIn % 15000) < elapsed_ms) {
-                if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
-                    g_NetStru1_main.SendTeamNotify(0x0D, g_ShutdownIn / 1000, nullptr);
+        if (g_Director->shutdown_in < 60000) {
+            if ((g_Director->shutdown_in % 15000) < elapsed_ms) {
+                if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
+                    g_Director->net_main.SendTeamNotify(0x0D, g_Director->shutdown_in / 1000, nullptr);
                 }
             }
         }
     }
 
-    g_ShutdownIn -= elapsed_ms;
+    g_Director->shutdown_in -= elapsed_ms;
 
-    if (g_ShutdownIn < 0) {
-        g_ShutdownIn = 0;
+    if (g_Director->shutdown_in < 0) {
+        g_Director->shutdown_in = 0;
         this->ShutdownNow();
     }
 }
@@ -247,7 +248,7 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
     if (text_cp866[0] != '#') {
         std::string msg_str = StrFormat("<server>: %s", text_cp866);
         PrintfChat("%s", msg_str.c_str());
-        g_NetStru1_main.AnnouncePlayerName(msg_str, nullptr);
+        g_Director->net_main.AnnouncePlayerName(msg_str, nullptr);
     } else {
         if (text_cp866[1] == '!' || text_cp866[1] == '@') {
             PrintfChat("<server>: %s", text_cp866);
@@ -256,34 +257,34 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
         }
         std::string cmd_lower = ToLower(Trim(std::string(text_cp866)));
         if (cmd_lower == "#perf" || cmd_lower == "#perf on" || cmd_lower == "#perf off") {
-            bool enable = (cmd_lower == "#perf") ? !g_ServerPerf.IsEnabled() : (cmd_lower == "#perf on");
-            g_ServerPerf.SetEnabled(enable);
+            bool enable = (cmd_lower == "#perf") ? !g_Director->server_perf.IsEnabled() : (cmd_lower == "#perf on");
+            g_Director->server_perf.SetEnabled(enable);
             Printf("[PERF] Tracing %s (10s window).", enable ? "enabled" : "disabled");
             return;
         }
         if (cmd_lower == "#astar" || cmd_lower == "#astar on" || cmd_lower == "#astar off") {
-            bool enable = (cmd_lower == "#astar") ? !g_ServerConfig.astar_pathfinding : (cmd_lower == "#astar on");
-            g_ServerConfig.astar_pathfinding = enable;
+            bool enable = (cmd_lower == "#astar") ? !g_Director->server_config.astar_pathfinding : (cmd_lower == "#astar on");
+            g_Director->server_config.astar_pathfinding = enable;
             Printf("[PATH] A* pathfinding %s.", enable ? "enabled" : "disabled");
             return;
         }
-        if (g_Server != nullptr) {
+        if (g_Director->server != nullptr) {
 #ifdef A2TANGAR_HAT
-            g_Server->CheatCommand(nullptr, std::string(text_cp866));
+            g_Director->server->CheatCommand(nullptr, std::string(text_cp866));
 #else
             // The retail cheat interpreter dereferences the player, so a console
             // command runs as the local host player - the one the retail rules
             // give the admin commands. Without one (dedicated server) it is logged
             // and dropped.
             Player* console_player = nullptr;
-            for (NetClientPeer* cli : g_NetStru1_main.active_connects) {
-                if (cli->is_local_player != 0 && g_PlayersList != nullptr) {
-                    console_player = g_PlayersList->FindById(cli->player_id);
+            for (NetClientPeer* cli : g_Director->net_main.active_connects) {
+                if (cli->is_local_player != 0 && g_Director->players != nullptr) {
+                    console_player = g_Director->players->FindById(cli->player_id);
                     break;
                 }
             }
             if (console_player != nullptr) {
-                g_Server->CheatCommand(console_player, std::string(text_cp866));
+                g_Director->server->CheatCommand(console_player, std::string(text_cp866));
             } else {
                 Printf("Console command ignored, there is no local player to run it as: %s", text_cp866);
             }
@@ -291,7 +292,7 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
         }
     }
 #else
-    g_NetStru1_main.AnnouncePlayerName(text_cp866, nullptr);
+    g_Director->net_main.AnnouncePlayerName(text_cp866, nullptr);
     PostConsoleLine(text_cp866, ServerLogCategory::kChat);
 #endif
 }
@@ -301,21 +302,21 @@ ServerControlState ServerControls::GetControlState(bool has_selected_player) con
     ServerControlState state;
     MainWindow* main_wnd = this->ResolveMainWindow();
 
-    if (g_Server == nullptr) {
+    if (g_Director->server == nullptr) {
         return state;
     }
 
     state.server_active = true;
-    state.can_disconnect_hat = (!g_HatLLDriver.IsListen() && g_Server->hat_disconnect_tick != 1);
+    state.can_disconnect_hat = (!g_Director->hat_ll_driver.IsListen() && g_Director->server->hat_disconnect_tick != 1);
     state.can_kick_player = has_selected_player;
-    state.can_change_speed = (g_Server->has_world_state != 0);
+    state.can_change_speed = (g_Director->server->has_world_state != 0);
     state.can_shutdown_now = (main_wnd == nullptr || main_wnd->shutdown_pending == 0);
-    state.shutdown_scheduled = (g_ShutdownIn < kNoShutdownScheduled);
+    state.shutdown_scheduled = (g_Director->shutdown_in < kNoShutdownScheduled);
     state.can_edit_shutdown_delay = !state.shutdown_scheduled;
     state.can_cancel_shutdown = state.shutdown_scheduled;
-    state.shutdown_remaining_ms = g_ShutdownIn;
-    state.game_speed = (main_wnd != nullptr) ? main_wnd->game_speed : g_ServerConfig.game_speed;
-    state.shutdown_countdown_text = ServerControls::FormatShutdownCountdown(g_ShutdownIn);
+    state.shutdown_remaining_ms = g_Director->shutdown_in;
+    state.game_speed = (main_wnd != nullptr) ? main_wnd->game_speed : g_Director->server_config.game_speed;
+    state.shutdown_countdown_text = ServerControls::FormatShutdownCountdown(g_Director->shutdown_in);
     return state;
 }
 
@@ -324,28 +325,28 @@ ServerStatusSnapshot ServerControls::GetStatusSnapshot() const {
     ServerStatusSnapshot snapshot;
     MainWindow* main_wnd = this->ResolveMainWindow();
 
-    if (g_Server == nullptr || main_wnd == nullptr) {
+    if (g_Director->server == nullptr || main_wnd == nullptr) {
         return snapshot;
     }
 
     int32_t avg_load = 0;
-    if (g_Server->tic16 != 0) {
-        avg_load = g_Server->total_ms / g_Server->tic16 / 10;
+    if (g_Director->server->tic16 != 0) {
+        avg_load = g_Director->server->total_ms / g_Director->server->tic16 / 10;
     }
 
-    snapshot.last_window_load = g_Server->last_window_ms / 10;
+    snapshot.last_window_load = g_Director->server->last_window_ms / 10;
     snapshot.avg_load = avg_load;
     snapshot.map_name = main_wnd->current_map_name;
     snapshot.game_speed = main_wnd->game_speed;
     snapshot.speed_name = txt_main.GetLine(108 + main_wnd->game_speed);
 
-    if (g_Server->object_lists != nullptr && g_Server->object_lists->sack_list != nullptr) {
+    if (g_Director->server->object_lists != nullptr && g_Director->server->object_lists->sack_list != nullptr) {
         snapshot.has_world = true;
-        snapshot.human_players = g_PlayersList->CountHumanPlayers();
-        snapshot.total_units = IntSize(g_ServerUnits->unit_list);
-        snapshot.buildings = IntSize(*g_Server->object_lists->building_list);
-        snapshot.map_units = IntSize(g_Server->object_lists->units_list->unit_list);
-        snapshot.sacks = IntSize(g_Server->object_lists->sack_list->list);
+        snapshot.human_players = g_Director->players->CountHumanPlayers();
+        snapshot.total_units = IntSize(g_Director->server_units->unit_list);
+        snapshot.buildings = IntSize(*g_Director->server->object_lists->building_list);
+        snapshot.map_units = IntSize(g_Director->server->object_lists->units_list->unit_list);
+        snapshot.sacks = IntSize(g_Director->server->object_lists->sack_list->list);
         snapshot.formatted_text = StrFormat(
             txt_patch.GetLine(66),
             snapshot.human_players,
@@ -365,11 +366,11 @@ ServerStatusSnapshot ServerControls::GetStatusSnapshot() const {
 // 484259 (client: 487ef5)
 std::vector<ServerPlayerEntry> ServerControls::GetHumanPlayers() const {
     std::vector<ServerPlayerEntry> result;
-    if (g_PlayersList == nullptr) {
+    if (g_Director->players == nullptr) {
         return result;
     }
 
-    for (Player* pl : g_PlayersList->list) {
+    for (Player* pl : g_Director->players->list) {
         if (pl->is_ai == 0) {
             ServerPlayerEntry entry;
             entry.player_id = pl->player_id;
@@ -399,18 +400,18 @@ ServerPlayerDetails ServerControls::BuildPlayerDetails(Player* selpl) const {
     details.deaths = selpl->deaths;
     details.money = selpl->money;
 
-    NetClientPeer* con = g_NetStru1_main.GetClientByPlayerID(selpl->player_id);
+    NetClientPeer* con = g_Director->net_main.GetClientByPlayerID(selpl->player_id);
     if (con != nullptr) {
         uint32_t conid = con->GetUid();
-        if (g_CLlDriver.GetProvider() == PROVIDER_HAT_TCP) {
-            con = g_NetStru1_main.GetClientByLowUid(conid & 0x3fff);
+        if (g_Director->ll_driver.GetProvider() == PROVIDER_HAT_TCP) {
+            con = g_Director->net_main.GetClientByLowUid(conid & 0x3fff);
             if (con != nullptr) {
                 details.hat_login = con->str;
                 details.address = reinterpret_cast<const char*>(con->buf);
             }
         }
         ConnStatInfo* stat = nullptr;
-        if (MapLookup(g_NetStru1_main.client_stat, conid, stat)) {
+        if (MapLookup(g_Director->net_main.client_stat, conid, stat)) {
             details.connected_time = StrFormat("%d:%02d:%02d", stat->time / 3600, (stat->time % 3600) / 60, stat->time % 60);
 
             int32_t avg_bs = 0;

@@ -3,6 +3,7 @@
 // (name prefix + typeId + circle::Circle + pOwner->deaths).
 
 #include "thresholds.h"
+#include "../director.h"
 
 #include <fstream>
 #include <sstream>
@@ -337,7 +338,7 @@ const Node* Thresholds::Descend(const Node* at, const Unit* main_unit) const {
 
     // Then descend by server ID.
     if (!at->by_server.empty()) {
-        auto ptr = at->by_server.find(Config::ServerID);
+        auto ptr = at->by_server.find(g_Director->config.ServerID);
         if (ptr == at->by_server.end()) {
             // Intentional. If settings aren't filled for the server ID, there
             // are no thresholds.

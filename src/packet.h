@@ -11,7 +11,6 @@ class NetClientPeer;
 __pragma(pack(push, 1))
 class Packet {
 public:
-    static Packet Inst; // 6b0c00
 public:
     Packet(); // 52681f (client: 515651)
     Packet(const Packet* src); // 526856 (client: 515688)
@@ -36,7 +35,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class Packet2Dwords : public Packet {
 public:
-    static Packet2Dwords Inst; // 6d0788
 public:
     Packet2Dwords(); // 526b44 (client: 515976)
     Packet2Dwords(const Packet2Dwords* src); // 526b77 (client: 5159a9)
@@ -74,7 +72,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketJoin : public Packet {
 public:
-    static PacketJoin Inst; // 6ce560
 
 public:
     PacketJoin(); // 526c12 (client: 515aac)
@@ -111,7 +108,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketTerrain : public Packet {
 public:
-    static PacketTerrain Inst; // 6e9db0
 
 public:
     PacketTerrain(); // 527346 (client: 516317)
@@ -139,7 +135,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketUnitUpdate : public Packet {
 public:
-    static PacketUnitUpdate Inst; // 6D1180
 public:
     PacketUnitUpdate(); // 527987 (client: 516957)
     PacketUnitUpdate(const PacketUnitUpdate* src); // 5279a6 (client: 516976) - (vtable-only ctor used in Duplicate)
@@ -191,7 +186,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketWord : public Packet {
 public:
-    static PacketWord Inst; // 6E9B40
 public:
     PacketWord(); // 5268fc (client: 51572e)
     PacketWord(const PacketWord* src); // C++ copy ctor (no retail twin)
@@ -214,7 +208,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketGroupOrder : public Packet {
 public:
-    static PacketGroupOrder Inst; // 6D1670
 public:
     PacketGroupOrder(); // 526924 (client: 515756)
     PacketGroupOrder(const PacketGroupOrder* src); // C++ copy ctor (no retail twin)
@@ -275,7 +268,6 @@ enum TransferDest : uint8_t {
 __pragma(pack(push, 1))
 class PacketItemTransfer : public Packet {
 public:
-    static PacketItemTransfer Inst; // 6B1650
 public:
     PacketItemTransfer(); // 526a07 (client: 515839)
     PacketItemTransfer(const PacketItemTransfer* src); // C++ copy ctor (no retail twin)
@@ -317,7 +309,6 @@ struct EnterGameParams {
 __pragma(pack(push, 1))
 class PacketEnterGame : public Packet {
 public:
-    static PacketEnterGame Inst; // 6B1670
 public:
     PacketEnterGame(); // 526a4f (client: 515881)
     PacketEnterGame(const PacketEnterGame* src); // C++ copy ctor (no retail twin)
@@ -342,7 +333,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketDword : public Packet {
 public:
-    static PacketDword Inst; // 6CDB78
 public:
     PacketDword(); // 526bb0 (client: 515a16)
     PacketDword(const PacketDword* src); // 526bd9 (client: 515a3f)
@@ -365,7 +355,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketUnitAction : public Packet {
 public:
-    static PacketUnitAction Inst; // 70A7D0
 public:
     PacketUnitAction(); // 526f68 (client: 515e01) - sets id = 0x6B
     PacketUnitAction(const PacketUnitAction* src); // 526f8e (client: 515e27)
@@ -404,7 +393,6 @@ struct SackVisualType {
 __pragma(pack(push, 1))
 class PacketSack : public Packet {
 public:
-    static PacketSack Inst; // 6CE970
 public:
     PacketSack(); // 526fc7 (client: 515e94)
     PacketSack(const PacketSack* src); // 526fe6 (client: 515eb3)
@@ -432,7 +420,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketMoveBroadcast : public Packet {
 public:
-    static PacketMoveBroadcast Inst; // 6A6A70
 public:
     PacketMoveBroadcast(); // 52701f (client: 515f20) - sets id = 0x86
     PacketMoveBroadcast(const PacketMoveBroadcast* src); // 52705a (client: 515f5b)
@@ -459,7 +446,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketEffect : public Packet {
 public:
-    static PacketEffect Inst; // 6CDB28
 public:
     PacketEffect(); // 527093 (client: 515fc8)
     PacketEffect(const PacketEffect* src); // 5270b9 (client: 515fee)
@@ -483,7 +469,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketAoeZone : public Packet {
 public:
-    static PacketAoeZone Inst; // 6B37A8
 public:
     PacketAoeZone(); // 5270f2 (client: 51605b) - sets id = 0x87
     PacketAoeZone(const PacketAoeZone* src); // 527126 (client: 51608f)
@@ -512,7 +497,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketRangedAttack : public Packet {
 public:
-    static PacketRangedAttack Inst; // 6B37C8
 public:
     PacketRangedAttack(); // 52715f (client: 5160fc)
     PacketRangedAttack(const PacketRangedAttack* src); // 527187 (client: 516124)
@@ -540,7 +524,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketFileChunk : public Packet {
 public:
-    static PacketFileChunk Inst; // 6D1888
 public:
     PacketFileChunk(); // 5271c0 (client: 516191)
     PacketFileChunk(const PacketFileChunk* src); // 5271df (client: 5161b0)
@@ -571,7 +554,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketData : public Packet {
 public:
-    static PacketData Inst; // 6B37D8
 public:
     PacketData(); // 527283 (client: 516254)
     PacketData(const PacketData* src); // 5272a2 (client: 516273)
@@ -621,7 +603,6 @@ inline ItemListMode& operator|=(ItemListMode& a, ItemListMode b) { a = a | b; re
 __pragma(pack(push, 1))
 class PacketUnitStateVec : public Packet {
 public:
-    static PacketUnitStateVec Inst; // 6C5AF8
 public:
     PacketUnitStateVec(); // 527415 (client: 5163e6) - sets id = 0x76
     PacketUnitStateVec(const PacketUnitStateVec* src); // 527473 (client: 516443)
@@ -653,7 +634,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketBuildingHp : public Packet {
 public:
-    static PacketBuildingHp Inst; // 6A6A88
 public:
     PacketBuildingHp(); // 527810 (client: 5167e0) - sets id = 0x82
     PacketBuildingHp(const PacketBuildingHp* src); // 527836 (client: 516806)
@@ -679,7 +659,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketUnitEquipment : public Packet {
 public:
-    static PacketUnitEquipment Inst; // 6D0628
 public:
     PacketUnitEquipment(); // 52786f (client: 51683f) - sets id = 0
     PacketUnitEquipment(const PacketUnitEquipment* src); // 527895 (client: 516865)
@@ -705,7 +684,6 @@ __pragma(pack(pop))
 __pragma(pack(push, 1))
 class PacketUnitHp : public Packet {
 public:
-    static PacketUnitHp Inst; // 6CDB88
 public:
     PacketUnitHp(); // 52792f (client: 5168ff)
     PacketUnitHp(const PacketUnitHp* src); // 52794e (client: 51691e)

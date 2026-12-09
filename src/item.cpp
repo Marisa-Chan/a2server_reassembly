@@ -1,4 +1,5 @@
 #include "item.h"
+#include "director.h"
 
 #include "constants.h"
 #include "effect.h"
@@ -288,7 +289,7 @@ Item* Item::Equip(Unit* pUnit) {
 #else
     if (stat_bottle && (GetTicksMs() - pUnit->pOwner->last_save_tick > 15000)) {
 #endif
-        g_Server->SaveCharacter(static_cast<Humanoid*>(pUnit));
+        g_Director->server->SaveCharacter(static_cast<Humanoid*>(pUnit));
     }
 
     delete this;

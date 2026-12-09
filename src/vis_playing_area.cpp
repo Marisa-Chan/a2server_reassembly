@@ -1,4 +1,5 @@
 #include <winsock2.h>
+#include "director.h"
 #include <ctime>
 #include "patch/netlog.h"
 #ifdef A2CLIENT
@@ -182,7 +183,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
     bool loop = true;
     while (loop) {
-        Packet* pkt = g_NetStru1_local.ReceiveAnyPacket();
+        Packet* pkt = g_Director->net_local.ReceiveAnyPacket();
 
         PacketEnterGame* packet_enter_game = reinterpret_cast<PacketEnterGame*>(pkt);
         PacketJoin* packet_join = reinterpret_cast<PacketJoin*>(pkt);
@@ -234,19 +235,19 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             g_GameStatusCode = (SessionError)(packet_2dwords->param1 | SESSION_ERROR_FLAG);
 
             if ((wnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
-                while( g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+                while( g_Director->net_local.ReceiveAnyPacket() != nullptr)
                 {}
-                g_CLlDriver.Close();
+                g_Director->ll_driver.Close();
                 return 0;
             }
 
             wnd->PostMessage(MAIN_MSG_LEAVE_TO_NETWORK_MENU, 0, 0);
-            g_CLlDriver.Close();
+            g_Director->ll_driver.Close();
             break;
         }
 
         case JOIN_DONE: {
-            while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+            while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
             {
             }
             return 1;
@@ -258,7 +259,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             if (wnd->SetSpeed(packet_dword->value) != 0) {
                 this->msglog.AddWithCheck(txt_patch.GetLine(wnd->game_speed + 0x6c), clr_log_sblack, 5000);
             }
-            g_ServerConfig.game_speed = wnd->game_speed;
+            g_Director->server_config.game_speed = wnd->game_speed;
             break;
 
         case HAT_SCORE_CLEAR:
@@ -506,8 +507,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             uni->ApplyMonsterInfo(uni->monster_info->Values());
                             uni->server_id = g_CUnitStatic.serverId;
 
-                            if (wnd->sessionMode == SESSION_LOCAL_BATTLE && g_Server && g_Server->difficulty != DIFFICULTY_NORMAL) {
-                                if (g_Server->difficulty == DIFFICULTY_EASY) {
+                            if (wnd->sessionMode == SESSION_LOCAL_BATTLE && g_Director->server && g_Director->server->difficulty != DIFFICULTY_NORMAL) {
+                                if (g_Director->server->difficulty == DIFFICULTY_EASY) {
                                     uni->hp_max = uni->hp_max / 2.0;
                                 } else {
                                     uni->hit_values.attack += 50;
@@ -2105,14 +2106,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             if (this->my_main_unit != nullptr && packet_join->__as_dword == this->my_main_unit->index) {
                 if ((wnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
-                    while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+                    while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
                     {}
-                    g_CLlDriver.Close();
+                    g_Director->ll_driver.Close();
                     return 0;
                 }
 
                 wnd->PostMessage(MAIN_MSG_LEAVE_TO_NETWORK_MENU, 0, 0);
-                g_CLlDriver.Close();
+                g_Director->ll_driver.Close();
             }
         }
             break;
@@ -2228,7 +2229,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             if (packet_2dwords->param1 == this->my_main_unit->index) {
                 wnd->PostMessage(MAIN_MSG_LEAVE_TO_NETWORK_MENU, 0, 0);
-                g_CLlDriver.Close();
+                g_Director->ll_driver.Close();
                 break;
             }
 
@@ -2373,12 +2374,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case SERVER_SHUTDOWN:
             if (wnd->sessionMode == SESSION_SINGLEPLAYER) {
                 if ((wnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
-                    while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+                    while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
                     {}
-                    g_CLlDriver.Close();
+                    g_Director->ll_driver.Close();
                     return 0;
                 } else {
-                    g_CLlDriver.Close();
+                    g_Director->ll_driver.Close();
                     if (pkt) {
                         delete pkt; // WAT!?
                     }
@@ -2655,9 +2656,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case LATENCY: {
-            NetClientPeer* conn = g_NetStru1_local.GetFirstClient();
+            NetClientPeer* conn = g_Director->net_local.GetFirstClient();
             if (conn) {
-                g_CLlDriver.SetLatency(conn->GetUid(), packet_dword->value);
+                g_Director->ll_driver.SetLatency(conn->GetUid(), packet_dword->value);
             }
         }
             break;
@@ -2687,20 +2688,20 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
             }
             this->CloseHatOverlays();
-            while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+            while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
             {
             }
             if (wnd->net_session.internet_game != 0 && wnd->hat_settings.ishat != 0 && wnd->hat_settings.deathmatch == 3) {
                 // client: 417aa7-417b27
                 HatPlayerListWindow* dlg = new HatPlayerListWindow(1, 0x14, 0, 0x26c, 0x1f4, &this->hat_name_list, 3);
                 wnd->PopUpScreen(dlg);
-                g_CLlDriver.Close();
-                g_NetStru1_local.ProcessConnections();
+                g_Director->ll_driver.Close();
+                g_Director->net_local.ProcessConnections();
             }
             else {
                 wnd->PostMessage(MAIN_MSG_SHOW_MISSION_END, packet_2dwords->param1, packet_2dwords->param2);
-                g_CLlDriver.Close();
-                g_NetStru1_local.ProcessConnections();
+                g_Director->ll_driver.Close();
+                g_Director->net_local.ProcessConnections();
             }
             return 1;
             break;
@@ -2744,7 +2745,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
 
 
-            while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+            while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
             {}
             return 1;
         }
@@ -2803,13 +2804,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
 #ifdef A2CLIENT
             if (g_GameStatusCode != SESSION_ERROR_NONE) {
-                while (g_NetStru1_local.ReceiveAnyPacket() != nullptr) {
+                while (g_Director->net_local.ReceiveAnyPacket() != nullptr) {
                 }
                 return 0;
             }
             break;
 #else
-            while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+            while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
             {
             }
             return 1;
@@ -2823,7 +2824,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             netlog::logf("HAT->C", "TICKET %08X/%08X", (unsigned)packet_2dwords->param1,
                          (unsigned)packet_2dwords->param2);
 
-            while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+            while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
             {}
             return 1;
             break;
@@ -2870,7 +2871,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 // 41b2a4 (client: 41cb2c)
 void VisPlayingArea::SendChatPacket(const char* nam, int32_t token, int32_t playerid) {
 
-    PacketJoin* join = &PacketJoin::Inst;
+    PacketJoin* join = &g_Director->packets.packet_join;
     join->id = CHAT;
     join->from_player_id = this->my_main_unit->index;
     join->to_player_id = 0;
@@ -2888,26 +2889,26 @@ void VisPlayingArea::SendChatPacket(const char* nam, int32_t token, int32_t play
 
     join->__as_dword |= token << 8;
 
-    if (g_NetStru1_local.IsActive() == 0) {
-        if (g_NetStru1_main.IsActive() && g_Server) {
-            g_NetStru1_main.QueuePacketSend(join);
-            g_NetStru1_main.SendAllData();
+    if (g_Director->net_local.IsActive() == 0) {
+        if (g_Director->net_main.IsActive() && g_Director->server) {
+            g_Director->net_main.QueuePacketSend(join);
+            g_Director->net_main.SendAllData();
         }
     } else {
-        g_NetStru1_local.QueuePacketSend(join);
+        g_Director->net_local.QueuePacketSend(join);
     }
 }
 
 // 41a8cc (client: 41c158)
 void VisPlayingArea::SendShopClose() {
-    PacketWord* pkt = &PacketWord::Inst;
+    PacketWord* pkt = &g_Director->packets.packet_word;
 
     pkt->id = SHOP_CLOSE;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->value = this->GetMyUnit()->unit_id;
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 
     GetMainWindow()->dialogsMask &= ~DIALOG_MASK_SHOP;
 }
@@ -2918,15 +2919,15 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
     MainWindow* wnd = GetMainWindow();
 
     if (wnd->sessionMode == SESSION_SINGLEPLAYER && (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0)) {
-        g_NetStru1_local.SendLatency(g_CmdLatency, 0);
+        g_Director->net_local.SendLatency(g_CmdLatency, 0);
 
-        NetClientPeer* conn = g_NetStru1_local.GetFirstClient();
+        NetClientPeer* conn = g_Director->net_local.GetFirstClient();
         if (conn) {
-            g_CLlDriver.SetLatency(conn->GetUid(), g_CmdLatency);
+            g_Director->ll_driver.SetLatency(conn->GetUid(), g_CmdLatency);
         }
     }
 
-    PacketEnterGame *pkt = &PacketEnterGame::Inst;
+    PacketEnterGame *pkt = &g_Director->packets.packet_enter_game;
 
     pkt->id = ENTER_GAME;
     strcpy(pkt->text, wnd->m_GameSession.character_name);
@@ -2950,15 +2951,15 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
 
     this->UpdateSelectionState();
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 
     if (wnd->serverBootstrapEnabled != 0) {
-        g_Server->PumpNetwork();
+        g_Director->server->PumpNetwork();
     }
     
     uint32_t stime = GetTicksMs();
 #ifndef A2CLIENT
-    while (g_NetStru1_local.GetClientsPktNum() == 0) {
+    while (g_Director->net_local.GetClientsPktNum() == 0) {
 
         if (PumpOneAppEvent() == PumpEventResult::kQuit) {
             return 0;
@@ -2971,7 +2972,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
 
         g_mousept.Update();
         PresentFrameIfDirty(false);
-        g_NetStru1_local.ProcessConnections();
+        g_Director->net_local.ProcessConnections();
     }
 
     if (this->ProcessPackets(SERVER_TICK) == 0) {
@@ -2984,7 +2985,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
     }
 #else
     while (IntSize(map_players) < 2) {
-        while (g_NetStru1_local.GetClientsPktNum() == 0) {
+        while (g_Director->net_local.GetClientsPktNum() == 0) {
 
             if (PumpOneAppEvent() == PumpEventResult::kQuit) {
                 return 0;
@@ -2997,7 +2998,7 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
 
             g_mousept.Update();
             PresentFrameIfDirty(false);
-            g_NetStru1_local.ProcessConnections();
+            g_Director->net_local.ProcessConnections();
         }
 
         if (this->ProcessPackets(SERVER_TICK) == 0) {
@@ -3016,23 +3017,23 @@ int VisPlayingArea::ConnectAndJoinSession() {
     MainWindow* wnd = GetMainWindow();
 
     if (wnd->sessionMode == SESSION_CLIENT || wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        g_NetStru1_main.SetLinkedHLDriver(&g_NetStru1_local);
-        g_NetStru1_local.SetLinkedHLDriver(&g_NetStru1_main);
-        g_NetStru1_main.ProcessConnections();
-        g_NetStru1_local.ProcessConnections();
+        g_Director->net_main.SetLinkedHLDriver(&g_Director->net_local);
+        g_Director->net_local.SetLinkedHLDriver(&g_Director->net_main);
+        g_Director->net_main.ProcessConnections();
+        g_Director->net_local.ProcessConnections();
     } else {
         CLlNetSession* session = nullptr;
         if (wnd->net_sessions.sessions) {
             session = wnd->net_sessions.sessions + wnd->net_sessions.selected_index;
         }
         
-        if (g_CLlDriver.Connect(wnd->m_GameSession.character_name, session) == 0) {
+        if (g_Director->ll_driver.Connect(wnd->m_GameSession.character_name, session) == 0) {
             wnd->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 380, 594, TxtFile::AllLines[0x9a], nullptr, 0));
             return 0;
         }
     }
 
-    g_NetStru1_local.ProcessConnections();
+    g_Director->net_local.ProcessConnections();
 
     if (this->SendEnterGameAndWait()) {
         return 1;
@@ -3052,7 +3053,7 @@ int VisPlayingArea::ConnectAndJoinSession() {
 void VisPlayingArea::SendJoinMap() {
     MainWindow* wnd = GetMainWindow();
 
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = JOIN_MAP;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -3064,12 +3065,12 @@ void VisPlayingArea::SendJoinMap() {
     pkt->param2_b1 = wnd->m_GameSession.face | wnd->m_GameSession.type;
     pkt->param2_b2 = wnd->m_GameSession.color;
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41cc78 (client: 41e4fc)
 void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
-    PacketData* pkt = &PacketData::Inst;
+    PacketData* pkt = &g_Director->packets.packet_data;
 
     pkt->id = REQUEST_UNIT_UPDATE;
     pkt->from_player_id = this->my_main_unit->index;
@@ -3086,7 +3087,7 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
         fl.Close();
     }
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 
@@ -3167,7 +3168,7 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
         this->scenario = nullptr;
     }
 
-    while (g_NetStru1_local.ReceiveAnyPacket())
+    while (g_Director->net_local.ReceiveAnyPacket())
     {}
 
     if (g_dsound_channels) {
@@ -3213,24 +3214,24 @@ int32_t VisPlayingArea::IsBagOpen() {
 
 // 41afcf (client: 41c857)
 void VisPlayingArea::SendPlayerName(std::string str) {
-    PacketJoin* pkt = &PacketJoin::Inst;
+    PacketJoin* pkt = &g_Director->packets.packet_join;
     pkt->id = REQUEST_SAVE_GAME;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     strcpy(pkt->name, str.c_str());
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41a735 (client: 41bfc1)
 void VisPlayingArea::SendDiplomacyState() {
-    PacketTerrain* pkt = &PacketTerrain::Inst;
+    PacketTerrain* pkt = &g_Director->packets.packet_terrain;
     pkt->id = SET_DIPLOMACY;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     memcpy(pkt->buf, this->my_main_unit->diplomacy.data(), IntSize(this->my_main_unit->diplomacy) * 2);
     pkt->count = IntSize(this->my_main_unit->diplomacy);
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41c39c (client: 41dc24)
@@ -3308,7 +3309,7 @@ void VisPlayingArea::CleanupCompletedMissionMapState() {
 
     this->terrain_light_override_cells.clear();
 
-    while (g_NetStru1_local.ReceiveAnyPacket() != nullptr)
+    while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
     {}
 
     if (g_dsound_channels) {
@@ -3577,50 +3578,50 @@ uint32_t VisPlayingArea::AvailableOrderMask() const {
 
 // 41cad0 (client: 41e354)
 void VisPlayingArea::SendGameMode(int32_t m) {
-    Packet2Dwords *pkt = &Packet2Dwords::Inst;
+    Packet2Dwords *pkt = &g_Director->packets.packet_2dwords;
     pkt->id = JOIN_MISSION;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param1 = m;
     
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41aaaa (client: 41c336)
 void VisPlayingArea::SendWimpyMode(int32_t wim) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = SET_PARAMETER;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param1 = set_param_op::wimpy_mode;
     pkt->param2 = wim;
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41abd2 (client: 41c45e)
 void VisPlayingArea::SendFormationMode(int32_t form) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = SET_PARAMETER;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param1 = set_param_op::formation;
     pkt->param2 = form;
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41ab74 (client: 41c400)
 void VisPlayingArea::SendAutoCastSetting(int32_t unused) {
     (void)unused;
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = SET_PARAMETER;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param1 = set_param_op::autobuff;
     pkt->param2 = g_settings.AutoCasting;
 
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 
@@ -3755,32 +3756,32 @@ void VisPlayingArea::OpenBag() {
 
 // 41b10f (client: 41c997)
 void VisPlayingArea::SendRequestUnitsResend() {
-    Packet* pkt = &Packet::Inst;
+    Packet* pkt = &g_Director->packets.packet;
     pkt->id = REQUEST_UNITS_RESEND;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41b064 (client: 41c8ec)
 void VisPlayingArea::SendCheatShop(int32_t arg1, int32_t arg2) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = CHEAT_SHOP;
     pkt->param1 = arg1;
     pkt->param2 = arg2;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41b0be (client: 41c946)
 void VisPlayingArea::SendAdjustPlayerGoldAction(int32_t goldDelta) const {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = CHEAT_MONEY;
     pkt->param1 = goldDelta;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 403f4f (client: 403ff6)
@@ -3809,24 +3810,24 @@ void VisPlayingArea::ScrollMapY(int32_t dy) {
 
 // 41a856 (client: 41c0e2)
 void VisPlayingArea::OnOpenShopDialog() {
-    PacketWord* pkt = &PacketWord::Inst;
+    PacketWord* pkt = &g_Director->packets.packet_word;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->id = ENTER_SHOP;
     pkt->value = this->GetMyUnit()->unit_id;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 
     GetMainWindow()->dialogsMask |= DIALOG_MASK_SHOP;
 }
 
 // 41adbb (client: 41c647)
 void VisPlayingArea::NetOnOpenInnDialog() {
-    PacketWord* pkt = &PacketWord::Inst;
+    PacketWord* pkt = &g_Director->packets.packet_word;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->id = ENTER_INN;
     pkt->value = this->GetMyUnit()->unit_id;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41f830 (client: 420c60)
@@ -4058,7 +4059,7 @@ void VisPlayingArea::SetOrderMode(int32_t arg) {
 // 419154 (client: 41a90f)
 void VisPlayingArea::SendGroupMove(uint16_t x, uint16_t y) {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_MOVE;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4075,7 +4076,7 @@ void VisPlayingArea::SendGroupMove(uint16_t x, uint16_t y) {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr && unit->last_action != ACTION_MOVE) {
         unit->PlayMoveVoice();
@@ -4085,7 +4086,7 @@ void VisPlayingArea::SendGroupMove(uint16_t x, uint16_t y) {
 // 419246 (client: 41a9ff)
 void VisPlayingArea::SendGroupAttack(uint16_t id) {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_ATTACK;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4099,7 +4100,7 @@ void VisPlayingArea::SendGroupAttack(uint16_t id) {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayAttackVoice();
@@ -4109,7 +4110,7 @@ void VisPlayingArea::SendGroupAttack(uint16_t id) {
 // 41930d (client: 41aac4)
 void VisPlayingArea::SendGroupAttackMove(uint16_t x, uint16_t y) {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_ATTACK_MOVE;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->x = x;
@@ -4125,7 +4126,7 @@ void VisPlayingArea::SendGroupAttackMove(uint16_t x, uint16_t y) {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr && unit->last_action != ACTION_MOVE) {
         unit->PlaySwarmVoice();
@@ -4135,7 +4136,7 @@ void VisPlayingArea::SendGroupAttackMove(uint16_t x, uint16_t y) {
 // 4193e8 (client: 41ab9d)
 void VisPlayingArea::SendGroupGuard() {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_GUARD;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4148,7 +4149,7 @@ void VisPlayingArea::SendGroupGuard() {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayDefendVoice();
@@ -4158,7 +4159,7 @@ void VisPlayingArea::SendGroupGuard() {
 // 4194a2 (client: 41ac55)
 void VisPlayingArea::SendGroupAggressive() {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_AGGRESSIVE;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4171,7 +4172,7 @@ void VisPlayingArea::SendGroupAggressive() {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayDefendVoice();
@@ -4185,7 +4186,7 @@ void VisPlayingArea::SendGroupAttackTarget(uint16_t id) {
     if (!MapLookup(this->objects, id, obj) || dynamic_cast<const CUnit*>(obj) == nullptr) {
         return;
     }
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_ATTACK_TARGET;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4198,7 +4199,7 @@ void VisPlayingArea::SendGroupAttackTarget(uint16_t id) {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayDefendVoice();
@@ -4208,7 +4209,7 @@ void VisPlayingArea::SendGroupAttackTarget(uint16_t id) {
 // 41965d (client: 41ae0a)
 void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_PATROL;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4224,7 +4225,7 @@ void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayMoveVoice();
@@ -4235,7 +4236,7 @@ void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
 void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spell) {
     auto it = this->objects.begin();
     MainWindow* wnd = GetMainWindow();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_CAST_POS;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4254,7 +4255,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
                 pkt->AppendWord(obj->unit_id);
             }
         }
-        g_NetStru1_local.QueuePacketSend(pkt);
+        g_Director->net_local.QueuePacketSend(pkt);
     }
     if (wnd->vis_spellbook->spell >= 0 && this->selected_object_count == 1 && this->primary_selected_object != nullptr) {
         pkt->id = SCROLL_CAST_POS;
@@ -4263,7 +4264,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
         uint16_t slot = wnd->vis_spellbook->spell;
         pkt->slot = slot;
         pkt->slot_high = slot >> 8;
-        g_NetStru1_local.QueuePacketSend(pkt);
+        g_Director->net_local.QueuePacketSend(pkt);
         TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
         if (entry->count == 1) {
             VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
@@ -4302,7 +4303,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
                     continue;
                 }
                 pkt->id = SCROLL_CAST_POS;
-                g_NetStru1_local.QueuePacketSend(pkt);
+                g_Director->net_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
                 if (entry->count == 1) {
                     VecRemoveAt(obj->tokenEntries, slot);
@@ -4322,7 +4323,7 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
 void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
     auto it = this->objects.begin();
     MainWindow* wnd = GetMainWindow();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param = id;
@@ -4338,7 +4339,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
                 pkt->AppendWord(obj->unit_id);
             }
         }
-        g_NetStru1_local.QueuePacketSend(pkt);
+        g_Director->net_local.QueuePacketSend(pkt);
     }
     if (wnd->vis_spellbook->spell >= 0 && this->selected_object_count == 1 && this->primary_selected_object != nullptr) {
         pkt->count = 0;
@@ -4347,7 +4348,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
         pkt->slot = slot;
         pkt->slot_high = slot >> 8;
         pkt->id = SCROLL_CAST_UNIT;
-        g_NetStru1_local.QueuePacketSend(pkt);
+        g_Director->net_local.QueuePacketSend(pkt);
         TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
         if (entry->count == 1) {
             VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
@@ -4386,7 +4387,7 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
                     continue;
                 }
                 pkt->id = SCROLL_CAST_UNIT;
-                g_NetStru1_local.QueuePacketSend(pkt);
+                g_Director->net_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
                 if (entry->count == 1) {
                     VecRemoveAt(obj->tokenEntries, slot);
@@ -4608,42 +4609,42 @@ int32_t VisPlayingArea::StepShadowRay(int32_t arg1, int32_t arg2, int32_t arg3, 
 
 // 41b155 (client: 41c9dd)
 void VisPlayingArea::SendRequestRespawn() {
-    Packet* pkt = &Packet::Inst;
+    Packet* pkt = &g_Director->packets.packet;
     pkt->id = REQUEST_RESPAWN;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41ce14 (client: 41e698)
 void VisPlayingArea::SendHurtSelf() {
-    Packet* pkt = &Packet::Inst;
+    Packet* pkt = &g_Director->packets.packet;
     pkt->id = HURT_SELF;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41ac2d (client: 41c4b9)
 void VisPlayingArea::SendHotkeyBroadcast(int32_t id) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = SET_PARAMETER;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param1 = set_param_op::hotkey_broadcast;
     pkt->param2 = id;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41ac88 (client: 41c514)
 void VisPlayingArea::SendDropGold(int32_t arg1, int32_t arg2) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = DROP_GOLD;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param1 = arg1;
     pkt->param2 = arg2;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 404a2c (client: 404ad1)
@@ -4740,7 +4741,7 @@ void VisPlayingArea::CycleAutoCastGroup() {
 // 41a66e (client: 41befc)
 void VisPlayingArea::SendGroupEnterBuilding(uint16_t id) {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_ENTER_BUILDING;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4754,7 +4755,7 @@ void VisPlayingArea::SendGroupEnterBuilding(uint16_t id) {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayMoveVoice();
@@ -4763,7 +4764,7 @@ void VisPlayingArea::SendGroupEnterBuilding(uint16_t id) {
 
 // 41a7c7 (client: 41c053)
 void VisPlayingArea::SendItemOperation(uint8_t arg1, uint16_t arg2, uint8_t arg3, uint16_t arg4, uint16_t arg5) {
-    PacketItemTransfer* pkt = &PacketItemTransfer::Inst;
+    PacketItemTransfer* pkt = &g_Director->packets.packet_item_transfer;
     pkt->id = ITEM_OPERATION;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4773,12 +4774,12 @@ void VisPlayingArea::SendItemOperation(uint8_t arg1, uint16_t arg2, uint8_t arg3
     pkt->param1 = arg2;
     pkt->param2 = arg4;
     pkt->param3 = arg5;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41a5b4 (client: 41bd57)
 void VisPlayingArea::SendGroupStop() {
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_STOP;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4791,7 +4792,7 @@ void VisPlayingArea::SendGroupStop() {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayDefendVoice();
@@ -4801,7 +4802,7 @@ void VisPlayingArea::SendGroupStop() {
 // 41a33f (client: 41bae8)
 void VisPlayingArea::SendGroupPickup(uint16_t x, uint16_t y) {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_PICKUP;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4818,7 +4819,7 @@ void VisPlayingArea::SendGroupPickup(uint16_t x, uint16_t y) {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayPickupVoice();
@@ -4828,7 +4829,7 @@ void VisPlayingArea::SendGroupPickup(uint16_t x, uint16_t y) {
 // 41a425 (client: 41bbcc)
 void VisPlayingArea::SendGroupGoHome() {
     auto it = this->objects.begin();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_GO_HOME;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4841,7 +4842,7 @@ void VisPlayingArea::SendGroupGoHome() {
             pkt->AppendWord(obj->unit_id);
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayRetreatVoice();
@@ -4850,7 +4851,7 @@ void VisPlayingArea::SendGroupGoHome() {
 
 // 41a4df (client: 41bc84)
 void VisPlayingArea::SendGroupGather() {
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_GATHER;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
@@ -4864,7 +4865,7 @@ void VisPlayingArea::SendGroupGather() {
             break;
         }
     }
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
     CUnit* unit = this->PickVoiceUnit();
     if (unit != nullptr) {
         unit->PlayPickupVoice();
@@ -6332,11 +6333,11 @@ void VisPlayingArea::RenderWorldFrame() {
     }
 #endif
     if (wnd->sessionMode == SESSION_SINGLEPLAYER && g_ShowNetStats != 0) {
-        NetClientPeer* client = g_NetStru1_local.GetClientByPlayerID(0);
+        NetClientPeer* client = g_Director->net_local.GetClientByPlayerID(0);
         if (client != nullptr) {
             uint32_t uid = client->GetUid();
             ConnStatInfo* stat;
-            if (MapLookup(g_NetStru1_local.client_stat, uid, stat)) {
+            if (MapLookup(g_Director->net_local.client_stat, uid, stat)) {
                 FillRectColorSimple(local_rect.right - 0xb4, local_rect.top + 0x1e, local_rect.right - 0x1e, local_rect.top + 0x69,
                     GetColorRGB(8, 8, 8));
                 g_font1->DrawTextWithShadow(local_rect.right - 0x69, local_rect.top + 0x23, txt_patch.GetLine(74), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
@@ -6669,11 +6670,11 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
 
 // 41cb21 (client: 41e3a5)
 void VisPlayingArea::SendRequestMapInfo() {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = REQUEST_MAP_INFO;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 40c56c (client: 40c5f3)
@@ -6695,12 +6696,12 @@ int32_t VisPlayingArea::OnChar(uint32_t wparam) {
 
 // 41cb67 (client: 41e3eb)
 void VisPlayingArea::SendRequestFileChunk(int32_t val) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = REQUEST_FILE_CHUNK;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param1 = val;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 40c510 (client: 40c597)
@@ -8415,7 +8416,7 @@ void VisPlayingArea::ApplyDynamicLight(int32_t tx, int32_t ty, int32_t radius, i
 // 41a001 (client: 41b7a0)
 void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
     MainWindow* wnd = GetMainWindow();
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     if (wnd->vis_spellbook->IsSpellAvailable(idx - 1) != 0 && wnd->vis_spellbook->spell == -1) {
         auto it = this->objects.begin();
         while (it != this->objects.end()) {
@@ -8430,7 +8431,7 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
                 pkt->count = 0;
                 pkt->AppendWord(obj->unit_id);
                 pkt->param = obj->unit_id;
-                g_NetStru1_local.QueuePacketSend(pkt);
+                g_Director->net_local.QueuePacketSend(pkt);
             }
         }
     }
@@ -8466,7 +8467,7 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
                 continue;
             }
             pkt->id = SCROLL_CAST_UNIT;
-            g_NetStru1_local.QueuePacketSend(pkt);
+            g_Director->net_local.QueuePacketSend(pkt);
             TokenEntry* entry = obj->tokenEntries[slot];
             if (entry->count == 1) {
                 VecRemoveAt(obj->tokenEntries, slot);
@@ -8508,19 +8509,19 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
             VecRemoveAt(ids, 0);
         }
     } else {
-        Packet2Dwords* pkt = &Packet2Dwords::Inst;
+        Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
         pkt->from_player_id = this->my_main_unit->index;
         pkt->to_player_id = 0;
         pkt->id = EXIT_INN;
         pkt->param1 = this->GetMyUnit()->unit_id;
         pkt->param2 = serv_id;
-        g_NetStru1_local.QueuePacketSend(pkt);
+        g_Director->net_local.QueuePacketSend(pkt);
     }
 }
 
 // 41ace2 (client: 41c56e)
 void VisPlayingArea::SendAutoSpellSelect(int32_t spell_id) {
-    Packet2Dwords* pkt = &Packet2Dwords::Inst;
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     for (auto it = this->objects.begin(); it != this->objects.end(); ) {
         uint16_t key;
         CGameObject* obj;
@@ -8531,7 +8532,7 @@ void VisPlayingArea::SendAutoSpellSelect(int32_t spell_id) {
             pkt->to_player_id = 0;
             pkt->param1 = set_param_op::active_spell;
             pkt->param2 = key | (spell_id << 16);
-            g_NetStru1_local.QueuePacketSend(pkt);
+            g_Director->net_local.QueuePacketSend(pkt);
             obj->active_spell = spell_id;
         }
     }
@@ -8570,25 +8571,25 @@ uint32_t VisPlayingArea::FindObjectAtTile(int32_t x, int32_t y) {
 
 // 41cda3 (client: 41e627)
 void VisPlayingArea::SendMapAnnouncement(const char* mapname) {
-    PacketJoin* pkt = &PacketJoin::Inst;
+    PacketJoin* pkt = &g_Director->packets.packet_join;
     pkt->id = ANNOUNCEMENT;
     if (this->my_main_unit != nullptr) {
         pkt->from_player_id = this->my_main_unit->index;
     }
     pkt->to_player_id = 0;
     strcpy(pkt->name, mapname);
-    g_NetStru1_main.QueuePacketSend(pkt);
-    g_NetStru1_main.SendAllData();
+    g_Director->net_main.QueuePacketSend(pkt);
+    g_Director->net_main.SendAllData();
 }
 
 // 41a942 (client: 41c1ce)
 void VisPlayingArea::SendShopBuy() {
-    PacketWord* pkt = &PacketWord::Inst;
+    PacketWord* pkt = &g_Director->packets.packet_word;
     pkt->id = SHOP_BUY;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->value = this->primary_selected_object->unit_id;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41dfa6 (client: 41f828)
@@ -8602,22 +8603,22 @@ CUnit* VisPlayingArea::FindOrCreateUnitByServerId(int32_t serv_id) {
 
 // 41a9f6 (client: 41c282)
 void VisPlayingArea::SendShopTakeBack() {
-    PacketWord* pkt = &PacketWord::Inst;
+    PacketWord* pkt = &g_Director->packets.packet_word;
     pkt->id = SHOP_TAKE_BACK;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->value = this->primary_selected_object->unit_id;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41a99c (client: 41c228)
 void VisPlayingArea::SendShopSell() {
-    PacketWord* pkt = &PacketWord::Inst;
+    PacketWord* pkt = &g_Director->packets.packet_word;
     pkt->id = SHOP_SELL;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->value = this->primary_selected_object->unit_id;
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }
 
 // 41de80 (client: 41f702)
@@ -8632,11 +8633,11 @@ CUnit* VisPlayingArea::CreateRemoteHeroStub(int32_t serv_id) {
 
 // server: none (client: 41be0f)
 void VisPlayingArea::SendGroupStopAfk() {
-    PacketGroupOrder* pkt = &PacketGroupOrder::Inst;
+    PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_STOP_AFK;
     pkt->from_player_id = my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->count = 0;
     pkt->AppendWord(my_unit->unit_id);
-    g_NetStru1_local.QueuePacketSend(pkt);
+    g_Director->net_local.QueuePacketSend(pkt);
 }

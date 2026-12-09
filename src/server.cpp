@@ -82,20 +82,11 @@
 #include "patch/crash_filter.h"
 #include "patch/hat_net.h"
 #include "patch/ctl_handle.h"
+#include "director.h"
 #include "main_window.h"
 #include "core/time_util.h"
 
-// ---- Global variables used by JoinPlayer ----
-UnitList* g_ServerUnits;  // pending-unit list
-Server* g_Server; // 642c2c
 int32_t g_IsServer; // 665d00
-int32_t g_ShutdownIn; // 63623c
-
-UnitList* g_UnitPool; // 6b37c4
-
-PasswordManager PasswordManager::manager; //6a8b98
-
-std::string SrvLogFile; // client 631330
 
 
 // 4f6bf9 (client: 4f7d8c)
@@ -171,31 +162,30 @@ std::string* IntToCString(std::string* out, uint32_t value) {
     return out;
 }
 
-int g_MapFileChecksum; // File checksum global
-
 // ---- Helpers used by arena Server methods ----
 // Send game-end broadcast to all clients
 // 4fa768 (client: none)
 static void SendFragLimit(Player* player) {
-    g_NetStru1_main.SendInfoPacket(HAT_SCORE_LIST, g_ServerConfig.frag_limit, 0, player);
+    g_Director->net_main.SendInfoPacket(HAT_SCORE_LIST, g_Director->server_config.frag_limit, 0, player);
 }
-
-uint16_t Server::somewords[32][32];
 
 // 59b6f0 (client: 56a5a0)
 MapLoader::~MapLoader() = default;
 
-ServerObjectLists ServerObjectLists::Instance; //6cf390
+// 59fc7c (client: 56eb2c)
+int32_t MapLoader::GetMapCenterX() {
+    return g_Director->map->GetWidth() / 2;
+}
 
 // 4f2c26 (client: 4f5180)
 Server::~Server() {
     // imp_ServerClosed callback (4F2FC3); the HAT NetCmd_Shutdown /
     // NetHat::Connected reset lands with the HAT net layer
-    Config::ExitingCleanly = true;
-    Config::MapLoaded = false;
+    g_Director->config.ExitingCleanly = true;
+    g_Director->config.MapLoaded = false;
     {
         std::string title;
-        title = StrFormat("Server ID %u (map not loaded)", Config::ServerID);
+        title = StrFormat("Server ID %u (map not loaded)", g_Director->config.ServerID);
         if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title.c_str());
         }
@@ -205,9 +195,9 @@ Server::~Server() {
     if (!tangar_hat::NetCmdShutdown()) {
         // stay marked disconnected; the pump will not reconnect after shutdown
     }
-    g_NetStru1_main.SendBarePacket(SERVER_SHUTDOWN, nullptr);
-    g_NetStru1_main.SendServerTickFlush(this->tick | 1, 0);
-    g_NetStru1_main.SendAllData();
+    g_Director->net_main.SendBarePacket(SERVER_SHUTDOWN, nullptr);
+    g_Director->net_main.SendServerTickFlush(this->tick | 1, 0);
+    g_Director->net_main.SendAllData();
 
     if (this->thread_handle) {
         ResumeThread(this->thread_handle);
@@ -216,31 +206,31 @@ Server::~Server() {
     while (WaitForSingleObject(this->thread_handle, 50) == WAIT_TIMEOUT)
     {}
 
-    if (g_World) {
-        delete g_World;
-        g_World = nullptr;
+    if (g_Director->world) {
+        delete g_Director->world;
+        g_Director->world = nullptr;
     }
 
-    if (MapStuff_Instance) {
-        delete MapStuff_Instance;
-        MapStuff_Instance = nullptr;
+    if (g_Director->map) {
+        delete g_Director->map;
+        g_Director->map = nullptr;
     }
 
     this->object_lists->Deinit();
 
-    if (g_PlayersList) {
-        delete g_PlayersList; // destructor will delete objects
-        g_PlayersList = nullptr;
+    if (g_Director->players) {
+        delete g_Director->players; // destructor will delete objects
+        g_Director->players = nullptr;
     }
 
-    if (g_ServerUnits) {
-        delete g_ServerUnits; // WAT? do not delete objects??
-        g_ServerUnits = nullptr;
+    if (g_Director->server_units) {
+        delete g_Director->server_units; // WAT? do not delete objects??
+        g_Director->server_units = nullptr;
     }
 
-    if (g_UnitPool) {
-        delete g_UnitPool; // WAT? do not delete objects??
-        g_UnitPool = nullptr;
+    if (g_Director->unit_pool) {
+        delete g_Director->unit_pool; // WAT? do not delete objects??
+        g_Director->unit_pool = nullptr;
     }
 
     for (int i = 1; i < this->spells.size(); i++) {
@@ -256,7 +246,7 @@ Server::~Server() {
     }
 
     // server_closed hook (4F2FD3): flag MainWindow::shutdown_pending when SVF_ONEMAP is set.
-    if ((Config::ServerFlags & SVF_ONEMAP) != 0) {
+    if ((g_Director->config.ServerFlags & SVF_ONEMAP) != 0) {
         if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->shutdown_pending = 1;
         }
@@ -267,14 +257,14 @@ Server::~Server() {
 
 // 4f465e (client: none)
 void Server::AnnounceHatGameStart() {
-    if (g_CLlDriver.provider != PROVIDER_HAT_TCP) {
+    if (g_Director->ll_driver.provider != PROVIDER_HAT_TCP) {
         return;
     }
-    if (g_HatLLDriver.IsListen()) {
-        CHlDriver::HatConnector.SendHatLobbyInfo(-1, this->current_map_title, this->MapLevel, g_ServerConfig.gameType, 0);
+    if (g_Director->hat_ll_driver.IsListen()) {
+        g_Director->hat_connector.SendHatLobbyInfo(-1, this->current_map_title, this->MapLevel, g_Director->server_config.gameType, 0);
     }
-    if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-        g_NetStru1_main.SendTeamState(0);
+    if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+        g_Director->net_main.SendTeamState(0);
     }
 }
 
@@ -286,8 +276,8 @@ void Server::ProcessPlayers() {
 
     // First pass: handle each human player's main unit (shop/inn departure, decay respawn).
     {
-        auto player_it = g_PlayersList->list.begin();
-        while (player_it != g_PlayersList->list.end()) {
+        auto player_it = g_Director->players->list.begin();
+        while (player_it != g_Director->players->list.end()) {
             Player* player = *player_it++;
             if (!player->is_ai && player->main_unit != nullptr) {
                 #ifndef A2CLIENT
@@ -313,7 +303,7 @@ void Server::ProcessPlayers() {
                     inn->RemoveUnit(player->main_unit, Inn::EXIT_LEAVE_NONE);
                 }
 
-                if (player->main_unit->decay != Unit::DECAY_ALIVE && g_Server->multiplayer != 0) {
+                if (player->main_unit->decay != Unit::DECAY_ALIVE && g_Director->server->multiplayer != 0) {
                     player->respawn_requested = 0;
                     Human* main_unit = player->main_unit;
                     if (main_unit->inventory == nullptr) {
@@ -329,15 +319,15 @@ void Server::ProcessPlayers() {
                     this->EnsurePlayerGroup(player);
                     player->mission_result = mission_result::in_progress;
 
-                    Player* self = g_PlayersList->FindByName("Self");
-                    if (self != nullptr && (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE || g_ServerConfig.gameType == GAME_TYPE_ARENA)) {
+                    Player* self = g_Director->players->FindByName("Self");
+                    if (self != nullptr && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA)) {
                         for (int32_t i = 2; i < 16; i++) {
-                            g_World->diplomacy.diplomacy[i][player->player_id] = g_World->diplomacy.diplomacy[i][self->player_id];
-                            g_World->diplomacy.diplomacy[player->player_id][i] = g_World->diplomacy.diplomacy[self->player_id][i];
+                            g_Director->world->diplomacy.diplomacy[i][player->player_id] = g_Director->world->diplomacy.diplomacy[i][self->player_id];
+                            g_Director->world->diplomacy.diplomacy[player->player_id][i] = g_Director->world->diplomacy.diplomacy[self->player_id][i];
                         }
-                        g_World->diplomacy.diplomacy[self->player_id][player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                        g_World->diplomacy.diplomacy[player->player_id][self->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                        g_NetStru1_main.SendVisibilityState(player);
+                        g_Director->world->diplomacy.diplomacy[self->player_id][player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                        g_Director->world->diplomacy.diplomacy[player->player_id][self->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                        g_Director->net_main.SendVisibilityState(player);
                     }
                 }
             }
@@ -346,23 +336,23 @@ void Server::ProcessPlayers() {
 
     this->object_lists->FreeLists();
 
-    if (g_World != nullptr) {
-        delete g_World;
-        g_World = nullptr;
+    if (g_Director->world != nullptr) {
+        delete g_Director->world;
+        g_Director->world = nullptr;
     }
 
-    if (MapStuff_Instance != nullptr) {
-        delete MapStuff_Instance;
-        MapStuff_Instance = nullptr;
+    if (g_Director->map != nullptr) {
+        delete g_Director->map;
+        g_Director->map = nullptr;
     }
 
-    g_ServerUnits->unit_list.clear();
-    g_UnitPool->unit_list.clear();
+    g_Director->server_units->unit_list.clear();
+    g_Director->unit_pool->unit_list.clear();
 
     // Second pass: strip all effects from every human player's units.
     {
-        auto player_it = g_PlayersList->list.begin();
-        while (player_it != g_PlayersList->list.end()) {
+        auto player_it = g_Director->players->list.begin();
+        while (player_it != g_Director->players->list.end()) {
             Player* player = *player_it++;
             if (!player->is_ai) {
                 std::list<Unit*>& unit_list = player->unit_list->unit_list;
@@ -387,8 +377,8 @@ void Server::ProcessPlayers() {
 
     // Third pass: reset surviving players' units, drop AI / "Self" players.
     {
-        auto player_it = g_PlayersList->list.begin();
-        while (player_it != g_PlayersList->list.end()) {
+        auto player_it = g_Director->players->list.begin();
+        while (player_it != g_Director->players->list.end()) {
             auto current_it = player_it;
             Player* player = *player_it++;
 
@@ -413,14 +403,14 @@ void Server::ProcessPlayers() {
                     }
                 }
             } else {
-                g_PlayersList->list.erase(current_it);
+                g_Director->players->list.erase(current_it);
                 delete player;
             }
         }
     }
 
     if (this->multiplayer == 0) {
-        g_PlayersList->next_player_id = 2;
+        g_Director->players->next_player_id = 2;
     }
 
     this->map_loader.is_scenario = 0;
@@ -430,20 +420,20 @@ void Server::ProcessPlayers() {
     this->tick16 = 0;
     this->tick = 0;
 
-    g_NetStru1_main.SendBarePacket(LEAVE_BUILDING, nullptr);
-    g_NetStru1_main.SendServerTickFlush(this->tick | 1, 0);
+    g_Director->net_main.SendBarePacket(LEAVE_BUILDING, nullptr);
+    g_Director->net_main.SendServerTickFlush(this->tick | 1, 0);
     this->ScanSavedCharacters();
 }
 
 // 4f9e55 (client: none)
 void Server::ScanSavedCharacters() {
-    if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
         return;
     }
 
     std::vector<std::string> files;
 
-    std::string pattern = g_ServerConfig.chr_base + "*.sck";
+    std::string pattern = g_Director->server_config.chr_base + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
             files.push_back(entry.path);
@@ -455,7 +445,7 @@ void Server::ScanSavedCharacters() {
         std::filesystem::remove(files[i].c_str(), ec);
     }
 
-    std::filesystem::remove((g_ServerConfig.chr_base + "info.map").c_str(), ec);
+    std::filesystem::remove((g_Director->server_config.chr_base + "info.map").c_str(), ec);
 }
 
 
@@ -497,9 +487,9 @@ int MapLoader::LoadMap(std::string map_name) {
         std::string what;
         what = StrFormat("Error: map \"%s\" not loaded (%s)", map_name.c_str(), error.c_str());
             Printf("%s", what.c_str());
-            Config::MapLoaded = false;
+            g_Director->config.MapLoaded = false;
             std::string title;
-            title = StrFormat("Server ID %u (map not loaded)", Config::ServerID);
+            title = StrFormat("Server ID %u (map not loaded)", g_Director->config.ServerID);
             if (MainWindow* main_wnd = GetMainWindow()) {
                 main_wnd->SetWindowTextA(title.c_str());
             }
@@ -513,44 +503,44 @@ int MapLoader::LoadMap(std::string map_name) {
         return 1;
     }
 
-    g_Server->multiplayer = (alm->recommended_player_count > 1) ? 1 : 0;
-    g_Server->is_singleplayer = (g_Server->multiplayer == 0) ? 1 : 0;
-    g_Server->current_map_title = alm->map_name;
-    g_Server->MapLevel = alm->map_level;
+    g_Director->server->multiplayer = (alm->recommended_player_count > 1) ? 1 : 0;
+    g_Director->server->is_singleplayer = (g_Director->server->multiplayer == 0) ? 1 : 0;
+    g_Director->server->current_map_title = alm->map_name;
+    g_Director->server->MapLevel = alm->map_level;
 
     this->CreatePlayers(alm);
 
-    TerrainMap* map_stuff = new TerrainMap(alm, g_ServerUnits);
-    MapStuff_Instance = map_stuff;
+    TerrainMap* map_stuff = new TerrainMap(alm, g_Director->server_units);
+    g_Director->map = map_stuff;
 
-    World* world = new World(MapStuff_Instance, g_PlayersList);
-    g_World = world;
+    World* world = new World(g_Director->map, g_Director->players);
+    g_Director->world = world;
 
     this->CreateBuildings(alm);
 
-    auto pos = g_PlayersList->list.begin();
-    while (pos != g_PlayersList->list.end()) {
+    auto pos = g_Director->players->list.begin();
+    while (pos != g_Director->players->list.end()) {
         Player* player = *pos++;
 
         if (IntSize(alm->map_players) > player->player_id - 1) {
             for (int32_t i = 0; i < 16; i++) {
                 MapPlayerData* mpd = alm->map_players[player->player_id - 1];
-                g_World->diplomacy.diplomacy[player->player_id][i + 1] = mpd->diplomacy[i];
+                g_Director->world->diplomacy.diplomacy[player->player_id][i + 1] = mpd->diplomacy[i];
             }
         }
 
-        g_World->diplomacy.diplomacy[player->player_id][player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+        g_Director->world->diplomacy.diplomacy[player->player_id][player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
     }
 
     this->CreateUnits(alm);
 
-    Player* self = g_PlayersList->FindByName("Self");
-    if (self != nullptr && g_Server->multiplayer != 0) {
-        auto pos2 = g_PlayersList->list.begin();
-        while (pos2 != g_PlayersList->list.end()) {
+    Player* self = g_Director->players->FindByName("Self");
+    if (self != nullptr && g_Director->server->multiplayer != 0) {
+        auto pos2 = g_Director->players->list.begin();
+        while (pos2 != g_Director->players->list.end()) {
             Player* player2 = *pos2++;
 
-            if ((g_World->diplomacy.diplomacy[player2->player_id][self->player_id] & (DIPLO_WAR | DIPLO_ALLIANCE | DIPLO_MUTE)) == 0 && player2->is_ai) {
+            if ((g_Director->world->diplomacy.diplomacy[player2->player_id][self->player_id] & (DIPLO_WAR | DIPLO_ALLIANCE | DIPLO_MUTE)) == 0 && player2->is_ai) {
                 if (player2->unit_list != nullptr) {
                     auto upos = player2->unit_list->unit_list.begin();
                     while (upos != player2->unit_list->unit_list.end()) {
@@ -565,7 +555,7 @@ int MapLoader::LoadMap(std::string map_name) {
     this->LoadTriggers(alm, 1);
     this->LoadSacks(alm);
 
-    if (g_Server->multiplayer != 0) {
+    if (g_Director->server->multiplayer != 0) {
         this->SpawnAiGroupOutposts(alm);
     }
 
@@ -573,7 +563,7 @@ int MapLoader::LoadMap(std::string map_name) {
         delete alm;
     }
 
-    g_Server->use_default_shop = (g_Server->multiplayer == 0) ? 1 : 0;
+    g_Director->server->use_default_shop = (g_Director->server->multiplayer == 0) ? 1 : 0;
 
     return 0;
 }
@@ -591,11 +581,11 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
         Building::TYPE_INN_DRUID_1, Building::TYPE_INN_DRUID_2, Building::TYPE_INN_DRUID_3,
     };
 
-    if (MapStuff_Instance == nullptr) {
+    if (g_Director->map == nullptr) {
         return;
     }
 
-    g_QuestMap.DeleteGlues();
+    g_Director->quest_map.DeleteGlues();
 
     for (int32_t i = 0; i < IntSize(alm->map_buildings); i++) {
         MapBuildingData* bd = alm->map_buildings[i];
@@ -611,7 +601,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             // imp_LoadShopData hook (59C66E): create main shop plus 16 per-player custom shop clones.
             building = CreateMultiShops(bd, alm);
 #else
-            TokenPos pos(bd->x, bd->y, MapStuff_Instance);
+            TokenPos pos(bd->x, bd->y, g_Director->map);
             Shop* shop = new Shop(bd->type_id, &pos);
             building = shop;
 
@@ -630,7 +620,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             }
 #endif
         } else if (inn_type_ids.count(type_id) > 0) {
-            TokenPos pos(bd->x, bd->y, MapStuff_Instance);
+            TokenPos pos(bd->x, bd->y, g_Director->map);
             Inn* inn = new Inn(bd->type_id, &pos);
             building = inn;
 
@@ -648,7 +638,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             }
         } else if (Building::TYPE_SIGNPOST_FIRST <= type_id && type_id <= Building::TYPE_SIGNPOST_LAST) {
             // Pointer
-            TokenPos pos(bd->x, bd->y, MapStuff_Instance);
+            TokenPos pos(bd->x, bd->y, g_Director->map);
             Pointer* pointer = new Pointer(bd->type_id, &pos, bd->bridge_width, bd->bridge_height);
             building = pointer;
 
@@ -674,7 +664,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
             }
         } else {
             // Default Building
-            TokenPos pos(bd->x, bd->y, MapStuff_Instance);
+            TokenPos pos(bd->x, bd->y, g_Director->map);
             building = new Building(bd->type_id, &pos, bd->bridge_width, bd->bridge_height);
             if (bd->health == 0) {
                 building->hp = bd->health;
@@ -682,7 +672,7 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
         }
 
         // Common: set owner
-        building->pOwner = g_PlayersList->FindByTokenId(bd->player_id);
+        building->pOwner = g_Director->players->FindByTokenId(bd->player_id);
         if (building->pOwner == nullptr) {
             LogMessage("Warning - Building without owner have been loaded");
         }
@@ -693,8 +683,8 @@ void MapLoader::CreateBuildings(MapAlm* alm) {
 
         // For Inns, create QuestInnGlue
         if (dynamic_cast<const Inn*>(building) != nullptr) {
-            QuestInnGlue* glue = new QuestInnGlue(building->building_id, building->position, g_World, 4);
-            g_QuestMap.AddInnGlue(glue);
+            QuestInnGlue* glue = new QuestInnGlue(building->building_id, building->position, g_Director->world, 4);
+            g_Director->quest_map.AddInnGlue(glue);
         }
 
         // Delete building data and null the array entry
@@ -709,10 +699,10 @@ void MapLoader::SpawnRandomSacks(int count) {
     (void)count;
     return;
 #else
-    uint8_t x_range = (uint8_t)(MapStuff_Instance->map_width - 20);
-    uint8_t y_range = (uint8_t)(MapStuff_Instance->map_height - 20);
+    uint8_t x_range = (uint8_t)(g_Director->map->map_width - 20);
+    uint8_t y_range = (uint8_t)(g_Director->map->map_height - 20);
     if (count == 0) {
-        count = (std::max)(10, MapStuff_Instance->map_width / 4);
+        count = (std::max)(10, g_Director->map->map_width / 4);
     }
     for (int i = 0; i < count; i++) {
         Inventory* inventory = new Inventory();
@@ -726,8 +716,8 @@ void MapLoader::SpawnRandomSacks(int count) {
         if (inventory->items.empty()) {
             gold = Random0N(400) + 100;
         }
-        TokenPos pos(x, y, MapStuff_Instance);
-        g_Server->object_lists->sack_list->DumpInventoryAt(&pos, inventory, gold, 0);
+        TokenPos pos(x, y, g_Director->map);
+        g_Director->server->object_lists->sack_list->DumpInventoryAt(&pos, inventory, gold, 0);
     }
 #endif
 }
@@ -764,13 +754,13 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
     uint8_t avg_y = (uint8_t)(sum_y / count);
     int32_t spread = (std::max)(max_x - min_x, max_y - min_y);
 
-    TokenPos token_pos(avg_x, avg_y, MapStuff_Instance);
+    TokenPos token_pos(avg_x, avg_y, g_Director->map);
     token_pos.ClampToMap(avg_x, avg_y);
 
     Outpost* outpost = new Outpost(&token_pos);
     outpost->pOwner = group->owner;
     outpost->group_id = group->group_id;
-    outpost->repop_delay = (120 * g_ServerConfig.repop_delay) / 100;
+    outpost->repop_delay = (120 * g_Director->server_config.repop_delay) / 100;
     outpost->repop_countdown = outpost->repop_delay;
     outpost->spread = spread;
     outpost->FillUnits(group);
@@ -780,7 +770,7 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
             continue;
         }
 
-        outpost->repop_delay = (group_data->repop_time * g_ServerConfig.repop_delay) / 100;
+        outpost->repop_delay = (group_data->repop_time * g_Director->server_config.repop_delay) / 100;
         outpost->repop_countdown = outpost->repop_delay;
 
         if ((group_data->flags & MapGroupData::HAS_SCRIPT_INSTANCE) != 0) {
@@ -812,17 +802,17 @@ void MapLoader::SpawnGroupOutpost(Group* group, MapAlm* alm) {
     }
 
     this->srv_stru->building_list->AddBuilding(outpost);
-    g_World->PlaceRespawnedGroup(group, 0);
+    g_Director->world->PlaceRespawnedGroup(group, 0);
 
     if (outpost->script_id >= 0) {
-        g_World->DoScriptInstID(outpost->script_id);
+        g_Director->world->DoScriptInstID(outpost->script_id);
     }
 }
 
 // 59c37a (client: 56b22a)
 void MapLoader::SpawnAiGroupOutposts(MapAlm* alm) {
-    auto player_iter = g_PlayersList->list.begin();
-    while (player_iter != g_PlayersList->list.end()) {
+    auto player_iter = g_Director->players->list.begin();
+    while (player_iter != g_Director->players->list.end()) {
         Player* player = *player_iter++;
         if (player->is_ai != 0) {
             auto group_iter = player->group_list->groups.begin();
@@ -843,19 +833,19 @@ void MapLoader::CreatePlayers(MapAlm* alm) {
         }
 
         Player* player;
-        if (g_Server->multiplayer == 0 && i == 1 && IntSize(g_PlayersList->list) == 1) {
-            player = g_PlayersList->list.front();
+        if (g_Director->server->multiplayer == 0 && i == 1 && IntSize(g_Director->players->list) == 1) {
+            player = g_Director->players->list.front();
         } else {
             player = new Player();
             player->name = player_data->name;
             player->is_ai = 1;
             player->token_id = player_data->index;
-            g_PlayersList->AddPlayer(player);
+            g_Director->players->AddPlayer(player);
         }
 
         player->color_slot = player_data->color + 1;
         player->is_ai = 1;
-        if (g_Server->multiplayer == 0 && i == 1) {
+        if (g_Director->server->multiplayer == 0 && i == 1) {
             player->is_ai = 0;
         }
         player->quest_ai = (player_data->flags & MapPlayerData::FLAG_QUEST_AI) ? 1 : 0;
@@ -864,7 +854,7 @@ void MapLoader::CreatePlayers(MapAlm* alm) {
 
 // 59cd45 (client: 56bbf5)
 void MapLoader::CreateUnits(MapAlm* alm) {
-    if (MapStuff_Instance == nullptr) {
+    if (g_Director->map == nullptr) {
         return;
     }
 
@@ -874,7 +864,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
             continue;
         }
 
-        Player* player = g_PlayersList->FindByTokenId(unit_data->player_id);
+        Player* player = g_Director->players->FindByTokenId(unit_data->player_id);
         if (player == nullptr) {
             std::string msg;
             msg = StrFormat("Can't resolve player %d for unit %d.", (int)unit_data->player_id, (int)unit_data->unit_id);
@@ -882,7 +872,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
             continue;
         }
 
-        if (g_Server->skip_ai_units != 0 && player->is_ai != 0) {
+        if (g_Director->server->skip_ai_units != 0 && player->is_ai != 0) {
             continue;
         }
 
@@ -911,8 +901,8 @@ void MapLoader::CreateUnits(MapAlm* alm) {
             int32_t idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
             unit = new Unit(g_GameDataRes.monsters[idx].name);
 
-            if (g_Server->difficulty != DIFFICULTY_NORMAL && g_Server->multiplayer == 0) {
-                if (g_Server->difficulty == DIFFICULTY_EASY) { // Easy
+            if (g_Director->server->difficulty != DIFFICULTY_NORMAL && g_Director->server->multiplayer == 0) {
+                if (g_Director->server->difficulty == DIFFICULTY_EASY) { // Easy
                     unit->hp_max *= 0.5;
                     unit->hp = unit->hp_max;
                     unit->ai_state->wimpy >>= 1;
@@ -967,7 +957,7 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         }
 
         unit->TokenID = unit_data->unit_id;
-        g_ServerUnits->AddTailTokenId(unit);
+        g_Director->server_units->AddTailTokenId(unit);
         unit->pOwner = player;
         player->unit_list->AddTail(unit);
 
@@ -992,17 +982,17 @@ void MapLoader::CreateUnits(MapAlm* alm) {
 
 // 59d4b8 (client: 56c368)
 Unit* MapLoader::GetScenarioScriptPCUnit(std::string name) {
-    if (g_Server->multiplayer == 0) {
+    if (g_Director->server->multiplayer == 0) {
         name = "PC_" + name;
 
-        Player* first_player = g_PlayersList->GetHead();
+        Player* first_player = g_Director->players->GetHead();
         for (Unit* unit : first_player->unit_list->unit_list) {
             if (StrFind(unit->monster_info->name, name) == 0) {
                 return unit;
             }
         }
 
-        for (Unit* unit : g_ServerUnits->unit_list) {
+        for (Unit* unit : g_Director->server_units->unit_list) {
             if (StrFind(unit->monster_info->name, name) == 0) {
                 return unit;
             }
@@ -1013,8 +1003,8 @@ Unit* MapLoader::GetScenarioScriptPCUnit(std::string name) {
 
 // 59d664 (client: 56c514)
 Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
-    if (g_Server->multiplayer == 0) {
-        Player* first_player = g_PlayersList->GetHead();
+    if (g_Director->server->multiplayer == 0) {
+        Player* first_player = g_Director->players->GetHead();
         if (first_player->main_unit == nullptr) { // 59d69b: nothing is searched without a main unit
             return nullptr;
         }
@@ -1026,7 +1016,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
 
 #ifndef A2CLIENT
         // A2SERVER_PATCH deviation: examine every unit.
-        for (Unit* unit : g_ServerUnits->unit_list) {
+        for (Unit* unit : g_Director->server_units->unit_list) {
             if (unit->server_id - 21 == idx) {
                 return unit;
             }
@@ -1034,7 +1024,7 @@ Unit* MapLoader::GetScenarioScriptHero(uint32_t idx) {
 #else
         // Retail loop (59d730-59d777): units without a name are not compared, and a named unit
         // that does not match advances the cursor twice, so the unit after it is never examined.
-        for (auto pos = g_ServerUnits->unit_list.begin(); pos != g_ServerUnits->unit_list.end();) {
+        for (auto pos = g_Director->server_units->unit_list.begin(); pos != g_Director->server_units->unit_list.end();) {
             Unit* unit = *pos++;
             if (!unit->name.empty()) {
                 if (unit->server_id - 21 == idx) {
@@ -1109,8 +1099,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
     }
     
     // Build units maps from two lists
-    if (g_ServerUnits) {
-        const auto& unit_list = g_ServerUnits->unit_list;
+    if (g_Director->server_units) {
+        const auto& unit_list = g_Director->server_units->unit_list;
         auto unit_iter = unit_list.begin();
         while (unit_iter != unit_list.end()) {
             Unit* unit = *unit_iter++;
@@ -1127,8 +1117,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
     }
 
     // Build players and groups maps
-    auto player_iter = g_PlayersList->list.begin();
-    while (player_iter != g_PlayersList->list.end()) {
+    auto player_iter = g_Director->players->list.begin();
+    while (player_iter != g_Director->players->list.end()) {
         Player* player = *player_iter++;
         players_map[player->token_id] = player;
         
@@ -1140,11 +1130,11 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 Group* group = *group_iter++;
                 groups_map[group->group_id] = group;
                 
-                if (flag != 0 && g_Server->multiplayer == 0) {
+                if (flag != 0 && g_Director->server->multiplayer == 0) {
                     if (player->player_id == 1) {
-                        g_World->ProcessAnimateDeadGroup(group);
+                        g_Director->world->ProcessAnimateDeadGroup(group);
                     } else {
-                        g_World->PlaceRespawnedGroup(group, 0);
+                        g_Director->world->PlaceRespawnedGroup(group, 0);
                     }
                 }
             }
@@ -1172,7 +1162,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
     }
 
     std::unordered_map<int32_t, int32_t> instance_idx_map;
-    g_World->trigger_actions->resize(instance_count);
+    g_Director->world->trigger_actions->resize(instance_count);
 
     instance_iter = alm->logic_instances.begin();
     int action_idx = 0;
@@ -1184,7 +1174,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
             // (including type_id >= 0x10002) and silently read out of bounds
             // once all slots were consumed; take the reference only for the
             // instances that actually use it.
-            TriggerAction& action = (*g_World->trigger_actions)[action_idx];
+            TriggerAction& action = (*g_Director->world->trigger_actions)[action_idx];
             int has_unit = 0;
             int has_group = 0;
             int has_player = 0;
@@ -1434,7 +1424,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
             }
 
             if (valid) {
-                g_World->trigger_checks->push_back(check);
+                g_Director->world->trigger_checks->push_back(check);
                 check_idx++;
             } else {
                 check_idx_map[check_data->index] = 0;
@@ -1444,7 +1434,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
             }
         } else {
             if (check.type == trigger_check_op::constant_value) {
-                g_World->trigger_variables[check_idx] = check_data->argument_values[0];
+                g_Director->world->trigger_variables[check_idx] = check_data->argument_values[0];
                 check_idx++;
             }
         }
@@ -1470,8 +1460,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 check.arg2 = check2_id;
                 check.compare = trigger_data->check_operators[check_idx];
 
-                auto check_iter = g_World->trigger_checks->begin();
-                while (check_iter != g_World->trigger_checks->end()) {
+                auto check_iter = g_Director->world->trigger_checks->begin();
+                while (check_iter != g_Director->world->trigger_checks->end()) {
                     TriggerCheck& trigger_check = *check_iter++;
                     if (trigger_check.id == check1_id) {
                         trigger_check.counter++;
@@ -1497,7 +1487,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
         }
         trigger.trigger_id = trig_idx;
 
-        g_World->triggers->push_back(trigger);
+        g_Director->world->triggers->push_back(trigger);
     }
 }
 
@@ -1508,8 +1498,8 @@ void MapLoader::LoadSacks(MapAlm* alm) {
     std::unordered_map<int32_t, Unit*> units_map;
     
     // Build units map
-    auto unit_iter = g_ServerUnits->unit_list.begin();
-    while (unit_iter != g_ServerUnits->unit_list.end()) {
+    auto unit_iter = g_Director->server_units->unit_list.begin();
+    while (unit_iter != g_Director->server_units->unit_list.end()) {
         Unit* unit = *unit_iter++;
         units_map[unit->TokenID] = unit;
     }
@@ -1543,7 +1533,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
             data[5] = effect_data->modifiers_data[1].y;
 
             uint16_t yx = (effect_data->trap_y << 8) | effect_data->trap_x;
-            MapStuff_Instance->ApplyTerrainMod(yx, data);
+            g_Director->map->ApplyTerrainMod(yx, data);
         }
 
         // Process spellbook entries for units
@@ -1676,7 +1666,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
         
         // Create sack on map if this is a ground sack
         if (sack_data->unit_id == 0 && inventory != nullptr) {
-            TokenPos pos(sack_data->x >> 8, sack_data->y >> 8, MapStuff_Instance);
+            TokenPos pos(sack_data->x >> 8, sack_data->y >> 8, g_Director->map);
             this->srv_stru->sack_list->DumpInventoryAt(&pos, inventory, sack_data->gold, 0);
         }
     }
@@ -1686,7 +1676,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
 // 4ff937 (client: 4faab6) - Mission join: send full world state to connecting player
 void Server::SendWorldState(Player* player, int32_t enter_world) {
     // Send existing players' PacketJoin data to the new player.
-    g_NetStru1_main.SendExistingPlayers(player);
+    g_Director->net_main.SendExistingPlayers(player);
 
     // Reconnect check?
     #ifndef A2CLIENT
@@ -1702,11 +1692,11 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
             player_nick = StrMid(player_nick, pipe_pos + 1);
         }
 
-        Player* found_player = g_PlayersList->FindByName(player_nick);
-        if (found_player != nullptr && g_ServerUnits != nullptr) {
+        Player* found_player = g_Director->players->FindByName(player_nick);
+        if (found_player != nullptr && g_Director->server_units != nullptr) {
             // Transfer any unit from the original player to the re-connecting player.
-            auto node = g_ServerUnits->unit_list.begin();
-            while (node != g_ServerUnits->unit_list.end()) {
+            auto node = g_Director->server_units->unit_list.begin();
+            while (node != g_Director->server_units->unit_list.end()) {
                 Unit* unit = *node++;
                 if (unit != nullptr && unit->pOwner == found_player) {
                     this->object_lists->TransferUnitOwnership(unit, player);
@@ -1716,7 +1706,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     }
 
     // Arena mode: run the arena entry handler for this player.
-    if (g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+    if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
         this->HandleArenaPlayer(player);
     }
 
@@ -1727,14 +1717,14 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
         // [pkt+0xA] = Server::map_code. Original stores it as a dword.
         pkt->__as_dword = this->map_code;
         pkt->to_player_id = player->player_id;
-        g_NetStru1_main.QueuePacketSend(pkt);
+        g_Director->net_main.QueuePacketSend(pkt);
         delete pkt;
     }
 
     // Require the player to have a main unit.
     if (player->main_unit == nullptr) {
         LogMessage("Client " + player->name + " tries to enter mission without Hero. Return");
-        g_NetStru1_main.AnnouncePlayerName("You can't enter mission without Hero", player);
+        g_Director->net_main.AnnouncePlayerName("You can't enter mission without Hero", player);
         return;
     }
 
@@ -1743,10 +1733,10 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
     // Early-out for some game types.
     if (this->multiplayer != 0 && enter_world != 0) {
-        if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE || g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA) {
             // Diplomacy and vision-mask setup with the "Self" map player.
 
-            Player* self_player = g_PlayersList->FindByName("Self");
+            Player* self_player = g_Director->players->FindByName("Self");
             if (self_player != nullptr) {
                 uint16_t self_id = self_player->player_id;
                 uint16_t player_id = player->player_id;
@@ -1757,28 +1747,28 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                     // adm_dip hook (4FFD77): a GM with the AI-ally flag joins
                     // allied with every AI slot (retail copy skipped for it)
                     if ((player->flags & GMF_AI_ALLY) == GMF_AI_ALLY) {
-                        g_World->diplomacy.diplomacy[player->player_id][slot] = 2;
-                        g_World->diplomacy.diplomacy[slot][player->player_id] = 2;
+                        g_Director->world->diplomacy.diplomacy[player->player_id][slot] = 2;
+                        g_Director->world->diplomacy.diplomacy[slot][player->player_id] = 2;
                         continue;
                     }
 #endif
-                    g_World->diplomacy.diplomacy[slot][player_id] = g_World->diplomacy.diplomacy[slot][self_id];
-                    g_World->diplomacy.diplomacy[player_id][slot] = g_World->diplomacy.diplomacy[self_id][slot];
+                    g_Director->world->diplomacy.diplomacy[slot][player_id] = g_Director->world->diplomacy.diplomacy[slot][self_id];
+                    g_Director->world->diplomacy.diplomacy[player_id][slot] = g_Director->world->diplomacy.diplomacy[self_id][slot];
                 }
                 // Mark Self as allied with the new player.
-                g_World->diplomacy.diplomacy[self_id][player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                g_Director->world->diplomacy.diplomacy[self_id][player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
 
                 // Walk all non-AI players and update alliance / vision masks.
-                for (Player* p : g_PlayersList->list) {
+                for (Player* p : g_Director->players->list) {
                     auto p_id = p->player_id;
                     if (p->is_ai != 0 || p_id == player_id) {
                         continue;
                     }
 
                     // Co-op: clear mutual alliance bytes before applying any defaults.
-                    if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
-                        g_World->diplomacy.diplomacy[p_id][player_id] = 0;
-                        g_World->diplomacy.diplomacy[player_id][p_id] = 0;
+                    if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
+                        g_Director->world->diplomacy.diplomacy[p_id][player_id] = 0;
+                        g_Director->world->diplomacy.diplomacy[player_id][p_id] = 0;
                     }
 
                     // new_player_diplomacy hook (4FFEA6): apply the per-player
@@ -1787,25 +1777,25 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                     {
                         settings::PlayerSettings* ps = settings::Find(player->name.c_str());
                         if (ps != nullptr && ps->default_diplomacy != 0) {
-                            g_World->diplomacy.diplomacy[player->player_id][p_id] = ps->default_diplomacy;
+                            g_Director->world->diplomacy.diplomacy[player->player_id][p_id] = ps->default_diplomacy;
                         }
                         settings::PlayerSettings* ps2 = settings::Find(p->name.c_str());
                         if (ps2 != nullptr && ps2->default_diplomacy != 0) {
-                            g_World->diplomacy.diplomacy[p_id][player->player_id] = ps2->default_diplomacy;
+                            g_Director->world->diplomacy.diplomacy[p_id][player->player_id] = ps2->default_diplomacy;
                         }
                         auto gm_ally = [](Player* pl) { return (pl->flags & GMF_ANY) == GMF_ANY && (pl->flags & GMF_PLAYERS_ALLY) == GMF_PLAYERS_ALLY; };
                         if (gm_ally(player) || gm_ally(p)) {
-                            g_World->diplomacy.diplomacy[player->player_id][p_id] = (g_World->diplomacy.diplomacy[player->player_id][p_id] & ~DIPLO_WAR) | DIPLO_ALLIANCE;
-                            g_World->diplomacy.diplomacy[p_id][player->player_id] = (g_World->diplomacy.diplomacy[p_id][player->player_id] & ~DIPLO_WAR) | DIPLO_ALLIANCE;
+                            g_Director->world->diplomacy.diplomacy[player->player_id][p_id] = (g_Director->world->diplomacy.diplomacy[player->player_id][p_id] & ~DIPLO_WAR) | DIPLO_ALLIANCE;
+                            g_Director->world->diplomacy.diplomacy[p_id][player->player_id] = (g_Director->world->diplomacy.diplomacy[p_id][player->player_id] & ~DIPLO_WAR) | DIPLO_ALLIANCE;
                         }
                     }
 
-                    if (g_World->diplomacy.diplomacy[player_id][p_id] & DIPLO_VISION_SHARE) {
+                    if (g_Director->world->diplomacy.diplomacy[player_id][p_id] & DIPLO_VISION_SHARE) {
                         player->vision_sharing_mask |= p->vision_sharing_id;
                     } else {
                         player->vision_sharing_mask &= ~p->vision_sharing_id;
                     }
-                    if (g_World->diplomacy.diplomacy[p_id][player_id] & DIPLO_VISION_SHARE) {
+                    if (g_Director->world->diplomacy.diplomacy[p_id][player_id] & DIPLO_VISION_SHARE) {
                         p->vision_sharing_mask |= player->vision_sharing_id;
                     } else {
                         p->vision_sharing_mask &= ~player->vision_sharing_id;
@@ -1816,9 +1806,9 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     }
 
     // Softcore (GAME_TYPE_TEAMPLAY) team-alliance setup.
-    if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-        Player* red  = g_PlayersList->FindByName("Red");
-        Player* blue = g_PlayersList->FindByName("Blue");
+    if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+        Player* red  = g_Director->players->FindByName("Red");
+        Player* blue = g_Director->players->FindByName("Blue");
 
         if (red != nullptr && blue != nullptr) {
             uint16_t red_id = red->player_id;
@@ -1827,10 +1817,10 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
             if (player->team == 0) {
                 // Allied with Red (0x12), hostile to Blue (1).
-                g_World->diplomacy.diplomacy[red_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                g_World->diplomacy.diplomacy[my_id][red_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                g_World->diplomacy.diplomacy[blue_id][my_id] = DIPLO_WAR;
-                g_World->diplomacy.diplomacy[my_id][blue_id] = DIPLO_WAR;
+                g_Director->world->diplomacy.diplomacy[red_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                g_Director->world->diplomacy.diplomacy[my_id][red_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                g_Director->world->diplomacy.diplomacy[blue_id][my_id] = DIPLO_WAR;
+                g_Director->world->diplomacy.diplomacy[my_id][blue_id] = DIPLO_WAR;
 
                 // Share vision with Red, clear from Blue.
                 player->vision_sharing_mask |= red->vision_sharing_id;
@@ -1839,10 +1829,10 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                 blue->vision_sharing_mask &= ~player->vision_sharing_id;
             } else {
                 // Allied with Blue (0x12), hostile to Red (1).
-                g_World->diplomacy.diplomacy[blue_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                g_World->diplomacy.diplomacy[my_id][blue_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                g_World->diplomacy.diplomacy[red_id][my_id] = DIPLO_WAR;
-                g_World->diplomacy.diplomacy[my_id][red_id] = DIPLO_WAR;
+                g_Director->world->diplomacy.diplomacy[blue_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                g_Director->world->diplomacy.diplomacy[my_id][blue_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                g_Director->world->diplomacy.diplomacy[red_id][my_id] = DIPLO_WAR;
+                g_Director->world->diplomacy.diplomacy[my_id][red_id] = DIPLO_WAR;
 
                 // Share vision with Blue, clear from Red.
                 player->vision_sharing_mask |= blue->vision_sharing_id;
@@ -1855,9 +1845,9 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     }
 
     // Send updated terrain/diplomacy state to every non-AI player.
-    for (Player* p : g_PlayersList->list) {
+    for (Player* p : g_Director->players->list) {
         if (p != nullptr && p->is_ai == 0) {
-            g_NetStru1_main.SendVisibilityState(p);
+            g_Director->net_main.SendVisibilityState(p);
         }
     }
 
@@ -1869,8 +1859,8 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     // Mark the player as fully active and refresh world / map state.
     player->is_in_world = 1;
     player->is_active = 1;
-    g_World->IncrementJoinedCount(); // increment some counter (number of joined players?).
-    MapStuff_Instance->scan_presence_grid.RebuildPresenceGrid();  // refresh scan grid
+    g_Director->world->IncrementJoinedCount(); // increment some counter (number of joined players?).
+    g_Director->map->scan_presence_grid.RebuildPresenceGrid();  // refresh scan grid
 
     // Clear vision mask bits for this player across every unit list.
     // Three separate lists are processed:
@@ -1878,13 +1868,13 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     //   b) object_lists->sack_list --- clears Token::sent_to_mask word bits (ClearSentToMask).
     //   c) srv_stru1->units_list.
     // Then for each player in g_PlayersList, also clear their per-player unit list.
-    g_ServerUnits->ClearSentToMask(player);
+    g_Director->server_units->ClearSentToMask(player);
 
     this->object_lists->sack_list->ClearSentToMask(player);
     this->object_lists->units_list->ClearSentToMask(player);
 
     // Per-player unit lists.
-    for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+    for (auto node = g_Director->players->list.begin(); node != g_Director->players->list.end();) {
         Player* p = *node++;
         if (p != nullptr) {
             p->unit_list->ClearSentToMask(player);
@@ -1893,23 +1883,23 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
     // Send player's main unit's position.
     if (player->main_unit) {
-        Packet2Dwords& inf = Packet2Dwords::Inst;
+        Packet2Dwords& inf = g_Director->packets.packet_2dwords;
         inf.id = VIEW_POSITION;
         inf.to_player_id = player->player_id;
         inf.param1 = player->main_unit->position->GetX() & 0xFF;
         inf.param2 = player->main_unit->position->GetY() & 0xFF;
 
-        g_NetStru1_main.QueuePacketSend(&inf);
+        g_Director->net_main.QueuePacketSend(&inf);
 
         // Send all data for the main unit.
-        g_NetStru1_main.SendUnitUpdate(player->main_unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(player->main_unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     }
 
     // Stream remaining server state to the joining player.
-    g_NetStru1_main.SendPendingUnits(player);          // send units from g_ServerUnits
-    g_NetStru1_main.SendServerState(player);          // send server state
-    g_NetStru1_main.SendKillStats(0, player);       // send kill stats
-    g_NetStru1_main.SendUnitVisibility(player->main_unit, 0, nullptr); // hero visibility packet
+    g_Director->net_main.SendPendingUnits(player);          // send units from g_ServerUnits
+    g_Director->net_main.SendServerState(player);          // send server state
+    g_Director->net_main.SendKillStats(0, player);       // send kill stats
+    g_Director->net_main.SendUnitVisibility(player->main_unit, 0, nullptr); // hero visibility packet
 
     // Send any active area effects to the player.
     if (this->object_lists->effects_list != nullptr) {
@@ -1925,36 +1915,36 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
             }
             AreaEffect* ae = reinterpret_cast<AreaEffect*>(effect);
             if (ae->zone_active != 0) {
-                g_NetStru1_main.SendAreaEffect(ae, 1);
+                g_Director->net_main.SendAreaEffect(ae, 1);
             }
         }
     }
 
-    if (g_Server->multiplayer != 0) {
-        g_NetStru1_main.SendPlayerQuests(&g_QuestMap, player, 0);
+    if (g_Director->server->multiplayer != 0) {
+        g_Director->net_main.SendPlayerQuests(&g_Director->quest_map, player, 0);
     }
 
     // Encode and send the full map-terrain packet to the player.
     {
         // Set up terrain packet header.
-        PacketTerrain& pkt = PacketTerrain::Inst;
+        PacketTerrain& pkt = g_Director->packets.packet_terrain;
         pkt.id = TERRAIN_DATA;
         pkt.to_player_id = player->player_id;
 
         std::vector<uint16_t> encode_list;
-        MapStuff_Instance->EncodeTerrain(&encode_list);
+        g_Director->map->EncodeTerrain(&encode_list);
 
         int32_t count = IntSize(encode_list);
         uint16_t* src_ptr = encode_list.data();
         std::memcpy(&pkt.buf, src_ptr, count * 2);
         pkt.count = count;
 
-        g_NetStru1_main.QueuePacketSend(&pkt);
+        g_Director->net_main.QueuePacketSend(&pkt);
     }
 
     // Finalise the player's session state.
     player->AddMoney(0, 1);                // notify mission entry
-    g_NetStru1_main.SendBarePacket(MISSION_ENTERED, player); // send "mission entered" event
+    g_Director->net_main.SendBarePacket(MISSION_ENTERED, player); // send "mission entered" event
     this->UpdateHatAnnounce();                      // server-state refresh
 }
 
@@ -1975,8 +1965,8 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
         // Vanilla only scans for a free slot when slot_data gave none and the unit is phased in.
         for (slot = 1; slot < 0x10; slot++) {
             bool found = false;
-            auto node = g_PlayersList->list.begin();
-            while (node != g_PlayersList->list.end()) {
+            auto node = g_Director->players->list.begin();
+            while (node != g_Director->players->list.end()) {
                 Player* candidate = *node++;
                 if (candidate != nullptr) {
                     if (candidate->color_slot == static_cast<uint8_t>(slot) && candidate->is_ai == 0) {
@@ -1996,9 +1986,9 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
         player->color_slot = static_cast<uint8_t>(slot);
     }
 
-    PacketJoin& packet = PacketJoin::Inst;
-    auto node = g_PlayersList->list.begin();
-    while (node != g_PlayersList->list.end()) {
+    PacketJoin& packet = g_Director->packets.packet_join;
+    auto node = g_Director->players->list.begin();
+    while (node != g_Director->players->list.end()) {
         Player* target = *node++;
         if (target != nullptr) {
             if (target->is_ai == 0 && target->is_logged_in != 0) {
@@ -2033,10 +2023,10 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
                     
                     packet.to_player_id = target->player_id;
 
-                    g_NetStru1_main.QueuePacketSend(&packet);
+                    g_Director->net_main.QueuePacketSend(&packet);
 
                     int msg_type = (phased_in != 0) ? 3 : 4;
-                    g_NetStru1_main.SendTeamNotify(msg_type, player->player_id, target);
+                    g_Director->net_main.SendTeamNotify(msg_type, player->player_id, target);
                 }
             }
         }
@@ -2044,7 +2034,7 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
 
 #ifndef A2CLIENT
     // imp_LogIP hook (4FF783): include the client address in the join log
-    NetClientPeer* join_client = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+    NetClientPeer* join_client = g_Director->net_main.GetClientByPlayerID(player->player_id);
     LogMessage("Player " + player->name + " has joined the game (from: "
                + std::string(join_client != nullptr ? (const char*)join_client->buf : "n/a") + ")");
 #else
@@ -2054,12 +2044,12 @@ void Server::AssignPlayerSlot(Player* player, int32_t slot_data) {
     player->AddMoney(0, 1);
 
     if (this->has_world_state != 0) {
-        g_NetStru1_main.SendBarePacket(ENTER_BUILDING, player);
+        g_Director->net_main.SendBarePacket(ENTER_BUILDING, player);
     }
 
-    g_NetStru1_main.SendTickPacket(nullptr);
+    g_Director->net_main.SendTickPacket(nullptr);
     if (this->send_full_state != 0) {
-        g_NetStru1_main.SendAllData();
+        g_Director->net_main.SendAllData();
     }
 }
 
@@ -2079,13 +2069,13 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     Player* player = nullptr;
 
     #ifndef A2CLIENT
-    const int max_players = g_ServerConfig.max_players;
+    const int max_players = g_Director->server_config.max_players;
     #else
     const int max_players = 16;
     #endif
 
     // 1. Server full?
-    if (g_PlayersList->CountHumanPlayers() >= max_players) {
+    if (g_Director->players->CountHumanPlayers() >= max_players) {
         LogMessage("Player " + name + " login " + login + " has been rejected (Server full)");
 
         // Original also checks `if (player != 0) {delete player}`, but player is always null at this point, so we skip that.
@@ -2097,7 +2087,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 2. Team play already started?
-    if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY && g_PlayersList->AreTeamsStarted()) {
+    if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY && g_Director->players->AreTeamsStarted()) {
         LogMessage("Player " + name + " login " + login + " has been rejected (Team play already started)");
         if (Block != nullptr) {
             delete[] Block;
@@ -2106,7 +2096,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 3. Shutdown initiated?
-    if (g_ShutdownIn < 0x7FFFFFFF || this->game_started != 0) {
+    if (g_Director->shutdown_in < 0x7FFFFFFF || this->game_started != 0) {
         LogMessage("Player " + name + " login " + login + " has been rejected (Shutdown initiated)");
         if (Block != nullptr) {
             delete[] Block;
@@ -2115,7 +2105,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 4. Duplicate name check
-    for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+    for (auto node = g_Director->players->list.begin(); node != g_Director->players->list.end();) {
         Player* existing = *node++;
 
         if (existing && std::strcmp(name.c_str(), existing->name.c_str()) == 0) {
@@ -2138,8 +2128,8 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // 6. Banned name check
-    for (int i = 0; i < IntSize(g_ServerConfig.banned_names); ++i) {
-        if (std::strcmp(nickname.c_str(), g_ServerConfig.banned_names[i].c_str()) == 0) {
+    for (int i = 0; i < IntSize(g_Director->server_config.banned_names); ++i) {
+        if (std::strcmp(nickname.c_str(), g_Director->server_config.banned_names[i].c_str()) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Banned name)");
             if (Block != nullptr) {
                 delete[] Block;
@@ -2213,7 +2203,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     // imp_MapClosed (4FE2D0): full GMs bypass SVF_CLOSED and map-level range checks;
     // non-GMs are rejected when SVF_CLOSED is set.
     if ((player->flags & GMF_ANY) != GMF_ANY) {
-        if ((Config::ServerFlags & SVF_CLOSED) != 0) {
+        if ((g_Director->config.ServerFlags & SVF_CLOSED) != 0) {
             Printf("Player %s login %s has been rejected (Map closed)", name.c_str(), login.c_str());
             if (player != nullptr) {
                 delete player;
@@ -2229,8 +2219,8 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         // - test_if_valid_injection (4FE2ED): only enforces "Too strong for this map"
         //   when SVF_SOFTCORE is set (normal/hardcore allows entering lower-tier maps).
         // - allow_low_skill_enter_high_tier_maps (4FE632): skips "Too weak for this map".
-        if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE && g_ServerConfig.map_range_check != 0) {
-            if ((Config::ServerFlags & SVF_SOFTCORE) != 0 && this->MapLevel < player->min_server_level) {
+        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE && g_Director->server_config.map_range_check != 0) {
+            if ((g_Director->config.ServerFlags & SVF_SOFTCORE) != 0 && this->MapLevel < player->min_server_level) {
                 LogMessage("Player " + name + " login " + login + " has been rejected (Too strong for this map)");
                 if (player != nullptr) {
                     delete player;
@@ -2245,7 +2235,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 #else
     // Map level range checks.
-    if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE && g_ServerConfig.map_range_check != 0) {
+    if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE && g_Director->server_config.map_range_check != 0) {
         if (this->MapLevel < player->min_server_level) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Too strong for this map)");
             if (player != nullptr) {
@@ -2308,18 +2298,18 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     player->name = name;
     unit->name = name;
     player->is_ai = 0;
-    int32_t login_timeout = (g_ServerConfig.login_timeout > 0) ? static_cast<int32_t>(g_ServerConfig.login_timeout) : 60;
+    int32_t login_timeout = (g_Director->server_config.login_timeout > 0) ? static_cast<int32_t>(g_Director->server_config.login_timeout) : 60;
     player->drop_deadline_tick16 = this->tick16 + login_timeout;
     player->is_logged_in = 0;
 
     // Team game flags.
-    if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+    if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
         player->team_ready = 0;
         player->team = (team_id == 1) ? 1 : 0;
     }
 
     // Add player to global list.
-    g_PlayersList->AddPlayer(player);
+    g_Director->players->AddPlayer(player);
 
     // Notify existing players (send join packets).
     this->SaveCharacter(unit);
@@ -2330,41 +2320,41 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
 
     // Initialize diplomacy. Without a "Self" player the binary skips everything up to the
     // group setup (4fec02 JZ 4fefe8).
-    Player* self = g_PlayersList->FindByName("Self");
+    Player* self = g_Director->players->FindByName("Self");
     if (self != nullptr) {
         int16_t partner_id = (int16_t)self->player_id;
         int16_t my_id      = (int16_t)player->player_id;
 
         for (int i = 2; i <= 15; ++i) {
-            uint8_t val1 = g_World->diplomacy.diplomacy[i][partner_id];
-            g_World->diplomacy.diplomacy[i][my_id] = val1;
+            uint8_t val1 = g_Director->world->diplomacy.diplomacy[i][partner_id];
+            g_Director->world->diplomacy.diplomacy[i][my_id] = val1;
 
-            uint8_t val2 = g_World->diplomacy.diplomacy[partner_id][i];
-            g_World->diplomacy.diplomacy[my_id][i] = val2;
+            uint8_t val2 = g_Director->world->diplomacy.diplomacy[partner_id][i];
+            g_Director->world->diplomacy.diplomacy[my_id][i] = val2;
         }
 
-        g_World->diplomacy.diplomacy[partner_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+        g_Director->world->diplomacy.diplomacy[partner_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
 
         // Set team pairing bytes and vision masks.
-        for (Player* other : g_PlayersList->list) {
+        for (Player* other : g_Director->players->list) {
 
             if (other != nullptr && other->is_ai == 0 && player->player_id != other->player_id) {
                 int16_t other_id = other->player_id;
                 int16_t my_id = player->player_id;
 
-                switch (g_ServerConfig.gameType) {
+                switch (g_Director->server_config.gameType) {
                 case GAME_TYPE_COOPERATIVE:
                     // Friendly: clear team slot bytes, remove from each other's vision mask
-                    g_World->diplomacy.diplomacy[other_id][my_id] = 0;
-                    g_World->diplomacy.diplomacy[my_id][other_id] = 0;
+                    g_Director->world->diplomacy.diplomacy[other_id][my_id] = 0;
+                    g_Director->world->diplomacy.diplomacy[my_id][other_id] = 0;
                     other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
                     player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
                     break;
                 case GAME_TYPE_DEATHMATCH:
                 case GAME_TYPE_ARENA:
                     // Deathmatch/arena: mark as enemy (1)
-                    g_World->diplomacy.diplomacy[other_id][my_id] = DIPLO_WAR;
-                    g_World->diplomacy.diplomacy[my_id][other_id] = DIPLO_WAR;
+                    g_Director->world->diplomacy.diplomacy[other_id][my_id] = DIPLO_WAR;
+                    g_Director->world->diplomacy.diplomacy[my_id][other_id] = DIPLO_WAR;
                     other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
                     player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
                     break;
@@ -2372,14 +2362,14 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
                     // Team play
                     if (player->team == other->team) {
                         // Same team: mark 0x12 (teammate), share vision
-                        g_World->diplomacy.diplomacy[other_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                        g_World->diplomacy.diplomacy[my_id][other_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                        g_Director->world->diplomacy.diplomacy[other_id][my_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                        g_Director->world->diplomacy.diplomacy[my_id][other_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
                         player->vision_sharing_mask |= other->vision_sharing_id;
                         other->vision_sharing_mask |= player->vision_sharing_id;
                     } else {
                         // Different team: mark 1 (enemy), clear vision
-                        g_World->diplomacy.diplomacy[other_id][my_id] = DIPLO_WAR;
-                        g_World->diplomacy.diplomacy[my_id][other_id] = DIPLO_WAR;
+                        g_Director->world->diplomacy.diplomacy[other_id][my_id] = DIPLO_WAR;
+                        g_Director->world->diplomacy.diplomacy[my_id][other_id] = DIPLO_WAR;
                         other->vision_sharing_mask &= (uint16_t)(~player->vision_sharing_id);
                         player->vision_sharing_mask &= (uint16_t)(~other->vision_sharing_id);
                     }
@@ -2399,31 +2389,31 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     player->is_active = 1;
 
     // Increment World::joined_count
-    g_World->IncrementJoinedCount();
+    g_Director->world->IncrementJoinedCount();
 
     // Notify TerrainMap section
-    MapStuff_Instance->scan_presence_grid.RebuildPresenceGrid();
+    g_Director->map->scan_presence_grid.RebuildPresenceGrid();
 
     // Add character unit to map.
-    MapStuff_Instance->AddUnitToMap(player->main_unit);
+    g_Director->map->AddUnitToMap(player->main_unit);
 
     // Set unit_attrs |= ATTR_PHASED_OUT.
     player->main_unit->unit_attrs |= Unit::ATTR_PHASED_OUT;
 
     // Remove player->main_unit from g_ServerUnits->unit_list.
     {
-        std::list<Unit*>& lst = g_ServerUnits->unit_list;
+        std::list<Unit*>& lst = g_Director->server_units->unit_list;
         Unit* target = player->main_unit;
 
         // Find the node whose data == target
-        auto pos = ListFind(g_ServerUnits->unit_list, target);
-        if (pos != g_ServerUnits->unit_list.end()) {
-            g_ServerUnits->unit_list.erase(pos);
+        auto pos = ListFind(g_Director->server_units->unit_list, target);
+        if (pos != g_Director->server_units->unit_list.end()) {
+            g_Director->server_units->unit_list.erase(pos);
         }
     }
 
     // Co-op mode: set starting enchantments.
-    if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
         uint32_t& enchantments = player->main_unit->enchantments;
         enchantments |= (1u << spell::shield);
         enchantments |= (1u << spell::invisibility);
@@ -2434,7 +2424,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     }
 
     // Arena mode: name/stat lookup.
-    if (g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+    if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
         this->GetArenaFrags(&player->name, &player->frags);
         this->AddArenaFrags(&player->name, 0);
     }
@@ -2456,8 +2446,8 @@ void Server::SignalGameStart(int32_t start_kind) {
 #ifndef A2CLIENT
     // SRV_EX.xck (4F94E5): save and kick all connected human players instead of sending GAME_START.
     LogMessage("Server::SignalGameStart\n");
-    if ((g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH) || (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY)) {
-        g_NetStru1_main.SendTeamState(0);
+    if ((g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH) || (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY)) {
+        g_Director->net_main.SendTeamState(0);
     }
     int32_t was_started = this->game_started;
     this->game_started = 1;
@@ -2466,10 +2456,10 @@ void Server::SignalGameStart(int32_t start_kind) {
     }
 #else
     LogMessage("Server::SignalGameStart\n");
-    if ((g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH) || (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY)) {
-        g_NetStru1_main.SendTeamState(0);
+    if ((g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH) || (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY)) {
+        g_Director->net_main.SendTeamState(0);
     }
-    g_NetStru1_main.SendInfoPacket(GAME_START, start_kind, 0, nullptr);
+    g_Director->net_main.SendInfoPacket(GAME_START, start_kind, 0, nullptr);
     this->game_started = 1;
 #endif
 }
@@ -2597,8 +2587,8 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     grp->AddUnit(unit);
 
     // Place the unit on the map at tile (8, 12)
-    if (MapStuff_Instance != nullptr) {
-        new (unit->position) TokenPos(8, 12, MapStuff_Instance);
+    if (g_Director->map != nullptr) {
+        new (unit->position) TokenPos(8, 12, g_Director->map);
     }
 
     player->main_unit = unit;
@@ -2610,7 +2600,7 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     unit->seen_by_mask = player->vision_sharing_id;
 
 #ifdef A2CLIENT
-    g_NetStru1_main.SendUnitUpdate(unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
 #else
     player->min_server_level = 1;
     player->max_server_level = 1;
@@ -2769,7 +2759,7 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
         uint8_t* inv_data = inventory->data;
         while (inv_data < inventory->data + inventory->data_size) {
             Item* item = ReadItem(&inv_data);
-            if (g_ServerConfig.gameType == GAME_TYPE_ARENA && item->item_id != 0 && item->world_equip != nullptr) {
+            if (g_Director->server_config.gameType == GAME_TYPE_ARENA && item->item_id != 0 && item->world_equip != nullptr) {
                 const auto& name = item->world_equip->name;
                 if (name == "Potion Big Healing" || name == "Potion Medium Healing" || name == "Potion Health Regeneration") {
                     item->item_id = 0;
@@ -2844,7 +2834,7 @@ static std::string FormatCellUnit(Unit* u) {
     int uy = (u->position != nullptr) ? u->position->GetY() : -1;
     int gx = (u->eye != nullptr) ? u->eye->guard_cell.x : -1;
     int gy = (u->eye != nullptr) ? u->eye->guard_cell.y : -1;
-    bool in_srv = (g_ServerUnits != nullptr && ListContains(g_ServerUnits->unit_list, u));
+    bool in_srv = (g_Director->server_units != nullptr && ListContains(g_Director->server_units->unit_list, u));
     std::string s;
     s = StrFormat("%p id=%u owner='%s' pos=(%d,%d) guard=(%d,%d) hp=%d attrs=0x%x active=%d",
              (void*)u, (unsigned)u->building_id, owner_name, ux, uy, gx, gy, (int)u->hp, (unsigned)u->unit_attrs, in_srv ? 1 : 0);
@@ -2855,11 +2845,11 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
     auto emit = [player](const std::string& line) {
         LogMessage(line);
         if (player) {
-            g_NetStru1_main.AnnouncePlayerName(line, player);
+            g_Director->net_main.AnnouncePlayerName(line, player);
         }
     };
 
-    if (MapStuff_Instance == nullptr) {
+    if (g_Director->map == nullptr) {
         emit("check_cell: MapStuff_Instance is null.");
         return;
     }
@@ -2911,7 +2901,7 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
         }
     }
 
-    TerrainMap* map = MapStuff_Instance;
+    TerrainMap* map = g_Director->map;
     PosYX yx((uint8_t)x, (uint8_t)y);
     uint8_t obs1 = map->ObstacleAt(yx).bits;
     uint8_t obs2 = map->DynamicObstacleAt(yx).bits;
@@ -3006,8 +2996,8 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
         }
     }
 
-    if (g_ServerUnits != nullptr) {
-        for (Unit* u : g_ServerUnits->unit_list) {
+    if (g_Director->server_units != nullptr) {
+        for (Unit* u : g_Director->server_units->unit_list) {
             if (u == nullptr || u->position == nullptr) {
                 continue;
             }
@@ -3088,7 +3078,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             msg = StrFormat("Server version: %s", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
             LogMessage(msg);
             if (player != nullptr) {
-                g_NetStru1_main.AnnouncePlayerName(msg, player);
+                g_Director->net_main.AnnouncePlayerName(msg, player);
             }
             return;
         }
@@ -3110,29 +3100,29 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         if (StrFind(lowered, "#mapinfo") == 0) {
             // Tangar #mapinfo: current map, elapsed and total time (available to
             // everyone; the console path of the DLL falls back to Printf).
-            uint32_t tme = (uint32_t)(g_Server->map_elapsed_time2 / 1000);
+            uint32_t tme = (uint32_t)(g_Director->server->map_elapsed_time2 / 1000);
             uint32_t tm_h = tme / 3600;
             uint32_t tm_m = tme / 60 - tm_h * 60;
             uint32_t tm_s = tme - (tm_h * 3600 + tm_m * 60);
-            uint32_t total_min = g_ServerConfig.map_durations[(int)g_ServerConfig.current_map_index];
+            uint32_t total_min = g_Director->server_config.map_durations[(int)g_Director->server_config.current_map_index];
             tme = total_min * 60;
             uint32_t tt_h = tme / 3600;
             uint32_t tt_m = tme / 60 - tt_h * 60;
             uint32_t tt_s = tme - (tt_h * 3600 + tt_m * 60);
 
             std::string time_left = "infinite";
-            if (!Config::Suspended && total_min != 0x7FFFFFFF) {
+            if (!g_Director->config.Suspended && total_min != 0x7FFFFFFF) {
                 time_left = StrFormat("%u:%02u:%02u", tt_h, tt_m, tt_s);
             }
 
             if (player != nullptr) {
                 std::string msg;
                 msg = StrFormat("map: \"%s\" in \"%s\", time elapsed: %u:%02u:%02u, time total: %s",
-                           Config::CurrentMapTitle.c_str(), Config::CurrentMapName.c_str(), tm_h, tm_m, tm_s, time_left.c_str());
-                g_NetStru1_main.AnnouncePlayerName(msg, player);
+                           g_Director->config.CurrentMapTitle.c_str(), g_Director->config.CurrentMapName.c_str(), tm_h, tm_m, tm_s, time_left.c_str());
+                g_Director->net_main.AnnouncePlayerName(msg, player);
             } else {
                 Printf("Map: \"%s\" in \"%s\", time elapsed: %u:%02u:%02u, time total: %s",
-                       Config::CurrentMapTitle.c_str(), Config::CurrentMapName.c_str(), tm_h, tm_m, tm_s, time_left.c_str());
+                       g_Director->config.CurrentMapTitle.c_str(), g_Director->config.CurrentMapName.c_str(), tm_h, tm_m, tm_s, time_left.c_str());
             }
             return;
         }
@@ -3149,7 +3139,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             }
             // Tangar #reborn: reborn / reclass / ascend readiness report
             // (reborn_readiness.cpp).
-            reborn::RebornReadinessInfo(Config::ServerID, player, false);
+            reborn::RebornReadinessInfo(g_Director->config.ServerID, player, false);
             return;
         }
         if (lowered == "#hell") {
@@ -3158,7 +3148,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 return;
             }
             // Tangar #hell: force the hell-circle readiness report.
-            reborn::RebornReadinessInfo(Config::ServerID, player, true);
+            reborn::RebornReadinessInfo(g_Director->config.ServerID, player, true);
             return;
         }
         if (lowered == "#vote_map" || StrFind(lowered, "#vote_map ") == 0) {
@@ -3170,15 +3160,15 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             // map; the leading map is rotated into the slot after the current one.
             // Only active on the QUEST_T1 server.
             bool vote_applied = false;
-            if (Config::ServerID == QUEST_T1) {
-                std::vector<std::string>& map_files = g_ServerConfig.map_names;
-                std::vector<uint32_t>& map_times = g_ServerConfig.map_durations;
-                int32_t map_index = (int32_t)g_ServerConfig.current_map_index;
+            if (g_Director->config.ServerID == QUEST_T1) {
+                std::vector<std::string>& map_files = g_Director->server_config.map_names;
+                std::vector<uint32_t>& map_times = g_Director->server_config.map_durations;
+                int32_t map_index = (int32_t)g_Director->server_config.current_map_index;
 
                 if (map_index == IntSize(map_files) - 1) {
-                    g_NetStru1_main.AnnouncePlayerName("This is the last map in the pool, voting is closed. The next map will be chosen randomly.", player);
+                    g_Director->net_main.AnnouncePlayerName("This is the last map in the pool, voting is closed. The next map will be chosen randomly.", player);
                 } else if (map_index == IntSize(map_files) - 2) {
-                    g_NetStru1_main.AnnouncePlayerName("There is only one map left in the pool, voting is closed.", player);
+                    g_Director->net_main.AnnouncePlayerName("There is only one map left in the pool, voting is closed.", player);
                 } else {
                     // Map basenames for easier matching.
                     std::vector<std::string> all_map_names;
@@ -3211,7 +3201,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                         if (matching_maps.size() == 0) {
                             std::string m;
                             m = StrFormat("Map '%s' is not available for selection", args.c_str());
-                            g_NetStru1_main.AnnouncePlayerName(m, player);
+                            g_Director->net_main.AnnouncePlayerName(m, player);
                         } else if (matching_maps.size() > 1) {
                             std::string names;
                             for (size_t i = 0; i < matching_maps.size(); i++) {
@@ -3222,11 +3212,11 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                             }
                             std::string m;
                             m = StrFormat("Multiple maps match '%s': %s", args.c_str(), names.c_str());
-                            g_NetStru1_main.AnnouncePlayerName(m, player);
+                            g_Director->net_main.AnnouncePlayerName(m, player);
                         } else {
                             std::string m;
                             m = StrFormat("You voted for map '%s'", matching_maps[0].c_str());
-                            g_NetStru1_main.AnnouncePlayerName(m, player);
+                            g_Director->net_main.AnnouncePlayerName(m, player);
                             player_settings->map_vote = matching_maps[0].c_str();
                             player_settings->last_modified = time(nullptr);
                         }
@@ -3246,7 +3236,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                         for (auto vote_it = current_votes.begin(); vote_it != current_votes.end(); ++vote_it) {
                             std::string m;
                             m = StrFormat("Map '%s' has %d votes", vote_it->first.c_str(), vote_it->second);
-                            g_NetStru1_main.AnnouncePlayerName(m, player);
+                            g_Director->net_main.AnnouncePlayerName(m, player);
                         }
                     } else {
                         // Which map is the most voted now? Ties cancel out.
@@ -3284,14 +3274,14 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                             } else if (next_map_index != -1) {
                                 std::string m;
                                 m = StrFormat("The next map will be '%s' with %d vote(s).", next_map.c_str(), most_votes);
-                                g_NetStru1_main.AnnouncePlayerName(m, player);
+                                g_Director->net_main.AnnouncePlayerName(m, player);
                             }
                         }
                     }
                 }
             }
             if (vote_applied) {
-                server_state.ThrottledSave(); // Map order has changed, save it.
+                g_Director->server_state.ThrottledSave(); // Map order has changed, save it.
             }
             return;
         }
@@ -3322,7 +3312,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             if (args.empty()) {
                 player_settings->autobuff_mask = 0;
                 player_settings->last_modified = time(nullptr);
-                g_NetStru1_main.AnnouncePlayerName("Autobuff mask reset, all spells are allowed", player);
+                g_Director->net_main.AnnouncePlayerName("Autobuff mask reset, all spells are allowed", player);
             } else {
                 const char* command = args.c_str();
                 if (strcmp(command, "h") == 0) {
@@ -3340,7 +3330,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                         } else {
                             reply = StrFormat("You will cast *%s* during autobuff normally", spell.name);
                         }
-                        g_NetStru1_main.AnnouncePlayerName(reply, player);
+                        g_Director->net_main.AnnouncePlayerName(reply, player);
                         matched = true;
                         break;
                     }
@@ -3348,10 +3338,10 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 if (!matched) {
                     std::string reply;
                     reply = StrFormat("'%s' does not match any spells. Autobuff mask left unchanged.", command);
-                    g_NetStru1_main.AnnouncePlayerName(reply, player);
+                    g_Director->net_main.AnnouncePlayerName(reply, player);
                 }
             }
-            server_state.ThrottledSave(); // Save autobuff settings.
+            g_Director->server_state.ThrottledSave(); // Save autobuff settings.
             return;
         }
 
@@ -3402,7 +3392,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             if (diplomacy_args.empty()) {
                 std::string reply;
                 reply = StrFormat("Your default diplomacy is: %s", describe_diplomacy(player_settings->default_diplomacy).c_str());
-                g_NetStru1_main.AnnouncePlayerName(reply, player);
+                g_Director->net_main.AnnouncePlayerName(reply, player);
                 return;
             }
 
@@ -3425,7 +3415,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     } else {
                         std::string reply;
                         reply = StrFormat("Unknown diplomacy mode '%s'. Supported values: nothing, war, ally, silent, vision. Example: 'ally+vision'.", mode.c_str());
-                        g_NetStru1_main.AnnouncePlayerName(reply, player);
+                        g_Director->net_main.AnnouncePlayerName(reply, player);
                         return;
                     }
                 }
@@ -3439,8 +3429,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             player_settings->last_modified = time(nullptr);
             std::string reply;
             reply = StrFormat("Default diplomacy set to: %s", describe_diplomacy(player_settings->default_diplomacy).c_str());
-            g_NetStru1_main.AnnouncePlayerName(reply, player);
-            server_state.ThrottledSave(); // Save diplomacy settings.
+            g_Director->net_main.AnnouncePlayerName(reply, player);
+            g_Director->server_state.ThrottledSave(); // Save diplomacy settings.
             return;
         }
 
@@ -3459,7 +3449,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             }
             std::vector<std::string> messages = tangar_quests::QuestStateNMonsters(player);
             for (size_t i = 0; i < messages.size(); ++i) {
-                g_NetStru1_main.AnnouncePlayerName(messages[i].c_str(), player);
+                g_Director->net_main.AnnouncePlayerName(messages[i].c_str(), player);
             }
             return;
         }
@@ -3467,8 +3457,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             if (player == nullptr) {
                 return;
             }
-            if (!Config::AllowQuestFilters) {
-                g_NetStru1_main.AnnouncePlayerName("Quest filtering is disabled", player);
+            if (!g_Director->config.AllowQuestFilters) {
+                g_Director->net_main.AnnouncePlayerName("Quest filtering is disabled", player);
                 return;
             }
             std::string args_str = cmd_rest;
@@ -3488,7 +3478,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 } else {
                     std::string warn;
                     warn = StrFormat("'%s' is not an integer, ignored", raw_count.c_str());
-                    g_NetStru1_main.AnnouncePlayerName(warn, player);
+                    g_Director->net_main.AnnouncePlayerName(warn, player);
                 }
             }
 
@@ -3496,7 +3486,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 if (tangar_quests::CountMatchingMobs(filter.c_str()) == 0) {
                     std::string nomatch;
                     nomatch = StrFormat("'%s' does not match any mobs, quest filter unchanged", filter.c_str());
-                    g_NetStru1_main.AnnouncePlayerName(nomatch, player);
+                    g_Director->net_main.AnnouncePlayerName(nomatch, player);
                     return;
                 }
             }
@@ -3514,7 +3504,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             } else {
                 reply2 = "Quest filter reset";
             }
-            g_NetStru1_main.AnnouncePlayerName(reply2, player);
+            g_Director->net_main.AnnouncePlayerName(reply2, player);
             return;
         }
 
@@ -3527,9 +3517,9 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         } else if (player->is_ai == 0 && (player->flags & 0xFF000000u) == GMF_ANY) {
             tangar_rights = player->flags & 0x00FFFFFFu;
         }
-        if ((Config::CheatsAdditionalRights & 0xFF000000u) == GMF_ANY ||
-            (Config::CheatsAdditionalRights & 0xFF000000u) == 0) {
-            tangar_rights |= (Config::CheatsAdditionalRights & 0x00FFFFFFu);
+        if ((g_Director->config.CheatsAdditionalRights & 0xFF000000u) == GMF_ANY ||
+            (g_Director->config.CheatsAdditionalRights & 0xFF000000u) == 0) {
+            tangar_rights |= (g_Director->config.CheatsAdditionalRights & 0x00FFFFFFu);
         }
         auto has_gm = [tangar_rights](uint32_t flag) -> bool {
             return (tangar_rights & (flag & 0x00FFFFFFu)) != 0;
@@ -3540,7 +3530,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 std::string body = StrMid(trimmed, 2);
                 std::string what;
                 if (player == nullptr) {
-                    what = StrFormat("[broadcast] <server%u>: %s", Config::ServerID, body.c_str());
+                    what = StrFormat("[broadcast] <server%u>: %s", g_Director->config.ServerID, body.c_str());
                 } else {
                     what = StrFormat("[broadcast] %s: %s", player->name.c_str(), body.c_str());
                 }
@@ -3554,7 +3544,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 } else {
                     msg = StrFormat("%s: %s", player->name.c_str(), body.c_str());
                 }
-                g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
+                g_Director->net_main.AnnouncePlayerName(msg, nullptr);
                 return;
             }
         }
@@ -3572,7 +3562,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     } else {
                         std::string msg;
                         msg = StrFormat("%s (%u:%u)", target->name.c_str(), p_x, p_y);
-                        g_NetStru1_main.AnnouncePlayerName(msg, player);
+                        g_Director->net_main.AnnouncePlayerName(msg, player);
                     }
                 }
                 return;
@@ -3586,7 +3576,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 
                 const char* p_charname = target->name.c_str();
                 const char* p_logname = target->login.c_str();
-                NetClientPeer* netinf = g_NetStru1_main.GetClientByPlayerID(target->player_id);
+                NetClientPeer* netinf = g_Director->net_main.GetClientByPlayerID(target->player_id);
                 std::string p_state;
                 if (netinf != nullptr) {
                     p_state = StrFormat("connected (%s)", (const char*)netinf->buf);
@@ -3610,7 +3600,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     msg = StrFormat("nickname: \"%s\", login: \"%s\", state: %s, stats: [%u,%u,%u,%u], strong: %s\n",
                                p_charname, p_logname, p_state.c_str(),
                                (unsigned)p_body, (unsigned)p_reaction, (unsigned)p_mind, (unsigned)p_spirit, p_strong);
-                    g_NetStru1_main.AnnouncePlayerName(msg, player);
+                    g_Director->net_main.AnnouncePlayerName(msg, player);
                 }
                 return;
             } else if (StrFind(lowered, "#show map") == 0) {
@@ -3618,14 +3608,14 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     Printf("This command may not be used from the console.");
                     return;
                 }
-                g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 1, 0, player);
+                g_Director->net_main.SendInfoPacket(MAP_REVEAL, 1, 0, player);
                 return;
             } else if (StrFind(lowered, "#hide map") == 0) {
                 if (player == nullptr) {
                     Printf("This command may not be used from the console.");
                     return;
                 }
-                g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 0, 0, player);
+                g_Director->net_main.SendInfoPacket(MAP_REVEAL, 0, 0, player);
                 return;
             }
         }
@@ -3688,8 +3678,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                         auto cur_pos = pos;
                         Sack* sack = *pos++;
                         this->PrepareSackPickup(sack);
-                        MapStuff_Instance->RemoveSack(sack);
-                        g_Server->object_lists->sack_list->list.erase(cur_pos);
+                        g_Director->map->RemoveSack(sack);
+                        g_Director->server->object_lists->sack_list->list.erase(cur_pos);
                         player->main_unit->PickUpSack(sack);
                     }
                     LogMessage("All sacks picked up");
@@ -3700,8 +3690,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         if (has_gm(GMF_CMD_MODIFY) || has_gm(GMF_CMD_SUMMON)) {
             auto find_player_any = [](const char* nick) -> Player* {
                 Player* p = FindPlayerByNickname(nick);
-                if (p == nullptr && g_PlayersList != nullptr) {
-                    p = g_PlayersList->FindByName(std::string(nick));
+                if (p == nullptr && g_Director->players != nullptr) {
+                    p = g_Director->players->FindByName(std::string(nick));
                 }
                 return p;
             };
@@ -3722,8 +3712,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 auto reply_own_err = [player](const std::string& err) {
                     const char* usage = "Usage: #own_for <player-from> <player-to>";
                     if (player != nullptr) {
-                        g_NetStru1_main.AnnouncePlayerName(err.c_str(), player);
-                        g_NetStru1_main.AnnouncePlayerName(usage, player);
+                        g_Director->net_main.AnnouncePlayerName(err.c_str(), player);
+                        g_Director->net_main.AnnouncePlayerName(usage, player);
                     } else {
                         Printf("%s", err.c_str());
                         Printf("%s", usage);
@@ -3779,7 +3769,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     for (uint32_t i = 0; i < count; i++) {
                         Unit* unit = this->SummonUnit(&unit_name, player->main_unit, 0);
                         if (unit != nullptr) {
-                            g_NetStru1_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
+                            g_Director->net_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
                         }
                     }
                 }
@@ -3846,7 +3836,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             if (lowered == "#screenshot" || StrFind(lowered, "#screenshot ") == 0) {
                 auto reply_ss = [player](const std::string& msg) {
                     if (player != nullptr) {
-                        g_NetStru1_main.AnnouncePlayerName(msg, player);
+                        g_Director->net_main.AnnouncePlayerName(msg, player);
                     } else {
                         Printf("%s", msg.c_str());
                     }
@@ -3870,9 +3860,9 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 }
 
                 SOCKET target_sock = INVALID_SOCKET;
-                if (g_CLlDriver.connection_sockets != nullptr) {
-                    for (uint32_t i = 0; i < g_CLlDriver.max_connections; i++) {
-                        A2NetSock* conn = g_CLlDriver.connection_sockets + i;
+                if (g_Director->ll_driver.connection_sockets != nullptr) {
+                    for (uint32_t i = 0; i < g_Director->ll_driver.max_connections; i++) {
+                        A2NetSock* conn = g_Director->ll_driver.connection_sockets + i;
                         if (conn->is_in_use != 0 && conn->manager != nullptr &&
                             conn->manager->player_id == target->player_id &&
                             conn->socket != INVALID_SOCKET && conn->socket != 0) {
@@ -3906,29 +3896,29 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         // manager's cheat engine (zxmgr::NextMap/PrevMap + timer helpers).
         if (has_gm(GMF_CMD_SET)) {
             if (lowered == "#nextmap") {
-                g_ServerConfig.current_map_index += 1;
-                if (g_ServerConfig.current_map_index >= (uint32_t)IntSize(g_ServerConfig.map_durations)) {
-                    g_ServerConfig.current_map_index = 0;
+                g_Director->server_config.current_map_index += 1;
+                if (g_Director->server_config.current_map_index >= (uint32_t)IntSize(g_Director->server_config.map_durations)) {
+                    g_Director->server_config.current_map_index = 0;
                 }
                 this->SignalGameStart(0);
                 return;
             } else if (lowered == "#prevmap") {
-                if (g_ServerConfig.current_map_index > 0) {
-                    g_ServerConfig.current_map_index -= 1;
+                if (g_Director->server_config.current_map_index > 0) {
+                    g_Director->server_config.current_map_index -= 1;
                 } else {
-                    int32_t count = (int32_t)IntSize(g_ServerConfig.map_durations);
+                    int32_t count = (int32_t)IntSize(g_Director->server_config.map_durations);
                     if (count > 0) {
-                        g_ServerConfig.current_map_index = (uint32_t)(count - 1);
+                        g_Director->server_config.current_map_index = (uint32_t)(count - 1);
                     } else {
-                        g_ServerConfig.current_map_index -= 1; // matches the DLL fallthrough
+                        g_Director->server_config.current_map_index -= 1; // matches the DLL fallthrough
                     }
                 }
                 this->SignalGameStart(0);
                 return;
             } else if (lowered == "#resetmap") {
-                if (Config::Suspended) {
-                    g_ServerConfig.map_durations[g_ServerConfig.current_map_index] = Config::OriginalTime;
-                    Config::Suspended = false;
+                if (g_Director->config.Suspended) {
+                    g_Director->server_config.map_durations[g_Director->server_config.current_map_index] = g_Director->config.OriginalTime;
+                    g_Director->config.Suspended = false;
                 }
                 // zxmgr::ResetMap: close the server screen (MainWindow+0x3D0),
                 // which reloads the current map
@@ -3941,44 +3931,44 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 TerminateProcess(GetCurrentProcess(), 100);
                 return;
             } else if (lowered == "#suspend") {
-                if (!Config::Suspended) {
-                    Config::OriginalTime = g_ServerConfig.map_durations[g_ServerConfig.current_map_index];
-                    g_ServerConfig.map_durations[g_ServerConfig.current_map_index] = 0x7FFFFFFF;
+                if (!g_Director->config.Suspended) {
+                    g_Director->config.OriginalTime = g_Director->server_config.map_durations[g_Director->server_config.current_map_index];
+                    g_Director->server_config.map_durations[g_Director->server_config.current_map_index] = 0x7FFFFFFF;
                     if (player == nullptr) {
                         Printf("Map timer suspended.");
                     } else {
-                        g_NetStru1_main.AnnouncePlayerName("suspend: map timer suspended.", player);
+                        g_Director->net_main.AnnouncePlayerName("suspend: map timer suspended.", player);
                     }
                 } else {
                     bool change_map = false;
                     uint32_t cur_time = this->map_elapsed_time2 / 60000;
-                    if (cur_time >= Config::OriginalTime) {
+                    if (cur_time >= g_Director->config.OriginalTime) {
                         change_map = true;
                     }
 
-                    g_ServerConfig.map_durations[g_ServerConfig.current_map_index] = Config::OriginalTime;
-                    Config::OriginalTime = 0;
+                    g_Director->server_config.map_durations[g_Director->server_config.current_map_index] = g_Director->config.OriginalTime;
+                    g_Director->config.OriginalTime = 0;
 
                     if (player == nullptr) {
                         Printf("Map timer released.");
                     } else {
-                        g_NetStru1_main.AnnouncePlayerName("suspend: map timer released.", player);
+                        g_Director->net_main.AnnouncePlayerName("suspend: map timer released.", player);
                     }
 
                     if (change_map) {
                         Printf("Note: map timer beyond total map time. Changing map...");
-                        g_ServerConfig.current_map_index += 1;
-                        if (g_ServerConfig.current_map_index >= (uint32_t)IntSize(g_ServerConfig.map_durations)) {
-                            g_ServerConfig.current_map_index = 0;
+                        g_Director->server_config.current_map_index += 1;
+                        if (g_Director->server_config.current_map_index >= (uint32_t)IntSize(g_Director->server_config.map_durations)) {
+                            g_Director->server_config.current_map_index = 0;
                         }
                         this->SignalGameStart(0);
                     }
                 }
-                Config::Suspended = !Config::Suspended;
+                g_Director->config.Suspended = !g_Director->config.Suspended;
                 return;
             } else if (lowered == "#perf" || lowered == "#perf on" || lowered == "#perf off") {
-                bool enable = (lowered == "#perf") ? !g_ServerPerf.IsEnabled() : (lowered == "#perf on");
-                g_ServerPerf.SetEnabled(enable);
+                bool enable = (lowered == "#perf") ? !g_Director->server_perf.IsEnabled() : (lowered == "#perf on");
+                g_Director->server_perf.SetEnabled(enable);
                 Printf("[PERF] Tracing %s (10s window).", enable ? "enabled" : "disabled");
                 return;
             } else if (StrFind(lowered, "#speed") == 0) {
@@ -3993,8 +3983,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     if (speed > 8) {
                         speed = 8;
                     }
-                    g_ServerConfig.game_speed = speed;
-                    g_NetStru1_main.SendGameInfo(speed, nullptr);
+                    g_Director->server_config.game_speed = speed;
+                    g_Director->net_main.SendGameInfo(speed, nullptr);
                 }
                 return;
             } else if (StrFind(lowered, "#set mode") == 0) {
@@ -4002,11 +3992,11 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 StrTrimLeft(mode_str);
                 if (mode_str.empty()) {
                     if (player == nullptr) {
-                        Printf("Mode is set to %08X.", Config::ServerFlags);
+                        Printf("Mode is set to %08X.", g_Director->config.ServerFlags);
                     } else {
                         std::string reply;
-                        reply = StrFormat("mode is set to %08X", Config::ServerFlags);
-                        g_NetStru1_main.AnnouncePlayerName(reply, player);
+                        reply = StrFormat("mode is set to %08X", g_Director->config.ServerFlags);
+                        g_Director->net_main.AnnouncePlayerName(reply, player);
                     }
                 } else {
                     int32_t add_flags = 0;
@@ -4025,38 +4015,38 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     mode_str = StrMid(mode_str, 1); // the '='
                     StrTrimLeft(mode_str);
 
-                    uint32_t old_mode = Config::ServerFlags;
+                    uint32_t old_mode = g_Director->config.ServerFlags;
                     uint32_t flags = ParseFlags(mode_str.c_str());
                     if (add_flags == -1) {
-                        Config::ServerFlags &= ~flags;
+                        g_Director->config.ServerFlags &= ~flags;
                     } else if (add_flags == 1) {
-                        Config::ServerFlags |= flags;
+                        g_Director->config.ServerFlags |= flags;
                     } else {
-                        Config::ServerFlags = flags;
+                        g_Director->config.ServerFlags = flags;
                     }
 
-                    if (old_mode != Config::ServerFlags) {
+                    if (old_mode != g_Director->config.ServerFlags) {
                         if (player == nullptr) {
-                            Printf("Mode is set to %08X (was: %08X).", Config::ServerFlags, old_mode);
+                            Printf("Mode is set to %08X (was: %08X).", g_Director->config.ServerFlags, old_mode);
                         } else {
                             std::string reply;
-                            reply = StrFormat("mode is set to %08X (was: %08X)", Config::ServerFlags, old_mode);
-                            g_NetStru1_main.AnnouncePlayerName(reply, player);
+                            reply = StrFormat("mode is set to %08X (was: %08X)", g_Director->config.ServerFlags, old_mode);
+                            g_Director->net_main.AnnouncePlayerName(reply, player);
                         }
-                        if (Config::ServerFlags & SVF_SOFTCORE) {
-                            MAX_SKILL = 110;
-                            Config::ServerCaps |= SVC_SOFTCORE;
+                        if (g_Director->config.ServerFlags & SVF_SOFTCORE) {
+                            g_Director->config.max_skill = 110;
+                            g_Director->config.ServerCaps |= SVC_SOFTCORE;
                         } else {
-                            MAX_SKILL = 100;
-                            Config::ServerCaps &= ~SVC_SOFTCORE;
+                            g_Director->config.max_skill = 100;
+                            g_Director->config.ServerCaps &= ~SVC_SOFTCORE;
                         }
                     } else {
                         if (player == nullptr) {
-                            Printf("Mode is set to %08X.", Config::ServerFlags);
+                            Printf("Mode is set to %08X.", g_Director->config.ServerFlags);
                         } else {
                             std::string reply;
-                            reply = StrFormat("mode is set to %08X", Config::ServerFlags);
-                            g_NetStru1_main.AnnouncePlayerName(reply, player);
+                            reply = StrFormat("mode is set to %08X", g_Director->config.ServerFlags);
+                            g_Director->net_main.AnnouncePlayerName(reply, player);
                         }
                     }
                 }
@@ -4100,8 +4090,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 }
                 uint32_t p_x = unit->position->x;
                 uint32_t p_y = unit->position->y;
-                int32_t p_mapwidth = MapStuff_Instance->map_width;
-                int32_t p_mapheight = MapStuff_Instance->map_height;
+                int32_t p_mapwidth = g_Director->map->map_width;
+                int32_t p_mapheight = g_Director->map->map_height;
 
                 int32_t start_x = (int32_t)p_x - 25;
                 int32_t start_y = (int32_t)p_y - 25;
@@ -4129,7 +4119,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 }
                 std::string msg;
                 msg = StrFormat("%04x", unit->weapon->item_id.raw);
-                g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
+                g_Director->net_main.AnnouncePlayerName(msg, nullptr);
                 return;
             }
         }
@@ -4137,7 +4127,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 #else
     if (this->multiplayer != 0) {
         // Non-admin commands.
-        NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+        NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(player->player_id);
         if (ns2 == nullptr || ns2->is_local_player == 0) {
             if (StrFind(cheat_string, "#set latency ") == 0) {
                 cheat_string = StrMid(cheat_string, 13);
@@ -4145,32 +4135,32 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 int32_t lat = atoi(cheat_string.c_str());
                 if (lat != 0) {
                     if (lat < 50 || lat > 10000) {
-                        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, player);
+                        g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, player);
                         return;
                     }
-                    NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+                    NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(player->player_id);
                     if (ns2 != nullptr) {
-                        g_CLlDriver.SetLatency(ns2->uid, lat);
-                        g_NetStru1_main.SendLatency(lat, player);
+                        g_Director->ll_driver.SetLatency(ns2->uid, lat);
+                        g_Director->net_main.SendLatency(lat, player);
                     }
                 }
             } else if (StrFind(cheat_string, "#show latency") == 0) {
-                NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+                NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(player->player_id);
                 if (ns2 != nullptr) {
-                    int32_t lat  = g_CLlDriver.GetLatency(ns2->uid);
-                    int32_t loss = g_CLlDriver.GetPacketLoss(ns2->uid);
+                    int32_t lat  = g_Director->ll_driver.GetLatency(ns2->uid);
+                    int32_t loss = g_Director->ll_driver.GetPacketLoss(ns2->uid);
                     cheat_string = StrFormat("%s: latency %dms, packet loss %d.%03d%%",
                         player->name.c_str(), lat, loss / 1000, loss % 1000);
-                    g_NetStru1_main.AnnouncePlayerName(cheat_string, player);
+                    g_Director->net_main.AnnouncePlayerName(cheat_string, player);
                 }
             } else if (StrFind(cheat_string, "#ready") == 0) {
-                if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-                    if (g_PlayersList->AreTeamsStarted() == 0 && player->team_ready == 0) {
+                if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+                    if (g_Director->players->AreTeamsStarted() == 0 && player->team_ready == 0) {
                         player->team_ready = 1;
-                        g_NetStru1_main.SendTeamState(0);
-                        if (g_PlayersList->AreTeamsStarted() != 0) {
+                        g_Director->net_main.SendTeamState(0);
+                        if (g_Director->players->AreTeamsStarted() != 0) {
                             // All players now ready --- start the match.
-                            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_TEAMS_READY, 0, nullptr);
+                            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_TEAMS_READY, 0, nullptr);
                             this->OnTeamsReady();
                             this->UpdateQuestRune(0, 0);
                             this->UpdateQuestRune(1, 0);
@@ -4183,26 +4173,26 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             if (StrFind(cheat_string, "#kick ") == 0) {
                 cheat_string = StrMid(cheat_string, 6);
                 StrTrimLeft(cheat_string);
-                Player* target = g_PlayersList->FindByName(cheat_string);
+                Player* target = g_Director->players->FindByName(cheat_string);
                 if (target != nullptr) {
-                    NetClientPeer* tns2 = g_NetStru1_main.GetClientByPlayerID(target->player_id);
+                    NetClientPeer* tns2 = g_Director->net_main.GetClientByPlayerID(target->player_id);
                     if (tns2 != nullptr && tns2->is_local_player == 0) {
-                        g_NetStru1_main.AnnouncePlayer(target);
+                        g_Director->net_main.AnnouncePlayer(target);
                     }
                 }
             } else if (StrFind(cheat_string, "#locate ") == 0) {
                 cheat_string = StrMid(cheat_string, 8);
                 StrTrimLeft(cheat_string);
-                Player* target = g_PlayersList->FindByName(cheat_string);
+                Player* target = g_Director->players->FindByName(cheat_string);
                 if (target != nullptr && target->is_ai == 0) {
-                    NetClientPeer* tns2 = g_NetStru1_main.GetClientByPlayerID(target->player_id);
+                    NetClientPeer* tns2 = g_Director->net_main.GetClientByPlayerID(target->player_id);
                     if (tns2 != nullptr) {
                         std::string msg;
                         msg = StrFormat("%s (%d,%d)",
                             target->name.c_str(),
                             target->main_unit->position->GetX(),
                             target->main_unit->position->GetY());
-                        g_NetStru1_main.AnnouncePlayerName(msg, player);
+                        g_Director->net_main.AnnouncePlayerName(msg, player);
                     }
                 }
             }
@@ -4222,7 +4212,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             LogMessage(msg);
             player->gm_level = 0xFF;
             if (!is_reconnect) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, player->player_id, nullptr);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, player->player_id, nullptr);
             }
         }
         return;
@@ -4236,7 +4226,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         if (player->main_unit->decay != Unit::DECAY_ALIVE) {
             // Unit is dead/decayed --- cannot receive items.
             if (!is_reconnect) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
             }
             return;
         }
@@ -4247,7 +4237,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         if (_stricmp(cheat_string.c_str(), "Gold") == 0) {
             player->AddMoney(count, 0);
             if (!is_reconnect) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
             }
             return;
         }
@@ -4255,7 +4245,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         Item* item = g_GameDataRes.FindItemTemplate(&cheat_string);
         if (item == nullptr) {
             if (!is_reconnect) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
             }
             return;
         }
@@ -4264,7 +4254,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             // Item cannot be freely created; destroy the template copy we got.
             delete item;
             if (!is_reconnect) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
             }
             return;
         }
@@ -4272,9 +4262,9 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         item->count = (uint16_t)count;
         player->main_unit->inventory->PutItemIntoBagAtDefault(item);
         player->main_unit->AddCarriedWeight(0);
-        g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
         if (!is_reconnect) {
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, 0);
+            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, 0);
         }
     } else if (StrFind(cheat_string, "#modify ") == 0) {
         cheat_string = StrMid(cheat_string, 8);
@@ -4296,17 +4286,17 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         if (StrFind(cheat_string, "+god") == 0) {
             if (target_mode == 1) {
                 player->main_unit->ApplyInvincibility();
-                g_NetStru1_main.SendUnitUpdate(player->main_unit, 0, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(player->main_unit, 0, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
             } else if (target_mode == 2) {
                 for (auto node = player->unit_list->unit_list.begin(); node != player->unit_list->unit_list.end();) {
                     Unit* unit = *node++;
                     if (unit != nullptr) {
                         unit->ApplyInvincibility();
-                        g_NetStru1_main.SendUnitUpdate(unit, 0, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(unit, 0, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
                     }
                 }
             }
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         } else if (StrFind(cheat_string, "+spell ") == 0) {
             cheat_string = StrMid(cheat_string, 7);
             StrTrimLeft(cheat_string);
@@ -4320,8 +4310,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     Spell* sp = new Spell((uint8_t)spell_id);
                     spell_book->SetSpell(spell_id, sp);
                 }
-                g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+                g_Director->net_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
             }
         } else if (StrFind(cheat_string, "+spells") == 0) {
             if (target_mode == 1) {
@@ -4333,16 +4323,16 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     Spell* sp = new Spell(i);
                     spell_book->SetSpell(i, sp);
                 }
-                g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
                 if (!is_reconnect) {
-                    g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+                    g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
                 }
             }
         }
 
         // +knowledge --- all above paths fall through here
         if (StrFind(cheat_string, "+knowledge") == 0) {
-            g_NetStru1_main.SendKillStats(0, player);
+            g_Director->net_main.SendKillStats(0, player);
         }
     } else if (StrFind(cheat_string, "#summon ") == 0) {
         cheat_string = StrMid(cheat_string, 8);
@@ -4367,22 +4357,22 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         }
     } else if (StrFind(cheat_string, "#killall") == 0 || StrFind(cheat_string, "#kill all") == 0) {
         // Kill every enemy player.
-        for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+        for (auto node = g_Director->players->list.begin(); node != g_Director->players->list.end();) {
             Player* p = *node++;
             if (p == nullptr) {
                 continue;
             }
             // The listed player's stance toward the cheater (503f69-503f83: row p, column player).
-            int diplomacy = g_World->diplomacy.diplomacy[p->player_id][player->player_id];
+            int diplomacy = g_Director->world->diplomacy.diplomacy[p->player_id][player->player_id];
             if (diplomacy & DIPLO_WAR) {
                 p->KillAllUnits();
             }
         }
         if (!is_reconnect) {
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
     } else if (StrFind(cheat_string, "#kill cheaters") == 0) {
-        for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+        for (auto node = g_Director->players->list.begin(); node != g_Director->players->list.end();) {
             Player* p = *node++;
             if (p != nullptr && p->gm_level > 50 && p != player) {
                 p->gm_level = 0;
@@ -4392,11 +4382,11 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
     } else if (StrFind(cheat_string, "#kill ") == 0) {
         cheat_string = StrMid(cheat_string, 6);
         StrTrimLeft(cheat_string);
-        Player* target = g_PlayersList->FindByName(cheat_string);
+        Player* target = g_Director->players->FindByName(cheat_string);
         if (target != nullptr) {
             target->KillAllUnits();
             if (target->hat_player_id != 0xF6D04773 || target->flags != 4) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, target->player_id, nullptr);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, target->player_id, nullptr);
             }
         }
     } else if (StrFind(cheat_string, "#pickup all") == 0) {
@@ -4410,44 +4400,42 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             auto cur_pos = pos;
             Sack* sack = *pos++; // advances pos
             this->PrepareSackPickup(sack);
-            MapStuff_Instance->RemoveSack(sack);
-            g_Server->object_lists->sack_list->list.erase(cur_pos);
+            g_Director->map->RemoveSack(sack);
+            g_Director->server->object_lists->sack_list->list.erase(cur_pos);
             player->main_unit->PickUpSack(sack);
         }
 
         if (!is_reconnect) {
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
 
         LogMessage("All sacks picked up");
     } else if (StrFind(cheat_string, "#show map") == 0) {
-        g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 1, 0, player);
+        g_Director->net_main.SendInfoPacket(MAP_REVEAL, 1, 0, player);
         if (!is_reconnect) {
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
     } else if (StrFind(cheat_string, "#hide map") == 0) {
-        g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 0, 0, player);
+        g_Director->net_main.SendInfoPacket(MAP_REVEAL, 0, 0, player);
         if (!is_reconnect) {
-            g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
+            g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_OK, player->player_id, nullptr);
         }
     } else if (StrFind(cheat_string, "#victory") == 0) {
-        g_NetStru1_main.SendInfoPacket(MAP_REVEAL, 2, 0, player);
+        g_Director->net_main.SendInfoPacket(MAP_REVEAL, 2, 0, player);
     } else if (StrFind(cheat_string, "#event ") == 0) {
         cheat_string = StrMid(cheat_string, 7);
         StrTrimLeft(cheat_string);
         int32_t event_id = atoi(cheat_string.c_str());
-        g_NetStru1_main.SendGameEvent(player, event_id, 0);
+        g_Director->net_main.SendGameEvent(player, event_id, 0);
     }
 #endif
 }
-
-Shop g_DefaultShop;     // 6D10B8
 
 // 502c50 (client: 4fc9f5)
 Shop* Server::FindShopAt(TokenPos* pos) {
     Shop* shop = nullptr;
     if (this->use_default_shop != 0) {
-        shop = &g_DefaultShop;
+        shop = &g_Director->DefaultShop();
     } else if (this->object_lists->building_list != nullptr) {
         Building* building = this->object_lists->building_list->FindNearby(pos);
         if (building != nullptr && dynamic_cast<const Shop*>(building) != nullptr) {
@@ -4461,7 +4449,7 @@ Shop* Server::FindShopAt(TokenPos* pos) {
 Shop* Server::FindShopFor(Unit* unit) {
     Shop* shop = nullptr;
     if (this->use_default_shop != 0) {
-        shop = &g_DefaultShop;
+        shop = &g_Director->DefaultShop();
     } else if (this->object_lists->building_list != nullptr) {
         // Retail FindNearby is first-hit over ALL buildings; a non-shop building
         // earlier in the list (signpost near the approach path) makes the shop
@@ -4534,7 +4522,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         return;
     }
     if (!IsAllowedClientPacketId(pkt->id)) {
-        Player* bad_player = g_PlayersList ? g_PlayersList->FindById(pkt->from_player_id) : nullptr;
+        Player* bad_player = g_Director->players ? g_Director->players->FindById(pkt->from_player_id) : nullptr;
         if (bad_player != nullptr) {
 #ifdef A2TANGAR_HAT
             Printf("Invalid packet '%.2X' from '%s'", static_cast<unsigned int>(pkt->id), bad_player->login.c_str());
@@ -4543,11 +4531,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
             inv_msg = StrFormat("Invalid packet '%.2X' from '%s'", static_cast<unsigned int>(pkt->id), bad_player->login.c_str());
             LogMessage(inv_msg);
 #endif
-            NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(bad_player->player_id);
+            NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(bad_player->player_id);
             if (ns2 != nullptr && ns2->is_local_player == 0) {
-                g_NetStru1_main.AnnouncePlayer(bad_player);
+                g_Director->net_main.AnnouncePlayer(bad_player);
                 ns2->ReturnBuffers();
-                g_NetStru1_main.DisconnectClient(ns2);
+                g_Director->net_main.DisconnectClient(ns2);
             }
         }
         return;
@@ -4557,7 +4545,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         uint8_t color_slot = enter_pkt->value3.color_slot;
         if (color_slot >= 0x11 && color_slot != 0xE1) {
             enter_pkt->value3.color_slot = 0;
-            Player* crasher = g_PlayersList ? g_PlayersList->FindById(pkt->from_player_id) : nullptr;
+            Player* crasher = g_Director->players ? g_Director->players->FindById(pkt->from_player_id) : nullptr;
             if (crasher != nullptr) {
 #ifdef A2TANGAR_HAT
                 Printf("Player %s tried to use color crash bug", crasher->name.c_str());
@@ -4576,11 +4564,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
     // PATH 1: Group order (pkt->order_mode >= 1 means multiple units)
     if (pkt->order_mode != 0) {
 #ifndef A2CLIENT
-        if (!g_World || !g_PlayersList || !g_ServerUnits || !this->object_lists || !this->object_lists->building_list || !MapStuff_Instance) {
+        if (!g_Director->world || !g_Director->players || !g_Director->server_units || !this->object_lists || !this->object_lists->building_list || !g_Director->map) {
             return;
         }
 #else
-        if (!g_World) {
+        if (!g_Director->world) {
             return;
         }
 #endif
@@ -4617,7 +4605,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         Token* target = nullptr; // Unit or building.
         if (pkt->order_mode == 3) {
             // Unit target.
-            target = g_ServerUnits->FindById(packet_order->param);
+            target = g_Director->server_units->FindById(packet_order->param);
             if (!target) {
                 // Building target.
                 target = this->object_lists->building_list->FindById(packet_order->param);
@@ -4657,38 +4645,38 @@ void Server::ProcessClientPacket(Packet* pkt) {
         auto is_teamplay_ready = []() { return true; };
 #else
         auto is_teamplay_ready = []() {
-            return g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY || g_PlayersList->AreTeamsStarted() != 0;
+            return g_Director->server_config.gameType != GAME_TYPE_TEAMPLAY || g_Director->players->AreTeamsStarted() != 0;
         };
 #endif
         switch (pkt->id) {
         case GROUP_STOP: // move to position?
-            g_World->GroupStopCommand(group);
+            g_Director->world->GroupStopCommand(group);
             player->ResetAfkTimer();
             break;
         case GROUP_GATHER:
             if (is_teamplay_ready()) {
-                g_World->OrderGatherLoot(unit);
+                g_Director->world->OrderGatherLoot(unit);
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_GO_HOME:
             if (is_teamplay_ready()) {
-                g_World->GroupGoHomeCommand(group);
+                g_Director->world->GroupGoHomeCommand(group);
                 player->ResetAfkTimer();
             }
             break;                  
         case GROUP_MOVE:
             if (is_teamplay_ready()) {
-                g_World->GroupMoveCommand(group, x, y);
+                g_Director->world->GroupMoveCommand(group, x, y);
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_GUARD:
-            g_World->GroupGuardCommand(group, 0);
+            g_Director->world->GroupGuardCommand(group, 0);
             player->ResetAfkTimer();
             break;
         case GROUP_AGGRESSIVE:
-            g_World->GroupAggressiveStance(group);
+            g_Director->world->GroupAggressiveStance(group);
             player->ResetAfkTimer();
             break;
         case GROUP_ATTACK: // move to building?
@@ -4699,14 +4687,14 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #endif
             if (is_teamplay_ready()) {
-                g_World->GroupAttackCommand(group, static_cast<Unit*>(target));
+                g_Director->world->GroupAttackCommand(group, static_cast<Unit*>(target));
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_ATTACK_MOVE: // attack-move to position?
             CheckPacketType(pkt, "PacketGroupOrder");
             if (is_teamplay_ready()) {
-                g_World->GroupAttackMove(group, x, y);
+                g_Director->world->GroupAttackMove(group, x, y);
                 player->ResetAfkTimer();
             }
             break;
@@ -4718,18 +4706,18 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #endif
             if (is_teamplay_ready()) {
-                g_World->GroupAttackTargetCommand(group, static_cast<Unit*>(target), 0);
+                g_Director->world->GroupAttackTargetCommand(group, static_cast<Unit*>(target), 0);
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_DEFEND: // Defend location.
             CheckPacketType(pkt, "PacketGroupOrder");
             LogMessage("defend location comes");
-            g_World->GroupMoveCommand(group, x, y);
+            g_Director->world->GroupMoveCommand(group, x, y);
             break;
         case GROUP_PATROL: // patrol?
             if (is_teamplay_ready()) {
-                g_World->GroupPatrolCommand(group, x, y);
+                g_Director->world->GroupPatrolCommand(group, x, y);
                 player->ResetAfkTimer();
             }
             break;
@@ -4741,7 +4729,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #endif
             if (is_teamplay_ready()) {
-                g_World->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), cast_spell);
+                g_Director->world->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), cast_spell);
                 player->ResetAfkTimer();
             }
             break;
@@ -4750,7 +4738,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
                 if (cast_spell && cast_spell->IsAreaSpell(packet_order->x, packet_order->y)) {
-                    g_World->GroupCastAtPositionCommand(group, x, y, cast_spell);
+                    g_Director->world->GroupCastAtPositionCommand(group, x, y, cast_spell);
                 }
             }
             break;
@@ -4758,7 +4746,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             CheckPacketType(pkt, "PacketGroupOrder");
             if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
-                Sack* sack = MapStuff_Instance->GetSackAt(x, y);
+                Sack* sack = g_Director->map->GetSackAt(x, y);
                 if (!sack) {
                     std::string msg;
                     msg = StrFormat("Sack not found at %d,%d", x, y);
@@ -4776,7 +4764,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 }
 #endif
                 unit->inventory->default_position = packet_order->param;
-                g_World->OrderSwarmTo(unit, x, y);
+                g_Director->world->OrderSwarmTo(unit, x, y);
             }
             break;
         case GROUP_ENTER_BUILDING:
@@ -4791,7 +4779,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     LogMessage(msg);
                     break;
                 }
-                g_World->OrderEnterBuilding(unit, building);
+                g_Director->world->OrderEnterBuilding(unit, building);
             }
             break;
         case SCROLL_CAST_UNIT: // Cast point spell with a scroll.
@@ -4825,7 +4813,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     || (unit->unit_attrs & Unit::ATTR_MAGE) != 0
 #endif
                 ) {
-                    g_NetStru1_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
+                    g_Director->net_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
                     break;
                 }
 
@@ -4833,7 +4821,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 spell->SetPower(eff->spell_value);
                 if (packet_order->id != SCROLL_CAST_UNIT && !spell->IsAreaSpell(packet_order->x, packet_order->y)) {
                     delete spell;
-                    g_NetStru1_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
+                    g_Director->net_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
                     break;
                 }
 
@@ -4841,27 +4829,27 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 unit->casting_item = item;
                 unit->queued_spell = spell;
                 if (packet_order->id == SCROLL_CAST_UNIT) {
-                    g_World->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), spell);
+                    g_Director->world->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), spell);
                 } else {
-                    g_World->GroupCastAtPositionCommand(group, x, y, spell);
+                    g_Director->world->GroupCastAtPositionCommand(group, x, y, spell);
                 }
             }
             break;
         case GROUP_STOP_AFK:
-            g_World->GroupStopCommand(group);
-            if (player && g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
+            g_Director->world->GroupStopCommand(group);
+            if (player && g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
 #ifdef A2TANGAR_HAT
                 // camp hook (50512E, superseding SRV_CMP.xck): forbid camping from inside buildings.
                 if ((unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0) {
                     player->StartAfkTimer();
-                    if (Config::LogMode & SVL_CAMPING) {
-                        if (Player* p = g_PlayersList->FindById(packet_order->from_player_id)) {
+                    if (g_Director->config.LogMode & SVL_CAMPING) {
+                        if (Player* p = g_Director->players->FindById(packet_order->from_player_id)) {
                             Printf("Player %s initiated camping.", p->name.c_str());
                         }
                     }
                 } else {
-                    if (Config::LogMode & SVL_CAMPING) {
-                        if (Player* p = g_PlayersList->FindById(packet_order->from_player_id)) {
+                    if (g_Director->config.LogMode & SVL_CAMPING) {
+                        if (Player* p = g_Director->players->FindById(packet_order->from_player_id)) {
                             Printf("Player %s tried to camp from building.", p->name.c_str());
                         }
                     }
@@ -4898,7 +4886,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #ifdef A2CLIENT
         //allods2 50001c
     {
-        NetClientPeer* cli = g_NetStru1_main.GetClientByLowUid(packet_enter_game->from_player_id);
+        NetClientPeer* cli = g_Director->net_main.GetClientByLowUid(packet_enter_game->from_player_id);
         this->Allods2_JoinPlayer(packet_enter_game->value1, packet_enter_game->value2, packet_enter_game->text, cli, packet_enter_game->value3);
     }
 #else
@@ -4906,7 +4894,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
         player = this->FindPlayerById(packet_enter_game->from_player_id);
         if (player) {
-            NetClientPeer* ns2 = g_NetStru1_main.GetClientByPlayerID(packet_enter_game->from_player_id);
+            NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(packet_enter_game->from_player_id);
             if (ns2 && ns2->is_claimed != 0) {
                 this->AssignPlayerSlot(player, packet_enter_game->value3);
             }
@@ -4917,11 +4905,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case JOIN_MISSION: // Join mission.
         CheckPacketType(pkt, "Packet2Dwords");
 #ifndef A2CLIENT
-        if (!g_PlayersList) {
+        if (!g_Director->players) {
             break;
         }
 #endif
-        player = g_PlayersList->FindById(packet_2dwords->from_player_id);
+        player = g_Director->players->FindById(packet_2dwords->from_player_id);
         if (player) {
             this->SendWorldState(player, (packet_2dwords->param1 == 0) ? 1 : 0);
         }
@@ -4939,7 +4927,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "PacketJoin");
         {
 #ifndef A2CLIENT
-            if (this->multiplayer != 0 || !g_PlayersList || !g_World) {
+            if (this->multiplayer != 0 || !g_Director->players || !g_Director->world) {
                 break;
             }
 #endif
@@ -5005,11 +4993,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
             // TRANSFER_SRC_SACK: pickup sack from ground.
             if (from_type == TRANSFER_SRC_SACK) {
 #ifndef A2CLIENT
-                if (!MapStuff_Instance) {
+                if (!g_Director->map) {
                     break;
                 }
 #endif
-                Sack* sack = MapStuff_Instance->GetSackAtPos(human->position);
+                Sack* sack = g_Director->map->GetSackAtPos(human->position);
                 if (!sack) {
                     LogMessage("Invalid pickup order - no sack there.");
                 } else {
@@ -5043,7 +5031,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
                 if (to_type == TRANSFER_DST_EQUIP && !tangar_items::CanEat(human, peeked)) {
-                    g_NetStru1_main.SendUnitUpdate(human, human->pOwner, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
+                    g_Director->net_main.SendUnitUpdate(human, human->pOwner, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
                     break;
                 }
                 item = human->inventory->TakeItemAtPos(item_it, packet_transfer->param3);
@@ -5065,7 +5053,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             } else if (from_type == TRANSFER_SRC_UNEQUIP) {
                 // Unequip item from body slot.
 #ifndef A2CLIENT
-                if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+                if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                     break;
                 }
 #endif
@@ -5129,7 +5117,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             } else if (to_type == TRANSFER_DST_GROUND) {
                 // Drop item on ground (create sack).
 #ifndef A2CLIENT
-                if (!MapStuff_Instance || !this->object_lists || !this->object_lists->sack_list) {
+                if (!g_Director->map || !this->object_lists || !this->object_lists->sack_list) {
                     human->inventory->PutItemIntoBagAtDefault(item);
                     break;
                 }
@@ -5141,7 +5129,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 int dx = std::abs((int)human->position->GetX() - (int)drop_x);
                 int dy = std::abs((int)human->position->GetY() - (int)drop_y);
                 if (dx <= 2 && dy <= 2) {
-                    TokenPos new_pos(drop_x, drop_y, MapStuff_Instance);
+                    TokenPos new_pos(drop_x, drop_y, g_Director->map);
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
                     // drop_item_under hook (505E9C)
                     PoisonStapleCell(&new_pos);
@@ -5158,7 +5146,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 update_mask |= UNIT_UPD_WEIGHT_SPEED;
             }
 
-            g_NetStru1_main.SendUnitUpdate(human, nullptr,
+            g_Director->net_main.SendUnitUpdate(human, nullptr,
                                     update_mask | human->item_op_dirty_flags,
                                     equip_mask, bag_pos, bag_pos + bag_pos_delta);
             uint32_t tick = GetTicksMs();
@@ -5172,11 +5160,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "Packet2Dwords");
         {
 #ifndef A2CLIENT
-            if (!g_PlayersList || !MapStuff_Instance || !this->object_lists || !this->object_lists->sack_list) {
+            if (!g_Director->players || !g_Director->map || !this->object_lists || !this->object_lists->sack_list) {
                 break;
             }
 #endif
-            player = g_PlayersList->FindById(packet_2dwords->from_player_id);
+            player = g_Director->players->FindById(packet_2dwords->from_player_id);
             if (!player) {
                 std::string msg;
                 msg = StrFormat("Order error: no such Player %d", packet_2dwords->from_player_id);
@@ -5216,7 +5204,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             int dy = std::abs(static_cast<int>(unit->position->GetY()) - static_cast<int>(drop_y));
 
             if (dx <= 2 && dy <= 2) {
-                TokenPos drop_pos(drop_x, drop_y, MapStuff_Instance);
+                TokenPos drop_pos(drop_x, drop_y, g_Director->map);
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
                 PoisonStapleCell(&drop_pos);
 #endif
@@ -5261,7 +5249,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             unit->CancelQueuedSpell();
             unit->pOwner->building_entered_from_yx = unit->position->GetY() * 0x100 + unit->position->GetX();
-            if (Config::LogMode & SVL_BUILDINGS) {
+            if (g_Director->config.LogMode & SVL_BUILDINGS) {
                 Printf("Player %s entered shop ID=%u from (%u, %u).",
                        unit->pOwner->name.c_str(),
                        static_cast<uint32_t>(shop->TokenID & 0xFFFF),
@@ -5379,7 +5367,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #ifndef A2CLIENT
             // left_shop hook (5065E5)
-            if (Config::LogMode & SVL_BUILDINGS) {
+            if (g_Director->config.LogMode & SVL_BUILDINGS) {
                 Printf("Player %s left shop.", unit->pOwner->name.c_str());
             }
 #endif
@@ -5415,7 +5403,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             unit->CancelQueuedSpell();
             unit->pOwner->building_entered_from_yx = unit->position->GetY() * 0x100 + unit->position->GetX();
-            if (Config::LogMode & SVL_BUILDINGS) {
+            if (g_Director->config.LogMode & SVL_BUILDINGS) {
                 Printf("Player %s entered inn! ID=%u from (%u, %u).",
                        unit->pOwner->name.c_str(),
                        static_cast<uint32_t>(inn->TokenID & 0xFFFF),
@@ -5433,11 +5421,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "Packet2Dwords");
         {
 #ifndef A2CLIENT
-            if (!g_PlayersList) {
+            if (!g_Director->players) {
                 break;
             }
 #endif
-            player = g_PlayersList->FindById(packet_2dwords->from_player_id);
+            player = g_Director->players->FindById(packet_2dwords->from_player_id);
             if (player) {
                 this->SendMapInfo(player);
             }
@@ -5467,7 +5455,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #ifndef A2CLIENT
             // left_inn hook (5063B6)
-            if (Config::LogMode & SVL_BUILDINGS) {
+            if (g_Director->config.LogMode & SVL_BUILDINGS) {
                 Printf("Player %s left inn.", unit->pOwner->name.c_str());
             }
 #endif
@@ -5486,7 +5474,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 
-            PacketFileChunk& resp = PacketFileChunk::Inst;
+            PacketFileChunk& resp = g_Director->packets.packet_file_chunk;
             resp.to_player_id = player->player_id;
             resp.id = FILE_CHUNK;
 
@@ -5530,9 +5518,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 }
                 f.Close();
             }
-            g_NetStru1_main.QueuePacketSend(&resp);
-            g_NetStru1_main.SendTickPacket(player);
-            if (NetClientPeer* cli = g_NetStru1_main.GetClientByPlayerID(player->player_id)) {
+            g_Director->net_main.QueuePacketSend(&resp);
+            g_Director->net_main.SendTickPacket(player);
+            if (NetClientPeer* cli = g_Director->net_main.GetClientByPlayerID(player->player_id)) {
                 cli->SendData();
             }
             break;
@@ -5554,18 +5542,18 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case CHEAT_SHOP:
         CheckPacketType(pkt, "Packet2Dwords");
         if (this->multiplayer == 0) {
-            g_DefaultShop.GenerateAssortment();
+            g_Director->DefaultShop().GenerateAssortment();
         }
         break;
 
     case SET_DIPLOMACY: // Diplomacy bulk update
         CheckPacketType(pkt, "PacketTerrain");
         {
-            if (!g_World || !g_PlayersList || (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE && g_ServerConfig.gameType != GAME_TYPE_ARENA)) {
+            if (!g_Director->world || !g_Director->players || (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE && g_Director->server_config.gameType != GAME_TYPE_ARENA)) {
                 break;
             }
 
-            player = g_PlayersList->FindById(packet_terrain->from_player_id);
+            player = g_Director->players->FindById(packet_terrain->from_player_id);
             if (!player) {
                 break;
             }
@@ -5584,7 +5572,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             const uint16_t* modification = modification_copy.data();
 
-            for (Player* other : g_PlayersList->list) {
+            for (Player* other : g_Director->players->list) {
                 if (!other) {
                     break;
                 }
@@ -5594,7 +5582,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     continue;
                 }
 
-                uint8_t* diplo_slot = &g_World->diplomacy.diplomacy[player->player_id][other_id];
+                uint8_t* diplo_slot = &g_Director->world->diplomacy.diplomacy[player->player_id][other_id];
                 uint8_t old_val = *diplo_slot;
                 uint8_t new_val = static_cast<uint8_t>(modification[other_id] & 0x17);
 
@@ -5612,7 +5600,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 if ((other->flags & GMF_PLAYERS_ALLY) == GMF_PLAYERS_ALLY) {
                     new_val |= 0x02;
                 }
-                if (Config::LogMode & SVL_DIPLOMACY) {
+                if (g_Director->config.LogMode & SVL_DIPLOMACY) {
                     static const char* const diplo_names[4] = {"war", "ally", "ignore", "vision"};
                     static const uint8_t diplo_flags[4] = {1, 2, 4, 0x10};
                     for (int i = 0; i < 4; ++i) {
@@ -5635,10 +5623,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         // Was sharing before --- revoke visibility
 #ifndef A2CLIENT
                         if (player->main_unit != nullptr) {
-                            g_NetStru1_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
+                            g_Director->net_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
                         }
 #else
-                        g_NetStru1_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
 #endif
                     }
                 } else {
@@ -5648,12 +5636,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         // Wasn't sharing before --- send full unit state for each of player's units
                         if (player->unit_list) {
                             for (auto unode = player->unit_list->unit_list.begin(); unode != player->unit_list->unit_list.end();) {
-                                g_NetStru1_main.SendUnitUpdate(*unode++, other, UNIT_UPD_ALL_STATS_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
+                                g_Director->net_main.SendUnitUpdate(*unode++, other, UNIT_UPD_ALL_STATS_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
                             }
                         }
                     }
                 }
-                g_NetStru1_main.SendVisibilityState(other);
+                g_Director->net_main.SendVisibilityState(other);
             }
             break;
         }
@@ -5661,7 +5649,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case SET_PARAMETER: // Player parameter change
         CheckPacketType(pkt, "Packet2Dwords");
         {
-            if (!g_World) {
+            if (!g_Director->world) {
                 break;
             }
             player = this->FindPlayerById(packet_2dwords->from_player_id);
@@ -5684,12 +5672,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
             switch (param_type) {
             case set_param_op::wimpy_mode:
                 val = (param_value == 1) ? 10 : (param_value == 2) ? 30 : 0;
-                g_World->SetWithdrawThresholds(0, val * 2, val * 3, player);
-                g_World->SetWimpyThresholds(val, val, val, player);
+                g_Director->world->SetWithdrawThresholds(0, val * 2, val * 3, player);
+                g_Director->world->SetWimpyThresholds(val, val, val, player);
                 break;
             case set_param_op::formation:
                 val = (param_value == 0) ? 0 : (param_value == 1) ? 2 : 1;
-                g_World->SetFormation(player, val);
+                g_Director->world->SetFormation(player, val);
                 break;
             case set_param_op::autobuff: // Autobuff mask
                 if (player->settings) {
@@ -5711,7 +5699,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         }
 
                         Humanoid* human = static_cast<Humanoid*>(unit);
-                        g_NetStru1_main.SendUnitUpdate(human, human->pOwner, UNIT_UPD_SPELLS, EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(human, human->pOwner, UNIT_UPD_SPELLS, EQUIP_SLOTS_ALL, 0, 0);
                     }
 #else
                     if (unit && unit->ai_state) {
@@ -5723,7 +5711,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         }
                         
                         Humanoid* human = static_cast<Humanoid*>(unit);
-                        g_NetStru1_main.SendUnitUpdate(human, human->pOwner, UNIT_UPD_SPELLS, EQUIP_SLOTS_ALL, 0, 0);
+                        g_Director->net_main.SendUnitUpdate(human, human->pOwner, UNIT_UPD_SPELLS, EQUIP_SLOTS_ALL, 0, 0);
                     }
 #endif
                     break;
@@ -5748,7 +5736,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                                             (packet_2dwords->param1 >> 24) & 0xff,
                                             (packet_2dwords->param2) & 0xff,
                                             (packet_2dwords->param2 >> 8) & 0xff );
-            g_NetStru1_main.SendTickPacket(human->pOwner);
+            g_Director->net_main.SendTickPacket(human->pOwner);
 
             if (GetTicksMs() - human->pOwner->last_save_tick > 15000) {
                 this->SaveCharacter(human);
@@ -5762,7 +5750,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 
-            if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE && (player->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
+            if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE && (player->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
 #ifdef A2TANGAR_HAT
                 // imp_CheckShield hook (506A53): only grant JOIN_MAP spawn buffs once per map session.
                 bool allow_join_buffs = false;
@@ -5842,12 +5830,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
             // on return-to-map, then the full unit update
             TangarCheckPlayerNoClip(player);
 #else
-            g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
 #endif
             if ((player->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
                 player->main_unit->ReturnToMap();
             }
-            g_NetStru1_main.SendGameInfo(g_ServerConfig.game_speed, player);
+            g_Director->net_main.SendGameInfo(g_Director->server_config.game_speed, player);
             break;
 #endif
         }
@@ -5859,11 +5847,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #ifndef A2CLIENT
-            if (!g_PlayersList) {
+            if (!g_Director->players) {
                 break;
             }
 #endif
-            player = g_PlayersList->FindById(packet_join->from_player_id);
+            player = g_Director->players->FindById(packet_join->from_player_id);
             if (!player || !player->main_unit) {
                 break;
             }
@@ -5876,7 +5864,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             Human* new_unit = this->SummonUnit(&g_GameDataRes.humans[idx].name, player->main_unit, 1);
             if (new_unit) {
                 new_unit->name = std::string(packet_join->name);
-                g_NetStru1_main.SendUnitUpdate(new_unit, new_unit->pOwner, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(new_unit, new_unit->pOwner, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
             }
             break;
         }
@@ -5885,13 +5873,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "Packet");
         {
 #ifndef A2CLIENT
-            if (!g_PlayersList) {
+            if (!g_Director->players) {
                 break;
             }
 #endif
-            player = g_PlayersList->FindById(pkt->from_player_id);
+            player = g_Director->players->FindById(pkt->from_player_id);
             if (player) {
-                g_NetStru1_main.ResendPlayerUnits(player);
+                g_Director->net_main.ResendPlayerUnits(player);
             }
             break;
         }
@@ -5909,7 +5897,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case HURT_SELF: // "Hurt myself" command.
         CheckPacketType(pkt, "Packet");
         {
-            if (!g_World) {
+            if (!g_Director->world) {
                 break;
             }
             player = this->FindPlayerById(pkt->from_player_id);
@@ -5923,7 +5911,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     player->main_unit->last_hit_by = nullptr;
 #endif
                     player->main_unit->hp -= 1;
-                    g_NetStru1_main.SendLevelUp(player->main_unit, 1);
+                    g_Director->net_main.SendLevelUp(player->main_unit, 1);
                 }
             }
             break;
@@ -5947,11 +5935,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
 #ifndef A2CLIENT
-            if (!g_PlayersList) {
+            if (!g_Director->players) {
                 break;
             }
 #endif
-            player = g_PlayersList->FindById(packet_join->from_player_id);
+            player = g_Director->players->FindById(packet_join->from_player_id);
             if (!player) {
                 break;
             }
@@ -5970,7 +5958,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 if (chat_type == CHAT_TYPE_ALLIES) {
                     _snprintf(chat_line, sizeof(chat_line) - 1, "--> %s: %s", player->name.c_str(), msg.c_str());
                 } else if (chat_type == CHAT_TYPE_PRIVATE) {
-                    Player* to_player = g_PlayersList->FindById(recipient_id);
+                    Player* to_player = g_Director->players->FindById(recipient_id);
                     const char* to_name = (to_player != nullptr) ? to_player->name.c_str() : "(null)";
                     _snprintf(chat_line, sizeof(chat_line) - 1, "%s >>> %s: %s", player->name.c_str(), to_name, msg.c_str());
                 } else {
@@ -5995,7 +5983,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             // global flag only
             PlayerInfo* pi = PI_Get(player);
             if ((pi != nullptr && pi->UnmuteDate != 0 && time(nullptr) < (time_t)pi->UnmuteDate) ||
-                ((Config::ServerFlags & SVF_MUTED) != 0 && (player->flags & GMF_ANY) != GMF_ANY)) {
+                ((g_Director->config.ServerFlags & SVF_MUTED) != 0 && (player->flags & GMF_ANY) != GMF_ANY)) {
                 break;
             }
 #endif
@@ -6011,7 +5999,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
 #endif
-                for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+                for (auto node = g_Director->players->list.begin(); node != g_Director->players->list.end();) {
                     Player* other = *node++;
                     if (other->is_ai) { // the binary skips AI players here (50764a)
                         continue;
@@ -6023,20 +6011,20 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         continue;
                     }
 #endif
-                    if (player->main_unit->position->Distance(other->main_unit->position) <= g_ServerConfig.chat_range) {
+                    if (player->main_unit->position->Distance(other->main_unit->position) <= g_Director->server_config.chat_range) {
                         out.to_player_id = other->player_id;
                         strcpy(out.name, packet_join->name);
-                        g_NetStru1_main.QueuePacketSend(&out);
+                        g_Director->net_main.QueuePacketSend(&out);
                     }
                 }
                 break;
             case CHAT_TYPE_ALLIES: // Allies: send to players with diplomacy bit 2 set toward sender.
 #ifndef A2CLIENT
-                if (g_World == nullptr || player->player_id >= 32) {
+                if (g_Director->world == nullptr || player->player_id >= 32) {
                     break;
                 }
 #endif
-                for (auto node = g_PlayersList->list.begin(); node != g_PlayersList->list.end();) {
+                for (auto node = g_Director->players->list.begin(); node != g_Director->players->list.end();) {
                     Player* other = *node++;
                     if (other->is_ai) { // the binary skips AI players here (507489)
                         continue;
@@ -6048,10 +6036,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                         continue;
                     }
 #endif
-                    if ((g_World->diplomacy.diplomacy[player->player_id][other->player_id] & DIPLO_ALLIANCE) != 0) {
+                    if ((g_Director->world->diplomacy.diplomacy[player->player_id][other->player_id] & DIPLO_ALLIANCE) != 0) {
                         out.to_player_id = other->player_id;
                         strcpy(out.name, packet_join->name);
-                        g_NetStru1_main.QueuePacketSend(&out);
+                        g_Director->net_main.QueuePacketSend(&out);
                     }
                 }
                 break;
@@ -6064,18 +6052,18 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 // raw packet field, which is 0 for client chat and would broadcast the message.
                 out.to_player_id = player->player_id;
                 strcpy(out.name, packet_join->name);
-                g_NetStru1_main.QueuePacketSend(&out);
+                g_Director->net_main.QueuePacketSend(&out);
 #ifndef A2CLIENT
                 // private_chat_3 hook: don't deliver to a recipient whose
                 // unit is missing or phased out (the sender CC stands)
-                Player* recipient = g_PlayersList->FindById(recipient_id);
+                Player* recipient = g_Director->players->FindById(recipient_id);
                 if (recipient == nullptr || recipient->main_unit == nullptr || (recipient->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
                     break;
                 }
 #endif
                 // Deliver to target.
                 out.to_player_id = (uint16_t)recipient_id;
-                g_NetStru1_main.QueuePacketSend(&out);
+                g_Director->net_main.QueuePacketSend(&out);
                 break;
             }
             case CHAT_TYPE_YELL: // Yell: global with cooldown.
@@ -6085,10 +6073,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     out.token_id = chat_type;
                     out.to_player_id = 0;
                     strcpy(out.name, packet_join->name);
-                    g_NetStru1_main.QueuePacketSend(&out);
-                    player->shout_cooldown = g_ServerConfig.shout_delay;
+                    g_Director->net_main.QueuePacketSend(&out);
+                    player->shout_cooldown = g_Director->server_config.shout_delay;
                 } else {
-                    g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_SHOUT_COOLDOWN, player->shout_cooldown, player);
+                    g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_SHOUT_COOLDOWN, player->shout_cooldown, player);
                 }
                 break;
             case CHAT_TYPE_GLOBAL: // Global broadcast (no cooldown)
@@ -6097,7 +6085,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 out.token_id = chat_type;
                 out.to_player_id = 0;
                 strcpy(out.name, packet_join->name);
-                g_NetStru1_main.QueuePacketSend(&out);
+                g_Director->net_main.QueuePacketSend(&out);
                 break;
             default:
                 break;
@@ -6120,7 +6108,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #ifndef A2CLIENT
             announcement.name[1023] = '\0';
 #endif
-            g_NetStru1_main.QueuePacketSend(&announcement);
+            g_Director->net_main.QueuePacketSend(&announcement);
             break;
         }
 
@@ -6135,8 +6123,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             Human* unit = nullptr;
             if (player->main_unit != nullptr) {
-                g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
-                g_NetStru1_main.SendTickPacket(player);
+                g_Director->net_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendTickPacket(player);
                 break;
             }
 
@@ -6146,8 +6134,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     char lock_path[256];
                     lock_path[0] = '\0';
                     if (!player->login.empty()) {
-                        sprintf(chr_path, "%schr\\%s\\%u%u.a2c", g_ServerConfig.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
-                        sprintf(lock_path, "%schr\\%s\\lockflag", g_ServerConfig.chr_base.c_str(), player->login.c_str());
+                        sprintf(chr_path, "%schr\\%s\\%u%u.a2c", g_Director->server_config.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
+                        sprintf(lock_path, "%schr\\%s\\lockflag", g_Director->server_config.chr_base.c_str(), player->login.c_str());
                     } else {
                         sprintf(chr_path, "%u%u.a2c", player->hat_player_id, player->flags);
                     }
@@ -6178,14 +6166,14 @@ void Server::ProcessClientPacket(Packet* pkt) {
             if (unit == nullptr) {
                 if (this->save_on_server == 0 && this->multiplayer != 0) {
                     LogMessage("Characters created outside this server are not accepted");
-                    g_NetStru1_main.SendInfoPacket(JOIN_ERROR, 0xB, 0, player);
-                    g_NetStru1_main.SendTickPacket(player);
+                    g_Director->net_main.SendInfoPacket(JOIN_ERROR, 0xB, 0, player);
+                    g_Director->net_main.SendTickPacket(player);
                     player->Deactivate();
                     break;
                 } else {
                     LogMessage("Invalid character joined the game.");
                     unit = this->CreatePlayerCharacter(player, 25, 25, 25, 25, 1, 1);
-                    g_NetStru1_main.SendTickPacket(player);
+                    g_Director->net_main.SendTickPacket(player);
                     break;
                 }
             }
@@ -6199,12 +6187,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
             player->group_list->groups.push_back(grp);
             grp->AddUnit(unit);
 
-            g_NetStru1_main.SendUnitUpdate(unit, unit->pOwner, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
-            g_NetStru1_main.SendTickPacket(unit->pOwner);
-            g_NetStru1_main.SendKillStats(0, unit->pOwner);
+            g_Director->net_main.SendUnitUpdate(unit, unit->pOwner, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendTickPacket(unit->pOwner);
+            g_Director->net_main.SendKillStats(0, unit->pOwner);
 
             if (unit->has_flagged_item != 0) {
-                g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, player->player_id, nullptr);
+                g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_FLAGGED, player->player_id, nullptr);
                 std::string msg;
                 msg = StrFormat("Cheating detected! Player: %s file: %u%u.a2c", player->name.c_str(), player->hat_player_id, player->flags);
                 LogMessage(msg);
@@ -6214,7 +6202,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #else
         player = this->FindPlayerById(packet_data->from_player_id);
         if (player != nullptr && player->main_unit != nullptr) {
-            g_NetStru1_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(player->main_unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
         }
         break;
 #endif
@@ -6224,9 +6212,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
         {
             int32_t latency = packet_dword->value;
             if (latency == 0 || (50 <= latency && latency <= 10000)) {
-                NetClientPeer* ns2 = g_NetStru1_main.GetClientByLowUid(packet_dword->from_player_id);
+                NetClientPeer* ns2 = g_Director->net_main.GetClientByLowUid(packet_dword->from_player_id);
                 if (ns2) {
-                    g_CLlDriver.SetLatency(ns2->uid, latency);
+                    g_Director->ll_driver.SetLatency(ns2->uid, latency);
                 }
             }
             break;
@@ -6236,24 +6224,24 @@ void Server::ProcessClientPacket(Packet* pkt) {
         CheckPacketType(pkt, "Packet2Dwords");
         {
             // Only handle if this connection has not yet claimed a player (ns2->is_claimed == 0)
-            NetClientPeer* ns2 = g_NetStru1_main.GetClientByLowUid(packet_2dwords->from_player_id);
+            NetClientPeer* ns2 = g_Director->net_main.GetClientByLowUid(packet_2dwords->from_player_id);
             if (!ns2 || ns2->is_claimed != 0) {
                 break;
             }
 
             // Find the target player by two identity fields carried in the packet
 #ifndef A2CLIENT
-            if (!g_PlayersList) {
+            if (!g_Director->players) {
                 break;
             }
 #endif
-            Player* target = g_PlayersList->FindByHatCharId(packet_2dwords->param1, packet_2dwords->param2);
+            Player* target = g_Director->players->FindByHatCharId(packet_2dwords->param1, packet_2dwords->param2);
             // Only proceed if the target player has no active NetClientPeer yet
-            if (target && g_NetStru1_main.GetClientByPlayerID(target->player_id) == nullptr) {
+            if (target && g_Director->net_main.GetClientByPlayerID(target->player_id) == nullptr) {
                 ns2->player_id = target->player_id;
                 ns2->is_claimed = 1;
                 ns2->str = target->login;
-                g_NetStru1_main.SendSpectatorState(ns2);
+                g_Director->net_main.SendSpectatorState(ns2);
             }
                 break;
         }
@@ -6277,7 +6265,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
     }
 
     if (name == "Self" && this->multiplayer == 0) {
-        name = g_PlayersList->list.front()->name;
+        name = g_Director->players->list.front()->name;
     }
 
     std::string nickname = name;
@@ -6289,8 +6277,8 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
     }
 
     if (this->multiplayer) {
-        for (int i = 0; i < IntSize(g_ServerConfig.banned_names); i++) {
-            if (nickname == g_ServerConfig.banned_names[i]) {
+        for (int i = 0; i < IntSize(g_Director->server_config.banned_names); i++) {
+            if (nickname == g_Director->server_config.banned_names[i]) {
                 std::string str;
                 str = StrFormat("Player %s rejected (banned name)", name.c_str());
                 LogMessage(str);
@@ -6300,8 +6288,8 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
             }
         }
 
-        if (g_CLlDriver.provider == PROVIDER_HAT_TCP) {
-            for (std::string banIP : g_ServerConfig.banned_ips) {
+        if (g_Director->ll_driver.provider == PROVIDER_HAT_TCP) {
+            for (std::string banIP : g_Director->server_config.banned_ips) {
                 if (false) { //banIP == )
                     std::string str;
                     str = StrFormat("Player %s rejected (banned ip)", name.c_str());
@@ -6329,10 +6317,10 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
 
     Player* player = nullptr;
 
-    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+    for (auto pos = g_Director->players->list.begin(); pos != g_Director->players->list.end();) {
         Player* pl = *pos++;
         if (pl->name == name) {
-            if ((pl->hat_player_id != id || pl->flags != arg || g_NetStru1_main.GetClientByPlayerID(pl->player_id) != nullptr) 
+            if ((pl->hat_player_id != id || pl->flags != arg || g_Director->net_main.GetClientByPlayerID(pl->player_id) != nullptr) 
                 && this->multiplayer != 0) {
                 LogMessage("Warning - other player with same name joined");
 
@@ -6348,7 +6336,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
     if (player) {
         player_not_exist = false;
 
-        if (this->MapLevel != -1 && g_CLlDriver.provider != PROVIDER_HAT_TCP) {
+        if (this->MapLevel != -1 && g_Director->ll_driver.provider != PROVIDER_HAT_TCP) {
             if (strong > this->MapLevel) {
                 this->JoinErrorSend(client, 14, "Character is too strong for this map.");
 
@@ -6395,12 +6383,12 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
         }
 
         if (cd_flag == 0) {
-            int cds = g_PlayersList->CountCD();
+            int cds = g_Director->players->CountCD();
             if (this->send_full_state == 0) {
                 cds++;
             }
 
-            int humans = g_PlayersList->CountHumanPlayers();
+            int humans = g_Director->players->CountHumanPlayers();
             if (humans > 15) {
                 humans = 15;
             }
@@ -6431,7 +6419,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
         for (int i = 0; i < 16; i++) {
             bool used = false;
 
-            for (Player* pl : g_PlayersList->list) {
+            for (Player* pl : g_Director->players->list) {
                 if (pl->color_slot == i && pl->is_ai == 0) {
                     used = true;
                     break;
@@ -6449,7 +6437,7 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
         player->color_slot = some_id;
     }
 
-    PacketJoin& pkt = PacketJoin::Inst;
+    PacketJoin& pkt = g_Director->packets.packet_join;
     strcpy(pkt.name, player->name.c_str());
     pkt.id = PLAYER_INFO;
     pkt.to_player_id = 0;
@@ -6458,43 +6446,43 @@ void Server::Allods2_JoinPlayer(int32_t id, int32_t arg, std::string name, NetCl
     pkt.color = player->color_slot - 1;
     pkt.flags = (player_not_exist ? 2 : 0) | (player->is_ai != 0 ? 1 : 0);
 
-    g_NetStru1_main.QueuePacketSend(&pkt);
+    g_Director->net_main.QueuePacketSend(&pkt);
 
     LogMessage("Player " + name + " joined.");
 
     if (player_not_exist) {
-        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_JOINED_NEW, player->player_id, nullptr);
+        g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_JOINED_NEW, player->player_id, nullptr);
     } else {
-        g_NetStru1_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_JOINED, player->player_id, nullptr);
+        g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_PLAYER_JOINED, player->player_id, nullptr);
     }
 
     player->AddMoney(0, 1);
 
-    g_NetStru1_main.SendExistingPlayers(player);
+    g_Director->net_main.SendExistingPlayers(player);
 
     if (this->has_world_state != 0) {
-        g_NetStru1_main.SendBarePacket(ENTER_BUILDING, player);
+        g_Director->net_main.SendBarePacket(ENTER_BUILDING, player);
     }
     
-    g_NetStru1_main.SendTickPacket(nullptr);
+    g_Director->net_main.SendTickPacket(nullptr);
 
     if (this->send_full_state != 0) {
-        g_NetStru1_main.SendAllData();
+        g_Director->net_main.SendAllData();
     }
 }
 
 // 4fc4f3 (client: 4f992b)
 void Server::JoinErrorSend(NetClientPeer* client, int32_t error_code, const std::string& str) {
-    g_NetStru1_main.SendAllData();
+    g_Director->net_main.SendAllData();
     Player pl;
     pl.player_id = 9999;
     client->player_id = 9999;
     if (!str.empty()) {
-        g_NetStru1_main.AnnouncePlayerName(str, &pl);
+        g_Director->net_main.AnnouncePlayerName(str, &pl);
     }
-    g_NetStru1_main.SendInfoPacket(JOIN_ERROR, error_code, 0, &pl);
-    g_NetStru1_main.SendTickPacket(&pl);
-    g_NetStru1_main.SendAllData();
+    g_Director->net_main.SendInfoPacket(JOIN_ERROR, error_code, 0, &pl);
+    g_Director->net_main.SendTickPacket(&pl);
+    g_Director->net_main.SendAllData();
     pl.player_id = 0;
 }
 
@@ -6503,7 +6491,7 @@ void Server::JoinErrorSend(NetClientPeer* client, int32_t error_code, const std:
 Player* Server::Allods2_CreatePlayer(std::string name) {
     Player* player = nullptr;
     if (this->multiplayer == 0) {
-        player = g_PlayersList->FindByName("Self");
+        player = g_Director->players->FindByName("Self");
     }
 
     bool created = false;
@@ -6519,7 +6507,7 @@ Player* Server::Allods2_CreatePlayer(std::string name) {
     }
 
     if (created) {
-        g_PlayersList->AddPlayer(player);
+        g_Director->players->AddPlayer(player);
     }
 
     return player;
@@ -6530,26 +6518,26 @@ int32_t Server::ConnectToHat() {
     // imp_NetLayer_FirstConnect (4F0BEF): prepare the HAT control connection
     // endpoints whenever the server prepares its HAT connection.
     tangar_hat::NetHatPrepare();
-    if (g_CLlDriver.provider != PROVIDER_HAT_TCP) {
+    if (g_Director->ll_driver.provider != PROVIDER_HAT_TCP) {
         return 0;
     }
 
-    if (g_HatLLDriver.listen_socket.is_in_use == 1) {
+    if (g_Director->hat_ll_driver.listen_socket.is_in_use == 1) {
         return 1;
     }
 
     CLlAddress addr;
-    if (g_ServerConfig.ip_address2.empty()) {
-        strcpy(addr.address, g_ServerConfig.ip_address.c_str());
+    if (g_Director->server_config.ip_address2.empty()) {
+        strcpy(addr.address, g_Director->server_config.ip_address.c_str());
     } else {
-        strcpy(addr.address, g_ServerConfig.ip_address2.c_str());
+        strcpy(addr.address, g_Director->server_config.ip_address2.c_str());
     }
 
     LogMessage("Connecting to hat...");
 
-    int result = g_HatLLDriver.PrepareForConnect(g_ServerConfig.hat_address.c_str(), &addr);
+    int result = g_Director->hat_ll_driver.PrepareForConnect(g_Director->server_config.hat_address.c_str(), &addr);
     if (result != 0) {
-        result = g_HatLLDriver.Connect(g_ServerConfig.server_name.c_str(), nullptr);
+        result = g_Director->hat_ll_driver.Connect(g_Director->server_config.server_name.c_str(), nullptr);
     }
 
     if (result == 0) {
@@ -6558,8 +6546,8 @@ int32_t Server::ConnectToHat() {
     }
 
     LogMessage("Connected. Logging in...");
-    CHlDriver::HatConnector.ProcessConnections();
-    CHlDriver::HatConnector.SendHatLogin(g_ServerConfig.ip_address);
+    g_Director->hat_connector.ProcessConnections();
+    g_Director->hat_connector.SendHatLogin(g_Director->server_config.ip_address);
     return 1;
 }
 
@@ -6574,8 +6562,8 @@ void Server::HatKeepaliveTick() {
     if (tick_count - this->hat_announce_tick > 60000) {
         this->hat_announce_tick = tick_count;
 
-        if (g_PlayersList->CountHumanPlayers() == 0 || g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
-            CHlDriver::HatConnector.SendHatKeepalive(0);
+        if (g_Director->players->CountHumanPlayers() == 0 || g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
+            g_Director->hat_connector.SendHatKeepalive(0);
         } else {
             Player* player = nullptr;
             do {
@@ -6583,12 +6571,12 @@ void Server::HatKeepaliveTick() {
                 if (this->hat_announce_player_index > 31) {
                     this->hat_announce_player_index = 16;
                 }
-                player = g_PlayersList->FindById(this->hat_announce_player_index);
+                player = g_Director->players->FindById(this->hat_announce_player_index);
             } while (player == nullptr);
 
             std::string login(player->login);
             DiskFile file;
-            std::string filename = g_ServerConfig.chr_base + login;
+            std::string filename = g_Director->server_config.chr_base + login;
 
             if (file.Open(filename.c_str(), BinaryFile::kRead, nullptr)) {
                 FileSectionBasicInfo* basic_info = nullptr;
@@ -6612,7 +6600,7 @@ void Server::HatKeepaliveTick() {
                 void* file_data = malloc(file_size);
                 file.Read(file_data, file_size);
 
-                CHlDriver::HatConnector.SendHatMessage(basic_info->id1, basic_info->id2, login, file_data, file_size, 0);
+                g_Director->hat_connector.SendHatMessage(basic_info->id1, basic_info->id2, login, file_data, file_size, 0);
 #ifndef A2TANGAR_HAT
                 // skip_updating_character_log hook (4F117E): dropped from the
                 // production log
@@ -6633,7 +6621,7 @@ void Server::HatKeepaliveTick() {
 
     std::string login(this->FileList[0]);
     DiskFile file;
-    std::string filename = g_ServerConfig.chr_base + login;
+    std::string filename = g_Director->server_config.chr_base + login;
 
     if (file.Open(filename.c_str(), BinaryFile::kRead, nullptr)) {
         FileSectionBasicInfo* basic_info = nullptr;
@@ -6657,7 +6645,7 @@ void Server::HatKeepaliveTick() {
         void* file_data = malloc(file_size);
         file.Read(file_data, file_size);
 
-        CHlDriver::HatConnector.SendHatCharData(basic_info->id1, basic_info->id2, login, file_data, file_size, 0);
+        g_Director->hat_connector.SendHatCharData(basic_info->id1, basic_info->id2, login, file_data, file_size, 0);
 #ifndef A2TANGAR_HAT
         // skip_returning_character_log hook (4F13F4): dropped from the
         // production log
@@ -6670,7 +6658,7 @@ void Server::HatKeepaliveTick() {
 
 // 4f06f5 (client: 4f4116)
 int Server::Start(int mode) {
-    g_buildingIdSet.Clear();
+    g_Director->building_id_set.Clear();
 
 #ifdef A2CLIENT
     char tmpbuf[256];
@@ -6689,15 +6677,15 @@ int Server::Start(int mode) {
 
     this->gap_0x8c = 0;
 
-    g_Server = this;
+    g_Director->server = this;
 
-    g_NetStru1_main.SetLLDriver(&g_CLlDriver);
+    g_Director->net_main.SetLLDriver(&g_Director->ll_driver);
 
 #ifndef A2CLIENT
     if (mode == 0) {
-        CHlDriver::HatConnector.SetLLDriver(&g_HatLLDriver);
-        g_HatLLDriver.hl_driver = &CHlDriver::HatConnector;
-        g_HatLLDriver.ResetProvider(PROVIDER_HAT_TCP);
+        g_Director->hat_connector.SetLLDriver(&g_Director->hat_ll_driver);
+        g_Director->hat_ll_driver.hl_driver = &g_Director->hat_connector;
+        g_Director->hat_ll_driver.ResetProvider(PROVIDER_HAT_TCP);
     }
 #endif
 
@@ -6717,23 +6705,23 @@ int Server::Start(int mode) {
         this->spells[i] = new Spell(i);
     }
 
-    g_ServerUnits = new UnitList();
-    g_UnitPool = new UnitList();
+    g_Director->server_units = new UnitList();
+    g_Director->unit_pool = new UnitList();
 
     this->object_lists->units_list = new UnitList();
 
-    g_PlayersList = new PlayersList();
+    g_Director->players = new PlayersList();
 
     for (int j = 0; j < 32; j++) {
         for (int i = 0; i < 32; i++) {
-            somewords[j][i] = 0;
+            g_Director->somewords[j][i] = 0;
         }
     }
 
 #ifndef A2CLIENT
     this->FileList.clear();
 
-    std::string pattern = g_ServerConfig.chr_base + "*.";
+    std::string pattern = g_Director->server_config.chr_base + "*.";
     for (const DirEntry& entry : FindMatchingFiles(pattern)) {
         if (!entry.is_directory) {
             this->FileList.push_back(entry.filename);
@@ -6749,12 +6737,12 @@ int Server::Start(int mode) {
 
     // imp_ServerStarted callback (4F09DB, srvmgr_new.cpp OnInitializeServer)
     tangar_crash::SetExceptionFilter();
-    Config::ExitingCleanly = false;
-    Config::MapLoaded = false;
-    Config::ServerStarted = true;
+    g_Director->config.ExitingCleanly = false;
+    g_Director->config.MapLoaded = false;
+    g_Director->config.ServerStarted = true;
     {
         std::string title;
-        title = StrFormat("Server ID %u (map not loaded)", Config::ServerID);
+        title = StrFormat("Server ID %u (map not loaded)", g_Director->config.ServerID);
         if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title.c_str());
         }
@@ -6769,7 +6757,7 @@ int Server::Start(int mode) {
 // 4ee028 (client: 4f2c57)
 void Server::SaveCharacter(Humanoid* humanoid) {
 #ifdef A2CLIENT
-    if (g_Server->save_on_server || g_Server->multiplayer == 0)
+    if (g_Director->server->save_on_server || g_Director->server->multiplayer == 0)
         return;
 #endif
 #ifndef A2CLIENT
@@ -6877,23 +6865,23 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     // Format filename and save
     std::string filename;
 #ifndef A2CLIENT
-    filename = StrFormat("%s%s", g_ServerConfig.chr_base.c_str(), player->login.c_str());
+    filename = StrFormat("%s%s", g_Director->server_config.chr_base.c_str(), player->login.c_str());
 #else
     if (player->login.empty()) {
         filename = StrFormat("%u%u.a2c", player->hat_player_id, player->flags);
     }
     else {
-        filename = StrFormat("%schr\\%s\\%u%u.a2c", g_ServerConfig.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
+        filename = StrFormat("%schr\\%s\\%u%u.a2c", g_Director->server_config.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
         std::error_code ec;
         if (!std::filesystem::exists(filename.c_str(), ec)) {
-            std::string dir = g_ServerConfig.chr_base + "chr\\" + player->login;
+            std::string dir = g_Director->server_config.chr_base + "chr\\" + player->login;
             std::filesystem::create_directory(dir.c_str(), ec);
         }
     }
 #endif
 
     // part_of_save_char hook (4EE563): log character save start under SVL_SAVES.
-    if (Config::LogMode & SVL_SAVES) {
+    if (g_Director->config.LogMode & SVL_SAVES) {
         Printf("Saving character to file \"%s\"...", filename.c_str());
     }
     WritePlayerFile(filename.c_str(), &basic_info, &stats, player->kill_stats, &equip_pkt, &inv_pkt, nullptr, 0);
@@ -6906,10 +6894,10 @@ int Server::LoadGame(std::string map_name) {
     // Forget the per-player shop clones before the building list is reloaded.
     ClearShops();
     // imp_LoadingMap callback (4F1471): track the map being loaded.
-    Config::MapLoaded = false;
+    g_Director->config.MapLoaded = false;
     {
         std::string title;
-        title = StrFormat("Server ID %u (loading map...)", Config::ServerID);
+        title = StrFormat("Server ID %u (loading map...)", g_Director->config.ServerID);
         if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title.c_str());
         }
@@ -6960,11 +6948,11 @@ int Server::LoadGame(std::string map_name) {
     }
 
     if (this->multiplayer != 0) {
-        g_MapFileChecksum = CalcFileChecksum(this->current_map_name);
+        g_Director->map_file_checksum = CalcFileChecksum(this->current_map_name);
     }
 
     this->has_world_state = 1;
-    g_NetStru1_main.SendBarePacket(ENTER_BUILDING, nullptr);
+    g_Director->net_main.SendBarePacket(ENTER_BUILDING, nullptr);
 
     this->last_window_ms = 0;
     this->window_ms = 0;
@@ -6981,23 +6969,23 @@ int Server::LoadGame(std::string map_name) {
 #endif
 
     TextFile file;
-    std::string info_map = g_ServerConfig.chr_base + "info.map";
+    std::string info_map = g_Director->server_config.chr_base + "info.map";
     if (file.Open(info_map.c_str(), TextFile::kWrite)) {
         std::string content;
-        content = StrFormat("%s\n%d\n", map_name.c_str(), g_MapFileChecksum);
+        content = StrFormat("%s\n%d\n", map_name.c_str(), g_Director->map_file_checksum);
         file.WriteString(content);
         file.Close();
     }
 
     for (int j = 0; j < 32; j++) {
         for (int i = 0; i < 32; i++) {
-            Server::somewords[j][i] = 0;
+            g_Director->somewords[j][i] = 0;
         }
     }
 
-    g_QuestMap.RemovePlayerQuests(0);
+    g_Director->quest_map.RemovePlayerQuests(0);
 
-    if (IntSize(this->map_loader.drop_locations) < 3 && g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+    if (IntSize(this->map_loader.drop_locations) < 3 && g_Director->server_config.gameType == GAME_TYPE_ARENA) {
         BuildingsList* building_list = this->object_lists->building_list;
         auto pos = building_list->begin();
         while (pos != building_list->end()) {
@@ -7011,7 +6999,7 @@ int Server::LoadGame(std::string map_name) {
         }
     }
 
-    if (g_ServerConfig.gameType == GAME_TYPE_ARENA) {
+    if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
         this->SetupArenaFileList();
     }
 
@@ -7019,24 +7007,24 @@ int Server::LoadGame(std::string map_name) {
     {
         // imp_LoadedMap callback (4F191D): track the loaded map & title, update
         // the window title, rebuild PlayerInfo, and clear per-player map votes.
-        Config::CurrentMapName = (this->current_map_name).c_str();
-        Config::CurrentMapTitle = (this->current_map_title).c_str();
-        Config::MapLoaded = true;
+        g_Director->config.CurrentMapName = (this->current_map_name).c_str();
+        g_Director->config.CurrentMapTitle = (this->current_map_title).c_str();
+        g_Director->config.MapLoaded = true;
 
         std::string map_title;
-        if (Config::CurrentMapTitle.empty()) {
-            Config::CurrentMapTitle = Basename(Config::CurrentMapName);
-        } else if (Config::ServerFlags & SVF_PVM) {
+        if (g_Director->config.CurrentMapTitle.empty()) {
+            g_Director->config.CurrentMapTitle = Basename(g_Director->config.CurrentMapName);
+        } else if (g_Director->config.ServerFlags & SVF_PVM) {
             map_title = "PvM: ";
         }
-        map_title += Config::CurrentMapTitle;
+        map_title += g_Director->config.CurrentMapTitle;
 
         std::string title;
-        title = StrFormat("Server ID %u (%s)", Config::ServerID, map_title.c_str());
+        title = StrFormat("Server ID %u (%s)", g_Director->config.ServerID, map_title.c_str());
         if (MainWindow* main_wnd = GetMainWindow()) {
             main_wnd->SetWindowTextA(title.c_str());
         }
-        Printf("Loaded map \"%s\".", Config::CurrentMapName.c_str());
+        Printf("Loaded map \"%s\".", g_Director->config.CurrentMapName.c_str());
         PI_Reset();
 
 #ifdef A2TANGAR_HAT
@@ -7059,16 +7047,16 @@ void Server::ServerTic() {
     // control-directory commands and retry failed main-unit map returns every 5s.
     tangar_ctl::PollControlActions();
     for (int i = 0; i < 32; i++) {
-        if (!g_PlayerInfo[i].Exists || g_PlayerInfo[i].Class == nullptr) {
+        if (!g_Director->player_info[i].Exists || g_Director->player_info[i].Class == nullptr) {
             continue;
         }
-        if (g_PlayerInfo[i].Class->is_ai || g_PlayerInfo[i].Class->main_unit == nullptr) {
+        if (g_Director->player_info[i].Class->is_ai || g_Director->player_info[i].Class->main_unit == nullptr) {
             continue;
         }
-        if (g_PlayerInfo[i].ShouldReturn && GetTicksMs() - g_PlayerInfo[i].LastReturn > 5000) {
-            if ((g_PlayerInfo[i].Class->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0 ||
-                g_PlayerInfo[i].Class->main_unit->ReturnToMap() != 0) {
-                g_PlayerInfo[i].ShouldReturn = false;
+        if (g_Director->player_info[i].ShouldReturn && GetTicksMs() - g_Director->player_info[i].LastReturn > 5000) {
+            if ((g_Director->player_info[i].Class->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0 ||
+                g_Director->player_info[i].Class->main_unit->ReturnToMap() != 0) {
+                g_Director->player_info[i].ShouldReturn = false;
             }
         }
     }
@@ -7077,18 +7065,17 @@ void Server::ServerTic() {
         return;
     }
 
-    int64_t perf_step_start = g_ServerPerf.IsEnabled() ? ServerPerfTrace::NowQpc() : 0;
+    int64_t perf_step_start = g_Director->server_perf.IsEnabled() ? ServerPerfTrace::NowQpc() : 0;
 
     uint32_t tick_count = GetTicksMs();
-    static uint32_t tick_after_5min = 0;
 
-    if (tick_count - tick_after_5min > 300000) {
-        tick_after_5min = tick_count;
+    if (tick_count - g_Director->tick_after_5min > 300000) {
+        g_Director->tick_after_5min = tick_count;
         this->UpdateHatAnnounce();
     }
 
     if ((this->tick & 0xf) == 6) {
-        g_World->ProcessTick(g_PlayersList);
+        g_Director->world->ProcessTick(g_Director->players);
     }
 
     if ((this->tick & 0xf) == 10) {
@@ -7097,14 +7084,14 @@ void Server::ServerTic() {
     }
 
 #ifndef A2CLIENT
-    if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-        int teams_ready = g_PlayersList->AreTeamsStarted();
+    if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+        int teams_ready = g_Director->players->AreTeamsStarted();
         if ((this->tick & 0xff) == 0 && teams_ready == 0) {
-            auto ppos = g_PlayersList->list.begin();
-            while (ppos != g_PlayersList->list.end()) {
+            auto ppos = g_Director->players->list.begin();
+            while (ppos != g_Director->players->list.end()) {
                 Player* player = *ppos++;
                 if (player->is_ai == 0 && player->is_in_world != 0 && player->team_ready == 0) {
-                    g_NetStru1_main.SendTeamNotify(0xb, 0, player);
+                    g_Director->net_main.SendTeamNotify(0xb, 0, player);
                 }
             }
         }
@@ -7116,13 +7103,13 @@ void Server::ServerTic() {
                 }
                 if (this->ctf_dropped[i] > 320) {
                     this->UpdateQuestRune(i, 1);
-                    g_NetStru1_main.SendTeamNotify(i + 0x100, 0, nullptr);
+                    g_Director->net_main.SendTeamNotify(i + 0x100, 0, nullptr);
                 }
             }
 
             for (int i = 0; i < 2; i++) {
                 if (this->ctf_carrying[i] != 0) {
-                    Player* player = g_PlayersList->FindById(this->ctf_carrying[i]);
+                    Player* player = g_Director->players->FindById(this->ctf_carrying[i]);
                     if (player == nullptr || player->main_unit == nullptr) {
                         continue;
                     }
@@ -7132,18 +7119,18 @@ void Server::ServerTic() {
                     if (abs((yx & 0xff) - unit_x) < 3) {
                         uint8_t unit_y = player->main_unit->position->GetY();
                         if (abs((yx >> 8) - unit_y) < 3) {
-                            g_NetStru1_main.SendTeamNotify(i + 0x106, this->ctf_carrying[i], nullptr);
+                            g_Director->net_main.SendTeamNotify(i + 0x106, this->ctf_carrying[i], nullptr);
                             this->UpdateQuestRune(i, 0);
 
-                            auto ppos = g_PlayersList->list.begin();
-                            while (ppos != g_PlayersList->list.end()) {
+                            auto ppos = g_Director->players->list.begin();
+                            while (ppos != g_Director->players->list.end()) {
                                 Player* p = *ppos++;
                                 if (p->is_ai == 0 && p->team == 1 - i) {
-                                    p->frags += g_ServerConfig.flag_score;
-                                    this->ctf_score[1-i] += g_ServerConfig.flag_score;
+                                    p->frags += g_Director->server_config.flag_score;
+                                    this->ctf_score[1-i] += g_Director->server_config.flag_score;
                                 }
                             }
-                            g_NetStru1_main.SendTeamState(0);
+                            g_Director->net_main.SendTeamState(0);
                         }
                     }
                 }
@@ -7153,34 +7140,34 @@ void Server::ServerTic() {
 #endif
 
     if ((this->tick & 0xf) == 12) {
-        g_ServerUnits->RegenTick();
+        g_Director->server_units->RegenTick();
         this->object_lists->UpdateMapObjects();
-        g_PlayersList->ProcessPlayerTimeouts();
-        g_NetStru1_main.UpdateConnStats();
-        g_QuestMap.ProcessDeferredEvents();
+        g_Director->players->ProcessPlayerTimeouts();
+        g_Director->net_main.UpdateConnStats();
+        g_Director->quest_map.ProcessDeferredEvents();
 
-        auto pos = g_QuestMap.flags.begin();
-        while (pos != g_QuestMap.flags.end()) {
+        auto pos = g_Director->quest_map.flags.begin();
+        while (pos != g_Director->quest_map.flags.end()) {
             uint32_t k, v;
             auto _cur_pos = pos++; k = _cur_pos->first; v = _cur_pos->second;
-            Player* p = g_PlayersList->FindById(k);
+            Player* p = g_Director->players->FindById(k);
             if (v != 0 && p != nullptr) {
-                g_NetStru1_main.SendPlayerQuests(&g_QuestMap, p, 0);
+                g_Director->net_main.SendPlayerQuests(&g_Director->quest_map, p, 0);
                 if ((v & QuestMap::FLAG_ACCEPTED) != 0) {
-                    g_NetStru1_main.SendTeamNotify(QuestMap::FLAG_ACCEPTED, 0, p);
+                    g_Director->net_main.SendTeamNotify(QuestMap::FLAG_ACCEPTED, 0, p);
                 }
                 if ((v & QuestMap::FLAG_COMPLETED) != 0) {
-                    g_NetStru1_main.SendTeamNotify(QuestMap::FLAG_COMPLETED, 0, p);
+                    g_Director->net_main.SendTeamNotify(QuestMap::FLAG_COMPLETED, 0, p);
                 }
                 if ((v & QuestMap::FLAG_FAILED) != 0) {
-                    g_NetStru1_main.SendTeamNotify(QuestMap::FLAG_FAILED, 0, p);
+                    g_Director->net_main.SendTeamNotify(QuestMap::FLAG_FAILED, 0, p);
                 }
                 if ((v & QuestMap::FLAG_KILLED_BY_OTHER) != 0) {
-                    g_NetStru1_main.SendTeamNotify(QuestMap::FLAG_KILLED_BY_OTHER, 0, p);
+                    g_Director->net_main.SendTeamNotify(QuestMap::FLAG_KILLED_BY_OTHER, 0, p);
                 }
             }
         }
-        g_QuestMap.flags.clear();
+        g_Director->quest_map.flags.clear();
     }
 
     this->Tick();
@@ -7202,8 +7189,8 @@ void Server::ServerTic() {
     }
 
     if (perf_step_start != 0) {
-        g_ServerPerf.Record(PerfBucket::kStep, ServerPerfTrace::NowQpc() - perf_step_start);
-        g_ServerPerf.MaybeFlush();
+        g_Director->server_perf.Record(PerfBucket::kStep, ServerPerfTrace::NowQpc() - perf_step_start);
+        g_Director->server_perf.MaybeFlush();
     }
 }
 
@@ -7212,7 +7199,7 @@ void Server::ServerTic() {
 // 509010 (client: 50106e)
 void Server::ProcessAvailPackets() {
     while (true) {
-        Packet* pkt = g_NetStru1_main.ReceiveAnyPacket();
+        Packet* pkt = g_Director->net_main.ReceiveAnyPacket();
         if (!pkt) {
             break;
         }
@@ -7224,18 +7211,18 @@ void Server::ProcessAvailPackets() {
 // 50907e (client: 5010a0)
 void Server::PumpNetwork() {
     this->ProcessAvailPackets();
-    g_NetStru1_main.SendTickPacket(nullptr);
-    g_NetStru1_main.SendAllData();
+    g_Director->net_main.SendTickPacket(nullptr);
+    g_Director->net_main.SendAllData();
 }
 
 // 4ece8b (client: 4f233b)
 Server::Server()
-: base_dir(""), object_lists(&ServerObjectLists::Instance) {
-    g_World = nullptr;
-    g_ServerUnits = nullptr;
-    g_UnitPool = nullptr;
-    g_PlayersList = nullptr;
-    MapStuff_Instance = nullptr;
+: base_dir(""), object_lists(&g_Director->object_lists) {
+    g_Director->world = nullptr;
+    g_Director->server_units = nullptr;
+    g_Director->unit_pool = nullptr;
+    g_Director->players = nullptr;
+    g_Director->map = nullptr;
 
     this->map_loader.srv_stru = this->object_lists;
 
@@ -7291,7 +7278,7 @@ Server::Server()
     this->ctf_dropped[0] = 0;
     this->ctf_dropped[1] = 0;
     this->sacks_loaded = 0;
-    g_ShutdownIn = 0x7fffffff;
+    g_Director->shutdown_in = 0x7fffffff;
     this->map_elapsed_time = 0;
     this->map_elapsed_time2 = 0;
 }
@@ -7348,7 +7335,7 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
 
         if (bVar7) {
             bool has = false;
-            Player* pl = g_PlayersList->list.front();
+            Player* pl = g_Director->players->list.front();
             for (Unit* u : pl->unit_list->unit_list) {
                 if (u->server_id == serverID) {
                     has = true;
@@ -7359,7 +7346,7 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
             if (!has) {
                 Human* hm = new Human(g_GameDataRes.humans[idx].name, 1, nullptr);
                 hm->server_id = serverID;
-                hm->building_id = g_buildingIdSet.AllocBit();
+                hm->building_id = g_Director->building_id_set.AllocBit();
                 hm->pOwner = pl;
                 pl->unit_list->AddTail(hm);
 
@@ -7367,12 +7354,12 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
                 pl->group_list->groups.push_back(grp);
                 grp->AddUnit(hm);
 
-                g_World->ResetUnitToHold(hm);
-                g_World->ProcessAnimateDeadGroup(grp);
-                g_NetStru1_main.SendUnitUpdate(hm, pl, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->world->ResetUnitToHold(hm);
+                g_Director->world->ProcessAnimateDeadGroup(grp);
+                g_Director->net_main.SendUnitUpdate(hm, pl, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
             }
         } else {
-            Player* pl = g_PlayersList->list.front();
+            Player* pl = g_Director->players->list.front();
             Unit* u;
             if (bVar2) {
                 u = new Unit(g_GameDataRes.monsters[idx].name);
@@ -7382,13 +7369,13 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
             u->server_id = serverID;
             u->pOwner = pl;
             ulst.AddTailAllocId(u);
-            g_NetStru1_main.SendUnitUpdate(u, pl, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(u, pl, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
         }
     }
 
     for (auto it = ulst.unit_list.begin(); it != ulst.unit_list.end();) {
         Unit* u = *it++;
-        g_buildingIdSet.Unset(u->building_id);
+        g_Director->building_id_set.Unset(u->building_id);
     }
     for (auto it = ulst.unit_list.begin(); it != ulst.unit_list.end();) {
         Unit* u = *it++;
@@ -7396,35 +7383,35 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
     }
     ulst.unit_list.clear();
 
-    g_NetStru1_main.SendTickPacket(nullptr);
-    g_NetStru1_main.SendAllData();
+    g_Director->net_main.SendTickPacket(nullptr);
+    g_Director->net_main.SendAllData();
 }
 
 // 4f0d58 (client: none)
 void Server::ProcessHatConnections() {
-    CHlDriver::HatConnector.ProcessConnections();
-    if (g_HatLLDriver.IsListen()) {
+    g_Director->hat_connector.ProcessConnections();
+    if (g_Director->hat_ll_driver.IsListen()) {
         if (this->hat_logged_in != 0) {
             NetClientPeer* first_client;
-            if (CHlDriver::HatConnector.active_connects.empty()) {
+            if (g_Director->hat_connector.active_connects.empty()) {
                 first_client = nullptr;
             } else {
-                first_client = CHlDriver::HatConnector.active_connects.front();
+                first_client = g_Director->hat_connector.active_connects.front();
             }
             if ((first_client == nullptr || first_client->is_claimed == 0) && GetTicksMs() - this->hat_logged_in > 30000) {
-                g_HatLLDriver.Close();
-                CHlDriver::HatConnector.ProcessConnections();
+                g_Director->hat_ll_driver.Close();
+                g_Director->hat_connector.ProcessConnections();
                 this->hat_disconnect_tick = GetTicksMs();
                 this->hat_logged_in = 0;
                 LogMessage(std::string("Login to hat failed. Hat does not respond."));
             }
         }
         if (GetTicksMs() - this->hat_ping_tick > 15000) {
-            CHlDriver::HatConnector.SendServerTickFlush(1, 0);
+            g_Director->hat_connector.SendServerTickFlush(1, 0);
             this->hat_ping_tick = GetTicksMs();
         }
     } else {
-        if (this->hat_disconnect_tick != 0 && GetTicksMs() - this->hat_disconnect_tick > g_ServerConfig.reconnect_delay * 60000) {
+        if (this->hat_disconnect_tick != 0 && GetTicksMs() - this->hat_disconnect_tick > g_Director->server_config.reconnect_delay * 60000) {
             if (!this->ConnectToHat()) {
                 this->hat_disconnect_tick = GetTicksMs();
             } else {
@@ -7464,14 +7451,14 @@ void Server::EnsurePlayerGroup(Player* player) {
 
     uint8_t x = 0;
     uint8_t y = 0;
-    if (this->multiplayer != 0 && player->building_entered_from_yx != 0 && g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
+    if (this->multiplayer != 0 && player->building_entered_from_yx != 0 && g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
         x = player->building_entered_from_yx;
         y = player->building_entered_from_yx >> 8;
     } else {
         std::vector<uint16_t>& drop_locations = this->map_loader.drop_locations;
         if (!drop_locations.empty()) {
             int32_t index = Random0N(IntSize(drop_locations) - 1);
-            if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 index = player->team;
             }
             x = drop_locations[index];
@@ -7502,8 +7489,8 @@ void Server::EnsurePlayerGroup(Player* player) {
     Unit* unit = *unit_it++;
     while (unit != nullptr) {
         uint16_t yx = unit->position->CompatGetYX();
-        if (MapStuff_Instance->GetSmallUnitAt(yx) != unit && MapStuff_Instance->GetLargeUnitAt(yx) != unit) {
-            *unit->position = TokenPos(x, y, MapStuff_Instance);
+        if (g_Director->map->GetSmallUnitAt(yx) != unit && g_Director->map->GetLargeUnitAt(yx) != unit) {
+            *unit->position = TokenPos(x, y, g_Director->map);
 
             int32_t placed = 0;
             if (unit == player->main_unit) {
@@ -7516,7 +7503,7 @@ void Server::EnsurePlayerGroup(Player* player) {
                 LogMessage(std::string("Error - can't place hero from previous mission on map."));
             }
 
-            g_ServerUnits->AddTail(unit);
+            g_Director->server_units->AddTail(unit);
 
             delete unit->eye;
             unit->eye = new UnitEye();
@@ -7526,7 +7513,7 @@ void Server::EnsurePlayerGroup(Player* player) {
             unit->ai_state = new UnitAiState();
             unit->ai_state->spell_id = spell_id;
 
-            g_World->ProcessAnimateDeadGroup(unit->group);
+            g_Director->world->ProcessAnimateDeadGroup(unit->group);
         }
         unit = (unit_it != player->unit_list->unit_list.end()) ? *unit_it++ : nullptr;
     }
@@ -7536,46 +7523,46 @@ void Server::EnsurePlayerGroup(Player* player) {
 #ifndef A2CLIENT
 // 4f4570 (client: 4f5e75)
 void Server::UpdateHatAnnounce() {
-    if (g_CLlDriver.provider != PROVIDER_HAT_TCP) {
+    if (g_Director->ll_driver.provider != PROVIDER_HAT_TCP) {
         return;
     }
     int32_t map_range = 0;
-    if (MapStuff_Instance != nullptr) {
-        map_range = MapStuff_Instance->GetWidth() - 16;
+    if (g_Director->map != nullptr) {
+        map_range = g_Director->map->GetWidth() - 16;
     }
-    if (g_HatLLDriver.IsListen()) {
-        CHlDriver::HatConnector.SendHatLobbyInfo(g_PlayersList->CountHumanPlayers(), this->current_map_title, this->MapLevel, g_ServerConfig.gameType, map_range);
+    if (g_Director->hat_ll_driver.IsListen()) {
+        g_Director->hat_connector.SendHatLobbyInfo(g_Director->players->CountHumanPlayers(), this->current_map_title, this->MapLevel, g_Director->server_config.gameType, map_range);
     }
-    if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
-        g_NetStru1_main.SendTeamState(0);
+    if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
+        g_Director->net_main.SendTeamState(0);
     }
 }
 #else
 // 4f4570 (client: 4f5e75)
 void Server::UpdateHatAnnounce() {
-    if (g_CLlDriver.provider == PROVIDER_DP_TCPIP) {
+    if (g_Director->ll_driver.provider == PROVIDER_DP_TCPIP) {
         std::string str;
         if (!current_map_name.empty()) {
             str = StrFormat("servername=%s&version=1.01&mapname=%s&mapsize=%dx%d&difficultyleve l=%d&players=%d&ip=%s",
-                g_ServerConfig.server_name.c_str(), current_map_title.c_str(), MapStuff_Instance->GetWidth() - 16, MapStuff_Instance->GetHeight() - 16,
-                MapLevel, g_PlayersList->CountHumanPlayers(), g_ServerConfig.ip_address.c_str());
+                g_Director->server_config.server_name.c_str(), current_map_title.c_str(), g_Director->map->GetWidth() - 16, g_Director->map->GetHeight() - 16,
+                MapLevel, g_Director->players->CountHumanPlayers(), g_Director->server_config.ip_address.c_str());
         }
         else {
             str = StrFormat("servername=%s&version=1.01&mapname=no map&mapsize=0x0&difficultylevel=9&players=-1&ip=%s",
-                g_ServerConfig.server_name.c_str(), g_ServerConfig.ip_address.c_str());
+                g_Director->server_config.server_name.c_str(), g_Director->server_config.ip_address.c_str());
         }
 
-        for (int i = 0; i < IntSize(g_ServerConfig.report_to_www); i++) {
-            SendWWWReport(g_ServerConfig.report_to_www[i], str, 1);
+        for (int i = 0; i < IntSize(g_Director->server_config.report_to_www); i++) {
+            SendWWWReport(g_Director->server_config.report_to_www[i], str, 1);
         }
     }
 
-    if (!SrvLogFile.empty()) {
+    if (!g_Director->srv_log_file.empty()) {
         TextFile fl;
-        if (fl.Open(SrvLogFile.c_str(), TextFile::kWrite)) {
+        if (fl.Open(g_Director->srv_log_file.c_str(), TextFile::kWrite)) {
             fl.WriteString(current_map_title);
             std::string str;
-            str = StrFormat("\n%d\n", g_PlayersList->CountHumanPlayers());
+            str = StrFormat("\n%d\n", g_Director->players->CountHumanPlayers());
             fl.WriteString(str);
             fl.Close();
         }
@@ -7585,39 +7572,39 @@ void Server::UpdateHatAnnounce() {
 
 // 4f8831 (client: none)
 void Server::KickAllPlayers() {
-    for (auto it = g_PlayersList->list.begin(); it != g_PlayersList->list.end();) {
+    for (auto it = g_Director->players->list.begin(); it != g_Director->players->list.end();) {
         Player* player = *it++;
         if (!player->is_ai) {
-            NetClientPeer* client = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+            NetClientPeer* client = g_Director->net_main.GetClientByPlayerID(player->player_id);
             if (client != nullptr) {
-                g_NetStru1_main.DisconnectClient(client);
+                g_Director->net_main.DisconnectClient(client);
             }
             player->drop_deadline_tick16 = this->tick16 - 1;
         }
     }
-    g_NetStru1_main.ProcessConnections();
-    g_PlayersList->ProcessPlayerTimeouts();
+    g_Director->net_main.ProcessConnections();
+    g_Director->players->ProcessPlayerTimeouts();
 }
 
 // 4f8f86 (client: none) - Called when all team-game players are ready
 void Server::OnTeamsReady() {
     this->ctf_score[0] = 0;
     this->ctf_score[1] = 0;
-    if (g_PlayersList != nullptr) {
-        g_PlayersList->ResetFrags();
+    if (g_Director->players != nullptr) {
+        g_Director->players->ResetFrags();
     }
 }
 
 // 4f9ad3 (client: none) - Pre-process a sack before pickup
 void Server::PrepareSackPickup(Sack* sack) {
-    if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
         return;
     }
     if (sack == nullptr || sack->position == nullptr) {
         return;
     }
     std::string filename;
-    filename = StrFormat("%s%03d %03d .sck", g_ServerConfig.chr_base.c_str(), sack->position->GetX(), sack->position->GetY());
+    filename = StrFormat("%s%03d %03d .sck", g_Director->server_config.chr_base.c_str(), sack->position->GetX(), sack->position->GetY());
 
     std::error_code ec;
     std::filesystem::remove(filename.c_str(), ec);
@@ -7625,7 +7612,7 @@ void Server::PrepareSackPickup(Sack* sack) {
 
 // 4f9b9e (client: none) - Save sack to file
 void Server::SaveSack(Sack* sack) {
-    if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
         return;
     }
     if (sack == nullptr || sack->position == nullptr) {
@@ -7639,7 +7626,7 @@ void Server::SaveSack(Sack* sack) {
         packet.entry_count++;
     }
     std::string filename;
-    filename = StrFormat("%s%03d %03d .sck", g_ServerConfig.chr_base.c_str(), sack->position->GetX(), sack->position->GetY());
+    filename = StrFormat("%s%03d %03d .sck", g_Director->server_config.chr_base.c_str(), sack->position->GetX(), sack->position->GetY());
 
     if (!file.Open(filename.c_str(), BinaryFile::kWrite | BinaryFile::kCreate)) {
         LogMessage("Error saving sack file " + filename);
@@ -7652,12 +7639,12 @@ void Server::SaveSack(Sack* sack) {
 
 // 4f950f (client: none)
 void Server::LoadSavedSacks() {
-    if (g_ServerConfig.gameType != GAME_TYPE_COOPERATIVE || this->sacks_loaded != 0) {
+    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE || this->sacks_loaded != 0) {
         return;
     }
 
     TextFile info_file;
-    std::string info_map_path = g_ServerConfig.chr_base + "info.map";
+    std::string info_map_path = g_Director->server_config.chr_base + "info.map";
     if (!info_file.Open(info_map_path.c_str(), TextFile::kRead)) {
         LogMessage("Map info file not found, sacks ignored");
         return;
@@ -7670,12 +7657,12 @@ void Server::LoadSavedSacks() {
     info_file.Close();
 
     int32_t saved_checksum = atoi(saved_checksum_str.c_str());
-    if (saved_checksum != g_MapFileChecksum || saved_map_name != this->current_map_name) {
+    if (saved_checksum != g_Director->map_file_checksum || saved_map_name != this->current_map_name) {
         LogMessage("Server restarted with new map, sacks ignored");
         return;
     }
 
-    std::string sack_pattern = g_ServerConfig.chr_base + "*.sck";
+    std::string sack_pattern = g_Director->server_config.chr_base + "*.sck";
     for (const DirEntry& entry : FindMatchingFiles(sack_pattern)) {
         if (entry.is_directory) {
             continue;
@@ -7711,7 +7698,7 @@ void Server::LoadSavedSacks() {
         int32_t x = atoi(file_name.c_str());
         int32_t y = atoi(StrMid(file_name, 4).c_str());
 
-        TokenPos pos(x, y, MapStuff_Instance);
+        TokenPos pos(x, y, g_Director->map);
         this->object_lists->sack_list->DumpInventoryAt(&pos, inventory, money, 1);
     }
 
@@ -7723,7 +7710,7 @@ void Server::AddArenaFrags(std::string* name, int32_t flag) {
     for (int32_t i = 0; i < IntSize(this->arena_names); i++) {
         if (this->arena_names[i] == *name) {
             this->arena_scores[i] += flag;
-            g_NetStru1_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, nullptr);
+            g_Director->net_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, nullptr);
             return;
         }
     }
@@ -7735,7 +7722,7 @@ void Server::AddArenaFrags(std::string* name, int32_t flag) {
     this->arena_scores.resize(idx_23c + 1);
     this->arena_scores[idx_23c] = flag;
 
-    g_NetStru1_main.SendArenaScore(this->arena_names[idx], this->arena_scores[idx_23c], HAT_SCORE_UPDATE, nullptr);
+    g_Director->net_main.SendArenaScore(this->arena_names[idx], this->arena_scores[idx_23c], HAT_SCORE_UPDATE, nullptr);
     SendFragLimit(nullptr);
 }
 
@@ -7752,11 +7739,11 @@ void Server::GetArenaFrags(std::string* name, int32_t* frags) {
 
 // 5088df (client: none)
 void Server::ProcessHatPacket(Packet* pkt) {
-    if (CHlDriver::HatConnector.active_connects.empty()) {
+    if (g_Director->hat_connector.active_connects.empty()) {
         return;
     }
 
-    NetClientPeer* hat_connection = CHlDriver::HatConnector.active_connects.front();
+    NetClientPeer* hat_connection = g_Director->hat_connector.active_connects.front();
     if (hat_connection == nullptr) {
         return;
     }
@@ -7783,10 +7770,10 @@ void Server::ProcessHatPacket(Packet* pkt) {
             VecRemoveAt(this->FileList, 0);
             this->hat_upload_tick = 0;
             std::error_code ec;
-            std::filesystem::remove(g_ServerConfig.chr_base + login, ec);
+            std::filesystem::remove(g_Director->server_config.chr_base + login, ec);
             LogMessage(login + "'s character returned to hat");
             if (this->FileList.empty() && this->hat_uploads_pending != 0) {
-                CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
+                g_Director->hat_connector.SendBarePacket(MISSION_ENTERED, nullptr);
                 this->hat_uploads_pending = 0;
             }
             break;
@@ -7797,13 +7784,13 @@ void Server::ProcessHatPacket(Packet* pkt) {
         LogMessage("Login to hat successful.");
         this->hat_logged_in = 0;
         this->UpdateHatAnnounce();
-        if (packet_2dwords->param2 == 0 || g_ServerConfig.always_load_sacks != 0) {
+        if (packet_2dwords->param2 == 0 || g_Director->server_config.always_load_sacks != 0) {
             this->LoadSavedSacks();
         }
         this->hat_id = packet_2dwords->param1;
         if (this->FileList.empty()) {
             this->hat_uploads_pending = 0;
-            CHlDriver::HatConnector.SendBarePacket(MISSION_ENTERED, nullptr);
+            g_Director->hat_connector.SendBarePacket(MISSION_ENTERED, nullptr);
         } else {
             this->hat_uploads_pending = 1;
         }
@@ -7830,9 +7817,9 @@ void Server::ProcessHatPacket(Packet* pkt) {
             int32_t result = this->JoinPlayer(id1, id2, name, login, block, block_size, team_id);
             if (result == 0) {
                 LogMessage("New player " + name + " has logged in as " + login);
-                CHlDriver::HatConnector.SendHatJoinOk(id1, id2);
+                g_Director->hat_connector.SendHatJoinOk(id1, id2);
             } else {
-                CHlDriver::HatConnector.SendHatJoinFail(id1, id2, result);
+                g_Director->hat_connector.SendHatJoinFail(id1, id2, result);
             }
             break;
         }
@@ -7840,18 +7827,18 @@ void Server::ProcessHatPacket(Packet* pkt) {
     case HAT_PLAYER_CHECK: { // 0xe1 - Player existence check from hat
             int32_t id1 = packet_2dwords->param1;
             int32_t id2 = packet_2dwords->param2;
-            Player* player = g_PlayersList->FindByHatCharId(id1, id2);
+            Player* player = g_Director->players->FindByHatCharId(id1, id2);
             if (player == nullptr) {
-                CHlDriver::HatConnector.SendHatPlayerCheck(id1, id2, 1, 0);
+                g_Director->hat_connector.SendHatPlayerCheck(id1, id2, 1, 0);
                 return;
             }
 
-            NetClientPeer* client = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+            NetClientPeer* client = g_Director->net_main.GetClientByPlayerID(player->player_id);
             if (client != nullptr) {
-                CHlDriver::HatConnector.SendHatPlayerCheck(id1, id2, 2, 0);
+                g_Director->hat_connector.SendHatPlayerCheck(id1, id2, 2, 0);
             } else {
-                CHlDriver::HatConnector.SendHatPlayerCheck(id1, id2, 0, 0);
-                int32_t login_timeout = (g_ServerConfig.login_timeout > 0) ? static_cast<int32_t>(g_ServerConfig.login_timeout) : 60;
+                g_Director->hat_connector.SendHatPlayerCheck(id1, id2, 0, 0);
+                int32_t login_timeout = (g_Director->server_config.login_timeout > 0) ? static_cast<int32_t>(g_Director->server_config.login_timeout) : 60;
                 int32_t min_deadline = this->tick16 + login_timeout;
                 if (player->drop_deadline_tick16 <= 0 || player->drop_deadline_tick16 < min_deadline) {
                     player->drop_deadline_tick16 = min_deadline;
@@ -7872,18 +7859,18 @@ void Server::ProcessHatPacket(Packet* pkt) {
 // 4fa551 (client: none) - Arena mode player entry handler
 void Server::HandleArenaPlayer(Player* player) {
     for (int32_t i = 0; i < IntSize(this->arena_names); i++) {
-        g_NetStru1_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, player);
+        g_Director->net_main.SendArenaScore(this->arena_names[i], this->arena_scores[i], HAT_SCORE_UPDATE, player);
     }
     SendFragLimit(player);
 }
 
 // 4fa78e (client: none)
 void Server::ResetArenaRound(int32_t end_reason) {
-    g_NetStru1_main.SendInfoPacket(HAT_SCORE_LIST, g_ServerConfig.frag_limit, end_reason, nullptr);
+    g_Director->net_main.SendInfoPacket(HAT_SCORE_LIST, g_Director->server_config.frag_limit, end_reason, nullptr);
     this->SendArenaResults();
     this->tick = 0;
     this->SetupArenaFileList();
-    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+    for (auto pos = g_Director->players->list.begin(); pos != g_Director->players->list.end();) {
         Player* player = *pos++;
         if (!player->is_ai) {
             player->KillAllUnits();
@@ -8058,7 +8045,7 @@ Unit* ServerObjectLists::AddDummyUnitWithSpell(int32_t xpos, int32_t ypos, int32
 
     this->dummy_casters_list.push_back(unit);
 
-    unit->position->Set(xpos, ypos, MapStuff_Instance);
+    unit->position->Set(xpos, ypos, g_Director->map);
 
     unit->spell_book = new SpellBook();
 
@@ -8124,7 +8111,7 @@ void ServerObjectLists::TransferUnitOwnership(Unit* unit, Player* new_owner) {
     new_owner->group_list->groups.push_back(new_group);
     new_group->AddUnit(unit);
 
-    g_World->ProcessAnimateDeadGroup(new_group);
+    g_Director->world->ProcessAnimateDeadGroup(new_group);
 
     uint16_t old_vision_mask = ~old_owner->vision_sharing_id;
     unit->sent_to_mask = unit->sent_to_mask & old_vision_mask;
@@ -8132,7 +8119,7 @@ void ServerObjectLists::TransferUnitOwnership(Unit* unit, Player* new_owner) {
     uint16_t new_vision_mask = ~new_owner->vision_sharing_id;
     unit->sent_to_mask = unit->sent_to_mask & new_vision_mask;
 
-    g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
 
     unit->ownership_changed = 1;
 }
@@ -8179,15 +8166,15 @@ void SackList::ClearSentToMask(Player* player) {
 // 554927 (client: 534a18)
 void SackList::DropInventoryAt(TokenPos* pos, Inventory* inventory, int money, int is_main_player_unit) {
     if (this->DumpInventoryAt(pos, inventory, money, is_main_player_unit)) {
-        Sack* sack = MapStuff_Instance->GetSackAtPos(pos);
-        g_NetStru1_main.BroadcastTokenState(sack, nullptr, 0);
+        Sack* sack = g_Director->map->GetSackAtPos(pos);
+        g_Director->net_main.BroadcastTokenState(sack, nullptr, 0);
     }
 }
 
 // 55496e (client: 534a5f) - Add sack to list and map
 int32_t SackList::AddSack(Sack* sack) {
     // Validate sack can be placed on map
-    if (!MapStuff_Instance->CanPlaceSack(sack)) {
+    if (!g_Director->map->CanPlaceSack(sack)) {
         delete sack;
         return 0;
     }
@@ -8198,7 +8185,7 @@ int32_t SackList::AddSack(Sack* sack) {
 
 // 554460 (client: 534829)
 int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money, int force_save) {
-    Sack* sack = MapStuff_Instance->GetSackAtPos(pos);
+    Sack* sack = g_Director->map->GetSackAtPos(pos);
     
     if (!sack) {
         // No sack exists at this position - create a new one
@@ -8249,15 +8236,15 @@ int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money
     double new_level = log10((double)sack->worth);
     if ((double)old_level_trunc != new_level) {
         // Broadcast sack update
-        if (g_Server->multiplayer == 0) {
-            g_NetStru1_main.BroadcastTokenState(sack, nullptr, 0);
+        if (g_Director->server->multiplayer == 0) {
+            g_Director->net_main.BroadcastTokenState(sack, nullptr, 0);
         } else {
             sack->resend_mask = 0xFFFF;
         }
     }
 
     if (sack->needs_save) {
-        g_Server->SaveSack(sack);
+        g_Director->server->SaveSack(sack);
     }
     
     return 1;
@@ -8297,9 +8284,9 @@ SackList::~SackList() {
 // 5540ed (client: 534615)
 void SackList::UpdateSackVisibility() {
 #ifndef A2CLIENT
-    const int32_t max_sacks = g_Server->map_loader.GetMapCenterX() / (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE ? 1 : 8);
+    const int32_t max_sacks = g_Director->server->map_loader.GetMapCenterX() / (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE ? 1 : 8);
 #else
-    const int32_t max_sacks = g_Server->map_loader.GetMapCenterX();
+    const int32_t max_sacks = g_Director->server->map_loader.GetMapCenterX();
 #endif
 
     for (auto it = this->list.begin(); it != this->list.end();) {
@@ -8313,20 +8300,20 @@ void SackList::UpdateSackVisibility() {
         // Update sack's seen_by_mask based on map region
         uint8_t x = sack->position->GetX();
         uint8_t y = sack->position->GetY();
-        sack->seen_by_mask = MapStuff_Instance->scan_presence_grid.sector_grid[1 + (x >> 3)][1 + (y >> 3)];
+        sack->seen_by_mask = g_Director->map->scan_presence_grid.sector_grid[1 + (x >> 3)][1 + (y >> 3)];
         
         // If seen_by_mask changed and fog of war is enabled, broadcast to newly visible players
-        if (sack->seen_by_mask != sack->seen_by_mask_prev && g_Server->multiplayer != 0) {
+        if (sack->seen_by_mask != sack->seen_by_mask_prev && g_Director->server->multiplayer != 0) {
             for (int32_t i = 0; i < 16; i++) {
                 // Check if bit i is set in new mask but not in old mask
                 if ((sack->seen_by_mask & (1 << i)) && !(sack->seen_by_mask_prev & (1 << i))) {
-                    Player* player = g_PlayersList->FindById(i + 0x10);
+                    Player* player = g_Director->players->FindById(i + 0x10);
                     if (player) {
                         // Check if player can see this sack (not masked) or it's marked for visibility
                         bool player_cannot_see = !(sack->sent_to_mask & player->vision_sharing_id);
                         bool marked_visible = (sack->resend_mask & player->vision_sharing_id) != 0;
                         if (player_cannot_see || marked_visible) {
-                            g_NetStru1_main.BroadcastTokenState(sack, player, 0);
+                            g_Director->net_main.BroadcastTokenState(sack, player, 0);
                         }
                     }
                 }
@@ -8335,10 +8322,10 @@ void SackList::UpdateSackVisibility() {
         }
         
         // Check if sack count exceeds limit and remove sacks with `needs_save == 0`.
-        if (g_Server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0) {
             if (IntSize(this->list) > max_sacks && sack->needs_save == 0) {
-                MapStuff_Instance->RemoveSack(sack);
-                g_NetStru1_main.UntrackToken(sack);
+                g_Director->map->RemoveSack(sack);
+                g_Director->net_main.UntrackToken(sack);
                 this->list.erase(it_before);
                 
                 delete sack;
@@ -8347,14 +8334,14 @@ void SackList::UpdateSackVisibility() {
     }
     
     // Random chance to spawn new sacks if count is too low
-    if (g_Server->multiplayer != 0 && Random0N(20) == 0) {
-        if (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server->multiplayer != 0 && Random0N(20) == 0) {
+        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
             if (IntSize(this->list) < max_sacks) {
-                g_Server->map_loader.SpawnRandomSacks(1);
+                g_Director->server->map_loader.SpawnRandomSacks(1);
             }
         } else {
             if (IntSize(this->list) < max_sacks) {
-                g_Server->SpawnRandomSack();
+                g_Director->server->SpawnRandomSack();
             }
         }
     }
@@ -8413,12 +8400,12 @@ void SpellEffectList::ProcessTick() {
             effect->caster = nullptr;
         }
 
-        if (effect->seen_by_mask != effect->seen_by_mask_prev && dynamic_cast<const AreaEffect*>(effect) != nullptr && g_Server->multiplayer != 0) {
+        if (effect->seen_by_mask != effect->seen_by_mask_prev && dynamic_cast<const AreaEffect*>(effect) != nullptr && g_Director->server->multiplayer != 0) {
             for (int32_t i = 0; i < 16; i++) {
                 if ((effect->seen_by_mask & (1 << i)) != 0 && (effect->seen_by_mask_prev & (1 << i)) == 0) {
-                    Player* player = g_PlayersList->FindById(i + 16);
+                    Player* player = g_Director->players->FindById(i + 16);
                     if (player != nullptr) {
-                        g_NetStru1_main.SendAreaEffect((AreaEffect*)effect, 1, player);
+                        g_Director->net_main.SendAreaEffect((AreaEffect*)effect, 1, player);
                     }
                 }
             }
@@ -8437,11 +8424,11 @@ void SpellEffectList::ProcessTick() {
 // 502b4a (client: 4fc8f1)
 Player* Server::FindPlayerById(uint16_t player_id) {
 #ifndef A2CLIENT
-    if (!g_PlayersList) {
+    if (!g_Director->players) {
         return nullptr;
     }
 #endif
-    Player* player = g_PlayersList->FindById(player_id);
+    Player* player = g_Director->players->FindById(player_id);
     if (!player) {
         std::string id_str;
         IntToCString(&id_str, (int16_t)player_id);
@@ -8504,12 +8491,12 @@ Inn* Server::FindInnFor(Unit* unit) {
 void Server::SendMapInfo(Player* player) {
     PacketJoin* pkt = new PacketJoin(this->current_map_name);
     pkt->id = MAP_INFO;
-    pkt->__as_dword = (uint32_t)g_MapFileChecksum;
+    pkt->__as_dword = (uint32_t)g_Director->map_file_checksum;
     pkt->to_player_id = player->player_id;
-    g_NetStru1_main.QueuePacketSend(pkt);
+    g_Director->net_main.QueuePacketSend(pkt);
     delete pkt;
-    g_NetStru1_main.SendTickPacket(player);
-    if (NetClientPeer* cli = g_NetStru1_main.GetClientByPlayerID(player->player_id)) {
+    g_Director->net_main.SendTickPacket(player);
+    if (NetClientPeer* cli = g_Director->net_main.GetClientByPlayerID(player->player_id)) {
         cli->SendData();
     }
 }
@@ -8528,11 +8515,11 @@ void Server::Tick() {
     }
     {
         ScopedPerfSample perf_units(PerfBucket::kUnits);
-        g_ServerUnits->ProcessTick();
+        g_Director->server_units->ProcessTick();
     }
     {
         ScopedPerfSample perf_flush(PerfBucket::kNetFlush);
-        g_NetStru1_main.SendServerTickFlush(this->tick, 0);
+        g_Director->net_main.SendServerTickFlush(this->tick, 0);
     }
 }
 
@@ -8543,9 +8530,9 @@ void Server::MissionResultsTick() {
 
 // 509042 (client: none)
 void Server::ProcessHatPackets() {
-    CHlDriver::HatConnector.ProcessConnections();
+    g_Director->hat_connector.ProcessConnections();
     Packet* pkt;
-    while ((pkt = CHlDriver::HatConnector.ReceiveAnyPacket()) != nullptr) {
+    while ((pkt = g_Director->hat_connector.ReceiveAnyPacket()) != nullptr) {
         this->ProcessHatPacket(pkt);
     }
 }
@@ -8559,19 +8546,19 @@ void Server::UpdateMissionResult(Player* player) {
     if (player->mission_result < mission_result::hero_died) {
         if (player->main_unit == nullptr || player->main_unit->decay != Unit::DECAY_ALIVE) {
             player->mission_result = mission_result::hero_died;
-            g_NetStru1_main.SendInfoPacket(MISSION_RESULT, player->mission_result, 0, player);
+            g_Director->net_main.SendInfoPacket(MISSION_RESULT, player->mission_result, 0, player);
             if (player->is_logged_in != 0 && this->multiplayer == 0) {
-                g_NetStru1_main.SendInfoPacket(MISSION_RESULT, mission_result::in_progress, 0, player);
+                g_Director->net_main.SendInfoPacket(MISSION_RESULT, mission_result::in_progress, 0, player);
             }
-        } else if (g_World->mission_fail > 0) {
+        } else if (g_Director->world->mission_fail > 0) {
             if (player->mission_result < mission_result::hero_died) {
                 LogMessage("Logic - Mission Failed");
-                g_NetStru1_main.SendInfoPacket(MISSION_RESULT, g_World->mission_fail, 0, player);
-                player->mission_result = (uint8_t)g_World->mission_fail;
+                g_Director->net_main.SendInfoPacket(MISSION_RESULT, g_Director->world->mission_fail, 0, player);
+                player->mission_result = (uint8_t)g_Director->world->mission_fail;
             }
-        } else if (g_World->mission_complete != 0 && player->mission_result != mission_result::victory) {
+        } else if (g_Director->world->mission_complete != 0 && player->mission_result != mission_result::victory) {
             LogMessage("Logic - Mission Complete");
-            g_NetStru1_main.SendInfoPacket(MISSION_COMPLETE, 0, 0, player);
+            g_Director->net_main.SendInfoPacket(MISSION_COMPLETE, 0, 0, player);
             player->mission_result = mission_result::victory;
         }
     } else {
@@ -8592,30 +8579,30 @@ void Server::UpdateMissionResult(Player* player) {
             player->mission_result = mission_result::in_progress;
 #ifndef A2CLIENT
             unit->ai_state->spell_id = saved_spell_id;
-            if (g_Server->multiplayer != 0 && (g_ServerConfig.gameType == GAME_TYPE_COOPERATIVE || g_ServerConfig.gameType == GAME_TYPE_ARENA)) {
+            if (g_Director->server->multiplayer != 0 && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA)) {
 #else
-            if (g_Server->multiplayer != 0) {
+            if (g_Director->server->multiplayer != 0) {
 #endif
-                Player* self_player = g_PlayersList->FindByName("Self");
+                Player* self_player = g_Director->players->FindByName("Self");
                 if (self_player != nullptr) {
                     for (int32_t i = 2; i < 16; i++) {
-                        g_World->diplomacy.diplomacy[i][player->player_id] = g_World->diplomacy.diplomacy[i][self_player->player_id];
-                        g_World->diplomacy.diplomacy[player->player_id][i] = g_World->diplomacy.diplomacy[self_player->player_id][i];
+                        g_Director->world->diplomacy.diplomacy[i][player->player_id] = g_Director->world->diplomacy.diplomacy[i][self_player->player_id];
+                        g_Director->world->diplomacy.diplomacy[player->player_id][i] = g_Director->world->diplomacy.diplomacy[self_player->player_id][i];
                     }
-                    g_World->diplomacy.diplomacy[self_player->player_id][player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                    g_World->diplomacy.diplomacy[player->player_id][self_player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
-                    g_NetStru1_main.SendVisibilityState(player);
+                    g_Director->world->diplomacy.diplomacy[self_player->player_id][player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                    g_Director->world->diplomacy.diplomacy[player->player_id][self_player->player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                    g_Director->net_main.SendVisibilityState(player);
                 }
             }
-            g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->net_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
 
 #ifndef A2CLIENT
-            Packet2Dwords& packet_2dwords = Packet2Dwords::Inst;
+            Packet2Dwords& packet_2dwords = g_Director->packets.packet_2dwords;
             packet_2dwords.id = VIEW_POSITION;
             packet_2dwords.to_player_id = player->player_id;
             packet_2dwords.param1 = player->main_unit->position->GetX() & 0xFF;
             packet_2dwords.param2 = player->main_unit->position->GetY() & 0xFF;
-            g_NetStru1_main.QueuePacketSend(&packet_2dwords);
+            g_Director->net_main.QueuePacketSend(&packet_2dwords);
 #endif
         }
     }
@@ -8623,8 +8610,8 @@ void Server::UpdateMissionResult(Player* player) {
 
 // 5096e4 (client: 5014cc)
 void Server::UpdateMissionResults() {
-    auto pos = g_PlayersList->list.begin();
-    while (pos != g_PlayersList->list.end()) {
+    auto pos = g_Director->players->list.begin();
+    while (pos != g_Director->players->list.end()) {
         Player* player = *pos++;
         this->UpdateMissionResult(player);
     }
@@ -8649,14 +8636,14 @@ void Server::SendArenaResults() {
         result += line;
     }
     result += "\n";
-    CHlDriver::HatConnector.SendHatRawString(result.c_str(), IntSize(result));
+    g_Director->hat_connector.SendHatRawString(result.c_str(), IntSize(result));
 }
 
 // 4fa01f (client: none) - Arena mode file list setup
 void Server::SetupArenaFileList() {
     this->arena_names.clear();
     this->arena_scores.clear();
-    g_NetStru1_main.SendBarePacket(HAT_SCORE_CLEAR, nullptr);
+    g_Director->net_main.SendBarePacket(HAT_SCORE_CLEAR, nullptr);
     this->map_elapsed_time2 = 0;
 }
 
@@ -8665,8 +8652,8 @@ void Server::SaveGame(std::string* filename) {
     LogMessage("Saving to:" + *filename);
 
     // Drop empty groups from every human player's group_list before saving.
-    auto player_it = g_PlayersList->list.begin();
-    while (player_it != g_PlayersList->list.end()) {
+    auto player_it = g_Director->players->list.begin();
+    while (player_it != g_Director->players->list.end()) {
         Player* player = *player_it++;
         if (player->is_ai) {
             continue;
@@ -8788,7 +8775,7 @@ void Server::SerializeGame(BinaryArchive& ar) {
         ar << this->map_code;
         ar << this->difficulty;
 
-        g_PlayersList->Serialize(ar);
+        g_Director->players->Serialize(ar);
         this->object_lists->units_list->Serialize(ar);
 
         uint8_t has_world_state = (this->has_world_state != 0) ? 1 : 0;
@@ -8797,8 +8784,8 @@ void Server::SerializeGame(BinaryArchive& ar) {
         if (this->has_world_state != 0) {
             this->object_lists->building_list->Serialize(ar);
             this->object_lists->effects_list->Serialize(ar);
-            MapStuff_Instance->Serialize(ar);
-            g_World->Serialize(ar);
+            g_Director->map->Serialize(ar);
+            g_Director->world->Serialize(ar);
             this->object_lists->sack_list->Serialize(ar);
 
             int32_t caster_count = IntSize(this->object_lists->virtual_casters_list);
@@ -8839,7 +8826,7 @@ void Server::SerializeGame(BinaryArchive& ar) {
             this->difficulty = (Difficulty)loaded_mode;
         }
 
-        g_PlayersList->Serialize(ar);
+        g_Director->players->Serialize(ar);
         this->object_lists->units_list->Serialize(ar);
 
         uint8_t has_world_state = 0;
@@ -8847,8 +8834,8 @@ void Server::SerializeGame(BinaryArchive& ar) {
         if (has_world_state == 0) {
             this->has_world_state = 0;
         } else {
-            auto player_it = g_PlayersList->list.begin();
-            while (player_it != g_PlayersList->list.end()) {
+            auto player_it = g_Director->players->list.begin();
+            while (player_it != g_Director->players->list.end()) {
                 Player* player = *player_it++;
                 if (player->unit_list == nullptr) {
                     continue;
@@ -8858,7 +8845,7 @@ void Server::SerializeGame(BinaryArchive& ar) {
                 while (unit_it != player->unit_list->unit_list.end()) {
                     Unit* unit = *unit_it++;
                     if ((unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0) {
-                        g_ServerUnits->AddTail(unit);
+                        g_Director->server_units->AddTail(unit);
                     }
                 }
             }
@@ -8879,12 +8866,12 @@ void Server::SerializeGame(BinaryArchive& ar) {
             }
 
             MapAlm* alm = new MapAlm(map_name.c_str());
-            MapStuff_Instance = new TerrainMap(alm, g_ServerUnits);
-            MapStuff_Instance->Serialize(ar);
+            g_Director->map = new TerrainMap(alm, g_Director->server_units);
+            g_Director->map->Serialize(ar);
 
-            if (g_World == nullptr) {
-                g_World = new World(MapStuff_Instance, g_PlayersList);
-                g_World->Serialize(ar);
+            if (g_Director->world == nullptr) {
+                g_Director->world = new World(g_Director->map, g_Director->players);
+                g_Director->world->Serialize(ar);
             }
 
             if (this->object_lists->sack_list == nullptr) {
@@ -8907,14 +8894,14 @@ void Server::SerializeGame(BinaryArchive& ar) {
         }
 
         if (has_world_state != 0) {
-            g_ServerUnits->FixupPointers();
+            g_Director->server_units->FixupPointers();
             this->object_lists->units_list->FixupPointers();
-            MapStuff_Instance->RelinkAfterLoad();
-            g_World->RelinkPointers();
+            g_Director->map->RelinkAfterLoad();
+            g_Director->world->RelinkPointers();
             this->object_lists->effects_list->FixupPointers();
         } else {
-            auto player_it = g_PlayersList->list.begin();
-            while (player_it != g_PlayersList->list.end()) {
+            auto player_it = g_Director->players->list.begin();
+            while (player_it != g_Director->players->list.end()) {
                 Player* player = *player_it++;
                 if (player->unit_list == nullptr) {
                     continue;
@@ -9033,7 +9020,7 @@ Human* Server::SummonUnit(std::string* unit_name, Unit* origin, int32_t is_hero)
             delete unit;
             return nullptr;
         }
-        g_ServerUnits->AddTailAllocId(unit);
+        g_Director->server_units->AddTailAllocId(unit);
     } else {
         unit->building_id = BldIdSet_AllocBit() & 0xffff;
     }
@@ -9046,13 +9033,13 @@ Human* Server::SummonUnit(std::string* unit_name, Unit* origin, int32_t is_hero)
     player->group_list->groups.push_back(group);
 
     group->AddUnit(unit);
-    g_World->ResetUnitToHold(unit);
-    g_World->ProcessAnimateDeadGroup(group);
+    g_Director->world->ResetUnitToHold(unit);
+    g_Director->world->ProcessAnimateDeadGroup(group);
 
     if (this->has_world_state == 0) {
-        g_NetStru1_main.SendUnitUpdate(unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     } else {
-        g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+        g_Director->net_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     }
 
     return static_cast<Human*>(unit);
@@ -9060,8 +9047,8 @@ Human* Server::SummonUnit(std::string* unit_name, Unit* origin, int32_t is_hero)
 
 // 4f8b74 (client: none) - Spawn random sack on map
 void Server::SpawnRandomSack() {
-    uint8_t x = (uint8_t)(Random0N(MapStuff_Instance->GetWidth() - 20) + 10);
-    uint8_t y = (uint8_t)(Random0N(MapStuff_Instance->GetHeight() - 20) + 10);
+    uint8_t x = (uint8_t)(Random0N(g_Director->map->GetWidth() - 20) + 10);
+    uint8_t y = (uint8_t)(Random0N(g_Director->map->GetHeight() - 20) + 10);
     int32_t scroll_type = Random0N(4);
     static const char* scroll_names[] = {
         "SuperScroll Teleport",
@@ -9076,7 +9063,7 @@ void Server::SpawnRandomSack() {
     }
     Inventory* inv = new Inventory();
     inv->PutItemIntoBagAtDefault(item);
-    TokenPos pos(x, y, MapStuff_Instance);
+    TokenPos pos(x, y, g_Director->map);
     this->object_lists->sack_list->DumpInventoryAt(&pos, inv, 0, 0);
 }
 
@@ -9098,12 +9085,12 @@ void Server::UpdateQuestRune(int32_t team, int32_t picked_up) {
             delete rune_item;
             if (sack->inventory->items.empty()) {
                 // Sack is now empty: remove it from the map and the list.
-                MapStuff_Instance->RemoveSack(sack);
-                g_NetStru1_main.UntrackToken(sack);
+                g_Director->map->RemoveSack(sack);
+                g_Director->net_main.UntrackToken(sack);
                 ListRemoveFirst(sack_list->list, sack);
                 delete sack;
             } else {
-                g_NetStru1_main.BroadcastTokenState(sack, nullptr, 0);
+                g_Director->net_main.BroadcastTokenState(sack, nullptr, 0);
             }
         }
     }
@@ -9117,6 +9104,6 @@ void Server::UpdateQuestRune(int32_t team, int32_t picked_up) {
     uint16_t yx = this->map_loader.drop_locations[team];
     uint8_t x = yx & 0xFF;
     uint8_t y = (yx >> 8) & 0xFF;
-    TokenPos pos(x, y, MapStuff_Instance);
+    TokenPos pos(x, y, g_Director->map);
     this->object_lists->sack_list->DropInventoryAt(&pos, inv, 0, 1);
 }

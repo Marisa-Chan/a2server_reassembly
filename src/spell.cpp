@@ -1,4 +1,5 @@
 #include "spell.h"
+#include "director.h"
 #ifdef A2TANGAR_HAT
 #include "patch/summon.h"
 #include "patch/damage_filter.h"
@@ -46,7 +47,7 @@ void Spell::Serialize(BinaryArchive& ar) {
         void* oldptr;
         ar.Read(&oldptr, 4);
 
-        g_Server->saved_ptr_map[oldptr] = this;
+        g_Director->server->saved_ptr_map[oldptr] = this;
 
         this->spell_info = &g_GameDataRes.spells[this->spell_id];
     }
@@ -164,9 +165,9 @@ void Spell::ExecuteRaySpell(Unit* caster, Unit* target) {
     }
 
     std::list<Unit*> units;
-    g_World->CollectRayTargets(caster, target, &units, (uint8_t)rays, this->max_range);
+    g_Director->world->CollectRayTargets(caster, target, &units, (uint8_t)rays, this->max_range);
     int32_t from_pos = ((caster->unit_attrs & Unit::ATTR_MAGE) == 0 && caster->weapon != nullptr && caster->weapon == (Weapon*)caster->casting_item) ? 1 : 0;
-    g_NetStru1_main.SendSpellCastMulti(caster, this, &units, from_pos);
+    g_Director->net_main.SendSpellCastMulti(caster, this, &units, from_pos);
     for (auto it = units.begin(); it != units.end(); ) {
         Unit* unit = *it++;
         this->ExecuteAtArea(caster, unit, 0, 0);
@@ -195,7 +196,7 @@ void Spell::SetPower(uint32_t power) {
             if (range_divider == 0) {
                 if (this->spell_id == spell::teleport) {
 #ifndef A2CLIENT
-                    range_divider = (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) ? 15 : 3;
+                    range_divider = (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) ? 15 : 3;
 #else
                     range_divider = 3;
 #endif
@@ -262,7 +263,7 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
     TokenPos local_pos;
     if (target == nullptr) {
-        local_pos = TokenPos(x, y, MapStuff_Instance);
+        local_pos = TokenPos(x, y, g_Director->map);
     } else {
         local_pos = *target->position;
         if (target->GetTokenSize() > 1) {
@@ -311,9 +312,9 @@ int32_t Spell::StartCast(Unit* caster, Unit* target, int8_t x, int8_t y) {
     }
 
     if (this->IsUnitSpell()) {
-        g_NetStru1_main.SendSpellCastAtUnit(caster, this, target, delay);
+        g_Director->net_main.SendSpellCastAtUnit(caster, this, target, delay);
     } else {
-        g_NetStru1_main.SendSpellCastAtPos(caster, this, &local_pos, delay);
+        g_Director->net_main.SendSpellCastAtPos(caster, this, &local_pos, delay);
     }
 
     return 1;
@@ -433,7 +434,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
     double power_div_45 = power / 45.0 + 1.0;
 
     // Phase 2: blessed damage multiplier for deathmatch and softcore.
-    if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+    if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
         if (caster->enchantments & (1u << spell::bless)) {
             this->damage_min *= 4;
             this->damage_spread *= 4;
@@ -448,7 +449,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
     // Phase 3: Setup local position from target or coordinates
     TokenPos local_pos;
     if (target == nullptr) {
-        local_pos = TokenPos(x, y, MapStuff_Instance);
+        local_pos = TokenPos(x, y, g_Director->map);
     } else {
         local_pos = *target->position;
         if (target->GetTokenSize() > 1) {
@@ -461,10 +462,10 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
     // Helper: check if caster is the opposing arena team player (blocks certain spells in PvP).
     auto is_arena_blocked = [&]() -> bool {
-        if (caster->pOwner != nullptr && g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+        if (caster->pOwner != nullptr && g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
             Player* owner = caster->pOwner;
             int32_t team_idx = 1 - owner->team;
-            if (g_Server->ctf_carrying[team_idx] == owner->player_id) {
+            if (g_Director->server->ctf_carrying[team_idx] == owner->player_id) {
                 return true;
             }
         }
@@ -499,7 +500,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             effect = new Effect(this->spell_info->effect);
             effect->usage_type |= Effect::USAGE_DURATION;
             effect->spell_or_damage = power / 2;
-            if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 effect->spell_value = power * 16;
             } else {
                 int32_t dur = static_cast<int32_t>(std::pow(1.025, power) * info.duration * 16.0);
@@ -592,7 +593,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
         case spell::curse:
             effect = new Effect();
             effect->usage_type |= Effect::USAGE_DURATION;
-            if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 effect->spell_or_damage = 0;
                 effect->spell_value = power * 16;
             } else {
@@ -614,7 +615,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
         case spell::slow:
             effect = new Effect(this->spell_info->effect);
             effect->usage_type |= Effect::USAGE_DURATION;
-            if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 effect->spell_or_damage = power / 10;
                 effect->spell_value = power * 16;
             } else {
@@ -637,7 +638,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 
         case spell::animate_dead: {
                 Unit* dead_unit = nullptr;
-                auto& unit_list = g_Server->object_lists->units_list->unit_list;
+                auto& unit_list = g_Director->server->object_lists->units_list->unit_list;
                 for (int decay_target = Unit::DECAY_CORPSE; decay_target <= Unit::DECAY_OLD_BONES && dead_unit == nullptr; ++decay_target) {
                     for (Unit* u : unit_list) {
                         if (u->decay != decay_target) {
@@ -661,19 +662,19 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 uint8_t corpse_decay = dead_unit->decay;
                 dead_unit->hp = -10001;
                 dead_unit->decay = Unit::DECAY_REMOVED;
-                g_NetStru1_main.SendUnitUpdate(dead_unit, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(dead_unit, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
                 Player* owner_player = caster->pOwner;
 
                 Unit* unit = nullptr;
-                if (g_UnitPool != nullptr) {
-                    for (auto p = g_UnitPool->unit_list.begin(); p != g_UnitPool->unit_list.end(); ) {
+                if (g_Director->unit_pool != nullptr) {
+                    for (auto p = g_Director->unit_pool->unit_list.begin(); p != g_Director->unit_pool->unit_list.end(); ) {
                         Unit* u = *p++;
                         if (u->decay < Unit::DECAY_REMOVED || u->IsHumanoid() != 0) {
                             continue;
                         }
-                        auto rm = ListFind(g_Server->object_lists->units_list->unit_list, u);
-                        if (rm != g_Server->object_lists->units_list->unit_list.end()) {
-                            g_Server->object_lists->units_list->unit_list.erase(rm);
+                        auto rm = ListFind(g_Director->server->object_lists->units_list->unit_list, u);
+                        if (rm != g_Director->server->object_lists->units_list->unit_list.end()) {
+                            g_Director->server->object_lists->units_list->unit_list.erase(rm);
                         }
                         unit = u;
                         break;
@@ -681,7 +682,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 }
                 if (unit == nullptr) {
                     unit = new Unit();
-                    g_UnitPool->AddTail(unit);
+                    g_Director->unit_pool->AddTail(unit);
                 }
                 unit->ReleaseObjects();
 
@@ -724,7 +725,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                     return;
                 }
                 unit->summoned = 1;
-                g_ServerUnits->AddTailAllocId(unit);
+                g_Director->server_units->AddTailAllocId(unit);
                 unit->pOwner = owner_player;
                 unit->summon_id = 0;
                 owner_player->unit_list->AddTail(unit);
@@ -732,11 +733,11 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 Group* group = new Group();
                 owner_player->group_list->groups.push_back(group);
                 group->AddUnit(unit);
-                g_World->ResetUnitToHold(unit);
-                g_World->ProcessAnimateDeadGroup(group);
+                g_Director->world->ResetUnitToHold(unit);
+                g_Director->world->ProcessAnimateDeadGroup(group);
 
-                MapStuff_Instance->scan_presence_grid.RebuildPresenceGrid();
-                g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->map->scan_presence_grid.RebuildPresenceGrid();
+                g_Director->net_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
                 return;
             }
 
@@ -744,13 +745,13 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             if (is_arena_blocked()) {
                 return;
             }
-            MapStuff_Instance->TeleportUnit(caster, local_pos.GetX(), local_pos.GetY());
-            g_NetStru1_main.SendUnitUpdate(caster, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
+            g_Director->map->TeleportUnit(caster, local_pos.GetX(), local_pos.GetY());
+            g_Director->net_main.SendUnitUpdate(caster, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
             return;
 
         case spell::heal: {
-                if (g_World != nullptr && caster->pOwner != nullptr && target->pOwner != nullptr) {
-                    if (g_World->diplomacy.diplomacy[caster->pOwner->player_id][target->pOwner->player_id] & DIPLO_WAR) {
+                if (g_Director->world != nullptr && caster->pOwner != nullptr && target->pOwner != nullptr) {
+                    if (g_Director->world->diplomacy.diplomacy[caster->pOwner->player_id][target->pOwner->player_id] & DIPLO_WAR) {
                         return;
                     }
                 }
@@ -764,7 +765,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 }
                 target->item_op_dirty_flags = 0;
                 target->AddHp(heal);
-                g_NetStru1_main.SendUnitUpdate(target, nullptr, target->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(target, nullptr, target->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);
                 return;
             }
 
@@ -772,15 +773,15 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 Player* owner_player = caster->pOwner;
 
                 Unit* unit = nullptr;
-                if (g_UnitPool != nullptr) {
-                    for (auto p = g_UnitPool->unit_list.begin(); p != g_UnitPool->unit_list.end(); ) {
+                if (g_Director->unit_pool != nullptr) {
+                    for (auto p = g_Director->unit_pool->unit_list.begin(); p != g_Director->unit_pool->unit_list.end(); ) {
                         Unit* u = *p++;
                         if (u->decay < Unit::DECAY_REMOVED || u->IsHumanoid() != 0) {
                             continue;
                         }
-                        auto rm = ListFind(g_Server->object_lists->units_list->unit_list, u);
-                        if (rm != g_Server->object_lists->units_list->unit_list.end()) {
-                            g_Server->object_lists->units_list->unit_list.erase(rm);
+                        auto rm = ListFind(g_Director->server->object_lists->units_list->unit_list, u);
+                        if (rm != g_Director->server->object_lists->units_list->unit_list.end()) {
+                            g_Director->server->object_lists->units_list->unit_list.erase(rm);
                         }
                         unit = u;
                         break;
@@ -788,7 +789,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 }
                 if (unit == nullptr) {
                     unit = new Unit();
-                    g_UnitPool->AddTail(unit);
+                    g_Director->unit_pool->AddTail(unit);
                 }
                 unit->ReleaseObjects();
 
@@ -822,7 +823,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 if (!unit->PlaceOnMap(caster->position->GetX(), caster->position->GetY(), 6)) {
                     return;
                 }
-                g_ServerUnits->AddTailAllocId(unit);
+                g_Director->server_units->AddTailAllocId(unit);
                 unit->pOwner = owner_player;
                 unit->summon_id = caster->building_id;
                 owner_player->unit_list->AddTail(unit);
@@ -830,11 +831,11 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 Group* group = new Group();
                 owner_player->group_list->groups.push_back(group);
                 group->AddUnit(unit);
-                g_World->ResetUnitToHold(unit);
-                g_World->GroupGuardCommand(group, 0);
+                g_Director->world->ResetUnitToHold(unit);
+                g_Director->world->GroupGuardCommand(group, 0);
 
-                MapStuff_Instance->scan_presence_grid.RebuildPresenceGrid();
-                g_NetStru1_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->map->scan_presence_grid.RebuildPresenceGrid();
+                g_Director->net_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
                 return;
             }
 
@@ -856,10 +857,10 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 }
                 caster->AwardDamageExperience(target, drain, this->spell_id);
                 if (target->pOwner != nullptr && caster->pOwner != nullptr) {
-                    g_World->RecordUnitHit(caster, target, 0);
+                    g_Director->world->RecordUnitHit(caster, target, 0);
                 }
                 target->hp -= drain;
-                g_NetStru1_main.SendUnitUpdate(target, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(target, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
                 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
                 // prevent_suicide_drain_life hook (53A7CC): self-damage must
                 // not overwrite the kill attribution
@@ -871,14 +872,14 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 }
                 #endif
                 caster->AddHp(drain);
-                g_NetStru1_main.SendUnitUpdate(caster, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
+                g_Director->net_main.SendUnitUpdate(caster, nullptr, UNIT_UPD_HP, EQUIP_SLOTS_ALL, 0, 0);
                 return;
             }
 
         case spell::shield:
             effect = new Effect(this->spell_info->effect);
             effect->usage_type |= Effect::USAGE_DURATION;
-            if (g_ServerConfig.gameType == GAME_TYPE_DEATHMATCH || g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_DEATHMATCH || g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 effect->spell_or_damage = power * 30 / 100;
                 effect->spell_value = power * 16;
             } else {
@@ -943,20 +944,20 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             ae->TokenID = AreaEffect::MODE_PHASED_WAVE;
             ae->duration = 0;
         }
-        ae->wave_pattern = MapStuff_Instance->GetFacingFor(caster, local_pos.GetYX()) / 32;
-        MapStuff_Instance->scan_presence_grid.RegisterAreaEffect(ae);
+        ae->wave_pattern = g_Director->map->GetFacingFor(caster, local_pos.GetYX()) / 32;
+        g_Director->map->scan_presence_grid.RegisterAreaEffect(ae);
         container = ae;
     }
 
     if (info.delivery_system == Spell::DELIVERY_INSTANT) {
         container->typeId = this->spell_id * 2 + 9;
-        g_Server->object_lists->effects_list->list.push_back(container);
+        g_Director->server->object_lists->effects_list->list.push_back(container);
     } else if (info.delivery_system == Spell::DELIVERY_PROJECTILE) {
         SpellTransport* transport = new SpellTransport(container, caster->position, info.effect_speed);
         if (this->spell_id == spell::lightning || this->spell_id == spell::prismatic_spray) {
             transport->duration = 10;
         }
-        g_Server->object_lists->effects_list->list.push_back(transport);
+        g_Director->server->object_lists->effects_list->list.push_back(transport);
     }
 }
 

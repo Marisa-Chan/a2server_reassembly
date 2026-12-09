@@ -3,6 +3,7 @@
 // to our field names (experience/typeId/seeInvisible).
 
 #include "summon.h"
+#include "../director.h"
 
 #include <unordered_map>
 
@@ -226,11 +227,11 @@ void TangarFixSummonedUnit(Unit* unit, int level) {
         return;
     }
 
-    if (unit_changes.count(Config::ServerID) == 0) {
+    if (unit_changes.count(g_Director->config.ServerID) == 0) {
         return;
     }
 
-    const auto& changes_block = unit_changes[Config::ServerID];
+    const auto& changes_block = unit_changes[g_Director->config.ServerID];
     const auto& changes = unit->typeId == unit_type::summon_squirrel ? changes_block.squirrel : unit->typeId == unit_type::summon_snake ? changes_block.snake : changes_block.turtle;
 
     unit->hp_max = changes.hp_max[level-1];

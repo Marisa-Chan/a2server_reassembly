@@ -35,10 +35,6 @@ class Unit;
 class UnitList;
 class VirtualCaster;
 
-
-extern UnitList* g_UnitPool;   // Pool of server units for summoning/reuse (0x6B37C4)
-extern UnitList* g_ServerUnits;  // Global server unit list (0x6CDB3C) - used for AddTailAllocId
-
 struct PasswordManager {
     std::vector<std::string> content;
     std::string fname;
@@ -46,8 +42,6 @@ struct PasswordManager {
 
     void OpenFile(const char* name); // 4f6bf9 (client: 4f7d8c)
     void Load(); // 4f6c92 (client: 4f7e25)
-
-    static PasswordManager manager; //6a8b98
 };
 
 struct CowardActivation {
@@ -66,8 +60,6 @@ struct ServerObjectLists {
     UnitList* units_list;
     std::list<VirtualCaster*> virtual_casters_list;
     std::list<Unit*> dummy_casters_list;
-
-    static ServerObjectLists Instance; //6cf390
 
 public:
     void Deinit(); // 4fab1d (client: none)
@@ -136,7 +128,7 @@ public:
     Group* GetScenarioScriptGroup(std::unordered_map<int32_t, Group*>& gmap, uint32_t idx); // 59d808 (client: 56c6b8)
     Player* GetScenarioScriptPlayer(std::unordered_map<int32_t, Player*>& gmap, uint32_t idx); // 59d77f (client: 56c62f)
 
-    int32_t GetMapCenterX() { return MapStuff_Instance->GetWidth() / 2; } // 59fc7c (client: 56eb2c)
+    int32_t GetMapCenterX(); // 59fc7c (client: 56eb2c)
 
 public:
     uint32_t is_scenario = 0;
@@ -266,7 +258,6 @@ public:
     std::vector<uint32_t> arena_scores;
     int32_t map_elapsed_time;
     int32_t map_elapsed_time2;
-    static uint16_t somewords[32][32]; //6cfdf0 used in client!
 
 public:
     void AssignPlayerSlot(Player* player, int32_t slot_data); // 4ff439 (client: none)
@@ -349,8 +340,6 @@ struct ServerConfig {
 
 int32_t StatLevelPoints(int32_t level); // 5008ca (client: 4fb228)
 
-extern Server* g_Server;   //642c2c
 extern int32_t g_IsServer; // 1 for server mode, 0 for client code. 665D00.
-extern int32_t g_ShutdownIn; // Server shutdown (in milliseconds?). 0x7FFFFFFF means no shutdown scheduled. 63623c.
 
 #endif

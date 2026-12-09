@@ -18,7 +18,7 @@
 Resources Resources::ResFiles;
 
 //6a6a60
-FatEntry* ResBase::g_lastDstRoot = nullptr;
+thread_local FatEntry* ResBase::g_lastDstRoot = nullptr;
 
 
 // 4e6de0 (client: 4ec310)
@@ -668,7 +668,7 @@ void ResBase::GrowFat() {
 
 // 4ecc05 (client: 4f20b5)
 void ResBase::AccumulateSize(FatEntry* node) {
-    static int s_FatWalkAbort = 0;
+    thread_local int s_FatWalkAbort = 0;
 
     if ((node->flags & FatEntryFlags::DIR_OR_DELETED_MASK) == 0) {
         node->flags.is_deleted = 1;

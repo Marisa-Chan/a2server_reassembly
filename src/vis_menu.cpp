@@ -1,4 +1,5 @@
 #include <winsock2.h>
+#include "director.h"
 #ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/locale.h"
@@ -1482,7 +1483,7 @@ EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
     
-    if (g_CLlDriver.GetProvider() == PROVIDER_HAT_TCP && mwnd->hat_settings.deathmatch != 0) {
+    if (g_Director->ll_driver.GetProvider() == PROVIDER_HAT_TCP && mwnd->hat_settings.deathmatch != 0) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
 

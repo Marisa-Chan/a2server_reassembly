@@ -3,9 +3,21 @@
 #include <windows.h>
 #include <cstring>
 
+#include "director.h"
 #include "patch/tangar_log.h"
 
-ServerPerfTrace g_ServerPerf;
+ScopedPerfSample::ScopedPerfSample(PerfBucket bucket)
+    : bucket(bucket), start_qpc(0) {
+    if (g_Director != nullptr && g_Director->server_perf.IsEnabled()) {
+        this->start_qpc = ServerPerfTrace::NowQpc();
+    }
+}
+
+ScopedPerfSample::~ScopedPerfSample() {
+    if (this->start_qpc != 0 && g_Director != nullptr) {
+        g_Director->server_perf.Record(this->bucket, ServerPerfTrace::NowQpc() - this->start_qpc);
+    }
+}
 
 // 599f90 (client: 569280)
 Perf::Perf() {

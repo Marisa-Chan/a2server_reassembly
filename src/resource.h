@@ -139,7 +139,7 @@ struct ResBase {
     void RebuildFat(); // 4e99c4 (client: 4eeef4)
     uint8_t* AllocData(uint32_t size); // 4e9bb6 (client: 4ef0e6)
 
-    static FatEntry *g_lastDstRoot;
+    thread_local static FatEntry *g_lastDstRoot;
 };
 
 struct ResFile : ResBase {

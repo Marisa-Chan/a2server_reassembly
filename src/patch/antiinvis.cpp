@@ -3,14 +3,13 @@
 
 #include "antiinvis.h"
 
+#include "../director.h"
 #include "../game_app.h"
 #include "../player.h"
 #include "../token.h"
 #include "../unit.h"
 #include "../world.h"
 #include "tangar_log.h"
-
-bool block_invis = false;
 
 static bool CheckInvisibleTarget(Player* attacker, Token* target, const char* fmt)
 {
@@ -23,7 +22,7 @@ static bool CheckInvisibleTarget(Player* attacker, Token* target, const char* fm
         return false;
     }
 
-    if (g_World == nullptr || target_unit->pOwner == nullptr) {
+    if (g_Director->world == nullptr || target_unit->pOwner == nullptr) {
         return false;
     }
 
@@ -33,7 +32,7 @@ static bool CheckInvisibleTarget(Player* attacker, Token* target, const char* fm
         return false;
     }
 
-    if ((g_World->diplomacy.diplomacy[target_pid][attacker_pid] & DIPLO_VISION_SHARE) != 0) {
+    if ((g_Director->world->diplomacy.diplomacy[target_pid][attacker_pid] & DIPLO_VISION_SHARE) != 0) {
         return false;
     }
 
@@ -42,7 +41,7 @@ static bool CheckInvisibleTarget(Player* attacker, Token* target, const char* fm
                (attacker->name).c_str(),
                (target_unit->pOwner->name).c_str());
 
-    return block_invis;
+    return g_Director->block_invis;
 }
 
 // 505563

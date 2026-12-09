@@ -9,9 +9,6 @@
 #include <string>
 #include <vector>
 
-extern unsigned long MAX_SKILL;
-extern unsigned long MAX_EXP_ON_SKILL;
-
 struct MainCharacterParameters {
     uint8_t Body, Reaction, Mind, Spirit;
     uint8_t ResistFire, ResistWater, ResistAir, ResistEarth, ResistAstral;
@@ -31,87 +28,89 @@ enum ServerIDType {
     QUEST_T4 = 10,
 };
 
-namespace Config
-{
-    extern uint32_t ExceptionCount;
+struct PatchConfig {
+    unsigned long max_skill = 110;              // Vanilla (V): 100; SOFTCORE default
+    unsigned long max_exp_on_skill = 35742360;  // V: 13779612
 
-    extern uint32_t LogMode;
-    extern std::string LogFile;
+    uint32_t ExceptionCount = 0;
 
-    extern std::string ChrBase;
+    uint32_t LogMode = 0x0000000Fu; // SVL_ALL
+    std::string LogFile = "server.log";
 
-    extern ServerIDType ServerID;
+    std::string ChrBase = "chr\\";
 
-    extern bool ServerStarted;
+    ServerIDType ServerID = UNDEFINED;
 
-    extern std::string CurrentMapName;
-    extern std::string CurrentMapTitle;
+    bool ServerStarted = false;
 
-    extern uint32_t ServerFlags;
-    extern bool MapLoaded;
-    extern uint32_t ProtocolVersion;
+    std::string CurrentMapName = "N/A";
+    std::string CurrentMapTitle = "N/A";
 
-    extern uint32_t MaxPaletteAllowed;
+    uint32_t ServerFlags = 0;
+    bool MapLoaded = false;
+    uint32_t ProtocolVersion = 7;
 
-    extern std::string SqlAddress;
-    extern uint16_t SqlPort;
-    extern std::string SqlLogin;
-    extern std::string SqlPassword;
-    extern std::string SqlDatabase;
+    uint32_t MaxPaletteAllowed = 16;
 
-    extern uint32_t ServerCaps;
-    extern uint32_t GameMode;
+    std::string SqlAddress = "127.0.0.1";
+    uint16_t SqlPort = 3306;
+    std::string SqlLogin = "root";
+    std::string SqlPassword;
+    std::string SqlDatabase = "logins";
 
-    extern bool Suspended;
-    extern uint32_t OriginalTime;
-    extern uint32_t MaxPlayers;
+    uint32_t ServerCaps = 0;
+    uint32_t GameMode = 0;
 
-    extern std::vector<std::string> Includes;
+    bool Suspended = false;
+    uint32_t OriginalTime = 0;
+    uint32_t MaxPlayers = 16;
 
-    extern std::string ControlDirectory;
+    std::vector<std::string> Includes;
 
-    extern bool ExitingCleanly;
+    std::string ControlDirectory = "ctl";
 
-    extern double DeathExpMult;
-    extern double KilledExpMult;
-    extern double PKExpMult;
-    extern double RespawnExpMult2;
+    bool ExitingCleanly = false;
 
-    extern float InventoryDropProbability;
-    extern float WearDropProbability;
+    double DeathExpMult = 1.0;
+    double KilledExpMult = 1.0;
+    double PKExpMult = 1.0;
+    double RespawnExpMult2 = 0.9;
 
-    extern MainCharacterParameters WarriorMaleMaxParameters;
-    extern MainCharacterParameters WarriorFemaleMaxParameters;
-    extern MainCharacterParameters MageMaleMaxParameters;
-    extern MainCharacterParameters MageFemaleMaxParameters;
+    float InventoryDropProbability = 1.0f;
+    float WearDropProbability = 1.0f;
 
-    extern uint32_t MinQuestReward;
-    extern uint32_t MaxQuestReward;
+    MainCharacterParameters WarriorMaleMaxParameters = { 52, 50, 48, 46, 100, 100, 100, 100, 100 };
+    MainCharacterParameters WarriorFemaleMaxParameters = { 50, 52, 46, 48, 100, 100, 100, 100, 100 };
+    MainCharacterParameters MageMaleMaxParameters = { 48, 46, 52, 50, 100, 100, 100, 100, 100 };
+    MainCharacterParameters MageFemaleMaxParameters = { 46, 48, 50, 52, 100, 100, 100, 100, 100 };
 
-    extern uint32_t QuestRollInterval;
-    extern float mage_pvp_dmg_factor;
-    extern int16_t max_pvp_dmg;
-    extern float shop_potions_factor;
-    extern bool server_rotate_maps;
-    extern bool shuffle_maps;
-    extern bool server_restart_on_map_change;
+    uint32_t MinQuestReward = 250;
+    uint32_t MaxQuestReward = 16383000;
 
-    extern bool AllowOnlyOneQuest_KillNMonsters;
-    extern bool AllowOnlyOneQuest_KillTheMonster;
-    extern bool AllowOnlyOneQuest_KillTheGroup;
-    extern bool AllowQuestFilters;
+    uint32_t QuestRollInterval = 0x78;
+    float mage_pvp_dmg_factor = 1.0f;
+    int16_t max_pvp_dmg = 100;
+    float shop_potions_factor = 1.0f;
+    bool server_rotate_maps = true;
+    bool shuffle_maps = true;
+    bool server_restart_on_map_change = true;
 
-    extern std::string IPAddress;
-    extern uint16_t IPAddressP;
+    bool AllowOnlyOneQuest_KillNMonsters = false;
+    bool AllowOnlyOneQuest_KillTheMonster = false;
+    bool AllowOnlyOneQuest_KillTheGroup = false;
+    bool AllowQuestFilters = false;
 
-    extern std::string IPAddress2;
-    extern uint16_t IPAddress2P;
+    std::string IPAddress = "0.0.0.0";
+    uint16_t IPAddressP = 8001;
 
-    extern std::string HatAddress;
-    extern uint16_t HatAddressP;
+    std::string IPAddress2 = "0.0.0.0";
+    uint16_t IPAddress2P = 8002;
 
-    extern uint32_t CheatsAdditionalRights;
-}
+    std::string HatAddress = "127.0.0.1";
+    uint16_t HatAddressP = 7999;
+
+    uint32_t CheatsAdditionalRights = 0;
+};
 
 int ReadConfig(const char* filename);
 uint32_t ParseFlags(std::string flags_str);

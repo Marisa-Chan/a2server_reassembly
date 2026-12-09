@@ -1,4 +1,5 @@
 #include "shelf.h"
+#include "director.h"
 
 #ifndef A2CLIENT
 #include <climits>
@@ -170,7 +171,7 @@ void CMultiShopInstance::Sell() {
     this->SendShelfState(-1);
     this->unit->pOwner->AddMoney(0, 0);
     this->unit->AddCarriedWeight(0);
-    g_NetStru1_main.SendUnitUpdate(this->unit, this->unit->pOwner, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(this->unit, this->unit->pOwner, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
 }
 
 // 546027 (client: 52b8fa)
@@ -205,7 +206,7 @@ void CMultiShopInstance::Buy() {
     this->SendShelfState(0);
     this->unit->pOwner->AddMoney(0, 0);
     this->unit->AddCarriedWeight(0);
-    g_NetStru1_main.SendUnitUpdate(this->unit, this->unit->pOwner, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(this->unit, this->unit->pOwner, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
 }
 
 // 546537 (client: 52bc62) - add item to inventory
@@ -232,9 +233,9 @@ void CMultiShopInstance::SendShelfState(int32_t shelf_id) {
         if (this->shop_template != nullptr) {
             shop_token = this->shop_template->shop;
         }
-        g_NetStru1_main.SendShopTable(shop_token, &this->inventory, this->unit->pOwner, ITEM_LIST_SHOP_TABLE);
+        g_Director->net_main.SendShopTable(shop_token, &this->inventory, this->unit->pOwner, ITEM_LIST_SHOP_TABLE);
     } else {
-        g_NetStru1_main.SendShopShelves(this, this->unit->pOwner, shelf_id);
+        g_Director->net_main.SendShopShelves(this, this->unit->pOwner, shelf_id);
     }
 }
 
@@ -288,7 +289,7 @@ void CMultiShopInstance::ReturnConsignedItems() {
     this->SendShelfState(0);
     this->SendShelfState(-1);
     this->shop_template->NotifyOtherInstances(this, -1);
-    g_NetStru1_main.SendUnitUpdate(this->unit, this->unit->pOwner, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
+    g_Director->net_main.SendUnitUpdate(this->unit, this->unit->pOwner, UNIT_UPD_INVENTORY_WEIGHT_SPEED, EQUIP_SLOTS_ALL, 0, 0);
 }
 
 // 5462c8 (client: 52ba1d)
@@ -298,7 +299,7 @@ int32_t CMultiShopInstance::StowItemInShelf(Item* item, int32_t dst_slot) {
 
     if (item->shelf_id == 0) {
         AssortGenParams* params;
-        if (g_Server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0) {
             params = this->shop_template->shop->gen_params;
         } else {
             params = ScenarioGetShopAssortment();
@@ -513,7 +514,7 @@ int32_t CMultiShopTemplate::GenerateAssortment() {
     ShopAssortment assort;
     this->ClearShelves();
     AssortGenParams* params;
-    if (g_Server->multiplayer == 0) {
+    if (g_Director->server->multiplayer == 0) {
         params = ScenarioGetShopAssortment();
     } else {
         params = this->shop->gen_params;
@@ -585,10 +586,10 @@ bool CMultiShopTemplate::CloseInstance(Humanoid* humanoid) {
 
 // 547dd4 (client: 52c9c4)
 void CMultiShopTemplate::RefreshTick() {
-    if (g_Server->multiplayer == 0) {
+    if (g_Director->server->multiplayer == 0) {
         return;
     }
-    if (g_Server->tick16 % 180 == 0) {
+    if (g_Director->server->tick16 % 180 == 0) {
         this->refresh_assortment_counter += 1;
         this->TryRefreshAssortment();
     }

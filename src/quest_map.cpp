@@ -4,8 +4,6 @@
 #include "quest.h"
 #include "quest_glue.h"
 
-QuestMap g_QuestMap; // 6ce4d8
-
 // 55d579 (client: 537b72)
 QuestMap::QuestMap() {
     this->quest = nullptr;

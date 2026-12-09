@@ -9,9 +9,8 @@
 #include "player_settings.h"
 #include "tangar_log.h"
 
+#include "../director.h"
 #include "../game_app.h"
-
-ServerState server_state;
 
 const char* server_state_filename = "server_state.dat";
 
@@ -28,9 +27,9 @@ bool ServerState::Save() {
     f << this->map_index << '\n';
 
     // Save map order directly from the game's map array (0x6D15F0).
-    f << "map_order " << IntSize(g_ServerConfig.map_names);
-    for (int i = 0; i < IntSize(g_ServerConfig.map_names); ++i) {
-        f << ' ' << (g_ServerConfig.map_names[i]).c_str();
+    f << "map_order " << IntSize(g_Director->server_config.map_names);
+    for (int i = 0; i < IntSize(g_Director->server_config.map_names); ++i) {
+        f << ' ' << (g_Director->server_config.map_names[i]).c_str();
     }
     f << '\n';
 
@@ -52,15 +51,12 @@ bool ServerState::Save() {
     return true;
 }
 
-std::mutex throttled_save_mutex;
-time_t last_save_time = 0;
-
 bool ServerState::ThrottledSave() {
-    std::lock_guard<std::mutex> lock(throttled_save_mutex);
-    if (time(NULL) - last_save_time < 60) {
+    std::lock_guard<std::mutex> lock(g_Director->server_state_save_mutex);
+    if (time(NULL) - g_Director->server_state_last_save < 60) {
         return false;
     }
-    last_save_time = time(NULL);
+    g_Director->server_state_last_save = time(NULL);
     return this->Save();
 }
 

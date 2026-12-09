@@ -1,4 +1,5 @@
 #include "game_app.h"
+#include "director.h"
 #include "cli.h"
 #include "perf.h"
 #ifdef A2CLIENT
@@ -48,8 +49,6 @@
 
 GameApp GameApp::theApp;
 
-ServerConfig g_ServerConfig;
-
 char g_CdSpeed[256]; //6658f8
 char g_resolution[256]; //665bf0
 char g_InitialWorkingDir[1024]; //6654c0
@@ -97,7 +96,6 @@ HANDLE g_AutoRunEvent;
 
 
 DistortMap* g_DistortMap;       // 65fbbc
-PlayersList* g_PlayersList;     // 6cdb24
 uint16_t g_DistTable[41][41];   // 660000
 uint32_t g_CpuFeatureFlags;     // 660f84
 
@@ -329,12 +327,12 @@ void PostConsoleLine(const char* source, ServerLogCategory category) {
     PostMainWindowMessage(MAIN_MSG_LOG_MESSAGE, reinterpret_cast<uintptr_t>(buf), static_cast<intptr_t>(category));
 
     // Append to log file if configured.
-    if (g_ServerConfig.log_file.empty()) {
+    if (g_Director->server_config.log_file.empty()) {
         return;
     }
 
     TextFile file;
-    if (!file.Open(g_ServerConfig.log_file.c_str(), TextFile::kAppend)) {
+    if (!file.Open(g_Director->server_config.log_file.c_str(), TextFile::kAppend)) {
         return;
     }
 
@@ -447,16 +445,16 @@ int32_t ParseConfig(const char* fname) {
                 continue; // Empty maps lines don't increment line_num (matches original)
             }
             if (eq_pos == -1) {
-                g_ServerConfig.map_names.push_back(lowered);
-                g_ServerConfig.map_durations.push_back(0x7FFFFFFF);
+                g_Director->server_config.map_names.push_back(lowered);
+                g_Director->server_config.map_durations.push_back(0x7FFFFFFF);
             } else {
                 std::string temp(lowered);
                 lowered = StrLeft(lowered, eq_pos);
                 StrTrimRight(lowered);
                 temp = StrMid(temp, eq_pos + 1);
                 StrTrimLeft(temp);
-                g_ServerConfig.map_names.push_back(lowered);
-                g_ServerConfig.map_durations.push_back(atoi(temp.c_str()));
+                g_Director->server_config.map_names.push_back(lowered);
+                g_Director->server_config.map_durations.push_back(atoi(temp.c_str()));
             }
         } else if (eq_pos != -1 && section_name != "bannedplayers") {
             // Key=value line (not in bannedplayers section)
@@ -473,110 +471,110 @@ int32_t ParseConfig(const char* fname) {
             if (StrFind(lowered, "repopdelay") == 0 && section_name == "settings") {
                 if (int_value < 20) { int_value = 20; }
                 if (int_value > 500) { int_value = 500; }
-                g_ServerConfig.repop_delay = int_value;
+                g_Director->server_config.repop_delay = int_value;
             } else if (StrFind(lowered, "logintimeout") == 0 && section_name == "settings") {
                 if (int_value < 10) { int_value = 10; }
                 if (int_value > 300) { int_value = 300; }
-                g_ServerConfig.login_timeout = int_value;
+                g_Director->server_config.login_timeout = int_value;
             } else if (StrFind(lowered, "reconnectdelay") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 1; }
-                g_ServerConfig.reconnect_delay = int_value;
+                g_Director->server_config.reconnect_delay = int_value;
             } else if (StrFind(lowered, "protocol") == 0 && section_name == "settings") {
                 // Protocol setting is read but ignored.
             } else if (StrFind(lowered, "gametype") == 0 && section_name == "settings") {
                 if (value_lowered == "cooperative") {
-                    g_ServerConfig.gameType = GAME_TYPE_COOPERATIVE;
+                    g_Director->server_config.gameType = GAME_TYPE_COOPERATIVE;
                 } else if (value_lowered == "deathmatch") {
-                    g_ServerConfig.gameType = GAME_TYPE_DEATHMATCH;
+                    g_Director->server_config.gameType = GAME_TYPE_DEATHMATCH;
                 } else if (value_lowered == "teamplay") {
-                    g_ServerConfig.gameType = GAME_TYPE_TEAMPLAY;
+                    g_Director->server_config.gameType = GAME_TYPE_TEAMPLAY;
                 } else if (value_lowered == "arena") {
-                    g_ServerConfig.gameType = GAME_TYPE_ARENA;
+                    g_Director->server_config.gameType = GAME_TYPE_ARENA;
                 } else {
                     return line_num;
                 }
             } else if (StrFind(lowered, "gamespeed") == 0 && section_name == "settings") {
                 if (int_value < 0 || int_value > 8) { int_value = 4; }
-                g_ServerConfig.game_speed = int_value;
+                g_Director->server_config.game_speed = int_value;
             } else if (StrFind(lowered, "logfile") == 0 && section_name == "settings") {
-                g_ServerConfig.log_file = value_lowered;
+                g_Director->server_config.log_file = value_lowered;
             } else if (StrFind(lowered, "chrbase") == 0 && section_name == "settings") {
-                g_ServerConfig.chr_base = value_lowered;
-                int len = IntSize(g_ServerConfig.chr_base);
-                if (len > 0 && (g_ServerConfig.chr_base.c_str())[len - 1] != '\\') {
-                    g_ServerConfig.chr_base += '\\';
+                g_Director->server_config.chr_base = value_lowered;
+                int len = IntSize(g_Director->server_config.chr_base);
+                if (len > 0 && (g_Director->server_config.chr_base.c_str())[len - 1] != '\\') {
+                    g_Director->server_config.chr_base += '\\';
                 }
             } else if (StrFind(lowered, "ipaddress2") == 0 && section_name == "settings") {
-                g_ServerConfig.ip_address2 = value_lowered;
+                g_Director->server_config.ip_address2 = value_lowered;
             } else if (StrFind(lowered, "ipaddress") == 0 && section_name == "settings") {
-                g_ServerConfig.ip_address = value_lowered;
+                g_Director->server_config.ip_address = value_lowered;
             } else if (StrFind(lowered, "hataddress") == 0 && section_name == "settings") {
-                g_ServerConfig.hat_address = value_lowered;
+                g_Director->server_config.hat_address = value_lowered;
             } else if (StrFind(lowered, "description") == 0 && section_name == "settings") {
-                g_ServerConfig.server_name.clear();
+                g_Director->server_config.server_name.clear();
                 for (char c : value_original) {
                     if (c == '&' || c == '%' || c == '|' || c == '?' || (unsigned char)c >= 0x80) {
-                        g_ServerConfig.server_name += '*';
+                        g_Director->server_config.server_name += '*';
                     } else {
-                        g_ServerConfig.server_name += c;
+                        g_Director->server_config.server_name += c;
                     }
                 }
             } else if (StrFind(lowered, "serverid") == 0 && section_name == "settings") {
-                g_ServerConfig.server_id = int_value;
+                g_Director->server_config.server_id = int_value;
             } else if (StrFind(lowered, "sayrange") == 0 && section_name == "settings") {
                 if (int_value < 1 || int_value > 255) { int_value = 255; }
-                g_ServerConfig.chat_range = int_value;
+                g_Director->server_config.chat_range = int_value;
             } else if (StrFind(lowered, "shoutdelay") == 0 && section_name == "settings") {
                 if (int_value < 0) { int_value = 0; }
-                g_ServerConfig.shout_delay = int_value;
+                g_Director->server_config.shout_delay = int_value;
             } else if (StrFind(lowered, "shutdowndelay") == 0 && section_name == "settings") {
                 if (int_value < 1 || int_value > 60) { int_value = 5; }
-                g_ServerConfig.shutdown_delay = int_value;
+                g_Director->server_config.shutdown_delay = int_value;
             } else if (StrFind(lowered, "maxplayers") == 0 && section_name == "settings") {
                 if (int_value < 1 || int_value > 16) { int_value = 16; }
-                g_ServerConfig.max_players = int_value;
+                g_Director->server_config.max_players = int_value;
             } else if (StrFind(lowered, "fraglimit") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 0x7FFFFFFF; }
-                g_ServerConfig.frag_limit = int_value;
+                g_Director->server_config.frag_limit = int_value;
             } else if (StrFind(lowered, "arenatimelimit") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 0x7FFFFFFF; }
-                g_ServerConfig.arena_time_limit = int_value;
+                g_Director->server_config.arena_time_limit = int_value;
             } else if (StrFind(lowered, "flagscore") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 1; }
-                g_ServerConfig.flag_score = int_value;
+                g_Director->server_config.flag_score = int_value;
             } else if (StrFind(lowered, "save") == 0 && section_name == "settings") {
                 if (value_lowered == "client") {
-                    g_ServerConfig.save_is_server = 0;
+                    g_Director->server_config.save_is_server = 0;
                 } else if (value_lowered == "server") {
-                    g_ServerConfig.save_is_server = 1;
+                    g_Director->server_config.save_is_server = 1;
                 } else {
                     return line_num;
                 }
             } else if (StrFind(lowered, "scaledmaps") == 0 && section_name == "settings") {
                 if (value_lowered == "on") {
-                    g_ServerConfig.map_range_check = 1;
+                    g_Director->server_config.map_range_check = 1;
                 } else if (value_lowered == "off") {
-                    g_ServerConfig.map_range_check = 0;
+                    g_Director->server_config.map_range_check = 0;
                 } else {
                     return line_num;
                 }
             } else if (StrFind(lowered, "alwaysloadsacks") == 0 && section_name == "settings") {
                 if (value_lowered == "on") {
-                    g_ServerConfig.always_load_sacks = 1;
+                    g_Director->server_config.always_load_sacks = 1;
                 } else if (value_lowered == "off") {
-                    g_ServerConfig.always_load_sacks = 0;
+                    g_Director->server_config.always_load_sacks = 0;
                 } else {
                     return line_num;
                 }
             } else if (StrFind(lowered, "treasureprobability") == 0 && section_name == "settings") {
                 if (int_value < 1) { int_value = 0; }
                 if (int_value > 100) { int_value = 100; }
-                g_ServerConfig.treasure_probability = int_value;
+                g_Director->server_config.treasure_probability = int_value;
             } else if ((StrFind(lowered, "astar_pathfinding") == 0 || StrFind(lowered, "astarpathfinding") == 0) && section_name == "settings") {
                 if (value_lowered == "on" || value_lowered == "yes" || value_lowered == "y" || value_lowered == "true" || value_lowered == "1") {
-                    g_ServerConfig.astar_pathfinding = true;
+                    g_Director->server_config.astar_pathfinding = true;
                 } else if (value_lowered == "off" || value_lowered == "no" || value_lowered == "n" || value_lowered == "false" || value_lowered == "0") {
-                    g_ServerConfig.astar_pathfinding = false;
+                    g_Director->server_config.astar_pathfinding = false;
                 } else {
                     return line_num;
                 }
@@ -588,15 +586,15 @@ int32_t ParseConfig(const char* fname) {
             if (section_name == "bannedips") {
                 StrTrimLeft(lowered);
                 StrTrimRight(lowered);
-                g_ServerConfig.banned_ips.push_back(lowered);
+                g_Director->server_config.banned_ips.push_back(lowered);
             } else if (section_name == "bannedplayers") {
                 StrTrimLeft(original_line);
                 StrTrimRight(original_line);
-                g_ServerConfig.banned_names.push_back(original_line);
+                g_Director->server_config.banned_names.push_back(original_line);
             } else if (section_name == "reporttowww") {
                 StrTrimLeft(lowered);
                 StrTrimRight(lowered);
-                g_ServerConfig.report_to_www.push_back(lowered);
+                g_Director->server_config.report_to_www.push_back(lowered);
             } else {
                 StrTrimRight(lowered);
                 if (!lowered.empty()) {
@@ -640,7 +638,7 @@ int32_t GameApp::InitInstance() {
     bool had_cfg_before_bootstrap = FsExists("allods2.cfg");
     if (tangar_cfg::autoupdate) {
         if (!tangar_client::EnsureDataBootstrapped()) {
-            Config::ExitingCleanly = true;
+            g_Director->config.ExitingCleanly = true;
             return 0;
         }
     } else {
@@ -751,10 +749,10 @@ int32_t GameApp::InitInstance() {
     }
 
     if (g_Cli.perf) {
-        g_ServerPerf.SetEnabled(true);
+        g_Director->server_perf.SetEnabled(true);
     }
 
-    g_CLlDriver.keepalive = 0;
+    g_Director->ll_driver.keepalive = 0;
 
     Resources::StaticAddResFile("sfx.res");
     Resources::StaticAddResFile("movies.res");
@@ -807,7 +805,7 @@ int32_t GameApp::InitInstance() {
     }
 
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    server_icon::Apply(mwnd->m_hWnd, g_ServerConfig.server_id);
+    server_icon::Apply(mwnd->m_hWnd, g_Director->server_config.server_id);
 #endif
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
     // DllMain LoadThresholds (srvmgr.cpp:2719-2756). thresholds.cfg is the
@@ -823,12 +821,12 @@ int32_t GameApp::InitInstance() {
     tangar_ctl::StartControlThread();
 #endif
 #ifndef A2CLIENT
-    if (g_ServerConfig.chr_base.empty()) {
+    if (g_Director->server_config.chr_base.empty()) {
         ShowMessageBox("Missing \'ChrBase\' parameter in config file.");
         exit(1);
     }
 
-    std::string ffdir = StrLeft(g_ServerConfig.chr_base, IntSize(g_ServerConfig.chr_base) - 1);
+    std::string ffdir = StrLeft(g_Director->server_config.chr_base, IntSize(g_Director->server_config.chr_base) - 1);
 
     std::error_code ec;
     const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
@@ -1076,11 +1074,11 @@ int32_t GameApp::OnIdle(int32_t lCount) {
         return 0;
     }
 
-    if (mwnd->sessionMode == SESSION_SERVER && g_Server) {
+    if (mwnd->sessionMode == SESSION_SERVER && g_Director->server) {
         mwnd->IdleLoop();
     } else if ((mwnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
-        if (mwnd->serverBootstrapEnabled == 0 || !g_Server) {
-            if (mwnd->vis_netmapsel && g_NetStru1_local.IsActive() == 0) {
+        if (mwnd->serverBootstrapEnabled == 0 || !g_Director->server) {
+            if (mwnd->vis_netmapsel && g_Director->net_local.IsActive() == 0) {
                 mwnd->vis_netmapsel->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
             }
 
@@ -1088,7 +1086,7 @@ int32_t GameApp::OnIdle(int32_t lCount) {
         } else {
             uint32_t tick = GetTicksMs();
             if (tick - idle_tick > 62) {
-                g_Server->PumpNetwork();
+                g_Director->server->PumpNetwork();
                 mwnd->vis_map_context->ProcessPackets(0);
                 idle_tick = tick;
             }
@@ -1114,8 +1112,8 @@ int32_t GameApp::OnIdle(int32_t lCount) {
             }
         }
     }
-    g_NetStru1_local.ProcessConnections();
-    g_NetStru1_main.ProcessConnections();
+    g_Director->net_local.ProcessConnections();
+    g_Director->net_main.ProcessConnections();
     g_mousept.Update();
 
     if (GetMainWindow() != nullptr && mwnd->vis_root != nullptr) {
@@ -1129,12 +1127,12 @@ int32_t GameApp::OnIdle(int32_t lCount) {
 
 // 4833f1 (client: 48711d)
 int GameApp::ExitInstance() {
-    Config::ExitingCleanly = true;
+    g_Director->config.ExitingCleanly = true;
 #ifndef A2CLIENT
     tangar_ctl::StopControlThread();
 #endif
     if (g_EnableTrace != 0) {
-        g_NetStru1_main.WriteStatsLog("pkt.log");
+        g_Director->net_main.WriteStatsLog("pkt.log");
     }
 
     CloseHandle(g_AutoRunEvent);
@@ -1408,8 +1406,8 @@ void __cdecl AppFindSavesList(std::vector<DirEntry>* list, int p) {
 void LogWarning(const std::string& msg) {
     std::string str("WARNING! : ");
     str += msg;
-    if (g_Server->multiplayer == 0) {
-        g_NetStru1_main.AnnouncePlayerName(str, nullptr);
+    if (g_Director->server->multiplayer == 0) {
+        g_Director->net_main.AnnouncePlayerName(str, nullptr);
     } else {
         LogMessage(str);
     }

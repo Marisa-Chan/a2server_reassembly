@@ -9,8 +9,6 @@
 #include "core/binary_archive.h"
 
 
-extern BitSet<0x6000> g_buildingIdSet;
-
 void BldIdSet_Unset(uint32_t index); // 509d4c (client: 5018e7)
 
 class Effect;
@@ -20,7 +18,6 @@ struct TokenPos;
 __pragma(pack(push, 1))
 
 struct TerrainMap;
-extern TerrainMap *MapStuff_Instance;
 
 struct PosYX {
     union {

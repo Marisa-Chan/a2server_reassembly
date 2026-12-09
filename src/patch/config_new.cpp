@@ -21,10 +21,8 @@
 #include "tangar_log.h"
 #include "tangar_utils.h"
 
+#include "../director.h"
 #include "../game_app.h"
-
-unsigned long MAX_SKILL = 110;              // Vanilla (V): 100; we use SOFTCORE values by default
-unsigned long MAX_EXP_ON_SKILL = 35742360;  // V: 13779612;
 
 uint32_t ParseLogFlags(std::string flags_line)
 {
@@ -133,97 +131,6 @@ uint32_t ParseFlags(std::string flags_str)
     return flags;
 }
 
-namespace Config
-{
-    uint32_t ExceptionCount = 0;
-
-    std::string ChrBase = "chr\\";
-
-    uint32_t LogMode = SVL_ALL;
-    std::string LogFile = "server.log";
-
-    ServerIDType ServerID = UNDEFINED;
-    bool ServerStarted = false;
-    std::string CurrentMapName = "N/A";
-    std::string CurrentMapTitle = "N/A";
-
-    uint32_t ServerFlags = 0;
-    float InventoryDropProbability = 1;
-    float WearDropProbability = 1;
-    bool MapLoaded = false;
-    uint32_t ProtocolVersion = 7;
-
-    std::string IPAddress = "0.0.0.0";
-    uint16_t IPAddressP = 8001;
-
-    std::string IPAddress2 = "0.0.0.0";
-    uint16_t IPAddress2P = 8002;
-
-    std::string HatAddress = "127.0.0.1";
-    uint16_t HatAddressP = 7999;
-
-    uint32_t MaxPaletteAllowed = 16;
-
-    std::string SqlAddress = "127.0.0.1";
-    uint16_t SqlPort = 3306;
-    std::string SqlLogin = "root";
-    std::string SqlPassword = "";
-    std::string SqlDatabase = "logins";
-
-    uint32_t ServerCaps = 0;
-    uint32_t GameMode = 0;
-
-    bool Suspended = false;
-    uint32_t OriginalTime = 0;
-
-    std::vector<std::string> Includes;
-
-    std::string ControlDirectory = "ctl";
-
-    uint32_t MaxPlayers = 16;
-
-    bool ExitingCleanly = false;
-
-    double DeathExpMult     = 1;
-    double KilledExpMult    = 1;
-    double PKExpMult        = 1;
-    double RespawnExpMult2  = 0.9;
-
-    MainCharacterParameters WarriorMaleMaxParameters = { 52, 50, 48, 46, 100, 100, 100, 100, 100};
-    MainCharacterParameters WarriorFemaleMaxParameters = { 50, 52, 46, 48, 100, 100, 100, 100, 100};
-    MainCharacterParameters MageMaleMaxParameters = { 48, 46, 52, 50, 100, 100, 100, 100, 100};
-    MainCharacterParameters MageFemaleMaxParameters = { 46, 48, 50, 52, 100, 100, 100, 100, 100};
-
-    uint32_t MinQuestReward = 250;
-    uint32_t MaxQuestReward = 16383000;
-
-    uint32_t QuestRollInterval  = 0x78;
-
-    float mage_pvp_dmg_factor = 1;
-    int16_t max_pvp_dmg = 100;
-    float shop_potions_factor = 1;
-    bool server_rotate_maps = true;
-    bool shuffle_maps = true;
-
-    // Server will restart right after changing the map. Enabling together with
-    // `shuffle_maps` doesn't make much sense.
-    bool server_restart_on_map_change = true;
-
-    // If these settings are set to true, it will forbid a player from taking
-    // several quests for the same monster, group or monster type.
-    bool AllowOnlyOneQuest_KillNMonsters = false;
-    bool AllowOnlyOneQuest_KillTheMonster = false;
-    bool AllowOnlyOneQuest_KillTheGroup = false;
-    bool AllowQuestFilters = false;
-
-    // Extra flags OR-ed to each player's flags when checking cheats
-    // permissions. Useful for local debugging. Example: set to 0x3F000080
-    // (GMF_CMD_SET) to allow everyone to use map control commands (#nextmap,
-    // #speed and so on). Since this is a bitmask, accepts only hex values in
-    // config.
-    uint32_t CheatsAdditionalRights = 0;
-}
-
 int32_t ReadIntegerParameter(std::string value, int32_t MinValue, int32_t MaxValue)
 {
     int32_t val = StrToUInt(value);
@@ -255,11 +162,11 @@ float ReadFloatParameter(std::string value, float MinValue, float MaxValue)
 static void ReadSettingsAddress(const std::string& parameter, const std::string& value)
 {
     if (parameter == "ipaddress") {
-        g_ServerConfig.ip_address = value.c_str();
+        g_Director->server_config.ip_address = value.c_str();
     } else if (parameter == "ipaddress2") {
-        g_ServerConfig.ip_address2 = value.c_str();
+        g_Director->server_config.ip_address2 = value.c_str();
     } else {
-        g_ServerConfig.hat_address = value.c_str();
+        g_Director->server_config.hat_address = value.c_str();
     }
 
     std::vector<std::string> ipd = Explode(value, ":");
@@ -274,14 +181,14 @@ static void ReadSettingsAddress(const std::string& parameter, const std::string&
         port = StrToUInt(ipd[1]);
     }
     if (parameter == "ipaddress") {
-        Config::IPAddress = ipd[0];
-        Config::IPAddressP = port;
+        g_Director->config.IPAddress = ipd[0];
+        g_Director->config.IPAddressP = port;
     } else if (parameter == "ipaddress2") {
-        Config::IPAddress2 = ipd[0];
-        Config::IPAddress2P = port;
+        g_Director->config.IPAddress2 = ipd[0];
+        g_Director->config.IPAddress2P = port;
     } else {
-        Config::HatAddress = ipd[0];
-        Config::HatAddressP = port;
+        g_Director->config.HatAddress = ipd[0];
+        g_Director->config.HatAddressP = port;
     }
 }
 
@@ -292,19 +199,19 @@ static const uint32_t GAMEMODE_TEAMPLAY = 0xFFFFFFFFu;
 
 int ReadConfig(const char* filename)
 {
-    if (!Config::Includes.size()) { // root config
+    if (!g_Director->config.Includes.size()) { // root config
 #ifdef A2TANGAR_HAT
         // set defaults
-        g_ServerConfig.ip_address = "127.0.0.1:8001";   // 0x6D15B0
-        g_ServerConfig.ip_address2 = "127.0.0.1:8002";  // 0x6D15B4
-        g_ServerConfig.hat_address = "127.0.0.1:7999";  // 0x6D15B8
-        g_ServerConfig.chr_base = "chr";                // 0x6D15BC
+        g_Director->server_config.ip_address = "127.0.0.1:8001";   // 0x6D15B0
+        g_Director->server_config.ip_address2 = "127.0.0.1:8002";  // 0x6D15B4
+        g_Director->server_config.hat_address = "127.0.0.1:7999";  // 0x6D15B8
+        g_Director->server_config.chr_base = "chr";                // 0x6D15BC
 #else
         // Patched server without the Tangar balance changes: a retail
         // server.cfg relies on the ServerConfig defaults (no loopback
         // address, no ChrBase fallback), and the map list is only shuffled
         // when the config asks for it.
-        Config::shuffle_maps = false;
+        g_Director->config.shuffle_maps = false;
 #endif
     }
 
@@ -351,8 +258,8 @@ int ReadConfig(const char* filename)
                     line.erase(line.length() - 1, 1);
                 }
 
-                if (std::find(Config::Includes.begin(), Config::Includes.end(), line) == Config::Includes.end()) {
-                    Config::Includes.push_back(line);
+                if (std::find(g_Director->config.Includes.begin(), g_Director->config.Includes.end(), line) == g_Director->config.Includes.end()) {
+                    g_Director->config.Includes.push_back(line);
                     int32_t result = ReadConfig(line.c_str());
                     if (result == -1) {
                         Printf("ReadConfig: file not found in \"%s\"!", line.c_str());
@@ -414,47 +321,47 @@ int ReadConfig(const char* filename)
                     if (value[value.length() - 1] != '\\') {
                         value += '\\';
                     }
-                    Config::ChrBase = value;
-                    g_ServerConfig.chr_base = value.c_str(); // 0x6D15BC
+                    g_Director->config.ChrBase = value;
+                    g_Director->server_config.chr_base = value.c_str(); // 0x6D15BC
                 } else if (parameter == ToLower("QuestRollInterval")) {
                     if (!CheckInt(value)) {
                         return lnid;
                     }
-                    Config::QuestRollInterval = ReadIntegerParameter(value, 1, 0xFF);
+                    g_Director->config.QuestRollInterval = ReadIntegerParameter(value, 1, 0xFF);
                 } else if (parameter == ToLower("MagePvpDmgFactor")) {
                     if (!CheckFloat(value)) {
                         return lnid;
                     }
-                    Config::mage_pvp_dmg_factor = ReadFloatParameter(value, 0, 100);
+                    g_Director->config.mage_pvp_dmg_factor = ReadFloatParameter(value, 0, 100);
                 } else if (parameter == ToLower("MaxPvpDmg")) {
                     if (!CheckInt(value)) {
                         return lnid;
                     }
                     // value, int32_t MinValue, int32_t MaxValue
-                    Config::max_pvp_dmg = ReadIntegerParameter(value, 1, 500);
+                    g_Director->config.max_pvp_dmg = ReadIntegerParameter(value, 1, 500);
                 } else if (parameter == ToLower("ShopPotionsFactor")) {
                     if (!CheckFloat(value)) {
                         return lnid;
                     }
-                    Config::shop_potions_factor = ReadFloatParameter(value, 0, 100);
+                    g_Director->config.shop_potions_factor = ReadFloatParameter(value, 0, 100);
                 } else if (parameter == ToLower("ServerRotateMaps")) {
                     if (!CheckBool(value)) {
                         return lnid;
                     }
-                    Config::server_rotate_maps = StrToBool(value);
+                    g_Director->config.server_rotate_maps = StrToBool(value);
                 } else if (parameter == ToLower("ShuffleMaps")) {
                     if (!CheckBool(value)) {
                         return lnid;
                     }
-                    Config::shuffle_maps = StrToBool(value);
+                    g_Director->config.shuffle_maps = StrToBool(value);
                 } else if (parameter == "server_restart_on_map_change") {
                     if (!CheckBool(value)) {
                         return lnid;
                     }
-                    Config::server_restart_on_map_change = StrToBool(value);
+                    g_Director->config.server_restart_on_map_change = StrToBool(value);
                 } else if (parameter == "description") {
 #ifdef A2TANGAR_HAT
-                    g_ServerConfig.server_name = value.c_str(); // 0x6D15C0
+                    g_Director->server_config.server_name = value.c_str(); // 0x6D15C0
 #else
                     // Retail server.cfg compatibility: the stock parser replaced
                     // markup and non-ASCII characters with '*'.
@@ -465,7 +372,7 @@ int ReadConfig(const char* filename)
                                            ? '*'
                                            : c;
                     }
-                    g_ServerConfig.server_name = description.c_str(); // 0x6D15C0
+                    g_Director->server_config.server_name = description.c_str(); // 0x6D15C0
 #endif
                 } else if (parameter == "repopdelay") {
                     if (!CheckInt(value)) {
@@ -478,7 +385,7 @@ int ReadConfig(const char* filename)
                     if (val > 500) {
                         val = 500;
                     }
-                    g_ServerConfig.repop_delay = val; // 0x6D15A0
+                    g_Director->server_config.repop_delay = val; // 0x6D15A0
                 } else if (parameter == "gamespeed") {
                     if (!CheckInt(value)) {
                         return lnid;
@@ -487,18 +394,18 @@ int ReadConfig(const char* filename)
                     if (val < 0 || val > 8) {
                         val = 4;
                     }
-                    g_ServerConfig.game_speed = val; // 0x6D15A8
+                    g_Director->server_config.game_speed = val; // 0x6D15A8
                 } else if (parameter == "logfile") {
-                    Config::LogFile = value;
+                    g_Director->config.LogFile = value;
                 } else if (parameter == "logmode") {
-                    Config::LogMode = ParseLogFlags(value);
+                    g_Director->config.LogMode = ParseLogFlags(value);
                 } else if (parameter == "serverid") {
                     if (!CheckInt(value)) {
                         return lnid;
                     }
                     uint32_t val = StrToUInt(value);
-                    Config::ServerID = static_cast<ServerIDType>(val);
-                    g_ServerConfig.server_id = val; // 0x6D15C4
+                    g_Director->config.ServerID = static_cast<ServerIDType>(val);
+                    g_Director->server_config.server_id = val; // 0x6D15C4
                 } else if (parameter == "sayrange") {
                     if (!CheckInt(value)) {
                         return lnid;
@@ -507,7 +414,7 @@ int ReadConfig(const char* filename)
                     if (val > 255 || !val) {
                         val = 255;
                     }
-                    g_ServerConfig.chat_range = val; // 0x6D162C
+                    g_Director->server_config.chat_range = val; // 0x6D162C
                 } else if (parameter == "shoutdelay") {
                     if (!CheckInt(value)) {
                         return lnid;
@@ -516,7 +423,7 @@ int ReadConfig(const char* filename)
                     if (val < 0) {
                         val = 0;
                     }
-                    g_ServerConfig.shout_delay = val; // 0x6D1630
+                    g_Director->server_config.shout_delay = val; // 0x6D1630
                 } else if (parameter == "maxplayers") {
                     if (!CheckInt(value)) {
                         return lnid;
@@ -530,8 +437,8 @@ int ReadConfig(const char* filename)
                     if (val > 32) {
                         val = 32;
                     }
-                    Config::MaxPlayers = val;
-                    g_ServerConfig.max_players = val; // 0x6D163C
+                    g_Director->config.MaxPlayers = val;
+                    g_Director->server_config.max_players = val; // 0x6D163C
                 } else if (parameter == "gametype" ||
                            parameter == "gamemode") {
                     uint32_t gmode = 0;
@@ -563,16 +470,16 @@ int ReadConfig(const char* filename)
                         }
                     }
 
-                    Config::GameMode = gmode;
+                    g_Director->config.GameMode = gmode;
 #ifndef A2TANGAR_HAT
                     if (gmode == GAMEMODE_TEAMPLAY) {
-                        g_ServerConfig.gameType = GAME_TYPE_TEAMPLAY; // 0x6D1648
+                        g_Director->server_config.gameType = GAME_TYPE_TEAMPLAY; // 0x6D1648
                     } else
 #endif
                     if (gmode == GAMEMODE_SANDBOX || gmode == GAMEMODE_SOFTCORE) {
-                        g_ServerConfig.gameType = GAME_TYPE_COOPERATIVE; // 0x6D1648; для сервера это кооп
+                        g_Director->server_config.gameType = GAME_TYPE_COOPERATIVE; // 0x6D1648; для сервера это кооп
                     } else {
-                        g_ServerConfig.gameType = static_cast<GameType>(gmode); // 0x6D1648
+                        g_Director->server_config.gameType = static_cast<GameType>(gmode); // 0x6D1648
                     }
                 } else if (parameter == "logintimeout") {
                     if (!CheckInt(value)) {
@@ -586,7 +493,7 @@ int ReadConfig(const char* filename)
                         val = 300;
                     }
 
-                    g_ServerConfig.login_timeout = val; // 0x6D1640
+                    g_Director->server_config.login_timeout = val; // 0x6D1640
                 } else if (parameter == "reconnectdelay") {
                     if (!CheckInt(value)) {
                         return lnid;
@@ -601,7 +508,7 @@ int ReadConfig(const char* filename)
                         val = 1; // Retail server.cfg compatibility: the stock parser clamped to 1
                     }
 #endif
-                    g_ServerConfig.reconnect_delay = val; // 0x6D1644
+                    g_Director->server_config.reconnect_delay = val; // 0x6D1644
                 } else if (parameter == "shutdowndelay") {
                     if (!CheckInt(value)) {
                         return lnid;
@@ -610,7 +517,7 @@ int ReadConfig(const char* filename)
                     if (val < 1 || val > 60) {
                         val = 5;
                     }
-                    g_ServerConfig.shutdown_delay = val; // 0x6D1658
+                    g_Director->server_config.shutdown_delay = val; // 0x6D1658
                 } else if (parameter == "fraglimit") {
                     if (!CheckInt(value)) {
                         return lnid;
@@ -619,7 +526,7 @@ int ReadConfig(const char* filename)
                     if (val < 1) {
                         val = 2147483647;
                     }
-                    g_ServerConfig.frag_limit = val; // 0x6D164C
+                    g_Director->server_config.frag_limit = val; // 0x6D164C
                 } else if (parameter == "arenatimelimit" ||
                            parameter == "timelimit") {
                     if (!CheckInt(value)) {
@@ -629,7 +536,7 @@ int ReadConfig(const char* filename)
                     if (val < 1) {
                         val = 2147483647;
                     }
-                    g_ServerConfig.arena_time_limit = val; // 0x6D1660
+                    g_Director->server_config.arena_time_limit = val; // 0x6D1660
                 } else if (parameter == "scaledmaps") {
 #ifdef A2TANGAR_HAT
                     if (!CheckBool(value)) {
@@ -637,16 +544,16 @@ int ReadConfig(const char* filename)
                     }
                     bool bv = StrToBool(value);
                     if (bv) {
-                        g_ServerConfig.map_range_check = 1; // 0x6D1654
+                        g_Director->server_config.map_range_check = 1; // 0x6D1654
                     }
 #else
                     // Retail server.cfg compatibility: the stock parser spelled it
                     // "on" / "off" and cleared the flag as well.
                     std::string scaled = ToLower(value);
                     if (scaled == "on" || scaled == "yes" || scaled == "true" || scaled == "1") {
-                        g_ServerConfig.map_range_check = 1; // 0x6D1654
+                        g_Director->server_config.map_range_check = 1; // 0x6D1654
                     } else if (scaled == "off" || scaled == "no" || scaled == "false" || scaled == "0") {
-                        g_ServerConfig.map_range_check = 0; // 0x6D1654
+                        g_Director->server_config.map_range_check = 0; // 0x6D1654
                     } else {
                         return lnid;
                     }
@@ -662,20 +569,20 @@ int ReadConfig(const char* filename)
                     if (val > 100) {
                         val = 100;
                     }
-                    g_ServerConfig.treasure_probability = val; // 0x6D1664
+                    g_Director->server_config.treasure_probability = val; // 0x6D1664
                 } else if (parameter == "serverflags") {
-                    Config::ServerFlags = ParseFlags(value);
-                    if (Config::ServerFlags & SVF_SOFTCORE) {
-                        MAX_SKILL = 110;
-                        MAX_EXP_ON_SKILL = 35742360;
-                        Config::ServerCaps |= SVC_SOFTCORE;
+                    g_Director->config.ServerFlags = ParseFlags(value);
+                    if (g_Director->config.ServerFlags & SVF_SOFTCORE) {
+                        g_Director->config.max_skill = 110;
+                        g_Director->config.max_exp_on_skill = 35742360;
+                        g_Director->config.ServerCaps |= SVC_SOFTCORE;
                     }
                 } else if (parameter == "maxpaletteallowed") {
                     int32_t val = StrToUInt(value);
                     if (val < 0) {
                         val = 0;
                     }
-                    Config::MaxPaletteAllowed = val;
+                    g_Director->config.MaxPaletteAllowed = val;
                 } else if (parameter == "deathexpmult") {
                     float val = StrToFloat(value);
                     if (val < 0) {
@@ -684,7 +591,7 @@ int ReadConfig(const char* filename)
                     if (val > 1) {
                         val = 1;
                     }
-                    Config::DeathExpMult = val;
+                    g_Director->config.DeathExpMult = val;
                 } else if (parameter == "killedexpmult") {
                     float val = StrToFloat(value);
                     if (val < 0) {
@@ -693,7 +600,7 @@ int ReadConfig(const char* filename)
                     if (val > 1) {
                         val = 1;
                     }
-                    Config::KilledExpMult = val;
+                    g_Director->config.KilledExpMult = val;
                 } else if (parameter == "pkexpmult") {
                     float val = StrToFloat(value);
                     if (val < 0) {
@@ -702,7 +609,7 @@ int ReadConfig(const char* filename)
                     if (val > 1) {
                         val = 1;
                     }
-                    Config::PKExpMult = val;
+                    g_Director->config.PKExpMult = val;
                 } else if (parameter == "respawnexpmult2") {
                     float val = StrToFloat(value);
                     if (val < 0) {
@@ -711,7 +618,7 @@ int ReadConfig(const char* filename)
                     if (val > 1) {
                         val = 1;
                     }
-                    Config::RespawnExpMult2 = val;
+                    g_Director->config.RespawnExpMult2 = val;
                 } else if (parameter.rfind(ToLower("CharParams."), 0) == 0) {
                     // string.rfind is used as .startsWith()
                     const char delim = '.';
@@ -724,13 +631,13 @@ int ReadConfig(const char* filename)
                         std::string stat = out[2];
                         MainCharacterParameters* params = NULL;
                         if (clazz == ToLower("WarriorMale")) {
-                            params = &Config::WarriorMaleMaxParameters;
+                            params = &g_Director->config.WarriorMaleMaxParameters;
                         } else if (clazz == ToLower("WarriorFemale")) {
-                            params = &Config::WarriorFemaleMaxParameters;
+                            params = &g_Director->config.WarriorFemaleMaxParameters;
                         } else if (clazz == ToLower("MageMale")) {
-                            params = &Config::MageMaleMaxParameters;
+                            params = &g_Director->config.MageMaleMaxParameters;
                         } else if (clazz == ToLower("MageFemale")) {
-                            params = &Config::MageFemaleMaxParameters;
+                            params = &g_Director->config.MageFemaleMaxParameters;
                         } else {
                             Printf("Error while reading '%s' part of '%s' config", clazz.c_str(), parameter.c_str());
                         }
@@ -761,45 +668,45 @@ int ReadConfig(const char* filename)
                     if (!CheckInt(value)) {
                         return lnid;
                     }
-                    Config::MinQuestReward = ReadIntegerParameter(value, 250, 16383000);
+                    g_Director->config.MinQuestReward = ReadIntegerParameter(value, 250, 16383000);
                 } else if (parameter == ToLower("MaxQuestReward")) {
                     if (!CheckInt(value)) {
                         return lnid;
                     }
-                    Config::MaxQuestReward = ReadIntegerParameter(value, Config::MinQuestReward, 16383000);
+                    g_Director->config.MaxQuestReward = ReadIntegerParameter(value, g_Director->config.MinQuestReward, 16383000);
                 } else if (parameter == ToLower("InventoryDropProbability")) {
                     if (!CheckFloat(value)) {
                         return lnid;
                     }
-                    Config::InventoryDropProbability = ReadFloatParameter(value, 0, 1);
+                    g_Director->config.InventoryDropProbability = ReadFloatParameter(value, 0, 1);
                 } else if (parameter == ToLower("WearDropProbability")) {
                     if (!CheckFloat(value)) {
                         return lnid;
                     }
-                    Config::WearDropProbability = ReadFloatParameter(value, 0, 1);
+                    g_Director->config.WearDropProbability = ReadFloatParameter(value, 0, 1);
                 } else if (parameter == ToLower("AllowOnlyOneQuest_KillNMonsters")) {
                     if (!CheckBool(value)) {
                         return lnid;
                     }
-                    Config::AllowOnlyOneQuest_KillNMonsters = StrToBool(value);
+                    g_Director->config.AllowOnlyOneQuest_KillNMonsters = StrToBool(value);
                 } else if (parameter == ToLower("AllowOnlyOneQuest_KillTheMonster")) {
                     if (!CheckBool(value)) {
                         return lnid;
                     }
-                    Config::AllowOnlyOneQuest_KillTheMonster = StrToBool(value);
+                    g_Director->config.AllowOnlyOneQuest_KillTheMonster = StrToBool(value);
                 } else if (parameter == ToLower("AllowOnlyOneQuest_KillTheGroup")) {
                     if (!CheckBool(value)) {
                         return lnid;
                     }
-                    Config::AllowOnlyOneQuest_KillTheGroup = StrToBool(value);
+                    g_Director->config.AllowOnlyOneQuest_KillTheGroup = StrToBool(value);
                 } else if (parameter == ToLower("AllowQuestFilters")) {
                     if (!CheckBool(value)) {
                         return lnid;
                     }
-                    Config::AllowQuestFilters = StrToBool(value);
+                    g_Director->config.AllowQuestFilters = StrToBool(value);
                 } else if (parameter == "cheats_additional_rights") {
                     try {
-                        Config::CheatsAdditionalRights = std::stoi(value, nullptr, 16);
+                        g_Director->config.CheatsAdditionalRights = std::stoi(value, nullptr, 16);
                     } catch (const std::exception& e) {
                         Log() << "ReadConfig: ignored invalid hex value for cheats_additional_rights: " << value << " (" << e.what() << ")";
                     }
@@ -839,16 +746,16 @@ int ReadConfig(const char* filename)
                         }
                     }
 
-                    Config::ServerCaps &= SVC_SOFTCORE;
-                    Config::ServerCaps |= caps & ~SVC_SOFTCORE;
+                    g_Director->config.ServerCaps &= SVC_SOFTCORE;
+                    g_Director->config.ServerCaps |= caps & ~SVC_SOFTCORE;
                 } else if (parameter == "controldirectory") {
-                    Config::ControlDirectory = value;
+                    g_Director->config.ControlDirectory = value;
                 } else if (parameter == "astar_pathfinding" || parameter == "astarpathfinding") {
                     std::string mode = ToLower(Trim(value));
                     if (mode == "on" || mode == "yes" || mode == "y" || mode == "true" || mode == "1") {
-                        g_ServerConfig.astar_pathfinding = true;
+                        g_Director->server_config.astar_pathfinding = true;
                     } else if (mode == "off" || mode == "no" || mode == "n" || mode == "false" || mode == "0") {
-                        g_ServerConfig.astar_pathfinding = false;
+                        g_Director->server_config.astar_pathfinding = false;
                     } else {
                         return lnid;
                     }
@@ -862,9 +769,9 @@ int ReadConfig(const char* filename)
                 } else if (parameter == "save") {
                     std::string mode = ToLower(value);
                     if (mode == "client") {
-                        g_ServerConfig.save_is_server = 0;
+                        g_Director->server_config.save_is_server = 0;
                     } else if (mode == "server") {
-                        g_ServerConfig.save_is_server = 1;
+                        g_Director->server_config.save_is_server = 1;
                     } else {
                         return lnid;
                     }
@@ -876,13 +783,13 @@ int ReadConfig(const char* filename)
                     if (val < 1) {
                         val = 1;
                     }
-                    g_ServerConfig.flag_score = val;
+                    g_Director->server_config.flag_score = val;
                 } else if (parameter == "alwaysloadsacks") {
                     std::string sacks = ToLower(value);
                     if (sacks == "on" || sacks == "yes" || sacks == "true" || sacks == "1") {
-                        g_ServerConfig.always_load_sacks = 1;
+                        g_Director->server_config.always_load_sacks = 1;
                     } else if (sacks == "off" || sacks == "no" || sacks == "false" || sacks == "0") {
-                        g_ServerConfig.always_load_sacks = 0;
+                        g_Director->server_config.always_load_sacks = 0;
                     } else {
                         return lnid;
                     }
@@ -907,7 +814,7 @@ int ReadConfig(const char* filename)
                     if (val > 20) {
                         val = 20;
                     }
-                    Config::ProtocolVersion = val;
+                    g_Director->config.ProtocolVersion = val;
                 } else if (parameter == "ipaddress" ||
                            parameter == "ipaddress2" ||
                            parameter == "hataddress") {
@@ -930,17 +837,17 @@ int ReadConfig(const char* filename)
                     }
 
                     if (parameter == "ipaddress") {
-                        g_ServerConfig.ip_address = value.c_str(); // 0x6D15B0
-                        Config::IPAddress = ipd[0];
-                        Config::IPAddressP = port;
+                        g_Director->server_config.ip_address = value.c_str(); // 0x6D15B0
+                        g_Director->config.IPAddress = ipd[0];
+                        g_Director->config.IPAddressP = port;
                     } else if (parameter == "ipaddress2") {
-                        g_ServerConfig.ip_address2 = value.c_str(); // 0x6D15B4
-                        Config::IPAddress2 = ipd[0];
-                        Config::IPAddress2P = port;
+                        g_Director->server_config.ip_address2 = value.c_str(); // 0x6D15B4
+                        g_Director->config.IPAddress2 = ipd[0];
+                        g_Director->config.IPAddress2P = port;
                     } else {
-                        g_ServerConfig.hat_address = value.c_str(); // 0x6D15B8
-                        Config::HatAddress = ipd[0];
-                        Config::HatAddressP = port;
+                        g_Director->server_config.hat_address = value.c_str(); // 0x6D15B8
+                        g_Director->config.HatAddress = ipd[0];
+                        g_Director->config.HatAddressP = port;
                     }
                 }
             } else if (section == "mysql") {
@@ -953,14 +860,14 @@ int ReadConfig(const char* filename)
                         return lnid;
                     }
                     uint32_t port = 3306;
-                    Config::SqlAddress = ipd[0];
-                    Config::SqlPort = port;
+                    g_Director->config.SqlAddress = ipd[0];
+                    g_Director->config.SqlPort = port;
                 } else if (parameter == "login") {
-                    Config::SqlLogin = value;
+                    g_Director->config.SqlLogin = value;
                 } else if (parameter == "password") {
-                    Config::SqlPassword = value;
+                    g_Director->config.SqlPassword = value;
                 } else if (parameter == "database") {
-                    Config::SqlDatabase = value;
+                    g_Director->config.SqlDatabase = value;
                 } else {
                     return lnid;
                 }
@@ -985,10 +892,10 @@ int ReadConfig(const char* filename)
                 entry = Trim(entry);
                 if (!entry.empty()) {
                     std::vector<std::string>& banned = section == "bannedips"
-                                               ? g_ServerConfig.banned_ips
+                                               ? g_Director->server_config.banned_ips
                                                : (section == "bannedplayers"
-                                                      ? g_ServerConfig.banned_names
-                                                      : g_ServerConfig.report_to_www);
+                                                      ? g_Director->server_config.banned_names
+                                                      : g_Director->server_config.report_to_www);
                     banned.push_back((section == "bannedplayers" ? entry : ToLower(entry)).c_str());
                 }
 #endif
@@ -998,10 +905,10 @@ int ReadConfig(const char* filename)
         }
     }
 
-    if (Config::GameMode == GAMEMODE_SOFTCORE) {
-        Config::ServerFlags = Config::ServerFlags & ~(SVF_SANDBOX) | SVF_SOFTCORE;
-    } else if (Config::GameMode == GAMEMODE_SANDBOX) {
-        Config::ServerFlags = Config::ServerFlags & ~(SVF_SOFTCORE) | SVF_SANDBOX;
+    if (g_Director->config.GameMode == GAMEMODE_SOFTCORE) {
+        g_Director->config.ServerFlags = g_Director->config.ServerFlags & ~(SVF_SANDBOX) | SVF_SOFTCORE;
+    } else if (g_Director->config.GameMode == GAMEMODE_SANDBOX) {
+        g_Director->config.ServerFlags = g_Director->config.ServerFlags & ~(SVF_SOFTCORE) | SVF_SANDBOX;
     }
 
     f_cfg.close();
@@ -1009,32 +916,32 @@ int ReadConfig(const char* filename)
 #ifdef A2TANGAR_HAT
     // The map order and index come back from server_state.dat, which only the
     // Tangar map rotation writes.
-    server_state.Load();
+    g_Director->server_state.Load();
 
-    if (Config::server_restart_on_map_change) {
-        if (server_state.map_index < static_cast<int>(maps.size())) {
-            Log() << "Setting map index to " << server_state.map_index << " from server state";
-            g_ServerConfig.current_map_index = server_state.map_index; // 0x6D1634
+    if (g_Director->config.server_restart_on_map_change) {
+        if (g_Director->server_state.map_index < static_cast<int>(maps.size())) {
+            Log() << "Setting map index to " << g_Director->server_state.map_index << " from server state";
+            g_Director->server_config.current_map_index = g_Director->server_state.map_index; // 0x6D1634
         } else {
-            Log() << "Saved map index " << server_state.map_index << " is out of range, ignoring";
+            Log() << "Saved map index " << g_Director->server_state.map_index << " is out of range, ignoring";
         }
     }
 #endif
 
-    if (Config::shuffle_maps && g_ServerConfig.current_map_index == 0) { // 0x6D1634
+    if (g_Director->config.shuffle_maps && g_Director->server_config.current_map_index == 0) { // 0x6D1634
         Log() << "Randomizing map order";
         auto device = std::random_device{};
         std::mt19937 generator(device());
         std::shuffle(maps.begin(), maps.end(), generator);
     }
 #ifdef A2TANGAR_HAT
-    else if (!server_state.map_order.empty()) {
-        Log() << "Restoring map order from server state with " << server_state.map_order.size() << " maps";
+    else if (!g_Director->server_state.map_order.empty()) {
+        Log() << "Restoring map order from server state with " << g_Director->server_state.map_order.size() << " maps";
 
         std::unordered_map<std::string, std::size_t> order;
-        order.reserve(server_state.map_order.size());
-        for (std::size_t i = 0; i < server_state.map_order.size(); ++i) {
-            order[server_state.map_order[i]] = i + 1;
+        order.reserve(g_Director->server_state.map_order.size());
+        for (std::size_t i = 0; i < g_Director->server_state.map_order.size(); ++i) {
+            order[g_Director->server_state.map_order[i]] = i + 1;
         }
 
         std::sort(maps.begin(), maps.end(),
@@ -1055,8 +962,8 @@ int ReadConfig(const char* filename)
 
     for (auto& map_and_time : maps) {
         // 0x6D15F0 map_names / 0x6D1618 map_durations appends (AppendMaplist)
-        g_ServerConfig.map_names.push_back(map_and_time.first);
-        g_ServerConfig.map_durations.push_back(map_and_time.second);
+        g_Director->server_config.map_names.push_back(map_and_time.first);
+        g_Director->server_config.map_durations.push_back(map_and_time.second);
     }
 
     return 0;

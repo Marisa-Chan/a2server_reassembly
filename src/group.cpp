@@ -1,4 +1,5 @@
 #include "group.h"
+#include "director.h"
 #include "unit.h"
 #include "game_app.h"
 #include "server.h"
@@ -84,12 +85,12 @@ void Group::Serialize(BinaryArchive& ar) {
         ar >> this->group_id;
 
         ar >> tmp;
-        if (!MapLookup(g_Server->saved_ptr_map, (void *)tmp, *(void**)&this->saved_ptr)) {
+        if (!MapLookup(g_Director->server->saved_ptr_map, (void *)tmp, *(void**)&this->saved_ptr)) {
             this->saved_ptr = 0;
         }
 
         ar >> tmp;
-        if (!MapLookup(g_Server->saved_ptr_map, (void*)tmp, *(void**)&this->owner)) {
+        if (!MapLookup(g_Director->server->saved_ptr_map, (void*)tmp, *(void**)&this->owner)) {
             this->owner = nullptr;
         }
     } else {

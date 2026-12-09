@@ -25,6 +25,7 @@ class CMultiShopShelf;
 class PacketAoeZone;
 class PacketMoveBroadcast;
 struct CLlDriver;
+struct Director;
 class Effect;
 class CHlDriver;
 struct NetClientPeer;
@@ -413,8 +414,6 @@ public:
     uint32_t stat_pkt_num[256];
     uint32_t stat_pkt_size[256];
 
-    static CHlDriver HatConnector;
-
 public:
     CHlDriver(int stats); // 51684b (client: 509343)
     ~CHlDriver(); // 516b44 (client: 5094ca)
@@ -758,6 +757,7 @@ struct CLlDriver {
     uint32_t dplay_is_4;
     char comp_name[256];
     CLlAddress* server_start_addr;
+    Director* director = nullptr;
 
 public:
     A2NetSock* GetClientBySocketId(uint32_t uid); // 5224c4 (client: 511c00)
@@ -866,14 +866,7 @@ public:
 
 
 
-extern CHlDriver g_NetStru1_main;  //6c3a08
-extern CHlDriver g_NetStru1_local; //6b16b0
-
-extern CLlDriver g_CLlDriver; //6d07a0
-extern CLlDriver g_HatLLDriver; //6cdbc0
-
-
-
+extern const GUID Allods2GUID;
 
 // Intentional signature deviation from retail int(const char*, const char*, int).
 void SendWWWReport(const std::string& surl, const std::string& data, int val3); // 4e505f (client: 4ea58f)

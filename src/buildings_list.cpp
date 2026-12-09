@@ -1,4 +1,5 @@
 #include "buildings_list.h"
+#include "director.h"
 #include "building.h"
 #include "inn.h"
 #include "map_stuff.h"
@@ -10,7 +11,7 @@ namespace {
 
 template <typename TargetType>
 TargetType* FindAdjacentOnMap(PosYX yx) {
-    if (MapStuff_Instance == nullptr) {
+    if (g_Director->map == nullptr) {
         return nullptr;
     }
     // Check orthogonal neighbors first, then diagonals. Skipping (0, 0) avoids a
@@ -28,7 +29,7 @@ TargetType* FindAdjacentOnMap(PosYX yx) {
         if (nx < 0 || nx > 255 || ny < 0 || ny > 255) {
             continue;
         }
-        Building* building = MapStuff_Instance->GetBuildingAt(PosYX(static_cast<uint8_t>(nx), static_cast<uint8_t>(ny)).val);
+        Building* building = g_Director->map->GetBuildingAt(PosYX(static_cast<uint8_t>(nx), static_cast<uint8_t>(ny)).val);
         if (building == nullptr) {
             continue;
         }
@@ -83,7 +84,7 @@ Building* BuildingsList::FindNearby(TokenPos* pos) {
 // A2SERVER_PATCH: Shop-only variant of FindNearby to prevent non-shop buildings from hijacking the lookup.
 Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
     PosYX yx = pos->GetYX();
-    if (MapStuff_Instance != nullptr) {
+    if (g_Director->map != nullptr) {
         return FindAdjacentOnMap<Shop>(yx);
     }
     for (Building* building : *this) {
@@ -102,7 +103,7 @@ Shop* BuildingsList::FindNearestShop(TokenPos* pos) {
 // A2SERVER_PATCH: Inn-only variant of FindNearby to prevent non-inn buildings from hijacking the lookup.
 Inn* BuildingsList::FindNearestInn(TokenPos* pos) {
     PosYX yx = pos->GetYX();
-    if (MapStuff_Instance != nullptr) {
+    if (g_Director->map != nullptr) {
         return FindAdjacentOnMap<Inn>(yx);
     }
     for (Building* building : *this) {
@@ -130,7 +131,7 @@ Building* BuildingsList::FindById(uint16_t id) {
 // 557ea5 (client: 535d09) - Get nearest building adjacent to position
 Building* BuildingsList::FindNearbyExact(TokenPos* pos) {
     PosYX yx = pos->GetYX();
-    if (MapStuff_Instance != nullptr) {
+    if (g_Director->map != nullptr) {
         return FindAdjacentOnMap<Building>(yx);
     }
     for (Building* building : *this) {

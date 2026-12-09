@@ -32,6 +32,7 @@ set(A2_SOURCES
   buildings_list.cpp
   cli.cpp
   cmain.cpp
+  director.cpp
   effect.cpp
   eye.cpp
   file.cpp

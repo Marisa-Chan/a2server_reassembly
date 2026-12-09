@@ -1,4 +1,5 @@
 #include "shop_assortment.h"
+#include "director.h"
 
 #include <cmath>
 
@@ -427,25 +428,25 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
             }
         }
 
-        if (g_ServerConfig.gameType != GAME_TYPE_ARENA) {
+        if (g_Director->server_config.gameType != GAME_TYPE_ARENA) {
             Item* item;
 
             item = new Item("Potion Health Regeneration");
             item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
-            item->count = (int16_t)(item->count * Config::shop_potions_factor);
+            item->count = (int16_t)(item->count * g_Director->config.shop_potions_factor);
             item_array.push_back(item);
 
             item = new Item("Potion Medium Healing");
             item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
-            item->count = (int16_t)(item->count * Config::shop_potions_factor);
+            item->count = (int16_t)(item->count * g_Director->config.shop_potions_factor);
             item_array.push_back(item);
 
             item = new Item("Potion Big Healing");
             item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
-            item->count = (int16_t)(item->count * Config::shop_potions_factor);
+            item->count = (int16_t)(item->count * g_Director->config.shop_potions_factor);
             item_array.push_back(item);
         }
 
@@ -454,19 +455,19 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
         item = new Item("Potion Mana Regeneration");
         item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
-            item->count = (int16_t)(item->count * Config::shop_potions_factor);
+            item->count = (int16_t)(item->count * g_Director->config.shop_potions_factor);
         item_array.push_back(item);
 
         item = new Item("Potion Medium Mana");
         item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
-            item->count = (int16_t)(item->count * Config::shop_potions_factor);
+            item->count = (int16_t)(item->count * g_Director->config.shop_potions_factor);
         item_array.push_back(item);
 
         item = new Item("Potion Big Mana");
         item->count = Random1N(50) + 50;
             // imp_increase_potions_in_shops hook: scale the potion stack
-            item->count = (int16_t)(item->count * Config::shop_potions_factor);
+            item->count = (int16_t)(item->count * g_Director->config.shop_potions_factor);
         item_array.push_back(item);
     }
 

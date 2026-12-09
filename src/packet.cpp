@@ -4,7 +4,6 @@
 
 
 
-Packet Packet::Inst;
 
 // 52681f (client: 515651)
 Packet::Packet() {
@@ -50,7 +49,6 @@ uint32_t Packet::GetDataSize() {
 
 
 
-PacketJoin PacketJoin::Inst;
 
 // 526c12 (client: 515aac)
 PacketJoin::PacketJoin() {
@@ -158,7 +156,6 @@ uint32_t PacketJoin::GetDataSize() {
 
 
 
-Packet2Dwords Packet2Dwords::Inst;
 
 // 526b44 (client: 515976)
 Packet2Dwords::Packet2Dwords() {
@@ -188,7 +185,6 @@ uint32_t Packet2Dwords::GetDataSize() {
 }
 
 
-PacketTerrain PacketTerrain::Inst;
 
 // 527346 (client: 516317)
 PacketTerrain::PacketTerrain() {
@@ -233,7 +229,6 @@ uint32_t PacketTerrain::GetDataSize() {
 // ============================================================
 // PacketUnitUpdate
 // ============================================================
-PacketUnitUpdate PacketUnitUpdate::Inst;
 
 // 527987 (client: 516957)
 PacketUnitUpdate::PacketUnitUpdate() {
@@ -342,7 +337,6 @@ uint32_t PacketUnitUpdate::CalcDataSize() {
 // ============================================================
 // PacketUnitRef
 // ============================================================
-PacketWord PacketWord::Inst;
 
 // 5268fc (client: 51572e)
 PacketWord::PacketWord() {
@@ -367,7 +361,6 @@ uint32_t PacketWord::GetDataSize() {
 // ============================================================
 // PacketWordList
 // ============================================================
-PacketGroupOrder PacketGroupOrder::Inst;
 
 // 526924 (client: 515756)
 PacketGroupOrder::PacketGroupOrder() {
@@ -447,7 +440,6 @@ uint32_t PacketGroupOrder::GetDataSize() {
 // ============================================================
 // PacketItemTransfer
 // ============================================================
-PacketItemTransfer PacketItemTransfer::Inst;
 
 // 526a07 (client: 515839)
 PacketItemTransfer::PacketItemTransfer() {
@@ -475,7 +467,6 @@ uint32_t PacketItemTransfer::GetDataSize() {
 // ============================================================
 // PacketEnterGame
 // ============================================================
-PacketEnterGame PacketEnterGame::Inst;
 
 // 526a4f (client: 515881)
 PacketEnterGame::PacketEnterGame() {
@@ -502,7 +493,6 @@ uint32_t PacketEnterGame::GetDataSize() {
 // ============================================================
 // PacketDword
 // ============================================================
-PacketDword PacketDword::Inst;
 
 // 526bb0 (client: 515a16)
 PacketDword::PacketDword() {
@@ -532,7 +522,6 @@ uint32_t PacketDword::GetDataSize() {
 // ============================================================
 // PacketUnitAction
 // ============================================================
-PacketUnitAction PacketUnitAction::Inst;
 
 // 526f68 (client: 515e01) - sets id = 0x6B
 PacketUnitAction::PacketUnitAction() {
@@ -563,7 +552,6 @@ uint32_t PacketUnitAction::GetDataSize() {
 // ============================================================
 // PacketSack
 // ============================================================
-PacketSack PacketSack::Inst;
 
 // 526fc7 (client: 515e94)
 PacketSack::PacketSack() {
@@ -592,7 +580,6 @@ uint32_t PacketSack::GetDataSize() {
 // ============================================================
 // PacketMoveBroadcast
 // ============================================================
-PacketMoveBroadcast PacketMoveBroadcast::Inst;
 
 // 52701f (client: 515f20) - sets id = 0x86
 PacketMoveBroadcast::PacketMoveBroadcast() {
@@ -627,7 +614,6 @@ uint32_t PacketMoveBroadcast::GetDataSize() {
 // ============================================================
 // PacketEffect
 // ============================================================
-PacketEffect PacketEffect::Inst;
 
 // 527093 (client: 515fc8)
 PacketEffect::PacketEffect() {
@@ -657,7 +643,6 @@ uint32_t PacketEffect::GetDataSize() {
 // ============================================================
 // PacketAoeZone
 // ============================================================
-PacketAoeZone PacketAoeZone::Inst;
 
 // 5270f2 (client: 51605b) - sets id = 0x87
 PacketAoeZone::PacketAoeZone() {
@@ -691,7 +676,6 @@ uint32_t PacketAoeZone::GetDataSize() {
 // ============================================================
 // PacketRangedAttack
 // ============================================================
-PacketRangedAttack PacketRangedAttack::Inst;
 
 // 52715f (client: 5160fc)
 PacketRangedAttack::PacketRangedAttack() {
@@ -720,7 +704,6 @@ uint32_t PacketRangedAttack::GetDataSize() {
 // ============================================================
 // PacketFileChunk
 // ============================================================
-PacketFileChunk PacketFileChunk::Inst;
 
 // 5271c0 (client: 516191)
 PacketFileChunk::PacketFileChunk() {
@@ -768,7 +751,6 @@ uint32_t PacketFileChunk::GetDataSize() {
 // ============================================================
 // PacketData
 // ============================================================
-PacketData PacketData::Inst;
 
 // 527283 (client: 516254)
 PacketData::PacketData() {
@@ -815,7 +797,6 @@ uint32_t PacketData::GetDataSize() {
 // ============================================================
 // PacketUnitStateVec
 // ============================================================
-PacketUnitStateVec PacketUnitStateVec::Inst;
 
 // 527415 (client: 5163e6) - sets id = 0x76
 PacketUnitStateVec::PacketUnitStateVec() {
@@ -871,7 +852,6 @@ uint32_t PacketUnitStateVec::GetDataSize() {
 // ============================================================
 // PacketBuildingHp
 // ============================================================
-PacketBuildingHp PacketBuildingHp::Inst;
 
 // 527810 (client: 5167e0) - sets id = 0x82
 PacketBuildingHp::PacketBuildingHp() {
@@ -901,7 +881,6 @@ uint32_t PacketBuildingHp::GetDataSize() {
 // ============================================================
 // PacketUnitEquipment
 // ============================================================
-PacketUnitEquipment PacketUnitEquipment::Inst;
 
 // 52786f (client: 51683f) - sets id = 0
 PacketUnitEquipment::PacketUnitEquipment() {
@@ -948,7 +927,6 @@ uint32_t PacketUnitEquipment::GetDataSize() {
 // ============================================================
 // PacketUnitHp
 // ============================================================
-PacketUnitHp PacketUnitHp::Inst;
 
 // 52792f (client: 5168ff)
 PacketUnitHp::PacketUnitHp() {

@@ -40,7 +40,7 @@
 #include "patch/tangar_log.h"
 #endif
 
-World* g_World; // 6a8b8c
+#include "director.h"
 
 // 5b5855 (client: 5839c5)
 Diplomacy::Diplomacy() {
@@ -609,12 +609,12 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
         if (!attacker->pOwner->is_ai) {
 #ifndef A2CLIENT
             // auto_war_1 hook (5B56EF)
-            if (Config::LogMode & SVL_DIPLOMACY) {
+            if (g_Director->config.LogMode & SVL_DIPLOMACY) {
                 Printf("Player %s (%s) set auto-war to player %s", attacker->pOwner->name.c_str(), "attacker", target->pOwner->name.c_str());
             }
 #endif
-            g_NetStru1_main.SendVisibilityState(attacker->pOwner);
-            g_NetStru1_main.SendVisibilityState(target->pOwner);
+            g_Director->net_main.SendVisibilityState(attacker->pOwner);
+            g_Director->net_main.SendVisibilityState(target->pOwner);
         }
     }
 
@@ -628,12 +628,12 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
         if (!target->pOwner->is_ai) {
 #ifndef A2CLIENT
             // auto_war_2 hook (5B57C6)
-            if (Config::LogMode & SVL_DIPLOMACY) {
+            if (g_Director->config.LogMode & SVL_DIPLOMACY) {
                 Printf("Player %s (%s) set auto-war to player %s", target->pOwner->name.c_str(), "victim", attacker->pOwner->name.c_str());
             }
 #endif
-            g_NetStru1_main.SendVisibilityState(attacker->pOwner);
-            g_NetStru1_main.SendVisibilityState(target->pOwner);
+            g_Director->net_main.SendVisibilityState(attacker->pOwner);
+            g_Director->net_main.SendVisibilityState(target->pOwner);
         }
     }
 
@@ -952,10 +952,10 @@ void World::ProcessTick(PlayersList* players) {
     this->duration5 = (int32_t)this->perf_tick.period64;
     this->total5 += (int32_t)this->perf_tick.period64;
 
-    if (g_Server->script_settings->turn_tracing != 0) {
+    if (g_Director->server->script_settings->turn_tracing != 0) {
         std::string str;
         str = StrFormat("Stats: last turn - %d, average: %d.\n", this->duration5, this->total5 / this->counter);
-        g_NetStru1_main.AnnouncePlayerName(str, nullptr);
+        g_Director->net_main.AnnouncePlayerName(str, nullptr);
     }
 }
 
@@ -997,10 +997,10 @@ void World::ExecuteTriggerActions() {
 
         if (all_pass) {
             this->trigger_results[trigger.trigger_id] = 1;
-            if (trigger.once != 0 && g_Server->script_settings->script_tracing != 0) {
+            if (trigger.once != 0 && g_Director->server->script_settings->script_tracing != 0) {
                 std::string msg;
                 msg = StrFormat("Script: Trigger %d ( %d ifs, %d instants ).\n", trigger.trigger_id, IntSize(*trigger.checks), IntSize(*trigger.actions));
-                g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
+                g_Director->net_main.AnnouncePlayerName(msg, nullptr);
             }
             auto action_it = trigger.actions->begin();
             while (action_it != trigger.actions->end()) {
@@ -1093,11 +1093,11 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
 #ifndef A2CLIENT
         if (target->IsUnit() && target->ai_state != nullptr) {
             target->ai_state->autobuff_spell_id = spell->spell_id;
-            target->ai_state->autobuff_tick = g_Server->tick;
+            target->ai_state->autobuff_tick = g_Director->server->tick;
         }
 #else
         target->ai_state->autobuff_spell_id = spell->spell_id;
-        target->ai_state->autobuff_tick = g_Server->tick;
+        target->ai_state->autobuff_tick = g_Director->server->tick;
 #endif
     }
 
@@ -1308,15 +1308,15 @@ Unit* World::PickRelationUnitNear(uint16_t pos_yx, uint8_t range, Player* owner,
 // Process pending virtual casters and fire their spells into the world.
 // 5b6346 (client: 5844b6)
 void World::ProcessVirtualCasters() {
-    std::list<VirtualCaster*>& vc_list = g_Server->object_lists->virtual_casters_list;
+    std::list<VirtualCaster*>& vc_list = g_Director->server->object_lists->virtual_casters_list;
     auto it = vc_list.begin();
     while (it != vc_list.end()) {
         VirtualCaster* vc = *it++;
-        Spell* spell = g_Server->spells[vc->properties[0]];
+        Spell* spell = g_Director->server->spells[vc->properties[0]];
         uint16_t pos_yx = PosYX{vc->properties[2], vc->properties[3]}.val;
         Unit* unit = this->PickRelationUnitNear(pos_yx, vc->range, vc->pOwner, spell->is_defensive);
         if (unit != nullptr) {
-            g_Server->object_lists->MakeTargetSpellEffect(vc->properties[2], vc->properties[3], unit, vc->properties[0], vc->properties[1]);
+            g_Director->server->object_lists->MakeTargetSpellEffect(vc->properties[2], vc->properties[3], unit, vc->properties[0], vc->properties[1]);
         }
     }
 }
@@ -1354,7 +1354,7 @@ void World::RecordUnitHit(Unit* target, Unit* attacker, int32_t hit_flag) {
     this->action_list.push_back(this->scrape_action);
 
     attacker->ai_state->last_attacker = target;
-    attacker->ai_state->tick = g_Server->tick;
+    attacker->ai_state->tick = g_Director->server->tick;
 
     int32_t dxx = attacker->position->GetXx() - target->position->GetXx();
     int32_t dyy = attacker->position->GetYy() - target->position->GetYy();
@@ -1917,7 +1917,7 @@ void World::DoAutobuff(Unit* unit) {
                 continue;
             }
 
-            int32_t autobuff_backoff = abs((int32_t)other->ai_state->autobuff_tick - g_Server->tick);
+            int32_t autobuff_backoff = abs((int32_t)other->ai_state->autobuff_tick - g_Director->server->tick);
 
             // Bless: requires fighter, no matching enchantment.
             spell = this->GetAutobuffSpell(unit, spell::bless);
@@ -1965,7 +1965,7 @@ void World::DoAutobuff(Unit* unit) {
                 continue;
             }
 
-            int32_t autobuff_backoff = abs((int32_t)other->ai_state->autobuff_tick - g_Server->tick);
+            int32_t autobuff_backoff = abs((int32_t)other->ai_state->autobuff_tick - g_Director->server->tick);
 
             // Protection from air: no matching enchantment.
             spell = this->GetAutobuffSpell(unit, spell::protection_from_air);
@@ -2054,11 +2054,11 @@ void World::DoScriptInstID(int32_t script_id) {
     }
     TriggerAction action = (*this->trigger_actions)[script_id];
 
-    if (g_Server->script_settings->script_tracing != 0) {
+    if (g_Director->server->script_settings->script_tracing != 0) {
         char buf[100];
         sprintf(buf, "Script: Instant %d ( type: %d ).\n", script_id, (int)action.type);
         std::string msg(buf);
-        g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
+        g_Director->net_main.AnnouncePlayerName(msg, nullptr);
     }
 
     if ((action.ref_count & 0xFF) != 0) {
@@ -2145,11 +2145,11 @@ void World::DoScriptInstID(int32_t script_id) {
         case script_action_op::remove_item_from_all:    this->ScriptOP_0x26(&action); break;
         case script_action_op::suspend_group:           this->ScriptOP_0x27(&action); break;
         default: {
-            if (g_Server->script_settings->turn_tracing != 0) {
+            if (g_Director->server->script_settings->turn_tracing != 0) {
                 char buf[100];
                 sprintf(buf, "Script: Bad instant %d.\n", (int)action.type);
                 std::string msg(buf);
-                g_NetStru1_main.AnnouncePlayerName(msg, nullptr);
+                g_Director->net_main.AnnouncePlayerName(msg, nullptr);
             }
         }
     }
@@ -2164,11 +2164,11 @@ void World::ScriptOP_0x01(TriggerAction*) {
 // 5b3b11 (client: 581c81) - Send message
 #ifndef A2CLIENT
 void World::ScriptOP_0x02(TriggerAction* action, Player* actor) {
-    g_NetStru1_main.SendGameEvent(actor, action->data[0], 0);
+    g_Director->net_main.SendGameEvent(actor, action->data[0], 0);
 }
 #else
 void World::ScriptOP_0x02(TriggerAction* action) {
-    g_NetStru1_main.SendGameEvent(nullptr, action->data[0], 0);
+    g_Director->net_main.SendGameEvent(nullptr, action->data[0], 0);
 }
 #endif
 
@@ -2245,7 +2245,7 @@ void World::ScriptOP_0x0a(TriggerAction* action) {
     this->diplomacy.diplomacy[player1_id][player2_id] = (this->diplomacy.diplomacy[player1_id][player2_id] & ~(DIPLO_WAR | DIPLO_ALLIANCE)) + set_diplomacy;
     for (Player* p : this->players_list->list) {
         if (p->player_id == player1_id || p->player_id == player2_id) {
-            g_NetStru1_main.SendVisibilityState(p);
+            g_Director->net_main.SendVisibilityState(p);
         }
     }
 }
@@ -2259,11 +2259,11 @@ void World::ScriptOP_0x0b(TriggerAction* action) {
     }
     #endif
     Item* item = action->unit->inventory->TakeItemById(action->item_id);
-    g_NetStru1_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
+    g_Director->net_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
     if (item) {
         Unit* recipient = (Unit*)action->multi;
         recipient->inventory->PutItemIntoBagAtDefault(item);
-        g_NetStru1_main.SendMonsterInventory(recipient, recipient->pOwner, 0, 0);
+        g_Director->net_main.SendMonsterInventory(recipient, recipient->pOwner, 0, 0);
     }
 }
 
@@ -2273,7 +2273,7 @@ void World::ScriptOP_0x0c(TriggerAction* action) {
     if (item) {
         action->unit->inventory->PutItemIntoBagAtDefault(item);
     }
-    g_NetStru1_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
+    g_Director->net_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
 }
 
 // 5b3f2f (client: 58209f) - Remove item from unit's inventory
@@ -2282,7 +2282,7 @@ void World::ScriptOP_0x0d(TriggerAction* action) {
     if (item) {
         delete item;
     }
-    g_NetStru1_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
+    g_Director->net_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
 }
 
 // 5b408d (client: 5821fd) - kill unit
@@ -2293,7 +2293,7 @@ void World::ScriptOP_0x0e(TriggerAction* action) {
         return;
     }
     #endif
-    g_NetStru1_main.SendHumanoidProps(action->unit, action->unit->pOwner, EQUIP_SLOTS_ALL);
+    g_Director->net_main.SendHumanoidProps(action->unit, action->unit->pOwner, EQUIP_SLOTS_ALL);
 }
 
 // 5b40ba (client: 58222a) - kill unit (same as 0x0e)
@@ -2304,7 +2304,7 @@ void World::ScriptOP_0x0f(TriggerAction* action) {
         return;
     }
     #endif
-    g_NetStru1_main.SendHumanoidProps(action->unit, action->unit->pOwner, EQUIP_SLOTS_ALL);
+    g_Director->net_main.SendHumanoidProps(action->unit, action->unit->pOwner, EQUIP_SLOTS_ALL);
 }
 
 // 5b40e7 (client: 582257) - Phase out unit
@@ -2326,7 +2326,7 @@ void World::ScriptOP_0x12(TriggerAction* action) {
 
 // 5b415a (client: 5822ca) - Change unit's owner
 void World::ScriptOP_0x13(TriggerAction* action) {
-    g_Server->object_lists->TransferUnitOwnership(action->unit, action->player);
+    g_Director->server->object_lists->TransferUnitOwnership(action->unit, action->player);
 }
 
 // 5b41f9 (client: 582369) - Drop all
@@ -2343,14 +2343,14 @@ void World::ScriptOP_0x15(TriggerAction* action) {
 
     uint32_t power = action->data[5] ? action->data[5] : 99;
 
-    g_Server->object_lists->MakeAreaSpellEffect(from_x, from_y, to_x, to_y, spell_id, power);
+    g_Director->server->object_lists->MakeAreaSpellEffect(from_x, from_y, to_x, to_y, spell_id, power);
 }
 
 // 5b4183 (client: 5822f3) - Change group's owner
 void World::ScriptOP_0x16(TriggerAction* action) {
     for (auto pos = action->group->unit_list.begin(); pos != action->group->unit_list.end(); ) {
         Unit* unit = *pos++;
-        g_Server->object_lists->TransferUnitOwnership(unit, action->player);
+        g_Director->server->object_lists->TransferUnitOwnership(unit, action->player);
     }
 }
 
@@ -2364,7 +2364,7 @@ void World::ScriptOP_0x18(TriggerAction* action) {
     uint8_t from_x = action->data[0], from_y = action->data[1];
     uint32_t spell_id = action->data[2];
     uint32_t power = action->data[3];
-    g_Server->object_lists->MakeTargetSpellEffect(from_x, from_y, action->unit, spell_id, power);
+    g_Director->server->object_lists->MakeTargetSpellEffect(from_x, from_y, action->unit, spell_id, power);
 }
 
 // 5b4347 (client: 5824b7) - Set trap: spell=data[0], power=data[1], trigger=(data[2],data[3]), source=(data[4],data[5]), target=(gap[0],gap[4])
@@ -2409,8 +2409,8 @@ void World::ScriptOP_0x1c(TriggerAction* action) {
     Unit* target = (Unit*)action->multi;
     target->inventory->TransferFrom(action->unit->inventory);
     action->unit->inventory = new Inventory();
-    g_NetStru1_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
-    g_NetStru1_main.SendMonsterInventory(target, target->pOwner, 0, 0);
+    g_Director->net_main.SendMonsterInventory(action->unit, action->unit->pOwner, 0, 0);
+    g_Director->net_main.SendMonsterInventory(target, target->pOwner, 0, 0);
 }
 
 // 5b455f (client: 5826cf) - Tile Spell Duration: set duration of spell (data[2]) at tile (data[0], data[1])
@@ -2439,7 +2439,7 @@ void World::ScriptOP_0x1e(TriggerAction* action) {
 
 // 5b4646 (client: 5827b6) - Repop Delay
 void World::ScriptOP_0x1f(TriggerAction* action) {
-    BuildingsList* buildings = g_Server->object_lists->building_list;
+    BuildingsList* buildings = g_Director->server->object_lists->building_list;
     for (Building* b : *buildings) {
         if (b->IsOutpost()) {
             Outpost* outpost = static_cast<Outpost*>(b);
@@ -2479,7 +2479,7 @@ void World::ScriptOP_0x22(TriggerAction* action) {
             action->unit->protections.absorption = action->data[1];
             break;
     }
-    g_NetStru1_main.BroadcastTokenState(action->unit, action->unit->pOwner, 0);
+    g_Director->net_main.BroadcastTokenState(action->unit, action->unit->pOwner, 0);
 }
 
 // 5b382a (client: 58199a) - Set Scenario Variable
@@ -2499,13 +2499,13 @@ void World::ScriptOP_0x24(TriggerAction* action) {
         case 2:
             if (ScenarioGetVar(subobjective_key) != 4) {
                 if (!(ScenarioGetVar(subobjective_key) & 2)) {
-                    g_NetStru1_main.SendGameEvent(nullptr, 0xFD, 0);
+                    g_Director->net_main.SendGameEvent(nullptr, 0xFD, 0);
                 }
                 ScenarioSetVar(subobjective_key, 3);
             }
             break;
         case 4:
-            g_NetStru1_main.SendGameEvent(nullptr, 0xFE, 0);
+            g_Director->net_main.SendGameEvent(nullptr, 0xFE, 0);
             ScenarioSetVar(subobjective_key, 5);
             break;
         default:
@@ -2525,7 +2525,7 @@ void World::ScriptOP_0x26(TriggerAction* action) {
         Item* item = unit->inventory->TakeItemById(action->item_id);
         if (item) {
             delete item;
-            g_NetStru1_main.SendMonsterInventory(unit, unit->pOwner, 0, 0);
+            g_Director->net_main.SendMonsterInventory(unit, unit->pOwner, 0, 0);
         }
     }
 }
@@ -3336,7 +3336,7 @@ void World::ApproachBuilding(Unit* unit_same, Unit* unit) {
         return;
     }
     if (this->map_stuff->GetBuildingAt(unit->ai_state->command_to) != building) {
-        if (g_Server->object_lists == nullptr || g_Server->object_lists->building_list == nullptr || !ListContains(*g_Server->object_lists->building_list, building)) {
+        if (g_Director->server->object_lists == nullptr || g_Director->server->object_lists->building_list == nullptr || !ListContains(*g_Director->server->object_lists->building_list, building)) {
             this->ResetUnitToIdle(unit);
             return;
         }
@@ -4563,7 +4563,7 @@ void World::AiDefendBrain(Group* group) {
     while (it != group->unit_list.end()) {
         Unit* unit = *it++;
         // Only the low words of both counters are compared (5ae8e3 / 5ae8ef MOV AX,DX).
-        int32_t tick16_diff = std::abs((int32_t)(uint16_t)unit->ai_state->tick16 - (int32_t)(uint16_t)g_Server->tick16);
+        int32_t tick16_diff = std::abs((int32_t)(uint16_t)unit->ai_state->tick16 - (int32_t)(uint16_t)g_Director->server->tick16);
         if (unit->hp != unit->hp_max && tick16_diff < 30) {
             this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
         } else {
@@ -4572,7 +4572,7 @@ void World::AiDefendBrain(Group* group) {
             } else if (unit->ai_state->auto_target != nullptr) {
                 this->DoAttackTarget(unit, unit->ai_state->auto_target);
             } else {
-                int32_t tick_diff = std::abs((int32_t)unit->ai_state->tick - g_Server->tick);
+                int32_t tick_diff = std::abs((int32_t)unit->ai_state->tick - g_Director->server->tick);
                 if (unit->hp == unit->hp_max || tick_diff > 9) {
                     if (unit->ai_state->wander_ticks == 0) {
                         if (unit->position->GetYX() == unit->ai_state->anchor_pos && unit->position->IsAtCellCenter()) {
@@ -4871,7 +4871,7 @@ void World::CheckOP_19(TriggerCheck* check) {
 // 5b3525 (client: 581695) - How many buildings this player have
 void World::CheckOP_20(TriggerCheck* check) {
     int32_t count = 0;
-    BuildingsList* buildings = g_Server->object_lists->building_list;
+    BuildingsList* buildings = g_Director->server->object_lists->building_list;
     for (Building* building : *buildings) {
         if (building->pOwner == check->player && building->hp > 0) {
             count += 1;

@@ -1,4 +1,5 @@
 #include "spell_effect.h"
+#include "director.h"
 
 #include <cmath>
 
@@ -184,7 +185,7 @@ void PointEffect::FinishHit() {
 
             if (attacker != nullptr && this->caster != nullptr &&
                 this->caster->pOwner != nullptr && attacker->pOwner != nullptr) {
-                g_World->RecordUnitHit(this->caster, attacker, 0);
+                g_Director->world->RecordUnitHit(this->caster, attacker, 0);
             }
         }
     }
@@ -223,7 +224,7 @@ void PointEffect::Serialize(BinaryArchive& ar) {
         uint32_t key;
         ar.Read(&key, sizeof(key));
         void* found;
-        if (MapLookup(g_Server->saved_ptr_map, reinterpret_cast<void*>(key), found)) {
+        if (MapLookup(g_Director->server->saved_ptr_map, reinterpret_cast<void*>(key), found)) {
             this->target = static_cast<Unit*>(found);
         } else {
             this->target = nullptr;
@@ -291,8 +292,8 @@ void AreaEffect::DamageUnit(Unit* unit) {
     }
 
     if (this->caster->pOwner != nullptr && unit->pOwner != nullptr) {
-        if (g_Server->multiplayer == 0 || !this->caster->pOwner->is_ai || unit->pOwner->is_ai) {
-            g_World->RecordUnitHit(this->caster, unit, 1);
+        if (g_Director->server->multiplayer == 0 || !this->caster->pOwner->is_ai || unit->pOwner->is_ai) {
+            g_Director->world->RecordUnitHit(this->caster, unit, 1);
         }
     }
 }
@@ -332,16 +333,16 @@ void AreaEffect::ApplyRadiusRing() {
     int32_t radius = this->radius;
     for (int32_t dx = x - radius; dx <= x + radius; dx++) {
         for (int32_t dy = y - radius; dy <= y + radius; dy++) {
-            MapStuff_Instance->PlaceAreaEffectAt(this, dx, dy);
+            g_Director->map->PlaceAreaEffectAt(this, dx, dy);
         }
     }
-    g_NetStru1_main.SendAreaEffect(this, 0);
+    g_Director->net_main.SendAreaEffect(this, 0);
     this->zone_active = 0;
 }
 
 // 5384ff (client: 5224fa)
 void AreaEffect::BroadcastAndApply() {
-    g_NetStru1_main.SendAreaEffect(this, 1);
+    g_Director->net_main.SendAreaEffect(this, 1);
 
     bool spread_damage = false;
     if (dynamic_cast<const DirectDamage*>(this->effect) != nullptr) {
@@ -354,12 +355,12 @@ void AreaEffect::BroadcastAndApply() {
     for (int32_t dx = x - radius; dx <= x + radius; dx++) {
         for (int32_t dy = y - radius; dy <= y + radius; dy++) {
             uint16_t yx = PosYX(dx, dy).val;
-            this->DamageUnit(MapStuff_Instance->GetSmallUnitAt(yx));
-            this->DamageUnit(MapStuff_Instance->GetLargeUnitAt(yx));
-            this->DamageUnit(MapStuff_Instance->GetBuildingUnitAt(dx, dy));
+            this->DamageUnit(g_Director->map->GetSmallUnitAt(yx));
+            this->DamageUnit(g_Director->map->GetLargeUnitAt(yx));
+            this->DamageUnit(g_Director->map->GetBuildingUnitAt(dx, dy));
             if (spread_damage) {
                 this->ApplyCellLayer(dx, dy);
-                MapStuff_Instance->BlockCell(dx, dy);
+                g_Director->map->BlockCell(dx, dy);
             }
         }
     }
@@ -369,28 +370,28 @@ void AreaEffect::BroadcastAndApply() {
 // 538137 (client: 522160)
 void AreaEffect::ApplyAtCell(uint8_t x, uint8_t y, bool spread_damage) {
     uint16_t yx = PosYX(x, y).val;
-    Unit* unit = MapStuff_Instance->GetBuildingUnitAt(x, y);
-    if (unit != nullptr && (MapStuff_Instance->obstacle_map[yx].bits & obstacle_flag::structure) != 0) {
+    Unit* unit = g_Director->map->GetBuildingUnitAt(x, y);
+    if (unit != nullptr && (g_Director->map->obstacle_map[yx].bits & obstacle_flag::structure) != 0) {
         return;
     }
 
     if (this->itemDataID == spell::wall_of_earth) {
-        if (MapStuff_Instance->GetUnitAt(yx) == nullptr) {
-            MapStuff_Instance->RegisterAreaEffectAt(this, x, y);
+        if (g_Director->map->GetUnitAt(yx) == nullptr) {
+            g_Director->map->RegisterAreaEffectAt(this, x, y);
         }
         return;
     }
 
-    MapStuff_Instance->RegisterAreaEffectAt(this, x, y);
+    g_Director->map->RegisterAreaEffectAt(this, x, y);
     this->ApplyCellLayer(x, y);
     if (spread_damage) {
-        MapStuff_Instance->BlockCell(x, y);
+        g_Director->map->BlockCell(x, y);
     }
 }
 
 // 53868d (client: 52267c)
 void AreaEffect::ApplyCellLayer(uint8_t x, uint8_t y) {
-    AreaEffect** layers = MapStuff_Instance->GetAreaEffectsAt(PosYX(x, y).val);
+    AreaEffect** layers = g_Director->map->GetAreaEffectsAt(PosYX(x, y).val);
     if (layers == nullptr) {
         return;
     }
@@ -399,36 +400,36 @@ void AreaEffect::ApplyCellLayer(uint8_t x, uint8_t y) {
     case spell::wall_of_fire:
         if (layers[AreaEffect::LAYER_POISON] != nullptr) {
             AreaEffect* layer = layers[AreaEffect::LAYER_POISON];
-            MapStuff_Instance->PlaceAreaEffectAt(layer, x, y);
-            g_NetStru1_main.SendAreaEffect(layer, 0);
+            g_Director->map->PlaceAreaEffectAt(layer, x, y);
+            g_Director->net_main.SendAreaEffect(layer, 0);
         }
         if (layers[AreaEffect::LAYER_CLEARED_BY_FIRE] != nullptr) {
             AreaEffect* layer = layers[AreaEffect::LAYER_CLEARED_BY_FIRE];
-            MapStuff_Instance->PlaceAreaEffectAt(layer, x, y);
-            g_NetStru1_main.SendAreaEffect(layer, 0);
+            g_Director->map->PlaceAreaEffectAt(layer, x, y);
+            g_Director->net_main.SendAreaEffect(layer, 0);
         }
         break;
     case spell::poison_cloud:
         if (layers[AreaEffect::LAYER_FIRE] != nullptr) {
             AreaEffect* layer = layers[AreaEffect::LAYER_POISON];
-            MapStuff_Instance->PlaceAreaEffectAt(layer, x, y);
-            g_NetStru1_main.SendAreaEffect(layer, 0);
+            g_Director->map->PlaceAreaEffectAt(layer, x, y);
+            g_Director->net_main.SendAreaEffect(layer, 0);
         }
         break;
     case spell::darkness:
         if (layers[AreaEffect::LAYER_LIGHT] != nullptr) {
-            MapStuff_Instance->PlaceAreaEffectAt(layers[AreaEffect::LAYER_DARKNESS], x, y);
+            g_Director->map->PlaceAreaEffectAt(layers[AreaEffect::LAYER_DARKNESS], x, y);
             AreaEffect* layer = layers[AreaEffect::LAYER_LIGHT];
-            MapStuff_Instance->PlaceAreaEffectAt(layer, x, y);
-            g_NetStru1_main.SendAreaEffect(layer, 0);
+            g_Director->map->PlaceAreaEffectAt(layer, x, y);
+            g_Director->net_main.SendAreaEffect(layer, 0);
         }
         break;
     case spell::light:
         if (layers[AreaEffect::LAYER_DARKNESS] != nullptr) {
-            MapStuff_Instance->PlaceAreaEffectAt(layers[AreaEffect::LAYER_LIGHT], x, y);
+            g_Director->map->PlaceAreaEffectAt(layers[AreaEffect::LAYER_LIGHT], x, y);
             AreaEffect* layer = layers[AreaEffect::LAYER_DARKNESS];
-            MapStuff_Instance->PlaceAreaEffectAt(layer, x, y);
-            g_NetStru1_main.SendAreaEffect(layer, 0);
+            g_Director->map->PlaceAreaEffectAt(layer, x, y);
+            g_Director->net_main.SendAreaEffect(layer, 0);
         }
         break;
     }
@@ -452,7 +453,7 @@ void AreaEffect::ApplyAroundPosition() {
             }
         }
     }
-    g_NetStru1_main.SendAreaEffect(this, 1);
+    g_Director->net_main.SendAreaEffect(this, 1);
     this->zone_active = 1;
 }
 
@@ -471,7 +472,7 @@ void AreaEffect::ApplyWaveDistribution() {
     for (int32_t i = 0; i < wave.count; i++) {
         this->ApplyAtCell(x + wave.x_mult * wave.x_offsets[i], y + wave.y_mult * wave.y_offsets[i], spread_damage);
     }
-    g_NetStru1_main.SendAreaEffect(this, 1);
+    g_Director->net_main.SendAreaEffect(this, 1);
     this->zone_active = 1;
 }
 
@@ -501,11 +502,11 @@ void AreaEffect::TickAcidBlizzard() {
         uint8_t ny = y + wave.y_mult * wave.y_offsets[i];
         this->effect->typeId = this->itemDataID * 2 + 9;
         if (this->effect->position->ClampToMap(nx, ny)) {
-            g_NetStru1_main.BroadcastEffectMove(this->effect, packet_type);
+            g_Director->net_main.BroadcastEffectMove(this->effect, packet_type);
             uint16_t yx = PosYX(nx, ny).val;
-            this->DamageUnit(MapStuff_Instance->GetSmallUnitAt(yx));
-            this->DamageUnit(MapStuff_Instance->GetLargeUnitAt(yx));
-            this->DamageUnit(MapStuff_Instance->GetBuildingUnitAt(nx, ny));
+            this->DamageUnit(g_Director->map->GetSmallUnitAt(yx));
+            this->DamageUnit(g_Director->map->GetLargeUnitAt(yx));
+            this->DamageUnit(g_Director->map->GetBuildingUnitAt(nx, ny));
         }
     }
     this->wave_step++;
@@ -587,9 +588,9 @@ void AreaEffect::ProcessEffects() {
         int32_t radius = this->radius;
         for (int32_t dx = -radius; dx <= radius; dx++) {
             for (int32_t dy = -radius; dy <= radius; dy++) {
-                if (MapStuff_Instance->CanApplyAreaEffect(this, x + dx, y + dy)) {
+                if (g_Director->map->CanApplyAreaEffect(this, x + dx, y + dy)) {
                     uint16_t yx = ((y + dy) << 8) | (x + dx);
-                    Unit* unit = MapStuff_Instance->GetUnitAt(yx);
+                    Unit* unit = g_Director->map->GetUnitAt(yx);
                     this->DamageUnit(unit);
                 }
             }
@@ -662,7 +663,7 @@ void SpellTransport::ProcessEffects() {
     this->duration--;
     if (this->duration < 1) {
         SpellEffect* effect = (this->spell_effect != nullptr) ? this->spell_effect : this->area_effect;
-        g_Server->object_lists->effects_list->list.push_back(effect);
+        g_Director->server->object_lists->effects_list->list.push_back(effect);
         this->spell_effect = nullptr;
         this->area_effect = nullptr;
         this->expired = 1;

@@ -1,4 +1,5 @@
 #include "outpost.h"
+#include "director.h"
 
 #include "game_app.h"
 #include "group.h"
@@ -159,7 +160,7 @@ void Outpost::RestoreOriginalUnits(Group* group) {
 
     while (unit_original != nullptr) {
         // Detach the original unit from the server's global unit list.
-        std::list<Unit*>& server_units = g_Server->object_lists->units_list->unit_list;
+        std::list<Unit*>& server_units = g_Director->server->object_lists->units_list->unit_list;
         auto found = ListFind(server_units, unit_original);
         if (found != server_units.end()) {
             server_units.erase(found);
@@ -182,10 +183,10 @@ void Outpost::RestoreOriginalUnits(Group* group) {
         if (placed != 0) {
             this->is_awaiting_repop = 0;
             this->repop_countdown = this->repop_delay;
-            g_ServerUnits->AddTailTokenId(unit_original);
+            g_Director->server_units->AddTailTokenId(unit_original);
             group->AddUnit(unit_original);
             this->pOwner->unit_list->AddTail(unit_original);
-            g_NetStru1_main.SendUnitUpdate(unit_original, nullptr,
+            g_Director->net_main.SendUnitUpdate(unit_original, nullptr,
                                 UNIT_UPD_NAME | UNIT_UPD_HP | UNIT_UPD_MP | UNIT_UPD_HP_MP_MAX | UNIT_UPD_DIR_POS | UNIT_UPD_TYPE_FACE | UNIT_UPD_OWNER | UNIT_UPD_SERVER_ID,
                                 EQUIP_SLOTS_ALL, 0, 0);
         }
@@ -196,8 +197,8 @@ void Outpost::RestoreOriginalUnits(Group* group) {
 
     group->has_quest_kill = this->has_quest_kill;
     group->has_quest_intercept = this->has_quest_intercept;
-    g_World->PlaceRespawnedGroup(group, 0);
+    g_Director->world->PlaceRespawnedGroup(group, 0);
     if (this->script_id >= 0) {
-        g_World->DoScriptInstID(this->script_id);
+        g_Director->world->DoScriptInstID(this->script_id);
     }
 }

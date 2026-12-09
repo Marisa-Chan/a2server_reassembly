@@ -1,4 +1,5 @@
 #include "kick_char.h"
+#include "../director.h"
 
 #include <string>
 
@@ -19,26 +20,26 @@ void KickPlayer(Player* player, bool silent) {
     }
 
     if (player->main_unit != nullptr) {
-        g_Server->SaveCharacter(player->main_unit);
+        g_Director->server->SaveCharacter(player->main_unit);
     }
 
-    NetClientPeer* node = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+    NetClientPeer* node = g_Director->net_main.GetClientByPlayerID(player->player_id);
     if (node != nullptr) {
-        g_NetStru1_main.DisconnectClient(node);
-        g_NetStru1_main.ProcessConnections();
+        g_Director->net_main.DisconnectClient(node);
+        g_Director->net_main.ProcessConnections();
     }
 
     if (!silent && (player->flags & GMF_INVISIBLE) != GMF_INVISIBLE) {
-        g_NetStru1_main.AnnouncePlayer(player);
+        g_Director->net_main.AnnouncePlayer(player);
     }
-    player->drop_deadline_tick16 = (g_Server->tick16 > 1) ? (g_Server->tick16 - 1) : 1;
-    g_PlayersList->ProcessPlayerTimeouts();
+    player->drop_deadline_tick16 = (g_Director->server->tick16 > 1) ? (g_Director->server->tick16 - 1) : 1;
+    g_Director->players->ProcessPlayerTimeouts();
 }
 
 // Port of zxmgr::KickAll / KickAllSilent: kick every non-AI player except
 // `except_player` (may be null).
 void TangarKickAll(Player* except_player, bool silent) {
-    for (auto pos = g_PlayersList->list.begin(); pos != g_PlayersList->list.end();) {
+    for (auto pos = g_Director->players->list.begin(); pos != g_Director->players->list.end();) {
         Player* other = *pos++;
         if (other != nullptr && other != except_player && !other->is_ai) {
             KickPlayer(other, silent);
@@ -53,21 +54,21 @@ void DisconnectPlayer(Player* player) {
         return;
     }
 
-    g_Server->SaveCharacter(player->main_unit);
+    g_Director->server->SaveCharacter(player->main_unit);
 
-    NetClientPeer* node = g_NetStru1_main.GetClientByPlayerID(player->player_id);
+    NetClientPeer* node = g_Director->net_main.GetClientByPlayerID(player->player_id);
     if (node == nullptr) {
         return;
     }
 
-    g_NetStru1_main.AnnouncePlayer(player);
-    g_NetStru1_main.ProcessConnections();
+    g_Director->net_main.AnnouncePlayer(player);
+    g_Director->net_main.ProcessConnections();
 }
 
 // Port of zxmgr::FindByNickname: match a player by name; AI names are stored
 // in CP-866 and get converted before comparing.
 Player* FindPlayerByNickname(const char* nickname) {
-    for (Player* other : g_PlayersList->list) {
+    for (Player* other : g_Director->players->list) {
         if (other == nullptr) {
             continue;
         }

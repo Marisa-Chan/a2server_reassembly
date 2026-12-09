@@ -1,4 +1,5 @@
 #include <filesystem>
+#include "director.h"
 #include "players_list.h"
 #include "player.h"
 
@@ -38,12 +39,12 @@ static void DetachPlayerOwnedTokens(Player* player) {
             }
         }
     };
-    clear_unit_owner(g_ServerUnits);
-    clear_unit_owner(g_UnitPool);
-    if (g_Server != nullptr && g_Server->object_lists != nullptr) {
-        clear_unit_owner(g_Server->object_lists->units_list);
-        if (g_Server->object_lists->building_list != nullptr) {
-            for (Building* bld : *g_Server->object_lists->building_list) {
+    clear_unit_owner(g_Director->server_units);
+    clear_unit_owner(g_Director->unit_pool);
+    if (g_Director->server != nullptr && g_Director->server->object_lists != nullptr) {
+        clear_unit_owner(g_Director->server->object_lists->units_list);
+        if (g_Director->server->object_lists->building_list != nullptr) {
+            for (Building* bld : *g_Director->server->object_lists->building_list) {
                 if (bld != nullptr && bld->pOwner == player) {
                     bld->pOwner = nullptr;
                 }
@@ -54,8 +55,8 @@ static void DetachPlayerOwnedTokens(Player* player) {
 #endif
             }
         }
-        if (g_Server->object_lists->sack_list != nullptr) {
-            for (Sack* sack : g_Server->object_lists->sack_list->list) {
+        if (g_Director->server->object_lists->sack_list != nullptr) {
+            for (Sack* sack : g_Director->server->object_lists->sack_list->list) {
                 if (sack != nullptr && sack->pOwner == player) {
                     sack->pOwner = nullptr;
                 }
@@ -77,7 +78,7 @@ void PlayersList::AddPlayer(Player* player) {
 
     // AI players start at 1, human players start at 16.
     int32_t new_id = 1;
-    if (!player->is_ai && g_Server->multiplayer != 0 && player->name != "Self") {
+    if (!player->is_ai && g_Director->server->multiplayer != 0 && player->name != "Self") {
         new_id = 16;
     }
 
@@ -109,8 +110,8 @@ void PlayersList::AddPlayer(Player* player) {
 
     this->list.push_back(player);
 
-    if (g_World != nullptr) {
-        g_World->diplomacy.RegisterPlayer(player);
+    if (g_Director->world != nullptr) {
+        g_Director->world->diplomacy.RegisterPlayer(player);
     }
 }
 
@@ -212,7 +213,7 @@ int PlayersList::CountCD() {
 
 // 53636e (client: none) - checks if team play is already started
 int PlayersList::AreTeamsStarted() {
-    if (g_ServerConfig.gameType != GAME_TYPE_TEAMPLAY) {
+    if (g_Director->server_config.gameType != GAME_TYPE_TEAMPLAY) {
         return 1;
     }
 
@@ -256,13 +257,13 @@ void PlayersList::ProcessPlayerTimeouts() {
                 // Timer expired.
                 // part_of_camp hook (534E87): forced save upon AFK
                 // deactivation ("autosave upon camping")
-                g_Server->SaveCharacter(player->main_unit);
+                g_Director->server->SaveCharacter(player->main_unit);
                 player->Deactivate();
                 player->drop_deadline_tick16--;
                 player->afk_expire_tick = 0;
             } else if (now - player->afk_notify_tick >= 5000) {
                 // Send countdown notification every 5 seconds.
-                g_NetStru1_main.SendTeamNotify(0xE, (player->afk_expire_tick - now) / 1000, player);
+                g_Director->net_main.SendTeamNotify(0xE, (player->afk_expire_tick - now) / 1000, player);
                 player->afk_notify_tick += 5000;
             }
         }
@@ -273,15 +274,15 @@ void PlayersList::ProcessPlayerTimeouts() {
         }
 
         // Check if player has timed out.
-        if (0 < player->drop_deadline_tick16 && player->drop_deadline_tick16 < g_Server->tick16) {
+        if (0 < player->drop_deadline_tick16 && player->drop_deadline_tick16 < g_Director->server->tick16) {
             // part_of_disconnect hook (534F4C): always save the character on
             // the 5-minute disconnect timeout (anti-dupe); the vanilla save
             // below is skipped (the hook jumps past it).
             if (player->main_unit != nullptr) {
-                g_Server->SaveCharacter(player->main_unit);
+                g_Director->server->SaveCharacter(player->main_unit);
             }
             if (player->is_in_world != 0) {
-                g_QuestMap.RemovePlayerQuests(player->player_id);
+                g_Director->quest_map.RemovePlayerQuests(player->player_id);
 
                 // Remove all units from map and move to dead pool.
                 std::list<Unit*>* unit_list = nullptr;
@@ -297,12 +298,12 @@ void PlayersList::ProcessPlayerTimeouts() {
                     }
 
                     while (unit != nullptr) {
-                        MapStuff_Instance->AddUnitToMap(unit);
+                        g_Director->map->AddUnitToMap(unit);
 
                         // Remove from global active unit list (g_ServerUnits).
-                        auto found = ListFind(g_ServerUnits->unit_list, unit);
-                        if (found != g_ServerUnits->unit_list.end()) {
-                            g_ServerUnits->unit_list.erase(found);
+                        auto found = ListFind(g_Director->server_units->unit_list, unit);
+                        if (found != g_Director->server_units->unit_list.end()) {
+                            g_Director->server_units->unit_list.erase(found);
                         }
 
                         unit->pOwner = nullptr;
@@ -319,8 +320,8 @@ void PlayersList::ProcessPlayerTimeouts() {
                             BldIdSet_Unset(unit->building_id);
                             unit->building_id = 0;
                         }
-                        if (!ListContains(g_UnitPool->unit_list, unit)) {
-                            g_UnitPool->AddTail(unit);
+                        if (!ListContains(g_Director->unit_pool->unit_list, unit)) {
+                            g_Director->unit_pool->AddTail(unit);
                         }
 
                         // Advance to next unit.
@@ -337,7 +338,7 @@ void PlayersList::ProcessPlayerTimeouts() {
 
                 // Remove main_unit from server's units_list.
                 if (player->main_unit != nullptr) {
-                    UnitList* srv_units = g_Server->object_lists->units_list;
+                    UnitList* srv_units = g_Director->server->object_lists->units_list;
                     auto found = ListFind(srv_units->unit_list, player->main_unit);
                     if (found != srv_units->unit_list.end()) {
                         srv_units->unit_list.erase(found);
@@ -345,37 +346,37 @@ void PlayersList::ProcessPlayerTimeouts() {
                             BldIdSet_Unset(player->main_unit->building_id);
                             player->main_unit->building_id = 0;
                         }
-                        if (!ListContains(g_UnitPool->unit_list, player->main_unit)) {
-                            g_UnitPool->AddTail(player->main_unit);
+                        if (!ListContains(g_Director->unit_pool->unit_list, player->main_unit)) {
+                            g_Director->unit_pool->AddTail(player->main_unit);
                         }
                     }
                 }
             }
 
             // Team mode: handle rune holder leaving.
-            if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 int32_t opposite_team = 1 - player->team;
-                int32_t rune_holder = g_Server->ctf_carrying[opposite_team];
+                int32_t rune_holder = g_Director->server->ctf_carrying[opposite_team];
                 if (rune_holder == player->player_id) {
-                    g_Server->UpdateQuestRune(opposite_team, 0);
-                    g_NetStru1_main.SendTeamState(0);
-                    g_NetStru1_main.SendTeamNotify(0x101 - player->team, 0, nullptr);
+                    g_Director->server->UpdateQuestRune(opposite_team, 0);
+                    g_Director->net_main.SendTeamState(0);
+                    g_Director->net_main.SendTeamNotify(0x101 - player->team, 0, nullptr);
                 }
             }
 
             // Add login to FileList if not already present.
             uint32_t already_in_list = 0;
-            for (int32_t i = 0; i < IntSize(g_Server->FileList); i++) {
-                if (strcmp(g_Server->FileList[i].c_str(), player->login.c_str()) == 0) {
+            for (int32_t i = 0; i < IntSize(g_Director->server->FileList); i++) {
+                if (strcmp(g_Director->server->FileList[i].c_str(), player->login.c_str()) == 0) {
                     already_in_list = 1;
                 }
             }
             if (!already_in_list) {
-                g_Server->FileList.push_back(player->login);
+                g_Director->server->FileList.push_back(player->login);
             }
 
-            g_Server->HatKeepaliveTick();
-            g_NetStru1_main.SendInfoPacket(PLAYER_LEFT, player->player_id, 0, nullptr);
+            g_Director->server->HatKeepaliveTick();
+            g_Director->net_main.SendInfoPacket(PLAYER_LEFT, player->player_id, 0, nullptr);
             // imp_PIdel hook (535439): drop the per-player info, so no record keeps
             // a dangling Player* (ServerTic walks the records every tick).
             PI_Delete(player);
@@ -394,10 +395,10 @@ void PlayersList::ProcessPlayerTimeouts() {
             DetachPlayerOwnedTokens(player);
             delete player;
 
-            g_Server->UpdateHatAnnounce();
+            g_Director->server->UpdateHatAnnounce();
 
             // Team mode: check if either team is now empty.
-            if (g_ServerConfig.gameType == GAME_TYPE_TEAMPLAY) {
+            if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                 int32_t team_counts[2] = {0, 0};
                 for (Player* p : this->list) {
                     if (!p->is_ai) {
@@ -406,9 +407,9 @@ void PlayersList::ProcessPlayerTimeouts() {
                 }
 
                 if (team_counts[0] == 0) {
-                    g_Server->SignalGameStart(3);
+                    g_Director->server->SignalGameStart(3);
                 } else if (team_counts[1] == 0) {
-                    g_Server->SignalGameStart(4);
+                    g_Director->server->SignalGameStart(4);
                 }
             }
         }
@@ -433,28 +434,28 @@ void PlayersList::ProcessPlayerTimeouts() {
         }
 
         // Check if player has timed out.
-        if (0 < player->drop_deadline_tick16 && player->drop_deadline_tick16 < g_Server->tick16) {
+        if (0 < player->drop_deadline_tick16 && player->drop_deadline_tick16 < g_Director->server->tick16) {
             if (player->is_in_world != 0) {
                 // Tournament mode: save player's main unit.
-                if (g_Server->multiplayer != 0 && player->main_unit != nullptr) {
-                    g_Server->SaveCharacter(player->main_unit);
+                if (g_Director->server->multiplayer != 0 && player->main_unit != nullptr) {
+                    g_Director->server->SaveCharacter(player->main_unit);
                 }
 
-                g_QuestMap.RemovePlayerQuests(player->player_id);
+                g_Director->quest_map.RemovePlayerQuests(player->player_id);
 
                 for (auto upos = player->unit_list->unit_list.begin(); upos != player->unit_list->unit_list.end(); ) {
                     Unit* unit = *upos++;
-                    MapStuff_Instance->AddUnitToMap(unit);
+                    g_Director->map->AddUnitToMap(unit);
 
-                    auto found_it = ListFind(g_ServerUnits->unit_list, unit);
-                    if (found_it != g_ServerUnits->unit_list.end()) {
-                        g_ServerUnits->unit_list.erase(found_it);
+                    auto found_it = ListFind(g_Director->server_units->unit_list, unit);
+                    if (found_it != g_Director->server_units->unit_list.end()) {
+                        g_Director->server_units->unit_list.erase(found_it);
                     }
 
                     unit->pOwner = nullptr;
                     unit->hp = -600;
                     unit->decay = Unit::DECAY_REMOVED;
-                    g_UnitPool->AddTail(unit);
+                    g_Director->unit_pool->AddTail(unit);
                 }
 
                 // Clear all groups.
@@ -463,13 +464,13 @@ void PlayersList::ProcessPlayerTimeouts() {
 
             if (!player->login.empty()) {
                 char buf[260];
-                sprintf(buf, "%schr\\%s\\lockflag", g_ServerConfig.chr_base.c_str(), player->login.c_str());
+                sprintf(buf, "%schr\\%s\\lockflag", g_Director->server_config.chr_base.c_str(), player->login.c_str());
 
                 std::error_code ec;
                 std::filesystem::remove(buf, ec);
             }
 
-            g_NetStru1_main.SendInfoPacket(PLAYER_LEFT, player->player_id, 0, nullptr);
+            g_Director->net_main.SendInfoPacket(PLAYER_LEFT, player->player_id, 0, nullptr);
 
             LogMessage("Player " + player->name + " disconnected.");
 
@@ -486,7 +487,7 @@ void PlayersList::ProcessPlayerTimeouts() {
             DetachPlayerOwnedTokens(player);
             delete player;
 
-            g_Server->UpdateHatAnnounce();
+            g_Director->server->UpdateHatAnnounce();
         }
     }
 }
@@ -533,7 +534,7 @@ void PlayersList::Serialize(BinaryArchive& ar) {
         ar >> this->next_player_id;
     }
 
-    g_Server->saved_ptr_map[nullptr] = nullptr;
+    g_Director->server->saved_ptr_map[nullptr] = nullptr;
 
     if (ar.IsStoring()) {
         ar << IntSize(this->list);

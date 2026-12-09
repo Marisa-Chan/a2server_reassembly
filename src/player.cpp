@@ -1,4 +1,5 @@
 #include "player.h"
+#include "director.h"
 
 #include <cstring>
 #include "game_app.h"
@@ -132,7 +133,7 @@ void Player::Serialize(BinaryArchive& ar) {
         this->main_unit = (Human*)(uintptr_t)raw;
 
         ar >> raw;
-        g_Server->saved_ptr_map[(void*)(uintptr_t)raw] = (void*)this;
+        g_Director->server->saved_ptr_map[(void*)(uintptr_t)raw] = (void*)this;
 
         ar.Read(this->kill_stats, 0xA00);
     }
@@ -143,7 +144,7 @@ void Player::Serialize(BinaryArchive& ar) {
     if (ar.IsLoading()) {
         // Resolve raw main_unit pointer via the server's pointer-remap table.
         void* remapped = nullptr;
-        if (MapLookup(g_Server->saved_ptr_map, (void*)this->main_unit, remapped)) {
+        if (MapLookup(g_Director->server->saved_ptr_map, (void*)this->main_unit, remapped)) {
             this->main_unit = (Human*)remapped;
         } else {
             this->main_unit = nullptr;
@@ -166,8 +167,8 @@ void Player::Serialize(BinaryArchive& ar) {
 // 53442f (client: 51fbc2)
 Player::~Player() {
     // Unregister from world: clear presence flag at diplomacy[0][player_id]
-    if (g_World) {
-        g_World->diplomacy.diplomacy[0][(int16_t)this->player_id] = 0;
+    if (g_Director->world) {
+        g_Director->world->diplomacy.diplomacy[0][(int16_t)this->player_id] = 0;
     }
 
     if (this->unit_list) {
@@ -211,7 +212,7 @@ void Player::AddMoney(int32_t amount, uint32_t notify_flag) {
         } else {
             this->money = static_cast<int32_t>(updated);
         }
-        g_NetStru1_main.SendInfoPacket(MONEY_UPDATE, this->money, notify_flag, this);
+        g_Director->net_main.SendInfoPacket(MONEY_UPDATE, this->money, notify_flag, this);
         return;
     }
 
@@ -235,15 +236,15 @@ void Player::AddMoney(int32_t amount, uint32_t notify_flag) {
     }
 
     if (this->main_unit != nullptr && this->main_unit->position != nullptr && leftover != 0 &&
-        g_Server != nullptr && g_Server->object_lists != nullptr && g_Server->object_lists->sack_list != nullptr) {
-        TokenPos pos(this->main_unit->position->x, this->main_unit->position->y, MapStuff_Instance);
-        g_Server->object_lists->sack_list->DumpInventoryAt(&pos, nullptr, static_cast<int>(leftover), 0);
+        g_Director->server != nullptr && g_Director->server->object_lists != nullptr && g_Director->server->object_lists->sack_list != nullptr) {
+        TokenPos pos(this->main_unit->position->x, this->main_unit->position->y, g_Director->map);
+        g_Director->server->object_lists->sack_list->DumpInventoryAt(&pos, nullptr, static_cast<int>(leftover), 0);
     }
 
-    g_NetStru1_main.SendInfoPacket(MONEY_UPDATE, this->money, notify_flag, this);
+    g_Director->net_main.SendInfoPacket(MONEY_UPDATE, this->money, notify_flag, this);
 #else
     this->money += amount;
-    g_NetStru1_main.SendInfoPacket(MONEY_UPDATE, this->money, notify_flag, this);
+    g_Director->net_main.SendInfoPacket(MONEY_UPDATE, this->money, notify_flag, this);
 #endif
 }
 
@@ -260,9 +261,9 @@ void Player::ResetAfkTimer() {
     if (this->afk_expire_tick != 0) {
         this->afk_expire_tick = 0;
         this->afk_notify_tick = 0;
-        g_NetStru1_main.SendTeamNotify(0xf, 0, this);
+        g_Director->net_main.SendTeamNotify(0xf, 0, this);
         // cancel_camp hook (534B59)
-        if (Config::LogMode & SVL_CAMPING) {
+        if (g_Director->config.LogMode & SVL_CAMPING) {
             Printf("Player %s cancelled camping.", this->name.c_str());
         }
     }
@@ -272,7 +273,7 @@ void Player::ResetAfkTimer() {
 void Player::Deactivate() {
     this->is_active = 0;
     this->is_logged_in = 0;
-    this->drop_deadline_tick16 = g_Server->tick16;
+    this->drop_deadline_tick16 = g_Director->server->tick16;
 }
 
 // 5346ac (client: 51fd40) - Kill all of this player's units on the map

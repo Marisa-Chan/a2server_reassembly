@@ -65,22 +65,10 @@ private:
     PerfBucketStats buckets[static_cast<uint32_t>(PerfBucket::kCount)] = {};
 };
 
-extern ServerPerfTrace g_ServerPerf;
-
 class ScopedPerfSample {
 public:
-    explicit ScopedPerfSample(PerfBucket bucket)
-        : bucket(bucket), start_qpc(0) {
-        if (g_ServerPerf.IsEnabled()) {
-            this->start_qpc = ServerPerfTrace::NowQpc();
-        }
-    }
-
-    ~ScopedPerfSample() {
-        if (this->start_qpc != 0) {
-            g_ServerPerf.Record(this->bucket, ServerPerfTrace::NowQpc() - this->start_qpc);
-        }
-    }
+    explicit ScopedPerfSample(PerfBucket bucket);
+    ~ScopedPerfSample();
 
     ScopedPerfSample(const ScopedPerfSample&) = delete;
     ScopedPerfSample& operator=(const ScopedPerfSample&) = delete;
