@@ -2819,17 +2819,41 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
         // Boost low-skill combat experience on servers with ServerID <= 3 (EASY..NIVAL).
         if (Config::ServerID >= EASY && Config::ServerID <= NIVAL && this->pOwner != nullptr && !this->pOwner->is_ai && eff_sphere >= 1 && eff_sphere <= 5) {
-            int16_t skill = this->base_hit_values.skill_levels[eff_sphere];
+            const int16_t skill = this->base_hit_values.skill_levels[eff_sphere];
+            const bool is_mage = (this->unit_attrs & Unit::ATTR_MAGE) != 0;
+            const bool is_solo = IsSoloPlayer(this);
             uint32_t bonus_pct = 0;
-            if (skill < 10) {
-                bonus_pct = 50;
-            } else if (skill < 20) {
-                bonus_pct = 40;
-            } else if (skill < 30) {
-                bonus_pct = 30;
-            } else if (skill < 40) {
-                bonus_pct = 20;
+
+            if (Config::ServerID == EASY) {
+                bonus_pct += 30;
+                if (is_mage) bonus_pct += 20;
+                if (!is_solo) bonus_pct += 25;
+            } else if (Config::ServerID == KIDS) {
+                if (skill < 10) bonus_pct += 50;
+                else if (skill < 20) bonus_pct += 40;
+                else if (skill < 30) bonus_pct += 30;
+                else if (skill < 40) bonus_pct += 20;
+                else if (skill < 50) bonus_pct += 10;
+
+                if (is_mage) {
+                    if (skill < 10) bonus_pct += 20;
+                    else if (skill < 20) bonus_pct += 15;
+                    else if (skill < 30) bonus_pct += 10;
+                    else if (skill < 40) bonus_pct += 5;
+                }
+                if (!is_solo) bonus_pct += 15;
+            } else if (Config::ServerID == NIVAL) {
+                uint32_t tier = 0;
+                if (skill < 10) tier = 30;
+                else if (skill < 20) tier = 20;
+                else if (skill < 30) tier = 10;
+                else if (skill < 40) tier = 5;
+
+                bonus_pct += tier;            // everyone
+                if (is_mage) bonus_pct += tier; // mages: same table on top
+                if (!is_solo) bonus_pct += 10;
             }
+
             if (bonus_pct != 0) {
                 new_exp = static_cast<uint32_t>(static_cast<uint64_t>(new_exp) * (100 + bonus_pct) / 100);
             }
