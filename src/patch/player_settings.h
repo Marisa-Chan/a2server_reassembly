@@ -21,9 +21,6 @@ struct PlayerSettings {
     // If bit N is 1, the spell N will not be cast during autobuff casts. Persisted to server state.
     uint32_t autobuff_mask = 0;
 
-    // The name of the map this player voted for.
-    std::string map_vote;
-
     // The default diplomacy level for a player. Bit mask of: 1 (enemy), 2 (ally), 4 (silent), 16 (vision).
     int default_diplomacy = 0;
 

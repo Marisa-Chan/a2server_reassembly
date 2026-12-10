@@ -1,4 +1,5 @@
 #include "table.h"
+#include <mutex>
 #include "director.h"
 #ifdef A2TANGAR_HAT
 #include "patch/config_new.h"
@@ -1356,6 +1357,8 @@ void GameDataRes::WriteDataBin(const std::string& path) {
 
 // 50a15f (client: 501ab3)
 int GameDataRes::ParseWorldIn(const std::string& path) {
+    static std::mutex parse_mutex;
+    std::lock_guard<std::mutex> lock(parse_mutex);
     if (this->loaded != 0) {
         return 0;
     }

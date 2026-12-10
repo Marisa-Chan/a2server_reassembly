@@ -126,6 +126,7 @@ struct Director {
     time_t server_state_last_save = 0;
     bool block_invis = false;
     std::unordered_map<uint16_t, uint32_t> staple_cells;
+    std::unordered_map<std::string, std::string> map_votes;
     std::map<uint32_t, Shop*> shop_replacements;
     std::vector<ClientScreenshot> screenshots;
     uint32_t screenshot_uid = 0;

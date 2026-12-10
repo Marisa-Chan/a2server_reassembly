@@ -394,7 +394,7 @@ void CheckCircleReadiness(const PlayerInfo& info, const Player* p) {
 
     ready &= CheckMoney(info, need_money, info_lines);
     ready &= CheckExperience(info, need_experience, info_lines);
-    ready &= CheckMonsterKills(info, hell_needs_kills, info_lines);
+    ready &= CheckMonsterKills(info, hell_needs_kills ? &(*hell_needs_kills) : nullptr, info_lines);
 
     if (ready) {
         if (info.circle == 0) {
@@ -506,7 +506,7 @@ void CheckRebornReadiness(ServerIDType server_id, const PlayerInfo& player_info,
     }
 
     auto needs_kills = thresholds::thresholds.Mobs("reborn.mobs", player_info.unit);
-    ready_for_reborn &= CheckMonsterKills(player_info, needs_kills, info_lines);
+    ready_for_reborn &= CheckMonsterKills(player_info, needs_kills ? &(*needs_kills) : nullptr, info_lines);
 
     SkillsAndCeilings(player_info, info_lines);
 

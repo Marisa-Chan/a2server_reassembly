@@ -240,42 +240,68 @@ void Thresholds::LoadFromStream(std::istream& stream) {
             + ": invalid syntax: section was not closed");
     }
 
-    this->root = std::move(root);
-    this->loaded_at = std::chrono::steady_clock::now();
+    {
+        std::unique_lock<std::shared_mutex> lock(this->mutex);
+        this->root = std::move(root);
+        this->loaded_at = std::chrono::steady_clock::now();
+    }
 }
 
 void Thresholds::MaybeReload(std::string file_name) {
     auto now = std::chrono::steady_clock::now();
 
-    // Reload at most once a minute.
-    if (!this->root || (now - this->loaded_at) > std::chrono::minutes(1)) {
-        try {
-            Printf("Reloading thresholds");
-            LoadFromFile(file_name);
-        } catch (const ParseException& error) {
-            Printf("Failed to reload thresholds: %s", error.what());
+    // Fast path under shared lock: reload at most once a minute.
+    {
+        std::shared_lock<std::shared_mutex> lock(this->mutex);
+        if (this->root && (now - this->loaded_at) <= std::chrono::minutes(1)) {
+            return;
         }
+    }
+
+    std::lock_guard<std::mutex> reload_lock(this->reload_mutex);
+    now = std::chrono::steady_clock::now();
+    {
+        std::shared_lock<std::shared_mutex> lock(this->mutex);
+        if (this->root && (now - this->loaded_at) <= std::chrono::minutes(1)) {
+            return;
+        }
+    }
+
+    try {
+        Printf("Reloading thresholds");
+        this->LoadFromFile(file_name);
+    } catch (const ParseException& error) {
+        Printf("Failed to reload thresholds: %s", error.what());
     }
 }
 
 uint32_t Thresholds::Value(std::string key, const Unit* main_unit) const {
-    const Node* node = this->Descend(this->Path(key), main_unit);
+    std::shared_lock<std::shared_mutex> lock(this->mutex);
+    const Node* node = this->Descend(this->Path(this->root.get(), key), main_unit);
     return node ? node->number : 0;
 }
 
-const std::unordered_map<uint16_t, int>* Thresholds::Mobs(std::string key, const Unit* main_unit) const {
-    const Node* node = this->Descend(this->Path(key), main_unit);
-    return node ? &node->mobs : nullptr;
+std::optional<std::unordered_map<uint16_t, int>> Thresholds::Mobs(std::string key, const Unit* main_unit) const {
+    std::shared_lock<std::shared_mutex> lock(this->mutex);
+    const Node* node = this->Descend(this->Path(this->root.get(), key), main_unit);
+    if (!node) {
+        return std::nullopt;
+    }
+    return node->mobs;
 }
 
-const Node* Thresholds::Path(std::string key) const {
-    Node* node = this->root.get();
+const Node* Thresholds::Path(const Node* root_node, const std::string& key) const {
+    const Node* node = root_node;
+    if (!node) {
+        return nullptr;
+    }
 
-    for (auto p : Explode(key, ".")) {
-        node = node->children[p].get();
-        if (!node) {
+    for (const auto& p : Explode(key, ".")) {
+        auto it = node->children.find(p);
+        if (it == node->children.end() || !it->second) {
             return nullptr;
         }
+        node = it->second.get();
     }
 
     return node;

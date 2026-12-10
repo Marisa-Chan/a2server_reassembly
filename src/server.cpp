@@ -3188,7 +3188,11 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     StrTrimLeft(args);
                     StrTrimRight(args);
 
-                    settings::PlayerSettings* player_settings = settings::FindOrCreate(player->name.c_str());
+                    std::string voter_key = player->name;
+                    size_t clan_pipe = voter_key.find('|');
+                    if (clan_pipe != std::string::npos) {
+                        voter_key = voter_key.substr(0, clan_pipe);
+                    }
 
                     if (!args.empty()) {
                         std::vector<std::string> matching_maps;
@@ -3217,19 +3221,17 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                             std::string m;
                             m = StrFormat("You voted for map '%s'", matching_maps[0].c_str());
                             g_Director->net_main.AnnouncePlayerName(m, player);
-                            player_settings->map_vote = matching_maps[0].c_str();
-                            player_settings->last_modified = time(nullptr);
+                            g_Director->map_votes[voter_key] = matching_maps[0];
                         }
                     }
 
                     // Current votes.
                     std::map<std::string, int32_t> current_votes;
-                    settings::ForEachReadonly([&current_votes](const std::string& name, settings::PlayerSettings* ps) {
-                        (void)name;
-                        if (!ps->map_vote.empty()) {
-                            current_votes[ps->map_vote]++;
+                    for (const auto& vote_entry : g_Director->map_votes) {
+                        if (!vote_entry.second.empty()) {
+                            current_votes[vote_entry.second]++;
                         }
-                    });
+                    }
 
                     if (args.empty()) {
                         // No vote cast: show the current tally.
@@ -7026,9 +7028,7 @@ int Server::LoadGame(std::string map_name) {
 
 #ifdef A2TANGAR_HAT
         ClearStapleCells();
-        settings::ForEachMutable([](const std::string&, settings::PlayerSettings* player_settings) {
-            player_settings->map_vote.clear();
-        });
+        g_Director->map_votes.clear();
 #endif
     }
 #endif
