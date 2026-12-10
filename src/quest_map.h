@@ -37,6 +37,7 @@ public:
     QuestMap(); // 55d579 (client: 537b72)
 
     void DeleteGlues(); // 55d6f7 (client: 537bfe) - Reset quest state
+    void Reset();
     void ProcessDeferredEvents(); // 55e00c (client: 537e5f)
     void ProcessInnGlues(); // 55e027 (client: 537e7a)
     void ProcessQueuedEvents(); // 55de84 (client: 537e01)

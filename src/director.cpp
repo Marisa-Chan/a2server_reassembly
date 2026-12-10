@@ -34,6 +34,10 @@ Shop& Director::DefaultShop() {
     return *this->default_shop;
 }
 
+void Director::ResetDefaultShop() {
+    this->default_shop.reset();
+}
+
 Director& GetPrimaryDirector() {
     static Director primary;
     return primary;

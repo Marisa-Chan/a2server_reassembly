@@ -13,9 +13,14 @@ QuestMap::QuestMap() {
 
 // 55d915 (client: 537c83)
 QuestMap::~QuestMap() {
+    this->Reset();
+}
+
+void QuestMap::Reset() {
     for (const auto& kv : this->quests_map) {
         delete kv.second;
     }
+    this->quests_map.clear();
 
     this->DeleteGlues();
 
@@ -24,6 +29,8 @@ QuestMap::~QuestMap() {
         DeferredQuestEvent* sub = *sub_pos++;
         delete sub;
     }
+    this->substructs.clear();
+    this->flags.clear();
 
     this->quest = nullptr;
     this->glue = nullptr;

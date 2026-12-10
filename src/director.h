@@ -144,6 +144,7 @@ struct Director {
     Director& operator=(Director&&) = delete;
 
     Shop& DefaultShop();
+    void ResetDefaultShop();
 };
 
 extern thread_local Director* g_Director;

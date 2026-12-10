@@ -69,6 +69,7 @@ set(A2_SOURCES
   sdl_platform.cpp
   server.cpp
   server_controls.cpp
+  server_runner.cpp
   server_ui_win32.cpp
   shelf.cpp
   shop.cpp

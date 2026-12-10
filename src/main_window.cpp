@@ -1270,6 +1270,8 @@ void MainWindow::DestroyServer() {
     g_Director->hat_ll_driver.Close();
     g_Director->hat_connector.ProcessConnections();
 #endif
+    g_Director->quest_map.Reset();
+    g_Director->ResetDefaultShop();
 
     this->tick_anchor_time = 0x7fffffff;
     this->last_tic_time = 0x7fffffff;

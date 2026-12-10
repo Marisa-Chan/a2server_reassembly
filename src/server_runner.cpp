@@ -1,0 +1,450 @@
+#include "server_runner.h"
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/int_size.h"
+#include "core/str_util.h"
+#include "core/time_util.h"
+#include "game_app.h"
+#include "main_window.h"
+#include "players_list.h"
+#include "server.h"
+#include "server_ui.h"
+#include "patch/config_new.h"
+#include "patch/ctl_handle.h"
+#include "patch/flags.h"
+#include "patch/hat_net.h"
+#include "patch/map_rotation.h"
+#include "patch/multiplayer_shop.h"
+#include "patch/player_info.h"
+#include "patch/solo.h"
+#include "patch/tangar_log.h"
+
+namespace {
+
+class NullServerUI : public IServerUI {
+public:
+    bool Create(MainWindow* /*owner*/, int32_t /*width*/, int32_t /*height*/) override { return true; }
+    void Destroy() override {}
+    void Show(int32_t /*cmd_show*/) override {}
+    void Update() override {}
+    bool IsWindowMinimized() const override { return false; }
+    bool GetClientSize(int32_t* out_width, int32_t* out_height) const override {
+        if (out_width != nullptr) {
+            *out_width = 0;
+        }
+        if (out_height != nullptr) {
+            *out_height = 0;
+        }
+        return false;
+    }
+    void* GetNativeHandle() const override { return nullptr; }
+    void SetTitle(const char* /*text*/) override {}
+
+    void RefreshStatus(const ServerStatusSnapshot& /*status*/) override {}
+    void RefreshPlayers(const std::vector<ServerPlayerEntry>& /*players*/) override {}
+    void RefreshSelectedPlayerDetails(const ServerPlayerDetails& /*details*/) override {}
+    void AppendLogLine(const char* /*line_cp866*/, ServerLogCategory /*category*/) override {}
+    void PostLogLine(const char* /*line_cp866*/, ServerLogCategory /*category*/) override {}
+    void SetLogCategory(ServerLogCategory category) override { this->category_ = category; }
+    ServerLogCategory GetLogCategory() const override { return this->category_; }
+
+    int32_t GetSelectedPlayerIndex() const override { return -1; }
+
+    void ShowControlsDialog() override {}
+    void CloseControlsDialog() override {}
+    void RefreshControlStates() override {}
+    void OnShutdownComplete() override {}
+
+    void WakeEventLoop() override {}
+    bool HasPendingEvent() const override { return false; }
+    bool NextEventIsMouseMove() const override { return false; }
+    PumpEventResult PumpOneEvent(uint32_t* /*out_message*/, bool /*wait*/, bool /*dispatch_interrupt*/, bool* /*out_interrupted*/) override {
+        return PumpEventResult::kNone;
+    }
+
+private:
+    ServerLogCategory category_ = ServerLogCategory::kGeneric;
+};
+
+} // namespace
+
+std::unique_ptr<IServerUI> CreateNullServerUI() {
+    return std::make_unique<NullServerUI>();
+}
+
+ServerRunner::ServerRunner(const ServerRunnerOptions& options, IServerUI* ui)
+    : options_(options),
+      ui_(ui) {
+    this->director_.multi_tenant = options.multi_tenant;
+    this->director_.ui = ui;
+}
+
+ServerRunner::~ServerRunner() {
+    ScopedDirector guard(&this->director_);
+    this->TeardownServerSession();
+    tangar_ctl::StopControlThread();
+    tangar_hat::NetHatShutdown();
+    ReleaseServerInstanceMutex();
+    if (this->director_.ui == this->ui_) {
+        this->director_.ui = nullptr;
+    }
+}
+
+bool ServerRunner::EnsureChrBaseDirectory(std::string* error_out) {
+    if (this->director_.server_config.chr_base.empty()) {
+        if (error_out != nullptr) {
+            *error_out = "Missing 'ChrBase' parameter in config file.";
+        }
+        return false;
+    }
+
+    std::string ffdir = StrLeft(this->director_.server_config.chr_base,
+                                IntSize(this->director_.server_config.chr_base) - 1);
+    std::error_code ec;
+    const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
+    if (!ec && std::filesystem::exists(st)) {
+        if (!std::filesystem::is_directory(st)) {
+            if (error_out != nullptr) {
+                *error_out = "Invalid ChrBase directory \"" + ffdir + "\"";
+            }
+            return false;
+        }
+    } else {
+        if (!std::filesystem::create_directory(ffdir.c_str(), ec)) {
+            if (error_out != nullptr) {
+                *error_out = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
+            }
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool ServerRunner::Initialize(std::string* error_out) {
+    if (this->initialized_) {
+        return true;
+    }
+
+    ScopedDirector guard(&this->director_);
+    this->director_.multi_tenant = this->options_.multi_tenant;
+    this->director_.ui = this->ui_;
+    this->director_.ll_driver.keepalive = 0;
+
+    if (this->options_.perf_enabled) {
+        this->director_.server_perf.SetEnabled(true);
+    }
+
+    const std::string cfg = this->options_.cfg_path.empty() ? "server.cfg" : this->options_.cfg_path;
+    int32_t ierr = ParseConfig(cfg.c_str());
+    if (ierr != 0) {
+        if (error_out != nullptr) {
+            if (ierr < 1) {
+                *error_out = "Error loading " + cfg + ".";
+            } else {
+                *error_out = StrFormat("Error in %s. Line %d.", cfg.c_str(), ierr);
+            }
+        }
+        return false;
+    }
+
+    if (!this->EnsureChrBaseDirectory(error_out)) {
+        return false;
+    }
+
+    if (!AcquireServerInstanceMutex(this->director_.server_config.server_id,
+                                    this->director_.server_config.ip_address)) {
+        if (error_out != nullptr) {
+            *error_out = StrFormat(
+                "Another server instance is already running (server_id=%u, ip_address=\"%s\").",
+                this->director_.server_config.server_id,
+                this->director_.server_config.ip_address.c_str());
+        }
+        return false;
+    }
+
+    tangar_ctl::StartControlThread();
+    this->initialized_ = true;
+    return true;
+}
+
+std::string ServerRunner::SelectCurrentMap() const {
+    if (!this->options_.map_override.empty()) {
+        return this->options_.map_override;
+    }
+    const auto& maps = this->director_.server_config.map_names;
+    if (maps.empty()) {
+        return "";
+    }
+    uint32_t idx = this->director_.server_config.current_map_index;
+    if (idx >= static_cast<uint32_t>(IntSize(maps))) {
+        idx = 0;
+    }
+    return maps[idx];
+}
+
+bool ServerRunner::StartServerSession() {
+    Printf("[tcp] ServerRunner (pid=%lu, server_id=%u): initializing TCP/IP (ip_address=\"%s\", max_players=%u)",
+           GetCurrentProcessId(),
+           this->director_.server_config.server_id,
+           this->director_.server_config.ip_address.c_str(),
+           this->director_.server_config.max_players);
+
+    int32_t reset_ok = this->director_.ll_driver.ResetProvider(PROVIDER_HAT_TCP);
+    if (reset_ok == 0) {
+        Printf("[tcp] ServerRunner: ResetProvider(PROVIDER_HAT_TCP) failed");
+    }
+
+    CLlAddress addr;
+    std::strncpy(addr.address, this->director_.server_config.ip_address.c_str(), sizeof(addr.address) - 1);
+    addr.address[sizeof(addr.address) - 1] = '\0';
+
+    if (this->director_.ll_driver.StartServer(this->director_.server_config.max_players,
+                                              this->director_.server_config.server_name.c_str(),
+                                              &addr) == 0) {
+        Printf("Error: Error initializing TCP/IP connection (pid=%lu, server_id=%u, ip_address=\"%s\", max_players=%u, reset_provider=%d)",
+               GetCurrentProcessId(),
+               this->director_.server_config.server_id,
+               this->director_.server_config.ip_address.c_str(),
+               this->director_.server_config.max_players,
+               reset_ok);
+        return false;
+    }
+
+    // Re-arm the Tangar HAT control connection before starting the session
+    // (Server::~Server sets ShuttingDown=true on map transitions).
+    tangar_hat::NetHatPrepare();
+
+    this->director_.server = new Server();
+    if (this->director_.server->Start(0) != 0) {
+        Printf("Error: Missing or invalid world.res (server_id=%u)", this->director_.server_config.server_id);
+        this->TeardownServerSession();
+        return false;
+    }
+
+    this->director_.password_manager.OpenFile("passbase.txt");
+
+    std::string map_name = this->SelectCurrentMap();
+    if (map_name.empty()) {
+        Printf("Error: No map configured for server_id=%u", this->director_.server_config.server_id);
+        this->TeardownServerSession();
+        return false;
+    }
+
+    this->director_.server->map_loaded = 0;
+    this->director_.server->LoadGame(map_name);
+    this->director_.server->SetSpeed(this->director_.server_config.game_speed);
+    return true;
+}
+
+void ServerRunner::TeardownServerSession() {
+    if (this->director_.server != nullptr) {
+        delete this->director_.server;
+        this->director_.server = nullptr;
+    }
+
+    this->director_.ll_driver.Close();
+    this->director_.net_main.ProcessConnections();
+    this->director_.hat_ll_driver.Close();
+    this->director_.hat_connector.ProcessConnections();
+    tangar_hat::NetHatShutdown();
+
+    // Clean per-map state so in-place map reloads start from a fresh slate.
+    this->director_.quest_map.Reset();
+    this->director_.ResetDefaultShop();
+    ClearShops();
+    ClearStapleCells();
+    this->director_.map_votes.clear();
+    this->director_.screenshots.clear();
+}
+
+void ServerRunner::RefreshUI() {
+    if (this->ui_ == nullptr || this->director_.server == nullptr) {
+        return;
+    }
+
+    ServerStatusSnapshot status = this->controls_.GetStatusSnapshot();
+    this->ui_->RefreshStatus(status);
+
+    std::vector<ServerPlayerEntry> players = this->controls_.GetHumanPlayers();
+    this->ui_->RefreshPlayers(players);
+
+    int32_t selected_index = this->ui_->GetSelectedPlayerIndex();
+    ServerPlayerDetails details = this->controls_.GetPlayerDetailsByIndex(selected_index);
+    this->ui_->RefreshSelectedPlayerDetails(details);
+    this->ui_->RefreshControlStates();
+}
+
+bool ServerRunner::StepTick() {
+    Server* server = this->director_.server;
+    if (server == nullptr) {
+        return false;
+    }
+
+    if (this->stop_requested_.load() && !server->shutdown_pending) {
+        this->controls_.ShutdownNow();
+    }
+
+    uint32_t next_tick_time = static_cast<uint32_t>(server->last_tic_time)
+        + static_cast<uint32_t>((server->game_tic_counter + 1) * server->game_tic_time);
+    uint32_t current_time = GetTicksMs();
+
+    if (server->last_tic_time != 0x7fffffff && static_cast<int32_t>(current_time - next_tick_time) >= 0) {
+        if (server->game_tic_counter == 0) {
+            server->last_tic_time = GetTicksMs();
+        }
+
+        server->game_tic_counter = (server->game_tic_counter + 1) & 0x0F;
+        server->ServerTic();
+
+        if (server->map_reload_requested) {
+            server->map_reload_requested = false;
+            return false;
+        }
+
+        if (server->game_tic_counter == 1) {
+            this->RefreshUI();
+            this->controls_.TickShutdownCountdown(server->game_tic_time * 16);
+
+            if (server->shutdown_pending && server->FileList.empty()) {
+                this->should_exit_ = true;
+                if (this->ui_ != nullptr) {
+                    this->ui_->OnShutdownComplete();
+                }
+                return false;
+            }
+
+            if (server->game_started != 0 &&
+                this->director_.players != nullptr &&
+                this->director_.players->CountHumanPlayers() == 0 &&
+                server->FileList.empty()) {
+                server->ProcessPlayers();
+                return false;
+            }
+
+            server->map_elapsed_time += server->game_tic_time * 16;
+            server->map_elapsed_time2 += server->game_tic_time * 16;
+
+            int32_t map_duration = 0x7FFFFFFF;
+            if (!this->director_.server_config.map_durations.empty() &&
+                this->director_.server_config.current_map_index < static_cast<uint32_t>(IntSize(this->director_.server_config.map_durations))) {
+                map_duration = this->director_.server_config.map_durations[this->director_.server_config.current_map_index];
+            }
+
+            if (map_duration != 0x7FFFFFFF) {
+                int32_t target_time = map_duration * 60000;
+                int32_t time_diff = target_time - server->map_elapsed_time;
+
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+                NotifyAboutMapRotation(time_diff, server->game_tic_time);
+#else
+                if (time_diff < 660000 && time_diff > 1000) {
+                    int32_t tick_interval = server->game_tic_time * 16;
+                    if ((time_diff % 60000) < tick_interval) {
+                        if (this->director_.server_config.gameType == GAME_TYPE_COOPERATIVE ||
+                            this->director_.server_config.gameType == GAME_TYPE_ARENA) {
+                            this->director_.net_main.SendTeamNotify(0x0C, time_diff / 1000, nullptr);
+                        }
+                    }
+                    if (time_diff < 60000 && (time_diff % 15000) < tick_interval) {
+                        if (this->director_.server_config.gameType == GAME_TYPE_COOPERATIVE ||
+                            this->director_.server_config.gameType == GAME_TYPE_ARENA) {
+                            this->director_.net_main.SendTeamNotify(0x0C, time_diff / 1000, nullptr);
+                        }
+                    }
+                }
+#endif
+
+                if (time_diff <= (server->game_tic_time * 16) && server->game_started == 0) {
+                    this->director_.server_config.current_map_index++;
+                    int32_t size = IntSize(this->director_.server_config.map_durations);
+                    if (size <= 0 || this->director_.server_config.current_map_index >= static_cast<uint32_t>(size)) {
+                        this->director_.server_config.current_map_index = 0;
+                    }
+
+                    if (this->director_.server_config.gameType == GAME_TYPE_ARENA) {
+                        server->SendArenaResults();
+                    }
+
+                    server->SignalGameStart(0);
+#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
+                    MapRotation();
+#endif
+                    if (server->map_reload_requested) {
+                        server->map_reload_requested = false;
+                        return false;
+                    }
+                }
+            }
+
+            uint32_t timeout_threshold = this->director_.server_config.arena_time_limit * 60000;
+            if (timeout_threshold <= static_cast<uint32_t>(server->map_elapsed_time2)) {
+                if (this->director_.server_config.gameType == GAME_TYPE_ARENA && server->game_started == 0) {
+                    server->ResetArenaRound(2);
+                }
+            }
+        }
+
+        int32_t desired_time = server->last_tic_time + (server->game_tic_counter + 1) * server->game_tic_time;
+        int32_t sleep_time = desired_time - static_cast<int32_t>(GetTicksMs());
+        if (sleep_time > 1) {
+            SleepMs(sleep_time - 1);
+        }
+    } else {
+        SleepMs(1);
+    }
+
+    this->director_.net_local.ProcessConnections();
+    this->director_.net_main.ProcessConnections();
+    return true;
+}
+
+int ServerRunner::Run() {
+    ScopedDirector guard(&this->director_);
+    if (!this->initialized_) {
+        std::string err;
+        if (!this->Initialize(&err)) {
+            if (!err.empty()) {
+                Printf("ServerRunner init error: %s", err.c_str());
+            }
+            return 1;
+        }
+    }
+
+    this->running_.store(true);
+    this->should_exit_ = false;
+
+    int exit_code = 0;
+    while (!this->should_exit_ && !this->stop_requested_.load()) {
+        if (!this->StartServerSession()) {
+            exit_code = 1;
+            break;
+        }
+
+        while (this->StepTick()) {
+        }
+
+        const bool one_map = (this->director_.config.ServerFlags & SVF_ONEMAP) != 0;
+        this->TeardownServerSession();
+
+        if (one_map) {
+            this->should_exit_ = true;
+        }
+    }
+
+    this->director_.config.ExitingCleanly = true;
+    tangar_ctl::StopControlThread();
+    ReleaseServerInstanceMutex();
+    this->running_.store(false);
+    return exit_code;
+}
+
+void ServerRunner::RequestStop() {
+    this->stop_requested_.store(true);
+}
