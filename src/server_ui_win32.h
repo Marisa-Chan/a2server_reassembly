@@ -65,6 +65,7 @@ public:
     void RefreshPlayers(const std::vector<ServerPlayerEntry>& players) override;
     void RefreshSelectedPlayerDetails(const ServerPlayerDetails& details) override;
     void AppendLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kGeneric) override;
+    void PostLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kGeneric) override;
     void SetLogCategory(ServerLogCategory category) override;
     ServerLogCategory GetLogCategory() const override;
 
@@ -73,6 +74,7 @@ public:
     void ShowControlsDialog() override;
     void CloseControlsDialog() override;
     void RefreshControlStates() override;
+    void OnShutdownComplete() override;
 
     void WakeEventLoop() override;
     bool HasPendingEvent() const override;

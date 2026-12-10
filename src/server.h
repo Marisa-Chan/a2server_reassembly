@@ -192,6 +192,9 @@ public:
     void PumpNetwork(); // 50907e (client: 5010a0)
 
     void SetDifficulty(int32_t val) { this->difficulty = (Difficulty)val; }; // 497470 (client: 49aa90)
+    int32_t SetSpeed(int32_t speed);
+    void RequestMapReload() { this->map_reload_requested = true; }
+    void RequestShutdown() { this->shutdown_pending = true; }
 
     void DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr); // 501b9e (client: 4fbe72)
         
@@ -258,6 +261,12 @@ public:
     std::vector<uint32_t> arena_scores;
     int32_t map_elapsed_time;
     int32_t map_elapsed_time2;
+    int32_t game_speed = 4;
+    int32_t game_tic_time = 62;
+    uint32_t game_tic_counter = 0;
+    int32_t last_tic_time = 0x7fffffff;
+    bool shutdown_pending = false;
+    bool map_reload_requested = false;
 
 public:
     void AssignPlayerSlot(Player* player, int32_t slot_data); // 4ff439 (client: none)

@@ -22,6 +22,7 @@
 
 #include "gameobj.h"
 #include "server.h"
+#include "server_ui.h"
 #include "main_window.h"
 #include "sdl_platform.h"
 #include "resource.h"
@@ -315,19 +316,25 @@ void __cdecl PostConsoleLine(const char* source) {
 void PostConsoleLine(const char* source, ServerLogCategory category) {
     // redir_log (server 43A872) / CHAT_logStrings (client 4021FE): write to Tangar's timestamped log file.
     log_format("%s\n", source != nullptr ? source : "");
-    MainWindow* mainWnd = GetMainWindow();
-    if (!mainWnd || mainWnd->sessionMode != SESSION_SERVER) {
+    if (source == nullptr) {
         return;
     }
 
-    // Allocate a copy of source and post it to the main window (receiver frees).
-    size_t len = strlen(source) + 1;
-    char* buf = (char*)malloc(len);
-    strcpy(buf, source);
-    PostMainWindowMessage(MAIN_MSG_LOG_MESSAGE, reinterpret_cast<uintptr_t>(buf), static_cast<intptr_t>(category));
+    if (g_Director != nullptr && g_Director->ui != nullptr) {
+        g_Director->ui->PostLogLine(source, category);
+    } else if (g_IsServer == 0) {
+        MainWindow* mainWnd = GetMainWindow();
+        if (!mainWnd || mainWnd->sessionMode != SESSION_SERVER) {
+            return;
+        }
+        size_t len = strlen(source) + 1;
+        char* buf = (char*)malloc(len);
+        strcpy(buf, source);
+        PostMainWindowMessage(MAIN_MSG_LOG_MESSAGE, reinterpret_cast<uintptr_t>(buf), static_cast<intptr_t>(category));
+    }
 
     // Append to log file if configured.
-    if (g_Director->server_config.log_file.empty()) {
+    if (g_Director == nullptr || g_Director->server_config.log_file.empty()) {
         return;
     }
 

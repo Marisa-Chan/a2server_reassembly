@@ -83,7 +83,7 @@
 #include "patch/hat_net.h"
 #include "patch/ctl_handle.h"
 #include "director.h"
-#include "main_window.h"
+#include "server_ui.h"
 #include "core/time_util.h"
 
 int32_t g_IsServer; // 665d00
@@ -186,8 +186,8 @@ Server::~Server() {
     {
         std::string title;
         title = StrFormat("Server ID %u (map not loaded)", g_Director->config.ServerID);
-        if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title.c_str());
+        if (g_Director->ui != nullptr) {
+            g_Director->ui->SetTitle(title.c_str());
         }
     }
     Printf("Server closed.");
@@ -245,10 +245,10 @@ Server::~Server() {
         this->script_settings = nullptr;
     }
 
-    // server_closed hook (4F2FD3): flag MainWindow::shutdown_pending when SVF_ONEMAP is set.
+    // server_closed hook (4F2FD3): notify UI to close when SVF_ONEMAP is set.
     if ((g_Director->config.ServerFlags & SVF_ONEMAP) != 0) {
-        if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->shutdown_pending = 1;
+        if (g_Director->ui != nullptr) {
+            g_Director->ui->OnShutdownComplete();
         }
     }
 
@@ -490,8 +490,8 @@ int MapLoader::LoadMap(std::string map_name) {
             g_Director->config.MapLoaded = false;
             std::string title;
             title = StrFormat("Server ID %u (map not loaded)", g_Director->config.ServerID);
-            if (MainWindow* main_wnd = GetMainWindow()) {
-                main_wnd->SetWindowTextA(title.c_str());
+            if (g_Director->ui != nullptr) {
+                g_Director->ui->SetTitle(title.c_str());
             }
         }
         LogMessage("Map error :" + error + ", in " + map_name);
@@ -3920,12 +3920,8 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     g_Director->server_config.map_durations[g_Director->server_config.current_map_index] = g_Director->config.OriginalTime;
                     g_Director->config.Suspended = false;
                 }
-                // zxmgr::ResetMap: close the server screen (MainWindow+0x3D0),
-                // which reloads the current map
-                MainWindow* main_wnd = GetMainWindow();
-                if (main_wnd != nullptr && main_wnd->vis_serverscreen != nullptr) {
-                    main_wnd->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-                }
+                // zxmgr::ResetMap: request a map reload on the server loop.
+                this->RequestMapReload();
                 return;
             } else if (lowered == "#shutdown") {
                 TerminateProcess(GetCurrentProcess(), 100);
@@ -3983,8 +3979,9 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     if (speed > 8) {
                         speed = 8;
                     }
-                    g_Director->server_config.game_speed = speed;
-                    g_Director->net_main.SendGameInfo(speed, nullptr);
+                    this->SetSpeed(static_cast<int32_t>(speed));
+                    g_Director->server_config.game_speed = this->game_speed;
+                    g_Director->net_main.SendGameInfo(this->game_speed, nullptr);
                 }
                 return;
             } else if (StrFind(lowered, "#set mode") == 0) {
@@ -6743,8 +6740,8 @@ int Server::Start(int mode) {
     {
         std::string title;
         title = StrFormat("Server ID %u (map not loaded)", g_Director->config.ServerID);
-        if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title.c_str());
+        if (g_Director->ui != nullptr) {
+            g_Director->ui->SetTitle(title.c_str());
         }
     }
     Printf("Server started (version: %s).", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
@@ -6898,8 +6895,8 @@ int Server::LoadGame(std::string map_name) {
     {
         std::string title;
         title = StrFormat("Server ID %u (loading map...)", g_Director->config.ServerID);
-        if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title.c_str());
+        if (g_Director->ui != nullptr) {
+            g_Director->ui->SetTitle(title.c_str());
         }
     }
     this->gap_0x8c = 0;
@@ -7021,8 +7018,8 @@ int Server::LoadGame(std::string map_name) {
 
         std::string title;
         title = StrFormat("Server ID %u (%s)", g_Director->config.ServerID, map_title.c_str());
-        if (MainWindow* main_wnd = GetMainWindow()) {
-            main_wnd->SetWindowTextA(title.c_str());
+        if (g_Director->ui != nullptr) {
+            g_Director->ui->SetTitle(title.c_str());
         }
         Printf("Loaded map \"%s\".", g_Director->config.CurrentMapName.c_str());
         PI_Reset();
@@ -7281,6 +7278,62 @@ Server::Server()
     g_Director->shutdown_in = 0x7fffffff;
     this->map_elapsed_time = 0;
     this->map_elapsed_time2 = 0;
+    this->game_speed = 4;
+    this->game_tic_time = 62;
+    this->game_tic_counter = 0;
+    this->last_tic_time = 0x7fffffff;
+    this->shutdown_pending = false;
+    this->map_reload_requested = false;
+}
+
+int32_t Server::SetSpeed(int32_t speed) {
+    int32_t old_speed = this->game_speed;
+
+    if (speed < 0) {
+        speed = 0;
+    }
+
+    if (speed > 8) {
+        speed = 8;
+    }
+
+    this->game_speed = speed;
+
+    int32_t ticks_per_second = 16;
+    switch (this->game_speed) {
+    case 0:
+        ticks_per_second = 8;
+        break;
+    case 1:
+        ticks_per_second = 10;
+        break;
+    case 2:
+        ticks_per_second = 12;
+        break;
+    case 3:
+        ticks_per_second = 14;
+        break;
+    case 4:
+        ticks_per_second = 16;
+        break;
+    case 5:
+        ticks_per_second = 20;
+        break;
+    case 6:
+        ticks_per_second = 24;
+        break;
+    case 7:
+        ticks_per_second = 28;
+        break;
+    case 8:
+        ticks_per_second = 32;
+        break;
+    }
+
+    this->game_tic_time = 1000 / ticks_per_second;
+    this->game_tic_counter = 0;
+    this->last_tic_time = GetTicksMs();
+    return old_speed != this->game_speed;
 }
 
 // 501b9e (client: 4fbe72)

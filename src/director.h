@@ -27,6 +27,7 @@
 #include "patch/screenshots.h"
 #include "patch/server_state.h"
 
+class IServerUI;
 class PlayersList;
 class Shop;
 struct TerrainMap;
@@ -82,6 +83,7 @@ struct Director {
 
     // Core simulation & world state.
     Server* server = nullptr;
+    IServerUI* ui = nullptr;
     World* world = nullptr;
     TerrainMap* map = nullptr;
     PlayersList* players = nullptr;

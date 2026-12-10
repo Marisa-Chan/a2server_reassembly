@@ -344,6 +344,9 @@ int32_t MainWindow::DestroyWindow() {
         }
         this->pending_delete = true;
         this->wndproc_depth++;
+        if (g_Director != nullptr && g_Director->ui == this->server_ui.get()) {
+            g_Director->ui = nullptr;
+        }
         this->server_ui->Destroy();
         if (!this->destroyed) {
             this->OnDestroy();
@@ -1429,7 +1432,7 @@ void MainWindow::ClearVisualTree() {
 }
 
 // 4837e1 (client: 48750d)
-MainWindow::MainWindow() : server_controls(this) {
+MainWindow::MainWindow() {
     this->diplomacy_entries = new std::vector<DiplomacyEntry*>; //avoid struct with only one this field
 
     this->vis_root = nullptr;
@@ -1501,6 +1504,9 @@ MainWindow::MainWindow() : server_controls(this) {
         if (this->server_ui != nullptr) {
             this->server_ui->Create(this, kDefaultServerWindowWidth, kDefaultServerWindowHeight);
             this->m_hWnd = static_cast<HWND>(this->server_ui->GetNativeHandle());
+            if (g_Director != nullptr) {
+                g_Director->ui = this->server_ui.get();
+            }
         }
     }
 
@@ -1536,6 +1542,9 @@ MainWindow::MainWindow() : server_controls(this) {
 
 // 4961b0 (client: 49a500)
 MainWindow::~MainWindow() {
+    if (g_Director != nullptr && g_Director->ui == this->server_ui.get()) {
+        g_Director->ui = nullptr;
+    }
     delete this->diplomacy_entries;
 }
 
@@ -1849,70 +1858,92 @@ int32_t SaveSettings() {
 void MainWindow::IdleLoop() {
         g_mousept.Update();
 
+        Server* server = g_Director->server;
+        if (server == nullptr) {
+            SleepMs(1);
+            return;
+        }
+
         // Calculate next tick time
-        uint32_t next_tick_time = static_cast<uint32_t>(this->last_tic_time)
-            + static_cast<uint32_t>((this->game_tic_counter + 1) * this->game_tic_time);
+        uint32_t next_tick_time = static_cast<uint32_t>(server->last_tic_time)
+            + static_cast<uint32_t>((server->game_tic_counter + 1) * server->game_tic_time);
         uint32_t current_time = GetTicksMs();
 
-        if (this->last_tic_time != 0x7fffffff && static_cast<int32_t>(current_time - next_tick_time) >= 0) {
+        if (server->last_tic_time != 0x7fffffff && static_cast<int32_t>(current_time - next_tick_time) >= 0) {
             // Initialize timestamp on first tick
-            if (this->game_tic_counter == 0) {
-                this->last_tic_time = GetTicksMs();
+            if (server->game_tic_counter == 0) {
+                server->last_tic_time = GetTicksMs();
             }
             
             // Increment and wrap tick counter (0-15)
-            this->game_tic_counter = (this->game_tic_counter + 1) & 0x0F;
+            server->game_tic_counter = (server->game_tic_counter + 1) & 0x0F;
             
             // Process server
-            g_Director->server->ServerTic();
+            server->ServerTic();
             
             g_mousept.Update();
+
+            if (server->map_reload_requested) {
+                server->map_reload_requested = false;
+                if (this->vis_serverscreen != nullptr) {
+                    this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+                }
+                return;
+            }
             
             // Server mode processing (g_IsServer != 0 means server mode)
-            if (g_IsServer != 0 && this->game_tic_counter == 1) {
+            if (g_IsServer != 0 && server->game_tic_counter == 1) {
                 // Process network packets?
                 this->ServerTickPump();
                     
-                this->server_controls.TickShutdownCountdown(this->game_tic_time * 16);
+                this->server_controls.TickShutdownCountdown(server->game_tic_time * 16);
 
-                if (this->server_ui != nullptr) {
-                    this->server_ui->RefreshControlStates();
+                if (g_Director->ui != nullptr) {
+                    g_Director->ui->RefreshControlStates();
                 }
                 
                 // Check if should shut down.
-                if (this->shutdown_pending != 0) {
-                    if (g_Director->server->FileList.empty()) {
-                        PostMessage(WM_CLOSE, 0, 0);
+                if (server->shutdown_pending) {
+                    if (server->FileList.empty()) {
+                        if (g_Director->ui != nullptr) {
+                            g_Director->ui->OnShutdownComplete();
+                        } else {
+                            PostMessage(WM_CLOSE, 0, 0);
+                        }
                     }
                 }
                 
-                if (g_Director->server->game_started != 0) {
+                if (server->game_started != 0) {
                     if (g_Director->players->CountHumanPlayers() == 0) {
-                        if (g_Director->server->FileList.empty()) {
-                            g_Director->server->ProcessPlayers();
+                        if (server->FileList.empty()) {
+                            server->ProcessPlayers();
 
-                            this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+                            server->RequestMapReload();
+                            if (this->vis_serverscreen != nullptr) {
+                                server->map_reload_requested = false;
+                                this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+                            }
                             return;
                         }
                     }
                 }
                 
-                g_Director->server->map_elapsed_time += this->game_tic_time * 16;
-                g_Director->server->map_elapsed_time2 += this->game_tic_time * 16;
+                server->map_elapsed_time += server->game_tic_time * 16;
+                server->map_elapsed_time2 += server->game_tic_time * 16;
 
                 int32_t map_duration = g_Director->server_config.map_durations[g_Director->server_config.current_map_index];
                 
                 // Send "map will change soon" notifications (message 0x0C).
                 if (map_duration != 0x7FFFFFFF) {
                     int32_t target_time = map_duration * 60000;
-                    int32_t time_diff = target_time - g_Director->server->map_elapsed_time;
+                    int32_t time_diff = target_time - server->map_elapsed_time;
                     
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
                     // notify_about_map_rotation hook (48AA87): includes 1s notices for final 10s.
-                    NotifyAboutMapRotation(time_diff, this->game_tic_time);
+                    NotifyAboutMapRotation(time_diff, server->game_tic_time);
 #else
                     if (time_diff < 660000 && time_diff > 1000) {
-                        int32_t tick_interval = this->game_tic_time * 16;
+                        int32_t tick_interval = server->game_tic_time * 16;
                         
                         if ((time_diff % 60000) < tick_interval) {
                             if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA) {
@@ -1931,8 +1962,8 @@ void MainWindow::IdleLoop() {
 #endif
                     
                     // Check if map should change now.
-                    if (time_diff <= (this->game_tic_time * 16)) {
-                        if (g_Director->server->game_started == 0) {
+                    if (time_diff <= (server->game_tic_time * 16)) {
+                        if (server->game_started == 0) {
                             g_Director->server_config.current_map_index++;
                             
                             int32_t size = IntSize(g_Director->server_config.map_durations);
@@ -1941,10 +1972,10 @@ void MainWindow::IdleLoop() {
                             }
                             
                             if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
-                                g_Director->server->SendArenaResults();
+                                server->SendArenaResults();
                             }
                             
-                            g_Director->server->SignalGameStart(0);
+                            server->SignalGameStart(0);
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
                             // map_rotation hook (48ABA4)
                             MapRotation();
@@ -1958,10 +1989,10 @@ void MainWindow::IdleLoop() {
                 // Some kind of timeout? (48abc7: JA - an unsigned compare, so the
                 // 0x7FFFFFFF "no limit" value never fires)
                 uint32_t timeout_threshold = g_Director->server_config.arena_time_limit * 60000;
-                if (timeout_threshold <= (uint32_t)g_Director->server->map_elapsed_time2) {
+                if (timeout_threshold <= (uint32_t)server->map_elapsed_time2) {
                     if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
-                        if (g_Director->server->game_started == 0) {
-                            g_Director->server->ResetArenaRound(2);
+                        if (server->game_started == 0) {
+                            server->ResetArenaRound(2);
                         }
                     }
                 }
@@ -1971,7 +2002,7 @@ void MainWindow::IdleLoop() {
             if (g_IsServer == 0) {
                 if (this->has_focus != 0) {
                     if (this->vis_serverscreen != nullptr) {
-                        if (this->game_tic_counter == 1) {
+                        if (server->game_tic_counter == 1) {
                             this->vis_serverscreen->Redraw();
                         }
                     }
@@ -1979,7 +2010,7 @@ void MainWindow::IdleLoop() {
             }
             
             // Calculate sleep time for timing control
-            int32_t desired_time = this->last_tic_time + (this->game_tic_counter + 1) * this->game_tic_time;
+            int32_t desired_time = server->last_tic_time + (server->game_tic_counter + 1) * server->game_tic_time;
             int32_t sleep_time = desired_time - GetTicksMs();
             
             if (sleep_time > 1) {
@@ -1996,26 +2027,46 @@ void MainWindow::IdleLoop() {
 void MainWindow::IdleLoop() {
     g_mousept.Update();
 
-    while (last_tic_time + game_tic_time * (game_tic_counter + 1) <= GetTicksMs()) {
-        if (game_tic_counter == 0)
-            last_tic_time = GetTicksMs();
+    Server* server = g_Director->server;
+    if (server == nullptr) {
+        return;
+    }
 
-        game_tic_counter = (game_tic_counter + 1) & 0xf;
+    while (server->last_tic_time != 0x7fffffff &&
+           server->last_tic_time + server->game_tic_time * (server->game_tic_counter + 1) <= GetTicksMs()) {
+        if (server->game_tic_counter == 0) {
+            server->last_tic_time = GetTicksMs();
+        }
 
-        g_Director->server->ServerTic();
+        server->game_tic_counter = (server->game_tic_counter + 1) & 0xf;
+
+        server->ServerTic();
         g_mousept.Update();
 
-        if (g_IsServer != 0 && game_tic_counter == 1)
-            ServerTickPump();
+        if (server->map_reload_requested) {
+            server->map_reload_requested = false;
+            if (this->vis_serverscreen != nullptr) {
+                this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+            }
+            break;
+        }
 
-        if (g_IsServer == 0 && has_focus != 0 && vis_serverscreen && game_tic_counter == 1)
-            vis_serverscreen->Redraw();
+        if (g_IsServer != 0 && server->game_tic_counter == 1) {
+            this->ServerTickPump();
+        }
 
-        if (g_Director->server->tick > g_Director->server_config.map_durations[g_Director->server_config.current_map_index] * 57600) {
+        if (g_IsServer == 0 && this->has_focus != 0 && this->vis_serverscreen != nullptr && server->game_tic_counter == 1) {
+            this->vis_serverscreen->Redraw();
+        }
+
+        if (server->tick > g_Director->server_config.map_durations[g_Director->server_config.current_map_index] * 57600) {
             g_Director->server_config.current_map_index++;
-            if (g_Director->server_config.current_map_index >= IntSize(g_Director->server_config.map_durations))
+            if (g_Director->server_config.current_map_index >= IntSize(g_Director->server_config.map_durations)) {
                 g_Director->server_config.current_map_index = 0;
-            vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+            }
+            if (this->vis_serverscreen != nullptr) {
+                this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+            }
             break;
         }
     }
@@ -4508,6 +4559,9 @@ int MainWindow::RunSessionBootstrap(int mode) {
         this->SetSpeed(this->game_speed);
     } else {
         this->SetSpeed(g_Director->server_config.game_speed);
+        if (g_Director->server != nullptr) {
+            g_Director->server->SetSpeed(g_Director->server_config.game_speed);
+        }
     }
 
     if (this->sessionMode == SESSION_LOCAL_BATTLE) {
