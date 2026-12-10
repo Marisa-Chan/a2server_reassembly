@@ -12,15 +12,21 @@
 #include "../director.h"
 #include "../game_app.h"
 
-const char* server_state_filename = "server_state.dat";
+const char* ResolveServerStateFilename() {
+    if (g_Director != nullptr && !g_Director->config.ServerStateFile.empty()) {
+        return g_Director->config.ServerStateFile.c_str();
+    }
+    return "server_state.dat";
+}
 
 ServerState::ServerState() : map_index(0) {
 }
 
 bool ServerState::Save() {
-    std::ofstream f(server_state_filename, std::ios::out | std::ios::trunc);
+    const char* filename = ResolveServerStateFilename();
+    std::ofstream f(filename, std::ios::out | std::ios::trunc);
     if (!f) {
-        Printf("[server_state] save: failed to open '%s' for writing: %s", server_state_filename, std::strerror(errno));
+        Printf("[server_state] save: failed to open '%s' for writing: %s", filename, std::strerror(errno));
         return false;
     }
 
@@ -45,7 +51,7 @@ bool ServerState::Save() {
 
     f.close();
     if (!f) {
-        Printf("[server_state] save: failed to write to '%s': %s", server_state_filename, std::strerror(errno));
+        Printf("[server_state] save: failed to write to '%s': %s", filename, std::strerror(errno));
         return false;
     }
     return true;
@@ -61,9 +67,10 @@ bool ServerState::ThrottledSave() {
 }
 
 bool ServerState::Load() {
-    std::ifstream f(server_state_filename, std::ios::in);
+    const char* filename = ResolveServerStateFilename();
+    std::ifstream f(filename, std::ios::in);
     if (!f) {
-        Printf("[server_state] load: failed to open '%s' for reading: %s", server_state_filename, std::strerror(errno));
+        Printf("[server_state] load: failed to open '%s' for reading: %s", filename, std::strerror(errno));
         return false;
     }
 
@@ -82,12 +89,12 @@ bool ServerState::Load() {
             f >> count;
 
             if (!f) {
-                Printf("[server_state] load: failed to read map count from '%s': %s", server_state_filename, std::strerror(errno));
+                Printf("[server_state] load: failed to read map count from '%s': %s", filename, std::strerror(errno));
                 return false;
             }
 
             if (count < 0 || count > 1000) {
-                Printf("[server_state] load: invalid map count %d in '%s'", count, server_state_filename);
+                Printf("[server_state] load: invalid map count %d in '%s'", count, filename);
                 return false;
             }
 
@@ -97,7 +104,7 @@ bool ServerState::Load() {
             }
 
             if (!f) {
-                Printf("[server_state] load: failed to read map order from '%s': %s", server_state_filename, std::strerror(errno));
+                Printf("[server_state] load: failed to read map order from '%s': %s", filename, std::strerror(errno));
                 return false;
             }
         } else if (section == "player_settings_autobuff_mask") {
@@ -107,7 +114,7 @@ bool ServerState::Load() {
             f >> player_name >> last_modified >> mask;
 
             if (!f) {
-                Printf("[server_state] load: failed to read player_settings_autobuff_mask from '%s': %s", server_state_filename, std::strerror(errno));
+                Printf("[server_state] load: failed to read player_settings_autobuff_mask from '%s': %s", filename, std::strerror(errno));
                 return false;
             }
 
@@ -126,7 +133,7 @@ bool ServerState::Load() {
             f >> player_name >> last_modified >> mask;
 
             if (!f) {
-                Printf("[server_state] load: failed to read player_settings_default_diplomacy from '%s': %s", server_state_filename, std::strerror(errno));
+                Printf("[server_state] load: failed to read player_settings_default_diplomacy from '%s': %s", filename, std::strerror(errno));
                 return false;
             }
 
@@ -139,7 +146,7 @@ bool ServerState::Load() {
             ps->default_diplomacy = mask;
             ps->last_modified = last_modified;
         } else {
-            Printf("[server_state] load: unknown section '%s' in '%s'", section.c_str(), server_state_filename);
+            Printf("[server_state] load: unknown section '%s' in '%s'", section.c_str(), filename);
             return false;
         }
     }

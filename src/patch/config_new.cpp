@@ -750,6 +750,8 @@ int ReadConfig(const char* filename)
                     g_Director->config.ServerCaps |= caps & ~SVC_SOFTCORE;
                 } else if (parameter == "controldirectory") {
                     g_Director->config.ControlDirectory = value;
+                } else if (parameter == "serverstatefile" || parameter == "statefile") {
+                    g_Director->config.ServerStateFile = value;
                 } else if (parameter == "astar_pathfinding" || parameter == "astarpathfinding") {
                     std::string mode = ToLower(Trim(value));
                     if (mode == "on" || mode == "yes" || mode == "y" || mode == "true" || mode == "1") {
@@ -915,7 +917,14 @@ int ReadConfig(const char* filename)
 
 #ifdef A2TANGAR_HAT
     // The map order and index come back from server_state.dat, which only the
-    // Tangar map rotation writes.
+    // Tangar map rotation writes. In multi-tenant mode derive a unique state
+    // file per tenant when none was configured explicitly.
+    if (g_Director->multi_tenant && g_Director->config.ServerStateFile == "server_state.dat") {
+        uint32_t tag = (g_Director->config.ServerID != UNDEFINED)
+            ? static_cast<uint32_t>(g_Director->config.ServerID)
+            : static_cast<uint32_t>(g_Director->config.IPAddressP);
+        g_Director->config.ServerStateFile = "server_state_" + std::to_string(tag) + ".dat";
+    }
     g_Director->server_state.Load();
 
     if (g_Director->config.server_restart_on_map_change) {

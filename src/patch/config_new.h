@@ -68,6 +68,7 @@ struct PatchConfig {
     std::vector<std::string> Includes;
 
     std::string ControlDirectory = "ctl";
+    std::string ServerStateFile = "server_state.dat";
 
     bool ExitingCleanly = false;
 
