@@ -12,6 +12,9 @@
 #include <istream>
 #include <cstdint>
 #include <memory>
+#include <mutex>
+#include <optional>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -66,13 +69,15 @@ public:
     void MaybeReload(std::string file_name);
 
     uint32_t Value(std::string key, const Unit* main_unit) const;
-    const std::unordered_map<uint16_t, int>* Mobs(std::string key, const Unit* main_unit) const;
+    std::optional<std::unordered_map<uint16_t, int>> Mobs(std::string key, const Unit* main_unit) const;
 
 private:
-    const Node* Path(std::string key) const;
+    const Node* Path(const Node* root_node, const std::string& key) const;
     const Node* Descend(const Node* at, const Unit* main_unit) const;
 
 private:
+    mutable std::shared_mutex mutex;
+    std::mutex reload_mutex;
     std::shared_ptr<Node> root;
     std::chrono::steady_clock::time_point loaded_at;
 };

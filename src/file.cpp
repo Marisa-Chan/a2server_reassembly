@@ -173,9 +173,10 @@ uint32_t ResArchiveFile::Read(void* lpBuf, uint32_t nCount) {
         toRead = static_cast<uint32_t>(this->size - this->position);
     }
 
-    this->file->Seek(this->offset + this->position, BinaryFile::kBegin);
+    int64_t read_offset = static_cast<int64_t>(this->offset) + this->position;
 
     if (toRead == 0) {
+        Resources::ResFiles.ReadAt(this->file, read_offset, nullptr, 0);
         return 0;
     }
 
@@ -185,7 +186,7 @@ uint32_t ResArchiveFile::Read(void* lpBuf, uint32_t nCount) {
         throw FileException(FileException::kEndOfFile);
     }
 
-    return this->file->Read(lpBuf, toRead);
+    return Resources::ResFiles.ReadAt(this->file, read_offset, lpBuf, toRead);
 }
 
 // 4e6c68 (client: 4ec198)

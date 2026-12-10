@@ -2,6 +2,7 @@
 #define RESOURCE_H
 
 #include <cstdint>
+#include <mutex>
 
 #include "core/str_util.h"
 #include <string>
@@ -158,6 +159,7 @@ struct Resources {
     std::vector<ResBase*> res_files;
     std::vector<std::string> search_paths;
     std::vector<BinaryFile*> files;
+    std::recursive_mutex io_mutex;
 
     Resources(); // 4e5e06 (client: 4eb336)
     ~Resources(); // 4e5e9f (client: 4eb3cf)
@@ -168,6 +170,7 @@ struct Resources {
     bool TryAddResFile(const char* path);
 
     FatInfo* GetFatInfo(const char* fpath); // 4e646d (client: 4eb99d)
+    uint32_t ReadAt(BinaryFile* fil, int64_t offset, void* lpBuf, uint32_t toRead);
     void CloseFile(BinaryFile* fil); // 4e6763 (client: 4ebc93)
     void MarkFileSubstituted(const char* fpath); // 4e6409 (client: 4eb939)
 

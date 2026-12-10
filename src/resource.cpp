@@ -209,6 +209,7 @@ static bool TangarTestMapPath(const char* file);
 
 // 4e646d (client: 4eb99d)
 FatInfo* Resources::GetFatInfo(const char* fpath) {
+    std::lock_guard<std::recursive_mutex> lock(this->io_mutex);
     char buf[1024];
     pathStrCpy(fpath, buf);
 
@@ -345,8 +346,18 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 #endif
 }
 
+uint32_t Resources::ReadAt(BinaryFile* fil, int64_t offset, void* lpBuf, uint32_t toRead) {
+    std::lock_guard<std::recursive_mutex> lock(this->io_mutex);
+    fil->Seek(offset, BinaryFile::kBegin);
+    if (toRead == 0) {
+        return 0;
+    }
+    return fil->Read(lpBuf, toRead);
+}
+
 // 4e6763 (client: 4ebc93)
 void Resources::CloseFile(BinaryFile* fil) {
+    std::lock_guard<std::recursive_mutex> lock(this->io_mutex);
     for (int i = 0; i < IntSize(this->files); i++) {
         if (this->files[i] == fil) {
             delete fil;
