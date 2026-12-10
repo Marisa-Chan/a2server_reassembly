@@ -1567,6 +1567,13 @@ int RunHeadlessOrMultiTenantServer() {
     const bool is_multi = cfgs.size() > 1;
     const bool echo_console = g_Cli.console || GetConsoleWindow() != nullptr;
 
+    if (echo_console && GetConsoleWindow() != nullptr) {
+        std::string title = is_multi
+            ? StrFormat("Allods 2 Multi-Tenant Server (%zu instances)", cfgs.size())
+            : "Allods 2 Dedicated Server (headless)";
+        SetConsoleTitleA(title.c_str());
+    }
+
     MultiTenantHost host;
     for (const std::string& cfg : cfgs) {
         ServerRunnerOptions opts;
