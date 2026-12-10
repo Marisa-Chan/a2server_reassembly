@@ -10,16 +10,22 @@
 #include "core/str_util.h"
 #include "game_app.h"
 #include "main_window.h"
+#include "server_runner.h"
 
 #ifndef A2CLIENT
 #include "patch/build_version.h"
+#ifdef A2TANGAR_HAT
+#include "patch/server_icon.h"
+#endif
 #endif
 
 namespace {
 
-// Custom Win32 message posted by PostLogLine() so background threads can
-// safely enqueue log lines onto the Win32 UI thread without MainWindow.
+// Custom Win32 messages for cross-thread log delivery & multi-tenant wakeups.
 constexpr uint32_t kMsgPostLogLine = WM_APP + 1;
+constexpr uint32_t kMsgTenantNotify = WM_APP + 2;
+constexpr UINT_PTR kMultiTenantTimerId = 1;
+constexpr uint32_t kMultiTenantTimerMs = 200;
 
 // Resource IDs in res/a2server.rc
 constexpr uint16_t kMenuServerMain = 0x65; // 101
@@ -41,7 +47,9 @@ constexpr int32_t kCtrlIdPlayersListBox = 0x7de2;
 constexpr int32_t kCtrlIdChatListBox = 0x7de3;
 constexpr int32_t kCtrlIdLogTabGeneric = 0x7de4;
 constexpr int32_t kCtrlIdLogTabChat = 0x7de5;
+constexpr int32_t kCtrlIdTenantTabBar = 0x7de6;
 
+constexpr int32_t kTenantTabBarHeight = 26;
 constexpr int32_t kLogToggleBarHeight = 24;
 constexpr int32_t kLogToggleButtonWidth = 110;
 constexpr int32_t kMinServerWindowWidth = 0x110;
@@ -81,7 +89,7 @@ bool IsWin32InterruptMessage(uint32_t message) {
 // ============================================================================
 
 // 4951bd (client: 499ca2)
-Win32ServerControlDialog::Win32ServerControlDialog(ServerControls* controls, const IServerUI* owner_ui)
+Win32ServerControlDialog::Win32ServerControlDialog(ServerControls* controls, Win32ServerUI* owner_ui)
     : controls_(controls), owner_ui_(owner_ui) {
 }
 
@@ -116,14 +124,24 @@ void Win32ServerControlDialog::SetActiveWindow() {
     }
 }
 
+void Win32ServerControlDialog::RefreshDefaultShutdownDelay() {
+    if (this->hwnd_ == nullptr) {
+        return;
+    }
+    int32_t default_delay = (this->owner_ui_ != nullptr)
+        ? this->owner_ui_->QueryDefaultShutdownDelay()
+        : (this->controls_ != nullptr ? this->controls_->GetDefaultShutdownDelay() : 1);
+    std::string delay_str = StrFormat("%d", default_delay);
+    ::SetDlgItemTextA(this->hwnd_, kDlgItemShutdownDelay, delay_str.c_str());
+}
+
 // 4950c0 (client: 499be9)
 void Win32ServerControlDialog::Show(HWND parent_window) {
     if (!this->shown_ || this->hwnd_ == nullptr) {
         if (!this->Create(parent_window)) {
             return;
         }
-        std::string delay_str = StrFormat("%d", this->controls_->GetDefaultShutdownDelay());
-        ::SetDlgItemTextA(this->hwnd_, kDlgItemShutdownDelay, delay_str.c_str());
+        this->RefreshDefaultShutdownDelay();
     } else {
         this->SetActiveWindow();
     }
@@ -211,48 +229,81 @@ void Win32ServerControlDialog::OnDestroy() {
 
 // 49544c (client: 499d05)
 void Win32ServerControlDialog::OnSpeedDown() {
-    this->controls_->SpeedDown();
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionSpeedDown();
+    } else if (this->controls_ != nullptr) {
+        this->controls_->SpeedDown();
+    }
 }
 
 // 49549b (client: 499d2f)
 void Win32ServerControlDialog::OnSpeedUp() {
-    this->controls_->SpeedUp();
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionSpeedUp();
+    } else if (this->controls_ != nullptr) {
+        this->controls_->SpeedUp();
+    }
 }
 
 // 4954ea (client: 499d59)
 void Win32ServerControlDialog::OnKickPlayer() {
-    int32_t selected_index = (this->owner_ui_ != nullptr) ? this->owner_ui_->GetSelectedPlayerIndex() : -1;
-    this->controls_->KickPlayerByIndex(selected_index);
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionKickSelectedPlayer();
+    } else if (this->controls_ != nullptr) {
+        this->controls_->KickPlayerByIndex(-1);
+    }
 }
 
 // 4956d5 (client: 499ec7)
 void Win32ServerControlDialog::OnClose() {
     this->shown_ = false;
-    this->controls_->SetDefaultShutdownDelay(this->ReadShutdownDelayMinutes());
+    int32_t minutes = this->ReadShutdownDelayMinutes();
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionSetDefaultShutdownDelay(minutes);
+    } else if (this->controls_ != nullptr) {
+        this->controls_->SetDefaultShutdownDelay(minutes);
+    }
     this->DestroyWindow();
 }
 
 // 495774 (client: none)
 void Win32ServerControlDialog::OnDisconnectHat() {
-    this->controls_->DisconnectHat();
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionDisconnectHat();
+    } else if (this->controls_ != nullptr) {
+        this->controls_->DisconnectHat();
+    }
     this->UpdateControlStates();
 }
 
 // 4957ad (client: none)
 void Win32ServerControlDialog::OnShutdownNow() {
-    this->controls_->ShutdownNow();
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionShutdownNow();
+    } else if (this->controls_ != nullptr) {
+        this->controls_->ShutdownNow();
+    }
     this->UpdateControlStates();
 }
 
 // 4957e2 (client: none)
 void Win32ServerControlDialog::OnStartShutdownTimer() {
-    this->controls_->StartShutdownTimer(this->ReadShutdownDelayMinutes());
+    int32_t minutes = this->ReadShutdownDelayMinutes();
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionStartShutdownTimer(minutes);
+    } else if (this->controls_ != nullptr) {
+        this->controls_->StartShutdownTimer(minutes);
+    }
     this->UpdateControlStates();
 }
 
 // 49583e (client: none)
 void Win32ServerControlDialog::OnCancelShutdownTimer() {
-    this->controls_->CancelShutdownTimer();
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionCancelShutdownTimer();
+    } else if (this->controls_ != nullptr) {
+        this->controls_->CancelShutdownTimer();
+    }
     this->UpdateControlStates();
 }
 
@@ -267,7 +318,9 @@ void Win32ServerControlDialog::UpdateControlStates() {
     };
 
     bool has_selected_player = (this->owner_ui_ != nullptr && this->owner_ui_->GetSelectedPlayerIndex() >= 0);
-    ServerControlState state = this->controls_->GetControlState(has_selected_player);
+    ServerControlState state = (this->owner_ui_ != nullptr)
+        ? this->owner_ui_->QueryControlState(has_selected_player)
+        : (this->controls_ != nullptr ? this->controls_->GetControlState(has_selected_player) : ServerControlState{});
 
     if (!state.server_active) {
         enable_item(kDlgItemShutdownNow, false);
@@ -303,8 +356,124 @@ Win32ServerUI::Win32ServerUI(ServerControls& controls)
     : controls_(&controls), control_dlg_(&controls, this) {
 }
 
+Win32ServerUI::Win32ServerUI(MultiTenantHost& multi_host)
+    : multi_host_(&multi_host), control_dlg_(nullptr, this) {
+}
+
 Win32ServerUI::~Win32ServerUI() {
     this->Destroy();
+}
+
+ServerRunner* Win32ServerUI::ActiveTenant() const {
+    if (this->multi_host_ == nullptr) {
+        return nullptr;
+    }
+    return this->multi_host_->GetTenant(this->active_tenant_index_);
+}
+
+void Win32ServerUI::ActionSpeedDown() {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([](ServerControls& c) { c.SpeedDown(); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->SpeedDown();
+    }
+}
+
+void Win32ServerUI::ActionSpeedUp() {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([](ServerControls& c) { c.SpeedUp(); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->SpeedUp();
+    }
+}
+
+void Win32ServerUI::ActionKickSelectedPlayer() {
+    int32_t sel = this->GetSelectedPlayerIndex();
+    if (sel < 0) {
+        return;
+    }
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        if (static_cast<size_t>(sel) < this->cached_players_.size()) {
+            uint16_t pid = this->cached_players_[static_cast<size_t>(sel)].player_id;
+            tenant->PostCommand([pid](ServerControls& c) { c.KickPlayerById(pid); });
+        }
+    } else if (this->controls_ != nullptr) {
+        this->controls_->KickPlayerByIndex(sel);
+    }
+}
+
+void Win32ServerUI::ActionDisconnectHat() {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([](ServerControls& c) { c.DisconnectHat(); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->DisconnectHat();
+    }
+}
+
+void Win32ServerUI::ActionShutdownNow() {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([](ServerControls& c) { c.ShutdownNow(); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->ShutdownNow();
+    }
+}
+
+void Win32ServerUI::ActionStartShutdownTimer(int32_t minutes) {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([minutes](ServerControls& c) { c.StartShutdownTimer(minutes); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->StartShutdownTimer(minutes);
+    }
+}
+
+void Win32ServerUI::ActionCancelShutdownTimer() {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([](ServerControls& c) { c.CancelShutdownTimer(); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->CancelShutdownTimer();
+    }
+}
+
+void Win32ServerUI::ActionSetDefaultShutdownDelay(int32_t minutes) {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([minutes](ServerControls& c) { c.SetDefaultShutdownDelay(minutes); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->SetDefaultShutdownDelay(minutes);
+    }
+}
+
+void Win32ServerUI::ActionExecuteConsoleInput(const char* text_cp866) {
+    if (text_cp866 == nullptr) {
+        return;
+    }
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        std::string copy(text_cp866);
+        tenant->PostCommand([copy](ServerControls& c) { c.ExecuteConsoleInput(copy.c_str()); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->ExecuteConsoleInput(text_cp866);
+    }
+}
+
+ServerControlState Win32ServerUI::QueryControlState(bool has_selected_player) const {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        ServerControlState state = tenant->GetSnapshot().control_state;
+        state.can_kick_player = has_selected_player;
+        return state;
+    }
+    if (this->controls_ != nullptr) {
+        return this->controls_->GetControlState(has_selected_player);
+    }
+    return ServerControlState{};
+}
+
+int32_t Win32ServerUI::QueryDefaultShutdownDelay() const {
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        return tenant->GetSnapshot().default_shutdown_delay;
+    }
+    if (this->controls_ != nullptr) {
+        return this->controls_->GetDefaultShutdownDelay();
+    }
+    return 1;
 }
 
 // 494f0b (client: 499a66)
@@ -325,8 +494,8 @@ LRESULT CALLBACK Win32ServerUI::CommandEditSubclassProc(
         Cp1251ToCp866(raw, buf);
 
         Win32ServerUI* self = reinterpret_cast<Win32ServerUI*>(dwRefData);
-        if (self != nullptr && self->controls_ != nullptr) {
-            self->controls_->ExecuteConsoleInput(buf);
+        if (self != nullptr) {
+            self->ActionExecuteConsoleInput(buf);
         }
 
         ::SendMessageA(hwnd, EM_SETSEL, 0, -1);
@@ -401,6 +570,7 @@ void Win32ServerUI::Destroy() {
         ::DestroyWindow(hwnd);
         this->hwnd_ = nullptr;
     }
+    this->tenant_tab_hwnd_ = nullptr;
     this->status_bar_hwnd_ = nullptr;
     this->log_list_box_hwnd_ = nullptr;
     this->chat_list_box_hwnd_ = nullptr;
@@ -479,6 +649,22 @@ void Win32ServerUI::OnShutdownComplete() {
 // 484022 (client: 487cbe)
 void Win32ServerUI::CreateChildControls() {
     HINSTANCE hinst = ::GetModuleHandleA(nullptr);
+    HGDIOBJ ui_font = ::GetStockObject(DEFAULT_GUI_FONT);
+
+    if (this->multi_host_ != nullptr && this->multi_host_->TenantCount() > 0) {
+        this->tenant_tab_hwnd_ = ::CreateWindowExA(
+            0, WC_TABCONTROLA, "",
+            WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS,
+            0, 0, 0, 0,
+            this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdTenantTabBar)), hinst, nullptr);
+        if (this->tenant_tab_hwnd_ != nullptr) {
+            if (ui_font != nullptr) {
+                ::SendMessageA(this->tenant_tab_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
+            }
+            this->UpdateMultiTenantTabLabels();
+        }
+    }
+
     this->status_bar_hwnd_ = ::CreateWindowExA(
         0, STATUSCLASSNAMEA, nullptr, 0x50008200, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdStatusBar)), hinst, nullptr);
@@ -498,7 +684,6 @@ void Win32ServerUI::CreateChildControls() {
         WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON | BS_PUSHLIKE,
         0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabChat)), hinst, nullptr);
-    HGDIOBJ ui_font = ::GetStockObject(DEFAULT_GUI_FONT);
     if (ui_font != nullptr) {
         if (this->log_tab_generic_hwnd_ != nullptr) {
             ::SendMessageA(this->log_tab_generic_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
@@ -525,8 +710,36 @@ void Win32ServerUI::CreateChildControls() {
             reinterpret_cast<DWORD_PTR>(this));
     }
     this->players_list_box_hwnd_ = ::CreateWindowExA(
-        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50700040, 0, 0, 0, 0,
+        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50700040 | LBS_NOTIFY, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdPlayersListBox)), hinst, nullptr);
+}
+
+void Win32ServerUI::UpdateMultiTenantTabLabels() {
+    if (this->tenant_tab_hwnd_ == nullptr || this->multi_host_ == nullptr) {
+        return;
+    }
+
+    int32_t existing = static_cast<int32_t>(::SendMessageA(this->tenant_tab_hwnd_, TCM_GETITEMCOUNT, 0, 0));
+    const size_t count = this->multi_host_->TenantCount();
+    for (size_t i = 0; i < count; ++i) {
+        ServerRunner* runner = this->multi_host_->GetTenant(i);
+        uint32_t sid = (runner != nullptr) ? runner->GetSnapshot().server_id : 0;
+        std::string label = (sid != 0)
+            ? StrFormat("Server %u", sid)
+            : StrFormat("Server #%zu", i + 1);
+
+        TCITEMA item = {};
+        item.mask = TCIF_TEXT;
+        item.pszText = const_cast<char*>(label.c_str());
+        if (static_cast<int32_t>(i) < existing) {
+            ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
+        } else {
+            ::SendMessageA(this->tenant_tab_hwnd_, TCM_INSERTITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
+        }
+    }
+    if (count > 0) {
+        ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETCURSEL, static_cast<WPARAM>(this->active_tenant_index_), 0);
+    }
 }
 
 // 484127 (client: 487dc3)
@@ -537,16 +750,23 @@ void Win32ServerUI::LayoutControls() {
 
     RECT r{};
     ::GetClientRect(this->hwnd_, &r);
-    ::SetWindowPos(this->map_status_label_hwnd_, nullptr, 0, 0, r.right, 40, SWP_NOREPOSITION);
-    ::SetWindowPos(this->players_list_box_hwnd_, nullptr, 0, 40, 200, 240, SWP_NOREPOSITION);
+
+    int32_t top_offset = 0;
+    if (this->tenant_tab_hwnd_ != nullptr) {
+        ::SetWindowPos(this->tenant_tab_hwnd_, nullptr, 0, 0, r.right, kTenantTabBarHeight, SWP_NOREPOSITION);
+        top_offset = kTenantTabBarHeight;
+    }
+
+    ::SetWindowPos(this->map_status_label_hwnd_, nullptr, 0, top_offset, r.right, 40, SWP_NOREPOSITION);
+    ::SetWindowPos(this->players_list_box_hwnd_, nullptr, 0, top_offset + 40, 200, 240, SWP_NOREPOSITION);
 
     RECT rl2{};
     ::GetClientRect(this->players_list_box_hwnd_, &rl2);
     rl2.bottom += 6;
 
-    ::SetWindowPos(this->server_info_label_hwnd_, nullptr, 200, 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
+    ::SetWindowPos(this->server_info_label_hwnd_, nullptr, 200, top_offset + 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
 
-    int32_t toggle_top = rl2.bottom + 40;
+    int32_t toggle_top = top_offset + rl2.bottom + 40;
     ::SetWindowPos(this->log_tab_generic_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
     ::SetWindowPos(this->log_tab_chat_hwnd_, nullptr, kLogToggleButtonWidth, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
 
@@ -587,11 +807,13 @@ void Win32ServerUI::HandleSizing(uint32_t side, LPRECT rect) {
         break;
     }
 
+    int32_t min_height = kMinServerWindowHeight +
+        (this->tenant_tab_hwnd_ != nullptr ? kTenantTabBarHeight : 0);
     if (rect->right - rect->left < kMinServerWindowWidth) {
         rect->right = rect->left + kMinServerWindowWidth;
     }
-    if (rect->bottom - rect->top < kMinServerWindowHeight) {
-        rect->bottom = rect->top + kMinServerWindowHeight;
+    if (rect->bottom - rect->top < min_height) {
+        rect->bottom = rect->top + min_height;
     }
 }
 
@@ -835,7 +1057,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
             switch (LOWORD(wParam)) {
             case kCmdShutdownNow:
 #ifndef A2CLIENT
-                self->controls_->ShutdownNow();
+                self->ActionShutdownNow();
 #else
                 if (owner != nullptr) {
                     owner->PostMessageA(WM_CLOSE, 0, 0);
@@ -847,7 +1069,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
                 return 0;
 #ifndef A2CLIENT
             case kCmdDisconnectHat:
-                self->controls_->DisconnectHat();
+                self->ActionDisconnectHat();
                 return 0;
 #endif
             case kCtrlIdLogTabGeneric:
@@ -859,8 +1081,52 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
             default:
                 break;
             }
+        } else if (LOWORD(wParam) == kCtrlIdPlayersListBox && HIWORD(wParam) == LBN_SELCHANGE) {
+            if (self->multi_host_ != nullptr) {
+                self->RefreshSelectedPlayerDetailsFromCache();
+                self->RefreshControlStates();
+            }
+            return 0;
         }
         return ::DefWindowProcA(hwnd, message, wParam, lParam);
+
+    case WM_NOTIFY: {
+        NMHDR* hdr = reinterpret_cast<NMHDR*>(lParam);
+        if (hdr != nullptr && self->tenant_tab_hwnd_ != nullptr &&
+            hdr->hwndFrom == self->tenant_tab_hwnd_ && hdr->code == TCN_SELCHANGE) {
+            int32_t sel = static_cast<int32_t>(::SendMessageA(self->tenant_tab_hwnd_, TCM_GETCURSEL, 0, 0));
+            if (sel >= 0) {
+                self->SelectTenant(static_cast<size_t>(sel));
+            }
+            return 0;
+        }
+        return ::DefWindowProcA(hwnd, message, wParam, lParam);
+    }
+
+    case WM_TIMER:
+        if (wParam == kMultiTenantTimerId && self->multi_host_ != nullptr) {
+            self->RefreshActiveTenant();
+            if ((self->closing_multi_tenant_ || self->multi_host_->IsStopRequested()) &&
+                !self->multi_host_->AnyRunning()) {
+                ::DestroyWindow(hwnd);
+            }
+            return 0;
+        }
+        return ::DefWindowProcA(hwnd, message, wParam, lParam);
+
+    case kMsgTenantNotify:
+        self->notify_pending_.store(false);
+        if (self->multi_host_ != nullptr) {
+            self->DrainActiveTenantLogs();
+            if (ServerRunner* tenant = self->ActiveTenant()) {
+                TenantUiSnapshot snap = tenant->GetSnapshot();
+                if (!self->closing_multi_tenant_ && !snap.title.empty() && snap.title != self->last_window_title_) {
+                    self->last_window_title_ = snap.title;
+                    self->SetTitle(snap.title.c_str());
+                }
+            }
+        }
+        return 0;
 
 #ifndef A2CLIENT
     case WM_SIZING:
@@ -886,10 +1152,26 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         if (owner != nullptr) {
             // Note: DispatchAppMessage(WM_CLOSE) may synchronously delete owner (and thus self).
             owner->DispatchAppMessage(WM_CLOSE, 0, 0);
+        } else if (self->multi_host_ != nullptr) {
+            if (!self->closing_multi_tenant_) {
+                self->closing_multi_tenant_ = true;
+                self->SetTitle("Shutting down servers...");
+                self->multi_host_->RequestStopAll();
+                if (!self->multi_host_->AnyRunning()) {
+                    ::DestroyWindow(hwnd);
+                }
+            } else {
+                ::DestroyWindow(hwnd);
+            }
+        } else {
+            ::DestroyWindow(hwnd);
         }
         return 0;
 
     case WM_DESTROY:
+        if (self->multi_host_ != nullptr) {
+            ::KillTimer(hwnd, kMultiTenantTimerId);
+        }
         self->control_dlg_.Close();
         if (owner != nullptr) {
             owner->OnDestroy();
@@ -899,6 +1181,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
 
     case WM_NCDESTROY:
         self->hwnd_ = nullptr;
+        self->tenant_tab_hwnd_ = nullptr;
         self->status_bar_hwnd_ = nullptr;
         self->log_list_box_hwnd_ = nullptr;
         self->chat_list_box_hwnd_ = nullptr;
@@ -926,6 +1209,180 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
     default:
         return ::DefWindowProcA(hwnd, message, wParam, lParam);
     }
+}
+
+void Win32ServerUI::SelectTenant(size_t index) {
+    if (this->multi_host_ == nullptr || index >= this->multi_host_->TenantCount()) {
+        return;
+    }
+
+    this->active_tenant_index_ = index;
+    this->last_log_seq_ = 0;
+    this->last_window_title_.clear();
+    this->last_status_text_.clear();
+    this->last_player_details_text_.clear();
+    this->players_list_dirty_ = true;
+
+    if (this->tenant_tab_hwnd_ != nullptr) {
+        ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETCURSEL, static_cast<WPARAM>(index), 0);
+    }
+    if (this->log_list_box_hwnd_ != nullptr) {
+        ::SendMessageA(this->log_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
+    }
+    if (this->chat_list_box_hwnd_ != nullptr) {
+        ::SendMessageA(this->chat_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
+    }
+    if (this->players_list_box_hwnd_ != nullptr) {
+        ::SendMessageA(this->players_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
+    }
+    if (this->control_dlg_.IsShown()) {
+        this->control_dlg_.RefreshDefaultShutdownDelay();
+    }
+
+    this->DrainActiveTenantLogs();
+    this->RefreshActiveTenant();
+}
+
+void Win32ServerUI::DrainActiveTenantLogs() {
+    ServerRunner* tenant = this->ActiveTenant();
+    if (tenant == nullptr) {
+        return;
+    }
+
+    std::vector<TenantLogEntry> entries = tenant->GetLogsSince(this->last_log_seq_);
+    for (const TenantLogEntry& entry : entries) {
+        this->AppendLogLine(entry.text.c_str(), entry.category);
+        if (entry.seq > this->last_log_seq_) {
+            this->last_log_seq_ = entry.seq;
+        }
+    }
+}
+
+void Win32ServerUI::RefreshSelectedPlayerDetailsFromCache() {
+    int32_t sel = this->GetSelectedPlayerIndex();
+    ServerPlayerDetails details{};
+    if (sel >= 0 && static_cast<size_t>(sel) < this->cached_players_.size()) {
+        uint16_t pid = this->cached_players_[static_cast<size_t>(sel)].player_id;
+        auto it = this->cached_player_details_.find(pid);
+        if (it != this->cached_player_details_.end()) {
+            details = it->second;
+        }
+    }
+    const std::string& next_text = details.valid ? details.formatted_text : std::string();
+    if (this->players_list_dirty_ || next_text != this->last_player_details_text_) {
+        this->last_player_details_text_ = next_text;
+        this->RefreshSelectedPlayerDetails(details);
+    }
+}
+
+void Win32ServerUI::RefreshActiveTenant() {
+    ServerRunner* tenant = this->ActiveTenant();
+    if (tenant == nullptr || this->hwnd_ == nullptr) {
+        return;
+    }
+
+    this->DrainActiveTenantLogs();
+
+    TenantUiSnapshot snap = tenant->GetSnapshot();
+    if (!this->closing_multi_tenant_) {
+        std::string title = !snap.title.empty()
+            ? snap.title
+            : StrFormat("Server ID %u (map not loaded)", snap.server_id);
+        if (title != this->last_window_title_) {
+            this->last_window_title_ = title;
+            this->SetTitle(title.c_str());
+        }
+    }
+
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    if (snap.server_id != 0) {
+        server_icon::Apply(this->hwnd_, snap.server_id);
+    }
+#endif
+
+    std::string next_status = snap.status.has_world ? snap.status.formatted_text : "Map not loaded";
+    if (this->players_list_dirty_ || next_status != this->last_status_text_) {
+        this->last_status_text_ = next_status;
+        if (snap.status.has_world) {
+            this->RefreshStatus(snap.status);
+        } else {
+            ::SetDlgItemTextA(this->hwnd_, kCtrlIdMapStatus, "Map not loaded");
+        }
+    }
+
+    bool players_changed = this->players_list_dirty_ || (snap.players.size() != this->cached_players_.size());
+    if (!players_changed) {
+        for (size_t i = 0; i < snap.players.size(); ++i) {
+            if (snap.players[i].player_id != this->cached_players_[i].player_id ||
+                snap.players[i].display_name != this->cached_players_[i].display_name) {
+                players_changed = true;
+                break;
+            }
+        }
+    }
+
+    this->cached_players_ = snap.players;
+    this->cached_player_details_ = snap.player_details;
+    if (players_changed) {
+        this->RefreshPlayers(this->cached_players_);
+    }
+    this->RefreshSelectedPlayerDetailsFromCache();
+    this->players_list_dirty_ = false;
+    this->RefreshControlStates();
+}
+
+void Win32ServerUI::SignalTenantUpdate() {
+    if (this->hwnd_ == nullptr) {
+        return;
+    }
+    bool expected = false;
+    if (this->notify_pending_.compare_exchange_strong(expected, true)) {
+        ::PostMessageA(this->hwnd_, kMsgTenantNotify, 0, 0);
+    }
+}
+
+int32_t Win32ServerUI::RunMultiTenantMessageLoop() {
+    if (this->hwnd_ == nullptr) {
+        return 1;
+    }
+
+    ::SetTimer(this->hwnd_, kMultiTenantTimerId, kMultiTenantTimerMs, nullptr);
+
+    MSG msg{};
+    while (::GetMessageA(&msg, nullptr, 0, 0) > 0) {
+        HWND dlg_hwnd = this->control_dlg_.GetHwnd();
+        if (dlg_hwnd != nullptr && ::IsDialogMessageA(dlg_hwnd, &msg)) {
+            continue;
+        }
+        ::TranslateMessage(&msg);
+        ::DispatchMessageA(&msg);
+    }
+
+    return static_cast<int32_t>(msg.wParam);
+}
+
+int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show) {
+    constexpr int32_t kDefaultMultiTenantWidth = 640;
+    constexpr int32_t kDefaultMultiTenantHeight = 786;
+
+    Win32ServerUI ui(host);
+    if (!ui.Create(nullptr, kDefaultMultiTenantWidth, kDefaultMultiTenantHeight)) {
+        return 1;
+    }
+
+    host.SetNotifyCallbackAll([&ui]() {
+        ui.SignalTenantUpdate();
+    });
+
+    ui.SelectTenant(0);
+    ui.Show(cmd_show);
+    ui.Update();
+
+    ui.RunMultiTenantMessageLoop();
+
+    host.SetNotifyCallbackAll(nullptr);
+    host.RequestStopAll();
+    return host.WaitAll();
 }
 
 std::unique_ptr<IServerUI> CreateWin32ServerUI(ServerControls& controls) {

@@ -3,16 +3,23 @@
 #include <winsock2.h>
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "server_ui.h"
 
-// Thin Win32 modeless dialog view (resource 0x6b / 107) backed by ServerControls.
+class MultiTenantHost;
+class ServerRunner;
+class Win32ServerUI;
+
+// Thin Win32 modeless dialog view (resource 0x6b / 107) backed by ServerControls
+// (single-tenant) or Win32ServerUI's thread-safe active-tenant bridge (multi-tenant).
 class Win32ServerControlDialog {
 public:
-    Win32ServerControlDialog(ServerControls* controls, const IServerUI* owner_ui); // 4951bd (client: 499ca2)
+    Win32ServerControlDialog(ServerControls* controls, Win32ServerUI* owner_ui); // 4951bd (client: 499ca2)
     ~Win32ServerControlDialog(); // 496900 (client: 49ae70)
 
     HWND GetHwnd() const { return this->hwnd_; }
@@ -22,6 +29,7 @@ public:
     void Close();
     void DestroyWindow();
     void UpdateControlStates(); // 49585b (client: none)
+    void RefreshDefaultShutdownDelay();
 
 private:
     static INT_PTR CALLBACK StaticDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -41,16 +49,40 @@ private:
     void OnCancelShutdownTimer(); // 49583e (client: none)
 
     ServerControls* controls_ = nullptr;
-    const IServerUI* owner_ui_ = nullptr;
+    Win32ServerUI* owner_ui_ = nullptr;
     HWND hwnd_ = nullptr;
     bool shown_ = false;
 };
 
 // Win32 server console window + controls dialog implementation of IServerUI.
+// When constructed with a MultiTenantHost, renders a top tab bar with one tab
+// per tenant (labeled after its Server ID) and safely bridges all UI reads and
+// operator commands to the selected tenant's worker thread.
 class Win32ServerUI : public IServerUI {
 public:
     explicit Win32ServerUI(ServerControls& controls);
+    explicit Win32ServerUI(MultiTenantHost& multi_host);
     ~Win32ServerUI() override;
+
+    // Operator actions & state queries (work in both single-tenant and multi-tenant modes).
+    void ActionSpeedDown();
+    void ActionSpeedUp();
+    void ActionKickSelectedPlayer();
+    void ActionDisconnectHat();
+    void ActionShutdownNow();
+    void ActionStartShutdownTimer(int32_t minutes);
+    void ActionCancelShutdownTimer();
+    void ActionSetDefaultShutdownDelay(int32_t minutes);
+    void ActionExecuteConsoleInput(const char* text_cp866);
+    ServerControlState QueryControlState(bool has_selected_player) const;
+    int32_t QueryDefaultShutdownDelay() const;
+
+    // Multi-tenant window helpers.
+    void SelectTenant(size_t index);
+    void RefreshActiveTenant();
+    void DrainActiveTenantLogs();
+    void SignalTenantUpdate();
+    int32_t RunMultiTenantMessageLoop();
 
     bool Create(MainWindow* owner, int32_t width, int32_t height) override;
     void Destroy() override;
@@ -89,10 +121,15 @@ private:
     void LayoutControls(); // 484127 (client: 487dc3)
     void HandleSizing(uint32_t side, LPRECT rect); // 495ab2 (client: none)
     void HandleNcCursor(uint32_t hit_test); // 495b9c / 495c6e (client: none)
+    ServerRunner* ActiveTenant() const;
+    void RefreshSelectedPlayerDetailsFromCache();
+    void UpdateMultiTenantTabLabels();
 
     ServerControls* controls_ = nullptr;
+    MultiTenantHost* multi_host_ = nullptr;
     MainWindow* owner_ = nullptr;
     HWND hwnd_ = nullptr;
+    HWND tenant_tab_hwnd_ = nullptr;
     HWND status_bar_hwnd_ = nullptr;
     HWND log_list_box_hwnd_ = nullptr;
     HWND chat_list_box_hwnd_ = nullptr;
@@ -104,6 +141,17 @@ private:
     HWND command_edit_hwnd_ = nullptr;
     ServerLogCategory active_log_category_ = ServerLogCategory::kGeneric;
 
+    size_t active_tenant_index_ = 0;
+    uint64_t last_log_seq_ = 0;
+    std::string last_window_title_;
+    std::string last_status_text_;
+    std::string last_player_details_text_;
+    bool players_list_dirty_ = true;
+    std::vector<ServerPlayerEntry> cached_players_;
+    std::unordered_map<uint16_t, ServerPlayerDetails> cached_player_details_;
+    std::atomic<bool> notify_pending_{false};
+    bool closing_multi_tenant_ = false;
+
     HCURSOR cursor_sizewe_ = nullptr;
     HCURSOR cursor_sizens_ = nullptr;
     HCURSOR cursor_sizenwse_ = nullptr;
@@ -112,3 +160,7 @@ private:
 
     Win32ServerControlDialog control_dlg_;
 };
+
+// Create and run a multi-tenant Win32 control window for `host` (with one tab
+// per tenant at the top). Blocks until the window closes and all tenants stop.
+int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show);

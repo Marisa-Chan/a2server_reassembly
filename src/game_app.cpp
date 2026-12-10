@@ -24,6 +24,7 @@
 #include "server.h"
 #include "server_runner.h"
 #include "server_ui.h"
+#include "server_ui_win32.h"
 #include "main_window.h"
 #include "sdl_platform.h"
 #include "resource.h"
@@ -1557,7 +1558,7 @@ void CleanupSharedDedicatedServerData() {
     WSACleanup();
 }
 
-int RunHeadlessOrMultiTenantServer() {
+int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     InitSharedDedicatedServerData();
 
     std::vector<std::string> cfgs = g_Cli.cfg_paths;
@@ -1565,7 +1566,8 @@ int RunHeadlessOrMultiTenantServer() {
         cfgs.push_back("server.cfg");
     }
     const bool is_multi = cfgs.size() > 1;
-    const bool echo_console = g_Cli.console || GetConsoleWindow() != nullptr;
+    const bool use_window = is_multi && !g_Cli.headless;
+    const bool echo_console = g_Cli.console || (!use_window && GetConsoleWindow() != nullptr);
 
     if (echo_console && GetConsoleWindow() != nullptr) {
         std::string title = is_multi
@@ -1589,6 +1591,9 @@ int RunHeadlessOrMultiTenantServer() {
     if (!host.StartAll(&init_error)) {
         std::fprintf(stderr, "Failed to start server: %s\n", init_error.c_str());
         std::fflush(stderr);
+        if (use_window) {
+            ::MessageBoxA(nullptr, init_error.c_str(), "Allods 2 Server", MB_OK | MB_ICONERROR);
+        }
         CleanupSharedDedicatedServerData();
         return 1;
     }
@@ -1596,7 +1601,7 @@ int RunHeadlessOrMultiTenantServer() {
     g_ActiveMultiTenantHost = &host;
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
 
-    int rc = host.WaitAll();
+    int rc = use_window ? RunMultiTenantWin32Window(host, nCmdShow) : host.WaitAll();
 
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
     g_ActiveMultiTenantHost = nullptr;
@@ -1613,7 +1618,7 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
 
 #ifndef A2CLIENT
     if (g_Cli.headless || g_Cli.IsMultiTenant()) {
-        return RunHeadlessOrMultiTenantServer();
+        return RunHeadlessOrMultiTenantServer(nCmdShow);
     }
 #endif
 

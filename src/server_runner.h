@@ -25,10 +25,17 @@ struct ServerRunnerOptions {
     bool echo_console = false;
 };
 
+struct TenantLogEntry {
+    uint64_t seq = 0;
+    ServerLogCategory category = ServerLogCategory::kGeneric;
+    std::string text;
+};
+
 // Thread-safe read-only snapshot published periodically by a running tenant so
 // external UI/admin threads can inspect server state without locking sim ticks.
 struct TenantUiSnapshot {
     uint32_t server_id = 0;
+    int32_t default_shutdown_delay = 1;
     std::string cfg_path;
     std::string title;
     ServerStatusSnapshot status;
@@ -71,8 +78,11 @@ public:
     // Thread-safe read of the latest published UI snapshot.
     TenantUiSnapshot GetSnapshot() const;
 
-    // Thread-safe read of recent buffered log lines (when using a bridge UI).
-    std::vector<std::pair<ServerLogCategory, std::string>> GetRecentLogs() const;
+    // Thread-safe read of buffered log entries with seq > after_seq.
+    std::vector<TenantLogEntry> GetLogsSince(uint64_t after_seq) const;
+
+    // Optional wake callback invoked whenever new logs or titles arrive.
+    void SetNotifyCallback(std::function<void()> cb);
 
     // Called by the attached IServerUI bridge on title/log updates.
     void RecordTitle(const std::string& title);
@@ -103,7 +113,9 @@ private:
 
     mutable std::mutex snapshot_mutex_;
     TenantUiSnapshot snapshot_;
-    std::deque<std::pair<ServerLogCategory, std::string>> recent_logs_;
+    uint64_t next_log_seq_ = 1;
+    std::deque<TenantLogEntry> recent_logs_;
+    std::function<void()> notify_cb_;
 };
 
 // Supervises one or more ServerRunner tenants on dedicated worker threads in a
@@ -121,9 +133,20 @@ public:
     // unless a custom IServerUI is provided).
     ServerRunner* AddTenant(const ServerRunnerOptions& options, IServerUI* custom_ui = nullptr);
 
-    // Initialize all tenants sequentially (failing fast on config/mutex errors),
-    // then spawn one worker thread per tenant.
+    // Initialize all tenants sequentially (failing fast on config/mutex errors).
+    bool InitializeAll(std::string* error_out = nullptr);
+
+    // Spawn one worker thread per initialized tenant (calls InitializeAll if needed).
     bool StartAll(std::string* error_out = nullptr);
+
+    // Set a wake callback on all registered tenants.
+    void SetNotifyCallbackAll(std::function<void()> cb);
+
+    // True if at least one tenant thread is still running.
+    bool AnyRunning() const;
+
+    // True if RequestStopAll() has been called (e.g. via Ctrl+C or window close).
+    bool IsStopRequested() const;
 
     // Request graceful shutdown of every running tenant.
     void RequestStopAll();
@@ -143,4 +166,5 @@ private:
     };
 
     std::vector<std::unique_ptr<TenantSlot>> tenants_;
+    std::atomic<bool> stop_requested_{false};
 };
