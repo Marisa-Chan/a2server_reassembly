@@ -16,6 +16,7 @@ struct CliOptions {
     bool has_timeout = false;       // true when -timeout was explicitly passed
 
     std::string cfg_path;           // -cfg <path>, -cfg=<path>, -cfg"<path>"
+    std::vector<std::string> cfg_paths; // all -cfg paths in order (multi-tenant when size() > 1)
     bool has_cfg = false;
 
     std::string map_name;           // -map <name>, -map=<name>, -map"<name>"
@@ -23,6 +24,7 @@ struct CliOptions {
 
     bool perf = false;              // -perf, --perf
     bool window = false;            // -window, --window
+    bool headless = false;          // -headless, --headless (dedicated server without Win32 window)
     bool save_on_server = false;    // -saveonserver
     bool internet_server = false;   // -internetserver
 
@@ -59,6 +61,10 @@ struct CliOptions {
 
     const char* EffectiveCfgPath() const {
         return this->has_cfg ? this->cfg_path.c_str() : "server.cfg";
+    }
+
+    bool IsMultiTenant() const {
+        return this->cfg_paths.size() > 1;
     }
 };
 

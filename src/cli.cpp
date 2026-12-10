@@ -282,6 +282,7 @@ bool ParseCommonOption(int32_t argc, const char* const* argv, int32_t* index, co
         std::string path;
         if (ConsumeRequiredValue(argc, argv, index, tok, "-cfg", &path, &out->warnings)) {
             out->cfg_path = path;
+            out->cfg_paths.push_back(path);
             out->has_cfg = true;
         }
         return true;
@@ -302,6 +303,11 @@ bool ParseCommonOption(int32_t argc, const char* const* argv, int32_t* index, co
     if (k == "window") {
         WarnUnexpectedValue(tok, "-window", out);
         out->window = true;
+        return true;
+    }
+    if (k == "headless") {
+        WarnUnexpectedValue(tok, "--headless", out);
+        out->headless = true;
         return true;
     }
     if (k == "saveonserver") {
@@ -559,8 +565,9 @@ void PrintCliUsage(FILE* stream) {
         "Allods 2 Dedicated Server options:\n"
         "  -h, --help                 Show this help and exit\n"
         "  -console, --console        Attach or open a debug console window\n"
+        "  --headless                 Run without a Win32 control window\n"
         "  --net-log <dir>            Write network debug logs into <dir>\n"
-        "  -cfg <path>                Server config file path (default: server.cfg)\n"
+        "  -cfg <path>                Server config file path (repeatable for multi-tenant; default: server.cfg)\n"
         "  -map <name>                Auto-select map name\n"
         "  -perf                      Enable server performance profiling\n"
         "  -latency <ms>              Simulated network latency in ms (50..10000)\n"

@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/int_size.h"
@@ -26,6 +27,8 @@
 #include "patch/tangar_log.h"
 
 namespace {
+
+constexpr size_t kMaxBufferedLogLines = 2000;
 
 class NullServerUI : public IServerUI {
 public:
@@ -72,6 +75,53 @@ private:
     ServerLogCategory category_ = ServerLogCategory::kGeneric;
 };
 
+// Thread-safe bridge IServerUI used by MultiTenantHost for headless/multi-tenant
+// runners: records title and log lines into the owning ServerRunner and
+// optionally echoes tagged lines to stdout when running with a console.
+class TenantBridgeUI : public NullServerUI {
+public:
+    explicit TenantBridgeUI(bool echo_console) : echo_console_(echo_console) {}
+
+    void BindRunner(ServerRunner* runner) {
+        this->runner_ = runner;
+    }
+
+    void SetTitle(const char* text) override {
+        if (this->runner_ != nullptr && text != nullptr) {
+            this->runner_->RecordTitle(text);
+        }
+    }
+
+    void AppendLogLine(const char* line_cp866, ServerLogCategory category) override {
+        this->PostLogLine(line_cp866, category);
+    }
+
+    void PostLogLine(const char* line_cp866, ServerLogCategory category) override {
+        if (line_cp866 == nullptr) {
+            return;
+        }
+        if (this->runner_ != nullptr) {
+            this->runner_->RecordLogLine(category, line_cp866);
+        }
+        if (this->echo_console_) {
+            static std::mutex s_stdout_mutex;
+            std::lock_guard<std::mutex> lock(s_stdout_mutex);
+            if (g_Director != nullptr && g_Director->multi_tenant) {
+                std::printf("[srv=%u] %s\n",
+                            static_cast<unsigned>(g_Director->config.ServerID),
+                            line_cp866);
+            } else {
+                std::printf("%s\n", line_cp866);
+            }
+            std::fflush(stdout);
+        }
+    }
+
+private:
+    ServerRunner* runner_ = nullptr;
+    bool echo_console_ = false;
+};
+
 } // namespace
 
 std::unique_ptr<IServerUI> CreateNullServerUI() {
@@ -83,6 +133,7 @@ ServerRunner::ServerRunner(const ServerRunnerOptions& options, IServerUI* ui)
       ui_(ui) {
     this->director_.multi_tenant = options.multi_tenant;
     this->director_.ui = ui;
+    this->snapshot_.cfg_path = options.cfg_path;
 }
 
 ServerRunner::~ServerRunner() {
@@ -93,6 +144,55 @@ ServerRunner::~ServerRunner() {
     ReleaseServerInstanceMutex();
     if (this->director_.ui == this->ui_) {
         this->director_.ui = nullptr;
+    }
+}
+
+void ServerRunner::PostCommand(ControlCommand cmd) {
+    if (!cmd) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(this->command_mutex_);
+    this->pending_commands_.push_back(std::move(cmd));
+}
+
+void ServerRunner::DrainCommands() {
+    std::deque<ControlCommand> batch;
+    {
+        std::lock_guard<std::mutex> lock(this->command_mutex_);
+        if (this->pending_commands_.empty()) {
+            return;
+        }
+        batch.swap(this->pending_commands_);
+    }
+
+    for (ControlCommand& cmd : batch) {
+        if (cmd) {
+            cmd(this->controls_);
+        }
+    }
+}
+
+TenantUiSnapshot ServerRunner::GetSnapshot() const {
+    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+    return this->snapshot_;
+}
+
+std::vector<std::pair<ServerLogCategory, std::string>> ServerRunner::GetRecentLogs() const {
+    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+    return std::vector<std::pair<ServerLogCategory, std::string>>(
+        this->recent_logs_.begin(), this->recent_logs_.end());
+}
+
+void ServerRunner::RecordTitle(const std::string& title) {
+    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+    this->snapshot_.title = title;
+}
+
+void ServerRunner::RecordLogLine(ServerLogCategory category, const std::string& line) {
+    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+    this->recent_logs_.emplace_back(category, line);
+    if (this->recent_logs_.size() > kMaxBufferedLogLines) {
+        this->recent_logs_.pop_front();
     }
 }
 
@@ -152,6 +252,12 @@ bool ServerRunner::Initialize(std::string* error_out) {
             }
         }
         return false;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+        this->snapshot_.server_id = this->director_.server_config.server_id;
+        this->snapshot_.cfg_path = cfg;
     }
 
     if (!this->EnsureChrBaseDirectory(error_out)) {
@@ -265,19 +371,37 @@ void ServerRunner::TeardownServerSession() {
 }
 
 void ServerRunner::RefreshUI() {
-    if (this->ui_ == nullptr || this->director_.server == nullptr) {
+    if (this->director_.server == nullptr) {
         return;
     }
 
     ServerStatusSnapshot status = this->controls_.GetStatusSnapshot();
-    this->ui_->RefreshStatus(status);
-
     std::vector<ServerPlayerEntry> players = this->controls_.GetHumanPlayers();
+    std::unordered_map<uint16_t, ServerPlayerDetails> details_by_id;
+    for (const ServerPlayerEntry& entry : players) {
+        details_by_id[entry.player_id] = this->controls_.GetPlayerDetailsById(entry.player_id);
+    }
+    ServerControlState ctrl_state = this->controls_.GetControlState(!players.empty());
+
+    {
+        std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+        this->snapshot_.server_id = this->director_.server_config.server_id;
+        this->snapshot_.status = status;
+        this->snapshot_.players = players;
+        this->snapshot_.player_details = std::move(details_by_id);
+        this->snapshot_.control_state = ctrl_state;
+    }
+
+    if (this->ui_ == nullptr) {
+        return;
+    }
+
+    this->ui_->RefreshStatus(status);
     this->ui_->RefreshPlayers(players);
 
     int32_t selected_index = this->ui_->GetSelectedPlayerIndex();
-    ServerPlayerDetails details = this->controls_.GetPlayerDetailsByIndex(selected_index);
-    this->ui_->RefreshSelectedPlayerDetails(details);
+    ServerPlayerDetails selected_details = this->controls_.GetPlayerDetailsByIndex(selected_index);
+    this->ui_->RefreshSelectedPlayerDetails(selected_details);
     this->ui_->RefreshControlStates();
 }
 
@@ -286,6 +410,8 @@ bool ServerRunner::StepTick() {
     if (server == nullptr) {
         return false;
     }
+
+    this->DrainCommands();
 
     if (this->stop_requested_.load() && !server->shutdown_pending) {
         this->controls_.ShutdownNow();
@@ -447,4 +573,82 @@ int ServerRunner::Run() {
 
 void ServerRunner::RequestStop() {
     this->stop_requested_.store(true);
+}
+
+// ============================================================================
+// MultiTenantHost
+// ============================================================================
+
+MultiTenantHost::~MultiTenantHost() {
+    this->RequestStopAll();
+    this->WaitAll();
+}
+
+ServerRunner* MultiTenantHost::AddTenant(const ServerRunnerOptions& options, IServerUI* custom_ui) {
+    auto slot = std::make_unique<TenantSlot>();
+    IServerUI* ui = custom_ui;
+    TenantBridgeUI* bridge = nullptr;
+    if (ui == nullptr) {
+        auto owned = std::make_unique<TenantBridgeUI>(options.echo_console);
+        bridge = owned.get();
+        ui = bridge;
+        slot->owned_ui = std::move(owned);
+    }
+
+    slot->runner = std::make_unique<ServerRunner>(options, ui);
+    if (bridge != nullptr) {
+        bridge->BindRunner(slot->runner.get());
+    }
+
+    ServerRunner* raw = slot->runner.get();
+    this->tenants_.push_back(std::move(slot));
+    return raw;
+}
+
+bool MultiTenantHost::StartAll(std::string* error_out) {
+    for (auto& slot : this->tenants_) {
+        std::string err;
+        if (!slot->runner->Initialize(&err)) {
+            if (error_out != nullptr) {
+                *error_out = err;
+            }
+            return false;
+        }
+    }
+
+    for (auto& slot : this->tenants_) {
+        TenantSlot* raw_slot = slot.get();
+        slot->thread = std::thread([raw_slot]() {
+            raw_slot->exit_code = raw_slot->runner->Run();
+        });
+    }
+    return true;
+}
+
+void MultiTenantHost::RequestStopAll() {
+    for (auto& slot : this->tenants_) {
+        if (slot->runner) {
+            slot->runner->RequestStop();
+        }
+    }
+}
+
+int MultiTenantHost::WaitAll() {
+    int rc = 0;
+    for (auto& slot : this->tenants_) {
+        if (slot->thread.joinable()) {
+            slot->thread.join();
+        }
+        if (slot->exit_code != 0) {
+            rc = slot->exit_code;
+        }
+    }
+    return rc;
+}
+
+ServerRunner* MultiTenantHost::GetTenant(size_t index) const {
+    if (index >= this->tenants_.size()) {
+        return nullptr;
+    }
+    return this->tenants_[index]->runner.get();
 }
