@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 
-class MainWindow;
 class Player;
 
 // UI log filter categories (file logs always receive every message).
@@ -86,9 +85,7 @@ public:
     static constexpr int32_t kMinShutdownDelayMinutes = 1;
     static constexpr int32_t kMaxShutdownDelayMinutes = 99;
 
-    explicit ServerControls(MainWindow* owner = nullptr);
-
-    void SetOwner(MainWindow* owner);
+    ServerControls() = default;
 
     // Control actions
     bool SpeedDown(); // 49544c (client: 499d05)
@@ -121,10 +118,7 @@ public:
     static std::string FormatShutdownCountdown(int32_t remaining_ms);
 
 private:
-    MainWindow* ResolveMainWindow() const;
     Player* FindHumanPlayerByIndex(int32_t human_index) const;
     Player* FindHumanPlayerById(uint32_t player_id) const;
     ServerPlayerDetails BuildPlayerDetails(Player* player) const;
-
-    MainWindow* owner_ = nullptr;
 };

@@ -17,6 +17,10 @@
 
 namespace {
 
+// Custom Win32 message posted by PostLogLine() so background threads can
+// safely enqueue log lines onto the Win32 UI thread without MainWindow.
+constexpr uint32_t kMsgPostLogLine = WM_APP + 1;
+
 // Resource IDs in res/a2server.rc
 constexpr uint16_t kMenuServerMain = 0x65; // 101
 constexpr uint16_t kDlgServerOptions = 0x6b; // 107
@@ -451,6 +455,27 @@ void Win32ServerUI::SetTitle(const char* text) {
     }
 }
 
+void Win32ServerUI::PostLogLine(const char* line_cp866, ServerLogCategory category) {
+    if (this->hwnd_ == nullptr || line_cp866 == nullptr) {
+        return;
+    }
+    size_t len = std::strlen(line_cp866) + 1;
+    char* copy = static_cast<char*>(std::malloc(len));
+    if (copy == nullptr) {
+        return;
+    }
+    std::memcpy(copy, line_cp866, len);
+    if (::PostMessageA(this->hwnd_, kMsgPostLogLine, reinterpret_cast<WPARAM>(copy), static_cast<LPARAM>(category)) == 0) {
+        std::free(copy);
+    }
+}
+
+void Win32ServerUI::OnShutdownComplete() {
+    if (this->hwnd_ != nullptr) {
+        ::PostMessageA(this->hwnd_, WM_CLOSE, 0, 0);
+    }
+}
+
 // 484022 (client: 487cbe)
 void Win32ServerUI::CreateChildControls() {
     HINSTANCE hinst = ::GetModuleHandleA(nullptr);
@@ -847,6 +872,15 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self->HandleNcCursor(static_cast<uint32_t>(wParam));
         return ::DefWindowProcA(hwnd, message, wParam, lParam);
 #endif
+
+    case kMsgPostLogLine: {
+        char* line = reinterpret_cast<char*>(wParam);
+        if (line != nullptr) {
+            self->AppendLogLine(line, static_cast<ServerLogCategory>(lParam));
+            std::free(line);
+        }
+        return 0;
+    }
 
     case WM_CLOSE:
         if (owner != nullptr) {

@@ -6,7 +6,6 @@
 #include "core/map_util.h"
 #include "core/str_util.h"
 #include "game_app.h"
-#include "main_window.h"
 #include "net.h"
 #include "perf.h"
 #include "patch/config_new.h"
@@ -29,20 +28,6 @@ bool ServerControlState::CanStartShutdownTimer(int32_t delay_minutes) const {
            ServerControls::IsValidShutdownDelay(delay_minutes);
 }
 
-ServerControls::ServerControls(MainWindow* owner) : owner_(owner) {
-}
-
-void ServerControls::SetOwner(MainWindow* owner) {
-    this->owner_ = owner;
-}
-
-MainWindow* ServerControls::ResolveMainWindow() const {
-    if (this->owner_ != nullptr) {
-        return this->owner_;
-    }
-    return GetMainWindow();
-}
-
 bool ServerControls::IsValidShutdownDelay(int32_t minutes) {
     return minutes >= kMinShutdownDelayMinutes && minutes <= kMaxShutdownDelayMinutes;
 }
@@ -59,29 +44,26 @@ std::string ServerControls::FormatShutdownCountdown(int32_t remaining_ms) {
 
 // 49544c (client: 499d05)
 bool ServerControls::SpeedDown() {
-    MainWindow* main_wnd = this->ResolveMainWindow();
-    if (main_wnd == nullptr) {
+    if (g_Director->server == nullptr) {
         return false;
     }
-    return this->SetSpeed(main_wnd->game_speed - 1);
+    return this->SetSpeed(g_Director->server->game_speed - 1);
 }
 
 // 49549b (client: 499d2f)
 bool ServerControls::SpeedUp() {
-    MainWindow* main_wnd = this->ResolveMainWindow();
-    if (main_wnd == nullptr) {
+    if (g_Director->server == nullptr) {
         return false;
     }
-    return this->SetSpeed(main_wnd->game_speed + 1);
+    return this->SetSpeed(g_Director->server->game_speed + 1);
 }
 
 bool ServerControls::SetSpeed(int32_t speed) {
-    MainWindow* main_wnd = this->ResolveMainWindow();
-    if (main_wnd == nullptr) {
+    if (g_Director->server == nullptr) {
         return false;
     }
-    if (main_wnd->SetSpeed(speed) != 0) {
-        g_Director->server_config.game_speed = main_wnd->game_speed;
+    if (g_Director->server->SetSpeed(speed) != 0) {
+        g_Director->server_config.game_speed = g_Director->server->game_speed;
         g_Director->net_main.SendGameInfo(g_Director->server_config.game_speed, nullptr);
         return true;
     }
@@ -172,12 +154,9 @@ bool ServerControls::DisconnectHat() {
 
 // 4957ad / 495010 (client: none)
 void ServerControls::ShutdownNow() {
-    MainWindow* main_wnd = this->ResolveMainWindow();
     if (g_Director->server != nullptr) {
         g_Director->server->KickAllPlayers();
-    }
-    if (main_wnd != nullptr) {
-        main_wnd->shutdown_pending = 1;
+        g_Director->server->RequestShutdown();
     }
 }
 
@@ -300,7 +279,6 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
 // 49585b (client: none)
 ServerControlState ServerControls::GetControlState(bool has_selected_player) const {
     ServerControlState state;
-    MainWindow* main_wnd = this->ResolveMainWindow();
 
     if (g_Director->server == nullptr) {
         return state;
@@ -310,12 +288,12 @@ ServerControlState ServerControls::GetControlState(bool has_selected_player) con
     state.can_disconnect_hat = (!g_Director->hat_ll_driver.IsListen() && g_Director->server->hat_disconnect_tick != 1);
     state.can_kick_player = has_selected_player;
     state.can_change_speed = (g_Director->server->has_world_state != 0);
-    state.can_shutdown_now = (main_wnd == nullptr || main_wnd->shutdown_pending == 0);
+    state.can_shutdown_now = !g_Director->server->shutdown_pending;
     state.shutdown_scheduled = (g_Director->shutdown_in < kNoShutdownScheduled);
     state.can_edit_shutdown_delay = !state.shutdown_scheduled;
     state.can_cancel_shutdown = state.shutdown_scheduled;
     state.shutdown_remaining_ms = g_Director->shutdown_in;
-    state.game_speed = (main_wnd != nullptr) ? main_wnd->game_speed : g_Director->server_config.game_speed;
+    state.game_speed = g_Director->server->game_speed;
     state.shutdown_countdown_text = ServerControls::FormatShutdownCountdown(g_Director->shutdown_in);
     return state;
 }
@@ -323,9 +301,8 @@ ServerControlState ServerControls::GetControlState(bool has_selected_player) con
 // 484259 (client: 487ef5)
 ServerStatusSnapshot ServerControls::GetStatusSnapshot() const {
     ServerStatusSnapshot snapshot;
-    MainWindow* main_wnd = this->ResolveMainWindow();
 
-    if (g_Director->server == nullptr || main_wnd == nullptr) {
+    if (g_Director->server == nullptr) {
         return snapshot;
     }
 
@@ -336,9 +313,9 @@ ServerStatusSnapshot ServerControls::GetStatusSnapshot() const {
 
     snapshot.last_window_load = g_Director->server->last_window_ms / 10;
     snapshot.avg_load = avg_load;
-    snapshot.map_name = main_wnd->current_map_name;
-    snapshot.game_speed = main_wnd->game_speed;
-    snapshot.speed_name = txt_main.GetLine(108 + main_wnd->game_speed);
+    snapshot.map_name = g_Director->server->current_map_name;
+    snapshot.game_speed = g_Director->server->game_speed;
+    snapshot.speed_name = txt_main.GetLine(108 + g_Director->server->game_speed);
 
     if (g_Director->server->object_lists != nullptr && g_Director->server->object_lists->sack_list != nullptr) {
         snapshot.has_world = true;
