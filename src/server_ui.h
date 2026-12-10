@@ -59,3 +59,6 @@ public:
 
 // Default Win32 server UI backend (main window + ServerControlDialog resource 0x6b).
 std::unique_ptr<IServerUI> CreateWin32ServerUI(ServerControls& controls);
+
+// Headless no-op server UI backend (file logging still runs via PostConsoleLine).
+std::unique_ptr<IServerUI> CreateNullServerUI();
