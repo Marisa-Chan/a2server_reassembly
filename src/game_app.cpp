@@ -22,6 +22,7 @@
 
 #include "gameobj.h"
 #include "server.h"
+#include "server_runner.h"
 #include "server_ui.h"
 #include "main_window.h"
 #include "sdl_platform.h"
@@ -1435,9 +1436,179 @@ int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
 #endif
 }
 
+#ifndef A2CLIENT
+namespace {
+
+MultiTenantHost* g_ActiveMultiTenantHost = nullptr;
+
+BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
+    if (ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_BREAK_EVENT ||
+        ctrl_type == CTRL_CLOSE_EVENT || ctrl_type == CTRL_SHUTDOWN_EVENT) {
+        if (g_ActiveMultiTenantHost != nullptr) {
+            g_ActiveMultiTenantHost->RequestStopAll();
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+void InitSharedDedicatedServerData() {
+    g_IsServer = 1;
+    tangar_crash::SetExceptionFilter();
+
+    WSADATA wsa = {};
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+
+    g_CmdLatency = g_Cli.latency_ms;
+    g_CmdTimeout = g_Cli.timeout_ms;
+    g_EnableTrace = g_Cli.trace ? 1 : 0;
+    g_IsCdPresent = 1;
+    g_VideoOptionFlags = 0;
+
+    FsGetCurrentDir(g_InitialWorkingDir, sizeof(g_InitialWorkingDir));
+    FsGetCurrentDir(g_WorkingDir, sizeof(g_WorkingDir));
+
+    char path[260] = {};
+    FsGetTempDir(path, sizeof(path));
+    size_t plen = strlen(path);
+    if (plen > 0) {
+        path[plen - 1] = 0;
+    }
+    Resources::StaticAddPath(path);
+
+    Resources::StaticAddResFile("graphics.res");
+    Resources::StaticAddResFile("main.res");
+    Resources::StaticAddResFile("patch.res");
+    try {
+        if (!Resources::TryStaticAddResFile("world_srv.res")) {
+            Resources::StaticAddResFile("world.res");
+        }
+    } catch (const std::exception&) {
+        Resources::StaticAddResFile("world.res");
+    }
+    try {
+        Resources::TryStaticAddResFile("music.res");
+    } catch (const std::exception&) {
+        g_SoundSettings.music_allowed = 0;
+        g_IsCdPresent = 0;
+    }
+    try {
+        Resources::TryStaticAddResFile("video.res");
+    } catch (const std::exception&) {
+        g_EnableVideo = 0;
+        g_IsCdPresent = 0;
+    }
+    Resources::StaticAddResFile("sfx.res");
+    Resources::StaticAddResFile("movies.res");
+    Resources::StaticAddResFile("scenario.res");
+    try {
+        Resources::TryStaticAddResFile("speech.res");
+    } catch (const std::exception&) {
+    }
+    Resources::MarkSubstitutedFiles("update.lst");
+
+    InitCpuAndDistTables();
+
+#ifdef A2TANGAR_HAT
+    try {
+        thresholds::thresholds.LoadFromFile(thresholds::THRESHOLDS_FILE);
+    } catch (const thresholds::ParseException& error) {
+        log_format("Loading thresholds failed: %s\n", error.what());
+    }
+#endif
+
+    ReadFileToString("main\\text\\help.txt", &g_HelpStr);
+    txt_main.LoadChunkFile("main\\text\\main.txt");
+    txt_heropicture.LoadChunkFile("main\\text\\heropicture.txt");
+    txt_stats.LoadChunkFile("main\\text\\stats.txt");
+    txt_spells.LoadChunkFile("main\\text\\spells.txt");
+    txt_spell.LoadChunkFile("main\\text\\spell.txt");
+    txt_dialogs.LoadChunkFile("main\\text\\dialogs.txt");
+    txt_unitname.LoadChunkFile("main\\text\\unitname.txt");
+    txt_building.LoadChunkFile("main\\text\\building.txt");
+    txt_itemname.LoadChunkFile("main\\text\\itemname.txt");
+    txt_npcnames.LoadChunkFile("main\\text\\npcnames.txt");
+    txt_cutscene.LoadChunkFile("main\\text\\cutscene.txt");
+    txt_cutpaths.LoadChunkFile("main\\text\\cutpaths.txt");
+    txt_tunes.LoadChunkFile("main\\text\\tunes.txt");
+    txt_patch.LoadChunkFile("patch\\patch.txt");
+
+    ParseTunes();
+    g_GameDataRes.ParseWorldIn("World\\Data\\");
+    LoadItemNames();
+}
+
+void CleanupSharedDedicatedServerData() {
+    txt_patch.Free();
+    txt_tunes.Free();
+    txt_cutpaths.Free();
+    txt_cutscene.Free();
+    txt_npcnames.Free();
+    g_GlobalMapLocationHints.Free();
+    txt_itemname.Free();
+    txt_building.Free();
+    txt_unitname.Free();
+    txt_dialogs.Free();
+    txt_spell.Free();
+    txt_spells.Free();
+    txt_stats.Free();
+    txt_heropicture.Free();
+    txt_main.Free();
+    WSACleanup();
+}
+
+int RunHeadlessOrMultiTenantServer() {
+    InitSharedDedicatedServerData();
+
+    std::vector<std::string> cfgs = g_Cli.cfg_paths;
+    if (cfgs.empty()) {
+        cfgs.push_back("server.cfg");
+    }
+    const bool is_multi = cfgs.size() > 1;
+    const bool echo_console = g_Cli.console || GetConsoleWindow() != nullptr;
+
+    MultiTenantHost host;
+    for (const std::string& cfg : cfgs) {
+        ServerRunnerOptions opts;
+        opts.cfg_path = cfg;
+        opts.map_override = g_Cli.has_map ? g_Cli.map_name : "";
+        opts.multi_tenant = is_multi;
+        opts.perf_enabled = g_Cli.perf;
+        opts.echo_console = echo_console;
+        host.AddTenant(opts);
+    }
+
+    std::string init_error;
+    if (!host.StartAll(&init_error)) {
+        std::fprintf(stderr, "Failed to start server: %s\n", init_error.c_str());
+        std::fflush(stderr);
+        CleanupSharedDedicatedServerData();
+        return 1;
+    }
+
+    g_ActiveMultiTenantHost = &host;
+    SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
+
+    int rc = host.WaitAll();
+
+    SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+    g_ActiveMultiTenantHost = nullptr;
+    CleanupSharedDedicatedServerData();
+    return rc;
+}
+
+} // namespace
+#endif // !A2CLIENT
+
 int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
     this->m_hInstance = hInstance;
     this->m_nCmdShow = nCmdShow;
+
+#ifndef A2CLIENT
+    if (g_Cli.headless || g_Cli.IsMultiTenant()) {
+        return RunHeadlessOrMultiTenantServer();
+    }
+#endif
 
     if (this->InitInstance()) {
         return this->Run();
