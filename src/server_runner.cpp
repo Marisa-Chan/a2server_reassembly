@@ -177,22 +177,50 @@ TenantUiSnapshot ServerRunner::GetSnapshot() const {
     return this->snapshot_;
 }
 
-std::vector<std::pair<ServerLogCategory, std::string>> ServerRunner::GetRecentLogs() const {
+std::vector<TenantLogEntry> ServerRunner::GetLogsSince(uint64_t after_seq) const {
     std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
-    return std::vector<std::pair<ServerLogCategory, std::string>>(
-        this->recent_logs_.begin(), this->recent_logs_.end());
+    std::vector<TenantLogEntry> out;
+    for (const TenantLogEntry& entry : this->recent_logs_) {
+        if (entry.seq > after_seq) {
+            out.push_back(entry);
+        }
+    }
+    return out;
+}
+
+void ServerRunner::SetNotifyCallback(std::function<void()> cb) {
+    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+    this->notify_cb_ = std::move(cb);
 }
 
 void ServerRunner::RecordTitle(const std::string& title) {
-    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
-    this->snapshot_.title = title;
+    std::function<void()> cb;
+    {
+        std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+        this->snapshot_.title = title;
+        cb = this->notify_cb_;
+    }
+    if (cb) {
+        cb();
+    }
 }
 
 void ServerRunner::RecordLogLine(ServerLogCategory category, const std::string& line) {
-    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
-    this->recent_logs_.emplace_back(category, line);
-    if (this->recent_logs_.size() > kMaxBufferedLogLines) {
-        this->recent_logs_.pop_front();
+    std::function<void()> cb;
+    {
+        std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+        TenantLogEntry entry;
+        entry.seq = this->next_log_seq_++;
+        entry.category = category;
+        entry.text = line;
+        this->recent_logs_.push_back(std::move(entry));
+        if (this->recent_logs_.size() > kMaxBufferedLogLines) {
+            this->recent_logs_.pop_front();
+        }
+        cb = this->notify_cb_;
+    }
+    if (cb) {
+        cb();
     }
 }
 
@@ -257,6 +285,7 @@ bool ServerRunner::Initialize(std::string* error_out) {
     {
         std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
         this->snapshot_.server_id = this->director_.server_config.server_id;
+        this->snapshot_.default_shutdown_delay = static_cast<int32_t>(this->director_.server_config.shutdown_delay);
         this->snapshot_.cfg_path = cfg;
     }
 
@@ -386,6 +415,7 @@ void ServerRunner::RefreshUI() {
     {
         std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
         this->snapshot_.server_id = this->director_.server_config.server_id;
+        this->snapshot_.default_shutdown_delay = this->controls_.GetDefaultShutdownDelay();
         this->snapshot_.status = status;
         this->snapshot_.players = players;
         this->snapshot_.player_details = std::move(details_by_id);
@@ -605,7 +635,7 @@ ServerRunner* MultiTenantHost::AddTenant(const ServerRunnerOptions& options, ISe
     return raw;
 }
 
-bool MultiTenantHost::StartAll(std::string* error_out) {
+bool MultiTenantHost::InitializeAll(std::string* error_out) {
     for (auto& slot : this->tenants_) {
         std::string err;
         if (!slot->runner->Initialize(&err)) {
@@ -614,6 +644,13 @@ bool MultiTenantHost::StartAll(std::string* error_out) {
             }
             return false;
         }
+    }
+    return true;
+}
+
+bool MultiTenantHost::StartAll(std::string* error_out) {
+    if (!this->InitializeAll(error_out)) {
+        return false;
     }
 
     for (auto& slot : this->tenants_) {
@@ -625,7 +662,29 @@ bool MultiTenantHost::StartAll(std::string* error_out) {
     return true;
 }
 
+void MultiTenantHost::SetNotifyCallbackAll(std::function<void()> cb) {
+    for (auto& slot : this->tenants_) {
+        if (slot->runner) {
+            slot->runner->SetNotifyCallback(cb);
+        }
+    }
+}
+
+bool MultiTenantHost::AnyRunning() const {
+    for (const auto& slot : this->tenants_) {
+        if (slot->runner && slot->runner->IsRunning()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool MultiTenantHost::IsStopRequested() const {
+    return this->stop_requested_.load();
+}
+
 void MultiTenantHost::RequestStopAll() {
+    this->stop_requested_.store(true);
     for (auto& slot : this->tenants_) {
         if (slot->runner) {
             slot->runner->RequestStop();
