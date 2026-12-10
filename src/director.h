@@ -84,6 +84,7 @@ struct Director {
     // Core simulation & world state.
     Server* server = nullptr;
     IServerUI* ui = nullptr;
+    bool multi_tenant = false;
     World* world = nullptr;
     TerrainMap* map = nullptr;
     PlayersList* players = nullptr;

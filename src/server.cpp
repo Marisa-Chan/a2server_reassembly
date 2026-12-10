@@ -3926,6 +3926,11 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 this->RequestMapReload();
                 return;
             } else if (lowered == "#shutdown") {
+                if (g_Director->multi_tenant) {
+                    this->KickAllPlayers();
+                    this->RequestShutdown();
+                    return;
+                }
                 TerminateProcess(GetCurrentProcess(), 100);
                 return;
             } else if (lowered == "#suspend") {

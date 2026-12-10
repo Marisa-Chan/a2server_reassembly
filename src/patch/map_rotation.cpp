@@ -37,6 +37,13 @@ std::string MakeServerMutexName(uint32_t server_id, const std::string& ip_addres
 
 void StopServer()
 {
+    if (g_Director->multi_tenant) {
+        if (g_Director->server != nullptr) {
+            g_Director->server->KickAllPlayers();
+            g_Director->server->RequestShutdown();
+        }
+        return;
+    }
     ReleaseServerInstanceMutex();
     g_Director->config.ExitingCleanly = true;
     std::exit(0);
@@ -134,6 +141,13 @@ void MapRotation()
     g_Director->server_state.Save();
 
     if (g_Director->config.server_restart_on_map_change) {
+        if (g_Director->multi_tenant) {
+            Log() << "Multi-tenant mode: reloading map in-place instead of restarting process";
+            if (g_Director->server != nullptr) {
+                g_Director->server->RequestMapReload();
+            }
+            return;
+        }
         RestartProcess();
         return;
     }

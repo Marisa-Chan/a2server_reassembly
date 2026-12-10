@@ -2,6 +2,7 @@
 
 #include "netlog.h"
 #include "../cli.h"
+#include "../director.h"
 #include "../core/fs_util.h"
 
 #include <windows.h>
@@ -68,6 +69,18 @@ void open_file() {
     fflush(g_file);
 }
 
+void write_prefix(FILE* f, const char* dir) {
+    SYSTEMTIME tm = {};
+    GetLocalTime(&tm);
+    if (g_Director != nullptr && g_Director->multi_tenant) {
+        fprintf(f, "[%02u:%02u:%02u.%03u] [srv=%u] %-8s ", tm.wHour, tm.wMinute, tm.wSecond,
+                tm.wMilliseconds, static_cast<unsigned>(g_Director->config.ServerID), dir);
+    } else {
+        fprintf(f, "[%02u:%02u:%02u.%03u] %-8s ", tm.wHour, tm.wMinute, tm.wSecond,
+                tm.wMilliseconds, dir);
+    }
+}
+
 void write_line(const char* dir, const char* fmt, va_list args) {
     std::lock_guard<std::mutex> lock(g_mutex);
     open_file();
@@ -75,10 +88,7 @@ void write_line(const char* dir, const char* fmt, va_list args) {
         return;
     }
 
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
-    fprintf(g_file, "[%02u:%02u:%02u.%03u] %-8s ", tm.wHour, tm.wMinute, tm.wSecond,
-            tm.wMilliseconds, dir);
+    write_prefix(g_file, dir);
     vfprintf(g_file, fmt, args);
     fputc('\n', g_file);
     fflush(g_file);
@@ -267,10 +277,7 @@ void hex(const char* dir, const void* data, size_t len, const char* fmt, ...) {
 
     va_list args;
     va_start(args, fmt);
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
-    fprintf(g_file, "[%02u:%02u:%02u.%03u] %-8s ", tm.wHour, tm.wMinute, tm.wSecond,
-            tm.wMilliseconds, dir);
+    write_prefix(g_file, dir);
     vfprintf(g_file, fmt, args);
     va_end(args);
     fprintf(g_file, " (%u bytes)\n", (unsigned)len);
@@ -291,10 +298,7 @@ void frame(const char* dir, long peer_port, const void* framedata, size_t len, c
 
     va_list args;
     va_start(args, fmt);
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
-    fprintf(g_file, "[%02u:%02u:%02u.%03u] %-8s ", tm.wHour, tm.wMinute, tm.wSecond,
-            tm.wMilliseconds, dir);
+    write_prefix(g_file, dir);
     vfprintf(g_file, fmt, args);
     va_end(args);
     fprintf(g_file, " port=%ld frame=%u%c\n", peer_port, (unsigned)payload_len,
