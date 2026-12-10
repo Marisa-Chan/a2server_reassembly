@@ -3177,8 +3177,32 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
                 this->spell_book->SetSpell(spell_id, new Spell((uint8_t)spell_id));
             }
         }
+        return; // mages: no staff, only the sphere spell
     }
-    return; // skip the weapon creation entirely
+
+    // Common Fighters (not '@', '_' or '!') get a starter weapon
+    if (this->name.empty() || IsSoloPlayer(this)) {
+        return;
+    }
+    {
+        const char* weapon_name = nullptr;
+        switch (main_skill) {
+            case 1: weapon_name = "Bronze Long Sword {price=2}"; break;
+            case 2: weapon_name = "Bronze Axe {price=2}"; break;
+            case 3: weapon_name = "Bronze Mace {price=2}"; break;
+            case 4: weapon_name = "Bronze Pike {price=2}"; break;
+            case 5: weapon_name = "Wood Short Bow {price=2}"; break;
+        }
+        if (weapon_name != nullptr) {
+            Weapon* weapon = new Weapon(weapon_name);
+            if (weapon->itemDataID != 0) {
+                this->UseItemOrStash(weapon);
+            } else {
+                delete weapon; // invalid name: already logged by the Weapon ctor
+            }
+        }
+    }
+    return; // skip the original Iron weapon creation
 #endif
     if (this->unit_attrs & Unit::ATTR_MAGE) {
         // Mage: create a staff with cast spell.
