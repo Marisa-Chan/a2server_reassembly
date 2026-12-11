@@ -3182,23 +3182,37 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
 
     // Common Fighters (not '@', '_' or '!') get a starter weapon
     if (this->name.empty() || IsSoloPlayer(this)) {
+        LogMessage(StrFormat("InitCreationSkills: no starter weapon for '%s' (empty or solo name)",
+                             this->name.c_str()));
         return;
     }
     {
         const char* weapon_name = nullptr;
         switch (main_skill) {
-            case 1: weapon_name = "Bronze Long Sword {price=2}"; break;
-            case 2: weapon_name = "Bronze Axe {price=2}"; break;
-            case 3: weapon_name = "Bronze Mace {price=2}"; break;
-            case 4: weapon_name = "Bronze Pike {price=2}"; break;
-            case 5: weapon_name = "Wood Short Bow {price=2}"; break;
+            case 1: weapon_name = "Bronze Long Sword"; break;
+            case 2: weapon_name = "Bronze Axe"; break;
+            case 3: weapon_name = "Bronze Mace"; break;
+            case 4: weapon_name = "Bronze Pike"; break;
+            case 5: weapon_name = "Wood Short Bow"; break;
         }
         if (weapon_name != nullptr) {
             Weapon* weapon = new Weapon(weapon_name);
-            if (weapon->itemDataID != 0) {
-                this->UseItemOrStash(weapon);
+            if (weapon->itemDataID == 0 || weapon->world_equip == nullptr) {
+                LogMessage(StrFormat("InitCreationSkills: failed to create '%s'", weapon_name));
+                delete weapon;
             } else {
-                delete weapon; // invalid name: already logged by the Weapon ctor
+                // Fixed price 2: same price effect the item loader restores for saved price-2 items.
+                Effect* price = new Effect();
+                price->effect_id = modifier::price;
+                price->spell_or_damage = 2;
+                price->spell_value = 0;
+                weapon->_effects.push_back(price);
+                weapon->CalcValue();
+
+                LogMessage(StrFormat("InitCreationSkills: giving '%s' (id=%d, price=%d) to '%s'",
+                                     weapon_name, (int)weapon->item_id, (int)weapon->worth,
+                                     this->name.c_str()));
+                this->UseItemOrStash(weapon);
             }
         }
     }
