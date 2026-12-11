@@ -3180,42 +3180,8 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
         return; // mages: no staff, only the sphere spell
     }
 
-    // Common Fighters (not '@', '_' or '!') get a starter weapon
-    if (this->name.empty() || IsSoloPlayer(this)) {
-        LogMessage(StrFormat("InitCreationSkills: no starter weapon for '%s' (empty or solo name)",
-                             this->name.c_str()));
-        return;
-    }
-    {
-        const char* weapon_name = nullptr;
-        switch (main_skill) {
-            case 1: weapon_name = "Bronze Long Sword"; break;
-            case 2: weapon_name = "Bronze Axe"; break;
-            case 3: weapon_name = "Bronze Mace"; break;
-            case 4: weapon_name = "Bronze Pike"; break;
-            case 5: weapon_name = "Wood Short Bow"; break;
-        }
-        if (weapon_name != nullptr) {
-            Weapon* weapon = new Weapon(weapon_name);
-            if (weapon->itemDataID == 0 || weapon->world_equip == nullptr) {
-                LogMessage(StrFormat("InitCreationSkills: failed to create '%s'", weapon_name));
-                delete weapon;
-            } else {
-                // Fixed price 2: same price effect the item loader restores for saved price-2 items.
-                Effect* price = new Effect();
-                price->effect_id = modifier::price;
-                price->spell_or_damage = 2;
-                price->spell_value = 0;
-                weapon->_effects.push_back(price);
-                weapon->CalcValue();
-
-                LogMessage(StrFormat("InitCreationSkills: giving '%s' (id=%d, price=%d) to '%s'",
-                                     weapon_name, (int)weapon->item_id, (int)weapon->worth,
-                                     this->name.c_str()));
-                this->UseItemOrStash(weapon);
-            }
-        }
-    }
+    // Fighters get their starter weapon from GiveStarterWeapon(), called by
+    // Server::CreateCharacter once the character's name is known.
     return; // skip the original Iron weapon creation
 #endif
     if (this->unit_attrs & Unit::ATTR_MAGE) {
@@ -3250,6 +3216,44 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
         this->UseItemOrStash(weapon);
     }
 }
+
+#ifdef A2TANGAR_HAT
+// Common Fighters (not '@', '_' or '!') get a starter weapon
+void GiveStarterWeapon(Humanoid* hero) {
+    if (hero == nullptr || (hero->unit_attrs & Unit::ATTR_MAGE) || hero->weapon != nullptr) {
+        return;
+    }
+    if (hero->name.empty() || IsSoloPlayer(hero)) {
+        LogMessage(StrFormat("GiveStarterWeapon: no starter weapon for '%s' (empty or solo name)",
+                             hero->name.c_str()));
+        return;
+    }
+
+    const char* weapon_name = nullptr;
+    switch (hero->main_sphere) {
+        case 1: weapon_name = "Bronze Long Sword {price=2}"; break;
+        case 2: weapon_name = "Bronze Axe {price=2}"; break;
+        case 3: weapon_name = "Bronze Mace {price=2}"; break;
+        case 4: weapon_name = "Bronze Pike {price=2}"; break;
+        case 5: weapon_name = "Wood Short Bow {price=2}"; break;
+    }
+    if (weapon_name == nullptr) {
+        return;
+    }
+
+    Weapon* weapon = new Weapon(weapon_name);
+    if (weapon->itemDataID == 0 || weapon->world_equip == nullptr) {
+        LogMessage(StrFormat("GiveStarterWeapon: failed to create '%s'", weapon_name));
+        delete weapon;
+        return;
+    }
+
+    LogMessage(StrFormat("GiveStarterWeapon: giving '%s' (id=%d, price=%d) to '%s'",
+                         weapon_name, (int)weapon->item_id, (int)weapon->worth,
+                         hero->name.c_str()));
+    hero->UseItemOrStash(weapon);
+}
+#endif
 
 // 532dde (client: 51e92e)
 void Humanoid::ApplyHumanInfo(TableValuesView<const HumanInfoData> data) {

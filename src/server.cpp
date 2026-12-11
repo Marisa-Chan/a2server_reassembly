@@ -50,6 +50,10 @@
 #include "patch/tangar_utils.h"
 
 #ifdef A2TANGAR_HAT
+void GiveStarterWeapon(Humanoid* hero); // unit.cpp
+#endif
+
+#ifdef A2TANGAR_HAT
 #include "patch/player_settings.h"
 #include <map>
 #include <vector>
@@ -2572,6 +2576,12 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     main_skill_level = 0;
     #endif
     unit->InitCreationSkills(main_skill, main_skill_level);
+#ifdef A2TANGAR_HAT
+    // Starter weapon needs the name (solo characters '@', '_', '!' get nothing),
+    // so set it here and give the weapon before stats are recalculated.
+    unit->name = player->name;
+    GiveStarterWeapon(unit);
+#endif
     unit->RecalcStats();
 
     unit->hp = unit->hp_max;
