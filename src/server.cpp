@@ -2173,6 +2173,11 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     } else {
         // Magic packet 0xFFDDAA11
         uint8_t* pkt = reinterpret_cast<uint8_t*>(Block);
+#ifdef A2TANGAR_HAT
+        // name must be set before CreatePlayerCharacter()
+        // to check ! _ @ modes (start weapon choice)
+        player->name = name;
+#endif
         unit = this->CreatePlayerCharacter(player, pkt[5], pkt[6], pkt[7], pkt[8], pkt[9], pkt[10]);
 
         // Copy 8 bytes from Block+0xC into player+0x10 (token_id / hat_player_id area)
