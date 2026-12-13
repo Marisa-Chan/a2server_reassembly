@@ -411,7 +411,7 @@ int32_t __cdecl WritePlayerFile(const char* filename, FileSectionBasicInfo* basi
 #ifndef A2CLIENT
     // part_of_save hook (4F62B1): log character save completion under SVL_SAVES.
     if (g_Director->config.LogMode & SVL_SAVES) {
-        Printf("Saved successfully!");
+        log_format("Saved successfully!\n");
     }
 #endif
     file.Close();

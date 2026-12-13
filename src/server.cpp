@@ -6897,7 +6897,7 @@ void Server::SaveCharacter(Humanoid* humanoid) {
 
     // part_of_save_char hook (4EE563): log character save start under SVL_SAVES.
     if (g_Director->config.LogMode & SVL_SAVES) {
-        Printf("Saving character to file \"%s\"...", filename.c_str());
+        log_format("Saving character to file \"%s\"...\n", filename.c_str());
     }
     WritePlayerFile(filename.c_str(), &basic_info, &stats, player->kill_stats, &equip_pkt, &inv_pkt, nullptr, 0);
 }
