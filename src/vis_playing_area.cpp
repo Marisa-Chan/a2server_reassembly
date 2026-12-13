@@ -6758,7 +6758,13 @@ int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, Point pos) {
 int32_t VisPlayingArea::OnRButtonUp(uint32_t wparam, Point pos) {
     MainWindow* wnd = GetMainWindow();
     if (this->rbtn_drag == 0 && wnd->dialogsMask == DIALOG_MASK_INGAME) {
+#ifdef A2CLIENT
+        if (this->order_mode != ORDER_MODE_NONE || tangar_cfg::rclick_deselect) {
+            this->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
+        }
+#else
         this->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
+#endif
     }
     this->rbtn_drag = 0;
     if (this->TestFlags(FLAG_OVERCURSOR) != 0) {

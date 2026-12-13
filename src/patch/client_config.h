@@ -67,6 +67,9 @@ bool IsOriginalMenu();
 // Automatically check and download client updates from GitHub before HAT login (default true).
 extern bool autoupdate;
 
+// Right-clicking on the map when no order mode is active deselects selected units (default true).
+extern bool rclick_deselect;
+
 // Initialize Config::LogFile for the client ("logs\\allods2_DD-MM-YYYY[.pid].log"
 // when z_logsdir is enabled, else "allods2[.pid].log") and write startup header.
 void InitClientLogFile();
