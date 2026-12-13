@@ -146,7 +146,7 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
     player_info.female = IsFemale(unit);
     player_info.solo = char_name[0] == '@' || char_name[0] == '!' || char_name[0] == '_';
     player_info.legend = char_name[0] == '_';
-    player_info.circle = circle::Circle(unit);
+    player_info.circle = circle::PenaltyCircle(unit);
     player_info.clan = clan;
     player_info.has_treasures = has_treasures;
     player_info.money = (uint32_t)player->money;

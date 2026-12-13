@@ -1,6 +1,4 @@
-// Tangar thresholds configuration, ported from srvmgr thresholds.cpp. The
-// only deviation: the character-kind helpers work through our Unit/Player types
-// (name prefix + typeId + circle::Circle + pOwner->deaths).
+// Tangar thresholds configuration.
 
 #include "thresholds.h"
 #include "../director.h"
@@ -295,7 +293,7 @@ const Node* Thresholds::Descend(const Node* at, const Unit* main_unit) const {
             }
         }
 
-        if (circle::Circle(main_unit) > 0) {
+        if (circle::PenaltyCircle(main_unit) > 0) {
             auto ptr = at->children.find("hell");
             if (ptr != at->children.end()) {
                 return this->Descend(ptr->second.get(), main_unit);
