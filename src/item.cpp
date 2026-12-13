@@ -636,6 +636,19 @@ void Item::AddEffect(Effect* effect) {
         }
     }
 
+    if (effect->effect_id >= modifier::damagefire && effect->effect_id <= modifier::damageastral) {
+        auto it = this->_effects.begin();
+        while (it != this->_effects.end()) {
+            Effect* e = *it++;
+            if (e->effect_id >= modifier::damagefire && e->effect_id <= modifier::damageastral) {
+                // Effect::ApplyToUnit only supports a single magic-damage sphere/range slot,
+                // so reject any second magic-damage effect.
+                delete effect;
+                return;
+            }
+        }
+    }
+
     auto it = this->_effects.begin();
     while (it != this->_effects.end()) {
         Effect* e = *it++;
