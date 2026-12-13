@@ -613,7 +613,7 @@ void VisShop::DoOpen() {
     this->selected_units = g_StructEnter.structure_list;
     this->select_index = g_StructEnter.FindFlaggedStructureUnit();
 
-    this->to_sell->visible_startref = &this->selected_units[0]->shopInventoryVisibleStart;
+    this->to_sell->visible_startref = &this->selected_units[this->select_index]->shopInventoryVisibleStart;
     *this->assortiment->visible_startref = 0;
     this->select_category = 100;
     this->shop_compass->SelectCategory(0);
@@ -782,8 +782,8 @@ void VisShop::SelectNextPartyUnit() {
     CUnit* unit = this->selected_units[this->select_index];
     unit->SetSelected(1);
     this->gameplay->UpdateSelectionState();
-    this->to_sell->BindGridSource(&this->selected_units[this->select_index]->tokenEntries);
     this->to_sell->visible_startref = &this->selected_units[this->select_index]->shopInventoryVisibleStart;
+    this->to_sell->BindGridSource(&this->selected_units[this->select_index]->tokenEntries);
     this->to_sell->RefreshGrid();
     this->to_sell->ClampVisibleStart();
     this->selected_units[this->select_index]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
@@ -802,8 +802,8 @@ void VisShop::SelectPrevPartyUnit() {
     CUnit* unit = this->selected_units[this->select_index];
     unit->SetSelected(1);
     this->gameplay->UpdateSelectionState();
-    this->to_sell->BindGridSource(&this->selected_units[this->select_index]->tokenEntries);
     this->to_sell->visible_startref = &this->selected_units[this->select_index]->shopInventoryVisibleStart;
+    this->to_sell->BindGridSource(&this->selected_units[this->select_index]->tokenEntries);
     this->to_sell->RefreshGrid();
     this->to_sell->ClampVisibleStart();
     this->selected_units[this->select_index]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
@@ -2446,7 +2446,7 @@ void VisShopDruid::DoOpen() {
     this->selected_units = g_StructEnter.structure_list;
     this->select_index = g_StructEnter.FindFlaggedStructureUnit();
 
-    this->to_sell->visible_startref = &this->selected_units[0]->shopInventoryVisibleStart;
+    this->to_sell->visible_startref = &this->selected_units[this->select_index]->shopInventoryVisibleStart;
     *this->assortiment->visible_startref = 0;
     this->select_category = 100;
     this->shop_compass->SelectCategory(0);
@@ -2735,7 +2735,7 @@ void VisShopKaarg::DoOpen() {
     this->selected_units = g_StructEnter.structure_list;
     this->select_index = g_StructEnter.FindFlaggedStructureUnit();
 
-    this->to_sell->visible_startref = &this->selected_units[0]->shopInventoryVisibleStart;
+    this->to_sell->visible_startref = &this->selected_units[this->select_index]->shopInventoryVisibleStart;
     *this->assortiment->visible_startref = 0;
     this->select_category = 100;
     this->shop_compass->SelectCategory(0);

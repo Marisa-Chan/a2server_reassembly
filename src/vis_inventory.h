@@ -199,6 +199,7 @@ public:
     virtual int32_t OnWmUser(uint32_t wparam, Point pos) override; // 4b877a (client: 4bd144)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4b87ce (client: 4bd198)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4b87ad (client: 4bd177)
+    virtual int32_t OnKeyDown(uint32_t wparam) override;
 
     virtual int32_t InsertItem(TokenEntry* entry, int32_t idx) override; // 4b9ed0 (client: 4be8a0)
     virtual int32_t AppendItem(TokenEntry* entry) override; // 4b9ea0 (client: 4be870)

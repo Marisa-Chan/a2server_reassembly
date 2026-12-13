@@ -293,11 +293,12 @@ TokenEntry* VisInvBase::PickupSlotItem(int32_t idx, int32_t num) {
 // 4a5e12 (client: 4a9e41)
 void VisInvBase::TickCellAnims() {
     MainWindow* main_wnd = GetMainWindow();
-    if (this->grid_source == nullptr) {
+    if (this->grid_source == nullptr || this->visible_startref == nullptr) {
         return;
     }
     int32_t total_cells = this->visible_columns * this->visible_rows;
-    int32_t count = IntSize(*this->grid_source);
+    int32_t size = IntSize(*this->grid_source);
+    int32_t count = size;
     if (count >= total_cells) {
         count = total_cells;
     }
@@ -309,7 +310,11 @@ void VisInvBase::TickCellAnims() {
         if (this->cell_update_counter[i] == 0) {
             continue;
         }
-        TokenEntry* entry = (*this->grid_source)[i + *this->visible_startref];
+        int32_t idx = i + *this->visible_startref;
+        if (idx < 0 || idx >= size) {
+            continue;
+        }
+        TokenEntry* entry = (*this->grid_source)[idx];
         if (main_wnd->drag_entry == entry && main_wnd->drag_entry != nullptr && main_wnd->drag_entry->count == 1) {
             continue;
         }
@@ -369,7 +374,11 @@ void VisInvBase::BindGridSource(std::vector<TokenEntry*>* arr) {
 
 // 4a4e28 (client: 4a8e58)
 void VisInvBase::UpdateVisibleStart() {
-    if (this->grid_source == nullptr) {
+    if (this->grid_source == nullptr || this->visible_startref == nullptr) {
+        return;
+    }
+    MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd != nullptr && this == main_wnd->vis_invtype1 && (main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
         return;
     }
     if (IntSize(*this->grid_source) - *this->visible_startref < this->visible_columns * this->visible_rows) {
@@ -389,11 +398,12 @@ int32_t VisInvBase::GetTransferTab() {
 
 // 4a4ebc (client: 4a8eec)
 void VisInvBase::RefreshCellSprites() {
-    if (this->grid_source == nullptr) {
+    if (this->grid_source == nullptr || this->visible_startref == nullptr) {
         return;
     }
     int32_t total_cells = this->visible_columns * this->visible_rows;
-    int32_t count = IntSize(*this->grid_source);
+    int32_t size = IntSize(*this->grid_source);
+    int32_t count = size;
     if (count >= total_cells) {
         count = total_cells;
     }
@@ -401,7 +411,11 @@ void VisInvBase::RefreshCellSprites() {
         if (this->cell_update_counter[i] != 0) {
             continue;
         }
-        TokenEntry* entry = (*this->grid_source)[i + *this->visible_startref];
+        int32_t idx = i + *this->visible_startref;
+        if (idx < 0 || idx >= size) {
+            continue;
+        }
+        TokenEntry* entry = (*this->grid_source)[idx];
         if (entry == nullptr) {
             continue;
         }
@@ -424,7 +438,7 @@ void VisInvBase::RefreshCellSprites() {
 
 // 4a51c9 (client: 4a91f8)
 void VisInvBase::ScrollCellsForward() {
-    if (this->grid_source == nullptr) {
+    if (this->grid_source == nullptr || this->visible_startref == nullptr) {
         return;
     }
     int32_t total_cells = this->visible_columns * this->visible_rows;
@@ -447,7 +461,7 @@ void VisInvBase::ScrollCellsForward() {
 
 // 4a5350 (client: 4a937f)
 void VisInvBase::ScrollCellsBack() {
-    if (this->grid_source == nullptr) {
+    if (this->grid_source == nullptr || this->visible_startref == nullptr) {
         return;
     }
     if (*this->visible_startref == 0) {
@@ -541,6 +555,7 @@ void VisBagInventory::Draw() {
         draw_count = this->visible_columns * this->visible_rows;
     }
 
+    int32_t grid_size = IntSize(*this->grid_source);
     for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
         if (i >= draw_count) {
             continue;
@@ -549,7 +564,12 @@ void VisBagInventory::Draw() {
             continue;
         }
 
-        TokenEntry* entry = (*this->grid_source)[i + *this->visible_startref];
+        int32_t idx = i + *this->visible_startref;
+        if (idx < 0 || idx >= grid_size) {
+            continue;
+        }
+
+        TokenEntry* entry = (*this->grid_source)[idx];
         if (main_wnd->drag_entry == entry && main_wnd->drag_entry != nullptr && main_wnd->drag_entry->count == 1) {
             continue;
         }
@@ -691,6 +711,10 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, Point pos) {
 // VisBagInventory::OnKeyDown - PageUp/PageDown page through the bags, one bag
 // column per step (page width = (screen width - 240) / 80 - 1).
 int32_t VisBagInventory::OnKeyDown(uint32_t wparam) {
+    MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd != nullptr && (main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
+        return 0;
+    }
     if (wparam == VK_PRIOR || wparam == VK_NEXT) {
         int32_t page_steps = ((int32_t)g_ScreenSize.right - 240) / 80 - 1;
         if (page_steps <= 1) {
@@ -2015,6 +2039,32 @@ int32_t VisShopBagGrid::OnWmUser(uint32_t wparam, Point pos) {
 // 4b87ad (client: 4bd177)
 int32_t VisShopBagGrid::OnLButtonUp(uint32_t wparam, Point pos) {
     return VisInvExtBase::OnLButtonUp(wparam, pos);
+}
+
+int32_t VisShopBagGrid::OnKeyDown(uint32_t wparam) {
+    if (this->shop == nullptr || this->shop->dialog_active == 0) {
+        return 0;
+    }
+    if (SdlPlatformIsKeyDown(VK_CONTROL)) {
+        return 0;
+    }
+    if (wparam == VK_PRIOR || wparam == VK_NEXT) {
+        int32_t page_steps = this->visible_columns * this->visible_rows;
+        if (page_steps < 1) {
+            page_steps = 1;
+        }
+        for (int32_t i = 0; i < page_steps; i++) {
+            if (wparam == VK_PRIOR) {
+                this->ScrollCellsBack();
+            } else {
+                this->ScrollCellsForward();
+            }
+        }
+        StopSfx(&this->snd_scroll.sample);
+        CSound::Play(this->snd_scroll);
+        return 1;
+    }
+    return 0;
 }
 
 
