@@ -52,6 +52,7 @@ struct MouseRenderSnapshot {
     Point pos;
     Point offset;
     int32_t frame = 0;
+    int32_t book_spell_id = 0;
     bool cursor_visible = false;
     GpuCursorOverlay gpu_cursor;
     bool hint_state = false;
@@ -152,6 +153,7 @@ public:
 
     CSprite256* GetSprite() const { return this->sprite; }; // 41f8d0 (client: 4208c0)
     const CursorRgbaFrame* GetRgbaFrame(int32_t frame);
+    void SetBookSpellId(int32_t spell_id);
 public:
     CSprite256* sprite = nullptr;
     int32_t x_off = 0;
@@ -160,6 +162,7 @@ public:
     int32_t delay = 2000000000;
     bool is_16a = false;
     bool rgba_decoded = false;
+    int32_t book_spell_id = 0;
     std::vector<CursorRgbaFrame> rgba_frames;
 };
 

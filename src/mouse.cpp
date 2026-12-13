@@ -5,6 +5,7 @@
 #include "gfx.h"
 #include "game_app.h"
 #include "main_window.h"
+#include "vis_inventory.h"
 #include "core/time_util.h"
 #include "sdl_platform.h"
 #include "server.h"
@@ -72,6 +73,9 @@ void CMousePointer::DrawToScreen() {
 
     Point draw_pos = this->pos - this->offset;
     this->cursor_sprite->Draw(draw_pos.x, draw_pos.y, this->frame, 0, 0);
+    if (this->current_cursor != nullptr && this->current_cursor->book_spell_id != 0) {
+        DrawBookSpellIcon(this->current_cursor->book_spell_id, draw_pos.x, draw_pos.y);
+    }
 }
 
 // 4287d9 (client: 42a6f5)
@@ -313,6 +317,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     out.pos = this->pos;
     out.offset = this->offset;
     out.frame = this->frame;
+    out.book_spell_id = (this->current_cursor != nullptr) ? this->current_cursor->book_spell_id : 0;
     out.cursor_visible = (this->cursor_visible && this->cursor_sprite != nullptr);
     out.gpu_cursor = GpuCursorOverlay{};
     if (this->cursor_visible && this->current_cursor != nullptr) {
@@ -391,6 +396,9 @@ void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap, bool draw_curs
     if (snap.cursor_visible && snap.cursor_sprite != nullptr && (draw_cursor || !snap.gpu_cursor.visible)) {
         Point draw_pos = snap.pos - snap.offset;
         snap.cursor_sprite->Draw(draw_pos.x, draw_pos.y, snap.frame, 0, 0);
+        if (snap.book_spell_id != 0) {
+            DrawBookSpellIcon(snap.book_spell_id, draw_pos.x, draw_pos.y);
+        }
     }
 }
 
@@ -456,6 +464,71 @@ static void DecodeRle16FrameToPremultArgb(const SpriteFrame* frm, const RGBQUAD*
                         const uint32_t b = (static_cast<uint32_t>(c.rgbBlue) * j + 8u) / 16u;
                         dst[static_cast<size_t>(y) * static_cast<size_t>(fw) + static_cast<size_t>(x)] =
                             (a << 24) | (r << 16) | (g << 8) | b;
+                    }
+                    x++;
+                }
+            } else if (cmd.op == Rle16Cmd::OP_SKIP_LINES) {
+                y += count;
+                if (y >= fh) {
+                    return;
+                }
+            } else if (cmd.op == Rle16Cmd::OP_SKIP_PIXELS) {
+                x += count;
+            }
+        }
+        y++;
+    }
+}
+
+static void CompositeRle16SubRectOverPremultArgb(
+    const SpriteFrame* frm,
+    const RGBQUAD* pal,
+    uint32_t* dst,
+    int32_t dst_w,
+    int32_t dst_h,
+    int32_t clip_l,
+    int32_t clip_t,
+    int32_t clip_r,
+    int32_t clip_b) {
+    if (frm == nullptr || pal == nullptr || dst == nullptr) {
+        return;
+    }
+
+    const int32_t fw = static_cast<int32_t>(frm->width);
+    const int32_t fh = static_cast<int32_t>(frm->height);
+    const uint16_t* src = reinterpret_cast<const uint16_t*>(frm->data);
+    const uint16_t* src_end = src + (frm->datasize / sizeof(uint16_t));
+
+    int32_t y = 0;
+    while (y < fh && src < src_end) {
+        int32_t x = 0;
+        while (x < fw && src < src_end) {
+            const Rle16Cmd cmd = *src++;
+            const uint16_t count = cmd.count;
+            if (cmd.op == Rle16Cmd::OP_PIXELS) {
+                for (uint16_t i = 0; i < count && src < src_end; ++i) {
+                    const Rle16Pixel px = *src++;
+                    if (x >= clip_l && x < clip_r && y >= clip_t && y < clip_b &&
+                        x >= 0 && x < dst_w && y >= 0 && y < dst_h) {
+                        const RGBQUAD& c = pal[px.color_index];
+                        const uint32_t j = static_cast<uint32_t>(px.alpha_level) + 1u;
+                        const uint32_t sa = (j * 255u + 8u) / 16u;
+                        const uint32_t sr = (static_cast<uint32_t>(c.rgbRed) * j + 8u) / 16u;
+                        const uint32_t sg = (static_cast<uint32_t>(c.rgbGreen) * j + 8u) / 16u;
+                        const uint32_t sb = (static_cast<uint32_t>(c.rgbBlue) * j + 8u) / 16u;
+
+                        uint32_t& dst_px = dst[static_cast<size_t>(y) * static_cast<size_t>(dst_w) + static_cast<size_t>(x)];
+                        const uint32_t inv_sa = 255u - sa;
+                        const uint32_t da = (dst_px >> 24) & 0xFFu;
+                        const uint32_t dr = (dst_px >> 16) & 0xFFu;
+                        const uint32_t dg = (dst_px >> 8) & 0xFFu;
+                        const uint32_t db = dst_px & 0xFFu;
+
+                        const uint32_t oa = (std::min)(255u, sa + (da * inv_sa + 127u) / 255u);
+                        const uint32_t or_ = (std::min)(255u, sr + (dr * inv_sa + 127u) / 255u);
+                        const uint32_t og = (std::min)(255u, sg + (dg * inv_sa + 127u) / 255u);
+                        const uint32_t ob = (std::min)(255u, sb + (db * inv_sa + 127u) / 255u);
+                        dst_px = (oa << 24) | (or_ << 16) | (og << 8) | ob;
                     }
                     x++;
                 }
@@ -540,6 +613,17 @@ CCursor::CCursor(const char* fname, int32_t xof, int32_t yof, int32_t _delay) {
     this->frames_count = this->sprite->GetFrameCount();
 }
 
+void CCursor::SetBookSpellId(int32_t spell_id) {
+    if (this->book_spell_id == spell_id) {
+        return;
+    }
+    this->book_spell_id = spell_id;
+    this->rgba_decoded = false;
+    if (spell_id != 0) {
+        GetScrollSpellSprite(spell_id);
+    }
+}
+
 const CursorRgbaFrame* CCursor::GetRgbaFrame(int32_t frame) {
     if (this->sprite == nullptr || this->sprite->frames == nullptr ||
         this->sprite->frames_count == 0 || this->sprite->palette_data == nullptr) {
@@ -564,6 +648,17 @@ const CursorRgbaFrame* CCursor::GetRgbaFrame(int32_t frame) {
             out.pixels.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height), 0u);
             if (this->is_16a) {
                 DecodeRle16FrameToPremultArgb(frm, pal, out.pixels.data());
+                if (this->book_spell_id != 0) {
+                    CA16* scroll_sprite = GetScrollSpellSprite(this->book_spell_id);
+                    if (scroll_sprite != nullptr && scroll_sprite->frames != nullptr &&
+                        scroll_sprite->frames_count > 0 && scroll_sprite->palette_data != nullptr) {
+                        const SpriteFrame* icon_frm = static_cast<const SpriteFrame*>(scroll_sprite->frames[0]);
+                        const RGBQUAD* icon_pal = reinterpret_cast<const RGBQUAD*>(scroll_sprite->palette_data);
+                        CompositeRle16SubRectOverPremultArgb(
+                            icon_frm, icon_pal, out.pixels.data(), out.width, out.height,
+                            kBookSpellIconLeft, kBookSpellIconTop, kBookSpellIconRight, kBookSpellIconBottom);
+                    }
+                }
             } else {
                 DecodeRle8FrameToPremultArgb(frm, pal, out.pixels.data());
             }

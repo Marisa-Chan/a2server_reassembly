@@ -128,6 +128,10 @@ struct ItemId {
     }
 
     constexpr bool IsMagicTemplate() const { return this->slot == item_slot::magic_item && this->raw < GOLD_PSEUDO_MIN; }
+    constexpr bool IsBook() const {
+        return this->raw >= MakeMagic(BOOK_FIRST).raw &&
+               this->raw <= MakeMagic(BOOK_LAST).raw;
+    }
     constexpr bool IsScroll() const {
         return this->raw >= MakeMagic(SCROLL_OFFSET + 1).raw &&
                this->raw <= MakeMagic(SUPERSCROLL_OFFSET + 29).raw;

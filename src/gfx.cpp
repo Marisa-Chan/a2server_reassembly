@@ -20,6 +20,7 @@
 #include "util.h"
 #include "file.h"
 #include "main_window.h"
+#include "vis_inventory.h"
 #include "sdl_platform.h"
 #include <windows.h>
 #include <atomic>
@@ -5391,6 +5392,7 @@ void UnloadGraphics() {
     if (g_bmp_testiva) {
         delete g_bmp_testiva;
     }
+    FreeScrollSpellSprites();
 
     g_bmp_crystalr = nullptr;
     g_bmp_crystall = nullptr;

@@ -297,4 +297,17 @@ public:
     int32_t spell;
 };
 
+// Sub-rectangle of the 80x80 scroll .16a sprite containing its top-right spell icon
+// (completely disjoint from the scroll artwork across all 29 spells).
+constexpr int32_t kBookSpellIconLeft   = 46;
+constexpr int32_t kBookSpellIconTop    = 0;
+constexpr int32_t kBookSpellIconRight  = 80;
+constexpr int32_t kBookSpellIconBottom = 31;
+
+int32_t GetBookSpellId(const TokenEntry* entry);
+CA16* GetScrollSpellSprite(int32_t spell_id);
+void DrawBookSpellIcon(int32_t spell_id, int32_t cell_x, int32_t cell_y);
+void DrawBookSpellIcon(const TokenEntry* entry, int32_t cell_x, int32_t cell_y);
+void FreeScrollSpellSprites();
+
 #endif
