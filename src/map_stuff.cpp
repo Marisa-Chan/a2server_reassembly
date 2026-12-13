@@ -430,6 +430,9 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
 #endif
         if (max_range != 0) {
             this->FacePosition(unit, yx);
+        } else {
+            unit->eye->target_reached = 1;
+            unit->eye->order_arrived = 1;
         }
         return;
     }
@@ -453,6 +456,7 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
 
     if (unit->position->GetYX() == unit->eye->move_target) {
         unit->eye->target_reached = 1;
+        unit->eye->order_arrived = 1;
         return;
     }
 
@@ -479,7 +483,7 @@ void TerrainMap::MoveStepTowardPos(Unit* unit, PosYX yx, uint8_t max_range) {
             unit->eye->dynamic_age = 0;
         }
     }
-    if (!ok) {
+    if (!ok && unit->eye->order_arrived == 0) {
         this->AdvanceLocalPath(unit);
     }
 }
@@ -636,7 +640,9 @@ void TerrainMap::MoveStepTowardUnit(Unit* unit, Unit* target, uint8_t max_range)
         }
     }
 
-    this->AdvanceLocalPath(unit);
+    if (unit->eye->order_arrived == 0) {
+        this->AdvanceLocalPath(unit);
+    }
 }
 
 // 5913bd (client: 56086d) - Movement time for unit entering tile (x,y).
@@ -841,8 +847,14 @@ void TerrainMap::PickNextPathTarget(Unit* unit, Unit* target) {
 
     this->FindPath(unit, target_yx.x, target_yx.y, 0, target);
 
-    if (unit->local_path.empty() && kind == 1) {
-        unit->eye->order_arrived = 1;
+    if (unit->local_path.empty()) {
+        bool allow_midpath_abort = (unit->order_state != Unit::ORDER_MOVE &&
+                                    unit->order_state != Unit::ORDER_PATROL_STEP &&
+                                    unit->order_state != Unit::ORDER_SCRIPT_PATROL &&
+                                    unit->order_state != Unit::ORDER_ENTER_BUILDING);
+        if (kind == 1 || allow_midpath_abort) {
+            unit->eye->order_arrived = 1;
+        }
     }
 
     if (list1_count != 0 && distance <= this->dynamic_by_static_lookup) {
@@ -2384,6 +2396,8 @@ void TerrainMap::FindPathInternal(Unit* unit, uint8_t cur_x, uint8_t cur_y, uint
 
     if (flag != 0) {
         unit->coarse_path.clear();
+    } else {
+        unit->local_path.clear();
     }
 
     if (cur_x == x && cur_y == y) {

@@ -1560,68 +1560,92 @@ void World::MonsterAiTick(Unit* unit) {
     }
 }
 
-// 5aac17 (client: 578d87) - pick a melee/cast target for a monster unit.
-void World::AcquireNearestTarget(Unit* unit) {
-    this->nearby_list.unit_list.clear();
+static Unit* FindNearestTargetInRange(World* world, Unit* unit) {
+    world->nearby_list.unit_list.clear();
 
-    uint32_t best_distance = 0xff;
     std::list<Unit*>* all = nullptr;
-    if (this->map_stuff->all_units != nullptr) {
-        all = &this->map_stuff->all_units->unit_list;
+    if (world->map_stuff->all_units != nullptr) {
+        all = &world->map_stuff->all_units->unit_list;
     }
 
     if (all != nullptr) {
-        uint8_t max_range = this->UnitMaxRange(unit);
+        uint8_t max_range = world->UnitMaxRange(unit);
         auto unit_it = all->begin();
         while (unit_it != all->end()) {
             Unit* other = *unit_it++;
-            uint8_t dist = other->position->Distance(unit->position);
-            if (dist <= max_range && dist <= best_distance && other != unit) {
-                this->nearby_list.AddTail(other);
-                best_distance = dist;
+            if (other == unit || (other->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
+                continue;
+            }
+            int32_t dist = world->map_stuff->GetRangeTo(unit, other);
+            if (dist <= max_range && world->GetAttackDecision(unit, other) != 0xFFFFFF) {
+                world->nearby_list.AddTail(other);
             }
         }
     }
 
-    this->FilterByRelation(unit, &this->nearby_list, 0);
-    this->PruneUnconsciousTargets();
+    world->FilterByRelation(unit, &world->nearby_list, 0);
+    world->PruneUnconsciousTargets();
 
-    if (this->nearby_list.unit_list.empty() && !this->unconscious_list.unit_list.empty()) {
-        std::list<Unit*>* alt = &this->unconscious_list.unit_list;
+    if (world->nearby_list.unit_list.empty() && !world->unconscious_list.unit_list.empty()) {
+        std::list<Unit*>* alt = &world->unconscious_list.unit_list;
         auto unit_it = alt->begin();
         while (unit_it != alt->end()) {
             Unit* other = *unit_it++;
-            this->nearby_list.AddTail(other);
+            world->nearby_list.AddTail(other);
         }
         alt->clear();
     }
 
     Unit* best_target = nullptr;
+    int32_t best_distance = 0xff;
     uint32_t best_diff = 300;
-    if (!this->nearby_list.unit_list.empty()) {
-        auto unit_it = this->nearby_list.unit_list.begin();
-        while (unit_it != this->nearby_list.unit_list.end()) {
+    if (!world->nearby_list.unit_list.empty()) {
+        auto unit_it = world->nearby_list.unit_list.begin();
+        while (unit_it != world->nearby_list.unit_list.end()) {
             Unit* other = *unit_it++;
-            uint8_t facing = this->map_stuff->GetFacingTo(unit, other);
-            uint8_t diff = this->map_stuff->FacingDiff(unit->eye->facing, facing);
-            if (diff <= best_diff) {
+            int32_t dist = world->map_stuff->GetRangeTo(unit, other);
+            uint8_t facing = world->map_stuff->GetFacingTo(unit, other);
+            uint8_t diff = world->map_stuff->FacingDiff(unit->eye->facing, facing);
+            if (dist < best_distance || (dist == best_distance && diff <= best_diff)) {
                 best_target = other;
+                best_distance = dist;
                 best_diff = diff;
             }
         }
     }
 
+    return best_target;
+}
+
+// 5aac17 (client: 578d87) - pick a melee/cast target for a monster unit.
+void World::AcquireNearestTarget(Unit* unit) {
+    Unit* best_target = FindNearestTargetInRange(this, unit);
+
     if (best_target != nullptr) {
-        unit->ai_state->attack_target = best_target;
-        unit->ai_state->cast_action = UnitAiState::ACTION_TURN_ATTACK;
-        this->TickRangedApproach(unit);
-    } else {
-        if (!unit->pOwner->is_ai) {
-            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
-        } else {
-            unit->ai_state->cast_action = UnitAiState::ACTION_IDLE_FIDGET;
-            this->DoIdleFidget(unit);
+        if (unit->IsMage()) {
+            if (!unit->pOwner->is_ai) {
+                if (this->ShouldPursueTarget(unit, best_target) != 0) {
+                    return;
+                }
+            } else if (this->PickAttackSpell(unit, best_target) != 0 ||
+                       unit->ai_state->cast_action == UnitAiState::ACTION_CAST_UNIT ||
+                       unit->ai_state->cast_action == UnitAiState::ACTION_CAST_POS) {
+                return;
+            }
         }
+        if (this->map_stuff->GetRangeTo(unit, best_target) <= unit->max_range) {
+            unit->ai_state->attack_target = best_target;
+            unit->ai_state->cast_action = UnitAiState::ACTION_TURN_ATTACK;
+            this->TickRangedApproach(unit);
+            return;
+        }
+    }
+
+    if (!unit->pOwner->is_ai) {
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
+    } else {
+        unit->ai_state->cast_action = UnitAiState::ACTION_IDLE_FIDGET;
+        this->DoIdleFidget(unit);
     }
 }
 
@@ -4031,7 +4055,12 @@ void World::AdvancePatrol(Unit* unit) {
         if (current_pos.val == unit->ai_state->anchor_pos.val) {
             this->SetIdleOrRetreat(unit, 0);
         } else {
-            this->DoMoveStep(unit, unit->ai_state->anchor_pos.val);
+            Unit* close_target = FindNearestTargetInRange(this, unit);
+            if (close_target != nullptr && this->map_stuff->GetRangeTo(unit, close_target) <= 1) {
+                this->DoAttackTarget(unit, close_target);
+            } else {
+                this->DoMoveStep(unit, unit->ai_state->anchor_pos.val);
+            }
         }
     }
 }
@@ -4375,9 +4404,7 @@ uint16_t World::UpdateGroupCenter(Group* group) {
 
 // 5ad2c1 (client: 57b431)
 int32_t World::GetTargetScore(Unit* unit, Unit* target) {
-    PosYX unit_yx = unit->position->GetYX();
-    PosYX target_yx = target->position->GetYX();
-    uint8_t distance = this->map_stuff->ChebyshevDistance(unit_yx, target_yx);
+    uint8_t distance = this->map_stuff->GetRangeTo(unit, target);
 
     uint8_t target_movement = 0;
     uint8_t target_range = this->UnitMaxRange(target);
@@ -4564,10 +4591,12 @@ void World::AiDefendBrain(Group* group) {
         Unit* unit = *it++;
         // Only the low words of both counters are compared (5ae8e3 / 5ae8ef MOV AX,DX).
         int32_t tick16_diff = std::abs((int32_t)(uint16_t)unit->ai_state->tick16 - (int32_t)(uint16_t)g_Director->server->tick16);
-        if (unit->hp != unit->hp_max && tick16_diff < 30) {
+        bool target_in_range = (unit->ai_state->auto_target != nullptr &&
+                                this->map_stuff->GetRangeTo(unit, unit->ai_state->auto_target) <= this->UnitMaxRange(unit));
+        if (!target_in_range && unit->hp != unit->hp_max && tick16_diff < 30) {
             this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
         } else {
-            if (tick16_diff < 10) {
+            if (!target_in_range && tick16_diff < 10) {
                 this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
             } else if (unit->ai_state->auto_target != nullptr) {
                 this->DoAttackTarget(unit, unit->ai_state->auto_target);
@@ -4588,7 +4617,12 @@ void World::AiDefendBrain(Group* group) {
                         }
                     }
                 } else {
-                    this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
+                    Unit* close_target = FindNearestTargetInRange(this, unit);
+                    if (close_target != nullptr) {
+                        this->DoAttackTarget(unit, close_target);
+                    } else {
+                        this->DoMoveStep(unit, unit->ai_state->attack_move_pos);
+                    }
                 }
             }
         }
