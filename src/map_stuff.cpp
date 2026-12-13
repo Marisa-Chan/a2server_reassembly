@@ -2094,6 +2094,30 @@ int TerrainMap::CanPlaceUnit(Unit* unit) {
     return 1;
 }
 
+bool TerrainMap::IsCellVisibleFromTop(uint8_t x, uint8_t y, int32_t min_visible_px) const {
+    if (y >= 12) {
+        return true;
+    }
+    if (x + 1 >= this->map_width || y + 1 >= this->map_height) {
+        return false;
+    }
+
+    // At the northernmost camera scroll (view_y = 8), corner screen Y is
+    // (corner_y - 8) * 32 - (int8_t)height_map[corner].
+    int32_t top_base = (y - 8) * 32;
+    int32_t bot_base = top_base + 32;
+    int32_t y00 = top_base - static_cast<int8_t>(this->height_map[PosYX(x, y).val]);
+    int32_t y10 = top_base - static_cast<int8_t>(this->height_map[PosYX(x + 1, y).val]);
+    int32_t y01 = bot_base - static_cast<int8_t>(this->height_map[PosYX(x, y + 1).val]);
+    int32_t y11 = bot_base - static_cast<int8_t>(this->height_map[PosYX(x + 1, y + 1).val]);
+
+    // Compare in 2x units at cell horizontal center to avoid integer rounding bias.
+    int32_t top2 = y00 + y10;
+    int32_t bot2 = y01 + y11;
+    int32_t visible2 = bot2 - (std::max)(0, top2);
+    return visible2 >= min_visible_px * 2;
+}
+
 // 5918b8 (client: 560d68)
 void TerrainMap::FaceTarget(Unit* unit, Unit* target) {
     uint8_t facing = this->GetFacingTo(unit, target);

@@ -310,6 +310,7 @@ public:
     Sack* GetSackAt(uint16_t x, uint16_t y); // 58e5c7 (client: 55da77) - Look up sack at map position
     Sack* GetSackAtPos(TokenPos* pos); // 58e5f3 (client: 55daa3)
     int CanPlaceUnit(Unit* unit); // 590f0a (client: 5603ba) - Check if unit can be placed at current position
+    bool IsCellVisibleFromTop(uint8_t x, uint8_t y, int32_t min_visible_px = 5) const;
     int PlaceUnit(Unit* unit); // 58ad4a (client: 55a1fa) - Place unit on map at current TokenPos position
     int32_t CanOccupyCell(Unit* unit, uint8_t x, uint8_t y); // 58aeef (client: 55a39f) - Checks whether unit can occupy cell (x,y), triggering any spell tile in the process.
     uint8_t GetFacingFor(Unit* unit, PosYX yx); // 59166c (client: 560b1c) - Pick rotation angle for the unit to look at `yx`.

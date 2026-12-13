@@ -2052,12 +2052,18 @@ int Unit::PlaceOnMap(uint8_t x, uint8_t y, uint8_t size) {
 
     this->position->Set(x, y, g_Director->map);
 
+    auto is_allowed_pos = [&]() -> bool {
+        if (g_Director->server->multiplayer == 0) {
+            return true;
+        }
+        return g_Director->map->IsCellVisibleFromTop(this->position->GetX(), this->position->GetY(), 5);
+    };
+
     for (int i = 0; i <= max_tries; i++) {
         uint8_t try_y = y - radius + Random0N(size);
         uint8_t try_x = x - radius + Random0N(size);
         this->position->ClampToMap(try_x, try_y);
-        uint8_t gy = this->position->GetY();
-        if (gy > 11 || g_Director->server->multiplayer == 0) { // WAT: why don't we allow placing units at `y <= 11`?
+        if (is_allowed_pos()) {
             if (g_Director->map->CanPlaceUnit(this)) {
                 placed = true;
                 break;
@@ -2071,9 +2077,11 @@ int Unit::PlaceOnMap(uint8_t x, uint8_t y, uint8_t size) {
         int32_t y_start = y - radius;
         int32_t y_end = y + radius;
         for (int32_t tx = x_start; tx <= x_end; tx++) {
+            int32_t clamped_x = (std::max)(0, (std::min)(tx, 255));
             for (int32_t ty = y_start; ty <= y_end; ty++) {
-                if (ty > 11 || g_Director->server->multiplayer == 0) {
-                    this->position->ClampToMap((uint8_t)tx, (uint8_t)ty);
+                int32_t clamped_y = (std::max)(0, (std::min)(ty, 255));
+                this->position->ClampToMap(clamped_x, clamped_y);
+                if (is_allowed_pos()) {
                     if (g_Director->map->CanPlaceUnit(this)) {
                         placed = true;
                         break;
