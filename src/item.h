@@ -128,6 +128,7 @@ struct ItemId {
     }
 
     constexpr bool IsMagicTemplate() const { return this->slot == item_slot::magic_item && this->raw < GOLD_PSEUDO_MIN; }
+    constexpr bool IsWeapon() const { return this->slot == item_slot::weapon; }
     constexpr bool IsBook() const {
         return this->raw >= MakeMagic(BOOK_FIRST).raw &&
                this->raw <= MakeMagic(BOOK_LAST).raw;

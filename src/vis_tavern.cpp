@@ -1822,7 +1822,7 @@ void VisTavScene::DrawQuestRoster() {
                 this->roster_sprites[i]->ResetPalette(0x10, 4, 0);
             }
             this->roster_sprites[i]->Draw(tav_topleft.x + pt.x, tav_topleft.y + pt.y, 0, 0, 0);
-            DrawBookSpellIcon(entry, tav_topleft.x + pt.x, tav_topleft.y + pt.y);
+            DrawItemSpellIcon(entry, tav_topleft.x + pt.x, tav_topleft.y + pt.y);
             if (entry->count > 1) {
                 char buf[80];
                 sprintf(buf, "%d", entry->count);

@@ -50,11 +50,16 @@ uint32_t g_SpellbookDblClickCastable[24] = {0,0,0,1, 1,1,1,0, 1,1,0,0, 0,0,0,1, 
 static CA16* g_ScrollSpellSprites[spell::max_spell_id + 1] = {};
 static bool g_ScrollSpellSpriteAttempted[spell::max_spell_id + 1] = {};
 
-int32_t GetBookSpellId(const TokenEntry* entry) {
-    if (entry == nullptr || !entry->item_id.IsBook()) {
+int32_t GetItemSpellOverlayId(const TokenEntry* entry) {
+    if (entry == nullptr) {
         return 0;
     }
-    int32_t spell_id = static_cast<int32_t>(entry->GetAttribute(modifier::teachspell));
+    int32_t spell_id = 0;
+    if (entry->item_id.IsBook()) {
+        spell_id = static_cast<int32_t>(entry->GetAttribute(modifier::teachspell));
+    } else if (entry->item_id.IsWeapon()) {
+        spell_id = static_cast<int32_t>(entry->GetCastSpellId());
+    }
     if (spell_id < 1 || spell_id > spell::max_spell_id) {
         return 0;
     }
@@ -80,15 +85,15 @@ CA16* GetScrollSpellSprite(int32_t spell_id) {
     return g_ScrollSpellSprites[spell_id];
 }
 
-void DrawBookSpellIcon(int32_t spell_id, int32_t cell_x, int32_t cell_y) {
+void DrawItemSpellIcon(int32_t spell_id, int32_t cell_x, int32_t cell_y) {
     CA16* scroll_sprite = GetScrollSpellSprite(spell_id);
     if (scroll_sprite == nullptr) {
         return;
     }
     Rect saved_clip;
     GetClipRect(&saved_clip);
-    Rect icon_rect(cell_x + kBookSpellIconLeft, cell_y + kBookSpellIconTop,
-                   cell_x + kBookSpellIconRight, cell_y + kBookSpellIconBottom);
+    Rect icon_rect(cell_x + kItemSpellIconLeft, cell_y + kItemSpellIconTop,
+                   cell_x + kItemSpellIconRight, cell_y + kItemSpellIconBottom);
     Rect clipped;
     clipped.IntersectRect(&icon_rect, &saved_clip);
     if (!clipped.IsRectEmpty()) {
@@ -98,10 +103,10 @@ void DrawBookSpellIcon(int32_t spell_id, int32_t cell_x, int32_t cell_y) {
     SetClipRect(saved_clip);
 }
 
-void DrawBookSpellIcon(const TokenEntry* entry, int32_t cell_x, int32_t cell_y) {
-    int32_t spell_id = GetBookSpellId(entry);
+void DrawItemSpellIcon(const TokenEntry* entry, int32_t cell_x, int32_t cell_y) {
+    int32_t spell_id = GetItemSpellOverlayId(entry);
     if (spell_id != 0) {
-        DrawBookSpellIcon(spell_id, cell_x, cell_y);
+        DrawItemSpellIcon(spell_id, cell_x, cell_y);
     }
 }
 
@@ -664,7 +669,7 @@ void VisBagInventory::Draw() {
         g_bmp_backinv->Draw(cell_x, cell_y, 0, 0, 0);
         CSprite256* sprite = this->spr_cells[i];
         sprite->Draw(cell_x, cell_y, 0, 0, 0);
-        DrawBookSpellIcon(entry, cell_x, cell_y);
+        DrawItemSpellIcon(entry, cell_x, cell_y);
 
         entry = (*this->grid_source)[i + *this->visible_startref];
         if (entry->count > 1) {
@@ -1128,7 +1133,7 @@ void VisInvExtBase::Draw() {
             }
             CSprite256* sprite = this->spr_cells[i];
             sprite->Draw(pos.x, pos.y + 1, 0, 0, 0);
-            DrawBookSpellIcon(entry, pos.x, pos.y + 1);
+            DrawItemSpellIcon(entry, pos.x, pos.y + 1);
             if (entry->flg & 0x20) {
                 this->DrawGlowTrail(pos.x, pos.y + 1, i);
             }

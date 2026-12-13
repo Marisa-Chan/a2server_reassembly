@@ -73,8 +73,8 @@ void CMousePointer::DrawToScreen() {
 
     Point draw_pos = this->pos - this->offset;
     this->cursor_sprite->Draw(draw_pos.x, draw_pos.y, this->frame, 0, 0);
-    if (this->current_cursor != nullptr && this->current_cursor->book_spell_id != 0) {
-        DrawBookSpellIcon(this->current_cursor->book_spell_id, draw_pos.x, draw_pos.y);
+    if (this->current_cursor != nullptr && this->current_cursor->overlay_spell_id != 0) {
+        DrawItemSpellIcon(this->current_cursor->overlay_spell_id, draw_pos.x, draw_pos.y);
     }
 }
 
@@ -317,7 +317,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     out.pos = this->pos;
     out.offset = this->offset;
     out.frame = this->frame;
-    out.book_spell_id = (this->current_cursor != nullptr) ? this->current_cursor->book_spell_id : 0;
+    out.overlay_spell_id = (this->current_cursor != nullptr) ? this->current_cursor->overlay_spell_id : 0;
     out.cursor_visible = (this->cursor_visible && this->cursor_sprite != nullptr);
     out.gpu_cursor = GpuCursorOverlay{};
     if (this->cursor_visible && this->current_cursor != nullptr) {
@@ -396,8 +396,8 @@ void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap, bool draw_curs
     if (snap.cursor_visible && snap.cursor_sprite != nullptr && (draw_cursor || !snap.gpu_cursor.visible)) {
         Point draw_pos = snap.pos - snap.offset;
         snap.cursor_sprite->Draw(draw_pos.x, draw_pos.y, snap.frame, 0, 0);
-        if (snap.book_spell_id != 0) {
-            DrawBookSpellIcon(snap.book_spell_id, draw_pos.x, draw_pos.y);
+        if (snap.overlay_spell_id != 0) {
+            DrawItemSpellIcon(snap.overlay_spell_id, draw_pos.x, draw_pos.y);
         }
     }
 }
@@ -613,11 +613,11 @@ CCursor::CCursor(const char* fname, int32_t xof, int32_t yof, int32_t _delay) {
     this->frames_count = this->sprite->GetFrameCount();
 }
 
-void CCursor::SetBookSpellId(int32_t spell_id) {
-    if (this->book_spell_id == spell_id) {
+void CCursor::SetOverlaySpellId(int32_t spell_id) {
+    if (this->overlay_spell_id == spell_id) {
         return;
     }
-    this->book_spell_id = spell_id;
+    this->overlay_spell_id = spell_id;
     this->rgba_decoded = false;
     if (spell_id != 0) {
         GetScrollSpellSprite(spell_id);
@@ -648,15 +648,15 @@ const CursorRgbaFrame* CCursor::GetRgbaFrame(int32_t frame) {
             out.pixels.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height), 0u);
             if (this->is_16a) {
                 DecodeRle16FrameToPremultArgb(frm, pal, out.pixels.data());
-                if (this->book_spell_id != 0) {
-                    CA16* scroll_sprite = GetScrollSpellSprite(this->book_spell_id);
+                if (this->overlay_spell_id != 0) {
+                    CA16* scroll_sprite = GetScrollSpellSprite(this->overlay_spell_id);
                     if (scroll_sprite != nullptr && scroll_sprite->frames != nullptr &&
                         scroll_sprite->frames_count > 0 && scroll_sprite->palette_data != nullptr) {
                         const SpriteFrame* icon_frm = static_cast<const SpriteFrame*>(scroll_sprite->frames[0]);
                         const RGBQUAD* icon_pal = reinterpret_cast<const RGBQUAD*>(scroll_sprite->palette_data);
                         CompositeRle16SubRectOverPremultArgb(
                             icon_frm, icon_pal, out.pixels.data(), out.width, out.height,
-                            kBookSpellIconLeft, kBookSpellIconTop, kBookSpellIconRight, kBookSpellIconBottom);
+                            kItemSpellIconLeft, kItemSpellIconTop, kItemSpellIconRight, kItemSpellIconBottom);
                     }
                 }
             } else {
