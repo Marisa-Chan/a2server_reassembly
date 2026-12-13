@@ -1342,9 +1342,9 @@ void MainWindow::UpdateMapRect() {
 // 48cca1 (client: 490e2b)
 void MainWindow::SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, int32_t tab) {
     this->item_cursor = new CCursor(str, 0x28, 0x28, 1000000000);
-    int32_t overlay_spell_id = GetItemSpellOverlayId(entry);
-    if (overlay_spell_id != 0) {
-        this->item_cursor->SetOverlaySpellId(overlay_spell_id);
+    ItemIconOverlay icon_overlay = GetItemIconOverlay(entry);
+    if (!icon_overlay.IsEmpty()) {
+        this->item_cursor->SetOverlayIcon(icon_overlay.spell_id, icon_overlay.sphere);
     }
     this->drag_src_slot = idx;
     this->drag_src_tab = tab;

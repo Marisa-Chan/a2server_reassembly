@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #ifdef A2CLIENT
+#include "lib/lodepng.h"
 #include "patch/hotkeys.h"
 #endif
 #include <ws2tcpip.h>
@@ -49,21 +50,52 @@ uint32_t g_SpellbookDblClickCastable[24] = {0,0,0,1, 1,1,1,0, 1,1,0,0, 0,0,0,1, 
 
 static CA16* g_ScrollSpellSprites[spell::max_spell_id + 1] = {};
 static bool g_ScrollSpellSpriteAttempted[spell::max_spell_id + 1] = {};
+static SphereIconImage* g_SphereOverlayIcons[magic_sphere::count] = {};
+static bool g_SphereOverlayIconAttempted[magic_sphere::count] = {};
 
-int32_t GetItemSpellOverlayId(const TokenEntry* entry) {
+static int32_t GetLastWeaponDamageSphere(const TokenEntry* entry) {
+    if (entry == nullptr || entry->mods == nullptr || entry->mods_count == 0 || entry->mods_size == 0) {
+        return 0;
+    }
+    const uint8_t* cmods = static_cast<const uint8_t*>(entry->mods);
+    int32_t pos = 0;
+    int32_t last_sphere = 0;
+    for (int32_t i = 0; i < entry->mods_count && pos < entry->mods_size; i++) {
+        uint8_t attr_id = cmods[pos];
+        int32_t step = (attr_id == modifier::price) ? 5 : 2;
+        if (pos + step > entry->mods_size) {
+            break;
+        }
+        if (attr_id >= modifier::damagefire && attr_id <= modifier::damageastral) {
+            last_sphere = static_cast<int32_t>(attr_id - modifier::damagefire + magic_sphere::fire);
+        }
+        pos += step;
+    }
+    return last_sphere;
+}
+
+ItemIconOverlay GetItemIconOverlay(const TokenEntry* entry) {
+    ItemIconOverlay overlay{};
     if (entry == nullptr) {
-        return 0;
+        return overlay;
     }
-    int32_t spell_id = 0;
     if (entry->item_id.IsBook()) {
-        spell_id = static_cast<int32_t>(entry->GetAttribute(modifier::teachspell));
+        int32_t spell_id = static_cast<int32_t>(entry->GetAttribute(modifier::teachspell));
+        if (spell_id >= 1 && spell_id <= spell::max_spell_id) {
+            overlay.spell_id = spell_id;
+        }
     } else if (entry->item_id.IsWeapon()) {
-        spell_id = static_cast<int32_t>(entry->GetCastSpellId());
+        int32_t spell_id = static_cast<int32_t>(entry->GetCastSpellId());
+        if (spell_id >= 1 && spell_id <= spell::max_spell_id) {
+            overlay.spell_id = spell_id;
+        } else {
+            int32_t sphere = GetLastWeaponDamageSphere(entry);
+            if (sphere >= magic_sphere::fire && sphere <= magic_sphere::astral) {
+                overlay.sphere = sphere;
+            }
+        }
     }
-    if (spell_id < 1 || spell_id > spell::max_spell_id) {
-        return 0;
-    }
-    return spell_id;
+    return overlay;
 }
 
 CA16* GetScrollSpellSprite(int32_t spell_id) {
@@ -85,38 +117,145 @@ CA16* GetScrollSpellSprite(int32_t spell_id) {
     return g_ScrollSpellSprites[spell_id];
 }
 
-void DrawItemSpellIcon(int32_t spell_id, int32_t cell_x, int32_t cell_y) {
-    CA16* scroll_sprite = GetScrollSpellSprite(spell_id);
-    if (scroll_sprite == nullptr) {
+const SphereIconImage* GetSphereOverlayIcon(int32_t sphere) {
+    if (sphere < magic_sphere::fire || sphere > magic_sphere::astral) {
+        return nullptr;
+    }
+#ifdef A2CLIENT
+    if (!g_SphereOverlayIconAttempted[sphere]) {
+        g_SphereOverlayIconAttempted[sphere] = true;
+        static const char* kSphereNames[magic_sphere::count] = {
+            nullptr, "fire", "water", "air", "earth", "astral"
+        };
+        char path[96];
+        sprintf(path, "graphics\\inventory\\spheres\\%s.png", kSphereNames[sphere]);
+        ResArchiveFile file;
+        if (file.Open(path, BinaryFile::kRead)) {
+            uint32_t len = static_cast<uint32_t>(file.GetLength());
+            if (len > 0) {
+                std::vector<uint8_t> raw(len);
+                file.Read(raw.data(), len);
+                uint8_t* decoded = nullptr;
+                unsigned int w = 0;
+                unsigned int h = 0;
+                if (lodepng_decode32(&decoded, &w, &h, raw.data(), len) == 0 && decoded != nullptr && w > 0 && h > 0) {
+                    SphereIconImage* icon = new SphereIconImage();
+                    icon->width = static_cast<int32_t>(w);
+                    icon->height = static_cast<int32_t>(h);
+                    icon->pixels.resize(static_cast<size_t>(w) * static_cast<size_t>(h));
+                    memcpy(icon->pixels.data(), decoded, static_cast<size_t>(w) * static_cast<size_t>(h) * sizeof(uint32_t));
+                    g_SphereOverlayIcons[sphere] = icon;
+                }
+                free(decoded);
+            }
+            file.Close();
+        }
+    }
+    return g_SphereOverlayIcons[sphere];
+#else
+    return nullptr;
+#endif
+}
+
+static void BlitRgbaOverRgb565(const SphereIconImage* icon, int32_t draw_x, int32_t draw_y) {
+    if (icon == nullptr || icon->pixels.empty() || g_selDrawBitmap.lpSurface == nullptr) {
         return;
     }
-    Rect saved_clip;
-    GetClipRect(&saved_clip);
-    Rect icon_rect(cell_x + kItemSpellIconLeft, cell_y + kItemSpellIconTop,
-                   cell_x + kItemSpellIconRight, cell_y + kItemSpellIconBottom);
-    Rect clipped;
-    clipped.IntersectRect(&icon_rect, &saved_clip);
-    if (!clipped.IsRectEmpty()) {
-        SetClipRect(clipped);
-        scroll_sprite->Draw(cell_x, cell_y, 0, 0, 0);
+    Rect clip;
+    GetClipRect(&clip);
+    int32_t surf_w = static_cast<int32_t>(g_selDrawBitmap.dwWidth);
+    int32_t surf_h = static_cast<int32_t>(g_selDrawBitmap.dwHeight);
+    int32_t min_x = (std::max)(0, (std::max)(clip.left, draw_x));
+    int32_t min_y = (std::max)(0, (std::max)(clip.top, draw_y));
+    int32_t max_x = (std::min)(surf_w, (std::min)(clip.right, draw_x + icon->width));
+    int32_t max_y = (std::min)(surf_h, (std::min)(clip.bottom, draw_y + icon->height));
+    if (min_x >= max_x || min_y >= max_y) {
+        return;
     }
-    SetClipRect(saved_clip);
+
+    uint8_t* surf = static_cast<uint8_t*>(g_selDrawBitmap.lpSurface);
+    uint32_t pitch = g_selDrawBitmap.lPitch;
+    for (int32_t y = min_y; y < max_y; y++) {
+        uint16_t* dst_row = reinterpret_cast<uint16_t*>(surf + y * pitch);
+        const uint32_t* src_row = icon->pixels.data() + static_cast<size_t>(y - draw_y) * static_cast<size_t>(icon->width);
+        for (int32_t x = min_x; x < max_x; x++) {
+            uint32_t px = src_row[x - draw_x];
+            uint32_t sa = (px >> 24) & 0xFFu;
+            if (sa == 0) {
+                continue;
+            }
+            uint32_t sr = px & 0xFFu;
+            uint32_t sg = (px >> 8) & 0xFFu;
+            uint32_t sb = (px >> 16) & 0xFFu;
+            if (sa == 255u) {
+                dst_row[x] = static_cast<uint16_t>(((sr >> 3) << 11) | ((sg >> 2) << 5) | (sb >> 3));
+            } else {
+                uint16_t dst_c = dst_row[x];
+                uint32_t dr5 = (dst_c >> 11) & 0x1Fu;
+                uint32_t dg6 = (dst_c >> 5) & 0x3Fu;
+                uint32_t db5 = dst_c & 0x1Fu;
+                uint32_t dr = (dr5 << 3) | (dr5 >> 2);
+                uint32_t dg = (dg6 << 2) | (dg6 >> 4);
+                uint32_t db = (db5 << 3) | (db5 >> 2);
+                uint32_t inv_sa = 255u - sa;
+                uint32_t or_ = (sr * sa + dr * inv_sa + 127u) / 255u;
+                uint32_t og = (sg * sa + dg * inv_sa + 127u) / 255u;
+                uint32_t ob = (sb * sa + db * inv_sa + 127u) / 255u;
+                dst_row[x] = static_cast<uint16_t>(((or_ >> 3) << 11) | ((og >> 2) << 5) | (ob >> 3));
+            }
+        }
+    }
 }
 
-void DrawItemSpellIcon(const TokenEntry* entry, int32_t cell_x, int32_t cell_y) {
-    int32_t spell_id = GetItemSpellOverlayId(entry);
+void DrawItemIconOverlay(int32_t spell_id, int32_t sphere, int32_t cell_x, int32_t cell_y) {
     if (spell_id != 0) {
-        DrawItemSpellIcon(spell_id, cell_x, cell_y);
+        CA16* scroll_sprite = GetScrollSpellSprite(spell_id);
+        if (scroll_sprite == nullptr) {
+            return;
+        }
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect icon_rect(cell_x + kItemSpellIconLeft, cell_y + kItemSpellIconTop,
+                       cell_x + kItemSpellIconRight, cell_y + kItemSpellIconBottom);
+        Rect clipped;
+        clipped.IntersectRect(&icon_rect, &saved_clip);
+        if (!clipped.IsRectEmpty()) {
+            SetClipRect(clipped);
+            scroll_sprite->Draw(cell_x, cell_y, 0, 0, 0);
+        }
+        SetClipRect(saved_clip);
+    } else if (sphere != 0) {
+        const SphereIconImage* icon = GetSphereOverlayIcon(sphere);
+        if (icon == nullptr) {
+            return;
+        }
+        int32_t draw_x = cell_x + kItemSphereIconRightAnchor - icon->width;
+        int32_t draw_y = cell_y + kItemSphereIconTop;
+        BlitRgbaOverRgb565(icon, draw_x, draw_y);
     }
 }
 
-void FreeScrollSpellSprites() {
+void DrawItemIconOverlay(const TokenEntry* entry, int32_t cell_x, int32_t cell_y) {
+    ItemIconOverlay overlay = GetItemIconOverlay(entry);
+    if (!overlay.IsEmpty()) {
+        DrawItemIconOverlay(overlay.spell_id, overlay.sphere, cell_x, cell_y);
+    }
+}
+
+void FreeItemOverlayIcons() {
     for (int32_t i = 0; i <= spell::max_spell_id; i++) {
         if (g_ScrollSpellSprites[i] != nullptr) {
             delete g_ScrollSpellSprites[i];
             g_ScrollSpellSprites[i] = nullptr;
         }
         g_ScrollSpellSpriteAttempted[i] = false;
+    }
+    for (int32_t i = 0; i < magic_sphere::count; i++) {
+        if (g_SphereOverlayIcons[i] != nullptr) {
+            delete g_SphereOverlayIcons[i];
+            g_SphereOverlayIcons[i] = nullptr;
+        }
+        g_SphereOverlayIconAttempted[i] = false;
     }
 }
 
@@ -669,7 +808,7 @@ void VisBagInventory::Draw() {
         g_bmp_backinv->Draw(cell_x, cell_y, 0, 0, 0);
         CSprite256* sprite = this->spr_cells[i];
         sprite->Draw(cell_x, cell_y, 0, 0, 0);
-        DrawItemSpellIcon(entry, cell_x, cell_y);
+        DrawItemIconOverlay(entry, cell_x, cell_y);
 
         entry = (*this->grid_source)[i + *this->visible_startref];
         if (entry->count > 1) {
@@ -1133,7 +1272,7 @@ void VisInvExtBase::Draw() {
             }
             CSprite256* sprite = this->spr_cells[i];
             sprite->Draw(pos.x, pos.y + 1, 0, 0, 0);
-            DrawItemSpellIcon(entry, pos.x, pos.y + 1);
+            DrawItemIconOverlay(entry, pos.x, pos.y + 1);
             if (entry->flg & 0x20) {
                 this->DrawGlowTrail(pos.x, pos.y + 1, i);
             }

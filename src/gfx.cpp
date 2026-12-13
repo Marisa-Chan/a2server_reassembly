@@ -5392,7 +5392,7 @@ void UnloadGraphics() {
     if (g_bmp_testiva) {
         delete g_bmp_testiva;
     }
-    FreeScrollSpellSprites();
+    FreeItemOverlayIcons();
 
     g_bmp_crystalr = nullptr;
     g_bmp_crystall = nullptr;

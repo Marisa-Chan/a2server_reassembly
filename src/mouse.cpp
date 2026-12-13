@@ -73,8 +73,9 @@ void CMousePointer::DrawToScreen() {
 
     Point draw_pos = this->pos - this->offset;
     this->cursor_sprite->Draw(draw_pos.x, draw_pos.y, this->frame, 0, 0);
-    if (this->current_cursor != nullptr && this->current_cursor->overlay_spell_id != 0) {
-        DrawItemSpellIcon(this->current_cursor->overlay_spell_id, draw_pos.x, draw_pos.y);
+    if (this->current_cursor != nullptr &&
+        (this->current_cursor->overlay_spell_id != 0 || this->current_cursor->overlay_sphere != 0)) {
+        DrawItemIconOverlay(this->current_cursor->overlay_spell_id, this->current_cursor->overlay_sphere, draw_pos.x, draw_pos.y);
     }
 }
 
@@ -318,6 +319,7 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
     out.offset = this->offset;
     out.frame = this->frame;
     out.overlay_spell_id = (this->current_cursor != nullptr) ? this->current_cursor->overlay_spell_id : 0;
+    out.overlay_sphere = (this->current_cursor != nullptr) ? this->current_cursor->overlay_sphere : 0;
     out.cursor_visible = (this->cursor_visible && this->cursor_sprite != nullptr);
     out.gpu_cursor = GpuCursorOverlay{};
     if (this->cursor_visible && this->current_cursor != nullptr) {
@@ -396,8 +398,8 @@ void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap, bool draw_curs
     if (snap.cursor_visible && snap.cursor_sprite != nullptr && (draw_cursor || !snap.gpu_cursor.visible)) {
         Point draw_pos = snap.pos - snap.offset;
         snap.cursor_sprite->Draw(draw_pos.x, draw_pos.y, snap.frame, 0, 0);
-        if (snap.overlay_spell_id != 0) {
-            DrawItemSpellIcon(snap.overlay_spell_id, draw_pos.x, draw_pos.y);
+        if (snap.overlay_spell_id != 0 || snap.overlay_sphere != 0) {
+            DrawItemIconOverlay(snap.overlay_spell_id, snap.overlay_sphere, draw_pos.x, draw_pos.y);
         }
     }
 }
@@ -613,14 +615,65 @@ CCursor::CCursor(const char* fname, int32_t xof, int32_t yof, int32_t _delay) {
     this->frames_count = this->sprite->GetFrameCount();
 }
 
-void CCursor::SetOverlaySpellId(int32_t spell_id) {
-    if (this->overlay_spell_id == spell_id) {
+static void CompositeStraightRgbaOverPremultArgb(
+    const SphereIconImage* icon,
+    uint32_t* dst,
+    int32_t dst_w,
+    int32_t dst_h,
+    int32_t draw_x,
+    int32_t draw_y
+) {
+    if (icon == nullptr || icon->pixels.empty() || dst == nullptr) {
+        return;
+    }
+    for (int32_t sy = 0; sy < icon->height; sy++) {
+        int32_t ty = draw_y + sy;
+        if (ty < 0 || ty >= dst_h) {
+            continue;
+        }
+        const uint32_t* src_row = icon->pixels.data() + static_cast<size_t>(sy) * static_cast<size_t>(icon->width);
+        uint32_t* dst_row = dst + static_cast<size_t>(ty) * static_cast<size_t>(dst_w);
+        for (int32_t sx = 0; sx < icon->width; sx++) {
+            int32_t tx = draw_x + sx;
+            if (tx < 0 || tx >= dst_w) {
+                continue;
+            }
+            uint32_t px = src_row[sx];
+            uint32_t sa = (px >> 24) & 0xFFu;
+            if (sa == 0) {
+                continue;
+            }
+            uint32_t sr = ((px & 0xFFu) * sa + 127u) / 255u;
+            uint32_t sg = (((px >> 8) & 0xFFu) * sa + 127u) / 255u;
+            uint32_t sb = (((px >> 16) & 0xFFu) * sa + 127u) / 255u;
+
+            uint32_t dst_px = dst_row[tx];
+            uint32_t inv_sa = 255u - sa;
+            uint32_t da = (dst_px >> 24) & 0xFFu;
+            uint32_t dr = (dst_px >> 16) & 0xFFu;
+            uint32_t dg = (dst_px >> 8) & 0xFFu;
+            uint32_t db = dst_px & 0xFFu;
+
+            uint32_t oa = (std::min)(255u, sa + (da * inv_sa + 127u) / 255u);
+            uint32_t or_ = (std::min)(255u, sr + (dr * inv_sa + 127u) / 255u);
+            uint32_t og = (std::min)(255u, sg + (dg * inv_sa + 127u) / 255u);
+            uint32_t ob = (std::min)(255u, sb + (db * inv_sa + 127u) / 255u);
+            dst_row[tx] = (oa << 24) | (or_ << 16) | (og << 8) | ob;
+        }
+    }
+}
+
+void CCursor::SetOverlayIcon(int32_t spell_id, int32_t sphere) {
+    if (this->overlay_spell_id == spell_id && this->overlay_sphere == sphere) {
         return;
     }
     this->overlay_spell_id = spell_id;
+    this->overlay_sphere = sphere;
     this->rgba_decoded = false;
     if (spell_id != 0) {
         GetScrollSpellSprite(spell_id);
+    } else if (sphere != 0) {
+        GetSphereOverlayIcon(sphere);
     }
 }
 
@@ -657,6 +710,13 @@ const CursorRgbaFrame* CCursor::GetRgbaFrame(int32_t frame) {
                         CompositeRle16SubRectOverPremultArgb(
                             icon_frm, icon_pal, out.pixels.data(), out.width, out.height,
                             kItemSpellIconLeft, kItemSpellIconTop, kItemSpellIconRight, kItemSpellIconBottom);
+                    }
+                } else if (this->overlay_sphere != 0) {
+                    const SphereIconImage* icon = GetSphereOverlayIcon(this->overlay_sphere);
+                    if (icon != nullptr) {
+                        CompositeStraightRgbaOverPremultArgb(
+                            icon, out.pixels.data(), out.width, out.height,
+                            kItemSphereIconRightAnchor - icon->width, kItemSphereIconTop);
                     }
                 }
             } else {

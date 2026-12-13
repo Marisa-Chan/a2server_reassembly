@@ -299,15 +299,33 @@ public:
 
 // Sub-rectangle of the 80x80 scroll .16a sprite containing its top-right spell icon
 // (completely disjoint from the scroll artwork across all 29 spells).
-constexpr int32_t kItemSpellIconLeft   = 46;
-constexpr int32_t kItemSpellIconTop    = 0;
-constexpr int32_t kItemSpellIconRight  = 80;
-constexpr int32_t kItemSpellIconBottom = 31;
+constexpr int32_t kItemSpellIconLeft         = 46;
+constexpr int32_t kItemSpellIconTop          = 0;
+constexpr int32_t kItemSpellIconRight        = 80;
+constexpr int32_t kItemSpellIconBottom       = 31;
+constexpr int32_t kItemSphereIconRightAnchor = 76;
+constexpr int32_t kItemSphereIconTop         = 5;
 
-int32_t GetItemSpellOverlayId(const TokenEntry* entry);
+struct SphereIconImage {
+    int32_t width = 0;
+    int32_t height = 0;
+    std::vector<uint32_t> pixels; // Straight RGBA8888 (lodepng byte order: R | G<<8 | B<<16 | A<<24)
+};
+
+struct ItemIconOverlay {
+    int32_t spell_id = 0;
+    int32_t sphere = 0;
+
+    bool IsEmpty() const {
+        return this->spell_id == 0 && this->sphere == 0;
+    }
+};
+
+ItemIconOverlay GetItemIconOverlay(const TokenEntry* entry);
 CA16* GetScrollSpellSprite(int32_t spell_id);
-void DrawItemSpellIcon(int32_t spell_id, int32_t cell_x, int32_t cell_y);
-void DrawItemSpellIcon(const TokenEntry* entry, int32_t cell_x, int32_t cell_y);
-void FreeScrollSpellSprites();
+const SphereIconImage* GetSphereOverlayIcon(int32_t sphere);
+void DrawItemIconOverlay(int32_t spell_id, int32_t sphere, int32_t cell_x, int32_t cell_y);
+void DrawItemIconOverlay(const TokenEntry* entry, int32_t cell_x, int32_t cell_y);
+void FreeItemOverlayIcons();
 
 #endif
