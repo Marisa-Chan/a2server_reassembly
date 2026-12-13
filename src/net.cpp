@@ -4755,6 +4755,7 @@ void CHlDriver::SendSpellCastAtUnit(Unit* caster, Spell* spell, Unit* target, in
     packet.type_id = 0;
     packet.x = 0;
     packet.y = 0;
+    packet.segments = 0;
     if (caster->typeId == 0) {
         packet.id = EFFECT_FROM;
         // Original code was writing the X and Y separately into +0xa and +0xb. I hope it's the same.

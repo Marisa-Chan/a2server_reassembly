@@ -3323,9 +3323,9 @@ void CUnit::SpawnSpellProjectile() {
 
     proj->actionTargets = this->actionTargets;
 
-    int32_t dx = proj->action_x - this->x_pos;
-    int32_t dy = proj->action_y - this->y_pos;
-    int32_t dist = (int32_t)std::sqrt((double)(dx * dx) + (double)(dy * dy));
+    double dx = proj->action_x - this->x_pos;
+    double dy = proj->action_y - this->y_pos;
+    int32_t dist = (int32_t)std::sqrt(dx * dx + dy * dy);
 
     switch (proj->typeId) {
     case 0xA:
@@ -3437,9 +3437,9 @@ void CUnit::SpawnAttackProjectile() {
     proj->action_target = this->action_target;
     proj->map_player = this->map_player;
 
-    int32_t dx = this->x_pos - target->x_pos;
-    int32_t dy = this->y_pos - target->y_pos;
-    int32_t dist = (int32_t)std::sqrt((double)(dx * dx) + (double)(dy * dy));
+    double dx = this->x_pos - target->x_pos;
+    double dy = this->y_pos - target->y_pos;
+    int32_t dist = (int32_t)std::sqrt(dx * dx + dy * dy);
 
     proj->action_segments = dist / 200;
     proj->action = ACTION_MOVE;
@@ -4790,7 +4790,7 @@ int32_t CProjectile::Update() {
                this->screenY - this->terrainHeightOffset + 0x40);
     map->dirty_rect |= rect;
 
-    if (this->action_segments == 0) {
+    if (this->action_segments <= 0) {
         if (this->typeId == 13) {
             map->force_full_redraw = 1;
         }

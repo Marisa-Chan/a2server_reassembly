@@ -15,9 +15,9 @@
 // Distance between two TokenPos positions in sub-cell units.
 // 5365ab (client: 5206ea)
 uint32_t __cdecl CalcWalkDist(TokenPos* a, TokenPos* b) {
-    int32_t dx = a->GetXx() - b->GetXx();
-    int32_t dy = a->GetYy() - b->GetYy();
-    return (uint32_t)std::sqrt((double)(dx * dx + dy * dy));
+    double dxx = a->GetXx() - b->GetXx();
+    double dyy = a->GetYy() - b->GetYy();
+    return (uint32_t)std::sqrt(dxx * dxx + dyy * dyy);
 }
 
 // 6364D0
