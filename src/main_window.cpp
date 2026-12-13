@@ -4016,7 +4016,12 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         } else {
             if (this->server_ui != nullptr) {
                 ServerLogCategory category = static_cast<ServerLogCategory>(lParam);
-                this->server_ui->AppendLogLine(reinterpret_cast<const char*>(wParam), category);
+                const char* log_text = reinterpret_cast<const char*>(wParam);
+                this->server_ui->AppendLogLine(log_text, category);
+                // Chat is shown in the Player Chat tab and duplicated in the Generic Log tab.
+                if (category == ServerLogCategory::kChat) {
+                    this->server_ui->AppendLogLine(log_text, ServerLogCategory::kGeneric);
+                }
             }
             free(reinterpret_cast<void*>(wParam));
         }
