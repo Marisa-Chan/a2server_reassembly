@@ -544,14 +544,20 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 uni->hp = uni->hp_max;
                             }
 
-                            if (packet_unit->flags_mask & UNIT_UPD_HP_MP_MAX) {
-                                auto tmp_hp = g_CUnitStatic.hp;
-                                auto tmp_hpmax = g_CUnitStatic.hp_max;
-                                g_CUnitStatic.CopyFromUnit(*uni);
+                            int16_t tmp_hp = g_CUnitStatic.hp;
+                            int16_t tmp_mp = g_CUnitStatic.mp;
+                            int16_t tmp_hpmax = g_CUnitStatic.hp_max;
+                            int16_t tmp_mpmax = g_CUnitStatic.mp_max;
+                            g_CUnitStatic.CopyFromUnit(*uni);
+                            if (packet_unit->flags_mask & UNIT_UPD_HP) {
                                 g_CUnitStatic.hp = tmp_hp;
+                            }
+                            if (packet_unit->flags_mask & UNIT_UPD_MP) {
+                                g_CUnitStatic.mp = tmp_mp;
+                            }
+                            if (packet_unit->flags_mask & UNIT_UPD_HP_MP_MAX) {
                                 g_CUnitStatic.hp_max = tmp_hpmax;
-                            } else {
-                                g_CUnitStatic.CopyFromUnit(*uni);
+                                g_CUnitStatic.mp_max = tmp_mpmax;
                             }
                         }
 

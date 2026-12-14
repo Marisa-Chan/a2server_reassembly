@@ -1573,6 +1573,12 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
         if (sector != 0) {
             unit->seen_by_mask = (uint16_t)sector;
         }
+        // Keep the owner (and vision-sharing allies who already know about this unit)
+        // subscribed to decay updates so their clients always receive DECAY_BONES and
+        // stop granting vision, even if another player's sector overwrote seen_by_mask.
+        if (unit->pOwner != nullptr && !unit->pOwner->is_ai && unit->decay < Unit::DECAY_REMOVED) {
+            unit->seen_by_mask |= unit->sent_to_mask & unit->pOwner->vision_sharing_mask;
+        }
     }
 
     auto effect_it = g_Director->server->object_lists->effects_list->list.begin();

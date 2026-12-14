@@ -879,7 +879,10 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
                     }
                 }
 
-                if (unit->hp_max == max_hp && unit->typeId != unit_type::boss_a && unit->typeId != unit_type::boss_b) {
+                // Vanilla clients (0x40dac9) only preserve unpacked hp across CopyFromUnit when
+                // UNIT_UPD_HP_MP_MAX is set; keep it when sending a damaged/dead monster by server_id.
+                bool preserve_hp_for_server_id = (mask & UNIT_UPD_TYPE_FACE) == 0 && (mask & UNIT_UPD_SERVER_ID) != 0 && (mask & UNIT_UPD_HP) != 0 && unit->hp != unit->hp_max;
+                if (!preserve_hp_for_server_id && unit->hp_max == max_hp && unit->typeId != unit_type::boss_a && unit->typeId != unit_type::boss_b) {
                     mask &= UNIT_UPD_MONSTER_STD_HP_MASK;
                 }
             }
