@@ -682,6 +682,164 @@ void TokenEntry::operator=(const TokenEntry& obj) {
 }
 
 
+#ifdef A2TANGAR_HAT
+namespace {
+
+uint8_t TreasureOnNightmareStep(uint8_t body, bool is_female, bool coinflip) {
+    uint8_t add_body_min = 0;
+    uint8_t add_body_max = 1;
+
+    if (is_female) {
+        if (body < 15) {
+            add_body_min = 1;
+            add_body_max = 4;
+        } else if (body < 25) {
+            add_body_min = 1;
+            add_body_max = 3;
+        } else if (body < 35) {
+            add_body_min = 1;
+            add_body_max = 2;
+        } else if (body < 45) {
+            add_body_max = 2;
+        }
+    }
+
+    return coinflip ? add_body_min : add_body_max;
+}
+
+bool IncreaseStatUpTo(uint8_t* value, uint8_t increment, uint8_t limit) {
+    if (*value >= limit) {
+        return false;
+    }
+    uint32_t next = static_cast<uint32_t>(*value) + increment;
+    *value = (next >= limit) ? limit : static_cast<uint8_t>(next);
+    return true;
+}
+
+struct TreasureStats {
+    uint8_t body;
+    uint8_t reaction;
+    uint8_t mind;
+    uint8_t spirit;
+};
+
+int32_t ClientHeroCircle(const char* nick) {
+    if (nick == nullptr || nick[0] == '\0') {
+        return 0;
+    }
+    char maybe_circle = nick[0];
+    if (nick[0] == '_' || nick[0] == '@' || nick[0] == '!') {
+        maybe_circle = nick[1];
+    }
+    if ('1' <= maybe_circle && maybe_circle <= '9') {
+        return maybe_circle - '0';
+    }
+    return 0;
+}
+
+TreasureStats SimulateDrinkTreasure(TreasureStats stats, bool is_female, double circle_multiplier, uint32_t server_id, int32_t treasures, bool initial_coinflip) {
+    bool coinflip = initial_coinflip;
+    uint8_t max_body = is_female ? 56 : 55;
+
+    switch (server_id) {
+    case NIGHTMARE:
+        for (int32_t i = 0; i < treasures; i++) {
+            coinflip = !coinflip;
+            uint8_t add = TreasureOnNightmareStep(stats.body, is_female, coinflip);
+            IncreaseStatUpTo(&stats.body, static_cast<uint8_t>(add * circle_multiplier), max_body);
+        }
+        break;
+    case QUEST_T1:
+        for (int32_t i = 0; i < treasures; i++) {
+            coinflip = !coinflip;
+            uint8_t base = coinflip ? 3 : 2;
+            IncreaseStatUpTo(&stats.mind, static_cast<uint8_t>(base * circle_multiplier), 70);
+        }
+        break;
+    case QUEST_T2: {
+        int32_t add = treasures + (treasures == 3 ? 1 : 0);
+        IncreaseStatUpTo(&stats.spirit, static_cast<uint8_t>(add * circle_multiplier), 70);
+        break;
+    }
+    case QUEST_T3: {
+        int32_t add = treasures + (treasures == 3 ? 1 : 0);
+        IncreaseStatUpTo(&stats.reaction, static_cast<uint8_t>(add * circle_multiplier), 70);
+        break;
+    }
+    case QUEST_T4: {
+        uint8_t add = static_cast<uint8_t>(treasures * 2 * circle_multiplier);
+        for (uint8_t j = 0; j < add; j++) {
+            IncreaseStatUpTo(&stats.mind, 1, 76)
+                || IncreaseStatUpTo(&stats.spirit, 1, 76)
+                || IncreaseStatUpTo(&stats.reaction, 1, 76);
+        }
+        break;
+    }
+    default:
+        break;
+    }
+
+    return stats;
+}
+
+void AppendQuestTreasureHint(char* dst, int32_t treasure_count) {
+    if (g_ConnectedServerID < NIGHTMARE || g_ConnectedServerID > QUEST_T4) {
+        return;
+    }
+
+    TreasureStats base = { 0, 0, 0, 0 };
+    bool is_female = false;
+    int32_t circle_num = 0;
+
+    MainWindow* wnd = GetMainWindow();
+    if (wnd != nullptr) {
+        circle_num = ClientHeroCircle(wnd->m_GameSession.character_name);
+        if (wnd->vis_map_context != nullptr && wnd->vis_map_context->my_unit != nullptr) {
+            CUnit* hero = wnd->vis_map_context->my_unit;
+            base.body = hero->stat_body;
+            base.reaction = hero->stat_reaction;
+            base.mind = hero->stat_mind;
+            base.spirit = hero->stat_spirit;
+            is_female = (hero->unitFlags & UNIT_FLAG_FEMALE) != 0;
+        }
+    }
+
+    int32_t treasures = (treasure_count > 0) ? treasure_count : 1;
+    double circle_multiplier = 1.0 + circle_num * 0.3;
+
+    TreasureStats lo = SimulateDrinkTreasure(base, is_female, circle_multiplier, g_ConnectedServerID, treasures, false);
+    TreasureStats hi = SimulateDrinkTreasure(base, is_female, circle_multiplier, g_ConnectedServerID, treasures, true);
+
+    auto append_stat = [&](uint8_t attr_id, uint8_t base_val, uint8_t a, uint8_t b) {
+        int32_t g1 = static_cast<int32_t>(a) - static_cast<int32_t>(base_val);
+        int32_t g2 = static_cast<int32_t>(b) - static_cast<int32_t>(base_val);
+        int32_t min_gain = (std::min)(g1, g2);
+        int32_t max_gain = (std::max)(g1, g2);
+        if (max_gain <= 0) {
+            return;
+        }
+        const char* stat_name = txt_stats.GetLine(attr_id);
+        if (stat_name == nullptr || stat_name[0] == '\0') {
+            return;
+        }
+        char line[0x80];
+        if (min_gain == max_gain) {
+            sprintf(line, "#%s +%d", stat_name, min_gain);
+        } else {
+            sprintf(line, "#%s +%d-%d", stat_name, min_gain, max_gain);
+        }
+        strcat(dst, line);
+    };
+
+    append_stat(modifier::body, base.body, lo.body, hi.body);
+    append_stat(modifier::reaction, base.reaction, lo.reaction, hi.reaction);
+    append_stat(modifier::mind, base.mind, lo.mind, hi.mind);
+    append_stat(modifier::spirit, base.spirit, lo.spirit, hi.spirit);
+}
+
+} // namespace
+#endif
+
 // 439973 (client: 43bc8f)
 const char* TokenEntry::GetHintText() {
     char buffer[0x80];
@@ -862,6 +1020,12 @@ const char* TokenEntry::GetHintText() {
             break;
         }
     }
+
+#ifdef A2TANGAR_HAT
+    if (this->IsQuestTreasure() != 0) {
+        AppendQuestTreasureHint(g_Destination, this->count);
+    }
+#endif
 
     return g_Destination;
 }
