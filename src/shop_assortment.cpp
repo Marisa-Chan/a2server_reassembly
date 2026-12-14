@@ -1,6 +1,7 @@
 #include "shop_assortment.h"
 #include "director.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "constants.h"
@@ -404,15 +405,49 @@ void ShopAssortment::AddMagicItems(std::vector<MagicItem>* items) {
     }
 }
 
+#ifdef A2TANGAR_HAT
+static void AddStarterWeapons(std::vector<Item*>* item_array, int32_t max_same) {
+    struct StarterWeapon {
+        uint8_t material_id;
+        uint8_t weapon_id;
+    };
+
+    static const StarterWeapon starter_weapons[] = {
+        { material::bronze, 2  }, // Common Bronze Dagger
+        { material::bronze, 6  }, // Common Bronze Two Handed Sword
+        { material::bronze, 8  }, // Common Bronze Spiked Club
+        { material::bronze, 12 }, // Common Bronze War Hammer
+        { material::bronze, 15 }, // Common Bronze Pike
+        { material::bronze, 18 }, // Common Bronze Axe
+        { material::bronze, 19 }, // Common Bronze Two Handed Axe
+        { material::wood,   20 }, // Common Wood Short Bow
+    };
+
+    uint16_t stack_count = (max_same > 0) ? (uint16_t)(std::min)(max_same, (int32_t)UINT16_MAX) : 1;
+    for (const StarterWeapon& entry : starter_weapons) {
+        Weapon* weapon = new Weapon(item_shape::common, entry.material_id, entry.weapon_id);
+        weapon->count = stack_count;
+        StackItemInArray(item_array, weapon);
+    }
+}
+#endif
+
 // 54d423 (client: 52fc89)
 Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, int32_t min_cost, int32_t max_cost, std::vector<Item*>* output) {
     std::vector<Item*> item_array;
 
+#ifdef A2TANGAR_HAT
+    const bool add_starter_weapons = (min_cost == 1 && this->flags.allow_warrior_weapons);
+    if (this->items.empty() && !add_starter_weapons) {
+        return nullptr;
+    }
+#else
     if (this->items.empty()) {
         return nullptr;
     }
+#endif
 
-    if (this->flags.allow_consumables) {
+    if (!this->items.empty() && this->flags.allow_consumables) {
         for (int32_t i = 0; i < IntSize(this->items); i++) {
             if (this->items[i]->item_type == Item::BOOK) {
                 this->items[i]->count = 2;
@@ -471,56 +506,64 @@ Inventory* ShopAssortment::ArrangeShelfs(int32_t max_count, int32_t max_same, in
         item_array.push_back(item);
     }
 
+#ifdef A2TANGAR_HAT
+    if (add_starter_weapons) {
+        AddStarterWeapons(&item_array, max_same);
+    }
+#endif
+
     if (max_count > 1000) {
         // imp_ShopError hook (54DBA1): log instead of a blocking message box
         Printf("Shop error: amount > 1000!");
     }
 
-    int32_t retry_count = 0;
-    for (int32_t i = 0; i < max_count && retry_count <= max_count * 10; i++) {
-        int32_t attempts = 0;
-        int32_t pick;
-        do {
-            attempts++;
-            pick = Random0N(IntSize(this->items) - 1);
-            if (this->items[pick]->item_type != Item::BOOK) {
+    if (!this->items.empty()) {
+        int32_t retry_count = 0;
+        for (int32_t i = 0; i < max_count && retry_count <= max_count * 10; i++) {
+            int32_t attempts = 0;
+            int32_t pick;
+            do {
+                attempts++;
+                pick = Random0N(IntSize(this->items) - 1);
+                if (this->items[pick]->item_type != Item::BOOK) {
+                    break;
+                }
+            } while (attempts < 1000);
+
+            if (attempts >= 1000) {
                 break;
             }
-        } while (attempts < 1000);
 
-        if (attempts >= 1000) {
-            break;
-        }
+            this->items[pick]->count = 2;
+            Item* item = this->items[pick]->TakeOne();
 
-        this->items[pick]->count = 2;
-        Item* item = this->items[pick]->TakeOne();
-
-        if (this->flags.generate_magic) {
-            int32_t ok;
-            if (this->flags.mixed_magic_50pct) {
-                if (Random0N(100) > 50) {
-                    ok = this->AddMagicToItem(item);
+            if (this->flags.generate_magic) {
+                int32_t ok;
+                if (this->flags.mixed_magic_50pct) {
+                    if (Random0N(100) > 50) {
+                        ok = this->AddMagicToItem(item);
+                    } else {
+                        ok = 1;
+                    }
                 } else {
-                    ok = 1;
+                    ok = this->AddMagicToItem(item);
                 }
+
+                if (ok == 0 || item->worth < min_cost || item->worth > max_cost) {
+                    i--;
+                    retry_count++;
+                    delete item;
+                    continue;
+                }
+            }
+
+            if (item->IsSimpleItem() != 0) {
+                item->count = Random0N(max_same) + 1;
             } else {
-                ok = this->AddMagicToItem(item);
+                item->count = 1;
             }
-
-            if (ok == 0 || item->worth < min_cost || item->worth > max_cost) {
-                i--;
-                retry_count++;
-                delete item;
-                continue;
-            }
+            StackItemInArray(&item_array, item);
         }
-
-        if (item->IsSimpleItem() != 0) {
-            item->count = Random0N(max_same) + 1;
-        } else {
-            item->count = 1;
-        }
-        StackItemInArray(&item_array, item);
     }
 
     SortItems(&item_array);
