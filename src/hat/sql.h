@@ -1,25 +1,22 @@
 #ifndef SQL_HPP_INCLUDED
 #define SQL_HPP_INCLUDED
 
+#include <cstdint>
 #include <memory>
-#include <winsock2.h>
-#include <mysql.h>
 #include <string>
+#include <vector>
 
-namespace SQL
-{
-    extern MYSQL Connection;
-}
+#include "db.h"
+
+void SQL_SetDatabase(std::unique_ptr<db::Database> database);
+db::Database* SQL_GetDatabase();
 
 bool SQL_Init();
 void SQL_Close();
 bool SQL_CheckConnected();
 
-long int SQL_FetchInt(MYSQL_ROW row, MYSQL_RES* result, std::string fieldname);
-long long int SQL_FetchInt64(MYSQL_ROW row, MYSQL_RES* result, std::string fieldname);
-std::string SQL_FetchString(MYSQL_ROW row, MYSQL_RES* result, std::string fieldname);
-
 std::string SQL_Escape(std::string string);
+std::string SQL_FormatBlob(const std::vector<uint8_t>& data);
 
 void SQL_Lock();
 void SQL_Unlock();
@@ -40,26 +37,20 @@ void SQL_UpdateSigil();
 void SQL_UpdateCheckpoint();
 
 int SQL_Query(std::string query);
-int SQL_NumRows(MYSQL_RES* result);
-MYSQL_RES* SQL_StoreResult();
-void SQL_FreeResult(MYSQL_RES* result);
-MYSQL_ROW SQL_FetchRow(MYSQL_RES* result);
+std::unique_ptr<db::Result> SQL_Select(const std::string& query);
 int SQL_AffectedRows();
-unsigned long* SQL_FetchLengths(MYSQL_RES* result);
-unsigned long SQL_NumFields(MYSQL_RES* result);
-MYSQL_FIELD* SQL_FetchFields(MYSQL_RES* result);
 
 struct SimpleSQL {
     std::string query;
     bool success;
-    MYSQL_RES* result;
+    std::unique_ptr<db::Result> result;
 
-    // Execute a query. If it's a SELECT query, stores the result.
+    // Execute a query. If it's a SELECT/PRAGMA query, stores the result.
     SimpleSQL(std::string query);
-    ~SimpleSQL();
+    ~SimpleSQL() = default;
 
     operator bool() const {
-        return success;
+        return this->success;
     }
 };
 

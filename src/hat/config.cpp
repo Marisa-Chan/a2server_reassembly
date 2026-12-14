@@ -31,6 +31,7 @@ namespace Config
     std::string PathPlayernum = "playernum.txt";
     std::string PathStatus = "playerstat.xml";
 
+    std::string SqlType = "mysql";
     std::string SqlAddress = "localhost";
     unsigned short SqlPort = 3306;
     std::string SqlLogin = "root";
@@ -306,7 +307,9 @@ bool ReadConfig(std::string filename)
             }
             else if(section == "settings.sql")
             {
-                if(parameter == "server")
+                if(parameter == "type" || parameter == "driver")
+                    Config::SqlType = value;
+                else if(parameter == "server")
                 {
                     vector<string> ipd = Explode(value, ":");
                     Config::SqlAddress = ipd[0];
@@ -317,7 +320,7 @@ bool ReadConfig(std::string filename)
                     Config::SqlLogin = value;
                 else if(parameter == "password")
                     Config::SqlPassword = value;
-                else if(parameter == "database")
+                else if(parameter == "database" || parameter == "file")
                     Config::SqlDatabase = value;
                 else if(parameter == "reportdatabaseerrors")
                 {

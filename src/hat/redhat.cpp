@@ -81,15 +81,15 @@ void GiveCircleReward(std::string value) {
         return;
     }
 
-    if (SQL_NumRows(query.result) == 0) {
+    if (query.result->NumRows() == 0) {
         Printf(LOG_Error, "Character with nick %s not found\n", nickname.c_str());
         return;
     }
 
-    auto row = SQL_FetchRow(query.result);
-    auto chr_id = SQL_FetchInt(row, query.result, "id");
-    auto sex = static_cast<uint8_t>(SQL_FetchInt(row, query.result, "class"));
-    auto bag = SQL_FetchString(row, query.result, "bag");
+    query.result->NextRow();
+    auto chr_id = query.result->GetInt("id");
+    auto sex = static_cast<uint8_t>(query.result->GetInt("class"));
+    auto bag = query.result->GetString("bag");
 
     auto item_list = Login_UnserializeItems(bag);
 

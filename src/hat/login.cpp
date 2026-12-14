@@ -92,24 +92,16 @@ bool Login_Exists(std::string login)
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `name` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
-            SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result) {
             SQL_Unlock();
             return false;
         }
 
-        int rows = SQL_NumRows(result);
-        SQL_FreeResult(result);
-
+        int rows = result->NumRows();
         SQL_Unlock();
 
-        return (rows);
+        return (rows > 0);
     }
     catch(...)
     {
@@ -163,28 +155,15 @@ bool Login_Delete(std::string login)
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        int login_id = SQL_FetchInt(row, result, "id");
-        SQL_FreeResult(result);
+        result->NextRow();
+        int login_id = result->GetInt("id");
+        result.reset();
 
         std::string query_deletelgn = Format("DELETE FROM `logins` WHERE LOWER(`name`)=LOWER('%s') AND `id`='%u'", login.c_str(), login_id);
         if(SQL_Query(query_deletelgn.c_str()) != 0)
@@ -234,29 +213,14 @@ bool Login_GetPassword(std::string login, std::string& password)
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `password` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        password = SQL_FetchString(row, result, "password");
-        SQL_FreeResult(result);
-
+        result->NextRow();
+        password = result->GetString("password");
         SQL_Unlock();
     }
     catch(...)
@@ -278,7 +242,7 @@ bool Login_SetPassword(std::string login, std::string password)
         login = SQL_Escape(login);
 
         SQL_Lock();
-        std::string pass_new = Login_MakePassword(password);
+        std::string pass_new = SQL_Escape(Login_MakePassword(password));
         std::string query_setpasswd = Format("UPDATE `logins` SET `password`='%s' WHERE LOWER(`name`)=LOWER('%s')", pass_new.c_str(), login.c_str());
         if(SQL_Query(query_setpasswd.c_str()) != 0)
         {
@@ -351,32 +315,18 @@ bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, unsigned
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `locked_hat`, `locked`, `locked_id1`, `locked_id2`, `locked_srvid` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        locked_hat = (SQL_FetchInt(row, result, "locked_hat"));
-        locked = (SQL_FetchInt(row, result, "locked"));
-        id1 = SQL_FetchInt(row, result, "locked_id1");
-        id2 = SQL_FetchInt(row, result, "locked_id2");
-        srvid = static_cast<ServerIDType>(SQL_FetchInt(row, result, "locked_srvid"));
-        SQL_FreeResult(result);
+        result->NextRow();
+        locked_hat = (result->GetInt("locked_hat") != 0);
+        locked = (result->GetInt("locked") != 0);
+        id1 = result->GetInt("locked_id1");
+        id2 = result->GetInt("locked_id2");
+        srvid = static_cast<ServerIDType>(result->GetInt("locked_srvid"));
         SQL_Unlock();
 
         return true;
@@ -436,31 +386,17 @@ bool Login_GetBanned(std::string login, bool& banned, unsigned long& date_ban, u
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `id`, `banned`, `banned_date`, `banned_unbandate`, `banned_reason` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        banned = (SQL_FetchInt(row, result, "banned"));
-        date_ban = SQL_FetchInt(row, result, "banned_date");
-        date_unban = SQL_FetchInt(row, result, "banned_unbandate");
-        reason = SQL_FetchString(row, result, "banned_reason");
-        SQL_FreeResult(result);
+        result->NextRow();
+        banned = (result->GetInt("banned") != 0);
+        date_ban = result->GetInt("banned_date");
+        date_unban = result->GetInt("banned_unbandate");
+        reason = result->GetString("banned_reason");
         SQL_Unlock();
 
         return true;
@@ -520,31 +456,17 @@ bool Login_GetMuted(std::string login, bool& muted, unsigned long& date_mute, un
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `id`, `muted`, `muted_date`, `muted_unmutedate`, `muted_reason` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        muted = (SQL_FetchInt(row, result, "muted"));
-        date_mute = SQL_FetchInt(row, result, "muted_date");
-        date_unmute = SQL_FetchInt(row, result, "muted_unmutedate");
-        reason = SQL_FetchString(row, result, "muted_reason");
-        SQL_FreeResult(result);
+        result->NextRow();
+        muted = (result->GetInt("muted") != 0);
+        date_mute = result->GetInt("muted_date");
+        date_unmute = result->GetInt("muted_unmutedate");
+        reason = result->GetString("muted_reason");
         SQL_Unlock();
 
         return true;
@@ -647,34 +569,30 @@ CItemList Login_UnserializeItems(std::string list)
 int AllowMage(const char* login) {
     int allow_mage = 0;
 
-    std::string query_get_allow = Format("SELECT `allow_mage` FROM `logins` WHERE LOWER(`name`) = LOWER('%s')", login);
-    if (SQL_Query(query_get_allow.c_str()) != 0) {
+    std::string query_get_allow = Format("SELECT `allow_mage` FROM `logins` WHERE LOWER(`name`) = LOWER('%s')", SQL_Escape(login).c_str());
+    auto res_allow = SQL_Select(query_get_allow);
+    if (!res_allow) {
         Printf(LOG_Warning, "[DB] Failed to select `allow_mage` for login `%s`: %s\n", login, SQL_Error().c_str());
         return 0;
     }
 
-    MYSQL_RES* res_allow = SQL_StoreResult();
-    if (SQL_NumRows(res_allow) > 0) {
-        MYSQL_ROW row_allow = SQL_FetchRow(res_allow);
-        allow_mage = SQL_FetchInt(row_allow, res_allow, "allow_mage");
+    if (res_allow->NumRows() > 0) {
+        res_allow->NextRow();
+        allow_mage = res_allow->GetInt("allow_mage");
     }
-
-    SQL_FreeResult(res_allow);
 
     return allow_mage;
 }
 
 int AllowFemale(const std::string& login) {
-    int allow_mage = 0;
-
-    SimpleSQL query{Format("SELECT `allow_female` FROM `logins` WHERE LOWER(`name`) = LOWER('%s')", login.c_str())};
+    SimpleSQL query{Format("SELECT `allow_female` FROM `logins` WHERE LOWER(`name`) = LOWER('%s')", SQL_Escape(login).c_str())};
     if (!query) {
         return -1;
     }
 
-    if (SQL_NumRows(query.result) > 0) {
-        MYSQL_ROW row_allow = SQL_FetchRow(query.result);
-        return SQL_FetchInt(row_allow, query.result, "allow_female");
+    if (query.result->NumRows() > 0) {
+        query.result->NextRow();
+        return query.result->GetInt("allow_female");
     }
 
     return -1;
@@ -707,39 +625,19 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
         // Query to check if login exists
         std::string query_checklgn = Format("SELECT `id`, COALESCE(`discordRole`, '') AS `discordRole` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0) // Execute query
-        {
-            SQL_Unlock(); // Unlock SQL if query fails
-            return false;
-        }
-
-        // Store result of query
-        MYSQL_RES* result = SQL_StoreResult();
-
-        // Check if result is valid
-        if(!result)
-        {
-            SQL_Unlock(); // Unlock SQL if no result
-            return false;
-        }
-
-        if(!SQL_NumRows(result)) // Check if login exists in result
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            SQL_FreeResult(result); // Free result memory
             return false; // login does not exist
         }
 
-        // Fetch row from result
-        MYSQL_ROW row = SQL_FetchRow(result);
-        // Get login id from row
-        int login_id = SQL_FetchInt(row, result, "id");
-        const int discord_role = DiscordRoleNumber(SQL_FetchString(row, result, "discordRole"));
-        SQL_FreeResult(result); // Free result memory
+        result->NextRow();
+        int login_id = result->GetInt("id");
+        const int discord_role = DiscordRoleNumber(result->GetString("discordRole"));
+        result.reset();
 
         // Check if login id is valid
-        if(login_id == -1)
-        {
+        if (login_id == -1) {
             SQL_Unlock();
             return false;
         }
@@ -747,27 +645,20 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         // Query to check if character exists
         std::string query_checkchr = Format("SELECT `id` FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u'", login_id, id1, id2);
         int character_id = -1;
-        if(SQL_Query(query_checkchr.c_str()) != 0) // Execute query
-        {
+        result = SQL_Select(query_checkchr);
+        if (!result) {
             SQL_Unlock();
             return false;
         }
 
         // FLAG to determine if character needs to be created
         bool create = true;
-
-        result = SQL_StoreResult(); // Store result of query
-        if(result)
-        {
-            // If character exists, set create FLAG to false
-            if (SQL_NumRows(result) == 1) {
-                MYSQL_ROW row = SQL_FetchRow(result);
-                character_id = SQL_FetchInt(row, result, "id");
-                create = false;
-            }
-
-            SQL_FreeResult(result); // Free result memory
+        if (result->NumRows() == 1) {
+            result->NextRow();
+            character_id = result->GetInt("id");
+            create = false;
         }
+        result.reset();
 
         // RETARDED CHARACTER
         if(size == 0x30 && *(unsigned long*)(data) == 0xFFDDAA11)
@@ -811,15 +702,16 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                                            `mainskill`, `picture`, `class`, `id1`, `id2`, `nick`, `clan`, `clantag`, `deleted`) VALUES \
                                            ('%u', '1', '%u', '%u', '%u', '%u', '%u', '%u', '%u', '%u', '%u', '%s', '%s', '', '0')", login_id,
                                                 p_body, p_reaction, p_mind, p_spirit, p_base, p_picture, p_sex, p_id1, p_id2,
-                                                p_nick.c_str(), p_clan.c_str());
+                                                SQL_Escape(p_nick).c_str(), SQL_Escape(p_clan).c_str());
             }
             // create FLAG is false - update an existing character
             else
             {
                 chr_query_create1 = Format("UPDATE `characters` SET `login_id`='%u', `retarded`='1', `body`='%u', `reaction`='%u', `mind`='%u', `spirit`='%u', \
-                                           `mainskill`='%u', `picture`='%u', `class`='%u', `id1`='%u', `id2`='%u', `nick`='%s', `clan`='%s', `clantag`='', `deleted`='0'", login_id,
+                                           `mainskill`='%u', `picture`='%u', `class`='%u', `id1`='%u', `id2`='%u', `nick`='%s', `clan`='%s', `clantag`='', `deleted`='0' \
+                                           WHERE `login_id`='%u' AND `id1`='%u' AND `id2`='%u'", login_id,
                                                 p_body, p_reaction, p_mind, p_spirit, p_base, p_picture, p_sex, p_id1, p_id2,
-                                                p_nick.c_str(), p_clan.c_str());
+                                                SQL_Escape(p_nick).c_str(), SQL_Escape(p_clan).c_str(), login_id, id1, id2);
             }
 
             if(SQL_Query(chr_query_create1) != 0) // Execute character creation/update query
@@ -964,7 +856,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                                                     '%u', '%u', '%u', '%u', \
                                                     '%u', '%u', '%u', \
                                                     '%u', '%u', '%u', '%u', '%u', \
-                                                    '%s', '%s', '%s', '",
+                                                    '%s', '%s', '%s', %s, %s, '0', '0', '0', '0', '0')",
                                                         login_id, chr.Id1, chr.Id2, chr.HatId,
                                                         chr.UnknownValue1, chr.UnknownValue2, chr.UnknownValue3,
                                                         SQL_Escape(chr.Nick).c_str(), SQL_Escape(chr.Clan).c_str(),
@@ -977,27 +869,9 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                                                         chr.ExpAstralShooting,
                                                         Login_SerializeItems(chr.Bag).c_str(),
                                                         Login_SerializeItems(chr.Dress).c_str(),
-                                                        SQL_Escape(chr.ClanTag).c_str());
-
-
-                // Append section data to query
-                for(size_t i = 0; i < data_55555555.size(); i++)
-                {
-                    char ch = (char)data_55555555[i];
-                    if(ch == '\\' || ch == '\'') chr_query_update += '\\';
-                    chr_query_update += ch;
-                }
-
-                chr_query_update += "', '";
-
-                for(size_t i = 0; i < data_40A40A40.size(); i++)
-                {
-                    char ch = (char)data_40A40A40[i];
-                    if(ch == '\\' || ch == '\'') chr_query_update += '\\';
-                    chr_query_update += ch;
-                }
-
-                chr_query_update += "', '0', '0', '0')";
+                                                        SQL_Escape(chr.ClanTag).c_str(),
+                                                        SQL_FormatBlob(data_55555555).c_str(),
+                                                        SQL_FormatBlob(data_40A40A40).c_str());
             }
             // create FLAG is false - update an existing character
             else
@@ -1019,7 +893,9 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                                                 `exp_fire_blade`='%u', `exp_water_axe`='%u', \
                                                 `exp_air_bludgeon`='%u', `exp_earth_pike`='%u', \
                                                 `exp_astral_shooting`='%u', `bag`='%s', `dress`='%s', `deleted`='0', \
-                                                `ascended` = `ascended` + %u, `reclassed` = `reclassed` + %u",
+                                                `ascended` = `ascended` + %u, `reclassed` = `reclassed` + %u, \
+                                                `sec_55555555`=%s, `sec_40A40A40`=%s, `retarded`='0' \
+                                                WHERE `login_id`='%u' AND `id1`='%u' AND `id2`='%u'",
                                                     chr.Id1, chr.Id2, chr.HatId,
                                                     chr.UnknownValue1, chr.UnknownValue2, chr.UnknownValue3,
                                                     SQL_Escape(chr.Nick).c_str(), SQL_Escape(chr.Clan).c_str(),
@@ -1033,25 +909,10 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                                                     Login_SerializeItems(chr.Bag).c_str(),
                                                     Login_SerializeItems(chr.Dress).c_str(),
                                                     update_result.ascended ? 1 : 0,
-                                                    update_result.reclassed ? 1 : 0);
-
-                chr_query_update += ", `sec_55555555`='"; // Append section data
-                for(size_t i = 0; i < data_55555555.size(); i++)
-                {
-                    char ch = (char)data_55555555[i];
-                    if(ch == '\\' || ch == '\'') chr_query_update += '\\';
-                    chr_query_update += ch;
-                }
-
-                chr_query_update += "', `sec_40A40A40`='";
-                for(size_t i = 0; i < data_40A40A40.size(); i++)
-                {
-                    char ch = (char)data_40A40A40[i];
-                    if(ch == '\\' || ch == '\'') chr_query_update += '\\';
-                    chr_query_update += ch;
-                }
-
-                chr_query_update += Format("', `retarded`='0' WHERE `login_id`='%u' AND `id1`='%u' AND `id2`='%u'", login_id, id1, id2); // Finalize query
+                                                    update_result.reclassed ? 1 : 0,
+                                                    SQL_FormatBlob(data_55555555).c_str(),
+                                                    SQL_FormatBlob(data_40A40A40).c_str(),
+                                                    login_id, id1, id2);
             }
 
             if(SQL_Query(chr_query_update) != 0) // Execute update query
@@ -1108,136 +969,106 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
         // Query to check if login exists
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0) // Execute query
-        {
-            SQL_Unlock(); // Unlock SQL if query fails
-            return false;
-        }
-
-        MYSQL_RES* result = SQL_StoreResult(); // Store query result
-        if(!result) // Check if result is valid
-        {
-            SQL_Unlock(); // Unlock SQL if no result
-            return false;
-        }
-
-        if(!SQL_NumRows(result)) // Check if login exists in result
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            SQL_FreeResult(result); // Free result memory
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result); // Fetch row from result
-        int login_id = SQL_FetchInt(row, result, "id"); // Get login id from row
-        SQL_FreeResult(result); // Free result memory
+        result->NextRow();
+        int login_id = result->GetInt("id");
+        result.reset();
 
         // Check if login id is valid
-        if(login_id == -1)
-        {
+        if (login_id == -1) {
             SQL_Unlock();
             return false;
         }
 
         // Query to get character data
         std::string query_character = Format("SELECT * FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u' AND `deleted`='0'", login_id, id1, id2);
-        if(SQL_Query(query_character.c_str()) != 0) // Execute query
-        {
+        result = SQL_Select(query_character);
+        if (!result || result->NumRows() != 1) {
             SQL_Unlock();
             return false;
         }
 
-        result = SQL_StoreResult(); // Store query result
-        if(!result) // Check if result is valid
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(SQL_NumRows(result) != 1) // Ensure exactly one character found
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        row = SQL_FetchRow(result); // Fetch row from result
+        result->NextRow();
 
         // Check if character is flagged as "retarded"
-        bool p_retarded = (bool)SQL_FetchInt(row, result, "retarded");
-        if(p_retarded)
-        {
+        bool p_retarded = (result->GetInt("retarded") != 0);
+        if (p_retarded) {
             size = 0x30; // Set size for binary data
             data = new char[size]; // Allocate memory for binary data
-            std::string p_nick = SQL_FetchString(row, result, "nick"); // Fetch nickname
-            std::string p_clan = SQL_FetchString(row, result, "clan"); // Fetch clan
+            std::string p_nick = result->GetString("nick");
+            std::string p_clan = result->GetString("clan");
             std::string p_nickname = p_nick; // Combine nickname and clan if clan exists
-            if(p_clan.length()) p_nickname += "|" + p_clan;
+            if (p_clan.length()) {
+                p_nickname += "|" + p_clan;
+            }
             *(uint32_t*)(data) = 0xFFDDAA11; // Set magic number for binary data
             *(uint8_t*)(data + 4) = (uint8_t)p_nickname.size();
-            *(uint8_t*)(data + 5) = (uint8_t)SQL_FetchInt(row, result, "body");
-            *(uint8_t*)(data + 6) = (uint8_t)SQL_FetchInt(row, result, "reaction");
-            *(uint8_t*)(data + 7) = (uint8_t)SQL_FetchInt(row, result, "mind");
-            *(uint8_t*)(data + 8) = (uint8_t)SQL_FetchInt(row, result, "spirit");
-            *(uint8_t*)(data + 9) = (uint8_t)SQL_FetchInt(row, result, "mainskill");
-            *(uint8_t*)(data + 10) = (uint8_t)SQL_FetchInt(row, result, "picture");
-            *(uint8_t*)(data + 11) = (uint8_t)SQL_FetchInt(row, result, "class");
-            *(uint32_t*)(data + 12) = (uint32_t)SQL_FetchInt(row, result, "id1");
-            *(uint32_t*)(data + 16) = (uint32_t)SQL_FetchInt(row, result, "id2");
+            *(uint8_t*)(data + 5) = (uint8_t)result->GetInt("body");
+            *(uint8_t*)(data + 6) = (uint8_t)result->GetInt("reaction");
+            *(uint8_t*)(data + 7) = (uint8_t)result->GetInt("mind");
+            *(uint8_t*)(data + 8) = (uint8_t)result->GetInt("spirit");
+            *(uint8_t*)(data + 9) = (uint8_t)result->GetInt("mainskill");
+            *(uint8_t*)(data + 10) = (uint8_t)result->GetInt("picture");
+            *(uint8_t*)(data + 11) = (uint8_t)result->GetInt("class");
+            *(uint32_t*)(data + 12) = (uint32_t)result->GetInt("id1");
+            *(uint32_t*)(data + 16) = (uint32_t)result->GetInt("id2");
             memcpy(data + 20, p_nickname.data(), p_nickname.size()); // Copy nickname to binary data
             nickname = p_nick; // Set nickname
         }
         // Handle normal characters
-        else
-        {
+        else {
             CCharacter chr;
-            chr.LoginID = SQL_FetchInt(row, result, "login_id");
-            chr.Id1 = SQL_FetchInt(row, result, "id1");
-            chr.Id2 = SQL_FetchInt(row, result, "id2");
-            chr.HatId = (genericId ? Config::HatID : SQL_FetchInt(row, result, "hat_id"));
-            chr.UnknownValue1 = static_cast<uint8_t>(SQL_FetchInt(row, result, "unknown_value_1"));
-            chr.UnknownValue2 = static_cast<uint8_t>(SQL_FetchInt(row, result, "unknown_value_2"));
-            chr.UnknownValue3 = static_cast<uint8_t>(SQL_FetchInt(row, result, "unknown_value_3"));
-            chr.Nick = SQL_FetchString(row, result, "nick");
-            chr.Clan = SQL_FetchString(row, result, "clan");
-            chr.ClanTag = SQL_FetchString(row, result, "clantag");
-            chr.Picture = static_cast<uint8_t>(SQL_FetchInt(row, result, "picture"));
-            chr.Body = static_cast<uint8_t>(SQL_FetchInt(row, result, "body"));
-            chr.Reaction = static_cast<uint8_t>(SQL_FetchInt(row, result, "reaction"));
-            chr.Mind = static_cast<uint8_t>(SQL_FetchInt(row, result, "mind"));
-            chr.Spirit = static_cast<uint8_t>(SQL_FetchInt(row, result, "spirit"));
-            chr.Sex = static_cast<uint8_t>(SQL_FetchInt(row, result, "class"));
-            chr.MainSkill = static_cast<uint8_t>(SQL_FetchInt(row, result, "mainskill"));
-            chr.Flags = static_cast<uint8_t>(SQL_FetchInt(row, result, "flags"));
-            chr.Color = static_cast<uint8_t>(SQL_FetchInt(row, result, "color"));
-            chr.MonstersKills = SQL_FetchInt(row, result, "monsters_kills");
-            chr.PlayersKills = SQL_FetchInt(row, result, "players_kills");
-            chr.Frags = SQL_FetchInt(row, result, "frags");
-            chr.Deaths = SQL_FetchInt(row, result, "deaths");
-            chr.Money = SQL_FetchInt(row, result, "money");
-            chr.Spells = SQL_FetchInt(row, result, "spells");
-            chr.ActiveSpell = SQL_FetchInt(row, result, "active_spell");
-            chr.ExpFireBlade = SQL_FetchInt(row, result, "exp_fire_blade");
-            chr.ExpWaterAxe = SQL_FetchInt(row, result, "exp_water_axe");
-            chr.ExpAirBludgeon = SQL_FetchInt(row, result, "exp_air_bludgeon");
-            chr.ExpEarthPike = SQL_FetchInt(row, result, "exp_earth_pike");
-            chr.ExpAstralShooting = SQL_FetchInt(row, result, "exp_astral_shooting");
+            chr.LoginID = result->GetInt("login_id");
+            chr.Id1 = result->GetInt("id1");
+            chr.Id2 = result->GetInt("id2");
+            chr.HatId = (genericId ? Config::HatID : result->GetInt("hat_id"));
+            chr.UnknownValue1 = static_cast<uint8_t>(result->GetInt("unknown_value_1"));
+            chr.UnknownValue2 = static_cast<uint8_t>(result->GetInt("unknown_value_2"));
+            chr.UnknownValue3 = static_cast<uint8_t>(result->GetInt("unknown_value_3"));
+            chr.Nick = result->GetString("nick");
+            chr.Clan = result->GetString("clan");
+            chr.ClanTag = result->GetString("clantag");
+            chr.Picture = static_cast<uint8_t>(result->GetInt("picture"));
+            chr.Body = static_cast<uint8_t>(result->GetInt("body"));
+            chr.Reaction = static_cast<uint8_t>(result->GetInt("reaction"));
+            chr.Mind = static_cast<uint8_t>(result->GetInt("mind"));
+            chr.Spirit = static_cast<uint8_t>(result->GetInt("spirit"));
+            chr.Sex = static_cast<uint8_t>(result->GetInt("class"));
+            chr.MainSkill = static_cast<uint8_t>(result->GetInt("mainskill"));
+            chr.Flags = static_cast<uint8_t>(result->GetInt("flags"));
+            chr.Color = static_cast<uint8_t>(result->GetInt("color"));
+            chr.MonstersKills = result->GetInt("monsters_kills");
+            chr.PlayersKills = result->GetInt("players_kills");
+            chr.Frags = result->GetInt("frags");
+            chr.Deaths = result->GetInt("deaths");
+            chr.Money = result->GetInt("money");
+            chr.Spells = result->GetInt("spells");
+            chr.ActiveSpell = result->GetInt("active_spell");
+            chr.ExpFireBlade = result->GetInt("exp_fire_blade");
+            chr.ExpWaterAxe = result->GetInt("exp_water_axe");
+            chr.ExpAirBludgeon = result->GetInt("exp_air_bludgeon");
+            chr.ExpEarthPike = result->GetInt("exp_earth_pike");
+            chr.ExpAstralShooting = result->GetInt("exp_astral_shooting");
 
             // Handle additional sections
-            std::string data_55555555 = SQL_FetchString(row, result, "sec_55555555");
-            std::string data_40A40A40 = SQL_FetchString(row, result, "sec_40A40A40");
+            std::string data_55555555 = result->GetString("sec_55555555");
+            std::string data_40A40A40 = result->GetString("sec_40A40A40");
             chr.Section55555555.Reset();
             chr.Section55555555.WriteFixedString(data_55555555, data_55555555.size());
             chr.Section40A40A40.Reset();
-            chr.Section40A40A40.WriteFixedString(data_40A40A40, data_55555555.size());
+            chr.Section40A40A40.WriteFixedString(data_40A40A40, data_40A40A40.size());
 
-            chr.Bag = Login_UnserializeItems(SQL_FetchString(row, result, "bag"));
-            chr.Dress = Login_UnserializeItems(SQL_FetchString(row, result, "dress"));
+            chr.Bag = Login_UnserializeItems(result->GetString("bag"));
+            chr.Dress = Login_UnserializeItems(result->GetString("dress"));
 
             // Serialize character to binary stream
             BinaryStream strm;
-            if(!chr.SaveToStream(strm))
-            {
-                SQL_FreeResult(result);
+            if (!chr.SaveToStream(strm)) {
                 SQL_Unlock();
                 return false;
             }
@@ -1246,13 +1077,13 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
             std::vector<uint8_t>& buf = strm.GetBuffer();
             size = buf.size();
             data = new char[size];
-            for(uint32_t i = 0; i < size; i++)
+            for (uint32_t i = 0; i < size; i++) {
                 data[i] = buf[i];
+            }
 
             nickname = chr.Nick; // Set nickname
         }
 
-        SQL_FreeResult(result); // Free query result
         SQL_Unlock(); // Unlock SQL after successful operation
         return true;
     }
@@ -1289,109 +1120,82 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
         // Query to check if login exists
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0) // Execute query
-        {
-            SQL_Unlock(); // Unlock SQL if query fails
-            return false;
-        }
-
-        MYSQL_RES* result = SQL_StoreResult(); // Store query result
-        if(!result) // Check if result is valid
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result)) // Check if login exists in result
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result); // Free result memory
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result); // Fetch row from result
-        int login_id = SQL_FetchInt(row, result, "id"); // Get login id from row
-        SQL_FreeResult(result); // Free result memory
+        result->NextRow();
+        int login_id = result->GetInt("id");
+        result.reset();
 
         // Check if login id is valid
-        if(login_id == -1)
-        {
+        if (login_id == -1) {
             SQL_Unlock();
             return false;
         }
 
         // Query to get character data
         std::string query_character = Format("SELECT * FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u' AND `deleted`='0'", login_id, id1, id2);
-        if(SQL_Query(query_character.c_str()) != 0) // Execute query
-        {
+        result = SQL_Select(query_character);
+        if (!result || result->NumRows() != 1) {
             SQL_Unlock();
             return false;
         }
 
-        result = SQL_StoreResult(); // Store query result
-        if(!result) // Check if result is valid
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(SQL_NumRows(result) != 1) // Ensure exactly one character found
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        row = SQL_FetchRow(result); // Fetch row from result
+        result->NextRow();
 
         // Populate CCharacter object with character data
-        bool p_retarded = (bool)SQL_FetchInt(row, result, "retarded");
+        bool p_retarded = (result->GetInt("retarded") != 0);
         CCharacter chr;
         chr.Retarded = p_retarded;
-        chr.Id1 = SQL_FetchInt(row, result, "id1");
-        chr.Id2 = SQL_FetchInt(row, result, "id2");
-        chr.HatId = SQL_FetchInt(row, result, "hat_id");
-        chr.UnknownValue1 = static_cast<uint8_t>(SQL_FetchInt(row, result, "unknown_value_1"));
-        chr.UnknownValue2 = static_cast<uint8_t>(SQL_FetchInt(row, result, "unknown_value_2"));
-        chr.UnknownValue3 = static_cast<uint8_t>(SQL_FetchInt(row, result, "unknown_value_3"));
-        chr.Nick = SQL_FetchString(row, result, "nick");
-        chr.Clan = SQL_FetchString(row, result, "clan");
-        chr.ClanTag = SQL_FetchString(row, result, "clantag");
-        chr.Picture = static_cast<uint8_t>(SQL_FetchInt(row, result, "picture"));
-        chr.Body = static_cast<uint8_t>(SQL_FetchInt(row, result, "body"));
-        chr.Reaction = static_cast<uint8_t>(SQL_FetchInt(row, result, "reaction"));
-        chr.Mind = static_cast<uint8_t>(SQL_FetchInt(row, result, "mind"));
-        chr.Spirit = static_cast<uint8_t>(SQL_FetchInt(row, result, "spirit"));
-        chr.Sex = static_cast<uint8_t>(SQL_FetchInt(row, result, "class"));
-        chr.MainSkill = static_cast<uint8_t>(SQL_FetchInt(row, result, "mainskill"));
-        chr.Flags = static_cast<uint8_t>(SQL_FetchInt(row, result, "flags"));
-        chr.Color = static_cast<uint8_t>(SQL_FetchInt(row, result, "color"));
-        chr.MonstersKills = SQL_FetchInt(row, result, "monsters_kills");
-        chr.PlayersKills = SQL_FetchInt(row, result, "players_kills");
-        chr.Frags = SQL_FetchInt(row, result, "frags");
-        chr.Deaths = SQL_FetchInt(row, result, "deaths");
-        chr.Money = SQL_FetchInt(row, result, "money");
-        chr.Spells = SQL_FetchInt(row, result, "spells");
-        chr.ActiveSpell = SQL_FetchInt(row, result, "active_spell");
-        chr.ExpFireBlade = SQL_FetchInt(row, result, "exp_fire_blade");
-        chr.ExpWaterAxe = SQL_FetchInt(row, result, "exp_water_axe");
-        chr.ExpAirBludgeon = SQL_FetchInt(row, result, "exp_air_bludgeon");
-        chr.ExpEarthPike = SQL_FetchInt(row, result, "exp_earth_pike");
-        chr.ExpAstralShooting = SQL_FetchInt(row, result, "exp_astral_shooting");
+        chr.ID = result->GetInt("id");
+        chr.LoginID = result->GetInt("login_id");
+        chr.Id1 = result->GetInt("id1");
+        chr.Id2 = result->GetInt("id2");
+        chr.HatId = result->GetInt("hat_id");
+        chr.UnknownValue1 = static_cast<uint8_t>(result->GetInt("unknown_value_1"));
+        chr.UnknownValue2 = static_cast<uint8_t>(result->GetInt("unknown_value_2"));
+        chr.UnknownValue3 = static_cast<uint8_t>(result->GetInt("unknown_value_3"));
+        chr.Nick = result->GetString("nick");
+        chr.Clan = result->GetString("clan");
+        chr.ClanTag = result->GetString("clantag");
+        chr.Picture = static_cast<uint8_t>(result->GetInt("picture"));
+        chr.Body = static_cast<uint8_t>(result->GetInt("body"));
+        chr.Reaction = static_cast<uint8_t>(result->GetInt("reaction"));
+        chr.Mind = static_cast<uint8_t>(result->GetInt("mind"));
+        chr.Spirit = static_cast<uint8_t>(result->GetInt("spirit"));
+        chr.Sex = static_cast<uint8_t>(result->GetInt("class"));
+        chr.MainSkill = static_cast<uint8_t>(result->GetInt("mainskill"));
+        chr.Flags = static_cast<uint8_t>(result->GetInt("flags"));
+        chr.Color = static_cast<uint8_t>(result->GetInt("color"));
+        chr.MonstersKills = result->GetInt("monsters_kills");
+        chr.PlayersKills = result->GetInt("players_kills");
+        chr.Frags = result->GetInt("frags");
+        chr.Deaths = result->GetInt("deaths");
+        chr.Money = result->GetInt("money");
+        chr.Spells = result->GetInt("spells");
+        chr.ActiveSpell = result->GetInt("active_spell");
+        chr.ExpFireBlade = result->GetInt("exp_fire_blade");
+        chr.ExpWaterAxe = result->GetInt("exp_water_axe");
+        chr.ExpAirBludgeon = result->GetInt("exp_air_bludgeon");
+        chr.ExpEarthPike = result->GetInt("exp_earth_pike");
+        chr.ExpAstralShooting = result->GetInt("exp_astral_shooting");
 
         // Handle additional sections
-        std::string data_55555555 = SQL_FetchString(row, result, "sec_55555555");
-        std::string data_40A40A40 = SQL_FetchString(row, result, "sec_40A40A40");
+        std::string data_55555555 = result->GetString("sec_55555555");
+        std::string data_40A40A40 = result->GetString("sec_40A40A40");
         chr.Section55555555.Reset();
         chr.Section55555555.WriteFixedString(data_55555555, data_55555555.size());
         chr.Section40A40A40.Reset();
-        chr.Section40A40A40.WriteFixedString(data_40A40A40, data_55555555.size());
+        chr.Section40A40A40.WriteFixedString(data_40A40A40, data_40A40A40.size());
 
-        chr.Bag = Login_UnserializeItems(SQL_FetchString(row, result, "bag"));
-        chr.Dress = Login_UnserializeItems(SQL_FetchString(row, result, "dress"));
+        chr.Bag = Login_UnserializeItems(result->GetString("bag"));
+        chr.Dress = Login_UnserializeItems(result->GetString("dress"));
 
         character = chr; // Set the character object
 
-        SQL_FreeResult(result); // Free query result
         SQL_Unlock(); // Unlock SQL after successful operation
         return true;
     }
@@ -1418,60 +1222,36 @@ bool Login_GetCharacterList(std::string login, std::vector<CharacterInfo>& info,
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        int login_id = SQL_FetchInt(row, result, "id");
-        SQL_FreeResult(result);
-        if(login_id == -1)
-        {
+        result->NextRow();
+        int login_id = result->GetInt("id");
+        result.reset();
+        if (login_id == -1) {
             SQL_Unlock();
             return false;
         }
 
         std::string query_character = Format("SELECT `id1`, `id2` FROM `characters` WHERE `login_id`='%d' AND `deleted`='0' AND `retarded`='0'", login_id);
-        if (hatId > 0) query_character += Format(" AND (`hat_id`='%d' or (`id2`&0x3F000000)=0x3F000000)", hatId);
-        if(SQL_Query(query_character.c_str()) != 0)
-        {
+        if (hatId > 0) {
+            query_character += Format(" AND (`hat_id`='%d' or (`id2`&0x3F000000)=0x3F000000)", hatId);
+        }
+        result = SQL_Select(query_character);
+        if (!result) {
             SQL_Unlock();
             return false;
         }
 
-        result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        int rows = SQL_NumRows(result);
-        for(int i = 0; i < rows; i++)
-        {
-            row = SQL_FetchRow(result);
+        while (result->NextRow()) {
             CharacterInfo inf;
-            inf.ID1 = SQL_FetchInt(row, result, "id1");
-            inf.ID2 = SQL_FetchInt(row, result, "id2");
+            inf.ID1 = result->GetInt("id1");
+            inf.ID2 = result->GetInt("id2");
             info.push_back(inf);
         }
-
-        SQL_FreeResult(result);
 
         SQL_Unlock();
         return true;
@@ -1496,7 +1276,7 @@ bool Login_NickExists(std::string nickname, int hatId) {
         return false;
     }
 
-    if (!SQL_NumRows(result.result)) {
+    if (result.result->NumRows() == 0) {
         return false; // nick does not exist
     }
 
@@ -1512,26 +1292,14 @@ bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
         login = SQL_Escape(login);
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
-        MYSQL_ROW row = SQL_FetchRow(result);
-        int login_id = SQL_FetchInt(row, result, "id");
-        SQL_FreeResult(result);
+        result->NextRow();
+        int login_id = result->GetInt("id");
+        result.reset();
         if(login_id == -1)
         {
             SQL_Unlock();
@@ -1580,57 +1348,29 @@ bool Login_CharExists(std::string login, unsigned long id1, unsigned long id2, b
 
         SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_checklgn.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_checklgn);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        int login_id = SQL_FetchInt(row, result, "id");
-        SQL_FreeResult(result);
-        if(login_id == -1)
-        {
+        result->NextRow();
+        int login_id = result->GetInt("id");
+        result.reset();
+        if (login_id == -1) {
             SQL_Unlock();
             return false;
         }
 
         std::string query_char = Format("SELECT `login_id` FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u' AND `deleted`='0'", login_id, id1, id2);
-        if(onlyNormal) query_char += " AND `retarded`='0'";
-        if(SQL_Query(query_char.c_str()) != 0)
-        {
+        if (onlyNormal) {
+            query_char += " AND `retarded`='0'";
+        }
+        result = SQL_Select(query_char);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
             return false;
         }
-
-        result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
-            return false;
-        }
-
-        SQL_FreeResult(result);
 
         SQL_Unlock();
         return true;
@@ -1653,28 +1393,14 @@ bool Login_GetIPF(std::string login, std::string& ipf)
 
         SQL_Lock();
         std::string query_getipf = Format("SELECT `ip_filter` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
-        if(SQL_Query(query_getipf.c_str()) != 0)
-        {
+        auto result = SQL_Select(query_getipf);
+        if (!result || result->NumRows() == 0) {
             SQL_Unlock();
-            return false;
-        }
-        MYSQL_RES* result = SQL_StoreResult();
-        if(!result)
-        {
-            SQL_Unlock();
-            return false;
-        }
-
-        if(!SQL_NumRows(result))
-        {
-            SQL_Unlock();
-            SQL_FreeResult(result);
             return false; // login does not exist
         }
 
-        MYSQL_ROW row = SQL_FetchRow(result);
-        ipf = SQL_FetchString(row, result, "ip_filter");
-        SQL_FreeResult(result);
+        result->NextRow();
+        ipf = result->GetString("ip_filter");
         SQL_Unlock();
         return true;
     }
@@ -1690,10 +1416,10 @@ bool Login_SetIPF(std::string login, std::string ipf)
     //Printf("Login_SetIPF()\n");
     try
     {
+        if(!Login_Exists(login)) return false;
+
         login = SQL_Escape(login);
         ipf = SQL_Escape(ipf);
-
-        if(!Login_Exists(login)) return false;
 
         SQL_Lock();
         std::string query_setipf = Format("UPDATE `logins` SET `ip_filter`='%s' WHERE LOWER(`name`)=LOWER('%s')", ipf.c_str(), login.c_str());

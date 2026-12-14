@@ -159,9 +159,9 @@ uint32_t BestowSigil(const CCharacter& chr) {
         return 0;
     }
 
-    if (existing_sigil && SQL_NumRows(existing_sigil.result) > 0) {
-        MYSQL_ROW row = SQL_FetchRow(existing_sigil.result);
-        return SQL_FetchInt(row, existing_sigil.result, "sigil_id");
+    if (existing_sigil && existing_sigil.result->NumRows() > 0) {
+        existing_sigil.result->NextRow();
+        return existing_sigil.result->GetInt("sigil_id");
     }
     
     SimpleSQL insert_result(Format("INSERT INTO sigil (character_id) VALUES (%d);", chr.ID));
@@ -176,8 +176,8 @@ uint32_t BestowSigil(const CCharacter& chr) {
         return 0;
     }
 
-    MYSQL_ROW row = SQL_FetchRow(read_sigil.result);
-    return SQL_FetchInt(row, read_sigil.result, "sigil_id");
+    read_sigil.result->NextRow();
+    return read_sigil.result->GetInt("sigil_id");
 }
 
 void RestoreRelics(bool dry_run) {
@@ -192,11 +192,9 @@ void RestoreRelics(bool dry_run) {
 
     std::unordered_map<int, uint32_t> id_to_sigil;
     
-    int sigil_rows = SQL_NumRows(sigils_query.result);
-    for (int i = 0; i < sigil_rows; i++) {
-        auto row = SQL_FetchRow(sigils_query.result);
-        int character_id = SQL_FetchInt(row, sigils_query.result, "character_id");
-        uint32_t sigil_id = SQL_FetchInt(row, sigils_query.result, "sigil_id");
+    while (sigils_query.result->NextRow()) {
+        int character_id = sigils_query.result->GetInt("character_id");
+        uint32_t sigil_id = sigils_query.result->GetInt("sigil_id");
         id_to_sigil[character_id] = sigil_id;
     }
 
@@ -210,18 +208,15 @@ void RestoreRelics(bool dry_run) {
     std::vector<CCharacter> all_characters;
     std::unordered_map<int, std::unordered_map<uint16_t, int>> sigil_id_to_claimed_relics;
 
-    int character_rows = SQL_NumRows(query.result);
-    for (int i = 0; i < character_rows; i++) {
-        auto row = SQL_FetchRow(query.result);
-
+    while (query.result->NextRow()) {
         CCharacter chr;
-        chr.ID = SQL_FetchInt(row, query.result, "id");
-        chr.LoginID = SQL_FetchInt(row, query.result, "login_id");
-        chr.Nick = SQL_FetchString(row, query.result, "nick");
-        chr.Sex = static_cast<uint8_t>(SQL_FetchInt(row, query.result, "class"));
-        int ascended = SQL_FetchInt(row, query.result, "ascended");
-        chr.Dress = Login_UnserializeItems(SQL_FetchString(row, query.result, "dress"));
-        chr.Bag = Login_UnserializeItems(SQL_FetchString(row, query.result, "bag"));
+        chr.ID = query.result->GetInt("id");
+        chr.LoginID = query.result->GetInt("login_id");
+        chr.Nick = query.result->GetString("nick");
+        chr.Sex = static_cast<uint8_t>(query.result->GetInt("class"));
+        int ascended = query.result->GetInt("ascended");
+        chr.Dress = Login_UnserializeItems(query.result->GetString("dress"));
+        chr.Bag = Login_UnserializeItems(query.result->GetString("bag"));
 
         all_characters.push_back(chr);
 
@@ -289,14 +284,11 @@ void RestoreRelics(bool dry_run) {
         return;
     }
 
-    int shelf_rows = SQL_NumRows(shelf_query.result);
-
-    for (int i = 0; i < shelf_rows; i++) {
-        auto row = SQL_FetchRow(shelf_query.result);
-        int login_id = SQL_FetchInt(row, shelf_query.result, "login_id");
-        int server_id = SQL_FetchInt(row, shelf_query.result, "server_id");
-        int cabinet = SQL_FetchInt(row, shelf_query.result, "cabinet");
-        auto items = Login_UnserializeItems(SQL_FetchString(row, shelf_query.result, "items"));
+    while (shelf_query.result->NextRow()) {
+        int login_id = shelf_query.result->GetInt("login_id");
+        int server_id = shelf_query.result->GetInt("server_id");
+        int cabinet = shelf_query.result->GetInt("cabinet");
+        auto items = Login_UnserializeItems(shelf_query.result->GetString("items"));
 
         for (auto& item : items.Items) {
             if (IsRelic(item)) {

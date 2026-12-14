@@ -161,7 +161,7 @@ void SaveTreasurePoints(int character_id, ServerIDType server_id, unsigned int p
         return;
     }
 
-    if (SQL_NumRows(read.result) > 0) {
+    if (read.result->NumRows() > 0) {
         SimpleSQL{Format("UPDATE treasure SET treasure_points = treasure_points + %d WHERE server_id = %d AND character_id = %d;", points, server_id, character_id)};
     } else {
         SimpleSQL{Format("INSERT INTO treasure (server_id, character_id, treasure_points) VALUES (%d, %d, %d);", server_id, character_id, points)};

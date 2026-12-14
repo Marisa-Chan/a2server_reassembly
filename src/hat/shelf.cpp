@@ -139,36 +139,29 @@ bool LoadShelf(const CCharacter& chr, int shelf_number, Field field, int32_t* mu
     }
 
     std::string query = Format("SELECT mutex, %s FROM shelf WHERE login_id = %d AND server_id = %d AND cabinet = %d", field_names, chr.LoginID, shelf_number, cabinet);
-    if (SQL_Query(query) != 0) {
+    auto result = SQL_Select(query);
+    if (!result) {
         Printf(LOG_Error, "Failed to query shelf content for player %d, shelf %d, cabinet %d: %s\n", chr.LoginID, shelf_number, cabinet, SQL_Error().c_str());
         return false;
     }
 
-    auto result = SQL_StoreResult();
-    if (!result) {
-        Printf(LOG_Error, "Failed to get query result for shelf content for player %d, shelf %d, cabinet %d: %s\n", chr.LoginID, shelf_number, cabinet, SQL_Error().c_str());
-        return false;
-    }
-
     shelf_exists = false;
-    if (SQL_NumRows(result) != 0) {
+    if (result->NumRows() != 0) {
         shelf_exists = true;
 
-        auto row = SQL_FetchRow(result);
+        result->NextRow();
 
         if (mutex != nullptr) {
-            *mutex = SQL_FetchInt(row, result, "mutex");
+            *mutex = result->GetInt("mutex");
         }
 
         if (field & Field::ITEMS && items != nullptr) {
-            *items = SQL_FetchString(row, result, "items");
+            *items = result->GetString("items");
         }
         if (field & Field::MONEY && money != nullptr) {
-            *money = SQL_FetchInt64(row, result, "money");
+            *money = result->GetInt64("money");
         }
     }
-
-    SQL_FreeResult(result);
 
     return true;
 }

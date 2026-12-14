@@ -14,6 +14,15 @@ add_custom_command(
 
 add_custom_target(generate_threshold_header DEPENDS "${HAT_THRESHOLDS_OUTPUT}")
 
+add_library(sqlite3 STATIC
+  "${REPO_LIB_DIR}/sqlite/sqlite3.c"
+)
+target_include_directories(sqlite3 PUBLIC "${REPO_LIB_DIR}/sqlite")
+set_target_properties(sqlite3 PROPERTIES
+  MSVC_RUNTIME_LIBRARY "MultiThreaded"
+)
+target_compile_options(sqlite3 PRIVATE /W0)
+
 add_library(redhat-lib STATIC
   BinaryStream.cpp
   CCharacter.cpp
@@ -23,6 +32,9 @@ add_library(redhat-lib STATIC
   circle.cpp
   client.cpp
   config.cpp
+  db.cpp
+  db_mysql.cpp
+  db_sqlite.cpp
   hat2.cpp
   kill_stats.cpp
   lgn.cpp
@@ -57,6 +69,7 @@ target_include_directories(redhat-lib PUBLIC
 
 target_link_libraries(redhat-lib PUBLIC
   ws2_32
+  sqlite3
   "${REPO_LIB_DIR}/mysql/lib/libmysql.lib"
 )
 
@@ -80,6 +93,7 @@ target_link_options(redhat PRIVATE
 )
 
 add_executable(redhat-test
+  test/db_sqlite_test.cpp
   test/shelf_test.cpp
   test/kill_stats_test.cpp
   test/login_test.cpp

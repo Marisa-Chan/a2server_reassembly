@@ -35,6 +35,7 @@ namespace Config
     extern std::string PathPlayernum;
     extern std::string PathStatus;
 
+    extern std::string SqlType;
     extern std::string SqlAddress;
     extern unsigned short SqlPort;
     extern std::string SqlLogin;
