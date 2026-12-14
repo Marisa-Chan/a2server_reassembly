@@ -25,6 +25,8 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(SDL3)
 
+cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
+
 set(A2_SOURCES
   action.cpp
   alm.cpp
@@ -100,7 +102,7 @@ set(A2_SOURCES
   vis_worldmap.cpp
   visibility.cpp
   world.cpp
-  lib/smacker.c
+  ${REPO_LIB_DIR}/smacker.c
   res/a2server.rc
 
   patch/netlog.cpp
@@ -162,8 +164,8 @@ add_executable(rea2st ${A2_SOURCES} ${A2SERVER_PATCHES})
 
 set(A2CLIENT_PATCHES
   ${BUILD_VERSION_CPP}
-  lib/happyhttp.cpp
-  lib/lodepng.cpp
+  ${REPO_LIB_DIR}/happyhttp.cpp
+  ${REPO_LIB_DIR}/lodepng.cpp
   patch/antiinvis.cpp
   patch/circle.cpp
   patch/client_config.cpp
@@ -218,7 +220,7 @@ foreach(TARGET rea2sp rea2st rea2cp rea2ct)
   )
   target_compile_definitions(${TARGET} PRIVATE ${A2_COMPILE_DEFS})
   add_dependencies(${TARGET} gen_build_version)
-  target_include_directories(${TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_include_directories(${TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${REPO_LIB_DIR}")
 endforeach()
 
 # Additional definitions:
@@ -278,3 +280,4 @@ foreach(TARGET rea2sp rea2st rea2cp rea2ct)
 endforeach()
 
 add_subdirectory(editor)
+add_subdirectory(hat)

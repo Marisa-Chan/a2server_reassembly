@@ -9,7 +9,7 @@
 
 #include "../game_app.h"
 #include "../gfx.h"
-#include "../lib/lodepng.h"
+#include "lodepng.h"
 #include "../sdl_platform.h"
 #include "../server.h"
 #include "crash_filter.h"

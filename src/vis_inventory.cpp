@@ -1,6 +1,6 @@
 #include <winsock2.h>
 #ifdef A2CLIENT
-#include "lib/lodepng.h"
+#include "lodepng.h"
 #include "patch/hotkeys.h"
 #endif
 #include <ws2tcpip.h>

@@ -14,7 +14,7 @@
 #include "patch/crash_filter.h"
 #include "patch/hat_client.h"
 #include "patch/tangar_log.h"
-#include "lib/lodepng.h"
+#include "lodepng.h"
 #endif
 #include "ingame.h"
 #include "util.h"

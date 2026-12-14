@@ -1,7 +1,7 @@
 #pragma once
 
 // Smacker (.smk) video playback, reimplemented on top of libsmacker
-// (src/lib/, LGPL 2.1). This replaces the retail binary's player, which was a
+// (lib/, LGPL 2.1). This replaces the retail binary's player, which was a
 // Nival wrapper class around the RAD Smacker SDK (ctor 4c6e49, the family at
 // 4c6e49-4c8xxx in a2serv6.exe / 4cb7e9ff.. in allods2.exe). The observable
 // behavior is kept: pane rect + position, per-video .cfg fades and
@@ -15,7 +15,7 @@
 #include <windows.h>
 
 #include "file.h"
-#include "lib/smacker.h"
+#include "smacker.h"
 
 struct SDL_AudioStream;
 
