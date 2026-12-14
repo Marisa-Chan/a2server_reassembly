@@ -636,6 +636,13 @@ void Item::AddEffect(Effect* effect) {
         }
     }
 
+    // Disabled on TANGAR_HAT to keep vanilla behaviour.
+    // It rejects items with 2 magic-damage spheres, i.e. removes them from the
+    // tavern reward pool. That shrinks the pool and shifts balance (better items
+    // become more likely). Vanilla hands out such items; the 2nd sphere just
+    // doesn't work (like turn speed).
+    // Proper fix = make it work (dirty hack?), not filter the pool.
+#ifndef A2TANGAR_HAT
     if (effect->effect_id >= modifier::damagefire && effect->effect_id <= modifier::damageastral) {
         auto it = this->_effects.begin();
         while (it != this->_effects.end()) {
@@ -648,6 +655,7 @@ void Item::AddEffect(Effect* effect) {
             }
         }
     }
+#endif // A2TANGAR_HAT
 
     auto it = this->_effects.begin();
     while (it != this->_effects.end()) {
