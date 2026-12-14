@@ -15,6 +15,11 @@ namespace circle {
 namespace {
 
 int32_t FlagellateCircle(const Unit* unit) {
+    
+    /////////////////////////////////
+    return 0; // temporarily disabled
+    /////////////////////////////////
+
     if (unit == nullptr || unit->pOwner == nullptr) {
         return 0;
     }
