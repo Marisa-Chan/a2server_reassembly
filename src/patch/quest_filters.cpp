@@ -4,6 +4,7 @@
 #include "quest_filters.h"
 #include "../director.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <mutex>
 #include <unordered_map>
@@ -39,6 +40,7 @@ std::string NormalizeMobName(const char* name) {
 std::unordered_map<int, std::string> mob_names;                     // (face<<8|typeId) -> normalized name
 std::unordered_map<int, std::string> mob_names_raw;                 // (face<<8|typeId) -> raw display name
 std::unordered_map<int, std::string> mob_names_by_server_id_normed; // server_id -> normalized name
+std::vector<std::string> all_mob_names_normed;                      // sorted, unique values of mob_names_by_server_id_normed
 
 std::once_flag mob_names_once;
 
@@ -85,17 +87,33 @@ void InitializeMobNames() {
         // `Ghost`, but a filter `Ghost` would also match `Ghost.2`. Append `.1`
         // to each mob name that doesn't have a level.
         for (auto it = mob_names_by_server_id_normed.begin(); it != mob_names_by_server_id_normed.end(); ++it) {
-            const char mob_name_end = it->second.back();
-            if (mob_name_end < '0' || mob_name_end > '9') {
-                it->second += ".1";
+            if (!it->second.empty()) {
+                const char mob_name_end = it->second.back();
+                if (mob_name_end < '0' || mob_name_end > '9') {
+                    it->second += ".1";
+                }
             }
         }
         for (auto it = mob_names.begin(); it != mob_names.end(); ++it) {
-            const char mob_name_end = it->second.back();
-            if (mob_name_end < '0' || mob_name_end > '9') {
-                it->second += ".1";
+            if (!it->second.empty()) {
+                const char mob_name_end = it->second.back();
+                if (mob_name_end < '0' || mob_name_end > '9') {
+                    it->second += ".1";
+                }
             }
         }
+
+        all_mob_names_normed.clear();
+        all_mob_names_normed.reserve(mob_names_by_server_id_normed.size());
+        for (auto it = mob_names_by_server_id_normed.begin(); it != mob_names_by_server_id_normed.end(); ++it) {
+            if (!it->second.empty()) {
+                all_mob_names_normed.push_back(it->second);
+            }
+        }
+        std::sort(all_mob_names_normed.begin(), all_mob_names_normed.end());
+        all_mob_names_normed.erase(
+            std::unique(all_mob_names_normed.begin(), all_mob_names_normed.end()),
+            all_mob_names_normed.end());
     });
 }
 
@@ -198,6 +216,11 @@ int CountMatchingMobs(const std::string& filter) {
         }
     }
     return matching_mobs;
+}
+
+const std::vector<std::string>& AllNormalizedMobNames() {
+    InitializeMobNames();
+    return all_mob_names_normed;
 }
 
 std::vector<std::string> QuestStateNMonsters(Player* player) {

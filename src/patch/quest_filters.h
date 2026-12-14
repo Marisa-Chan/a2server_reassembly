@@ -27,6 +27,8 @@ bool HasQuestForMonsterGroup(Player* player, int32_t group_id);
 
 // Count monsters in mob_names_by_server_id_normed matching a normalized filter.
 int CountMatchingMobs(const std::string& filter);
+// Sorted, unique normalized monster names accepted by #quest / #q filters.
+const std::vector<std::string>& AllNormalizedMobNames();
 // Formatted status lines ("Quest to kill %s: %d out of %d done") for #quest_state/#qs.
 std::vector<std::string> QuestStateNMonsters(Player* player);
 

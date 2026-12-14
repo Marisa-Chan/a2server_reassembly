@@ -105,6 +105,7 @@ set(A2_SOURCES
   ${REPO_LIB_DIR}/smacker.c
   res/a2server.rc
 
+  patch/chat_complete.cpp
   patch/netlog.cpp
 )
 

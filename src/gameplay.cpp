@@ -33,6 +33,7 @@
 #include "vis_hat.h"
 #include "ingame.h"
 #include "vis_char.h"
+#include "patch/chat_complete.h"
 
 uint16_t* clr_log_sblack = clrsh_ShockingBlack; //62f88c
 uint16_t* clr_log_tblack = clrsh_TechBlack; //62f890
@@ -1165,8 +1166,11 @@ void VisChatInputBox::SaveHistoryBackup() {
     this->history_backup = this->history;
 }
 
+static chat_complete::TabCompleteState s_tab_complete_state;
+
 // 43ac8c (client: 43d09b) - reset input/history state
 void VisChatInputBox::ResetInputState() {
+    s_tab_complete_state.Reset();
     this->match_player_index = -1;
     this->match_name_length = 0;
     this->history.clear();
@@ -1273,6 +1277,21 @@ void VisChatInputBox::CompletePlayerName() {
     if (pos == -1) {
         return;
     }
+
+    if (this->history.empty() && this->input_line[0] == '#') {
+        const bool is_hat = (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0);
+        const uint32_t gm_flags = static_cast<uint32_t>(main_wnd->m_GameSession.sessionKeyPart2);
+        std::string before = this->input_line;
+        if (chat_complete::CompleteChatCommandFromGame(this->input_line, s_tab_complete_state, gm_flags, is_hat)) {
+            if (this->input_line != before) {
+                map->full_redraw_requested = 1;
+            }
+            return;
+        }
+    } else {
+        s_tab_complete_state.Reset();
+    }
+
     int32_t start = 0;
     if (this->input_line[0] == '=' || this->input_line[0] == '-') {
         start = 1;
