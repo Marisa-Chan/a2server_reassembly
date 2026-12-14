@@ -14,6 +14,9 @@
 class Spell;
 class Unit;
 class PacketUnitStateVec;
+#ifdef A2TANGAR_HAT
+struct ItemNamePktEntry;
+#endif
 
 extern std::unordered_map<uint16_t, void*> g_ItemNamePktMap;
 extern std::unordered_map<uint16_t, void*> g_ItemNameMap;
@@ -22,6 +25,11 @@ extern void* g_ItemNamePktData; // 65fbb8 - item name packet area
 
 Item* __cdecl ReadItem(uint8_t** packet_data); // 4f499b (client: 4f63b9)
 void LoadItemNames(); // 475988 (client: 4796d8)
+#ifdef A2TANGAR_HAT
+void ApplyServerItemDefs(const uint8_t* data, uint32_t size);
+void ClearServerItemDefs();
+ItemNamePktEntry* LookupItemNamePkt(uint16_t item_id);
+#endif
 void ParseEffectString(const std::string& effect_str, std::list<Effect*>* effects); // 540daa (client: 52845f) - parse effect string into effects list
 int32_t TotalEffectPrice(Item* item); // 54f176 (client: 530f95) - total EffectPrice() of all effects
 

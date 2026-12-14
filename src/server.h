@@ -168,6 +168,9 @@ public:
     void GetArenaFrags(std::string* name, int32_t* frags); // 4fa4bb (client: none)
     void AddArenaFrags(std::string* name, int32_t flag); // 4fa348 (client: none)
     void HandleArenaPlayer(Player* player); // 4fa551 (client: none) - Arena mode player entry handler
+#ifdef A2TANGAR_HAT
+    void SendServerItemDefs(Player* player);
+#endif
     void SendWorldState(Player* player, int32_t enter_world); // 4ff937 (client: 4faab6) - Mission join: send full world state to connecting player
 
     void OnTeamsReady(); // 4f8f86 (client: none) - Called when all team-game players are ready

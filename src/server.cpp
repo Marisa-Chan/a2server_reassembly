@@ -1676,6 +1676,108 @@ void MapLoader::LoadSacks(MapAlm* alm) {
     }
 }
 
+#ifdef A2TANGAR_HAT
+void Server::SendServerItemDefs(Player* player) {
+    if (this->multiplayer == 0 || player == nullptr) {
+        return;
+    }
+
+    constexpr uint32_t kHeaderSize = 7;
+    static_assert(offsetof(ItemNamePktEntry, data) == kHeaderSize, "ItemNamePktEntry header size mismatch");
+
+    PacketData& pkt = g_Director->packets.packet_data;
+    pkt.id = SERVER_ITEM_DEFS;
+    pkt.to_player_id = player->player_id;
+
+    uint8_t* buf = pkt.data;
+    uint32_t pos = sizeof(uint16_t);
+    uint16_t entry_count = 0;
+
+    int32_t count = IntSize(g_GameDataRes.magic_items);
+    for (int32_t i = 1; i < count; i++) {
+        MagicItem& magic_item = g_GameDataRes.magic_items[i];
+        if (StrFind(magic_item.name, "Potion") != 0) {
+            continue;
+        }
+
+        std::list<Effect*> effects;
+        if (!magic_item.effect.empty()) {
+            ParseEffectString(magic_item.effect, &effects);
+        }
+
+        int32_t worth = magic_item.Values().empty() ? 0 : magic_item.Values()[0].shape;
+        uint16_t item_id = ItemId::MakeMagic(static_cast<uint8_t>(i), item_slot::magic_item, 0);
+
+        // Worst-case size: 7B header + 5B price + 2B delimiter + 4B per effect.
+        uint32_t max_entry_bytes = kHeaderSize + 5 + 2 + static_cast<uint32_t>(effects.size()) * 4;
+        if (pos + max_entry_bytes > sizeof(pkt.data)) {
+            for (Effect* e : effects) {
+                delete e;
+            }
+            break;
+        }
+
+        ItemNamePktEntry* entry = reinterpret_cast<ItemNamePktEntry*>(buf + pos);
+        entry->id = item_id;
+        entry->gap_2[0] = 0;
+        entry->gap_2[1] = 0;
+        entry->flags = (worth == -1) ? ItemWireFlags::FLAG_USABLE : ItemWireFlags::FLAG_ALL_CLASSES;
+        entry->mods_count = 0;
+        entry->data_len = 0;
+
+        uint8_t* dst = entry->data;
+        auto append_u32 = [&](uint8_t attr_id, int32_t val) {
+            *dst++ = attr_id;
+            memcpy(dst, &val, sizeof(val));
+            dst += sizeof(val);
+            entry->mods_count += 1;
+            entry->data_len += 5;
+        };
+        auto append_u8 = [&](uint8_t attr_id, uint8_t val) {
+            *dst++ = attr_id;
+            *dst++ = val;
+            entry->mods_count += 1;
+            entry->data_len += 2;
+        };
+
+        if (worth == -1) {
+            append_u32(modifier::price, 0);
+        } else {
+            append_u32(modifier::price, worth);
+
+            bool wrote_delim = false;
+            for (Effect* e : effects) {
+                if (e->effect_id == modifier::price) {
+                    continue;
+                }
+                if (!wrote_delim) {
+                    append_u8(modifier::wire_effects_delimiter, 0);
+                    wrote_delim = true;
+                }
+                append_u8(e->effect_id, e->damage_min);
+                if (e->effect_id == modifier::castspell) {
+                    entry->flags |= ItemWireFlags::FLAG_CAST_SPELL;
+                    append_u8(modifier::wire_castspell_power, static_cast<uint8_t>(e->spell_value));
+                } else if (modifier::damagefire <= e->effect_id && e->effect_id <= modifier::damageastral) {
+                    append_u8(e->effect_id, e->damage_spread);
+                }
+            }
+        }
+
+        for (Effect* e : effects) {
+            delete e;
+        }
+
+        pos += kHeaderSize + entry->data_len;
+        entry_count++;
+    }
+
+    memcpy(buf, &entry_count, sizeof(entry_count));
+    pkt.count = pos;
+    g_Director->net_main.QueuePacketSend(&pkt);
+}
+#endif
+
 // Called when a player enters a map; streams the current game state to them.
 // 4ff937 (client: 4faab6) - Mission join: send full world state to connecting player
 void Server::SendWorldState(Player* player, int32_t enter_world) {
@@ -1724,6 +1826,10 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
         g_Director->net_main.QueuePacketSend(pkt);
         delete pkt;
     }
+
+#ifdef A2TANGAR_HAT
+    this->SendServerItemDefs(player);
+#endif
 
     // Require the player to have a main unit.
     if (player->main_unit == nullptr) {

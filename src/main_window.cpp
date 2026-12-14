@@ -2126,6 +2126,9 @@ void MainWindow::ReturnToMainMenu() {
     this->net_session.connect_address.clear();
     this->net_session.hat_id = 0;
     g_ConnectedServerID = 0;
+#ifdef A2TANGAR_HAT
+    ClearServerItemDefs();
+#endif
 
     this->m_FameHall.ZeroFactors();
 

@@ -238,6 +238,9 @@ const PktName kNames[] = {
     {0xd8, "HAT_JOIN_OK"}, {0xd9, "HAT_JOIN_FAIL"},{0xda, "HAT_SESSION_SETUP"},
     {0xdb, "HAT_SESSION_FAIL"},{0xdd, "HAT_PLAYER_JOIN"},{0xdf, "HAT_ERROR"},
     {0xe0, "HAT_MESSAGE"}, {0xe1, "HAT_PLAYER_CHECK"},
+#ifdef A2TANGAR_HAT
+    {0xe2, "SERVER_ITEM_DEFS"},
+#endif
 };
 
 } // namespace

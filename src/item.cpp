@@ -21,6 +21,11 @@ void* g_ItemNamePktData; // Area for item names.
 std::unordered_map<uint16_t, void*> g_ItemNamePktMap;
 std::unordered_map<uint16_t, void*> g_ItemNameMap;
 
+#ifdef A2TANGAR_HAT
+static std::vector<uint8_t> g_ServerItemNamePktData;
+static std::unordered_map<uint16_t, ItemNamePktEntry*> g_ServerItemNamePktMap;
+#endif
+
 
 // Deserialize item.
 // 4f499b (client: 4f63b9)
@@ -1443,3 +1448,52 @@ void LoadItemNames() {
         entry = (ItemNamePktEntry*)((uint8_t*)entry + entry->data_len + 7);
     }
 }
+
+#ifdef A2TANGAR_HAT
+void ClearServerItemDefs() {
+    g_ServerItemNamePktMap.clear();
+    g_ServerItemNamePktData.clear();
+}
+
+void ApplyServerItemDefs(const uint8_t* data, uint32_t size) {
+    ClearServerItemDefs();
+    if (data == nullptr || size < sizeof(uint16_t)) {
+        return;
+    }
+
+    constexpr uint32_t kHeaderSize = 7;
+    static_assert(offsetof(ItemNamePktEntry, data) == kHeaderSize, "ItemNamePktEntry header size mismatch");
+
+    g_ServerItemNamePktData.assign(data, data + size);
+    uint8_t* base = g_ServerItemNamePktData.data();
+
+    uint16_t entry_count = 0;
+    memcpy(&entry_count, base, sizeof(entry_count));
+
+    uint32_t pos = sizeof(uint16_t);
+    for (uint16_t i = 0; i < entry_count; i++) {
+        if (pos + kHeaderSize > size) {
+            break;
+        }
+        ItemNamePktEntry* entry = reinterpret_cast<ItemNamePktEntry*>(base + pos);
+        uint32_t entry_size = kHeaderSize + entry->data_len;
+        if (pos + entry_size > size) {
+            break;
+        }
+        g_ServerItemNamePktMap[entry->id] = entry;
+        pos += entry_size;
+    }
+}
+
+ItemNamePktEntry* LookupItemNamePkt(uint16_t item_id) {
+    auto it = g_ServerItemNamePktMap.find(item_id);
+    if (it != g_ServerItemNamePktMap.end()) {
+        return it->second;
+    }
+    void* raw = nullptr;
+    if (MapLookup(g_ItemNamePktMap, item_id, raw) != 0) {
+        return static_cast<ItemNamePktEntry*>(raw);
+    }
+    return nullptr;
+}
+#endif

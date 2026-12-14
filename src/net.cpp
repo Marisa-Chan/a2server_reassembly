@@ -1350,6 +1350,9 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
 
     case CREATURE_KNOWLEDGE: case TEAM_STATE: case HAT_CONNECT_SERVER: case SERVER_LIST: case HAT_CHAR_LIST: case HAT_CHAR_DATA:
     case HAT_RAW_DATA: case HAT_JOIN_FAIL: case HAT_SESSION_SETUP: case HAT_PLAYER_JOIN: case UNKNOWN_DE: case HAT_MESSAGE:
+#ifdef A2TANGAR_HAT
+    case SERVER_ITEM_DEFS:
+#endif
         pkt = &g_Director->packets.packet_data;
         pkt->ReadFrom(ns2);
         break;

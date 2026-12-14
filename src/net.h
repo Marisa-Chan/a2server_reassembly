@@ -224,6 +224,11 @@ enum PacketId : uint8_t {
     HAT_ERROR            = 0xDF, // hat -> client: error code
     HAT_MESSAGE          = 0xE0, // hat message / keepalive
     HAT_PLAYER_CHECK     = 0xE1, // player existence check (both directions)
+
+#ifdef A2TANGAR_HAT
+    // Custom protocol extensions
+    SERVER_ITEM_DEFS     = 0xE2, // server->client: potion ItemNamePktEntry overrides from server data.bin
+#endif
 };
 
 // ChatType: relay mode of a CHAT packet, carried in PacketJoin::token_id.

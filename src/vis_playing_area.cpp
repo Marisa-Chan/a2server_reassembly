@@ -2897,6 +2897,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             g_GameStatusCode = (SessionError)((packet_dword->value + 0x18) | SESSION_ERROR_FLAG);
             break;
 #endif
+
+#ifdef A2TANGAR_HAT
+        case SERVER_ITEM_DEFS:
+            ApplyServerItemDefs(packet_data->data, packet_data->count);
+            break;
+#endif
         }
 
         if (pkt->id == breakid) {
@@ -3134,6 +3140,9 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
 void VisPlayingArea::ResetWorldState(int32_t arg) {
     this->my_unit = nullptr;
     g_ConnectedServerID = 0;
+#ifdef A2TANGAR_HAT
+    ClearServerItemDefs();
+#endif
 #ifdef A2CLIENT
     this->primary_selected_object = nullptr;
     this->selected_object_count = 0;

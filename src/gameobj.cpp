@@ -586,10 +586,18 @@ TokenEntry::TokenEntry(uint8_t** data, int id1) {
 
     ItemNamePktEntry* pkt = nullptr;
     if (this->item_id < ItemId::GOLD_PSEUDO_MIN) {
+#ifdef A2TANGAR_HAT
+        pkt = LookupItemNamePkt(this->item_id);
+        if (pkt == nullptr) {
+            *data = pdata;
+            return;
+        }
+#else
         if (MapLookup(g_ItemNamePktMap, this->item_id, *(void**)&pkt) == 0) {
             *data = pdata;
             return;
         }
+#endif
 
         this->mods_size = pkt->data_len;
         this->mods_count = pkt->mods_count;
