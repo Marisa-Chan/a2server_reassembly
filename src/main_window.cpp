@@ -424,6 +424,10 @@ void MainWindow::OnSysKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
 
         if (key == VK_MENU) {
             g_kbMenuState = 1;
+        } else if (key == VK_SHIFT) {
+            g_kbShiftState = 1;
+        } else if (key == VK_CONTROL) {
+            g_kbControlState = 1;
         }
 
         if ((flags & 0x2000) != 0) {
@@ -1210,9 +1214,7 @@ int32_t MainWindow::OnSetCursor(HWND /*hwnd*/, uint32_t nHitTest, uint32_t /*mes
 
 // 486c25 (client: 48a922)
 void MainWindow::OnSysKeyUp(uint32_t key, uint32_t repeat, uint32_t flags) {
-    if (this->input_locked == 0 && key == VK_MENU) {
-        g_kbMenuState = 0;
-    }
+    this->OnKeyUp(key, repeat, flags);
 }
 
 // 48a35f (client: 48e5ec)
@@ -1242,14 +1244,12 @@ void MainWindow::UnloadTerrainTiles() {
 
 // 486bb0 (client: 48a8ad)
 void MainWindow::OnKeyUp(uint32_t key, uint32_t repeat, uint32_t flags) {
-    if (this->input_locked == 0) {
-        if (key == VK_SHIFT) {
-            g_kbShiftState = 0;
-        } else if (key == VK_CONTROL) {
-            g_kbControlState = 0;
-        } else if (key == VK_MENU) {
-            g_kbMenuState = 0;
-        }
+    if (key == VK_SHIFT) {
+        g_kbShiftState = 0;
+    } else if (key == VK_CONTROL) {
+        g_kbControlState = 0;
+    } else if (key == VK_MENU) {
+        g_kbMenuState = 0;
     }
 }
 
