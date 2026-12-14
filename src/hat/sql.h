@@ -18,9 +18,6 @@ bool SQL_CheckConnected();
 std::string SQL_Escape(std::string string);
 std::string SQL_FormatBlob(const std::vector<uint8_t>& data);
 
-void SQL_Lock();
-void SQL_Unlock();
-
 std::string SQL_Error();
 
 void SQL_DropTables();

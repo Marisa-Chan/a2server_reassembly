@@ -42,15 +42,12 @@ bool Login_UnlockOne(std::string login)
         std::string query_unlockone = Format("UPDATE `logins` SET `locked_hat`='0' WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         if(SQL_Query(query_unlockone.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 
@@ -66,15 +63,12 @@ bool Login_UnlockAll()
         std::string query_unlockall = "UPDATE `logins` SET `locked_hat`='0'";
         if(SQL_Query(query_unlockall.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 
@@ -90,22 +84,18 @@ bool Login_Exists(std::string login)
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `name` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result) {
-            SQL_Unlock();
             return false;
         }
 
         int rows = result->NumRows();
-        SQL_Unlock();
 
         return (rows > 0);
     }
     catch(...)
     {
-        SQL_Unlock();
         return true;
     }
 }
@@ -127,11 +117,9 @@ bool Login_Create(std::string login, std::string password)
 
         if(SQL_Query(query_createlgn.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
         int rows = SQL_AffectedRows();
-        SQL_Unlock();
 
         if(rows != 1) return false; // sql error
 
@@ -139,7 +127,6 @@ bool Login_Create(std::string login, std::string password)
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 }
@@ -153,11 +140,9 @@ bool Login_Delete(std::string login)
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -168,34 +153,28 @@ bool Login_Delete(std::string login)
         std::string query_deletelgn = Format("DELETE FROM `logins` WHERE LOWER(`name`)=LOWER('%s') AND `id`='%u'", login.c_str(), login_id);
         if(SQL_Query(query_deletelgn.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
         if(SQL_AffectedRows() != 1)
         {
-            SQL_Unlock();
             return false;
         }
 
         if(login_id == -1)
         {
-            SQL_Unlock();
             return true; // Unclear if this should be `true` or `false`. On the one hand, the login was deleted, on the other --- the DB entry is clearly wrong.
         }
 
         std::string query_deletecharacters = Format("DELETE FROM `characters` WHERE `login_id`='%d'", login_id);
         if(SQL_Query(query_deletecharacters.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
     return true;
@@ -211,21 +190,17 @@ bool Login_GetPassword(std::string login, std::string& password)
         if(!Login_Exists(login)) return false;
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `password` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
         result->NextRow();
         password = result->GetString("password");
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
     return true;
@@ -241,26 +216,21 @@ bool Login_SetPassword(std::string login, std::string password)
         if(!Login_Exists(login)) return false;
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string pass_new = SQL_Escape(Login_MakePassword(password));
         std::string query_setpasswd = Format("UPDATE `logins` SET `password`='%s' WHERE LOWER(`name`)=LOWER('%s')", pass_new.c_str(), login.c_str());
         if(SQL_Query(query_setpasswd.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
         if(SQL_AffectedRows() != 1)
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 
@@ -277,28 +247,23 @@ bool Login_SetLocked(std::string login, bool locked_hat, bool locked, unsigned l
         if(!Login_Exists(login)) return false;
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_setlockd = Format("UPDATE `logins` SET `locked_hat`='%u', `locked`='%u', `locked_id1`='%u', `locked_id2`='%u', `locked_srvid`='%u' WHERE LOWER(`name`)=LOWER('%s')",
                                                 (unsigned int)locked_hat, (unsigned int)locked, id1, id2, srvid, login.c_str());
         if(SQL_Query(query_setlockd.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
         /*
         if(SQL_AffectedRows() != 1)
         {
-            SQL_Unlock();
             return false;
         }
         */
 
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
     return true;
@@ -313,11 +278,9 @@ bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, unsigned
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `locked_hat`, `locked`, `locked_id1`, `locked_id2`, `locked_srvid` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -327,13 +290,11 @@ bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, unsigned
         id1 = result->GetInt("locked_id1");
         id2 = result->GetInt("locked_id2");
         srvid = static_cast<ServerIDType>(result->GetInt("locked_srvid"));
-        SQL_Unlock();
 
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 }
@@ -349,27 +310,22 @@ bool Login_SetBanned(std::string login, bool banned, unsigned long date_ban, uns
         login = SQL_Escape(login);
         reason = SQL_Escape(reason);
 
-        SQL_Lock();
 
         std::string query_setlockd = Format("UPDATE `logins` SET `banned`='%u', `banned_date`='%u', `banned_unbandate`='%u', `banned_reason`='%s' WHERE LOWER(`name`)=LOWER('%s')",
                                                 (unsigned int)banned, date_ban, date_unban, reason.c_str(), login.c_str());
         if(SQL_Query(query_setlockd.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
         if(SQL_AffectedRows() != 1)
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
     return true;
@@ -384,11 +340,9 @@ bool Login_GetBanned(std::string login, bool& banned, unsigned long& date_ban, u
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `id`, `banned`, `banned_date`, `banned_unbandate`, `banned_reason` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -397,13 +351,11 @@ bool Login_GetBanned(std::string login, bool& banned, unsigned long& date_ban, u
         date_ban = result->GetInt("banned_date");
         date_unban = result->GetInt("banned_unbandate");
         reason = result->GetString("banned_reason");
-        SQL_Unlock();
 
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 }
@@ -419,27 +371,22 @@ bool Login_SetMuted(std::string login, bool muted, unsigned long date_mute, unsi
         login = SQL_Escape(login);
         reason = SQL_Escape(reason);
 
-        SQL_Lock();
 
         std::string query_setlockd = Format("UPDATE `logins` SET `muted`='%u', `muted_date`='%u', `muted_unmutedate`='%u', `muted_reason`='%s' WHERE LOWER(`name`)=LOWER('%s')",
                                                 (unsigned int)muted, date_mute, date_unmute, reason.c_str(), login.c_str());
         if(SQL_Query(query_setlockd.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
         if(SQL_AffectedRows() != 1)
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
     return true;
@@ -454,11 +401,9 @@ bool Login_GetMuted(std::string login, bool& muted, unsigned long& date_mute, un
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `id`, `muted`, `muted_date`, `muted_unmutedate`, `muted_reason` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -467,13 +412,11 @@ bool Login_GetMuted(std::string login, bool& muted, unsigned long& date_mute, un
         date_mute = result->GetInt("muted_date");
         date_unmute = result->GetInt("muted_unmutedate");
         reason = result->GetString("muted_reason");
-        SQL_Unlock();
 
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 }
@@ -621,13 +564,11 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         login = SQL_Escape(login); // Escape SQL characters in login string
         nickname = SQL_Escape(nickname); // Escape SQL characters in nickname string
 
-        SQL_Lock(); // Lock SQL to prevent concurrent access
 
         // Query to check if login exists
         std::string query_checklgn = Format("SELECT `id`, COALESCE(`discordRole`, '') AS `discordRole` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -638,7 +579,6 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
         // Check if login id is valid
         if (login_id == -1) {
-            SQL_Unlock();
             return false;
         }
 
@@ -647,7 +587,6 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         int character_id = -1;
         result = SQL_Select(query_checkchr);
         if (!result) {
-            SQL_Unlock();
             return false;
         }
 
@@ -716,7 +655,6 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
             if(SQL_Query(chr_query_create1) != 0) // Execute character creation/update query
             {
-                SQL_Unlock();
                 return false;
             }
         }
@@ -732,7 +670,6 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
             CCharacter chr;
             if(!chr.LoadFromStream(strm)) // Load character data from stream
             {
-                SQL_Unlock();
                 return false;
             }
             chr.LoginID = login_id;
@@ -919,21 +856,18 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
             {
                 Printf(LOG_Error, "[SQL] %s\n", SQL_Error().c_str());
 
-                SQL_Unlock();
                 return false;
             }
 
             Printf(LOG_Info, "[update] Character '%s' saved to the database\n", chr.GetFullName().c_str());
         }
 
-        SQL_Unlock(); // Unlock SQL after successful operation
         return true;
     }
     catch(...)
     {
         Printf(LOG_Error, "[SQL] Caught\n");
 
-        SQL_Unlock(); // Unlock SQL in case of exception
         return false;
     }
 
@@ -965,13 +899,11 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
     {
         login = SQL_Escape(login); // Escape SQL characters in login string
 
-        SQL_Lock(); // Lock SQL to prevent concurrent access
 
         // Query to check if login exists
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -981,7 +913,6 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
         // Check if login id is valid
         if (login_id == -1) {
-            SQL_Unlock();
             return false;
         }
 
@@ -989,7 +920,6 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
         std::string query_character = Format("SELECT * FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u' AND `deleted`='0'", login_id, id1, id2);
         result = SQL_Select(query_character);
         if (!result || result->NumRows() != 1) {
-            SQL_Unlock();
             return false;
         }
 
@@ -1069,7 +999,6 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
             // Serialize character to binary stream
             BinaryStream strm;
             if (!chr.SaveToStream(strm)) {
-                SQL_Unlock();
                 return false;
             }
 
@@ -1084,12 +1013,10 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
             nickname = chr.Nick; // Set nickname
         }
 
-        SQL_Unlock(); // Unlock SQL after successful operation
         return true;
     }
     catch(...)
     {
-        SQL_Unlock(); // Unlock SQL in case of exception
         return false;
     }
 
@@ -1116,13 +1043,11 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
     {
         login = SQL_Escape(login); // Escape SQL characters in login string
 
-        SQL_Lock(); // Lock SQL to prevent concurrent access
 
         // Query to check if login exists
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -1132,7 +1057,6 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
         // Check if login id is valid
         if (login_id == -1) {
-            SQL_Unlock();
             return false;
         }
 
@@ -1140,7 +1064,6 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
         std::string query_character = Format("SELECT * FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u' AND `deleted`='0'", login_id, id1, id2);
         result = SQL_Select(query_character);
         if (!result || result->NumRows() != 1) {
-            SQL_Unlock();
             return false;
         }
 
@@ -1196,12 +1119,10 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
 
         character = chr; // Set the character object
 
-        SQL_Unlock(); // Unlock SQL after successful operation
         return true;
     }
     catch(...)
     {
-        SQL_Unlock(); // Unlock SQL in case of exception
         return false;
     }
 
@@ -1220,11 +1141,9 @@ bool Login_GetCharacterList(std::string login, std::vector<CharacterInfo>& info,
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -1232,7 +1151,6 @@ bool Login_GetCharacterList(std::string login, std::vector<CharacterInfo>& info,
         int login_id = result->GetInt("id");
         result.reset();
         if (login_id == -1) {
-            SQL_Unlock();
             return false;
         }
 
@@ -1242,7 +1160,6 @@ bool Login_GetCharacterList(std::string login, std::vector<CharacterInfo>& info,
         }
         result = SQL_Select(query_character);
         if (!result) {
-            SQL_Unlock();
             return false;
         }
 
@@ -1253,12 +1170,10 @@ bool Login_GetCharacterList(std::string login, std::vector<CharacterInfo>& info,
             info.push_back(inf);
         }
 
-        SQL_Unlock();
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return true;
     }
 }
@@ -1290,11 +1205,9 @@ bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
     try
     {
         login = SQL_Escape(login);
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
         result->NextRow();
@@ -1302,7 +1215,6 @@ bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
         result.reset();
         if(login_id == -1)
         {
-            SQL_Unlock();
             return false;
         }
         //std::string query_delchar = Format("DELETE FROM `characters` WHERE `login_id`=%d AND `id1`=%u AND `id2`=%u", login_id, id1, id2);
@@ -1310,12 +1222,10 @@ bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
         std::string query_delchar = Format("UPDATE `characters` SET `deleted`=1 WHERE `login_id`=%d AND `id1`=%u AND `id2`=%u", login_id, id1, id2);
         if(SQL_Query(query_delchar.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
         if(SQL_AffectedRows() != 1)
         {
-            SQL_Unlock();
             return false;
         }
         
@@ -1327,12 +1237,10 @@ bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
 
         SQL_Query(query_deltreasure.c_str());
         
-        SQL_Unlock();
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 }
@@ -1346,11 +1254,9 @@ bool Login_CharExists(std::string login, unsigned long id1, unsigned long id2, b
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_checklgn);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
@@ -1358,7 +1264,6 @@ bool Login_CharExists(std::string login, unsigned long id1, unsigned long id2, b
         int login_id = result->GetInt("id");
         result.reset();
         if (login_id == -1) {
-            SQL_Unlock();
             return false;
         }
 
@@ -1368,16 +1273,13 @@ bool Login_CharExists(std::string login, unsigned long id1, unsigned long id2, b
         }
         result = SQL_Select(query_char);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return true;
     }
 }
@@ -1391,22 +1293,18 @@ bool Login_GetIPF(std::string login, std::string& ipf)
     {
         login = SQL_Escape(login);
 
-        SQL_Lock();
         std::string query_getipf = Format("SELECT `ip_filter` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         auto result = SQL_Select(query_getipf);
         if (!result || result->NumRows() == 0) {
-            SQL_Unlock();
             return false; // login does not exist
         }
 
         result->NextRow();
         ipf = result->GetString("ip_filter");
-        SQL_Unlock();
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return true;
     }
 }
@@ -1421,26 +1319,21 @@ bool Login_SetIPF(std::string login, std::string ipf)
         login = SQL_Escape(login);
         ipf = SQL_Escape(ipf);
 
-        SQL_Lock();
         std::string query_setipf = Format("UPDATE `logins` SET `ip_filter`='%s' WHERE LOWER(`name`)=LOWER('%s')", ipf.c_str(), login.c_str());
         if(SQL_Query(query_setipf.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
         if(!SQL_AffectedRows())
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 }
@@ -1453,20 +1346,16 @@ bool Login_LogAuthentication(std::string login, std::string ip, std::string uuid
         ip = SQL_Escape(ip);
         uuid = SQL_Escape(uuid);
 
-        SQL_Lock();
         std::string query_logauth = Format("INSERT INTO `authlog` (`login_name`, `ip`, `uuid`, `date`) VALUES ('%s', '%s', '%s', NOW())", login.c_str(), ip.c_str(), uuid.c_str());
         if (SQL_Query(query_logauth.c_str()) != 0)
         {
-            SQL_Unlock();
             return false;
         }
 
-        SQL_Unlock();
         return true;
     }
     catch(...)
     {
-        SQL_Unlock();
         return false;
     }
 }
@@ -1522,30 +1411,24 @@ UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf
             if (chr.Nick[0] == '@') { // for @ chars: make it 1 if it's 0
                 std::string query_update_allow = Format("UPDATE `logins` SET `allow_mage` = 1 WHERE `id` = '%u' AND `allow_mage` = 0", chr.LoginID);
 
-                SQL_Lock();
                 if (SQL_Query(query_update_allow.c_str()) != 0)
                 {
                      Printf(LOG_Error, "[DB] Failed to update allow_mage: %s\n", SQL_Error().c_str());
                 }
-                SQL_Unlock();
             } else if (chr.Nick[0] == '!') { // for ! chars: set to 2 if less than 2
                 std::string query_update_allow = Format("UPDATE `logins` SET `allow_mage` = 2 WHERE `id` = '%u' AND `allow_mage` < 2", chr.LoginID);
 
-                SQL_Lock();
                 if (SQL_Query(query_update_allow.c_str()) != 0)
                 {
                      Printf(LOG_Error, "[DB] Failed to update allow_mage: %s\n", SQL_Error().c_str());
                 }
-                SQL_Unlock();
             } else if (chr.Nick[0] == '_') { // for _ chars: always set to 3
                 std::string query_update_allow = Format("UPDATE `logins` SET `allow_mage` = 3 WHERE `id` = '%u'", chr.LoginID);
 
-                SQL_Lock();
                 if (SQL_Query(query_update_allow.c_str()) != 0)
                 {
                      Printf(LOG_Error, "[DB] Failed to update allow_mage: %s\n", SQL_Error().c_str());
                 }
-                SQL_Unlock();
             }
         }
 

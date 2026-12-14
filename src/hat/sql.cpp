@@ -87,12 +87,6 @@ bool SQL_CheckConnected() {
     return SQL::ActiveDatabase && SQL::ActiveDatabase->IsOpen();
 }
 
-void SQL_Lock() {
-}
-
-void SQL_Unlock() {
-}
-
 void SQL_DropTables() {
     if (!SQL_CheckConnected()) {
         return;
