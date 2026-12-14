@@ -1718,8 +1718,8 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     {
         PacketJoin* pkt = new PacketJoin(this->current_map_name);
         pkt->id = START_GAME;
-        // [pkt+0xA] = Server::map_code. Original stores it as a dword.
-        pkt->__as_dword = this->map_code;
+        // Original sent Server::map_code (ignored by the client); pass server_id instead.
+        pkt->__as_dword = (this->multiplayer != 0) ? g_Director->server_config.server_id : 0;
         pkt->to_player_id = player->player_id;
         g_Director->net_main.QueuePacketSend(pkt);
         delete pkt;
@@ -2485,6 +2485,7 @@ ServerConfig::ServerConfig() {
     this->save_is_server = 1;
     this->max_players = 0x10;
     this->server_name = "unnamed server";
+    this->server_id = 0;
     this->login_timeout = 0x3c;
     this->reconnect_delay = 1;
     this->gameType = GAME_TYPE_COOPERATIVE;

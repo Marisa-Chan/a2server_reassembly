@@ -249,6 +249,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case START_GAME:
+            g_ConnectedServerID = packet_join->__as_dword;
             if (!this->scenario) {
                 this->LoadScenario(packet_join->name);
             }
@@ -3132,6 +3133,7 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
 // 41d2da (client: 41eb5c)
 void VisPlayingArea::ResetWorldState(int32_t arg) {
     this->my_unit = nullptr;
+    g_ConnectedServerID = 0;
 #ifdef A2CLIENT
     this->primary_selected_object = nullptr;
     this->selected_object_count = 0;

@@ -39,6 +39,7 @@ extern uint16_t* clr_log_tok2;
 extern uint16_t* clr_log_tok3;
 
 extern std::vector<std::string> g_WwwServerList; // 666a00
+extern uint32_t g_ConnectedServerID;
 
 
 void LoadVfxData(); // 47b24e (client: 47f108)

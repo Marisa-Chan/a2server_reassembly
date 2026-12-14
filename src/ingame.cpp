@@ -44,6 +44,7 @@ CGamePalette* g_pal_projectile_; //665494
 CA16* g_spr_smoke[2]; //6610f8
 
 std::vector<std::string> g_WwwServerList; // 666a00
+uint32_t g_ConnectedServerID = 0;
 
 
 

@@ -2125,6 +2125,7 @@ void MainWindow::ReturnToMainMenu() {
     this->net_session.internet_game = 0;
     this->net_session.connect_address.clear();
     this->net_session.hat_id = 0;
+    g_ConnectedServerID = 0;
 
     this->m_FameHall.ZeroFactors();
 
