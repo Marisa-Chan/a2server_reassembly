@@ -24,6 +24,7 @@ class QuestMap {
 public: // VTable at 0060f730.
     enum PlayerFlags : uint32_t {
         FLAG_UNREGISTERED    = 0x01,
+        FLAG_PROGRESS        = 0x02,
         FLAG_ACCEPTED        = 0x10,
         FLAG_COMPLETED       = 0x20,
         FLAG_FAILED          = 0x40,

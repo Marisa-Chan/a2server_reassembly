@@ -87,6 +87,8 @@ public: // VTable at 60F6F8. Sub-classes have their own vtables, see CreateQuest
         STATE_INN_CANDIDATE = 3,
     };
 
+    static constexpr uint32_t PROGRESS_UNKNOWN = 0xFFFFFFFFu;
+
     enum Event : int32_t {
         EVENT_FORCE_COMPLETE         = 1,
         EVENT_FORCE_FAIL             = 2,

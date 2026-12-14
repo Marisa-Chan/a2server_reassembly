@@ -5,6 +5,7 @@
 #include <cstring>
 #include <system_error>
 #include <thread>
+#include <vector>
 #include <wininet.h>
 
 #include "core/text_file.h"
@@ -719,21 +720,34 @@ void CHlDriver::SendPlayerQuests(QuestMap* quest_map, Player* player, int32_t fl
 
     packet.buf[0] = 0;
     uint8_t* ptr = reinterpret_cast<uint8_t*>(&packet.buf[1]);
+    std::vector<uint32_t> progresses;
 
-    auto pos = quest_map->quests_map.begin();
-    while (pos != quest_map->quests_map.end()) {
+    auto it = quest_map->quests_map.begin();
+    while (it != quest_map->quests_map.end()) {
         Quest* quest;
-        auto _cur_pos = pos++; quest_map->building_id = _cur_pos->first; quest = _cur_pos->second;
+        auto cur_it = it++;
+        quest_map->building_id = cur_it->first;
+        quest = cur_it->second;
         quest_map->quest = quest;
         if (quest->quest_data.player_id != player->player_id) {
             continue;
         }
-        *reinterpret_cast<uint16_t*>(ptr) = (uint16_t)quest->Kind();
+        *reinterpret_cast<uint16_t*>(ptr) = quest->Kind();
         ptr += 2;
         memcpy(ptr, &quest->quest_data, sizeof(QuestData));
         ptr += sizeof(QuestData);
         packet.count += 0xF;
         packet.buf[0] += 1;
+        if (flag == 0) {
+            progresses.push_back(quest->progress);
+        }
+    }
+    // Append per-quest progress after the standard QuestData records for
+    // PLAYER_QUESTS. Vanilla clients read packet.count words off the wire and
+    // only consume buf[0] records, safely ignoring the trailing array.
+    if (flag == 0 && !progresses.empty()) {
+        memcpy(ptr, progresses.data(), progresses.size() * sizeof(uint32_t));
+        packet.count += static_cast<uint32_t>(progresses.size() * 2);
     }
     this->QueuePacketSend(&packet);
 }

@@ -2582,20 +2582,31 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             this->quest_map->RemovePlayerQuests(0);
 
+            uint32_t quest_count = (packet_terrain->count >= 1) ? packet_terrain->buf[0] : 0;
             uint16_t* dat = packet_terrain->buf + 1;
+            bool has_progress = (quest_count > 0 && packet_terrain->count >= 1 + quest_count * 0xF + quest_count * 2);
+            const uint8_t* progress_ptr = reinterpret_cast<const uint8_t*>(packet_terrain->buf + 1 + quest_count * 0xF);
 
-            for (int i = 0; i < packet_terrain->buf[0]; i++) {
+            for (uint32_t i = 0; i < quest_count; i++) {
                 Quest* qwa = this->quest_map->CreateQuest(*dat);
                 dat++;
 
                 qwa->CopyFields((QuestData*)dat);
                 dat = (uint16_t*)(((QuestData*)dat) + 1);
 
+                if (has_progress) {
+                    memcpy(&qwa->progress, progress_ptr + i * sizeof(uint32_t), sizeof(uint32_t));
+                } else {
+                    qwa->progress = Quest::PROGRESS_UNKNOWN;
+                }
+
                 this->quest_map->RegisterQuest(qwa);
             }
 
-            if (isnull && quest_map->GetQuestCount() != 0) {
+            if (isnull && this->quest_map->GetQuestCount() != 0) {
                 wnd->PostMessage(MAIN_MSG_TOGGLE_QUEST_STATUS, 1, 0);
+            } else if (this->FindChild(MAP_CHILD_QUEST_STATUS) != nullptr) {
+                this->full_redraw_requested = 1;
             }
         }
             break;

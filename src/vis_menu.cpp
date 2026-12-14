@@ -500,6 +500,9 @@ void VisQuestStatus::Draw() {
             break;
         case Quest::KIND_KILL_N:
             quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit(), unit_name.c_str());
+            if (quest->progress != Quest::PROGRESS_UNKNOWN) {
+                quest_text += StrFormat(" (%u/%u)", quest->progress, quest->GetLimit());
+            }
             break;
         case Quest::KIND_KILL_GROUP:
             quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], area_name.c_str(), building_name.c_str());
