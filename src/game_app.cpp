@@ -102,8 +102,6 @@ DistortMap* g_DistortMap;       // 65fbbc
 uint16_t g_DistTable[41][41];   // 660000
 uint32_t g_CpuFeatureFlags;     // 660f84
 
-GameDataRes g_GameDataRes; // 6d0668
-
 int32_t g_EnableVideo = 1; //62f87c  client:5fb96c
 
 // 442386 (client: 444958)
@@ -813,6 +811,15 @@ int32_t GameApp::InitInstance() {
         }
     }
 
+#ifndef A2CLIENT
+    {
+        std::string res_err;
+        if (!g_Director->InitResources(&res_err)) {
+            ShowMessageBox(res_err.c_str());
+            exit(1);
+        }
+    }
+#endif
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
     server_icon::Apply(mwnd->m_hWnd, g_Director->server_config.server_id);
 #endif
@@ -820,7 +827,7 @@ int32_t GameApp::InitInstance() {
     // DllMain LoadThresholds (srvmgr.cpp:2719-2756). thresholds.cfg is the
     // Tangar balance configuration: Tangar builds only.
     try {
-        thresholds::thresholds.LoadFromFile(thresholds::THRESHOLDS_FILE);
+        thresholds::thresholds.LoadFromFile(thresholds::ResolveThresholdsFile());
     } catch (const thresholds::ParseException& error) {
         log_format("Loading thresholds failed: %s\n", error.what());
     }
@@ -1453,7 +1460,7 @@ BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
     return FALSE;
 }
 
-void InitSharedDedicatedServerData() {
+void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs) {
     g_IsServer = 1;
     tangar_crash::SetExceptionFilter();
 
@@ -1469,6 +1476,24 @@ void InitSharedDedicatedServerData() {
     FsGetCurrentDir(g_InitialWorkingDir, sizeof(g_InitialWorkingDir));
     FsGetCurrentDir(g_WorkingDir, sizeof(g_WorkingDir));
 
+    // If base .res archives do not live next to the executable (e.g. exe is in a parent
+    // directory hosting Server1..ServerN), add the first tenant's directory as a fallback
+    // search path so shared main.res / patch.res / scenario.res can still be mounted.
+    if (!FsIsRegularFile("main.res")) {
+        for (const std::string& cfg : cfgs) {
+            std::error_code ec;
+            std::filesystem::path parent = std::filesystem::absolute(std::filesystem::path(cfg), ec)
+                .lexically_normal().parent_path();
+            if (!parent.empty()) {
+                std::string dir = NormalizeDirectoryPath(parent.string());
+                if (!dir.empty() && FsIsRegularFile((dir + "\\main.res").c_str())) {
+                    Resources::StaticAddPath(dir.c_str());
+                    break;
+                }
+            }
+        }
+    }
+
     char path[260] = {};
     FsGetTempDir(path, sizeof(path));
     size_t plen = strlen(path);
@@ -1477,15 +1502,11 @@ void InitSharedDedicatedServerData() {
     }
     Resources::StaticAddPath(path);
 
-    Resources::StaticAddResFile("graphics.res");
+    Resources::TryStaticAddResFile("graphics.res");
     Resources::StaticAddResFile("main.res");
     Resources::StaticAddResFile("patch.res");
-    try {
-        if (!Resources::TryStaticAddResFile("world_srv.res")) {
-            Resources::StaticAddResFile("world.res");
-        }
-    } catch (const std::exception&) {
-        Resources::StaticAddResFile("world.res");
+    if (!Resources::TryStaticAddResFile("world_srv.res")) {
+        Resources::TryStaticAddResFile("world.res");
     }
     try {
         Resources::TryStaticAddResFile("music.res");
@@ -1499,9 +1520,9 @@ void InitSharedDedicatedServerData() {
         g_EnableVideo = 0;
         g_IsCdPresent = 0;
     }
-    Resources::StaticAddResFile("sfx.res");
-    Resources::StaticAddResFile("movies.res");
-    Resources::StaticAddResFile("scenario.res");
+    Resources::TryStaticAddResFile("sfx.res");
+    Resources::TryStaticAddResFile("movies.res");
+    Resources::TryStaticAddResFile("scenario.res");
     try {
         Resources::TryStaticAddResFile("speech.res");
     } catch (const std::exception&) {
@@ -1512,7 +1533,7 @@ void InitSharedDedicatedServerData() {
 
 #ifdef A2TANGAR_HAT
     try {
-        thresholds::thresholds.LoadFromFile(thresholds::THRESHOLDS_FILE);
+        thresholds::thresholds.LoadFromFile(thresholds::ResolveThresholdsFile());
     } catch (const thresholds::ParseException& error) {
         log_format("Loading thresholds failed: %s\n", error.what());
     }
@@ -1535,8 +1556,6 @@ void InitSharedDedicatedServerData() {
     txt_patch.LoadChunkFile("patch\\patch.txt");
 
     ParseTunes();
-    g_GameDataRes.ParseWorldIn("World\\Data\\");
-    LoadItemNames();
 }
 
 void CleanupSharedDedicatedServerData() {
@@ -1559,12 +1578,11 @@ void CleanupSharedDedicatedServerData() {
 }
 
 int RunHeadlessOrMultiTenantServer(int nCmdShow) {
-    InitSharedDedicatedServerData();
-
     std::vector<std::string> cfgs = g_Cli.cfg_paths;
     if (cfgs.empty()) {
         cfgs.push_back("server.cfg");
     }
+    InitSharedDedicatedServerData(cfgs);
     const bool is_multi = cfgs.size() > 1;
     const bool use_window = is_multi && !g_Cli.headless;
     const bool echo_console = g_Cli.console || (!use_window && GetConsoleWindow() != nullptr);

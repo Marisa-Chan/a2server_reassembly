@@ -69,6 +69,8 @@ struct PatchConfig {
 
     std::string ControlDirectory = "ctl";
     std::string ServerStateFile = "server_state.dat";
+    std::string ResourceDir;
+    std::string WorldRes;
 
     bool ExitingCleanly = false;
 

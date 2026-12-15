@@ -12,12 +12,20 @@
 #include "circle.h"
 #include "tangar_log.h"
 
+#include "../core/fs_util.h"
 #include "../player.h"
 #include "../unit.h"
 
 namespace thresholds {
 
 const char* const THRESHOLDS_FILE = "../thresholds.cfg";
+
+std::string ResolveThresholdsFile() {
+    if (FsIsRegularFile("thresholds.cfg")) {
+        return "thresholds.cfg";
+    }
+    return THRESHOLDS_FILE;
+}
 
 Thresholds thresholds;
 

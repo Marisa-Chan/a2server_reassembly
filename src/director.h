@@ -27,16 +27,18 @@
 #include "patch/screenshots.h"
 #include "patch/server_state.h"
 
+struct GameDataRes;
 class IServerUI;
 class PlayersList;
+struct Resources;
 class Shop;
 struct TerrainMap;
 class UnitList;
 struct World;
 
-// Holds all per-server/per-map mutable runtime state that was previously
-// process-global or meaningfully static. Read-only game assets (g_GameDataRes,
-// TxtFile tables, g_DistTable, etc.) and client-only UI/GFX/Sound state stay
+// Holds all per-server/per-map mutable runtime state and tenant-scoped assets
+// (Resources overlay, GameDataRes, base directory). Shared read-only text tables
+// (TxtFile, g_DistTable, Thresholds) and client-only UI/GFX/Sound state stay
 // outside Director so they can be shared across tenants.
 struct Director {
     struct PacketScratch {
@@ -85,6 +87,10 @@ struct Director {
     Server* server = nullptr;
     IServerUI* ui = nullptr;
     bool multi_tenant = false;
+    bool shared_base_dir = false;
+    std::string base_dir;
+    std::unique_ptr<Resources> resources;
+    std::shared_ptr<GameDataRes> game_data;
     World* world = nullptr;
     TerrainMap* map = nullptr;
     PlayersList* players = nullptr;
@@ -145,12 +151,23 @@ struct Director {
 
     Shop& DefaultShop();
     void ResetDefaultShop();
+
+    void SetBaseDirFromConfigPath(const char* cfg_path);
+    bool InitResources(std::string* error_out = nullptr);
+    bool LoadGameData(std::string* error_out = nullptr);
 };
 
 extern thread_local Director* g_Director;
 
 Director& GetPrimaryDirector();
 void InitPrimaryDirector();
+GameDataRes& GetGameDataRes();
+
+bool IsAbsolutePath(const std::string& path);
+std::string GetExeDirectory();
+std::string NormalizeDirectoryPath(const std::string& path);
+std::string ResolveTenantPath(const std::string& path, bool fallback_to_exe = false);
+std::string ResolveTenantDirPath(const std::string& path, bool trailing_slash = true);
 
 class ScopedDirector {
 public:

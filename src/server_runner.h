@@ -60,6 +60,7 @@ public:
     const Director& GetDirector() const { return this->director_; }
     ServerControls& GetControls() { return this->controls_; }
     const ServerRunnerOptions& GetOptions() const { return this->options_; }
+    void SetSharedBaseDir(bool shared) { this->director_.shared_base_dir = shared; }
 
     // Parse config, validate/create ChrBase, acquire per-server instance mutex,
     // and start the tenant's control-directory watcher thread.

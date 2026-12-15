@@ -6,6 +6,7 @@
 
 #include "core/binary_file.h"
 
+struct Resources;
 
 int __cdecl CalcFileChecksum(std::string filename); // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
 
@@ -33,6 +34,7 @@ public:
 
 public:
     BinaryFile* file = nullptr;
+    Resources* owner = nullptr;
     int32_t offset = 0;
     int32_t size = 0;
     int32_t position = 0;

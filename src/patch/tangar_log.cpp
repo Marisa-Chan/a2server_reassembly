@@ -32,8 +32,10 @@ void log_format(const char* format, ...)
     _snprintf(l2, sizeof(l2) - 1, "[%d.%.2d.%.4d %d:%.2d:%.2d.%.3d] %s", tm.wDay, tm.wMonth, tm.wYear,
               tm.wHour, tm.wMinute, tm.wSecond, tm.wMilliseconds, line);
     l2[sizeof(l2) - 1] = '\0';
-    const char* log_path = (g_Director != nullptr) ? g_Director->config.LogFile.c_str() : "server.log";
-    FILE* fp = fopen(log_path, "a");
+    std::string log_path = (g_Director != nullptr)
+        ? ResolveTenantPath(g_Director->config.LogFile, false)
+        : std::string("server.log");
+    FILE* fp = fopen(log_path.c_str(), "a");
     if (fp != nullptr) {
         fprintf(fp, "%s", l2);
         fclose(fp);

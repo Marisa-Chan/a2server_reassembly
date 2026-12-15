@@ -10,6 +10,7 @@
 #include "config_new.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <random>
 #include <string>
@@ -197,15 +198,36 @@ static void ReadSettingsAddress(const std::string& parameter, const std::string&
 static const uint32_t GAMEMODE_TEAMPLAY = 0xFFFFFFFFu;
 #endif
 
-int ReadConfig(const char* filename)
+namespace {
+
+std::string ResolveIncludePath(const char* current_cfg, const std::string& inc) {
+    if (inc.empty() || IsAbsolutePath(inc)) {
+        return inc;
+    }
+    if (current_cfg != nullptr && current_cfg[0] != '\0') {
+        std::error_code ec;
+        std::filesystem::path cur_dir = std::filesystem::absolute(std::filesystem::path(current_cfg), ec)
+            .lexically_normal().parent_path();
+        if (!cur_dir.empty()) {
+            std::filesystem::path cand = (cur_dir / inc).lexically_normal();
+            if (std::filesystem::exists(cand, ec)) {
+                return cand.string();
+            }
+        }
+    }
+    return ResolveTenantPath(inc, true);
+}
+
+int ReadConfigInternal(const char* filename, bool is_root)
 {
-    if (!g_Director->config.Includes.size()) { // root config
+    if (is_root) {
+        g_Director->SetBaseDirFromConfigPath(filename);
 #ifdef A2TANGAR_HAT
         // set defaults
         g_Director->server_config.ip_address = "127.0.0.1:8001";   // 0x6D15B0
         g_Director->server_config.ip_address2 = "127.0.0.1:8002";  // 0x6D15B4
         g_Director->server_config.hat_address = "127.0.0.1:7999";  // 0x6D15B8
-        g_Director->server_config.chr_base = "chr";                // 0x6D15BC
+        g_Director->server_config.chr_base = "chr\\";              // 0x6D15BC
 #else
         // Patched server without the Tangar balance changes: a retail
         // server.cfg relies on the ServerConfig defaults (no loopback
@@ -258,13 +280,14 @@ int ReadConfig(const char* filename)
                     line.erase(line.length() - 1, 1);
                 }
 
-                if (std::find(g_Director->config.Includes.begin(), g_Director->config.Includes.end(), line) == g_Director->config.Includes.end()) {
-                    g_Director->config.Includes.push_back(line);
-                    int32_t result = ReadConfig(line.c_str());
+                std::string resolved_inc = ResolveIncludePath(filename, line);
+                if (std::find(g_Director->config.Includes.begin(), g_Director->config.Includes.end(), resolved_inc) == g_Director->config.Includes.end()) {
+                    g_Director->config.Includes.push_back(resolved_inc);
+                    int32_t result = ReadConfigInternal(resolved_inc.c_str(), false);
                     if (result == -1) {
-                        Printf("ReadConfig: file not found in \"%s\"!", line.c_str());
+                        Printf("ReadConfig: file not found in \"%s\"!", resolved_inc.c_str());
                     } else if (result > 0) {
-                        Printf("ReadConfig: syntax error at \"%s\":%u!", line.c_str(), result);
+                        Printf("ReadConfig: syntax error at \"%s\":%u!", resolved_inc.c_str(), result);
                     }
                 } else {
                     Printf("ReadConfig: recursive inclusion detected in \"%s\":%u.", filename, lnid);
@@ -752,6 +775,10 @@ int ReadConfig(const char* filename)
                     g_Director->config.ControlDirectory = value;
                 } else if (parameter == "serverstatefile" || parameter == "statefile") {
                     g_Director->config.ServerStateFile = value;
+                } else if (parameter == "resourcedir") {
+                    g_Director->config.ResourceDir = value;
+                } else if (parameter == "worldres") {
+                    g_Director->config.WorldRes = value;
                 } else if (parameter == "astar_pathfinding" || parameter == "astarpathfinding") {
                     std::string mode = ToLower(Trim(value));
                     if (mode == "on" || mode == "yes" || mode == "y" || mode == "true" || mode == "1") {
@@ -915,36 +942,59 @@ int ReadConfig(const char* filename)
 
     f_cfg.close();
 
-#ifdef A2TANGAR_HAT
-    // The map order and index come back from server_state.dat, which only the
-    // Tangar map rotation writes. In multi-tenant mode derive a unique state
-    // file per tenant when none was configured explicitly.
-    if (g_Director->multi_tenant && g_Director->config.ServerStateFile == "server_state.dat") {
-        uint32_t tag = (g_Director->config.ServerID != UNDEFINED)
-            ? static_cast<uint32_t>(g_Director->config.ServerID)
-            : static_cast<uint32_t>(g_Director->config.IPAddressP);
-        g_Director->config.ServerStateFile = "server_state_" + std::to_string(tag) + ".dat";
+    if (is_root) {
+        if (!g_Director->config.LogFile.empty()) {
+            g_Director->config.LogFile = ResolveTenantPath(g_Director->config.LogFile, false);
+        }
+        if (!g_Director->server_config.chr_base.empty()) {
+            std::string resolved_chr = ResolveTenantDirPath(g_Director->server_config.chr_base, true);
+            g_Director->config.ChrBase = resolved_chr;
+            g_Director->server_config.chr_base = resolved_chr;
+        }
+        if (!g_Director->config.ControlDirectory.empty()) {
+            g_Director->config.ControlDirectory = ResolveTenantPath(g_Director->config.ControlDirectory, false);
+        }
+        if (!g_Director->srv_log_file.empty()) {
+            g_Director->srv_log_file = ResolveTenantPath(g_Director->srv_log_file, false);
+        }
     }
-    g_Director->server_state.Load();
 
-    if (g_Director->config.server_restart_on_map_change) {
-        if (g_Director->server_state.map_index < static_cast<int>(maps.size())) {
-            Log() << "Setting map index to " << g_Director->server_state.map_index << " from server state";
-            g_Director->server_config.current_map_index = g_Director->server_state.map_index; // 0x6D1634
-        } else {
-            Log() << "Saved map index " << g_Director->server_state.map_index << " is out of range, ignoring";
+#ifdef A2TANGAR_HAT
+    if (is_root) {
+        // The map order and index come back from server_state.dat, which only the
+        // Tangar map rotation writes. When multiple tenants share the same base
+        // directory, derive a unique state file per tenant if none was configured.
+        if (g_Director->multi_tenant && g_Director->shared_base_dir &&
+            g_Director->config.ServerStateFile == "server_state.dat") {
+            uint32_t tag = (g_Director->config.ServerID != UNDEFINED)
+                ? static_cast<uint32_t>(g_Director->config.ServerID)
+                : static_cast<uint32_t>(g_Director->config.IPAddressP);
+            g_Director->config.ServerStateFile = "server_state_" + std::to_string(tag) + ".dat";
+        }
+        if (!g_Director->config.ServerStateFile.empty()) {
+            g_Director->config.ServerStateFile = ResolveTenantPath(g_Director->config.ServerStateFile, false);
+        }
+        g_Director->server_state.Load();
+
+        if (g_Director->config.server_restart_on_map_change) {
+            if (g_Director->server_state.map_index < static_cast<int>(maps.size())) {
+                Log() << "Setting map index to " << g_Director->server_state.map_index << " from server state";
+                g_Director->server_config.current_map_index = g_Director->server_state.map_index; // 0x6D1634
+            } else {
+                Log() << "Saved map index " << g_Director->server_state.map_index << " is out of range, ignoring";
+            }
         }
     }
 #endif
 
-    if (g_Director->config.shuffle_maps && g_Director->server_config.current_map_index == 0) { // 0x6D1634
+    if (is_root && g_Director->config.shuffle_maps && g_Director->server_config.current_map_index == 0) { // 0x6D1634
         Log() << "Randomizing map order";
         auto device = std::random_device{};
         std::mt19937 generator(device());
         std::shuffle(maps.begin(), maps.end(), generator);
     }
 #ifdef A2TANGAR_HAT
-    else if (!g_Director->server_state.map_order.empty()) {
+    else if (is_root && !g_Director->server_state.map_order.empty()) {
         Log() << "Restoring map order from server state with " << g_Director->server_state.map_order.size() << " maps";
 
         std::unordered_map<std::string, std::size_t> order;
@@ -976,4 +1026,11 @@ int ReadConfig(const char* filename)
     }
 
     return 0;
+}
+
+} // namespace
+
+int ReadConfig(const char* filename)
+{
+    return ReadConfigInternal(filename, true);
 }

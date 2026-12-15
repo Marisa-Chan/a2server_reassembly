@@ -166,7 +166,7 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
         player_info.experience_per_sphere[i] = unit->experience_per_sphere[i];
     }
 
-    thresholds::thresholds.MaybeReload(thresholds::THRESHOLDS_FILE);
+    thresholds::thresholds.MaybeReload(thresholds::ResolveThresholdsFile());
 
     CheckRebornReadiness(server_id, player_info, player, hell);
 }

@@ -26,6 +26,7 @@ class Unit;
 namespace thresholds {
 
 extern const char* const THRESHOLDS_FILE;
+std::string ResolveThresholdsFile();
 
 struct ParseException : std::exception {
     ParseException(std::string what)
