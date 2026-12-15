@@ -47,7 +47,7 @@
 #include "patch/tangar_log.h"
 #include "patch/config_new.h"
 #include "patch/player_info.h"
-#include "patch/tangar_utils.h"
+#include "core/parse_util.h"
 
 #ifdef A2TANGAR_HAT
 void GiveStarterWeapon(Humanoid* hero); // unit.cpp

@@ -7,7 +7,7 @@
 #include "flags.h"
 #include "kick_char.h"
 #include "player_info.h"
-#include "tangar_utils.h"
+#include "../core/parse_util.h"
 
 #include "../game_app.h"
 #include "../inventory.h"

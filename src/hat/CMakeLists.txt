@@ -68,6 +68,7 @@ target_include_directories(redhat-lib PUBLIC
 )
 
 target_link_libraries(redhat-lib PUBLIC
+  a2core
   ws2_32
   sqlite3
   "${REPO_LIB_DIR}/mysql/lib/libmysql.lib"

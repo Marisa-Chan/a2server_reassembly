@@ -1,10 +1,5 @@
 #pragma once
 
-// String helpers used by the Tangar patch modules, copied from
-// srvmgr/lib/utils.{hpp,cpp} (behavior-identical copies).
-// One rename: StrToInt -> StrToUInt (the original name is a shlwapi.h macro
-// in MFC builds, which the plain DLL build never saw).
-
 #include <string>
 #include <vector>
 
@@ -28,3 +23,4 @@ bool CheckIP(std::string addr);
 void tokenize(std::string const& str, const char delim, std::vector<std::string>& out);
 std::string FixSlashes(const std::string& filename);
 std::string Basename(const std::string& filename);
+std::string TruncateSlashes(const std::string& filename);

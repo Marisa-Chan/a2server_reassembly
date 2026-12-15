@@ -27,6 +27,18 @@ FetchContent_MakeAvailable(SDL3)
 
 cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
 
+add_library(a2core STATIC
+  core/parse_util.cpp
+)
+target_include_directories(a2core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(a2core PRIVATE _CRT_SECURE_NO_WARNINGS)
+set_target_properties(a2core PROPERTIES
+  MSVC_RUNTIME_LIBRARY "MultiThreaded"
+)
+target_compile_options(a2core PRIVATE
+  $<$<COMPILE_LANGUAGE:CXX>:/MP>
+)
+
 set(A2_SOURCES
   action.cpp
   alm.cpp
@@ -158,7 +170,6 @@ set(A2SERVER_PATCHES
   patch/solo.cpp
   patch/summon.cpp
   patch/tangar_log.cpp
-  patch/tangar_utils.cpp
   patch/thresholds.cpp
 )
 add_executable(rea2sp ${A2_SOURCES} ${A2SERVER_PATCHES})
@@ -203,7 +214,6 @@ set(A2CLIENT_PATCHES
   patch/stats_level.cpp
   patch/summon.cpp
   patch/tangar_log.cpp
-  patch/tangar_utils.cpp
   patch/thresholds.cpp
 )
 
@@ -267,7 +277,7 @@ set(A2_LINK_OPTS
 )
 
 foreach(TARGET rea2sp rea2st rea2cp rea2ct)
-  target_link_libraries(${TARGET} PRIVATE ${A2_LINK_LIBS} SDL3::SDL3-static)
+  target_link_libraries(${TARGET} PRIVATE a2core ${A2_LINK_LIBS} SDL3::SDL3-static)
   target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
 
   target_compile_options(${TARGET} PRIVATE

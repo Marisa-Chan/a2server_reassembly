@@ -10,7 +10,7 @@
 #include "perf.h"
 #include "patch/config_new.h"
 #include "patch/tangar_log.h"
-#include "patch/tangar_utils.h"
+#include "core/parse_util.h"
 #include "player.h"
 #include "players_list.h"
 #include "sack.h"

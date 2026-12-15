@@ -20,7 +20,7 @@
 #include "flags.h"
 #include "server_state.h"
 #include "tangar_log.h"
-#include "tangar_utils.h"
+#include "../core/parse_util.h"
 
 #include "../director.h"
 #include "../game_app.h"
