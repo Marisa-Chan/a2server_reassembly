@@ -931,21 +931,6 @@ int32_t MainWindow::ConnectToServerAddress() {
 void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
 #ifdef A2CLIENT
-        // Tangar INFO_fps stopwatch: a Right Shift keydown (VK_SHIFT while the right
-        // shift is physically held) freezes the running stopwatch, or toggles it off/on
-        // (restarting the timer). The key still falls through to the retail switch.
-        const bool rshift_down = SdlPlatformIsKeyDown(VK_RSHIFT);
-        if (tangar_cfg::r_stopwatch && key == VK_SHIFT && rshift_down) {
-            if (tangar_cfg::show_stopwatch && tangar_cfg::show_stopwatch_frozen == 0) {
-                tangar_cfg::show_stopwatch_frozen = (uint32_t)difftime(time(NULL), (time_t)tangar_cfg::stopwatch_start);
-            } else {
-                tangar_cfg::show_stopwatch = !tangar_cfg::show_stopwatch;
-                tangar_cfg::show_stopwatch_frozen = 0;
-                tangar_cfg::stopwatch_start = (int64_t)time(NULL);
-            }
-        }
-#endif
-#ifdef A2CLIENT
         // Tangar top_level_key (48a0de): custom hotkeys and non-top-level
         // aliases go to the standard in-game handler; top-level aliases
         // (help/diplomacy) dispatch straight into the F1/F3 case bodies.

@@ -6272,7 +6272,7 @@ void VisPlayingArea::RenderWorldFrame() {
     }
 #ifdef A2CLIENT
     {
-        // Tangar INFO_fps: config-gated fps/time/stopwatch rows replace the retail
+        // Tangar INFO_fps: config-gated fps/time rows replace the retail
         // g_ShowFps box (patch hook 40AAF5..40ABDA).
         int32_t info_top = local_rect.top + 16;
         if (tangar_cfg::r_fps) {
@@ -6292,17 +6292,6 @@ void VisPlayingArea::RenderWorldFrame() {
                 g_font1->DrawTextWithShadow(local_rect.right - 86, info_top, time_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
             }
             info_top += 16;
-        }
-        if (tangar_cfg::show_stopwatch && tangar_cfg::r_stopwatch) {
-            time_t elapsed = tangar_cfg::show_stopwatch_frozen != 0
-                                       ? (time_t)tangar_cfg::show_stopwatch_frozen
-                                       : (time_t)difftime(time(NULL), (time_t)tangar_cfg::stopwatch_start);
-            struct tm td;
-            if (gmtime_s(&td, &elapsed) == 0) {
-                char sw_buf[32];
-                sprintf(sw_buf, "%02u:%02u:%02u", td.tm_hour, td.tm_min, td.tm_sec);
-                g_font1->DrawTextWithShadow(local_rect.right - 86, info_top, sw_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-            }
         }
     }
 #else

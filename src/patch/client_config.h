@@ -13,15 +13,9 @@ namespace tangar_cfg {
 // Overlay toggles.
 extern bool r_fps;
 extern bool r_time;
-extern bool r_stopwatch;
 
 // Maximum frame rate cap from allods2.cfg ("max_fps 60"; 0 = unlimited).
 extern uint32_t max_fps;
-
-// Stopwatch state (Right Shift toggles/freeze/restart in-game).
-extern bool show_stopwatch;
-extern uint32_t show_stopwatch_frozen;
-extern int64_t stopwatch_start; // time_t of the last stopwatch restart
 
 // World-view scroll rate limiter (milliseconds between scroll steps; default 25).
 extern uint32_t g_scrollintv;
