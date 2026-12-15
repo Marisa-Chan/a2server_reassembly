@@ -16,7 +16,7 @@
 
 #include "session.h"
 #include "CRC_32.h"
-#include "netlog.h"
+#include "core/netlog.h"
 
 std::vector<Client*> Clients;
 
@@ -136,7 +136,7 @@ bool CL_Process(Client* conn)
             pack.GetAllData(nd, nsz);
             if(nd)
             {
-                netlog::hex("C->HAT", nd, nsz, "pkt from %s%s id=0x%02X",
+                netlog::HatSink().Hex("C->HAT", nd, nsz, "pkt from %s%s id=0x%02X",
                             conn->HisAddr.c_str(),
                             conn->Login.length() ? Format(" (%s)", conn->Login.c_str()).c_str() : "",
                             nsz ? nd[0] : 0);

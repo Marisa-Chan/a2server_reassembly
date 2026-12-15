@@ -28,6 +28,7 @@ FetchContent_MakeAvailable(SDL3)
 cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
 
 add_library(a2core STATIC
+  core/netlog.cpp
   core/parse_util.cpp
   core/thresholds.cpp
 )

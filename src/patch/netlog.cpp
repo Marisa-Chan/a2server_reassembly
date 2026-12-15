@@ -2,14 +2,11 @@
 
 #include "netlog.h"
 #include "../cli.h"
+#include "../core/netlog.h"
 #include "../director.h"
-#include "../core/fs_util.h"
-
-#include <windows.h>
 
 #include <cstdio>
 #include <cstring>
-#include <mutex>
 
 #include "../util.h" // XorData
 
@@ -17,103 +14,31 @@ namespace netlog {
 
 namespace {
 
-std::mutex g_mutex;
-FILE* g_file = nullptr;
-bool g_tried = false;
-
-// Upper hex dump cap per log call; larger payloads are truncated.
-const size_t kHexCap = 400;
-
-void open_file() {
-    if (g_tried) {
-        return;
-    }
-    g_tried = true;
-
-    // Logging is opt-in: only write when the command line carries
-    // --net-log=DIRECTORY or --net-log DIRECTORY.
-    if (g_Cli.net_log_dir.empty()) {
-        return;
-    }
-    const char* dir = g_Cli.net_log_dir.c_str();
-
-    char path[MAX_PATH];
+Sink& GameSink() {
+    static Sink sink(
 #ifdef A2CLIENT
-    _snprintf(path, sizeof(path) - 1, "%s\\client.log", dir);
+        "client.log",
 #else
-    _snprintf(path, sizeof(path) - 1, "%s\\server.log", dir);
+        "server.log",
 #endif
-    path[sizeof(path) - 1] = '\0';
-
-    char dirbuf[MAX_PATH];
-    strncpy(dirbuf, path, sizeof(dirbuf) - 1);
-    dirbuf[sizeof(dirbuf) - 1] = '\0';
-    char* slash = strrchr(dirbuf, '\\');
-    if (slash != nullptr) {
-        *slash = '\0';
-        FsCreateDirectory(dirbuf); // ok if it already exists
-    }
-
-    g_file = fopen(path, "a");
-    if (g_file == nullptr) {
-        return;
-    }
-
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
-    char exe[MAX_PATH] = {};
-    GetModuleFileNameA(nullptr, exe, MAX_PATH - 1);
-    fprintf(g_file, "=== session start %04u-%02u-%02u %02u:%02u:%02u pid=%lu exe=%s ===\n",
-            tm.wYear, tm.wMonth, tm.wDay, tm.wHour, tm.wMinute, tm.wSecond,
-            GetCurrentProcessId(), exe);
-    fflush(g_file);
-}
-
-void write_prefix(FILE* f, const char* dir) {
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
-    if (g_Director != nullptr && g_Director->multi_tenant) {
-        fprintf(f, "[%02u:%02u:%02u.%03u] [srv=%u] %-8s ", tm.wHour, tm.wMinute, tm.wSecond,
-                tm.wMilliseconds, static_cast<unsigned>(g_Director->config.ServerID), dir);
-    } else {
-        fprintf(f, "[%02u:%02u:%02u.%03u] %-8s ", tm.wHour, tm.wMinute, tm.wSecond,
-                tm.wMilliseconds, dir);
-    }
-}
-
-void write_line(const char* dir, const char* fmt, va_list args) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    open_file();
-    if (g_file == nullptr) {
-        return;
-    }
-
-    write_prefix(g_file, dir);
-    vfprintf(g_file, fmt, args);
-    fputc('\n', g_file);
-    fflush(g_file);
-}
-
-void dump_hex(FILE* f, const uint8_t* data, size_t len) {
-    for (size_t i = 0; i < len; i += 16) {
-        fprintf(f, "             %04x  ", (unsigned)i);
-        for (size_t j = 0; j < 16; j++) {
-            if (i + j < len) {
-                fprintf(f, "%02x ", data[i + j]);
-            } else {
-                fputs("   ", f);
+        "session");
+    static bool initialized = []() {
+        sink.SetLogDirFn([]() -> std::string {
+            return g_Cli.net_log_dir;
+        });
+        sink.SetPrefixTagFn([]() -> std::string {
+            if (g_Director != nullptr && g_Director->multi_tenant) {
+                char buf[32];
+                std::snprintf(buf, sizeof(buf), "[srv=%u] ",
+                              static_cast<unsigned>(g_Director->config.ServerID));
+                return std::string(buf);
             }
-        }
-        fputs(" |", f);
-        for (size_t j = 0; j < 16 && i + j < len; j++) {
-            uint8_t c = data[i + j];
-            fputc(c >= 0x20 && c < 0x7f ? c : '.', f);
-        }
-        fputs("|\n", f);
-    }
-    if (len > kHexCap) {
-        fprintf(f, "             ... (%u more bytes)\n", (unsigned)(len - kHexCap));
-    }
+            return "";
+        });
+        return true;
+    }();
+    (void)initialized;
+    return sink;
 }
 
 // ------------------------------------------------- game packet stream parsing
@@ -267,73 +192,57 @@ const char* pkt_name(uint8_t id) {
 void logf(const char* dir, const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    write_line(dir, fmt, args);
+    GameSink().LogV(dir, fmt, args);
     va_end(args);
 }
 
 void hex(const char* dir, const void* data, size_t len, const char* fmt, ...) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    open_file();
-    if (g_file == nullptr) {
-        return;
-    }
-
     va_list args;
     va_start(args, fmt);
-    write_prefix(g_file, dir);
-    vfprintf(g_file, fmt, args);
+    GameSink().HexV(dir, data, len, fmt, args);
     va_end(args);
-    fprintf(g_file, " (%u bytes)\n", (unsigned)len);
-    dump_hex(g_file, static_cast<const uint8_t*>(data), len < kHexCap ? len : kHexCap);
-    fflush(g_file);
 }
 
 void frame(const char* dir, long peer_port, const void* framedata, size_t len, const char* fmt, ...) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    open_file();
-    if (g_file == nullptr) {
-        return;
-    }
-
-    const uint8_t* frame_bytes = static_cast<const uint8_t*>(framedata);
-    uint16_t payload_len = len >= 2 ? (uint16_t)(frame_bytes[0] | (frame_bytes[1] << 8)) : 0;
-    uint8_t pkt_num = len >= 8 ? frame_bytes[7] : 0;
-
     va_list args;
     va_start(args, fmt);
-    write_prefix(g_file, dir);
-    vfprintf(g_file, fmt, args);
-    va_end(args);
-    fprintf(g_file, " port=%ld frame=%u%c\n", peer_port, (unsigned)payload_len,
-            pkt_num ? '*' : ' ');
+    GameSink().WithLockedPrefix(dir, [&](FILE* f) {
+        const uint8_t* frame_bytes = static_cast<const uint8_t*>(framedata);
+        uint16_t payload_len = len >= 2 ? static_cast<uint16_t>(frame_bytes[0] | (frame_bytes[1] << 8)) : 0;
+        uint8_t pkt_num = len >= 8 ? frame_bytes[7] : 0;
 
-    if (payload_len > 0 && 8 + (size_t)payload_len <= len) {
-        // De-XOR a copy of the payload and walk the packet id stream.
-        uint8_t plain[1024];
-        size_t plen = payload_len < sizeof(plain) ? payload_len : sizeof(plain);
-        memcpy(plain, frame_bytes + 8, plen);
-        XorData(plain, (uint32_t)plen);
+        std::vfprintf(f, fmt, args);
+        std::fprintf(f, " port=%ld frame=%u%c\n", peer_port, static_cast<unsigned>(payload_len),
+                     pkt_num ? '*' : ' ');
 
-        fprintf(g_file, "             ids:");
-        size_t off = 0;
-        while (off < plen) {
-            uint32_t l = packet_len(plain + off, plen - off, dir);
-            if (l == 0) {
-                fprintf(g_file, " 0x%02x?", plain[off]);
-                break;
+        if (payload_len > 0 && 8 + static_cast<size_t>(payload_len) <= len) {
+            // De-XOR a copy of the payload and walk the packet id stream.
+            uint8_t plain[1024];
+            size_t plen = payload_len < sizeof(plain) ? payload_len : sizeof(plain);
+            std::memcpy(plain, frame_bytes + 8, plen);
+            XorData(plain, static_cast<uint32_t>(plen));
+
+            std::fprintf(f, "             ids:");
+            size_t off = 0;
+            while (off < plen) {
+                uint32_t l = packet_len(plain + off, plen - off, dir);
+                if (l == 0) {
+                    std::fprintf(f, " 0x%02x?", plain[off]);
+                    break;
+                }
+                const char* name = pkt_name(plain[off]);
+                if (name[0] != '\0') {
+                    std::fprintf(f, " %s", name);
+                } else {
+                    std::fprintf(f, " 0x%02x", plain[off]);
+                }
+                off += l;
             }
-            const char* name = pkt_name(plain[off]);
-            if (name[0] != '\0') {
-                fprintf(g_file, " %s", name);
-            } else {
-                fprintf(g_file, " 0x%02x", plain[off]);
-            }
-            off += l;
+            std::fputc('\n', f);
+            Sink::DumpHex(f, plain, plen, Sink::kDefaultHexCap);
         }
-        fputc('\n', g_file);
-        dump_hex(g_file, plain, plen < kHexCap ? plen : kHexCap);
-    }
-    fflush(g_file);
+    });
+    va_end(args);
 }
 
 void conn(const char* what, uint64_t sock, const char* peer_ip, int peer_port) {

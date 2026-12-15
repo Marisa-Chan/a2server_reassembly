@@ -5,7 +5,7 @@
 #include "character.h"
 #include "socket.h"
 #include "status.h"
-#include "netlog.h"
+#include "core/netlog.h"
 
 std::vector<Server*> Servers;
 
@@ -420,7 +420,7 @@ bool SV_Process(Server* srv)
             pack.GetAllData(nd, nsz);
             if(nd)
             {
-                netlog::hex("SRV->HAT", nd, nsz, "layer pkt from server ID %u id=0x%02X",
+                netlog::HatSink().Hex("SRV->HAT", nd, nsz, "layer pkt from server ID %u id=0x%02X",
                             srv->Number, packet_id);
                 delete[] nd;
             }
@@ -477,7 +477,7 @@ bool SV_ProcessLayer(Server* srv)
             pack.GetAllData(nd, nsz);
             if(nd)
             {
-                netlog::hex("SRV->HATc", nd, nsz, "control pkt from server ID %u id=0x%02X",
+                netlog::HatSink().Hex("SRV->HATc", nd, nsz, "control pkt from server ID %u id=0x%02X",
                             srv->Number, packet_id);
                 delete[] nd;
             }

@@ -41,7 +41,6 @@ add_library(redhat-lib STATIC
   listener.cpp
   login.cpp
   merge_items.cpp
-  netlog.cpp
   packet.cpp
   relic.cpp
   serialize.cpp
