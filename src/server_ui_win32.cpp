@@ -1341,13 +1341,17 @@ void Win32ServerUI::RefreshHatTab() {
     HatUiSnapshot snap = this->hat_runner_->GetSnapshot();
     if (!this->closing_multi_tenant_) {
         std::string title = StrFormat(
-            "Red Hat - %s:%u (srv :%u) [%s]",
+            "Allods2 Hat - %s:%u (srv :%u) [%s]",
             snap.listen_address.c_str(), snap.client_port, snap.server_port, snap.db_type.c_str());
         if (title != this->last_window_title_) {
             this->last_window_title_ = title;
             this->SetTitle(title.c_str());
         }
     }
+
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    server_icon::Apply(this->hwnd_, 0);
+#endif
 
     uint32_t online_servers = 0;
     std::vector<std::string> next_labels;
