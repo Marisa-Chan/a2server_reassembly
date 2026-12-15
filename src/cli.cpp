@@ -581,7 +581,7 @@ void PrintCliUsage(FILE* stream) {
         "  -h, --help                 Show this help and exit\n"
         "  -console, --console        Attach or open a debug console window\n"
         "  --headless                 Run without a Win32 control window\n"
-        "  --hat [cfg]                Run embedded HAT server alongside tenant(s) (default: redhat.cfg; rea2st only)\n"
+        "  --hat [cfg]                Run embedded HAT server alongside tenant(s) (default: redhat.cfg)\n"
         "  --net-log <dir>            Write network debug logs into <dir>\n"
         "  -cfg <path>                Server config file path (repeatable for multi-tenant; default: server.cfg)\n"
         "  -map <name>                Auto-select map name\n"

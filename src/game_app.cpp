@@ -41,6 +41,7 @@
 #include "patch/crash_filter.h"
 #include "patch/tangar_log.h"
 #ifndef A2CLIENT
+#include "hat/hat_runner.h"
 #include "patch/ctl_handle.h"
 #endif
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
@@ -48,7 +49,6 @@
 #endif
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
 #include "patch/server_icon.h"
-#include "hat/hat_runner.h"
 #endif
 
 GameApp GameApp::theApp;
@@ -1596,18 +1596,6 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     const bool use_window = (is_multi || run_hat) && !g_Cli.headless;
     const bool echo_console = g_Cli.console || (!use_window && GetConsoleWindow() != nullptr);
 
-#ifndef A2TANGAR_HAT
-    if (run_hat) {
-        const char* msg = "Embedded --hat mode is only supported in rea2st.exe.";
-        std::fprintf(stderr, "%s\n", msg);
-        std::fflush(stderr);
-        if (use_window) {
-            ::MessageBoxA(nullptr, msg, "Allods 2 Server", MB_OK | MB_ICONERROR);
-        }
-        return 1;
-    }
-#endif
-
     InitSharedDedicatedServerData(cfgs, run_hat);
 
     if (echo_console && GetConsoleWindow() != nullptr) {
@@ -1622,8 +1610,6 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         SetConsoleTitleA(title.c_str());
     }
 
-    HatRunner* hat_ptr = nullptr;
-#ifdef A2TANGAR_HAT
     std::unique_ptr<HatRunner> hat;
     if (run_hat) {
         HatRunnerOptions hat_opts;
@@ -1643,9 +1629,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
             return 1;
         }
         hat->Start();
-        hat_ptr = hat.get();
     }
-#endif
 
     MultiTenantHost host;
     for (const std::string& cfg : cfgs) {
@@ -1665,12 +1649,10 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         if (use_window) {
             ::MessageBoxA(nullptr, init_error.c_str(), "Allods 2 Server", MB_OK | MB_ICONERROR);
         }
-#ifdef A2TANGAR_HAT
         if (hat != nullptr) {
             hat->RequestStop();
             hat->Wait();
         }
-#endif
         CleanupSharedDedicatedServerData();
         return 1;
     }
@@ -1678,18 +1660,16 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     g_ActiveMultiTenantHost = &host;
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
 
-    int rc = use_window ? RunMultiTenantWin32Window(host, nCmdShow, hat_ptr) : host.WaitAll();
+    int rc = use_window ? RunMultiTenantWin32Window(host, nCmdShow, hat.get()) : host.WaitAll();
 
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
     g_ActiveMultiTenantHost = nullptr;
 
     // Shut down HAT only after every tenant has exited and returned its characters.
-#ifdef A2TANGAR_HAT
     if (hat != nullptr) {
         hat->RequestStop();
         hat->Wait();
     }
-#endif
 
     CleanupSharedDedicatedServerData();
     return rc;

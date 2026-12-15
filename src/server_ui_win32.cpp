@@ -13,9 +13,9 @@
 #include "server_runner.h"
 
 #ifndef A2CLIENT
+#include "hat/hat_runner.h"
 #include "patch/build_version.h"
 #ifdef A2TANGAR_HAT
-#include "hat/hat_runner.h"
 #include "patch/server_icon.h"
 #endif
 #endif
@@ -1280,7 +1280,7 @@ void Win32ServerUI::SelectTenant(size_t index) {
 }
 
 void Win32ServerUI::DrainHatLogs() {
-#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifndef A2CLIENT
     if (this->hat_runner_ == nullptr || this->log_list_box_hwnd_ == nullptr) {
         return;
     }
@@ -1331,7 +1331,7 @@ void Win32ServerUI::RefreshHatServerDetailsFromCache() {
 }
 
 void Win32ServerUI::RefreshHatTab() {
-#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifndef A2CLIENT
     if (this->hat_runner_ == nullptr || this->hwnd_ == nullptr) {
         return;
     }
@@ -1525,7 +1525,7 @@ int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show, HatRu
     host.SetNotifyCallbackAll([&ui]() {
         ui.SignalTenantUpdate();
     });
-#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifndef A2CLIENT
     if (hat_runner != nullptr) {
         hat_runner->SetNotifyCallback([&ui]() {
             ui.SignalTenantUpdate();
@@ -1540,7 +1540,7 @@ int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show, HatRu
     ui.RunMultiTenantMessageLoop();
 
     host.SetNotifyCallbackAll(nullptr);
-#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifndef A2CLIENT
     if (hat_runner != nullptr) {
         hat_runner->SetNotifyCallback(nullptr);
     }

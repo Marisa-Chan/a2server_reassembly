@@ -296,7 +296,10 @@ endforeach()
 add_subdirectory(editor)
 add_subdirectory(hat)
 
-# Embed redhat-lib into rea2st for single-binary --hat + multi-tenant mode.
-# Delay-load libmysql.dll so SQLite-only and non-HAT runs need no MySQL DLL.
-target_link_libraries(rea2st PRIVATE redhat-lib delayimp.lib)
-target_link_options(rea2st PRIVATE /DELAYLOAD:libmysql.dll)
+# Embed redhat-lib into dedicated server binaries (rea2sp / rea2st) for
+# single-binary --hat + multi-tenant mode. Delay-load libmysql.dll so
+# SQLite-only and non-HAT runs need no MySQL DLL.
+foreach(TARGET rea2sp rea2st)
+  target_link_libraries(${TARGET} PRIVATE redhat-lib delayimp.lib)
+  target_link_options(${TARGET} PRIVATE /DELAYLOAD:libmysql.dll)
+endforeach()
