@@ -1503,8 +1503,12 @@ void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs) {
     Resources::StaticAddPath(path);
 
     Resources::TryStaticAddResFile("graphics.res");
-    Resources::StaticAddResFile("main.res");
-    Resources::StaticAddResFile("patch.res");
+    if (!Resources::TryStaticAddResFile("main.res")) {
+        throw FileException(FileException::kFileNotFound);
+    }
+    if (!Resources::TryStaticAddResFile("patch.res")) {
+        throw FileException(FileException::kFileNotFound);
+    }
     if (!Resources::TryStaticAddResFile("world_srv.res")) {
         Resources::TryStaticAddResFile("world.res");
     }
