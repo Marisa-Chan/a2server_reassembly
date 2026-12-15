@@ -1,6 +1,7 @@
 #ifndef UTILS_HPP_INCLUDED
 #define UTILS_HPP_INCLUDED
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,9 @@ public:
 protected:
     DIR* directory;
 };
+
+using HatLogCallback = std::function<void(unsigned long level, const std::string& formatted_line)>;
+void SetHatLogCallback(HatLogCallback cb, bool echo_stdout = true);
 
 void Printf(unsigned long level, std::string format, ...);
 void PrintfT(unsigned long level, std::string format, ...);

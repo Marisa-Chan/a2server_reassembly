@@ -374,7 +374,7 @@ void CL_VersionInfo(Client* conn, Packet& pack)
 bool CL_Login(Client* conn, Packet& pack)
 {
     std::ifstream ifs;
-    ifs.open("redhat.ipf", std::ios::in);
+    ifs.open(Config::IpFilterFile.c_str(), std::ios::in);
     int32_t admin_level = 0;
     int32_t access_level = 0;
     std::string admin_name = "";

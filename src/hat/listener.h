@@ -1,6 +1,7 @@
 #ifndef LISTENER_HPP_INCLUDED
 #define LISTENER_HPP_INCLUDED
 
+#include <string>
 #include <vector>
 #include "socket.h"
 
@@ -22,6 +23,7 @@ class PacketReceiver
 };
 
 void Net_Init();
+bool Net_InitEx(bool init_winsock, std::string* error_out = nullptr);
 void Net_Quit();
 void Net_Listen();
 

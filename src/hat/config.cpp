@@ -1,6 +1,7 @@
 #include "config.h"
-#include <fstream>
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include "utils.h"
 #include "server.h"
 #include "server_id.h"
@@ -56,11 +57,55 @@ namespace Config
 
     bool ReportDatabaseErrors = false;
     bool RestoreRelicsOnStartup = false;
+
+    std::string BaseDir = "";
+    std::string IpFilterFile = "redhat.ipf";
 }
 
-bool ReadConfig(std::string filename)
+namespace {
+
+bool IsAbsPath(const std::string& p) {
+    if (p.empty()) {
+        return false;
+    }
+    if (p[0] == '\\' || p[0] == '/') {
+        return true;
+    }
+    return p.size() >= 2 && p[1] == ':';
+}
+
+std::string ResolveHatPath(const std::string& base_dir, const std::string& rel) {
+    if (rel.empty() || IsAbsPath(rel) || base_dir.empty()) {
+        return rel;
+    }
+    return (std::filesystem::path(base_dir) / rel).lexically_normal().string();
+}
+
+std::string ResolveHatInclude(const std::string& current_cfg, const std::string& inc) {
+    if (inc.empty() || IsAbsPath(inc)) {
+        return inc;
+    }
+    std::error_code ec;
+    std::filesystem::path cur_dir = std::filesystem::absolute(std::filesystem::path(current_cfg), ec)
+        .lexically_normal().parent_path();
+    if (!cur_dir.empty()) {
+        std::filesystem::path cand = (cur_dir / inc).lexically_normal();
+        if (std::filesystem::exists(cand, ec)) {
+            return cand.string();
+        }
+    }
+    return ResolveHatPath(Config::BaseDir, inc);
+}
+
+bool ReadConfigInternal(std::string filename, bool is_root)
 {
     using namespace std;
+    if (is_root) {
+        Config::Includes.clear();
+        std::error_code ec;
+        std::filesystem::path abs_cfg = std::filesystem::absolute(std::filesystem::path(filename), ec).lexically_normal();
+        Config::BaseDir = abs_cfg.parent_path().string();
+    }
     ifstream f_cfg;
     f_cfg.open(filename.c_str(), ios::in);
     if(!f_cfg.is_open()) return false;
@@ -110,10 +155,11 @@ bool ReadConfig(std::string filename)
                     line.erase(line.length()-1, 1);
                 }
 
-                if(std::find(Config::Includes.begin(), Config::Includes.end(), line) == Config::Includes.end())
+                std::string resolved_inc = ResolveHatInclude(filename, line);
+                if(std::find(Config::Includes.begin(), Config::Includes.end(), resolved_inc) == Config::Includes.end())
                 {
-                    Config::Includes.push_back(line);
-                    ReadConfig(line);
+                    Config::Includes.push_back(resolved_inc);
+                    ReadConfigInternal(resolved_inc, false);
                 }
                 else
                 {
@@ -438,5 +484,28 @@ bool ReadConfig(std::string filename)
 
     f_cfg.close();
 
+    if (is_root && !Config::BaseDir.empty()) {
+        Config::ControlDirectory = ResolveHatPath(Config::BaseDir, Config::ControlDirectory);
+        Config::LogFile = ResolveHatPath(Config::BaseDir, Config::LogFile);
+        Config::PathPlayernum = ResolveHatPath(Config::BaseDir, Config::PathPlayernum);
+        Config::PathStatus = ResolveHatPath(Config::BaseDir, Config::PathStatus);
+        Config::AccessLog = ResolveHatPath(Config::BaseDir, Config::AccessLog);
+        Config::ErrorLog = ResolveHatPath(Config::BaseDir, Config::ErrorLog);
+        Config::OnlineLog = ResolveHatPath(Config::BaseDir, Config::OnlineLog);
+        Config::IpFilterFile = ResolveHatPath(Config::BaseDir, Config::IpFilterFile);
+        std::string sql_type = ToLower(Trim(Config::SqlType));
+        if ((sql_type == "sqlite" || sql_type == "sqlite3") &&
+            !Config::SqlDatabase.empty() && Config::SqlDatabase != ":memory:") {
+            Config::SqlDatabase = ResolveHatPath(Config::BaseDir, Config::SqlDatabase);
+        }
+    }
+
     return true;
+}
+
+} // namespace
+
+bool ReadConfig(std::string filename)
+{
+    return ReadConfigInternal(std::move(filename), true);
 }

@@ -36,6 +36,7 @@ add_library(redhat-lib STATIC
   db_mysql.cpp
   db_sqlite.cpp
   hat2.cpp
+  hat_runner.cpp
   kill_stats.cpp
   lgn.cpp
   listener.cpp
@@ -59,12 +60,14 @@ add_library(redhat-lib STATIC
 
 add_dependencies(redhat-lib generate_threshold_header)
 
-target_include_directories(redhat-lib PUBLIC
+set(HAT_INTERNAL_INCLUDES
   "${CMAKE_CURRENT_BINARY_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${REPO_LIB_DIR}/dirent"
   "${REPO_LIB_DIR}/mysql/include"
 )
+
+target_include_directories(redhat-lib PRIVATE ${HAT_INTERNAL_INCLUDES})
 
 target_link_libraries(redhat-lib PUBLIC
   a2core
@@ -73,7 +76,7 @@ target_link_libraries(redhat-lib PUBLIC
   "${REPO_LIB_DIR}/mysql/lib/libmysql.lib"
 )
 
-target_compile_definitions(redhat-lib PUBLIC
+target_compile_definitions(redhat-lib PRIVATE
   NOMINMAX
   _WINSOCK_DEPRECATED_NO_WARNINGS
   _CRT_SECURE_NO_WARNINGS
@@ -85,6 +88,12 @@ target_link_options(redhat-lib PUBLIC
 
 add_executable(redhat
   redhat.cpp
+)
+target_include_directories(redhat PRIVATE ${HAT_INTERNAL_INCLUDES})
+target_compile_definitions(redhat PRIVATE
+  NOMINMAX
+  _WINSOCK_DEPRECATED_NO_WARNINGS
+  _CRT_SECURE_NO_WARNINGS
 )
 target_link_libraries(redhat PRIVATE redhat-lib)
 target_link_options(redhat PRIVATE
@@ -156,7 +165,12 @@ add_executable(redhat-test
   ${REPO_LIB_DIR}/UnitTest++/XmlTestReporter.h
 )
 target_link_libraries(redhat-test PRIVATE redhat-lib)
-target_include_directories(redhat-test PRIVATE "${REPO_LIB_DIR}/UnitTest++")
+target_include_directories(redhat-test PRIVATE ${HAT_INTERNAL_INCLUDES} "${REPO_LIB_DIR}/UnitTest++")
+target_compile_definitions(redhat-test PRIVATE
+  NOMINMAX
+  _WINSOCK_DEPRECATED_NO_WARNINGS
+  _CRT_SECURE_NO_WARNINGS
+)
 
 foreach(TARGET redhat-lib redhat redhat-test)
   set_target_properties(${TARGET} PROPERTIES

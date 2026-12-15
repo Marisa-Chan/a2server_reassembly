@@ -4,7 +4,9 @@
 #include <cstdarg>
 #include <cstdio>
 #include <ctime>
+#include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <windows.h>
 
 using namespace std;
@@ -64,30 +66,70 @@ Directory::Directory()
     this->directory = NULL;
 }
 
-HANDLE PrintfMutex = NULL;
+namespace {
+
+std::mutex g_hat_printf_mutex;
+HatLogCallback g_hat_log_callback;
+bool g_hat_echo_stdout = true;
+
+void EmitHatLog(unsigned long level, const std::string& out)
+{
+    HatLogCallback cb;
+    {
+        std::lock_guard<std::mutex> lock(g_hat_printf_mutex);
+        if (g_hat_echo_stdout) {
+            std::fwrite(out.data(), 1, out.size(), stdout);
+            std::fflush(stdout);
+        }
+
+        if (!Config::LogFile.empty()) {
+            std::error_code ec;
+            std::filesystem::path log_p(Config::LogFile);
+            if (log_p.has_parent_path()) {
+                std::filesystem::create_directories(log_p.parent_path(), ec);
+            }
+            FILE* f_log = std::fopen(Config::LogFile.c_str(), "a");
+            if (f_log != nullptr) {
+                std::fwrite(out.data(), 1, out.size(), f_log);
+                std::fclose(f_log);
+            }
+        }
+
+        cb = g_hat_log_callback;
+    }
+
+    if (cb) {
+        cb(level, out);
+    }
+}
+
+} // namespace
+
+void SetHatLogCallback(HatLogCallback cb, bool echo_stdout)
+{
+    std::lock_guard<std::mutex> lock(g_hat_printf_mutex);
+    g_hat_log_callback = std::move(cb);
+    g_hat_echo_stdout = echo_stdout;
+}
 
 void Printf(unsigned long level, std::string format, ...)
 {
     if (Config::LogLevel < level) {
         return;
     }
-    if (!PrintfMutex) {
-        PrintfMutex = CreateMutex(NULL, TRUE, NULL);
-    } else {
-        WaitForSingleObject(PrintfMutex, INFINITE);
-    }
 
-    char* line = NULL;
     va_list list;
     va_start(list, format);
-    size_t linesize = (vsnprintf(NULL, 0, format.c_str(), list) + 1);
-    line = new char[linesize + 1];
-    if (!line) {
-        ReleaseMutex(PrintfMutex);
+    va_list copy;
+    va_copy(copy, list);
+    int needed = vsnprintf(nullptr, 0, format.c_str(), copy);
+    va_end(copy);
+    if (needed < 0) {
+        va_end(list);
         return;
     }
-    line[linesize] = 0;
-    vsnprintf(line, linesize, format.c_str(), list);
+    std::string line(static_cast<size_t>(needed), '\0');
+    vsnprintf(&line[0], static_cast<size_t>(needed) + 1, format.c_str(), list);
     va_end(list);
 
     time_t t;
@@ -95,21 +137,11 @@ void Printf(unsigned long level, std::string format, ...)
     time(&t);
     tm = localtime(&t);
 
-    printf("[%2u.%02u.%04u %2u:%02u:%02u] %s",
-           tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900,
-           tm->tm_hour, tm->tm_min, tm->tm_sec, line);
-
-    FILE* f_log = fopen(Config::LogFile.c_str(), "a");
-    if (f_log) {
-        fprintf(f_log, "[%2u.%02u.%04u %2u:%02u:%02u] %s",
-                tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900,
-                tm->tm_hour, tm->tm_min, tm->tm_sec, line);
-        fclose(f_log);
-    }
-
-    delete[] line;
-
-    ReleaseMutex(PrintfMutex);
+    char ts[64];
+    std::snprintf(ts, sizeof(ts), "[%2u.%02u.%04u %2u:%02u:%02u] ",
+                  tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900,
+                  tm->tm_hour, tm->tm_min, tm->tm_sec);
+    EmitHatLog(level, std::string(ts) + line);
 }
 
 void PrintfT(unsigned long level, std::string format, ...)
@@ -117,34 +149,20 @@ void PrintfT(unsigned long level, std::string format, ...)
     if (Config::LogLevel < level) {
         return;
     }
-    if (!PrintfMutex) {
-        PrintfMutex = CreateMutex(NULL, TRUE, NULL);
-    } else {
-        WaitForSingleObject(PrintfMutex, INFINITE);
-    }
 
-    char* line = NULL;
     va_list list;
     va_start(list, format);
-    size_t linesize = (vsnprintf(NULL, 0, format.c_str(), list) + 1);
-    line = new char[linesize + 1];
-    if (!line) {
-        ReleaseMutex(PrintfMutex);
+    va_list copy;
+    va_copy(copy, list);
+    int needed = vsnprintf(nullptr, 0, format.c_str(), copy);
+    va_end(copy);
+    if (needed < 0) {
+        va_end(list);
         return;
     }
-    line[linesize] = 0;
-    vsnprintf(line, linesize, format.c_str(), list);
+    std::string line(static_cast<size_t>(needed), '\0');
+    vsnprintf(&line[0], static_cast<size_t>(needed) + 1, format.c_str(), list);
     va_end(list);
 
-    printf(line);
-
-    FILE* f_log = fopen(Config::LogFile.c_str(), "a");
-    if (f_log) {
-        fprintf(f_log, line);
-        fclose(f_log);
-    }
-
-    delete[] line;
-
-    ReleaseMutex(PrintfMutex);
+    EmitHatLog(level, line);
 }

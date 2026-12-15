@@ -56,6 +56,8 @@ namespace Config
     extern bool RestoreRelicsOnStartup;
 
     extern std::string OnlineLog;
+    extern std::string BaseDir;
+    extern std::string IpFilterFile;
 }
 
 bool ReadConfig(std::string filename);

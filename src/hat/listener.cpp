@@ -10,32 +10,78 @@
 
 SOCKET sv_listener = 0, cl_listener = 0;
 
-void Net_Init()
+bool Net_InitEx(bool init_winsock, std::string* error_out)
 {
-	WSADATA wsd;
-	WSAStartup(0x0101, &wsd);
+    if (init_winsock) {
+        WSADATA wsd;
+        WSAStartup(0x0101, &wsd);
+    }
 
     sv_listener = SOCK_Listen(Config::IHatAddress, Config::IHatPort);
-    if(sv_listener == SERR_NOTCREATED)
-    {
-        Printf(LOG_FatalError, "[SC] Net_Listen: Failed to open listening socket for servers!\n");
-        Printf(LOG_FatalError, "[SC] Net_Listen: On %s:%u.\n", Config::IHatAddress.c_str(), Config::IHatPort);
-        exit(1);
+    if (sv_listener == SERR_NOTCREATED) {
+        std::string msg = Format("Failed to open HAT server listening socket on %s:%u.",
+                                 Config::IHatAddress.c_str(), Config::IHatPort);
+        Printf(LOG_FatalError, "[SC] Net_Listen: %s\n", msg.c_str());
+        if (error_out != nullptr) {
+            *error_out = msg;
+        }
+        sv_listener = 0;
+        return false;
     }
 
     cl_listener = SOCK_Listen(Config::HatAddress, Config::HatPort);
-    if(cl_listener == SERR_NOTCREATED)
-    {
-        Printf(LOG_FatalError, "[SC] Net_Listen: Failed to open listening socket for clients!\n");
-        Printf(LOG_FatalError, "[SC] Net_Listen: On %s:%u.\n", Config::HatAddress.c_str(), Config::HatPort);
+    if (cl_listener == SERR_NOTCREATED) {
+        std::string msg = Format("Failed to open HAT client listening socket on %s:%u.",
+                                 Config::HatAddress.c_str(), Config::HatPort);
+        Printf(LOG_FatalError, "[SC] Net_Listen: %s\n", msg.c_str());
+        if (error_out != nullptr) {
+            *error_out = msg;
+        }
+        SOCK_Destroy(sv_listener);
+        sv_listener = 0;
+        cl_listener = 0;
+        return false;
+    }
+
+    return true;
+}
+
+void Net_Init()
+{
+    if (!Net_InitEx(true, nullptr)) {
         exit(1);
     }
 }
 
 void Net_Quit()
 {
-    SOCK_Destroy(cl_listener);
-    SOCK_Destroy(sv_listener);
+    if (cl_listener != 0) {
+        SOCK_Destroy(cl_listener);
+        cl_listener = 0;
+    }
+    if (sv_listener != 0) {
+        SOCK_Destroy(sv_listener);
+        sv_listener = 0;
+    }
+    for (Client* cl : Clients) {
+        if (cl != nullptr) {
+            if (cl->Socket != 0) {
+                SOCK_Destroy(cl->Socket);
+                cl->Socket = 0;
+            }
+            delete cl;
+        }
+    }
+    Clients.clear();
+
+    for (HatServer* srv : Servers) {
+        if (srv != nullptr) {
+            SV_Disconnect(srv);
+            SV_DisconnectLayer(srv);
+            delete srv;
+        }
+    }
+    Servers.clear();
 }
 
 void Net_Listen()
