@@ -3158,6 +3158,63 @@ static void ExecuteCheckCellCommand(Server* srv, Player* player, std::string arg
     }
 }
 
+// Apply a single outgoing diplomacy transition from `player` to `other`,
+// enforcing GM diplomacy flags, logging transitions, syncing vision sharing
+// and unit visibility updates, and notifying `other`. Returns true if the
+// diplomacy slot was processed as a change.
+static bool ApplyPlayerDiplomacyTransition(Player* player, Player* other, uint8_t requested_val) {
+    int32_t player_id = player->player_id;
+    int32_t other_id = other->player_id;
+    if (other == player || player_id < 0 || player_id >= 70 || other_id < 0 || other_id >= 70) {
+        return false;
+    }
+
+    uint8_t* diplo_slot = &g_Director->world->diplomacy.diplomacy[player_id][other_id];
+    uint8_t old_val = *diplo_slot;
+    uint8_t new_val = requested_val & 0x17;
+
+    if (old_val == new_val) {
+        return false;
+    }
+
+#ifndef A2CLIENT
+    // log_dip_change hook (5081DC): enforce GMF_PLAYERS_VISION / GMF_PLAYERS_ALLY
+    // toward target GMs and log individual diplomacy bit transitions.
+    if ((other->flags & GMF_PLAYERS_VISION) == GMF_PLAYERS_VISION) {
+        new_val |= 0x10;
+    }
+    if ((other->flags & GMF_PLAYERS_ALLY) == GMF_PLAYERS_ALLY) {
+        new_val |= 0x02;
+    }
+#endif
+
+    *diplo_slot = new_val;
+
+    if ((new_val & 0x10) == 0) {
+        // Vision sharing disabled with `other`
+        player->vision_sharing_mask &= ~other->vision_sharing_id;
+        if (old_val & 0x10) {
+            // Was sharing before --- revoke visibility
+            if (player->main_unit != nullptr) {
+                g_Director->net_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
+            }
+        }
+    } else {
+        // Vision sharing enabled with `other`
+        player->vision_sharing_mask |= other->vision_sharing_id;
+        if (!(old_val & 0x10)) {
+            // Wasn't sharing before --- send full unit state for each of player's units
+            if (player->unit_list != nullptr) {
+                for (auto unit_it = player->unit_list->unit_list.begin(); unit_it != player->unit_list->unit_list.end();) {
+                    g_Director->net_main.SendUnitUpdate(*unit_it++, other, UNIT_UPD_ALL_STATS_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
+                }
+            }
+        }
+    }
+    g_Director->net_main.SendVisibilityState(other);
+    return true;
+}
+
 // Processes a cheat/admin command string sent by a player.
 //
 // Admin commands (require ns2->is_local_player != 0):
@@ -3518,7 +3575,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 return;
             }
 
-            int new_diplomacy = 0;
+            uint8_t new_diplomacy = 0;
             if (CheckInt(diplomacy_args.c_str())) {
                 new_diplomacy = StrToUInt(diplomacy_args.c_str()) & 0x17;
             } else {
@@ -3549,6 +3606,31 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 
             player_settings->default_diplomacy = new_diplomacy;
             player_settings->last_modified = time(nullptr);
+            if (g_Director->world != nullptr && g_Director->players != nullptr && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA)) {
+                bool any_changed = false;
+                for (Player* other : g_Director->players->list) {
+                    if (other == nullptr) {
+                        break;
+                    }
+                    if (other == player || other->is_ai != 0) {
+                        continue;
+                    }
+#ifndef A2CLIENT
+                    if ((other->flags & GMF_INVISIBLE) == GMF_INVISIBLE) {
+                        continue;
+                    }
+                    if (other->is_logged_in == 0 && other->main_unit != nullptr && (other->main_unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0 && other->building_entered_from_yx == 0) {
+                        continue;
+                    }
+#endif
+                    if (ApplyPlayerDiplomacyTransition(player, other, new_diplomacy)) {
+                        any_changed = true;
+                    }
+                }
+                if (any_changed) {
+                    g_Director->net_main.SendVisibilityState(player);
+                }
+            }
             std::string reply;
             reply = StrFormat("Default diplomacy set to: %s", describe_diplomacy(player_settings->default_diplomacy).c_str());
             g_Director->net_main.AnnouncePlayerName(reply, player);
@@ -5699,71 +5781,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
 
-                int other_id = other->player_id;
+                int32_t other_id = other->player_id;
                 if (other == player || other_id < 0 || other_id >= count || other_id >= 70) {
                     continue;
                 }
 
-                uint8_t* diplo_slot = &g_Director->world->diplomacy.diplomacy[player->player_id][other_id];
-                uint8_t old_val = *diplo_slot;
-                uint8_t new_val = static_cast<uint8_t>(modification[other_id] & 0x17);
-
-                if (old_val == new_val) {
-                    continue;
-                }
-
-#ifndef A2CLIENT
-                // log_dip_change hook (5081DC): enforce GMF_PLAYERS_VISION / GMF_PLAYERS_ALLY
-                // toward target GMs and log individual diplomacy bit transitions.
-                uint8_t requested_val = new_val;
-                if ((other->flags & GMF_PLAYERS_VISION) == GMF_PLAYERS_VISION) {
-                    new_val |= 0x10;
-                }
-                if ((other->flags & GMF_PLAYERS_ALLY) == GMF_PLAYERS_ALLY) {
-                    new_val |= 0x02;
-                }
-                if (g_Director->config.LogMode & SVL_DIPLOMACY) {
-                    static const char* const diplo_names[4] = {"war", "ally", "ignore", "vision"};
-                    static const uint8_t diplo_flags[4] = {1, 2, 4, 0x10};
-                    for (int i = 0; i < 4; ++i) {
-                        if ((old_val & diplo_flags[i]) != 0 && (requested_val & diplo_flags[i]) == 0) {
-                            Printf("Player %s unset %s to player %s", player->name.c_str(), diplo_names[i], other->name.c_str());
-                        }
-                        if ((old_val & diplo_flags[i]) == 0 && (requested_val & diplo_flags[i]) != 0) {
-                            Printf("Player %s set %s to player %s", player->name.c_str(), diplo_names[i], other->name.c_str());
-                        }
-                    }
-                }
-#endif
-
-                *diplo_slot = new_val;
-
-                if ((new_val & 0x10) == 0) {
-                    // Vision sharing disabled with `other`
-                    player->vision_sharing_mask &= ~other->vision_sharing_id;
-                    if (old_val & 0x10) {
-                        // Was sharing before --- revoke visibility
-#ifndef A2CLIENT
-                        if (player->main_unit != nullptr) {
-                            g_Director->net_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
-                        }
-#else
-                        g_Director->net_main.SendUnitUpdate(player->main_unit, other, UNIT_UPD_SEND_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
-#endif
-                    }
-                } else {
-                    // Vision sharing enabled with `other`
-                    player->vision_sharing_mask |= other->vision_sharing_id;
-                    if (!(old_val & 0x10)) {
-                        // Wasn't sharing before --- send full unit state for each of player's units
-                        if (player->unit_list) {
-                            for (auto unode = player->unit_list->unit_list.begin(); unode != player->unit_list->unit_list.end();) {
-                                g_Director->net_main.SendUnitUpdate(*unode++, other, UNIT_UPD_ALL_STATS_EQUIPMENT, EQUIP_SLOTS_ALL, 0, 0);
-                            }
-                        }
-                    }
-                }
-                g_Director->net_main.SendVisibilityState(other);
+                ApplyPlayerDiplomacyTransition(player, other, static_cast<uint8_t>(modification[other_id] & 0x17));
             }
             break;
         }
