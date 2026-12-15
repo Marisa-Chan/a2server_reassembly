@@ -71,6 +71,10 @@ public:
     bool IsRunning() const { return this->running_.load(); }
     bool IsStopRequested() const { return this->stop_requested_.load(); }
 
+    // Server config paths declared via `Config = "..."` inside [Server.N] sections
+    // of redhat.cfg / redhat_servers.cfg (populated after Initialize()).
+    std::vector<std::string> GetConfiguredServerConfigs() const;
+
     HatUiSnapshot GetSnapshot() const;
     std::vector<HatLogEntry> GetLogsSince(uint64_t after_seq) const;
     void SetNotifyCallback(std::function<void()> cb);

@@ -201,6 +201,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                     srv->Connection = NULL;
                     srv->Layer = NULL;
                     srv->HatId = -1;
+                    srv->ConfigPath = "";
                     section = "server";
                 }
                 else
@@ -468,6 +469,10 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                     if(CheckInt(value))
                         srv->HatId = StrToInt(value);
                 }
+                else if(parameter == "config" || parameter == "cfg")
+                {
+                    srv->ConfigPath = value;
+                }
             }
         }
         lnid++;
@@ -497,6 +502,11 @@ bool ReadConfigInternal(std::string filename, bool is_root)
         if ((sql_type == "sqlite" || sql_type == "sqlite3") &&
             !Config::SqlDatabase.empty() && Config::SqlDatabase != ":memory:") {
             Config::SqlDatabase = ResolveHatPath(Config::BaseDir, Config::SqlDatabase);
+        }
+        for (HatServer* s : Servers) {
+            if (s != nullptr && !s->ConfigPath.empty()) {
+                s->ConfigPath = ResolveHatPath(Config::BaseDir, s->ConfigPath);
+            }
         }
     }
 

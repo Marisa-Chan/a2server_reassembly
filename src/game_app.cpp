@@ -1449,12 +1449,15 @@ int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
 namespace {
 
 MultiTenantHost* g_ActiveMultiTenantHost = nullptr;
+HatRunner* g_ActiveHatRunner = nullptr;
 
 BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
     if (ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_BREAK_EVENT ||
         ctrl_type == CTRL_CLOSE_EVENT || ctrl_type == CTRL_SHUTDOWN_EVENT) {
-        if (g_ActiveMultiTenantHost != nullptr) {
+        if (g_ActiveMultiTenantHost != nullptr && g_ActiveMultiTenantHost->TenantCount() > 0) {
             g_ActiveMultiTenantHost->RequestStopAll();
+        } else if (g_ActiveHatRunner != nullptr) {
+            g_ActiveHatRunner->RequestStop();
         }
         return TRUE;
     }
@@ -1462,12 +1465,6 @@ BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
 }
 
 void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs, bool skip_thresholds_load = false) {
-    g_IsServer = 1;
-    tangar_crash::SetExceptionFilter();
-
-    WSADATA wsa = {};
-    WSAStartup(MAKEWORD(2, 2), &wsa);
-
     g_CmdLatency = g_Cli.latency_ms;
     g_CmdTimeout = g_Cli.timeout_ms;
     g_EnableTrace = g_Cli.trace ? 1 : 0;
@@ -1584,20 +1581,56 @@ void CleanupSharedDedicatedServerData() {
     txt_stats.Free();
     txt_heropicture.Free();
     txt_main.Free();
-    WSACleanup();
 }
 
 int RunHeadlessOrMultiTenantServer(int nCmdShow) {
+    g_IsServer = 1;
+    tangar_crash::SetExceptionFilter();
+
+    WSADATA wsa = {};
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+
+    const bool run_hat = g_Cli.run_hat;
+    const bool use_window_initial = (g_Cli.cfg_paths.size() > 1 || run_hat) && !g_Cli.headless;
+    const bool echo_console = g_Cli.console || (!use_window_initial && GetConsoleWindow() != nullptr);
+
+    std::unique_ptr<HatRunner> hat;
+    if (run_hat) {
+        HatRunnerOptions hat_opts;
+        hat_opts.cfg_path = g_Cli.hat_cfg_path.empty() ? "redhat.cfg" : g_Cli.hat_cfg_path;
+        hat_opts.echo_console = echo_console;
+        hat_opts.init_winsock = false; // WSAStartup already called above
+        hat = std::make_unique<HatRunner>(hat_opts);
+
+        std::string hat_error;
+        if (!hat->Initialize(&hat_error)) {
+            std::fprintf(stderr, "Failed to start HAT: %s\n", hat_error.c_str());
+            std::fflush(stderr);
+            if (use_window_initial) {
+                ::MessageBoxA(nullptr, hat_error.c_str(), "Allods 2 HAT", MB_OK | MB_ICONERROR);
+            }
+            WSACleanup();
+            return 1;
+        }
+        hat->Start();
+    }
+
     std::vector<std::string> cfgs = g_Cli.cfg_paths;
-    if (cfgs.empty()) {
+    if (cfgs.empty() && hat != nullptr) {
+        cfgs = hat->GetConfiguredServerConfigs();
+    }
+    if (cfgs.empty() && (!run_hat || FsIsRegularFile("server.cfg"))) {
         cfgs.push_back("server.cfg");
     }
-    const bool is_multi = cfgs.size() > 1;
-    const bool run_hat = g_Cli.run_hat;
-    const bool use_window = (is_multi || run_hat) && !g_Cli.headless;
-    const bool echo_console = g_Cli.console || (!use_window && GetConsoleWindow() != nullptr);
 
-    InitSharedDedicatedServerData(cfgs, run_hat);
+    const bool is_multi = cfgs.size() > 1;
+    const bool use_window = (is_multi || run_hat) && !g_Cli.headless;
+
+    bool shared_data_loaded = false;
+    if (!cfgs.empty()) {
+        InitSharedDedicatedServerData(cfgs, run_hat);
+        shared_data_loaded = true;
+    }
 
     if (echo_console && GetConsoleWindow() != nullptr) {
         std::string title;
@@ -1609,27 +1642,6 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
             title = "Allods 2 Dedicated Server (headless)";
         }
         SetConsoleTitleA(title.c_str());
-    }
-
-    std::unique_ptr<HatRunner> hat;
-    if (run_hat) {
-        HatRunnerOptions hat_opts;
-        hat_opts.cfg_path = g_Cli.hat_cfg_path.empty() ? "redhat.cfg" : g_Cli.hat_cfg_path;
-        hat_opts.echo_console = echo_console;
-        hat_opts.init_winsock = false; // WSAStartup already called in InitSharedDedicatedServerData
-        hat = std::make_unique<HatRunner>(hat_opts);
-
-        std::string hat_error;
-        if (!hat->Initialize(&hat_error)) {
-            std::fprintf(stderr, "Failed to start HAT: %s\n", hat_error.c_str());
-            std::fflush(stderr);
-            if (use_window) {
-                ::MessageBoxA(nullptr, hat_error.c_str(), "Allods 2 HAT", MB_OK | MB_ICONERROR);
-            }
-            CleanupSharedDedicatedServerData();
-            return 1;
-        }
-        hat->Start();
     }
 
     MultiTenantHost host;
@@ -1644,7 +1656,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     }
 
     std::string init_error;
-    if (!host.StartAll(&init_error)) {
+    if (!cfgs.empty() && !host.StartAll(&init_error)) {
         std::fprintf(stderr, "Failed to start server: %s\n", init_error.c_str());
         std::fflush(stderr);
         if (use_window) {
@@ -1654,16 +1666,28 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
             hat->RequestStop();
             hat->Wait();
         }
-        CleanupSharedDedicatedServerData();
+        if (shared_data_loaded) {
+            CleanupSharedDedicatedServerData();
+        }
+        WSACleanup();
         return 1;
     }
 
     g_ActiveMultiTenantHost = &host;
+    g_ActiveHatRunner = hat.get();
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
 
-    int rc = use_window ? RunMultiTenantWin32Window(host, nCmdShow, hat.get()) : host.WaitAll();
+    int rc = 0;
+    if (use_window) {
+        rc = RunMultiTenantWin32Window(host, nCmdShow, hat.get());
+    } else if (!cfgs.empty()) {
+        rc = host.WaitAll();
+    } else if (hat != nullptr) {
+        hat->Wait();
+    }
 
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+    g_ActiveHatRunner = nullptr;
     g_ActiveMultiTenantHost = nullptr;
 
     // Shut down HAT only after every tenant has exited and returned its characters.
@@ -1672,7 +1696,10 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         hat->Wait();
     }
 
-    CleanupSharedDedicatedServerData();
+    if (shared_data_loaded) {
+        CleanupSharedDedicatedServerData();
+    }
+    WSACleanup();
     return rc;
 }
 

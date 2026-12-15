@@ -249,6 +249,16 @@ void HatRunner::Wait() {
     this->initialized_ = false;
 }
 
+std::vector<std::string> HatRunner::GetConfiguredServerConfigs() const {
+    std::vector<std::string> out;
+    for (HatServer* srv : Servers) {
+        if (srv != nullptr && !srv->ConfigPath.empty()) {
+            out.push_back(srv->ConfigPath);
+        }
+    }
+    return out;
+}
+
 HatUiSnapshot HatRunner::GetSnapshot() const {
     std::lock_guard<std::mutex> lock(this->state_mutex_);
     return this->snapshot_;

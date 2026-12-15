@@ -106,6 +106,7 @@ struct HatServer
     std::string IAddress;
     unsigned short IPort;
     signed int HatId;
+    std::string ConfigPath;
 
     ServerConnection* Connection;
     ServerLayer* Layer;
