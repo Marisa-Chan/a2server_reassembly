@@ -97,6 +97,221 @@ std::string ResolveHatInclude(const std::string& current_cfg, const std::string&
     return ResolveHatPath(Config::BaseDir, inc);
 }
 
+struct ServerCfgPeek {
+    bool has_server_id = false;
+    ServerIDType server_id = UNDEFINED;
+    std::string description;
+    std::string address;
+    uint16_t port = 0;
+    std::string iaddress;
+    uint16_t iport = 0;
+};
+
+void StripConfigComments(std::string* line) {
+    bool in_quotes = false;
+    for (size_t i = 0; i < line->length(); ++i) {
+        char c = (*line)[i];
+        if (c == '"') {
+            in_quotes = !in_quotes;
+        }
+        if (in_quotes) {
+            continue;
+        }
+        if (c == '#' || c == ';' ||
+            (c == '/' && i + 1 < line->length() && (*line)[i + 1] == '/')) {
+            line->erase(i);
+            break;
+        }
+    }
+}
+
+bool ParseHostPort(const std::string& value, uint16_t default_port, std::string* host_out, uint16_t* port_out) {
+    std::vector<std::string> parts = Explode(value, ":");
+    if (parts.empty() || parts.size() > 2) {
+        return false;
+    }
+    std::string host = Trim(parts[0]);
+    if (host.empty()) {
+        return false;
+    }
+    uint32_t port = default_port;
+    if (parts.size() == 2) {
+        std::string port_str = Trim(parts[1]);
+        if (!CheckInt(port_str)) {
+            return false;
+        }
+        unsigned long parsed = StrToInt(port_str);
+        if (parsed == 0 || parsed > 65535) {
+            return false;
+        }
+        port = static_cast<uint32_t>(parsed);
+    }
+    *host_out = host;
+    *port_out = static_cast<uint16_t>(port);
+    return true;
+}
+
+std::string ResolveServerCfgInclude(const std::string& current_cfg, const std::string& root_dir, const std::string& inc) {
+    if (inc.empty() || IsAbsPath(inc)) {
+        return inc;
+    }
+    std::error_code ec;
+    std::filesystem::path cur_dir = std::filesystem::absolute(std::filesystem::path(current_cfg), ec)
+        .lexically_normal().parent_path();
+    if (!cur_dir.empty()) {
+        std::filesystem::path cand = (cur_dir / inc).lexically_normal();
+        if (std::filesystem::exists(cand, ec)) {
+            return cand.string();
+        }
+    }
+    return ResolveHatPath(root_dir, inc);
+}
+
+bool PeekServerCfgInternal(const std::string& cfg_path, const std::string& root_dir,
+                           std::vector<std::string>* visited, ServerCfgPeek* out) {
+    std::error_code ec;
+    std::string norm_path = std::filesystem::absolute(std::filesystem::path(cfg_path), ec)
+        .lexically_normal().string();
+    std::string visit_key = ToLower(norm_path);
+    if (std::find(visited->begin(), visited->end(), visit_key) != visited->end()) {
+        return true;
+    }
+    visited->push_back(visit_key);
+
+    std::ifstream f_cfg(cfg_path.c_str(), std::ios::in);
+    if (!f_cfg.is_open()) {
+        return false;
+    }
+
+    std::string line;
+    std::string section = "root";
+    bool first_line = true;
+    while (std::getline(f_cfg, line)) {
+        if (first_line) {
+            first_line = false;
+            if (line.size() >= 3 &&
+                static_cast<unsigned char>(line[0]) == 0xEF &&
+                static_cast<unsigned char>(line[1]) == 0xBB &&
+                static_cast<unsigned char>(line[2]) == 0xBF) {
+                line.erase(0, 3);
+            }
+        }
+
+        StripConfigComments(&line);
+        line = Trim(line);
+        if (line.empty()) {
+            continue;
+        }
+
+        if (line[0] == '!') {
+            if (line.size() >= 9 && ToLower(line.substr(0, 9)) == "!include ") {
+                std::string inc = Trim(line.substr(9));
+                if (inc.size() >= 2 && inc.front() == '"' && inc.back() == '"') {
+                    inc = inc.substr(1, inc.size() - 2);
+                }
+                if (!inc.empty()) {
+                    std::string resolved_inc = ResolveServerCfgInclude(cfg_path, root_dir, inc);
+                    PeekServerCfgInternal(resolved_inc, root_dir, visited, out);
+                }
+            }
+            continue;
+        }
+
+        if (line[0] == '[') {
+            size_t close_pos = line.find(']');
+            if (close_pos != std::string::npos) {
+                section = ToLower(Trim(line.substr(1, close_pos - 1)));
+            }
+            continue;
+        }
+
+        size_t eq_pos = line.find('=');
+        if (eq_pos == std::string::npos) {
+            continue;
+        }
+
+        std::string parameter = ToLower(Trim(line.substr(0, eq_pos)));
+        std::string value = Trim(line.substr(eq_pos + 1));
+        if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
+            value = value.substr(1, value.size() - 2);
+        }
+
+        if (section == "settings") {
+            if (parameter == "serverid") {
+                if (CheckInt(value)) {
+                    out->server_id = static_cast<ServerIDType>(StrToInt(value));
+                    out->has_server_id = true;
+                }
+            } else if (parameter == "description") {
+                out->description = value;
+            } else if (parameter == "ipaddress") {
+                ParseHostPort(value, 8001, &out->address, &out->port);
+            } else if (parameter == "ipaddress2") {
+                ParseHostPort(value, 8001, &out->iaddress, &out->iport);
+            }
+        } else if (section == "network") {
+            if (parameter == "ipaddress") {
+                ParseHostPort(value, 8001, &out->address, &out->port);
+            } else if (parameter == "ipaddress2") {
+                ParseHostPort(value, 8001, &out->iaddress, &out->iport);
+            }
+        }
+    }
+
+    return true;
+}
+
+bool PeekServerCfg(const std::string& cfg_path, ServerCfgPeek* out) {
+    if (cfg_path.empty() || out == nullptr) {
+        return false;
+    }
+    std::error_code ec;
+    std::string root_dir = std::filesystem::absolute(std::filesystem::path(cfg_path), ec)
+        .lexically_normal().parent_path().string();
+    std::vector<std::string> visited;
+    return PeekServerCfgInternal(cfg_path, root_dir, &visited, out);
+}
+
+void ApplyServerCfgDefaults(HatServer* srv) {
+    if (srv == nullptr || srv->ConfigPath.empty()) {
+        return;
+    }
+    bool need_peek = srv->Name.empty() ||
+        srv->Address.empty() || srv->Port == 0 ||
+        srv->IAddress.empty() || srv->IPort == 0;
+    if (!need_peek) {
+        return;
+    }
+
+    ServerCfgPeek peek;
+    if (!PeekServerCfg(srv->ConfigPath, &peek)) {
+        Printf(LOG_Warning, "[HC] ReadConfig: unable to read server config \"%s\" for Server.%u.\n",
+            srv->ConfigPath.c_str(), static_cast<uint32_t>(srv->Number));
+        if (srv->Name.empty()) {
+            srv->Name = Format("Server %u", static_cast<uint32_t>(srv->Number));
+        }
+        return;
+    }
+
+    if (srv->Name.empty()) {
+        srv->Name = !peek.description.empty()
+            ? peek.description
+            : Format("Server %u", static_cast<uint32_t>(srv->Number));
+    }
+    if (srv->Address.empty() && !peek.address.empty()) {
+        srv->Address = peek.address;
+    }
+    if (srv->Port == 0 && peek.port != 0) {
+        srv->Port = peek.port;
+    }
+    if (srv->IAddress.empty() && !peek.iaddress.empty()) {
+        srv->IAddress = peek.iaddress;
+    }
+    if (srv->IPort == 0 && peek.iport != 0) {
+        srv->IPort = peek.iport;
+    }
+}
+
 bool ReadConfigInternal(std::string filename, bool is_root)
 {
     using namespace std;
@@ -207,6 +422,49 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                 else
                 {
                     return false;
+                }
+            }
+        }
+        else if (section == "servers")
+        {
+            std::string cfg_entry = line;
+            if (!cfg_entry.empty() && cfg_entry[0] != '"') {
+                size_t eq_pos = cfg_entry.find('=');
+                if (eq_pos != string::npos) {
+                    cfg_entry = Trim(cfg_entry.substr(eq_pos + 1));
+                }
+            }
+            if (cfg_entry.size() >= 2 && cfg_entry.front() == '"' && cfg_entry.back() == '"') {
+                cfg_entry = cfg_entry.substr(1, cfg_entry.size() - 2);
+            } else if (!cfg_entry.empty() && cfg_entry.front() == '"') {
+                return false;
+            }
+            cfg_entry = Trim(cfg_entry);
+            if (!cfg_entry.empty()) {
+                std::string resolved_cfg = ResolveHatInclude(filename, cfg_entry);
+                ServerCfgPeek peek;
+                if (!PeekServerCfg(resolved_cfg, &peek)) {
+                    Printf(LOG_Warning, "[HC] ReadConfig: [Servers] entry \"%s\" could not be read; skipping.\n",
+                        resolved_cfg.c_str());
+                } else if (!peek.has_server_id || peek.server_id == UNDEFINED) {
+                    Printf(LOG_Warning, "[HC] ReadConfig: [Servers] entry \"%s\" has no valid ServerID; skipping.\n",
+                        resolved_cfg.c_str());
+                } else {
+                    HatServer* entry_srv = new HatServer();
+                    entry_srv->Number = peek.server_id;
+                    entry_srv->Name = !peek.description.empty()
+                        ? peek.description
+                        : Format("Server %u", static_cast<uint32_t>(peek.server_id));
+                    entry_srv->Address = peek.address;
+                    entry_srv->Port = peek.port;
+                    entry_srv->IAddress = peek.iaddress;
+                    entry_srv->IPort = peek.iport;
+                    entry_srv->Connection = NULL;
+                    entry_srv->Layer = NULL;
+                    entry_srv->HatId = -1;
+                    entry_srv->ShuttingDown = false;
+                    entry_srv->ConfigPath = resolved_cfg;
+                    Servers.push_back(entry_srv);
                 }
             }
         }
@@ -471,7 +729,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                 }
                 else if(parameter == "config" || parameter == "cfg")
                 {
-                    srv->ConfigPath = value;
+                    srv->ConfigPath = ResolveHatInclude(filename, value);
                 }
             }
         }
@@ -506,6 +764,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
         for (HatServer* s : Servers) {
             if (s != nullptr && !s->ConfigPath.empty()) {
                 s->ConfigPath = ResolveHatPath(Config::BaseDir, s->ConfigPath);
+                ApplyServerCfgDefaults(s);
             }
         }
     }
