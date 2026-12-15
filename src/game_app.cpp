@@ -1711,6 +1711,11 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
     this->m_nCmdShow = nCmdShow;
 
 #ifndef A2CLIENT
+    if (!g_Cli.run_hat && !g_Cli.no_hat && !g_Cli.has_cfg &&
+        FsIsRegularFile("redhat.cfg") && !FsIsRegularFile("server.cfg")) {
+        g_Cli.run_hat = true;
+        g_Cli.hat_cfg_path = "redhat.cfg";
+    }
     if (g_Cli.headless || g_Cli.IsMultiTenant() || g_Cli.run_hat) {
         return RunHeadlessOrMultiTenantServer(nCmdShow);
     }

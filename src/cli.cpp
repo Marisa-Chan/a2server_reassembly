@@ -483,6 +483,11 @@ bool ParseServerOption(int32_t argc, const char* const* argv, int32_t* index, co
         }
         return true;
     }
+    if (k == "no-hat" || k == "nohat") {
+        WarnUnexpectedValue(tok, "--no-hat", out);
+        out->no_hat = true;
+        return true;
+    }
 
     return false;
 }
@@ -581,7 +586,8 @@ void PrintCliUsage(FILE* stream) {
         "  -h, --help                 Show this help and exit\n"
         "  -console, --console        Attach or open a debug console window\n"
         "  --headless                 Run without a Win32 control window\n"
-        "  --hat [cfg]                Run embedded HAT server alongside tenant(s) (default: redhat.cfg)\n"
+        "  --hat [cfg]                Run embedded HAT server alongside tenant(s) (default: redhat.cfg; auto-enabled if redhat.cfg exists without server.cfg)\n"
+        "  --no-hat                   Disable auto-detecting redhat.cfg in the executable directory\n"
         "  --net-log <dir>            Write network debug logs into <dir>\n"
         "  -cfg <path>                Server config file path (repeatable for multi-tenant; default: server.cfg)\n"
         "  -map <name>                Auto-select map name\n"
