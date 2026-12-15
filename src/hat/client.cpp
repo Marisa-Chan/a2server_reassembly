@@ -63,11 +63,11 @@ bool CL_Screenshot(Client* conn, Packet& pack)
         pack >> url;
 
     uint32_t server_id = (uid & 0xFFFF0000) >> 16;
-    Server* server = NULL;
+    HatServer* server = NULL;
 
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if(!srv) continue;
 
         if (srv->Port == server_id)
@@ -760,9 +760,9 @@ bool CL_Login(Client* conn, Packet& pack)
     if(l_locked)
     {
         bool r_cancel_lock = false;
-        for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+        for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
         {
-            Server* srv = (*it);
+            HatServer* srv = (*it);
             if(!srv) continue;
 
             if(srv->Number == l_srvid)
@@ -893,9 +893,9 @@ bool CL_Login(Client* conn, Packet& pack)
         l_locked_hat = false;
 
         // 19.06.2014 dupe fix
-        for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+        for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
         {
-            Server* srv = (*it);
+            HatServer* srv = (*it);
             if(!srv) continue;
 
             if(!srv->Connection || !srv->Connection->Active)
@@ -1073,11 +1073,11 @@ bool CLCMD_SendServerList(Client* conn)
     pack << (uint8_t)0xCD;
     std::string list = "";
     unsigned long totalcnt = 0, currentcnt = 0;
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
         totalcnt++;
 
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if(!srv) continue;
         if(!srv->Connection) continue;
         if(!srv->Connection->Active) continue;
@@ -1580,9 +1580,9 @@ bool CL_EnterServer(Client* conn, Packet& pack)
         }
     }
 
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if(!srv) continue;
         if(!srv->Connection) continue;
         else if(!srv->Connection->Active) continue;

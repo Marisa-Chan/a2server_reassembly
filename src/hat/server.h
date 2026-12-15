@@ -57,7 +57,7 @@ struct ServerInfo
     std::vector<std::string> Locked;
 };
 
-struct Server;
+struct HatServer;
 
 struct ServerConnection
 {
@@ -70,7 +70,7 @@ struct ServerConnection
 
     PacketReceiver Receiver;
 
-    Server* Parent;
+    HatServer* Parent;
 };
 
 struct ServerLayer
@@ -97,7 +97,7 @@ struct ServerLayer
     }
 };
 
-struct Server
+struct HatServer
 {
     ServerIDType Number;
     std::string Name;
@@ -114,7 +114,7 @@ struct Server
     bool ShuttingDown;
 };
 
-extern std::vector<Server*> Servers;
+extern std::vector<HatServer*> Servers;
 
 bool SV_Login(ServerConnection* conn, Packet& pack);
 bool SV_UpdateInfo(ServerConnection* conn, Packet& pack);
@@ -129,18 +129,18 @@ bool SVCMD_Welcome(ServerConnection* conn);
 bool SVCMD_ReceivedCharacter(ServerConnection* conn, std::string login);
 
 bool SV_AddConnection(SOCKET socket, sockaddr_in addr);
-bool SV_Process(Server* srv);
-bool SV_ProcessLayer(Server* srv);
-void SV_Disconnect(Server* srv);
-void SV_DisconnectLayer(Server* srv);
+bool SV_Process(HatServer* srv);
+bool SV_ProcessLayer(HatServer* srv);
+void SV_Disconnect(HatServer* srv);
+void SV_DisconnectLayer(HatServer* srv);
 
-bool SL_Initialized(Server* layer, Packet& pack);
-bool SL_Shutdown(Server* layer, Packet& pack);
-bool SL_UpdateInfo(Server* srv, Packet& pack);
-bool SL_Broadcast(Server* srv, Packet& pack);
+bool SL_Initialized(HatServer* layer, Packet& pack);
+bool SL_Shutdown(HatServer* layer, Packet& pack);
+bool SL_UpdateInfo(HatServer* srv, Packet& pack);
+bool SL_Broadcast(HatServer* srv, Packet& pack);
 
-bool SLCMD_Screenshot(Server* srv, std::string login, uint32_t uid, bool done, std::string url);
-bool SLCMD_MutePlayer(Server* srv, std::string login, uint32_t unmutedate);
+bool SLCMD_Screenshot(HatServer* srv, std::string login, uint32_t uid, bool done, std::string url);
+bool SLCMD_MutePlayer(HatServer* srv, std::string login, uint32_t unmutedate);
 
 void Net_ProcessServers();
 

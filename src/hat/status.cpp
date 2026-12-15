@@ -43,9 +43,9 @@ void ST_GenStatus()
     std::string status = "<?xml version=\"1.0\" encoding=\"cp866\"?>\n";
     status += "<status>\n";
 
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if(!srv) continue;
         std::string str_online = "active";
         if(!srv->Connection) str_online = "disconnected";
@@ -115,9 +115,9 @@ void ST_GenPlayernum()
 {
     uint32_t playernum = 0;
 
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if(!srv) continue;
         if(!srv->Connection) continue;
         else if(!srv->Connection->Active) continue;

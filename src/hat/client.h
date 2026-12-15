@@ -73,7 +73,7 @@ struct Client
     uint32_t SessionID1;
     uint32_t SessionID2;
     std::string SessionNickname;
-    Server* SessionServer;
+    HatServer* SessionServer;
     uint32_t SessionTime;
 
     uint32_t ClientID;

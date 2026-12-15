@@ -7,7 +7,7 @@
 #include "status.h"
 #include "core/netlog.h"
 
-std::vector<Server*> Servers;
+std::vector<HatServer*> Servers;
 
 unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned long id2, std::string login, std::string nickname, unsigned char sex)
 {
@@ -357,9 +357,9 @@ bool SV_AddConnection(SOCKET socket, sockaddr_in addr)
     std::string saddr = inet_ntoa(addr.sin_addr);
     uint16_t sport = ntohs(addr.sin_port);
 
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if((srv->IAddress == saddr) && (srv->IPort == sport))
         {
             ServerConnection* conn = new ServerConnection();
@@ -395,7 +395,7 @@ bool SV_AddConnection(SOCKET socket, sockaddr_in addr)
     return false;
 }
 
-bool SV_Process(Server* srv)
+bool SV_Process(HatServer* srv)
 {
     ServerConnection* conn = srv->Connection;
     if(!conn) return false;
@@ -458,7 +458,7 @@ bool SV_Process(Server* srv)
     return true;
 }
 
-bool SV_ProcessLayer(Server* srv)
+bool SV_ProcessLayer(HatServer* srv)
 {
     ServerLayer* layer = srv->Layer;
     if(!layer) return false;
@@ -504,7 +504,7 @@ bool SV_ProcessLayer(Server* srv)
     return true;
 }
 
-void SV_Disconnect(Server* srv)
+void SV_Disconnect(HatServer* srv)
 {
     if(srv->Connection)
     {
@@ -517,7 +517,7 @@ void SV_Disconnect(Server* srv)
     }
 }
 
-void SV_DisconnectLayer(Server* srv)
+void SV_DisconnectLayer(HatServer* srv)
 {
     if(srv->Layer)
     {
@@ -532,9 +532,9 @@ void SV_DisconnectLayer(Server* srv)
 
 void Net_ProcessServers()
 {
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if(srv)
         {
             if(srv->Connection)
@@ -551,7 +551,7 @@ void Net_ProcessServers()
     }
 }
 
-bool SL_Initialized(Server* srv, Packet& pack)
+bool SL_Initialized(HatServer* srv, Packet& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -564,7 +564,7 @@ bool SL_Initialized(Server* srv, Packet& pack)
     return true;
 }
 
-bool SL_Shutdown(Server* srv, Packet& pack)
+bool SL_Shutdown(HatServer* srv, Packet& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -574,7 +574,7 @@ bool SL_Shutdown(Server* srv, Packet& pack)
     return true;
 }
 
-bool SL_UpdateInfo(Server* srv, Packet& pack)
+bool SL_UpdateInfo(HatServer* srv, Packet& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -682,7 +682,7 @@ bool SL_UpdateInfo(Server* srv, Packet& pack)
     return true;
 }
 
-bool SL_Broadcast(Server* srv, Packet& pack)
+bool SL_Broadcast(HatServer* srv, Packet& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -697,9 +697,9 @@ bool SL_Broadcast(Server* srv, Packet& pack)
     msgP << (uint8_t)0x63;
     msgP << message;
 
-    for(std::vector<Server*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
+    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
-        Server* srv = (*it);
+        HatServer* srv = (*it);
         if(srv && srv->Layer)
         {
             if(SOCK_SendPacket(srv->Layer->Socket, msgP, 20) != 0)
@@ -710,7 +710,7 @@ bool SL_Broadcast(Server* srv, Packet& pack)
     return true;
 }
 
-bool SLCMD_Screenshot(Server* srv, std::string login, uint32_t uid, bool done, std::string url)
+bool SLCMD_Screenshot(HatServer* srv, std::string login, uint32_t uid, bool done, std::string url)
 {
     Packet msgP;
     msgP << (uint8_t)0x64;
@@ -721,7 +721,7 @@ bool SLCMD_Screenshot(Server* srv, std::string login, uint32_t uid, bool done, s
     return (SOCK_SendPacket(srv->Layer->Socket, msgP, 20) == 0);
 }
 
-bool SLCMD_MutePlayer(Server* srv, std::string login, uint32_t unmutedate)
+bool SLCMD_MutePlayer(HatServer* srv, std::string login, uint32_t unmutedate)
 {
     Packet msgP;
     msgP << (uint8_t)0x65;

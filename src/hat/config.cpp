@@ -38,7 +38,7 @@ namespace Config
     std::string SqlPassword = "";
     std::string SqlDatabase = "logins";
 
-    std::vector<Server> Servers;
+    std::vector<HatServer> Servers;
 
     bool UseFirewall = false;
     std::string AccessLog = "";
@@ -69,7 +69,7 @@ bool ReadConfig(std::string filename)
     unsigned long lnid = 0;
     std::string section = "root";
 
-    Server* srv = NULL;
+    HatServer* srv = NULL;
 
     while(getline(f_cfg, line))
     {
@@ -94,7 +94,7 @@ bool ReadConfig(std::string filename)
             if(section == "server")
             {
                 if(srv) Servers.push_back(srv);
-                srv = new Server();
+                srv = new HatServer();
                 srv->Connection = NULL;
                 srv->Layer = NULL;
                 section = "";
@@ -145,7 +145,7 @@ bool ReadConfig(std::string filename)
                 section.erase(0, 7);
                 if(CheckInt(section))
                 {
-                    if(!srv) srv = new Server();
+                    if(!srv) srv = new HatServer();
                     srv->Number = static_cast<ServerIDType>(StrToInt(section));
                     srv->Address = "";
                     srv->IAddress = "";
