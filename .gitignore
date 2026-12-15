@@ -376,3 +376,7 @@ AGENTS.md
 decomp.c
 
 tool/build.ps1
+
+# UnitTest++ Win32 sources
+!/lib/UnitTest++/Win32/
+!/lib/UnitTest++/Win32/**
