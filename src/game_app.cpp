@@ -1535,6 +1535,7 @@ void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs, bool sk
     Resources::MarkSubstitutedFiles("update.lst");
 
     InitCpuAndDistTables();
+    ExperienceTable::InitTable();
 
 #ifdef A2TANGAR_HAT
     if (!skip_thresholds_load) {
