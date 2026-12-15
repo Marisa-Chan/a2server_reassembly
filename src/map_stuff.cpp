@@ -4342,7 +4342,7 @@ Scenario::Scenario(const char* fname) {
             }
         }
 
-        BuildingInfo& binfo = g_GameDataRes.buildings[(int16_t)bld->type_id];
+        BuildingInfo& binfo = GetGameDataRes().buildings[(int16_t)bld->type_id];
         structure->scan_range = (int16_t)(binfo.values[2] << 8);
         structure->hp_max = (int16_t)binfo.values[3];
         structure->hp = structure->hp_max;
@@ -4367,8 +4367,8 @@ Scenario::Scenario(const char* fname) {
         CUnit* unit = nullptr;
         bool is_human = (unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) != 0;
 #ifdef A2CLIENT
-        int32_t monster_idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
-        int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
+        int32_t monster_idx = GetGameDataRes().FindMonsterByServerId(unit_data->server_id);
+        int32_t human_idx = GetGameDataRes().FindHumanByServerId(unit_data->server_id);
         if (is_human && human_idx == 0 && monster_idx != 0) {
             is_human = false;
             std::string msg;
@@ -4389,8 +4389,8 @@ Scenario::Scenario(const char* fname) {
 #endif
         if (!is_human) {
             temp_unit = new Unit();
-            temp_unit->itemDataID = (int16_t)g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
-            temp_unit->monster_info = &g_GameDataRes.monsters[(uint16_t)temp_unit->itemDataID];
+            temp_unit->itemDataID = (int16_t)GetGameDataRes().FindMonsterByServerId(unit_data->server_id);
+            temp_unit->monster_info = &GetGameDataRes().monsters[(uint16_t)temp_unit->itemDataID];
             temp_unit->ApplyMonsterInfo(temp_unit->monster_info->Values());
             if ((IntSize(temp_unit->monster_info->values) - 1) > 0x36) {
                 temp_unit->server_id = (uint16_t)temp_unit->monster_info->values[0x37];
@@ -4421,8 +4421,8 @@ Scenario::Scenario(const char* fname) {
         } else {
             Human* human = new Human();
             temp_unit = human;
-            human->itemDataID = (int16_t)g_GameDataRes.FindHumanByServerId(unit_data->server_id);
-            human->monster_info = (MonsterInfo*)&g_GameDataRes.humans[(uint16_t)human->itemDataID];
+            human->itemDataID = (int16_t)GetGameDataRes().FindHumanByServerId(unit_data->server_id);
+            human->monster_info = (MonsterInfo*)&GetGameDataRes().humans[(uint16_t)human->itemDataID];
             human->ApplyHumanInfo(human->monster_info->ValuesAs<HumanInfoData>());
             if ((IntSize(human->monster_info->values) - 1) > 0x17) {
                 human->server_id = (uint16_t)human->monster_info->values[0x18];
@@ -4449,7 +4449,7 @@ Scenario::Scenario(const char* fname) {
                 human->unit_attrs |= Unit::ATTR_MAGE;
             }
             for (int32_t j = 0; j < 10; j++) {
-                HumanInfo* info = &g_GameDataRes.humans[(uint16_t)human->itemDataID];
+                HumanInfo* info = &GetGameDataRes().humans[(uint16_t)human->itemDataID];
                 std::string& item_name = info->equipped_items[j];
                 if (!item_name.empty()) {
                     if (j == 0) {

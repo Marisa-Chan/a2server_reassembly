@@ -527,8 +527,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
                         } else if (packet_unit->flags_mask & UNIT_UPD_SERVER_ID) {
                             uni = new Unit();
-                            uni->itemDataID = g_GameDataRes.FindMonsterByServerId(g_CUnitStatic.serverId);
-                            uni->monster_info = &g_GameDataRes.monsters[uni->itemDataID];
+                            uni->itemDataID = GetGameDataRes().FindMonsterByServerId(g_CUnitStatic.serverId);
+                            uni->monster_info = &GetGameDataRes().monsters[uni->itemDataID];
                             uni->ApplyMonsterInfo(uni->monster_info->Values());
                             uni->server_id = g_CUnitStatic.serverId;
 

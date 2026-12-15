@@ -234,7 +234,7 @@ void Inn::InnCreateQuests(Player* player) {
             int pick = Random0N(candidates.size() - 1);
             Candidate& candidate = candidates[pick];
 
-            int type_id = g_GameDataRes.GetMonsterTableIndex(candidate.typeId, candidate.face);
+            int type_id = GetGameDataRes().GetMonsterTableIndex(candidate.typeId, candidate.face);
             if (type_id == 0xA3) { // Replace campaign orc-shamans with regular ones?
                 type_id = 0x51;
             }
@@ -275,8 +275,8 @@ void Inn::InnCreateQuests(Player* player) {
 #endif
 
             int reward = 0;
-            if (type_id >= 0 && type_id < IntSize(g_GameDataRes.monsters)) {
-                reward = g_GameDataRes.monsters[type_id].Values()[0].experience * amount;
+            if (type_id >= 0 && type_id < IntSize(GetGameDataRes().monsters)) {
+                reward = GetGameDataRes().monsters[type_id].Values()[0].experience * amount;
             }
 
             Quest* q = MakeActiveQuest(this, new QuestKillN());
@@ -1240,11 +1240,11 @@ void Inn::InnReward(Player* player) {
 
     // --- Phase 10: Mob reward ---
     if (player->unit_list->CountKillableMonsters() == 0) {
-        int mob_idx = g_GameDataRes.GetRandomRecruitIndex(reward / 16);
+        int mob_idx = GetGameDataRes().GetRandomRecruitIndex(reward / 16);
         if (mob_idx != 0) {
             Item* mob = new Item();
             mob->item_id = ItemId::REWARD_ALLY;
-            MonsterInfoData* data = g_GameDataRes.monsters[mob_idx].Values().data();
+            MonsterInfoData* data = GetGameDataRes().monsters[mob_idx].Values().data();
             mob->count = MonsterTypeFace::Make(data->type_id, data->face);
             result_items.push_back(mob);
         }
@@ -1295,13 +1295,13 @@ void Inn::InnReward(Player* player) {
                     continue;
                 }
 
-                int mana_cost = g_GameDataRes.magics[effect->effect_id].Values()[0].mana_cost;
+                int mana_cost = GetGameDataRes().magics[effect->effect_id].Values()[0].mana_cost;
                 if (mana_cost > equip->magic_volume) {
                     continue;
                 }
 
                 uint32_t capacity = 0;
-                int32_t effect_max = g_GameDataRes.magics[effect->effect_id].Values()[0].affect_max;
+                int32_t effect_max = GetGameDataRes().magics[effect->effect_id].Values()[0].affect_max;
                 int32_t diff = 0;
 
                 switch (effect->effect_id) {
@@ -1615,9 +1615,9 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                 if (item_hash == ItemId::REWARD_ALLY) {
                     // ---- Monster reward ----
                     MonsterTypeFace mob_reward((uint16_t)item->count);
-                    int monster_index = g_GameDataRes.GetMonsterDataIndex(mob_reward.type_id, mob_reward.face);
+                    int monster_index = GetGameDataRes().GetMonsterDataIndex(mob_reward.type_id, mob_reward.face);
 
-                    Unit* new_unit = new Unit(g_GameDataRes.monsters[monster_index].name);
+                    Unit* new_unit = new Unit(GetGameDataRes().monsters[monster_index].name);
 
                     if (new_unit != nullptr) {
                         uint8_t y = humanoid->position->GetY();

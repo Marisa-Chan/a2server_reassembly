@@ -5586,26 +5586,26 @@ void MainWindow::SpawnScenarioMissionUnits(int32_t id, const std::vector<uint32_
     for (int i = 0; i < IntSize(array); i++) {
         uint16_t uid = array[i];
 
-        int32_t unit_info_id = g_GameDataRes.FindHumanByServerId(uid * 10 + 10000);
+        int32_t unit_info_id = GetGameDataRes().FindHumanByServerId(uid * 10 + 10000);
         bool not_human = unit_info_id == 0;
         if (not_human) {
-            unit_info_id = g_GameDataRes.FindMonsterByServerId(uid * 10 + 10000);
+            unit_info_id = GetGameDataRes().FindMonsterByServerId(uid * 10 + 10000);
         }
 
         for (int j = 1; j < 10; j += 1) {
             int32_t id_variant;
             if (not_human) {
-                id_variant = g_GameDataRes.FindMonsterByServerId(uid * 10 + 10000 + j);
+                id_variant = GetGameDataRes().FindMonsterByServerId(uid * 10 + 10000 + j);
             } else {
-                id_variant = g_GameDataRes.FindHumanByServerId(uid * 10 + 10000 + j);
+                id_variant = GetGameDataRes().FindHumanByServerId(uid * 10 + 10000 + j);
             }
 
             if (id_variant > 0) {
                 int32_t tmp_id;
                 if (not_human) {
-                    tmp_id = g_GameDataRes.FindMonsterByServerId(uid * 10 + 9998 + id / 10);
+                    tmp_id = GetGameDataRes().FindMonsterByServerId(uid * 10 + 9998 + id / 10);
                 } else {
-                    tmp_id = g_GameDataRes.FindHumanByServerId(uid * 10 + 9998 + id / 10);
+                    tmp_id = GetGameDataRes().FindHumanByServerId(uid * 10 + 9998 + id / 10);
                 }
 
                 if (tmp_id != 0) {
@@ -5618,9 +5618,9 @@ break;
 
         Unit* unit;
         if (not_human) {
-            unit = new Unit(g_GameDataRes.monsters[unit_info_id].name);
+            unit = new Unit(GetGameDataRes().monsters[unit_info_id].name);
         } else {
-            unit = new Human(g_GameDataRes.humans[unit_info_id].name, 0, nullptr);
+            unit = new Human(GetGameDataRes().humans[unit_info_id].name, 0, nullptr);
         }
 
         unit->server_id = array[i];

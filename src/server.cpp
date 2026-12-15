@@ -877,8 +877,8 @@ void MapLoader::CreateUnits(MapAlm* alm) {
         }
 
         bool is_human = (unit_data->flags1 & MapUnitData::FLAG_IS_HUMAN) != 0;
-        int32_t monster_idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
-        int32_t human_idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
+        int32_t monster_idx = GetGameDataRes().FindMonsterByServerId(unit_data->server_id);
+        int32_t human_idx = GetGameDataRes().FindHumanByServerId(unit_data->server_id);
         if (is_human && human_idx == 0 && monster_idx != 0) {
             is_human = false;
             std::string msg;
@@ -898,8 +898,8 @@ void MapLoader::CreateUnits(MapAlm* alm) {
 
         Unit* unit;
         if (!is_human) {
-            int32_t idx = g_GameDataRes.FindMonsterByServerId(unit_data->server_id);
-            unit = new Unit(g_GameDataRes.monsters[idx].name);
+            int32_t idx = GetGameDataRes().FindMonsterByServerId(unit_data->server_id);
+            unit = new Unit(GetGameDataRes().monsters[idx].name);
 
             if (g_Director->server->difficulty != DIFFICULTY_NORMAL && g_Director->server->multiplayer == 0) {
                 if (g_Director->server->difficulty == DIFFICULTY_EASY) { // Easy
@@ -914,9 +914,9 @@ void MapLoader::CreateUnits(MapAlm* alm) {
                 }
             }
         } else {
-            int32_t idx = g_GameDataRes.FindHumanByServerId(unit_data->server_id);
-            int32_t is_hero = StrFind(g_GameDataRes.humans[idx].name, "_Hero") > 0 ? 1 : 0;
-            unit = new Human(g_GameDataRes.humans[idx].name, is_hero, nullptr);
+            int32_t idx = GetGameDataRes().FindHumanByServerId(unit_data->server_id);
+            int32_t is_hero = StrFind(GetGameDataRes().humans[idx].name, "_Hero") > 0 ? 1 : 0;
+            unit = new Human(GetGameDataRes().humans[idx].name, is_hero, nullptr);
         }
 
         unit->quest_kill_mark = (unit_data->flags2 & MapUnitData::FLAG_QUEST_KILL) ? 1 : 0;
@@ -1596,7 +1596,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
         // Process items
         for (int32_t item_idx = 0; item_idx < IntSize(sack_data->item_ids); item_idx++) {
             uint16_t item_id = static_cast<uint16_t>(sack_data->item_ids[item_idx]);
-            Item* item = g_GameDataRes.CreateItemById(item_id);
+            Item* item = GetGameDataRes().CreateItemById(item_id);
             
             if (item != nullptr) {
                 // Get effect data ID for this item
@@ -4246,7 +4246,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             return;
         }
 
-        Item* item = g_GameDataRes.FindItemTemplate(&cheat_string);
+        Item* item = GetGameDataRes().FindItemTemplate(&cheat_string);
         if (item == nullptr) {
             if (!is_reconnect) {
                 g_Director->net_main.SendTeamNotify(TEAM_NOTIFY_CHEAT_FAILED, player->player_id, nullptr);
@@ -4310,7 +4310,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     return;
                 }
                 int32_t spell_id = atoi(cheat_string.c_str());
-                if (spell_id > 0 && spell_id < IntSize(g_GameDataRes.spells)) {
+                if (spell_id > 0 && spell_id < IntSize(GetGameDataRes().spells)) {
                     Spell* sp = new Spell((uint8_t)spell_id);
                     spell_book->SetSpell(spell_id, sp);
                 }
@@ -5862,11 +5862,11 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 
             int32_t idx = packet_join->__as_dword;
-            if (idx <= 0 || idx >= IntSize(g_GameDataRes.humans)) {
+            if (idx <= 0 || idx >= IntSize(GetGameDataRes().humans)) {
                 break;
             }
 
-            Human* new_unit = this->SummonUnit(&g_GameDataRes.humans[idx].name, player->main_unit, 1);
+            Human* new_unit = this->SummonUnit(&GetGameDataRes().humans[idx].name, player->main_unit, 1);
             if (new_unit) {
                 new_unit->name = std::string(packet_join->name);
                 g_Director->net_main.SendUnitUpdate(new_unit, new_unit->pOwner, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
@@ -6694,12 +6694,12 @@ int Server::Start(int mode) {
     }
 #endif
 
-    if (g_GameDataRes.ParseWorldIn("World\\Data\\") != 0) {
+    if (GetGameDataRes().ParseWorldIn("World\\Data\\") != 0) {
         return 2;
     }
 
 #ifndef A2CLIENT
-    if (g_GameDataRes.magics[3].Values()[0].mana_cost < 200) {
+    if (GetGameDataRes().magics[3].Values()[0].mana_cost < 200) {
         return 2;
     }
 #endif
@@ -7354,34 +7354,34 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
         }
 
         bool bVar2 = false;
-        int32_t idx = g_GameDataRes.FindHumanByServerId(serverID * 10 + 10000);
+        int32_t idx = GetGameDataRes().FindHumanByServerId(serverID * 10 + 10000);
         if (idx == 0) {
-            idx = g_GameDataRes.FindMonsterByServerId(serverID * 10 + 10000);
+            idx = GetGameDataRes().FindMonsterByServerId(serverID * 10 + 10000);
             if (idx) {
                 bVar2 = true;
             }
         }
 
         if (idx == 0) {
-            idx = g_GameDataRes.FindHumanByServerId(serverID);
+            idx = GetGameDataRes().FindHumanByServerId(serverID);
             if (idx == 0) {
-                idx = g_GameDataRes.FindMonsterByServerId(serverID);
+                idx = GetGameDataRes().FindMonsterByServerId(serverID);
                 bVar2 = true;
             }
         } else {
             for (int i = 1; i < 10; i++) {
                 int32_t idd = 0;
                 if (bVar2) {
-                    idd = g_GameDataRes.FindMonsterByServerId(serverID * 10 + 10000 + i);
+                    idd = GetGameDataRes().FindMonsterByServerId(serverID * 10 + 10000 + i);
                 } else {
-                    idd = g_GameDataRes.FindHumanByServerId(serverID * 10 + 10000 + i);
+                    idd = GetGameDataRes().FindHumanByServerId(serverID * 10 + 10000 + i);
                 }
 
                 if (idd != 0) {
                     if (bVar2) {
-                        idd = g_GameDataRes.FindMonsterByServerId(serverID * 10 + 9998 + var300 / 10);
+                        idd = GetGameDataRes().FindMonsterByServerId(serverID * 10 + 9998 + var300 / 10);
                     } else {
-                        idd = g_GameDataRes.FindHumanByServerId(serverID * 10 + 9998 + var300 / 10);
+                        idd = GetGameDataRes().FindHumanByServerId(serverID * 10 + 9998 + var300 / 10);
                     }
 
                     if (idd != 0) {
@@ -7403,7 +7403,7 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
             }
 
             if (!has) {
-                Human* hm = new Human(g_GameDataRes.humans[idx].name, 1, nullptr);
+                Human* hm = new Human(GetGameDataRes().humans[idx].name, 1, nullptr);
                 hm->server_id = serverID;
                 hm->building_id = g_Director->building_id_set.AllocBit();
                 hm->pOwner = pl;
@@ -7421,9 +7421,9 @@ void Server::DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr) {
             Player* pl = g_Director->players->list.front();
             Unit* u;
             if (bVar2) {
-                u = new Unit(g_GameDataRes.monsters[idx].name);
+                u = new Unit(GetGameDataRes().monsters[idx].name);
             } else {
-                u = new Human(g_GameDataRes.humans[idx].name, 0, nullptr);
+                u = new Human(GetGameDataRes().humans[idx].name, 0, nullptr);
             }
             u->server_id = serverID;
             u->pOwner = pl;

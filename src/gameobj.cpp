@@ -777,7 +777,7 @@ const char* TokenEntry::GetHintText() {
                     mana_str = StrFormat("#%s: %d", TxtFile::AllLines[0x7b], spell.max_range);
                 }
             } else {
-                Item* item = g_GameDataRes.CreateItemById(this->item_id);
+                Item* item = GetGameDataRes().CreateItemById(this->item_id);
                 if (Weapon* weapon = dynamic_cast<Weapon*>(item)) {
                     mana_str = StrFormat("#%s: %d", TxtFile::AllLines[0x7b], weapon->range);
                 }
@@ -900,7 +900,7 @@ int32_t TokenEntry::IsQuestItem() {
     }
 
     MainWindow* main_wnd = GetMainWindow();
-    MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
+    MagicItem& item = GetGameDataRes().magic_items[this->item_id.magic_item_id];
 
     if (StrFind(item.name, "Crown") != -1) {
         return 1;
@@ -922,7 +922,7 @@ int32_t TokenEntry::IsQuestTreasure() {
         return 0;
     }
 
-    MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
+    MagicItem& item = GetGameDataRes().magic_items[this->item_id.magic_item_id];
     return item.name == "Quest Treasure";
 }
 
@@ -932,7 +932,7 @@ int32_t TokenEntry::IsPotion() {
         return 0;
     }
 
-    MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
+    MagicItem& item = GetGameDataRes().magic_items[this->item_id.magic_item_id];
     return StrFind(item.name, "Potion") == 0;
 }
 
@@ -942,7 +942,7 @@ int32_t TokenEntry::IsScroll() {
         return 0;
     }
 
-    MagicItem& item = g_GameDataRes.magic_items[this->item_id.magic_item_id];
+    MagicItem& item = GetGameDataRes().magic_items[this->item_id.magic_item_id];
     if (StrFind(item.name, "Scroll") == 0 || StrFind(item.name, "SuperScroll") == 0) {
         return 1;
     }
