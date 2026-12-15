@@ -35,35 +35,35 @@ bool Allowed(CCharacter& chr) {
     }
 
     // Have they maxed out stats? We don't check the body, as the player needs to clear out QUEST_T4 to get everything to 76.
-    if (chr.Reaction < thresholds::thresholds.Value("hell.stats.reaction", chr, NIGHTMARE)) {
+    if (chr.Reaction < thresholds::Value("hell.stats.reaction", chr, NIGHTMARE)) {
         Printf(LOG_Info, "[circle] '%s' failed to circle: reaction", chr.GetFullName().c_str());
         return false;
     }
-    if (chr.Mind < thresholds::thresholds.Value("hell.stats.mind", chr, NIGHTMARE)) {
+    if (chr.Mind < thresholds::Value("hell.stats.mind", chr, NIGHTMARE)) {
         Printf(LOG_Info, "[circle] '%s' failed to circle: mind", chr.GetFullName().c_str());
         return false;
     }
-    if (chr.Spirit < thresholds::thresholds.Value("hell.stats.spirit", chr, NIGHTMARE)) {
+    if (chr.Spirit < thresholds::Value("hell.stats.spirit", chr, NIGHTMARE)) {
         Printf(LOG_Info, "[circle] '%s' failed to circle: spirit", chr.GetFullName().c_str());
         return false;
     }
 
     // Are they experienced enough?
-    uint32_t need_experience = thresholds::thresholds.Value("hell.experience", chr, NIGHTMARE);
+    uint32_t need_experience = thresholds::Value("hell.experience", chr, NIGHTMARE);
     if (chr.TotalExperience() < need_experience) {
         Printf(LOG_Info, "[circle] '%s' failed to circle: stats", chr.GetFullName().c_str());
         return false;
     }
 
     // Do they have the money for the ticket?    
-    uint32_t price = thresholds::thresholds.Value("hell.money", chr, NIGHTMARE);
+    uint32_t price = thresholds::Value("hell.money", chr, NIGHTMARE);
     if (chr.Money < price) {
         Printf(LOG_Info, "[circle] '%s' failed to circle: money", chr.GetFullName().c_str());
         return false;
     }
 
     // Have they learned enough about the monsters?
-    auto* mobs = thresholds::thresholds.Mobs("hell.mobs", chr, NIGHTMARE);
+    auto mobs = thresholds::Mobs("hell.mobs", chr, NIGHTMARE);
     if (mobs) {
         KillStats stats;
         if (!stats.Unmarshal(chr.Section55555555)) {

@@ -29,6 +29,7 @@ cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
 
 add_library(a2core STATIC
   core/parse_util.cpp
+  core/thresholds.cpp
 )
 target_include_directories(a2core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(a2core PRIVATE _CRT_SECURE_NO_WARNINGS)

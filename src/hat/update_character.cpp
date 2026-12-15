@@ -12,7 +12,7 @@
 namespace update_character {
 
 bool HasKillsForReborn(CCharacter& chr, ServerIDType server_id) {
-    auto* mobs = thresholds::thresholds.Mobs("reborn.mobs", chr, server_id);
+    auto mobs = thresholds::Mobs("reborn.mobs", chr, server_id);
     if (!mobs) {
         return true;
     }
@@ -223,17 +223,17 @@ void StoreOnShelf(ServerIDType server_id, CCharacter& chr, bool store_dress, she
 }
 
 bool IsAttemptingReborn(const CCharacter& chr, ServerIDType server_id) {
-    uint32_t mind = thresholds::thresholds.Value("reborn.stats.mind", chr, server_id);
+    uint32_t mind = thresholds::Value("reborn.stats.mind", chr, server_id);
     if (mind != 0 && chr.Mind < mind) {
         return false;
     }
 
-    uint32_t reaction = thresholds::thresholds.Value("reborn.stats.reaction", chr, server_id);
+    uint32_t reaction = thresholds::Value("reborn.stats.reaction", chr, server_id);
     if (reaction != 0 && chr.Reaction < reaction) {
         return false;
     }
 
-    uint32_t spirit = thresholds::thresholds.Value("reborn.stats.spirit", chr, server_id);
+    uint32_t spirit = thresholds::Value("reborn.stats.spirit", chr, server_id);
     if (spirit != 0 && chr.Spirit < spirit) {
         return false;
     }
@@ -242,7 +242,7 @@ bool IsAttemptingReborn(const CCharacter& chr, ServerIDType server_id) {
 }
 
 bool MeetsRebornCriteria(CCharacter& chr, ServerIDType server_id, int have_treasures) {
-    int need_treasures = (int)thresholds::thresholds.Value("reborn.treasures", chr, server_id);
+    int need_treasures = (int)thresholds::Value("reborn.treasures", chr, server_id);
     if (have_treasures < need_treasures) {
         return false;
     }
@@ -252,7 +252,7 @@ bool MeetsRebornCriteria(CCharacter& chr, ServerIDType server_id, int have_treas
         return false;
     }
 
-    uint32_t need_experience = thresholds::thresholds.Value("reborn.experience", chr, server_id);
+    uint32_t need_experience = thresholds::Value("reborn.experience", chr, server_id);
     if (chr.TotalExperience() < need_experience) {
         return false;
     }
@@ -261,7 +261,7 @@ bool MeetsRebornCriteria(CCharacter& chr, ServerIDType server_id, int have_treas
 }
 
 void FailReborn(CCharacter& chr, ServerIDType server_id) {
-    uint8_t stat_ceiling = (uint8_t)thresholds::thresholds.Value("reborn.failure.stat_ceiling", chr, server_id);
+    uint8_t stat_ceiling = (uint8_t)thresholds::Value("reborn.failure.stat_ceiling", chr, server_id);
     if (stat_ceiling == 0) {
         return;
     }
@@ -274,7 +274,7 @@ void FailReborn(CCharacter& chr, ServerIDType server_id) {
 }
 
 uint32_t RebornPrice(const CCharacter& chr, ServerIDType server_id) {
-    return thresholds::thresholds.Value("reborn.money", chr, server_id);
+    return thresholds::Value("reborn.money", chr, server_id);
 }
 
 int ConsumeTreasures(CCharacter& chr, ServerIDType server_id) {
@@ -302,7 +302,7 @@ int ConsumeTreasures(CCharacter& chr, ServerIDType server_id) {
 
         // Award player some gold for the treasure.
         uint64_t new_money = static_cast<uint64_t>(chr.Money);
-        new_money += thresholds::thresholds.Value("treasure_award", chr, server_id);
+        new_money += thresholds::Value("treasure_award", chr, server_id);
 
         chr.Money = (uint32_t)std::min(new_money, (uint64_t)std::numeric_limits<int32_t>::max());
     }
@@ -411,7 +411,7 @@ void PerformReborn(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfF
 }
 
 void CutOffExperienceOnReborn(CCharacter& chr, ServerIDType server_id) {
-    uint32_t limit = thresholds::thresholds.Value("reborn.experience_cutoff", chr, server_id);
+    uint32_t limit = thresholds::Value("reborn.experience_cutoff", chr, server_id);
     if (limit == 0) {
         return;
     }
@@ -437,11 +437,11 @@ void ExperienceLimit(CCharacter& chr, ServerIDType server_id) {
         return;
     }
 
-    uint32_t limit_main = thresholds::thresholds.Value("experience_limit.main_skill", chr, server_id);
+    uint32_t limit_main = thresholds::Value("experience_limit.main_skill", chr, server_id);
     if (limit_main == 0) {
         return;
     }
-    uint32_t limit_secondary = thresholds::thresholds.Value("experience_limit.secondary", chr, server_id);
+    uint32_t limit_secondary = thresholds::Value("experience_limit.secondary", chr, server_id);
     if (limit_secondary == 0) {
         return;
     }
@@ -458,12 +458,12 @@ bool ShouldReclass(const CCharacter& chr, ServerIDType server_id) {
         return false;
     }
 
-    uint32_t need_money = thresholds::thresholds.Value("reclass.money", chr, server_id);
+    uint32_t need_money = thresholds::Value("reclass.money", chr, server_id);
     if (chr.Money < need_money) {
         return false;
     }
 
-    uint32_t need_experience = thresholds::thresholds.Value("reclass.experience", chr, server_id);
+    uint32_t need_experience = thresholds::Value("reclass.experience", chr, server_id);
     if (chr.TotalExperience() < need_experience) {
         return false;
     }
@@ -475,7 +475,7 @@ void PerformReclass(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelf
     ClearMonsterKills(chr);
 
     // Save to shelf upon reclass. Note that this function removes money, empties the bag and dress.
-    chr.Money -= thresholds::thresholds.Value("reclass.money", chr, server_id);;
+    chr.Money -= thresholds::Value("reclass.money", chr, server_id);;
     StoreOnShelf(server_id, chr, true, store_on_shelf);
 
     if (chr.Deaths == 0) {
@@ -505,26 +505,26 @@ bool ShouldAscend(const CCharacter& chr, ServerIDType server_id) {
         return false;
     }
 
-    uint32_t need_money = thresholds::thresholds.Value("ascend.money", chr, server_id);
+    uint32_t need_money = thresholds::Value("ascend.money", chr, server_id);
     if (chr.Money < need_money) {
         return false;
     }
 
-    uint32_t need_experience = thresholds::thresholds.Value("ascend.experience", chr, server_id);
+    uint32_t need_experience = thresholds::Value("ascend.experience", chr, server_id);
     if (chr.TotalExperience() < need_experience) {
         return false;
     }
 
-    if (chr.Body < thresholds::thresholds.Value("ascend.stats.body", chr, server_id)) {
+    if (chr.Body < thresholds::Value("ascend.stats.body", chr, server_id)) {
         return false;
     }
-    if (chr.Reaction < thresholds::thresholds.Value("ascend.stats.reaction", chr, server_id)) {
+    if (chr.Reaction < thresholds::Value("ascend.stats.reaction", chr, server_id)) {
         return false;
     }
-    if (chr.Mind < thresholds::thresholds.Value("ascend.stats.mind", chr, server_id)) {
+    if (chr.Mind < thresholds::Value("ascend.stats.mind", chr, server_id)) {
         return false;
     }
-    if (chr.Spirit < thresholds::thresholds.Value("ascend.stats.spirit", chr, server_id)) {
+    if (chr.Spirit < thresholds::Value("ascend.stats.spirit", chr, server_id)) {
         return false;
     }
 
@@ -532,7 +532,7 @@ bool ShouldAscend(const CCharacter& chr, ServerIDType server_id) {
 }
 
 void PerformAscend(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics) {
-    chr.Money -= thresholds::thresholds.Value("ascend.money", chr, server_id);
+    chr.Money -= thresholds::Value("ascend.money", chr, server_id);
 
     // Loose some stats as price for ascend,
     // but still save some be able stay on #7;

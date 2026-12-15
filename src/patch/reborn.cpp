@@ -166,17 +166,17 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
         player_info.experience_per_sphere[i] = unit->experience_per_sphere[i];
     }
 
-    thresholds::thresholds.MaybeReload(thresholds::ResolveThresholdsFile());
+    thresholds::MaybeReload(thresholds::ResolveThresholdsFile());
 
     CheckRebornReadiness(server_id, player_info, player, hell);
 }
 
 int32_t ServerRequirementsExperience(const PlayerInfo& player_info) {
-    return thresholds::thresholds.Value("reborn.experience", player_info.unit);
+    return thresholds::Value("reborn.experience", player_info.unit);
 }
 
 int32_t ServerRequirementsMoney(const PlayerInfo& player_info) {
-    return thresholds::thresholds.Value("reborn.money", player_info.unit);
+    return thresholds::Value("reborn.money", player_info.unit);
 }
 
 bool CheckMonsterKills(const PlayerInfo& info, const std::unordered_map<uint16_t, int>* need_kills, std::vector<std::string>& info_lines) {
@@ -242,8 +242,8 @@ void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& message
         messages.emplace_back(FormatStr("Your skills: %d fire, %d water, %d air, %d earth, %d astral", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
     }
 
-    const uint32_t limit_main = thresholds::thresholds.Value("experience_limit.main_skill", info.unit);
-    const uint32_t limit_secondary = thresholds::thresholds.Value("experience_limit.secondary", info.unit);
+    const uint32_t limit_main = thresholds::Value("experience_limit.main_skill", info.unit);
+    const uint32_t limit_secondary = thresholds::Value("experience_limit.secondary", info.unit);
     if (limit_main != 0 && limit_secondary != 0) {
         int max_skill_main = SkillLevelForExperience(limit_main);
         int max_skill_secondary = SkillLevelForExperience(limit_secondary);
@@ -251,7 +251,7 @@ void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& message
         messages.emplace_back(FormatStr("Max skills at this server: %d primary and astral/shooting, %d secondary", max_skill_main, max_skill_secondary));
     }
 
-    const uint32_t experience_cutoff = thresholds::thresholds.Value("reborn.experience_cutoff", info.unit);
+    const uint32_t experience_cutoff = thresholds::Value("reborn.experience_cutoff", info.unit);
     if (experience_cutoff == 0) {
         return;
     }
@@ -299,8 +299,8 @@ void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& message
 void CheckReclassReadiness(const PlayerInfo& info, const Player* p) {
     bool ready_for_reclass = true;
     std::vector<std::string> info_lines;
-    const uint32_t need_money = thresholds::thresholds.Value("reclass.money", info.unit);
-    const uint32_t need_experience = thresholds::thresholds.Value("reclass.experience", info.unit);
+    const uint32_t need_money = thresholds::Value("reclass.money", info.unit);
+    const uint32_t need_experience = thresholds::Value("reclass.experience", info.unit);
 
     ready_for_reclass &= CheckMoney(info, need_money, info_lines);
     ready_for_reclass &= CheckExperience(info, need_experience, info_lines);
@@ -324,12 +324,12 @@ void CheckReclassReadiness(const PlayerInfo& info, const Player* p) {
 void CheckAscendReadiness(const PlayerInfo& info, const Player* p) {
     bool ready_for_ascend = true;
     std::vector<std::string> info_lines;
-    const uint32_t need_money = thresholds::thresholds.Value("ascend.money", info.unit);
-    const uint32_t need_experience = thresholds::thresholds.Value("ascend.experience", info.unit);
-    const uint32_t need_body = thresholds::thresholds.Value("ascend.stats.body", info.unit);
-    const uint32_t need_reaction = thresholds::thresholds.Value("ascend.stats.reaction", info.unit);
-    const uint32_t need_mind = thresholds::thresholds.Value("ascend.stats.mind", info.unit);
-    const uint32_t need_spirit = thresholds::thresholds.Value("ascend.stats.spirit", info.unit);
+    const uint32_t need_money = thresholds::Value("ascend.money", info.unit);
+    const uint32_t need_experience = thresholds::Value("ascend.experience", info.unit);
+    const uint32_t need_body = thresholds::Value("ascend.stats.body", info.unit);
+    const uint32_t need_reaction = thresholds::Value("ascend.stats.reaction", info.unit);
+    const uint32_t need_mind = thresholds::Value("ascend.stats.mind", info.unit);
+    const uint32_t need_spirit = thresholds::Value("ascend.stats.spirit", info.unit);
 
     const int32_t need_total_stats = need_body + need_reaction + need_mind + need_spirit;
     const int32_t total_stats = info.body + info.reaction + info.mind + info.spirit;
@@ -377,11 +377,11 @@ void CheckCircleReadiness(const PlayerInfo& info, const Player* p) {
 
     bool ready = true;
     std::vector<std::string> info_lines;
-    const uint32_t need_money = thresholds::thresholds.Value("hell.money", info.unit);
-    const uint32_t need_experience = thresholds::thresholds.Value("hell.experience", info.unit);
-    const uint32_t need_reaction = thresholds::thresholds.Value("hell.stats.reaction", info.unit);
-    const uint32_t need_mind = thresholds::thresholds.Value("hell.stats.mind", info.unit);
-    const uint32_t need_spirit = thresholds::thresholds.Value("hell.stats.spirit", info.unit);
+    const uint32_t need_money = thresholds::Value("hell.money", info.unit);
+    const uint32_t need_experience = thresholds::Value("hell.experience", info.unit);
+    const uint32_t need_reaction = thresholds::Value("hell.stats.reaction", info.unit);
+    const uint32_t need_mind = thresholds::Value("hell.stats.mind", info.unit);
+    const uint32_t need_spirit = thresholds::Value("hell.stats.spirit", info.unit);
 
     if (info.reaction < need_reaction || info.mind < need_mind || info.spirit < need_spirit) {
         ready = false;
@@ -390,7 +390,7 @@ void CheckCircleReadiness(const PlayerInfo& info, const Player* p) {
         info_lines.emplace_back("+ You have maxed out stats");
     }
 
-    auto hell_needs_kills = thresholds::thresholds.Mobs("hell.mobs", info.unit);
+    auto hell_needs_kills = thresholds::Mobs("hell.mobs", info.unit);
 
     ready &= CheckMoney(info, need_money, info_lines);
     ready &= CheckExperience(info, need_experience, info_lines);
@@ -433,11 +433,11 @@ void CheckRebornReadiness(ServerIDType server_id, const PlayerInfo& player_info,
         return CheckReclassReadiness(player_info, p);
     }
 
-    uint32_t need_reaction = thresholds::thresholds.Value("reborn.stats.reaction", player_info.unit);
-    uint32_t need_mind = thresholds::thresholds.Value("reborn.stats.mind", player_info.unit);
-    uint32_t need_spirit = thresholds::thresholds.Value("reborn.stats.spirit", player_info.unit);
+    uint32_t need_reaction = thresholds::Value("reborn.stats.reaction", player_info.unit);
+    uint32_t need_mind = thresholds::Value("reborn.stats.mind", player_info.unit);
+    uint32_t need_spirit = thresholds::Value("reborn.stats.spirit", player_info.unit);
 
-    uint32_t treasure_gives_gold = thresholds::thresholds.Value("treasure_award", player_info.unit);
+    uint32_t treasure_gives_gold = thresholds::Value("treasure_award", player_info.unit);
 
     uint32_t need_experience = ServerRequirementsExperience(player_info);
     uint32_t need_money = ServerRequirementsMoney(player_info);
@@ -473,7 +473,7 @@ void CheckRebornReadiness(ServerIDType server_id, const PlayerInfo& player_info,
         }
     }
 
-    uint32_t need_treasures = thresholds::thresholds.Value("reborn.treasures", player_info.unit);
+    uint32_t need_treasures = thresholds::Value("reborn.treasures", player_info.unit);
 
     if (need_treasures > 1) {
         if (player_info.has_treasures < need_treasures) {
@@ -505,7 +505,7 @@ void CheckRebornReadiness(ServerIDType server_id, const PlayerInfo& player_info,
         info_lines.emplace_back(FormatStr("+ You have enough experience: need %s, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(player_info.experience).c_str()));
     }
 
-    auto needs_kills = thresholds::thresholds.Mobs("reborn.mobs", player_info.unit);
+    auto needs_kills = thresholds::Mobs("reborn.mobs", player_info.unit);
     ready_for_reborn &= CheckMonsterKills(player_info, needs_kills ? &(*needs_kills) : nullptr, info_lines);
 
     SkillsAndCeilings(player_info, info_lines);
