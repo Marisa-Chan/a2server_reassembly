@@ -410,23 +410,31 @@ static void AddStarterWeapons(std::vector<Item*>* item_array, int32_t max_same) 
     struct StarterWeapon {
         uint8_t material_id;
         uint8_t weapon_id;
+        int32_t price; // 0 = take default price from data.bin
     };
 
     static const StarterWeapon starter_weapons[] = {
-        { material::bronze, 2  }, // Common Bronze Dagger
-        { material::bronze, 6  }, // Common Bronze Two Handed Sword
-        { material::bronze, 8  }, // Common Bronze Spiked Club
-        { material::bronze, 12 }, // Common Bronze War Hammer
-        { material::bronze, 15 }, // Common Bronze Pike
-        { material::bronze, 18 }, // Common Bronze Axe
-        { material::bronze, 19 }, // Common Bronze Two Handed Axe
-        { material::wood,   20 }, // Common Wood Short Bow
+        { material::bronze, 2,  0  }, // Common Bronze Dagger
+        { material::bronze, 6,  5 * 175 }, // Common Bronze Two Handed Sword
+        { material::bronze, 8,  0  }, // Common Bronze Spiked Club
+        { material::bronze, 12, 5 * 175 }, // Common Bronze War Hammer
+        { material::bronze, 15, 0 }, // Common Bronze Pike
+        { material::bronze, 18, 0 }, // Common Bronze Axe
+        { material::bronze, 19, 5 * 195 }, // Common Bronze Two Handed Axe
+        { material::wood,   20, 0 }, // Common Wood Short Bow
     };
 
-    uint16_t stack_count = (max_same > 0) ? (uint16_t)(std::min)(max_same, (int32_t)UINT16_MAX) : 1;
     for (const StarterWeapon& entry : starter_weapons) {
         Weapon* weapon = new Weapon(item_shape::common, entry.material_id, entry.weapon_id);
-        weapon->count = stack_count;
+        weapon->count = 1;
+        if (entry.price > 0) {
+            Effect* price_effect = new Effect();
+            price_effect->effect_id = modifier::price;
+            price_effect->full_magic_value = entry.price;
+            weapon->_effects.push_back(price_effect);
+
+            weapon->CalcValue();
+        }
         StackItemInArray(item_array, weapon);
     }
 }

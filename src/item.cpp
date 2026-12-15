@@ -133,6 +133,16 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
         }
     }
 
+#ifdef A2TANGAR_HAT
+    if (!flags.is_compact_count && flags.has_magic_effects && item->_effects.empty() && stored_price > 0) {
+        Effect* effect = new Effect();
+        effect->effect_id = modifier::price;
+        effect->full_magic_value = stored_price;
+        item->_effects.push_back(effect);
+        item->CalcValue();
+    }
+#endif
+
     *packet_data = data;
     return item;
 }
