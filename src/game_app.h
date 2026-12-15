@@ -143,8 +143,7 @@ extern Rect vis_scr_rect; //65fb88
 extern int32_t g_kbMenuState; //660f48
 
 
-GameDataRes& GetGameDataRes();
-#define g_GameDataRes (GetGameDataRes()) //6d0668
+GameDataRes& GetGameDataRes(); // Was a global at 6d0668
 
 int32_t __cdecl Random0N(int32_t n); // 542216 (client: 5296f6) - returns [0, n]
 int32_t __cdecl Random1N(int32_t n); // 54223f (client: 52971f) - returns [1, n]

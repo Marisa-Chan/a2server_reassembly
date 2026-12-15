@@ -83,7 +83,7 @@ Item* ConstructItem(const std::string& definition) {
         return nullptr;
     }
     std::string cdef(definition.c_str());
-    return g_GameDataRes.FindItemTemplate(&cdef);
+    return GetGameDataRes().FindItemTemplate(&cdef);
 }
 
 void GiveItemTo(Item* item, Player* player) {

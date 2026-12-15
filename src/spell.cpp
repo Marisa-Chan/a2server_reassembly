@@ -49,7 +49,7 @@ void Spell::Serialize(BinaryArchive& ar) {
 
         g_Director->server->saved_ptr_map[oldptr] = this;
 
-        this->spell_info = &g_GameDataRes.spells[this->spell_id];
+        this->spell_info = &GetGameDataRes().spells[this->spell_id];
     }
 }
 
@@ -78,8 +78,8 @@ Spell::Spell(const std::string& name) {
     this->max_range = 1;
     this->spell_id = 0;
 
-    for (int i = 0; i < IntSize(g_GameDataRes.spells); i++) {
-        if (g_GameDataRes.spells[i].name == name) {
+    for (int i = 0; i < IntSize(GetGameDataRes().spells); i++) {
+        if (GetGameDataRes().spells[i].name == name) {
             this->spell_id = i;
             break;
         }
@@ -109,7 +109,7 @@ void Spell::Init() {
         msg = StrFormat("Invalid spell #%d - no such ID", this->spell_id);
         LogMessage(msg);
     } else {
-        this->spell_info = &g_GameDataRes.spells[this->spell_id];
+        this->spell_info = &GetGameDataRes().spells[this->spell_id];
         this->mana_cost = this->spell_info->Values()[0].mana_cost;
         this->max_range = this->spell_info->Values()[0].max_range;
         this->is_defensive = this->spell_info->Values()[0].defensive == 1;
@@ -381,7 +381,7 @@ void SpellBook::RefreshForHumanoid(Humanoid* humanoid) {
         Spell* spell = this->spells[index];
         if (spell != nullptr) {
             uint8_t spell_id = spell->spell_id;
-            SpellInfo& expected_info = g_GameDataRes.spells[spell_id];
+            SpellInfo& expected_info = GetGameDataRes().spells[spell_id];
             if (spell->spell_info != &expected_info) {
                 spell = new Spell(index);
 

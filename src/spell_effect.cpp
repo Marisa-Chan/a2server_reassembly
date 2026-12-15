@@ -300,7 +300,7 @@ void AreaEffect::DamageUnit(Unit* unit) {
 
 // 537c8c (client: 521cc5)
 void AreaEffect::ApplyDistribution() {
-    if (g_GameDataRes.spells[this->itemDataID].Values()[0].distribution == Spell::DIST_LONG_WALL) {
+    if (GetGameDataRes().spells[this->itemDataID].Values()[0].distribution == Spell::DIST_LONG_WALL) {
         this->ApplyWaveDistribution();
     } else {
         this->ApplyAroundPosition();

@@ -48,7 +48,7 @@ void InitializeMobNames() {
     std::call_once(mob_names_once, []() {
         std::unordered_map<int, std::string> mob_names_by_server_id;
 
-        const std::vector<MonsterInfo>& monsters = g_GameDataRes.monsters;
+        const std::vector<MonsterInfo>& monsters = GetGameDataRes().monsters;
         for (int i = 0; i < static_cast<int>(monsters.size()); i++) {
             const MonsterInfo& m = monsters[i];
             if (m.Values().empty()) {

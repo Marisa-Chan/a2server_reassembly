@@ -47,8 +47,8 @@ void Building::InitByName(const std::string& name) {
         return;
     }
     int32_t info_index = 0;
-    for (int32_t i = IntSize(g_GameDataRes.buildings) - 1; i > 0; i--) {
-        if (name == g_GameDataRes.buildings[i].name) {
+    for (int32_t i = IntSize(GetGameDataRes().buildings) - 1; i > 0; i--) {
+        if (name == GetGameDataRes().buildings[i].name) {
             info_index = i;
             break;
         }
@@ -63,11 +63,11 @@ void Building::InitByName(const std::string& name) {
 
 // 5427ac (client: 529c04) - Initialize building from info table and place on map.
 void Building::InitFromTable(uint8_t width, uint8_t height) {
-    if (this->object_info_id == 0 || this->object_info_id >= IntSize(g_GameDataRes.buildings)) {
+    if (this->object_info_id == 0 || this->object_info_id >= IntSize(GetGameDataRes().buildings)) {
         return;
     }
     this->typeId = this->object_info_id;
-    this->building_info = &g_GameDataRes.buildings[this->object_info_id];
+    this->building_info = &GetGameDataRes().buildings[this->object_info_id];
     TableValuesView<const BuildingInfoData> values = this->building_info->Values();
     this->scan_range = values[0].scan_range;
     this->hp_max = values[0].health_max;
@@ -123,7 +123,7 @@ void Building::Serialize(BinaryArchive& ar) {
         if (this->object_info_id == 0) {
             this->building_info = nullptr;
         } else {
-            this->building_info = &g_GameDataRes.buildings[this->object_info_id];
+            this->building_info = &GetGameDataRes().buildings[this->object_info_id];
         }
     }
 }

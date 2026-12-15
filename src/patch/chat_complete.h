@@ -30,7 +30,7 @@ struct CompletionContext {
 bool CompleteChatCommand(std::string& line, TabCompleteState& state, const CompletionContext& ctx);
 
 // Convenience wrapper that populates CompletionContext from game globals
-// (g_GameDataRes, tangar_quests::AllNormalizedMobNames).
+// (GetGameDataRes(), tangar_quests::AllNormalizedMobNames).
 bool CompleteChatCommandFromGame(std::string& line, TabCompleteState& state, uint32_t gm_flags, bool is_hat_session);
 
 } // namespace chat_complete

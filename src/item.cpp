@@ -68,7 +68,7 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
     } else if (slot == item_slot::shield) {
         item = new Shield(shape_id, material_id, item_data_id);
     } else if (slot == item_slot::magic_item) {
-        item = new Item(g_GameDataRes.magic_items[encoded_item_id.magic_item_id].name);
+        item = new Item(GetGameDataRes().magic_items[encoded_item_id.magic_item_id].name);
     } else {
         item = new Armor(shape_id, material_id, item_data_id);
     }
@@ -191,9 +191,9 @@ Item::Item(const std::string& name) : Token() {
     this->shelf_id = 0;
     this->special_flag = 0;
     this->upgraded_at_inn = 0;
-    int32_t count = IntSize(g_GameDataRes.magic_items);
+    int32_t count = IntSize(GetGameDataRes().magic_items);
     for (int32_t i = 1; i < count; i++) {
-        if (g_GameDataRes.magic_items[i].name == name) {
+        if (GetGameDataRes().magic_items[i].name == name) {
             this->itemDataID = (int16_t)i;
             this->InitFromTemplate(item_slot::magic_item);
             return;
@@ -204,11 +204,11 @@ Item::Item(const std::string& name) : Token() {
 
 // 5482ab (client: 52ce60) - init item fields from magic_items table
 void Item::InitFromTemplate(uint8_t slot) {
-    if (this->itemDataID >= IntSize(g_GameDataRes.magic_items)) {
+    if (this->itemDataID >= IntSize(GetGameDataRes().magic_items)) {
         LogMessage("Error - creating invalid Item");
         return;
     }
-    MagicItem& magic_item = g_GameDataRes.magic_items[this->itemDataID];
+    MagicItem& magic_item = GetGameDataRes().magic_items[this->itemDataID];
     this->world_equip = &magic_item;
     if (StrFind(magic_item.name, "Potion") == 0) {
         this->item_type = ItemType::POTION;
@@ -332,7 +332,7 @@ int32_t Item::CalcValue() {
         if (first_effect == nullptr) {
             this->worth = 0;
         } else {
-            this->worth = g_GameDataRes.spells[first_effect->spell_or_damage].Values()[0].book_cost;
+            this->worth = GetGameDataRes().spells[first_effect->spell_or_damage].Values()[0].book_cost;
         }
     }
     if (this->item_type == Item::SCROLL) {
@@ -422,8 +422,8 @@ void Item::Serialize(BinaryArchive& ar) {
         ar >> this->magic_volume;
         ar >> this->weight;
         ar >> this->value1;
-        if (this->itemDataID < IntSize(g_GameDataRes.magic_items)) {
-            this->world_equip = &g_GameDataRes.magic_items[this->itemDataID];
+        if (this->itemDataID < IntSize(GetGameDataRes().magic_items)) {
+            this->world_equip = &GetGameDataRes().magic_items[this->itemDataID];
         } else {
             this->world_equip = nullptr;
         }
@@ -628,12 +628,12 @@ int Item::IsCheatCreatable() {
 
 // 548faa (client: 52d6a0) - Add effect to item
 void Item::AddEffect(Effect* effect) {
-    int32_t usable_by = g_GameDataRes.magics[effect->effect_id].Values()[0].usable_by;
+    int32_t usable_by = GetGameDataRes().magics[effect->effect_id].Values()[0].usable_by;
     if (usable_by != equip_suitable::both) {
         auto it = this->_effects.begin();
         while (it != this->_effects.end()) {
             Effect* e = *it++;
-            if ((usable_by & g_GameDataRes.magics[e->effect_id].Values()[0].usable_by) == 0) {
+            if ((usable_by & GetGameDataRes().magics[e->effect_id].Values()[0].usable_by) == 0) {
                 // New effect is incompatible with an existing one.
                 delete effect;
                 return;
@@ -693,8 +693,8 @@ void Item::RecalcFromTemplate() {
         return;
     }
 
-    MatShape* shape = &g_GameDataRes.shapes[this->shape_id];
-    MatShape* material = &g_GameDataRes.materials[this->material_id];
+    MatShape* shape = &GetGameDataRes().shapes[this->shape_id];
+    MatShape* material = &GetGameDataRes().materials[this->material_id];
     this->magic_volume = (int16_t)(material->data.magic_volume * shape->data.magic_volume);
 
     this->magic_volume -= TotalEffectPrice(this);
@@ -719,16 +719,16 @@ Armor::Armor(const std::string& name) : Item() {
 
     std::string base_name;
     std::string extra;
-    g_GameDataRes.SplitItemName(&extra, &name, &base_name);
+    GetGameDataRes().SplitItemName(&extra, &name, &base_name);
 
-    this->shape_id = g_GameDataRes.FindShapeIndex(&base_name, &base_name);
-    this->material_id = g_GameDataRes.FindMaterialIndex(&base_name, &base_name);
-    g_GameDataRes.StripMaterialPrefix(this->material_id, &base_name);
+    this->shape_id = GetGameDataRes().FindShapeIndex(&base_name, &base_name);
+    this->material_id = GetGameDataRes().FindMaterialIndex(&base_name, &base_name);
+    GetGameDataRes().StripMaterialPrefix(this->material_id, &base_name);
 
-    int32_t count = IntSize(g_GameDataRes.armors);
+    int32_t count = IntSize(GetGameDataRes().armors);
     int16_t item_data_id = 0;
     for (int32_t i = count - 1; i >= 1; i--) {
-        if (base_name == g_GameDataRes.armors[i].name) {
+        if (base_name == GetGameDataRes().armors[i].name) {
             item_data_id = (int16_t)i;
             break;
         }
@@ -763,7 +763,7 @@ Armor::Armor(const Armor* src) : Item(src) {
 // 54f634 (client: 53137d)
 void Armor::LoadInfo() {
     this->slot = 0;
-    this->world_equip = &g_GameDataRes.armors[this->itemDataID];
+    this->world_equip = &GetGameDataRes().armors[this->itemDataID];
 
     #ifndef A2CLIENT
     // bug_0012: equip values array can be empty (null m_pData) - skip the load
@@ -782,8 +782,8 @@ void Armor::LoadInfo() {
     }
 
     this->item_type = ItemType::EQUIPMENT;
-    MatShape* shape = &g_GameDataRes.shapes[this->shape_id];
-    MatShape* mat = &g_GameDataRes.materials[this->material_id];
+    MatShape* shape = &GetGameDataRes().shapes[this->shape_id];
+    MatShape* mat = &GetGameDataRes().materials[this->material_id];
 
     this->protections.absorption = (int16_t)((double)data->absorption * mat->data.absorption * shape->data.absorption);
     this->protections.defense = (int16_t)((double)data->defense * mat->data.defense * shape->data.defense + 0.5);
@@ -797,8 +797,8 @@ void Armor::LoadInfo() {
 
 // 550e26 (client: 5329b4)
 void Weapon::LoadEquipInfo(WorldEquip* params) {
-    MatShape* shape = &g_GameDataRes.shapes[this->shape_id];
-    MatShape* mat = &g_GameDataRes.materials[this->material_id];
+    MatShape* shape = &GetGameDataRes().shapes[this->shape_id];
+    MatShape* mat = &GetGameDataRes().materials[this->material_id];
 
     #ifndef A2CLIENT
     // bug_0013: equip values array can be empty (null m_pData) - skip the load
@@ -837,7 +837,7 @@ void Armor::Serialize(BinaryArchive& ar) {
         ar.Write(&this->slot, 1);
     } else {
         ar.Read(&this->slot, 1);
-        this->world_equip = &g_GameDataRes.armors[this->itemDataID];
+        this->world_equip = &GetGameDataRes().armors[this->itemDataID];
     }
 }
 
@@ -894,8 +894,8 @@ Item* Armor::Clone() {
 
 // 54f84d (client: 531584)
 int32_t Armor::CalcValue() {
-    double shape_price = g_GameDataRes.shapes[this->shape_id].data.price;
-    double material_price = g_GameDataRes.materials[this->material_id].data.price;
+    double shape_price = GetGameDataRes().shapes[this->shape_id].data.price;
+    double material_price = GetGameDataRes().materials[this->material_id].data.price;
     this->worth = (int32_t)((double)this->world_equip->Values()[0].price * material_price * shape_price + 0.5);
 
     int32_t total = 0;
@@ -950,21 +950,21 @@ Shield::Shield(const std::string& name) : Item() {
 
     std::string base_name;
     std::string extra;
-    g_GameDataRes.SplitItemName(&extra, &name, &base_name);
+    GetGameDataRes().SplitItemName(&extra, &name, &base_name);
 
-    this->shape_id = g_GameDataRes.FindShapeIndex(&base_name, &base_name);
-    this->material_id = g_GameDataRes.FindMaterialIndex(&base_name, &base_name);
-    g_GameDataRes.StripMaterialPrefix(this->material_id, &base_name);
+    this->shape_id = GetGameDataRes().FindShapeIndex(&base_name, &base_name);
+    this->material_id = GetGameDataRes().FindMaterialIndex(&base_name, &base_name);
+    GetGameDataRes().StripMaterialPrefix(this->material_id, &base_name);
 
     int32_t pos = StrFind(base_name, " Shield");
     if (pos > 0) {
         base_name = StrLeft(base_name, pos);
     }
 
-    int32_t count = IntSize(g_GameDataRes.shields);
+    int32_t count = IntSize(GetGameDataRes().shields);
     int16_t item_data_id = 0;
     for (int32_t i = count - 1; i >= 1; i--) {
-        if (base_name == g_GameDataRes.shields[i].name) {
+        if (base_name == GetGameDataRes().shields[i].name) {
             item_data_id = (int16_t)i;
             break;
         }
@@ -998,12 +998,12 @@ Shield::Shield(const Shield* src) : Item(src) {
 
 // 550183 (client: 531e2f)
 void Shield::LoadInfo() {
-    this->world_equip = &g_GameDataRes.shields[this->itemDataID];
+    this->world_equip = &GetGameDataRes().shields[this->itemDataID];
     this->item_type = ItemType::EQUIPMENT;
 
     EquipData* data = &this->world_equip->Values()[0];
-    MatShape* shape = &g_GameDataRes.shapes[this->shape_id];
-    MatShape* material = &g_GameDataRes.materials[this->material_id];
+    MatShape* shape = &GetGameDataRes().shapes[this->shape_id];
+    MatShape* material = &GetGameDataRes().materials[this->material_id];
 
     this->protections.absorption = (int16_t)((double)data->absorption * material->data.absorption * shape->data.absorption);
     this->protections.defense = (int16_t)((double)data->defense * material->data.defense * shape->data.defense + 0.5);
@@ -1024,7 +1024,7 @@ void Shield::Serialize(BinaryArchive& ar) {
     Item::Serialize(ar);
     this->protections.Serialize(ar);
     if (!ar.IsStoring()) {
-        this->world_equip = &g_GameDataRes.shields[this->itemDataID];
+        this->world_equip = &GetGameDataRes().shields[this->itemDataID];
     }
 }
 
@@ -1079,8 +1079,8 @@ Item* Shield::Clone() {
 
 // 5502c7 (client: 531f5c)
 int32_t Shield::CalcValue() {
-    double shape_price = g_GameDataRes.shapes[this->shape_id].data.price;
-    double material_price = g_GameDataRes.materials[this->material_id].data.price;
+    double shape_price = GetGameDataRes().shapes[this->shape_id].data.price;
+    double material_price = GetGameDataRes().materials[this->material_id].data.price;
     this->worth = (int32_t)((double)this->world_equip->Values()[0].price * material_price * shape_price + 0.5);
 
     int32_t total = 0;
@@ -1139,15 +1139,15 @@ Weapon::Weapon(const std::string& name) : Item() {
 
     std::string base_name;
     std::string extra;
-    g_GameDataRes.SplitItemName(&extra, &name, &base_name);
+    GetGameDataRes().SplitItemName(&extra, &name, &base_name);
 
-    this->shape_id = g_GameDataRes.FindShapeIndex(&base_name, &base_name);
-    this->material_id = g_GameDataRes.FindMaterialIndex(&base_name, &base_name);
+    this->shape_id = GetGameDataRes().FindShapeIndex(&base_name, &base_name);
+    this->material_id = GetGameDataRes().FindMaterialIndex(&base_name, &base_name);
 
-    int32_t count = IntSize(g_GameDataRes.weapons);
+    int32_t count = IntSize(GetGameDataRes().weapons);
     int16_t found = 0;
     for (int32_t i = count - 1; i >= 1; i--) {
-        if (base_name == g_GameDataRes.weapons[i].name) {
+        if (base_name == GetGameDataRes().weapons[i].name) {
             found = (int16_t)i;
             break;
         }
@@ -1179,7 +1179,7 @@ void Weapon::LoadInfo() {
     this->range = 1;
     this->imbued_spell = nullptr;
 
-    int32_t count = IntSize(g_GameDataRes.weapons);
+    int32_t count = IntSize(GetGameDataRes().weapons);
     if (this->material_id > material::none || this->itemDataID >= count) {
         std::string s;
         s = StrFormat("Invalid weapon %d %d - no such ID", (int)this->material_id, (int)this->itemDataID);
@@ -1187,7 +1187,7 @@ void Weapon::LoadInfo() {
         return;
     }
 
-    this->world_equip = &g_GameDataRes.weapons[this->itemDataID];
+    this->world_equip = &GetGameDataRes().weapons[this->itemDataID];
     this->item_type = ItemType::WEAPON;
     this->LoadEquipInfo(this->world_equip);
     this->CalcValue();
@@ -1229,7 +1229,7 @@ void Weapon::Serialize(BinaryArchive& ar) {
     } else {
         ar >> this->range;
         this->imbued_spell = (Spell*)ar.ReadObject(SERIAL_CLASS(Spell));
-        this->world_equip = &g_GameDataRes.weapons[this->itemDataID];
+        this->world_equip = &GetGameDataRes().weapons[this->itemDataID];
     }
 }
 
@@ -1353,8 +1353,8 @@ Item* Weapon::Clone() {
 
 // 550fa6 (client: 532b26)
 int32_t Weapon::CalcValue() {
-    double shape_price = g_GameDataRes.shapes[this->shape_id].data.price;
-    double material_price = g_GameDataRes.materials[this->material_id].data.price;
+    double shape_price = GetGameDataRes().shapes[this->shape_id].data.price;
+    double material_price = GetGameDataRes().materials[this->material_id].data.price;
     this->worth = (int32_t)((double)this->world_equip->Values()[0].price * material_price * shape_price + 0.5);
 
     int32_t total = 0;
@@ -1441,7 +1441,7 @@ void LoadItemNames() {
     for (int32_t i = 0; i < count; i++) {
         ItemId id = entry->id;
         if (id.slot == item_slot::magic_item) {
-            MagicItem* magic_item = &g_GameDataRes.magic_items[id.magic_item_id];
+            MagicItem* magic_item = &GetGameDataRes().magic_items[id.magic_item_id];
             *(int32_t*)&entry->data[1] = magic_item->Values()[0].shape; // Maybe `data` is actually `int32_t`?
         }
         g_ItemNamePktMap[id] = entry;

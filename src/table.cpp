@@ -351,8 +351,8 @@ void MonsterInfo::ParseValue(std::string str, int32_t type_id, int32_t* out_valu
     case 0x35: {
         *out_value = 0;
         if (!str.empty()) {
-            for (int32_t i = IntSize(g_GameDataRes.spells) - 1; i >= 1; i--) {
-                if (g_GameDataRes.spells[i].name == str) {
+            for (int32_t i = IntSize(GetGameDataRes().spells) - 1; i >= 1; i--) {
+                if (GetGameDataRes().spells[i].name == str) {
                     *out_value = i;
                     break;
                 }

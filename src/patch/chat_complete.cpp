@@ -276,12 +276,12 @@ bool IsAllDigits(const std::string& s) {
 const std::vector<std::string>& GetGameSummonNames() {
     static std::vector<std::string> names;
     if (names.empty()) {
-        for (const MonsterInfo& m : g_GameDataRes.monsters) {
+        for (const MonsterInfo& m : GetGameDataRes().monsters) {
             if (!m.name.empty()) {
                 names.push_back(m.name);
             }
         }
-        for (const HumanInfo& h : g_GameDataRes.humans) {
+        for (const HumanInfo& h : GetGameDataRes().humans) {
             if (!h.name.empty()) {
                 names.push_back(h.name);
             }

@@ -932,7 +932,7 @@ int32_t GameApp::InitInstance() {
     Cp866ToCp1251(TxtFile::AllLines[0x96], wintext);
     mwnd->SetWindowText(wintext);
 
-    g_GameDataRes.ParseWorldIn("World\\Data\\");
+    GetGameDataRes().ParseWorldIn("World\\Data\\");
 
     LoadItemNames();
     LoadFonts();
@@ -1273,7 +1273,7 @@ Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int3
             item = nullptr;
 
             do {
-                RollItemDataId(&g_GameDataRes.weapons, &shape_id, &material_id, &item_data_id, 2);
+                RollItemDataId(&GetGameDataRes().weapons, &shape_id, &material_id, &item_data_id, 2);
             } while (item_data_id == 0xD || item_data_id == 0xE);
             item = new Weapon(shape_id, material_id, item_data_id);
 
@@ -1292,7 +1292,7 @@ Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int3
             delete item;
             item = nullptr;
 
-            RollItemDataId(&g_GameDataRes.armors, &shape_id, &material_id, &item_data_id, 3);
+            RollItemDataId(&GetGameDataRes().armors, &shape_id, &material_id, &item_data_id, 3);
             item = new Armor(shape_id, material_id, item_data_id);
 
             if (attempts++ > 50) {
@@ -1310,7 +1310,7 @@ Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int3
             delete item;
             item = nullptr;
 
-            RollItemDataId(&g_GameDataRes.shields, &shape_id, &material_id, &item_data_id, 1);
+            RollItemDataId(&GetGameDataRes().shields, &shape_id, &material_id, &item_data_id, 1);
             item = new Shield(shape_id, material_id, item_data_id);
 
             if (attempts++ > 50) {

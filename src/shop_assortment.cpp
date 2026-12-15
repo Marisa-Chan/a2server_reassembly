@@ -133,21 +133,21 @@ Effect* __cdecl RollItemEffect(int32_t is_warrior, int32_t item_type, int32_t su
     while (attempts < max_attempts) {
         attempts++;
 
-        int32_t last_index = IntSize(g_GameDataRes.magics) - 1;
-        int32_t* last_slots = &g_GameDataRes.magics[last_index].Values()[0].in_warrior_weapon;
+        int32_t last_index = IntSize(GetGameDataRes().magics) - 1;
+        int32_t* last_slots = &GetGameDataRes().magics[last_index].Values()[0].in_warrior_weapon;
         int32_t total_weight = last_slots[column_index];
 
         int32_t roll = Random1N(total_weight);
 
         for (int32_t i = 1; i <= last_index; i++) {
-            if (g_GameDataRes.magics[i].name.empty()) {
+            if (GetGameDataRes().magics[i].name.empty()) {
                 continue;
             }
 
-            int32_t* prev_slots = &g_GameDataRes.magics[i - 1].Values()[0].in_warrior_weapon;
+            int32_t* prev_slots = &GetGameDataRes().magics[i - 1].Values()[0].in_warrior_weapon;
             int32_t prev_weight = prev_slots[column_index];
 
-            int32_t* curr_slots = &g_GameDataRes.magics[i].Values()[0].in_warrior_weapon;
+            int32_t* curr_slots = &GetGameDataRes().magics[i].Values()[0].in_warrior_weapon;
             int32_t curr_weight = curr_slots[column_index];
 
             if (roll > prev_weight && roll <= curr_weight) {
@@ -203,19 +203,19 @@ void ShopAssortment::GenerateAssortment(AssortGenParams* params) {
     this->max_cost = params->max_cost;
     this->flags = params->flags;
     if (this->flags.allow_warrior_weapons) {
-        this->AddItemsFlags(&g_GameDataRes.weapons, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_WARRIOR_WEAPONS);
+        this->AddItemsFlags(&GetGameDataRes().weapons, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_WARRIOR_WEAPONS);
     }
     if (this->flags.allow_mage_weapons) {
-        this->AddItemsFlags(&g_GameDataRes.weapons, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_MAGE_WEAPONS);
+        this->AddItemsFlags(&GetGameDataRes().weapons, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_MAGE_WEAPONS);
     }
     if (this->flags.allow_armors) {
-        this->AddItemsFlags(&g_GameDataRes.armors, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_ARMORS);
+        this->AddItemsFlags(&GetGameDataRes().armors, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_ARMORS);
     }
     if (this->flags.allow_shields) {
-        this->AddItemsFlags(&g_GameDataRes.shields, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_SHIELDS);
+        this->AddItemsFlags(&GetGameDataRes().shields, (this->flags.raw & AssortFlags::EQUIP_TYPES_CLEAR_MASK) | AssortFlags::ALLOW_SHIELDS);
     }
     if (this->flags.allow_consumables) {
-        this->AddMagicItems(&g_GameDataRes.magic_items);
+        this->AddMagicItems(&GetGameDataRes().magic_items);
     }
 }
 
@@ -292,8 +292,8 @@ void ShopAssortment::AddItems(std::vector<WorldEquip>* items, int32_t shape, int
             continue;
         }
 
-        double material_price = g_GameDataRes.materials[mat].data.price;
-        double shape_price = g_GameDataRes.shapes[shape].data.price;
+        double material_price = GetGameDataRes().materials[mat].data.price;
+        double shape_price = GetGameDataRes().shapes[shape].data.price;
 
         int32_t cost = (int32_t)((*items)[i].Values()[0].price * material_price * shape_price);
         if ((cost < this->min_cost || cost > this->max_cost) && is_magic == 0) {
@@ -368,7 +368,7 @@ void ShopAssortment::AddMagicItems(std::vector<MagicItem>* items) {
             continue;
         }
 
-        item->worth = g_GameDataRes.spells[spell_id].Values()[0].book_cost;
+        item->worth = GetGameDataRes().spells[spell_id].Values()[0].book_cost;
         if (item->worth < this->min_cost || item->worth > this->max_cost) {
             delete item;
             continue;

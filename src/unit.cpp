@@ -461,7 +461,7 @@ void Unit::Serialize(BinaryArchive& ar) {
         this->ownership_changed = packed.ownership_changed != 0 ? 1 : 0;
         this->summoned = packed.summoned != 0 ? 1 : 0;
         if (!this->IsHumanoid()) {
-            this->monster_info = &g_GameDataRes.monsters[this->itemDataID];
+            this->monster_info = &GetGameDataRes().monsters[this->itemDataID];
         } else {
             this->monster_info = nullptr;
         }
@@ -865,7 +865,7 @@ void Unit::ProcessEffects() {
                         }
                     }
                     if (this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) {
-                        SpellInfo* expected = &g_GameDataRes.spells[this->casting_spell->spell_id];
+                        SpellInfo* expected = &GetGameDataRes().spells[this->casting_spell->spell_id];
                         if (this->casting_spell->spell_info != expected) {
                             uint8_t sid = this->casting_spell->spell_id;
                             if (sid == 0 || sid >= 30) {
@@ -2266,26 +2266,26 @@ uint8_t Unit::GetSpellPower(uint8_t sphere) {
 void Unit::InitFromMonsterName(const std::string& name) {
     this->typeId = 0;
 
-    // Search for monster by name in g_GameDataRes.monsters array
+    // Search for monster by name in GetGameDataRes().monsters array
     int32_t idx = 26;
-    while (idx < IntSize(g_GameDataRes.monsters)) {
+    while (idx < IntSize(GetGameDataRes().monsters)) {
         if (idx == 30) { // Skip index 30 and jump to 63.
             idx = 63;
         }
-        if (name == g_GameDataRes.monsters[idx].name) {
+        if (name == GetGameDataRes().monsters[idx].name) {
             break;
         }
         idx++;
     }
 
-    if (idx >= IntSize(g_GameDataRes.monsters)) {
+    if (idx >= IntSize(GetGameDataRes().monsters)) {
         LogMessage("Invalid unit " + name + " created");
         return;
     }
 
     // Found monster - initialize unit
     this->itemDataID = idx;
-    this->monster_info = &g_GameDataRes.monsters[idx];
+    this->monster_info = &GetGameDataRes().monsters[idx];
 
     // Set base stats from monster data
     this->ApplyMonsterInfo(this->monster_info->Values());
@@ -2996,7 +2996,7 @@ void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
     }
     int32_t sphere = 0;
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0) {
-        sphere = g_GameDataRes.spells[spell_id].Values().data()->sphere;
+        sphere = GetGameDataRes().spells[spell_id].Values().data()->sphere;
     }
     this->AddExperience((int32_t)(unit->worth * 0.5), unit, sphere);
     if (!unit) {
@@ -3028,7 +3028,7 @@ void Humanoid::AwardDamageExperience(Unit* unit, uint32_t damage, int32_t spell_
     }
     int32_t sphere = 0;
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0) {
-        sphere = g_GameDataRes.spells[spell_id].Values().data()->sphere;
+        sphere = GetGameDataRes().spells[spell_id].Values().data()->sphere;
     }
     if (unit != nullptr && unit->pOwner != nullptr && unit->pOwner->is_ai) {
         int32_t xp = (int32_t)(unit->worth * 0.5 * damage / unit->hp_max + 1.0);
@@ -3040,12 +3040,12 @@ void Humanoid::AwardDamageExperience(Unit* unit, uint32_t damage, int32_t spell_
 void Humanoid::AwardCastExperience(Unit*, int32_t spell_id) {
     int32_t sphere = 0;
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0) {
-        sphere = g_GameDataRes.spells[spell_id].Values().data()->sphere;
+        sphere = GetGameDataRes().spells[spell_id].Values().data()->sphere;
     }
     if (sphere == 0) {
         return;
     }
-    int32_t mana_cost = g_GameDataRes.spells[spell_id].Values().data()->mana_cost;
+    int32_t mana_cost = GetGameDataRes().spells[spell_id].Values().data()->mana_cost;
     int32_t xp = (int32_t)(mana_cost * 0.5 + 0.5);
     this->AddExperience(xp, nullptr, sphere);
 }
@@ -3405,21 +3405,21 @@ void Human::InitFromName(std::string hname, int32_t is_hero, const char* unk) {
         }
     }
 
-    for (int i = 1; i < IntSize(g_GameDataRes.humans); ++i) {
-        if (hname != g_GameDataRes.humans[i].name) {
+    for (int i = 1; i < IntSize(GetGameDataRes().humans); ++i) {
+        if (hname != GetGameDataRes().humans[i].name) {
             continue;
         }
 
         this->itemDataID = static_cast<int16_t>(i);
-        this->monster_info = reinterpret_cast<MonsterInfo*>(&g_GameDataRes.humans[i]);
-        this->ApplyHumanInfo(g_GameDataRes.humans[i].Values());
-        const HumanInfoData& data = g_GameDataRes.humans[i].Values()[0];
+        this->monster_info = reinterpret_cast<MonsterInfo*>(&GetGameDataRes().humans[i]);
+        this->ApplyHumanInfo(GetGameDataRes().humans[i].Values());
+        const HumanInfoData& data = GetGameDataRes().humans[i].Values()[0];
 
         if (data.gender != -1) {
             is_female = data.gender;
         }
 
-        if (IntSize(g_GameDataRes.humans[i].Values()) > 24) {
+        if (IntSize(GetGameDataRes().humans[i].Values()) > 24) {
             uint16_t sid = static_cast<uint16_t>(data.server_id);
             if (sid > 10000) {
                 sid = static_cast<uint16_t>((sid / 10) % 1000);
@@ -3433,8 +3433,8 @@ void Human::InitFromName(std::string hname, int32_t is_hero, const char* unk) {
 
         if (load_equipment) {
             for (int32_t slot = 0; slot < 10; slot++) {
-                if (slot < IntSize(g_GameDataRes.humans[i].equipped_items)) {
-                    const std::string& item_name = g_GameDataRes.humans[i].equipped_items[slot];
+                if (slot < IntSize(GetGameDataRes().humans[i].equipped_items)) {
+                    const std::string& item_name = GetGameDataRes().humans[i].equipped_items[slot];
                     if (!item_name.empty()) {
                         if (slot == 0) {
                             this->UseItemOrStash(new Weapon(item_name));
@@ -3497,9 +3497,9 @@ void Human::Serialize(BinaryArchive& ar) {
     Humanoid::Serialize(ar);
     if (!ar.IsStoring()) {
         if (this->typeId < unit_type::hero_fighter_male) {
-            this->monster_info = reinterpret_cast<MonsterInfo*>(&g_GameDataRes.humans[this->itemDataID]);
+            this->monster_info = reinterpret_cast<MonsterInfo*>(&GetGameDataRes().humans[this->itemDataID]);
         } else {
-            this->monster_info = reinterpret_cast<MonsterInfo*>(&g_GameDataRes.humans[5]);
+            this->monster_info = reinterpret_cast<MonsterInfo*>(&GetGameDataRes().humans[5]);
         }
     }
 }

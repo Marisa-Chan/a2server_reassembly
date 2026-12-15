@@ -2293,7 +2293,7 @@ void World::ScriptOP_0x0b(TriggerAction* action) {
 
 // 5b3ed4 (client: 582044) - Add item to unit's inventory
 void World::ScriptOP_0x0c(TriggerAction* action) {
-    Item* item = g_GameDataRes.CreateItemById(action->item_id);
+    Item* item = GetGameDataRes().CreateItemById(action->item_id);
     if (item) {
         action->unit->inventory->PutItemIntoBagAtDefault(item);
     }

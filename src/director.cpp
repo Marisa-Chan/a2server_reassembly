@@ -209,7 +209,7 @@ bool Director::LoadGameData(std::string* error_out) {
     ScopedDirector guard(this);
 
     // Assign game_data before ParseWorldIn so ParseTxtFiles spell lookups
-    // via g_GameDataRes resolve against this tenant's instance.
+    // via GetGameDataRes() resolve against this tenant's instance.
     this->game_data = std::make_shared<GameDataRes>();
     int32_t rc = this->game_data->ParseWorldIn("World\\Data\\");
     if (rc != 0) {
