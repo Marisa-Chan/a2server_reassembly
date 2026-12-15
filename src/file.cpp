@@ -5,6 +5,7 @@
 #include <cstring>
 #include <string>
 
+#include "director.h"
 #include "util.h"
 #include "resource.h"
 
@@ -15,28 +16,9 @@ int __cdecl CalcFileChecksum(std::string filename) {
     int checksum = 0;
 
 #if !defined(A2CLIENT) && !defined(A2EDITOR)
-    // loading_map_bug hook (4F1D4A): resolve relative map paths against the server executable directory.
-    std::string open_path = filename;
-    const char* raw_name = filename.c_str();
-    const bool is_abs = (raw_name[0] != '\0' && raw_name[1] == ':') ||
-                        raw_name[0] == '\\' || raw_name[0] == '/';
-    if (!is_abs) {
-        char module_fn[MAX_PATH] = {};
-        if (GetModuleFileNameA(nullptr, module_fn, MAX_PATH - 1) > 0) {
-            std::string dir(module_fn);
-            size_t slash_fwd = dir.rfind('/');
-            size_t slash_bwd = dir.rfind('\\');
-            size_t k = slash_fwd;
-            if (k == std::string::npos || (slash_bwd != std::string::npos && k < slash_bwd)) {
-                k = slash_bwd;
-            }
-            if (k != std::string::npos) {
-                dir.erase(k + 1);
-                dir += raw_name;
-                open_path = dir.c_str();
-            }
-        }
-    }
+    // loading_map_bug hook (4F1D4A): resolve relative map paths against the tenant
+    // directory first, falling back to the server executable directory.
+    std::string open_path = ResolveTenantPath(filename, true);
     if (!file.Open(open_path.c_str(), BinaryFile::kRead) &&
         (open_path == filename || !file.Open(filename.c_str(), BinaryFile::kRead))) {
         return checksum;
@@ -71,6 +53,7 @@ int __cdecl CalcFileChecksum(std::string filename) {
 // 4e67ea (client: 4ebd1a)
 ResArchiveFile::ResArchiveFile() {
     this->file = nullptr;
+    this->owner = nullptr;
 }
 
 
@@ -107,7 +90,7 @@ bool ResArchiveFile::Open(const char* filename, uint32_t open_flags, FileExcepti
     char fbuf[1024];
     strcpy(fbuf, fname);
 
-    FatInfo* inf = Resources::ResFiles.GetFatInfo(fbuf);
+    FatInfo* inf = Resources::Active().GetFatInfo(fbuf);
     if (inf == nullptr) {
         if (out_cause != nullptr) {
             *out_cause = FileException::kFileNotFound;
@@ -116,6 +99,7 @@ bool ResArchiveFile::Open(const char* filename, uint32_t open_flags, FileExcepti
     }
 
     this->file = inf->file;
+    this->owner = inf->owner;
     this->offset = static_cast<int32_t>(inf->offset);
     this->size = static_cast<int32_t>(inf->size);
 
@@ -175,8 +159,10 @@ uint32_t ResArchiveFile::Read(void* lpBuf, uint32_t nCount) {
 
     int64_t read_offset = static_cast<int64_t>(this->offset) + this->position;
 
+    Resources* owner_res = (this->owner != nullptr) ? this->owner : &Resources::ResFiles;
+
     if (toRead == 0) {
-        Resources::ResFiles.ReadAt(this->file, read_offset, nullptr, 0);
+        owner_res->ReadAt(this->file, read_offset, nullptr, 0);
         return 0;
     }
 
@@ -186,7 +172,7 @@ uint32_t ResArchiveFile::Read(void* lpBuf, uint32_t nCount) {
         throw FileException(FileException::kEndOfFile);
     }
 
-    return Resources::ResFiles.ReadAt(this->file, read_offset, lpBuf, toRead);
+    return owner_res->ReadAt(this->file, read_offset, lpBuf, toRead);
 }
 
 // 4e6c68 (client: 4ec198)
@@ -202,8 +188,10 @@ void ResArchiveFile::Flush() {
 
 // 4e6cc6 (client: 4ec1f6)
 void ResArchiveFile::Close() {
-    Resources::ResFiles.CloseFile(this->file);
+    Resources* owner_res = (this->owner != nullptr) ? this->owner : &Resources::ResFiles;
+    owner_res->CloseFile(this->file);
     this->file = nullptr;
+    this->owner = nullptr;
 }
 
 // 4e6a97 (client: 4ebfc7)

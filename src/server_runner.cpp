@@ -282,6 +282,14 @@ bool ServerRunner::Initialize(std::string* error_out) {
         return false;
     }
 
+    if (!this->director_.InitResources(error_out)) {
+        return false;
+    }
+
+    if (!this->director_.LoadGameData(error_out)) {
+        return false;
+    }
+
     {
         std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
         this->snapshot_.server_id = this->director_.server_config.server_id;
@@ -636,6 +644,33 @@ ServerRunner* MultiTenantHost::AddTenant(const ServerRunnerOptions& options, ISe
 }
 
 bool MultiTenantHost::InitializeAll(std::string* error_out) {
+    // Detect tenants sharing the same config directory so default filenames
+    // like server_state.dat can be disambiguated per tenant without breaking
+    // per-directory layouts (e.g. Server1\server.cfg + Server2\server.cfg).
+    std::vector<std::string> dirs;
+    dirs.reserve(this->tenants_.size());
+    for (const auto& slot : this->tenants_) {
+        const std::string& raw_cfg = slot->runner->GetOptions().cfg_path;
+        std::string cfg = raw_cfg.empty() ? "server.cfg" : raw_cfg;
+        std::error_code ec;
+        std::filesystem::path parent = std::filesystem::absolute(std::filesystem::path(cfg), ec)
+            .lexically_normal().parent_path();
+        std::string dir = parent.empty() ? NormalizeDirectoryPath(GetExeDirectory())
+                                         : NormalizeDirectoryPath(parent.string());
+        dirs.push_back(dir);
+    }
+
+    for (size_t i = 0; i < this->tenants_.size(); ++i) {
+        bool shared = false;
+        for (size_t j = 0; j < this->tenants_.size(); ++j) {
+            if (i != j && _stricmp(dirs[i].c_str(), dirs[j].c_str()) == 0) {
+                shared = true;
+                break;
+            }
+        }
+        this->tenants_[i]->runner->SetSharedBaseDir(shared);
+    }
+
     for (auto& slot : this->tenants_) {
         std::string err;
         if (!slot->runner->Initialize(&err)) {

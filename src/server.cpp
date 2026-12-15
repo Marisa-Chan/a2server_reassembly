@@ -5701,7 +5701,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             int32_t file_start = packet_2dwords->param1;
 
             DiskFile f;
-            if (f.Open(this->current_map_name.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
+            std::string map_disk_path = ResolveTenantPath(this->current_map_name, true);
+            if (f.Open(map_disk_path.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
                 int32_t file_length = f.GetLength();
 #ifndef A2CLIENT
                 if (file_start < 0 || file_start > file_length) {

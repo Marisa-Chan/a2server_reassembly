@@ -10,6 +10,7 @@
 #include <string.h>
 #include <stdexcept>
 #include "file.h"
+#include "director.h"
 #ifndef A2EDITOR
 #include "patch/tangar_log.h"
 #endif
@@ -60,6 +61,17 @@ Resources::Resources() {
     this->AddPath(path);
 }
 
+Resources::Resources(Resources* fallback_res)
+    : fallback(fallback_res) {
+}
+
+Resources& Resources::Active() {
+    if (g_Director != nullptr && g_Director->resources != nullptr) {
+        return *g_Director->resources;
+    }
+    return Resources::ResFiles;
+}
+
 // 4e5e9f (client: 4eb3cf)
 Resources::~Resources() {
 
@@ -98,10 +110,10 @@ void Resources::AddResFile(const char* path) {
 
     for (int32_t i = 0; i < IntSize(this->search_paths); i++) {
         try {
-            char pbuf[256];
+            char pbuf[1024];
             strcpy(pbuf, this->search_paths[i].c_str());
             size_t len = strlen(pbuf);
-            if (pbuf[len - 1] != '\\' || pbuf[len - 2] != ':') {
+            if (len > 0 && pbuf[len - 1] != '\\' && pbuf[len - 1] != '/') {
                 strcat(pbuf, "\\");
             }
             strcat(pbuf, buf);
@@ -168,6 +180,62 @@ bool Resources::TryAddResFile(const char* path) {
     return false;
 }
 
+bool Resources::TryAddResFilePath(const char* file_path, const char* root_name_override) {
+    if (file_path == nullptr || file_path[0] == '\0') {
+        return false;
+    }
+
+    char buf[1024];
+    pathStrCpy(file_path, buf);
+
+    const char* stem_start = buf;
+    for (const char* p = buf; *p != '\0'; p++) {
+        if (*p == '\\' || *p == '/') {
+            stem_start = p + 1;
+        }
+    }
+    const char* dot = strrchr(stem_start, '.');
+
+    char check_buf[1024];
+    strcpy(check_buf, buf);
+    if (dot == nullptr) {
+        strcat(check_buf, ".res");
+    }
+    if (!FsIsRegularFile(check_buf)) {
+        return false;
+    }
+
+    char target_root[16];
+    if (root_name_override != nullptr && root_name_override[0] != '\0') {
+        std::strncpy(target_root, root_name_override, sizeof(target_root) - 1);
+        target_root[sizeof(target_root) - 1] = '\0';
+    } else {
+        size_t stem_len = (dot != nullptr) ? static_cast<size_t>(dot - stem_start) : strlen(stem_start);
+        if (stem_len >= sizeof(target_root)) {
+            stem_len = sizeof(target_root) - 1;
+        }
+        memcpy(target_root, stem_start, stem_len);
+        target_root[stem_len] = '\0';
+    }
+
+    for (int32_t i = 0; i < IntSize(this->res_files); i++) {
+        if (this->res_files[i] != nullptr && _stricmp(this->res_files[i]->root.name, target_root) == 0) {
+            return true;
+        }
+    }
+
+    try {
+        ResFile* rf = new ResFile(check_buf);
+        if (root_name_override != nullptr && root_name_override[0] != '\0') {
+            rf->root.SetName(target_root);
+        }
+        this->res_files.push_back(rf);
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
 
 
 
@@ -209,7 +277,7 @@ static bool TangarTestMapPath(const char* file);
 
 // 4e646d (client: 4eb99d)
 FatInfo* Resources::GetFatInfo(const char* fpath) {
-    std::lock_guard<std::recursive_mutex> lock(this->io_mutex);
+    std::unique_lock<std::recursive_mutex> lock(this->io_mutex);
     char buf[1024];
     pathStrCpy(fpath, buf);
 
@@ -233,6 +301,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
         FatInfo* inf = this->res_files[i]->GetFatInfo(buf);
         if (inf != nullptr) {
             if (inf != FATINFO_T1) {
+                inf->owner = this;
                 return inf;
             }
             break;
@@ -241,11 +310,11 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
 #if defined(A2CLIENT) || defined(A2EDITOR)
     for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
-        char dbuf[256];
+        char dbuf[1024];
         strcpy(dbuf, this->search_paths[i].c_str());
 
-        int ln = strlen(dbuf);
-        if (dbuf[ln - 1] != '\\' || dbuf[ln - 2] != ':') {
+        size_t ln = strlen(dbuf);
+        if (ln > 0 && dbuf[ln - 1] != '\\' && dbuf[ln - 1] != '/') {
             strcat(dbuf, "\\");
         }
 
@@ -284,6 +353,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             inf->file = cfile;
             inf->offset = 0;
             inf->size = static_cast<uint32_t>(cfile->GetLength());
+            inf->owner = this;
             return inf;
         }
     }
@@ -310,15 +380,21 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     }
 #endif
 
+    if (this->fallback != nullptr) {
+        Resources* fb = this->fallback;
+        lock.unlock();
+        return fb->GetFatInfo(fpath);
+    }
+
     return nullptr;
 #else
     DiskFile* cfile = new DiskFile();
     for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
-        char dbuf[256];
+        char dbuf[1024];
         strcpy(dbuf, this->search_paths[i].c_str());
 
-        int ln = strlen(dbuf);
-        if (dbuf[ln - 1] != '\\' || dbuf[ln - 2] != ':') {
+        size_t ln = strlen(dbuf);
+        if (ln > 0 && dbuf[ln - 1] != '\\' && dbuf[ln - 1] != '/') {
             strcat(dbuf, "\\");
         }
 
@@ -336,11 +412,18 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             inf->file = cfile;
             inf->offset = 0;
             inf->size = static_cast<uint32_t>(cfile->GetLength());
+            inf->owner = this;
             return inf;
         }
     }
 
     delete cfile;
+
+    if (this->fallback != nullptr) {
+        Resources* fb = this->fallback;
+        lock.unlock();
+        return fb->GetFatInfo(fpath);
+    }
 
     return nullptr;
 #endif
@@ -357,13 +440,21 @@ uint32_t Resources::ReadAt(BinaryFile* fil, int64_t offset, void* lpBuf, uint32_
 
 // 4e6763 (client: 4ebc93)
 void Resources::CloseFile(BinaryFile* fil) {
-    std::lock_guard<std::recursive_mutex> lock(this->io_mutex);
-    for (int i = 0; i < IntSize(this->files); i++) {
-        if (this->files[i] == fil) {
-            delete fil;
-            VecRemoveAt(this->files, i);
-            break;
+    if (fil == nullptr) {
+        return;
+    }
+    {
+        std::lock_guard<std::recursive_mutex> lock(this->io_mutex);
+        for (int i = 0; i < IntSize(this->files); i++) {
+            if (this->files[i] == fil) {
+                delete fil;
+                VecRemoveAt(this->files, i);
+                return;
+            }
         }
+    }
+    if (this->fallback != nullptr) {
+        this->fallback->CloseFile(fil);
     }
 }
 
@@ -378,8 +469,7 @@ void Resources::MarkFileSubstituted(const char* fname) {
     }
 }
 
-// 4e632d (client: 4eb85d)
-void Resources::MarkSubstitutedFiles(const char* fname) {
+void Resources::MarkSubstitutedFilesFrom(const char* fname) {
     FILE* f = fopen(fname, "r");
     if (!f) {
         return;
@@ -397,9 +487,14 @@ void Resources::MarkSubstitutedFiles(const char* fname) {
             *pc = 0;
         }
 
-        ResFiles.MarkFileSubstituted(bufline);
+        this->MarkFileSubstituted(bufline);
     }
     fclose(f);
+}
+
+// 4e632d (client: 4eb85d)
+void Resources::MarkSubstitutedFiles(const char* fname) {
+    ResFiles.MarkSubstitutedFilesFrom(fname);
 }
 
 
@@ -409,7 +504,7 @@ void Resources::MarkSubstitutedFiles(const char* fname) {
 ResFile::ResFile(const char* fpath) {
     this->modify_fat = nullptr;
 
-    char buf[260];
+    char buf[1024];
     strcpy(buf, fpath);
 
     char* fname = buf;

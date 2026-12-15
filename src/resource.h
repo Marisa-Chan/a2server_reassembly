@@ -11,10 +11,13 @@
 #include "core/binary_file.h"
 
 
+struct Resources;
+
 struct FatInfo {
     BinaryFile* file;
     uint32_t offset;
     uint32_t size;
+    Resources* owner = nullptr;
 };
 
 #define FATINFO_T1   ((FatInfo*)1)
@@ -160,25 +163,30 @@ struct Resources {
     std::vector<std::string> search_paths;
     std::vector<BinaryFile*> files;
     std::recursive_mutex io_mutex;
+    Resources* fallback = nullptr;
 
     Resources(); // 4e5e06 (client: 4eb336)
+    explicit Resources(Resources* fallback_res);
     ~Resources(); // 4e5e9f (client: 4eb3cf)
 
 
     void AddPath(const char* path); // 4e6273 (client: 4eb7a3)
     void AddResFile(const char* path); // 4e605a (client: 4eb58a)
     bool TryAddResFile(const char* path);
+    bool TryAddResFilePath(const char* file_path, const char* root_name_override = nullptr);
 
     FatInfo* GetFatInfo(const char* fpath); // 4e646d (client: 4eb99d)
     uint32_t ReadAt(BinaryFile* fil, int64_t offset, void* lpBuf, uint32_t toRead);
     void CloseFile(BinaryFile* fil); // 4e6763 (client: 4ebc93)
     void MarkFileSubstituted(const char* fpath); // 4e6409 (client: 4eb939)
+    void MarkSubstitutedFilesFrom(const char* fpath);
 
     static void MarkSubstitutedFiles(const char* fpath); // 4e632d (client: 4eb85d)
     static uint16_t GetPathType(const char* path); // 4e6de0 (client: 4ec310)
     static void StaticAddPath(const char* path); // 4e6242 (client: 4eb772)
     static void StaticAddResFile(const char* path); // 4e6211 (client: 4eb741)
     static bool TryStaticAddResFile(const char* path);
+    static Resources& Active();
 
     static Resources ResFiles;
 };
