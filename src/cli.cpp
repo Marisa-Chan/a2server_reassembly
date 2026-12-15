@@ -468,7 +468,22 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
 }
 #else
 // Options accepted only by dedicated server executables (rea2sp / rea2st).
-bool ParseServerOption(int32_t /*argc*/, const char* const* /*argv*/, int32_t* /*index*/, const ParsedToken& /*tok*/, CliOptions* /*out*/) {
+bool ParseServerOption(int32_t argc, const char* const* argv, int32_t* index, const ParsedToken& tok, CliOptions* out) {
+    const std::string& k = tok.key_lower;
+
+    if (k == "hat") {
+        out->run_hat = true;
+        if (tok.has_inline_value) {
+            out->hat_cfg_path = tok.inline_value;
+        } else if (*index + 1 < argc && argv[*index + 1] != nullptr && argv[*index + 1][0] != '-') {
+            ++(*index);
+            out->hat_cfg_path = argv[*index];
+        } else {
+            out->hat_cfg_path = "redhat.cfg";
+        }
+        return true;
+    }
+
     return false;
 }
 #endif
@@ -566,6 +581,7 @@ void PrintCliUsage(FILE* stream) {
         "  -h, --help                 Show this help and exit\n"
         "  -console, --console        Attach or open a debug console window\n"
         "  --headless                 Run without a Win32 control window\n"
+        "  --hat [cfg]                Run embedded HAT server alongside tenant(s) (default: redhat.cfg; rea2st only)\n"
         "  --net-log <dir>            Write network debug logs into <dir>\n"
         "  -cfg <path>                Server config file path (repeatable for multi-tenant; default: server.cfg)\n"
         "  -map <name>                Auto-select map name\n"

@@ -15,6 +15,7 @@
 #ifndef A2CLIENT
 #include "patch/build_version.h"
 #ifdef A2TANGAR_HAT
+#include "hat/hat_runner.h"
 #include "patch/server_icon.h"
 #endif
 #endif
@@ -356,19 +357,34 @@ Win32ServerUI::Win32ServerUI(ServerControls& controls)
     : controls_(&controls), control_dlg_(&controls, this) {
 }
 
-Win32ServerUI::Win32ServerUI(MultiTenantHost& multi_host)
-    : multi_host_(&multi_host), control_dlg_(nullptr, this) {
+Win32ServerUI::Win32ServerUI(MultiTenantHost& multi_host, HatRunner* hat_runner)
+    : multi_host_(&multi_host), hat_runner_(hat_runner), control_dlg_(nullptr, this) {
 }
 
 Win32ServerUI::~Win32ServerUI() {
     this->Destroy();
 }
 
+bool Win32ServerUI::IsHatTabSelected() const {
+    return this->hat_runner_ != nullptr && this->active_tenant_index_ == 0;
+}
+
+size_t Win32ServerUI::TotalTabCount() const {
+    size_t count = (this->multi_host_ != nullptr) ? this->multi_host_->TenantCount() : 0;
+    if (this->hat_runner_ != nullptr) {
+        count += 1;
+    }
+    return count;
+}
+
 ServerRunner* Win32ServerUI::ActiveTenant() const {
-    if (this->multi_host_ == nullptr) {
+    if (this->multi_host_ == nullptr || this->IsHatTabSelected()) {
         return nullptr;
     }
-    return this->multi_host_->GetTenant(this->active_tenant_index_);
+    size_t tenant_idx = (this->hat_runner_ != nullptr)
+        ? (this->active_tenant_index_ - 1)
+        : this->active_tenant_index_;
+    return this->multi_host_->GetTenant(tenant_idx);
 }
 
 void Win32ServerUI::ActionSpeedDown() {
@@ -651,7 +667,7 @@ void Win32ServerUI::CreateChildControls() {
     HINSTANCE hinst = ::GetModuleHandleA(nullptr);
     HGDIOBJ ui_font = ::GetStockObject(DEFAULT_GUI_FONT);
 
-    if (this->multi_host_ != nullptr && this->multi_host_->TenantCount() > 0) {
+    if (this->multi_host_ != nullptr && this->TotalTabCount() > 0) {
         this->tenant_tab_hwnd_ = ::CreateWindowExA(
             0, WC_TABCONTROLA, "",
             WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS,
@@ -720,24 +736,30 @@ void Win32ServerUI::UpdateMultiTenantTabLabels() {
     }
 
     int32_t existing = static_cast<int32_t>(::SendMessageA(this->tenant_tab_hwnd_, TCM_GETITEMCOUNT, 0, 0));
-    const size_t count = this->multi_host_->TenantCount();
-    for (size_t i = 0; i < count; ++i) {
+    std::vector<std::string> labels;
+    if (this->hat_runner_ != nullptr) {
+        labels.push_back("HAT");
+    }
+    const size_t tenant_count = this->multi_host_->TenantCount();
+    for (size_t i = 0; i < tenant_count; ++i) {
         ServerRunner* runner = this->multi_host_->GetTenant(i);
         uint32_t sid = (runner != nullptr) ? runner->GetSnapshot().server_id : 0;
-        std::string label = (sid != 0)
+        labels.push_back((sid != 0)
             ? StrFormat("Server %u", sid)
-            : StrFormat("Server #%zu", i + 1);
+            : StrFormat("Server #%zu", i + 1));
+    }
 
+    for (size_t i = 0; i < labels.size(); ++i) {
         TCITEMA item = {};
         item.mask = TCIF_TEXT;
-        item.pszText = const_cast<char*>(label.c_str());
+        item.pszText = const_cast<char*>(labels[i].c_str());
         if (static_cast<int32_t>(i) < existing) {
             ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
         } else {
             ::SendMessageA(this->tenant_tab_hwnd_, TCM_INSERTITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
         }
     }
-    if (count > 0) {
+    if (!labels.empty()) {
         ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETCURSEL, static_cast<WPARAM>(this->active_tenant_index_), 0);
     }
 }
@@ -1083,7 +1105,11 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
             }
         } else if (LOWORD(wParam) == kCtrlIdPlayersListBox && HIWORD(wParam) == LBN_SELCHANGE) {
             if (self->multi_host_ != nullptr) {
-                self->RefreshSelectedPlayerDetailsFromCache();
+                if (self->IsHatTabSelected()) {
+                    self->RefreshHatServerDetailsFromCache();
+                } else {
+                    self->RefreshSelectedPlayerDetailsFromCache();
+                }
                 self->RefreshControlStates();
             }
             return 0;
@@ -1212,7 +1238,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
 }
 
 void Win32ServerUI::SelectTenant(size_t index) {
-    if (this->multi_host_ == nullptr || index >= this->multi_host_->TenantCount()) {
+    if (this->multi_host_ == nullptr || index >= this->TotalTabCount()) {
         return;
     }
 
@@ -1223,6 +1249,7 @@ void Win32ServerUI::SelectTenant(size_t index) {
     this->last_player_details_text_.clear();
     this->players_list_dirty_ = true;
 
+    const bool is_hat = this->IsHatTabSelected();
     if (this->tenant_tab_hwnd_ != nullptr) {
         ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETCURSEL, static_cast<WPARAM>(index), 0);
     }
@@ -1235,6 +1262,15 @@ void Win32ServerUI::SelectTenant(size_t index) {
     if (this->players_list_box_hwnd_ != nullptr) {
         ::SendMessageA(this->players_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
     }
+    if (this->command_edit_hwnd_ != nullptr) {
+        ::EnableWindow(this->command_edit_hwnd_, is_hat ? FALSE : TRUE);
+    }
+    if (this->log_tab_chat_hwnd_ != nullptr) {
+        ::EnableWindow(this->log_tab_chat_hwnd_, is_hat ? FALSE : TRUE);
+    }
+    if (is_hat) {
+        this->SetLogCategory(ServerLogCategory::kGeneric);
+    }
     if (this->control_dlg_.IsShown()) {
         this->control_dlg_.RefreshDefaultShutdownDelay();
     }
@@ -1243,7 +1279,28 @@ void Win32ServerUI::SelectTenant(size_t index) {
     this->RefreshActiveTenant();
 }
 
+void Win32ServerUI::DrainHatLogs() {
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    if (this->hat_runner_ == nullptr || this->log_list_box_hwnd_ == nullptr) {
+        return;
+    }
+    std::vector<HatLogEntry> entries = this->hat_runner_->GetLogsSince(this->last_log_seq_);
+    for (const HatLogEntry& entry : entries) {
+        LRESULT idx = ::SendMessageA(
+            this->log_list_box_hwnd_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(entry.text.c_str()));
+        ::SendMessageA(this->log_list_box_hwnd_, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+        if (entry.seq > this->last_log_seq_) {
+            this->last_log_seq_ = entry.seq;
+        }
+    }
+#endif
+}
+
 void Win32ServerUI::DrainActiveTenantLogs() {
+    if (this->IsHatTabSelected()) {
+        this->DrainHatLogs();
+        return;
+    }
     ServerRunner* tenant = this->ActiveTenant();
     if (tenant == nullptr) {
         return;
@@ -1256,6 +1313,97 @@ void Win32ServerUI::DrainActiveTenantLogs() {
             this->last_log_seq_ = entry.seq;
         }
     }
+}
+
+void Win32ServerUI::RefreshHatServerDetailsFromCache() {
+    if (this->hwnd_ == nullptr) {
+        return;
+    }
+    int32_t sel = this->GetSelectedPlayerIndex();
+    std::string next_text;
+    if (sel >= 0 && static_cast<size_t>(sel) < this->cached_hat_server_details_.size()) {
+        next_text = this->cached_hat_server_details_[static_cast<size_t>(sel)];
+    }
+    if (this->players_list_dirty_ || next_text != this->last_player_details_text_) {
+        this->last_player_details_text_ = next_text;
+        ::SetDlgItemTextA(this->hwnd_, kCtrlIdServerInfo, next_text.c_str());
+    }
+}
+
+void Win32ServerUI::RefreshHatTab() {
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    if (this->hat_runner_ == nullptr || this->hwnd_ == nullptr) {
+        return;
+    }
+
+    this->DrainHatLogs();
+
+    HatUiSnapshot snap = this->hat_runner_->GetSnapshot();
+    if (!this->closing_multi_tenant_) {
+        std::string title = StrFormat(
+            "Red Hat - %s:%u (srv :%u) [%s]",
+            snap.listen_address.c_str(), snap.client_port, snap.server_port, snap.db_type.c_str());
+        if (title != this->last_window_title_) {
+            this->last_window_title_ = title;
+            this->SetTitle(title.c_str());
+        }
+    }
+
+    uint32_t online_servers = 0;
+    std::vector<std::string> next_labels;
+    std::vector<std::string> next_details;
+    next_labels.reserve(snap.servers.size());
+    next_details.reserve(snap.servers.size());
+
+    for (const HatServerSummary& srv : snap.servers) {
+        if (srv.active) {
+            ++online_servers;
+        }
+        const char* state_tag = srv.active ? "ON" : (srv.connected ? "INIT" : "OFF");
+        next_labels.push_back(StrFormat("[%s] #%u %s (%u)", state_tag, srv.server_id, srv.name.c_str(), srv.player_count));
+
+        std::string det = StrFormat(
+            "Server ID: %u\r\nName: %s\r\nAddress: %s\r\nStatus: %s",
+            srv.server_id, srv.name.c_str(), srv.address.c_str(),
+            srv.active ? "Online" : (srv.connected ? "Connected" : "Offline"));
+        if (srv.active) {
+            det += StrFormat("\r\nMap: %s\r\nPlayers (%u):", srv.map_name.c_str(), srv.player_count);
+            for (const std::string& p : srv.player_names) {
+                det += "\r\n  " + p;
+            }
+        }
+        next_details.push_back(std::move(det));
+    }
+
+    std::string next_status = StrFormat(
+        "HAT %s:%u (servers :%u) | DB: %s | Servers: %u/%zu online | Players: %u",
+        snap.listen_address.c_str(), snap.client_port, snap.server_port,
+        snap.db_type.c_str(), online_servers, snap.servers.size(), snap.total_players);
+    if (this->players_list_dirty_ || next_status != this->last_status_text_) {
+        this->last_status_text_ = next_status;
+        ::SetDlgItemTextA(this->hwnd_, kCtrlIdMapStatus, next_status.c_str());
+    }
+
+    bool list_changed = this->players_list_dirty_ || (next_labels != this->cached_hat_server_labels_);
+    this->cached_hat_server_labels_ = std::move(next_labels);
+    this->cached_hat_server_details_ = std::move(next_details);
+    if (list_changed && this->players_list_box_hwnd_ != nullptr) {
+        int32_t prev_sel = this->GetSelectedPlayerIndex();
+        ::SendMessageA(this->players_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
+        for (const std::string& lbl : this->cached_hat_server_labels_) {
+            ::SendMessageA(this->players_list_box_hwnd_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(lbl.c_str()));
+        }
+        if (!this->cached_hat_server_labels_.empty()) {
+            int32_t target = (prev_sel >= 0 && static_cast<size_t>(prev_sel) < this->cached_hat_server_labels_.size())
+                ? prev_sel
+                : 0;
+            ::SendMessageA(this->players_list_box_hwnd_, LB_SETCURSEL, static_cast<WPARAM>(target), 0);
+        }
+    }
+    this->RefreshHatServerDetailsFromCache();
+    this->players_list_dirty_ = false;
+    this->RefreshControlStates();
+#endif
 }
 
 void Win32ServerUI::RefreshSelectedPlayerDetailsFromCache() {
@@ -1276,6 +1424,10 @@ void Win32ServerUI::RefreshSelectedPlayerDetailsFromCache() {
 }
 
 void Win32ServerUI::RefreshActiveTenant() {
+    if (this->IsHatTabSelected()) {
+        this->RefreshHatTab();
+        return;
+    }
     ServerRunner* tenant = this->ActiveTenant();
     if (tenant == nullptr || this->hwnd_ == nullptr) {
         return;
@@ -1361,11 +1513,11 @@ int32_t Win32ServerUI::RunMultiTenantMessageLoop() {
     return static_cast<int32_t>(msg.wParam);
 }
 
-int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show) {
+int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show, HatRunner* hat_runner) {
     constexpr int32_t kDefaultMultiTenantWidth = 640;
     constexpr int32_t kDefaultMultiTenantHeight = 786;
 
-    Win32ServerUI ui(host);
+    Win32ServerUI ui(host, hat_runner);
     if (!ui.Create(nullptr, kDefaultMultiTenantWidth, kDefaultMultiTenantHeight)) {
         return 1;
     }
@@ -1373,6 +1525,13 @@ int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show) {
     host.SetNotifyCallbackAll([&ui]() {
         ui.SignalTenantUpdate();
     });
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    if (hat_runner != nullptr) {
+        hat_runner->SetNotifyCallback([&ui]() {
+            ui.SignalTenantUpdate();
+        });
+    }
+#endif
 
     ui.SelectTenant(0);
     ui.Show(cmd_show);
@@ -1381,6 +1540,11 @@ int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show) {
     ui.RunMultiTenantMessageLoop();
 
     host.SetNotifyCallbackAll(nullptr);
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    if (hat_runner != nullptr) {
+        hat_runner->SetNotifyCallback(nullptr);
+    }
+#endif
     host.RequestStopAll();
     return host.WaitAll();
 }

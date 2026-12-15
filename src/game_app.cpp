@@ -48,6 +48,7 @@
 #endif
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
 #include "patch/server_icon.h"
+#include "hat/hat_runner.h"
 #endif
 
 GameApp GameApp::theApp;
@@ -1460,7 +1461,7 @@ BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
     return FALSE;
 }
 
-void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs) {
+void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs, bool skip_thresholds_load = false) {
     g_IsServer = 1;
     tangar_crash::SetExceptionFilter();
 
@@ -1536,11 +1537,15 @@ void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs) {
     InitCpuAndDistTables();
 
 #ifdef A2TANGAR_HAT
-    try {
-        thresholds::thresholds.LoadFromFile(thresholds::ResolveThresholdsFile());
-    } catch (const thresholds::ParseException& error) {
-        log_format("Loading thresholds failed: %s\n", error.what());
+    if (!skip_thresholds_load) {
+        try {
+            thresholds::thresholds.LoadFromFile(thresholds::ResolveThresholdsFile());
+        } catch (const thresholds::ParseException& error) {
+            log_format("Loading thresholds failed: %s\n", error.what());
+        }
     }
+#else
+    (void)skip_thresholds_load;
 #endif
 
     ReadFileToString("main\\text\\help.txt", &g_HelpStr);
@@ -1586,17 +1591,61 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     if (cfgs.empty()) {
         cfgs.push_back("server.cfg");
     }
-    InitSharedDedicatedServerData(cfgs);
     const bool is_multi = cfgs.size() > 1;
-    const bool use_window = is_multi && !g_Cli.headless;
+    const bool run_hat = g_Cli.run_hat;
+    const bool use_window = (is_multi || run_hat) && !g_Cli.headless;
     const bool echo_console = g_Cli.console || (!use_window && GetConsoleWindow() != nullptr);
 
+#ifndef A2TANGAR_HAT
+    if (run_hat) {
+        const char* msg = "Embedded --hat mode is only supported in rea2st.exe.";
+        std::fprintf(stderr, "%s\n", msg);
+        std::fflush(stderr);
+        if (use_window) {
+            ::MessageBoxA(nullptr, msg, "Allods 2 Server", MB_OK | MB_ICONERROR);
+        }
+        return 1;
+    }
+#endif
+
+    InitSharedDedicatedServerData(cfgs, run_hat);
+
     if (echo_console && GetConsoleWindow() != nullptr) {
-        std::string title = is_multi
-            ? StrFormat("Allods 2 Multi-Tenant Server (%zu instances)", cfgs.size())
-            : "Allods 2 Dedicated Server (headless)";
+        std::string title;
+        if (run_hat) {
+            title = StrFormat("Allods 2 HAT + Server (%zu instance%s)", cfgs.size(), cfgs.size() == 1 ? "" : "s");
+        } else if (is_multi) {
+            title = StrFormat("Allods 2 Multi-Tenant Server (%zu instances)", cfgs.size());
+        } else {
+            title = "Allods 2 Dedicated Server (headless)";
+        }
         SetConsoleTitleA(title.c_str());
     }
+
+    HatRunner* hat_ptr = nullptr;
+#ifdef A2TANGAR_HAT
+    std::unique_ptr<HatRunner> hat;
+    if (run_hat) {
+        HatRunnerOptions hat_opts;
+        hat_opts.cfg_path = g_Cli.hat_cfg_path.empty() ? "redhat.cfg" : g_Cli.hat_cfg_path;
+        hat_opts.echo_console = echo_console;
+        hat_opts.init_winsock = false; // WSAStartup already called in InitSharedDedicatedServerData
+        hat = std::make_unique<HatRunner>(hat_opts);
+
+        std::string hat_error;
+        if (!hat->Initialize(&hat_error)) {
+            std::fprintf(stderr, "Failed to start HAT: %s\n", hat_error.c_str());
+            std::fflush(stderr);
+            if (use_window) {
+                ::MessageBoxA(nullptr, hat_error.c_str(), "Allods 2 HAT", MB_OK | MB_ICONERROR);
+            }
+            CleanupSharedDedicatedServerData();
+            return 1;
+        }
+        hat->Start();
+        hat_ptr = hat.get();
+    }
+#endif
 
     MultiTenantHost host;
     for (const std::string& cfg : cfgs) {
@@ -1616,6 +1665,12 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         if (use_window) {
             ::MessageBoxA(nullptr, init_error.c_str(), "Allods 2 Server", MB_OK | MB_ICONERROR);
         }
+#ifdef A2TANGAR_HAT
+        if (hat != nullptr) {
+            hat->RequestStop();
+            hat->Wait();
+        }
+#endif
         CleanupSharedDedicatedServerData();
         return 1;
     }
@@ -1623,10 +1678,19 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     g_ActiveMultiTenantHost = &host;
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
 
-    int rc = use_window ? RunMultiTenantWin32Window(host, nCmdShow) : host.WaitAll();
+    int rc = use_window ? RunMultiTenantWin32Window(host, nCmdShow, hat_ptr) : host.WaitAll();
 
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
     g_ActiveMultiTenantHost = nullptr;
+
+    // Shut down HAT only after every tenant has exited and returned its characters.
+#ifdef A2TANGAR_HAT
+    if (hat != nullptr) {
+        hat->RequestStop();
+        hat->Wait();
+    }
+#endif
+
     CleanupSharedDedicatedServerData();
     return rc;
 }
@@ -1639,7 +1703,7 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
     this->m_nCmdShow = nCmdShow;
 
 #ifndef A2CLIENT
-    if (g_Cli.headless || g_Cli.IsMultiTenant()) {
+    if (g_Cli.headless || g_Cli.IsMultiTenant() || g_Cli.run_hat) {
         return RunHeadlessOrMultiTenantServer(nCmdShow);
     }
 #endif

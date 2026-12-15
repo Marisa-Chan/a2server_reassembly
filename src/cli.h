@@ -25,6 +25,8 @@ struct CliOptions {
     bool perf = false;              // -perf, --perf
     bool window = false;            // -window, --window
     bool headless = false;          // -headless, --headless (dedicated server without Win32 window)
+    bool run_hat = false;           // --hat [cfg], --hat=<cfg> (run embedded HAT in rea2st)
+    std::string hat_cfg_path;       // HAT config path (defaults to redhat.cfg)
     bool save_on_server = false;    // -saveonserver
     bool internet_server = false;   // -internetserver
 

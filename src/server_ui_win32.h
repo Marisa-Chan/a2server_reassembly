@@ -11,6 +11,7 @@
 
 #include "server_ui.h"
 
+class HatRunner;
 class MultiTenantHost;
 class ServerRunner;
 class Win32ServerUI;
@@ -61,7 +62,7 @@ private:
 class Win32ServerUI : public IServerUI {
 public:
     explicit Win32ServerUI(ServerControls& controls);
-    explicit Win32ServerUI(MultiTenantHost& multi_host);
+    explicit Win32ServerUI(MultiTenantHost& multi_host, HatRunner* hat_runner = nullptr);
     ~Win32ServerUI() override;
 
     // Operator actions & state queries (work in both single-tenant and multi-tenant modes).
@@ -122,11 +123,17 @@ private:
     void HandleSizing(uint32_t side, LPRECT rect); // 495ab2 (client: none)
     void HandleNcCursor(uint32_t hit_test); // 495b9c / 495c6e (client: none)
     ServerRunner* ActiveTenant() const;
+    bool IsHatTabSelected() const;
+    size_t TotalTabCount() const;
     void RefreshSelectedPlayerDetailsFromCache();
+    void RefreshHatTab();
+    void RefreshHatServerDetailsFromCache();
+    void DrainHatLogs();
     void UpdateMultiTenantTabLabels();
 
     ServerControls* controls_ = nullptr;
     MultiTenantHost* multi_host_ = nullptr;
+    HatRunner* hat_runner_ = nullptr;
     MainWindow* owner_ = nullptr;
     HWND hwnd_ = nullptr;
     HWND tenant_tab_hwnd_ = nullptr;
@@ -149,6 +156,8 @@ private:
     bool players_list_dirty_ = true;
     std::vector<ServerPlayerEntry> cached_players_;
     std::unordered_map<uint16_t, ServerPlayerDetails> cached_player_details_;
+    std::vector<std::string> cached_hat_server_labels_;
+    std::vector<std::string> cached_hat_server_details_;
     std::atomic<bool> notify_pending_{false};
     bool closing_multi_tenant_ = false;
 
@@ -162,5 +171,6 @@ private:
 };
 
 // Create and run a multi-tenant Win32 control window for `host` (with one tab
-// per tenant at the top). Blocks until the window closes and all tenants stop.
-int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show);
+// per tenant at the top, plus an optional HAT tab when `hat_runner` is non-null).
+// Blocks until the window closes and all tenants stop.
+int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show, HatRunner* hat_runner = nullptr);
