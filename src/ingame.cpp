@@ -34,7 +34,6 @@ std::vector<UnitGfxFile*> g_UnitGfxFiles; //665118
 
 CGamePalette* g_pal_projectiles; //665490
 
-int32_t g_TerrainHidden = 0; //660f68
 int32_t g_ShowFps = 0; //660f6c
 SessionError g_GameStatusCode = SESSION_ERROR_NONE; //660f8c
 int32_t g_JoinState = 0; //660f90
@@ -312,11 +311,3 @@ CSprite256* ProjectileInfo::GetSpriteB() {
     }
     return this->sprite2;
 }
-
-
-
-
-
-
-
-

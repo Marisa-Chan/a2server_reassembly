@@ -17,7 +17,6 @@ class UnitGfxFile;
 
 extern SessionError g_GameStatusCode;
 extern int32_t g_JoinState;
-extern int32_t g_TerrainHidden; //660f68
 extern int32_t g_ShowFps; //660f6c
 extern int32_t g_ShowNetStats; //660f70
 extern int32_t g_SpellOffensive[24]; //62f908

@@ -26,10 +26,6 @@ extern int64_t stopwatch_start; // time_t of the last stopwatch restart
 // World-view scroll rate limiter (milliseconds between scroll steps; default 25).
 extern uint32_t g_scrollintv;
 
-// Tile-grid overlay.
-extern bool r_grid;
-extern uint32_t r_grid_color;
-
 // Language override: "russian" / "english" (empty = auto from system).
 extern bool z_lang_override;
 extern bool z_russian;

@@ -5343,15 +5343,10 @@ void VisPlayingArea::DrawTerrainFull() {
     if (clip.IsRectEmpty()) {
         return;
     }
-#ifdef A2CLIENT
-    const bool draw_grid = (tangar_cfg::r_grid != 0);
-#else
-    const bool draw_grid = (g_TerrainHidden != 0);
-#endif
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     int32_t h_row = this->view_tiles_x + 7;
-    int32_t x_min = (std::max)(0, (clip.left >> 5) - (draw_grid ? 1 : 0));
+    int32_t x_min = (std::max)(0, clip.left >> 5);
     int32_t x_max = (std::min)(this->view_tiles_x - 1, (clip.right - 1) >> 5);
     int32_t y_start = (std::max)(0, (clip.top - 129) >> 5);
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom + 126) >> 5) + 1);
@@ -5365,12 +5360,7 @@ void VisPlayingArea::DrawTerrainFull() {
             int32_t h2 = this->tile_corner_y[x + h_idx + 1];
             int32_t h3 = this->tile_corner_y[x + h_idx2];
             int32_t h4 = this->tile_corner_y[x + h_idx2 + 1];
-            if (!draw_grid) {
-                if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
-                    continue;
-                }
-            } else if ((h1 >= clip.bottom && h2 >= clip.bottom && h3 >= clip.bottom && h4 >= clip.bottom) ||
-                       (h1 < clip.top && h2 < clip.top && h3 < clip.top && h4 < clip.top)) {
+            if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
                 continue;
             }
             int32_t tile_x = x + this->view_x;
@@ -5407,18 +5397,6 @@ void VisPlayingArea::DrawTerrainFull() {
             } else {
                 DrawDeformedTile(x * 0x20, (x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
             }
-#ifdef A2CLIENT
-            // GRID_part1 (client 4052D5): per-tile height-deformed grid edges.
-            if (tangar_cfg::r_grid) {
-                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, tangar_cfg::r_grid_color);
-                FillRectColor(x * 0x20, h1, x * 0x20, h3, tangar_cfg::r_grid_color);
-            }
-#else
-            if (g_TerrainHidden != 0) {
-                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, 0);
-                FillRectColor(x * 0x20, h1, x * 0x20, h3, 0);
-            }
-#endif
         }
     }
 }
@@ -5430,16 +5408,11 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
     if (clip.IsRectEmpty()) {
         return;
     }
-#ifdef A2CLIENT
-    const bool draw_grid = (tangar_cfg::r_grid != 0);
-#else
-    const bool draw_grid = false;
-#endif
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     int32_t y_off = (this->tile_scroll_y + arg) * 0x20;
     int32_t h_row = this->view_tiles_x + 7;
-    int32_t map_x_min = (std::max)(0, (clip.left >> 5) - (draw_grid ? 1 : 0));
+    int32_t map_x_min = (std::max)(0, clip.left >> 5);
     int32_t map_x_max = (std::min)(this->view_tiles_x - 1, (clip.right - 1) >> 5);
     int32_t y_start = (std::max)(0, (clip.top - y_off - 129) >> 5);
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom - y_off + 126) >> 5) + 1);
@@ -5472,12 +5445,7 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
             int32_t h_idx2 = h_idx + h_row;
             int32_t h3 = this->tile_corner_y[h_idx2] + y_off;
             int32_t h4 = this->tile_corner_y[h_idx2 + 1] + y_off;
-            if (!draw_grid) {
-                if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
-                    continue;
-                }
-            } else if ((h1 >= clip.bottom && h2 >= clip.bottom && h3 >= clip.bottom && h4 >= clip.bottom) ||
-                       (h1 < clip.top && h2 < clip.top && h3 < clip.top && h4 < clip.top)) {
+            if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
                 continue;
             }
             int32_t ter_var = (tile_id >> 4) & 3;
@@ -5498,13 +5466,6 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
             } else {
                 DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
             }
-#ifdef A2CLIENT
-            // GRID_part4/part5 (client 4058EF/405826): per-tile grid edges on animated tiles.
-            if (tangar_cfg::r_grid) {
-                FillRectColor(map_x * 0x20, h1, (map_x + 1) * 0x20, h2, tangar_cfg::r_grid_color);
-                FillRectColor(map_x * 0x20, h1, map_x * 0x20, h3, tangar_cfg::r_grid_color);
-            }
-#endif
         }
     }
 }
@@ -5516,16 +5477,11 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
     if (clip.IsRectEmpty()) {
         return;
     }
-#ifdef A2CLIENT
-    const bool draw_grid = (tangar_cfg::r_grid != 0);
-#else
-    const bool draw_grid = (g_TerrainHidden != 0);
-#endif
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     int32_t y_off = (this->tile_scroll_y + arg) * 0x20;
     int32_t h_row = this->view_tiles_x + 7;
-    int32_t map_x_min = (std::max)(0, (clip.left >> 5) - (draw_grid ? 1 : 0));
+    int32_t map_x_min = (std::max)(0, clip.left >> 5);
     int32_t map_x_max = (std::min)(this->view_tiles_x - 1, (clip.right - 1) >> 5);
     int32_t y_start = (std::max)(0, (clip.top - y_off - 129) >> 5);
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom - y_off + 126) >> 5) + 1);
@@ -5543,12 +5499,7 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
             int32_t h2 = this->tile_corner_y[x + h_idx + 1] + y_off;
             int32_t h3 = this->tile_corner_y[x + h_idx2] + y_off;
             int32_t h4 = this->tile_corner_y[x + h_idx2 + 1] + y_off;
-            if (!draw_grid) {
-                if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
-                    continue;
-                }
-            } else if ((h1 >= clip.bottom && h2 >= clip.bottom && h3 >= clip.bottom && h4 >= clip.bottom) ||
-                       (h1 < clip.top && h2 < clip.top && h3 < clip.top && h4 < clip.top)) {
+            if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
                 continue;
             }
             int32_t tile_x = x + this->view_x;
@@ -5585,18 +5536,6 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
             } else {
                 DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
             }
-#ifdef A2CLIENT
-            // GRID_part2 (client 405D3F): per-tile height-deformed grid edges on scrolled tiles.
-            if (tangar_cfg::r_grid) {
-                FillRectColor(map_x * 0x20, h1, (map_x + 1) * 0x20, h2, tangar_cfg::r_grid_color);
-                FillRectColor(map_x * 0x20, h1, map_x * 0x20, h3, tangar_cfg::r_grid_color);
-            }
-#else
-            if (g_TerrainHidden != 0) {
-                FillRectColor(map_x * 0x20, h1, (map_x + 1) * 0x20, h2, 0);
-                FillRectColor(map_x * 0x20, h1, map_x * 0x20, h3, 0);
-            }
-#endif
         }
     }
 }
@@ -5608,15 +5547,10 @@ void VisPlayingArea::RedrawLitTerrain() {
     if (clip.IsRectEmpty()) {
         return;
     }
-#ifdef A2CLIENT
-    const bool draw_grid = (tangar_cfg::r_grid != 0);
-#else
-    const bool draw_grid = (g_TerrainHidden != 0);
-#endif
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     int32_t h_row = this->view_tiles_x + 7;
-    int32_t x_min = (std::max)(0, (clip.left >> 5) - (draw_grid ? 1 : 0));
+    int32_t x_min = (std::max)(0, clip.left >> 5);
     int32_t x_max = (std::min)(this->view_tiles_x - 1, (clip.right - 1) >> 5);
     int32_t y_start = (std::max)(0, (clip.top - 129) >> 5);
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom + 126) >> 5) + 1);
@@ -5639,12 +5573,7 @@ void VisPlayingArea::RedrawLitTerrain() {
             int32_t h2 = this->tile_corner_y[vis_idx + 1];
             int32_t h3 = this->tile_corner_y[vis_idx2];
             int32_t h4 = this->tile_corner_y[vis_idx2 + 1];
-            if (!draw_grid) {
-                if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
-                    continue;
-                }
-            } else if ((h1 >= clip.bottom && h2 >= clip.bottom && h3 >= clip.bottom && h4 >= clip.bottom) ||
-                       (h1 < clip.top && h2 < clip.top && h3 < clip.top && h4 < clip.top)) {
+            if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
                 continue;
             }
             int32_t tile_x = x + this->view_x;
@@ -5681,18 +5610,6 @@ void VisPlayingArea::RedrawLitTerrain() {
             } else {
                 DrawDeformedTile(x * 0x20, (x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
             }
-#ifdef A2CLIENT
-            // GRID_part3 (client 406372): per-tile height-deformed grid edges on lit tiles.
-            if (tangar_cfg::r_grid) {
-                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, tangar_cfg::r_grid_color);
-                FillRectColor(x * 0x20, h1, x * 0x20, h3, tangar_cfg::r_grid_color);
-            }
-#else
-            if (g_TerrainHidden != 0) {
-                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, 0);
-                FillRectColor(x * 0x20, h1, x * 0x20, h3, 0);
-            }
-#endif
         }
     }
 }
