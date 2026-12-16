@@ -31,6 +31,9 @@ namespace Config
     extern unsigned long RecvTimeout;
     extern unsigned long ClientTimeout;
     extern unsigned long ClientActiveTimeout;
+    extern unsigned long LoginMaxFailedAttempts;
+    extern unsigned long LoginBanSeconds;
+    extern unsigned long LoginFailureWindowSeconds;
 
     extern std::string PathPlayernum;
     extern std::string PathStatus;

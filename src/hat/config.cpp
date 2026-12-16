@@ -28,6 +28,9 @@ namespace Config
     unsigned long RecvTimeout = 15;
     unsigned long ClientTimeout = 5;
     unsigned long ClientActiveTimeout = 60;
+    unsigned long LoginMaxFailedAttempts = 3;
+    unsigned long LoginBanSeconds = 60;
+    unsigned long LoginFailureWindowSeconds = 300;
 
     std::string PathPlayernum = "playernum.txt";
     std::string PathStatus = "playerstat.xml";
@@ -598,6 +601,19 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                 {
                     if(CheckInt(value))
                         Config::ClientActiveTimeout = StrToInt(value);
+                }
+                else if (parameter == "loginmaxfailedattempts") {
+                    if (CheckInt(value)) {
+                        Config::LoginMaxFailedAttempts = StrToInt(value);
+                    }
+                } else if (parameter == "loginbanseconds") {
+                    if (CheckInt(value)) {
+                        Config::LoginBanSeconds = StrToInt(value);
+                    }
+                } else if (parameter == "loginfailurewindowseconds") {
+                    if (CheckInt(value)) {
+                        Config::LoginFailureWindowSeconds = StrToInt(value);
+                    }
                 }
             }
             else if(section == "settings.status")

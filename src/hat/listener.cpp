@@ -4,6 +4,7 @@
 #include "utils.h"
 
 #include "client.h"
+#include "login_rate_limiter.h"
 #include "server.h"
 
 #include <winsock2.h>
@@ -81,6 +82,7 @@ void Net_Quit()
         }
     }
     Servers.clear();
+    GetGlobalLoginRateLimiter().Clear();
 }
 
 void Net_Listen()

@@ -41,6 +41,7 @@ add_library(redhat-lib STATIC
   lgn.cpp
   listener.cpp
   login.cpp
+  login_rate_limiter.cpp
   merge_items.cpp
   packet.cpp
   relic.cpp
@@ -107,6 +108,7 @@ add_executable(redhat-test
   test/db_sqlite_test.cpp
   test/shelf_test.cpp
   test/kill_stats_test.cpp
+  test/login_rate_limiter_test.cpp
   test/login_test.cpp
   test/merge_items_test.cpp
   test/relic_test.cpp

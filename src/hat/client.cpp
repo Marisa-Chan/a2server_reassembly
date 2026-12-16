@@ -6,6 +6,7 @@
 #include "config.h"
 #include "constants.h"
 #include "login.h"
+#include "login_rate_limiter.h"
 #include "session.h"
 #include "version.h"
 #include "server_id.h"
@@ -19,6 +20,33 @@
 #include "core/netlog.h"
 
 std::vector<Client*> Clients;
+
+namespace {
+
+LoginRateLimiter::Config GetLoginRateLimitConfig() {
+    LoginRateLimiter::Config cfg;
+    cfg.max_failed_attempts = static_cast<uint32_t>(Config::LoginMaxFailedAttempts);
+    cfg.ban_duration = std::chrono::seconds{Config::LoginBanSeconds};
+    cfg.failure_window = std::chrono::seconds{Config::LoginFailureWindowSeconds};
+    return cfg;
+}
+
+void RecordFailedLoginAttempt(
+    Client* conn,
+    const std::string& login,
+    LoginRateLimiter::TimePoint now,
+    const LoginRateLimiter::Config& cfg
+) {
+    LoginRateLimiter::FailureResult fail_res = GetGlobalLoginRateLimiter().RecordFailure(conn->HisIP, now, cfg);
+    if (fail_res.banned_now) {
+        Printf(LOG_Warning, "[CL] %s (%s) - IP temporarily banned for %lld s after %u failed login attempts.\n",
+               conn->HisAddr.c_str(), login.c_str(),
+               static_cast<long long>(fail_res.ban_remaining.count()),
+               fail_res.recent_failures);
+    }
+}
+
+} // namespace
 
 bool CL_AddConnection(SOCKET socket, sockaddr_in addr)
 {
@@ -634,6 +662,18 @@ bool CL_Login(Client* conn, Packet& pack)
         return false;
     }
 
+    const LoginRateLimiter::TimePoint rate_now = LoginRateLimiter::Clock::now();
+    const LoginRateLimiter::Config rate_cfg = GetLoginRateLimitConfig();
+    if (rate_cfg.max_failed_attempts > 0 && rate_cfg.ban_duration.count() > 0) {
+        std::chrono::seconds remaining{0};
+        if (GetGlobalLoginRateLimiter().IsBanned(conn->HisIP, rate_now, &remaining)) {
+            Printf(LOG_Warning, "[CL] %s (%s) - Login rejected: IP temporarily banned (%lld s remaining).\n",
+                   conn->HisAddr.c_str(), s_login.c_str(), static_cast<long long>(remaining.count()));
+            CLCMD_Kick(conn, P_IP_BLOCKED);
+            return false;
+        }
+    }
+
     if(!Login_Exists(s_login))
     {
         if(Config::AutoRegister && Login_Create(s_login, s_password))
@@ -641,6 +681,9 @@ bool CL_Login(Client* conn, Packet& pack)
         else
         {
             Printf(LOG_Error, "[CL] %s - Tried to open non-existent login %s.\n", conn->HisAddr.c_str(), s_login.c_str());
+            if (SQL_CheckConnected()) {
+                RecordFailedLoginAttempt(conn, s_login, rate_now, rate_cfg);
+            }
             CLCMD_Kick(conn, P_WRONG_CREDENTIALS);
             return false;
         }
@@ -698,7 +741,8 @@ bool CL_Login(Client* conn, Packet& pack)
         }
         else
         {
-            Printf(LOG_Error, "[CL] %s (%s) - Password mismatch.\n", conn->HisAddr.c_str(), s_login.c_str());
+            Printf(LOG_Error, "[CL] %s (%s) - Password mismatch (%s != %s).\n", conn->HisAddr.c_str(), s_login.c_str(), passwd_1.c_str(), passwd_2.c_str());
+            RecordFailedLoginAttempt(conn, s_login, rate_now, rate_cfg);
             CLCMD_Kick(conn, P_WRONG_CREDENTIALS);
             return false;
         }
@@ -756,6 +800,8 @@ bool CL_Login(Client* conn, Packet& pack)
         }
         else return false;
     }
+
+    GetGlobalLoginRateLimiter().RecordSuccess(conn->HisIP);
 
     if(l_locked)
     {

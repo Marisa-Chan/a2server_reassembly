@@ -17,11 +17,17 @@ public:
     std::filesystem::path root_dir;
     std::vector<HatServer*> saved_servers;
     std::string saved_base_dir;
+    unsigned long saved_login_max_failed = 3;
+    unsigned long saved_login_ban_seconds = 60;
+    unsigned long saved_login_window_seconds = 300;
 
     ConfigTestFixture() {
         this->saved_servers = Servers;
         Servers.clear();
         this->saved_base_dir = Config::BaseDir;
+        this->saved_login_max_failed = Config::LoginMaxFailedAttempts;
+        this->saved_login_ban_seconds = Config::LoginBanSeconds;
+        this->saved_login_window_seconds = Config::LoginFailureWindowSeconds;
 
         auto tick = std::chrono::steady_clock::now().time_since_epoch().count();
         this->root_dir = std::filesystem::temp_directory_path() /
@@ -35,6 +41,9 @@ public:
         }
         Servers = this->saved_servers;
         Config::BaseDir = this->saved_base_dir;
+        Config::LoginMaxFailedAttempts = this->saved_login_max_failed;
+        Config::LoginBanSeconds = this->saved_login_ban_seconds;
+        Config::LoginFailureWindowSeconds = this->saved_login_window_seconds;
 
         std::error_code ec;
         std::filesystem::remove_all(this->root_dir, ec);
@@ -145,6 +154,19 @@ TEST_FIXTURE(ConfigTestFixture, ServersListSectionAutoPopulatesFromServerConfigs
     CHECK_EQUAL(8013, static_cast<int32_t>(s2->Port));
     CHECK_EQUAL("127.0.0.1", s2->IAddress);
     CHECK_EQUAL(8014, static_cast<int32_t>(s2->IPort));
+}
+
+TEST_FIXTURE(ConfigTestFixture, ParsesLoginRateLimitSettings) {
+    std::filesystem::path hat_cfg = this->WriteFile("redhat.cfg",
+        "[Settings.Network]\n"
+        "LoginMaxFailedAttempts = 5\n"
+        "LoginBanSeconds = 120\n"
+        "LoginFailureWindowSeconds = 600\n");
+
+    CHECK(ReadConfig(hat_cfg.string()));
+    CHECK_EQUAL(5ul, Config::LoginMaxFailedAttempts);
+    CHECK_EQUAL(120ul, Config::LoginBanSeconds);
+    CHECK_EQUAL(600ul, Config::LoginFailureWindowSeconds);
 }
 
 } // namespace
