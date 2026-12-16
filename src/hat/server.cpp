@@ -383,16 +383,28 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
         should_unlock = true;
     }
 
-    if(should_unlock) Login_SetLocked(p_logname, false, false, 0, 0, UNDEFINED); // character left the server, so unlock it
-    //conn->Parent->Layer->
-    if(conn->Parent->Info.ServerCaps & SERVER_CAP_DETAILED_INFO)
-    {
-        for(size_t i = 0; i < conn->Parent->Info.Locked.size(); i++)
-        {
-            if(ToLower(conn->Parent->Info.Locked[i]) == ToLower(p_logname))
-            {
-                conn->Parent->Info.Locked.erase(conn->Parent->Info.Locked.begin()+i);
-                i--;
+    if (should_unlock) {
+        Login_SetLocked(p_logname, false, false, 0, 0, UNDEFINED); // character left the server, so unlock it
+    }
+    if ((conn->Parent->Info.ServerCaps & SERVER_CAP_DETAILED_INFO) != 0) {
+        std::string lower_login = ToLower(p_logname);
+        for (size_t i = 0; i < conn->Parent->Info.Locked.size(); ++i) {
+            if (ToLower(conn->Parent->Info.Locked[i]) == lower_login) {
+                conn->Parent->Info.Locked.erase(conn->Parent->Info.Locked.begin() + i);
+                --i;
+            }
+        }
+        if (should_unlock) {
+            bool removed_player = false;
+            for (size_t i = 0; i < conn->Parent->Info.Players.size(); ++i) {
+                if (ToLower(conn->Parent->Info.Players[i].Login) == lower_login) {
+                    conn->Parent->Info.Players.erase(conn->Parent->Info.Players.begin() + i);
+                    removed_player = true;
+                    --i;
+                }
+            }
+            if (removed_player) {
+                conn->Parent->Info.PlayerCount = static_cast<unsigned long>(conn->Parent->Info.Players.size());
             }
         }
     }

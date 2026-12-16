@@ -131,11 +131,24 @@ bool NetCmdUpdateInfo() {
     }
 
     // send the logins to return
+    std::string inflight_login;
+    if (g_Director->server != nullptr &&
+        g_Director->server->hat_upload_tick != 0 &&
+        !g_Director->server->FileList.empty()) {
+        // 0xCF for FileList[0] was already queued ahead of this control update
+        // on the same TCP stream; exclude it so SL_UpdateInfo does not re-add
+        // a login that SV_ReturnCharacter just unlocked.
+        inflight_login = ToLower(g_Director->server->FileList[0]);
+    }
+
     std::vector<std::string> logins;
     std::string mask = g_Director->config.ChrBase;
     mask += "*";
     for (const DirEntry& entry : FindMatchingFiles(mask)) {
         if (entry.filename.find('.') != std::string::npos) {
+            continue;
+        }
+        if (!inflight_login.empty() && ToLower(entry.filename) == inflight_login) {
             continue;
         }
         logins.push_back(entry.filename);

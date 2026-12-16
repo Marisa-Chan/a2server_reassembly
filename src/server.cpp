@@ -7969,6 +7969,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
             std::error_code ec;
             std::filesystem::remove(g_Director->server_config.chr_base + login, ec);
             LogMessage(login + "'s character returned to hat");
+            this->UpdateHatAnnounce();
             if (this->FileList.empty() && this->hat_uploads_pending != 0) {
                 g_Director->hat_connector.SendBarePacket(MISSION_ENTERED, nullptr);
                 this->hat_uploads_pending = 0;
