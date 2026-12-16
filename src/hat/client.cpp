@@ -741,7 +741,7 @@ bool CL_Login(Client* conn, Packet& pack)
         }
         else
         {
-            Printf(LOG_Error, "[CL] %s (%s) - Password mismatch (%s != %s).\n", conn->HisAddr.c_str(), s_login.c_str(), passwd_1.c_str(), passwd_2.c_str());
+            Printf(LOG_Error, "[CL] %s (%s) - Password mismatch.\n", conn->HisAddr.c_str(), s_login.c_str());
             RecordFailedLoginAttempt(conn, s_login, rate_now, rate_cfg);
             CLCMD_Kick(conn, P_WRONG_CREDENTIALS);
             return false;
