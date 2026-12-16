@@ -6676,16 +6676,9 @@ int32_t Server::ConnectToHat() {
         return 1;
     }
 
-    CLlAddress addr;
-    if (g_Director->server_config.ip_address2.empty()) {
-        strcpy(addr.address, g_Director->server_config.ip_address.c_str());
-    } else {
-        strcpy(addr.address, g_Director->server_config.ip_address2.c_str());
-    }
-
     LogMessage("Connecting to hat...");
 
-    int result = g_Director->hat_ll_driver.PrepareForConnect(g_Director->server_config.hat_address.c_str(), &addr);
+    int result = g_Director->hat_ll_driver.PrepareForConnect(g_Director->server_config.hat_address.c_str(), nullptr);
     if (result != 0) {
         result = g_Director->hat_ll_driver.Connect(g_Director->server_config.server_name.c_str(), nullptr);
     }
@@ -6697,7 +6690,7 @@ int32_t Server::ConnectToHat() {
 
     LogMessage("Connected. Logging in...");
     g_Director->hat_connector.ProcessConnections();
-    g_Director->hat_connector.SendHatLogin(g_Director->server_config.ip_address);
+    g_Director->hat_connector.SendHatLogin(g_Director->server_config.ip_address, g_Director->server_config.server_id);
     return 1;
 }
 

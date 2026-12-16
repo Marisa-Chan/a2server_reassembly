@@ -75,6 +75,8 @@ void Net_Quit()
     }
     Clients.clear();
 
+    SV_DisconnectPending();
+
     for (HatServer* srv : Servers) {
         if (srv != nullptr) {
             SV_Disconnect(srv);

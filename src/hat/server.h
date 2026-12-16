@@ -65,6 +65,9 @@ struct ServerConnection
     unsigned long Flags;
     unsigned long Version;
     ServerIDType ID;
+    std::string PeerAddr;
+    uint16_t PeerPort;
+    unsigned long ConnectTime;
 
     bool Active;
 
@@ -105,10 +108,12 @@ bool SVCMD_Welcome(ServerConnection* conn);
 bool SVCMD_ReceivedCharacter(ServerConnection* conn, std::string login);
 
 bool SV_AddConnection(SOCKET socket, sockaddr_in addr);
+HatServer* SV_FindServerForLogin(const std::string& peer_addr, uint32_t server_id, const std::string& adv_addr);
 bool SV_Process(HatServer* srv);
 bool SV_Control(ServerConnection* conn, Packet& pack);
 bool SV_SendControl(HatServer* srv, Packet& inner);
 void SV_Disconnect(HatServer* srv);
+void SV_DisconnectPending();
 
 bool SL_Initialized(HatServer* srv, Packet& pack);
 bool SL_Shutdown(HatServer* srv, Packet& pack);

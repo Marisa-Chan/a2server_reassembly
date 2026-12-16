@@ -4173,37 +4173,51 @@ int CLlDriver::ConnectTcp() {
     }
 
     sockaddr connaddr;
-    sockaddr bindaddr;
-    if (this->MakeSockAddr(this->address_str, (sockaddr_in*)&connaddr, 8000, 1) == 0 ||
-        this->MakeSockAddr(this->cur_address.address, (sockaddr_in*)&bindaddr, 0, 0) == 0) {
+    if (this->MakeSockAddr(this->address_str, (sockaddr_in*)&connaddr, 8000, 1) == 0) {
 #ifndef A2CLIENT
-        Printf("[tcp:%s] ConnectTcp: MakeSockAddr failed (remote=\"%s\", local=\"%s\")",
-               TcpDriverLabel(this), this->address_str, this->cur_address.address);
+        Printf("[tcp:%s] ConnectTcp: MakeSockAddr failed (remote=\"%s\")",
+               TcpDriverLabel(this), this->address_str);
 #endif
         this->CloseTcp();
         return 0;
     }
 
-    if (bind(this->listen_socket.socket, &bindaddr, sizeof(bindaddr)) != 0) {
+    sockaddr bindaddr = {};
+    bool has_local_bind = (this->cur_address.address[0] != '\0');
+    if (has_local_bind) {
+        if (this->MakeSockAddr(this->cur_address.address, (sockaddr_in*)&bindaddr, 0, 0) == 0) {
 #ifndef A2CLIENT
-        int32_t err = WSAGetLastError();
-        Printf("[tcp:%s] ConnectTcp: bind(%s) (raw_local=\"%s\", socket=0x%llx) failed: %s",
-               TcpDriverLabel(this),
-               FormatSockAddrIn((const sockaddr_in*)&bindaddr).c_str(),
-               this->cur_address.address,
-               static_cast<unsigned long long>(this->listen_socket.socket),
-               FormatWinSockError(err).c_str());
+            Printf("[tcp:%s] ConnectTcp: MakeSockAddr failed (remote=\"%s\", local=\"%s\")",
+                   TcpDriverLabel(this), this->address_str, this->cur_address.address);
 #endif
-        this->CloseTcp();
-        return 0;
+            this->CloseTcp();
+            return 0;
+        }
+
+        if (bind(this->listen_socket.socket, &bindaddr, sizeof(bindaddr)) != 0) {
+#ifndef A2CLIENT
+            int32_t err = WSAGetLastError();
+            Printf("[tcp:%s] ConnectTcp: bind(%s) (raw_local=\"%s\", socket=0x%llx) failed: %s",
+                   TcpDriverLabel(this),
+                   FormatSockAddrIn((const sockaddr_in*)&bindaddr).c_str(),
+                   this->cur_address.address,
+                   static_cast<unsigned long long>(this->listen_socket.socket),
+                   FormatWinSockError(err).c_str());
+#endif
+            this->CloseTcp();
+            return 0;
+        }
     }
 
     if (connect(this->listen_socket.socket, &connaddr, sizeof(connaddr)) != 0) {
 #ifndef A2CLIENT
         int32_t err = WSAGetLastError();
+        std::string local_str = has_local_bind
+            ? FormatSockAddrIn((const sockaddr_in*)&bindaddr)
+            : std::string("ephemeral");
         Printf("[tcp:%s] ConnectTcp: connect(%s -> %s) (raw_remote=\"%s\", socket=0x%llx) failed: %s",
                TcpDriverLabel(this),
-               FormatSockAddrIn((const sockaddr_in*)&bindaddr).c_str(),
+               local_str.c_str(),
                FormatSockAddrIn((const sockaddr_in*)&connaddr).c_str(),
                this->address_str,
                static_cast<unsigned long long>(this->listen_socket.socket),
@@ -4966,10 +4980,10 @@ void CHlDriver::SendHatKeepalive(uint16_t player_id) {
 }
 
 // 51e205 (client: 50ec0e) - Send hat login packet
-void CHlDriver::SendHatLogin(std::string name) {
+void CHlDriver::SendHatLogin(std::string name, uint32_t server_id) {
     PacketJoin& packet = g_Director->packets.packet_join;
     packet.id = HAT_LOGIN;
-    packet.__as_dword = 0;
+    packet.__as_dword = server_id;
     strcpy(packet.name, name.c_str());
     packet.to_player_id = 0;
     this->QueuePacketSend(&packet);

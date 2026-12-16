@@ -225,7 +225,7 @@ int ReadConfigInternal(const char* filename, bool is_root)
 #ifdef A2TANGAR_HAT
         // set defaults
         g_Director->server_config.ip_address = "127.0.0.1:8001";   // 0x6D15B0
-        g_Director->server_config.ip_address2 = "127.0.0.1:8002";  // 0x6D15B4
+        g_Director->server_config.ip_address2 = "";                // 0x6D15B4 (unused; ephemeral port)
         g_Director->server_config.hat_address = "127.0.0.1:7999";  // 0x6D15B8
         g_Director->server_config.chr_base = "chr\\";              // 0x6D15BC
 #else

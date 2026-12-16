@@ -101,4 +101,40 @@ TEST(MergedControlEnvelopeHandlesAuthUpdateAndShutdown) {
     }
 }
 
+TEST(FindServerForLoginMatchesByIdOrAddrWithoutIntPort) {
+    std::vector<HatServer*> saved = Servers;
+    Servers.clear();
+
+    HatServer s1 = {};
+    s1.Number = EASY;
+    s1.Address = "127.0.0.1";
+    s1.Port = 8001;
+    // No IAddress / IPort configured at all (single-port server).
+
+    HatServer s2 = {};
+    s2.Number = KIDS;
+    s2.Address = "127.0.0.1";
+    s2.Port = 8003;
+    s2.IAddress = "10.0.0.2";
+    s2.IPort = 0;
+
+    Servers.push_back(&s1);
+    Servers.push_back(&s2);
+
+    // Match by ServerID with arbitrary peer IP when IAddress is omitted.
+    CHECK_EQUAL(&s1, SV_FindServerForLogin("192.168.1.50", 1, "127.0.0.1:8001"));
+
+    // Fallback match by advertised host:port when server_id == 0.
+    CHECK_EQUAL(&s1, SV_FindServerForLogin("127.0.0.1", 0, "127.0.0.1:8001"));
+
+    // Respect IAddress as optional peer-IP filter without requiring fixed IPort.
+    CHECK_EQUAL(&s2, SV_FindServerForLogin("10.0.0.2", 2, "127.0.0.1:8003"));
+    CHECK_EQUAL(static_cast<HatServer*>(nullptr), SV_FindServerForLogin("10.0.0.99", 2, "127.0.0.1:8003"));
+
+    // Unknown server returns nullptr.
+    CHECK_EQUAL(static_cast<HatServer*>(nullptr), SV_FindServerForLogin("127.0.0.1", 99, "127.0.0.1:9999"));
+
+    Servers = saved;
+}
+
 } // namespace

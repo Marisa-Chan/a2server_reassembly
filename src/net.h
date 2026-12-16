@@ -516,7 +516,7 @@ public:
     void SendHatJoinFail(int32_t a, int32_t b, int32_t error_code); // 51e63f (client: none) - Send HAT join-failure reply (pkt 0xD9)
     void SendHatPlayerCheck(int32_t a, int32_t b, uint8_t status, int16_t player_id); // 51e794 (client: none) - Send HAT player-check reply (pkt 0xE1)
 
-    void SendHatLogin(std::string name); // 51e205 (client: 50ec0e) - Send hat login packet
+    void SendHatLogin(std::string name, uint32_t server_id = 0); // 51e205 (client: 50ec0e) - Send hat login packet
     void SendHatLobbyInfo(int32_t player_count, std::string source, int32_t map_level, int32_t game_type, int32_t map_range); // 51e289 (client: 50ec97) - Send hat lobby info packet
     void SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id); // 51dfa7 (client: 50eb05)
     void SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id); // 51e0b7 (client: none)

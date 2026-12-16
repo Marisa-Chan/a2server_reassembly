@@ -94,8 +94,8 @@ struct PatchConfig {
     std::string IPAddress = "0.0.0.0";
     uint16_t IPAddressP = 8001;
 
-    std::string IPAddress2 = "0.0.0.0";
-    uint16_t IPAddress2P = 8002;
+    std::string IPAddress2 = "";
+    uint16_t IPAddress2P = 0;
 
     std::string HatAddress = "127.0.0.1";
     uint16_t HatAddressP = 7999;

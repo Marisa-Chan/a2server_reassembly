@@ -8,6 +8,45 @@
 #include "core/netlog.h"
 
 std::vector<HatServer*> Servers;
+std::vector<ServerConnection*> PendingServerConnections;
+
+namespace {
+
+bool IsServerPeerAllowed(const HatServer* srv, const std::string& peer_addr) {
+    if (srv == nullptr) {
+        return false;
+    }
+    if (srv->IAddress.empty() || srv->IAddress == "0.0.0.0") {
+        return true;
+    }
+    return srv->IAddress == peer_addr;
+}
+
+} // namespace
+
+HatServer* SV_FindServerForLogin(const std::string& peer_addr, uint32_t server_id, const std::string& adv_addr) {
+    if (server_id != 0) {
+        for (HatServer* srv : Servers) {
+            if (srv && static_cast<uint32_t>(srv->Number) == server_id && IsServerPeerAllowed(srv, peer_addr)) {
+                return srv;
+            }
+        }
+    }
+
+    // Fallback: match advertised "host:port" carried in HAT_LOGIN's name field.
+    std::vector<std::string> parts = Explode(Trim(adv_addr), ":");
+    if (parts.size() == 2 && CheckInt(parts[1])) {
+        std::string adv_host = Trim(parts[0]);
+        uint16_t adv_port = static_cast<uint16_t>(StrToInt(parts[1]));
+        for (HatServer* srv : Servers) {
+            if (srv && srv->Port == adv_port && (srv->Address.empty() || srv->Address == adv_host) && IsServerPeerAllowed(srv, peer_addr)) {
+                return srv;
+            }
+        }
+    }
+
+    return nullptr;
+}
 
 unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned long id2, std::string login, std::string nickname, unsigned char sex)
 {
@@ -59,25 +98,72 @@ unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned l
 
 bool SV_Login(ServerConnection* conn, Packet& pack)
 {
-    uint8_t cr;
+    uint8_t cr = 0;
     pack >> cr;
-    cr ^= 0xD1;
-    if(cr == key_20[0]) conn->Version = 20;
-    else if(cr == key_11[0]) conn->Version = 11;
-    else if(cr == key_10[0]) conn->Version = 10;
-    else if(cr == key_08[0]) conn->Version = 7;
-
-    if(conn->Version == 0)
-    {
-        Printf(LOG_Error, "[SV] Server ID %u tried to connect with unknown version (sig %02X).\n", conn->ID, cr^0xD1);
+    if (!pack) {
         return false;
+    }
+    cr ^= 0xD1;
+    if (cr == key_20[0]) {
+        conn->Version = 20;
+    } else if (cr == key_11[0]) {
+        conn->Version = 11;
+    } else if (cr == key_10[0]) {
+        conn->Version = 10;
+    } else if (cr == key_08[0]) {
+        conn->Version = 7;
+    }
+
+    if (conn->Version == 0) {
+        Printf(LOG_Error, "[SV] Server (%s:%u) tried to connect with unknown version (sig %02X).\n",
+               conn->PeerAddr.c_str(), conn->PeerPort, cr ^ 0xD1);
+        return false;
+    }
+
+    PACKET_Crypt(pack, conn->Version);
+
+    uint8_t pkt_id = 0;
+    uint32_t server_id = 0;
+    std::string adv_addr;
+    pack >> pkt_id >> server_id >> adv_addr;
+    if (!pack || pkt_id != 0xD1) {
+        Printf(LOG_Error, "[SV] Invalid login packet (id=%02X) from %s:%u.\n",
+               pkt_id, conn->PeerAddr.c_str(), conn->PeerPort);
+        return false;
+    }
+
+    HatServer* pending_target = nullptr;
+    if (conn->Parent == nullptr) {
+        pending_target = SV_FindServerForLogin(conn->PeerAddr, server_id, adv_addr);
+        if (pending_target == nullptr) {
+            Printf(LOG_Error, "[SV] Rejected server login from %s:%u (server_id=%u, addr=\"%s\"): no matching server configured.\n",
+                   conn->PeerAddr.c_str(), conn->PeerPort, server_id, adv_addr.c_str());
+            return false;
+        }
+        conn->ID = pending_target->Number;
+    }
+
+    if (!SVCMD_Welcome(conn)) {
+        return false;
+    }
+
+    if (pending_target != nullptr) {
+        if (pending_target->Connection != nullptr) {
+            SV_Disconnect(pending_target);
+        }
+        conn->Parent = pending_target;
+        conn->Active = true;
+        pending_target->Connection = conn;
+        pending_target->ShuttingDown = false;
+        pending_target->Info.PlayerCount = 0;
     }
 
     conn->Flags |= SERVER_LOGGED_IN;
 
-    Printf(LOG_Trivial, "[SV] Server ID %u connected.\n", conn->ID);
+    Printf(LOG_Trivial, "[SV] Server ID %u connected (%s:%u).\n",
+           conn->ID, conn->PeerAddr.c_str(), conn->PeerPort);
 
-    return SVCMD_Welcome(conn);
+    return true;
 }
 
 bool SVCMD_Welcome(ServerConnection* conn)
@@ -357,15 +443,17 @@ bool SV_AddConnection(SOCKET socket, sockaddr_in addr)
     std::string saddr = inet_ntoa(addr.sin_addr);
     uint16_t sport = ntohs(addr.sin_port);
 
-    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
-    {
-        HatServer* srv = (*it);
-        if((srv->IAddress == saddr) && (srv->IPort == sport))
-        {
+    // Optional legacy fixed-port match if IntServerAddr matches the peer directly.
+    for (HatServer* srv : Servers) {
+        if (srv != nullptr && srv->IAddress == saddr && srv->IPort != 0 && srv->IPort == sport) {
+            if (srv->Connection != nullptr) {
+                SV_Disconnect(srv);
+            }
             ServerConnection* conn = new ServerConnection();
-            if(!conn) return false;
-
             conn->Parent = srv;
+            conn->PeerAddr = saddr;
+            conn->PeerPort = sport;
+            conn->ConnectTime = GetTickCount();
             conn->Parent->ShuttingDown = false;
             conn->Parent->Info.PlayerCount = 0;
             conn->Active = true;
@@ -379,7 +467,20 @@ bool SV_AddConnection(SOCKET socket, sockaddr_in addr)
         }
     }
 
-    return false;
+    // Ephemeral-port connection: hold until 0xD1 (HAT_LOGIN) identifies the server.
+    ServerConnection* conn = new ServerConnection();
+    conn->Parent = nullptr;
+    conn->PeerAddr = saddr;
+    conn->PeerPort = sport;
+    conn->ConnectTime = GetTickCount();
+    conn->Active = false;
+    conn->Version = 0;
+    conn->Socket = socket;
+    conn->Flags = SERVER_CONNECTED;
+    conn->Receiver.Connect(socket);
+    conn->ID = UNDEFINED;
+    PendingServerConnections.push_back(conn);
+    return true;
 }
 
 bool SV_Process(HatServer* srv)
@@ -525,17 +626,50 @@ void SV_Disconnect(HatServer* srv)
     }
 }
 
+void SV_DisconnectPending()
+{
+    for (ServerConnection* conn : PendingServerConnections) {
+        if (conn != nullptr) {
+            SOCK_Destroy(conn->Socket);
+            delete conn;
+        }
+    }
+    PendingServerConnections.clear();
+}
+
 void Net_ProcessServers()
 {
-    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
-    {
-        HatServer* srv = (*it);
-        if(srv)
-        {
-            if(srv->Connection)
-            {
-                if(!(srv->Connection->Flags & SERVER_CONNECTED) || !SV_Process(srv))
-                    SV_Disconnect(srv);
+    unsigned long now = GetTickCount();
+    for (auto it = PendingServerConnections.begin(); it != PendingServerConnections.end();) {
+        ServerConnection* conn = *it;
+        if (conn == nullptr) {
+            it = PendingServerConnections.erase(it);
+            continue;
+        }
+        if (now - conn->ConnectTime > 10000 || !conn->Receiver.Receive(0)) {
+            Printf(LOG_Warning, "[SV] Pending server connection from %s:%u closed before login.\n",
+                   conn->PeerAddr.c_str(), conn->PeerPort);
+            SOCK_Destroy(conn->Socket);
+            delete conn;
+            it = PendingServerConnections.erase(it);
+            continue;
+        }
+        Packet pack;
+        if (conn->Receiver.GetPacket(pack)) {
+            it = PendingServerConnections.erase(it);
+            if (!SV_Login(conn, pack)) {
+                SOCK_Destroy(conn->Socket);
+                delete conn;
+            }
+            continue;
+        }
+        ++it;
+    }
+
+    for (HatServer* srv : Servers) {
+        if (srv != nullptr && srv->Connection != nullptr) {
+            if ((srv->Connection->Flags & SERVER_CONNECTED) == 0 || !SV_Process(srv)) {
+                SV_Disconnect(srv);
             }
         }
     }
