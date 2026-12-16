@@ -36,6 +36,11 @@ PatchImage::PatchImage(const char* filename) {
     fseek(fil, 0, SEEK_END);
     long length = ftell(fil);
     fseek(fil, 0, SEEK_SET);
+    if (length <= 0) {
+        fclose(fil);
+        TangarImageFatal(filename);
+        return;
+    }
 
     uint8_t* buffer = new uint8_t[length];
     memset(buffer, 0, length);

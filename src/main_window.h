@@ -668,5 +668,6 @@ public:
     bool pending_delete = false;
     bool destroyed = false;
     bool leaving_server_mode = false;
+    std::vector<VisScreen*> owned_popups;
 };
 

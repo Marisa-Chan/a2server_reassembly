@@ -21,6 +21,8 @@ bool Login::LoadFromFile(std::string filename)
     {
         RawCharacter rchr;
         rchr.IsCreated = false;
+        rchr.Data = nullptr;
+        rchr.Size = 0;
         f_temp.read((char*)&rchr.Id1, 4);
         f_temp.read((char*)&rchr.Id2, 4);
         this->RawCharacters.push_back(rchr);
@@ -51,7 +53,7 @@ bool Login::LoadFromFile(std::string filename)
         this->RawCharacters[i].Data = sz2;
         Character chr;
         chr.LoadFromBuffer(sz, siz);
-        delete sz;
+        delete[] sz;
         this->Characters.push_back(chr);
     }
     f_temp.seekg(0x1E0);
@@ -72,15 +74,19 @@ bool Login::LoadFromFile(std::string filename)
 
 void Login::SaveToFile(std::string filename)
 {
-    for(std::vector<RawCharacter>::iterator i = this->RawCharacters.begin(); i != this->RawCharacters.end(); ++i)
+    for(std::vector<RawCharacter>::iterator i = this->RawCharacters.begin(); i != this->RawCharacters.end(); )
     {
         RawCharacter& chr = (*i);
         if(chr.IsCreated)
         {
             delete[] chr.Data;
+            chr.Data = nullptr;
             chr.Size = 0;
-            this->RawCharacters.erase(i);
-            i--;
+            i = this->RawCharacters.erase(i);
+        }
+        else
+        {
+            ++i;
         }
     }
     std::ofstream f_temp;
@@ -90,7 +96,7 @@ void Login::SaveToFile(std::string filename)
     char* u = new char[0x234];
     memset(u, 0, 0x234);
     f_temp.write(u, 0x234);
-    delete u;
+    delete[] u;
     f_temp.seekp(0);
     f_temp.write((char*)&sig, 4);
     f_temp.write(this->Password.c_str(), this->Password.length()+1); // with last \0
@@ -132,7 +138,7 @@ Login::~Login()
 {
     for(std::vector<RawCharacter>::iterator i = this->RawCharacters.begin(); i != this->RawCharacters.end(); ++i)
     {
-        delete (*i).Data;
+        delete[] (*i).Data;
     }
 }
 
@@ -227,7 +233,6 @@ void LGN_DBConvert(std::string directory)
                     if(!Login_SetCharacter(login, lgn.Characters[j].Id1, lgn.Characters[j].Id2, size, data, lgn.Characters[j].Nick.c_str(),UNDEFINED)) // we don't have servid there
                     {
                         Printf(LOG_Warning, "[CB] Warning: couldn't convert character %s (login %s), database error!\n", lgn.Characters[j].Nick.c_str(), login.c_str());
-                        delete[] data;
                         continue;
                     }
 

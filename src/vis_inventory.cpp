@@ -1640,7 +1640,7 @@ VisInvExtBase::VisInvExtBase(int32_t _id, int32_t l, int32_t t, int32_t r, int32
 // 4b4aec (client: 4b94bc)
 VisInvExtBase::~VisInvExtBase() {
     if (this->cell_rects != nullptr) {
-        delete this->cell_rects;
+        delete[] this->cell_rects;
     }
     this->shop = nullptr;
     this->grid_source = nullptr;
@@ -1932,6 +1932,7 @@ VisShopShelfGrid::~VisShopShelfGrid() {
         arr.clear();
     }
     this->grid_source = nullptr;
+    this->FreeBitmaps();
 }
 
 
@@ -2399,8 +2400,14 @@ int32_t VisShopBuyGrid::DropDraggedItem(int32_t idx) {
 
 // 4b8cc5 (client: 4bd68f)
 VisShopBuyGrid::~VisShopBuyGrid() {
-    this->grid_source->clear();
-    this->grid_source = nullptr;
+    if (this->grid_source != nullptr) {
+        for (TokenEntry* entry : *this->grid_source) {
+            delete entry;
+        }
+        this->grid_source->clear();
+        this->grid_source = nullptr;
+    }
+    this->FreeBitmaps();
     this->FreeGridSfx();
 }
 
@@ -2607,6 +2614,8 @@ int32_t VisShopBuyGrid::AppendItem(TokenEntry* o) {
     }
     if (IntSize(*this->grid_source) < this->visible_columns * this->visible_rows) {
         this->grid_source->push_back(o);
+    } else {
+        delete o;
     }
     return IntSize(*this->grid_source) - 1;
 }

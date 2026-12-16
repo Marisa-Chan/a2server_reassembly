@@ -6,6 +6,7 @@
 
 #include <windows.h>
 
+#include <memory>
 #include <stdio.h>
 #include "core/time_util.h"
 #include <vector>
@@ -268,7 +269,7 @@ static bool BuildPaperDoll(const char* path, CBmp64* picture) {
     sprite_prefix += mage ? (female ? "fmage" : "mmage") : (female ? "ffighter" : "mfighter");
     sprite_prefix += "\\";
 
-    CUnit* unit = new CUnit();
+    std::unique_ptr<CUnit> unit(new CUnit());
     // ApplyFace takes the class from the unit type and the look from the face.
     unit->typeId = static_cast<uint16_t>(unit_type::hero_fighter_male + 2 * mage + female);
     unit->ApplyFace(basic->picture);
@@ -313,7 +314,6 @@ static bool BuildPaperDoll(const char* path, CBmp64* picture) {
         SetClipRect(0, 0, kPaperDollWidth, kPaperDollHeight);
         unit->RenderHeroPortrait(nullptr, picture, nullptr);
     }
-    delete unit;
     return shown;
 }
 
@@ -549,6 +549,25 @@ void Draw(int32_t left, int32_t top) {
             }
         }
     }
+}
+
+void Free() {
+    for (int32_t i = 0; i < kMedallionCount; i++) {
+        for (int32_t lit = 0; lit < 2; lit++) {
+            delete[] g_pictures[i][lit];
+            g_pictures[i][lit] = nullptr;
+        }
+        delete g_assets[i].plate;
+        g_assets[i].plate = nullptr;
+        delete g_assets[i].frame;
+        g_assets[i].frame = nullptr;
+        delete g_assets[i].frame_lit;
+        g_assets[i].frame_lit = nullptr;
+        delete g_assets[i].oval;
+        g_assets[i].oval = nullptr;
+    }
+    g_assets_ready = false;
+    g_highlighted = -1;
 }
 
 } // namespace tangar_menu_avatars

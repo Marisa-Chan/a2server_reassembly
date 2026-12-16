@@ -66,11 +66,9 @@ Inn::~Inn() {
     for (const auto& kv : this->quest_map_per_player) {
         delete kv.second;
     }
-#ifndef A2CLIENT
     for (const auto& kv : this->rewards_per_player) {
         delete kv.second;
     }
-#endif
 }
 
 // Helper: store a new quest as active_quest.
@@ -1542,6 +1540,8 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         Unit* escort_unit = g_Director->server_units->FindById(this->active_quest->quest_data.obj);
                         if (escort_unit == nullptr || humanoid == nullptr) {
                             g_Director->quest_map.UnregisterQuest(this->active_quest);
+                            delete this->active_quest;
+                            this->active_quest = nullptr;
                         } else {
                             g_Director->server->object_lists->TransferUnitOwnership(escort_unit, humanoid->pOwner);
                         }
@@ -1563,6 +1563,8 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         Unit* target_unit = g_Director->server_units->FindById(unit_id);
                         if (target_unit == nullptr) {
                             g_Director->quest_map.UnregisterQuest(this->active_quest);
+                            delete this->active_quest;
+                            this->active_quest = nullptr;
                         } else {
                             target_unit->group->order_state->active = 1;
                             uint8_t y = this->position->GetY();
@@ -1637,10 +1639,11 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                             g_Director->world->ProcessAnimateDeadGroup(new_group);
                             g_Director->net_main.SendUnitUpdate(new_unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
                         } else {
-                            // Placement failed вЂ” clean up
+                            // Placement failed — clean up
                             delete new_unit;
                         }
                     }
+                    delete item;
                 } else if (item_hash == ItemId::REWARD_EXP) {
                     // ---- Experience reward ----
                     uint32_t base_exp = ((uint32_t)item->count) * Inn::REWARD_GOLD_UNIT;
@@ -1693,9 +1696,11 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                         humanoid->experience += humanoid->experience_per_sphere[sphere - 1];
                     }
                     g_Director->net_main.SendUnitUpdate(humanoid, nullptr, UNIT_UPD_ALL_STATS, EQUIP_SLOTS_ALL, 0, 0);
+                    delete item;
                 } else if (item_hash == ItemId::REWARD_GOLD) {
                     // ---- Money reward ----
                     humanoid->pOwner->AddMoney(((uint32_t)item->count) * Inn::REWARD_GOLD_UNIT, 0);
+                    delete item;
                 } else {
                     // ---- Regular item ----
                     bool is_item_improvement = (id >= inv_count - 1);

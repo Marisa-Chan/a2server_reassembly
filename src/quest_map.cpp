@@ -83,6 +83,12 @@ void QuestMap::QueueEvent(int32_t event_type, int32_t a, int32_t b) {
 
 // 55e24a (client: 537f4f)
 void QuestMap::RegisterQuest(Quest* quest) {
+    auto existing = this->quests_map.find(quest->quest_data.quest_id);
+    if (existing != this->quests_map.end() && existing->second != quest) {
+        Quest* old_quest = existing->second;
+        this->UnregisterQuest(old_quest);
+        delete old_quest;
+    }
     this->quests_map[quest->quest_data.quest_id] = quest;
     quest->quest_map = this;
 
@@ -115,6 +121,10 @@ void QuestMap::UnregisterQuest(Quest* quest) {
 
 // 55ea81 (client: 53805d) - Add QuestInnGlue to quest map
 void QuestMap::AddInnGlue(QuestInnGlue* glue) {
+    auto existing = this->glues_map.find(glue->building_id);
+    if (existing != this->glues_map.end() && existing->second != glue) {
+        delete existing->second;
+    }
     this->glues_map[glue->building_id] = glue;
     glue->quest_map = this;
 }

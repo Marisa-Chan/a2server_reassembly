@@ -1543,6 +1543,16 @@ CHlDriver::~CHlDriver() {
     this->ProcessNewConnects();
     this->ProcessDisconnectList();
 
+    while (!this->active_connects.empty()) {
+        NetClientPeer* cli = ListPopFront(this->active_connects);
+        delete cli;
+    }
+
+    for (auto& kv : this->client_stat) {
+        delete kv.second;
+    }
+    this->client_stat.clear();
+
     //inline 51710f
     this->critical_section2.lock();
     while (!this->free_net3.empty()) {
@@ -1566,7 +1576,13 @@ CHlDriver::~CHlDriver() {
 // 51fc72 (client: 50fe58)
 void CHlDriver::OnClientConnect(NetClientPeer* cli) {
     if (this != &g_Director->hat_connector) {
-        this->client_stat[cli->uid] = new ConnStatInfo;
+        auto existing = this->client_stat.find(cli->uid);
+        if (existing != this->client_stat.end()) {
+            delete existing->second;
+            existing->second = new ConnStatInfo;
+        } else {
+            this->client_stat[cli->uid] = new ConnStatInfo;
+        }
 
         if (this->lldriver && lldriver->provider != PROVIDER_HAT_TCP) {
             cli->is_claimed = 1;
@@ -2440,6 +2456,14 @@ void CLlDriver::CloseDp() {
         }
     } else {
         this->listen_socket.is_in_use = 0;
+        if (this->hl_driver != nullptr) {
+            while (!this->listen_socket.out_packet_queue.empty()) {
+                this->hl_driver->ReleasePacketBuffer(ListPopFront(this->listen_socket.out_packet_queue));
+            }
+            while (!this->listen_socket.in_packet_queue.empty()) {
+                this->hl_driver->ReleasePacketBuffer(ListPopFront(this->listen_socket.in_packet_queue));
+            }
+        }
         if (this->listen_socket.manager) {
             this->hl_driver->EnqueueDisconnectClient(this->listen_socket.manager);
             this->listen_socket.manager = nullptr;
@@ -3957,6 +3981,14 @@ A2NetSock* CLlDriver::FindDpSock(uint32_t id, int* out_idx) {
 
 // 521a09 (client: 51129c)
 int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
+    if (this->listen_socket.is_in_use == 1) {
+#ifndef A2CLIENT
+        Printf("[tcp:%s] StartServer: closing previously active listener before starting new session",
+               TcpDriverLabel(this));
+#endif
+        this->Close();
+    }
+
     this->is_server = 1;
     this->max_connections = maxconn;
     this->server_start_addr = addr;
@@ -3979,14 +4011,6 @@ int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
 
     this->connection_sockets = new A2NetSock[this->max_connections]();
     this->connections_info = new SocketNm[this->max_connections]();
-
-    if (this->listen_socket.is_in_use == 1) {
-#ifndef A2CLIENT
-        Printf("[tcp:%s] StartServer: closing previously active listener before starting new session",
-               TcpDriverLabel(this));
-#endif
-        this->Close();
-    }
 
     this->num_connections = 0;
 
@@ -4020,6 +4044,10 @@ int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
 
 // 521d2a (client: 51151c)
 int CLlDriver::PrepareForConnect(const char* name, CLlAddress* addr) {
+    if (this->listen_socket.is_in_use == 1) {
+        this->Close();
+    }
+
     this->is_server = 0;
     this->max_connections = 1;
 
@@ -5618,9 +5646,11 @@ void SendWWWReport(const std::string& surl, const std::string& data, int val3) {
     char* buf_pos = buf;
     if (val3) {
         if (!InternetReadFile(url, buf_pos, 1000, &readed)) {
+            InternetCloseHandle(url);
             InternetCloseHandle(agent);
             return;
         }
     }
+    InternetCloseHandle(url);
     InternetCloseHandle(agent);
 }

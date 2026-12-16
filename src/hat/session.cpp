@@ -60,13 +60,30 @@ unsigned long SESSION_GetLogin(unsigned long id1, unsigned long id2)
 
 void SESSION_DelLogin(unsigned long id1, unsigned long id2)
 {
-    for(std::vector<Session>::iterator it = Sessions.begin(); it != Sessions.end(); ++it)
+    for(std::vector<Session>::iterator it = Sessions.begin(); it != Sessions.end(); )
     {
         Session& s = (*it);
         if(s.ID1 == id1 && s.ID2 == id2)
         {
-            Sessions.erase(it);
-            it--;
+            it = Sessions.erase(it);
+        }
+        else
+        {
+            ++it;
         }
     }
+}
+
+void SESSION_Clear()
+{
+    Sessions.clear();
+    if (SessionsMutex != NULL) {
+        CloseHandle(SessionsMutex);
+        SessionsMutex = NULL;
+    }
+}
+
+size_t SESSION_Count()
+{
+    return Sessions.size();
 }

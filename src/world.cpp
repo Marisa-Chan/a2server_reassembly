@@ -178,16 +178,16 @@ void World::ConstructMembers() {
     this->gap_0x0 = 0x8000;
     std::srand(static_cast<uint32_t>(std::time(nullptr)));
 
-    // Reconstruct members in-place.
+    // Reset members without overwriting already-constructed std::list sentinels.
     new (&this->perf_tick) Perf();
     new (&this->perf_presence) Perf();
     new (&this->perf_triggers) Perf();
     new (&this->perf_ai) Perf();
     new (&this->gap_0xc8) MapScratchBlock2K();
-    new (&this->nearby_list) UnitList();
-    new (&this->unconscious_list) UnitList();
-    new (&this->non_targets) UnitList();
-    new (&this->targets) UnitList();
+    this->nearby_list.unit_list.clear();
+    this->unconscious_list.unit_list.clear();
+    this->non_targets.unit_list.clear();
+    this->targets.unit_list.clear();
     new (&this->diplomacy) Diplomacy();
     this->action_list.clear();
     new (&this->scrape_action) Action();

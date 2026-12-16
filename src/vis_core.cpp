@@ -3504,8 +3504,17 @@ void VisRoleKeyScreen::DoOpen() {
 
 // 4e0148 (client: 4e4ac9) - (helper 4e0b20 inlined)
 void VisRoleKeyScreen::DoClose(uint32_t code) {
+    if (this->speech_sample != nullptr) {
+        SoundChannel* channel = this->speech_sample->FindPlayingChannel();
+        if (channel != nullptr) {
+            channel->Clear();
+        }
+        delete this->speech_sample;
+        this->speech_sample = nullptr;
+    }
     if (this->text_buf != nullptr) {
         free(this->text_buf);
+        this->text_buf = nullptr;
     }
     this->VisScreen::DoClose(code);
 }
@@ -3549,6 +3558,9 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
                 gender = (unit->unitFlags & UNIT_FLAG_MAGE) != 0 ? 'm' : 'f';
             } else {
                 gender = (unit->unitFlags & UNIT_FLAG_MAGE) != 0 ? 's' : 'a';
+            }
+            if ((unit->unitFlags & UNIT_FLAG_REMOTE_HERO) != 0) {
+                delete unit;
             }
         }
 
@@ -3808,8 +3820,20 @@ void VisRoleKeyScreen::LoadText() {
 
 
 // 4e3f60 (client: 4e9340)
-VisRoleKeyScreen::~VisRoleKeyScreen()
-{}
+VisRoleKeyScreen::~VisRoleKeyScreen() {
+    if (this->speech_sample != nullptr) {
+        SoundChannel* channel = this->speech_sample->FindPlayingChannel();
+        if (channel != nullptr) {
+            channel->Clear();
+        }
+        delete this->speech_sample;
+        this->speech_sample = nullptr;
+    }
+    if (this->text_buf != nullptr) {
+        free(this->text_buf);
+        this->text_buf = nullptr;
+    }
+}
 
 // 4dff5c (client: 4e48dd)
 VisRoleKeyScreen::VisRoleKeyScreen(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const std::string& text)

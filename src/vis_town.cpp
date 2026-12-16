@@ -1025,6 +1025,8 @@ VisTownKaarg::VisTownKaarg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
 
 // 4d6c90 (client: 4db5a0)
 VisTownKaarg::~VisTownKaarg() {
+    this->FreeTownGfx();
+    this->FreeTownSfx();
 }
 
 
@@ -1074,6 +1076,7 @@ void VisTownKaarg::FreeTownSfx() {
     for (int32_t i = 0; i < 6; i++) {
         FreeSfxSample(&this->snd_guard[i]);
     }
+    FreeSfxSample(&this->sounds[1]);
 }
 
 
@@ -1682,6 +1685,8 @@ VisTownDruid::VisTownDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
 
 // 4d6be0 (client: 4db4f0)
 VisTownDruid::~VisTownDruid() {
+    this->FreeTownGfx();
+    this->FreeTownSfx();
 }
 
 

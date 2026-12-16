@@ -4,10 +4,10 @@
 #include "perf.h"
 #ifdef A2CLIENT
 #include "patch/client_config.h"
-#ifdef A2TANGAR_HAT
 #include "patch/hat_client.h"
-#endif
+#include "patch/itempng.h"
 #include "patch/locale.h"
+#include "patch/menu.h"
 #include "patch/signs.h"
 #endif
 
@@ -181,8 +181,10 @@ DistortMap::~DistortMap() {
 // 47619a (client: 479ee6)
 void FreeDistortMap() {
     free(g_ItemNamePktData);
+    g_ItemNamePktData = nullptr;
     if (g_DistortMap != nullptr) {
         delete g_DistortMap;
+        g_DistortMap = nullptr;
     }
 }
 
@@ -1156,6 +1158,9 @@ int GameApp::ExitInstance() {
 
 #ifdef A2CLIENT
     tangar_signs::FreeSigns();
+    tangar_menu::Free();
+    TangarFreeItemSprites();
+    tangar_client::FreePendingScreenshot();
 #endif
     txt_patch.Free();
     txt_tunes.Free();
@@ -1581,6 +1586,7 @@ void CleanupSharedDedicatedServerData() {
     txt_stats.Free();
     txt_heropicture.Free();
     txt_main.Free();
+    FreeDistortMap();
 }
 
 int RunHeadlessOrMultiTenantServer(int nCmdShow) {

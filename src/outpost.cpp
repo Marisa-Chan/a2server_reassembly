@@ -189,6 +189,11 @@ void Outpost::RestoreOriginalUnits(Group* group) {
             g_Director->net_main.SendUnitUpdate(unit_original, nullptr,
                                 UNIT_UPD_NAME | UNIT_UPD_HP | UNIT_UPD_MP | UNIT_UPD_HP_MP_MAX | UNIT_UPD_DIR_POS | UNIT_UPD_TYPE_FACE | UNIT_UPD_OWNER | UNIT_UPD_SERVER_ID,
                                 EQUIP_SLOTS_ALL, 0, 0);
+        } else {
+            // Keep unit_original owned by units_list so it is not orphaned on unload.
+            if (!ListContains(server_units, unit_original)) {
+                server_units.push_back(unit_original);
+            }
         }
 
         unit_original = (original_it != this->units_original.unit_list.end()) ? *original_it++ : nullptr;

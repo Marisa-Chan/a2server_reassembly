@@ -14,6 +14,8 @@ class PatchImage {
 public:
     PatchImage(const char* filename);
     ~PatchImage();
+    PatchImage(const PatchImage&) = delete;
+    PatchImage& operator=(const PatchImage&) = delete;
 
     void Display(int16_t x, int16_t y);
     void DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16_t w, int16_t h, bool no_alpha);

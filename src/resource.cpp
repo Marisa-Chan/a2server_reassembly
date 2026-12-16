@@ -519,59 +519,71 @@ ResFile::ResFile(const char* fpath) {
     }
 
     this->memory_size = 0;
-
-    
-    this->file = new DiskFile(buf, this->memory_size | BinaryFile::kShareDenyNone);
-
-    char* pext = strrchr(fname, '.');
-    *pext = 0;
-
-    this->root.SetName(fname);
-
-    *pext = '.';
-
-    this->file->Read(&this->root.magic, 4);
-
-    if (this->root.magic != RES_ARCHIVE_MAGIC) {
-        throw FileException(FileException::kGeneric);
-    }
-    
-    this->file->Read(&this->root.offset, 4);
-    this->file->Read(&this->root.size, 4);
-    this->file->Read(&this->root.flags, 4);
-    this->file->Read(&this->fat_offset, 4);
-    this->file->Read(&this->fat_size, 4);
-
-    if ((this->memory_size & 0xf) == 0) {
-        this->memory_size = 0;
-    } else {
-        this->memory_size = 1;
-    }
-
-    if (this->memory_size == 0) {
-        this->size = this->fat_size;
-        this->fat_data = (FatEntry*)malloc(this->size * sizeof(FatEntry));
-
-        if (this->fat_data == nullptr) {
-            throw std::bad_alloc();
-        }
-    } else {
-        this->size = this->fat_size + 10000 + (this->fat_size / 4);
-        this->fat_data = (FatEntry*)malloc(this->size * sizeof(FatEntry));
-
-        if (this->fat_data == nullptr) {
-            throw std::bad_alloc();
-        }
-    }
-
-    if (this->root.flags.fat_inline == 0) {
-        this->file->Seek(this->fat_offset, 0);
-    }
-
-    this->file->Read(this->fat_data, this->fat_size << 5);
-
+    this->file = nullptr;
+    this->fat_data = nullptr;
     this->modify_fat = nullptr;
     this->content_size = 0;
+
+    try {
+        this->file = new DiskFile(buf, this->memory_size | BinaryFile::kShareDenyNone);
+
+        char* pext = strrchr(fname, '.');
+        *pext = 0;
+
+        this->root.SetName(fname);
+
+        *pext = '.';
+
+        this->file->Read(&this->root.magic, 4);
+
+        if (this->root.magic != RES_ARCHIVE_MAGIC) {
+            throw FileException(FileException::kGeneric);
+        }
+
+        this->file->Read(&this->root.offset, 4);
+        this->file->Read(&this->root.size, 4);
+        this->file->Read(&this->root.flags, 4);
+        this->file->Read(&this->fat_offset, 4);
+        this->file->Read(&this->fat_size, 4);
+
+        if ((this->memory_size & 0xf) == 0) {
+            this->memory_size = 0;
+        } else {
+            this->memory_size = 1;
+        }
+
+        if (this->memory_size == 0) {
+            this->size = this->fat_size;
+            this->fat_data = (FatEntry*)malloc(this->size * sizeof(FatEntry));
+
+            if (this->fat_data == nullptr) {
+                throw std::bad_alloc();
+            }
+        } else {
+            this->size = this->fat_size + 10000 + (this->fat_size / 4);
+            this->fat_data = (FatEntry*)malloc(this->size * sizeof(FatEntry));
+
+            if (this->fat_data == nullptr) {
+                throw std::bad_alloc();
+            }
+        }
+
+        if (this->root.flags.fat_inline == 0) {
+            this->file->Seek(this->fat_offset, 0);
+        }
+
+        this->file->Read(this->fat_data, this->fat_size << 5);
+    } catch (...) {
+        if (this->fat_data != nullptr) {
+            free(this->fat_data);
+            this->fat_data = nullptr;
+        }
+        if (this->file != nullptr) {
+            delete this->file;
+            this->file = nullptr;
+        }
+        throw;
+    }
 }
 
 // 4e5d0b (client: 4eb23b)
@@ -603,6 +615,8 @@ RegFile::RegFile() {
     this->fat_data = (FatEntry *)malloc(this->size * sizeof(FatEntry));
 
     if (this->fat_data == nullptr) {
+        free(this->pdata);
+        this->pdata = nullptr;
         throw std::bad_alloc();
     }
 
@@ -653,12 +667,24 @@ RegFile::RegFile(const char* fpath) {
 
     this->file = nullptr;
     this->fat_data = nullptr;
+    this->pdata = nullptr;
 
-    this->ReadFromFile(cfile);
-
-    if (cfile != nullptr) {
+    try {
+        this->ReadFromFile(cfile);
+    } catch (...) {
         delete cfile;
+        if (this->fat_data != nullptr) {
+            free(this->fat_data);
+            this->fat_data = nullptr;
+        }
+        if (this->pdata != nullptr) {
+            free(this->pdata);
+            this->pdata = nullptr;
+        }
+        throw;
     }
+
+    delete cfile;
 }
 
 // 4e9989 (client: 4eeeb9)

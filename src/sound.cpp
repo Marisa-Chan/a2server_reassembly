@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 namespace {
 
@@ -813,15 +814,14 @@ void MusicPlayer::OpenTrack(int32_t track) {
         return;
     }
 
-    this->file = new ResArchiveFile(this->playlist[track].c_str(), BinaryFile::kRead);
+    std::unique_ptr<ResArchiveFile> opened_file(new ResArchiveFile(this->playlist[track].c_str(), BinaryFile::kRead));
     WavFormatInfo wav{};
-    if (!ParseWavHeader(this->file, wav)) {
-        delete this->file;
-        this->file = nullptr;
+    if (!ParseWavHeader(opened_file.get(), wav)) {
         this->file_opened = 0;
         PostMainWindowMessage(MAIN_MSG_QUIT, 0, 0);
         return;
     }
+    this->file = opened_file.release();
 
     this->channels = wav.channels;
     this->sample_rate = static_cast<int32_t>(wav.sample_rate);

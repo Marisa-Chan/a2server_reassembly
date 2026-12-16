@@ -247,12 +247,14 @@ void CMultiShopInstance::MoveItems(uint8_t src_type, int16_t src_slot, uint8_t d
     if (src_type == TRANSFER_SRC_SHOP) {
         item = this->PickItem(src_slot, count);
         if (item == nullptr || item->count == 0) {
+            delete item;
             this->SendShelfState(0);
             return;
         }
     } else {
         item = this->shelves[src_type - TRANSFER_SRC_SHELF_1].PickItem(src_slot, count);
         if (item == nullptr || item->count == 0) {
+            delete item;
             this->SendShelfState(src_type - 4);
             return;
         }
@@ -334,10 +336,11 @@ int32_t CMultiShopInstance::StowItemInShelf(Item* item, int32_t dst_slot) {
     }
 
     result = this->shop_template->shelves[shelf_id].AddItem(&item);
-    if (result != 0) {
-        item->shelf_refcount = 0;
-    } else {
+    if (result == 0) {
         result = this->shelves[shelf_id].AddItem(&item);
+        if (result == 0) {
+            item->shelf_refcount += 1;
+        }
     }
     return result;
 }
@@ -467,6 +470,11 @@ void CMultiShopTemplate::SellItemFor(Unit* unit, int amount, Item* item) {
     CMultiShopInstance* instance = this->FindInstanceFor(static_cast<Humanoid*>(unit));
     if (instance == nullptr) {
         LogMessage("Invalid shop transaction - no such customer");
+        if (unit != nullptr && unit->inventory != nullptr) {
+            unit->inventory->PutItemIntoBagAtDefault(item);
+        } else {
+            delete item;
+        }
         return;
     }
     instance->SetUnit(unit);
@@ -576,6 +584,7 @@ bool CMultiShopTemplate::CloseInstance(Humanoid* humanoid) {
             Item* item = this->shelves[i].items[j];
             if (item->count == 0 && item->shelf_refcount == 0) {
                 this->shelves[i].RemoveItemAt(j);
+                delete item;
                 j -= 1;
             }
         }

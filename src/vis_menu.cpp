@@ -76,7 +76,7 @@ VisListBoxDiplomacy::~VisListBoxDiplomacy() {
     delete this->enemy_radios;
     delete this->ally_radios;
     delete this->mute_radios;
-    // see_radios is intentionally not deleted, matching the original dtor.
+    delete this->see_radios;
 }
 
 
@@ -1825,6 +1825,7 @@ int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
     case VIS_MSG_LOGO_SET_STEP:
         this->step = wparam;
+        delete this->logoBitmap;
         this->logoBitmap = new CBmp256(logos_files[wparam]);
         this->logoBitmap->ResetPalette(1, 1, 0);
         break;
@@ -2699,6 +2700,16 @@ void VisStartGame::DrawBackground(Rect* rect) {
 // 4331fc (client: 435334)
 VisStartGame::~VisStartGame() {
     this->FreeBitmaps();
+    this->FreeSamples();
+    auto delete_detached = [this](CVisualObject*& child) {
+        if (child != nullptr && std::find(this->childs.begin(), this->childs.end(), child) == this->childs.end()) {
+            delete child;
+            child = nullptr;
+        }
+    };
+    delete_detached(reinterpret_cast<CVisualObject*&>(this->networkNameLabel));
+    delete_detached(reinterpret_cast<CVisualObject*&>(this->nameLabel));
+    delete_detached(reinterpret_cast<CVisualObject*&>(this->clanLabel));
     if (this->tipsPrompt != nullptr) {
         this->RemoveChild(this->tipsPrompt);
         delete this->tipsPrompt;

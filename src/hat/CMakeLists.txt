@@ -109,6 +109,7 @@ add_executable(redhat-test
   test/config_test.cpp
   test/control_test.cpp
   test/db_sqlite_test.cpp
+  test/leak_regression_test.cpp
   test/shelf_test.cpp
   test/kill_stats_test.cpp
   test/login_rate_limiter_test.cpp
@@ -187,6 +188,7 @@ foreach(TARGET redhat-lib redhat redhat-test)
   )
   target_compile_options(${TARGET} PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:/MP>
+    $<$<COMPILE_LANGUAGE:CXX>:/we4150>
   )
 endforeach()
 

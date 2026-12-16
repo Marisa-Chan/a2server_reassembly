@@ -95,20 +95,17 @@ int SOCK_ReceivePacket(SOCKET socket, Packet& packet, unsigned long protover)
         headersize = recv(socket, (char*)&_org, 4, 0); // receive packet origin
         if(headersize != 4) return SERR_CONNECTION_LOST;
         if(_siz > 0xFF || !_siz) return SERR_CONNECTION_LOST;
-        unsigned char* data = new unsigned char[_siz];
-        memset(data, 0, _siz);
+        std::vector<unsigned char> data(_siz, 0);
         if(!SOCK_WaitEvent(socket, 0)) return SERR_CONNECTION_LOST;
-        int packetsize = recv(socket, (char*)data, _siz, 0);
+        int packetsize = recv(socket, (char*)data.data(), _siz, 0);
         if(packetsize != (int)_siz)
         {
             packet.Reset();
-            delete[] data;
             return SERR_CONNECTION_LOST;
         }
         origin = _org;
-        PACKET_XorByKey(data, _siz, protover);
-        packet.AppendData((uint8_t*)data, _siz);
-        delete[] data;
+        PACKET_XorByKey(data.data(), _siz, protover);
+        packet.AppendData((uint8_t*)data.data(), _siz);
     }
     packet.ResetPosition();
     return 0;

@@ -1331,6 +1331,10 @@ void MainWindow::UpdateMapRect() {
 
 // 48cca1 (client: 490e2b)
 void MainWindow::SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, int32_t tab) {
+    if (this->item_cursor != nullptr) {
+        delete this->item_cursor;
+        this->item_cursor = nullptr;
+    }
     this->item_cursor = new CCursor(str, 0x28, 0x28, 1000000000);
     ItemIconOverlay icon_overlay = GetItemIconOverlay(entry);
     if (!icon_overlay.IsEmpty()) {
@@ -1377,7 +1381,44 @@ void MainWindow::ProcessPlayersTick() {
 void MainWindow::ClearVisualTree() {
     this->vis_right_panel->RemoveAllChilds();
     this->vis_root->RemoveAllChilds();
-    this->vis_map_context->RemoveAllChilds();
+
+    // Detach persistent map children, then destroy any transient map overlays (tips, quest status, hat session).
+    this->vis_map_context->RemoveChild(this->vis_invtype1);
+    this->vis_map_context->RemoveChild(this->vis_spellbook);
+    this->vis_map_context->RemoveChild(this->vis_dropgold);
+    this->vis_map_context->RemoveChild(this->vis_1200);
+    this->vis_map_context->DestroyAllChilds();
+
+    // Free any transient popup screens still open at shutdown.
+    for (VisScreen* popup : this->owned_popups) {
+        delete popup;
+    }
+    this->owned_popups.clear();
+
+    auto delete_popup = [](auto*& ptr) {
+        if (ptr != nullptr) {
+            delete ptr;
+            ptr = nullptr;
+        }
+    };
+    delete_popup(this->vis_loadgame);
+    delete_popup(this->vis_savegame);
+    delete_popup(this->vis_msgbox);
+    delete_popup(this->net_dialog);
+    delete_popup(this->vis_connectiondlg);
+    delete_popup(this->vis_netmapsel);
+    delete_popup(this->vis_hatbrowser);
+    delete_popup(this->vis_serverscreen);
+    delete_popup(this->vis_cutscenes);
+    delete_popup(this->vis_missionfailed);
+    delete_popup(this->vis_msgbox_list);
+    delete_popup(this->gap_0x12c);
+    this->vis_2action = nullptr;
+
+    if (this->item_cursor != nullptr) {
+        delete this->item_cursor;
+        this->item_cursor = nullptr;
+    }
 
     delete this->vis_root;
     this->vis_root = nullptr;
@@ -1536,7 +1577,14 @@ MainWindow::~MainWindow() {
     if (g_Director != nullptr && g_Director->ui == this->server_ui.get()) {
         g_Director->ui = nullptr;
     }
-    delete this->diplomacy_entries;
+    if (this->diplomacy_entries != nullptr) {
+        for (DiplomacyEntry* entry : *this->diplomacy_entries) {
+            delete entry;
+        }
+        this->diplomacy_entries->clear();
+        delete this->diplomacy_entries;
+        this->diplomacy_entries = nullptr;
+    }
 }
 
 
@@ -2170,6 +2218,11 @@ void MainWindow::ReturnToMainMenu() {
 
     this->m_FameHall.ZeroFactors();
 
+    for (auto& kv : this->vis_map_context->objects) {
+        if (kv.second != this->vis_map_context->my_unit) {
+            delete kv.second;
+        }
+    }
     this->vis_map_context->objects.clear();
     if (this->vis_map_context->my_unit != nullptr) {
         delete this->vis_map_context->my_unit;
@@ -2278,7 +2331,7 @@ DiplomacyEntry::DiplomacyEntry(const char* _name, int e, int a, int s, int m) {
 // 445aa9 (client: 44817a)
 DiplomacyEntry::~DiplomacyEntry() {
     if (this->name) {
-        delete this->name;
+        delete[] this->name;
     }
 }
 
@@ -2386,9 +2439,14 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
 
         if (this->vis_startgame->GetCloseCode() == VIS_MSG_CLOSE_SCREEN) {
             if (!this->vis_map_context->objects.empty()) {
+                CUnit* uni = this->vis_map_context->GetMyUnit();
+                for (auto& kv : this->vis_map_context->objects) {
+                    if (kv.second != uni) {
+                        delete kv.second;
+                    }
+                }
                 this->vis_map_context->objects.clear();
 
-                CUnit *uni = this->vis_map_context->GetMyUnit();
                 if (uni) {
                     delete uni;
                 }
@@ -2745,13 +2803,24 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         if ((this->dialogsMask & DIALOG_MASK_INGAME) == 0) {
             this->vis_root->cursor_over_obj_last = this->vis_root->FindChild(1020);
         }
-    } else if ((this->dialogsMask & DIALOG_MASK_POPUP) != 0) {
-        this->dialogsMask &= ~DIALOG_MASK_POPUP;
+    } else if ((this->dialogsMask & DIALOG_MASK_POPUP) != 0 ||
+               std::find(this->owned_popups.begin(), this->owned_popups.end(), obj) != this->owned_popups.end()) {
+        auto popup_it = std::find(this->owned_popups.begin(), this->owned_popups.end(), obj);
+        if (popup_it != this->owned_popups.end()) {
+            this->owned_popups.erase(popup_it);
+        }
+        if (this->owned_popups.empty()) {
+            this->dialogsMask &= ~DIALOG_MASK_POPUP;
+        }
 
         if (this->dialogsMask == DIALOG_MASK_INGAME && this->sessionMode == SESSION_LOCAL_BATTLE) {
             this->tick_anchor_time = GetTicksMs();
             this->game_tic_counter = 0;
             this->gap_0x43c = 0;
+        }
+
+        if (obj == this->vis_2action) {
+            this->vis_2action = nullptr;
         }
 
         delete obj;
@@ -4053,12 +4122,19 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         }
         break;
 
+    case 0x461:
+        if (this->vis_netmapsel == nullptr) {
+            delete reinterpret_cast<NetMapInfo*>(wParam);
+            return 0;
+        }
+        break;
+
     case MAIN_MSG_LOG_MESSAGE:
         if (g_IsServer == 0) {
             if (this->sessionMode == SESSION_SERVER) {
                 this->vis_map_context->msglog.Add((const char*)wParam, clrsh_ShockingBlack, 30000);
-                free((void*)wParam);
             }
+            free((void*)wParam);
         } else {
             if (this->server_ui != nullptr) {
                 ServerLogCategory category = static_cast<ServerLogCategory>(lParam);
@@ -4223,6 +4299,17 @@ void MainWindow::PopUpScreen(VisScreen* screen) {
         this->dialogsMask |= DIALOG_MASK_MSGBOX_LIST;
     } else {
         this->dialogsMask |= DIALOG_MASK_POPUP;
+        bool is_named_popup =
+            (screen == this->vis_loadgame || screen == this->vis_savegame ||
+             screen == this->vis_msgbox || screen == this->net_dialog ||
+             screen == this->vis_connectiondlg || screen == this->vis_netmapsel ||
+             screen == this->vis_hatbrowser || screen == this->vis_serverscreen ||
+             screen == this->vis_cutscenes || screen == this->vis_missionfailed ||
+             screen == this->gap_0x12c);
+        if (!is_named_popup &&
+            std::find(this->owned_popups.begin(), this->owned_popups.end(), screen) == this->owned_popups.end()) {
+            this->owned_popups.push_back(screen);
+        }
     }
 
     this->vis_root->AddChild(screen);
@@ -6020,6 +6107,7 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
         }
 
         if (!InternetReadFile(url, buf_pos, (DWORD)remaining, &readed)) {
+            InternetCloseHandle(url);
             InternetCloseHandle(agent);
             return 0;
         }
@@ -6031,6 +6119,7 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
         buf_pos += readed;
     }
 
+    InternetCloseHandle(url);
     InternetCloseHandle(agent);
 
     g_WwwServerList.clear();
@@ -6599,11 +6688,15 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
 
                     if (itm->item_id != 0) {
                         hum->UseItemOrStash(itm);
+                    } else {
+                        delete itm;
                     }
                 }
             }
 
             unit->CopyFromUnit(*hum);
+            delete hum;
+            hum = nullptr;
 
             unit->stat_body = stats->body;
             unit->stat_reaction = stats->reaction;
@@ -6932,6 +7025,10 @@ int32_t UserShortcut::MatchesItem(TokenEntry* entry) {
 
 // 41e343 (client: 41fbc5)
 void UserShortcut::SetItem(TokenEntry* entry) {
+    if (this->mods != nullptr) {
+        free(this->mods);
+        this->mods = nullptr;
+    }
     this->kind = 2;
     this->item_id = entry->item_id;
     this->mods_size = entry->mods_size;
@@ -6952,6 +7049,11 @@ int32_t UserShortcut::IsSpellShortcut(short spell_id) {
 
 // 41e323 (client: 41fba5)
 void UserShortcut::SetSpell(short spell_id) {
+    if (this->mods != nullptr) {
+        free(this->mods);
+        this->mods = nullptr;
+    }
+    this->mods_size = 0;
     this->kind = 1;
     this->item_id = spell_id;
 }

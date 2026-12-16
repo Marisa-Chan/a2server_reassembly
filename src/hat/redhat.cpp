@@ -223,7 +223,8 @@ bool H_Init(int argc, char* argv[])
         std::ofstream f_out("thresholds.cfg");
         f_out.write(default_thresholds, strlen(default_thresholds));
         if (!f_out) {
-            throw new std::exception("failed to write threshold settings to thresholds.cfg");
+            Printf(LOG_Error, "[thresholds] failed to write threshold settings to thresholds.cfg\n");
+            return false;
         }
         f_out.close();
 

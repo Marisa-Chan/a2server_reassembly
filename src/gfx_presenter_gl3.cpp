@@ -385,16 +385,16 @@ bool OpenGL3Presenter::Init() {
 }
 
 void OpenGL3Presenter::Shutdown() {
-    if (!this->initialized_) {
+    if (!this->initialized_ && this->sdl_gl_context_ == nullptr && this->rgba_buf_ == nullptr) {
         return;
     }
 
     if (g_sdl_window != nullptr && this->sdl_gl_context_ != nullptr &&
         SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
-        if (this->vao_ != 0) {
+        if (this->vao_ != 0 && this->glDeleteVertexArrays_ != nullptr) {
             this->glDeleteVertexArrays_(1, &this->vao_);
         }
-        if (this->vbo_ != 0) {
+        if (this->vbo_ != 0 && this->glDeleteBuffers_ != nullptr) {
             this->glDeleteBuffers_(1, &this->vbo_);
         }
         if (this->texture_ != 0) {
@@ -403,21 +403,23 @@ void OpenGL3Presenter::Shutdown() {
         if (this->cursor_tex_ != 0) {
             glDeleteTextures(1, &this->cursor_tex_);
         }
-        if (this->pbos_[0] != 0 || this->pbos_[1] != 0) {
+        if ((this->pbos_[0] != 0 || this->pbos_[1] != 0) && this->glDeleteBuffers_ != nullptr) {
             this->glDeleteBuffers_(2, this->pbos_);
         }
-        if (this->program_ != 0) {
+        if (this->program_ != 0 && this->glDeleteProgram_ != nullptr) {
             this->glDeleteProgram_(this->program_);
         }
-        if (this->cursor_program_ != 0) {
+        if (this->cursor_program_ != 0 && this->glDeleteProgram_ != nullptr) {
             this->glDeleteProgram_(this->cursor_program_);
         }
     }
 
     // Release the context.
-    SDL_GL_MakeCurrent(nullptr, nullptr);
-    SDL_GL_DestroyContext(this->sdl_gl_context_);
-    this->sdl_gl_context_ = nullptr;
+    if (this->sdl_gl_context_ != nullptr) {
+        SDL_GL_MakeCurrent(nullptr, nullptr);
+        SDL_GL_DestroyContext(this->sdl_gl_context_);
+        this->sdl_gl_context_ = nullptr;
+    }
 
     if (this->rgba_buf_ != nullptr) {
         delete[] this->rgba_buf_;

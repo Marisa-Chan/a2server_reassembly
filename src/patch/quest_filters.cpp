@@ -117,6 +117,12 @@ void InitializeMobNames() {
     });
 }
 
+const std::string& LookupMobMap(const std::unordered_map<int, std::string>& map, int key) {
+    static const std::string kEmpty;
+    auto it = map.find(key);
+    return (it != map.end()) ? it->second : kEmpty;
+}
+
 // True if the player has a live quest of this Kind with this obj.
 bool PlayerHasQuest(int32_t kind, uint32_t player_id, uint32_t obj, bool obj_low16) {
     auto pos = g_Director->quest_map.quests_map.begin();
@@ -155,7 +161,7 @@ bool FilterKillNCandidate(Player* player, int32_t quest_monster_type) {
         settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
         if (player_settings != nullptr) {
             const std::string& name_filter = player_settings->quest_filter;
-            if (mob_names[quest_monster_type].find(name_filter) == std::string::npos) {
+            if (LookupMobMap(mob_names, quest_monster_type).find(name_filter) == std::string::npos) {
                 return false;
             }
         }
@@ -178,7 +184,7 @@ bool FilterKillMobCandidate(Player* player, Unit* candidate) {
         settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
         if (player_settings != nullptr) {
             const std::string& name_filter = player_settings->quest_filter;
-            if (mob_names_by_server_id_normed[candidate->server_id].find(name_filter) == std::string::npos) {
+            if (LookupMobMap(mob_names_by_server_id_normed, candidate->server_id).find(name_filter) == std::string::npos) {
                 return false;
             }
         }
@@ -194,7 +200,7 @@ bool FilterKillGroupCandidateUnit(Player* player, Unit* unit) {
         settings::PlayerSettings* player_settings = settings::Find(player->name.c_str());
         if (player_settings != nullptr) {
             const std::string& name_filter = player_settings->quest_filter;
-            if (mob_names_by_server_id_normed[unit->server_id].find(name_filter) == std::string::npos) {
+            if (LookupMobMap(mob_names_by_server_id_normed, unit->server_id).find(name_filter) == std::string::npos) {
                 return false; // Retry with the next unit in group.
             }
         }
@@ -242,7 +248,7 @@ std::vector<std::string> QuestStateNMonsters(Player* player) {
         if ((int16_t)(player->player_id & 0xFFFF) == (int16_t)(quest->quest_data.player_id & 0xFFFF)) {
             char buf[256];
             std::snprintf(buf, sizeof(buf), "Quest to kill %s: %d out of %d done",
-                          mob_names_raw[(int)quest->quest_data.obj].c_str(),
+                          LookupMobMap(mob_names_raw, (int)quest->quest_data.obj).c_str(),
                           (int)quest->progress,
                           (int)quest->quest_data.limit);
             result.push_back(buf);

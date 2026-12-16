@@ -33,5 +33,6 @@ PlayerSettings* FindOrCreate(const char* player_name);
 
 void ForEachReadonly(std::function<void(const std::string&, PlayerSettings*)> func);
 void ForEachMutable(std::function<void(const std::string&, PlayerSettings*)> func);
+void PruneExpired(time_t max_age_seconds);
 
 } // namespace settings

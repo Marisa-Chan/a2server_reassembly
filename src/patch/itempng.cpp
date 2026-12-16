@@ -8,11 +8,21 @@
 
 #include <cstdio>
 #include <map>
+#include <memory>
 #include <string>
+
+namespace {
+std::map<std::string, std::unique_ptr<PatchPngSprite>> g_item_png_cache;
+} // namespace
 
 PatchPngSprite::PatchPngSprite(PatchImage* image)
     : CSprite256() {
     this->image = image;
+}
+
+PatchPngSprite::~PatchPngSprite() {
+    delete this->image;
+    this->image = nullptr;
 }
 
 void PatchPngSprite::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
@@ -99,11 +109,6 @@ void PatchPngSprite::DrawIndexMask(int32_t x, int32_t y, int frame, uint32_t mv)
 }
 
 CSprite256* TangarLoadItemSprite(const char* retail_256_path) {
-    // The manager passed the sprite name without extension and built both the
-    // .png twin and the .256 fallback from it; here the retail path (with
-    // extension) comes in, so swap the extension for ".png".
-    static std::map<std::string, CSprite256*> cache;
-
     std::string png_path = std::string("data\\") + retail_256_path;
     size_t dot = png_path.rfind('.');
     if (dot == std::string::npos) {
@@ -111,22 +116,24 @@ CSprite256* TangarLoadItemSprite(const char* retail_256_path) {
     }
     png_path.replace(dot, std::string::npos, ".png");
 
-    std::map<std::string, CSprite256*>::iterator it = cache.find(png_path);
-    if (it != cache.end()) {
-        return it->second;
+    auto it = g_item_png_cache.find(png_path);
+    if (it != g_item_png_cache.end()) {
+        return it->second.get();
     }
 
-    // nullptr entries are negative cache: a missing PNG is re-checked on every
-    // call in the manager too (FileExistsEx), but caching the miss avoids one
-    // file probe per portrait render.
     FILE* fil = nullptr;
     if (fopen_s(&fil, png_path.c_str(), "rb") != 0) {
-        cache[png_path] = nullptr;
+        g_item_png_cache.emplace(png_path, nullptr);
         return nullptr;
     }
     fclose(fil);
 
-    CSprite256* sprite = new PatchPngSprite(new PatchImage(png_path.c_str()));
-    cache[png_path] = sprite;
-    return sprite;
+    auto sprite = std::make_unique<PatchPngSprite>(new PatchImage(png_path.c_str()));
+    CSprite256* raw = sprite.get();
+    g_item_png_cache.emplace(png_path, std::move(sprite));
+    return raw;
+}
+
+void TangarFreeItemSprites() {
+    g_item_png_cache.clear();
 }

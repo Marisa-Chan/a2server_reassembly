@@ -18,14 +18,10 @@
 class PatchPngSprite : public CSprite256 {
 public:
     explicit PatchPngSprite(PatchImage* image);
+    virtual ~PatchPngSprite() override;
 
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override;
     virtual void DrawIndexMask(int32_t x, int32_t y, int frame, uint32_t mv) override;
-
-    // Sprites live in a permanent cache, exactly as in the manager patch (its
-    // IImage_Destruct no-ops and the CSprite256 ??_G guard skips deletion for
-    // cached pointers): `delete sprite` therefore does nothing.
-    static void operator delete(void*) {}
 
 private:
     PatchImage* image;
@@ -35,3 +31,6 @@ private:
 // checking the "data\<...>.png" twin), or nullptr when no PNG replacement
 // exists — the caller then falls back to the retail CSprite256 load.
 CSprite256* TangarLoadItemSprite(const char* retail_256_path);
+
+// Free all cached PNG sprites on client shutdown.
+void TangarFreeItemSprites();

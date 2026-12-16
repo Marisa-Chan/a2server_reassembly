@@ -509,7 +509,7 @@ void ScreenshotUploadThread(ScreenshotInfo* si) {
         while (hh_conn.outstanding()) {
             hh_conn.pump();
         }
-    } catch (const happyhttp::Wobbly&) {
+    } catch (...) {
         post_reply.clear();
     }
 
@@ -549,6 +549,14 @@ void ProcLastScreenshot() {
     try {
         std::thread(ScreenshotUploadThread, si).detach();
     } catch (const std::system_error&) {
+        delete[] si->data;
+        delete si;
+    }
+}
+
+void FreePendingScreenshot() {
+    ScreenshotInfo* si = g_last_screenshot.exchange(nullptr);
+    if (si != nullptr) {
         delete[] si->data;
         delete si;
     }

@@ -139,6 +139,7 @@ bool HatRunner::Initialize(std::string* error_out) {
                 ? "Failed to initialize HAT SQL database (" + Config::SqlType + ")."
                 : "Failed to initialize HAT SQL database: " + sql_err;
         }
+        Net_Quit();
         SetHatLogCallback(nullptr, true);
         return false;
     }
@@ -151,6 +152,7 @@ bool HatRunner::Initialize(std::string* error_out) {
 
     std::string net_err;
     if (!Net_InitEx(this->options_.init_winsock, &net_err)) {
+        Net_Quit();
         SQL_Close();
         SetHatLogCallback(nullptr, true);
         if (error_out != nullptr) {

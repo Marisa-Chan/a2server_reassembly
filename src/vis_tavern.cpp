@@ -28,6 +28,15 @@
 #include "vis_tavern.h"
 #include "vis_menu.h"
 #include "gameplay.h"
+
+static void ClearTavernEntryList(std::vector<CUnit*>& entries) {
+    for (CUnit* unit : entries) {
+        if (unit != nullptr && (unit->unitFlags & UNIT_FLAG_REMOTE_HERO) != 0) {
+            delete unit;
+        }
+    }
+    entries.clear();
+}
 #include "vis_playing_area.h"
 #include "vis_char.h"
 #include "vis_inventory.h"
@@ -165,8 +174,8 @@ void VisTav::DoOpen() {
         }
     }
 
-    this->avail_entries.clear();
-    this->reserved_entries.clear();
+    ClearTavernEntryList(this->avail_entries);
+    ClearTavernEntryList(this->reserved_entries);
     for (int32_t i = 0; i < IntSize(this->entrie_id); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
@@ -299,9 +308,9 @@ void VisTav::DoClose(uint32_t code) {
 
     this->FreeTavernSfx();
 
-    this->avail_entries.clear();
+    ClearTavernEntryList(this->avail_entries);
     this->selected_entries.clear();
-    this->reserved_entries.clear();
+    ClearTavernEntryList(this->reserved_entries);
 
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
@@ -613,8 +622,13 @@ void VisTav::DrawBackground(Rect* rect) {
 // 49dc33 (client: 4a1c61)
 VisTav::~VisTav() {
     this->FreeTavernSfx();
-    this->avail_entries.clear();
+    ClearTavernEntryList(this->avail_entries);
+    ClearTavernEntryList(this->reserved_entries);
     this->entrie_id.clear();
+    for (TokenEntry* entry : this->rewards) {
+        delete entry;
+    }
+    this->rewards.clear();
 
     this->RemoveChild(this->info_panel);
     this->info_panel = nullptr;
@@ -1737,6 +1751,7 @@ int32_t VisTavScene::OnMouseMove(uint32_t wparam, Point pos) {
 // 49ae99 (client: 49eec8)
 VisTavScene::~VisTavScene() {
     this->FreeSceneGfx();
+    this->FreeUnitSprites();
 }
 
 
@@ -2109,7 +2124,9 @@ void VisTavSceneDruid::Draw() {
 
 
 // 4a3fc0 (client: 4a80e0)
-VisTavSceneDruid::~VisTavSceneDruid() {}
+VisTavSceneDruid::~VisTavSceneDruid() {
+    this->FreeSceneGfx();
+}
 
 
 // 4a05a0 (client: 4a45ce)
@@ -2501,8 +2518,8 @@ void VisTavDruid::DoOpen() {
         }
     }
 
-    this->avail_entries.clear();
-    this->reserved_entries.clear();
+    ClearTavernEntryList(this->avail_entries);
+    ClearTavernEntryList(this->reserved_entries);
     for (int32_t i = 0; i < IntSize(this->entrie_id); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
@@ -2629,9 +2646,9 @@ void VisTavDruid::DoClose(uint32_t code) {
 
     this->FreeTavernSfx();
 
-    this->avail_entries.clear();
+    ClearTavernEntryList(this->avail_entries);
     this->selected_entries.clear();
-    this->reserved_entries.clear();
+    ClearTavernEntryList(this->reserved_entries);
 
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
@@ -2712,6 +2729,7 @@ void VisTavDruid::FreeTavernSfx() {
 
 // 4a3f70 (client: 4a8070)
 VisTavDruid::~VisTavDruid() {
+    this->FreeTavernSfx();
 }
 
 
@@ -2759,8 +2777,8 @@ void VisTavKaarg::DoOpen() {
         }
     }
 
-    this->avail_entries.clear();
-    this->reserved_entries.clear();
+    ClearTavernEntryList(this->avail_entries);
+    ClearTavernEntryList(this->reserved_entries);
     for (int32_t i = 0; i < IntSize(this->entrie_id); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
@@ -2907,9 +2925,9 @@ void VisTavKaarg::DoClose(uint32_t code) {
 
     this->FreeTavernSfx();
 
-    this->avail_entries.clear();
+    ClearTavernEntryList(this->avail_entries);
     this->selected_entries.clear();
-    this->reserved_entries.clear();
+    ClearTavernEntryList(this->reserved_entries);
 
     VisScreen::DoClose(code);
     this->quest_map->RemovePlayerQuests(0);
@@ -2995,6 +3013,7 @@ VisTavKaarg::VisTavKaarg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
 
 // 4a4070 (client: 4a8190)
 VisTavKaarg::~VisTavKaarg() {
+    this->FreeTavernSfx();
 }
 
 

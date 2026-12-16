@@ -307,7 +307,7 @@ void PlayersList::ProcessPlayerTimeouts() {
                         }
 
                         unit->pOwner = nullptr;
-                        unit->hp = -600;
+                        unit->hp = -10001;
                         unit->decay = Unit::DECAY_REMOVED;
                         unit->summon_id = 0;
                         unit->exec_state = Unit::EXEC_DEAD;
@@ -319,6 +319,12 @@ void PlayersList::ProcessPlayerTimeouts() {
                         if (unit->building_id != 0) {
                             BldIdSet_Unset(unit->building_id);
                             unit->building_id = 0;
+                        }
+                        if (g_Director->server != nullptr &&
+                            g_Director->server->object_lists != nullptr &&
+                            g_Director->server->object_lists->units_list != nullptr &&
+                            !ListContains(g_Director->server->object_lists->units_list->unit_list, unit)) {
+                            g_Director->server->object_lists->units_list->AddTail(unit);
                         }
                         if (!ListContains(g_Director->unit_pool->unit_list, unit)) {
                             g_Director->unit_pool->AddTail(unit);
@@ -333,15 +339,23 @@ void PlayersList::ProcessPlayerTimeouts() {
                     }
                 }
 
-                // Clear all groups.
+                // Delete all groups without deleting their units (moved to units_list / unit_pool).
+                for (Group* grp : player->group_list->groups) {
+                    if (grp != nullptr) {
+                        grp->unit_list.clear();
+                        delete grp;
+                    }
+                }
                 player->group_list->groups.clear();
 
-                // Remove main_unit from server's units_list.
+                // Retire main_unit if it was already in server's dead units_list (keep it owned by units_list).
                 if (player->main_unit != nullptr) {
                     UnitList* srv_units = g_Director->server->object_lists->units_list;
                     auto found = ListFind(srv_units->unit_list, player->main_unit);
                     if (found != srv_units->unit_list.end()) {
-                        srv_units->unit_list.erase(found);
+                        player->main_unit->pOwner = nullptr;
+                        player->main_unit->hp = -10001;
+                        player->main_unit->decay = Unit::DECAY_REMOVED;
                         if (player->main_unit->building_id != 0) {
                             BldIdSet_Unset(player->main_unit->building_id);
                             player->main_unit->building_id = 0;
@@ -453,12 +467,29 @@ void PlayersList::ProcessPlayerTimeouts() {
                     }
 
                     unit->pOwner = nullptr;
-                    unit->hp = -600;
+                    unit->hp = -10001;
                     unit->decay = Unit::DECAY_REMOVED;
-                    g_Director->unit_pool->AddTail(unit);
+                    while (!unit->_effects.empty()) {
+                        delete ListPopFront(unit->_effects);
+                    }
+                    if (g_Director->server != nullptr &&
+                        g_Director->server->object_lists != nullptr &&
+                        g_Director->server->object_lists->units_list != nullptr &&
+                        !ListContains(g_Director->server->object_lists->units_list->unit_list, unit)) {
+                        g_Director->server->object_lists->units_list->AddTail(unit);
+                    }
+                    if (!ListContains(g_Director->unit_pool->unit_list, unit)) {
+                        g_Director->unit_pool->AddTail(unit);
+                    }
                 }
 
-                // Clear all groups.
+                // Delete all groups without deleting their units (moved to units_list / unit_pool).
+                for (Group* grp : player->group_list->groups) {
+                    if (grp != nullptr) {
+                        grp->unit_list.clear();
+                        delete grp;
+                    }
+                }
                 player->group_list->groups.clear();
             }
 

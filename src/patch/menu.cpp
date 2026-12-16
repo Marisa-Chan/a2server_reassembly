@@ -81,6 +81,18 @@ void Load() {
     tangar_menu_avatars::Load();
 }
 
+void Free() {
+    delete img_menu_new;
+    img_menu_new = nullptr;
+    for (int32_t i = 0; i < 3; i++) {
+        delete img_buttons_up[i];
+        img_buttons_up[i] = nullptr;
+        delete img_buttons_down[i];
+        img_buttons_down[i] = nullptr;
+    }
+    tangar_menu_avatars::Free();
+}
+
 void Draw() {
     LockBackSurface();
 

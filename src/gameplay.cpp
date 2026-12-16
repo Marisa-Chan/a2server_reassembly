@@ -1407,7 +1407,8 @@ void VisChatBar::OnCreate() {
 // previously sent messages navigable with Up/Down in the chat console.
 // Each entry is the list of wrapped lines; restoring writes all but the
 // last line back into the wrap array and the last line into input_line.
-static std::list<std::vector<std::string>*> s_sent_history;
+static constexpr size_t kMaxChatHistory = 100;
+static std::list<std::vector<std::string>> s_sent_history;
 static int32_t s_history_index = 0;
 #endif
 
@@ -1419,24 +1420,24 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_UP) {
         if (s_history_index > 0 && this->text_block != nullptr) {
             s_history_index--;
-            std::vector<std::string>* entry = *ListNth(s_sent_history, s_history_index);
+            const std::vector<std::string>& entry = *ListNth(s_sent_history, s_history_index);
             this->text_block->history.clear();
-            for (int32_t i = 0; i < IntSize(*entry) - 1; i++) {
-                this->text_block->history.push_back((*entry)[i]);
+            for (int32_t i = 0; i < IntSize(entry) - 1; i++) {
+                this->text_block->history.push_back(entry[i]);
             }
-            this->text_block->input_line = (*entry)[(IntSize(*entry) - 1)];
+            this->text_block->input_line = entry[IntSize(entry) - 1];
         }
         return 1;
     }
     if (wparam == VK_DOWN) {
         if (s_history_index + 1 < IntSize(s_sent_history) && this->text_block != nullptr) {
             s_history_index++;
-            std::vector<std::string>* entry = *ListNth(s_sent_history, s_history_index);
+            const std::vector<std::string>& entry = *ListNth(s_sent_history, s_history_index);
             this->text_block->history.clear();
-            for (int32_t i = 0; i < IntSize(*entry) - 1; i++) {
-                this->text_block->history.push_back((*entry)[i]);
+            for (int32_t i = 0; i < IntSize(entry) - 1; i++) {
+                this->text_block->history.push_back(entry[i]);
             }
-            this->text_block->input_line = (*entry)[(IntSize(*entry) - 1)];
+            this->text_block->input_line = entry[IntSize(entry) - 1];
         }
         return 1;
     }
@@ -1444,9 +1445,10 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
         // consoleEnter + addString: VisChatInputBox::OnKeyDown already moved any
         // non-empty input_line into history; empty Enter closes without sending.
         if (this->text_block != nullptr && !this->text_block->history.empty()) {
-            std::vector<std::string>* entry = new std::vector<std::string>();
-            *entry = this->text_block->history;
-            s_sent_history.push_back(entry);
+            while (s_sent_history.size() >= kMaxChatHistory) {
+                s_sent_history.pop_front();
+            }
+            s_sent_history.push_back(this->text_block->history);
             s_history_index = IntSize(s_sent_history);
             this->text_block->SaveHistoryBackup();
             this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);

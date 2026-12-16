@@ -39,6 +39,9 @@ bool ServerState::Save() {
     }
     f << '\n';
 
+    // Prune entries older than 1 week so RAM and server_state.dat stay bounded.
+    settings::PruneExpired(7 * 24 * 3600);
+
     // Save player settings. We store only autobuff masks and default diplomacy for now.
     settings::ForEachReadonly([&f](const std::string& player_name, settings::PlayerSettings* player_settings) {
         if (player_settings->autobuff_mask != 0) {

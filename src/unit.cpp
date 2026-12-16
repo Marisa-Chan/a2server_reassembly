@@ -496,6 +496,9 @@ void Unit::FixupPointers() {
     if (MapLookup(g_Director->server->saved_ptr_map, this->casting_item, result)) {
         this->casting_item = (Item*)result;
     } else {
+        if (this->casting_item != nullptr && this->casting_item->item_id.slot == item_slot::magic_item) {
+            delete this->casting_item;
+        }
         this->casting_item = nullptr;
     }
 
@@ -648,8 +651,10 @@ void Unit::CopyFrom(Unit* unit) {
     this->item_op_dirty_flags = 0;
     memset(this->pending_update_mask, 0, sizeof(this->pending_update_mask));
 
-    // Create fresh eye/eye2. WAT: old ones are leaked?
+    // Replace eye and ai_state with fresh instances.
+    delete this->eye;
     this->eye = new UnitEye();
+    delete this->ai_state;
     this->ai_state = new UnitAiState();
     this->eye->SetPathMaskByMovement(this);
 
@@ -1046,8 +1051,13 @@ void Unit::ReleaseObjects() {
     }
 
     if (this->eye) {
-        ::operator delete(this->eye);
+        delete this->eye;
         this->eye = nullptr;
+    }
+
+    if (this->token_pos) {
+        delete this->token_pos;
+        this->token_pos = nullptr;
     }
 
     if (this->ai_state) {
@@ -1495,10 +1505,13 @@ void Unit::PickUpSack(Sack* sack) {
                         Spell* spl = new Spell(static_cast<uint8_t>(effect->spell_or_damage));
                         spl->SetPower(static_cast<uint8_t>(effect->spell_value));
                         spl->ExecuteAtArea(this, this, 0, 0);
+                        delete spl;
                         if (this->casting_item != nullptr) {
                             delete this->casting_item;
                             this->casting_item = nullptr;
                         }
+                    } else {
+                        delete item;
                     }
                     item = nullptr;
                 }
@@ -1662,9 +1675,12 @@ void Unit::Die() {
                     Item* item = result[idx];
                     item->count = 1;
                     this->inventory->PutItemIntoBagAtDefault(item);
+                    for (int32_t i = 0; i < IntSize(result); ++i) {
+                        if (i != idx) {
+                            delete result[i];
+                        }
+                    }
                 }
-                // assort destructor deletes all items in assort.items.
-                // result destructor frees the pointer array (items not deleted here).
             }
         }
 
@@ -2339,6 +2355,7 @@ void Unit::InitFromMonsterName(const std::string& name) {
         uint32_t spell_mask = (uint32_t)data.known_spells_mask;
         if (spell_mask != 0 && spell_mask != 0xFFFFFFFF) {
             this->unit_attrs |= ATTR_HAS_SPELLBOOK | ATTR_MAGE;
+            delete this->spell_book;
             this->spell_book = new SpellBook();
 
             // Add all spells matching bitmask

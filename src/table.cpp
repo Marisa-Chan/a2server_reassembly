@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "core/text_file.h"
+#include "effect.h"
 #include "game_app.h"
 #include "file.h"
 #include "item.h"
@@ -821,7 +822,9 @@ Item* GameDataRes::FindItemTemplate(std::string* name) {
         if (base_name == this->magic_items[i].name) {
             Item* item = new Item(item_slot::magic_item, (uint8_t)i);
             if (!extra.empty()) {
-                item->_effects.clear();
+                while (!item->_effects.empty()) {
+                    delete ListPopFront(item->_effects);
+                }
                 item->ApplyPropertyString(extra);
             }
             return item;

@@ -7,8 +7,11 @@
 #include <SDL3/SDL_stdinc.h>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace tangar_locale {
+
+static std::string g_locale_paths[33];
 
 const char* credits = "main\\text\\credits.txt";
 const char* globalmap = "main\\text\\globalmap.txt";
@@ -61,10 +64,13 @@ void DecideLanguage() {
     const char* dir = is_russian ? "locale\\ru" : "locale\\en";
 
     char buf[128];
-#define SET(var, suffix)                              \
-    do {                                              \
+    int32_t slot = 0;
+#define SET(var, suffix)                                  \
+    do {                                                  \
         _snprintf(buf, sizeof(buf), "%s%s", dir, suffix); \
-        var = _strdup(buf);                           \
+        g_locale_paths[slot] = buf;                       \
+        var = g_locale_paths[slot].c_str();               \
+        slot++;                                           \
     } while (0)
 
     SET(credits, "\\credits.txt");

@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "director.h"
 #include "util.h"
@@ -31,22 +32,16 @@ int __cdecl CalcFileChecksum(std::string filename) {
 
     const uint32_t file_length = static_cast<uint32_t>(file.GetLength());
     const uint32_t padded_length = (file_length & 0xfffffffc) + 4;
-    int32_t* buffer = static_cast<int32_t*>(malloc(padded_length));
-    if (buffer == nullptr) {
-        file.Close();
-        return checksum;
-    }
+    const uint32_t word_count = padded_length / sizeof(int32_t);
+    std::vector<int32_t> buffer(word_count, 0);
 
-    memset(buffer, 0, padded_length);
-    file.Read(buffer, file_length);
+    file.Read(buffer.data(), file_length);
     file.Close();
 
-    const uint32_t word_count = padded_length / sizeof(int32_t);
     for (uint32_t index = 0; index < word_count; index++) {
         checksum += buffer[index];
     }
 
-    free(buffer);
     return checksum;
 }
 
@@ -80,6 +75,9 @@ uint64_t ResArchiveFile::GetPosition() const {
 
 // 4e68d3 (client: 4ebe03)
 bool ResArchiveFile::Open(const char* filename, uint32_t open_flags, FileException::Cause* out_cause) {
+    if (this->file != nullptr) {
+        this->Close();
+    }
     char fname[1024];
     pathStrCpy(filename, fname);
 

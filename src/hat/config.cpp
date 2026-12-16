@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include "utils.h"
 #include "server.h"
 #include "server_id.h"
@@ -320,6 +321,14 @@ bool ReadConfigInternal(std::string filename, bool is_root)
     using namespace std;
     if (is_root) {
         Config::Includes.clear();
+        Config::ExecutableCRC.clear();
+        Config::LibraryCRC.clear();
+        Config::PatchCRC.clear();
+        Config::WorldCRC.clear();
+        for (HatServer* existing : Servers) {
+            delete existing;
+        }
+        Servers.clear();
         std::error_code ec;
         std::filesystem::path abs_cfg = std::filesystem::absolute(std::filesystem::path(filename), ec).lexically_normal();
         Config::BaseDir = abs_cfg.parent_path().string();
@@ -332,7 +341,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
     unsigned long lnid = 0;
     std::string section = "root";
 
-    HatServer* srv = NULL;
+    std::unique_ptr<HatServer> srv;
 
     while(getline(f_cfg, line))
     {
@@ -356,9 +365,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
         {
             if(section == "server")
             {
-                if(srv) Servers.push_back(srv);
-                srv = new HatServer();
-                srv->Connection = NULL;
+                if(srv) Servers.push_back(srv.release());
                 section = "";
             }
 
@@ -390,8 +397,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
         {
             if(section == "server")
             {
-                if(srv) Servers.push_back(srv);
-                srv = NULL;
+                if(srv) Servers.push_back(srv.release());
             }
 
             line.erase(0, 1);
@@ -408,7 +414,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                 section.erase(0, 7);
                 if(CheckInt(section))
                 {
-                    if(!srv) srv = new HatServer();
+                    if(!srv) srv = std::make_unique<HatServer>();
                     srv->Number = static_cast<ServerIDType>(StrToInt(section));
                     srv->Address = "";
                     srv->IAddress = "";
@@ -753,8 +759,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
     {
         if(srv)
         {
-            Servers.push_back(srv);
-            srv = NULL;
+            Servers.push_back(srv.release());
         }
     }
 
@@ -789,5 +794,12 @@ bool ReadConfigInternal(std::string filename, bool is_root)
 
 bool ReadConfig(std::string filename)
 {
-    return ReadConfigInternal(std::move(filename), true);
+    if (!ReadConfigInternal(std::move(filename), true)) {
+        for (HatServer* s : Servers) {
+            delete s;
+        }
+        Servers.clear();
+        return false;
+    }
+    return true;
 }

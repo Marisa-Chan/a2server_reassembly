@@ -28,6 +28,8 @@ GroupOrderState::~GroupOrderState() {
 // 5b0429 (client: 57e599)
 void GroupOrderState::Serialize(BinaryArchive& ar) {
     if (ar.IsLoading()) {
+        delete this->list;
+        this->list = nullptr;
         ar.Read(this, 0x50);
         this->list = new std::list<uint16_t>();
 

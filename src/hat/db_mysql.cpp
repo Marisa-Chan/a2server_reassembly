@@ -122,6 +122,7 @@ bool MySqlDatabase::Open() {
         Printf(LOG_FatalError, "[DB] Unable to establish connection to MySQL server (at %s:%u).\n",
                this->impl->config.host.c_str(), this->impl->config.port);
         Printf(LOG_FatalError, "[DB] The error reported was: %s\n", this->impl->last_error.c_str());
+        mysql_close(&this->impl->connection);
         return false;
     }
 

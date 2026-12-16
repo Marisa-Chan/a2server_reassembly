@@ -20,6 +20,7 @@
 namespace tangar_menu_avatars {
 
 void Load(); // pick the heroes and build their medallion pictures
+void Free(); // release medallion assets and baked pictures on shutdown
 void Draw(int32_t left, int32_t top); // left, top: where menunew.png is on screen
 
 } // namespace tangar_menu_avatars

@@ -6,16 +6,21 @@
 #include "client.h"
 #include "login_rate_limiter.h"
 #include "server.h"
+#include "session.h"
+#include "version.h"
 
 #include <winsock2.h>
 
 SOCKET sv_listener = 0, cl_listener = 0;
+static bool g_winsock_initialized = false;
 
 bool Net_InitEx(bool init_winsock, std::string* error_out)
 {
     if (init_winsock) {
         WSADATA wsd;
-        WSAStartup(0x0101, &wsd);
+        if (WSAStartup(0x0101, &wsd) == 0) {
+            g_winsock_initialized = true;
+        }
     }
 
     sv_listener = SOCK_Listen(Config::IHatAddress, Config::IHatPort);
@@ -27,6 +32,10 @@ bool Net_InitEx(bool init_winsock, std::string* error_out)
             *error_out = msg;
         }
         sv_listener = 0;
+        if (g_winsock_initialized) {
+            WSACleanup();
+            g_winsock_initialized = false;
+        }
         return false;
     }
 
@@ -41,6 +50,10 @@ bool Net_InitEx(bool init_winsock, std::string* error_out)
         SOCK_Destroy(sv_listener);
         sv_listener = 0;
         cl_listener = 0;
+        if (g_winsock_initialized) {
+            WSACleanup();
+            g_winsock_initialized = false;
+        }
         return false;
     }
 
@@ -84,7 +97,13 @@ void Net_Quit()
         }
     }
     Servers.clear();
+    SESSION_Clear();
+    V_ClearSessions();
     GetGlobalLoginRateLimiter().Clear();
+    if (g_winsock_initialized) {
+        WSACleanup();
+        g_winsock_initialized = false;
+    }
 }
 
 void Net_Listen()

@@ -14,7 +14,7 @@ public:
     virtual void FixupPointers(); // 5591da (client: 53623e)
 
     UnitList(); // 555a1d (client: 534ebc)
-    ~UnitList(); // 555a8d (client: 534ede)
+    virtual ~UnitList(); // 555a8d (client: 534ede)
 
 
     void AddTail(Unit* unit); // 555c1b (client: 534f4c)

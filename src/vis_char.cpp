@@ -2264,6 +2264,7 @@ void VisCharGenSkills::Init() {
 // 42ba30 (client: 42d946)
 VisCharGenSkills::~VisCharGenSkills() {
     this->FreeBitmaps();
+    this->FreeSamples();
 }
 
 // 42b98c (client: 42d8a2)
@@ -2680,6 +2681,7 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
         map->SendItemOperation(main_wnd->drag_src_tab, main_wnd->drag_src_slot, this->GetTransferTab(), a + 1, amount);
 
         if (split != nullptr) {
+            delete split;
             main_wnd->vis_invtype1->PlaceDraggedItem(main_wnd->drag_src_slot);
             return 0;
         }

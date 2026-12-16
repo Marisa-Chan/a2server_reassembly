@@ -1867,6 +1867,7 @@ void VisShopCompassDruid::LoadNoFrames() {
 
 // 4c6a30 (client: 4cb3d0)
 VisShopCompassDruid::~VisShopCompassDruid() {
+    this->FreeAllAnimFrames();
 }
 
 
@@ -1972,6 +1973,7 @@ void VisShopCompassKaarg::LoadNoFrames() {
 
 // 4c6ad0 (client: 4cb470)
 VisShopCompassKaarg::~VisShopCompassKaarg() {
+    this->FreeAllAnimFrames();
 }
 
 
@@ -2263,6 +2265,7 @@ int32_t VisShopButtons::GetButtonAt(Point pos) {
 
 // 4c69e0 (client: 4cb380)
 VisShopDruid::~VisShopDruid() {
+    this->FreeShopSfx();
 }
 
 
@@ -2565,6 +2568,7 @@ std::string VisShopKaarg::GetAssetSubdir() {
 
 // 4c6a80 (client: 4cb420)
 VisShopKaarg::~VisShopKaarg() {
+    this->FreeShopSfx();
 }
 
 

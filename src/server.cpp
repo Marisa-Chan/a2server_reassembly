@@ -400,6 +400,13 @@ void Server::ProcessPlayers() {
                         unit->decay = Unit::DECAY_ALIVE;
                         unit->ResetActionState();
                         unit->cast_target = nullptr;
+                        if (unit->casting_item != nullptr && unit->casting_item->item_id.slot == item_slot::magic_item) {
+                            delete unit->casting_item;
+                            if (unit->queued_spell != nullptr && unit->queued_spell != unit->casting_spell) {
+                                delete unit->queued_spell;
+                            }
+                            delete unit->casting_spell;
+                        }
                         unit->casting_spell = nullptr;
                         unit->queued_spell = nullptr;
                         unit->casting_item = nullptr;
@@ -1609,6 +1616,7 @@ void MapLoader::LoadSacks(MapAlm* alm) {
                     MapEffectData* effect_data = alm->effects[effect_id - 1];
 
                     if (effect_data->trap_x != 0 || effect_data->trap_y != 0 || effect_data->sack == nullptr) {
+                        delete item;
                         continue;
                     }
                     
@@ -2191,7 +2199,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         // Original also checks `if (player != 0) {delete player}`, but player is always null at this point, so we skip that.
 
         if (Block != nullptr) {
-            delete[] Block;
+            free(Block);
         }
         return 1;
     }
@@ -2200,7 +2208,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY && g_Director->players->AreTeamsStarted()) {
         LogMessage("Player " + name + " login " + login + " has been rejected (Team play already started)");
         if (Block != nullptr) {
-            delete[] Block;
+            free(Block);
         }
         return 8;
     }
@@ -2209,7 +2217,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     if (g_Director->shutdown_in < 0x7FFFFFFF || this->game_started != 0) {
         LogMessage("Player " + name + " login " + login + " has been rejected (Shutdown initiated)");
         if (Block != nullptr) {
-            delete[] Block;
+            free(Block);
         }
         return 9;
     }
@@ -2221,7 +2229,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         if (existing && std::strcmp(name.c_str(), existing->name.c_str()) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Duplicated name)");
             if (Block != nullptr) {
-                delete[] Block;
+                free(Block);
             }
             return 2;
         }
@@ -2242,7 +2250,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         if (std::strcmp(nickname.c_str(), g_Director->server_config.banned_names[i].c_str()) == 0) {
             LogMessage("Player " + name + " login " + login + " has been rejected (Banned name)");
             if (Block != nullptr) {
-                delete[] Block;
+                free(Block);
             }
             return 3;
         }
@@ -2252,7 +2260,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     if (nickname[0] == ' ') {
         LogMessage("Player " + name + " login " + login + " has been rejected (Banned name)");
         if (Block != nullptr) {
-            delete[] Block;
+            free(Block);
         }
         return 3;
     }
@@ -2261,7 +2269,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     if (IntSize(nickname) <= 2) {
         LogMessage("Player " + name + " login " + login + " has been rejected (varName too short)");
         if (Block != nullptr) {
-            delete[] Block;
+            free(Block);
         }
         return 4;
     }
@@ -2297,7 +2305,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         player->money = 1000;
         #endif
 
-        delete[] Block;
+        free(Block);
         Block = nullptr;
     }
 
@@ -2309,7 +2317,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
             player = nullptr;
         }
         if (Block != nullptr) {
-            delete[] Block;
+            free(Block);
         }
         return 5;
     }
@@ -2325,7 +2333,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
                 player = nullptr;
             }
             if (Block != nullptr) {
-                delete[] Block;
+                free(Block);
             }
             return 1;
         }
@@ -2342,7 +2350,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
                     player = nullptr;
                 }
                 if (Block != nullptr) {
-                    delete[] Block;
+                    free(Block);
                 }
                 return 6;
             }
@@ -2358,7 +2366,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
                 player = nullptr;
             }
             if (Block != nullptr) {
-                delete[] Block;
+                free(Block);
             }
             return 6;
         }
@@ -2370,7 +2378,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
                 player = nullptr;
             }
             if (Block != nullptr) {
-                delete[] Block;
+                free(Block);
             }
             return 7;
         }
@@ -2869,10 +2877,12 @@ Human* Server::LoadCharacter(void* data, int32_t size, Player* player) {
     for (int32_t i = 0; i < 12; i++) {
         Item* item = ReadItem(&eq_data);
         if (item->item_id != 0) {
+            if (item->special_flag != 0) {
+                unit->has_flagged_item = 1;
+            }
             unit->UseItemOrStash(item);
-        }
-        if (item->special_flag != 0) {
-            unit->has_flagged_item = 1;
+        } else {
+            delete item;
         }
     }
 
@@ -5033,6 +5043,16 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     break;
                 }
 
+                if (unit->casting_item != nullptr && unit->casting_item->item_id.slot == item_slot::magic_item) {
+                    delete unit->casting_item;
+                    if (unit->queued_spell != nullptr && unit->queued_spell != unit->casting_spell) {
+                        delete unit->queued_spell;
+                    }
+                    delete unit->casting_spell;
+                    unit->casting_item = nullptr;
+                    unit->casting_spell = nullptr;
+                    unit->queued_spell = nullptr;
+                }
                 Item* item = unit->inventory->TakeItemAtPos(item_it, 1);
                 unit->casting_item = item;
                 unit->queued_spell = spell;
@@ -5318,6 +5338,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 Shop* shop = this->FindShopAt(human->position);
                 #endif
                 if (!shop) {
+                    human->inventory->PutItemIntoBagAtDefault(item);
                     break;
                 }
                 shop->SellItemFor(human, packet_transfer->param2, item);
@@ -5352,6 +5373,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 }
                 human->AddCarriedWeight(0);
                 update_mask |= UNIT_UPD_WEIGHT_SPEED;
+            } else {
+                human->inventory->PutItemIntoBagAtDefault(item);
+                break;
             }
 
             g_Director->net_main.SendUnitUpdate(human, nullptr,
@@ -5921,6 +5945,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     eff->usage_type |= Effect::USAGE_DURATION;
                     eff->spell_value = 0x140;
                     eff->RemoveFromUnit(player->main_unit);
+                    delete eff;
                 }
                 {
                     Effect* eff = new Effect("castSpell=Protection_from_Fire:200");
@@ -5931,6 +5956,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     eff->spell_or_damage = 0x96;
                     eff->spell_value    = 0x140;
                     eff->RemoveFromUnit(player->main_unit);
+                    delete eff;
                 }
                 {
                     Effect* eff = new Effect("castSpell=Protection_from_Water:200");
@@ -5941,6 +5967,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     eff->spell_or_damage = 0x96;
                     eff->spell_value    = 0x140;
                     eff->RemoveFromUnit(player->main_unit);
+                    delete eff;
                 }
                 {
                     Effect* eff = new Effect("castSpell=Protection_from_Earth:200");
@@ -5951,6 +5978,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     eff->spell_or_damage = 0x96;
                     eff->spell_value    = 0x140;
                     eff->RemoveFromUnit(player->main_unit);
+                    delete eff;
                 }
                 {
                     Effect* eff = new Effect("castSpell=Protection_from_Air:200");
@@ -5961,6 +5989,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     eff->spell_or_damage = 0x96;
                     eff->spell_value    = 0x140;
                     eff->RemoveFromUnit(player->main_unit);
+                    delete eff;
                 }
                 {
                     Effect* eff = new Effect("castSpell=Shield:200");
@@ -5971,6 +6000,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     eff->spell_or_damage = 0x96;
                     eff->spell_value    = 0x140;
                     eff->RemoveFromUnit(player->main_unit);
+                    delete eff;
                 }
                 }
             }
@@ -6744,6 +6774,7 @@ void Server::HatKeepaliveTick() {
                 file.Read(file_data, file_size);
 
                 g_Director->hat_connector.SendHatMessage(basic_info->id1, basic_info->id2, login, file_data, file_size, 0);
+                free(file_data);
 #ifndef A2TANGAR_HAT
                 // skip_updating_character_log hook (4F117E): dropped from the
                 // production log
@@ -6789,6 +6820,7 @@ void Server::HatKeepaliveTick() {
         file.Read(file_data, file_size);
 
         g_Director->hat_connector.SendHatCharData(basic_info->id1, basic_info->id2, login, file_data, file_size, 0);
+        free(file_data);
 #ifndef A2TANGAR_HAT
         // skip_returning_character_log hook (4F13F4): dropped from the
         // production log
@@ -8411,6 +8443,8 @@ int32_t SackList::DumpInventoryAt(TokenPos* pos, Inventory* inventory, int money
             this->list.erase(found_pos);
             this->list.push_back(sack);
             sack->inventory->TransferFrom(inventory);
+        } else {
+            delete inventory;
         }
     }
     
@@ -8463,6 +8497,9 @@ void SackList::Serialize(BinaryArchive& ar) {
             ar.WriteObject(sack);
         }
     } else {
+        for (Sack* existing : this->list) {
+            delete existing;
+        }
         this->list.clear();
         int32_t count;
         ar >> count;
@@ -8585,6 +8622,9 @@ void SpellEffectList::Serialize(BinaryArchive& ar) {
             ar.WriteObject(effect);
         }
     } else {
+        for (SpellEffect* existing : this->list) {
+            delete existing;
+        }
         this->list.clear();
         int32_t count;
         ar >> count;
@@ -9070,8 +9110,9 @@ void Server::SerializeGame(BinaryArchive& ar) {
                 map_name = "Scenario\\" + map_name;
             }
 
-            MapAlm* alm = new MapAlm(map_name.c_str());
-            g_Director->map = new TerrainMap(alm, g_Director->server_units);
+            std::unique_ptr<MapAlm> alm(new MapAlm(map_name.c_str()));
+            delete g_Director->map;
+            g_Director->map = new TerrainMap(alm.get(), g_Director->server_units);
             g_Director->map->Serialize(ar);
 
             if (g_Director->world == nullptr) {
@@ -9084,7 +9125,9 @@ void Server::SerializeGame(BinaryArchive& ar) {
             }
             this->object_lists->sack_list->Serialize(ar);
 
-            this->object_lists->virtual_casters_list.clear();
+            while (!this->object_lists->virtual_casters_list.empty()) {
+                delete ListPopBack(this->object_lists->virtual_casters_list);
+            }
             int32_t caster_count = 0;
             ar >> caster_count;
             for (int32_t i = 0; i < caster_count; i++) {
@@ -9092,8 +9135,7 @@ void Server::SerializeGame(BinaryArchive& ar) {
                 this->object_lists->virtual_casters_list.push_back(static_cast<VirtualCaster*>(obj));
             }
 
-            this->map_loader.LoadTriggers(alm, 0);
-            delete alm;
+            this->map_loader.LoadTriggers(alm.get(), 0);
 
             this->has_world_state = 1;
         }

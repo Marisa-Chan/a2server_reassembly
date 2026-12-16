@@ -102,7 +102,7 @@ public: // VTable at 0060f6dc.
     void Serialize(BinaryArchive& ar); // 55bf31 (client: 5372ed) - Serialize
 
     SpellEffectList(); // 55837d (client: 535f0b)
-    ~SpellEffectList(); // 5583ed (client: 535f2d)
+    virtual ~SpellEffectList(); // 5583ed (client: 535f2d)
 public:
     std::list<SpellEffect*> list;
 };

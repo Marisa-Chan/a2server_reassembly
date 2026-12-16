@@ -258,7 +258,7 @@ void Archive::SaveToStream(ostream& stream)
     uint32_t siz = 0;
     GetAllData(buf, siz);
     stream.write((char*)buf, siz);
-    delete buf;
+    delete[] buf;
 }
 
 void Archive::LoadFromStream(istream& stream)
@@ -272,7 +272,7 @@ void Archive::LoadFromStream(istream& stream)
 
     SetAllData(buf, siz);
 
-    delete buf;
+    delete[] buf;
 }
 
 void Archive::Reset()

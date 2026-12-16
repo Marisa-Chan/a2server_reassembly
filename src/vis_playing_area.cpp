@@ -1301,6 +1301,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             case ITEM_LIST_INVENTORY: {
                 if (MapLookup(this->objects, packet_state->building_id, *(CGameObject**)&ct) != 0) {
                     if ((packet_state->mode & ITEM_LIST_PARTIAL_UPDATE) == 0) {
+                        for (TokenEntry* entry : ct->tokenEntries) {
+                            delete entry;
+                        }
                         ct->tokenEntries.clear();
                     } else {
                         int num = IntSize(ct->tokenEntries);
@@ -1360,6 +1363,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         VecRemoveAt(ct->tokenEntries, packet_state->start_index, packet_state->entry_count);
 
                         if ((ct->unitFlags & UNIT_FLAG_TOKEN_GOLD_ENTRY) != 0 && !ct->tokenEntries.empty()) {
+                            delete ct->tokenEntries.back();
                             ct->tokenEntries.pop_back();
                         }
                     }
@@ -1371,17 +1375,21 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                         if (obj->HasKnownName()) {
                             VecInsertAt(ct->tokenEntries, i + packet_state->start_index, obj);
-                        } else if (g_EnableTrace) {
-                            // client 40dac9: only items without a known name are
-                            // reported as invalid (mode 1 does the same).
-                            std::string logstr = "Invalid item in inventory " + obj->GetSpriteName();
+                        } else {
+                            if (g_EnableTrace) {
+                                // client 40dac9: only items without a known name are
+                                // reported as invalid (mode 1 does the same).
+                                std::string logstr = "Invalid item in inventory " + obj->GetSpriteName();
 
-                            TextFile f;
-                            if (f.Open("error.log", TextFile::kAppend)) {
-                                f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
-                                f.Close();
+                                TextFile f;
+                                if (f.Open("error.log", TextFile::kAppend)) {
+                                    f.WriteString(DateTime::Now().Format("%d.%m.%y %H:%M:%S ") + logstr + "\n");
+                                    f.Close();
+                                }
+                                wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
                             }
-                            wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
+                            delete obj;
+                            continue;
                         }
                         
                         if ((obj->flg & ItemWireFlags::FLAG_NEWLY_PICKED) != 0) {
@@ -1415,6 +1423,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
 
                             if ((packet_state->mode & ITEM_LIST_PARTIAL_UPDATE) == 0) {
+                                for (int32_t j = packet_state->entry_count; j < IntSize(this->hero_inventory); j++) {
+                                    delete this->hero_inventory[j];
+                                }
                                 this->hero_inventory.resize(packet_state->entry_count);
                             }
                             
@@ -1494,6 +1505,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
                             wnd->vis_map_context->msglog.Add(logstr.c_str(), clrsh_TechBlack, 30000);
                         }
+                        delete d0;
                     }
                 }
 
@@ -1536,7 +1548,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         TokenEntry* d0 = new TokenEntry(&pdata, 0);
                         if (d0->HasKnownName() || d0->item_id > ItemId::GOLD_PSEUDO_MIN) {
                             tavern->rewards.push_back(d0);
-                        //WAT ?  else - delete ???
+                        } else {
+                            delete d0;
                         }
                     }
                 }
@@ -2311,7 +2324,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             this->UpdateSelectionState();
 
-            this->map_players[packet_2dwords->param1] = nullptr; //WAT ? not delete?
+            delete this->map_players[packet_2dwords->param1];
+            this->map_players[packet_2dwords->param1] = nullptr;
             wnd->vis_root->MsgProc(VIS_MSG_ROSTER_CHANGED, 0, 0);
 
 #ifdef A2CLIENT
@@ -7791,6 +7805,7 @@ void ReloadPalettes() {
 void __cdecl LoadTerrainTiles(uint32_t val) {
     if ((g_VideoOptionFlags & 2) != 0) {
         if (val != 0) {
+            delete g_TerDirtBmp;
             g_TerDirtBmp = new CBmp256("graphics\\terrain.3d\\dirt.bmp");
         }
         for (int32_t i = 0; i < 32; i++) {
@@ -7819,8 +7834,10 @@ void __cdecl LoadTerrainTiles(uint32_t val) {
                 }
             }
         }
+        return;
     }
     if (val != 0) {
+        delete g_TerDirtBmp;
         g_TerDirtBmp = new CBmp256("graphics\\terrain\\dirt.bmp");
     }
     for (int32_t i = 0; i < 32; i++) {

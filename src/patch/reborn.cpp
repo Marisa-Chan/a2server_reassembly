@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <map>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -89,26 +90,24 @@ void Send(const Player* p, const std::string& message) {
 
 // server id -> monster name, from the game data monster table
 // (srvmgr inn.cpp InitializeMobNames, trimmed to what reborn needs).
-std::unordered_map<int, std::string>& MobNamesByServerId() {
+const std::unordered_map<int, std::string>& MobNamesByServerId() {
     static std::unordered_map<int, std::string> names;
-    if (!names.empty()) {
-        return names;
-    }
-
-    std::vector<MonsterInfo>& monsters = GetGameDataRes().monsters;
-    for (MonsterInfo& m : monsters) {
-        TableValuesView<MonsterInfoData> values = m.Values();
-        if (values.empty()) {
-            continue;
+    static std::once_flag once;
+    std::call_once(once, []() {
+        std::vector<MonsterInfo>& monsters = GetGameDataRes().monsters;
+        for (MonsterInfo& m : monsters) {
+            TableValuesView<MonsterInfoData> values = m.Values();
+            if (values.empty()) {
+                continue;
+            }
+            names[values[0].server_id] = m.name;
         }
-        names[values[0].server_id] = m.name;
-    }
 
-    // Human mobs don't have MonsterInfoData attached to them. Hardcode these
-    // two for #reborn.
-    names[2130] = "2H_Knight4";
-    names[2132] = "2F_KnightLeader4";
-
+        // Human mobs don't have MonsterInfoData attached to them. Hardcode these
+        // two for #reborn.
+        names[2130] = "2H_Knight4";
+        names[2132] = "2F_KnightLeader4";
+    });
     return names;
 }
 
@@ -192,7 +191,10 @@ bool CheckMonsterKills(const PlayerInfo& info, const std::unordered_map<uint16_t
             if (!message.empty()) {
                 message += ",  ";
             }
-            message += FormatStr("%s: %d", MobNamesByServerId()[it->first].c_str(), it->second - got);
+            const auto& mob_names = MobNamesByServerId();
+            auto name_it = mob_names.find(it->first);
+            const char* mob_name = (name_it != mob_names.end()) ? name_it->second.c_str() : "";
+            message += FormatStr("%s: %d", mob_name, it->second - got);
         }
     }
 

@@ -383,6 +383,7 @@ void SpellBook::RefreshForHumanoid(Humanoid* humanoid) {
             uint8_t spell_id = spell->spell_id;
             SpellInfo& expected_info = GetGameDataRes().spells[spell_id];
             if (spell->spell_info != &expected_info) {
+                delete spell;
                 spell = new Spell(index);
 
                 this->spells[index] = spell;
@@ -728,6 +729,11 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
                 }
 
                 if (!unit->PlaceOnMap(dead_unit->position->GetX(), dead_unit->position->GetY(), 0)) {
+                    unit->decay = Unit::DECAY_REMOVED;
+                    unit->hp = -10001;
+                    if (!ListContains(g_Director->server->object_lists->units_list->unit_list, unit)) {
+                        g_Director->server->object_lists->units_list->AddTail(unit);
+                    }
                     return;
                 }
                 unit->summoned = 1;
@@ -827,6 +833,11 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
 #endif
 
                 if (!unit->PlaceOnMap(caster->position->GetX(), caster->position->GetY(), 6)) {
+                    unit->decay = Unit::DECAY_REMOVED;
+                    unit->hp = -10001;
+                    if (!ListContains(g_Director->server->object_lists->units_list->unit_list, unit)) {
+                        g_Director->server->object_lists->units_list->AddTail(unit);
+                    }
                     return;
                 }
                 g_Director->server_units->AddTailAllocId(unit);
@@ -920,6 +931,7 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
     if (info.distribution == Spell::DIST_POINT) {
         if (target == nullptr) {
             LogMessage("Spell, oops - can't cast point effect of x,y");
+            delete effect;
             return;
         }
         PointEffect* pe = new PointEffect(effect, target);
@@ -964,6 +976,8 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             transport->duration = 10;
         }
         g_Director->server->object_lists->effects_list->list.push_back(transport);
+    } else {
+        delete container;
     }
 }
 

@@ -117,7 +117,11 @@ void Inventory::AddItem(int32_t amount, Item* item) {
 
 // 552a42 (client: 533b7d) - Transfer all items from src into this inventory
 void Inventory::TransferFrom(Inventory* src) {
-    if (!src || this->items.size() >= 0x400) {
+    if (!src) {
+        return;
+    }
+    if (this->items.size() >= 0x400) {
+        delete src;
         return;
     }
 

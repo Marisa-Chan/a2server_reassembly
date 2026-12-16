@@ -351,27 +351,34 @@ void CL_Disconnect(Client* conn)
     if ((conn->Flags & CLIENT_SCREENSHOT) && conn->SessionServer)
         SLCMD_Screenshot(conn->SessionServer, conn->Login, conn->SessionID1, true, "");
 
+    if (conn->SessionID1 != 0 || conn->SessionID2 != 0) {
+        SESSION_DelLogin(conn->SessionID1, conn->SessionID2);
+    }
+
     Printf(LOG_Trivial, "[CL] %s%s - Disconnected.\n", conn->HisAddr.c_str(), (conn->Login.length() ? Format(" (%s)", conn->Login.c_str()).c_str() : ""));
     if(!conn->DoNotUnlock && conn->Login.length() && !Login_UnlockOne(conn->Login))
         Printf(LOG_Error, "[DB] Error: Login_UnlockOne(\"%s\").\n", conn->Login.c_str());
-    SOCK_Destroy(conn->Socket);
-    conn->Socket = 0;
+    if (conn->Socket != 0) {
+        SOCK_Destroy(conn->Socket);
+        conn->Socket = 0;
+    }
     conn->Flags &= ~CLIENT_CONNECTED;
 }
 
 void Net_ProcessClients()
 {
-    for(std::vector<Client*>::iterator it = Clients.begin(); it != Clients.end(); ++it)
+    for(std::vector<Client*>::iterator it = Clients.begin(); it != Clients.end(); )
     {
         Client* conn = (*it);
         if(!CL_Process(conn))
         {
-            std::vector<Client*>::iterator do_it = it;
-            it--;
-            Clients.erase(do_it);
-
+            it = Clients.erase(it);
             CL_Disconnect(conn);
             delete conn;
+        }
+        else
+        {
+            ++it;
         }
     }
 }
@@ -898,6 +905,7 @@ bool CL_Login(Client* conn, Packet& pack)
 
                     c_nickname = std::string(nik);
                     delete[] nik;
+                    delete[] c_data;
                 }
 
                 if(!CLCMD_SendReconnect(conn, l_id1, l_id2, Format("%s:%u", srv->Address.c_str(), srv->Port)))return false;
@@ -926,7 +934,11 @@ bool CL_Login(Client* conn, Packet& pack)
                 {
                     Printf(LOG_Error, "[CL] %s (%s) - Discarding connection (logged in again).\n", Clients[i]->HisAddr.c_str(), s_login.c_str());
                     CLCMD_Kick(Clients[i], P_LOGIN_EXISTS);
-                    SOCK_Destroy(Clients[i]->Socket);
+                    if (Clients[i]->Socket != 0) {
+                        SOCK_Destroy(Clients[i]->Socket);
+                        Clients[i]->Socket = 0;
+                    }
+                    Clients[i]->Flags &= ~CLIENT_CONNECTED;
                     Clients[i]->DoNotUnlock = true;
                 }
             }

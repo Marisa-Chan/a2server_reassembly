@@ -865,7 +865,7 @@ int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             this->sessions->selected_index = 0;
 
             if (this->sessions->num_sessions == 0) {
-                this->RemoveAllChilds();
+                this->DestroyAllChilds();
 
                 this->AddChild(new VisLabel(1, 0x28, 0x30, 0xDC, 0x4A, txt_dialogs.GetLine(0x7C), g_font1, clrsh_TechBlack, CGameFont::ALIGN_LEFT_TOP));
 
@@ -944,8 +944,12 @@ VisNetDlg::VisNetDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, Av
 
 
 // 44fa90 (client: 453980)
-VisNetDlg::~VisNetDlg()
-{}
+VisNetDlg::~VisNetDlg() {
+    for (std::vector<std::string>* row : this->cached_player_rows) {
+        delete row;
+    }
+    this->cached_player_rows.clear();
+}
 
 
 // 4adab6 (client: 4b23f6)

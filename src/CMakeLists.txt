@@ -52,6 +52,7 @@ set_target_properties(a2core PROPERTIES
 )
 target_compile_options(a2core PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:/MP>
+  $<$<COMPILE_LANGUAGE:CXX>:/we4150>
 )
 
 if(A2_LEAK_TRACKER)
@@ -345,6 +346,7 @@ foreach(TARGET rea2sp rea2st rea2cp rea2ct)
   target_compile_options(${TARGET} PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:/MP>
     $<$<COMPILE_LANGUAGE:CXX>:/we4840>
+    $<$<COMPILE_LANGUAGE:CXX>:/we4150>
   )
 
   target_link_options(${TARGET} PRIVATE

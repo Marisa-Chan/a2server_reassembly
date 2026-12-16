@@ -558,6 +558,7 @@ void VisGlobalMap::DrawBackground(Rect* rect) {
 // 47001b (client: 473d7b) - (scalar deleting dtor ??_G at 473D70)
 VisGlobalMap::~VisGlobalMap() {
     this->FreeBitmaps();
+    this->FreeSamples();
     this->locationHitRects.clear();
     this->locationPoints.clear();
     if (this->routeAdjacencyMatrix != nullptr) {

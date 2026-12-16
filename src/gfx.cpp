@@ -3572,18 +3572,23 @@ void CalcColorsAndPalettes() {
         clrs_tawny_port[i].rgbBlue = (i * 0x3d) / 0xff;
     }
 
+    delete palette_husk;
     palette_husk = new CGamePalette();
     palette_husk->SetPalette(clrs_husk.data(), 0x10, 4, 0);
 
+    delete palette_paris_daisy;
     palette_paris_daisy = new CGamePalette();
     palette_paris_daisy->SetPalette(clrs_paris_daisy.data(), 0x10, 4, 0);
 
+    delete palette_black;
     palette_black = new CGamePalette();
     palette_black->SetPalette(clrs_black.data(), 0x10, 4, 0);
 
+    delete palette_brown_derby;
     palette_brown_derby = new CGamePalette();
     palette_brown_derby->SetPalette(clrs_brown_derby.data(), 0x10, 4, 0);
 
+    delete palette_tawny_port;
     palette_tawny_port = new CGamePalette();
     palette_tawny_port->SetPalette(clrs_tawny_port.data(), 0x10, 4, 0);
 }
@@ -4139,6 +4144,7 @@ void CGamePalette::Free() {
 
 // 423cbe (client: 425bee)
 void CGamePalette::SetPalette(RGBQUAD* rgb, uint32_t _count, int mode, int useColor) {
+    this->Free();
     this->count = _count;
     this->colors = new uint16_t[256 * this->count];
 
@@ -5515,6 +5521,7 @@ void FreeFontData() {
         delete palette_tawny_port;
     }
 
+    g_font1 = nullptr;
     g_font2 = nullptr;
     g_font3 = nullptr;
     g_font4 = nullptr;
@@ -5523,6 +5530,7 @@ void FreeFontData() {
     palette_black = nullptr;
     palette_brown_derby = nullptr;
     palette_tawny_port = nullptr;
+    g_pixel_tables_ready = false;
 }
 
 // 454219 (client: 457e59)

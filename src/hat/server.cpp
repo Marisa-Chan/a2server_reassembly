@@ -67,6 +67,7 @@ unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned l
     if(nickname1 != nickname2)
     {
         Printf(LOG_Hacking, "[CS] %s - Hacking: tried to change nickname from \"%s\" to \"%s\"!\n", login.c_str(), nickname2.c_str(), nickname1.c_str());
+        delete[] data;
         return 0xBADFACE2;
     }
 
@@ -264,6 +265,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
         bsb.push_back(p_chrdata[i]);
 
     delete[] p_chrdata;
+    p_chrdata = nullptr;
 
     if(!chr.LoadFromStream(bs))
     {
@@ -274,7 +276,6 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
     if(!Login_Exists(p_logname))
     {
         Printf(LOG_Error, "[SV] Received character \"%s\" for non-existent login \"%s\" from server ID %u!\n", chr.Nick.c_str(), p_logname.c_str(), conn->ID);
-        delete[] p_chrdata;
         return true;
     }
 
@@ -346,6 +347,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
     if(!Login_GetLocked(p_logname, p__locked_hat, p__locked, p__id1, p__id2, p__srvid))
     {
         Printf(LOG_Error, "[DB] Error: Login_GetLocked(\"%s\", ..., ..., ..., ...).\n", p_logname.c_str());
+        delete[] p_chrdata;
         return true;
     }
 

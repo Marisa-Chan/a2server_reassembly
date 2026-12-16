@@ -60,6 +60,9 @@ void TxtFile::Free() {
 
 // 475ca9 (client: 4799f5)
 void TxtFile::LoadChunkFile(const char* fname) {
+    if (this->buffer != nullptr) {
+        this->Free();
+    }
 
     ResArchiveFile fil;
     fil.Open(fname, BinaryFile::kRead);

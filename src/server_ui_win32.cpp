@@ -564,6 +564,9 @@ bool Win32ServerUI::Create(MainWindow* owner, int32_t width, int32_t height) {
         hinst,
         this);
     if (hwnd == nullptr) {
+        if (hmenu != nullptr) {
+            ::DestroyMenu(hmenu);
+        }
         return false;
     }
 
@@ -907,6 +910,27 @@ void Win32ServerUI::RefreshSelectedPlayerDetails(const ServerPlayerDetails& deta
     ::SetDlgItemTextA(this->hwnd_, kCtrlIdServerInfo, text.c_str());
 }
 
+namespace {
+
+constexpr LRESULT kMaxUiLogLines = 2000;
+
+void AppendBoundedListBoxLine(HWND list_hwnd, const char* text) {
+    LRESULT idx = ::SendMessageA(list_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text));
+    if (idx != LB_ERR && idx != LB_ERRSPACE) {
+        LRESULT count = ::SendMessageA(list_hwnd, LB_GETCOUNT, 0, 0);
+        while (count > kMaxUiLogLines) {
+            ::SendMessageA(list_hwnd, LB_DELETESTRING, 0, 0);
+            --count;
+            if (idx > 0) {
+                --idx;
+            }
+        }
+        ::SendMessageA(list_hwnd, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+    }
+}
+
+} // namespace
+
 void Win32ServerUI::AppendLogLine(const char* line_cp866, ServerLogCategory category) {
     HWND target_hwnd = (category == ServerLogCategory::kChat)
         ? this->chat_list_box_hwnd_
@@ -915,8 +939,7 @@ void Win32ServerUI::AppendLogLine(const char* line_cp866, ServerLogCategory cate
         return;
     }
     std::string text = ConvertCp866ToCp1251(line_cp866);
-    LRESULT idx = ::SendMessageA(target_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.c_str()));
-    ::SendMessageA(target_hwnd, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+    AppendBoundedListBoxLine(target_hwnd, text.c_str());
 }
 
 void Win32ServerUI::SetLogCategory(ServerLogCategory category) {
@@ -1286,9 +1309,7 @@ void Win32ServerUI::DrainHatLogs() {
     }
     std::vector<HatLogEntry> entries = this->hat_runner_->GetLogsSince(this->last_log_seq_);
     for (const HatLogEntry& entry : entries) {
-        LRESULT idx = ::SendMessageA(
-            this->log_list_box_hwnd_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(entry.text.c_str()));
-        ::SendMessageA(this->log_list_box_hwnd_, LB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+        AppendBoundedListBoxLine(this->log_list_box_hwnd_, entry.text.c_str());
         if (entry.seq > this->last_log_seq_) {
             this->last_log_seq_ = entry.seq;
         }

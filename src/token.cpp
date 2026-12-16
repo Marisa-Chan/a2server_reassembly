@@ -1,5 +1,6 @@
 #include "token.h"
 #include "director.h"
+#include "effect.h"
 #include "server.h"
 #include "game_app.h"
 

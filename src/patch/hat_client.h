@@ -50,6 +50,9 @@ bool ProcessServerPacket(tangar_hat::Packet& pack);
 // UnlockPrimarySurface (imp_MakeScreenshotNet, client: 457ff4).
 void ProcLastScreenshot();
 
+// Release any unconsumed pending screenshot buffer on client shutdown.
+void FreePendingScreenshot();
+
 // Framed TCP receive hook for CLlDriver::RecvThreadTcp (client: 5122d1,
 // a2mgr recv_). Demultiplexes 0x80100000 manager packets and normal
 // 8-byte-headed game packets.
