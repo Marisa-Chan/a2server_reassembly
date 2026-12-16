@@ -1367,6 +1367,7 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
 
     case CREATURE_KNOWLEDGE: case TEAM_STATE: case HAT_CONNECT_SERVER: case SERVER_LIST: case HAT_CHAR_LIST: case HAT_CHAR_DATA:
     case HAT_RAW_DATA: case HAT_JOIN_FAIL: case HAT_SESSION_SETUP: case HAT_PLAYER_JOIN: case UNKNOWN_DE: case HAT_MESSAGE:
+    case HAT_CONTROL:
 #ifdef A2TANGAR_HAT
     case SERVER_ITEM_DEFS:
 #endif
@@ -1578,6 +1579,9 @@ void CHlDriver::OnClientConnect(NetClientPeer* cli) {
 // 51f561 (client: 50fc92)
 void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
     if (this == &g_Director->hat_connector) {
+#ifndef A2CLIENT
+        tangar_hat::NetHatOnDisconnected();
+#endif
         LogMessage("Connection with hat has been lost.");
         if (g_Director->server) {
             g_Director->server->hat_disconnect_tick = GetTicksMs();

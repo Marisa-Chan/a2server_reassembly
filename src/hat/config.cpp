@@ -356,7 +356,6 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                 if(srv) Servers.push_back(srv);
                 srv = new HatServer();
                 srv->Connection = NULL;
-                srv->Layer = NULL;
                 section = "";
             }
 
@@ -414,7 +413,6 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                     srv->IPort = 0;
                     srv->Name = "";
                     srv->Connection = NULL;
-                    srv->Layer = NULL;
                     srv->HatId = -1;
                     srv->ConfigPath = "";
                     section = "server";
@@ -460,7 +458,6 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                     entry_srv->IAddress = peek.iaddress;
                     entry_srv->IPort = peek.iport;
                     entry_srv->Connection = NULL;
-                    entry_srv->Layer = NULL;
                     entry_srv->HatId = -1;
                     entry_srv->ShuttingDown = false;
                     entry_srv->ConfigPath = resolved_cfg;

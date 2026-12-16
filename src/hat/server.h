@@ -73,30 +73,6 @@ struct ServerConnection
     HatServer* Parent;
 };
 
-struct ServerLayer
-{
-    SOCKET Socket;
-
-    struct LayerFlags
-    {
-        bool Connected;
-        bool Active;
-        bool ShuttingDown;
-        bool Closed;
-    } Flags;
-
-    PacketReceiver Receiver;
-
-    ServerLayer()
-    {
-        this->Flags.Connected = false;
-        this->Flags.Active = false;
-        this->Flags.ShuttingDown = false;
-        this->Flags.Closed = true;
-        this->Socket = (SOCKET)NULL;
-    }
-};
-
 struct HatServer
 {
     ServerIDType Number;
@@ -109,7 +85,6 @@ struct HatServer
     std::string ConfigPath;
 
     ServerConnection* Connection;
-    ServerLayer* Layer;
 
     ServerInfo Info;
     bool ShuttingDown;
@@ -131,12 +106,12 @@ bool SVCMD_ReceivedCharacter(ServerConnection* conn, std::string login);
 
 bool SV_AddConnection(SOCKET socket, sockaddr_in addr);
 bool SV_Process(HatServer* srv);
-bool SV_ProcessLayer(HatServer* srv);
+bool SV_Control(ServerConnection* conn, Packet& pack);
+bool SV_SendControl(HatServer* srv, Packet& inner);
 void SV_Disconnect(HatServer* srv);
-void SV_DisconnectLayer(HatServer* srv);
 
-bool SL_Initialized(HatServer* layer, Packet& pack);
-bool SL_Shutdown(HatServer* layer, Packet& pack);
+bool SL_Initialized(HatServer* srv, Packet& pack);
+bool SL_Shutdown(HatServer* srv, Packet& pack);
 bool SL_UpdateInfo(HatServer* srv, Packet& pack);
 bool SL_Broadcast(HatServer* srv, Packet& pack);
 

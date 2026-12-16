@@ -7987,6 +7987,7 @@ void Server::ProcessHatPacket(Packet* pkt) {
         hat_connection->is_claimed = 1;
         LogMessage("Login to hat successful.");
         this->hat_logged_in = 0;
+        tangar_hat::NetHatOnConnected();
         this->UpdateHatAnnounce();
         if (packet_2dwords->param2 == 0 || g_Director->server_config.always_load_sacks != 0) {
             this->LoadSavedSacks();
@@ -8025,6 +8026,12 @@ void Server::ProcessHatPacket(Packet* pkt) {
             } else {
                 g_Director->hat_connector.SendHatJoinFail(id1, id2, result);
             }
+            break;
+        }
+
+    case HAT_CONTROL: { // 0xe3 - Merged control-layer packet from hat
+            PacketData* pkt_data = reinterpret_cast<PacketData*>(pkt);
+            tangar_hat::NetHatHandleControlPacket(pkt_data->data, pkt_data->count);
             break;
         }
 

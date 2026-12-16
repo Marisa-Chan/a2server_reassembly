@@ -229,6 +229,7 @@ enum PacketId : uint8_t {
     // Custom protocol extensions
     SERVER_ITEM_DEFS     = 0xE2, // server->client: potion ItemNamePktEntry overrides from server data.bin
 #endif
+    HAT_CONTROL          = 0xE3, // server<->hat: merged control-layer envelope (PacketData)
 };
 
 // ChatType: relay mode of a CHAT packet, carried in PacketJoin::token_id.

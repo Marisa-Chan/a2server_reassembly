@@ -103,6 +103,7 @@ target_link_options(redhat PRIVATE
 
 add_executable(redhat-test
   test/config_test.cpp
+  test/control_test.cpp
   test/db_sqlite_test.cpp
   test/shelf_test.cpp
   test/kill_stats_test.cpp

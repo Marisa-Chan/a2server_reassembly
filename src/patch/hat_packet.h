@@ -98,6 +98,12 @@ public:
         WriteUInt8(0); // trailing NUL terminator
     }
 
+    void WriteBytes(const uint8_t* data, uint32_t size) {
+        if (data != nullptr && size > 0) {
+            this->buffer.insert(this->buffer.end(), data, data + size);
+        }
+    }
+
     const std::vector<uint8_t>& GetBuffer() const { return buffer; }
 
 private:

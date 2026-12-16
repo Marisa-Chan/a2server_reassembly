@@ -77,7 +77,6 @@ void Net_Quit()
     for (HatServer* srv : Servers) {
         if (srv != nullptr) {
             SV_Disconnect(srv);
-            SV_DisconnectLayer(srv);
             delete srv;
         }
     }

@@ -377,19 +377,6 @@ bool SV_AddConnection(SOCKET socket, sockaddr_in addr)
             srv->Connection = conn;
             return true;
         }
-        else if((srv->IAddress == saddr) && ((srv->IPort+1000) == sport))
-        {
-            ServerLayer* layer = new ServerLayer();
-            if(!layer) return false;
-
-            layer->Socket = socket;
-            layer->Flags.Connected = true;
-            layer->Receiver.Connect(socket);
-            srv->Layer = layer;
-
-            Printf(LOG_Trivial, "[SV] Server layer (for ID %u) connected.\n", srv->Number);
-            return true;
-        }
     }
 
     return false;
@@ -452,56 +439,77 @@ bool SV_Process(HatServer* srv)
             case 0xD9: // client reject
                 if(!SV_RejectClient(conn, pack)) return false;
                 break;
+            case 0xE3: // merged server control packet (PacketData envelope)
+                if(!SV_Control(conn, pack)) return false;
+                break;
         }
     }
 
     return true;
 }
 
-bool SV_ProcessLayer(HatServer* srv)
+bool SV_Control(ServerConnection* conn, Packet& pack)
 {
-    ServerLayer* layer = srv->Layer;
-    if(!layer) return false;
-    if(!layer->Flags.Connected) return false;
-    if(!layer->Receiver.Receive(20)) return false; // layer connection version is ALWAYS 2.0 version
-
-    Packet pack;
-    while(layer->Receiver.GetPacket(pack))
-    {
-        uint8_t packet_id;
-        pack >> packet_id;
-        pack.ResetPosition();
-
-        {
-            uint8_t* nd = NULL; uint32_t nsz = 0;
-            pack.GetAllData(nd, nsz);
-            if(nd)
-            {
-                netlog::HatSink().Hex("SRV->HATc", nd, nsz, "control pkt from server ID %u id=0x%02X",
-                            srv->Number, packet_id);
-                delete[] nd;
-            }
-        }
-
-        switch(packet_id)
-        {
-            case 0x10: // initialized notification
-                if(!SL_Initialized(srv, pack)) return false;
-                break;
-            case 0x11: // shutdown notification
-                if(!SL_Shutdown(srv, pack)) return false;
-                break;
-            case 0x12: // map info update, server info update
-                if(!SL_UpdateInfo(srv, pack)) return false;
-                break;
-            case 0x13:
-                if(!SL_Broadcast(srv, pack)) return false;
-                break;
-            default: break;
-        }
+    uint8_t outer_id = 0;
+    uint32_t payload_size = 0;
+    pack >> outer_id >> payload_size;
+    if (!pack || outer_id != 0xE3 || payload_size == 0 || payload_size > 0x10000 ||
+        pack.GetLength() < 5 + payload_size) {
+        Printf(LOG_Error, "[SV] Invalid control envelope (id=%02X, size=%u) from server ID %u.\n",
+               outer_id, payload_size, conn->ID);
+        return false;
     }
 
-    return true;
+    std::vector<uint8_t> buf(payload_size);
+    pack.GetData(buf.data(), payload_size);
+
+    Packet inner;
+    inner.SetAllData(buf.data(), payload_size);
+
+    uint8_t sub_id = 0;
+    inner >> sub_id;
+    inner.ResetPosition();
+
+    netlog::HatSink().Hex("SRV->HATc", buf.data(), payload_size,
+                          "control pkt from server ID %u id=0x%02X",
+                          conn->Parent->Number, sub_id);
+
+    switch (sub_id) {
+        case 0x10: // initialized notification
+            return SL_Initialized(conn->Parent, inner);
+        case 0x11: // shutdown notification
+            return SL_Shutdown(conn->Parent, inner);
+        case 0x12: // map info update, server info update
+            return SL_UpdateInfo(conn->Parent, inner);
+        case 0x13: // broadcast
+            return SL_Broadcast(conn->Parent, inner);
+        default:
+            return true;
+    }
+}
+
+bool SV_SendControl(HatServer* srv, Packet& inner)
+{
+    if (srv == nullptr || srv->Connection == nullptr ||
+        (srv->Connection->Flags & SERVER_CONNECTED) == 0) {
+        return false;
+    }
+
+    uint8_t* data = nullptr;
+    uint32_t size = 0;
+    inner.GetAllData(data, size);
+    if (data == nullptr || size == 0 || size > 0x10000) {
+        delete[] data;
+        return false;
+    }
+
+    Packet outer;
+    outer << static_cast<uint8_t>(0xE3);
+    outer << size;
+    outer.AppendData(data, size);
+    delete[] data;
+
+    return SOCK_SendPacket(srv->Connection->Socket, outer, srv->Connection->Version) == 0;
 }
 
 void SV_Disconnect(HatServer* srv)
@@ -517,19 +525,6 @@ void SV_Disconnect(HatServer* srv)
     }
 }
 
-void SV_DisconnectLayer(HatServer* srv)
-{
-    if(srv->Layer)
-    {
-        if(srv->ShuttingDown)
-            Printf(LOG_Trivial, "[SV] Server ID %u closed control connection.\n", srv->Number);
-        else Printf(LOG_Error, "[SV] Server ID %u unexpectedly closed control connection.\n", srv->Number);
-        SOCK_Destroy(srv->Layer->Socket);
-        delete srv->Layer;
-        srv->Layer = NULL;
-    }
-}
-
 void Net_ProcessServers()
 {
     for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
@@ -541,11 +536,6 @@ void Net_ProcessServers()
             {
                 if(!(srv->Connection->Flags & SERVER_CONNECTED) || !SV_Process(srv))
                     SV_Disconnect(srv);
-            }
-            if(srv->Layer)
-            {
-                if(!srv->Layer->Flags.Connected || !SV_ProcessLayer(srv))
-                    SV_DisconnectLayer(srv);
             }
         }
     }
@@ -697,13 +687,12 @@ bool SL_Broadcast(HatServer* srv, Packet& pack)
     msgP << (uint8_t)0x63;
     msgP << message;
 
-    for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
-    {
-        HatServer* srv = (*it);
-        if(srv && srv->Layer)
-        {
-            if(SOCK_SendPacket(srv->Layer->Socket, msgP, 20) != 0)
-                srv->Layer->Flags.Connected = false;
+    for (HatServer* target_srv : Servers) {
+        if (target_srv != nullptr && target_srv->Connection != nullptr &&
+            (target_srv->Connection->Flags & SERVER_CONNECTED) != 0) {
+            if (!SV_SendControl(target_srv, msgP)) {
+                target_srv->Connection->Flags &= ~SERVER_CONNECTED;
+            }
         }
     }
 
@@ -713,19 +702,19 @@ bool SL_Broadcast(HatServer* srv, Packet& pack)
 bool SLCMD_Screenshot(HatServer* srv, std::string login, uint32_t uid, bool done, std::string url)
 {
     Packet msgP;
-    msgP << (uint8_t)0x64;
+    msgP << static_cast<uint8_t>(0x64);
     msgP << login;
     msgP << uid;
     msgP << done;
     msgP << url;
-    return (SOCK_SendPacket(srv->Layer->Socket, msgP, 20) == 0);
+    return SV_SendControl(srv, msgP);
 }
 
 bool SLCMD_MutePlayer(HatServer* srv, std::string login, uint32_t unmutedate)
 {
     Packet msgP;
-    msgP << (uint8_t)0x65;
+    msgP << static_cast<uint8_t>(0x65);
     msgP << login;
     msgP << unmutedate;
-    return (SOCK_SendPacket(srv->Layer->Socket, msgP, 20) == 0);
+    return SV_SendControl(srv, msgP);
 }

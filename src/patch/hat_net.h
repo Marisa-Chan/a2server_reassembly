@@ -1,10 +1,9 @@
 #pragma once
 
-// Tangar HAT control-connection layer, ported from srvmgr/protolayer_hat.
-// {h,cpp}. The server maintains one outbound connection to the HAT master
-// (address from server.cfg [network]/HatAddress): it authenticates, pushes
-// periodic server-info updates, and receives broadcasts / mute orders /
-// screenshot notifications.
+// Tangar HAT control channel, multiplexed over the main HAT TCP connection
+// via HAT_CONTROL (0xE3) PacketData envelopes: authenticates server
+// capabilities, pushes periodic detailed server-info updates, and receives
+// broadcasts / mute orders / screenshot notifications.
 
 #include <cstdint>
 #include <string>
@@ -35,30 +34,25 @@ struct ServerInfo {
 };
 
 struct HatControlState {
-    std::string HatAddr;
-    uint16_t HatPort = 0;
-    std::string ControlAddr;
-    uint16_t ControlPort = 0;
-    SOCKET Socket = 0;
     bool Connected = false;
-    uint32_t LastReconnect = 0;
-    PacketReceiver Receiver;
     bool HaveInfo = false;
     ServerInfo Info;
     bool ShuttingDown = false;
     uint32_t LastUpdate = 0;
 };
 
-// Read HatAddress/HatAddress2 from the parsed server config into the
-// connection targets (Net_HatPrepare in the manager).
+// Reset control channel state before connecting to HAT.
 void NetHatPrepare();
 
-// Connection lifecycle.
-bool NetHatInit();
-bool NetHatProcess();
+// Main HAT connection lifecycle callbacks.
+void NetHatOnConnected();
+void NetHatOnDisconnected();
 void NetHatShutdown();
 
-// One pump call per server tick (Net_RegularProc): process + reconnect.
+// Handle an incoming HAT_CONTROL (0xE3) payload received over hat_connector.
+void NetHatHandleControlPacket(const uint8_t* data, uint32_t size);
+
+// One pump call per server tick (Net_RegularProc): periodic detailed info push.
 void NetRegularProc();
 
 // Outbound commands.
