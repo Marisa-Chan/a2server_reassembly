@@ -4953,10 +4953,17 @@ void VisPlayingArea::SendGroupGather() {
 
 // 4184b8 (client: 419c7d)
 int32_t VisPlayingArea::ScreenToTileRow(int32_t x, int32_t y) {
-    int32_t tx = (x >> 5) + 3;
-    int32_t frac = x & 0x1F;
     int32_t stride6 = this->view_tiles_x + 6;
     int32_t stride7 = this->view_tiles_x + 7;
+    int32_t tx = (x >> 5) + 3;
+    int32_t frac = x & 0x1F;
+    if (tx < 0) {
+        tx = 0;
+        frac = 0;
+    } else if (tx >= stride6) {
+        tx = stride6 - 1;
+        frac = 31;
+    }
     // Map heights are int8_t ([-128, 127]), so for row ty:
     //   tile_top_y >= ty * 32 - 127  => ty <= floor((y + 127) / 32)
     //   tile_bottom_y <= (ty + 1) * 32 + 128 = ty * 32 + 160 => ty >= ceil((y - 160) / 32)
