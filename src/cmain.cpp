@@ -150,8 +150,35 @@ uint32_t ExceptionHandler(EXCEPTION_POINTERS *info) {
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+#ifdef __SANITIZE_ADDRESS__
+#include <sanitizer/common_interface_defs.h>
+// GUI binaries (/SUBSYSTEM:WINDOWS) have no attached stderr when launched from
+// Explorer, so default ASan to writing reports to a2_asan.log.<pid> in the
+// working directory unless ASAN_OPTIONS explicitly sets log_path=.
+static void InitAsanDefaultLogPath() {
+    const char* env = getenv("ASAN_OPTIONS");
+    if (env != nullptr && strstr(env, "log_path=") != nullptr) {
+        return;
+    }
+    __sanitizer_set_report_path("a2_asan.log");
+}
+
+#pragma warning(push)
+#pragma warning(disable : 4074)
+#pragma init_seg(compiler)
+struct AsanLogPathInit {
+    AsanLogPathInit() {
+        InitAsanDefaultLogPath();
+    }
+};
+static AsanLogPathInit s_asan_log_path_init;
+#pragma warning(pop)
+#endif
+
 void SetExceptionFilter() {
+#ifndef __SANITIZE_ADDRESS__
     SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&ExceptionHandler);
+#endif
 }
 
 int GameAppWinMain(HINSTANCE hInstance, int nCmdShow);

@@ -4,6 +4,18 @@ project(rea2 LANGUAGES C CXX RC)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 
+option(A2_ASAN "Enable MSVC AddressSanitizer (/fsanitize=address)" OFF)
+option(A2_LEAK_TRACKER "Enable opt-in C++ allocation/leak tracker with callstack symbolization" OFF)
+
+if(A2_ASAN AND A2_LEAK_TRACKER)
+  message(FATAL_ERROR "A2_ASAN and A2_LEAK_TRACKER are mutually exclusive (both hook global operator new/delete). Configure separate build directories, e.g. build-asan and build-leak.")
+endif()
+
+if(A2_ASAN)
+  get_filename_component(A2_MSVC_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  set(A2_ASAN_RUNTIME_DLL "${A2_MSVC_BIN_DIR}/clang_rt.asan_dynamic-i386.dll")
+endif()
+
 include(FetchContent)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -28,6 +40,7 @@ FetchContent_MakeAvailable(SDL3)
 cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
 
 add_library(a2core STATIC
+  core/alloc_tracker.cpp
   core/netlog.cpp
   core/parse_util.cpp
   core/thresholds.cpp
@@ -40,6 +53,51 @@ set_target_properties(a2core PROPERTIES
 target_compile_options(a2core PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:/MP>
 )
+
+if(A2_LEAK_TRACKER)
+  target_compile_definitions(a2core PUBLIC A2_LEAK_TRACKER=1)
+  target_link_libraries(a2core PUBLIC dbghelp.lib)
+  target_compile_options(a2core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/Oy->)
+
+  add_library(a2_alloc_hooks OBJECT core/alloc_tracker_hooks.cpp)
+  target_include_directories(a2_alloc_hooks PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_compile_definitions(a2_alloc_hooks PRIVATE A2_LEAK_TRACKER=1 _CRT_SECURE_NO_WARNINGS)
+  set_target_properties(a2_alloc_hooks PROPERTIES
+    MSVC_RUNTIME_LIBRARY "MultiThreaded"
+  )
+  target_compile_options(a2_alloc_hooks PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/Oy->)
+endif()
+
+if(A2_ASAN)
+  target_compile_options(a2core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/fsanitize=address>)
+endif()
+
+function(a2_apply_diag_flags TARGET_NAME IS_EXE)
+  if(A2_LEAK_TRACKER)
+    target_compile_options(${TARGET_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/Oy->)
+    if(IS_EXE)
+      target_sources(${TARGET_NAME} PRIVATE $<TARGET_OBJECTS:a2_alloc_hooks>)
+    endif()
+  endif()
+  if(A2_ASAN)
+    target_compile_options(${TARGET_NAME} PRIVATE
+      $<$<COMPILE_LANGUAGE:CXX>:/fsanitize=address>
+      $<$<COMPILE_LANGUAGE:C>:/fsanitize=address>
+    )
+    if(IS_EXE)
+      target_link_options(${TARGET_NAME} PRIVATE /INCREMENTAL:NO)
+      if(EXISTS "${A2_ASAN_RUNTIME_DLL}")
+        add_custom_command(
+          TARGET ${TARGET_NAME}
+          POST_BUILD
+          COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${A2_ASAN_RUNTIME_DLL}"
+            "$<TARGET_FILE_DIR:${TARGET_NAME}>/clang_rt.asan_dynamic-i386.dll"
+        )
+      endif()
+    endif()
+  endif()
+endfunction()
 
 set(A2_SOURCES
   action.cpp
@@ -270,13 +328,15 @@ set(A2_LINK_OPTS
     /DYNAMICBASE
     /DEBUG
     /MACHINE:X86
-    /SAFESEH
     /SUBSYSTEM:WINDOWS
     "/MANIFESTUAC:level='asInvoker' uiAccess='false'"
     /TLBID:1
     /NOLOGO
     /ERRORREPORT:PROMPT
 )
+if(NOT A2_ASAN)
+  list(APPEND A2_LINK_OPTS /SAFESEH)
+endif()
 
 foreach(TARGET rea2sp rea2st rea2cp rea2ct)
   target_link_libraries(${TARGET} PRIVATE a2core ${A2_LINK_LIBS} SDL3::SDL3-static)
@@ -291,6 +351,7 @@ foreach(TARGET rea2sp rea2st rea2cp rea2ct)
     $<$<CONFIG:Debug>:/OPT:NOREF>
     $<$<CONFIG:Debug>:/OPT:NOICF>
   )
+  a2_apply_diag_flags(${TARGET} TRUE)
 endforeach()
 
 add_subdirectory(editor)

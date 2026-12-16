@@ -60,7 +60,9 @@ DWORD ExceptionHandler(struct _EXCEPTION_POINTERS *info) {
 }
 
 void SetExceptionFilter() {
+#ifndef __SANITIZE_ADDRESS__
     SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&ExceptionHandler);
+#endif
 }
 
 void GiveCircleReward(std::string value) {

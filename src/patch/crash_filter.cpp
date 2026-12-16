@@ -351,8 +351,10 @@ void WriteDiagnostic(const char* reason) {
 }
 
 void SetExceptionFilter() {
+#ifndef __SANITIZE_ADDRESS__
     SetUnhandledExceptionFilter(&UnhandledCrashFilter);
     AddVectoredExceptionHandler(1, &FirstChanceHandler);
+#endif
 }
 
 } // namespace tangar_crash

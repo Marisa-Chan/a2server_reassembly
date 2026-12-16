@@ -97,12 +97,15 @@ target_compile_definitions(redhat PRIVATE
   _CRT_SECURE_NO_WARNINGS
 )
 target_link_libraries(redhat PRIVATE redhat-lib)
-target_link_options(redhat PRIVATE
-  /DYNAMICBASE:NO
-  /NXCOMPAT:NO
-)
+if(NOT A2_ASAN)
+  target_link_options(redhat PRIVATE
+    /DYNAMICBASE:NO
+    /NXCOMPAT:NO
+  )
+endif()
 
 add_executable(redhat-test
+  test/alloc_tracker_test.cpp
   test/config_test.cpp
   test/control_test.cpp
   test/db_sqlite_test.cpp
@@ -186,6 +189,10 @@ foreach(TARGET redhat-lib redhat redhat-test)
     $<$<COMPILE_LANGUAGE:CXX>:/MP>
   )
 endforeach()
+
+a2_apply_diag_flags(redhat-lib FALSE)
+a2_apply_diag_flags(redhat TRUE)
+a2_apply_diag_flags(redhat-test TRUE)
 
 foreach(TARGET redhat redhat-test)
   set_target_properties(${TARGET} PROPERTIES
