@@ -6007,12 +6007,31 @@ void VisPlayingArea::RenderWorldFrame() {
             int32_t idx = x + row6;
             CGameObject* obj9c = this->tile_special_units[idx];
             CGameObject* obj98 = this->tile_backpacks[idx];
+            CUnit* fallen = static_cast<CUnit*>(this->tile_units[idx]);
             if (obj9c != nullptr && obj9c->IsBlocked() == 0) {
                 uint8_t light = this->tile_light[idx];
                 if (g_Shadows != 0) {
                     obj9c->DrawShadow(x, y, light);
                 }
                 obj9c->Draw(x, y, light);
+            }
+            // Draw unconscious/fallen ground units (death_state == 1, e.g. 0 HP) in the corpse
+            // pass so standing units next to them render on top, while keeping them in tile_units
+            // for hit-testing, health bars, and avoiding collisions with tile_special_units.
+            if (fallen != nullptr && fallen->death_state != 0 && fallen->IsBlocked() == 0 &&
+                (fallen->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(fallen->map_player->index) != 0)) {
+                uint8_t light = this->tile_light[idx];
+                UnitVFXInfo* vfx = g_VFX_info[fallen->typeId];
+                Rect sel = vfx->selection;
+                sel.OffsetRect(fallen->centerScreenX - vfx->center_x,
+                    (fallen->centerScreenY - vfx->center_y) - fallen->terrainHeightOffset - fallen->z_pos);
+                if (fallen->death_state < 2) {
+                    this->AddHitRect(&sel, fallen->unit_id);
+                }
+                if (g_Shadows != 0) {
+                    fallen->DrawShadow(x, y, light);
+                }
+                fallen->Draw(x, y, light);
             }
             if (obj98 != nullptr && obj98->IsBlocked() == 0) {
                 uint8_t light = this->tile_light[idx];
@@ -6054,7 +6073,7 @@ void VisPlayingArea::RenderWorldFrame() {
                         this->AddHitRect(&sel, bld->unit_id);
                     }
                 }
-                if (unit != nullptr && unit->IsBlocked() == 0 &&
+                if (unit != nullptr && unit->death_state == 0 && unit->IsBlocked() == 0 &&
                     (unit->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(unit->map_player->index) != 0)) {
                     uint8_t light = this->tile_light[idx];
                     UnitVFXInfo* vfx = g_VFX_info[unit->typeId];
