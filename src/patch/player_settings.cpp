@@ -21,6 +21,17 @@ static std::string ShortPlayerName(const char* player_name) {
     return short_name;
 }
 
+static void PruneExpiredLocked(time_t max_age_seconds) {
+    time_t now = time(nullptr);
+    for (auto it = player_settings.begin(); it != player_settings.end(); ) {
+        if (it->second->last_modified != 0 && now - it->second->last_modified > max_age_seconds) {
+            it = player_settings.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 PlayerSettings* Find(const char* player_name) {
     std::string short_name = ShortPlayerName(player_name);
 
@@ -48,14 +59,7 @@ PlayerSettings* FindOrCreate(const char* player_name) {
     std::unique_lock<std::shared_mutex> write_lock(player_settings_mutex);
 
     if (player_settings.size() > 4096) {
-        time_t now = time(nullptr);
-        for (auto it = player_settings.begin(); it != player_settings.end(); ) {
-            if (it->second->last_modified != 0 && now - it->second->last_modified > 7 * 24 * 3600) {
-                it = player_settings.erase(it);
-            } else {
-                ++it;
-            }
-        }
+        PruneExpiredLocked(7 * 24 * 3600);
     }
 
     auto inserted = player_settings.try_emplace(short_name, std::make_unique<PlayerSettings>());
@@ -78,15 +82,8 @@ void ForEachMutable(std::function<void(const std::string&, PlayerSettings*)> fun
 }
 
 void PruneExpired(time_t max_age_seconds) {
-    time_t now = time(nullptr);
     std::unique_lock<std::shared_mutex> write_lock(player_settings_mutex);
-    for (auto it = player_settings.begin(); it != player_settings.end(); ) {
-        if (it->second->last_modified != 0 && now - it->second->last_modified > max_age_seconds) {
-            it = player_settings.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    PruneExpiredLocked(max_age_seconds);
 }
 
 } // namespace settings
