@@ -662,12 +662,16 @@ const char* VisTavLeftPanel::GetHint() {
     this->ClientRectToScreen(&client_rect, this->rect);
 
     CUnit* unit = nullptr;
-    if (!this->vis_tav->avail_entries.empty() || !this->vis_tav->reserved_entries.empty()) {
+    if ((!this->vis_tav->avail_entries.empty() || !this->vis_tav->reserved_entries.empty()) &&
+        this->vis_tav->selection_index >= 0) {
         if (this->vis_tav->selection_index < IntSize(this->vis_tav->avail_entries)) {
             unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
-        } else {
+        } else if (this->vis_tav->selection_index - IntSize(this->vis_tav->avail_entries) < IntSize(this->vis_tav->reserved_entries)) {
             unit = this->vis_tav->reserved_entries[this->vis_tav->selection_index - IntSize(this->vis_tav->avail_entries)];
         }
+    }
+    if (unit == nullptr) {
+        return nullptr;
     }
 
     Rect item_rect(Point(0, 0), Size(client_rect.Width(), 0xEE));
@@ -679,10 +683,15 @@ const char* VisTavLeftPanel::GetHint() {
     }
 
     client_rect.left -= 4;
-    uint8_t* data = (uint8_t*)this->hitmap->GetData();
     Point client_topleft = client_rect.TopLeft();
-    uint8_t index = data[(mouse_pt.y - client_topleft.y - 0xF0) * 0xA0 + (mouse_pt.x - client_topleft.x) - 0x10];
-    if (index == 0) {
+    int32_t hx = (mouse_pt.x - client_topleft.x) - 0x10;
+    int32_t hy = (mouse_pt.y - client_topleft.y) - 0xF0;
+    if (hx < 0 || hx >= 0xA0 || hy < 0 || hy >= 0xF0) {
+        return nullptr;
+    }
+    uint8_t* data = (uint8_t*)this->hitmap->GetData();
+    uint8_t index = data[hy * 0xA0 + hx];
+    if (index == 0 || index > 12 || unit->equipmentTokens[index - 1] == nullptr) {
         return nullptr;
     }
     return unit->equipmentTokens[index - 1]->GetHintText();
@@ -982,7 +991,8 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
         Rect text_rect = Rect(Point(0x12, 0x32), Size(0x84, 0xEE)) + screen_rect.TopLeft();
         g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text.c_str(), clrsh_DullGold, 0xA);
     } else {
-        if (!this->vis_tav->rewards.empty() && this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
+        if (this->vis_tav->quest_id >= 0 && this->vis_tav->quest_id < IntSize(this->vis_tav->rewards) &&
+            this->vis_tav->rewards[this->vis_tav->quest_id]->item_id == ItemId::REWARD_ALLY) {
             MonsterTypeFace ally((uint16_t)this->vis_tav->rewards[this->vis_tav->quest_id]->count);
             char picture[0x100];
             picture[0] = 0;
@@ -1035,7 +1045,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
 
         if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
             if (button == 0) {
-                if (this->vis_tav->selection_index < IntSize(this->vis_tav->avail_entries)) {
+                if (this->vis_tav->selection_index >= 0 && this->vis_tav->selection_index < IntSize(this->vis_tav->avail_entries)) {
                     CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
                     if (this->vis_tav->entrie_id[this->vis_tav->FindEntryIndexForUnit(unit)] & ScenarioTavernEntryId::HIRED_FLAG) {
                         this->vis_tav->RetalkAvailNpc();
@@ -1082,7 +1092,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
                     }
                     CSound::Play(this->vis_tav->sounds[12]);
                 } else {
-                    if (!this->vis_tav->rewards.empty()) {
+                    if (this->vis_tav->quest_id >= 0 && this->vis_tav->quest_id < IntSize(this->vis_tav->rewards)) {
                         TokenEntry* reward = this->vis_tav->rewards[this->vis_tav->quest_id];
                         if (reward->item_id == ItemId::REWARD_ALLY) {
                             ShowRoleKeyDialog("treasureally");

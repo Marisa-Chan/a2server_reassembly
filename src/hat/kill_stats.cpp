@@ -44,7 +44,7 @@ bool KillStats::Marshal(BinaryStream& section) {
 
     uint32_t pos = 0;
     while (pos < this->by_server_id.size()) {
-        if (this->by_server_id[pos] == this->by_server_id[pos+1]) {
+        if (pos + 1 < this->by_server_id.size() && this->by_server_id[pos] == this->by_server_id[pos + 1]) {
             int amount = 2;
             for (int i = 2; i < 127 && pos + i < this->by_server_id.size(); ++i) {
                 if (this->by_server_id[pos] != this->by_server_id[pos + i]) {

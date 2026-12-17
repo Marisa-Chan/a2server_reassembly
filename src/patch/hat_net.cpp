@@ -445,7 +445,7 @@ int RecvServerFramed(SOCKET s, char* buf, int len, int flags) {
             }
             pack.Seek(0);
 
-            netlog::hex("CLI->SRV", &rd[0], (size_t)pkt_size, "EXT player=%d id=0x%02X", p_id,
+            netlog::hex("CLI->SRV", rd.empty() ? nullptr : rd.data(), (size_t)pkt_size, "EXT player=%d id=0x%02X", p_id,
                         pkt_size > 0 ? rd[0] : 0);
 
             if (!ProcessClientExtendedPacket(p_id, pack)) {

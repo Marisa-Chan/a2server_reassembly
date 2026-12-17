@@ -68,7 +68,11 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
     } else if (slot == item_slot::shield) {
         item = new Shield(shape_id, material_id, item_data_id);
     } else if (slot == item_slot::magic_item) {
-        item = new Item(GetGameDataRes().magic_items[encoded_item_id.magic_item_id].name);
+        if (encoded_item_id.magic_item_id < GetGameDataRes().magic_items.size()) {
+            item = new Item(GetGameDataRes().magic_items[encoded_item_id.magic_item_id].name);
+        } else {
+            item = new Item();
+        }
     } else {
         item = new Armor(shape_id, material_id, item_data_id);
     }
@@ -76,7 +80,7 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
     if (effect_bytes_remaining == 0) {
         item->count = count;
     } else {
-        while (effect_bytes_remaining != 0) {
+        while (effect_bytes_remaining > 0) {
             Effect* effect = new Effect();
             effect->effect_id = *data;
             data += sizeof(uint8_t);
@@ -87,15 +91,19 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
             effect_bytes_remaining -= 1;
 
             if (effect->effect_id == modifier::castspell) {
-                data += sizeof(uint8_t);
-                effect->spell_value = *data;
-                data += sizeof(uint8_t);
-                effect_bytes_remaining -= 1;
+                if (effect_bytes_remaining > 0) {
+                    data += sizeof(uint8_t);
+                    effect->spell_value = *data;
+                    data += sizeof(uint8_t);
+                    effect_bytes_remaining -= 1;
+                }
             } else if (effect->effect_id >= modifier::damagefire && effect->effect_id <= modifier::damageastral) {
-                data += sizeof(uint8_t);
-                effect->damage_spread = *data;
-                data += sizeof(uint8_t);
-                effect_bytes_remaining -= 1;
+                if (effect_bytes_remaining > 0) {
+                    data += sizeof(uint8_t);
+                    effect->damage_spread = *data;
+                    data += sizeof(uint8_t);
+                    effect_bytes_remaining -= 1;
+                }
             }
 
             item->_effects.push_back(effect);
@@ -479,6 +487,11 @@ int Item::IsSimilar(Item* other) {
 
 // 549afb (client: 52dee1)
 void Item::StoreToPacket(PacketUnitStateVec* pkt, int with_shelf_id) {
+    const uint32_t max_bytes = sizeof(pkt->data);
+    uint32_t min_needed = 7u + (with_shelf_id != 0 ? 1u : 0u);
+    if ((uint32_t)pkt->data_size + min_needed > max_bytes) {
+        return;
+    }
     uint8_t *pdata = pkt->data + pkt->data_size;
 
     SetU16(pdata, this->item_id);
@@ -506,6 +519,13 @@ void Item::StoreToPacket(PacketUnitStateVec* pkt, int with_shelf_id) {
 
         for (Effect* eff : this->_effects) {
             if (eff->effect_id != modifier::price) {
+                bool extra_pair = (eff->effect_id == modifier::castspell ||
+                    (eff->effect_id >= modifier::damagefire && eff->effect_id <= modifier::damageastral));
+                uint32_t eff_bytes = extra_pair ? 4u : 2u;
+                uint32_t shelf_reserve = (with_shelf_id != 0) ? 1u : 0u;
+                if ((uint32_t)pkt->data_size + eff_bytes + shelf_reserve > max_bytes || cnt_flg + (extra_pair ? 2 : 1) > 15) {
+                    break;
+                }
                 pkt->data[pkt->data_size] = eff->effect_id;
                 pkt->data_size++;
 
@@ -549,7 +569,7 @@ void Item::StoreToPacket(PacketUnitStateVec* pkt, int with_shelf_id) {
 
     pdata[2] = wire_flags;
 
-    if (with_shelf_id != 0) {
+    if (with_shelf_id != 0 && (uint32_t)pkt->data_size < max_bytes) {
         pkt->data[pkt->data_size] = this->shelf_id;
         pkt->data_size++;
     }
@@ -773,14 +793,14 @@ Armor::Armor(const Armor* src) : Item(src) {
 // 54f634 (client: 53137d)
 void Armor::LoadInfo() {
     this->slot = 0;
-    this->world_equip = &GetGameDataRes().armors[this->itemDataID];
-
-    #ifndef A2CLIENT
-    // bug_0012: equip values array can be empty (null m_pData) - skip the load
-    if (this->world_equip->Values().data() == nullptr) {
+    if (this->itemDataID >= GetGameDataRes().armors.size()) {
         return;
     }
-    #endif
+    this->world_equip = &GetGameDataRes().armors[this->itemDataID];
+
+    if (this->world_equip->Values().empty()) {
+        return;
+    }
     EquipData* data = &this->world_equip->Values()[0];
     this->slot = (uint8_t)data->slot;
 
@@ -791,6 +811,9 @@ void Armor::LoadInfo() {
         return;
     }
 
+    if (this->shape_id >= GetGameDataRes().shapes.size() || this->material_id >= GetGameDataRes().materials.size()) {
+        return;
+    }
     this->item_type = ItemType::EQUIPMENT;
     MatShape* shape = &GetGameDataRes().shapes[this->shape_id];
     MatShape* mat = &GetGameDataRes().materials[this->material_id];
@@ -807,15 +830,15 @@ void Armor::LoadInfo() {
 
 // 550e26 (client: 5329b4)
 void Weapon::LoadEquipInfo(WorldEquip* params) {
+    if (this->shape_id >= GetGameDataRes().shapes.size() || this->material_id >= GetGameDataRes().materials.size()) {
+        return;
+    }
     MatShape* shape = &GetGameDataRes().shapes[this->shape_id];
     MatShape* mat = &GetGameDataRes().materials[this->material_id];
 
-    #ifndef A2CLIENT
-    // bug_0013: equip values array can be empty (null m_pData) - skip the load
-    if (params->Values().data() == nullptr) {
+    if (params->Values().empty()) {
         return;
     }
-    #endif
     EquipData* data = &params->Values()[0];
 
     double damage_mult = (double)mat->data.damage * shape->data.damage;
@@ -1008,9 +1031,17 @@ Shield::Shield(const Shield* src) : Item(src) {
 
 // 550183 (client: 531e2f)
 void Shield::LoadInfo() {
+    if (this->itemDataID >= GetGameDataRes().shields.size()) {
+        return;
+    }
     this->world_equip = &GetGameDataRes().shields[this->itemDataID];
     this->item_type = ItemType::EQUIPMENT;
 
+    if (this->world_equip->Values().empty() ||
+        this->shape_id >= GetGameDataRes().shapes.size() ||
+        this->material_id >= GetGameDataRes().materials.size()) {
+        return;
+    }
     EquipData* data = &this->world_equip->Values()[0];
     MatShape* shape = &GetGameDataRes().shapes[this->shape_id];
     MatShape* material = &GetGameDataRes().materials[this->material_id];

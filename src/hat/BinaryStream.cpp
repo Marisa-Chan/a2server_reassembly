@@ -49,9 +49,12 @@ bool BinaryStream::SaveToFile(std::string filename)
 bool BinaryStream::LoadFromStream(BinaryStream& stream, uint32_t size)
 {
     Reset();
-    if(stream.myGetPos + size > stream.myBuffer.size()) return false;
-    for(size_t i = 0; i < size; i++)
-        myBuffer.push_back(stream.myBuffer[stream.myGetPos+i]);
+    if (stream.myGetPos > stream.myBuffer.size() || size > stream.myBuffer.size() - stream.myGetPos) {
+        return false;
+    }
+    for (size_t i = 0; i < size; i++) {
+        myBuffer.push_back(stream.myBuffer[stream.myGetPos + i]);
+    }
     stream.myGetPos += size;
     return true;
 }
@@ -187,14 +190,14 @@ std::string BinaryStream::ReadString()
 
 std::string BinaryStream::ReadBigString()
 {
-    if(myGetPos+4 > myBuffer.size())
+    if (myGetPos > myBuffer.size() || 4 > myBuffer.size() - myGetPos)
     {
         myGetPos = myBuffer.size();
         return "";
     }
 
     uint32_t size = ReadUInt32();
-    if(myGetPos+size+1 > myBuffer.size())
+    if (myGetPos > myBuffer.size() || (uint64_t)size + 1 > myBuffer.size() - myGetPos)
     {
         myGetPos = myBuffer.size();
         return "";
@@ -216,14 +219,14 @@ std::string BinaryStream::ReadBigString()
 
 std::string BinaryStream::ReadSmallString()
 {
-    if(myGetPos+1 > myBuffer.size())
+    if (myGetPos > myBuffer.size() || 1 > myBuffer.size() - myGetPos)
     {
         myGetPos = myBuffer.size();
         return "";
     }
 
     uint8_t size = ReadUInt8();
-    if(myGetPos+size+1 > myBuffer.size())
+    if (myGetPos > myBuffer.size() || (uint64_t)size + 1 > myBuffer.size() - myGetPos)
     {
         myGetPos = myBuffer.size();
         return "";
@@ -245,7 +248,7 @@ std::string BinaryStream::ReadSmallString()
 
 std::string BinaryStream::ReadFixedString(uint32_t size)
 {
-    if(myGetPos+size > myBuffer.size())
+    if (myGetPos > myBuffer.size() || size > myBuffer.size() - myGetPos)
     {
         myGetPos = myBuffer.size();
         return "";

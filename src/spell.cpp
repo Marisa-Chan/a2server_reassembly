@@ -99,12 +99,7 @@ Spell::~Spell()
 
 // 5391ab (client: 522ef5)
 void Spell::Init() {
-#ifdef A2CLIENT
-    // p10st2.xck (522f14 -> 6e20f9): also reject spell_id > 0x1D (spell::max_spell_id)
     if (this->spell_id == 0 || this->spell_id > spell::max_spell_id) {
-#else
-    if (this->spell_id == 0) {
-#endif
         std::string msg;
         msg = StrFormat("Invalid spell #%d - no such ID", this->spell_id);
         LogMessage(msg);
@@ -367,6 +362,10 @@ int32_t SpellBook::CalcSpellMask() {
 
 // 53d7f0 (client: 525f8a) - Add/replace a spell in the book
 void SpellBook::SetSpell(int32_t spell_id, Spell* spell) {
+    if (spell_id < 0) {
+        delete spell;
+        return;
+    }
     if (spell_id < IntSize(this->spells)) {
         delete this->spells[spell_id];
     } else {

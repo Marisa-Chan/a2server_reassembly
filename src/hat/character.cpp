@@ -5,6 +5,10 @@
 
 void Character::LoadFromBuffer(char* buf, unsigned long len)
 {
+    if (buf == nullptr || len < 4) {
+        this->Error("INVALID_CHARACTER");
+        return;
+    }
     unsigned long sig = *(unsigned long*)(buf);
     if(sig != 0x04507989)
     {
@@ -13,7 +17,7 @@ void Character::LoadFromBuffer(char* buf, unsigned long len)
     }
 
     unsigned long p = 4;
-    while(p+16 < len)
+    while (p <= len && len - p >= 16)
     {
         unsigned long ssig = *(unsigned long*)(p+buf); p+=4;
         unsigned long ssiz = *(unsigned long*)(p+buf); p+=4;
@@ -24,6 +28,10 @@ void Character::LoadFromBuffer(char* buf, unsigned long len)
         {
             case 0xAAAAAAAA: // main
             {
+                if (ssiz > len - p || len - p < 52) {
+                    this->Error("TRUNCATED_SECTION");
+                    return;
+                }
                 this->DecryptSection(p+buf, ssiz, skey);
                 this->Id1 = *(unsigned long*)(p+buf); p+=4;
                 this->Id2 = *(unsigned long*)(p+buf); p+=4;
@@ -56,6 +64,21 @@ void Character::LoadFromBuffer(char* buf, unsigned long len)
             }
             case 0x41392521: // info
             {
+                unsigned long pad_count = 0;
+                static const unsigned long pad_bits[] = {
+                    0x0001, 0x0002, 0x0004, 0x0008, 0x0010,
+                    0x0020, 0x0040, 0x0080, 0x0100, 0x4000,
+                    0x2000, 0x0200, 0x0400, 0x0800, 0x1000, 0x2000
+                };
+                for (unsigned long bit : pad_bits) {
+                    if (skey & bit) {
+                        pad_count++;
+                    }
+                }
+                if (len - p < 52 + pad_count) {
+                    this->Error("TRUNCATED_SECTION");
+                    return;
+                }
                 if(skey & 0x0001) p++;
                 this->MonstersKills = *(unsigned long*)(p+buf) ^ 0x01529251; p+=4;
                 if(skey & 0x0002) p++;
@@ -94,22 +117,13 @@ void Character::LoadFromBuffer(char* buf, unsigned long len)
                 break;
             }
             case 0x55555555: // Per-monster kill stats.
-            {
-                p += ssiz;
-                break;
-            }
             case 0x40A40A40: // unknown; client info?
-            {
-                p += ssiz;
-                break;
-            }
             case 0x3A5A3A5A: // bag
-            {
-                p += ssiz;
-                break;
-            }
             case 0xDE0DE0DE: // dress
             {
+                if (ssiz > len - p) {
+                    return;
+                }
                 p += ssiz;
                 break;
             }

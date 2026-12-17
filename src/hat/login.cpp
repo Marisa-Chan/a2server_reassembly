@@ -604,6 +604,9 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         {
             // Extract character attributes from data
             uint8_t p_nickname_length = *(uint8_t*)(data + 4);
+            if (p_nickname_length > 0x30 - 20) {
+                p_nickname_length = 0x30 - 20;
+            }
             uint8_t p_body = *(uint8_t*)(data + 5);
             uint8_t p_reaction = *(uint8_t*)(data + 6);
             uint8_t p_mind = *(uint8_t*)(data + 7);
@@ -930,14 +933,19 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
         if (p_retarded) {
             size = 0x30; // Set size for binary data
             data = new char[size]; // Allocate memory for binary data
+            memset(data, 0, size);
             std::string p_nick = result->GetString("nick");
             std::string p_clan = result->GetString("clan");
             std::string p_nickname = p_nick; // Combine nickname and clan if clan exists
             if (p_clan.length()) {
                 p_nickname += "|" + p_clan;
             }
+            size_t copy_len = p_nickname.size();
+            if (copy_len > 0x30 - 20) {
+                copy_len = 0x30 - 20;
+            }
             *(uint32_t*)(data) = 0xFFDDAA11; // Set magic number for binary data
-            *(uint8_t*)(data + 4) = (uint8_t)p_nickname.size();
+            *(uint8_t*)(data + 4) = (uint8_t)copy_len;
             *(uint8_t*)(data + 5) = (uint8_t)result->GetInt("body");
             *(uint8_t*)(data + 6) = (uint8_t)result->GetInt("reaction");
             *(uint8_t*)(data + 7) = (uint8_t)result->GetInt("mind");
@@ -947,7 +955,7 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
             *(uint8_t*)(data + 11) = (uint8_t)result->GetInt("class");
             *(uint32_t*)(data + 12) = (uint32_t)result->GetInt("id1");
             *(uint32_t*)(data + 16) = (uint32_t)result->GetInt("id2");
-            memcpy(data + 20, p_nickname.data(), p_nickname.size()); // Copy nickname to binary data
+            memcpy(data + 20, p_nickname.data(), copy_len); // Copy nickname to binary data
             nickname = p_nick; // Set nickname
         }
         // Handle normal characters

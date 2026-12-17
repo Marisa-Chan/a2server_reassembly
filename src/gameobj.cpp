@@ -251,16 +251,16 @@ void CGameObject::UpdateMapPosition() {
 
     int32_t fracX = (this->centerWorldX8 >> 3) & 0x1f;
     int32_t fracY = (this->centerWorldY8 >> 3) & 0x1f;
-    int32_t idx = (this->centerWorldX8 >> 8) + (this->centerWorldY8 >> 8) * map->map_width;
+    int32_t tx = this->centerWorldX8 >> 8;
+    int32_t ty = this->centerWorldY8 >> 8;
     const int8_t* heights = map->scenario->GetMapHeights();
 
-#ifdef A2CLIENT
     // CRASH_fix_4657AD (client 4657AD): missing height array or out-of-map
     // position skips the terrain height interpolation entirely
-    if (heights == nullptr) {
+    if (heights == nullptr || tx < 0 || ty < 0 || tx + 1 >= map->map_width || ty + 1 >= map->map_height) {
         return;
     }
-#endif
+    int32_t idx = tx + ty * map->map_width;
     int32_t h00 = heights[idx];
     int32_t h10 = heights[idx + 1];
     int32_t h01 = heights[idx + map->map_width];
@@ -482,8 +482,16 @@ void CGameObject::MarkOccupancy() {
         this->pMapObject->BuildShadowField(this);
 
         for (int j = 0; j < 41; j++) {
+            int32_t mx = iVar2 + iVar6 / 2 - 20 + j;
+            if (mx < 0 || mx + 1 >= this->pMapObject->map_width) {
+                continue;
+            }
             for (int i = 0; i < 41; i++) {
-                int32_t idx = iVar2 + iVar6 / 2 - 20 + j + (iVar3 + iVar7 / 2 - 20 + i) * this->pMapObject->map_width;
+                int32_t my = iVar3 + iVar7 / 2 - 20 + i;
+                if (my < 0 || my + 1 >= this->pMapObject->map_height) {
+                    continue;
+                }
+                int32_t idx = mx + my * this->pMapObject->map_width;
                 if (this->pMapObject->shadow_light[j][i] > 0) {
                     land[idx] |= LandscapeTile::FOW_VISIBLE;
                     idx++;
@@ -507,8 +515,14 @@ void CGameObject::MarkOccupancy() {
 int32_t CGameObject::UpdateBlockedState() {
     uint16_t* land = this->pMapObject->scenario->GetLandscape();
 
-    int32_t idx = this->tileX + this->pMapObject->map_width * this->tileY;
-    this->bIsBlocked = ((land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK) | (land[idx + this->pMapObject->map_width] & LandscapeTile::FOW_MASK) | (land[idx + this->pMapObject->map_width + 1] & LandscapeTile::FOW_MASK)) != LandscapeTile::FOW_VISIBLE;
+    if (this->tileX < 0 || this->tileY < 0 ||
+        this->tileX + 1 >= this->pMapObject->map_width ||
+        this->tileY + 1 >= this->pMapObject->map_height) {
+        this->bIsBlocked = 1;
+    } else {
+        int32_t idx = this->tileX + this->pMapObject->map_width * this->tileY;
+        this->bIsBlocked = ((land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK) | (land[idx + this->pMapObject->map_width] & LandscapeTile::FOW_MASK) | (land[idx + this->pMapObject->map_width + 1] & LandscapeTile::FOW_MASK)) != LandscapeTile::FOW_VISIBLE;
+    }
 
     if (this->bIsBlocked == 0 || this->m_bSelected == 0) {
         return 0;
@@ -3638,7 +3652,12 @@ void CUnit::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
     }
 
     uint16_t* land = map->scenario->GetLandscape();
-    int32_t idx = (this->x_pos >> 8) + map->map_width * (this->y_pos >> 8);
+    int32_t tx = this->x_pos >> 8;
+    int32_t ty = this->y_pos >> 8;
+    if (tx < 0 || ty < 0 || tx + 1 >= map->map_width || ty + 1 >= map->map_height) {
+        return;
+    }
+    int32_t idx = tx + map->map_width * ty;
 
     uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
     if (mask != LandscapeTile::FOW_VISIBLE) {
@@ -4622,7 +4641,12 @@ void CStructure::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
     VisPlayingArea* map = this->pMapObject;
 
     uint16_t* land = map->scenario->GetLandscape();
-    int32_t idx = (this->x_pos >> 8) + map->map_width * (this->y_pos >> 8);
+    int32_t tx = this->x_pos >> 8;
+    int32_t ty = this->y_pos >> 8;
+    if (tx < 0 || ty < 0 || tx + 1 >= map->map_width || ty + 1 >= map->map_height) {
+        return;
+    }
+    int32_t idx = tx + map->map_width * ty;
 
     uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
     if (mask != LandscapeTile::FOW_VISIBLE) {
@@ -4661,8 +4685,16 @@ int32_t CStructure::UpdateBlockedState() {
 
     for (int32_t x = 0; x < this->GetTileWidth(); x++) {
         StructureInfo* info = g_StructuresInfo[this->typeId];
+        int32_t mx = this->tileX + x;
+        if (mx < 0 || mx + 1 >= map->map_width) {
+            continue;
+        }
         for (int32_t y = this->GetTileHeight() - info->full_height; y < this->GetTileHeight(); y++) {
-            int32_t idx = this->tileX + x + map->map_width * (this->tileY + y);
+            int32_t my = this->tileY + y;
+            if (my < 0 || my + 1 >= map->map_height) {
+                continue;
+            }
+            int32_t idx = mx + map->map_width * my;
             uint16_t u = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
             if (u == LandscapeTile::FOW_EXPLORED) {
                 this->bIsBlocked = 1;
@@ -4997,9 +5029,17 @@ int32_t CProjectile::Update() {
         case 13:
             if (this->action_phase == 8) {
                 for (int32_t i = -1; i < 2; i++) {
+                    int32_t tx = this->tileX + i;
+                    if (tx < 0 || tx >= map->map_width) {
+                        continue;
+                    }
                     for (int32_t j = -1; j < 2; j++) {
+                        int32_t ty = this->tileY + j;
+                        if (ty < 0 || ty >= map->map_height) {
+                            continue;
+                        }
                         uint16_t* landscape = map->scenario->GetLandscape();
-                        int32_t idx = this->tileX + i + (this->tileY + j) * map->map_width;
+                        int32_t idx = tx + ty * map->map_width;
                         int32_t height = LandscapeTile(landscape[idx]).terrain_group;
                         uint8_t gfx_idx = map->scenario->GetObjectMap()[idx];
                         if (height < 8 || height >= 12 || gfx_idx != 0) {
@@ -5009,13 +5049,21 @@ int32_t CProjectile::Update() {
                 }
             } else if (this->action_phase == 4) {
                 for (int32_t i = -1; i < 2; i++) {
+                    int32_t tx = this->tileX + i;
+                    if (tx < 0 || tx >= map->map_width) {
+                        continue;
+                    }
                     for (int32_t j = -1; j < 2; j++) {
+                        int32_t ty = this->tileY + j;
+                        if (ty < 0 || ty >= map->map_height) {
+                            continue;
+                        }
                         uint16_t* landscape = map->scenario->GetLandscape();
-                        int32_t idx = this->tileX + i + (this->tileY + j) * map->map_width;
+                        int32_t idx = tx + ty * map->map_width;
                         if ((landscape[idx] & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0) {
-                            uint16_t packed = (uint16_t)((this->tileX + i) | (this->tileY + j) << 8);
+                            uint16_t packed = (uint16_t)(tx | (ty << 8));
                             uint8_t gfx_idx = map->scenario->GetObjectMap()[idx];
-                            if (gfx_idx != 0 && g_GfxObjects[gfx_idx - 1]->dead_object != -1) {
+                            if (gfx_idx != 0 && gfx_idx - 1 < IntSize(g_GfxObjects) && g_GfxObjects[gfx_idx - 1]->dead_object != -1) {
                                 map->lightning_cells[packed] = 0;
                             }
                             int32_t height = LandscapeTile(landscape[idx]).terrain_group;

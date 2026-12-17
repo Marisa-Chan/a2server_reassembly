@@ -114,7 +114,7 @@ uint32_t packet_len(const uint8_t* d, size_t avail, const char* dir) {
         case 0x6c: case 0x6e: case 0x6f: case 0x70: {
             uint32_t fs = id == 0x6c ? 4 : (id == 0x6e ? 1 : (id == 0x6f ? 2 : 3));
             uint32_t flags = 0;
-            for (uint32_t i = 0; i < fs; i++) {
+            for (uint32_t i = 0; i < fs && 3 + i < avail; i++) {
                 flags |= (uint32_t)d[3 + i] << (8 * i);
             }
             return 3 + fs + unitupd_datalen(flags);

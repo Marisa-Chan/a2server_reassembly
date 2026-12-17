@@ -8,6 +8,9 @@
 #include <string>
 
 #include "core/alloc_tracker.h"
+#include "../BinaryStream.h"
+#include "../character.h"
+#include "../client.h"
 #include "../config.h"
 #include "../serialize.h"
 #include "../server.h"
@@ -127,6 +130,41 @@ TEST(ReadConfigFailureAndIncludeDoNotLeakHatServers) {
     Config::BaseDir = saved_base;
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
+}
+
+TEST(BinaryStreamRejects32BitSizeWraparound) {
+    BinaryStream src;
+    src.WriteUInt32(0x11223344u);
+    src.WriteUInt32(0xFFFFFFFFu);
+    src.Seek(4);
+
+    BinaryStream dst;
+    CHECK(!dst.LoadFromStream(src, 0xFFFFFFFFu));
+    CHECK_EQUAL(std::string(""), src.ReadFixedString(0xFFFFFFFFu));
+
+    src.Seek(4);
+    CHECK_EQUAL(std::string(""), src.ReadBigString());
+}
+
+TEST(CharacterLoadFromBufferRejectsTruncatedBlobs) {
+    Character chr;
+    char tiny[2] = { 0x01, 0x02 };
+    chr.LoadFromBuffer(tiny, sizeof(tiny));
+
+    // Valid signature + 0xAAAAAAAA header claiming ssiz=52, but truncated payload.
+    char trunc[24] = {};
+    uint32_t sig = 0x04507989u;
+    uint32_t ssig = 0xAAAAAAAAu;
+    uint32_t ssiz = 52u;
+    memcpy(trunc + 0, &sig, 4);
+    memcpy(trunc + 4, &ssig, 4);
+    memcpy(trunc + 8, &ssiz, 4);
+    chr.LoadFromBuffer(trunc, sizeof(trunc));
+}
+
+TEST(CheckNicknameRejectsEmptyStringWithoutUnderflow) {
+    CHECK(CheckNickname("", 1, false) != 0);
+    CHECK(CheckNickname_creation("", 1, false) != 0);
 }
 
 } // SUITE(HatLeakRegressionTest)

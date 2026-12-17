@@ -60,36 +60,55 @@ CUnit g_CUnitStatic; //642a48
 
 // 4216b0 (client: 423270)
 void __cdecl ReadKillStats(uint8_t* data, int32_t datasz, uint8_t** out, int32_t* outsz) {
+    if (data == nullptr || datasz < 4) {
+        *out = nullptr;
+        *outsz = 0;
+        return;
+    }
     int32_t sz = *(int32_t*)data;
     data += 4;
+    if (sz <= 0 || sz > 0x10000) {
+        *out = nullptr;
+        *outsz = 0;
+        return;
+    }
 
     *outsz = sz;
 
-    uint8_t* buf = new uint8_t[sz];
+    uint8_t* buf = new uint8_t[sz]();
 
     *out = buf;
 
     uint8_t* dst = buf;
+    uint8_t* dst_end = buf + sz;
 
     int32_t readcount = 4;
-    while (readcount < datasz) {
+    while (readcount < datasz && dst < dst_end) {
         if ((*data & 0x80) == 0) {
-            int num = *data;
+            int32_t num = *data;
             data++;
             readcount++;
-
-            memcpy(dst, data, num);
-            dst += num;
-
+            if (num > datasz - readcount) {
+                num = datasz - readcount;
+            }
+            int32_t copy_num = (num > (int32_t)(dst_end - dst)) ? (int32_t)(dst_end - dst) : num;
+            if (copy_num > 0) {
+                memcpy(dst, data, copy_num);
+                dst += copy_num;
+            }
             data += num;
             readcount += num;
         } else {
-            int num = data[0] & 0x7f;
-            int val = data[1];
-
-            memset(dst, val, num);
-            dst += num;
-
+            if (readcount + 2 > datasz) {
+                break;
+            }
+            int32_t num = data[0] & 0x7f;
+            int32_t val = data[1];
+            int32_t fill_num = (num > (int32_t)(dst_end - dst)) ? (int32_t)(dst_end - dst) : num;
+            if (fill_num > 0) {
+                memset(dst, val, fill_num);
+                dst += fill_num;
+            }
             data += 2;
             readcount += 2;
         }
@@ -438,7 +457,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     }
                     unit->action_segments = packet_action->segments;
                     unit->action = ACTION_MOVE;
-                    unit->action_dir = packet_action->angle;
+                    unit->action_dir = packet_action->angle & 0x0F;
                     unit->action_x = g_ActionDirDx[unit->action_dir] << 8;
                     unit->action_y = g_ActionDirDy[unit->action_dir] << 8;
                 }
@@ -753,14 +772,21 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         }
 
                         if (packet_unit->flags_mask & UNIT_UPD_NAME) {
+                            char name_buf[25];
+                            memcpy(name_buf, pdata, 24);
+                            name_buf[24] = '\0';
                             memset(ct->unit_name, 0, sizeof(ct->unit_name));
-                            char* dpos = strchr((char*)pdata, '|');
+                            memset(ct->clan_name, 0, sizeof(ct->clan_name));
+                            char* dpos = strchr(name_buf, '|');
                             if (!dpos) {
-                                memcpy(ct->unit_name, pdata, 11);
-                                ct->clan_name[0] = 0;
+                                strncpy(ct->unit_name, name_buf, sizeof(ct->unit_name) - 1);
                             } else {
-                                memcpy(ct->unit_name, pdata, dpos - (char*)pdata);
-                                memcpy(ct->clan_name, dpos + 1, 12);
+                                size_t nlen = (size_t)(dpos - name_buf);
+                                if (nlen >= sizeof(ct->unit_name)) {
+                                    nlen = sizeof(ct->unit_name) - 1;
+                                }
+                                memcpy(ct->unit_name, name_buf, nlen);
+                                strncpy(ct->clan_name, dpos + 1, sizeof(ct->clan_name) - 1);
                             }
                             pdata += 12 + 12;
                         }
@@ -776,7 +802,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         }
 
                         if (ct->unit_name[0] == 0 && ct->serverId != 0) {
-                            strcpy(ct->unit_name, txt_npcnames.GetLine(ct->serverId - 1));
+                            strncpy(ct->unit_name, txt_npcnames.GetLine(ct->serverId - 1), sizeof(ct->unit_name) - 1);
+                            ct->unit_name[sizeof(ct->unit_name) - 1] = '\0';
                         }
 
                         if (packet_unit->flags_mask & UNIT_UPD_EFFECTS) {
@@ -2446,13 +2473,17 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             break;
 
-        case KILL_STAT:
-            this->kill_stats[packet_dword->value & 0xffff] = (packet_dword->value >> 16) & 0xff;
+        case KILL_STAT: {
+            uint32_t kill_idx = packet_dword->value & 0xffff;
+            if (kill_idx < this->kill_stats.size()) {
+                this->kill_stats[kill_idx] = (packet_dword->value >> 16) & 0xff;
+            }
 
             if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
                 wnd->m_GameSession.SaveKillStats();
             }
             break;
+        }
 
         case MISSION_RESULT:
             wnd->PostMessage(MAIN_MSG_SHOW_EVENT_DIALOG, 255, packet_2dwords->param1);
@@ -2581,7 +2612,10 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             int32_t stats_sz = 0;
 
             ReadKillStats(packet_data->data, packet_data->count, &stats, &stats_sz);
-            memcpy(this->kill_stats.data(), stats, stats_sz);
+            if (stats != nullptr && stats_sz > 0) {
+                size_t copy_sz = ((size_t)stats_sz < this->kill_stats.size()) ? (size_t)stats_sz : this->kill_stats.size();
+                memcpy(this->kill_stats.data(), stats, copy_sz);
+            }
 
             delete[] stats;
 
@@ -2792,20 +2826,30 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             chpos++;
             int32_t num = atoi(chpos);
 
-            chpos = strchr((char*)packet_data->data, '\n') + 1;
-            chpos = strchr(chpos, '\n') + 1;
-            chpos = strchr(chpos, '\n');
+            chpos = strchr((char*)packet_data->data, '\n');
+            if (chpos != nullptr) {
+                chpos = strchr(chpos + 1, '\n');
+            }
+            if (chpos != nullptr) {
+                chpos = strchr(chpos + 1, '\n');
+            }
 
-            for (int i = 0; i < num; i++) {
-                while( isprint(*chpos) == 0 ) {
+            for (int i = 0; chpos != nullptr && i < num; i++) {
+                while (*chpos != '\0' && isprint((unsigned char)*chpos) == 0) {
                     chpos++;
+                }
+                if (*chpos == '\0') {
+                    break;
                 }
 
                 char bbuf[1024];
                 char* outpos = bbuf;
-                while (*chpos >= 0x20) {
-                    *outpos = *chpos;
-                    outpos++;
+                char* outend = bbuf + sizeof(bbuf) - 1;
+                while ((unsigned char)*chpos >= 0x20) {
+                    if (outpos < outend) {
+                        *outpos = *chpos;
+                        outpos++;
+                    }
                     chpos++;
                 }
                 *outpos = 0;
@@ -3218,7 +3262,8 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
     this->damage_labels.clear();
 
     if (arg == 0) {
-        for (int i = 1; i < 17; i++) {
+        int32_t limit = (std::min)(17, IntSize(this->map_players));
+        for (int32_t i = 1; i < limit; i++) {
             MapPlayerData* mp = this->map_players[i];
             if (mp && (mp->flags & 1) != 0) {
                 delete mp;
@@ -3462,7 +3507,7 @@ void VisPlayingArea::UpdateSelectionState() {
         }
         this->selected_object_count++;
         this->selected_available_spell_mask |= obj->availableSpellMask;
-        if (obj->active_spell != 0) {
+        if (obj->active_spell != 0 && obj->active_spell < SPELL_ID_TO_BOOK_MASK.size()) {
             this->selected_active_spell_mask |= SPELL_ID_TO_BOOK_MASK[obj->active_spell];
         }
 
@@ -3526,7 +3571,7 @@ void VisPlayingArea::UpdateSpellEffects(CUnit* unit) {
         }
 
         uint32_t cast_spell = t->GetCastSpellId();
-        if (t == 0) {
+        if (cast_spell == 0 || cast_spell >= SPELL_ID_TO_BOOK_MASK.size()) {
             continue;
         }
 
@@ -3735,9 +3780,19 @@ void VisPlayingArea::RecalcVisibleMapHeight() {
     btm = ((btm - 1) & (~0x1f)) + 0x20;
     this->view_tiles_y = btm / 32;
     
-    int32_t vy = this->MapMaxY();
-    if (vy < this->view_y) {
-        this->view_y = vy;
+    int32_t min_y = this->MapMinY();
+    int32_t max_y = (std::max)(min_y, this->MapMaxY());
+    if (this->view_y > max_y) {
+        this->view_y = max_y;
+    }
+    if (this->view_y < min_y) {
+        this->view_y = min_y;
+    }
+    if (this->view_y + this->scroll_dy > max_y) {
+        this->scroll_dy = max_y - this->view_y;
+    }
+    if (this->view_y + this->scroll_dy < min_y) {
+        this->scroll_dy = min_y - this->view_y;
     }
 
     if (CVisualObject::FindChild(MAP_CHILD_CHAT_LINE)) {
@@ -3866,24 +3921,28 @@ void VisPlayingArea::SendAdjustPlayerGoldAction(int32_t goldDelta) const {
 // 403f4f (client: 403ff6)
 void VisPlayingArea::ScrollMapX(int32_t dx) {
     this->scroll_dx += dx;
-    if (this->scroll_dx + this->view_x < this->MapMinX()) {
-        this->scroll_dx = this->MapMinX() - this->view_x;
+    int32_t min_x = this->MapMinX();
+    int32_t max_x = (std::max)(min_x, this->MapMaxX());
+    if (this->scroll_dx + this->view_x < min_x) {
+        this->scroll_dx = min_x - this->view_x;
     }
 
-    if (this->scroll_dx + this->view_x > this->MapMaxX()) {
-        this->scroll_dx = this->MapMaxX() - this->view_x;
+    if (this->scroll_dx + this->view_x > max_x) {
+        this->scroll_dx = max_x - this->view_x;
     }
 }
 
 // 403fc5 (client: 40406c)
 void VisPlayingArea::ScrollMapY(int32_t dy) {
     this->scroll_dy += dy;
-    if (this->scroll_dy + this->view_y < this->MapMinY()) {
-        this->scroll_dy = this->MapMinY() - this->view_y;
+    int32_t min_y = this->MapMinY();
+    int32_t max_y = (std::max)(min_y, this->MapMaxY());
+    if (this->scroll_dy + this->view_y < min_y) {
+        this->scroll_dy = min_y - this->view_y;
     }
 
-    if (this->scroll_dy + this->view_y > this->MapMaxY()) {
-        this->scroll_dy = this->MapMaxY() - this->view_y;
+    if (this->scroll_dy + this->view_y > max_y) {
+        this->scroll_dy = max_y - this->view_y;
     }
 }
 
@@ -4067,17 +4126,21 @@ void VisPlayingArea::ScrollViewTo(int32_t wparam, int32_t lparam) {
     if (this->scenario == nullptr) {
         return;
     }
-    if (wparam < this->MapMinX()) {
-        wparam = this->MapMinX();
+    int32_t min_x = this->MapMinX();
+    int32_t max_x = (std::max)(min_x, this->MapMaxX());
+    int32_t min_y = this->MapMinY();
+    int32_t max_y = (std::max)(min_y, this->MapMaxY());
+    if (wparam < min_x) {
+        wparam = min_x;
     }
-    if (lparam < this->MapMinY()) {
-        lparam = this->MapMinY();
+    if (lparam < min_y) {
+        lparam = min_y;
     }
-    if (wparam > this->MapMaxX()) {
-        wparam = this->MapMaxX();
+    if (wparam > max_x) {
+        wparam = max_x;
     }
-    if (lparam > this->MapMaxY()) {
-        lparam = this->MapMaxY();
+    if (lparam > max_y) {
+        lparam = max_y;
     }
     this->scroll_dx = wparam - this->view_x;
     this->scroll_dy = lparam - this->view_y;
@@ -4090,6 +4153,24 @@ void VisPlayingArea::SetScenario(Scenario* scen) {
     this->scenario = scen;
     this->map_width = this->scenario->GetWidth();
     this->map_height = this->scenario->GetHeight();
+    int32_t min_x = this->MapMinX();
+    int32_t max_x = (std::max)(min_x, this->MapMaxX());
+    int32_t min_y = this->MapMinY();
+    int32_t max_y = (std::max)(min_y, this->MapMaxY());
+    if (this->view_x < min_x) {
+        this->view_x = min_x;
+    }
+    if (this->view_x > max_x) {
+        this->view_x = max_x;
+    }
+    if (this->view_y < min_y) {
+        this->view_y = min_y;
+    }
+    if (this->view_y > max_y) {
+        this->view_y = max_y;
+    }
+    this->scroll_dx = 0;
+    this->scroll_dy = 0;
 }
 
 // 418f93 (client: 41a74e)
@@ -4337,19 +4418,23 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
         g_Director->net_local.QueuePacketSend(pkt);
     }
     if (wnd->vis_spellbook->spell >= 0 && this->selected_object_count == 1 && this->primary_selected_object != nullptr) {
-        pkt->id = SCROLL_CAST_POS;
-        pkt->count = 0;
-        pkt->AppendWord(this->primary_selected_object->unit_id);
         uint16_t slot = wnd->vis_spellbook->spell;
-        pkt->slot = slot;
-        pkt->slot_high = slot >> 8;
-        g_Director->net_local.QueuePacketSend(pkt);
-        TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
-        if (entry->count == 1) {
-            VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
-            delete entry;
-        } else {
-            entry->count--;
+        if (slot < IntSize(this->primary_selected_object->tokenEntries)) {
+            pkt->id = SCROLL_CAST_POS;
+            pkt->count = 0;
+            pkt->AppendWord(this->primary_selected_object->unit_id);
+            pkt->slot = slot;
+            pkt->slot_high = slot >> 8;
+            g_Director->net_local.QueuePacketSend(pkt);
+            TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
+            if (entry != nullptr) {
+                if (entry->count == 1) {
+                    VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
+                    delete entry;
+                } else {
+                    entry->count--;
+                }
+            }
         }
         wnd->vis_spellbook->spell = -1;
         wnd->vis_spellbook->selected = -1;
@@ -4378,17 +4463,19 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
                 }
                 pkt->slot = slot;
                 pkt->slot_high = slot >> 8;
-                if (slot == 0xFFFF) {
+                if (slot == 0xFFFF || slot >= IntSize(obj->tokenEntries)) {
                     continue;
                 }
                 pkt->id = SCROLL_CAST_POS;
                 g_Director->net_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
-                if (entry->count == 1) {
-                    VecRemoveAt(obj->tokenEntries, slot);
-                    delete entry;
-                } else {
-                    entry->count--;
+                if (entry != nullptr) {
+                    if (entry->count == 1) {
+                        VecRemoveAt(obj->tokenEntries, slot);
+                        delete entry;
+                    } else {
+                        entry->count--;
+                    }
                 }
                 wnd->vis_spellbook->spell = -1;
                 wnd->vis_spellbook->selected = -1;
@@ -4421,19 +4508,23 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
         g_Director->net_local.QueuePacketSend(pkt);
     }
     if (wnd->vis_spellbook->spell >= 0 && this->selected_object_count == 1 && this->primary_selected_object != nullptr) {
-        pkt->count = 0;
-        pkt->AppendWord(this->primary_selected_object->unit_id);
         uint16_t slot = wnd->vis_spellbook->spell;
-        pkt->slot = slot;
-        pkt->slot_high = slot >> 8;
-        pkt->id = SCROLL_CAST_UNIT;
-        g_Director->net_local.QueuePacketSend(pkt);
-        TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
-        if (entry->count == 1) {
-            VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
-            delete entry;
-        } else {
-            entry->count--;
+        if (slot < IntSize(this->primary_selected_object->tokenEntries)) {
+            pkt->count = 0;
+            pkt->AppendWord(this->primary_selected_object->unit_id);
+            pkt->slot = slot;
+            pkt->slot_high = slot >> 8;
+            pkt->id = SCROLL_CAST_UNIT;
+            g_Director->net_local.QueuePacketSend(pkt);
+            TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
+            if (entry != nullptr) {
+                if (entry->count == 1) {
+                    VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
+                    delete entry;
+                } else {
+                    entry->count--;
+                }
+            }
         }
         wnd->vis_spellbook->spell = -1;
         wnd->vis_spellbook->selected = -1;
@@ -4462,17 +4553,19 @@ void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
                 }
                 pkt->slot = slot;
                 pkt->slot_high = slot >> 8;
-                if (slot == 0xFFFF) {
+                if (slot == 0xFFFF || slot >= IntSize(obj->tokenEntries)) {
                     continue;
                 }
                 pkt->id = SCROLL_CAST_UNIT;
                 g_Director->net_local.QueuePacketSend(pkt);
                 TokenEntry* entry = obj->tokenEntries[slot];
-                if (entry->count == 1) {
-                    VecRemoveAt(obj->tokenEntries, slot);
-                    delete entry;
-                } else {
-                    entry->count--;
+                if (entry != nullptr) {
+                    if (entry->count == 1) {
+                        VecRemoveAt(obj->tokenEntries, slot);
+                        delete entry;
+                    } else {
+                        entry->count--;
+                    }
                 }
                 wnd->vis_spellbook->spell = -1;
                 wnd->vis_spellbook->selected = -1;
@@ -4653,6 +4746,9 @@ void VisPlayingArea::ApplyTerrainLightOverrides() {
         auto _cur_it = it++; key = _cur_it->first; value = _cur_it->second;
         int32_t x = key & 0xFF;
         int32_t y = key >> 8;
+        if (x < 0 || x + 1 >= this->map_width || y < 0 || y + 1 >= this->map_height) {
+            continue;
+        }
         int32_t idx = y * this->map_width + x;
         if (value & 0x8000) {
             buf[idx] = 0;
@@ -5668,6 +5764,20 @@ void VisPlayingArea::RenderWorldFrame() {
     }
     this->view_x += this->scroll_dx;
     this->view_y += this->scroll_dy;
+    int32_t clamp_min_x = this->MapMinX();
+    int32_t clamp_max_x = (std::max)(clamp_min_x, this->MapMaxX());
+    int32_t clamp_min_y = this->MapMinY();
+    int32_t clamp_max_y = (std::max)(clamp_min_y, this->MapMaxY());
+    if (this->view_x < clamp_min_x) {
+        this->view_x = clamp_min_x;
+    } else if (this->view_x > clamp_max_x) {
+        this->view_x = clamp_max_x;
+    }
+    if (this->view_y < clamp_min_y) {
+        this->view_y = clamp_min_y;
+    } else if (this->view_y > clamp_max_y) {
+        this->view_y = clamp_max_y;
+    }
     int32_t view_moved;
     if (this->view_x == this->prev_view_x && this->view_y == this->prev_view_y) {
         view_moved = 0;
@@ -6608,10 +6718,18 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
     for (int32_t i = 0; i < w; i++) {
         for (int32_t j = 0; j < h; j++) {
             int32_t bit_index = j * w + i;
+            if (bit_index < 0 || (bit_index >> 3) >= 12) {
+                continue;
+            }
             if ((dat[bit_index >> 3] & (1 << (bit_index & 7))) == 0) {
                 continue;
             }
-            uint16_t packed = (x + i) | ((y + j) << 8);
+            int32_t tx = x + i;
+            int32_t ty = y + j;
+            if (tx < 0 || tx + 1 >= this->map_width || ty < 0 || ty + 1 >= this->map_height) {
+                continue;
+            }
+            uint16_t packed = tx | (ty << 8);
             uint32_t value;
             if (MapLookup(this->terrain_light_override_cells, packed, value) == 0) {
                 value = 0;
@@ -6619,7 +6737,7 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
             if (unk2 != 0) {
                 value |= 1 << unk1;
                 this->terrain_light_override_cells[packed] = value;
-                int32_t idx = (x + i) + (y + j) * this->map_width;
+                int32_t idx = tx + ty * this->map_width;
                 if (unk1 == 0xF) {
                     overlay[idx] = 0;
                     overlay[idx + 1] = 0;
@@ -6635,7 +6753,7 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
                     uint16_t* land = this->scenario->GetLandscape();
                     if ((land[idx] & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0) {
                         uint8_t gfx_id = this->scenario->GetObjectMap()[idx];
-                        if (gfx_id != 0 && g_GfxObjects[gfx_id - 1]->dead_object != -1) {
+                        if (gfx_id != 0 && gfx_id - 1 < IntSize(g_GfxObjects) && g_GfxObjects[gfx_id - 1]->dead_object != -1) {
                             this->lightning_cells[packed] = zero_val;
                         }
                     }
@@ -6652,7 +6770,7 @@ void VisPlayingArea::ApplyTileLightMask(int32_t x, int32_t y, int32_t w, int32_t
                 if (unk1 == 3) {
                     this->ambient_view_x++;
                 } else if (unk1 == 0xE || unk1 == 0xF) {
-                    this->scenario->UpdateTerrainShading(x + i, y + j, 2, 2);
+                    this->scenario->UpdateTerrainShading(tx, ty, 2, 2);
                 }
             }
             this->force_full_redraw = 1;
@@ -6840,13 +6958,13 @@ CUnit* VisPlayingArea::PickVoiceUnit() {
         }
     }
     if (!primary.empty()) {
-        return primary[(IntSize(primary) * rand()) / 0x7FFF];
+        return primary[rand() % IntSize(primary)];
     }
     if (!secondary.empty()) {
-        return secondary[(IntSize(secondary) * rand()) / 0x7FFF];
+        return secondary[rand() % IntSize(secondary)];
     }
     if (!tertiary.empty()) {
-        return tertiary[(IntSize(tertiary) * rand()) / 0x7FFF];
+        return tertiary[rand() % IntSize(tertiary)];
     }
     return nullptr;
 }
@@ -7588,12 +7706,16 @@ void VisPlayingArea::ApplyLandscapeFlags(std::vector<uint16_t>* data) {
     if (flag != 0) {
         flag = LandscapeTile::SCORCHED_OR_IMP_FLAG;
     }
+    if (this->map_width <= 16 || this->map_height <= 8) {
+        data->clear();
+        return;
+    }
     uint16_t* land = this->scenario->GetLandscape();
     int32_t x = 8;
     int32_t y = 8;
-    for (size_t run_idx = 1; run_idx < data->size(); ++run_idx) {
+    for (size_t run_idx = 1; run_idx < data->size() && y < this->map_height; ++run_idx) {
         uint16_t count = (*data)[run_idx];
-        for (int32_t i = 0; i < count; i++) {
+        for (int32_t i = 0; i < count && y < this->map_height; i++) {
             uint16_t* cell = land + x + y * this->map_width;
             *cell = (*cell & ~LandscapeTile::SCORCHED_OR_IMP_FLAG) | flag;
             x++;
@@ -8321,9 +8443,13 @@ void VisPlayingArea::UpdateAmbientSounds() {
 // 4065d3 (client: 406658)
 void VisPlayingArea::MakeHeightCells() {
     int8_t* hmap = this->scenario->GetMapHeights();
+    int32_t max_mx = this->map_width - 1;
+    int32_t max_my = this->map_height - 1;
     for (int32_t y = -3; y <= this->view_tiles_y + 7; y++) {
+        int32_t my = (std::max)(0, (std::min)(y + this->view_y, max_my));
         for (int32_t x = -3; x <= this->view_tiles_x + 3; x++) {
-            this->tile_corner_y[x + 3 + (y + 3) * (this->view_tiles_x + 7)] = y * 32 - hmap[x + this->view_x + (y + this->view_y) * this->map_width];
+            int32_t mx = (std::max)(0, (std::min)(x + this->view_x, max_mx));
+            this->tile_corner_y[x + 3 + (y + 3) * (this->view_tiles_x + 7)] = y * 32 - hmap[mx + my * this->map_width];
         }
     }
 
@@ -8345,12 +8471,14 @@ void VisPlayingArea::MakeHeightCells() {
         }
     }
 
+    int32_t max_mx2 = (std::max)(0, this->map_width - 2);
+    int32_t max_my2 = (std::max)(0, this->map_height - 2);
     for (int32_t y = -3; y < this->view_tiles_y + 9; y++) {
+        int32_t my = (std::max)(0, (std::min)(y - 1 + this->view_y, max_my2));
         for (int32_t x = -3; x < this->view_tiles_x + 5; x++) {
-            int32_t idx = x - 1 + this->view_x + (y - 1 + this->view_y) * this->map_width;
-            if (y + this->view_y < this->map_height) {
-                this->height_cells[x + 3 + (y + 3) * (this->view_tiles_x + 8)] = (hmap[idx] + hmap[idx + 1] + hmap[idx + this->map_width] + hmap[idx + 1 + this->map_width]) / 4;
-            }
+            int32_t mx = (std::max)(0, (std::min)(x - 1 + this->view_x, max_mx2));
+            int32_t idx = mx + my * this->map_width;
+            this->height_cells[x + 3 + (y + 3) * (this->view_tiles_x + 8)] = (hmap[idx] + hmap[idx + 1] + hmap[idx + this->map_width] + hmap[idx + 1 + this->map_width]) / 4;
         }
     }
 }
@@ -8464,17 +8592,19 @@ void VisPlayingArea::SendGroupSelfCast(int32_t idx) {
             }
             pkt->slot = slot;
             pkt->slot_high = slot >> 8;
-            if (slot == 0xFFFF) {
+            if (slot == 0xFFFF || slot >= IntSize(obj->tokenEntries)) {
                 continue;
             }
             pkt->id = SCROLL_CAST_UNIT;
             g_Director->net_local.QueuePacketSend(pkt);
             TokenEntry* entry = obj->tokenEntries[slot];
-            if (entry->count == 1) {
-                VecRemoveAt(obj->tokenEntries, slot);
-                delete entry;
-            } else {
-                entry->count--;
+            if (entry != nullptr) {
+                if (entry->count == 1) {
+                    VecRemoveAt(obj->tokenEntries, slot);
+                    delete entry;
+                } else {
+                    entry->count--;
+                }
             }
             wnd->vis_spellbook->spell = -1;
             wnd->vis_spellbook->selected = -1;

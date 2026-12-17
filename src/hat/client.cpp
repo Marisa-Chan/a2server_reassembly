@@ -899,12 +899,11 @@ bool CL_Login(Client* conn, Packet& pack)
                 }
                 else
                 {
-                    char* nik = new char[(unsigned char)c_data[4] + 1];
-                    nik[(unsigned char)c_data[4]] = 0;
-                    memcpy(nik, c_data + 20, (unsigned char)c_data[4]);
-
-                    c_nickname = std::string(nik);
-                    delete[] nik;
+                    size_t nik_len = (unsigned char)c_data[4];
+                    if (nik_len > 0x30 - 20) {
+                        nik_len = 0x30 - 20;
+                    }
+                    c_nickname = std::string(c_data + 20, nik_len);
                     delete[] c_data;
                 }
 
@@ -1197,6 +1196,10 @@ std::string TrimNickname(std::string nickname)
 // (see chain of functions at CheckNickname())
 uint32_t CheckNickname_creation(std::string nickname, int hatId, bool secondary)
 {
+    if (nickname.empty()) {
+        return P_SHORT_NAME;
+    }
+
     size_t w = nickname.find_first_of('|');
     if (w == nickname.npos)
         w = nickname.length();
@@ -1264,6 +1267,10 @@ int SOCK_SendPacket(conn->Socket, pack, conn->Version)   <- (SOCKET socket, Pack
 // regular character's nickname check
 uint32_t CheckNickname(std::string nickname, int hatId, bool secondary)
 {
+    if (nickname.empty()) {
+        return P_SHORT_NAME;
+    }
+
     size_t w = nickname.find_first_of('|');
     if(w == nickname.npos)
         w = nickname.length();
@@ -1455,7 +1462,15 @@ bool CL_EnterServer(Client* conn, Packet& pack)
     std::string p_nickname(p_nickname_c);
     delete[] p_nickname_c;
     p_nickname = TrimNickname(p_nickname);
+    if (p_szu < (uint32_t)p_nicklen + 16) {
+        CLCMD_Kick(conn, P_FUCK_OFF);
+        return false;
+    }
     uint32_t p_srvlen = p_szu - p_nicklen - 16;
+    if (p_srvlen > 1024) {
+        CLCMD_Kick(conn, P_FUCK_OFF);
+        return false;
+    }
     char* p_srvname_c = new char[p_srvlen + 1];
     p_srvname_c[p_srvlen] = 0;
     pack.GetData((uint8_t*)p_srvname_c, p_srvlen);
@@ -1584,7 +1599,11 @@ bool CL_EnterServer(Client* conn, Packet& pack)
         char* data = new char[0x30];
         memset(data, 0, 0x30);
         *(uint32_t*)(data) = 0xFFDDAA11;
-        *(uint8_t*)(data + 4) = static_cast<uint8_t>(p_nickname.length());
+        size_t blob_nick_len = p_nickname.length();
+        if (blob_nick_len > 0x30 - 20) {
+            blob_nick_len = 0x30 - 20;
+        }
+        *(uint8_t*)(data + 4) = static_cast<uint8_t>(blob_nick_len);
         // Regular heroes (not _, !, @) got ez start
         bool is_regular = (p_nickname[0] != '_' && p_nickname[0] != '!' && p_nickname[0] != '@');
         bool is_mage = (p_picture & sex::wizard) != 0;
@@ -1613,7 +1632,7 @@ bool CL_EnterServer(Client* conn, Packet& pack)
         *(uint8_t*)(data + 11) = p_sex;
         *(uint32_t*)(data + 12) = p_id1;
         *(uint32_t*)(data + 16) = p_id2;
-        memcpy(data + 20, p_nickname.c_str(), p_nickname.length());
+        memcpy(data + 20, p_nickname.c_str(), blob_nick_len);
 
         if(!Login_SetCharacter(conn->Login, p_id1, p_id2, 0x30, data, p_nickname, l_srvid))
         {

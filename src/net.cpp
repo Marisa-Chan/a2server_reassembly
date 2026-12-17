@@ -348,7 +348,8 @@ void CHlDriver::SendArenaScore(std::string& name, uint32_t score, char type, Pla
     strncpy(packet.name, name.c_str(), sizeof(packet.name) - 1);
     packet.name[sizeof(packet.name) - 1] = '\0';
 #else
-    strcpy(packet.name, name.c_str());
+    strncpy(packet.name, name.c_str(), sizeof(packet.name) - 1);
+    packet.name[sizeof(packet.name) - 1] = '\0';
 #endif
     packet.to_player_id = player ? player->player_id : 0;
     packet.__as_dword = score;
@@ -470,13 +471,15 @@ void CHlDriver::SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_pla
                 int32_t bit_index = dx + dy * size;
                 int32_t coordinate = (packet.x + dx) + ((packet.y + dy) << 8);
                 AreaEffect* applicable = g_Director->map->AreaEffectCovers(obj, coordinate);
-                if (flag != 0) {
-                    if (applicable != 0) {
-                        packet.data[bit_index >> 3] |= (1 << (bit_index & 7));
-                    }
-                } else {
-                    if (applicable == 0) {
-                        packet.data[bit_index >> 3] |= (1 << (bit_index & 7));
+                if (bit_index >= 0 && (bit_index >> 3) < 12) {
+                    if (flag != 0) {
+                        if (applicable != 0) {
+                            packet.data[bit_index >> 3] |= (1 << (bit_index & 7));
+                        }
+                    } else {
+                        if (applicable == 0) {
+                            packet.data[bit_index >> 3] |= (1 << (bit_index & 7));
+                        }
                     }
                 }
             }
@@ -668,17 +671,17 @@ void CHlDriver::SendKillStats(uint16_t player_id, Player* player) {
 
     // This encodes monster kill stats using a simple run-length encoding.
     // TODO: likely this needs to be put into a separate function.
-    const int size = 0xA00;
+    const uint32_t size = 0xA00;
     uint8_t* src = player->kill_stats;
-    uint8_t* buf = (uint8_t*)operator new(size);
+    uint8_t* buf = (uint8_t*)operator new(size * 2 + 16);
     *(uint32_t*)buf = size;
     uint8_t* dst = buf + 4;
     uint32_t written = 0;
     while (written < size) {
-        if (src[0] == src[1]) {
+        if (written + 1 < size && src[0] == src[1]) {
             uint8_t* p2 = src + 1;
             uint8_t run = 1;
-            while (p2[-1] == p2[0] && (run & 0xFF) < 0x7F && (written + run) < size) {
+            while ((written + run) < size && (run & 0xFF) < 0x7F && p2[-1] == p2[0]) {
                 run++;
                 p2++;
             }
@@ -689,7 +692,7 @@ void CHlDriver::SendKillStats(uint16_t player_id, Player* player) {
         } else {
             uint8_t* p2 = src + 1;
             uint8_t run = 1;
-            while (p2[-1] != p2[0] && (run & 0xFF) < 0x7F && (written + run) < size) {
+            while ((written + run) < size && (run & 0xFF) < 0x7F && p2[-1] != p2[0]) {
                 run++;
                 p2++;
             }
@@ -704,6 +707,9 @@ void CHlDriver::SendKillStats(uint16_t player_id, Player* player) {
         }
     }
     uint32_t compSize = (uint32_t)(dst - buf);
+    if (compSize > sizeof(packet.data)) {
+        compSize = sizeof(packet.data);
+    }
     packet.count = compSize;
     memcpy(packet.data, buf, compSize);
     operator delete(buf);
@@ -2530,7 +2536,9 @@ void CLlDriver::CloseDpSock(A2NetSock* sock, int idx) {
         }
     }
 
-    memmove(this->connections_info + idx, this->connections_info + idx + 1, (this->num_connections - idx - 1) * sizeof(SocketNm));
+    if (idx >= 0 && (uint32_t)idx < this->num_connections) {
+        memmove(this->connections_info + idx, this->connections_info + idx + 1, (this->num_connections - idx - 1) * sizeof(SocketNm));
+    }
 }
 
 
@@ -3782,6 +3790,10 @@ void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
                     idx++;
                 }
 
+                if (idx >= this->max_connections || this->num_connections >= (uint32_t)this->max_connections) {
+                    return;
+                }
+
                 int infid;
                 this->FindDpSock(createmsg->dpId, &infid);
                 memmove(this->connections_info + infid + 1, this->connections_info + infid, (this->num_connections - infid) * sizeof(SocketNm)); //make hole for insert
@@ -4967,9 +4979,12 @@ void CHlDriver::SendGameInfo(int32_t game_speed, Player* player) {
 // 51dfa7 (client: 50eb05)
 void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id) {
     PacketData& packet = g_Director->packets.packet_data;
+    uint32_t name_len = (uint32_t)name.size();
+    if ((uint64_t)size + (uint64_t)name_len + 0x10 > sizeof(packet.data)) {
+        return;
+    }
     packet.to_player_id = player_id;
     packet.id = HAT_CHAR_DATA;
-    int32_t name_len = IntSize(name);
     packet.count = name_len + size + 0x10;
     uint32_t* p = (uint32_t*)packet.data;
     *p++ = hat_char_id1;
@@ -4984,9 +4999,12 @@ void CHlDriver::SendHatCharData(int32_t hat_char_id1, int32_t hat_char_id2, std:
 // 51e0b7 (client: none)
 void CHlDriver::SendHatMessage(int32_t hat_char_id1, int32_t hat_char_id2, std::string name, void* data, uint32_t size, uint16_t player_id) {
     PacketData& packet = g_Director->packets.packet_data;
+    uint32_t name_len = (uint32_t)name.size();
+    if ((uint64_t)size + (uint64_t)name_len + 0x10 > sizeof(packet.data)) {
+        return;
+    }
     packet.to_player_id = player_id;
     packet.id = HAT_MESSAGE;
-    int32_t name_len = IntSize(name);
     packet.count = name_len + size + 0x10;
     uint32_t* p = (uint32_t*)packet.data;
     *p++ = hat_char_id1;
@@ -5012,7 +5030,8 @@ void CHlDriver::SendHatLogin(std::string name, uint32_t server_id) {
     PacketJoin& packet = g_Director->packets.packet_join;
     packet.id = HAT_LOGIN;
     packet.__as_dword = server_id;
-    strcpy(packet.name, name.c_str());
+    strncpy(packet.name, name.c_str(), sizeof(packet.name) - 1);
+    packet.name[sizeof(packet.name) - 1] = '\0';
     packet.to_player_id = 0;
     this->QueuePacketSend(&packet);
 }
@@ -5523,7 +5542,8 @@ void CHlDriver::SendHatCredentials(const std::string& login, const std::string& 
 #else
     std::string namepwd = login + password;
 
-    strcpy(pkt->name, namepwd.c_str());
+    strncpy(pkt->name, namepwd.c_str(), sizeof(pkt->name) - 1);
+    pkt->name[sizeof(pkt->name) - 1] = '\0';
 
     pkt->id = HAT_CREDENTIALS;
 

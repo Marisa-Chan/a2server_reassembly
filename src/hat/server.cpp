@@ -244,9 +244,8 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
     uint32_t p_size;
     uint32_t p_id1, p_id2, p_loglen, p_chrlen;
     pack >> p_size >> p_id1 >> p_id2 >> p_loglen >> p_chrlen;
-    if(!p_chrlen)
-    {
-        Printf(LOG_Error, "[SV] Received NULL character from server ID %u!\n", conn->ID);
+    if (!p_chrlen || p_loglen > 1024 || p_chrlen > 0x100000) {
+        Printf(LOG_Error, "[SV] Received invalid character lengths (chr=%u, login=%u) from server ID %u!\n", p_chrlen, p_loglen, conn->ID);
         return true;
     }
 

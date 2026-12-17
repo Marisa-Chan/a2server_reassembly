@@ -1631,14 +1631,24 @@ int32_t VisListBox::OnMouseMove(uint32_t wparam, Point pos) {
 
 // 4dc73f (client: 4e10c2)
 int32_t VisListBox::OnLButtonDown(uint32_t wparam, Point pos) {
+    if (this->entries.empty()) {
+        return 1;
+    }
 
     int32_t idx = this->YToIndex(pos.y);
-    if (idx < this->num_vis_entry) {
-        if (this->vis_start_index + idx < IntSize(this->entries) - 1) {
-            idx += this->vis_start_index;
-        } else {
-            idx = IntSize(this->entries) - 1;
-        }
+    if (idx < 0) {
+        idx = 0;
+    }
+    if (this->num_vis_entry > 0 && idx >= this->num_vis_entry) {
+        idx = this->num_vis_entry - 1;
+    }
+    if (this->vis_start_index + idx < IntSize(this->entries) - 1) {
+        idx += this->vis_start_index;
+    } else {
+        idx = IntSize(this->entries) - 1;
+    }
+    if (idx < 0) {
+        idx = 0;
     }
 
     this->selected_index = idx;
@@ -3779,7 +3789,7 @@ bool VisRoleKeyScreen::ParseSpeechLine(int32_t line_no, int32_t* out_id, std::st
             p++;
         }
         if (*p == '<') {
-            while (*p != '\r') {
+            while (p > *out_name && *p != '\r') {
                 p--;
             }
         }

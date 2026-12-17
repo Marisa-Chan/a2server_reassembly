@@ -2027,11 +2027,13 @@ void VisStartGame::Draw() {
     }
 
     if (this->blindAnimationFrame == 0) {
-        if (now - startgame_blind_ts > startgame_blind_delay) {
-            int32_t idx = rand() / (0x7FFF / IntSize(this->blindSpawnRects));
+        if (now - startgame_blind_ts > startgame_blind_delay && !this->blindSpawnRects.empty()) {
+            int32_t idx = rand() % IntSize(this->blindSpawnRects);
             Rect spawn_rect = this->blindSpawnRects[idx];
-            int32_t x_off = rand() / (0x7FFF / spawn_rect.Width());
-            int32_t y_off = rand() / (0x7FFF / spawn_rect.Height());
+            int32_t w = spawn_rect.Width();
+            int32_t h = spawn_rect.Height();
+            int32_t x_off = (w > 0) ? (rand() % w) : 0;
+            int32_t y_off = (h > 0) ? (rand() % h) : 0;
             this->blindAnimationPosition = spawn_rect.TopLeft() + Point(x_off, y_off);
             startgame_blind_delay = rand() / 0x41 + 500;
             this->blindAnimationFrame = 1;
@@ -3595,8 +3597,13 @@ void VisDropGold::DoClose(uint32_t code) {
     MainWindow* main_wnd = GetMainWindow();
 
     if (code == VIS_MSG_HIDE_SCREEN) {
-        CVisualObject* textbox = this->FindChild(10000005);
-        textbox->WriteData(this->amount_text);
+        VisTextBox* textbox = (VisTextBox*)this->FindChild(10000005);
+        if (textbox != nullptr) {
+            strncpy(this->amount_text, textbox->text.c_str(), sizeof(this->amount_text) - 1);
+            this->amount_text[sizeof(this->amount_text) - 1] = '\0';
+        } else {
+            this->amount_text[0] = '\0';
+        }
 
 #ifdef A2CLIENT
         float amount = 0.0f;

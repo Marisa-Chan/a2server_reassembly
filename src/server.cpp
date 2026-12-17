@@ -1058,7 +1058,10 @@ Unit* MapLoader::GetScenarioScriptUnit(std::unordered_map<int32_t, Unit*>& umap,
         result = this->GetScenarioScriptHero(idx - 10001);
     } else {
         static const char* PCUnitNames[] = { "Danath", "Reniesta", "Fergard", "Naira", "Treyrak", "Brian", "Glaen", "Woman" }; //63d5d8
-        result = MapLoader::GetScenarioScriptPCUnit(PCUnitNames[idx - 11001]);
+        uint32_t pc_idx = idx - 11001;
+        if (pc_idx < 8) {
+            result = MapLoader::GetScenarioScriptPCUnit(PCUnitNames[pc_idx]);
+        }
     }
     if (!result) {
         std::string msg;
@@ -2280,10 +2283,18 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
 
     // Process network packet.
     // TODO: create the Block struct as a real struct.
-    if (*reinterpret_cast<uint32_t*>(Block) != 0xFFDDAA11u) {
+    if (Block == nullptr || block_size < 4) {
+        free(Block);
+        Block = nullptr;
+        unit = nullptr;
+    } else if (*reinterpret_cast<uint32_t*>(Block) != 0xFFDDAA11u) {
         // Normal packet path
         unit = this->LoadCharacter(Block, block_size, player);
         Block = nullptr;
+    } else if (block_size < 20) {
+        free(Block);
+        Block = nullptr;
+        unit = nullptr;
     } else {
         // Magic packet 0xFFDDAA11
         uint8_t* pkt = reinterpret_cast<uint8_t*>(Block);
@@ -5720,7 +5731,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 tail = StrMid(this->current_map_name, backslash_pos + 1);
                 name_src = tail.c_str();
             }
-            std::strcpy(reinterpret_cast<char*>(resp.preamble), name_src);
+            std::strncpy(reinterpret_cast<char*>(resp.preamble), name_src, sizeof(resp.preamble) - 1);
+            resp.preamble[sizeof(resp.preamble) - 1] = '\0';
 
             int32_t file_start = packet_2dwords->param1;
 
@@ -6763,7 +6775,9 @@ void Server::HatKeepaliveTick() {
                 ParsePlayerFile(&file, &basic_info, &stats, &kill_stats, &equip_pkt, &inv_pkt, &param7, &param8);
                 if (basic_info == nullptr) {
                     LogMessage("Error in character data file. Login: " + login);
-                    VecRemoveAt(this->FileList, 0);
+                    if (!this->FileList.empty()) {
+                        VecRemoveAt(this->FileList, 0);
+                    }
                     return;
                 }
 
@@ -6961,7 +6975,8 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     basic_info.id1 = player->hat_player_id;
     basic_info.id2 = player->flags;
     basic_info.hat_id = this->hat_id;
-    strcpy(basic_info.nick, player->name.c_str());
+    strncpy(basic_info.nick, player->name.c_str(), sizeof(basic_info.nick) - 1);
+    basic_info.nick[sizeof(basic_info.nick) - 1] = '\0';
     basic_info.character_class = cls;
     basic_info.picture = humanoid->face;
     basic_info.main_sphere = humanoid->main_sphere;
@@ -7904,17 +7919,31 @@ void Server::LoadSavedSacks() {
             continue;
         }
 
+        int32_t file_len = file.GetLength();
+        if (file_len < 4) {
+            file.Close();
+            continue;
+        }
+
         int32_t money = 0;
         file.Read(&money, 4);
 
         PacketUnitStateVec packet;
-        file.Read(&packet.building_id, file.GetLength() - 4);
+        uint32_t payload_len = (uint32_t)(file_len - 4);
+        uint32_t max_payload = (uint32_t)(sizeof(PacketUnitStateVec) - offsetof(PacketUnitStateVec, building_id));
+        if (payload_len > max_payload) {
+            payload_len = max_payload;
+        }
+        file.Read(&packet.building_id, payload_len);
         file.Close();
+
+        uint32_t max_data_bytes = (uint32_t)sizeof(packet.data);
+        uint32_t safe_data_size = (packet.data_size < max_data_bytes) ? packet.data_size : max_data_bytes;
 
         Inventory* inventory = new Inventory();
 
         uint8_t* p = packet.data;
-        while (p < packet.data + packet.data_size) {
+        while (p < packet.data + safe_data_size) {
             Item* item = ReadItem(&p);
             if (item->item_id == 0) {
                 delete item;
@@ -8029,6 +8058,10 @@ void Server::ProcessHatPacket(Packet* pkt) {
 
     case HAT_PLAYER_JOIN: { // New player join request from hat
             // The packet is likely `PacketData`, but it still uses raw indices in data offsets, so whatever.
+            PacketData* pkt_data = reinterpret_cast<PacketData*>(pkt);
+            if (pkt_data->count < 0x18 || pkt_data->count > sizeof(pkt_data->data)) {
+                break;
+            }
             uint8_t* p = reinterpret_cast<uint8_t*>(pkt);
 
             uint32_t id1        = *reinterpret_cast<uint32_t*>(p + 0x0E);
@@ -8039,8 +8072,15 @@ void Server::ProcessHatPacket(Packet* pkt) {
             int32_t  team_id    = *reinterpret_cast<int32_t*>(p + 0x22);
             const char* data    = reinterpret_cast<const char*>(p + 0x26);
 
+            if ((uint64_t)0x18 + (uint64_t)block_size + (uint64_t)login_len + (uint64_t)name_len > pkt_data->count) {
+                g_Director->hat_connector.SendHatJoinFail(id1, id2, 1);
+                break;
+            }
+
             void*    block      = malloc(block_size);
-            memcpy(block, data, block_size);
+            if (block != nullptr && block_size > 0) {
+                memcpy(block, data, block_size);
+            }
 
             std::string login(data + block_size, login_len);
             std::string name(data + block_size + login_len, name_len);
@@ -8147,12 +8187,16 @@ CowardActivation::CowardActivation() {
 
 // 5a3498 (client: 571608) - CheckActivationKey
 int32_t CowardActivation::CheckActivationKey(const char* str) {
-    // WAT: 100 is excessive here, should be at most 10, because `key` is 100 bytes.
-    for (int32_t i = 1; i < 100; i++) {
+    // key[100] stores 10 rows of 10 bytes (row 0 is the cipher key, rows 1..9 are encrypted strings).
+    for (int32_t i = 1; i < 10; i++) {
         this->enabled = 1;
 
         int32_t j = 0;
-        while (this->key[i * 10 + j] != '\0') {
+        while (j < 10 && i * 10 + j < 100 && this->key[i * 10 + j] != '\0') {
+            if (str[j] == '\0') {
+                this->enabled = 0;
+                break;
+            }
             // Decode by adding the cipher key (first 10 bytes) to the encrypted row
             if (this->key[i * 10 + j] + this->key[j] != str[j]) {
                 this->enabled = 0;
@@ -8938,17 +8982,17 @@ void Server::SaveGame(std::string* filename) {
     mem_file.Buffer().push_back(0);
     uint16_t* src_base = reinterpret_cast<uint16_t*>(mem_file.Buffer().data());
 
-    uint8_t* out_buf = new uint8_t[num_words * 2 + 16];
+    uint8_t* out_buf = new uint8_t[num_words * 3 + 16];
     *(uint32_t*)out_buf = num_words;
     uint8_t* out_ptr = out_buf + 4;
 
     uint16_t* src = src_base;
     int32_t i = 0;
     while (i < num_words) {
-        if (src[0] == src[1]) {
+        if (i + 1 < num_words && src[0] == src[1]) {
             uint16_t* p = src;
             uint8_t count = 1;
-            while (*p == *(p + 1) && count < 0x7F && (i + count) < num_words) {
+            while ((i + count) < num_words && count < 0x7F && *p == *(p + 1)) {
                 ++p;
                 ++count;
             }
@@ -8960,7 +9004,7 @@ void Server::SaveGame(std::string* filename) {
         } else {
             uint16_t* p = src;
             uint8_t count = 1;
-            while (*p != *(p + 1) && count < 0x7F && (i + count) < num_words) {
+            while ((i + count) < num_words && count < 0x7F && *p != *(p + 1)) {
                 ++p;
                 ++count;
             }
@@ -9199,18 +9243,27 @@ int32_t Server::LoadSavedGame(const std::string& filename) {
 
     // Decompress: RLE over uint16_t words.
     // First 4 bytes of buffer = number of output uint16_t words.
+    if (compressed_size < 4) {
+        delete[] buffer;
+        return 1;
+    }
     uint32_t num_words = *(uint32_t*)buffer;
-    uint8_t* out_base = new uint8_t[num_words * 2];
+    size_t out_bytes = static_cast<size_t>(num_words) * 2;
+    uint8_t* out_base = new uint8_t[out_bytes]();
     uint8_t* out_ptr = out_base;
+    uint8_t* out_end = out_base + out_bytes;
     const uint8_t* in_ptr = buffer + 4;
     uint32_t in_offset = 4;
-    while (in_offset < compressed_size) {
+    while (in_offset < compressed_size && out_ptr < out_end) {
         uint8_t ctrl = *in_ptr;
         if (ctrl & 0x80) {
             // RLE: repeat next uint16_t (ctrl & 0x7F) times
+            if (in_offset + 3 > compressed_size) {
+                break;
+            }
             int32_t count = ctrl & 0x7F;
             uint16_t val16 = *(uint16_t*)(in_ptr + 1);
-            for (int32_t i = 0; i < count; i++) {
+            for (int32_t i = 0; i < count && out_ptr + 2 <= out_end; i++) {
                 *(uint16_t*)out_ptr = val16;
                 out_ptr += 2;
             }
@@ -9219,10 +9272,18 @@ int32_t Server::LoadSavedGame(const std::string& filename) {
         } else {
             // Literal: copy next (ctrl) uint16_t words verbatim
             int32_t count = ctrl;
-            memcpy(out_ptr, in_ptr + 1, count * 2);
-            out_ptr += count * 2;
-            in_ptr += count * 2 + 1;
-            in_offset += count * 2 + 1;
+            uint32_t byte_count = (uint32_t)count * 2;
+            if (in_offset + 1 + byte_count > compressed_size) {
+                break;
+            }
+            size_t avail_out = (size_t)(out_end - out_ptr);
+            size_t copy_bytes = (byte_count < avail_out) ? byte_count : avail_out;
+            if (copy_bytes > 0) {
+                memcpy(out_ptr, in_ptr + 1, copy_bytes);
+                out_ptr += copy_bytes;
+            }
+            in_ptr += byte_count + 1;
+            in_offset += byte_count + 1;
         }
     }
     delete[] buffer;

@@ -692,6 +692,9 @@ void World::CollectRayTargets(Unit* caster, Unit* target, std::list<Unit*>* unit
     int32_t count = 0;
 
     for (Unit* unit : this->nearby_list.unit_list) {
+        if (count >= 100) {
+            break;
+        }
         uint16_t dist = this->PackDistFacing(caster, unit);
         if (dist <= max_shifted) {
             dist_arr[count] = dist;
@@ -701,6 +704,9 @@ void World::CollectRayTargets(Unit* caster, Unit* target, std::list<Unit*>* unit
     }
 
     for (Unit* unit : this->unconscious_list.unit_list) {
+        if (count >= 100) {
+            break;
+        }
         uint16_t dist = this->PackDistFacing(caster, unit);
         if (dist <= max_shifted) {
             dist_arr[count] = dist << 8;
@@ -1312,7 +1318,13 @@ void World::ProcessVirtualCasters() {
     auto it = vc_list.begin();
     while (it != vc_list.end()) {
         VirtualCaster* vc = *it++;
+        if (vc->properties[0] >= g_Director->server->spells.size()) {
+            continue;
+        }
         Spell* spell = g_Director->server->spells[vc->properties[0]];
+        if (spell == nullptr) {
+            continue;
+        }
         uint16_t pos_yx = PosYX{vc->properties[2], vc->properties[3]}.val;
         Unit* unit = this->PickRelationUnitNear(pos_yx, vc->range, vc->pOwner, spell->is_defensive);
         if (unit != nullptr) {
@@ -4945,7 +4957,7 @@ void World::CheckOP_24(TriggerCheck* check) {
 void World::CheckOP_25(TriggerCheck* check) {
     PosYX yx(check->data[0], check->data[1]);
     AreaEffect** effects = this->map_stuff->GetAreaEffectsAt(yx.val);
-    if (effects == nullptr) {
+    if (effects == nullptr || check->data[2] < 0 || check->data[2] >= AreaEffect::LAYER_COUNT) {
         this->trigger_variables[check->id] = 0;
     } else if (effects[check->data[2]] != nullptr) {
         this->trigger_variables[check->id] = 1;

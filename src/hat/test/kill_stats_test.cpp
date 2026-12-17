@@ -105,4 +105,21 @@ TEST(Lots) {
     CHECK_EQUAL(data, converted);
 }
 
+TEST(MarshalLastByteDiffersNoOobRead) {
+    // Heap-allocate KillStats so ASan places a redzone immediately after byte 2559.
+    KillStats* kill_stats = new KillStats();
+    kill_stats->by_server_id.fill(0);
+    kill_stats->by_server_id[2558] = 1;
+    kill_stats->by_server_id[2559] = 2;
+
+    BinaryStream output;
+    CHECK_EQUAL(true, kill_stats->Marshal(output));
+
+    KillStats roundtrip;
+    CHECK_EQUAL(true, roundtrip.Unmarshal(output));
+    CHECK_EQUAL(1, roundtrip.by_server_id[2558]);
+    CHECK_EQUAL(2, roundtrip.by_server_id[2559]);
+    delete kill_stats;
+}
+
 }

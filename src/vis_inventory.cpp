@@ -263,7 +263,12 @@ void FreeItemOverlayIcons() {
 void VisInvBase::DrawGlowTrail(int32_t x, int32_t y, int32_t idx) {
     static const int32_t trail_alpha[7] = {0x3F, 0x7F, 0xBF, 0xFF, 0xBF, 0x7F, 0x3F};
 
-    int32_t i = this->anim_frames[idx] >> 1;
+    int32_t frame_count = IntSize(this->anim_frames);
+    if (frame_count <= 0) {
+        return;
+    }
+    int32_t safe_idx = ((idx % frame_count) + frame_count) % frame_count;
+    int32_t i = this->anim_frames[safe_idx] >> 1;
     for (int32_t k = 0; k < 7; k++) {
         if (i < k) {
             break;
@@ -1296,7 +1301,14 @@ void VisInvExtBase::Draw() {
             } else {
                 cost_arr = &shop->bmp_cost_small;
             }
-            int32_t digits = (int32_t)log10((double)entry->GetAttribute(1));
+            if (cost_arr->empty()) {
+                continue;
+            }
+            int32_t price_attr = entry->GetAttribute(1);
+            int32_t digits = (price_attr > 0) ? (int32_t)log10((double)price_attr) : 0;
+            if (digits < 0) {
+                digits = 0;
+            }
             if (digits > (IntSize(*cost_arr) - 1)) {
                 digits = (IntSize(*cost_arr) - 1);
             }

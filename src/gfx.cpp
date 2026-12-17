@@ -2488,12 +2488,12 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
     for (int32_t i = 0; i < 32; i++) {
         if (!bVar2) {
             if (h0 < h1) {
-                while (g_TerrainHelper[dtop][tidx] <= i && tidx < dtop) {
+                while (tidx < dtop && g_TerrainHelper[dtop][tidx] <= i) {
                     h0++;
                     tidx++;
                 }
             } else {
-                while (32 - g_TerrainHelper[dtop][tidx] <= i && tidx > -1) {
+                while (tidx > -1 && 32 - g_TerrainHelper[dtop][tidx] <= i) {
                     h0--;
                     tidx--;
                 }
@@ -2506,12 +2506,12 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
 
         if (!bVar3) {
             if (h2 < h3) {
-                while (32 - g_TerrainHelper[dbtm][bidx] <= i && bidx > -1) {
+                while (bidx > -1 && 32 - g_TerrainHelper[dbtm][bidx] <= i) {
                     h2++;
                     bidx--;
                 }
             } else {
-                while (g_TerrainHelper[dbtm][bidx] <= i && bidx < dbtm) {
+                while (bidx < dbtm && g_TerrainHelper[dbtm][bidx] <= i) {
                     h2--;
                     bidx++;
                 }
@@ -2855,12 +2855,12 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
     for (int32_t i = 0; i < 32; i++) {
         if (!bVar2) {
             if (h0 < h1) {
-                while (i >= g_TerrainHelper[dtop][tidx] && tidx < dtop) {
+                while (tidx < dtop && i >= g_TerrainHelper[dtop][tidx]) {
                     h0++;
                     tidx++;
                 }
             } else {
-                while (i >= 32 - g_TerrainHelper[dtop][tidx] && tidx > -1) {
+                while (tidx > -1 && i >= 32 - g_TerrainHelper[dtop][tidx]) {
                     h0--;
                     tidx--;
                 }
@@ -2872,12 +2872,12 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
         }
         if (!bVar3) {
             if (h2 < h3) {
-                while (i >= 32 - g_TerrainHelper[dbtm][bidx] && bidx > -1) {
+                while (bidx > -1 && i >= 32 - g_TerrainHelper[dbtm][bidx]) {
                     h2++;
                     bidx--;
                 }
             } else {
-                while (i >= g_TerrainHelper[dbtm][bidx] && bidx < dbtm) {
+                while (bidx < dbtm && i >= g_TerrainHelper[dbtm][bidx]) {
                     h2--;
                     bidx++;
                 }
@@ -3912,7 +3912,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
         uint8_t flags = 0;
         std::string line = lines[i];
         if (i != IntSize(lines) - 1) {
-            if (line.back() != '\r') {
+            if (line.empty() || line.back() != '\r') {
                 flags |= 2;
             }
         }
@@ -3925,7 +3925,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
         } else {
             const std::string& s = lines[i - 1];
 
-            if (s.back() == '\r') {
+            if (!s.empty() && s.back() == '\r') {
                 flags |= 1;
                 if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                     flags |= 2;
@@ -3936,7 +3936,7 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
         if (i == IntSize(lines) - 1) {
             flags |= 4;
         } else {
-            if (line.back() != '\r') {
+            if (line.empty() || line.back() != '\r') {
                 flags |= 4;
             }
         }
@@ -3972,7 +3972,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
         uint8_t flags = 0;
         std::string line = lines[i];
         if (i != IntSize(lines) - 1) {
-            if (line.back() != '\r') {
+            if (line.empty() || line.back() != '\r') {
                 flags |= 2;
             }
         }
@@ -3985,7 +3985,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
         } else {
             const std::string& s = lines[i - 1];
 
-            if (s.back() == '\r') {
+            if (!s.empty() && s.back() == '\r') {
                 flags |= 1;
                 if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                     flags |= 2;
@@ -3996,7 +3996,7 @@ void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const 
         if (i == IntSize(lines) - 1) {
             flags |= 4;
         } else {
-            if (line.back() != '\r') {
+            if (line.empty() || line.back() != '\r') {
                 flags |= 4;
             }
         }
@@ -4991,11 +4991,23 @@ void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t alig
 
     int32_t tlen = strlen(txt);
     for (int32_t i = 0; i < tlen; i++) {
-        uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
-        uint8_t chr2 = DecodeChar(txt[i + 1]) - 0x20;
+        uint8_t dec1 = DecodeChar(txt[i]);
+        if (dec1 < 0x20) {
+            continue;
+        }
+        uint8_t chr1 = dec1 - 0x20;
+        bool has_next = (i + 1 < tlen);
+        uint8_t dec2 = has_next ? DecodeChar(txt[i + 1]) : 0;
 
-        if (chr1 == 0x5e && chr2 != 0x5e) {
-            FillRectColor(x, y + this->bitmap->GetHeight(), x + this->char_widths[chr2], y + this->bitmap->GetHeight(), clr[15]);
+        if (chr1 == 0x5e && has_next && dec2 >= 0x20) {
+            uint8_t chr2 = dec2 - 0x20;
+            if (chr2 != 0x5e) {
+                FillRectColor(x, y + this->bitmap->GetHeight(), x + this->char_widths[chr2], y + this->bitmap->GetHeight(), clr[15]);
+            } else {
+                ((CSprite16*)this->bitmap)->DrawRle4(x, y, chr1, clr);
+                x += this->char_widths[chr1] + this->space;
+                i++;
+            }
         } else {
             if (chr1 == 0) {
                 x += this->bitmap->GetHeight() / 2;
@@ -5004,10 +5016,6 @@ void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t alig
             }
 
             x += this->char_widths[chr1] + this->space;
-        }
-
-        if (chr1 == 0x5e && chr2 == 0x5e) {
-            i++;
         }
     }
 }
@@ -5066,7 +5074,11 @@ void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t ali
 
     int32_t tlen = strlen(txt);
     for (int32_t i = 0; i < tlen; i++) {
-        uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
+        uint8_t dec1 = DecodeChar(txt[i]);
+        if (dec1 < 0x20) {
+            continue;
+        }
+        uint8_t chr1 = dec1 - 0x20;
         if (chr1 == 0) {
             x += this->bitmap->GetHeight() / 2;
         } else {

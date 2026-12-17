@@ -138,7 +138,7 @@ int ClaimedRelics(const CCharacter& chr, int ascended, uint16_t item_id) {
     const auto& awards = circle::AllAwards();
     for (int i = 1; i <= claimed_circle; i++) {
         auto it = awards.find(chr.Sex);
-        if (it != awards.end() && it->second[i-1].Id == item_id) {
+        if (it != awards.end() && static_cast<size_t>(i - 1) < it->second.size() && it->second[i - 1].Id == item_id) {
             return 1;
         }
     }

@@ -94,7 +94,7 @@ uint32_t QueryScrolls(Unit* character, uint32_t level, bool elven) {
         uint8_t item_class = item->shape_id;
         uint8_t item_material = item->material_id;
         uint16_t item_option = (uint8_t)item->value1;
-        uint8_t item_slot = static_cast<Armor*>(item)->slot;
+        uint8_t item_slot = item->item_id.slot;
 
         if (item_slot == item_slot::none && item_class == 0 && item_material == 0 && item->weight == 1) {
             item_slot = item_slot::magic_item;
@@ -138,7 +138,7 @@ bool CheckItemLevel(Item* item, uint32_t level) {
     uint8_t item_class = item->shape_id;
     uint8_t item_material = item->material_id;
     uint16_t item_option = (uint8_t)item->value1;
-    uint8_t item_slot = static_cast<Armor*>(item)->slot;
+    uint8_t item_slot = item->item_id.slot;
 
     uint32_t item_level = 0;
 

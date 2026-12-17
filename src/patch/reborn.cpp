@@ -186,7 +186,7 @@ bool CheckMonsterKills(const PlayerInfo& info, const std::unordered_map<uint16_t
     std::string message;
 
     for (auto it = need_kills->begin(); it != need_kills->end(); ++it) {
-        uint8_t got = info.monster_kills_by_server_id[it->first];
+        uint8_t got = (it->first < 2560) ? info.monster_kills_by_server_id[it->first] : 0;
         if (got < it->second) {
             if (!message.empty()) {
                 message += ",  ";
@@ -267,7 +267,9 @@ void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& message
             new_exp[i] = info.experience_per_sphere[i] / 2;
         }
 
-        new_exp[info.main_sphere - 1] = 0;
+        if (info.main_sphere >= 1 && info.main_sphere <= 5) {
+            new_exp[info.main_sphere - 1] = 0;
+        }
 
         if (info.deaths == 0) {
             new_exp[4] = info.experience_per_sphere[4] / 2;

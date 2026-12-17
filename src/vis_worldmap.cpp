@@ -167,14 +167,16 @@ void VisGlobalMap::Draw() {
     if (this->umoirMapMode == 0 && !this->hoveredLocationTitle.empty()) {
         g_font4->DrawTxt(screen_x + 0xE6, screen_y + 0x1B, this->hoveredLocationTitle.c_str(), CGameFont::ALIGN_HCENTER,
             palette_brown_derby->GetPalette(0));
-        int32_t upper = (IntSize(this->hoveredLocationLines) - 1);
-        for (int32_t i = 0; i < upper; i++) {
-            g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + i * 10,
-                this->hoveredLocationLines[i].c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
+        if (!this->hoveredLocationLines.empty()) {
+            int32_t upper = (IntSize(this->hoveredLocationLines) - 1);
+            for (int32_t i = 0; i < upper; i++) {
+                g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + i * 10,
+                    this->hoveredLocationLines[i].c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
+            }
+            const std::string& last_line = this->hoveredLocationLines[upper];
+            std::string trimmed = StrLeft(last_line, (std::max)(0, IntSize(last_line) - 2));
+            g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + upper * 10, trimmed.c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
         }
-        const std::string& last_line = this->hoveredLocationLines[upper];
-        std::string trimmed = StrLeft(last_line, IntSize(last_line) - 2);
-        g_font2->DrawTxt(screen_x + 0xE6, screen_y + 0x30 + upper * 10, trimmed.c_str(), CGameFont::ALIGN_HCENTER, clrsh_InvBarleyCorn);
     }
 
     UnlockBackSurface();

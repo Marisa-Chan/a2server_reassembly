@@ -112,12 +112,17 @@ public:
     }
 
     void ReadData(void* where, uint32_t size) {
+        if (pos >= buffer.size()) {
+            return;
+        }
         uint32_t avail = (uint32_t)buffer.size() - pos;
         if (size > avail) {
             size = avail;
         }
-        memcpy(where, &buffer[pos], size);
-        pos += size;
+        if (size > 0) {
+            memcpy(where, &buffer[pos], size);
+            pos += size;
+        }
     }
 
     void WriteUInt32(uint32_t v) {
@@ -295,6 +300,10 @@ bool LoadHotkeysFile(BinaryStream& stream, std::unordered_map<int, std::unique_p
 
         int32_t key = stream.ReadInt32();
         uint32_t size = stream.ReadUInt32();
+        if (size > sizeof(buffer)) {
+            return false;
+        }
+        memset(buffer, 0, sizeof(buffer));
         stream.ReadData(buffer, size);
 
         new_hotkeys[key].reset(new UserShortcut());

@@ -92,6 +92,9 @@ void TerrainMap::InitFromUnitList(UnitList* unit_list) {
         }
     }
 
+    for (int32_t i = 0; i < 16; i++) {
+        this->direction_pairs[i] = PosYX(0, 0);
+    }
     this->direction_pairs[0] = PosYX(2, 1);
     this->direction_pairs[1] = PosYX(5, 1);
     this->direction_pairs[2] = PosYX(4, 1);
@@ -264,30 +267,32 @@ uint8_t TerrainMap::CalcTerrainWalkCost(uint16_t terrain_code, int32_t* out_walk
         uint32_t sub_idx = tile.variant;
         uint32_t weight_idx = tile.sub_tile;
 
-        if (weight_idx < 0xE) {
+        if (weight_idx < 0xE && dir_idx < 16) {
             PosYX dir_pair(this->direction_pairs[dir_idx]);
             uint8_t idx_a = dir_pair.x;
             uint8_t idx_b = dir_pair.y;
-            uint8_t weight = this->direction_costs[sub_idx][weight_idx];
+            if (idx_a < 11 && idx_b < 11) {
+                uint8_t weight = this->direction_costs[sub_idx][weight_idx];
 
-            result = (weight > 2) ? idx_a : idx_b;
+                result = (weight > 2) ? idx_a : idx_b;
 
-            switch (weight) {
-            case 1:
-                *out_walk_cost = this->walk_cost[idx_b];
-                break;
-            case 2:
-                *out_walk_cost = (this->walk_cost[idx_a] + this->walk_cost[idx_b] * 3) >> 2;
-                break;
-            case 3:
-                *out_walk_cost = (this->walk_cost[idx_a] + this->walk_cost[idx_b]) >> 1;
-                break;
-            case 4:
-                *out_walk_cost = (this->walk_cost[idx_a] * 3 + this->walk_cost[idx_b]) >> 2;
-                break;
-            case 5:
-                *out_walk_cost = this->walk_cost[idx_a];
-                break;
+                switch (weight) {
+                case 1:
+                    *out_walk_cost = this->walk_cost[idx_b];
+                    break;
+                case 2:
+                    *out_walk_cost = (this->walk_cost[idx_a] + this->walk_cost[idx_b] * 3) >> 2;
+                    break;
+                case 3:
+                    *out_walk_cost = (this->walk_cost[idx_a] + this->walk_cost[idx_b]) >> 1;
+                    break;
+                case 4:
+                    *out_walk_cost = (this->walk_cost[idx_a] * 3 + this->walk_cost[idx_b]) >> 2;
+                    break;
+                case 5:
+                    *out_walk_cost = this->walk_cost[idx_a];
+                    break;
+                }
             }
         }
     }
@@ -1494,8 +1499,16 @@ void ScanPresenceGrid::MarkWatchedSector(Unit* unit) {
         int32_t x_sec = (unit->position->GetX() >> 3) + 1;
         int32_t y_sec = (unit->position->GetY() >> 3) + 1;
         for (int32_t dx = -2; dx <= 2; dx++) {
+            int32_t sx = x_sec + dx;
+            if (sx < 0 || sx >= 34) {
+                continue;
+            }
             for (int32_t dy = -2; dy <= 2; dy++) {
-                this->sector_grid[x_sec + dx][y_sec + dy] |= unit->pOwner->vision_sharing_mask;
+                int32_t sy = y_sec + dy;
+                if (sy < 0 || sy >= 34) {
+                    continue;
+                }
+                this->sector_grid[sx][sy] |= unit->pOwner->vision_sharing_mask;
             }
         }
     } else if (unit->hp < unit->hp_max) {
@@ -2389,7 +2402,9 @@ void TerrainMap::PropagateNeighborCost(uint16_t yx, uint8_t flag_byte, int32_t c
 
         if (new_cost < this->path_cost[neighbor]) {
             this->path_cost[neighbor] = new_cost;
-            queue[queue_tail++] = neighbor;
+            if (queue_tail < 0x1000) {
+                queue[queue_tail++] = neighbor;
+            }
         }
     }
 }
@@ -3617,9 +3632,11 @@ void TerrainMap::ExpandCostGridNeighbors(Unit* unit, uint8_t x, uint8_t y, Passa
 
             if (cost < *this->GetCostGridAt(nx, ny)) {
                 *this->GetCostGridAt(nx, ny) = cost;
-                out_x[out_count] = nx;
-                out_y[out_count] = ny;
-                out_count++;
+                if (out_count < 0x1000) {
+                    out_x[out_count] = nx;
+                    out_y[out_count] = ny;
+                    out_count++;
+                }
             }
         }
     }
@@ -4240,8 +4257,13 @@ void Scenario::UpdateTerrainShading(int32_t x, int32_t y, uint32_t w, uint32_t h
         h = this->height - 2;
     }
 
-    for (int32_t i = x; i < (int32_t)(x + w); i++) {
-        for (int32_t j = y; j < (int32_t)(y + h); j++) {
+    int32_t i_start = (std::max)(1, x);
+    int32_t i_end = (std::min)(this->width - 1, (int32_t)(x + w));
+    int32_t j_start = (std::max)(1, y);
+    int32_t j_end = (std::min)(this->height - 1, (int32_t)(y + h));
+
+    for (int32_t i = i_start; i < i_end; i++) {
+        for (int32_t j = j_start; j < j_end; j++) {
             double dh1;
             if (this->inv_sun_angle >= 0.0) {
                 double h_south = (int8_t)this->map_heights[i + (j + 1) * this->width];
@@ -4625,8 +4647,12 @@ bool Scenario::ReadAlmInfo(NetMapInfo* info) {
 
 // 4a7b3c (client: 4abb6c)
 void __cdecl ReadRecord(char* buf, ResArchiveFile* file) {
-    uint32_t header[2];
+    uint32_t header[2] = { 0, 0 };
     file->Read(header, 8);
     file->Seek(-8, BinaryFile::kCurrent);
-    file->Read(buf, header[1]);
+    uint32_t read_len = (header[1] > 0x40) ? 0x40 : header[1];
+    file->Read(buf, read_len);
+    if (header[1] > read_len) {
+        file->Seek(header[1] - read_len, BinaryFile::kCurrent);
+    }
 }

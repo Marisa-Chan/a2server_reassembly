@@ -275,7 +275,7 @@ int ReadConfigInternal(const char* filename, bool is_root)
             if (line.find("!include ") == 0) {
                 line.erase(0, 9);
                 line = Trim(line);
-                if (line[0] == '"') {
+                if (line.length() >= 2 && line[0] == '"' && line[line.length() - 1] == '"') {
                     line.erase(0, 1);
                     line.erase(line.length() - 1, 1);
                 }
@@ -330,8 +330,8 @@ int ReadConfigInternal(const char* filename, bool is_root)
 
             parameter = ToLower(Trim(parameter));
             value = Trim(value);
-            if (value[0] == '"') {
-                if (value[value.length() - 1] != '"') {
+            if (!value.empty() && value[0] == '"') {
+                if (value.length() < 2 || value[value.length() - 1] != '"') {
                     return lnid;
                 }
 
@@ -341,7 +341,7 @@ int ReadConfigInternal(const char* filename, bool is_root)
 
             if (section == "settings") {
                 if (parameter == "chrbase") {
-                    if (value[value.length() - 1] != '\\') {
+                    if (!value.empty() && value[value.length() - 1] != '\\') {
                         value += '\\';
                     }
                     g_Director->config.ChrBase = value;

@@ -349,7 +349,8 @@ void VisHatBrowserList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     pos.x = vis_scr_rect.left + 0x163;
     this->font->DrawTextWithShadow(pos.x, pos.y, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
-    int32_t level = item[GetFieldPos(item, 5)] - '1';
+    int32_t level_pos = GetFieldPos(item, 5);
+    int32_t level = (level_pos >= 0 && level_pos < IntSize(item)) ? (item[level_pos] - '1') : 0;
     if (level < 0) {
         level = 0;
     }

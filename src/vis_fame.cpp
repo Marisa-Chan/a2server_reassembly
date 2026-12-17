@@ -713,15 +713,26 @@ void CFameHall::LoadEntries(BinaryFile* file) {
     } else {
         this->m_Entries.resize(num);
         for (uint32_t i = 0; i < num; i++) {
-            uint32_t t;
+            uint32_t t = 0;
             file->Read(&t, 4);
 
-            char buf[1024];
-            file->Read(buf, t);
+            std::string tmp;
+            if (t > 0) {
+                uint32_t clamped = (t > 65536) ? 65536 : t;
+                tmp.resize(clamped);
+                file->Read(&tmp[0], clamped);
+                if (t > clamped) {
+                    file->Seek(t - clamped, BinaryFile::kCurrent);
+                }
+                size_t nul = tmp.find('\0');
+                if (nul != std::string::npos) {
+                    tmp.resize(nul);
+                }
+            }
 
             FameHallEntry& fame = this->m_Entries[i];
 
-            fame.str = buf;
+            fame.str = tmp;
 
             file->Read(&fame.score, 4);
             file->Read(&fame.value2, 4);

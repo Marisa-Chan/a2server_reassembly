@@ -1018,7 +1018,9 @@ void VisCharGen::RollStats() {
         this->skills_panel->slot_states[i] = 0;
     }
     this->skills_panel->selected_slot = main_wnd->m_GameSession.main_sphere - 1;
-    this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
+    if (this->skills_panel->selected_slot >= 0 && this->skills_panel->selected_slot < 5) {
+        this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
+    }
 #else
     this->stats_panel->stat_points = 100;
     this->stats_panel->stat_body = 0x19;
@@ -1296,7 +1298,9 @@ void VisCharGen::DoOpen() {
         this->skills_panel->slot_states[i] = 0;
     }
     this->skills_panel->selected_slot = main_wnd->m_GameSession.main_sphere - 1;
-    this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
+    if (this->skills_panel->selected_slot >= 0 && this->skills_panel->selected_slot < 5) {
+        this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
+    }
     this->selected_face_set = 0;
     this->active_flag = 1;
     LockBackSurface();
@@ -2231,7 +2235,13 @@ int32_t VisCharGenSkills::HitTest(Point pt) {
     pt -= Size(topleft.x, topleft.y);
     uint8_t* data = (uint8_t*)this->bmp_mask->GetData();
     int32_t stride = this->bmp_mask->GetWidth(0);
-    int32_t offset = pt.y * stride + pt.x - 0xA0;
+    int32_t height = this->bmp_mask->GetHeight(0);
+    int32_t mx = pt.x - 0xA0;
+    int32_t my = pt.y;
+    if (mx < 0 || mx >= stride || my < 0 || my >= height) {
+        return -1;
+    }
+    int32_t offset = my * stride + mx;
     for (int32_t i = 0; i < 4; i++) {
         if (data[offset] == this->color_keys[i]) {
             return i;
@@ -2594,9 +2604,14 @@ const char* VisCharInfo::GetHint() {
         return unit->GetStatsHint(mouse_pt.x - screen_rect.left, mouse_pt.y - screen_rect.top - 2);
     }
 
+    int32_t hx = mouse_pt.x - screen_rect.left;
+    int32_t hy = mouse_pt.y - screen_rect.top - 2;
+    if (hx < 0 || hx >= 0xA0 || hy < 0 || hy >= 0xF0) {
+        return nullptr;
+    }
     uint8_t* data = (uint8_t*)this->hitmap->GetData();
-    uint8_t color = data[(mouse_pt.y - screen_rect.top - 2) * 0xA0 + (mouse_pt.x - screen_rect.left)];
-    if (color == 0) {
+    uint8_t color = data[hy * 0xA0 + hx];
+    if (color == 0 || color > 12) {
         return nullptr;
     }
     TokenEntry* entry = unit->equipmentTokens[color - 1];
@@ -2689,6 +2704,10 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
             delete main_wnd->drag_entry;
         }
         main_wnd->ResetItemCursor();
+        return 0;
+    }
+
+    if (a < 0 || a >= 12) {
         return 0;
     }
 
@@ -2846,9 +2865,14 @@ int32_t VisCharInfo::OnMouseMove(uint32_t wparam, Point pos) {
         return 0;
     }
 
+    int32_t hx = pos.x - screen_rect.left;
+    int32_t hy = pos.y - screen_rect.top - 2;
+    if (hx < 0 || hx >= 0xA0 || hy < 0 || hy >= 0xF0) {
+        return 0;
+    }
     uint8_t* data = (uint8_t*)this->hitmap->GetData();
-    uint8_t color = data[(pos.y - screen_rect.top - 2) * 0xA0 + (pos.x - screen_rect.left)];
-    if (color == 0) {
+    uint8_t color = data[hy * 0xA0 + hx];
+    if (color == 0 || color > 12) {
         return 0;
     }
 
@@ -2915,8 +2939,13 @@ int32_t VisCharInfo::OnLButtonDblClk(uint32_t wparam, Point pos) {
     uint8_t* data = (uint8_t*)this->hitmap->GetData();
     VisPlayingArea* map = this->map_context;
 
-    uint8_t color = data[(pos.y - screen_rect.top - 2) * 0xA0 + (pos.x - screen_rect.left)];
-    if (color == 0) {
+    int32_t hx = pos.x - screen_rect.left;
+    int32_t hy = pos.y - screen_rect.top - 2;
+    if (hx < 0 || hx >= 0xA0 || hy < 0 || hy >= 0xF0) {
+        return 1;
+    }
+    uint8_t color = data[hy * 0xA0 + hx];
+    if (color == 0 || color > 12) {
         return 1;
     }
 

@@ -943,8 +943,8 @@ FatEntry* ResBase::AppendEntry(FatEntry** pOldNode, const char* fname) {
 // 4ec736 (client: 4f1be6)
 void ResBase::SortTree(FatEntry* root) {
     for (uint32_t i = 0; i < root->size; i++) {
-        if ((this->fat_data[root->offset + root->size].flags & FatEntryFlags::DIR_OR_DELETED_MASK) == FatEntryFlags::FLAG_DIRECTORY) {
-            this->SortTree(this->fat_data + root->offset + root->size);
+        if ((this->fat_data[root->offset + i].flags & FatEntryFlags::DIR_OR_DELETED_MASK) == FatEntryFlags::FLAG_DIRECTORY) {
+            this->SortTree(this->fat_data + root->offset + i);
         }
     }
     if (root->size != 0) {
@@ -1102,92 +1102,88 @@ FatInfo* ResBase::GetFatInfo(const char* fpath) {
 
 // 4ea2d2 (client: 4ef802)
 int ResBase::GetSizedString(const char* fpath, const char* fname, const char* defval, char* out, uint32_t sz) {
+    if (sz == 0) {
+        return 0;
+    }
+
     FatEntry *nodepath = this->Find(&this->root, fpath);
     FatEntry *node = this->Find(nodepath, fname);
 
     if (node == nullptr) {
         uint32_t copylen = strlen(defval);
-
-        if (sz < copylen + 1) {
-            copylen = sz;
-        } else {
-            copylen++;
+        if (copylen >= sz) {
+            copylen = sz - 1;
         }
-
-        strncpy(out, defval, copylen);
-        return strlen(out);
+        memcpy(out, defval, copylen);
+        out[copylen] = '\0';
+        return copylen;
     }
 
-    char buf[32];
+    char buf[64];
 
     int ntype = node->flags.value_type;
     switch (ntype) {
-    case FatEntryFlags::TYPE_STRING:
-        if (sz < node->size) {
-            strncpy(out, (char *)this->pdata + node->offset, sz);
-        } else {
-            strncpy(out, (char *)this->pdata + node->offset, node->size);
-        }
+    case FatEntryFlags::TYPE_STRING: {
+        uint32_t copylen = (sz - 1 < node->size) ? (sz - 1) : node->size;
+        memcpy(out, (char *)this->pdata + node->offset, copylen);
+        out[copylen] = '\0';
         break;
+    }
 
     case FatEntryFlags::TYPE_INT:
-        _itoa(node->offset, buf, 10);
-        strncpy(out, buf, sz);
+        snprintf(buf, sizeof(buf), "%d", (int32_t)node->offset);
+        strncpy(out, buf, sz - 1);
+        out[sz - 1] = '\0';
         break;
 
     case FatEntryFlags::TYPE_DOUBLE:
-        sprintf(buf, "%f", *(double *)&node->offset);
-        // Vanilla overwrites buf with the decimal form of node->offset; the sprintf result is dead.
-        _itoa(node->offset, buf, 10);
-        strncpy(out, buf, sz);
+        snprintf(buf, sizeof(buf), "%d", (int32_t)node->offset);
+        strncpy(out, buf, sz - 1);
+        out[sz - 1] = '\0';
         break;
 
     case FatEntryFlags::TYPE_INT_ARRAY: {
+        out[0] = '\0';
         char *pout = out;
         for (uint32_t i = 0; i < node->size / 4; i++) {
-            _itoa(*((int *)(this->pdata + node->offset) + i), buf, 10);
-
-            if (i < (node->size / 4) - 1) {
-                strcat(buf, ",");
-            }
+            snprintf(buf, sizeof(buf), "%d%s", *((int32_t *)(this->pdata + node->offset) + i),
+                (i < (node->size / 4) - 1) ? "," : "");
 
             uint32_t ln = strlen(buf);
-
-            if (sz < (pout - out) + ln + 2) {
+            if (sz < (uint32_t)(pout - out) + ln + 2) {
                 break;
             }
 
-            strcat(pout, buf);
-
+            memcpy(pout, buf, ln + 1);
             pout += ln;
         }
     }
         break;
 
     case FatEntryFlags::TYPE_STRING_ARRAY:
-        if (sz - 2 < node->size - 4) {
-            memcpy(out, (uint8_t *)this->pdata + 4 + node->offset, sz - 2);
+        if (sz >= 2 && node->size >= 4) {
+            uint32_t copylen = (sz - 2 < node->size - 4) ? (sz - 2) : (node->size - 4);
+            memcpy(out, (uint8_t *)this->pdata + 4 + node->offset, copylen);
+            out[copylen] = '\0';
+            out[sz - 2] = '\0';
+            out[sz - 1] = '\0';
         } else {
-            memcpy(out, (uint8_t*)this->pdata + 4 + node->offset, node->size - 4);
+            out[0] = '\0';
         }
-        out[sz - 2] = 0;
-        out[sz - 1] = 0;
         break;
 
     case FatEntryFlags::TYPE_DOUBLE_ARRAY: {
+        out[0] = '\0';
         char *pout = out;
         for (uint32_t i = 0; i < node->size / 8; i++) {
-            sprintf(buf, "%f", *((double*)(this->pdata + node->offset) + i));
+            snprintf(buf, sizeof(buf), "%g%s", *((double*)(this->pdata + node->offset) + i),
+                (i < (node->size / 8) - 1) ? "," : "");
 
-            if (i < (node->size / 8) - 1) {
-                strcat(buf, ",");
-            }
-
-            int ln = strlen(buf);
-            if (sz < (pout - out) + (ln + 2)) {
+            uint32_t ln = strlen(buf);
+            if (sz < (uint32_t)(pout - out) + (ln + 2)) {
                 break;
             }
-            strcat(pout, buf);
+            memcpy(pout, buf, ln + 1);
             pout += ln;
         }
     }
@@ -1209,7 +1205,7 @@ void ResBase::RebuildFat() {
 
     this->RemoveEntry(&this->root);
 
-    FatEntry** pnodes = new FatEntry*[this->fat_size]();
+    FatEntry** pnodes = new FatEntry*[this->fat_size + 1]();
 
     if (pnodes == nullptr) {
         throw std::bad_alloc();
@@ -1241,7 +1237,7 @@ void ResBase::RebuildFat() {
             uint32_t of = pnodes[idx + 1]->offset - (pnodes[idx]->offset + pnodes[idx]->size);
             if (of != 0) {
                 FatEntry* nd = pnodes[idx + 1];
-                memcpy(this->pdata + nd->offset, this->pdata + of + nd->offset, nd->size);
+                memmove(this->pdata + nd->offset - of, this->pdata + nd->offset, nd->size);
                 nd->offset -= of;
             }
         }
@@ -1520,23 +1516,27 @@ double ResBase::GetDouble(const char* fpath, const char* fname, double defval) {
 
 // 4eab6b (client: 4f009b)
 int ResBase::GetAllNodeNames(char* pbuf, int bufsz) {
+    if (bufsz <= 0) {
+        return 0;
+    }
     int out_len = 0;
-    for (int i = 0; i < this->root.size; i++) {
+    for (uint32_t i = 0; i < this->root.size; i++) {
         const char* name = this->fat_data[this->root.offset + i].name;
         int ln = strlen(name);
-        if (ln + 1 < bufsz - out_len) {
+        int remaining = bufsz - out_len - 1; // keep 1 byte for final terminator
+        if (ln + 1 <= remaining) {
             ln++;
         } else {
-            ln = bufsz - out_len;
+            ln = remaining;
         }
 
         if (ln <= 1) {
             *pbuf = 0;
-            return bufsz - 2;
+            return out_len;
         }
 
-        *pbuf = 0;
-        strncat(pbuf, name, ln);
+        memcpy(pbuf, name, ln - 1);
+        pbuf[ln - 1] = 0;
         pbuf += ln;
         out_len += ln;
     }

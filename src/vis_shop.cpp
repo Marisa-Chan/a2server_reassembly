@@ -292,6 +292,7 @@ void VisShop::DoClose(uint32_t code) {
     }
 
     this->shop_compass->state = 0;
+    this->shop_compass->center_frm = 0;
 
     Rect& panel_rect = this->select_info_panel->GetRect();
     Point pt(panel_rect.Width() - 0x280, 0);
@@ -1022,7 +1023,7 @@ void VisShopCompass::Draw() {
             }
         } else if (this->state & 0x20) {
             this->center_frm++;
-            if (this->center_frm == 0xC) {
+            if (this->center_frm >= 0xC) {
                 this->state &= ~0x20;
                 idle_tick = GetTicksMs();
                 this->center_frm = 0;
@@ -1030,7 +1031,7 @@ void VisShopCompass::Draw() {
             }
         } else if (this->state & 0x40) {
             this->center_frm++;
-            if (this->center_frm == 0xC) {
+            if (this->center_frm >= 0xC) {
                 this->state &= ~0x40;
                 idle_tick = GetTicksMs();
                 this->center_frm = 0;
@@ -1052,9 +1053,9 @@ void VisShopCompass::Draw() {
     }
     if (this->state & 0x10) {
         this->trigger_bmp->Draw(topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, 0);
-    } else if (this->state & 0x20) {
+    } else if ((this->state & 0x20) && this->center_frm >= 0 && this->center_frm < 0xC) {
         this->fwd_frames[this->center_frm]->Draw(topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, 0);
-    } else if (this->state & 0x40) {
+    } else if ((this->state & 0x40) && this->center_frm >= 0 && this->center_frm < 0xC) {
         this->ret_frames[this->center_frm]->Draw(topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, 0);
     } else if (this->idle_bmp != nullptr) {
         this->idle_bmp->Draw(topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, 0);

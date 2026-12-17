@@ -6101,7 +6101,7 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
     // server-list parse below only needs a fraction of that.
     char* buf_pos = buf;
     while (true) {
-        size_t remaining = sizeof(buf) - (buf_pos - buf);
+        size_t remaining = (sizeof(buf) - 1) - (buf_pos - buf);
         if (remaining == 0) {
             break;
         }
@@ -6118,6 +6118,7 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
 
         buf_pos += readed;
     }
+    *buf_pos = '\0';
 
     InternetCloseHandle(url);
     InternetCloseHandle(agent);
@@ -6137,18 +6138,30 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
     int nnum = atoi(cursor);
 
     cursor = strchr(buf, '\n');
+    if (!cursor) {
+        return 0;
+    }
     cursor++;
     cursor = strchr(cursor, '\n');
+    if (!cursor) {
+        return 0;
+    }
     cursor++;
     cursor = strchr(cursor, '\n');
+    if (!cursor) {
+        return 0;
+    }
 
     for (int i = 0; i < nnum; i++) {
-        while (isprint(*cursor) == 0) {
+        while (*cursor != '\0' && isprint((unsigned char)*cursor) == 0) {
             cursor++;
+        }
+        if (*cursor == '\0') {
+            break;
         }
 
         std::string srv = "|";
-        while(*cursor >= ' ') {
+        while ((unsigned char)*cursor >= ' ') {
             srv += *cursor;
             cursor++;
         }
@@ -6524,17 +6537,22 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
         uint8_t* sec40a = nullptr;
         uint32_t size_40a = 0;
         if (ParsePlayerFile(&f, &basic, &stats, &kills, &equip, &inv, &sec40a, &size_40a) != 0 && basic != nullptr && stats != nullptr) {
-            strcpy(this->character_name, basic->nick);
+            strncpy(this->character_name, basic->nick, sizeof(this->character_name) - 1);
+            this->character_name[sizeof(this->character_name) - 1] = '\0';
 
-            memset(unit->unit_name, 0, 12);
+            memset(unit->unit_name, 0, sizeof(unit->unit_name));
+            memset(unit->clan_name, 0, sizeof(unit->clan_name));
 
             char* delim = strchr(this->character_name, '|');
             if (delim == NULL) {
-                memcpy(unit->unit_name, this->character_name, 11);
-                unit->clan_name[0] = 0;
+                strncpy(unit->unit_name, this->character_name, sizeof(unit->unit_name) - 1);
             } else {
-                memcpy(unit->unit_name, this->character_name, delim - this->character_name);
-                memcpy(unit->clan_name, delim + 1, 12);
+                size_t name_len = (size_t)(delim - this->character_name);
+                if (name_len >= sizeof(unit->unit_name)) {
+                    name_len = sizeof(unit->unit_name) - 1;
+                }
+                memcpy(unit->unit_name, this->character_name, name_len);
+                strncpy(unit->clan_name, delim + 1, sizeof(unit->clan_name) - 1);
             }
 
             this->type = basic->character_class;

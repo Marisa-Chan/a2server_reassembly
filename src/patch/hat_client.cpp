@@ -658,7 +658,7 @@ int RecvClientFramed(SOCKET s, char* buf, int len, int flags) {
         }
         pack.Seek(0);
 
-        netlog::hex("SRV->C", &rd[0], (size_t)pkt_size, "EXT id=0x%02X",
+        netlog::hex("SRV->C", rd.empty() ? nullptr : rd.data(), (size_t)pkt_size, "EXT id=0x%02X",
                     pkt_size > 0 ? rd[0] : 0);
 
         if (!ProcessServerPacket(pack)) {

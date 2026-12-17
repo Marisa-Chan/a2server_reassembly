@@ -505,7 +505,7 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
         case modifier::castspell: // handled in damage calculation code
             break;
         case modifier::teachspell:
-            if (unit->spell_book != nullptr) {
+            if (unit->spell_book != nullptr && value > 0 && value <= spell::max_spell_id) {
                 if (unit->spell_book->GetSpell(value) == nullptr) {
                     Spell* spell = new Spell(value);
                     unit->spell_book->SetSpell(value, spell);
@@ -581,7 +581,7 @@ int32_t Effect::CalcScrollPrice() {
         }
         int32_t scroll_cost = GetGameDataRes().spells[spell_id].Values()[0].scroll_cost;
 #else
-        if (this->spell_or_damage > spell::max_spell_id) {
+        if (this->spell_or_damage <= 0 || this->spell_or_damage > spell::max_spell_id) {
             this->spell_or_damage = spell::drain_life;
         }
 
