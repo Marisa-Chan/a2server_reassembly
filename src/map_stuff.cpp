@@ -4369,14 +4369,24 @@ Scenario::Scenario(const char* fname) {
     this->terrain_tile_mask = LandscapeTile::CLIENT_TERRAIN_MASK;
 
     this->landscape = (uint16_t*)malloc(this->width * this->height * 2);
-    memcpy(this->landscape, alm->landscape, this->width * this->height * 2);
+    if (alm->landscape != nullptr) {
+        memcpy(this->landscape, alm->landscape, this->width * this->height * 2);
+    } else {
+        memset(this->landscape, 0, this->width * this->height * 2);
+    }
 
     this->map_heights = (int8_t*)malloc(this->width * this->height);
     this->object_map = (uint8_t*)malloc(this->width * this->height);
     memset(this->object_map, 0, this->width * this->height);
-    memcpy(this->map_heights, alm->map_heights, this->width * this->height);
-    for (int32_t i = 8; i < this->height - 4; i++) {
-        memcpy(this->object_map + i * this->width + 8, alm->map_objects + i * this->width + 8, this->width - 0x10);
+    if (alm->map_heights != nullptr) {
+        memcpy(this->map_heights, alm->map_heights, this->width * this->height);
+    } else {
+        memset(this->map_heights, 0, this->width * this->height);
+    }
+    if (alm->map_objects != nullptr && this->width > 0x10) {
+        for (int32_t i = 8; i < this->height - 4; i++) {
+            memcpy(this->object_map + i * this->width + 8, alm->map_objects + i * this->width + 8, this->width - 0x10);
+        }
     }
 
     this->overlay_map = (uint8_t*)malloc(this->width * this->height);

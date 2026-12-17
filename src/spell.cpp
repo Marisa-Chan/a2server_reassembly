@@ -761,6 +761,9 @@ void Spell::ExecuteAtArea(Unit* caster, Unit* target, int8_t x, int8_t y) {
             return;
 
         case spell::heal: {
+                if (target == nullptr || !target->IsUnit()) {
+                    return;
+                }
                 if (g_Director->world != nullptr && caster->pOwner != nullptr && target->pOwner != nullptr) {
                     if (g_Director->world->diplomacy.diplomacy[caster->pOwner->player_id][target->pOwner->player_id] & DIPLO_WAR) {
                         return;

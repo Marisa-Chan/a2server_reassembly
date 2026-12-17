@@ -414,11 +414,7 @@ int32_t World::GetAttackDecision(Unit* unit, Unit* target) {
             }
         }
 
-#ifndef A2CLIENT
         if (target->IsUnit() && (target->enchantments & (1 << spell::stone_curse)) != 0) {
-#else
-        if ((target->enchantments & (1 << spell::stone_curse)) != 0) {
-#endif
             score += 127;
             if (score < 1) {
                 score = 1;
@@ -1069,8 +1065,7 @@ void World::CastSelfHealOrBuff(Unit* unit) {
 // eligible unit when target is null). If no target is found the caster idles.
 // 5a85f4 (client: 576764) - Set up autobuff cast action for caster.
 void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
-    #ifndef A2CLIENT
-    // bug_001A: target->ai_state may be null (or target may be a Building) - treat as unavailable when invalid
+    // target->ai_state may be null (or target may be a Building) - treat as unavailable when invalid
     if (target != nullptr) {
         if (!target->IsUnit()) {
             if (spell != nullptr && spell->is_defensive != 0) {
@@ -1080,7 +1075,6 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
             target = nullptr;
         }
     }
-    #endif
     if (target == nullptr) {
         PosYX yx = caster->position->GetYX();
         UnitList* list = (spell->is_defensive != 0) ? this->GetNearbyAllies(caster, yx) : this->GetNearbyEnemies(caster, yx);
@@ -1096,15 +1090,10 @@ void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
         caster->ai_state->cast_target = target;
         caster->ai_state->spell = spell;
         caster->ai_state->max_range = this->UnitMaxRange(caster);
-#ifndef A2CLIENT
         if (target->IsUnit() && target->ai_state != nullptr) {
             target->ai_state->autobuff_spell_id = spell->spell_id;
             target->ai_state->autobuff_tick = g_Director->server->tick;
         }
-#else
-        target->ai_state->autobuff_spell_id = spell->spell_id;
-        target->ai_state->autobuff_tick = g_Director->server->tick;
-#endif
     }
 
     caster->ai_state->max_range = spell->max_range;
@@ -2700,11 +2689,7 @@ void World::DoAttackTarget(Unit* unit, Unit* target) {
     Unit* chosen_target = target;
     int32_t chosen_spell = 0;
 
-#ifndef A2CLIENT
     if (target == nullptr || (target->IsUnit() && (target->unit_attrs & Unit::ATTR_PHASED_OUT) != 0)) {
-#else
-    if ((target->unit_attrs & Unit::ATTR_PHASED_OUT) != 0) {
-#endif
         this->SetIdleOrRetreat(unit, 0);
         return;
     }
@@ -4204,21 +4189,12 @@ void World::RunAiUnitState(Unit* unit) {
 
 // 5a51a1 (client: 573311) - per-state unit action dispatcher.
 void World::ProcessUnitState(Unit* unit) {
-#ifndef A2CLIENT
     if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->attack_target != nullptr && unit->ai_state->attack_target->IsUnit() && unit->ai_state->attack_target->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
     if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->follow_target != nullptr && unit->ai_state->follow_target->IsUnit() && unit->ai_state->follow_target->exec_state == Unit::EXEC_DEAD) {
         this->ResetUnitToIdle(unit);
     }
-#else
-    if (unit->order_state == Unit::ORDER_ATTACK_UNIT && unit->ai_state->attack_target != nullptr && unit->ai_state->attack_target->exec_state == Unit::EXEC_DEAD) {
-        this->ResetUnitToIdle(unit);
-    }
-    if ((unit->order_state == Unit::ORDER_DEFEND_TARGET || unit->order_state == Unit::ORDER_FOLLOW) && unit->ai_state->follow_target != nullptr && unit->ai_state->follow_target->exec_state == Unit::EXEC_DEAD) {
-        this->ResetUnitToIdle(unit);
-    }
-#endif
     if (unit->order_state == Unit::ORDER_MOVE && unit->eye->target_reached != 0 && unit->eye->move_target.val == unit->position->CompatGetYX()) {
         this->ResetUnitToIdle(unit);
     }

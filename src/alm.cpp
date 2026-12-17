@@ -189,19 +189,22 @@ MapAlm::MapAlm(const char* filename) {
             this->landscape = new uint16_t[map_area / 2];
             file->Read(this->landscape, map_area);
             break;
-        case alm_section::heights:
+        case alm_section::heights: {
+            uint32_t expected_area = static_cast<uint32_t>(this->map_width) * static_cast<uint32_t>(this->map_height);
+            uint32_t alloc_size = (sec.section_size > expected_area) ? sec.section_size : expected_area;
             map_area = sec.section_size;
-            this->map_heights = new uint8_t[map_area];
-            file->Read(this->map_heights, map_area);
+            this->map_heights = new uint8_t[alloc_size]();
+            file->Read(this->map_heights, sec.section_size);
             break;
-        case alm_section::objects:
-            // WAT: vanilla version doesn't set `map_area`. They rely on section 3 being right
-            // after section 2 and having the same number of objects as heights.
+        }
+        case alm_section::objects: {
+            uint32_t expected_area = static_cast<uint32_t>(this->map_width) * static_cast<uint32_t>(this->map_height);
+            uint32_t alloc_size = (sec.section_size > expected_area) ? sec.section_size : expected_area;
             map_area = sec.section_size;
-
-            this->map_objects = new uint8_t[map_area];
-            file->Read(this->map_objects, map_area);
+            this->map_objects = new uint8_t[alloc_size]();
+            file->Read(this->map_objects, sec.section_size);
             break;
+        }
         case alm_section::buildings:
             for (int32_t i = 0; i < building_count; i++) {
                 uint32_t x_raw, y_raw, type_flags;
@@ -250,7 +253,9 @@ MapAlm::MapAlm(const char* filename) {
                 }
                 this->map_players.push_back(player);
             }
-            this->loading_player = this->map_players.data()[0];
+            if (!this->map_players.empty()) {
+                this->loading_player = this->map_players.data()[0];
+            }
             break;
         case alm_section::units:
             for (int32_t i = 0; i < unit_count; i++) {
@@ -310,7 +315,7 @@ MapAlm::MapAlm(const char* filename) {
                 if (unit->group_id > this->max_group_id) {
                     this->max_group_id = unit->group_id;
                 }
-                if (unit->sack_id == -1 || unit->sack_id >= sack_count) {
+                if (unit->sack_id < 0 || unit->sack_id >= IntSize(this->sacks)) {
                     unit->sack_id = -1;
                 } else {
                     this->sacks.data()[unit->sack_id]->unit_id = unit->unit_id;
@@ -377,7 +382,7 @@ MapAlm::MapAlm(const char* filename) {
                     sack->item_ids.push_back(item_id);
                     sack->items_wielded.push_back(wielded);
                     sack->item_effect_ids.push_back(effect_id);
-                    if (effect_id != 0) {
+                    if (effect_id != 0 && effect_id - 1 < this->effects.size()) {
                         MapEffectData* eff = this->effects[effect_id - 1];
                         eff->effect_id = j;
                         eff->sack = sack;

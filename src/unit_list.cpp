@@ -223,7 +223,9 @@ void UnitList::ProcessTick() {
                     if (unit->pOwner->is_ai == 0) {
                         #ifdef A2TANGAR_HAT
                         // player_died hook (556A56)
-                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.DeathExpMult);
+                        if (unit->IsHumanoid() != 0) {
+                            TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.DeathExpMult);
+                        }
                         #endif
 
                         std::string msg;

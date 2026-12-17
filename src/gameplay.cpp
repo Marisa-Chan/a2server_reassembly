@@ -338,21 +338,21 @@ void VisSideStatus::Draw() {
             if (dynamic_cast<const CStructure*>(found_obj) != nullptr) {
                 structure = (CStructure*)found_obj;
             } else {
-                unit = (CUnit*)found_obj;
+                unit = dynamic_cast<CUnit*>(found_obj);
             }
         } else if (map->selected_object_count == 1) {
             if (dynamic_cast<const CStructure*>(map->primary_selected_object) != nullptr) {
                 structure = (CStructure*)map->primary_selected_object;
             } else {
-                unit = (CUnit*)map->primary_selected_object;
+                unit = dynamic_cast<CUnit*>(map->primary_selected_object);
             }
         }
 
         if (structure != nullptr) {
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x1C, txt_building.GetLine(structure->typeId - 1), CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x2C, TxtFile::AllLines[0x13], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
-            char hp_text[0x10];
-            sprintf(hp_text, "%d/%d", structure->hp, structure->hp_max);
+            char hp_text[32];
+            snprintf(hp_text, sizeof(hp_text), "%d/%d", structure->hp, structure->hp_max);
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x36, hp_text, CGameFont::ALIGN_HCENTER, clrsh_Oxley, 1);
         } else if (unit != nullptr) {
             unit->DrawStatsPanel(&screen_rect);

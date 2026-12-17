@@ -870,13 +870,16 @@ void Unit::ProcessEffects() {
                         }
                     }
                     if (this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) {
-                        SpellInfo* expected = &GetGameDataRes().spells[this->casting_spell->spell_id];
+                        if (this->casting_spell == nullptr) {
+                            break;
+                        }
+                        uint8_t sid = this->casting_spell->spell_id;
+                        if (sid == 0 || sid >= 30 || sid >= GetGameDataRes().spells.size()) {
+                            LogMessage(std::string("Bad spell data, casting rejected"));
+                            break;
+                        }
+                        SpellInfo* expected = &GetGameDataRes().spells[sid];
                         if (this->casting_spell->spell_info != expected) {
-                            uint8_t sid = this->casting_spell->spell_id;
-                            if (sid == 0 || sid >= 30) {
-                                LogMessage(std::string("Bad spell data, casting rejected"));
-                                break;
-                            }
                             LogMessage(std::string("Bad spell data, restoring spell"));
                             this->casting_spell->spell_info = expected;
                         }
@@ -889,15 +892,19 @@ void Unit::ProcessEffects() {
                         if (this->casting_item != nullptr) {
                             if (this->casting_item->item_id.slot == item_slot::magic_item) {
                                 delete this->casting_item;
-                                #ifndef A2CLIENT
-                                // bug_0005: some_spell can be a zombie (zeroed
-                                // vtable) - skip the delete instead of crashing
-                                if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
+                                bool owned_by_book = (this->spell_book != nullptr && this->casting_spell != nullptr &&
+                                    this->spell_book->GetSpell(this->casting_spell->spell_id) == this->casting_spell);
+                                if (!owned_by_book && this->casting_spell != nullptr) {
+                                    #ifndef A2CLIENT
+                                    // bug_0005: some_spell can be a zombie (zeroed
+                                    // vtable) - skip the delete instead of crashing
+                                    if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
+                                        delete this->casting_spell;
+                                    }
+                                    #else
                                     delete this->casting_spell;
+                                    #endif
                                 }
-                                #else
-                                delete this->casting_spell;
-                                #endif
                             }
                             this->casting_item = nullptr;
                             this->casting_spell = nullptr;
@@ -1457,7 +1464,7 @@ void Unit::PickUpSack(Sack* sack) {
                         StrFind(item->world_equip->name, "Scroll Invisibility") != -1) {
                     sack->inventory->items.erase(cur_node);
                     apply_buff = true;
-                } else if (StrFind(item->world_equip->name, "Quest Meta") == 0) {
+                } else if (this->IsHumanoid() != 0 && StrFind(item->world_equip->name, "Quest Meta") == 0) {
                     // "Quest Meta X": digit at name[10] gives per-sphere skill boost.
                     int16_t boost = (item->world_equip->name[10] - '0') * 5;
                     sack->inventory->items.erase(cur_node);
@@ -1876,7 +1883,11 @@ void Unit::ResetActionState() {
     if (this->attack_ready == 0 && this->casting_item != nullptr && this->casting_item->item_id.slot == item_slot::magic_item) {
         delete this->casting_item;
         this->casting_item = nullptr;
-        delete this->casting_spell;
+        bool owned_by_book = (this->spell_book != nullptr && this->casting_spell != nullptr &&
+            this->spell_book->GetSpell(this->casting_spell->spell_id) == this->casting_spell);
+        if (!owned_by_book) {
+            delete this->casting_spell;
+        }
         this->casting_spell = nullptr;
     }
     this->casting_spell = nullptr;

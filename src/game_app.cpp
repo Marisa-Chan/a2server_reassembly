@@ -1254,12 +1254,12 @@ void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, i
     }
 
     do {
-        *shape_id = Random0N(7);
-    } while ((*table)[*item_data_id].shape_material_matrix.data()[*shape_id] == 0);
+        *shape_id = Random0N(6);
+    } while ((*table)[*item_data_id].shape_material_matrix[*shape_id] == 0);
 
     do {
-        *material_id = Random0N(0x10);
-    } while (((*table)[*item_data_id].shape_material_matrix.data()[*shape_id] & (1 << *material_id)) == 0);
+        *material_id = Random0N(15);
+    } while (((*table)[*item_data_id].shape_material_matrix[*shape_id] & (1 << *material_id)) == 0);
 }
 
 // Create item of given category in price range.

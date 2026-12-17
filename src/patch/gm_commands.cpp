@@ -9,6 +9,7 @@
 #include "player_info.h"
 #include "../core/parse_util.h"
 
+#include "../eye.h"
 #include "../game_app.h"
 #include "../inventory.h"
 #include "../item.h"
@@ -310,6 +311,20 @@ void SetSpells(Unit* unit, uint32_t spells) {
         return;
     }
     if (unit->spell_book != nullptr) {
+        if (unit->casting_spell != nullptr && unit->spell_book->GetSpell(unit->casting_spell->spell_id) == unit->casting_spell) {
+            unit->casting_spell = nullptr;
+            if (unit->exec_state == Unit::EXEC_CAST_UNIT || unit->exec_state == Unit::EXEC_CAST_POS) {
+                unit->exec_state = Unit::EXEC_IDLE;
+            }
+        }
+        if (unit->queued_spell != nullptr && unit->spell_book->GetSpell(unit->queued_spell->spell_id) == unit->queued_spell) {
+            unit->queued_spell = nullptr;
+        }
+        if (unit->ai_state != nullptr && unit->ai_state->spell != nullptr &&
+            unit->spell_book->GetSpell(unit->ai_state->spell->spell_id) == unit->ai_state->spell) {
+            unit->ai_state->spell = nullptr;
+            unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
+        }
         delete unit->spell_book;
         unit->spell_book = nullptr;
     }

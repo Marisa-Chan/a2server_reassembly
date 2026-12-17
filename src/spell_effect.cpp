@@ -160,7 +160,7 @@ void PointEffect::FinishHit() {
     }
 
     if (!this->target->IsUnit()) {
-        if (this->target->IsBuilding()) {
+        if (this->target->IsBuilding() && dynamic_cast<DirectDamage*>(this->effect) != nullptr) {
             this->effect->RemoveFromUnit(this->target);
         }
     } else {

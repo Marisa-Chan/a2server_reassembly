@@ -2630,11 +2630,10 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
     }
 
     VisPlayingArea* map = this->map_context;
-    if (map->selected_object_count != 1) {
-        disallow = 1;
+    CUnit* unit = dynamic_cast<CUnit*>(map->primary_selected_object);
+    if (map->selected_object_count != 1 || unit == nullptr) {
+        return 0;
     }
-
-    CUnit* unit = (CUnit*)map->primary_selected_object;
     if (unit->map_player != map->my_main_unit) {
         return 0;
     }
@@ -2857,8 +2856,8 @@ int32_t VisCharInfo::OnMouseMove(uint32_t wparam, Point pos) {
         return 0;
     }
 
-    CUnit* unit = (CUnit*)map->primary_selected_object;
-    if (map->selected_object_count != 1) {
+    CUnit* unit = dynamic_cast<CUnit*>(map->primary_selected_object);
+    if (map->selected_object_count != 1 || unit == nullptr) {
         return 0;
     }
     if ((unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0) {
@@ -2908,11 +2907,10 @@ int32_t VisCharInfo::TakeEquippedItem(int32_t a) {
     }
 
     VisPlayingArea* map = this->map_context;
-    if (map->selected_object_count != 1) {
+    CUnit* unit = dynamic_cast<CUnit*>(map->primary_selected_object);
+    if (map->selected_object_count != 1 || unit == nullptr) {
         return 0;
     }
-
-    CUnit* unit = (CUnit*)map->primary_selected_object;
     if (unit->map_player != map->my_main_unit) {
         return 0;
     }
@@ -2949,8 +2947,8 @@ int32_t VisCharInfo::OnLButtonDblClk(uint32_t wparam, Point pos) {
         return 1;
     }
 
-    CUnit* unit = (CUnit*)map->primary_selected_object;
-    if (map->selected_object_count != 1) {
+    CUnit* unit = dynamic_cast<CUnit*>(map->primary_selected_object);
+    if (map->selected_object_count != 1 || unit == nullptr) {
         return 0;
     }
     if ((unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0) {

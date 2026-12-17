@@ -169,7 +169,10 @@ void MaybeSkipRandomByte(BinaryFile& file, uint16_t key, uint16_t mask) {
 }
 
 // split from 4f62e6 (client: 4f7585)
-bool ReadDecryptAndVerify(BinaryFile& file, const PlayerFileSectionHeader& header, uint8_t* buffer) {
+bool ReadDecryptAndVerify(BinaryFile& file, const PlayerFileSectionHeader& header, uint8_t* buffer, size_t max_size) {
+    if (header.size > max_size) {
+        return false;
+    }
     file.Read(buffer, header.size);
     DecryptEncryptedData(buffer, header.size, header.key);
     return CalcChecksum(buffer, header.size) == static_cast<int32_t>(header.checksum);
@@ -236,6 +239,9 @@ bool ReadStatsSection(BinaryFile& file, const PlayerFileSectionHeader& header) {
 
 // split from 4f62e6 (client: 4f7585)
 bool ReadCompressedKillStats(BinaryFile& file, const PlayerFileSectionHeader& header) {
+    if (header.size < 4 || header.size > sizeof(g_Director->player_file.compressed_buf)) {
+        return false;
+    }
     uint8_t* compressed_buf = g_Director->player_file.compressed_buf;
     file.Read(compressed_buf, header.size);
     DecryptEncryptedData(compressed_buf, header.size, header.key);
@@ -244,38 +250,58 @@ bool ReadCompressedKillStats(BinaryFile& file, const PlayerFileSectionHeader& he
     }
 
     uint32_t uncompressed_size = *reinterpret_cast<uint32_t*>(compressed_buf);
-    uint8_t* temp = new uint8_t[uncompressed_size];
+    if (uncompressed_size > sizeof(g_Director->player_file.kill_stats_buf)) {
+        return false;
+    }
+    uint8_t* temp = new uint8_t[uncompressed_size]();
 
     uint8_t* read_ptr = compressed_buf + 4;
-    int32_t read_offset = 4;
+    uint32_t read_offset = 4;
     uint8_t* write_ptr = temp;
+    uint8_t* write_end = temp + uncompressed_size;
 
-    while (read_offset < static_cast<int32_t>(header.size)) {
+    while (read_offset < header.size && write_ptr < write_end) {
         if ((*read_ptr & 0x80) != 0) {
+            if (read_offset + 2 > header.size) {
+                break;
+            }
             uint8_t count = *read_ptr & 0x7F;
             uint8_t value = read_ptr[1];
-            for (int32_t j = 0; j < count; j++) {
-                *write_ptr++ = value;
+            uint32_t avail = static_cast<uint32_t>(write_end - write_ptr);
+            uint32_t fill_n = (count < avail) ? count : avail;
+            if (fill_n > 0) {
+                std::memset(write_ptr, value, fill_n);
+                write_ptr += fill_n;
             }
             read_ptr += 2;
             read_offset += 2;
         } else {
             uint8_t count = *read_ptr;
-            std::memcpy(write_ptr, read_ptr + 1, count);
-            write_ptr += count;
+            if (read_offset + 1 + count > header.size) {
+                break;
+            }
+            uint32_t avail = static_cast<uint32_t>(write_end - write_ptr);
+            uint32_t copy_n = (count < avail) ? count : avail;
+            if (copy_n > 0) {
+                std::memcpy(write_ptr, read_ptr + 1, copy_n);
+                write_ptr += copy_n;
+            }
             read_ptr += count + 1;
             read_offset += count + 1;
         }
     }
 
-    std::memcpy(g_Director->player_file.kill_stats_buf, temp, uncompressed_size);
+    std::memset(g_Director->player_file.kill_stats_buf, 0, sizeof(g_Director->player_file.kill_stats_buf));
+    if (uncompressed_size > 0) {
+        std::memcpy(g_Director->player_file.kill_stats_buf, temp, uncompressed_size);
+    }
     delete[] temp;
     return true;
 }
 
 // split from 4f53ea (client: 4f6969)
 void WriteKillStatsSection(BinaryFile& file, uint8_t* kill_stats) {
-    uint8_t* buffer = new uint8_t[kKillStatsSize];
+    uint8_t* buffer = new uint8_t[kKillStatsSize * 2 + 16];
     if (buffer == nullptr) {
         return;
     }
@@ -446,7 +472,7 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
         Director::PlayerFileScratch& pf = g_Director->player_file;
         switch (header.tag) {
             case player_file::SEC_BASIC_INFO: {
-                if (!ReadDecryptAndVerify(*file, header, reinterpret_cast<uint8_t*>(&pf.basic_info_buf))) {
+                if (!ReadDecryptAndVerify(*file, header, reinterpret_cast<uint8_t*>(&pf.basic_info_buf), sizeof(pf.basic_info_buf))) {
                     return 0;
                 }
                 *basic_info = &pf.basic_info_buf;
@@ -478,14 +504,15 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
                 break;
             }
             case player_file::SEC_INVENTORY: {
-                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.inv_packet))) {
+                constexpr size_t kPacketPayloadSize = sizeof(PacketUnitStateVec) - 0x0A;
+                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.inv_packet), kPacketPayloadSize)) {
                     return 0;
                 }
                 *inventory = &pf.inv_packet;
                 break;
             }
             case player_file::SEC_UNKNOWN_40A: {
-                if (!ReadDecryptAndVerify(*file, header, pf.section_40a_buf)) {
+                if (!ReadDecryptAndVerify(*file, header, pf.section_40a_buf, sizeof(pf.section_40a_buf))) {
                     return 0;
                 }
                 pf.section_40a_size = header.size;
@@ -494,7 +521,8 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
                 break;
             }
             case player_file::SEC_EQUIPMENT: {
-                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.equip_packet))) {
+                constexpr size_t kPacketPayloadSize = sizeof(PacketUnitStateVec) - 0x0A;
+                if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.equip_packet), kPacketPayloadSize)) {
                     return 0;
                 }
                 *equipment = &pf.equip_packet;
@@ -535,8 +563,12 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
             uint32_t tag = 0;
             f.Read(&tag, 4);
             if (tag == kPlayerFileMagic) {
-                PlayerFileSectionHeader hdr;
+                PlayerFileSectionHeader hdr = {};
                 f.Read(&hdr, 0x10);
+                if (hdr.size < sizeof(FileSectionBasicInfo) || hdr.size > 0x10000) {
+                    f.Close();
+                    continue;
+                }
 
                 std::vector<uint8_t> data;
                 data.resize(hdr.size);
@@ -545,7 +577,8 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
                 DecryptEncryptedData(data.data(), hdr.size, hdr.key);
                 if (CalcChecksum(data.data(), hdr.size) == hdr.checksum) {
                     FileSectionBasicInfo* sec = (FileSectionBasicInfo*)data.data();
-                    strcpy(this->character_name, sec->nick);
+                    strncpy(this->character_name, sec->nick, sizeof(this->character_name) - 1);
+                    this->character_name[sizeof(this->character_name) - 1] = '\0';
                     if (sec->hat_id == 0x529c0291 || sec->hat_id == 0xbaadf00d) {
                         sec->hat_id = mwnd->net_session.hat_id;
                     }

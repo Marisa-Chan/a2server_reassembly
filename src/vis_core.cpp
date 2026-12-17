@@ -471,6 +471,9 @@ void CVisualObject::RemoveChild(CVisualObject* obj) {
             if (this->cursor_over_obj == obj) {
                 this->cursor_over_obj = nullptr;
             }
+            if (this->cursor_over_obj_last == obj) {
+                this->cursor_over_obj_last = nullptr;
+            }
 
             if (this->focus_obj == obj) {
                 this->focus_obj = this->last_focus_obj;
@@ -497,13 +500,15 @@ void CVisualObject::RemoveChildById(int32_t _id) {
 
             if (this->cursor_over_obj == obj) {
                 this->cursor_over_obj = nullptr;
-
-            /*if (focus_obj == obj)
-                focus_obj = last_focus_obj;
-
-            if (last_focus_obj == obj)
-                last_focus_obj = nullptr;
-            */
+            }
+            if (this->cursor_over_obj_last == obj) {
+                this->cursor_over_obj_last = nullptr;
+            }
+            if (this->focus_obj == obj) {
+                this->focus_obj = (this->last_focus_obj == obj) ? nullptr : this->last_focus_obj;
+            }
+            if (this->last_focus_obj == obj) {
+                this->last_focus_obj = nullptr;
             }
             break;
         }
@@ -531,13 +536,15 @@ void CVisualObject::DestroyChild(CVisualObject* obj) {
 
             if (this->cursor_over_obj == obj) {
                 this->cursor_over_obj = nullptr;
-            
-            /*if (focus_obj == obj)
-                focus_obj = last_focus_obj;
-
-            if (last_focus_obj == obj)
-                last_focus_obj = nullptr;*/
-
+            }
+            if (this->cursor_over_obj_last == obj) {
+                this->cursor_over_obj_last = nullptr;
+            }
+            if (this->focus_obj == obj) {
+                this->focus_obj = (this->last_focus_obj == obj) ? nullptr : this->last_focus_obj;
+            }
+            if (this->last_focus_obj == obj) {
+                this->last_focus_obj = nullptr;
             }
             delete obj;
             break;
@@ -554,14 +561,15 @@ void CVisualObject::DestroyChildById(int32_t _id) {
 
             if (this->cursor_over_obj == obj) {
                 this->cursor_over_obj = nullptr;
-
-            /*if (focus_obj == obj)
-                focus_obj = last_focus_obj;
-
-            if (last_focus_obj == obj)
-                last_focus_obj = nullptr;
-            */
-
+            }
+            if (this->cursor_over_obj_last == obj) {
+                this->cursor_over_obj_last = nullptr;
+            }
+            if (this->focus_obj == obj) {
+                this->focus_obj = (this->last_focus_obj == obj) ? nullptr : this->last_focus_obj;
+            }
+            if (this->last_focus_obj == obj) {
+                this->last_focus_obj = nullptr;
             }
             delete obj;
             break;

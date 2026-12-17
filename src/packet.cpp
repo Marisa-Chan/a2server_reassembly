@@ -192,7 +192,10 @@ PacketTerrain::PacketTerrain() {
 
 // 527365 (client: 516336)
 PacketTerrain::PacketTerrain(const PacketTerrain* src) {
-    memcpy(&this->id, &src->id, this->count * 2 + 5);    
+    uint32_t max_count = static_cast<uint32_t>(sizeof(this->buf) / sizeof(this->buf[0]));
+    uint32_t copy_count = (src->count > max_count) ? max_count : src->count;
+    memcpy(&this->id, &src->id, copy_count * 2 + 5);
+    this->count = copy_count;
 }
 // 579ac0 (client: 54a610)
 PacketTerrain::~PacketTerrain() {
@@ -211,11 +214,9 @@ void PacketTerrain::WriteTo(NetClientPeer* net) {
 // 5273ce (client: 51639f)
 void PacketTerrain::ReadFrom(NetClientPeer* net) {
     net->ReadData(&this->count, 4);
-#ifndef A2CLIENT
     if (this->count > (sizeof(this->buf) / sizeof(this->buf[0]))) {
         this->count = static_cast<uint32_t>(sizeof(this->buf) / sizeof(this->buf[0]));
     }
-#endif
     if (this->count) {
         net->ReadData(this->buf, this->count * 2);
     }
@@ -422,11 +423,9 @@ void PacketGroupOrder::WriteTo(NetClientPeer* net) {
 void PacketGroupOrder::ReadFrom(NetClientPeer* net) {
     // 5C3
     net->ReadData(&this->x, 9);
-#ifndef A2CLIENT
     if (this->count > 0xFD) {
         this->count = 0xFD;
     }
-#endif
     if (this->count) {
         net->ReadData(this->entries, this->count * 2);
     }
@@ -779,11 +778,9 @@ void PacketData::WriteTo(NetClientPeer* net) {
 // 527309 (client: 5162da)
 void PacketData::ReadFrom(NetClientPeer* net) {
     net->ReadData(&this->count, 4);
-#ifndef A2CLIENT
     if (this->count > sizeof(this->data)) {
         this->count = static_cast<uint32_t>(sizeof(this->data));
     }
-#endif
     if (this->count > 0) {
         net->ReadData(this->data, this->count);
     }
@@ -810,7 +807,9 @@ PacketUnitStateVec::PacketUnitStateVec() {
 // 527473 (client: 516443)
 PacketUnitStateVec::PacketUnitStateVec(const PacketUnitStateVec* src) {
     memcpy(&this->id, &src->id, 10);
-    memcpy(this->data, src->data, src->data_size);
+    uint16_t copy_size = (src->data_size > sizeof(this->data)) ? static_cast<uint16_t>(sizeof(this->data)) : src->data_size;
+    this->data_size = copy_size;
+    memcpy(this->data, src->data, copy_size);
 }
 
 // 527456 (client: 516427)
@@ -834,11 +833,9 @@ void PacketUnitStateVec::WriteTo(NetClientPeer* net) {
 // 527528 (client: 5164f8)
 void PacketUnitStateVec::ReadFrom(NetClientPeer* net) {
     net->ReadData(&this->building_id, 9);
-#ifndef A2CLIENT
     if (this->data_size > sizeof(this->data)) {
         this->data_size = static_cast<uint16_t>(sizeof(this->data));
     }
-#endif
     if (this->entry_count > 0) {
         net->ReadData(this->data, this->data_size);
     }
@@ -907,16 +904,19 @@ void PacketUnitEquipment::ReadFrom(NetClientPeer* net) {
     net->ReadData(&this->unit_id, 4);
     uint32_t sz = this->GetDataSize();
     if (sz > 5) {
-        net->ReadData(this->prop, sz - 5);
+        uint32_t prop_bytes = sz - 5;
+        if (prop_bytes > sizeof(this->prop)) {
+            prop_bytes = sizeof(this->prop);
+        }
+        net->ReadData(this->prop, prop_bytes);
     }
 }
 
 // 5278ce (client: 51689e) - variable (5.29)
 uint32_t PacketUnitEquipment::GetDataSize() {
-    // 5278CE  variable: 0x1D - (12 - popcount(flags)) * 2; the popcount runs over all 16 flag
-    // bits (5278f0 CMP 0x10).
-    int popcount = 0;
-    for (int i = 0; i < 16; i++) {
+    // 5278CE  variable: 5 + popcount(flags & 0x0FFF) * 2 (12 equipment slots fit in prop[12]).
+    int32_t popcount = 0;
+    for (int32_t i = 0; i < 12; i++) {
         if (this->flags & (1 << i)) {
             popcount++;
         }

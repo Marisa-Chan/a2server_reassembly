@@ -1710,9 +1710,15 @@ void __cdecl BlitLightRle8TiltFlipX(int32_t x, int32_t y, int32_t w, int32_t h, 
 
 // 455c55 (client: 459895)
 void __cdecl BlitRle8IndexMask(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, uint8_t mv) {
-    const uint32_t dstpitch = g_selDrawBitmap.lPitch;
+    if (g_selDrawBitmap.lpSurface == nullptr || w <= 0 || h <= 0) {
+        return;
+    }
+    const int32_t dstpitch = g_selDrawBitmap.lPitch;
+    const int32_t surf_w = (int32_t)g_selDrawBitmap.dwWidth;
+    const int32_t surf_h = (int32_t)g_selDrawBitmap.dwHeight;
+    uint8_t* const surf_base = (uint8_t*)g_selDrawBitmap.lpSurface;
 
-    uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + x + y * dstpitch;
+    int32_t yy = y;
     while (h > 0) {
         int32_t xx = 0;
         while (xx < w) {
@@ -1720,27 +1726,29 @@ void __cdecl BlitRle8IndexMask(int32_t x, int32_t y, int32_t w, int32_t h, uint8
             src++;
             const uint8_t count = cmd.count;
             if (cmd.op == Rle8Cmd::OP_PIXELS) {
+                if (yy >= 0 && yy < surf_h) {
+                    uint8_t* row = surf_base + (size_t)yy * dstpitch;
+                    for (int32_t i = 0; i < count; i++) {
+                        int32_t px = x + xx + i;
+                        if (px >= 0 && px < surf_w) {
+                            row[px] = mv;
+                        }
+                    }
+                }
                 xx += count;
                 src += count;
-
-                for (int i = count; i > 0; i--) {
-                    *dst = mv;
-                    dst++;
-                }
             } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
                 if (h <= count) {
                     return;
                 }
-
-                dst = (uint8_t*)dst + count * dstpitch;
+                yy += count;
                 h -= count;
             } else {
-                dst += count;
                 xx += count;
             }
         }
 
-        dst = (uint8_t*)dst - w + dstpitch;
+        yy++;
         h--;
     }
 }
@@ -1970,7 +1978,7 @@ void __cdecl BlitRle4(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, 
                         dst += count * 2;
                         xx += count * 2;
 
-                        if ((src[-1] & 0xf0) == 0) {
+                        if (count > 0 && (src[-1] & 0xf0) == 0) {
                             dst--;
                             xx--;
                         }
@@ -2444,6 +2452,27 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int3
 }
 
 
+static inline uint8_t TerrainHelperLookup(int32_t hdiff, int32_t idx) {
+    if (hdiff <= 0 || idx < 0) {
+        return 0;
+    }
+    if (idx >= hdiff) {
+        return 32;
+    }
+    if (hdiff < 128) {
+        return g_TerrainHelper[hdiff][idx];
+    }
+    int64_t step = (32LL * 0x10000) / (hdiff + 1);
+    int64_t v = ((static_cast<int64_t>(idx) + 1) * step + 0x8000) >> 16;
+    if (v < 0) {
+        return 0;
+    }
+    if (v > 32) {
+        return 32;
+    }
+    return static_cast<uint8_t>(v);
+}
+
 // 458ca0 (client: 45c8ce)
 void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2, int32_t h3, int32_t l1, int32_t l2, int32_t l3, int32_t l4, uint8_t* src, uint16_t* pal) {
     const int32_t clip_left = g_clipRect.left;
@@ -2488,12 +2517,12 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
     for (int32_t i = 0; i < 32; i++) {
         if (!bVar2) {
             if (h0 < h1) {
-                while (tidx < dtop && g_TerrainHelper[dtop][tidx] <= i) {
+                while (tidx < dtop && TerrainHelperLookup(dtop, tidx) <= i) {
                     h0++;
                     tidx++;
                 }
             } else {
-                while (tidx > -1 && 32 - g_TerrainHelper[dtop][tidx] <= i) {
+                while (tidx > -1 && 32 - TerrainHelperLookup(dtop, tidx) <= i) {
                     h0--;
                     tidx--;
                 }
@@ -2506,12 +2535,12 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
 
         if (!bVar3) {
             if (h2 < h3) {
-                while (bidx > -1 && 32 - g_TerrainHelper[dbtm][bidx] <= i) {
+                while (bidx > -1 && 32 - TerrainHelperLookup(dbtm, bidx) <= i) {
                     h2++;
                     bidx--;
                 }
             } else {
-                while (bidx < dbtm && g_TerrainHelper[dbtm][bidx] <= i) {
+                while (bidx < dbtm && TerrainHelperLookup(dbtm, bidx) <= i) {
                     h2--;
                     bidx++;
                 }
@@ -2656,7 +2685,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             int32_t idx = 0;
             while (h0 < h1) {
                 if (h0 >= g_clipRect.top && h0 < g_clipRect.bottom) {
-                    uint8_t num = g_TerrainHelper[hid][idx];
+                    uint8_t num = TerrainHelperLookup(hid, idx);
 #ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0, x0 + num);
 #else
@@ -2673,7 +2702,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             int32_t idx = 0;
             while (h1 < h0) {
                 if (h1 >= g_clipRect.top && h1 < g_clipRect.bottom) {
-                    uint8_t num = g_TerrainHelper[hid][idx];
+                    uint8_t num = TerrainHelperLookup(hid, idx);
 #ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
 #else
@@ -2696,7 +2725,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             int32_t idx = hid - 1;
             while (h3 < h2) {
                 if (h3 >= g_clipRect.top && h3 < g_clipRect.bottom) {
-                    uint8_t num = g_TerrainHelper[hid][idx];
+                    uint8_t num = TerrainHelperLookup(hid, idx);
 #ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0, x0 + num);
 #else
@@ -2713,7 +2742,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             int32_t idx = hid - 1;
             while (h2 < h3) {
                 if (h2 >= g_clipRect.top && h2 < g_clipRect.bottom) {
-                    uint8_t num = g_TerrainHelper[hid][idx];
+                    uint8_t num = TerrainHelperLookup(hid, idx);
 #ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
 #else
@@ -2855,12 +2884,12 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
     for (int32_t i = 0; i < 32; i++) {
         if (!bVar2) {
             if (h0 < h1) {
-                while (tidx < dtop && i >= g_TerrainHelper[dtop][tidx]) {
+                while (tidx < dtop && i >= TerrainHelperLookup(dtop, tidx)) {
                     h0++;
                     tidx++;
                 }
             } else {
-                while (tidx > -1 && i >= 32 - g_TerrainHelper[dtop][tidx]) {
+                while (tidx > -1 && i >= 32 - TerrainHelperLookup(dtop, tidx)) {
                     h0--;
                     tidx--;
                 }
@@ -2872,12 +2901,12 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
         }
         if (!bVar3) {
             if (h2 < h3) {
-                while (bidx > -1 && i >= 32 - g_TerrainHelper[dbtm][bidx]) {
+                while (bidx > -1 && i >= 32 - TerrainHelperLookup(dbtm, bidx)) {
                     h2++;
                     bidx--;
                 }
             } else {
-                while (bidx < dbtm && i >= g_TerrainHelper[dbtm][bidx]) {
+                while (bidx < dbtm && i >= TerrainHelperLookup(dbtm, bidx)) {
                     h2--;
                     bidx++;
                 }
@@ -3008,10 +3037,10 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             while (h0 < h1) {
                 if (h0 >= g_clipRect.top && h0 < g_clipRect.bottom) {
 #ifdef A2CLIENT
-                    GreyClippedSpan16(out_dst - x0 * 2, x0, x0 + g_TerrainHelper[hid][idx]);
+                    GreyClippedSpan16(out_dst - x0 * 2, x0, x0 + TerrainHelperLookup(hid, idx));
 #else
                     uint16_t* pix = (uint16_t*)out_dst;
-                    for (int num = g_TerrainHelper[hid][idx]; num > 0; num--) {
+                    for (int num = TerrainHelperLookup(hid, idx); num > 0; num--) {
                         *pix = (*pix >> 1) & g_ColorAddMask;
                         pix++;
                     }
@@ -3027,7 +3056,7 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             int32_t idx = 0;
             while (h1 < h0) {
                 if (h1 >= g_clipRect.top && h1 < g_clipRect.bottom) {
-                    int num = g_TerrainHelper[hid][idx];
+                    int num = TerrainHelperLookup(hid, idx);
 #ifdef A2CLIENT
                     GreyClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
 #else
@@ -3055,10 +3084,10 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             while (h3 < h2) {
                 if (h3 >= g_clipRect.top && h3 < g_clipRect.bottom) {
 #ifdef A2CLIENT
-                    GreyClippedSpan16(out_dst - x0 * 2, x0, x0 + g_TerrainHelper[hid][idx]);
+                    GreyClippedSpan16(out_dst - x0 * 2, x0, x0 + TerrainHelperLookup(hid, idx));
 #else
                     uint16_t* pix = (uint16_t*)out_dst;
-                    for (int num = g_TerrainHelper[hid][idx]; num > 0; num--) {
+                    for (int num = TerrainHelperLookup(hid, idx); num > 0; num--) {
                         *pix = (*pix >> 1) & g_ColorAddMask;
                         pix++;
                     }
@@ -3074,7 +3103,7 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             int32_t idx = hid - 1;
             while (h2 < h3) {
                 if (h2 >= g_clipRect.top && h2 < g_clipRect.bottom) {
-                    int num = g_TerrainHelper[hid][idx];
+                    int num = TerrainHelperLookup(hid, idx);
 #ifdef A2CLIENT
                     GreyClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
 #else
@@ -4348,9 +4377,18 @@ CGameBitmap::CGameBitmap(const char* fname) {
     this->frames = new void*[this->frames_count];
 
     uint8_t* dpos = this->pdata;
-    for (int i = 0; i < this->frames_count; i++) {
+    uint8_t* dend = this->pdata + this->data_size;
+    for (int32_t i = 0; i < this->frames_count; i++) {
+        if (dpos + sizeof(SpriteFrame) > dend) {
+            this->frames_count = i;
+            break;
+        }
         SpriteFrame* frm = (SpriteFrame*)dpos;
         this->frames[i] = frm;
+        if (frm->datasize > static_cast<uint32_t>(dend - frm->data)) {
+            this->frames_count = i + 1;
+            break;
+        }
         dpos = frm->data + frm->datasize;
     }
 }
@@ -4484,11 +4522,8 @@ CBmp256::CBmp256(const char* fname) {
     this->palette_data = this->pdata + pixsz + sizeof(BmpFrame);
     memset(this->palette_data, 0, 256 * 4);
 
-    if (binf.biClrUsed == 0) {
-        f.Read(this->palette_data, 256 * 4);
-    } else {
-        f.Read(this->palette_data, binf.biClrUsed * 4);
-    }
+    uint32_t pal_entries = (binf.biClrUsed == 0 || binf.biClrUsed > 256) ? 256u : (uint32_t)binf.biClrUsed;
+    f.Read(this->palette_data, pal_entries * 4);
 
     BmpFrame* frm = (BmpFrame*)this->pdata;
     frm->width = binf.biWidth;
@@ -4721,7 +4756,10 @@ void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
     f.Read(&binf, sizeof(binf)); //0x28
 
     uint16_t* dat = (uint16_t*)(this->pdata + sizeof(BmpFrame));
-    for (int32_t rawdata = binf.biWidth * binf.biHeight * 3; rawdata; ) {
+    int32_t max_pixels = (this->data_size > sizeof(BmpFrame)) ? static_cast<int32_t>((this->data_size - sizeof(BmpFrame)) / 2) : 0;
+    int32_t file_pixels = (binf.biWidth > 0 && binf.biHeight > 0) ? (binf.biWidth * binf.biHeight) : 0;
+    int32_t copy_pixels = (file_pixels < max_pixels) ? file_pixels : max_pixels;
+    for (int32_t rawdata = copy_pixels * 3; rawdata > 0; ) {
         int32_t rsz = sizeof(g_GfxTempBuffer);
         if (rawdata < rsz) {
             rsz = rawdata;
@@ -4733,9 +4771,14 @@ void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
 
         rawdata -= rsz;
     }
+    if (file_pixels > copy_pixels) {
+        f.Seek((file_pixels - copy_pixels) * 3, BinaryFile::kCurrent);
+    }
 
     if (bmp2) {
-        f.Read(bmp2->GetData(), binf.biWidth * binf.biHeight);
+        uint32_t bmp2_cap = static_cast<uint32_t>(bmp2->GetWidth()) * static_cast<uint32_t>(bmp2->GetHeight());
+        uint32_t read_mask = (static_cast<uint32_t>(file_pixels) < bmp2_cap) ? static_cast<uint32_t>(file_pixels) : bmp2_cap;
+        f.Read(bmp2->GetData(), read_mask);
     }
 
     f.Close();
@@ -4805,11 +4848,12 @@ CSprite256::CSprite256(const char* fname) {
 
     this->pdata = new uint8_t[this->data_size];
 
-    this->palette_data = this->pdata + this->data_size - 4 * 256;
-
-    if (has_pal) {
+    if (has_pal && this->data_size >= 4 * 256) {
+        this->palette_data = this->pdata + this->data_size - 4 * 256;
         f.Read(this->palette_data, 4 * 256);
         this->data_size -= 4 * 256;
+    } else {
+        this->palette_data = nullptr;
     }
 
     f.Read(this->pdata, this->data_size);
@@ -4818,9 +4862,18 @@ CSprite256::CSprite256(const char* fname) {
     this->frames = new void*[this->frames_count];
 
     uint8_t* dpos = this->pdata;
-    for (int i = 0; i < this->frames_count; i++) {
+    uint8_t* dend = this->pdata + this->data_size;
+    for (int32_t i = 0; i < this->frames_count; i++) {
+        if (dpos + sizeof(SpriteFrame) > dend) {
+            this->frames_count = i;
+            break;
+        }
         SpriteFrame* frm = (SpriteFrame*)dpos;
         this->frames[i] = frm;
+        if (frm->datasize > static_cast<uint32_t>(dend - frm->data)) {
+            this->frames_count = i + 1;
+            break;
+        }
         dpos = frm->data + frm->datasize;
     }
 }
@@ -4837,6 +4890,9 @@ CSprite256::~CSprite256() {
 
 // 425210 (client: 427140)
 void CSprite256::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     const uint16_t* pal = ppalette->GetPalette(palid);
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
@@ -4848,6 +4904,9 @@ void CSprite256::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGa
 
 // 4250e4 (client: 427014)
 void CSprite256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     const uint16_t* pal = this->palette.GetPalette(palid);
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
@@ -4859,6 +4918,9 @@ void CSprite256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
 
 // 425330 (client: 427260)
 void CSprite256::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitLightRle8(x, y, frm->width, frm->height, frm->data, blevel);
@@ -4869,6 +4931,9 @@ void CSprite256::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int
 
 // 4252a0 (client: 4271d0)
 void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitRle8Blend(x, y, frm->width, frm->height, frm->data, ppalette->GetPalette(palid));
@@ -4879,6 +4944,9 @@ void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int frame, int palid
 
 // 42517a (client: 4270aa)
 void CSprite256::DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitRle8Blend(x, y, frm->width, frm->height, frm->data, this->palette.GetPalette(palid));
@@ -4889,6 +4957,9 @@ void CSprite256::DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode)
 
 // 425414 (client: 427344)
 void CSprite256::DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitLightRle8Tilt(x, y, frm->width, frm->height, frm->data, blevel, tilt);
@@ -4899,6 +4970,9 @@ void CSprite256::DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32
 
 // 425508 (client: 427438)
 void CSprite256::DrawIndexMask(int32_t x, int32_t y, int frame, uint32_t mv) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     BlitRle8IndexMask(x, y, frm->width, frm->height, frm->data, mv);
 }
@@ -4915,6 +4989,9 @@ CA16::CA16(const char* fname)
 
 // 428824 (client: 42a740)
 void CA16::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
 
     uint16_t* pal = (uint16_t*)palid;
@@ -4942,6 +5019,9 @@ CSprite16::CSprite16(const char* fname)
 // 424ddd (client: 426d0d)
 void CSprite16::DrawRle4(int32_t x, int32_t y, int frame, uint16_t* pcolor, int mode) {
     (void)mode;
+    if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
+        return;
+    }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     BlitRle4(x, y, frm->width, frm->height, frm->data, pcolor);
 }

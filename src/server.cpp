@@ -1246,18 +1246,16 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                             action.unit = this->GetScenarioScriptUnit(units_map, arg_value);
                             if (action.unit == nullptr) {
                                 valid = 0;
+                            } else if (action.unit->group != nullptr) {
+                                action.unit->group->order_state->active = 1;
                             }
                         } else {
                             action.multi = this->GetScenarioScriptUnit(units_map, arg_value);
                             if (action.multi == nullptr) {
                                 valid = 0;
+                            } else if (static_cast<Unit*>(action.multi)->group != nullptr) {
+                                static_cast<Unit*>(action.multi)->group->order_state->active = 1;
                             }
-                        }
-
-                        if (action.multi != nullptr && static_cast<Unit*>(action.multi)->group != nullptr) {
-                            static_cast<Unit*>(action.multi)->group->order_state->active = 1;
-                        } else if (action.unit != nullptr && action.unit->group != nullptr) {
-                            action.unit->group->order_state->active = 1;
                         }
 
                         has_unit = 1;
@@ -4858,6 +4856,19 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 // An empty book position (spell id 0) is skipped, and cast_spell keeps the last
                 // non-null spell when a later member lacks this spell (504ec1-504ef4).
                 if (u && u->spell_book && spell_id != 0) {
+                    if (u->casting_item != nullptr && u->casting_item->item_id.slot == item_slot::magic_item) {
+                        delete u->casting_item;
+                        u->casting_item = nullptr;
+                        if (u->queued_spell != nullptr && u->queued_spell != u->casting_spell &&
+                            u->spell_book->GetSpell(u->queued_spell->spell_id) != u->queued_spell) {
+                            delete u->queued_spell;
+                        }
+                        if (u->casting_spell != nullptr &&
+                            u->spell_book->GetSpell(u->casting_spell->spell_id) != u->casting_spell) {
+                            delete u->casting_spell;
+                            u->casting_spell = nullptr;
+                        }
+                    }
                     u->queued_spell = u->spell_book->GetSpell(spell_id);
                     if (u->queued_spell != nullptr) {
                         cast_spell = u->queued_spell;
@@ -5056,10 +5067,14 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
                 if (unit->casting_item != nullptr && unit->casting_item->item_id.slot == item_slot::magic_item) {
                     delete unit->casting_item;
-                    if (unit->queued_spell != nullptr && unit->queued_spell != unit->casting_spell) {
+                    if (unit->queued_spell != nullptr && unit->queued_spell != unit->casting_spell &&
+                        (unit->spell_book == nullptr || unit->spell_book->GetSpell(unit->queued_spell->spell_id) != unit->queued_spell)) {
                         delete unit->queued_spell;
                     }
-                    delete unit->casting_spell;
+                    if (unit->casting_spell != nullptr &&
+                        (unit->spell_book == nullptr || unit->spell_book->GetSpell(unit->casting_spell->spell_id) != unit->casting_spell)) {
+                        delete unit->casting_spell;
+                    }
                     unit->casting_item = nullptr;
                     unit->casting_spell = nullptr;
                     unit->queued_spell = nullptr;
@@ -6326,18 +6341,22 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     char lock_path[256];
                     lock_path[0] = '\0';
                     if (!player->login.empty()) {
-                        sprintf(chr_path, "%schr\\%s\\%u%u.a2c", g_Director->server_config.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
-                        sprintf(lock_path, "%schr\\%s\\lockflag", g_Director->server_config.chr_base.c_str(), player->login.c_str());
+                        snprintf(chr_path, sizeof(chr_path), "%schr\\%s\\%u%u.a2c", g_Director->server_config.chr_base.c_str(), player->login.c_str(), player->hat_player_id, player->flags);
+                        snprintf(lock_path, sizeof(lock_path), "%schr\\%s\\lockflag", g_Director->server_config.chr_base.c_str(), player->login.c_str());
                     } else {
-                        sprintf(chr_path, "%u%u.a2c", player->hat_player_id, player->flags);
+                        snprintf(chr_path, sizeof(chr_path), "%u%u.a2c", player->hat_player_id, player->flags);
                     }
 
                     DiskFile file;
                     TextFile lock_file;
                     if (lock_path[0] == '\0' || !file.Open(lock_path, BinaryFile::kRead)) {
                         if (file.Open(chr_path, BinaryFile::kRead)) {
-                            packet_data->count = file.GetLength();
-                            file.Read(packet_data->data, file.GetLength());
+                            uint32_t file_len = static_cast<uint32_t>(file.GetLength());
+                            if (file_len > sizeof(packet_data->data)) {
+                                file_len = sizeof(packet_data->data);
+                            }
+                            packet_data->count = file_len;
+                            file.Read(packet_data->data, file_len);
                             file.Close();
                             void* buf = malloc(packet_data->count);
                             memcpy(buf, packet_data->data, packet_data->count);

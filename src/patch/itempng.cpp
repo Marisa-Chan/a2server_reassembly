@@ -32,56 +32,72 @@ void PatchPngSprite::Draw(int32_t x, int32_t y, int frame, int palid, int mode) 
     (void)palid;
     (void)mode;
 
-    if (this->image->GetWidth() != 160 || this->image->GetHeight() != 240) {
+    if (this->image == nullptr || this->image->GetPixels() == nullptr ||
+        this->image->GetWidth() != 160 || this->image->GetHeight() != 240) {
+        return;
+    }
+    if (g_selDrawBitmap.lpSurface == nullptr || g_selDrawBitmap.lPitch <= 0 ||
+        g_selDrawBitmap.dwWidth == 0 || g_selDrawBitmap.dwHeight == 0) {
         return;
     }
 
-    uint16_t* upx = (uint16_t*)g_selDrawBitmap.lpSurface;
+    uint32_t max_w = (g_selDrawBitmap.dwWidth < 160u) ? (uint32_t)g_selDrawBitmap.dwWidth : 160u;
+    uint32_t pitch_px = (uint32_t)(g_selDrawBitmap.lPitch / 2);
+    if (max_w > pitch_px) {
+        max_w = pitch_px;
+    }
+    uint32_t max_h = (g_selDrawBitmap.dwHeight < 240u) ? (uint32_t)g_selDrawBitmap.dwHeight : 240u;
+
+    uint8_t* dst_base = (uint8_t*)g_selDrawBitmap.lpSurface;
     uint32_t* px = this->image->GetPixels();
-    for (uint32_t i = 0; i < 160 * 240; i++) {
-        uint32_t src_color = px[i];
-        // lodepng byte order R,G,B,A packed little-endian: A<<24|B<<16|G<<8|R.
-        uint8_t src_r = (src_color & 0x000000FF) >> 3;
-        uint8_t src_g = (src_color & 0x0000FF00) >> 10;
-        uint8_t src_b = (src_color & 0x00FF0000) >> 19;
-        uint8_t src_a = (src_color & 0xFF000000) >> 24;
+    for (uint32_t row = 0; row < max_h; row++) {
+        uint16_t* dst_row = (uint16_t*)(dst_base + (size_t)row * g_selDrawBitmap.lPitch);
+        const uint32_t* src_row = px + (size_t)row * 160;
+        for (uint32_t col = 0; col < max_w; col++) {
+            uint32_t src_color = src_row[col];
+            // lodepng byte order R,G,B,A packed little-endian: A<<24|B<<16|G<<8|R.
+            uint8_t src_r = (src_color & 0x000000FF) >> 3;
+            uint8_t src_g = (src_color & 0x0000FF00) >> 10;
+            uint8_t src_b = (src_color & 0x00FF0000) >> 19;
+            uint8_t src_a = (src_color & 0xFF000000) >> 24;
 
-        if (src_a < 1) {
-            continue;
+            if (src_a < 1) {
+                continue;
+            }
+
+            uint16_t dst_color = dst_row[col];
+            uint8_t dst_r = (dst_color & 0xF800) >> 11;
+            uint8_t dst_g = (dst_color & 0x07E0) >> 5;
+            uint8_t dst_b = (dst_color & 0x001F);
+            // max for blue&red = 31.0
+            // max for green = 63.0
+
+            uint8_t out_r;
+            uint8_t out_g;
+            uint8_t out_b;
+
+            if (src_a != 255) {
+                double alpha = (double)src_a / 255.0;
+                double Fout_r = (src_r * alpha) + (dst_r * (1.0 - alpha));
+                double Fout_g = (src_g * alpha) + (dst_g * (1.0 - alpha));
+                double Fout_b = (src_b * alpha) + (dst_b * (1.0 - alpha));
+
+                // Unlike PatchImage::DisplayEx, the manager clamps to >= 1 here so
+                // a blended pixel can never become color 0 (transparent).
+                out_r = max(min((uint8_t)Fout_r, 0x1F), 1);
+                out_g = max(min((uint8_t)Fout_g, 0x3F), 1);
+                out_b = max(min((uint8_t)Fout_b, 0x1F), 1);
+            } else {
+                out_r = max(src_r, 1);
+                out_g = max(src_g, 1);
+                out_b = max(src_b, 1);
+            }
+
+            dst_color = ((uint16_t)(out_r & 0x1F) << 11);
+            dst_color |= ((uint16_t)(out_g & 0x3F) << 5);
+            dst_color |= out_b;
+            dst_row[col] = dst_color;
         }
-
-        uint16_t dst_color = upx[i];
-        uint8_t dst_r = (dst_color & 0xF800) >> 11;
-        uint8_t dst_g = (dst_color & 0x07E0) >> 5;
-        uint8_t dst_b = (dst_color & 0x001F);
-        // max for blue&red = 31.0
-        // max for green = 63.0
-
-        uint8_t out_r;
-        uint8_t out_g;
-        uint8_t out_b;
-
-        if (src_a != 255) {
-            double alpha = (double)src_a / 255.0;
-            double Fout_r = (src_r * alpha) + (dst_r * (1.0 - alpha));
-            double Fout_g = (src_g * alpha) + (dst_g * (1.0 - alpha));
-            double Fout_b = (src_b * alpha) + (dst_b * (1.0 - alpha));
-
-            // Unlike PatchImage::DisplayEx, the manager clamps to >= 1 here so
-            // a blended pixel can never become color 0 (transparent).
-            out_r = max(min((uint8_t)Fout_r, 0x1F), 1);
-            out_g = max(min((uint8_t)Fout_g, 0x3F), 1);
-            out_b = max(min((uint8_t)Fout_b, 0x1F), 1);
-        } else {
-            out_r = max(src_r, 1);
-            out_g = max(src_g, 1);
-            out_b = max(src_b, 1);
-        }
-
-        dst_color = ((uint16_t)(out_r & 0x1F) << 11);
-        dst_color |= ((uint16_t)(out_g & 0x3F) << 5);
-        dst_color |= out_b;
-        upx[i] = dst_color;
     }
 }
 
@@ -90,21 +106,36 @@ void PatchPngSprite::DrawIndexMask(int32_t x, int32_t y, int frame, uint32_t mv)
     (void)y;
     (void)frame;
 
-    if (this->image->GetWidth() != 160 || this->image->GetHeight() != 240) {
+    if (this->image == nullptr || this->image->GetPixels() == nullptr ||
+        this->image->GetWidth() != 160 || this->image->GetHeight() != 240) {
+        return;
+    }
+    if (g_selDrawBitmap.lpSurface == nullptr || g_selDrawBitmap.lPitch <= 0 ||
+        g_selDrawBitmap.dwWidth == 0 || g_selDrawBitmap.dwHeight == 0) {
         return;
     }
 
-    uint8_t* upx = (uint8_t*)g_selDrawBitmap.lpSurface;
+    uint32_t max_w = (g_selDrawBitmap.dwWidth < 160u) ? (uint32_t)g_selDrawBitmap.dwWidth : 160u;
+    if (max_w > (uint32_t)g_selDrawBitmap.lPitch) {
+        max_w = (uint32_t)g_selDrawBitmap.lPitch;
+    }
+    uint32_t max_h = (g_selDrawBitmap.dwHeight < 240u) ? (uint32_t)g_selDrawBitmap.dwHeight : 240u;
+
+    uint8_t* dst_base = (uint8_t*)g_selDrawBitmap.lpSurface;
     uint32_t* px = this->image->GetPixels();
-    for (uint32_t i = 0; i < 160 * 240; i++) {
-        uint32_t src_color = px[i];
-        uint8_t src_a = (src_color & 0xFF000000) >> 24;
+    for (uint32_t row = 0; row < max_h; row++) {
+        uint8_t* dst_row = dst_base + (size_t)row * g_selDrawBitmap.lPitch;
+        const uint32_t* src_row = px + (size_t)row * 160;
+        for (uint32_t col = 0; col < max_w; col++) {
+            uint32_t src_color = src_row[col];
+            uint8_t src_a = (src_color & 0xFF000000) >> 24;
 
-        if (src_a < 127) {
-            continue;
+            if (src_a < 127) {
+                continue;
+            }
+
+            dst_row[col] = (uint8_t)mv;
         }
-
-        upx[i] = (uint8_t)mv;
     }
 }
 

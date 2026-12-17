@@ -66,9 +66,10 @@ PatchImage::PatchImage(const char* filename) {
         uint16_t bpp = buffer[28] | ((uint16_t)buffer[29] << 8);
         uint32_t compression = buffer[30] | (buffer[31] << 8) | (buffer[32] << 16) | ((uint32_t)buffer[33] << 24);
 
-        if (header_size >= 40 && bmp_w > 0 && bmp_h > 0 && compression == 0 && (bpp == 24 || bpp == 32)) {
-            uint32_t src_stride = ((uint32_t)bmp_w * bpp / 8u + 3u) & ~3u;
-            if ((uint64_t)data_offset + (uint64_t)src_stride * (uint64_t)bmp_h <= (uint64_t)length) {
+        if (header_size >= 40 && bmp_w > 0 && bmp_h > 0 && compression == 0 && (bpp == 24 || bpp == 32) &&
+            (uint64_t)bmp_w * (uint64_t)bmp_h <= 16777216u) {
+            uint64_t src_stride = (((uint64_t)bmp_w * bpp) / 8u + 3u) & ~3ull;
+            if ((uint64_t)data_offset + src_stride * (uint64_t)bmp_h <= (uint64_t)length) {
                 width = (uint32_t)bmp_w;
                 height = (uint32_t)bmp_h;
                 decoded = (uint8_t*)malloc((size_t)width * height * 4);
@@ -118,61 +119,94 @@ void PatchImage::Display(int16_t x, int16_t y) {
 }
 
 void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16_t w, int16_t h, bool no_alpha) {
-    if (this->myPixels == nullptr) {
+    if (this->myPixels == nullptr || g_IsServer != 0) {
         return;
     }
-    if (g_IsServer != 0) {
+    if (g_selDrawBitmap.lpSurface == nullptr || g_selDrawBitmap.lPitch <= 0 || g_selDrawBitmap.dwHeight == 0) {
         return;
     }
 
     uint16_t* pPixels = (uint16_t*)g_selDrawBitmap.lpSurface;
     uint32_t pPitch = g_selDrawBitmap.lPitch;
+    int32_t pTotalWidth = pPitch / 2;
+    int32_t surf_w = (g_selDrawBitmap.dwWidth > 0 && (int32_t)g_selDrawBitmap.dwWidth < pTotalWidth)
+        ? (int32_t)g_selDrawBitmap.dwWidth
+        : pTotalWidth;
+    int32_t surf_h = (int32_t)g_selDrawBitmap.dwHeight;
 
-    if (x < 0) {
-        int16_t oldX = x;
-        x = 0;
-        inX = -oldX;
+    int32_t dx = x;
+    int32_t dy = y;
+    int32_t sx = inX;
+    int32_t sy = inY;
+    int32_t cw = w;
+    int32_t ch = h;
+
+    if (dx < 0) {
+        sx -= dx;
+        cw += dx;
+        dx = 0;
+    }
+    if (dy < 0) {
+        sy -= dy;
+        ch += dy;
+        dy = 0;
+    }
+    if (sx < 0) {
+        dx -= sx;
+        cw += sx;
+        sx = 0;
+    }
+    if (sy < 0) {
+        dy -= sy;
+        ch += sy;
+        sy = 0;
+    }
+    if (cw <= 0 || ch <= 0) {
+        return;
     }
 
-    if (y < 0) {
-        int16_t oldY = y;
-        y = 0;
-        inY = -oldY;
+    if (sx >= (int32_t)this->myWidth || sy >= (int32_t)this->myHeight) {
+        return;
     }
-
-    if (inX + w > (int16_t)this->myWidth) {
-        w = (int16_t)this->myWidth - inX;
+    if (sx + cw > (int32_t)this->myWidth) {
+        cw = (int32_t)this->myWidth - sx;
     }
-    if (inY + h > (int16_t)this->myHeight) {
-        h = (int16_t)this->myHeight - inY;
+    if (sy + ch > (int32_t)this->myHeight) {
+        ch = (int32_t)this->myHeight - sy;
     }
 
     const Rect& pRect = g_ScreenSize;
-    if (x > pRect.right || y > pRect.bottom) {
+    int32_t max_right = (pRect.right < surf_w) ? pRect.right : surf_w;
+    int32_t max_bottom = (pRect.bottom < surf_h) ? pRect.bottom : surf_h;
+    if (dx >= max_right || dy >= max_bottom) {
         return;
     }
-    if (x + w < pRect.left || y + h < pRect.top) {
+    if (dx + cw > max_right) {
+        cw = max_right - dx;
+    }
+    if (dy + ch > max_bottom) {
+        ch = max_bottom - dy;
+    }
+    if (cw <= 0 || ch <= 0) {
         return;
     }
 
-    int32_t pTotalWidth = pPitch / 2;
-    int32_t inBorderLeft = x;
-    int32_t inBorderRight = pTotalWidth - (w + inBorderLeft);
-
+    int32_t inBorderLeft = dx;
+    int32_t inBorderRight = pTotalWidth - (cw + inBorderLeft);
     if (inBorderLeft < 0 || inBorderRight < 0) {
         return;
     }
 
-    int32_t rBorderLeft = inX;
-    int32_t rBorderRight = (int32_t)this->myWidth - (w + rBorderLeft);
+    int32_t rBorderLeft = sx;
+    int32_t rBorderRight = (int32_t)this->myWidth - (cw + rBorderLeft);
     uint32_t* rPixels = this->myPixels;
 
-    pPixels += (size_t)y * pTotalWidth;
-    rPixels += (size_t)inY * this->myWidth;
-    for (int32_t row = 0; row < h; row++) {
+    pPixels += (size_t)dy * pTotalWidth;
+    rPixels += (size_t)sy * this->myWidth;
+    for (int32_t row = 0; row < ch; row++) {
         rPixels += rBorderLeft;
         pPixels += inBorderLeft;
-        for (int32_t col = 0; col < w; col++) {
+        for (int32_t col = 0; col < cw; col++) {
             uint32_t src_color = *rPixels++;
             // lodepng byte order R,G,B,A packed little-endian: A<<24|B<<16|G<<8|R.
             uint8_t src_r = (src_color & 0x000000FF) >> 3;

@@ -2346,6 +2346,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     wnd->vis_ordertoolbar->MsgProc(VIS_MSG_ORDERS_CLEAR, 0, 0);
                 }
 
+                if (this->hovered_unit == (CUnit*)obj) {
+                    this->hovered_unit = nullptr;
+                    this->hovered_unit_id = 0;
+                }
+                if (this->primary_selected_object == obj) {
+                    this->primary_selected_object = nullptr;
+                }
                 delete obj;
             }
 
@@ -2630,9 +2637,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             this->quest_map->RemovePlayerQuests(0);
 
-            uint32_t quest_count = (packet_terrain->count >= 1) ? packet_terrain->buf[0] : 0;
+            uint32_t max_words = (packet_terrain->count <= 65536) ? packet_terrain->count : 65536;
+            uint32_t quest_count = (max_words >= 1) ? packet_terrain->buf[0] : 0;
+            uint32_t max_quests = (max_words >= 1) ? ((max_words - 1) / 0xF) : 0;
+            if (quest_count > max_quests) {
+                quest_count = max_quests;
+            }
             uint16_t* dat = packet_terrain->buf + 1;
-            bool has_progress = (quest_count > 0 && packet_terrain->count >= 1 + quest_count * 0xF + quest_count * 2);
+            bool has_progress = (quest_count > 0 && max_words >= 1 + quest_count * 0xF + quest_count * 2);
             const uint8_t* progress_ptr = reinterpret_cast<const uint8_t*>(packet_terrain->buf + 1 + quest_count * 0xF);
 
             for (uint32_t i = 0; i < quest_count; i++) {
@@ -2665,8 +2677,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if (tavern) {
                     tavern->quest_map->RemovePlayerQuests(0);
 
+                    uint32_t max_words = (packet_terrain->count <= 65536) ? packet_terrain->count : 65536;
+                    uint32_t inn_quest_count = (max_words >= 1) ? packet_terrain->buf[0] : 0;
+                    uint32_t max_inn_quests = (max_words >= 1) ? ((max_words - 1) / 0xF) : 0;
+                    if (inn_quest_count > max_inn_quests) {
+                        inn_quest_count = max_inn_quests;
+                    }
                     uint16_t* dat = packet_terrain->buf + 1;
-                    for (int i = 0; i < packet_terrain->buf[0]; i++) {
+                    for (uint32_t i = 0; i < inn_quest_count; i++) {
                         Quest* qwa = tavern->quest_map->CreateQuest(*dat);
                         dat++;
 
@@ -2690,7 +2708,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case FILE_CHUNK: {
-            std::string fname = std::string((const char*)packet_file->preamble) + ".tmp";
+            char preamble_buf[sizeof(packet_file->preamble) + 1];
+            memcpy(preamble_buf, packet_file->preamble, sizeof(packet_file->preamble));
+            preamble_buf[sizeof(packet_file->preamble)] = '\0';
+            std::string preamble_str(preamble_buf);
+            std::string fname = preamble_str + ".tmp";
 #ifdef A2CLIENT
             // Tangar MAP_CFileOpen1/2 (client 40E0E3/40E0C9): both chunk-write
             // opens use the maps\-prefixed path.
@@ -2703,7 +2725,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     LockBackSurface();
                     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
 
-                    std::string cstr = std::string(TxtFile::AllLines[0x16b]) + " " + (const char*)packet_file->preamble;
+                    std::string cstr = std::string(TxtFile::AllLines[0x16b]) + " " + preamble_str;
                     g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, cstr.c_str(), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack);
 
                     UnlockBackSurface();
@@ -2718,14 +2740,16 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
 
                 fl.Seek(packet_file->offset, 0);
-                fl.Write(packet_file->var_data, packet_file->count);
+                uint32_t chunk_len = (packet_file->count <= sizeof(packet_file->var_data)) ? packet_file->count : static_cast<uint32_t>(sizeof(packet_file->var_data));
+                fl.Write(packet_file->var_data, chunk_len);
                 fl.Close();
 
                 LockBackSurface();
                 FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
 
                 std::string progress_str;
-                progress_str = StrFormat(TxtFile::AllLines[0x16c], (int32_t)(packet_file->offset + packet_file->count) * 100 / (int32_t)packet_file->total_length);
+                int32_t pct = (packet_file->total_length > 0) ? (int32_t)(packet_file->offset + chunk_len) * 100 / (int32_t)packet_file->total_length : 100;
+                progress_str = StrFormat(TxtFile::AllLines[0x16c], pct);
                 g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, progress_str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
 
                 UnlockBackSurface();
@@ -2745,12 +2769,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 // Tangar MAP_loadFromServer (client 40E2BA): the finished
                 // download replaces any old copy under maps\ (plain
                 // DeleteFile + MoveFile, no exceptions).
-                std::string final_name = TangarMapsPath((const char*)packet_file->preamble);
+                std::string final_name = TangarMapsPath(preamble_str);
                 FsReplaceFile(fname.c_str(), final_name.c_str());
 #else
                 std::error_code ec;
-                std::filesystem::remove((const char*)packet_file->preamble, ec);
-                std::filesystem::rename(fname.c_str(), (const char*)packet_file->preamble, ec);
+                std::filesystem::remove(preamble_str, ec);
+                std::filesystem::rename(fname.c_str(), preamble_str, ec);
 #endif
 
                 this->SendRequestMapInfo();
@@ -3463,6 +3487,7 @@ void VisPlayingArea::UpdateSelectionState() {
 
     MainWindow* mwnd = GetMainWindow();
     this->selected_object_count = 0;
+    this->primary_selected_object = nullptr;
     this->selection_flags = SEL_NONE;
     this->selected_available_spell_mask = 0;
     this->active_spell_effect_mask = 0;
@@ -5438,6 +5463,7 @@ void VisPlayingArea::UpdateMapCursor() {
         uint32_t avail = hover_updated ? cached_avail : this->UpdateMouseHover();
         cursor = wnd->item_cursor;
         if (wnd->dialogsMask == DIALOG_MASK_INGAME && this->selected_object_count == 1 &&
+            dynamic_cast<const CUnit*>(this->primary_selected_object) != nullptr &&
             (((CUnit*)this->primary_selected_object)->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0 &&
             this->primary_selected_object->map_player == this->my_main_unit) {
             int32_t tile_x = (g_mousept.GetX() >> 5) + this->view_x;
@@ -6944,7 +6970,10 @@ CUnit* VisPlayingArea::PickVoiceUnit() {
         if (!obj->IsSelected() || obj->hp <= 0) {
             continue;
         }
-        CUnit* unit = (CUnit*)obj;
+        CUnit* unit = dynamic_cast<CUnit*>(obj);
+        if (unit == nullptr) {
+            continue;
+        }
         if ((unit->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
             primary.push_back(unit);
         } else if (primary.empty() && (unit->unitFlags & UNIT_FLAG_CREATURE) != 0) {
@@ -7363,6 +7392,13 @@ void VisPlayingArea::UpdateWorld() {
             this->order_mode = ORDER_MODE_NONE;
             wnd->vis_spellbook->ClearSpellSelection();
             wnd->vis_ordertoolbar->MsgProc(VIS_MSG_ORDERS_CLEAR, 0, 0);
+        }
+        if (this->hovered_unit == (CUnit*)obj) {
+            this->hovered_unit = nullptr;
+            this->hovered_unit_id = 0;
+        }
+        if (this->primary_selected_object == obj) {
+            this->primary_selected_object = nullptr;
         }
         delete obj;
     }
@@ -8627,6 +8663,7 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
             }
             ids.push_back(key);
         }
+        bool removed_any = !ids.empty();
         while (!ids.empty()) {
             CGameObject* obj = nullptr;
             MapLookup(this->objects, ids[0], obj);
@@ -8635,9 +8672,19 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
 #ifdef A2CLIENT
                 TakeDamage::RemoveDamagesFor(&this->damage_labels, (CUnit*)obj);
 #endif
+                if (this->hovered_unit == (CUnit*)obj) {
+                    this->hovered_unit = nullptr;
+                    this->hovered_unit_id = 0;
+                }
+                if (this->primary_selected_object == obj) {
+                    this->primary_selected_object = nullptr;
+                }
                 delete obj;
             }
             VecRemoveAt(ids, 0);
+        }
+        if (removed_any) {
+            this->UpdateSelectionState();
         }
     } else {
         Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;

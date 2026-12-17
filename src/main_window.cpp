@@ -4444,16 +4444,16 @@ int MainWindow::RunSessionBootstrap(int mode) {
         this->PopUpScreen(this->vis_serverscreen);
     }
 
-    char buf[128];
+    std::string map_buf;
     if (this->sessionMode == SESSION_LOCAL_BATTLE && mode == 0) {
-        sprintf(buf, "%d.alm", ScenarioGetCurrentLocation()->GetId());
+        map_buf = StrFormat("%d.alm", ScenarioGetCurrentLocation()->GetId());
     } else {
-        strcpy(buf, this->current_map_name.c_str());
+        map_buf = this->current_map_name;
     }
 
     if (mode == 0 && this->serverBootstrapEnabled != 0) {
         g_Director->server->map_loaded = 0;
-        g_Director->server->LoadGame(buf);
+        g_Director->server->LoadGame(map_buf.c_str());
     }
 
     if (this->sessionMode != SESSION_SERVER) {
@@ -4558,8 +4558,9 @@ int MainWindow::RunSessionBootstrap(int mode) {
             }
         }
 
+        char buf[128];
         for (int i = 0; i < 10; i++) {
-            sprintf(buf, "Group%d", i);
+            snprintf(buf, sizeof(buf), "Group%d", i);
 
             grp_ids.clear();
             reg.GetInt16Array("Objects", buf, &grp_ids);
@@ -4590,7 +4591,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
         for (int i = 0; i < IntSize(proj_ids); i++) {
             CProjectile* proj = new CProjectile();
 
-            sprintf(buf, "Prj%d", proj_ids[i]);
+            snprintf(buf, sizeof(buf), "Prj%d", proj_ids[i]);
             proj->x_pos = reg.GetInt(buf, "x", proj->x_pos);
             proj->y_pos = reg.GetInt(buf, "y", proj->y_pos);
             proj->z_pos = reg.GetInt(buf, "z", proj->z_pos);
@@ -4652,10 +4653,11 @@ int MainWindow::RunSessionBootstrap(int mode) {
     }
 
     if (this->sessionMode == SESSION_LOCAL_BATTLE) {
+        char buf[128];
 #ifdef A2CLIENT
-        sprintf(buf, tangar_locale::mission_fmt, ScenarioGetCurrentLocation()->GetId());
+        snprintf(buf, sizeof(buf), tangar_locale::mission_fmt, ScenarioGetCurrentLocation()->GetId());
 #else
-        sprintf(buf, "main\\text\\mission%d.txt", ScenarioGetCurrentLocation()->GetId());
+        snprintf(buf, sizeof(buf), "main\\text\\mission%d.txt", ScenarioGetCurrentLocation()->GetId());
 #endif
         ReadFileToString(buf, &g_MissionText);
         MissionGetBriefing(&g_MissionBriefing);

@@ -617,13 +617,19 @@ TokenEntry::TokenEntry(uint8_t** data, int id1) {
         this->mods_count = pkt->mods_count;
     }
 
+    uint32_t pkt_data_len = (pkt != nullptr) ? pkt->data_len : 0;
+
     if (!wire_flags.is_compact_count) {
         if (!wire_flags.has_magic_effects) {
             this->count = *(uint16_t*)pdata;
             pdata += 2;
 
-            this->mods = malloc(this->mods_size);
-            memcpy(this->mods, pkt->data, this->mods_size);
+            if (this->mods_size > 0) {
+                this->mods = malloc(this->mods_size);
+                if (pkt != nullptr && pkt_data_len > 0) {
+                    memcpy(this->mods, pkt->data, pkt_data_len);
+                }
+            }
         } else {
             int esz = wire_flags.effect_pair_count;
             this->mods_count += esz + 1;
@@ -633,24 +639,34 @@ TokenEntry::TokenEntry(uint8_t** data, int id1) {
             pdata += 4;
 
             this->mods = malloc(this->mods_size);
-            memcpy(this->mods, pkt->data, this->mods_size);
+            if (pkt != nullptr && pkt_data_len > 0) {
+                memcpy(this->mods, pkt->data, pkt_data_len);
+            }
 
-            uint8_t* ot = (uint8_t*)this->mods + pkt->data_len;
+            uint8_t* ot = (uint8_t*)this->mods + pkt_data_len;
             ot[0] = modifier::wire_effects_delimiter;
             ot[1] = 0;
-            memcpy(ot + 2, pdata, esz * 2);
+            if (esz > 0) {
+                memcpy(ot + 2, pdata, esz * 2);
+            }
 
             pdata += esz * 2;
 
-            memcpy((uint8_t *)this->mods + 1, &local_18, 4);
+            if (this->mods_size >= 5) {
+                memcpy((uint8_t*)this->mods + 1, &local_18, 4);
+            }
 
             this->flg &= (ItemWireFlags::FLAG_MAGIC_EFFECTS | ItemWireFlags::FLAG_NEWLY_PICKED);
             this->count = 1;
         }
     } else {
         this->count = wire_flags.compact_count;
-        this->mods = malloc(this->mods_size);
-        memcpy(this->mods, pkt->data, this->mods_size);
+        if (this->mods_size > 0) {
+            this->mods = malloc(this->mods_size);
+            if (pkt != nullptr && pkt_data_len > 0) {
+                memcpy(this->mods, pkt->data, pkt_data_len);
+            }
+        }
         this->flg &= ItemWireFlags::FLAG_NEWLY_PICKED;
     }
 
