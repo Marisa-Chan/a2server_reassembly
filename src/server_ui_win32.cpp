@@ -567,7 +567,16 @@ void Win32ServerUI::ActionExecuteConsoleInput(const char* text_cp866) {
     if (text_cp866 == nullptr) {
         return;
     }
-    if (ServerRunner* tenant = this->ActiveTenant()) {
+    if (this->IsHatTabSelected() && this->multi_host_ != nullptr) {
+        std::string copy(text_cp866);
+        const size_t tenant_count = this->multi_host_->TenantCount();
+        for (size_t i = 0; i < tenant_count; ++i) {
+            ServerRunner* tenant = this->multi_host_->GetTenant(i);
+            if (tenant != nullptr) {
+                tenant->PostCommand([copy](ServerControls& c) { c.ExecuteConsoleInput(copy.c_str()); });
+            }
+        }
+    } else if (ServerRunner* tenant = this->ActiveTenant()) {
         std::string copy(text_cp866);
         tenant->PostCommand([copy](ServerControls& c) { c.ExecuteConsoleInput(copy.c_str()); });
     } else if (this->controls_ != nullptr) {
@@ -1500,7 +1509,7 @@ void Win32ServerUI::SelectTenant(size_t index) {
         ::SendMessageA(this->players_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
     }
     if (this->command_edit_hwnd_ != nullptr) {
-        ::EnableWindow(this->command_edit_hwnd_, is_hat ? FALSE : TRUE);
+        ::EnableWindow(this->command_edit_hwnd_, (!is_hat || this->multi_host_->TenantCount() > 0) ? TRUE : FALSE);
     }
     if (this->next_map_button_hwnd_ != nullptr) {
         ::SetWindowTextA(this->next_map_button_hwnd_, is_hat ? "Next map (all)" : "Next map");
