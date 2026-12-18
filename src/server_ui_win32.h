@@ -130,6 +130,7 @@ private:
     void RefreshHatServerDetailsFromCache();
     void DrainHatLogs();
     void UpdateMultiTenantTabLabels();
+    void DrawTenantTabItem(const DRAWITEMSTRUCT* dis) const;
 
     ServerControls* controls_ = nullptr;
     MultiTenantHost* multi_host_ = nullptr;
@@ -156,6 +157,7 @@ private:
     std::string last_player_details_text_;
     bool players_list_dirty_ = true;
     std::vector<std::string> cached_tab_labels_;
+    std::vector<bool> cached_tab_has_players_;
     std::vector<ServerPlayerEntry> cached_players_;
     std::unordered_map<uint16_t, ServerPlayerDetails> cached_player_details_;
     std::vector<std::string> cached_hat_server_labels_;

@@ -600,6 +600,7 @@ void Win32ServerUI::Destroy() {
     this->map_status_label_hwnd_ = nullptr;
     this->command_edit_hwnd_ = nullptr;
     this->cached_tab_labels_.clear();
+    this->cached_tab_has_players_.clear();
 }
 
 void Win32ServerUI::Show(int32_t cmd_show) {
@@ -674,7 +675,7 @@ void Win32ServerUI::CreateChildControls() {
     if (this->multi_host_ != nullptr && this->TotalTabCount() > 0) {
         this->tenant_tab_hwnd_ = ::CreateWindowExA(
             0, WC_TABCONTROLA, "",
-            WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS,
+            WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS | TCS_OWNERDRAWFIXED,
             0, 0, 0, 0,
             this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdTenantTabBar)), hinst, nullptr);
         if (this->tenant_tab_hwnd_ != nullptr) {
@@ -741,8 +742,10 @@ void Win32ServerUI::UpdateMultiTenantTabLabels() {
 
     int32_t existing = static_cast<int32_t>(::SendMessageA(this->tenant_tab_hwnd_, TCM_GETITEMCOUNT, 0, 0));
     std::vector<std::string> labels;
+    std::vector<bool> has_players;
     if (this->hat_runner_ != nullptr) {
         labels.push_back("HAT");
+        has_players.push_back(false);
     }
     const size_t tenant_count = this->multi_host_->TenantCount();
     for (size_t i = 0; i < tenant_count; ++i) {
@@ -757,29 +760,83 @@ void Win32ServerUI::UpdateMultiTenantTabLabels() {
         labels.push_back((sid != 0)
             ? StrFormat("s%u [%zu]", sid, player_count)
             : StrFormat("s#%zu [%zu]", i + 1, player_count));
+        has_players.push_back(player_count > 0);
     }
 
-    if (static_cast<size_t>(existing) == labels.size() && labels == this->cached_tab_labels_) {
+    if (static_cast<size_t>(existing) == labels.size() &&
+        labels == this->cached_tab_labels_ &&
+        has_players == this->cached_tab_has_players_) {
         return;
     }
 
-    for (size_t i = 0; i < labels.size(); ++i) {
+    std::vector<std::string> prev_labels = std::move(this->cached_tab_labels_);
+    std::vector<bool> prev_has_players = std::move(this->cached_tab_has_players_);
+    this->cached_tab_labels_ = std::move(labels);
+    this->cached_tab_has_players_ = std::move(has_players);
+
+    bool highlight_changed = false;
+    for (size_t i = 0; i < this->cached_tab_labels_.size(); ++i) {
         const bool is_existing = (static_cast<int32_t>(i) < existing);
-        if (is_existing && i < this->cached_tab_labels_.size() && labels[i] == this->cached_tab_labels_[i]) {
+        const bool label_same = is_existing && i < prev_labels.size() && this->cached_tab_labels_[i] == prev_labels[i];
+        const bool highlight_same = is_existing && i < prev_has_players.size() && this->cached_tab_has_players_[i] == prev_has_players[i];
+        if (!highlight_same) {
+            highlight_changed = true;
+        }
+        if (label_same) {
             continue;
         }
         TCITEMA item = {};
         item.mask = TCIF_TEXT;
-        item.pszText = const_cast<char*>(labels[i].c_str());
+        item.pszText = const_cast<char*>(this->cached_tab_labels_[i].c_str());
         if (is_existing) {
             ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
         } else {
             ::SendMessageA(this->tenant_tab_hwnd_, TCM_INSERTITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
         }
     }
-    this->cached_tab_labels_ = std::move(labels);
     if (existing == 0 && !this->cached_tab_labels_.empty()) {
         ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETCURSEL, static_cast<WPARAM>(this->active_tenant_index_), 0);
+    }
+    if (highlight_changed) {
+        ::InvalidateRect(this->tenant_tab_hwnd_, nullptr, FALSE);
+    }
+}
+
+void Win32ServerUI::DrawTenantTabItem(const DRAWITEMSTRUCT* dis) const {
+    if (dis == nullptr || dis->hDC == nullptr) {
+        return;
+    }
+
+    const size_t idx = static_cast<size_t>(dis->itemID);
+    const bool is_selected = (dis->itemState & ODS_SELECTED) != 0;
+    const bool has_players = (idx < this->cached_tab_has_players_.size()) && this->cached_tab_has_players_[idx];
+
+    COLORREF bg_color = 0;
+    COLORREF text_color = 0;
+    if (has_players) {
+        bg_color = is_selected ? RGB(168, 232, 168) : RGB(210, 242, 210);
+        text_color = is_selected ? RGB(10, 50, 10) : RGB(15, 65, 15);
+    } else {
+        bg_color = is_selected ? ::GetSysColor(COLOR_WINDOW) : ::GetSysColor(COLOR_BTNFACE);
+        text_color = is_selected ? ::GetSysColor(COLOR_WINDOWTEXT) : ::GetSysColor(COLOR_BTNTEXT);
+    }
+
+    RECT rc = dis->rcItem;
+    COLORREF prev_bk_color = ::SetBkColor(dis->hDC, bg_color);
+    ::ExtTextOutA(dis->hDC, 0, 0, ETO_OPAQUE, &rc, nullptr, 0, nullptr);
+    ::SetBkColor(dis->hDC, prev_bk_color);
+
+    if (idx < this->cached_tab_labels_.size()) {
+        int32_t prev_bk_mode = ::SetBkMode(dis->hDC, TRANSPARENT);
+        COLORREF prev_text_color = ::SetTextColor(dis->hDC, text_color);
+        ::DrawTextA(
+            dis->hDC,
+            this->cached_tab_labels_[idx].c_str(),
+            -1,
+            &rc,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        ::SetTextColor(dis->hDC, prev_text_color);
+        ::SetBkMode(dis->hDC, prev_bk_mode);
     }
 }
 
@@ -1155,6 +1212,15 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         }
         return ::DefWindowProcA(hwnd, message, wParam, lParam);
 
+    case WM_DRAWITEM: {
+        const DRAWITEMSTRUCT* dis = reinterpret_cast<const DRAWITEMSTRUCT*>(lParam);
+        if (dis != nullptr && dis->CtlType == ODT_TAB && static_cast<int32_t>(dis->CtlID) == kCtrlIdTenantTabBar) {
+            self->DrawTenantTabItem(dis);
+            return TRUE;
+        }
+        return ::DefWindowProcA(hwnd, message, wParam, lParam);
+    }
+
     case WM_NOTIFY: {
         NMHDR* hdr = reinterpret_cast<NMHDR*>(lParam);
         if (hdr != nullptr && self->tenant_tab_hwnd_ != nullptr &&
@@ -1257,6 +1323,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self->map_status_label_hwnd_ = nullptr;
         self->command_edit_hwnd_ = nullptr;
         self->cached_tab_labels_.clear();
+        self->cached_tab_has_players_.clear();
         ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, 0);
         if (owner != nullptr) {
             owner->m_hWnd = nullptr;
