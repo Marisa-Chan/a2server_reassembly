@@ -10,6 +10,7 @@
 #include "circle.h"
 #include "thresholds.h"
 #include "relic.h"
+#include "patch/build_version.h"
 
 void H_Quit()
 {
@@ -210,7 +211,8 @@ bool H_Init(int argc, char* argv[])
     }
     if(exit_) return false;
 
-    Printf(LOG_Info, "[HC] Red Hat (v1.3) started.\n");
+    Printf(LOG_Info, "[HC] Red Hat (version: %s) started.\n",
+           (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
 
     Net_Init();
 

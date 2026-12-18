@@ -11,6 +11,7 @@
 #include "config.h"
 #include "listener.h"
 #include "login.h"
+#include "patch/build_version.h"
 #include "relic.h"
 #include "server.h"
 #include "sql.h"
@@ -148,7 +149,8 @@ bool HatRunner::Initialize(std::string* error_out) {
         Printf(LOG_Warning, "[HC] Unable to hat-unlock all logins.\n");
     }
 
-    Printf(LOG_Info, "[HC] Red Hat (v1.3) started.\n");
+    Printf(LOG_Info, "[HC] Red Hat (version: %s) started.\n",
+           (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
 
     std::string net_err;
     if (!Net_InitEx(this->options_.init_winsock, &net_err)) {

@@ -39,12 +39,33 @@ FetchContent_MakeAvailable(SDL3)
 
 cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
 
+cmake_path(SET GEN_VERSION_SCRIPT NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../tool/gen_version.cmake")
+set(BUILD_VERSION_CPP "${CMAKE_CURRENT_BINARY_DIR}/generated/build_version.cpp")
+
+execute_process(
+  COMMAND "${CMAKE_COMMAND}"
+    "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+    "-DOUT_FILE=${BUILD_VERSION_CPP}"
+    -P "${GEN_VERSION_SCRIPT}"
+)
+
+add_custom_target(gen_build_version
+  COMMAND "${CMAKE_COMMAND}"
+    "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+    "-DOUT_FILE=${BUILD_VERSION_CPP}"
+    -P "${GEN_VERSION_SCRIPT}"
+  BYPRODUCTS "${BUILD_VERSION_CPP}"
+  COMMENT "Checking git build version..."
+)
+
 add_library(a2core STATIC
+  ${BUILD_VERSION_CPP}
   core/alloc_tracker.cpp
   core/netlog.cpp
   core/parse_util.cpp
   core/thresholds.cpp
 )
+add_dependencies(a2core gen_build_version)
 target_include_directories(a2core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(a2core PRIVATE _CRT_SECURE_NO_WARNINGS)
 set_target_properties(a2core PROPERTIES
@@ -183,27 +204,7 @@ set(A2_SOURCES
   patch/netlog.cpp
 )
 
-cmake_path(SET GEN_VERSION_SCRIPT NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../tool/gen_version.cmake")
-set(BUILD_VERSION_CPP "${CMAKE_CURRENT_BINARY_DIR}/generated/build_version.cpp")
-
-execute_process(
-  COMMAND "${CMAKE_COMMAND}"
-    "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
-    "-DOUT_FILE=${BUILD_VERSION_CPP}"
-    -P "${GEN_VERSION_SCRIPT}"
-)
-
-add_custom_target(gen_build_version
-  COMMAND "${CMAKE_COMMAND}"
-    "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
-    "-DOUT_FILE=${BUILD_VERSION_CPP}"
-    -P "${GEN_VERSION_SCRIPT}"
-  BYPRODUCTS "${BUILD_VERSION_CPP}"
-  COMMENT "Checking git build version..."
-)
-
 set(A2SERVER_PATCHES
-  ${BUILD_VERSION_CPP}
   patch/allowed_picture.cpp
   patch/antiinvis.cpp
   patch/circle.cpp
@@ -237,7 +238,6 @@ add_executable(rea2sp ${A2_SOURCES} ${A2SERVER_PATCHES})
 add_executable(rea2st ${A2_SOURCES} ${A2SERVER_PATCHES})
 
 set(A2CLIENT_PATCHES
-  ${BUILD_VERSION_CPP}
   ${REPO_LIB_DIR}/happyhttp.cpp
   ${REPO_LIB_DIR}/lodepng.cpp
   patch/antiinvis.cpp
