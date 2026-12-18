@@ -4477,6 +4477,36 @@ void World::PruneNearbyUnits(uint16_t pos_yx, uint8_t max_distance) {
     }
 }
 
+static bool IsRecentGroupAttacker(Group* group, Unit* candidate) {
+    for (Unit* member : group->unit_list) {
+        if (member->pOwner == nullptr || !member->pOwner->is_ai || member->ai_state == nullptr) {
+            continue;
+        }
+        // retaliate_pos stays non-zero for 20 AI ticks after RecordUnitHit
+        // (ScanNearbyUnits clears it once retaliate_ticks > 20).
+        if (member->ai_state->retaliate_pos != 0 && member->ai_state->last_attacker == candidate) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void PruneNearbyUnitsForGroup(World* world, Group* group) {
+    uint16_t pos_yx = group->order_state->avg_pos;
+    uint8_t max_distance = group->order_state->guard_range;
+    std::list<Unit*>& unit_list = world->nearby_list.unit_list;
+    auto it = unit_list.begin();
+    while (it != unit_list.end()) {
+        auto current_it = it;
+        Unit* unit = *it++;
+        uint16_t unit_pos = unit->position->CompatGetYX();
+        uint8_t distance = world->map_stuff->ChebyshevDistance(pos_yx, unit_pos);
+        if (distance > max_distance && !IsRecentGroupAttacker(group, unit)) {
+            unit_list.erase(current_it);
+        }
+    }
+}
+
 // 5ae2d4 (client: 57c444)
 void World::AssignNearbyTargets(Group* group) {
     if (group->unit_list.empty() || this->nearby_list.unit_list.empty()) {
@@ -4513,7 +4543,7 @@ void World::AssignNearbyTargets(Group* group) {
 void World::AiGuardBrain(Group* group) {
     this->UpdateGroupCenter(group);
     this->ScanNearbyUnits(group);
-    this->PruneNearbyUnits(group->order_state->avg_pos, group->order_state->guard_range);
+    PruneNearbyUnitsForGroup(this, group);
     this->AssignNearbyTargets(group);
 
     auto it = group->unit_list.begin();
@@ -4553,7 +4583,7 @@ void World::AiGuardBrain(Group* group) {
 void World::AiDefendBrain(Group* group) {
     this->UpdateGroupCenter(group);
     this->ScanNearbyUnits(group);
-    this->PruneNearbyUnits(group->order_state->avg_pos, group->order_state->guard_range);
+    PruneNearbyUnitsForGroup(this, group);
     this->AssignNearbyTargets(group);
 
     auto it = group->unit_list.begin();
