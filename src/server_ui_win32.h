@@ -16,7 +16,7 @@ class MultiTenantHost;
 class ServerRunner;
 class Win32ServerUI;
 
-// Thin Win32 modeless dialog view (resource 0x6b / 107) backed by ServerControls
+// Embedded Win32 child dialog panel (resource 0x6b / 107) backed by ServerControls
 // (single-tenant) or Win32ServerUI's thread-safe active-tenant bridge (multi-tenant).
 class Win32ServerControlDialog {
 public:
@@ -25,7 +25,10 @@ public:
 
     HWND GetHwnd() const { return this->hwnd_; }
     bool IsShown() const { return this->shown_ && this->hwnd_ != nullptr; }
+    int32_t GetNaturalWidth() const { return this->natural_width_; }
+    int32_t GetNaturalHeight() const { return this->natural_height_; }
 
+    bool CreateEmbedded(HWND parent_window, bool hide_shutdown = false);
     void Show(HWND parent_window = nullptr); // 4950c0 (client: 499be9)
     void Close();
     void DestroyWindow();
@@ -48,11 +51,17 @@ private:
     void OnShutdownNow(); // 4957ad (client: none)
     void OnStartShutdownTimer(); // 4957e2 (client: none)
     void OnCancelShutdownTimer(); // 49583e (client: none)
+    void OnShutdownDelayChanged();
 
     ServerControls* controls_ = nullptr;
     Win32ServerUI* owner_ui_ = nullptr;
     HWND hwnd_ = nullptr;
     bool shown_ = false;
+    bool hide_shutdown_ = false;
+    bool updating_delay_text_ = false;
+    int32_t natural_width_ = 180;
+    int32_t natural_height_ = 230;
+    std::string last_countdown_text_;
 };
 
 // Win32 server console window + controls dialog implementation of IServerUI.

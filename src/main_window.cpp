@@ -1547,7 +1547,7 @@ MainWindow::MainWindow() {
         this->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
         this->has_focus = SdlPlatformHasFocus() ? 1 : 0;
     } else {
-        constexpr int32_t kDefaultServerWindowWidth = 640;
+        constexpr int32_t kDefaultServerWindowWidth = 740;
         constexpr int32_t kDefaultServerWindowHeight = 760;
         this->server_ui = CreateWin32ServerUI(this->server_controls);
         if (this->server_ui != nullptr) {

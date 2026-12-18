@@ -55,7 +55,7 @@ constexpr int32_t kTenantTabBarHeight = 26;
 constexpr int32_t kLogToggleBarHeight = 24;
 constexpr int32_t kLogToggleButtonWidth = 110;
 constexpr int32_t kNextMapButtonWidth = 110;
-constexpr int32_t kMinServerWindowWidth = 0x110;
+constexpr int32_t kMinServerWindowWidth = 560;
 constexpr int32_t kMinServerWindowHeight = 460;
 
 // Control IDs inside the ServerControlDialog resource (107 / 0x6b)
@@ -68,6 +68,8 @@ constexpr int32_t kDlgItemShutdownIn = 0x3fb; // 1019
 constexpr int32_t kDlgItemShutdownCancel = 0x3fe; // 1022
 constexpr int32_t kDlgItemDisconnectHat = 0x3ff; // 1023
 constexpr int32_t kDlgItemShutdownCountdown = 0x400; // 1024
+constexpr int32_t kDlgItemShutdownGroup = 1025;
+constexpr int32_t kDlgItemShutdownMinutesLabel = 1026;
 
 std::string ConvertCp866ToCp1251(const char* text) {
     if (text == nullptr) {
@@ -110,7 +112,68 @@ bool Win32ServerControlDialog::Create(HWND parent_window) {
         &Win32ServerControlDialog::StaticDlgProc,
         reinterpret_cast<LPARAM>(this));
     this->hwnd_ = hwnd;
+    if (hwnd != nullptr) {
+        RECT rc{};
+        if (::GetWindowRect(hwnd, &rc) != 0) {
+            int32_t w = rc.right - rc.left;
+            int32_t h = rc.bottom - rc.top;
+            if (w > 0) {
+                this->natural_width_ = w;
+            }
+            if (h > 0) {
+                this->natural_height_ = h;
+            }
+        }
+    }
     return hwnd != nullptr;
+}
+
+bool Win32ServerControlDialog::CreateEmbedded(HWND parent_window, bool hide_shutdown) {
+    if (this->hwnd_ != nullptr) {
+        return true;
+    }
+    this->hide_shutdown_ = hide_shutdown;
+    if (!this->Create(parent_window)) {
+        return false;
+    }
+    if (this->hide_shutdown_) {
+        HWND group_hwnd = ::GetDlgItem(this->hwnd_, kDlgItemShutdownGroup);
+        HWND recon_hwnd = ::GetDlgItem(this->hwnd_, kDlgItemDisconnectHat);
+        if (group_hwnd != nullptr && recon_hwnd != nullptr) {
+            RECT group_rc{};
+            RECT recon_rc{};
+            ::GetWindowRect(group_hwnd, &group_rc);
+            ::GetWindowRect(recon_hwnd, &recon_rc);
+            ::MapWindowPoints(nullptr, this->hwnd_, reinterpret_cast<LPPOINT>(&group_rc), 2);
+            ::MapWindowPoints(nullptr, this->hwnd_, reinterpret_cast<LPPOINT>(&recon_rc), 2);
+            ::SetWindowPos(
+                recon_hwnd,
+                nullptr,
+                recon_rc.left,
+                group_rc.top,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        const int32_t shutdown_ids[] = {
+            kDlgItemShutdownGroup,
+            kDlgItemShutdownNow,
+            kDlgItemShutdownIn,
+            kDlgItemShutdownDelay,
+            kDlgItemShutdownMinutesLabel,
+            kDlgItemShutdownCancel,
+            kDlgItemShutdownCountdown,
+        };
+        for (int32_t id : shutdown_ids) {
+            if (HWND item = ::GetDlgItem(this->hwnd_, id)) {
+                ::ShowWindow(item, SW_HIDE);
+            }
+        }
+    }
+    this->shown_ = true;
+    this->RefreshDefaultShutdownDelay();
+    this->UpdateControlStates();
+    return true;
 }
 
 void Win32ServerControlDialog::DestroyWindow() {
@@ -119,11 +182,12 @@ void Win32ServerControlDialog::DestroyWindow() {
         this->hwnd_ = nullptr;
     }
     this->shown_ = false;
+    this->last_countdown_text_.clear();
 }
 
 void Win32ServerControlDialog::SetActiveWindow() {
     if (this->hwnd_ != nullptr) {
-        ::SetActiveWindow(this->hwnd_);
+        ::SetFocus(this->hwnd_);
     }
 }
 
@@ -135,22 +199,21 @@ void Win32ServerControlDialog::RefreshDefaultShutdownDelay() {
         ? this->owner_ui_->QueryDefaultShutdownDelay()
         : (this->controls_ != nullptr ? this->controls_->GetDefaultShutdownDelay() : 1);
     std::string delay_str = StrFormat("%d", default_delay);
+    this->updating_delay_text_ = true;
     ::SetDlgItemTextA(this->hwnd_, kDlgItemShutdownDelay, delay_str.c_str());
+    this->updating_delay_text_ = false;
 }
 
 // 4950c0 (client: 499be9)
 void Win32ServerControlDialog::Show(HWND parent_window) {
     if (!this->shown_ || this->hwnd_ == nullptr) {
-        if (!this->Create(parent_window)) {
+        if (!this->CreateEmbedded(parent_window)) {
             return;
         }
-        this->RefreshDefaultShutdownDelay();
     } else {
-        this->SetActiveWindow();
+        ::ShowWindow(this->hwnd_, SW_SHOW);
+        this->UpdateControlStates();
     }
-
-    this->shown_ = true;
-    this->UpdateControlStates();
 }
 
 void Win32ServerControlDialog::Close() {
@@ -189,7 +252,6 @@ INT_PTR CALLBACK Win32ServerControlDialog::StaticDlgProc(HWND hwnd, UINT msg, WP
         self->shown_ = false;
         return TRUE;
     case WM_CLOSE:
-        self->OnClose();
         return TRUE;
     case WM_COMMAND:
         if (HIWORD(wParam) == BN_CLICKED) {
@@ -218,6 +280,9 @@ INT_PTR CALLBACK Win32ServerControlDialog::StaticDlgProc(HWND hwnd, UINT msg, WP
             default:
                 break;
             }
+        } else if (HIWORD(wParam) == EN_CHANGE && LOWORD(wParam) == kDlgItemShutdownDelay) {
+            self->OnShutdownDelayChanged();
+            return TRUE;
         }
         break;
     default:
@@ -310,6 +375,21 @@ void Win32ServerControlDialog::OnCancelShutdownTimer() {
     this->UpdateControlStates();
 }
 
+void Win32ServerControlDialog::OnShutdownDelayChanged() {
+    if (this->updating_delay_text_) {
+        return;
+    }
+    int32_t minutes = this->ReadShutdownDelayMinutes();
+    if (ServerControls::IsValidShutdownDelay(minutes)) {
+        if (this->owner_ui_ != nullptr) {
+            this->owner_ui_->ActionSetDefaultShutdownDelay(minutes);
+        } else if (this->controls_ != nullptr) {
+            this->controls_->SetDefaultShutdownDelay(minutes);
+        }
+    }
+    this->UpdateControlStates();
+}
+
 // 49585b (client: none)
 void Win32ServerControlDialog::UpdateControlStates() {
     if (this->hwnd_ == nullptr || !this->shown_) {
@@ -334,6 +414,10 @@ void Win32ServerControlDialog::UpdateControlStates() {
         enable_item(kDlgItemSpeedUp, false);
         enable_item(kDlgItemKickPlayer, false);
         enable_item(kDlgItemDisconnectHat, false);
+        if (!this->last_countdown_text_.empty()) {
+            this->last_countdown_text_.clear();
+            ::SetDlgItemTextA(this->hwnd_, kDlgItemShutdownCountdown, "");
+        }
         return;
     }
 
@@ -348,7 +432,10 @@ void Win32ServerControlDialog::UpdateControlStates() {
     int32_t minutes = this->ReadShutdownDelayMinutes();
     enable_item(kDlgItemShutdownIn, state.CanStartShutdownTimer(minutes));
 
-    ::SetDlgItemTextA(this->hwnd_, kDlgItemShutdownCountdown, state.shutdown_countdown_text.c_str());
+    if (state.shutdown_countdown_text != this->last_countdown_text_) {
+        this->last_countdown_text_ = state.shutdown_countdown_text;
+        ::SetDlgItemTextA(this->hwnd_, kDlgItemShutdownCountdown, this->last_countdown_text_.c_str());
+    }
 }
 
 // ============================================================================
@@ -567,7 +654,13 @@ bool Win32ServerUI::Create(MainWindow* owner, int32_t width, int32_t height) {
     }
 
     ::InitCommonControls();
-    HMENU hmenu = ::LoadMenuA(hinst, MAKEINTRESOURCEA(kMenuServerMain));
+    HMENU hmenu = nullptr;
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+    hmenu = ::CreateMenu();
+    if (hmenu != nullptr) {
+        ::AppendMenuA(hmenu, MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
+    }
+#endif
     HWND hwnd = ::CreateWindowExA(
         0,
         kMainWndClass,
@@ -587,13 +680,6 @@ bool Win32ServerUI::Create(MainWindow* owner, int32_t width, int32_t height) {
         }
         return false;
     }
-
-#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
-    if (HMENU menu = ::GetMenu(this->hwnd_)) {
-        ::AppendMenuA(menu, MF_STRING | MF_GRAYED | MF_DISABLED, 0, g_BuildVersion);
-        ::DrawMenuBar(this->hwnd_);
-    }
-#endif
 
     ::SetWindowPos(this->hwnd_, nullptr, 0, 0, width, height, SWP_NOREPOSITION | SWP_NOMOVE);
     this->LayoutControls();
@@ -760,6 +846,7 @@ void Win32ServerUI::CreateChildControls() {
     this->players_list_box_hwnd_ = ::CreateWindowExA(
         WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50700040 | LBS_NOTIFY, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdPlayersListBox)), hinst, nullptr);
+    this->control_dlg_.CreateEmbedded(this->hwnd_, this->hat_runner_ != nullptr);
 }
 
 void Win32ServerUI::UpdateMultiTenantTabLabels() {
@@ -882,14 +969,21 @@ void Win32ServerUI::LayoutControls() {
         top_offset = kTenantTabBarHeight;
     }
 
+    int32_t mid_h = (std::max)(240, this->control_dlg_.GetNaturalHeight());
     ::SetWindowPos(this->map_status_label_hwnd_, nullptr, 0, top_offset, r.right, 40, SWP_NOREPOSITION);
-    ::SetWindowPos(this->players_list_box_hwnd_, nullptr, 0, top_offset + 40, 200, 240, SWP_NOREPOSITION);
+    ::SetWindowPos(this->players_list_box_hwnd_, nullptr, 0, top_offset + 40, 200, mid_h, SWP_NOREPOSITION);
 
     RECT rl2{};
     ::GetClientRect(this->players_list_box_hwnd_, &rl2);
     rl2.bottom += 6;
 
-    ::SetWindowPos(this->server_info_label_hwnd_, nullptr, 200, top_offset + 40, r.right - 200, rl2.bottom, SWP_NOREPOSITION);
+    HWND ctrl_hwnd = this->control_dlg_.GetHwnd();
+    int32_t ctrl_w = (ctrl_hwnd != nullptr) ? this->control_dlg_.GetNaturalWidth() : 0;
+    int32_t info_w = (std::max)(80, static_cast<int32_t>(r.right) - 200 - ctrl_w);
+    ::SetWindowPos(this->server_info_label_hwnd_, nullptr, 200, top_offset + 40, info_w, rl2.bottom, SWP_NOREPOSITION);
+    if (ctrl_hwnd != nullptr) {
+        ::SetWindowPos(ctrl_hwnd, nullptr, 200 + info_w, top_offset + 40, ctrl_w, rl2.bottom, SWP_NOREPOSITION);
+    }
 
     int32_t toggle_top = top_offset + rl2.bottom + 40;
     ::SetWindowPos(this->log_tab_generic_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
@@ -1077,7 +1171,7 @@ int32_t Win32ServerUI::GetSelectedPlayerIndex() const {
 }
 
 void Win32ServerUI::ShowControlsDialog() {
-    this->control_dlg_.Show(nullptr);
+    this->control_dlg_.Show(this->hwnd_);
 }
 
 void Win32ServerUI::CloseControlsDialog() {
@@ -1149,7 +1243,7 @@ PumpEventResult Win32ServerUI::PumpOneEvent(uint32_t* out_message, bool wait, bo
     }
 
     HWND dlg_hwnd = this->control_dlg_.GetHwnd();
-    if (dlg_hwnd != nullptr && ::IsDialogMessageA(dlg_hwnd, &msg)) {
+    if (dlg_hwnd != nullptr && (msg.hwnd == dlg_hwnd || ::IsChild(dlg_hwnd, msg.hwnd)) && ::IsDialogMessageA(dlg_hwnd, &msg)) {
         return PumpEventResult::kDispatched;
     }
 
@@ -1656,7 +1750,7 @@ int32_t Win32ServerUI::RunMultiTenantMessageLoop() {
     MSG msg{};
     while (::GetMessageA(&msg, nullptr, 0, 0) > 0) {
         HWND dlg_hwnd = this->control_dlg_.GetHwnd();
-        if (dlg_hwnd != nullptr && ::IsDialogMessageA(dlg_hwnd, &msg)) {
+        if (dlg_hwnd != nullptr && (msg.hwnd == dlg_hwnd || ::IsChild(dlg_hwnd, msg.hwnd)) && ::IsDialogMessageA(dlg_hwnd, &msg)) {
             continue;
         }
         ::TranslateMessage(&msg);
@@ -1667,7 +1761,7 @@ int32_t Win32ServerUI::RunMultiTenantMessageLoop() {
 }
 
 int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show, HatRunner* hat_runner) {
-    constexpr int32_t kDefaultMultiTenantWidth = 640;
+    constexpr int32_t kDefaultMultiTenantWidth = 740;
     constexpr int32_t kDefaultMultiTenantHeight = 786;
 
     Win32ServerUI ui(host, hat_runner);
