@@ -31,6 +31,12 @@ struct TenantLogEntry {
     std::string text;
 };
 
+struct MergedChatLogEntry {
+    uint64_t seq = 0;
+    uint32_t server_id = 0;
+    std::string text;
+};
+
 // Thread-safe read-only snapshot published periodically by a running tenant so
 // external UI/admin threads can inspect server state without locking sim ticks.
 struct TenantUiSnapshot {
@@ -85,6 +91,9 @@ public:
     // Optional wake callback invoked whenever new logs or titles arrive.
     void SetNotifyCallback(std::function<void()> cb);
 
+    // Optional callback invoked whenever a player chat line is recorded.
+    void SetChatLogCallback(std::function<void(uint32_t server_id, const std::string& line)> cb);
+
     // Called by the attached IServerUI bridge on title/log updates.
     void RecordTitle(const std::string& title);
     void RecordLogLine(ServerLogCategory category, const std::string& line);
@@ -117,6 +126,7 @@ private:
     uint64_t next_log_seq_ = 1;
     std::deque<TenantLogEntry> recent_logs_;
     std::function<void()> notify_cb_;
+    std::function<void(uint32_t, const std::string&)> chat_log_cb_;
 };
 
 // Supervises one or more ServerRunner tenants on dedicated worker threads in a
@@ -158,7 +168,12 @@ public:
     size_t TenantCount() const { return this->tenants_.size(); }
     ServerRunner* GetTenant(size_t index) const;
 
+    // Thread-safe read of merged player chat entries across all tenants with seq > after_seq.
+    std::vector<MergedChatLogEntry> GetMergedChatLogsSince(uint64_t after_seq) const;
+
 private:
+    void RecordMergedChatLine(uint32_t server_id, const std::string& line);
+
     struct TenantSlot {
         std::unique_ptr<IServerUI> owned_ui;
         std::unique_ptr<ServerRunner> runner;
@@ -166,6 +181,9 @@ private:
         int exit_code = 0;
     };
 
+    mutable std::mutex merged_chat_mutex_;
+    uint64_t next_merged_chat_seq_ = 1;
+    std::deque<MergedChatLogEntry> merged_chat_logs_;
     std::vector<std::unique_ptr<TenantSlot>> tenants_;
     std::atomic<bool> stop_requested_{false};
 };

@@ -150,10 +150,12 @@ private:
 
     size_t active_tenant_index_ = 0;
     uint64_t last_log_seq_ = 0;
+    uint64_t last_hat_chat_seq_ = 0;
     std::string last_window_title_;
     std::string last_status_text_;
     std::string last_player_details_text_;
     bool players_list_dirty_ = true;
+    std::vector<std::string> cached_tab_labels_;
     std::vector<ServerPlayerEntry> cached_players_;
     std::unordered_map<uint16_t, ServerPlayerDetails> cached_player_details_;
     std::vector<std::string> cached_hat_server_labels_;

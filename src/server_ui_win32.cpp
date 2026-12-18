@@ -599,6 +599,7 @@ void Win32ServerUI::Destroy() {
     this->server_info_label_hwnd_ = nullptr;
     this->map_status_label_hwnd_ = nullptr;
     this->command_edit_hwnd_ = nullptr;
+    this->cached_tab_labels_.clear();
 }
 
 void Win32ServerUI::Show(int32_t cmd_show) {
@@ -746,23 +747,38 @@ void Win32ServerUI::UpdateMultiTenantTabLabels() {
     const size_t tenant_count = this->multi_host_->TenantCount();
     for (size_t i = 0; i < tenant_count; ++i) {
         ServerRunner* runner = this->multi_host_->GetTenant(i);
-        uint32_t sid = (runner != nullptr) ? runner->GetSnapshot().server_id : 0;
+        uint32_t sid = 0;
+        size_t player_count = 0;
+        if (runner != nullptr) {
+            TenantUiSnapshot snap = runner->GetSnapshot();
+            sid = snap.server_id;
+            player_count = snap.players.size();
+        }
         labels.push_back((sid != 0)
-            ? StrFormat("Server %u", sid)
-            : StrFormat("Server #%zu", i + 1));
+            ? StrFormat("s%u [%zu]", sid, player_count)
+            : StrFormat("s#%zu [%zu]", i + 1, player_count));
+    }
+
+    if (static_cast<size_t>(existing) == labels.size() && labels == this->cached_tab_labels_) {
+        return;
     }
 
     for (size_t i = 0; i < labels.size(); ++i) {
+        const bool is_existing = (static_cast<int32_t>(i) < existing);
+        if (is_existing && i < this->cached_tab_labels_.size() && labels[i] == this->cached_tab_labels_[i]) {
+            continue;
+        }
         TCITEMA item = {};
         item.mask = TCIF_TEXT;
         item.pszText = const_cast<char*>(labels[i].c_str());
-        if (static_cast<int32_t>(i) < existing) {
+        if (is_existing) {
             ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
         } else {
             ::SendMessageA(this->tenant_tab_hwnd_, TCM_INSERTITEMA, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&item));
         }
     }
-    if (!labels.empty()) {
+    this->cached_tab_labels_ = std::move(labels);
+    if (existing == 0 && !this->cached_tab_labels_.empty()) {
         ::SendMessageA(this->tenant_tab_hwnd_, TCM_SETCURSEL, static_cast<WPARAM>(this->active_tenant_index_), 0);
     }
 }
@@ -1240,6 +1256,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self->server_info_label_hwnd_ = nullptr;
         self->map_status_label_hwnd_ = nullptr;
         self->command_edit_hwnd_ = nullptr;
+        self->cached_tab_labels_.clear();
         ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, 0);
         if (owner != nullptr) {
             owner->m_hWnd = nullptr;
@@ -1267,6 +1284,7 @@ void Win32ServerUI::SelectTenant(size_t index) {
 
     this->active_tenant_index_ = index;
     this->last_log_seq_ = 0;
+    this->last_hat_chat_seq_ = 0;
     this->last_window_title_.clear();
     this->last_status_text_.clear();
     this->last_player_details_text_.clear();
@@ -1288,12 +1306,6 @@ void Win32ServerUI::SelectTenant(size_t index) {
     if (this->command_edit_hwnd_ != nullptr) {
         ::EnableWindow(this->command_edit_hwnd_, is_hat ? FALSE : TRUE);
     }
-    if (this->log_tab_chat_hwnd_ != nullptr) {
-        ::EnableWindow(this->log_tab_chat_hwnd_, is_hat ? FALSE : TRUE);
-    }
-    if (is_hat) {
-        this->SetLogCategory(ServerLogCategory::kGeneric);
-    }
     if (this->control_dlg_.IsShown()) {
         this->control_dlg_.RefreshDefaultShutdownDelay();
     }
@@ -1304,14 +1316,23 @@ void Win32ServerUI::SelectTenant(size_t index) {
 
 void Win32ServerUI::DrainHatLogs() {
 #ifndef A2CLIENT
-    if (this->hat_runner_ == nullptr || this->log_list_box_hwnd_ == nullptr) {
-        return;
+    if (this->hat_runner_ != nullptr && this->log_list_box_hwnd_ != nullptr) {
+        std::vector<HatLogEntry> entries = this->hat_runner_->GetLogsSince(this->last_log_seq_);
+        for (const HatLogEntry& entry : entries) {
+            AppendBoundedListBoxLine(this->log_list_box_hwnd_, entry.text.c_str());
+            if (entry.seq > this->last_log_seq_) {
+                this->last_log_seq_ = entry.seq;
+            }
+        }
     }
-    std::vector<HatLogEntry> entries = this->hat_runner_->GetLogsSince(this->last_log_seq_);
-    for (const HatLogEntry& entry : entries) {
-        AppendBoundedListBoxLine(this->log_list_box_hwnd_, entry.text.c_str());
-        if (entry.seq > this->last_log_seq_) {
-            this->last_log_seq_ = entry.seq;
+    if (this->multi_host_ != nullptr && this->chat_list_box_hwnd_ != nullptr) {
+        std::vector<MergedChatLogEntry> chat_entries = this->multi_host_->GetMergedChatLogsSince(this->last_hat_chat_seq_);
+        for (const MergedChatLogEntry& entry : chat_entries) {
+            std::string prefixed = StrFormat("<s%u> %s", entry.server_id, entry.text.c_str());
+            this->AppendLogLine(prefixed.c_str(), ServerLogCategory::kChat);
+            if (entry.seq > this->last_hat_chat_seq_) {
+                this->last_hat_chat_seq_ = entry.seq;
+            }
         }
     }
 #endif
@@ -1385,7 +1406,7 @@ void Win32ServerUI::RefreshHatTab() {
             ++online_servers;
         }
         const char* state_tag = srv.active ? "ON" : (srv.connected ? "INIT" : "OFF");
-        next_labels.push_back(StrFormat("[%s] #%u %s (%u)", state_tag, srv.server_id, srv.name.c_str(), srv.player_count));
+        next_labels.push_back(StrFormat("[%s] s%u (%u) %s", state_tag, srv.server_id, srv.player_count, srv.name.c_str()));
 
         std::string det = StrFormat(
             "Server ID: %u\r\nName: %s\r\nAddress: %s\r\nStatus: %s",
@@ -1449,6 +1470,7 @@ void Win32ServerUI::RefreshSelectedPlayerDetailsFromCache() {
 }
 
 void Win32ServerUI::RefreshActiveTenant() {
+    this->UpdateMultiTenantTabLabels();
     if (this->IsHatTabSelected()) {
         this->RefreshHatTab();
         return;
