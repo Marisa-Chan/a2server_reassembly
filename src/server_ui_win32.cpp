@@ -49,10 +49,12 @@ constexpr int32_t kCtrlIdChatListBox = 0x7de3;
 constexpr int32_t kCtrlIdLogTabGeneric = 0x7de4;
 constexpr int32_t kCtrlIdLogTabChat = 0x7de5;
 constexpr int32_t kCtrlIdTenantTabBar = 0x7de6;
+constexpr int32_t kCtrlIdNextMapButton = 0x7de7;
 
 constexpr int32_t kTenantTabBarHeight = 26;
 constexpr int32_t kLogToggleBarHeight = 24;
 constexpr int32_t kLogToggleButtonWidth = 110;
+constexpr int32_t kNextMapButtonWidth = 110;
 constexpr int32_t kMinServerWindowWidth = 0x110;
 constexpr int32_t kMinServerWindowHeight = 460;
 
@@ -426,6 +428,22 @@ void Win32ServerUI::ActionDisconnectHat() {
     }
 }
 
+void Win32ServerUI::ActionNextMap() {
+    if (this->IsHatTabSelected() && this->multi_host_ != nullptr) {
+        const size_t tenant_count = this->multi_host_->TenantCount();
+        for (size_t i = 0; i < tenant_count; ++i) {
+            ServerRunner* tenant = this->multi_host_->GetTenant(i);
+            if (tenant != nullptr) {
+                tenant->PostCommand([](ServerControls& c) { c.NextMap(); });
+            }
+        }
+    } else if (ServerRunner* tenant = this->ActiveTenant()) {
+        tenant->PostCommand([](ServerControls& c) { c.NextMap(); });
+    } else if (this->controls_ != nullptr) {
+        this->controls_->NextMap();
+    }
+}
+
 void Win32ServerUI::ActionShutdownNow() {
     if (ServerRunner* tenant = this->ActiveTenant()) {
         tenant->PostCommand([](ServerControls& c) { c.ShutdownNow(); });
@@ -595,6 +613,7 @@ void Win32ServerUI::Destroy() {
     this->chat_list_box_hwnd_ = nullptr;
     this->log_tab_generic_hwnd_ = nullptr;
     this->log_tab_chat_hwnd_ = nullptr;
+    this->next_map_button_hwnd_ = nullptr;
     this->players_list_box_hwnd_ = nullptr;
     this->server_info_label_hwnd_ = nullptr;
     this->map_status_label_hwnd_ = nullptr;
@@ -705,12 +724,20 @@ void Win32ServerUI::CreateChildControls() {
         WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON | BS_PUSHLIKE,
         0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabChat)), hinst, nullptr);
+    this->next_map_button_hwnd_ = ::CreateWindowExA(
+        0, "BUTTON", "Next map",
+        WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_PUSHBUTTON,
+        0, 0, 0, 0,
+        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdNextMapButton)), hinst, nullptr);
     if (ui_font != nullptr) {
         if (this->log_tab_generic_hwnd_ != nullptr) {
             ::SendMessageA(this->log_tab_generic_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
         }
         if (this->log_tab_chat_hwnd_ != nullptr) {
             ::SendMessageA(this->log_tab_chat_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
+        }
+        if (this->next_map_button_hwnd_ != nullptr) {
+            ::SendMessageA(this->next_map_button_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
         }
     }
     this->SetLogCategory(this->active_log_category_);
@@ -867,6 +894,10 @@ void Win32ServerUI::LayoutControls() {
     int32_t toggle_top = top_offset + rl2.bottom + 40;
     ::SetWindowPos(this->log_tab_generic_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
     ::SetWindowPos(this->log_tab_chat_hwnd_, nullptr, kLogToggleButtonWidth, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
+    if (this->next_map_button_hwnd_ != nullptr) {
+        int32_t next_map_x = (std::max)(kLogToggleButtonWidth * 2 + 8, static_cast<int32_t>(r.right) - kNextMapButtonWidth);
+        ::SetWindowPos(this->next_map_button_hwnd_, nullptr, next_map_x, toggle_top, kNextMapButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
+    }
 
     int32_t log_top = toggle_top + kLogToggleBarHeight;
     int32_t log_avail_h = (std::max)(24, static_cast<int32_t>(r.bottom) - log_top - 40);
@@ -1196,6 +1227,9 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
             case kCtrlIdLogTabChat:
                 self->SetLogCategory(ServerLogCategory::kChat);
                 return 0;
+            case kCtrlIdNextMapButton:
+                self->ActionNextMap();
+                return 0;
             default:
                 break;
             }
@@ -1318,6 +1352,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self->chat_list_box_hwnd_ = nullptr;
         self->log_tab_generic_hwnd_ = nullptr;
         self->log_tab_chat_hwnd_ = nullptr;
+        self->next_map_button_hwnd_ = nullptr;
         self->players_list_box_hwnd_ = nullptr;
         self->server_info_label_hwnd_ = nullptr;
         self->map_status_label_hwnd_ = nullptr;
@@ -1372,6 +1407,10 @@ void Win32ServerUI::SelectTenant(size_t index) {
     }
     if (this->command_edit_hwnd_ != nullptr) {
         ::EnableWindow(this->command_edit_hwnd_, is_hat ? FALSE : TRUE);
+    }
+    if (this->next_map_button_hwnd_ != nullptr) {
+        ::SetWindowTextA(this->next_map_button_hwnd_, is_hat ? "Next map (all)" : "Next map");
+        ::EnableWindow(this->next_map_button_hwnd_, (!is_hat || this->multi_host_->TenantCount() > 0) ? TRUE : FALSE);
     }
     if (this->control_dlg_.IsShown()) {
         this->control_dlg_.RefreshDefaultShutdownDelay();

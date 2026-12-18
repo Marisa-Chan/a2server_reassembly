@@ -70,6 +70,7 @@ public:
     void ActionSpeedUp();
     void ActionKickSelectedPlayer();
     void ActionDisconnectHat();
+    void ActionNextMap();
     void ActionShutdownNow();
     void ActionStartShutdownTimer(int32_t minutes);
     void ActionCancelShutdownTimer();
@@ -143,6 +144,7 @@ private:
     HWND chat_list_box_hwnd_ = nullptr;
     HWND log_tab_generic_hwnd_ = nullptr;
     HWND log_tab_chat_hwnd_ = nullptr;
+    HWND next_map_button_hwnd_ = nullptr;
     HWND players_list_box_hwnd_ = nullptr;
     HWND server_info_label_hwnd_ = nullptr;
     HWND map_status_label_hwnd_ = nullptr;

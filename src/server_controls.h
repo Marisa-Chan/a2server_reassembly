@@ -95,6 +95,7 @@ public:
     bool KickPlayerById(uint32_t player_id);
     bool KickPlayer(Player* player);
     bool DisconnectHat(); // 495774 / 495743 (client: none)
+    void NextMap();
     void ShutdownNow(); // 4957ad / 495010 (client: none)
     bool StartShutdownTimer(int32_t minutes); // 4957e2 (client: none)
     void CancelShutdownTimer(); // 49583e (client: none)

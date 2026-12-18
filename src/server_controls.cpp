@@ -152,6 +152,18 @@ bool ServerControls::DisconnectHat() {
     return false;
 }
 
+void ServerControls::NextMap() {
+    if (g_Director->server == nullptr || g_Director->server->has_world_state == 0 || g_Director->server->game_started != 0) {
+        return;
+    }
+    g_Director->server_config.current_map_index += 1;
+    int32_t count = IntSize(g_Director->server_config.map_durations);
+    if (count <= 0 || g_Director->server_config.current_map_index >= static_cast<uint32_t>(count)) {
+        g_Director->server_config.current_map_index = 0;
+    }
+    g_Director->server->SignalGameStart(0);
+}
+
 // 4957ad / 495010 (client: none)
 void ServerControls::ShutdownNow() {
     if (g_Director->server != nullptr) {
