@@ -250,6 +250,15 @@ public:
     void ApplyMonsterInfo(TableValuesView<const MonsterInfoData> values); // 52ec7a (client: 51b12f)
 
     Inventory* DetachInventory(); // split from 52d94e (client: 51a673)
+
+    // True while a committed cast (ai_state == 2) has not yet executed its spell.
+    bool IsCastInFlight() const;
+    // Clean up an unstarted scroll in Slot 1 (casting_item) and its unowned Spell*; returns true if put back in inventory.
+    bool CancelPendingScrollCast(bool return_to_inventory);
+    // Clean up a buffered scroll in Slot 2 (pending_scroll_*); returns true if put back in inventory.
+    bool DiscardPendingScroll(bool return_to_inventory);
+    // Move Slot 2 (pending_scroll_*) into Slot 1 after Slot 1 finishes executing.
+    void PromotePendingScrollCast();
     
 public:
     MonsterInfo* monster_info;
@@ -332,6 +341,14 @@ public:
     std::list<PosYX> local_path;
     TokenPos* token_pos;
     int32_t ownership_changed;
+
+    // Buffered next scroll cast (Slot 2) when a scroll is clicked while Slot 1 is already active.
+    Item* pending_scroll_item = nullptr;
+    Spell* pending_scroll_spell = nullptr;
+    Token* pending_scroll_target = nullptr;
+    uint8_t pending_scroll_x = 0;
+    uint8_t pending_scroll_y = 0;
+    uint8_t pending_scroll_is_area = 0;
 };
 
 

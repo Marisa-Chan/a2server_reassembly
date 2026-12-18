@@ -585,6 +585,7 @@ void Unit::CopyFrom(Unit* unit) {
     this->area_cast_y = 0;
     this->casting_spell = nullptr;
     this->casting_item = nullptr;
+    this->DiscardPendingScroll(false);
     this->charge_countdown = unit->charge_countdown;
     this->group = nullptr;
 
@@ -839,12 +840,14 @@ void Unit::ProcessEffects() {
                     }
                 }
                 if (this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) {
-                    int32_t ok;
+                    int32_t ok = 0;
 
-                    if (this->exec_state == EXEC_CAST_UNIT) {
-                        ok = this->casting_spell->StartCast(this, this->cast_target, 0, 0);
-                    } else {
-                        ok = this->casting_spell->StartCast(this, nullptr, this->area_cast_x, this->area_cast_y);
+                    if (this->casting_spell != nullptr) {
+                        if (this->exec_state == EXEC_CAST_UNIT) {
+                            ok = this->casting_spell->StartCast(this, this->cast_target, 0, 0);
+                        } else {
+                            ok = this->casting_spell->StartCast(this, nullptr, this->area_cast_x, this->area_cast_y);
+                        }
                     }
 
                     if (ok) {
@@ -871,11 +874,15 @@ void Unit::ProcessEffects() {
                     }
                     if (this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) {
                         if (this->casting_spell == nullptr) {
+                            this->swing_phase = SWING_READY;
+                            this->attack_ready = 1;
                             break;
                         }
                         uint8_t sid = this->casting_spell->spell_id;
                         if (sid == 0 || sid >= 30 || sid >= GetGameDataRes().spells.size()) {
                             LogMessage(std::string("Bad spell data, casting rejected"));
+                            this->swing_phase = SWING_READY;
+                            this->attack_ready = 1;
                             break;
                         }
                         SpellInfo* expected = &GetGameDataRes().spells[sid];
@@ -894,7 +901,11 @@ void Unit::ProcessEffects() {
                                 delete this->casting_item;
                                 bool owned_by_book = (this->spell_book != nullptr && this->casting_spell != nullptr &&
                                     this->spell_book->GetSpell(this->casting_spell->spell_id) == this->casting_spell);
-                                if (!owned_by_book && this->casting_spell != nullptr) {
+                                bool owned_by_weapon = (this->weapon != nullptr && this->weapon->imbued_spell == this->casting_spell);
+                                if (!owned_by_book && !owned_by_weapon && this->casting_spell != nullptr) {
+                                    if (this->ai_state != nullptr && this->ai_state->spell == this->casting_spell) {
+                                        this->ai_state->spell = nullptr;
+                                    }
                                     #ifndef A2CLIENT
                                     // bug_0005: some_spell can be a zombie (zeroed
                                     // vtable) - skip the delete instead of crashing
@@ -932,6 +943,10 @@ void Unit::ProcessEffects() {
                         #else
                         this->charge_countdown += (int8_t)this->casting_spell->spell_info->Values()[0].level;
                         #endif
+                    }
+                    if ((this->exec_state == EXEC_CAST_UNIT || this->exec_state == EXEC_CAST_POS) &&
+                        this->casting_item == nullptr && this->pending_scroll_item != nullptr) {
+                        this->PromotePendingScrollCast();
                     }
                 }
             } else if (this->swing_phase == SWING_RECOVERY) { // Countdown after attack or spell execution.
@@ -1033,6 +1048,7 @@ int32_t Unit::IsHumanoid() {
 
 // 52a504 (client: 518a17)
 void Unit::ReleaseObjects() {
+    this->DiscardPendingScroll(false);
     if (this->casting_item && this->casting_item->item_id.slot == item_slot::magic_item) {
         #ifndef A2CLIENT
         // bug_0002: some_item can be a zombie (destroyed earlier, zeroed
@@ -1735,6 +1751,9 @@ void Unit::Die() {
             }
         }
 
+        // Return any buffered scroll to inventory before dropping/saving on death.
+        this->DiscardPendingScroll(true);
+
         // Create sack if inventory has items.
         if (!this->inventory->items.empty()) {
             int is_main = (this->pOwner->main_unit == this) ? 1 : 0;
@@ -1880,12 +1899,17 @@ void Unit::Revive() {
 // 52c641 (client: 51a1e9)
 void Unit::ResetActionState() {
     this->CancelQueuedSpell();
+    this->DiscardPendingScroll(false);
     if (this->attack_ready == 0 && this->casting_item != nullptr && this->casting_item->item_id.slot == item_slot::magic_item) {
         delete this->casting_item;
         this->casting_item = nullptr;
         bool owned_by_book = (this->spell_book != nullptr && this->casting_spell != nullptr &&
             this->spell_book->GetSpell(this->casting_spell->spell_id) == this->casting_spell);
-        if (!owned_by_book) {
+        bool owned_by_weapon = (this->weapon != nullptr && this->weapon->imbued_spell == this->casting_spell);
+        if (!owned_by_book && !owned_by_weapon && this->casting_spell != nullptr) {
+            if (this->ai_state != nullptr && this->ai_state->spell == this->casting_spell) {
+                this->ai_state->spell = nullptr;
+            }
             delete this->casting_spell;
         }
         this->casting_spell = nullptr;
@@ -1895,6 +1919,156 @@ void Unit::ResetActionState() {
     this->attack_ready = 1;
     this->exec_state = EXEC_IDLE;
     this->order_state = ORDER_IDLE;
+}
+
+bool Unit::IsCastInFlight() const {
+    if (this->ai_state == nullptr || this->ai_state->ai_state != 2) {
+        return false;
+    }
+    if (this->swing_phase == SWING_WINDUP) {
+        return true;
+    }
+    return this->swing_phase == SWING_READY && this->ai_state->action_ticks == 0 && this->casting_spell != nullptr;
+}
+
+bool Unit::DiscardPendingScroll(bool return_to_inventory) {
+    if (this->pending_scroll_item == nullptr && this->pending_scroll_spell == nullptr) {
+        return false;
+    }
+
+    delete this->pending_scroll_spell;
+    this->pending_scroll_spell = nullptr;
+    this->pending_scroll_target = nullptr;
+    this->pending_scroll_x = 0;
+    this->pending_scroll_y = 0;
+    this->pending_scroll_is_area = 0;
+
+    bool returned = false;
+    if (this->pending_scroll_item != nullptr) {
+        if (return_to_inventory && this->inventory != nullptr) {
+            this->inventory->PutItemIntoBagAtDefault(this->pending_scroll_item);
+            returned = true;
+        } else {
+            delete this->pending_scroll_item;
+        }
+        this->pending_scroll_item = nullptr;
+    }
+    return returned;
+}
+
+void Unit::PromotePendingScrollCast() {
+    if (this->pending_scroll_item == nullptr || this->pending_scroll_spell == nullptr) {
+        return;
+    }
+
+    Item* item = this->pending_scroll_item;
+    Spell* spell = this->pending_scroll_spell;
+    Token* target = this->pending_scroll_target;
+    uint8_t x = this->pending_scroll_x;
+    uint8_t y = this->pending_scroll_y;
+    bool is_area = (this->pending_scroll_is_area != 0);
+
+    this->pending_scroll_item = nullptr;
+    this->pending_scroll_spell = nullptr;
+    this->pending_scroll_target = nullptr;
+    this->pending_scroll_x = 0;
+    this->pending_scroll_y = 0;
+    this->pending_scroll_is_area = 0;
+
+    if (!is_area) {
+        bool target_valid = false;
+        if (target == this) {
+            target_valid = (this->exec_state != EXEC_DEAD && this->hp > 0);
+        } else if (target != nullptr) {
+            if (g_Director->server_units != nullptr &&
+                ListContains(g_Director->server_units->unit_list, static_cast<Unit*>(target))) {
+                Unit* target_unit = static_cast<Unit*>(target);
+                target_valid = (target_unit->exec_state != EXEC_DEAD && (target_unit->unit_attrs & ATTR_PHASED_OUT) == 0);
+            } else if (g_Director->server != nullptr &&
+                       g_Director->server->object_lists != nullptr &&
+                       g_Director->server->object_lists->building_list != nullptr &&
+                       ListContains(*g_Director->server->object_lists->building_list, static_cast<Building*>(target))) {
+                Building* target_bldg = static_cast<Building*>(target);
+                target_valid = (target_bldg->hp > 0);
+            }
+        }
+
+        if (!target_valid) {
+            delete spell;
+            if (this->inventory != nullptr) {
+                this->inventory->PutItemIntoBagAtDefault(item);
+                if (this->pOwner != nullptr) {
+                    g_Director->net_main.SendUnitUpdate(this, this->pOwner, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
+                }
+            } else {
+                delete item;
+            }
+            return;
+        }
+    }
+
+    if (g_Director->world == nullptr) {
+        delete spell;
+        if (this->inventory != nullptr) {
+            this->inventory->PutItemIntoBagAtDefault(item);
+        } else {
+            delete item;
+        }
+        return;
+    }
+
+    this->casting_item = item;
+    if (!is_area) {
+        g_Director->world->OrderCastAtUnit(this, static_cast<Unit*>(target), spell);
+        g_Director->world->BeginAutobuffCast(this, static_cast<Unit*>(target), spell);
+    } else {
+        g_Director->world->OrderAreaCast(this, x, y, spell);
+        g_Director->world->BeginPositionCast(this, PosYX(x, y).val, spell);
+    }
+}
+
+bool Unit::CancelPendingScrollCast(bool return_to_inventory) {
+    if (this->casting_item == nullptr || this->casting_item->item_id.slot != item_slot::magic_item) {
+        return false;
+    }
+
+    auto delete_scroll_spell = [this](Spell* doomed) {
+        if (doomed == nullptr) {
+            return;
+        }
+        if (this->spell_book != nullptr && this->spell_book->GetSpell(doomed->spell_id) == doomed) {
+            return;
+        }
+        if (this->weapon != nullptr && this->weapon->imbued_spell == doomed) {
+            return;
+        }
+        if (this->casting_spell == doomed) {
+            this->casting_spell = nullptr;
+        }
+        if (this->queued_spell == doomed) {
+            this->queued_spell = nullptr;
+        }
+        if (this->ai_state != nullptr && this->ai_state->spell == doomed) {
+            this->ai_state->spell = nullptr;
+        }
+        delete doomed;
+    };
+
+    delete_scroll_spell(this->queued_spell);
+    delete_scroll_spell(this->casting_spell);
+    if (this->ai_state != nullptr) {
+        delete_scroll_spell(this->ai_state->spell);
+    }
+
+    bool returned = false;
+    if (return_to_inventory && this->inventory != nullptr) {
+        this->inventory->PutItemIntoBagAtDefault(this->casting_item);
+        returned = true;
+    } else {
+        delete this->casting_item;
+    }
+    this->casting_item = nullptr;
+    return returned;
 }
 
 // 52e7fa (client: 51acbb) - Corpse: decrement HP and recalculate decay.
@@ -1979,6 +2153,12 @@ void Unit::InitDefaults(const std::string& str) {
     this->area_cast_y = 0;
     this->casting_spell = nullptr;
     this->casting_item = nullptr;
+    this->pending_scroll_item = nullptr;
+    this->pending_scroll_spell = nullptr;
+    this->pending_scroll_target = nullptr;
+    this->pending_scroll_x = 0;
+    this->pending_scroll_y = 0;
+    this->pending_scroll_is_area = 0;
     this->spell_book = nullptr;
     this->inventory = new Inventory();
     this->weapon = nullptr;

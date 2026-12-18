@@ -400,13 +400,7 @@ void Server::ProcessPlayers() {
                         unit->decay = Unit::DECAY_ALIVE;
                         unit->ResetActionState();
                         unit->cast_target = nullptr;
-                        if (unit->casting_item != nullptr && unit->casting_item->item_id.slot == item_slot::magic_item) {
-                            delete unit->casting_item;
-                            if (unit->queued_spell != nullptr && unit->queued_spell != unit->casting_spell) {
-                                delete unit->queued_spell;
-                            }
-                            delete unit->casting_spell;
-                        }
+                        unit->CancelPendingScrollCast(false);
                         unit->casting_spell = nullptr;
                         unit->queued_spell = nullptr;
                         unit->casting_item = nullptr;
@@ -4856,18 +4850,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 // An empty book position (spell id 0) is skipped, and cast_spell keeps the last
                 // non-null spell when a later member lacks this spell (504ec1-504ef4).
                 if (u && u->spell_book && spell_id != 0) {
-                    if (u->casting_item != nullptr && u->casting_item->item_id.slot == item_slot::magic_item) {
-                        delete u->casting_item;
-                        u->casting_item = nullptr;
-                        if (u->queued_spell != nullptr && u->queued_spell != u->casting_spell &&
-                            u->spell_book->GetSpell(u->queued_spell->spell_id) != u->queued_spell) {
-                            delete u->queued_spell;
-                        }
-                        if (u->casting_spell != nullptr &&
-                            u->spell_book->GetSpell(u->casting_spell->spell_id) != u->casting_spell) {
-                            delete u->casting_spell;
-                            u->casting_spell = nullptr;
-                        }
+                    bool inv_changed = u->DiscardPendingScroll(true);
+                    if (!u->IsCastInFlight() && u->CancelPendingScrollCast(true)) {
+                        inv_changed = true;
+                    }
+                    if (inv_changed) {
+                        g_Director->net_main.SendUnitUpdate(u, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
                     }
                     u->queued_spell = u->spell_book->GetSpell(spell_id);
                     if (u->queued_spell != nullptr) {
@@ -4888,34 +4876,48 @@ void Server::ProcessClientPacket(Packet* pkt) {
             return g_Director->server_config.gameType != GAME_TYPE_TEAMPLAY || g_Director->players->AreTeamsStarted() != 0;
         };
 #endif
+        auto clear_pending_scrolls = [&]() {
+            for (Unit* u : group->unit_list) {
+                if (u != nullptr && u->DiscardPendingScroll(true)) {
+                    g_Director->net_main.SendUnitUpdate(u, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
+                }
+            }
+        };
+
         switch (pkt->id) {
         case GROUP_STOP: // move to position?
+            clear_pending_scrolls();
             g_Director->world->GroupStopCommand(group);
             player->ResetAfkTimer();
             break;
         case GROUP_GATHER:
             if (is_teamplay_ready()) {
+                clear_pending_scrolls();
                 g_Director->world->OrderGatherLoot(unit);
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_GO_HOME:
             if (is_teamplay_ready()) {
+                clear_pending_scrolls();
                 g_Director->world->GroupGoHomeCommand(group);
                 player->ResetAfkTimer();
             }
             break;                  
         case GROUP_MOVE:
             if (is_teamplay_ready()) {
+                clear_pending_scrolls();
                 g_Director->world->GroupMoveCommand(group, x, y);
                 player->ResetAfkTimer();
             }
             break;
         case GROUP_GUARD:
+            clear_pending_scrolls();
             g_Director->world->GroupGuardCommand(group, 0);
             player->ResetAfkTimer();
             break;
         case GROUP_AGGRESSIVE:
+            clear_pending_scrolls();
             g_Director->world->GroupAggressiveStance(group);
             player->ResetAfkTimer();
             break;
@@ -4927,6 +4929,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #endif
             if (is_teamplay_ready()) {
+                clear_pending_scrolls();
                 g_Director->world->GroupAttackCommand(group, static_cast<Unit*>(target));
                 player->ResetAfkTimer();
             }
@@ -4934,6 +4937,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
         case GROUP_ATTACK_MOVE: // attack-move to position?
             CheckPacketType(pkt, "PacketGroupOrder");
             if (is_teamplay_ready()) {
+                clear_pending_scrolls();
                 g_Director->world->GroupAttackMove(group, x, y);
                 player->ResetAfkTimer();
             }
@@ -4946,6 +4950,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #endif
             if (is_teamplay_ready()) {
+                clear_pending_scrolls();
                 g_Director->world->GroupAttackTargetCommand(group, static_cast<Unit*>(target), 0);
                 player->ResetAfkTimer();
             }
@@ -4953,10 +4958,12 @@ void Server::ProcessClientPacket(Packet* pkt) {
         case GROUP_DEFEND: // Defend location.
             CheckPacketType(pkt, "PacketGroupOrder");
             LogMessage("defend location comes");
+            clear_pending_scrolls();
             g_Director->world->GroupMoveCommand(group, x, y);
             break;
         case GROUP_PATROL: // patrol?
             if (is_teamplay_ready()) {
+                clear_pending_scrolls();
                 g_Director->world->GroupPatrolCommand(group, x, y);
                 player->ResetAfkTimer();
             }
@@ -5037,6 +5044,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 if (unit == nullptr || unit->inventory == nullptr) {
                     break;
                 }
+                const bool in_flight = unit->IsCastInFlight();
+                if (in_flight && unit->pending_scroll_item != nullptr) {
+                    // Slot 1 is already casting and Slot 2 (pending) is occupied; do nothing
+                    // and resync only the bag so the current cast animation is untouched.
+                    g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
+                    break;
+                }
                 uint16_t bag_slot = static_cast<uint16_t>(packet_order->slot) | (static_cast<uint16_t>(packet_order->slot_high) << 8);
                 // fix_scroll_burn hook (5056E1): peek the scroll first; an invalid
                 // or blocked cast discards the request without removing the item
@@ -5044,6 +5058,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 auto item_it = unit->inventory->items.end();
                 Item* peeked = unit->inventory->PeekItemAt(bag_slot, &item_it);
                 if (peeked == nullptr) {
+                    g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
                     break;
                 }
                 Effect* eff = peeked->_effects.empty() ? nullptr : peeked->_effects.front();
@@ -5053,7 +5068,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     || (unit->unit_attrs & Unit::ATTR_MAGE) != 0
 #endif
                 ) {
-                    g_Director->net_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
+                    g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
                     break;
                 }
 
@@ -5061,31 +5076,47 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 spell->SetPower(eff->spell_value);
                 if (packet_order->id != SCROLL_CAST_UNIT && !spell->IsAreaSpell(packet_order->x, packet_order->y)) {
                     delete spell;
-                    g_Director->net_main.SendUnitUpdate(unit, player, 0xFFFFFFFF, EQUIP_SLOTS_ALL, 0, 0);
+                    g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
                     break;
                 }
 
-                if (unit->casting_item != nullptr && unit->casting_item->item_id.slot == item_slot::magic_item) {
-                    delete unit->casting_item;
-                    if (unit->queued_spell != nullptr && unit->queued_spell != unit->casting_spell &&
-                        (unit->spell_book == nullptr || unit->spell_book->GetSpell(unit->queued_spell->spell_id) != unit->queued_spell)) {
-                        delete unit->queued_spell;
-                    }
-                    if (unit->casting_spell != nullptr &&
-                        (unit->spell_book == nullptr || unit->spell_book->GetSpell(unit->casting_spell->spell_id) != unit->casting_spell)) {
-                        delete unit->casting_spell;
-                    }
-                    unit->casting_item = nullptr;
-                    unit->casting_spell = nullptr;
-                    unit->queued_spell = nullptr;
-                }
                 Item* item = unit->inventory->TakeItemAtPos(item_it, 1);
-                unit->casting_item = item;
-                unit->queued_spell = spell;
-                if (packet_order->id == SCROLL_CAST_UNIT) {
-                    g_Director->world->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), spell);
+                if (item == nullptr) {
+                    delete spell;
+                    g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
+                    break;
+                }
+
+                if (in_flight) {
+                    // Slot 1 has already started casting; buffer into Slot 2 (pending) without disturbing Slot 1.
+                    unit->pending_scroll_item = item;
+                    unit->pending_scroll_spell = spell;
+                    unit->pending_scroll_target = (packet_order->id == SCROLL_CAST_UNIT) ? target : nullptr;
+                    unit->pending_scroll_x = x;
+                    unit->pending_scroll_y = y;
+                    unit->pending_scroll_is_area = (packet_order->id == SCROLL_CAST_POS) ? 1 : 0;
                 } else {
-                    g_Director->world->GroupCastAtPositionCommand(group, x, y, spell);
+                    // Not casting yet (idle, walking to cast, or recovering): replace Slot 1 and store only one scroll.
+                    bool returned_prev_scroll = unit->DiscardPendingScroll(true);
+                    if (unit->CancelPendingScrollCast(true)) {
+                        returned_prev_scroll = true;
+                    }
+                    unit->casting_item = item;
+                    unit->queued_spell = spell;
+                    if (packet_order->id == SCROLL_CAST_UNIT) {
+                        g_Director->world->GroupCastAtUnitCommand(group, static_cast<Unit*>(target), spell);
+                        if (unit->ai_state != nullptr) {
+                            g_Director->world->BeginAutobuffCast(unit, static_cast<Unit*>(target), spell);
+                        }
+                    } else {
+                        g_Director->world->GroupCastAtPositionCommand(group, x, y, spell);
+                        if (unit->ai_state != nullptr) {
+                            g_Director->world->BeginPositionCast(unit, PosYX(x, y).val, spell);
+                        }
+                    }
+                    if (returned_prev_scroll) {
+                        g_Director->net_main.SendUnitUpdate(unit, player, UNIT_UPD_SEND_INVENTORY, EQUIP_SLOTS_ALL, 0, 0);
+                    }
                 }
             }
             break;

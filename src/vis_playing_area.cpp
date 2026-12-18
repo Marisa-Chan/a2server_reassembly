@@ -5143,6 +5143,10 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         return avail;
     }
 
+    CGameObject* picked_obj = nullptr;
+    uint16_t picked_id = 0;
+    uint32_t picked_avail = HOVER_NONE;
+
     Rect mouse_rect(g_mousept.pos.x - 1, g_mousept.pos.y - 1, g_mousept.pos.x + 1, g_mousept.pos.y + 1);
     for (int32_t i = this->hit_count - 1; i >= 0; i--) {
         Rect unit_rect = this->hit_rects[i];
@@ -5153,27 +5157,45 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         }
         CGameObject* obj;
         if (!MapLookup(this->objects, this->hit_unit_ids[i], obj)) {
-            break;
+            continue;
         }
+        uint32_t obj_avail = HOVER_NONE;
         if (typeid(*obj) == typeid(CUnit)) {
-            avail |= HOVER_GROUND_UNIT;
+            obj_avail |= HOVER_GROUND_UNIT;
         }
         if (typeid(*obj) == typeid(CAirUnit)) {
-            avail |= HOVER_AIR_UNIT;
+            obj_avail |= HOVER_AIR_UNIT;
         }
         if (typeid(*obj) == typeid(CStructure)) {
             StructureInfo* info = g_StructuresInfo[obj->typeId];
             if (info->usable != 0) {
-                avail |= HOVER_USABLE_BUILDING;
+                obj_avail |= HOVER_USABLE_BUILDING;
             } else if (info->indestructible != 0) {
                 continue;
             }
-            avail |= HOVER_STRUCTURE;
+            obj_avail |= HOVER_STRUCTURE;
         }
-        if (this->my_main_unit->IsHostile(obj->map_player->index) != 0) {
+        // Prefer units over buildings so nearby mobs/characters are not shadowed by a structure's selection box.
+        if (dynamic_cast<const CStructure*>(obj) != nullptr) {
+            if (picked_obj == nullptr) {
+                picked_obj = obj;
+                picked_id = this->hit_unit_ids[i];
+                picked_avail = obj_avail;
+            }
+            continue;
+        }
+        picked_obj = obj;
+        picked_id = this->hit_unit_ids[i];
+        picked_avail = obj_avail;
+        break;
+    }
+
+    if (picked_obj != nullptr) {
+        avail |= picked_avail;
+        if (this->my_main_unit->IsHostile(picked_obj->map_player->index) != 0) {
             avail |= HOVER_HOSTILE;
         }
-        this->hovered_unit = (CUnit*)obj;
+        this->hovered_unit = (CUnit*)picked_obj;
         if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
             for (auto it = this->quest_map->quests_map.begin(); it != this->quest_map->quests_map.end(); ) {
                 uint32_t quest_id;
@@ -5202,8 +5224,7 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
                 }
             }
         }
-        this->hovered_unit_id = this->hit_unit_ids[i];
-        break;
+        this->hovered_unit_id = picked_id;
     }
 
     CVisualObject* child2 = this->FindChild(MAP_CHILD_BAG);
@@ -7545,18 +7566,32 @@ void VisPlayingArea::SelectUnitsInRect(Rect* rect) {
             return;
         }
     }
-    if (small_rect != 0 && g_kbShiftState == 0) {
+    CGameObject* click_obj = nullptr;
+    if (small_rect != 0) {
+        // Prefer units over structures on single clicks so a structure's selection box
+        // neither blocks selecting a nearby unit nor suppresses deselecting the old selection.
         for (int32_t i = this->hit_count - 1; i >= 0; i--) {
             Rect unit_rect = this->hit_rects[i];
             Rect intersection;
             unit_rect.NormalizeRect();
-            intersection.IntersectRect(&unit_rect, rect);
-            if (!intersection.IsRectEmpty()) {
-                CGameObject* obj;
-                if (MapLookup(this->objects, this->hit_unit_ids[i], obj) && dynamic_cast<const CStructure*>(obj) != nullptr) {
-                    selected = 0;
-                }
+            if (!intersection.IntersectRect(&unit_rect, rect)) {
+                continue;
             }
+            CGameObject* obj;
+            if (!MapLookup(this->objects, this->hit_unit_ids[i], obj)) {
+                continue;
+            }
+            if (dynamic_cast<const CStructure*>(obj) != nullptr) {
+                if (click_obj == nullptr) {
+                    click_obj = obj;
+                }
+                continue;
+            }
+            click_obj = obj;
+            break;
+        }
+        if (g_kbShiftState == 0 && click_obj != nullptr && dynamic_cast<const CStructure*>(click_obj) != nullptr) {
+            selected = 0;
         }
     }
     if (selected != 0) {
@@ -7567,37 +7602,36 @@ void VisPlayingArea::SelectUnitsInRect(Rect* rect) {
             obj->SetSelected(0);
         }
     }
-    for (int32_t i = this->hit_count - 1; i >= 0; i--) {
-        Rect unit_rect = this->hit_rects[i];
-        Rect intersection;
-        unit_rect.NormalizeRect();
-        int32_t hit;
-        if (small_rect != 0) {
-            hit = intersection.IntersectRect(&unit_rect, rect);
-        } else {
-            intersection.IntersectRect(&unit_rect, rect);
-            hit = intersection.Width() * intersection.Height() > 10;
-        }
-        if (hit == 0) {
-            continue;
-        }
-        CGameObject* obj;
-        if (!MapLookup(this->objects, this->hit_unit_ids[i], obj)) {
-            continue;
-        }
-        if (g_kbShiftState != 0) {
-            if (obj->map_player == this->my_main_unit && (this->selection_flags & SEL_FOREIGN) == 0) {
-                obj->SetSelected(obj->IsSelected() == 0);
+    if (small_rect != 0) {
+        if (click_obj != nullptr) {
+            if (g_kbShiftState != 0) {
+                if (click_obj->map_player == this->my_main_unit && (this->selection_flags & SEL_FOREIGN) == 0) {
+                    click_obj->SetSelected(click_obj->IsSelected() == 0);
+                }
+            } else if (dynamic_cast<const CStructure*>(click_obj) == nullptr) {
+                click_obj->SetSelected(1);
             }
-        } else if (small_rect == 0) {
-            if (obj->map_player == this->my_main_unit && dynamic_cast<const CStructure*>(obj) == nullptr) {
+        }
+    } else {
+        for (int32_t i = this->hit_count - 1; i >= 0; i--) {
+            Rect unit_rect = this->hit_rects[i];
+            Rect intersection;
+            unit_rect.NormalizeRect();
+            intersection.IntersectRect(&unit_rect, rect);
+            if (intersection.Width() * intersection.Height() <= 10) {
+                continue;
+            }
+            CGameObject* obj;
+            if (!MapLookup(this->objects, this->hit_unit_ids[i], obj)) {
+                continue;
+            }
+            if (g_kbShiftState != 0) {
+                if (obj->map_player == this->my_main_unit && (this->selection_flags & SEL_FOREIGN) == 0) {
+                    obj->SetSelected(obj->IsSelected() == 0);
+                }
+            } else if (obj->map_player == this->my_main_unit && dynamic_cast<const CStructure*>(obj) == nullptr) {
                 obj->SetSelected(1);
             }
-        } else if (dynamic_cast<const CStructure*>(obj) == nullptr) {
-            obj->SetSelected(1);
-        }
-        if (small_rect != 0) {
-            break;
         }
     }
     this->UpdateSelectionState();
