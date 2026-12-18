@@ -117,8 +117,10 @@ void CObjectBar::OnSelChangeObject() {
         if (sf->loaded == 0) {
             sf->Load();
         }
-        CBitmap* bmp = sf->sprites->CreateCBitmap(0x80, 0x80, info->sprite_idx, 1, 1, 8);
-        ReplaceStaticBitmap(pic_wnd, bmp);
+        if (sf->sprites != nullptr) {
+            CBitmap* bmp = sf->sprites->CreateCBitmap(0x80, 0x80, info->sprite_idx, 1, 1, 8);
+            ReplaceStaticBitmap(pic_wnd, bmp);
+        }
     }
 
     g_SelectedObjectId = static_cast<uint8_t>(obj_id + 1);
@@ -144,8 +146,10 @@ void CObjectBar::OnPaint() {
         if (sf->loaded == 0) {
             sf->Load();
         }
-        CBitmap* bmp = sf->sprites->CreateCBitmap(0x80, 0x80, info->sprite_idx, 1, 1, 8);
-        ReplaceStaticBitmap(pic_wnd, bmp);
+        if (sf->sprites != nullptr) {
+            CBitmap* bmp = sf->sprites->CreateCBitmap(0x80, 0x80, info->sprite_idx, 1, 1, 8);
+            ReplaceStaticBitmap(pic_wnd, bmp);
+        }
 
         WPARAM lb_idx = 0;
         LRESULT item_id = ::SendMessageA(list_wnd->m_hWnd, LB_GETITEMDATA, 0, 0);

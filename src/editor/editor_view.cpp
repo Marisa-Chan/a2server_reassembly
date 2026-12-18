@@ -458,53 +458,59 @@ void CMapEditorView::DrawEntities() {
 
             uint8_t obj_val = objects[map_cell];
             if (obj_val != 0) {
-                double sun_rad = static_cast<double>(map->sun_angle) * 0.017453292519943295;
-                int32_t shadow_skew = static_cast<int32_t>(std::tan(sun_rad) * 256.0);
-                int32_t base_h = this->tile_heights[(this->view_tiles_x + 2) * (ty + 1) + tx + 1];
+                int32_t obj_idx = static_cast<int32_t>(obj_val) - 1;
+                if (obj_idx >= 0 && obj_idx < g_ObjectInfos.GetSize() && g_ObjectInfos[obj_idx] != nullptr) {
+                    ObjectInfo* oinfo = g_ObjectInfos[obj_idx];
+                    int32_t file_idx = oinfo->file_idx;
+                    if (file_idx >= 0 && file_idx < g_ObjectSpriteFiles.GetSize() && g_ObjectSpriteFiles[file_idx] != nullptr) {
+                        ObjectSpriteFile* osf = g_ObjectSpriteFiles[file_idx];
+                        if (osf->loaded == 0) {
+                            osf->Load();
+                        }
+                        if (osf->sprites != nullptr && osf->spritesb != nullptr) {
+                            double sun_rad = static_cast<double>(map->sun_angle) * 0.017453292519943295;
+                            int32_t shadow_skew = static_cast<int32_t>(std::tan(sun_rad) * 256.0);
+                            int32_t base_h = this->tile_heights[(this->view_tiles_x + 2) * (ty + 1) + tx + 1];
 
-                ObjectInfo* oinfo = g_ObjectInfos[static_cast<int32_t>(obj_val) - 1];
-                int32_t file_idx = oinfo->file_idx;
-                int32_t frame = oinfo->sprite_idx;
-                int32_t anim_len = oinfo->anim_length;
+                            int32_t frame = oinfo->sprite_idx;
+                            int32_t anim_len = oinfo->anim_length;
 
-                ObjectSpriteFile* osf = g_ObjectSpriteFiles[file_idx];
-                if (osf->loaded == 0) {
-                    osf->Load();
-                }
+                            int32_t sh_h = osf->sprites->GetHeight(frame);
+                            int32_t sh_off_x = static_cast<int32_t>(
+                                static_cast<double>((sh_h / 2) + (oinfo->height / 2 - oinfo->center_y)) * std::tan(sun_rad));
 
-                int32_t sh_h = osf->sprites->GetHeight(frame);
-                int32_t sh_off_x = static_cast<int32_t>(
-                    static_cast<double>((sh_h / 2) + (oinfo->height / 2 - oinfo->center_y)) * std::tan(sun_rad));
+                            int32_t w0 = osf->sprites->GetWidth(0);
+                            int32_t h0 = osf->sprites->GetHeight(0);
+                            int32_t sh_x = px - (w0 / 2 + (oinfo->center_x - oinfo->width / 2)) - sh_off_x + 16;
+                            int32_t sh_y = py + (oinfo->height / 2 - oinfo->center_y - h0 / 2) - base_h + 16;
 
-                int32_t w0 = osf->sprites->GetWidth(0);
-                int32_t h0 = osf->sprites->GetHeight(0);
-                int32_t sh_x = px - (w0 / 2 + (oinfo->center_x - oinfo->width / 2)) - sh_off_x + 16;
-                int32_t sh_y = py + (oinfo->height / 2 - oinfo->center_y - h0 / 2) - base_h + 16;
+                            osf->sprites->DrawShadowed(sh_x, sh_y, anim_len != 0 ? 0 : frame, 4, shadow_skew, 0);
 
-                osf->sprites->DrawShadowed(sh_x, sh_y, anim_len != 0 ? 0 : frame, 4, shadow_skew, 0);
+                            if (g_DrawOverlay != 0) {
+                                int32_t wb0 = osf->spritesb->GetWidth(0);
+                                int32_t hb0 = osf->spritesb->GetHeight(0);
+                                int32_t sh_xb = px - (wb0 / 2 + (oinfo->center_x - oinfo->width / 2)) - sh_off_x + 16;
+                                int32_t sh_yb = py + (oinfo->height / 2 - oinfo->center_y - hb0 / 2) - base_h + 16;
+                                osf->spritesb->DrawShadowed(sh_xb, sh_yb, anim_len != 0 ? 0 : frame, 2, shadow_skew, 0);
+                            }
 
-                if (g_DrawOverlay != 0) {
-                    int32_t wb0 = osf->spritesb->GetWidth(0);
-                    int32_t hb0 = osf->spritesb->GetHeight(0);
-                    int32_t sh_xb = px - (wb0 / 2 + (oinfo->center_x - oinfo->width / 2)) - sh_off_x + 16;
-                    int32_t sh_yb = py + (oinfo->height / 2 - oinfo->center_y - hb0 / 2) - base_h + 16;
-                    osf->spritesb->DrawShadowed(sh_xb, sh_yb, anim_len != 0 ? 0 : frame, 2, shadow_skew, 0);
-                }
+                            int32_t wf = osf->sprites->GetWidth(frame);
+                            int32_t hf = osf->sprites->GetHeight(frame);
+                            int32_t dx = px - (wf / 2 + (oinfo->center_x - oinfo->width / 2)) + 16;
+                            int32_t dy = py + (oinfo->height / 2 - oinfo->center_y - hf / 2) - base_h + 16;
+                            osf->sprites->DrawWithPalette(dx, dy, frame, light_level, &osf->sprites->palette, 0);
 
-                int32_t wf = osf->sprites->GetWidth(frame);
-                int32_t hf = osf->sprites->GetHeight(frame);
-                int32_t dx = px - (wf / 2 + (oinfo->center_x - oinfo->width / 2)) + 16;
-                int32_t dy = py + (oinfo->height / 2 - oinfo->center_y - hf / 2) - base_h + 16;
-                osf->sprites->DrawWithPalette(dx, dy, frame, light_level, &osf->sprites->palette, 0);
-
-                if (g_DrawOverlay != 0) {
-                    int32_t wbf = osf->spritesb->GetWidth(frame);
-                    int32_t hbf = osf->spritesb->GetHeight(frame);
-                    int32_t dxb = px - (wbf / 2 + (oinfo->center_x - oinfo->width / 2)) + 16;
-                    int32_t dyb = py + (oinfo->height / 2 - oinfo->center_y - hbf / 2) - base_h + 16;
-                    osf->spritesb->DrawBrightened(dxb, dyb, frame, 8, 0);
-                    int32_t blend_lvl = (light_level > 8) ? light_level : 8;
-                    osf->spritesb->DrawWithPaletteBlend(dxb, dyb, frame, blend_lvl, &osf->sprites->palette, 0);
+                            if (g_DrawOverlay != 0) {
+                                int32_t wbf = osf->spritesb->GetWidth(frame);
+                                int32_t hbf = osf->spritesb->GetHeight(frame);
+                                int32_t dxb = px - (wbf / 2 + (oinfo->center_x - oinfo->width / 2)) + 16;
+                                int32_t dyb = py + (oinfo->height / 2 - oinfo->center_y - hbf / 2) - base_h + 16;
+                                osf->spritesb->DrawBrightened(dxb, dyb, frame, 8, 0);
+                                int32_t blend_lvl = (light_level > 8) ? light_level : 8;
+                                osf->spritesb->DrawWithPaletteBlend(dxb, dyb, frame, blend_lvl, &osf->sprites->palette, 0);
+                            }
+                        }
+                    }
                 }
             }
         }

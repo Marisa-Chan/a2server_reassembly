@@ -1580,6 +1580,21 @@ CSprite256::CSprite256(const char* fname) {
         FatalLoadError(fname);
     }
 
+    this->LoadFromArchive(f);
+}
+
+CSprite256* CSprite256::TryLoad(const char* fname) {
+    ResArchiveFile f;
+    if (!f.Open(fname, CFile::modeRead, nullptr)) {
+        return nullptr;
+    }
+
+    CSprite256* spr = new CSprite256();
+    spr->LoadFromArchive(f);
+    return spr;
+}
+
+void CSprite256::LoadFromArchive(ResArchiveFile& f) {
     f.Seek(-4, CFile::end);
     uint32_t trailer = 0;
     f.Read(&trailer, 4);

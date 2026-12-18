@@ -24,6 +24,7 @@ class CBmp64;
 class CBmp256;
 class CA16;
 class CGamePalette;
+class ResArchiveFile;
 
 
 extern Rect g_ScreenSize; //65fb78
@@ -496,12 +497,13 @@ public:
     CSprite256(const char* fname); // 424e79 (client: 426da9)
     CSprite256(const CSprite256& b); // 4250bf (client: 426fef)
 
-#ifdef A2CLIENT
+    static CSprite256* TryLoad(const char* fname);
+
 protected:
-    // Patch subclasses (patch/itempng.h) construct without loading a .256 file.
+    // Patch subclasses (patch/itempng.h) and TryLoad construct without opening a file in ctor.
     CSprite256() = default;
+    void LoadFromArchive(ResArchiveFile& f);
 public:
-#endif
 };
 
 class CA16 : public CSprite256 {

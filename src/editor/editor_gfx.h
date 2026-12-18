@@ -4,6 +4,8 @@
 #include <ddraw.h>
 #include <cstdint>
 
+class ResArchiveFile;
+
 
 // Display / rendering globals (editor0 addresses)
 extern DDSURFACEDESC g_selDrawBitmap; // editor: 49c7c0
@@ -183,6 +185,8 @@ public:
     CSprite256(const CSprite256& source); // editor: 403730
     virtual ~CSprite256(); // editor: 4040f0
 
+    static CSprite256* TryLoad(const char* fname);
+
     virtual void DrawWithPalette(int32_t x, int32_t y, int32_t frame, int32_t palid, CGamePalette* pal, int32_t flip) override; // editor: 403830
     virtual void Draw(int32_t x, int32_t y, int32_t frame, int32_t palid, int32_t flip) override; // editor: 403750
     virtual void DrawBrightened(int32_t x, int32_t y, int32_t frame, int32_t blevel, int32_t flip) override; // editor: 403930
@@ -192,6 +196,10 @@ public:
     virtual void DrawBlend(int32_t x, int32_t y, int32_t frame, int32_t palid, int32_t flip); // editor: 4037c0
     virtual void DrawShadowed(int32_t x, int32_t y, int32_t frame, int32_t blevel, int32_t tilt, int32_t flip); // editor: 403990
     virtual void DrawIndexMask(int32_t x, int32_t y, int32_t frame, uint32_t mv); // editor: 4039e0
+
+protected:
+    CSprite256() = default;
+    void LoadFromArchive(ResArchiveFile& f);
 };
 
 class CBmp64k : public CGameBitmap {

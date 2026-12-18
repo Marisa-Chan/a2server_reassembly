@@ -6210,35 +6210,37 @@ void VisPlayingArea::RenderWorldFrame() {
                     }
                     if (file >= 0 && file < IntSize(g_GfxFiles) && g_GfxFiles[file] != nullptr) {
                         CSprite256* spr = g_GfxFiles[file]->GetSprite();
-                        int32_t yoff = static_cast<int32_t>(sun_tan *
-                            static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
-                        int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
-                        int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
-                        int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
-                        int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                        CGamePalette* palette = &spr->palette;
-                        if (g_Shadows != 0) {
-                            spr->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.shade_delta, sun_tanval, 0);
-                        }
                         CSprite256* spr_b = g_GfxFiles[file]->GetSpriteB();
-                        if (g_settings.Smoothing != 0 && g_Shadows != 0) {
-                            cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
-                            cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
-                            draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
-                            draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                            spr_b->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.lit_delta, sun_tanval, 0);
-                        }
-                        cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
-                        cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
-                        draw_x = (x * 0x20 + 0x10) - cx;
-                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                        spr->DrawWithPalette(draw_x, draw_y, frame, light2, palette, 0);
-                        if (g_settings.Smoothing != 0) {
-                            cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
-                            cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
+                        if (spr != nullptr && spr_b != nullptr) {
+                            int32_t yoff = static_cast<int32_t>(sun_tan *
+                                static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
+                            int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
+                            int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
+                            int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                            int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                            CGamePalette* palette = &spr->palette;
+                            if (g_Shadows != 0) {
+                                spr->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.shade_delta, sun_tanval, 0);
+                            }
+                            if (g_settings.Smoothing != 0 && g_Shadows != 0) {
+                                cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
+                                cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
+                                draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                                draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                                spr_b->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.lit_delta, sun_tanval, 0);
+                            }
+                            cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
+                            cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
                             draw_x = (x * 0x20 + 0x10) - cx;
                             draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                            spr_b->DrawWithPaletteBlend(draw_x, draw_y, frame, light2, palette, 0);
+                            spr->DrawWithPalette(draw_x, draw_y, frame, light2, palette, 0);
+                            if (g_settings.Smoothing != 0) {
+                                cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
+                                cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
+                                draw_x = (x * 0x20 + 0x10) - cx;
+                                draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                                spr_b->DrawWithPaletteBlend(draw_x, draw_y, frame, light2, palette, 0);
+                            }
                         }
                     }
                     if (has_lightning) {
@@ -6721,7 +6723,11 @@ int32_t VisPlayingArea::IsGfxObjectHidden(int32_t gfx_id, int32_t x, int32_t y, 
     if (max_tx > this->view_tiles_x) {
         max_tx = this->view_tiles_x;
     }
-    int32_t spr_h0 = g_GfxFiles[gobj->file]->GetSprite()->GetHeight(0);
+    CSprite256* spr = g_GfxFiles[gobj->file]->GetSprite();
+    if (spr == nullptr) {
+        return 1;
+    }
+    int32_t spr_h0 = spr->GetHeight(0);
     int32_t cy = (gobj->center_y - gobj->height / 2) + spr_h0 / 2;
     int32_t screen_x = x * 0x20 + 0x10;
     int32_t top_y = ((y * 0x20 + 0x10) - cy) - height;
@@ -8064,7 +8070,7 @@ void ReloadPalettes() {
     }
     g_mousept.Update();
     for (GfxFile* gfx : g_GfxFiles) {
-        if (gfx != nullptr && gfx->inited != 0) {
+        if (gfx != nullptr && gfx->inited != 0 && gfx->spr != nullptr) {
             gfx->spr->palette.Free();
             gfx->spr->ResetPalette(0x10, 2, 1);
         }

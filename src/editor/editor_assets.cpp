@@ -456,10 +456,17 @@ ObjectSpriteFile::~ObjectSpriteFile() {
 
 // editor: 410120
 void ObjectSpriteFile::Load() {
-    this->sprites = new CSprite256(static_cast<const char*>(this->base_path + ".256"));
-    this->spritesb = new CSprite256(static_cast<const char*>(this->base_path + "b.256"));
-    this->sprites->ResetPalette(16, 2, 1);
     this->loaded = 1;
+    this->sprites = CSprite256::TryLoad(static_cast<const char*>(this->base_path + ".256"));
+    this->spritesb = CSprite256::TryLoad(static_cast<const char*>(this->base_path + "b.256"));
+    if (this->sprites == nullptr || this->spritesb == nullptr) {
+        delete this->sprites;
+        delete this->spritesb;
+        this->sprites = nullptr;
+        this->spritesb = nullptr;
+        return;
+    }
+    this->sprites->ResetPalette(16, 2, 1);
 }
 
 ObjectInfo::ObjectInfo() {
@@ -969,7 +976,7 @@ void ReloadAllPalettes() {
 
     for (int32_t i = 0; i < g_ObjectSpriteFiles.GetSize(); i++) {
         ObjectSpriteFile* sf = g_ObjectSpriteFiles[i];
-        if (sf != nullptr && sf->loaded != 0) {
+        if (sf != nullptr && sf->loaded != 0 && sf->sprites != nullptr) {
             sf->sprites->palette.Free();
             sf->sprites->ResetPalette(16, 2, 1);
         }

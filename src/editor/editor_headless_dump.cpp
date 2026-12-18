@@ -990,7 +990,8 @@ void DumpGfxTables(const OracleEmitFn& emit) {
     // Sheets that are loaded carry their palette table; loadsheet loads more.
     for (int32_t i = 0; i < g_ObjectSpriteFiles.GetSize(); i++) {
         ObjectSpriteFile* sheet_file = g_ObjectSpriteFiles[i];
-        if (sheet_file == nullptr || sheet_file->loaded == 0) {
+        if (sheet_file == nullptr || sheet_file->loaded == 0 ||
+            sheet_file->sprites == nullptr || sheet_file->spritesb == nullptr) {
             continue;
         }
         snprintf(name, sizeof(name), "object_%d.pal", i);

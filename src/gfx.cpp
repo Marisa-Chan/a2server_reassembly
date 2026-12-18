@@ -4823,7 +4823,6 @@ void CBmp64::WriteFile(const char* fname, CGameBitmap* bmp2) {
 
 // 424e79 (client: 426da9)
 CSprite256::CSprite256(const char* fname) {
-
     ResArchiveFile f;
     if (!f.Open(fname, BinaryFile::kRead)) {
         std::string s = "FATAL ERROR: can't load ";
@@ -4835,6 +4834,21 @@ CSprite256::CSprite256(const char* fname) {
         exit(-1);
     }
 
+    this->LoadFromArchive(f);
+}
+
+CSprite256* CSprite256::TryLoad(const char* fname) {
+    ResArchiveFile f;
+    if (!f.Open(fname, BinaryFile::kRead)) {
+        return nullptr;
+    }
+
+    CSprite256* spr = new CSprite256();
+    spr->LoadFromArchive(f);
+    return spr;
+}
+
+void CSprite256::LoadFromArchive(ResArchiveFile& f) {
     SpriteTrailer trailer;
     f.Seek(-4, BinaryFile::kEnd);
     f.Read(&trailer.raw, 4);

@@ -75,8 +75,15 @@ GfxFile::~GfxFile() {
 
 // 47af39 (client: 47edf3)
 void GfxFile::Init() {
-    this->spr = new CSprite256((this->fname + ".256").c_str());
-    this->spr_b = new CSprite256((this->fname + "b.256").c_str());
+    this->spr = CSprite256::TryLoad((this->fname + ".256").c_str());
+    this->spr_b = CSprite256::TryLoad((this->fname + "b.256").c_str());
+    if (this->spr == nullptr || this->spr_b == nullptr) {
+        delete this->spr;
+        delete this->spr_b;
+        this->spr = nullptr;
+        this->spr_b = nullptr;
+        return;
+    }
     this->spr->ResetPalette(0x10, 2, 1);
     this->inited = 1;
 }
