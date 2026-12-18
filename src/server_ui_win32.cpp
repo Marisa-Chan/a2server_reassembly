@@ -802,12 +802,12 @@ void Win32ServerUI::CreateChildControls() {
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdChatListBox)), hinst, nullptr);
     this->log_tab_generic_hwnd_ = ::CreateWindowExA(
         0, "BUTTON", "Generic log",
-        WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_AUTORADIOBUTTON | BS_PUSHLIKE,
+        WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_RADIOBUTTON | BS_PUSHLIKE,
         0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabGeneric)), hinst, nullptr);
     this->log_tab_chat_hwnd_ = ::CreateWindowExA(
         0, "BUTTON", "Player chat",
-        WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON | BS_PUSHLIKE,
+        WS_CHILD | WS_VISIBLE | BS_RADIOBUTTON | BS_PUSHLIKE,
         0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabChat)), hinst, nullptr);
     this->next_map_button_hwnd_ = ::CreateWindowExA(
@@ -965,13 +965,13 @@ void Win32ServerUI::LayoutControls() {
 
     int32_t top_offset = 0;
     if (this->tenant_tab_hwnd_ != nullptr) {
-        ::SetWindowPos(this->tenant_tab_hwnd_, nullptr, 0, 0, r.right, kTenantTabBarHeight, SWP_NOREPOSITION);
+        ::SetWindowPos(this->tenant_tab_hwnd_, nullptr, 0, 0, r.right, kTenantTabBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
         top_offset = kTenantTabBarHeight;
     }
 
     int32_t mid_h = (std::max)(240, this->control_dlg_.GetNaturalHeight());
-    ::SetWindowPos(this->map_status_label_hwnd_, nullptr, 0, top_offset, r.right, 40, SWP_NOREPOSITION);
-    ::SetWindowPos(this->players_list_box_hwnd_, nullptr, 0, top_offset + 40, 200, mid_h, SWP_NOREPOSITION);
+    ::SetWindowPos(this->map_status_label_hwnd_, nullptr, 0, top_offset, r.right, 40, SWP_NOZORDER | SWP_NOREPOSITION);
+    ::SetWindowPos(this->players_list_box_hwnd_, nullptr, 0, top_offset + 40, 200, mid_h, SWP_NOZORDER | SWP_NOREPOSITION);
 
     RECT rl2{};
     ::GetClientRect(this->players_list_box_hwnd_, &rl2);
@@ -980,23 +980,23 @@ void Win32ServerUI::LayoutControls() {
     HWND ctrl_hwnd = this->control_dlg_.GetHwnd();
     int32_t ctrl_w = (ctrl_hwnd != nullptr) ? this->control_dlg_.GetNaturalWidth() : 0;
     int32_t info_w = (std::max)(80, static_cast<int32_t>(r.right) - 200 - ctrl_w);
-    ::SetWindowPos(this->server_info_label_hwnd_, nullptr, 200, top_offset + 40, info_w, rl2.bottom, SWP_NOREPOSITION);
+    ::SetWindowPos(this->server_info_label_hwnd_, nullptr, 200, top_offset + 40, info_w, rl2.bottom, SWP_NOZORDER | SWP_NOREPOSITION);
     if (ctrl_hwnd != nullptr) {
-        ::SetWindowPos(ctrl_hwnd, nullptr, 200 + info_w, top_offset + 40, ctrl_w, rl2.bottom, SWP_NOREPOSITION);
+        ::SetWindowPos(ctrl_hwnd, nullptr, 200 + info_w, top_offset + 40, ctrl_w, rl2.bottom, SWP_NOZORDER | SWP_NOREPOSITION);
     }
 
     int32_t toggle_top = top_offset + rl2.bottom + 40;
-    ::SetWindowPos(this->log_tab_generic_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
-    ::SetWindowPos(this->log_tab_chat_hwnd_, nullptr, kLogToggleButtonWidth, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
+    ::SetWindowPos(this->log_tab_generic_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
+    ::SetWindowPos(this->log_tab_chat_hwnd_, nullptr, kLogToggleButtonWidth, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
     if (this->next_map_button_hwnd_ != nullptr) {
         int32_t next_map_x = (std::max)(kLogToggleButtonWidth * 2 + 8, static_cast<int32_t>(r.right) - kNextMapButtonWidth);
-        ::SetWindowPos(this->next_map_button_hwnd_, nullptr, next_map_x, toggle_top, kNextMapButtonWidth, kLogToggleBarHeight, SWP_NOREPOSITION);
+        ::SetWindowPos(this->next_map_button_hwnd_, nullptr, next_map_x, toggle_top, kNextMapButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
     }
 
     int32_t log_top = toggle_top + kLogToggleBarHeight;
     int32_t log_avail_h = (std::max)(24, static_cast<int32_t>(r.bottom) - log_top - 40);
-    ::SetWindowPos(this->log_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOREPOSITION);
-    ::SetWindowPos(this->chat_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOREPOSITION);
+    ::SetWindowPos(this->log_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOZORDER | SWP_NOREPOSITION);
+    ::SetWindowPos(this->chat_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOZORDER | SWP_NOREPOSITION);
 
     RECT rl1{};
     ::GetClientRect(this->log_list_box_hwnd_, &rl1);
@@ -1004,7 +1004,7 @@ void Win32ServerUI::LayoutControls() {
 
     int32_t cmd_top = log_top + rl1.bottom;
     int32_t cmd_h = (std::max)(20, static_cast<int32_t>(r.bottom) - cmd_top - 20);
-    ::SetWindowPos(this->command_edit_hwnd_, nullptr, 0, cmd_top, r.right, cmd_h, SWP_NOREPOSITION);
+    ::SetWindowPos(this->command_edit_hwnd_, nullptr, 0, cmd_top, r.right, cmd_h, SWP_NOZORDER | SWP_NOREPOSITION);
 }
 
 // 495ab2 (client: none)
