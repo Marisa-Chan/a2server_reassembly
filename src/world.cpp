@@ -1540,15 +1540,17 @@ void World::MonsterAiTick(Unit* unit) {
             uint8_t y1 = unit->position->GetY();
             if (this->map_stuff->ChebyshevDistanceXY(x1, y1, x2, y2) < 3) {
                 std::list<uint16_t>* positions = unit->ai_state->positions_list;
-                if (positions != nullptr) {
-                    auto pos = ListFind(*positions, unit->ai_state->patrol_waypoint);
-                    if (pos != positions->end()) {
-                        unit->ai_state->patrol_waypoint = *pos++;
-                        if (pos != positions->end()) {
-                            unit->ai_state->patrol_waypoint = *pos;
-                        }
-                    } else {
+                if (positions != nullptr && !positions->empty()) {
+                    auto it = ListFind(*positions, unit->ai_state->patrol_waypoint);
+                    if (it == positions->end()) {
                         unit->ai_state->patrol_waypoint = positions->front();
+                    } else {
+                        ++it;
+                        if (it == positions->end()) {
+                            unit->ai_state->patrol_waypoint = positions->front();
+                        } else {
+                            unit->ai_state->patrol_waypoint = *it;
+                        }
                     }
                 }
             }
