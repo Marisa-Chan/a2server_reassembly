@@ -4,9 +4,17 @@ A browser-based map editor for **Allods 2** (`.alm` maps). Open, inspect, create
 
 ## Getting Started
 
-### 1. Provide Game Data
+### 1. Generate Game Data
 
-The repository contains only the editor source code and does not ship game assets. To run the editor, place the prepared `data/` directory next to `index.html`:
+The repository contains only the editor source code and does not ship game assets. Generate the required `data/` files from the repository root:
+
+```sh
+python -I tool/webeditor_build_assets.py          # assets.json, terrain.bin, terrain.pal, slope.bin, graphics/
+python -I tool/webeditor_gen_tile_tables.py       # src/tile_tables.js
+python -I tool/webeditor_build_editor_assets.py   # data/editor/
+```
+
+This populates `webeditor/data/` alongside `index.html`:
 
 ```
 webeditor/
