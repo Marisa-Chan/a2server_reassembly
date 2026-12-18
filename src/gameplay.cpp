@@ -994,19 +994,41 @@ void VisMiniMap::Draw() {
         auto _cur_pos = pos++; key = _cur_pos->first; obj = _cur_pos->second;
         obj->DrawMinimapRect(rc.left + ox, rc.top + oy, this->zoom);
     }
+    int32_t min_l = rc.left + ox;
+    int32_t min_t = rc.top + oy;
+    int32_t map_w = (mode == 1) ? ((scen->GetWidth() - 0x10) * step) : ((scen->GetWidth() - 0x10) / 2);
+    int32_t map_h = (mode == 1) ? ((scen->GetHeight() - 0x10) * step) : ((scen->GetHeight() - 0x10) / 2);
+    int32_t max_r = min_l + map_w - 1;
+    int32_t max_b = min_t + map_h - 1;
+    int32_t frame_l;
+    int32_t frame_t;
+    int32_t frame_r;
+    int32_t frame_b;
     if (mode == 1) {
-        DrawRectangleFrame((mc->view_x - 8) * step + rc.left + ox,
-            (mc->view_y - 8) * step + rc.top + oy,
-            (mc->view_x - 8) * step + rc.left + ox - 1 + mc->view_tiles_x * step,
-            (mc->view_y - 8) * step + rc.top + oy - 1 + mc->view_tiles_y * step,
-            (uint16_t)(((0xFF >> (8 - g_RBits & 0x1F)) << (g_RBitShift & 0x1F))
-                | ((0xFF >> (8 - g_GBits & 0x1F)) << (g_GBitShift & 0x1F))
-                | ((0xFF >> (8 - g_BBits & 0x1F)) << (g_BBitShift & 0x1F))));
+        frame_l = (mc->view_x - 8) * step + min_l;
+        frame_t = (mc->view_y - 8) * step + min_t;
+        frame_r = frame_l - 1 + mc->view_tiles_x * step;
+        frame_b = frame_t - 1 + mc->view_tiles_y * step;
     } else {
-        DrawRectangleFrame((mc->view_x - 8) / 2 + rc.left + ox,
-            (mc->view_y - 8) / 2 + rc.top + oy,
-            (mc->view_x - 8) / 2 + rc.left + ox - 1 + mc->view_tiles_x / 2,
-            (mc->view_y - 8) / 2 + rc.top + oy - 1 + mc->view_tiles_y / 2,
+        frame_l = (mc->view_x - 8) / 2 + min_l;
+        frame_t = (mc->view_y - 8) / 2 + min_t;
+        frame_r = frame_l - 1 + mc->view_tiles_x / 2;
+        frame_b = frame_t - 1 + mc->view_tiles_y / 2;
+    }
+    if (frame_l < min_l) {
+        frame_l = min_l;
+    }
+    if (frame_t < min_t) {
+        frame_t = min_t;
+    }
+    if (frame_r > max_r) {
+        frame_r = max_r;
+    }
+    if (frame_b > max_b) {
+        frame_b = max_b;
+    }
+    if (frame_l <= frame_r && frame_t <= frame_b) {
+        DrawRectangleFrame(frame_l, frame_t, frame_r, frame_b,
             (uint16_t)(((0xFF >> (8 - g_RBits & 0x1F)) << (g_RBitShift & 0x1F))
                 | ((0xFF >> (8 - g_GBits & 0x1F)) << (g_GBitShift & 0x1F))
                 | ((0xFF >> (8 - g_BBits & 0x1F)) << (g_BBitShift & 0x1F))));
