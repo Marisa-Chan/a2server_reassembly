@@ -1173,6 +1173,21 @@ void MainWindow::OnClose() {
         SdlPlatformSetMouseRect(nullptr);
         SdlPlatformSetMouseGrab(false);
     }
+#else
+    if (g_IsServer != 0 && g_Director != nullptr && g_Director->server != nullptr && !g_Director->server->shutdown_pending) {
+        if (g_Director->players != nullptr) {
+            this->server_controls.ShutdownNow();
+        } else {
+            g_Director->server->RequestShutdown();
+        }
+        if (!g_Director->server->FileList.empty()) {
+            if (this->server_ui != nullptr) {
+                this->server_ui->SetTitle("Shutting down server...");
+                this->server_ui->RefreshControlStates();
+            }
+            return;
+        }
+    }
 #endif
     this->ProcessPlayersTick();
     this->dialogsMask = DIALOG_MASK_NONE;
@@ -1364,7 +1379,9 @@ void MainWindow::OnPaint() {
 // 4919b1 (client: 49619e)
 void MainWindow::ProcessPlayersTick() {
 #ifndef A2CLIENT
-    g_Director->server->ProcessPlayers();
+    if (g_Director != nullptr && g_Director->server != nullptr) {
+        g_Director->server->ProcessPlayers();
+    }
 #else
     if ((sessionMode == SESSION_LOCAL_BATTLE || sessionMode == SESSION_CLIENT) && g_Director->server && (dialogsMask & DIALOG_MASK_INGAME) != 0)
         g_Director->server->ProcessPlayers();
@@ -1949,6 +1966,7 @@ void MainWindow::IdleLoop() {
                         } else {
                             PostMessage(WM_CLOSE, 0, 0);
                         }
+                        return;
                     }
                 }
                 
