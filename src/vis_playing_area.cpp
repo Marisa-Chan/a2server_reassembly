@@ -4641,10 +4641,18 @@ void VisPlayingArea::RebuildWorldGrids() {
     }
     memset(this->corner_tile_kind, 0, this->corner_grid_bytes);
     uint16_t* landscape = this->scenario->GetLandscape();
-    int32_t src_idx = (this->view_y - 3) * this->map_width + this->view_x - 3;
     int32_t out_idx = 0;
     for (int32_t y = -3; y <= this->view_tiles_y + 7; y++) {
+        int32_t tile_y = y + this->view_y;
+        bool y_in_map = (tile_y >= 0 && tile_y < this->map_height);
+        int32_t row_idx = tile_y * this->map_width;
         for (int32_t x = -3; x <= this->view_tiles_x + 3; x++) {
+            int32_t tile_x = x + this->view_x;
+            if (!y_in_map || tile_x < 0 || tile_x >= this->map_width) {
+                this->corner_tile_kind[out_idx] = 0x10;
+                out_idx++;
+                continue;
+            }
             int32_t h_idx = x + 3 + (y + 3) * (this->view_tiles_x + 6);
             if (x == this->view_tiles_x + 3) {
                 h_idx--;
@@ -4652,8 +4660,7 @@ void VisPlayingArea::RebuildWorldGrids() {
             if (y == this->view_tiles_y + 7) {
                 h_idx -= this->view_tiles_x + 6;
             }
-            uint16_t tile = landscape[src_idx] & LandscapeTile::FOW_MASK;
-            src_idx++;
+            uint16_t tile = landscape[row_idx + tile_x] & LandscapeTile::FOW_MASK;
             if (tile == LandscapeTile::FOW_VISIBLE) {
                 if (g_Animation != 0) {
                     Rect rect((x - 3) * 0x20, this->tile_top_y[h_idx] - 0x60, (x + 3) * 0x20, this->tile_bottom_y[h_idx] + 0x60);
@@ -4670,7 +4677,6 @@ void VisPlayingArea::RebuildWorldGrids() {
             }
             out_idx++;
         }
-        src_idx += this->map_width - this->view_tiles_x - 7;
     }
     memcpy(this->corner_tile_kind_prev, this->corner_tile_kind, this->corner_grid_bytes);
     for (auto it = this->projectiles.begin(); it != this->projectiles.end(); ) {
@@ -5247,17 +5253,25 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
     int32_t tile_x = g_mousept.pos.x >> 5;
     int32_t tile_y = this->ScreenToTileRow(g_mousept.pos.x, g_mousept.pos.y);
     uint16_t* land = this->scenario->GetLandscape();
-    int32_t cell = tile_x + this->view_x + (tile_y + this->view_y) * this->map_width;
-    uint16_t land_flags = (land[cell] & LandscapeTile::FOW_MASK) | (land[cell + 1] & LandscapeTile::FOW_MASK) |
-        (land[cell + 1 + this->map_width] & LandscapeTile::FOW_MASK) | (land[cell + this->map_width] & LandscapeTile::FOW_MASK);
-    if (land_flags == LandscapeTile::FOW_VISIBLE && this->tile_backpacks[tile_x + 3 + (tile_y + 3) * (this->view_tiles_x + 6)] != 0) {
+    int32_t map_x = tile_x + this->view_x;
+    int32_t map_y = tile_y + this->view_y;
+    uint16_t land_flags = LandscapeTile::FOW_MASK;
+    if (map_x >= 0 && map_x + 1 < this->map_width && map_y >= 0 && map_y + 1 < this->map_height) {
+        int32_t cell = map_x + map_y * this->map_width;
+        land_flags = (land[cell] & LandscapeTile::FOW_MASK) | (land[cell + 1] & LandscapeTile::FOW_MASK) |
+            (land[cell + 1 + this->map_width] & LandscapeTile::FOW_MASK) | (land[cell + this->map_width] & LandscapeTile::FOW_MASK);
+    }
+    if (land_flags == LandscapeTile::FOW_VISIBLE &&
+        tile_x >= -3 && tile_x < this->view_tiles_x + 3 &&
+        tile_y >= -3 && tile_y < this->view_tiles_y + 7 &&
+        this->tile_backpacks[tile_x + 3 + (tile_y + 3) * (this->view_tiles_x + 6)] != 0) {
         avail |= HOVER_SACK;
     }
     if (land_flags != LandscapeTile::FOW_VISIBLE) {
         avail |= HOVER_FOG;
     }
-    tile_x += this->view_x;
-    tile_y += this->view_y;
+    tile_x = map_x;
+    tile_y = map_y;
     if (this->hovered_unit != old_unit) {
         wnd->vis_charinfo->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
         wnd->vis_sidestatus->MsgProc(VIS_MSG_DATA_REFRESH, 0, 0);
@@ -5516,10 +5530,17 @@ void VisPlayingArea::DrawTerrainFull() {
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom + 126) >> 5) + 1);
     for (int32_t y = y_start; y < y_end; y++) {
         int32_t tile_y = y + this->view_y;
+        if (tile_y < 0 || tile_y + 1 >= this->map_height) {
+            continue;
+        }
         int32_t h_idx = (y + 3) * h_row + 3;
         int32_t h_idx2 = h_idx + h_row;
         int32_t row_cell = tile_y * this->map_width;
         for (int32_t x = x_max; x >= x_min; x--) {
+            int32_t tile_x = x + this->view_x;
+            if (tile_x < 0 || tile_x + 1 >= this->map_width) {
+                continue;
+            }
             int32_t h1 = this->tile_corner_y[x + h_idx];
             int32_t h2 = this->tile_corner_y[x + h_idx + 1];
             int32_t h3 = this->tile_corner_y[x + h_idx2];
@@ -5527,7 +5548,6 @@ void VisPlayingArea::DrawTerrainFull() {
             if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
                 continue;
             }
-            int32_t tile_x = x + this->view_x;
             int32_t cell = tile_x + row_cell;
             int32_t cell2 = cell + this->map_width;
             uint16_t land_val = landscape[cell];
@@ -5582,6 +5602,9 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom - y_off + 126) >> 5) + 1);
     for (int32_t y = y_start; y < y_end; y++) {
         int32_t tile_y = y + this->view_y;
+        if (tile_y < 0 || tile_y + 1 >= this->map_height) {
+            continue;
+        }
         int32_t row_cell = tile_y * this->map_width;
         int32_t h_base = (y + 3) * h_row + 3;
         for (int32_t map_x = map_x_max; map_x >= map_x_min; map_x--) {
@@ -5590,6 +5613,9 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
                 x += this->view_tiles_x;
             }
             int32_t tile_x = x + this->view_x;
+            if (tile_x < 0 || tile_x + 1 >= this->map_width) {
+                continue;
+            }
             int32_t cell = tile_x + row_cell;
             uint16_t land_val = landscape[cell];
             uint16_t tile_id = land_val & LandscapeTile::CLIENT_TERRAIN_MASK;
@@ -5651,6 +5677,9 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom - y_off + 126) >> 5) + 1);
     for (int32_t y = y_start; y < y_end; y++) {
         int32_t tile_y = y + this->view_y;
+        if (tile_y < 0 || tile_y + 1 >= this->map_height) {
+            continue;
+        }
         int32_t h_idx = (y + 3) * h_row + 3;
         int32_t h_idx2 = h_idx + h_row;
         int32_t row_cell = tile_y * this->map_width;
@@ -5659,6 +5688,10 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
             if (x < 0) {
                 x += this->view_tiles_x;
             }
+            int32_t tile_x = x + this->view_x;
+            if (tile_x < 0 || tile_x + 1 >= this->map_width) {
+                continue;
+            }
             int32_t h1 = this->tile_corner_y[x + h_idx] + y_off;
             int32_t h2 = this->tile_corner_y[x + h_idx + 1] + y_off;
             int32_t h3 = this->tile_corner_y[x + h_idx2] + y_off;
@@ -5666,7 +5699,6 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
             if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
                 continue;
             }
-            int32_t tile_x = x + this->view_x;
             int32_t cell = tile_x + row_cell;
             int32_t cell2 = cell + this->map_width;
             uint16_t land_val = landscape[cell];
@@ -5720,10 +5752,17 @@ void VisPlayingArea::RedrawLitTerrain() {
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom + 126) >> 5) + 1);
     for (int32_t y = y_start; y < y_end; y++) {
         int32_t tile_y = y + this->view_y;
+        if (tile_y < 0 || tile_y + 1 >= this->map_height) {
+            continue;
+        }
         int32_t h_idx = (y + 3) * h_row + 3;
         int32_t h_idx2 = h_idx + h_row;
         int32_t row_cell = tile_y * this->map_width;
         for (int32_t x = x_max; x >= x_min; x--) {
+            int32_t tile_x = x + this->view_x;
+            if (tile_x < 0 || tile_x + 1 >= this->map_width) {
+                continue;
+            }
             int32_t vis_idx = x + h_idx;
             int32_t vis_idx2 = x + h_idx2;
             int32_t l1 = this->corner_light[vis_idx];
@@ -5740,7 +5779,6 @@ void VisPlayingArea::RedrawLitTerrain() {
             if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
                 continue;
             }
-            int32_t tile_x = x + this->view_x;
             int32_t cell = tile_x + row_cell;
             int32_t cell2 = cell + this->map_width;
             l1 = (std::min)(l1, (int32_t)f18map[cell]);
@@ -6074,9 +6112,15 @@ void VisPlayingArea::RenderWorldFrame() {
         bool y_inner = (y > -4 && y < this->view_tiles_y + 7);
         int32_t row6 = (y + 3) * stride6 + 3;
         int32_t row8 = (y + 4) * stride8 + 4;
-        int32_t row_cell = this->map_width * (y + this->view_y);
+        int32_t tile_y = y + this->view_y;
+        bool y_in_map = (tile_y >= 0 && tile_y < this->map_height);
+        bool y_in_map_quad = (tile_y >= 0 && tile_y + 1 < this->map_height);
+        int32_t row_cell = this->map_width * tile_y;
         for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
-            int32_t cell = x + this->view_x + row_cell;
+            int32_t tile_x = x + this->view_x;
+            bool in_map = (y_in_map && tile_x >= 0 && tile_x < this->map_width);
+            bool in_map_quad = (y_in_map_quad && tile_x >= 0 && tile_x + 1 < this->map_width);
+            int32_t cell = tile_x + row_cell;
             bool in_inner = (y_inner && x > -4 && x < this->view_tiles_x + 3);
             if (in_inner) {
                 int32_t idx = x + row6;
@@ -6109,7 +6153,7 @@ void VisPlayingArea::RenderWorldFrame() {
                     }
                     unit->Draw(x, y, light);
                 }
-                if (has_lightning_water) {
+                if (has_lightning_water && in_map) {
                     uint16_t lkey = (x + this->view_x) | ((y + this->view_y) << 8);
                     uint32_t lval;
                     if (MapLookup(this->lightning_cells, lkey, lval)) {
@@ -6123,11 +6167,11 @@ void VisPlayingArea::RenderWorldFrame() {
                     }
                 }
             }
-            uint8_t gfxb = gfx_cells[cell];
+            uint8_t gfxb = in_map ? gfx_cells[cell] : 0;
             if (gfxb != 0) {
                 uint32_t hgt2 = this->height_cells[x + row8];
                 gfxb--;
-                if (this->IsGfxObjectHidden(gfxb, x, y, hgt2) == 0) {
+                if (gfxb < IntSize(g_GfxObjects) && g_GfxObjects[gfxb] != nullptr && this->IsGfxObjectHidden(gfxb, x, y, hgt2) == 0) {
                     int32_t lx = (std::max)(-3, (std::min)(x, this->view_tiles_x + 2));
                     int32_t ly = (std::max)(-3, (std::min)(y, this->view_tiles_y + 6));
                     int32_t gidx = lx + 3 + (ly + 3) * stride6;
@@ -6139,20 +6183,21 @@ void VisPlayingArea::RenderWorldFrame() {
                     int32_t frame;
                     uint16_t land_cell = landscape[cell];
                     bool can_animate = false;
-                    if (frame_count != 0) {
+                    if (frame_count != 0 && in_map_quad) {
                         uint16_t lflags = (land_cell & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
                             (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
                         can_animate = (lflags == LandscapeTile::FOW_VISIBLE);
                     }
+                    bool has_dead_object = (gobj->dead_object >= 0 && gobj->dead_object < IntSize(g_GfxObjects) && g_GfxObjects[gobj->dead_object] != nullptr);
                     if (!can_animate) {
-                        if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
+                        if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || !has_dead_object) {
                             frame = index;
                         } else {
                             file = g_GfxObjects[gobj->dead_object]->file;
                             index = 0;
                             frame = 0;
                         }
-                    } else if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
+                    } else if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || !has_dead_object) {
                         int32_t fidx = (tick + x + this->view_x + (y + this->view_y) * (x + this->view_x)) % frame_count;
                         frame = index + gobj->frames[fidx];
                     } else {
@@ -6163,36 +6208,38 @@ void VisPlayingArea::RenderWorldFrame() {
                     if (g_Animation == 0) {
                         frame = 0;
                     }
-                    CSprite256* spr = g_GfxFiles[file]->GetSprite();
-                    int32_t yoff = static_cast<int32_t>(sun_tan *
-                        static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
-                    int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
-                    int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
-                    int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
-                    int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                    CGamePalette* palette = &spr->palette;
-                    if (g_Shadows != 0) {
-                        spr->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.shade_delta, sun_tanval, 0);
-                    }
-                    CSprite256* spr_b = g_GfxFiles[file]->GetSpriteB();
-                    if (g_settings.Smoothing != 0 && g_Shadows != 0) {
-                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
-                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
-                        draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
-                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                        spr_b->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.lit_delta, sun_tanval, 0);
-                    }
-                    cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
-                    cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
-                    draw_x = (x * 0x20 + 0x10) - cx;
-                    draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                    spr->DrawWithPalette(draw_x, draw_y, frame, light2, palette, 0);
-                    if (g_settings.Smoothing != 0) {
-                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
-                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
+                    if (file >= 0 && file < IntSize(g_GfxFiles) && g_GfxFiles[file] != nullptr) {
+                        CSprite256* spr = g_GfxFiles[file]->GetSprite();
+                        int32_t yoff = static_cast<int32_t>(sun_tan *
+                            static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
+                        int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
+                        int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
+                        int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                        int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                        CGamePalette* palette = &spr->palette;
+                        if (g_Shadows != 0) {
+                            spr->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.shade_delta, sun_tanval, 0);
+                        }
+                        CSprite256* spr_b = g_GfxFiles[file]->GetSpriteB();
+                        if (g_settings.Smoothing != 0 && g_Shadows != 0) {
+                            cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
+                            cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
+                            draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                            draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                            spr_b->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.lit_delta, sun_tanval, 0);
+                        }
+                        cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
+                        cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
                         draw_x = (x * 0x20 + 0x10) - cx;
                         draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                        spr_b->DrawWithPaletteBlend(draw_x, draw_y, frame, light2, palette, 0);
+                        spr->DrawWithPalette(draw_x, draw_y, frame, light2, palette, 0);
+                        if (g_settings.Smoothing != 0) {
+                            cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
+                            cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
+                            draw_x = (x * 0x20 + 0x10) - cx;
+                            draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                            spr_b->DrawWithPaletteBlend(draw_x, draw_y, frame, light2, palette, 0);
+                        }
                     }
                     if (has_lightning) {
                         uint16_t fkey = (x + this->view_x) | ((y + this->view_y) << 8);
@@ -6205,7 +6252,7 @@ void VisPlayingArea::RenderWorldFrame() {
                     }
                 }
             }
-            if (has_light_override && in_inner) {
+            if (has_light_override && in_inner && in_map_quad) {
                 uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
                 uint32_t tval;
                 if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
@@ -6250,13 +6297,21 @@ void VisPlayingArea::RenderWorldFrame() {
 
     if (has_light_override) {
         for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
+            int32_t tile_y = y + this->view_y;
+            if (tile_y < 0 || tile_y + 1 >= this->map_height) {
+                continue;
+            }
             int32_t row6 = (y + 3) * stride6 + 3;
-            int32_t row_cell = this->map_width * (y + this->view_y);
+            int32_t row_cell = this->map_width * tile_y;
             for (int32_t x = this->view_tiles_x - 1; x >= 0; x--) {
-                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
+                int32_t tile_x = x + this->view_x;
+                if (tile_x < 0 || tile_x + 1 >= this->map_width) {
+                    continue;
+                }
+                uint16_t tkey = tile_x | (tile_y << 8);
                 uint32_t tval;
                 if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
-                    int32_t cell = x + this->view_x + row_cell;
+                    int32_t cell = tile_x + row_cell;
                     uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
                         (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
                     if (lflags == LandscapeTile::FOW_VISIBLE) {
@@ -6651,7 +6706,13 @@ void VisPlayingArea::DrawTileOverlayFx(int32_t x, int32_t y, uint32_t flags, int
 
 // 40b173 (client: 40b1be)
 int32_t VisPlayingArea::IsGfxObjectHidden(int32_t gfx_id, int32_t x, int32_t y, int32_t height) {
+    if (gfx_id < 0 || gfx_id >= IntSize(g_GfxObjects) || g_GfxObjects[gfx_id] == nullptr) {
+        return 1;
+    }
     GfxObject* gobj = g_GfxObjects[gfx_id];
+    if (gobj->file < 0 || gobj->file >= IntSize(g_GfxFiles) || g_GfxFiles[gobj->file] == nullptr) {
+        return 1;
+    }
     int32_t min_tx = x - 1;
     int32_t max_tx = x + 2;
     if (min_tx < 0) {
@@ -6694,11 +6755,19 @@ void VisPlayingArea::AllocTileGrids() {
     this->view_tiles_y = this->rect.Height() / 32;
 #endif
     if (this->scenario != nullptr) {
-        if (this->view_x + this->view_tiles_x >= this->scenario->GetWidth() - 8) {
-            this->view_x = (this->scenario->GetWidth() - 8) - this->view_tiles_x;
+        int32_t min_x = this->MapMinX();
+        int32_t max_x = (std::max)(min_x, (this->scenario->GetWidth() - 8) - this->view_tiles_x);
+        int32_t min_y = this->MapMinY();
+        int32_t max_y = (std::max)(min_y, (this->scenario->GetHeight() - 8) - this->view_tiles_y);
+        if (this->view_x < min_x) {
+            this->view_x = min_x;
+        } else if (this->view_x > max_x) {
+            this->view_x = max_x;
         }
-        if (this->view_y + this->view_tiles_y >= this->scenario->GetHeight() - 8) {
-            this->view_y = (this->scenario->GetHeight() - 8) - this->view_tiles_y;
+        if (this->view_y < min_y) {
+            this->view_y = min_y;
+        } else if (this->view_y > max_y) {
+            this->view_y = max_y;
         }
     }
 #ifndef A2CLIENT
@@ -8419,11 +8488,35 @@ void VisPlayingArea::UpdateAmbientSounds() {
 
                 if (local_10 && local_78[land_idx] != 0) {
                     uint8_t objid = local_78[land_idx] - 1;
-                    GfxObject* gobj = g_GfxObjects[objid];
+                    if (objid < IntSize(g_GfxObjects) && g_GfxObjects[objid] != nullptr) {
+                        GfxObject* gobj = g_GfxObjects[objid];
 
-                    if (gobj->dead_object < 0) {
-                        if (gobj->fire_object == -2) {
-                            local_44++;
+                        if (gobj->dead_object < 0) {
+                            if (gobj->fire_object == -2) {
+                                local_44++;
+
+                                int32_t scale = (dx * 2000) / this->view_tiles_x;
+                                if (scale < -2000) {
+                                    scale = -2000;
+                                }
+                                if (scale > 2000) {
+                                    scale = 2000;
+                                }
+
+                                int32_t dist = static_cast<int32_t>(sqrt(static_cast<double>(dx * dx + dy * dy)));
+                                int32_t vol = static_cast<int32_t>(10000.0 - (exp(static_cast<double>(dist / 8)) - 1.0) * 100.0);
+                                if (vol < 0) {
+                                    vol = 0;
+                                }
+
+                                local_28 += (scale * vol) / 10000;
+                            }
+                        } else {
+                            if (gobj->phases < 2) {
+                                local_58++;
+                            } else {
+                                local_34++;
+                            }
 
                             int32_t scale = (dx * 2000) / this->view_tiles_x;
                             if (scale < -2000) {
@@ -8441,28 +8534,6 @@ void VisPlayingArea::UpdateAmbientSounds() {
 
                             local_28 += (scale * vol) / 10000;
                         }
-                    } else {
-                        if (gobj->phases < 2) {
-                            local_58++;
-                        } else {
-                            local_34++;
-                        }
-
-                        int32_t scale = (dx * 2000) / this->view_tiles_x;
-                        if (scale < -2000) {
-                            scale = -2000;
-                        }
-                        if (scale > 2000) {
-                            scale = 2000;
-                        }
-
-                        int32_t dist = static_cast<int32_t>(sqrt(static_cast<double>(dx * dx + dy * dy)));
-                        int32_t vol = static_cast<int32_t>(10000.0 - (exp(static_cast<double>(dist / 8)) - 1.0) * 100.0);
-                        if (vol < 0) {
-                            vol = 0;
-                        }
-
-                        local_28 += (scale * vol) / 10000;
                     }
                 }
                 land_idx++;
