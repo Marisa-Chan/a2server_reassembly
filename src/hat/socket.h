@@ -1,6 +1,7 @@
 #ifndef SOCKET_HPP_INCLUDED
 #define SOCKET_HPP_INCLUDED
 
+#include <cstdint>
 #include <string>
 #include <winsock2.h>
 #include "packet.h"
@@ -22,9 +23,14 @@ typedef unsigned long	u_long;
 
 struct sockaddr_in;
 
-SOCKET SOCK_Connect(std::string address, unsigned short port, unsigned short localport);
-SOCKET SOCK_Listen(std::string address, unsigned short port);
-SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr);
+std::string SOCK_FormatWinSockError(int32_t err);
+std::string SOCK_FormatAddr(const sockaddr_in* sa);
+
+SOCKET SOCK_Connect(std::string address, unsigned short port, unsigned short localport,
+                    const char* label = "hat", int32_t* wsa_error_out = nullptr);
+SOCKET SOCK_Listen(std::string address, unsigned short port,
+                   const char* label = "hat", int32_t* wsa_error_out = nullptr);
+SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label = "hat");
 int SOCK_SendPacket(SOCKET socket, Packet& packet, unsigned long protover);
 int SOCK_ReceivePacket(SOCKET socket, Packet& packet, unsigned long protover);
 void SOCK_Destroy(SOCKET socket);

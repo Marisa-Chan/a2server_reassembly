@@ -116,6 +116,7 @@ add_executable(redhat-test
   test/login_test.cpp
   test/merge_items_test.cpp
   test/relic_test.cpp
+  test/socket_log_test.cpp
   test/test.cpp
   ${REPO_LIB_DIR}/UnitTest++/AssertException.cpp
   ${REPO_LIB_DIR}/UnitTest++/AssertException.h
