@@ -690,10 +690,10 @@ void Win32ServerUI::CreateChildControls() {
         0, STATUSCLASSNAMEA, nullptr, 0x50008200, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdStatusBar)), hinst, nullptr);
     this->log_list_box_hwnd_ = ::CreateWindowExA(
-        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040, 0, 0, 0, 0,
+        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040 & ~WS_VISIBLE, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogListBox)), hinst, nullptr);
     this->chat_list_box_hwnd_ = ::CreateWindowExA(
-        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040 & ~WS_VISIBLE, 0, 0, 0, 0,
+        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdChatListBox)), hinst, nullptr);
     this->log_tab_generic_hwnd_ = ::CreateWindowExA(
         0, "BUTTON", "Generic log",

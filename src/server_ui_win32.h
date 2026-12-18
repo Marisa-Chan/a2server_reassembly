@@ -147,7 +147,7 @@ private:
     HWND server_info_label_hwnd_ = nullptr;
     HWND map_status_label_hwnd_ = nullptr;
     HWND command_edit_hwnd_ = nullptr;
-    ServerLogCategory active_log_category_ = ServerLogCategory::kGeneric;
+    ServerLogCategory active_log_category_ = ServerLogCategory::kChat;
 
     size_t active_tenant_index_ = 0;
     uint64_t last_log_seq_ = 0;
