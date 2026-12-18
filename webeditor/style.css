@@ -1,0 +1,924 @@
+html, body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    background: #2b2b2b;
+    color: #d8d8d8;
+    font: 13px/1.4 "Segoe UI", Tahoma, sans-serif;
+}
+
+header {
+    display: flex;
+    flex-direction: column;
+    background: #3c3c3c;
+    border-bottom: 1px solid #1a1a1a;
+}
+
+header .bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 5px 12px;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: #f0f0f0;
+    white-space: nowrap;
+}
+
+fieldset {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+fieldset:disabled {
+    opacity: 0.5;
+}
+
+button {
+    padding: 4px 12px;
+    border: 1px solid #777;
+    border-radius: 2px;
+    background: #505050;
+    color: #f0f0f0;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #606060;
+}
+
+button:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+button[aria-pressed="true"] {
+    background: #2d4f7a;
+    border-color: #7aa2d8;
+}
+
+.sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: #1a1a1a;
+}
+
+#toolbar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+#toolbar button {
+    white-space: nowrap;
+}
+
+#file-name {
+    box-sizing: border-box;
+    width: 14em;
+    padding: 4px 6px;
+    border: 1px solid #777;
+    border-radius: 2px;
+    background: #2b2b2b;
+    color: #f0f0f0;
+    font: inherit;
+}
+
+#file-name:disabled {
+    opacity: 0.45;
+}
+
+/* As tall with the tiles bar as without it (the bar comes with the Draw tool only): the view
+   below must not change size with every tool switch. In a window too narrow for the tools, the
+   tiles and the zoom on one line, the zoom goes onto a line of its own. */
+#tools-bar {
+    box-sizing: border-box;
+    min-height: 46px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+/* The editor's tools bar: its own 16 pixel buttons, shown twice as large. What is behind them
+   is the button face, as behind the editor's toolbars: the bitmap's silver is the colour the
+   toolbar leaves out (measured on a real one; the page's picture is the bitmap's own palette),
+   and the icons are drawn for a light face — their outlines are black. ButtonFace is the system
+   colour the editor shows there; where a browser has none, the bitmap's own silver stands in.
+   The pressed tool is the page's blue, as every pressed button is: the generic button colours
+   do not reach these (they are the less specific rules). */
+#tools .icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background-color: #c0c0c0;
+    background-color: ButtonFace;
+    background-image: url(data/editor/toolbar_132.png);
+    background-repeat: no-repeat;
+    background-size: 448px 32px;
+    image-rendering: pixelated;
+}
+
+#tools .icon:hover:not(:disabled):not([aria-pressed="true"]) {
+    box-shadow: inset 0 0 0 1px #808080;
+}
+
+#tools .icon[aria-pressed="true"] {
+    background-color: #2d4f7a;
+    box-shadow: inset 0 0 0 1px #7aa2d8;
+}
+
+/* A tool that cannot be used keeps its face, as the editor's buttons do, and the icon is blended
+   into it: a wash of the face colour over the picture. (The one background-position and the one
+   background-size go for every layer, so the wash lies over the picture.) */
+#tools .icon:disabled {
+    opacity: 1;
+    background-image: linear-gradient(rgba(192, 192, 192, 0.65), rgba(192, 192, 192, 0.65)), url(data/editor/toolbar_132.png);
+    background-image: linear-gradient(color-mix(in srgb, ButtonFace 65%, transparent),
+        color-mix(in srgb, ButtonFace 65%, transparent)), url(data/editor/toolbar_132.png);
+}
+
+/* With no map the whole bar is disabled: the buttons above say how that looks. */
+#tools:disabled {
+    opacity: 1;
+}
+
+/* The zoom of the view (the page's own): a slider and a field for it at the right of the second
+   bar, and the editor's size one click away. */
+#zoom {
+    margin-left: auto;
+    align-items: center;
+    white-space: nowrap;
+}
+
+#zoom-slider {
+    width: 6em;
+    margin: 0;
+}
+
+#zoom-field {
+    box-sizing: border-box;
+    width: 4.6em;
+    padding: 1px 2px;
+    border: 1px solid #777;
+    border-radius: 2px;
+    background: #2b2b2b;
+    color: #d8d8d8;
+    font: inherit;
+    text-align: right;
+}
+
+/* The tiles bar: the tiles the brushes paint. */
+#tiles-bar {
+    display: flex;
+    gap: 4px;
+    padding-left: 12px;
+    border-left: 1px solid #1a1a1a;
+}
+
+/* Hidden, the tiles bar keeps its room: whether the zoom fits on the line of the tools does not
+   depend on the tool then, and the bar is as tall whatever the tool. */
+#tiles-bar[hidden] {
+    display: flex;
+    visibility: hidden;
+}
+
+#tiles-bar .tile {
+    width: 36px;
+    height: 36px;
+    padding: 1px;
+    border: 1px solid #777;
+    border-radius: 2px;
+    background: #505050;
+    line-height: 0;
+}
+
+/* The brush in use is the page's pressed button: a blue border and a blue ring round its tile.
+   The ring stands in the gap between the tiles, so the bar does not move. (The generic rules for
+   a hovered and for a pressed button are the less specific ones: without these the brush in use
+   looked like any other.) */
+#tiles-bar .tile:hover:not([aria-pressed="true"]) {
+    border-color: #b8b8b8;
+}
+
+#tiles-bar .tile[aria-pressed="true"],
+#tiles-bar .tile[aria-pressed="true"]:hover {
+    border-color: #7aa2d8;
+    background: #2d4f7a;
+    box-shadow: 0 0 0 2px #7aa2d8;
+}
+
+#tiles-bar .tile canvas {
+    width: 32px;
+    height: 32px;
+    image-rendering: pixelated;
+}
+
+#work {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+#view {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    background: #000;
+}
+
+/* The side panel: the minimap's card first, where it stays on every tool, and under it the rest,
+   which scrolls when the window is short. */
+#side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 282px;
+    padding: 8px 12px 8px 8px;
+    overflow: hidden;
+    border-left: 1px solid #1a1a1a;
+}
+
+#side[hidden] {
+    display: none;
+}
+
+#side-rest {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.panel {
+    flex: none;
+    padding: 6px;
+    background: #3c3c3c;
+    border: 1px solid #1a1a1a;
+}
+
+.panel[hidden] {
+    display: none;
+}
+
+/* A card's title: its fold, its name, and what else belongs to the head of the card (the
+   minimap's sizes). The name takes the room, so that stays at the right. */
+.panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    color: #f0f0f0;
+    cursor: default;
+    user-select: none;
+}
+
+.panel-name {
+    flex: 1;
+    min-width: 0;
+}
+
+/* The fold of a card (the page's own): which way the card is. */
+.panel-title .fold {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #f0f0f0;
+    font-size: 10px;
+    line-height: 20px;
+}
+
+.panel-title .fold:hover {
+    background: #505050;
+}
+
+/* A card folded is its title alone. */
+.panel.folded .panel-title {
+    margin-bottom: 0;
+}
+
+.panel.folded .panel-body {
+    display: none;
+}
+
+.panel-title.sub {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #b8b8b8;
+}
+
+#minimap-zooms {
+    display: flex;
+    gap: 2px;
+}
+
+#minimap-zooms button {
+    padding: 1px 5px;
+    font-size: 12px;
+}
+
+#minimap-canvas {
+    display: block;
+    margin: 0 auto;
+    background: #000;
+    image-rendering: pixelated;
+    cursor: pointer;
+    touch-action: none;
+}
+
+#object-preview {
+    display: block;
+    width: 128px;
+    height: 128px;
+    margin: 0 auto 6px;
+    background: #000;
+    image-rendering: pixelated;
+}
+
+#object-filter {
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 4px;
+}
+
+#object-list {
+    box-sizing: border-box;
+    width: 100%;
+    background: #2b2b2b;
+    color: #d8d8d8;
+    border: 1px solid #777;
+    font: inherit;
+}
+
+.note {
+    margin: 4px 0 0;
+    color: #b8b8b8;
+    font-size: 12px;
+}
+
+#time {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+#time:disabled {
+    opacity: 0.5;
+}
+
+#time-label {
+    min-width: 40px;
+    text-align: right;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#settings label, #paste-switches label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 20px;
+}
+
+#settings kbd, #paste-switches kbd, #side kbd, #tools kbd {
+    margin-left: auto;
+    color: #b8b8b8;
+    font: 11px Consolas, "Courier New", monospace;
+}
+
+.buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+
+/* Sized by present.js in device pixels, from the view's top left corner. */
+#canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    cursor: default;
+    touch-action: none;
+}
+
+#canvas.panning {
+    cursor: grabbing !important;
+}
+
+#hint {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.65);
+    border: 1px solid #555;
+    color: #ccc;
+    pointer-events: none;
+}
+
+.scrollbar {
+    position: absolute;
+    background: rgba(40, 40, 40, 0.85);
+}
+
+.scrollbar[hidden] {
+    display: none;
+}
+
+#scroll-y {
+    top: 0;
+    right: 0;
+    bottom: 12px;
+    width: 12px;
+}
+
+#scroll-x {
+    bottom: 0;
+    left: 0;
+    right: 12px;
+    height: 12px;
+}
+
+.scrollbar .thumb {
+    position: absolute;
+    background: #9a9a9a;
+    border-radius: 3px;
+}
+
+#scroll-y .thumb {
+    left: 2px;
+    width: 8px;
+}
+
+#scroll-x .thumb {
+    top: 2px;
+    height: 8px;
+}
+
+footer {
+    padding: 3px 12px;
+    background: #3c3c3c;
+    border-top: 1px solid #1a1a1a;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+}
+
+/* One line each, at a fixed height: a line of text appearing in the status (the pointer
+   coming onto the view) must not move the view by a fraction of a pixel. */
+#info, #status {
+    height: 16px;
+    line-height: 16px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+#info {
+    text-overflow: ellipsis;
+}
+
+#messages {
+    margin: 2px 0;
+    padding-left: 18px;
+    color: #ffd27a;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+#messages[hidden] {
+    display: none;
+}
+
+#status {
+    color: #b8b8b8;
+}
+
+#keys {
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    color: #b8b8b8;
+}
+
+#keys summary {
+    cursor: pointer;
+}
+
+#keys[open] {
+    position: absolute;
+    right: 12px;
+    bottom: 24px;
+    z-index: 2;
+    max-width: 760px;
+    padding: 8px 12px;
+    background: #3c3c3c;
+    border: 1px solid #1a1a1a;
+}
+
+#keys p {
+    margin: 4px 0;
+}
+
+/* The editor's dialogs. */
+dialog {
+    padding: 12px 16px;
+    color: #d8d8d8;
+    background: #3c3c3c;
+    border: 1px solid #1a1a1a;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+
+dialog form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 340px;
+}
+
+dialog .caption {
+    margin: 0;
+    color: #f0f0f0;
+    font-weight: 600;
+}
+
+dialog p {
+    margin: 0;
+    white-space: pre-line;
+}
+
+dialog input {
+    box-sizing: border-box;
+    font: inherit;
+    background: #2b2b2b;
+    color: #f0f0f0;
+    border: 1px solid #777;
+}
+
+dialog input[type=number] {
+    width: 8em;
+}
+
+dialog input:invalid {
+    border-color: #d86a5a;
+}
+
+dialog menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    margin: 8px 0 0;
+    padding: 0;
+}
+
+.field {
+    display: grid;
+    grid-template-columns: 9em 1fr;
+    align-items: center;
+    gap: 8px;
+}
+
+.field > label:first-child, .field > span:first-child:empty {
+    justify-self: end;
+}
+
+.slider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.slider input {
+    flex: 1;
+    margin: 0;
+}
+
+.slider output {
+    min-width: 3em;
+    text-align: right;
+    font-family: Consolas, "Courier New", monospace;
+}
+
+.players-grid {
+    display: grid;
+    grid-template-columns: 11em 1fr;
+    gap: 12px;
+}
+
+#player-list {
+    flex: 1 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+    background: #2b2b2b;
+    color: #d8d8d8;
+    border: 1px solid #777;
+    font: inherit;
+    scrollbar-width: thin;
+    scrollbar-color: #888 #353535;
+}
+
+dialog fieldset, .entity-panel fieldset {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid #777;
+}
+
+.radios {
+    display: flex;
+    gap: 14px;
+}
+
+#player-diplomacy {
+    align-self: flex-start;
+}
+
+.diplomacy-head, .diplomacy-row {
+    display: grid;
+    grid-template-columns: 11em 4.5em 4.5em 4.5em 4.5em;
+    align-items: center;
+}
+
+.diplomacy-head {
+    color: #b8b8b8;
+    border-bottom: 1px solid #777;
+}
+
+.diplomacy-row input {
+    justify-self: center;
+}
+
+#diplomacy-rows {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+/* The placement bars of the entity tools (entity_panels.js) and their dialogs
+   (entity_dialogs_dom.js). */
+.entity-preview {
+    display: block;
+    margin: 0 auto 6px;
+    background: #000;
+    image-rendering: pixelated;
+}
+
+.entity-panel .panel-body > p {
+    margin: 6px 0 0;
+    color: #b8b8b8;
+    font-size: 12px;
+}
+
+.entity-panel .field {
+    grid-template-columns: 5.2em minmax(0, 1fr);
+    margin-bottom: 4px;
+}
+
+.entity-panel .field > label {
+    justify-self: end;
+}
+
+/* Two fields in a row share it; their labels take what they need. */
+.entity-panel .row > .field {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.entity-panel select, .entity-dialog select {
+    box-sizing: border-box;
+    width: 100%;
+    background: #2b2b2b;
+    color: #d8d8d8;
+    border: 1px solid #777;
+    font: inherit;
+    scrollbar-width: thin;
+    scrollbar-color: #888 #353535;
+}
+
+/* A branch of a tree: no item to add. */
+.entity-dialog select[data-tree] option.branch {
+    color: #9a9a9a;
+    font-style: italic;
+}
+
+.entity-panel input[type=text], .entity-dialog input[type=text] {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 2px 4px;
+}
+
+.entity-panel input[readonly], .entity-dialog input[readonly] {
+    color: #b8b8b8;
+    background: #353535;
+}
+
+/* One under the other: the kind and the picture, then the group. The bar of the editor has
+   the group beside the picture and is wider than the side panel. */
+.unit-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    align-items: start;
+    margin-bottom: 6px;
+}
+
+.unit-top .radios {
+    margin-bottom: 4px;
+}
+
+.unit-top > button {
+    justify-self: start;
+}
+
+.entity-dialog {
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+}
+
+.entity-dialog form {
+    min-width: 0;
+}
+
+.entity-dialog .field {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.entity-dialog .field > label {
+    justify-self: end;
+}
+
+.entity-dialog menu {
+    margin: 0;
+    justify-content: flex-start;
+}
+
+.entity-dialog p:not(.caption) {
+    color: #b8b8b8;
+    font-size: 12px;
+}
+
+.columns {
+    display: grid;
+    gap: 12px;
+    align-items: start;
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.columns.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.columns.items {
+    grid-template-columns: minmax(11em, 1.2fr) minmax(11em, 1fr) auto;
+}
+
+.columns.items-bottom {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+}
+
+.columns.magic {
+    grid-template-columns: minmax(9em, 1fr) auto minmax(9em, 1fr) minmax(11em, auto);
+}
+
+/* The placed traps, the two buttons between, the spell, where it is cast, OK. */
+.columns.traps {
+    grid-template-columns: minmax(9em, 1fr) auto minmax(10em, 1.3fr) minmax(13em, 1.6fr) auto;
+}
+
+/* "&<<" and ">&>" a little under the top of the lists they stand between. */
+.columns.traps .movers {
+    padding-top: 2em;
+}
+
+/* A radio at the left of its row, the edits taking the rest of it. */
+.columns.traps .row > .columns {
+    flex: 1;
+}
+
+.columns.cast {
+    grid-template-columns: minmax(11em, 1fr) minmax(10em, 1fr);
+}
+
+.columns.music {
+    grid-template-columns: minmax(12em, 1.4fr) minmax(10em, 1fr);
+}
+
+/* A column as tall as its row, its last child at the bottom of it: where the resource has a
+   button or a group under something taller than the rest (rom2me.rc). */
+.columns > .fill {
+    align-self: stretch;
+}
+
+.columns > .fill > :last-child {
+    margin-top: auto;
+}
+
+/* A simple combo box: the edit over the list. */
+.simple-combo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* The two lists are as wide as the longest of the INI's names, and no wider: what is longer
+   is cut, as the editor's narrow lists cut it. */
+.columns.manager {
+    grid-template-columns: minmax(11em, 19em) minmax(12em, 19em) minmax(15em, auto);
+}
+
+/* A parameter: its name, read-only, and the value beside it. */
+.columns.manager .row {
+    display: grid;
+    grid-template-columns: minmax(7em, 1fr) minmax(4.5em, 5em);
+}
+
+/* "&Add new" and "D&elete" take half the column, "&Done!" the rest. */
+.columns.manager .half {
+    width: 55%;
+}
+
+.columns.triggers {
+    grid-template-columns: minmax(22em, 1.5fr) minmax(14em, 1fr);
+}
+
+/* A check's two drop-down lists and its operator: side by side, the lists taking the room. */
+.columns.triggers .row > .column {
+    flex: 1;
+}
+
+/* The operator's three pairs. */
+.columns.triggers .ops {
+    grid-template-columns: repeat(3, auto);
+    gap: 2px 10px;
+}
+
+.columns.triggers .ops .column {
+    gap: 2px;
+}
+
+/* The row under the checks: "Manage Checks" as wide as the checks' lists (it starts where they
+   do, behind their "If" and the box), "Run Once" under the operators. */
+.columns.triggers .closer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10em, auto);
+    padding-left: 3.4em;
+}
+
+.columns.triggers .closer > button {
+    justify-self: start;
+}
+
+.columns.shelves {
+    grid-template-columns: repeat(4, minmax(9em, 14em));
+}
+
+.columns.materials {
+    grid-template-columns: minmax(10em, 1fr) minmax(9em, 1fr) auto;
+}
+
+.dialog-head {
+    justify-content: space-between;
+    align-items: start;
+}

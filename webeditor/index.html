@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>A2 map editor</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <div class="bar">
+        <h1>A2 map editor</h1>
+        <fieldset id="toolbar" disabled>
+            <button id="new" title="Create a new map (Alt+N)">New</button>
+            <button id="open" title="Open an existing map (Ctrl+O)">Open&hellip;</button>
+            <input id="file" type="file" accept=".alm" hidden>
+            <input id="file-name" type="text" autocomplete="off" spellcheck="false" placeholder="map.alm" aria-label="Exported .alm file name" title="File name used when exporting .alm" disabled>
+            <button id="export-full" title="Save the whole map, as the editor's Save does (Ctrl+S)">Export .alm</button>
+            <button id="export-simple" title="Save the terrain alone, as the editor's Save Ripped map does">Export terrain only</button>
+            <span class="sep"></span>
+            <button id="undo" title="Undo the last action (Ctrl+Z)">Undo</button>
+            <button id="redo" title="Redo the previously undone action (Ctrl+Y)">Redo</button>
+            <span class="sep"></span>
+            <button id="cut" title="Cut the selection and put it on the clipboard (Ctrl+X, Shift+Delete)">Cut</button>
+            <button id="copy" title="Copy the selection to the clipboard (Ctrl+C, Ctrl+Insert)">Copy</button>
+            <button id="paste" title="The next left click on the view pastes the clipboard there (Ctrl+V)">Paste</button>
+            <button id="select" title="Select an area to copy or cut: two clicks set its corners, the right button cancels (Ctrl+B)">Select</button>
+            <span class="sep"></span>
+            <button id="players" title="Change the map's players (Shift+P)">Players</button>
+            <button id="map-settings" title="Map name, author and number of players (Ctrl+Shift+G)">Map settings</button>
+            <span class="sep"></span>
+            <button id="panel-toggle" aria-pressed="true" title="The side panel: objects, minimap, time of day, settings (Ctrl+Shift+M)">Panel</button>
+        </fieldset>
+    </div>
+    <div class="bar" id="tools-bar">
+        <fieldset id="tools" disabled></fieldset>
+        <div id="tiles-bar" aria-label="Terrain brushes"></div>
+        <fieldset id="zoom">
+            <label for="zoom-slider" title="Zoom of the map view: 1 is the editor's size. Ctrl and the mouse wheel zoom round the pointer. The page's own; the browser keeps it.">Zoom</label>
+            <input type="range" id="zoom-slider" min="0.5" max="4" step="0.25" value="1" aria-label="Zoom of the map view">
+            <input type="number" id="zoom-field" min="0.5" max="4" step="0.25" value="1" aria-label="Zoom of the map view, typed">
+            <span aria-hidden="true">&times;</span>
+            <button id="zoom-reset" title="The editor's size">Reset</button>
+        </fieldset>
+    </div>
+</header>
+<div id="work">
+    <main id="view">
+        <canvas id="canvas"></canvas>
+        <div id="scroll-y" class="scrollbar" hidden><div class="thumb"></div></div>
+        <div id="scroll-x" class="scrollbar" hidden><div class="thumb"></div></div>
+        <div id="hint">Open a map: the button above, or drop an .alm file here.<br>Tools are the editor's: draw terrain, flip tiles, drag altitudes, roads, objects, structures, bridges, units, items, music, select an area; the right button flips a tile, picks what is under it, cancels; Shift + left click removes.<br>Scroll: wheel, middle button drag, arrow keys, Shift+wheel sideways, the bars. The keys are the editor's (Help below lists them).</div>
+    </main>
+    <aside id="side">
+        <section class="panel" id="minimap-panel">
+            <div class="panel-title">Minimap
+                <span id="minimap-zooms">
+                    <button data-zoom="-1" title="Half size">&frac12;&times;</button>
+                    <button data-zoom="0" aria-pressed="true" title="One pixel per tile">1&times;</button>
+                    <button data-zoom="1" title="Doubled">2&times;</button>
+                    <button data-zoom="2" title="Quadrupled">4&times;</button>
+                </span>
+            </div>
+            <canvas id="minimap-canvas" width="256" height="256" title="Click or drag to scroll the view"></canvas>
+        </section>
+        <div id="side-rest">
+            <section class="panel" id="object-panel" hidden>
+                <div class="panel-title">Objects</div>
+                <canvas id="object-preview" width="128" height="128" title="The object the brush places"></canvas>
+                <input id="object-filter" type="search" placeholder="Filter the list" aria-label="Filter the list of objects">
+                <select id="object-list" size="9" aria-label="The object the brush places"></select>
+                <p class="note">Left click places the object, Shift + left click erases it, the right button picks the object under it.</p>
+            </section>
+            <section class="panel entity-panel" id="struct-panel" hidden>
+                <div class="panel-title">Structures</div>
+            </section>
+            <section class="panel entity-panel" id="unit-panel" hidden>
+                <div class="panel-title">Units</div>
+            </section>
+            <section class="panel" id="time-panel">
+                <div class="panel-title">Time of day</div>
+                <label class="check"><input type="checkbox" id="time-on"> Show Time of the day</label>
+                <div class="row">
+                    <input type="range" id="time" min="0" max="96" step="1" value="48" disabled aria-label="Time of the map, in quarter hours">
+                    <span id="time-label">12:00</span>
+                </div>
+            </section>
+            <section class="panel" id="settings-panel">
+                <div class="panel-title">Settings</div>
+                <div id="settings"></div>
+                <div class="panel-title sub">Clipboard holds</div>
+                <div id="paste-switches"></div>
+                <div class="panel-title sub">Entire map</div>
+                <div class="buttons">
+                    <button id="raise-all" title="Entire Map UP: every altitude up by 10 (PageUp)">Up 10</button>
+                    <button id="lower-all" title="Entire Map DOWN: every altitude down by 10 (PageDown)">Down 10</button>
+                    <button id="randomize-tiles" title="Randomize Entire Map tiles">Randomize tiles</button>
+                    <button id="randomize-heights" title="Randomize altitudes across the map">Randomize altitudes</button>
+                </div>
+            </section>
+        </div>
+    </aside>
+</div>
+<footer>
+    <div id="info">Loading data&hellip;</div>
+    <ul id="messages" hidden></ul>
+    <div id="status"></div>
+    <details id="keys">
+        <summary>Keys</summary>
+        <div>
+            <p><b>Tools</b>: Space draw tiles, Shift+R flip tile, Shift+A altitude, Shift+T special tiles (roads), Shift+O objects, Shift+S structures, Shift+B bridges, Shift+U units, Shift+I items, Shift+G logic (spells), Shift+M music, Ctrl+B select an area. Terrain brushes: Shift+1&hellip;9, Shift+0.</p>
+            <p><b>Mouse</b>: left button works the tool (drag to paint; altitude: drag up to raise, sideways for a wider brush; the right button carries a height or flips a tile's 0x2000 flag); with objects, Shift+left erases and the right button picks; with draw tiles, Shift+left shows the tile's numbers.</p>
+            <p><b>Entities</b>: with structures, bridges and units a left click places the bar's template, on one of them replaces it with the template, a drag moves it; Shift+left removes it; the right button makes the one under it the template, and the bar's <b>Special...</b> sets up the shop, the inn or the usable pointer the next one placed takes. Items: left click on a free tile puts a backpack (the Items Manager), on a backpack edits it, the right button on a unit gives it a sack; Shift+left removes. Logic: the left button opens the Trigger Manager (the triggers with their checks and instances; Escape cancels), the right button sets the spell of the structure or the tile under it. Music: left click edits the region at the tile, Shift+left removes it.</p>
+            <p><b>Edit</b>: Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo, Ctrl+X cut, Ctrl+C copy, Ctrl+V paste at the next click, Delete removes the unit or structure under the mouse, R turns it.</p>
+            <p><b>Map</b>: Alt+N new, Ctrl+O open, Ctrl+S export, Shift+P players, Ctrl+Shift+G map settings, Shift+L locate by id, Ctrl+M global music, PageUp/PageDown every altitude up/down 10.</p>
+            <p><b>Settings</b>: Ctrl+G grid, Ctrl+Shift+A altitude smoothing, Ctrl+Shift+L structure leveling, Ctrl+Shift+I group/unit ID, Ctrl+Shift+V view ranges, Ctrl+Shift+M side panel.</p>
+            <p><b>Left to the browser</b>: Ctrl+N, Ctrl+Shift+T, Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+R, Ctrl+Shift+R, Ctrl+L and Ctrl+E. What they did in the editor is on buttons and check boxes: New, the minimap's size buttons, Show Time of the day, the Randomize Tiles switch (Settings), the side panel's Randomize tiles and Randomize altitudes, and the light settings (the sun at the end of the tools bar).</p>
+            <p><b>Page only</b>: middle button drag and arrow keys scroll, Home/End scroll a page towards the top left / the bottom right, plain G is the grid too; the Zoom slider and field of the second bar scale the view (1 is the editor's size, Reset comes back to it; the browser keeps the zoom); Ctrl + the wheel zooms round the pointer, a step for a notch.</p>
+        </div>
+    </details>
+</footer>
+
+<dialog id="dlg-message" class="dlg">
+    <form method="dialog">
+        <p id="message-text"></p>
+        <menu><button value="ok">OK</button></menu>
+    </form>
+</dialog>
+
+<dialog id="dlg-discard" class="dlg">
+    <form method="dialog">
+        <p>The map has changes that were not exported.</p>
+        <menu><button value="discard">Discard them</button><button value="cancel" autofocus>Keep editing</button></menu>
+    </form>
+</dialog>
+
+<dialog id="dlg-new" class="dlg">
+    <form method="dialog">
+        <p class="caption">Create NEW Map</p>
+        <div class="field"><label for="new-size">Map Size</label>
+            <span class="slider"><input type="range" id="new-size" min="1" max="5" step="1" value="2" list="new-size-ticks">
+                <datalist id="new-size-ticks"><option value="1" label="32"></option><option value="2" label="64"></option><option value="3" label="128"></option><option value="4" label="192"></option><option value="5" label="240"></option></datalist>
+                <output id="new-size-value">64</output></span></div>
+        <div class="field"><label for="new-terrain">Default Land</label>
+            <select id="new-terrain"></select></div>
+        <div class="field"><label for="new-height">Default altitude</label>
+            <span class="slider"><input type="range" id="new-height" min="0" max="126" step="1" value="64">
+                <output id="new-height-value">64</output></span></div>
+        <div class="field"><span></span>
+            <label class="check"><input type="checkbox" id="new-tiles"> Randomize tiles</label>
+            <label class="check"><input type="checkbox" id="new-alts"> Randomize alts</label></div>
+        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+    </form>
+</dialog>
+
+<dialog id="dlg-light" class="dlg">
+    <form method="dialog">
+        <p class="caption">Light settings</p>
+        <div class="field"><label for="light-bright">Brightness</label>
+            <span class="slider"><input type="range" id="light-bright" min="0" max="64" step="1" value="32">
+                <output id="light-bright-value"></output></span></div>
+        <div class="field"><label for="light-contrast">Contrast</label>
+            <span class="slider"><input type="range" id="light-contrast" min="0" max="64" step="1" value="32">
+                <output id="light-contrast-value"></output></span></div>
+        <div class="field"><label for="light-sun">Solar Angle</label>
+            <span class="slider"><input type="range" id="light-sun" min="-45" max="45" step="1" value="0">
+                <output id="light-sun-value"></output></span></div>
+        <div class="field"><label for="light-time">Starting Time</label>
+            <span class="slider"><input type="range" id="light-time" min="0" max="96" step="1" value="48">
+                <output id="light-time-value"></output></span></div>
+        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+    </form>
+</dialog>
+
+<dialog id="dlg-map" class="dlg">
+    <form method="dialog">
+        <p class="caption">Global map settings</p>
+        <div class="field"><label for="map-name">Map Name</label><input id="map-name" maxlength="60" autocomplete="off"></div>
+        <div class="field"><label for="map-author">Copyright</label><input id="map-author" maxlength="510" autocomplete="off"></div>
+        <div class="field"><label for="map-rec-players">Rec. Players</label><input id="map-rec-players" type="number" step="1" required></div>
+        <div class="field"><label>Min. Level</label><output id="map-level"></output><span class="note">OK stores the level computed from the map's units.</span></div>
+        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+    </form>
+</dialog>
+
+<dialog id="dlg-players" class="dlg">
+    <form method="dialog" id="player-form">
+        <p class="caption">Modify Player</p>
+        <div class="players-grid">
+            <div class="column"><label for="player-list">Players List</label>
+                <select id="player-list" size="7"></select></div>
+            <fieldset class="current"><legend>Current Player</legend>
+                <div class="field"><label for="player-name">Name</label><input id="player-name" maxlength="31" autocomplete="off"></div>
+                <div class="radios"><label class="check"><input type="radio" id="player-human" name="player-kind" value="human"> Human</label>
+                    <label class="check"><input type="radio" id="player-computer" name="player-kind" value="computer"> Computer</label></div>
+                <div class="field"><label for="player-money">Money</label><input id="player-money" type="number" min="0" max="2147483647" step="1" required></div>
+                <div class="field"><label for="player-color">Color</label><input id="player-color" type="number" min="0" max="15" step="1" required></div>
+                <label class="check"><input type="checkbox" id="player-quest"> Quest Kill Player</label>
+                <button type="button" id="player-diplomacy">Diplomacy relation...</button>
+            </fieldset>
+        </div>
+        <menu><button value="ok">OK</button><button value="cancel">Cancel</button>
+            <button type="button" id="player-add">Add player</button><button type="button" id="player-delete">Delete player</button></menu>
+    </form>
+</dialog>
+
+<dialog id="dlg-diplomacy" class="dlg">
+    <form method="dialog">
+        <p class="caption">Diplomacy relations</p>
+        <p>Relations between: <output id="diplomacy-player"></output></p>
+        <div class="diplomacy-head"><span></span><span>Enemy</span><span>Neutral</span><span>Aliance</span><span>Vision</span></div>
+        <div id="diplomacy-rows"></div>
+        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+    </form>
+</dialog>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
