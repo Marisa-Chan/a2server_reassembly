@@ -27,18 +27,6 @@ namespace {
 
 constexpr uint32_t kPoisonedStaple = 0;
 
-void ClearStaplesForChar(uint32_t char_id)
-{
-    auto& staple_cells = g_Director->staple_cells;
-    for (auto it = staple_cells.begin(); it != staple_cells.end();) {
-        if (it->second == char_id) {
-            it = staple_cells.erase(it);
-        } else {
-            ++it;
-        }
-    }
-}
-
 bool GigaAllowedToPickup(const Item* item, ServerIDType server_id)
 {
     if (item == nullptr) {
@@ -226,15 +214,14 @@ void StapleCellOnMobKill(Unit* killed_unit)
         return;
     }
 
-    const uint32_t killer_id = killer->pOwner->hat_char_id1;
-
     // Solo players must kill mobs with their main character: a kill by a summon/undead
-    // (any non-main unit) wipes all uncollected staples for that character and poisons this cell.
+    // (any non-main unit) poisons this cell so its drop cannot be picked up.
     if (killer != killer->pOwner->main_unit) {
-        ClearStaplesForChar(killer_id);
         staple_cells[position] = kPoisonedStaple;
         return;
     }
+
+    const uint32_t killer_id = killer->pOwner->hat_char_id1;
 
     bool sack_exists_here = FindSack(position) != nullptr;
 
