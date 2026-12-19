@@ -124,14 +124,51 @@ Item* __cdecl ReadItem(uint8_t** packet_data) {
     item->RecalcFromTemplate();
 
     if (item->IsArtifact() == 0) {
-        while (item->magic_volume < 0) {
-            Effect* first_effect = item->_effects.empty() ? nullptr : item->_effects.front();
-            if (first_effect == nullptr || first_effect->full_magic_value < 2) {
+        int16_t initial_magic_volume = item->magic_volume;
+        bool clamped = false;
+
+        Effect* first_effect = item->_effects.empty() ? nullptr : item->_effects.front();
+
+        while (item->magic_volume < 0 && first_effect != nullptr) {
+            uint8_t eid = first_effect->effect_id;
+            if (eid == 0 || eid == modifier::price || eid == modifier::teachspell) { // Note: scrolls don't get here, but books do.
                 break;
             }
 
-            first_effect->full_magic_value -= 1;
+            if (eid == modifier::castspell) {
+                if (first_effect->spell_value < 2) {
+                    break;
+                }
+                first_effect->spell_value -= 1;
+            } else if (eid >= modifier::damagefire && eid <= modifier::damageastral) {
+                if (first_effect->damage_min + first_effect->damage_spread < 2) {
+                    break;
+                }
+                if (first_effect->damage_spread > 0) {
+                    first_effect->damage_spread -= 1;
+                } else {
+                    first_effect->damage_min -= 1;
+                }
+            } else {
+                if (first_effect->full_magic_value < 2) {
+                    break;
+                }
+                first_effect->full_magic_value -= 1;
+            }
+
+            clamped = true;
             item->RecalcFromTemplate();
+        }
+
+        if (clamped) {
+            item->CalcValue();
+            LogMessage(StrFormat(
+                "ReadItem: clamped item %u (effect %u, magic_volume %d -> %d)",
+                static_cast<uint32_t>(item->item_id.raw),
+                static_cast<uint32_t>(first_effect->effect_id),
+                static_cast<int32_t>(initial_magic_volume),
+                static_cast<int32_t>(item->magic_volume)
+            ));
         }
     } else if (item->material_id != material::gold && item->material_id != material::steel) {
         Effect* first_effect = item->_effects.empty() ? nullptr : item->_effects.front();
