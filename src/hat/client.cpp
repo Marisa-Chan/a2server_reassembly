@@ -1600,12 +1600,18 @@ bool CL_EnterServer(Client* conn, Packet& pack)
             blob_nick_len = 0x30 - 20;
         }
         *(uint8_t*)(data + 4) = static_cast<uint8_t>(blob_nick_len);
-        // Regular heroes (not _, !, @) got ez start
-        bool is_regular = (p_nickname[0] != '_' && p_nickname[0] != '!' && p_nickname[0] != '@');
+        // Circle heroes: nickname starts with a circle digit 1..7, optionally after a solo prefix (_ ! @).
+        // They always start from scratch (1/1/1/1), same as in circle::AdvanceTo.
+        size_t circle_digit_pos = (p_nickname[0] == '_' || p_nickname[0] == '!' || p_nickname[0] == '@') ? 1 : 0;
+        bool is_circle = (circle_digit_pos < p_nickname.length() &&
+                          p_nickname[circle_digit_pos] >= '1' && p_nickname[circle_digit_pos] <= '7');
+
+        // Regular heroes (not _, !, @, and not circle) got ez start
+        bool is_regular = (p_nickname[0] != '_' && p_nickname[0] != '!' && p_nickname[0] != '@') && !is_circle;
         bool is_mage = (p_picture & sex::wizard) != 0;
 
         // Start stats: body / reaction / mind / spirit
-        // regular warrior: 14 5 1 1, regular mage: 14 1 1 5, special (_ ! @): 1 1 1 1
+        // regular warrior: 14 5 1 1, regular mage: 14 1 1 5, special (_ ! @) and circle (1-7): 1 1 1 1
         uint8_t body     = 1;
         uint8_t reaction = 1;
         uint8_t mind     = 1;
