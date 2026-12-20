@@ -7158,7 +7158,9 @@ void VisPlayingArea::ComputeSoundVolumePan(int32_t xpos, int32_t ypos, int32_t* 
     int32_t center_x = (this->view_x << 8) + (this->view_tiles_x << 7);
     int32_t center_y = (this->view_y << 8) + (this->view_tiles_y << 7);
     double dx = xpos - center_x;
-    *ppan = (int32_t)(dx * 4000.0 / (this->view_tiles_x << 8));
+    double half_x = (this->view_tiles_x > 0) ? (double)(this->view_tiles_x << 7) : 2048.0;
+    double half_y = (this->view_tiles_y > 0) ? (double)(this->view_tiles_y << 7) : 2048.0;
+    *ppan = (int32_t)(dx * 2000.0 / half_x);
     if (*ppan < -10000) {
         *ppan = -10000;
     }
@@ -7166,8 +7168,10 @@ void VisPlayingArea::ComputeSoundVolumePan(int32_t xpos, int32_t ypos, int32_t* 
         *ppan = 10000;
     }
     double dy = ypos - center_y;
-    double dist = std::sqrt(dx * dx + dy * dy) / 256.0;
-    double vol = (1.0 - std::exp(dist / 8.0)) * 100.0;
+    double nx = dx / half_x;
+    double ny = dy / half_y;
+    double norm_dist = std::sqrt(nx * nx + ny * ny);
+    double vol = (1.0 - std::exp(norm_dist)) * 100.0;
     if (vol < -10000.0) {
         vol = -10000.0;
     }
