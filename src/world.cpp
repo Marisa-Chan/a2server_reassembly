@@ -1387,8 +1387,9 @@ void World::ChaseOrCast(Unit* unit) {
 #ifdef A2TANGAR_HAT
     // imp_distance_bug_fix hook (5AAA8D): state 13 is "cast point spell from
     // the book onto an enemy that is too far" - if the queued spell is not
-    // defensive, stop instead of casting
-    if (unit->order_state == Unit::ORDER_CAST_UNIT) {
+    // defensive, stop instead of chasing. Scroll casts must still walk into range.
+    bool is_scroll_cast = (unit->casting_item != nullptr && unit->casting_item->item_id.slot == item_slot::magic_item);
+    if (!is_scroll_cast && unit->order_state == Unit::ORDER_CAST_UNIT) {
         if (unit->ai_state == nullptr || unit->ai_state->spell == nullptr || unit->ai_state->spell->is_defensive == 0) {
             unit->order_state = Unit::ORDER_HOLD_POSITION;
         }
