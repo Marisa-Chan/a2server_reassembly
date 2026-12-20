@@ -3,28 +3,39 @@
 #include "circle.h"
 #include "../director.h"
 
+#include <string>
+
 #include "config_new.h"
 
 #include "../player.h"
 
 namespace circle {
 
-int Circle(const Unit* unit) {
-    if (unit == nullptr || unit->pOwner == nullptr) {
+int CircleFromName(const std::string& name) {
+    if (name.empty()) {
         return 0;
     }
-    const char* name = unit->pOwner->name.c_str();
 
     char maybe_circle = name[0];
     if (name[0] == '_' || name[0] == '@' || name[0] == '!') {
+        if (name.size() < 2) {
+            return 0;
+        }
         maybe_circle = name[1];
     }
 
-    if ('1' <= maybe_circle && maybe_circle <= '9') {
+    if ('1' <= maybe_circle && maybe_circle <= '7') {
         return static_cast<int>(maybe_circle - '0');
     }
 
     return 0;
+}
+
+int Circle(const Unit* unit) {
+    if (unit == nullptr || unit->pOwner == nullptr) {
+        return 0;
+    }
+    return CircleFromName(unit->pOwner->name);
 }
 
 double Multiplier(int circle_number, int server_id) {

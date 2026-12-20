@@ -3440,8 +3440,11 @@ void GiveStarterWeapon(Humanoid* hero) {
         return;
     }
     if (hero->name.empty() || IsSoloPlayer(hero)) {
-        LogMessage(StrFormat("GiveStarterWeapon: no starter weapon for '%s' (empty or solo name)",
-                             hero->name.c_str()));
+        return;
+    }
+
+    // Circle players start without a weapon.
+    if (circle::CircleFromName(hero->name) > 0) {
         return;
     }
 
