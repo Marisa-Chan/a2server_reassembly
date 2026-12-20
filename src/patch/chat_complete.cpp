@@ -180,6 +180,7 @@ std::vector<std::string> GetAvailableCommands(const CompletionContext& ctx) {
     cmds.push_back("#quest");
     cmds.push_back("#quest_state");
     cmds.push_back("#reborn");
+    cmds.push_back("#treasure");
     cmds.push_back("#version");
     cmds.push_back("#vote_map");
 
@@ -256,6 +257,7 @@ std::vector<std::string> GetAvailableCommands(const CompletionContext& ctx) {
     cmds.push_back("#show latency");
     cmds.push_back("#show map");
     cmds.push_back("#summon");
+    cmds.push_back("#treasure");
     cmds.push_back("#version");
     cmds.push_back("#victory");
 #endif

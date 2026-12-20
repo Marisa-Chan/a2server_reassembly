@@ -3290,15 +3290,44 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
 #endif
 
     {
-        std::string trimmed_ver(cheat_string);
-        StrTrimLeft(trimmed_ver);
-        StrTrimRight(trimmed_ver);
-        if (StrCompareNoCase(trimmed_ver, "#version") == 0) {
+        std::string trimmed_cmd(cheat_string);
+        StrTrimLeft(trimmed_cmd);
+        StrTrimRight(trimmed_cmd);
+        if (StrCompareNoCase(trimmed_cmd, "#version") == 0) {
             std::string msg;
             msg = StrFormat("Server version: %s", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
             LogMessage(msg);
             if (player != nullptr) {
                 g_Director->net_main.AnnouncePlayerName(msg, player);
+            }
+            return;
+        }
+        if (StrCompareNoCase(trimmed_cmd, "#treasure") == 0) {
+            int32_t treasure_mobs = 0;
+            if (g_Director->server_units != nullptr) {
+                for (Unit* unit : g_Director->server_units->unit_list) {
+                    if (unit == nullptr || unit->pOwner == nullptr || unit->pOwner->is_ai == 0) {
+                        continue;
+                    }
+                    if (unit->decay != Unit::DECAY_ALIVE || unit->exec_state == Unit::EXEC_DEAD || unit->hp <= 0) {
+                        continue;
+                    }
+                    if ((unit->unit_attrs & Unit::ATTR_PHASED_OUT) != 0 || unit->inventory == nullptr) {
+                        continue;
+                    }
+                    for (Item* item : unit->inventory->items) {
+                        if (item != nullptr && item->item_id == ItemId::QUEST_TREASURE) {
+                            treasure_mobs++;
+                            break;
+                        }
+                    }
+                }
+            }
+            std::string msg = StrFormat("There are %d mobs with a treasure", treasure_mobs);
+            if (player != nullptr) {
+                g_Director->net_main.AnnouncePlayerName(msg, player);
+            } else {
+                LogMessage(msg);
             }
             return;
         }
