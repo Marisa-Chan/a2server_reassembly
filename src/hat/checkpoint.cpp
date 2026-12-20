@@ -1,4 +1,5 @@
 #include "checkpoint.h"
+#include <cinttypes>
 #include "sql.h"
 #include "utils.h"
 
@@ -39,6 +40,7 @@ Checkpoint::Checkpoint(CCharacter& chr, bool only_stats, bool save_bag) {
         this->exp_astral_shooting = 0;
         this->dress = "[0,0,40,12];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1]";
         this->bag = "[0,0,0,0]";
+        this->collected_treasures = 0;
         return;
     }
 
@@ -52,6 +54,7 @@ Checkpoint::Checkpoint(CCharacter& chr, bool only_stats, bool save_bag) {
     this->exp_earth_pike = chr.ExpEarthPike;
     this->exp_astral_shooting = chr.ExpAstralShooting;
     this->dress = Login_SerializeItems(chr.Dress);
+    this->collected_treasures = chr.CollectedTreasures;
 
     CItemList saved_bag{};
     if (save_bag) {
@@ -108,6 +111,7 @@ Checkpoint::Checkpoint(int character_id) {
     if (this->bag.empty()) {
         this->bag = "[0,0,0,0]";
     }
+    this->collected_treasures = static_cast<uint64_t>(data.result->GetInt64("collected_treasures"));
 }
 
 bool Checkpoint::SaveToDB(int character_id) const {
@@ -125,16 +129,17 @@ bool Checkpoint::SaveToDB(int character_id) const {
                     body, reaction, mind, spirit,
                     monsters_kills, players_kills, frags, deaths,
                     exp_fire_blade, exp_water_axe, exp_air_bludgeon, exp_earth_pike, exp_astral_shooting,
-                    dress, bag
+                    dress, bag, collected_treasures
                 ) VALUES (
-                    %d, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, '%s', '%s'
+                    %d, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, '%s', '%s', %" PRIu64 "
                 );
             )",
             character_id,
             this->body, this->reaction, this->mind, this->spirit,
             this->monsters_kills, this->players_kills, this->frags, this->deaths,
             this->exp_fire_blade, this->exp_water_axe, this->exp_air_bludgeon, this->exp_earth_pike, this->exp_astral_shooting,
-            SQL_Escape(this->dress).c_str(), SQL_Escape(this->bag).c_str()
+            SQL_Escape(this->dress).c_str(), SQL_Escape(this->bag).c_str(),
+            this->collected_treasures
         ));
     } else {
         saved = SimpleSQL(Format(
@@ -144,13 +149,13 @@ bool Checkpoint::SaveToDB(int character_id) const {
                     body = %u, reaction = %u, mind = %u, spirit = %u,
                     monsters_kills = %u, players_kills = %u, frags = %u, deaths = %u,
                     exp_fire_blade = %u, exp_water_axe = %u, exp_air_bludgeon = %u, exp_earth_pike = %u, exp_astral_shooting = %u,
-                    dress = '%s', bag = '%s'
+                    dress = '%s', bag = '%s', collected_treasures = %" PRIu64 "
                 WHERE id = %d;
             )",
             this->body, this->reaction, this->mind, this->spirit,
             this->monsters_kills, this->players_kills, this->frags, this->deaths,
             this->exp_fire_blade, this->exp_water_axe, this->exp_air_bludgeon, this->exp_earth_pike, this->exp_astral_shooting,
-            SQL_Escape(this->dress).c_str(), SQL_Escape(this->bag).c_str(), character_id
+            SQL_Escape(this->dress).c_str(), SQL_Escape(this->bag).c_str(), this->collected_treasures, character_id
         ));
     }
 

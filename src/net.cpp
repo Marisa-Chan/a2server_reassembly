@@ -1376,6 +1376,7 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
     case HAT_CONTROL:
 #ifdef A2TANGAR_HAT
     case SERVER_ITEM_DEFS:
+    case SERVER_PLAYER_PROGRESS:
 #endif
         pkt = &g_Director->packets.packet_data;
         pkt->ReadFrom(ns2);

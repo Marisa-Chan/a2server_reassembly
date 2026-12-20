@@ -145,6 +145,8 @@ bool HatRunner::Initialize(std::string* error_out) {
         return false;
     }
 
+    SQL_UpdateCirclesAndTreasures();
+
     if (!Login_UnlockAll()) {
         Printf(LOG_Warning, "[HC] Unable to hat-unlock all logins.\n");
     }

@@ -2,17 +2,24 @@
 
 #include <unordered_map>
 
-#include "kill_stats.h"
 #include "constants.h"
+#include "core/treasures.h"
+#include "kill_stats.h"
 #include "thresholds.h"
 #include "utils.h"
-
 
 namespace circle {
 
 int Circle(const CCharacter& chr) {
+    if (chr.Nick.empty()) {
+        return 0;
+    }
+
     char maybe_circle = chr.Nick[0];
     if (IsSolo(chr)) {
+        if (chr.Nick.size() < 2) {
+            return 0;
+        }
         maybe_circle = chr.Nick[1];
     }
 
@@ -23,46 +30,63 @@ int Circle(const CCharacter& chr) {
     return 0;
 }
 
-bool Allowed(CCharacter& chr) {
-    // Do we have more circles?
-    if (Circle(chr) >= 8) {
+bool IsCompleted(const CCharacter& chr, int circle_number) {
+    if (circle_number < 1 || circle_number > kMaxCircle) {
+        return false;
+    }
+    return (chr.CompletedCircles & (1u << (circle_number - 1))) != 0;
+}
+
+void MarkCompleted(CCharacter& chr, int circle_number) {
+    if (circle_number < 1 || circle_number > kMaxCircle) {
+        return;
+    }
+    chr.CompletedCircles |= static_cast<uint8_t>(1u << (circle_number - 1));
+}
+
+int LowestUncompleted(uint8_t completed_mask) {
+    for (int i = 1; i <= kMaxCircle; ++i) {
+        if ((completed_mask & (1u << (i - 1))) == 0) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+bool MeetsRequirements(CCharacter& chr, bool require_money) {
+    if (!treasures::HasAllTreasures(chr.CollectedTreasures)) {
+        Printf(LOG_Info, "[circle] '%s' failed circle check: collected_treasures=0x%llx\n",
+               chr.GetFullName().c_str(), static_cast<unsigned long long>(chr.CollectedTreasures));
         return false;
     }
 
-    // Does the player want to circle?
-    if (chr.Clan != "circle" && chr.Clan != "hell" && chr.Clan != "miss_hell") {
-        return false;
-    }
-
-    // Have they maxed out stats? We don't check the body, as the player needs to clear out QUEST_T4 to get everything to 76.
     if (chr.Reaction < thresholds::Value("hell.stats.reaction", chr, NIGHTMARE)) {
-        Printf(LOG_Info, "[circle] '%s' failed to circle: reaction", chr.GetFullName().c_str());
+        Printf(LOG_Info, "[circle] '%s' failed circle check: reaction\n", chr.GetFullName().c_str());
         return false;
     }
     if (chr.Mind < thresholds::Value("hell.stats.mind", chr, NIGHTMARE)) {
-        Printf(LOG_Info, "[circle] '%s' failed to circle: mind", chr.GetFullName().c_str());
+        Printf(LOG_Info, "[circle] '%s' failed circle check: mind\n", chr.GetFullName().c_str());
         return false;
     }
     if (chr.Spirit < thresholds::Value("hell.stats.spirit", chr, NIGHTMARE)) {
-        Printf(LOG_Info, "[circle] '%s' failed to circle: spirit", chr.GetFullName().c_str());
+        Printf(LOG_Info, "[circle] '%s' failed circle check: spirit\n", chr.GetFullName().c_str());
         return false;
     }
 
-    // Are they experienced enough?
     uint32_t need_experience = thresholds::Value("hell.experience", chr, NIGHTMARE);
     if (chr.TotalExperience() < need_experience) {
-        Printf(LOG_Info, "[circle] '%s' failed to circle: stats", chr.GetFullName().c_str());
+        Printf(LOG_Info, "[circle] '%s' failed circle check: experience\n", chr.GetFullName().c_str());
         return false;
     }
 
-    // Do they have the money for the ticket?    
-    uint32_t price = thresholds::Value("hell.money", chr, NIGHTMARE);
-    if (chr.Money < price) {
-        Printf(LOG_Info, "[circle] '%s' failed to circle: money", chr.GetFullName().c_str());
-        return false;
+    if (require_money) {
+        uint32_t need_money = thresholds::Value("hell.money", chr, NIGHTMARE);
+        if (chr.Money < need_money) {
+            Printf(LOG_Info, "[circle] '%s' failed circle check: money\n", chr.GetFullName().c_str());
+            return false;
+        }
     }
 
-    // Have they learned enough about the monsters?
     auto mobs = thresholds::Mobs("hell.mobs", chr, NIGHTMARE);
     if (mobs) {
         KillStats stats;
@@ -72,7 +96,8 @@ bool Allowed(CCharacter& chr) {
 
         for (auto it = mobs->begin(); it != mobs->end(); ++it) {
             if (stats.by_server_id[it->first] < it->second) {
-                Printf(LOG_Info, "[circle/kills] Player %s has %d kills of %d, want %d\n", chr.GetFullName().c_str(), stats.by_server_id[it->first], it->first, it->second);
+                Printf(LOG_Info, "[circle/kills] Player %s has %d kills of %d, want %d\n",
+                       chr.GetFullName().c_str(), stats.by_server_id[it->first], it->first, it->second);
                 return false;
             }
         }
@@ -81,25 +106,113 @@ bool Allowed(CCharacter& chr) {
     return true;
 }
 
-std::string Rename(const std::string& nick) {
-    std::string prefix, suffix;
+bool CanClaimStep(CCharacter& chr) {
+    if (chr.Clan != "hell_step") {
+        return false;
+    }
+
+    int current = Circle(chr);
+    if (current < 1 || current > kMaxCircle) {
+        return false;
+    }
+
+    if (IsCompleted(chr, current)) {
+        return false;
+    }
+
+    return MeetsRequirements(chr, true);
+}
+
+namespace {
+
+// Returns:
+//  -1 if clan is not an advance command,
+//   0 for auto-pick lowest uncompleted (`hell` / `circle`),
+//  1..7 for an explicit circle number (`hell1`..`hell7` / `circle1`..`circle7`).
+int ParseAdvanceClan(const std::string& clan) {
+    if (clan == "hell" || clan == "circle") {
+        return 0;
+    }
+    if (clan.size() == 5 && clan.compare(0, 4, "hell") == 0) {
+        char d = clan[4];
+        if ('1' <= d && d <= '7') {
+            return d - '0';
+        }
+    }
+    if (clan.size() == 7 && clan.compare(0, 6, "circle") == 0) {
+        char d = clan[6];
+        if ('1' <= d && d <= '7') {
+            return d - '0';
+        }
+    }
+    return -1;
+}
+
+} // namespace
+
+bool AllowedAdvance(CCharacter& chr, int* target_circle_out, bool* needs_claim_out) {
+    int requested = ParseAdvanceClan(chr.Clan);
+    if (requested < 0) {
+        return false;
+    }
+
+    int current = Circle(chr);
+    bool needs_claim = (current >= 1 && current <= kMaxCircle && !IsCompleted(chr, current));
+    uint8_t after_mask = chr.CompletedCircles;
+    if (needs_claim) {
+        after_mask |= static_cast<uint8_t>(1u << (current - 1));
+    }
+
+    int target = 0;
+    if (requested == 0) {
+        target = LowestUncompleted(after_mask);
+    } else {
+        if ((after_mask & (1u << (requested - 1))) != 0) {
+            return false; // Already completed.
+        }
+        target = requested;
+    }
+
+    if (target < 1 || target > kMaxCircle) {
+        return false;
+    }
+
+    if (!MeetsRequirements(chr, needs_claim)) {
+        return false;
+    }
+
+    if (target_circle_out != nullptr) {
+        *target_circle_out = target;
+    }
+    if (needs_claim_out != nullptr) {
+        *needs_claim_out = needs_claim;
+    }
+    return true;
+}
+
+std::string SetCircleNick(const std::string& nick, int target_circle) {
+    if (nick.empty() || target_circle < 1 || target_circle > kMaxCircle) {
+        return nick;
+    }
+
+    std::string prefix;
+    std::string suffix;
 
     char maybe_circle = nick[0];
     if (nick[0] == '_' || nick[0] == '@' || nick[0] == '!') {
         prefix = nick[0];
         suffix = nick.substr(1);
-
-        maybe_circle = nick[1];
+        maybe_circle = suffix.empty() ? '\0' : suffix[0];
     } else {
         suffix = nick;
     }
 
+    char digit = static_cast<char>('0' + target_circle);
     std::string result;
-
-    if ('1' <= maybe_circle && maybe_circle <= '8') {
-        result = prefix + char(maybe_circle + 1) + suffix.substr(1);
+    if ('1' <= maybe_circle && maybe_circle <= '9') {
+        result = prefix + digit + suffix.substr(1);
     } else {
-        result = prefix + "1" + suffix;
+        result = prefix + digit + suffix;
     }
 
     if (result.length() > 11) {
@@ -212,10 +325,10 @@ std::unordered_map<int, std::vector<CItem>> awards{
     }},
 };
 
-CItem Reward(uint8_t sex, int circle) {
+CItem Reward(uint8_t sex, int circle_number) {
     const auto& items = awards[sex];
-    if (circle > 0 && static_cast<int>(items.size()) >= circle) {
-        return items[circle - 1];
+    if (circle_number > 0 && static_cast<int>(items.size()) >= circle_number) {
+        return items[circle_number - 1];
     }
     return CItem{};
 }
@@ -224,13 +337,8 @@ const std::unordered_map<int, std::vector<CItem>>& AllAwards() {
     return awards;
 }
 
-void Advance(CCharacter& chr) {
-    chr.Nick = Rename(chr.Nick);
-}
-
-double TreasureMultiplier(const CCharacter& chr) {
-    int circle = Circle(chr);
-    return 1.0 + circle * 0.3;
+void AdvanceTo(CCharacter& chr, int target_circle) {
+    chr.Nick = SetCircleNick(chr.Nick, target_circle);
 }
 
 } // namespace circle

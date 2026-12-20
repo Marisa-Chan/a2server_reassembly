@@ -296,7 +296,8 @@ bool SqliteDatabase::CreateTableCheckpoint() {
             `exp_earth_pike` INTEGER NOT NULL DEFAULT 0,
             `exp_astral_shooting` INTEGER NOT NULL DEFAULT 0,
             `dress` TEXT NOT NULL DEFAULT '',
-            `bag` TEXT NOT NULL DEFAULT ''
+            `bag` TEXT NOT NULL DEFAULT '',
+            `collected_treasures` INTEGER NOT NULL DEFAULT 0
         );
     )";
     if (!this->Execute(sql)) {
@@ -394,6 +395,8 @@ bool SqliteDatabase::CreateTables() {
             `clantag` TEXT NOT NULL DEFAULT '',
             `ascended` INTEGER NOT NULL DEFAULT 0,
             `reclassed` INTEGER NOT NULL DEFAULT 0,
+            `completed_circles` INTEGER NOT NULL DEFAULT 0,
+            `collected_treasures` INTEGER NOT NULL DEFAULT 0,
             `points` INTEGER NOT NULL DEFAULT 0
         );
     )";
@@ -524,6 +527,37 @@ bool SqliteDatabase::UpdateCheckpoint() {
         return false;
     }
     return true;
+}
+
+bool SqliteDatabase::UpdateCirclesAndTreasures(bool* added_character_columns) {
+    bool added = false;
+    bool ok = true;
+    if (!this->HasColumn("characters", "completed_circles")) {
+        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `completed_circles` INTEGER NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `completed_circles` column: %s\n", this->LastError().c_str());
+            ok = false;
+        } else {
+            added = true;
+        }
+    }
+    if (!this->HasColumn("characters", "collected_treasures")) {
+        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `collected_treasures` INTEGER NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `collected_treasures` column: %s\n", this->LastError().c_str());
+            ok = false;
+        } else {
+            added = true;
+        }
+    }
+    if (!this->HasColumn("checkpoint", "collected_treasures")) {
+        if (!this->Execute("ALTER TABLE `checkpoint` ADD COLUMN `collected_treasures` INTEGER NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `collected_treasures` column to `checkpoint`: %s\n", this->LastError().c_str());
+            ok = false;
+        }
+    }
+    if (added_character_columns != nullptr) {
+        *added_character_columns = added;
+    }
+    return ok;
 }
 
 bool SqliteDatabase::RenameTable(const std::string& from, const std::string& to) {

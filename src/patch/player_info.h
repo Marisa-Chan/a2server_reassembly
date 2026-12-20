@@ -32,6 +32,10 @@ struct PlayerInfo {
 
     uint32_t UnmuteDate;
 
+    uint8_t CompletedCircles;
+    uint8_t Ascended;
+    uint64_t CollectedTreasures;
+
     std::vector<tangar_hat::Packet> EnqueuedPackets;
 };
 

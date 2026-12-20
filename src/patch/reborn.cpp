@@ -17,8 +17,11 @@
 #include <vector>
 
 #include "circle.h"
+#include "player_info.h"
 #include "thresholds.h"
 
+#include "../core/treasures.h"
+#include "../effect.h"
 #include "../game_app.h"
 #include "../inventory.h"
 #include "../item.h"
@@ -62,12 +65,15 @@ bool IsFemale(const Unit* unit) {
     return unit->typeId == unit_type::hero_fighter_female || unit->typeId == unit_type::hero_mage_female;
 }
 
-struct PlayerInfo {
+struct RebornPlayerInfo {
     bool warrior;
     bool female;
     bool solo;
     bool legend;
     int circle;
+    uint8_t completed_circles;
+    uint8_t ascended;
+    uint64_t collected_treasures;
     std::string clan;
     uint32_t has_treasures;
     uint32_t money;
@@ -111,7 +117,7 @@ const std::unordered_map<int, std::string>& MobNamesByServerId() {
     return names;
 }
 
-void CheckRebornReadiness(ServerIDType server_id, const PlayerInfo& player_info, const Player* p, bool hell);
+void CheckRebornReadiness(ServerIDType server_id, const RebornPlayerInfo& player_info, const Player* p, bool hell);
 
 void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool hell) {
     Human* unit = player->main_unit;
@@ -121,12 +127,18 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
     }
 
     int32_t has_treasures = 0;
+    uint64_t held_unique_treasures = 0;
     if (unit->inventory != nullptr) {
         auto pos = unit->inventory->items.begin();
         while (pos != unit->inventory->items.end()) {
             Item* item = *pos++;
             if (item != nullptr && item->item_id == ItemId::QUEST_TREASURE) {
                 has_treasures += item->count;
+                for (Effect* eff : item->_effects) {
+                    if (eff != nullptr && eff->effect_id == treasures::kTreasureModifierId) {
+                        held_unique_treasures |= treasures::BitForId(static_cast<uint8_t>(eff->spell_or_damage & 0xff));
+                    }
+                }
             }
         }
     }
@@ -140,12 +152,17 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
 
     const char* char_name = full_name.c_str();
 
-    PlayerInfo player_info;
+    ::PlayerInfo* pi = PI_Get(const_cast<Player*>(player));
+
+    RebornPlayerInfo player_info;
     player_info.warrior = IsWarrior(unit);
     player_info.female = IsFemale(unit);
     player_info.solo = char_name[0] == '@' || char_name[0] == '!' || char_name[0] == '_';
     player_info.legend = char_name[0] == '_';
     player_info.circle = circle::PenaltyCircle(unit);
+    player_info.completed_circles = (pi != nullptr) ? pi->CompletedCircles : 0;
+    player_info.ascended = (pi != nullptr) ? pi->Ascended : 0;
+    player_info.collected_treasures = ((pi != nullptr) ? pi->CollectedTreasures : 0ULL) | held_unique_treasures;
     player_info.clan = clan;
     player_info.has_treasures = has_treasures;
     player_info.money = (uint32_t)player->money;
@@ -170,15 +187,15 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
     CheckRebornReadiness(server_id, player_info, player, hell);
 }
 
-int32_t ServerRequirementsExperience(const PlayerInfo& player_info) {
+int32_t ServerRequirementsExperience(const RebornPlayerInfo& player_info) {
     return thresholds::Value("reborn.experience", player_info.unit);
 }
 
-int32_t ServerRequirementsMoney(const PlayerInfo& player_info) {
+int32_t ServerRequirementsMoney(const RebornPlayerInfo& player_info) {
     return thresholds::Value("reborn.money", player_info.unit);
 }
 
-bool CheckMonsterKills(const PlayerInfo& info, const std::unordered_map<uint16_t, int>* need_kills, std::vector<std::string>& info_lines) {
+bool CheckMonsterKills(const RebornPlayerInfo& info, const std::unordered_map<uint16_t, int>* need_kills, std::vector<std::string>& info_lines) {
     if (!need_kills) {
         return true;
     }
@@ -207,7 +224,7 @@ bool CheckMonsterKills(const PlayerInfo& info, const std::unordered_map<uint16_t
     return false;
 }
 
-bool CheckMoney(const PlayerInfo& info, uint32_t need_money, std::vector<std::string>& info_lines) {
+bool CheckMoney(const RebornPlayerInfo& info, uint32_t need_money, std::vector<std::string>& info_lines) {
     bool result = true;
     if (info.money < need_money) {
         info_lines.emplace_back(FormatStr("- Need %s money, you have %s", WithSpaces(need_money).c_str(), WithSpaces(info.money).c_str()));
@@ -219,7 +236,7 @@ bool CheckMoney(const PlayerInfo& info, uint32_t need_money, std::vector<std::st
     return result;
 }
 
-bool CheckExperience(const PlayerInfo& info, uint32_t need_experience, std::vector<std::string>& info_lines) {
+bool CheckExperience(const RebornPlayerInfo& info, uint32_t need_experience, std::vector<std::string>& info_lines) {
     bool result = true;
     if (info.experience < need_experience) {
         info_lines.emplace_back(FormatStr("- Need %s experience, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(info.experience).c_str()));
@@ -237,7 +254,7 @@ bool CheckExperience(const PlayerInfo& info, uint32_t need_experience, std::vect
     return result;
 }
 
-void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& messages) {
+void SkillsAndCeilings(const RebornPlayerInfo& info, std::vector<std::string>& messages) {
     if (info.warrior) {
         messages.emplace_back(FormatStr("Your skills: %d blade, %d axe, %d bludgeon, %d pike, %d shooting", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
     } else {
@@ -262,7 +279,7 @@ void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& message
     // will they have?
     int32_t new_exp[5];
 
-    if (!info.female && info.circle == 0) {
+    if (info.circle == 0) {
         for (int i = 0; i < 4; ++i) {
             new_exp[i] = info.experience_per_sphere[i] / 2;
         }
@@ -300,61 +317,56 @@ void SkillsAndCeilings(const PlayerInfo& info, std::vector<std::string>& message
     }
 }
 
-void CheckReclassReadiness(const PlayerInfo& info, const Player* p) {
-    bool ready_for_reclass = true;
-    std::vector<std::string> info_lines;
-    const uint32_t need_money = thresholds::Value("reclass.money", info.unit);
-    const uint32_t need_experience = thresholds::Value("reclass.experience", info.unit);
+bool CheckUniqueTreasures(const RebornPlayerInfo& info, std::vector<std::string>& info_lines) {
+    const int32_t have = treasures::Popcount(info.collected_treasures & treasures::kAllTreasuresMask);
+    if (treasures::HasAllTreasures(info.collected_treasures)) {
+        info_lines.emplace_back(FormatStr("+ You have all %d unique endgame treasures", treasures::kTotalUniqueTreasures));
+        return true;
+    }
 
-    ready_for_reclass &= CheckMoney(info, need_money, info_lines);
-    ready_for_reclass &= CheckExperience(info, need_experience, info_lines);
-
-    info_lines.emplace_back(FormatStr("Also you have: %d body, %d reaction, %d mind, %d spirit (max: 55-76-76-76)", info.body, info.reaction, info.mind, info.spirit));
-
-    if (ready_for_reclass) {
-        if (info.clan == "reclass") {
-            Send(p, "Ready for reclass! Make camp and you will reclass.");
-        } else {
-            Send(p, "Ready for reclass! To reclass, rename your character to 'reclass'.");
+    info_lines.emplace_back(FormatStr("- Unique endgame treasures: %d / %d", have, treasures::kTotalUniqueTreasures));
+    std::vector<std::string> missing = treasures::MissingTreasureNames(info.collected_treasures);
+    std::string line;
+    for (size_t i = 0; i < missing.size(); ++i) {
+        if (!line.empty() && line.size() + missing[i].size() + 2 > 180) {
+            info_lines.emplace_back("  Missing: " + line);
+            line.clear();
         }
-    } else {
-        Send(p, "*NOT* ready for reclass. Requirements:");
+        if (!line.empty()) {
+            line += ", ";
+        }
+        line += missing[i];
     }
-    for (auto it = info_lines.cbegin(); it != info_lines.cend(); ++it) {
-        Send(p, *it);
+    if (!line.empty()) {
+        info_lines.emplace_back("  Missing: " + line);
     }
+    return false;
 }
 
-void CheckAscendReadiness(const PlayerInfo& info, const Player* p) {
-    bool ready_for_ascend = true;
-    std::vector<std::string> info_lines;
-    const uint32_t need_money = thresholds::Value("ascend.money", info.unit);
-    const uint32_t need_experience = thresholds::Value("ascend.experience", info.unit);
-    const uint32_t need_body = thresholds::Value("ascend.stats.body", info.unit);
-    const uint32_t need_reaction = thresholds::Value("ascend.stats.reaction", info.unit);
-    const uint32_t need_mind = thresholds::Value("ascend.stats.mind", info.unit);
-    const uint32_t need_spirit = thresholds::Value("ascend.stats.spirit", info.unit);
-
-    const int32_t need_total_stats = need_body + need_reaction + need_mind + need_spirit;
-    const int32_t total_stats = info.body + info.reaction + info.mind + info.spirit;
-    if (total_stats < need_total_stats) {
-        ready_for_ascend = false;
-        info_lines.emplace_back(FormatStr("- Need stats: you have %d body, %d reaction, %d mind, %d spirit (max: 56-76-76-76)", info.body, info.reaction, info.mind, info.spirit));
-    } else {
-        info_lines.emplace_back("+ You have maxed out stats");
+void CheckAscendReadiness(const RebornPlayerInfo& info, const Player* p) {
+    if (info.ascended > 0) {
+        Send(p, "You have already ascended! Use #hell to check circle requirements.");
+        return;
     }
 
-    ready_for_ascend &= CheckMoney(info, need_money, info_lines);
-    ready_for_ascend &= CheckExperience(info, need_experience, info_lines);
+    std::vector<std::string> info_lines;
+    const uint32_t need_money = thresholds::Value("ascend.money", info.unit);
+    bool ready = CheckUniqueTreasures(info, info_lines);
+    if (need_money > 0) {
+        ready &= CheckMoney(info, need_money, info_lines);
+    }
+    const int32_t max_body = info.female ? 56 : 55;
+    info_lines.emplace_back(FormatStr("Your stats: %d body, %d reaction, %d mind, %d spirit (max: %d-76-76-76)",
+                                      info.body, info.reaction, info.mind, info.spirit, max_body));
 
-    if (ready_for_ascend) {
+    if (ready) {
         if (info.clan == "ascend") {
-            Send(p, "Ready for ascend! Make camp and you will ascend.");
+            Send(p, "Ready to ascend! Make camp to ascend (resets to 1/1/1/1, shelves gear & relic).");
         } else {
-            Send(p, "Ready for ascend! To ascend, rename your character to 'ascend'.");
+            Send(p, "Ready to ascend! Rename to 'ascend' and make camp (resets to 1/1/1/1, shelves gear & relic).");
         }
     } else {
-        Send(p, "*NOT* ready for ascend. Requirements:");
+        Send(p, "*NOT* ready to ascend. Requirements:");
     }
     for (auto it = info_lines.cbegin(); it != info_lines.cend(); ++it) {
         Send(p, *it);
@@ -372,49 +384,69 @@ const std::vector<std::string> no_more_circles_snark{
     "How did you beat all of hell? Are you a doomguy or something?",
 };
 
-void CheckCircleReadiness(const PlayerInfo& info, const Player* p) {
-    if (info.circle == 8) {
+void CheckCircleReadiness(const RebornPlayerInfo& info, const Player* p) {
+    constexpr uint8_t kAllCirclesMask = 0x7F;
+    if ((info.completed_circles & kAllCirclesMask) == kAllCirclesMask) {
         int snark = std::rand() % no_more_circles_snark.size();
         Send(p, no_more_circles_snark[snark]);
         return;
     }
 
+    const bool current_unclaimed = (info.circle >= 1 && info.circle <= 7 &&
+                                    (info.completed_circles & (1u << (info.circle - 1))) == 0);
+
     bool ready = true;
     std::vector<std::string> info_lines;
-    const uint32_t need_money = thresholds::Value("hell.money", info.unit);
+    const uint32_t need_money = current_unclaimed ? thresholds::Value("hell.money", info.unit) : 0;
     const uint32_t need_experience = thresholds::Value("hell.experience", info.unit);
     const uint32_t need_reaction = thresholds::Value("hell.stats.reaction", info.unit);
     const uint32_t need_mind = thresholds::Value("hell.stats.mind", info.unit);
     const uint32_t need_spirit = thresholds::Value("hell.stats.spirit", info.unit);
 
+    ready &= CheckUniqueTreasures(info, info_lines);
+
     if (info.reaction < need_reaction || info.mind < need_mind || info.spirit < need_spirit) {
         ready = false;
-        info_lines.emplace_back(FormatStr("- Need stats: you have %d body, %d reaction, %d mind, %d spirit (need 76 in reaction, mind and spirit)", info.body, info.reaction, info.mind, info.spirit));
+        info_lines.emplace_back(FormatStr("- Need stats: you have %d body, %d reaction, %d mind, %d spirit (need 76 in reaction, mind and spirit)",
+                                          info.body, info.reaction, info.mind, info.spirit));
     } else {
         info_lines.emplace_back("+ You have maxed out stats");
     }
 
     auto hell_needs_kills = thresholds::Mobs("hell.mobs", info.unit);
 
-    ready &= CheckMoney(info, need_money, info_lines);
+    if (need_money > 0) {
+        ready &= CheckMoney(info, need_money, info_lines);
+    }
     ready &= CheckExperience(info, need_experience, info_lines);
     ready &= CheckMonsterKills(info, hell_needs_kills ? &(*hell_needs_kills) : nullptr, info_lines);
 
+    uint8_t after_mask = info.completed_circles;
+    if (current_unclaimed) {
+        after_mask |= static_cast<uint8_t>(1u << (info.circle - 1));
+    }
+    std::string remaining;
+    for (int i = 1; i <= 7; ++i) {
+        if ((after_mask & (1u << (i - 1))) == 0) {
+            if (!remaining.empty()) {
+                remaining += ", ";
+            }
+            remaining += std::to_string(i);
+        }
+    }
+    if (!remaining.empty()) {
+        info_lines.emplace_back("Remaining uncompleted circles: " + remaining);
+    }
+
     if (ready) {
-        if (info.circle == 0) {
-            if (info.clan == "circle" || info.clan == "hell") {
-                Send(p, "Ready for hell! Make camp and you will go to the next circle of hell.");
-            } else if (info.clan == "miss_hell") {
-                Send(p, "Ready for hell! Make camp and you will go to the next circle of hell as a female character.");
+        if (current_unclaimed) {
+            if (remaining.empty()) {
+                Send(p, "Ready to claim your final circle relic! Rename to 'hell_step' and make camp.");
             } else {
-                Send(p, "Ready for hell! To go to the next circle of hell, rename your character to 'hell' or 'miss_hell'.");
+                Send(p, "Ready! Rename to 'hell_step' to claim this circle's relic and keep playing, or 'hell' / 'hell<N>' to claim & enter the next circle.");
             }
         } else {
-            if (info.clan == "circle" || info.clan == "hell" || info.clan == "miss_hell") {
-                Send(p, "Ready for hell! Make camp and you will go to the next circle of hell.");
-            } else {
-                Send(p, "Ready for hell! To go to the next circle of hell, rename your character to 'hell'.");
-            }
+            Send(p, "Ready for hell! Rename to 'hell' (lowest uncompleted) or 'hell<N>' and make camp.");
         }
     } else {
         Send(p, "*NOT* ready for hell. Requirements:");
@@ -424,17 +456,13 @@ void CheckCircleReadiness(const PlayerInfo& info, const Player* p) {
     }
 }
 
-void CheckRebornReadiness(ServerIDType server_id, const PlayerInfo& player_info, const Player* p, bool hell) {
+void CheckRebornReadiness(ServerIDType server_id, const RebornPlayerInfo& player_info, const Player* p, bool hell) {
     if (server_id >= NIGHTMARE) {
         if (player_info.circle != 0 || hell) {
             return CheckCircleReadiness(player_info, p);
         }
 
-        if (player_info.female) {
-            return CheckAscendReadiness(player_info, p);
-        }
-
-        return CheckReclassReadiness(player_info, p);
+        return CheckAscendReadiness(player_info, p);
     }
 
     uint32_t need_reaction = thresholds::Value("reborn.stats.reaction", player_info.unit);
@@ -517,8 +545,6 @@ void CheckRebornReadiness(ServerIDType server_id, const PlayerInfo& player_info,
     const char* category;
     if (player_info.circle) {
         category = "hell";
-    } else if (player_info.female) {
-        category = "reclassed";
     } else if (player_info.deaths <= 1) {
         category = "hardcore";
     } else {

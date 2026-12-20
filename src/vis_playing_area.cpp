@@ -3001,6 +3001,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case SERVER_ITEM_DEFS:
             ApplyServerItemDefs(packet_data->data, packet_data->count);
             break;
+        case SERVER_PLAYER_PROGRESS:
+            ApplyServerPlayerProgress(packet_data->data, packet_data->count);
+            break;
 #endif
         }
 
@@ -3241,6 +3244,7 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
     g_ConnectedServerID = 0;
 #ifdef A2TANGAR_HAT
     ClearServerItemDefs();
+    ClearServerPlayerProgress();
 #endif
 #ifdef A2CLIENT
     this->primary_selected_object = nullptr;

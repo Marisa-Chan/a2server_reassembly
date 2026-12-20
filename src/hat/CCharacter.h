@@ -91,8 +91,11 @@ class CCharacter
                  ExpAstralShooting,
                  Id1, Id2, HatId;
 
-        int LoginID;
-        int ID; // Unknown by the server. Populated within `Login_UpdateCharacter()`.
+        int LoginID = 0;
+        int ID = 0; // Unknown by the server. Populated within `Login_UpdateCharacter()`.
+        uint32_t Ascended = 0; // DB-only field.
+        uint8_t CompletedCircles = 0; // DB-only bitmask: bits 0..6 for circles 1..7.
+        uint64_t CollectedTreasures = 0; // DB-only bitmask: bits 0..30 for unique treasures 1..31.
 
         uint8_t UnknownValue1,
                 UnknownValue2,

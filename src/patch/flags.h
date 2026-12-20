@@ -22,7 +22,7 @@
 #define GMF_CMD_INFO         0x3F000002    // #info, #locate
 #define GMF_CMD_KILL         0x3F000004    // #kill, #killall, #killai
 #define GMF_CMD_PICKUP       0x3F000008    // #pickup
-#define GMF_CMD_SUMMON       0x3F000010    // #summon
+#define GMF_CMD_SUMMON       0x3F000010    // #summon, #repop
 #define GMF_CMD_CREATE       0x3F000020    // #create
 #define GMF_CMD_MODIFY       0x3F000040    // #modify
 #define GMF_CMD_SET          0x3F000080    // #set

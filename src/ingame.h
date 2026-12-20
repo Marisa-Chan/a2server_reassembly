@@ -39,6 +39,14 @@ extern uint16_t* clr_log_tok3;
 
 extern std::vector<std::string> g_WwwServerList; // 666a00
 extern uint32_t g_ConnectedServerID;
+#ifdef A2TANGAR_HAT
+extern bool g_HasPlayerProgress;
+extern uint8_t g_PlayerCompletedCircles;
+extern uint8_t g_PlayerAscended;
+extern uint64_t g_PlayerCollectedTreasures;
+void ApplyServerPlayerProgress(const uint8_t* data, uint32_t size);
+void ClearServerPlayerProgress();
+#endif
 
 
 void LoadVfxData(); // 47b24e (client: 47f108)

@@ -1779,6 +1779,33 @@ void Server::SendServerItemDefs(Player* player) {
     pkt.count = pos;
     g_Director->net_main.QueuePacketSend(&pkt);
 }
+
+void Server::SendPlayerProgress(Player* player) {
+    if (this->multiplayer == 0 || player == nullptr) {
+        return;
+    }
+
+    uint8_t completed_circles = 0;
+    uint8_t ascended = 0;
+    uint64_t collected_treasures = 0;
+    if (PlayerInfo* pi = PI_Get(player)) {
+        completed_circles = pi->CompletedCircles;
+        ascended = pi->Ascended;
+        collected_treasures = pi->CollectedTreasures;
+    }
+
+    PacketData& pkt = g_Director->packets.packet_data;
+    pkt.id = SERVER_PLAYER_PROGRESS;
+    pkt.to_player_id = player->player_id;
+    pkt.data[0] = completed_circles;
+    pkt.data[1] = ascended;
+    uint32_t lo = static_cast<uint32_t>(collected_treasures & 0xFFFFFFFFULL);
+    uint32_t hi = static_cast<uint32_t>(collected_treasures >> 32);
+    memcpy(pkt.data + 2, &lo, 4);
+    memcpy(pkt.data + 6, &hi, 4);
+    pkt.count = 10;
+    g_Director->net_main.QueuePacketSend(&pkt);
+}
 #endif
 
 // Called when a player enters a map; streams the current game state to them.
@@ -1832,6 +1859,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
 #ifdef A2TANGAR_HAT
     this->SendServerItemDefs(player);
+    this->SendPlayerProgress(player);
 #endif
 
     // Require the player to have a main unit.
@@ -3991,6 +4019,69 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                             g_Director->net_main.SendUnitUpdate(unit, nullptr, 0xFFFFFFFFu, 0xFFB, 0, 0);
                         }
                     }
+                }
+                return;
+            } else if (cmd_token == "#repop") {
+                auto reply = [player](const std::string& msg) {
+                    if (player == nullptr) {
+                        Printf("%s\n", msg.c_str());
+                    } else {
+                        g_Director->net_main.AnnouncePlayerName(msg, player);
+                    }
+                };
+
+                std::string arg = Trim(cmd_rest.c_str());
+                if (arg.empty() || !CheckInt(arg)) {
+                    reply("Usage: #repop <group_id>");
+                    return;
+                }
+
+                uint32_t group_id = StrToUInt(arg);
+                bool found = false;
+                if (this->object_lists != nullptr && this->object_lists->building_list != nullptr) {
+                    for (Building* b : *this->object_lists->building_list) {
+                        if (b == nullptr || !b->IsOutpost()) {
+                            continue;
+                        }
+                        Outpost* outpost = static_cast<Outpost*>(b);
+                        if (outpost->group_id != group_id) {
+                            continue;
+                        }
+                        found = true;
+
+                        size_t live_count = 0;
+                        if (outpost->pOwner != nullptr && outpost->pOwner->group_list != nullptr) {
+                            for (Group* g : outpost->pOwner->group_list->groups) {
+                                if (g != nullptr && g->group_id == group_id) {
+                                    live_count = g->unit_list.size();
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (live_count > 0) {
+                            outpost->repop_countdown = 0;
+                            reply(StrFormat("Group %u still has %u live unit(s); repop countdown set to 0.",
+                                            group_id, static_cast<uint32_t>(live_count)));
+                            continue;
+                        }
+
+                        for (Unit* u : outpost->units_original.unit_list) {
+                            if (u != nullptr && u->decay < Unit::DECAY_REMOVED) {
+                                u->hp = -601;
+                                u->DecayTick();
+                            }
+                        }
+
+                        outpost->is_awaiting_repop = 1;
+                        outpost->repop_countdown = 0;
+                        outpost->RegenTick();
+                        reply(StrFormat("Repopped group %u.", group_id));
+                    }
+                }
+
+                if (!found) {
+                    reply(StrFormat("No outpost found for group %u.", group_id));
                 }
                 return;
             }
@@ -8135,8 +8226,36 @@ void Server::ProcessHatPacket(Packet* pkt) {
             std::string login(data + block_size, login_len);
             std::string name(data + block_size + login_len, name_len);
 
+            uint8_t completed_circles = 0;
+            uint8_t ascended = 0;
+            uint64_t collected_treasures = 0;
+            const uint64_t tail_off = (uint64_t)0x18 + (uint64_t)block_size + (uint64_t)login_len + (uint64_t)name_len;
+            if (tail_off + 16 <= pkt_data->count) {
+                const uint8_t* tail = pkt_data->data + tail_off;
+                uint32_t magic = 0;
+                memcpy(&magic, tail, 4);
+                if (magic == 0x54524541u) { // "TREA"
+                    completed_circles = tail[4];
+                    ascended = tail[5];
+                    uint32_t lo = 0;
+                    uint32_t hi = 0;
+                    memcpy(&lo, tail + 8, 4);
+                    memcpy(&hi, tail + 12, 4);
+                    collected_treasures = static_cast<uint64_t>(lo) | (static_cast<uint64_t>(hi) << 32);
+                }
+            }
+
             int32_t result = this->JoinPlayer(id1, id2, name, login, block, block_size, team_id);
             if (result == 0) {
+#ifdef A2TANGAR_HAT
+                if (Player* joined = g_Director->players->FindByHatCharId(id1, id2)) {
+                    if (PlayerInfo* pi = PI_Get(joined)) {
+                        pi->CompletedCircles = completed_circles;
+                        pi->Ascended = ascended;
+                        pi->CollectedTreasures = collected_treasures;
+                    }
+                }
+#endif
                 LogMessage("New player " + name + " has logged in as " + login);
                 g_Director->hat_connector.SendHatJoinOk(id1, id2);
             } else {

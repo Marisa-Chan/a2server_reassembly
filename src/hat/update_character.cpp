@@ -1,7 +1,13 @@
 #include "update_character.h"
 
+#include <algorithm>
+#include <limits>
+#include <unordered_map>
+
 #include "circle.h"
 #include "constants.h"
+#include "core/treasures.h"
+#include "item.h"
 #include "kill_stats.h"
 #include "relic.h"
 #include "shelf.h"
@@ -24,7 +30,8 @@ bool HasKillsForReborn(CCharacter& chr, ServerIDType server_id) {
 
     for (auto it = mobs->begin(); it != mobs->end(); ++it) {
         if (stats.by_server_id[it->first] < it->second) {
-            Printf(LOG_Info, "[reborn-kills] Player %s has %d kills of %d, want %d\n", chr.GetFullName().c_str(), stats.by_server_id[it->first], it->first, it->second);
+            Printf(LOG_Info, "[reborn-kills] Player %s has %d kills of %d, want %d\n",
+                   chr.GetFullName().c_str(), stats.by_server_id[it->first], it->first, it->second);
             return false;
         }
     }
@@ -42,109 +49,109 @@ void ClearMonsterKills(CCharacter& chr) {
     }
 }
 
-uint8_t TreasureOnNightmare(CCharacter& chr, bool coinflip) {
-    uint8_t add_body_min = 0;
-    uint8_t add_body_max = 1;
-
-    // Witch and amazon increase Body a bit faster as they start from 1 and 25.
-    if (chr.IsFemale()) {
-        if (chr.Body < 15) {
-            add_body_min = 1; // At low body levels, at least +1 is guaranteed.
-            add_body_max = 4;
-        } else if (chr.Body < 25) {
-            add_body_min = 1;
-            add_body_max = 3;
-        } else if (chr.Body < 35) {
-            add_body_min = 1;
-            add_body_max = 2;
-        } else if (chr.Body < 45) {
-            add_body_max = 2;
-        }
+void DrinkTreasure(CCharacter& chr, ServerIDType server_id, uint64_t treasure_mask) {
+    if (server_id < NIGHTMARE) {
+        return;
     }
 
-    return coinflip ? add_body_min : add_body_max;
-}
+    uint64_t valid_mask = treasure_mask & treasures::kAllTreasuresMask;
+    uint64_t new_bits = valid_mask & ~chr.CollectedTreasures;
+    if (new_bits != 0) {
+        const int32_t s6_before = treasures::Popcount(chr.CollectedTreasures & treasures::kServer6Mask);
+        chr.CollectedTreasures |= new_bits;
+        const int32_t s6_after = treasures::Popcount(chr.CollectedTreasures & treasures::kServer6Mask);
+        chr.Body = treasures::NextBodyAfterS6(chr.Body, s6_before, s6_after, chr.IsFemale());
 
-void DrinkTreasure(CCharacter& chr, ServerIDType server_id, int treasures) {
-    bool coinflip = std::rand() % 2;
-    double circle_multiplier = circle::TreasureMultiplier(chr);
-    uint8_t add = 0;
-    uint8_t max_body = chr.IsFemale() ? 56 : 55;
-
-    switch (server_id) {
-    case NIGHTMARE: // 2 treasures per map
-        for (int i = 0; i < treasures; ++i) {
-            coinflip = !coinflip; // One treasure is random, two are guaranteed.
-
-            add = TreasureOnNightmare(chr, coinflip);
-            update_character::IncreaseUpTo(&chr.Body, static_cast<uint8_t>(add * circle_multiplier), max_body);
+        treasures::TargetStats target = treasures::ComputeTargetStats(chr.CollectedTreasures, chr.IsFemale());
+        if (target.mind > chr.Mind) {
+            chr.Mind = target.mind;
         }
-        break;
-    case QUEST_T1: // 1 treasure. 2x-3x more mind
-        for (int i = 0; i < treasures; ++i) {
-            coinflip = !coinflip; // One treasure is random, two are guaranteed. This is used in tests.
-
-            if (coinflip) {
-                update_character::IncreaseUpTo(&chr.Mind, static_cast<uint8_t>(3 * circle_multiplier), 70);
-            } else {
-                update_character::IncreaseUpTo(&chr.Mind, static_cast<uint8_t>(2 * circle_multiplier), 70);
-            }
+        if (target.spirit > chr.Spirit) {
+            chr.Spirit = target.spirit;
         }
-        break;
-    case QUEST_T2: // here we have 3 treasures per map
-        add = treasures + (treasures == 3 ? 1 : 0); // With a bonus for all three treasures.
-        update_character::IncreaseUpTo(&chr.Spirit, static_cast<uint8_t>(add * circle_multiplier), 70);
-        break;
-    case QUEST_T3: // here we have 3 treasures per map
-        add = treasures + (treasures == 3 ? 1 : 0); // With a bonus for all three treasures.
-        update_character::IncreaseUpTo(&chr.Reaction, static_cast<uint8_t>(add * circle_multiplier), 70);
-        break;
-    case QUEST_T4: // 1 treasure
-        add = static_cast<uint8_t>(treasures * 2 * circle_multiplier);
-        for (int j = 0; j < add; ++j) {
-            update_character::IncreaseUpTo(&chr.Mind, 1, 76)
-                || update_character::IncreaseUpTo(&chr.Spirit, 1, 76)
-                || update_character::IncreaseUpTo(&chr.Reaction, 1, 76);
+        if (target.reaction > chr.Reaction) {
+            chr.Reaction = target.reaction;
         }
-        break;
     }
 }
 
-bool IncreaseUpTo(uint8_t* value, uint8_t increment, uint8_t limit) {
-    if (*value >= limit) {
-        // Already over the limit, leave as is.
+bool TryAscend(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics) {
+    if (server_id < NIGHTMARE || chr.Clan != "ascend" || circle::Circle(chr) != 0 || chr.Ascended != 0) {
+        return false;
+    }
+    if (!treasures::HasAllTreasures(chr.CollectedTreasures)) {
         return false;
     }
 
-    *value += increment;
-
-    if (*value >= limit) {
-        // Can get only up to the limit, not more.
-        *value = limit;
+    uint32_t need_money = thresholds::Value("ascend.money", chr, server_id);
+    if (chr.Money < need_money) {
+        Printf(LOG_Info, "[ascend] '%s' failed ascend check: money (%u < %u)\n",
+               chr.GetFullName().c_str(), chr.Money, need_money);
+        return false;
     }
 
+    // Explicit one-time Ascension on Circle 0 with clan `ascend` once all 31 unique treasures are collected
+    // and ascend.money (2147m) is paid.
+    // Price of ascension: character pays ascend.money and is cut back to 1/1/1/1 (0 exp, cleared kills &
+    // collected_treasures), with gear and the new Ascension relic shelved on NIGHTMARE
+    // (for Legends/Pures, the relic is auto-returned upon next HARD -> NIGHTMARE reborn).
+    CItem reward = chr.IsWizard() ? ascension_staff : ascension_crown;
+    if (!IsLegend(chr) && !IsPure(chr)) {
+        if (emboss_relics) {
+            uint32_t sigil = BestowSigil(chr);
+            if (!sigil || !EmbossSigil(reward, sigil)) {
+                Printf(LOG_Warning, "[ascend] Failed to bestow/emboss sigil for character '%s'\n", chr.GetFullName().c_str());
+                return false;
+            }
+        }
+        chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
+    } else if (emboss_relics) {
+        // Ensure sigil row exists for the newly ascended challenge character.
+        BestowSigil(chr);
+    }
+
+    chr.Money -= need_money;
+    chr.Ascended = 1;
+    ClearMonsterKills(chr);
+    chr.CollectedTreasures = 0;
+
+    StoreOnShelf(server_id, chr, true, store_on_shelf);
+
+    if (chr.Deaths == 0) {
+        chr.Money = 133; // HC: leave 133 gold to buy a bow
+    }
+
+    chr.Body = chr.Reaction = chr.Mind = chr.Spirit = 1;
+    chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = chr.ExpEarthPike = chr.ExpAstralShooting = 0;
+
+    if (chr.IsWizard()) {
+        WipeSpells(chr);
+    }
+
+    Printf(LOG_Info, "[ascend] Character '%s' ascended (relic id=%u) and reset to 1/1/1/1\n",
+           chr.GetFullName().c_str(), reward.Id);
     return true;
 }
 
-const char* NightmareCheckpoint(const CCharacter& chr, uint8_t stats_before[4]) {
-    uint8_t max_body = chr.IsFemale() ? 56 : 55;
-    if (chr.Body == max_body && stats_before[0] < chr.Body) {
+const char* NightmareCheckpoint(const CCharacter& chr, uint64_t treasures_before) {
+    auto newly_completed = [&](uint64_t server_mask) {
+        return (chr.CollectedTreasures & server_mask) == server_mask &&
+               (treasures_before & server_mask) != server_mask;
+    };
+
+    if (newly_completed(treasures::kServer6Mask)) {
         return "nightmare";
     }
-
-    if (chr.Mind == 70 && stats_before[2] < 70) {
+    if (newly_completed(treasures::kServer7Mask)) {
         return "quest_1";
     }
-
-    if (chr.Spirit == 70 && stats_before[3] < 70) {
+    if (newly_completed(treasures::kServer8Mask)) {
         return "quest_2";
     }
-
-    if (chr.Reaction == 70 && stats_before[1] < 70) {
+    if (newly_completed(treasures::kServer9Mask)) {
         return "quest_3";
     }
-
-    if (chr.Reaction + chr.Mind + chr.Spirit == 3*76 && stats_before[1] + stats_before[2] + stats_before[3] < 3*76) {
+    if (newly_completed(treasures::kServer10Mask)) {
         return "quest_4";
     }
 
@@ -187,7 +194,7 @@ void VisitShelf(CCharacter& chr, ServerIDType server_id) {
             }
         }
     } else if (chr.Clan == "wg") { // Withdraw gold.
-        chr.Money = shelf::MoneyFromSavingsBook(chr, server_id, chr.Bag.Items, chr.Money, std::numeric_limits<int32_t>::max());
+        chr.Money = shelf::MoneyFromSavingsBook(chr, server_id, chr.Bag.Items, chr.Money, (std::numeric_limits<int32_t>::max)());
     }
 }
 
@@ -205,21 +212,76 @@ void StoreOnShelf(ServerIDType server_id, CCharacter& chr, bool store_dress, she
     chr.Bag.Items.clear();
 
     if (store_dress) {
-        // Mage and witch lose the dress in addition to the inventory.
         items.insert(items.end(), chr.Dress.Items.begin(), chr.Dress.Items.end());
 
         CItem nothing{.Id=0, .IsMagic=0, .Price=0, .Count=1};
         chr.Dress = CItemList{
-            .UnknownValue2=40, // Why? But I ask again, why?
+            .UnknownValue2=40,
             .Items={nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing},
         };
     }
 
+    // Legends and Pures cannot access shelves: keep non-relic gear & gold going
+    // to cabinet 0, but strip relics so they cannot leak or duplicate.
+    if (IsLegend(chr) || IsPure(chr)) {
+        items.erase(
+            std::remove_if(items.begin(), items.end(), [](const CItem& item) {
+                return IsRelic(item);
+            }),
+            items.end());
+    }
+
     if (!store_on_shelf(chr, server_id, std::move(items), chr.Money)) {
-        Printf(LOG_Warning, "Failed to store items on shelf upon reborn for character %s at server %d\n", chr.GetFullName(), server_id);
+        Printf(LOG_Warning, "Failed to store items on shelf upon reborn for character %s at server %d\n", chr.GetFullName().c_str(), server_id);
     }
 
     chr.Money = 0;
+}
+
+void ReturnEarnedRelics(CCharacter& chr, bool emboss_relics) {
+    std::unordered_map<uint16_t, int> held;
+    for (const auto& item : chr.Dress.Items) {
+        if (IsRelic(item)) {
+            held[item.Id] += 1;
+        }
+    }
+    for (const auto& item : chr.Bag.Items) {
+        if (IsRelic(item)) {
+            held[item.Id] += 1;
+        }
+    }
+
+    auto give_missing = [&](CItem item, int expected) {
+        if (item.Id == 0 || expected <= 0) {
+            return;
+        }
+        int missing = expected - held[item.Id];
+        for (int i = 0; i < missing; ++i) {
+            CItem copy = item;
+            if (emboss_relics) {
+                uint32_t sigil = BestowSigil(chr);
+                if (!sigil || !EmbossSigil(copy, sigil)) {
+                    Printf(LOG_Warning, "[relic] Failed to emboss returned relic id=%u for '%s'\n",
+                           copy.Id, chr.GetFullName().c_str());
+                    continue;
+                }
+            }
+            Printf(LOG_Info, "[relic] Returning earned relic id=%u to challenge character '%s'\n",
+                   copy.Id, chr.GetFullName().c_str());
+            chr.Bag.Items.insert(chr.Bag.Items.begin(), copy);
+            held[item.Id] += 1;
+        }
+    };
+
+    if (chr.Ascended > 0) {
+        give_missing(chr.IsWizard() ? ascension_staff : ascension_crown, static_cast<int>(chr.Ascended));
+    }
+
+    for (int i = 1; i <= circle::kMaxCircle; ++i) {
+        if (circle::IsCompleted(chr, i)) {
+            give_missing(circle::Reward(chr.Sex, i), 1);
+        }
+    }
 }
 
 bool IsAttemptingReborn(const CCharacter& chr, ServerIDType server_id) {
@@ -242,7 +304,7 @@ bool IsAttemptingReborn(const CCharacter& chr, ServerIDType server_id) {
 }
 
 bool MeetsRebornCriteria(CCharacter& chr, ServerIDType server_id, int have_treasures) {
-    int need_treasures = (int)thresholds::Value("reborn.treasures", chr, server_id);
+    int need_treasures = static_cast<int>(thresholds::Value("reborn.treasures", chr, server_id));
     if (have_treasures < need_treasures) {
         return false;
     }
@@ -261,63 +323,63 @@ bool MeetsRebornCriteria(CCharacter& chr, ServerIDType server_id, int have_treas
 }
 
 void FailReborn(CCharacter& chr, ServerIDType server_id) {
-    uint8_t stat_ceiling = (uint8_t)thresholds::Value("reborn.failure.stat_ceiling", chr, server_id);
+    uint8_t stat_ceiling = static_cast<uint8_t>(thresholds::Value("reborn.failure.stat_ceiling", chr, server_id));
     if (stat_ceiling == 0) {
         return;
     }
 
-    // Make stats at most "max-1".
-    chr.Body = std::min(chr.Body, stat_ceiling);
-    chr.Reaction = std::min(chr.Reaction, stat_ceiling );
-    chr.Mind = std::min(chr.Mind, stat_ceiling);
-    chr.Spirit = std::min(chr.Spirit, stat_ceiling);
+    chr.Body = (std::min)(chr.Body, stat_ceiling);
+    chr.Reaction = (std::min)(chr.Reaction, stat_ceiling);
+    chr.Mind = (std::min)(chr.Mind, stat_ceiling);
+    chr.Spirit = (std::min)(chr.Spirit, stat_ceiling);
 }
 
 uint32_t RebornPrice(const CCharacter& chr, ServerIDType server_id) {
     return thresholds::Value("reborn.money", chr, server_id);
 }
 
-int ConsumeTreasures(CCharacter& chr, ServerIDType server_id) {
-    const unsigned long treasure_item_id = 3667;  // "Quest Treasure".
-    int treasures = 0;
+ConsumedTreasures ConsumeTreasures(CCharacter& chr, ServerIDType server_id) {
+    const uint16_t treasure_item_id = ItemId::QUEST_TREASURE;
+    ConsumedTreasures out;
 
-    for (const auto &item: chr.Bag.Items) {
+    for (const auto& item : chr.Bag.Items) {
         if (item.Id == treasure_item_id) {
-            treasures += static_cast<int>(item.Count);
+            out.count += static_cast<int>(item.Count);
+            for (const auto& eff : item.Effects) {
+                if (eff.Id1 == treasures::kTreasureModifierId) {
+                    out.unique_mask |= treasures::BitForId(eff.Value1);
+                }
+            }
         }
     }
 
-    if (treasures > 0) {
-        // Remove all quest treasures from the player's bag.
+    if (out.count > 0) {
         std::vector<CItem> new_items;
         new_items.reserve(chr.Bag.Items.size());
 
-        for (const auto& item: chr.Bag.Items) {
+        for (const auto& item : chr.Bag.Items) {
             if (item.Id != treasure_item_id) {
                 new_items.push_back(item);
             }
         }
 
-        chr.Bag.Items = new_items;
+        chr.Bag.Items = std::move(new_items);
 
-        // Award player some gold for the treasure.
         uint64_t new_money = static_cast<uint64_t>(chr.Money);
         new_money += thresholds::Value("treasure_award", chr, server_id);
 
-        chr.Money = (uint32_t)std::min(new_money, (uint64_t)std::numeric_limits<int32_t>::max());
+        chr.Money = static_cast<uint32_t>((std::min)(new_money, static_cast<uint64_t>((std::numeric_limits<int32_t>::max)())));
     }
 
-    return treasures;
+    return out;
 }
 
 void PerformReborn(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics) {
-    // Save to shelf upon reborn. Note that this function empties the bag and money (and dress for mage/witch).
     chr.Money -= RebornPrice(chr, server_id);
     StoreOnShelf(server_id, chr, chr.IsWizard(), store_on_shelf);
 
-    // Simple characters: male (no reclass/ascend), not on circles.
-    if (!chr.IsFemale() && circle::Circle(chr) == 0) {
-        // Wipe experience for the main skill
+    // Regular (non-circle) characters keep partial off-sphere experience.
+    if (circle::Circle(chr) == 0) {
         switch (chr.MainSkill) {
             case 1: chr.ExpFireBlade = 0; break;
             case 2: chr.ExpWaterAxe = 0; break;
@@ -325,88 +387,39 @@ void PerformReborn(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfF
             case 4: chr.ExpEarthPike = 0; break;
         }
 
-        // Reduce all other skills in 2 times...
         if (chr.MainSkill != 1) { chr.ExpFireBlade /= 2; }
         if (chr.MainSkill != 2) { chr.ExpWaterAxe /= 2; }
         if (chr.MainSkill != 3) { chr.ExpAirBludgeon /= 2; }
         if (chr.MainSkill != 4) { chr.ExpEarthPike /= 2; }
 
-        // Mage loses all spells but the basic arrow.
-        if (chr.IsMage()) {
-            WipeSpells(chr);
-        }
-
-        // astral/shooting skill
-        if (chr.Deaths == 0) {
-            chr.ExpAstralShooting /= 2; // (hardcore character only 2x times)
-        } else if (chr.IsWarrior()) {
-            chr.ExpAstralShooting /= static_cast<int>(server_id + 1); // WARR divide in srvid times
-        } else if (chr.IsMage()) {
-            chr.ExpAstralShooting = 0; // MAGE wipe astral skill
-        }
-    } else {
-        // Females characters (amazon/witch) and characters on circles.
-        update_character::ClearMonsterKills(chr);
-
-        // wipe ALL exp
-        chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = chr.ExpEarthPike = chr.ExpAstralShooting = 0;
-
-        // Wizards lose all spells but the basic arrow.
         if (chr.IsWizard()) {
             WipeSpells(chr);
         }
 
-        // reset BODY for ama/witch upon reborn when moving from HARD to NIGHTMARE
-        if (server_id == HARD) {
-            if (chr.IsAmazon()) {
-                chr.Body = 25;
-            } else if (chr.IsWitch()) {
-                chr.Body = 1;
-            }
+        if (chr.Deaths == 0) {
+            chr.ExpAstralShooting /= 2;
+        } else if (!chr.IsWizard()) {
+            chr.ExpAstralShooting /= static_cast<int>(server_id + 1);
+        } else {
+            chr.ExpAstralShooting = 0;
+        }
+    } else {
+        // Circle characters wipe all experience and monster kills.
+        ClearMonsterKills(chr);
+        chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = chr.ExpEarthPike = chr.ExpAstralShooting = 0;
+
+        if (chr.IsWizard()) {
+            WipeSpells(chr);
         }
     }
 
-    // Prevent preserving after reborn too high non-main skill.
     CutOffExperienceOnReborn(chr, server_id);
 
-    // Upon leaving HARD, give the circle rewards.
-    if (server_id == HARD) {
-        int circle_number = circle::Circle(chr);
-
-        if (circle_number > 0) {
-            if (IsLegend(chr)) {
-                // Legends get all rewards from the first circle till the current one.
-                for (int i = 1; i <= circle_number; ++i) {
-                    auto item = circle::Reward(chr.Sex, i);
-                    Printf(LOG_Info, "[circle] Giving reward id=%d to legend character '%s'\n", item.Id, chr.GetFullName().c_str());
-                    if (item.Id) {
-                        if (emboss_relics) {
-                            auto sigil = BestowSigil(chr);
-                            if (sigil && EmbossSigil(item, sigil)) {
-                                chr.Bag.Items.insert(chr.Bag.Items.begin(), item);
-                            }
-                        } else {
-                            chr.Bag.Items.insert(chr.Bag.Items.begin(), item);
-                        }
-                    }
-                }
-
-                // Also should give the crown, but I'd need to pick `ascended` from DB. Can do it when we have ascended legends.
-            } else {
-                auto item = circle::Reward(chr.Sex, circle_number);
-                Printf(LOG_Info, "[circle] Giving reward id=%d to character '%s'\n", item.Id, chr.GetFullName().c_str());
-                if (item.Id) {
-                    if (emboss_relics) {
-                        auto sigil = BestowSigil(chr);
-                        if (sigil && EmbossSigil(item, sigil)) {
-                            chr.Bag.Items.insert(chr.Bag.Items.begin(), item);
-                        }
-                    } else {
-                        chr.Bag.Items.insert(chr.Bag.Items.begin(), item);
-                    }
-                }
-            }
-        }
+    // Upon reaching NIGHTMARE (leaving HARD), return earned relics to Legends & Pures
+    // since they cannot withdraw from shelves. Regular/Ironman characters receive circle
+    // relics on `|hell_step` / `|hell<N>` after completing the full circle.
+    if (server_id == HARD && (IsLegend(chr) || IsPure(chr))) {
+        ReturnEarnedRelics(chr, emboss_relics);
     }
 }
 
@@ -416,11 +429,11 @@ void CutOffExperienceOnReborn(CCharacter& chr, ServerIDType server_id) {
         return;
     }
 
-    chr.ExpFireBlade = std::min(chr.ExpFireBlade, limit);
-    chr.ExpWaterAxe = std::min(chr.ExpWaterAxe, limit);
-    chr.ExpAirBludgeon = std::min(chr.ExpAirBludgeon, limit);
-    chr.ExpEarthPike = std::min(chr.ExpEarthPike, limit);
-    chr.ExpAstralShooting = std::min(chr.ExpAstralShooting, limit);
+    chr.ExpFireBlade = (std::min)(chr.ExpFireBlade, limit);
+    chr.ExpWaterAxe = (std::min)(chr.ExpWaterAxe, limit);
+    chr.ExpAirBludgeon = (std::min)(chr.ExpAirBludgeon, limit);
+    chr.ExpEarthPike = (std::min)(chr.ExpEarthPike, limit);
+    chr.ExpAstralShooting = (std::min)(chr.ExpAstralShooting, limit);
 }
 
 void ExperienceLimit(CCharacter& chr, ServerIDType server_id) {
@@ -433,7 +446,6 @@ void ExperienceLimit(CCharacter& chr, ServerIDType server_id) {
             case 3: chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpEarthPike = 0; break;
             case 4: chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = 0; break;
         }
-        // AstralShooting is the secondary skill — keep it.
         return;
     }
 
@@ -446,146 +458,11 @@ void ExperienceLimit(CCharacter& chr, ServerIDType server_id) {
         return;
     }
 
-    chr.ExpFireBlade    = std::min(chr.ExpFireBlade,    chr.MainSkill == 1 ? limit_main : limit_secondary);
-    chr.ExpWaterAxe     = std::min(chr.ExpWaterAxe,     chr.MainSkill == 2 ? limit_main : limit_secondary);
-    chr.ExpAirBludgeon  = std::min(chr.ExpAirBludgeon,  chr.MainSkill == 3 ? limit_main : limit_secondary);
-    chr.ExpEarthPike    = std::min(chr.ExpEarthPike,    chr.MainSkill == 4 ? limit_main : limit_secondary);
-    chr.ExpAstralShooting = std::min(chr.ExpAstralShooting, limit_main);
-}
-
-bool ShouldReclass(const CCharacter& chr, ServerIDType server_id) {
-    if (chr.IsFemale() || chr.Clan != "reclass" || circle::Circle(chr) != 0) {
-        return false;
-    }
-
-    uint32_t need_money = thresholds::Value("reclass.money", chr, server_id);
-    if (chr.Money < need_money) {
-        return false;
-    }
-
-    uint32_t need_experience = thresholds::Value("reclass.experience", chr, server_id);
-    if (chr.TotalExperience() < need_experience) {
-        return false;
-    }
-
-    return true;
-}
-
-void PerformReclass(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf) {
-    ClearMonsterKills(chr);
-
-    // Save to shelf upon reclass. Note that this function removes money, empties the bag and dress.
-    chr.Money -= thresholds::Value("reclass.money", chr, server_id);;
-    StoreOnShelf(server_id, chr, true, store_on_shelf);
-
-    if (chr.Deaths == 0) {
-        chr.Money = 133; // HC: leave 133 gold to buy a bow
-    }
-
-    // stats
-    chr.Body = chr.Reaction = chr.Mind = chr.Spirit = 1;
-    // exp
-    chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = chr.ExpEarthPike = chr.ExpAstralShooting = 0;
-
-    // reclass: war/mage change class
-    if (chr.IsWarrior()) { // warr become ama
-        chr.Sex = sex::amazon;
-        chr.Picture = 11; // and become human
-    }
-    else if (chr.IsMage()) { // mage becomes witch
-        chr.Sex = sex::witch;
-        chr.Picture = 6; // and become human
-
-        WipeSpells(chr);
-    }
-}
-
-bool ShouldAscend(const CCharacter& chr, ServerIDType server_id) {
-    if (!chr.IsFemale() || chr.Clan != "ascend" || circle::Circle(chr) != 0) {
-        return false;
-    }
-
-    uint32_t need_money = thresholds::Value("ascend.money", chr, server_id);
-    if (chr.Money < need_money) {
-        return false;
-    }
-
-    uint32_t need_experience = thresholds::Value("ascend.experience", chr, server_id);
-    if (chr.TotalExperience() < need_experience) {
-        return false;
-    }
-
-    if (chr.Body < thresholds::Value("ascend.stats.body", chr, server_id)) {
-        return false;
-    }
-    if (chr.Reaction < thresholds::Value("ascend.stats.reaction", chr, server_id)) {
-        return false;
-    }
-    if (chr.Mind < thresholds::Value("ascend.stats.mind", chr, server_id)) {
-        return false;
-    }
-    if (chr.Spirit < thresholds::Value("ascend.stats.spirit", chr, server_id)) {
-        return false;
-    }
-
-    return true;
-}
-
-void PerformAscend(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics) {
-    chr.Money -= thresholds::Value("ascend.money", chr, server_id);
-
-    // Loose some stats as price for ascend,
-    // but still save some be able stay on #7;
-    // otherwise (eg if we reset stats to 1)...
-    // ...reborn will cause mage staff to dissapear
-    chr.Body = 50;
-    chr.Reaction = 50;
-    chr.Mind = 50;
-    chr.Spirit = 50;
-
-    // pay with exp too
-    chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = chr.ExpEarthPike = chr.ExpAstralShooting = 0;
-
-    // We do not wipe inventory for ascension.
-    // The prize item is inserted into the beginning of the inventory.
-    if (chr.IsAmazon()) { // amazon becomes warrior and gets ascension crown
-        chr.Sex = sex::warrior;
-        chr.Picture = 32;
-
-        CItem reward = ascension_crown;
-        if (emboss_relics) {
-            auto sigil = BestowSigil(chr);
-            if (!sigil || !EmbossSigil(reward, sigil)) {
-                return;
-            }
-        }
-        chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
-    } else if (chr.IsWitch()) { // witch becomes mage and gets physical damage staff
-        chr.Sex = sex::mage;
-        chr.Picture = 15;
-
-        CItem reward = ascension_staff;
-        if (emboss_relics) {
-            auto sigil = BestowSigil(chr);
-            if (!sigil || !EmbossSigil(reward, sigil)) {
-                return;
-            }
-        }
-        chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
-    }
-}
-
-void MaybeAllowFemale(const CCharacter& chr, ServerIDType server_id) {
-    if (chr.Deaths <= 1 && server_id >= NIGHTMARE) {
-        // HC warriors on NIGHTMARE need to max only main and secondary skill
-        // to be able to reclass (110+110 is 72m.. which we will make to 77m)
-        uint32_t exp_requirement = chr.IsWarrior() ? 77777777 : 177777777;
-        if (chr.TotalExperience() >= exp_requirement) {
-            int allowed = chr.Nick[0] == '_' ? 3 : chr.Nick[0] == '!' ? 2 : chr.Nick[0] == '@' ? 1 : 0;
-            SimpleSQL{Format("UPDATE logins SET allow_female = %d WHERE id = %d AND allow_female < %d;", allowed, chr.LoginID, allowed)};
-            Printf(LOG_Info, "allow female: allowing player '%s' with login %d to create females of kind %d: %d rows affected\n", chr.GetFullName().c_str(), chr.LoginID, allowed, SQL_AffectedRows());
-        }
-    }
+    chr.ExpFireBlade    = (std::min)(chr.ExpFireBlade,    chr.MainSkill == 1 ? limit_main : limit_secondary);
+    chr.ExpWaterAxe     = (std::min)(chr.ExpWaterAxe,     chr.MainSkill == 2 ? limit_main : limit_secondary);
+    chr.ExpAirBludgeon  = (std::min)(chr.ExpAirBludgeon,  chr.MainSkill == 3 ? limit_main : limit_secondary);
+    chr.ExpEarthPike    = (std::min)(chr.ExpEarthPike,    chr.MainSkill == 4 ? limit_main : limit_secondary);
+    chr.ExpAstralShooting = (std::min)(chr.ExpAstralShooting, limit_main);
 }
 
 } // namespace update_character

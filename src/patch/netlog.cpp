@@ -121,6 +121,7 @@ uint32_t packet_len(const uint8_t* d, size_t avail, const char* dir) {
         }
         case 0xba: case 0xbe: case 0xc2: case 0xcb: case 0xcd: case 0xce: case 0xcf:
         case 0xd4: case 0xd9: case 0xda: case 0xdd: case 0xde: case 0xe0:
+        case 0xe2: case 0xe4:
             return 5 + u32(1);
         case 0x22:
             return 11;
@@ -175,6 +176,7 @@ const PktName kNames[] = {
     {0xe0, "HAT_MESSAGE"}, {0xe1, "HAT_PLAYER_CHECK"},
 #ifdef A2TANGAR_HAT
     {0xe2, "SERVER_ITEM_DEFS"},
+    {0xe4, "SERVER_PLAYER_PROGRESS"},
 #endif
 };
 

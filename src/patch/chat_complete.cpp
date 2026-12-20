@@ -208,6 +208,7 @@ std::vector<std::string> GetAvailableCommands(const CompletionContext& ctx) {
     }
     if (HasGmFlag(ctx, GMF_CMD_SUMMON)) {
         cmds.push_back("#summon");
+        cmds.push_back("#repop");
     }
     if (HasGmFlag(ctx, GMF_CMD_CREATE)) {
         cmds.push_back("#create");

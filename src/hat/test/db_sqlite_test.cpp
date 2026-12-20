@@ -7,7 +7,9 @@
 
 #include "../CCharacter.h"
 #include "../checkpoint.h"
+#include "../circle.h"
 #include "../config.h"
+#include "../core/treasures.h"
 #include "../db_sqlite.h"
 #include "../login.h"
 #include "../relic.h"
@@ -354,6 +356,107 @@ TEST(Sqlite_LowerCp866) {
     CHECK(Login_SetCharacter("cyruser", 55, 66, static_cast<unsigned long>(buf.size()), reinterpret_cast<char*>(buf.data()), upper_nick, EASY));
     CHECK(Login_NickExists(upper_nick, static_cast<int>(Config::HatID)));
     CHECK(Login_NickExists(lower_nick, static_cast<int>(Config::HatID)));
+}
+
+TEST(Sqlite_BackfillCirclesTreasuresAndRestoreRelics) {
+    ScopedSqliteDb db;
+
+    CHECK(Login_Create("alice", "pass"));
+    auto lgn = SQL_Select("SELECT id FROM logins WHERE name = 'alice';");
+    CHECK(lgn && lgn->NextRow());
+    int login_id = lgn->GetInt("id");
+    lgn.reset();
+
+    // 1. Existing Circle 3 NM warrior (should backfill completed_circles=0b111 and full S6..S10 treasures).
+    CHECK(SQL_Query(Format(
+        "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
+        "VALUES (%d, 1, 1, '3cwar', 0, 55, 76, 76, 76, 0, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+    // 2. Existing Circle 0 un-ascended NM warrior (Option A: collected_treasures stays 0!).
+    CHECK(SQL_Query(Format(
+        "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
+        "VALUES (%d, 2, 2, 'zero', 0, 55, 76, 76, 76, 0, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+    // 3. Existing Legend on Circle 2 still on EASY (backfill completed_circles=0b001, NOT 0b011; RestoreRelics skips EASY Legend).
+    CHECK(SQL_Query(Format(
+        "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
+        "VALUES (%d, 3, 3, '_2leg', 0, 10, 10, 10, 10, 1, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+
+    SQL_UpdateCirclesAndTreasures(true);
+
+    CCharacter c1, c2, c3;
+    CHECK(Login_GetCharacter("alice", 1, 1, c1));
+    CHECK(Login_GetCharacter("alice", 2, 2, c2));
+    CHECK(Login_GetCharacter("alice", 3, 3, c3));
+
+    CHECK_EQUAL(0x07u, static_cast<unsigned>(c1.CompletedCircles));
+    CHECK_EQUAL(treasures::kAllTreasuresMask, c1.CollectedTreasures);
+    CHECK_EQUAL(0u, static_cast<unsigned>(c2.CompletedCircles));
+    CHECK_EQUAL(0ULL, c2.CollectedTreasures);
+    CHECK_EQUAL(0x01u, static_cast<unsigned>(c3.CompletedCircles));
+    CHECK_EQUAL(0ULL, c3.CollectedTreasures);
+
+    // Bestow sigils and run RestoreRelics:
+    CHECK(BestowSigil(c1) != 0);
+    CHECK(BestowSigil(c3) != 0);
+    RestoreRelics(false);
+
+    // c1 (on NM) got its 3 missing circle relics restored into bag.
+    CHECK(Login_GetCharacter("alice", 1, 1, c1));
+    CHECK_EQUAL(3u, c1.Bag.Items.size());
+
+    // c3 (Legend on EASY) must NOT receive relics on EASY!
+    CHECK(Login_GetCharacter("alice", 3, 3, c3));
+    CHECK_EQUAL(0u, c3.Bag.Items.size());
+
+    // 4. Additional backfill edge cases:
+    //    - Circle 3 on HARD (not NM yet) -> completed_circles = 0x03 (circles 1-2 only).
+    //    - Circle 1 on EASY -> completed_circles = 0x00.
+    //    - Legacy Circle 8 on NM -> clamped to 0x7F (circles 1-7).
+    //    - Ascended Circle 0 with partially-drunk stats (55/68/76/53) -> S6+S7 only (0x00001FFF).
+    CHECK(SQL_Query(Format(
+        "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
+        "VALUES (%d, 4, 4, '3hard', 0, 49, 49, 49, 49, 0, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+    CHECK(SQL_Query(Format(
+        "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
+        "VALUES (%d, 5, 5, '1easy', 0, 10, 10, 10, 10, 0, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+    CHECK(SQL_Query(Format(
+        "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
+        "VALUES (%d, 6, 6, '8meme', 192, 56, 76, 76, 76, 1, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+    CHECK(SQL_Query(Format(
+        "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
+        "VALUES (%d, 7, 7, 'ragnar', 0, 55, 68, 76, 53, 1, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+
+    // Also insert a Legend checkpoint for c3 (id=3) with Mind=70 to verify checkpoint backfill + load.
+    CHECK(SQL_Query(
+        "INSERT INTO checkpoint (id, body, reaction, mind, spirit, monsters_kills, players_kills, frags, deaths, "
+        "exp_fire_blade, exp_water_axe, exp_air_bludgeon, exp_earth_pike, exp_astral_shooting, dress, bag, collected_treasures) "
+        "VALUES (3, 55, 50, 70, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, '[0,0,40,12]', '[0,0,0,0]', 0);") == 0);
+
+    SQL_UpdateCirclesAndTreasures(true);
+
+    CCharacter c4, c5, c6, c7;
+    CHECK(Login_GetCharacter("alice", 4, 4, c4));
+    CHECK(Login_GetCharacter("alice", 5, 5, c5));
+    CHECK(Login_GetCharacter("alice", 6, 6, c6));
+    CHECK(Login_GetCharacter("alice", 7, 7, c7));
+
+    CHECK_EQUAL(0x03u, static_cast<unsigned>(c4.CompletedCircles));
+    CHECK_EQUAL(0ULL, c4.CollectedTreasures);
+    CHECK_EQUAL(0x00u, static_cast<unsigned>(c5.CompletedCircles));
+    CHECK_EQUAL(0ULL, c5.CollectedTreasures);
+    CHECK_EQUAL(0x7Fu, static_cast<unsigned>(c6.CompletedCircles));
+    CHECK_EQUAL(treasures::kAllTreasuresMask, c6.CollectedTreasures);
+    CHECK_EQUAL(0x00u, static_cast<unsigned>(c7.CompletedCircles));
+    CHECK_EQUAL(treasures::kServer6Mask | treasures::kServer7Mask, c7.CollectedTreasures);
+
+    // Verify checkpoint collected_treasures was backfilled to S6+S7.
+    checkpoint::Checkpoint loaded_cp(c3.ID);
+    CHECK(loaded_cp.loaded_from_db);
+    CHECK_EQUAL(treasures::kServer6Mask | treasures::kServer7Mask, loaded_cp.collected_treasures);
+
+    // Running RestoreRelics a second time does not duplicate c1's already-restored 3 relics.
+    RestoreRelics(false);
+    CHECK(Login_GetCharacter("alice", 1, 1, c1));
+    CHECK_EQUAL(3u, c1.Bag.Items.size());
 }
 
 } // namespace

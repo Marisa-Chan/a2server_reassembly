@@ -1211,9 +1211,14 @@ uint32_t CheckNickname_creation(std::string nickname, int hatId, bool secondary)
 
     unsigned long result = 0;
 
+    bool has_solo_prefix = (nickname[0] == '@' || nickname[0] == '_' || nickname[0] == '!');
+    size_t digit_pos = has_solo_prefix ? 1 : 0;
+    bool has_circle_digit = (digit_pos < w && nickname[digit_pos] >= '1' && nickname[digit_pos] <= '7');
+    size_t max_len = has_circle_digit ? 11 : 10;
+
     if (w < 3 && !secondary)       // min. lenght
         result = P_SHORT_NAME;
-    else if (w > 10 && !secondary) // max. lenght
+    else if (w > max_len && !secondary) // max. lenght
         result = P_BAD_CHARACTER;
     else                           // check characters
     {
@@ -1233,7 +1238,8 @@ uint32_t CheckNickname_creation(std::string nickname, int hatId, bool secondary)
             bool allowed = (ch >= 'A' && ch <= 'Z') ||
                            (ch >= 'a' && ch <= 'z') ||
                            (i == 0 && // ...first character can be:
-                           (ch == '@' || ch == '_' || ch == '!'));
+                           (ch == '@' || ch == '_' || ch == '!')) ||
+                           (!in_clan && i == digit_pos && ch >= '1' && ch <= '7');
 
             if (!allowed) return P_WRONG_NAME;
         }
@@ -1554,17 +1560,7 @@ bool CL_EnterServer(Client* conn, Packet& pack)
             }
         }
 
-        // If the player isn't allowed to create a female character, replace with male.
-        // allow_female levels: 0 = not unlocked, 1 = ironman (@), 2 = pure (!), 3 = legend (_)
-        if (p_picture & sex::female) {
-            int want = p_nickname[0] == '_' ? 3 : p_nickname[0] == '!' ? 2 : p_nickname[0] == '@' ? 1 : 0;
-            int have_access_to = AllowFemale(conn->Login);
-
-            if (have_access_to < want) {
-                Printf(LOG_Info, "Player %s is not allowed to create females: access %d < want %d\n", conn->Login.c_str(), have_access_to, want);
-                p_picture &= ~sex::female;
-            }
-        }
+        // Female characters are available to all players from the start.
 
         // Check for solo mage for @ (solo) and _ (hc) modes at hero creation 
         // (DB: 'allow_mage' field at table 'logins')

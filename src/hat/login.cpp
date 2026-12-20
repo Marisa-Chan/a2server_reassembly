@@ -7,12 +7,15 @@
 #include "config.h"
 #include "kill_stats.h"
 #include "merge_items.h"
+#include "relic.h"
 #include "server_id.h"
 #include "shelf.h"
+#include "thresholds.h"
 #include "update_character.h"
 
 #include "sha1.h"
 
+#include <cinttypes>
 #include <stdint.h>
 #include <windows.h>
 #include <limits>
@@ -583,8 +586,13 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         }
 
         // Query to check if character exists
-        std::string query_checkchr = Format("SELECT `id` FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u'", login_id, id1, id2);
+        std::string query_checkchr = Format(
+            "SELECT `id`, `ascended`, `completed_circles`, `collected_treasures` FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u'",
+            login_id, id1, id2);
         int character_id = -1;
+        uint32_t db_ascended = 0;
+        uint8_t db_completed_circles = 0;
+        uint64_t db_collected_treasures = 0;
         result = SQL_Select(query_checkchr);
         if (!result) {
             return false;
@@ -595,6 +603,9 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         if (result->NumRows() == 1) {
             result->NextRow();
             character_id = result->GetInt("id");
+            db_ascended = static_cast<uint32_t>(result->GetInt("ascended"));
+            db_completed_circles = static_cast<uint8_t>(result->GetInt("completed_circles"));
+            db_collected_treasures = static_cast<uint64_t>(result->GetInt64("collected_treasures"));
             create = false;
         }
         result.reset();
@@ -677,6 +688,9 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
             }
             chr.LoginID = login_id;
             chr.ID = character_id;
+            chr.Ascended = db_ascended;
+            chr.CompletedCircles = db_completed_circles;
+            chr.CollectedTreasures = db_collected_treasures;
 
             if(chr.Clan.size() > 0) // Process clan data
             {
@@ -746,6 +760,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                     chr.ExpAstralShooting = saved.exp_astral_shooting;
                     chr.Dress = Login_UnserializeItems(saved.dress);
                     chr.Bag = Login_UnserializeItems(saved.bag);
+                    chr.CollectedTreasures = saved.collected_treasures;
                     chr.Money = 0; // <-- reset money! other way it's dupe
                     update_character::ClearMonsterKills(chr); // reset info about killed mobs
 
@@ -834,6 +849,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                                                 `exp_air_bludgeon`='%u', `exp_earth_pike`='%u', \
                                                 `exp_astral_shooting`='%u', `bag`='%s', `dress`='%s', `deleted`='0', \
                                                 `ascended` = `ascended` + %u, `reclassed` = `reclassed` + %u, \
+                                                `completed_circles`='%u', `collected_treasures`='%" PRIu64 "', \
                                                 `sec_55555555`=%s, `sec_40A40A40`=%s, `retarded`='0' \
                                                 WHERE `login_id`='%u' AND `id1`='%u' AND `id2`='%u'",
                                                     chr.Id1, chr.Id2, chr.HatId,
@@ -850,6 +866,8 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
                                                     Login_SerializeItems(chr.Dress).c_str(),
                                                     update_result.ascended ? 1 : 0,
                                                     update_result.reclassed ? 1 : 0,
+                                                    static_cast<unsigned>(chr.CompletedCircles),
+                                                    chr.CollectedTreasures,
                                                     SQL_FormatBlob(data_55555555).c_str(),
                                                     SQL_FormatBlob(data_40A40A40).c_str(),
                                                     login_id, id1, id2);
@@ -891,7 +909,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
  * @return true if the character data was successfully retrieved, false otherwise.
  */
 // Called for operations like sending data over the network or saving it in a compact form.
-bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long& size, char*& data, std::string& nickname, bool genericId)
+bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long& size, char*& data, std::string& nickname, bool genericId, CharacterProgress* progress)
 {
     //Printf("Login_GetCharacter()\n");
 
@@ -927,6 +945,12 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
         }
 
         result->NextRow();
+
+        if (progress != nullptr) {
+            progress->completed_circles = static_cast<uint8_t>(result->GetInt("completed_circles"));
+            progress->ascended = static_cast<uint8_t>(result->GetInt("ascended"));
+            progress->collected_treasures = static_cast<uint64_t>(result->GetInt64("collected_treasures"));
+        }
 
         // Check if character is flagged as "retarded"
         bool p_retarded = (result->GetInt("retarded") != 0);
@@ -1083,6 +1107,9 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
         chr.Retarded = p_retarded;
         chr.ID = result->GetInt("id");
         chr.LoginID = result->GetInt("login_id");
+        chr.Ascended = static_cast<uint32_t>(result->GetInt("ascended"));
+        chr.CompletedCircles = static_cast<uint8_t>(result->GetInt("completed_circles"));
+        chr.CollectedTreasures = static_cast<uint64_t>(result->GetInt64("collected_treasures"));
         chr.Id1 = result->GetInt("id1");
         chr.Id2 = result->GetInt("id2");
         chr.HatId = result->GetInt("hat_id");
@@ -1383,10 +1410,11 @@ UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf
 
     MergeItems(chr.Bag, srvid);
 
-    int haveTreasures = update_character::ConsumeTreasures(chr, srvid);
+    auto consumed = update_character::ConsumeTreasures(chr, srvid);
+    int haveTreasures = consumed.count;
     result.points = haveTreasures;
 
-    Printf(LOG_Info, "[update] character '%s' has %d treasures\n", full_name, haveTreasures);
+    Printf(LOG_Info, "[update] character '%s' has %d treasures (mask=0x%" PRIx64 ")\n", full_name, haveTreasures, consumed.unique_mask);
 
     update_character::VisitShelf(chr, srvid);
 
@@ -1444,13 +1472,13 @@ UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf
         update_character::PerformReborn(chr, srvid, store_on_shelf, emboss_relics);
 
         // Create a checkpoint for giga-characters on reborn.
+        // On HARD -> NIGHTMARE, save_bag=true to preserve auto-returned relics.
+        // Note that the bag doesn't have anything but relics at this point.
         if (chr.Nick[0] == '_') {
             Printf(LOG_Info, "[checkpoint] saving %d on reborn from server %d\n", chr.ID, srvid);
-            checkpoint::Checkpoint(chr, false).SaveToDB(chr.ID);
+            checkpoint::Checkpoint(chr, false, srvid == HARD).SaveToDB(chr.ID);
         }
     }
-
-    update_character::MaybeAllowFemale(chr, srvid);
 
     // Create a checkpoint for giga-characters on EASY server always but only with stats.
     if (chr.Nick[0] == '_' && !reborn && srvid == EASY) {
@@ -1458,79 +1486,104 @@ UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf
         checkpoint::Checkpoint(chr, true).SaveToDB(chr.ID);
     }
 
-    // RECLASS: warrior/mage become ama/witch
-    // (note it can't happen simultaneously with reborn as at reborn we "half" the exp)
-    if (update_character::ShouldReclass(chr, srvid)) {
-        Printf(LOG_Info, "[update] character '%s' performs reclass\n", full_name);
-        update_character::PerformReclass(chr, srvid, store_on_shelf);
-        result.reclassed = true;
-
-        // Create a checkpoint for giga-characters on reclass.
-        if (chr.Nick[0] == '_') {
-            Printf(LOG_Info, "[checkpoint] saving %d on reclass\n", chr.ID);
-            checkpoint::Checkpoint(chr, false).SaveToDB(chr.ID);
+    if (srvid >= NIGHTMARE) {
+        // Apply any unique treasures carried out of servers 6-10.
+        const uint64_t treasures_before = chr.CollectedTreasures;
+        if (consumed.unique_mask != 0) {
+            Printf(LOG_Info, "[update] character '%s' drinks unique treasures 0x%" PRIx64 "\n", full_name, consumed.unique_mask);
+            update_character::DrinkTreasure(chr, srvid, consumed.unique_mask);
         }
-    // ASCEND: ama/witch become again war/mage and receive crown
-    } else if (update_character::ShouldAscend(chr, srvid)) {
-        Printf(LOG_Info, "[update] character '%s' performs ascend\n", full_name);
-        update_character::PerformAscend(chr, srvid, store_on_shelf, emboss_relics);
 
-        // increment `ascended` DB-only field to mark that character was ascended (for ladder score)
-        result.ascended = true; // We use it as a flag. DB increments if it's 1.
-
-        // Create a checkpoint for giga-characters on ascend.
-        if (chr.Nick[0] == '_') {
-            Printf(LOG_Info, "[checkpoint] saving %d on ascend\n", chr.ID);
-            checkpoint::Checkpoint(chr, false).SaveToDB(chr.ID);
-        }
-    } else if (circle::Allowed(chr)) {
-        Printf(LOG_Info, "[update] character '%s' goes to hell\n", full_name);
-        if (chr.Clan == "miss_hell" && circle::Circle(chr) == 0) {
-            // Womanize!
-            if (chr.IsWarrior()) {
-                chr.Sex = sex::amazon;
-                chr.Picture = 11;
-            } else if (chr.IsMage()) {
-                chr.Sex = sex::witch;
-                chr.Picture = 6;
+        // Explicit one-time Ascension on Circle 0 when camping with clan `ascend` and all 31 treasures.
+        if (update_character::TryAscend(chr, srvid, store_on_shelf, emboss_relics)) {
+            result.ascended = true;
+            if (IsLegend(chr)) {
+                Printf(LOG_Info, "[checkpoint] saving %d on ascend\n", chr.ID);
+                checkpoint::Checkpoint(chr, false).SaveToDB(chr.ID);
             }
-        }
-
-        circle::Advance(chr);
-        chr.Money -= circle::price;
-
-        update_character::ClearMonsterKills(chr);
-
-        update_character::StoreOnShelf(srvid, chr, true, store_on_shelf);
-
-        if (chr.Deaths == 0) {
-            chr.Money = 133; // HC: leave 133 gold to buy a bow
-        }
-
-        chr.Body = chr.Reaction = chr.Mind = chr.Spirit = 1;
-        chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = chr.ExpEarthPike = chr.ExpAstralShooting = 0;
-
-        if (chr.IsWizard()) {
-            update_character::WipeSpells(chr);
-        }
-
-        if (chr.Nick[0] == '_') {
-            Printf(LOG_Info, "[checkpoint] saving %d on circle\n", chr.ID);
-            checkpoint::Checkpoint(chr, false).SaveToDB(chr.ID);
-        }
-    } else if (haveTreasures > 0) {
-        Printf(LOG_Info, "[update] character '%s' eats the treasure\n", full_name);
-
-        uint8_t stats_before[4] = {chr.Body, chr.Reaction, chr.Mind, chr.Spirit};
-        // If the player didn't ascend or reclass, the treasure on NIGHTMARE+ increases stats.
-        update_character::DrinkTreasure(chr, srvid, haveTreasures);
-
-        // If the legend character finished drinking one of the stats, create a checkpoint.
-        if (IsLegend(chr)) {
-            const char* completed_server = update_character::NightmareCheckpoint(chr, stats_before);
+        } else if (consumed.unique_mask != 0 && IsLegend(chr)) {
+            const char* completed_server = update_character::NightmareCheckpoint(chr, treasures_before);
             if (completed_server) {
                 Printf(LOG_Info, "[checkpoint] saving %d on %s\n", chr.ID, completed_server);
                 checkpoint::Checkpoint(chr, false, true).SaveToDB(chr.ID);
+            }
+        }
+
+        // Two-step circle completion:
+        //    - `|hell_step`: claim current circle's relic in-place (costs 1B gold, keeps stats/gear).
+        //    - `|hell` / `|hell<1..7>`: enter lowest/chosen uncompleted circle (if current circle is
+        //      unclaimed, also deducts 1B gold and claims/shelves its relic).
+        int target_circle = 0;
+        bool needs_claim = false;
+        if (circle::CanClaimStep(chr)) {
+            int cur = circle::Circle(chr);
+            uint32_t hell_price = thresholds::Value("hell.money", chr, NIGHTMARE);
+            Printf(LOG_Info, "[update] character '%s' performs hell_step on circle %d\n", full_name, cur);
+            chr.Money -= hell_price;
+            circle::MarkCompleted(chr, cur);
+
+            CItem reward = circle::Reward(chr.Sex, cur);
+            if (reward.Id != 0) {
+                if (emboss_relics) {
+                    uint32_t sigil = BestowSigil(chr);
+                    if (sigil && EmbossSigil(reward, sigil)) {
+                        chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
+                    }
+                } else {
+                    chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
+                }
+            }
+
+            if (IsLegend(chr)) {
+                Printf(LOG_Info, "[checkpoint] saving %d on hell_step\n", chr.ID);
+                checkpoint::Checkpoint(chr, false, true).SaveToDB(chr.ID);
+            }
+        } else if (circle::AllowedAdvance(chr, &target_circle, &needs_claim)) {
+            int cur = circle::Circle(chr);
+            Printf(LOG_Info, "[update] character '%s' advances to circle %d (needs_claim=%d)\n", full_name, target_circle, needs_claim ? 1 : 0);
+
+            if (needs_claim) {
+                uint32_t hell_price = thresholds::Value("hell.money", chr, NIGHTMARE);
+                chr.Money -= hell_price;
+                circle::MarkCompleted(chr, cur);
+
+                // Regular / Ironman characters receive the claimed circle relic onto the NIGHTMARE shelf.
+                // Legends & Pures do not get a shelf duplicate; they auto-receive it on next HARD -> NIGHTMARE.
+                if (!IsLegend(chr) && !IsPure(chr)) {
+                    CItem reward = circle::Reward(chr.Sex, cur);
+                    if (reward.Id != 0) {
+                        if (emboss_relics) {
+                            uint32_t sigil = BestowSigil(chr);
+                            if (sigil && EmbossSigil(reward, sigil)) {
+                                chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
+                            }
+                        } else {
+                            chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
+                        }
+                    }
+                }
+            }
+
+            circle::AdvanceTo(chr, target_circle);
+            update_character::ClearMonsterKills(chr);
+            chr.CollectedTreasures = 0;
+
+            update_character::StoreOnShelf(srvid, chr, true, store_on_shelf);
+
+            if (chr.Deaths == 0) {
+                chr.Money = 133; // HC: leave 133 gold to buy a bow
+            }
+
+            chr.Body = chr.Reaction = chr.Mind = chr.Spirit = 1;
+            chr.ExpFireBlade = chr.ExpWaterAxe = chr.ExpAirBludgeon = chr.ExpEarthPike = chr.ExpAstralShooting = 0;
+
+            if (chr.IsWizard()) {
+                update_character::WipeSpells(chr);
+            }
+
+            if (chr.Nick[0] == '_') {
+                Printf(LOG_Info, "[checkpoint] saving %d on circle\n", chr.ID);
+                checkpoint::Checkpoint(chr, false).SaveToDB(chr.ID);
             }
         }
     }

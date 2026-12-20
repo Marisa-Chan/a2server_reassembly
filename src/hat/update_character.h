@@ -9,23 +9,29 @@
 
 namespace update_character {
 
-extern std::unordered_map<ServerIDType, std::unordered_map<uint16_t, uint8_t>> girl_needs_monster_kills;
+struct ConsumedTreasures {
+    int count = 0;
+    uint64_t unique_mask = 0;
+};
 
 bool HasKillsForReborn(CCharacter& chr, ServerIDType server_id);
 
-// Reset monster kills for reborn restriction
+// Reset monster kills for reborn restriction.
 void ClearMonsterKills(CCharacter& chr);
 
-uint8_t TreasureOnNightmare(CCharacter& chr, bool coinflip);
+// Apply unique treasures on NIGHTMARE+ to `chr.CollectedTreasures` and raise stats
+// up to the corresponding target caps.
+void DrinkTreasure(CCharacter& chr, ServerIDType server_id, uint64_t treasure_mask);
 
-// Increase stats from getting a treasure on NIGHTMARE+.
-void DrinkTreasure(CCharacter& chr, ServerIDType server_id, int treasures);
+// Perform explicit one-time Ascension when `chr.Clan == "ascend"` on Circle 0
+// with all 31 unique treasures collected. Shelves gear (+ Crown/Staff for
+// non-challenge chars) to NIGHTMARE and resets the character to 1/1/1/1
+// (0 exp, cleared kills & collected_treasures).
+// Returns true if Ascension was triggered on this call.
+bool TryAscend(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics = true);
 
-// Checks if the legend character has completed a certain level.
-const char* NightmareCheckpoint(const CCharacter& chr, uint8_t stats_before[4]);
-
-// At QUEST_T1--QUEST_T3 a character can increase stats up to 70.
-bool IncreaseUpTo(uint8_t* value, uint8_t increment, uint8_t limit);
+// Checks if the legend character has newly completed a server's unique treasure set (S6-S10).
+const char* NightmareCheckpoint(const CCharacter& chr, uint64_t treasures_before);
 
 void SaveTreasurePoints(int character_id, ServerIDType server_id, unsigned int points);
 
@@ -34,7 +40,14 @@ void VisitShelf(CCharacter& chr, ServerIDType server_id);
 // Wipe mage's spells: remove all spells, leave only healing and the main skill arrow.
 void WipeSpells(CCharacter& chr);
 
+// Store bag (and optionally dress) + money on the shelf. For Legends and Pures,
+// relics are stripped before shelving so they never leak to cabinet 0 while
+// non-relic gear & gold continue to go to cabinet 0.
 void StoreOnShelf(ServerIDType server_id, CCharacter& chr, bool store_dress, shelf::StoreOnShelfFunction store_on_shelf);
+
+// Restore any missing DB-earned relics (completed circles 1..7 + ascension)
+// directly into `chr.Bag` for Legend and Pure characters reaching NIGHTMARE.
+void ReturnEarnedRelics(CCharacter& chr, bool emboss_relics = true);
 
 bool IsAttemptingReborn(const CCharacter& chr, ServerIDType server_id);
 bool MeetsRebornCriteria(CCharacter& chr, ServerIDType server_id, int have_treasures);
@@ -42,18 +55,8 @@ void FailReborn(CCharacter& chr, ServerIDType server_id);
 uint32_t RebornPrice(const CCharacter& chr, ServerIDType server_id);
 void PerformReborn(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics = true);
 
-int ConsumeTreasures(CCharacter& chr, ServerIDType server_id);
+ConsumedTreasures ConsumeTreasures(CCharacter& chr, ServerIDType server_id);
 void CutOffExperienceOnReborn(CCharacter& chr, ServerIDType server_id);
 void ExperienceLimit(CCharacter& chr, ServerIDType server_id);
-
-bool ShouldReclass(const CCharacter& chr, ServerIDType server_id);
-void PerformReclass(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf);
-
-bool ShouldAscend(const CCharacter& chr, ServerIDType server_id);
-void PerformAscend(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics = true);
-
-// Allows creating female characters for players who reached NIGHTMARE with 0 deaths and
-// 77777777 experience (warriors) and 177777777 (for mages)
-void MaybeAllowFemale(const CCharacter& chr, ServerIDType server_id);
 
 } // namespace update_character

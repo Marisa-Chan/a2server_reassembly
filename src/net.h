@@ -227,9 +227,12 @@ enum PacketId : uint8_t {
 
 #ifdef A2TANGAR_HAT
     // Custom protocol extensions
-    SERVER_ITEM_DEFS     = 0xE2, // server->client: potion ItemNamePktEntry overrides from server data.bin
+    SERVER_ITEM_DEFS       = 0xE2, // server->client: potion ItemNamePktEntry overrides from server data.bin
 #endif
-    HAT_CONTROL          = 0xE3, // server<->hat: merged control-layer envelope (PacketData)
+    HAT_CONTROL            = 0xE3, // server<->hat: merged control-layer envelope (PacketData)
+#ifdef A2TANGAR_HAT
+    SERVER_PLAYER_PROGRESS = 0xE4, // server->client: completed_circles, ascended, collected_treasures
+#endif
 };
 
 // ChatType: relay mode of a CHAT packet, carried in PacketJoin::token_id.

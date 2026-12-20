@@ -32,6 +32,7 @@ void SQL_UpdateAllowFemale();
 void SQL_UpdateReclassed();
 void SQL_UpdateSigil();
 void SQL_UpdateCheckpoint();
+void SQL_UpdateCirclesAndTreasures(bool force_backfill = false);
 
 int SQL_Query(std::string query);
 std::unique_ptr<db::Result> SQL_Select(const std::string& query);

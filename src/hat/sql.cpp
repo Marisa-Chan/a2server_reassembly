@@ -1,9 +1,14 @@
 #include "sql.h"
 
+#include <algorithm>
+#include <cinttypes>
 #include <iostream>
 
 #include "CCharacter.h"
+#include "circle.h"
+#include "client.h"
 #include "config.h"
+#include "core/treasures.h"
 #include "db_mysql.h"
 #include "db_sqlite.h"
 #include "login.h"
@@ -212,6 +217,127 @@ void SQL_UpdateCheckpoint() {
         return;
     }
     SQL::ActiveDatabase->UpdateCheckpoint();
+}
+
+namespace {
+
+uint64_t BackfillTreasuresFromStats(uint8_t body, uint8_t reaction, uint8_t mind, uint8_t spirit, bool is_female) {
+    uint64_t mask = 0;
+    const uint8_t max_body = is_female ? 56 : 55;
+    if (body >= max_body) {
+        mask |= treasures::kServer6Mask;
+    }
+    if (mind >= 70) {
+        mask |= treasures::kServer7Mask;
+    }
+    if (spirit >= 70) {
+        mask |= treasures::kServer8Mask;
+    }
+    if (reaction >= 70) {
+        mask |= treasures::kServer9Mask;
+    }
+    if (mind >= 76 && spirit >= 76 && reaction >= 76) {
+        mask |= treasures::kServer10Mask;
+    }
+    return mask;
+}
+
+void BackfillCirclesAndTreasures() {
+    auto res = SQL_Select(
+        "SELECT id, nick, class, body, reaction, mind, spirit, ascended, completed_circles, collected_treasures "
+        "FROM characters WHERE deleted = 0;");
+    if (!res) {
+        Printf(LOG_Warning, "[DB] BackfillCirclesAndTreasures: failed to select characters: %s\n", SQL_Error().c_str());
+        return;
+    }
+
+    struct Row {
+        int id;
+        bool is_female;
+        uint8_t completed_circles;
+        uint64_t collected_treasures;
+        bool eligible_checkpoint_backfill;
+    };
+    std::vector<Row> updates;
+
+    while (res->NextRow()) {
+        CCharacter chr;
+        chr.ID = res->GetInt("id");
+        chr.Nick = res->GetString("nick");
+        chr.Sex = static_cast<uint8_t>(res->GetInt("class"));
+        chr.Body = static_cast<uint8_t>(res->GetInt("body"));
+        chr.Reaction = static_cast<uint8_t>(res->GetInt("reaction"));
+        chr.Mind = static_cast<uint8_t>(res->GetInt("mind"));
+        chr.Spirit = static_cast<uint8_t>(res->GetInt("spirit"));
+        const int ascended = res->GetInt("ascended");
+        const uint8_t old_circles = static_cast<uint8_t>(res->GetInt("completed_circles"));
+        const uint64_t old_treasures = static_cast<uint64_t>(res->GetInt64("collected_treasures"));
+
+        const int circle_num = circle::Circle(chr);
+        uint8_t new_circles = old_circles;
+        if (circle_num > 0) {
+            const int claimed = IsCharacterAllowed(chr, NIGHTMARE)
+                ? (std::min)(circle_num, 7)
+                : (std::min)(circle_num - 1, 7);
+            if (claimed > 0) {
+                new_circles |= static_cast<uint8_t>((1u << claimed) - 1u);
+            }
+        }
+
+        uint64_t new_treasures = old_treasures;
+        const bool backfill_treasures = (circle_num > 0 || ascended > 0);
+        if (backfill_treasures) {
+            new_treasures |= BackfillTreasuresFromStats(chr.Body, chr.Reaction, chr.Mind, chr.Spirit, chr.IsFemale());
+        }
+
+        if (new_circles != old_circles || new_treasures != old_treasures || backfill_treasures) {
+            updates.push_back(Row{chr.ID, chr.IsFemale(), new_circles, new_treasures, backfill_treasures});
+        }
+    }
+    res.reset();
+
+    for (const Row& row : updates) {
+        SimpleSQL update_chr(Format(
+            "UPDATE characters SET completed_circles = %u, collected_treasures = %" PRIu64 " WHERE id = %d;",
+            static_cast<unsigned>(row.completed_circles), row.collected_treasures, row.id));
+        if (!update_chr) {
+            Printf(LOG_Warning, "[DB] BackfillCirclesAndTreasures: failed updating character %d: %s\n", row.id, SQL_Error().c_str());
+        }
+
+        if (row.eligible_checkpoint_backfill) {
+            auto cp = SQL_Select(Format("SELECT body, reaction, mind, spirit, collected_treasures FROM checkpoint WHERE id = %d;", row.id));
+            if (cp && cp->NumRows() > 0) {
+                cp->NextRow();
+                const uint8_t body = static_cast<uint8_t>(cp->GetInt("body"));
+                const uint8_t reaction = static_cast<uint8_t>(cp->GetInt("reaction"));
+                const uint8_t mind = static_cast<uint8_t>(cp->GetInt("mind"));
+                const uint8_t spirit = static_cast<uint8_t>(cp->GetInt("spirit"));
+                const uint64_t old_cp = static_cast<uint64_t>(cp->GetInt64("collected_treasures"));
+                const uint64_t new_cp = old_cp | BackfillTreasuresFromStats(body, reaction, mind, spirit, row.is_female);
+                cp.reset();
+                if (new_cp != old_cp) {
+                    SimpleSQL update_cp(Format(
+                        "UPDATE checkpoint SET collected_treasures = %" PRIu64 " WHERE id = %d;",
+                        new_cp, row.id));
+                }
+            }
+        }
+    }
+    Printf(LOG_Info, "[DB] Backfilled circles & treasures for %zu characters\n", updates.size());
+}
+
+} // namespace
+
+void SQL_UpdateCirclesAndTreasures(bool force_backfill) {
+    if (!SQL_CheckConnected()) {
+        return;
+    }
+    bool added = false;
+    if (SQL::ActiveDatabase->UpdateCirclesAndTreasures(&added)) {
+        if (added || force_backfill) {
+            BackfillCirclesAndTreasures();
+        }
+    }
 }
 
 bool SQL_RecoverCharacter(uint32_t login_id, CCharacter& chr) {

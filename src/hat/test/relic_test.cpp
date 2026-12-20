@@ -120,60 +120,45 @@ TEST(ClaimedRelics) {
     CHECK_EQUAL(0, ClaimedRelics(chr, 0, ascension_crown.Id));
     CHECK_EQUAL(0, ClaimedRelics(chr, 0, 18515)); // First circle reward.
 
-    // Ascended character claims the ascension crown.
-    CHECK_EQUAL(2, ClaimedRelics(chr, 2, ascension_crown.Id));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 2, ascension_staff.Id));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 2, 18515));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 2, 17473));
+    // Ascended character claims the ascension crown (not staff).
+    CHECK_EQUAL(1, ClaimedRelics(chr, 1, ascension_crown.Id));
+    CHECK_EQUAL(0, ClaimedRelics(chr, 1, ascension_staff.Id));
+    CHECK_EQUAL(0, ClaimedRelics(chr, 1, 18515));
+    CHECK_EQUAL(0, ClaimedRelics(chr, 1, 17473));
 
-    // Second circle character before nightmare claims first circle reward, but not second circle reward.
-    chr.Nick = "2circle";
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 18515));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 19550));
-
-    // Second circle character at nightmare claims both first and second circle rewards.
+    // Jumping directly to Circle 7 does NOT claim anything until CompletedCircles bit is set.
+    chr.Nick = "7circle";
     chr.Reaction = 50;
     chr.Mind = 50;
     chr.Spirit = 50;
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 18515));
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 19550));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 19034));
-
-    // Seventh circle character before nightmare: claims up to sixth circle reward, but not seventh circle reward.
-    chr.Nick = "7circle";
-    chr.Reaction = 49;
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 17730));
+    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 18515));
     CHECK_EQUAL(0, ClaimedRelics(chr, 0, 17473));
 
-    // Now all the same for a witch.
-    chr.Sex = sex::witch;
-    chr.Nick = "witch";
-    chr.Reaction = 19;
-    
-    CHECK_EQUAL(0, ClaimedRelics(chr, 0, ascension_staff.Id));
+    // Completing Circle 7 only claims the 7th reward, not 1..6.
+    circle::MarkCompleted(chr, 7);
     CHECK_EQUAL(0, ClaimedRelics(chr, 0, 18515));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 55150));
+    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 17730));
+    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 17473));
 
-    CHECK_EQUAL(2, ClaimedRelics(chr, 2, ascension_staff.Id));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 2, ascension_crown.Id));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 2, 55150));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 2, 54885));
+    // Completing Circle 2 claims the 2nd reward too.
+    circle::MarkCompleted(chr, 2);
+    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 18515));
+    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 19550));
+    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 17473));
 
-    chr.Nick = "2circle";
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 55150));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 56443));
+    // Now verify for Witch (female mage).
+    CCharacter witch;
+    witch.Sex = sex::witch;
+    witch.Nick = "5witch";
+    CHECK_EQUAL(0, ClaimedRelics(witch, 0, ascension_staff.Id));
+    CHECK_EQUAL(1, ClaimedRelics(witch, 1, ascension_staff.Id));
+    CHECK_EQUAL(0, ClaimedRelics(witch, 1, ascension_crown.Id));
 
-    chr.Reaction = 50;
-    chr.Mind = 50;
-    chr.Spirit = 50;
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 55150));
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 56443));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 55927));
-
-    chr.Nick = "7circle";
-    chr.Reaction = 49;
-    CHECK_EQUAL(1, ClaimedRelics(chr, 0, 54369));
-    CHECK_EQUAL(0, ClaimedRelics(chr, 0, 54885));
+    circle::MarkCompleted(witch, 1);
+    circle::MarkCompleted(witch, 7);
+    CHECK_EQUAL(1, ClaimedRelics(witch, 0, 55150)); // Vampic Dress (circle 1)
+    CHECK_EQUAL(0, ClaimedRelics(witch, 0, 56443)); // Vampic Shoes (circle 2)
+    CHECK_EQUAL(1, ClaimedRelics(witch, 0, 54885)); // Vampic Crown (circle 7)
 }
 
 }

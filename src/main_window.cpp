@@ -2232,6 +2232,7 @@ void MainWindow::ReturnToMainMenu() {
     g_ConnectedServerID = 0;
 #ifdef A2TANGAR_HAT
     ClearServerItemDefs();
+    ClearServerPlayerProgress();
 #endif
 
     this->m_FameHall.ZeroFactors();

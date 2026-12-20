@@ -33,6 +33,7 @@ public:
     bool UpdateReclassed() override;
     bool UpdateSigil() override;
     bool UpdateCheckpoint() override;
+    bool UpdateCirclesAndTreasures(bool* added_character_columns = nullptr) override;
     bool RenameTable(const std::string& from, const std::string& to) override;
 
 private:

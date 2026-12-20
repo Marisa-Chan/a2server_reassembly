@@ -24,6 +24,9 @@ void PI_Clear(PlayerInfo& struc) {
     struc.LastSpells = 0;
     struc.SpellSetter = nullptr;
     struc.UnmuteDate = 0;
+    struc.CompletedCircles = 0;
+    struc.Ascended = 0;
+    struc.CollectedTreasures = 0;
     struc.EnqueuedPackets.clear();
 }
 

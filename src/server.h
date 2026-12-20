@@ -170,6 +170,7 @@ public:
     void HandleArenaPlayer(Player* player); // 4fa551 (client: none) - Arena mode player entry handler
 #ifdef A2TANGAR_HAT
     void SendServerItemDefs(Player* player);
+    void SendPlayerProgress(Player* player);
 #endif
     void SendWorldState(Player* player, int32_t enter_world); // 4ff937 (client: 4faab6) - Mission join: send full world state to connecting player
 

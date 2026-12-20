@@ -29,6 +29,7 @@ struct Checkpoint {
     uint32_t exp_astral_shooting;
     std::string dress;
     std::string bag;
+    uint64_t collected_treasures = 0;
 
     Checkpoint(CCharacter& chr, bool only_stats=false, bool save_bag=false);
 

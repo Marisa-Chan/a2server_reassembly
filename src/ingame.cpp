@@ -45,6 +45,34 @@ CA16* g_spr_smoke[2]; //6610f8
 std::vector<std::string> g_WwwServerList; // 666a00
 uint32_t g_ConnectedServerID = 0;
 
+#ifdef A2TANGAR_HAT
+bool g_HasPlayerProgress = false;
+uint8_t g_PlayerCompletedCircles = 0;
+uint8_t g_PlayerAscended = 0;
+uint64_t g_PlayerCollectedTreasures = 0;
+
+void ApplyServerPlayerProgress(const uint8_t* data, uint32_t size) {
+    if (data == nullptr || size < 10) {
+        return;
+    }
+    g_PlayerCompletedCircles = data[0];
+    g_PlayerAscended = data[1];
+    uint32_t lo = 0;
+    uint32_t hi = 0;
+    memcpy(&lo, data + 2, 4);
+    memcpy(&hi, data + 6, 4);
+    g_PlayerCollectedTreasures = static_cast<uint64_t>(lo) | (static_cast<uint64_t>(hi) << 32);
+    g_HasPlayerProgress = true;
+}
+
+void ClearServerPlayerProgress() {
+    g_HasPlayerProgress = false;
+    g_PlayerCompletedCircles = 0;
+    g_PlayerAscended = 0;
+    g_PlayerCollectedTreasures = 0;
+}
+#endif
+
 
 
 

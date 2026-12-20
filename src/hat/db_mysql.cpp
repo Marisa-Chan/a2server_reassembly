@@ -232,6 +232,7 @@ bool MySqlDatabase::CreateTableCheckpoint() {
             `exp_astral_shooting` INT(1) UNSIGNED NOT NULL,
             `dress` LONGTEXT CHARACTER SET cp866 COLLATE cp866_bin NOT NULL,
             `bag` LONGTEXT CHARACTER SET cp866 COLLATE cp866_bin NOT NULL,
+            `collected_treasures` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             UNIQUE(`id`)
         );
     )";
@@ -327,6 +328,8 @@ bool MySqlDatabase::CreateTables() {
         `clantag` VARCHAR(16) CHARACTER SET cp866 COLLATE cp866_bin NOT NULL, \
         `ascended` INT(1) UNSIGNED NOT NULL, \
         `reclassed` TINYINT(1) NOT NULL DEFAULT 0, \
+        `completed_circles` TINYINT UNSIGNED NOT NULL DEFAULT 0, \
+        `collected_treasures` BIGINT UNSIGNED NOT NULL DEFAULT 0, \
         `points` INT(1) UNSIGNED NOT NULL, \
         UNIQUE(`id`))";
 
@@ -458,12 +461,54 @@ bool MySqlDatabase::UpdateSigil() {
     return true;
 }
 
+bool MySqlDatabase::HasColumn(const std::string& table, const std::string& column) {
+    const std::string query = Format(
+        "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS "
+        "WHERE TABLE_SCHEMA = '%s' AND TABLE_NAME = '%s' AND COLUMN_NAME = '%s';",
+        this->Escape(this->impl->config.database).c_str(),
+        this->Escape(table).c_str(),
+        this->Escape(column).c_str());
+    auto result = this->Query(query);
+    return result && result->NumRows() != 0;
+}
+
 bool MySqlDatabase::UpdateCheckpoint() {
     if (!this->Execute("ALTER TABLE `checkpoint` ADD COLUMN `bag` LONGTEXT CHARACTER SET cp866 COLLATE cp866_bin NOT NULL;")) {
         Printf(LOG_Warning, "[DB] Warning: failed to add `bag` column to `checkpoint`: %s\n", this->LastError().c_str());
         return false;
     }
     return true;
+}
+
+bool MySqlDatabase::UpdateCirclesAndTreasures(bool* added_character_columns) {
+    bool added = false;
+    bool ok = true;
+    if (!this->HasColumn("characters", "completed_circles")) {
+        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `completed_circles` TINYINT UNSIGNED NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `completed_circles` column: %s\n", this->LastError().c_str());
+            ok = false;
+        } else {
+            added = true;
+        }
+    }
+    if (!this->HasColumn("characters", "collected_treasures")) {
+        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `collected_treasures` BIGINT UNSIGNED NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `collected_treasures` column: %s\n", this->LastError().c_str());
+            ok = false;
+        } else {
+            added = true;
+        }
+    }
+    if (!this->HasColumn("checkpoint", "collected_treasures")) {
+        if (!this->Execute("ALTER TABLE `checkpoint` ADD COLUMN `collected_treasures` BIGINT UNSIGNED NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `collected_treasures` column to `checkpoint`: %s\n", this->LastError().c_str());
+            ok = false;
+        }
+    }
+    if (added_character_columns != nullptr) {
+        *added_character_columns = added;
+    }
+    return ok;
 }
 
 bool MySqlDatabase::RenameTable(const std::string& from, const std::string& to) {

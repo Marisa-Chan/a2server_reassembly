@@ -31,9 +31,16 @@ bool Login_SetBanned(std::string login, bool banned, unsigned long date_ban, uns
 bool Login_GetBanned(std::string login, bool& banned, unsigned long& date_ban, unsigned long& date_unban, std::string& reason);
 bool Login_SetMuted(std::string login, bool muted, unsigned long date_mute, unsigned long date_unmute, std::string reason);
 bool Login_GetMuted(std::string login, bool& muted, unsigned long& date_mute, unsigned long& date_unmute, std::string& reason);
+struct CharacterProgress
+{
+    uint8_t completed_circles = 0;
+    uint8_t ascended = 0;
+    uint64_t collected_treasures = 0;
+};
+
 bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long size, char* data, std::string nickname, ServerIDType srvid);
 bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, CCharacter& character);
-bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long& size, char*& data, std::string& nickname, bool genericId = false);
+bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long& size, char*& data, std::string& nickname, bool genericId = false, CharacterProgress* progress = nullptr);
 bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2);
 bool Login_Exists(std::string login);
 bool Login_NickExists(std::string nickname, int hatId);

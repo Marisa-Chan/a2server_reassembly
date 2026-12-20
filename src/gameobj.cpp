@@ -1,5 +1,6 @@
 #include "constants.h"
 #include "director.h"
+#include "core/treasures.h"
 #include "gameobj.h"
 #include "main_window.h"
 #include "core/time_util.h"
@@ -715,156 +716,116 @@ void TokenEntry::operator=(const TokenEntry& obj) {
 #ifdef A2TANGAR_HAT
 namespace {
 
-uint8_t TreasureOnNightmareStep(uint8_t body, bool is_female, bool coinflip) {
-    uint8_t add_body_min = 0;
-    uint8_t add_body_max = 1;
+void AppendQuestTreasureHint(char* dst, uint8_t treasure_id) {
+    if (g_ConnectedServerID < NIGHTMARE || g_ConnectedServerID > QUEST_T4) {
+        return;
+    }
 
-    if (is_female) {
-        if (body < 15) {
-            add_body_min = 1;
-            add_body_max = 4;
-        } else if (body < 25) {
-            add_body_min = 1;
-            add_body_max = 3;
-        } else if (body < 35) {
-            add_body_min = 1;
-            add_body_max = 2;
-        } else if (body < 45) {
-            add_body_max = 2;
+    if (const treasures::TreasureDef* def = treasures::FindById(treasure_id)) {
+        char line[0x80];
+        sprintf(line, "#%s", def->map_label);
+        strcat(dst, line);
+    }
+
+    auto append_plus_stat = [&](uint8_t attr_id) {
+        const char* stat_name = txt_stats.GetLine(attr_id);
+        if (stat_name == nullptr || stat_name[0] == '\0') {
+            return;
         }
+        char line[0x80];
+        sprintf(line, "#+%s", stat_name);
+        strcat(dst, line);
+    };
+
+    auto append_stat_delta = [&](uint8_t attr_id, int32_t delta) {
+        if (delta <= 0) {
+            return false;
+        }
+        const char* stat_name = txt_stats.GetLine(attr_id);
+        if (stat_name == nullptr || stat_name[0] == '\0') {
+            return false;
+        }
+        char line[0x80];
+        sprintf(line, "#%s +%d", stat_name, delta);
+        strcat(dst, line);
+        return true;
+    };
+
+    if (g_HasPlayerProgress && treasures::IsValidId(treasure_id)) {
+        const uint64_t bit = treasures::BitForId(treasure_id);
+        if ((g_PlayerCollectedTreasures & bit) != 0) {
+            // Already collected previously: no additional stat gain.
+            return;
+        }
+
+        bool is_female = false;
+        CUnit* my_unit = nullptr;
+        MainWindow* wnd = GetMainWindow();
+        if (wnd != nullptr && wnd->vis_map_context != nullptr && wnd->vis_map_context->my_unit != nullptr) {
+            my_unit = wnd->vis_map_context->my_unit;
+            is_female = (my_unit->unitFlags & UNIT_FLAG_FEMALE) != 0;
+        }
+
+        const uint64_t before_mask = g_PlayerCollectedTreasures;
+        const uint64_t after_mask = before_mask | bit;
+        const treasures::TargetStats before = treasures::ComputeTargetStats(before_mask, is_female);
+        const treasures::TargetStats after = treasures::ComputeTargetStats(after_mask, is_female);
+
+        const uint8_t cur_body = (my_unit != nullptr && my_unit->stat_body > 0)
+            ? my_unit->stat_body
+            : static_cast<uint8_t>((before.body > 0) ? before.body : 50);
+        const int32_t s6_before = treasures::Popcount(before_mask & treasures::kServer6Mask);
+        const int32_t s6_after = treasures::Popcount(after_mask & treasures::kServer6Mask);
+        const uint8_t next_body = treasures::NextBodyAfterS6(cur_body, s6_before, s6_after, is_female);
+
+        const int32_t base_mind = (my_unit != nullptr && my_unit->stat_mind > 0)
+            ? my_unit->stat_mind
+            : ((before.mind > 0) ? before.mind : 50);
+        const int32_t base_spirit = (my_unit != nullptr && my_unit->stat_spirit > 0)
+            ? my_unit->stat_spirit
+            : ((before.spirit > 0) ? before.spirit : 50);
+        const int32_t base_reaction = (my_unit != nullptr && my_unit->stat_reaction > 0)
+            ? my_unit->stat_reaction
+            : ((before.reaction > 0) ? before.reaction : 50);
+
+        bool any_printed = false;
+        any_printed |= append_stat_delta(modifier::body, static_cast<int32_t>(next_body) - static_cast<int32_t>(cur_body));
+        any_printed |= append_stat_delta(modifier::mind, static_cast<int32_t>(after.mind) - base_mind);
+        any_printed |= append_stat_delta(modifier::spirit, static_cast<int32_t>(after.spirit) - base_spirit);
+        any_printed |= append_stat_delta(modifier::reaction, static_cast<int32_t>(after.reaction) - base_reaction);
+        if (any_printed) {
+            return;
+        }
+        // Uncollected treasure on a fractional step (e.g. odd S6 Body step): still show +Stat.
     }
 
-    return coinflip ? add_body_min : add_body_max;
-}
-
-bool IncreaseStatUpTo(uint8_t* value, uint8_t increment, uint8_t limit) {
-    if (*value >= limit) {
-        return false;
-    }
-    uint32_t next = static_cast<uint32_t>(*value) + increment;
-    *value = (next >= limit) ? limit : static_cast<uint8_t>(next);
-    return true;
-}
-
-struct TreasureStats {
-    uint8_t body;
-    uint8_t reaction;
-    uint8_t mind;
-    uint8_t spirit;
-};
-
-int32_t ClientHeroCircle(const char* nick) {
-    if (nick == nullptr || nick[0] == '\0') {
-        return 0;
-    }
-    char maybe_circle = nick[0];
-    if (nick[0] == '_' || nick[0] == '@' || nick[0] == '!') {
-        maybe_circle = nick[1];
-    }
-    if ('1' <= maybe_circle && maybe_circle <= '9') {
-        return maybe_circle - '0';
-    }
-    return 0;
-}
-
-TreasureStats SimulateDrinkTreasure(TreasureStats stats, bool is_female, double circle_multiplier, uint32_t server_id, int32_t treasures, bool initial_coinflip) {
-    bool coinflip = initial_coinflip;
-    uint8_t max_body = is_female ? 56 : 55;
-
-    switch (server_id) {
+    switch (g_ConnectedServerID) {
     case NIGHTMARE:
-        for (int32_t i = 0; i < treasures; i++) {
-            coinflip = !coinflip;
-            uint8_t add = TreasureOnNightmareStep(stats.body, is_female, coinflip);
-            IncreaseStatUpTo(&stats.body, static_cast<uint8_t>(add * circle_multiplier), max_body);
-        }
+        append_plus_stat(modifier::body);
         break;
     case QUEST_T1:
-        for (int32_t i = 0; i < treasures; i++) {
-            coinflip = !coinflip;
-            uint8_t base = coinflip ? 3 : 2;
-            IncreaseStatUpTo(&stats.mind, static_cast<uint8_t>(base * circle_multiplier), 70);
-        }
+        append_plus_stat(modifier::mind);
         break;
-    case QUEST_T2: {
-        int32_t add = treasures + (treasures == 3 ? 1 : 0);
-        IncreaseStatUpTo(&stats.spirit, static_cast<uint8_t>(add * circle_multiplier), 70);
+    case QUEST_T2:
+        append_plus_stat(modifier::spirit);
         break;
-    }
-    case QUEST_T3: {
-        int32_t add = treasures + (treasures == 3 ? 1 : 0);
-        IncreaseStatUpTo(&stats.reaction, static_cast<uint8_t>(add * circle_multiplier), 70);
+    case QUEST_T3:
+        append_plus_stat(modifier::reaction);
         break;
-    }
     case QUEST_T4: {
-        uint8_t add = static_cast<uint8_t>(treasures * 2 * circle_multiplier);
-        for (uint8_t j = 0; j < add; j++) {
-            IncreaseStatUpTo(&stats.mind, 1, 76)
-                || IncreaseStatUpTo(&stats.spirit, 1, 76)
-                || IncreaseStatUpTo(&stats.reaction, 1, 76);
+        const char* mind = txt_stats.GetLine(modifier::mind);
+        const char* spirit = txt_stats.GetLine(modifier::spirit);
+        const char* reaction = txt_stats.GetLine(modifier::reaction);
+        if (mind != nullptr && spirit != nullptr && reaction != nullptr) {
+            char line[0xC0];
+            sprintf(line, "#+%s/%s/%s", mind, spirit, reaction);
+            strcat(dst, line);
         }
         break;
     }
     default:
         break;
     }
-
-    return stats;
-}
-
-void AppendQuestTreasureHint(char* dst, int32_t treasure_count) {
-    if (g_ConnectedServerID < NIGHTMARE || g_ConnectedServerID > QUEST_T4) {
-        return;
-    }
-
-    TreasureStats base = { 0, 0, 0, 0 };
-    bool is_female = false;
-    int32_t circle_num = 0;
-
-    MainWindow* wnd = GetMainWindow();
-    if (wnd != nullptr) {
-        circle_num = ClientHeroCircle(wnd->m_GameSession.character_name);
-        if (wnd->vis_map_context != nullptr && wnd->vis_map_context->my_unit != nullptr) {
-            CUnit* hero = wnd->vis_map_context->my_unit;
-            base.body = hero->stat_body;
-            base.reaction = hero->stat_reaction;
-            base.mind = hero->stat_mind;
-            base.spirit = hero->stat_spirit;
-            is_female = (hero->unitFlags & UNIT_FLAG_FEMALE) != 0;
-        }
-    }
-
-    int32_t treasures = (treasure_count > 0) ? treasure_count : 1;
-    double circle_multiplier = 1.0 + circle_num * 0.3;
-
-    TreasureStats lo = SimulateDrinkTreasure(base, is_female, circle_multiplier, g_ConnectedServerID, treasures, false);
-    TreasureStats hi = SimulateDrinkTreasure(base, is_female, circle_multiplier, g_ConnectedServerID, treasures, true);
-
-    auto append_stat = [&](uint8_t attr_id, uint8_t base_val, uint8_t a, uint8_t b) {
-        int32_t g1 = static_cast<int32_t>(a) - static_cast<int32_t>(base_val);
-        int32_t g2 = static_cast<int32_t>(b) - static_cast<int32_t>(base_val);
-        int32_t min_gain = (std::min)(g1, g2);
-        int32_t max_gain = (std::max)(g1, g2);
-        if (max_gain <= 0) {
-            return;
-        }
-        const char* stat_name = txt_stats.GetLine(attr_id);
-        if (stat_name == nullptr || stat_name[0] == '\0') {
-            return;
-        }
-        char line[0x80];
-        if (min_gain == max_gain) {
-            sprintf(line, "#%s +%d", stat_name, min_gain);
-        } else {
-            sprintf(line, "#%s +%d-%d", stat_name, min_gain, max_gain);
-        }
-        strcat(dst, line);
-    };
-
-    append_stat(modifier::body, base.body, lo.body, hi.body);
-    append_stat(modifier::reaction, base.reaction, lo.reaction, hi.reaction);
-    append_stat(modifier::mind, base.mind, lo.mind, hi.mind);
-    append_stat(modifier::spirit, base.spirit, lo.spirit, hi.spirit);
 }
 
 } // namespace
@@ -885,6 +846,7 @@ const char* TokenEntry::GetHintText() {
 
     int32_t cast_spell_id = 0;
     int32_t value = 0;
+    uint8_t quest_treasure_id = 0;
     const uint8_t* p = (const uint8_t*)this->mods;
 
     for (int32_t i = 0; i < this->mods_count; i++) {
@@ -921,6 +883,13 @@ const char* TokenEntry::GetHintText() {
         case modifier::itemlore:
             value = *p;
             p++;
+
+#ifdef A2TANGAR_HAT
+            if (this->IsQuestTreasure() != 0 && attr_id == treasures::kTreasureModifierId) {
+                quest_treasure_id = static_cast<uint8_t>(value);
+                break;
+            }
+#endif
 
             if (strlen(txt_stats.GetLine(attr_id)) != 0) {
                 sprintf(buffer, "#%s %d", txt_stats.GetLine(attr_id), value);
@@ -1029,7 +998,11 @@ const char* TokenEntry::GetHintText() {
             value = *p;
             p++;
 
-            if (this->GetType() != TYPE_SPELL) {
+            if (this->GetType() != TYPE_SPELL
+#ifdef A2TANGAR_HAT
+                && this->IsQuestTreasure() == 0
+#endif
+            ) {
                 strcat(g_Destination, "#");
                 strcat(g_Destination, TxtFile::AllLines[0xbd]);
             }
@@ -1053,7 +1026,7 @@ const char* TokenEntry::GetHintText() {
 
 #ifdef A2TANGAR_HAT
     if (this->IsQuestTreasure() != 0) {
-        AppendQuestTreasureHint(g_Destination, this->count);
+        AppendQuestTreasureHint(g_Destination, quest_treasure_id);
     }
 #endif
 

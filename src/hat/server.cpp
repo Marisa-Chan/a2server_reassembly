@@ -55,8 +55,9 @@ unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned l
 
     std::string nickname1 = nickname;
     std::string nickname2;
+    CharacterProgress progress;
 
-    if(!Login_GetCharacter(login, id1, id2, size, data, nickname2) || !data)
+    if(!Login_GetCharacter(login, id1, id2, size, data, nickname2, false, &progress) || !data)
     {
         Printf(LOG_Error, "[DB] Error: Login_GetCharacter(\"%s\", %u, %u, <size>, <data>, <nickname>).\n", login.c_str(), id1, id2);
         return 0xBADFACE0;
@@ -73,9 +74,12 @@ unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned l
 
     SESSION_AddLogin(id1, id2);
 
+    constexpr uint32_t kProgressTrailerSize = 16;
+    constexpr uint32_t kProgressTrailerMagic = 0x54524541u; // "TREA"
+
     Packet pack;
     pack << (uint8_t)0xDD;
-    pack << (uint32_t)(size + nickname.length() + login.length() + 1 + 4 * 7 + 5 - 5 - 5);
+    pack << (uint32_t)(size + nickname.length() + login.length() + 0x18 + kProgressTrailerSize);
     pack << (uint32_t)id1 << (uint32_t)id2;
     pack << (uint32_t)login.length();
     pack << (uint32_t)nickname.length();
@@ -84,6 +88,12 @@ unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned l
     pack.AppendData((uint8_t*)data, size);
     pack.AppendData((uint8_t*)login.c_str(), login.length());
     pack.AppendData((uint8_t*)nickname.c_str(), nickname.length());
+    pack << kProgressTrailerMagic;
+    pack << progress.completed_circles;
+    pack << progress.ascended;
+    pack << static_cast<uint16_t>(0);
+    pack << static_cast<uint32_t>(progress.collected_treasures & 0xFFFFFFFFULL);
+    pack << static_cast<uint32_t>(progress.collected_treasures >> 32);
 
     delete[] data;
 

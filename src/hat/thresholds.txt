@@ -51,7 +51,7 @@ reborn {
         default = 1
     }
     experience {
-        female | hell {
+        hell {
             EASY = 50k
             KIDS = 500k
             NIVAL = 2m
@@ -67,7 +67,7 @@ reborn {
         }
     }
     money {
-        female | hell {
+        hell {
             EASY = 105k
             KIDS = 1030k
             NIVAL {
@@ -109,7 +109,7 @@ reborn {
         }
     }
     mobs {
-        female | hell {
+        hell {
             EASY {
                 692 = 1  // Necro_Female1
                 616 = 1  // Ogre
@@ -189,20 +189,8 @@ reborn {
     }
 }
 
-reclass {
-    money = 300m
-    experience = 177777777
-}
-
 ascend {
-    stats {
-        body = 56
-        reaction = 76
-        mind = 76
-        spirit = 76
-    }
     money = 2147m
-    experience = 177777777
 }
 
 hell {
