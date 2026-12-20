@@ -205,6 +205,7 @@ void LoadItemNames();                     // editor: 40e880
 CString FormatEditorItemName(uint16_t item_id);
 size_t CopyStatusText(size_t max_len, char* dst); // editor: 40ec30
 void UpdateTimeOfDay(int32_t minutes);    // editor: 40ec80
+double GetTimeOfDayRenderSunAngle();
 
 void LoadTerrainTiles(uint32_t mask);     // editor: 40f420
 void FreeTerrainTiles();                  // editor: 40f720

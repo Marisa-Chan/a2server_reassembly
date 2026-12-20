@@ -324,6 +324,14 @@ async function showDocument(doc, fileName) {
     state.originX = 0;
     state.originY = 0;
     state.view.onSize(384, 384, doc.map);
+    if (g.showTimeOfDay !== 0) {
+        updateTimeOfDay(doc.map.time_in_minutes);
+        recalcLighting(doc.map, 0, 0, 0, 0);
+        if (graphics !== null) {
+            reloadAllPalettes(graphics, assets);
+        }
+        copyLightToDyn(doc.map);
+    }
     measure();
     bindBars();
     refreshMessages();

@@ -347,7 +347,9 @@ export class MapView {
 
                 if (highlightPass) {
                     // A selected tile is drawn at a fixed light, whatever the map says.
-                    const lit = map.darkness + (highlightOcc ? 0x20 : 0x18);
+                    const lit = g.showTimeOfDay !== 0
+                        ? Math.min(95, g.ambientLight + 32 + (highlightOcc ? 0x20 : 0x18))
+                        : (map.darkness + (highlightOcc ? 0x20 : 0x18));
                     if (isFlat) {
                         drawFlatTile(surface, x0, yTl, lit, lit, lit, lit, image, tileBase, palettes, paletteBase);
                     } else {
@@ -355,11 +357,18 @@ export class MapView {
                             palettes, paletteBase, slope);
                     }
                 } else {
-                    const baseLit = map.darkness + (highlightOcc ? 0x10 : 0);
-                    const lTl = dynLight[mapIdx] + baseLit;
-                    const lTr = dynLight[mapIdx + 1] + baseLit;
-                    const lBl = dynLight[mapIdx + mw] + baseLit;
-                    const lBr = dynLight[mapIdx + mw + 1] + baseLit;
+                    const useTod = g.showTimeOfDay !== 0;
+                    const baseLit = useTod ? (highlightOcc ? 0x10 : 0) : (map.darkness + (highlightOcc ? 0x10 : 0));
+                    let lTl = dynLight[mapIdx] + baseLit;
+                    let lTr = dynLight[mapIdx + 1] + baseLit;
+                    let lBl = dynLight[mapIdx + mw] + baseLit;
+                    let lBr = dynLight[mapIdx + mw + 1] + baseLit;
+                    if (useTod) {
+                        lTl = Math.min(95, lTl);
+                        lTr = Math.min(95, lTr);
+                        lBl = Math.min(95, lBl);
+                        lBr = Math.min(95, lBr);
+                    }
                     if (isFlat) {
                         drawFlatTile(surface, x0, yTl, lTl, lTr, lBl, lBr, image, tileBase, palettes, paletteBase);
                     } else {

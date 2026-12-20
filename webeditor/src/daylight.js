@@ -104,6 +104,16 @@ export function updateTimeOfDay(minutes) {
     g.sunAngle = -K_PI_OVER_4;
 }
 
+export function renderSunAngle() {
+    if (g.sunAngle < 0.0 && g.sunAngle > -0.05) {
+        return -0.05;
+    }
+    if (g.sunAngle > 0.0 && g.sunAngle < 0.05) {
+        return 0.05;
+    }
+    return g.sunAngle / 1.5;
+}
+
 // ReloadAllPalettes (editor: 412100) after UpdateTimeOfDay: the terrain palettes (96 rows, the
 // third mode), the player palettes, the loaded sheets and the backpack are built again with the
 // new deltas; the unit palettes are only dropped and come back at the next draw.

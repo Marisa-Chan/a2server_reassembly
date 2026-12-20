@@ -312,6 +312,16 @@ void UpdateTimeOfDay(int32_t minutes) {
     g_SunAngle = -kPiOver4;
 }
 
+double GetTimeOfDayRenderSunAngle() {
+    if (g_SunAngle < 0.0 && g_SunAngle > -0.05) {
+        return -0.05;
+    }
+    if (g_SunAngle > 0.0 && g_SunAngle < 0.05) {
+        return 0.05;
+    }
+    return g_SunAngle / 1.5;
+}
+
 // ============================================================================
 // Terrain & common interface graphics
 // ============================================================================

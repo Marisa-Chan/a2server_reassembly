@@ -1,10 +1,13 @@
 // MapData::RecalcLighting (editor: 42a3a0) and CopyLightToDyn (editor: 42a620).
 import { idiv } from './bytes.js';
+import { g } from './globals.js';
 
 // The light of every cell from the heights of it and its neighbours, in the direction of the
 // sun. The outer ring is never written.
 export function recalcLighting(map, x1, y1, x2, y2) {
-    const absAngle = Math.abs(map.sun_angle);
+    const useTod = g.showTimeOfDay !== 0;
+    const sunAngle = useTod ? g.sunAngle : map.sun_angle;
+    const absAngle = Math.abs(sunAngle);
     const tanA = Math.tan(absAngle);
     const step = 32.0 / Math.cos(absAngle);
 
@@ -25,12 +28,14 @@ export function recalcLighting(map, x1, y1, x2, y2) {
         return;
     }
 
-    const mid = map.darkness + idiv(map.contrast, 2);
-    const contrastD = map.contrast;
+    const mid = useTod ? (g.ambientLight + idiv(g.sunLight, 2) + 32) : (map.darkness + idiv(map.contrast, 2));
+    const contrastD = useTod ? g.sunLight : map.contrast;
+    const maxV1 = useTod ? 94.0 : 62.0;
+    const maxV2 = useTod ? 94.0 : 63.0;
     const heights = map.heights;
     const light = map.light_map;
     const width = map.width;
-    const sunFromEast = map.sun_angle >= 0;
+    const sunFromEast = sunAngle >= 0;
 
     for (let x = x1; x < x2; x++) {
         for (let y = y1; y < y2; y++) {
@@ -46,8 +51,8 @@ export function recalcLighting(map, x1, y1, x2, y2) {
                 hDown = down + (heights[(y + 1) * width + x + 1] - down) * tanA;
             }
             let v1 = mid - Math.sin(0.5235987666666667 - Math.atan2(hDown - cur, step)) * contrastD;
-            if (v1 > 62.0) {
-                v1 = 62.0;
+            if (v1 > maxV1) {
+                v1 = maxV1;
             }
             if (v1 < 0.0) {
                 v1 = 0.0;
@@ -60,8 +65,8 @@ export function recalcLighting(map, x1, y1, x2, y2) {
                 hUp = up - (up - heights[(y - 1) * width + x - 1]) * tanA;
             }
             let v2 = mid - Math.sin(0.5235987666666667 - Math.atan2(cur - hUp, step)) * contrastD;
-            if (v2 > 63.0) {
-                v2 = 63.0;
+            if (v2 > maxV2) {
+                v2 = maxV2;
             }
             if (v2 < 0.0) {
                 v2 = 0.0;

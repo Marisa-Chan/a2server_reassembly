@@ -2484,7 +2484,9 @@ MapData::~MapData() {
 
 // editor: 42a3a0
 void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-    double abs_angle = fabs(static_cast<double>(this->sun_angle));
+    bool use_tod = (g_ShowTimeOfDay != 0);
+    double sun_angle_d = use_tod ? g_SunAngle : static_cast<double>(this->sun_angle);
+    double abs_angle = fabs(sun_angle_d);
     double tan_a = tan(abs_angle);
     double step = 32.0 / cos(abs_angle);
 
@@ -2505,8 +2507,12 @@ void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
         return;
     }
 
-    double mid = static_cast<double>(this->darkness + this->contrast / 2);
-    double contrast_d = static_cast<double>(this->contrast);
+    double mid = use_tod
+        ? static_cast<double>(g_AmbientLight + g_SunLight / 2 + 32)
+        : static_cast<double>(this->darkness + this->contrast / 2);
+    double contrast_d = use_tod ? static_cast<double>(g_SunLight) : static_cast<double>(this->contrast);
+    double max_v1 = use_tod ? 94.0 : 62.0;
+    double max_v2 = use_tod ? 94.0 : 63.0;
 
     for (int32_t x = x1; x < x2; ++x) {
         for (int32_t y = y1; y < y2; ++y) {
@@ -2516,28 +2522,28 @@ void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
             int8_t* p_down = &this->heights[(y + 1) * this->width + x];
 
             double h_down;
-            if (this->sun_angle >= 0.0f) {
+            if (sun_angle_d >= 0.0) {
                 h_down = static_cast<double>(*p_down) - static_cast<double>(*p_down - p_down[-1]) * tan_a;
             } else {
                 h_down = static_cast<double>(*p_down) + static_cast<double>(p_down[1] - *p_down) * tan_a;
             }
             double v1 = mid - sin(0.5235987666666667 - atan2(h_down - static_cast<double>(*p_cur), step)) * contrast_d;
-            if (v1 > 62.0) {
-                v1 = 62.0;
+            if (v1 > max_v1) {
+                v1 = max_v1;
             }
             if (v1 < 0.0) {
                 v1 = 0.0;
             }
 
             double h_up;
-            if (this->sun_angle >= 0.0f) {
+            if (sun_angle_d >= 0.0) {
                 h_up = static_cast<double>(*p_up) + static_cast<double>(p_up[1] - *p_up) * tan_a;
             } else {
                 h_up = static_cast<double>(*p_up) - static_cast<double>(*p_up - p_up[-1]) * tan_a;
             }
             double v2 = mid - sin(0.5235987666666667 - atan2(static_cast<double>(*p_cur) - h_up, step)) * contrast_d;
-            if (v2 > 63.0) {
-                v2 = 63.0;
+            if (v2 > max_v2) {
+                v2 = max_v2;
             }
             if (v2 < 0.0) {
                 v2 = 0.0;

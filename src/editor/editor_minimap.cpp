@@ -199,7 +199,8 @@ void CMiniMapWnd::RebuildMiniMap() {
                                   static_cast<uint32_t>(lightmap[idx + 1]) +
                                   static_cast<uint32_t>(lightmap[idx + map->width]) +
                                   static_cast<uint32_t>(lightmap[idx + map->width + 1])) >> 2;
-            uint32_t shade = (0x40U - avg_light) & 0xFFFFU;
+            uint32_t shade_base = (g_ShowTimeOfDay != 0) ? 0x60U : 0x40U;
+            uint32_t shade = (shade_base - avg_light) & 0xFFFFU;
             uint16_t px = out_pixels[pix_idx];
 
             uint32_t r = ((((px >> g_RBitShift) & ((1U << g_RBits) - 1U)) * shade) >> 5) << (8 - g_RBits);

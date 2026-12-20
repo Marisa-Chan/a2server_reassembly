@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "editor/editor_assets.h"
 #include "editor/editor_dialogs_util.h"
 #include "editor/editor_state.h"
 
@@ -65,6 +66,10 @@ BOOL CMapEditorDoc::OnNewDocument() {
     }
     g_RandomTiles = saved_random;
 
+    if (g_ShowTimeOfDay != 0) {
+        UpdateTimeOfDay(this->map_data->time_in_minutes);
+        ReloadAllPalettes();
+    }
     this->map_data->RecalcLighting(0, 0, 0, 0);
     this->map_data->CopyLightToDyn();
     this->InitUndoHistory();
@@ -83,6 +88,10 @@ BOOL CMapEditorDoc::OnOpenDocument(LPCTSTR lpszPathName) {
         return FALSE;
     }
 
+    if (g_ShowTimeOfDay != 0) {
+        UpdateTimeOfDay(this->map_data->time_in_minutes);
+        ReloadAllPalettes();
+    }
     this->map_data->RecalcLighting(0, 0, 0, 0);
     this->map_data->CopyLightToDyn();
     this->InitUndoHistory();

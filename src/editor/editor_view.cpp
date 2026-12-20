@@ -286,18 +286,28 @@ void CMapEditorView::DrawTerrain() {
             bool is_flat = (y_tl == y_tr) && (y_bl == y_br) && (y_tl + 32 == y_bl);
 
             if (highlight_pass) {
-                int32_t lit = map->darkness + (highlight_occ ? 0x20 : 0x18);
+                int32_t lit = (g_ShowTimeOfDay != 0)
+                    ? (std::min)(95, g_AmbientLight + 32 + (highlight_occ ? 0x20 : 0x18))
+                    : (map->darkness + (highlight_occ ? 0x20 : 0x18));
                 if (is_flat) {
                     DrawFlatTile(x0, y_tl, lit, lit, lit, lit, tile_pix, tile_pal);
                 } else {
                     DrawSlopeTile(x0, x1, y_tl, y_tr, y_bl, y_br, lit, lit, lit, lit, tile_pix, tile_pal);
                 }
             } else {
-                int32_t base_lit = map->darkness + (highlight_occ ? 0x10 : 0);
+                int32_t base_lit = (g_ShowTimeOfDay != 0)
+                    ? (highlight_occ ? 0x10 : 0)
+                    : (map->darkness + (highlight_occ ? 0x10 : 0));
                 int32_t l_tl = static_cast<int32_t>(dyn_light[map_idx]) + base_lit;
                 int32_t l_tr = static_cast<int32_t>(dyn_light[map_idx + 1]) + base_lit;
                 int32_t l_bl = static_cast<int32_t>(dyn_light[map_idx + mw]) + base_lit;
                 int32_t l_br = static_cast<int32_t>(dyn_light[map_idx + mw + 1]) + base_lit;
+                if (g_ShowTimeOfDay != 0) {
+                    l_tl = (std::min)(95, l_tl);
+                    l_tr = (std::min)(95, l_tr);
+                    l_bl = (std::min)(95, l_bl);
+                    l_br = (std::min)(95, l_br);
+                }
                 if (is_flat) {
                     DrawFlatTile(x0, y_tl, l_tl, l_tr, l_bl, l_br, tile_pix, tile_pal);
                 } else {
@@ -404,7 +414,9 @@ void CMapEditorView::DrawEntities() {
     }
 
     // Pass 2: corpses, backpacks, structures, units, and map objects
-    int32_t light_level = static_cast<uint8_t>(map->darkness) >> 2;
+    int32_t light_level = (g_ShowTimeOfDay != 0)
+        ? (g_AmbientLight >> 2)
+        : (static_cast<uint8_t>(map->darkness) >> 2);
     for (int32_t ty = -1; ty < this->view_tiles_y + 5; ++ty) {
         for (int32_t tx = this->view_tiles_x; tx >= -1; --tx) {
             int32_t px = tx * 32;
@@ -468,8 +480,11 @@ void CMapEditorView::DrawEntities() {
                             osf->Load();
                         }
                         if (osf->sprites != nullptr && osf->spritesb != nullptr) {
-                            double sun_rad = static_cast<double>(map->sun_angle) * 0.017453292519943295;
-                            int32_t shadow_skew = static_cast<int32_t>(std::tan(sun_rad) * 256.0);
+                            double sun_rad = (g_ShowTimeOfDay != 0)
+                                ? GetTimeOfDayRenderSunAngle()
+                                : (static_cast<double>(map->sun_angle) * 0.017453292519943295);
+                            double sun_tan = std::tan(sun_rad);
+                            int32_t shadow_skew = static_cast<int32_t>(sun_tan * ((g_ShowTimeOfDay != 0) ? 65536.0 : 256.0));
                             int32_t base_h = this->tile_heights[(this->view_tiles_x + 2) * (ty + 1) + tx + 1];
 
                             int32_t frame = oinfo->sprite_idx;
@@ -477,21 +492,23 @@ void CMapEditorView::DrawEntities() {
 
                             int32_t sh_h = osf->sprites->GetHeight(frame);
                             int32_t sh_off_x = static_cast<int32_t>(
-                                static_cast<double>((sh_h / 2) + (oinfo->height / 2 - oinfo->center_y)) * std::tan(sun_rad));
+                                static_cast<double>((sh_h / 2) + (oinfo->height / 2 - oinfo->center_y)) * sun_tan);
 
                             int32_t w0 = osf->sprites->GetWidth(0);
                             int32_t h0 = osf->sprites->GetHeight(0);
                             int32_t sh_x = px - (w0 / 2 + (oinfo->center_x - oinfo->width / 2)) - sh_off_x + 16;
                             int32_t sh_y = py + (oinfo->height / 2 - oinfo->center_y - h0 / 2) - base_h + 16;
 
-                            osf->sprites->DrawShadowed(sh_x, sh_y, anim_len != 0 ? 0 : frame, 4, shadow_skew, 0);
+                            int32_t obj_shadow = (g_ShowTimeOfDay != 0) ? g_ShadowLevel : 4;
+                            int32_t obj_shadow_b = (g_ShowTimeOfDay != 0) ? g_ShadowLevelB : 2;
+                            osf->sprites->DrawShadowed(sh_x, sh_y, anim_len != 0 ? 0 : frame, obj_shadow, shadow_skew, 0);
 
                             if (g_DrawOverlay != 0) {
                                 int32_t wb0 = osf->spritesb->GetWidth(0);
                                 int32_t hb0 = osf->spritesb->GetHeight(0);
                                 int32_t sh_xb = px - (wb0 / 2 + (oinfo->center_x - oinfo->width / 2)) - sh_off_x + 16;
                                 int32_t sh_yb = py + (oinfo->height / 2 - oinfo->center_y - hb0 / 2) - base_h + 16;
-                                osf->spritesb->DrawShadowed(sh_xb, sh_yb, anim_len != 0 ? 0 : frame, 2, shadow_skew, 0);
+                                osf->spritesb->DrawShadowed(sh_xb, sh_yb, anim_len != 0 ? 0 : frame, obj_shadow_b, shadow_skew, 0);
                             }
 
                             int32_t wf = osf->sprites->GetWidth(frame);
@@ -505,9 +522,13 @@ void CMapEditorView::DrawEntities() {
                                 int32_t hbf = osf->spritesb->GetHeight(frame);
                                 int32_t dxb = px - (wbf / 2 + (oinfo->center_x - oinfo->width / 2)) + 16;
                                 int32_t dyb = py + (oinfo->height / 2 - oinfo->center_y - hbf / 2) - base_h + 16;
-                                osf->spritesb->DrawBrightened(dxb, dyb, frame, 8, 0);
-                                int32_t blend_lvl = (light_level > 8) ? light_level : 8;
-                                osf->spritesb->DrawWithPaletteBlend(dxb, dyb, frame, blend_lvl, &osf->sprites->palette, 0);
+                                if (g_ShowTimeOfDay != 0) {
+                                    osf->spritesb->DrawWithPaletteBlend(dxb, dyb, frame, light_level, &osf->sprites->palette, 0);
+                                } else {
+                                    osf->spritesb->DrawBrightened(dxb, dyb, frame, 8, 0);
+                                    int32_t blend_lvl = (light_level > 8) ? light_level : 8;
+                                    osf->spritesb->DrawWithPaletteBlend(dxb, dyb, frame, blend_lvl, &osf->sprites->palette, 0);
+                                }
                             }
                         }
                     }
@@ -814,6 +835,7 @@ void CMapEditorView::OnMapProps() {
                 ReloadAllPalettes();
             }
             doc->map_data->CopyLightToDyn();
+            g_MiniMapWnd.RebuildMiniMap();
         }
     } else {
         doc->CancelUndoTransaction();
@@ -1896,6 +1918,7 @@ void CMapEditorView::RefreshAfterUndoRedo() {
     }
     doc->map_data->RecalcLighting(0, 0, 0, 0);
     doc->map_data->CopyLightToDyn();
+    g_MiniMapWnd.RebuildMiniMap();
     doc->UpdateAllViews(nullptr, 0, nullptr);
 }
 
@@ -1956,7 +1979,9 @@ void CMapEditorView::OnActivateView(BOOL bActivate, CView* pActivateView, CView*
             if (g_ShowTimeOfDay != 0) {
                 UpdateTimeOfDay(doc->map_data->time_in_minutes);
                 doc->map_data->RecalcLighting(0, 0, 0, 0);
+                doc->map_data->CopyLightToDyn();
                 ReloadAllPalettes();
+                g_MiniMapWnd.RebuildMiniMap();
             }
             main_frame->m_wndStructBar.players_ptr = &doc->map_data->players;
             main_frame->m_wndStructBar.checks_ptr = &doc->map_data->checks;

@@ -9,6 +9,7 @@
 // The headless oracle draws no minimap, so this file has no frame to be compared with; it is a
 // port of the C++ and says so where it stands in for a read behind an array.
 import { objectsInMapOrder, structureInfo, playerPalette } from './entities.js';
+import { g } from './globals.js';
 import { makeRgb16, drawRectOutline16 } from './gfx.js';
 import { Bmp64k } from './sheets.js';
 import { Structure, Unit } from './model.js';
@@ -110,13 +111,14 @@ export class MiniMap {
         const scale = 1 << (shift & 31);
         const lightmap = map.dyn_light_map;
         const mw = map.width;
+        const shadeBase = g.showTimeOfDay !== 0 ? 0x60 : 0x40;
         let outX = 0;
         for (let tx = 8; tx < map.width - 8; tx += step, outX += scale) {
             let outY = 0;
             for (let ty = 8; ty < map.height - 8; ty += step, outY += scale) {
                 const idx = ty * mw + tx;
                 const avgLight = (lightmap[idx] + lightmap[idx + 1] + lightmap[idx + mw] + lightmap[idx + mw + 1]) >> 2;
-                const shade = (0x40 - avgLight) & 0xffff;
+                const shade = (shadeBase - avgLight) & 0xffff;
                 const pixIdx = (outH - outY - 1) * outW + outX;
                 const px = out[pixIdx];
 
@@ -124,15 +126,15 @@ export class MiniMap {
                 if (r > 0xff) {
                     r = 0xff;
                 }
-                let g = ((((px >> 5) & 63) * shade) >> 5) << 2;
-                if (g > 0xff) {
-                    g = 0xff;
+                let gr = ((((px >> 5) & 63) * shade) >> 5) << 2;
+                if (gr > 0xff) {
+                    gr = 0xff;
                 }
                 let b = (((px & 31) * shade) >> 5) << 3;
                 if (b > 0xff) {
                     b = 0xff;
                 }
-                const shaded = makeRgb16(r, g, b);
+                const shaded = makeRgb16(r, gr, b);
 
                 for (let dx = 0; dx < scale; dx++) {
                     for (let dy = 0; dy < scale; dy++) {

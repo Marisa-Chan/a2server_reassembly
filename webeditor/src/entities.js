@@ -12,6 +12,7 @@
 //           DrawShadow (40cf30), DrawSelection (40d7e0)
 import { g } from './globals.js';
 import { idiv } from './bytes.js';
+import { renderSunAngle } from './daylight.js';
 import { makeRgb16, fillRect16, fontColors } from './gfx.js';
 import { AirUnit, Backpack, Bridge, Structure, Unit, VerticalBridge } from './model.js';
 
@@ -350,7 +351,7 @@ function drawBackpack(surface, pack, light, graphics) {
 
 // CBackPack::DrawShadow (editor: 40b270)
 function drawBackpackShadow(surface, pack, ctx, graphics) {
-    const ang = ctx.sun_angle * (2.0 / 3.0);
+    const ang = g.showTimeOfDay !== 0 ? renderSunAngle() : ctx.sun_angle * (2.0 / 3.0);
     const tilt = toInt32(Math.tan(ang) * 65536.0);
     const sprites = graphics.backpackSprites;
     const shift = toInt32(idiv(sprites.getHeight(0), 2) * Math.tan(ang));
@@ -437,7 +438,7 @@ function drawStructure(surface, obj, ctx, tx, ty, light, graphics) {
 // CStructure::DrawShadow (editor: 40b730): every sprite cell darkens the ground, sheared by the
 // sun and shifted with its height above the shadow line.
 function drawStructureShadow(surface, obj, ctx, tx, ty, graphics) {
-    const ang = ctx.sun_angle * (2.0 / 3.0);
+    const ang = g.showTimeOfDay !== 0 ? renderSunAngle() : ctx.sun_angle * (2.0 / 3.0);
     const tilt = toInt32(Math.tan(ang) * 65536.0);
 
     const info = structureInfo(obj.type_id);
@@ -753,7 +754,7 @@ function drawUnit(surface, unit, light, graphics) {
 // CUnit::DrawShadow (editor: 40cf30). A ground unit casts a sheared shadow; a flying unit's
 // shadow lies flat under it (drawn brightened, offset by the shear).
 function drawUnitShadow(surface, unit, ctx, graphics) {
-    const ang = ctx.sun_angle * (2.0 / 3.0);
+    const ang = g.showTimeOfDay !== 0 ? renderSunAngle() : ctx.sun_angle * (2.0 / 3.0);
     const tilt = toInt32(Math.tan(ang) * 65536.0);
 
     const sprite = computeUnitSpriteFrame(unit);
@@ -863,7 +864,7 @@ export function drawEntities(view, map, graphics, surface) {
     }
 
     // Pass 2: corpses, backpacks, structures, units, and map objects.
-    const lightLevel = (map.darkness & 0xff) >> 2;
+    const lightLevel = g.showTimeOfDay !== 0 ? (g.ambientLight >> 2) : ((map.darkness & 0xff) >> 2);
     for (let ty = -1; ty < viewTilesY + 5; ty++) {
         for (let tx = viewTilesX; tx >= -1; tx--) {
             const px = tx * 32;
@@ -990,8 +991,10 @@ function addHitRect(view, unit, graphics) {
 // The map object of a tile (DrawEntities, editor: 41af50, the objects plane): its shadow, the
 // shadow of its overlay, the sprite, then the overlay brightened and blended.
 function drawMapObject(surface, map, objVal, px, py, baseH, lightLevel, graphics) {
-    const sunRad = map.sun_angle * 0.017453292519943295;
-    const shadowSkew = toInt32(Math.tan(sunRad) * 256.0);
+    const useTod = g.showTimeOfDay !== 0;
+    const sunRad = useTod ? renderSunAngle() : map.sun_angle * 0.017453292519943295;
+    const sunTan = Math.tan(sunRad);
+    const shadowSkew = toInt32(sunTan * (useTod ? 65536.0 : 256.0));
 
     const oinfo = objectInfo(objVal - 1);
     const fileIdx = oinfo.file_idx;
@@ -1003,21 +1006,23 @@ function drawMapObject(surface, map, objVal, px, py, baseH, lightLevel, graphics
     const spritesb = sheet.spritesb;
 
     const shH = sprites.getHeight(frame);
-    const shOffX = toInt32((idiv(shH, 2) + (idiv(oinfo.height, 2) - oinfo.center_y)) * Math.tan(sunRad));
+    const shOffX = toInt32((idiv(shH, 2) + (idiv(oinfo.height, 2) - oinfo.center_y)) * sunTan);
 
     const w0 = sprites.getWidth(0);
     const h0 = sprites.getHeight(0);
     const shX = px - (idiv(w0, 2) + (oinfo.center_x - idiv(oinfo.width, 2))) - shOffX + 16;
     const shY = py + (idiv(oinfo.height, 2) - oinfo.center_y - idiv(h0, 2)) - baseH + 16;
 
-    sprites.drawShadowed(surface, shX, shY, animLen !== 0 ? 0 : frame, 4, shadowSkew, 0);
+    const objShadow = useTod ? g.shadowLevel : 4;
+    const objShadowB = useTod ? g.shadowLevelB : 2;
+    sprites.drawShadowed(surface, shX, shY, animLen !== 0 ? 0 : frame, objShadow, shadowSkew, 0);
 
     if (g.drawOverlay !== 0) {
         const wb0 = spritesb.getWidth(0);
         const hb0 = spritesb.getHeight(0);
         const shXb = px - (idiv(wb0, 2) + (oinfo.center_x - idiv(oinfo.width, 2))) - shOffX + 16;
         const shYb = py + (idiv(oinfo.height, 2) - oinfo.center_y - idiv(hb0, 2)) - baseH + 16;
-        spritesb.drawShadowed(surface, shXb, shYb, animLen !== 0 ? 0 : frame, 2, shadowSkew, 0);
+        spritesb.drawShadowed(surface, shXb, shYb, animLen !== 0 ? 0 : frame, objShadowB, shadowSkew, 0);
     }
 
     const wf = sprites.getWidth(frame);
@@ -1031,8 +1036,12 @@ function drawMapObject(surface, map, objVal, px, py, baseH, lightLevel, graphics
         const hbf = spritesb.getHeight(frame);
         const dxb = px - (idiv(wbf, 2) + (oinfo.center_x - idiv(oinfo.width, 2))) + 16;
         const dyb = py + (idiv(oinfo.height, 2) - oinfo.center_y - idiv(hbf, 2)) - baseH + 16;
-        spritesb.drawBrightened(surface, dxb, dyb, frame, 8, 0);
-        const blendLvl = lightLevel > 8 ? lightLevel : 8;
-        spritesb.drawWithPaletteBlend(surface, dxb, dyb, frame, blendLvl, sprites.palette, 0);
+        if (useTod) {
+            spritesb.drawWithPaletteBlend(surface, dxb, dyb, frame, lightLevel, sprites.palette, 0);
+        } else {
+            spritesb.drawBrightened(surface, dxb, dyb, frame, 8, 0);
+            const blendLvl = lightLevel > 8 ? lightLevel : 8;
+            spritesb.drawWithPaletteBlend(surface, dxb, dyb, frame, blendLvl, sprites.palette, 0);
+        }
     }
 }

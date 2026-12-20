@@ -197,6 +197,27 @@ void CMainFrame::OnToggleTimeOfDay() {
         ::CheckMenuItem(menu->m_hMenu, 0x8061, g_ShowTimeOfDay == 0 ? MF_CHECKED : MF_UNCHECKED);
     }
     g_ShowTimeOfDay = (g_ShowTimeOfDay == 0) ? 1 : 0;
+
+    CMapEditorDoc* doc = nullptr;
+    CMDIChildWnd* child = this->MDIGetActive();
+    if (child != nullptr) {
+        CView* view = child->GetActiveView();
+        if (view != nullptr && view->IsKindOf(RUNTIME_CLASS(CMapEditorView))) {
+            doc = static_cast<CMapEditorView*>(view)->GetDocument();
+        }
+    }
+
+    int32_t minutes = (g_ShowTimeOfDay != 0 && doc != nullptr && doc->map_data != nullptr)
+        ? doc->map_data->time_in_minutes
+        : 720;
+    UpdateTimeOfDay(minutes);
+    ReloadAllPalettes();
+    if (doc != nullptr && doc->map_data != nullptr) {
+        doc->map_data->RecalcLighting(0, 0, 0, 0);
+        doc->map_data->CopyLightToDyn();
+        g_MiniMapWnd.RebuildMiniMap();
+        doc->UpdateAllViews(nullptr, 0, nullptr);
+    }
 }
 
 // editor: 40ae00

@@ -484,7 +484,9 @@ void CBackPack::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
 
-    double ang = static_cast<double>(ctx.sun_angle) * (2.0 / 3.0);
+    double ang = (g_ShowTimeOfDay != 0)
+        ? GetTimeOfDayRenderSunAngle()
+        : (static_cast<double>(ctx.sun_angle) * (2.0 / 3.0));
     int32_t tilt = static_cast<int32_t>(tan(ang) * 65536.0);
     int32_t shift = static_cast<int32_t>(static_cast<double>(g_BackpackSprites->GetHeight(0) / 2) * tan(ang));
     int32_t w = g_BackpackSprites->GetWidth(0);
@@ -634,7 +636,9 @@ void CStructure::DrawShadow(int32_t tx, int32_t ty, int32_t /*param3*/) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
 
-    double ang = static_cast<double>(ctx.sun_angle) * (2.0 / 3.0);
+    double ang = (g_ShowTimeOfDay != 0)
+        ? GetTimeOfDayRenderSunAngle()
+        : (static_cast<double>(ctx.sun_angle) * (2.0 / 3.0));
     int32_t tilt = static_cast<int32_t>(tan(ang) * 65536.0);
 
     StructureInfo* info = g_StructureInfos[this->type_id];
@@ -1271,7 +1275,9 @@ void CUnit::DrawShadow(int32_t /*tx*/, int32_t /*ty*/, int32_t /*param3*/) {
     EditorViewContext ctx;
     EditorView_GetContext(this->view, &ctx);
 
-    double ang = static_cast<double>(ctx.sun_angle) * (2.0 / 3.0);
+    double ang = (g_ShowTimeOfDay != 0)
+        ? GetTimeOfDayRenderSunAngle()
+        : (static_cast<double>(ctx.sun_angle) * (2.0 / 3.0));
     int32_t tilt = static_cast<int32_t>(tan(ang) * 65536.0);
 
     int32_t active_type = this->type_id;
