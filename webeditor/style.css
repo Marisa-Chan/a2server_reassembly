@@ -735,11 +735,15 @@ dialog fieldset, .entity-panel fieldset {
     font-style: italic;
 }
 
-.entity-panel input[type=text], .entity-dialog input[type=text] {
+.entity-panel input[type=text], .entity-dialog input[type=text], .list-filter {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
     padding: 2px 4px;
+}
+
+.entity-panel .list-filter {
+    margin-top: 4px;
 }
 
 .entity-panel input[readonly], .entity-dialog input[readonly] {

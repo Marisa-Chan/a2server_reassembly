@@ -17,7 +17,7 @@
 import { ModelBinding } from './bindings.js';
 import { FI, GR, MU, SE, SM, SP, TE } from './entity_dialogs.js';
 import { MA, OP_TEXTS, SHOP_SHELF_BUTTONS, TR, TRIGGER_CHECKS, TQ, PI } from './entity_dialogs_scripts.js';
-import { button, caption, check, column, columns, combo, edit, field, group, list, menu, numberEdit, okButton,
+import { button, caption, check, column, columns, combo, edit, field, filterInput, group, list, menu, numberEdit, okButton,
     cancelButton, radio, readonlyEdit, row, simpleCombo, text, tree } from './layout.js';
 
 // IDD_ITEMS_MANAGER: the tree of the items, ">> Add to list >>" over "<< Delete from list <<",
@@ -27,7 +27,7 @@ function buildSackProps() {
     items.setAttribute('aria-label', 'The sack\'s items');
     const addRemove = column(button(SP.ADD_BUTTON, '>> Add to list >>'), button(SP.REMOVE_BUTTON, '<< Delete from list <<'));
     const top = columns('items',
-        tree(SP.TREE, 22),
+        column(tree(SP.TREE, 20), filterInput(SP.TREE, 'Filter (substring)')),
         column(addRemove, items),
         column(menu(okButton())));
     const magic = menu(button(SP.MAGIC_BUTTON, 'Add/Modify Magic'), button(SP.UNMAGIC_BUTTON, 'Delete Magic'));
@@ -310,6 +310,12 @@ export class EntityDialogs {
         const element = document.createElement('dialog');
         element.className = 'dlg entity-dialog';
         element.dataset.tag = tag;
+        element.addEventListener('contextmenu', (event) => {
+            if (!(event.target instanceof HTMLInputElement && (event.target.type === 'text' || event.target.type === 'search')) &&
+                !(event.target instanceof HTMLTextAreaElement)) {
+                event.preventDefault();
+            }
+        });
         const form = document.createElement('form');
         // A layout is one element or a list of them.
         const body = layout.build();

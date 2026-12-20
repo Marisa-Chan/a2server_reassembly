@@ -38,6 +38,45 @@ function depth(node) {
     return level;
 }
 
+// Filter a tree's flattened nodes by case-insensitive substring: if a category/branch name
+// matches, include its entire subtree; otherwise include a branch only if a descendant matches.
+export function filterTreeNodes(nodes, query) {
+    if (query === '') {
+        return nodes.map((node, index) => ({ node, index }));
+    }
+    const include = new Set();
+    const addSubtree = (node) => {
+        include.add(node);
+        for (const child of node.children) {
+            addSubtree(child);
+        }
+    };
+    const visit = (node) => {
+        if (node.text.toLowerCase().includes(query)) {
+            addSubtree(node);
+            return true;
+        }
+        let anyChild = false;
+        for (const child of node.children) {
+            if (visit(child)) {
+                anyChild = true;
+            }
+        }
+        if (anyChild) {
+            include.add(node);
+        }
+        return anyChild;
+    };
+    for (const node of nodes) {
+        if (node.parent === null) {
+            visit(node);
+        }
+    }
+    return nodes
+        .map((node, index) => ({ node, index }))
+        .filter(({ node }) => include.has(node));
+}
+
 // The height of one row in a list box, from its scrolled content when it overflows, its first
 // option when laid out, or the box's client height divided by its visible rows.
 function optionRowHeight(element) {
@@ -111,10 +150,26 @@ export class ModelBinding {
         // What the lists and the tree showed last, by element, and where their top item was.
         this.signatures = new Map();
         this.tops = new Map();
+        this.filters = new Map();
+        for (const input of root.querySelectorAll('[data-filter-for]')) {
+            const targetId = Number(input.dataset.filterFor);
+            this.filters.set(targetId, input);
+            input.addEventListener('input', () => this.sync());
+            input.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                }
+            });
+        }
         for (const element of root.querySelectorAll('[data-ctl]')) {
             this.attach(element);
         }
         this.sync();
+    }
+
+    filterQuery(element) {
+        const input = this.filters.get(ctlId(element));
+        return input === undefined ? '' : input.value.trim().toLowerCase();
     }
 
     control(element) {
@@ -173,7 +228,11 @@ export class ModelBinding {
                 // The keyboard toggles the focused item.
                 element.addEventListener('change', () => this.reconcileMultiple(element));
             } else {
-                element.addEventListener('change', () => this.queue('select', id, element.selectedIndex));
+                element.addEventListener('change', () => {
+                    const opt = element.options[element.selectedIndex];
+                    const index = opt !== undefined && opt.value !== '' ? Number(opt.value) : element.selectedIndex;
+                    this.queue('select', id, index);
+                });
                 element.addEventListener('dblclick', (event) => this.doubleClick(element, event));
             }
         } else if (element.tagName === 'INPUT') {
@@ -205,10 +264,12 @@ export class ModelBinding {
     // list's is the item it shows, by then the one the first click picked.
     doubleClick(element, event) {
         const control = this.control(element);
-        const clickedIndex = control instanceof ComboBox ? -1 : optionAtEvent(element, event);
+        const domIndex = control instanceof ComboBox ? -1 : optionAtEvent(element, event);
+        const opt = domIndex >= 0 ? element.options[domIndex] : undefined;
+        const clickedIndex = opt !== undefined && opt.value !== '' ? Number(opt.value) : domIndex;
         this.done = this.done.then(() => {
             const index = control instanceof ComboBox ? control.curSel : clickedIndex;
-            if (index >= 0 && index < element.options.length) {
+            if (index >= 0 && index < control.getCount()) {
                 return this.act('dblclick', ctlId(element), index);
             }
             return undefined;
@@ -222,8 +283,9 @@ export class ModelBinding {
 
     // NM_DBLCLK on a tree item.
     treeDoubleClick(element, event) {
-        const index = optionAtEvent(element, event);
-        const node = index >= 0 ? this.treeNodes(element)[index] : undefined;
+        const domIndex = optionAtEvent(element, event);
+        const opt = domIndex >= 0 ? element.options[domIndex] : undefined;
+        const node = opt !== undefined ? this.treeNodes(element)[Number(opt.value)] : undefined;
         if (node !== undefined && !this.control(element).itemHasChildren(node)) {
             this.queue('dblclick', ctlId(element), node.data);
         }
@@ -231,6 +293,9 @@ export class ModelBinding {
 
     // A tree item picked: the selection comes to it.
     treePick(element) {
+        if (element.selectedIndex < 0) {
+            return this.done;
+        }
         const tree = this.control(element);
         const node = this.treeNodes(element)[Number(element.value)];
         if (node !== undefined) {
@@ -309,23 +374,34 @@ export class ModelBinding {
 
     syncList(element, control) {
         const rows = control instanceof ComboBox ? control.items.map((text) => ({ text })) : control.items;
-        const signature = rows.map((row) => row.text).join('\n');
+        const query = this.filterQuery(element);
+        const visible = query === ''
+            ? rows.map((row, index) => ({ text: row.text, index }))
+            : rows.map((row, index) => ({ text: row.text, index }))
+                .filter((row) => row.text.toLowerCase().includes(query));
+        const signature = query + '\0' + rows.map((row) => row.text).join('\n');
         if (this.signatures.get(element) !== signature) {
             this.signatures.set(element, signature);
-            element.replaceChildren(...rows.map((row) => new Option(row.text, '')));
+            element.replaceChildren(...visible.map((row) => new Option(row.text, String(row.index))));
         }
         if (control.multiple) {
             for (let i = 0; i < element.options.length; i++) {
-                const on = control.selected.has(i);
+                const idx = Number(element.options[i].value);
+                const on = control.selected.has(idx);
                 if (element.options[i].selected !== on) {
                     element.options[i].selected = on;
                 }
             }
-        } else if (element.selectedIndex !== control.curSel) {
-            element.selectedIndex = control.curSel;
+        } else {
+            const domSel = query === ''
+                ? control.curSel
+                : visible.findIndex((row) => row.index === control.curSel);
+            if (element.selectedIndex !== domSel) {
+                element.selectedIndex = domSel;
+            }
         }
         // LB_SETTOPINDEX: the list scrolls to its top item when the handler moved it.
-        if (this.tops.get(element) !== control.topIndex) {
+        if (query === '' && this.tops.get(element) !== control.topIndex) {
             this.tops.set(element, control.topIndex);
             const rowHeight = optionUnder(element, 0, true);
             if (rowHeight > 0) {
@@ -336,10 +412,12 @@ export class ModelBinding {
 
     syncTree(element, tree) {
         const nodes = [...tree.items()];
-        const signature = nodes.map((node) => node.text).join('\n');
+        const query = this.filterQuery(element);
+        const visible = filterTreeNodes(nodes, query);
+        const signature = query + '\0' + nodes.map((node) => node.text).join('\n');
         if (this.signatures.get(element) !== signature) {
             this.signatures.set(element, signature);
-            element.replaceChildren(...nodes.map((node, index) => {
+            element.replaceChildren(...visible.map(({ node, index }) => {
                 const option = new Option('\u00a0\u00a0'.repeat(depth(node)) + node.text, String(index));
                 option.dataset.item = String(node.data);
                 // A branch is not an item.
@@ -348,8 +426,11 @@ export class ModelBinding {
             }));
         }
         const selected = nodes.indexOf(tree.selected);
-        if (element.selectedIndex !== selected) {
-            element.selectedIndex = selected;
+        const domSelected = selected === -1
+            ? -1
+            : (query === '' ? selected : visible.findIndex(({ index }) => index === selected));
+        if (element.selectedIndex !== domSelected) {
+            element.selectedIndex = domSelected;
         }
     }
 }

@@ -8,7 +8,7 @@ import { ModelBinding } from './bindings.js';
 import { SB, UB } from './entity_bars.js';
 import { FramePresenter } from './present.js';
 import { previewPaths, structurePreviewPixels, unitPreviewPixels } from './previews.js';
-import { button, check, column, combo, ctl, edit, field, group, list, numberEdit, radio, readonlyEdit, row, text } from './layout.js';
+import { button, check, column, combo, ctl, edit, field, filterInput, group, list, numberEdit, radio, readonlyEdit, row, text } from './layout.js';
 
 // The bar's picture: the bitmap of the control's size as the resource has it (a dialog unit
 // is two pixels here), shown as large as the side panel allows.
@@ -104,6 +104,7 @@ function buildUnit(panel) {
             check(UB.CHECK_ESCORT, 'Quest Escort'),
             check(UB.CHECK_NO_XP, 'No XP for kill')),
         unitList,
+        filterInput(UB.LIST, 'Filter (substring)'),
         text('Left click places the unit, on a unit replaces it with the template, a drag moves it; Shift + left click removes it; the right button makes the unit under it the template, on a free tile the first monster again. -1 hits are the game\'s own count.'));
     return picture;
 }

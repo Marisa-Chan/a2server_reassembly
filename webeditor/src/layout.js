@@ -38,6 +38,19 @@ export function tree(id, size) {
     return list(id, size, { 'data-tree': '' });
 }
 
+// A client-side substring filter bound to a list or tree control (bindings.js).
+export function filterInput(targetId, placeholder = 'Filter') {
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.className = 'list-filter';
+    input.dataset.filterFor = String(targetId);
+    input.placeholder = placeholder;
+    input.setAttribute('aria-label', placeholder);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    return input;
+}
+
 // A drop-down list.
 export function combo(id) {
     return ctl(document.createElement('select'), id);

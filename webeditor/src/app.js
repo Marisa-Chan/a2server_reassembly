@@ -1224,7 +1224,7 @@ function releaseContextMenuSuppression() {
     suppressContextMenuTimer = setTimeout(() => {
         suppressContextMenu = false;
         suppressContextMenuTimer = 0;
-    }, 50);
+    }, 400);
 }
 
 window.addEventListener('contextmenu', (event) => {
@@ -1264,11 +1264,11 @@ canvas.addEventListener('pointermove', (event) => {
 const endPointer = (event) => {
     pan = null;
     canvas.classList.remove('panning');
-    if (event.button === 2) {
-        releaseContextMenuSuppression();
-    }
     if (event.type !== 'lostpointercapture') {
         dispatchMouse(event);
+    }
+    if (event.button === 2) {
+        releaseContextMenuSuppression();
     }
 };
 canvas.addEventListener('pointerup', endPointer);
