@@ -23,7 +23,7 @@ int Circle(const CCharacter& chr) {
         maybe_circle = chr.Nick[1];
     }
 
-    if ('1' <= maybe_circle && maybe_circle <= '9') {
+    if ('1' <= maybe_circle && maybe_circle <= static_cast<char>('0' + kMaxCircle)) {
         return maybe_circle - '0';
     }
 
@@ -197,7 +197,7 @@ std::string SetCircleNick(const std::string& nick, int target_circle) {
 
     char digit = static_cast<char>('0' + target_circle);
     std::string result;
-    if ('1' <= maybe_circle && maybe_circle <= '9') {
+    if ('1' <= maybe_circle && maybe_circle <= static_cast<char>('0' + kMaxCircle)) {
         result = prefix + digit + suffix.substr(1);
     } else {
         result = prefix + digit + suffix;

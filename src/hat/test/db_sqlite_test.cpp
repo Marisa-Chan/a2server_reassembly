@@ -410,7 +410,7 @@ TEST(Sqlite_BackfillCirclesTreasuresAndRestoreRelics) {
     // 4. Additional backfill edge cases:
     //    - Circle 3 on HARD (not NM yet) -> completed_circles = 0x03 (circles 1-2 only).
     //    - Circle 1 on EASY -> completed_circles = 0x00.
-    //    - Legacy Circle 8 on NM -> clamped to 0x7F (circles 1-7).
+    //    - Circle 7 on NM -> 0x7F (all circles 1-7) and all 31 treasures.
     //    - Ascended Circle 0 with partially-drunk stats (55/68/76/53) -> S6+S7 only (0x00001FFF).
     CHECK(SQL_Query(Format(
         "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
@@ -420,7 +420,7 @@ TEST(Sqlite_BackfillCirclesTreasuresAndRestoreRelics) {
         "VALUES (%d, 5, 5, '1easy', 0, 10, 10, 10, 10, 0, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
     CHECK(SQL_Query(Format(
         "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
-        "VALUES (%d, 6, 6, '8meme', 192, 56, 76, 76, 76, 1, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
+        "VALUES (%d, 6, 6, '7full', 192, 56, 76, 76, 76, 1, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
     CHECK(SQL_Query(Format(
         "INSERT INTO characters (login_id, id1, id2, nick, class, body, reaction, mind, spirit, ascended, bag, dress) "
         "VALUES (%d, 7, 7, 'ragnar', 0, 55, 68, 76, 53, 1, '[0,0,0,0]', '[0,0,40,12]');", login_id)) == 0);
