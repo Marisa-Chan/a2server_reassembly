@@ -7048,6 +7048,12 @@ int32_t UserShortcut::MatchesItem(TokenEntry* entry) {
         return 0;
     }
 
+    // Potions, scrolls, and superscrolls are uniquely identified by item_id
+    // (their mods come only from server/template defs, which can differ across servers).
+    if (entry->IsPotion() != 0 || entry->IsScroll() != 0) {
+        return 1;
+    }
+
     if (this->mods_size != entry->mods_size) {
         return 0;
     }
@@ -7070,6 +7076,14 @@ void UserShortcut::SetItem(TokenEntry* entry) {
     }
     this->kind = 2;
     this->item_id = entry->item_id;
+
+    // Don't store template mods for potions, scrolls, or superscrolls so
+    // saved hotkeys stay valid across servers with different item defs.
+    if (entry->IsPotion() != 0 || entry->IsScroll() != 0) {
+        this->mods_size = 0;
+        return;
+    }
+
     this->mods_size = entry->mods_size;
 
     if (this->mods_size != 0) {

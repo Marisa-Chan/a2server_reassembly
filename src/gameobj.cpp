@@ -1107,6 +1107,10 @@ int32_t TokenEntry::IsPotion() {
         return 0;
     }
 
+    if (this->item_id.magic_item_id >= IntSize(GetGameDataRes().magic_items)) {
+        return 0;
+    }
+
     MagicItem& item = GetGameDataRes().magic_items[this->item_id.magic_item_id];
     return StrFind(item.name, "Potion") == 0;
 }
@@ -1114,6 +1118,10 @@ int32_t TokenEntry::IsPotion() {
 // server: none (client: 43ca7a)
 int32_t TokenEntry::IsScroll() {
     if (this->GetType() != TYPE_SPELL) {
+        return 0;
+    }
+
+    if (this->item_id.magic_item_id >= IntSize(GetGameDataRes().magic_items)) {
         return 0;
     }
 
