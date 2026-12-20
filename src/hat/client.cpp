@@ -547,13 +547,13 @@ bool CL_Login(Client* conn, Packet& pack)
         std::string crcstr = "";
         bool badcrc = false;
 
-        if(std::find(Config::ExecutableCRC.begin(), Config::ExecutableCRC.end(), lrc_allods2_exe) == Config::ExecutableCRC.end())
+        if (!Config::ExecutableCRC.empty() && std::find(Config::ExecutableCRC.begin(), Config::ExecutableCRC.end(), lrc_allods2_exe) == Config::ExecutableCRC.end())
         {
             badcrc = true;
             crcstr += Format("allods2.exe: %08X", lrc_allods2_exe);
         }
 
-        if(std::find(Config::LibraryCRC.begin(), Config::LibraryCRC.end(), lrc_a2mgr_dll) == Config::LibraryCRC.end())
+        if (!Config::LibraryCRC.empty() && std::find(Config::LibraryCRC.begin(), Config::LibraryCRC.end(), lrc_a2mgr_dll) == Config::LibraryCRC.end())
         {
             if(badcrc) crcstr += "; ";
             crcstr += Format("a2mgr.dll: %08X", lrc_a2mgr_dll);

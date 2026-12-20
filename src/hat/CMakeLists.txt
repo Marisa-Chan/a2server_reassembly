@@ -96,7 +96,8 @@ target_compile_definitions(redhat PRIVATE
   _WINSOCK_DEPRECATED_NO_WARNINGS
   _CRT_SECURE_NO_WARNINGS
 )
-target_link_libraries(redhat PRIVATE redhat-lib)
+target_link_libraries(redhat PRIVATE redhat-lib delayimp.lib)
+target_link_options(redhat PRIVATE /DELAYLOAD:libmysql.dll)
 if(NOT A2_ASAN)
   target_link_options(redhat PRIVATE
     /DYNAMICBASE:NO

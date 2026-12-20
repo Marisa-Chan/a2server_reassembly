@@ -3,6 +3,7 @@
 #include <sqlite3.h>
 
 #include <ctime>
+#include <filesystem>
 #include <vector>
 
 #include "config.h"
@@ -109,6 +110,14 @@ SqliteDatabase::~SqliteDatabase() {
 bool SqliteDatabase::Open() {
     if (this->impl->db) {
         return true;
+    }
+
+    if (this->impl->path != ":memory:") {
+        std::filesystem::path db_path(this->impl->path);
+        if (db_path.has_parent_path()) {
+            std::error_code ec;
+            std::filesystem::create_directories(db_path.parent_path(), ec);
+        }
     }
 
     int rc = sqlite3_open(this->impl->path.c_str(), &this->impl->db);

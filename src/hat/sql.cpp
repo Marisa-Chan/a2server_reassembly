@@ -56,7 +56,8 @@ bool SQL_Init() {
     std::string db_type = ToLower(Trim(Config::SqlType));
     std::unique_ptr<db::Database> database;
 
-    if (db_type == "sqlite" || db_type == "sqlite3") {
+    const bool is_sqlite = (db_type == "sqlite" || db_type == "sqlite3");
+    if (is_sqlite) {
         database = std::make_unique<db::SqliteDatabase>(Config::SqlDatabase);
     } else if (db_type.empty() || db_type == "mysql") {
         db::MySqlConfig cfg{
@@ -73,6 +74,12 @@ bool SQL_Init() {
     }
 
     if (!database->Open()) {
+        return false;
+    }
+
+    if (is_sqlite && !database->CreateTables()) {
+        Printf(LOG_FatalError, "[DB] Failed to initialize SQLite tables.\n");
+        database->Close();
         return false;
     }
 

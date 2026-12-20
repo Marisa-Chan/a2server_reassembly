@@ -11,8 +11,11 @@
 #include "patch/signs.h"
 #endif
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include "core/time_util.h"
 
 #include "core/charset.h"
@@ -1709,6 +1712,140 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     return rc;
 }
 
+#ifdef A2TANGAR_HAT
+bool HasAlmExtension(const std::filesystem::path& p) {
+    std::string ext = p.extension().string();
+    if (ext.size() != 4) {
+        return false;
+    }
+    for (char& c : ext) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return ext == ".alm";
+}
+
+std::vector<std::string> ScanDefaultMaps() {
+    std::vector<std::string> maps;
+    std::error_code ec;
+    if (!std::filesystem::is_directory("maps", ec)) {
+        return maps;
+    }
+
+    std::filesystem::recursive_directory_iterator it(
+        "maps",
+        std::filesystem::directory_options::skip_permission_denied,
+        ec);
+    std::filesystem::recursive_directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+        std::error_code entry_ec;
+        if (!it->is_regular_file(entry_ec) || entry_ec) {
+            continue;
+        }
+        if (!HasAlmExtension(it->path())) {
+            continue;
+        }
+        std::string rel = it->path().lexically_normal().string();
+        std::replace(rel.begin(), rel.end(), '/', '\\');
+        if (rel.size() >= 2 && rel[0] == '.' && rel[1] == '\\') {
+            rel.erase(0, 2);
+        }
+        if (rel.find_first_of("=#;\r\n") != std::string::npos) {
+            continue;
+        }
+        maps.push_back(std::move(rel));
+    }
+
+    std::sort(maps.begin(), maps.end());
+    return maps;
+}
+
+bool GenerateDefaultTangarConfigs() {
+    std::error_code ec;
+    const bool has_game_data = FsIsRegularFile("main.res") || std::filesystem::is_directory("main", ec);
+    if (!has_game_data) {
+        return false;
+    }
+
+    if (!FsIsRegularFile("server1.cfg")) {
+        std::ofstream srv_out("server1.cfg", std::ios::out | std::ios::trunc);
+        if (!srv_out.is_open()) {
+            return false;
+        }
+
+        srv_out << "# Auto-generated default configuration for ReA2 dedicated server.\n"
+                << "# Edit as needed and restart rea2st.exe.\n\n"
+                << "[Settings]\n"
+                << "# 1=Easy, 2=Kids, 3=Nival, 4=Medium, 5=Hard, 6=Nightmare\n"
+                << "ServerID = 1\n"
+                << "Description = \"Local Server #1\"\n"
+                << "GameType = cooperative\n"
+                << "MaxPlayers = 16\n"
+                << "LogFile = \"logs\\server1.log\"\n\n"
+                << "[Network]\n"
+                << "ProtocolVersion = 20\n"
+                << "IPAddress = \"127.0.0.1:8001\"\n"
+                << "HatAddress = \"127.0.0.1:7999\"\n\n"
+                << "[Maps]\n";
+
+        std::vector<std::string> maps = ScanDefaultMaps();
+        if (!maps.empty()) {
+            srv_out << "# Format: <map_path> = <duration_in_minutes>\n";
+            for (const std::string& map_path : maps) {
+                srv_out << map_path << " = 60\n";
+            }
+        } else {
+            srv_out << "# Put .alm map files into the maps\\ folder and list them here:\n"
+                    << "# maps\\your_map.alm = 60\n";
+        }
+        srv_out.close();
+        if (!srv_out) {
+            return false;
+        }
+    }
+
+    if (!FsIsRegularFile("redhat.cfg")) {
+        std::ofstream hat_out("redhat.cfg", std::ios::out | std::ios::trunc);
+        if (!hat_out.is_open()) {
+            return false;
+        }
+
+        hat_out << "# Auto-generated default configuration for ReA2 HAT server.\n"
+                << "# Edit as needed and restart rea2st.exe.\n\n"
+                << "[Settings.Base]\n"
+                << "ControlDirectory = \"ctl\"\n"
+                << "ControlRescanDelay = 2000\n"
+                << "LogFile = \"logs\\redhat.log\"\n"
+                << "LogLevel = 9\n"
+                << "UseSHA1 = true\n"
+                << "AutoRegister = true\n"
+                << "HatID = 1000\n\n"
+                << "[Settings.Network]\n"
+                << "HatAddress = \"127.0.0.1:8000\"\n"
+                << "IntHatAddress = \"127.0.0.1:7999\"\n"
+                << "ProtocolVersion = 20\n\n"
+                << "[Settings.Status]\n"
+                << "PathPlayernum = \"playernum.txt\"\n"
+                << "PathStatus = \"playerstat.xml\"\n\n"
+                << "[Settings.SQL]\n"
+                << "# SQLite database file (tables are created automatically on startup).\n"
+                << "# For MySQL set Type = \"mysql\" along with Server, Login, Password, Database.\n"
+                << "Type = \"sqlite\"\n"
+                << "Database = \"redhat.db\"\n\n"
+                << "[Settings.Version]\n"
+                << "# Leave ExecutableCRC / LibraryCRC unset to accept any client build locally.\n"
+                << "# To enforce client verification, set comma-separated hex CRCs here.\n\n"
+                << "[Servers]\n"
+                << "server1.cfg\n";
+        hat_out.close();
+        if (!hat_out) {
+            return false;
+        }
+    }
+
+    return true;
+}
+#endif // A2TANGAR_HAT
+
 } // namespace
 #endif // !A2CLIENT
 
@@ -1717,6 +1854,12 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
     this->m_nCmdShow = nCmdShow;
 
 #ifndef A2CLIENT
+#ifdef A2TANGAR_HAT
+    if (!g_Cli.run_hat && !g_Cli.no_hat && !g_Cli.has_cfg &&
+        !FsIsRegularFile("redhat.cfg") && !FsIsRegularFile("server.cfg")) {
+        GenerateDefaultTangarConfigs();
+    }
+#endif
     if (!g_Cli.run_hat && !g_Cli.no_hat && !g_Cli.has_cfg &&
         FsIsRegularFile("redhat.cfg") && !FsIsRegularFile("server.cfg")) {
         g_Cli.run_hat = true;

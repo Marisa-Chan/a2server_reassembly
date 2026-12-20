@@ -1,4 +1,6 @@
+#include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -457,6 +459,42 @@ TEST(Sqlite_BackfillCirclesTreasuresAndRestoreRelics) {
     RestoreRelics(false);
     CHECK(Login_GetCharacter("alice", 1, 1, c1));
     CHECK_EQUAL(3u, c1.Bag.Items.size());
+}
+
+TEST(Sqlite_InitAutoCreatesTablesAndParentDir) {
+    const std::string saved_type = Config::SqlType;
+    const std::string saved_db = Config::SqlDatabase;
+
+    auto tick = std::chrono::steady_clock::now().time_since_epoch().count();
+    std::filesystem::path root_dir = std::filesystem::temp_directory_path() /
+        ("a2_sqlite_init_test_" + std::to_string(static_cast<uint64_t>(tick)));
+    std::filesystem::path db_file = root_dir / "nested" / "redhat.db";
+
+    struct Cleanup {
+        std::string type;
+        std::string db;
+        std::filesystem::path dir;
+        ~Cleanup() {
+            SQL_Close();
+            Config::SqlType = this->type;
+            Config::SqlDatabase = this->db;
+            std::error_code ec;
+            std::filesystem::remove_all(this->dir, ec);
+        }
+    } cleanup{saved_type, saved_db, root_dir};
+
+    Config::SqlType = "sqlite";
+    Config::SqlDatabase = db_file.string();
+
+    CHECK(SQL_Init());
+    CHECK(std::filesystem::exists(db_file));
+    CHECK(Login_Create("auto_user", "auto_pass"));
+    CHECK(Login_Exists("auto_user"));
+
+    // Re-opening an existing DB through SQL_Init is idempotent and preserves data.
+    SQL_Close();
+    CHECK(SQL_Init());
+    CHECK(Login_Exists("auto_user"));
 }
 
 } // namespace
