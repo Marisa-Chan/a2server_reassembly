@@ -10,16 +10,16 @@
 // the map already stays. The defaults are in no undo history there, nor here.
 import { g } from './globals.js';
 import { ButtonControl, ComboBox, DialogModel, EditControl, ListBox, RadioGroup, cAtoi } from './controls.js';
-import { copyText, textToString } from './bytes.js';
+import { copyText } from './bytes.js';
 import { dialogHost } from './entity_dialogs.js';
 import { newLogicItem, newTriggerEntry } from './model.js';
 import { formatEditorItemName } from './items.js';
-import { strcpyShown } from './text.js';
+import { fieldString, strcpyShown } from './text.js';
 
 // IsEditableParamName (editor_dialogs_scripts.cpp): "Const" and "<None>" stand for no
 // parameter the user fills in.
 function isEditableParamName(name) {
-    const text = textToString(name);
+    const text = fieldString(name);
     return text !== 'Const' && text !== '<None>';
 }
 
@@ -141,7 +141,7 @@ class ManagerDialog extends DialogModel {
         let slot = 0;
         for (let p = 0; p < 10; p++) {
             if (isEditableParamName(item.param_names[p])) {
-                this.controls[MA.LABEL_FIRST + slot].text = textToString(item.param_names[p]);
+                this.controls[MA.LABEL_FIRST + slot].text = fieldString(item.param_names[p]);
                 this.controls[MA.VALUE_FIRST + slot].text = String(item.values[p]);
                 slot++;
             }
@@ -156,7 +156,7 @@ class ManagerDialog extends DialogModel {
             const value = this.controls[MA.VALUE_FIRST + slot].text;
             for (let p = 0; p < 10; p++) {
                 if ((!editableOnly || isEditableParamName(item.param_names[p])) &&
-                    textToString(item.param_names[p]) === label) {
+                    fieldString(item.param_names[p]) === label) {
                     item.values[p] = cAtoi(value);
                 }
             }
@@ -170,12 +170,12 @@ class ManagerDialog extends DialogModel {
         for (const template of this.templates) {
             // The template as the LogicItem the editor keeps it by: its name a char[] field.
             const item = templateItem(template);
-            list.addString(textToString(item.name), item.type_id);
+            list.addString(fieldString(item.name), item.type_id);
         }
         const combo = this.controls[MA.COMBO_ITEMS];
         combo.limit(0x3F);
         this.items_ptr.forEach((item, listIdx) => {
-            const cbIdx = combo.addString(textToString(item.name));
+            const cbIdx = combo.addString(fieldString(item.name));
             if (listIdx === this.initial_sel) {
                 this.current.type_id = item.type_id;
                 this.current.id = item.id;
@@ -187,7 +187,7 @@ class ManagerDialog extends DialogModel {
                     this.current.param_types[p] = item.param_types[p];
                     this.current.values[p] = item.values[p];
                     if (isEditableParamName(item.param_names[p])) {
-                        this.controls[MA.LABEL_FIRST + slot].text = textToString(item.param_names[p]);
+                        this.controls[MA.LABEL_FIRST + slot].text = fieldString(item.param_names[p]);
                         this.controls[MA.VALUE_FIRST + slot].text = String(item.values[p]);
                         slot++;
                     }
@@ -215,7 +215,7 @@ class ManagerDialog extends DialogModel {
         combo.resetContent();
         let count = 0;
         for (const item of this.items_ptr) {
-            combo.addString(textToString(item.name), item.type_id);
+            combo.addString(fieldString(item.name), item.type_id);
             count++;
         }
         this.updateData(false);
@@ -262,7 +262,7 @@ class ManagerDialog extends DialogModel {
             this.current.param_types[p] = tmpl.param_types[p];
             this.current.values[p] = tmpl.values[p];
             if (isEditableParamName(tmpl.param_names[p])) {
-                this.controls[MA.VALUE_FIRST + valCtrl - 12].text = textToString(tmpl.param_names[p]);
+                this.controls[MA.VALUE_FIRST + valCtrl - 12].text = fieldString(tmpl.param_names[p]);
                 let value = tmpl.values[p];
                 const ptype = tmpl.param_types[p];
                 if (ptype === 2) {
@@ -281,7 +281,7 @@ class ManagerDialog extends DialogModel {
                 valCtrl++;
             }
         }
-        this.combo_text = textToString(tmpl.name);
+        this.combo_text = fieldString(tmpl.name);
         this.check_run_once = 1;
         this.updateData(false);
     }
@@ -297,7 +297,7 @@ class ManagerDialog extends DialogModel {
             if (item.id === this.current.id) {
                 copyText(item.name, this.current.name);
                 combo.deleteString(idx);
-                combo.insertString(idx, textToString(this.current.name));
+                combo.insertString(idx, fieldString(this.current.name));
                 this.storeSlots(item, true);
                 item.run_once = this.check_run_once;
             }
@@ -310,14 +310,14 @@ class ManagerDialog extends DialogModel {
                 this.check_run_once = item.run_once;
                 this.current.run_once = item.run_once;
                 copyText(this.current.name, item.name);
-                this.combo_text = textToString(item.name);
+                this.combo_text = fieldString(item.name);
                 let slot = 0;
                 for (let p = 0; p < 10; p++) {
                     copyText(this.current.param_names[p], item.param_names[p]);
                     this.current.param_types[p] = item.param_types[p];
                     this.current.values[p] = item.values[p];
                     if (isEditableParamName(item.param_names[p])) {
-                        this.controls[MA.LABEL_FIRST + slot].text = textToString(item.param_names[p]);
+                        this.controls[MA.LABEL_FIRST + slot].text = fieldString(item.param_names[p]);
                         this.controls[MA.VALUE_FIRST + slot].text = String(item.values[p]);
                         slot++;
                     }
@@ -346,7 +346,7 @@ class ManagerDialog extends DialogModel {
                 if ((ptype === 4 || ptype === 9) && item.values[p] < 10000 &&
                     this.map_ptr.findObjectById(item.values[p] >>> 0) === null) {
                     this.messages.push('Error: Unresolved unit ID=' + item.values[p] + ' in ' + this.word +
-                        ' [' + textToString(item.name) + ']');
+                        ' [' + fieldString(item.name) + ']');
                     errCount++;
                 }
             }
@@ -368,7 +368,7 @@ export class CheckManagerDialog extends ManagerDialog {
             if (item.id === this.current.id) {
                 copyText(item.name, this.current.name);
                 combo.deleteString(idx);
-                combo.insertString(idx, textToString(this.current.name));
+                combo.insertString(idx, fieldString(this.current.name));
                 this.storeSlots(item, false);
                 item.run_once = this.check_run_once;
             }
@@ -549,7 +549,7 @@ export class TriggersDialog extends DialogModel {
         const wanted = [ints[0], ints[1], ints[2], ints[3], ints[4], ints[5]];
         for (const item of this.checks_ptr) {
             for (let c = 0; c < 6; c++) {
-                const index = combos[c].addString(textToString(item.name), item.id);
+                const index = combos[c].addString(fieldString(item.name), item.id);
                 if (item.id === wanted[c]) {
                     combos[c].setCurSel(index);
                 }
@@ -571,7 +571,7 @@ export class TriggersDialog extends DialogModel {
         if (sel !== -1) {
             const item = this.instances_ptr[sel];
             this.current.ints[INST[slot]] = item.id;
-            this.inst_names[slot] = textToString(item.name);
+            this.inst_names[slot] = fieldString(item.name);
         }
         this.updateData(false);
     }
@@ -592,10 +592,10 @@ export class TriggersDialog extends DialogModel {
         for (const item of this.instances_ptr) {
             for (let k = 0; k < 4; k++) {
                 if (item.id === this.current.ints[INST[k]]) {
-                    this.inst_names[k] = textToString(item.name);
+                    this.inst_names[k] = fieldString(item.name);
                 }
             }
-            list.addString(textToString(item.name), item.type_id);
+            list.addString(fieldString(item.name), item.type_id);
         }
         const ints = this.current.ints;
         this.enable_check1 = (ints[0] === 0 && ints[1] === 0) ? 0 : 1;
@@ -606,12 +606,12 @@ export class TriggersDialog extends DialogModel {
         this.radio_op2 = ints[OP[1]];
         this.radio_op3 = ints[OP[2]];
         this.updateData(false);
-        this.trigger_name = textToString(this.current.name);
+        this.trigger_name = fieldString(this.current.name);
         this.populateCheckCombos();
         const combo = this.controls[TR.COMBO_TRIGGERS];
         combo.limit(0x7F);
         for (const trigger of triggers) {
-            combo.addString(textToString(trigger.name));
+            combo.addString(fieldString(trigger.name));
         }
         combo.setCurSel(this.active_trigger_idx);
     }
@@ -649,10 +649,10 @@ export class TriggersDialog extends DialogModel {
         for (const item of this.instances_ptr) {
             for (let k = 0; k < 4; k++) {
                 if (item.id === this.current.ints[INST[k]]) {
-                    this.inst_names[k] = textToString(item.name);
+                    this.inst_names[k] = fieldString(item.name);
                 }
             }
-            list.addString(textToString(item.name), item.type_id);
+            list.addString(fieldString(item.name), item.type_id);
         }
         this.updateData(false);
         this.resetCheckCombos();
@@ -702,7 +702,7 @@ export class TriggersDialog extends DialogModel {
         this.current.ints[RUN_ONCE] = this.check_run_once;
         this.active_trigger_idx = this.triggers_ptr.push(copyTriggerEntry(this.current)) - 1;
         const combo = this.controls[TR.COMBO_TRIGGERS];
-        combo.addString(textToString(this.current.name));
+        combo.addString(fieldString(this.current.name));
         this.updateData(false);
         combo.setCurSel(this.active_trigger_idx);
     }
@@ -721,7 +721,7 @@ export class TriggersDialog extends DialogModel {
         }
         if (triggerNameDirty !== 0) {
             combo.deleteString(this.active_trigger_idx);
-            combo.insertString(this.active_trigger_idx, textToString(this.current.name));
+            combo.insertString(this.active_trigger_idx, fieldString(this.current.name));
             triggerNameDirty = 0;
         }
         this.current = copyTriggerEntry(triggers[newSel]);
@@ -732,7 +732,7 @@ export class TriggersDialog extends DialogModel {
         for (const item of this.instances_ptr) {
             for (let k = 0; k < 4; k++) {
                 if (this.current.ints[INST[k]] === item.id) {
-                    this.inst_names[k] = textToString(item.name);
+                    this.inst_names[k] = fieldString(item.name);
                     found[k] = true;
                 }
             }
@@ -765,7 +765,7 @@ export class TriggersDialog extends DialogModel {
         for (const item of this.instances_ptr) {
             for (let k = 0; k < 4; k++) {
                 if (this.current.ints[INST[k]] === item.id) {
-                    this.inst_names[k] = textToString(item.name);
+                    this.inst_names[k] = fieldString(item.name);
                 }
             }
         }
@@ -779,7 +779,7 @@ export class TriggersDialog extends DialogModel {
         this.enable_check1 = (ints[0] === 0 && ints[1] === 0) ? 0 : 1;
         this.enable_check2 = (ints[2] === 0 && ints[3] === 0) ? 0 : 1;
         this.enable_check3 = (ints[4] === 0 && ints[5] === 0) ? 0 : 1;
-        this.trigger_name = textToString(this.current.name);
+        this.trigger_name = fieldString(this.current.name);
         this.check_run_once = ints[RUN_ONCE];
         this.radio_op1 = ints[OP[0]];
         this.radio_op2 = ints[OP[1]];
@@ -1004,7 +1004,7 @@ export class PointerInfoDialog extends DialogModel {
         const list = this.controls[PI.CHECKS];
         if (this.checks_ptr !== null) {
             this.checks_ptr.forEach((item, idx) => {
-                const index = list.addString(textToString(item.name), idx);
+                const index = list.addString(fieldString(item.name), idx);
                 if (idx === g.defaultPointer.instance_id) {
                     list.topIndex = index;
                     list.setCurSel(index);

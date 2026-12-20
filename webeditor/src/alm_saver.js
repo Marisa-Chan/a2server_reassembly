@@ -1,7 +1,8 @@
 // The two .alm writers: MapDataBase::SaveMapSimple (editor: 428070) and SaveMap (editor: 4283c0).
 // Both work on the map in place exactly as the editor does: the border strip of the tile plane
 // is copied from the last tile, the 0x4000 flags are cleared, and the full save prunes.
-import { ByteWriter, textToString, idiv } from './bytes.js';
+import { ByteWriter, idiv } from './bytes.js';
+import { fieldString } from './text.js';
 import { Unit, Structure, Bridge, Backpack } from './model.js';
 import { g, isInn, isPointer, isShop } from './globals.js';
 
@@ -152,8 +153,8 @@ export function saveMap(map) {
                 if (seenGroups[gi] === obj.group_id) {
                     if (seenGroupPlayers[gi] !== obj.player) {
                         map.messages.push('WARNING!\nUnit ID=' + obj.id + ' in group #' + obj.group_id +
-                            ' have incorrect player\n("' + textToString(playerOf(obj).name) + '" instead of "' +
-                            textToString(seenGroupPlayers[gi].name) + '")');
+                            ' have incorrect player\n("' + fieldString(playerOf(obj).name) + '" instead of "' +
+                            fieldString(seenGroupPlayers[gi].name) + '")');
                     }
                     foundGroup = true;
                     break;
