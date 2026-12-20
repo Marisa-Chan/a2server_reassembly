@@ -1200,9 +1200,50 @@ function panBy(event) {
     pan = { x: event.clientX - dx, y: event.clientY - dy };
 }
 
+// A right-click on the canvas may open a modal <dialog> on pointerdown or pointerup before
+// Windows dispatches the matching contextmenu event, redirecting contextmenu onto the dialog.
+// Suppress that single contextmenu without blocking right-click inside dialogs afterwards.
+let suppressContextMenu = false;
+let suppressContextMenuTimer = 0;
+
+function armContextMenuSuppression() {
+    suppressContextMenu = true;
+    if (suppressContextMenuTimer !== 0) {
+        clearTimeout(suppressContextMenuTimer);
+        suppressContextMenuTimer = 0;
+    }
+}
+
+function releaseContextMenuSuppression() {
+    if (!suppressContextMenu) {
+        return;
+    }
+    if (suppressContextMenuTimer !== 0) {
+        clearTimeout(suppressContextMenuTimer);
+    }
+    suppressContextMenuTimer = setTimeout(() => {
+        suppressContextMenu = false;
+        suppressContextMenuTimer = 0;
+    }, 50);
+}
+
+window.addEventListener('contextmenu', (event) => {
+    if (suppressContextMenu) {
+        event.preventDefault();
+        suppressContextMenu = false;
+        if (suppressContextMenuTimer !== 0) {
+            clearTimeout(suppressContextMenuTimer);
+            suppressContextMenuTimer = 0;
+        }
+    }
+}, true);
+
 canvas.addEventListener('pointerdown', (event) => {
     // The middle button's own action on the page is the browser's autoscroll.
     event.preventDefault();
+    if (event.button === 2) {
+        armContextMenuSuppression();
+    }
     try {
         canvas.setPointerCapture(event.pointerId);
     } catch (error) {
@@ -1223,6 +1264,9 @@ canvas.addEventListener('pointermove', (event) => {
 const endPointer = (event) => {
     pan = null;
     canvas.classList.remove('panning');
+    if (event.button === 2) {
+        releaseContextMenuSuppression();
+    }
     if (event.type !== 'lostpointercapture') {
         dispatchMouse(event);
     }
@@ -1232,6 +1276,7 @@ canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('lostpointercapture', () => {
     pan = null;
     canvas.classList.remove('panning');
+    releaseContextMenuSuppression();
     releaseMouse();
 });
 canvas.addEventListener('pointerleave', () => {
