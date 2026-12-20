@@ -564,70 +564,70 @@ public:
     int PlayIntroVideos(); // 492193 (client: 4969e3)
 
 public:
-    int32_t has_focus;
-    int32_t console_active;
-    void (*music_update_proc)();
-    MusicPlayer* music_player;
-    CVisualObject* vis_root;
-    VisPlayingArea* vis_map_context; // 0xd0
-    VisRightPanel* vis_right_panel; //0xd4
-    VisMiniMap* vis_minimap;
-    VisOrderToolbar* vis_ordertoolbar;
-    VisCharInfo* vis_charinfo;
-    VisSideStatus* vis_sidestatus;
-    VisBagInventory* vis_invtype1;
-    VisSpellBook* vis_spellbook;
-    VisGlobalMap* vis_globalmap;
-    VisMainMenu* vis_mainmenu;
-    VisShop* vis_shop;
-    VisShopDruid* vis_shopdruid;
-    VisShopKaarg* vis_shopkaarg;
-    VisTav* vis_tav;
-    VisTavDruid* vis_tavdruid;
-    VisTavKaarg* vis_tavkaarg;
-    VisTown* vis_town;
-    VisTownDruid* vis_towndruid;
-    VisTownKaarg* vis_townkaarg;
-    VisFameHall* vis_famehall;
-    VisDropGold* vis_dropgold;
-    VisScreen* vis_missionfailed;
-    VisConfirmMenu* vis_2action;
-    VisScreen* gap_0x12c;
-    VisCredits* vis_credits;
-    VisLogoWnd* vis_logownd;
-    VisChatBar* vis_1200;
-    LoadGameWindow* vis_loadgame;
-    SaveGameWindow* vis_savegame;
-    VisMessageBox* vis_msgbox;
+    int32_t has_focus = 0;
+    int32_t console_active = 0;
+    void (*music_update_proc)() = nullptr;
+    MusicPlayer* music_player = nullptr;
+    CVisualObject* vis_root = nullptr;
+    VisPlayingArea* vis_map_context = nullptr; // 0xd0
+    VisRightPanel* vis_right_panel = nullptr; //0xd4
+    VisMiniMap* vis_minimap = nullptr;
+    VisOrderToolbar* vis_ordertoolbar = nullptr;
+    VisCharInfo* vis_charinfo = nullptr;
+    VisSideStatus* vis_sidestatus = nullptr;
+    VisBagInventory* vis_invtype1 = nullptr;
+    VisSpellBook* vis_spellbook = nullptr;
+    VisGlobalMap* vis_globalmap = nullptr;
+    VisMainMenu* vis_mainmenu = nullptr;
+    VisShop* vis_shop = nullptr;
+    VisShopDruid* vis_shopdruid = nullptr;
+    VisShopKaarg* vis_shopkaarg = nullptr;
+    VisTav* vis_tav = nullptr;
+    VisTavDruid* vis_tavdruid = nullptr;
+    VisTavKaarg* vis_tavkaarg = nullptr;
+    VisTown* vis_town = nullptr;
+    VisTownDruid* vis_towndruid = nullptr;
+    VisTownKaarg* vis_townkaarg = nullptr;
+    VisFameHall* vis_famehall = nullptr;
+    VisDropGold* vis_dropgold = nullptr;
+    VisScreen* vis_missionfailed = nullptr;
+    VisConfirmMenu* vis_2action = nullptr;
+    VisScreen* gap_0x12c = nullptr;
+    VisCredits* vis_credits = nullptr;
+    VisLogoWnd* vis_logownd = nullptr;
+    VisChatBar* vis_1200 = nullptr;
+    LoadGameWindow* vis_loadgame = nullptr;
+    SaveGameWindow* vis_savegame = nullptr;
+    VisMessageBox* vis_msgbox = nullptr;
     SaveFileInfo last_save_info;
-    std::vector<DiplomacyEntry*>* diplomacy_entries;
-    VisScreen* net_dialog;
-    VisConnectionDlg* vis_connectiondlg;
+    std::vector<DiplomacyEntry*>* diplomacy_entries = nullptr;
+    VisScreen* net_dialog = nullptr;
+    VisConnectionDlg* vis_connectiondlg = nullptr;
     AvailNetSession net_sessions;
-    int32_t last_protocol;
-    VisCharGen* vis_chargen;
-    VisCharSelect* vis_charsel;
-    VisStartGame* vis_startgame; //0x374
-    VisNetMapSelection* vis_netmapsel; // BigStruct1*
-    VisHatBrowserDlg* vis_hatbrowser;
+    int32_t last_protocol = 0;
+    VisCharGen* vis_chargen = nullptr;
+    VisCharSelect* vis_charsel = nullptr;
+    VisStartGame* vis_startgame = nullptr; //0x374
+    VisNetMapSelection* vis_netmapsel = nullptr; // BigStruct1*
+    VisHatBrowserDlg* vis_hatbrowser = nullptr;
     PhoneBook phone_book; //380
     ComSettings com_settings; //39c
     std::string last_ip; //3b0
     HatSettings hat_settings; //3b4 (client build: 0x20 bytes — the "extra dword" is HatSettings::team)
-    VisScreen* vis_serverscreen; // server 0x3d0 / client 0x3d4
-    VisScreen* vis_cutscenes; // server 0x3d4 / client 0x3d8
-    VisFameDocument* vis_famedocument; // server 0x3d8 / client 0x3dc
-    VisScreen* vis_msgbox_list; // server 0x3dc / client 0x3e0
+    VisScreen* vis_serverscreen = nullptr; // server 0x3d0 / client 0x3d4
+    VisScreen* vis_cutscenes = nullptr; // server 0x3d4 / client 0x3d8
+    VisFameDocument* vis_famedocument = nullptr; // server 0x3d8 / client 0x3dc
+    VisScreen* vis_msgbox_list = nullptr; // server 0x3dc / client 0x3e0
     NetSessionInfo net_session; // server 0x3e0 / client 0x3e4
-    int32_t in_famehall_mission;
-    int32_t mission_failed_reported;
-    int32_t local_game;
-    int32_t pending_game_mode;
+    int32_t in_famehall_mission = 0;
+    int32_t mission_failed_reported = 0;
+    int32_t local_game = 0;
+    int32_t pending_game_mode = 0;
 
-    TokenEntry* drag_entry;
-    int32_t drag_src_slot;
-    int32_t drag_src_tab;
-    CCursor* item_cursor;
+    TokenEntry* drag_entry = nullptr;
+    int32_t drag_src_slot = -1;
+    int32_t drag_src_tab = 0;
+    CCursor* item_cursor = nullptr;
 
     DialogMask dialogsMask;
     int32_t serverLoopCounter;

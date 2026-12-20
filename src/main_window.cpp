@@ -4208,12 +4208,17 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             }
             if (scr->GetCloseCode() == VIS_MSG_BOX_OK) {
                 this->m_GameSession.RefreshCharacterRosterFiles(0);
+                bool matched_roster_entry = false;
                 for (int32_t i = 0; i < IntSize(this->m_GameSession.characterRosterHatId); i++) {
                     const HatCharId& hid = this->m_GameSession.characterRosterHatId[i];
                     if (hid.id1 == this->m_GameSession.sessionKeyPart1 && hid.id2 == this->m_GameSession.sessionKeyPart2) {
                         this->m_GameSession.LoadCharacterRosterEntry(i);
+                        matched_roster_entry = true;
                         break;
                     }
+                }
+                if (!matched_roster_entry) {
+                    this->m_GameSession.selectedCharacterRosterFileIndex = -1;
                 }
                 this->PostMessage(MAIN_MSG_CONNECT_ADDRESS, 0, 0);
             } else {
@@ -6356,10 +6361,13 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
     g_GameStatusCode = SESSION_ERROR_NONE;
 
     MainWindow* wnd = GetMainWindow();
+    const bool has_roster_file =
+        this->selectedCharacterRosterFileIndex >= 0 &&
+        this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterFilePaths);
 #ifndef A2CLIENT
-    if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE && has_roster_file) {
 #else
-    if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE && (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0)) {
+    if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE && (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0) && has_roster_file) {
 #endif
         wnd->vis_map_context->SendRequestUnitUpdateFile((this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]).c_str());
     } else {
@@ -6453,7 +6461,10 @@ void CGameSession::ResetCharacter() {
         this->shortcuts[i].ToBuffer(&bufpos);
     }
     
-    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &local_40, &local_74, wnd->vis_map_context->kill_stats.data(), &g_Director->packets.packet_unit_state_vec, nullptr, buffer, bufpos - buffer);
+    if (this->selectedCharacterRosterFileIndex >= 0 &&
+        this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterFilePaths)) {
+        WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &local_40, &local_74, wnd->vis_map_context->kill_stats.data(), &g_Director->packets.packet_unit_state_vec, nullptr, buffer, bufpos - buffer);
+    }
 }
 
 
@@ -6822,18 +6833,27 @@ void CGameSession::SetNameAndColor(char* name) {
     clan = StrLeft(clan, 11);
     strcpy(unit->clan_name, clan.c_str());
 
-    this->characterRosterNames[this->selectedCharacterRosterFileIndex] = unit->unit_name;
+    std::string full_name = unit->unit_name;
     if (unit->clan_name[0] != '\0') {
-        this->characterRosterNames[this->selectedCharacterRosterFileIndex] += '|';
-        this->characterRosterNames[this->selectedCharacterRosterFileIndex] += unit->clan_name;
+        full_name += '|';
+        full_name += unit->clan_name;
     }
 
-    strcpy(this->character_name, this->characterRosterNames[this->selectedCharacterRosterFileIndex].c_str());
+    strcpy(this->character_name, full_name.c_str());
+
+    if (this->selectedCharacterRosterFileIndex < 0 ||
+        this->selectedCharacterRosterFileIndex >= IntSize(this->characterRosterFilePaths)) {
+        return;
+    }
+
+    if (this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterNames)) {
+        this->characterRosterNames[this->selectedCharacterRosterFileIndex] = full_name;
+    }
 
     FileSectionBasicInfo info;
     memcpy(&info, &this->sessionKeyPart1, 8);
     info.hat_id = this->hat_id;
-    strcpy(info.nick, this->characterRosterNames[this->selectedCharacterRosterFileIndex].c_str());
+    strcpy(info.nick, full_name.c_str());
     info.character_class = (uint8_t)this->type;
     this->face = unit->face;
     info.picture = (uint8_t)this->face;
@@ -6890,7 +6910,10 @@ void CGameSession::AutosaveCharacter() {
     stats.experience[3] = unit->experience_per_sphere[3];
     stats.experience[4] = unit->experience_per_sphere[4];
 
-    WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &info, &stats, nullptr, nullptr, nullptr, nullptr, 0);
+    if (this->selectedCharacterRosterFileIndex >= 0 &&
+        this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterFilePaths)) {
+        WritePlayerFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str(), &info, &stats, nullptr, nullptr, nullptr, nullptr, 0);
+    }
 
     this->last_autosave_tick = GetTicksMs();
 }
@@ -6899,6 +6922,11 @@ void CGameSession::AutosaveCharacter() {
 void CGameSession::SaveShortcuts() {
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
+        return;
+    }
+
+    if (this->selectedCharacterRosterFileIndex < 0 ||
+        this->selectedCharacterRosterFileIndex >= IntSize(this->characterRosterFilePaths)) {
         return;
     }
 
@@ -6916,15 +6944,21 @@ void CGameSession::SaveShortcuts() {
 
 // 493cd8 (client: 4986a3)
 void CGameSession::DeleteSelectedCharacter() {
+    if (this->selectedCharacterRosterFileIndex < 0 ||
+        this->selectedCharacterRosterFileIndex >= IntSize(this->characterRosterFilePaths)) {
+        return;
+    }
+
 #ifdef A2CLIENT
     MainWindow* mwnd = GetMainWindow();
-    if (mwnd->hat_settings.ishat && mwnd->net_session.internet_game) {
-        HatCharId hid = characterRosterHatId[selectedCharacterRosterFileIndex];
+    if (mwnd->hat_settings.ishat && mwnd->net_session.internet_game &&
+        this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterHatId)) {
+        HatCharId hid = this->characterRosterHatId[this->selectedCharacterRosterFileIndex];
         g_Director->net_local.SendHatCharRequest(hid);
 
-        for (int i = 0; i < IntSize(hat_char_ids); i++) {
-            if (hid.id == hat_char_ids[i].id) {
-                VecRemoveAt(hat_char_ids, i);
+        for (int i = 0; i < IntSize(this->hat_char_ids); i++) {
+            if (hid.id == this->hat_char_ids[i].id) {
+                VecRemoveAt(this->hat_char_ids, i);
                 break;
             }
         }
@@ -6948,8 +6982,14 @@ void CGameSession::SaveKillStats() {
         return;
     }
 
-    if (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 && mwnd->hat_settings.deathmatch != 0)
+    if (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 && mwnd->hat_settings.deathmatch != 0) {
         return;
+    }
+
+    if (this->selectedCharacterRosterFileIndex < 0 ||
+        this->selectedCharacterRosterFileIndex >= IntSize(this->characterRosterFilePaths)) {
+        return;
+    }
 
     VisPlayingArea* map = mwnd->vis_map_context;
     map->GetMyUnit();
@@ -6975,7 +7015,8 @@ void CGameSession::SetCharacterStats(int32_t body, int32_t reaction, int32_t min
 
 // 420070 (client: 420ca0)
 std::string CGameSession::GetSelectedRosterPath() {
-    if (this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterFilePaths)) {
+    if (this->selectedCharacterRosterFileIndex >= 0 &&
+        this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterFilePaths)) {
         return this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex];
     }
     return std::string();

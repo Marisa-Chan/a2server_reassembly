@@ -165,6 +165,10 @@ void VisPlayingArea::CloseHatOverlays() {
             } else if (child == wnd->vis_serverscreen) {
                 wnd->vis_serverscreen = nullptr;
             }
+            auto popup_it = std::find(wnd->owned_popups.begin(), wnd->owned_popups.end(), child);
+            if (popup_it != wnd->owned_popups.end()) {
+                wnd->owned_popups.erase(popup_it);
+            }
             wnd->dialogsMask &= ~DIALOG_MASK_POPUP;
 
             // Drop any already-queued MAIN_MSG_CHILD_CLOSED for `child` so OnChildScreenClosed
@@ -1319,7 +1323,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 #endif
                         {
                             std::string fname = wnd->m_GameSession.GetSelectedRosterPath();
-                            WritePlayerFile(fname.c_str(), nullptr, nullptr, nullptr, packet_state, nullptr, nullptr, 0);
+                            if (!fname.empty()) {
+                                WritePlayerFile(fname.c_str(), nullptr, nullptr, nullptr, packet_state, nullptr, nullptr, 0);
+                            }
                         }
                     }
                 }
@@ -1468,7 +1474,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 #endif
                             {
                                 std::string fname = wnd->m_GameSession.GetSelectedRosterPath();
-                                WritePlayerFile(fname.c_str(), nullptr, nullptr, nullptr, nullptr, packet_state, nullptr, 0);
+                                if (!fname.empty()) {
+                                    WritePlayerFile(fname.c_str(), nullptr, nullptr, nullptr, nullptr, packet_state, nullptr, 0);
+                                }
                             }
                         }
 
