@@ -516,8 +516,7 @@ bool CL_Login(Client* conn, Packet& pack)
     if(conn->Version >= 20)
     {
         uint32_t prc_allods2_exe = *(uint32_t*)(datatmp);
-        uint32_t prc_a2mgr_dll = *(uint32_t*)(datatmp + 0x04);
-        // 0x08 --- patch_res, 0x0c --- world_res, 0x10 --- graphics_res.
+        // 0x03 --- a2mgr.dll, 0x08 --- patch_res, 0x0c --- world_res, 0x10 --- graphics_res.
         uint32_t prc_sessid = *(uint32_t*)(datatmp + 0x14);
 
         uint32_t lrc_sessid = prc_sessid ^ 0xDEADBEEF;
@@ -539,7 +538,7 @@ bool CL_Login(Client* conn, Packet& pack)
         }
 
         uint32_t lrc_allods2_exe = prc_allods2_exe ^ net_key;
-        uint32_t lrc_a2mgr_dll = (prc_a2mgr_dll - lrc_allods2_exe) ^ net_key;
+        // uint32_t lrc_a2mgr_dll = (prc_a2mgr_dll - lrc_allods2_exe) ^ net_key;
         // uint32_t lrc_patch_res = prc_patch_res ^ lrc_a2mgr_dll;
         // uint32_t lrc_world_res = (prc_world_res + lrc_patch_res) ^ net_key;
         // uint32_t lrc_graphics_res = (prc_graphics_res ^ net_key) - lrc_allods2_exe;
