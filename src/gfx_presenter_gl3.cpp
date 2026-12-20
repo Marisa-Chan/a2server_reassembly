@@ -11,6 +11,9 @@
 #include <cstring>
 #include <vector>
 
+#include "gfx_terrain_gl3.h"
+#include "gfx_sprite_gl3.h"
+
 // OpenGL 3.3 Presenter (shader-based, PBO + GPU RGB565 conversion).
 // Uses SDL to create the OpenGL 3.3 core context.
 class OpenGL3Presenter final : public IGfxPresenter {
@@ -40,8 +43,11 @@ private:
     bool initialized_ = false;
     GLuint program_ = 0;
     GLuint cursor_program_ = 0;
+    GLuint terrain_program_ = 0;
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
+    GLuint terrain_vao_ = 0;
+    GLuint terrain_vbo_ = 0;
     GLuint texture_ = 0;
     GLuint cursor_tex_ = 0;
     int32_t cursor_tex_w_ = 0;
@@ -57,6 +63,9 @@ private:
     int32_t rgba_buf_w_ = 0;
     int32_t rgba_buf_h_ = 0;
     uint8_t* rgba_buf_ = nullptr;
+
+    GLint terrain_tex_loc_ = -1;
+    GLint opacity_loc_ = -1;
 
     static const char* kVertexShader;
     static const char* kFragmentShader;
@@ -88,10 +97,13 @@ private:
     PFNGLUSEPROGRAMPROC              glUseProgram_              = nullptr;
     PFNGLGETUNIFORMLOCATIONPROC      glGetUniformLocation_      = nullptr;
     PFNGLUNIFORM1IPROC               glUniform1i_               = nullptr;
+    PFNGLUNIFORM1FPROC               glUniform1f_               = nullptr;
     PFNGLUNIFORM4FPROC               glUniform4f_               = nullptr;
     PFNGLDELETESHADERPROC            glDeleteShader_            = nullptr;
     PFNGLDELETEPROGRAMPROC           glDeleteProgram_           = nullptr;
     PFNGLACTIVETEXTUREPROC           glActiveTexture_           = nullptr;
+    PFNGLBINDFRAMEBUFFERPROC         glBindFramebuffer_         = nullptr;
+
 };
 
 // -------------------------------------------------------------------
@@ -104,6 +116,8 @@ OpenGL3Presenter::OpenGL3Presenter()
     , program_(0)
     , vao_(0)
     , vbo_(0)
+    , terrain_vao_(0)
+    , terrain_vbo_(0)
     , texture_(0)
     , cur_pbo_(0)
     , initialized_(false)
@@ -186,10 +200,12 @@ bool OpenGL3Presenter::Init() {
     glUseProgram_              = (PFNGLUSEPROGRAMPROC)         SDL_GL_GetProcAddress("glUseProgram");
     glGetUniformLocation_      = (PFNGLGETUNIFORMLOCATIONPROC) SDL_GL_GetProcAddress("glGetUniformLocation");
     glUniform1i_               = (PFNGLUNIFORM1IPROC)           SDL_GL_GetProcAddress("glUniform1i");
+    glUniform1f_               = (PFNGLUNIFORM1FPROC)           SDL_GL_GetProcAddress("glUniform1f");
     glUniform4f_               = (PFNGLUNIFORM4FPROC)           SDL_GL_GetProcAddress("glUniform4f");
     glDeleteShader_            = (PFNGLDELETESHADERPROC)       SDL_GL_GetProcAddress("glDeleteShader");
     glDeleteProgram_           = (PFNGLDELETEPROGRAMPROC)      SDL_GL_GetProcAddress("glDeleteProgram");
     glActiveTexture_           = (PFNGLACTIVETEXTUREPROC)      SDL_GL_GetProcAddress("glActiveTexture");
+    glBindFramebuffer_         = (PFNGLBINDFRAMEBUFFERPROC)    SDL_GL_GetProcAddress("glBindFramebuffer");
 
     // ----- Vertex shader source (fullscreen quad) -----
     static const char* kVertexShader =
@@ -208,13 +224,18 @@ bool OpenGL3Presenter::Init() {
         "in vec2 v_uv;\n"
         "out vec4 fragColor;\n"
         "uniform sampler2D tex;\n"
+        "uniform float u_opacity;\n"
         "void main() {\n"
         "    float raw = texture(tex, v_uv).r * 65535.0;\n"
         "    int p = int(raw + 0.5);\n"
         "    int r = (p >> 11) & 31;\n"
         "    int g = (p >> 5)  & 63;\n"
         "    int b = p         & 31;\n"
-        "    fragColor = vec4(float(r) / 31.0, float(g) / 63.0, float(b) / 31.0, 1.0);\n"
+        "    vec3 c = vec3(float(r) / 31.0, float(g) / 63.0, float(b) / 31.0);\n"
+        // Key-color transparency: pure black = empty background -> transparent,
+        // so the GPU terrain below shows through. Units/UI stay opaque.
+        "    float a = (r == 0 && g == 0 && b == 0) ? 0.0 : 1.0;\n"
+        "    fragColor = vec4(c, a);\n"
         "}\n";
 
     // ----- Compile and link shaders -----
@@ -285,6 +306,115 @@ bool OpenGL3Presenter::Init() {
         Shutdown();
         return false;
     }
+
+    // ----- Get uniform locations for program_ -----
+    opacity_loc_ = glGetUniformLocation_(program_, "u_opacity");
+
+    // ----- Terrain background shader (RGBA8 -> RGB) -----
+    static const char* kTerrainVertexShader =
+        "#version 330 core\n"
+        "layout(location = 0) in vec2 pos;\n"
+        "layout(location = 1) in vec2 uv;\n"
+        "out vec2 v_uv;\n"
+        "void main() {\n"
+        "    gl_Position = vec4(pos, 0.0, 1.0);\n"
+        "    v_uv = uv;\n"
+        "}\n";
+
+    static const char* kTerrainFragmentShader =
+        "#version 330 core\n"
+        "in vec2 v_uv;\n"
+        "out vec4 fragColor;\n"
+        "uniform sampler2D tex;\n"
+        "void main() {\n"
+        // Terrain FBO row 0 = bottom (rendered via gl_Position), but the shared
+        // quad maps v=0 to the top of the screen (compose_buf convention).
+        // Flip V so the terrain is not upside-down.
+        "    fragColor = vec4(texture(tex, vec2(v_uv.x, 1.0 - v_uv.y)).rgb, 1.0);\n"
+        "}\n";
+
+    GLuint tvs = glCreateShader_(GL_VERTEX_SHADER);
+    glShaderSource_(tvs, 1, &kTerrainVertexShader, nullptr);
+    glCompileShader_(tvs);
+    ok = 0;
+    glGetShaderiv_(tvs, GL_COMPILE_STATUS, &ok);
+    if (ok != GL_TRUE) {
+        GLint len = 0;
+        glGetShaderiv_(tvs, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1);
+        glGetShaderInfoLog_(tvs, len > 0 ? len : 1, nullptr, log.data());
+#ifdef A2CLIENT
+        log_format("Presenter: terrain vertex shader compile log:\n%s\n", log.data());
+#endif
+        glDeleteShader_(tvs);
+        Shutdown();
+        return false;
+    }
+
+    GLuint tfs = glCreateShader_(GL_FRAGMENT_SHADER);
+    glShaderSource_(tfs, 1, &kTerrainFragmentShader, nullptr);
+    glCompileShader_(tfs);
+    ok = 0;
+    glGetShaderiv_(tfs, GL_COMPILE_STATUS, &ok);
+    if (ok != GL_TRUE) {
+        GLint len = 0;
+        glGetShaderiv_(tfs, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1);
+        glGetShaderInfoLog_(tfs, len > 0 ? len : 1, nullptr, log.data());
+#ifdef A2CLIENT
+        log_format("Presenter: terrain fragment shader compile log:\n%s\n", log.data());
+#endif
+        glDeleteShader_(tvs);
+        glDeleteShader_(tfs);
+        Shutdown();
+        return false;
+    }
+
+    terrain_program_ = glCreateProgram_();
+    if (terrain_program_ == 0) {
+#ifdef A2CLIENT
+        log_format("Presenter: glCreateProgram (terrain) failed\n");
+#endif
+        glDeleteShader_(tvs);
+        glDeleteShader_(tfs);
+        Shutdown();
+        return false;
+    }
+
+    glAttachShader_(terrain_program_, tvs);
+    glAttachShader_(terrain_program_, tfs);
+    glLinkProgram_(terrain_program_);
+    ok = 0;
+    glGetProgramiv_(terrain_program_, GL_LINK_STATUS, &ok);
+    glDeleteShader_(tvs);
+    glDeleteShader_(tfs);
+    if (ok != GL_TRUE) {
+        GLint len = 0;
+        glGetProgramiv_(terrain_program_, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1);
+        glGetProgramInfoLog_(terrain_program_, len > 0 ? len : 1, nullptr, log.data());
+#ifdef A2CLIENT
+        log_format("Presenter: terrain program link log:\n%s\n", log.data());
+#endif
+        glDeleteProgram_(terrain_program_);
+        terrain_program_ = 0;
+        Shutdown();
+        return false;
+    }
+
+    terrain_tex_loc_ = glGetUniformLocation_(terrain_program_, "tex");
+
+    // ----- VAO for terrain fullscreen quad (a_cid at location 0) -----
+    float terrain_quad_cid[] = { 0.0f, 1.0f, 2.0f, 3.0f };
+    glGenVertexArrays_(1, &terrain_vao_);
+    glBindVertexArray_(terrain_vao_);
+    glGenBuffers_(1, &terrain_vbo_);
+    glBindBuffer_(GL_ARRAY_BUFFER, terrain_vbo_);
+    glBufferData_(GL_ARRAY_BUFFER, sizeof(terrain_quad_cid), terrain_quad_cid, GL_STATIC_DRAW);
+    glEnableVertexAttribArray_(0);
+    glVertexAttribPointer_(0, 1, GL_FLOAT, GL_FALSE, sizeof(float), reinterpret_cast<void*>(0));
+    glBindVertexArray_(0);
+    glBindBuffer_(GL_ARRAY_BUFFER, 0);
 
     // ----- Cursor overlay shader (premultiplied ARGB8888 / BGRA quad) -----
     static const char* kCursorVertexShader =
@@ -380,6 +510,18 @@ bool OpenGL3Presenter::Init() {
     rgba_buf_h_ = 0;
     rgba_buf_ = nullptr;
 
+    // Initialize the shader-based terrain renderer (rawgl3).  It shares the
+    // same OpenGL 3.3 context and loads its own shaders / VAO / FBO here.
+    if (!GetTerrainGL3().Init()) {
+        // Non-fatal: terrain falls back to the software renderer if GL init fails.
+    }
+
+    // Initialize the shader-based sprite renderer.  Must be called before any
+    // DrawSprite/DrawShadow calls, otherwise GL function pointers are null.
+    if (!GetSpriteGL3().Init()) {
+        // Non-fatal: sprites fall back to the software renderer if GL init fails.
+    }
+
     initialized_ = true;
     return true;
 }
@@ -391,11 +533,19 @@ void OpenGL3Presenter::Shutdown() {
 
     if (g_sdl_window != nullptr && this->sdl_gl_context_ != nullptr &&
         SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
+        GetSpriteGL3().Shutdown();
+        GetTerrainGL3().Shutdown();
         if (this->vao_ != 0) {
             this->glDeleteVertexArrays_(1, &this->vao_);
         }
         if (this->vbo_ != 0) {
             this->glDeleteBuffers_(1, &this->vbo_);
+        }
+        if (this->terrain_vao_ != 0) {
+            this->glDeleteVertexArrays_(1, &this->terrain_vao_);
+        }
+        if (this->terrain_vbo_ != 0) {
+            this->glDeleteBuffers_(1, &this->terrain_vbo_);
         }
         if (this->texture_ != 0) {
             glDeleteTextures(1, &this->texture_);
@@ -408,6 +558,9 @@ void OpenGL3Presenter::Shutdown() {
         }
         if (this->program_ != 0) {
             this->glDeleteProgram_(this->program_);
+        }
+        if (this->terrain_program_ != 0) {
+            this->glDeleteProgram_(this->terrain_program_);
         }
         if (this->cursor_program_ != 0) {
             this->glDeleteProgram_(this->cursor_program_);
@@ -426,6 +579,8 @@ void OpenGL3Presenter::Shutdown() {
 
     this->vao_ = 0;
     this->vbo_ = 0;
+    this->terrain_vao_ = 0;
+    this->terrain_vbo_ = 0;
     this->texture_ = 0;
     this->cursor_tex_ = 0;
     this->cursor_tex_w_ = 0;
@@ -433,6 +588,7 @@ void OpenGL3Presenter::Shutdown() {
     this->cursor_tex_id_ = 0;
     this->pbos_[0] = this->pbos_[1] = 0;
     this->program_ = 0;
+    this->terrain_program_ = 0;
     this->cursor_program_ = 0;
 
     this->tex_w_ = 0;
@@ -503,21 +659,47 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
 
     glViewport(0, 0, dst_w, dst_h);
 
-    this->glUseProgram_(this->program_);
-    GLint tex_loc = this->glGetUniformLocation_(this->program_, "tex");
-    if (tex_loc >= 0) {
-        this->glUniform1i_(tex_loc, 0);
+    // Pass 1: draw terrain_texture (RGBA8) as background.
+    GLuint terrain_tex = GetTerrainGL3().terrain_texture();
+    bool terrain_ready = (terrain_tex != 0 && GetTerrainGL3().initialized() && this->terrain_program_ != 0);
+    if (terrain_ready) {
+        this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        this->glUseProgram_(this->terrain_program_);
+        GLint t_tex_loc = this->glGetUniformLocation_(this->terrain_program_, "tex");
+        if (t_tex_loc >= 0) {
+            this->glUniform1i_(t_tex_loc, 0);
+        }
+        this->glBindVertexArray_(this->vao_);
+        this->glActiveTexture_(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, terrain_tex);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glBindTexture(GL_TEXTURE_2D, 0);
     }
 
-    this->glBindVertexArray_(this->vao_);
-    this->glActiveTexture_(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, this->texture_);
-
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    // Pass 2: draw compose_buf (RGB565) over terrain. Black background is
+    // treated as transparent (key color) via alpha in the fragment shader, so
+    // the GPU terrain shows through; units/UI blend opaquely on top.
+    if (this->program_ != 0) {
+        this->glUseProgram_(this->program_);
+        GLint tex_loc = this->glGetUniformLocation_(this->program_, "tex");
+        if (tex_loc >= 0) {
+            this->glUniform1i_(tex_loc, 0);
+        }
+        if (this->opacity_loc_ >= 0) {
+            this->glUniform1f_(this->opacity_loc_, 0.5f);
+        }
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        this->glBindVertexArray_(this->vao_);
+        this->glActiveTexture_(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, this->texture_);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glDisable(GL_BLEND);
+    }
 
     this->DrawCursorOverlay(src_w, src_h, dst_w, dst_h, cursor);
 
-    glBindTexture(GL_TEXTURE_2D, 0);
     this->glBindVertexArray_(0);
     this->glUseProgram_(0);
 

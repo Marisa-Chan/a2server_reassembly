@@ -189,6 +189,13 @@ void __cdecl PlotPixelBlend(int32_t x, int32_t y, int32_t r, int32_t g, int32_t 
 void __cdecl PlotGlowDot(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t alpha); // 4588ec (client: 45c51a)
 
 void __cdecl gfxFlushRect(const Rect& rect); // 454c74 (client: 4588b4)
+
+// Accessors to the CPU compose buffer (RGB565, screen size).  Used by the
+// shader-based terrain renderer (rawgl3) to read the GPU-rendered terrain back
+// into the buffer that the presenter uploads.
+uint16_t* GetComposeBuffer();
+int32_t   GetComposeWidth();
+int32_t   GetComposeHeight();
 void __cdecl DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr); // 458035 (client: 45bc73)
 
 void __cdecl FlushScreen(); // 454e18 (client: 458a58)

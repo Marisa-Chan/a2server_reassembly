@@ -3330,6 +3330,19 @@ void __cdecl gfxFlushRect(const Rect& rect) {
     }
 }
 
+// Accessors to the CPU compose buffer (RGB565).  Used by the shader-based
+// terrain renderer (rawgl3) to read GPU-rendered terrain back into the buffer
+// the presenter uploads.
+uint16_t* GetComposeBuffer() {
+    return g_compose_buf.data();
+}
+int32_t GetComposeWidth() {
+    return g_compose_buf.Width();
+}
+int32_t GetComposeHeight() {
+    return g_compose_buf.Height();
+}
+
 // 454e18 (client: 458a58)
 void __cdecl FlushScreen() {
     gfxFlushRect(Rect(g_ScreenSize));

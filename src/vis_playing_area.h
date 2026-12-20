@@ -74,10 +74,21 @@ public:
 
 public:
     void RenderWorldFrame(); // 406f7b (client: 406fea)
+    // Полная отрисовка игровой области (террайн + сущности). Единственная точка
+    // диспетча CPU/GPU — RenderWorldFrame выбирает одну из двух, без if внутри.
+    void RenderGameAreaCPU(uint32_t anim_redraw);
+    void RenderGameAreaGPU(uint32_t anim_redraw);
+    // Отрисовка сущностей (тени/объекты/юниты/light-override/health-bars/corner-fill).
+    // CPU-путь — чистый (только для RenderGameAreaCPU), GPU-путь — спрайты и
+    // тени в terrain FBO через SpriteGL3 (только для RenderGameAreaGPU).
+    void DrawWorldEntitiesCPU(Rect& clip_rect);
+    void DrawWorldEntitiesGPU(Rect& clip_rect);
     void RebuildWorldGrids(); // 40403b (client: 4040e2)
     void DrawTerrainFull(); // 404e1a (client: 404eb5)
     void DrawTerrainAnimated(int32_t arg); // 405399 (client: 405434)
     void DrawTerrainScrolled(int32_t arg); // 40587b (client: 405908)
+    // GPU-отрисовка тайлов террейна (инстансы в FBO), только для RenderGameAreaGPU.
+    void DrawTerrainFullGPU();
     void RedrawLitTerrain(); // 405d0e (client: 405d9b)
     void AddHitRect(Rect* rect, uint16_t unit_id); // 404da3 (client: 404e40)
     void DrawTileOverlayFx(int32_t x, int32_t y, uint32_t flags, int32_t flag); // 40afc5 (client: 40b010)

@@ -9,6 +9,7 @@
 #include "unit.h"
 #include "packet.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
 #include "ingame.h"
 #include "map_stuff.h"
 #include "quest.h"
@@ -430,6 +431,19 @@ void CGameObject::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
 
 // 46f4b0 (client: 472cb0)
 void CGameObject::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
+}
+
+// GPU-варианты (базовые — пустые). Переопределяются в потомках и вызывают SpriteGL3.
+void CGameObject::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+    (void)tile_x;
+    (void)tile_y;
+    (void)light;
+}
+
+void CGameObject::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+    (void)tile_x;
+    (void)tile_y;
+    (void)light;
 }
 
 
@@ -2489,6 +2503,513 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
     }
 }
 
+void __thiscall CUnit::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+    if (this->death_state >= 5) {
+        return;
+    }
+
+    VisPlayingArea* map = this->pMapObject;
+
+    int32_t sun_angle = (int32_t)(std::tan(this->pMapObject->scenario->GetRenderSunAngle()) * 65536.0);
+
+    UnitVFXInfo* vfx = g_VFX_info[this->typeId];
+    int32_t file_idx = vfx->file;
+    int32_t palette_id = vfx->palette;
+    int32_t flip = 0;
+    int32_t base_phases = vfx->move_phases + vfx->move_begin_phases;
+    int32_t dir8 = ((this->dir - 8) & 0xE) >> 1;
+    if (vfx->flip != 0 && dir8 > 4) {
+        dir8 = 8 - dir8;
+        flip = 1;
+    }
+
+    int32_t vfx_idx = this->typeId;
+
+    // Переходные визуальные эффекты (z > 0) — остаются на CPU (compose_buf),
+    // т.к. это отдельные прожектили, а не спрайт юнита.
+    for (int32_t i = 0; i < IntSize(this->transientVisualElements); i++) {
+        TransientVisualElement* elem = &this->transientVisualElements[i];
+        if (elem->z > 0) {
+            ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
+            int32_t x = this->centerScreenX + elem->x - proj->width / 2;
+            int32_t y = this->centerScreenY - this->terrainHeightOffset - this->z_pos + elem->y - proj->height / 2 - elem->z;
+            proj->GetSprite()->Draw(x, y, elem->phase, 0, 0);
+        }
+    }
+
+    int32_t frame = 0;
+    switch (this->last_action) {
+    case 0:
+#ifdef A2CLIENT
+        if (this->death_state == 0 && vfx->idle_phases != 0) {
+#else
+        if (vfx->idle_phases != 0) {
+#endif
+#ifdef A2CLIENT
+            int32_t idle_frame = 0;
+            if (vfx->idle_anim_frame_cnt > 0) {
+                int32_t idle_phase = (std::max)(this->phase, 0) % vfx->idle_anim_frame_cnt;
+                idle_frame = vfx->idle_anim_frames[idle_phase];
+            }
+            frame = dir8 * vfx->idle_phases + (base_phases + vfx->attack_phases + vfx->dying_phases) * 8 + 0x10 + idle_frame;
+            if (vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+            if (vfx->flip != 0) {
+                frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + idle_frame;
+            }
+#else
+            frame = dir8 * vfx->idle_phases + (base_phases + vfx->attack_phases + vfx->dying_phases) * 8 + 0x10 + vfx->idle_anim_frames[this->phase];
+            if (vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+            if (vfx->flip != 0) {
+                frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + vfx->idle_anim_frames[this->phase];
+            }
+#endif
+        } else if (this->death_state == 1) {
+            vfx_idx = vfx->dying;
+            UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
+            file_idx = dying_vfx->file;
+            base_phases = dying_vfx->move_phases + dying_vfx->move_begin_phases;
+            dir8 = ((this->dir - 8) & 0xE) >> 1;
+            if (dying_vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+            if (dying_vfx->flip != 0) {
+                frame = (base_phases + dying_vfx->attack_phases) * 5 + (dir8 + 1) * dying_vfx->dying_phases + 8;
+            } else {
+                frame = (dir8 + 1) * dying_vfx->dying_phases + (base_phases + dying_vfx->attack_phases) * 8 + 0xF;
+            }
+        } else if (this->death_state <= 1 || g_VFX_info[vfx->dying]->bone_phases == 0) {
+            frame = (this->dir - 8) & 0xF;
+            if (vfx->flip != 0 && frame > 8) {
+                frame = 0x10 - frame;
+                flip = 1;
+            }
+        } else {
+            vfx_idx = vfx->dying;
+            UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
+            file_idx = dying_vfx->file;
+            base_phases = dying_vfx->move_phases + dying_vfx->move_begin_phases;
+            dir8 = ((this->dir - 8) & 0xE) >> 1;
+            if (dying_vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+#ifdef A2CLIENT
+            int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
+#else
+            int32_t corpse_dir_phases = dying_vfx->bone_phases;
+#endif
+            if (dying_vfx->flip != 0) {
+                frame = (base_phases + dying_vfx->attack_phases + dying_vfx->dying_phases) * 5 + dir8 * corpse_dir_phases + 9 + this->death_state - 2;
+            } else {
+                frame = dir8 * corpse_dir_phases + (base_phases + dying_vfx->attack_phases + dying_vfx->dying_phases) * 8 + 0x10 + this->death_state - 2;
+            }
+        }
+        break;
+    case 1:
+#ifdef A2CLIENT
+        {
+            int32_t move_frame = 0;
+            if (vfx->move_anim_frame_cnt > 0) {
+                int32_t move_phase = (std::max)(this->phase, 0) % vfx->move_anim_frame_cnt;
+                move_frame = vfx->move_anim_frames[move_phase];
+            }
+            if (vfx->flip != 0) {
+                frame = dir8 * base_phases + vfx->move_begin_phases + 9 + move_frame;
+            } else {
+                frame = dir8 * base_phases + vfx->move_begin_phases + 0x10 + move_frame;
+            }
+        }
+#else
+        if (vfx->flip != 0) {
+            frame = dir8 * base_phases + vfx->move_begin_phases + 9 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
+        } else {
+            frame = dir8 * base_phases + vfx->move_begin_phases + 0x10 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
+        }
+#endif
+        break;
+    case 3:
+    case 7:
+    case 8:
+#ifdef A2CLIENT
+        {
+            int32_t attack_frame = 0;
+            if (vfx->attack_anim_frame_cnt > 0) {
+                int32_t attack_phase = (std::min)((std::max)(this->phase, 0), vfx->attack_anim_frame_cnt - 1);
+                attack_frame = vfx->attack_anim_frames[attack_phase];
+            }
+            if (vfx->flip != 0) {
+                frame = base_phases * 5 + dir8 * vfx->attack_phases + 9 + attack_frame;
+            } else {
+                frame = dir8 * vfx->attack_phases + base_phases * 8 + 0x10 + attack_frame;
+            }
+        }
+#else
+        if (vfx->flip != 0) {
+            frame = base_phases * 5 + dir8 * vfx->attack_phases + 9 + vfx->attack_anim_frames[this->phase];
+        } else {
+            frame = dir8 * vfx->attack_phases + base_phases * 8 + 0x10 + vfx->attack_anim_frames[this->phase];
+        }
+#endif
+        break;
+    case 5:
+        frame = (this->dir - 8) & 0xF;
+        if (vfx->flip != 0 && frame > 8) {
+            frame = 0x10 - frame;
+            flip = 1;
+        }
+        break;
+    case 6: {
+        vfx_idx = vfx->dying;
+        UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
+        file_idx = dying_vfx->file;
+        base_phases = dying_vfx->move_phases + dying_vfx->move_begin_phases;
+        dir8 = ((this->dir - 8) & 0xE) >> 1;
+        if (dying_vfx->flip != 0 && dir8 > 4) {
+            dir8 = 8 - dir8;
+            flip = 1;
+        }
+        if (dying_vfx->flip != 0) {
+            frame = (base_phases + dying_vfx->attack_phases) * 5 + dir8 * dying_vfx->dying_phases + 9 + this->phase / 2;
+        } else {
+            frame = dir8 * dying_vfx->dying_phases + (base_phases + dying_vfx->attack_phases) * 8 + 0x10 + this->phase / 2;
+        }
+        break;
+    }
+    }
+
+    if (this->FindEffectTimer(0x2C) >= 0 && this->death_state <= 2) {
+        frame = (this->dir - 8) & 0xF;
+        if (vfx->flip != 0 && frame > 8) {
+            frame = 0x10 - frame;
+            flip = 1;
+        }
+    }
+
+    CGamePalette tmp_palette;
+    CGamePalette* palette;
+    if (palette_id == 0) {
+#ifdef A2CLIENT
+        int32_t color = this->map_player->color;
+        if (color < 0 || color >= IntSize(g_Human_palettes)) {
+            color = 0xF;
+        }
+        palette = g_Human_palettes[color];
+#else
+        palette = g_Human_palettes[this->map_player->color];
+#endif
+    } else if (palette_id == 1) {
+        palette = g_VFX_info[vfx_idx]->GetPalette(0);
+    } else {
+        palette = g_VFX_info[vfx_idx]->GetPalette(this->face - 1);
+    }
+
+    if (this->FindEffectTimer(0x2C) >= 0 && this->death_state <= 2) {
+        if (palette_id == 0) {
+            palette = g_Human_palettes[0x10];
+        } else {
+            palette = &tmp_palette;
+            tmp_palette.SetPalette((RGBQUAD*)g_VFX_info[vfx_idx]->GetPaletteData(0), 0x10, 5, 0);
+        }
+    }
+
+    if (map->hovered_unit == this) {
+        light = 0;
+    }
+
+    UnitVFXInfo* draw_vfx = g_VFX_info[vfx_idx];
+    if ((this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
+        if (this->sprite->GetFrameCount() <= frame) {
+            return;
+        }
+        int32_t cx = draw_vfx->center_x - draw_vfx->width / 2 + this->sprite->GetWidth(frame) / 2;
+        int32_t cy = draw_vfx->center_y - draw_vfx->height / 2 + this->sprite->GetHeight(frame) / 2;
+        int32_t x = this->centerScreenX - cx;
+        int32_t y = this->centerScreenY - cy - this->terrainHeightOffset - this->z_pos;
+        if (this->FindEffectTimer(0x20) < 0) {
+            GetSpriteGL3().DrawSprite(x, y, frame, this->sprite, palette, light, flip);
+        } else {
+            if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) == 0) {
+                return;
+            }
+            GetSpriteGL3().DrawSprite(x, y, frame, this->sprite, palette, light, flip, 0.5f);
+        }
+        cx = draw_vfx->center_x - draw_vfx->width / 2 + this->sprite_b->GetWidth(frame) / 2;
+        cy = draw_vfx->center_y - draw_vfx->height / 2 + this->sprite_b->GetHeight(frame) / 2;
+        x = this->centerScreenX - cx;
+        y = this->centerScreenY - cy - this->terrainHeightOffset - this->z_pos;
+        if (g_settings.Smoothing != 0) {
+            GetSpriteGL3().DrawSprite(x, y, frame, this->sprite_b, palette, light, flip, 0.5f);
+        }
+    } else {
+        UnitGfxFile* gfx_file = g_UnitGfxFiles[file_idx];
+        int32_t cx = draw_vfx->center_x - draw_vfx->width / 2 + gfx_file->GetSprite()->GetWidth(frame) / 2;
+        int32_t cy = draw_vfx->center_y - draw_vfx->height / 2 + gfx_file->GetSprite()->GetHeight(frame) / 2;
+        int32_t x = this->centerScreenX - cx;
+        int32_t y = this->centerScreenY - cy - this->terrainHeightOffset - this->z_pos;
+        if (this->FindEffectTimer(0x20) < 0) {
+            GetSpriteGL3().DrawSprite(x, y, frame, gfx_file->GetSprite(), palette, light, flip);
+        } else {
+            if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) == 0) {
+                return;
+            }
+            GetSpriteGL3().DrawSprite(x, y, frame, gfx_file->GetSprite(), palette, light, flip, 0.5f);
+        }
+        cx = draw_vfx->center_x - draw_vfx->width / 2 + gfx_file->GetSpriteB()->GetWidth(frame) / 2;
+        cy = draw_vfx->center_y - draw_vfx->height / 2 + gfx_file->GetSpriteB()->GetHeight(frame) / 2;
+        x = this->centerScreenX - cx;
+        y = this->centerScreenY - cy - this->terrainHeightOffset - this->z_pos;
+        if (g_settings.Smoothing != 0 || this->typeId == unit_type::ghost) {
+            GetSpriteGL3().DrawSprite(x, y, frame, gfx_file->GetSpriteB(), palette, light, flip, 0.5f);
+        }
+    }
+}
+
+void __thiscall CUnit::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+    if (this->death_state >= 5) {
+        return;
+    }
+
+    VisPlayingArea* map = this->pMapObject;
+
+    int32_t sun_angle = (int32_t)(std::tan(map->scenario->GetRenderSunAngle()) * 65536.0);
+
+    UnitVFXInfo* vfx = g_VFX_info[this->typeId];
+    int32_t file_idx = vfx->file;
+    int32_t flip = 0;
+    int32_t base_phases = vfx->move_phases + vfx->move_begin_phases;
+    int32_t dir8 = ((this->dir - 8) & 0xE) >> 1;
+    if (vfx->flip != 0 && dir8 > 4) {
+        dir8 = 8 - dir8;
+        flip = 1;
+    }
+
+    int32_t vfx_idx = this->typeId;
+
+    int32_t frame = 0;
+    switch (this->last_action) {
+    case 0:
+#ifdef A2CLIENT
+        if (this->death_state == 0 && vfx->idle_phases != 0) {
+#else
+        if (vfx->idle_phases != 0) {
+#endif
+#ifdef A2CLIENT
+            int32_t idle_frame = 0;
+            if (vfx->idle_anim_frame_cnt > 0) {
+                this->phase = (std::max)(this->phase, 0) % vfx->idle_anim_frame_cnt;
+                idle_frame = vfx->idle_anim_frames[this->phase];
+            }
+            frame = dir8 * vfx->idle_phases + (base_phases + vfx->attack_phases + vfx->dying_phases) * 8 + 16 + idle_frame;
+            if (vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+            if (vfx->flip != 0) {
+                frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + idle_frame;
+            }
+#else
+            frame = dir8 * vfx->idle_phases + (base_phases + vfx->attack_phases + vfx->dying_phases) * 8 + 16 + vfx->idle_anim_frames[this->phase];
+            if (vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+            if (vfx->flip != 0) {
+                frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + vfx->idle_anim_frames[this->phase];
+            }
+#endif
+        } else if (this->death_state == 1) {
+            vfx_idx = vfx->dying;
+            UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
+            file_idx = dying_vfx->file;
+            base_phases = dying_vfx->move_phases + dying_vfx->move_begin_phases;
+            dir8 = ((this->dir - 8) & 0xE) >> 1;
+            if (dying_vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+            if (dying_vfx->flip != 0) {
+                frame = (base_phases + dying_vfx->attack_phases) * 5 + (dir8 + 1) * dying_vfx->dying_phases + 8;
+            } else {
+                frame = (dir8 + 1) * dying_vfx->dying_phases + (base_phases + dying_vfx->attack_phases) * 8 + 15;
+            }
+        } else if (this->death_state <= 1 || g_VFX_info[vfx->dying]->bone_phases == 0) {
+            frame = (this->dir - 8) & 0xF;
+            if (vfx->flip != 0 && frame > 8) {
+                frame = 16 - frame;
+                flip = 1;
+            }
+        } else {
+            vfx_idx = vfx->dying;
+            UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
+            file_idx = dying_vfx->file;
+            base_phases = dying_vfx->move_phases + dying_vfx->move_begin_phases;
+            dir8 = ((this->dir - 8) & 0xE) >> 1;
+            if (dying_vfx->flip != 0 && dir8 > 4) {
+                dir8 = 8 - dir8;
+                flip = 1;
+            }
+#ifdef A2CLIENT
+            int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
+#else
+            int32_t corpse_dir_phases = dying_vfx->bone_phases;
+#endif
+            if (dying_vfx->flip != 0) {
+                frame = (base_phases + dying_vfx->attack_phases + dying_vfx->dying_phases) * 5 + dir8 * corpse_dir_phases + 7 + this->death_state;
+            } else {
+                frame = dir8 * corpse_dir_phases + (base_phases + dying_vfx->attack_phases + dying_vfx->dying_phases) * 8 + 14 + this->death_state;
+            }
+        }
+        break;
+    case 1:
+#ifdef A2CLIENT
+        {
+            int32_t move_frame = 0;
+            if (vfx->move_anim_frame_cnt > 0) {
+                int32_t move_phase = (std::max)(this->phase, 0) % vfx->move_anim_frame_cnt;
+                move_frame = vfx->move_anim_frames[move_phase];
+            }
+            if (vfx->flip != 0) {
+                frame = dir8 * base_phases + vfx->move_begin_phases + 9 + move_frame;
+            } else {
+                frame = dir8 * base_phases + vfx->move_begin_phases + 16 + move_frame;
+            }
+        }
+#else
+        if (vfx->flip != 0) {
+            frame = dir8 * base_phases + vfx->move_begin_phases + 9 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
+        } else {
+            frame = dir8 * base_phases + vfx->move_begin_phases + 16 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
+        }
+#endif
+        break;
+    case 3:
+    case 7:
+    case 8:
+#ifdef A2CLIENT
+        {
+            int32_t attack_frame = 0;
+            if (vfx->attack_anim_frame_cnt > 0) {
+                int32_t attack_phase = (std::min)((std::max)(this->phase, 0), vfx->attack_anim_frame_cnt - 1);
+                attack_frame = vfx->attack_anim_frames[attack_phase];
+            }
+            if (vfx->flip != 0) {
+                frame = base_phases * 5 + dir8 * vfx->attack_phases + 9 + attack_frame;
+            } else {
+                frame = dir8 * vfx->attack_phases + base_phases * 8 + 16 + attack_frame;
+            }
+        }
+#else
+        if (vfx->flip != 0) {
+            frame = base_phases * 5 + dir8 * vfx->attack_phases + 9 + vfx->attack_anim_frames[this->phase];
+        } else {
+            frame = dir8 * vfx->attack_phases + base_phases * 8 + 16 + vfx->attack_anim_frames[this->phase];
+        }
+#endif
+        break;
+    case 5:
+        frame = (this->dir - 8) & 0xF;
+        if (vfx->flip != 0 && frame > 8) {
+            frame = 16 - frame;
+            flip = 1;
+        }
+        break;
+    case 6: {
+        vfx_idx = vfx->dying;
+        UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
+        file_idx = dying_vfx->file;
+        base_phases = dying_vfx->move_phases + dying_vfx->move_begin_phases;
+        dir8 = ((this->dir - 8) & 0xE) >> 1;
+        if (dying_vfx->flip != 0 && dir8 > 4) {
+            dir8 = 8 - dir8;
+            flip = 1;
+        }
+        if (dying_vfx->flip != 0) {
+            frame = (base_phases + dying_vfx->attack_phases) * 5 + dir8 * dying_vfx->dying_phases + 9 + this->phase / 2;
+        } else {
+            frame = dir8 * dying_vfx->dying_phases + (base_phases + dying_vfx->attack_phases) * 8 + 16 + this->phase / 2;
+        }
+        break;
+    }
+    }
+
+    if (this->FindEffectTimer(0x2C) >= 0 && this->death_state <= 2) {
+        frame = (this->dir - 8) & 0xF;
+        if (vfx->flip != 0 && frame > 8) {
+            frame = 16 - frame;
+            flip = 1;
+        }
+    }
+
+    UnitVFXInfo* draw_vfx = g_VFX_info[vfx_idx];
+    if ((this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
+        if (this->sprite->GetFrameCount() <= frame) {
+            return;
+        }
+        int32_t shadow_offset = (int32_t)(std::tan(map->scenario->GetRenderSunAngle()) * (this->sprite->GetHeight(frame) / 2 + draw_vfx->height / 2 - draw_vfx->center_y));
+        int32_t cx = draw_vfx->center_x - draw_vfx->width / 2 + this->sprite->GetWidth(frame) / 2;
+        int32_t cy = draw_vfx->center_y - draw_vfx->height / 2 + this->sprite->GetHeight(frame) / 2;
+        int32_t x = this->centerScreenX - cx - shadow_offset;
+        int32_t y = this->centerScreenY - cy - this->terrainHeightOffset;
+        if (this->FindEffectTimer(0x20) < 0) {
+            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite, &this->sprite->palette, g_DeltaCLR.shade_delta, sun_angle, 0);
+        } else {
+            if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) == 0) {
+                return;
+            }
+            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite, &this->sprite->palette, g_DeltaCLR.lit_delta, sun_angle, 0);
+        }
+        cx = draw_vfx->center_x - draw_vfx->width / 2 + this->sprite_b->GetWidth(frame) / 2;
+        cy = draw_vfx->center_y - draw_vfx->height / 2 + this->sprite_b->GetHeight(frame) / 2;
+        x = this->centerScreenX - cx - shadow_offset;
+        y = this->centerScreenY - cy - this->terrainHeightOffset;
+        if (this->FindEffectTimer(0x20) < 0 && g_settings.Smoothing != 0) {
+            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite_b, &this->sprite_b->palette, g_DeltaCLR.lit_delta, sun_angle, 0);
+        }
+    } else {
+        UnitGfxFile* gfx_file = g_UnitGfxFiles[file_idx];
+        int32_t shadow_offset = (int32_t)(std::tan(map->scenario->GetRenderSunAngle()) * (gfx_file->GetSprite()->GetHeight(frame) / 2 + draw_vfx->height / 2 - draw_vfx->center_y));
+        int32_t is_air = (dynamic_cast<const CAirUnit*>(this) != nullptr) ? 1 : 0;
+        int32_t cx = draw_vfx->center_x - draw_vfx->width / 2 + gfx_file->GetSprite()->GetWidth(frame) / 2;
+        int32_t cy = draw_vfx->center_y - draw_vfx->height / 2 + gfx_file->GetSprite()->GetHeight(frame) / 2;
+        int32_t x = this->centerScreenX - cx - shadow_offset;
+        int32_t y = this->centerScreenY - cy - this->terrainHeightOffset;
+        if (this->FindEffectTimer(0x20) < 0) {
+            if (is_air) {
+                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.shade_delta, 0, 0, false);
+            } else {
+                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.shade_delta, sun_angle, 0, false);
+            }
+        } else {
+            if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) == 0) {
+                return;
+            }
+            if (is_air) {
+                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.lit_delta, 0, 0, false);
+            } else {
+                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.lit_delta, sun_angle, 0);
+            }
+        }
+        cx = draw_vfx->center_x - draw_vfx->width / 2 + gfx_file->GetSpriteB()->GetWidth(frame) / 2;
+        cy = draw_vfx->center_y - draw_vfx->height / 2 + gfx_file->GetSpriteB()->GetHeight(frame) / 2;
+        x = this->centerScreenX - cx - shadow_offset;
+        y = this->centerScreenY - cy - this->terrainHeightOffset;
+        if (this->FindEffectTimer(0x20) < 0 && g_settings.Smoothing != 0) {
+            if (is_air) {
+                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSpriteB(), &gfx_file->GetSpriteB()->palette, g_DeltaCLR.lit_delta, 0, 0, false);
+            } else {
+                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSpriteB(), &gfx_file->GetSpriteB()->palette, g_DeltaCLR.lit_delta, sun_angle, 0, false);
+            }
+        }
+    }
+}
+
 // 4cb0a0 (client: 4cfa20)
 TransientVisualEffectBuilder::TransientVisualEffectBuilder() {
     this->visual_elements.clear();
@@ -4353,6 +4874,66 @@ void CStructure::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
     }
 }
 
+void __thiscall CStructure::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+    VisPlayingArea* map = this->pMapObject;
+
+    int32_t sun_angle = (int32_t)(std::tan(map->scenario->GetRenderSunAngle()) * 65536.0);
+
+    StructureInfo* info = g_StructuresInfo[this->typeId];
+    int32_t x_offset = (tile_x + map->view_x) - this->tileX;
+    int32_t row_end = (tile_y + map->view_y) - this->tileY;
+    int32_t row_last = row_end + info->full_height - info->tile_height;
+    int32_t row_first = row_last;
+    if (row_end == 0) {
+        row_first = 0;
+    }
+
+    int32_t x = tile_x * 0x20;
+    int32_t y = (tile_y * 0x20) - this->z_pos - this->terrainHeightOffset;
+
+    int32_t anim_frame = 0;
+    if (info->frame_count != 0) {
+        anim_frame = info->frames[this->phase];
+    }
+    if (g_Animation == 0) {
+        anim_frame = 0;
+    }
+
+    for (int32_t row = row_last; row >= row_first; row--) {
+        int32_t tile_idx = row * info->tile_width + x_offset;
+        int32_t frame = tile_idx;
+        if (this->hp <= 0) {
+            CGameBitmap* bmp = info->GetSprite();
+            frame = tile_idx + bmp->GetFrameCount() - info->tile_width * info->full_height;
+        } else {
+            if (anim_frame != 0) {
+                frame = info->tile_width * info->full_height + (anim_frame - 1) * info->anim_frame_stride;
+                char* anim_mask = info->anim_mask;
+                if (anim_mask[tile_idx] == '-') {
+                    frame = tile_idx;
+                } else {
+                    for (int32_t i = 0; i < tile_idx; i++) {
+                        if (anim_mask[i] != '-') {
+                            frame++;
+                        }
+                    }
+                }
+            }
+        }
+
+        int32_t shadow_offset = (int32_t)(std::tan(map->scenario->GetRenderSunAngle()) * ((info->full_height - row) * 32.0 - info->shadow_y));
+
+        CSprite256* spr = info->GetSprite();
+        GetSpriteGL3().DrawShadow(x + shadow_offset, y, frame, spr, &spr->palette, g_DeltaCLR.shade_delta, sun_angle, 0, false);
+        if (g_settings.Smoothing != 0) {
+            CSprite256* spr_b = info->GetSpriteB();
+            GetSpriteGL3().DrawShadow(x + shadow_offset, y, frame, spr_b, &spr_b->palette, g_DeltaCLR.lit_delta, sun_angle, 0, false);
+        }
+
+        y -= 0x20;
+    }
+}
+
 // 462d11 (client: 4669e8)
 void CStructure::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     VisPlayingArea* map = this->pMapObject;
@@ -4402,6 +4983,62 @@ void CStructure::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         info->GetSprite()->Draw(tile_x * 0x20, y, frame, light, 0);
         if (g_settings.Smoothing != 0) {
             info->GetSpriteB()->DrawWithPaletteBlend(tile_x * 0x20, y, frame, light, palette, 0);
+        }
+
+        y -= 0x20;
+    }
+}
+
+void __thiscall CStructure::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+    VisPlayingArea* map = this->pMapObject;
+    StructureInfo* info = g_StructuresInfo[this->typeId];
+
+    int32_t x_offset = (tile_x + map->view_x) - this->tileX;
+    int32_t row_end = (tile_y + map->view_y) - this->tileY;
+    int32_t row_last = row_end + info->full_height - info->tile_height;
+    int32_t row_first = row_last;
+    if (row_end == 0) {
+        row_first = 0;
+    }
+
+    int32_t y = (tile_y * 0x20) - this->z_pos - this->terrainHeightOffset;
+
+    int32_t anim_frame = 0;
+    if (info->frame_count != 0) {
+        anim_frame = info->frames[this->phase];
+    }
+    if (g_Animation == 0) {
+        anim_frame = 0;
+    }
+
+    CGamePalette* palette = &info->GetSprite()->palette;
+
+    for (int32_t row = row_last; row >= row_first; row--) {
+        int32_t tile_idx = row * info->tile_width + x_offset;
+        int32_t frame = tile_idx;
+        if (this->hp <= 0 && info->indestructible == 0) {
+            frame = tile_idx + info->GetSprite()->GetFrameCount() - info->tile_width * info->full_height;
+        } else {
+            if (anim_frame != 0) {
+                frame = info->tile_width * info->full_height + (anim_frame - 1) * info->anim_frame_stride;
+                char* anim_mask = info->anim_mask;
+                if (anim_mask[tile_idx] == '-') {
+                    frame = tile_idx;
+                } else {
+                    for (int32_t i = 0; i < tile_idx; i++) {
+                        if (anim_mask[i] != '-') {
+                            frame++;
+                        }
+                    }
+                }
+            }
+        }
+
+        CSprite256* spr = info->GetSprite();
+        GetSpriteGL3().DrawSprite(tile_x * 0x20, y, frame, spr, palette, light, false);
+        if (g_settings.Smoothing != 0) {
+            CSprite256* spr_b = info->GetSpriteB();
+            GetSpriteGL3().DrawSprite(tile_x * 0x20, y, frame, spr_b, palette, light, false, 0.5f);
         }
 
         y -= 0x20;
@@ -4731,6 +5368,58 @@ void CBackPack::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     if (g_settings.Smoothing != 0) {
         CGamePalette* palette = &g_spr_backpack->palette;
         g_spr_backpackb->DrawWithPaletteBlend(x, y, this->typeId, light, palette, 0);
+    }
+}
+
+void __thiscall CBackPack::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+#ifdef A2CLIENT
+    if (this->typeId > 5) {
+        return;
+    }
+#endif
+
+    int32_t sun_angle = (int32_t)(std::tan(this->pMapObject->scenario->GetRenderSunAngle()) * 65536.0);
+
+    int32_t half_height = g_spr_backpack->GetHeight(0) / 2;
+    int32_t shadow_offset = (int32_t)(std::tan(this->pMapObject->scenario->GetRenderSunAngle()) * half_height);
+
+    int32_t half_width = g_spr_backpack->GetWidth(0) / 2;
+    int32_t half_height2 = g_spr_backpack->GetHeight(0) / 2;
+
+    int32_t sx = this->centerScreenX - half_width - shadow_offset;
+    int32_t sy = this->centerScreenY - half_height2 - this->terrainHeightOffset - 4;
+
+    GetSpriteGL3().DrawShadow(sx, sy, this->typeId, g_spr_backpack, &g_spr_backpack->palette, g_DeltaCLR.shade_delta, sun_angle, 0, false);
+    GetSpriteGL3().DrawShadow(sx, sy, this->typeId, g_spr_backpackb, &g_spr_backpackb->palette, g_DeltaCLR.lit_delta, sun_angle, 0, false);
+}
+
+void __thiscall CBackPack::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+#ifdef A2CLIENT
+    if (this->typeId == 6) {
+        g_ca16_yourflag->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
+        return;
+    }
+    else if (this->typeId == 7) {
+        g_ca16_missionflag->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
+        return;
+    }
+    else if (this->typeId == 8) {
+        g_ca16_yourflag->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
+        g_ca16_missionflag->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
+        return;
+    }
+#endif
+
+    int32_t half_width = g_spr_backpack->GetWidth(0) / 2;
+    int32_t half_height = g_spr_backpack->GetHeight(0) / 2;
+
+    int32_t sx = this->centerScreenX - half_width;
+    int32_t sy = this->centerScreenY - half_height - this->terrainHeightOffset - 4;
+
+    CGamePalette* palette = &g_spr_backpack->palette;
+    GetSpriteGL3().DrawSprite(sx, sy, this->typeId, g_spr_backpack, palette, light, 0);
+    if (g_settings.Smoothing != 0) {
+        GetSpriteGL3().DrawSprite(sx, sy, this->typeId, g_spr_backpackb, palette, light, 0, 0.5f);
     }
 }
 

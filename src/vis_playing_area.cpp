@@ -17,6 +17,8 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_terrain_gl3.h"
+#include "gfx_sprite_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -5361,6 +5363,12 @@ void VisPlayingArea::DrawTerrainFull() {
                 ter_type = frame + 8;
             }
             CGameBitmap* tile = g_ter_tiles(ter_var, ter_type);
+            int32_t subtile_orig = (int32_t)(tile_id & 0xF);
+            int32_t l1 = f18map[cell];
+            int32_t l2 = f18map[cell + 1];
+            int32_t l3 = f18map[cell2];
+            int32_t l4 = f18map[cell2 + 1];
+
             if ((land_val & LandscapeTile::SCORCHED_OR_IMP_FLAG) != 0 && !animated) {
                 memcpy(this->scratch_tile->GetData(), (uint8_t*)tile->GetData() + (tile_id & 0xF) * 0x400, 0x400);
                 CopyIndexedSkip0((uint8_t*)this->scratch_tile->GetData(),
@@ -5368,17 +5376,120 @@ void VisPlayingArea::DrawTerrainFull() {
                 tile = this->scratch_tile;
                 tile_id &= 0xFFF0;
             }
-            int32_t l1 = f18map[cell];
-            int32_t l2 = f18map[cell + 1];
-            int32_t l3 = f18map[cell2];
-            int32_t l4 = f18map[cell2 + 1];
             uint16_t* pal = g_TerPalettes[ter_type]->GetPalette(0);
             uint8_t* tile_data = (uint8_t*)tile->GetData() + (tile_id & 0xF) * 0x400;
             if (h1 == h2 && h3 == h4 && h1 + 0x20 == h3) {
                 DrawFlatTile(x * 0x20, h1, l1, l2, l3, l4, tile_data, pal);
             } else {
-                DrawDeformedTile(x * 0x20, (x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
+                DrawDeformedTile(x * 0x20, (x + 1) * 0x20, h1, h2, h3, h4,
+                                 l1, l2, l3, l4, tile_data, pal);
             }
+#ifdef A2CLIENT
+            // GRID_part1 (client 4052D5): per-tile height-deformed grid edges.
+            if (tangar_cfg::r_grid) {
+                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, tangar_cfg::r_grid_color);
+                FillRectColor(x * 0x20, h1, x * 0x20, h3, tangar_cfg::r_grid_color);
+            }
+#else
+            if (g_TerrainHidden != 0) {
+                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, 0);
+                FillRectColor(x * 0x20, h1, x * 0x20, h3, 0);
+            }
+#endif
+        }
+    }
+}
+
+// GPU-версия отрисовки тайлов террейна (presenter rawgl3): вместо CPU-блицов
+// ставит инстансы тайлов в FBO террейна. Вызывается только из RenderGameAreaGPU.
+// Логика цикла идентична DrawTerrainFull (клиент 404e1a).
+void VisPlayingArea::DrawTerrainFullGPU() {
+    Rect clip;
+    GetClipRect(&clip);
+    if (clip.IsRectEmpty()) {
+        return;
+    }
+#ifdef A2CLIENT
+    const bool draw_grid = (tangar_cfg::r_grid != 0);
+#else
+    const bool draw_grid = (g_TerrainHidden != 0);
+#endif
+    uint8_t* f18map = this->scenario->GetOverlayMap();
+    uint16_t* landscape = this->scenario->GetLandscape();
+    int32_t h_row = this->view_tiles_x + 7;
+    int32_t x_min = (std::max)(0, (clip.left >> 5) - (draw_grid ? 1 : 0));
+    int32_t x_max = (std::min)(this->view_tiles_x - 1, (clip.right - 1) >> 5);
+    int32_t y_start = (std::max)(0, (clip.top - 129) >> 5);
+    int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom + 126) >> 5) + 1);
+
+    // Построить статический буфер для всего поля (x, высоты, UV, mode, dirt —
+    // пересчитываются только при изменении размера поля).
+    GetTerrainGL3().BuildStaticBuffer(this->view_tiles_x, this->view_tiles_y);
+
+    for (int32_t y = y_start; y < y_end; y++) {
+        int32_t tile_y = y + this->view_y;
+        int32_t h_idx = (y + 3) * h_row + 3;
+        int32_t h_idx2 = h_idx + h_row;
+        int32_t row_cell = tile_y * this->map_width;
+        for (int32_t x = x_max; x >= x_min; x--) {
+            int32_t h1 = this->tile_corner_y[x + h_idx];
+            int32_t h2 = this->tile_corner_y[x + h_idx + 1];
+            int32_t h3 = this->tile_corner_y[x + h_idx2];
+            int32_t h4 = this->tile_corner_y[x + h_idx2 + 1];
+            if (!draw_grid) {
+                if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
+                    continue;
+                }
+            } else if ((h1 >= clip.bottom && h2 >= clip.bottom && h3 >= clip.bottom && h4 >= clip.bottom) ||
+                       (h1 < clip.top && h2 < clip.top && h3 < clip.top && h4 < clip.top)) {
+                continue;
+            }
+            int32_t tile_x = x + this->view_x;
+            int32_t cell = tile_x + row_cell;
+            int32_t cell2 = cell + this->map_width;
+            uint16_t land_val = landscape[cell];
+            uint16_t tile_id = land_val & LandscapeTile::CLIENT_TERRAIN_MASK;
+            int32_t ter_type = tile_id >> 6;
+            int32_t ter_var = (tile_id >> 4) & 3;
+            bool animated = ter_type >= 8 && ter_type < 12;
+            if (animated) {
+                int32_t frame = (ter_type + (tile_x + 1) * tile_y + (this->anim_tick >> 2)) & 3;
+                if (g_Animation == 0) {
+                    frame = 0;
+                }
+                ter_type = frame + 8;
+            }
+            int32_t subtile_orig = (int32_t)(tile_id & 0xF);
+            int32_t l1 = f18map[cell];
+            int32_t l2 = f18map[cell + 1];
+            int32_t l3 = f18map[cell2];
+            int32_t l4 = f18map[cell2 + 1];
+
+            // Индекс тайла в статическом буфере (относительно view_x/view_y).
+            int32_t tx = x - this->view_x;
+            int32_t ty = y - this->view_y;
+            int32_t tile_index = ty * this->view_tiles_x + tx;
+
+            // Обновить статические данные тайла (x0, h0-h3, mode, dirt).
+            GfxTerrainTile tt{};
+            tt.x0 = x * 0x20;
+            tt.x1 = (x + 1) * 0x20;
+            tt.h0 = h1;  tt.h1 = h2;
+            tt.h2 = h3;  tt.h3 = h4;
+            tt.tileset = ter_type;
+            tt.variant = ter_var;
+            tt.subtile = subtile_orig;
+            if ((land_val & LandscapeTile::SCORCHED_OR_IMP_FLAG) != 0 && !animated) {
+                tt.mode = 2;
+                tt.dirt_variant = (tile_x + tile_y * 5) & 3;
+            } else {
+                tt.mode = 0;
+                tt.dirt_variant = -1;
+            }
+            GetTerrainGL3().UpdateStaticTile(tx, ty, tt);
+
+            // Отрисовать с динамическим освещением (только l0-l3 передаются каждый кадр).
+            GetTerrainGL3().DrawTileIndexed(tile_index, l1, l2, l3, l4);
 #ifdef A2CLIENT
             // GRID_part1 (client 4052D5): per-tile height-deformed grid edges.
             if (tangar_cfg::r_grid) {
@@ -5458,17 +5569,20 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
                 frame = 0;
             }
             ter_type = frame + 8;
-            CGameBitmap* tile = g_ter_tiles(ter_var, ter_type);
+            int32_t subtile_orig = (int32_t)(tile_id & 0xF);
             int32_t l1 = f18map[cell];
             int32_t l2 = f18map[cell + 1];
             int32_t l3 = f18map[cell2];
             int32_t l4 = f18map[cell2 + 1];
+
+            CGameBitmap* tile = g_ter_tiles(ter_var, ter_type);
             uint16_t* pal = g_TerPalettes[ter_type]->GetPalette(0);
             uint8_t* tile_data = (uint8_t*)tile->GetData() + (tile_id & 0xF) * 0x400;
             if (h1 == h2 && h3 == h4 && h1 + 0x20 == h3) {
                 DrawFlatTile(map_x * 0x20, h1, l1, l2, l3, l4, tile_data, pal);
             } else {
-                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
+                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4,
+                                 l1, l2, l3, l4, tile_data, pal);
             }
 #ifdef A2CLIENT
             // GRID_part4/part5 (client 4058EF/405826): per-tile grid edges on animated tiles.
@@ -5539,6 +5653,12 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
                 ter_type = frame + 8;
             }
             CGameBitmap* tile = g_ter_tiles(ter_var, ter_type);
+            int32_t subtile_orig = (int32_t)(tile_id & 0xF);
+            int32_t l1 = f18map[cell];
+            int32_t l2 = f18map[cell + 1];
+            int32_t l3 = f18map[cell2];
+            int32_t l4 = f18map[cell2 + 1];
+
             if ((land_val & LandscapeTile::SCORCHED_OR_IMP_FLAG) != 0 && !animated) {
                 memcpy(this->scratch_tile->GetData(), (uint8_t*)tile->GetData() + (tile_id & 0xF) * 0x400, 0x400);
                 CopyIndexedSkip0((uint8_t*)this->scratch_tile->GetData(),
@@ -5546,16 +5666,13 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
                 tile = this->scratch_tile;
                 tile_id &= 0xFFF0;
             }
-            int32_t l1 = f18map[cell];
-            int32_t l2 = f18map[cell + 1];
-            int32_t l3 = f18map[cell2];
-            int32_t l4 = f18map[cell2 + 1];
             uint16_t* pal = g_TerPalettes[ter_type]->GetPalette(0);
             uint8_t* tile_data = (uint8_t*)tile->GetData() + (tile_id & 0xF) * 0x400;
             if (h1 == h2 && h3 == h4 && h1 + 0x20 == h3) {
                 DrawFlatTile(map_x * 0x20, h1, l1, l2, l3, l4, tile_data, pal);
             } else {
-                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
+                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4,
+                                 l1, l2, l3, l4, tile_data, pal);
             }
 #ifdef A2CLIENT
             // GRID_part2 (client 405D3F): per-tile height-deformed grid edges on scrolled tiles.
@@ -5739,504 +5856,15 @@ void VisPlayingArea::RenderWorldFrame() {
         this->dirty_rect = local_rect;
     }
     g_mousept.Update();
-    LockTerrainSurface();
-    GetClipRect(&clip_rect);
-    if (this->force_full_redraw != 0) {
-#ifdef A2CLIENT
-        SetClipRect(0, 0, this->view_tiles_x << 5, this->view_tiles_y << 5);
-#endif
-        this->DrawTerrainFull();
-        this->tile_scroll_y = 0;
-        this->tile_scroll_x = 0;
-    } else if (this->scroll_dx != 0 || this->scroll_dy != 0) {
-        int32_t old_tx = this->tile_scroll_x;
-        int32_t old_ty = this->tile_scroll_y;
-        this->tile_scroll_x += this->scroll_dx;
-        if (this->tile_scroll_x < 0) {
-            this->tile_scroll_x += this->view_tiles_x;
-        }
-        if (this->tile_scroll_x >= this->view_tiles_x) {
-            this->tile_scroll_x -= this->view_tiles_x;
-        }
-        this->tile_scroll_y += this->scroll_dy;
-        if (this->tile_scroll_y < 0) {
-            this->tile_scroll_y += this->view_tiles_y;
-        }
-        if (this->tile_scroll_y >= this->view_tiles_y) {
-            this->tile_scroll_y -= this->view_tiles_y;
-        }
-        Rect rc1;
-        Rect rc2;
-        Rect rc3;
-        Rect rc4;
-        if (this->scroll_dx != 0) {
-            rc1.SetRect(old_tx << 5, 0, this->tile_scroll_x << 5, this->tile_scroll_y << 5);
-            rc2.SetRect(old_tx << 5, this->tile_scroll_y << 5, this->tile_scroll_x << 5, this->view_tiles_y << 5);
-            rc1.NormalizeRect();
-            rc2.NormalizeRect();
-            if (abs(this->tile_scroll_x - old_tx) < this->view_tiles_x / 2) {
-                if (!rc1.IsRectEmpty()) {
-                    SetClipRect(rc1);
-                    this->DrawTerrainScrolled(-this->view_tiles_y);
-                }
-                if (!rc2.IsRectEmpty()) {
-                    SetClipRect(rc2);
-                    this->DrawTerrainScrolled(0);
-                }
-            } else {
-                rc3.SetRect(0, rc1.TopLeft().y, rc1.TopLeft().x, rc1.BottomRight().y);
-                if (!rc3.IsRectEmpty()) {
-                    SetClipRect(rc3);
-                    this->DrawTerrainScrolled(-this->view_tiles_y);
-                }
-                rc3.SetRect(rc1.BottomRight().x, rc1.TopLeft().y, this->view_tiles_x << 5, rc1.BottomRight().y);
-                if (!rc3.IsRectEmpty()) {
-                    SetClipRect(rc3);
-                    this->DrawTerrainScrolled(-this->view_tiles_y);
-                }
-                rc3.SetRect(0, rc2.TopLeft().y, rc2.TopLeft().x, rc2.BottomRight().y);
-                if (!rc3.IsRectEmpty()) {
-                    SetClipRect(rc3);
-                    this->DrawTerrainScrolled(0);
-                }
-                rc3.SetRect(rc2.BottomRight().x, rc2.TopLeft().y, this->view_tiles_x << 5, rc2.BottomRight().y);
-                if (!rc3.IsRectEmpty()) {
-                    SetClipRect(rc3);
-                    this->DrawTerrainScrolled(0);
-                }
-            }
-        }
-        if (this->scroll_dy != 0) {
-            rc1.SetRect(0, old_ty << 5, this->view_tiles_x << 5, this->tile_scroll_y << 5);
-            rc1.NormalizeRect();
-            if (abs(this->tile_scroll_y - old_ty) < this->view_tiles_y / 2) {
-                SetClipRect(rc1);
-                if (this->scroll_dy < 0) {
-                    this->DrawTerrainScrolled(0);
-                } else {
-                    this->DrawTerrainScrolled(-this->view_tiles_y);
-                }
-            } else {
-                rc2.SetRect(0, 0, this->view_tiles_x << 5, rc1.TopLeft().y);
-                if (!rc2.IsRectEmpty()) {
-                    SetClipRect(rc2);
-                    this->DrawTerrainScrolled(-this->view_tiles_y);
-                }
-                rc2.SetRect(0, rc1.BottomRight().y, this->view_tiles_x << 5, this->view_tiles_y << 5);
-                if (!rc2.IsRectEmpty()) {
-                    SetClipRect(rc2);
-                    this->DrawTerrainScrolled(0);
-                }
-            }
-        }
+    // --- Игровая область: единственная точка диспетча CPU vs GPU.
+    if (GetTerrainGL3().initialized()) {
+        this->RenderGameAreaGPU(anim_redraw);
     } else {
-        if (anim_redraw != 0 && g_Animation != 0) {
-            int32_t split_y = this->tile_scroll_y << 5;
-            int32_t full_w = this->view_tiles_x << 5;
-            int32_t full_h = this->view_tiles_y << 5;
-            if (split_y < full_h) {
-                SetClipRect(0, split_y, full_w, full_h);
-                this->DrawTerrainAnimated(0);
-            }
-            if (split_y > 0) {
-                SetClipRect(0, 0, full_w, split_y);
-                this->DrawTerrainAnimated(-this->view_tiles_y);
-            }
-        }
+        this->RenderGameAreaCPU(anim_redraw);
     }
-    SetClipRect(clip_rect);
-    UnlockTerrainSurface();
-    g_mousept.Update();
-    SetClipRect(this->dirty_rect);
-    CopyScreenBlock(this->tile_scroll_x, this->tile_scroll_y, this->view_tiles_x << 5, this->view_tiles_y << 5);
-    SetClipRect(clip_rect);
-    g_mousept.Update();
-    LockBackSurface();
+    // clip_rect для UI: игровая область управляет своим локальным clip_rect,
+    // поэтому обновляем сохранённый прямоугольник перед отрисовкой UI.
     GetClipRect(&clip_rect);
-    SetClipRect(this->dirty_rect);
-    if (this->lightning_active != 0 && (g_VideoOptionFlags & 2) == 0 && g_Lightning != 0) {
-        this->RedrawLitTerrain();
-    }
-    int32_t tick = this->anim_tick;
-    uint8_t* gfx_cells = this->scenario->GetObjectMap();
-    uint16_t* landscape = this->scenario->GetLandscape();
-    int32_t stride6 = this->view_tiles_x + 6;
-    int32_t stride8 = this->view_tiles_x + 8;
-    this->hit_count = 0;
-
-    if (g_Shadows != 0) {
-        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
-            int32_t row6 = (y + 3) * stride6 + 3;
-            int32_t row8 = (y + 4) * stride8 + 4;
-            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
-                CGameObject* obj = this->tile_structures[x + row6];
-                if (obj != nullptr && obj->IsBlocked() < 2) {
-                    uint32_t hgt = this->height_cells[x + row8];
-                    obj->DrawShadow(x, y, hgt);
-                }
-            }
-        }
-    }
-
-    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
-        int32_t row6 = (y + 3) * stride6 + 3;
-        int32_t row8 = (y + 4) * stride8 + 4;
-        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
-            int32_t idx = x + row6;
-            CGameObject* obj94 = this->tile_structures[idx];
-            if (obj94 != nullptr && obj94->IsBlocked() < 2 && g_StructuresInfo[obj94->typeId]->flat != 0) {
-                uint8_t light = this->tile_light[idx];
-                uint32_t hgt = this->height_cells[x + row8];
-                obj94->Draw(x, y, light);
-                StructureInfo* si = g_StructuresInfo[obj94->typeId];
-                Rect sel = si->selection;
-                sel.OffsetRect(obj94->mapBoundsLeft << 5,
-                    ((obj94->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
-                if (obj94->IsBlocked() == 0) {
-                    this->AddHitRect(&sel, obj94->unit_id);
-                }
-            }
-        }
-    }
-
-    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
-        int32_t row6 = (y + 3) * stride6 + 3;
-        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
-            int32_t idx = x + row6;
-            CGameObject* obj9c = this->tile_special_units[idx];
-            CGameObject* obj98 = this->tile_backpacks[idx];
-            if (obj9c != nullptr && obj9c->IsBlocked() == 0) {
-                uint8_t light = this->tile_light[idx];
-                if (g_Shadows != 0) {
-                    obj9c->DrawShadow(x, y, light);
-                }
-                obj9c->Draw(x, y, light);
-            }
-            if (obj98 != nullptr && obj98->IsBlocked() == 0) {
-                uint8_t light = this->tile_light[idx];
-                if (g_Shadows != 0) {
-                    obj98->DrawShadow(x, y, light);
-                }
-                obj98->Draw(x, y, light);
-            }
-        }
-    }
-
-    const bool has_lightning = !this->lightning_cells.empty();
-    const bool has_lightning_water = (g_Lightning != 0 && has_lightning);
-    const bool has_light_override = !this->terrain_light_override_cells.empty();
-    const double sun_tan = tan(this->scenario->GetRenderSunAngle());
-    const int32_t sun_tanval = static_cast<int32_t>(sun_tan * 65536.0);
-
-    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
-        bool y_inner = (y > -4 && y < this->view_tiles_y + 7);
-        int32_t row6 = (y + 3) * stride6 + 3;
-        int32_t row8 = (y + 4) * stride8 + 4;
-        int32_t row_cell = this->map_width * (y + this->view_y);
-        for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
-            int32_t cell = x + this->view_x + row_cell;
-            bool in_inner = (y_inner && x > -4 && x < this->view_tiles_x + 3);
-            if (in_inner) {
-                int32_t idx = x + row6;
-                CUnit* unit = (CUnit*)this->tile_units[idx];
-                CGameObject* bld = this->tile_structures[idx];
-                if (bld != nullptr && bld->IsBlocked() < 2 && g_StructuresInfo[bld->typeId]->flat == 0) {
-                    uint8_t light = this->tile_light[idx];
-                    uint32_t hgt = this->height_cells[x + row8];
-                    bld->Draw(x, y, light);
-                    StructureInfo* si = g_StructuresInfo[bld->typeId];
-                    Rect sel = si->selection;
-                    sel.OffsetRect(bld->mapBoundsLeft << 5,
-                        ((bld->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
-                    if (bld->IsBlocked() == 0) {
-                        this->AddHitRect(&sel, bld->unit_id);
-                    }
-                }
-                if (unit != nullptr && unit->IsBlocked() == 0 &&
-                    (unit->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(unit->map_player->index) != 0)) {
-                    uint8_t light = this->tile_light[idx];
-                    UnitVFXInfo* vfx = g_VFX_info[unit->typeId];
-                    Rect sel = vfx->selection;
-                    sel.OffsetRect(unit->centerScreenX - vfx->center_x,
-                        (unit->centerScreenY - vfx->center_y) - unit->terrainHeightOffset - unit->z_pos);
-                    if (unit->death_state < 2) {
-                        this->AddHitRect(&sel, unit->unit_id);
-                    }
-                    if (g_Shadows != 0) {
-                        unit->DrawShadow(x, y, light);
-                    }
-                    unit->Draw(x, y, light);
-                }
-                if (has_lightning_water) {
-                    uint16_t lkey = (x + this->view_x) | ((y + this->view_y) << 8);
-                    uint32_t lval;
-                    if (MapLookup(this->lightning_cells, lkey, lval)) {
-                        int32_t terrain = (uint16_t)(landscape[cell] & LandscapeTile::CLIENT_TERRAIN_MASK) >> 6;
-                        if (lval < 0x12 && terrain > 7 && terrain < 0xC) {
-                            uint32_t hgt = this->height_cells[x + row8];
-                            ProjectileInfo* proj = g_ProjectileInfos[8];
-                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
-                                ((y * 0x20 + 0x10) - hgt) - proj->height / 2, lval >> 1, 0, 0);
-                        }
-                    }
-                }
-            }
-            uint8_t gfxb = gfx_cells[cell];
-            if (gfxb != 0) {
-                uint32_t hgt2 = this->height_cells[x + row8];
-                gfxb--;
-                if (this->IsGfxObjectHidden(gfxb, x, y, hgt2) == 0) {
-                    int32_t lx = (std::max)(-3, (std::min)(x, this->view_tiles_x + 2));
-                    int32_t ly = (std::max)(-3, (std::min)(y, this->view_tiles_y + 6));
-                    int32_t gidx = lx + 3 + (ly + 3) * stride6;
-                    uint8_t light2 = this->tile_light[gidx];
-                    GfxObject* gobj = g_GfxObjects[gfxb];
-                    int32_t file = gobj->file;
-                    int32_t index = gobj->index;
-                    int32_t frame_count = gobj->frame_count;
-                    int32_t frame;
-                    uint16_t land_cell = landscape[cell];
-                    bool can_animate = false;
-                    if (frame_count != 0) {
-                        uint16_t lflags = (land_cell & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
-                            (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
-                        can_animate = (lflags == LandscapeTile::FOW_VISIBLE);
-                    }
-                    if (!can_animate) {
-                        if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
-                            frame = index;
-                        } else {
-                            file = g_GfxObjects[gobj->dead_object]->file;
-                            index = 0;
-                            frame = 0;
-                        }
-                    } else if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
-                        int32_t fidx = (tick + x + this->view_x + (y + this->view_y) * (x + this->view_x)) % frame_count;
-                        frame = index + gobj->frames[fidx];
-                    } else {
-                        file = g_GfxObjects[gobj->dead_object]->file;
-                        index = 0;
-                        frame = 0;
-                    }
-                    if (g_Animation == 0) {
-                        frame = 0;
-                    }
-                    CSprite256* spr = g_GfxFiles[file]->GetSprite();
-                    int32_t yoff = static_cast<int32_t>(sun_tan *
-                        static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
-                    int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
-                    int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
-                    int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
-                    int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                    CGamePalette* palette = &spr->palette;
-                    if (g_Shadows != 0) {
-                        spr->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.shade_delta, sun_tanval, 0);
-                    }
-                    CSprite256* spr_b = g_GfxFiles[file]->GetSpriteB();
-                    if (g_settings.Smoothing != 0 && g_Shadows != 0) {
-                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
-                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
-                        draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
-                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                        spr_b->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.lit_delta, sun_tanval, 0);
-                    }
-                    cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
-                    cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
-                    draw_x = (x * 0x20 + 0x10) - cx;
-                    draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                    spr->DrawWithPalette(draw_x, draw_y, frame, light2, palette, 0);
-                    if (g_settings.Smoothing != 0) {
-                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
-                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
-                        draw_x = (x * 0x20 + 0x10) - cx;
-                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
-                        spr_b->DrawWithPaletteBlend(draw_x, draw_y, frame, light2, palette, 0);
-                    }
-                    if (has_lightning) {
-                        uint16_t fkey = (x + this->view_x) | ((y + this->view_y) << 8);
-                        uint32_t fval;
-                        if (MapLookup(this->lightning_cells, fkey, fval)) {
-                            ProjectileInfo* proj = g_ProjectileInfos[0xF];
-                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
-                                ((y * 0x20 + 0x10) - hgt2) - proj->height / 2, (int32_t)fval / 2, 0, 0);
-                        }
-                    }
-                }
-            }
-            if (has_light_override && in_inner) {
-                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
-                uint32_t tval;
-                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
-                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
-                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
-                    if (lflags == LandscapeTile::FOW_VISIBLE) {
-                        int32_t tidx = x + row6;
-                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
-                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 1);
-                    }
-                }
-            }
-        }
-    }
-    SetClipRect(clip_rect);
-    UnlockBackSurface();
-    g_mousept.Update();
-    LockBackSurface();
-    SetClipRect(this->dirty_rect);
-
-    if (g_Shadows != 0) {
-        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
-            int32_t row6 = (y + 3) * stride6 + 3;
-            int32_t row8 = (y + 4) * stride8 + 4;
-            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
-                CGameObject* obj = this->tile_air_units[x + row6];
-                if (obj != nullptr && obj->IsBlocked() == 0) {
-                    uint32_t hgt = this->height_cells[x + row8];
-                    obj->DrawShadow(x, y, hgt);
-                }
-            }
-        }
-    }
-
-    auto it = this->projectiles.begin();
-    while (it != this->projectiles.end()) {
-        uint16_t key;
-        CGameObject* obj;
-        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
-        obj->Draw(0, 0, 0);
-    }
-
-    if (has_light_override) {
-        for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
-            int32_t row6 = (y + 3) * stride6 + 3;
-            int32_t row_cell = this->map_width * (y + this->view_y);
-            for (int32_t x = this->view_tiles_x - 1; x >= 0; x--) {
-                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
-                uint32_t tval;
-                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
-                    int32_t cell = x + this->view_x + row_cell;
-                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
-                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
-                    if (lflags == LandscapeTile::FOW_VISIBLE) {
-                        int32_t tidx = x + row6;
-                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
-                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 0);
-                    }
-                }
-            }
-        }
-    }
-
-    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
-        int32_t row6 = (y + 3) * stride6 + 3;
-        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
-            int32_t idx = x + row6;
-            CGameObject* obj = this->tile_air_units[idx];
-            if (obj != nullptr && obj->IsBlocked() == 0) {
-                uint8_t light = this->tile_light[idx];
-                UnitVFXInfo* vfx = g_VFX_info[obj->typeId];
-                Rect sel = vfx->selection;
-                sel.OffsetRect(obj->centerScreenX - vfx->center_x,
-                    (obj->centerScreenY - vfx->center_y) - obj->terrainHeightOffset - obj->z_pos);
-                if (((CUnit*)obj)->death_state < 2) {
-                    this->AddHitRect(&sel, obj->unit_id);
-                }
-                obj->Draw(x, y, light);
-            }
-        }
-    }
-
-    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
-        int32_t row6 = (y + 3) * stride6 + 3;
-        int32_t row8 = (y + 4) * stride8 + 4;
-        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
-            int32_t idx = x + row6;
-            CGameObject* obj8c = this->tile_units[idx];
-            CGameObject* obj90 = this->tile_air_units[idx];
-            CGameObject* obj94 = this->tile_structures[idx];
-            if (obj94 == nullptr && obj8c == nullptr && obj90 == nullptr) {
-                continue;
-            }
-            uint32_t hgt = this->height_cells[x + row8];
-            if (obj94 != nullptr && obj94->IsSelected()) {
-                obj94->DrawHealthBar(x, y, hgt);
-            }
-            if (obj8c != nullptr && (obj8c->IsSelected() || (this->show_hp != 0 && obj8c->IsBlocked() == 0))) {
-                obj8c->DrawHealthBar(x, y, hgt);
-            }
-            if (obj90 != nullptr && (obj90->IsSelected() || (this->show_hp != 0 && obj90->IsBlocked() == 0))) {
-                obj90->DrawHealthBar(x, y, hgt);
-            }
-        }
-    }
-    SetClipRect(clip_rect);
-    UnlockBackSurface();
-    g_mousept.Update();
-    LockBackSurface();
-    SetClipRect(this->dirty_rect);
-
-    for (int32_t x = 0; x < this->view_tiles_x; x++) {
-        int32_t y = 0;
-        while (y < this->view_tiles_y + 4) {
-            int32_t stride = this->view_tiles_x + 7;
-            int32_t idx = x + 3 + (y + 3) * stride;
-            uint32_t t0 = this->corner_tile_kind[idx];
-            uint32_t t1 = this->corner_tile_kind[idx + 1];
-            uint32_t t2 = this->corner_tile_kind[idx + stride];
-            uint32_t t3 = this->corner_tile_kind[idx + 1 + stride];
-            uint32_t t4 = this->corner_tile_kind[idx + stride * 2];
-            uint32_t t5 = this->corner_tile_kind[idx + 1 + stride * 2];
-            uint32_t h0 = this->tile_corner_y[idx];
-            uint32_t h1 = this->tile_corner_y[idx + 1];
-            uint32_t h2 = this->tile_corner_y[idx + stride];
-            uint32_t h3 = this->tile_corner_y[idx + 1 + stride];
-            for (; t0 == t2 && t1 == t3 && t2 == t4 && t3 == t5 && y != this->view_tiles_y + 3; y++) {
-                idx += stride;
-                h2 = this->tile_corner_y[idx + stride];
-                h3 = this->tile_corner_y[idx + 1 + stride];
-                t4 = this->corner_tile_kind[idx + stride * 2];
-                t5 = this->corner_tile_kind[idx + 1 + stride * 2];
-            }
-            if (t0 == t1 && t1 == t2 && t2 == t3) {
-                if (t0 == 0) {
-                    y++;
-                } else if (t0 == 0x10) {
-                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                        FillFlatTerrain(x << 5, h0, h2);
-                    } else {
-                        FillDeformedTerrain(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
-                    }
-                    y++;
-                } else {
-                    if (t0 != 8) {
-                        if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                            FillFlatLight(x << 5, h0, t0, t1, t2, t3);
-                        } else {
-                            FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
-                        }
-                        y++;
-                        continue;
-                    }
-                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                        FillFlatGrey(x << 5, h0, h2);
-                    } else {
-                        FillDeformedGrey(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
-                    }
-                    y++;
-                }
-            } else {
-                if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                    FillFlatLight(x << 5, h0, t0, t1, t2, t3);
-                } else {
-                    FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
-                }
-                y++;
-            }
-        }
-    }
-    SetClipRect(clip_rect);
-    UnlockBackSurface();
-    g_mousept.Update();
     LockBackSurface();
     SetClipRect(this->dirty_rect);
 
@@ -6419,6 +6047,944 @@ void VisPlayingArea::RenderWorldFrame() {
     this->prev_view_x = this->view_x;
     this->prev_view_y = this->view_y;
 }
+
+void VisPlayingArea::RenderGameAreaCPU(uint32_t anim_redraw) {
+    Rect clip_rect;
+    LockTerrainSurface();
+    GetClipRect(&clip_rect);
+    if (this->force_full_redraw != 0) {
+#ifdef A2CLIENT
+        SetClipRect(0, 0, this->view_tiles_x << 5, this->view_tiles_y << 5);
+#endif
+        this->DrawTerrainFull();
+        this->tile_scroll_y = 0;
+        this->tile_scroll_x = 0;
+    } else if (this->scroll_dx != 0 || this->scroll_dy != 0) {
+        int32_t old_tx = this->tile_scroll_x;
+        int32_t old_ty = this->tile_scroll_y;
+        this->tile_scroll_x += this->scroll_dx;
+        if (this->tile_scroll_x < 0) {
+            this->tile_scroll_x += this->view_tiles_x;
+        }
+        if (this->tile_scroll_x >= this->view_tiles_x) {
+            this->tile_scroll_x -= this->view_tiles_x;
+        }
+        this->tile_scroll_y += this->scroll_dy;
+        if (this->tile_scroll_y < 0) {
+            this->tile_scroll_y += this->view_tiles_y;
+        }
+        if (this->tile_scroll_y >= this->view_tiles_y) {
+            this->tile_scroll_y -= this->view_tiles_y;
+        }
+        Rect rc1;
+        Rect rc2;
+        Rect rc3;
+        Rect rc4;
+        if (this->scroll_dx != 0) {
+            rc1.SetRect(old_tx << 5, 0, this->tile_scroll_x << 5, this->tile_scroll_y << 5);
+            rc2.SetRect(old_tx << 5, this->tile_scroll_y << 5, this->tile_scroll_x << 5, this->view_tiles_y << 5);
+            rc1.NormalizeRect();
+            rc2.NormalizeRect();
+            if (abs(this->tile_scroll_x - old_tx) < this->view_tiles_x / 2) {
+                if (!rc1.IsRectEmpty()) {
+                    SetClipRect(rc1);
+                    this->DrawTerrainScrolled(-this->view_tiles_y);
+                }
+                if (!rc2.IsRectEmpty()) {
+                    SetClipRect(rc2);
+                    this->DrawTerrainScrolled(0);
+                }
+            } else {
+                rc3.SetRect(0, rc1.TopLeft().y, rc1.TopLeft().x, rc1.BottomRight().y);
+                if (!rc3.IsRectEmpty()) {
+                    SetClipRect(rc3);
+                    this->DrawTerrainScrolled(-this->view_tiles_y);
+                }
+                rc3.SetRect(rc1.BottomRight().x, rc1.TopLeft().y, this->view_tiles_x << 5, rc1.BottomRight().y);
+                if (!rc3.IsRectEmpty()) {
+                    SetClipRect(rc3);
+                    this->DrawTerrainScrolled(-this->view_tiles_y);
+                }
+                rc3.SetRect(0, rc2.TopLeft().y, rc2.TopLeft().x, rc2.BottomRight().y);
+                if (!rc3.IsRectEmpty()) {
+                    SetClipRect(rc3);
+                    this->DrawTerrainScrolled(0);
+                }
+                rc3.SetRect(rc2.BottomRight().x, rc2.TopLeft().y, this->view_tiles_x << 5, rc2.BottomRight().y);
+                if (!rc3.IsRectEmpty()) {
+                    SetClipRect(rc3);
+                    this->DrawTerrainScrolled(0);
+                }
+            }
+        }
+        if (this->scroll_dy != 0) {
+            rc1.SetRect(0, old_ty << 5, this->view_tiles_x << 5, this->tile_scroll_y << 5);
+            rc1.NormalizeRect();
+            if (abs(this->tile_scroll_y - old_ty) < this->view_tiles_y / 2) {
+                SetClipRect(rc1);
+                if (this->scroll_dy < 0) {
+                    this->DrawTerrainScrolled(0);
+                } else {
+                    this->DrawTerrainScrolled(-this->view_tiles_y);
+                }
+            } else {
+                rc2.SetRect(0, 0, this->view_tiles_x << 5, rc1.TopLeft().y);
+                if (!rc2.IsRectEmpty()) {
+                    SetClipRect(rc2);
+                    this->DrawTerrainScrolled(-this->view_tiles_y);
+                }
+                rc2.SetRect(0, rc1.BottomRight().y, this->view_tiles_x << 5, this->view_tiles_y << 5);
+                if (!rc2.IsRectEmpty()) {
+                    SetClipRect(rc2);
+                    this->DrawTerrainScrolled(0);
+                }
+            }
+        }
+    } else {
+        if (anim_redraw != 0 && g_Animation != 0) {
+            int32_t split_y = this->tile_scroll_y << 5;
+            int32_t full_w = this->view_tiles_x << 5;
+            int32_t full_h = this->view_tiles_y << 5;
+            if (split_y < full_h) {
+                SetClipRect(0, split_y, full_w, full_h);
+                this->DrawTerrainAnimated(0);
+            }
+            if (split_y > 0) {
+                SetClipRect(0, 0, full_w, split_y);
+                this->DrawTerrainAnimated(-this->view_tiles_y);
+            }
+        }
+    }
+    SetClipRect(clip_rect);
+    UnlockTerrainSurface();
+    g_mousept.Update();
+    SetClipRect(this->dirty_rect);
+    CopyScreenBlock(this->tile_scroll_x, this->tile_scroll_y, this->view_tiles_x << 5, this->view_tiles_y << 5);
+    SetClipRect(clip_rect);
+    g_mousept.Update();
+    LockBackSurface();
+    GetClipRect(&clip_rect);
+    SetClipRect(this->dirty_rect);
+    if (this->lightning_active != 0 && (g_VideoOptionFlags & 2) == 0 && g_Lightning != 0) {
+        this->RedrawLitTerrain();
+    }
+    this->DrawWorldEntitiesCPU(clip_rect);
+    SetClipRect(clip_rect);
+    UnlockBackSurface();
+    g_mousept.Update();
+}
+
+void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
+    (void)anim_redraw;
+    Rect clip_rect;
+    LockTerrainSurface();
+    GetClipRect(&clip_rect);
+    // --- rawgl3: begin shader terrain frame (one per RenderWorldFrame).
+    GetTerrainGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom, clip_rect);
+    // FOW/видимость: загрузить tile_light в шейдерную текстуру.
+    // tile_light имеет padding +3 (stride6 = view_tiles_x+6), размер (w+6) x (h+10).
+    GetTerrainGL3().UpdateTileLight(
+        this->tile_light,
+        this->view_tiles_x + 6,
+        this->view_tiles_y + 10);
+    // Параметры солнца для самозатенения ландшафта (тень от самого рельефа).
+    double sa = g_DeltaCLR.sun_angle;
+    float sdx = (float)cos(sa);
+    float sdy = (float)sin(sa);
+    float elev = (float)((sa + 0.78539815) / 1.5707963); // приближённое возвышение 0..1
+    if (elev < 0.0f) elev = 0.0f;
+    if (elev > 1.0f) elev = 1.0f;
+    GetTerrainGL3().SetSunParams(sdx, sdy, elev, 0.5f);
+
+    // Force terrain draw every frame when GPU renderer is active, so the
+    // terrain FBO is always populated even on static frames.
+    SetClipRect(0, 0, this->view_tiles_x << 5, this->view_tiles_y << 5);
+    this->DrawTerrainFullGPU();
+    SetClipRect(clip_rect);
+    UnlockTerrainSurface();
+    g_mousept.Update();
+    SetClipRect(this->dirty_rect);
+    CopyScreenBlock(this->tile_scroll_x, this->tile_scroll_y, this->view_tiles_x << 5, this->view_tiles_y << 5);
+    SetClipRect(clip_rect);
+    g_mousept.Update();
+    LockBackSurface();
+    GetClipRect(&clip_rect);
+    SetClipRect(this->dirty_rect);
+    if (this->lightning_active != 0 && (g_VideoOptionFlags & 2) == 0 && g_Lightning != 0) {
+        this->RedrawLitTerrain();
+    }
+    // --- rawgl3: flush queued tile instances into the terrain FBO.
+    GetTerrainGL3().EndFrame(nullptr, g_ScreenSize.right, g_ScreenSize.bottom);
+    // GPU-сущности (тени + спрайты) рисуются в тот же terrain FBO поверх тайлов,
+    // в правильном порядке: тень объекта → спрайт объекта → тень следующего …
+    GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+    this->DrawWorldEntitiesGPU(clip_rect);
+    GetSpriteGL3().EndFrame();
+    SetClipRect(clip_rect);
+    UnlockBackSurface();
+    g_mousept.Update();
+}
+
+void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
+    int32_t tick = this->anim_tick;
+    uint8_t* gfx_cells = this->scenario->GetObjectMap();
+    uint16_t* landscape = this->scenario->GetLandscape();
+    int32_t stride6 = this->view_tiles_x + 6;
+    int32_t stride8 = this->view_tiles_x + 8;
+    this->hit_count = 0;
+
+    if (g_Shadows != 0) {
+        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row8 = (y + 4) * stride8 + 4;
+            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+                CGameObject* obj = this->tile_structures[x + row6];
+                if (obj != nullptr && obj->IsBlocked() < 2) {
+                    uint32_t hgt = this->height_cells[x + row8];
+                    obj->DrawShadowGPU(x, y, (int32_t)hgt);
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj94 = this->tile_structures[idx];
+            if (obj94 != nullptr && obj94->IsBlocked() < 2 && g_StructuresInfo[obj94->typeId]->flat != 0) {
+                uint8_t light = this->tile_light[idx];
+                uint32_t hgt = this->height_cells[x + row8];
+                obj94->DrawGPU(x, y, (int32_t)light);
+                StructureInfo* si = g_StructuresInfo[obj94->typeId];
+                Rect sel = si->selection;
+                sel.OffsetRect(obj94->mapBoundsLeft << 5,
+                    ((obj94->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
+                if (obj94->IsBlocked() == 0) {
+                    this->AddHitRect(&sel, obj94->unit_id);
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj9c = this->tile_special_units[idx];
+            CGameObject* obj98 = this->tile_backpacks[idx];
+            if (obj9c != nullptr && obj9c->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                if (g_Shadows != 0) {
+                    obj9c->DrawShadowGPU(x, y, (int32_t)light);
+                }
+                obj9c->DrawGPU(x, y, (int32_t)light);
+            }
+            if (obj98 != nullptr && obj98->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                if (g_Shadows != 0) {
+                    obj98->DrawShadowGPU(x, y, (int32_t)light);
+                }
+                obj98->DrawGPU(x, y, (int32_t)light);
+            }
+        }
+    }
+
+    const bool has_lightning = !this->lightning_cells.empty();
+    const bool has_lightning_water = (g_Lightning != 0 && has_lightning);
+    const bool has_light_override = !this->terrain_light_override_cells.empty();
+    const double sun_tan = tan(this->scenario->GetRenderSunAngle());
+    const int32_t sun_tanval = static_cast<int32_t>(sun_tan * 65536.0);
+
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
+        bool y_inner = (y > -4 && y < this->view_tiles_y + 7);
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        int32_t row_cell = this->map_width * (y + this->view_y);
+        for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
+            int32_t cell = x + this->view_x + row_cell;
+            bool in_inner = (y_inner && x > -4 && x < this->view_tiles_x + 3);
+            if (in_inner) {
+                int32_t idx = x + row6;
+                CUnit* unit = (CUnit*)this->tile_units[idx];
+                CGameObject* bld = this->tile_structures[idx];
+                if (bld != nullptr && bld->IsBlocked() < 2 && g_StructuresInfo[bld->typeId]->flat == 0) {
+                    uint8_t light = this->tile_light[idx];
+                    uint32_t hgt = this->height_cells[x + row8];
+                    bld->DrawGPU(x, y, (int32_t)light);
+                    StructureInfo* si = g_StructuresInfo[bld->typeId];
+                    Rect sel = si->selection;
+                    sel.OffsetRect(bld->mapBoundsLeft << 5,
+                        ((bld->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
+                    if (bld->IsBlocked() == 0) {
+                        this->AddHitRect(&sel, bld->unit_id);
+                    }
+                }
+                if (unit != nullptr && unit->IsBlocked() == 0 &&
+                    (unit->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(unit->map_player->index) != 0)) {
+                    uint8_t light = this->tile_light[idx];
+                    UnitVFXInfo* vfx = g_VFX_info[unit->typeId];
+                    Rect sel = vfx->selection;
+                    sel.OffsetRect(unit->centerScreenX - vfx->center_x,
+                        (unit->centerScreenY - vfx->center_y) - unit->terrainHeightOffset - unit->z_pos);
+                    if (unit->death_state < 2) {
+                        this->AddHitRect(&sel, unit->unit_id);
+                    }
+                    if (g_Shadows != 0) {
+                        unit->DrawShadowGPU(x, y, (int32_t)light);
+                    }
+                    unit->DrawGPU(x, y, (int32_t)light);
+                }
+                if (has_lightning_water) {
+                    uint16_t lkey = (x + this->view_x) | ((y + this->view_y) << 8);
+                    uint32_t lval;
+                    if (MapLookup(this->lightning_cells, lkey, lval)) {
+                        int32_t terrain = (uint16_t)(landscape[cell] & LandscapeTile::CLIENT_TERRAIN_MASK) >> 6;
+                        if (lval < 0x12 && terrain > 7 && terrain < 0xC) {
+                            uint32_t hgt = this->height_cells[x + row8];
+                            ProjectileInfo* proj = g_ProjectileInfos[8];
+                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt) - proj->height / 2, lval >> 1, 0, 0);
+                        }
+                    }
+                }
+            }
+            uint8_t gfxb = gfx_cells[cell];
+            if (gfxb != 0) {
+                uint32_t hgt2 = this->height_cells[x + row8];
+                gfxb--;
+                if (this->IsGfxObjectHidden(gfxb, x, y, hgt2) == 0) {
+                    int32_t lx = (std::max)(-3, (std::min)(x, this->view_tiles_x + 2));
+                    int32_t ly = (std::max)(-3, (std::min)(y, this->view_tiles_y + 6));
+                    int32_t gidx = lx + 3 + (ly + 3) * stride6;
+                    uint8_t light2 = this->tile_light[gidx];
+                    GfxObject* gobj = g_GfxObjects[gfxb];
+                    int32_t file = gobj->file;
+                    int32_t index = gobj->index;
+                    int32_t frame_count = gobj->frame_count;
+                    int32_t frame;
+                    uint16_t land_cell = landscape[cell];
+                    bool can_animate = false;
+                    if (frame_count != 0) {
+                        uint16_t lflags = (land_cell & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                            (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                        can_animate = (lflags == LandscapeTile::FOW_VISIBLE);
+                    }
+                    if (!can_animate) {
+                        if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
+                            frame = index;
+                        } else {
+                            file = g_GfxObjects[gobj->dead_object]->file;
+                            index = 0;
+                            frame = 0;
+                        }
+                    } else if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
+                        int32_t fidx = (tick + x + this->view_x + (y + this->view_y) * (x + this->view_x)) % frame_count;
+                        frame = index + gobj->frames[fidx];
+                    } else {
+                        file = g_GfxObjects[gobj->dead_object]->file;
+                        index = 0;
+                        frame = 0;
+                    }
+                    if (g_Animation == 0) {
+                        frame = 0;
+                    }
+                    CSprite256* spr = g_GfxFiles[file]->GetSprite();
+                    int32_t yoff = static_cast<int32_t>(sun_tan *
+                        static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
+                    int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
+                    int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
+                    int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                    int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                    CGamePalette* palette = &spr->palette;
+                    if (g_Shadows != 0) {
+                        GetSpriteGL3().DrawShadow(draw_x, draw_y, frame, spr, &spr->palette, g_DeltaCLR.shade_delta, sun_tanval, 0, false);
+                    }
+                    CSprite256* spr_b = g_GfxFiles[file]->GetSpriteB();
+                    if (g_settings.Smoothing != 0 && g_Shadows != 0) {
+                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
+                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
+                        draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                        GetSpriteGL3().DrawShadow(draw_x, draw_y, frame, spr_b, &spr_b->palette, g_DeltaCLR.lit_delta, sun_tanval, 0, false);
+                    }
+                    cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
+                    cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
+                    draw_x = (x * 0x20 + 0x10) - cx;
+                    draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                    GetSpriteGL3().DrawSprite(draw_x, draw_y, frame, spr, palette, light2, false);
+                    if (g_settings.Smoothing != 0) {
+                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
+                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
+                        draw_x = (x * 0x20 + 0x10) - cx;
+                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                        GetSpriteGL3().DrawSprite(draw_x, draw_y, frame, spr_b, palette, light2, false, 0.5f);
+                    }
+                    if (has_lightning) {
+                        uint16_t fkey = (x + this->view_x) | ((y + this->view_y) << 8);
+                        uint32_t fval;
+                        if (MapLookup(this->lightning_cells, fkey, fval)) {
+                            ProjectileInfo* proj = g_ProjectileInfos[0xF];
+                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt2) - proj->height / 2, (int32_t)fval / 2, 0, 0);
+                        }
+                    }
+                }
+            }
+            if (has_light_override && in_inner) {
+                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
+                uint32_t tval;
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
+                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                    if (lflags == LandscapeTile::FOW_VISIBLE) {
+                        int32_t tidx = x + row6;
+                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
+                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 1);
+                    }
+                }
+            }
+        }
+    }
+    SetClipRect(clip_rect);
+    UnlockBackSurface();
+    g_mousept.Update();
+    LockBackSurface();
+    SetClipRect(this->dirty_rect);
+
+    if (g_Shadows != 0) {
+        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row8 = (y + 4) * stride8 + 4;
+            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+                CGameObject* obj = this->tile_air_units[x + row6];
+                if (obj != nullptr && obj->IsBlocked() == 0) {
+                    uint32_t hgt = this->height_cells[x + row8];
+                    obj->DrawShadowGPU(x, y, (int32_t)hgt);
+                }
+            }
+        }
+    }
+
+    auto it = this->projectiles.begin();
+    while (it != this->projectiles.end()) {
+        uint16_t key;
+        CGameObject* obj;
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
+        obj->Draw(0, 0, 0);
+    }
+
+    if (has_light_override) {
+        for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row_cell = this->map_width * (y + this->view_y);
+            for (int32_t x = this->view_tiles_x - 1; x >= 0; x--) {
+                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
+                uint32_t tval;
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
+                    int32_t cell = x + this->view_x + row_cell;
+                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                    if (lflags == LandscapeTile::FOW_VISIBLE) {
+                        int32_t tidx = x + row6;
+                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
+                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj = this->tile_air_units[idx];
+            if (obj != nullptr && obj->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                UnitVFXInfo* vfx = g_VFX_info[obj->typeId];
+                Rect sel = vfx->selection;
+                sel.OffsetRect(obj->centerScreenX - vfx->center_x,
+                    (obj->centerScreenY - vfx->center_y) - obj->terrainHeightOffset - obj->z_pos);
+                if (((CUnit*)obj)->death_state < 2) {
+                    this->AddHitRect(&sel, obj->unit_id);
+                }
+                obj->DrawGPU(x, y, (int32_t)light);
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj8c = this->tile_units[idx];
+            CGameObject* obj90 = this->tile_air_units[idx];
+            CGameObject* obj94 = this->tile_structures[idx];
+            if (obj94 == nullptr && obj8c == nullptr && obj90 == nullptr) {
+                continue;
+            }
+            uint32_t hgt = this->height_cells[x + row8];
+            if (obj94 != nullptr && obj94->IsSelected()) {
+                obj94->DrawHealthBar(x, y, hgt);
+            }
+            if (obj8c != nullptr && (obj8c->IsSelected() || (this->show_hp != 0 && obj8c->IsBlocked() == 0))) {
+                obj8c->DrawHealthBar(x, y, hgt);
+            }
+            if (obj90 != nullptr && (obj90->IsSelected() || (this->show_hp != 0 && obj90->IsBlocked() == 0))) {
+                obj90->DrawHealthBar(x, y, hgt);
+            }
+        }
+    }
+    SetClipRect(clip_rect);
+    UnlockBackSurface();
+    g_mousept.Update();
+    LockBackSurface();
+    SetClipRect(this->dirty_rect);
+
+    for (int32_t x = 0; x < this->view_tiles_x; x++) {
+        int32_t y = 0;
+        while (y < this->view_tiles_y + 4) {
+            int32_t stride = this->view_tiles_x + 7;
+            int32_t idx = x + 3 + (y + 3) * stride;
+            uint32_t t0 = this->corner_tile_kind[idx];
+            uint32_t t1 = this->corner_tile_kind[idx + 1];
+            uint32_t t2 = this->corner_tile_kind[idx + stride];
+            uint32_t t3 = this->corner_tile_kind[idx + 1 + stride];
+            uint32_t t4 = this->corner_tile_kind[idx + stride * 2];
+            uint32_t t5 = this->corner_tile_kind[idx + 1 + stride * 2];
+            uint32_t h0 = this->tile_corner_y[idx];
+            uint32_t h1 = this->tile_corner_y[idx + 1];
+            uint32_t h2 = this->tile_corner_y[idx + stride];
+            uint32_t h3 = this->tile_corner_y[idx + 1 + stride];
+            for (; t0 == t2 && t1 == t3 && t2 == t4 && t3 == t5 && y != this->view_tiles_y + 3; y++) {
+                idx += stride;
+                h2 = this->tile_corner_y[idx + stride];
+                h3 = this->tile_corner_y[idx + 1 + stride];
+                t4 = this->corner_tile_kind[idx + stride * 2];
+                t5 = this->corner_tile_kind[idx + 1 + stride * 2];
+            }
+            if (t0 == t1 && t1 == t2 && t2 == t3) {
+                if (t0 == 0) {
+                    y++;
+                } else if (t0 == 0x10) {
+                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                        FillFlatTerrain(x << 5, h0, h2);
+                    } else {
+                        FillDeformedTerrain(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
+                    }
+                    y++;
+                } else {
+                    if (t0 != 8) {
+                        if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                            FillFlatLight(x << 5, h0, t0, t1, t2, t3);
+                        } else {
+                            FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
+                        }
+                        y++;
+                        continue;
+                    }
+                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                        FillFlatGrey(x << 5, h0, h2);
+                    } else {
+                        FillDeformedGrey(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
+                    }
+                    y++;
+                }
+            } else {
+                if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                    FillFlatLight(x << 5, h0, t0, t1, t2, t3);
+                } else {
+                    FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
+                }
+                y++;
+            }
+        }
+    }
+}
+
+void VisPlayingArea::DrawWorldEntitiesCPU(Rect& clip_rect) {
+    int32_t tick = this->anim_tick;
+    uint8_t* gfx_cells = this->scenario->GetObjectMap();
+    uint16_t* landscape = this->scenario->GetLandscape();
+    int32_t stride6 = this->view_tiles_x + 6;
+    int32_t stride8 = this->view_tiles_x + 8;
+    this->hit_count = 0;
+
+    if (g_Shadows != 0) {
+        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row8 = (y + 4) * stride8 + 4;
+            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+                CGameObject* obj = this->tile_structures[x + row6];
+                if (obj != nullptr && obj->IsBlocked() < 2) {
+                    uint32_t hgt = this->height_cells[x + row8];
+                    obj->DrawShadow(x, y, (int32_t)hgt);
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj94 = this->tile_structures[idx];
+            if (obj94 != nullptr && obj94->IsBlocked() < 2 && g_StructuresInfo[obj94->typeId]->flat != 0) {
+                uint8_t light = this->tile_light[idx];
+                uint32_t hgt = this->height_cells[x + row8];
+                obj94->Draw(x, y, (int32_t)light);
+                StructureInfo* si = g_StructuresInfo[obj94->typeId];
+                Rect sel = si->selection;
+                sel.OffsetRect(obj94->mapBoundsLeft << 5,
+                    ((obj94->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
+                if (obj94->IsBlocked() == 0) {
+                    this->AddHitRect(&sel, obj94->unit_id);
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj9c = this->tile_special_units[idx];
+            CGameObject* obj98 = this->tile_backpacks[idx];
+            if (obj9c != nullptr && obj9c->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                if (g_Shadows != 0) {
+                    obj9c->DrawShadow(x, y, (int32_t)light);
+                }
+                obj9c->Draw(x, y, (int32_t)light);
+            }
+            if (obj98 != nullptr && obj98->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                if (g_Shadows != 0) {
+                    obj98->DrawShadow(x, y, (int32_t)light);
+                }
+                obj98->Draw(x, y, (int32_t)light);
+            }
+        }
+    }
+
+    const bool has_lightning = !this->lightning_cells.empty();
+    const bool has_lightning_water = (g_Lightning != 0 && has_lightning);
+    const bool has_light_override = !this->terrain_light_override_cells.empty();
+    const double sun_tan = tan(this->scenario->GetRenderSunAngle());
+    const int32_t sun_tanval = static_cast<int32_t>(sun_tan * 65536.0);
+
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
+        bool y_inner = (y > -4 && y < this->view_tiles_y + 7);
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        int32_t row_cell = this->map_width * (y + this->view_y);
+        for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
+            int32_t cell = x + this->view_x + row_cell;
+            bool in_inner = (y_inner && x > -4 && x < this->view_tiles_x + 3);
+            if (in_inner) {
+                int32_t idx = x + row6;
+                CUnit* unit = (CUnit*)this->tile_units[idx];
+                CGameObject* bld = this->tile_structures[idx];
+                if (bld != nullptr && bld->IsBlocked() < 2 && g_StructuresInfo[bld->typeId]->flat == 0) {
+                    uint8_t light = this->tile_light[idx];
+                    uint32_t hgt = this->height_cells[x + row8];
+                    bld->Draw(x, y, (int32_t)light);
+                    StructureInfo* si = g_StructuresInfo[bld->typeId];
+                    Rect sel = si->selection;
+                    sel.OffsetRect(bld->mapBoundsLeft << 5,
+                        ((bld->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
+                    if (bld->IsBlocked() == 0) {
+                        this->AddHitRect(&sel, bld->unit_id);
+                    }
+                }
+                if (unit != nullptr && unit->IsBlocked() == 0 &&
+                    (unit->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(unit->map_player->index) != 0)) {
+                    uint8_t light = this->tile_light[idx];
+                    UnitVFXInfo* vfx = g_VFX_info[unit->typeId];
+                    Rect sel = vfx->selection;
+                    sel.OffsetRect(unit->centerScreenX - vfx->center_x,
+                        (unit->centerScreenY - vfx->center_y) - unit->terrainHeightOffset - unit->z_pos);
+                    if (unit->death_state < 2) {
+                        this->AddHitRect(&sel, unit->unit_id);
+                    }
+                    if (g_Shadows != 0) {
+                        unit->DrawShadow(x, y, (int32_t)light);
+                    }
+                    unit->Draw(x, y, (int32_t)light);
+                }
+                if (has_lightning_water) {
+                    uint16_t lkey = (x + this->view_x) | ((y + this->view_y) << 8);
+                    uint32_t lval;
+                    if (MapLookup(this->lightning_cells, lkey, lval)) {
+                        int32_t terrain = (uint16_t)(landscape[cell] & LandscapeTile::CLIENT_TERRAIN_MASK) >> 6;
+                        if (lval < 0x12 && terrain > 7 && terrain < 0xC) {
+                            uint32_t hgt = this->height_cells[x + row8];
+                            ProjectileInfo* proj = g_ProjectileInfos[8];
+                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt) - proj->height / 2, lval >> 1, 0, 0);
+                        }
+                    }
+                }
+            }
+            uint8_t gfxb = gfx_cells[cell];
+            if (gfxb != 0) {
+                uint32_t hgt2 = this->height_cells[x + row8];
+                gfxb--;
+                if (this->IsGfxObjectHidden(gfxb, x, y, hgt2) == 0) {
+                    int32_t lx = (std::max)(-3, (std::min)(x, this->view_tiles_x + 2));
+                    int32_t ly = (std::max)(-3, (std::min)(y, this->view_tiles_y + 6));
+                    int32_t gidx = lx + 3 + (ly + 3) * stride6;
+                    uint8_t light2 = this->tile_light[gidx];
+                    GfxObject* gobj = g_GfxObjects[gfxb];
+                    int32_t file = gobj->file;
+                    int32_t index = gobj->index;
+                    int32_t frame_count = gobj->frame_count;
+                    int32_t frame;
+                    uint16_t land_cell = landscape[cell];
+                    bool can_animate = false;
+                    if (frame_count != 0) {
+                        uint16_t lflags = (land_cell & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                            (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                        can_animate = (lflags == LandscapeTile::FOW_VISIBLE);
+                    }
+                    if (!can_animate) {
+                        if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
+                            frame = index;
+                        } else {
+                            file = g_GfxObjects[gobj->dead_object]->file;
+                            index = 0;
+                            frame = 0;
+                        }
+                    } else if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || gobj->dead_object == -1) {
+                        int32_t fidx = (tick + x + this->view_x + (y + this->view_y) * (x + this->view_x)) % frame_count;
+                        frame = index + gobj->frames[fidx];
+                    } else {
+                        file = g_GfxObjects[gobj->dead_object]->file;
+                        index = 0;
+                        frame = 0;
+                    }
+                    if (g_Animation == 0) {
+                        frame = 0;
+                    }
+                    CSprite256* spr = g_GfxFiles[file]->GetSprite();
+                    int32_t yoff = static_cast<int32_t>(sun_tan *
+                        static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
+                    int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
+                    int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
+                    int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                    int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                    CGamePalette* palette = &spr->palette;
+                    if (g_Shadows != 0) {
+                        spr->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.shade_delta, sun_tanval, 0);
+                    }
+                    CSprite256* spr_b = g_GfxFiles[file]->GetSpriteB();
+                    if (g_settings.Smoothing != 0 && g_Shadows != 0) {
+                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
+                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
+                        draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                        spr_b->DrawShadowed(draw_x, draw_y, frame, g_DeltaCLR.lit_delta, sun_tanval, 0);
+                    }
+                    cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
+                    cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
+                    draw_x = (x * 0x20 + 0x10) - cx;
+                    draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                    spr->DrawWithPalette(draw_x, draw_y, frame, light2, palette, 0);
+                    if (g_settings.Smoothing != 0) {
+                        cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
+                        cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
+                        draw_x = (x * 0x20 + 0x10) - cx;
+                        draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                        spr_b->DrawWithPaletteBlend(draw_x, draw_y, frame, light2, palette, 0);
+                    }
+                    if (has_lightning) {
+                        uint16_t fkey = (x + this->view_x) | ((y + this->view_y) << 8);
+                        uint32_t fval;
+                        if (MapLookup(this->lightning_cells, fkey, fval)) {
+                            ProjectileInfo* proj = g_ProjectileInfos[0xF];
+                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt2) - proj->height / 2, (int32_t)fval / 2, 0, 0);
+                        }
+                    }
+                }
+            }
+            if (has_light_override && in_inner) {
+                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
+                uint32_t tval;
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
+                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                    if (lflags == LandscapeTile::FOW_VISIBLE) {
+                        int32_t tidx = x + row6;
+                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
+                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 1);
+                    }
+                }
+            }
+        }
+    }
+    SetClipRect(clip_rect);
+    UnlockBackSurface();
+    g_mousept.Update();
+    LockBackSurface();
+    SetClipRect(this->dirty_rect);
+
+    if (g_Shadows != 0) {
+        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row8 = (y + 4) * stride8 + 4;
+            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+                CGameObject* obj = this->tile_air_units[x + row6];
+                if (obj != nullptr && obj->IsBlocked() == 0) {
+                    uint32_t hgt = this->height_cells[x + row8];
+                    obj->DrawShadow(x, y, (int32_t)hgt);
+                }
+            }
+        }
+    }
+
+    auto it = this->projectiles.begin();
+    while (it != this->projectiles.end()) {
+        uint16_t key;
+        CGameObject* obj;
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
+        obj->Draw(0, 0, 0);
+    }
+
+    if (has_light_override) {
+        for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row_cell = this->map_width * (y + this->view_y);
+            for (int32_t x = this->view_tiles_x - 1; x >= 0; x--) {
+                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
+                uint32_t tval;
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
+                    int32_t cell = x + this->view_x + row_cell;
+                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                    if (lflags == LandscapeTile::FOW_VISIBLE) {
+                        int32_t tidx = x + row6;
+                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
+                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj = this->tile_air_units[idx];
+            if (obj != nullptr && obj->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                UnitVFXInfo* vfx = g_VFX_info[obj->typeId];
+                Rect sel = vfx->selection;
+                sel.OffsetRect(obj->centerScreenX - vfx->center_x,
+                    (obj->centerScreenY - vfx->center_y) - obj->terrainHeightOffset - obj->z_pos);
+                if (((CUnit*)obj)->death_state < 2) {
+                    this->AddHitRect(&sel, obj->unit_id);
+                }
+                obj->Draw(x, y, (int32_t)light);
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj8c = this->tile_units[idx];
+            CGameObject* obj90 = this->tile_air_units[idx];
+            CGameObject* obj94 = this->tile_structures[idx];
+            if (obj94 == nullptr && obj8c == nullptr && obj90 == nullptr) {
+                continue;
+            }
+            uint32_t hgt = this->height_cells[x + row8];
+            if (obj94 != nullptr && obj94->IsSelected()) {
+                obj94->DrawHealthBar(x, y, hgt);
+            }
+            if (obj8c != nullptr && (obj8c->IsSelected() || (this->show_hp != 0 && obj8c->IsBlocked() == 0))) {
+                obj8c->DrawHealthBar(x, y, hgt);
+            }
+            if (obj90 != nullptr && (obj90->IsSelected() || (this->show_hp != 0 && obj90->IsBlocked() == 0))) {
+                obj90->DrawHealthBar(x, y, hgt);
+            }
+        }
+    }
+    SetClipRect(clip_rect);
+    UnlockBackSurface();
+    g_mousept.Update();
+    LockBackSurface();
+    SetClipRect(this->dirty_rect);
+
+    for (int32_t x = 0; x < this->view_tiles_x; x++) {
+        int32_t y = 0;
+        while (y < this->view_tiles_y + 4) {
+            int32_t stride = this->view_tiles_x + 7;
+            int32_t idx = x + 3 + (y + 3) * stride;
+            uint32_t t0 = this->corner_tile_kind[idx];
+            uint32_t t1 = this->corner_tile_kind[idx + 1];
+            uint32_t t2 = this->corner_tile_kind[idx + stride];
+            uint32_t t3 = this->corner_tile_kind[idx + 1 + stride];
+            uint32_t t4 = this->corner_tile_kind[idx + stride * 2];
+            uint32_t t5 = this->corner_tile_kind[idx + 1 + stride * 2];
+            uint32_t h0 = this->tile_corner_y[idx];
+            uint32_t h1 = this->tile_corner_y[idx + 1];
+            uint32_t h2 = this->tile_corner_y[idx + stride];
+            uint32_t h3 = this->tile_corner_y[idx + 1 + stride];
+            for (; t0 == t2 && t1 == t3 && t2 == t4 && t3 == t5 && y != this->view_tiles_y + 3; y++) {
+                idx += stride;
+                h2 = this->tile_corner_y[idx + stride];
+                h3 = this->tile_corner_y[idx + 1 + stride];
+                t4 = this->corner_tile_kind[idx + stride * 2];
+                t5 = this->corner_tile_kind[idx + 1 + stride * 2];
+            }
+            if (t0 == t1 && t1 == t2 && t2 == t3) {
+                if (t0 == 0) {
+                    y++;
+                } else if (t0 == 0x10) {
+                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                        FillFlatTerrain(x << 5, h0, h2);
+                    } else {
+                        FillDeformedTerrain(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
+                    }
+                    y++;
+                } else {
+                    if (t0 != 8) {
+                        if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                            FillFlatLight(x << 5, h0, t0, t1, t2, t3);
+                        } else {
+                            FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
+                        }
+                        y++;
+                        continue;
+                    }
+                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                        FillFlatGrey(x << 5, h0, h2);
+                    } else {
+                        FillDeformedGrey(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
+                    }
+                    y++;
+                }
+            } else {
+                if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
+                    FillFlatLight(x << 5, h0, t0, t1, t2, t3);
+                } else {
+                    FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
+                }
+                y++;
+            }
+        }
+    }
+}
+
 
 // 406f1a (client: 406f89)
 void VisPlayingArea::Draw() {
@@ -7845,6 +8411,13 @@ void ReloadPalettes() {
     g_mousept.Update();
     g_spr_backpack->palette.Free();
     g_spr_backpack->ResetPalette(0x10, 2, 1);
+
+    // terreno-палитры перестроены под новый g_DeltaCLR (цикл день/ночь).
+    // GPU-рендер (TerrainGL3) ничего не перестраивает: он хранит в атласе
+    // исходные RGB пикселей, а затемнение считает в шейдере формулой
+    // (rgb + delta) * j / 32, где delta = g_DeltaCLR приходит юниформом
+    // каждый кадр.  SpriteGL3 запекает палитру в атлас, поэтому сбрасываем кэш.
+    GetSpriteGL3().MarkCacheDirty();
 }
 
 // 477b59 (client: 47b899)
@@ -7915,6 +8488,11 @@ void __cdecl LoadTerrainTiles(uint32_t val) {
             g_TerPalettes[i] = &g_ter_tiles(0, i)->palette;
         }
     }
+
+    // Тайлы перезагружены (индексы пикселей и palette_data изменились).
+    // GPU-рендер должен перестроить атлас с исходными RGB — лениво, в BeginFrame.
+    GetTerrainGL3().MarkAtlasDirty();
+    GetSpriteGL3().MarkCacheDirty();
 }
 
 // 47b24e (client: 47f108)

@@ -1,8 +1,19 @@
 cmake_minimum_required(VERSION 3.20)
 project(rea2 LANGUAGES C CXX RC)
-
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+
+# Optional: build only a single target instead of all executables.
+# Example: cmake -B build -DA2_ONLY=rea2st
+set(A2_ALL_TARGETS rea2sp rea2st rea2cp rea2ct rea2mep)
+set(A2_ONLY "" CACHE STRING "Build only this target by default (one of: ${A2_ALL_TARGETS}); empty builds all")
+set_property(CACHE A2_ONLY PROPERTY STRINGS "" ${A2_ALL_TARGETS})
+if(A2_ONLY AND NOT A2_ONLY IN_LIST A2_ALL_TARGETS)
+  message(FATAL_ERROR "A2_ONLY='${A2_ONLY}' is invalid; expected one of: ${A2_ALL_TARGETS}")
+endif()
+if(A2_ONLY)
+  message(STATUS "A2_ONLY=${A2_ONLY}: default build will produce only this target")
+endif()
 
 include(FetchContent)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -43,6 +54,8 @@ set(A2_SOURCES
   gfx_presenter.cpp
   gfx_presenter_gl.cpp
   gfx_presenter_gl3.cpp
+  gfx_terrain_gl3.cpp
+  gfx_sprite_gl3.cpp
   group.cpp
   ingame.cpp
   inn.cpp
@@ -278,3 +291,13 @@ foreach(TARGET rea2sp rea2st rea2cp rea2ct)
 endforeach()
 
 add_subdirectory(editor)
+
+# Keep every target configured, but drop the non-selected ones from the
+# default `all` target so `cmake --build .` builds only A2_ONLY.
+if(A2_ONLY)
+  foreach(TGT ${A2_ALL_TARGETS})
+    if(NOT A2_ONLY STREQUAL TGT)
+      set_target_properties(${TGT} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    endif()
+  endforeach()
+endif()
