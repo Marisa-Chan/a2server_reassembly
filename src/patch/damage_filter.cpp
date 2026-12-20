@@ -5,7 +5,6 @@
 
 #include "damage_filter.h"
 #include "../director.h"
-#include "../game_app.h"
 
 #include <cmath>
 
@@ -68,7 +67,6 @@ uint32_t GetDamageBonus(Unit* unit) {
 } // namespace
 
 int32_t TangarOnDamage(Unit* attacker, Unit* victim, int16_t damage) {
-    LogMessage("TangarOnDamage");
     if (damage < 0) {
         return 0;
     }
@@ -80,10 +78,7 @@ int32_t TangarOnDamage(Unit* attacker, Unit* victim, int16_t damage) {
     // calculate damage bonus
     uint32_t damage_bonus = GetDamageBonus(attacker);
     if (damage_bonus != 0 && damage > 0) {
-        std::string s = "TangarOnDamage: bonus=" + std::to_string(damage_bonus) + ": " + std::to_string(damage) + " -> ";
         damage = (int16_t)((double)damage * ((double)damage_bonus / 100.0 + 1.0));
-        s += std::to_string(damage);
-        LogMessage(s);
     }
 
     int32_t retval = damage;
