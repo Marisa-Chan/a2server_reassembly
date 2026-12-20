@@ -38,21 +38,61 @@ function depth(node) {
     return level;
 }
 
+// The height of one row in a list box, from its scrolled content when it overflows, its first
+// option when laid out, or the box's client height divided by its visible rows.
+function optionRowHeight(element) {
+    if (element.options.length === 0) {
+        return 0;
+    }
+    if (element.scrollHeight > element.clientHeight && element.clientHeight > 0) {
+        return element.scrollHeight / element.options.length;
+    }
+    const optHeight = element.options[0].getBoundingClientRect().height;
+    if (optHeight > 0) {
+        return optHeight;
+    }
+    const contentHeight = element.clientHeight || element.getBoundingClientRect().height;
+    if (contentHeight === 0) {
+        return 0;
+    }
+    const rows = Math.max(1, Math.min(element.size || 1, element.options.length));
+    return contentHeight / rows;
+}
+
 // The place of the item a point of the page is on, from the top of a list box of one-line
 // items; with heightOnly, the height of an item (0 when the list is not laid out).
 function optionUnder(element, clientY, heightOnly = false) {
-    const rect = element.getBoundingClientRect();
-    if (element.options.length === 0 || rect.height === 0) {
+    const rowHeight = optionRowHeight(element);
+    if (rowHeight <= 0) {
         return 0;
     }
-    // The last item is the one at the bottom edge; the rest is cut into equal rows.
-    const rows = Math.max(1, Math.min(element.size, element.options.length));
-    const rowHeight = rect.height / rows;
-    return heightOnly ? rowHeight : Math.floor((clientY - rect.top + element.scrollTop) / rowHeight);
+    if (heightOnly) {
+        return rowHeight;
+    }
+    const rect = element.getBoundingClientRect();
+    return Math.floor((clientY - rect.top - element.clientTop + element.scrollTop) / rowHeight);
 }
 
 function optionIndex(option) {
     return Array.prototype.indexOf.call(option.parentElement.options, option);
+}
+
+// The item a mouse event landed on: the <option> target itself when the browser gives it,
+// otherwise the row under clientY (ignoring clicks on the scrollbars).
+function optionAtEvent(element, event) {
+    if (event.target instanceof HTMLOptionElement && event.target.parentElement === element) {
+        return optionIndex(event.target);
+    }
+    const rect = element.getBoundingClientRect();
+    if (rect.width > 0 && element.clientWidth > 0 &&
+        event.clientX > rect.left + element.clientLeft + element.clientWidth) {
+        return -1;
+    }
+    if (rect.height > 0 && element.clientHeight > 0 &&
+        event.clientY > rect.top + element.clientTop + element.clientHeight) {
+        return -1;
+    }
+    return optionUnder(element, event.clientY);
 }
 
 export class ModelBinding {
@@ -165,8 +205,9 @@ export class ModelBinding {
     // list's is the item it shows, by then the one the first click picked.
     doubleClick(element, event) {
         const control = this.control(element);
+        const clickedIndex = control instanceof ComboBox ? -1 : optionAtEvent(element, event);
         this.done = this.done.then(() => {
-            const index = control instanceof ComboBox ? control.curSel : optionUnder(element, event.clientY);
+            const index = control instanceof ComboBox ? control.curSel : clickedIndex;
             if (index >= 0 && index < element.options.length) {
                 return this.act('dblclick', ctlId(element), index);
             }
@@ -181,9 +222,9 @@ export class ModelBinding {
 
     // NM_DBLCLK on a tree item.
     treeDoubleClick(element, event) {
-        const index = optionUnder(element, event.clientY);
-        const node = this.treeNodes(element)[index];
-        if (node !== undefined) {
+        const index = optionAtEvent(element, event);
+        const node = index >= 0 ? this.treeNodes(element)[index] : undefined;
+        if (node !== undefined && !this.control(element).itemHasChildren(node)) {
             this.queue('dblclick', ctlId(element), node.data);
         }
     }
