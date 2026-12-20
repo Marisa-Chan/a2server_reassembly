@@ -5,7 +5,9 @@
 
 #include "config.h"
 #include "constants.h"
+#include "circle.h"
 #include "login.h"
+#include "sql.h"
 #include "login_rate_limiter.h"
 #include "session.h"
 #include "version.h"
@@ -1192,6 +1194,50 @@ std::string TrimNickname(std::string nickname)
 }
 
 
+// Checks whether a nickname already exists, ignoring the circle digit.
+// When a character advances to another circle, a digit is added to (or replaced in) its nick
+// (see circle::SetCircleNick), so "Hero", "1Hero", ... "7Hero" (and "@Hero", "@3Hero", ...)
+// must be considered the same nick, otherwise two characters could end up with identical nicks.
+// The solo prefix (_ ! @) is part of the nick, so "@Hero" and "Hero" are different nicks.
+static bool NickBaseExists(std::string nickname, int hatId)
+{
+    if (!SQL_CheckConnected()) return false;
+
+    // drop clan part
+    size_t clan_sep = nickname.find('|');
+    if (clan_sep != std::string::npos)
+        nickname.erase(clan_sep);
+    if (nickname.empty()) return false;
+
+    // solo prefix
+    std::string prefix;
+    if (nickname[0] == '@' || nickname[0] == '_' || nickname[0] == '!')
+    {
+        prefix = nickname.substr(0, 1);
+        nickname.erase(0, 1);
+    }
+
+    // circle digit
+    const char last_circle_digit = static_cast<char>('0' + circle::kMaxCircle);
+    if (!nickname.empty() && nickname[0] >= '1' && nickname[0] <= last_circle_digit)
+        nickname.erase(0, 1);
+    if (nickname.empty()) return false;
+
+    // all variants of the nick: without a digit and with every circle digit
+    std::string variants = Format("LOWER('%s')", SQL_Escape(prefix + nickname).c_str());
+    for (char digit = '1'; digit <= last_circle_digit; ++digit)
+        variants += Format(", LOWER('%s')", SQL_Escape(prefix + digit + nickname).c_str());
+
+    std::string query_text = Format("SELECT `nick` FROM `characters` WHERE LOWER(`nick`) IN (%s) AND `deleted`='0' AND `retarded`='0'", variants.c_str());
+    if (hatId > 0)
+        query_text += Format(" AND `hat_id`='%d'", hatId);
+
+    SimpleSQL query(query_text);
+    if (!query) return false;
+
+    return query.result->NumRows() > 0;
+}
+
 // character creation nickname check
 // (see chain of functions at CheckNickname())
 uint32_t CheckNickname_creation(std::string nickname, int hatId, bool secondary)
@@ -1249,7 +1295,7 @@ uint32_t CheckNickname_creation(std::string nickname, int hatId, bool secondary)
     {
         if (w < nickname.length())
             nickname.erase(w);
-        if (Login_NickExists(nickname, hatId)) result = P_NAME_EXISTS;
+        if (Login_NickExists(nickname, hatId) || NickBaseExists(nickname, hatId)) result = P_NAME_EXISTS;
     }
 
     return result;
@@ -1308,10 +1354,7 @@ uint32_t CheckNickname(std::string nickname, int hatId, bool secondary)
                             (ch >= 0x61 && ch <= 0x7A) || // a..z
                             (ch == '-') ||
                             (ch == ' ') ||
-                            (ch >= 0x80 && ch <= 0x9F) || // А..Я
-                            (ch >= 0xA0 && ch <= 0xAF) || // а..п
-                            (ch >= 0xE0 && ch <= 0xEF) || // р..я
-                            (ch == 0xF0 || ch == 0xF1) || // Ё ё
+                            // Cyrillic (0x80..0xAF, 0xE0..0xF1) is NOT allowed in nicknames.
                             (ch == '!' || ch == '?') ||
                             (ch == '@') ||
                             (ch == '.') ||
@@ -1856,7 +1899,9 @@ bool CL_CheckNickname(Client* conn, Packet& pack)
 
     nickname = TrimNickname(nickname);
 
-    unsigned long result = CheckNickname(nickname, conn->HatID);
+    // This packet is sent from the character creation screen, so use the same strict
+    // rules (latin letters only, no cyrillic) as in CL_EnterServer, not the legacy ones.
+    unsigned long result = CheckNickname_creation(nickname, conn->HatID);
     if(result) Printf(LOG_Error, "[CL] %s (%s) - Nickname \"%s\" rejected.\n", conn->HisAddr.c_str(), conn->Login.c_str(), nickname.c_str());
 
     return CLCMD_SendNicknameResult(conn, result);

@@ -89,6 +89,11 @@ void GiveCircleReward(std::string value) {
         return;
     }
 
+    if (query.result->NumRows() > 1) {
+        Printf(LOG_Error, "Found %d characters with nick '%s'. Reward not given.\n", static_cast<int>(query.result->NumRows()), nickname.c_str());
+        return;
+    }
+
     query.result->NextRow();
     auto chr_id = query.result->GetInt("id");
     auto sex = static_cast<uint8_t>(query.result->GetInt("class"));
@@ -125,7 +130,7 @@ void GiveCircleReward(std::string value) {
     item_list.Items.push_back(std::move(item));
     std::string new_bag = Login_SerializeItems(item_list);
 
-    SimpleSQL insert{Format("UPDATE characters SET bag = '%s' WHERE nick = '%s' AND deleted = 0;", SQL_Escape(new_bag).c_str(), SQL_Escape(nickname).c_str())};
+    SimpleSQL insert{Format("UPDATE characters SET bag = '%s' WHERE id = %d;", SQL_Escape(new_bag).c_str(), chr_id)};
     if (!insert) {
         Printf(LOG_Error, "Failed to update\n");
         return;

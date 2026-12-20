@@ -1233,6 +1233,36 @@ bool Login_NickExists(std::string nickname, int hatId) {
     return true; // nick exists
 }
 
+// True if the nick is already used by ANOTHER (not deleted) character with the same hat.
+static bool NickTakenByOther(const std::string& nickname, int character_id, int hatId) {
+    if (!SQL_CheckConnected()) return false;
+
+    std::string query_text = Format("SELECT `id` FROM `characters` WHERE LOWER(`nick`) = LOWER('%s') AND `deleted`='0' AND `retarded`='0' AND `id` <> %d",
+                                    SQL_Escape(nickname).c_str(), character_id);
+    if (hatId > 0) {
+        query_text += Format(" AND `hat_id`='%d'", hatId);
+    }
+
+    SimpleSQL query(query_text);
+    if (!query) {
+        return false;
+    }
+
+    return query.result->NumRows() > 0;
+}
+
+// Advancing to a circle changes the nick (digit prefix, see circle::SetCircleNick). Refuse the advance
+// if the resulting nick already belongs to another character, so nicks never become duplicated.
+static bool CircleNickIsFree(const CCharacter& chr, int target_circle) {
+    std::string new_nick = circle::SetCircleNick(chr.Nick, target_circle);
+    if (NickTakenByOther(new_nick, chr.ID, static_cast<int>(chr.HatId))) {
+        Printf(LOG_Warning, "[update] character '%s' can't advance to circle %d: nick '%s' is already taken\n",
+               chr.GetFullName().c_str(), target_circle, new_nick.c_str());
+        return false;
+    }
+    return true;
+}
+
 bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
 {
     //Printf("Login_DelCharacter()\n");
@@ -1538,7 +1568,7 @@ UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf
                 Printf(LOG_Info, "[checkpoint] saving %d on hell_step\n", chr.ID);
                 checkpoint::Checkpoint(chr, false, true).SaveToDB(chr.ID);
             }
-        } else if (circle::AllowedAdvance(chr, &target_circle, &needs_claim)) {
+        } else if (circle::AllowedAdvance(chr, &target_circle, &needs_claim) && CircleNickIsFree(chr, target_circle)) {
             int cur = circle::Circle(chr);
             Printf(LOG_Info, "[update] character '%s' advances to circle %d (needs_claim=%d)\n", full_name, target_circle, needs_claim ? 1 : 0);
 
