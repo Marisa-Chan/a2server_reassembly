@@ -553,34 +553,6 @@ bool CL_Login(Client* conn, Packet& pack)
             crcstr += Format("allods2.exe: %08X", lrc_allods2_exe);
         }
 
-        if (!Config::LibraryCRC.empty() && std::find(Config::LibraryCRC.begin(), Config::LibraryCRC.end(), lrc_a2mgr_dll) == Config::LibraryCRC.end())
-        {
-            if(badcrc) crcstr += "; ";
-            crcstr += Format("a2mgr.dll: %08X", lrc_a2mgr_dll);
-            badcrc = true;
-        }
-/*
-        if(std::find(Config::PatchCRC.begin(), Config::PatchCRC.end(), lrc_patch_res) == Config::PatchCRC.end())
-        {
-            if(badcrc) crcstr += "; ";
-            crcstr += Format("patch.res: %08X", lrc_patch_res);
-            badcrc = true;
-        }
-
-        if(std::find(Config::WorldCRC.begin(), Config::WorldCRC.end(), lrc_world_res) == Config::WorldCRC.end())
-        {
-            if(badcrc) crcstr += "; ";
-            crcstr += Format("world.res: %08X", lrc_world_res);
-            badcrc = true;
-        }*/
-
-        /*if(std::find(Config::GraphicsCRC.begin(), Config::GraphicsCRC.end(), lrc_graphics_res) == Config::GraphicsCRC.end())
-        {
-            if(badcrc) crcstr += "; ";
-            crcstr += Format("graphics.res: %08X", lrc_graphics_res);
-            badcrc = true;
-        }*/
-
         V_DelSession(lrc_sessid);
 
         if(badcrc)
