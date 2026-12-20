@@ -159,7 +159,7 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
     player_info.female = IsFemale(unit);
     player_info.solo = char_name[0] == '@' || char_name[0] == '!' || char_name[0] == '_';
     player_info.legend = char_name[0] == '_';
-    player_info.circle = circle::PenaltyCircle(unit);
+    player_info.circle = circle::Circle(unit);
     player_info.completed_circles = (pi != nullptr) ? pi->CompletedCircles : 0;
     player_info.ascended = (pi != nullptr) ? pi->Ascended : 0;
     player_info.collected_treasures = ((pi != nullptr) ? pi->CollectedTreasures : 0ULL) | held_unique_treasures;

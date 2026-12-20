@@ -47,7 +47,7 @@ CharacterTraits ExtractTraits(const Unit* main_unit) {
     CharacterTraits traits;
     if (main_unit != nullptr) {
         traits.is_female = IsFemale(main_unit);
-        traits.is_hell = circle::PenaltyCircle(main_unit) > 0;
+        traits.is_hell = circle::Circle(main_unit) > 0;
         traits.is_legend = IsGigaPlayer(main_unit);
         traits.is_ironman = IsIronPlayer(main_unit) || IsPurePlayer(main_unit);
         traits.is_hardcore = (main_unit->pOwner != nullptr && main_unit->pOwner->deaths <= 1);

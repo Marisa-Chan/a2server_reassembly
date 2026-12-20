@@ -3,46 +3,11 @@
 #include "circle.h"
 #include "../director.h"
 
-#include <algorithm>
-#include <string>
-
 #include "config_new.h"
 
 #include "../player.h"
 
 namespace circle {
-
-namespace {
-
-int32_t FlagellateCircle(const Unit* unit) {
-#ifdef A2TANGAR_HAT
-    return 0; // temporarily disabled
-#endif
-
-    if (unit == nullptr || unit->pOwner == nullptr) {
-        return 0;
-    }
-
-    const std::string& full_name = unit->pOwner->name;
-    size_t separator = full_name.find('|');
-    if (separator == std::string::npos) {
-        return 0;
-    }
-
-    constexpr char kPrefix[] = "flagellate";
-    constexpr size_t kPrefixLen = sizeof(kPrefix) - 1;
-    const size_t clan_pos = separator + 1;
-    if (full_name.size() == clan_pos + kPrefixLen + 1 && full_name.compare(clan_pos, kPrefixLen, kPrefix) == 0) {
-        char level = full_name[clan_pos + kPrefixLen];
-        if ('1' <= level && level <= '7') {
-            return level - '0';
-        }
-    }
-
-    return 0;
-}
-
-} // namespace
 
 int Circle(const Unit* unit) {
     if (unit == nullptr || unit->pOwner == nullptr) {
@@ -51,7 +16,7 @@ int Circle(const Unit* unit) {
     const char* name = unit->pOwner->name.c_str();
 
     char maybe_circle = name[0];
-    if (name[0] == '_' || name[0] == '@') {
+    if (name[0] == '_' || name[0] == '@' || name[0] == '!') {
         maybe_circle = name[1];
     }
 
@@ -60,10 +25,6 @@ int Circle(const Unit* unit) {
     }
 
     return 0;
-}
-
-int32_t PenaltyCircle(const Unit* unit) {
-    return (std::max)(Circle(unit), FlagellateCircle(unit));
 }
 
 double Multiplier(int circle_number, int server_id) {
@@ -114,7 +75,7 @@ int IncreaseDamage(Unit* attacker, Unit* target, int damage) {
         return damage;
     }
 
-    int32_t circle_number = PenaltyCircle(target);
+    int32_t circle_number = Circle(target);
     if (circle_number == 0) {
         return damage;
     }
