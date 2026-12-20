@@ -1539,36 +1539,14 @@ UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf
             }
         }
 
-        // Two-step circle completion:
-        //    - `|hell_step`: claim current circle's relic in-place (costs 1B gold, keeps stats/gear).
-        //    - `|hell` / `|hell<1..7>`: enter lowest/chosen uncompleted circle (if current circle is
-        //      unclaimed, also deducts 1B gold and claims/shelves its relic).
+        // Circle completion / advancement (`hell` / `hell<1..7>`):
+        //    - If the current circle (1..7) is unclaimed, deducts 1B gold and claims/shelves its relic.
+        //    - Resets the character to 1/1/1/1 (all exp, stats, kills, and collected_treasures wiped)
+        //      and enters the lowest/chosen uncompleted circle (or keeps the current circle when
+        //      claiming the 7th and final circle via `hell`).
         int target_circle = 0;
         bool needs_claim = false;
-        if (circle::CanClaimStep(chr)) {
-            int cur = circle::Circle(chr);
-            uint32_t hell_price = thresholds::Value("hell.money", chr, NIGHTMARE);
-            Printf(LOG_Info, "[update] character '%s' performs hell_step on circle %d\n", full_name, cur);
-            chr.Money -= hell_price;
-            circle::MarkCompleted(chr, cur);
-
-            CItem reward = circle::Reward(chr.Sex, cur);
-            if (reward.Id != 0) {
-                if (emboss_relics) {
-                    uint32_t sigil = BestowSigil(chr);
-                    if (sigil && EmbossSigil(reward, sigil)) {
-                        chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
-                    }
-                } else {
-                    chr.Bag.Items.insert(chr.Bag.Items.begin(), reward);
-                }
-            }
-
-            if (IsLegend(chr)) {
-                Printf(LOG_Info, "[checkpoint] saving %d on hell_step\n", chr.ID);
-                checkpoint::Checkpoint(chr, false, true).SaveToDB(chr.ID);
-            }
-        } else if (circle::AllowedAdvance(chr, &target_circle, &needs_claim) && CircleNickIsFree(chr, target_circle)) {
+        if (circle::AllowedAdvance(chr, &target_circle, &needs_claim) && CircleNickIsFree(chr, target_circle)) {
             int cur = circle::Circle(chr);
             Printf(LOG_Info, "[update] character '%s' advances to circle %d (needs_claim=%d)\n", full_name, target_circle, needs_claim ? 1 : 0);
 

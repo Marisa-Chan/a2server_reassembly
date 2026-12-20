@@ -441,9 +441,9 @@ void CheckCircleReadiness(const RebornPlayerInfo& info, const Player* p) {
     if (ready) {
         if (current_unclaimed) {
             if (remaining.empty()) {
-                Send(p, "Ready to claim your final circle relic! Rename to 'hell_step' and make camp.");
+                Send(p, "Ready to claim your final circle relic! Rename to 'hell' and make camp (resets to 1/1/1/1, shelves gear & relic on NIGHTMARE).");
             } else {
-                Send(p, "Ready! Rename to 'hell_step' to claim this circle's relic and keep playing, or 'hell' / 'hell<N>' to claim & enter the next circle.");
+                Send(p, "Ready for hell! Rename to 'hell' (lowest uncompleted) or 'hell<N>' and make camp (claims this circle's relic & resets to 1/1/1/1).");
             }
         } else {
             Send(p, "Ready for hell! Rename to 'hell' (lowest uncompleted) or 'hell<N>' and make camp.");

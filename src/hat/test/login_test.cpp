@@ -794,8 +794,8 @@ TEST(UpdateCharacter_Circle_FromZero_FreeAndLowestUncompleted) {
     CHECK_EQUAL(500, shelf_money); // 0 gold paid when leaving circle 0.
 }
 
-TEST(UpdateCharacter_Circle_HellStep_Then_Hell) {
-    // Character on Circle 5 completes all requirements, runs `|hell_step` first.
+TEST(UpdateCharacter_Circle_HellStep_Disabled) {
+    // `hell_step` is disabled: characters must pay with exp & stats via `hell` / `hell<N>`.
     CCharacter chr = FakeCharacter(
         CharacterOpts{
             .info{.main_skill=2, .sex=0, .deaths=10, .nick="5hero", .clan="hell_step", .login_id=100, .collected_treasures=treasures::kAllTreasuresMask},
@@ -808,28 +808,24 @@ TEST(UpdateCharacter_Circle_HellStep_Then_Hell) {
     store_on_shelf_called = false;
     UpdateCharacter(chr, NIGHTMARE, FakeStoreOnShelf, false);
 
-    // Got Circle 5 relic (18257 Golden Wrath Plate Mail), paid 1B, kept stats/exp/gear.
     CHECK_EQUAL(false, store_on_shelf_called);
-    CHECK_EQUAL(234567890u, chr.Money);
-    CHECK_EQUAL(true, circle::IsCompleted(chr, 5));
-    CHECK_EQUAL(18257, chr.Bag.Items.front().Id);
+    CHECK_EQUAL(1234567890u, chr.Money);
+    CHECK_EQUAL(false, circle::IsCompleted(chr, 5));
     CHECK_EQUAL(76, chr.Reaction);
     CHECK_EQUAL("5hero", chr.Nick);
 
-    // Repeating `|hell_step` on already-claimed Circle 5 does nothing.
-    chr.Money = 1500000000;
-    UpdateCharacter(chr, NIGHTMARE, FakeStoreOnShelf, false);
-    CHECK_EQUAL(1500000000u, chr.Money);
-
-    // Now `|hell` advances to lowest uncompleted circle (Circle 1) for 0 gold!
+    // Using `hell` claims Circle 5's relic to NIGHTMARE shelf (-1B), resets to 1/1/1/1, and advances to Circle 1.
     chr.Clan = "hell";
-    chr.Money = 12345;
     UpdateCharacter(chr, NIGHTMARE, FakeStoreOnShelf, false);
     CHECK_EQUAL("1hero", chr.Nick);
+    CHECK_EQUAL(true, circle::IsCompleted(chr, 5));
     CHECK_EQUAL(1, chr.Body);
+    CHECK_EQUAL(1, chr.Reaction);
+    CHECK_EQUAL(0u, chr.ExpAstralShooting);
     CHECK_EQUAL(0ULL, chr.CollectedTreasures);
     CHECK_EQUAL(true, store_on_shelf_called);
-    CHECK_EQUAL(12345, shelf_money); // No second 1B charged!
+    CHECK_EQUAL(234567890, shelf_money);
+    CHECK(shelf_items.find("[18257,") != std::string::npos);
 }
 
 TEST(UpdateCharacter_Circle_HellShortcut_ClaimsToShelfAndAdvances) {
@@ -1310,53 +1306,67 @@ TEST(UpdateCharacter_Ascend_EdgeCases) {
 
 TEST(UpdateCharacter_Circle_FinalSeventhAndRejectionsAndAliases) {
     // 1. On Circle 7 unclaimed with circles 1..6 already completed (0x3F):
-    //    `hell` / `hell8` cannot advance (no Circle 8 exists), while `hell_step` claims Circle 7!
+    //    `hell8` is rejected (no Circle 8 exists), while `hell` claims Circle 7's relic to shelf,
+    //    charges 1B gold, resets to 1/1/1/1, and keeps nick `7witch`.
     CCharacter c7 = FakeCharacter(
         CharacterOpts{
-            .info={.main_skill=1, .sex=sex::witch, .deaths=5, .nick="7witch", .clan="hell", .completed_circles=0x3F, .collected_treasures=treasures::kAllTreasuresMask},
+            .info={.main_skill=1, .sex=sex::witch, .deaths=5, .nick="7witch", .clan="hell8", .login_id=77, .completed_circles=0x3F, .collected_treasures=treasures::kAllTreasuresMask},
             .stats={.body=56, .reaction=76, .mind=76, .spirit=76},
             .skills={.fire=200000000},
             .items={.money=1500000000},
         }
     );
+    store_on_shelf_called = false;
     UpdateCharacter(c7, NIGHTMARE, FakeStoreOnShelf, false);
     CHECK_EQUAL("7witch", c7.Nick);
     CHECK_EQUAL(0x3Fu, static_cast<unsigned>(c7.CompletedCircles));
     CHECK_EQUAL(1500000000u, c7.Money);
+    CHECK_EQUAL(false, store_on_shelf_called);
 
-    c7.Clan = "hell8";
-    UpdateCharacter(c7, NIGHTMARE, FakeStoreOnShelf, false);
-    CHECK_EQUAL("7witch", c7.Nick);
-    CHECK_EQUAL(0x3Fu, static_cast<unsigned>(c7.CompletedCircles));
-
-    // `hell_step` succeeds and claims Circle 7 Vampic Crown (54885).
-    c7.Clan = "hell_step";
+    // `hell` claims Circle 7 Vampic Crown (54885) onto shelf and resets to 1/1/1/1.
+    c7.Clan = "hell";
     UpdateCharacter(c7, NIGHTMARE, FakeStoreOnShelf, false);
     CHECK_EQUAL("7witch", c7.Nick);
     CHECK_EQUAL(0x7Fu, static_cast<unsigned>(c7.CompletedCircles));
-    CHECK_EQUAL(500000000u, c7.Money);
-    CHECK_EQUAL(54885, c7.Bag.Items.front().Id);
+    CHECK_EQUAL(1, c7.Body);
+    CHECK_EQUAL(1, c7.Reaction);
+    CHECK_EQUAL(0u, c7.ExpFireBlade);
+    CHECK_EQUAL(0ULL, c7.CollectedTreasures);
+    CHECK_EQUAL(true, store_on_shelf_called);
+    CHECK_EQUAL(500000000, shelf_money);
+    CHECK(shelf_items.find("[54885,") != std::string::npos);
 
-    // Once all 7 circles are completed (0x7F), `hell` / `hell1` / `hell_step` are all no-ops.
+    // Once all 7 circles are completed (0x7F), `hell` / `hell1` are no-ops.
     c7.Clan = "hell";
+    c7.Body = 56;
+    c7.Reaction = 76;
+    c7.Mind = 76;
+    c7.Spirit = 76;
+    c7.ExpFireBlade = 200000000;
+    c7.CollectedTreasures = treasures::kAllTreasuresMask;
     c7.Money = 1500000000;
+    store_on_shelf_called = false;
     UpdateCharacter(c7, NIGHTMARE, FakeStoreOnShelf, false);
     CHECK_EQUAL("7witch", c7.Nick);
     CHECK_EQUAL(76, c7.Reaction);
     CHECK_EQUAL(1500000000u, c7.Money);
+    CHECK_EQUAL(false, store_on_shelf_called);
 
-    // 2. `hell_step` on Circle 0 is rejected.
-    CCharacter c0 = FakeCharacter(
+    // 2. `hell` on an already-claimed circle (e.g. legacy migrated Circle 3 with 0x07) advances for 0 gold.
+    CCharacter already_claimed = FakeCharacter(
         CharacterOpts{
-            .info={.main_skill=1, .sex=sex::warrior, .deaths=5, .nick="hero", .clan="hell_step", .collected_treasures=treasures::kAllTreasuresMask},
+            .info={.main_skill=1, .sex=sex::warrior, .deaths=5, .nick="3hero", .clan="hell", .completed_circles=0x07, .collected_treasures=treasures::kAllTreasuresMask},
             .stats={.body=55, .reaction=76, .mind=76, .spirit=76},
             .skills={.fire=200000000},
-            .items={.money=1500000000},
+            .items={.money=12345},
         }
     );
-    UpdateCharacter(c0, NIGHTMARE, FakeStoreOnShelf, false);
-    CHECK_EQUAL(0u, static_cast<unsigned>(c0.CompletedCircles));
-    CHECK_EQUAL(1500000000u, c0.Money);
+    store_on_shelf_called = false;
+    UpdateCharacter(already_claimed, NIGHTMARE, FakeStoreOnShelf, false);
+    CHECK_EQUAL("4hero", already_claimed.Nick);
+    CHECK_EQUAL(1, already_claimed.Body);
+    CHECK_EQUAL(true, store_on_shelf_called);
+    CHECK_EQUAL(12345, shelf_money);
 
     // 3. `hell<N>` on unclaimed Circle 2 without 1B gold is rejected.
     CCharacter poor = FakeCharacter(

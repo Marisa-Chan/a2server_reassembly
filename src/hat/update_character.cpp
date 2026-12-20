@@ -417,7 +417,7 @@ void PerformReborn(CCharacter& chr, ServerIDType server_id, shelf::StoreOnShelfF
 
     // Upon reaching NIGHTMARE (leaving HARD), return earned relics to Legends & Pures
     // since they cannot withdraw from shelves. Regular/Ironman characters receive circle
-    // relics on `|hell_step` / `|hell<N>` after completing the full circle.
+    // relics on `hell` / `hell<N>` after completing the full circle.
     if (server_id == HARD && (IsLegend(chr) || IsPure(chr))) {
         ReturnEarnedRelics(chr, emboss_relics);
     }

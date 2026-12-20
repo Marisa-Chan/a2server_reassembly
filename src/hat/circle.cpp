@@ -106,23 +106,6 @@ bool MeetsRequirements(CCharacter& chr, bool require_money) {
     return true;
 }
 
-bool CanClaimStep(CCharacter& chr) {
-    if (chr.Clan != "hell_step") {
-        return false;
-    }
-
-    int current = Circle(chr);
-    if (current < 1 || current > kMaxCircle) {
-        return false;
-    }
-
-    if (IsCompleted(chr, current)) {
-        return false;
-    }
-
-    return MeetsRequirements(chr, true);
-}
-
 namespace {
 
 // Returns:
@@ -166,6 +149,11 @@ bool AllowedAdvance(CCharacter& chr, int* target_circle_out, bool* needs_claim_o
     int target = 0;
     if (requested == 0) {
         target = LowestUncompleted(after_mask);
+        if (target == 0 && needs_claim) {
+            // Final (7th) circle completion: claim the last relic and reset to 1/1/1/1
+            // while keeping the current circle number.
+            target = current;
+        }
     } else {
         if ((after_mask & (1u << (requested - 1))) != 0) {
             return false; // Already completed.

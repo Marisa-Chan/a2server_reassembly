@@ -27,14 +27,12 @@ int LowestUncompleted(uint8_t completed_mask);
 // optionally 1B gold).
 bool MeetsRequirements(CCharacter& chr, bool require_money);
 
-// True if the character requested `|hell_step` on an unclaimed circle 1..7
-// and meets all requirements including 1B gold.
-bool CanClaimStep(CCharacter& chr);
-
-// Check if the character requested `|hell` / `|hell<1..7>` (or `|circle` /
-// `|circle<1..7>`) to enter an uncompleted circle and meets all requirements.
-// Outputs the target circle (1..7) and whether the current circle's relic also
-// needs to be claimed as part of advancing.
+// Check if the character requested `hell` / `hell<1..7>` (or `circle` /
+// `circle<1..7>`) to claim their current circle and/or enter an uncompleted
+// circle and meets all requirements.
+// Outputs the target circle (1..7, or the current circle when claiming the
+// 7th and final circle via `hell`) and whether the current circle's relic
+// also needs to be claimed as part of advancing.
 bool AllowedAdvance(CCharacter& chr, int* target_circle_out, bool* needs_claim_out);
 
 // Return the reward item for the given circle (1..7).
