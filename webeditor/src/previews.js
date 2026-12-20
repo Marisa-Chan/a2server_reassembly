@@ -60,7 +60,11 @@ export function objectPreviewPixels(graphics, objectId) {
     if (info === undefined || info === null) {
         return null;
     }
-    return createBitmapPixels(graphics.objectSheet(info.file_idx).sprites, 0x80, 0x80, info.sprite_idx, 1, 1, 8);
+    const sheet = graphics.objectSheet(info.file_idx);
+    if (sheet === null || sheet.sprites === null) {
+        return null;
+    }
+    return createBitmapPixels(sheet.sprites, 0x80, 0x80, info.sprite_idx, 1, 1, 8);
 }
 
 // The files one of the three pictures reads, spelled as the registry spells them.

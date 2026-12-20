@@ -430,6 +430,26 @@ export class SheetStore {
         return bytes;
     }
 
+    // Like bytes(), but returns null for a missing file instead of throwing FatalLoadError.
+    tryBytes(path) {
+        let bytes = this.cache.get(path);
+        if (bytes === undefined) {
+            if (this.missing.has(path)) {
+                return null;
+            }
+            if (this.readSync === null) {
+                throw new SheetNotLoaded(path);
+            }
+            bytes = this.readSync(path);
+            if (bytes === null) {
+                this.missing.add(path);
+                return null;
+            }
+            this.cache.set(path, bytes);
+        }
+        return bytes;
+    }
+
     // The page's way in: fetchFile(path) -> Promise<Uint8Array | null>.
     async preload(paths, fetchFile) {
         const wanted = [...new Set(paths)].filter((path) => !this.cache.has(path) && !this.missing.has(path));
@@ -549,11 +569,31 @@ export class GameGraphics {
         return { sprites, spritesb, base_path: base };
     }
 
+    tryLoadSheet(base, withPalette) {
+        const mainBytes = this.store.tryBytes(base + '.256');
+        const blendBytes = this.store.tryBytes(base + 'b.256');
+        if (mainBytes === null || blendBytes === null) {
+            return { sprites: null, spritesb: null, base_path: base };
+        }
+        const sprites = new Sprite256(mainBytes, base + '.256');
+        const spritesb = new Sprite256(blendBytes, base + 'b.256');
+        if (withPalette) {
+            sprites.resetPalette(16, 2, 1);
+        }
+        return { sprites, spritesb, base_path: base };
+    }
+
     // ObjectSpriteFile::Load (editor: 410120): sprites, the spritesb overlay and the palette.
+    // Missing object sheets (such as the 7 unshipped burning-tree fire sprites) are skipped.
     objectSheet(fileIdx) {
         let sheet = this.objectSheets[fileIdx];
         if (sheet === null) {
-            sheet = this.loadSheet(this.registry.object_files[fileIdx], true);
+            const base = this.registry.object_files[fileIdx];
+            if (base === undefined || base === null) {
+                sheet = { sprites: null, spritesb: null, base_path: '' };
+            } else {
+                sheet = this.tryLoadSheet(base, true);
+            }
             this.objectSheets[fileIdx] = sheet;
         }
         return sheet;
@@ -642,7 +682,7 @@ export class GameGraphics {
         }
         const reload = (sheets) => {
             for (const sheet of sheets) {
-                if (sheet !== null) {
+                if (sheet !== null && sheet.sprites !== null) {
                     sheet.sprites.palette.free();
                     sheet.sprites.resetPalette(16, 2, 1);
                 }

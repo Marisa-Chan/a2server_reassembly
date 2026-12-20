@@ -991,19 +991,28 @@ function addHitRect(view, unit, graphics) {
 // The map object of a tile (DrawEntities, editor: 41af50, the objects plane): its shadow, the
 // shadow of its overlay, the sprite, then the overlay brightened and blended.
 function drawMapObject(surface, map, objVal, px, py, baseH, lightLevel, graphics) {
+    const oinfo = g.assets.objects[objVal - 1];
+    if (oinfo === undefined || oinfo === null) {
+        return;
+    }
+    const fileIdx = oinfo.file_idx;
+    if (fileIdx < 0 || fileIdx >= g.assets.object_files.length) {
+        return;
+    }
+    const sheet = graphics.objectSheet(fileIdx);
+    const sprites = sheet.sprites;
+    const spritesb = sheet.spritesb;
+    if (sprites === null || spritesb === null) {
+        return;
+    }
+
     const useTod = g.showTimeOfDay !== 0;
     const sunRad = useTod ? renderSunAngle() : map.sun_angle * 0.017453292519943295;
     const sunTan = Math.tan(sunRad);
     const shadowSkew = toInt32(sunTan * (useTod ? 65536.0 : 256.0));
 
-    const oinfo = objectInfo(objVal - 1);
-    const fileIdx = oinfo.file_idx;
     const frame = oinfo.sprite_idx;
     const animLen = oinfo.anim_length;
-
-    const sheet = graphics.objectSheet(fileIdx);
-    const sprites = sheet.sprites;
-    const spritesb = sheet.spritesb;
 
     const shH = sprites.getHeight(frame);
     const shOffX = toInt32((idiv(shH, 2) + (idiv(oinfo.height, 2) - oinfo.center_y)) * sunTan);
