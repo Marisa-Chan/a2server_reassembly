@@ -7,7 +7,12 @@
 #include "server_controls.h"
 
 class MainWindow;
-enum class PumpEventResult;
+
+enum class PumpEventResult {
+    kNone,
+    kDispatched,
+    kQuit,
+};
 
 // Swappable presentation / window / event-loop backend for server mode.
 // Implementations receive snapshots from ServerControls and dispatch operator

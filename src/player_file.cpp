@@ -23,7 +23,9 @@
 #include "file.h"
 #include "game_app.h"
 #include "packet.h"
+#ifdef A2CLIENT
 #include "main_window.h"
+#endif
 
 
 // 4f535e (client: 4f68dd)
@@ -538,6 +540,7 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
 
 
 
+#ifdef A2CLIENT
 // 49265a (client: 496eb6)
 void CGameSession::RefreshCharacterRosterFiles(int val) {
     MainWindow* mwnd = GetMainWindow();
@@ -641,3 +644,4 @@ void CGameSession::RefreshCharacterRosterFiles(int val) {
 
     this->characterRosterNames.push_back(txt_main.GetLine(120)); // New character
 }
+#endif // A2CLIENT

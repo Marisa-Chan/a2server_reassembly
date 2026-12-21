@@ -1,15 +1,19 @@
 #pragma once
 
-#include <SDL3/SDL_timer.h>
+#include <chrono>
 #include <cstdint>
+#include <thread>
 
 // Monotonic millisecond clock matching Win32 timeGetTime() / GetTickCount().
 // Offset by 10 minutes so timestamps at startup are never 0 and initial
 // `now - 0 > timeout` checks behave like Windows boot-uptime ticks.
 inline uint32_t GetTicksMs() {
-    return static_cast<uint32_t>(SDL_GetTicks()) + 600000u;
+    static const auto kStart = std::chrono::steady_clock::now();
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - kStart);
+    return static_cast<uint32_t>(elapsed.count()) + 600000u;
 }
 
 inline void SleepMs(uint32_t ms) {
-    SDL_Delay(ms);
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }

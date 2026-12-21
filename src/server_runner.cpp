@@ -12,7 +12,6 @@
 #include "core/str_util.h"
 #include "core/time_util.h"
 #include "game_app.h"
-#include "main_window.h"
 #include "players_list.h"
 #include "server.h"
 #include "server_ui.h"

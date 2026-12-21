@@ -359,12 +359,6 @@ extern int32_t g_InGame; // client 62c9d4 — in-game flag cleared on return to 
 #endif
 
 
-enum class PumpEventResult {
-    kNone,
-    kDispatched,
-    kQuit,
-};
-
 void PostMainWindowMessage(uint32_t message, uintptr_t wparam = 0, intptr_t lparam = 0);
 bool PopQueuedMainWindowMessage(AppMessage& out);
 void DropQueuedMainWindowMessage(uint32_t message, uintptr_t wparam);

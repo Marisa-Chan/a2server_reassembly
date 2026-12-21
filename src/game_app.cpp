@@ -23,23 +23,25 @@
 #include "core/fs_util.h"
 #include "core/text_file.h"
 
-#include "gameobj.h"
 #include "server.h"
 #include "server_runner.h"
 #include "server_ui.h"
 #include "server_ui_win32.h"
-#include "main_window.h"
-#include "sdl_platform.h"
 #include "resource.h"
 #include "file.h"
 #include "table.h"
 #include "item.h"
 #include "player.h"
-#include "gfx.h"
 #include "util.h"
+#ifdef A2CLIENT
+#include "gameobj.h"
+#include "main_window.h"
+#include "sdl_platform.h"
+#include "gfx.h"
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_net.h"
+#endif
 #include "patch/config_new.h"
 #include "patch/crash_filter.h"
 #include "patch/tangar_log.h"
@@ -108,6 +110,7 @@ uint32_t g_CpuFeatureFlags;     // 660f84
 
 int32_t g_EnableVideo = 1; //62f87c  client:5fb96c
 
+#ifdef A2CLIENT
 // 442386 (client: 444958)
 void GameSettings::Init() {
     MainWindow* mwnd = GetMainWindow();
@@ -268,6 +271,7 @@ void DistortMap::RenderDistort(int32_t x, int32_t y) {
         }
     }
 }
+#endif // A2CLIENT
 
 // 475e7a (client: 479bc6)
 void InitCpuAndDistTables() {
@@ -302,6 +306,7 @@ void InitCpuAndDistTables() {
     g_isDosCP = idbuf[strlen(idbuf) - 1] - '0';
 #endif
 
+#ifdef A2CLIENT
     g_DistortMap = new DistortMap(0x14, 0x10);
 
     RegFile reg("graphics\\units\\material.reg");
@@ -311,6 +316,7 @@ void InitCpuAndDistTables() {
         std::string path = reg.GetValueString(key.c_str(), "Path", "heroes");
         g_CUnitMaterialSpritePaths.push_back(path);
     }
+#endif
 }
 
 
@@ -328,7 +334,9 @@ void PostConsoleLine(const char* source, ServerLogCategory category) {
 
     if (g_Director != nullptr && g_Director->ui != nullptr) {
         g_Director->ui->PostLogLine(source, category);
-    } else if (g_IsServer == 0) {
+    }
+#ifdef A2CLIENT
+    else if (g_IsServer == 0) {
         MainWindow* mainWnd = GetMainWindow();
         if (!mainWnd || mainWnd->sessionMode != SESSION_SERVER) {
             return;
@@ -338,6 +346,7 @@ void PostConsoleLine(const char* source, ServerLogCategory category) {
         strcpy(buf, source);
         PostMainWindowMessage(MAIN_MSG_LOG_MESSAGE, reinterpret_cast<uintptr_t>(buf), static_cast<intptr_t>(category));
     }
+#endif
 
     // Append to log file if configured.
     if (g_Director == nullptr || g_Director->server_config.log_file.empty()) {
@@ -626,6 +635,7 @@ int32_t ParseConfig(const char* fname) {
 
 
 
+#ifdef A2CLIENT
 // 4823bd (client: 48626d)
 int32_t GameApp::InitInstance() {
 #ifdef A2CLIENT
@@ -1205,6 +1215,7 @@ int GameApp::ExitInstance() {
 
     return 0;
 }
+#endif // A2CLIENT
 
 
 
@@ -1349,6 +1360,7 @@ Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int3
     return RollRandomItem(min_price, max_price);
 }
 
+#ifdef A2CLIENT
 // 41d723 (client: 41efa5)
 void __stdcall ShowRoleKeyDialog(const char* str) {
     MainWindow* wnd = GetMainWindow();
@@ -1362,6 +1374,7 @@ void __stdcall ShowRoleKeyDialog(const char* str) {
     screen->AddChild(new VisButton(MAP_CHILD_ROLEKEY_BUTTON, 0xC8, 0xAC, 0x118, 0xC6, TxtFile::AllLines[0x4D], g_font1, clrsh_TechBlack, 0x470, 0, NULL));
     wnd->PopUpScreen(screen);
 }
+#endif // A2CLIENT
 
 // Create a random item (level = min value, max_gold = max value).
 // 5499a6 (client: 52dd92)
@@ -1438,9 +1451,11 @@ void LogWarning(const std::string& msg) {
     }
 }
 
+#ifdef A2CLIENT
 MainWindow* GetMainWindow() {
     return GameApp::theApp.main_window;
 }
+#endif
 
 int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
 #ifndef A2CLIENT
@@ -1518,25 +1533,7 @@ void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs, bool sk
     if (!Resources::TryStaticAddResFile("world_srv.res")) {
         Resources::TryStaticAddResFile("world.res");
     }
-    try {
-        Resources::TryStaticAddResFile("music.res");
-    } catch (const std::exception&) {
-        g_SoundSettings.music_allowed = 0;
-        g_IsCdPresent = 0;
-    }
-    try {
-        Resources::TryStaticAddResFile("video.res");
-    } catch (const std::exception&) {
-        g_EnableVideo = 0;
-        g_IsCdPresent = 0;
-    }
-    Resources::TryStaticAddResFile("sfx.res");
-    Resources::TryStaticAddResFile("movies.res");
     Resources::TryStaticAddResFile("scenario.res");
-    try {
-        Resources::TryStaticAddResFile("speech.res");
-    } catch (const std::exception&) {
-    }
     Resources::MarkSubstitutedFiles("update.lst");
 
     InitCpuAndDistTables();
@@ -1589,7 +1586,8 @@ void CleanupSharedDedicatedServerData() {
     txt_stats.Free();
     txt_heropicture.Free();
     txt_main.Free();
-    FreeDistortMap();
+    free(g_ItemNamePktData);
+    g_ItemNamePktData = nullptr;
 }
 
 int RunHeadlessOrMultiTenantServer(int nCmdShow) {
@@ -1600,8 +1598,8 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     WSAStartup(MAKEWORD(2, 2), &wsa);
 
     const bool run_hat = g_Cli.run_hat;
-    const bool use_window_initial = (g_Cli.cfg_paths.size() > 1 || run_hat) && !g_Cli.headless;
-    const bool echo_console = g_Cli.console || (!use_window_initial && GetConsoleWindow() != nullptr);
+    const bool use_window = !g_Cli.headless;
+    const bool echo_console = g_Cli.console || (!use_window && GetConsoleWindow() != nullptr);
 
     std::unique_ptr<HatRunner> hat;
     if (run_hat) {
@@ -1615,7 +1613,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         if (!hat->Initialize(&hat_error)) {
             std::fprintf(stderr, "Failed to start HAT: %s\n", hat_error.c_str());
             std::fflush(stderr);
-            if (use_window_initial) {
+            if (use_window) {
                 ::MessageBoxA(nullptr, hat_error.c_str(), "Allods 2 HAT", MB_OK | MB_ICONERROR);
             }
             WSACleanup();
@@ -1633,7 +1631,11 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     }
 
     const bool is_multi = cfgs.size() > 1;
-    const bool use_window = (is_multi || run_hat) && !g_Cli.headless;
+#ifdef A2TANGAR_HAT
+    if (use_window && !run_hat && cfgs.size() == 1) {
+        server_icon::InitProcessIdentity(cfgs[0].c_str());
+    }
+#endif
 
     bool shared_data_loaded = false;
     if (!cfgs.empty()) {
@@ -1865,11 +1867,8 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
         g_Cli.run_hat = true;
         g_Cli.hat_cfg_path = "redhat.cfg";
     }
-    if (g_Cli.headless || g_Cli.IsMultiTenant() || g_Cli.run_hat) {
-        return RunHeadlessOrMultiTenantServer(nCmdShow);
-    }
-#endif
-
+    return RunHeadlessOrMultiTenantServer(nCmdShow);
+#else
     if (this->InitInstance()) {
         return this->Run();
     }
@@ -1877,6 +1876,7 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
         this->main_window->DestroyWindow();
     }
     return this->ExitInstance();
+#endif
 }
 
 int GameAppWinMain(HINSTANCE hInstance, int nCmdShow) {

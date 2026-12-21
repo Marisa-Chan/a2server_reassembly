@@ -12,11 +12,7 @@
 #include "eye.h"
 #include "file.h"
 #include "game_app.h"
-#include "gfx.h"
-#include "ingame.h"
 #include "item.h"
-#include "main_window.h"
-#include "sound.h"
 #include "group.h"
 #include "net.h"
 #include "player.h"
@@ -26,9 +22,15 @@
 #include "spell_effect.h"
 #include "unit.h"
 #include "world.h"
+#ifdef A2CLIENT
+#include "gfx.h"
+#include "ingame.h"
+#include "main_window.h"
+#include "sound.h"
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_net.h"
+#endif
 #ifdef A2TANGAR_HAT
 #include "patch/flags.h"
 #include "patch/solo.h"
@@ -4243,6 +4245,7 @@ uint8_t TerrainMap::BoxDistance(uint16_t yx1, uint16_t yx2, int32_t size) {
     return (std::max)(dx, dy);
 }
 
+#ifdef A2CLIENT
 // 4a952b (client: 4ad552)
 void Scenario::UpdateTerrainShading(int32_t x, int32_t y, uint32_t w, uint32_t h) {
     this->inv_sun_angle = g_DeltaCLR.sun_angle;
@@ -4654,6 +4657,7 @@ bool Scenario::ReadAlmInfo(NetMapInfo* info) {
     delete file;
     return false;
 }
+#endif // A2CLIENT
 
 // 4a7b3c (client: 4abb6c)
 void __cdecl ReadRecord(char* buf, ResArchiveFile* file) {

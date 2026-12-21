@@ -1,7 +1,6 @@
 #include "game_app.h"
 #include "item.h"
 #include "map_stuff.h"
-#include "vis_tavern.h"
 
 ScenarioState g_scenarioState; // 10036028
 ScenarioLocation* g_currentScenarioLocation; //10037560

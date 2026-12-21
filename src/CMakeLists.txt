@@ -121,7 +121,7 @@ function(a2_apply_diag_flags TARGET_NAME IS_EXE)
   endif()
 endfunction()
 
-set(A2_SOURCES
+set(A2_COMMON_SOURCES
   action.cpp
   alm.cpp
   building.cpp
@@ -133,21 +133,12 @@ set(A2_SOURCES
   eye.cpp
   file.cpp
   game_app.cpp
-  gameplay.cpp
-  gameobj.cpp
-  gfx.cpp
-  gfx_presenter.cpp
-  gfx_presenter_gl.cpp
-  gfx_presenter_gl3.cpp
   group.cpp
-  ingame.cpp
   inn.cpp
   inventory.cpp
   item.cpp
   logic.cpp
-  main_window.cpp
   map_stuff.cpp
-  mouse.cpp
   net.cpp
   outpost.cpp
   packet.cpp
@@ -162,20 +153,16 @@ set(A2_SOURCES
   resource.cpp
   sack.cpp
   scenario.cpp
-  sdl_platform.cpp
   server.cpp
   server_controls.cpp
   server_runner.cpp
   server_ui_win32.cpp
   shelf.cpp
   shop.cpp
-  smacker_player.cpp
   shop_assortment.cpp
   spell.cpp
   spell_effect.cpp
-  sound.cpp
   table.cpp
-  take_damage.cpp
   token.cpp
   txtfile.cpp
   unit.cpp
@@ -183,6 +170,27 @@ set(A2_SOURCES
   unit_to_hit.cpp
   util.cpp
   virtual_caster.cpp
+  visibility.cpp
+  world.cpp
+  res/a2server.rc
+
+  patch/netlog.cpp
+)
+
+set(A2_CLIENT_SOURCES
+  gameplay.cpp
+  gameobj.cpp
+  gfx.cpp
+  gfx_presenter.cpp
+  gfx_presenter_gl.cpp
+  gfx_presenter_gl3.cpp
+  ingame.cpp
+  main_window.cpp
+  mouse.cpp
+  sdl_platform.cpp
+  smacker_player.cpp
+  sound.cpp
+  take_damage.cpp
   vis_char.cpp
   vis_core.cpp
   vis_fame.cpp
@@ -195,13 +203,9 @@ set(A2_SOURCES
   vis_tavern.cpp
   vis_town.cpp
   vis_worldmap.cpp
-  visibility.cpp
-  world.cpp
   ${REPO_LIB_DIR}/smacker.c
-  res/a2server.rc
 
   patch/chat_complete.cpp
-  patch/netlog.cpp
 )
 
 set(A2SERVER_PATCHES
@@ -234,8 +238,8 @@ set(A2SERVER_PATCHES
   patch/tangar_log.cpp
   patch/thresholds.cpp
 )
-add_executable(rea2sp ${A2_SOURCES} ${A2SERVER_PATCHES})
-add_executable(rea2st ${A2_SOURCES} ${A2SERVER_PATCHES})
+add_executable(rea2sp ${A2_COMMON_SOURCES} ${A2SERVER_PATCHES})
+add_executable(rea2st ${A2_COMMON_SOURCES} ${A2SERVER_PATCHES})
 
 set(A2CLIENT_PATCHES
   ${REPO_LIB_DIR}/happyhttp.cpp
@@ -278,8 +282,8 @@ set(A2CLIENT_PATCHES
   patch/thresholds.cpp
 )
 
-add_executable(rea2cp ${A2_SOURCES} ${A2CLIENT_PATCHES})
-add_executable(rea2ct ${A2_SOURCES} ${A2CLIENT_PATCHES})
+add_executable(rea2cp ${A2_COMMON_SOURCES} ${A2_CLIENT_SOURCES} ${A2CLIENT_PATCHES})
+add_executable(rea2ct ${A2_COMMON_SOURCES} ${A2_CLIENT_SOURCES} ${A2CLIENT_PATCHES})
 
 # Pin to what the build already defaulted to (26100 SDK MAXVER) — silences
 # the "_WIN32_WINNT not defined" warning in every TU.
@@ -307,7 +311,6 @@ set(A2_LINK_LIBS
     kernel32.lib
     shell32.lib
     user32.lib
-    opengl32.lib
     gdi32.lib
     comdlg32.lib
     wininet.lib
@@ -339,7 +342,7 @@ if(NOT A2_ASAN)
 endif()
 
 foreach(TARGET rea2sp rea2st rea2cp rea2ct)
-  target_link_libraries(${TARGET} PRIVATE a2core ${A2_LINK_LIBS} SDL3::SDL3-static)
+  target_link_libraries(${TARGET} PRIVATE a2core ${A2_LINK_LIBS})
   target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
 
   target_compile_options(${TARGET} PRIVATE
@@ -353,6 +356,10 @@ foreach(TARGET rea2sp rea2st rea2cp rea2ct)
     $<$<CONFIG:Debug>:/OPT:NOICF>
   )
   a2_apply_diag_flags(${TARGET} TRUE)
+endforeach()
+
+foreach(TARGET rea2cp rea2ct)
+  target_link_libraries(${TARGET} PRIVATE opengl32.lib SDL3::SDL3-static)
 endforeach()
 
 add_subdirectory(editor)

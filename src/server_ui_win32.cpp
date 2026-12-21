@@ -9,7 +9,9 @@
 #include "core/charset.h"
 #include "core/str_util.h"
 #include "game_app.h"
+#ifdef A2CLIENT
 #include "main_window.h"
+#endif
 #include "server_runner.h"
 
 #ifndef A2CLIENT
@@ -786,7 +788,7 @@ void Win32ServerUI::CreateChildControls() {
     HINSTANCE hinst = ::GetModuleHandleA(nullptr);
     HGDIOBJ ui_font = ::GetStockObject(DEFAULT_GUI_FONT);
 
-    if (this->multi_host_ != nullptr && this->TotalTabCount() > 0) {
+    if (this->multi_host_ != nullptr && (this->TotalTabCount() > 1 || this->hat_runner_ != nullptr)) {
         this->tenant_tab_hwnd_ = ::CreateWindowExA(
             0, WC_TABCONTROLA, "",
             WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS | TCS_OWNERDRAWFIXED,
@@ -1217,9 +1219,11 @@ PumpEventResult Win32ServerUI::PumpOneEvent(uint32_t* out_message, bool wait, bo
     if (wait) {
         int32_t ret = ::GetMessageA(&msg, nullptr, 0, 0);
         if (ret <= 0) {
+#ifdef A2CLIENT
             if (ret == 0) {
                 PostAppQuit(static_cast<int32_t>(msg.wParam));
             }
+#endif
             if (out_message != nullptr) {
                 *out_message = WM_QUIT;
             }
@@ -1230,7 +1234,9 @@ PumpEventResult Win32ServerUI::PumpOneEvent(uint32_t* out_message, bool wait, bo
             return PumpEventResult::kNone;
         }
         if (msg.message == WM_QUIT) {
+#ifdef A2CLIENT
             PostAppQuit(static_cast<int32_t>(msg.wParam));
+#endif
             ::PostQuitMessage(static_cast<int>(msg.wParam));
             if (out_message != nullptr) {
                 *out_message = WM_QUIT;
@@ -1268,9 +1274,11 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self = static_cast<Win32ServerUI*>(cs->lpCreateParams);
         self->hwnd_ = hwnd;
         ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+#ifdef A2CLIENT
         if (self->owner_ != nullptr) {
             self->owner_->m_hWnd = hwnd;
         }
+#endif
         return ::DefWindowProcA(hwnd, message, wParam, lParam);
     }
 
@@ -1279,7 +1287,9 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         return ::DefWindowProcA(hwnd, message, wParam, lParam);
     }
 
+#ifdef A2CLIENT
     MainWindow* owner = self->owner_;
+#endif
 
     switch (message) {
     case WM_CREATE:
@@ -1299,9 +1309,11 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
 
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
+#ifdef A2CLIENT
         if (owner != nullptr) {
             owner->DispatchAppMessage(message, wParam, lParam);
         }
+#endif
         return ::DefWindowProcA(hwnd, message, wParam, lParam);
 
     case WM_COMMAND:
@@ -1417,13 +1429,16 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
     }
 
     case WM_CLOSE:
+#ifdef A2CLIENT
         if (owner != nullptr) {
             // Note: DispatchAppMessage(WM_CLOSE) may synchronously delete owner (and thus self).
             owner->DispatchAppMessage(WM_CLOSE, 0, 0);
-        } else if (self->multi_host_ != nullptr) {
+        } else
+#endif
+        if (self->multi_host_ != nullptr) {
             if (!self->closing_multi_tenant_) {
                 self->closing_multi_tenant_ = true;
-                self->SetTitle("Shutting down servers...");
+                self->SetTitle(self->TotalTabCount() > 1 ? "Shutting down servers..." : "Shutting down server...");
                 self->multi_host_->RequestStopAll();
                 if (!self->multi_host_->AnyRunning()) {
                     ::DestroyWindow(hwnd);
@@ -1441,9 +1456,11 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
             ::KillTimer(hwnd, kMultiTenantTimerId);
         }
         self->control_dlg_.Close();
+#ifdef A2CLIENT
         if (owner != nullptr) {
             owner->OnDestroy();
         }
+#endif
         ::PostQuitMessage(0);
         return 0;
 
@@ -1463,6 +1480,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self->cached_tab_labels_.clear();
         self->cached_tab_has_players_.clear();
         ::SetWindowLongPtrA(hwnd, GWLP_USERDATA, 0);
+#ifdef A2CLIENT
         if (owner != nullptr) {
             owner->m_hWnd = nullptr;
             g_MainWndHWND = nullptr;
@@ -1475,6 +1493,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
                 delete owner;
             }
         }
+#endif
         return 0;
 
     default:

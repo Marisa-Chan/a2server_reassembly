@@ -187,6 +187,32 @@ struct ScenarioState {
 
 struct ScenarioLocation;
 
+struct ScenarioTavernEntryId {
+    enum Kind : uint32_t {
+        KIND_DIALOG_NPC     = 0,
+        KIND_HIREABLE_ALLY  = 1,
+        KIND_FIXED_ALLY     = 2,
+        KIND_UNLOCK_MISSION = 3,
+    };
+
+    enum : uint32_t {
+        HIRED_FLAG = 0x80000000u,
+    };
+
+    union {
+        uint32_t raw;
+        struct {
+            uint32_t entry_id           : 16;
+            uint32_t talk_or_mission_id : 12;
+            uint32_t kind               : 3;
+            uint32_t is_hired           : 1;
+        };
+    };
+
+    constexpr ScenarioTavernEntryId(uint32_t v = 0) : raw(v) {}
+    constexpr operator uint32_t() const { return this->raw; }
+};
+
 int32_t __stdcall ScenarioGetVar(int32_t); // fnptr: 665a04 (client: 631474), scenario.dll: 10001cfd
 void __stdcall ScenarioSetVar(int32_t, int32_t); // fnptr: 665a00 (client: 631470), scenario.dll: 10001d0e
 void __stdcall ScenarioTalkTo(uint32_t); // fnptr: 665bd4 (client: 631644), scenario.dll: 100032c0

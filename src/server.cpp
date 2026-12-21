@@ -73,8 +73,6 @@ void GiveStarterWeapon(Humanoid* hero); // unit.cpp
 #include "patch/ctl_handle.h"
 #include "quest.h"
 #include "quest_map.h"
-#include "main_window.h"
-#include "vis_core.h"
 #endif
 
 // Part of every patched build: these modules serve features that are no longer
