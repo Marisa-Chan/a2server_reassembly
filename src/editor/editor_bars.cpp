@@ -179,7 +179,7 @@ END_MESSAGE_MAP()
 // editor: 432ec0
 CStructBar::CStructBar()
     : players_ptr(nullptr)
-    , checks_ptr(nullptr)
+    , instances_ptr(nullptr)
     , list_structs(nullptr)
     , pic_preview(nullptr)
     , spin_hp(nullptr)
@@ -358,7 +358,7 @@ void CStructBar::OnStructProps() {
     }
     if (item_text.Find("Usable") != -1) {
         CPointerInfoDlg dlg;
-        dlg.checks_ptr = this->checks_ptr;
+        dlg.instances_ptr = this->instances_ptr;
         dlg.DoModal();
     }
 }
@@ -398,7 +398,7 @@ CUnitBar::CUnitBar()
     , flag_bit3(0)
     , group_id(0)
     , groups_ptr(nullptr)
-    , checks_ptr(nullptr)
+    , instances_ptr(nullptr)
     , pic_preview(nullptr)
     , list_units(nullptr)
     , spin_group(nullptr)
@@ -757,7 +757,7 @@ void CUnitBar::OnGroupRepop() {
         dlg.repop_time = 0x78;
         dlg.selected_check_idx = -1;
     }
-    dlg.checks_ptr = this->checks_ptr;
+    dlg.instances_ptr = this->instances_ptr;
 
     if (dlg.DoModal() == IDOK) {
         CMapEditorDoc* doc = nullptr;

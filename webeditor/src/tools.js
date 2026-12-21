@@ -536,7 +536,7 @@ export class ViewTools {
     showUnitBarFor(map) {
         if (this.unitBar !== null) {
             this.unitBar.players_ptr = map.players;
-            this.unitBar.checks_ptr = map.checks;
+            this.unitBar.instances_ptr = map.instances;
             this.unitBar.groups_ptr = map.groups;
             this.unitBar.updateData(false);
             this.unitBar.paint();
@@ -546,7 +546,7 @@ export class ViewTools {
     showStructBarFor(map) {
         if (this.structBar !== null) {
             this.structBar.players_ptr = map.players;
-            this.structBar.checks_ptr = map.checks;
+            this.structBar.instances_ptr = map.instances;
             this.structBar.updateData(false);
             this.structBar.paint();
         }
@@ -1691,13 +1691,13 @@ export class ViewTools {
                 result.changed = await this.editPlayersCommand(doc, hooks);
                 if (this.unitBar !== null) {
                     this.unitBar.players_ptr = map.players;
-                    this.unitBar.checks_ptr = map.checks;
+                    this.unitBar.instances_ptr = map.instances;
                     this.unitBar.groups_ptr = map.groups;
                     this.unitBar.paint();
                 }
                 if (this.structBar !== null) {
                     this.structBar.players_ptr = map.players;
-                    this.structBar.checks_ptr = map.checks;
+                    this.structBar.instances_ptr = map.instances;
                     this.structBar.paint();
                 }
                 break;

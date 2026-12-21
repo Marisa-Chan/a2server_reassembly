@@ -4,7 +4,7 @@
 // the page keeps its elements in step with these.
 //
 // The bars work on the placement templates of globals.js (g_CurrentUnitTemplate,
-// g_CurrentStructTemplate) and, through players_ptr / checks_ptr / groups_ptr, on the map.
+// g_CurrentStructTemplate) and, through players_ptr / instances_ptr / groups_ptr, on the map.
 import { g, HUMAN, MONSTER } from './globals.js';
 import { ButtonControl, ComboBox, DialogModel, EditControl, LB_ERR, ListBox, RadioGroup } from './controls.js';
 import { Structure, Unit, newGroupData, toI16 } from './model.js';
@@ -114,7 +114,7 @@ export class StructBar extends DialogModel {
             [SB.BUTTON_PROPS]: { click: () => this.onStructProps() },
         };
         this.players_ptr = null;
-        this.checks_ptr = null;
+        this.instances_ptr = null;
         this.selected_flags_102 = 0;
 
         // What the page does where the bar calls into its window: show the structure's
@@ -239,7 +239,7 @@ export class StructBar extends DialogModel {
         }
         if (text.includes('Usable')) {
             const dialog = new PointerInfoDialog();
-            dialog.checks_ptr = this.checks_ptr;
+            dialog.instances_ptr = this.instances_ptr;
             // DoModal runs OnInitDialog after the member was set.
             dialog.onInitDialog();
             await this.openDialog('pointerinfo', dialog);
@@ -304,7 +304,7 @@ export class UnitBar extends DialogModel {
         this.flag_bit3 = 0;
         this.group_id = 0;
         this.groups_ptr = null;
-        this.checks_ptr = null;
+        this.instances_ptr = null;
 
         // What the page does where the bar calls into its window: show the unit's picture
         // (MakeUnitPreviewBitmap), open a modal dialog, reach the document of the active view.
@@ -598,7 +598,7 @@ export class UnitBar extends DialogModel {
             dialog.repop_time = 0x78;
             dialog.selected_check_idx = -1;
         }
-        dialog.checks_ptr = this.checks_ptr;
+        dialog.instances_ptr = this.instances_ptr;
         // DoModal shows the members the bar set: OnInitDialog runs after them.
         dialog.onInitDialog();
 

@@ -994,16 +994,16 @@ export class PointerInfoDialog extends DialogModel {
         this.ddx = [[PI.INSTANCE_ON, 'check', 'usable_flag']];
         // The constructor (editor: 4371d0)
         this.usable_flag = 0;
-        this.checks_ptr = null;
+        this.instances_ptr = null;
     }
 
-    // OnInitDialog (editor: 4372a0): run where DoModal would, after the bar set checks_ptr.
+    // OnInitDialog (editor: 4372a0): run where DoModal would, after the bar set instances_ptr.
     onInitDialog() {
         this.usable_flag = g.defaultPointer.flags;
         this.updateData(false);
         const list = this.controls[PI.CHECKS];
-        if (this.checks_ptr !== null) {
-            this.checks_ptr.forEach((item, idx) => {
+        if (this.instances_ptr !== null) {
+            this.instances_ptr.forEach((item, idx) => {
                 const index = list.addString(fieldString(item.name), idx);
                 if (idx === g.defaultPointer.instance_id) {
                     list.topIndex = index;
@@ -1013,7 +1013,7 @@ export class PointerInfoDialog extends DialogModel {
         }
     }
 
-    // OnOK (editor: 437370): the chosen check's place, -1 with none; the box is the flags.
+    // OnOK (editor: 437370): the chosen instance's place, -1 with none; the box is the flags.
     ok() {
         this.updateData(true);
         const list = this.controls[PI.CHECKS];

@@ -264,13 +264,13 @@ function buildTavernQuests() {
         buttons);
 }
 
-// IDD_USABLE_POINTER "Usable Pointer info": the checks of the map, and whether the instance is on.
+// IDD_USABLE_POINTER "Usable Pointer info": the instances of the map, and whether the instance is on.
 function buildPointerInfo() {
-    const checksList = list(PI.CHECKS, 7);
-    checksList.setAttribute('aria-label', 'Checks');
+    const instancesList = list(PI.CHECKS, 7);
+    instancesList.setAttribute('aria-label', 'Instances');
     const ok = okButton('Ok');
     ok.style.marginLeft = 'auto';
-    return column(checksList, row(check(PI.INSTANCE_ON, 'Instance ON'), ok));
+    return column(instancesList, row(check(PI.INSTANCE_ON, 'Instance ON'), ok));
 }
 
 const LAYOUTS = {

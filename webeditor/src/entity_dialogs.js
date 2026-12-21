@@ -59,20 +59,20 @@ export class GroupRepopDialog extends DialogModel {
         this.repop_time = 0;
         this.flag_quest_intercept = 0;
         this.flag_quest_kill = 0;
-        this.checks_ptr = null;
+        this.instances_ptr = null;
         this.selected_check_idx = -1;
         this.onInitDialog();
     }
 
-    // OnInitDialog (editor: 42f1a0): the members into the controls, then the map's checks in
+    // OnInitDialog (editor: 42f1a0): the members into the controls, then the map's instances in
     // the combo with the chosen one selected. A dialog made with its defaults gets it in the
     // constructor; a bar that sets the members for a group runs it again, as DoModal does.
     onInitDialog() {
         const combo = this.controls[GR.CHECKS_COMBO];
         combo.resetContent();
         this.updateData(false);
-        if (this.checks_ptr !== null) {
-            this.checks_ptr.forEach((item, idx) => {
+        if (this.instances_ptr !== null) {
+            this.instances_ptr.forEach((item, idx) => {
                 const cbIdx = combo.addString(fieldString(item.name), idx);
                 if (idx === this.selected_check_idx) {
                     combo.topIndex = cbIdx;

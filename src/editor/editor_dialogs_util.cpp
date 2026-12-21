@@ -354,7 +354,7 @@ CGroupRepopDlg::CGroupRepopDlg(CWnd* pParent)
     , repop_time(0)
     , flag_quest_intercept(FALSE)
     , flag_quest_kill(FALSE)
-    , checks_ptr(nullptr)
+    , instances_ptr(nullptr)
     , selected_check_idx(-1) {
 }
 
@@ -381,11 +381,11 @@ BOOL CGroupRepopDlg::OnInitDialog() {
     this->m_spinTime.SetRange(0, 32000);
     this->m_cmbCheck.LimitText(63);
 
-    if (this->checks_ptr != nullptr) {
-        POSITION pos = this->checks_ptr->GetHeadPosition();
+    if (this->instances_ptr != nullptr) {
+        POSITION pos = this->instances_ptr->GetHeadPosition();
         int32_t idx = 0;
         while (pos != nullptr) {
-            LogicItem* item = this->checks_ptr->GetNext(pos);
+            LogicItem* item = this->instances_ptr->GetNext(pos);
             int cb_idx = this->m_cmbCheck.AddString(item->name);
             this->m_cmbCheck.SetItemData(cb_idx, static_cast<DWORD>(idx));
             if (idx == this->selected_check_idx) {
@@ -495,7 +495,7 @@ END_MESSAGE_MAP()
 CPointerInfoDlg::CPointerInfoDlg(CWnd* pParent)
     : CDialog(289, pParent)
     , usable_flag(FALSE)
-    , checks_ptr(nullptr) {
+    , instances_ptr(nullptr) {
 }
 
 // editor: 433790
@@ -515,11 +515,11 @@ BOOL CPointerInfoDlg::OnInitDialog() {
     this->usable_flag = g_DefaultPointer.flags;
     this->UpdateData(FALSE);
 
-    if (this->checks_ptr != nullptr) {
-        POSITION pos = this->checks_ptr->GetHeadPosition();
+    if (this->instances_ptr != nullptr) {
+        POSITION pos = this->instances_ptr->GetHeadPosition();
         int32_t idx = 0;
         while (pos != nullptr) {
-            LogicItem* item = this->checks_ptr->GetNext(pos);
+            LogicItem* item = this->instances_ptr->GetNext(pos);
             int lb_idx = this->m_lstChecks.AddString(item->name);
             this->m_lstChecks.SetItemData(lb_idx, static_cast<DWORD>(idx));
             if (idx == g_DefaultPointer.instance_id) {

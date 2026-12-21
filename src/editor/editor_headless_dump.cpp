@@ -876,14 +876,14 @@ void BuildMapSnapshot(MapData* map, bool view_state_valid, std::vector<uint8_t>&
         }
     }
 
-    w.U32(static_cast<uint32_t>(map->checks.GetCount()));
-    for (POSITION it = map->checks.GetHeadPosition(); it != nullptr;) {
-        LogicItem* item = map->checks.GetNext(it);
-        PutLogicItem(w, *item);
-    }
     w.U32(static_cast<uint32_t>(map->instances.GetCount()));
     for (POSITION it = map->instances.GetHeadPosition(); it != nullptr;) {
         LogicItem* item = map->instances.GetNext(it);
+        PutLogicItem(w, *item);
+    }
+    w.U32(static_cast<uint32_t>(map->checks.GetCount()));
+    for (POSITION it = map->checks.GetHeadPosition(); it != nullptr;) {
+        LogicItem* item = map->checks.GetNext(it);
         PutLogicItem(w, *item);
     }
 

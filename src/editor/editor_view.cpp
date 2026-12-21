@@ -144,7 +144,7 @@ static void ShowUnitBarForMap(MapData* map) {
         return;
     }
     main_frame->m_wndUnitBar.players_ptr = &map->players;
-    main_frame->m_wndUnitBar.checks_ptr = &map->checks;
+    main_frame->m_wndUnitBar.instances_ptr = &map->instances;
     main_frame->m_wndUnitBar.groups_ptr = &map->groups;
     main_frame->ShowControlBar(&main_frame->m_wndUnitBar, TRUE, FALSE);
     main_frame->m_wndUnitBar.UpdateData(FALSE);
@@ -157,7 +157,7 @@ static void ShowStructBarForMap(MapData* map) {
         return;
     }
     main_frame->m_wndStructBar.players_ptr = &map->players;
-    main_frame->m_wndStructBar.checks_ptr = &map->checks;
+    main_frame->m_wndStructBar.instances_ptr = &map->instances;
     main_frame->ShowControlBar(&main_frame->m_wndStructBar, TRUE, FALSE);
     main_frame->m_wndStructBar.UpdateData(FALSE);
     ::RedrawWindow(main_frame->m_wndStructBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
@@ -1905,11 +1905,11 @@ void CMapEditorView::RefreshAfterUndoRedo() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
         main_frame->m_wndUnitBar.players_ptr = &doc->map_data->players;
-        main_frame->m_wndUnitBar.checks_ptr = &doc->map_data->checks;
+        main_frame->m_wndUnitBar.instances_ptr = &doc->map_data->instances;
         main_frame->m_wndUnitBar.groups_ptr = &doc->map_data->groups;
         ::RedrawWindow(main_frame->m_wndUnitBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
         main_frame->m_wndStructBar.players_ptr = &doc->map_data->players;
-        main_frame->m_wndStructBar.checks_ptr = &doc->map_data->checks;
+        main_frame->m_wndStructBar.instances_ptr = &doc->map_data->instances;
         ::RedrawWindow(main_frame->m_wndStructBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
     }
     if (g_ShowTimeOfDay != 0) {
@@ -1984,9 +1984,9 @@ void CMapEditorView::OnActivateView(BOOL bActivate, CView* pActivateView, CView*
                 g_MiniMapWnd.RebuildMiniMap();
             }
             main_frame->m_wndStructBar.players_ptr = &doc->map_data->players;
-            main_frame->m_wndStructBar.checks_ptr = &doc->map_data->checks;
+            main_frame->m_wndStructBar.instances_ptr = &doc->map_data->instances;
             main_frame->m_wndUnitBar.players_ptr = &doc->map_data->players;
-            main_frame->m_wndUnitBar.checks_ptr = &doc->map_data->checks;
+            main_frame->m_wndUnitBar.instances_ptr = &doc->map_data->instances;
             main_frame->m_wndUnitBar.groups_ptr = &doc->map_data->groups;
         }
     }
@@ -2333,11 +2333,11 @@ void CMapEditorView::OnEditPlayers() {
     CMainFrame* main_frame = static_cast<CMainFrame*>(AfxGetMainWnd());
     if (main_frame != nullptr) {
         main_frame->m_wndUnitBar.players_ptr = &doc->map_data->players;
-        main_frame->m_wndUnitBar.checks_ptr = &doc->map_data->checks;
+        main_frame->m_wndUnitBar.instances_ptr = &doc->map_data->instances;
         main_frame->m_wndUnitBar.groups_ptr = &doc->map_data->groups;
         ::RedrawWindow(main_frame->m_wndUnitBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
         main_frame->m_wndStructBar.players_ptr = &doc->map_data->players;
-        main_frame->m_wndStructBar.checks_ptr = &doc->map_data->checks;
+        main_frame->m_wndStructBar.instances_ptr = &doc->map_data->instances;
         ::RedrawWindow(main_frame->m_wndStructBar.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
     }
 }

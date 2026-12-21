@@ -327,11 +327,11 @@ function readMapFile(map, file) {
             case 7: {
                 let count = checkRecordCount(file.i32());
                 for (let i = 0; i < count; i++) {
-                    map.checks.push(readLogicItem(file));
+                    map.instances.push(readLogicItem(file));
                 }
                 count = checkRecordCount(file.i32());
                 for (let i = 0; i < count; i++) {
-                    map.instances.push(readLogicItem(file));
+                    map.checks.push(readLogicItem(file));
                 }
                 count = checkRecordCount(file.i32());
                 for (let i = 0; i < count; i++) {

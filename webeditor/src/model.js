@@ -605,8 +605,8 @@ export class MapData {
         this.contrast = 32;
         this.players = [];
         this.self_player = null;
-        this.checks = [];
         this.instances = [];
+        this.checks = [];
         this.triggers = [];
         this.next_id = 1;
         this.max_group_id = 0;

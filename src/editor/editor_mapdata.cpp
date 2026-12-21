@@ -192,16 +192,16 @@ MapDataBase::MapDataBase(const MapDataBase& other) {
         }
     }
 
-    POSITION lpos = other.checks.GetHeadPosition();
-    while (lpos != nullptr) {
-        LogicItem* item = other.checks.GetNext(lpos);
-        this->checks.AddTail(new LogicItem(*item));
-    }
-
-    lpos = other.instances.GetHeadPosition();
+    POSITION lpos = other.instances.GetHeadPosition();
     while (lpos != nullptr) {
         LogicItem* item = other.instances.GetNext(lpos);
         this->instances.AddTail(new LogicItem(*item));
+    }
+
+    lpos = other.checks.GetHeadPosition();
+    while (lpos != nullptr) {
+        LogicItem* item = other.checks.GetNext(lpos);
+        this->checks.AddTail(new LogicItem(*item));
     }
 
     for (int32_t i = 0; i < other.triggers.GetSize(); ++i) {
@@ -554,7 +554,7 @@ MapDataBase::MapDataBase(const char* filename) {
                         file->Read(item->values, 0x28);
                         file->Read(item->param_types, 0x28);
                         file->Read(item->param_names, 0x280);
-                        this->checks.AddTail(item);
+                        this->instances.AddTail(item);
                     }
                     file->Read(&cnt, 4);
                     for (int32_t i = 0; i < cnt; ++i) {
@@ -566,7 +566,7 @@ MapDataBase::MapDataBase(const char* filename) {
                         file->Read(item->values, 0x28);
                         file->Read(item->param_types, 0x28);
                         file->Read(item->param_names, 0x280);
-                        this->instances.AddTail(item);
+                        this->checks.AddTail(item);
                     }
                     file->Read(&cnt, 4);
                     this->triggers.SetSize(cnt);
@@ -2312,18 +2312,18 @@ void MapDataBase::SaveMap(const char* filename) {
         }
     }
 
-    // Block 7: Logic (Checks, Instances, Triggers)
+    // Block 7: Logic (Instances, Checks, Triggers)
     bh.block_type = 7;
     bh.data_size = static_cast<uint32_t>(
         this->triggers.GetSize() * sizeof(TriggerEntry) + 12 +
         (this->instances.GetCount() + this->checks.GetCount()) * sizeof(LogicItem));
     fwrite(&bh, bh.header_size, 1, f);
 
-    int32_t cnt = this->checks.GetCount();
+    int32_t cnt = this->instances.GetCount();
     fwrite(&cnt, 4, 1, f);
-    POSITION lpos = this->checks.GetHeadPosition();
+    POSITION lpos = this->instances.GetHeadPosition();
     while (lpos != nullptr) {
-        LogicItem* item = this->checks.GetNext(lpos);
+        LogicItem* item = this->instances.GetNext(lpos);
         fwrite(item->name, 1, 0x40, f);
         fwrite(&item->type_id, 4, 1, f);
         fwrite(&item->id, 4, 1, f);
@@ -2333,11 +2333,11 @@ void MapDataBase::SaveMap(const char* filename) {
         fwrite(item->param_names, 1, 0x280, f);
     }
 
-    cnt = this->instances.GetCount();
+    cnt = this->checks.GetCount();
     fwrite(&cnt, 4, 1, f);
-    lpos = this->instances.GetHeadPosition();
+    lpos = this->checks.GetHeadPosition();
     while (lpos != nullptr) {
-        LogicItem* item = this->instances.GetNext(lpos);
+        LogicItem* item = this->checks.GetNext(lpos);
         fwrite(item->name, 1, 0x40, f);
         fwrite(&item->type_id, 4, 1, f);
         fwrite(&item->id, 4, 1, f);
@@ -2399,11 +2399,11 @@ MapDataBase::~MapDataBase() {
     }
     this->players.RemoveAll();
 
-    while (!this->checks.IsEmpty()) {
-        delete this->checks.RemoveHead();
-    }
     while (!this->instances.IsEmpty()) {
         delete this->instances.RemoveHead();
+    }
+    while (!this->checks.IsEmpty()) {
+        delete this->checks.RemoveHead();
     }
     this->triggers.RemoveAll();
 

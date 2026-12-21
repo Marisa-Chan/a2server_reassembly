@@ -178,8 +178,8 @@ public:
     int32_t contrast;                                             // +0x024
     CArray<CPlayer*, CPlayer*> players;                           // +0x028 (0x14)
     CPlayer* self_player;                                         // +0x03C
-    CList<LogicItem*, LogicItem*> checks;                         // +0x040 (0x1C)
-    CList<LogicItem*, LogicItem*> instances;                      // +0x05C (0x1C)
+    CList<LogicItem*, LogicItem*> instances;                      // +0x040 (0x1C)
+    CList<LogicItem*, LogicItem*> checks;                         // +0x05C (0x1C)
     CArray<TriggerEntry, TriggerEntry> triggers;                  // +0x078 (0x14)
     uint32_t next_id;                                             // +0x08C
     uint32_t max_group_id;                                        // +0x090

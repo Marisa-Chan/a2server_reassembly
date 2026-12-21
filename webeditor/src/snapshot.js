@@ -351,12 +351,12 @@ export function buildMapSnapshot(map, viewStateValid) {
         }
     }
 
-    writer.u32(map.checks.length);
-    for (const item of map.checks) {
-        putLogicItem(writer, item);
-    }
     writer.u32(map.instances.length);
     for (const item of map.instances) {
+        putLogicItem(writer, item);
+    }
+    writer.u32(map.checks.length);
+    for (const item of map.checks) {
         putLogicItem(writer, item);
     }
 

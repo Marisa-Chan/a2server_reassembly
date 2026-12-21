@@ -137,7 +137,7 @@ public:
     uint32_t repop_time;                      // +0xDC (IDC 0x4DF)
     BOOL flag_quest_intercept;                // +0xE0 (IDC 0x4E9)
     BOOL flag_quest_kill;                     // +0xE4 (IDC 0x4E8)
-    CList<LogicItem*, LogicItem*>* checks_ptr;// +0xE8
+    CList<LogicItem*, LogicItem*>* instances_ptr;// +0xE8
     int32_t selected_check_idx;               // +0xEC
 };
 
@@ -179,5 +179,5 @@ protected:
 public:
     CListBox m_lstChecks;                     // +0x5C (IDC 0x4F5)
     BOOL usable_flag;                         // +0x98 (IDC 0x4F6)
-    CList<LogicItem*, LogicItem*>* checks_ptr;// +0x9C
+    CList<LogicItem*, LogicItem*>* instances_ptr;// +0x9C
 };

@@ -386,14 +386,14 @@ export function saveMap(map) {
         }
     }
 
-    // Block 7: checks, instances, triggers
-    writeBlockHeader(writer, map, map.triggers.length * 0xb8 + 12 + (map.checks.length + map.instances.length) * 0x31c, 7);
-    writer.i32(map.checks.length);
-    for (const item of map.checks) {
-        writeLogicItem(writer, item);
-    }
+    // Block 7: instances, checks, triggers
+    writeBlockHeader(writer, map, map.triggers.length * 0xb8 + 12 + (map.instances.length + map.checks.length) * 0x31c, 7);
     writer.i32(map.instances.length);
     for (const item of map.instances) {
+        writeLogicItem(writer, item);
+    }
+    writer.i32(map.checks.length);
+    for (const item of map.checks) {
         writeLogicItem(writer, item);
     }
     writer.i32(map.triggers.length);

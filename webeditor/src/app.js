@@ -274,7 +274,7 @@ function bindBars() {
     const map = state.map;
     for (const bar of [tools.structBar, tools.unitBar]) {
         bar.players_ptr = map !== null ? map.players : null;
-        bar.checks_ptr = map !== null ? map.checks : null;
+        bar.instances_ptr = map !== null ? map.instances : null;
     }
     tools.unitBar.groups_ptr = map !== null ? map.groups : null;
 }

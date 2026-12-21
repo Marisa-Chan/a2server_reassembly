@@ -53,7 +53,7 @@ protected:
 public:
     CButton btn_props;                        // +0x88 (IDC 0x52C)
     CArray<CPlayer*, CPlayer*>* players_ptr;  // +0xC4
-    CList<LogicItem*, LogicItem*>* checks_ptr;// +0xC8
+    CList<LogicItem*, LogicItem*>* instances_ptr;// +0xC8
     CWnd* list_structs;                       // +0xD0 (IDC 0x4D9)
     CWnd* pic_preview;                        // +0xD4 (IDC 0x4DA)
     CWnd* spin_hp;                            // +0xD8 (IDC 0x412)
@@ -99,7 +99,7 @@ public:
     int32_t flag_bit3;                        // +0xAC (IDC 0x4E7)
     int32_t group_id;                         // +0xB0 (IDC 0x451)
     CArray<GroupData*, GroupData*>* groups_ptr; // +0xB4
-    CList<LogicItem*, LogicItem*>* checks_ptr;// +0xB8
+    CList<LogicItem*, LogicItem*>* instances_ptr;// +0xB8
     CWnd* pic_preview;                        // +0xBC (IDC 0x4D0)
     CWnd* list_units;                         // +0xC0 (IDC 0x4CF)
     CWnd* spin_group;                         // +0xC4 (IDC 0x4B2)
