@@ -24,7 +24,6 @@
 #include "players_list.h"
 #include "table.h"
 #include "util.h"
-#include "dplobby.h"
 #include "building.h"
 #include "buildings_list.h"
 #include "spell_effect.h"
@@ -71,8 +70,6 @@ long netlog_peer_port(SOCKET s) {
 
 
 #include "director.h"
-
-const GUID Allods2GUID = {0x65450caa, 0x57ca, 0x11d2, {0xbb, 0xcc,0x00, 0x60, 0x97, 0xd2, 0xee, 0x9f}};
 
 #ifndef A2CLIENT
 namespace {
@@ -1612,10 +1609,6 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
         return;
     }
 
-    if (this->lldriver && lldriver->is_server != 0 && lldriver->provider == PROVIDER_MODEM) {
-        lldriver->RestartModemServerDp();
-    }
-
 #ifndef A2CLIENT
     if (g_Director->server && g_Director->players) {
 #else
@@ -2194,10 +2187,7 @@ A2NetSock::A2NetSock() {
     this->is_in_use = 0;
     this->uid = 0;
     this->socket = INVALID_SOCKET;
-    this->player_dpid = 0;
     this->manager = nullptr;
-    this->next_in_pktid = 0;
-    this->next_out_pktid = 0;
     this->current_buffer = nullptr;
     this->copy_num = -1;
     this->wait_obj = nullptr;
@@ -2214,10 +2204,7 @@ A2NetSock::~A2NetSock() {
     this->uid = 0;
     this->socket = INVALID_SOCKET;
     this->wait_obj = nullptr;
-    this->player_dpid = 0;
     this->manager = nullptr;
-    this->next_in_pktid = 0;
-    this->next_out_pktid = 0;
     this->current_buffer = nullptr;
     this->copy_num = -1;
     this->latency = 0;
@@ -2329,17 +2316,14 @@ void NetSockLatency::AddLatency(uint32_t lat_time) {
 
 
 // 5208ec (client: 510241)
-CLlDriver::CLlDriver(GUID _appid, CHlDriver* net1) {
-    this->application_guid = _appid;
+CLlDriver::CLlDriver(CHlDriver* net1) {
     this->hl_driver = net1;
     this->is_server = 0;
     this->guaranteed = 0;
     this->latency = 0xffffffff;
     this->max_connections = -1;
-    this->session_lost = 0;
     this->provider = PROVIDER_NONE;
     this->connection_sockets = nullptr;
-    this->connections_info = nullptr;
     this->enum_addresses = nullptr;
     this->enum_addresses_num = 0;
     this->enum_sessions = nullptr;
@@ -2352,18 +2336,11 @@ CLlDriver::CLlDriver(GUID _appid, CHlDriver* net1) {
     this->next_uid = 0x3bef0000;
     this->unused = 0;
     this->keepalive = 0;
-    this->dplay_is_4 = 0;
     this->timeout = 12000;
-    this->ev_create_player = nullptr;
-    this->ev_close = nullptr;
-    this->ev_new_session = nullptr;
-    this->dplay4 = nullptr;
-    CoInitialize(NULL);
 }
 
 // 520ad3 (client: 510429)
 CLlDriver::~CLlDriver() {
-
     this->Close();
     this->FreeEnumAddresses();
     this->FreeEnumSessions();
@@ -2375,14 +2352,7 @@ CLlDriver::~CLlDriver() {
         this->connection_sockets = nullptr;
     }
 
-    if (this->connections_info) {
-        delete[] this->connections_info;
-        this->connections_info = nullptr;
-    }
-
     this->Free();
-
-    CoUninitialize();
 }
 
 // 496e50 (client: 49a920)
@@ -2396,8 +2366,6 @@ void CLlDriver::Close() {
     if (this->listen_socket.is_in_use) {
         if (this->provider == PROVIDER_HAT_TCP) {
             this->CloseTcp();
-        } else {
-            this->CloseDp();
         }
     }
     this->listen_socket.is_in_use = 0;
@@ -2447,102 +2415,6 @@ void CLlDriver::CloseTcpSocket(A2NetSock* sock) {
     }
 }
 
-
-// 525a09 (client: 514b64)
-void CLlDriver::CloseDp() {
-    if (this->listen_socket.wait_obj) {
-        SetEvent(this->ev_close);
-        this->listen_socket.wait_obj->Wait();
-        delete this->listen_socket.wait_obj;
-        this->listen_socket.wait_obj = nullptr;
-    }
-
-    if (this->is_server) {
-        for (uint32_t i = 0; i < this->max_connections; i++) {
-            this->CloseDpSock(this->connection_sockets + i, -1);
-        }
-    } else {
-        this->listen_socket.is_in_use = 0;
-        if (this->hl_driver != nullptr) {
-            while (!this->listen_socket.out_packet_queue.empty()) {
-                this->hl_driver->ReleasePacketBuffer(ListPopFront(this->listen_socket.out_packet_queue));
-            }
-            while (!this->listen_socket.in_packet_queue.empty()) {
-                this->hl_driver->ReleasePacketBuffer(ListPopFront(this->listen_socket.in_packet_queue));
-            }
-        }
-        if (this->listen_socket.manager) {
-            this->hl_driver->EnqueueDisconnectClient(this->listen_socket.manager);
-            this->listen_socket.manager = nullptr;
-        }
-    }
-
-    if (this->ev_create_player) {
-        CloseHandle(this->ev_create_player);
-        this->ev_create_player = nullptr;
-    }
-
-    if (this->ev_close) {
-        CloseHandle(this->ev_close);
-        this->ev_close = nullptr;
-    }
-
-    if (this->dplay4) {
-        if (this->listen_socket.player_dpid != DPID_UNKNOWN) {
-            this->dplay4->DestroyPlayer(this->listen_socket.player_dpid);
-            this->listen_socket.player_dpid = DPID_UNKNOWN;
-        }
-        this->dplay4->Close();
-    }
-}
-
-// 525bcd (client: 514d27)
-void CLlDriver::CloseDpSock(A2NetSock* sock, int idx) {
-    if (this->IsInUse(sock) == 0) {
-        return;
-    }
-
-    if (this->is_server == 0) {
-        this->Close();
-        return;
-    }
-
-    if (this->dplay_is_4) {
-        this->dplay4->DestroyPlayer(sock->player_dpid);
-    }
-
-    if (sock->manager) {
-        this->hl_driver->EnqueueDisconnectClient(sock->manager);
-        sock->manager = nullptr;
-    }
-
-    sock->is_in_use = 0;
-
-    while (!sock->out_packet_queue.empty()) {
-        this->hl_driver->ReleasePacketBuffer( ListPopFront(sock->out_packet_queue) );
-    }
-    sock->out_packet_queue.clear();
-
-    while (!sock->in_packet_queue.empty()) {
-        this->hl_driver->ReleasePacketBuffer(ListPopFront(sock->in_packet_queue));
-    }
-    sock->in_packet_queue.clear();
-
-    if (idx == -1) {
-        for (uint32_t i = 0; i < this->num_connections; i++) {
-            if (this->connections_info[i].sock == sock) {
-                idx = i;
-                break;
-            }
-        }
-    }
-
-    if (idx >= 0 && (uint32_t)idx < this->num_connections) {
-        memmove(this->connections_info + idx, this->connections_info + idx + 1, (this->num_connections - idx - 1) * sizeof(SocketNm));
-    }
-}
-
-
 // 520d8c (client: 510646)
 CLlAddress* CLlDriver::AllocAddress() {
     if (this->enum_addresses == nullptr) {
@@ -2582,8 +2454,6 @@ int CLlDriver::EnumAddresses(CLlAddress** addrs, int* num) {
         addr = this->AllocAddress();
         strcpy(addr->name, "COM4");
         addr->com.index = 4;
-    } else if (this->provider == PROVIDER_MODEM) {
-        this->EnumAddressesDp();
     } else if (this->provider == PROVIDER_HAT_TCP) {
         this->EnumAddressesTcp();
     } else {
@@ -2671,95 +2541,6 @@ void CLlDriver::EnumAddressesTcp() {
     }
 }
 
-// 521200 (client: 510a97)
-void CLlDriver::EnumAddressesDp() {
-    IDirectPlayLobby2A* lobby = nullptr;
-    if (CoCreateInstance(CLSID_DirectPlayLobby, NULL, 1, IID_IDirectPlayLobby2A, (LPVOID*)&lobby) != 0) {
-        ReportWarning("CLlDriver::GetPossibleModems.\nUnable to create DirectPlayLobby.\n");
-        return;
-    }
-
-    IDirectPlay3A* dplay = nullptr;
-    // 521237-521249: CLSID_DirectPlay is asked for IID_IDirectPlay3A (GUID at 0x60ba00).
-    if (CoCreateInstance(CLSID_DirectPlay, NULL, 1, IID_IDirectPlay3A, (LPVOID*)&dplay) != 0) {
-        ReportWarning("CLlDriver::GetPossibleModems.\nUnable to create DirectPlay.\n");
-        lobby->Release();
-        return;
-    }
-
-    char buf[4] = { 0 };
-    DPCOMPOUNDADDRESSELEMENT elem[2];
-    elem[0].guidDataType = DPAID_ServiceProvider;
-    elem[0].dwDataSize = sizeof(GUID);
-    elem[0].lpData = (VOID*)&DPSPGUID_MODEM;
-    elem[1].guidDataType = DPAID_Phone;
-    elem[1].dwDataSize = 1;
-    elem[1].lpData = buf;
-
-    DWORD AddrSize = 0;
-    if (lobby->CreateCompoundAddress(elem, 2, NULL, &AddrSize) != DPERR_BUFFERTOOSMALL) {
-        lobby->Release();
-        dplay->Release();
-        return;
-    }
-
-    uint8_t* dpaddr = new uint8_t[AddrSize];
-    if (lobby->CreateCompoundAddress(elem, 2, dpaddr, &AddrSize) != 0) {
-        delete[] dpaddr;
-
-        lobby->Release();
-        dplay->Release();
-        return;
-    }
-
-    if (dplay->InitializeConnection(dpaddr, 0) != 0) {
-        delete[] dpaddr;
-        ReportWarning("CLlDriver::GetPossibleModems.\nUnable to initialize DirectPlay.\n");
-        lobby->Release();
-        dplay->Release();
-        return;
-    }
-
-    delete[] dpaddr;
-
-    if (dplay->GetPlayerAddress(0, NULL, &AddrSize) != DPERR_BUFFERTOOSMALL) {
-        ReportWarning("CLlDriver::GetPossibleModems.\nUnable to enum modems.\n");
-        lobby->Release();
-        dplay->Release();
-        return;
-    }
-
-    dpaddr = new uint8_t[AddrSize];
-
-    if (dplay->GetPlayerAddress(0, dpaddr, &AddrSize) != 0) {
-        delete[] dpaddr;
-        ReportWarning("CLlDriver::GetPossibleModems.\nUnable to enum modems(2).\n");
-        lobby->Release();
-        dplay->Release();
-        return;
-    }
-
-    lobby->EnumAddress(cbEnumAddress, dpaddr, AddrSize, this);
-
-    delete[] dpaddr;
-
-    lobby->Release();
-    dplay->Release();
-}
-
-// 5211b2 (client: 510a50)
-BOOL __stdcall CLlDriver::cbEnumAddress(REFGUID guidDataType, DWORD dwDataSize, LPCVOID lpData, LPVOID lpContext) {
-    CLlDriver* drv = (CLlDriver*)lpContext;
-    if (memcmp(&guidDataType, &DPAID_Modem, sizeof(GUID)) == 0) {
-        CLlAddress* addr = drv->AllocAddress();
-        strcpy(addr->name, (const char*)lpData);
-    }
-    return TRUE;
-}
-
-
-
-
 // 520e2e (client: 5106e8)
 CLlNetSession* CLlDriver::AllocSession() {
     if (this->enum_sessions == nullptr) {
@@ -2783,95 +2564,16 @@ void CLlDriver::FreeEnumSessions() {
 }
 
 // 52210d (client: 51184d)
-int CLlDriver::EnumSessions(CLlNetSession** sessions, int* num, CBUPDATECALLBACK cbUpdate, uint32_t timeout) {
+int CLlDriver::EnumSessions(CLlNetSession** sessions, int* num, CBUPDATECALLBACK /*cbUpdate*/, uint32_t /*timeout*/) {
     this->FreeEnumSessions();
-
-    if (this->provider == PROVIDER_HAT_TCP) {
-        return 0;
+    if (sessions != nullptr) {
+        *sessions = nullptr;
     }
-
-    DPSESSIONDESC2 desc;
-    memset(&desc, 0, sizeof(desc));
-    desc.dwSize = sizeof(desc);
-    desc.guidApplication = this->application_guid;
-    this->ev_new_session = new SyncEvent(false, false);
-
-    if (timeout == 0) {
-        DPCAPS caps;
-        caps.dwSize = sizeof(caps);
-        if (this->dplay4->GetCaps(&caps, (this->guaranteed != 0 ? DPGETCAPS_GUARANTEED : 0)) != 0) {
-            delete this->ev_new_session;
-            this->ev_new_session = nullptr;
-            ReportWarning("CLlDriver::GetActiveServers().\nUnable to get caps.\n");
-            return 1;
-        }
-        timeout = caps.dwTimeout;
+    if (num != nullptr) {
+        *num = 0;
     }
-
-    uint32_t t1 = GetTicksMs();
-    while (true) {
-        uint32_t t2 = GetTicksMs();
-        if (t2 - t1 >= timeout) {
-            break;
-        }
-
-        HRESULT res = this->dplay4->EnumSessions(&desc, 0, cbEnumSessions, this, DPENUMSESSIONS_AVAILABLE | DPENUMSESSIONS_ASYNC | DPENUMSESSIONS_RETURNSTATUS);
-        if (res != 0 && res != DPERR_CONNECTING) {
-            break;
-        }
-
-        if (this->ev_new_session->WaitFor(10)) {
-            break;
-        }
-
-        if (cbUpdate && cbUpdate() == 0) {
-            this->dplay4->EnumSessions(&desc, 0, cbEnumSessions, this, DPENUMSESSIONS_STOPASYNC);
-            break;
-        }
-    }
-
-    delete this->ev_new_session;
-    this->ev_new_session = nullptr;
-    
-    *sessions = this->enum_sessions;
-    *num = this->enum_sessions_num;
-
-    return 1;
+    return 0;
 }
-
-// 522020 (client: 51176c)
-BOOL __stdcall CLlDriver::cbEnumSessions(LPCDPSESSIONDESC2 lpThisSD, LPDWORD lpdwTimeOut, DWORD dwFlags, LPVOID lpContext) {
-    CLlDriver* drv = (CLlDriver*)lpContext;
-
-    if ((dwFlags & DPENUMSESSIONS_AVAILABLE) != 0) {
-        return FALSE;
-    }
-
-    if (!lpThisSD) {
-        return FALSE;
-    }
-
-    for (uint32_t i = 0; i < drv->enum_sessions_num; i++) {
-        if (memcmp(&drv->enum_sessions[i].guid, &lpThisSD->guidInstance, sizeof(GUID)) == 0) {
-            return TRUE;
-        }
-    }
-
-    CLlNetSession* ses = drv->AllocSession();
-    strcpy(ses->name, lpThisSD->lpszSessionNameA);
-    ses->guid = lpThisSD->guidInstance;
-
-    if (drv->provider == PROVIDER_MODEM || drv->provider == PROVIDER_SERIAL) {
-        drv->SetEventNewSession();
-    }
-
-    return TRUE;
-}
-
-
-
-
-
 
 // 520ed0 (client: 51078a)
 CLlConn* CLlDriver::AllocEnumConns() {
@@ -2901,50 +2603,11 @@ void CLlDriver::EnumConnections(CLlConn** conns, int* num) {
 
     CLlConn* conn = this->AllocEnumConns();
     strcpy(conn->name, "TCP/IP");
-    conn->typ = 4;
-
-    bool hasntdp = this->dplay4 == nullptr;
-
-    if (hasntdp) {
-        this->CreateDp();
-    }
-
-    if (this->dplay4) {
-        this->dplay4->EnumConnections(&this->application_guid, cbEnumConnections, this, DPCONNECTION_DIRECTPLAY);
-    }
-
-    if (hasntdp) {
-        this->FreeDp();
-    }
+    conn->typ = PROVIDER_HAT_TCP;
 
     *conns = this->enum_conns;
     *num = this->enum_conns_num;
 }
-
-// 52100e (client: 5108c8)
-BOOL __stdcall CLlDriver::cbEnumConnections(LPCGUID lpguidSP, LPVOID lpConnection, DWORD dwConnectionSize, LPCDPNAME lpName, DWORD dwFlags, LPVOID lpContext) {
-    CLlDriver* drv = (CLlDriver*)lpContext;
-
-    int typ = -1;
-    if (memcmp(lpguidSP, &DPSPGUID_MODEM, sizeof(GUID)) == 0) {
-        typ = 1;
-    } else if (memcmp(lpguidSP, &DPSPGUID_TCPIP, sizeof(GUID)) == 0) {
-        typ = 3;
-    } else if (memcmp(lpguidSP, &DPSPGUID_IPX, sizeof(GUID)) == 0) {
-        typ = 2;
-    } else if (memcmp(lpguidSP, &DPSPGUID_SERIAL, sizeof(GUID)) == 0) {
-        typ = 0;
-    } else {
-        return TRUE;
-    }
-
-    CLlConn* conn = drv->AllocEnumConns();
-    strcpy(conn->name, lpName->lpszShortNameA);
-    conn->typ = typ;
-    return TRUE;
-}
-
-
 
 // 520f72 (client: 51082c)
 CLlName* CLlDriver::AllocEnumPlayers() {
@@ -2969,32 +2632,11 @@ void CLlDriver::FreeEnumPlayers() {
 }
 
 // 52238e (client: 511ace)
-void CLlDriver::EnumPlayers(CLlNetSession* ses, CLlName** names, int* num) {
+void CLlDriver::EnumPlayers(CLlNetSession* /*ses*/, CLlName** names, int* num) {
     this->FreeEnumPlayers();
-    if (this->dplay4) {
-        this->dplay4->EnumPlayers(&ses->guid, cbEnumPlayes, this, DPENUMPLAYERS_SESSION);
-    }
     *names = this->enum_players;
     *num = this->enum_players_num;
 }
-
-// 52233f (client: 511a7f)
-BOOL __stdcall CLlDriver::cbEnumPlayes(DPID dpId, DWORD dwPlayerType, LPCDPNAME lpName, DWORD dwFlags, LPVOID lpContext) {
-    CLlDriver* drv = (CLlDriver*)lpContext;
-
-    if (!lpName->lpszShortNameA) {
-        return FALSE;
-    }
-
-    if (dwPlayerType != DPPLAYERTYPE_PLAYER) {
-        return TRUE;
-    }
-
-    CLlName *pl = drv->AllocEnumPlayers();
-    strcpy(pl->name, lpName->lpszShortNameA);
-    return TRUE;
-}
-
 
 // 5219af (client: 511246)
 void CLlDriver::Free() {
@@ -3005,8 +2647,6 @@ void CLlDriver::Free() {
     if (this->provider != PROVIDER_NONE) {
         if (this->provider == PROVIDER_HAT_TCP) {
             this->FreeTcp();
-        } else {
-            this->FreeDp();
         }
         this->provider = PROVIDER_NONE;
     }
@@ -3017,36 +2657,22 @@ void CLlDriver::FreeTcp() {
     WSACleanup();
 }
 
-// 523d5a (client: 513406)
-void CLlDriver::FreeDp() {
-    if (this->dplay4) {
-        this->dplay4->Release();
-        this->dplay4 = nullptr;
-    }
-}
-
-
-
-
-
 // 52194f (client: 5111e6)
 int CLlDriver::ResetProvider(int prov) {
     this->Free();
 
-    this->provider = (NetProvider)prov;
-    if (prov == PROVIDER_HAT_TCP) {
-        if (!this->CreateTcp()) {
-            return 0;
-        }
-    } else {
-        if (!this->CreateDp()) {
-            return 0;
-        }
+    if (prov != PROVIDER_HAT_TCP) {
+        this->provider = PROVIDER_NONE;
+        return 0;
     }
-    this->provider = (NetProvider)prov;
+
+    this->provider = PROVIDER_HAT_TCP;
+    if (!this->CreateTcp()) {
+        this->provider = PROVIDER_NONE;
+        return 0;
+    }
     return 1;
 }
-
 
 // 52359b (client: 512c58)
 int CLlDriver::CreateTcp() {
@@ -3072,27 +2698,6 @@ int CLlDriver::CreateTcp() {
     return 0;
 }
 
-// 523ccf (client: 51337b)
-int CLlDriver::CreateDp() {
-    if (this->dplay4) {
-        return 1;
-    }
-
-    this->dplay_is_4 = 1;
-    if (CoCreateInstance(CLSID_DirectPlay, NULL, 1, IID_IDirectPlay4A, (LPVOID*)&this->dplay4) == 0) {
-        return 1;
-    }
-
-    this->dplay_is_4 = 0;
-    if (CoCreateInstance(CLSID_DirectPlay, NULL, 1, IID_IDirectPlay3A, (LPVOID*)&this->dplay3) == 0) {
-        return 1;
-    }
-
-    this->dplay4 = nullptr;
-    return 0;
-}
-
-
 // 5224c4 (client: 511c00)
 A2NetSock* CLlDriver::GetClientBySocketId(uint32_t uid) {
     if (!this->is_server) {
@@ -3107,12 +2712,8 @@ A2NetSock* CLlDriver::GetClientBySocketId(uint32_t uid) {
     return sock;
 }
 
-
 // 522318 (client: 511a58)
 void CLlDriver::SetEventNewSession() {
-    if (this->ev_new_session) {
-        this->ev_new_session->Set();
-    }
 }
 
 // 52293a (client: 512078)
@@ -3546,452 +3147,6 @@ int CLlDriver::RecvThreadTcp(A2NetSock* sock) {
     }
 }
 
-
-
-
-// 523d96 (client: 513442)
-int CLlDriver::PrepareAddressDp(CLlAddress* addr) {
-    IDirectPlayLobby2A* lobby = nullptr;
-    if (CoCreateInstance(CLSID_DirectPlayLobby, NULL, 1, IID_IDirectPlayLobby2A, (LPVOID *) &lobby) != DP_OK) {
-        return 0;
-    }
-
-    DPCOMPOUNDADDRESSELEMENT elem[3];
-    int numelem = 0;
-
-    char addrbuf[100];
-
-    switch (this->provider) {
-    case PROVIDER_SERIAL:
-        elem[0].guidDataType = DPAID_ServiceProvider;
-        elem[0].dwDataSize = sizeof(GUID);
-        elem[0].lpData = (LPVOID) &DPSPGUID_SERIAL;
-        elem[1].guidDataType = DPAID_ComPort;
-        elem[1].dwDataSize = sizeof(DPCOMPORTADDRESS);
-        elem[1].lpData = &addr->com;
-        numelem = 2;
-        break;
-    case PROVIDER_MODEM:
-        elem[0].guidDataType = DPAID_ServiceProvider;
-        elem[0].dwDataSize = sizeof(GUID);
-        elem[0].lpData = (LPVOID)&DPSPGUID_MODEM;
-        elem[1].guidDataType = DPAID_Modem;
-        elem[1].dwDataSize = strlen(addr->name) + 1;
-        elem[1].lpData = addr->name;
-        elem[2].guidDataType = DPAID_Phone;
-        elem[2].dwDataSize = strlen(this->address_str) + 1;
-        elem[2].lpData = this->address_str;
-        numelem = 3;
-        break;
-    case PROVIDER_IPX:
-        elem[0].guidDataType = DPAID_ServiceProvider;
-        elem[0].dwDataSize = sizeof(GUID);
-        elem[0].lpData = (LPVOID)&DPSPGUID_IPX;
-        numelem = 1;
-        break;
-    case PROVIDER_DP_TCPIP:
-        strcpy(addrbuf, this->address_str);
-        elem[0].guidDataType = DPAID_ServiceProvider;
-        elem[0].dwDataSize = sizeof(GUID);
-        elem[0].lpData = (LPVOID)&DPSPGUID_TCPIP;
-        elem[1].guidDataType = DPAID_INet;
-        elem[1].dwDataSize = strlen(addrbuf) + 1;
-        elem[1].lpData = addrbuf;
-        numelem = 2;
-        break;
-    }
-    DWORD sz = 0;
-    if (lobby->CreateCompoundAddress(elem, numelem, nullptr, &sz) != DPERR_BUFFERTOOSMALL) {
-        lobby->Release();
-        return 0;
-    }
-
-    uint8_t *dat = new uint8_t[sz];
-    if (lobby->CreateCompoundAddress(elem, numelem, dat, &sz) != DP_OK) {
-        delete[] dat;
-        lobby->Release();
-        return 0;
-    }
-
-    HRESULT res = this->dplay4->InitializeConnection(dat, 0);
-    if (res == DPERR_ALREADYINITIALIZED) {
-        this->FreeDp();
-        this->CreateDp();
-        if (this->dplay4) {
-            res = this->dplay4->InitializeConnection(dat, 0);
-        }
-    }
-
-    delete[] dat;
-    lobby->Release();
-    return res == DP_OK;
-}
-
-// 5241ea (client: 513896)
-int CLlDriver::StartServerDp() {
-    this->ev_close = nullptr;
-    this->ev_create_player = nullptr;
-    this->listen_socket.player_dpid = -1;
-
-    if (this->PrepareAddressDp(this->server_start_addr) == 0) {
-        ReportWarning("CLlDriver::StartServerDP.\nUnable to initialize DirectPlay connection.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    DPCAPS caps;
-    caps.dwSize = sizeof(DPCAPS);
-    if (this->dplay4->GetCaps(&caps, DPGETCAPS_GUARANTEED) != DP_OK) {
-        ReportWarning("CLlDriver::StartServerDp.\nUnable to get caps.\n");
-        return 0;
-    }
-
-    if (caps.dwMaxPlayers < this->num_connections) {
-        ReportWarning("CLlDriver::StartServerDp().\nUnsupported number of connections.\n");
-        this->num_connections = caps.dwMaxPlayers;
-    }
-
-    if ((caps.dwFlags & (DPCAPS_GUARANTEEDSUPPORTED | DPCAPS_GUARANTEEDOPTIMIZED)) == (DPCAPS_GUARANTEEDSUPPORTED | DPCAPS_GUARANTEEDOPTIMIZED) ) {
-        this->guaranteed = 1;
-    } else {
-        this->guaranteed = 0;
-    }
-    
-    if (this->provider == PROVIDER_MODEM) {
-        this->latency = 1000;
-        if (this->timeout < 16000) {
-            this->timeout = 16000;
-        }
-    } else if (this->provider == PROVIDER_DP_TCPIP) {
-        this->guaranteed = 0;
-        this->latency = 500;
-        if (this->timeout < 16000) {
-            this->timeout = 16000;
-        }
-    } else {
-        this->latency = caps.dwLatency;
-    }
-
-    this->ev_create_player = CreateEventA(NULL, 0, 0, NULL);
-    this->ev_close = CreateEventA(NULL, 0, 0, NULL);
-
-    if (this->ev_create_player == nullptr || this->ev_close == nullptr) {
-        ReportWarning("CLlDriver::StartServerDp().\nUnable to create events.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    DPSESSIONDESC2 session;
-    memset(&session, 0, sizeof(DPSESSIONDESC2));
-    session.dwSize = sizeof(DPSESSIONDESC2);
-    session.dwFlags = DPSESSION_NODATAMESSAGES;
-    if (this->keepalive || this->guaranteed) {
-        session.dwFlags |= DPSESSION_KEEPALIVE;
-    }
-
-    session.guidApplication = this->application_guid;
-    session.dwMaxPlayers = this->max_connections;
-    session.lpszSessionNameA = this->comp_name;
-    session.lpszPasswordA = (char*)"";
-
-    if (this->dplay4->Open(&session, DPOPEN_CREATE) != DP_OK) {
-        ReportWarning("CLlDriver::StartServerDp().\nUnable to create DirectPlay session.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    DPNAME pname;
-    memset(&pname, 0, sizeof(DPNAME));
-    pname.dwSize = sizeof(DPNAME);
-    pname.lpszShortNameA = this->comp_name;
-    pname.lpszLongNameA = this->comp_name;
-
-    if (this->dplay4->CreatePlayer((LPDPID)&this->listen_socket.player_dpid, &pname, this->ev_create_player, nullptr, 0, DPPLAYER_SERVERPLAYER) != DP_OK) {
-        ReportWarning("CLlDriver::StartServerDp().\nUnable to create DirectPlay server player.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    this->listen_socket.next_in_pktid = 0;
-    this->listen_socket.next_out_pktid = 0;
-    if (this->director == nullptr) {
-        this->director = g_Director;
-    }
-    this->listen_socket.wait_obj = new SyncEvent(false, false);
-    try {
-        std::thread(RecvThreadDp, this).detach();
-    } catch (const std::system_error&) {
-        delete this->listen_socket.wait_obj;
-        this->listen_socket.wait_obj = nullptr;
-        this->CloseDp();
-        return 0;
-    }
-
-    return 1;
-}
-
-
-
-
-
-
-// 523b7a (client: 513226)
-void __cdecl CLlDriver::RecvThreadDp(void* context) {
-    CLlDriver* drv = (CLlDriver*)context;
-    ScopedDirector director_guard(drv->director);
-
-#ifndef A2CLIENT
-    // SYSTEM_setThreadPriority hook (client 51259D): patched client skips
-    // raising the recv thread priority
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
-#endif
-
-    HANDLE handles[2] = { drv->ev_close, drv->ev_create_player };
-
-    void* mem = malloc(0x96);
-    DWORD memsz = 0x96;
-    while (true) {
-        if (WaitForMultipleObjects(2, handles, 0, -1) != 1) {
-            free(mem);
-            drv->listen_socket.wait_obj->Set();
-            return;
-        }
-        drv->critical_section.lock();
-        while (true) {
-            DPID from;
-            DPID to;
-            HRESULT res = drv->dplay4->Receive(&from, &to, DPRECEIVE_ALL, mem, &memsz);
-            if (res == DPERR_BUFFERTOOSMALL) {
-                free(mem);
-                mem = malloc(memsz);
-            } else if (res == DPERR_NOMESSAGES) {
-                break;
-            } else if (res == DP_OK) {
-                drv->HandleMessageDp(from, mem, memsz);
-            } else {
-                ReportWarning("CLlDriverRecvThreadDp().\nError during receiving messages.\n");
-            }
-        }
-        drv->critical_section.unlock();
-    }
-}
-
-// 524abd (client: 514141)
-void CLlDriver::HandleMessageDp(uint32_t from, void* data, uint32_t datasz) {
-    if (from == 0) {
-        int dwType = ((DPMSG_GENERIC*)data)->dwType;
-        if (dwType == DPSYS_CREATEPLAYERORGROUP) {
-            DPMSG_CREATEPLAYERORGROUP* createmsg = (DPMSG_CREATEPLAYERORGROUP*)data;
-            if (this->is_server != 0 && createmsg->dwPlayerType == DPPLAYERTYPE_PLAYER) {
-                int32_t idx = 0;
-                while (idx < this->max_connections) {
-                    if (!this->IsInUse(this->connection_sockets + idx)) {
-                        break;
-                    }
-                    idx++;
-                }
-
-                if (idx >= this->max_connections || this->num_connections >= (uint32_t)this->max_connections) {
-                    return;
-                }
-
-                int infid;
-                this->FindDpSock(createmsg->dpId, &infid);
-                memmove(this->connections_info + infid + 1, this->connections_info + infid, (this->num_connections - infid) * sizeof(SocketNm)); //make hole for insert
-                
-                SocketNm* inf = this->connections_info + infid;
-                A2NetSock* sock = this->connection_sockets + idx;
-                inf->dpid = createmsg->dpId;
-                inf->sock = sock;
-                sock->next_in_pktid = 0;
-                sock->next_out_pktid = 0;
-                sock->uid = this->next_uid | idx;
-
-                this->next_uid += 0x10000;
-
-                sock->player_dpid = createmsg->dpId;
-                sock->is_in_use = 1;
-                sock->latency_check.num = 0;
-                sock->latency_check.calc_latency = this->latency; // 52543d: the driver's estimate
-                sock->latency = 0;
-                sock->stat_pkts_queued = 0;
-                sock->stat_pkts_sent = 0;
-                sock->manager = this->hl_driver->AllocClientBufManager(sock->uid);
-
-                this->num_connections++;
-            }
-        } else if (dwType == DPSYS_DESTROYPLAYERORGROUP) {
-            DPMSG_DESTROYPLAYERORGROUP* destroymsg = (DPMSG_DESTROYPLAYERORGROUP*)data;
-            if (this->is_server != 0 && destroymsg->dwPlayerType == DPPLAYERTYPE_PLAYER) {
-                int infid;
-                A2NetSock* sock = this->FindDpSock(destroymsg->dpId, &infid);
-                if (sock != nullptr) {
-                    this->CloseDpSock(sock, infid);
-                    this->num_connections--;
-                }
-            }
-        } else if (dwType == DPSYS_SESSIONLOST) {
-            this->session_lost = 1;
-        }
-        return;
-    }
-    
-    if (datasz <= 7 || datasz >= 0x97) {
-        ReportWarning("CLlDriver::HandleMessageDp().\nReceived invalid message.\n");
-        return;
-    }
-
-    A2NetSock* sock = this->FindDpSock(from, nullptr);
-    if (!sock || !this->IsInUse(sock)) {
-        ReportWarning("CLlDriver::HandleMessageDp().\nMessage from disconnected client.\n");
-        return;
-    }
-
-    if (datasz == 8) {
-        if (this->guaranteed != 0) {
-            ReportWarning("CLlDriver::HandleMessageDp().\nAcknoweledgement on guaranteed media.\n");
-            return;
-        }
-
-        if (sock->out_packet_queue.empty()) {
-            return;
-        }
-        
-        for (auto pos = sock->out_packet_queue.begin(); pos != sock->out_packet_queue.end();) {
-            auto curpos = pos;
-            NetPacketBuffer* buf = *pos++;
-            if (buf->pktid == *(uint32_t*)data) {
-                uint32_t latency = 0;
-                const uint32_t ticks = GetTicksMs();
-                if (buf->timestamp < ticks) {
-                    latency = ticks - buf->timestamp;
-                }
-
-                sock->latency_check.AddLatency(latency);
-
-                sock->out_packet_queue.erase(curpos);
-
-                buf->Clear();
-
-                this->hl_driver->ReleasePacketBuffer(buf);
-                break;
-            }
-        }
-        return;
-    }
-
-    NetPacketBuffer* buf = this->hl_driver->AcquirePacketBuffer();
-    buf->Clear();
-
-    memcpy(&buf->full_data, data, datasz);
-
-    buf->datasz = datasz - 8;
-    
-    if (this->guaranteed) {
-        sock->manager->ReceiveData(buf);
-        return;
-    }
-
-    while (this->dplay4->Send(this->listen_socket.player_dpid, from, 0, data, 8) == DPERR_BUSY) {
-        ReportWarning("CLlDriver::HandleMessageDp().\nDirectPlay is busy, I go to sleep for 10ms.\n");
-        SleepMs(10);
-    }
-
-    uint32_t pktid = buf->pktid;
-    if (pktid == sock->next_in_pktid) {
-        sock->manager->ReceiveData(buf);
-        sock->next_in_pktid++;
-        if (!sock->in_packet_queue.empty()) {
-            // After a delivery the scan restarts at the head (524f82-524fb0) and only a full
-            // pass without a match ends it, so every consecutive queued packet is delivered.
-            for (auto pos = sock->in_packet_queue.begin(); pos != sock->in_packet_queue.end();) {
-                auto curpos = pos;
-                buf = *pos++;
-                if (buf->pktid == sock->next_in_pktid) {
-                    sock->manager->ReceiveData(buf);
-                    sock->next_in_pktid++;
-
-                    sock->in_packet_queue.erase(curpos);
-                    pos = sock->in_packet_queue.begin();
-                }
-            }
-        }
-    } else if (pktid < sock->next_in_pktid) {
-        buf->Clear();
-        this->hl_driver->ReleasePacketBuffer(buf);
-    } else {
-        if (sock->in_packet_queue.empty()) {
-            sock->in_packet_queue.push_back(buf);
-        } else {
-            for (auto pos = sock->in_packet_queue.begin(); pos != sock->in_packet_queue.end();) {
-                auto curpos = pos;
-                NetPacketBuffer *cbuf = *pos++;
-                if (cbuf->pktid == pktid) {
-                    buf->Clear();
-                    this->hl_driver->ReleasePacketBuffer(buf);
-                    return;
-                }
-            }
-
-            sock->in_packet_queue.push_back(buf);
-        }
-    }
-}
-
-// 524986 (client: 51400a)
-A2NetSock* CLlDriver::FindDpSock(uint32_t id, int* out_idx) {
-    if (this->is_server == 0) {
-        return &this->listen_socket;
-    }
-
-    if (this->num_connections < 1) {
-        if (out_idx) {
-            *out_idx = 0;
-        }
-        return nullptr;
-    }
-
-    int32_t lb = 0;
-    int32_t rb = this->num_connections - 1;
-    while (lb < rb) {
-        int32_t cur = lb + (rb - lb) / 2;
-        SocketNm* info = this->connections_info + cur;
-
-        if (info->dpid == id) {
-            if (out_idx) {
-                *out_idx = cur;
-            }
-
-            return info->sock;
-        }
-
-        if (info->dpid <= id) {
-            lb = cur + 1;
-        } else {
-            rb = cur;
-        }
-    }
-
-    //if lb >= rb
-    SocketNm* info = this->connections_info + rb;
-    if (info->dpid == id) {
-        if (out_idx) {
-            *out_idx = rb;
-        }
-        return info->sock;
-    }
-
-    if (out_idx) {
-        if (info->dpid > id) {
-            *out_idx = rb;
-        } else {
-            *out_idx = rb + 1;
-        }
-    }
-    return nullptr;
-}
-
-
 // 521a09 (client: 51129c)
 int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
     if (this->listen_socket.is_in_use == 1) {
@@ -4017,43 +3172,30 @@ int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
         this->connection_sockets = nullptr;
     }
 
-    if (this->connections_info) {
-        delete[] this->connections_info;
-        this->connections_info = nullptr;
-    }
-
     this->connection_sockets = new A2NetSock[this->max_connections]();
-    this->connections_info = new SocketNm[this->max_connections]();
 
     this->num_connections = 0;
 
-    if (this->provider == PROVIDER_HAT_TCP) {
-        if (this->StartServerTcp() == 0) {
+    if (this->provider != PROVIDER_HAT_TCP) {
+        ReportWarning("CLlDriver::StartServer().\nUnsupported network provider.\n");
+        return 0;
+    }
+
+    if (this->StartServerTcp() == 0) {
 #ifndef A2CLIENT
-            Printf("[tcp:%s] StartServer: StartServerTcp failed (addr=\"%s\", max_connections=%u, comp_name=\"%s\")",
-                   TcpDriverLabel(this),
-                   this->server_start_addr != nullptr ? this->server_start_addr->address : "<null>",
-                   this->max_connections,
-                   this->comp_name);
+        Printf("[tcp:%s] StartServer: StartServerTcp failed (addr=\"%s\", max_connections=%u, comp_name=\"%s\")",
+               TcpDriverLabel(this),
+               this->server_start_addr != nullptr ? this->server_start_addr->address : "<null>",
+               this->max_connections,
+               this->comp_name);
 #endif
-            ReportWarning("CLlDriver::StartServer().\nUnable to connect over TCP/IP.\n");
-            return 0;
-        }
-    } else {
-        if (this->StartServerDp() == 0) {
-#ifndef A2CLIENT
-            Printf("[tcp:%s] StartServer: StartServerDp failed (provider=%d, max_connections=%u)",
-                   TcpDriverLabel(this), static_cast<int>(this->provider), this->max_connections);
-#endif
-            ReportWarning("CLlDriver::StartServer().\nUnable to connect over DirectPlay.\n");
-            return 0;
-        }
+        ReportWarning("CLlDriver::StartServer().\nUnable to connect over TCP/IP.\n");
+        return 0;
     }
     this->listen_socket.is_in_use = 1;
 
     return 1;
 }
-
 
 // 521d2a (client: 51151c)
 int CLlDriver::PrepareForConnect(const char* name, CLlAddress* addr) {
@@ -4069,11 +3211,6 @@ int CLlDriver::PrepareForConnect(const char* name, CLlAddress* addr) {
         this->connection_sockets = nullptr;
     }
 
-    if (this->connections_info) {
-        delete[] this->connections_info;
-        this->connections_info = nullptr;
-    }
-
     strcpy(this->address_str, name);
 
     if (addr) {
@@ -4087,114 +3224,9 @@ int CLlDriver::PrepareForConnect(const char* name, CLlAddress* addr) {
         return 1;
     }
 
-    if (this->PrepareAddressDp(addr) == 0) {
-        ReportWarning("CLlDriver::PrepareForConnect().\nUnable to initialize DirectPlay connection.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    DPCAPS caps;
-    caps.dwSize = sizeof(DPCAPS);
-
-    if (this->dplay4->GetCaps(&caps, DPGETCAPS_GUARANTEED) != DP_OK) {
-        ReportWarning("CLlDriver::PrepareForConnect().\nUnable to get caps.\n");
-        return 0;
-    }
-
-    if ((caps.dwFlags & (DPCAPS_GUARANTEEDSUPPORTED | DPCAPS_GUARANTEEDOPTIMIZED)) == (DPCAPS_GUARANTEEDSUPPORTED | DPCAPS_GUARANTEEDOPTIMIZED)) {
-        this->guaranteed = 1;
-    } else {
-        this->guaranteed = 0;
-    }
-
-    if (this->provider == PROVIDER_MODEM) {
-        this->latency = 1000;
-        if (this->timeout < 16000) {
-            this->timeout = 16000;
-        }
-    } else if (this->provider == PROVIDER_DP_TCPIP) {
-        this->guaranteed = 0;
-        this->latency = 500;
-        if (this->timeout < 16000) {
-            this->timeout = 16000;
-        }
-    } else {
-        this->latency = caps.dwLatency;
-    }
-    return 1;
+    ReportWarning("CLlDriver::PrepareForConnect().\nUnsupported network provider.\n");
+    return 0;
 }
-
-
-// 52465f (client: 513d0b)
-int CLlDriver::ConnectDp(const char* name, CLlNetSession* session) {
-    this->ev_close = nullptr;
-    this->ev_create_player = nullptr;
-
-    this->listen_socket.player_dpid = -1;
-
-    this->ev_create_player = CreateEventA(NULL, 0, 0, NULL);
-    this->ev_close = CreateEventA(NULL, 0, 0, NULL);
-
-    if (this->ev_create_player == nullptr || this->ev_close == nullptr) {
-        ReportWarning("CLlDriver::ConnectDp().\nUnable to create events.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    DPSESSIONDESC2 desc;
-    memset(&desc,0,0x50);
-    desc.dwSize = sizeof(DPSESSIONDESC2);
-    desc.guidInstance = session->guid;
-    desc.lpszPasswordA = (char *)"";
-
-    if (this->dplay4->Open(&desc, DPOPEN_JOIN) != DP_OK) {
-        ReportWarning("CLlDriver::ConnectDp().\nUnable to join DirectPlay session.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    DPSESSIONDESC2 tmp;
-    memset(&tmp, 0, 0x50);
-    tmp.dwSize = sizeof(DPSESSIONDESC2);
-    this->dplay4->EnumSessions(&tmp, 0, cbEnumSessions, this, DPENUMSESSIONS_STOPASYNC);
-
-    DPNAME pname;
-    memset(&pname, 0, sizeof(DPNAME));
-    pname.dwSize = sizeof(DPNAME);
-    pname.lpszShortNameA = (char *)name;
-    pname.lpszLongNameA = (char*)name;
-    if (this->dplay4->CreatePlayer((LPDPID)&this->listen_socket.player_dpid, &pname, this->ev_create_player, nullptr, 0, 0) != DP_OK) {
-        ReportWarning("CLlDriver::ConnectDp().\nUnable to create DirectPlay player.\n");
-        this->CloseDp();
-        return 0;
-    }
-
-    this->listen_socket.next_in_pktid = 0;
-    this->listen_socket.next_out_pktid = 0;
-
-    this->listen_socket.uid = this->next_uid;
-
-    this->listen_socket.latency_check.num = 0;
-    this->listen_socket.latency_check.calc_latency = this->latency;
-    
-    this->listen_socket.manager = this->hl_driver->AllocClientBufManager(this->listen_socket.uid);
-    this->listen_socket.wait_obj = new SyncEvent(false, false);
-    if (this->director == nullptr) {
-        this->director = g_Director;
-    }
-
-    try {
-        std::thread(RecvThreadDp, this).detach();
-    } catch (const std::system_error&) {
-        delete this->listen_socket.wait_obj;
-        this->listen_socket.wait_obj = nullptr;
-        this->CloseDp();
-        return 0;
-    }
-
-    return 1;
-}
-
 
 // 523794 (client: 512e4f)
 int CLlDriver::ConnectTcp() {
@@ -4316,30 +3348,19 @@ int CLlDriver::ConnectTcp() {
 }
 
 // 5223fb (client: 511b3b)
-int CLlDriver::Connect(const char* name, CLlNetSession* session) {
-    char buf[16];
-    memset(buf, 0, sizeof(buf));
-
-    if (!name) {
-        DWORD sz = sizeof(buf);
-        GetComputerNameA(buf, &sz);
-        name = buf;
-    }
-
+int CLlDriver::Connect(const char* /*name*/, CLlNetSession* /*session*/) {
     if (this->listen_socket.is_in_use == 1) {
         this->Close();
     }
 
-    if (this->provider == PROVIDER_HAT_TCP) {
-        if (this->ConnectTcp() == 0) {
-            ReportWarning("CLlDriver::Connect().\nUnable to connect over TCP/IP.\n");
-            return 0;
-        }
-    } else {
-        if (this->ConnectDp(name, session) == 0) {
-            ReportWarning("CLlDriver::Connect().\nUnable to connect over DirectPlay.\n");
-            return 0;
-        }
+    if (this->provider != PROVIDER_HAT_TCP) {
+        ReportWarning("CLlDriver::Connect().\nUnsupported network provider.\n");
+        return 0;
+    }
+
+    if (this->ConnectTcp() == 0) {
+        ReportWarning("CLlDriver::Connect().\nUnable to connect over TCP/IP.\n");
+        return 0;
     }
 
     this->listen_socket.is_in_use = 1;
@@ -4375,144 +3396,6 @@ int CLlDriver::SendDataTcp(A2NetSock* sock, NetPacketBuffer* buffer) {
     return 1;
 }
 
-
-
-// 5255c6 (client: 514795)
-int CLlDriver::SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer) {
-    if (this->session_lost != 0) {
-        if (buffer) {
-            this->hl_driver->ReleasePacketBuffer(buffer);
-        }
-
-        this->CloseDp();
-        this->session_lost = 0;
-        return 0;
-    }
-
-    uint32_t currentTick = GetTicksMs();
-    if (this->guaranteed == 0) {
-        if (buffer) {
-            buffer->timestamp = currentTick;
-            buffer->timestamp2 = 0;
-            buffer->pktid = sock->next_out_pktid;
-            sock->next_out_pktid++;
-            sock->out_packet_queue.push_back(buffer);
-
-            sock->stat_pkts_queued++;
-            sock->stat_pkts_sent--;
-        }
-    } else {
-        if (!buffer) {
-            return 1;
-        }
-    }
-
-    uint32_t latency = 0;
-    if (sock->latency) {
-        latency = sock->latency;
-    } else {
-        latency = sock->latency_check.GetLatency();
-    }
-    
-    if (this->guaranteed == 0) {
-        uint32_t unsent_size = 0;
-
-        for (NetPacketBuffer* dat : sock->out_packet_queue) {
-            unsent_size += 8 + dat->datasz;
-        }
-
-        if (unsent_size > 0x10000) {
-            ReportWarning("CLlDriver::SendDataDp().\nOut of bandwidth.\n");
-            this->CloseDpSock(sock, -1);
-            return 0;
-        }
-
-        latency = std::max<uint32_t>(latency, (unsent_size * 1000) / 1024);
-    }
-
-    auto iter = sock->out_packet_queue.end();
-    if (this->guaranteed == 0) {
-        iter = sock->out_packet_queue.begin();
-        if (iter == sock->out_packet_queue.end()) {
-            return 1;
-        }
-    }
-
-    bool loop = true;
-    while (loop) {
-        if (this->guaranteed == 0) {
-            buffer = *iter++;
-
-            if (iter == sock->out_packet_queue.end()) { //not more nodes;
-                loop = false;
-            }
-
-            uint32_t mxticks = ((buffer->datasz + 8) * 1000) / 1024;
-            if (currentTick < mxticks) {
-                mxticks = 0;
-            } else {
-                mxticks = currentTick - mxticks;
-            }
-
-            uint32_t maxtime = 0;
-            if (buffer->timestamp < mxticks) {
-                maxtime = mxticks - buffer->timestamp;
-            }
-            
-            if (this->timeout < maxtime) {
-                ReportWarning("CLlDriver::SendDataDp().\nCannot receive acknowledgement.\n");
-                this->CloseDpSock(sock, -1);
-                return 0;
-            }
-
-            uint32_t t2time = 0;
-            if (buffer->timestamp2 < mxticks) {
-                t2time = mxticks - buffer->timestamp2;
-            }
-
-            // Not sent again until latency ms have passed since its last send (52589b JNC).
-            if (latency > t2time) {
-                continue;
-            }
-            buffer->timestamp2 = currentTick;
-        } else {
-            loop = false;
-        }
-
-        uint32_t to = DPID_SERVERPLAYER;
-        if (this->is_server != 0) {
-            to = sock->player_dpid;
-        }
-
-
-        uint32_t tosentsz = buffer->datasz + 8;
-
-        sock->stat_pkts_sent++;
-
-        HRESULT res = this->dplay4->Send(this->listen_socket.player_dpid, to, (this->guaranteed != 0 ? DPSEND_GUARANTEED : 0), &buffer->full_data, tosentsz);
-        while (this->guaranteed != 0 && res == DPERR_BUSY) { //if guaranteed try and try if BUSY
-            ReportWarning("CLlDriver::SendDataDp().\nDirectPlay is busy, I go to sleep for 10ms.\n");
-            SleepMs(10);
-            res = this->dplay4->Send(this->listen_socket.player_dpid, to, (this->guaranteed != 0 ? DPSEND_GUARANTEED : 0), &buffer->full_data, tosentsz);
-        }
-
-        if (res != DP_OK && res != DPERR_BUSY) { // not send and not BUSY -> exit
-            if (this->guaranteed != 0) {
-                this->hl_driver->ReleasePacketBuffer(buffer);
-            }
-
-            this->CloseDpSock(sock, -1);
-            return 0;
-        }
-
-        if (this->guaranteed != 0) {
-            this->hl_driver->ReleasePacketBuffer(buffer);
-        }
-    }
-    return 1;
-}
-
-
 // 5226c4 (client: 511dfc)
 int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
     this->critical_section.lock();
@@ -4536,11 +3419,8 @@ int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
             this->critical_section.unlock();
             return 1;
         }
-    } else {
-        if (this->SendDataDp(sock, buffer) != 0) {
-            this->critical_section.unlock();
-            return 1;
-        }
+    } else if (buffer != nullptr) {
+        this->hl_driver->ReleasePacketBuffer(buffer);
     }
 
     if (this->listen_socket.is_in_use == 1 && this->is_server != 0) {
@@ -4553,19 +3433,6 @@ int CLlDriver::SendData(uint32_t uid, NetPacketBuffer* buffer) {
     return 0;
 }
 
-// 525b86 (client: 514ce1)
-void CLlDriver::SendAllPendingDp(A2NetSock* sock) {
-    if (this->guaranteed == 0) {
-        while (!sock->out_packet_queue.empty()) {
-            if (this->SendDataDp(sock, nullptr) == 0) {
-                break;
-            }
-
-            SleepMs(10);
-        }
-    }
-}
-
 // 522526 (client: 511c62)
 void CLlDriver::DisconnectClient(uint32_t uid) {
     this->critical_section.lock();
@@ -4574,9 +3441,6 @@ void CLlDriver::DisconnectClient(uint32_t uid) {
         if (this->IsInUse(sock)) {
             if (this->provider == PROVIDER_HAT_TCP) {
                 this->CloseTcpSocket(sock);
-            } else {
-                this->SendAllPendingDp(sock);
-                this->CloseDpSock(sock, -1);
             }
             sock->is_in_use = 0;
         }
@@ -4600,52 +3464,24 @@ void CLlDriver::CleanupInvalidTcpClient(uint32_t uid) {
 
 // 522809 (client: 511f4d)
 void CLlDriver::CleanupAllInvalid() {
-    if (this->listen_socket.is_in_use != 1) {
+    if (this->listen_socket.is_in_use != 1 || this->provider != PROVIDER_HAT_TCP) {
         return;
     }
         
     this->critical_section.lock();
     if (this->is_server == 0) {
-        if (this->provider == PROVIDER_HAT_TCP) {
-            if (this->listen_socket.socket == INVALID_SOCKET) {
-                this->CloseTcp();
-            }
-        } else {
-            this->SendDataDp(&this->listen_socket, nullptr);
+        if (this->listen_socket.socket == INVALID_SOCKET) {
+            this->CloseTcp();
         }
     } else {
         for (uint32_t i = 0; i < this->max_connections; i++) {
             A2NetSock* sock = this->connection_sockets + i;
-            if (this->IsInUse(sock)) {
-                if (this->provider == PROVIDER_HAT_TCP) {
-                    if (sock->socket == INVALID_SOCKET) {
-                        this->CloseTcpSocket(sock);
-                    }
-                } else {
-                    this->SendDataDp(sock, nullptr);
-                }
+            if (this->IsInUse(sock) && sock->socket == INVALID_SOCKET) {
+                this->CloseTcpSocket(sock);
             }
         }
     }
     this->critical_section.unlock();
-}
-
-
-// 52460e (client: 513cba)
-int CLlDriver::RestartModemServerDp() {
-    if (this->provider != PROVIDER_MODEM) {
-        return 1;
-    }
-
-    this->CloseDp();
-    this->CreateDp();
-    return this->StartServerDp();
-}
-
-// 524644 (client: 513cf0)
-void CLlDriver::RecreateDp() {
-    this->CloseDp();
-    this->CreateDp();
 }
 
 // 5229cd (client: 512109) - Set connection latency limit

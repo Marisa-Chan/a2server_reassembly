@@ -13,11 +13,6 @@
 #include "core/settings_store.h"
 #include "core/sync_event.h"
 
-#pragma warning(push)
-#pragma warning(disable: 4005) // dplay.h redefines INTERFACE without a guard
-#include "dplay.h"
-#pragma warning(pop)
-
 
 class AreaEffect;
 class CMultiShopInstance;
@@ -41,7 +36,7 @@ class QuestMap;
 struct Inventory;
 
 
-constexpr const bool IsDplayAvail = true;
+constexpr const bool IsDplayAvail = false;
 
 #pragma pack(push, 1)
 union HatCharId {
@@ -639,12 +634,7 @@ struct A2NetSock {
     uint32_t is_in_use;
     uint32_t uid;
     SOCKET socket;
-    uint32_t player_dpid;
     NetClientPeer* manager;
-    std::list<NetPacketBuffer*> out_packet_queue;
-    std::list<NetPacketBuffer*> in_packet_queue;
-    uint32_t next_out_pktid;
-    uint32_t next_in_pktid;
     NetSockLatency latency_check;
     uint32_t latency;
     int32_t stat_pkts_queued;
@@ -655,23 +645,6 @@ struct A2NetSock {
 
     A2NetSock(); // 520510 (client: 51002a)
     ~A2NetSock(); // 520684 (client: 510121)
-};
-
-struct SocketNm {
-    uint32_t dpid;
-    A2NetSock *sock;
-
-    // 5208ad (client: 510202)
-    SocketNm() {
-        this->dpid = 0;
-        this->sock = nullptr;
-    };
-
-    // 5208ce (client: 510223)
-    ~SocketNm() {
-        this->dpid = 0;
-        this->sock = nullptr;
-    };
 };
 
 struct ComSettings { //DPCOMPORTADDRESS
@@ -705,13 +678,11 @@ struct CLlAddress : CLlName {
         struct {
             uint8_t gap_0x200[0x14];
         };
-        GUID guid;
         ComSettings com;
     };
 };
 
 struct CLlNetSession : CLlName {
-    GUID guid;
 };
 
 struct CLlConn : CLlName {
@@ -737,7 +708,6 @@ struct CLlDriver {
     int32_t latency;
     char address_str[128];
     A2NetSock* connection_sockets;
-    SocketNm* connections_info;
     CLlAddress* enum_addresses;
     uint32_t enum_addresses_num;
     CLlNetSession* enum_sessions;
@@ -750,20 +720,10 @@ struct CLlDriver {
     uint32_t num_connections;
     uint32_t next_uid;
     uint32_t unused;
-    GUID application_guid;
-    union {
-        IDirectPlay4A* dplay4;
-        IDirectPlay3A* dplay3;
-    };
-    HANDLE ev_create_player;
-    HANDLE ev_close;
-    SyncEvent* ev_new_session;
-    uint32_t session_lost;
     CLlAddress cur_address;
     std::recursive_mutex critical_section;
     uint32_t timeout;
     uint32_t keepalive;
-    uint32_t dplay_is_4;
     char comp_name[256];
     CLlAddress* server_start_addr;
     Director* director = nullptr;
@@ -771,53 +731,41 @@ struct CLlDriver {
 public:
     A2NetSock* GetClientBySocketId(uint32_t uid); // 5224c4 (client: 511c00)
 
-    CLlDriver(GUID _appid, CHlDriver *net1); // 5208ec (client: 510241)
+    explicit CLlDriver(CHlDriver* net1); // 5208ec (client: 510241)
     ~CLlDriver(); // 520ad3 (client: 510429)
 
     void SetHlDriver(CHlDriver* drv); // 496e50 (client: 49a920)
 
     void Close(); // 5225d0 (client: 511d0c)
     void CloseTcp(); // 523b01 (client: 5131ad)
-    void CloseDp(); // 525a09 (client: 514b64)
     void CloseTcpSocket(A2NetSock* sock); // 523a16 (client: 5130cf)
-    void CloseDpSock(A2NetSock* sock, int idx = -1); // 525bcd (client: 514d27)
 
     CLlAddress* AllocAddress(); // 520d8c (client: 510646)
     void FreeEnumAddresses(); // 520c80 (client: 51053a)
 
     int EnumAddresses(CLlAddress** addrs, int* num); // 52182f (client: 5110c6)
     void EnumAddressesTcp(); // 5214c5 (client: 510d5c)
-    void EnumAddressesDp(); // 521200 (client: 510a97)
-    static BOOL __stdcall cbEnumAddress(REFGUID guidDataType, DWORD dwDataSize, LPCVOID lpData, LPVOID lpContext); // 5211b2 (client: 510a50)
 
     CLlNetSession* AllocSession(); // 520e2e (client: 5106e8)
     void FreeEnumSessions(); // 520cc3 (client: 51057d)
 
     typedef int(*CBUPDATECALLBACK)();
     int EnumSessions(CLlNetSession**, int* num, CBUPDATECALLBACK cbUpdate = nullptr, uint32_t timeout = 0); // 52210d (client: 51184d)
-    static BOOL __stdcall cbEnumSessions(LPCDPSESSIONDESC2 lpThisSD, LPDWORD lpdwTimeOut, DWORD dwFlags, LPVOID lpContext); // 522020 (client: 51176c)
-
 
     CLlConn* AllocEnumConns(); // 520ed0 (client: 51078a)
     void FreeEnumConns(); // 520d06 (client: 5105c0)
     void EnumConnections(CLlConn** conns, int* num); // 5210ea (client: 510988)
-    static BOOL __stdcall cbEnumConnections(LPCGUID lpguidSP, LPVOID lpConnection, DWORD dwConnectionSize, LPCDPNAME lpName, DWORD dwFlags, LPVOID lpContext); // 52100e (client: 5108c8)
-
 
     CLlName* AllocEnumPlayers(); // 520f72 (client: 51082c)
     void FreeEnumPlayers(); // 520d49 (client: 510603)
     void EnumPlayers(CLlNetSession* ses, CLlName** names, int* num); // 52238e (client: 511ace)
-    static BOOL __stdcall cbEnumPlayes(DPID dpId, DWORD dwPlayerType, LPCDPNAME lpName, DWORD dwFlags, LPVOID lpContext); // 52233f (client: 511a7f)
-
 
     void Free(); // 5219af (client: 511246)
     void FreeTcp(); // 523611 (client: 512ccc)
-    void FreeDp(); // 523d5a (client: 513406)
 
     int ResetProvider(int provider); // 52194f (client: 5111e6)
 
     int CreateTcp(); // 52359b (client: 512c58)
-    int CreateDp(); // 523ccf (client: 51337b)
 
     int IsListen() { return this->listen_socket.is_in_use == 1; }; // 496ed0 (client: 49a810)
 
@@ -833,35 +781,21 @@ public:
     static void __cdecl AcceptThreadTcp(void* context); // 522e8f (client: 51258b)
     int RecvThreadTcp(A2NetSock* sock); // 522b95 (client: 5122d1)
 
-    int PrepareAddressDp(CLlAddress* addr); // 523d96 (client: 513442)
-    int StartServerDp(); // 5241ea (client: 513896)
-    static void __cdecl RecvThreadDp(void* context); // 523b7a (client: 513226)
-    void HandleMessageDp(uint32_t from, void* data, uint32_t datasz); // 524abd (client: 514141)
-
-    A2NetSock* FindDpSock(uint32_t id, int* out_idx); // 524986 (client: 51400a)
-
     int StartServer(int maxconn, const char* name, CLlAddress* addr); // 521a09 (client: 51129c)
 
     int PrepareForConnect(const char* name, CLlAddress* addr); // 521d2a (client: 51151c)
 
-
-    int ConnectDp(const char* name, CLlNetSession* session); // 52465f (client: 513d0b)
     int ConnectTcp(); // 523794 (client: 512e4f)
 
     int Connect(const char* name, CLlNetSession* session); // 5223fb (client: 511b3b)
 
     int SendDataTcp(A2NetSock* sock, NetPacketBuffer* buf); // 52394a (client: 513005)
-    int SendDataDp(A2NetSock* sock, NetPacketBuffer* buffer); // 5255c6 (client: 514795)
     int SendData(uint32_t uid, NetPacketBuffer* buffer); // 5226c4 (client: 511dfc)
 
-    void SendAllPendingDp(A2NetSock* sock); // 525b86 (client: 514ce1)
     void DisconnectClient(uint32_t uid); // 522526 (client: 511c62)
     void CleanupInvalidTcpClient(uint32_t uid); // 52262a (client: 511d62)
 
     void CleanupAllInvalid(); // 522809 (client: 511f4d)
-
-    int RestartModemServerDp(); // 52460e (client: 513cba)
-    void RecreateDp(); // 524644 (client: 513cf0)
 
     void SetLatency(uint32_t conn_uid, int32_t latency_ms); // 5229cd (client: 512109) - Set connection latency limit
     int32_t GetLatency(uint32_t conn_uid); // 5229fd (client: 512139) - Get current measured latency (ms)
@@ -870,12 +804,6 @@ public:
     void SetTimeout(uint32_t t) { this->timeout = t; } // 496f20 (client: 49ab40)
     int GetProvider() { return this->provider; } // 451610 (client: 453580)
 };
-
-
-
-
-
-extern const GUID Allods2GUID;
 
 // Intentional signature deviation from retail int(const char*, const char*, int).
 void SendWWWReport(const std::string& surl, const std::string& data, int val3); // 4e505f (client: 4ea58f)

@@ -319,7 +319,6 @@ set(A2_LINK_LIBS
     oleaut32.lib
     uuid.lib
     dbghelp.lib
-    dxguid.lib
     legacy_stdio_wide_specifiers.lib
 )
 

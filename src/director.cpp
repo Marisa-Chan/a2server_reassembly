@@ -23,8 +23,8 @@ Director::Director()
     : hat_connector(0),
       net_main(1),
       net_local(0),
-      ll_driver(Allods2GUID, &this->net_main),
-      hat_ll_driver(Allods2GUID, &this->hat_connector) {
+      ll_driver(&this->net_main),
+      hat_ll_driver(&this->hat_connector) {
     this->ll_driver.director = this;
     this->hat_ll_driver.director = this;
 }

@@ -1193,7 +1193,7 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 const uint32_t arg_type = action_data->argument_types[arg_idx];
                 uint32_t& arg_value = action_data->argument_values[arg_idx];
 
-                action.ref_kind[arg_idx] = (byte)arg_type;
+                action.ref_kind[arg_idx] = static_cast<uint8_t>(arg_type);
                 if (
                     (arg_value < 8000 || 9999 < arg_value) ||
                     (arg_type != 2 && arg_type != 3 && arg_type != 4)
@@ -1423,8 +1423,8 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                         check.ref_scope[arg_idx] = 2;
                         arg_value = arg_value + -9000;
                     }
-                    check.ref_page[arg_idx] = (byte)(arg_value / 100);
-                    check.ref_index[arg_idx] = (byte)(arg_value % 100);
+                    check.ref_page[arg_idx] = static_cast<uint8_t>(arg_value / 100);
+                    check.ref_index[arg_idx] = static_cast<uint8_t>(arg_value % 100);
                     check.ref_count++;
                 }
             }

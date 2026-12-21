@@ -3862,12 +3862,9 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
     case MAIN_MSG_SHOW_NET_SESSIONS:
         if (g_Director->ll_driver.GetProvider() == PROVIDER_IPX) {
-            g_Director->ll_driver.RecreateDp();
             g_Director->ll_driver.PrepareForConnect("", nullptr);
         } else {
             if (g_Director->ll_driver.GetProvider() == PROVIDER_DP_TCPIP) {
-                g_Director->ll_driver.RecreateDp();
-
                 CLlAddress* addresses;
                 int num;
                 g_Director->ll_driver.EnumAddresses(&addresses, &num);
@@ -6517,7 +6514,7 @@ void CGameSession::RecreateCUnit() {
             hm->mind = this->mind;
             hm->spirit = this->spirit;
             hm->RecalcStats();
-            hm->face = (byte)this->face;
+            hm->face = static_cast<uint8_t>(this->face);
         }
 
         if (this->main_sphere == 0) {

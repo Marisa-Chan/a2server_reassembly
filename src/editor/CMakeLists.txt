@@ -39,7 +39,6 @@ set(A2_EDITOR_LINK_LIBS
   shell32.lib
   comctl32.lib
   dbghelp.lib
-  dxguid.lib
 )
 
 add_executable(rea2mep ${A2_EDITOR_SOURCES})
