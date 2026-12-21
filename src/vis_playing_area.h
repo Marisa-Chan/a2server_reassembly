@@ -92,6 +92,7 @@ public:
     void RedrawLitTerrain(); // 405d0e (client: 405d9b)
     void AddHitRect(Rect* rect, uint16_t unit_id); // 404da3 (client: 404e40)
     void DrawTileOverlayFx(int32_t x, int32_t y, uint32_t flags, int32_t flag); // 40afc5 (client: 40b010)
+    void DrawTileOverlayFxGPU(int32_t x, int32_t y, uint32_t flags, int32_t flag);
     int32_t IsGfxObjectHidden(int32_t gfx_id, int32_t x, int32_t y, int32_t height); // 40b173 (client: 40b1be)
     void FreeTileGrids(); // 40328e (client: 403311)
     void ApplyTerrainLightOverrides(); // 404912 (client: 4049b7)

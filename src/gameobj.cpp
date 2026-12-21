@@ -171,13 +171,13 @@ CGameObject::CGameObject(const CGameObject* obj) {
 void CGameObject::AssertValid() const {
     MainWindow* mwnd = GetMainWindow();
 
-    if ((mwnd->dialogsMask & DIALOG_MASK_INGAME) != 0 && 
-        (this->x_pos < 1792 || this->y_pos < 1792 || 
+    if ((mwnd->dialogsMask & DIALOG_MASK_INGAME) != 0 &&
+        (this->x_pos < 1792 || this->y_pos < 1792 ||
         (this->pMapObject->map_width - 7) * 256 <= this->x_pos ||
-        (this->pMapObject->map_height - 7) * 256 <= this->y_pos || 
+        (this->pMapObject->map_height - 7) * 256 <= this->y_pos ||
          this->typeId < 0 || this->typeId > 256 ||
          this->action_x < -256 || this->action_y < -256 ||
-         (this->pMapObject->map_width - 8) * 256 <= this->action_x || 
+         (this->pMapObject->map_width - 8) * 256 <= this->action_x ||
          (this->pMapObject->map_height - 8) * 256 <= this->action_y)) {
         std::string str;
         str = StrFormat("Shit! Invalid GameObject #%d coordinates X:%d Y:%d player:%d picture:%d", this->unit_id, this->x_pos >> 8, this->y_pos >> 8, this->map_player->index, this->typeId);
@@ -451,6 +451,9 @@ void CGameObject::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
 void CGameObject::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
 }
 
+void CGameObject::DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) {
+}
+
 
 // 46f4d0 (client: 472cd0)
 void CGameObject::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
@@ -620,7 +623,7 @@ TokenEntry::TokenEntry(uint8_t** data, int id1) {
             int esz = wire_flags.effect_pair_count;
             this->mods_count += esz + 1;
             this->mods_size += (esz + 1) * 2;
-            
+
             int local_18 = *(uint32_t*)pdata;
             pdata += 4;
 
@@ -1798,6 +1801,26 @@ void CGameObject::DrawBarFill(int32_t left, int32_t right, int32_t y, int32_t fi
     FillRectColorSimple(left + 4, y, left + fill_width + 4, y + 1, color_mid);
 }
 
+void CGameObject::DrawBarFillGPU(int32_t left, int32_t right, int32_t y, int32_t fill_width, uint16_t color_lo, uint16_t color_mid, uint16_t color_hi) {
+    VisPlayingArea* map = this->pMapObject;
+    if (map->show_hp != 0 && this->IsSelected() == 0) {
+        GetSpriteGL3().DrawDarkenRect(left + 4, y - 2, fill_width, 4, shadow_level::char_selected);
+        GetSpriteGL3().DrawRectAdd(left + 4, y - 2, fill_width, 1, color_hi);
+        GetSpriteGL3().DrawRectAdd(left + 4, y - 1, fill_width, 1, color_lo);
+        GetSpriteGL3().DrawRectAdd(left + 4, y, fill_width, 1, color_mid);
+        GetSpriteGL3().DrawRectAdd(left + 4, y + 1, fill_width, 1, color_hi);
+        return;
+    }
+
+    int32_t bar_w = right - left - 8;
+    GetSpriteGL3().DrawRect(left + 4, y - 2, bar_w, 4, GetColorRGB(0x40, 0x40, 0x40));
+    GetSpriteGL3().DrawRect(left + 4, y - 1, bar_w, 1, GetColorRGB(0x80, 0x80, 0x80));
+    GetSpriteGL3().DrawRect(left + 4, y, bar_w, 1, GetColorRGB(0x60, 0x60, 0x60));
+    GetSpriteGL3().DrawRect(left + 4, y - 2, fill_width, 4, color_hi);
+    GetSpriteGL3().DrawRect(left + 4, y - 1, fill_width, 1, color_lo);
+    GetSpriteGL3().DrawRect(left + 4, y, fill_width, 1, color_mid);
+}
+
 // 4627bb (client: 4663b3)
 void CGameObject::DrawControlGroupNumber(int32_t x, int32_t y) {
     VisPlayingArea* map = this->pMapObject;
@@ -1818,6 +1841,14 @@ void CGameObject::DrawControlGroupNumber(int32_t x, int32_t y) {
 
 // 466a78 (client: 46a757)
 void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
+    this->DrawHealthBarImpl(tile_x, tile_y, hgt, false);
+}
+
+void CUnit::DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) {
+    this->DrawHealthBarImpl(tile_x, tile_y, hgt, true);
+}
+
+void CUnit::DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool gpu) {
     if (this->death_state >= 5) {
         return;
     }
@@ -1836,8 +1867,13 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
 
     int32_t y = top;
 
-    gfx_ball->DrawSubRectMasked(left, y - 2, 0, 0, 4, 4);
-    gfx_ball->DrawSubRectMasked(right - 4, y - 2, 0, 0, 4, 4);
+    if (gpu) {
+        GetSpriteGL3().DrawBmpSubRectMasked(gfx_ball, left, y - 2, 0, 0, 4, 4);
+        GetSpriteGL3().DrawBmpSubRectMasked(gfx_ball, right - 4, y - 2, 0, 0, 4, 4);
+    } else {
+        gfx_ball->DrawSubRectMasked(left, y - 2, 0, 0, 4, 4);
+        gfx_ball->DrawSubRectMasked(right - 4, y - 2, 0, 0, 4, 4);
+    }
 
     uint16_t color_lo;
     uint16_t color_mid;
@@ -1875,7 +1911,11 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     if (fill == 0 && this->hp != 0) {
         fill = 1;
     }
-    this->DrawBarFill(left, right, y, fill, color_lo, color_mid, color_hi);
+    if (gpu) {
+        this->DrawBarFillGPU(left, right, y, fill, color_lo, color_mid, color_hi);
+    } else {
+        this->DrawBarFill(left, right, y, fill, color_lo, color_mid, color_hi);
+    }
 
     if (this->mp_max > 0) {
         y += 4;
@@ -1893,9 +1933,15 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
             mp_fill = 1;
         }
 
-        gfx_ball->DrawSubRectMasked(left, y - 2, 0, 0, 4, 4);
-        gfx_ball->DrawSubRectMasked(right - 4, y - 2, 0, 0, 4, 4);
-        this->DrawBarFill(left, right, y, mp_fill, color_lo, color_mid, color_hi);
+        if (gpu) {
+            GetSpriteGL3().DrawBmpSubRectMasked(gfx_ball, left, y - 2, 0, 0, 4, 4);
+            GetSpriteGL3().DrawBmpSubRectMasked(gfx_ball, right - 4, y - 2, 0, 0, 4, 4);
+            this->DrawBarFillGPU(left, right, y, mp_fill, color_lo, color_mid, color_hi);
+        } else {
+            gfx_ball->DrawSubRectMasked(left, y - 2, 0, 0, 4, 4);
+            gfx_ball->DrawSubRectMasked(right - 4, y - 2, 0, 0, 4, 4);
+            this->DrawBarFill(left, right, y, mp_fill, color_lo, color_mid, color_hi);
+        }
     }
 
     this->DrawControlGroupNumber(left, y + 4);
@@ -1905,10 +1951,18 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
         main_wnd->hat_settings.deathmatch == 2 && (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
         if (map->cursor_over_obj_last_index == this->map_player->index) {
-            g_ca16_yourflag->Draw(right - 0xa, bottom - 0x40, 0, 0, 0);
+            if (gpu) {
+                GetSpriteGL3().DrawSprite(right - 0xa, bottom - 0x40, 0, g_ca16_yourflag, nullptr, 0, false);
+            } else {
+                g_ca16_yourflag->Draw(right - 0xa, bottom - 0x40, 0, 0, 0);
+            }
         }
         if (map->last_focus_obj_index == this->map_player->index) {
-            g_ca16_missionflag->Draw(right, bottom - 0x3d, 0, 0, 0);
+            if (gpu) {
+                GetSpriteGL3().DrawSprite(right, bottom - 0x3d, 0, g_ca16_missionflag, nullptr, 0, false);
+            } else {
+                g_ca16_missionflag->Draw(right, bottom - 0x3d, 0, 0, 0);
+            }
         }
     }
 #endif
@@ -2525,15 +2579,15 @@ void __thiscall CUnit::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
 
     int32_t vfx_idx = this->typeId;
 
-    // Переходные визуальные эффекты (z > 0) — остаются на CPU (compose_buf),
-    // т.к. это отдельные прожектили, а не спрайт юнита.
+    // Переходные визуальные эффекты (z > 0) — отдельные прожектили,
+    // рисуются через SpriteGL3 в том же FBO, что и спрайт юнита.
     for (int32_t i = 0; i < IntSize(this->transientVisualElements); i++) {
         TransientVisualElement* elem = &this->transientVisualElements[i];
         if (elem->z > 0) {
             ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
             int32_t x = this->centerScreenX + elem->x - proj->width / 2;
             int32_t y = this->centerScreenY - this->terrainHeightOffset - this->z_pos + elem->y - proj->height / 2 - elem->z;
-            proj->GetSprite()->Draw(x, y, elem->phase, 0, 0);
+            GetSpriteGL3().DrawSprite(x, y, elem->phase, proj->GetSprite(), nullptr, 0, false);
         }
     }
 
@@ -2958,19 +3012,19 @@ void __thiscall CUnit::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t lig
         int32_t x = this->centerScreenX - cx - shadow_offset;
         int32_t y = this->centerScreenY - cy - this->terrainHeightOffset;
         if (this->FindEffectTimer(0x20) < 0) {
-            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite, &this->sprite->palette, g_DeltaCLR.shade_delta, sun_angle, 0);
+            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite, &this->sprite->palette, g_DeltaCLR.shade_delta, sun_angle, flip);
         } else {
             if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) == 0) {
                 return;
             }
-            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite, &this->sprite->palette, g_DeltaCLR.lit_delta, sun_angle, 0);
+            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite, &this->sprite->palette, g_DeltaCLR.lit_delta, sun_angle, flip);
         }
         cx = draw_vfx->center_x - draw_vfx->width / 2 + this->sprite_b->GetWidth(frame) / 2;
         cy = draw_vfx->center_y - draw_vfx->height / 2 + this->sprite_b->GetHeight(frame) / 2;
         x = this->centerScreenX - cx - shadow_offset;
         y = this->centerScreenY - cy - this->terrainHeightOffset;
         if (this->FindEffectTimer(0x20) < 0 && g_settings.Smoothing != 0) {
-            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite_b, &this->sprite_b->palette, g_DeltaCLR.lit_delta, sun_angle, 0);
+            GetSpriteGL3().DrawShadow(x, y, frame, this->sprite_b, &this->sprite_b->palette, g_DeltaCLR.lit_delta, sun_angle, flip);
         }
     } else {
         UnitGfxFile* gfx_file = g_UnitGfxFiles[file_idx];
@@ -2982,18 +3036,18 @@ void __thiscall CUnit::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t lig
         int32_t y = this->centerScreenY - cy - this->terrainHeightOffset;
         if (this->FindEffectTimer(0x20) < 0) {
             if (is_air) {
-                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.shade_delta, 0, 0, false);
+                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.shade_delta, 0, flip);
             } else {
-                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.shade_delta, sun_angle, 0, false);
+                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.shade_delta, sun_angle, flip);
             }
         } else {
             if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) == 0) {
                 return;
             }
             if (is_air) {
-                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.lit_delta, 0, 0, false);
+                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.lit_delta, 0, flip);
             } else {
-                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.lit_delta, sun_angle, 0);
+                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSprite(), &gfx_file->GetSprite()->palette, g_DeltaCLR.lit_delta, sun_angle, flip);
             }
         }
         cx = draw_vfx->center_x - draw_vfx->width / 2 + gfx_file->GetSpriteB()->GetWidth(frame) / 2;
@@ -3002,9 +3056,9 @@ void __thiscall CUnit::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t lig
         y = this->centerScreenY - cy - this->terrainHeightOffset;
         if (this->FindEffectTimer(0x20) < 0 && g_settings.Smoothing != 0) {
             if (is_air) {
-                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSpriteB(), &gfx_file->GetSpriteB()->palette, g_DeltaCLR.lit_delta, 0, 0, false);
+                GetSpriteGL3().DrawShadow(x + shadow_offset + sun_angle / 2000, y, frame, gfx_file->GetSpriteB(), &gfx_file->GetSpriteB()->palette, g_DeltaCLR.lit_delta, 0, flip);
             } else {
-                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSpriteB(), &gfx_file->GetSpriteB()->palette, g_DeltaCLR.lit_delta, sun_angle, 0, false);
+                GetSpriteGL3().DrawShadow(x, y, frame, gfx_file->GetSpriteB(), &gfx_file->GetSpriteB()->palette, g_DeltaCLR.lit_delta, sun_angle, flip);
             }
         }
     }
@@ -4766,6 +4820,14 @@ EnterableStructures g_StructEnter;
 
 // 4631f3 (client: 466eca)
 void CStructure::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
+    this->DrawHealthBarImpl(tile_x, tile_y, hgt, false);
+}
+
+void CStructure::DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) {
+    this->DrawHealthBarImpl(tile_x, tile_y, hgt, true);
+}
+
+void CStructure::DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool gpu) {
     if (tile_x != this->mapBoundsLeft || tile_y != this->mapBoundsTop) {
         return;
     }
@@ -4780,8 +4842,13 @@ void CStructure::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     int32_t right = (this->tileX - map->view_x) * 0x20 + info->selection.right;
     int32_t y = ((this->tileY - map->view_y) + info->tile_height - info->full_height) * 0x20 + info->selection.top - this->terrainHeightOffset;
 
-    gfx_ball->DrawSubRectMasked(left, y - 2, 0, 0, 4, 4);
-    gfx_ball->DrawSubRectMasked(right - 4, y - 2, 0, 0, 4, 4);
+    if (gpu) {
+        GetSpriteGL3().DrawBmpSubRectMasked(gfx_ball, left, y - 2, 0, 0, 4, 4);
+        GetSpriteGL3().DrawBmpSubRectMasked(gfx_ball, right - 4, y - 2, 0, 0, 4, 4);
+    } else {
+        gfx_ball->DrawSubRectMasked(left, y - 2, 0, 0, 4, 4);
+        gfx_ball->DrawSubRectMasked(right - 4, y - 2, 0, 0, 4, 4);
+    }
 
     uint16_t color_lo;
     uint16_t color_mid;
@@ -4812,7 +4879,11 @@ void CStructure::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
         color_hi = (color_hi >> 1) & add_mask;
     }
 
-    this->DrawBarFill(left, right, y, fill_width, color_lo, color_mid, color_hi);
+    if (gpu) {
+        this->DrawBarFillGPU(left, right, y, fill_width, color_lo, color_mid, color_hi);
+    } else {
+        this->DrawBarFill(left, right, y, fill_width, color_lo, color_mid, color_hi);
+    }
 }
 
 // 462f58 (client: 466c2f)
@@ -5396,16 +5467,16 @@ void __thiscall CBackPack::DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t
 void __thiscall CBackPack::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
 #ifdef A2CLIENT
     if (this->typeId == 6) {
-        g_ca16_yourflag->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
+        GetSpriteGL3().DrawSprite(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, g_ca16_yourflag, nullptr, 0, false);
         return;
     }
     else if (this->typeId == 7) {
-        g_ca16_missionflag->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
+        GetSpriteGL3().DrawSprite(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, g_ca16_missionflag, nullptr, 0, false);
         return;
     }
     else if (this->typeId == 8) {
-        g_ca16_yourflag->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
-        g_ca16_missionflag->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
+        GetSpriteGL3().DrawSprite(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, g_ca16_yourflag, nullptr, 0, false);
+        GetSpriteGL3().DrawSprite(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, g_ca16_missionflag, nullptr, 0, false);
         return;
     }
 #endif
@@ -5728,6 +5799,88 @@ void CProjectile::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
                     int32_t sx = ((packed & 0xffff) >> 3) - map->view_x * 0x20 - g_spr_smoke[smoke_idx]->GetWidth(0) / 2;
                     int32_t sy = (packed >> 0x13) - map->view_y * 0x20 - g_spr_smoke[smoke_idx]->GetHeight(0) / 2 - this->terrainHeightOffset - this->z_pos;
                     g_spr_smoke[smoke_idx]->Draw(sx, sy, i, light, 0);
+                }
+            }
+        }
+        break;
+    }
+}
+
+void __thiscall CProjectile::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
+    (void)tile_x;
+    (void)tile_y;
+    if (IntSize(g_ProjectileInfos) <= this->typeId || g_ProjectileInfos[this->typeId] == nullptr) {
+        return;
+    }
+
+    VisPlayingArea* map = this->pMapObject;
+    ProjectileInfo* info = g_ProjectileInfos[this->typeId];
+
+    int32_t x = this->screenX - info->width / 2;
+    int32_t y = (this->screenY - info->height / 2) - this->terrainHeightOffset - this->z_pos;
+
+    int32_t flip = 0;
+    int32_t rot_idx = (this->dir - 8) & 0xf;
+    if (info->flip != 0 && rot_idx > 8) {
+        flip = 1;
+        rot_idx = 0x10 - rot_idx;
+    }
+
+    int32_t sprite_idx = this->phase + info->phases * rot_idx;
+    if (info->rotation_phases == 1) {
+        sprite_idx = this->phase;
+    }
+
+    switch (this->typeId) {
+    case 7:
+        // Эффект искажения экрана (DistortMap) — CPU post-effect, не спрайт.
+        g_DistortMap->RenderDistort(this->screenX, this->screenY - this->terrainHeightOffset - this->z_pos);
+        break;
+    case 23: {
+        int32_t sub_phase;
+        if (this->phase < 8) {
+            sub_phase = 8;
+            y -= 0x1c - this->phase * 4;
+        } else {
+            sub_phase = this->phase - 8;
+        }
+        GetSpriteGL3().DrawSprite(x, y, sub_phase, info->GetSprite(), nullptr, light, false);
+        break;
+    }
+    case 28:
+        for (TransientVisualElement& el : this->transientVisualElements) {
+            GetSpriteGL3().DrawSprite(el.x - 8, el.y - 8, this->phase, g_ProjectileInfos[28]->GetSprite(), nullptr, 0, false);
+        }
+        break;
+    case 30:
+        for (TransientVisualElement& el : this->transientVisualElements) {
+            GetSpriteGL3().DrawSprite(el.x - 8, el.y - 8, this->phase + el.vfx_type * 5, g_ProjectileInfos[30]->GetSprite(), nullptr, 0, false);
+        }
+        break;
+    case 54:
+        GetSpriteGL3().DrawSprite(x, y, this->phase, info->GetSprite(), nullptr, light, false);
+        break;
+    case 56:
+        break;
+    default:
+        if (info->palette == 0) {
+            GetSpriteGL3().DrawSprite(x, y, sprite_idx, info->GetSprite(), g_pal_projectiles, light, flip != 0);
+        } else {
+            GetSpriteGL3().DrawSprite(x, y, sprite_idx, info->GetSprite(), nullptr, light, flip != 0);
+            CSprite256* sprite2 = info->GetSpriteB();
+            if (sprite2 != nullptr) {
+                GetSpriteGL3().DrawSprite(x, y, sprite_idx, sprite2, nullptr, light, flip != 0, 0.5f);
+            }
+            if (!this->path_history.empty()) {
+                int32_t smoke_idx = 0;
+                if (this->typeId == 12) {
+                    smoke_idx = 1;
+                }
+                for (int32_t i = 0; i < IntSize(this->path_history); i++) {
+                    uint32_t packed = this->path_history[i];
+                    int32_t sx = ((packed & 0xffff) >> 3) - map->view_x * 0x20 - g_spr_smoke[smoke_idx]->GetWidth(0) / 2;
+                    int32_t sy = (packed >> 0x13) - map->view_y * 0x20 - g_spr_smoke[smoke_idx]->GetHeight(0) / 2 - this->terrainHeightOffset - this->z_pos;
+                    GetSpriteGL3().DrawSprite(sx, sy, i, g_spr_smoke[smoke_idx], nullptr, light, false);
                 }
             }
         }

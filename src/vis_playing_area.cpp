@@ -5424,7 +5424,7 @@ void VisPlayingArea::DrawTerrainFullGPU() {
 
     // Построить статический буфер для всего поля (x, высоты, UV, mode, dirt —
     // пересчитываются только при изменении размера поля).
-    GetTerrainGL3().BuildStaticBuffer(this->view_tiles_x, this->view_tiles_y);
+    GetTerrainGL3().BuildStaticBuffer(this->view_tiles_x, this->view_tiles_y + 4);
 
     for (int32_t y = y_start; y < y_end; y++) {
         int32_t tile_y = y + this->view_y;
@@ -5465,9 +5465,10 @@ void VisPlayingArea::DrawTerrainFullGPU() {
             int32_t l3 = f18map[cell2];
             int32_t l4 = f18map[cell2 + 1];
 
-            // Индекс тайла в статическом буфере (относительно view_x/view_y).
-            int32_t tx = x - this->view_x;
-            int32_t ty = y - this->view_y;
+            // Индекс тайла в статическом буфере (x,y — локальные координаты
+            // внутри поля view_tiles_x × (view_tiles_y+4)).
+            int32_t tx = x;
+            int32_t ty = y;
             int32_t tile_index = ty * this->view_tiles_x + tx;
 
             // Обновить статические данные тайла (x0, h0-h3, mode, dirt).
@@ -6344,8 +6345,9 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
                         if (lval < 0x12 && terrain > 7 && terrain < 0xC) {
                             uint32_t hgt = this->height_cells[x + row8];
                             ProjectileInfo* proj = g_ProjectileInfos[8];
-                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
-                                ((y * 0x20 + 0x10) - hgt) - proj->height / 2, lval >> 1, 0, 0);
+                            GetSpriteGL3().DrawSprite((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt) - proj->height / 2, (int32_t)(lval >> 1),
+                                proj->GetSprite(), nullptr, 0, false);
                         }
                     }
                 }
@@ -6426,8 +6428,9 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
                         uint32_t fval;
                         if (MapLookup(this->lightning_cells, fkey, fval)) {
                             ProjectileInfo* proj = g_ProjectileInfos[0xF];
-                            proj->GetSprite()->Draw((x * 0x20 + 0x10) - proj->width / 2,
-                                ((y * 0x20 + 0x10) - hgt2) - proj->height / 2, (int32_t)fval / 2, 0, 0);
+                            GetSpriteGL3().DrawSprite((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt2) - proj->height / 2, (int32_t)fval / 2,
+                                proj->GetSprite(), nullptr, 0, false);
                         }
                     }
                 }
@@ -6440,7 +6443,7 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
                         (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
                     if (lflags == LandscapeTile::FOW_VISIBLE) {
                         int32_t tidx = x + row6;
-                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
+                        this->DrawTileOverlayFxGPU(x * 0x20 + 0x10,
                             (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 1);
                     }
                 }
@@ -6472,7 +6475,7 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
         uint16_t key;
         CGameObject* obj;
         auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
-        obj->Draw(0, 0, 0);
+        obj->DrawGPU(0, 0, 0);
     }
 
     if (has_light_override) {
@@ -6488,7 +6491,7 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
                         (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
                     if (lflags == LandscapeTile::FOW_VISIBLE) {
                         int32_t tidx = x + row6;
-                        this->DrawTileOverlayFx(x * 0x20 + 0x10,
+                        this->DrawTileOverlayFxGPU(x * 0x20 + 0x10,
                             (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 0);
                     }
                 }
@@ -6528,13 +6531,13 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
             }
             uint32_t hgt = this->height_cells[x + row8];
             if (obj94 != nullptr && obj94->IsSelected()) {
-                obj94->DrawHealthBar(x, y, hgt);
+                obj94->DrawHealthBarGPU(x, y, hgt);
             }
             if (obj8c != nullptr && (obj8c->IsSelected() || (this->show_hp != 0 && obj8c->IsBlocked() == 0))) {
-                obj8c->DrawHealthBar(x, y, hgt);
+                obj8c->DrawHealthBarGPU(x, y, hgt);
             }
             if (obj90 != nullptr && (obj90->IsSelected() || (this->show_hp != 0 && obj90->IsBlocked() == 0))) {
-                obj90->DrawHealthBar(x, y, hgt);
+                obj90->DrawHealthBarGPU(x, y, hgt);
             }
         }
     }
@@ -6543,68 +6546,7 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
     g_mousept.Update();
     LockBackSurface();
     SetClipRect(this->dirty_rect);
-
-    for (int32_t x = 0; x < this->view_tiles_x; x++) {
-        int32_t y = 0;
-        while (y < this->view_tiles_y + 4) {
-            int32_t stride = this->view_tiles_x + 7;
-            int32_t idx = x + 3 + (y + 3) * stride;
-            uint32_t t0 = this->corner_tile_kind[idx];
-            uint32_t t1 = this->corner_tile_kind[idx + 1];
-            uint32_t t2 = this->corner_tile_kind[idx + stride];
-            uint32_t t3 = this->corner_tile_kind[idx + 1 + stride];
-            uint32_t t4 = this->corner_tile_kind[idx + stride * 2];
-            uint32_t t5 = this->corner_tile_kind[idx + 1 + stride * 2];
-            uint32_t h0 = this->tile_corner_y[idx];
-            uint32_t h1 = this->tile_corner_y[idx + 1];
-            uint32_t h2 = this->tile_corner_y[idx + stride];
-            uint32_t h3 = this->tile_corner_y[idx + 1 + stride];
-            for (; t0 == t2 && t1 == t3 && t2 == t4 && t3 == t5 && y != this->view_tiles_y + 3; y++) {
-                idx += stride;
-                h2 = this->tile_corner_y[idx + stride];
-                h3 = this->tile_corner_y[idx + 1 + stride];
-                t4 = this->corner_tile_kind[idx + stride * 2];
-                t5 = this->corner_tile_kind[idx + 1 + stride * 2];
-            }
-            if (t0 == t1 && t1 == t2 && t2 == t3) {
-                if (t0 == 0) {
-                    y++;
-                } else if (t0 == 0x10) {
-                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                        FillFlatTerrain(x << 5, h0, h2);
-                    } else {
-                        FillDeformedTerrain(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
-                    }
-                    y++;
-                } else {
-                    if (t0 != 8) {
-                        if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                            FillFlatLight(x << 5, h0, t0, t1, t2, t3);
-                        } else {
-                            FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
-                        }
-                        y++;
-                        continue;
-                    }
-                    if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                        FillFlatGrey(x << 5, h0, h2);
-                    } else {
-                        FillDeformedGrey(x << 5, (x + 1) * 0x20, h0, h1, h2, h3);
-                    }
-                    y++;
-                }
-            } else {
-                if (h0 == h1 && h2 == h3 && h0 + 0x20 == h2) {
-                    FillFlatLight(x << 5, h0, t0, t1, t2, t3);
-                } else {
-                    FillDeformedLight(x << 5, (x + 1) * 0x20, h0, h1, h2, h3, t0, t1, t2, t3);
-                }
-                y++;
-            }
-        }
-    }
 }
-
 void VisPlayingArea::DrawWorldEntitiesCPU(Rect& clip_rect) {
     int32_t tick = this->anim_tick;
     uint8_t* gfx_cells = this->scenario->GetObjectMap();
@@ -7081,6 +7023,27 @@ void VisPlayingArea::DrawTileOverlayFx(int32_t x, int32_t y, uint32_t flags, int
         ProjectileInfo* proj = g_ProjectileInfos[0x2B];
         int32_t phase = abs(this->anim_tick / 2 + x * y) % proj->phases;
         proj->GetSprite()->Draw(x - proj->width / 2, y - proj->height / 2, phase, 0, 0);
+    }
+}
+
+// GPU-версия DrawTileOverlayFx: те же спрайты-оверлеи, но через SpriteGL3.
+void VisPlayingArea::DrawTileOverlayFxGPU(int32_t x, int32_t y, uint32_t flags, int32_t flag) {
+    if ((flags & 8) != 0 && flag != 0) {
+        ProjectileInfo* proj = g_ProjectileInfos[0xF];
+        int32_t phase = abs(this->anim_tick / 2 + x * y) % 5 + 3;
+        GetSpriteGL3().DrawSprite(x - proj->width / 2, y - proj->height / 2, phase,
+                                  proj->GetSprite(), nullptr, 0, false);
+    }
+    if ((flags & 0x40) != 0 && flag == 0) {
+        ProjectileInfo* proj = g_ProjectileInfos[0x15];
+        int32_t phase = abs(this->anim_tick / 2 + x * y) % proj->phases;
+        GetSpriteGL3().DrawSprite(x - proj->width / 2, y - proj->height / 2, phase,
+                                  proj->GetSprite(), nullptr, 0, false);
+    } else if ((flags & 0x20000) != 0 && flag != 0) {
+        ProjectileInfo* proj = g_ProjectileInfos[0x2B];
+        int32_t phase = abs(this->anim_tick / 2 + x * y) % proj->phases;
+        GetSpriteGL3().DrawSprite(x - proj->width / 2, y - proj->height / 2, phase,
+                                  proj->GetSprite(), nullptr, 0, false);
     }
 }
 

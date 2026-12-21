@@ -261,14 +261,16 @@ private:
     float sun_elev_ = 0.5f;                     // возвышение 0..1
     float shadow_strength_ = 0.5f;              // сила самозатенения 0..1
 
-    // Статические данные тайла (хранятся в vbo_static_, не меняются за кадр).
+    // Статические данные тайла (копируются в per-frame инстанс-буфер в порядке отрисовки).
+    // Раскладка важна: loc3 читает (u1,v1,mode,dirt) начиная с offsetof(u1),
+    // поэтому mode и dirt обязаны идти сразу за v1.
     struct StaticTile {
         float x0;           // экранная позиция left тайла
         float h0, h1, h2, h3; // высоты углов
         float u0, v0, u1, v1; // UV tierra в атласе
-        float du0, dv0, du1, dv1; // UV грязи (scorched)
         float mode;         // 0 = текстура, 1 = очистка, 2 = scorched
         float dirt;         // dirt variant, -1 = нет
+        float du0, dv0, du1, dv1; // UV грязи (scorched)
     };
     static_assert(sizeof(StaticTile) == 15 * sizeof(float), "static tile layout");
 
@@ -279,6 +281,7 @@ private:
     static_assert(sizeof(DynTile) == 4 * sizeof(float), "dyn tile layout");
 
     std::vector<StaticTile> static_tiles_;   // копия в CPU для UpdateStaticTile
+    std::vector<StaticTile> frame_static_;   // статические тайлы в порядке отрисовки кадра
     std::vector<DynTile>     dyn_tiles_;     // инстанс-данные текущего кадра
     Rect dirty_;        // union of drawn tile rects (clipped to screen), для readback
 };

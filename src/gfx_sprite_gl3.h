@@ -8,37 +8,44 @@
 // BlitLightRle8Tilt / BlitRle16) на инстанседные квэды.
 //
 // Атласы:
-//   * atlas16_tex (RGBA8) — 16-битные спрайты (CSprite16 / полный цвет),
-//     декодируются RLE16 -> RGBA8888 (цвет из 16-цветного клатупа + alpha).
-//   * atlas8_tex  (R8)    — 8-битные спрайт с палитрой (CSprite256),
-//     декодируются RLE8 -> индекс палитры (0..255).
-//   * palette_tex (RGBA8, 256x256) — палитры: строка p = 256 цветов палитры p
-//     в формате RGBA8888. Индекс 0 -> A=0 (прозрачно).
+//   * atlas16_tex (RGBA8) — 16-битные спрайты (CSprite16 / CA16).
+//     Упаковано: R,G = RGB565 (lo,hi), B = (alpha_level<<1)|opaque, A = 255.
+//     Как в CPU BlitRle16: палитра mode4 содержит 16 блоков по 256 цветов,
+//     блок alpha_level = base*(alpha_level+1)/16 (premultiplied src), а
+//     dst затемняется на (15-alpha_level)/16.  Пиксель OP_PIXELS:
+//     dst' = clr[clut_index] + dst*(15-alpha_level)/16, OP_SKIP_PIXELS не
+//     меняет dst.  В шейдере RGB восстанавливается из 565, alpha = (alpha_level+1)/16,
+//     blend = GL_ONE, GL_ONE_MINUS_SRC_ALPHA (premultiplied alpha).
+//   * atlas8_tex  (RG8)   — 8-битные спрайты с палитрой (CSprite256).
+//     R = индекс палитры (0..255), G = маска непрозрачности (255 = OP_PIXELS,
+//     0 = OP_SKIP_PIXELS).  В CPU прозрачность задаётся командой пропуска, а
+//     не индексом 0 (индекс 0 — обычный цвет палитры).
+//   * palette_tex (RGBA8, 256xSPRITE_PALETTE_ROWS) — палитры: строка p = 256
+//     цветов RGB565 -> RGBA8.  Alpha у всех цветов 255 (прозрачность из маски).
 //
 // Конвейер:
-//   * Кадр декодируется на CPU один за (sprite, frame, палитра/свет) и
-//     кэшируется.  Индекс 0 / alpha 0 = прозрачно.
-//   * 8-битные кадры пакуются в R8-атлас, 16-битные — в RGBA8-атлас.
+//   * 8-битный кадр декодируется один раз на (sprite, frame) и кэшируется;
+//     палитра/свет применяются в шейдере через palette_tex.
 //   * Каждый DrawSprite/DrawShadow добавляет инстанс квэда: позиция, размер,
-//     UV во атласе, тип спрайта, id палитры, цвет/тень-параметр.
-//   * Flush() рисует все накопленные инстансы одним проходом во внутренний
-//     FBO (тот же, что у TerrainGL3 — спрайты и тени под compose_buf, поверх
-//     террейна).
+//     UV во атласе, тип спрайта, строку палитры, цвет/тень/наклон.
+//   * EndFrame() рисует инстансы партиями по blend-режиму во внутренний FBO
+//     (тот же, что у TerrainGL3).
 //
-// Режимы шейдера (u_mode):
-//   0 = нормальный спрайт (цвет из атласа/палитры, умножение на u_color)
-//   1 = затемнение спрайта (rgb *= shadow_level, где shadow_level=(16-blevel)/16)
-//   2 = осветление спрайта  (rgb *= (16+bright_level)/16)
-//   3 = теневой силуэт      (непрозрачные пиксели -> 0,0,0,1)
-//   4 = световой силуэт     (непрозрачные пиксели -> 1,1,1,1)
+// Режимы шейдера (v_mode):
+//   0 = нормальный спрайт (8-бит: цвет из палитры; 16-бит: аддитивный blit)
+//   1 = затемнение спрайта (rgb *= shadow_level, blevel: (16-blevel)/16)
+//   2 = осветление спрайта (rgb *= bright_level)
+//   3 = тень на ландшафте (силуэт = (shadow_level,)*3, blend DST_COLOR*ZERO)
+//   4 = свет/масштаб на ландшафте (силуэт = (bright_level,)*3, blend DST_COLOR*ZERO)
+//   5 = чёрный силуэт (0,0,0)
+//   6 = белый силуэт (1,1,1)
 //
-// Для эффектов "тень/свет на уже нарисованных пикселях" (ландшафт под спрайтом)
-// используются функции смешивания (blend), а не чтение из фреймбуфера в шейдере
-// (избегаем обратной связи текстуры):
-//   * тень на ландшафте:   glBlendFunc(GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA),
-//                          цвет спрайта = (br,br,br,1), br=(16-blevel)/16
-//   * свет на ландшафте:   glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
-//                          цвет спрайта = (1,1,1,1)*brightness
+// Blend-режимы:
+//   * ALPHA  (8-бит normal, alpha=0.5 для smooth/ghost): SRC_ALPHA, ONE_MINUS_SRC_ALPHA
+//     (эквивалент CPU BlitRle8Blend: 0.5*src + 0.5*dst).
+//   * DST_MUL (тень/осветление на ландшафте, CPU BlitLightRle8*): DST_COLOR, ZERO.
+//   * PREMULT (16-бит normal, CPU BlitRle16): ONE, ONE_MINUS_SRC_ALPHA,
+//     RGB уже premultiplied палитрой, A = (alpha_level+1)/16.
 // ============================================================================
 
 #include <cstddef>
@@ -53,6 +60,7 @@
 
 class CGameBitmap;
 class CGamePalette;
+class CBmp64;
 class CSprite16;
 class CSprite256;
 class TerrainGL3;
@@ -60,6 +68,7 @@ class TerrainGL3;
 enum SpriteAtlasType : uint8_t {
     SPRITE_8BIT_INDEXED = 0,  // R8 атлас + поиск в текстуре палитр
     SPRITE_16BIT_RGBA   = 1,  // RGBA8 атлас, полный цвет
+    SPRITE_SOLID_COLOR  = 2,  // сплошной цвет из v_color (прямоугольники баров и т.п.)
 };
 
 enum SpriteDrawMode : uint8_t {
@@ -70,12 +79,15 @@ enum SpriteDrawMode : uint8_t {
     SPRITE_MODE_LIGHT_MUL   = 4,  // свет на ландшафте: исходник=(bright_level,*,*,1), blend ONE*ONE_MINUS_SRC_COLOR
     SPRITE_MODE_SILHOUETTE_B= 5,  // чёрный силуэт: исходник=(0,0,0,1)
     SPRITE_MODE_SILHOUETTE_W= 6,  // белый силуэт: исходник=(1,1,1,1)
+    SPRITE_MODE_RECT_SHADOW = 7,  // заливка-затемнение (ShadowRect): rgb=(shadow_level), blend DST_COLOR*ZERO
 };
 
 enum SpriteBlendMode : uint8_t {
-    SPRITE_BLEND_ALPHA      = 0,  // GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA (обычный спрайт)
-    SPRITE_BLEND_DST_MUL    = 1,  // GL_DST_COLOR, GL_ZERO               (тень на ландшафте)
-    SPRITE_BLEND_SCREEN     = 2,  // GL_ONE, GL_ONE_MINUS_SRC_COLOR      (свет на ландшафте)
+    SPRITE_BLEND_ALPHA      = 0,  // GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA (обычный 8-бит спрайт / blend 0.5)
+    SPRITE_BLEND_DST_MUL    = 1,  // GL_DST_COLOR, GL_ZERO               (тень/затемнение на ландшафте)
+    SPRITE_BLEND_SCREEN     = 2,  // GL_ONE, GL_ONE_MINUS_SRC_COLOR      (не используется)
+    SPRITE_BLEND_PREMULT    = 3,  // GL_ONE, GL_ONE_MINUS_SRC_ALPHA      (16-бит BlitRle16, premultiplied alpha)
+    SPRITE_BLEND_ADD        = 4,  // GL_ONE, GL_ONE                      (аддитивная заливка, FillRectClipped)
 };
 
 struct SpriteInstance {
@@ -128,17 +140,39 @@ public:
                     CGameBitmap* sprite, CGamePalette* palette, int32_t light,
                     bool flipX = false, float alpha = 1.0f);
 
-    // Добавить тень (DrawShadowed семантика).
-    //   blevel   — уровень затемнения (0..16), tilt — наклон (sun_tanval).
-    void DrawShadow(int32_t x, int32_t y, int32_t frame,
-                    CGameBitmap* sprite, CGamePalette* palette, int32_t light,
-                    int32_t blevel, int32_t tilt, bool flipX = false);
+    // Сплошной прямоугольник (GPU-аналог FillRectColorSimple/FillRectClipped).
+    // Цвет задаётся в RGB565 как в CPU; alpha — для полупрозрачной заливки.
+    void DrawRect(int32_t x, int32_t y, int32_t w, int32_t h,
+                  uint16_t rgb565, float alpha = 1.0f);
 
-    // Добавить осветление (DrawBrightened семантика).
-    //   bright_level — уровень осветления (0..16).
+    // Аддитивная заливка (GPU-аналог FillRectClipped/Add16ConstSpan).
+    void DrawRectAdd(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t rgb565);
+
+    // Затемнение области (GPU-аналог ShadowRect/DarkenRgb565Span):
+    // level 0..16, множитель (16-level)/16 к уже нарисованному.
+    void DrawDarkenRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level);
+
+    // 16-битный CBmp64 (сырой BITMAP без RLE), подпрямоугольник с ключом
+    // прозрачности 0 — GPU-аналог CBmp64::DrawSubRectMasked (Blit16Masked).
+    void DrawBmpSubRectMasked(CBmp64* bmp, int32_t x, int32_t y,
+                              int32_t l, int32_t t, int32_t r, int32_t b);
+
+    // Добавить тень (DrawShadowed семантика CPU).
+    //   blevel — уровень затемнения (0..16); <=0 — ранний выход как в BlitLightRle8*.
+    //   tilt   — наклон (fixed 16.16, сдвиг верхней кромки на tilt*height).
+    //   mode   — флаг FlipX как в CSprite256::DrawShadowed (mode != 0 = зеркало).
+    void DrawShadow(int32_t x, int32_t y, int32_t frame,
+                    CGameBitmap* sprite, CGamePalette* palette,
+                    int32_t blevel, int32_t tilt, int32_t mode = 0,
+                    bool flipX = false);
+
+    // Добавить затемнение (DrawBrightened семантика CPU = BlitLightRle8).
+    // Внимание: на CPU "Brightened" фактически затемняет УЖЕ НАРИСОВАННОЕ
+    // (destination) в силуэте спрайта, множитель (16 - blevel)/16, без наклона.
+    //   blevel — уровень затемнения (0..16), как в CSprite256::DrawBrightened.
     void DrawBrightened(int32_t x, int32_t y, int32_t frame,
                         CGameBitmap* sprite, CGamePalette* palette, int32_t light,
-                        int32_t bright_level, bool flipX = false);
+                        int32_t blevel, bool flipX = false);
 
     // Закончить кадр: отрисовать все накопленные инстансы во внутренний FBO.
     void EndFrame();
@@ -163,20 +197,20 @@ private:
     void EnsurePaletteTex();
     void ClearDecodedCache();
 
-    // Декодирование RLE8 -> индексы палитры (R8) для 8-бит спрайтов.
+    // Декодирование RLE8 -> RG8 (индекс палитры + маска непрозрачности).
     struct DecodedFrame8 {
         int32_t width = 0, height = 0;
-        std::vector<uint8_t> idx;  // step = width, значения 0..255
+        std::vector<uint8_t> idx;  // RG interleaved, step = width*2: [idx, opaque]
     };
-    // Декодирование RLE16 -> RGBA8 для 16-бит спрайтов.
+    // Декодирование RLE16 -> упакованный RGBA8 (см. шапку файла).
     struct DecodedFrame16 {
         int32_t width = 0, height = 0;
-        std::vector<uint8_t> rgba; // step = width*4
+        std::vector<uint8_t> rgba; // step = width*4: [lo565, hi565, (alpha<<1)|opaque, 255]
     };
 
     DecodedFrame8  DecodeRle8ToIndex(CSprite256* spr, int32_t frame);
-    DecodedFrame16 DecodeRle16ToRgba(CSprite16* spr, int32_t frame,
-                                     const uint16_t* clut16);
+    DecodedFrame16 DecodeRle16ToRgba(CGameBitmap* spr, int32_t frame,
+                                     const uint16_t* clut16, uint32_t clut_entries);
 
     void UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
                              int32_t* out_y, int32_t* out_w, int32_t* out_h);
@@ -255,9 +289,9 @@ private:
     GLuint vao_ = 0;
     GLuint vbo_quad_ = 0;   // 4 вершины квэда (положение + UV)
     GLuint vbo_inst_ = 0;   // буфер инстансов (динамический)
-    GLuint atlas16_tex_ = 0;// RGBA8 атлас 16-бит кадров
-    GLuint atlas8_tex_  = 0;// R8   атлас 8-бит индексов
-    GLuint palette_tex_ = 0;// RGBA8 256x256 текстура палитр (строка = палитра)
+    GLuint atlas16_tex_ = 0;// RGBA8 атлас 16-бит кадров (упакованный)
+    GLuint atlas8_tex_  = 0;// RG8   атлас 8-бит индексов + маски
+    GLuint palette_tex_ = 0;// RGBA8 256xSPRITE_PALETTE_ROWS текстура палитр
     GLint  atlas16_w_ = 0, atlas16_h_ = 0;
     GLint  atlas8_w_  = 0, atlas8_h_  = 0;
 
@@ -272,34 +306,29 @@ private:
     GLint u_params_  = -1;   // (palette_id, sprite_type, mode, ...)
 
     // Кэш декодированных кадров.
-    // Ключ 8-бит: (spr, frame, palette_ptr, light).
+    // Ключ 8-бит: (spr, frame) — индексы палитры не зависят от палитры/света;
+    // палитра применяется в шейдере через palette_tex.
     // Ключ 16-бит: (spr, frame, clut_ptr).
     struct DecodedKey8 {
         const CSprite256* spr;
-        const CGamePalette* palette;
         int32_t frame;
-        int32_t light;
         bool operator==(const DecodedKey8& o) const noexcept {
-            return spr == o.spr && palette == o.palette &&
-                   frame == o.frame && light == o.light;
+            return spr == o.spr && frame == o.frame;
         }
     };
     struct DecodedKey8Hash {
         size_t operator()(const DecodedKey8& k) const noexcept {
             size_t h = (size_t)k.spr * 0x9e3779b9u;
-            h ^= (size_t)k.palette * 0x85ebca6bu + (h << 6) + (h >> 2);
             h ^= (size_t)k.frame * 0xc2b2ae35u + (h << 6) + (h >> 2);
-            h ^= (size_t)k.light + (h << 6) + (h >> 2);
             return h;
         }
     };
     struct DecodedEntry8 {
         int32_t atlas_x, atlas_y, atlas_w, atlas_h;
-        int32_t palette_row;
     };
 
     struct DecodedKey16 {
-        const CSprite16* spr;
+        const CGameBitmap* spr;
         const uint16_t* clut;
         int32_t frame;
         bool operator==(const DecodedKey16& o) const noexcept {
@@ -325,21 +354,33 @@ private:
     static constexpr size_t MAX_CACHE_ENTRIES = 2048;
     static constexpr size_t MAX_CACHE_BYTES = 128u * 1024u * 1024u;
 
-    // Карта (palette_ptr, light_idx) -> строка palette_tex.
+    // Карта (palette_ptr, light_idx, hash цвета строки) -> строка palette_tex.
+    // Хеш цвета ловит in-place изменения палитры (ReloadPalettes, временные
+    // CGamePalette на стеке с тем же адресом).
     struct PaletteKey {
         const CGamePalette* palette;
         int32_t light;
+        uint64_t hash;
         bool operator==(const PaletteKey& o) const noexcept {
-            return palette == o.palette && light == o.light;
+            return palette == o.palette && light == o.light && hash == o.hash;
         }
     };
     struct PaletteKeyHash {
         size_t operator()(const PaletteKey& k) const noexcept {
-            return (size_t)k.palette * 0x9e3779b9u ^ (size_t)k.light;
+            size_t h = (size_t)k.palette * 0x9e3779b9u;
+            h ^= (size_t)k.light * 0x85ebca6bu + (h << 6) + (h >> 2);
+            h ^= (size_t)k.hash + 0xc2b2ae35u + (h << 6) + (h >> 2);
+            return h;
         }
     };
-    std::unordered_map<PaletteKey, int32_t, PaletteKeyHash> palette_rows_;
+    struct PaletteEntry {
+        int32_t row = 0;
+        uint64_t last_frame = 0;
+    };
+    std::unordered_map<PaletteKey, PaletteEntry, PaletteKeyHash> palette_rows_;
     int32_t next_palette_row_ = 0;
+    uint64_t frame_id_ = 0;
+    static constexpr int32_t SPRITE_PALETTE_ROWS = 4096;
 
     // Линейная упаковка в атласы.
     int32_t atlas16_cursor_x_ = 0, atlas16_cursor_y_ = 0, atlas16_row_h_ = 0;

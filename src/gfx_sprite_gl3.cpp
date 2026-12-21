@@ -102,13 +102,16 @@ GLuint SpriteGL3::CompileShaders() {
         "void main() {\n"
         "    vec2 wh = (a_pos + 1.0) * 0.5;            // (0,0)..(1,1) across quad\n"
         "    float sx = mix(i_pos.x, i_pos.x + i_size.x, wh.x);\n"
+        // Наклон тени: верхняя кромка сдвинута на tilt*height, нижняя — на 0
+        // (линейный сдвиг по строкам, как в BlitLightRle8Tilt).
+        "    sx += i_tilt * i_size.y * (1.0 - wh.y);\n"
         "    float sy = mix(i_pos.y, i_pos.y + i_size.y, wh.y);\n"
         "    float nx = (sx / u_screen.x) * 2.0 - 1.0;\n"
         "    float ny = 1.0 - (sy / u_screen.y) * 2.0; // top-down screen Y -> NDC\n"
         "    gl_Position = vec4(nx, ny, 0.0, 1.0);\n"
-        "    // UV: u interpolates by wh.x, v by wh.y (v0=top, v1=bottom)\n"
+        "    // UV: u по wh.x, v по wh.y; row 0 decoded data = top => v0 (i_uv.y) сверху\n"
         "    v_uv = vec2(mix(i_uv.x, i_uv.z, wh.x),\n"
-        "                mix(i_uv.w, i_uv.y, wh.y));\n"
+        "                mix(i_uv.y, i_uv.w, wh.y));\n"
         "    v_spr_type = i_spr_type;\n"
         "    v_pal_id   = i_pal_id;\n"
         "    v_mode     = i_mode;\n"
@@ -130,44 +133,75 @@ GLuint SpriteGL3::CompileShaders() {
         "in float v_bright;\n"
         "in vec4  v_color;\n"
         "out vec4 fragColor;\n"
-        "uniform sampler2D u_atlas16;\n"   // RGBA8  (16-bit sprites)\n"
-        "uniform sampler2D u_atlas8;\n"    // R8   (8-bit palette indices)\n"
-        "uniform sampler2D u_palette;\n"   // RGBA8 256x256 (row = palette)\n"
+        "uniform sampler2D u_atlas16;\n"   // RGBA8 packed (16-bit sprites)
+        "uniform sampler2D u_atlas8;\n"    // RG8   (8-bit: palette index + opaque mask)
+        "uniform sampler2D u_palette;\n"   // RGBA8 256 x 4096 (one row per palette)
         "void main() {\n"
-        "    vec4 color;\n"
-        "    if (v_spr_type > 0.5) {\n"
-        "        // 16-bit: full RGBA from atlas\n"
-        "        color = texture(u_atlas16, v_uv);\n"
+        "    float spr_opaque;\n"
+        "    vec3  spr_rgb = vec3(0.0);\n"
+        "    float spr_a   = 1.0;\n"
+        "    if (v_spr_type > 1.5) {\n"
+        "        spr_opaque = 1.0;\n"
+        "        spr_rgb = vec3(1.0);\n"
+        "        spr_a = 1.0;\n"
+        "    } else if (v_spr_type > 0.5) {\n"
+        "        vec4 px = floor(texture(u_atlas16, v_uv) * 255.0 + 0.5);\n"
+        "        float c565 = px.g * 256.0 + px.r;\n"
+        "        float r5 = floor(c565 / 2048.0);\n"
+        "        float rem = c565 - r5 * 2048.0;\n"
+        "        float g6 = floor(rem / 32.0);\n"
+        "        float b5 = rem - g6 * 32.0;\n"
+        "        spr_rgb = vec3(\n"
+        "            (r5 * 8.0 + floor(r5 / 4.0)) / 255.0,\n"
+        "            (g6 * 4.0 + floor(g6 / 16.0)) / 255.0,\n"
+        "            (b5 * 8.0 + floor(b5 / 4.0)) / 255.0);\n"
+        "        spr_opaque = mod(px.b, 2.0);\n"
+        "        float alpha_level = floor(px.b / 2.0);\n"
+        "        spr_a = (alpha_level + 1.0) / 16.0;\n"
         "    } else {\n"
-        "        // 8-bit: palette index from atlas -> palette texture lookup\n"
-        "        float idx = texture(u_atlas8, v_uv).r * 255.0;\n"
-        "        float row = v_pal_id / 255.0;\n"
-        "        float ti = (floor(idx + 0.5) + 0.5) / 256.0;\n"
-        "        float tr = row + 0.5 / 256.0;\n"
-        "        color = texture(u_palette, vec2(ti, tr));\n"
+        "        vec2 tex = texture(u_atlas8, v_uv).rg;\n"
+        "        float idx = floor(tex.r * 255.0 + 0.5);\n"
+        "        spr_opaque = tex.g;\n"
+        "        if (spr_opaque > 0.5 && v_mode < 3.0) {\n"
+        "            float tr = (floor(v_pal_id + 0.5) + 0.5) / 4096.0;\n"
+        "            float ti = (idx + 0.5) / 256.0;\n"
+        "            spr_rgb = texture(u_palette, vec2(ti, tr)).rgb;\n"
+        "        }\n"
+        "        spr_a = 1.0;\n"
         "    }\n"
         "\n"
-        "    // Режимы 3,4 (тень/свет на ландшафте): прозрачные пиксели отбрасываем,\n"
-        "    // чтобы не портить destination там, где спрайта нет.\n"
-        "    if (v_mode == 3.0 || v_mode == 4.0) {\n"
-        "        if (color.a < 0.5) discard;\n"
+        "    vec4 color;\n"
+        "    if (v_spr_type > 1.5) {\n"
+        "        if (v_mode == 7.0) color = vec4(vec3(v_shadow), 1.0);\n"
+        "        else color = vec4(1.0, 1.0, 1.0, 1.0);\n"
+        "    } else if (v_mode == 3.0) {\n"
+        "        if (spr_opaque < 0.5) discard;\n"
+        "        color = vec4(vec3(v_shadow), 1.0);\n"
+        "    } else if (v_mode == 4.0) {\n"
+        "        if (spr_opaque < 0.5) discard;\n"
+        "        color = vec4(vec3(v_bright), 1.0);\n"
+        "    } else if (v_mode == 5.0) {\n"
+        "        if (spr_opaque < 0.5) discard;\n"
+        "        color = vec4(0.0, 0.0, 0.0, 1.0);\n"
+        "    } else if (v_mode == 6.0) {\n"
+        "        if (spr_opaque < 0.5) discard;\n"
+        "        color = vec4(1.0, 1.0, 1.0, 1.0);\n"
+        "    } else if (v_spr_type > 0.5) {\n"
+        "        // 16-bit normal: premultiplied alpha blit (CPU BlitRle16).\n"
+        "        if (spr_opaque < 0.5) discard;\n"
+        "        color = vec4(spr_rgb, spr_a);\n"
+        "    } else {\n"
+        "        // 8-bit normal: transparent only on OP_SKIP_PIXELS mask.\n"
+        "        if (spr_opaque < 0.5) discard;\n"
+        "        vec3 rgb = spr_rgb;\n"
+        "        if (v_mode == 1.0)      rgb *= v_shadow;\n"
+        "        else if (v_mode == 2.0) rgb *= v_bright;\n"
+        "        color = vec4(rgb, 1.0);\n"
         "    }\n"
-        "\n"
-        "    if      (v_mode == 0.0) { /* normal: color из атласа/палитры */ }\n"
-        "    else if (v_mode == 1.0) color.rgb *= v_shadow;   // затемнение самого спрайта\n"
-        "    else if (v_mode == 2.0) color.rgb *= v_bright;   // осветление самого спрайта\n"
-        "    else if (v_mode == 3.0) color.rgb = vec3(v_shadow); // тень на ландшафте (серый)\n"
-        "    else if (v_mode == 4.0) color.rgb = vec3(v_bright); // свет на ландшафте (серый)\n"
-        "    else if (v_mode == 5.0) color.rgb = vec3(0.0);  // чёрный силуэт\n"
-        "    else if (v_mode == 6.0) color.rgb = vec3(1.0);  // белый силуэт\n"
-        "\n"
-        "    if (v_mode < 3.0) {\n"
-        "        if (color.a < 0.5) discard;  // индекс 0 / alpha 0 = прозрачно\n"
-        "    }\n"
-        "    color.a = 1.0;  // для режимов 3,4 alpha всегда 1 (blend функция управляет)\n"
-        "\n"
         "    color.rgb *= v_color.rgb;\n"
-        "    color.a   *= v_color.a;\n"
+        "    if (v_spr_type > 1.5 || !(v_spr_type > 0.5 && v_mode < 3.0)) {\n"
+        "        color.a *= v_color.a;\n"
+        "    }\n"
         "    fragColor = color;\n"
         "}\n";
 
@@ -227,7 +261,7 @@ void SpriteGL3::EnsureAtlas16() {
     if (atlas16_tex_ != 0) return;
     glGenTextures_(1, &atlas16_tex_);
     glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -249,8 +283,8 @@ void SpriteGL3::EnsureAtlas8() {
     glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     atlas8_w_ = MAX_ATLAS_DIM;
     atlas8_h_ = MAX_ATLAS_DIM;
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_R8, atlas8_w_, atlas8_h_, 0,
-                  GL_RED, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RG8, atlas8_w_, atlas8_h_, 0,
+                  GL_RG, GL_UNSIGNED_BYTE, nullptr);
     glBindTexture_(GL_TEXTURE_2D, 0);
 }
 
@@ -263,8 +297,8 @@ void SpriteGL3::EnsurePaletteTex() {
     glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // 256 rows x 256 columns, RGBA8
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 256, 0,
+    // 256 columns x SPRITE_PALETTE_ROWS rows, RGBA8
+    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, 256, SPRITE_PALETTE_ROWS, 0,
                   GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glBindTexture_(GL_TEXTURE_2D, 0);
 }
@@ -272,7 +306,7 @@ void SpriteGL3::EnsurePaletteTex() {
 void SpriteGL3::UploadPalette(int32_t palette_id, const uint16_t* rgb565, int32_t count) {
     if (!glBindTexture_ || !glTexSubImage2D_ || !glActiveTexture_) return;
     EnsurePaletteTex();
-    if (palette_id < 0 || palette_id >= 256) return;
+    if (palette_id < 0 || palette_id >= SPRITE_PALETTE_ROWS) return;
     if (!rgb565 || count <= 0) return;
 
     // Convert 256 RGB565 -> 256 RGBA8 for this palette row.
@@ -287,7 +321,7 @@ void SpriteGL3::UploadPalette(int32_t palette_id, const uint16_t* rgb565, int32_
         uint32_t r8 = (r5 << 3) | (r5 >> 2);
         uint32_t g8 = (g6 << 2) | (g6 >> 4);
         uint32_t b8 = (b5 << 3) | (b5 >> 2);
-        uint32_t a8 = (i == 0) ? 0u : 255u;  // index 0 = transparent
+        uint32_t a8 = 255u;  // прозрачность задаётся маской атласа, не палитрой
         row_data[i * 4 + 0] = (uint8_t)r8;
         row_data[i * 4 + 1] = (uint8_t)g8;
         row_data[i * 4 + 2] = (uint8_t)b8;
@@ -314,17 +348,55 @@ void SpriteGL3::UploadPalette(int32_t palette_id, CGamePalette* palette, int32_t
     UploadPalette(palette_id, rgb565, 256);
 }
 
+static uint64_t HashPaletteRow(const uint16_t* rgb565) {
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < 256; i++) {
+        h ^= (uint64_t)rgb565[i];
+        h *= 1099511628211ull;
+    }
+    return h;
+}
+
 int32_t SpriteGL3::RegisterPalette(CGamePalette* palette, int32_t light_idx) {
     if (!palette) return -1;
-    PaletteKey key{palette, light_idx};
+    const uint16_t* rgb565 = palette->GetPalette(light_idx);
+    if (!rgb565) return -1;
+
+    PaletteKey key{palette, light_idx, HashPaletteRow(rgb565)};
     auto it = palette_rows_.find(key);
     if (it != palette_rows_.end()) {
-        return it->second;
+        it->second.last_frame = frame_id_;
+        return it->second.row;
     }
-    int32_t row = next_palette_row_++;
-    if (row >= 256) row = 0;  // wrap if we run out of rows
-    palette_rows_[key] = row;
-    UploadPalette(row, palette, light_idx);
+
+    int32_t row = -1;
+    if (next_palette_row_ < SPRITE_PALETTE_ROWS) {
+        row = next_palette_row_++;
+    } else {
+        // Все строки заняты: переиспользуем строку, не использованную в этом кадре
+        // (инстансы прошлых кадров уже отрисованы и на неё не ссылаются).
+        for (auto it2 = palette_rows_.begin(); it2 != palette_rows_.end(); ++it2) {
+            if (it2->second.last_frame != frame_id_) {
+                row = it2->second.row;
+                palette_rows_.erase(it2);
+                break;
+            }
+        }
+        if (row < 0) {
+            // Патологический случай (>SPRITE_PALETTE_ROWS палитр за кадр):
+            // перезаписываем последнюю строку.
+            row = SPRITE_PALETTE_ROWS - 1;
+            for (auto it2 = palette_rows_.begin(); it2 != palette_rows_.end(); ++it2) {
+                if (it2->second.row == row) {
+                    palette_rows_.erase(it2);
+                    break;
+                }
+            }
+        }
+    }
+
+    palette_rows_.emplace(key, PaletteEntry{row, frame_id_});
+    UploadPalette(row, rgb565, 256);
     return row;
 }
 
@@ -468,14 +540,15 @@ SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle8ToIndex(CSprite256* spr, int32_t f
 
     out.width = (int32_t)frm->width;
     out.height = (int32_t)frm->height;
-    out.idx.assign((size_t)out.width * (size_t)out.height, 0);
+    // RG interleaved: R = palette index, G = 255 for OP_PIXELS (0 = skipped).
+    out.idx.assign((size_t)out.width * (size_t)out.height * 2u, 0);
 
     const uint8_t* src = frm->data;
     const uint8_t* src_end = frm->data + frm->datasize;
-    uint8_t* dst = out.idx.data();
-    int32_t xx = 0;           // current absolute x (like CPU xx)
-    int32_t yy = 0;           // current line
-    int32_t line_end = out.width; // xx reaches this -> next line
+    int32_t xx = 0;
+    int32_t yy = 0;
+    const int32_t line_end = out.width;
+    const int32_t width = out.width;
 
     while (yy < out.height && src < src_end) {
         const Rle8Cmd cmd = *src++;
@@ -484,7 +557,9 @@ SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle8ToIndex(CSprite256* spr, int32_t f
         if (cmd.op == Rle8Cmd::OP_PIXELS) {
             for (int i = 0; i < count && src < src_end; i++) {
                 if (xx < line_end && yy < out.height) {
-                    dst[(size_t)(xx)] = *src;
+                    size_t off = ((size_t)yy * (size_t)width + (size_t)xx) * 2u;
+                    out.idx[off + 0] = *src;
+                    out.idx[off + 1] = 255;
                 }
                 src++;
                 xx++;
@@ -492,7 +567,6 @@ SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle8ToIndex(CSprite256* spr, int32_t f
         } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
             yy += count;
             if (yy >= out.height) break;
-            dst = out.idx.data() + (size_t)yy * out.width;
         } else { // OP_SKIP_PIXELS
             xx += count;
         }
@@ -500,23 +574,21 @@ SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle8ToIndex(CSprite256* spr, int32_t f
         if (xx >= line_end) {
             yy++;
             xx = 0;
-            if (yy < out.height) {
-                dst = out.idx.data() + (size_t)yy * out.width;
-            }
-            line_end = out.width;
         }
     }
     return out;
 }
 
 // ---------------------------------------------------------------------------
-// RLE16 decode -> RGBA8
-//   clut16: 16-entry RGB565 palette.
-//   alpha: j = alpha_level + 1 (1..16), opacity = j*255/16.
-//   Color stored straight (not premultiplied).
+// RLE16 decode -> packed RGB565 + alpha_level/opaque
+//   clut16: base pointer CGamePalette::GetPalette(0).  Как в CPU BlitRle16
+//   цвет берётся по clut_index = (alpha_level<<8)|color_index: для mode4
+//   палитры это premultiplied base*(alpha_level+1)/16.
+//   В шейдере a = (alpha_level+1)/16, blend ONE/ONE_MINUS_SRC_ALPHA.
 // ---------------------------------------------------------------------------
-SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CSprite16* spr, int32_t frame,
-                                                       const uint16_t* clut16) {
+SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t frame,
+                                                       const uint16_t* clut16,
+                                                       uint32_t clut_entries) {
     DecodedFrame16 out;
     if (!spr || !spr->frames) return out;
 
@@ -525,7 +597,8 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CSprite16* spr, int32_t f
 
     out.width = (int32_t)frm->width;
     out.height = (int32_t)frm->height;
-    out.rgba.assign((size_t)out.width * (size_t)out.height * 4, 0);
+    // Packed RGBA8: [RGB565 lo, RGB565 hi, (alpha_level<<1)|opaque, 255].
+    out.rgba.assign((size_t)out.width * (size_t)out.height * 4u, 0);
 
     const uint16_t* src = reinterpret_cast<const uint16_t*>(frm->data);
     const uint16_t* src_end = src + (frm->datasize / sizeof(uint16_t));
@@ -543,24 +616,13 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CSprite16* spr, int32_t f
             for (uint16_t i = 0; i < count && src < src_end; i++) {
                 const Rle16Pixel px = *src++;
                 if (xx < line_end && yy < out.height) {
-                    uint32_t clr = 0;
-                    if (clut16 && px.color_index < 256) {
-                        clr = clut16[px.color_index];
-                    }
-                    uint32_t r5 = (clr >> 11) & 31u;
-                    uint32_t g6 = (clr >> 5)  & 63u;
-                    uint32_t b5 =  clr        & 31u;
-                    uint32_t r8 = (r5 << 3) | (r5 >> 2);
-                    uint32_t g8 = (g6 << 2) | (g6 >> 4);
-                    uint32_t b8 = (b5 << 3) | (b5 >> 2);
-                    // alpha: j = alpha_level+1, opacity = j*255/16
-                    uint32_t j = px.alpha_level + 1u;
-                    uint32_t a8 = (j * 255u + 8u) / 16u;
-                    size_t off = (size_t)xx * 4;
-                    dst[off + 0] = (uint8_t)r8;
-                    dst[off + 1] = (uint8_t)g8;
-                    dst[off + 2] = (uint8_t)b8;
-                    dst[off + 3] = (uint8_t)a8;
+                    const uint16_t clr565 = (clut16 && px.clut_index < clut_entries)
+                        ? clut16[px.clut_index] : 0u;
+                    size_t off = ((size_t)yy * (size_t)out.width + (size_t)xx) * 4u;
+                    dst[off + 0] = (uint8_t)(clr565 & 0xFFu);
+                    dst[off + 1] = (uint8_t)(clr565 >> 8);
+                    dst[off + 2] = (uint8_t)(((px.alpha_level & 0xFu) << 1) | 1u);
+                    dst[off + 3] = 255;
                 }
                 xx++;
             }
@@ -602,7 +664,9 @@ void SpriteGL3::UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
         atlas8_row_h_ = 0;
     }
     if (atlas8_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
-        // Atlas full: reset cursor (simple approach).
+        // Атлас переполнен: сбросить кэш, чтобы никто не ссылался на
+        // перезаписанные слоты, и начать упаковку заново.
+        ClearDecodedCache();
         atlas8_cursor_x_ = 0;
         atlas8_cursor_y_ = 0;
         atlas8_row_h_ = 0;
@@ -611,7 +675,7 @@ void SpriteGL3::UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
     glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D_(GL_TEXTURE_2D, 0, atlas8_cursor_x_, atlas8_cursor_y_,
-                     fr.width, fr.height, GL_RED, GL_UNSIGNED_BYTE, fr.idx.data());
+                     fr.width, fr.height, GL_RG, GL_UNSIGNED_BYTE, fr.idx.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture_(GL_TEXTURE_2D, 0);
 
@@ -638,6 +702,7 @@ void SpriteGL3::UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
         atlas16_row_h_ = 0;
     }
     if (atlas16_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
+        ClearDecodedCache();
         atlas16_cursor_x_ = 0;
         atlas16_cursor_y_ = 0;
         atlas16_row_h_ = 0;
@@ -667,23 +732,31 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
                            bool flipX, float alpha) {
     if (!sprite) return;
 
-    // Determine sprite type via RTTI.
+    // Determine sprite type via RTTI.  CA16 derives from CSprite256 but its
+    // frame data is RLE16, so check it before the 8-bit path.
     CSprite16* spr16 = dynamic_cast<CSprite16*>(sprite);
+    CA16* ca16 = dynamic_cast<CA16*>(sprite);
     CSprite256* spr8 = dynamic_cast<CSprite256*>(sprite);
-    if (!spr16 && !spr8) return;  // unsupported bitmap type
+    const bool is16 = (spr16 != nullptr || ca16 != nullptr);
+    if (!is16 && !spr8) return;  // unsupported bitmap type
 
-    if (spr16) {
-        const uint16_t* clut = nullptr;
-        if (palette) {
-            clut = palette->GetPalette(light);
+    if (is16) {
+        // CPU CA16::Draw uses the bitmap's own palette.GetPalette(0) (unless
+        // an explicit pointer is passed); palette blocks select brightness by
+        // alpha_level, so world 'light' is not used.
+        CGamePalette* pal = palette ? palette : &sprite->palette;
+        const uint16_t* clut = pal ? pal->GetPalette(0) : nullptr;
+        if (!clut) {
+            pal = &sprite->palette;
+            clut = pal->GetPalette(0);
         }
-        if (!clut) clut = sprite->palette.GetPalette(0);
+        uint32_t clut_entries = (pal && pal->count > 0) ? pal->count * 256u : 0u;
 
-        DecodedKey16 key{spr16, clut, frame};
+        DecodedKey16 key{sprite, clut, frame};
         auto it = decoded_cache_16_.find(key);
         DecodedEntry16* entry = nullptr;
         if (it == decoded_cache_16_.end()) {
-            DecodedFrame16 fr = DecodeRle16ToRgba(spr16, frame, clut);
+            DecodedFrame16 fr = DecodeRle16ToRgba(sprite, frame, clut, clut_entries);
             if (fr.width <= 0 || fr.height <= 0) return;
             int32_t ax, ay, aw, ah;
             UploadFrame16ToAtlas(fr, &ax, &ay, &aw, &ah);
@@ -704,22 +777,22 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
         inst.x = (float)x; inst.y = (float)y;
         inst.w = (float)entry->atlas_w; inst.h = (float)entry->atlas_h;
         inst.u0 = u0; inst.v0 = v0; inst.u1 = u1; inst.v1 = v1;
-        inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = alpha;
+        inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
         inst.shadow_level = 1.0f; inst.bright_level = 1.0f;
         inst.mode = (float)SPRITE_MODE_NORMAL;
-        inst.blend_mode = (float)SPRITE_BLEND_ALPHA;
+        inst.blend_mode = (float)SPRITE_BLEND_PREMULT;
         inst.sprite_type = (float)SPRITE_16BIT_RGBA;
         inst.palette_id = 0.0f;
         inst.tilt = 0.0f;
         instances_.push_back(inst);
     } else {
         // spr8 is guaranteed non-null here
-        int32_t pal_row = -1;
-        if (palette) {
-            pal_row = RegisterPalette(palette, light);
+        int32_t pal_row = palette ? RegisterPalette(palette, light) : -1;
+        if (pal_row < 0) {
+            pal_row = RegisterPalette(&spr8->palette, light);
         }
 
-        DecodedKey8 key{spr8, palette, frame, light};
+        DecodedKey8 key{spr8, frame};
         auto it = decoded_cache_8_.find(key);
         DecodedEntry8* entry = nullptr;
         if (it == decoded_cache_8_.end()) {
@@ -728,7 +801,7 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
             int32_t ax, ay, aw, ah;
             UploadFrame8ToAtlas(fr, &ax, &ay, &aw, &ah);
             if (aw <= 0) return;
-            auto [it2, inserted] = decoded_cache_8_.emplace(key, DecodedEntry8{ax, ay, aw, ah, pal_row});
+            auto [it2, inserted] = decoded_cache_8_.emplace(key, DecodedEntry8{ax, ay, aw, ah});
             entry = &it2->second;
         } else {
             entry = &it->second;
@@ -755,30 +828,188 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
     }
 }
 
+void SpriteGL3::DrawRect(int32_t x, int32_t y, int32_t w, int32_t h,
+                         uint16_t rgb565, float alpha) {
+    if (w <= 0 || h <= 0) return;
+    uint32_t r5 = (rgb565 >> 11) & 31u;
+    uint32_t g6 = (rgb565 >> 5)  & 63u;
+    uint32_t b5 =  rgb565        & 31u;
+    uint32_t r8 = (r5 << 3) | (r5 >> 2);
+    uint32_t g8 = (g6 << 2) | (g6 >> 4);
+    uint32_t b8 = (b5 << 3) | (b5 >> 2);
+
+    SpriteInstance inst;
+    inst.x = (float)x; inst.y = (float)y;
+    inst.w = (float)w; inst.h = (float)h;
+    inst.u0 = inst.v0 = inst.u1 = inst.v1 = 0.0f;
+    inst.r = (float)r8 / 255.0f;
+    inst.g = (float)g8 / 255.0f;
+    inst.b = (float)b8 / 255.0f;
+    inst.a = alpha;
+    inst.shadow_level = 1.0f;
+    inst.bright_level = 1.0f;
+    inst.mode = (float)SPRITE_MODE_NORMAL;
+    inst.blend_mode = (float)SPRITE_BLEND_ALPHA;
+    inst.sprite_type = (float)SPRITE_SOLID_COLOR;
+    inst.palette_id = 0.0f;
+    inst.tilt = 0.0f;
+    instances_.push_back(inst);
+}
+
+void SpriteGL3::DrawRectAdd(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t rgb565) {
+    if (w <= 0 || h <= 0) return;
+    uint32_t r5 = (rgb565 >> 11) & 31u;
+    uint32_t g6 = (rgb565 >> 5)  & 63u;
+    uint32_t b5 =  rgb565        & 31u;
+    uint32_t r8 = (r5 << 3) | (r5 >> 2);
+    uint32_t g8 = (g6 << 2) | (g6 >> 4);
+    uint32_t b8 = (b5 << 3) | (b5 >> 2);
+
+    SpriteInstance inst;
+    inst.x = (float)x; inst.y = (float)y;
+    inst.w = (float)w; inst.h = (float)h;
+    inst.u0 = inst.v0 = inst.u1 = inst.v1 = 0.0f;
+    inst.r = (float)r8 / 255.0f;
+    inst.g = (float)g8 / 255.0f;
+    inst.b = (float)b8 / 255.0f;
+    inst.a = 1.0f;
+    inst.shadow_level = 1.0f;
+    inst.bright_level = 1.0f;
+    inst.mode = (float)SPRITE_MODE_NORMAL;
+    inst.blend_mode = (float)SPRITE_BLEND_ADD;
+    inst.sprite_type = (float)SPRITE_SOLID_COLOR;
+    inst.palette_id = 0.0f;
+    inst.tilt = 0.0f;
+    instances_.push_back(inst);
+}
+
+void SpriteGL3::DrawDarkenRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level) {
+    if (w <= 0 || h <= 0 || level <= 0) return;
+    float shadow_level = (16 - level) / 16.0f;
+    if (shadow_level < 0.0f) shadow_level = 0.0f;
+    if (shadow_level > 1.0f) shadow_level = 1.0f;
+
+    SpriteInstance inst;
+    inst.x = (float)x; inst.y = (float)y;
+    inst.w = (float)w; inst.h = (float)h;
+    inst.u0 = inst.v0 = inst.u1 = inst.v1 = 0.0f;
+    inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
+    inst.shadow_level = shadow_level;
+    inst.bright_level = 1.0f;
+    inst.mode = (float)SPRITE_MODE_RECT_SHADOW;
+    inst.blend_mode = (float)SPRITE_BLEND_DST_MUL;
+    inst.sprite_type = (float)SPRITE_SOLID_COLOR;
+    inst.palette_id = 0.0f;
+    inst.tilt = 0.0f;
+    instances_.push_back(inst);
+}
+
+void SpriteGL3::DrawBmpSubRectMasked(CBmp64* bmp, int32_t x, int32_t y,
+                                     int32_t l, int32_t t, int32_t r, int32_t b) {
+    if (!bmp || !bmp->pdata) return;
+    const BmpFrame* frm = reinterpret_cast<const BmpFrame*>(bmp->pdata);
+    const int32_t bw = (int32_t)frm->width;
+    const int32_t bh = (int32_t)frm->height;
+    if (bw <= 0 || bh <= 0) return;
+    if (l < 0) l = 0;
+    if (t < 0) t = 0;
+    if (r > bw) r = bw;
+    if (b > bh) b = bh;
+    const int32_t sw = r - l;
+    const int32_t sh = b - t;
+    if (sw <= 0 || sh <= 0) return;
+
+    DecodedKey16 key{bmp, nullptr, 0};
+    auto it = decoded_cache_16_.find(key);
+    DecodedEntry16* entry = nullptr;
+    if (it == decoded_cache_16_.end()) {
+        // CBmp64 хранится в BMP-порядке (нижняя строка первой); атлас —
+        // сверху вниз. Пиксель 0 — ключ прозрачности (Blit16Masked).
+        DecodedFrame16 fr;
+        fr.width = bw;
+        fr.height = bh;
+        fr.rgba.assign((size_t)bw * (size_t)bh * 4u, 0);
+        const uint16_t* src = reinterpret_cast<const uint16_t*>(frm->data);
+        for (int32_t yy = 0; yy < bh; yy++) {
+            const uint16_t* srow = src + (size_t)(bh - 1 - yy) * (size_t)bw;
+            uint8_t* drow = fr.rgba.data() + (size_t)yy * (size_t)bw * 4u;
+            for (int32_t xx = 0; xx < bw; xx++) {
+                const uint16_t px = srow[xx];
+                if (px == 0) continue;
+                uint8_t* dp = drow + (size_t)xx * 4u;
+                dp[0] = (uint8_t)(px & 0xFFu);
+                dp[1] = (uint8_t)(px >> 8);
+                // alpha_level = 15 => a = 1.0, opaque = 1
+                dp[2] = (uint8_t)((15u << 1) | 1u);
+                dp[3] = 255;
+            }
+        }
+        int32_t ax, ay, aw, ah;
+        UploadFrame16ToAtlas(fr, &ax, &ay, &aw, &ah);
+        if (aw <= 0) return;
+        auto [it2, inserted] = decoded_cache_16_.emplace(key, DecodedEntry16{ax, ay, aw, ah});
+        entry = &it2->second;
+    } else {
+        entry = &it->second;
+    }
+
+    float u0 = (float)(entry->atlas_x + l) / (float)atlas16_w_;
+    float v0 = (float)(entry->atlas_y + t) / (float)atlas16_h_;
+    float u1 = (float)(entry->atlas_x + l + sw) / (float)atlas16_w_;
+    float v1 = (float)(entry->atlas_y + t + sh) / (float)atlas16_h_;
+
+    SpriteInstance inst;
+    inst.x = (float)x; inst.y = (float)y;
+    inst.w = (float)sw; inst.h = (float)sh;
+    inst.u0 = u0; inst.v0 = v0; inst.u1 = u1; inst.v1 = v1;
+    inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
+    inst.shadow_level = 1.0f;
+    inst.bright_level = 1.0f;
+    inst.mode = (float)SPRITE_MODE_NORMAL;
+    inst.blend_mode = (float)SPRITE_BLEND_PREMULT;
+    inst.sprite_type = (float)SPRITE_16BIT_RGBA;
+    inst.palette_id = 0.0f;
+    inst.tilt = 0.0f;
+    instances_.push_back(inst);
+}
+
 void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
-                           CGameBitmap* sprite, CGamePalette* palette, int32_t light,
-                           int32_t blevel, int32_t tilt, bool flipX) {
+                           CGameBitmap* sprite, CGamePalette* palette,
+                           int32_t blevel, int32_t tilt, int32_t mode, bool flipX) {
+    (void)mode;
     if (!sprite) return;
 
     CSprite16* spr16 = dynamic_cast<CSprite16*>(sprite);
+    CA16* ca16 = dynamic_cast<CA16*>(sprite);
     CSprite256* spr8 = dynamic_cast<CSprite256*>(sprite);
-    if (!spr16 && !spr8) return;
+    const bool is16 = (spr16 != nullptr || ca16 != nullptr);
+    if (!is16 && !spr8) return;
+
+    // CPU: BlitLightRle8/Tilt молча выходит при blvl <= 0.
+    if (blevel <= 0) return;
+    const bool mirror = flipX || (mode != 0);
 
     // Shadow level: br = (16 - blevel) / 16
     float shadow_level = (16 - blevel) / 16.0f;
     if (shadow_level < 0.0f) shadow_level = 0.0f;
     if (shadow_level > 1.0f) shadow_level = 1.0f;
 
-    if (spr16) {
-        const uint16_t* clut = nullptr;
-        if (palette) clut = palette->GetPalette(light);
-        if (!clut) clut = sprite->palette.GetPalette(0);
+    if (is16) {
+        // Для тени важен только силуэт (маска OP_PIXELS), цвет заменяется
+        // в шейдере; CLUT нужен только для декодирования.
+        CGamePalette* pal = palette ? palette : &sprite->palette;
+        const uint16_t* clut = pal ? pal->GetPalette(0) : nullptr;
+        if (!clut) {
+            pal = &sprite->palette;
+            clut = pal->GetPalette(0);
+        }
+        uint32_t clut_entries = (pal && pal->count > 0) ? pal->count * 256u : 0u;
 
-        DecodedKey16 key{spr16, clut, frame};
+        DecodedKey16 key{sprite, clut, frame};
         auto it = decoded_cache_16_.find(key);
         DecodedEntry16* entry = nullptr;
         if (it == decoded_cache_16_.end()) {
-            DecodedFrame16 fr = DecodeRle16ToRgba(spr16, frame, clut);
+            DecodedFrame16 fr = DecodeRle16ToRgba(sprite, frame, clut, clut_entries);
             if (fr.width <= 0 || fr.height <= 0) return;
             int32_t ax, ay, aw, ah;
             UploadFrame16ToAtlas(fr, &ax, &ay, &aw, &ah);
@@ -793,7 +1024,7 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
         float v0 = (float)entry->atlas_y / (float)atlas16_h_;
         float u1 = (float)(entry->atlas_x + entry->atlas_w) / (float)atlas16_w_;
         float v1 = (float)(entry->atlas_y + entry->atlas_h) / (float)atlas16_h_;
-        if (flipX) { std::swap(u0, u1); }
+        if (mirror) { std::swap(u0, u1); }
 
         SpriteInstance inst;
         inst.x = (float)x; inst.y = (float)y;
@@ -809,11 +1040,10 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
         inst.tilt = (float)tilt / 65536.0f;
         instances_.push_back(inst);
     } else {
-        // spr8 is guaranteed non-null here
-        int32_t pal_row = -1;
-        if (palette) pal_row = RegisterPalette(palette, light);
-
-        DecodedKey8 key{spr8, palette, frame, light};
+        // spr8 is guaranteed non-null here; тень/силуэт использует только
+        // маску непрозрачности из атласа, палитра не нужна (как в CPU
+        // BlitLightRle8*, который не принимает clr).
+        DecodedKey8 key{spr8, frame};
         auto it = decoded_cache_8_.find(key);
         DecodedEntry8* entry = nullptr;
         if (it == decoded_cache_8_.end()) {
@@ -822,7 +1052,7 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
             int32_t ax, ay, aw, ah;
             UploadFrame8ToAtlas(fr, &ax, &ay, &aw, &ah);
             if (aw <= 0) return;
-            auto [it2, inserted] = decoded_cache_8_.emplace(key, DecodedEntry8{ax, ay, aw, ah, pal_row});
+            auto [it2, inserted] = decoded_cache_8_.emplace(key, DecodedEntry8{ax, ay, aw, ah});
             entry = &it2->second;
         } else {
             entry = &it->second;
@@ -832,7 +1062,7 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
         float v0 = (float)entry->atlas_y / (float)atlas8_h_;
         float u1 = (float)(entry->atlas_x + entry->atlas_w) / (float)atlas8_w_;
         float v1 = (float)(entry->atlas_y + entry->atlas_h) / (float)atlas8_h_;
-        if (flipX) { std::swap(u0, u1); }
+        if (mirror) { std::swap(u0, u1); }
 
         SpriteInstance inst;
         inst.x = (float)x; inst.y = (float)y;
@@ -844,7 +1074,7 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
         inst.mode = (float)SPRITE_MODE_SHADOW_MUL;
         inst.blend_mode = (float)SPRITE_BLEND_DST_MUL;
         inst.sprite_type = (float)SPRITE_8BIT_INDEXED;
-        inst.palette_id = (pal_row >= 0) ? (float)pal_row : 0.0f;
+        inst.palette_id = 0.0f;
         inst.tilt = (float)tilt / 65536.0f;
         instances_.push_back(inst);
     }
@@ -852,95 +1082,12 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
 
 void SpriteGL3::DrawBrightened(int32_t x, int32_t y, int32_t frame,
                                CGameBitmap* sprite, CGamePalette* palette, int32_t light,
-                               int32_t bright_level, bool flipX) {
-    if (!sprite) return;
-
-    CSprite16* spr16 = dynamic_cast<CSprite16*>(sprite);
-    CSprite256* spr8 = dynamic_cast<CSprite256*>(sprite);
-    if (!spr16 && !spr8) return;
-
-    // Brighten multiplier: (16 + bright_level) / 16
-    float bright_mult = (16.0f + (float)bright_level) / 16.0f;
-
-    if (spr16) {
-        const uint16_t* clut = nullptr;
-        if (palette) clut = palette->GetPalette(light);
-        if (!clut) clut = sprite->palette.GetPalette(0);
-
-        DecodedKey16 key{spr16, clut, frame};
-        auto it = decoded_cache_16_.find(key);
-        DecodedEntry16* entry = nullptr;
-        if (it == decoded_cache_16_.end()) {
-            DecodedFrame16 fr = DecodeRle16ToRgba(spr16, frame, clut);
-            if (fr.width <= 0 || fr.height <= 0) return;
-            int32_t ax, ay, aw, ah;
-            UploadFrame16ToAtlas(fr, &ax, &ay, &aw, &ah);
-            if (aw <= 0) return;
-            auto [it2, inserted] = decoded_cache_16_.emplace(key, DecodedEntry16{ax, ay, aw, ah});
-            entry = &it2->second;
-        } else {
-            entry = &it->second;
-        }
-
-        float u0 = (float)entry->atlas_x / (float)atlas16_w_;
-        float v0 = (float)entry->atlas_y / (float)atlas16_h_;
-        float u1 = (float)(entry->atlas_x + entry->atlas_w) / (float)atlas16_w_;
-        float v1 = (float)(entry->atlas_y + entry->atlas_h) / (float)atlas16_h_;
-        if (flipX) { std::swap(u0, u1); }
-
-        SpriteInstance inst;
-        inst.x = (float)x; inst.y = (float)y;
-        inst.w = (float)entry->atlas_w; inst.h = (float)entry->atlas_h;
-        inst.u0 = u0; inst.v0 = v0; inst.u1 = u1; inst.v1 = v1;
-        inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
-        inst.shadow_level = 1.0f;
-        inst.bright_level = bright_mult;
-        inst.mode = (float)SPRITE_MODE_LIGHT_MUL;
-        inst.blend_mode = (float)SPRITE_BLEND_SCREEN;
-        inst.sprite_type = (float)SPRITE_16BIT_RGBA;
-        inst.palette_id = 0.0f;
-        inst.tilt = 0.0f;
-        instances_.push_back(inst);
-    } else {
-        // spr8 is guaranteed non-null here
-        int32_t pal_row = -1;
-        if (palette) pal_row = RegisterPalette(palette, light);
-
-        DecodedKey8 key{spr8, palette, frame, light};
-        auto it = decoded_cache_8_.find(key);
-        DecodedEntry8* entry = nullptr;
-        if (it == decoded_cache_8_.end()) {
-            DecodedFrame8 fr = DecodeRle8ToIndex(spr8, frame);
-            if (fr.width <= 0 || fr.height <= 0) return;
-            int32_t ax, ay, aw, ah;
-            UploadFrame8ToAtlas(fr, &ax, &ay, &aw, &ah);
-            if (aw <= 0) return;
-            auto [it2, inserted] = decoded_cache_8_.emplace(key, DecodedEntry8{ax, ay, aw, ah, pal_row});
-            entry = &it2->second;
-        } else {
-            entry = &it->second;
-        }
-
-        float u0 = (float)entry->atlas_x / (float)atlas8_w_;
-        float v0 = (float)entry->atlas_y / (float)atlas8_h_;
-        float u1 = (float)(entry->atlas_x + entry->atlas_w) / (float)atlas8_w_;
-        float v1 = (float)(entry->atlas_y + entry->atlas_h) / (float)atlas8_h_;
-        if (flipX) { std::swap(u0, u1); }
-
-        SpriteInstance inst;
-        inst.x = (float)x; inst.y = (float)y;
-        inst.w = (float)entry->atlas_w; inst.h = (float)entry->atlas_h;
-        inst.u0 = u0; inst.v0 = v0; inst.u1 = u1; inst.v1 = v1;
-        inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
-        inst.shadow_level = 1.0f;
-        inst.bright_level = bright_mult;
-        inst.mode = (float)SPRITE_MODE_LIGHT_MUL;
-        inst.blend_mode = (float)SPRITE_BLEND_SCREEN;
-        inst.sprite_type = (float)SPRITE_8BIT_INDEXED;
-        inst.palette_id = (pal_row >= 0) ? (float)pal_row : 0.0f;
-        inst.tilt = 0.0f;
-        instances_.push_back(inst);
-    }
+                               int32_t blevel, bool flipX) {
+    // CPU DrawBrightened = BlitLightRle8: затемнение УЖЕ НАРИСОВАННОГО
+    // (destination) в силуэте спрайта без наклона, множитель (16-blevel)/16.
+    // Цвета самой палитры не используются (только маска непрозрачности).
+    (void)light;
+    GetSpriteGL3().DrawShadow(x, y, frame, sprite, palette, blevel, 0, 0, flipX);
 }
 
 // ---------------------------------------------------------------------------
@@ -949,6 +1096,7 @@ void SpriteGL3::DrawBrightened(int32_t x, int32_t y, int32_t frame,
 void SpriteGL3::BeginFrame(int32_t screen_w, int32_t screen_h) {
     screen_w_ = screen_w;
     screen_h_ = screen_h;
+    ++frame_id_;
     instances_.clear();
 }
 
@@ -1011,6 +1159,13 @@ void SpriteGL3::EndFrame() {
         } else if (cur_blend == (float)SPRITE_BLEND_SCREEN) {
             glEnable(GL_BLEND);
             glBlendFunc_(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
+        } else if (cur_blend == (float)SPRITE_BLEND_PREMULT) {
+            // 16-bit BlitRle16: dst' = premult_src.rgb + dst.rgb * (1 - src.a)
+            glEnable(GL_BLEND);
+            glBlendFunc_(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        } else if (cur_blend == (float)SPRITE_BLEND_ADD) {
+            glEnable(GL_BLEND);
+            glBlendFunc_(GL_ONE, GL_ONE);
         }
 
         if (glDrawArraysInstancedBaseInstance_) {

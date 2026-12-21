@@ -278,15 +278,15 @@ bool TerrainGL3::Init() {
     // loc 1: i_static_x_h01 = (x0, h0, h1, pad)
     glEnableVertexAttribArray_(1);
     glVertexAttribPointer_(1, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, x0)));
-    glVertexAttribDivisor_(1, 0);
+    glVertexAttribDivisor_(1, 1);
     // loc 2: i_static_h23_uv0 = (h2, h3, u0, v0)
     glEnableVertexAttribArray_(2);
     glVertexAttribPointer_(2, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, h2)));
-    glVertexAttribDivisor_(2, 0);
+    glVertexAttribDivisor_(2, 1);
     // loc 3: i_static_uv1_md = (u1, v1, mode, dirt)
     glEnableVertexAttribArray_(3);
     glVertexAttribPointer_(3, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, u1)));
-    glVertexAttribDivisor_(3, 0);
+    glVertexAttribDivisor_(3, 1);
 
     // ---- Динамический буфер (divisor=1, только освещение) ----
     glGenBuffers_(1, &vbo_dyn_);
@@ -477,11 +477,25 @@ void TerrainGL3::UpdateStaticTile(int32_t tx, int32_t ty, const GfxTerrainTile& 
     st.h2 = static_cast<float>(tt.h2);
     st.h3 = static_cast<float>(tt.h3);
 
-    // UV в атласе: tileset/variant/subtile -> вычисляем здесь или храним извне.
-    // Для простоты UV = (0,0,1,1) — вызывающий должен уже подготовить正确ные UV.
-    // Здесь мы полагаемся на то, что atlas содержит все тайлы и UV переданы через
-    // отдельный механизм.  Пока оставим дефолт.
-    st.u0 = 0.0f; st.v0 = 0.0f; st.u1 = 1.0f; st.v1 = 1.0f;
+    // UV в атласе: слот = (tileset*4 + variant)*16 + subtile, раскладка 64×32
+    // (см. BuildAtlas).  top-down: v0 = верх субтайла (CPU row 0).
+    {
+        int32_t ts = tt.tileset;
+        int32_t va = tt.variant;
+        int32_t sub = tt.subtile;
+        if (ts < 0 || ts > 31) ts = 0;
+        if (va < 0 || va > 3) va = 0;
+        if (sub < 0 || sub > 15) sub = 0;
+        int32_t order = (ts * 4 + va) * 16 + sub;
+        int32_t ax = (order % 64) * 32;
+        int32_t ay = (order / 64) * 32;
+        float aw = atlas_w_ > 0 ? (float)atlas_w_ : 2048.0f;
+        float ah = atlas_h_ > 0 ? (float)atlas_h_ : 2048.0f;
+        st.u0 = (float)ax / aw;
+        st.v0 = (float)ay / ah;
+        st.u1 = (float)(ax + 32) / aw;
+        st.v1 = (float)(ay + 32) / ah;
+    }
 
     st.mode = static_cast<float>(tt.mode);
     st.dirt = static_cast<float>(tt.dirt_variant >= 0 ? tt.dirt_variant : -1);
@@ -501,6 +515,10 @@ void TerrainGL3::UpdateStaticTile(int32_t tx, int32_t ty, const GfxTerrainTile& 
 void TerrainGL3::DrawTileIndexed(int32_t tile_index, int32_t l0, int32_t l1, int32_t l2, int32_t l3) {
     if (!initialized_) return;
     if (tile_index < 0 || tile_index >= static_count_) return;
+
+    // Статические данные в порядке отрисовки должны совпадать с dyn_tiles_:
+    // glDrawArraysInstanced индексирует оба divisor=1 буфера по номеру инстанса.
+    frame_static_.push_back(static_tiles_[static_cast<size_t>(tile_index)]);
 
     // Добавляем динамические данные (освещение) для этого тайла.
     DynTile dt{};
@@ -547,6 +565,7 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
     screen_h_ = screen_h;
     clip_ = clip;
     dyn_tiles_.clear();
+    frame_static_.clear();
     // dirty_ НЕ сбрасываем — он нужен для readback на статических кадрах,
     // когда DrawTile не добавляет новых инстансов.
 
@@ -605,10 +624,10 @@ void TerrainGL3::Flush() {
         glUniform2f_(tl_size_loc, (float)tile_light_w_, (float)tile_light_h_);
     }
 
-    // Привязываем статический буфер тайлов (без divisor).
+    // Привязываем статический буфер тайлов (divisor=1, в порядке отрисовки).
     glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
-    size_t static_bytes = static_cast<size_t>(static_count_) * sizeof(StaticTile);
-    glBufferData_(GL_ARRAY_BUFFER, static_bytes, static_tiles_.data(), GL_STREAM_DRAW);
+    size_t static_bytes = frame_static_.size() * sizeof(StaticTile);
+    glBufferData_(GL_ARRAY_BUFFER, static_bytes, frame_static_.data(), GL_STREAM_DRAW);
 
     // Привязываем динамический буфер освещения (divisor=1).
     glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
@@ -620,11 +639,13 @@ void TerrainGL3::Flush() {
     GLint delta_loc  = glGetUniformLocation_(program_, "u_delta");
     if (screen_loc >= 0) glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
     if (clip_loc >= 0) {
+        // sy в шейдере уже top-down (u_screen.y - gl_FragCoord.y),
+        // поэтому clip передаётся в тех же top-down координатах.
         glUniform4f_(clip_loc,
                      (float)clip_.left,
-                     (float)(screen_h_ - clip_.bottom),
+                     (float)clip_.top,
                      (float)clip_.right,
-                     (float)(screen_h_ - clip_.top));
+                     (float)clip_.bottom);
     }
     // Тонировка CPU (g_DeltaCLR) — каждый кадр, перестроение не нужно.
     if (delta_loc >= 0) {
@@ -754,45 +775,36 @@ void TerrainGL3::BuildAtlas() {
             if (!bmp || !bmp->pdata) continue;
 
             for (int subtile = 0; subtile < 16; subtile++) {
-                // Оффсет субтайл-данных внутри биitmap: subtile * 0x400
-                uint8_t* src = bmp->pdata + subtile * 0x400;
+                // Оффсет субтайл-данных внутри bitmap: GetData() == pdata + sizeof(BmpFrame).
+                uint8_t* src = static_cast<uint8_t*>(bmp->GetData()) + subtile * 0x400;
 
-                // Позиция в Atlase: порядковый индекс order = (tileset*4+variant)*16+subtile
+                // Позиция в атласе: порядковый индекс order = (tileset*4+variant)*16+subtile
                 int order = (tileset * 4 + variant) * 16 + subtile;
                 int atlas_x = (order % 64) * 32;
                 int atlas_y = (order / 64) * 32;
 
-                // UV-координаты согласно формуле из задания
-                float u0 = (subtile % 16) * 32.0f / atlas_w_;
-                float v0 = (subtile / 16) * 32.0f / atlas_h_;
-                float u1 = u0 + 32.0f / atlas_w_;
-                float v1 = v0 + 32.0f / atlas_h_;
-
-                // Копируем пиксели субтейла в хост-буфер атласа (RGBA8 expanded from palette indices)
-                uint8_t* dst = atlas_pixels_ + (atlas_y * atlas_w_ + atlas_x) * 4;
-
-                // CBmp256 данные — индексы палитры по 1 байту на пиксель (32×32 = 0x400 байт).
-                // Расширяем в RGBA через палитру биitmap.
+                // Расширяем 32×32 индексов палитры в RGBA8 с учётом pitch атласа.
                 for (int y = 0; y < 32; y++) {
                     for (int x = 0; x < 32; x++) {
                         int src_idx = y * 32 + x;
                         uint8_t palette_idx = src[src_idx];
+                        size_t dst_idx = (static_cast<size_t>(atlas_y + y) * atlas_w_ +
+                                          static_cast<size_t>(atlas_x + x)) * 4;
 
-                        // Получаем RGBA из палитры биitmap.
-                        // palette_data указывает на массив из 256 RGBA цветов.
+                        // palette_data = BMP RGBQUAD: [B, G, R, reserved].
+                        // Атлас хранит RGB + A=255 (тайл непрозрачный, индекс 0 — валидный цвет).
                         uint8_t* pal = bmp->palette_data;
-                        if (pal && palette_idx < 256) {
-                            uint32_t col = *(uint32_t*)(pal + palette_idx * 4);
-                            dst[src_idx * 4 + 0] = (uint8_t)(col & 0xFF);
-                            dst[src_idx * 4 + 1] = (uint8_t)((col >> 8) & 0xFF);
-                            dst[src_idx * 4 + 2] = (uint8_t)((col >> 16) & 0xFF);
-                            dst[src_idx * 4 + 3] = (uint8_t)((col >> 24) & 0xFF);
+                        if (pal) {
+                            atlas_pixels_[dst_idx + 0] = pal[palette_idx * 4 + 2];
+                            atlas_pixels_[dst_idx + 1] = pal[palette_idx * 4 + 1];
+                            atlas_pixels_[dst_idx + 2] = pal[palette_idx * 4 + 0];
+                            atlas_pixels_[dst_idx + 3] = 255;
                         } else {
-                            // Прозрачный fallback (A=0)
-                            dst[src_idx * 4 + 0] = 0;
-                            dst[src_idx * 4 + 1] = 0;
-                            dst[src_idx * 4 + 2] = 0;
-                            dst[src_idx * 4 + 3] = 0;
+                            // Прозрачный fallback (A=0) -> шейдер покажет magenta
+                            atlas_pixels_[dst_idx + 0] = 0;
+                            atlas_pixels_[dst_idx + 1] = 0;
+                            atlas_pixels_[dst_idx + 2] = 0;
+                            atlas_pixels_[dst_idx + 3] = 0;
                         }
                     }
                 }
@@ -801,8 +813,10 @@ void TerrainGL3::BuildAtlas() {
     }
 
     // Загружаем собранные пиксели в GPU текстуру.
-    glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, 0, atlas_w_, atlas_h_,
-                     GL_RGBA, GL_UNSIGNED_BYTE, atlas_pixels_);
+    // glTexImage2D обязателен: до этого хранилище текстуры не выделено,
+    // и glTexSubImage2D не создаёт его (текстура остаётся неполной).
+    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, atlas_w_, atlas_h_, 0,
+                  GL_RGBA, GL_UNSIGNED_BYTE, atlas_pixels_);
 
     glBindTexture_(GL_TEXTURE_2D, 0);
 
