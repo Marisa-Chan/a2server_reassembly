@@ -3407,9 +3407,10 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             }
             // Tangar #vote_map (ProcessCheat_VoteMap): players vote for the next
             // map; the leading map is rotated into the slot after the current one.
-            // Only active on the QUEST_T1 server.
+            // Only active on servers 6-10.
             bool vote_applied = false;
-            if (g_Director->config.ServerID == QUEST_T1) {
+            const int32_t vote_server_id = static_cast<int32_t>(g_Director->config.ServerID);
+            if (vote_server_id >= 6 && vote_server_id <= 10) {
                 std::vector<std::string>& map_files = g_Director->server_config.map_names;
                 std::vector<uint32_t>& map_times = g_Director->server_config.map_durations;
                 int32_t map_index = (int32_t)g_Director->server_config.current_map_index;
