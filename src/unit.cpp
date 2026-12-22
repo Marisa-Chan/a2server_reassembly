@@ -3022,6 +3022,20 @@ static int CompletedCircleBonusPercent(const Unit* unit) {
     }
     return percent;
 }
+
+// +50% weapon experience:
+// warriors with axe or club,
+// amazons with pike or bow.
+// Fighter weapon spheres: 1 sword, 2 axe, 3 club, 4 pike, 5 shooting.
+static bool HasWeaponExperienceBonus(const Unit* unit, int sphere) {
+    if (unit->typeId == unit_type::hero_fighter_male) {
+        return sphere == 2 || sphere == 3;
+    }
+    if (unit->typeId == unit_type::hero_fighter_female) {
+        return sphere == 4 || sphere == weapon_attack::shooting;
+    }
+    return false;
+}
 #endif
 
 // 530745 (client: 51c507)
@@ -3161,6 +3175,14 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         // Fighter: physical attack XP goes to the weapon combat sphere.
         int phys_sphere = this->hit_values.physical_damage_type;
         if (sphere == 0 && phys_sphere != weapon_attack::unarmed && this->hit_values.skill_levels[phys_sphere] < max_skill) {
+#ifdef A2TANGAR_HAT
+            // Weapon bonus only above skill 100 (base skill, without items).
+            // Multiplies with circle and server bonuses. Rounds up.
+            if (this->hit_values.skill_levels[phys_sphere] > 100 && HasWeaponExperienceBonus(this, phys_sphere)) {
+                new_exp += (new_exp + 1) / 2;
+            }
+#endif
+
             // Secondary spheres gain XP at 1/8 the normal rate.
             if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
                 new_exp = (new_exp + 7) / 8;
