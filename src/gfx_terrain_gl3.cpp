@@ -54,6 +54,7 @@ static const char* kTerrainVertexShader =
     "layout(location = 3) in vec4 i_static_uv1_md;   // (u1, v1, mode, dirt)\n"
     "// Динамические данные (divisor=1, одно значение на инстанс)\n"
     "layout(location = 4) in vec4 i_dyn_light;       // (l0, l1, l2, l3)\n"
+    "layout(location = 5) in vec4 i_static_duv;      // UV грязи (scorched) в dirt-атласе\n"
     "uniform vec2 u_screen;                          // (w, h)\n"
     "uniform vec2 u_sun_dir;                         // направление солнца в экранном пространстве (нормализовано)\n"
     "uniform float u_sun_elev;                       // возвышение солнца 0..1 (0 = горизонт, 1 = зенит)\n"
@@ -93,7 +94,7 @@ static const char* kTerrainVertexShader =
     "    f_h = vec4(h0, h1, h2, h3);\n"
     "    f_l = i_dyn_light;\n"
     "    f_uv = vec4(u0, v0, u1, v1);\n"
-    "    f_duv = vec4(0.0);                          // не используется в этом шейдере (грязь в отдельном проходе)\n"
+    "    f_duv = i_static_duv;\n"
     "    f_mode = i_static_uv1_md.z;\n"
     "    f_dirt = i_static_uv1_md.w;\n"
     "    f_x0 = x0; f_x1 = x1;\n"
@@ -134,6 +135,7 @@ static const char* kTerrainFragmentShader =
     "flat in float f_shadow;\n"
     "out vec4 fragColor;\n"
     "uniform sampler2D u_atlas;      // RGB = исходный цвет пикселя, A = valid-флаг\n"
+    "uniform sampler2D u_dirt_atlas; // RGB = грязь, A = idx != 0\n"
     "uniform sampler2D u_tile_light; // R = tile_light (0..255, выше = темнее), FOW\n"
     "uniform vec2  u_screen;\n"
     "uniform vec4  u_clip;\n"
@@ -201,7 +203,7 @@ static const char* kTerrainFragmentShader =
     "    if (f_mode > 1.0 && f_dirt >= 0.0 && f_duv.z > f_duv.x) {\n"
     "        vec2 duv = vec2(mix(f_duv.x, f_duv.z, t),\n"
     "                        mix(f_duv.y, f_duv.w, vt));\n"
-    "        vec4 dirt = texture(u_atlas, duv);\n"
+    "        vec4 dirt = texture(u_dirt_atlas, duv);\n"
     "        if (dirt.a > 0.5) {                     // dirt idx != 0 -> перекрывает tierra\n"
     "            base = dirt.rgb;\n"
     "        }\n"
@@ -300,6 +302,10 @@ bool TerrainGL3::Init() {
     glEnableVertexAttribArray_(3);
     glVertexAttribPointer_(3, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, u1)));
     glVertexAttribDivisor_(3, 1);
+    // loc 5: i_static_duv = (du0, dv0, du1, dv1)
+    glEnableVertexAttribArray_(5);
+    glVertexAttribPointer_(5, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, du0)));
+    glVertexAttribDivisor_(5, 1);
 
     // ---- Динамический буфер (divisor=1, только освещение) ----
     glGenBuffers_(1, &vbo_dyn_);
@@ -329,6 +335,7 @@ void TerrainGL3::Shutdown() {
     if (fbo_)             { glDeleteFramebuffers_(1, &fbo_);             fbo_ = 0; }
     if (fbo_tex_)         { glDeleteTextures_(1, &fbo_tex_);             fbo_tex_ = 0; }
     if (atlas_tex_)       { glDeleteTextures_(1, &atlas_tex_);           atlas_tex_ = 0; }
+    if (dirt_atlas_tex_)  { glDeleteTextures_(1, &dirt_atlas_tex_);      dirt_atlas_tex_ = 0; }
     delete[] atlas_pixels_; atlas_pixels_ = nullptr;
     atlas_built_ = false;
     initialized_ = false;
@@ -512,6 +519,20 @@ void TerrainGL3::UpdateStaticTile(int32_t tx, int32_t ty, const GfxTerrainTile& 
 
     st.mode = static_cast<float>(tt.mode);
     st.dirt = static_cast<float>(tt.dirt_variant >= 0 ? tt.dirt_variant : -1);
+    if (tt.dirt_variant >= 0) {
+        int32_t dv = tt.dirt_variant & 3;
+        int32_t ts2 = tt.tileset;
+        if (ts2 < 0 || ts2 > 31) ts2 = 0;
+        int32_t slot = (ts2 * 4 + dv) & 127;   // 32 tileset × 4 варианта
+        int32_t dx = (slot % 32) * 32;
+        int32_t dy = (slot / 32) * 32;
+        float dw = dirt_atlas_w_ > 0 ? (float)dirt_atlas_w_ : 1024.0f;
+        float dh = dirt_atlas_h_ > 0 ? (float)dirt_atlas_h_ : 128.0f;
+        st.du0 = (float)dx / dw;
+        st.dv0 = (float)dy / dh;
+        st.du1 = (float)(dx + 32) / dw;
+        st.dv1 = (float)(dy + 32) / dh;
+    }
 
     static_tiles_[idx] = st;
 
@@ -694,6 +715,12 @@ void TerrainGL3::Flush() {
     }
     GLint tl_loc = glGetUniformLocation_(program_, "u_tile_light");
     if (tl_loc >= 0) glUniform1i_(tl_loc, 1);
+    glActiveTexture_(GL_TEXTURE2);
+    if (dirt_atlas_tex_ != 0) {
+        glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
+    }
+    GLint dirt_loc = glGetUniformLocation_(program_, "u_dirt_atlas");
+    if (dirt_loc >= 0) glUniform1i_(dirt_loc, 2);
     GLint tl_size_loc = glGetUniformLocation_(program_, "u_tile_light_size");
     if (tl_size_loc >= 0) {
         glUniform2f_(tl_size_loc, (float)tile_light_w_, (float)tile_light_h_);
@@ -750,6 +777,8 @@ void TerrainGL3::Flush() {
 
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture_(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture_(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture_(GL_TEXTURE0);
     glBindVertexArray_(0);
@@ -896,6 +925,55 @@ void TerrainGL3::BuildAtlas() {
                   GL_RGBA, GL_UNSIGNED_BYTE, atlas_pixels_);
 
     glBindTexture_(GL_TEXTURE_2D, 0);
+
+    // --- Отдельный атлас грязи (scorched overlay): 32 tileset × 4 варианта,
+    //     каждый 32×32, индексы прогнаны через палитру соответствующего tileset
+    //     (CPU CopyIndexedSkip0 затем рисует их палитрой g_TerPalettes[ter_type]).
+    {
+        const int32_t dw = 32 * 32, dh = 4 * 32;   // 1024 × 128
+        std::vector<uint8_t> dirt_px((size_t)dw * dh * 4u, 0);
+        if (g_TerDirtBmp && g_TerDirtBmp->pdata) {
+            const uint8_t* dirt_data = static_cast<const uint8_t*>(g_TerDirtBmp->GetData());
+            for (int32_t ts = 0; ts < 32; ts++) {
+                CBmp256* tile_bmp = g_ter_tiles(0, ts);
+                if (!tile_bmp || !tile_bmp->palette_data) continue;
+                uint8_t* pal = tile_bmp->palette_data;
+                for (int32_t v = 0; v < 4; v++) {
+                    const uint8_t* src = dirt_data + v * 0x400;
+                    int32_t slot = ts * 4 + v;
+                    int32_t ax = (slot % 32) * 32;
+                    int32_t ay = (slot / 32) * 32;
+                    for (int32_t y = 0; y < 32; y++) {
+                        for (int32_t x = 0; x < 32; x++) {
+                            uint8_t pi = src[y * 32 + x];
+                            if (pi == 0) continue;
+                            size_t di = ((size_t)(ay + y) * dw + (ax + x)) * 4u;
+                            dirt_px[di + 0] = pal[pi * 4 + 2];
+                            dirt_px[di + 1] = pal[pi * 4 + 1];
+                            dirt_px[di + 2] = pal[pi * 4 + 0];
+                            dirt_px[di + 3] = 255;
+                        }
+                    }
+                }
+            }
+        }
+        if (dirt_atlas_tex_ != 0) {
+            glDeleteTextures_(1, &dirt_atlas_tex_);
+            dirt_atlas_tex_ = 0;
+        }
+        glGenTextures_(1, &dirt_atlas_tex_);
+        glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei_(GL_UNPACK_ALIGNMENT, 4);
+        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, dw, dh, 0,
+                      GL_RGBA, GL_UNSIGNED_BYTE, dirt_px.data());
+        glBindTexture_(GL_TEXTURE_2D, 0);
+        dirt_atlas_w_ = dw;
+        dirt_atlas_h_ = dh;
+    }
 
     atlas_built_ = true;
     atlas_filled_count_ = 32 * 4 * 16; // 2048 subtiles
