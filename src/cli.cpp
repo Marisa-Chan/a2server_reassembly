@@ -58,8 +58,8 @@ bool ParseInt32(const std::string& s, int32_t* out) {
     }
     char* end = nullptr;
     errno = 0;
-    long val = std::strtol(s.c_str(), &end, 10);
-    if (errno == ERANGE || end == s.c_str() || *end != '\0') {
+    int64_t val = std::strtoll(s.c_str(), &end, 10);
+    if (errno == ERANGE || end == s.c_str() || *end != '\0' || val < INT32_MIN || val > INT32_MAX) {
         return false;
     }
     *out = static_cast<int32_t>(val);

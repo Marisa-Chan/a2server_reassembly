@@ -197,10 +197,10 @@ TEST(LoginRateLimiter_PruneExpiredRemovesStaleEntries) {
 class ClLoginRateLimitFixture {
 public:
     bool saved_auto_register = false;
-    unsigned long saved_proto_ver = 15;
-    unsigned long saved_max_attempts = 3;
-    unsigned long saved_ban_seconds = 60;
-    unsigned long saved_window_seconds = 300;
+    uint32_t saved_proto_ver = 15;
+    uint32_t saved_max_attempts = 3;
+    uint32_t saved_ban_seconds = 60;
+    uint32_t saved_window_seconds = 300;
     std::string saved_ip_filter_file;
     bool wsa_ok = false;
 

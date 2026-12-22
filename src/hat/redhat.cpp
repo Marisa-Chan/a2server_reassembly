@@ -45,7 +45,7 @@ DWORD ExceptionHandler(struct _EXCEPTION_POINTERS *info) {
                 info->ExceptionRecord->ExceptionFlags);
 
         Printf(LOG_Error, "BEGIN STACK TRACE: 0x%08Xh <= ", info->ExceptionRecord->ExceptionAddress);
-        unsigned long stebp = *(unsigned long*)(info->ContextRecord->Ebp);
+        uint32_t stebp = *reinterpret_cast<uint32_t*>(info->ContextRecord->Ebp);
         while (true) {
             bool bad_ebp = false;
             if(stebp & 3) bad_ebp = true;
@@ -53,8 +53,8 @@ DWORD ExceptionHandler(struct _EXCEPTION_POINTERS *info) {
 
             if(bad_ebp) break;
 
-            Printf(LOG_Error, "%08Xh <= ", *(unsigned long*)(stebp+4));
-            stebp = *(unsigned long*)(stebp);
+            Printf(LOG_Error, "%08Xh <= ", *reinterpret_cast<uint32_t*>(stebp+4));
+            stebp = *reinterpret_cast<uint32_t*>(stebp);
         }
         Printf(LOG_Error, "END STACK TRACE\n");
         

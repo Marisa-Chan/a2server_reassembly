@@ -13,7 +13,7 @@
 namespace {
 
 struct ScopedHatLogCapture {
-    unsigned long prev_level;
+    uint32_t prev_level;
     std::string prev_log_file;
     std::vector<std::string> lines;
 
@@ -22,7 +22,7 @@ struct ScopedHatLogCapture {
         Config::LogFile.clear();
         Config::LogLevel = LOG_Trivial;
         SetHatLogCallback(
-            [this](unsigned long /*level*/, const std::string& line) {
+            [this](uint32_t /*level*/, const std::string& line) {
                 this->lines.push_back(line);
             },
             false);

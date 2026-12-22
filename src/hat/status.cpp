@@ -67,9 +67,9 @@ void ST_GenStatus()
 
         if(inf.ServerCaps & SERVER_CAP_DETAILED_INFO)
         {
-            unsigned long tme = inf.Time;
-            unsigned long tm_h = tme / 3600;
-            unsigned long tm_m = tme / 60 - tm_h * 60;
+            uint32_t tme = inf.Time;
+            uint32_t tm_h = tme / 3600;
+            uint32_t tm_m = tme / 60 - tm_h * 60;
             status += Format("  <map_time>%u:%02u</map_time>\n", tm_h, tm_m);
             status += Format("  <servermode>%u</servermode>\n", inf.ServerMode);
         }

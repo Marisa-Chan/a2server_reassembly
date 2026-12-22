@@ -59,7 +59,7 @@
 namespace {
 // Netlog direction tag for a CLlDriver TCP socket, by peer port: the HAT
 // listens on 8000 (clients) / 7999 (servers), game servers on 8001+.
-long netlog_peer_port(SOCKET s) {
+int32_t netlog_peer_port(SOCKET s) {
     sockaddr_in peer;
     socklen_t sl = sizeof(peer);
     if (getpeername(s, (sockaddr*)&peer, &sl) == 0) {
@@ -3094,7 +3094,7 @@ int CLlDriver::RecvThreadTcp(A2NetSock* sock) {
                 sock->current_buffer->datasz = sock->current_buffer->pos;
                 XorData(sock->current_buffer->buf, sock->current_buffer->datasz);
                 {
-                    long peer_port = netlog_peer_port(sock->socket);
+                    int32_t peer_port = netlog_peer_port(sock->socket);
 #ifdef A2CLIENT
                     netlog::frame(peer_port == 8000 ? "HAT->C" : "SRV->C", peer_port,
                                   &sock->current_buffer->full_data,
@@ -3355,7 +3355,7 @@ int CLlDriver::SendDataTcp(A2NetSock* sock, NetPacketBuffer* buffer) {
     int sendlen = -1;
     if (sock->socket != INVALID_SOCKET) {
 #if defined(A2CLIENT) || defined(A2TANGAR_HAT)
-        long peer_port = netlog_peer_port(sock->socket);
+        int32_t peer_port = netlog_peer_port(sock->socket);
 #ifdef A2CLIENT
         netlog::frame(peer_port == 8000 ? "C->HAT" : "C->SRV", peer_port,
                       &buffer->full_data, len, "snd");

@@ -9,62 +9,62 @@
 
 struct sEffect
 {
-    unsigned long Id, Id2;
-    unsigned long Value, Value2;
+    uint32_t Id, Id2;
+    uint32_t Value, Value2;
 };
 
 struct sItem
 {
-    unsigned long Id;
-    unsigned long Price;
+    uint32_t Id;
+    uint32_t Price;
     bool IsMagic;
-    unsigned long Count;
+    uint32_t Count;
     std::vector<sEffect> Effects;
 };
 
 class Character
 {
     public:
-        unsigned long
-            MonstersKills,
-            PlayersKills,
-            Frags,
-            Deaths,
-            Money,
-            Spells,
-            ActiveSpell,
-            ExpFireBlade,
-            ExpWaterAxe,
-            ExpAirBludgeon,
-            ExpEarthPike,
-            ExpAstralShooting,
-            Id1, Id2, HatId;
-        unsigned char
-            MainSkill,
-            Flags,
-            Color,
-            Picture,
-            Body,
-            Reaction,
-            Mind,
-            Spirit,
-            Sex;
+        uint32_t
+            MonstersKills = 0,
+            PlayersKills = 0,
+            Frags = 0,
+            Deaths = 0,
+            Money = 0,
+            Spells = 0,
+            ActiveSpell = 0,
+            ExpFireBlade = 0,
+            ExpWaterAxe = 0,
+            ExpAirBludgeon = 0,
+            ExpEarthPike = 0,
+            ExpAstralShooting = 0,
+            Id1 = 0, Id2 = 0, HatId = 0;
+        uint8_t
+            MainSkill = 0,
+            Flags = 0,
+            Color = 0,
+            Picture = 0,
+            Body = 0,
+            Reaction = 0,
+            Mind = 0,
+            Spirit = 0,
+            Sex = 0;
         std::string
             Nick, Clan;
         std::vector<sItem>
             Bag, Dress;
 
-        bool Bad;
+        bool Bad = false;
         std::string BadString;
 
-        void DecryptSection(char* buf, unsigned long len, unsigned long key);
+        void DecryptSection(char* buf, uint32_t len, uint32_t key);
         void LoadFromFile(std::string filename);
-        void LoadFromBuffer(char* buf, unsigned long len);
+        void LoadFromBuffer(char* buf, uint32_t len);
         void Error(std::string);
         // сохранение не используется
 
-        char* Section55555555;
-        uint32_t Size55555555;
+        char* Section55555555 = nullptr;
+        uint32_t Size55555555 = 0;
 };
 
 #endif // CHARACTER_HPP_INCLUDED

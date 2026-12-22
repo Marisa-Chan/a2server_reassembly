@@ -17,9 +17,9 @@ public:
     std::filesystem::path root_dir;
     std::vector<HatServer*> saved_servers;
     std::string saved_base_dir;
-    unsigned long saved_login_max_failed = 3;
-    unsigned long saved_login_ban_seconds = 60;
-    unsigned long saved_login_window_seconds = 300;
+    uint32_t saved_login_max_failed = 3;
+    uint32_t saved_login_ban_seconds = 60;
+    uint32_t saved_login_window_seconds = 300;
 
     ConfigTestFixture() {
         this->saved_servers = Servers;

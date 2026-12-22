@@ -121,10 +121,10 @@ bool CL_TransferProcess(Client* conn);
 
 void CLCMD_Kick(Client* conn, uint8_t message);
 bool CLCMD_SendCharacterList(Client* conn);
-bool CLCMD_SendCharacter(Client* conn, unsigned long id1, unsigned long id2);
+bool CLCMD_SendCharacter(Client* conn, uint32_t id1, uint32_t id2);
 bool CLCMD_SendServerList(Client* conn);
-bool CLCMD_SendNicknameResult(Client* conn, unsigned long result);
-bool CLCMD_EnterSuccess(Client* conn, unsigned long id1, unsigned long id2);
-bool CLCMD_SendReconnect(Client* conn, unsigned long id1, unsigned long id2, std::string addr);
+bool CLCMD_SendNicknameResult(Client* conn, uint32_t result);
+bool CLCMD_EnterSuccess(Client* conn, uint32_t id1, uint32_t id2);
+bool CLCMD_SendReconnect(Client* conn, uint32_t id1, uint32_t id2, std::string addr);
 
 #endif // CLIENT_HPP_INCLUDED

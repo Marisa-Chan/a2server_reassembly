@@ -205,7 +205,7 @@ void hex(const char* dir, const void* data, size_t len, const char* fmt, ...) {
     va_end(args);
 }
 
-void frame(const char* dir, long peer_port, const void* framedata, size_t len, const char* fmt, ...) {
+void frame(const char* dir, int32_t peer_port, const void* framedata, size_t len, const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
     GameSink().WithLockedPrefix(dir, [&](FILE* f) {
@@ -214,7 +214,7 @@ void frame(const char* dir, long peer_port, const void* framedata, size_t len, c
         uint8_t pkt_num = len >= 8 ? frame_bytes[7] : 0;
 
         std::vfprintf(f, fmt, args);
-        std::fprintf(f, " port=%ld frame=%u%c\n", peer_port, static_cast<unsigned>(payload_len),
+        std::fprintf(f, " port=%d frame=%u%c\n", peer_port, static_cast<unsigned>(payload_len),
                      pkt_num ? '*' : ' ');
 
         if (payload_len > 0 && 8 + static_cast<size_t>(payload_len) <= len) {

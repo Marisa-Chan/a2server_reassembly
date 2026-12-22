@@ -118,8 +118,8 @@ bool HatRunner::Initialize(std::string* error_out) {
     }
 
     SetHatLogCallback(
-        [this](unsigned long level, const std::string& line) {
-            this->RecordLog(static_cast<uint32_t>(level), line);
+        [this](uint32_t level, const std::string& line) {
+            this->RecordLog(level, line);
         },
         this->options_.echo_console);
 

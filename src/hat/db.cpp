@@ -11,12 +11,12 @@
 
 namespace db {
 
-long int Result::GetInt(const std::string& field) const {
+int32_t Result::GetInt(const std::string& field) const {
     std::string str = this->GetString(field);
     if (str.empty() || !CheckInt(str)) {
         return -1;
     }
-    return StrToInt(str);
+    return static_cast<int32_t>(StrToInt(str));
 }
 
 int64_t Result::GetInt64(const std::string& field) const {

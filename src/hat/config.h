@@ -13,28 +13,28 @@
 namespace Config
 {
     extern std::string ControlDirectory;
-    extern unsigned long ControlRescanDelay;
+    extern uint32_t ControlRescanDelay;
     extern std::string LogFile;
-    extern unsigned long LogLevel;
+    extern uint32_t LogLevel;
     extern bool UseSHA1;
     extern bool AutoRegister;
-    extern unsigned long HatID;
-    extern unsigned long HatIDSoftcore;
-    extern unsigned long HatIDSandbox;
+    extern uint32_t HatID;
+    extern uint32_t HatIDSoftcore;
+    extern uint32_t HatIDSandbox;
 
     extern std::string HatAddress;
-    extern unsigned short HatPort;
+    extern uint16_t HatPort;
     extern std::string IHatAddress;
-    extern unsigned short IHatPort;
-    extern unsigned long ProtocolVersion;
-    extern unsigned long AcceptBacklog;
-    extern unsigned long SendTimeout;
-    extern unsigned long RecvTimeout;
-    extern unsigned long ClientTimeout;
-    extern unsigned long ClientActiveTimeout;
-    extern unsigned long LoginMaxFailedAttempts;
-    extern unsigned long LoginBanSeconds;
-    extern unsigned long LoginFailureWindowSeconds;
+    extern uint16_t IHatPort;
+    extern uint32_t ProtocolVersion;
+    extern uint32_t AcceptBacklog;
+    extern uint32_t SendTimeout;
+    extern uint32_t RecvTimeout;
+    extern uint32_t ClientTimeout;
+    extern uint32_t ClientActiveTimeout;
+    extern uint32_t LoginMaxFailedAttempts;
+    extern uint32_t LoginBanSeconds;
+    extern uint32_t LoginFailureWindowSeconds;
 
     extern std::string PathPlayernum;
     extern std::string PathStatus;

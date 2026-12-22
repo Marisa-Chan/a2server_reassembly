@@ -43,7 +43,7 @@ TEST(MergedControlEnvelopeHandlesAuthUpdateAndShutdown) {
         inner << static_cast<uint32_t>(SERVER_CAP_DETAILED_INFO | SERVER_CAP_FIXED_MAPLIST);
         Packet outer = WrapControl(inner);
         CHECK(SV_Control(&conn, outer));
-        CHECK_EQUAL(static_cast<unsigned long>(SERVER_CAP_DETAILED_INFO | SERVER_CAP_FIXED_MAPLIST),
+        CHECK_EQUAL(static_cast<uint32_t>(SERVER_CAP_DETAILED_INFO | SERVER_CAP_FIXED_MAPLIST),
                     srv.Info.ServerCaps);
     }
 

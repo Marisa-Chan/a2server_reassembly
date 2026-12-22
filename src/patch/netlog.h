@@ -26,7 +26,7 @@ void hex(const char* dir, const void* data, size_t len, const char* fmt, ...);
 // `framedata` points at the full frame ([pos:u16][pad:u16][cmode:u8]
 // [csize:u16][pkt_num:u8] + payload), `len` = total frame bytes.
 // `peer` identifies the remote end (used for direction labels).
-void frame(const char* dir, long peer_port, const void* framedata, size_t len, const char* fmt, ...);
+void frame(const char* dir, int32_t peer_port, const void* framedata, size_t len, const char* fmt, ...);
 
 // Connection event: "EVT <what> sock=0x.. peer=ip:port".
 void conn(const char* what, uint64_t sock, const char* peer_ip, int peer_port);

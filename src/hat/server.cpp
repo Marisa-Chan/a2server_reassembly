@@ -49,10 +49,10 @@ HatServer* SV_FindServerForLogin(const std::string& peer_addr, uint32_t server_i
     return nullptr;
 }
 
-unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned long id2, std::string login, std::string nickname, unsigned char sex)
+uint32_t SV_TryClient(ServerConnection* conn, uint32_t id1, uint32_t id2, std::string login, std::string nickname, uint8_t sex)
 {
     char* data = NULL;
-    unsigned long size = 0;
+    uint32_t size = 0;
 
     std::string nickname1 = nickname;
     std::string nickname2;
@@ -351,7 +351,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
     p_chrlen = obsb.size();
 
     bool p__locked_hat, p__locked;
-    unsigned long p__id1, p__id2;
+    uint32_t p__id1, p__id2;
     ServerIDType p__srvid;
 
     if(!Login_GetLocked(p_logname, p__locked_hat, p__locked, p__id1, p__id2, p__srvid))
@@ -387,7 +387,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
     }
 
     if(should_save && !Login_SetCharacter(p_logname, p_id1, p_id2, p_chrlen, p_chrdata, chr.Nick, p__srvid))
-        Printf(LOG_Error, "[DB] Error: Login_SetCharacter(\"%s\", %u, %u, %u, %08X, \"%s\").\n", p_logname.c_str(), p_id1, p_id2, p_chrlen, p_chrdata, chr.Nick.c_str());
+        Printf(LOG_Error, "[DB] Error: Login_SetCharacter(\"%s\", %u, %u, %u, %p, \"%s\").\n", p_logname.c_str(), p_id1, p_id2, p_chrlen, static_cast<void*>(p_chrdata), chr.Nick.c_str());
     else
     {
         Printf(LOG_Info, "[SV] Received character \"%s\" for login \"%s\" from server ID %u.\n", chr.Nick.c_str(), p_logname.c_str(), conn->ID);
@@ -416,7 +416,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
                 }
             }
             if (removed_player) {
-                conn->Parent->Info.PlayerCount = static_cast<unsigned long>(conn->Parent->Info.Players.size());
+                conn->Parent->Info.PlayerCount = static_cast<uint32_t>(conn->Parent->Info.Players.size());
             }
         }
     }
@@ -663,7 +663,7 @@ void SV_DisconnectPending()
 
 void Net_ProcessServers()
 {
-    unsigned long now = GetTicksMs();
+    uint32_t now = GetTicksMs();
     for (auto it = PendingServerConnections.begin(); it != PendingServerConnections.end();) {
         ServerConnection* conn = *it;
         if (conn == nullptr) {

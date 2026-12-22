@@ -4,9 +4,9 @@
 
 struct Session
 {
-    unsigned long ID1;
-    unsigned long ID2;
-    unsigned long Value;
+    uint32_t ID1;
+    uint32_t ID2;
+    uint32_t Value;
 };
 
 std::vector<Session> Sessions;
@@ -22,18 +22,18 @@ void SESSION_Unlock()
     SessionsMutex.unlock();
 }
 
-void SESSION_AddLogin(unsigned long id1, unsigned long id2)
+void SESSION_AddLogin(uint32_t id1, uint32_t id2)
 {
     SESSION_DelLogin(id1, id2);
 
     Session s;
     s.ID1 = id1;
     s.ID2 = id2;
-    s.Value = 0xFFFFFFFF;
+    s.Value = 0xFFFFFFFFu;
     Sessions.push_back(s);
 }
 
-void SESSION_SetLogin(unsigned long id1, unsigned long id2, unsigned long value)
+void SESSION_SetLogin(uint32_t id1, uint32_t id2, uint32_t value)
 {
     for(std::vector<Session>::iterator it = Sessions.begin(); it != Sessions.end(); ++it)
     {
@@ -42,9 +42,9 @@ void SESSION_SetLogin(unsigned long id1, unsigned long id2, unsigned long value)
     }
 }
 
-unsigned long SESSION_GetLogin(unsigned long id1, unsigned long id2)
+uint32_t SESSION_GetLogin(uint32_t id1, uint32_t id2)
 {
-    unsigned long value = 0xFFFFFFFF;
+    uint32_t value = 0xFFFFFFFFu;
     for(std::vector<Session>::iterator it = Sessions.begin(); it != Sessions.end(); ++it)
     {
         Session& s = (*it);
@@ -57,7 +57,7 @@ unsigned long SESSION_GetLogin(unsigned long id1, unsigned long id2)
     return value;
 }
 
-void SESSION_DelLogin(unsigned long id1, unsigned long id2)
+void SESSION_DelLogin(uint32_t id1, uint32_t id2)
 {
     for(std::vector<Session>::iterator it = Sessions.begin(); it != Sessions.end(); )
     {

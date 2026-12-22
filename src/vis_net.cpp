@@ -681,7 +681,7 @@ void VisNetDlg::CachePlayerRows() {
     char* comp_name = new char[0x14];
     netdlg_selected_name = comp_name;
     comp_name[0] = '-';
-    unsigned long name_size = 0x11;
+    DWORD name_size = 0x11;
     GetComputerNameA(comp_name + 1, &name_size);
     strcat(comp_name, "-");
 

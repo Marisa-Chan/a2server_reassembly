@@ -15,9 +15,9 @@ bool Login::LoadFromFile(std::string filename)
         if(this->Password[i] == 0)
             this->Password.erase(i);
     f_temp.seekg(0x104);
-    unsigned long cnt = 0;
+    uint32_t cnt = 0;
     f_temp.read((char*)&cnt, 4);
-    for(unsigned long i = 0; i < cnt; i++)
+    for(uint32_t i = 0; i < cnt; i++)
     {
         RawCharacter rchr;
         rchr.IsCreated = false;
@@ -28,16 +28,16 @@ bool Login::LoadFromFile(std::string filename)
         this->RawCharacters.push_back(rchr);
     }
     f_temp.seekg(0x188);
-    unsigned long sizes[16];
+    uint32_t sizes[16];
     memset(sizes, 0, sizeof(sizes));
-    for(unsigned long i = 0; i < cnt; i++)
+    for(uint32_t i = 0; i < cnt; i++)
     {
         f_temp.read((char*)&this->RawCharacters[i].Size, 4);
     }
     f_temp.seekg(0x234);
-    for(unsigned long i = 0; i < cnt; i++)
+    for(uint32_t i = 0; i < cnt; i++)
     {
-        unsigned long siz = this->RawCharacters[i].Size;
+        uint32_t siz = this->RawCharacters[i].Size;
         if(!siz) continue;
         if(siz > 0x0FFFFF)
         {
@@ -63,11 +63,11 @@ bool Login::LoadFromFile(std::string filename)
     f_temp.read((char*)&this->LockedSID1, 4);
     f_temp.read((char*)&this->LockedSID2, 4);
     f_temp.seekg(0x1C8);
-    unsigned long lock = 0, ban = 0;
+    uint32_t lock = 0, ban = 0;
     f_temp.read((char*)&lock, 4);
     f_temp.read((char*)&ban, 4);
-    this->Locked = (lock);
-    this->Banned = (ban);
+    this->Locked = (lock != 0);
+    this->Banned = (ban != 0);
     f_temp.close();
     return true;
 }
@@ -92,7 +92,7 @@ void Login::SaveToFile(std::string filename)
     std::ofstream f_temp;
     f_temp.open(filename.c_str(), std::ios::out | std::ios::binary);
     if(!f_temp.is_open()) return;
-    unsigned long sig = 0x12ED34FB;
+    uint32_t sig = 0x12ED34FB;
     char* u = new char[0x234];
     memset(u, 0, 0x234);
     f_temp.write(u, 0x234);
@@ -101,7 +101,7 @@ void Login::SaveToFile(std::string filename)
     f_temp.write((char*)&sig, 4);
     f_temp.write(this->Password.c_str(), this->Password.length()+1); // with last \0
     f_temp.seekp(0x104);
-    unsigned long cnt = this->RawCharacters.size();
+    uint32_t cnt = static_cast<uint32_t>(this->RawCharacters.size());
     f_temp.write((char*)&cnt, 4);
     for(std::vector<RawCharacter>::iterator i = this->RawCharacters.begin(); i != this->RawCharacters.end(); ++i)
     {
@@ -128,7 +128,8 @@ void Login::SaveToFile(std::string filename)
     f_temp.write((char*)&this->LockedSID1, 4);
     f_temp.write((char*)&this->LockedSID2, 4);
     f_temp.seekp(0x1C8);
-    unsigned long lock = this->Locked, ban = this->Banned;
+    uint32_t lock = this->Locked ? 1u : 0u;
+    uint32_t ban = this->Banned ? 1u : 0u;
     f_temp.write((char*)&lock, 4);
     f_temp.write((char*)&ban, 4);
     f_temp.close();
@@ -143,9 +144,9 @@ Login::~Login()
 }
 
 bool Login_Create(std::string login, std::string password);
-bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long size, char* data, std::string nickname, ServerIDType srvid);
+bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t size, char* data, std::string nickname, ServerIDType srvid);
 bool Login_SetIPF(std::string login, std::string ipf);
-bool Login_SetLocked(std::string login, bool locked_hat, bool locked, unsigned long id1, unsigned long id2, ServerIDType srvid);
+bool Login_SetLocked(std::string login, bool locked_hat, bool locked, uint32_t id1, uint32_t id2, ServerIDType srvid);
 #include "utils.h"
 
 void LGN_DBConvert(std::string directory)
@@ -160,7 +161,7 @@ void LGN_DBConvert(std::string directory)
             DirectoryEntry ent;
             while(cdir.Read(ent))
             {
-                unsigned long chars = 0;
+                uint32_t chars = 0;
                 if(ent.name[0] != LoginL[i]) continue;
                 std::string ext = ent.name;
                 size_t wh = ext.find_last_of('.');
@@ -209,12 +210,12 @@ void LGN_DBConvert(std::string directory)
                     else Printf(LOG_Info, "[CB] Added IP filter for login %s.\n", login.c_str());
                 }
 
-                for(unsigned long j = 0; j < lgn.Characters.size(); j++)
+                for(size_t j = 0; j < lgn.Characters.size(); j++)
                 {
                     char* data = NULL;
-                    unsigned long size = 0;
+                    uint32_t size = 0;
 
-                    for(unsigned long k = 0; k < lgn.RawCharacters.size(); k++)
+                    for(size_t k = 0; k < lgn.RawCharacters.size(); k++)
                     {
                         if(lgn.RawCharacters[k].Id1 == lgn.Characters[j].Id1 &&
                            lgn.RawCharacters[k].Id2 == lgn.Characters[j].Id2)

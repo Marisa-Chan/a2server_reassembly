@@ -17,7 +17,7 @@ static bool g_winsock_initialized = false;
 
 bool Net_InitEx(bool init_winsock, std::string* error_out) {
     Printf(LOG_Info,
-           "[tcp:hat] Net_InitEx (pid=%u): initializing TCP/IP (server_listen=\"%s:%u\", client_listen=\"%s:%u\", backlog=%lu, init_winsock=%d)\n",
+           "[tcp:hat] Net_InitEx (pid=%u): initializing TCP/IP (server_listen=\"%s:%u\", client_listen=\"%s:%u\", backlog=%u, init_winsock=%d)\n",
            A2GetCurrentPid(),
            Config::IHatAddress.c_str(),
            static_cast<unsigned int>(Config::IHatPort),

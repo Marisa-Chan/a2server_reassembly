@@ -168,7 +168,7 @@ SOCKET SOCK_Listen(std::string addr, unsigned short port,
         if (wsa_error_out != nullptr) {
             *wsa_error_out = err;
         }
-        Printf(LOG_Error, "[tcp:%s] SOCK_Listen: listen(%s, backlog=%lu, socket=0x%llx) failed: %s\n",
+        Printf(LOG_Error, "[tcp:%s] SOCK_Listen: listen(%s, backlog=%u, socket=0x%llx) failed: %s\n",
                tag,
                SOCK_FormatAddr(&local).c_str(),
                Config::AcceptBacklog,
@@ -181,7 +181,7 @@ SOCKET SOCK_Listen(std::string addr, unsigned short port,
     sockaddr_in bound = local;
     socklen_t bound_len = sizeof(bound);
     getsockname(out, (sockaddr*)&bound, &bound_len);
-    Printf(LOG_Info, "[tcp:%s] SOCK_Listen: listening on %s (socket=0x%llx, backlog=%lu)\n",
+    Printf(LOG_Info, "[tcp:%s] SOCK_Listen: listening on %s (socket=0x%llx, backlog=%u)\n",
            tag,
            SOCK_FormatAddr(&bound).c_str(),
            static_cast<unsigned long long>(out),
@@ -223,7 +223,7 @@ SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label) {
     return client;
 }
 
-int SOCK_SendPacket(SOCKET socket, Packet& packet, unsigned long protover)
+int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover)
 {
     uint8_t* data = NULL;
     uint32_t size;
@@ -235,7 +235,7 @@ int SOCK_SendPacket(SOCKET socket, Packet& packet, unsigned long protover)
     return 0;
 }
 
-int SOCK_ReceivePacket(SOCKET socket, Packet& packet, unsigned long protover)
+int SOCK_ReceivePacket(SOCKET socket, Packet& packet, uint32_t protover)
 {
     packet.Reset();
     uint32_t origin = 0xFFFFFFFFu;
@@ -277,7 +277,7 @@ namespace IPFilter
 {
     void IPAddress::FromString(std::string str)
     {
-        unsigned long mask;
+        uint32_t mask;
 
         if(str.length() == 40) // uuid
         {
@@ -320,9 +320,9 @@ namespace IPFilter
         Addr <<= 8;
         Addr |= oc_4;
         Address = addr[0];
-        unsigned long lmask = 0;
-        for(unsigned long i = 0; i < mask; i++)
-            lmask |= (1 << (31-i));
+        uint32_t lmask = 0;
+        for(uint32_t i = 0; i < mask; i++)
+            lmask |= (1u << (31 - i));
         Masked = Addr & lmask;
         Mask = lmask;
     }
@@ -427,7 +427,7 @@ void SOCK_SetBlocking(SOCKET socket, bool /*blocking*/)
     A2SetNonBlocking(socket, true);
 }
 
-bool SOCK_WaitEvent(SOCKET socket, unsigned long timeout)
+bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout)
 {
     fd_set fd;
     timeval tv;

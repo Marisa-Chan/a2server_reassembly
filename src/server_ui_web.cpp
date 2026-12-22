@@ -860,7 +860,7 @@ std::string WebServerUI::HandleGetLogs(const std::string& query) const {
     }
 
     char* end = nullptr;
-    unsigned long idx = std::strtoul(tab.c_str(), &end, 10);
+    uint64_t idx = std::strtoull(tab.c_str(), &end, 10);
     ServerRunner* tenant = (!tab.empty() && end != tab.c_str() && *end == '\0')
         ? this->host_.GetTenant(static_cast<size_t>(idx))
         : nullptr;

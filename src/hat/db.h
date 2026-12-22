@@ -16,7 +16,7 @@ public:
     virtual bool NextRow() = 0;
 
     virtual std::string GetString(const std::string& field) const = 0;
-    long int GetInt(const std::string& field) const;
+    int32_t GetInt(const std::string& field) const;
     int64_t GetInt64(const std::string& field) const;
 };
 

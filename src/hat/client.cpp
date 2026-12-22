@@ -253,7 +253,7 @@ bool CL_ServerProcess(Client* conn)
         return false;
     }
 
-    unsigned long result = SESSION_GetLogin(conn->SessionID1, conn->SessionID2);
+    uint32_t result = SESSION_GetLogin(conn->SessionID1, conn->SessionID2);
     if(result == 0xFFFFFFFF) return true;
 
     SESSION_DelLogin(conn->SessionID1, conn->SessionID2);
@@ -330,8 +330,8 @@ bool CL_ServerProcess(Client* conn)
     Printf(LOG_Info, "[CL] %s (%s) - Character \"%s\" entered server ID %u.\n", conn->HisAddr.c_str(), conn->Login.c_str(), conn->SessionNickname.c_str(), conn->SessionServer->Number);
 
     bool l_muted = false;
-    unsigned long l_muted_date;
-    unsigned long l_muted_unmutedate;
+    uint32_t l_muted_date;
+    uint32_t l_muted_unmutedate;
     std::string l_reason;
     if (!Login_GetMuted(conn->Login, l_muted, l_muted_date, l_muted_unmutedate, l_reason))
     {
@@ -339,7 +339,7 @@ bool CL_ServerProcess(Client* conn)
         l_muted = false;
     }
 
-    if (l_muted && l_muted_unmutedate > static_cast<unsigned long>(time(NULL)))
+    if (l_muted && l_muted_unmutedate > static_cast<uint32_t>(time(NULL)))
     {
         Printf(LOG_Info, "[CL] %s (%s) - Character should be muted (reason: %s).\n", conn->HisAddr.c_str(), conn->Login.c_str(), l_reason.c_str());
         SLCMD_MutePlayer(conn->SessionServer, conn->Login, l_muted_unmutedate);
@@ -729,7 +729,7 @@ bool CL_Login(Client* conn, Packet& pack)
     }
 
     bool l_locked_hat, l_locked;
-    unsigned long l_id1, l_id2;
+    uint32_t l_id1, l_id2;
     ServerIDType l_srvid;
     if(!Login_GetLocked(s_login, l_locked_hat, l_locked, l_id1, l_id2, l_srvid))
     {
@@ -738,10 +738,10 @@ bool CL_Login(Client* conn, Packet& pack)
         return false;
     }
 
-    unsigned long ban_time, unban_time;
+    uint32_t ban_time, unban_time;
     std::string ban_reason;
     bool ban_active;
-    unsigned long ctime = static_cast<unsigned long>(time(NULL));
+    uint32_t ctime = static_cast<uint32_t>(time(NULL));
     if(!Login_GetBanned(s_login, ban_active, ban_time, unban_time, ban_reason))
     {
         Printf(LOG_Error, "[DB] Error: Login_GetBanned(\"%s\", <banned>, <date_ban>, <date_unban>, <reason>).\n", s_login.c_str());
@@ -852,7 +852,7 @@ bool CL_Login(Client* conn, Packet& pack)
                 }
 
                 char* c_data = NULL;
-                unsigned long c_size = 0;
+                uint32_t c_size = 0;
                 std::string c_nickname;
                 if(!Login_GetCharacter(s_login, l_id1, l_id2, c_size, c_data, c_nickname) || !c_data)
                 {
@@ -1039,7 +1039,7 @@ bool CLCMD_SendCharacterList(Client* conn)
     return (SOCK_SendPacket(conn->Socket, pack, conn->Version) == 0);
 }
 
-bool CLCMD_SendCharacter(Client* conn, unsigned long id1, unsigned long id2)
+bool CLCMD_SendCharacter(Client* conn, uint32_t id1, uint32_t id2)
 {
     if(conn->IsBot)
     {
@@ -1048,7 +1048,7 @@ bool CLCMD_SendCharacter(Client* conn, unsigned long id1, unsigned long id2)
     }
 
     char* data;
-    unsigned long size;
+    uint32_t size;
     std::string nickname;
 
     if(!Login_GetCharacter(conn->Login, id1, id2, size, data, nickname, (conn->GameMode == 2)) || !data)
@@ -1102,7 +1102,7 @@ bool CLCMD_SendServerList(Client* conn)
     Packet pack;
     pack << (uint8_t)0xCD;
     std::string list = "";
-    unsigned long totalcnt = 0, currentcnt = 0;
+    uint32_t totalcnt = 0, currentcnt = 0;
     for(std::vector<HatServer*>::iterator it = Servers.begin(); it != Servers.end(); ++it)
     {
         totalcnt++;
@@ -1122,9 +1122,9 @@ bool CLCMD_SendServerList(Client* conn)
         std::string map_name = srv->Info.MapName;
         if(srv->Info.ServerCaps & SERVER_CAP_DETAILED_INFO)
         {
-            unsigned long tme = srv->Info.Time;
-            unsigned long tm_h = tme / 3600;
-            unsigned long tm_m = tme / 60 - tm_h * 60;
+            uint32_t tme = srv->Info.Time;
+            uint32_t tm_h = tme / 3600;
+            uint32_t tm_m = tme / 60 - tm_h * 60;
             //unsigned long tm_s = tme - (tm_h * 3600 + tm_m * 60);
             srv_name = Format("[%u:%02u] %s", tm_h, tm_m, srv_name.c_str());
 
@@ -1226,7 +1226,7 @@ uint32_t CheckNickname_creation(std::string nickname, int hatId, bool secondary)
     if (nickname[nickname.length()-1] == '|')
         return P_WRONG_NAME;
 
-    unsigned long result = 0;
+    uint32_t result = 0;
 
     bool has_solo_prefix = (nickname[0] == '@' || nickname[0] == '_' || nickname[0] == '!');
     size_t digit_pos = has_solo_prefix ? 1 : 0;
@@ -1303,7 +1303,7 @@ uint32_t CheckNickname(std::string nickname, int hatId, bool secondary)
     if(nickname[nickname.length()-1] == '|')
         return P_WRONG_NAME;
 
-    unsigned long result = 0;
+    uint32_t result = 0;
     if(w < 3 && !secondary) result = P_SHORT_NAME;
     else if(w > 10 && !secondary) result = P_BAD_CHARACTER;
     else
@@ -1498,7 +1498,7 @@ bool CL_EnterServer(Client* conn, Packet& pack)
     delete[] p_srvname_c;
 
     bool l_locked_hat, l_locked;
-    unsigned long l_id1, l_id2;
+    uint32_t l_id1, l_id2;
     ServerIDType l_srvid;
     if(!Login_GetLocked(conn->Login, l_locked_hat, l_locked, l_id1, l_id2, l_srvid))
     {
@@ -1872,13 +1872,13 @@ bool CL_CheckNickname(Client* conn, Packet& pack)
 
     // This packet is sent from the character creation screen, so use the same strict
     // rules (latin letters only, no cyrillic) as in CL_EnterServer, not the legacy ones.
-    unsigned long result = CheckNickname_creation(nickname, conn->HatID);
+    uint32_t result = CheckNickname_creation(nickname, conn->HatID);
     if(result) Printf(LOG_Error, "[CL] %s (%s) - Nickname \"%s\" rejected.\n", conn->HisAddr.c_str(), conn->Login.c_str(), nickname.c_str());
 
     return CLCMD_SendNicknameResult(conn, result);
 }
 
-bool CLCMD_SendNicknameResult(Client* conn, unsigned long result)
+bool CLCMD_SendNicknameResult(Client* conn, uint32_t result)
 {
     Packet pack;
     pack << (uint8_t)0xDF;
@@ -1905,7 +1905,7 @@ bool CL_DeleteCharacter(Client* conn, Packet& pack)
 
     std::string nickname;
     char* data = NULL;
-    unsigned long size;
+    uint32_t size;
     if(!Login_GetCharacter(conn->Login, id1, id2, size, data, nickname) || !data)
     {
         if(data) delete[] data;
@@ -1927,7 +1927,7 @@ bool CL_DeleteCharacter(Client* conn, Packet& pack)
     return true;
 }
 
-bool CLCMD_EnterSuccess(Client* conn, unsigned long id1, unsigned long id2)
+bool CLCMD_EnterSuccess(Client* conn, uint32_t id1, uint32_t id2)
 {
     Packet pack;
     pack << (uint8_t)0xD0;
@@ -1936,7 +1936,7 @@ bool CLCMD_EnterSuccess(Client* conn, unsigned long id1, unsigned long id2)
     return (SOCK_SendPacket(conn->Socket, pack, conn->Version) == 0);
 }
 
-bool CLCMD_SendReconnect(Client* conn, unsigned long id1, unsigned long id2, std::string addr)
+bool CLCMD_SendReconnect(Client* conn, uint32_t id1, uint32_t id2, std::string addr)
 {
     Packet pack;
     pack << (uint8_t)0xDA;

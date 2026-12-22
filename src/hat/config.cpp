@@ -10,28 +10,28 @@
 namespace Config
 {
     std::string ControlDirectory = "ctl";
-    unsigned long ControlRescanDelay = 2500;
+    uint32_t ControlRescanDelay = 2500;
     std::string LogFile = "redhat.log";
-    unsigned long LogLevel = LOG_Trivial; // all messages
+    uint32_t LogLevel = LOG_Trivial; // all messages
     bool UseSHA1 = true;
     bool AutoRegister = false;
-    unsigned long HatID = 1000;
-    unsigned long HatIDSoftcore = 2000;
-    unsigned long HatIDSandbox = 3000;
+    uint32_t HatID = 1000;
+    uint32_t HatIDSoftcore = 2000;
+    uint32_t HatIDSandbox = 3000;
 
     std::string HatAddress = "0.0.0.0";
-    unsigned short HatPort = 8000;
+    uint16_t HatPort = 8000;
     std::string IHatAddress = "0.0.0.0";
-    unsigned short IHatPort = 7999;
-    unsigned long ProtocolVersion = 15;
-    unsigned long AcceptBacklog = 64;
-    unsigned long SendTimeout = 15;
-    unsigned long RecvTimeout = 15;
-    unsigned long ClientTimeout = 5;
-    unsigned long ClientActiveTimeout = 60;
-    unsigned long LoginMaxFailedAttempts = 3;
-    unsigned long LoginBanSeconds = 60;
-    unsigned long LoginFailureWindowSeconds = 300;
+    uint16_t IHatPort = 7999;
+    uint32_t ProtocolVersion = 15;
+    uint32_t AcceptBacklog = 64;
+    uint32_t SendTimeout = 15;
+    uint32_t RecvTimeout = 15;
+    uint32_t ClientTimeout = 5;
+    uint32_t ClientActiveTimeout = 60;
+    uint32_t LoginMaxFailedAttempts = 3;
+    uint32_t LoginBanSeconds = 60;
+    uint32_t LoginFailureWindowSeconds = 300;
 
     std::string PathPlayernum = "playernum.txt";
     std::string PathStatus = "playerstat.xml";
@@ -157,11 +157,11 @@ bool ParseHostPort(const std::string& value, uint16_t default_port, std::string*
         if (!CheckInt(port_str)) {
             return false;
         }
-        unsigned long parsed = StrToInt(port_str);
+        uint32_t parsed = StrToInt(port_str);
         if (parsed == 0 || parsed > 65535) {
             return false;
         }
-        port = static_cast<uint32_t>(parsed);
+        port = parsed;
     }
     *host_out = host;
     *port_out = static_cast<uint16_t>(port);
@@ -351,7 +351,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
     if(!f_cfg.is_open()) return false;
 
     string line;
-    unsigned long lnid = 0;
+    uint32_t lnid = 0;
     std::string section = "root";
 
     std::unique_ptr<HatServer> srv;

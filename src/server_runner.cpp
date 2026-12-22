@@ -347,8 +347,8 @@ std::string ServerRunner::SelectCurrentMap() const {
 }
 
 bool ServerRunner::StartServerSession() {
-    Printf("[tcp] ServerRunner (pid=%lu, server_id=%u): initializing TCP/IP (ip_address=\"%s\", max_players=%u)",
-           static_cast<unsigned long>(A2GetCurrentPid()),
+    Printf("[tcp] ServerRunner (pid=%u, server_id=%u): initializing TCP/IP (ip_address=\"%s\", max_players=%u)",
+           A2GetCurrentPid(),
            this->director_.server_config.server_id,
            this->director_.server_config.ip_address.c_str(),
            this->director_.server_config.max_players);
@@ -365,8 +365,8 @@ bool ServerRunner::StartServerSession() {
     if (this->director_.ll_driver.StartServer(this->director_.server_config.max_players,
                                               this->director_.server_config.server_name.c_str(),
                                               &addr) == 0) {
-        Printf("Error: Error initializing TCP/IP connection (pid=%lu, server_id=%u, ip_address=\"%s\", max_players=%u, reset_provider=%d)",
-               static_cast<unsigned long>(A2GetCurrentPid()),
+        Printf("Error: Error initializing TCP/IP connection (pid=%u, server_id=%u, ip_address=\"%s\", max_players=%u, reset_provider=%d)",
+               A2GetCurrentPid(),
                this->director_.server_config.server_id,
                this->director_.server_config.ip_address.c_str(),
                this->director_.server_config.max_players,

@@ -17,8 +17,8 @@ struct MainCharacterParameters {
 };
 
 struct PatchConfig {
-    unsigned long max_skill = 110;              // Vanilla (V): 100; SOFTCORE default
-    unsigned long max_exp_on_skill = 35742360;  // V: 13779612
+    uint32_t max_skill = 110;              // Vanilla (V): 100; SOFTCORE default
+    uint32_t max_exp_on_skill = 35742360;  // V: 13779612
 
     uint32_t ExceptionCount = 0;
 

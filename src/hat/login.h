@@ -11,8 +11,8 @@
 
 struct CharacterInfo
 {
-    unsigned long ID1;
-    unsigned long ID2;
+    uint32_t ID1;
+    uint32_t ID2;
 };
 
 bool Login_Initialize();
@@ -25,12 +25,12 @@ bool Login_Create(std::string login, std::string password);
 bool Login_Delete(std::string login);
 bool Login_GetPassword(std::string login, std::string& password);
 bool Login_SetPassword(std::string login, std::string password);
-bool Login_SetLocked(std::string login, bool locked_hat, bool locked, unsigned long id1, unsigned long id2, ServerIDType srvid);
-bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, unsigned long& id1, unsigned long& id2, ServerIDType& srvid);
-bool Login_SetBanned(std::string login, bool banned, unsigned long date_ban, unsigned long date_unban, std::string reason);
-bool Login_GetBanned(std::string login, bool& banned, unsigned long& date_ban, unsigned long& date_unban, std::string& reason);
-bool Login_SetMuted(std::string login, bool muted, unsigned long date_mute, unsigned long date_unmute, std::string reason);
-bool Login_GetMuted(std::string login, bool& muted, unsigned long& date_mute, unsigned long& date_unmute, std::string& reason);
+bool Login_SetLocked(std::string login, bool locked_hat, bool locked, uint32_t id1, uint32_t id2, ServerIDType srvid);
+bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, uint32_t& id1, uint32_t& id2, ServerIDType& srvid);
+bool Login_SetBanned(std::string login, bool banned, uint32_t date_ban, uint32_t date_unban, std::string reason);
+bool Login_GetBanned(std::string login, bool& banned, uint32_t& date_ban, uint32_t& date_unban, std::string& reason);
+bool Login_SetMuted(std::string login, bool muted, uint32_t date_mute, uint32_t date_unmute, std::string reason);
+bool Login_GetMuted(std::string login, bool& muted, uint32_t& date_mute, uint32_t& date_unmute, std::string& reason);
 struct CharacterProgress
 {
     uint8_t completed_circles = 0;
@@ -38,13 +38,13 @@ struct CharacterProgress
     uint64_t collected_treasures = 0;
 };
 
-bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long size, char* data, std::string nickname, ServerIDType srvid);
-bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, CCharacter& character);
-bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long& size, char*& data, std::string& nickname, bool genericId = false, CharacterProgress* progress = nullptr);
-bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2);
+bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t size, char* data, std::string nickname, ServerIDType srvid);
+bool Login_GetCharacter(std::string login, uint32_t id1, uint32_t id2, CCharacter& character);
+bool Login_GetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t& size, char*& data, std::string& nickname, bool genericId = false, CharacterProgress* progress = nullptr);
+bool Login_DelCharacter(std::string login, uint32_t id1, uint32_t id2);
 bool Login_Exists(std::string login);
 bool Login_NickExists(std::string nickname, int hatId);
-bool Login_CharExists(std::string login, unsigned long id1, unsigned long id2, bool onlyNormal = false);
+bool Login_CharExists(std::string login, uint32_t id1, uint32_t id2, bool onlyNormal = false);
 bool Login_GetCharacterList(std::string login, std::vector<CharacterInfo>& info, int hatId);
 bool Login_GetIPF(std::string login, std::string& ipf);
 bool Login_SetIPF(std::string login, std::string ipf);

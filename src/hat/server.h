@@ -32,25 +32,25 @@ struct ServerPlayer
 {
     std::string Nickname;
     std::string Login;
-    unsigned long Id1;
-    unsigned long Id2;
+    uint32_t Id1;
+    uint32_t Id2;
     bool Connected;
     std::string IPAddress;
 };
 
 struct ServerInfo
 {
-    unsigned long ServerCaps;
+    uint32_t ServerCaps;
 
-    unsigned long Time;
+    uint32_t Time;
     std::string MapName;
-    unsigned long MapWidth;
-    unsigned long MapHeight;
-    unsigned long MapLevel;
-    unsigned long PlayerCount;
+    uint32_t MapWidth;
+    uint32_t MapHeight;
+    uint32_t MapLevel;
+    uint32_t PlayerCount;
     std::string Address;
-    unsigned long GameMode;
-    unsigned long ServerMode;
+    uint32_t GameMode;
+    uint32_t ServerMode;
 
     std::vector<ServerPlayer> Players;
     std::vector<std::string> Locked;
@@ -61,12 +61,12 @@ struct HatServer;
 struct ServerConnection
 {
     SOCKET Socket;
-    unsigned long Flags;
-    unsigned long Version;
+    uint32_t Flags;
+    uint32_t Version;
     ServerIDType ID;
     std::string PeerAddr;
     uint16_t PeerPort;
-    unsigned long ConnectTime;
+    uint32_t ConnectTime;
 
     bool Active;
 
@@ -101,7 +101,7 @@ bool SV_Initialized20(ServerConnection* conn, Packet& pack);
 bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack);
 bool SV_ConfirmClient(ServerConnection* conn, Packet& pack);
 bool SV_RejectClient(ServerConnection* conn, Packet& pack);
-unsigned long SV_TryClient(ServerConnection* conn, unsigned long id1, unsigned long id2, std::string login, std::string nickname, unsigned char sex);
+uint32_t SV_TryClient(ServerConnection* conn, uint32_t id1, uint32_t id2, std::string login, std::string nickname, uint8_t sex);
 
 bool SVCMD_Welcome(ServerConnection* conn);
 bool SVCMD_ReceivedCharacter(ServerConnection* conn, std::string login);

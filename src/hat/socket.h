@@ -7,16 +7,6 @@
 #include "packet.h"
 #include "serialize.h"
 
-#ifdef _WIN32
-#if !defined ( _BSDTYPES_DEFINED )
-typedef unsigned char	u_char;
-typedef unsigned short	u_short;
-typedef unsigned int	u_int;
-typedef unsigned long	u_long;
-#define _BSDTYPES_DEFINED
-#endif
-#endif
-
 #define SERR_NOTCREATED INVALID_SOCKET
 #define SERR_CONNECTION_LOST   100
 #define SERR_TIMEOUT           101
@@ -32,20 +22,20 @@ SOCKET SOCK_Connect(std::string address, unsigned short port, unsigned short loc
 SOCKET SOCK_Listen(std::string address, unsigned short port,
                    const char* label = "hat", int32_t* wsa_error_out = nullptr);
 SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label = "hat");
-int SOCK_SendPacket(SOCKET socket, Packet& packet, unsigned long protover);
-int SOCK_ReceivePacket(SOCKET socket, Packet& packet, unsigned long protover);
+int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover);
+int SOCK_ReceivePacket(SOCKET socket, Packet& packet, uint32_t protover);
 void SOCK_Destroy(SOCKET socket);
 void SOCK_SetBlocking(SOCKET socket, bool blocking);
-bool SOCK_WaitEvent(SOCKET socket, unsigned long timeout);
+bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout);
 
 namespace IPFilter
 {
     struct IPAddress
     {
         std::string Address;
-        unsigned long Addr;
-        unsigned long Masked;
-        unsigned long Mask;
+        uint32_t Addr;
+        uint32_t Masked;
+        uint32_t Mask;
 
         void FromString(std::string str);
     };

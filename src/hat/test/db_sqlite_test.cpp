@@ -9,6 +9,7 @@
 #include "UnitTest++.h"
 
 #include "../CCharacter.h"
+#include "../character.h"
 #include "../checkpoint.h"
 #include "../circle.h"
 #include "../config.h"
@@ -61,8 +62,8 @@ TEST(Sqlite_LoginLifecycleAndEscaping) {
     CHECK(Login_SetLocked(login, true, true, 111, 222, HARD));
     bool locked_hat = false;
     bool locked = false;
-    unsigned long id1 = 0;
-    unsigned long id2 = 0;
+    uint32_t id1 = 0;
+    uint32_t id2 = 0;
     ServerIDType srvid = UNDEFINED;
     CHECK(Login_GetLocked(login, locked_hat, locked, id1, id2, srvid));
     CHECK(locked_hat);
@@ -78,8 +79,8 @@ TEST(Sqlite_LoginLifecycleAndEscaping) {
     // Ban & mute with quotes and backslashes.
     CHECK(Login_SetBanned(login, true, 1000, 2000, "ban'reason\\1"));
     bool banned = false;
-    unsigned long d1 = 0;
-    unsigned long d2 = 0;
+    uint32_t d1 = 0;
+    uint32_t d2 = 0;
     std::string reason;
     CHECK(Login_GetBanned(login, banned, d1, d2, reason));
     CHECK(banned);
@@ -187,7 +188,7 @@ TEST(Sqlite_CharacterRoundTripWithBinaryBlobs) {
     CHECK(chr.SaveToStream(strm));
     auto& buf = strm.GetBuffer();
 
-    CHECK(Login_SetCharacter("alice", 1001, 2002, static_cast<unsigned long>(buf.size()), reinterpret_cast<char*>(buf.data()), chr.Nick, EASY));
+    CHECK(Login_SetCharacter("alice", 1001, 2002, static_cast<uint32_t>(buf.size()), reinterpret_cast<char*>(buf.data()), chr.Nick, EASY));
     CHECK(Login_CharExists("alice", 1001, 2002, true));
     CHECK(Login_NickExists("hero", static_cast<int>(Config::HatID)));
 
@@ -209,7 +210,7 @@ TEST(Sqlite_CharacterRoundTripWithBinaryBlobs) {
     CHECK(loaded.Section40A40A40.GetBuffer() == std::vector<uint8_t>(72, 0));
 
     // Binary overload of Login_GetCharacter.
-    unsigned long raw_size = 0;
+    uint32_t raw_size = 0;
     char* raw_data = nullptr;
     std::string raw_nick;
     CHECK(Login_GetCharacter("alice", 1001, 2002, raw_size, raw_data, raw_nick, false));
@@ -356,7 +357,7 @@ TEST(Sqlite_LowerCp866) {
     CHECK(chr.SaveToStream(strm));
     auto& buf = strm.GetBuffer();
 
-    CHECK(Login_SetCharacter("cyruser", 55, 66, static_cast<unsigned long>(buf.size()), reinterpret_cast<char*>(buf.data()), upper_nick, EASY));
+    CHECK(Login_SetCharacter("cyruser", 55, 66, static_cast<uint32_t>(buf.size()), reinterpret_cast<char*>(buf.data()), upper_nick, EASY));
     CHECK(Login_NickExists(upper_nick, static_cast<int>(Config::HatID)));
     CHECK(Login_NickExists(lower_nick, static_cast<int>(Config::HatID)));
 }
@@ -496,6 +497,68 @@ TEST(Sqlite_InitAutoCreatesTablesAndParentDir) {
     SQL_Close();
     CHECK(SQL_Init());
     CHECK(Login_Exists("auto_user"));
+}
+
+TEST(Character_LoadFromBufferRoundTripsWithCCharacter) {
+    CCharacter src;
+    src.Id1 = 1001;
+    src.Id2 = 2002;
+    src.HatId = 1000;
+    src.UnknownValue1 = 1;
+    src.UnknownValue2 = 2;
+    src.UnknownValue3 = 3;
+    src.Nick = "Hero";
+    src.Clan = "ClanX";
+    src.Picture = 2;
+    src.Sex = 0;
+    src.MainSkill = 1;
+    src.Flags = 0;
+    src.Color = 1;
+    src.MonstersKills = 1234;
+    src.PlayersKills = 56;
+    src.Frags = 78;
+    src.Deaths = 9;
+    src.Money = 987654;
+    src.Spells = 0;
+    src.ActiveSpell = 0;
+    src.Body = 30;
+    src.Reaction = 31;
+    src.Mind = 32;
+    src.Spirit = 33;
+    src.ExpFireBlade = 100000;
+    src.ExpWaterAxe = 200000;
+    src.ExpAirBludgeon = 300000;
+    src.ExpEarthPike = 400000;
+    src.ExpAstralShooting = 500000;
+    src.Bag = Login_UnserializeItems("[0,0,0,1]");
+    src.Dress = Login_UnserializeItems("[0,0,40,12];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1]");
+
+    BinaryStream bs;
+    CHECK(src.SaveToStream(bs));
+    std::vector<uint8_t> bytes = bs.GetBuffer();
+
+    Character parsed;
+    parsed.LoadFromBuffer(reinterpret_cast<char*>(bytes.data()), static_cast<uint32_t>(bytes.size()));
+    CHECK(!parsed.Bad);
+    CHECK_EQUAL(1001u, parsed.Id1);
+    CHECK_EQUAL(2002u, parsed.Id2);
+    CHECK_EQUAL(1000u, parsed.HatId);
+    CHECK_EQUAL("Hero", parsed.Nick);
+    CHECK_EQUAL("ClanX", parsed.Clan);
+    CHECK_EQUAL(1234u, parsed.MonstersKills);
+    CHECK_EQUAL(56u, parsed.PlayersKills);
+    CHECK_EQUAL(78u, parsed.Frags);
+    CHECK_EQUAL(9u, parsed.Deaths);
+    CHECK_EQUAL(987654u, parsed.Money);
+    CHECK_EQUAL(30, static_cast<int>(parsed.Body));
+    CHECK_EQUAL(31, static_cast<int>(parsed.Reaction));
+    CHECK_EQUAL(32, static_cast<int>(parsed.Mind));
+    CHECK_EQUAL(33, static_cast<int>(parsed.Spirit));
+    CHECK_EQUAL(100000u, parsed.ExpFireBlade);
+    CHECK_EQUAL(200000u, parsed.ExpWaterAxe);
+    CHECK_EQUAL(300000u, parsed.ExpAirBludgeon);
+    CHECK_EQUAL(400000u, parsed.ExpEarthPike);
+    CHECK_EQUAL(500000u, parsed.ExpAstralShooting);
 }
 
 } // namespace

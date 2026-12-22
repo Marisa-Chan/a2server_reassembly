@@ -18,7 +18,7 @@
 #define LOG_Info            5
 #define LOG_Trivial         6
 
-inline unsigned long StrToInt(const std::string& what) {
+inline uint32_t StrToInt(const std::string& what) {
     return StrToUInt(what);
 }
 
@@ -45,31 +45,31 @@ protected:
     DIR* directory;
 };
 
-using HatLogCallback = std::function<void(unsigned long level, const std::string& formatted_line)>;
+using HatLogCallback = std::function<void(uint32_t level, const std::string& formatted_line)>;
 void SetHatLogCallback(HatLogCallback cb, bool echo_stdout = true);
 
 namespace hat_detail {
-void PrintfC(unsigned long level, const char* format, ...);
-void PrintfTC(unsigned long level, const char* format, ...);
+void PrintfC(uint32_t level, const char* format, ...);
+void PrintfTC(uint32_t level, const char* format, ...);
 }
 
 template <typename... Args>
-inline void Printf(unsigned long level, const char* format, Args&&... args) {
+inline void Printf(uint32_t level, const char* format, Args&&... args) {
     hat_detail::PrintfC(level, format, std::forward<Args>(args)...);
 }
 
 template <typename... Args>
-inline void Printf(unsigned long level, const std::string& format, Args&&... args) {
+inline void Printf(uint32_t level, const std::string& format, Args&&... args) {
     hat_detail::PrintfC(level, format.c_str(), std::forward<Args>(args)...);
 }
 
 template <typename... Args>
-inline void PrintfT(unsigned long level, const char* format, Args&&... args) {
+inline void PrintfT(uint32_t level, const char* format, Args&&... args) {
     hat_detail::PrintfTC(level, format, std::forward<Args>(args)...);
 }
 
 template <typename... Args>
-inline void PrintfT(unsigned long level, const std::string& format, Args&&... args) {
+inline void PrintfT(uint32_t level, const std::string& format, Args&&... args) {
     hat_detail::PrintfTC(level, format.c_str(), std::forward<Args>(args)...);
 }
 

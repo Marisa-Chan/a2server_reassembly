@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,8 +25,8 @@ std::string TrimRight(const std::string& what, bool (callback)(char) = IsWhitesp
 std::string Trim(const std::string& what, bool (callback)(char) = IsWhitespace);
 std::string ToLower(const std::string& what);
 std::string ToUpper(const std::string& what);
-unsigned long StrToUInt(const std::string& what);
-unsigned long HexToInt(const std::string& what);
+uint32_t StrToUInt(const std::string& what);
+uint32_t HexToInt(const std::string& what);
 float StrToFloat(const std::string& what);
 bool StrToBool(const std::string& what);
 bool CheckInt(const std::string& what);

@@ -103,14 +103,14 @@ std::string ToUpper(const std::string& what) {
     return ret;
 }
 
-unsigned long StrToUInt(const std::string& what) {
-    unsigned int retval = 0;
+uint32_t StrToUInt(const std::string& what) {
+    uint32_t retval = 0;
     sscanf(what.c_str(), "%u", &retval);
     return retval;
 }
 
-unsigned long HexToInt(const std::string& what) {
-    unsigned int retval = 0;
+uint32_t HexToInt(const std::string& what) {
+    uint32_t retval = 0;
     sscanf(what.c_str(), "%X", &retval);
     return retval;
 }

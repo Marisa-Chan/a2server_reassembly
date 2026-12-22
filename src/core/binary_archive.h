@@ -159,33 +159,29 @@ public:
     }
 
     // Primitive streaming (little-endian).
-    BinaryArchive& operator<<(char v)               { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(signed char v)        { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(unsigned char v)      { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(short v)              { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(unsigned short v)     { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(int v)                { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(unsigned int v)       { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(long v)               { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(unsigned long v)      { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(long long v)          { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(unsigned long long v) { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(float v)              { this->Write(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator<<(double v)             { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(char v)      { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(int8_t v)    { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(uint8_t v)   { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(int16_t v)   { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(uint16_t v)  { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(int32_t v)   { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(uint32_t v)  { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(int64_t v)   { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(uint64_t v)  { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(float v)     { this->Write(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator<<(double v)    { this->Write(&v, sizeof(v)); return *this; }
 
-    BinaryArchive& operator>>(char& v)               { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(signed char& v)        { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(unsigned char& v)      { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(short& v)              { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(unsigned short& v)     { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(int& v)                { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(unsigned int& v)       { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(long& v)               { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(unsigned long& v)      { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(long long& v)          { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(unsigned long long& v) { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(float& v)              { this->ReadExact(&v, sizeof(v)); return *this; }
-    BinaryArchive& operator>>(double& v)             { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(char& v)     { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(int8_t& v)   { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(uint8_t& v)  { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(int16_t& v)  { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(uint16_t& v) { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(int32_t& v)  { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(uint32_t& v) { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(int64_t& v)  { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(uint64_t& v) { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(float& v)    { this->ReadExact(&v, sizeof(v)); return *this; }
+    BinaryArchive& operator>>(double& v)   { this->ReadExact(&v, sizeof(v)); return *this; }
 
     // MFC WriteCount / ReadCount (32-bit CArchive wire format).
     void WriteCount(uint32_t count) {

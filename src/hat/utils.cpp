@@ -71,7 +71,7 @@ std::mutex g_hat_printf_mutex;
 HatLogCallback g_hat_log_callback;
 bool g_hat_echo_stdout = true;
 
-void EmitHatLog(unsigned long level, const std::string& out)
+void EmitHatLog(uint32_t level, const std::string& out)
 {
     HatLogCallback cb;
     {
@@ -113,7 +113,7 @@ void SetHatLogCallback(HatLogCallback cb, bool echo_stdout)
 
 namespace hat_detail {
 
-void PrintfC(unsigned long level, const char* format, ...)
+void PrintfC(uint32_t level, const char* format, ...)
 {
     if (Config::LogLevel < level || format == nullptr) {
         return;
@@ -145,7 +145,7 @@ void PrintfC(unsigned long level, const char* format, ...)
     EmitHatLog(level, std::string(ts) + line);
 }
 
-void PrintfTC(unsigned long level, const char* format, ...)
+void PrintfTC(uint32_t level, const char* format, ...)
 {
     if (Config::LogLevel < level || format == nullptr) {
         return;

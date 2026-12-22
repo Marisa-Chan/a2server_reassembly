@@ -240,7 +240,7 @@ bool Login_SetPassword(std::string login, std::string password)
     return true;
 }
 
-bool Login_SetLocked(std::string login, bool locked_hat, bool locked, unsigned long id1, unsigned long id2, ServerIDType srvid)
+bool Login_SetLocked(std::string login, bool locked_hat, bool locked, uint32_t id1, uint32_t id2, ServerIDType srvid)
 {
     //Printf("Login_SetLocked()\n");
     if(!SQL_CheckConnected()) return false;
@@ -272,7 +272,7 @@ bool Login_SetLocked(std::string login, bool locked_hat, bool locked, unsigned l
     return true;
 }
 
-bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, unsigned long& id1, unsigned long& id2, ServerIDType& srvid)
+bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, uint32_t& id1, uint32_t& id2, ServerIDType& srvid)
 {
     //Printf("Login_GetLocked()\n");
     if(!SQL_CheckConnected()) return false;
@@ -302,7 +302,7 @@ bool Login_GetLocked(std::string login, bool& locked_hat, bool& locked, unsigned
     }
 }
 
-bool Login_SetBanned(std::string login, bool banned, unsigned long date_ban, unsigned long date_unban, std::string reason)
+bool Login_SetBanned(std::string login, bool banned, uint32_t date_ban, uint32_t date_unban, std::string reason)
 {
     //Printf("Login_SetBanned()\n");
     if(!SQL_CheckConnected()) return false;
@@ -334,7 +334,7 @@ bool Login_SetBanned(std::string login, bool banned, unsigned long date_ban, uns
     return true;
 }
 
-bool Login_GetBanned(std::string login, bool& banned, unsigned long& date_ban, unsigned long& date_unban, std::string& reason)
+bool Login_GetBanned(std::string login, bool& banned, uint32_t& date_ban, uint32_t& date_unban, std::string& reason)
 {
     //Printf("Login_GetBanned()\n");
     if(!SQL_CheckConnected()) return false;
@@ -363,7 +363,7 @@ bool Login_GetBanned(std::string login, bool& banned, unsigned long& date_ban, u
     }
 }
 
-bool Login_SetMuted(std::string login, bool muted, unsigned long date_mute, unsigned long date_unmute, std::string reason)
+bool Login_SetMuted(std::string login, bool muted, uint32_t date_mute, uint32_t date_unmute, std::string reason)
 {
     //Printf("Login_SetMuted()\n");
     if(!SQL_CheckConnected()) return false;
@@ -395,7 +395,7 @@ bool Login_SetMuted(std::string login, bool muted, unsigned long date_mute, unsi
     return true;
 }
 
-bool Login_GetMuted(std::string login, bool& muted, unsigned long& date_mute, unsigned long& date_unmute, std::string& reason)
+bool Login_GetMuted(std::string login, bool& muted, uint32_t& date_mute, uint32_t& date_unmute, std::string& reason)
 {
     //Printf("Login_GetMuted()\n");
     if(!SQL_CheckConnected()) return false;
@@ -557,7 +557,7 @@ static int DiscordRoleNumber(const std::string& roles) {
     return number;
 }
 
-bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long size, char* data, std::string nickname, ServerIDType srvid)
+bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t size, char* data, std::string nickname, ServerIDType srvid)
 {
     //Printf("Login_SetCharacter()\n");
     if(!SQL_CheckConnected()) return false; // Check if SQL connection is active
@@ -909,7 +909,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
  * @return true if the character data was successfully retrieved, false otherwise.
  */
 // Called for operations like sending data over the network or saving it in a compact form.
-bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long& size, char*& data, std::string& nickname, bool genericId, CharacterProgress* progress)
+bool Login_GetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t& size, char*& data, std::string& nickname, bool genericId, CharacterProgress* progress)
 {
     //Printf("Login_GetCharacter()\n");
 
@@ -1066,7 +1066,7 @@ bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2,
  */
 // Called to get direct access to character attributes.
 // It returns a populated CCharacter object that can be manipulated or accessed within the application.
-bool Login_GetCharacter(std::string login, unsigned long id1, unsigned long id2, CCharacter& character)
+bool Login_GetCharacter(std::string login, uint32_t id1, uint32_t id2, CCharacter& character)
 {
     // Check if SQL connection is active
     if(!SQL_CheckConnected()) return false;
@@ -1263,7 +1263,7 @@ static bool CircleNickIsFree(const CCharacter& chr, int target_circle) {
     return true;
 }
 
-bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
+bool Login_DelCharacter(std::string login, uint32_t id1, uint32_t id2)
 {
     //Printf("Login_DelCharacter()\n");
     if(!SQL_CheckConnected()) return false;
@@ -1310,7 +1310,7 @@ bool Login_DelCharacter(std::string login, unsigned long id1, unsigned long id2)
     }
 }
 
-bool Login_CharExists(std::string login, unsigned long id1, unsigned long id2, bool onlyNormal)
+bool Login_CharExists(std::string login, uint32_t id1, uint32_t id2, bool onlyNormal)
 {
     //Printf("Login_CharExists()\n");
     if(!SQL_CheckConnected()) return false;
