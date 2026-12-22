@@ -3005,6 +3005,25 @@ uint32_t Humanoid::RecalcExperience() {
     return this->worth;
 }
 
+#ifdef A2TANGAR_HAT
+// Bonus for every completed circle, in any order:
+// 1st +10%, 2nd +15%, 3rd +20% ... 7th +40% (+175% for all seven).
+static int CompletedCircleBonusPercent(const Unit* unit) {
+    const PlayerInfo* pi = PI_Get(unit->pOwner);
+    if (pi == nullptr) {
+        return 0;
+    }
+
+    int percent = 0;
+    for (int i = 1; i <= 7; ++i) {
+        if ((pi->CompletedCircles & (1u << (i - 1))) != 0) {
+            percent += 5 + 5 * i;
+        }
+    }
+    return percent;
+}
+#endif
+
 // 530745 (client: 51c507)
 void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
     #ifndef A2CLIENT
@@ -3035,7 +3054,9 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
             eff_sphere = this->hit_values.physical_damage_type;
         }
         if (eff_sphere != this->main_sphere && eff_sphere != 5 && eff_sphere != 0 && circle::Circle(this) != 0) {
-            new_exp = static_cast<uint32_t>(new_exp * circle::ExperienceMultiplier(this));
+            // Current circle bonus plus the completed circles bonus.
+            const double circle_mult = circle::ExperienceMultiplier(this) + CompletedCircleBonusPercent(this) / 100.0;
+            new_exp = static_cast<uint32_t>(new_exp * circle_mult);
         }
 
         const int32_t server_id = g_Director->config.ServerID;
