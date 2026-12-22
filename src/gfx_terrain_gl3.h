@@ -134,15 +134,6 @@ public:
     void QueueDistort(int32_t x, int32_t y, const Rect& clip);
     void ApplyDistortRequests();
 
-    // Обратная совместимость: отрисовать тайл по полной структуре.
-    // Внутренне ищет или добавляет тайл в статический буфер.
-    void DrawTile(const GfxTerrainTile& t);
-
-    // Загрузить/обновить текстуру tile_light (FOW/видимость) для шейдера.
-    // data — массив uint8_t размером w*h, где 0 = светло, выше = темнее.
-    // Вызывать каждый кадр перед BeginFrame, если данные tile_light изменились.
-    void UpdateTileLight(const uint8_t* data, int32_t w, int32_t h);
-
     // Параметры солнца для самозатенения ландшафта.
     // sun_dir — направление солнца в экранном пространстве (нормализованный 2D-вектор).
     // sun_elev — возвышение солнца 0..1 (0 = горизонт, 1 = зенит).
@@ -167,7 +158,6 @@ private:
     void BuildAtlas();
     void Flush();
     void DrawGrid();
-    void ReadBackDirty(uint16_t* compose_buf, int32_t screen_w, int32_t screen_h);
 
     bool initialized_ = false;
     bool atlas_built_ = false;
@@ -257,17 +247,13 @@ private:
     GLuint fbo_tex_ = 0;
     GLuint atlas_tex_ = 0;
     GLuint dirt_atlas_tex_ = 0;    // отдельная текстура для оверлея скорченной грязи
-    GLuint tile_light_tex_ = 0;    // текстура tile_light (FOW/видимость), R8
     GLint  atlas_w_ = 0, atlas_h_ = 0;
     GLint  dirt_atlas_w_ = 0, dirt_atlas_h_ = 0;
-    GLint  tile_light_w_ = 0, tile_light_h_ = 0;
 
     int32_t screen_w_ = 0;
     int32_t screen_h_ = 0;
     int32_t fbo_w_ = 0, fbo_h_ = 0;
     Rect clip_;
-    int32_t atlas_filled_count_ = 0;   // кол-во заполненных слотов атласа (диагностика)
-    int32_t frame_instance_count_ = 0; // кол-во инстансов в текущем кадре (диагностика)
 
     // Host-side pixel buffer for building the terrain atlas.
     // Заполняется BuildAtlas(), затем загружается в atlas_tex_ via glTexSubImage2D.
@@ -316,7 +302,6 @@ private:
         Rect clip;
     };
     std::vector<DistortRequest> distort_requests_;
-    Rect dirty_;        // union of drawn tile rects (clipped to screen), для readback
 };
 
 TerrainGL3& GetTerrainGL3();

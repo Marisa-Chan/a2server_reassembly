@@ -18,7 +18,6 @@
 #include <cstring>
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -27,6 +26,7 @@
 
 #include "gfx.h"  // g_ter_tiles, g_TerDirtBmp, g_DeltaCLR, CGameBitmap, RGBQUAD
 #include "game_app.h"  // g_DistortMap (offsets/radius)
+#include "patch/tangar_log.h"
 
 // ---------------------------------------------------------------------------
 // Формула замены g_TerrainHelper
@@ -137,11 +137,9 @@ static const char* kTerrainFragmentShader =
     "out vec4 fragColor;\n"
     "uniform sampler2D u_atlas;      // RGB = исходный цвет пикселя, A = valid-флаг\n"
     "uniform sampler2D u_dirt_atlas; // RGB = грязь, A = idx != 0\n"
-    "uniform sampler2D u_tile_light; // R = tile_light (0..255, выше = темнее), FOW\n"
     "uniform vec2  u_screen;\n"
     "uniform vec4  u_clip;\n"
     "uniform vec3  u_delta;          // g_DeltaCLR r/g/b (0..255) — тонировка\n"
-    "uniform vec2  u_tile_light_size;\n"
     "uniform float u_shadow_strength; // сила самозатенения 0..1\n"
     "uniform float u_fow_pass;        // 1 = проход затемнения FOW поверх мира\n"
     "void main()\n"
@@ -424,7 +422,7 @@ static GLuint CompileShader(GLenum type, const char* src,
         getShaderiv(sh, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
         getShaderInfoLog(sh, len, nullptr, log.data());
-        fprintf(stderr, "[TerrainGL3] Shader compile failed (type=%u):\n%s\n", type, log.data());
+        log_format("[TerrainGL3] Shader compile failed (type=%u):\n%s\n", type, log.data());
         deleteShader(sh);
         return 0;
     }
@@ -451,7 +449,7 @@ static GLuint LinkProgram(GLuint vs, GLuint fs,
         getProgramiv(prog, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
         getProgramInfoLog(prog, len, nullptr, log.data());
-        fprintf(stderr, "[TerrainGL3] Program link failed:\n%s\n", log.data());
+        log_format("[TerrainGL3] Program link failed:\n%s\n", log.data());
         deleteProgram(prog);
         return 0;
     }
@@ -653,22 +651,6 @@ void TerrainGL3::DrawTileIndexed(int32_t tile_index, int32_t l0, int32_t l1, int
     dyn_tiles_.push_back(dt);
 }
 
-void TerrainGL3::DrawTile(const GfxTerrainTile& t) {
-    // Вычисляем индекс тайла из позиции x0 (тайл шириной 32).
-    // Это обратная совместимость со старым вызовом из vis_playing_area.cpp.
-    int32_t tile_x = t.x0 >> 5;  // x0 / 32
-    // ty мы не знаем из структуры, поэтому используем простой индекс по порядку вызова.
-    // В идеале вызывающий должен использовать DrawTileIndexed с правильным индексом.
-    // Здесь fallback: добавляем в конец статического буфера (неэффективно, но работает).
-    if (static_count_ == 0) {
-        // Нет статического буфера — используем старый путь (полный Instance).
-        // Для совместимости просто проигнорируем (не будет отрисовки).
-        return;
-    }
-    int32_t idx = tile_x;  // упрощение: предполагаем что x0/32 — это индекс в строке
-    DrawTileIndexed(idx, t.l0, t.l1, t.l2, t.l3);
-}
-
 void TerrainGL3::DrawFowTileIndexed(int32_t tile_index, int32_t t0, int32_t t1, int32_t t2, int32_t t3) {
     if (!initialized_) return;
     if (tile_index < 0 || tile_index >= static_count_) return;
@@ -754,12 +736,10 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
     fow_dyn_.clear();
     grid_verts_.clear();
     distort_requests_.clear();
-    // dirty_ НЕ сбрасываем — он нужен для readback на статических кадрах,
-    // когда DrawTile не добавляет новых инстансов.
 
     if (fbo_tex_ == 0 || fbo_w_ != screen_w_ || fbo_h_ != screen_h_) {
         if (fbo_tex_ != 0) {
-            glDeleteTextures(1, &fbo_tex_);
+            glDeleteTextures_(1, &fbo_tex_);
             glDeleteFramebuffers_(1, &fbo_);
             fbo_tex_ = 0; fbo_ = 0;
         }
@@ -797,7 +777,6 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
 }
 
 void TerrainGL3::Flush() {
-    frame_instance_count_ = static_cast<int32_t>(dyn_tiles_.size());
     if (dyn_tiles_.empty()) {
         // Даже без инстансов восстановить GL-состояние, иначе presenter
         // не сможет нарисовать compose_buf на весь экран (scissor/FBO
@@ -823,24 +802,12 @@ void TerrainGL3::Flush() {
     GLint atlas_loc = glGetUniformLocation_(program_, "u_atlas");
     if (atlas_loc >= 0) glUniform1i_(atlas_loc, 0);
 
-    // Tile light (FOW) текстура на блоке текстур 1
-    glActiveTexture_(GL_TEXTURE1);
-    if (tile_light_tex_ != 0) {
-        glBindTexture(GL_TEXTURE_2D, tile_light_tex_);
-    }
-    GLint tl_loc = glGetUniformLocation_(program_, "u_tile_light");
-    if (tl_loc >= 0) glUniform1i_(tl_loc, 1);
     glActiveTexture_(GL_TEXTURE2);
     if (dirt_atlas_tex_ != 0) {
         glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
     }
     GLint dirt_loc = glGetUniformLocation_(program_, "u_dirt_atlas");
     if (dirt_loc >= 0) glUniform1i_(dirt_loc, 2);
-    GLint tl_size_loc = glGetUniformLocation_(program_, "u_tile_light_size");
-    if (tl_size_loc >= 0) {
-        glUniform2f_(tl_size_loc, (float)tile_light_w_, (float)tile_light_h_);
-    }
-
     // Привязываем статический буфер тайлов (divisor=1, в порядке отрисовки).
     glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
     size_t static_bytes = frame_static_.size() * sizeof(StaticTile);
@@ -895,12 +862,11 @@ void TerrainGL3::Flush() {
         DrawGrid();
     }
 
-    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);           // unit 2 (dirt)
     glActiveTexture_(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    glActiveTexture_(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);           // unit 1
     glActiveTexture_(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);           // unit 0 (атлас тайлов)
     glBindVertexArray_(0);
     glUseProgram_(0);
     glBindFramebuffer_(GL_FRAMEBUFFER, 0);
@@ -988,6 +954,7 @@ void TerrainGL3::ApplyDistortRequests() {
     glPixelStorei_(GL_UNPACK_ALIGNMENT, 2);
     glTexImage2D_(GL_TEXTURE_2D, 0, GL_RG16I, radius, radius, 0,
                   GL_RG_INTEGER, GL_SHORT, offs.data());
+    glPixelStorei_(GL_UNPACK_ALIGNMENT, 4);
 
     // Копия текущего кадра (terrain + sprites + FOW) для сэмплинга.
     glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
@@ -1051,7 +1018,6 @@ Rect TerrainGL3::EndFrame(uint16_t* compose_buf, int32_t screen_w, int32_t scree
     // шейдерами во внутренний FBO.  Presenter сам заберет terrain_texture()
     // и покажет его на весь экран.
     Flush();
-    dirty_ = Rect();
     return Rect();
 }
 
@@ -1068,31 +1034,6 @@ void TerrainGL3::SetSunParams(float sun_dir_x, float sun_dir_y, float sun_elev, 
     sun_elev_ = sun_elev;
     shadow_strength_ = shadow_strength;
 }
-
-void TerrainGL3::UpdateTileLight(const uint8_t* data, int32_t w, int32_t h) {
-    if (data == nullptr || w <= 0 || h <= 0) {
-        return;
-    }
-    if (tile_light_tex_ == 0) {
-        glGenTextures_(1, &tile_light_tex_);
-    }
-    glBindTexture_(GL_TEXTURE_2D, tile_light_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glPixelStorei_(GL_UNPACK_ALIGNMENT, 1);
-
-    if (tile_light_w_ != w || tile_light_h_ != h) {
-        tile_light_w_ = w;
-        tile_light_h_ = h;
-        glTexImage2D_(GL_TEXTURE_2D, 0, GL_R8, w, h, 0, GL_RED, GL_UNSIGNED_BYTE, data);
-    } else {
-        glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_BYTE, data);
-    }
-    glBindTexture_(GL_TEXTURE_2D, 0);
-}
-
 
 TerrainGL3& GetTerrainGL3() {
     static TerrainGL3 inst;
@@ -1233,6 +1174,5 @@ void TerrainGL3::BuildAtlas() {
     }
 
     atlas_built_ = true;
-    atlas_filled_count_ = 32 * 4 * 16; // 2048 subtiles
 }
 

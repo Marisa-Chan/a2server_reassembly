@@ -121,7 +121,6 @@ public:
     // palette_id — строка (0..255).  colors — 256 RGB565 (uint16_t) или
     // nullptr если палитру нужно взять из CGamePalette.
     void UploadPalette(int32_t palette_id, const uint16_t* rgb565, int32_t count);
-    void UploadPalette(int32_t palette_id, CGamePalette* palette, int32_t light_idx);
 
     // Назначить палитру текстуре по паре (CGamePalette*, light). Возвращает
     // строку palette_tex, которую нужно передать в Draw* как palette_id.
@@ -166,14 +165,6 @@ public:
                     int32_t blevel, int32_t tilt, int32_t mode = 0,
                     bool flipX = false);
 
-    // Добавить затемнение (DrawBrightened семантика CPU = BlitLightRle8).
-    // Внимание: на CPU "Brightened" фактически затемняет УЖЕ НАРИСОВАННОЕ
-    // (destination) в силуэте спрайта, множитель (16 - blevel)/16, без наклона.
-    //   blevel — уровень затемнения (0..16), как в CSprite256::DrawBrightened.
-    void DrawBrightened(int32_t x, int32_t y, int32_t frame,
-                        CGameBitmap* sprite, CGamePalette* palette, int32_t light,
-                        int32_t blevel, bool flipX = false);
-
     // Закончить кадр: отрисовать все накопленные инстансы во внутренний FBO.
     void EndFrame();
 
@@ -187,7 +178,7 @@ public:
 
     // Сбросить кэш декодированных кадров (после загрузки спрайтов / смены
     // палитров / смены сценария).
-    void MarkCacheDirty() { cache_dirty_ = true; ClearDecodedCache(); }
+    void MarkCacheDirty() { ClearDecodedCache(); }
 
 private:
     void LoadGLFunctions();
@@ -218,7 +209,6 @@ private:
                               int32_t* out_y, int32_t* out_w, int32_t* out_h);
 
     bool initialized_ = false;
-    bool cache_dirty_ = false;
 
     // ---- OpenGL function pointers ----
     PFNGLBINDFRAMEBUFFERPROC         glBindFramebuffer_         = nullptr;
@@ -303,7 +293,6 @@ private:
     GLint u_atlas8_  = -1;
     GLint u_palette_ = -1;
     GLint u_screen_  = -1;
-    GLint u_params_  = -1;   // (palette_id, sprite_type, mode, ...)
 
     // Кэш декодированных кадров.
     // Ключ 8-бит: (spr, frame) — индексы палитры не зависят от палитры/света;
@@ -349,10 +338,6 @@ private:
 
     std::unordered_map<DecodedKey8, DecodedEntry8, DecodedKey8Hash> decoded_cache_8_;
     std::unordered_map<DecodedKey16, DecodedEntry16, DecodedKey16Hash> decoded_cache_16_;
-    size_t cache_bytes_ = 0;
-
-    static constexpr size_t MAX_CACHE_ENTRIES = 2048;
-    static constexpr size_t MAX_CACHE_BYTES = 128u * 1024u * 1024u;
 
     // Карта (palette_ptr, light_idx, hash цвета строки) -> строка palette_tex.
     // Хеш цвета ловит in-place изменения палитры (ReloadPalettes, временные

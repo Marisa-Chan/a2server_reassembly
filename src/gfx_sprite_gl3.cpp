@@ -3,12 +3,13 @@
 #include "gfx_terrain_gl3.h"
 #include <algorithm>
 #include <cstring>
-#include <cstdio>
 #include <cmath>
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengl_glext.h>
+
+#include "patch/tangar_log.h"
 
 SpriteGL3& GetSpriteGL3() {
     static SpriteGL3 instance;
@@ -215,7 +216,7 @@ GLuint SpriteGL3::CompileShaders() {
         glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
         glGetShaderInfoLog_(vs, len, nullptr, log.data());
-        fprintf(stderr, "[SpriteGL3] VS compile:\n%s\n", log.data());
+        log_format("[SpriteGL3] VS compile:\n%s\n", log.data());
         glDeleteShader_(vs);
         return 0;
     }
@@ -230,7 +231,7 @@ GLuint SpriteGL3::CompileShaders() {
         glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
         glGetShaderInfoLog_(fs, len, nullptr, log.data());
-        fprintf(stderr, "[SpriteGL3] FS compile:\n%s\n", log.data());
+        log_format("[SpriteGL3] FS compile:\n%s\n", log.data());
         glDeleteShader_(vs);
         glDeleteShader_(fs);
         return 0;
@@ -249,7 +250,7 @@ GLuint SpriteGL3::CompileShaders() {
         glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
         glGetProgramInfoLog_(prog, len, nullptr, log.data());
-        fprintf(stderr, "[SpriteGL3] Link:\n%s\n", log.data());
+        log_format("[SpriteGL3] Link:\n%s\n", log.data());
         glDeleteProgram_(prog);
         return 0;
     }
@@ -340,12 +341,6 @@ void SpriteGL3::UploadPalette(int32_t palette_id, const uint16_t* rgb565, int32_
     glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, palette_id, 256, 1,
                      GL_RGBA, GL_UNSIGNED_BYTE, row_data);
     glBindTexture_(GL_TEXTURE_2D, 0);
-}
-
-void SpriteGL3::UploadPalette(int32_t palette_id, CGamePalette* palette, int32_t light_idx) {
-    if (!palette || !palette->colors) return;
-    const uint16_t* rgb565 = palette->GetPalette(light_idx);
-    UploadPalette(palette_id, rgb565, 256);
 }
 
 static uint64_t HashPaletteRow(const uint16_t* rgb565) {
@@ -530,7 +525,6 @@ void SpriteGL3::Shutdown() {
 void SpriteGL3::ClearDecodedCache() {
     decoded_cache_8_.clear();
     decoded_cache_16_.clear();
-    cache_bytes_ = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +537,7 @@ SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle8ToIndex(CSprite256* spr, int32_t f
         static int32_t warn8 = 0;
         if (warn8 < 16) {
             warn8++;
-            fprintf(stderr, "[SpriteGL3] RLE8 bad frame %d (frames_count=%u) spr=%p\n",
+            log_format("[SpriteGL3] RLE8 bad frame %d (frames_count=%u) spr=%p\n",
                     frame, (unsigned)spr->frames_count, (void*)spr);
         }
         return out;
@@ -609,7 +603,7 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t
         static int32_t warn16 = 0;
         if (warn16 < 16) {
             warn16++;
-            fprintf(stderr, "[SpriteGL3] RLE16 bad frame %d (frames_count=%u) spr=%p\n",
+            log_format("[SpriteGL3] RLE16 bad frame %d (frames_count=%u) spr=%p\n",
                     frame, (unsigned)spr->frames_count, (void*)spr);
         }
         return out;
@@ -1107,16 +1101,6 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
     }
 }
 
-void SpriteGL3::DrawBrightened(int32_t x, int32_t y, int32_t frame,
-                               CGameBitmap* sprite, CGamePalette* palette, int32_t light,
-                               int32_t blevel, bool flipX) {
-    // CPU DrawBrightened = BlitLightRle8: затемнение УЖЕ НАРИСОВАННОГО
-    // (destination) в силуэте спрайта без наклона, множитель (16-blevel)/16.
-    // Цвета самой палитры не используются (только маска непрозрачности).
-    (void)light;
-    GetSpriteGL3().DrawShadow(x, y, frame, sprite, palette, blevel, 0, 0, flipX);
-}
-
 // ---------------------------------------------------------------------------
 // BeginFrame
 // ---------------------------------------------------------------------------
@@ -1208,12 +1192,11 @@ void SpriteGL3::EndFrame() {
     }
 
     glDisable(GL_BLEND);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    glBindTexture_(GL_TEXTURE_2D, 0);          // unit 2 (палитры)
     glActiveTexture_(GL_TEXTURE1);
-    glBindTexture_(GL_TEXTURE_2D, 0);
-    glActiveTexture_(GL_TEXTURE2);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    glBindTexture_(GL_TEXTURE_2D, 0);          // unit 1 (8-бит атлас)
     glActiveTexture_(GL_TEXTURE0);
+    glBindTexture_(GL_TEXTURE_2D, 0);          // unit 0 (16-бит атлас)
     glBindVertexArray_(0);
     glUseProgram_(0);
 

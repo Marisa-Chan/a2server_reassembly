@@ -6194,12 +6194,6 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     GetClipRect(&clip_rect);
     // --- rawgl3: begin shader terrain frame (one per RenderWorldFrame).
     GetTerrainGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom, clip_rect);
-    // FOW/видимость: загрузить tile_light в шейдерную текстуру.
-    // tile_light имеет padding +3 (stride6 = view_tiles_x+6), размер (w+6) x (h+10).
-    GetTerrainGL3().UpdateTileLight(
-        this->tile_light,
-        this->view_tiles_x + 6,
-        this->view_tiles_y + 10);
     // Параметры солнца для самозатенения ландшафта (тень от самого рельефа).
     double sa = g_DeltaCLR.sun_angle;
     float sdx = (float)cos(sa);
@@ -6489,9 +6483,7 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
         }
     }
     SetClipRect(clip_rect);
-    UnlockBackSurface();
     g_mousept.Update();
-    LockBackSurface();
     SetClipRect(this->dirty_rect);
 
     if (g_Shadows != 0) {
@@ -6580,9 +6572,7 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
         }
     }
     SetClipRect(clip_rect);
-    UnlockBackSurface();
     g_mousept.Update();
-    LockBackSurface();
     SetClipRect(this->dirty_rect);
 }
 void VisPlayingArea::DrawWorldEntitiesCPU(Rect& clip_rect) {
