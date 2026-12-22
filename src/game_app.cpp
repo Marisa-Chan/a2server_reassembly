@@ -47,7 +47,9 @@
 #include "patch/tangar_log.h"
 #ifndef A2CLIENT
 #include "hat/hat_runner.h"
+#include "patch/build_version.h"
 #include "patch/ctl_handle.h"
+#include "server_ui_web.h"
 #endif
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
 #include "patch/thresholds.h"
@@ -1477,10 +1479,23 @@ HatRunner* g_ActiveHatRunner = nullptr;
 BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
     if (ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_BREAK_EVENT ||
         ctrl_type == CTRL_CLOSE_EVENT || ctrl_type == CTRL_SHUTDOWN_EVENT) {
+        std::printf("Stopping server, saving players...\n");
+        std::fflush(stdout);
         if (g_ActiveMultiTenantHost != nullptr && g_ActiveMultiTenantHost->TenantCount() > 0) {
             g_ActiveMultiTenantHost->RequestStopAll();
         } else if (g_ActiveHatRunner != nullptr) {
             g_ActiveHatRunner->RequestStop();
+        }
+        if (ctrl_type == CTRL_CLOSE_EVENT || ctrl_type == CTRL_SHUTDOWN_EVENT) {
+            // Give tenants and HAT time to flush player saves before Windows terminates on handler return.
+            for (int32_t i = 0; i < 45; ++i) {
+                const bool tenants_alive = (g_ActiveMultiTenantHost != nullptr && g_ActiveMultiTenantHost->AnyRunning());
+                const bool hat_alive = (g_ActiveHatRunner != nullptr && g_ActiveHatRunner->IsRunning());
+                if (!tenants_alive && !hat_alive) {
+                    break;
+                }
+                SleepMs(100);
+            }
         }
         return TRUE;
     }
@@ -1598,8 +1613,9 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     WSAStartup(MAKEWORD(2, 2), &wsa);
 
     const bool run_hat = g_Cli.run_hat;
-    const bool use_window = !g_Cli.headless;
-    const bool echo_console = g_Cli.console || (!use_window && GetConsoleWindow() != nullptr);
+    const bool use_web = g_Cli.web_ui;
+    const bool use_window = !g_Cli.headless && (!use_web || g_Cli.window);
+    const bool echo_console = g_Cli.console || (!use_window && !use_web && GetConsoleWindow() != nullptr);
 
     std::unique_ptr<HatRunner> hat;
     if (run_hat) {
@@ -1688,6 +1704,45 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     g_ActiveHatRunner = hat.get();
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
 
+    std::unique_ptr<WebServerUI> web_ui;
+    if (use_web) {
+        web_ui = std::make_unique<WebServerUI>(host, hat.get(), g_Cli.web_bind, g_Cli.web_port);
+        std::string web_error;
+        if (!web_ui->Start(&web_error)) {
+            std::fprintf(stderr, "Failed to start Web UI: %s\n", web_error.c_str());
+            std::fflush(stderr);
+            if (use_window) {
+                ::MessageBoxA(nullptr, web_error.c_str(), "Allods 2 Web UI", MB_OK | MB_ICONERROR);
+            }
+            host.RequestStopAll();
+            host.WaitAll();
+            SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+            g_ActiveHatRunner = nullptr;
+            g_ActiveMultiTenantHost = nullptr;
+            if (hat != nullptr) {
+                hat->RequestStop();
+                hat->Wait();
+            }
+            if (shared_data_loaded) {
+                CleanupSharedDedicatedServerData();
+            }
+            WSACleanup();
+            return 1;
+        }
+        const std::string web_url = web_ui->GetUrl();
+        if (!use_window && GetConsoleWindow() != nullptr) {
+            std::string title = StrFormat("Allods 2 Server - %s", web_url.c_str());
+            SetConsoleTitleA(title.c_str());
+        }
+        std::printf("Allods 2 Dedicated Server (%s)\n",
+                    (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
+        std::printf("Web UI available at: %s\n", web_url.c_str());
+        if (!use_window) {
+            std::printf("Press Ctrl+C or close this window to stop the server cleanly.\n");
+        }
+        std::fflush(stdout);
+    }
+
     int rc = 0;
     if (use_window) {
         rc = RunMultiTenantWin32Window(host, nCmdShow, hat.get());
@@ -1705,6 +1760,10 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     if (hat != nullptr) {
         hat->RequestStop();
         hat->Wait();
+    }
+
+    if (web_ui != nullptr) {
+        web_ui->Stop();
     }
 
     if (shared_data_loaded) {

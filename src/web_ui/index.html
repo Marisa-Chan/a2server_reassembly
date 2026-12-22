@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Allods 2 Server</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="titlebar">
+    <span id="winTitle">Allods 2 Dedicated Server</span>
+    <span class="titlebar-right">
+      <button id="btnTheme">Dark</button>
+      <span id="buildVer"></span>
+      <span id="connText">[Connecting...]</span>
+      <button id="btnStopAll">Stop Server</button>
+    </span>
+  </div>
+
+  <div class="tabs hidden" id="tenantTabs"></div>
+  <div class="statusbar" id="statusBar">Connecting...</div>
+
+  <div class="workspace" id="workspace">
+    <fieldset class="pane">
+      <legend id="listTitle">Players</legend>
+      <div class="listbox" id="itemList"></div>
+    </fieldset>
+
+    <fieldset class="pane">
+      <legend id="detailsTitle">Details</legend>
+      <pre class="details" id="detailsBox"></pre>
+    </fieldset>
+
+    <fieldset class="pane controls" id="controlsCard">
+      <legend>Controls</legend>
+      <div class="ctrl-body">
+        <button id="btnKick" disabled>Kick Player</button>
+        <div class="ctrl-row">
+          <span>Speed:</span>
+          <button id="btnSpeedDown" disabled>-</button>
+          <span class="speed-val" id="speedVal">-</span>
+          <button id="btnSpeedUp" disabled>+</button>
+        </div>
+        <button id="btnDisconnectHat" disabled>Disconnect HAT</button>
+
+        <fieldset class="subbox" id="shutdownGroup">
+          <legend>Shutdown</legend>
+          <button id="btnShutdownNow" disabled>Shutdown Now</button>
+          <div class="ctrl-row">
+            <input type="number" id="shutdownMins" min="1" max="99" value="5" size="3">
+            <button id="btnShutdownIn" disabled>In (min)</button>
+          </div>
+          <button id="btnShutdownCancel" disabled>Cancel</button>
+          <div class="countdown" id="shutdownCountdown"></div>
+        </fieldset>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="log-area">
+    <div class="log-bar">
+      <span>
+        <button class="log-tab active" id="tabChat">Player chat</button>
+        <button class="log-tab" id="tabGeneric">Generic log</button>
+      </span>
+      <span>
+        <button id="btnClearLog">Clear</button>
+        <button id="btnNextMap">Next map</button>
+      </span>
+    </div>
+    <div class="logbox" id="logBox"></div>
+    <form class="cmdbar" id="cmdForm">
+      <input type="text" id="cmdInput" placeholder="Announcement or #command..." autocomplete="off">
+      <button type="submit" id="btnSend">Send</button>
+    </form>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

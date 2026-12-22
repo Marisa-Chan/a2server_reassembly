@@ -25,6 +25,9 @@ struct CliOptions {
     bool perf = false;              // -perf, --perf
     bool window = false;            // -window, --window
     bool headless = false;          // -headless, --headless (dedicated server without Win32 window)
+    bool web_ui = false;            // --web [port], -web [port] (local HTTP web UI)
+    uint16_t web_port = 8080;       // HTTP port for --web (default: 8080)
+    std::string web_bind = "127.0.0.1"; // --web-bind <addr> (default: 127.0.0.1)
     bool run_hat = false;           // --hat [cfg], --hat=<cfg> (run embedded HAT)
     bool no_hat = false;            // --no-hat (disable auto-detecting redhat.cfg)
     std::string hat_cfg_path;       // HAT config path (defaults to redhat.cfg)

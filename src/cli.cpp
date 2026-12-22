@@ -488,6 +488,28 @@ bool ParseServerOption(int32_t argc, const char* const* argv, int32_t* index, co
         out->no_hat = true;
         return true;
     }
+    if (k == "web") {
+        out->web_ui = true;
+        std::string port_str;
+        if (TryConsumeOptionalInt(argc, argv, index, tok, &port_str)) {
+            int32_t port = 0;
+            if (ParseInt32(port_str, &port) && port >= 1 && port <= 65535) {
+                out->web_port = static_cast<uint16_t>(port);
+            } else {
+                out->warnings.push_back("Invalid --web port (expected 1..65535, using 8080): " + port_str);
+                out->web_port = 8080;
+            }
+        }
+        return true;
+    }
+    if (k == "web-bind" || k == "webbind") {
+        std::string addr;
+        if (ConsumeRequiredValue(argc, argv, index, tok, "--web-bind", &addr, &out->warnings)) {
+            out->web_bind = addr;
+            out->web_ui = true;
+        }
+        return true;
+    }
 
     return false;
 }
@@ -586,6 +608,8 @@ void PrintCliUsage(FILE* stream) {
         "  -h, --help                 Show this help and exit\n"
         "  -console, --console        Attach or open a debug console window\n"
         "  --headless                 Run without a Win32 control window\n"
+        "  --web [port]               Serve local HTTP Web UI (default port: 8080; combine with -window to keep Win32 window)\n"
+        "  --web-bind <addr>          Bind address for --web HTTP server (default: 127.0.0.1)\n"
         "  --hat [cfg]                Run embedded HAT server alongside tenant(s) (default: redhat.cfg; auto-enabled if redhat.cfg exists without server.cfg)\n"
         "  --no-hat                   Disable auto-detecting redhat.cfg in the executable directory\n"
         "  --net-log <dir>            Write network debug logs into <dir>\n"

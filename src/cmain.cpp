@@ -33,7 +33,13 @@ static void RedirectStdioToConsole() {
 }
 
 static void InitGuiConsole() {
-    if (g_Cli.console) {
+    bool want_console = g_Cli.console;
+#ifndef A2CLIENT
+    if (g_Cli.web_ui && !g_Cli.window && !g_Cli.headless) {
+        want_console = true;
+    }
+#endif
+    if (want_console) {
         if (GetConsoleWindow() == nullptr && !AttachConsole(ATTACH_PARENT_PROCESS)) {
             AllocConsole();
         }

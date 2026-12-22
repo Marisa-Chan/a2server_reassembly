@@ -58,6 +58,26 @@ add_custom_target(gen_build_version
   COMMENT "Checking git build version..."
 )
 
+cmake_path(SET EMBED_WEB_UI_SCRIPT NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../tool/embed_web_ui.cmake")
+set(WEB_UI_INPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/web_ui")
+set(WEB_UI_ASSETS_H "${CMAKE_CURRENT_BINARY_DIR}/generated/web_ui_assets.h")
+
+add_custom_command(
+  OUTPUT "${WEB_UI_ASSETS_H}"
+  COMMAND "${CMAKE_COMMAND}"
+    "-DINPUT_DIR=${WEB_UI_INPUT_DIR}"
+    "-DOUTPUT_FILE=${WEB_UI_ASSETS_H}"
+    -P "${EMBED_WEB_UI_SCRIPT}"
+  DEPENDS
+    "${WEB_UI_INPUT_DIR}/index.html"
+    "${WEB_UI_INPUT_DIR}/app.css"
+    "${WEB_UI_INPUT_DIR}/app.js"
+    "${EMBED_WEB_UI_SCRIPT}"
+  COMMENT "Embedding Web UI assets into web_ui_assets.h..."
+  VERBATIM
+)
+add_custom_target(gen_web_ui_assets DEPENDS "${WEB_UI_ASSETS_H}")
+
 add_library(a2core STATIC
   ${BUILD_VERSION_CPP}
   core/alloc_tracker.cpp
@@ -238,8 +258,8 @@ set(A2SERVER_PATCHES
   patch/tangar_log.cpp
   patch/thresholds.cpp
 )
-add_executable(rea2sp ${A2_COMMON_SOURCES} ${A2SERVER_PATCHES})
-add_executable(rea2st ${A2_COMMON_SOURCES} ${A2SERVER_PATCHES})
+add_executable(rea2sp ${A2_COMMON_SOURCES} server_ui_web.cpp ${A2SERVER_PATCHES})
+add_executable(rea2st ${A2_COMMON_SOURCES} server_ui_web.cpp ${A2SERVER_PATCHES})
 
 set(A2CLIENT_PATCHES
   ${REPO_LIB_DIR}/happyhttp.cpp
@@ -369,6 +389,8 @@ add_subdirectory(hat)
 # single-binary --hat + multi-tenant mode. Delay-load libmysql.dll so
 # SQLite-only and non-HAT runs need no MySQL DLL.
 foreach(TARGET rea2sp rea2st)
+  add_dependencies(${TARGET} gen_web_ui_assets)
+  target_include_directories(${TARGET} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
   target_link_libraries(${TARGET} PRIVATE redhat-lib delayimp.lib)
   target_link_options(${TARGET} PRIVATE /DELAYLOAD:libmysql.dll)
 endforeach()
