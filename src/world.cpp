@@ -2998,8 +2998,9 @@ void World::GroupMoveCommand(Group* group, uint8_t x, uint8_t y) {
             unit->ai_state->x = unit->position->GetX() - origin_x;
             unit->ai_state->y = unit->position->GetY() - origin_y;
             this->OrderMoveTo(unit, x + unit->ai_state->x, y + unit->ai_state->y);
-            if (unit->speed < min_speed) {
-                min_speed = unit->speed;
+            int32_t unit_speed = (unit->speed < 1) ? 1 : unit->speed;
+            if (unit_speed < min_speed) {
+                min_speed = unit_speed;
             }
         }
     }

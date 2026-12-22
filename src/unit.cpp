@@ -1633,6 +1633,15 @@ void Unit::Die() {
     // Inline 58FD16: reset subcell position to cell center.
     this->position->x_subcell = 0x80;
     this->position->y_subcell = 0x80;
+    if (this->ai_state != nullptr && this->ai_state->ai_state == 3) {
+        this->ai_state->ai_state = 0;
+    }
+    if (this->eye != nullptr) {
+        this->eye->move_speed = 0;
+        this->eye->move_step_total = 0;
+        this->eye->move_step_index = 0;
+    }
+    this->local_path.clear();
 
 #ifndef A2CLIENT
     if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || (g_Director->server_config.gameType == GAME_TYPE_ARENA && this->typeId >= unit_type::monster_first)) {
@@ -1891,6 +1900,15 @@ void Unit::Revive() {
     // Inline 58FD16: reset subcell position to cell center.
     this->position->x_subcell = 0x80;
     this->position->y_subcell = 0x80;
+    if (this->ai_state != nullptr && this->ai_state->ai_state == 3) {
+        this->ai_state->ai_state = 0;
+    }
+    if (this->eye != nullptr) {
+        this->eye->move_speed = 0;
+        this->eye->move_step_total = 0;
+        this->eye->move_step_index = 0;
+    }
+    this->local_path.clear();
     this->decay = DECAY_ALIVE;
     this->swing_phase = SWING_READY;
     this->attack_ready = 1;
@@ -2327,7 +2345,13 @@ void Unit::ProcessMoveStep(uint16_t xx, uint16_t yy, uint8_t eye0, uint8_t eye1)
 
     if ((xx & 0xFF) == 0x80 && (yy & 0xFF) == 0x80) {
         uint8_t dir = this->eye->move_dir * 2;
-        uint8_t step_dir = this->eye->move_step_total;
+        uint16_t total_steps = this->eye->move_step_total;
+        if (total_steps < 1) {
+            total_steps = 1;
+        } else if (total_steps > 255) {
+            total_steps = 255;
+        }
+        uint8_t step_dir = total_steps;
         g_Director->net_main.SendUnitActionPacket(this, dir, step_dir, 0);
     }
 }

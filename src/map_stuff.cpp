@@ -2371,6 +2371,14 @@ bool TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
     }
     int added = this->AddUnitToMap(unit);
     unit->position->SetCoords(x, y);
+    if (unit->ai_state != nullptr && unit->ai_state->ai_state == 3) {
+        unit->ai_state->ai_state = 0;
+    }
+    if (unit->eye != nullptr) {
+        unit->eye->move_speed = 0;
+        unit->eye->move_step_total = 0;
+        unit->eye->move_step_index = 0;
+    }
     bool placed = this->PlaceUnit(unit) != 0;
     unit->coarse_path.clear();
     unit->local_path.clear();
@@ -4039,7 +4047,10 @@ int32_t TerrainMap::GetEffectiveSpeed(Unit* unit) {
     if (override_speed != 0) {
         return override_speed;
     }
-    return (int16_t)unit->speed;
+    if (unit->speed < 1) {
+        return 1;
+    }
+    return unit->speed;
 }
 
 // 594c87 (client: 564137) - Walk cost at yx, adjusted for area effects when the cell is occupied.
@@ -4097,8 +4108,14 @@ int32_t TerrainMap::CalcMoveStep(Unit* unit, uint16_t yx, uint8_t val) {
         speed = this->GetEffectiveSpeed(unit);
     }
 
-    if (speed < 1) {
-        speed = 1;
+    int8_t dir_dx = this->neighbor_dx[dir];
+    int8_t dir_dy = this->neighbor_dy[dir];
+
+    // Keep abs(move_dx/move_dy) >= 2 so move_step_total <= 128 and never
+    // overflows the uint8_t segments field in UNIT_MOVE (256 -> 0 drops the step).
+    int32_t min_speed = (dir_dx * dir_dy != 0) ? 3 : 2;
+    if (speed < min_speed) {
+        speed = min_speed;
     }
     if (speed > 63) {
         speed = 63;
@@ -4107,8 +4124,6 @@ int32_t TerrainMap::CalcMoveStep(Unit* unit, uint16_t yx, uint8_t val) {
     unit->eye->move_speed = (uint16_t)speed;
     unit->eye->move_dir = (uint16_t)dir;
 
-    int8_t dir_dx = this->neighbor_dx[dir];
-    int8_t dir_dy = this->neighbor_dy[dir];
     if (dir_dx * dir_dy != 0) {
         unit->eye->move_dx = (int8_t)((double)(speed * dir_dx) * 0.707);
         unit->eye->move_dy = (int8_t)((double)(speed * dir_dy) * 0.707);
