@@ -2185,6 +2185,8 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
             }
         }
         SerializePodList(ar, obstacle_diffs);
+        // TODO(64bit): SerializePodMap dumps raw CellState structs (containing 12 pointer fields)
+        // verbatim, and `this` is truncated to 32 bits for saved_ptr_map.
         SerializePodMap(ar, this->cell_states);
         ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this));
     }

@@ -218,6 +218,7 @@ void PointEffect::Serialize(BinaryArchive& ar) {
 
     if (ar.IsStoring()) {
         ar.WriteObject(this->effect);
+        // TODO(64bit): sizeof(this->target) is 8 bytes on 64-bit, mismatching the 4-byte uint32_t read below.
         ar.Write(&this->target, sizeof(this->target));
     } else {
         ar >> this->effect;

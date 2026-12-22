@@ -44,6 +44,8 @@ void Spell::Serialize(BinaryArchive& ar) {
         ar.Read(&this->is_defensive, 1);
         ar.Read(&this->mana_cost, 2);
 
+        // TODO(64bit): oldptr is an uninitialized 8-byte pointer on 64-bit, so reading
+        // 4 bytes leaves garbage in the upper 32 bits (and saving writes only low 32 bits).
         void* oldptr;
         ar.Read(&oldptr, 4);
 

@@ -27,6 +27,7 @@ GroupOrderState::~GroupOrderState() {
 
 // 5b0429 (client: 57e599)
 void GroupOrderState::Serialize(BinaryArchive& ar) {
+    // TODO(64bit): raw 0x50-byte dump overlaps the padding/low bytes of std::list<uint16_t>* list on 64-bit.
     if (ar.IsLoading()) {
         delete this->list;
         this->list = nullptr;
@@ -86,6 +87,8 @@ void Group::Serialize(BinaryArchive& ar) {
 
         ar >> this->group_id;
 
+        // TODO(64bit): saved_ptr is uint32_t (4 bytes) so writing a void* (8 bytes) via
+        // *(void**)&this->saved_ptr overflows 4 bytes on 64-bit; owner/saved_ptr also truncate 64-bit pointers.
         ar >> tmp;
         if (!MapLookup(g_Director->server->saved_ptr_map, (void *)tmp, *(void**)&this->saved_ptr)) {
             this->saved_ptr = 0;

@@ -48,6 +48,8 @@ TokenPos& TokenPos::operator=(const TokenPos&) = default;
 
 // 58ab11 (client: 559fc1)
 void TokenPos::Serialize(BinaryArchive& ar) {
+    // TODO(64bit): raw 0xC-byte dump writes/reads only the low 4 bytes of TerrainMap* pInstance
+    // (offset 8), truncating it on save and leaving upper 32 bits stale on load.
     if (ar.IsStoring()) {
         //ar.Write(this, sizeof(TokenPos));
         ar.Write(this, 0xc);
@@ -286,6 +288,7 @@ void Token::Serialize(BinaryArchive& ar) {
         ar.Write(&this->TokenID, 4);
         ar.Write(&this->sent_to_mask, 2);
         ar.Write(&this->worth, 4);
+        // TODO(64bit): serializes/reads raw 4-byte pointer values (truncates 64-bit addresses).
         void* ptr = this;
         ar.Write(&ptr, 4); //32
         ar.Write(&this->pOwner, 4); //32

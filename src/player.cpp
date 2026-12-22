@@ -98,6 +98,7 @@ void Player::Serialize(BinaryArchive& ar) {
         ar << (this->player_kills > 0x7FFF ? (uint16_t)0x7FFF : (uint16_t)this->player_kills);
         ar << this->mana_percent;
 
+        // TODO(64bit): truncates 64-bit pointers to 32-bit keys for saved_ptr_map.
         ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->main_unit));
         ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this));
 

@@ -218,6 +218,8 @@ public:
     MapLoader map_loader;
     uint32_t map_code;
     Difficulty difficulty; // 1..3 (saved as raw int in games)
+    // TODO(64bit): saved_ptr_map keys are serialized as 32-bit addresses in .sav files;
+    // switch to sequential uint32_t object IDs for 64-bit singleplayer save/load.
     std::unordered_map<void*, void*> saved_ptr_map;
     std::array<Spell*, 30> spells;
     ScriptSettings* script_settings;

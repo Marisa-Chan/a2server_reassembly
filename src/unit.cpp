@@ -328,6 +328,7 @@ void Unit::Serialize(BinaryArchive& ar) {
     this->equipment_extra.Serialize(ar);
 
     // Serialize UnitEye (0xB4 bytes raw).
+    // TODO(64bit): raw sizeof(UnitEye) dump includes Unit* target_unit (8 bytes on 64-bit vs 4 bytes in 32-bit .sav).
     if (ar.IsStoring()) {
         ar.Write(this->eye, sizeof(UnitEye));
     } else {
@@ -453,6 +454,8 @@ void Unit::Serialize(BinaryArchive& ar) {
             this->spell_book = new SpellBook();
             this->spell_book->Serialize(ar);
         }
+        // TODO(64bit): reads 4 bytes into 8-byte pointer fields without zeroing upper 32 bits,
+        // and the storing branch truncates 64-bit pointers to 32 bits.
         ar.Read(&this->cast_target, 4);
         ar.Read(&this->casting_spell, 4);
         ar.Read(&this->queued_spell, 4);

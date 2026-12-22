@@ -57,6 +57,7 @@ UnitAiState::~UnitAiState() {
 
 // 5b031b (client: 57e48b)
 void UnitAiState::Serialize(BinaryArchive& ar) {
+    // TODO(64bit): raw 0xB8-byte struct dump assumes 32-bit UnitAiState layout (contains pointers).
     if (ar.IsStoring()) {
         ar.Write(this, 0xB8);
         SerializePodList(ar, *this->positions_list);
