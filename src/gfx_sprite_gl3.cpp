@@ -358,7 +358,12 @@ static uint64_t HashPaletteRow(const uint16_t* rgb565) {
 }
 
 int32_t SpriteGL3::RegisterPalette(CGamePalette* palette, int32_t light_idx) {
-    if (!palette) return -1;
+    if (!palette || !palette->colors || palette->count == 0) return -1;
+    // light_idx приходит из tile_light/параметров отрисовки; у палитр с
+    // маленьким count (например item-палитры, count=1) он может выйти за
+    // пределы blocks => GetPalette() прочитал бы память за массивом.
+    if (light_idx < 0) light_idx = 0;
+    if (light_idx >= (int32_t)palette->count) light_idx = (int32_t)palette->count - 1;
     const uint16_t* rgb565 = palette->GetPalette(light_idx);
     if (!rgb565) return -1;
 
@@ -534,6 +539,15 @@ void SpriteGL3::ClearDecodedCache() {
 SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle8ToIndex(CSprite256* spr, int32_t frame) {
     DecodedFrame8 out;
     if (!spr || !spr->frames) return out;
+    if (frame < 0 || (uint32_t)frame >= spr->frames_count) {
+        static int32_t warn8 = 0;
+        if (warn8 < 16) {
+            warn8++;
+            fprintf(stderr, "[SpriteGL3] RLE8 bad frame %d (frames_count=%u) spr=%p\n",
+                    frame, (unsigned)spr->frames_count, (void*)spr);
+        }
+        return out;
+    }
 
     SpriteFrame* frm = ((SpriteFrame**)spr->frames)[frame];
     if (!frm || frm->width == 0 || frm->height == 0 || frm->datasize == 0) return out;
@@ -591,6 +605,15 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t
                                                        uint32_t clut_entries) {
     DecodedFrame16 out;
     if (!spr || !spr->frames) return out;
+    if (frame < 0 || (uint32_t)frame >= spr->frames_count) {
+        static int32_t warn16 = 0;
+        if (warn16 < 16) {
+            warn16++;
+            fprintf(stderr, "[SpriteGL3] RLE16 bad frame %d (frames_count=%u) spr=%p\n",
+                    frame, (unsigned)spr->frames_count, (void*)spr);
+        }
+        return out;
+    }
 
     SpriteFrame* frm = ((SpriteFrame**)spr->frames)[frame];
     if (!frm || frm->width == 0 || frm->height == 0) return out;
@@ -602,11 +625,10 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t
 
     const uint16_t* src = reinterpret_cast<const uint16_t*>(frm->data);
     const uint16_t* src_end = src + (frm->datasize / sizeof(uint16_t));
-    uint8_t* dst = out.rgba.data();
 
     int32_t xx = 0;
     int32_t yy = 0;
-    int32_t line_end = out.width;
+    const int32_t line_end = out.width;
 
     while (yy < out.height && src < src_end) {
         const Rle16Cmd cmd = *src++;
@@ -618,18 +640,18 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t
                 if (xx < line_end && yy < out.height) {
                     const uint16_t clr565 = (clut16 && px.clut_index < clut_entries)
                         ? clut16[px.clut_index] : 0u;
+                    // Смещение считается от начала буфера: yy*width + xx.
                     size_t off = ((size_t)yy * (size_t)out.width + (size_t)xx) * 4u;
-                    dst[off + 0] = (uint8_t)(clr565 & 0xFFu);
-                    dst[off + 1] = (uint8_t)(clr565 >> 8);
-                    dst[off + 2] = (uint8_t)(((px.alpha_level & 0xFu) << 1) | 1u);
-                    dst[off + 3] = 255;
+                    out.rgba[off + 0] = (uint8_t)(clr565 & 0xFFu);
+                    out.rgba[off + 1] = (uint8_t)(clr565 >> 8);
+                    out.rgba[off + 2] = (uint8_t)(((px.alpha_level & 0xFu) << 1) | 1u);
+                    out.rgba[off + 3] = 255;
                 }
                 xx++;
             }
         } else if (cmd.op == Rle16Cmd::OP_SKIP_LINES) {
             yy += count;
             if (yy >= out.height) break;
-            dst = out.rgba.data() + (size_t)yy * out.width * 4;
         } else { // OP_SKIP_PIXELS
             xx += count;
         }
@@ -637,10 +659,6 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t
         if (xx >= line_end) {
             yy++;
             xx = 0;
-            if (yy < out.height) {
-                dst = out.rgba.data() + (size_t)yy * out.width * 4;
-            }
-            line_end = out.width;
         }
     }
     return out;
@@ -664,8 +682,10 @@ void SpriteGL3::UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
         atlas8_row_h_ = 0;
     }
     if (atlas8_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
-        // Атлас переполнен: сбросить кэш, чтобы никто не ссылался на
-        // перезаписанные слоты, и начать упаковку заново.
+        // Атлас переполнен: сначала дорисовать уже поставленные в очередь
+        // инстансы (они ссылаются на текущее содержимое атласа), затем
+        // сбросить кэш и начать упаковку заново.
+        EndFrame();
         ClearDecodedCache();
         atlas8_cursor_x_ = 0;
         atlas8_cursor_y_ = 0;
@@ -702,6 +722,9 @@ void SpriteGL3::UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
         atlas16_row_h_ = 0;
     }
     if (atlas16_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
+        // См. комментарий в UploadFrame8ToAtlas: не перезаписывать слоты,
+        // на которые ещё ссылаются инстансы текущего кадра.
+        EndFrame();
         ClearDecodedCache();
         atlas16_cursor_x_ = 0;
         atlas16_cursor_y_ = 0;
@@ -750,6 +773,7 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
             pal = &sprite->palette;
             clut = pal->GetPalette(0);
         }
+        if (!clut) return;
         uint32_t clut_entries = (pal && pal->count > 0) ? pal->count * 256u : 0u;
 
         DecodedKey16 key{sprite, clut, frame};
@@ -791,6 +815,9 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
         if (pal_row < 0) {
             pal_row = RegisterPalette(&spr8->palette, light);
         }
+        // Нет палитры (colors==null/count==0) — рисовать нечем: иначе
+        // шейдер сэмплирует случайную строку palette_tex (мусор/полосы).
+        if (pal_row < 0) return;
 
         DecodedKey8 key{spr8, frame};
         auto it = decoded_cache_8_.find(key);
@@ -1171,12 +1198,11 @@ void SpriteGL3::EndFrame() {
         if (glDrawArraysInstancedBaseInstance_) {
             glDrawArraysInstancedBaseInstance_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)count, (GLuint)i);
         } else {
-            // Fallback: без base_instance рисуем всё одной партией alpha-blend.
-            glEnable(GL_BLEND);
-            glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)instances_.size());
-            glDisable(GL_BLEND);
-            break;
+            // GL 3.3: base-instance недоступен. Перезаливаем только текущий
+            // прогон, чтобы сохранить порядок и правильный blend для теней.
+            glBufferData_(GL_ARRAY_BUFFER, count * sizeof(SpriteInstance),
+                          instances_.data() + i, GL_STREAM_DRAW);
+            glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)count);
         }
         i = j;
     }

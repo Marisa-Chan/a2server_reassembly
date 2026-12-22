@@ -2584,10 +2584,20 @@ void __thiscall CUnit::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
     for (int32_t i = 0; i < IntSize(this->transientVisualElements); i++) {
         TransientVisualElement* elem = &this->transientVisualElements[i];
         if (elem->z > 0) {
+            if ((int32_t)elem->vfx_type >= IntSize(g_ProjectileInfos)) {
+                continue;
+            }
             ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
+            if (proj == nullptr) {
+                continue;
+            }
+            CSprite256* spr = proj->GetSprite();
+            if (spr == nullptr) {
+                continue;
+            }
             int32_t x = this->centerScreenX + elem->x - proj->width / 2;
             int32_t y = this->centerScreenY - this->terrainHeightOffset - this->z_pos + elem->y - proj->height / 2 - elem->z;
-            GetSpriteGL3().DrawSprite(x, y, elem->phase, proj->GetSprite(), nullptr, 0, false);
+            GetSpriteGL3().DrawSprite(x, y, elem->phase, spr, nullptr, 0, false);
         }
     }
 
@@ -2821,6 +2831,27 @@ void __thiscall CUnit::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) {
         y = this->centerScreenY - cy - this->terrainHeightOffset - this->z_pos;
         if (g_settings.Smoothing != 0 || this->typeId == unit_type::ghost) {
             GetSpriteGL3().DrawSprite(x, y, frame, gfx_file->GetSpriteB(), palette, light, flip, 0.5f);
+        }
+    }
+
+    // Как в CPU CUnit::Draw: элементы с z <= 0 рисуются после спрайта юнита.
+    for (int32_t i = 0; i < IntSize(this->transientVisualElements); i++) {
+        TransientVisualElement* elem = &this->transientVisualElements[i];
+        if (elem->z <= 0) {
+            if ((int32_t)elem->vfx_type >= IntSize(g_ProjectileInfos)) {
+                continue;
+            }
+            ProjectileInfo* proj = g_ProjectileInfos[elem->vfx_type];
+            if (proj == nullptr) {
+                continue;
+            }
+            CSprite256* spr = proj->GetSprite();
+            if (spr == nullptr) {
+                continue;
+            }
+            int32_t px = this->centerScreenX + elem->x - proj->width / 2;
+            int32_t py = this->centerScreenY - this->terrainHeightOffset - this->z_pos + elem->y - proj->height / 2 - elem->z;
+            GetSpriteGL3().DrawSprite(px, py, elem->phase, spr, nullptr, 0, false);
         }
     }
 }
@@ -5848,13 +5879,23 @@ void __thiscall CProjectile::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t lig
         break;
     }
     case 28:
-        for (TransientVisualElement& el : this->transientVisualElements) {
-            GetSpriteGL3().DrawSprite(el.x - 8, el.y - 8, this->phase, g_ProjectileInfos[28]->GetSprite(), nullptr, 0, false);
+        if (IntSize(g_ProjectileInfos) > 28 && g_ProjectileInfos[28] != nullptr) {
+            CSprite256* spr = g_ProjectileInfos[28]->GetSprite();
+            if (spr != nullptr) {
+                for (TransientVisualElement& el : this->transientVisualElements) {
+                    GetSpriteGL3().DrawSprite(el.x - 8, el.y - 8, this->phase, spr, nullptr, 0, false);
+                }
+            }
         }
         break;
     case 30:
-        for (TransientVisualElement& el : this->transientVisualElements) {
-            GetSpriteGL3().DrawSprite(el.x - 8, el.y - 8, this->phase + el.vfx_type * 5, g_ProjectileInfos[30]->GetSprite(), nullptr, 0, false);
+        if (IntSize(g_ProjectileInfos) > 30 && g_ProjectileInfos[30] != nullptr) {
+            CSprite256* spr = g_ProjectileInfos[30]->GetSprite();
+            if (spr != nullptr) {
+                for (TransientVisualElement& el : this->transientVisualElements) {
+                    GetSpriteGL3().DrawSprite(el.x - 8, el.y - 8, this->phase + el.vfx_type * 5, spr, nullptr, 0, false);
+                }
+            }
         }
         break;
     case 54:
