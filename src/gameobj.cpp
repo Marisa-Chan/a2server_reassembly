@@ -10,6 +10,7 @@
 #include "packet.h"
 #include "gfx.h"
 #include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "ingame.h"
 #include "map_stuff.h"
 #include "quest.h"
@@ -5863,10 +5864,14 @@ void __thiscall CProjectile::DrawGPU(int32_t tile_x, int32_t tile_y, int32_t lig
     }
 
     switch (this->typeId) {
-    case 7:
-        // Эффект искажения экрана (DistortMap) — CPU post-effect, не спрайт.
-        g_DistortMap->RenderDistort(this->screenX, this->screenY - this->terrainHeightOffset - this->z_pos);
+    case 7: {
+        // Эффект искажения экрана (DistortMap): ставим в очередь GPU-постпрохода.
+        Rect clip;
+        GetClipRect(&clip);
+        GetTerrainGL3().QueueDistort(this->screenX,
+            this->screenY - this->terrainHeightOffset - this->z_pos, clip);
         break;
+    }
     case 23: {
         int32_t sub_phase;
         if (this->phase < 8) {

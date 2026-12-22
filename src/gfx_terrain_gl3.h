@@ -124,6 +124,16 @@ public:
     void DrawFowTileIndexed(int32_t tile_index, int32_t t0, int32_t t1, int32_t t2, int32_t t3);
     void FlushFowOverlay();
 
+    // Сетка/отладка ландшафта (аналог CPU FillRectColor-линий): 1px линии
+    // в screen-координатах (top-down), рисуются в terrain FBO перед спрайтами.
+    void SetGridColor(uint16_t rgb565);
+    void AddGridLine(float x0, float y0, float x1, float y1);
+
+    // Эффект искажения DistortMap (case 7): очередь запросов, применяется
+    // пост-проходом по terrain FBO после всех спрайтов/FOW.
+    void QueueDistort(int32_t x, int32_t y, const Rect& clip);
+    void ApplyDistortRequests();
+
     // Обратная совместимость: отрисовать тайл по полной структуре.
     // Внутренне ищет или добавляет тайл в статический буфер.
     void DrawTile(const GfxTerrainTile& t);
@@ -156,6 +166,7 @@ private:
     void CompileShaders();
     void BuildAtlas();
     void Flush();
+    void DrawGrid();
     void ReadBackDirty(uint16_t* compose_buf, int32_t screen_w, int32_t screen_h);
 
     bool initialized_ = false;
@@ -230,6 +241,14 @@ private:
 
     // ---- GL objects ----
     GLuint program_ = 0;
+    GLuint grid_program_ = 0;      // простой шейдер для линий сетки/отладки
+    GLuint grid_vao_ = 0;
+    GLuint grid_vbo_ = 0;
+    GLuint distort_program_ = 0;   // шейдер DistortMap-постэффекта
+    GLuint distort_vao_ = 0;
+    GLuint distort_fbo_ = 0;
+    GLuint distort_tex_ = 0;       // копия текущего FBO для сэмплинга
+    GLuint offsets_tex_ = 0;       // RG16I таблица смещений DistortMap
     GLuint vao_ = 0;
     GLuint vbo_quad_ = 0;          // 4 угла квэда (положение corner id)
     GLuint vbo_static_ = 0;        // статический буфер: по одной строке на тайл
@@ -288,6 +307,15 @@ private:
     std::vector<DynTile>     dyn_tiles_;     // инстанс-данные текущего кадра
     std::vector<StaticTile> fow_static_;     // статические тайлы FOW-прохода
     std::vector<DynTile>     fow_dyn_;       // уровни FOW по углам
+    std::vector<float>       grid_verts_;    // x0,y0,x1,y1 на линию (экранные пиксели)
+    float grid_r_ = 0.0f, grid_g_ = 0.0f, grid_b_ = 0.0f;
+
+    struct DistortRequest {
+        int32_t x;
+        int32_t y;
+        Rect clip;
+    };
+    std::vector<DistortRequest> distort_requests_;
     Rect dirty_;        // union of drawn tile rects (clipped to screen), для readback
 };
 

@@ -5414,6 +5414,7 @@ void VisPlayingArea::DrawTerrainFullGPU() {
 #else
     const bool draw_grid = (g_TerrainHidden != 0);
 #endif
+    const bool lit_pass = (this->lightning_active != 0 && (g_VideoOptionFlags & 2) == 0 && g_Lightning != 0);
     uint8_t* f18map = this->scenario->GetOverlayMap();
     uint16_t* landscape = this->scenario->GetLandscape();
     int32_t h_row = this->view_tiles_x + 7;
@@ -5421,6 +5422,13 @@ void VisPlayingArea::DrawTerrainFullGPU() {
     int32_t x_max = (std::min)(this->view_tiles_x - 1, (clip.right - 1) >> 5);
     int32_t y_start = (std::max)(0, (clip.top - 129) >> 5);
     int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom + 126) >> 5) + 1);
+    if (draw_grid) {
+#ifdef A2CLIENT
+        GetTerrainGL3().SetGridColor((uint16_t)tangar_cfg::r_grid_color);
+#else
+        GetTerrainGL3().SetGridColor(0);
+#endif
+    }
 
     // Построить статический буфер для всего поля (x, высоты, UV, mode, dirt —
     // пересчитываются только при изменении размера поля).
@@ -5464,6 +5472,16 @@ void VisPlayingArea::DrawTerrainFullGPU() {
             int32_t l2 = f18map[cell + 1];
             int32_t l3 = f18map[cell2];
             int32_t l4 = f18map[cell2 + 1];
+            if (lit_pass) {
+                // Динамический свет (молнии/вспышки): min(corner_light, f18map),
+                // как в CPU RedrawLitTerrain.
+                int32_t vis_idx = x + 3 + (y + 3) * h_row;
+                int32_t vis_idx2 = vis_idx + h_row;
+                l1 = (std::min)(l1, (int32_t)this->corner_light[vis_idx]);
+                l2 = (std::min)(l2, (int32_t)this->corner_light[vis_idx + 1]);
+                l3 = (std::min)(l3, (int32_t)this->corner_light[vis_idx2]);
+                l4 = (std::min)(l4, (int32_t)this->corner_light[vis_idx2 + 1]);
+            }
 
             // Индекс тайла в статическом буфере (x,y — локальные координаты
             // внутри поля view_tiles_x × (view_tiles_y+4)).
@@ -5491,18 +5509,12 @@ void VisPlayingArea::DrawTerrainFullGPU() {
 
             // Отрисовать с динамическим освещением (только l0-l3 передаются каждый кадр).
             GetTerrainGL3().DrawTileIndexed(tile_index, l1, l2, l3, l4);
-#ifdef A2CLIENT
             // GRID_part1 (client 4052D5): per-tile height-deformed grid edges.
-            if (tangar_cfg::r_grid) {
-                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, tangar_cfg::r_grid_color);
-                FillRectColor(x * 0x20, h1, x * 0x20, h3, tangar_cfg::r_grid_color);
+            // Рисуются в terrain FBO (под спрайтами), как в CPU-порядке.
+            if (draw_grid) {
+                GetTerrainGL3().AddGridLine(x * 0x20, h1, (x + 1) * 0x20, h2);
+                GetTerrainGL3().AddGridLine(x * 0x20, h1, x * 0x20, h3);
             }
-#else
-            if (g_TerrainHidden != 0) {
-                FillRectColor(x * 0x20, h1, (x + 1) * 0x20, h2, 0);
-                FillRectColor(x * 0x20, h1, x * 0x20, h3, 0);
-            }
-#endif
         }
     }
 }
@@ -6211,9 +6223,8 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     LockBackSurface();
     GetClipRect(&clip_rect);
     SetClipRect(this->dirty_rect);
-    if (this->lightning_active != 0 && (g_VideoOptionFlags & 2) == 0 && g_Lightning != 0) {
-        this->RedrawLitTerrain();
-    }
+    // Динамическое освещение ландшафта (молнии/вспышки) учитывается прямо
+    // в DrawTerrainFullGPU при формировании инстансов (см. lit_pass).
     // --- rawgl3: flush queued tile instances into the terrain FBO.
     GetTerrainGL3().EndFrame(nullptr, g_ScreenSize.right, g_ScreenSize.bottom);
     // GPU-сущности (тени + спрайты) рисуются в тот же terrain FBO поверх тайлов,
@@ -6246,6 +6257,8 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
         }
         GetTerrainGL3().FlushFowOverlay();
     }
+    // DistortMap-эффекты (CProjectile case 7): GPU-постпроход по terrain FBO.
+    GetTerrainGL3().ApplyDistortRequests();
     SetClipRect(clip_rect);
     UnlockBackSurface();
     g_mousept.Update();

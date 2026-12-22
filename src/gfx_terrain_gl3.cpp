@@ -26,6 +26,7 @@
 #include <SDL3/SDL_opengl_glext.h>
 
 #include "gfx.h"  // g_ter_tiles, g_TerDirtBmp, g_DeltaCLR, CGameBitmap, RGBQUAD
+#include "game_app.h"  // g_DistortMap (offsets/radius)
 
 // ---------------------------------------------------------------------------
 // Формула замены g_TerrainHelper
@@ -215,17 +216,6 @@ static const char* kTerrainFragmentShader =
     "    float lb = mix(l2, l3, t);\n"
     "    float L  = mix(lt, lb, vt);\n"
     "\n"
-    "    // --- FOW: невидимая/исследованная area (tile_light, выше = темнее) ---\n"
-    "    if (u_tile_light_size.x > 0.0) {\n"
-    "        float tc_x = floor(fx / 32.0) + 3.0;   // +3 padding (tile_light index 0 = column -3)\n"
-    "        float tc_y = floor(sy / 32.0) + 3.0;   // sy уже top-down, row 0 = верхняя строка\n"
-    "        if (tc_x >= 0.0 && tc_x < u_tile_light_size.x &&\n"
-    "            tc_y >= 0.0 && tc_y < u_tile_light_size.y) {\n"
-    "            float tl = texture(u_tile_light, (vec2(tc_x, tc_y) + 0.5) / u_tile_light_size).r;\n"
-    "            L = max(L, tl * 95.0);           // tile_light uint8 (0..255) -> 0..95 для согласованности с L\n"
-    "        }\n"
-    "    }\n"
-    "\n"
     "    // --- самозатенение ландшафта: тень от самого рельефа ---\n"
     "    L += (1.0 - f_shadow) * u_shadow_strength * 32.0;\n"
     "    L = clamp(L, 0.0, 95.0);\n"
@@ -316,6 +306,19 @@ bool TerrainGL3::Init() {
     glVertexAttribPointer_(4, 4, GL_FLOAT, GL_FALSE, dyn_stride, reinterpret_cast<void*>(offsetof(DynTile, l0)));
     glVertexAttribDivisor_(4, 1);
 
+    // ---- VAO/VBO для линий сетки/отладки ----
+    glGenVertexArrays_(1, &grid_vao_);
+    glBindVertexArray_(grid_vao_);
+    glGenBuffers_(1, &grid_vbo_);
+    glBindBuffer_(GL_ARRAY_BUFFER, grid_vbo_);
+    glBufferData_(GL_ARRAY_BUFFER, 0, nullptr, GL_STREAM_DRAW);
+    glEnableVertexAttribArray_(0);
+    glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), reinterpret_cast<void*>(0));
+    glVertexAttribDivisor_(0, 0);
+
+    // ---- Пустой VAO для distort-прохода (рисует по gl_VertexID) ----
+    glGenVertexArrays_(1, &distort_vao_);
+
     glBindVertexArray_(0);
     glBindBuffer_(GL_ARRAY_BUFFER, 0);
 
@@ -328,12 +331,20 @@ void TerrainGL3::Shutdown() {
         return;
     }
     if (vao_)             { glDeleteVertexArrays_(1, &vao_);             vao_ = 0; }
+    if (grid_vao_)        { glDeleteVertexArrays_(1, &grid_vao_);        grid_vao_ = 0; }
+    if (distort_vao_)     { glDeleteVertexArrays_(1, &distort_vao_);     distort_vao_ = 0; }
     if (vbo_quad_)        { glDeleteBuffers_(1, &vbo_quad_);             vbo_quad_ = 0; }
     if (vbo_static_)      { glDeleteBuffers_(1, &vbo_static_);           vbo_static_ = 0; }
     if (vbo_dyn_)         { glDeleteBuffers_(1, &vbo_dyn_);              vbo_dyn_ = 0; }
+    if (grid_vbo_)        { glDeleteBuffers_(1, &grid_vbo_);             grid_vbo_ = 0; }
     if (program_)         { glDeleteProgram_(program_);                  program_ = 0; }
+    if (grid_program_)    { glDeleteProgram_(grid_program_);             grid_program_ = 0; }
+    if (distort_program_) { glDeleteProgram_(distort_program_);          distort_program_ = 0; }
     if (fbo_)             { glDeleteFramebuffers_(1, &fbo_);             fbo_ = 0; }
+    if (distort_fbo_)     { glDeleteFramebuffers_(1, &distort_fbo_);     distort_fbo_ = 0; }
     if (fbo_tex_)         { glDeleteTextures_(1, &fbo_tex_);             fbo_tex_ = 0; }
+    if (distort_tex_)     { glDeleteTextures_(1, &distort_tex_);         distort_tex_ = 0; }
+    if (offsets_tex_)     { glDeleteTextures_(1, &offsets_tex_);         offsets_tex_ = 0; }
     if (atlas_tex_)       { glDeleteTextures_(1, &atlas_tex_);           atlas_tex_ = 0; }
     if (dirt_atlas_tex_)  { glDeleteTextures_(1, &dirt_atlas_tex_);      dirt_atlas_tex_ = 0; }
     delete[] atlas_pixels_; atlas_pixels_ = nullptr;
@@ -460,6 +471,85 @@ void TerrainGL3::CompileShaders() {
                            glCreateProgram_, glAttachShader_, glLinkProgram_,
                            glGetProgramiv_, glGetProgramInfoLog_,
                            glDeleteShader_, glDeleteProgram_);
+
+    static const char* kGridVertexShader =
+        "#version 330 core\n"
+        "layout(location = 0) in vec2 a_pos;\n"
+        "uniform vec2 u_screen;\n"
+        "void main() {\n"
+        "    vec2 ndc;\n"
+        "    ndc.x = (a_pos.x / u_screen.x) * 2.0 - 1.0;\n"
+        "    ndc.y = 1.0 - (a_pos.y / u_screen.y) * 2.0;\n"
+        "    gl_Position = vec4(ndc, 0.0, 1.0);\n"
+        "}\n";
+    static const char* kGridFragmentShader =
+        "#version 330 core\n"
+        "uniform vec3 u_color;\n"
+        "out vec4 fragColor;\n"
+        "void main() {\n"
+        "    fragColor = vec4(u_color, 1.0);\n"
+        "}\n";
+    GLuint gvs = CompileShader(GL_VERTEX_SHADER, kGridVertexShader,
+                               glCreateShader_, glShaderSource_, glCompileShader_,
+                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+    GLuint gfs = CompileShader(GL_FRAGMENT_SHADER, kGridFragmentShader,
+                               glCreateShader_, glShaderSource_, glCompileShader_,
+                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+    grid_program_ = LinkProgram(gvs, gfs,
+                                glCreateProgram_, glAttachShader_, glLinkProgram_,
+                                glGetProgramiv_, glGetProgramInfoLog_,
+                                glDeleteShader_, glDeleteProgram_);
+
+    // DistortMap-постэффект: копирует пиксели из scratch-текстуры со смещением
+    // по таблице DistortMap (точная замена CPU RenderDistort).
+    static const char* kDistortVertexShader =
+        "#version 330 core\n"
+        "uniform vec4 u_rect;   // x0,y0,x1,y1 в top-down пикселях\n"
+        "uniform vec2 u_screen;\n"
+        "void main() {\n"
+        "    float px = (gl_VertexID == 0 || gl_VertexID == 2) ? u_rect.x : u_rect.z;\n"
+        "    float py = (gl_VertexID < 2) ? u_rect.y : u_rect.w;\n"
+        "    vec2 ndc;\n"
+        "    ndc.x = (px / u_screen.x) * 2.0 - 1.0;\n"
+        "    ndc.y = 1.0 - (py / u_screen.y) * 2.0;\n"
+        "    gl_Position = vec4(ndc, 0.0, 1.0);\n"
+        "}\n";
+    static const char* kDistortFragmentShader =
+        "#version 330 core\n"
+        "uniform sampler2D u_src;\n"
+        "uniform isampler2D u_offsets;\n"
+        "uniform vec2 u_screen;\n"
+        "uniform vec2 u_center;\n"
+        "uniform int u_radius;\n"
+        "uniform vec4 u_clip;\n"
+        "out vec4 fragColor;\n"
+        "void main() {\n"
+        "    int px = int(floor(gl_FragCoord.x));\n"
+        "    int py = int(floor(u_screen.y - gl_FragCoord.y));\n"
+        "    int dx = px - int(u_center.x);\n"
+        "    int dy = py - int(u_center.y);\n"
+        "    int i = abs(dx);\n"
+        "    int j = abs(dy);\n"
+        "    if (i >= u_radius || j >= u_radius) discard;\n"
+        "    if (px < int(u_clip.x) || px >= int(u_clip.z) ||\n"
+        "        py < int(u_clip.y) || py >= int(u_clip.w)) discard;\n"
+        "    ivec2 off = texelFetch(u_offsets, ivec2(i, j), 0).xy;\n"
+        "    int sx = int(u_center.x) + (dx >= 0 ? off.x : -off.x);\n"
+        "    int sy = int(u_center.y) + (dy >= 0 ? off.y : -off.y);\n"
+        "    if (sx < int(u_clip.x) || sx >= int(u_clip.z) ||\n"
+        "        sy < int(u_clip.y) || sy >= int(u_clip.w)) discard;\n"
+        "    fragColor = texelFetch(u_src, ivec2(sx, int(u_screen.y) - 1 - sy), 0);\n"
+        "}\n";
+    GLuint dvs = CompileShader(GL_VERTEX_SHADER, kDistortVertexShader,
+                               glCreateShader_, glShaderSource_, glCompileShader_,
+                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+    GLuint dfs = CompileShader(GL_FRAGMENT_SHADER, kDistortFragmentShader,
+                               glCreateShader_, glShaderSource_, glCompileShader_,
+                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+    distort_program_ = LinkProgram(dvs, dfs,
+                                   glCreateProgram_, glAttachShader_, glLinkProgram_,
+                                   glGetProgramiv_, glGetProgramInfoLog_,
+                                   glDeleteShader_, glDeleteProgram_);
 }
 
 // ---------------------------------------------------------------------------
@@ -662,6 +752,8 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
     frame_static_.clear();
     fow_static_.clear();
     fow_dyn_.clear();
+    grid_verts_.clear();
+    distort_requests_.clear();
     // dirty_ НЕ сбрасываем — он нужен для readback на статических кадрах,
     // когда DrawTile не добавляет новых инстансов.
 
@@ -685,6 +777,22 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
         glBindTexture_(GL_TEXTURE_2D, 0);
         fbo_w_ = screen_w_;
         fbo_h_ = screen_h_;
+
+        // Scratch FBO/текстура для DistortMap-постэффекта (копия кадра).
+        if (distort_fbo_) { glDeleteFramebuffers_(1, &distort_fbo_); distort_fbo_ = 0; }
+        if (distort_tex_) { glDeleteTextures_(1, &distort_tex_); distort_tex_ = 0; }
+        glGenFramebuffers_(1, &distort_fbo_);
+        glBindFramebuffer_(GL_FRAMEBUFFER, distort_fbo_);
+        glGenTextures_(1, &distort_tex_);
+        glBindTexture_(GL_TEXTURE_2D, distort_tex_);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, screen_w_, screen_h_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, distort_tex_, 0);
+        glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        glBindTexture_(GL_TEXTURE_2D, 0);
     }
 }
 
@@ -694,8 +802,15 @@ void TerrainGL3::Flush() {
         // Даже без инстансов восстановить GL-состояние, иначе presenter
         // не сможет нарисовать compose_buf на весь экран (scissor/FBO
         // остались от предыдущего кадра).
-        glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-        glDisable(GL_SCISSOR_TEST);
+        if (!grid_verts_.empty()) {
+            glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+            DrawGrid();
+            glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+            glDisable(GL_SCISSOR_TEST);
+            glBindVertexArray_(0);
+            glUseProgram_(0);
+        }
+        grid_verts_.clear();
         return;
     }
     // Гарантированно рисуем в terrain FBO (между BeginFrame и Flush могут
@@ -775,6 +890,11 @@ void TerrainGL3::Flush() {
     // Динамический атрибут i_dyn_light с divisor=1 — одно значение на инстанс.
     glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)dyn_tiles_.size());
 
+    // Линии сетки/отладки — поверх террейна, но под спрайтами (в тот же FBO).
+    if (!grid_verts_.empty()) {
+        DrawGrid();
+    }
+
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture_(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -787,6 +907,143 @@ void TerrainGL3::Flush() {
     glDisable(GL_SCISSOR_TEST);   // ВАЖНО: иначе presenter не сможет нарисовать compose_buf на весь экран
     glFlush();                    // Синхронизировать CPU и GPU перед возвратом в presenter
     dyn_tiles_.clear();
+    grid_verts_.clear();
+}
+
+void TerrainGL3::DrawGrid() {
+    if (grid_verts_.empty() || grid_program_ == 0 || grid_vao_ == 0 || grid_vbo_ == 0) {
+        return;
+    }
+    glUseProgram_(grid_program_);
+    glBindVertexArray_(grid_vao_);
+    glBindBuffer_(GL_ARRAY_BUFFER, grid_vbo_);
+    glBufferData_(GL_ARRAY_BUFFER, (GLsizeiptr)(grid_verts_.size() * sizeof(float)),
+                  grid_verts_.data(), GL_STREAM_DRAW);
+    GLint screen_loc = glGetUniformLocation_(grid_program_, "u_screen");
+    if (screen_loc >= 0) glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
+    GLint color_loc = glGetUniformLocation_(grid_program_, "u_color");
+    if (color_loc >= 0) glUniform3f_(color_loc, grid_r_, grid_g_, grid_b_);
+    glViewport(0, 0, screen_w_, screen_h_);
+    glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
+    glEnable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glDrawArrays(GL_LINES, 0, (GLsizei)(grid_verts_.size() / 2));
+}
+
+void TerrainGL3::SetGridColor(uint16_t rgb565) {
+    unsigned r5 = (rgb565 >> 11) & 31u;
+    unsigned g6 = (rgb565 >> 5) & 63u;
+    unsigned b5 = rgb565 & 31u;
+    grid_r_ = (float)r5 / 31.0f;
+    grid_g_ = (float)g6 / 63.0f;
+    grid_b_ = (float)b5 / 31.0f;
+}
+
+void TerrainGL3::AddGridLine(float x0, float y0, float x1, float y1) {
+    grid_verts_.push_back(x0);
+    grid_verts_.push_back(y0);
+    grid_verts_.push_back(x1);
+    grid_verts_.push_back(y1);
+}
+
+void TerrainGL3::QueueDistort(int32_t x, int32_t y, const Rect& clip) {
+    if (!initialized_) return;
+    DistortRequest req;
+    req.x = x;
+    req.y = y;
+    req.clip = clip;
+    distort_requests_.push_back(req);
+}
+
+void TerrainGL3::ApplyDistortRequests() {
+    if (!initialized_ || distort_requests_.empty()) {
+        distort_requests_.clear();
+        return;
+    }
+    if (g_DistortMap == nullptr || g_DistortMap->offsets == nullptr ||
+        g_DistortMap->radius <= 0 || distort_program_ == 0 ||
+        distort_fbo_ == 0 || distort_tex_ == 0) {
+        distort_requests_.clear();
+        return;
+    }
+    const int32_t radius = g_DistortMap->radius;
+    std::vector<GLshort> offs(static_cast<size_t>(radius) * static_cast<size_t>(radius) * 2u);
+    for (int32_t i = 0; i < radius; i++) {
+        for (int32_t j = 0; j < radius; j++) {
+            size_t k = (static_cast<size_t>(i) * static_cast<size_t>(radius) + static_cast<size_t>(j)) * 2u;
+            offs[k + 0] = static_cast<GLshort>(g_DistortMap->offsets[i][j * 2]);
+            offs[k + 1] = static_cast<GLshort>(g_DistortMap->offsets[i][j * 2 + 1]);
+        }
+    }
+
+    glActiveTexture_(GL_TEXTURE0);
+    if (offsets_tex_ == 0) {
+        glGenTextures_(1, &offsets_tex_);
+    }
+    glBindTexture_(GL_TEXTURE_2D, offsets_tex_);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei_(GL_UNPACK_ALIGNMENT, 2);
+    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RG16I, radius, radius, 0,
+                  GL_RG_INTEGER, GL_SHORT, offs.data());
+
+    // Копия текущего кадра (terrain + sprites + FOW) для сэмплинга.
+    glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+    glBindTexture_(GL_TEXTURE_2D, distort_tex_);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, screen_w_, screen_h_);
+
+    glUseProgram_(distort_program_);
+    glBindVertexArray_(distort_vao_);
+    glDisable(GL_BLEND);
+    glViewport(0, 0, screen_w_, screen_h_);
+
+    glActiveTexture_(GL_TEXTURE0);
+    glBindTexture_(GL_TEXTURE_2D, distort_tex_);
+    GLint src_loc = glGetUniformLocation_(distort_program_, "u_src");
+    if (src_loc >= 0) glUniform1i_(src_loc, 0);
+    glActiveTexture_(GL_TEXTURE1);
+    glBindTexture_(GL_TEXTURE_2D, offsets_tex_);
+    GLint off_loc = glGetUniformLocation_(distort_program_, "u_offsets");
+    if (off_loc >= 0) glUniform1i_(off_loc, 1);
+    GLint scr_loc = glGetUniformLocation_(distort_program_, "u_screen");
+    if (scr_loc >= 0) glUniform2f_(scr_loc, (float)screen_w_, (float)screen_h_);
+    GLint rad_loc = glGetUniformLocation_(distort_program_, "u_radius");
+    if (rad_loc >= 0) glUniform1i_(rad_loc, radius);
+    GLint cen_loc = glGetUniformLocation_(distort_program_, "u_center");
+    GLint clip_loc = glGetUniformLocation_(distort_program_, "u_clip");
+    GLint rect_loc = glGetUniformLocation_(distort_program_, "u_rect");
+
+    const float inset = static_cast<float>(radius - 1);
+    for (size_t k = 0; k < distort_requests_.size(); k++) {
+        const DistortRequest& req = distort_requests_[k];
+        if (req.clip.IsRectEmpty()) continue;
+        if (cen_loc >= 0) glUniform2f_(cen_loc, (float)req.x, (float)req.y);
+        if (clip_loc >= 0) {
+            glUniform4f_(clip_loc, (float)req.clip.left, (float)req.clip.top,
+                         (float)req.clip.right, (float)req.clip.bottom);
+        }
+        if (rect_loc >= 0) {
+            glUniform4f_(rect_loc, (float)req.x - inset, (float)req.y - inset,
+                         (float)req.x + (float)radius, (float)req.y + (float)radius);
+        }
+        glScissor(req.clip.left, screen_h_ - req.clip.bottom,
+                  req.clip.Width(), req.clip.Height());
+        glEnable(GL_SCISSOR_TEST);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    glDisable(GL_SCISSOR_TEST);
+    glBindVertexArray_(0);
+    glUseProgram_(0);
+    glActiveTexture_(GL_TEXTURE1);
+    glBindTexture_(GL_TEXTURE_2D, 0);
+    glActiveTexture_(GL_TEXTURE0);
+    glBindTexture_(GL_TEXTURE_2D, 0);
+    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    glFlush();
+    distort_requests_.clear();
 }
 
 Rect TerrainGL3::EndFrame(uint16_t* compose_buf, int32_t screen_w, int32_t screen_h) {
