@@ -2,6 +2,12 @@
 
 #include <cstring>
 #include <filesystem>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 
 #include "core/fs_util.h"
 #include "resource.h"
@@ -34,11 +40,19 @@ Director::~Director() {
         this->ctl.stop_event.Set();
         this->ctl.control_thread.join();
     }
-    if (this->server_instance_mutex != nullptr) {
-        ReleaseMutex(this->server_instance_mutex);
-        CloseHandle(this->server_instance_mutex);
-        this->server_instance_mutex = nullptr;
+#ifdef _WIN32
+    if (this->server_instance_mutex_win != nullptr) {
+        ReleaseMutex(this->server_instance_mutex_win);
+        CloseHandle(this->server_instance_mutex_win);
+        this->server_instance_mutex_win = nullptr;
     }
+#else
+    if (this->server_instance_mutex_linux >= 0) {
+        ::flock(this->server_instance_mutex_linux, LOCK_UN);
+        ::close(this->server_instance_mutex_linux);
+        this->server_instance_mutex_linux = -1;
+    }
+#endif
 }
 
 Shop& Director::DefaultShop() {
@@ -64,13 +78,23 @@ bool IsAbsolutePath(const std::string& path) {
 }
 
 std::string GetExeDirectory() {
+#ifdef _WIN32
     char module_fn[MAX_PATH] = {};
     if (GetModuleFileNameA(nullptr, module_fn, MAX_PATH - 1) == 0) {
         return "";
     }
-    std::error_code ec;
     std::filesystem::path p = std::filesystem::path(module_fn).lexically_normal().parent_path();
     return p.string();
+#else
+    char module_fn[4096] = {};
+    ssize_t len = readlink("/proc/self/exe", module_fn, sizeof(module_fn) - 1);
+    if (len <= 0) {
+        return "";
+    }
+    module_fn[len] = '\0';
+    std::filesystem::path p = std::filesystem::path(module_fn).lexically_normal().parent_path();
+    return p.string();
+#endif
 }
 
 std::string NormalizeDirectoryPath(const std::string& path) {

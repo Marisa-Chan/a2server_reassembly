@@ -4,7 +4,6 @@
 #include "listener.h"
 #include "config.h"
 #include "socket.h"
-#include <windows.h>
 #include "server_id.h"
 
 #define SERVER_CONNECTED 0x00000001

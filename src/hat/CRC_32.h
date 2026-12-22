@@ -25,30 +25,20 @@ fix would be nice.
 #ifndef _CRC_32_H_EA6C0EE0_BC30_11d5_B625_A58C4DF45B22_INCLUDED
 #define _CRC_32_H_EA6C0EE0_BC30_11d5_B625_A58C4DF45B22_INCLUDED
 
-#if _MSC_VER > 1000
 #pragma once
-#endif // _MSC_VER > 1000
 
-#ifndef _WINDOWS_
-#include <windows.h>
-#endif // _WINDOWS_
-
-#define WM_CRC_THREAD_DONE WM_APP + 0x2DB1
-
-#ifndef _MAX_PATH
-#define _MAX_PATH MAX_PATH
-#endif
+#include <cstdint>
 
 class CRC_32
 {
 public:
     CRC_32();
-    DWORD CalcCRC(LPVOID buffer, UINT size);
+    uint32_t CalcCRC(const void* buffer, uint32_t size);
 
 private:
-    void Calculate (const LPBYTE buffer, UINT size, ULONG &crc);
-    ULONG Reflect(ULONG ref, char ch);
-    ULONG Table[256];
+    void Calculate(const uint8_t* buffer, uint32_t size, uint32_t& crc);
+    uint32_t Reflect(uint32_t ref, char ch);
+    uint32_t Table[256];
 };
 
 #endif // _CRC_32_H_EA6C0EE0_BC30_11d5_B625_A58C4DF45B22_INCLUDED

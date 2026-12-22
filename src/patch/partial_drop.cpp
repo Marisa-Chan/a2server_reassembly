@@ -26,7 +26,7 @@ struct IndNum {
 
 float Rnd()
 {
-    return static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX + 1);
+    return static_cast<float>(static_cast<double>(std::rand()) / (static_cast<double>(RAND_MAX) + 1.0));
 }
 
 float RndGaussian(float mu, float sigma)

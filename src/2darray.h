@@ -139,7 +139,7 @@ public:
     }
 
     Vector2D<T>* Copy() {
-        Vector2D<this->T>* tmp = new Vector2D<this->T>;
+        Vector2D<T>* tmp = new Vector2D<T>;
         *tmp = *this;
         return tmp;
     }

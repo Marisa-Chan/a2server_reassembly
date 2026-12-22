@@ -1,4 +1,5 @@
 #include "server.h"
+#include "core/time_util.h"
 #include "login.h"
 #include "utils.h"
 #include "session.h"
@@ -476,7 +477,7 @@ bool SV_AddConnection(SOCKET socket, sockaddr_in addr)
             conn->Parent = srv;
             conn->PeerAddr = saddr;
             conn->PeerPort = sport;
-            conn->ConnectTime = GetTickCount();
+            conn->ConnectTime = GetTicksMs();
             conn->Parent->ShuttingDown = false;
             conn->Parent->Info.PlayerCount = 0;
             conn->Active = true;
@@ -495,7 +496,7 @@ bool SV_AddConnection(SOCKET socket, sockaddr_in addr)
     conn->Parent = nullptr;
     conn->PeerAddr = saddr;
     conn->PeerPort = sport;
-    conn->ConnectTime = GetTickCount();
+    conn->ConnectTime = GetTicksMs();
     conn->Active = false;
     conn->Version = 0;
     conn->Socket = socket;
@@ -662,7 +663,7 @@ void SV_DisconnectPending()
 
 void Net_ProcessServers()
 {
-    unsigned long now = GetTickCount();
+    unsigned long now = GetTicksMs();
     for (auto it = PendingServerConnections.begin(); it != PendingServerConnections.end();) {
         ServerConnection* conn = *it;
         if (conn == nullptr) {

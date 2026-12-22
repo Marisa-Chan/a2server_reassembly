@@ -10,9 +10,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include <winsock2.h>
-#include <windows.h>
-
 #include "bitset.h"
 #include "net.h"
 #include "packet.h"
@@ -137,7 +134,11 @@ struct Director {
     std::map<uint32_t, Shop*> shop_replacements;
     std::vector<ClientScreenshot> screenshots;
     uint32_t screenshot_uid = 0;
-    HANDLE server_instance_mutex = nullptr;
+#ifdef _WIN32
+    HANDLE server_instance_mutex_win = nullptr;
+#else
+    int32_t server_instance_mutex_linux = -1;
+#endif
     tangar_hat::HatControlState hat_ctrl;
     tangar_ctl::ControlState ctl;
 

@@ -30,4 +30,4 @@ public:
 
 
 
-#endif TXTFILE_H
+#endif // TXTFILE_H

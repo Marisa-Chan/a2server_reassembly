@@ -2,6 +2,7 @@
 #define FILE_H
 
 #include <cstdint>
+#include "core/platform_compat.h"
 #include "core/str_util.h"
 
 #include "core/binary_file.h"

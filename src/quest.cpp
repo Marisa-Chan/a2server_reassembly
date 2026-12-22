@@ -1,7 +1,6 @@
 #include "quest.h"
 #include "quest_map.h"
 
-#include <windows.h>
 #include <cstring>
 #include "core/time_util.h"
 

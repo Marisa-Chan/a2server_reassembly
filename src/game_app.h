@@ -1,8 +1,7 @@
 #ifndef GAME_APP_H
 #define GAME_APP_H
 
-#include <winsock2.h>
-#include <windows.h>
+#include "core/platform_compat.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
 #include "core/dir_finder.h"
@@ -93,21 +92,29 @@ class GameApp {
 public:
     static GameApp theApp;
 
+#ifdef _WIN32
     HINSTANCE m_hInstance = nullptr;
     int m_nCmdShow = SW_SHOWDEFAULT;
+#endif
     MainWindow* main_window = nullptr;
 
+#ifdef _WIN32
     int WinMainRun(HINSTANCE hInstance, int nCmdShow);
+#endif
+    int RunDedicatedServer();
     int32_t InitInstance(); // 4823bd (client: 48626d)
     int Run();
     int32_t OnIdle(int32_t lCount); // 4835b0 (client: 4872dc)
     int ExitInstance(); // 4833f1 (client: 48711d)
 };
 
+#ifdef _WIN32
 int GameAppWinMain(HINSTANCE hInstance, int nCmdShow);
+#endif
+int GameAppMain();
 
 MainWindow* GetMainWindow();
-int ShowMessageBox(const char* text, uint32_t type = MB_OK, uint32_t help_id = 0);
+int ShowMessageBox(const char* text, uint32_t type = 0, uint32_t help_id = 0);
 
 void ReadFileToString(const char* fname, std::string* str); // 4758cd (client: 47961d)
 
@@ -245,7 +252,9 @@ extern char g_CdSpeed[256]; //6658f8
 extern char g_resolution[256]; //665bf0
 extern char g_InitialWorkingDir[1024]; //6654c0
 extern char g_WorkingDir[1024]; //65fbc8
+#ifdef _WIN32
 extern HWND g_MainWndHWND; //6658ec
+#endif
 
 extern uint32_t g_IsCdPresent; //660f94
 extern uint32_t g_EnableTrace; //660f78

@@ -30,7 +30,6 @@ October 11, 2001   - changed SendMessage to PostMessage in CRC32ThreadProc
 ****************************************************************************/
 
 #include "CRC_32.h"
-#include <tchar.h>      // UNICODE compatibility
 
 // use a 100 KB buffer (a larger buffer does not seem to run
 // significantly faster, but takes more RAM)
@@ -53,14 +52,14 @@ CRC_32::CRC_32()
 {
     // This is the official polynomial used by CRC-32
     // in PKZip, WinZip and Ethernet.
-    ULONG ulPolynomial = 0x04C11DB7;
+    uint32_t ulPolynomial = 0x04C11DB7u;
 
     // 256 values representing ASCII character codes.
     for (int i = 0; i <= 0xFF; i++)
     {
-        Table[i] = Reflect(i, 8) << 24;
+        Table[i] = Reflect(static_cast<uint32_t>(i), 8) << 24;
         for (int j = 0; j < 8; j++)
-            Table[i] = (Table[i] << 1) ^ (Table[i] & (1 << 31) ? ulPolynomial : 0);
+            Table[i] = (Table[i] << 1) ^ ((Table[i] & (1u << 31)) ? ulPolynomial : 0u);
         Table[i] = Reflect(Table[i], 32);
     }
 }
@@ -79,16 +78,16 @@ CRC_32::CRC_32()
 //
 /////////////////////////////////////////////////////////////////////////////
 
-ULONG CRC_32::Reflect(ULONG ref, char ch)
+uint32_t CRC_32::Reflect(uint32_t ref, char ch)
 {
-    ULONG value = 0;
+    uint32_t value = 0;
 
     // Swap bit 0 for bit 7
     // bit 1 for bit 6, etc.
-    for(int i = 1; i < (ch + 1); i++)
+    for (int i = 1; i < (ch + 1); i++)
     {
-        if (ref & 1)
-            value |= 1 << (ch - i);
+        if (ref & 1u)
+            value |= 1u << (ch - i);
         ref >>= 1;
     }
     return value;
@@ -110,12 +109,12 @@ ULONG CRC_32::Reflect(ULONG ref, char ch)
 //
 /////////////////////////////////////////////////////////////////////////////
 
-void CRC_32::Calculate(const LPBYTE buffer, UINT size, ULONG &CRC)
+void CRC_32::Calculate(const uint8_t* buffer, uint32_t size, uint32_t& CRC)
 {   // calculate the CRC
-    LPBYTE pbyte = buffer;
+    const uint8_t* pbyte = buffer;
 
     while (size--)
-        CRC = (CRC >> 8) ^ Table[(CRC & 0xFF) ^ *pbyte++];
+        CRC = (CRC >> 8) ^ Table[(CRC & 0xFFu) ^ *pbyte++];
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -132,14 +131,14 @@ void CRC_32::Calculate(const LPBYTE buffer, UINT size, ULONG &CRC)
 //
 /////////////////////////////////////////////////////////////////////////////
 
-DWORD CRC_32::CalcCRC(LPVOID buffer, UINT size) {
+uint32_t CRC_32::CalcCRC(const void* buffer, uint32_t size) {
     if (!buffer || !size) {
         return 0;
     }
 
-    DWORD CRC = 0xFFFFFFFF;
-    Calculate ((LPBYTE)buffer, size, CRC);
-    return CRC ^ 0xFFFFFFFF;
+    uint32_t CRC = 0xFFFFFFFFu;
+    Calculate(static_cast<const uint8_t*>(buffer), size, CRC);
+    return CRC ^ 0xFFFFFFFFu;
 }
 
 /////////////////////////////////////////////////////////////////////////////

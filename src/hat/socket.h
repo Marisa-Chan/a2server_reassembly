@@ -3,20 +3,21 @@
 
 #include <cstdint>
 #include <string>
-#include <winsock2.h>
+#include "core/socket_compat.h"
 #include "packet.h"
 #include "serialize.h"
 
+#ifdef _WIN32
 #if !defined ( _BSDTYPES_DEFINED )
-/* also defined in gmon.h and in cygwin's sys/types */
 typedef unsigned char	u_char;
 typedef unsigned short	u_short;
 typedef unsigned int	u_int;
 typedef unsigned long	u_long;
 #define _BSDTYPES_DEFINED
-#endif /* ! def _BSDTYPES_DEFINED  */
+#endif
+#endif
 
-#define SERR_NOTCREATED 0xFFFFFFFF
+#define SERR_NOTCREATED INVALID_SOCKET
 #define SERR_CONNECTION_LOST   100
 #define SERR_TIMEOUT           101
 #define SERR_INCOMPLETE_DATA   102

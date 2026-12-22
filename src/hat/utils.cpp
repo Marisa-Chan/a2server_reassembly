@@ -7,7 +7,6 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
-#include <windows.h>
 
 using namespace std;
 
@@ -112,9 +111,11 @@ void SetHatLogCallback(HatLogCallback cb, bool echo_stdout)
     g_hat_echo_stdout = echo_stdout;
 }
 
-void Printf(unsigned long level, std::string format, ...)
+namespace hat_detail {
+
+void PrintfC(unsigned long level, const char* format, ...)
 {
-    if (Config::LogLevel < level) {
+    if (Config::LogLevel < level || format == nullptr) {
         return;
     }
 
@@ -122,14 +123,14 @@ void Printf(unsigned long level, std::string format, ...)
     va_start(list, format);
     va_list copy;
     va_copy(copy, list);
-    int needed = vsnprintf(nullptr, 0, format.c_str(), copy);
+    int needed = vsnprintf(nullptr, 0, format, copy);
     va_end(copy);
     if (needed < 0) {
         va_end(list);
         return;
     }
     std::string line(static_cast<size_t>(needed), '\0');
-    vsnprintf(&line[0], static_cast<size_t>(needed) + 1, format.c_str(), list);
+    vsnprintf(&line[0], static_cast<size_t>(needed) + 1, format, list);
     va_end(list);
 
     time_t t;
@@ -144,9 +145,9 @@ void Printf(unsigned long level, std::string format, ...)
     EmitHatLog(level, std::string(ts) + line);
 }
 
-void PrintfT(unsigned long level, std::string format, ...)
+void PrintfTC(unsigned long level, const char* format, ...)
 {
-    if (Config::LogLevel < level) {
+    if (Config::LogLevel < level || format == nullptr) {
         return;
     }
 
@@ -154,15 +155,17 @@ void PrintfT(unsigned long level, std::string format, ...)
     va_start(list, format);
     va_list copy;
     va_copy(copy, list);
-    int needed = vsnprintf(nullptr, 0, format.c_str(), copy);
+    int needed = vsnprintf(nullptr, 0, format, copy);
     va_end(copy);
     if (needed < 0) {
         va_end(list);
         return;
     }
     std::string line(static_cast<size_t>(needed), '\0');
-    vsnprintf(&line[0], static_cast<size_t>(needed) + 1, format.c_str(), list);
+    vsnprintf(&line[0], static_cast<size_t>(needed) + 1, format, list);
     va_end(list);
 
     EmitHatLog(level, line);
 }
+
+} // namespace hat_detail

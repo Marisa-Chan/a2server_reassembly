@@ -131,7 +131,7 @@ bool Checkpoint::SaveToDB(int character_id) const {
                     exp_fire_blade, exp_water_axe, exp_air_bludgeon, exp_earth_pike, exp_astral_shooting,
                     dress, bag, collected_treasures
                 ) VALUES (
-                    %d, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, '%s', '%s', %" PRIu64 "
+                    %d, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, %u, '%s', '%s', %)" PRIu64 R"(
                 );
             )",
             character_id,
@@ -149,7 +149,7 @@ bool Checkpoint::SaveToDB(int character_id) const {
                     body = %u, reaction = %u, mind = %u, spirit = %u,
                     monsters_kills = %u, players_kills = %u, frags = %u, deaths = %u,
                     exp_fire_blade = %u, exp_water_axe = %u, exp_air_bludgeon = %u, exp_earth_pike = %u, exp_astral_shooting = %u,
-                    dress = '%s', bag = '%s', collected_treasures = %" PRIu64 "
+                    dress = '%s', bag = '%s', collected_treasures = %)" PRIu64 R"(
                 WHERE id = %d;
             )",
             this->body, this->reaction, this->mind, this->spirit,

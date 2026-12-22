@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <string>
 
+#include "core/fs_util.h"
+
 class TextFile {
 public:
     enum OpenMode : uint32_t {
@@ -33,7 +35,8 @@ public:
         } else if (mode & kWrite) {
             fmode = "w";
         }
-        this->fp = std::fopen(path, fmode);
+        const std::string norm_path = FsNormalizePath(path);
+        this->fp = std::fopen(norm_path.c_str(), fmode);
         return this->fp != nullptr;
     }
 

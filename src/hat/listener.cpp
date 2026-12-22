@@ -9,15 +9,16 @@
 #include "session.h"
 #include "version.h"
 
-#include <winsock2.h>
+#include "core/platform_compat.h"
+#include "core/socket_compat.h"
 
 SOCKET sv_listener = 0, cl_listener = 0;
 static bool g_winsock_initialized = false;
 
 bool Net_InitEx(bool init_winsock, std::string* error_out) {
     Printf(LOG_Info,
-           "[tcp:hat] Net_InitEx (pid=%lu): initializing TCP/IP (server_listen=\"%s:%u\", client_listen=\"%s:%u\", backlog=%lu, init_winsock=%d)\n",
-           GetCurrentProcessId(),
+           "[tcp:hat] Net_InitEx (pid=%u): initializing TCP/IP (server_listen=\"%s:%u\", client_listen=\"%s:%u\", backlog=%lu, init_winsock=%d)\n",
+           A2GetCurrentPid(),
            Config::IHatAddress.c_str(),
            static_cast<unsigned int>(Config::IHatPort),
            Config::HatAddress.c_str(),
@@ -26,10 +27,9 @@ bool Net_InitEx(bool init_winsock, std::string* error_out) {
            init_winsock ? 1 : 0);
 
     if (init_winsock) {
-        WSADATA wsd;
-        int32_t wsa_err = WSAStartup(0x0101, &wsd);
+        int32_t wsa_err = A2SocketStartup();
         if (wsa_err != 0) {
-            std::string msg = Format("WSAStartup(0x0101) failed: %s",
+            std::string msg = Format("Socket startup failed: %s",
                                      SOCK_FormatWinSockError(wsa_err).c_str());
             Printf(LOG_FatalError, "[tcp:hat] Net_InitEx: %s\n", msg.c_str());
             if (error_out != nullptr) {
@@ -37,21 +37,16 @@ bool Net_InitEx(bool init_winsock, std::string* error_out) {
             }
             return false;
         }
-        if (wsd.wVersion != 0x0101) {
-            Printf(LOG_Warning,
-                   "[tcp:hat] Net_InitEx: unexpected Winsock version wVersion=0x%04x (wHighVersion=0x%04x, expected 0x0101)\n",
-                   wsd.wVersion, wsd.wHighVersion);
-        }
         g_winsock_initialized = true;
     }
 
     int32_t sv_wsa_err = 0;
     sv_listener = SOCK_Listen(Config::IHatAddress, Config::IHatPort, "hat:server", &sv_wsa_err);
     if (sv_listener == SERR_NOTCREATED) {
-        std::string msg = Format("Failed to open HAT server listening socket on %s:%u (pid=%lu, error=%s).",
+        std::string msg = Format("Failed to open HAT server listening socket on %s:%u (pid=%u, error=%s).",
                                  Config::IHatAddress.c_str(),
                                  static_cast<unsigned int>(Config::IHatPort),
-                                 GetCurrentProcessId(),
+                                 A2GetCurrentPid(),
                                  SOCK_FormatWinSockError(sv_wsa_err).c_str());
         Printf(LOG_FatalError, "[SC] Net_Listen: %s\n", msg.c_str());
         if (error_out != nullptr) {
@@ -59,7 +54,7 @@ bool Net_InitEx(bool init_winsock, std::string* error_out) {
         }
         sv_listener = 0;
         if (g_winsock_initialized) {
-            WSACleanup();
+            A2SocketCleanup();
             g_winsock_initialized = false;
         }
         return false;
@@ -68,10 +63,10 @@ bool Net_InitEx(bool init_winsock, std::string* error_out) {
     int32_t cl_wsa_err = 0;
     cl_listener = SOCK_Listen(Config::HatAddress, Config::HatPort, "hat:client", &cl_wsa_err);
     if (cl_listener == SERR_NOTCREATED) {
-        std::string msg = Format("Failed to open HAT client listening socket on %s:%u (pid=%lu, error=%s).",
+        std::string msg = Format("Failed to open HAT client listening socket on %s:%u (pid=%u, error=%s).",
                                  Config::HatAddress.c_str(),
                                  static_cast<unsigned int>(Config::HatPort),
-                                 GetCurrentProcessId(),
+                                 A2GetCurrentPid(),
                                  SOCK_FormatWinSockError(cl_wsa_err).c_str());
         Printf(LOG_FatalError, "[SC] Net_Listen: %s\n", msg.c_str());
         if (error_out != nullptr) {
@@ -81,7 +76,7 @@ bool Net_InitEx(bool init_winsock, std::string* error_out) {
         sv_listener = 0;
         cl_listener = 0;
         if (g_winsock_initialized) {
-            WSACleanup();
+            A2SocketCleanup();
             g_winsock_initialized = false;
         }
         return false;
@@ -133,7 +128,7 @@ void Net_Quit() {
     V_ClearSessions();
     GetGlobalLoginRateLimiter().Clear();
     if (g_winsock_initialized) {
-        WSACleanup();
+        A2SocketCleanup();
         g_winsock_initialized = false;
     }
 }

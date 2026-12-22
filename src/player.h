@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include <windows.h>
+#include "core/platform_compat.h"
 #include "core/str_util.h"
 
 #include "core/binary_archive.h"

@@ -16,7 +16,11 @@ namespace {
 void SqliteNowFunc(sqlite3_context* ctx, int /*argc*/, sqlite3_value** /*argv*/) {
     std::time_t now = std::time(nullptr);
     std::tm utc_tm{};
+#ifdef _WIN32
     gmtime_s(&utc_tm, &now);
+#else
+    gmtime_r(&now, &utc_tm);
+#endif
     char buf[32];
     std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &utc_tm);
     sqlite3_result_text(ctx, buf, -1, SQLITE_TRANSIENT);

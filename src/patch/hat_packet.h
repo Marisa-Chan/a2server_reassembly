@@ -11,9 +11,7 @@
 #include <string>
 #include <vector>
 
-#ifndef _WINSOCKAPI_
-#include <winsock2.h>
-#endif
+#include "../core/socket_compat.h"
 
 namespace tangar_hat {
 

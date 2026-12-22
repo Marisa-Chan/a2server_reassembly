@@ -8,7 +8,7 @@
 class NetClientPeer;
 
 
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class Packet {
 public:
 public:
@@ -28,11 +28,11 @@ public:
     uint16_t to_player_id;
     uint8_t id;
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class Packet2Dwords : public Packet {
 public:
 public:
@@ -64,12 +64,12 @@ public:
         };
     };
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 
 
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketJoin : public Packet {
 public:
 
@@ -99,13 +99,13 @@ public:
     uint16_t name_len;
     char name[1024];
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 
 
 
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketTerrain : public Packet {
 public:
 
@@ -125,14 +125,14 @@ public:
     uint32_t count;
     uint16_t buf[256 * 256];
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 
 // Unit-state update packet (static instance at 6D1180).
 // Built incrementally by SendUnitUpdate; the flags_mask records which fields
 // are present and the data[] buffer holds their values.
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketUnitUpdate : public Packet {
 public:
 public:
@@ -174,7 +174,7 @@ public:
     uint32_t CalcFlagsSize(); // 527bd8 (client: 516ba8)
     uint32_t CalcDataSize(); // 527c3b (client: 516c0b)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -183,7 +183,7 @@ __pragma(pack(pop))
 // Single uint16_t payload – typically a unit/object reference.
 // No custom Duplicate (inherits base); no custom WriteTo/ReadFrom.
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketWord : public Packet {
 public:
 public:
@@ -195,7 +195,7 @@ public:
 public:
     uint16_t value; // +0xA  (= 0 in ctor)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -205,7 +205,7 @@ __pragma(pack(pop))
 // AppendWord() mirrors 52695A.  WriteTo sends count*2+0xA bytes from &id.
 // ReadFrom reads 9 fixed bytes then count*2 variable bytes.
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketGroupOrder : public Packet {
 public:
 public:
@@ -227,7 +227,7 @@ public:
     uint8_t  count;           // +0x12 (= 0 in ctor, max 0xFD)
     uint16_t entries[253];    // +0x13 variable word array
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -265,7 +265,7 @@ enum TransferDest : uint8_t {
     TRANSFER_DST_SHELF_3 = 7, // stow on shop shelf 3
     TRANSFER_DST_SHELF_4 = 8, // stow on shop shelf 4
 };
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketItemTransfer : public Packet {
 public:
 public:
@@ -282,7 +282,7 @@ public:
     uint16_t param2;  // +0x10 (= 0 in ctor)
     uint16_t param3;  // +0x12 (= 1 in ctor)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -306,7 +306,7 @@ struct EnterGameParams {
     constexpr operator uint32_t() const { return this->raw; }
 };
 
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketEnterGame : public Packet {
 public:
 public:
@@ -321,7 +321,7 @@ public:
     EnterGameParams value3; // +0x12 (= 0 in ctor)
     char  text[32]; // +0x16 (= 0 in ctor)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -330,7 +330,7 @@ __pragma(pack(pop))
 // Single uint32_t value payload; zeroed in ctor.
 // Copy ctor: 526BD9 (copies 5 bytes: id + dword).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketDword : public Packet {
 public:
 public:
@@ -343,7 +343,7 @@ public:
 public:
     uint32_t value; // +0xA (= 0 in ctor)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -352,7 +352,7 @@ __pragma(pack(pop))
 // Ability/buff broadcast; id fixed to 0x6B ('k') by ctor.
 // Copy ctor: 526F8E (copies 5 bytes: id + 4 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketUnitAction : public Packet {
 public:
 public:
@@ -367,7 +367,7 @@ public:
     uint8_t angle; // +0xC
     uint8_t segments; // +0xD
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -390,7 +390,7 @@ struct SackVisualType {
     constexpr operator uint8_t() const { return this->raw; }
 };
 
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketSack : public Packet {
 public:
 public:
@@ -407,7 +407,7 @@ public:
     uint16_t xpos; // 0xe
     uint16_t ypos; // 0x10
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -417,7 +417,7 @@ __pragma(pack(pop))
 // Bytes at +0xC/+0xD/+0xE zeroed by ctor; 0xA/0xB/0xF/0x10 set by caller.
 // Copy ctor: 52705A (copies 8 bytes: id + 7 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketMoveBroadcast : public Packet {
 public:
 public:
@@ -434,7 +434,7 @@ public:
     uint8_t y;  // +0xE (= 0 in ctor)
     uint16_t segments;  // +0xF
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -443,7 +443,7 @@ __pragma(pack(pop))
 // Effect-type notification; effect_type byte zeroed by ctor.
 // Copy ctor: 5270B9 (copies 4 bytes: id + 3 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketEffect : public Packet {
 public:
 public:
@@ -457,7 +457,7 @@ public:
     uint16_t unit_id;    // +0xA
     uint8_t effect_type;  // +0xC (= 0 in ctor)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -466,7 +466,7 @@ __pragma(pack(pop))
 // Area-of-effect zone info; id fixed to 0x87; bytes at +0xD/+0xE zeroed.
 // Copy ctor: 527126 (copies 19 bytes: id + 18 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketAoeZone : public Packet {
 public:
 public:
@@ -485,7 +485,7 @@ public:
     uint8_t set_flag;    // +0xF
     uint8_t data[12] ;    // +0x10..+0x1B
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -494,7 +494,7 @@ __pragma(pack(pop))
 // Unit mount / ride packet; word unit_id zeroed by ctor.
 // Copy ctor: 527187 (copies 5 bytes: id + 4 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketRangedAttack : public Packet {
 public:
 public:
@@ -508,7 +508,7 @@ public:
     uint16_t  unit_id; // +0xA
     uint16_t target_id;   // +0xC (= 0 in ctor)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -521,7 +521,7 @@ __pragma(pack(pop))
 // ReadFrom (527246): reads 44-byte fixed block then optional count bytes.
 // Copy ctor: 5271DF (memcpy id + preamble + count + var_data).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketFileChunk : public Packet {
 public:
 public:
@@ -540,7 +540,7 @@ public:
     int32_t  count;        // +0x32  length of var_data
     uint8_t  var_data[0x10000];  // +0x36  variable-length data (actual size = count)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -551,7 +551,7 @@ __pragma(pack(pop))
 // ReadFrom (527309): reads 4-byte count, then count bytes of data.
 // Copy ctor: 5272A2 (memcpy count+5 bytes from offset 9).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketData : public Packet {
 public:
 public:
@@ -567,7 +567,7 @@ public:
     uint32_t count;    // +0xA  byte length of data[]
     uint8_t  data[0x10000];  // +0xE  variable-length payload (actual size = count)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 // PacketUnitStateVec::mode for ITEM_LIST packets. The client dispatches on
 // (mode & 0x7f) in the ITEM_LIST handler; bit 0x80 is a partial-update flag.
@@ -600,7 +600,7 @@ inline ItemListMode& operator|=(ItemListMode& a, ItemListMode b) { a = a | b; re
 // ReadFrom (527528): reads 9 fixed bytes at +0xA, then data_size bytes.
 // Copy ctor: 527473.
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketUnitStateVec : public Packet {
 public:
 public:
@@ -622,7 +622,7 @@ public:
     uint16_t data_size;    // +0x11 byte length of TLV data (= 0 in ctor)
     uint8_t  data[0x8000]; // +0x13 TLV-encoded property stream
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -631,7 +631,7 @@ __pragma(pack(pop))
 // Unit visibility-sync / broadcast; id fixed to 0x82 by ctor.
 // Copy ctor: 527836 (copies 5 bytes: id + 4 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketBuildingHp : public Packet {
 public:
 public:
@@ -645,7 +645,7 @@ public:
     uint16_t building_id; // +0xA
     int16_t hp; // +0xC
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -656,7 +656,7 @@ __pragma(pack(pop))
 // GetDataSize (5278CE) = 0x1D - (12 - popcount(flags))*2  (5..29 bytes).
 // Copy ctor: 527895 (copies max 29 bytes: id + 28 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketUnitEquipment : public Packet {
 public:
 public:
@@ -672,7 +672,7 @@ public:
     uint16_t flags;           // +0xC  bitmask of included fields (bits 0..11)
     uint16_t prop[12];        // +0xE  up to 12 optional property words
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 
 // ---------------------------------------------------------------------------
@@ -681,7 +681,7 @@ __pragma(pack(pop))
 // Network ping / state packet; 4 payload bytes after Packet base.
 // Copy ctor: 52794E (copies 5 bytes: id + 4 payload bytes).
 // ---------------------------------------------------------------------------
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 class PacketUnitHp : public Packet {
 public:
 public:
@@ -695,4 +695,4 @@ public:
     uint16_t unit_id; // +0xA
     int16_t hp; // +0xC
 };
-__pragma(pack(pop))
+#pragma pack(pop)

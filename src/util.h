@@ -1,6 +1,7 @@
 #ifndef UTIL_H
 #define UTIL_H
 
+#include "core/platform_compat.h"
 #include "core/str_util.h"
 
 extern int32_t g_isDosCP; //660f64

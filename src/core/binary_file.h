@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "core/fs_util.h"
+
 class FileException : public std::runtime_error {
 public:
     enum Cause : int32_t {
@@ -146,9 +148,10 @@ public:
             }
         }
 
-        this->fp = std::fopen(path, fmode);
+        const std::string norm_path = FsNormalizePath(path);
+        this->fp = std::fopen(norm_path.c_str(), fmode);
         if (this->fp == nullptr && (want_write || want_rw) && want_create && no_trunc) {
-            this->fp = std::fopen(want_rw ? path : path, want_rw ? "w+b" : "wb");
+            this->fp = std::fopen(norm_path.c_str(), want_rw ? "w+b" : "wb");
         }
 
         if (this->fp == nullptr) {
@@ -158,7 +161,7 @@ public:
             return false;
         }
 
-        this->path = path ? path : "";
+        this->path = norm_path;
         if (out_cause != nullptr) {
             *out_cause = FileException::kNone;
         }

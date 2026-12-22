@@ -1,6 +1,7 @@
 #include "player.h"
 #include "director.h"
 
+#include <cmath>
 #include <cstring>
 #include "game_app.h"
 #include "group.h"
@@ -97,8 +98,8 @@ void Player::Serialize(BinaryArchive& ar) {
         ar << (this->player_kills > 0x7FFF ? (uint16_t)0x7FFF : (uint16_t)this->player_kills);
         ar << this->mana_percent;
 
-        ar << (uint32_t)this->main_unit;
-        ar << (uint32_t)this;
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->main_unit));
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this));
 
         ar.Write(this->kill_stats, 0xA00);
     } else {
@@ -322,7 +323,7 @@ static int32_t g_ExperienceLevelTable[150];
 // 53069e (client: 51c460)
 void InitTable() {
     for (int i = 0; i < 150; i++) {
-        g_ExperienceLevelTable[i] = (pow(1.1, i) - 1.0) * 1000.0;
+        g_ExperienceLevelTable[i] = (std::pow(1.1, i) - 1.0) * 1000.0;
     }
 }
 

@@ -14,7 +14,13 @@
 #include "server_state.h"
 #include "tangar_log.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 
 #include <cstdlib>
 #include <string>
@@ -51,6 +57,7 @@ void StopServer()
 
 void RestartProcess()
 {
+#ifdef _WIN32
     WCHAR path[MAX_PATH];
     GetModuleFileNameW(NULL, path, MAX_PATH);
 
@@ -94,13 +101,20 @@ void RestartProcess()
         g_Director->config.ExitingCleanly = true;
         ExitProcess(1);
     }
+#else
+    Log() << "POSIX mode: reloading map in-place instead of restarting process";
+    if (g_Director->server != nullptr) {
+        g_Director->server->RequestMapReload();
+    }
+#endif
 }
 
 } // namespace
 
 bool AcquireServerInstanceMutex(uint32_t server_id, const std::string& ip_address)
 {
-    if (g_Director->server_instance_mutex != nullptr) {
+#ifdef _WIN32
+    if (g_Director->server_instance_mutex_win != nullptr) {
         return true;
     }
 
@@ -113,21 +127,52 @@ bool AcquireServerInstanceMutex(uint32_t server_id, const std::string& ip_addres
 
     DWORD wait_res = WaitForSingleObject(h, 0);
     if (wait_res == WAIT_OBJECT_0 || wait_res == WAIT_ABANDONED) {
-        g_Director->server_instance_mutex = h;
+        g_Director->server_instance_mutex_win = h;
         return true;
     }
 
     CloseHandle(h);
     return false;
+#else
+    if (g_Director->server_instance_mutex_linux >= 0) {
+        return true;
+    }
+
+    std::string name = MakeServerMutexName(server_id, ip_address);
+    for (char& ch : name) {
+        if (ch == '\\' || ch == '/') {
+            ch = '_';
+        }
+    }
+    std::string lock_path = "/tmp/" + name + ".lock";
+    int32_t fd = ::open(lock_path.c_str(), O_CREAT | O_RDWR, 0666);
+    if (fd < 0) {
+        return true;
+    }
+    if (::flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        ::close(fd);
+        return false;
+    }
+    g_Director->server_instance_mutex_linux = fd;
+    return true;
+#endif
 }
 
 void ReleaseServerInstanceMutex()
 {
-    if (g_Director->server_instance_mutex != nullptr) {
-        ReleaseMutex(g_Director->server_instance_mutex);
-        CloseHandle(g_Director->server_instance_mutex);
-        g_Director->server_instance_mutex = nullptr;
+#ifdef _WIN32
+    if (g_Director->server_instance_mutex_win != nullptr) {
+        ReleaseMutex(g_Director->server_instance_mutex_win);
+        CloseHandle(g_Director->server_instance_mutex_win);
+        g_Director->server_instance_mutex_win = nullptr;
     }
+#else
+    if (g_Director->server_instance_mutex_linux >= 0) {
+        ::flock(g_Director->server_instance_mutex_linux, LOCK_UN);
+        ::close(g_Director->server_instance_mutex_linux);
+        g_Director->server_instance_mutex_linux = -1;
+    }
+#endif
 }
 
 // 48ABA4

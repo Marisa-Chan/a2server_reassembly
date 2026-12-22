@@ -1,6 +1,7 @@
 #ifndef BINARYSTREAM_HPP_INCLUDED
 #define BINARYSTREAM_HPP_INCLUDED
 
+#include <cstdint>
 #include <string>
 #include <vector>
 

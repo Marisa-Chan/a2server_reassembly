@@ -1,27 +1,17 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <tuple>
 #include <unordered_map>
-
-#include "UnitTest++.h"
 
 #include "../shelf.h"
 
 #include "../CCharacter.h"
 #include "../login.h"
 
-namespace {
+namespace UnitTest {
 
-const CItem book{.Id=3587, .IsMagic=true, .Count=1, .Effects={{42, 1}}};
-const CItem other_book{.Id=3587, .IsMagic=true, .Count=1, .Effects={{42, 2}}};
-const CItem cuirass{.Id=6162, .IsMagic=true, .Count=1, .Effects={{2, 2}}};
-const CItem helm{.Id=42503, .IsMagic=true, .Count=1, .Effects={{3, 2}, {10, 100}}};
-const CItem staff{.Id=53517, .IsMagic=true, .Count=1, .Effects={{17, 50}}};
-const CItem potions5{.Id=3649, .Count=5};
-const CItem potions10{.Id=3649, .Count=10};
-const CItem scrolls20{.Id=3621, .Count=20};
-
-std::ostream& operator<<(std::ostream& out, const std::vector<CItem>& inventory) {
+inline std::ostream& operator<<(std::ostream& out, const std::vector<CItem>& inventory) {
     for (const auto& item: inventory) {
         out << "\n{id=" << item.Id << ", magic=" << item.IsMagic;
         if (item.Count > 1) {
@@ -42,19 +32,24 @@ std::ostream& operator<<(std::ostream& out, const std::vector<CItem>& inventory)
     return out << "\n";
 }
 
-bool operator==(const std::vector<CItem>& a, const std::vector<CItem>& b) {
-    if (a.size() != b.size()) {
-        return false;
-    }
+} // namespace UnitTest
 
-    for (size_t i = 0; i < a.size(); ++i) {
-        if (std::tie(a[i].Id, a[i].Count, a[i].IsMagic, a[i].Effects) != std::tie(b[i].Id, b[i].Count, b[i].IsMagic, b[i].Effects)) {
-            return false;
-        }
-    }
-
-    return true;
+inline bool operator==(const CItem& a, const CItem& b) {
+    return std::tie(a.Id, a.Count, a.IsMagic, a.Effects) == std::tie(b.Id, b.Count, b.IsMagic, b.Effects);
 }
+
+#include "UnitTest++.h"
+
+namespace {
+
+const CItem book{.Id=3587, .IsMagic=true, .Count=1, .Effects={{42, 1}}};
+const CItem other_book{.Id=3587, .IsMagic=true, .Count=1, .Effects={{42, 2}}};
+const CItem cuirass{.Id=6162, .IsMagic=true, .Count=1, .Effects={{2, 2}}};
+const CItem helm{.Id=42503, .IsMagic=true, .Count=1, .Effects={{3, 2}, {10, 100}}};
+const CItem staff{.Id=53517, .IsMagic=true, .Count=1, .Effects={{17, 50}}};
+const CItem potions5{.Id=3649, .Count=5};
+const CItem potions10{.Id=3649, .Count=10};
+const CItem scrolls20{.Id=3621, .Count=20};
 
 TEST(IsSavingsBook_Correct) {
     bool got = shelf::impl::IsSavingsBook(book);

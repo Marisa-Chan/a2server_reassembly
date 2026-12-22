@@ -1,12 +1,11 @@
 #pragma once
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #include <array>
 #include <cstdint>
 #include <mutex>
 #include <vector>
 
-#include <windows.h>
+#include "core/platform_compat.h"
+#include "core/socket_compat.h"
 #include "core/str_util.h"
 #include "core/list_util.h"
 #include "core/map_util.h"
@@ -539,7 +538,7 @@ public:
 bool IsAllowedClientPacketId(uint8_t c);
 #endif
 
-__pragma(pack(push, 1))
+#pragma pack(push, 1)
 struct NetPacketBuffer {
     uint32_t timestamp;
     uint32_t timestamp2;
@@ -572,7 +571,7 @@ struct NetPacketBuffer {
     int WriteToBuffer(void* data, uint32_t sz); // 51573e (client: 50877e)
     int ReadFromBuffer(void* out, uint32_t sz); // 51579e (client: 5087de)
 };
-__pragma(pack(pop))
+#pragma pack(pop)
 
 struct NetClientPeer {
     CHlDriver* hldriver;

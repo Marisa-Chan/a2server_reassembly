@@ -1,43 +1,14 @@
 #include "config.h"
 #include "socket.h"
-#include <winsock2.h>
-#include <ws2tcpip.h>
 
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include "utils.h"
 #include "hat2.h"
 
 std::string SOCK_FormatWinSockError(int32_t err) {
-    char msg_buf[256] = {};
-    DWORD len = FormatMessageA(
-        FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-        nullptr,
-        static_cast<DWORD>(err),
-        MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
-        msg_buf,
-        sizeof(msg_buf),
-        nullptr);
-    if (len == 0) {
-        len = FormatMessageA(
-            FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-            nullptr,
-            static_cast<DWORD>(err),
-            0,
-            msg_buf,
-            sizeof(msg_buf),
-            nullptr);
-    }
-    while (len > 0 && (msg_buf[len - 1] == '\r' || msg_buf[len - 1] == '\n' || msg_buf[len - 1] == ' ')) {
-        msg_buf[--len] = '\0';
-    }
-    char out[320];
-    if (len > 0) {
-        std::snprintf(out, sizeof(out), "%d (%s)", err, msg_buf);
-    } else {
-        std::snprintf(out, sizeof(out), "%d", err);
-    }
-    return out;
+    return A2FormatSocketError(err);
 }
 
 std::string SOCK_FormatAddr(const sockaddr_in* sa) {
@@ -46,7 +17,7 @@ std::string SOCK_FormatAddr(const sockaddr_in* sa) {
     }
     in_addr addr_copy = sa->sin_addr;
     char ip_buf[INET_ADDRSTRLEN] = {};
-    const char* ip_str = InetNtopA(AF_INET, &addr_copy, ip_buf, sizeof(ip_buf));
+    const char* ip_str = ::inet_ntop(AF_INET, &addr_copy, ip_buf, sizeof(ip_buf));
     char out[64];
     std::snprintf(out, sizeof(out), "%s:%u",
                   ip_str != nullptr ? ip_str : "<invalid>",
@@ -68,7 +39,7 @@ SOCKET SOCK_Connect(std::string addr, unsigned short port, unsigned short localp
     local.sin_port = htons(localport);
     SOCKET out = socket(AF_INET, SOCK_STREAM, 0);
     if (out == INVALID_SOCKET) {
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         if (wsa_error_out != nullptr) {
             *wsa_error_out = err;
         }
@@ -77,7 +48,7 @@ SOCKET SOCK_Connect(std::string addr, unsigned short port, unsigned short localp
         return SERR_NOTCREATED;
     }
     if (bind(out, (sockaddr*)&local, sizeof(local)) != 0) {
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         if (wsa_error_out != nullptr) {
             *wsa_error_out = err;
         }
@@ -86,7 +57,7 @@ SOCKET SOCK_Connect(std::string addr, unsigned short port, unsigned short localp
                SOCK_FormatAddr(&local).c_str(),
                static_cast<unsigned long long>(out),
                SOCK_FormatWinSockError(err).c_str());
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
 
@@ -107,12 +78,12 @@ SOCKET SOCK_Connect(std::string addr, unsigned short port, unsigned short localp
     }
 
     if (connect(out, (sockaddr*)&remote, sizeof(remote)) != 0) {
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         if (wsa_error_out != nullptr) {
             *wsa_error_out = err;
         }
         sockaddr_in local_bound = local;
-        int32_t bound_len = sizeof(local_bound);
+        socklen_t bound_len = sizeof(local_bound);
         getsockname(out, (sockaddr*)&local_bound, &bound_len);
         Printf(LOG_Error, "[tcp:%s] SOCK_Connect: connect(%s -> %s) (raw_remote=\"%s:%u\", socket=0x%llx) failed: %s\n",
                tag,
@@ -122,12 +93,12 @@ SOCKET SOCK_Connect(std::string addr, unsigned short port, unsigned short localp
                static_cast<unsigned int>(port),
                static_cast<unsigned long long>(out),
                SOCK_FormatWinSockError(err).c_str());
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
 
     sockaddr_in local_bound = local;
-    int32_t bound_len = sizeof(local_bound);
+    socklen_t bound_len = sizeof(local_bound);
     getsockname(out, (sockaddr*)&local_bound, &bound_len);
     Printf(LOG_Info, "[tcp:%s] SOCK_Connect: connected %s -> %s (socket=0x%llx)\n",
            tag,
@@ -163,7 +134,7 @@ SOCKET SOCK_Listen(std::string addr, unsigned short port,
 
     SOCKET out = socket(AF_INET, SOCK_STREAM, 0);
     if (out == INVALID_SOCKET) {
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         if (wsa_error_out != nullptr) {
             *wsa_error_out = err;
         }
@@ -171,8 +142,14 @@ SOCKET SOCK_Listen(std::string addr, unsigned short port,
                tag, SOCK_FormatWinSockError(err).c_str());
         return SERR_NOTCREATED;
     }
+#ifndef _WIN32
+    {
+        int reuse = 1;
+        setsockopt(out, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&reuse), sizeof(reuse));
+    }
+#endif
     if (bind(out, (sockaddr*)&local, sizeof(local)) != 0) {
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         if (wsa_error_out != nullptr) {
             *wsa_error_out = err;
         }
@@ -183,11 +160,11 @@ SOCKET SOCK_Listen(std::string addr, unsigned short port,
                static_cast<unsigned int>(port),
                static_cast<unsigned long long>(out),
                SOCK_FormatWinSockError(err).c_str());
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
     if (listen(out, Config::AcceptBacklog) != 0) {
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         if (wsa_error_out != nullptr) {
             *wsa_error_out = err;
         }
@@ -197,12 +174,12 @@ SOCKET SOCK_Listen(std::string addr, unsigned short port,
                Config::AcceptBacklog,
                static_cast<unsigned long long>(out),
                SOCK_FormatWinSockError(err).c_str());
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
 
     sockaddr_in bound = local;
-    int32_t bound_len = sizeof(bound);
+    socklen_t bound_len = sizeof(bound);
     getsockname(out, (sockaddr*)&bound, &bound_len);
     Printf(LOG_Info, "[tcp:%s] SOCK_Listen: listening on %s (socket=0x%llx, backlog=%lu)\n",
            tag,
@@ -215,10 +192,10 @@ SOCKET SOCK_Listen(std::string addr, unsigned short port,
 
 SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label) {
     const char* tag = (label != nullptr && label[0] != '\0') ? label : "hat";
-    int fromlen = sizeof(addr);
+    socklen_t fromlen = sizeof(addr);
     SOCKET client = accept(listener, (sockaddr*)&addr, &fromlen);
     if (client == INVALID_SOCKET) {
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         Printf(LOG_Error, "[tcp:%s] SOCK_Accept: accept(listener=0x%llx) failed: %s\n",
                tag,
                static_cast<unsigned long long>(listener),
@@ -227,7 +204,7 @@ SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label) {
     }
 
     sockaddr_in local_bound = {};
-    int32_t bound_len = sizeof(local_bound);
+    socklen_t bound_len = sizeof(local_bound);
     if (getsockname(client, (sockaddr*)&local_bound, &bound_len) == 0) {
         Printf(LOG_Trivial, "[tcp:%s] SOCK_Accept: accepted %s -> %s (socket=0x%llx, listener=0x%llx)\n",
                tag,
@@ -261,20 +238,20 @@ int SOCK_SendPacket(SOCKET socket, Packet& packet, unsigned long protover)
 int SOCK_ReceivePacket(SOCKET socket, Packet& packet, unsigned long protover)
 {
     packet.Reset();
-    unsigned long origin = 0xFFFFFFFF;
+    uint32_t origin = 0xFFFFFFFFu;
 
-    while(!(origin & 0xFFFF0000) || origin == 0xFFFFFFFF)
+    while(!(origin & 0xFFFF0000u) || origin == 0xFFFFFFFFu)
     {
-        unsigned long _siz;
-        unsigned long _org;
-        if(!SOCK_WaitEvent(socket, 0) && origin == 0xFFFFFFFF) return SERR_TIMEOUT;
-        else if(origin != 0xFFFFFFFF) return SERR_INCOMPLETE_DATA;
+        uint32_t _siz = 0;
+        uint32_t _org = 0;
+        if(!SOCK_WaitEvent(socket, 0) && origin == 0xFFFFFFFFu) return SERR_TIMEOUT;
+        else if(origin != 0xFFFFFFFFu) return SERR_INCOMPLETE_DATA;
         int headersize = recv(socket, (char*)&_siz, 4, 0); // receive packet length
         if(headersize != 4) return SERR_CONNECTION_LOST;
         if(!SOCK_WaitEvent(socket, 0)) return SERR_CONNECTION_LOST;
         headersize = recv(socket, (char*)&_org, 4, 0); // receive packet origin
         if(headersize != 4) return SERR_CONNECTION_LOST;
-        if(_siz > 0xFF || !_siz) return SERR_CONNECTION_LOST;
+        if(_siz > 0xFFu || !_siz) return SERR_CONNECTION_LOST;
         std::vector<unsigned char> data(_siz, 0);
         if(!SOCK_WaitEvent(socket, 0)) return SERR_CONNECTION_LOST;
         int packetsize = recv(socket, (char*)data.data(), _siz, 0);
@@ -293,7 +270,7 @@ int SOCK_ReceivePacket(SOCKET socket, Packet& packet, unsigned long protover)
 
 void SOCK_Destroy(SOCKET socket)
 {
-    closesocket(socket);
+    A2CloseSocket(socket);
 }
 
 namespace IPFilter
@@ -445,10 +422,9 @@ namespace IPFilter
     }
 }
 
-void SOCK_SetBlocking(SOCKET socket, bool blocking)
+void SOCK_SetBlocking(SOCKET socket, bool /*blocking*/)
 {
-    u_long iMode = 1;
-    ioctlsocket(socket, FIONBIO, &iMode);
+    A2SetNonBlocking(socket, true);
 }
 
 bool SOCK_WaitEvent(SOCKET socket, unsigned long timeout)
@@ -457,7 +433,7 @@ bool SOCK_WaitEvent(SOCKET socket, unsigned long timeout)
     timeval tv;
     FD_ZERO(&fd);
     FD_SET(socket, &fd);
-    tv.tv_sec = timeout / 1000;
-    tv.tv_usec = (timeout % 1000) * 1000;
-    return (select(0, &fd, NULL, NULL, &tv));
+    tv.tv_sec = static_cast<long>(timeout / 1000);
+    tv.tv_usec = static_cast<long>((timeout % 1000) * 1000);
+    return A2Select(socket, &fd, NULL, NULL, &tv) > 0;
 }

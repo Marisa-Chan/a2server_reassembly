@@ -1,6 +1,7 @@
 #include "client.h"
 #include "utils.h"
-#include <winsock2.h>
+#include "core/socket_compat.h"
+#include "core/time_util.h"
 #include <ctime>
 
 #include "config.h"
@@ -17,7 +18,6 @@
 #include "server.h"
 #include "character.h"
 
-#include "session.h"
 #include "CRC_32.h"
 #include "core/netlog.h"
 
@@ -67,7 +67,7 @@ bool CL_AddConnection(SOCKET socket, sockaddr_in addr)
 
     cl->Receiver.Connect(cl->Socket);
 
-    cl->JoinTime = GetTickCount();
+    cl->JoinTime = GetTicksMs();
     cl->IsBot = false;
 
     cl->DoNotUnlock = false;
@@ -140,7 +140,7 @@ bool CL_Process(Client* conn)
     if(!conn->Receiver.Receive(conn->Version)) return false;
 
     // inactive kick
-    if(GetTickCount()-conn->JoinTime > (Config::ClientTimeout*1000) && !(conn->Flags & (CLIENT_LOGGED_IN|CLIENT_PATCHFILE)))
+    if(GetTicksMs()-conn->JoinTime > (Config::ClientTimeout*1000) && !(conn->Flags & (CLIENT_LOGGED_IN|CLIENT_PATCHFILE)))
     {
         Printf(LOG_Warning, "[CL] %s - Client has timed out.\n", conn->HisAddr.c_str());
         CLCMD_Kick(conn, P_FHTAGN);
@@ -148,7 +148,7 @@ bool CL_Process(Client* conn)
     }
 
     // active kick
-    if(GetTickCount()-conn->JoinTime > (Config::ClientActiveTimeout*1000) && !(conn->Flags & (CLIENT_PATCHFILE)))
+    if(GetTicksMs()-conn->JoinTime > (Config::ClientActiveTimeout*1000) && !(conn->Flags & (CLIENT_PATCHFILE)))
     {
         Printf(LOG_Warning, "[CL] %s%s - Client (active) has timed out.\n", conn->HisAddr.c_str(), (conn->Login.length() ? Format(" (%s)", conn->Login.c_str()).c_str() : ""));
         CLCMD_Kick(conn, P_FHTAGN);

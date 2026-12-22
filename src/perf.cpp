@@ -1,10 +1,14 @@
 #include "perf.h"
 
-#include <windows.h>
+#include <chrono>
 #include <cstring>
 
 #include "director.h"
 #include "patch/tangar_log.h"
+
+namespace {
+constexpr int64_t kPerfFreqHz = 1000000000LL;
+} // namespace
 
 ScopedPerfSample::ScopedPerfSample(PerfBucket bucket)
     : bucket(bucket), start_qpc(0) {
@@ -21,19 +25,19 @@ ScopedPerfSample::~ScopedPerfSample() {
 
 // 599f90 (client: 569280)
 Perf::Perf() {
-    QueryPerformanceFrequency((LARGE_INTEGER*)&this->freq64);
-    this->freq = (uint32_t)(this->freq64 / 1000);
+    this->freq64 = kPerfFreqHz;
+    this->freq = static_cast<uint32_t>(this->freq64 / 1000);
     this->Begin();
 }
 
 // 599fd0 (client: 5692c0)
 void Perf::Begin() {
-    QueryPerformanceCounter((LARGE_INTEGER*)&this->begin);
+    this->begin = static_cast<uint64_t>(ServerPerfTrace::NowQpc());
 }
 
 // 5b6e50 (client: 584f10)
 void Perf::End() {
-    QueryPerformanceCounter((LARGE_INTEGER*)&this->end);
+    this->end = static_cast<uint64_t>(ServerPerfTrace::NowQpc());
     this->period = (uint32_t)(this->end - this->begin);
     this->cnt = this->period / this->freq;
     this->period64 = this->period;
@@ -42,16 +46,13 @@ void Perf::End() {
 }
 
 int64_t ServerPerfTrace::NowQpc() {
-    LARGE_INTEGER now = {};
-    QueryPerformanceCounter(&now);
-    return now.QuadPart;
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
 }
 
 void ServerPerfTrace::SetEnabled(bool enable) {
     if (this->freq == 0) {
-        LARGE_INTEGER f = {};
-        QueryPerformanceFrequency(&f);
-        this->freq = (f.QuadPart > 0) ? f.QuadPart : 1;
+        this->freq = kPerfFreqHz;
     }
     this->enabled = enable;
     if (enable) {
@@ -81,9 +82,7 @@ void ServerPerfTrace::MaybeFlush() {
         return;
     }
     if (this->freq == 0) {
-        LARGE_INTEGER f = {};
-        QueryPerformanceFrequency(&f);
-        this->freq = (f.QuadPart > 0) ? f.QuadPart : 1;
+        this->freq = kPerfFreqHz;
     }
     int64_t now = NowQpc();
     if (this->window_start_qpc == 0) {

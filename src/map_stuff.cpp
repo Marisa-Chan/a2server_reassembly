@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <intrin.h>
+#include "core/platform_compat.h"
 
 #include "alm.h"
 #include "constants.h"
@@ -1068,10 +1068,9 @@ void TerrainMap::GatherVisibleUnits(UnitList* out_list) {
                 visited[sy] |= todo;
                 uint32_t row_base = static_cast<uint32_t>(sy) << 5;
                 while (todo != 0) {
-                    unsigned long sx = 0;
-                    _BitScanForward(&sx, todo);
+                    uint32_t sx = A2Ctz32(todo);
                     todo &= todo - 1;
-                    uint32_t sec = row_base + static_cast<uint32_t>(sx);
+                    uint32_t sec = row_base + sx;
                     uint32_t begin = this->spatial_units.sector_start[sec];
                     uint32_t end = this->spatial_units.sector_start[sec + 1];
                     for (uint32_t idx = begin; idx < end; idx++) {
@@ -2813,9 +2812,7 @@ void TerrainMap::FindPathToBuilding(Unit* unit, Building* building) {
 }
 
 static inline uint32_t Ctz32(uint32_t v) {
-    unsigned long bit = 0;
-    _BitScanForward(&bit, v);
-    return static_cast<uint32_t>(bit);
+    return A2Ctz32(v);
 }
 
 static inline uint32_t OctileHeuristicToBox(

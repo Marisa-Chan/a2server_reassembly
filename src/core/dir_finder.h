@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/datetime.h"
+#include "core/fs_util.h"
 
 struct DirEntry {
     std::string path;
@@ -52,8 +53,9 @@ inline bool GlobMatchCaseInsensitive(const std::string& pattern, const std::stri
     return pi == pattern.size();
 }
 
-inline std::vector<DirEntry> FindMatchingFiles(const std::string& pattern) {
+inline std::vector<DirEntry> FindMatchingFiles(const std::string& raw_pattern) {
     namespace fs = std::filesystem;
+    const std::string pattern = FsNormalizePath(raw_pattern);
     std::vector<DirEntry> result;
     std::error_code ec;
 

@@ -1,9 +1,22 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
-std::string Format(const std::string format, ...);
+namespace detail {
+std::string FormatC(const char* format, ...);
+}
+
+template <typename... Args>
+inline std::string Format(const char* format, Args&&... args) {
+    return detail::FormatC(format, std::forward<Args>(args)...);
+}
+
+template <typename... Args>
+inline std::string Format(const std::string& format, Args&&... args) {
+    return detail::FormatC(format.c_str(), std::forward<Args>(args)...);
+}
 std::vector<std::string> Explode(const std::string& what, const std::string& separator);
 bool IsWhitespace(char what);
 std::string TrimLeft(const std::string& what, bool (callback)(char) = IsWhitespace);

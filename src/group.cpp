@@ -104,8 +104,8 @@ void Group::Serialize(BinaryArchive& ar) {
 
         ar << this->group_id;
 
-        ar << (uint32_t)this->saved_ptr;
-        ar << (uint32_t)this->owner;
+        ar << static_cast<uint32_t>(this->saved_ptr);
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->owner));
     }
 }
 

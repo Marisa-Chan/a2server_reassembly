@@ -5,8 +5,7 @@
 #include <array>
 #include <cstdint>
 
-
-
+#include "core/platform_compat.h"
 #include "core/binary_file.h"
 class PacketUnitStateVec;
 

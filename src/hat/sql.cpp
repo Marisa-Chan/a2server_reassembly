@@ -9,7 +9,9 @@
 #include "client.h"
 #include "config.h"
 #include "core/treasures.h"
+#ifdef A2_ENABLE_MYSQL
 #include "db_mysql.h"
+#endif
 #include "db_sqlite.h"
 #include "login.h"
 #include "shelf.h"
@@ -60,6 +62,7 @@ bool SQL_Init() {
     if (is_sqlite) {
         database = std::make_unique<db::SqliteDatabase>(Config::SqlDatabase);
     } else if (db_type.empty() || db_type == "mysql") {
+#ifdef A2_ENABLE_MYSQL
         db::MySqlConfig cfg{
             .host = Config::SqlAddress,
             .port = Config::SqlPort,
@@ -68,6 +71,10 @@ bool SQL_Init() {
             .database = Config::SqlDatabase,
         };
         database = std::make_unique<db::MySqlDatabase>(std::move(cfg));
+#else
+        Printf(LOG_FatalError, "[DB] MySQL support is not enabled in this build; set Type = \"sqlite\" in redhat.cfg.\n");
+        return false;
+#endif
     } else {
         Printf(LOG_FatalError, "[DB] Unknown SQL driver type: '%s'\n", Config::SqlType.c_str());
         return false;

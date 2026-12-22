@@ -77,7 +77,7 @@ int RecvServerFramed(SOCKET s, char* buf, int len, int flags);
 // AcceptServerSocket enforces IP ban rules (ban.ip / g_ServerConfig.banned_ips)
 // and optional SRV_LOG client tracking; CloseServerSocket cleans up tracked
 // socket state before closing the descriptor.
-SOCKET AcceptServerSocket(SOCKET s, sockaddr* addr, int* addrlen);
+SOCKET AcceptServerSocket(SOCKET s, sockaddr* addr, socklen_t* addrlen);
 int CloseServerSocket(SOCKET s);
 
 } // namespace tangar_hat

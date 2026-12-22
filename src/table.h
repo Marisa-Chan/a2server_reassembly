@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <type_traits>
 
-#include <windows.h>
+#include "core/platform_compat.h"
 #include "core/str_util.h"
 #include "core/vec_util.h"
 

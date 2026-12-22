@@ -1,5 +1,7 @@
 #include "packet.h"
-#include <winsock2.h>
+#include "core/socket_compat.h"
+#include <cstdlib>
+#include <cstring>
 
 int send_msg(SOCKET sock, int ver, u_char *msg, size_t len, int timeout) {
   	const u_char end[] = {0x64, 0x01, 0x00, 0x00, 0x00};
@@ -30,7 +32,7 @@ int send_msg(SOCKET sock, int ver, u_char *msg, size_t len, int timeout) {
 
 		nBytesSent = 0;
 		while (nBytesSent < pack[0] + 8) {
-			err_code = send(sock, (const char *)pack, pack[0] + 8, 0);
+			err_code = send(sock, (const char *)pack, pack[0] + 8, kA2SendFlags);
 			if (err_code == SOCKET_ERROR || !err_code) {
 				ret_code = -1;
 				goto ex; /// send error

@@ -9,7 +9,6 @@
 #include <cstring>
 #include <ctime>
 #include <mutex>
-#include <windows.h>
 
 #include "config_new.h"
 #include "flags.h"
@@ -265,8 +264,12 @@ void NetHatHandleControlPacket(const uint8_t* data, uint32_t size) {
         case hat_ctrl_cmd::recv_mute: { // mute player packet
             std::string login = pack.ReadString();
             time_t unmutedate = pack.ReadUInt32();
-            struct tm parsedTime;
+            struct tm parsedTime{};
+#ifdef _WIN32
             localtime_s(&parsedTime, &unmutedate);
+#else
+            localtime_r(&unmutedate, &parsedTime);
+#endif
             Player* player = nullptr;
             if (g_Director->players != nullptr) {
                 for (Player* p : g_Director->players->list) {
@@ -329,7 +332,7 @@ bool RecvExactServer(SOCKET s, uint8_t* dst, int32_t total) {
             got += r;
             continue;
         }
-        if (r == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK) {
+        if (r == SOCKET_ERROR && A2LastSocketError() == kA2ErrWouldBlock) {
             if (!SOCK_WaitEvent(s, 1000)) {
                 return false;
             }
@@ -509,26 +512,26 @@ bool IsPeerIpBanned(const char* ip_str) {
 } // namespace
 
 // Ported from srvmgr/srvmgr.cpp:2426 (accept0 @ 5BB6AE).
-SOCKET AcceptServerSocket(SOCKET s, sockaddr* addr, int* addrlen) {
+SOCKET AcceptServerSocket(SOCKET s, sockaddr* addr, socklen_t* addrlen) {
     SOCKET r = accept(s, addr, addrlen);
     if (r == INVALID_SOCKET) {
         return INVALID_SOCKET;
     }
 
-    char ip_buf[32] = {};
+    char ip_buf[INET_ADDRSTRLEN] = {};
     if (addr != nullptr && addr->sa_family == AF_INET) {
         const sockaddr_in* sin = reinterpret_cast<const sockaddr_in*>(addr);
-        std::snprintf(ip_buf, sizeof(ip_buf), "%u.%u.%u.%u",
-                      sin->sin_addr.S_un.S_un_b.s_b1,
-                      sin->sin_addr.S_un.S_un_b.s_b2,
-                      sin->sin_addr.S_un.S_un_b.s_b3,
-                      sin->sin_addr.S_un.S_un_b.s_b4);
+        ::inet_ntop(AF_INET, &sin->sin_addr, ip_buf, sizeof(ip_buf));
         netlog::conn("ACCEPT", (uint64_t)r, ip_buf, ntohs(sin->sin_port));
         if (IsPeerIpBanned(ip_buf)) {
             netlog::logf("EVT", "banned IP %s rejected", ip_buf);
             Printf("Connection from banned IP %s rejected", ip_buf);
-            closesocket(r);
+            A2CloseSocket(r);
+#ifdef _WIN32
             WSASetLastError(WSAECONNRESET);
+#else
+            errno = ECONNRESET;
+#endif
             return INVALID_SOCKET;
         }
     }
@@ -574,7 +577,7 @@ int CloseServerSocket(SOCKET s) {
         }
     }
 #endif
-    return closesocket(s);
+    return A2CloseSocket(s);
 }
 
 } // namespace tangar_hat

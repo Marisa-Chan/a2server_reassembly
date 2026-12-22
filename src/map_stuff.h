@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 
+#include "core/platform_compat.h"
 #include "2darray.h"
 #include "core/str_util.h"
 #include "core/geom.h"

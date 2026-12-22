@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "director.h"
+#include <algorithm>
 #include <stdlib.h>
 #include <cmath>
 
@@ -393,10 +394,10 @@ void Unit::Serialize(BinaryArchive& ar) {
         } else {
             ar << (uint8_t)0;
         }
-        ar << (uint32_t)this->cast_target;
-        ar << (uint32_t)this->casting_spell;
-        ar << (uint32_t)this->queued_spell;
-        ar << (uint32_t)this->last_hit_by;
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->cast_target));
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->casting_spell));
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->queued_spell));
+        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->last_hit_by));
         ar.Write(&this->last_hit_spell_id, 1);
     } else {
         ar.Read(&this->token_size, 1);
@@ -2814,10 +2815,10 @@ void Humanoid::RecalcStats() {
     }
 #endif
 
-    this->body = min(this->body, max_body + this->equipment_extra.body);
-    this->reaction = min(this->reaction, max_reaction + this->equipment_extra.reaction);
-    this->mind = min(this->mind, max_mind + this->equipment_extra.mind);
-    this->spirit = min(this->spirit, max_spirit + this->equipment_extra.spirit);
+    this->body = (std::min)(static_cast<int32_t>(this->body), max_body + this->equipment_extra.body);
+    this->reaction = (std::min)(static_cast<int32_t>(this->reaction), max_reaction + this->equipment_extra.reaction);
+    this->mind = (std::min)(static_cast<int32_t>(this->mind), max_mind + this->equipment_extra.mind);
+    this->spirit = (std::min)(static_cast<int32_t>(this->spirit), max_spirit + this->equipment_extra.spirit);
 
     this->hp_max = static_cast<int16_t>(this->body * (fighter ? 2 : 1));
     if (this->hp_max > 0) {
@@ -2961,12 +2962,12 @@ void Humanoid::RecalcStats() {
         this->eye->rotation_speed = static_cast<uint8_t>(this->speed);
     }
 
-    this->protections.defense = max(0, this->protections.defense);
-    this->protections.absorption = max(0, this->protections.absorption);
-    this->carrying_weight_100g = max(0, this->carrying_weight_100g);
+    this->protections.defense = (std::max)(int32_t{0}, static_cast<int32_t>(this->protections.defense));
+    this->protections.absorption = (std::max)(int32_t{0}, static_cast<int32_t>(this->protections.absorption));
+    this->carrying_weight_100g = (std::max)(int32_t{0}, static_cast<int32_t>(this->carrying_weight_100g));
 
     const uint16_t max_magic = this->spirit / 2 + 70;
-    const uint16_t ceiling = min(100, max_magic);
+    const uint16_t ceiling = (std::min)(uint16_t{100}, max_magic);
     for (size_t i = 1; i < this->protections.magic_protections.size(); i++) {
         uint16_t value = this->protections.magic_protections[i];
 #ifdef A2TANGAR_HAT
@@ -2983,9 +2984,9 @@ void Humanoid::RecalcStats() {
             case 4: resist_limit = resist_caps.ResistEarth; break;
             case 5: resist_limit = resist_caps.ResistAstral; break;
         }
-        this->protections.magic_protections[i] = min(min(value, ceiling), resist_limit);
+        this->protections.magic_protections[i] = (std::min)((std::min)(value, ceiling), resist_limit);
 #else
-        this->protections.magic_protections[i] = min(value, ceiling);
+        this->protections.magic_protections[i] = (std::min)(value, ceiling);
 #endif
     }
 

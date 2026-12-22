@@ -2,6 +2,9 @@
 // extended with timestamped MiniDumpWriteDump (.dmp) output via dbghelp.
 
 #include "crash_filter.h"
+
+#ifdef _WIN32
+
 #include "../director.h"
 
 #include "config_new.h"
@@ -358,3 +361,17 @@ void SetExceptionFilter() {
 }
 
 } // namespace tangar_crash
+
+#else
+
+namespace tangar_crash {
+
+void WriteDiagnostic(const char* /*reason*/) {
+}
+
+void SetExceptionFilter() {
+}
+
+} // namespace tangar_crash
+
+#endif // _WIN32

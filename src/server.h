@@ -4,7 +4,6 @@
 #include <array>
 #include <cstdint>
 
-#include <windows.h>
 #include "core/str_util.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
@@ -213,7 +212,6 @@ public:
     std::string base_dir;
     ServerObjectLists* object_lists;
     uint8_t gap_0x80[8];
-    HANDLE thread_handle;
     int32_t gap_0x8c;
     std::string current_map_name;
     uint32_t has_world_state;

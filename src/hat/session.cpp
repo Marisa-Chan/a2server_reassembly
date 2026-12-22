@@ -1,5 +1,5 @@
 #include "session.h"
-#include <windows.h>
+#include <mutex>
 #include <vector>
 
 struct Session
@@ -10,17 +10,16 @@ struct Session
 };
 
 std::vector<Session> Sessions;
-HANDLE SessionsMutex = NULL;
+std::mutex SessionsMutex;
 
 void SESSION_Lock()
 {
-    if(!SessionsMutex) SessionsMutex = CreateMutex(NULL, TRUE, NULL);
-    else WaitForSingleObject(SessionsMutex, INFINITE);
+    SessionsMutex.lock();
 }
 
 void SESSION_Unlock()
 {
-    ReleaseMutex(SessionsMutex);
+    SessionsMutex.unlock();
 }
 
 void SESSION_AddLogin(unsigned long id1, unsigned long id2)
@@ -77,10 +76,6 @@ void SESSION_DelLogin(unsigned long id1, unsigned long id2)
 void SESSION_Clear()
 {
     Sessions.clear();
-    if (SessionsMutex != NULL) {
-        CloseHandle(SessionsMutex);
-        SessionsMutex = NULL;
-    }
 }
 
 size_t SESSION_Count()

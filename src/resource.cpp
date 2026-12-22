@@ -1,8 +1,12 @@
 #include "resource.h"
 #include "core/fs_util.h"
-#include <windows.h>
+#include "core/platform_compat.h"
+#ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include <new>
 #include <string>
 #include "util.h"
@@ -28,7 +32,7 @@ uint16_t Resources::GetPathType(const char* path) {
         return 0;
     }
     std::error_code ec;
-    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(path), ec);
+    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(FsNormalizePath(path)), ec);
     if (ec || !std::filesystem::exists(st)) {
         return 0;
     }
@@ -43,8 +47,18 @@ Resources::Resources() {
     // Tangar a2mgr DllMain_Init + BASE_setCurrentDirectory1 (client 486534, 5A4988):
     // pin the process working directory to the executable directory before search_paths[0]
     // is captured during static initialization.
-    char exe_path[MAX_PATH] = {};
-    if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1) > 0) {
+    char exe_path[512] = {};
+    bool have_exe_path = false;
+#ifdef _WIN32
+    have_exe_path = (GetModuleFileNameA(nullptr, exe_path, sizeof(exe_path) - 1) > 0);
+#else
+    ssize_t n = ::readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
+    if (n > 0) {
+        exe_path[n] = '\0';
+        have_exe_path = true;
+    }
+#endif
+    if (have_exe_path) {
         char* slash = strrchr(exe_path, '\\');
         char* fslash = strrchr(exe_path, '/');
         if (fslash != nullptr && (slash == nullptr || fslash > slash)) {

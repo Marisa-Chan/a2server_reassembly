@@ -48,7 +48,29 @@ protected:
 using HatLogCallback = std::function<void(unsigned long level, const std::string& formatted_line)>;
 void SetHatLogCallback(HatLogCallback cb, bool echo_stdout = true);
 
-void Printf(unsigned long level, std::string format, ...);
-void PrintfT(unsigned long level, std::string format, ...);
+namespace hat_detail {
+void PrintfC(unsigned long level, const char* format, ...);
+void PrintfTC(unsigned long level, const char* format, ...);
+}
+
+template <typename... Args>
+inline void Printf(unsigned long level, const char* format, Args&&... args) {
+    hat_detail::PrintfC(level, format, std::forward<Args>(args)...);
+}
+
+template <typename... Args>
+inline void Printf(unsigned long level, const std::string& format, Args&&... args) {
+    hat_detail::PrintfC(level, format.c_str(), std::forward<Args>(args)...);
+}
+
+template <typename... Args>
+inline void PrintfT(unsigned long level, const char* format, Args&&... args) {
+    hat_detail::PrintfTC(level, format, std::forward<Args>(args)...);
+}
+
+template <typename... Args>
+inline void PrintfT(unsigned long level, const std::string& format, Args&&... args) {
+    hat_detail::PrintfTC(level, format.c_str(), std::forward<Args>(args)...);
+}
 
 #endif // UTILS_HPP_INCLUDED

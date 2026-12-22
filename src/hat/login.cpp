@@ -16,8 +16,8 @@
 #include "sha1.h"
 
 #include <cinttypes>
+#include <cstring>
 #include <stdint.h>
-#include <windows.h>
 #include <limits>
 
 #include <cstdlib> // For std::rand()
@@ -611,7 +611,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         result.reset();
 
         // RETARDED CHARACTER
-        if(size == 0x30 && *(unsigned long*)(data) == 0xFFDDAA11)
+        if(size == 0x30 && *(uint32_t*)(data) == 0xFFDDAA11u)
         {
             // Extract character attributes from data
             uint8_t p_nickname_length = *(uint8_t*)(data + 4);

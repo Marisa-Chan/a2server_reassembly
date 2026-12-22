@@ -2,8 +2,14 @@
 
 #include <cstring>
 #include <cstdlib>  // atoi
+#include <cstdio>   // snprintf
 #include <cmath>    // sqrt
 #include <set>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "core/dir_finder.h"
 #include "core/text_file.h"
@@ -159,7 +165,7 @@ int32_t ParseCountPrefix(std::string* str) {
 // 43a820 (client: 43cc10)
 std::string* IntToCString(std::string* out, uint32_t value) {
     char buf[21];
-    _itoa(value, buf, 10);
+    std::snprintf(buf, sizeof(buf), "%d", static_cast<int32_t>(value));
     *out = buf;
     return out;
 }
@@ -200,13 +206,6 @@ Server::~Server() {
     g_Director->net_main.SendBarePacket(SERVER_SHUTDOWN, nullptr);
     g_Director->net_main.SendServerTickFlush(this->tick | 1, 0);
     g_Director->net_main.SendAllData();
-
-    if (this->thread_handle) {
-        ResumeThread(this->thread_handle);
-    }
-
-    while (WaitForSingleObject(this->thread_handle, 50) == WAIT_TIMEOUT)
-    {}
 
     if (g_Director->world) {
         delete g_Director->world;
@@ -4267,7 +4266,11 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     this->RequestShutdown();
                     return;
                 }
+#ifdef _WIN32
                 TerminateProcess(GetCurrentProcess(), 100);
+#else
+                _exit(100);
+#endif
                 return;
             } else if (lowered == "#suspend") {
                 if (!g_Director->config.Suspended) {
@@ -6313,13 +6316,13 @@ void Server::ProcessClientPacket(Packet* pkt) {
             {
                 char chat_line[5000];
                 if (chat_type == CHAT_TYPE_ALLIES) {
-                    _snprintf(chat_line, sizeof(chat_line) - 1, "--> %s: %s", player->name.c_str(), msg.c_str());
+                    std::snprintf(chat_line, sizeof(chat_line) - 1, "--> %s: %s", player->name.c_str(), msg.c_str());
                 } else if (chat_type == CHAT_TYPE_PRIVATE) {
                     Player* to_player = g_Director->players->FindById(recipient_id);
                     const char* to_name = (to_player != nullptr) ? to_player->name.c_str() : "(null)";
-                    _snprintf(chat_line, sizeof(chat_line) - 1, "%s >>> %s: %s", player->name.c_str(), to_name, msg.c_str());
+                    std::snprintf(chat_line, sizeof(chat_line) - 1, "%s >>> %s: %s", player->name.c_str(), to_name, msg.c_str());
                 } else {
-                    _snprintf(chat_line, sizeof(chat_line) - 1, "%s: %s", player->name.c_str(), msg.c_str());
+                    std::snprintf(chat_line, sizeof(chat_line) - 1, "%s: %s", player->name.c_str(), msg.c_str());
                 }
                 chat_line[sizeof(chat_line) - 1] = '\0';
                 PostConsoleLine(chat_line, chat_category);
@@ -7586,7 +7589,6 @@ Server::Server()
     this->has_world_state = 0;
     this->send_full_state = 0;
     this->multiplayer = 0;
-    this->thread_handle = nullptr;
 
     this->current_map_name = "1.alm";
 

@@ -1,6 +1,7 @@
 #ifndef CHARACTER_HPP_INCLUDED
 #define CHARACTER_HPP_INCLUDED
 
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <vector>

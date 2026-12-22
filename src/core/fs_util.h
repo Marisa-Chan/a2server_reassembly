@@ -1,17 +1,33 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
 
+inline std::string FsNormalizePath(const char* path) {
+    if (path == nullptr) {
+        return "";
+    }
+    std::string out(path);
+#ifndef _WIN32
+    std::replace(out.begin(), out.end(), '\\', '/');
+#endif
+    return out;
+}
+
+inline std::string FsNormalizePath(const std::string& path) {
+    return FsNormalizePath(path.c_str());
+}
+
 inline bool FsExists(const char* path) {
     if (path == nullptr || path[0] == '\0') {
         return false;
     }
     std::error_code ec;
-    return std::filesystem::exists(std::filesystem::path(path), ec) && !ec;
+    return std::filesystem::exists(std::filesystem::path(FsNormalizePath(path)), ec) && !ec;
 }
 
 inline bool FsIsDirectory(const char* path) {
@@ -19,7 +35,7 @@ inline bool FsIsDirectory(const char* path) {
         return false;
     }
     std::error_code ec;
-    return std::filesystem::is_directory(std::filesystem::path(path), ec) && !ec;
+    return std::filesystem::is_directory(std::filesystem::path(FsNormalizePath(path)), ec) && !ec;
 }
 
 inline bool FsIsRegularFile(const char* path) {
@@ -27,7 +43,7 @@ inline bool FsIsRegularFile(const char* path) {
         return false;
     }
     std::error_code ec;
-    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(path), ec);
+    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(FsNormalizePath(path)), ec);
     return !ec && std::filesystem::exists(st) && !std::filesystem::is_directory(st);
 }
 
@@ -36,7 +52,7 @@ inline bool FsCreateDirectory(const char* path) {
         return false;
     }
     std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(path), ec);
+    std::filesystem::create_directories(std::filesystem::path(FsNormalizePath(path)), ec);
     return !ec;
 }
 
@@ -45,7 +61,7 @@ inline bool FsRemoveFile(const char* path) {
         return false;
     }
     std::error_code ec;
-    return std::filesystem::remove(std::filesystem::path(path), ec) && !ec;
+    return std::filesystem::remove(std::filesystem::path(FsNormalizePath(path)), ec) && !ec;
 }
 
 inline bool FsReplaceFile(const char* src, const char* dst) {
@@ -53,9 +69,11 @@ inline bool FsReplaceFile(const char* src, const char* dst) {
         return false;
     }
     std::error_code ec;
-    std::filesystem::remove(std::filesystem::path(dst), ec);
+    const std::string norm_src = FsNormalizePath(src);
+    const std::string norm_dst = FsNormalizePath(dst);
+    std::filesystem::remove(std::filesystem::path(norm_dst), ec);
     ec.clear();
-    std::filesystem::rename(std::filesystem::path(src), std::filesystem::path(dst), ec);
+    std::filesystem::rename(std::filesystem::path(norm_src), std::filesystem::path(norm_dst), ec);
     return !ec;
 }
 
@@ -84,7 +102,7 @@ inline bool FsSetCurrentDir(const char* path) {
         return false;
     }
     std::error_code ec;
-    std::filesystem::current_path(std::filesystem::path(path), ec);
+    std::filesystem::current_path(std::filesystem::path(FsNormalizePath(path)), ec);
     return !ec;
 }
 

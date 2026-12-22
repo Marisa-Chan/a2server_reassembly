@@ -1,12 +1,11 @@
 #include "hat_runner.h"
 
-#include <winsock2.h>
-#include <windows.h>
-
 #include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+
+#include "core/time_util.h"
 
 #include "config.h"
 #include "listener.h"
@@ -228,7 +227,7 @@ void HatRunner::ThreadMain() {
             this->PublishSnapshot();
             last_snap = now;
         }
-        Sleep(1);
+        SleepMs(1);
     }
 
     Printf(LOG_Info, "[HC] Hat is shutting down.\n");

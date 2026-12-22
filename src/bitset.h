@@ -1,6 +1,7 @@
 #ifndef BIT_SET_H
 #define BIT_SET_H
 
+#include <cstring>
 #include <inttypes.h>
 
 template<int BIT_SET_SIZE>

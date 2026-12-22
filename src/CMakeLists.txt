@@ -1,8 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
-project(rea2 LANGUAGES C CXX RC)
+project(rea2 LANGUAGES C CXX)
+if(WIN32)
+  enable_language(RC)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+endif()
 
 option(A2_ASAN "Enable MSVC AddressSanitizer (/fsanitize=address)" OFF)
 option(A2_LEAK_TRACKER "Enable opt-in C++ allocation/leak tracker with callstack symbolization" OFF)
@@ -11,31 +16,33 @@ if(A2_ASAN AND A2_LEAK_TRACKER)
   message(FATAL_ERROR "A2_ASAN and A2_LEAK_TRACKER are mutually exclusive (both hook global operator new/delete). Configure separate build directories, e.g. build-asan and build-leak.")
 endif()
 
-if(A2_ASAN)
+if(A2_ASAN AND MSVC)
   get_filename_component(A2_MSVC_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
   set(A2_ASAN_RUNTIME_DLL "${A2_MSVC_BIN_DIR}/clang_rt.asan_dynamic-i386.dll")
 endif()
 
-include(FetchContent)
-set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-set(SDL_STATIC ON CACHE BOOL "" FORCE)
-set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
-set(SDL_TESTS OFF CACHE BOOL "" FORCE)
-set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
-set(SDL_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
-set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
-set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
-set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
-set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
-set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(
-  SDL3
-  GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-  GIT_TAG release-3.4.22
-  GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(SDL3)
+if(WIN32)
+  include(FetchContent)
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+  set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+  set(SDL_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
+  set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
+  set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
+  set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
+  set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
+  set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+    SDL3
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-3.4.22
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(SDL3)
+endif()
 
 cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
 
@@ -87,14 +94,16 @@ add_library(a2core STATIC
 )
 add_dependencies(a2core gen_build_version)
 target_include_directories(a2core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_compile_definitions(a2core PRIVATE _CRT_SECURE_NO_WARNINGS)
-set_target_properties(a2core PROPERTIES
-  MSVC_RUNTIME_LIBRARY "MultiThreaded"
-)
-target_compile_options(a2core PRIVATE
-  $<$<COMPILE_LANGUAGE:CXX>:/MP>
-  $<$<COMPILE_LANGUAGE:CXX>:/we4150>
-)
+if(MSVC)
+  target_compile_definitions(a2core PRIVATE _CRT_SECURE_NO_WARNINGS)
+  set_target_properties(a2core PROPERTIES
+    MSVC_RUNTIME_LIBRARY "MultiThreaded"
+  )
+  target_compile_options(a2core PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:/MP>
+    $<$<COMPILE_LANGUAGE:CXX>:/we4150>
+  )
+endif()
 
 if(A2_LEAK_TRACKER)
   target_compile_definitions(a2core PUBLIC A2_LEAK_TRACKER=1)
@@ -176,7 +185,6 @@ set(A2_COMMON_SOURCES
   server.cpp
   server_controls.cpp
   server_runner.cpp
-  server_ui_win32.cpp
   shelf.cpp
   shop.cpp
   shop_assortment.cpp
@@ -192,10 +200,15 @@ set(A2_COMMON_SOURCES
   virtual_caster.cpp
   visibility.cpp
   world.cpp
-  res/a2server.rc
 
   patch/netlog.cpp
 )
+if(WIN32)
+  list(APPEND A2_COMMON_SOURCES
+    server_ui_win32.cpp
+    res/a2server.rc
+  )
+endif()
 
 set(A2_CLIENT_SOURCES
   gameplay.cpp
@@ -251,70 +264,85 @@ set(A2SERVER_PATCHES
   patch/quest_filters.cpp
   patch/reborn.cpp
   patch/screenshots.cpp
-  patch/server_icon.cpp
   patch/server_state.cpp
   patch/solo.cpp
   patch/summon.cpp
   patch/tangar_log.cpp
   patch/thresholds.cpp
 )
+if(WIN32)
+  list(APPEND A2SERVER_PATCHES patch/server_icon.cpp)
+endif()
 add_executable(rea2sp ${A2_COMMON_SOURCES} server_ui_web.cpp ${A2SERVER_PATCHES})
 add_executable(rea2st ${A2_COMMON_SOURCES} server_ui_web.cpp ${A2SERVER_PATCHES})
 
-set(A2CLIENT_PATCHES
-  ${REPO_LIB_DIR}/happyhttp.cpp
-  ${REPO_LIB_DIR}/lodepng.cpp
-  patch/antiinvis.cpp
-  patch/circle.cpp
-  patch/client_config.cpp
-  patch/config_new.cpp
-  patch/crash_filter.cpp
-  patch/ctl_handle.cpp
-  patch/damage_filter.cpp
-  patch/forbidden_items.cpp
-  patch/gm_commands.cpp
-  patch/gm_noclip.cpp
-  patch/hat_client.cpp
-  patch/hat_net.cpp
-  patch/hat_packet.cpp
-  patch/hotkeys.cpp
-  patch/image.cpp
-  patch/itempng.cpp
-  patch/kick_char.cpp
-  patch/locale.cpp
-  patch/map_rotation.cpp
-  patch/menu.cpp
-  patch/menu_avatars.cpp
-  patch/multiplayer_shop.cpp
-  patch/partial_drop.cpp
-  patch/player_info.cpp
-  patch/player_settings.cpp
-  patch/pvm2.cpp
-  patch/quest_filters.cpp
-  patch/reborn.cpp
-  patch/screenshots.cpp
-  patch/server_state.cpp
-  patch/signs.cpp
-  patch/solo.cpp
-  patch/stats_level.cpp
-  patch/summon.cpp
-  patch/tangar_log.cpp
-  patch/thresholds.cpp
-)
+set(A2_EXE_TARGETS rea2sp rea2st)
 
-add_executable(rea2cp ${A2_COMMON_SOURCES} ${A2_CLIENT_SOURCES} ${A2CLIENT_PATCHES})
-add_executable(rea2ct ${A2_COMMON_SOURCES} ${A2_CLIENT_SOURCES} ${A2CLIENT_PATCHES})
-
-# Pin to what the build already defaulted to (26100 SDK MAXVER) — silences
-# the "_WIN32_WINNT not defined" warning in every TU.
-set(A2_COMPILE_DEFS
-  FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
-)
-
-foreach(TARGET rea2sp rea2st rea2cp rea2ct)
-  set_property(TARGET ${TARGET} PROPERTY
-    MSVC_RUNTIME_LIBRARY "MultiThreaded"
+if(WIN32)
+  set(A2CLIENT_PATCHES
+    ${REPO_LIB_DIR}/happyhttp.cpp
+    ${REPO_LIB_DIR}/lodepng.cpp
+    patch/antiinvis.cpp
+    patch/circle.cpp
+    patch/client_config.cpp
+    patch/config_new.cpp
+    patch/crash_filter.cpp
+    patch/ctl_handle.cpp
+    patch/damage_filter.cpp
+    patch/forbidden_items.cpp
+    patch/gm_commands.cpp
+    patch/gm_noclip.cpp
+    patch/hat_client.cpp
+    patch/hat_net.cpp
+    patch/hat_packet.cpp
+    patch/hotkeys.cpp
+    patch/image.cpp
+    patch/itempng.cpp
+    patch/kick_char.cpp
+    patch/locale.cpp
+    patch/map_rotation.cpp
+    patch/menu.cpp
+    patch/menu_avatars.cpp
+    patch/multiplayer_shop.cpp
+    patch/partial_drop.cpp
+    patch/player_info.cpp
+    patch/player_settings.cpp
+    patch/pvm2.cpp
+    patch/quest_filters.cpp
+    patch/reborn.cpp
+    patch/screenshots.cpp
+    patch/server_state.cpp
+    patch/signs.cpp
+    patch/solo.cpp
+    patch/stats_level.cpp
+    patch/summon.cpp
+    patch/tangar_log.cpp
+    patch/thresholds.cpp
   )
+
+  add_executable(rea2cp ${A2_COMMON_SOURCES} ${A2_CLIENT_SOURCES} ${A2CLIENT_PATCHES})
+  add_executable(rea2ct ${A2_COMMON_SOURCES} ${A2_CLIENT_SOURCES} ${A2CLIENT_PATCHES})
+  list(APPEND A2_EXE_TARGETS rea2cp rea2ct)
+endif()
+
+if(WIN32)
+  # Pin to what the build already defaulted to (26100 SDK MAXVER) — silences
+  # the "_WIN32_WINNT not defined" warning in every TU.
+  set(A2_COMPILE_DEFS
+    FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
+  )
+else()
+  set(A2_COMPILE_DEFS
+    FKG_FORCED_USAGE;NDEBUG
+  )
+endif()
+
+foreach(TARGET ${A2_EXE_TARGETS})
+  if(MSVC)
+    set_property(TARGET ${TARGET} PROPERTY
+      MSVC_RUNTIME_LIBRARY "MultiThreaded"
+    )
+  endif()
   target_compile_definitions(${TARGET} PRIVATE ${A2_COMPILE_DEFS})
   add_dependencies(${TARGET} gen_build_version)
   target_include_directories(${TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${REPO_LIB_DIR}")
@@ -324,65 +352,78 @@ endforeach()
 # A2CLIENT: Builds the client executable instead of the dedicated server.
 # A2TANGAR_HAT: Enables the Tangar's hat balance changes.
 target_compile_definitions(rea2st PRIVATE A2TANGAR_HAT)
-target_compile_definitions(rea2cp PRIVATE A2CLIENT)
-target_compile_definitions(rea2ct PRIVATE A2CLIENT A2TANGAR_HAT)
-
-set(A2_LINK_LIBS
-    kernel32.lib
-    shell32.lib
-    user32.lib
-    gdi32.lib
-    comdlg32.lib
-    wininet.lib
-    ws2_32.lib
-    ole32.lib
-    comctl32.lib
-    legacy_stdio_definitions.lib
-    advapi32.lib
-    oleaut32.lib
-    uuid.lib
-    dbghelp.lib
-    legacy_stdio_wide_specifiers.lib
-)
-
-set(A2_LINK_OPTS
-    /MANIFEST
-    /NXCOMPAT
-    /DYNAMICBASE
-    /DEBUG
-    /MACHINE:X86
-    /SUBSYSTEM:WINDOWS
-    "/MANIFESTUAC:level='asInvoker' uiAccess='false'"
-    /TLBID:1
-    /NOLOGO
-    /ERRORREPORT:PROMPT
-)
-if(NOT A2_ASAN)
-  list(APPEND A2_LINK_OPTS /SAFESEH)
+if(WIN32)
+  target_compile_definitions(rea2cp PRIVATE A2CLIENT)
+  target_compile_definitions(rea2ct PRIVATE A2CLIENT A2TANGAR_HAT)
 endif()
 
-foreach(TARGET rea2sp rea2st rea2cp rea2ct)
+if(WIN32)
+  set(A2_LINK_LIBS
+      kernel32.lib
+      shell32.lib
+      user32.lib
+      gdi32.lib
+      comdlg32.lib
+      wininet.lib
+      ws2_32.lib
+      ole32.lib
+      comctl32.lib
+      legacy_stdio_definitions.lib
+      advapi32.lib
+      oleaut32.lib
+      uuid.lib
+      dbghelp.lib
+      legacy_stdio_wide_specifiers.lib
+  )
+
+  set(A2_LINK_OPTS
+      /MANIFEST
+      /NXCOMPAT
+      /DYNAMICBASE
+      /DEBUG
+      /MACHINE:X86
+      /SUBSYSTEM:WINDOWS
+      "/MANIFESTUAC:level='asInvoker' uiAccess='false'"
+      /TLBID:1
+      /NOLOGO
+      /ERRORREPORT:PROMPT
+  )
+  if(NOT A2_ASAN)
+    list(APPEND A2_LINK_OPTS /SAFESEH)
+  endif()
+else()
+  set(A2_LINK_LIBS pthread dl)
+  set(A2_LINK_OPTS "")
+endif()
+
+foreach(TARGET ${A2_EXE_TARGETS})
   target_link_libraries(${TARGET} PRIVATE a2core ${A2_LINK_LIBS})
-  target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
+  if(A2_LINK_OPTS)
+    target_link_options(${TARGET} PRIVATE ${A2_LINK_OPTS})
+  endif()
 
-  target_compile_options(${TARGET} PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:/MP>
-    $<$<COMPILE_LANGUAGE:CXX>:/we4840>
-    $<$<COMPILE_LANGUAGE:CXX>:/we4150>
-  )
+  if(MSVC)
+    target_compile_options(${TARGET} PRIVATE
+      $<$<COMPILE_LANGUAGE:CXX>:/MP>
+      $<$<COMPILE_LANGUAGE:CXX>:/we4840>
+      $<$<COMPILE_LANGUAGE:CXX>:/we4150>
+    )
 
-  target_link_options(${TARGET} PRIVATE
-    $<$<CONFIG:Debug>:/OPT:NOREF>
-    $<$<CONFIG:Debug>:/OPT:NOICF>
-  )
+    target_link_options(${TARGET} PRIVATE
+      $<$<CONFIG:Debug>:/OPT:NOREF>
+      $<$<CONFIG:Debug>:/OPT:NOICF>
+    )
+  endif()
   a2_apply_diag_flags(${TARGET} TRUE)
 endforeach()
 
-foreach(TARGET rea2cp rea2ct)
-  target_link_libraries(${TARGET} PRIVATE opengl32.lib SDL3::SDL3-static)
-endforeach()
+if(WIN32)
+  foreach(TARGET rea2cp rea2ct)
+    target_link_libraries(${TARGET} PRIVATE opengl32.lib SDL3::SDL3-static)
+  endforeach()
+  add_subdirectory(editor)
+endif()
 
-add_subdirectory(editor)
 add_subdirectory(hat)
 
 # Embed redhat-lib into dedicated server binaries (rea2sp / rea2st) for
@@ -391,6 +432,9 @@ add_subdirectory(hat)
 foreach(TARGET rea2sp rea2st)
   add_dependencies(${TARGET} gen_web_ui_assets)
   target_include_directories(${TARGET} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-  target_link_libraries(${TARGET} PRIVATE redhat-lib delayimp.lib)
-  target_link_options(${TARGET} PRIVATE /DELAYLOAD:libmysql.dll)
+  target_link_libraries(${TARGET} PRIVATE redhat-lib)
+  if(WIN32 AND A2_ENABLE_MYSQL AND MSVC)
+    target_link_libraries(${TARGET} PRIVATE delayimp.lib)
+    target_link_options(${TARGET} PRIVATE /DELAYLOAD:libmysql.dll)
+  endif()
 endforeach()

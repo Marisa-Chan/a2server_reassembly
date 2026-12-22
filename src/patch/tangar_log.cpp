@@ -7,6 +7,7 @@
 #include "../util.h"
 #include "config_new.h"
 
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <ctime>
@@ -20,7 +21,7 @@ void log_format(const char* format, ...)
     char line[4096], l2[4096];
     va_list va;
     va_start(va, format);
-    _vsnprintf(line, sizeof(line) - 1, format, va);
+    std::vsnprintf(line, sizeof(line) - 1, format, va);
     line[sizeof(line) - 1] = '\0';
     va_end(va);
 #ifdef A2CLIENT
@@ -28,10 +29,19 @@ void log_format(const char* format, ...)
         Cp866ToCp1251(line, line);
     }
 #endif
-    SYSTEMTIME tm;
-    GetLocalTime(&tm);
-    _snprintf(l2, sizeof(l2) - 1, "[%d.%.2d.%.4d %d:%.2d:%.2d.%.3d] %s", tm.wDay, tm.wMonth, tm.wYear,
-              tm.wHour, tm.wMinute, tm.wSecond, tm.wMilliseconds, line);
+    const auto now = std::chrono::system_clock::now();
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+    const std::time_t now_t = std::chrono::system_clock::to_time_t(now);
+    struct tm local_tm{};
+#ifdef _WIN32
+    localtime_s(&local_tm, &now_t);
+#else
+    localtime_r(&now_t, &local_tm);
+#endif
+    std::snprintf(l2, sizeof(l2) - 1, "[%d.%.2d.%.4d %d:%.2d:%.2d.%.3d] %s",
+                  local_tm.tm_mday, local_tm.tm_mon + 1, local_tm.tm_year + 1900,
+                  local_tm.tm_hour, local_tm.tm_min, local_tm.tm_sec,
+                  static_cast<int>(ms.count()), line);
     l2[sizeof(l2) - 1] = '\0';
     std::string log_path = (g_Director != nullptr)
         ? ResolveTenantPath(g_Director->config.LogFile, false)

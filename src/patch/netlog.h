@@ -12,10 +12,6 @@
 #include <cstddef>
 #include <cstdint>
 
-#ifdef _WINSOCK2API_
-#include <winsock2.h>
-#endif
-
 namespace netlog {
 
 // One formatted line: "[HH:MM:SS.mmm] <dir> <message>". dir examples:

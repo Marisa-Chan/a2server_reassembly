@@ -14,16 +14,22 @@ add_custom_command(
 
 add_custom_target(generate_threshold_header DEPENDS "${HAT_THRESHOLDS_OUTPUT}")
 
+option(A2_ENABLE_MYSQL "Enable MySQL database backend in HAT" ${WIN32})
+
 add_library(sqlite3 STATIC
   "${REPO_LIB_DIR}/sqlite/sqlite3.c"
 )
 target_include_directories(sqlite3 PUBLIC "${REPO_LIB_DIR}/sqlite")
-set_target_properties(sqlite3 PROPERTIES
-  MSVC_RUNTIME_LIBRARY "MultiThreaded"
-)
-target_compile_options(sqlite3 PRIVATE /W0)
+if(MSVC)
+  set_target_properties(sqlite3 PROPERTIES
+    MSVC_RUNTIME_LIBRARY "MultiThreaded"
+  )
+  target_compile_options(sqlite3 PRIVATE /W0)
+else()
+  target_compile_options(sqlite3 PRIVATE -w)
+endif()
 
-add_library(redhat-lib STATIC
+set(REDHAT_LIB_SOURCES
   BinaryStream.cpp
   CCharacter.cpp
   CRC_32.cpp
@@ -33,7 +39,6 @@ add_library(redhat-lib STATIC
   client.cpp
   config.cpp
   db.cpp
-  db_mysql.cpp
   db_sqlite.cpp
   hat2.cpp
   hat_runner.cpp
@@ -58,51 +63,80 @@ add_library(redhat-lib STATIC
   utils.cpp
   version.cpp
 )
+if(A2_ENABLE_MYSQL)
+  list(APPEND REDHAT_LIB_SOURCES db_mysql.cpp)
+endif()
+
+add_library(redhat-lib STATIC ${REDHAT_LIB_SOURCES})
 
 add_dependencies(redhat-lib generate_threshold_header)
 
 set(HAT_INTERNAL_INCLUDES
   "${CMAKE_CURRENT_BINARY_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}"
-  "${REPO_LIB_DIR}/dirent"
-  "${REPO_LIB_DIR}/mysql/include"
 )
+if(WIN32)
+  list(APPEND HAT_INTERNAL_INCLUDES "${REPO_LIB_DIR}/dirent")
+endif()
+if(A2_ENABLE_MYSQL AND WIN32)
+  list(APPEND HAT_INTERNAL_INCLUDES "${REPO_LIB_DIR}/mysql/include")
+endif()
 
 target_include_directories(redhat-lib PRIVATE ${HAT_INTERNAL_INCLUDES})
 
 target_link_libraries(redhat-lib PUBLIC
   a2core
-  ws2_32
   sqlite3
-  "${REPO_LIB_DIR}/mysql/lib/libmysql.lib"
 )
+if(WIN32)
+  target_link_libraries(redhat-lib PUBLIC ws2_32)
+  if(A2_ENABLE_MYSQL)
+    target_link_libraries(redhat-lib PUBLIC "${REPO_LIB_DIR}/mysql/lib/libmysql.lib")
+  endif()
+else()
+  target_link_libraries(redhat-lib PUBLIC pthread dl)
+endif()
 
-target_compile_definitions(redhat-lib PRIVATE
-  NOMINMAX
-  _WINSOCK_DEPRECATED_NO_WARNINGS
-  _CRT_SECURE_NO_WARNINGS
-)
+if(A2_ENABLE_MYSQL)
+  target_compile_definitions(redhat-lib PRIVATE A2_ENABLE_MYSQL)
+endif()
+if(WIN32)
+  target_compile_definitions(redhat-lib PRIVATE
+    NOMINMAX
+    _WINSOCK_DEPRECATED_NO_WARNINGS
+    _CRT_SECURE_NO_WARNINGS
+  )
+endif()
 
-target_link_options(redhat-lib PUBLIC
-  /NODEFAULTLIB:MSVCRT
-)
+if(MSVC)
+  target_link_options(redhat-lib PUBLIC
+    /NODEFAULTLIB:MSVCRT
+  )
+endif()
 
 add_executable(redhat
   redhat.cpp
 )
 target_include_directories(redhat PRIVATE ${HAT_INTERNAL_INCLUDES})
-target_compile_definitions(redhat PRIVATE
-  NOMINMAX
-  _WINSOCK_DEPRECATED_NO_WARNINGS
-  _CRT_SECURE_NO_WARNINGS
-)
-target_link_libraries(redhat PRIVATE redhat-lib delayimp.lib)
-target_link_options(redhat PRIVATE /DELAYLOAD:libmysql.dll)
-if(NOT A2_ASAN)
-  target_link_options(redhat PRIVATE
-    /DYNAMICBASE:NO
-    /NXCOMPAT:NO
+if(WIN32)
+  target_compile_definitions(redhat PRIVATE
+    NOMINMAX
+    _WINSOCK_DEPRECATED_NO_WARNINGS
+    _CRT_SECURE_NO_WARNINGS
   )
+  target_link_libraries(redhat PRIVATE redhat-lib)
+  if(A2_ENABLE_MYSQL AND MSVC)
+    target_link_libraries(redhat PRIVATE delayimp.lib)
+    target_link_options(redhat PRIVATE /DELAYLOAD:libmysql.dll)
+  endif()
+  if(MSVC AND NOT A2_ASAN)
+    target_link_options(redhat PRIVATE
+      /DYNAMICBASE:NO
+      /NXCOMPAT:NO
+    )
+  endif()
+else()
+  target_link_libraries(redhat PRIVATE redhat-lib)
 endif()
 
 add_executable(redhat-test
@@ -169,29 +203,46 @@ add_executable(redhat-test
   ${REPO_LIB_DIR}/UnitTest++/TimeHelpers.h
   ${REPO_LIB_DIR}/UnitTest++/UnitTest++.h
   ${REPO_LIB_DIR}/UnitTest++/UnitTestPP.h
-  ${REPO_LIB_DIR}/UnitTest++/Win32/TimeHelpers.cpp
-  ${REPO_LIB_DIR}/UnitTest++/Win32/TimeHelpers.h
   ${REPO_LIB_DIR}/UnitTest++/XmlTestReporter.cpp
   ${REPO_LIB_DIR}/UnitTest++/XmlTestReporter.h
 )
+if(WIN32)
+  target_sources(redhat-test PRIVATE
+    ${REPO_LIB_DIR}/UnitTest++/Win32/TimeHelpers.cpp
+    ${REPO_LIB_DIR}/UnitTest++/Win32/TimeHelpers.h
+  )
+else()
+  target_sources(redhat-test PRIVATE
+    ${REPO_LIB_DIR}/UnitTest++/Posix/SignalTranslator.cpp
+    ${REPO_LIB_DIR}/UnitTest++/Posix/SignalTranslator.h
+    ${REPO_LIB_DIR}/UnitTest++/Posix/TimeHelpers.cpp
+    ${REPO_LIB_DIR}/UnitTest++/Posix/TimeHelpers.h
+  )
+endif()
 target_link_libraries(redhat-test PRIVATE redhat-lib)
 target_include_directories(redhat-test PRIVATE ${HAT_INTERNAL_INCLUDES} "${REPO_LIB_DIR}/UnitTest++")
-target_compile_definitions(redhat-test PRIVATE
-  NOMINMAX
-  _WINSOCK_DEPRECATED_NO_WARNINGS
-  _CRT_SECURE_NO_WARNINGS
-)
+if(WIN32)
+  target_compile_definitions(redhat-test PRIVATE
+    NOMINMAX
+    _WINSOCK_DEPRECATED_NO_WARNINGS
+    _CRT_SECURE_NO_WARNINGS
+  )
+endif()
 
 foreach(TARGET redhat-lib redhat redhat-test)
   set_target_properties(${TARGET} PROPERTIES
     CXX_STANDARD 20
     CXX_STANDARD_REQUIRED ON
-    MSVC_RUNTIME_LIBRARY "MultiThreaded"
   )
-  target_compile_options(${TARGET} PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:/MP>
-    $<$<COMPILE_LANGUAGE:CXX>:/we4150>
-  )
+  if(MSVC)
+    set_target_properties(${TARGET} PROPERTIES
+      MSVC_RUNTIME_LIBRARY "MultiThreaded"
+    )
+    target_compile_options(${TARGET} PRIVATE
+      $<$<COMPILE_LANGUAGE:CXX>:/MP>
+      $<$<COMPILE_LANGUAGE:CXX>:/we4150>
+    )
+  endif()
 endforeach()
 
 a2_apply_diag_flags(redhat-lib FALSE)
@@ -202,13 +253,15 @@ foreach(TARGET redhat redhat-test)
   set_target_properties(${TARGET} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
   )
-  add_custom_command(
-    TARGET ${TARGET}
-    POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-      "${REPO_LIB_DIR}/mysql/lib/libmysql.dll"
-      "$<TARGET_FILE_DIR:${TARGET}>/libmysql.dll"
-  )
+  if(WIN32 AND A2_ENABLE_MYSQL)
+    add_custom_command(
+      TARGET ${TARGET}
+      POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${REPO_LIB_DIR}/mysql/lib/libmysql.dll"
+        "$<TARGET_FILE_DIR:${TARGET}>/libmysql.dll"
+    )
+  endif()
 endforeach()
 
 add_custom_command(

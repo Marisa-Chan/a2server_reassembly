@@ -1,16 +1,46 @@
 #include "core/netlog.h"
 
-#include <windows.h>
-
+#include <chrono>
 #include <cstring>
+#include <ctime>
 
+#include "core/datetime.h"
 #include "core/fs_util.h"
+#include "core/platform_compat.h"
 
 namespace netlog {
 
 namespace {
 
+struct LocalTimeParts {
+    int32_t year = 0;
+    int32_t month = 0;
+    int32_t day = 0;
+    int32_t hour = 0;
+    int32_t minute = 0;
+    int32_t second = 0;
+    int32_t ms = 0;
+};
+
+LocalTimeParts GetLocalTimeParts() {
+    const auto now = std::chrono::system_clock::now();
+    const auto ms_total = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    const std::time_t secs = static_cast<std::time_t>(ms_total / 1000);
+    const int32_t ms = static_cast<int32_t>(ms_total % 1000);
+    const std::tm tm = DateTime(secs).ToLocalTm();
+    LocalTimeParts out;
+    out.year = tm.tm_year + 1900;
+    out.month = tm.tm_mon + 1;
+    out.day = tm.tm_mday;
+    out.hour = tm.tm_hour;
+    out.minute = tm.tm_min;
+    out.second = tm.tm_sec;
+    out.ms = (ms >= 0) ? ms : (ms + 1000);
+    return out;
+}
+
 std::string ParseNetLogDirFromCommandLine() {
+#ifdef _WIN32
     const char* cli = GetCommandLineA();
     if (cli == nullptr) {
         return "";
@@ -40,6 +70,24 @@ std::string ParseNetLogDirFromCommandLine() {
         dir.push_back(*flag++);
     }
     return dir;
+#else
+    // TODO: Wire HatSink().SetLogDirFn() from parsed CLI args (or parse /proc/self/cmdline on Linux)
+    // once command-line handling is unified across redhat and rea2s.
+    return "";
+#endif
+}
+
+std::string GetExePath() {
+    char exe[512] = {};
+#ifdef _WIN32
+    ::GetModuleFileNameA(nullptr, exe, sizeof(exe) - 1);
+#else
+    ssize_t n = ::readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n > 0) {
+        exe[n] = '\0';
+    }
+#endif
+    return exe;
 }
 
 } // namespace
@@ -78,7 +126,7 @@ void Sink::OpenFileLocked() {
         return;
     }
 
-    std::string path = dir + "\\" + this->filename_;
+    std::string path = dir + "/" + this->filename_;
     size_t slash = path.find_last_of("\\/");
     if (slash != std::string::npos) {
         FsCreateDirectory(path.substr(0, slash).c_str());
@@ -89,27 +137,24 @@ void Sink::OpenFileLocked() {
         return;
     }
 
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
-    char exe[MAX_PATH] = {};
-    GetModuleFileNameA(nullptr, exe, MAX_PATH - 1);
-    std::fprintf(this->file_, "=== %s start %04u-%02u-%02u %02u:%02u:%02u pid=%lu exe=%s ===\n",
+    const LocalTimeParts tm = GetLocalTimeParts();
+    const std::string exe = GetExePath();
+    std::fprintf(this->file_, "=== %s start %04d-%02d-%02d %02d:%02d:%02d pid=%u exe=%s ===\n",
                  this->session_label_.c_str(),
-                 tm.wYear, tm.wMonth, tm.wDay, tm.wHour, tm.wMinute, tm.wSecond,
-                 GetCurrentProcessId(), exe);
+                 tm.year, tm.month, tm.day, tm.hour, tm.minute, tm.second,
+                 A2GetCurrentPid(), exe.c_str());
     std::fflush(this->file_);
 }
 
 void Sink::WritePrefixLocked(const char* dir) {
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
+    const LocalTimeParts tm = GetLocalTimeParts();
     std::string tag = (this->prefix_tag_fn_ != nullptr) ? this->prefix_tag_fn_() : "";
     if (!tag.empty()) {
-        std::fprintf(this->file_, "[%02u:%02u:%02u.%03u] %s%-8s ",
-                     tm.wHour, tm.wMinute, tm.wSecond, tm.wMilliseconds, tag.c_str(), dir);
+        std::fprintf(this->file_, "[%02d:%02d:%02d.%03d] %s%-8s ",
+                     tm.hour, tm.minute, tm.second, tm.ms, tag.c_str(), dir);
     } else {
-        std::fprintf(this->file_, "[%02u:%02u:%02u.%03u] %-8s ",
-                     tm.wHour, tm.wMinute, tm.wSecond, tm.wMilliseconds, dir);
+        std::fprintf(this->file_, "[%02d:%02d:%02d.%03d] %-8s ",
+                     tm.hour, tm.minute, tm.second, tm.ms, dir);
     }
 }
 

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include <winsock2.h>
+#include "core/socket_compat.h"
 
 #include "../config.h"
 #include "../listener.h"
@@ -48,13 +48,12 @@ struct ScopedWinsock {
     bool ok = false;
 
     ScopedWinsock() {
-        WSADATA wsa = {};
-        this->ok = (WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+        this->ok = (A2SocketStartup() == 0);
     }
 
     ~ScopedWinsock() {
         if (this->ok) {
-            WSACleanup();
+            A2SocketCleanup();
         }
     }
 };
@@ -72,18 +71,23 @@ TEST(SocketListenConnectAcceptAndBindErrorLog) {
     CHECK(capture.Contains("[tcp:hat:test] SOCK_Listen: listening on 127.0.0.1:"));
 
     sockaddr_in bound = {};
-    int32_t bound_len = sizeof(bound);
+    socklen_t bound_len = sizeof(bound);
     REQUIRE CHECK_EQUAL(0, getsockname(listener, reinterpret_cast<sockaddr*>(&bound), &bound_len));
     uint16_t port = ntohs(bound.sin_port);
     REQUIRE CHECK(port != 0);
 
-    // Binding the same port again should fail and log bind failure with WSAEADDRINUSE.
+    // Binding the same port again should fail and log bind failure with EADDRINUSE / WSAEADDRINUSE.
     int32_t dup_err = 0;
     SOCKET dup_listener = SOCK_Listen("127.0.0.1", port, "hat:dup", &dup_err);
     CHECK_EQUAL(static_cast<SOCKET>(SERR_NOTCREATED), dup_listener);
-    CHECK_EQUAL(WSAEADDRINUSE, dup_err);
+#ifdef _WIN32
+    const int32_t expected_in_use = WSAEADDRINUSE;
+#else
+    const int32_t expected_in_use = EADDRINUSE;
+#endif
+    CHECK_EQUAL(expected_in_use, dup_err);
     CHECK(capture.Contains("[tcp:hat:dup] SOCK_Listen: bind(127.0.0.1:"));
-    CHECK(capture.Contains("10048"));
+    CHECK(capture.Contains(std::to_string(expected_in_use)));
 
     // Connect and accept should log both sides.
     int32_t conn_err = -1;
@@ -135,7 +139,7 @@ TEST(NetInitExLogsListenLifecycleAndFailureDetails) {
         SOCKET blocker = SOCK_Listen("127.0.0.1", 0, "hat:blocker");
         REQUIRE CHECK(blocker != SERR_NOTCREATED);
         sockaddr_in bound = {};
-        int32_t bound_len = sizeof(bound);
+        socklen_t bound_len = sizeof(bound);
         REQUIRE CHECK_EQUAL(0, getsockname(blocker, reinterpret_cast<sockaddr*>(&bound), &bound_len));
         uint16_t busy_port = ntohs(bound.sin_port);
 
@@ -147,7 +151,12 @@ TEST(NetInitExLogsListenLifecycleAndFailureDetails) {
 
         std::string err;
         CHECK(!Net_InitEx(false, &err));
-        CHECK(err.find("10048") != std::string::npos);
+#ifdef _WIN32
+        const std::string expected_code = std::to_string(WSAEADDRINUSE);
+#else
+        const std::string expected_code = std::to_string(EADDRINUSE);
+#endif
+        CHECK(err.find(expected_code) != std::string::npos);
         CHECK(capture.Contains("[tcp:hat:server] SOCK_Listen: bind(127.0.0.1:"));
 
         SOCK_Destroy(blocker);

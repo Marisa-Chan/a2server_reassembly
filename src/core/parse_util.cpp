@@ -6,22 +6,29 @@
 #include <cstdio>
 #include <sstream>
 
-std::string Format(const std::string format, ...) {
+namespace detail {
+
+std::string FormatC(const char* format, ...) {
+    if (format == nullptr) {
+        return "";
+    }
     va_list list;
     va_start(list, format);
     va_list copy;
     va_copy(copy, list);
-    int needed = vsnprintf(nullptr, 0, format.c_str(), copy);
+    int needed = vsnprintf(nullptr, 0, format, copy);
     va_end(copy);
     if (needed <= 0) {
         va_end(list);
         return "";
     }
     std::string out(static_cast<size_t>(needed), '\0');
-    vsnprintf(&out[0], static_cast<size_t>(needed) + 1, format.c_str(), list);
+    vsnprintf(&out[0], static_cast<size_t>(needed) + 1, format, list);
     va_end(list);
     return out;
 }
+
+} // namespace detail
 
 std::vector<std::string> Explode(const std::string& what, const std::string& separator) {
     std::string curstr;

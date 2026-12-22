@@ -1,13 +1,15 @@
-#include <conio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <inttypes.h>
+
+#ifdef _WIN32
+#include <conio.h>
 #include <winsock2.h>
 #include <windows.h>
 #include <corecrt_memory.h>
-#include <inttypes.h>
-
 #include <dbghelp.h> // must be included after windows.h
+#endif
 
 #include "cli.h"
 #include "director.h"
@@ -18,6 +20,8 @@ uint8_t a2_mbctype[257];
 void* a2_pioinfo[64];
 FILE* a2_stdout;
 FILE* a2_stderr;
+
+#ifdef _WIN32
 
 // Retail binaries are /SUBSYSTEM:WINDOWS: no terminal window next to the
 // game/server window. Terminal output still works in three cases:
@@ -211,3 +215,29 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE /*hInstPrev*/, PSTR /*cmdline*/,
 
     return GameAppWinMain(hInst, cmdshow);
 }
+
+#else
+
+int GameAppMain();
+
+int main(int argc, char* argv[]) {
+    InitPrimaryDirector();
+    memset(a2_pioinfo, 0, sizeof(a2_pioinfo));
+    memset(a2_mbctype, 0, sizeof(a2_mbctype));
+    a2_stdout = stdout;
+    a2_stderr = stderr;
+    a2_argc = argc;
+    a2_argv = const_cast<const char**>(argv);
+
+    InitCli(argc, const_cast<const char* const*>(argv));
+    if (g_Cli.help) {
+        PrintCliUsage(stdout);
+        fflush(stdout);
+        return 0;
+    }
+    PrintCliWarnings(stderr);
+
+    return GameAppMain();
+}
+
+#endif // _WIN32

@@ -26,7 +26,9 @@
 #include "server.h"
 #include "server_runner.h"
 #include "server_ui.h"
+#ifdef _WIN32
 #include "server_ui_win32.h"
+#endif
 #include "resource.h"
 #include "file.h"
 #include "table.h"
@@ -54,8 +56,13 @@
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
 #include "patch/thresholds.h"
 #endif
-#if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#if !defined(A2CLIENT) && defined(A2TANGAR_HAT) && defined(_WIN32)
 #include "patch/server_icon.h"
+#endif
+#ifndef _WIN32
+#include <atomic>
+#include <csignal>
+#include <thread>
 #endif
 
 GameApp GameApp::theApp;
@@ -72,7 +79,9 @@ uint32_t g_CmdLatency;
 uint32_t g_CmdTimeout = 15000;
 uint32_t g_CmdSafeVideo = 0;
 
+#ifdef _WIN32
 HWND g_MainWndHWND;
+#endif
 uint32_t g_IsCdPresent;
 uint32_t g_EnableTrace;
 uint32_t g_MapRevealed; //660f74
@@ -103,7 +112,9 @@ TxtFile txt_patch;
 TxtFile g_GlobalMapLocationHints; //660e88
 
 
+#ifdef _WIN32
 HANDLE g_AutoRunEvent;
+#endif
 
 
 DistortMap* g_DistortMap;       // 65fbbc
@@ -1461,9 +1472,10 @@ MainWindow* GetMainWindow() {
 
 int ShowMessageBox(const char* text, uint32_t type, uint32_t /*help_id*/) {
 #ifndef A2CLIENT
+    (void)type;
     Printf("Error: %s", text != nullptr ? text : "");
     tangar_crash::WriteDiagnostic(text != nullptr ? text : "Error box");
-    return IDOK;
+    return 1;
 #else
     SdlPlatformShowMessageBox("Allods 2", text != nullptr ? text : "", type);
     return IDOK;
@@ -1476,6 +1488,7 @@ namespace {
 MultiTenantHost* g_ActiveMultiTenantHost = nullptr;
 HatRunner* g_ActiveHatRunner = nullptr;
 
+#ifdef _WIN32
 BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
     if (ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_BREAK_EVENT ||
         ctrl_type == CTRL_CLOSE_EVENT || ctrl_type == CTRL_SHUTDOWN_EVENT) {
@@ -1501,6 +1514,13 @@ BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
     }
     return FALSE;
 }
+#else
+std::atomic<bool> g_PosixStopRequested{false};
+
+void PosixSignalHandler(int /*sig*/) {
+    g_PosixStopRequested.store(true);
+}
+#endif
 
 void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs, bool skip_thresholds_load = false) {
     g_CmdLatency = g_Cli.latency_ms;
@@ -1606,33 +1626,41 @@ void CleanupSharedDedicatedServerData() {
 }
 
 int RunHeadlessOrMultiTenantServer(int nCmdShow) {
+    (void)nCmdShow;
     g_IsServer = 1;
     tangar_crash::SetExceptionFilter();
 
-    WSADATA wsa = {};
-    WSAStartup(MAKEWORD(2, 2), &wsa);
+    A2SocketStartup();
 
     const bool run_hat = g_Cli.run_hat;
+#ifdef _WIN32
     const bool use_web = g_Cli.web_ui;
     const bool use_window = !g_Cli.headless && (!use_web || g_Cli.window);
     const bool echo_console = g_Cli.console || (!use_window && !use_web && GetConsoleWindow() != nullptr);
+#else
+    const bool use_web = g_Cli.web_ui || !g_Cli.headless;
+    const bool use_window = false;
+    const bool echo_console = g_Cli.console || !use_web;
+#endif
 
     std::unique_ptr<HatRunner> hat;
     if (run_hat) {
         HatRunnerOptions hat_opts;
         hat_opts.cfg_path = g_Cli.hat_cfg_path.empty() ? "redhat.cfg" : g_Cli.hat_cfg_path;
         hat_opts.echo_console = echo_console;
-        hat_opts.init_winsock = false; // WSAStartup already called above
+        hat_opts.init_winsock = false; // A2SocketStartup already called above
         hat = std::make_unique<HatRunner>(hat_opts);
 
         std::string hat_error;
         if (!hat->Initialize(&hat_error)) {
             std::fprintf(stderr, "Failed to start HAT: %s\n", hat_error.c_str());
             std::fflush(stderr);
+#ifdef _WIN32
             if (use_window) {
                 ::MessageBoxA(nullptr, hat_error.c_str(), "Allods 2 HAT", MB_OK | MB_ICONERROR);
             }
-            WSACleanup();
+#endif
+            A2SocketCleanup();
             return 1;
         }
         hat->Start();
@@ -1647,7 +1675,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     }
 
     const bool is_multi = cfgs.size() > 1;
-#ifdef A2TANGAR_HAT
+#if defined(A2TANGAR_HAT) && defined(_WIN32)
     if (use_window && !run_hat && cfgs.size() == 1) {
         server_icon::InitProcessIdentity(cfgs[0].c_str());
     }
@@ -1659,6 +1687,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         shared_data_loaded = true;
     }
 
+#ifdef _WIN32
     if (echo_console && GetConsoleWindow() != nullptr) {
         std::string title;
         if (run_hat) {
@@ -1670,6 +1699,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         }
         SetConsoleTitleA(title.c_str());
     }
+#endif
 
     MultiTenantHost host;
     for (const std::string& cfg : cfgs) {
@@ -1686,9 +1716,11 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     if (!cfgs.empty() && !host.StartAll(&init_error)) {
         std::fprintf(stderr, "Failed to start server: %s\n", init_error.c_str());
         std::fflush(stderr);
+#ifdef _WIN32
         if (use_window) {
             ::MessageBoxA(nullptr, init_error.c_str(), "Allods 2 Server", MB_OK | MB_ICONERROR);
         }
+#endif
         if (hat != nullptr) {
             hat->RequestStop();
             hat->Wait();
@@ -1696,13 +1728,34 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         if (shared_data_loaded) {
             CleanupSharedDedicatedServerData();
         }
-        WSACleanup();
+        A2SocketCleanup();
         return 1;
     }
 
     g_ActiveMultiTenantHost = &host;
     g_ActiveHatRunner = hat.get();
+#ifdef _WIN32
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
+#else
+    g_PosixStopRequested.store(false);
+    std::signal(SIGINT, &PosixSignalHandler);
+    std::signal(SIGTERM, &PosixSignalHandler);
+    std::atomic<bool> signal_watcher_done{false};
+    std::thread signal_watcher([&]() {
+        while (!signal_watcher_done.load()) {
+            if (g_PosixStopRequested.exchange(false)) {
+                std::printf("Stopping server, saving players...\n");
+                std::fflush(stdout);
+                if (host.TenantCount() > 0) {
+                    host.RequestStopAll();
+                } else if (hat != nullptr) {
+                    hat->RequestStop();
+                }
+            }
+            SleepMs(50);
+        }
+    });
+#endif
 
     std::unique_ptr<WebServerUI> web_ui;
     if (use_web) {
@@ -1711,12 +1764,19 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         if (!web_ui->Start(&web_error)) {
             std::fprintf(stderr, "Failed to start Web UI: %s\n", web_error.c_str());
             std::fflush(stderr);
+#ifdef _WIN32
             if (use_window) {
                 ::MessageBoxA(nullptr, web_error.c_str(), "Allods 2 Web UI", MB_OK | MB_ICONERROR);
             }
+#endif
             host.RequestStopAll();
             host.WaitAll();
+#ifdef _WIN32
             SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+#else
+            signal_watcher_done.store(true);
+            signal_watcher.join();
+#endif
             g_ActiveHatRunner = nullptr;
             g_ActiveMultiTenantHost = nullptr;
             if (hat != nullptr) {
@@ -1726,33 +1786,45 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
             if (shared_data_loaded) {
                 CleanupSharedDedicatedServerData();
             }
-            WSACleanup();
+            A2SocketCleanup();
             return 1;
         }
         const std::string web_url = web_ui->GetUrl();
+#ifdef _WIN32
         if (!use_window && GetConsoleWindow() != nullptr) {
             std::string title = StrFormat("Allods 2 Server - %s", web_url.c_str());
             SetConsoleTitleA(title.c_str());
         }
+#endif
         std::printf("Allods 2 Dedicated Server (%s)\n",
                     (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
         std::printf("Web UI available at: %s\n", web_url.c_str());
         if (!use_window) {
-            std::printf("Press Ctrl+C or close this window to stop the server cleanly.\n");
+            std::printf("Press Ctrl+C to stop the server cleanly.\n");
         }
         std::fflush(stdout);
     }
 
     int rc = 0;
+#ifdef _WIN32
     if (use_window) {
         rc = RunMultiTenantWin32Window(host, nCmdShow, hat.get());
-    } else if (!cfgs.empty()) {
+    } else
+#endif
+    if (!cfgs.empty()) {
         rc = host.WaitAll();
     } else if (hat != nullptr) {
         hat->Wait();
     }
 
+#ifdef _WIN32
     SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+#else
+    signal_watcher_done.store(true);
+    signal_watcher.join();
+    std::signal(SIGINT, SIG_DFL);
+    std::signal(SIGTERM, SIG_DFL);
+#endif
     g_ActiveHatRunner = nullptr;
     g_ActiveMultiTenantHost = nullptr;
 
@@ -1769,7 +1841,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     if (shared_data_loaded) {
         CleanupSharedDedicatedServerData();
     }
-    WSACleanup();
+    A2SocketCleanup();
     return rc;
 }
 
@@ -1910,10 +1982,7 @@ bool GenerateDefaultTangarConfigs() {
 } // namespace
 #endif // !A2CLIENT
 
-int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
-    this->m_hInstance = hInstance;
-    this->m_nCmdShow = nCmdShow;
-
+int GameApp::RunDedicatedServer() {
 #ifndef A2CLIENT
 #ifdef A2TANGAR_HAT
     if (!g_Cli.run_hat && !g_Cli.no_hat && !g_Cli.has_cfg &&
@@ -1926,7 +1995,23 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
         g_Cli.run_hat = true;
         g_Cli.hat_cfg_path = "redhat.cfg";
     }
-    return RunHeadlessOrMultiTenantServer(nCmdShow);
+#ifdef _WIN32
+    return RunHeadlessOrMultiTenantServer(this->m_nCmdShow);
+#else
+    return RunHeadlessOrMultiTenantServer(0);
+#endif
+#else
+    return 1;
+#endif
+}
+
+#ifdef _WIN32
+int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
+    this->m_hInstance = hInstance;
+    this->m_nCmdShow = nCmdShow;
+
+#ifndef A2CLIENT
+    return this->RunDedicatedServer();
 #else
     if (this->InitInstance()) {
         return this->Run();
@@ -1940,4 +2025,9 @@ int GameApp::WinMainRun(HINSTANCE hInstance, int nCmdShow) {
 
 int GameAppWinMain(HINSTANCE hInstance, int nCmdShow) {
     return GameApp::theApp.WinMainRun(hInstance, nCmdShow);
+}
+#endif
+
+int GameAppMain() {
+    return GameApp::theApp.RunDedicatedServer();
 }

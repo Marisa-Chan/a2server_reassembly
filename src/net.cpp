@@ -1,12 +1,13 @@
 ﻿#include "net.h"
-#include <WS2tcpip.h>
 
 #include <cmath>
 #include <cstring>
 #include <system_error>
 #include <thread>
 #include <vector>
+#ifdef _WIN32
 #include <wininet.h>
+#endif
 
 #include "core/text_file.h"
 #include "player.h"
@@ -60,7 +61,7 @@ namespace {
 // listens on 8000 (clients) / 7999 (servers), game servers on 8001+.
 long netlog_peer_port(SOCKET s) {
     sockaddr_in peer;
-    int sl = sizeof(peer);
+    socklen_t sl = sizeof(peer);
     if (getpeername(s, (sockaddr*)&peer, &sl) == 0) {
         return ntohs(peer.sin_port);
     }
@@ -85,36 +86,7 @@ const char* TcpDriverLabel(const CLlDriver* drv) {
 }
 
 std::string FormatWinSockError(int32_t err) {
-    char msg_buf[256] = {};
-    DWORD len = FormatMessageA(
-        FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-        nullptr,
-        static_cast<DWORD>(err),
-        MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
-        msg_buf,
-        sizeof(msg_buf),
-        nullptr);
-    if (len == 0) {
-        len = FormatMessageA(
-            FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-            nullptr,
-            static_cast<DWORD>(err),
-            0,
-            msg_buf,
-            sizeof(msg_buf),
-            nullptr);
-    }
-    while (len > 0 && (msg_buf[len - 1] == '\r' || msg_buf[len - 1] == '\n' || msg_buf[len - 1] == ' ')) {
-        msg_buf[--len] = '\0';
-    }
-    char out[320];
-    if (len > 0) {
-        _snprintf(out, sizeof(out) - 1, "%d (%s)", err, msg_buf);
-    } else {
-        _snprintf(out, sizeof(out) - 1, "%d", err);
-    }
-    out[sizeof(out) - 1] = '\0';
-    return out;
+    return A2FormatSocketError(err);
 }
 
 std::string FormatSockAddrIn(const sockaddr_in* sa) {
@@ -123,10 +95,9 @@ std::string FormatSockAddrIn(const sockaddr_in* sa) {
     }
     in_addr addr_copy = sa->sin_addr;
     char ip_buf[INET_ADDRSTRLEN] = {};
-    const char* ip_str = InetNtopA(AF_INET, &addr_copy, ip_buf, sizeof(ip_buf));
+    const char* ip_str = ::inet_ntop(AF_INET, &addr_copy, ip_buf, sizeof(ip_buf));
     char out[64];
-    _snprintf(out, sizeof(out) - 1, "%s:%u", ip_str != nullptr ? ip_str : "<invalid>", static_cast<unsigned int>(ntohs(sa->sin_port)));
-    out[sizeof(out) - 1] = '\0';
+    std::snprintf(out, sizeof(out), "%s:%u", ip_str != nullptr ? ip_str : "<invalid>", static_cast<unsigned int>(ntohs(sa->sin_port)));
     return out;
 }
 
@@ -1652,7 +1623,7 @@ void CHlDriver::OnClientDisconnect(NetClientPeer* cli) {
                     g_Director->server->game_started == 0) {
                     if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
                         if (g_Director->players->AreTeamsStarted()) {
-                            pl->drop_deadline_tick16 = MAXINT32;
+                            pl->drop_deadline_tick16 = INT32_MAX;
                         }
                     } else {
                         pl->drop_deadline_tick16 = g_Director->server->tick16 + 300;
@@ -2468,6 +2439,8 @@ int CLlDriver::EnumAddresses(CLlAddress** addrs, int* num) {
 
 // 5214c5 (client: 510d5c)
 void CLlDriver::EnumAddressesTcp() {
+    CLlAddress* addr = nullptr;
+#ifdef _WIN32
     OSVERSIONINFOA osver;
     osver.dwOSVersionInfoSize = sizeof(OSVERSIONINFOA);
     GetVersionExA(&osver);
@@ -2494,8 +2467,6 @@ void CLlDriver::EnumAddressesTcp() {
 
     _spawnlp(P_WAIT, path, path, "/ALL", "/BATCH", "IPINFO.$$$$$$", NULL);
 
-
-    CLlAddress* addr = nullptr;
     char buf[2048];
 
     FILE* f = fopen("IPINFO.$$$$$$", "r");
@@ -2530,6 +2501,7 @@ void CLlDriver::EnumAddressesTcp() {
         fclose(f);
         _unlink("IPINFO.$$$$$$");
     }
+#endif
 
     if (this->enum_addresses_num == 0) {
         if (!addr) {
@@ -2654,7 +2626,7 @@ void CLlDriver::Free() {
 
 // 523611 (client: 512ccc)
 void CLlDriver::FreeTcp() {
-    WSACleanup();
+    A2SocketCleanup();
 }
 
 // 52194f (client: 5111e6)
@@ -2676,26 +2648,15 @@ int CLlDriver::ResetProvider(int prov) {
 
 // 52359b (client: 512c58)
 int CLlDriver::CreateTcp() {
-    WSADATA wsa;
-    int32_t wsa_err = WSAStartup(0x101, &wsa);
+    int32_t wsa_err = A2SocketStartup();
     if (wsa_err != 0) {
 #ifndef A2CLIENT
-        Printf("[tcp:%s] CreateTcp: WSAStartup(0x101) failed: %s",
+        Printf("[tcp:%s] CreateTcp: socket startup failed: %s",
                TcpDriverLabel(this), FormatWinSockError(wsa_err).c_str());
 #endif
         return 0;
     }
-
-    if (wsa.wVersion == 0x101) {
-        return 1;
-    }
-
-#ifndef A2CLIENT
-    Printf("[tcp:%s] CreateTcp: unexpected Winsock version wVersion=0x%04x (wHighVersion=0x%04x, expected 0x0101)",
-           TcpDriverLabel(this), wsa.wVersion, wsa.wHighVersion);
-#endif
-    WSACleanup();
-    return 0;
+    return 1;
 }
 
 // 5224c4 (client: 511c00)
@@ -2746,7 +2707,7 @@ int CLlDriver::MakeSockAddr(const char* address, sockaddr_in* out, int port, int
         Printf("[tcp:%s] MakeSockAddr: empty address string (default_port=%d, resolve=%d)",
                TcpDriverLabel(this), port, resolve);
 #endif
-        out->sin_addr.S_un.S_addr = 0;
+        out->sin_addr.s_addr = 0;
         out->sin_port = 0;
         return 0;
     }
@@ -2762,38 +2723,38 @@ int CLlDriver::MakeSockAddr(const char* address, sockaddr_in* out, int port, int
     }
 
     out->sin_family = AF_INET;
-    if (InetPton(AF_INET, buf, &out->sin_addr.S_un.S_addr) != 1) {
-        out->sin_addr.S_un.S_addr = INADDR_NONE;
+    if (::inet_pton(AF_INET, buf, &out->sin_addr.s_addr) != 1) {
+        out->sin_addr.s_addr = INADDR_NONE;
 #ifndef A2CLIENT
         if (resolve == 0) {
-            Printf("[tcp:%s] MakeSockAddr: InetPton failed for host=\"%s\" (raw=\"%s\", port=%u) with resolve=0; sin_addr left as INADDR_NONE",
+            Printf("[tcp:%s] MakeSockAddr: inet_pton failed for host=\"%s\" (raw=\"%s\", port=%u) with resolve=0; sin_addr left as INADDR_NONE",
                    TcpDriverLabel(this), buf, address, static_cast<unsigned int>(ntohs(out->sin_port)));
         }
 #endif
     }
 
-    if (out->sin_addr.S_un.S_addr == INADDR_NONE && resolve != 0) {
+    if (out->sin_addr.s_addr == INADDR_NONE && resolve != 0) {
         addrinfo hints = {};
         hints.ai_family = AF_INET;
         addrinfo* res = nullptr;
-        int32_t gai_err = GetAddrInfo(buf, nullptr, &hints, &res);
+        int32_t gai_err = ::getaddrinfo(buf, nullptr, &hints, &res);
         if (gai_err != 0 || res == nullptr) {
 #ifndef A2CLIENT
-            int32_t wsa_err = WSAGetLastError();
-            Printf("[tcp:%s] MakeSockAddr: GetAddrInfo failed for host=\"%s\" (raw=\"%s\", port=%u): gai=%s, wsa=%s",
+            int32_t wsa_err = A2LastSocketError();
+            Printf("[tcp:%s] MakeSockAddr: getaddrinfo failed for host=\"%s\" (raw=\"%s\", port=%u): gai=%s, err=%s",
                    TcpDriverLabel(this), buf, address, static_cast<unsigned int>(ntohs(out->sin_port)),
                    FormatWinSockError(gai_err).c_str(), FormatWinSockError(wsa_err).c_str());
 #endif
             if (res != nullptr) {
-                FreeAddrInfo(res);
+                ::freeaddrinfo(res);
             }
-            out->sin_addr.S_un.S_addr = 0;
+            out->sin_addr.s_addr = 0;
             out->sin_port = 0;
             return 0;
         }
 
-        out->sin_addr.S_un.S_addr = ((sockaddr_in*)res->ai_addr)->sin_addr.S_un.S_addr;
-        FreeAddrInfo(res);
+        out->sin_addr.s_addr = ((sockaddr_in*)res->ai_addr)->sin_addr.s_addr;
+        ::freeaddrinfo(res);
     }
     memset(out->sin_zero, 0, sizeof(out->sin_zero));
     return 1;
@@ -2810,18 +2771,23 @@ int CLlDriver::StartServerTcp() {
     this->listen_socket.socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (this->listen_socket.socket == INVALID_SOCKET) {
 #ifndef A2CLIENT
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         Printf("[tcp:%s] StartServerTcp: socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) failed: %s",
                TcpDriverLabel(this), FormatWinSockError(err).c_str());
 #endif
         this->CloseTcp();
         return 0;
     }
-    u_long nonblock = 1;
-    if (ioctlsocket(this->listen_socket.socket, FIONBIO, &nonblock) != 0) {
+#ifndef _WIN32
+    {
+        int reuse = 1;
+        setsockopt(this->listen_socket.socket, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&reuse), sizeof(reuse));
+    }
+#endif
+    if (A2SetNonBlocking(this->listen_socket.socket, true) != 0) {
 #ifndef A2CLIENT
-        int32_t err = WSAGetLastError();
-        Printf("[tcp:%s] StartServerTcp: ioctlsocket(FIONBIO) warning on socket=0x%llx: %s",
+        int32_t err = A2LastSocketError();
+        Printf("[tcp:%s] StartServerTcp: set nonblocking warning on socket=0x%llx: %s",
                TcpDriverLabel(this), static_cast<unsigned long long>(this->listen_socket.socket),
                FormatWinSockError(err).c_str());
 #endif
@@ -2847,7 +2813,7 @@ int CLlDriver::StartServerTcp() {
 
     if (bind(this->listen_socket.socket, &addr, sizeof(addr)) != 0) {
 #ifndef A2CLIENT
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         Printf("[tcp:%s] StartServerTcp: bind(%s) (raw=\"%s\", socket=0x%llx) failed: %s",
                TcpDriverLabel(this),
                FormatSockAddrIn((const sockaddr_in*)&addr).c_str(),
@@ -2861,7 +2827,7 @@ int CLlDriver::StartServerTcp() {
 
     if (listen(this->listen_socket.socket, this->max_connections) != 0) {
 #ifndef A2CLIENT
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         Printf("[tcp:%s] StartServerTcp: listen(%s, backlog=%u, socket=0x%llx) failed: %s",
                TcpDriverLabel(this),
                FormatSockAddrIn((const sockaddr_in*)&addr).c_str(),
@@ -2901,7 +2867,7 @@ int CLlDriver::StartServerTcp() {
 #ifndef A2CLIENT
     {
         sockaddr_in bound = *(const sockaddr_in*)&addr;
-        int32_t bound_len = sizeof(bound);
+        socklen_t bound_len = sizeof(bound);
         getsockname(this->listen_socket.socket, (sockaddr*)&bound, &bound_len);
         Printf("[tcp:%s] StartServerTcp: listening on %s (socket=0x%llx, max_connections=%u)",
                TcpDriverLabel(this),
@@ -2929,20 +2895,28 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
 
         fd_set fd;
         FD_ZERO(&fd);
+        int32_t fd_count = 0;
+        SOCKET max_fd = 0;
         if (drv->listen_socket.socket != INVALID_SOCKET) {
             FD_SET(drv->listen_socket.socket, &fd);
+            max_fd = drv->listen_socket.socket;
+            fd_count++;
         }
 
         if (drv->is_server) {
             for (uint32_t i = 0; i < drv->max_connections; i++) {
                 A2NetSock* sock = drv->connection_sockets + i;
-                if (sock->is_in_use == 1 && sock->socket != INVALID_SOCKET && fd.fd_count < FD_SETSIZE) {
+                if (sock->is_in_use == 1 && sock->socket != INVALID_SOCKET && fd_count < FD_SETSIZE) {
                     FD_SET(sock->socket, &fd);
+                    if (sock->socket > max_fd) {
+                        max_fd = sock->socket;
+                    }
+                    fd_count++;
                 }
             }
         }
 
-        if (fd.fd_count == 0) {
+        if (fd_count == 0) {
             SleepMs(10);
             continue;
         }
@@ -2951,7 +2925,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
         timeout.tv_sec = 0;
         timeout.tv_usec = 250000;
 
-        int numfd = select(0, &fd, NULL, NULL, &timeout);
+        int numfd = A2Select(max_fd, &fd, NULL, NULL, &timeout);
 
         if (numfd == 0) {
             continue;
@@ -2977,7 +2951,7 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
 
         if (FD_ISSET(drv->listen_socket.socket, &fd)) {
             sockaddr_in newcon;
-            int newconln = sizeof(newcon);
+            socklen_t newconln = sizeof(newcon);
             SOCKET nsock = tangar_hat::AcceptServerSocket(drv->listen_socket.socket, (sockaddr*)&newcon, &newconln);
             if (nsock == INVALID_SOCKET) {
                 if (drv->listen_socket.is_in_use == 1) {
@@ -3015,7 +2989,9 @@ void __cdecl CLlDriver::AcceptThreadTcp(void* context) {
                 cs->wait_obj = nullptr;
                 cs->copy_num = 0;
                 cs->manager = drv->hl_driver->AllocClientBufManager(cs->uid);
-                sprintf((char*)cs->manager->buf, "%u.%u.%u.%u:%u", newcon.sin_addr.S_un.S_un_b.s_b1, newcon.sin_addr.S_un.S_un_b.s_b2, newcon.sin_addr.S_un.S_un_b.s_b3, newcon.sin_addr.S_un.S_un_b.s_b4, ntohs(newcon.sin_port));
+                char ip_buf[INET_ADDRSTRLEN] = {};
+                ::inet_ntop(AF_INET, &newcon.sin_addr, ip_buf, sizeof(ip_buf));
+                std::snprintf((char*)cs->manager->buf, sizeof(cs->manager->buf), "%s:%u", ip_buf, ntohs(newcon.sin_port));
                 cs->is_in_use = 1;
                 drv->num_connections++;
             }
@@ -3050,8 +3026,7 @@ void __cdecl CLlDriver::SetSockOptions(SOCKET s, int enlinger) {
         lngr.l_onoff = 1;
         setsockopt(s, SOL_SOCKET, SO_LINGER, (const char*)&lngr, sizeof(linger));
     }
-    u_long nonblock = 1;
-    ioctlsocket(s, FIONBIO, &nonblock);
+    A2SetNonBlocking(s, true);
 }
 
 
@@ -3161,8 +3136,15 @@ int CLlDriver::StartServer(int maxconn, const char* name, CLlAddress* addr) {
     this->max_connections = maxconn;
     this->server_start_addr = addr;
     if (!name) {
+#ifdef _WIN32
         DWORD sz = sizeof(this->comp_name);
         GetComputerNameA(this->comp_name, &sz);
+#else
+        if (gethostname(this->comp_name, sizeof(this->comp_name) - 1) != 0) {
+            std::strncpy(this->comp_name, "localhost", sizeof(this->comp_name) - 1);
+        }
+        this->comp_name[sizeof(this->comp_name) - 1] = '\0';
+#endif
     } else {
         strcpy(this->comp_name, name);
     }
@@ -3237,7 +3219,7 @@ int CLlDriver::ConnectTcp() {
     
     if (this->listen_socket.socket == INVALID_SOCKET) {
 #ifndef A2CLIENT
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         Printf("[tcp:%s] ConnectTcp: socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) failed: %s",
                TcpDriverLabel(this), FormatWinSockError(err).c_str());
 #endif
@@ -3269,7 +3251,7 @@ int CLlDriver::ConnectTcp() {
 
         if (bind(this->listen_socket.socket, &bindaddr, sizeof(bindaddr)) != 0) {
 #ifndef A2CLIENT
-            int32_t err = WSAGetLastError();
+            int32_t err = A2LastSocketError();
             Printf("[tcp:%s] ConnectTcp: bind(%s) (raw_local=\"%s\", socket=0x%llx) failed: %s",
                    TcpDriverLabel(this),
                    FormatSockAddrIn((const sockaddr_in*)&bindaddr).c_str(),
@@ -3284,7 +3266,7 @@ int CLlDriver::ConnectTcp() {
 
     if (connect(this->listen_socket.socket, &connaddr, sizeof(connaddr)) != 0) {
 #ifndef A2CLIENT
-        int32_t err = WSAGetLastError();
+        int32_t err = A2LastSocketError();
         std::string local_str = has_local_bind
             ? FormatSockAddrIn((const sockaddr_in*)&bindaddr)
             : std::string("ephemeral");
@@ -3334,7 +3316,7 @@ int CLlDriver::ConnectTcp() {
 #ifndef A2CLIENT
     {
         sockaddr_in local_bound = *(const sockaddr_in*)&bindaddr;
-        int32_t bound_len = sizeof(local_bound);
+        socklen_t bound_len = sizeof(local_bound);
         getsockname(this->listen_socket.socket, (sockaddr*)&local_bound, &bound_len);
         Printf("[tcp:%s] ConnectTcp: connected %s -> %s (socket=0x%llx)",
                TcpDriverLabel(this),
@@ -3383,7 +3365,7 @@ int CLlDriver::SendDataTcp(A2NetSock* sock, NetPacketBuffer* buffer) {
 #endif
 #endif
         tangar_hat::FlushEnqueuedPackets(sock->socket);
-        sendlen = send(sock->socket, (char*)&buffer->full_data, len, 0);
+        sendlen = send(sock->socket, (char*)&buffer->full_data, len, kA2SendFlags);
     }
 
     this->hl_driver->ReleasePacketBuffer(buffer);
@@ -4466,6 +4448,7 @@ void CHlDriver::SendHatCharRequest(HatCharId id) {
 
 // 4e505f (client: 4ea58f) - intentional signature deviation from retail int(const char*, const char*, int)
 void SendWWWReport(const std::string& surl, const std::string& data, int val3) {
+#ifdef _WIN32
     // 4e509d PUSH 3: INTERNET_OPEN_TYPE_PROXY with an empty proxy setup, not PRECONFIG.
     HINTERNET agent = InternetOpenA("RageOfMages2", INTERNET_OPEN_TYPE_PROXY, nullptr, nullptr, 0);
     if (!agent) {
@@ -4510,4 +4493,9 @@ void SendWWWReport(const std::string& surl, const std::string& data, int val3) {
     }
     InternetCloseHandle(url);
     InternetCloseHandle(agent);
+#else
+    (void)surl;
+    (void)data;
+    (void)val3;
+#endif
 }

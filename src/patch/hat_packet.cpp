@@ -98,7 +98,7 @@ int SOCK_SendMsg(SOCKET sock, int ver, const uint8_t* msg, size_t len, int timeo
                 ret_code = -2;
                 goto ex; // timeout
             }
-            int err_code = send(sock, (const char*)pack, pack[0] + 8, 0);
+            int err_code = send(sock, (const char*)pack, pack[0] + 8, kA2SendFlags);
             if (err_code == SOCKET_ERROR || err_code == 0) {
                 ret_code = -1;
                 goto ex; // send error
@@ -126,7 +126,7 @@ SOCKET SOCK_Connect(const std::string& address, uint16_t port, const std::string
         return SERR_NOTCREATED;
     }
     if (bind(out, (sockaddr*)&local, sizeof(local)) != 0) {
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
 
@@ -137,14 +137,14 @@ SOCKET SOCK_Connect(const std::string& address, uint16_t port, const std::string
     if (remote.sin_addr.s_addr == INADDR_NONE) {
         hostent* host = gethostbyname(address.c_str());
         if (host == nullptr) {
-            closesocket(out);
+            A2CloseSocket(out);
             return SERR_NOTCREATED;
         }
-        remote.sin_addr.s_addr = *((unsigned long*)host->h_addr);
+        remote.sin_addr.s_addr = *((uint32_t*)host->h_addr);
     }
     remote.sin_port = htons(port);
     if (connect(out, (sockaddr*)&remote, sizeof(remote)) != 0) {
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
 
@@ -162,18 +162,18 @@ SOCKET SOCK_Listen(const std::string& address, uint16_t port) {
         return SERR_NOTCREATED;
     }
     if (bind(out, (sockaddr*)&local, sizeof(local)) != 0) {
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
     if (listen(out, 128) != 0) {
-        closesocket(out);
+        A2CloseSocket(out);
         return SERR_NOTCREATED;
     }
     return out;
 }
 
 SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr) {
-    int fromlen = sizeof(addr);
+    socklen_t fromlen = sizeof(addr);
     SOCKET client = accept(listener, (sockaddr*)&addr, &fromlen);
     if (client == INVALID_SOCKET) {
         return SERR_NOTCREATED;
@@ -288,12 +288,11 @@ int SOCK_ReceivePacket(SOCKET socket, Packet& packet, uint32_t protover) {
 }
 
 void SOCK_Destroy(SOCKET socket) {
-    closesocket(socket);
+    A2CloseSocket(socket);
 }
 
 void SOCK_SetBlocking(SOCKET socket, bool blocking) {
-    u_long iMode = blocking ? 0u : 1u;
-    ioctlsocket(socket, FIONBIO, &iMode);
+    A2SetNonBlocking(socket, !blocking);
 }
 
 namespace {
@@ -429,9 +428,9 @@ bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout) {
     timeval tv;
     FD_ZERO(&fd);
     FD_SET(socket, &fd);
-    tv.tv_sec = timeout / 1000;
-    tv.tv_usec = (timeout % 1000) * 1000;
-    return select(0, &fd, NULL, NULL, &tv) > 0;
+    tv.tv_sec = static_cast<long>(timeout / 1000);
+    tv.tv_usec = static_cast<long>((timeout % 1000) * 1000);
+    return A2Select(socket, &fd, NULL, NULL, &tv) > 0;
 }
 
 bool PacketReceiver::Receive(uint32_t version) {

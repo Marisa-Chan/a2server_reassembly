@@ -78,27 +78,40 @@ bool IsAbsPath(const std::string& p) {
     return p.size() >= 2 && p[1] == ':';
 }
 
-std::string ResolveHatPath(const std::string& base_dir, const std::string& rel) {
-    if (rel.empty() || IsAbsPath(rel) || base_dir.empty()) {
-        return rel;
+std::string NormalizeRelSlashes(std::string s) {
+#ifndef _WIN32
+    for (char& c : s) {
+        if (c == '\\') {
+            c = '/';
+        }
     }
-    return (std::filesystem::path(base_dir) / rel).lexically_normal().string();
+#endif
+    return s;
+}
+
+std::string ResolveHatPath(const std::string& base_dir, const std::string& rel) {
+    std::string norm_rel = NormalizeRelSlashes(rel);
+    if (norm_rel.empty() || IsAbsPath(norm_rel) || base_dir.empty()) {
+        return norm_rel;
+    }
+    return (std::filesystem::path(base_dir) / norm_rel).lexically_normal().string();
 }
 
 std::string ResolveHatInclude(const std::string& current_cfg, const std::string& inc) {
-    if (inc.empty() || IsAbsPath(inc)) {
-        return inc;
+    std::string norm_inc = NormalizeRelSlashes(inc);
+    if (norm_inc.empty() || IsAbsPath(norm_inc)) {
+        return norm_inc;
     }
     std::error_code ec;
     std::filesystem::path cur_dir = std::filesystem::absolute(std::filesystem::path(current_cfg), ec)
         .lexically_normal().parent_path();
     if (!cur_dir.empty()) {
-        std::filesystem::path cand = (cur_dir / inc).lexically_normal();
+        std::filesystem::path cand = (cur_dir / norm_inc).lexically_normal();
         if (std::filesystem::exists(cand, ec)) {
             return cand.string();
         }
     }
-    return ResolveHatPath(Config::BaseDir, inc);
+    return ResolveHatPath(Config::BaseDir, norm_inc);
 }
 
 struct ServerCfgPeek {

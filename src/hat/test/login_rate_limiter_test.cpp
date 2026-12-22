@@ -5,7 +5,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
-#include <winsock2.h>
+#include "core/socket_compat.h"
 
 #include "../client.h"
 #include "../config.h"
@@ -221,8 +221,7 @@ public:
 
         GetGlobalLoginRateLimiter().Clear();
 
-        WSADATA wsa{};
-        this->wsa_ok = (WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+        this->wsa_ok = (A2SocketStartup() == 0);
 
         auto database = std::make_unique<db::SqliteDatabase>(":memory:");
         CHECK(database->Open());
@@ -242,7 +241,7 @@ public:
         Config::IpFilterFile = this->saved_ip_filter_file;
 
         if (this->wsa_ok) {
-            WSACleanup();
+            A2SocketCleanup();
         }
     }
 
@@ -259,34 +258,34 @@ public:
 
         if (bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0 ||
             listen(listener, 1) != 0) {
-            closesocket(listener);
+            A2CloseSocket(listener);
             return false;
         }
 
-        int addr_len = sizeof(addr);
+        socklen_t addr_len = sizeof(addr);
         if (getsockname(listener, reinterpret_cast<sockaddr*>(&addr), &addr_len) != 0) {
-            closesocket(listener);
+            A2CloseSocket(listener);
             return false;
         }
 
         SOCKET client_sock = socket(AF_INET, SOCK_STREAM, 0);
         if (client_sock == INVALID_SOCKET) {
-            closesocket(listener);
+            A2CloseSocket(listener);
             return false;
         }
 
         if (connect(client_sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
-            closesocket(client_sock);
-            closesocket(listener);
+            A2CloseSocket(client_sock);
+            A2CloseSocket(listener);
             return false;
         }
 
         sockaddr_in peer{};
-        int peer_len = sizeof(peer);
+        socklen_t peer_len = sizeof(peer);
         SOCKET server_sock = accept(listener, reinterpret_cast<sockaddr*>(&peer), &peer_len);
-        closesocket(listener);
+        A2CloseSocket(listener);
         if (server_sock == INVALID_SOCKET) {
-            closesocket(client_sock);
+            A2CloseSocket(client_sock);
             return false;
         }
 
@@ -353,8 +352,8 @@ public:
             }
         }
 
-        closesocket(srv_sock);
-        closesocket(cli_sock);
+        A2CloseSocket(srv_sock);
+        A2CloseSocket(cli_sock);
         return login_ok;
     }
 };

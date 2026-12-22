@@ -11,6 +11,11 @@
 #include "thresholds.h"
 #include "relic.h"
 #include "patch/build_version.h"
+#include "core/time_util.h"
+#include <cstring>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 void H_Quit()
 {
@@ -21,6 +26,7 @@ void H_Quit()
 
 void LGN_DBConvert(std::string directory);
 
+#ifdef _WIN32
 DWORD ExceptionHandler(struct _EXCEPTION_POINTERS *info) {
     try {
         // dump info
@@ -65,6 +71,10 @@ void SetExceptionFilter() {
     SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&ExceptionHandler);
 #endif
 }
+#else
+void SetExceptionFilter() {
+}
+#endif
 
 void GiveCircleReward(std::string value) {
     size_t colon_pos = value.find(':');
@@ -144,6 +154,7 @@ bool H_Init(int argc, char* argv[])
     atexit(H_Quit);
     SetExceptionFilter();
 
+#ifdef _WIN32
     SetConsoleTitle("Red Hat");
 
     HANDLE wHnd = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -153,6 +164,7 @@ bool H_Init(int argc, char* argv[])
     // Change the console window size:
     SetConsoleScreenBufferSize(wHnd, bufferSize);
     SetConsoleWindowInfo(wHnd, TRUE, &windowSize);
+#endif
 
     if(!ReadConfig("redhat.cfg")) return false;
     if(!SQL_Init()) return false;
@@ -257,7 +269,7 @@ void H_Process()
     {
         Net_Listen();
         ST_Generate();
-        Sleep(1);
+        SleepMs(1);
     }
 }
 
