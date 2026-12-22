@@ -6226,6 +6226,16 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
     this->DrawWorldEntitiesGPU(clip_rect);
     GetSpriteGL3().EndFrame();
+    // DistortMap-эффекты (CProjectile case 7): GPU-постпроход по terrain FBO.
+    // Выполняется СРАЗУ после сущностей и ДО health bar / FOW: на CPU
+    // RenderDistort идёт инлайн при отрисовке снарядов, то есть до health bar
+    // и FOW, поэтому они не искажаются.
+    GetTerrainGL3().ApplyDistortRequests();
+    // Health bar + подписи: отдельный проход ПОСЛЕ distort (паритет с CPU —
+    // health bar рисуются после distort и не искажаются молниями).
+    GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+    this->DrawWorldHealthBarsGPU();
+    GetSpriteGL3().EndFrame();
     // FOW overlay поверх мира (как финальный проход в CPU DrawWorldEntitiesCPU).
     {
         const int32_t stride7 = this->view_tiles_x + 7;
@@ -6251,8 +6261,6 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
         }
         GetTerrainGL3().FlushFowOverlay();
     }
-    // DistortMap-эффекты (CProjectile case 7): GPU-постпроход по terrain FBO.
-    GetTerrainGL3().ApplyDistortRequests();
     SetClipRect(clip_rect);
     UnlockBackSurface();
     g_mousept.Update();
@@ -6548,6 +6556,18 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
         }
     }
 
+    SetClipRect(clip_rect);
+    g_mousept.Update();
+    SetClipRect(this->dirty_rect);
+}
+
+// Health bar + подписи (номер контрольной группы, имя/клан) — отдельный
+// GPU-проход. Вызывается в RenderGameAreaGPU ПОСЛЕ ApplyDistortRequests: на
+// CPU health bar рисуются после инлайн-distort снарядов и не искажаются,
+// здесь сохранён тот же порядок.
+void VisPlayingArea::DrawWorldHealthBarsGPU() {
+    const int32_t stride6 = this->view_tiles_x + 6;
+    const int32_t stride8 = this->view_tiles_x + 8;
     for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
         int32_t row6 = (y + 3) * stride6 + 3;
         int32_t row8 = (y + 4) * stride8 + 4;
@@ -6571,9 +6591,6 @@ void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
             }
         }
     }
-    SetClipRect(clip_rect);
-    g_mousept.Update();
-    SetClipRect(this->dirty_rect);
 }
 void VisPlayingArea::DrawWorldEntitiesCPU(Rect& clip_rect) {
     int32_t tick = this->anim_tick;

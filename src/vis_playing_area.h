@@ -83,6 +83,11 @@ public:
     // тени в terrain FBO через SpriteGL3 (только для RenderGameAreaGPU).
     void DrawWorldEntitiesCPU(Rect& clip_rect);
     void DrawWorldEntitiesGPU(Rect& clip_rect);
+    // Health bar + подписи (номер группы, имя/клан) отдельным GPU-проходом.
+    // Вызывается в RenderGameAreaGPU ПОСЛЕ ApplyDistortRequests, чтобы не
+    // искажаться молниями (паритет с CPU: там health bar рисуются после
+    // инлайн-distort снарядов). Только для RenderGameAreaGPU.
+    void DrawWorldHealthBarsGPU();
     void RebuildWorldGrids(); // 40403b (client: 4040e2)
     void DrawTerrainFull(); // 404e1a (client: 404eb5)
     void DrawTerrainAnimated(int32_t arg); // 405399 (client: 405434)

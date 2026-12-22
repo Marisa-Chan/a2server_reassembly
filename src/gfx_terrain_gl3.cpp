@@ -956,7 +956,10 @@ void TerrainGL3::ApplyDistortRequests() {
                   GL_RG_INTEGER, GL_SHORT, offs.data());
     glPixelStorei_(GL_UNPACK_ALIGNMENT, 4);
 
-    // Копия текущего кадра (terrain + sprites + FOW) для сэмплинга.
+    // Копия текущего кадра для сэмплинга. Вызывается СРАЗУ после отрисовки
+    // сущностей и ДО health bar / FOW (паритет с CPU: RenderDistort идёт
+    // инлайн при отрисовке снарядов), поэтому в копии только terrain +
+    // sprites — health bar и FOW не искажаются.
     glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
     glBindTexture_(GL_TEXTURE_2D, distort_tex_);
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, screen_w_, screen_h_);

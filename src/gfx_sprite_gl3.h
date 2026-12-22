@@ -61,6 +61,7 @@
 class CGameBitmap;
 class CGamePalette;
 class CBmp64;
+class CA16;
 class CSprite16;
 class CSprite256;
 class TerrainGL3;
@@ -125,6 +126,23 @@ public:
     // Назначить палитру текстуре по паре (CGamePalette*, light). Возвращает
     // строку palette_tex, которую нужно передать в Draw* как palette_id.
     int32_t RegisterPalette(CGamePalette* palette, int32_t light_idx);
+
+    // Зарегистрировать 16-цветную текстовую палитру (сырой массив RGB565, как
+    // clr в CGameFont::DrawTxt) в строку palette_tex. Ключ — (ptr, hash 16
+    // цветов): одинаковый массив => та же строка, разные цвета => разные
+    // строки в рамках кадра. Возвращает строку для DrawGlyph8 или -1.
+    int32_t RegisterTextPalette(const uint16_t* clr16);
+
+    // Глиф шрифта CSpriteFont16 (RLE4, CSprite16): декодировать кадр в atlas8
+    // (индекс 0..15 + маска) и добавить инстанс. pal_row — из
+    // RegisterTextPalette. Непрозрачный блит (CPU BlitRle4): alpha=1,
+    // пропущенные пиксели (mask=0) отбрасываются, индекс 0 — обычный цвет.
+    void DrawGlyph8(int32_t x, int32_t y, int32_t frame, CSprite16* spr, int32_t pal_row);
+
+    // Глиф шрифта CSpriteFont16a (RLE16, CA16): декодировать кадр в atlas16 с
+    // clut=clr16 (16 цветов текстовой палитры) и добавить premultiplied
+    // инстанс (CPU BlitRle16; у глифов alpha_level=0 => src.a=1/16).
+    void DrawGlyph16(int32_t x, int32_t y, int32_t frame, CA16* spr, const uint16_t* clr16);
 
     // Начать кадр: инстансы рисуются во внутренний FBO (размер screen).
     // Вызывать после TerrainGL3::BeginFrame (тот же FBO привязан).
@@ -200,8 +218,15 @@ private:
     };
 
     DecodedFrame8  DecodeRle8ToIndex(CSprite256* spr, int32_t frame);
+    // RLE4 (CSprite16 / глифы шрифтов): 1-2 пикселя на байт (младший/старший
+    // ниббл), старший ниббл 0 — терминатор (конец пиксель-рана). Как в CPU BlitRle4.
+    DecodedFrame8  DecodeRle4ToIndex(CSprite16* spr, int32_t frame);
     DecodedFrame16 DecodeRle16ToRgba(CGameBitmap* spr, int32_t frame,
                                      const uint16_t* clut16, uint32_t clut_entries);
+
+    // Выделить строку palette_tex (общий пул на 4096 строк для спрайтов и
+    // текстовых палитр); переиспользует строки прошлого кадра при переполнении.
+    int32_t AllocPaletteRow();
 
     void UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
                              int32_t* out_y, int32_t* out_w, int32_t* out_h);
@@ -338,6 +363,24 @@ private:
 
     std::unordered_map<DecodedKey8, DecodedEntry8, DecodedKey8Hash> decoded_cache_8_;
     std::unordered_map<DecodedKey16, DecodedEntry16, DecodedKey16Hash> decoded_cache_16_;
+
+    // Кэш глифов CSpriteFont16 (RLE4). Отдельный от decoded_cache_8_, т.к.
+    // ключ — CSprite16* (не CSprite256*); данные те же (индекс + маска в atlas8).
+    struct DecodedKeyFont8 {
+        const CSprite16* spr;
+        int32_t frame;
+        bool operator==(const DecodedKeyFont8& o) const noexcept {
+            return spr == o.spr && frame == o.frame;
+        }
+    };
+    struct DecodedKeyFont8Hash {
+        size_t operator()(const DecodedKeyFont8& k) const noexcept {
+            size_t h = (size_t)k.spr * 0x9e3779b9u;
+            h ^= (size_t)k.frame * 0xc2b2ae35u + (h << 6) + (h >> 2);
+            return h;
+        }
+    };
+    std::unordered_map<DecodedKeyFont8, DecodedEntry8, DecodedKeyFont8Hash> decoded_cache_font8_;
 
     // Карта (palette_ptr, light_idx, hash цвета строки) -> строка palette_tex.
     // Хеш цвета ловит in-place изменения палитры (ReloadPalettes, временные

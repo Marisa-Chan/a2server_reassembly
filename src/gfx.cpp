@@ -5,6 +5,7 @@
 #include "gfx.h"
 #include "gfx_presenter.h"
 #include "gfx_simd.h"
+#include "gfx_sprite_gl3.h"
 #include "2darray.h"
 #ifdef A2CLIENT
 #include <vector>
@@ -31,6 +32,9 @@ uint32_t LockPrimarySurface();
 uint32_t UnlockPrimarySurface();
 
 int32_t gfx_bits = 32; //65fb74
+
+// rawgl3: GPU-путь для world-space текста (см. gfx.h). По умолчанию выключен.
+int32_t g_GpuText = 0;
 
 // Lock counters for internal software surfaces.
 int32_t g_ddsurf_lock = 0; //659bfc
@@ -4979,6 +4983,43 @@ CSpriteFont16::CSpriteFont16(const char* fname, int32_t _space) {
 
 // 45fbd7 (client: 4637f1)
 void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    if (g_GpuText != 0) {
+        // rawgl3: GPU-путь (инстансы в terrain FBO). Точный паритет с CPU-циклом
+        // ниже, включая квирки ALIGN_BOTTOM/VCENTER (GetWidth) и '~'-подчёркивание.
+        if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
+        if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
+        if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
+        if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
+
+        int32_t pal_row = GetSpriteGL3().RegisterTextPalette(clr);
+        if (pal_row < 0) return;
+        CSprite16* spr = (CSprite16*)this->bitmap;
+        int32_t tlen = strlen(txt);
+        for (int32_t i = 0; i < tlen; i++) {
+            uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
+            uint8_t chr2 = DecodeChar(txt[i + 1]) - 0x20;
+
+            if (chr1 == 0x5e && chr2 != 0x5e) {
+                int32_t uw = this->char_widths[chr2];
+                if (uw > 0) {
+                    GetSpriteGL3().DrawRect(x, y + this->bitmap->GetHeight(), uw, 1, clr[15], 1.0f);
+                }
+            } else {
+                if (chr1 == 0) {
+                    x += this->bitmap->GetHeight() / 2;
+                } else {
+                    GetSpriteGL3().DrawGlyph8(x, y, chr1, spr, pal_row);
+                }
+                x += this->char_widths[chr1] + this->space;
+            }
+
+            if (chr1 == 0x5e && chr2 == 0x5e) {
+                i++;
+            }
+        }
+        return;
+    }
+
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
     }
@@ -5054,6 +5095,28 @@ CSpriteFont16a::~CSpriteFont16a() {
 
 // 45ffa9 (client: 463bbd)
 void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    if (g_GpuText != 0) {
+        // rawgl3: GPU-путь (RLE16 глифы, premultiplied blit). Паритет с CPU-циклом
+        // ниже (здесь нет '~'-подчёркивания, в отличие от CSpriteFont16).
+        if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
+        if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
+        if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
+        if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
+
+        CA16* spr = (CA16*)this->bitmap;
+        int32_t tlen = strlen(txt);
+        for (int32_t i = 0; i < tlen; i++) {
+            uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
+            if (chr1 == 0) {
+                x += this->bitmap->GetHeight() / 2;
+            } else {
+                GetSpriteGL3().DrawGlyph16(x, y, chr1, spr, clr);
+            }
+            x += this->char_widths[chr1] + this->space;
+        }
+        return;
+    }
+
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
     }

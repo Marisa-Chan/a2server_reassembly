@@ -352,6 +352,32 @@ static uint64_t HashPaletteRow(const uint16_t* rgb565) {
     return h;
 }
 
+// Выделить строку palette_tex из общего пула (спрайты + текстовые палитры).
+// При переполнении переиспользуется строка, не использованная в текущем кадре
+// (инстансы прошлых кадров уже отрисованы и на неё не ссылаются).
+int32_t SpriteGL3::AllocPaletteRow() {
+    if (next_palette_row_ < SPRITE_PALETTE_ROWS) {
+        return next_palette_row_++;
+    }
+    for (auto it2 = palette_rows_.begin(); it2 != palette_rows_.end(); ++it2) {
+        if (it2->second.last_frame != frame_id_) {
+            int32_t row = it2->second.row;
+            palette_rows_.erase(it2);
+            return row;
+        }
+    }
+    // Патологический случай (>SPRITE_PALETTE_ROWS палитр за кадр):
+    // перезаписываем последнюю строку.
+    int32_t row = SPRITE_PALETTE_ROWS - 1;
+    for (auto it2 = palette_rows_.begin(); it2 != palette_rows_.end(); ++it2) {
+        if (it2->second.row == row) {
+            palette_rows_.erase(it2);
+            break;
+        }
+    }
+    return row;
+}
+
 int32_t SpriteGL3::RegisterPalette(CGamePalette* palette, int32_t light_idx) {
     if (!palette || !palette->colors || palette->count == 0) return -1;
     // light_idx приходит из tile_light/параметров отрисовки; у палитр с
@@ -369,34 +395,35 @@ int32_t SpriteGL3::RegisterPalette(CGamePalette* palette, int32_t light_idx) {
         return it->second.row;
     }
 
-    int32_t row = -1;
-    if (next_palette_row_ < SPRITE_PALETTE_ROWS) {
-        row = next_palette_row_++;
-    } else {
-        // Все строки заняты: переиспользуем строку, не использованную в этом кадре
-        // (инстансы прошлых кадров уже отрисованы и на неё не ссылаются).
-        for (auto it2 = palette_rows_.begin(); it2 != palette_rows_.end(); ++it2) {
-            if (it2->second.last_frame != frame_id_) {
-                row = it2->second.row;
-                palette_rows_.erase(it2);
-                break;
-            }
-        }
-        if (row < 0) {
-            // Патологический случай (>SPRITE_PALETTE_ROWS палитр за кадр):
-            // перезаписываем последнюю строку.
-            row = SPRITE_PALETTE_ROWS - 1;
-            for (auto it2 = palette_rows_.begin(); it2 != palette_rows_.end(); ++it2) {
-                if (it2->second.row == row) {
-                    palette_rows_.erase(it2);
-                    break;
-                }
-            }
-        }
-    }
-
+    int32_t row = AllocPaletteRow();
     palette_rows_.emplace(key, PaletteEntry{row, frame_id_});
     UploadPalette(row, rgb565, 256);
+    return row;
+}
+
+// Текстовая палитра: сырой массив 16 RGB565 (clr в CGameFont::DrawTxt).
+// Ключ — (указатель на массив, hash 16 цветов); light = -1 отличает текстовые
+// ключи от спрайтовых (у RegisterPalette light всегда >= 0).
+static uint64_t HashTextPalette(const uint16_t* clr16) {
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < 16; i++) {
+        h ^= (uint64_t)clr16[i];
+        h *= 1099511628211ull;
+    }
+    return h;
+}
+
+int32_t SpriteGL3::RegisterTextPalette(const uint16_t* clr16) {
+    if (!clr16) return -1;
+    PaletteKey key{(const CGamePalette*)clr16, -1, HashTextPalette(clr16)};
+    auto it = palette_rows_.find(key);
+    if (it != palette_rows_.end()) {
+        it->second.last_frame = frame_id_;
+        return it->second.row;
+    }
+    int32_t row = AllocPaletteRow();
+    palette_rows_.emplace(key, PaletteEntry{row, frame_id_});
+    UploadPalette(row, clr16, 16);
     return row;
 }
 
@@ -525,6 +552,7 @@ void SpriteGL3::Shutdown() {
 void SpriteGL3::ClearDecodedCache() {
     decoded_cache_8_.clear();
     decoded_cache_16_.clear();
+    decoded_cache_font8_.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -570,6 +598,76 @@ SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle8ToIndex(CSprite256* spr, int32_t f
                     out.idx[off + 1] = 255;
                 }
                 src++;
+                xx++;
+            }
+        } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
+            yy += count;
+            if (yy >= out.height) break;
+        } else { // OP_SKIP_PIXELS
+            xx += count;
+        }
+
+        if (xx >= line_end) {
+            yy++;
+            xx = 0;
+        }
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// RLE4 decode (CSpriteFont16 glyphs) -> atlas8 index+mask.
+//   OP_PIXELS: каждый байт = 1..2 пикселя (младший ниббл, затем старший).
+//   Старший ниббл 0 — терминатор рана (как в CPU BlitRle4). Индекс 0 — обычный
+//   цвет (прозрачность только через OP_SKIP_PIXELS => маска 0).
+// ---------------------------------------------------------------------------
+SpriteGL3::DecodedFrame8 SpriteGL3::DecodeRle4ToIndex(CSprite16* spr, int32_t frame) {
+    DecodedFrame8 out;
+    if (!spr || !spr->frames) return out;
+    if (frame < 0 || (uint32_t)frame >= spr->frames_count) {
+        static int32_t warnf = 0;
+        if (warnf < 16) {
+            warnf++;
+            log_format("[SpriteGL3] RLE4 bad frame %d (frames_count=%u) spr=%p\n",
+                    frame, (unsigned)spr->frames_count, (void*)spr);
+        }
+        return out;
+    }
+
+    SpriteFrame* frm = ((SpriteFrame**)spr->frames)[frame];
+    if (!frm || frm->width == 0 || frm->height == 0 || frm->datasize == 0) return out;
+
+    out.width = (int32_t)frm->width;
+    out.height = (int32_t)frm->height;
+    out.idx.assign((size_t)out.width * (size_t)out.height * 2u, 0);
+
+    const uint8_t* src = frm->data;
+    const uint8_t* src_end = frm->data + frm->datasize;
+    int32_t xx = 0;
+    int32_t yy = 0;
+    const int32_t line_end = out.width;
+    const int32_t width = out.width;
+
+    while (yy < out.height && src < src_end) {
+        const Rle8Cmd cmd = *src++;
+        const uint8_t count = cmd.count;
+
+        if (cmd.op == Rle8Cmd::OP_PIXELS) {
+            for (int i = count; i > 0 && src < src_end; i--) {
+                const uint8_t bb = *src++;
+                if (xx < line_end && yy < out.height) {
+                    size_t off = ((size_t)yy * (size_t)width + (size_t)xx) * 2u;
+                    out.idx[off + 0] = (uint8_t)(bb & 0xFu);
+                    out.idx[off + 1] = 255;
+                }
+                xx++;
+                const uint8_t hi = (uint8_t)(bb >> 4);
+                if (hi == 0) break;
+                if (xx < line_end && yy < out.height) {
+                    size_t off = ((size_t)yy * (size_t)width + (size_t)xx) * 2u;
+                    out.idx[off + 0] = hi;
+                    out.idx[off + 1] = 255;
+                }
                 xx++;
             }
         } else if (cmd.op == Rle8Cmd::OP_SKIP_LINES) {
@@ -847,6 +945,94 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
         inst.tilt = 0.0f;
         instances_.push_back(inst);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Глифы шрифтов (world-space текст: имена, номера групп, урон).
+// ---------------------------------------------------------------------------
+
+// CSpriteFont16 (RLE4, CSprite16): декод кадра в atlas8 (индекс 0..15 + маска)
+// и инстанс с текстовой палитрой. Непрозрачный блит (CPU BlitRle4): каждый
+// OP_PIXELS-пиксель рисуется clr[idx] (индекс 0 — обычный цвет), прозрачны
+// только OP_SKIP_PIXELS (маска 0 => discard в шейдере).
+void SpriteGL3::DrawGlyph8(int32_t x, int32_t y, int32_t frame, CSprite16* spr,
+                           int32_t pal_row) {
+    if (!spr || pal_row < 0) return;
+
+    DecodedKeyFont8 key{spr, frame};
+    auto it = decoded_cache_font8_.find(key);
+    DecodedEntry8* entry = nullptr;
+    if (it == decoded_cache_font8_.end()) {
+        DecodedFrame8 fr = DecodeRle4ToIndex(spr, frame);
+        if (fr.width <= 0 || fr.height <= 0) return;
+        int32_t ax, ay, aw, ah;
+        UploadFrame8ToAtlas(fr, &ax, &ay, &aw, &ah);
+        if (aw <= 0) return;
+        auto [it2, inserted] = decoded_cache_font8_.emplace(key, DecodedEntry8{ax, ay, aw, ah});
+        entry = &it2->second;
+    } else {
+        entry = &it->second;
+    }
+
+    float u0 = (float)entry->atlas_x / (float)atlas8_w_;
+    float v0 = (float)entry->atlas_y / (float)atlas8_h_;
+    float u1 = (float)(entry->atlas_x + entry->atlas_w) / (float)atlas8_w_;
+    float v1 = (float)(entry->atlas_y + entry->atlas_h) / (float)atlas8_h_;
+
+    SpriteInstance inst;
+    inst.x = (float)x; inst.y = (float)y;
+    inst.w = (float)entry->atlas_w; inst.h = (float)entry->atlas_h;
+    inst.u0 = u0; inst.v0 = v0; inst.u1 = u1; inst.v1 = v1;
+    inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
+    inst.shadow_level = 1.0f; inst.bright_level = 1.0f;
+    inst.mode = (float)SPRITE_MODE_NORMAL;
+    inst.blend_mode = (float)SPRITE_BLEND_ALPHA;
+    inst.sprite_type = (float)SPRITE_8BIT_INDEXED;
+    inst.palette_id = (float)pal_row;
+    inst.tilt = 0.0f;
+    instances_.push_back(inst);
+}
+
+// CSpriteFont16a (RLE16, CA16): декод кадра в atlas16 с clut = clr16 (16
+// цветов текстовой палитры) и premultiplied инстанс (CPU BlitRle16). У глифов
+// alpha_level определяет затемнение dst: dst' = clr[clut] + dst*(15-al)/16,
+// что в шейдере = blend ONE/ONE_MINUS_SRC_ALPHA с a=(al+1)/16.
+void SpriteGL3::DrawGlyph16(int32_t x, int32_t y, int32_t frame, CA16* spr,
+                            const uint16_t* clr16) {
+    if (!spr || !clr16) return;
+
+    DecodedKey16 key{spr, clr16, frame};
+    auto it = decoded_cache_16_.find(key);
+    DecodedEntry16* entry = nullptr;
+    if (it == decoded_cache_16_.end()) {
+        DecodedFrame16 fr = DecodeRle16ToRgba(spr, frame, clr16, 16u);
+        if (fr.width <= 0 || fr.height <= 0) return;
+        int32_t ax, ay, aw, ah;
+        UploadFrame16ToAtlas(fr, &ax, &ay, &aw, &ah);
+        if (aw <= 0) return;
+        auto [it2, inserted] = decoded_cache_16_.emplace(key, DecodedEntry16{ax, ay, aw, ah});
+        entry = &it2->second;
+    } else {
+        entry = &it->second;
+    }
+
+    float u0 = (float)entry->atlas_x / (float)atlas16_w_;
+    float v0 = (float)entry->atlas_y / (float)atlas16_h_;
+    float u1 = (float)(entry->atlas_x + entry->atlas_w) / (float)atlas16_w_;
+    float v1 = (float)(entry->atlas_y + entry->atlas_h) / (float)atlas16_h_;
+
+    SpriteInstance inst;
+    inst.x = (float)x; inst.y = (float)y;
+    inst.w = (float)entry->atlas_w; inst.h = (float)entry->atlas_h;
+    inst.u0 = u0; inst.v0 = v0; inst.u1 = u1; inst.v1 = v1;
+    inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
+    inst.shadow_level = 1.0f; inst.bright_level = 1.0f;
+    inst.mode = (float)SPRITE_MODE_NORMAL;
+    inst.blend_mode = (float)SPRITE_BLEND_PREMULT;
+    inst.sprite_type = (float)SPRITE_16BIT_RGBA;
+    inst.palette_id = 0.0f;
+    inst.tilt = 0.0f;
+    instances_.push_back(inst);
 }
 
 void SpriteGL3::DrawRect(int32_t x, int32_t y, int32_t w, int32_t h,

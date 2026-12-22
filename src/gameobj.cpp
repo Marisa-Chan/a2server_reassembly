@@ -1849,6 +1849,16 @@ void CUnit::DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     this->DrawHealthBarImpl(tile_x, tile_y, hgt, true);
 }
 
+namespace {
+// rawgl3: включает GPU-путь текста (g_GpuText) на время подписей health-bar.
+// Восстанавливает предыдущее значение при любом выходе (включая return).
+struct GpuTextScope {
+    int32_t prev;
+    explicit GpuTextScope(int32_t v) : prev(g_GpuText) { g_GpuText = v; }
+    ~GpuTextScope() { g_GpuText = prev; }
+};
+} // namespace
+
 void CUnit::DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool gpu) {
     if (this->death_state >= 5) {
         return;
@@ -1945,6 +1955,9 @@ void CUnit::DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool 
         }
     }
 
+    // rawgl3: подписи (номер контрольной группы, имя/клан, квест) — на GPU,
+    // если health-bar рисуется через SpriteGL3 (иначе остаётся CPU-блит).
+    GpuTextScope _gpu_text(gpu ? 1 : 0);
     this->DrawControlGroupNumber(left, y + 4);
 
     MainWindow* main_wnd = GetMainWindow();
