@@ -1231,14 +1231,13 @@ uint32_t Unit::RollDamage(UnitToHit* unit_to_hit, Unit* attacker) {
         damage = preliminary_damage;
     }
 
-#ifdef A2TANGAR_HAT
-    // circle_damage_regular hook (536D81): circle members take scaled
-    // damage from monsters
-    damage = circle::IncreaseDamage(attacker, this, damage);
-#endif
-
     // Absorption and weapon-type resistance.
     if (damage > 0) {
+#ifdef A2TANGAR_HAT
+        // circle_damage_regular hook (536D81): circle members take scaled
+        // damage from monsters
+        damage = circle::IncreaseDamage(attacker, this, damage);
+#endif
         if (attacker == nullptr || !(attacker->unit_attrs & ATTR_PIERCING)) {
             damage -= this->protections.absorption;
             if (damage < 0) {

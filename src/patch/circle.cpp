@@ -71,6 +71,11 @@ int Bonus(int circle_number, int server_id) {
 }
 
 int IncreaseDamage(Unit* attacker, Unit* target, int damage) {
+    // Only scale positive damage; misses / zero-damage hits stay zero.
+    if (damage <= 0) {
+        return damage;
+    }
+
     // Not a player's unit --- no changes.
     if (target == nullptr || target->pOwner == nullptr || target->pOwner->is_ai != 0) {
         return damage;
