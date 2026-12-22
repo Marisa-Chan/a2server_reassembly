@@ -3023,9 +3023,8 @@ static int CompletedCircleBonusPercent(const Unit* unit) {
     return percent;
 }
 
-// +50% weapon experience:
-// warriors with axe or club,
-// amazons with pike or bow.
+// +50% weapon experience: male warriors with axe or club,
+// amazons (female warriors) with pike or bow/crossbow.
 // Fighter weapon spheres: 1 sword, 2 axe, 3 club, 4 pike, 5 shooting.
 static bool HasWeaponExperienceBonus(const Unit* unit, int sphere) {
     if (unit->typeId == unit_type::hero_fighter_male) {
@@ -3035,6 +3034,21 @@ static bool HasWeaponExperienceBonus(const Unit* unit, int sphere) {
         return sphere == 4 || sphere == weapon_attack::shooting;
     }
     return false;
+}
+
+// Warrior/ama weapon % experience multiplier
+// to compensate xtra resistances (vs vanilla)
+static uint32_t OffWeaponExperiencePercent(const Unit* unit, int sphere) {
+    if (unit->typeId != unit_type::hero_fighter_male && unit->typeId != unit_type::hero_fighter_female) {
+        return 100;
+    }
+    switch (sphere) {
+        case 1: return 115; // blade
+        case 2: return 130; // axe
+        case 3: return 135; // bludgeon
+        case 4: return 120; // pike
+        default: return 100;
+    }
 }
 #endif
 
@@ -3185,6 +3199,9 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
             // Secondary spheres gain XP at 1/8 the normal rate.
             if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
+#ifdef A2TANGAR_HAT
+                new_exp = static_cast<uint32_t>((static_cast<uint64_t>(new_exp) * OffWeaponExperiencePercent(this, phys_sphere) + 50) / 100);
+#endif
                 new_exp = (new_exp + 7) / 8;
             }
 
