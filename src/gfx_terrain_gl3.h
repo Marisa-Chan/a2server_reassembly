@@ -120,6 +120,9 @@ public:
     // Отрисовать тайл по индексу в статическом буфере.
     // l0..l3 — динамические уровни освещения по углам (передаются каждый кадр).
     void DrawTileIndexed(int32_t tile_index, int32_t l0, int32_t l1, int32_t l2, int32_t l3);
+    // FOW overlay: тайл с corner_tile_kind (0/8/16) в углах; рисуется поверх мира.
+    void DrawFowTileIndexed(int32_t tile_index, int32_t t0, int32_t t1, int32_t t2, int32_t t3);
+    void FlushFowOverlay();
 
     // Обратная совместимость: отрисовать тайл по полной структуре.
     // Внутренне ищет или добавляет тайл в статический буфер.
@@ -283,6 +286,8 @@ private:
     std::vector<StaticTile> static_tiles_;   // копия в CPU для UpdateStaticTile
     std::vector<StaticTile> frame_static_;   // статические тайлы в порядке отрисовки кадра
     std::vector<DynTile>     dyn_tiles_;     // инстанс-данные текущего кадра
+    std::vector<StaticTile> fow_static_;     // статические тайлы FOW-прохода
+    std::vector<DynTile>     fow_dyn_;       // уровни FOW по углам
     Rect dirty_;        // union of drawn tile rects (clipped to screen), для readback
 };
 

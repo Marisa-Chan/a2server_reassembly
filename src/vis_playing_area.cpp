@@ -6221,6 +6221,31 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
     this->DrawWorldEntitiesGPU(clip_rect);
     GetSpriteGL3().EndFrame();
+    // FOW overlay поверх мира (как финальный проход в CPU DrawWorldEntitiesCPU).
+    {
+        const int32_t stride7 = this->view_tiles_x + 7;
+        const int32_t clip_bottom = this->view_tiles_y << 5;
+        for (int32_t ty = 0; ty < this->view_tiles_y + 4; ty++) {
+            const int32_t base = 3 + (ty + 3) * stride7;
+            for (int32_t tx = 0; tx < this->view_tiles_x; tx++) {
+                const int32_t ci = tx + base;
+                const int32_t t0 = this->corner_tile_kind[ci];
+                const int32_t t1 = this->corner_tile_kind[ci + 1];
+                const int32_t t2 = this->corner_tile_kind[ci + stride7];
+                const int32_t t3 = this->corner_tile_kind[ci + stride7 + 1];
+                if ((t0 | t1 | t2 | t3) == 0) continue;
+                const int32_t h1 = this->tile_corner_y[ci];
+                const int32_t h2 = this->tile_corner_y[ci + 1];
+                const int32_t h3 = this->tile_corner_y[ci + stride7];
+                const int32_t h4 = this->tile_corner_y[ci + stride7 + 1];
+                if ((h1 >= clip_bottom && h2 >= clip_bottom) ||
+                    (h3 < 0 && h4 < 0)) continue;
+                GetTerrainGL3().DrawFowTileIndexed(ty * this->view_tiles_x + tx,
+                                                   t0, t1, t2, t3);
+            }
+        }
+        GetTerrainGL3().FlushFowOverlay();
+    }
     SetClipRect(clip_rect);
     UnlockBackSurface();
     g_mousept.Update();

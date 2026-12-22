@@ -140,6 +140,7 @@ static const char* kTerrainFragmentShader =
     "uniform vec3  u_delta;          // g_DeltaCLR r/g/b (0..255) — тонировка\n"
     "uniform vec2  u_tile_light_size;\n"
     "uniform float u_shadow_strength; // сила самозатенения 0..1\n"
+    "uniform float u_fow_pass;        // 1 = проход затемнения FOW поверх мира\n"
     "void main()\n"
     "{\n"
     "    float fx = gl_FragCoord.x;\n"
@@ -176,6 +177,15 @@ static const char* kTerrainFragmentShader =
     "    if (sy < te || sy > be)                     discard;   // вне deformed-события\n"
     "\n"
     "    float vt = clamp((sy - te) / max(be - te, 0.0001), 0.0, 1.0);\n"
+    "\n"
+    "    // --- FOW overlay pass (рисуется поверх мира, blend DST_COLOR) ---\n"
+    "    if (u_fow_pass > 0.5) {\n"
+    "        float fL = mix(mix(f_l.x, f_l.y, t), mix(f_l.z, f_l.w, t), vt);\n"
+    "        float level = clamp(floor(fL + 0.5), 0.0, 16.0);\n"
+    "        float br = (16.0 - level) / 16.0;\n"
+    "        fragColor = vec4(br, br, br, 1.0);\n"
+    "        return;\n"
+    "    }\n"
     "\n"
     "    // --- исходный цвет пикселя из атласа ---\n"
     "    vec2 uv = vec2(mix(f_uv.x, f_uv.z, t),\n"
@@ -548,6 +558,66 @@ void TerrainGL3::DrawTile(const GfxTerrainTile& t) {
     DrawTileIndexed(idx, t.l0, t.l1, t.l2, t.l3);
 }
 
+void TerrainGL3::DrawFowTileIndexed(int32_t tile_index, int32_t t0, int32_t t1, int32_t t2, int32_t t3) {
+    if (!initialized_) return;
+    if (tile_index < 0 || tile_index >= static_count_) return;
+    fow_static_.push_back(static_tiles_[static_cast<size_t>(tile_index)]);
+    DynTile dt{};
+    dt.l0 = static_cast<float>(t0);
+    dt.l1 = static_cast<float>(t1);
+    dt.l2 = static_cast<float>(t2);
+    dt.l3 = static_cast<float>(t3);
+    fow_dyn_.push_back(dt);
+}
+
+void TerrainGL3::FlushFowOverlay() {
+    if (!initialized_ || fow_dyn_.empty()) {
+        return;
+    }
+    glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+    glUseProgram_(program_);
+    glBindVertexArray_(vao_);
+    glActiveTexture_(GL_TEXTURE0);
+    glBindTexture_(GL_TEXTURE_2D, atlas_tex_);
+    GLint atlas_loc = glGetUniformLocation_(program_, "u_atlas");
+    if (atlas_loc >= 0) glUniform1i_(atlas_loc, 0);
+
+    glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
+    glBufferData_(GL_ARRAY_BUFFER, fow_static_.size() * sizeof(StaticTile),
+                  fow_static_.data(), GL_STREAM_DRAW);
+    glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
+    glBufferData_(GL_ARRAY_BUFFER, fow_dyn_.size() * sizeof(DynTile),
+                  fow_dyn_.data(), GL_STREAM_DRAW);
+
+    GLint screen_loc = glGetUniformLocation_(program_, "u_screen");
+    GLint clip_loc   = glGetUniformLocation_(program_, "u_clip");
+    GLint fow_loc    = glGetUniformLocation_(program_, "u_fow_pass");
+    if (screen_loc >= 0) glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
+    if (clip_loc >= 0) {
+        glUniform4f_(clip_loc, (float)clip_.left, (float)clip_.top,
+                     (float)clip_.right, (float)clip_.bottom);
+    }
+    if (fow_loc >= 0) glUniform1f_(fow_loc, 1.0f);
+
+    glViewport(0, 0, screen_w_, screen_h_);
+    glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
+    glEnable(GL_SCISSOR_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_DST_COLOR, GL_ZERO);
+    glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)fow_dyn_.size());
+    glDisable(GL_BLEND);
+
+    glActiveTexture_(GL_TEXTURE0);
+    glBindTexture_(GL_TEXTURE_2D, 0);
+    glBindVertexArray_(0);
+    glUseProgram_(0);
+    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glFlush();
+    fow_static_.clear();
+    fow_dyn_.clear();
+}
+
 // ---------------------------------------------------------------------------
 // Frame
 // ---------------------------------------------------------------------------
@@ -569,6 +639,8 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
     clip_ = clip;
     dyn_tiles_.clear();
     frame_static_.clear();
+    fow_static_.clear();
+    fow_dyn_.clear();
     // dirty_ НЕ сбрасываем — он нужен для readback на статических кадрах,
     // когда DrawTile не добавляет новых инстансов.
 
@@ -661,9 +733,11 @@ void TerrainGL3::Flush() {
     GLint sun_dir_loc = glGetUniformLocation_(program_, "u_sun_dir");
     GLint sun_elev_loc = glGetUniformLocation_(program_, "u_sun_elev");
     GLint shadow_strength_loc = glGetUniformLocation_(program_, "u_shadow_strength");
+    GLint fow_loc = glGetUniformLocation_(program_, "u_fow_pass");
     if (sun_dir_loc >= 0) glUniform2f_(sun_dir_loc, sun_dir_x_, sun_dir_y_);
     if (sun_elev_loc >= 0) glUniform1f_(sun_elev_loc, sun_elev_);
     if (shadow_strength_loc >= 0) glUniform1f_(shadow_strength_loc, shadow_strength_);
+    if (fow_loc >= 0) glUniform1f_(fow_loc, 0.0f);
 
     glViewport(0, 0, screen_w_, screen_h_);
     glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
