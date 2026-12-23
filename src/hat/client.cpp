@@ -1,6 +1,7 @@
 #include "client.h"
 #include "utils.h"
 #include "core/fs_util.h"
+#include "core/platform_compat.h"
 #include "core/socket_compat.h"
 #include "core/time_util.h"
 #include <ctime>
@@ -389,10 +390,10 @@ void Net_ProcessClients()
 void CL_VersionInfo(Client* conn, Packet& pack)
 {
     uint16_t key1, key2;
-    srand(static_cast<unsigned int>(time(NULL)));
-    key1 = rand();
-    srand(key1);
-    key2 = rand();
+    A2Srand(static_cast<uint32_t>(time(NULL)));
+    key1 = static_cast<uint16_t>(A2Rand());
+    A2Srand(key1);
+    key2 = static_cast<uint16_t>(A2Rand());
     uint32_t key = key1;
     key <<= 16;
     key |= key2;

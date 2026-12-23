@@ -15,6 +15,8 @@
 #include <cstring>
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <csignal>
 #endif
 
 void H_Quit()
@@ -72,7 +74,15 @@ void SetExceptionFilter() {
 #endif
 }
 #else
+static volatile std::sig_atomic_t g_hat_stop_requested = 0;
+
+static void HatSignalHandler(int) {
+    g_hat_stop_requested = 1;
+}
+
 void SetExceptionFilter() {
+    std::signal(SIGINT, &HatSignalHandler);
+    std::signal(SIGTERM, &HatSignalHandler);
 }
 #endif
 
@@ -265,7 +275,11 @@ bool H_Init(int argc, char* argv[])
 
 void H_Process()
 {
+#ifdef _WIN32
     while(true)
+#else
+    while(!g_hat_stop_requested)
+#endif
     {
         Net_Listen();
         ST_Generate();

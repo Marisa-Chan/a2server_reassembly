@@ -8228,20 +8228,25 @@ void Server::ProcessHatPacket(Packet* pkt) {
         break;
 
     case HAT_PLAYER_JOIN: { // New player join request from hat
-            // The packet is likely `PacketData`, but it still uses raw indices in data offsets, so whatever.
             PacketData* pkt_data = reinterpret_cast<PacketData*>(pkt);
             if (pkt_data->count < 0x18 || pkt_data->count > sizeof(pkt_data->data)) {
                 break;
             }
-            uint8_t* p = reinterpret_cast<uint8_t*>(pkt);
+            const uint8_t* p = pkt_data->data;
 
-            uint32_t id1        = *reinterpret_cast<uint32_t*>(p + 0x0E);
-            uint32_t id2        = *reinterpret_cast<uint32_t*>(p + 0x12);
-            uint32_t login_len  = *reinterpret_cast<uint32_t*>(p + 0x16);
-            uint32_t name_len   = *reinterpret_cast<uint32_t*>(p + 0x1A);
-            uint32_t block_size = *reinterpret_cast<uint32_t*>(p + 0x1E);
-            int32_t  team_id    = *reinterpret_cast<int32_t*>(p + 0x22);
-            const char* data    = reinterpret_cast<const char*>(p + 0x26);
+            uint32_t id1 = 0;
+            uint32_t id2 = 0;
+            uint32_t login_len = 0;
+            uint32_t name_len = 0;
+            uint32_t block_size = 0;
+            int32_t  team_id = 0;
+            memcpy(&id1, p + 0x00, 4);
+            memcpy(&id2, p + 0x04, 4);
+            memcpy(&login_len, p + 0x08, 4);
+            memcpy(&name_len, p + 0x0C, 4);
+            memcpy(&block_size, p + 0x10, 4);
+            memcpy(&team_id, p + 0x14, 4);
+            const char* data = reinterpret_cast<const char*>(p + 0x18);
 
             if ((uint64_t)0x18 + (uint64_t)block_size + (uint64_t)login_len + (uint64_t)name_len > pkt_data->count) {
                 g_Director->hat_connector.SendHatJoinFail(id1, id2, 1);

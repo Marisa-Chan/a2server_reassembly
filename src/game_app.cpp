@@ -21,6 +21,7 @@
 #include "core/charset.h"
 #include "core/dir_finder.h"
 #include "core/fs_util.h"
+#include "core/platform_compat.h"
 #include "core/text_file.h"
 
 #include "server.h"
@@ -415,7 +416,7 @@ void ParseTunes() {
 
 // 4a4720 (client: 4a8090)
 int32_t GetRandS16(int32_t range) {
-    return ((rand() * range) / 32767) % range;
+    return static_cast<int32_t>((static_cast<int64_t>(A2Rand()) * range) / 32767) % range;
 }
 
 // 4f7188 (client: 4f8233)
@@ -1240,22 +1241,22 @@ int IsLateCampaignMission() {
 
 // 5421e9 (client: 5296c9)
 void SrandInit() {
-    srand(GetTicksMs());
+    A2Srand(GetTicksMs());
 }
 
 // Returns rand() / 32767.0 in [0, 1].
 // 5421fd (client: 5296dd) - returns rand()/RAND_MAX in [0,1)
 double __cdecl Rand01() {
-    return (double)rand() / 32767.0;
+    return (double)A2Rand() / 32767.0;
 }
 
 // Returns a uniform integer in [0, n].
 // 542216 (client: 5296f6) - returns [0, n]
 int32_t __cdecl Random0N(int32_t n) {
-    if (n == 0) {
+    if (n <= 0) {
         return 0;
     }
-    return (int32_t)(((int64_t)rand() * (n + 1)) / 0x8000);
+    return (int32_t)(((int64_t)A2Rand() * (n + 1)) / 0x8000);
 }
 
 // Returns a uniform integer in [1, n].

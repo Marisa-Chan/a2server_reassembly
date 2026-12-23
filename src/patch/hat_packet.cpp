@@ -221,7 +221,7 @@ int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover, bool exten
 
         netlog::hex("EXT-OUT", data, size + 8, "msg id=0x%02X", size > 8 ? data[8] : 0);
 
-        int ret_code = send(socket, (const char*)data, size + 8, 0);
+        int ret_code = send(socket, (const char*)data, size + 8, kA2SendFlags);
         delete[] data;
         if (ret_code == -1) {
             return SERR_CONNECTION_LOST;

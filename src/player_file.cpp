@@ -72,7 +72,7 @@ void WriteEncryptedSection(BinaryFile& file, uint32_t tag, uint8_t* data, uint32
 
 // split from 4f53ea (client: 4f6969)
 uint8_t* GetPacketPayload(PacketUnitStateVec* packet) {
-    return reinterpret_cast<uint8_t*>(packet) + 0x0A;
+    return reinterpret_cast<uint8_t*>(&packet->building_id);
 }
 
 // split from 4f53ea (client: 4f6969)

@@ -3,6 +3,7 @@
 #include <cstring>
 #include <ctime>
 
+#include "core/platform_compat.h"
 #include "world.h"
 
 #include "building.h"
@@ -176,7 +177,7 @@ void World::DestroyState() {
 // 5a3f9b (client: 57210b)
 void World::ConstructMembers() {
     this->gap_0x0 = 0x8000;
-    std::srand(static_cast<uint32_t>(std::time(nullptr)));
+    A2Srand(static_cast<uint32_t>(std::time(nullptr)));
 
     // Reset members without overwriting already-constructed std::list sentinels.
     new (&this->perf_tick) Perf();
@@ -3269,17 +3270,17 @@ void World::Serialize(BinaryArchive& ar) {
 
 // 5b6f30 (client: 584ff0) - rand() wrapper.
 int32_t RandInt() {
-    return std::rand();
+    return A2Rand();
 }
 
 // 5b6f40 (client: 585000)
 int32_t World::RandomScaled(int32_t multiplier) {
-    return (RandInt() * multiplier) / this->gap_0x0;
+    return static_cast<int32_t>((static_cast<int64_t>(RandInt()) * multiplier) / this->gap_0x0);
 }
 
 // 5b6f60 (client: 585020)
 int32_t World::RandomRange(int32_t min, int32_t max) {
-    return (RandInt() * ((max - min) + 1)) / this->gap_0x0 + min;
+    return static_cast<int32_t>((static_cast<int64_t>(RandInt()) * ((max - min) + 1)) / this->gap_0x0) + min;
 }
 
 // 5a8efb (client: 57706b) - Set unit movement target, clamped to map bounds.

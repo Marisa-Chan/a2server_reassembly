@@ -27,6 +27,7 @@
 #include "unit_list.h"
 #include "world.h"
 #include "map_stuff.h"
+#include "core/platform_compat.h"
 #include "core/time_util.h"
 
 #ifndef A2CLIENT
@@ -762,7 +763,7 @@ void Inn::InnCreateQuests(Player* player) {
                 int32_t dy = (int32_t)this->position->GetY() - target_building->position->GetY();
                 double dist = std::sqrt((double)(dx * dx + dy * dy)) * 256.0;
                 double speed_d = (player->main_unit->speed > 0) ? (double)player->main_unit->speed : 1.0;
-                int32_t limit = (int32_t)(dist * (1.5 + (double)rand() / 32767.0) / speed_d);
+                int32_t limit = (int32_t)(dist * (1.5 + (double)A2Rand() / 32767.0) / speed_d);
 
                 Quest* q = MakeActiveQuest(this, new QuestDeliverMail());
                 int32_t kind = q->Kind();

@@ -12,6 +12,7 @@
 #include "core/binary_file.h"
 #include "core/dir_finder.h"
 #include "core/fs_util.h"
+#include "core/platform_compat.h"
 #include "core/text_file.h"
 
 namespace {
@@ -233,6 +234,20 @@ TEST_FIXTURE(ConfigTestFixture, ReadConfigLoadsMixedCaseServersAndIncludes) {
     CHECK_EQUAL(3, static_cast<int32_t>(Servers[0]->Number));
     CHECK_EQUAL("MixedCase", Servers[0]->Name);
     CHECK_EQUAL(8005, static_cast<int32_t>(Servers[0]->Port));
+}
+
+TEST(A2RandMatchesMsvc15BitRange) {
+    A2Srand(1u);
+    CHECK_EQUAL(41, A2Rand());
+    CHECK_EQUAL(18467, A2Rand());
+    CHECK_EQUAL(6334, A2Rand());
+    CHECK_EQUAL(26500, A2Rand());
+    CHECK_EQUAL(19169, A2Rand());
+
+    for (int i = 0; i < 10000; ++i) {
+        int32_t v = A2Rand();
+        CHECK(v >= 0 && v <= 0x7FFF);
+    }
 }
 
 } // namespace

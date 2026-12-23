@@ -71,3 +71,24 @@ inline uint32_t A2Popcnt32(uint32_t mask) {
     return static_cast<uint32_t>(__builtin_popcount(mask));
 }
 #endif
+
+// MSVC-compatible 15-bit LCG returning [0, 32767] (0x7FFF).
+// Server gameplay, shop/inn rolls, and character encryption hardcode a 15-bit
+// RAND_MAX (32767 / 0x8000), whereas glibc's rand() uses 0x7FFFFFFF and shares
+// global state across threads. Keeping the state thread_local also prevents
+// multi-tenant server threads and the embedded HAT thread from clobbering each
+// other's seeds.
+inline uint32_t& A2RandState() {
+    static thread_local uint32_t state = 1u;
+    return state;
+}
+
+inline void A2Srand(uint32_t seed) {
+    A2RandState() = seed;
+}
+
+inline int32_t A2Rand() {
+    uint32_t& state = A2RandState();
+    state = state * 214013u + 2531011u;
+    return static_cast<int32_t>((state >> 16) & 0x7FFFu);
+}

@@ -1,6 +1,7 @@
 #include "CCharacter.h"
 #include <ctime>
 #include <cstdlib>
+#include "core/platform_compat.h"
 #include "utils.h"
 
 CCharacter::CCharacter()
@@ -271,10 +272,10 @@ bool CCharacter::SaveToFile(std::string filename)
 
 uint16_t CCharacter::GenerateKey(uint16_t prev)
 {
-    if(!prev) srand(static_cast<unsigned int>(time(NULL)));
-    else srand(prev);
+    if(!prev) A2Srand(static_cast<uint32_t>(time(NULL)));
+    else A2Srand(prev);
 
-    return rand();
+    return static_cast<uint16_t>(A2Rand());
 }
 
 uint32_t CCharacter::StreamCRC2()

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/fs_util.h"
 #include "core/int_size.h"
 #include "core/platform_compat.h"
 #include "core/str_util.h"
@@ -246,8 +247,8 @@ bool ServerRunner::EnsureChrBaseDirectory(std::string* error_out) {
         return false;
     }
 
-    std::string ffdir = StrLeft(this->director_.server_config.chr_base,
-                                IntSize(this->director_.server_config.chr_base) - 1);
+    std::string ffdir = FsResolvePath(StrLeft(this->director_.server_config.chr_base,
+                                              IntSize(this->director_.server_config.chr_base) - 1));
     std::error_code ec;
     const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
     if (!ec && std::filesystem::exists(st)) {
@@ -258,7 +259,7 @@ bool ServerRunner::EnsureChrBaseDirectory(std::string* error_out) {
             return false;
         }
     } else {
-        if (!std::filesystem::create_directory(ffdir.c_str(), ec)) {
+        if (!std::filesystem::create_directories(ffdir.c_str(), ec)) {
             if (error_out != nullptr) {
                 *error_out = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
             }
