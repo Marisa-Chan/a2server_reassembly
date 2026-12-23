@@ -7,8 +7,12 @@
 #include "main_window.h"
 #include "vis_inventory.h"
 #include "core/time_util.h"
+#include "core/fs_util.h"
 #include "sdl_platform.h"
 #include "server.h"
+#ifdef A2CLIENT
+#include "patch/client_config.h"
+#endif
 
 static std::mutex g_mouse_render_mutex;
 static uint64_t g_next_cursor_image_id = 1;
@@ -745,36 +749,58 @@ void CCursor::Use() {
 void LoadCursors() {
     g_mousept.Update();
 
-    g_Cursors[0] = new CCursor("graphics\\cursors\\default\\sprites.16a", 4, 4, 2000000000);
-    g_Cursors[1] = new CCursor("graphics\\cursors\\move\\sprites.16a", 2, 3, 100);
-    g_Cursors[2] = new CCursor("graphics\\cursors\\swarm\\sprites.16a", 2, 3, 100);
-    g_Cursors[3] = new CCursor("graphics\\cursors\\attack\\sprites.16a", 3, 3, 100);
-    g_Cursors[4] = new CCursor("graphics\\cursors\\defend\\sprites.16a", 16, 16, 100);
-    g_Cursors[5] = new CCursor("graphics\\cursors\\select\\sprites.16a", 3, 3, 100);
-    g_Cursors[6] = new CCursor("graphics\\cursors\\patrol\\sprites.16a", 8, 25, 100);
-    g_Cursors[7] = new CCursor("graphics\\cursors\\cast\\sprites.16a", 16, 16, 100);
+    bool use_a1 = false;
+#ifdef A2CLIENT
+    if (tangar_cfg::IsA1Style() && FsIsRegularFile("data\\a1\\graphics\\cursors\\default\\sprites.16a")) {
+        use_a1 = true;
+    }
+#endif
+
+    // Hotspots (x_off, y_off) for RoM 1 (ROM.EXE 0x46d434) vs RoM 2 (allods2.exe 0x480f17).
+    static const int32_t kHotspotsA2[28][2] = {
+        {4, 4},   {2, 3},   {2, 3},   {3, 3},   {16, 16}, {3, 3},   {8, 25},  {16, 16},
+        {16, 12}, {16, 6},  {16, 28}, {5, 16},  {26, 16}, {8, 9},   {8, 24},  {23, 9},
+        {23, 24}, {1, 1},   {0, 0},   {0, 0},   {0, 0},   {0, 0},   {0, 0},   {38, 36},
+        {16, 16}, {16, 16}, {16, 16}, {16, 16},
+    };
+    static const int32_t kHotspotsA1[28][2] = {
+        {5, 5},   {15, 15}, {21, 21}, {3, 3},   {15, 13}, {3, 4},   {8, 25},  {15, 15},
+        {12, 13}, {15, 5},  {16, 25}, {6, 16},  {25, 15}, {8, 9},   {8, 23},  {22, 8},
+        {23, 22}, {2, 2},   {0, 0},   {0, 0},   {0, 0},   {0, 0},   {0, 0},   {38, 36},
+        {16, 16}, {16, 16}, {16, 16}, {16, 16},
+    };
+    const int32_t (*hs)[2] = use_a1 ? kHotspotsA1 : kHotspotsA2;
+
+    g_Cursors[0] = new CCursor("graphics\\cursors\\default\\sprites.16a", hs[0][0], hs[0][1], 2000000000);
+    g_Cursors[1] = new CCursor("graphics\\cursors\\move\\sprites.16a", hs[1][0], hs[1][1], 100);
+    g_Cursors[2] = new CCursor("graphics\\cursors\\swarm\\sprites.16a", hs[2][0], hs[2][1], 100);
+    g_Cursors[3] = new CCursor("graphics\\cursors\\attack\\sprites.16a", hs[3][0], hs[3][1], 100);
+    g_Cursors[4] = new CCursor("graphics\\cursors\\defend\\sprites.16a", hs[4][0], hs[4][1], 100);
+    g_Cursors[5] = new CCursor("graphics\\cursors\\select\\sprites.16a", hs[5][0], hs[5][1], 100);
+    g_Cursors[6] = new CCursor("graphics\\cursors\\patrol\\sprites.16a", hs[6][0], hs[6][1], 100);
+    g_Cursors[7] = new CCursor("graphics\\cursors\\cast\\sprites.16a", hs[7][0], hs[7][1], 100);
     g_mousept.Update();
-    g_Cursors[8] = new CCursor("graphics\\cursors\\pickup\\sprites.16a", 16, 12, 66);
-    g_Cursors[9] = new CCursor("graphics\\cursors\\arrow0\\sprites.16a", 16, 6, 2000000000);
-    g_Cursors[10] = new CCursor("graphics\\cursors\\arrow4\\sprites.16a", 16, 28, 2000000000);
-    g_Cursors[11] = new CCursor("graphics\\cursors\\arrow6\\sprites.16a", 5, 16, 2000000000);
-    g_Cursors[12] = new CCursor("graphics\\cursors\\arrow2\\sprites.16a", 26, 16, 2000000000);
-    g_Cursors[13] = new CCursor("graphics\\cursors\\arrow7\\sprites.16a", 8, 9, 2000000000);
-    g_Cursors[14] = new CCursor("graphics\\cursors\\arrow5\\sprites.16a", 8, 24, 2000000000);
-    g_Cursors[15] = new CCursor("graphics\\cursors\\arrow1\\sprites.16a", 23, 9, 2000000000);
-    g_Cursors[16] = new CCursor("graphics\\cursors\\arrow3\\sprites.16a", 23, 24, 2000000000);
+    g_Cursors[8] = new CCursor("graphics\\cursors\\pickup\\sprites.16a", hs[8][0], hs[8][1], 66);
+    g_Cursors[9] = new CCursor("graphics\\cursors\\arrow0\\sprites.16a", hs[9][0], hs[9][1], 2000000000);
+    g_Cursors[10] = new CCursor("graphics\\cursors\\arrow4\\sprites.16a", hs[10][0], hs[10][1], 2000000000);
+    g_Cursors[11] = new CCursor("graphics\\cursors\\arrow6\\sprites.16a", hs[11][0], hs[11][1], 2000000000);
+    g_Cursors[12] = new CCursor("graphics\\cursors\\arrow2\\sprites.16a", hs[12][0], hs[12][1], 2000000000);
+    g_Cursors[13] = new CCursor("graphics\\cursors\\arrow7\\sprites.16a", hs[13][0], hs[13][1], 2000000000);
+    g_Cursors[14] = new CCursor("graphics\\cursors\\arrow5\\sprites.16a", hs[14][0], hs[14][1], 2000000000);
+    g_Cursors[15] = new CCursor("graphics\\cursors\\arrow1\\sprites.16a", hs[15][0], hs[15][1], 2000000000);
+    g_Cursors[16] = new CCursor("graphics\\cursors\\arrow3\\sprites.16a", hs[16][0], hs[16][1], 2000000000);
     g_mousept.Update();
-    g_Cursors[17] = new CCursor("graphics\\cursors\\sdefault\\sprites.16a", 1, 1, 2000000000);
-    g_Cursors[18] = new CCursor("graphics\\cursors\\smove.256", 0, 0, 2000000000);
-    g_Cursors[19] = new CCursor("graphics\\cursors\\sattack.256", 0, 0, 2000000000);
-    g_Cursors[20] = new CCursor("graphics\\cursors\\sdefend.256", 0, 0, 2000000000);
-    g_Cursors[21] = new CCursor("graphics\\cursors\\spatrol.256", 0, 0, 2000000000);
-    g_Cursors[22] = new CCursor("graphics\\cursors\\scast.256", 0, 0, 2000000000);
-    g_Cursors[23] = new CCursor("graphics\\cursors\\cantput\\sprites.16a", 38, 36, 2000000000);
-    g_Cursors[24] = new CCursor("graphics\\cursors\\town\\sprites.16a", 16, 16, 2000000000);
-    g_Cursors[25] = new CCursor("graphics\\cursors\\dice\\sprites.16a", 16, 16, 100);
-    g_Cursors[26] = new CCursor("graphics\\cursors\\wait\\sprites.16a", 16, 16, 100);
-    g_Cursors[27] = new CCursor("graphics\\cursors\\backpack\\sprites.16a", 16, 16, 100);
+    g_Cursors[17] = new CCursor("graphics\\cursors\\sdefault\\sprites.16a", hs[17][0], hs[17][1], 2000000000);
+    g_Cursors[18] = new CCursor("graphics\\cursors\\smove.256", hs[18][0], hs[18][1], 2000000000);
+    g_Cursors[19] = new CCursor("graphics\\cursors\\sattack.256", hs[19][0], hs[19][1], 2000000000);
+    g_Cursors[20] = new CCursor("graphics\\cursors\\sdefend.256", hs[20][0], hs[20][1], 2000000000);
+    g_Cursors[21] = new CCursor("graphics\\cursors\\spatrol.256", hs[21][0], hs[21][1], 2000000000);
+    g_Cursors[22] = new CCursor("graphics\\cursors\\scast.256", hs[22][0], hs[22][1], 2000000000);
+    g_Cursors[23] = new CCursor("graphics\\cursors\\cantput\\sprites.16a", hs[23][0], hs[23][1], 2000000000);
+    g_Cursors[24] = new CCursor("graphics\\cursors\\town\\sprites.16a", hs[24][0], hs[24][1], 2000000000);
+    g_Cursors[25] = new CCursor("graphics\\cursors\\dice\\sprites.16a", hs[25][0], hs[25][1], 100);
+    g_Cursors[26] = new CCursor("graphics\\cursors\\wait\\sprites.16a", hs[26][0], hs[26][1], 100);
+    g_Cursors[27] = new CCursor("graphics\\cursors\\backpack\\sprites.16a", hs[27][0], hs[27][1], 100);
 
     g_mousept.Update();
 }

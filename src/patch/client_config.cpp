@@ -44,6 +44,7 @@ bool z_screendir = true;
 bool z_logsdir = true;
 bool menu_medallions = true;
 bool original_menu = false;
+bool a1_style = false;
 bool autoupdate = true;
 bool rclick_deselect = true;
 bool g_altchat = false;
@@ -208,6 +209,8 @@ void Parse2x(std::ifstream& f) {
             menu_medallions = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "original_menu") {
             original_menu = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
+        } else if (cmd[0] == "a1_style") {
+            a1_style = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "presenter" && cmd.size() == 2) {
             cfg_presenter = cmd[1];
         } else if (cmd[0] == "autoupdate") {
@@ -263,6 +266,8 @@ void Parse1x(std::ifstream& f) {
             window = StrToBool(val);
         } else if (prm == "original_menu") {
             original_menu = StrToBool(val);
+        } else if (prm == "a1_style") {
+            a1_style = StrToBool(val);
         } else if (prm == "presenter" && !val.empty()) {
             cfg_presenter = val;
         } else if (prm == "autoupdate") {
@@ -281,6 +286,10 @@ bool IsWindowed() {
 
 bool IsOriginalMenu() {
     return original_menu || g_Cli.original_menu;
+}
+
+bool IsA1Style() {
+    return a1_style || g_Cli.a1_style;
 }
 
 const char* GetPresenter() {

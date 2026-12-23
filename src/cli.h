@@ -39,6 +39,7 @@ struct CliOptions {
     uint32_t delay_ms = 0;          // valid: 1..60000
 
     bool original_menu = false;     // -original_menu, --original-menu
+    bool a1_style = false;          // -a1_style, --a1-style
     std::string presenter;          // -presenter <name>, --presenter=<name>
     std::string hat_address;        // -hat <addr>, --hat=<addr> (max 255 chars)
     std::string bind_ip;            // -ip <addr>, -ip=<addr>, -ip"<addr>"

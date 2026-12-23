@@ -505,11 +505,21 @@ void MainWindow::PlayDefaultMusic() {
         plist->push_back("music\\B09.wav");
         plist->push_back("music\\B10.wav");
         plist->push_back("music\\B11.wav");
+#ifdef A2CLIENT
+        if (!tangar_cfg::IsA1Style()) {
+            plist->push_back("music\\B12.wav");
+            plist->push_back("music\\B13.wav");
+            plist->push_back("music\\B14.wav");
+            plist->push_back("music\\B15.wav");
+            plist->push_back("music\\B16.wav");
+        }
+#else
         plist->push_back("music\\B12.wav");
         plist->push_back("music\\B13.wav");
         plist->push_back("music\\B14.wav");
         plist->push_back("music\\B15.wav");
         plist->push_back("music\\B16.wav");
+#endif
         this->music_player->SetPlayList(*plist);
         delete plist;
 

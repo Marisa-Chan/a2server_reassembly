@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #ifdef A2CLIENT
+#include "patch/client_config.h"
 #include "patch/locale.h"
 #include "patch/stats_level.h"
 #endif
@@ -210,13 +211,19 @@ void VisCharSelectButtons::FreeBitmaps() {
 // 430850 (client: 43291c)
 void VisCharSelectButtons::LoadBitmaps() {
     this->FreeBitmaps();
-    this->buttons_bmp[0] = new CBmp64("graphics\\interface\\shop_druid\\ShopButton1.bmp");
+    const char* btn_dir = "graphics\\interface\\shop_druid\\";
+#ifdef A2CLIENT
+    if (tangar_cfg::IsA1Style()) {
+        btn_dir = "graphics\\interface\\";
+    }
+#endif
+    this->buttons_bmp[0] = new CBmp64((std::string(btn_dir) + "ShopButton1.bmp").c_str());
     g_mousept.Update();
-    this->buttons_bmp[1] = new CBmp64("graphics\\interface\\shop_druid\\ShopButton2.bmp");
+    this->buttons_bmp[1] = new CBmp64((std::string(btn_dir) + "ShopButton2.bmp").c_str());
     g_mousept.Update();
-    this->buttons_bmp[2] = new CBmp64("graphics\\interface\\shop_druid\\ShopButton3.bmp");
+    this->buttons_bmp[2] = new CBmp64((std::string(btn_dir) + "ShopButton3.bmp").c_str());
     g_mousept.Update();
-    this->buttons_bmp[3] = new CBmp64("graphics\\interface\\shop_druid\\ShopButton4.bmp");
+    this->buttons_bmp[3] = new CBmp64((std::string(btn_dir) + "ShopButton4.bmp").c_str());
     g_mousept.Update();
     this->bmp_area = new CBmp64("graphics\\interface\\chrgen\\ButtonsArea.bmp");
     g_mousept.Update();
@@ -1916,7 +1923,14 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
     if (mage_flag == 0) {
         this->bmp_mask = new CBmp256("graphics\\interface\\chrgen\\fighter\\mask.bmp");
         g_mousept.Update();
-        this->bmp_column = new CBmp64("graphics\\interface\\chrgen\\fighter\\column.bmp");
+        const char* fighter_col = "graphics\\interface\\chrgen\\fighter\\column.bmp";
+#ifdef A2CLIENT
+        if (tangar_cfg::IsA1Style() &&
+            FsIsRegularFile("data\\a1\\graphics\\interface\\chrgen\\fighter\\column_mp.bmp")) {
+            fighter_col = "graphics\\interface\\chrgen\\fighter\\column_mp.bmp";
+        }
+#endif
+        this->bmp_column = new CBmp64(fighter_col);
         g_mousept.Update();
         this->bmp_on[0] = new CBmp64("graphics\\interface\\chrgen\\fighter\\sword\\on.bmp");
         g_mousept.Update();
@@ -1966,7 +1980,14 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
     } else {
         this->bmp_mask = new CBmp256("graphics\\interface\\chrgen\\mag\\mask.bmp");
         g_mousept.Update();
-        this->bmp_column = new CBmp64("graphics\\interface\\chrgen\\mag\\column.bmp");
+        const char* mag_col = "graphics\\interface\\chrgen\\mag\\column.bmp";
+#ifdef A2CLIENT
+        if (tangar_cfg::IsA1Style() &&
+            FsIsRegularFile("data\\a1\\graphics\\interface\\chrgen\\mag\\column_mp.bmp")) {
+            mag_col = "graphics\\interface\\chrgen\\mag\\column_mp.bmp";
+        }
+#endif
+        this->bmp_column = new CBmp64(mag_col);
         g_mousept.Update();
         this->bmp_on[0] = new CBmp64("graphics\\interface\\chrgen\\mag\\fire\\on.bmp");
         g_mousept.Update();
@@ -2065,6 +2086,22 @@ void VisCharGenSkills::Draw() {
     if (this->parent_screen->active_flag != 0) {
         LockBackSurface();
         this->bmp_column->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+#ifdef A2CLIENT
+        if (tangar_cfg::IsA1Style()) {
+            if (this->bmp_roll_stats != nullptr) {
+                this->bmp_roll_stats->DrawSubRectMasked(screen_rect.left, screen_rect.top, 0, 0, 16, 238);
+            }
+            if (this->bmp_full_stats != nullptr) {
+                this->bmp_full_stats->DrawSubRectMasked(screen_rect.left, screen_rect.top + 238, 0, 0, 16, 242);
+            }
+            if (this->bmp_ru_over != nullptr) {
+                this->bmp_ru_over->DrawSubRectMasked(screen_rect.left + 304, screen_rect.top, 0, 0, 16, 238);
+            }
+            if (this->bmp_human_back != nullptr) {
+                this->bmp_human_back->DrawSubRectMasked(screen_rect.left + 304, screen_rect.top + 238, 0, 0, 16, 242);
+            }
+        }
+#endif
         for (int32_t i = 0; i < 4; i++) {
             int32_t state = this->slot_states[i];
             if (state == 1) {

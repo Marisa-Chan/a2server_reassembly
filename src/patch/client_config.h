@@ -54,6 +54,15 @@ extern bool original_menu;
 // or -original_menu on the CLI.
 bool IsOriginalMenu();
 
+// Allods 1 (Rage of Mages) look-and-feel: overlay data\a1\ assets, RoM1 cursor
+// hotspots, CharSelect button styling, retail A1 ring menu, and A1 music tracks
+// ("a1_style true" in allods2.cfg or -a1_style on the CLI; default false).
+extern bool a1_style;
+
+// True when A1 look-and-feel mode was requested via allods2.cfg ("a1_style true")
+// or -a1_style on the CLI.
+bool IsA1Style();
+
 // Automatically check and download client updates from GitHub before HAT login (default true).
 extern bool autoupdate;
 

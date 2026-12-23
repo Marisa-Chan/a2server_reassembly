@@ -348,6 +348,11 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
         out->original_menu = true;
         return true;
     }
+    if (k == "a1_style" || k == "a1-style") {
+        WarnUnexpectedValue(tok, "-a1_style", out);
+        out->a1_style = true;
+        return true;
+    }
     if (k == "presenter") {
         std::string name;
         if (ConsumeRequiredValue(argc, argv, index, tok, "-presenter", &name, &out->warnings)) {
@@ -585,6 +590,7 @@ void PrintCliUsage(FILE* stream) {
         "  --res:<W>x<H>              Set custom screen resolution (also --res=<W>x<H>)\n"
         "  -presenter <name>          Video presenter (auto, opengl, d3d11, d3d12, vulkan, software, rawgl12, rawgl3)\n"
         "  -original_menu             Use the original retail main menu\n"
+        "  -a1_style                  Use Allods 1 (Rage of Mages) UI, cursors, terrain & music\n"
         "  -hat <host[:port]>         HAT server address (default: hat.rom2.ru)\n"
         "  -delay <ms>                Startup delay in ms (1..60000)\n"
         "  -nomusic                   Disable music playback\n"

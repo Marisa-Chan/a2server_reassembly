@@ -16,6 +16,9 @@
 #ifndef A2EDITOR
 #include "patch/tangar_log.h"
 #endif
+#ifdef A2CLIENT
+#include "patch/client_config.h"
+#endif
 
 //6a6a20
 Resources Resources::ResFiles;
@@ -238,8 +241,18 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 #if defined(A2CLIENT) || defined(A2EDITOR)
     if (!TangarTestMapPath(buf)) {
         char dbuf[1024];
+        FatInfo* inf = nullptr;
+#ifdef A2CLIENT
+        if (tangar_cfg::IsA1Style()) {
+            _snprintf(dbuf, sizeof(dbuf), "data\\a1\\%s", buf);
+            inf = this->GetFatInfo(dbuf);
+            if (inf != nullptr) {
+                return inf;
+            }
+        }
+#endif
         _snprintf(dbuf, sizeof(dbuf), "data\\patch\\%s", buf);
-        FatInfo* inf = this->GetFatInfo(dbuf);
+        inf = this->GetFatInfo(dbuf);
         if (inf != nullptr) {
             return inf;
         }

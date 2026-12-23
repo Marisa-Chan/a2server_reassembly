@@ -53,6 +53,31 @@ static const int32_t s_MainMenuLabelRects[8][4] = {
     {0x144, 0xEC, 0xEC, 0x98}, {0x140, 0x110, 0xD4, 0x8C},
 };
 
+#ifdef A2CLIENT
+// RoM 1 (Allods 1) main menu button layouts from ROM.EXE (hover 0x198ed8, pressed 0x198f58).
+static const int32_t s_A1MainMenuButtonRects[8][4] = {
+    {112, 64, 212, 136}, {84, 88, 236, 148},  {84, 236, 236, 152},  {112, 276, 212, 136},
+    {320, 60, 212, 140}, {324, 88, 236, 148}, {324, 236, 236, 152}, {324, 276, 208, 136},
+};
+static const int32_t s_A1MainMenuPressedRects[8][4] = {
+    {116, 64, 208, 138}, {88, 88, 236, 152},  {88, 236, 236, 152},  {116, 272, 208, 140},
+    {320, 64, 212, 140}, {324, 88, 232, 152}, {324, 236, 236, 152}, {320, 272, 212, 140},
+};
+
+static bool HasA1LocaleMainMenu() {
+    const char* lang = tangar_cfg::z_russian ? "ru" : "en";
+    std::string path = StrFormat("data\\a1\\locale\\%s\\graphics\\mainmenu\\menu_.bmp", lang);
+    return FsIsRegularFile(path.c_str());
+}
+
+static bool UseA1MainMenu() {
+    if (!tangar_cfg::IsA1Style()) {
+        return false;
+    }
+    return HasA1LocaleMainMenu() || FsIsRegularFile("data\\a1\\main\\graphics\\mainmenu\\menu_.bmp");
+}
+#endif
+
 char g_EmptyStrLoadHint[4]; //659a4c "" hint string of the mission-failed load button
 char g_EmptyStrRetryHint[4]; //659a50 "" hint string of the mission-failed retry button
 
@@ -2985,15 +3010,17 @@ void VisMainMenu::Draw() {
     this->bmp_menu->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     if (this->bmp_active_button != nullptr) {
         this->bmp_active_button->Draw(this->rect_active_button.left, this->rect_active_button.top, 0, 0, 0);
-        if (this->active_button >= 0) {
+        if (this->active_button >= 0 && this->bmp_labels[this->active_button] != nullptr) {
             this->bmp_labels[this->active_button]->Draw(screen_rect.left + 0xE8, screen_rect.top + 200, 0, 0, 0);
         }
     } else {
-        if (this->over_button >= 0) {
+        if (this->over_button >= 0 && this->bmp_labels[this->over_button] != nullptr) {
             this->bmp_labels[this->over_button]->Draw(screen_rect.left + 0xE8, screen_rect.top + 200, 0, 0, 0);
         }
     }
-    this->sprite->Draw(screen_rect.left + 0x1E0, screen_rect.top + 0x168, 0, 0, 0);
+    if (this->sprite != nullptr) {
+        this->sprite->Draw(screen_rect.left + 0x1E0, screen_rect.top + 0x168, 0, 0, 0);
+    }
     UnlockBackSurface();
 }
 
@@ -3111,14 +3138,22 @@ void VisMainMenu::OnCreate() {
     this->sprite = nullptr;
     this->rect_buttons.clear();
     this->rect_labels.clear();
+    const int32_t (*btn_rects)[4] = s_MainMenuButtonRects;
+    const int32_t (*lbl_rects)[4] = s_MainMenuLabelRects;
+#ifdef A2CLIENT
+    if (UseA1MainMenu()) {
+        btn_rects = s_A1MainMenuButtonRects;
+        lbl_rects = s_A1MainMenuPressedRects;
+    }
+#endif
     for (int32_t i = 0; i < 8; i++) {
-        r.SetRect(top_left.x + s_MainMenuButtonRects[i][0], top_left.y + s_MainMenuButtonRects[i][1],
-            top_left.x + s_MainMenuButtonRects[i][0] + s_MainMenuButtonRects[i][2],
-            top_left.y + s_MainMenuButtonRects[i][1] + s_MainMenuButtonRects[i][3]);
+        r.SetRect(top_left.x + btn_rects[i][0], top_left.y + btn_rects[i][1],
+            top_left.x + btn_rects[i][0] + btn_rects[i][2],
+            top_left.y + btn_rects[i][1] + btn_rects[i][3]);
         this->rect_buttons.push_back(r);
-        r.SetRect(top_left.x + s_MainMenuLabelRects[i][0], top_left.y + s_MainMenuLabelRects[i][1],
-            top_left.x + s_MainMenuLabelRects[i][0] + s_MainMenuLabelRects[i][2],
-            top_left.y + s_MainMenuLabelRects[i][1] + s_MainMenuLabelRects[i][3]);
+        r.SetRect(top_left.x + lbl_rects[i][0], top_left.y + lbl_rects[i][1],
+            top_left.x + lbl_rects[i][0] + lbl_rects[i][2],
+            top_left.y + lbl_rects[i][1] + lbl_rects[i][3]);
         this->rect_labels.push_back(r);
     }
     this->disable_mask = 0;
@@ -3217,7 +3252,15 @@ void VisMainMenu::UpdateButtonState(uint32_t wparam, Point mouse) {
         }
     } else if (this->over_button == this->pressed_button) {
         this->bmp_active_button = this->bmp_pressed[this->pressed_button];
+#ifdef A2CLIENT
+        if (UseA1MainMenu()) {
+            this->rect_active_button = this->rect_labels[this->pressed_button];
+        } else {
+            this->rect_active_button = this->rect_buttons[this->pressed_button];
+        }
+#else
         this->rect_active_button = this->rect_buttons[this->pressed_button];
+#endif
         this->active_button = this->pressed_button;
     }
     if ((((uint8_t)this->disable_mask) & (1u << (this->over_button & 0x1f))) != 0) {
@@ -3278,6 +3321,24 @@ void VisMainMenu::LoadGraphics() {
     std::string str;
     this->FreeGraphics();
 #ifdef A2CLIENT
+    if (UseA1MainMenu()) {
+        const bool use_locale = HasA1LocaleMainMenu();
+        this->bmp_menu_mask = new CBmp256(use_locale ? tangar_locale::gfx_menu_mask : "main\\graphics\\MainMenu\\MenuMask.bmp");
+        g_mousept.Update();
+        this->bmp_menu = new CBmp64(use_locale ? tangar_locale::gfx_menu : "main\\graphics\\MainMenu\\menu_.bmp");
+        g_mousept.Update();
+        for (int32_t i = 0; i < 8; i++) {
+            str = StrFormat(use_locale ? tangar_locale::gfx_button_p_fmt : "main\\graphics\\MainMenu\\button%dp.bmp", i + 1);
+            this->bmp_pressed.push_back(new CBmp64(str.c_str()));
+            g_mousept.Update();
+            str = StrFormat(use_locale ? tangar_locale::gfx_button_fmt : "main\\graphics\\MainMenu\\button%d.bmp", i + 1);
+            this->bmp_button.push_back(new CBmp64(str.c_str()));
+            g_mousept.Update();
+            this->bmp_labels.push_back(nullptr);
+        }
+        this->bmp_active_button = nullptr;
+        return;
+    }
     this->bmp_menu_mask = new CBmp256(ResolveMainMenuAsset(tangar_locale::gfx_menu_mask, "MenuMask.bmp").c_str());
     g_mousept.Update();
     this->bmp_menu = new CBmp64(ResolveMainMenuAsset(tangar_locale::gfx_menu, "menu_.bmp").c_str());
