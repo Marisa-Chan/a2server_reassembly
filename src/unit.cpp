@@ -3090,8 +3090,18 @@ static uint32_t FighterWeaponExperience(const Unit* unit, uint32_t exp, int weap
         share = share * 3 / 2;
     }
 
-    // Add 7% per circle (circle 0..7)
-    share += 700 * circle::Circle(unit);
+    // Circle bonus, first half: +3.5% per current circle (0..7)
+    share += 350 * circle::Circle(unit);
+    // Player data that stores completed circles
+    const PlayerInfo* info = unit->pOwner != nullptr ? PI_Get(unit->pOwner) : nullptr;
+    // Skip if the unit has no player data
+    if (info != nullptr) {
+        // Check circles 1..7
+        for (int i = 0; i < 7; ++i) {
+            // Second half: +3.5% for each completed circle, any order
+            if ((info->CompletedCircles & (1u << i)) != 0) share += 350;
+        }
+    }
 
     // Take that share of the XP, rounded up (never more than exp)
     return static_cast<uint32_t>((static_cast<uint64_t>(exp) * share + 9999) / 10000);
