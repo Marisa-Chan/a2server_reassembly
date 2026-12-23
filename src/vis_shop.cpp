@@ -5,6 +5,8 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -190,6 +192,12 @@ void VisShop::DrawBackground(Rect* rect) {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->dialog_active != 0) {
+        // rawgl3: чёрная заливка фона — в CPU-пути key-color (прозрачна при
+        // композитинге), в GUI-слое дала бы непрозрачный чёрный; GUI-FBO
+        // очищается в BeginGuiFrame. Пропускаем (паритет с разделами 23/26).
+        if (GetTerrainGL3().initialized()) {
+            return;
+        }
         LockBackSurface();
         FillRectColorSimple(screen_rect.left, screen_rect.top + 0x184, screen_rect.right + 0x1d0, screen_rect.bottom + 0x188, GetColorRGB(0, 0, 0));
         UnlockBackSurface();
@@ -944,7 +952,16 @@ void VisShop::DrawInfoPanelEdge() {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->dialog_active && this->select_info_panel) {
-        if (((VisCharInfo*)this->select_info_panel)->info_mode == 0) {
+        if (GetTerrainGL3().initialized()) {
+            // rawgl3: вызывается внутри GPU-прохода VisInvExtBase::Draw (GUI-слой) —
+            // левая кромка инфопанели через DrawBmpSubRectMasked (ключ 0).
+            SpriteGL3& spr = GetSpriteGL3();
+            if (((VisCharInfo*)this->select_info_panel)->info_mode == 0) {
+                spr.DrawBmpSubRectMasked(g_bmp_textbackl, screen_rect.left + 0x1D0, screen_rect.top + 0xEE, 0, 0, 0x10, 0xF2);
+            } else {
+                spr.DrawBmpSubRectMasked(g_bmp_humanbackl, screen_rect.left + 0x1D0, screen_rect.top + 0xEE, 0, 0, 0x10, 0xF2);
+            }
+        } else if (((VisCharInfo*)this->select_info_panel)->info_mode == 0) {
             g_bmp_textbackl->DrawSubRectMasked(screen_rect.left + 0x1D0, screen_rect.top + 0xEE, 0, 0, 0x10, 0xF2);
         } else {
             g_bmp_humanbackl->DrawSubRectMasked(screen_rect.left + 0x1D0, screen_rect.top + 0xEE, 0, 0, 0x10, 0xF2);
@@ -1037,6 +1054,60 @@ void VisShopCompass::Draw() {
                 this->FreeNoFrames();
             }
         }
+    }
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: компас → GUI-слой. frame_sprite (CSprite256) → DrawSprite;
+        // bkg/direction/fwd/ret/trigger/idle (CBmp64, непрозрачный) → DrawBmpSubRect;
+        // диалог подтверждения: ShadowRect → полупрозрачный чёрный оверлей,
+        // текст g_font2 → GPU-ветка шрифта.
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        const int32_t prev_gpu_text = g_GpuText;
+        g_GpuText = 1;
+
+        if (this->frame_sprite != nullptr) {
+            spr.DrawSprite(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, this->frame_sprite, nullptr, 0, false);
+        }
+        if (this->bkg_bmp != nullptr) {
+            spr.DrawBmpSubRect(this->bkg_bmp, topleft.x + this->rect.left + 5, topleft.y + this->rect.top + 8, 0, 0, this->bkg_bmp->GetWidth(0), this->bkg_bmp->GetHeight(0));
+        }
+        for (int32_t i = 0; i < 4; i++) {
+            if ((this->state & (1 << i)) != 0 && this->direction_frames[i][this->dir_frm[i]] != nullptr) {
+                CBmp64* df = this->direction_frames[i][this->dir_frm[i]];
+                spr.DrawBmpSubRect(df, topleft.x + this->inner_rects[i].left, topleft.y + this->inner_rects[i].top, 0, 0, df->GetWidth(0), df->GetHeight(0));
+            }
+        }
+        if (this->state & 0x10) {
+            spr.DrawBmpSubRect(this->trigger_bmp, topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, this->trigger_bmp->GetWidth(0), this->trigger_bmp->GetHeight(0));
+        } else if (this->state & 0x20) {
+            spr.DrawBmpSubRect(this->fwd_frames[this->center_frm], topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, this->fwd_frames[this->center_frm]->GetWidth(0), this->fwd_frames[this->center_frm]->GetHeight(0));
+        } else if (this->state & 0x40) {
+            spr.DrawBmpSubRect(this->ret_frames[this->center_frm], topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, this->ret_frames[this->center_frm]->GetWidth(0), this->ret_frames[this->center_frm]->GetHeight(0));
+        } else if (this->idle_bmp != nullptr) {
+            spr.DrawBmpSubRect(this->idle_bmp, topleft.x + this->rect.left + 0x71, topleft.y + this->rect.top + 0x70, 0, 0, this->idle_bmp->GetWidth(0), this->idle_bmp->GetHeight(0));
+        }
+        if (this->state & 0x80) {
+            Point pt(g_mousept.GetX(), g_mousept.GetY());
+            Rect dlg_rect(pt.x + this->confirm_rect.left, pt.y + this->confirm_rect.top, pt.x + this->confirm_rect.right, pt.y + this->confirm_rect.bottom);
+            // CPU ShadowRect(dlg_rect, char_selected=8): затемнение фона диалога.
+            spr.DrawRect(dlg_rect.left, dlg_rect.top, dlg_rect.Width(), dlg_rect.Height(), GetColorRGB(0, 0, 0), 0.5f);
+            g_font2->DrawTxt(pt.x + this->confirm_rect.left + this->confirm_rect.Width() / 2, pt.y + this->confirm_rect.top + 5, TxtFile::AllLines[0x4F], CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
+            g_font2->DrawTxt(pt.x + this->confirm_rect.left + this->confirm_rect.Width() / 2, pt.y + this->confirm_rect.top + 0xF, TxtFile::AllLines[0x50], CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
+            Rect yes_rect = this->confirm_yes_rect + this->confirm_rect.TopLeft() + pt;
+            uint16_t* color = yes_rect.PtInRect(pt) ? clrsh_DullGold : clrsh_ShockingBlack;
+            g_font2->DrawTxt(yes_rect.left + yes_rect.Width() / 2, yes_rect.top + 1, "Yes", CGameFont::ALIGN_HCENTER, color);
+            Rect no_rect = this->confirm_no_rect + this->confirm_rect.TopLeft() + pt;
+            color = no_rect.PtInRect(pt) ? clrsh_DullGold : clrsh_ShockingBlack;
+            g_font2->DrawTxt(no_rect.left + no_rect.Width() / 2, no_rect.top + 1, "No", CGameFont::ALIGN_HCENTER, color);
+        }
+
+        g_GpuText = prev_gpu_text;
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        CVisualObject::Draw();
+        return;
     }
     LockBackSurface();
     if (this->frame_sprite != nullptr) {
@@ -1377,6 +1448,48 @@ void VisShopCompassDruid::Draw() {
             }
         }
     }
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: компас druid → GUI-слой (те же bmp, что и CPU-путь ниже).
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+
+        if (this->frame_sprite != nullptr) {
+            spr.DrawSprite(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, this->frame_sprite, nullptr, 0, false);
+        }
+        if (this->bkg_bmp != nullptr) {
+            spr.DrawBmpSubRect(this->bkg_bmp, topleft.x + this->rect.left + 5, topleft.y + this->rect.top + 8, 0, 0, this->bkg_bmp->GetWidth(0), this->bkg_bmp->GetHeight(0));
+        }
+        if (this->category_bmp != nullptr && this->IsDruidShopAvailable() != 0) {
+            if (this->shop->select_category == 3) {
+                spr.DrawBmpSubRect(this->sel_goods_bmp, topleft.x + this->rect.left + 0x5D, topleft.y + this->rect.top + 0xAC, 0, 0, this->sel_goods_bmp->GetWidth(0), this->sel_goods_bmp->GetHeight(0));
+            } else {
+                spr.DrawBmpSubRect(this->category_bmp, topleft.x + this->rect.left + 0x5D, topleft.y + this->rect.top + 0xAC, 0, 0, this->category_bmp->GetWidth(0), this->category_bmp->GetHeight(0));
+            }
+        }
+        if (this->shop->select_category == 0) {
+            spr.DrawBmpSubRect(this->armor_bmp, topleft.x + this->rect.left + 5, topleft.y + this->rect.top + 0x70, 0, 0, this->armor_bmp->GetWidth(0), this->armor_bmp->GetHeight(0));
+        }
+        if (this->shop->select_category == 1) {
+            spr.DrawBmpSubRect(this->magic_bmp, topleft.x + this->rect.left + 5, topleft.y + this->rect.top + 0x34, 0, 0, this->magic_bmp->GetWidth(0), this->magic_bmp->GetHeight(0));
+        }
+        if (this->shop->select_category == 2) {
+            spr.DrawBmpSubRect(this->potions_bmp, topleft.x + this->rect.left + 0x79, topleft.y + this->rect.top + 0x24, 0, 0, this->potions_bmp->GetWidth(0), this->potions_bmp->GetHeight(0));
+        }
+        if ((this->state & 0x30) == 0) {
+            if (this->idle_bmp != nullptr) {
+                spr.DrawBmpSubRect(this->idle_bmp, topleft.x + this->rect.left + 0xC5, topleft.y + this->rect.top + 0x5C, 0, 0, this->idle_bmp->GetWidth(0), this->idle_bmp->GetHeight(0));
+            }
+        } else if (this->trigger_bmp != nullptr) {
+            spr.DrawBmpSubRect(this->trigger_bmp, topleft.x + this->rect.left + 0xC5, topleft.y + this->rect.top + 0x5C, 0, 0, this->trigger_bmp->GetWidth(0), this->trigger_bmp->GetHeight(0));
+        }
+
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        CVisualObject::Draw();
+        return;
+    }
     LockBackSurface();
     if (this->frame_sprite != nullptr) {
         this->frame_sprite->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
@@ -1604,6 +1717,49 @@ void VisShopCompassKaarg::Draw() {
                 this->wpn_tail_frame = 0;
             }
         }
+    }
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: компас kaarg → GUI-слой (те же bmp, что и CPU-путь ниже).
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+
+        if (this->frame_sprite != nullptr) {
+            spr.DrawSprite(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, this->frame_sprite, nullptr, 0, false);
+        }
+        if (this->bkg_bmp != nullptr) {
+            spr.DrawBmpSubRect(this->bkg_bmp, topleft.x + this->rect.left + 5, topleft.y + this->rect.top + 8, 0, 0, this->bkg_bmp->GetWidth(0), this->bkg_bmp->GetHeight(0));
+        }
+        if (this->shop->select_category == 0) {
+            spr.DrawBmpSubRect(this->armor_bmp, topleft.x + this->rect.left + 5, topleft.y + this->rect.top + 8, 0, 0, this->armor_bmp->GetWidth(0), this->armor_bmp->GetHeight(0));
+        }
+        if (this->shop->select_category == 1) {
+            spr.DrawBmpSubRect(this->magic_bmp, topleft.x + this->rect.left + 0x31, topleft.y + this->rect.top + 0x48, 0, 0, this->magic_bmp->GetWidth(0), this->magic_bmp->GetHeight(0));
+        }
+        if (this->shop->select_category == 2) {
+            spr.DrawBmpSubRect(this->scrolls_bmp, topleft.x + this->rect.left + 0x31, topleft.y + this->rect.top + 8, 0, 0, this->scrolls_bmp->GetWidth(0), this->scrolls_bmp->GetHeight(0));
+        }
+        if (this->shop->select_category == 3) {
+            spr.DrawBmpSubRect(this->weapons_bmp, topleft.x + this->rect.left + 0x99, topleft.y + this->rect.top + 8, 0, 0, this->weapons_bmp->GetWidth(0), this->weapons_bmp->GetHeight(0));
+        }
+        if ((this->state & 0x30) == 0) {
+            if (this->idle_bmp != nullptr) {
+                spr.DrawBmpSubRect(this->idle_bmp, topleft.x + this->rect.left + 0x7D, topleft.y + this->rect.top + 0x74, 0, 0, this->idle_bmp->GetWidth(0), this->idle_bmp->GetHeight(0));
+            }
+        } else if (this->trigger_bmp != nullptr) {
+            spr.DrawBmpSubRect(this->trigger_bmp, topleft.x + this->rect.left + 0x7D, topleft.y + this->rect.top + 0x74, 0, 0, this->trigger_bmp->GetWidth(0), this->trigger_bmp->GetHeight(0));
+        }
+        if (this->shop->select_category == 3) {
+            spr.DrawBmpSubRect(this->wpn_tail_frames[this->tail_frame], topleft.x + this->rect.left + 0xC1, topleft.y + this->rect.top + 0xCC, 0, 0, this->wpn_tail_frames[this->tail_frame]->GetWidth(0), this->wpn_tail_frames[this->tail_frame]->GetHeight(0));
+        } else {
+            spr.DrawBmpSubRect(this->tail_frames[this->tail_frame], topleft.x + this->rect.left + 0xC1, topleft.y + this->rect.top + 0xCC, 0, 0, this->tail_frames[this->tail_frame]->GetWidth(0), this->tail_frames[this->tail_frame]->GetHeight(0));
+        }
+
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        CVisualObject::Draw();
+        return;
     }
     LockBackSurface();
     if (this->frame_sprite != nullptr) {
@@ -2085,6 +2241,100 @@ void VisShopButtons::Draw() {
         return;
     }
     if (this->button_bmps[0] == nullptr || this->button_bmps[1] == nullptr || this->button_bmps[2] == nullptr || this->button_bmps[3] == nullptr || this->menu_bmp == nullptr) {
+        return;
+    }
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: кнопки магазина → GUI-слой. menu_bmp/button_bmps (CBmp64, ключ 0)
+        // → DrawBmpSubRectMasked; текст g_font4 (CSpriteFont16a) → GPU-ветка шрифта
+        // (pal — указатель палитры, передаётся в DrawGlyph16 напрямую).
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        const int32_t prev_gpu_text = g_GpuText;
+        g_GpuText = 1;
+
+        spr.DrawBmpSubRectMasked(this->menu_bmp, topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->rect.Width(), this->rect.Height());
+        uint16_t* pal;
+        if (this->hovered_btn == 0) {
+            pal = palette_paris_daisy->GetPalette(0);
+        } else {
+            pal = palette_husk->GetPalette(0);
+        }
+        str = TxtFile::AllLines[0x48];
+        g_font4->DrawTxt(topleft.x + this->outer_rects[0].left + this->outer_rects[0].Width() / 2, topleft.y + this->outer_rects[0].top + 6 + this->outer_rects[0].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        str = StrFormat("%d", this->shop->current_gold);
+        InsertThousandsSeparators(&str);
+        g_font4->DrawTxt(topleft.x + this->outer_rects[0].left + this->outer_rects[0].Width() / 2, topleft.y + this->outer_rects[0].top - 2 + this->outer_rects[0].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        if (this->hovered_btn == 1) {
+            pal = palette_paris_daisy->GetPalette(0);
+        } else {
+            pal = palette_husk->GetPalette(0);
+        }
+        str = TxtFile::AllLines[0x46];
+        g_font4->DrawTxt(topleft.x + this->outer_rects[1].left + this->outer_rects[1].Width() / 2, topleft.y + this->outer_rects[1].top + 6 + this->outer_rects[1].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        str = StrFormat("%d", this->shop->buy_gold);
+        InsertThousandsSeparators(&str);
+        g_font4->DrawTxt(topleft.x + this->outer_rects[1].left + this->outer_rects[1].Width() / 2, topleft.y + this->outer_rects[1].top - 2 + this->outer_rects[1].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        if (this->hovered_btn == 2) {
+            pal = palette_paris_daisy->GetPalette(0);
+        } else {
+            pal = palette_husk->GetPalette(0);
+        }
+        str = TxtFile::AllLines[0x47];
+        g_font4->DrawTxt(topleft.x + this->outer_rects[2].left + this->outer_rects[2].Width() / 2, topleft.y + this->outer_rects[2].top + 8 + this->outer_rects[2].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        str = StrFormat("%d", this->shop->sell_gold);
+        InsertThousandsSeparators(&str);
+        g_font4->DrawTxt(topleft.x + this->outer_rects[2].left + this->outer_rects[2].Width() / 2, topleft.y + this->outer_rects[2].top + this->outer_rects[2].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        if (this->hovered_btn == 3) {
+            pal = palette_paris_daisy->GetPalette(0);
+        } else {
+            pal = palette_husk->GetPalette(0);
+        }
+        str = TxtFile::AllLines[0x49];
+        g_font4->DrawTxt(topleft.x + this->outer_rects[3].left + this->outer_rects[3].Width() / 2, topleft.y + this->outer_rects[3].top + 6 + this->outer_rects[3].Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        str = StrFormat("%d", this->shop->result_gold);
+        InsertThousandsSeparators(&str);
+        g_font4->DrawTxt(topleft.x + this->outer_rects[3].left + this->outer_rects[3].Width() / 2, topleft.y + this->outer_rects[3].top - 2 + this->outer_rects[3].Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+        if (this->hovered_btn >= 0 && this->pressed_btn >= 0 && this->pressed_btn == this->hovered_btn) {
+            Rect& rect = this->outer_rects[this->hovered_btn];
+            spr.DrawBmpSubRectMasked(this->button_bmps[this->hovered_btn], topleft.x + rect.left, topleft.y + rect.top, 0, 0, rect.Width(), rect.Height());
+            pal = palette_paris_daisy->GetPalette(0);
+            switch (this->hovered_btn) {
+            case 0:
+                str = TxtFile::AllLines[0x48];
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                str = StrFormat("%d", this->shop->current_gold);
+                InsertThousandsSeparators(&str);
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                break;
+            case 1:
+                str = TxtFile::AllLines[0x46];
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                str = StrFormat("%d", this->shop->buy_gold);
+                InsertThousandsSeparators(&str);
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                break;
+            case 2:
+                str = TxtFile::AllLines[0x47];
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 9 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                str = StrFormat("%d", this->shop->sell_gold);
+                InsertThousandsSeparators(&str);
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                break;
+            case 3:
+                str = TxtFile::AllLines[0x49];
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top + 7 + rect.Height() / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                str = StrFormat("%d", this->shop->result_gold);
+                InsertThousandsSeparators(&str);
+                g_font4->DrawTxt(topleft.x + rect.left + rect.Width() / 2, topleft.y + rect.top - 1 + rect.Height() * 3 / 4, str.c_str(), CGameFont::ALIGN_CENTER, pal);
+                break;
+            }
+        }
+
+        g_GpuText = prev_gpu_text;
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
         return;
     }
     LockBackSurface();

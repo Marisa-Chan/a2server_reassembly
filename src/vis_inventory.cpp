@@ -1178,6 +1178,112 @@ void VisInvExtBase::Draw() {
         draw_count = total_cells;
     }
 
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: ячейки → GUI-слой (gui_fbo). Паритет с CPU-циклом ниже:
+        // backinv/backinvg/backinvs (CBmp64, непрозрачный Blit16) → DrawBmpSubRect;
+        // g_ca16_money (CA16) и spr_cells (CSprite256) → DrawSprite; cost-метка
+        // (CBmp64, ключ 0) → DrawBmpSubRectMasked (DrawBrightened для CBmp64 —
+        // no-op базового класса, пропускается); текст g_font2 → GPU-ветка шрифта.
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        const int32_t prev_gpu_text = g_GpuText;
+        g_GpuText = 1;
+
+        this->TickCellAnims();
+
+        for (int32_t i = 0; i < total_cells; i++) {
+            Point pos(this->cell_rects[i].left + off_x, this->cell_rects[i].top + off_y);
+            if (i >= draw_count) {
+                continue;
+            }
+            if (this->cell_update_counter[i] == 0) {
+                continue;
+            }
+            TokenEntry* entry = (*this->grid_source)[i + *this->visible_startref];
+            if (entry->IsEmpty() != 0) {
+                if (shop->gameplay != nullptr) {
+                    entry->count = shop->gameplay->my_main_unit->gold;
+                }
+                spr.DrawBmpSubRect(g_bmp_backinv, pos.x, pos.y + 1, 0, 0, g_bmp_backinv->GetWidth(0), g_bmp_backinv->GetHeight(0));
+                spr.DrawSprite(pos.x, pos.y + 1, 0, g_ca16_money, nullptr, 0, false);
+            } else if (entry->IsDepleted() != 0) {
+                spr.DrawBmpSubRect(shop->bmp_backinvg, pos.x, pos.y + 1, 0, 0, shop->bmp_backinvg->GetWidth(0), shop->bmp_backinvg->GetHeight(0));
+            } else {
+                CUnit* unit = shop->selected_units[shop->select_index];
+                int32_t compatible = unit->IsItemRestricted(entry);
+                if (entry->slot_code >= 5 && entry->slot_code <= 8) {
+                    int32_t price = entry->GetAttribute(1);
+                    if (shop->current_gold < price || compatible == 0) {
+                        spr.DrawBmpSubRect(shop->bmp_backinvg, pos.x, pos.y + 1, 0, 0, shop->bmp_backinvg->GetWidth(0), shop->bmp_backinvg->GetHeight(0));
+                    } else {
+                        spr.DrawBmpSubRect(shop->bmp_backinvs, pos.x, pos.y + 1, 0, 0, shop->bmp_backinvs->GetWidth(0), shop->bmp_backinvs->GetHeight(0));
+                    }
+                } else {
+                    if (compatible != 0) {
+                        spr.DrawBmpSubRect(g_bmp_backinv, pos.x, pos.y + 1, 0, 0, g_bmp_backinv->GetWidth(0), g_bmp_backinv->GetHeight(0));
+                    } else {
+                        spr.DrawBmpSubRect(shop->bmp_backinvg, pos.x, pos.y + 1, 0, 0, shop->bmp_backinvg->GetWidth(0), shop->bmp_backinvg->GetHeight(0));
+                    }
+                }
+                CSprite256* sprite = this->spr_cells[i];
+                spr.DrawSprite(pos.x, pos.y + 1, 0, sprite, nullptr, 0, false);
+                if (entry->flg & 0x20) {
+                    this->DrawGlowTrailGPU(pos.x, pos.y + 1, i);
+                }
+            }
+
+            entry = (*this->grid_source)[i + *this->visible_startref];
+            if (entry->count > 1) {
+                Point bottom_right(this->cell_rects[i].right + off_x, this->cell_rects[i].bottom + off_y);
+                std::string text;
+                text = StrFormat("%d", entry->count);
+                InsertThousandsSeparators(&text);
+                g_font2->DrawTextWithShadow(pos.x + 10, bottom_right.y - 15, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+            }
+
+            entry = (*this->grid_source)[i + *this->visible_startref];
+            if (entry->IsEmpty() == 0 && entry->IsDepleted() == 0) {
+                Point cost_pos(this->cell_rects[i].right + off_x, this->cell_rects[i].top + off_y + 1);
+                std::vector<CBmp64*>* cost_arr;
+                if (entry->slot_code == 2) {
+                    cost_arr = &shop->bmp_cost_medium;
+                } else {
+                    cost_arr = &shop->bmp_cost_small;
+                }
+                int32_t digits = (int32_t)log10((double)entry->GetAttribute(1));
+                if (digits > (IntSize(*cost_arr) - 1)) {
+                    digits = (IntSize(*cost_arr) - 1);
+                }
+                CBmp64* cost_bmp = (*cost_arr)[digits];
+                // the tag is right-anchored: shift left by its width before drawing
+                cost_pos.x -= cost_bmp->GetWidth(0);
+                int32_t bmp_w = cost_bmp->GetWidth(0);
+                int32_t bmp_h = cost_bmp->GetHeight(0);
+                spr.DrawBmpSubRectMasked(cost_bmp, cost_pos.x, cost_pos.y, 0, 0, bmp_w, bmp_h);
+                int32_t amount;
+                if (entry->slot_code == 2) {
+                    amount = (entry->GetAttribute(1) + 1) / 2;
+                } else {
+                    amount = entry->GetAttribute(1);
+                }
+                std::string cost_text;
+                cost_text = StrFormat("%d", amount);
+                InsertThousandsSeparators(&cost_text);
+                g_font2->DrawTextWithShadow(cost_pos.x - 6 + cost_bmp->GetWidth(0), cost_pos.y, cost_text.c_str(), CGameFont::ALIGN_RIGHT, clrsh_DullGold, 1);
+            }
+        }
+
+        shop->DrawInfoPanelEdge();
+
+        g_GpuText = prev_gpu_text;
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        shop->dirty |= 0x40;
+        return;
+    }
+
     LockBackSurface();
     this->TickCellAnims();
 
@@ -1663,6 +1769,45 @@ void VisShopShelfGrid::Draw() {
         return;
     }
 
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: рамка полки → GUI-слой; ячейки рисует VisInvExtBase::Draw
+        // (отдельный GPU-проход); стрелки — поверх (паритет порядка CPU).
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        spr.DrawBmpSubRect(this->shop_inv, topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->shop_inv->GetWidth(0), this->shop_inv->GetHeight(0));
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+
+        VisInvExtBase::Draw();
+
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        if (*this->visible_startref > 0) {
+            Point pos(g_mousept.GetX(), g_mousept.GetY());
+            Rect rc = this->up_arrow_rect;
+            rc.OffsetRect(topleft.x, topleft.y);
+            CBmp64* abmp = rc.PtInRect(pos) ? this->arrow1 : this->arrow3;
+            if (abmp != nullptr) {
+                spr.DrawBmpSubRect(abmp, topleft.x + 0x2E, topleft.y, 0, 0, abmp->GetWidth(0), abmp->GetHeight(0));
+            }
+        }
+        if (IntSize(*this->grid_source) - *this->visible_startref > this->visible_columns * this->visible_rows) {
+            Point pos(g_mousept.GetX(), g_mousept.GetY());
+            Rect rc = this->down_arrow_rect;
+            rc.OffsetRect(topleft.x, topleft.y);
+            CBmp64* abmp = rc.PtInRect(pos) ? this->arrow2 : this->arrow4;
+            if (abmp != nullptr) {
+                spr.DrawBmpSubRect(abmp, topleft.x + 0x2E, topleft.y + 0x10F, 0, 0, abmp->GetWidth(0), abmp->GetHeight(0));
+            }
+        }
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        return;
+    }
+
     LockBackSurface();
     this->shop_inv->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
     UnlockBackSurface();
@@ -2089,6 +2234,56 @@ void VisShopBagGrid::Draw() {
         return;
     }
 
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: рамка сумки → GUI-слой; ячейки — VisInvExtBase::Draw; стрелки
+        // (g_bmp_invarrow*, ключ 0) поверх. Паритет порядка и null-quirks CPU.
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        spr.DrawBmpSubRectMasked(g_bmp_invframe, topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->rect.Width(), this->rect.Height());
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+
+        VisInvExtBase::Draw();
+
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        if (*this->visible_startref > 0) {
+            Point pos(g_mousept.GetX(), g_mousept.GetY());
+            Rect rc = this->up_arrow_rect;
+            rc.OffsetRect(topleft.x, topleft.y);
+            // CPU-quirk: hover проверяет invarrow1, но рисует invarrow3 (и наоборот).
+            if (rc.PtInRect(pos)) {
+                if (g_bmp_invarrow1 != nullptr) {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow3, topleft.x, topleft.y + 0x188, 0, 0, 0x20, 0x58);
+                }
+            } else {
+                if (g_bmp_invarrow3 != nullptr) {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow1, topleft.x, topleft.y + 0x188, 0, 0, 0x20, 0x58);
+                }
+            }
+        }
+        if (IntSize(*this->grid_source) - *this->visible_startref > this->visible_columns * this->visible_rows) {
+            Point pos(g_mousept.GetX(), g_mousept.GetY());
+            Rect rc = this->down_arrow_rect;
+            rc.OffsetRect(topleft.x, topleft.y);
+            if (rc.PtInRect(pos)) {
+                if (g_bmp_invarrow2 != nullptr) {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow4, topleft.x + 0x1B0, topleft.y + 0x188, 0, 0, 0x20, 0x58);
+                }
+            } else {
+                if (g_bmp_invarrow4 != nullptr) {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow2, topleft.x + 0x1B0, topleft.y + 0x188, 0, 0, 0x20, 0x58);
+                }
+            }
+        }
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        return;
+    }
+
     LockBackSurface();
     g_bmp_invframe->DrawSubRectMasked(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->rect.Width(), this->rect.Height());
     UnlockBackSurface();
@@ -2481,6 +2676,20 @@ void VisShopBuyGrid::Draw() {
         return;
     }
     if (this->shoptable == nullptr) {
+        return;
+    }
+
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: стол покупки → GUI-слой; ячейки — VisInvExtBase::Draw.
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        spr.DrawBmpSubRectMasked(this->shoptable, topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->rect.Width(), this->rect.Height());
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+
+        VisInvExtBase::Draw();
         return;
     }
 

@@ -1005,7 +1005,11 @@ void SpriteGL3::DrawGlyph16(int32_t x, int32_t y, int32_t frame, CA16* spr,
     auto it = decoded_cache_16_.find(key);
     DecodedEntry16* entry = nullptr;
     if (it == decoded_cache_16_.end()) {
-        DecodedFrame16 fr = DecodeRle16ToRgba(spr, frame, clr16, 16u);
+        // RLE16-палитра font4 (CSpriteFont16a) — 16 блоков яркости × 256 = 4096
+        // записей; clut_index = (alpha_level << 8) | color_index ∈ [0, 4095].
+        // Лимит 16 отклонял все пиксели с alpha_level > 0 (clr565=0) → чёрный
+        // текст. 4096 соответствует неограниченному clr[clut_index] на CPU.
+        DecodedFrame16 fr = DecodeRle16ToRgba(spr, frame, clr16, 4096u);
         if (fr.width <= 0 || fr.height <= 0) return;
         int32_t ax, ay, aw, ah;
         UploadFrame16ToAtlas(fr, &ax, &ay, &aw, &ah);

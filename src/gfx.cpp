@@ -4660,6 +4660,7 @@ CBmp64::CBmp64(uint32_t w, uint32_t h) {
 
 // 4289f0 (client: 42ab40)
 CBmp64::~CBmp64() {
+    GetSpriteGL3().InvalidateBmp(this);
 }
 
 // 425e0c (client: 427d3a)
@@ -4843,6 +4844,9 @@ CSprite256::CSprite256(const CSprite256& b)
 
 // 4289a0 (client: 42aaf0)
 CSprite256::~CSprite256() {
+    // rawgl3: убрать декодированные кадры из кэша (адрес может быть
+    // переиспользован новым спрайтом с другим содержимым).
+    GetSpriteGL3().InvalidateSprite(this);
 }
 
 // 425210 (client: 427140)

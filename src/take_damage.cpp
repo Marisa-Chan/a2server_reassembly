@@ -5,6 +5,8 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -105,6 +107,27 @@ void __cdecl TakeDamage::AddDamage(std::vector<TakeDamage>* arr, const TakeDamag
 // 45ddf6 (client: 461a16)
 void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
     if (arr->empty()) {
+        return;
+    }
+
+    if (GetTerrainGL3().initialized()) {
+        // rawgl3: метки урона → terrain FBO (gameplay-слой): поверх юнитов, но
+        // под GUI (паритет с CPU — метки рисуются на поверхности мира, а не
+        // поверх панелей). g_font2 (CSpriteFont16) → GPU-ветка шрифта
+        // (g_GpuText=1): DrawTextWithShadow рисует тень (+shadow_dxy) и затем
+        // основной текст, оба через DrawGlyph8 в текущий render target.
+        GetSpriteGL3().SetRenderTarget(0); // terrain FBO
+        GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        const int32_t prev_gpu_text = g_GpuText;
+        g_GpuText = 1;
+        for (int i = 0; i < IntSize(*arr); i++) {
+            if ((*arr)[i].Draw() == 0) {
+                VecRemoveAt(*arr, i);
+                i--;
+            }
+        }
+        g_GpuText = prev_gpu_text;
+        GetSpriteGL3().EndFrame();
         return;
     }
 
