@@ -3050,32 +3050,51 @@ static int CompletedCircleBonusPercent(const Unit* unit) {
     return percent;
 }
 
-// +50% weapon experience: male warriors with axe or club,
-// amazons (female warriors) with pike or bow/crossbow.
-// Fighter weapon spheres: 1 sword, 2 axe, 3 club, 4 pike, 5 shooting.
-static bool HasWeaponExperienceBonus(const Unit* unit, int sphere) {
-    if (unit->typeId == unit_type::hero_fighter_male) {
-        return sphere == 2 || sphere == 3;
-    }
-    if (unit->typeId == unit_type::hero_fighter_female) {
-        return sphere == 4 || sphere == weapon_attack::shooting;
-    }
-    return false;
-}
+// Weapon XP per hit for a warrior/amazon.
+// Weapon numbers: 1 sword, 2 axe, 3 bludgeon, 4 pike, 5 bow.
+static uint32_t FighterWeaponExperience(const Unit* unit, uint32_t exp, int weapon, int main_weapon, int skill) {
+    const bool warrior = unit->typeId == unit_type::hero_fighter_male;
+    const bool amazon = unit->typeId == unit_type::hero_fighter_female;
+    // x1.5 bonus applies if skill is above 100 and the weapon is a bonus one
+    const bool bonus = skill > 100 &&
+        // warrior: axe or bludgeon
+        ((warrior && (weapon == 2 || weapon == 3)) ||
+         // amazon: pike or bow
+         (amazon && (weapon == 4 || weapon == weapon_attack::shooting)));
 
-// Warrior/ama weapon % experience multiplier
-// to compensate xtra resistances (vs vanilla)
-static uint32_t OffWeaponExperiencePercent(const Unit* unit, int sphere) {
-    if (unit->typeId != unit_type::hero_fighter_male && unit->typeId != unit_type::hero_fighter_female) {
-        return 100;
+    // Hit with the main weapon
+    if (weapon == main_weapon) {
+        // bonus: x1.5 rounded up; no bonus: full XP
+        return bonus ? exp + (exp + 1) / 2 : exp;
     }
-    switch (sphere) {
-        case 1: return 115; // blade
-        case 2: return 130; // axe
-        case 3: return 135; // bludgeon
-        case 4: return 120; // pike
-        default: return 100;
+    // Bow, while the main weapon is different
+    if (weapon == weapon_attack::shooting) {
+        // no penalty: full XP, but no x1.5 bonus
+        return exp;
     }
+
+    // From here: non-main sword, axe, bludgeon or pike only.
+    // share: part of the XP to give; 10000 = 100%, 4500 = 45%
+    // Start with 45% (sword), changed below for other weapons
+    uint32_t share = 4500;
+    // axe: 32.5%
+    if (weapon == 2) share = 3250;
+    // bludgeon: 33.75%
+    if (weapon == 3) share = 3375;
+    // pike: 30%
+    if (weapon == 4) share = 3000;
+
+    // If the x1.5 bonus applies
+    if (bonus) {
+        // multiply the share by 1.5
+        share = share * 3 / 2;
+    }
+
+    // Add 7% per circle (circle 0..7)
+    share += 700 * circle::Circle(unit);
+
+    // Take that share of the XP, rounded up (never more than exp)
+    return static_cast<uint32_t>((static_cast<uint64_t>(exp) * share + 9999) / 10000);
 }
 #endif
 
@@ -3108,7 +3127,8 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         if ((this->unit_attrs & Unit::ATTR_MAGE) == 0) {
             eff_sphere = this->hit_values.physical_damage_type;
         }
-        if (eff_sphere != this->main_sphere && eff_sphere != 5 && eff_sphere != 0 && circle::Circle(this) != 0) {
+        // Circle multiplier: now mages only, on non-main spheres
+        if ((this->unit_attrs & Unit::ATTR_MAGE) != 0 && eff_sphere != this->main_sphere && eff_sphere != 5 && eff_sphere != 0 && circle::Circle(this) != 0) {
             // Current circle bonus plus the completed circles bonus.
             const double circle_mult = circle::ExperienceMultiplier(this) + CompletedCircleBonusPercent(this) / 100.0;
             new_exp = static_cast<uint32_t>(new_exp * circle_mult);
@@ -3118,7 +3138,8 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         const bool is_mage = (this->unit_attrs & Unit::ATTR_MAGE) != 0;
         if (server_id >= EASY && this->pOwner != nullptr && !this->pOwner->is_ai &&
             eff_sphere >= 1 && eff_sphere <= 5 && (server_id <= NIVAL || (is_mage && eff_sphere == 5))) {
-            const int16_t skill = this->base_hit_values.skill_levels[eff_sphere];
+            // Skill for the server bonus: mage - trained sphere; fighter - main weapon
+            const int16_t skill = this->base_hit_values.skill_levels[is_mage ? eff_sphere : this->main_sphere];
             uint32_t bonus_pct = 0;
 
             // Boost low-skill combat experience on servers with ServerID <= 3 (EASY..NIVAL).
@@ -3217,20 +3238,15 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         int phys_sphere = this->hit_values.physical_damage_type;
         if (sphere == 0 && phys_sphere != weapon_attack::unarmed && this->hit_values.skill_levels[phys_sphere] < max_skill) {
 #ifdef A2TANGAR_HAT
-            // Weapon bonus only above skill 100 (base skill, without items).
-            // Multiplies with circle and server bonuses. Rounds up.
-            if (this->hit_values.skill_levels[phys_sphere] > 100 && HasWeaponExperienceBonus(this, phys_sphere)) {
-                new_exp += (new_exp + 1) / 2;
-            }
-#endif
-
+            // Apply the weapon rules to the XP of this hit
+            new_exp = FighterWeaponExperience(this, new_exp, phys_sphere, this->main_sphere,
+                                              this->hit_values.skill_levels[phys_sphere]);
+#else
             // Secondary spheres gain XP at 1/8 the normal rate.
             if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
-#ifdef A2TANGAR_HAT
-                new_exp = static_cast<uint32_t>((static_cast<uint64_t>(new_exp) * OffWeaponExperiencePercent(this, phys_sphere) + 50) / 100);
-#endif
                 new_exp = (new_exp + 7) / 8;
             }
+#endif
 
             new_exp = ClampExperienceGain(new_exp, this->hit_values.skill_levels[phys_sphere]);
             this->experience_per_sphere[phys_sphere - 1] += new_exp;
