@@ -66,6 +66,7 @@ private:
 
     GLint terrain_tex_loc_ = -1;
     GLint opacity_loc_ = -1;
+    GLuint gui_program_ = 0;   // композитинг GUI-слоя (RGBA8, настоящий alpha)
 
     static const char* kVertexShader;
     static const char* kFragmentShader;
@@ -404,6 +405,58 @@ bool OpenGL3Presenter::Init() {
 
     terrain_tex_loc_ = glGetUniformLocation_(terrain_program_, "tex");
 
+    // ----- GUI-layer shader (RGBA8, premultiplied alpha over terrain) -----
+    // GUI рисуется в gui_fbo через SpriteGL3 (та же ориентация, что у terrain
+    // FBO: строка 0 = низ), поэтому V переворачивается, как и для terrain.
+    // Blend = ONE, ONE_MINUS_SRC_ALPHA (premultiplied): альфа=0 => прозрачно.
+    static const char* kGuiVertexShader =
+        "#version 330 core\n"
+        "layout(location = 0) in vec2 pos;\n"
+        "layout(location = 1) in vec2 uv;\n"
+        "out vec2 v_uv;\n"
+        "void main() {\n"
+        "    gl_Position = vec4(pos, 0.0, 1.0);\n"
+        "    v_uv = uv;\n"
+        "}\n";
+
+    static const char* kGuiFragmentShader =
+        "#version 330 core\n"
+        "in vec2 v_uv;\n"
+        "out vec4 fragColor;\n"
+        "uniform sampler2D tex;\n"
+        "void main() {\n"
+        "    fragColor = texture(tex, vec2(v_uv.x, 1.0 - v_uv.y));\n"
+        "}\n";
+
+    gui_program_ = glCreateProgram_();
+    if (gui_program_ != 0) {
+        GLuint gvs = glCreateShader_(GL_VERTEX_SHADER);
+        glShaderSource_(gvs, 1, &kGuiVertexShader, nullptr);
+        glCompileShader_(gvs);
+        GLuint gfs = glCreateShader_(GL_FRAGMENT_SHADER);
+        glShaderSource_(gfs, 1, &kGuiFragmentShader, nullptr);
+        glCompileShader_(gfs);
+        GLint gvs_ok = 0, gfs_ok = 0;
+        glGetShaderiv_(gvs, GL_COMPILE_STATUS, &gvs_ok);
+        glGetShaderiv_(gfs, GL_COMPILE_STATUS, &gfs_ok);
+        if (gvs_ok == GL_TRUE && gfs_ok == GL_TRUE) {
+            glAttachShader_(gui_program_, gvs);
+            glAttachShader_(gui_program_, gfs);
+            glLinkProgram_(gui_program_);
+            GLint link_ok = 0;
+            glGetProgramiv_(gui_program_, GL_LINK_STATUS, &link_ok);
+            if (link_ok != GL_TRUE) {
+                glDeleteProgram_(gui_program_);
+                gui_program_ = 0;
+            }
+        } else {
+            glDeleteProgram_(gui_program_);
+            gui_program_ = 0;
+        }
+        glDeleteShader_(gvs);
+        glDeleteShader_(gfs);
+    }
+
     // ----- VAO for terrain fullscreen quad (a_cid at location 0) -----
     float terrain_quad_cid[] = { 0.0f, 1.0f, 2.0f, 3.0f };
     glGenVertexArrays_(1, &terrain_vao_);
@@ -565,6 +618,9 @@ void OpenGL3Presenter::Shutdown() {
         if (this->cursor_program_ != 0) {
             this->glDeleteProgram_(this->cursor_program_);
         }
+        if (this->gui_program_ != 0) {
+            this->glDeleteProgram_(this->gui_program_);
+        }
     }
 
     // Release the context.
@@ -590,6 +646,7 @@ void OpenGL3Presenter::Shutdown() {
     this->program_ = 0;
     this->terrain_program_ = 0;
     this->cursor_program_ = 0;
+    this->gui_program_ = 0;
 
     this->tex_w_ = 0;
     this->tex_h_ = 0;
@@ -673,6 +730,28 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
         this->glActiveTexture_(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, terrain_tex);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
+    // Pass 1b: draw the GUI layer (separate RGBA8 FBO) over terrain with real
+    // alpha (premultiplied). Empty GUI regions have alpha=0, so terrain shows
+    // through — no key-color. GUI is rendered by SpriteGL3 into gui_fbo.
+    GLuint gui_tex = GetTerrainGL3().gui_texture();
+    bool gui_ready = (gui_tex != 0 && this->gui_program_ != 0);
+    if (gui_ready) {
+        this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        this->glUseProgram_(this->gui_program_);
+        GLint g_tex_loc = this->glGetUniformLocation_(this->gui_program_, "tex");
+        if (g_tex_loc >= 0) {
+            this->glUniform1i_(g_tex_loc, 0);
+        }
+        this->glBindVertexArray_(this->vao_);
+        this->glActiveTexture_(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, gui_tex);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glDisable(GL_BLEND);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 

@@ -340,6 +340,8 @@ void TerrainGL3::Shutdown() {
     if (distort_program_) { glDeleteProgram_(distort_program_);          distort_program_ = 0; }
     if (fbo_)             { glDeleteFramebuffers_(1, &fbo_);             fbo_ = 0; }
     if (distort_fbo_)     { glDeleteFramebuffers_(1, &distort_fbo_);     distort_fbo_ = 0; }
+    if (gui_fbo_)         { glDeleteFramebuffers_(1, &gui_fbo_);         gui_fbo_ = 0; }
+    if (gui_fbo_tex_)     { glDeleteTextures_(1, &gui_fbo_tex_);         gui_fbo_tex_ = 0; }
     if (fbo_tex_)         { glDeleteTextures_(1, &fbo_tex_);             fbo_tex_ = 0; }
     if (distort_tex_)     { glDeleteTextures_(1, &distort_tex_);         distort_tex_ = 0; }
     if (offsets_tex_)     { glDeleteTextures_(1, &offsets_tex_);         offsets_tex_ = 0; }
@@ -743,6 +745,25 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
             glDeleteFramebuffers_(1, &fbo_);
             fbo_tex_ = 0; fbo_ = 0;
         }
+        // GUI-слой пересоздаётся вместе с terrain FBO (тот же размер экрана).
+        if (gui_fbo_tex_ != 0) {
+            glDeleteTextures_(1, &gui_fbo_tex_);
+            glDeleteFramebuffers_(1, &gui_fbo_);
+            gui_fbo_tex_ = 0; gui_fbo_ = 0;
+        }
+        glGenFramebuffers_(1, &gui_fbo_);
+        glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
+        glGenTextures_(1, &gui_fbo_tex_);
+        glBindTexture_(GL_TEXTURE_2D, gui_fbo_tex_);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, screen_w_, screen_h_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gui_fbo_tex_, 0);
+        glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        glBindTexture_(GL_TEXTURE_2D, 0);
+
         glGenFramebuffers_(1, &fbo_);
         glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
         glGenTextures_(1, &fbo_tex_);
@@ -1027,6 +1048,33 @@ Rect TerrainGL3::EndFrame(uint16_t* compose_buf, int32_t screen_w, int32_t scree
 void TerrainGL3::BindFramebuffer() {
     if (fbo_ != 0) {
         glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+        glViewport(0, 0, screen_w_, screen_h_);
+    }
+}
+
+// --- GUI-слой (отдельный FBO) ---
+
+void TerrainGL3::BeginGuiFrame() {
+    if (gui_fbo_ == 0) return;
+    glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
+    glViewport(0, 0, screen_w_, screen_h_);
+    glDisable(GL_SCISSOR_TEST);
+    // Прозрачный старт: альфа=0, чтобы презентер композитил GUI поверх мира
+    // с настоящим alpha (пустые области GUI = прозрачные, не key-color).
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void TerrainGL3::EndGuiFrame() {
+    if (gui_fbo_ == 0) return;
+    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+}
+
+void TerrainGL3::BindGuiFramebuffer() {
+    if (gui_fbo_ != 0) {
+        glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
         glViewport(0, 0, screen_w_, screen_h_);
     }
 }

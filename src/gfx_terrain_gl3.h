@@ -148,6 +148,16 @@ public:
     // могли рисовать в ту же текстуру, что и террейн.
     void BindFramebuffer();
 
+    // --- GUI-слой (отдельный FBO) ---
+    // GUI рисуется поверх мира в отдельный RGBA8 FBO (SpriteGL3 с
+    // SetRenderTarget(gui_fbo)), затем презентер композитит его поверх terrain
+    // FBO с настоящим alpha (без key-color). Вызывать каждый кадр перед
+    // отрисовкой GUI.
+    void BeginGuiFrame();
+    void EndGuiFrame();
+    void BindGuiFramebuffer();
+    GLuint gui_texture() const { return gui_fbo_tex_; }
+
     GLuint terrain_texture() const { return fbo_tex_; }
     int32_t terrain_width() const { return screen_w_; }
     int32_t terrain_height() const { return screen_h_; }
@@ -245,6 +255,8 @@ private:
     GLuint vbo_dyn_ = 0;           // динамический буфер: только освещение l0-l3
     GLuint fbo_ = 0;
     GLuint fbo_tex_ = 0;
+    GLuint gui_fbo_ = 0;            // GUI-слой: отдельный FBO
+    GLuint gui_fbo_tex_ = 0;        // RGBA8 текстура GUI-слоя
     GLuint atlas_tex_ = 0;
     GLuint dirt_atlas_tex_ = 0;    // отдельная текстура для оверлея скорченной грязи
     GLint  atlas_w_ = 0, atlas_h_ = 0;

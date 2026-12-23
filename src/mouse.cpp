@@ -340,11 +340,8 @@ bool CMousePointer::SnapshotRenderState(MouseRenderSnapshot& out) {
 }
 
 void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap, bool draw_cursor) {
-    if (snap.select_frame_state && snap.select_frame_rect.Width() && snap.select_frame_rect.Height()) {
-        Rect r = snap.select_frame_rect;
-        r.NormalizeRect();
-        DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
-    }
+    // Рамка выделения больше не рисуется здесь: она переехала в gameplay-слой
+    // (terrain FBO, RenderGameAreaGPU), чтобы обрамлять юнитов на ландшафте.
 
     if (snap.hint_state) {
         Rect r = snap.hint_rect;

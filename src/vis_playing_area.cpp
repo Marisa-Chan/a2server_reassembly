@@ -6261,6 +6261,23 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
         }
         GetTerrainGL3().FlushFowOverlay();
     }
+    // Рамка выделения: рисуется в gameplay-слой (terrain FBO) поверх мира,
+    // как на CPU (рамка обрамляет выделенных юнитов на ландшафте). 1px белая.
+    if (g_mousept.GetSelectState() != 0) {
+        Rect sel = g_mousept.GetSelectFrame();
+        sel.NormalizeRect();
+        if (sel.Width() > 0 && sel.Height() > 0) {
+            const uint16_t white = GetColorRGB(0xff, 0xff, 0xff);
+            GetTerrainGL3().BindFramebuffer();
+            GetSpriteGL3().DrawRect(sel.left, sel.top, sel.Width(), 1, white, 1.0f);
+            GetSpriteGL3().DrawRect(sel.left, sel.bottom - 1, sel.Width(), 1, white, 1.0f);
+            GetSpriteGL3().DrawRect(sel.left, sel.top, 1, sel.Height(), white, 1.0f);
+            GetSpriteGL3().DrawRect(sel.right - 1, sel.top, 1, sel.Height(), white, 1.0f);
+        }
+    }
+    // GUI-слой: отдельный RGBA8 FBO (прозрачный старт). GUI рисуется в него
+    // через SpriteGL3 (SetRenderTarget), презентер композитит поверх terrain.
+    GetTerrainGL3().BeginGuiFrame();
     SetClipRect(clip_rect);
     UnlockBackSurface();
     g_mousept.Update();

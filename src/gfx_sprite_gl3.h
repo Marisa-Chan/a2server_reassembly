@@ -148,6 +148,11 @@ public:
     // Вызывать после TerrainGL3::BeginFrame (тот же FBO привязан).
     void BeginFrame(int32_t screen_w, int32_t screen_h);
 
+    // Рендер-таргет для EndFrame. fbo=0 (по умолчанию) — terrain FBO
+    // (GetTerrainGL3().BindFramebuffer()). Ненулевой fbo — отдельный FBO
+    // (например GUI-слой): вызывающий сам биндит его и задаёт вьюпорт.
+    void SetRenderTarget(GLuint fbo) { render_fbo_ = fbo; }
+
     // Добавить цветной спрайт (юнит / объект / деталь).
     //   sprite   — CGameBitmap* (CSprite256 или CSprite16, тип определяется
     //              автоматически через GetPixelSize/dynamic_cast).
@@ -312,6 +317,9 @@ private:
 
     int32_t screen_w_ = 0;
     int32_t screen_h_ = 0;
+
+    // Рендер-таргет EndFrame: 0 = terrain FBO (по умолчанию), иначе внешний FBO.
+    GLuint render_fbo_ = 0;
 
     // uniform locations
     GLint u_atlas16_ = -1;

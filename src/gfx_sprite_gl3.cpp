@@ -1306,10 +1306,15 @@ void SpriteGL3::EndFrame() {
         return;
     }
 
-    // Рендерим в тот же FBO, что и террейн ( caller вызывает
-    // TerrainGL3::BindFramebuffer() перед BeginFrame, либо мы привязываем
-    // terrain FBO здесь сами ).
-    GetTerrainGL3().BindFramebuffer();
+    // Рендер-таргет: terrain FBO (по умолчанию) либо внешний FBO, заданный
+    // через SetRenderTarget (например GUI-слой). Внешний FBO вызывающий биндит
+    // и настраивает сам, поэтому здесь только вьюпорт.
+    if (render_fbo_ != 0) {
+        glBindFramebuffer_(GL_FRAMEBUFFER, render_fbo_);
+        glViewport(0, 0, screen_w_, screen_h_);
+    } else {
+        GetTerrainGL3().BindFramebuffer();
+    }
 
     glUseProgram_(program_);
     glBindVertexArray_(vao_);
