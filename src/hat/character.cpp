@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include "core/fs_util.h"
 #include "character.h"
 
 void Character::LoadFromBuffer(char* buf, uint32_t len)
@@ -151,7 +152,7 @@ void Character::LoadFromBuffer(char* buf, uint32_t len)
 void Character::LoadFromFile(std::string filename)
 {
     uint32_t filelen;
-    std::ifstream f_temp(filename.c_str(), std::ios::in | std::ios::binary);
+    std::ifstream f_temp(FsResolvePath(filename).c_str(), std::ios::in | std::ios::binary);
 
     if(!f_temp.is_open())
     {

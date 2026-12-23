@@ -1,4 +1,5 @@
 #include "serialize.h"
+#include "core/fs_util.h"
 #include "utils.h"
 
 #include <cstring>
@@ -229,7 +230,7 @@ void Archive::SetAllData(uint8_t* buf, uint32_t count)
 void Archive::SaveToFile(string filename)
 {
     ofstream f_temp;
-    f_temp.open(filename.c_str(), ios::out | ios::binary);
+    f_temp.open(FsResolvePath(filename).c_str(), ios::out | ios::binary);
     if(!f_temp.is_open())
     {
         myFail = true;
@@ -242,7 +243,7 @@ void Archive::SaveToFile(string filename)
 void Archive::LoadFromFile(string filename)
 {
     ifstream f_temp;
-    f_temp.open(filename.c_str(), ios::in | ios::binary);
+    f_temp.open(FsResolvePath(filename).c_str(), ios::in | ios::binary);
     if(!f_temp.is_open())
     {
         myFail = true;

@@ -113,7 +113,7 @@ void Sink::OpenFileLocked() {
         return;
     }
 
-    const std::string path = FsJoinPath(dir, this->filename_);
+    const std::string path = FsResolvePath(FsJoinPath(dir, this->filename_));
     FsCreateParentDirectories(path);
 
     this->file_ = std::fopen(path.c_str(), "a");

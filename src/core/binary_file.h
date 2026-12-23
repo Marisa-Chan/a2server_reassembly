@@ -148,10 +148,10 @@ public:
             }
         }
 
-        const std::string norm_path = FsNormalizePath(path);
-        this->fp = std::fopen(norm_path.c_str(), fmode);
+        const std::string resolved_path = FsResolvePath(path);
+        this->fp = std::fopen(resolved_path.c_str(), fmode);
         if (this->fp == nullptr && (want_write || want_rw) && want_create && no_trunc) {
-            this->fp = std::fopen(norm_path.c_str(), want_rw ? "w+b" : "wb");
+            this->fp = std::fopen(resolved_path.c_str(), want_rw ? "w+b" : "wb");
         }
 
         if (this->fp == nullptr) {
@@ -161,7 +161,7 @@ public:
             return false;
         }
 
-        this->path = norm_path;
+        this->path = resolved_path;
         if (out_cause != nullptr) {
             *out_cause = FileException::kNone;
         }

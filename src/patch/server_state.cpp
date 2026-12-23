@@ -9,21 +9,24 @@
 #include "player_settings.h"
 #include "tangar_log.h"
 
+#include "../core/fs_util.h"
 #include "../director.h"
 #include "../game_app.h"
 
-const char* ResolveServerStateFilename() {
+std::string ResolveServerStateFilename() {
     if (g_Director != nullptr && !g_Director->config.ServerStateFile.empty()) {
-        return g_Director->config.ServerStateFile.c_str();
+        return FsResolvePath(g_Director->config.ServerStateFile);
     }
-    return "server_state.dat";
+    return FsResolvePath("server_state.dat");
 }
 
 ServerState::ServerState() : map_index(0) {
 }
 
 bool ServerState::Save() {
-    const char* filename = ResolveServerStateFilename();
+    const std::string filename_str = ResolveServerStateFilename();
+    const char* filename = filename_str.c_str();
+    FsCreateParentDirectories(filename_str);
     std::ofstream f(filename, std::ios::out | std::ios::trunc);
     if (!f) {
         Printf("[server_state] save: failed to open '%s' for writing: %s", filename, std::strerror(errno));
@@ -70,7 +73,8 @@ bool ServerState::ThrottledSave() {
 }
 
 bool ServerState::Load() {
-    const char* filename = ResolveServerStateFilename();
+    const std::string filename_str = ResolveServerStateFilename();
+    const char* filename = filename_str.c_str();
     std::ifstream f(filename, std::ios::in);
     if (!f) {
         Printf("[server_state] load: failed to open '%s' for reading: %s", filename, std::strerror(errno));

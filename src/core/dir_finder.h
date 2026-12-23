@@ -62,7 +62,7 @@ inline std::vector<DirEntry> FindMatchingFiles(const std::string& raw_pattern) {
     const bool has_wildcard = pattern.find('*') != std::string::npos ||
                               pattern.find('?') != std::string::npos;
     if (!has_wildcard) {
-        const fs::path p(pattern);
+        const fs::path p(FsResolvePath(pattern));
         const fs::file_status st = fs::status(p, ec);
         if (!ec && fs::exists(st)) {
             DirEntry entry;
@@ -76,7 +76,9 @@ inline std::vector<DirEntry> FindMatchingFiles(const std::string& raw_pattern) {
     }
 
     const fs::path pattern_path(pattern);
-    const fs::path dir_path = pattern_path.has_parent_path() ? pattern_path.parent_path() : fs::path(".");
+    const fs::path dir_path = pattern_path.has_parent_path()
+        ? fs::path(FsResolvePath(pattern_path.parent_path().string()))
+        : fs::path(".");
     const std::string mask = pattern_path.filename().string();
 
     fs::directory_iterator it(dir_path, ec);

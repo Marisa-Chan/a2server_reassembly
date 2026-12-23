@@ -9,6 +9,10 @@
 
 #include "../config.h"
 #include "../server.h"
+#include "core/binary_file.h"
+#include "core/dir_finder.h"
+#include "core/fs_util.h"
+#include "core/text_file.h"
 
 namespace {
 
@@ -164,9 +168,71 @@ TEST_FIXTURE(ConfigTestFixture, ParsesLoginRateLimitSettings) {
         "LoginFailureWindowSeconds = 600\n");
 
     CHECK(ReadConfig(hat_cfg.string()));
-    CHECK_EQUAL(5ul, Config::LoginMaxFailedAttempts);
-    CHECK_EQUAL(120ul, Config::LoginBanSeconds);
-    CHECK_EQUAL(600ul, Config::LoginFailureWindowSeconds);
+    CHECK_EQUAL(5u, Config::LoginMaxFailedAttempts);
+    CHECK_EQUAL(120u, Config::LoginBanSeconds);
+    CHECK_EQUAL(600u, Config::LoginFailureWindowSeconds);
+}
+
+TEST_FIXTURE(ConfigTestFixture, FsResolvePathHandlesCaseMismatchAndBackslashes) {
+    this->WriteFile("Maps/SubDir/Quest1.alm", "hello-map");
+
+    const std::string lower_bs = (this->root_dir / "maps").string() + "\\subdir\\quest1.alm";
+    const std::string upper_fs = (this->root_dir / "MAPS/SUBDIR/QUEST1.ALM").string();
+
+    CHECK(FsExists(lower_bs.c_str()));
+    CHECK(FsIsRegularFile(upper_fs.c_str()));
+
+    DiskFile df;
+    CHECK(df.Open(lower_bs.c_str(), BinaryFile::kRead));
+    CHECK_EQUAL(static_cast<uint64_t>(9), df.GetLength());
+    df.Close();
+
+    TextFile tf;
+    CHECK(tf.Open(upper_fs.c_str(), TextFile::kRead));
+    std::string line;
+    CHECK(tf.ReadString(line));
+    CHECK_EQUAL("hello-map", line);
+    tf.Close();
+
+    const std::string mask = (this->root_dir / "maps").string() + "\\subdir\\*.ALM";
+    const std::vector<DirEntry> matches = FindMatchingFiles(mask);
+    REQUIRE CHECK_EQUAL(static_cast<size_t>(1), matches.size());
+    CHECK_EQUAL("Quest1.alm", matches[0].filename);
+}
+
+TEST_FIXTURE(ConfigTestFixture, FsResolvePathResolvesExistingParentForNewFile) {
+    std::filesystem::create_directories(this->root_dir / "Logs");
+    const std::string new_log = (this->root_dir / "logs").string() + "\\NewServer.log";
+
+    TextFile tf;
+    CHECK(tf.Open(new_log.c_str(), TextFile::kWrite));
+    tf.WriteString("ok\n");
+    tf.Close();
+
+    CHECK(std::filesystem::exists(this->root_dir / "Logs" / "NewServer.log"));
+}
+
+TEST_FIXTURE(ConfigTestFixture, ReadConfigLoadsMixedCaseServersAndIncludes) {
+    this->WriteFile("Common/Shared.cfg",
+        "[Settings]\n"
+        "Description = \"MixedCase\"\n");
+    this->WriteFile("Server1/Server.cfg",
+        "!include ..\\common\\shared.cfg\n"
+        "[Settings]\n"
+        "ServerID = 3\n"
+        "[Network]\n"
+        "IPAddress = \"127.0.0.1:8005\"\n"
+        "IPAddress2 = \"127.0.0.1:8006\"\n");
+
+    std::filesystem::path hat_cfg = this->WriteFile("redhat.cfg",
+        "[Servers]\n"
+        "server1\\server.cfg\n");
+
+    CHECK(ReadConfig(hat_cfg.string()));
+    REQUIRE CHECK_EQUAL(static_cast<size_t>(1), Servers.size());
+    CHECK_EQUAL(3, static_cast<int32_t>(Servers[0]->Number));
+    CHECK_EQUAL("MixedCase", Servers[0]->Name);
+    CHECK_EQUAL(8005, static_cast<int32_t>(Servers[0]->Port));
 }
 
 } // namespace

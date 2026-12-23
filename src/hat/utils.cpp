@@ -19,7 +19,7 @@ bool Directory::Open(const string& what)
 {
     this->Close();
     std::error_code ec;
-    const std::filesystem::path dir_path(FsNormalizePath(what));
+    const std::filesystem::path dir_path(FsResolvePath(what));
     this->it = std::filesystem::directory_iterator(dir_path, ec);
     if (ec) {
         this->is_open = false;
@@ -85,8 +85,9 @@ void EmitHatLog(uint32_t level, const std::string& out)
         }
 
         if (!Config::LogFile.empty()) {
-            FsCreateParentDirectories(Config::LogFile);
-            FILE* f_log = std::fopen(FsNormalizePath(Config::LogFile).c_str(), "a");
+            const std::string resolved_log = FsResolvePath(Config::LogFile);
+            FsCreateParentDirectories(resolved_log);
+            FILE* f_log = std::fopen(resolved_log.c_str(), "a");
             if (f_log != nullptr) {
                 std::fwrite(out.data(), 1, out.size(), f_log);
                 std::fclose(f_log);

@@ -4,6 +4,7 @@
 
 #include "hat_packet.h"
 
+#include "../core/fs_util.h"
 #include "../net.h"
 #include "netlog.h"
 
@@ -376,7 +377,7 @@ void IPAddress::FromString(const std::string& str) {
 void IPFFile::ReadIPF(const std::string& str, bool filename) {
     std::vector<std::string> vs;
     if (filename) {
-        std::ifstream f_temp(str.c_str(), std::ios::in);
+        std::ifstream f_temp(FsResolvePath(str).c_str(), std::ios::in);
         if (!f_temp.is_open()) {
             return;
         }

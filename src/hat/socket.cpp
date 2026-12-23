@@ -1,5 +1,6 @@
 #include "config.h"
 #include "socket.h"
+#include "core/fs_util.h"
 
 #include <cstdio>
 #include <cstring>
@@ -333,7 +334,7 @@ namespace IPFilter
         if(filename)
         {
             std::ifstream f_temp;
-            f_temp.open(string.c_str(), std::ios::in);
+            f_temp.open(FsResolvePath(string).c_str(), std::ios::in);
             if(!f_temp.is_open()) return;
             std::string str;
             while(f_temp >> str) vs.push_back(Trim(str));

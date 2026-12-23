@@ -22,6 +22,16 @@ inline std::string FsNormalizePath(const std::string& path) {
     return FsNormalizePath(path.c_str());
 }
 
+// On POSIX, normalizes '\' -> '/' and resolves path components case-insensitively
+// against the filesystem when an exact-case match does not exist (preserving
+// requested leaf names for not-yet-created files/directories). On Windows, returns
+// the path unchanged.
+std::string FsResolvePath(const char* path);
+
+inline std::string FsResolvePath(const std::string& path) {
+    return FsResolvePath(path.c_str());
+}
+
 inline bool FsIsAbsolutePath(const std::string& path) {
     if (path.empty()) {
         return false;
@@ -88,7 +98,7 @@ inline bool FsExists(const char* path) {
         return false;
     }
     std::error_code ec;
-    return std::filesystem::exists(std::filesystem::path(FsNormalizePath(path)), ec) && !ec;
+    return std::filesystem::exists(std::filesystem::path(FsResolvePath(path)), ec) && !ec;
 }
 
 inline bool FsIsDirectory(const char* path) {
@@ -96,7 +106,7 @@ inline bool FsIsDirectory(const char* path) {
         return false;
     }
     std::error_code ec;
-    return std::filesystem::is_directory(std::filesystem::path(FsNormalizePath(path)), ec) && !ec;
+    return std::filesystem::is_directory(std::filesystem::path(FsResolvePath(path)), ec) && !ec;
 }
 
 inline bool FsIsRegularFile(const char* path) {
@@ -104,7 +114,7 @@ inline bool FsIsRegularFile(const char* path) {
         return false;
     }
     std::error_code ec;
-    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(FsNormalizePath(path)), ec);
+    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(FsResolvePath(path)), ec);
     return !ec && std::filesystem::exists(st) && !std::filesystem::is_directory(st);
 }
 
@@ -113,7 +123,7 @@ inline bool FsCreateDirectory(const char* path) {
         return false;
     }
     std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(FsNormalizePath(path)), ec);
+    std::filesystem::create_directories(std::filesystem::path(FsResolvePath(path)), ec);
     return !ec;
 }
 
@@ -121,7 +131,7 @@ inline bool FsCreateParentDirectories(const std::string& file_path) {
     if (file_path.empty()) {
         return true;
     }
-    const std::filesystem::path parent = std::filesystem::path(FsNormalizePath(file_path)).parent_path();
+    const std::filesystem::path parent = std::filesystem::path(FsResolvePath(file_path)).parent_path();
     if (parent.empty()) {
         return true;
     }
@@ -135,7 +145,7 @@ inline bool FsRemoveFile(const char* path) {
         return false;
     }
     std::error_code ec;
-    return std::filesystem::remove(std::filesystem::path(FsNormalizePath(path)), ec) && !ec;
+    return std::filesystem::remove(std::filesystem::path(FsResolvePath(path)), ec) && !ec;
 }
 
 inline bool FsReplaceFile(const char* src, const char* dst) {
@@ -143,11 +153,11 @@ inline bool FsReplaceFile(const char* src, const char* dst) {
         return false;
     }
     std::error_code ec;
-    const std::string norm_src = FsNormalizePath(src);
-    const std::string norm_dst = FsNormalizePath(dst);
-    std::filesystem::remove(std::filesystem::path(norm_dst), ec);
+    const std::string resolved_src = FsResolvePath(src);
+    const std::string resolved_dst = FsResolvePath(dst);
+    std::filesystem::remove(std::filesystem::path(resolved_dst), ec);
     ec.clear();
-    std::filesystem::rename(std::filesystem::path(norm_src), std::filesystem::path(norm_dst), ec);
+    std::filesystem::rename(std::filesystem::path(resolved_src), std::filesystem::path(resolved_dst), ec);
     return !ec;
 }
 
@@ -176,7 +186,7 @@ inline bool FsSetCurrentDir(const char* path) {
         return false;
     }
     std::error_code ec;
-    std::filesystem::current_path(std::filesystem::path(FsNormalizePath(path)), ec);
+    std::filesystem::current_path(std::filesystem::path(FsResolvePath(path)), ec);
     return !ec;
 }
 

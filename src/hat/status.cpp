@@ -1,4 +1,5 @@
 #include "status.h"
+#include "core/fs_util.h"
 #include <fstream>
 #include <string>
 #include "server.h"
@@ -105,7 +106,7 @@ void ST_GenStatus()
     status += "</status>";
 
     std::ofstream f_stat;
-    f_stat.open(Config::PathStatus.c_str(), std::ios::out | std::ios::trunc);
+    f_stat.open(FsResolvePath(Config::PathStatus).c_str(), std::ios::out | std::ios::trunc);
     if(!f_stat.is_open()) return;
     f_stat << status << std::endl;
     f_stat.close();
@@ -126,7 +127,7 @@ void ST_GenPlayernum()
     }
 
     std::ofstream f_pnum;
-    f_pnum.open(Config::PathPlayernum.c_str(), std::ios::out | std::ios::trunc);
+    f_pnum.open(FsResolvePath(Config::PathPlayernum).c_str(), std::ios::out | std::ios::trunc);
     if(!f_pnum.is_open()) return;
     f_pnum << playernum << std::endl;
     f_pnum.close();

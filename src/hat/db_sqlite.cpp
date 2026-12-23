@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "config.h"
+#include "core/fs_util.h"
 #include "utils.h"
 
 namespace db {
@@ -116,15 +117,13 @@ bool SqliteDatabase::Open() {
         return true;
     }
 
-    if (this->impl->path != ":memory:") {
-        std::filesystem::path db_path(this->impl->path);
-        if (db_path.has_parent_path()) {
-            std::error_code ec;
-            std::filesystem::create_directories(db_path.parent_path(), ec);
-        }
+    std::string open_path = this->impl->path;
+    if (open_path != ":memory:") {
+        open_path = FsResolvePath(open_path);
+        FsCreateParentDirectories(open_path);
     }
 
-    int rc = sqlite3_open(this->impl->path.c_str(), &this->impl->db);
+    int rc = sqlite3_open(open_path.c_str(), &this->impl->db);
     if (rc != SQLITE_OK) {
         this->impl->last_error = this->impl->db ? sqlite3_errmsg(this->impl->db) : sqlite3_errstr(rc);
         Printf(LOG_FatalError, "[DB] Unable to open SQLite database (%s): %s\n",

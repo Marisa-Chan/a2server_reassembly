@@ -168,7 +168,7 @@ bool PeekServerCfgInternal(const std::string& cfg_path, const std::string& root_
     }
     visited->push_back(visit_key);
 
-    std::ifstream f_cfg(cfg_path.c_str(), std::ios::in);
+    std::ifstream f_cfg(FsResolvePath(cfg_path).c_str(), std::ios::in);
     if (!f_cfg.is_open()) {
         return false;
     }
@@ -320,7 +320,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
         Config::BaseDir = abs_cfg.parent_path().string();
     }
     ifstream f_cfg;
-    f_cfg.open(filename.c_str(), ios::in);
+    f_cfg.open(FsResolvePath(filename).c_str(), ios::in);
     if(!f_cfg.is_open()) return false;
 
     string line;

@@ -37,7 +37,7 @@ void ConvertLineFromWin1251(std::string& s) {
 
 std::vector<std::string> ReadLines(const std::string& filename) {
     std::vector<std::string> lines;
-    std::ifstream f(filename.c_str());
+    std::ifstream f(FsResolvePath(filename).c_str());
     if (!f.is_open()) {
         return lines;
     }

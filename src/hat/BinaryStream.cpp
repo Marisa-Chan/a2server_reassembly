@@ -1,4 +1,5 @@
 #include "BinaryStream.h"
+#include "core/fs_util.h"
 #include <fstream>
 
 BinaryStream::BinaryStream()
@@ -15,7 +16,7 @@ bool BinaryStream::LoadFromFile(std::string filename)
 {
     Reset();
     std::ifstream strm;
-    strm.open(filename.c_str(), std::ios::in | std::ios::binary);
+    strm.open(FsResolvePath(filename).c_str(), std::ios::in | std::ios::binary);
     if(!strm.is_open()) return false;
 
     strm.seekg(0, std::ios::end);
@@ -36,7 +37,7 @@ bool BinaryStream::LoadFromFile(std::string filename)
 bool BinaryStream::SaveToFile(std::string filename)
 {
     std::ofstream strm;
-    strm.open(filename.c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
+    strm.open(FsResolvePath(filename).c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
     if(!strm.is_open()) return false;
 
     for(size_t i = 0; i < myBuffer.size(); i++)

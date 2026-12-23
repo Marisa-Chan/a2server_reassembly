@@ -35,8 +35,8 @@ public:
         } else if (mode & kWrite) {
             fmode = "w";
         }
-        const std::string norm_path = FsNormalizePath(path);
-        this->fp = std::fopen(norm_path.c_str(), fmode);
+        const std::string resolved_path = FsResolvePath(path);
+        this->fp = std::fopen(resolved_path.c_str(), fmode);
         return this->fp != nullptr;
     }
 

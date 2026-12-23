@@ -239,7 +239,8 @@ int ReadConfigInternal(const char* filename, bool is_root)
     }
 
     std::ifstream f_cfg;
-    f_cfg.open(filename, std::ios::in);
+    const std::string resolved_cfg = FsResolvePath(filename);
+    f_cfg.open(resolved_cfg.c_str(), std::ios::in);
     if (!f_cfg.is_open()) {
         return -1;
     }

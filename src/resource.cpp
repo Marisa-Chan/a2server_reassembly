@@ -30,7 +30,7 @@ uint16_t Resources::GetPathType(const char* path) {
         return 0;
     }
     std::error_code ec;
-    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(FsNormalizePath(path)), ec);
+    const std::filesystem::file_status st = std::filesystem::status(std::filesystem::path(FsResolvePath(path)), ec);
     if (ec || !std::filesystem::exists(st)) {
         return 0;
     }
@@ -408,7 +408,8 @@ void Resources::MarkFileSubstituted(const char* fname) {
 }
 
 void Resources::MarkSubstitutedFilesFrom(const char* fname) {
-    FILE* f = fopen(fname, "r");
+    const std::string resolved = FsResolvePath(fname);
+    FILE* f = fopen(resolved.c_str(), "r");
     if (!f) {
         return;
     }

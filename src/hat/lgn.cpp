@@ -5,7 +5,7 @@
 bool Login::LoadFromFile(std::string filename)
 {
     std::ifstream f_temp;
-    f_temp.open(filename.c_str(), std::ios::in | std::ios::binary);
+    f_temp.open(FsResolvePath(filename).c_str(), std::ios::in | std::ios::binary);
     if(!f_temp.is_open()) return false;
     f_temp.seekg(0);
     f_temp.read((char*)&this->Signature, 4);
@@ -91,7 +91,7 @@ void Login::SaveToFile(std::string filename)
         }
     }
     std::ofstream f_temp;
-    f_temp.open(filename.c_str(), std::ios::out | std::ios::binary);
+    f_temp.open(FsResolvePath(filename).c_str(), std::ios::out | std::ios::binary);
     if(!f_temp.is_open()) return;
     uint32_t sig = 0x12ED34FB;
     char* u = new char[0x234];
@@ -174,7 +174,7 @@ void LGN_DBConvert(std::string directory)
                 if(ext != "lgn") continue;
                 std::string ipf_path = FsJoinPath(dir, login + ".ipf");
                 std::ifstream f_ipf;
-                f_ipf.open(ipf_path.c_str(), std::ios::in);
+                f_ipf.open(FsResolvePath(ipf_path).c_str(), std::ios::in);
                 std::string ipf = "";
                 if(f_ipf.is_open())
                 {

@@ -46,6 +46,7 @@ void log_format(const char* format, ...)
     std::string log_path = (g_Director != nullptr)
         ? ResolveTenantPath(g_Director->config.LogFile, false)
         : std::string("server.log");
+    log_path = FsResolvePath(log_path);
     FsCreateParentDirectories(log_path);
     FILE* fp = fopen(log_path.c_str(), "a");
     if (fp != nullptr) {
