@@ -5989,6 +5989,25 @@ void VisPlayingArea::RenderWorldFrame() {
         this->fps_time_ms -= 1000;
         this->fps_frames = 0;
     }
+    // --- Текстовая группа (fps/time/stopwatch, net stats) → GUI-слой ---
+    // GPU-текст (g_GpuText=1) рисуется через SpriteGL3 в текущий render target;
+    // фон net stats — DrawRect (в GUI-FBO) вместо FillRectColorSimple (CPU).
+    const bool gpu_text_ui = GetTerrainGL3().initialized();
+    if (gpu_text_ui) {
+        GetSpriteGL3().SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+    }
+    const int32_t text_prev_gpu = g_GpuText;
+    if (gpu_text_ui) {
+        g_GpuText = 1;
+    }
+    auto info_fill = [&](int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+        if (gpu_text_ui) {
+            GetSpriteGL3().DrawRect(l, t, r - l, b - t, (uint16_t)clr, 1.0f);
+        } else {
+            FillRectColorSimple(l, t, r, b, clr);
+        }
+    };
 #ifdef A2CLIENT
     {
         // Tangar INFO_fps: config-gated fps/time/stopwatch rows replace the retail
@@ -6026,7 +6045,7 @@ void VisPlayingArea::RenderWorldFrame() {
     }
 #else
     if (g_ShowFps != 0) {
-        FillRectColorSimple(local_rect.right - 0x78, local_rect.top, local_rect.right - 0x1e, local_rect.top + 0x18,
+        info_fill(local_rect.right - 0x78, local_rect.top, local_rect.right - 0x1e, local_rect.top + 0x18,
             GetColorRGB(8, 8, 8));
         char buf[32];
         sprintf(buf, "%3.1f fps", this->fps);
@@ -6039,7 +6058,7 @@ void VisPlayingArea::RenderWorldFrame() {
             uint32_t uid = client->GetUid();
             ConnStatInfo* stat;
             if (MapLookup(g_Director->net_local.client_stat, uid, stat)) {
-                FillRectColorSimple(local_rect.right - 0xb4, local_rect.top + 0x1e, local_rect.right - 0x1e, local_rect.top + 0x69,
+                info_fill(local_rect.right - 0xb4, local_rect.top + 0x1e, local_rect.right - 0x1e, local_rect.top + 0x69,
                     GetColorRGB(8, 8, 8));
                 g_font1->DrawTextWithShadow(local_rect.right - 0x69, local_rect.top + 0x23, txt_patch.GetLine(74), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
                 std::string str;
@@ -6055,6 +6074,12 @@ void VisPlayingArea::RenderWorldFrame() {
                 g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x56, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
             }
         }
+    }
+    if (gpu_text_ui) {
+        g_GpuText = text_prev_gpu;
+        GetSpriteGL3().EndFrame();
+        GetSpriteGL3().SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
     }
     SetClipRect(clip_rect);
     CVisualObject::Draw();

@@ -311,11 +311,3 @@ CSprite256* ProjectileInfo::GetSpriteB() {
     }
     return this->sprite2;
 }
-
-
-
-
-
-
-
-
