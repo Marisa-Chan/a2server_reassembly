@@ -5901,18 +5901,26 @@ void VisPlayingArea::RenderWorldFrame() {
         FillRectColorSimple(local_rect.left, child3->GetRect().bottom, local_rect.right, child3->GetRect().bottom + 4, 0);
     }
 #endif
-    g_bmp_crystall->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top, 0, 0, 0x10, 0x9e);
+    // Правые панели-фоны (crystall/cmdbarl/headsl/textbackl/humanbackl/extra)
+    // мигрируют в GUI-слой (gui_fbo) через SpriteGL3, когда terrain GL3
+    // инициализирован; иначе CPU-путь в surf1_buf. Паритет:
+    // CBmp64::DrawSubRectMasked == SpriteGL3::DrawBmpSubRectMasked (пиксель 0 =
+    // ключ прозрачности). Список отрисовки строим один раз (включая A2CLIENT
+    // gap-логику), затем рисуем в нужный таргет.
+    struct PanelDraw { CBmp64* bmp; int32_t x, y, l, t, r, b; };
+    std::vector<PanelDraw> panel_draws;
+    panel_draws.push_back({g_bmp_crystall, local_rect.right - 0x10, local_rect.top, 0, 0, 0x10, 0x9e});
     uint32_t top_panel_kind = (uint32_t)(this->selected_object_count == 0) | (this->selection_flags & SEL_NON_CONTROLLABLE);
     if (top_panel_kind == 0) {
-        g_bmp_cmdbarl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50);
+        panel_draws.push_back({g_bmp_cmdbarl, local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50});
     } else {
-        g_bmp_headsl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50);
+        panel_draws.push_back({g_bmp_headsl, local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50});
     }
     int32_t info_mode = wnd->vis_charinfo->info_mode;
     if (info_mode == 0) {
-        g_bmp_textbackl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2);
+        panel_draws.push_back({g_bmp_textbackl, local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2});
     } else {
-        g_bmp_humanbackl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2);
+        panel_draws.push_back({g_bmp_humanbackl, local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2});
     }
     int32_t sidestatus_h = wnd->vis_sidestatus->GetRect().Height();
     int32_t charinfo_h = wnd->vis_charinfo->GetRect().Height();
@@ -5924,33 +5932,48 @@ void VisPlayingArea::RenderWorldFrame() {
         int32_t gap = gap_end - gap_top;
         int32_t top_used = 0;
         if (g_bmp_extra800l != nullptr && gap >= g_bmp_extra800l->GetHeight(0)) {
-            g_bmp_extra800l->DrawSubRectMasked(local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra800l->GetHeight(0));
+            panel_draws.push_back({g_bmp_extra800l, local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra800l->GetHeight(0)});
             top_used = g_bmp_extra800l->GetHeight(0);
         } else if (g_bmp_extra1024l != nullptr && gap >= g_bmp_extra1024l->GetHeight(0)) {
-            g_bmp_extra1024l->DrawSubRectMasked(local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra1024l->GetHeight(0));
+            panel_draws.push_back({g_bmp_extra1024l, local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra1024l->GetHeight(0)});
             top_used = g_bmp_extra1024l->GetHeight(0);
         }
         if (panel_cmp != 0) {
             int32_t rem = gap - top_used;
             if (g_bmp_extra800l != nullptr && rem >= g_bmp_extra800l->GetHeight(0)) {
                 int32_t h = g_bmp_extra800l->GetHeight(0);
-                g_bmp_extra800l->DrawSubRectMasked(local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h);
+                panel_draws.push_back({g_bmp_extra800l, local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h});
             } else if (g_bmp_extra1024l != nullptr && rem >= g_bmp_extra1024l->GetHeight(0)) {
                 int32_t h = g_bmp_extra1024l->GetHeight(0);
-                g_bmp_extra1024l->DrawSubRectMasked(local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h);
+                panel_draws.push_back({g_bmp_extra1024l, local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h});
             }
             // Tangar info_panel_left_sprite (40A939): lower text strip pinned to bottom.
-            g_bmp_textbackl->DrawSubRectMasked(local_rect.right - 0x10, gap_end, 0, 0, 0x10, charinfo_h);
+            panel_draws.push_back({g_bmp_textbackl, local_rect.right - 0x10, gap_end, 0, 0, 0x10, charinfo_h});
         }
     }
 #else
     if (g_ScreenSize.bottom > 600) {
-        g_bmp_extra1024l->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 480, 0, 0, 0x10, g_bmp_extra1024l->GetHeight(0));
-        g_bmp_textbackl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 480 + g_bmp_extra1024l->GetHeight(0), 0, 0, 0x10, 0xf2);
+        panel_draws.push_back({g_bmp_extra1024l, local_rect.right - 0x10, local_rect.top + 480, 0, 0, 0x10, g_bmp_extra1024l->GetHeight(0)});
+        panel_draws.push_back({g_bmp_textbackl, local_rect.right - 0x10, local_rect.top + 480 + g_bmp_extra1024l->GetHeight(0), 0, 0, 0x10, 0xf2});
     } else if (g_ScreenSize.bottom > 480) {
-        g_bmp_extra800l->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 480, 0, 0, 0x10, g_bmp_extra800l->GetHeight(0));
+        panel_draws.push_back({g_bmp_extra800l, local_rect.right - 0x10, local_rect.top + 480, 0, 0, 0x10, g_bmp_extra800l->GetHeight(0)});
     }
 #endif
+    if (GetTerrainGL3().initialized()) {
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        for (const PanelDraw& pd : panel_draws) {
+            spr.DrawBmpSubRectMasked(pd.bmp, pd.x, pd.y, pd.l, pd.t, pd.r, pd.b);
+        }
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame(); // разбиндить GUI-FBO (паритет BeginGuiFrame)
+    } else {
+        for (const PanelDraw& pd : panel_draws) {
+            pd.bmp->DrawSubRectMasked(pd.x, pd.y, pd.l, pd.t, pd.r, pd.b);
+        }
+    }
     SetClipRect(local_rect);
     TakeDamage::DrawDamages(&this->damage_labels);
     this->msglog.Draw();
