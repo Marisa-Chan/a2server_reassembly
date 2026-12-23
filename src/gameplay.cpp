@@ -6,6 +6,8 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -320,10 +322,33 @@ void VisSideStatus::Draw() {
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     VisPlayingArea* map = main_wnd->vis_map_context;
-    LockBackSurface();
+    const bool gpu = GetTerrainGL3().initialized();
+    int32_t prev_gpu_text = g_GpuText;
+    if (gpu) {
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        g_GpuText = 1;
+    } else {
+        LockBackSurface();
+    }
+    auto draw_bmp = [&](CBmp64* bmp, int32_t x, int32_t y) {
+        if (gpu) {
+            GetSpriteGL3().DrawBmpSubRect(bmp, x, y, 0, 0, bmp->GetWidth(0), bmp->GetHeight(0));
+        } else {
+            bmp->Draw(x, y, 0, 0, 0);
+        }
+    };
+    auto fill_black = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
+        // В GUI-слое чёрная заливка соответствовала бы непрозрачному чёрному,
+        // а в CPU-пути key-color чёрный прозрачен при композитинге — пропускаем.
+        if (!gpu) {
+            FillRectColorSimple(l, t, r, b, 0);
+        }
+    };
     if (screen_rect.Height() >= main_wnd->vis_charinfo->GetRect().Height()) {
         screen_rect.OffsetRect(0, screen_rect.Height() - main_wnd->vis_charinfo->GetRect().Height());
-        g_bmp_textbackr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp(g_bmp_textbackr, screen_rect.left, screen_rect.top);
 
         CStructure* structure = nullptr;
         CUnit* unit = nullptr;
@@ -366,32 +391,39 @@ void VisSideStatus::Draw() {
     int32_t gap_end = has_info_panel ? (screen_rect.bottom - charinfo_h) : screen_rect.bottom;
     int32_t gap = gap_end - screen_rect.top;
     if (gap > 0) {
-        FillRectColorSimple(screen_rect.left, screen_rect.top, screen_rect.right, gap_end, 0);
+        fill_black(screen_rect.left, screen_rect.top, screen_rect.right, gap_end);
     }
     int32_t top_used = 0;
     if (g_bmp_extra800r != nullptr && gap >= g_bmp_extra800r->GetHeight(0)) {
-        g_bmp_extra800r->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp(g_bmp_extra800r, screen_rect.left, screen_rect.top);
         top_used = g_bmp_extra800r->GetHeight(0);
     } else if (g_bmp_extra1024r != nullptr && gap >= g_bmp_extra1024r->GetHeight(0)) {
-        g_bmp_extra1024r->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp(g_bmp_extra1024r, screen_rect.left, screen_rect.top);
         top_used = g_bmp_extra1024r->GetHeight(0);
     }
     if (has_info_panel) {
         int32_t rem = gap - top_used;
         if (g_bmp_extra800r != nullptr && rem >= g_bmp_extra800r->GetHeight(0)) {
-            g_bmp_extra800r->Draw(screen_rect.left, gap_end - g_bmp_extra800r->GetHeight(0), 0, 0, 0);
+            draw_bmp(g_bmp_extra800r, screen_rect.left, gap_end - g_bmp_extra800r->GetHeight(0));
         } else if (g_bmp_extra1024r != nullptr && rem >= g_bmp_extra1024r->GetHeight(0)) {
-            g_bmp_extra1024r->Draw(screen_rect.left, gap_end - g_bmp_extra1024r->GetHeight(0), 0, 0, 0);
+            draw_bmp(g_bmp_extra1024r, screen_rect.left, gap_end - g_bmp_extra1024r->GetHeight(0));
         }
     }
 #else
     if (g_ScreenSize.bottom > 600) {
-        g_bmp_extra1024r->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp(g_bmp_extra1024r, screen_rect.left, screen_rect.top);
     } else if (g_ScreenSize.bottom > 480) {
-        g_bmp_extra800r->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp(g_bmp_extra800r, screen_rect.left, screen_rect.top);
     }
 #endif
-    UnlockBackSurface();
+    if (gpu) {
+        g_GpuText = prev_gpu_text;
+        GetSpriteGL3().EndFrame();
+        GetSpriteGL3().SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+    } else {
+        UnlockBackSurface();
+    }
     this->dirty = 0;
 }
 
@@ -736,9 +768,11 @@ void VisMiniMap::RebuildMap() {
         | ((0x3F >> (8 - g_GBits & 0x1F)) << (g_GBitShift & 0x1F))
         | ((0x3F >> (8 - g_BBits & 0x1F)) << (g_BBitShift & 0x1F)));
     if (this->bitmap1 != nullptr) {
+        GetSpriteGL3().InvalidateBmp(this->bitmap1);
         delete this->bitmap1;
     }
     if (this->bitmap2 != nullptr) {
+        GetSpriteGL3().InvalidateBmp(this->bitmap2);
         delete this->bitmap2;
     }
     CBmp64* full = new CBmp64(scen->GetWidth() - 0x10, scen->GetHeight() - 0x10);
@@ -794,6 +828,8 @@ void VisMiniMap::RebuildMap() {
     }
     this->bitmap1 = new CBmp64(w, h);
     this->bitmap2 = new CBmp64(w, h);
+    GetSpriteGL3().InvalidateBmp(this->bitmap1);
+    GetSpriteGL3().InvalidateBmp(this->bitmap2);
     uint16_t* b1data = (uint16_t*)this->bitmap1->GetData();
     if (this->zoom < 0) {
         for (int32_t y = 0; y < h; y++) {
@@ -884,6 +920,130 @@ void VisMiniMap::Draw() {
     this->ClientRectToScreen(&rc, this->rect);
     Scenario* scen = mc->scenario;
     if (scen == nullptr) {
+        return;
+    }
+    if (GetTerrainGL3().initialized()) {
+        int32_t z = this->zoom;
+        int32_t mode = 1;
+        if (z < 0) {
+            z = 0;
+            mode = 2;
+        }
+        int32_t step = 1 << z;
+        uint16_t half_mask = (uint16_t)(((0x7F >> (8 - g_RBits & 0x1F)) << (g_RBitShift & 0x1F))
+            | ((0x7F >> (8 - g_GBits & 0x1F)) << (g_GBitShift & 0x1F))
+            | ((0x7F >> (8 - g_BBits & 0x1F)) << (g_BBitShift & 0x1F)));
+        int32_t ox, oy;
+        if (mode == 1) {
+            ox = ((scen->GetWidth() - 0x10) << z) >> 1;
+            oy = ((scen->GetHeight() - 0x10) << z) >> 1;
+        } else {
+            ox = (scen->GetWidth() - 0x10) >> 2;
+            oy = (scen->GetHeight() - 0x10) >> 2;
+        }
+        oy = 0x52 - oy;
+        ox = 0x48 - ox;
+        const bool updated = (mc->minimap_dirty != 0);
+        if (updated) {
+            // CPU-обновление кэша bitmap2 (без записи в back surface):
+            // база — bitmap1, поверх — кристалл/FOW по тем же правилам, что
+            // и прямой CPU-цикл в back surface + копирование в bitmap2.
+            const int32_t W = scen->GetWidth();
+            const int32_t H = scen->GetHeight();
+            CBmp64* mm = this->bitmap2;
+            const int32_t bw = mm->GetWidth(0);
+            const int32_t bh = mm->GetHeight(0);
+            uint16_t* mm_data = (uint16_t*)mm->GetData();
+            const int32_t b1w = this->bitmap1->GetWidth(0);
+            const int32_t b1h = this->bitmap1->GetHeight(0);
+            if (b1w == bw && b1h == bh) {
+                memcpy(mm_data, this->bitmap1->GetData(), (size_t)bw * (size_t)bh * 2u);
+            }
+            uint16_t* landscape = scen->GetLandscape();
+            const uint16_t* cryst = (const uint16_t*)g_bmp_crystalr->GetData();
+            const int32_t cw = g_bmp_crystalr->GetWidth(0);
+            const int32_t ch = g_bmp_crystalr->GetHeight(0);
+            int32_t i_sy = 0;
+            for (int32_t sy = 8; sy < H - 8; sy += mode, i_sy++) {
+                int32_t y_local = i_sy * step;
+                int32_t i_sx = 0;
+                for (int32_t sx = 8; sx < W - 8; sx += mode, i_sx++) {
+                    int32_t x_local = i_sx * step;
+                    int32_t lidx = sx + sy * W;
+                    uint16_t flags = (landscape[lidx] & LandscapeTile::FOW_MASK)
+                        | (landscape[lidx + 1] & LandscapeTile::FOW_MASK)
+                        | (landscape[lidx + W] & LandscapeTile::FOW_MASK)
+                        | (landscape[lidx + W + 1] & LandscapeTile::FOW_MASK);
+                    if (flags != 0 && flags != LandscapeTile::FOW_EXPLORED) {
+                        continue;
+                    }
+                    for (int32_t j = 0; j < step; j++) {
+                        int32_t yy = y_local + j;
+                        int32_t cry = ch - 1 - (oy + yy);
+                        int32_t drow = (bh - 1) - yy;
+                        if (yy < 0 || yy >= bh || cry < 0 || cry >= ch) {
+                            continue;
+                        }
+                        for (int32_t i = 0; i < step; i++) {
+                            int32_t xx = x_local + i;
+                            int32_t ccol = ox + xx;
+                            if (xx < 0 || xx >= bw || ccol < 0 || ccol >= cw) {
+                                continue;
+                            }
+                            uint16_t s = cryst[cry * cw + ccol];
+                            uint16_t* dst = &mm_data[drow * bw + xx];
+                            if (flags == 0) {
+                                *dst = s;
+                            } else {
+                                *dst = (uint16_t)(((s >> 1) & half_mask) + ((*dst >> 1) & half_mask));
+                            }
+                        }
+                    }
+                }
+            }
+            mc->minimap_dirty = 0;
+        }
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        spr.DrawBmpSubRect(g_bmp_crystalr, rc.left, rc.top,
+            0, 0, g_bmp_crystalr->GetWidth(0), g_bmp_crystalr->GetHeight(0));
+        if (updated) {
+            spr.DrawBmpSubRectRefreshed(this->bitmap2, rc.left + ox, rc.top + oy,
+                0, 0, this->bitmap2->GetWidth(0), this->bitmap2->GetHeight(0));
+        } else {
+            spr.DrawBmpSubRect(this->bitmap2, rc.left + ox, rc.top + oy,
+                0, 0, this->bitmap2->GetWidth(0), this->bitmap2->GetHeight(0));
+        }
+        auto pos = mc->objects.begin();
+        while (pos != mc->objects.end()) {
+            uint16_t key;
+            CGameObject* obj;
+            auto _cur_pos = pos++; key = _cur_pos->first; obj = _cur_pos->second;
+            obj->DrawMinimapRectGPU(rc.left + ox, rc.top + oy, this->zoom);
+        }
+        uint16_t frame_clr = (uint16_t)(((0xFF >> (8 - g_RBits & 0x1F)) << (g_RBitShift & 0x1F))
+            | ((0xFF >> (8 - g_GBits & 0x1F)) << (g_GBitShift & 0x1F))
+            | ((0xFF >> (8 - g_BBits & 0x1F)) << (g_BBitShift & 0x1F)));
+        int32_t fl, ft, fr, fb;
+        if (mode == 1) {
+            fl = (mc->view_x - 8) * step + rc.left + ox;
+            ft = (mc->view_y - 8) * step + rc.top + oy;
+            fr = fl - 1 + mc->view_tiles_x * step;
+            fb = ft - 1 + mc->view_tiles_y * step;
+        } else {
+            fl = (mc->view_x - 8) / 2 + rc.left + ox;
+            ft = (mc->view_y - 8) / 2 + rc.top + oy;
+            fr = fl - 1 + mc->view_tiles_x / 2;
+            fb = ft - 1 + mc->view_tiles_y / 2;
+        }
+        spr.DrawRect(fl, ft, fr - fl + 1, 1, frame_clr);
+        spr.DrawRect(fl, fb, fr - fl + 1, 1, frame_clr);
+        spr.DrawRect(fr, ft, 1, fb - ft + 1, frame_clr);
+        spr.DrawRect(fl, ft, 1, fb - ft + 1, frame_clr);
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
         return;
     }
     LockBackSurface();
@@ -1028,9 +1188,11 @@ VisMiniMap::VisMiniMap(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 // 4aef4d (client: 4b388d) - (scalar deleting dtor ??_G at 4B4730)
 VisMiniMap::~VisMiniMap() {
     if (this->bitmap1 != nullptr) {
+        GetSpriteGL3().InvalidateBmp(this->bitmap1);
         delete this->bitmap1;
     }
     if (this->bitmap2 != nullptr) {
+        GetSpriteGL3().InvalidateBmp(this->bitmap2);
         delete this->bitmap2;
     }
 }
@@ -1485,7 +1647,20 @@ void VisChatBar::DoClose(uint32_t code) {
 // 43be80 (client: 43e28f)
 void VisChatBar::Draw() {
     if (this->active != 0) {
-        VisScreen::Draw();
+        if (GetTerrainGL3().initialized()) {
+            SpriteGL3& spr = GetSpriteGL3();
+            spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+            spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+            const int32_t prev_gpu_text = g_GpuText;
+            g_GpuText = 1;
+            VisScreen::Draw();
+            g_GpuText = prev_gpu_text;
+            spr.EndFrame();
+            spr.SetRenderTarget(0);
+            GetTerrainGL3().EndGuiFrame();
+        } else {
+            VisScreen::Draw();
+        }
     }
 }
 
@@ -1520,26 +1695,57 @@ void VisOrderToolbar::Draw() {
     MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
-        LockBackSurface();
-        if (this->enabled == 0) {
-            g_bmp_headsr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-        } else {
-            g_bmp_cmdbarr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-            for (int32_t i = 0; i < 8; i++) {
-                if ((this->avail_orders_mask & (1 << i)) == 0) {
-                    int32_t x = (i & 3) * 0x22 + 8;
-                    int32_t y = (i >> 2) * 0x22 + 7;
-                    g_bmp_cmdempr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
+        if (GetTerrainGL3().initialized()) {
+            SpriteGL3& spr = GetSpriteGL3();
+            spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+            spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+            if (this->enabled == 0) {
+                spr.DrawBmpSubRect(g_bmp_headsr, screen_rect.left, screen_rect.top,
+                    0, 0, g_bmp_headsr->GetWidth(0), g_bmp_headsr->GetHeight(0));
+            } else {
+                spr.DrawBmpSubRect(g_bmp_cmdbarr, screen_rect.left, screen_rect.top,
+                    0, 0, g_bmp_cmdbarr->GetWidth(0), g_bmp_cmdbarr->GetHeight(0));
+                for (int32_t i = 0; i < 8; i++) {
+                    if ((this->avail_orders_mask & (1 << i)) == 0) {
+                        int32_t x = (i & 3) * 0x22 + 8;
+                        int32_t y = (i >> 2) * 0x22 + 7;
+                        spr.DrawBmpSubRect(g_bmp_cmdempr, screen_rect.left + x, screen_rect.top + y,
+                            x, y, x + 0x22, y + 0x22);
+                    }
+                }
+                int32_t sel = (int32_t)this->selected_order;
+                if (sel >= 0) {
+                    int32_t x = (sel & 3) * 0x22 + 8;
+                    int32_t y = (sel >> 2) * 0x22 + 7;
+                    spr.DrawBmpSubRect(g_bmp_cmddnr, screen_rect.left + x, screen_rect.top + y,
+                        x, y, x + 0x22, y + 0x22);
                 }
             }
-            int32_t sel = (int32_t)this->selected_order;
-            if (sel >= 0) {
-                int32_t x = (sel & 3) * 0x22 + 8;
-                int32_t y = (sel >> 2) * 0x22 + 7;
-                g_bmp_cmddnr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
+            spr.EndFrame();
+            spr.SetRenderTarget(0);
+            GetTerrainGL3().EndGuiFrame();
+        } else {
+            LockBackSurface();
+            if (this->enabled == 0) {
+                g_bmp_headsr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+            } else {
+                g_bmp_cmdbarr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+                for (int32_t i = 0; i < 8; i++) {
+                    if ((this->avail_orders_mask & (1 << i)) == 0) {
+                        int32_t x = (i & 3) * 0x22 + 8;
+                        int32_t y = (i >> 2) * 0x22 + 7;
+                        g_bmp_cmdempr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
+                    }
+                }
+                int32_t sel = (int32_t)this->selected_order;
+                if (sel >= 0) {
+                    int32_t x = (sel & 3) * 0x22 + 8;
+                    int32_t y = (sel >> 2) * 0x22 + 7;
+                    g_bmp_cmddnr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
+                }
             }
+            UnlockBackSurface();
         }
-        UnlockBackSurface();
         this->dirty = 0;
     }
 }

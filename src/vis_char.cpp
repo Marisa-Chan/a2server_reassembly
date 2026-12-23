@@ -10,6 +10,8 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -2293,44 +2295,76 @@ void VisCharInfo::Draw() {
     }
 
     VisPlayingArea* map = this->map_context;
+    const bool gpu = GetTerrainGL3().initialized();
+    int32_t prev_gpu_text = g_GpuText;
     LockBackSurface();
+    if (gpu) {
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        g_GpuText = 1;
+    }
+    auto finish_draw = [&]() {
+        if (gpu) {
+            g_GpuText = prev_gpu_text;
+            GetSpriteGL3().EndFrame();
+            GetSpriteGL3().SetRenderTarget(0);
+            GetTerrainGL3().EndGuiFrame();
+        }
+        UnlockBackSurface();
+        this->dirty = 0;
+    };
+    auto draw_bmp_opaque = [&](CBmp64* bmp, int32_t x, int32_t y) {
+        if (gpu) {
+            GetSpriteGL3().DrawBmpSubRect(bmp, x, y, 0, 0, bmp->GetWidth(0), bmp->GetHeight(0));
+        } else {
+            bmp->Draw(x, y, 0, 0, 0);
+        }
+    };
+    auto draw_bmp_masked = [&](CBmp64* bmp, int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+        if (gpu) {
+            GetSpriteGL3().DrawBmpSubRectMasked(bmp, x, y, l, t, r, b);
+        } else {
+            bmp->DrawSubRectMasked(x, y, l, t, r, b);
+        }
+    };
     if (moved_up != 0) {
         this->info_mode = 1;
     }
 
     if (this->info_mode != 0) {
-        g_bmp_humanbackr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp_opaque(g_bmp_humanbackr, screen_rect.left, screen_rect.top);
     } else {
-        g_bmp_textbackr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp_opaque(g_bmp_textbackr, screen_rect.left, screen_rect.top);
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP)) != 0 && (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) == 0) {
         if (map->IsBookOpen()) {
-            g_bmp_bookopened->DrawSubRectMasked(screen_rect.left, screen_rect.top, 0, 0, 0x1C, 0x26);
+            draw_bmp_masked(g_bmp_bookopened, screen_rect.left, screen_rect.top, 0, 0, 0x1C, 0x26);
         } else {
-            g_bmp_bookclosed->DrawSubRectMasked(screen_rect.left, screen_rect.top + 4, 0, 0, 0x1C, 0x25);
+            draw_bmp_masked(g_bmp_bookclosed, screen_rect.left, screen_rect.top + 4, 0, 0, 0x1C, 0x25);
         }
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP)) != 0) {
         if ((main_wnd->dialogsMask & DIALOG_MASK_CHARGEN) == 0 || main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-            g_bmp_ar1->DrawSubRectMasked(screen_rect.left + 1, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
-            g_bmp_ar2->DrawSubRectMasked(screen_rect.left + 0x77, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
+            draw_bmp_masked(g_bmp_ar1, screen_rect.left + 1, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
+            draw_bmp_masked(g_bmp_ar2, screen_rect.left + 0x77, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
         }
     } else if ((main_wnd->dialogsMask & DIALOG_MASK_CHAR_SELECT) == 0) {
         if (map->IsBagOpen()) {
-            g_bmp_backpackop->DrawSubRectMasked(screen_rect.left, screen_rect.top + 0xD0, 0, 0, 0x20, 0x1F);
+            draw_bmp_masked(g_bmp_backpackop, screen_rect.left, screen_rect.top + 0xD0, 0, 0, 0x20, 0x1F);
         } else {
-            g_bmp_backpackcl->DrawSubRectMasked(screen_rect.left + 1, screen_rect.top + 0xC9, 0, 0, 0x1C, 0x1E);
+            draw_bmp_masked(g_bmp_backpackcl, screen_rect.left + 1, screen_rect.top + 0xC9, 0, 0, 0x1C, 0x1E);
         }
-        g_bmp_diskette->DrawSubRectMasked(screen_rect.left + 0x7E, screen_rect.top + 0xCE, 0, 0, 0x20, 0x20);
+        draw_bmp_masked(g_bmp_diskette, screen_rect.left + 0x7E, screen_rect.top + 0xCE, 0, 0, 0x20, 0x20);
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN)) == 0 && moved_up == 0) {
         if (this->info_mode != 0) {
-            g_bmp_humanmode->DrawSubRectMasked(screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
+            draw_bmp_masked(g_bmp_humanmode, screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
         } else {
-            g_bmp_textmode->DrawSubRectMasked(screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
+            draw_bmp_masked(g_bmp_textmode, screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
         }
     }
 
@@ -2382,8 +2416,7 @@ void VisCharInfo::Draw() {
         } else {
 #ifdef A2CLIENT
             if (structure->typeId < 0 || structure->typeId >= IntSize(g_StructuresInfo) || g_StructuresInfo[structure->typeId] == nullptr) {
-                UnlockBackSurface();
-                this->dirty = 0;
+                finish_draw();
                 return;
             }
 #endif
@@ -2394,7 +2427,7 @@ void VisCharInfo::Draw() {
                 this->bitmap->LoadFile(path, nullptr);
                 memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
             }
-            this->bitmap->DrawSubRectMasked(screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
+            draw_bmp_masked(this->bitmap, screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
             int32_t text_y = 0x36;
             if (map->quest_landmark_some_id != 0) {
                 g_font2->DrawTextWithShadow(screen_rect.left + 0x48, screen_rect.top + text_y, TxtFile::AllLines[0x15B], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
@@ -2451,7 +2484,7 @@ void VisCharInfo::Draw() {
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
             }
-            this->bitmap->DrawSubRectMasked(screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
+            draw_bmp_masked(this->bitmap, screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
             if (map->quest_some_id_2 != 0 || map->quest_some_id != 0) {
                 g_font2->DrawTextWithShadow(screen_rect.left + 0x48, screen_rect.top + 0x36, TxtFile::AllLines[0x159], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
                 g_font2->DrawTextWithShadow(screen_rect.left + 0x48, screen_rect.top + 0x42, TxtFile::AllLines[0x15A], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
@@ -2470,8 +2503,7 @@ void VisCharInfo::Draw() {
         }
     }
 
-    UnlockBackSurface();
-    this->dirty = 0;
+    finish_draw();
 }
 
 // 4b19b0 (client: 4b62e2)

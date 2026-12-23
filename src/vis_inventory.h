@@ -35,6 +35,7 @@ public:
     void ScrollCellsForward(); // 4a51c9 (client: 4a91f8)
     void TickCellAnims(); // 4a5e12 (client: 4a9e41)
     void DrawGlowTrail(int32_t x, int32_t y, int32_t idx); // 4a5fab (client: 4a9fda)
+    void DrawGlowTrailGPU(int32_t x, int32_t y, int32_t idx); // rawgl3
 
 public:
     std::vector<CSprite256*> spr_cells;

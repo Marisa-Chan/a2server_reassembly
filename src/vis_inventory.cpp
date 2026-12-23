@@ -9,6 +9,8 @@
 #include "main_window.h"
 #include "sdl_platform.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -58,6 +60,38 @@ void VisInvBase::DrawGlowTrail(int32_t x, int32_t y, int32_t idx) {
         }
         int32_t j = (i - k) % 1024;
         PlotGlowDot(x + this->random_offsets1[j], y + this->random_offsets2[j], 0xFF, 0, 0xFF, trail_alpha[k]);
+    }
+}
+
+
+// rawgl3: GPU-версия DrawGlowTrail — те же 7 точек/13 пикселей через
+// SpriteGL3::DrawRect (alpha-блендинг), вместо CPU PlotGlowDot.
+void VisInvBase::DrawGlowTrailGPU(int32_t x, int32_t y, int32_t idx) {
+    static const int32_t trail_alpha[7] = {0x3F, 0x7F, 0xBF, 0xFF, 0xBF, 0x7F, 0x3F};
+    SpriteGL3& spr = GetSpriteGL3();
+    const uint16_t clr = 0xF81F; // 0xFF, 0, 0xFF
+    int32_t i = this->anim_frames[idx] >> 1;
+    for (int32_t k = 0; k < 7; k++) {
+        if (i < k) {
+            break;
+        }
+        int32_t j = (i - k) % 1024;
+        int32_t px = x + this->random_offsets1[j];
+        int32_t py = y + this->random_offsets2[j];
+        int32_t a = trail_alpha[k];
+        spr.DrawRect(px, py, 1, 1, clr, (float)a / 255.0f);
+        spr.DrawRect(px + 1, py, 1, 1, clr, (float)(a * 3 / 4) / 255.0f);
+        spr.DrawRect(px, py + 1, 1, 1, clr, (float)(a * 3 / 4) / 255.0f);
+        spr.DrawRect(px - 1, py, 1, 1, clr, (float)(a * 3 / 4) / 255.0f);
+        spr.DrawRect(px, py - 1, 1, 1, clr, (float)(a * 3 / 4) / 255.0f);
+        spr.DrawRect(px + 2, py, 1, 1, clr, (float)(a / 2) / 255.0f);
+        spr.DrawRect(px, py + 2, 1, 1, clr, (float)(a / 2) / 255.0f);
+        spr.DrawRect(px - 2, py, 1, 1, clr, (float)(a / 2) / 255.0f);
+        spr.DrawRect(px, py - 2, 1, 1, clr, (float)(a / 2) / 255.0f);
+        spr.DrawRect(px + 1, py + 1, 1, 1, clr, (float)(a / 4) / 255.0f);
+        spr.DrawRect(px - 1, py + 1, 1, 1, clr, (float)(a / 4) / 255.0f);
+        spr.DrawRect(px + 1, py - 1, 1, 1, clr, (float)(a / 4) / 255.0f);
+        spr.DrawRect(px - 1, py - 1, 1, 1, clr, (float)(a / 4) / 255.0f);
     }
 }
 
@@ -212,6 +246,7 @@ VisInvBase::~VisInvBase() {
     for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
         CSprite256* sprite = this->spr_cells[i];
         if (sprite != nullptr) {
+            GetSpriteGL3().InvalidateSprite(sprite);
             delete sprite;
         }
     }
@@ -411,6 +446,7 @@ void VisInvBase::RefreshCellSprites() {
         }
         CSprite256* sprite = this->spr_cells[i];
         if (sprite != nullptr) {
+            GetSpriteGL3().InvalidateSprite(sprite);
             delete sprite;
         }
         std::string name = entry->GetSpriteName();
@@ -480,6 +516,152 @@ void VisBagInventory::Draw() {
     Rect screen_rect = this->ClientRectToScreen(this->rect);
 
     int32_t edge_width = ((g_ScreenSize.right - 0xf0) % 0x50) / 2;
+
+    if (GetTerrainGL3().initialized()) {
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        const int32_t prev_gpu_text = g_GpuText;
+        g_GpuText = 1;
+
+        spr.DrawBmpSubRectMasked(g_bmp_invframe, screen_rect.left + edge_width, screen_rect.top,
+            0, 0, 0x110, g_bmp_invframe->GetHeight(0));
+        for (int32_t i = 0; i < (g_ScreenSize.right - 0x280) / 0x50; i++) {
+            spr.DrawBmpSubRectMasked(g_bmp_invframe, screen_rect.left + edge_width + 0x110 + i * 0x50, screen_rect.top,
+                0xc0, 0, 0x110, g_bmp_invframe->GetHeight(0));
+        }
+
+#ifdef A2CLIENT
+        if (edge_width != 0 && g_bmp_inv1024l != nullptr && g_bmp_inv1024r != nullptr) {
+#else
+        if (edge_width != 0 && g_ScreenSize.bottom > 600) {
+#endif
+            spr.DrawBmpSubRect(g_bmp_inv1024l, screen_rect.left, screen_rect.top,
+                0, 0, g_bmp_inv1024l->GetWidth(0), g_bmp_inv1024l->GetHeight(0));
+            spr.DrawBmpSubRectMasked(g_bmp_inv1024r, screen_rect.right - edge_width - 0x10, screen_rect.top,
+                0, 0, g_bmp_inv1024r->GetWidth(0), g_bmp_inv1024r->GetHeight(0));
+        }
+
+        int32_t frame_w = g_bmp_invframe->GetWidth(0);
+        int32_t frame_h = g_bmp_invframe->GetHeight(0);
+        spr.DrawBmpSubRectMasked(g_bmp_invframe,
+            screen_rect.right - edge_width - frame_w + 0x110, screen_rect.top, 0x110, 0, frame_w, frame_h);
+
+        Rect left_arrow_rect(screen_rect.left, screen_rect.top, screen_rect.left + 0x20 + edge_width, screen_rect.bottom);
+        Rect right_arrow_rect(screen_rect.left + edge_width + 0x20 + this->visible_columns * 0x50, screen_rect.top,
+            screen_rect.left + 0x40 + edge_width * 2 + this->visible_columns * 0x50, screen_rect.bottom);
+
+        Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+
+        bool arrows_ok = (this->grid_source != nullptr);
+#ifdef A2CLIENT
+        if (arrows_ok && this->visible_startref == nullptr) {
+            arrows_ok = false;
+        }
+#endif
+        if (arrows_ok) {
+            if (*this->visible_startref != 0) {
+                const int32_t ax = screen_rect.left + edge_width;
+                if (left_arrow_rect.PtInRect(mouse_pt)) {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow3, ax, screen_rect.top + 2, 0, 0, 0x20, 0x58);
+                } else {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow1, ax, screen_rect.top + 2, 0, 0, 0x20, 0x58);
+                }
+            }
+            if (IntSize(*this->grid_source) > this->visible_columns + *this->visible_startref) {
+                const int32_t ax = screen_rect.left + edge_width + 0x20 + this->visible_columns * 0x50;
+                if (right_arrow_rect.PtInRect(mouse_pt)) {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow4, ax, screen_rect.top + 2, 0, 0, 0x20, 0x58);
+                } else {
+                    spr.DrawBmpSubRectMasked(g_bmp_invarrow2, ax, screen_rect.top + 2, 0, 0, 0x20, 0x58);
+                }
+            }
+        }
+
+        if (this->grid_source == nullptr) {
+            g_font2->DrawTextWithShadow(edge_width + (screen_rect.left + screen_rect.right - 0x10) / 2, (screen_rect.top + screen_rect.bottom) / 2,
+                TxtFile::AllLines[0x33], CGameFont::ALIGN_CENTER, clrsh_DullGold, 1);
+        } else {
+            int32_t draw_count;
+            if (IntSize(*this->grid_source) < this->visible_columns * this->visible_rows) {
+                draw_count = IntSize(*this->grid_source);
+            } else {
+                draw_count = this->visible_columns * this->visible_rows;
+            }
+
+            for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
+                if (i >= draw_count) {
+                    continue;
+                }
+                if (this->cell_update_counter[i] == 0) {
+                    continue;
+                }
+
+                TokenEntry* entry = (*this->grid_source)[i + *this->visible_startref];
+                if (main_wnd->drag_entry == entry && main_wnd->drag_entry != nullptr && main_wnd->drag_entry->count == 1) {
+                    continue;
+                }
+
+                entry = (*this->grid_source)[i + *this->visible_startref];
+                if (entry == nullptr) {
+                    continue;
+                }
+
+                int32_t cell_x = edge_width + screen_rect.left + 0x20 + i * 0x50;
+                int32_t cell_y = screen_rect.top + 6;
+
+                if (entry->IsEmpty() != 0) {
+                    spr.DrawBmpSubRect(g_bmp_backinv, cell_x, cell_y, 0, 0,
+                        g_bmp_backinv->GetWidth(0), g_bmp_backinv->GetHeight(0));
+                    spr.DrawSprite(cell_x, cell_y, 0, g_ca16_money, nullptr, 0, false);
+
+                    std::string text;
+                    text = StrFormat("%d", main_wnd->vis_map_context->my_main_unit->gold);
+                    InsertThousandsSeparators(&text);
+                    g_font2->DrawTextWithShadow(cell_x + 3, screen_rect.bottom - 0xe, text.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+                    continue;
+                }
+
+                spr.DrawBmpSubRect(g_bmp_backinv, cell_x, cell_y, 0, 0,
+                    g_bmp_backinv->GetWidth(0), g_bmp_backinv->GetHeight(0));
+                CSprite256* sprite = this->spr_cells[i];
+                spr.DrawSprite(cell_x, cell_y, 0, sprite, nullptr, 0, false);
+
+                entry = (*this->grid_source)[i + *this->visible_startref];
+                if (entry->count > 1) {
+                    char buf[0x50];
+                    sprintf(buf, "%d", entry->count);
+                    g_font2->DrawTextWithShadow(cell_x + 3, screen_rect.bottom - 0xe, buf, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+                }
+
+                entry = (*this->grid_source)[i + *this->visible_startref];
+                if (entry->flg & 0x20) {
+                    this->DrawGlowTrailGPU(cell_x, cell_y, i);
+                }
+
+#ifdef A2CLIENT
+                entry = (*this->grid_source)[i + *this->visible_startref];
+                tangar_hotkeys::DrawItemHotkeyLabels(edge_width + screen_rect.left, screen_rect.top, i, entry);
+#else
+                for (int32_t j = 0; j < 9; j++) {
+                    entry = (*this->grid_source)[i + *this->visible_startref];
+                    if (main_wnd->m_GameSession.shortcuts[j].MatchesItem(entry) != 0) {
+                        char key_buf[0x50];
+                        sprintf(key_buf, "F%d", j + 4);
+                        g_font3->DrawTextWithShadow(cell_x + 3, screen_rect.top + 8, key_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+                        break;
+                    }
+                }
+#endif
+            }
+        }
+
+        g_GpuText = prev_gpu_text;
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        return;
+    }
 
     g_bmp_invframe->DrawSubRectMasked(screen_rect.left + edge_width, screen_rect.top, 0, 0, 0x110, g_bmp_invframe->GetHeight(0));
 
@@ -2713,6 +2895,118 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 void VisSpellBook::Draw() {
     Rect rc;
     this->ClientRectToScreen(&rc, this->rect);
+    if (GetTerrainGL3().initialized()) {
+        MainWindow* main_wnd = GetMainWindow();
+        VisPlayingArea* mc = main_wnd->vis_map_context;
+        int32_t left = vis_scr_rect.left;
+        if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
+            left = 0;
+        }
+        SpriteGL3& spr = GetSpriteGL3();
+        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+        const int32_t prev_gpu_text = g_GpuText;
+        g_GpuText = 1;
+        if (left != 0) {
+#ifdef A2CLIENT
+            CBmp64* spb_l = (g_ScreenSize.right > 800) ? g_bmp_spb1024l : g_bmp_spb800l;
+            CBmp64* spb_r = (g_ScreenSize.right > 800) ? g_bmp_spb1024r : g_bmp_spb800r;
+            const int32_t clip_l = rc.left;
+            const int32_t clip_t = rc.top;
+            const int32_t clip_r = rc.right - 0x10;
+            const int32_t clip_b = rc.bottom;
+            auto draw_clipped = [&](CBmp64* bmp, int32_t x, int32_t y,
+                                    int32_t l, int32_t t, int32_t r, int32_t b) {
+                int32_t dx0 = x, dy0 = y, dx1 = x + (r - l), dy1 = y + (b - t);
+                int32_t cx0 = (dx0 < clip_l) ? clip_l : dx0;
+                int32_t cy0 = (dy0 < clip_t) ? clip_t : dy0;
+                int32_t cx1 = (dx1 > clip_r) ? clip_r : dx1;
+                int32_t cy1 = (dy1 > clip_b) ? clip_b : dy1;
+                if (cx1 <= cx0 || cy1 <= cy0) return;
+                l += cx0 - dx0;
+                t += cy0 - dy0;
+                r = l + (cx1 - cx0);
+                b = t + (cy1 - cy0);
+                spr.DrawBmpSubRectMasked(bmp, cx0, cy0, l, t, r, b);
+            };
+            if (spb_l != nullptr && spb_r != nullptr) {
+                int32_t spb_l_x = rc.left + left - spb_l->GetWidth(0);
+                int32_t spb_r_x = rc.left + left + g_bmp_spellbook->GetWidth(0) - 0x10;
+                draw_clipped(spb_l, spb_l_x, rc.top, 0, 0, spb_l->GetWidth(0), spb_l->GetHeight(0));
+                draw_clipped(spb_r, spb_r_x, rc.top, 0, 0, spb_r->GetWidth(0), spb_r->GetHeight(0));
+            }
+#else
+            if (g_ScreenSize.bottom < 0x259) {
+                if (g_ScreenSize.bottom > 0x1E0) {
+                    spr.DrawBmpSubRectMasked(g_bmp_spb800l, rc.left, rc.top, 0, 0,
+                        g_bmp_spb800l->GetWidth(0), g_bmp_spb800l->GetHeight(0));
+                    spr.DrawBmpSubRectMasked(g_bmp_spb800r, rc.left + g_bmp_spellbook->GetWidth(0) - 0x10 + left, rc.top, 0, 0,
+                        g_bmp_spb800r->GetWidth(0), g_bmp_spb800r->GetHeight(0));
+                }
+            } else {
+                spr.DrawBmpSubRectMasked(g_bmp_spb1024l, rc.left, rc.top, 0, 0,
+                    g_bmp_spb1024l->GetWidth(0), g_bmp_spb1024l->GetHeight(0));
+                spr.DrawBmpSubRectMasked(g_bmp_spb1024r, rc.left + g_bmp_spellbook->GetWidth(0) - 0x10 + left, rc.top, 0, 0,
+                    g_bmp_spb1024r->GetWidth(0), g_bmp_spb1024r->GetHeight(0));
+            }
+#endif
+        }
+        spr.DrawBmpSubRectMasked(g_bmp_spellbook, rc.left + left, rc.top, 0, 0,
+            g_bmp_spellbook->GetWidth(0), g_bmp_spellbook->GetHeight(0));
+        for (int32_t i = 0; i < 24; i++) {
+            if (((mc->selected_available_spell_mask | mc->active_spell_effect_mask) & (1 << (i & 0x1F))) == 0) {
+                int32_t sx = left + rc.left + 6 + (i % 0xC) * 0x26;
+                int32_t sy = rc.top + 6 + (i / 0xC) * 0x26;
+                spr.DrawBmpSubRect(g_bmp_spellback, sx, sy, 0, 0,
+                    g_bmp_spellback->GetWidth(0), g_bmp_spellback->GetHeight(0));
+            }
+        }
+        if (this->pressed >= 0
+            && ((mc->selected_available_spell_mask | mc->active_spell_effect_mask) & (1 << (this->pressed & 0x1F))) != 0) {
+            int32_t bx = (this->pressed % 0xC) * 0x26 + 6;
+            int32_t by = (this->pressed / 0xC) * 0x26 + 6;
+            spr.DrawBrightnessRect(left + rc.left + bx, rc.top + by, 0x24, 0x24, 4);
+        }
+        for (int32_t i = 0; i < 0x18; i++) {
+            if (((mc->selected_available_spell_mask | mc->active_spell_effect_mask) & (1 << (i & 0x1F))) != 0) {
+#ifdef A2CLIENT
+                tangar_hotkeys::DrawSpellHotkeyLabel(left + rc.left, rc.top, i, this->pressed);
+#else
+                int32_t fkey = 0;
+                for (int32_t s = 0; s < 9; s++) {
+                    if (main_wnd->m_GameSession.shortcuts[s].IsSpellShortcut((short)i)) {
+                        fkey = s + 4;
+                    }
+                }
+                if (fkey != 0) {
+                    char buf[80];
+                    sprintf(buf, "F%d", fkey);
+                    int32_t off = 0;
+                    if (this->pressed == i) {
+                        off = 2;
+                    }
+                    g_font3->DrawTextWithShadow(left + rc.left + 8 + off + (i % 0xC) * 0x26,
+                        rc.top + 8 + off + (i / 0xC) * 0x26, buf, CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
+                }
+#endif
+            }
+            if ((mc->selected_active_spell_mask & (1 << (i & 0x1F))) != 0) {
+                char buf[80];
+                sprintf(buf, "A");
+                int32_t off = 0;
+                if (this->pressed == i) {
+                    off = 2;
+                }
+                g_font3->DrawTextWithShadow(left + rc.left + 8 + off + (i % 0xC) * 0x26,
+                    rc.top + 0x22 + off + (i / 0xC) * 0x26, buf, CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
+            }
+        }
+        g_GpuText = prev_gpu_text;
+        spr.EndFrame();
+        spr.SetRenderTarget(0);
+        GetTerrainGL3().EndGuiFrame();
+        return;
+    }
     LockBackSurface();
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;

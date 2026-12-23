@@ -460,6 +460,9 @@ void CGameObject::DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) 
 void CGameObject::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
 }
 
+void CGameObject::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
+}
+
 
 // 46f4e0 (client: 472ce0)
 void CGameObject::UpdateTileLayer() {
@@ -4109,6 +4112,40 @@ void CUnit::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
     FillRectColorSimple(x, y, x + size, y + size, color);
 }
 
+void CUnit::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
+    if (this->death_state > 1) {
+        return;
+    }
+    if ((this->unitFlags & UNIT_FLAG_HIDDEN) != 0) {
+        return;
+    }
+    VisPlayingArea* map = this->pMapObject;
+    if (this->FindEffectTimer(0x20) >= 0 && map->my_main_unit->SharesVisionWithUs(this->map_player->index) == 0) {
+        return;
+    }
+    uint16_t* land = map->scenario->GetLandscape();
+    int32_t idx = (this->x_pos >> 8) + map->map_width * (this->y_pos >> 8);
+    uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK)
+        | (land[idx + map->map_width] & LandscapeTile::FOW_MASK)
+        | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
+    if (mask != LandscapeTile::FOW_VISIBLE) {
+        return;
+    }
+    int32_t size;
+    if (zoom < 0) {
+        zoom = 0;
+        x += ((this->x_pos >> 8) - map->MapMinX()) >> 1;
+        y += ((this->y_pos >> 8) - map->MapMinX()) >> 1;
+        size = 1;
+    } else {
+        x += ((this->x_pos >> 8) - map->MapMinX()) << zoom;
+        y += ((this->y_pos >> 8) - map->MapMinX()) << zoom;
+        size = 1 << zoom;
+    }
+    uint16_t color = g_Human_palettes[this->map_player->color]->GetPalette(8)[0xa4];
+    GetSpriteGL3().DrawRect(x, y, size, size, color);
+}
+
 // 469e67 (client: 46dbd5)
 int32_t CUnit::UpdateBlockedState() {
     VisPlayingArea* map = this->pMapObject;
@@ -5226,6 +5263,33 @@ void CStructure::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
 
     uint16_t color = g_Human_palettes[this->map_player->color]->GetPalette(8)[0xa4];
     FillRectColorSimple(x, y, x + width, y + height, color);
+}
+
+void CStructure::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
+    VisPlayingArea* map = this->pMapObject;
+    uint16_t* land = map->scenario->GetLandscape();
+    int32_t idx = (this->x_pos >> 8) + map->map_width * (this->y_pos >> 8);
+    uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK)
+        | (land[idx + map->map_width] & LandscapeTile::FOW_MASK)
+        | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
+    if (mask != LandscapeTile::FOW_VISIBLE) {
+        return;
+    }
+    int32_t width;
+    int32_t height;
+    if (zoom < 0) {
+        x += ((this->x_pos >> 8) - map->MapMinX()) >> 1;
+        y += ((this->y_pos >> 8) - map->MapMinX()) >> 1;
+        width = this->GetTileWidth();
+        height = this->GetTileHeight();
+    } else {
+        x += ((this->x_pos >> 8) - map->MapMinX()) << zoom;
+        y += ((this->y_pos >> 8) - map->MapMinX()) << zoom;
+        width = this->GetTileWidth() << zoom;
+        height = this->GetTileHeight() << zoom;
+    }
+    uint16_t color = g_Human_palettes[this->map_player->color]->GetPalette(8)[0xa4];
+    GetSpriteGL3().DrawRect(x, y, width, height, color);
 }
 
 // 462b28 (client: 4667ff)

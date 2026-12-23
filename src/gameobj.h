@@ -152,6 +152,7 @@ public:
     virtual void __thiscall DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt);
     virtual void DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt); // 46f4c0 (client: 472cc0)
     virtual void DrawMinimapRect(int32_t x, int32_t y, int32_t zoom); // 46f4d0 (client: 472cd0)
+    virtual void DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom); // rawgl3
     virtual void UpdateTileLayer(); // 46f4e0 (client: 472ce0)
     virtual int32_t Update(); // 461f73 (client: 465b83)
     virtual void UpdateLight(); // 46f4f0 (client: 472cf0)
@@ -288,6 +289,7 @@ public:
     virtual void DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) override;
     void DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool gpu);
     virtual void DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) override; // 46761e (client: 46b3b2)
+    virtual void DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) override;
     virtual void UpdateTileLayer() override; // 464765 (client: 468432)
     virtual int32_t Update() override; // 46785f (client: 46b5ef)
 
@@ -491,6 +493,7 @@ public:
     virtual void DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) override;
     void DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool gpu);
     virtual void DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) override; // 46380c (client: 4674dd)
+    virtual void DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) override;
     virtual void UpdateTileLayer() override; // 462b0f (client: 4667e6)
     virtual int32_t Update() override; // 463a05 (client: 4676d2)
     virtual void UpdateLight() override; // 463a58 (client: 467725)

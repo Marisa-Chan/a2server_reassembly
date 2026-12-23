@@ -1090,6 +1090,15 @@ void SpriteGL3::DrawRectAdd(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t
     instances_.push_back(inst);
 }
 
+void SpriteGL3::DrawBrightnessRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level) {
+    if (w <= 0 || h <= 0 || level <= 0) return;
+    DrawDarkenRect(x, y, w, h, level);
+    uint16_t add = (uint16_t)(((((level << 4) - 1) >> (8 - g_RBits)) << g_RBitShift)
+                            | ((((level << 4) - 1) >> (8 - g_GBits)) << g_GBitShift)
+                            | ((((level << 4) - 1) >> (8 - g_BBits)) << g_BBitShift));
+    DrawRectAdd(x, y, w, h, add);
+}
+
 void SpriteGL3::DrawDarkenRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level) {
     if (w <= 0 || h <= 0 || level <= 0) return;
     float shadow_level = (16 - level) / 16.0f;
@@ -1113,6 +1122,78 @@ void SpriteGL3::DrawDarkenRect(int32_t x, int32_t y, int32_t w, int32_t h, int32
 
 void SpriteGL3::DrawBmpSubRectMasked(CBmp64* bmp, int32_t x, int32_t y,
                                      int32_t l, int32_t t, int32_t r, int32_t b) {
+    DrawBmpSubRectInternal(bmp, x, y, l, t, r, b, true);
+}
+
+void SpriteGL3::DrawBmpSubRect(CBmp64* bmp, int32_t x, int32_t y,
+                               int32_t l, int32_t t, int32_t r, int32_t b) {
+    DrawBmpSubRectInternal(bmp, x, y, l, t, r, b, false);
+}
+
+void SpriteGL3::DrawBmpSubRectRefreshed(CBmp64* bmp, int32_t x, int32_t y,
+                                        int32_t l, int32_t t, int32_t r, int32_t b) {
+    DrawBmpSubRectInternal(bmp, x, y, l, t, r, b, false, true);
+}
+
+void SpriteGL3::InvalidateBmp(CBmp64* bmp) {
+    for (auto it = decoded_cache_16_.begin(); it != decoded_cache_16_.end(); ) {
+        if (it->first.spr == bmp) {
+            it = decoded_cache_16_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void SpriteGL3::InvalidateSprite(CGameBitmap* spr) {
+    for (auto it = decoded_cache_8_.begin(); it != decoded_cache_8_.end(); ) {
+        if (it->first.spr == spr) {
+            it = decoded_cache_8_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto it = decoded_cache_16_.begin(); it != decoded_cache_16_.end(); ) {
+        if (it->first.spr == spr) {
+            it = decoded_cache_16_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+SpriteGL3::DecodedFrame16 SpriteGL3::DecodeBmp64ToRgba(CBmp64* bmp, bool masked) {
+    // CBmp64 хранится в BMP-порядке (нижняя строка первой); атлас —
+    // сверху вниз. masked: пиксель 0 — ключ прозрачности (Blit16Masked);
+    // opaque: пиксель 0 — обычный чёрный цвет (Blit16).
+    DecodedFrame16 fr;
+    const BmpFrame* frm = reinterpret_cast<const BmpFrame*>(bmp->pdata);
+    const int32_t bw = (int32_t)frm->width;
+    const int32_t bh = (int32_t)frm->height;
+    fr.width = bw;
+    fr.height = bh;
+    fr.rgba.assign((size_t)bw * (size_t)bh * 4u, 0);
+    const uint16_t* src = reinterpret_cast<const uint16_t*>(frm->data);
+    for (int32_t yy = 0; yy < bh; yy++) {
+        const uint16_t* srow = src + (size_t)(bh - 1 - yy) * (size_t)bw;
+        uint8_t* drow = fr.rgba.data() + (size_t)yy * (size_t)bw * 4u;
+        for (int32_t xx = 0; xx < bw; xx++) {
+            const uint16_t px = srow[xx];
+            if (masked && px == 0) continue;
+            uint8_t* dp = drow + (size_t)xx * 4u;
+            dp[0] = (uint8_t)(px & 0xFFu);
+            dp[1] = (uint8_t)(px >> 8);
+            // alpha_level = 15 => a = 1.0, opaque = 1
+            dp[2] = (uint8_t)((15u << 1) | 1u);
+            dp[3] = 255;
+        }
+    }
+    return fr;
+}
+
+void SpriteGL3::DrawBmpSubRectInternal(CBmp64* bmp, int32_t x, int32_t y,
+                                       int32_t l, int32_t t, int32_t r, int32_t b,
+                                       bool masked, bool refresh) {
     if (!bmp || !bmp->pdata) return;
     const BmpFrame* frm = reinterpret_cast<const BmpFrame*>(bmp->pdata);
     const int32_t bw = (int32_t)frm->width;
@@ -1126,38 +1207,27 @@ void SpriteGL3::DrawBmpSubRectMasked(CBmp64* bmp, int32_t x, int32_t y,
     const int32_t sh = b - t;
     if (sw <= 0 || sh <= 0) return;
 
-    DecodedKey16 key{bmp, nullptr, 0};
+    DecodedKey16 key{bmp, nullptr, 0, !masked};
     auto it = decoded_cache_16_.find(key);
     DecodedEntry16* entry = nullptr;
-    if (it == decoded_cache_16_.end()) {
-        // CBmp64 хранится в BMP-порядке (нижняя строка первой); атлас —
-        // сверху вниз. Пиксель 0 — ключ прозрачности (Blit16Masked).
-        DecodedFrame16 fr;
-        fr.width = bw;
-        fr.height = bh;
-        fr.rgba.assign((size_t)bw * (size_t)bh * 4u, 0);
-        const uint16_t* src = reinterpret_cast<const uint16_t*>(frm->data);
-        for (int32_t yy = 0; yy < bh; yy++) {
-            const uint16_t* srow = src + (size_t)(bh - 1 - yy) * (size_t)bw;
-            uint8_t* drow = fr.rgba.data() + (size_t)yy * (size_t)bw * 4u;
-            for (int32_t xx = 0; xx < bw; xx++) {
-                const uint16_t px = srow[xx];
-                if (px == 0) continue;
-                uint8_t* dp = drow + (size_t)xx * 4u;
-                dp[0] = (uint8_t)(px & 0xFFu);
-                dp[1] = (uint8_t)(px >> 8);
-                // alpha_level = 15 => a = 1.0, opaque = 1
-                dp[2] = (uint8_t)((15u << 1) | 1u);
-                dp[3] = 255;
+    if (it != decoded_cache_16_.end()) {
+        entry = &it->second;
+        if (refresh) {
+            DecodedFrame16 fr = DecodeBmp64ToRgba(bmp, masked);
+            if (fr.width > 0 && fr.height > 0 && !fr.rgba.empty()) {
+                glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
+                glTexSubImage2D_(GL_TEXTURE_2D, 0, entry->atlas_x, entry->atlas_y,
+                                 fr.width, fr.height, GL_RGBA, GL_UNSIGNED_BYTE, fr.rgba.data());
+                glBindTexture_(GL_TEXTURE_2D, 0);
             }
         }
+    } else {
+        DecodedFrame16 fr = DecodeBmp64ToRgba(bmp, masked);
         int32_t ax, ay, aw, ah;
         UploadFrame16ToAtlas(fr, &ax, &ay, &aw, &ah);
         if (aw <= 0) return;
         auto [it2, inserted] = decoded_cache_16_.emplace(key, DecodedEntry16{ax, ay, aw, ah});
         entry = &it2->second;
-    } else {
-        entry = &it->second;
     }
 
     float u0 = (float)(entry->atlas_x + l) / (float)atlas16_w_;

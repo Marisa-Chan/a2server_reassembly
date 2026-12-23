@@ -179,6 +179,28 @@ public:
     void DrawBmpSubRectMasked(CBmp64* bmp, int32_t x, int32_t y,
                               int32_t l, int32_t t, int32_t r, int32_t b);
 
+    // 16-битный CBmp64 без ключа прозрачности — GPU-аналог CBmp64::DrawSubRect
+    // / CBmp64::Draw (Blit16): пиксель 0 — обычный чёрный цвет.
+    void DrawBmpSubRect(CBmp64* bmp, int32_t x, int32_t y,
+                        int32_t l, int32_t t, int32_t r, int32_t b);
+
+    // Как DrawBmpSubRect, но содержимое CBmp64 изменилось: если запись уже
+    // есть в атласе — перезалить её на месте (без роста атласа).
+    void DrawBmpSubRectRefreshed(CBmp64* bmp, int32_t x, int32_t y,
+                                 int32_t l, int32_t t, int32_t r, int32_t b);
+
+    // Удалить из кэша записи для данного CBmp64 (после delete/пересоздания).
+    void InvalidateBmp(CBmp64* bmp);
+
+    // Удалить из кэшей декодированных кадров (8/16-бит) записи для данного
+    // спрайта — после delete/пересоздания CSprite256/CA16 (например, иконки
+    // инвентаря).
+    void InvalidateSprite(CGameBitmap* spr);
+
+    // Аналог FillRectBrightness (CPU): затемнение на (16-level)/16 и аддитивная
+    // добавка (level*16-1), — две последовательные заливки в 8-битном канале.
+    void DrawBrightnessRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level);
+
     // Добавить тень (DrawShadowed семантика CPU).
     //   blevel — уровень затемнения (0..16); <=0 — ранний выход как в BlitLightRle8*.
     //   tilt   — наклон (fixed 16.16, сдвиг верхней кромки на tilt*height).
@@ -237,6 +259,11 @@ private:
                              int32_t* out_y, int32_t* out_w, int32_t* out_h);
     void UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
                               int32_t* out_y, int32_t* out_w, int32_t* out_h);
+
+    void DrawBmpSubRectInternal(CBmp64* bmp, int32_t x, int32_t y,
+                                int32_t l, int32_t t, int32_t r, int32_t b,
+                                bool masked, bool refresh = false);
+    DecodedFrame16 DecodeBmp64ToRgba(CBmp64* bmp, bool masked);
 
     bool initialized_ = false;
 
@@ -353,8 +380,9 @@ private:
         const CGameBitmap* spr;
         const uint16_t* clut;
         int32_t frame;
+        bool opaque = false; // CBmp64: true = Blit16 без ключа 0, false = Blit16Masked
         bool operator==(const DecodedKey16& o) const noexcept {
-            return spr == o.spr && clut == o.clut && frame == o.frame;
+            return spr == o.spr && clut == o.clut && frame == o.frame && opaque == o.opaque;
         }
     };
     struct DecodedKey16Hash {
@@ -362,6 +390,7 @@ private:
             size_t h = (size_t)k.spr * 0x9e3779b9u;
             h ^= (size_t)k.clut * 0x85ebca6bu + (h << 6) + (h >> 2);
             h ^= (size_t)k.frame * 0xc2b2ae35u + (h << 6) + (h >> 2);
+            h ^= (size_t)k.opaque * 0x27d4eb2fu + (h << 6) + (h >> 2);
             return h;
         }
     };

@@ -5976,7 +5976,7 @@ void VisPlayingArea::RenderWorldFrame() {
     }
     SetClipRect(local_rect);
     TakeDamage::DrawDamages(&this->damage_labels);
-    this->msglog.Draw();
+    // msglog.Draw() перенесён в текстовый GPU-проход ниже (g_GpuText=1, GUI-FBO).
     this->fps_frames++;
     uint32_t now = GetTicksMs();
     if (this->fps_last_tick == 0) {
@@ -6001,6 +6001,7 @@ void VisPlayingArea::RenderWorldFrame() {
     if (gpu_text_ui) {
         g_GpuText = 1;
     }
+    this->msglog.Draw(); // чат/лог: текст в тот же GUI-FBO (GPU-ветка шрифта)
     auto info_fill = [&](int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
         if (gpu_text_ui) {
             GetSpriteGL3().DrawRect(l, t, r - l, b - t, (uint16_t)clr, 1.0f);
