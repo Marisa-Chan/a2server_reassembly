@@ -87,6 +87,10 @@ GRAPHICS_FILES = [
     "interface/shopbutton3.bmp",
     "interface/shopbutton4.bmp",
     "interface/shopmenu.bmp",
+    "interface/spb1024l.bmp",
+    "interface/spb1024r.bmp",
+    "interface/spb800l.bmp",
+    "interface/spb800r.bmp",
     "interface/textbackl.bmp",
     "interface/textbackr.bmp",
     "interface/textmode.bmp",
@@ -103,7 +107,7 @@ GRAPHICS_FILES = [
     "interface/chrgen/loader/leftup.bmp",
     "interface/chrgen/mag/column.bmp",
     "interface/chrgen/rollstatsr.bmp",
-    # Tavern UI chrome & buttons (17; excludes unit* NPC portraits)
+    # Tavern UI chrome & buttons (12; excludes unit* NPC portraits & unused legacy BMPs)
     "interface/inn/button1off.bmp",
     "interface/inn/button1on.bmp",
     "interface/inn/button2off.bmp",
@@ -111,16 +115,11 @@ GRAPHICS_FILES = [
     "interface/inn/button3off.bmp",
     "interface/inn/button3on.bmp",
     "interface/inn/buttonsarea.bmp",
-    "interface/inn/lbuttonoff.bmp",
-    "interface/inn/lbuttonon.bmp",
     "interface/inn/ldover.bmp",
     "interface/inn/leftpicture.bmp",
     "interface/inn/leftstats.bmp",
     "interface/inn/luover.bmp",
-    "interface/inn/rbuttonoff.bmp",
-    "interface/inn/rbuttonon.bmp",
     "interface/inn/ruover.bmp",
-    "interface/inn/tav_09.bmp",
     # Differing terrain: Sand (tile1-08..11) + Water (tile3-00..15) (20)
     "terrain/tile1-08.bmp",
     "terrain/tile1-09.bmp",
@@ -146,7 +145,6 @@ GRAPHICS_FILES = [
 
 MAIN_LOCALE_GFX = [
     "graphics/chrgen/leftup.bmp",
-    "graphics/famehall/hall.bmp",
     "graphics/mainmenu/menu_.bmp",
     "graphics/mainmenu/menumask.bmp",
     "graphics/mainmenu/button1.bmp",
@@ -166,8 +164,6 @@ MAIN_LOCALE_GFX = [
     "graphics/mainmenu/button8.bmp",
     "graphics/mainmenu/button8p.bmp",
 ]
-
-MAIN_FILES = ["text/tunes.txt"] + MAIN_LOCALE_GFX
 
 SFX_FILES = [
     "chrgen/char.wav",
@@ -266,7 +262,7 @@ def extract_group(res_path: str, namespace: str, keys: list[str], out_root: str)
     return written, total_bytes
 
 
-def extract_locale_from_main(main_res_path: str, out_root: str) -> tuple[str, int, int]:
+def extract_locale_from_main(main_res_path: str, out_root: str, base_data_dir: str | None) -> tuple[str, int, int]:
     """Extract localized MAIN.RES assets (tunes.txt + localized bitmaps) into locale/<lang>/."""
     index = parse_res(main_res_path)
     written = 0
@@ -294,6 +290,13 @@ def extract_locale_from_main(main_res_path: str, out_root: str) -> tuple[str, in
             _orig, off, sz = index[lk]
             rf.seek(off)
             data = rf.read(sz)
+            # Skip writing if byte-identical to existing base data/locale/<lang>/...
+            if base_data_dir is not None:
+                base_file = os.path.join(base_data_dir, "locale", lang, *lk.split("/"))
+                if os.path.isfile(base_file):
+                    with open(base_file, "rb") as bf:
+                        if bf.read() == data:
+                            continue
             dst = os.path.join(out_root, "locale", lang, *lk.split("/"))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, "wb") as wf:
@@ -387,11 +390,9 @@ def main() -> int:
     if args.all_music:
         music_files.extend(MUSIC_SHARED_FILES)
 
-    main_primary = find_res(args.rom1, "MAIN.RES", "main.res")
     gfx_primary = find_res(args.rom1, "GRAPHICS.RES", "graphics.res")
     plan = [
         ("graphics", gfx_primary, GRAPHICS_FILES),
-        ("main", main_primary, MAIN_FILES),
         ("sfx", find_res(args.rom1, "SFX.RES", "sfx.res"), SFX_FILES),
         ("music", find_res(args.rom1, "ALLODS/MUSIC.RES", "MUSIC.RES", "music.res"), music_files),
     ]
@@ -418,9 +419,10 @@ def main() -> int:
         total_bytes += sz
         print(f"  {'column_mp':10}: {cnt:3} files ({sz / 1024:.1f} KB) composited with {rom2_dir}")
 
+    base_data_dir = os.path.dirname(out_root) if os.path.basename(os.path.dirname(out_root)).lower() == "data" else None
     for src_dir in [args.rom1, *args.rom1_extra]:
         main_res = find_res(src_dir, "MAIN.RES", "main.res")
-        lang, cnt, sz = extract_locale_from_main(main_res, out_root)
+        lang, cnt, sz = extract_locale_from_main(main_res, out_root, base_data_dir)
         total_files += cnt
         total_bytes += sz
         print(f"  locale/{lang:3}: {cnt:3} files ({sz / 1024:.1f} KB) from {src_dir}")
