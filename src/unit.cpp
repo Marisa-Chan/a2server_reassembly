@@ -3052,59 +3052,68 @@ static int CompletedCircleBonusPercent(const Unit* unit) {
 
 // Weapon XP per hit for a warrior/amazon.
 // Weapon numbers: 1 sword, 2 axe, 3 bludgeon, 4 pike, 5 bow.
-static uint32_t FighterWeaponExperience(const Unit* unit, uint32_t exp, int weapon, int main_weapon, int skill) {
+static uint32_t FighterWeaponExperience(const Unit* unit, uint32_t exp, int weapon, int main_weapon, const int (&skills)[6]) {
     const bool warrior = unit->typeId == unit_type::hero_fighter_male;
     const bool amazon = unit->typeId == unit_type::hero_fighter_female;
-    // x1.5 bonus applies if skill is above 100 and the weapon is a bonus one
-    const bool bonus = skill > 100 &&
-        // warrior: axe or bludgeon
-        ((warrior && (weapon == 2 || weapon == 3)) ||
-         // amazon: pike or bow
-         (amazon && (weapon == 4 || weapon == weapon_attack::shooting)));
 
-    // Hit with the main weapon
-    if (weapon == main_weapon) {
-        // bonus: x1.5 rounded up; no bonus: full XP
-        return bonus ? exp + (exp + 1) / 2 : exp;
-    }
-    // Bow, while the main weapon is different
-    if (weapon == weapon_attack::shooting) {
-        // no penalty: full XP, but no x1.5 bonus
-        return exp;
-    }
+    // Does weapon w get the x1.5 bonus: skill above 100 and a bonus weapon
+    const auto has_bonus = [&](int w) {
+        // warrior: axe or bludgeon; amazon: pike or bow
+        return skills[w] > 100 &&
+            ((warrior && (w == 2 || w == 3)) || (amazon && (w == 4 || w == weapon_attack::shooting)));
+    };
 
-    // From here: non-main sword, axe, bludgeon or pike only.
-    // share: part of the XP to give; 10000 = 100%, 4500 = 45%
-    // Start with 45% (sword), changed below for other weapons
-    uint32_t share = 4500;
-    // axe: 32.5%
-    if (weapon == 2) share = 3250;
-    // bludgeon: 33.75%
-    if (weapon == 3) share = 3375;
-    // pike: 30%
-    if (weapon == 4) share = 3000;
-
-    // If the x1.5 bonus applies
-    if (bonus) {
-        // multiply the share by 1.5
-        share = share * 3 / 2;
-    }
-
-    // Circle bonus, first half: +3.5% per current circle (0..7)
-    share += 350 * circle::Circle(unit);
+    // Circle steps: current circle (0..7) plus completed circles (0..7), 50/50
+    uint32_t circle_steps = circle::Circle(unit);
     // Player data that stores completed circles
     const PlayerInfo* info = unit->pOwner != nullptr ? PI_Get(unit->pOwner) : nullptr;
     // Skip if the unit has no player data
     if (info != nullptr) {
         // Check circles 1..7
         for (int i = 0; i < 7; ++i) {
-            // Second half: +3.5% for each completed circle, any order
-            if ((info->CompletedCircles & (1u << i)) != 0) share += 350;
+            // One step for each completed circle, any order
+            if ((info->CompletedCircles & (1u << i)) != 0) ++circle_steps;
         }
     }
+    // Circle bonus: +10% per step, up to x2.4 (10000 = x1)
+    const uint64_t circle_mult = 10000 + 1000 * circle_steps;
 
-    // Take that share of the XP, rounded up (never more than exp)
-    return static_cast<uint32_t>((static_cast<uint64_t>(exp) * share + 9999) / 10000);
+    // XP of this hit for a non-main melee weapon w
+    const auto non_main_exp = [&](int w) {
+        // Base part of the XP (10000 = 100%): sword 45%
+        uint64_t share = 4500;
+        // axe: 32.5%
+        if (w == 2) share = 3250;
+        // bludgeon: 33.75%
+        if (w == 3) share = 3375;
+        // pike: 30%
+        if (w == 4) share = 3000;
+        // x1.5 for a bonus weapon above skill 100
+        if (has_bonus(w)) share = share * 3 / 2;
+        // base part times the circle bonus, rounded up
+        return static_cast<uint32_t>((exp * circle_mult * share + 99999999) / 100000000);
+    };
+
+    // Hit with a non-main weapon
+    if (weapon != main_weapon) {
+        // bow: full XP, no penalty and no bonuses
+        if (weapon == weapon_attack::shooting) return exp;
+        // melee: its part of the XP plus the circle bonus
+        return non_main_exp(weapon);
+    }
+
+    // Main weapon: no circle bonus by itself, only its own x1.5
+    const uint32_t main_exp = has_bonus(weapon) ? exp + (exp + 1) / 2 : exp;
+
+    // Find the strongest non-main melee weapon of this character
+    uint64_t best_non_main = 0;
+    for (int w = 1; w <= 4; ++w) {
+        // the main weapon does not compete with itself
+        if (w != main_weapon) best_non_main = (std::max)(best_non_main, static_cast<uint64_t>(non_main_exp(w)));
+    }
+
+    // Main weapon grows only when a non-main weapon would pass it
+    return (std::max)(main_exp, static_cast<uint32_t>(best_non_main));
 }
 #endif
 
@@ -3249,8 +3258,11 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         if (sphere == 0 && phys_sphere != weapon_attack::unarmed && this->hit_values.skill_levels[phys_sphere] < max_skill) {
 #ifdef A2TANGAR_HAT
             // Apply the weapon rules to the XP of this hit
-            new_exp = FighterWeaponExperience(this, new_exp, phys_sphere, this->main_sphere,
-                                              this->hit_values.skill_levels[phys_sphere]);
+            // Skill levels by weapon number 1..5 (0 is unused)
+            const int skills[6] = {0, this->hit_values.skill_levels[1], this->hit_values.skill_levels[2],
+                                   this->hit_values.skill_levels[3], this->hit_values.skill_levels[4],
+                                   this->hit_values.skill_levels[5]};
+            new_exp = FighterWeaponExperience(this, new_exp, phys_sphere, this->main_sphere, skills);
 #else
             // Secondary spheres gain XP at 1/8 the normal rate.
             if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
