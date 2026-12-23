@@ -6263,21 +6263,42 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     }
     // Рамка выделения: рисуется в gameplay-слой (terrain FBO) поверх мира,
     // как на CPU (рамка обрамляет выделенных юнитов на ландшафте). 1px белая.
+    // Отдельный проход SpriteGL3 (BeginFrame/EndFrame) в terrain FBO.
     if (g_mousept.GetSelectState() != 0) {
         Rect sel = g_mousept.GetSelectFrame();
         sel.NormalizeRect();
         if (sel.Width() > 0 && sel.Height() > 0) {
             const uint16_t white = GetColorRGB(0xff, 0xff, 0xff);
-            GetTerrainGL3().BindFramebuffer();
+            GetSpriteGL3().SetRenderTarget(0); // terrain FBO
+            GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
             GetSpriteGL3().DrawRect(sel.left, sel.top, sel.Width(), 1, white, 1.0f);
             GetSpriteGL3().DrawRect(sel.left, sel.bottom - 1, sel.Width(), 1, white, 1.0f);
             GetSpriteGL3().DrawRect(sel.left, sel.top, 1, sel.Height(), white, 1.0f);
             GetSpriteGL3().DrawRect(sel.right - 1, sel.top, 1, sel.Height(), white, 1.0f);
+            GetSpriteGL3().EndFrame();
         }
     }
     // GUI-слой: отдельный RGBA8 FBO (прозрачный старт). GUI рисуется в него
     // через SpriteGL3 (SetRenderTarget), презентер композитит поверх terrain.
     GetTerrainGL3().BeginGuiFrame();
+    // Tip/hint-окошко в GUI-слой (паритет с CPU DrawOverlays, который больше
+    // его не рисует). Snapshot собираем из g_mousept напрямую (без
+    // SnapshotRenderState, чтобы не сдвигать анимацию курсора).
+    {
+        MouseRenderSnapshot hint_snap;
+        hint_snap.hint_state = (g_mousept.hint_state != 0);
+        if (hint_snap.hint_state) {
+            hint_snap.hint_rect = g_mousept.hint_rect;
+            hint_snap.hint_text = g_mousept.hint_text;
+        }
+        if (hint_snap.hint_state) {
+            GetSpriteGL3().SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+            GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+            CMousePointer::DrawHintGPU(hint_snap);
+            GetSpriteGL3().EndFrame();
+            GetSpriteGL3().SetRenderTarget(0);
+        }
+    }
     SetClipRect(clip_rect);
     UnlockBackSurface();
     g_mousept.Update();

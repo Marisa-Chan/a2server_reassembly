@@ -103,6 +103,9 @@ public:
 
     bool SnapshotRenderState(MouseRenderSnapshot& out);
     static void DrawOverlays(const MouseRenderSnapshot& snap, bool draw_cursor = false);
+    // Tip/hint-окошко в GUI-слой (gui_fbo) через SpriteGL3. Вызывается из
+    // RenderGameAreaGPU после BeginGuiFrame (внутри окна SpriteGL3).
+    static void DrawHintGPU(const MouseRenderSnapshot& snap);
 
 public:
     CSprite256* cursor_sprite;

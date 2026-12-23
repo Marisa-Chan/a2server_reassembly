@@ -157,6 +157,7 @@ public:
     void EndGuiFrame();
     void BindGuiFramebuffer();
     GLuint gui_texture() const { return gui_fbo_tex_; }
+    GLuint gui_fbo_id() const { return gui_fbo_; }
 
     GLuint terrain_texture() const { return fbo_tex_; }
     int32_t terrain_width() const { return screen_w_; }
