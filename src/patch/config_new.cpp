@@ -201,21 +201,20 @@ static const uint32_t GAMEMODE_TEAMPLAY = 0xFFFFFFFFu;
 namespace {
 
 std::string ResolveIncludePath(const char* current_cfg, const std::string& inc) {
-    if (inc.empty() || IsAbsolutePath(inc)) {
-        return inc;
+    const std::string norm_inc = FsNormalizePath(inc);
+    if (norm_inc.empty() || FsIsAbsolutePath(norm_inc)) {
+        return norm_inc;
     }
     if (current_cfg != nullptr && current_cfg[0] != '\0') {
-        std::error_code ec;
-        std::filesystem::path cur_dir = std::filesystem::absolute(std::filesystem::path(current_cfg), ec)
-            .lexically_normal().parent_path();
+        const std::string cur_dir = FsParentPath(FsNormalizeDirectoryPath(current_cfg));
         if (!cur_dir.empty()) {
-            std::filesystem::path cand = (cur_dir / inc).lexically_normal();
-            if (std::filesystem::exists(cand, ec)) {
-                return cand.string();
+            const std::string cand = FsJoinPath(cur_dir, norm_inc);
+            if (FsExists(cand.c_str())) {
+                return cand;
             }
         }
     }
-    return ResolveTenantPath(inc, true);
+    return ResolveTenantPath(norm_inc, true);
 }
 
 int ReadConfigInternal(const char* filename, bool is_root)

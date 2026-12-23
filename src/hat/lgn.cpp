@@ -1,4 +1,5 @@
 #include <cstring>
+#include "core/fs_util.h"
 #include "lgn.h"
 
 bool Login::LoadFromFile(std::string filename)
@@ -154,7 +155,7 @@ void LGN_DBConvert(std::string directory)
     std::string LoginL = "abcdefghijklmnopqrstuvwxyz0123456789_";
     for(size_t i = 0; i < LoginL.length(); i++)
     {
-        std::string dir = directory + "\\" + LoginL[i];
+        std::string dir = FsJoinPath(directory, std::string(1, LoginL[i]));
         Directory cdir;
         if(cdir.Open(dir))
         {
@@ -171,7 +172,7 @@ void LGN_DBConvert(std::string directory)
                 login.erase(wh);
                 ext = ToLower(ext);
                 if(ext != "lgn") continue;
-                std::string ipf_path = dir + "\\" + login + ".ipf";
+                std::string ipf_path = FsJoinPath(dir, login + ".ipf");
                 std::ifstream f_ipf;
                 f_ipf.open(ipf_path.c_str(), std::ios::in);
                 std::string ipf = "";
@@ -186,7 +187,7 @@ void LGN_DBConvert(std::string directory)
                     f_ipf.close();
                 }
 
-                std::string path = dir + "\\" + ent.name;
+                std::string path = FsJoinPath(dir, ent.name);
                 Login lgn;
                 if(!lgn.LoadFromFile(path))
                 {

@@ -1,58 +1,61 @@
 #include "utils.h"
 #include "config.h"
+#include "core/fs_util.h"
 
 #include <cstdarg>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
 #include <mutex>
 
 using namespace std;
 
 bool FileExists(const string& filename)
 {
-    ifstream f_temp;
-    f_temp.open(filename.c_str(), ios::in | ios::binary);
-    if (!f_temp.is_open()) {
-        return false;
-    }
-    f_temp.close();
-    return true;
+    return FsIsRegularFile(filename.c_str());
 }
 
 bool Directory::Open(const string& what)
 {
     this->Close();
-    this->directory = opendir(what.c_str());
-    if (!this->directory) {
+    std::error_code ec;
+    const std::filesystem::path dir_path(FsNormalizePath(what));
+    this->it = std::filesystem::directory_iterator(dir_path, ec);
+    if (ec) {
+        this->is_open = false;
         return false;
     }
+    this->is_open = true;
     return true;
 }
 
 bool Directory::Read(DirectoryEntry& where)
 {
-    if (!this->directory) {
+    if (!this->is_open) {
         return false;
     }
-    struct dirent* dp = readdir(this->directory);
-    if (!dp) {
-        return false;
+    std::error_code ec;
+    const std::filesystem::directory_iterator end;
+    while (this->it != end) {
+        const std::string name = this->it->path().filename().string();
+        this->it.increment(ec);
+        if (ec) {
+            this->Close();
+            return false;
+        }
+        if (!name.empty() && name[0] == '.') {
+            continue;
+        }
+        where.name = name;
+        return true;
     }
-    if (dp->d_name[0] == '.') {
-        return this->Read(where);
-    }
-    where.name.assign(dp->d_name);
-    return true;
+    return false;
 }
 
 void Directory::Close()
 {
-    if (this->directory) {
-        closedir(this->directory);
-    }
-    this->directory = NULL;
+    this->it = std::filesystem::directory_iterator();
+    this->is_open = false;
 }
 
 Directory::~Directory()
@@ -62,7 +65,7 @@ Directory::~Directory()
 
 Directory::Directory()
 {
-    this->directory = NULL;
+    this->is_open = false;
 }
 
 namespace {
@@ -82,12 +85,8 @@ void EmitHatLog(uint32_t level, const std::string& out)
         }
 
         if (!Config::LogFile.empty()) {
-            std::error_code ec;
-            std::filesystem::path log_p(Config::LogFile);
-            if (log_p.has_parent_path()) {
-                std::filesystem::create_directories(log_p.parent_path(), ec);
-            }
-            FILE* f_log = std::fopen(Config::LogFile.c_str(), "a");
+            FsCreateParentDirectories(Config::LogFile);
+            FILE* f_log = std::fopen(FsNormalizePath(Config::LogFile).c_str(), "a");
             if (f_log != nullptr) {
                 std::fwrite(out.data(), 1, out.size(), f_log);
                 std::fclose(f_log);

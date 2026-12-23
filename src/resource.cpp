@@ -4,8 +4,6 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
-#else
-#include <unistd.h>
 #endif
 #include <new>
 #include <string>
@@ -47,32 +45,13 @@ Resources::Resources() {
     // Tangar a2mgr DllMain_Init + BASE_setCurrentDirectory1 (client 486534, 5A4988):
     // pin the process working directory to the executable directory before search_paths[0]
     // is captured during static initialization.
-    char exe_path[512] = {};
-    bool have_exe_path = false;
-#ifdef _WIN32
-    have_exe_path = (GetModuleFileNameA(nullptr, exe_path, sizeof(exe_path) - 1) > 0);
-#else
-    ssize_t n = ::readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
-    if (n > 0) {
-        exe_path[n] = '\0';
-        have_exe_path = true;
-    }
-#endif
-    if (have_exe_path) {
-        char* slash = strrchr(exe_path, '\\');
-        char* fslash = strrchr(exe_path, '/');
-        if (fslash != nullptr && (slash == nullptr || fslash > slash)) {
-            slash = fslash;
-        }
-        if (slash != nullptr) {
-            *slash = '\0';
-            FsSetCurrentDir(exe_path);
-        }
+    const std::string exe_dir = FsGetExeDirectory();
+    if (!exe_dir.empty()) {
+        FsSetCurrentDir(exe_dir.c_str());
     }
 
-    char path[260];
-    FsGetCurrentDir(path, sizeof(path));
-    this->AddPath(path);
+    const std::string cwd = FsGetCurrentDir();
+    this->AddPath(cwd.c_str());
 }
 
 Resources::Resources(Resources* fallback_res)
@@ -124,15 +103,8 @@ void Resources::AddResFile(const char* path) {
 
     for (int32_t i = 0; i < IntSize(this->search_paths); i++) {
         try {
-            char pbuf[1024];
-            strcpy(pbuf, this->search_paths[i].c_str());
-            size_t len = strlen(pbuf);
-            if (len > 0 && pbuf[len - 1] != '\\' && pbuf[len - 1] != '/') {
-                strcat(pbuf, "\\");
-            }
-            strcat(pbuf, buf);
-
-            this->res_files.push_back(new ResFile(pbuf));
+            const std::string pbuf = FsJoinPath(this->search_paths[i], buf);
+            this->res_files.push_back(new ResFile(pbuf.c_str()));
             return;
         } catch (const FileException&) {
         }
@@ -145,20 +117,12 @@ bool Resources::TryAddResFile(const char* path) {
     char buf[1024];
     pathStrCpy(path, buf);
 
-    const char* stem_start = buf;
-    for (const char* p = buf; *p != '\0'; p++) {
-        if (*p == '\\' || *p == '/') {
-            stem_start = p + 1;
-        }
-    }
-    const char* dot = strrchr(stem_start, '.');
-    size_t stem_len = (dot != nullptr) ? static_cast<size_t>(dot - stem_start) : strlen(stem_start);
+    const std::string stem_str = FsStem(buf);
+    const std::string fname = FsFilename(buf);
+    const bool has_ext = fname.find('.') != std::string::npos;
     char stem[16];
-    if (stem_len >= sizeof(stem)) {
-        stem_len = sizeof(stem) - 1;
-    }
-    memcpy(stem, stem_start, stem_len);
-    stem[stem_len] = '\0';
+    std::strncpy(stem, stem_str.c_str(), sizeof(stem) - 1);
+    stem[sizeof(stem) - 1] = '\0';
 
     for (int32_t i = 0; i < IntSize(this->res_files); i++) {
         if (this->res_files[i] != nullptr && _stricmp(this->res_files[i]->root.name, stem) == 0) {
@@ -167,25 +131,14 @@ bool Resources::TryAddResFile(const char* path) {
     }
 
     for (int32_t i = 0; i < IntSize(this->search_paths); i++) {
-        char pbuf[1024];
-        strcpy(pbuf, this->search_paths[i].c_str());
-        size_t len = strlen(pbuf);
-        if (len > 0 && pbuf[len - 1] != '\\') {
-            strcat(pbuf, "\\");
-        }
-        strcat(pbuf, buf);
-
-        char check_buf[1024];
-        strcpy(check_buf, pbuf);
-        if (dot == nullptr) {
-            strcat(check_buf, ".res");
-        }
-        if (!FsIsRegularFile(check_buf)) {
+        const std::string pbuf = FsJoinPath(this->search_paths[i], buf);
+        const std::string check_buf = has_ext ? pbuf : (pbuf + ".res");
+        if (!FsIsRegularFile(check_buf.c_str())) {
             continue;
         }
 
         try {
-            this->res_files.push_back(new ResFile(pbuf));
+            this->res_files.push_back(new ResFile(pbuf.c_str()));
             return true;
         } catch (const std::exception&) {
         }
@@ -202,20 +155,10 @@ bool Resources::TryAddResFilePath(const char* file_path, const char* root_name_o
     char buf[1024];
     pathStrCpy(file_path, buf);
 
-    const char* stem_start = buf;
-    for (const char* p = buf; *p != '\0'; p++) {
-        if (*p == '\\' || *p == '/') {
-            stem_start = p + 1;
-        }
-    }
-    const char* dot = strrchr(stem_start, '.');
-
-    char check_buf[1024];
-    strcpy(check_buf, buf);
-    if (dot == nullptr) {
-        strcat(check_buf, ".res");
-    }
-    if (!FsIsRegularFile(check_buf)) {
+    const std::string fname = FsFilename(buf);
+    const bool has_ext = fname.find('.') != std::string::npos;
+    const std::string check_buf = has_ext ? std::string(buf) : (std::string(buf) + ".res");
+    if (!FsIsRegularFile(check_buf.c_str())) {
         return false;
     }
 
@@ -224,12 +167,9 @@ bool Resources::TryAddResFilePath(const char* file_path, const char* root_name_o
         std::strncpy(target_root, root_name_override, sizeof(target_root) - 1);
         target_root[sizeof(target_root) - 1] = '\0';
     } else {
-        size_t stem_len = (dot != nullptr) ? static_cast<size_t>(dot - stem_start) : strlen(stem_start);
-        if (stem_len >= sizeof(target_root)) {
-            stem_len = sizeof(target_root) - 1;
-        }
-        memcpy(target_root, stem_start, stem_len);
-        target_root[stem_len] = '\0';
+        const std::string stem_str = FsStem(buf);
+        std::strncpy(target_root, stem_str.c_str(), sizeof(target_root) - 1);
+        target_root[sizeof(target_root) - 1] = '\0';
     }
 
     for (int32_t i = 0; i < IntSize(this->res_files); i++) {
@@ -239,7 +179,7 @@ bool Resources::TryAddResFilePath(const char* file_path, const char* root_name_o
     }
 
     try {
-        ResFile* rf = new ResFile(check_buf);
+        ResFile* rf = new ResFile(check_buf.c_str());
         if (root_name_override != nullptr && root_name_override[0] != '\0') {
             rf->root.SetName(target_root);
         }
@@ -324,20 +264,12 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
 #if defined(A2CLIENT) || defined(A2EDITOR)
     for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
-        char dbuf[1024];
-        strcpy(dbuf, this->search_paths[i].c_str());
-
-        size_t ln = strlen(dbuf);
-        if (ln > 0 && dbuf[ln - 1] != '\\' && dbuf[ln - 1] != '/') {
-            strcat(dbuf, "\\");
-        }
-
-        strcat(dbuf, buf);
+        const std::string dbuf = FsJoinPath(this->search_paths[i], buf);
 
         // Open loose data/* files with FILE_SHARE_DELETE so in-use streaming
         // assets (such as music tracks) can be displaced/updated while playing.
         HANDLE hfile = ::CreateFileA(
-            dbuf,
+            dbuf.c_str(),
             GENERIC_READ,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             nullptr,
@@ -348,7 +280,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             uint32_t err = ::GetLastError();
             FileException::Cause cause = FileException::FromWin32Error(err);
             if (cause != FileException::kFileNotFound && cause != FileException::kBadPath) {
-                throw FileException(cause, static_cast<int32_t>(err), dbuf);
+                throw FileException(cause, static_cast<int32_t>(err), dbuf.c_str());
             }
         } else {
             int fd = _open_osfhandle(reinterpret_cast<intptr_t>(hfile), _O_RDONLY | _O_BINARY);
@@ -361,7 +293,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
                 }
                 continue;
             }
-            BinaryFile* cfile = DiskFile::AttachFp(fp, dbuf);
+            BinaryFile* cfile = DiskFile::AttachFp(fp, dbuf.c_str());
             this->files.push_back(cfile);
             FatInfo* inf = new FatInfo();
             inf->file = cfile;
@@ -404,21 +336,13 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 #else
     DiskFile* cfile = new DiskFile();
     for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
-        char dbuf[1024];
-        strcpy(dbuf, this->search_paths[i].c_str());
-
-        size_t ln = strlen(dbuf);
-        if (ln > 0 && dbuf[ln - 1] != '\\' && dbuf[ln - 1] != '/') {
-            strcat(dbuf, "\\");
-        }
-
-        strcat(dbuf, buf);
+        const std::string dbuf = FsJoinPath(this->search_paths[i], buf);
 
         FileException::Cause cause = FileException::kNone;
-        if (!cfile->Open(dbuf, BinaryFile::kRead, &cause)) {
+        if (!cfile->Open(dbuf.c_str(), BinaryFile::kRead, &cause)) {
             if (cause != FileException::kFileNotFound && cause != FileException::kBadPath) {
                 delete cfile;
-                throw FileException(cause, -1, dbuf);
+                throw FileException(cause, -1, dbuf.c_str());
             }
         } else {
             this->files.push_back(cfile);

@@ -22,6 +22,67 @@ inline std::string FsNormalizePath(const std::string& path) {
     return FsNormalizePath(path.c_str());
 }
 
+inline bool FsIsAbsolutePath(const std::string& path) {
+    if (path.empty()) {
+        return false;
+    }
+    if (path[0] == '\\' || path[0] == '/') {
+        return true;
+    }
+    return path.size() >= 2 && path[1] == ':';
+}
+
+inline std::string FsJoinPath(const std::string& base, const std::string& child) {
+    const std::string norm_child = FsNormalizePath(child);
+    if (norm_child.empty()) {
+        return FsNormalizePath(base);
+    }
+    if (base.empty() || FsIsAbsolutePath(norm_child)) {
+        return norm_child;
+    }
+    return (std::filesystem::path(FsNormalizePath(base)) / std::filesystem::path(norm_child))
+        .lexically_normal()
+        .string();
+}
+
+inline std::string FsParentPath(const std::string& path) {
+    if (path.empty()) {
+        return "";
+    }
+    return std::filesystem::path(FsNormalizePath(path)).parent_path().string();
+}
+
+inline std::string FsFilename(const std::string& path) {
+    if (path.empty()) {
+        return "";
+    }
+    return std::filesystem::path(FsNormalizePath(path)).filename().string();
+}
+
+inline std::string FsStem(const std::string& path) {
+    if (path.empty()) {
+        return "";
+    }
+    return std::filesystem::path(FsNormalizePath(path)).stem().string();
+}
+
+inline std::string FsNormalizeDirectoryPath(const std::string& path) {
+    if (path.empty()) {
+        return "";
+    }
+    std::error_code ec;
+    const std::string norm = FsNormalizePath(path);
+    std::filesystem::path p = std::filesystem::absolute(std::filesystem::path(norm), ec);
+    if (ec) {
+        p = std::filesystem::path(norm);
+    }
+    std::string out = p.lexically_normal().string();
+    while (out.size() > 3 && (out.back() == '\\' || out.back() == '/')) {
+        out.pop_back();
+    }
+    return out;
+}
+
 inline bool FsExists(const char* path) {
     if (path == nullptr || path[0] == '\0') {
         return false;
@@ -53,6 +114,19 @@ inline bool FsCreateDirectory(const char* path) {
     }
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(FsNormalizePath(path)), ec);
+    return !ec;
+}
+
+inline bool FsCreateParentDirectories(const std::string& file_path) {
+    if (file_path.empty()) {
+        return true;
+    }
+    const std::filesystem::path parent = std::filesystem::path(FsNormalizePath(file_path)).parent_path();
+    if (parent.empty()) {
+        return true;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(parent, ec);
     return !ec;
 }
 
@@ -125,3 +199,6 @@ inline bool FsGetTempDir(char* buf, size_t buf_size) {
     buf[buf_size - 1] = '\0';
     return !dir.empty();
 }
+
+std::string FsGetExePath();
+std::string FsGetExeDirectory();

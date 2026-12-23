@@ -75,11 +75,11 @@ inline std::vector<DirEntry> FindMatchingFiles(const std::string& raw_pattern) {
         return result;
     }
 
-    const size_t slash = pattern.find_last_of("/\\");
-    const std::string dir_str = (slash == std::string::npos) ? std::string(".") : pattern.substr(0, slash + 1);
-    const std::string mask = (slash == std::string::npos) ? pattern : pattern.substr(slash + 1);
+    const fs::path pattern_path(pattern);
+    const fs::path dir_path = pattern_path.has_parent_path() ? pattern_path.parent_path() : fs::path(".");
+    const std::string mask = pattern_path.filename().string();
 
-    fs::directory_iterator it(fs::path(dir_str), ec);
+    fs::directory_iterator it(dir_path, ec);
     if (ec) {
         return result;
     }

@@ -1,11 +1,11 @@
 #ifndef UTILS_HPP_INCLUDED
 #define UTILS_HPP_INCLUDED
 
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <vector>
 
-#include <dirent.h>
 #include <cstdlib>
 
 #include "core/parse_util.h"
@@ -42,7 +42,8 @@ public:
     void Close();
 
 protected:
-    DIR* directory;
+    bool is_open = false;
+    std::filesystem::directory_iterator it;
 };
 
 using HatLogCallback = std::function<void(uint32_t level, const std::string& formatted_line)>;

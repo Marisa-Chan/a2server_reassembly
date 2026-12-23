@@ -77,19 +77,6 @@ std::string ParseNetLogDirFromCommandLine() {
 #endif
 }
 
-std::string GetExePath() {
-    char exe[512] = {};
-#ifdef _WIN32
-    ::GetModuleFileNameA(nullptr, exe, sizeof(exe) - 1);
-#else
-    ssize_t n = ::readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-    if (n > 0) {
-        exe[n] = '\0';
-    }
-#endif
-    return exe;
-}
-
 } // namespace
 
 Sink::Sink(const char* filename, const char* session_label)
@@ -126,11 +113,8 @@ void Sink::OpenFileLocked() {
         return;
     }
 
-    std::string path = dir + "/" + this->filename_;
-    size_t slash = path.find_last_of("\\/");
-    if (slash != std::string::npos) {
-        FsCreateDirectory(path.substr(0, slash).c_str());
-    }
+    const std::string path = FsJoinPath(dir, this->filename_);
+    FsCreateParentDirectories(path);
 
     this->file_ = std::fopen(path.c_str(), "a");
     if (this->file_ == nullptr) {
@@ -138,7 +122,7 @@ void Sink::OpenFileLocked() {
     }
 
     const LocalTimeParts tm = GetLocalTimeParts();
-    const std::string exe = GetExePath();
+    const std::string exe = FsGetExePath();
     std::fprintf(this->file_, "=== %s start %04d-%02d-%02d %02d:%02d:%02d pid=%u exe=%s ===\n",
                  this->session_label_.c_str(),
                  tm.year, tm.month, tm.day, tm.hour, tm.minute, tm.second,

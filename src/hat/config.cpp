@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include "core/fs_util.h"
 #include "utils.h"
 #include "server.h"
 #include "server_id.h"
@@ -68,47 +69,20 @@ namespace Config
 
 namespace {
 
-bool IsAbsPath(const std::string& p) {
-    if (p.empty()) {
-        return false;
-    }
-    if (p[0] == '\\' || p[0] == '/') {
-        return true;
-    }
-    return p.size() >= 2 && p[1] == ':';
-}
-
-std::string NormalizeRelSlashes(std::string s) {
-#ifndef _WIN32
-    for (char& c : s) {
-        if (c == '\\') {
-            c = '/';
-        }
-    }
-#endif
-    return s;
-}
-
 std::string ResolveHatPath(const std::string& base_dir, const std::string& rel) {
-    std::string norm_rel = NormalizeRelSlashes(rel);
-    if (norm_rel.empty() || IsAbsPath(norm_rel) || base_dir.empty()) {
-        return norm_rel;
-    }
-    return (std::filesystem::path(base_dir) / norm_rel).lexically_normal().string();
+    return FsJoinPath(base_dir, rel);
 }
 
 std::string ResolveHatInclude(const std::string& current_cfg, const std::string& inc) {
-    std::string norm_inc = NormalizeRelSlashes(inc);
-    if (norm_inc.empty() || IsAbsPath(norm_inc)) {
+    const std::string norm_inc = FsNormalizePath(inc);
+    if (norm_inc.empty() || FsIsAbsolutePath(norm_inc)) {
         return norm_inc;
     }
-    std::error_code ec;
-    std::filesystem::path cur_dir = std::filesystem::absolute(std::filesystem::path(current_cfg), ec)
-        .lexically_normal().parent_path();
+    const std::string cur_dir = FsParentPath(FsNormalizeDirectoryPath(current_cfg));
     if (!cur_dir.empty()) {
-        std::filesystem::path cand = (cur_dir / norm_inc).lexically_normal();
-        if (std::filesystem::exists(cand, ec)) {
-            return cand.string();
+        const std::string cand = FsJoinPath(cur_dir, norm_inc);
+        if (FsExists(cand.c_str())) {
+            return cand;
         }
     }
     return ResolveHatPath(Config::BaseDir, norm_inc);
@@ -169,19 +143,18 @@ bool ParseHostPort(const std::string& value, uint16_t default_port, std::string*
 }
 
 std::string ResolveServerCfgInclude(const std::string& current_cfg, const std::string& root_dir, const std::string& inc) {
-    if (inc.empty() || IsAbsPath(inc)) {
-        return inc;
+    const std::string norm_inc = FsNormalizePath(inc);
+    if (norm_inc.empty() || FsIsAbsolutePath(norm_inc)) {
+        return norm_inc;
     }
-    std::error_code ec;
-    std::filesystem::path cur_dir = std::filesystem::absolute(std::filesystem::path(current_cfg), ec)
-        .lexically_normal().parent_path();
+    const std::string cur_dir = FsParentPath(FsNormalizeDirectoryPath(current_cfg));
     if (!cur_dir.empty()) {
-        std::filesystem::path cand = (cur_dir / inc).lexically_normal();
-        if (std::filesystem::exists(cand, ec)) {
-            return cand.string();
+        const std::string cand = FsJoinPath(cur_dir, norm_inc);
+        if (FsExists(cand.c_str())) {
+            return cand;
         }
     }
-    return ResolveHatPath(root_dir, inc);
+    return ResolveHatPath(root_dir, norm_inc);
 }
 
 bool PeekServerCfgInternal(const std::string& cfg_path, const std::string& root_dir,

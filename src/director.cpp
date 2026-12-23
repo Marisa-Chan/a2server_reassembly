@@ -68,49 +68,15 @@ void Director::ResetDefaultShop() {
 }
 
 bool IsAbsolutePath(const std::string& path) {
-    if (path.empty()) {
-        return false;
-    }
-    if (path[0] == '\\' || path[0] == '/') {
-        return true;
-    }
-    return path.size() >= 2 && path[1] == ':';
+    return FsIsAbsolutePath(path);
 }
 
 std::string GetExeDirectory() {
-#ifdef _WIN32
-    char module_fn[MAX_PATH] = {};
-    if (GetModuleFileNameA(nullptr, module_fn, MAX_PATH - 1) == 0) {
-        return "";
-    }
-    std::filesystem::path p = std::filesystem::path(module_fn).lexically_normal().parent_path();
-    return p.string();
-#else
-    char module_fn[4096] = {};
-    ssize_t len = readlink("/proc/self/exe", module_fn, sizeof(module_fn) - 1);
-    if (len <= 0) {
-        return "";
-    }
-    module_fn[len] = '\0';
-    std::filesystem::path p = std::filesystem::path(module_fn).lexically_normal().parent_path();
-    return p.string();
-#endif
+    return FsGetExeDirectory();
 }
 
 std::string NormalizeDirectoryPath(const std::string& path) {
-    if (path.empty()) {
-        return "";
-    }
-    std::error_code ec;
-    std::filesystem::path p = std::filesystem::absolute(std::filesystem::path(path), ec);
-    if (ec) {
-        p = std::filesystem::path(path);
-    }
-    std::string out = p.lexically_normal().string();
-    while (out.size() > 3 && (out.back() == '\\' || out.back() == '/')) {
-        out.pop_back();
-    }
-    return out;
+    return FsNormalizeDirectoryPath(path);
 }
 
 void Director::SetBaseDirFromConfigPath(const char* cfg_path) {
@@ -118,49 +84,47 @@ void Director::SetBaseDirFromConfigPath(const char* cfg_path) {
         this->base_dir = GetExeDirectory();
         return;
     }
+    const std::string norm_cfg = FsNormalizePath(cfg_path);
     std::error_code ec;
-    std::filesystem::path p = std::filesystem::absolute(std::filesystem::path(cfg_path), ec);
+    std::filesystem::path p = std::filesystem::absolute(std::filesystem::path(norm_cfg), ec);
     if (ec) {
-        p = std::filesystem::path(cfg_path);
+        p = std::filesystem::path(norm_cfg);
     }
-    std::filesystem::path parent = p.lexically_normal().parent_path();
+    const std::string parent = p.lexically_normal().parent_path().string();
     if (parent.empty()) {
         this->base_dir = GetExeDirectory();
     } else {
-        this->base_dir = NormalizeDirectoryPath(parent.string());
+        this->base_dir = NormalizeDirectoryPath(parent);
     }
 }
 
 std::string ResolveTenantPath(const std::string& path, bool fallback_to_exe) {
-    if (path.empty() || IsAbsolutePath(path)) {
-        return path;
+    if (path.empty() || FsIsAbsolutePath(path)) {
+        return FsNormalizePath(path);
     }
 
     const std::string tenant_dir = (g_Director != nullptr) ? g_Director->base_dir : "";
     if (!tenant_dir.empty()) {
-        std::filesystem::path cand = (std::filesystem::path(tenant_dir) / path).lexically_normal();
-        std::string cand_str = cand.string();
+        const std::string cand = FsJoinPath(tenant_dir, path);
         if (!fallback_to_exe) {
-            return cand_str;
+            return cand;
         }
-        std::error_code ec;
-        if (std::filesystem::exists(cand, ec)) {
-            return cand_str;
+        if (FsExists(cand.c_str())) {
+            return cand;
         }
     }
 
     if (fallback_to_exe) {
         const std::string exe_dir = GetExeDirectory();
         if (!exe_dir.empty()) {
-            std::filesystem::path exe_cand = (std::filesystem::path(exe_dir) / path).lexically_normal();
-            std::error_code ec;
-            if (std::filesystem::exists(exe_cand, ec)) {
-                return exe_cand.string();
+            const std::string exe_cand = FsJoinPath(exe_dir, path);
+            if (FsExists(exe_cand.c_str())) {
+                return exe_cand;
             }
         }
     }
 
-    return path;
+    return FsNormalizePath(path);
 }
 
 std::string ResolveTenantDirPath(const std::string& path, bool trailing_slash) {
@@ -169,7 +133,7 @@ std::string ResolveTenantDirPath(const std::string& path, bool trailing_slash) {
     }
     std::string resolved = ResolveTenantPath(path, false);
     if (trailing_slash && !resolved.empty() && resolved.back() != '\\' && resolved.back() != '/') {
-        resolved.push_back('\\');
+        resolved.push_back(static_cast<char>(std::filesystem::path::preferred_separator));
     }
     return resolved;
 }

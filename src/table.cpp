@@ -1346,7 +1346,7 @@ int GameDataRes::ParseDataBin(const std::string& path) {
 // 50d7c2 (client: 502eec)
 void GameDataRes::WriteDataBin(const std::string& path) {
     DiskFile file;
-    std::string filename = ResolveTenantPath(path + "Data.bin", false);
+    std::string filename = ResolveTenantPath(FsJoinPath(path, "Data.bin"), false);
 
     if (!file.Open(filename.c_str(), BinaryFile::kCreate | BinaryFile::kWrite)) {
         return;

@@ -58,7 +58,7 @@ void ControlThreadProc(Director* owner) {
 
     while (!ctl.stop_event.WaitFor(0)) {
         if (!g_Director->config.ControlDirectory.empty()) {
-            std::string mask = g_Director->config.ControlDirectory + "\\*";
+            std::string mask = FsJoinPath(g_Director->config.ControlDirectory, "*");
             for (const DirEntry& entry : FindMatchingFiles(mask)) {
                 if (entry.filename.empty() || entry.filename[0] == '.' || entry.is_directory) {
                     continue;

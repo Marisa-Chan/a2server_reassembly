@@ -2,6 +2,7 @@
 #include "../director.h"
 
 #include "../core/charset.h"
+#include "../core/fs_util.h"
 #include "../game_app.h"
 #include "../server_controls.h"
 #include "../util.h"
@@ -11,7 +12,6 @@
 #include <cstdarg>
 #include <cstdio>
 #include <ctime>
-#include <filesystem>
 
 // Writes one timestamped line to Config::LogFile (appended). Ported from
 // srvmgr utils.cpp log_format; the KOI8/CP1251 output-encoding conversion
@@ -46,11 +46,7 @@ void log_format(const char* format, ...)
     std::string log_path = (g_Director != nullptr)
         ? ResolveTenantPath(g_Director->config.LogFile, false)
         : std::string("server.log");
-    std::filesystem::path log_p(log_path);
-    if (log_p.has_parent_path()) {
-        std::error_code ec;
-        std::filesystem::create_directories(log_p.parent_path(), ec);
-    }
+    FsCreateParentDirectories(log_path);
     FILE* fp = fopen(log_path.c_str(), "a");
     if (fp != nullptr) {
         fprintf(fp, "%s", l2);
