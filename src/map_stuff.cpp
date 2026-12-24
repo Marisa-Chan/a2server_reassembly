@@ -4300,62 +4300,26 @@ void Scenario::UpdateTerrainShading(int32_t x, int32_t y, uint32_t w, uint32_t h
     this->abrightness = (uint8_t)g_DeltaCLR.brightness;
     this->contrast = (uint8_t)g_DeltaCLR.contrast;
 
-    double tan_abs_angle = tan(fabs(this->inv_sun_angle));
-    double light_dist = 32.0 / cos(fabs(this->inv_sun_angle));
-
     if ((w | h) == 0) {
         w = this->width - 2;
         h = this->height - 2;
     }
 
-    int32_t i_start = (std::max)(1, x);
-    int32_t i_end = (std::min)(this->width - 1, (int32_t)(x + w));
-    int32_t j_start = (std::max)(1, y);
-    int32_t j_end = (std::min)(this->height - 1, (int32_t)(y + h));
-
-    for (int32_t i = i_start; i < i_end; i++) {
-        for (int32_t j = j_start; j < j_end; j++) {
-            double dh1;
-            if (this->inv_sun_angle >= 0.0) {
-                double h_south = (int8_t)this->map_heights[i + (j + 1) * this->width];
-                double h_south_west = (int8_t)this->map_heights[i - 1 + (j + 1) * this->width];
-                dh1 = h_south - (h_south - h_south_west) * tan_abs_angle - (int8_t)this->map_heights[i + j * this->width];
-            } else {
-                double h_south = (int8_t)this->map_heights[i + (j + 1) * this->width];
-                double h_south_east = (int8_t)this->map_heights[i + 1 + (j + 1) * this->width];
-                dh1 = h_south + (h_south_east - h_south) * tan_abs_angle - (int8_t)this->map_heights[i + j * this->width];
-            }
-            double light1 = (double)(this->abrightness + this->contrast / 2 + 32)
-                - this->contrast * sin(0.5235987666666667 - atan2(dh1, light_dist));
-            if (light1 > 94.0) {
-                light1 = 94.0;
-            }
-            if (light1 < 0.0) {
-                light1 = 0.0;
-            }
-
-            double dh2;
-            if (this->inv_sun_angle >= 0.0) {
-                double h_north = (int8_t)this->map_heights[i + (j - 1) * this->width];
-                double h_north_east = (int8_t)this->map_heights[i + 1 + (j - 1) * this->width];
-                dh2 = (int8_t)this->map_heights[i + j * this->width] - (h_north + (h_north_east - h_north) * tan_abs_angle);
-            } else {
-                double h_north = (int8_t)this->map_heights[i + (j - 1) * this->width];
-                double h_north_west = (int8_t)this->map_heights[i - 1 + (j - 1) * this->width];
-                dh2 = (int8_t)this->map_heights[i + j * this->width] - (h_north - (h_north - h_north_west) * tan_abs_angle);
-            }
-            double light2 = (double)(this->abrightness + this->contrast / 2 + 32)
-                - this->contrast * sin(0.5235987666666667 - atan2(dh2, light_dist));
-            if (light2 > 94.0) {
-                light2 = 94.0;
-            }
-            if (light2 < 0.0) {
-                light2 = 0.0;
-            }
-
-            this->overlay_map[i + j * this->width] = (uint8_t)((light1 + light2) / 2.0);
-        }
-    }
+    const double mid = static_cast<double>(this->abrightness + this->contrast / 2 + 32);
+    ComputeTerrainShading(
+        this->width,
+        this->height,
+        reinterpret_cast<const int8_t*>(this->map_heights),
+        this->overlay_map,
+        x,
+        y,
+        static_cast<int32_t>(x + w),
+        static_cast<int32_t>(y + h),
+        this->inv_sun_angle,
+        mid,
+        static_cast<double>(this->contrast),
+        94.0,
+        94.0);
 }
 
 // 4a7b79 (client: 4abba9)

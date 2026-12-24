@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include "core/alm_format.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
 
@@ -20,24 +21,6 @@ struct MapSectionHeader {
     uint32_t section_id;
     uint32_t signature;
 };
-
-namespace alm_section {
-enum : uint32_t {
-    general    = 0,
-    landscape  = 1,
-    heights    = 2,
-    objects    = 3,
-    buildings  = 4,
-    players    = 5,
-    units      = 6,
-    logic      = 7,
-    sacks      = 8,
-    effects    = 9,
-    groups     = 10,
-    inns_shops = 11,
-    music      = 12,
-};
-} // namespace alm_section
 
 class MapPlayerData {
 public:

@@ -1,4 +1,5 @@
 #include "editor/editor_mapdata.h"
+#include "core/alm_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -326,13 +327,6 @@ MapDataBase::MapDataBase(const char* filename) {
     }
 
     if (file != nullptr) {
-        struct AlmFileHeader {
-            char magic[4];
-            uint32_t header_size;
-            uint32_t body_size;
-            uint32_t block_count;
-            uint32_t file_version;
-        };
         AlmFileHeader hdr;
         file->Read(&hdr, sizeof(hdr));
         if (strcmp(hdr.magic, "M7R") != 0) {
@@ -349,13 +343,6 @@ MapDataBase::MapDataBase(const char* filename) {
         }
 
         for (uint32_t b = 0; b < hdr.block_count; ++b) {
-            struct AlmBlockHeader {
-                uint32_t block_ver;
-                uint32_t header_size;
-                uint32_t data_size;
-                uint32_t block_type;
-                uint32_t extra;
-            };
             AlmBlockHeader bh;
             if (hdr.file_version == 0x3E8) {
                 file->Read(&bh.data_size, 4);
@@ -1813,13 +1800,6 @@ void MapDataBase::SaveMapSimple(const char* filename) {
     }
 
     uint32_t count = static_cast<uint32_t>(this->width * this->height);
-    struct AlmFileHeader {
-        char magic[4];
-        uint32_t header_size;
-        uint32_t body_size;
-        uint32_t block_count;
-        uint32_t file_version;
-    };
     AlmFileHeader hdr;
     strcpy(hdr.magic, "M7R");
     hdr.header_size = 0x14;
@@ -1835,13 +1815,6 @@ void MapDataBase::SaveMapSimple(const char* filename) {
 
     this->UpdateOccupancyFlags(0);
 
-    struct AlmBlockHeader {
-        uint32_t block_ver;
-        uint32_t header_size;
-        uint32_t data_size;
-        uint32_t block_type;
-        uint32_t extra;
-    };
     AlmBlockHeader bh;
     bh.block_ver = static_cast<uint32_t>(this->version);
     bh.header_size = 0x14;
@@ -1911,13 +1884,6 @@ void MapDataBase::SaveMap(const char* filename) {
     }
 
     uint32_t count = static_cast<uint32_t>(this->width * this->height);
-    struct AlmFileHeader {
-        char magic[4];
-        uint32_t header_size;
-        uint32_t body_size;
-        uint32_t block_count;
-        uint32_t file_version;
-    };
     AlmFileHeader hdr;
     strcpy(hdr.magic, "M7R");
     hdr.header_size = 0x14;
@@ -1933,13 +1899,6 @@ void MapDataBase::SaveMap(const char* filename) {
 
     this->UpdateOccupancyFlags(0);
 
-    struct AlmBlockHeader {
-        uint32_t block_ver;
-        uint32_t header_size;
-        uint32_t data_size;
-        uint32_t block_type;
-        uint32_t extra;
-    };
     AlmBlockHeader bh;
     bh.block_ver = static_cast<uint32_t>(this->version);
     bh.header_size = 0x14;
@@ -2492,25 +2451,12 @@ MapData::~MapData() {
 void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
     bool use_tod = (g_ShowTimeOfDay != 0);
     double sun_angle_d = use_tod ? g_SunAngle : static_cast<double>(this->sun_angle);
-    double abs_angle = fabs(sun_angle_d);
-    double tan_a = tan(abs_angle);
-    double step = 32.0 / cos(abs_angle);
 
     if (x1 == 0 && x2 == 0 && y1 == 0 && y2 == 0) {
         x1 = 1;
         y1 = 1;
         x2 = this->width - 1;
         y2 = this->height - 1;
-    }
-    if (this->heights == nullptr || this->light_map == nullptr || this->width < 3 || this->height < 3) {
-        return;
-    }
-    x1 = (std::max)(x1, 1);
-    y1 = (std::max)(y1, 1);
-    x2 = (std::min)(x2, this->width - 1);
-    y2 = (std::min)(y2, this->height - 1);
-    if (x1 >= x2 || y1 >= y2) {
-        return;
     }
 
     double mid = use_tod
@@ -2520,44 +2466,20 @@ void MapData::RecalcLighting(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
     double max_v1 = use_tod ? 94.0 : 62.0;
     double max_v2 = use_tod ? 94.0 : 63.0;
 
-    for (int32_t x = x1; x < x2; ++x) {
-        for (int32_t y = y1; y < y2; ++y) {
-            int32_t idx = y * this->width + x;
-            int8_t* p_cur = &this->heights[idx];
-            int8_t* p_up = &this->heights[(y - 1) * this->width + x];
-            int8_t* p_down = &this->heights[(y + 1) * this->width + x];
-
-            double h_down;
-            if (sun_angle_d >= 0.0) {
-                h_down = static_cast<double>(*p_down) - static_cast<double>(*p_down - p_down[-1]) * tan_a;
-            } else {
-                h_down = static_cast<double>(*p_down) + static_cast<double>(p_down[1] - *p_down) * tan_a;
-            }
-            double v1 = mid - sin(0.5235987666666667 - atan2(h_down - static_cast<double>(*p_cur), step)) * contrast_d;
-            if (v1 > max_v1) {
-                v1 = max_v1;
-            }
-            if (v1 < 0.0) {
-                v1 = 0.0;
-            }
-
-            double h_up;
-            if (sun_angle_d >= 0.0) {
-                h_up = static_cast<double>(*p_up) + static_cast<double>(p_up[1] - *p_up) * tan_a;
-            } else {
-                h_up = static_cast<double>(*p_up) - static_cast<double>(*p_up - p_up[-1]) * tan_a;
-            }
-            double v2 = mid - sin(0.5235987666666667 - atan2(static_cast<double>(*p_cur) - h_up, step)) * contrast_d;
-            if (v2 > max_v2) {
-                v2 = max_v2;
-            }
-            if (v2 < 0.0) {
-                v2 = 0.0;
-            }
-
-            this->light_map[idx] = static_cast<uint8_t>(static_cast<int32_t>((v1 + v2) * 0.5));
-        }
-    }
+    ComputeTerrainShading(
+        this->width,
+        this->height,
+        this->heights,
+        this->light_map,
+        x1,
+        y1,
+        x2,
+        y2,
+        sun_angle_d,
+        mid,
+        contrast_d,
+        max_v1,
+        max_v2);
 }
 
 // editor: 42a620
