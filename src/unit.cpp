@@ -3215,8 +3215,16 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
                 if (server_id < NIGHTMARE) {
                     bonus_pct += 50 + 25 * (server_id - EASY);
                 } else {
-                    // #6+: flat 150%
-                    bonus_pct += 150;
+                    // #6+: flat 150%.
+                    // Tier 5 monsters give no astral bonus: their XP is already very high.
+                    bool tier5_target = false;
+                    if (target != nullptr && target->monster_info != nullptr) {
+                        // Tier 5 names end with "5": "Dragon.5", "Necro_Male5"
+                        const std::string& monster_name = target->monster_info->name;
+                        tier5_target = !monster_name.empty() && monster_name.back() == '5';
+                    }
+                    // Everyone else (and casts without a target) keeps the bonus
+                    if (!tier5_target) bonus_pct += 150;
                 }
             }
 
