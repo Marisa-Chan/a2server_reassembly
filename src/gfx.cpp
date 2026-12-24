@@ -236,7 +236,10 @@ static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& m
             clipped_ver.IntersectRect(&ver_rect, &dirty);
             if (!clipped_ver.IsRectEmpty()) {
                 SetClipRect(clipped_ver);
+                int32_t prev_gpu_text = g_GpuText;
+                g_GpuText = 1;
                 g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+                g_GpuText = prev_gpu_text;
             }
             SetClipRect(saved_clip);
         }
