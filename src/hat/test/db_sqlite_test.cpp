@@ -9,7 +9,6 @@
 #include "UnitTest++.h"
 
 #include "../CCharacter.h"
-#include "../character.h"
 #include "../checkpoint.h"
 #include "../circle.h"
 #include "../config.h"
@@ -537,9 +536,8 @@ TEST(Character_LoadFromBufferRoundTripsWithCCharacter) {
     CHECK(src.SaveToStream(bs));
     std::vector<uint8_t> bytes = bs.GetBuffer();
 
-    Character parsed;
-    parsed.LoadFromBuffer(reinterpret_cast<char*>(bytes.data()), static_cast<uint32_t>(bytes.size()));
-    CHECK(!parsed.Bad);
+    CCharacter parsed;
+    CHECK(parsed.LoadFromBuffer(bytes.data(), static_cast<uint32_t>(bytes.size())));
     CHECK_EQUAL(1001u, parsed.Id1);
     CHECK_EQUAL(2002u, parsed.Id2);
     CHECK_EQUAL(1000u, parsed.HatId);

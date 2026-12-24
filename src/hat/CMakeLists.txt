@@ -31,7 +31,6 @@ endif()
 
 set(REDHAT_LIB_SOURCES
   CCharacter.cpp
-  character.cpp
   checkpoint.cpp
   circle.cpp
   client.cpp

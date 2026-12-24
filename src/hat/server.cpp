@@ -3,7 +3,6 @@
 #include "login.h"
 #include "utils.h"
 #include "session.h"
-#include "character.h"
 #include "socket.h"
 #include "status.h"
 #include "core/netlog.h"

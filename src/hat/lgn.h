@@ -4,8 +4,8 @@
 #include <fstream>
 #include <vector>
 
-#include "character.h"
-#include "server_id.h"
+#include "CCharacter.h"
+#include "core/server_id.h"
 
 struct RawCharacter
 {
@@ -40,7 +40,7 @@ class Login
         uint32_t LockedSID1 = 0; // ???
         uint32_t LockedSID2 = 0; // ???
 
-        std::vector<Character> Characters;
+        std::vector<CCharacter> Characters;
         std::vector<RawCharacter> RawCharacters;
         bool LoadFromFile(std::string name);
         void SaveToFile(std::string name);

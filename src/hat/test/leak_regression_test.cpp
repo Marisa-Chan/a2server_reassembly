@@ -9,7 +9,7 @@
 
 #include "core/alloc_tracker.h"
 #include "core/byte_stream.h"
-#include "../character.h"
+#include "../CCharacter.h"
 #include "../client.h"
 #include "../config.h"
 #include "../server.h"
@@ -149,9 +149,9 @@ TEST(BinaryStreamRejects32BitSizeWraparound) {
 }
 
 TEST(CharacterLoadFromBufferRejectsTruncatedBlobs) {
-    Character chr;
+    CCharacter chr;
     char tiny[2] = { 0x01, 0x02 };
-    chr.LoadFromBuffer(tiny, sizeof(tiny));
+    CHECK(!chr.LoadFromBuffer(tiny, sizeof(tiny)));
 
     // Valid signature + 0xAAAAAAAA header claiming ssiz=52, but truncated payload.
     char trunc[24] = {};
@@ -161,7 +161,7 @@ TEST(CharacterLoadFromBufferRejectsTruncatedBlobs) {
     memcpy(trunc + 0, &sig, 4);
     memcpy(trunc + 4, &ssig, 4);
     memcpy(trunc + 8, &ssiz, 4);
-    chr.LoadFromBuffer(trunc, sizeof(trunc));
+    CHECK(!chr.LoadFromBuffer(trunc, sizeof(trunc)));
 }
 
 TEST(CheckNicknameRejectsEmptyStringWithoutUnderflow) {

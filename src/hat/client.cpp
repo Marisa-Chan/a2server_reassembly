@@ -18,7 +18,7 @@
 #include <algorithm>
 
 #include "server.h"
-#include "character.h"
+#include "CCharacter.h"
 
 #include "core/crc32.h"
 #include "core/netlog.h"
@@ -864,12 +864,11 @@ bool CL_Login(Client* conn, Packet& pack)
 
                 if(c_size != 0x30)
                 {
-                    Character chr;
+                    CCharacter chr;
                     chr.LoadFromBuffer(c_data, c_size);
                     delete[] c_data;
 
-                    c_nickname = chr.Nick;
-                    if(chr.Clan.length()) c_nickname += "|" + chr.Clan;
+                    c_nickname = chr.GetFullName();
                 }
                 else
                 {

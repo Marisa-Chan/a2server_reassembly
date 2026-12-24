@@ -27,15 +27,30 @@ CCharacter::~CCharacter()
     Dress.Items.clear();
 }
 
+bool CCharacter::LoadFromBuffer(const void* data, uint32_t size)
+{
+    if (data == nullptr || size < 4) {
+        return false;
+    }
+    BinaryStream stream;
+    stream.SetAllData(static_cast<const uint8_t*>(data), size);
+    return this->LoadFromStream(stream);
+}
+
 bool CCharacter::LoadFromStream(BinaryStream& fil)
 {
     fil.Seek(0);
-    if(fil.ReadUInt32() != 0x04507989) return false; // invalid signature
+    if (fil.GetLength() < 4 || fil.ReadUInt32() != 0x04507989) {
+        return false; // invalid signature
+    }
 
     BinaryStream csec;
 
-    while(!fil.EndOfStream())
+    while (!fil.EndOfStream())
     {
+        if (fil.GetLength() - fil.GetPosition() < 16) {
+            return false;
+        }
         uint32_t ssig = fil.ReadUInt32(),
                  ssiz = fil.ReadUInt32(),
                  skey = fil.ReadUInt32(),
@@ -46,7 +61,7 @@ bool CCharacter::LoadFromStream(BinaryStream& fil)
         {
             case 0xAAAAAAAA: // base info
             {
-                csec.LoadFromStream(fil, ssiz);
+                if (!csec.LoadFromStream(fil, ssiz)) return false;
                 CryptSection(csec, skey);
                 if(StreamCRC(csec) != scrc) return false;
                 csec.Seek(0);
@@ -116,31 +131,31 @@ bool CCharacter::LoadFromStream(BinaryStream& fil)
                 break;
             }
             case 0x3A5A3A5A: // bag
-                csec.LoadFromStream(fil, ssiz);
+                if (!csec.LoadFromStream(fil, ssiz)) return false;
                 CryptSection(csec, skey);
                 if(StreamCRC(csec) != scrc) return false;
                 if(!Bag.LoadFromStream(csec)) return false;
                 csec.Reset();
                 break;
             case 0xDE0DE0DE: // dress
-                csec.LoadFromStream(fil, ssiz);
+                if (!csec.LoadFromStream(fil, ssiz)) return false;
                 CryptSection(csec, skey);
                 if(StreamCRC(csec) != scrc) return false;
                 if(!Dress.LoadFromStream(csec)) return false;
                 csec.Reset();
                 break;
             case 0x40A40A40: // unknown 1
-                Section40A40A40.LoadFromStream(fil, ssiz);
+                if (!Section40A40A40.LoadFromStream(fil, ssiz)) return false;
                 CryptSection(Section40A40A40, skey);
                 if(StreamCRC(Section40A40A40) != scrc) return false;
                 break;
             case 0x55555555: // unknown 2
-                Section55555555.LoadFromStream(fil, ssiz);
+                if (!Section55555555.LoadFromStream(fil, ssiz)) return false;
                 CryptSection(Section55555555, skey);
                 if(StreamCRC(Section55555555) != scrc) return false;
                 break;
             default:
-                csec.LoadFromStream(fil, ssiz);
+                if (!csec.LoadFromStream(fil, ssiz)) return false;
                 CryptSection(csec, skey);
                 if(StreamCRC(csec) != scrc) return false;
                 csec.Reset();

@@ -52,7 +52,7 @@ bool Login::LoadFromFile(std::string filename)
         f_temp.read(sz, siz);
         memcpy(sz2, sz, siz);
         this->RawCharacters[i].Data = sz2;
-        Character chr;
+        CCharacter chr;
         chr.LoadFromBuffer(sz, siz);
         delete[] sz;
         this->Characters.push_back(chr);

@@ -57,6 +57,7 @@ class CCharacter
         ~CCharacter();
 
         bool LoadFromStream(BinaryStream& stream);
+        bool LoadFromBuffer(const void* data, uint32_t size);
         bool SaveToStream(BinaryStream& stream);
 
         bool LoadFromFile(std::string filename);
