@@ -375,10 +375,8 @@ void CMousePointer::DrawHintGPU(const MouseRenderSnapshot& snap) {
     spr.DrawRect(r.right - 1, r.top + 2, 1, r.Height() - 4, c1, 1.0f);
     spr.DrawRect(r.right, r.top + 2, 1, r.Height() - 4, c2, 1.0f);
 
-    // Текст (разбиение по '#' как в CPU-версии). GPU-текст внутри BeginFrame.
+    // Текст (разбиение по '#' как в CPU-версии).
     if (g_font2 != nullptr) {
-        const int32_t prev_gpu_text = g_GpuText;
-        g_GpuText = 1;
         size_t start = 0;
         int line = 0;
         while (true) {
@@ -392,7 +390,6 @@ void CMousePointer::DrawHintGPU(const MouseRenderSnapshot& snap) {
             line++;
         }
         g_font2->DrawTextWithShadow(snap.hint_rect.left + 5, snap.hint_rect.top + 4 + line * 14, snap.hint_text.c_str() + start, CGameFont::ALIGN_LEFT_TOP, clrsh_LuxorGold, 1);
-        g_GpuText = prev_gpu_text;
     }
 }
 

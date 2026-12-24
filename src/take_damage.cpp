@@ -118,15 +118,15 @@ void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
         // основной текст, оба через DrawGlyph8 в текущий render target.
         GetSpriteGL3().SetRenderTarget(0); // terrain FBO
         GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-        const int32_t prev_gpu_text = g_GpuText;
-        g_GpuText = 1;
+        
+        
         for (int i = 0; i < IntSize(*arr); i++) {
             if ((*arr)[i].Draw() == 0) {
                 VecRemoveAt(*arr, i);
                 i--;
             }
         }
-        g_GpuText = prev_gpu_text;
+        
         GetSpriteGL3().EndFrame();
         return;
     }

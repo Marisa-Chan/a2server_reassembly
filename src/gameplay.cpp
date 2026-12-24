@@ -323,12 +323,10 @@ void VisSideStatus::Draw() {
 
     VisPlayingArea* map = main_wnd->vis_map_context;
     const bool gpu = GetTerrainGL3().initialized();
-    int32_t prev_gpu_text = g_GpuText;
     if (gpu) {
         SpriteGL3& spr = GetSpriteGL3();
         spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
         spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-        g_GpuText = 1;
     } else {
         LockBackSurface();
     }
@@ -417,7 +415,6 @@ void VisSideStatus::Draw() {
     }
 #endif
     if (gpu) {
-        g_GpuText = prev_gpu_text;
         GetSpriteGL3().EndFrame();
         GetSpriteGL3().SetRenderTarget(0);
         GetTerrainGL3().EndGuiFrame();
@@ -1651,10 +1648,7 @@ void VisChatBar::Draw() {
             SpriteGL3& spr = GetSpriteGL3();
             spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
             spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-            const int32_t prev_gpu_text = g_GpuText;
-            g_GpuText = 1;
             VisScreen::Draw();
-            g_GpuText = prev_gpu_text;
             spr.EndFrame();
             spr.SetRenderTarget(0);
             GetTerrainGL3().EndGuiFrame();

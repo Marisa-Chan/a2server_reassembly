@@ -32,9 +32,6 @@ extern Rect g_ScreenSize; //65fb78
 // DrawGlyph8/16) вместо CPU-блита в back surface. Включается только вокруг
 // world-space текста (health-bar) ВНУТРИ окна SpriteGL3 BeginFrame/EndFrame;
 // UI-текст остаётся на CPU.
-extern int32_t g_GpuText;
-
-
 extern CBmp64* g_bmp_t_back; //0066512c
 extern CBmp64* g_bmp_crystalr; //00665348
 extern CBmp64* g_bmp_crystall; //0066534c
