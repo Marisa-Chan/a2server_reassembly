@@ -407,6 +407,10 @@ public:
     Humanoid(const TokenPos*); // 52fff2 (client: 51bdc3)
 
     void InitStats(); // 53004c (client: 51be1d)
+#ifdef A2TANGAR_HAT
+    bool IsRegularCharacter() const;
+    void ApplyDeathPenaltyToSphere(uint32_t sphere, double mult);
+#endif
     void ReviveWithPenalty(); // 53116b (client: 51cefe) - Reduce humanoid's skills and revive the unit.
     void RecalcExperienceFromSkills(); // 531418 (client: 51d0d3) - Recalculate experience from skills.
     void CopyFrom(Humanoid* other); // 530231 (client: 51c002) - Copy stats and equipment from another humanoid.

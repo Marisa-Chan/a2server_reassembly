@@ -20,7 +20,7 @@
 static void TangarApplyDeathExpPenalty(Humanoid* unit, double mult) {
     unit->experience = 0;
     for (int32_t i = 0; i < 5; i++) {
-        unit->experience_per_sphere[i] = (uint32_t)(unit->experience_per_sphere[i] * mult);
+        unit->ApplyDeathPenaltyToSphere(i + 1, mult);
         unit->experience += unit->experience_per_sphere[i];
     }
 }

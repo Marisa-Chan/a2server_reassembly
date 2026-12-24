@@ -3433,6 +3433,27 @@ void Humanoid::CopyFrom(Humanoid* other) {
     }
 }
 
+#ifdef A2TANGAR_HAT
+bool Humanoid::IsRegularCharacter() const {
+    return !this->name.empty() && !IsSoloPlayer(this) && circle::CircleFromName(this->name) == 0;
+}
+
+// Apply one death or respawn penalty to a single weapon skill or magic sphere.
+// mult is the fraction of XP kept (0.9 keeps 90%). The caller sums the updated XP.
+void Humanoid::ApplyDeathPenaltyToSphere(uint32_t sphere, double mult) {
+    // Skill IDs run from 1 to 5, but the XP array starts at 0.
+    uint32_t& exp = this->experience_per_sphere[sphere - 1];
+    exp = static_cast<uint32_t>(exp * mult);
+
+    // Both death and respawn can reduce XP. Keep the starter skill at level 1 on EASY.
+    // Without this check at both stages, respawning could still drop 100 XP to 90.
+    if (sphere == this->main_sphere && g_Director->config.ServerID == EASY &&
+        this->pOwner != nullptr && this->pOwner->main_unit == this && this->IsRegularCharacter()) {
+        exp = std::max<uint32_t>(exp, ExperienceTable::GetExp(1));
+    }
+}
+#endif
+
 // 53116b (client: 51cefe) - Reduce humanoid's skills and revive the unit.
 void Humanoid::ReviveWithPenalty() {
     #ifndef A2CLIENT
@@ -3459,7 +3480,7 @@ void Humanoid::ReviveWithPenalty() {
             #ifdef A2TANGAR_HAT
             // player_respawned hook (531278): respawn experience multiplier
             // from config (retail: integer *9/10)
-            this->experience_per_sphere[i - 1] = (uint32_t)(this->experience_per_sphere[i - 1] * g_Director->config.RespawnExpMult2);
+            this->ApplyDeathPenaltyToSphere(i, g_Director->config.RespawnExpMult2);
             #else
             this->experience_per_sphere[i - 1] = (this->experience_per_sphere[i - 1] * 9) / 10;
             #endif
@@ -3582,12 +3603,8 @@ void GiveStarterWeapon(Humanoid* hero) {
     if (hero == nullptr || (hero->unit_attrs & Unit::ATTR_MAGE) || hero->weapon != nullptr) {
         return;
     }
-    if (hero->name.empty() || IsSoloPlayer(hero)) {
-        return;
-    }
-
     // Circle players start without a weapon.
-    if (circle::CircleFromName(hero->name) > 0) {
+    if (!hero->IsRegularCharacter()) {
         return;
     }
 

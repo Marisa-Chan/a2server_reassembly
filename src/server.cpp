@@ -2721,13 +2721,13 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
 
     int32_t main_skill_level = 20;
     #ifdef A2TANGAR_HAT
-    main_skill_level = 0;
-    #endif
-    unit->InitCreationSkills(main_skill, main_skill_level);
-#ifdef A2TANGAR_HAT
     // Starter weapon needs the name (solo characters '@', '_', '!' get nothing),
     // so set it here and give the weapon before stats are recalculated.
     unit->name = player->name;
+    main_skill_level = unit->IsRegularCharacter() ? 1 : 0;
+    #endif
+    unit->InitCreationSkills(main_skill, main_skill_level);
+#ifdef A2TANGAR_HAT
     GiveStarterWeapon(unit);
 #endif
     unit->RecalcStats();
