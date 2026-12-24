@@ -43,6 +43,10 @@ int32_t g_ddsurf_lock3 = 0; //659bf8
 
 static IGfxPresenter* g_active_presenter = nullptr;
 
+// GPU video overlay descriptor (see gfx_presenter.h). Written by
+// SmackerPlayer::RenderFrame, read by OpenGL3Presenter::Present.
+GpuVideoOverlay g_gpu_video_overlay;
+
 Rect g_DisplaySize;
 static Vector2D<uint16_t> g_compose_buf;
 static Vector2D<uint16_t> g_surf1_buf;

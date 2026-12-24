@@ -7,6 +7,8 @@
 #include "core/time_util.h"
 
 #include "gfx.h"
+#include "gfx_presenter.h"
+#include "gfx_terrain_gl3.h"
 #include "game_app.h"
 #include "main_window.h"
 #include "resource.h"
@@ -255,6 +257,12 @@ void SmackerPlayer::Close() {
     this->video_data_size = 0;
     this->palette_initialized = false;
 
+    // GPU video overlay: smk_get_video() data is dangling once the video is
+    // closed, so invalidate the descriptor the rawgl3 presenter reads.
+    g_gpu_video_overlay.valid = false;
+    g_gpu_video_overlay.frame = nullptr;
+    g_gpu_video_overlay.pal16 = nullptr;
+
     if (this->half_mode) {
         this->pane_l <<= 1;
         this->pane_t <<= 1;
@@ -339,6 +347,30 @@ void SmackerPlayer::RenderFrame() {
 
     const int32_t dw = x1 - x0;
     const int32_t dh = y1 - y0;
+
+    // rawgl3: GPU-ветка. Кадр видео становится верхним непрозрачным оверлеем
+    // (индексы R8 + палитра 256x1, поиск цвета в фрагментном шейдере) — CPU
+    // пиксельный цикл не выполняется. Дескриптор потребляется синхронно в
+    // OpenGL3Presenter::Present и инвалидируется в Close().
+    if (GetTerrainGL3().initialized()) {
+        g_gpu_video_overlay.frame = frame;
+        g_gpu_video_overlay.frame_w = this->video_w;
+        g_gpu_video_overlay.frame_h = this->video_h;
+        g_gpu_video_overlay.pal16 = this->active_pal16;
+        g_gpu_video_overlay.rect_x = x0;
+        g_gpu_video_overlay.rect_y = y0;
+        g_gpu_video_overlay.rect_w = dw;
+        g_gpu_video_overlay.rect_h = dh;
+        g_gpu_video_overlay.dest_x = dest_x;
+        g_gpu_video_overlay.dest_y = dest_y;
+        g_gpu_video_overlay.src_x = this->pane_l;
+        g_gpu_video_overlay.src_y = this->pane_t;
+        g_gpu_video_overlay.scale = scale;
+        g_gpu_video_overlay.valid = true;
+        FlushScreen();
+        PresentFrameIfDirty(true);
+        return;
+    }
 
     LockBackSurface();
     if (g_selDrawBitmap.lpSurface != nullptr) {

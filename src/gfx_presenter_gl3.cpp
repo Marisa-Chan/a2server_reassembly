@@ -37,6 +37,8 @@ private:
     void RecreateTexture(int32_t w, int32_t h);
     void UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect);
     void DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor);
+    void DrawVideoOverlay(int32_t src_w, int32_t src_h);
+    GLuint CompileVideoProgram();
 
     SDL_GLContext sdl_gl_context_ = nullptr;
 
@@ -67,6 +69,14 @@ private:
     GLint terrain_tex_loc_ = -1;
     GLint opacity_loc_ = -1;
     GLuint gui_program_ = 0;   // композитинг GUI-слоя (RGBA8, настоящий alpha)
+
+    // Smacker video overlay (topmost opaque pass): R8 index texture + 256x1
+    // palette texture, palette lookup in the fragment shader.
+    GLuint video_program_ = 0;
+    GLuint video_vao_ = 0;
+    GLuint video_vbo_ = 0;
+    GLuint video_idx_tex_ = 0;
+    GLuint video_pal_tex_ = 0;
 
     static const char* kVertexShader;
     static const char* kFragmentShader;
@@ -621,6 +631,21 @@ void OpenGL3Presenter::Shutdown() {
         if (this->gui_program_ != 0) {
             this->glDeleteProgram_(this->gui_program_);
         }
+        if (this->video_program_ != 0) {
+            this->glDeleteProgram_(this->video_program_);
+        }
+        if (this->video_vao_ != 0) {
+            this->glDeleteVertexArrays_(1, &this->video_vao_);
+        }
+        if (this->video_vbo_ != 0) {
+            this->glDeleteBuffers_(1, &this->video_vbo_);
+        }
+        if (this->video_idx_tex_ != 0) {
+            glDeleteTextures(1, &this->video_idx_tex_);
+        }
+        if (this->video_pal_tex_ != 0) {
+            glDeleteTextures(1, &this->video_pal_tex_);
+        }
     }
 
     // Release the context.
@@ -647,6 +672,11 @@ void OpenGL3Presenter::Shutdown() {
     this->terrain_program_ = 0;
     this->cursor_program_ = 0;
     this->gui_program_ = 0;
+    this->video_program_ = 0;
+    this->video_vao_ = 0;
+    this->video_vbo_ = 0;
+    this->video_idx_tex_ = 0;
+    this->video_pal_tex_ = 0;
 
     this->tex_w_ = 0;
     this->tex_h_ = 0;
@@ -777,6 +807,10 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
         glDisable(GL_BLEND);
     }
 
+    // Pass 3: Smacker video overlay (topmost, opaque). Set by
+    // SmackerPlayer::RenderFrame each video frame; a no-op when no video runs.
+    this->DrawVideoOverlay(src_w, src_h);
+
     this->DrawCursorOverlay(src_w, src_h, dst_w, dst_h, cursor);
 
     this->glBindVertexArray_(0);
@@ -843,6 +877,228 @@ void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t d
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glDisable(GL_BLEND);
+}
+
+// Compile the Smacker video overlay program: samples an R8 index texture and a
+// 256x1 palette texture, doing the palette lookup (and the SMACKBLIT2X source
+// mapping) per fragment so no CPU pixel loop is needed.
+GLuint OpenGL3Presenter::CompileVideoProgram() {
+    static const char* kVideoVS =
+        "#version 330 core\n"
+        "layout(location = 0) in vec2 pos;\n"        // NDC
+        "layout(location = 1) in vec2 screen_pos;\n" // screen pixel coords (top-down)
+        "out vec2 v_screen;\n"
+        "void main() {\n"
+        "    gl_Position = vec4(pos, 0.0, 1.0);\n"
+        "    v_screen = screen_pos;\n"
+        "}\n";
+
+    static const char* kVideoFS =
+        "#version 330 core\n"
+        "in vec2 v_screen;\n"
+        "out vec4 fragColor;\n"
+        "uniform sampler2D idx_tex;\n"   // R8: palette index per source texel
+        "uniform sampler2D pal_tex;\n"   // 256x1 RGBA8: RGB565 palette -> RGB8
+        "uniform vec4 frame_size;\n"     // (frame_w, frame_h, -, -)
+        "uniform vec4 mapping;\n"        // (src_x, src_y, dest_x, dest_y)
+        "uniform float scale;\n"
+        "void main() {\n"
+        // Replicate the CPU blit's integer source mapping:
+        //   sx = pane_l + (screenX - dest_x) / scale   (integer division)
+        "    float sx = mapping.x + floor((v_screen.x - mapping.z) / scale);\n"
+        "    float sy = mapping.y + floor((v_screen.y - mapping.w) / scale);\n"
+        "    sx = clamp(sx, 0.0, frame_size.x - 1.0);\n"
+        "    sy = clamp(sy, 0.0, frame_size.y - 1.0);\n"
+        "    vec2 uv = vec2((sx + 0.5) / frame_size.x, (sy + 0.5) / frame_size.y);\n"
+        "    float idx_f = texture(idx_tex, uv).r * 255.0;\n"
+        "    int idx = int(idx_f + 0.5);\n"
+        "    vec3 pal = texture(pal_tex, vec2((float(idx) + 0.5) / 256.0, 0.5)).rgb;\n"
+        "    fragColor = vec4(pal, 1.0);\n"
+        "}\n";
+
+    GLint ok = GL_TRUE;
+    GLuint vs = glCreateShader_(GL_VERTEX_SHADER);
+    glShaderSource_(vs, 1, &kVideoVS, nullptr);
+    glCompileShader_(vs);
+    glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
+    if (ok != GL_TRUE) {
+#ifdef A2CLIENT
+        std::vector<char> log(1);
+        GLint len = 0;
+        glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
+        log.resize(len > 0 ? (size_t)len : 1);
+        glGetShaderInfoLog_(vs, len, nullptr, log.data());
+        log_format("Presenter: video vertex shader compile log:\n%s\n", log.data());
+#endif
+        glDeleteShader_(vs);
+        return 0;
+    }
+
+    GLuint fs = glCreateShader_(GL_FRAGMENT_SHADER);
+    glShaderSource_(fs, 1, &kVideoFS, nullptr);
+    glCompileShader_(fs);
+    glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
+    if (ok != GL_TRUE) {
+#ifdef A2CLIENT
+        std::vector<char> log(1);
+        GLint len = 0;
+        glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
+        log.resize(len > 0 ? (size_t)len : 1);
+        glGetShaderInfoLog_(fs, len, nullptr, log.data());
+        log_format("Presenter: video fragment shader compile log:\n%s\n", log.data());
+#endif
+        glDeleteShader_(fs);
+        glDeleteShader_(vs);
+        return 0;
+    }
+
+    GLuint prog = glCreateProgram_();
+    glAttachShader_(prog, vs);
+    glAttachShader_(prog, fs);
+    glLinkProgram_(prog);
+    glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
+    glDeleteShader_(vs);
+    glDeleteShader_(fs);
+    if (ok != GL_TRUE) {
+#ifdef A2CLIENT
+        GLint len = 0;
+        glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? (size_t)len : 1);
+        glGetProgramInfoLog_(prog, len, nullptr, log.data());
+        log_format("Presenter: video program link log:\n%s\n", log.data());
+#endif
+        glDeleteProgram_(prog);
+        return 0;
+    }
+    return prog;
+}
+
+// Draw the active Smacker video frame as a topmost opaque pass. The frame is an
+// R8 index texture, the palette a 256x1 RGBA8 texture; the fragment shader maps
+// each screen pixel back to its source texel (integer SMACKBLIT2X scaling) and
+// looks the colour up in the palette.
+void OpenGL3Presenter::DrawVideoOverlay(int32_t src_w, int32_t src_h) {
+    const GpuVideoOverlay& v = g_gpu_video_overlay;
+    if (!v.valid || v.frame == nullptr || v.pal16 == nullptr ||
+        v.frame_w <= 0 || v.frame_h <= 0 || v.rect_w <= 0 || v.rect_h <= 0 ||
+        src_w <= 0 || src_h <= 0) {
+        return;
+    }
+
+    if (this->video_program_ == 0) {
+        this->video_program_ = this->CompileVideoProgram();
+        if (this->video_program_ == 0) {
+            return;
+        }
+    }
+    if (this->video_idx_tex_ == 0) {
+        glGenTextures(1, &this->video_idx_tex_);
+    }
+    if (this->video_pal_tex_ == 0) {
+        glGenTextures(1, &this->video_pal_tex_);
+    }
+
+    // Frame indices: R8, top-down, nearest (the shader does the mapping).
+    glBindTexture(GL_TEXTURE_2D, this->video_idx_tex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, v.frame_w, v.frame_h, 0, GL_RED, GL_UNSIGNED_BYTE, v.frame);
+
+    // Palette: RGB565 -> RGBA8 (256x1), matching the presenter's 565->888 split.
+    uint8_t pal_rgba[1024];
+    for (int32_t i = 0; i < 256; i++) {
+        const uint32_t c = v.pal16[i];
+        pal_rgba[i * 4 + 0] = (uint8_t)(((c >> 11) & 0x1fu) * 255u / 31u);
+        pal_rgba[i * 4 + 1] = (uint8_t)(((c >> 5) & 0x3fu) * 255u / 63u);
+        pal_rgba[i * 4 + 2] = (uint8_t)((c & 0x1fu) * 255u / 31u);
+        pal_rgba[i * 4 + 3] = 255u;
+    }
+    glBindTexture(GL_TEXTURE_2D, this->video_pal_tex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pal_rgba);
+
+    // Quad covering the clipped destination rect. Vertex order matches the
+    // fullscreen quad (BL, BR, TL, TR as a triangle strip); attribute 1 carries
+    // the screen-space position the fragment shader maps back to the source.
+    const float inv_w = 1.0f / (float)src_w;
+    const float inv_h = 1.0f / (float)src_h;
+    const float x0 = (float)v.rect_x;
+    const float x1 = (float)(v.rect_x + v.rect_w);
+    const float y0 = (float)v.rect_y;
+    const float y1 = (float)(v.rect_y + v.rect_h);
+    const float nx0 = 2.0f * x0 * inv_w - 1.0f;
+    const float nx1 = 2.0f * x1 * inv_w - 1.0f;
+    const float ny0 = 1.0f - 2.0f * y0 * inv_h; // top
+    const float ny1 = 1.0f - 2.0f * y1 * inv_h; // bottom
+    float verts[16] = {
+        nx0, ny1, x0, y1,  // BL
+        nx1, ny1, x1, y1,  // BR
+        nx0, ny0, x0, y0,  // TL
+        nx1, ny0, x1, y0,  // TR
+    };
+
+    this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    this->glUseProgram_(this->video_program_);
+
+    if (this->video_vao_ == 0) {
+        this->glGenVertexArrays_(1, &this->video_vao_);
+        this->glGenBuffers_(1, &this->video_vbo_);
+        this->glBindVertexArray_(this->video_vao_);
+        this->glBindBuffer_(GL_ARRAY_BUFFER, this->video_vbo_);
+        this->glEnableVertexAttribArray_(0);
+        this->glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
+        this->glEnableVertexAttribArray_(1);
+        this->glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+        this->glBindVertexArray_(0);
+    }
+    this->glBindVertexArray_(this->video_vao_);
+    this->glBindBuffer_(GL_ARRAY_BUFFER, this->video_vbo_);
+    this->glBufferData_(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_DYNAMIC_DRAW);
+
+    GLint loc = this->glGetUniformLocation_(this->video_program_, "idx_tex");
+    if (loc >= 0) {
+        this->glUniform1i_(loc, 0);
+    }
+    loc = this->glGetUniformLocation_(this->video_program_, "pal_tex");
+    if (loc >= 0) {
+        this->glUniform1i_(loc, 1);
+    }
+    loc = this->glGetUniformLocation_(this->video_program_, "frame_size");
+    if (loc >= 0) {
+        this->glUniform4f_(loc, (float)v.frame_w, (float)v.frame_h, 0.0f, 0.0f);
+    }
+    loc = this->glGetUniformLocation_(this->video_program_, "mapping");
+    if (loc >= 0) {
+        this->glUniform4f_(loc, (float)v.src_x, (float)v.src_y, (float)v.dest_x, (float)v.dest_y);
+    }
+    loc = this->glGetUniformLocation_(this->video_program_, "scale");
+    if (loc >= 0) {
+        this->glUniform1f_(loc, (float)v.scale);
+    }
+
+    this->glActiveTexture_(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, this->video_idx_tex_);
+    this->glActiveTexture_(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, this->video_pal_tex_);
+
+    glDisable(GL_BLEND);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    this->glActiveTexture_(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    this->glActiveTexture_(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    // Restore the fullscreen-quad VAO: DrawCursorOverlay (the next pass) reads
+    // pos/uv attributes from it and does not bind a VAO of its own.
+    this->glBindVertexArray_(this->vao_);
+    this->glUseProgram_(0);
 }
 
 bool OpenGL3Presenter::CompileAndLinkShaders() {
