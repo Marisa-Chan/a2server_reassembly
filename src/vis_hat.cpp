@@ -26,10 +26,8 @@
 #include "vis_playing_area.h"
 #include "patch/flags.h"
 
-#if defined(A2CLIENT) || defined(A2TANGAR_HAT)
 #include "patch/stats_level.h"
 #include "patch/client_config.h"
-#endif
 
 // HatBrowserProgress implementation (struct declared in net.h)
 
@@ -266,15 +264,13 @@ int32_t VisHatBrowserList::IsItemEnabled(int32_t idx) {
     int32_t players = atoi(StrMid(item, pos, 2).c_str());
 
     MainWindow* main_wnd = GetMainWindow();
-#ifdef A2CLIENT
     // GUI_gmEnter hook (44DB8D): a full GM (session key part 2 carries the
     // GMF flags) may enter any server
     if ((main_wnd->m_GameSession.sessionKeyPart2 & GMF_ANY) == GMF_ANY) {
         return 1;
     }
-#endif
     if (main_wnd->net_session.internet_game == 0 || main_wnd->hat_settings.ishat == 0 || main_wnd->hat_settings.deathmatch == 0) {
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
         // Tangar GUI_softcoreEnter (44DD0F): stats-based server-level selection
         // replaces the retail skill-tier brackets (and the players == 16 check).
         return tangar_stats::StatsBasedLevelSelection(item.c_str()) ? 1 : 0;
@@ -372,65 +368,42 @@ void VisHatBrowserList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
 void VisHatBrowserDlg::OnCreate() {
     MainWindow* main_wnd = GetMainWindow();
 
-#ifdef A2CLIENT
     // long_servers.txt (44e7e7, 44e87f): shift header labels up (0x16 -> 0x10, 0x2c -> 0x20)
     int32_t title_top = 0x10;
     int32_t ip_top = 0x20;
-#else
-    int32_t title_top = 0x16;
-    int32_t ip_top = 0x2c;
-#endif
 
     VisLabel* title_label = new VisLabel(0x19, 0x28, title_top, this->rect.Width() - 0x28, 0x38, txt_patch.GetLine(0x6a), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddChild(title_label);
 
     const char* ip_text = main_wnd->hat_settings.hatip.c_str();
-#ifdef A2CLIENT
     if (main_wnd->hat_settings.ishat != 0) {
         ip_text = main_wnd->hat_settings.hatprogip.c_str();
     }
-#endif
     VisLabel* ip_label = new VisLabel(0x7e, 0x28, ip_top, this->rect.Width() - 0x28, 0x44, ip_text, g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddChild(ip_label);
 
-#ifdef A2CLIENT
     int32_t cap_top = 0x30;
     int32_t cap_bottom = 0x44;
-#else
-    int32_t cap_top = 0x44;
-    int32_t cap_bottom = 0x5c;
-#endif
 
     VisLabel* caption_label = new VisLabel(0x1a, 0x28, cap_top, this->rect.Width() - 0x28, cap_bottom, txt_patch.GetLine(0x6b), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP);
     this->AddChild(caption_label);
 
     VisHatBrowserList* list = nullptr;
     if (main_wnd->hat_settings.ishat != 0) {
-#ifdef A2CLIENT
         // Tangar GUI_setServColumnSize (44E9D5 + 44EBB0): the HAT server list
         // starts higher (top 0x5c -> 0x44) and the non-deathmatch list grows
         // taller (bottom Height-0x80 -> Height-0x60).
         int32_t list_top = 0x44;
         int32_t list_bottom = this->rect.Height() - 0x60;
-#else
-        // server retail: single list ctor (1, 0x28, 0x5c, Width-0x40, Height-0x60)
-        int32_t list_top = 0x5c;
-        int32_t list_bottom = this->rect.Height() - 0x60;
-#endif
         if (main_wnd->hat_settings.deathmatch == 2) {
             list_bottom = this->rect.Height() - 0xc0;
         }
         list = new VisHatBrowserList(1, 0x28, list_top, this->rect.Width() - 0x40, list_bottom, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 0xa, nullptr);
     } else {
-#ifdef A2CLIENT
         int32_t list_bottom = this->rect.Height() - 0x50;
-#else
-        int32_t list_bottom = this->rect.Height() - 0x60;
-#endif
         list = new VisHatBrowserList(1, 0x28, 0x5c, this->rect.Width() - 0x40, list_bottom, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 0xa, nullptr);
     }
 
-#ifdef A2CLIENT
     if (main_wnd->hat_settings.ishat != 0) {
         if (main_wnd->hat_settings.deathmatch == 2) {
             VisRadioGroup* team_radio = new VisRadioGroup(0x31, 0x28, this->rect.Height() - 0xb6, this->rect.Width() - 0x40, this->rect.Height() - 0x80, g_font1, p_clrsh_Black, nullptr);
@@ -445,7 +418,6 @@ void VisHatBrowserDlg::OnCreate() {
         VisLabel* status2 = new VisLabel(0x2e, 0x28, this->rect.Height() - 0x54, this->rect.Width() - 0x28, this->rect.Height() - 0x40, " ", g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
         this->AddChild(status2);
     }
-#endif
 
     this->AddChild(list);
 
@@ -457,12 +429,8 @@ void VisHatBrowserDlg::OnCreate() {
 
     Point btn_center(0xc0, this->rect.Height() - 0x30);
     Rect btn_rect(btn_center.x - 0x30, btn_center.y - 0xc, btn_center.x + 0x30, btn_center.y + 0xc);
-#ifdef A2CLIENT
     // extend_servers.txt (44ef07): shift button row right (+4 instead of -0x48) for 704px width
     btn_rect.OffsetRect(4, 0);
-#else
-    btn_rect.OffsetRect(-0x48, 0);
-#endif
 
     VisButton* ok_btn = new VisButton(0x14, btn_rect, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "");
     this->AddChild(ok_btn);
@@ -504,28 +472,22 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             int32_t field_pos = GetFieldPos(item, 7);
             main_wnd->net_session.connect_address = StrMid(item, field_pos).c_str();
             main_wnd->net_session.connect_address = StrLeft(main_wnd->net_session.connect_address, StrFind(main_wnd->net_session.connect_address, '|'));
-#ifdef A2CLIENT
             if (main_wnd->hat_settings.deathmatch == 2) {
                 ((VisRadioGroup*)this->FindChild(0x31))->WriteData(&main_wnd->hat_settings.team);
                 main_wnd->m_GameSession.color = (main_wnd->hat_settings.team != 0) ? 1 : 3;
             }
-#endif
             VisScreen::MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-#ifdef A2CLIENT
             if (this->browser != nullptr) {
                 this->exit_event.Set();
             }
-#endif
         }
         return 1;
     }
     case VIS_MSG_CLOSE_SCREEN:
         VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
-#ifdef A2CLIENT
         if (this->browser != nullptr) {
             this->exit_event.Set();
         }
-#endif
         return 1;
     case VIS_MSG_SET_OPTION:
     case VIS_MSG_LIST_SELECT:
@@ -533,14 +495,13 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             if ((int32_t)lparam >= 0) {
                 VisHatBrowserList* list = (VisHatBrowserList*)this->FindChild(1);
                 list->Redraw();
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
                 // Allow entering greyed-out servers (server/HAT enforces brackets; lets desynced local chars join).
                 this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, list->state > 0 && list->IsValidIndex(list->GetSelectedIndex()));
 #else
                 this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, list->IsItemEnabled(list->GetSelectedIndex()));
 #endif
                 this->FindChild(0x14)->Redraw();
-#ifdef A2CLIENT
                 if (this->browser) {
                     int32_t sel_idx = list->GetSelectedIndex();
                     this->connect_cs.lock();
@@ -554,9 +515,8 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                     }
                     this->connect_cs.unlock();
                 }
-#endif
             } else {
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
                 this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, false);
                 this->FindChild(0x14)->Redraw();
 #endif
@@ -581,10 +541,9 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             if (IntSize(g_WwwServerList) <= sel_index) {
                 sel_index = IntSize(g_WwwServerList) - 1;
             }
-#ifdef A2CLIENT
             if (!g_WwwServerList.empty() && sel_index < 0) {
                 sel_index = 0;
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
                 for (int32_t i = 0; i < IntSize(list->entries); i++) {
                     if (list->IsItemEnabled(i) != 0) {
                         sel_index = i;
@@ -593,11 +552,10 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                 }
 #endif
             }
-#endif
             if (IntSize(g_WwwServerList) <= vis_start) {
                 vis_start = IntSize(g_WwwServerList) - 1;
             }
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
             if (vis_start < 0) {
                 vis_start = 0;
             }
@@ -611,7 +569,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
 #endif
             list->vis_start_index = vis_start;
             list->SetSelectedIndex(sel_index);
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
             VisScrollBar* scrollbar = (VisScrollBar*)this->FindChild(list->scrollbox_id);
             if (scrollbar != nullptr) {
                 scrollbar->SetPos(list->GetSelectedIndex(), IntSize(list->entries));
@@ -632,7 +590,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
             return 1;
         }
         VisHatBrowserList* list = (VisHatBrowserList*)this->FindChild(1);
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
         int32_t prev_sel = list->GetSelectedIndex();
         int32_t prev_vis_start = list->vis_start_index;
 #endif
@@ -642,7 +600,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         list->vis_start_index = 0;
         list->SetSelectedIndex(0);
         list->Redraw();
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
         this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, false);
         this->FindChild(0x14)->Redraw();
 #endif
@@ -653,7 +611,6 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         }
 
         int32_t res = 1; // 44c55e: left uninitialized when hat_settings.ishat == 0
-#ifdef A2CLIENT
         if (main_wnd->hat_settings.ishat == 0) {
             res = main_wnd->CheckWebVersion(main_wnd->hat_settings.hatip);
         } else {
@@ -667,21 +624,7 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
                 return VisScreen::MsgProc(msg, wparam, lparam);
             }
         }
-#else
-        if (main_wnd->hat_settings.ishat != 0) {
-            int32_t leave_res = main_wnd->LeaveServerMode();
-            if (main_wnd->IsDestroyed() || main_wnd->vis_hatbrowser != this) {
-                return 1;
-            }
-            if (leave_res == 0) {
-                g_Director->ll_driver.Close();
-                main_wnd->PostMessage(0x446, 0, 0);
-                return VisScreen::MsgProc(msg, wparam, lparam);
-            }
-            res = main_wnd->CheckWebVersion(main_wnd->hat_settings.hatip);
-        }
-#endif
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
         list->selected_index = prev_sel;
         list->vis_start_index = prev_vis_start;
 #endif
@@ -689,7 +632,6 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         return VisScreen::MsgProc(msg, wparam, lparam);
     }
 
-#ifdef A2CLIENT
     case VIS_MSG_HATBROWSER_PROGRESS: {
         // client-only: progress/status pump posted by the worker thread. Requires the
         // a2mgr-installed browser object; without it the retail client passthroughs too.
@@ -729,7 +671,6 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam
         }
         return VisScreen::MsgProc(msg, wparam, lparam);
     }
-#endif
     
     default:
         return VisScreen::MsgProc(msg, wparam, lparam);
@@ -755,7 +696,6 @@ VisHatBrowserDlg::VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r,
     }
 }
 
-#ifdef A2CLIENT
 // server: none (client: 4527dd)
 HatPlayerListWindow::HatPlayerListWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const void* _payload, int32_t _mode)
     : VisMessageBox(_id, l, t, r, b, _payload, nullptr, 0, txt_patch.GetLine(_mode + 0xd1)) {
@@ -827,7 +767,6 @@ void HatPlayerScoreList::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     str = StrFormat("%d", this->scores[idx]);
     this->font->DrawTextWithShadow(pos.x + this->rect.Width() - 10, pos.y, str.c_str(), CGameFont::ALIGN_RIGHT, color, 1);
 }
-#endif
 
 // 44ff00 (client: 44e6a3)
 VisHatBrowserDlg::~VisHatBrowserDlg() {
@@ -902,7 +841,7 @@ void VisHatServerListDlg::OnResult(int32_t code) {
         this->FindChild(8)->WriteData(buffer);
         this->hat_settings->password = buffer;
         this->FindChild(3)->WriteData(&this->hat_settings->deathmatch);
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
         // Tangar GUI_softcoreSwitch (44C966): dropdown value -> registry mode
         // remap (0=PvP, 1=PvE->2, 2=Sandbox->4, 3=Arena->3).
         if (this->hat_settings->deathmatch == 2) {
@@ -912,17 +851,13 @@ void VisHatServerListDlg::OnResult(int32_t code) {
         } else if (this->hat_settings->deathmatch != 3) {
             this->hat_settings->deathmatch = 0;
         }
-#elif defined(A2CLIENT)
+#else
         if (this->hat_settings->deathmatch == 1) {
             this->hat_settings->deathmatch = 3;
         }
 #endif
         this->FindChild(9)->WriteData(&this->hat_settings->store);
-#ifndef A2CLIENT
-            main_wnd->net_session.internet_game = (this->hat_settings->ishat == 0) ? 1 : 0;
-#else
             main_wnd->net_session.internet_game = 1;
-#endif
         if (this->hat_settings->ishat == 0) {
             main_wnd->PostMessage(MAIN_MSG_SHOW_CHAR_LOADER, 0, 0);
         } else {
@@ -969,17 +904,11 @@ int32_t VisHatServerListDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpa
 CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& r) {
     HatSettings* hat = (HatSettings*)data;
     // the client lays out everything below the ip box 0x18 lower
-#ifdef A2CLIENT
     const int32_t dy = 0x18;
-#else
-    const int32_t dy = 0;
-#endif
 
     VisTextBox* ip_box = new VisTextBox(2, r.left, r.top, r.right, r.top + 0x18, g_font1, clrsh_TechBlack, txt_patch.GetLine(0x70));
-#ifdef A2CLIENT
     // p10lck.xck (44caad -> 6e215b): disable/unfocus the HAT IP text box (flags = 2)
     ip_box->flags = CVisualObject::FLAG_CAN_FOCUS;
-#endif
     this->AddChild(ip_box);
     if (hat->ishat == 0) {
         ip_box->ReadData(hat->hatip.c_str());
@@ -987,7 +916,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
         ip_box->ReadData(hat->hatprogip.c_str());
     }
 
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     // Tangar GUI_sandboxSwitch (44CB2D) + GUI_softcoreResetSwitch (44CBC7): the
     // game-mode radio collapses to a single "hardcore" entry in a taller box; the
     // shown index comes from the z_softcore override (1->2, 2->4) or the stored
@@ -1020,20 +949,14 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
 #else
     VisRadioGroup* deathmatch_radio = new VisRadioGroup(3, r.left, 0x6c, r.right, 0x9c + dy, g_font1, p_clrsh_Black, nullptr);
     deathmatch_radio->AddEntry(txt_patch.GetLine(0x68));
-#ifdef A2CLIENT
     deathmatch_radio->AddEntry(txt_patch.GetLine(0xd5));
     deathmatch_radio->AddEntry(txt_patch.GetLine(0x6d));
-#else
-    deathmatch_radio->AddEntry(txt_patch.GetLine(0x69));
-#endif
 
     this->AddChild(deathmatch_radio);
     int32_t dm_display = hat->deathmatch;
-#ifdef A2CLIENT
     if (dm_display == 3) {
         dm_display = 1;
     }
-#endif
 
     deathmatch_radio->ReadData(&dm_display);
     if (hat->ishat == 0) {
@@ -1041,21 +964,15 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
     }
 #endif
 
-#ifdef A2CLIENT
     // Tangar GUI_removeServerList (44CC1E): the ishat selector is removed -
     // an off-screen disabled radio keeps the id-4 child (entries and ReadData
     // still run so the stored value survives OnResult writeback).
     VisRadioGroup* ishat_radio = new VisRadioGroup(4, r.left, (int32_t)0x80FFFFF0, r.right, (int32_t)0x80FFFFC0, g_font1, p_clrsh_Black, nullptr);
-#else
-    VisRadioGroup* ishat_radio = new VisRadioGroup(4, r.left, 0xa8 + dy, r.right, 0xd8 + dy, g_font1, p_clrsh_Black, nullptr);
-#endif
     ishat_radio->AddEntry(txt_patch.GetLine(0x78));
     ishat_radio->AddEntry(txt_patch.GetLine(0x79));
     this->AddChild(ishat_radio);
     ishat_radio->ReadData(&hat->ishat);
-#ifdef A2CLIENT
     ishat_radio->flags = 0;
-#endif
 
     this->AddChild(new VisLabel(5, r.left, 0xe4 + dy, r.right, 0xfc + dy, txt_patch.GetLine(0x6e), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP));
 
@@ -1071,9 +988,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
     VisTextBox* password_box = new VisTextBox(8, r.left, 0x144 + dy, r.right, 0x15c + dy, g_font1, p_clrsh_Black, nullptr);
     this->AddChild(password_box);
     password_box->ReadData(hat->password.c_str());
-#ifdef A2CLIENT
     password_box->is_password = 1;
-#endif
     if (hat->ishat == 0) {
         password_box->ChangeFlags(FLAG_ENABLED, false);
     }
@@ -1099,7 +1014,6 @@ VisHatServerListDlg::VisHatServerListDlg(int32_t _id, int32_t l, int32_t t, int3
 VisHatServerListDlg::~VisHatServerListDlg() {
 }
 
-#ifdef A2CLIENT
 // server: none (client: 4e850e)
 VisHatSession::VisHatSession(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 : VisScreen(_id, l, t, r, b, nullptr) {}
@@ -1243,4 +1157,3 @@ void VisHatSession::Draw() {
     }
     UnlockBackSurface();
 }
-#endif

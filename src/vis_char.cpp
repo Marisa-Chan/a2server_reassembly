@@ -1,9 +1,7 @@
 #include <winsock2.h>
-#ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/locale.h"
 #include "patch/stats_level.h"
-#endif
 #include <ws2tcpip.h>
 #include "core/fs_util.h"
 #include "core/time_util.h"
@@ -56,7 +54,6 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
         switch (box) {
         case 0:
             if (this->parent_screen->roster_list->renaming == 0)
-#ifdef A2CLIENT
             {
                 int32_t idx = this->parent_screen->roster_list->selected_row;
                 if (idx == this->parent_screen->session->GetCharacterRosterCount() - 1 &&
@@ -74,17 +71,12 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
                     this->parent_screen->CloseOk();
                 }
             }
-#else
-                parent_screen->CloseOk();
-#endif
             break;
 
         case 1:
-#ifdef A2CLIENT
             if (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 && mwnd->hat_settings.deathmatch != 0) {
                 break;
             }
-#endif
             if (this->parent_screen->roster_list->renaming == 0) {
                 int32_t idx = this->parent_screen->roster_list->selected_row;
                 if (idx != this->parent_screen->session->GetCharacterRosterCount() - 1) {
@@ -212,11 +204,9 @@ void VisCharSelectButtons::FreeBitmaps() {
 void VisCharSelectButtons::LoadBitmaps() {
     this->FreeBitmaps();
     const char* btn_dir = "graphics\\interface\\shop_druid\\";
-#ifdef A2CLIENT
     if (tangar_cfg::IsA1Style()) {
         btn_dir = "graphics\\interface\\";
     }
-#endif
     this->buttons_bmp[0] = new CBmp64((std::string(btn_dir) + "ShopButton1.bmp").c_str());
     g_mousept.Update();
     this->buttons_bmp[1] = new CBmp64((std::string(btn_dir) + "ShopButton2.bmp").c_str());
@@ -458,9 +448,6 @@ int32_t VisCharSelectList::SelectNextRow() {
 
 // 431c97 (client: 433dee)
 void VisCharSelectList::UpdateArrows(Point pos, bool is_down) {
-#ifndef A2CLIENT
-    pos -= this->parent_screen->rect.TopLeft();
-#endif
     if (is_down) {
         if (this->selected_row - 1 < 0 || !this->up_arrow_rect.PtInRect(pos)) {
             this->bmp_arrow_up = nullptr;
@@ -590,16 +577,10 @@ void VisCharSelectList::Init() {
     this->bmp_down_shine_on = nullptr;
     this->bmp_arrow_down = nullptr;
     this->bmp_arrow_up = nullptr;
-#ifdef A2CLIENT
     Point top_left = this->rect.TopLeft();
     Point vp = vis_scr_rect.TopLeft();
     this->up_arrow_rect = Rect(Point(0x78, 0), Size(0x50, 0x3C)) + top_left + vp;
     this->down_arrow_rect = Rect(Point(0x78, 0x188), Size(0x50, 0x34)) + top_left + vp;
-#else
-    Point top_left = this->rect.TopLeft();
-    this->up_arrow_rect = Rect(Point(0x78, 0), Size(0x50, 0x3C)) + top_left;
-    this->down_arrow_rect = Rect(Point(0x78, 0x188), Size(0x50, 0x34)) + top_left;
-#endif
     this->ResetListState();
 }
 
@@ -1016,7 +997,6 @@ void VisCharGen::ShowTipHint() {
 // 42e92a (client: 43083e)
 void VisCharGen::RollStats() {
     MainWindow* main_wnd = GetMainWindow();
-#ifdef A2CLIENT
     this->stats_panel->stat_points = 0;
     main_wnd->m_GameSession.ResetUnitClass();
     this->stats_panel->ReadUnitStats();
@@ -1028,20 +1008,6 @@ void VisCharGen::RollStats() {
     if (this->skills_panel->selected_slot >= 0 && this->skills_panel->selected_slot < 5) {
         this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
     }
-#else
-    this->stats_panel->stat_points = 100;
-    this->stats_panel->stat_body = 0x19;
-    this->stats_panel->stat_reaction = 0x19;
-    this->stats_panel->stat_mind = 0x19;
-    this->stats_panel->stat_spirit = 0x19;
-    main_wnd->m_GameSession.SetCharacterStats(
-        this->stats_panel->stat_body,
-        this->stats_panel->stat_reaction,
-        this->stats_panel->stat_mind,
-        this->stats_panel->stat_spirit,
-        this->skills_panel->selected_slot + 1);
-    this->stats_panel->HandleClick(0, Point(0, 0));
-#endif
 }
 
 
@@ -1322,18 +1288,14 @@ void VisCharGen::DoOpen() {
 
 // 429475 (client: 42b395)
 void VisCharGenStats::LoadBitmaps() {
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     // Tangar: the char-gen stats panel is up, so a new character is being
     // created (it does not re-read the a2c file) - gui_bugfix.cpp
     // new_character_screen hook, 42B599.
     tangar_stats::creating_new_character = true;
 #endif
     this->FreeBitmaps();
-#ifdef A2CLIENT
     this->bmp = new CBmp64(tangar_locale::gfx_chrgen_leftup);
-#else
-    this->bmp = new CBmp64("main\\graphics\\chrgen\\leftup.bmp");
-#endif
     g_mousept.Update();
     this->stat_button_bmps[0] = new CBmp64("graphics\\interface\\chrgen\\buttons\\plon.bmp");
     g_mousept.Update();
@@ -1357,7 +1319,7 @@ void VisCharGenStats::LoadBitmaps() {
     g_mousept.Update();
     for (int32_t i = 0; i < 4; i++) {
         this->stat_btn_pairs[i][0] = this->stat_button_bmps[4];
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
         this->stat_btn_pairs[i][1] = this->stat_button_bmps[9];
 #else
         this->stat_btn_pairs[i][1] = this->stat_button_bmps[8];
@@ -1924,12 +1886,10 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
         this->bmp_mask = new CBmp256("graphics\\interface\\chrgen\\fighter\\mask.bmp");
         g_mousept.Update();
         const char* fighter_col = "graphics\\interface\\chrgen\\fighter\\column.bmp";
-#ifdef A2CLIENT
         if (tangar_cfg::IsA1Style() &&
             FsIsRegularFile("data\\a1\\graphics\\interface\\chrgen\\fighter\\column_mp.bmp")) {
             fighter_col = "graphics\\interface\\chrgen\\fighter\\column_mp.bmp";
         }
-#endif
         this->bmp_column = new CBmp64(fighter_col);
         g_mousept.Update();
         this->bmp_on[0] = new CBmp64("graphics\\interface\\chrgen\\fighter\\sword\\on.bmp");
@@ -1981,12 +1941,10 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
         this->bmp_mask = new CBmp256("graphics\\interface\\chrgen\\mag\\mask.bmp");
         g_mousept.Update();
         const char* mag_col = "graphics\\interface\\chrgen\\mag\\column.bmp";
-#ifdef A2CLIENT
         if (tangar_cfg::IsA1Style() &&
             FsIsRegularFile("data\\a1\\graphics\\interface\\chrgen\\mag\\column_mp.bmp")) {
             mag_col = "graphics\\interface\\chrgen\\mag\\column_mp.bmp";
         }
-#endif
         this->bmp_column = new CBmp64(mag_col);
         g_mousept.Update();
         this->bmp_on[0] = new CBmp64("graphics\\interface\\chrgen\\mag\\fire\\on.bmp");
@@ -2086,7 +2044,6 @@ void VisCharGenSkills::Draw() {
     if (this->parent_screen->active_flag != 0) {
         LockBackSurface();
         this->bmp_column->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-#ifdef A2CLIENT
         if (tangar_cfg::IsA1Style()) {
             if (this->bmp_roll_stats != nullptr) {
                 this->bmp_roll_stats->DrawSubRectMasked(screen_rect.left, screen_rect.top, 0, 0, 16, 238);
@@ -2101,7 +2058,6 @@ void VisCharGenSkills::Draw() {
                 this->bmp_human_back->DrawSubRectMasked(screen_rect.left + 304, screen_rect.top + 238, 0, 0, 16, 242);
             }
         }
-#endif
         for (int32_t i = 0; i < 4; i++) {
             int32_t state = this->slot_states[i];
             if (state == 1) {
@@ -2394,7 +2350,6 @@ void VisCharInfo::Draw() {
         if (dynamic_cast<const CStructure*>(found_obj) != nullptr) {
             structure = (CStructure*)found_obj;
         } else {
-#ifdef A2CLIENT
             // Deviation guard: the retail else-branch casts any non-CStructure
             // CGameObject to CUnit*; hovering a short-vtable object (e.g. a
             // Pointer decoration) walks off the CUnit vtable when the portrait
@@ -2402,21 +2357,14 @@ void VisCharInfo::Draw() {
             if (dynamic_cast<const CUnit*>(found_obj) != nullptr) {
                 unit = (CUnit*)found_obj;
             }
-#else
-            unit = (CUnit*)found_obj;
-#endif
         }
     } else if (map->selected_object_count == 1) {
         if (dynamic_cast<const CStructure*>(map->primary_selected_object) != nullptr) {
             structure = (CStructure*)map->primary_selected_object;
         } else {
-#ifdef A2CLIENT
             if (dynamic_cast<const CUnit*>(map->primary_selected_object) != nullptr) {
                 unit = (CUnit*)map->primary_selected_object;
             }
-#else
-            unit = (CUnit*)map->primary_selected_object;
-#endif
         }
     }
 
@@ -2428,13 +2376,11 @@ void VisCharInfo::Draw() {
             sprintf(hp_text, "%d/%d", structure->hp, structure->hp_max);
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x36, hp_text, CGameFont::ALIGN_HCENTER, clrsh_Oxley, 1);
         } else {
-#ifdef A2CLIENT
             if (structure->typeId < 0 || structure->typeId >= IntSize(g_StructuresInfo) || g_StructuresInfo[structure->typeId] == nullptr) {
                 UnlockBackSurface();
                 this->dirty = 0;
                 return;
             }
-#endif
             if (strcmp(this->picturename, g_StructuresInfo[structure->typeId]->picture) != 0) {
                 strcpy(this->picturename, g_StructuresInfo[structure->typeId]->picture);
                 char path[0x100];
@@ -2463,11 +2409,7 @@ void VisCharInfo::Draw() {
                 char fname[0x100];
                 char full_path[0x100];
                 FsGetTempDir(temp_path, sizeof(temp_path));
-#ifdef A2CLIENT
                 sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), unit->unit_id);
-#else
-                sprintf(fname, "allods-2-%d.$$$", unit->unit_id);
-#endif
                 sprintf(full_path, "%s%s", temp_path, fname);
                 if (strcmp(this->picturename, fname) != 0) {
                     strcpy(this->picturename, fname);
@@ -2531,11 +2473,9 @@ const char* VisCharInfo::GetHint() {
     if ((main_wnd->dialogsMask & DIALOG_MASK_POPUP) != 0) {
         return nullptr;
     }
-#ifdef A2CLIENT
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP | DIALOG_MASK_INGAME)) == 0) {
         return nullptr;
     }
-#endif
 
     VisPlayingArea* map = this->map_context;
     Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
@@ -2618,18 +2558,12 @@ const char* VisCharInfo::GetHint() {
         return nullptr;
     }
 
-#ifdef A2CLIENT
     if (dynamic_cast<const CUnit*>(sel) == nullptr) {
         return nullptr;
     }
-#endif
     CUnit* unit = (CUnit*)sel;
     if (unit->map_player != nullptr && unit->map_player->index != 0) {
-#ifdef A2CLIENT
         if (map->my_main_unit == nullptr || map->my_main_unit->SharesVisionWithUs(unit->map_player->index) == 0) {
-#else
-        if (map->my_main_unit->SharesVisionWithUs(unit->map_player->index) == 0) {
-#endif
             if (this->info_mode != 0) {
                 return nullptr;
             }
@@ -2701,12 +2635,10 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
             disallow = 1;
         }
     }
-#ifdef A2CLIENT
     if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
         (main_wnd->hat_settings.deathmatch == 1 || main_wnd->hat_settings.deathmatch == 2)) {
         disallow = (token->IsPotion() == 0 && token->IsScroll() == 0) ? 1 : 0;
     }
-#endif
 
     if (disallow != 0) {
         main_wnd->vis_invtype1->PlaceDraggedItem(main_wnd->drag_src_slot);
@@ -2810,14 +2742,10 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, Point pos) {
             return 1;
         }
         if (token->slot_code >= 5 && token->slot_code <= 8) {
-#ifdef A2CLIENT
             VisShop* shop = (VisShop*)main_wnd->vis_root->FindChild(1000);
             if (shop != nullptr) {
                 shop->CancelItemDrag();
             }
-#else
-            ((VisShop*)main_wnd->vis_root->FindChild(1000))->CancelItemDrag();
-#endif
             return 1;
         }
     }
@@ -2835,14 +2763,10 @@ int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, Point pos) {
             this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
             map->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
             if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
-#ifdef A2CLIENT
                 CVisualObject* shop = main_wnd->vis_root->FindChild(1000);
                 if (shop != nullptr) {
                     shop->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
                 }
-#else
-                main_wnd->vis_root->FindChild(1000)->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-#endif
             }
         }
     }
@@ -2933,12 +2857,10 @@ int32_t VisCharInfo::TakeEquippedItem(int32_t a) {
     if (main_wnd->drag_entry != nullptr) {
         return 0;
     }
-#ifdef A2CLIENT
     if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
         (main_wnd->hat_settings.deathmatch == 1 || main_wnd->hat_settings.deathmatch == 2)) {
         return 0;
     }
-#endif
     if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) == 0 && main_wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return 0;
     }
@@ -3137,11 +3059,7 @@ void VisCharInfo::UpdateCursor() {
         if (main_wnd->drag_entry != nullptr) {
             VisShop* shop = (VisShop*)main_wnd->vis_root->FindChild(0x3E8);
             TokenEntry* token = main_wnd->drag_entry;
-#ifdef A2CLIENT
             if ((shop != nullptr && shop->placement_lock != 0) || token->slot_code == 1 || token->slot_code == 2) {
-#else
-            if (shop->placement_lock != 0 || token->slot_code == 1 || token->slot_code == 2) {
-#endif
                 new_cursor = main_wnd->item_cursor;
             } else {
                 new_cursor = g_Cursors[CURSOR_CANTPUT];

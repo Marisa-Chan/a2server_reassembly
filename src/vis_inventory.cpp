@@ -1,8 +1,6 @@
 #include <winsock2.h>
-#ifdef A2CLIENT
 #include "lodepng.h"
 #include "patch/hotkeys.h"
-#endif
 #include <ws2tcpip.h>
 #include "core/time_util.h"
 
@@ -39,11 +37,7 @@ uint32_t g_SpellbookUnitTargetable[24] = {1,0,0,1, 1,1,1,1, 1,1,1,1, 1,0,0,1, 1,
 uint32_t g_SpellUnitTargetable[29] = {1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1};
 
 // Spellbook position castable-from-book flag. 62f968 (client: 5fba58)
-#ifdef A2CLIENT
 uint32_t g_SpellbookCastable[24] = {1,1,1,0, 1,0,0,1, 0,0,1,1, 1,1,1,0, 0,0,0,0, 0,1,0,1};
-#else
-uint32_t g_SpellbookCastable[24] = {1,1,1,0, 1,0,0,1, 0,0,1,1, 1,1,1,0, 1,0,0,0, 0,1,1,1};
-#endif
 
 // Spellbook position double-click-castable flag. 62f9c8
 uint32_t g_SpellbookDblClickCastable[24] = {0,0,0,1, 1,1,1,0, 1,1,0,0, 0,0,0,1, 1,0,0,1, 1,0,0,0};
@@ -121,7 +115,6 @@ const SphereIconImage* GetSphereOverlayIcon(int32_t sphere) {
     if (sphere < magic_sphere::fire || sphere > magic_sphere::astral) {
         return nullptr;
     }
-#ifdef A2CLIENT
     if (!g_SphereOverlayIconAttempted[sphere]) {
         g_SphereOverlayIconAttempted[sphere] = true;
         static const char* kSphereNames[magic_sphere::count] = {
@@ -152,9 +145,6 @@ const SphereIconImage* GetSphereOverlayIcon(int32_t sphere) {
         }
     }
     return g_SphereOverlayIcons[sphere];
-#else
-    return nullptr;
-#endif
 }
 
 static void BlitRgbaOverRgb565(const SphereIconImage* icon, int32_t draw_x, int32_t draw_y) {
@@ -461,13 +451,11 @@ int32_t VisInvBase::PlaceDraggedItem(int32_t idx) {
     } else {
         this->BindGridSource(this->grid_source);
     }
-#ifdef A2CLIENT
     // Skip sending a no-op move back to the same slot (avoids double-click
     // weapon swap blinking when click 1 triggers a 1px drag-and-drop).
     if (tab == main_wnd->drag_src_tab && idx == main_wnd->drag_src_slot) {
         same_tab = 0;
     }
-#endif
     if (same_tab != 0) {
         main_wnd->vis_map_context->SendItemOperation(main_wnd->drag_src_tab, main_wnd->drag_src_slot, this->GetTransferTab(), idx, count);
     }
@@ -718,11 +706,7 @@ void VisBagInventory::Draw() {
         g_bmp_invframe->DrawSubRectMasked(screen_rect.left + edge_width + 0x110 + i * 0x50, screen_rect.top, 0xc0, 0, 0x110, g_bmp_invframe->GetHeight(0));
     }
 
-#ifdef A2CLIENT
     if (edge_width != 0 && g_bmp_inv1024l != nullptr && g_bmp_inv1024r != nullptr) {
-#else
-    if (edge_width != 0 && g_ScreenSize.bottom > 600) {
-#endif
         g_bmp_inv1024l->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
         g_bmp_inv1024r->DrawSubRectMasked(screen_rect.right - edge_width - 0x10, screen_rect.top, 0, 0, g_bmp_inv1024r->GetWidth(0), g_bmp_inv1024r->GetHeight(0));
     }
@@ -738,11 +722,9 @@ void VisBagInventory::Draw() {
     Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
 
     if (this->grid_source != nullptr) {
-        #ifdef A2CLIENT
         if (this->visible_startref == nullptr) { // CRASH_fix_4AAB7E (client 4AAB7E): null guard
             return;
         }
-        #endif
         if (*this->visible_startref != 0) {
             if (left_arrow_rect.PtInRect(mouse_pt)) {
                 g_bmp_invarrow3->DrawSubRectMasked(screen_rect.left + edge_width, screen_rect.top + 2, 0, 0, 0x20, 0x58);
@@ -827,22 +809,10 @@ void VisBagInventory::Draw() {
             this->DrawGlowTrail(cell_x, cell_y, i);
         }
 
-#ifdef A2CLIENT
         // Tangar mark_item_hotkey (4AAC7C): custom-hotkey labels replace the
         // retail F4-F12 labels.
         entry = (*this->grid_source)[i + *this->visible_startref];
         tangar_hotkeys::DrawItemHotkeyLabels(edge_width + screen_rect.left, screen_rect.top, i, entry);
-#else
-        for (int32_t j = 0; j < 9; j++) {
-            entry = (*this->grid_source)[i + *this->visible_startref];
-            if (main_wnd->m_GameSession.shortcuts[j].MatchesItem(entry) != 0) {
-                char key_buf[0x50];
-                sprintf(key_buf, "F%d", j + 4);
-                g_font3->DrawTextWithShadow(cell_x + 3, screen_rect.top + 8, key_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-                break;
-            }
-        }
-#endif
     }
 }
 
@@ -882,7 +852,6 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, Point pos) {
         }
     } else {
         int32_t stack_count = (*this->grid_source)[idx]->count;
-#ifdef A2CLIENT
         // p10itm.xck (4ab2a8 -> 6e21d0): Shift = all, Alt = min(count, 1000), Ctrl = min(count, 10), else 1
         if (g_kbShiftState != 0) {
             count = stack_count;
@@ -893,13 +862,6 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, Point pos) {
         } else {
             count = 1;
         }
-#else
-        if (g_kbShiftState == 0) {
-            count = 1;
-        } else {
-            count = stack_count;
-        }
-#endif
     }
 
     if ((*this->grid_source)[idx]->IsQuestItem() != 0) {
@@ -924,7 +886,6 @@ int32_t VisBagInventory::OnMouseMove(uint32_t wparam, Point pos) {
 
 
 // 4A7441
-#ifdef A2CLIENT
 // Tangar pack_scrolling: PSCRL_gameInventory replaces the retail (base-class)
 // VisBagInventory::OnKeyDown - PageUp/PageDown page through the bags, one bag
 // column per step (page width = (screen width - 240) / 80 - 1).
@@ -949,7 +910,6 @@ int32_t VisBagInventory::OnKeyDown(uint32_t wparam) {
     }
     return 0;
 }
-#endif
 
 // 4a7441 (client: 4ab46f)
 int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
@@ -962,23 +922,12 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
             if (screen_rect.PtInRect(mouse_pt)) {
                 int32_t idx = this->GetSlotAt({g_mousept.GetX(), -g_mousept.GetY()});
                 if (idx >= 0) {
-#ifdef A2CLIENT
                     // Tangar item_hotkey_set (4AB545): the custom-hotkey map
                     // owns the binding (with its own dedup and persistence).
                     tangar_hotkeys::ItemHotkeySet((int32_t)wparam, (*this->grid_source)[idx]);
-#else
-                    main_wnd->m_GameSession.shortcuts[wparam].SetItem((*this->grid_source)[idx]);
-                    for (int32_t i = 0; i < 9; i++) {
-                        if (i != wparam && main_wnd->m_GameSession.shortcuts[i].MatchesItem((*this->grid_source)[idx]) != 0) {
-                            main_wnd->m_GameSession.shortcuts[i].kind = 0;
-                        }
-                    }
-                    main_wnd->m_GameSession.SaveShortcuts();
-#endif
                 }
             }
         } else {
-#ifdef A2CLIENT
             // Tangar item_hotkey_find (4AB61A): match against the custom hotkey.
             UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam);
             if (tangar_hotkey != nullptr && this->grid_source != nullptr) {
@@ -994,19 +943,6 @@ int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
                     }
                 }
             }
-#else
-            if (this->grid_source != nullptr) {
-                for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
-                    if (main_wnd->m_GameSession.shortcuts[wparam].MatchesItem((*this->grid_source)[i]) != 0) {
-                        TokenEntry* entry = this->PickupSlotItem(i, 1);
-                        if (entry != nullptr) {
-                            main_wnd->vis_charinfo->EquipDraggedItem(entry->GetType() - 1);
-                        }
-                        break;
-                    }
-                }
-            }
-#endif
         }
     }
 
@@ -1439,7 +1375,6 @@ int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, Point pos) {
         if (main_wnd->drag_src_slot >= 0 && main_wnd->drag_src_slot < IntSize(*this->grid_source) && main_wnd->drag_entry == nullptr) {
             int32_t stack_count = (*this->grid_source)[main_wnd->drag_src_slot]->count;
             int32_t count;
-#ifdef A2CLIENT
             // p10itm.xck (4ba637 -> 6e21d0): Shift = all, Alt = min(count, 1000), Ctrl = min(count, 10), else 1
             if (g_kbShiftState != 0) {
                 count = stack_count;
@@ -1450,13 +1385,6 @@ int32_t VisInvExtBase::OnMouseMove(uint32_t wparam, Point pos) {
             } else {
                 count = 1;
             }
-#else
-            if (g_kbShiftState != 0) {
-                count = stack_count;
-            } else {
-                count = 1;
-            }
-#endif
             if ((*this->grid_source)[main_wnd->drag_src_slot]->IsQuestItem() == 0) {
                 if (this->PickupSlotItem(main_wnd->drag_src_slot, count) != 0) {
                     this->StartItemDrag(main_wnd->drag_src_slot);
@@ -1876,14 +1804,12 @@ void VisShopShelfGrid::ClearCategoryGrids() {
 
 // 4b777c (client: 4bc146)
 int32_t VisShopShelfGrid::OnKeyDown(uint32_t wparam) {
-#ifdef A2CLIENT
     // Tangar pack_scrolling (PSCRL_shopShelfOnKeyDown, client vtable slot
     // 0x5D92F4): the shelf page keys only reach the retail handler with Ctrl held.
     const bool ctrl_down = SdlPlatformIsKeyDown(VK_CONTROL);
     if (!ctrl_down) {
         return 0;
     }
-#endif
     if (wparam == VK_PRIOR) {
         this->ScrollCellsBack();
         this->ScrollCellsBack();
@@ -2876,13 +2802,9 @@ int32_t VisSpellBook::OnLButtonUp(uint32_t wparam, Point pos) {
             }
         } else {
             CVisualObject* obj = main_wnd->vis_root->FindChild(1000);
-#ifdef A2CLIENT
             if (obj != nullptr) {
                 ((VisShop*)obj)->CancelItemDrag();
             }
-#else
-            ((VisShop*)obj)->CancelItemDrag();
-#endif
         }
     }
     return 1;
@@ -2938,19 +2860,12 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         this->pressed = -1;
     } else if (msg == VIS_MSG_SHORTCUT_KEY) {
         if (lparam == 0) {
-#ifdef A2CLIENT
             // Tangar spell_hotkey_use (4CF5DF): select from the custom hotkey.
             UserShortcut* tangar_hotkey = tangar_hotkeys::LookupHotkey((int32_t)wparam);
             if (tangar_hotkey != nullptr && tangar_hotkey->kind == 1) {
                 this->pressed = tangar_hotkey->item_id;
             }
-#else
-            if (main_wnd->m_GameSession.shortcuts[wparam].kind == 1) {
-                this->pressed = main_wnd->m_GameSession.shortcuts[wparam].item_id;
-            }
-#endif
         } else {
-#ifdef A2CLIENT
             // Tangar spell_hotkey_set_mouse/set_selected (4CF4EE/4CF562): the
             // custom-hotkey map owns the binding (with its own dedup and persistence).
             if (this->pressed == -1) {
@@ -2963,31 +2878,6 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             } else {
                 tangar_hotkeys::SpellHotkeySet((int32_t)wparam, (short)this->pressed);
             }
-#else
-            if (this->pressed == -1) {
-                Point pt;
-                GetLogicalCursorPos(&pt);
-                int32_t idx = this->HitTestSpellCell(&pt);
-                if (idx >= 0) {
-                    main_wnd->m_GameSession.shortcuts[wparam].SetSpell((short)idx);
-                    for (int32_t i = 0; i < 9; i++) {
-                        if (i != (int32_t)wparam
-                            && main_wnd->m_GameSession.shortcuts[i].IsSpellShortcut((short)idx)) {
-                            main_wnd->m_GameSession.shortcuts[i].SetNull();
-                        }
-                    }
-                }
-            } else {
-                main_wnd->m_GameSession.shortcuts[wparam].SetSpell((short)this->pressed);
-                for (int32_t i = 0; i < 9; i++) {
-                    if (i != (int32_t)wparam
-                        && main_wnd->m_GameSession.shortcuts[i].IsSpellShortcut((short)this->pressed)) {
-                        main_wnd->m_GameSession.shortcuts[i].SetNull();
-                    }
-                }
-            }
-            main_wnd->m_GameSession.SaveShortcuts();
-#endif
         }
     }
     return this->CVisualObject::MsgProc(msg, wparam, lparam);
@@ -3006,7 +2896,6 @@ void VisSpellBook::Draw() {
         left = 0;
     }
     if (left != 0) {
-#ifdef A2CLIENT
         Rect prev_clip;
         GetClipRect(&prev_clip);
         SetClipRect(rc.left, rc.top, rc.right - 0x10, rc.bottom);
@@ -3027,21 +2916,6 @@ void VisSpellBook::Draw() {
             FillRectColorSimple(rc.left + left + g_bmp_spellbook->GetWidth(0) - 0x10, rc.top + 2, rc.right - 0x10, rc.bottom, 0);
         }
         SetClipRect(prev_clip);
-#else
-        if (g_ScreenSize.bottom < 0x259) {
-            if (g_ScreenSize.bottom > 0x1E0) {
-                g_bmp_spb800l->DrawSubRectMasked(rc.left, rc.top, 0, 0,
-                    g_bmp_spb800l->GetWidth(0), g_bmp_spb800l->GetHeight(0));
-                g_bmp_spb800r->DrawSubRectMasked(rc.left + g_bmp_spellbook->GetWidth(0) - 0x10 + left, rc.top, 0, 0,
-                    g_bmp_spb800r->GetWidth(0), g_bmp_spb800r->GetHeight(0));
-            }
-        } else {
-            g_bmp_spb1024l->DrawSubRectMasked(rc.left, rc.top, 0, 0,
-                g_bmp_spb1024l->GetWidth(0), g_bmp_spb1024l->GetHeight(0));
-            g_bmp_spb1024r->DrawSubRectMasked(rc.left + g_bmp_spellbook->GetWidth(0) - 0x10 + left, rc.top, 0, 0,
-                g_bmp_spb1024r->GetWidth(0), g_bmp_spb1024r->GetHeight(0));
-        }
-#endif
     }
     g_bmp_spellbook->DrawSubRectMasked(rc.left + left, rc.top, 0, 0,
         g_bmp_spellbook->GetWidth(0), g_bmp_spellbook->GetHeight(0));
@@ -3060,28 +2934,9 @@ void VisSpellBook::Draw() {
     }
     for (int32_t i = 0; i < 0x18; i++) {
         if (((mc->selected_available_spell_mask | mc->active_spell_effect_mask) & (1 << (i & 0x1F))) != 0) {
-#ifdef A2CLIENT
             // Tangar mark_spell_hotkey (4CEFBA): custom spell-hotkey labels
             // replace the retail F4-F12 labels.
             tangar_hotkeys::DrawSpellHotkeyLabel(left + rc.left, rc.top, i, this->pressed);
-#else
-            int32_t fkey = 0;
-            for (int32_t s = 0; s < 9; s++) {
-                if (main_wnd->m_GameSession.shortcuts[s].IsSpellShortcut((short)i)) {
-                    fkey = s + 4;
-                }
-            }
-            if (fkey != 0) {
-                char buf[80];
-                sprintf(buf, "F%d", fkey);
-                int32_t off = 0;
-                if (this->pressed == i) {
-                    off = 2;
-                }
-                g_font3->DrawTextWithShadow(left + rc.left + 8 + off + (i % 0xC) * 0x26,
-                    rc.top + 8 + off + (i / 0xC) * 0x26, buf, CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
-            }
-#endif
         }
         if ((mc->selected_active_spell_mask & (1 << (i & 0x1F))) != 0) {
             char buf[80];

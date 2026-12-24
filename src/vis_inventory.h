@@ -53,12 +53,10 @@ public:
 class VisBagInventory : public VisInvBase {
 public:
     virtual ~VisBagInventory(); // 4a7830 (client: 4aba40)
-#ifdef A2CLIENT
     // Tangar pack_scrolling (PSCRL_gameInventory, client vtable slot 0x5D8BAC):
     // the retail class inherits CVisualObject::OnKeyDown; the patched client
     // pages through the bags with PageUp/PageDown.
     virtual int32_t OnKeyDown(uint32_t wparam) override;
-#endif
 
     virtual const char* GetHint() override; // 4a765d (client: 4ab68b)
     virtual void Draw() override; // 4a6449 (client: 4aa478)

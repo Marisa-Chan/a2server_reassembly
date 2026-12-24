@@ -16,10 +16,8 @@
 #include "main_window.h"
 #include "mouse.h"
 #include "res/app_icon_rgba.h"
-#ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/tangar_log.h"
-#endif
 
 SDL_Window* g_sdl_window = nullptr;
 
@@ -321,16 +319,12 @@ public:
         const char* hint = this->driver_hint_.empty() ? nullptr : this->driver_hint_.c_str();
         this->renderer_ = SDL_CreateRenderer(g_sdl_window, hint);
         if (this->renderer_ == nullptr && hint != nullptr) {
-#ifdef A2CLIENT
             log_format("Presenter: SDL renderer '%s' unavailable (%s), falling back to default\n",
                        hint, SDL_GetError());
-#endif
             this->renderer_ = SDL_CreateRenderer(g_sdl_window, nullptr);
         }
         if (this->renderer_ == nullptr) {
-#ifdef A2CLIENT
             log_format("Presenter: SDL_CreateRenderer failed: %s\n", SDL_GetError());
-#endif
             return false;
         }
 
@@ -344,19 +338,13 @@ public:
         // Enable vsync only when max_fps is explicitly capped at <= 60;
         // max_fps == 0 means uncapped (matches pre-SDL3 behavior).
         bool want_vsync = false;
-#ifdef A2CLIENT
         if (tangar_cfg::max_fps > 0 && tangar_cfg::max_fps <= 60) {
             want_vsync = true;
         }
-#else
-        want_vsync = true;
-#endif
         SDL_SetRenderVSync(this->renderer_, want_vsync ? 1 : 0);
 
-#ifdef A2CLIENT
         log_format("Presenter: SDL3 renderer='%s', vsync=%d\n",
                    rname != nullptr ? rname : "(null)", want_vsync ? 1 : 0);
-#endif
         return true;
     }
 
@@ -502,9 +490,7 @@ private:
 bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const char* title, uint32_t wflags) {
     if (!g_sdl_initialized) {
         if (!SDL_Init(SDL_INIT_VIDEO)) {
-#ifdef A2CLIENT
             log_format("SDL_Init(SDL_INIT_VIDEO) failed: %s\n", SDL_GetError());
-#endif
             return false;
         }
         g_sdl_initialized = true;
@@ -536,9 +522,7 @@ bool SdlPlatformInitWindow(int32_t width, int32_t height, bool fullscreen, const
     const std::string utf8_title = Cp1251ToUtf8(title != nullptr ? title : "Allods");
     g_sdl_window = SDL_CreateWindow(utf8_title.c_str(), create_w, create_h, flags);
     if (g_sdl_window == nullptr) {
-#ifdef A2CLIENT
         log_format("SDL_CreateWindow failed: %s\n", SDL_GetError());
-#endif
         return false;
     }
 

@@ -1,9 +1,7 @@
 #include "gfx_presenter.h"
 
 #include "sdl_platform.h"
-#ifdef A2CLIENT
 #include "patch/tangar_log.h"
-#endif
 
 #include <cctype>
 #include <string>
@@ -116,7 +114,6 @@ IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested) {
         presenter = nullptr;
     }
 
-#ifdef A2CLIENT
     if (presenter != nullptr) {
         log_format("Presenter: active '%s' (requested '%s')\n",
                    presenter->Name(), GfxPresenterTypeName(requested));
@@ -124,6 +121,5 @@ IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested) {
         log_format("Presenter: failed to initialize SDL3 presenter (requested '%s')\n",
                    GfxPresenterTypeName(requested));
     }
-#endif
     return presenter;
 }

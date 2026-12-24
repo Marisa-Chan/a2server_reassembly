@@ -4,9 +4,7 @@
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengl_glext.h>
 
-#ifdef A2CLIENT
 #include "patch/tangar_log.h"
-#endif
 
 #include <cstring>
 #include <vector>
@@ -134,17 +132,13 @@ bool OpenGL3Presenter::Init() {
     // On Windows, SDL_GL_CreateContext will use wglCreateContext internally.
     sdl_gl_context_ = SDL_GL_CreateContext(reinterpret_cast<SDL_Window*>(g_sdl_window));
     if (sdl_gl_context_ == nullptr) {
-#ifdef A2CLIENT
         log_format("Presenter: SDL_GL_CreateContext failed: %s\n", SDL_GetError());
-#endif
         return false;
     }
 
     // Make the context current on the main thread initially.
     if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), sdl_gl_context_)) {
-#ifdef A2CLIENT
         log_format("Presenter: SDL_GL_MakeCurrent failed: %s\n", SDL_GetError());
-#endif
         Shutdown();
         return false;
     }
@@ -154,9 +148,7 @@ bool OpenGL3Presenter::Init() {
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &gl_major);
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &gl_minor);
     if (gl_major < 3 || (gl_major == 3 && gl_minor < 3)) {
-#ifdef A2CLIENT
         log_format("Presenter: OpenGL 3.3+ context required, got %d.%d\n", gl_major, gl_minor);
-#endif
         Shutdown();
         return false;
     }
@@ -220,9 +212,7 @@ bool OpenGL3Presenter::Init() {
     // ----- Compile and link shaders -----
     program_ = glCreateProgram_();
     if (program_ == 0) {
-#ifdef A2CLIENT
         log_format("Presenter: glCreateProgram failed\n");
-#endif
         Shutdown();
         return false;
     }
@@ -236,9 +226,7 @@ bool OpenGL3Presenter::Init() {
         GLint len = 0;
         std::vector<char> log(len > 0 ? len : 1);
         glGetShaderInfoLog_(vs, len > 0 ? len : 1, nullptr, log.data());
-#ifdef A2CLIENT
         log_format("Presenter: vertex shader compile log:\n%s\n", log.data());
-#endif
         glDeleteShader_(vs);
         glDeleteProgram_(program_);
         program_ = 0;
@@ -255,9 +243,7 @@ bool OpenGL3Presenter::Init() {
         GLint len = 0;
         std::vector<char> log(len > 0 ? len : 1);
         glGetShaderInfoLog_(fs, len > 0 ? len : 1, nullptr, log.data());
-#ifdef A2CLIENT
         log_format("Presenter: fragment shader compile log:\n%s\n", log.data());
-#endif
         glDeleteShader_(vs);
         glDeleteShader_(fs);
         glDeleteProgram_(program_);
@@ -277,9 +263,7 @@ bool OpenGL3Presenter::Init() {
         GLint len = 0;
         std::vector<char> log(len > 0 ? len : 1);
         glGetProgramInfoLog_(program_, len > 0 ? len : 1, nullptr, log.data());
-#ifdef A2CLIENT
         log_format("Presenter: program link log:\n%s\n", log.data());
-#endif
         glDeleteProgram_(program_);
         program_ = 0;
         Shutdown();

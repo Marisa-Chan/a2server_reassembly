@@ -3,9 +3,7 @@
 #include "sdl_platform.h"
 #include <SDL3/SDL_opengl.h>
 #include "gfx_simd.h"
-#ifdef A2CLIENT
 #include "patch/tangar_log.h"
-#endif
 
 #include <cstring>
 #include <vector>
@@ -91,17 +89,13 @@ bool OpenGL12Presenter::Init() {
     // On Windows, SDL_GL_CreateContext will use wglCreateContext internally.
     sdl_gl_context_ = SDL_GL_CreateContext(reinterpret_cast<SDL_Window*>(g_sdl_window));
     if (sdl_gl_context_ == nullptr) {
-#ifdef A2CLIENT
         log_format("Presenter: SDL_GL_CreateContext failed: %s\n", SDL_GetError());
-#endif
         return false;
     }
 
     // Make the context current on the main thread.
     if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), sdl_gl_context_)) {
-#ifdef A2CLIENT
         log_format("Presenter: SDL_GL_MakeCurrent failed: %s\n", SDL_GetError());
-#endif
         Shutdown();
         return false;
     }

@@ -2,10 +2,8 @@
 #include "director.h"
 #include <ctime>
 #include "patch/netlog.h"
-#ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/hotkeys.h"
-#endif
 #include <cmath>
 #include <filesystem>
 #include <typeinfo>
@@ -44,10 +42,8 @@
 #include "vis_tavern.h"
 #include "vis_hat.h"
 #include "vis_char.h"
-#ifdef A2CLIENT
 #include "vis_menu.h"
 #include "vis_net.h"
-#endif
 
 int g_ActionDirDx[16] = { 0, 0, 1, 0,   1, 0, 1, 0,   0, 0, -1, 0,   -1, 0, -1, 0 };
 int g_ActionDirDy[16] = { -1, 0, -1, 0,   0, 0, 1, 0,   1, 0, 1, 0,   0, 0, -1, 0 };
@@ -116,7 +112,6 @@ void __cdecl ReadKillStats(uint8_t* data, int32_t datasz, uint8_t** out, int32_t
 }
 
 
-#ifdef A2CLIENT
 // client: 41748d-4175da (packet 0x5c) / 417902-417a1b (packet 0xc3) — close shop/tavern/
 // popup/dialog-1200 overlays before showing a hat DM window
 // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays
@@ -184,9 +179,7 @@ void VisPlayingArea::CloseHatOverlays() {
         this->RemoveChild(child1200);
     }
 }
-#endif
 
-#ifdef A2CLIENT
 // Tangar get_map_name (map_location.cpp): downloaded maps live in maps\
 // instead of the game root. Idempotent when the name already carries the
 // prefix — servers that keep maps in maps\ announce them as "maps\..." in
@@ -197,7 +190,6 @@ static std::string TangarMapsPath(const std::string& name) {
     }
     return std::string("maps\\") + name;
 }
-#endif
 
 // 40da14 (client: 40dac9)
 int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
@@ -206,9 +198,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
     auto erase_object = [&](uint16_t id, CGameObject* obj) {
         this->objects.erase(id);
-#ifdef A2CLIENT
         TakeDamage::RemoveDamagesFor(&this->damage_labels, static_cast<CUnit*>(obj));
-#endif
         if (this->hovered_unit == obj) {
             this->hovered_unit = nullptr;
             this->hovered_unit_id = 0;
@@ -306,7 +296,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             return 1;
         } break;
 
-#ifdef A2CLIENT
         case GAME_SPEED:
             // client: 417b81 — server-driven game speed change
             if (wnd->SetSpeed(packet_dword->value) != 0) {
@@ -361,7 +350,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             this->hat_item_slot12 = 1;
             break;
-#endif
 
         case SERVER_TICK:
             wnd->serverLoopCounter = packet_dword->value;
@@ -905,13 +893,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         case 3:
                         case 4:
                             if (wnd->sessionMode != SESSION_LOCAL_BATTLE && ct == this->my_unit && ct->death_state == 4 && sval < 4) {
-#ifdef A2CLIENT
                                 if (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0 || wnd->hat_settings.deathmatch == 0) {
                                     this->msglog.Add(txt_patch.GetLine(0x44), clr_log_sblack, 10000);
                                 }
-#else
-                                this->msglog.Add(txt_patch.GetLine(0x44), clr_log_sblack, 10000);
-#endif
                                 this->msglog.Add(txt_patch.GetLine(0x45), clr_log_sblack, 10000);
                             }
 
@@ -1028,7 +1012,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     this->msglog.Add(buf, clrsh_TechBlack, 5000);
                 }
             } else {
-#ifdef A2CLIENT
                 // Retail drops incoming UNIT_ATTACK whenever action_segments != 0, leaving
                 // 14-tick 2H swings (swordsman2h/axeman2h/clubman2h) idle for an entire attack
                 // cycle when the server's 12-14 tick melee cadence overlaps the trailing
@@ -1046,20 +1029,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         break;
                     }
                 }
-#else
-                if (ct->action_segments == 0) {
-                    UnitVFXInfo* vfx = g_VFX_info[ct->typeId];
-                    if (vfx->attack_phases != 0 && ct->hp > 0) {
-                        ct->action_segments = vfx->attack_anim_frame_cnt;
-                        ct->action = ACTION_ATTACK;
-                        ct->action_dir = packet_action->angle;
-                        ct->action_phase = 0;
-                        ct->move_accum_y = 0;
-                        ct->move_accum_x = 0;
-                        break;
-                    }
-                }
-#endif
                 
                 if (ct->action_segments != 0) {
                     if (g_EnableTrace) {
@@ -1281,14 +1250,10 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     ct->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
 
                     if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
-#ifdef A2CLIENT
                         CVisualObject* shop = wnd->vis_root->FindChild(1000);
                         if (shop != nullptr) {
                             shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, 0);
                         }
-#else
-                        wnd->vis_root->FindChild(1000)->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, 0);
-#endif
                     }
 
                     ct->ReloadSprite();
@@ -1318,9 +1283,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
                         }
 
-#ifdef A2CLIENT
                         if (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0 || wnd->hat_settings.deathmatch == 0)
-#endif
                         {
                             std::string fname = wnd->m_GameSession.GetSelectedRosterPath();
                             if (!fname.empty()) {
@@ -1469,9 +1432,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             }
 
 
-#ifdef A2CLIENT
                             if (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0 || wnd->hat_settings.deathmatch == 0)
-#endif
                             {
                                 std::string fname = wnd->m_GameSession.GetSelectedRosterPath();
                                 if (!fname.empty()) {
@@ -1493,13 +1454,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                     if (wnd->dialogsMask & DIALOG_MASK_SHOP) {
                         CVisualObject* shop = wnd->vis_root->FindChild(1000);
-#ifdef A2CLIENT
                         if (shop != nullptr) {
                             shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, 0);
                         }
-#else
-                        shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, 0);
-#endif
                     } else {
                         if (this->selected_object_count == 1 && this->primary_selected_object == ct) {
                             wnd->vis_invtype1->BindUnitInventory(ct);
@@ -1544,7 +1501,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     }
                 }
 
-#ifdef A2CLIENT
                 CVisualObject* shop = nullptr;
                 if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
                     shop = wnd->vis_root->FindChild(1000);
@@ -1557,27 +1513,15 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     }
                     tmp.clear();
                 }
-#else
-                if ((wnd->dialogsMask & DIALOG_MASK_SHOP) == 0) {
-                    for (auto* item : tmp) {
-                        delete item;
-                    }
-                    tmp.clear();
-                } else {
-                    wnd->vis_root->FindChild(1000)->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, (uint32_t)&tmp);
-                }
-#endif
             }
                 break;
 
             case ITEM_LIST_INN_REWARDS: {
                 if ((wnd->dialogsMask & DIALOG_MASK_TAVERN) != 0) {
                     VisTav* tavern = (VisTav*) wnd->vis_root->FindChild(0x44c);
-#ifdef A2CLIENT
                     if (tavern == nullptr) {
                         break;
                     }
-#endif
                     uint8_t* pdata = packet_state->data;
                     for (int i = 0; i < packet_state->entry_count; i++) {
                         TokenEntry* d0 = new TokenEntry(&pdata, 0);
@@ -1609,7 +1553,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if (ct->typeId > 5) {
                     ct->typeId = 5;
                 }
-#ifdef A2CLIENT
                 if ((packet_sack->type_id & 0x40) != 0) {
                     ct->typeId = 6;
                 }
@@ -1619,7 +1562,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if ((packet_sack->type_id & 0xc0) == 0xc0) {
                     ct->typeId = 8;
                 }
-#endif
             } else {
                 CBackPack* pak = new CBackPack();
                 this->objects[packet_sack->unit_id] = pak;
@@ -1631,7 +1573,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if (pak->typeId > 5) {
                     pak->typeId = 5;
                 }
-#ifdef A2CLIENT
                 if ((packet_sack->type_id & 0x40) != 0) {
                     pak->typeId = 6;
                 }
@@ -1641,7 +1582,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 if ((packet_sack->type_id & 0xc0) == 0xc0) {
                     pak->typeId = 8;
                 }
-#endif
 
                 if ((wnd->dialogsMask & DIALOG_MASK_INGAME) != 0 && this->scenario != nullptr) {
                     pak->UpdateMapPosition();
@@ -1911,7 +1851,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 MapPlayerData* dat = this->map_players[packet_join->player_id];
 
                 std::string chat_text = std::string(dat->name) + ": " + packet_join->name;
-#ifdef A2CLIENT
                 // Tangar CHAT_prependType (413DF7/413F86) -> chatAddStringCpp: with
                 // altchat on, prefix the message with its type from patch.txt lines
                 // 223-225 (ally/private/shout). Regular and global chat stay
@@ -1929,7 +1868,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         chat_text = std::string("[") + str_type + "] " + chat_text;
                     }
                 }
-#endif
 
                 if (g_MessageColors == 0 || (wnd->dialogsMask & DIALOG_MASK_INGAME) == 0) {
                     this->msglog.Add(chat_text.c_str(), g_colors_human_pals[dat->color], 10000);
@@ -2070,7 +2008,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
                 break;
 
-#ifdef A2CLIENT
             // client: 40ec22..40eecc — v1.07 teamplay, countdown, and camping notifications
             case TEAM_NOTIFY_STAT_BOOST:
                 sprintf(buf, txt_patch.GetLine(0xb3), packet_2dwords->param2);
@@ -2120,7 +2057,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
                 }
                 break;
-#endif
 
             case QuestMap::FLAG_ACCEPTED:
                 this->msglog.Add(txt_patch.GetLine(0x58), clr_log_sblack, 5000);
@@ -2155,7 +2091,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
                 break;
 
-#ifdef A2CLIENT
             // client: 40f07d..40f1fe — CTF rune status notifications
             case 0x100:
             case 0x101:
@@ -2187,7 +2122,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     }
                 }
                 break;
-#endif
             }
         }
         break;
@@ -2212,7 +2146,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
         case KILL_NOTICE: {
             std::string str;
-#ifdef A2CLIENT
             int32_t kind = (int32_t)packet_2dwords->param2 >> 16;
             packet_2dwords->param2 &= 0xffff;
             if (wnd->net_session.internet_game != 0 && wnd->hat_settings.ishat != 0 && wnd->hat_settings.deathmatch != 0) {
@@ -2229,7 +2162,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
                 break;
             }
-#endif
             if (packet_2dwords->param1 != 0 &&
                 packet_2dwords->param1 < IntSize(this->map_players) && this->map_players[packet_2dwords->param1] != nullptr &&
                 packet_2dwords->param2 != 0 &&
@@ -2249,12 +2181,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             MapPlayerData* mp = nullptr;
             if (!isin) {
-#ifdef A2CLIENT
                 int32_t color = packet_join->color < 16 ? packet_join->color : 0xF;
                 mp = new MapPlayerData(packet_join->player_id, color);
-#else
-                mp = new MapPlayerData(packet_join->player_id, packet_join->color);
-#endif
                 mp->token_id = packet_join->token_id;
             } else {
                 mp = this->map_players[packet_join->player_id];
@@ -2283,15 +2211,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     }
                 }
             } else if ((mp->flags & 1) == 0) {
-#ifdef A2CLIENT
                 if (this->my_main_unit != nullptr && mp != this->my_main_unit && (!isin || mp->index >= IntSize(this->my_main_unit->diplomacy))) {
                     VecSetAtGrow(this->my_main_unit->diplomacy, mp->index, 0);
                 }
-#else
-                if (this->my_main_unit != nullptr && mp != this->my_main_unit) {
-                    VecSetAtGrow(this->my_main_unit->diplomacy, mp->index, 0);
-                }
-#endif
             } else {
                 if (this->my_main_unit != nullptr) {
                     VecSetAtGrow(this->my_main_unit->diplomacy, mp->index, 1);
@@ -2300,16 +2222,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             VecSetAtGrow(this->map_players, mp->index, mp);
 
-#ifdef A2CLIENT
             wnd->SyncDiplomacyRoster();
-#else
-            wnd->ClearDiplomacyEntries();
-
-            if (wnd->vis_msgbox) {
-                wnd->vis_msgbox->ReadData(&wnd->diplomacy_entries);
-                wnd->vis_msgbox->Redraw();
-            }
-#endif
 
             wnd->vis_root->MsgProc(VIS_MSG_ROSTER_CHANGED, 0, 0);
         }
@@ -2345,9 +2258,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 MapLookup(this->objects, tmp[i], obj);
                 this->objects.erase(tmp[i]);
 
-#ifdef A2CLIENT
                 TakeDamage::RemoveDamagesFor(&this->damage_labels, (CUnit*)obj);
-#endif
                 if (obj->IsSelected() != 0) {
                     this->order_mode = ORDER_MODE_NONE;
                     wnd->vis_spellbook->ClearSpellSelection();
@@ -2370,16 +2281,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             this->map_players[packet_2dwords->param1] = nullptr;
             wnd->vis_root->MsgProc(VIS_MSG_ROSTER_CHANGED, 0, 0);
 
-#ifdef A2CLIENT
             wnd->SyncDiplomacyRoster();
-#else
-            wnd->ClearDiplomacyEntries();
-
-            if (wnd->vis_msgbox) {
-                wnd->vis_msgbox->ReadData(&wnd->diplomacy_entries);
-                wnd->vis_msgbox->Redraw();
-            }
-#endif
         }
         break;
 
@@ -2432,19 +2334,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             case 1: {
                 g_MapRevealed = 1;
-#ifndef A2CLIENT
-                uint16_t* landscape = this->scenario->GetLandscape();
-
-                for (int i = 0; i < this->scenario->GetWidth(); i++) {
-                    for (int j = 0; j < this->scenario->GetHeight(); j++) {
-                        landscape[i + j * scenario->GetWidth()] |= LandscapeTile::FOW_VISIBLE;
-                    }
-                }
-#else
                 // Tangar showmap.xck (40F264): the reveal is a flag only — the
                 // landscape cells are not stamped 0xc000 (no permanent fog
                 // removal) and the full-stats cheats below stay disabled.
-#endif
             }
                 break;
             case 2:
@@ -2457,13 +2349,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case VIEW_POSITION:
             if (wnd->pending_game_mode == 0) {
                 this->MsgProc(VIS_MSG_SCROLL_VIEW, packet_2dwords->param1 - (this->view_tiles_x / 2), packet_2dwords->param2 - (this->view_tiles_y / 2));
-#ifdef A2CLIENT
                 // client: 4164d8 — reselect the local player after the initial position
                 if ((wnd->sessionMode == SESSION_SINGLEPLAYER || wnd->sessionMode == SESSION_CLIENT) && this->my_unit != nullptr) {
                     this->my_unit->SetSelected(1);
                     this->UpdateSelectionState();
                 }
-#endif
             }
             break;
 
@@ -2523,28 +2413,18 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             if (wnd->sessionMode == SESSION_SINGLEPLAYER) {
                 if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0) {
                     VisShop* shop = (VisShop*)wnd->vis_root->FindChild(1000);
-#ifdef A2CLIENT
                     if (shop != nullptr) {
                         shop->CloseShopDialog();
                         wnd->vis_root->RemoveChild(shop);
                     }
-#else
-                    shop->CloseShopDialog();
-                    wnd->vis_root->RemoveChild(shop);
-#endif
                 }
 
                 if ((wnd->dialogsMask & DIALOG_MASK_TAVERN) != 0) {
                     VisTav* tavern = (VisTav*)wnd->vis_root->FindChild(1100);
-#ifdef A2CLIENT
                     if (tavern != nullptr) {
                         tavern->CloseDialog();
                         wnd->vis_root->RemoveChild(tavern);
                     }
-#else
-                    tavern->CloseDialog();
-                    wnd->vis_root->RemoveChild(tavern);
-#endif
                 }
                 wnd->vis_root->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
                 wnd->inside_building = 0;
@@ -2553,15 +2433,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case DIPLOMACY_STATE:
-#ifdef A2CLIENT
             // CRASH_fix_414994: guard against uninitialized my_main_unit and map_players OOB.
             if (this->my_main_unit == nullptr) {
                 break;
             }
             for (int32_t i = 16; i < packet_terrain->count && i < IntSize(this->map_players); i++) {
-#else
-            for (int i = 16; i < packet_terrain->count; i++) {
-#endif
                 MapPlayerData* mp = this->map_players[i];
                 if (mp && (mp->flags & 1) == 0 && i < IntSize(this->my_main_unit->diplomacy)) {
                     buf[0] = 0;
@@ -2609,17 +2485,8 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             this->my_main_unit->diplomacy.resize(packet_terrain->count);
             memcpy(this->my_main_unit->diplomacy.data(), packet_terrain->buf, packet_terrain->count * 2);
-#ifdef A2CLIENT
             VecSetAtGrow(this->my_main_unit->diplomacy, this->my_main_unit->index, DIPLO_THEY_ALLIED | DIPLO_VISION_SHARE | DIPLO_SHARED_VISION | DIPLO_ALLIANCE);
             wnd->SyncDiplomacyValues();
-#else
-            wnd->ClearDiplomacyEntries();
-
-            if (wnd->vis_msgbox) {
-                wnd->vis_msgbox->ReadData(&wnd->diplomacy_entries);
-                wnd->vis_msgbox->Redraw();
-            }
-#endif
             break;
 
         case CREATURE_KNOWLEDGE: {
@@ -2721,11 +2588,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             preamble_buf[sizeof(packet_file->preamble)] = '\0';
             std::string preamble_str(preamble_buf);
             std::string fname = preamble_str + ".tmp";
-#ifdef A2CLIENT
             // Tangar MAP_CFileOpen1/2 (client 40E0E3/40E0C9): both chunk-write
             // opens use the maps\-prefixed path.
             fname = TangarMapsPath(fname);
-#endif
             DiskFile fl;
 
             try {
@@ -2773,17 +2638,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             if (packet_file->offset + packet_file->count < packet_file->total_length) {
                 this->SendRequestFileChunk(packet_file->offset + packet_file->count);
             } else {
-#ifdef A2CLIENT
                 // Tangar MAP_loadFromServer (client 40E2BA): the finished
                 // download replaces any old copy under maps\ (plain
                 // DeleteFile + MoveFile, no exceptions).
                 std::string final_name = TangarMapsPath(preamble_str);
                 FsReplaceFile(fname.c_str(), final_name.c_str());
-#else
-                std::error_code ec;
-                std::filesystem::remove(preamble_str, ec);
-                std::filesystem::rename(fname.c_str(), preamble_str, ec);
-#endif
 
                 this->SendRequestMapInfo();
             }
@@ -2798,7 +2657,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         }
             break;
 
-#ifdef A2CLIENT
         case TEAM_STATE: {
             // client: 41731d — bulk cursor/focus/hat state
             uint32_t* state = (uint32_t*)packet_data->data;
@@ -2840,7 +2698,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             return 1;
             break;
-#endif
 
         case SERVER_LIST: {
             g_WwwServerList.clear();
@@ -2913,14 +2770,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             std::string fname;
             fname = StrFormat("%u%u.a2c", chr->id1, chr->id2);
 
-#ifndef A2CLIENT
-            DiskFile fl;
-            if (fl.Open(fname.c_str(), BinaryFile::kCreate | BinaryFile::kWrite)) {
-                fl.Write(packet_data->data + 8, packet_data->count - 8);
-                fl.Close();
-            } else
-                g_GameStatusCode = SESSION_ERROR_HAT_CONNECTION_LOST;
-#else
             DiskFile fl;
             if (packet_data->count < 0x18) {
                 if (fl.Open(fname.c_str(), BinaryFile::kRead)) {
@@ -2945,21 +2794,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             else
                 g_GameStatusCode = SESSION_ERROR_HAT_CONNECTION_LOST;
-#endif
 
-#ifdef A2CLIENT
             if (g_GameStatusCode != SESSION_ERROR_NONE) {
                 while (g_Director->net_local.ReceiveAnyPacket() != nullptr) {
                 }
                 return 0;
             }
             break;
-#else
-            while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
-            {
-            }
-            return 1;
-#endif
         }
             break;
 
@@ -2974,7 +2815,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             return 1;
             break;
 
-#ifdef A2CLIENT
         case HAT_SESSION_SETUP: {
             // client: 41697d — hat session setup (client packet payload base = pkt+0xe)
             uint8_t* p = (uint8_t*)packet_data->data;
@@ -3003,7 +2843,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             netlog::logf("HAT->C", "HAT_ERROR code=%d", packet_dword->value);
             g_GameStatusCode = (SessionError)((packet_dword->value + 0x18) | SESSION_ERROR_FLAG);
             break;
-#endif
 
 #ifdef A2TANGAR_HAT
         case SERVER_ITEM_DEFS:
@@ -3112,32 +2951,6 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
     }
     
     uint32_t stime = GetTicksMs();
-#ifndef A2CLIENT
-    while (g_Director->net_local.GetClientsPktNum() == 0) {
-
-        if (PumpOneAppEvent() == PumpEventResult::kQuit) {
-            return 0;
-        }
-
-        if (g_CmdTimeout < GetTicksMs() - stime) {
-            g_GameStatusCode = SESSION_ERROR_SERVER_NO_RESPONSE;
-            return 0;
-        }
-
-        g_mousept.Update();
-        PresentFrameIfDirty(false);
-        g_Director->net_local.ProcessConnections();
-    }
-
-    if (this->ProcessPackets(SERVER_TICK) == 0) {
-        return 0;
-    }
-
-    if (IntSize(this->map_players) < 2) {
-        g_GameStatusCode = SESSION_ERROR_NO_PLAYER_LIST;
-        return 0;
-    }
-#else
     while (IntSize(map_players) < 2) {
         while (g_Director->net_local.GetClientsPktNum() == 0) {
 
@@ -3159,7 +2972,6 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
             return 0;
         }
     }
-#endif
     return 1;
 }
 
@@ -3254,7 +3066,6 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
     ClearServerItemDefs();
     ClearServerPlayerProgress();
 #endif
-#ifdef A2CLIENT
     this->primary_selected_object = nullptr;
     this->selected_object_count = 0;
     this->selection_flags = SEL_NONE;
@@ -3265,7 +3076,6 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
     if (wnd != nullptr && wnd->vis_invtype1 != nullptr) {
         wnd->vis_invtype1->BindUnitInventory(nullptr);
     }
-#endif
 
     if (!this->objects.empty()) {
         auto it = this->objects.begin();
@@ -3316,9 +3126,7 @@ void VisPlayingArea::ResetWorldState(int32_t arg) {
         if (IntSize(this->map_players)) {
             this->map_players.resize(1);
         }
-#ifdef A2CLIENT
         this->my_main_unit = nullptr;
-#endif
     }
 
     this->terrain_light_override_cells.clear();
@@ -3357,11 +3165,7 @@ int32_t VisPlayingArea::IsBookOpen() {
     MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask & DIALOG_MASK_SHOP) {
         CVisualObject* shop = wnd->vis_root->FindChild(1000);
-#ifdef A2CLIENT
         return shop != nullptr && shop->FindChild(MAP_CHILD_SPELL_BOOK) != nullptr;
-#else
-        return shop->FindChild(MAP_CHILD_SPELL_BOOK) != nullptr;
-#endif
     }
 
     return this->FindChild(MAP_CHILD_SPELL_BOOK) != nullptr;
@@ -3790,28 +3594,16 @@ void VisPlayingArea::SendAutoCastSetting(int32_t unused) {
 void VisPlayingArea::RecalcVisibleMapHeight() {
     MainWindow* mwnd = GetMainWindow();
 
-#ifdef A2CLIENT
     int32_t btm = this->rect.bottom;
-#else
-    int32_t btm = this->rect.bottom & (~0x1f);
-#endif
     CVisualObject* obj2 = this->FindChild(MAP_CHILD_BAG);
     CVisualObject* obj3 = this->FindChild(MAP_CHILD_SPELL_BOOK);
 
     if (obj2) {
-#ifdef A2CLIENT
         btm = obj2->GetRect().top + 2;
-#else
-        btm = obj2->GetRect().top;
-#endif
     }
 
     if (obj3) {
-#ifdef A2CLIENT
         btm = obj3->GetRect().top + 2;
-#else
-        btm = obj3->GetRect().top;
-#endif
     }
 
     btm = ((btm - 1) & (~0x1f)) + 0x20;
@@ -3846,14 +3638,10 @@ void VisPlayingArea::CloseSpellBook() {
     if ((mwnd->dialogsMask & DIALOG_MASK_SHOP) == 0) {
         this->RemoveChild(mwnd->vis_spellbook);
     } else {
-#ifdef A2CLIENT
         CVisualObject* shop = mwnd->vis_root->FindChild(1000);
         if (shop != nullptr) {
             shop->RemoveChild(mwnd->vis_spellbook);
         }
-#else
-        mwnd->vis_root->FindChild(1000)->RemoveChild(mwnd->vis_spellbook);
-#endif
     }
 
     g_SfxArray[sfx_id::bag_toggle]->Play(g_SoundSettings.sfx_pos, 0, 0, 220, 0);
@@ -3879,14 +3667,10 @@ void VisPlayingArea::OpenSpellBook() {
         this->AddChild(mwnd->vis_spellbook);
     } else {
         mwnd->vis_spellbook->SetRect(0, 305, 480, 390);
-#ifdef A2CLIENT
         CVisualObject* shop = mwnd->vis_root->FindChild(1000);
         if (shop != nullptr) {
             shop->AddChild(mwnd->vis_spellbook);
         }
-#else
-        mwnd->vis_root->FindChild(1000)->AddChild(mwnd->vis_spellbook);
-#endif
     }
 
     g_SfxArray[sfx_id::bag_toggle]->Play(g_SoundSettings.sfx_pos, 0, 0, 220, 0);
@@ -5310,11 +5094,9 @@ void VisPlayingArea::UpdateMapCursor() {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     Rect scroll_rect = screen_rect;
-#ifdef A2CLIENT
     if (g_ScreenSize.bottom == 600) {
         scroll_rect.bottom = 600;
     }
-#endif
     CCursor* cursor = nullptr;
     Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
     Rect select_frame = g_mousept.GetSelectFrame();
@@ -5842,7 +5624,6 @@ void VisPlayingArea::RenderWorldFrame() {
     this->gap_0xa90++;
     this->ClientRectToScreen(&local_rect, this->rect);
     this->UpdateAmbientSounds();
-#ifdef A2CLIENT
     // SCROLL_part1/part2 hooks (4070F6/4073C9): rate-limit the world scroll
     // to g_scrollintv milliseconds between steps
     {
@@ -5855,7 +5636,6 @@ void VisPlayingArea::RenderWorldFrame() {
             tangar_last_scroll_time = now;
         }
     }
-#endif
     if (abs(this->scroll_dx) >= this->view_tiles_x / 2 || abs(this->scroll_dy) >= this->view_tiles_y / 2) {
         this->force_full_redraw = 1;
     }
@@ -5915,9 +5695,7 @@ void VisPlayingArea::RenderWorldFrame() {
     LockTerrainSurface();
     GetClipRect(&clip_rect);
     if (this->force_full_redraw != 0) {
-#ifdef A2CLIENT
         SetClipRect(0, 0, this->view_tiles_x << 5, this->view_tiles_y << 5);
-#endif
         this->DrawTerrainFull();
         this->tile_scroll_y = 0;
         this->tile_scroll_x = 0;
@@ -6451,26 +6229,11 @@ void VisPlayingArea::RenderWorldFrame() {
     LockBackSurface();
     SetClipRect(this->dirty_rect);
 
-#ifdef A2CLIENT
     if (child3 != nullptr) {
         FillRectColorSimple(local_rect.left, child3->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
     } else if (child2 != nullptr) {
         FillRectColorSimple(local_rect.left, child2->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
     }
-#else
-    if (child2 == nullptr || child3 == nullptr) {
-        if (child3 == nullptr) {
-            if (child2 != nullptr && g_ScreenSize.right == 800) {
-                FillRectColorSimple(local_rect.right - 0x20, child2->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
-            }
-        } else {
-            FillRectColorSimple(local_rect.right - 0x20, child3->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
-        }
-    } else {
-        FillRectColorSimple(local_rect.right - 0x20, child3->GetRect().top + 2, local_rect.right, child2->GetRect().bottom, 0);
-        FillRectColorSimple(local_rect.left, child3->GetRect().bottom, local_rect.right, child3->GetRect().bottom + 4, 0);
-    }
-#endif
     g_bmp_crystall->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top, 0, 0, 0x10, 0x9e);
     uint32_t top_panel_kind = (uint32_t)(this->selected_object_count == 0) | (this->selection_flags & SEL_NON_CONTROLLABLE);
     if (top_panel_kind == 0) {
@@ -6487,7 +6250,6 @@ void VisPlayingArea::RenderWorldFrame() {
     int32_t sidestatus_h = wnd->vis_sidestatus->GetRect().Height();
     int32_t charinfo_h = wnd->vis_charinfo->GetRect().Height();
     uint32_t panel_cmp = charinfo_h <= sidestatus_h;
-#ifdef A2CLIENT
     {
         int32_t gap_top = local_rect.top + 480;
         int32_t gap_end = (panel_cmp != 0) ? (local_rect.bottom - charinfo_h) : local_rect.bottom;
@@ -6513,14 +6275,6 @@ void VisPlayingArea::RenderWorldFrame() {
             g_bmp_textbackl->DrawSubRectMasked(local_rect.right - 0x10, gap_end, 0, 0, 0x10, charinfo_h);
         }
     }
-#else
-    if (g_ScreenSize.bottom > 600) {
-        g_bmp_extra1024l->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 480, 0, 0, 0x10, g_bmp_extra1024l->GetHeight(0));
-        g_bmp_textbackl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 480 + g_bmp_extra1024l->GetHeight(0), 0, 0, 0x10, 0xf2);
-    } else if (g_ScreenSize.bottom > 480) {
-        g_bmp_extra800l->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 480, 0, 0, 0x10, g_bmp_extra800l->GetHeight(0));
-    }
-#endif
     SetClipRect(local_rect);
     TakeDamage::DrawDamages(&this->damage_labels);
     this->msglog.Draw();
@@ -6536,7 +6290,6 @@ void VisPlayingArea::RenderWorldFrame() {
         this->fps_time_ms -= 1000;
         this->fps_frames = 0;
     }
-#ifdef A2CLIENT
     {
         // Tangar INFO_fps: config-gated fps/time rows replace the retail
         // g_ShowFps box (patch hook 40AAF5..40ABDA).
@@ -6560,15 +6313,6 @@ void VisPlayingArea::RenderWorldFrame() {
             info_top += 16;
         }
     }
-#else
-    if (g_ShowFps != 0) {
-        FillRectColorSimple(local_rect.right - 0x78, local_rect.top, local_rect.right - 0x1e, local_rect.top + 0x18,
-            GetColorRGB(8, 8, 8));
-        char buf[32];
-        sprintf(buf, "%3.1f fps", this->fps);
-        g_font1->DrawTextWithShadow(local_rect.right - 0x26, local_rect.top, buf, CGameFont::ALIGN_RIGHT, clrsh_ShockingBlack, 1);
-    }
-#endif
     if (wnd->sessionMode == SESSION_SINGLEPLAYER && g_ShowNetStats != 0) {
         NetClientPeer* client = g_Director->net_local.GetClientByPlayerID(0);
         if (client != nullptr) {
@@ -6688,7 +6432,6 @@ VisPlayingArea::VisPlayingArea(int32_t l, int32_t t, int32_t r, int32_t b) : CVi
     for (int32_t i = 0; i < 12; i++) {
         this->hero_equipment[i] = nullptr;
     }
-#ifdef A2CLIENT
     // client: hat DM predefined item slots 12..31 (raw encoded ids, not pointers)
     this->hat_item_slot12 = 0;
     this->hat_item_slot13 = (int32_t)0xF0000001u;
@@ -6697,7 +6440,6 @@ VisPlayingArea::VisPlayingArea(int32_t l, int32_t t, int32_t r, int32_t b) : CVi
         this->hat_cursor_slots[i] = (int32_t)0xF0000003u;
     }
     this->hat_player_count = (int32_t)0x7fffffffu;
-#endif
 }
 
 // 40afc5 (client: 40b010)
@@ -6765,13 +6507,8 @@ int32_t VisPlayingArea::IsGfxObjectHidden(int32_t gfx_id, int32_t x, int32_t y, 
 
 // 402fb8 (client: 40303b)
 void VisPlayingArea::AllocTileGrids() {
-#ifdef A2CLIENT
     this->view_tiles_x = (this->rect.Width() + 31) / 32;
     this->view_tiles_y = (this->rect.Height() + 31) / 32;
-#else
-    this->view_tiles_x = this->rect.Width() / 32;
-    this->view_tiles_y = this->rect.Height() / 32;
-#endif
     if (this->scenario != nullptr) {
         int32_t min_x = this->MapMinX();
         int32_t max_x = (std::max)(min_x, (this->scenario->GetWidth() - 8) - this->view_tiles_x);
@@ -6788,9 +6525,6 @@ void VisPlayingArea::AllocTileGrids() {
             this->view_y = max_y;
         }
     }
-#ifndef A2CLIENT
-    this->rect.bottom = this->view_tiles_y * 0x20 + this->rect.top;
-#endif
     this->tile_grid_bytes = (this->view_tiles_x + 6) * (this->view_tiles_y + 0xA) * 4;
     this->corner_grid_bytes = (this->view_tiles_x + 7) * (this->view_tiles_y + 0xB) * 4;
     this->tile_units = (CGameObject**)malloc(this->tile_grid_bytes);
@@ -6984,13 +6718,9 @@ int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, Point pos) {
 int32_t VisPlayingArea::OnRButtonUp(uint32_t wparam, Point pos) {
     MainWindow* wnd = GetMainWindow();
     if (this->rbtn_drag == 0 && wnd->dialogsMask == DIALOG_MASK_INGAME) {
-#ifdef A2CLIENT
         if (this->order_mode != ORDER_MODE_NONE || tangar_cfg::rclick_deselect) {
             this->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
         }
-#else
-        this->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
-#endif
     }
     this->rbtn_drag = 0;
     if (this->TestFlags(FLAG_OVERCURSOR) != 0) {
@@ -7186,7 +6916,6 @@ void VisPlayingArea::ComputeSoundVolumePan(int32_t xpos, int32_t ypos, int32_t* 
     *pvol = (int32_t)vol;
 }
 
-#ifdef A2CLIENT
 // Tangar f_key_handler (patch hook 40caff): the retail F4-F12 case body, driven
 // by the custom-hotkey map instead of the retail shortcut slots. With Shift or
 // Ctrl held the keypress binds the item/spell under the cursor instead.
@@ -7216,12 +6945,10 @@ void VisPlayingArea::TangarHandleHotkey(uint32_t key) {
         }
     }
 }
-#endif
 
 // 40c902 (client: 40c989)
 int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
     MainWindow* wnd = GetMainWindow();
-#ifdef A2CLIENT
     // Tangar hotkey_handler (40c997): route bound keys straight into the F-key
     // logic, and re-enter the retail switch with aliased action keys.
     if (tangar_hotkeys::ShouldHandleHotkey(wparam)) {
@@ -7232,7 +6959,6 @@ int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
     if (alias_key != 0) {
         wparam = (uint32_t)alias_key;
     }
-#endif
     if (wnd->dialogsMask == DIALOG_MASK_INGAME && this->scenario != nullptr) {
         if (wnd->console_active != 0) {
             wnd->vis_1200->OnKeyDown(wparam);
@@ -7288,26 +7014,9 @@ int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
         case VK_F10:
         case VK_F11:
         case VK_F12: {
-#ifdef A2CLIENT
             // Tangar f_key_handler (40caff): the custom-hotkey map replaces the
             // retail F4-F12 shortcut slots.
             this->TangarHandleHotkey(wparam);
-#else
-            UserShortcut& shortcut = wnd->m_GameSession.shortcuts[wparam - VK_F4];
-            if ((shortcut.kind != 2 || g_kbControlState != 0) && g_kbShiftState == 0) {
-                wnd->vis_spellbook->MsgProc(VIS_MSG_SHORTCUT_KEY, wparam - VK_F4, g_kbControlState);
-            }
-            if ((shortcut.kind != 1 || g_kbShiftState != 0) && g_kbControlState == 0) {
-                wnd->vis_invtype1->MsgProc(VIS_MSG_SHORTCUT_KEY, wparam - VK_F4, g_kbShiftState);
-            }
-            if (shortcut.kind == 1) {
-                if (this->IsBookOpen() == 0 && wnd->vis_spellbook->IsSpellAvailable(shortcut.item_id) != 0) {
-                    this->SetOrderMode(ORDER_MODE_SHORTCUT_CAST);
-                } else if (this->IsBookOpen() == 0 && wnd->vis_spellbook->IsSpellEffectActive(shortcut.item_id) != 0) {
-                    this->SetOrderMode(ORDER_MODE_SCROLL_CAST);
-                }
-            }
-#endif
             break;
         }
         default:
@@ -7467,18 +7176,12 @@ int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
             break;
         }
     } else if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0 && (wparam == 'B' || wparam == 'Q')) {
-#ifdef A2CLIENT
         CVisualObject* shop = wnd->vis_root->FindChild(1000);
         if (shop != nullptr) {
             wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
             this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
             shop->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
         }
-#else
-        wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-        this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-        wnd->vis_root->FindChild(1000)->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-#endif
     }
     return 0;
 }
@@ -7490,13 +7193,9 @@ void VisPlayingArea::UpdateWorld() {
 
     this->anim_tick++;
     TakeDamage::UpdateDamages(&this->damage_labels);
-#ifdef A2CLIENT
     // Tangar showmap.xck (40BE1B): the occupancy rebuild also runs while the
     // map is revealed.
     if ((this->anim_tick & 0x1F) == 0) {
-#else
-    if (g_MapRevealed == 0 && (this->anim_tick & 0x1F) == 0) {
-#endif
         this->RebuildLandscapeOccupancy();
     }
     if ((this->anim_tick & 0xF) == 0 && g_SoundSettings.music_allowed != 0 && this->my_unit != nullptr) {
@@ -7516,9 +7215,7 @@ void VisPlayingArea::UpdateWorld() {
         CGameObject* obj;
         MapLookup(this->objects, arr[i], obj);
         this->objects.erase(arr[i]);
-#ifdef A2CLIENT
         TakeDamage::RemoveDamagesFor(&this->damage_labels, (CUnit*)obj);
-#endif
         if (obj->IsSelected() != 0) {
             this->order_mode = ORDER_MODE_NONE;
             wnd->vis_spellbook->ClearSpellSelection();
@@ -7920,7 +7617,6 @@ void VisPlayingArea::LoadScenario(const char* name) {
     this->scenario = new Scenario(str.c_str());
     this->minimap_dirty = 1;
     this->SetScenario(this->scenario);
-#ifdef A2CLIENT
     if (!g_StructuresInfo.empty()) {
         for (auto it = this->objects.begin(); it != this->objects.end(); ) {
             uint16_t key;
@@ -7929,7 +7625,6 @@ void VisPlayingArea::LoadScenario(const char* name) {
             obj->UpdateMapPosition();
         }
     }
-#endif
     wnd->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, (uint32_t)this, 0);
     this->UpdateDayNightCycle(1);
     LoadTerrainTiles(this->scenario->terrain_tile_mask);
@@ -8198,12 +7893,10 @@ void LoadVfxData() {
         buf[0] = 0;
 
         reg.GetSizedString("Files", tmp.c_str(), "", buf, sizeof(buf));
-#ifdef A2CLIENT
         if (buf[0] == '\0') {
             tmp = StrFormat("File%d ", i);
             reg.GetSizedString("Files", tmp.c_str(), "", buf, sizeof(buf));
         }
-#endif
         g_UnitGfxFiles.push_back(new UnitGfxFile(buf));
     }
 
@@ -8815,9 +8508,7 @@ void VisPlayingArea::LeaveInn(int32_t serv_id) {
             MapLookup(this->objects, ids[0], obj);
             this->objects.erase(ids[0]);
             if (obj != nullptr) {
-#ifdef A2CLIENT
                 TakeDamage::RemoveDamagesFor(&this->damage_labels, (CUnit*)obj);
-#endif
                 if (this->hovered_unit == (CUnit*)obj) {
                     this->hovered_unit = nullptr;
                     this->hovered_unit_id = 0;

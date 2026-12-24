@@ -3,13 +3,11 @@
 #include "cli.h"
 #include "sdl_platform.h"
 #include "patch/netlog.h"
-#ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/hat_client.h"
 #include "patch/hotkeys.h"
 #include "patch/locale.h"
 #include "patch/signs.h"
-#endif
 #include <atomic>
 #include <ctime>
 #include <cstdio>
@@ -44,9 +42,6 @@
 
 #include "patch/config_new.h"
 #include "patch/tangar_log.h"
-#ifndef A2CLIENT
-#include "patch/map_rotation.h"
-#endif
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_menu.h"
@@ -69,12 +64,9 @@ std::vector<uint32_t> g_DeferredEventIds;
 
 Rect vis_scr_rect; //65fb88
 int32_t g_MainmenuDisableMask = 0; // 665cf8 write-only in a2serv6.exe (client twin 631768)
-#ifdef A2CLIENT
 int32_t g_hat_selected_index = 0; //62c9e8
 int32_t g_InGame = 0; //62c9d4
-#endif
 
-#ifdef A2CLIENT
 static bool IsWindowedClientMode() {
     return g_IsServer == 0;
 }
@@ -116,7 +108,6 @@ static uint8_t PackDiplomacyEntryFlags(const DiplomacyEntry* entry) {
     }
     return flags;
 }
-#endif
 
 
 
@@ -505,7 +496,6 @@ void MainWindow::PlayDefaultMusic() {
         plist->push_back("music\\B09.wav");
         plist->push_back("music\\B10.wav");
         plist->push_back("music\\B11.wav");
-#ifdef A2CLIENT
         if (!tangar_cfg::IsA1Style()) {
             plist->push_back("music\\B12.wav");
             plist->push_back("music\\B13.wav");
@@ -513,13 +503,6 @@ void MainWindow::PlayDefaultMusic() {
             plist->push_back("music\\B15.wav");
             plist->push_back("music\\B16.wav");
         }
-#else
-        plist->push_back("music\\B12.wav");
-        plist->push_back("music\\B13.wav");
-        plist->push_back("music\\B14.wav");
-        plist->push_back("music\\B15.wav");
-        plist->push_back("music\\B16.wav");
-#endif
         this->music_player->SetPlayList(*plist);
         delete plist;
 
@@ -540,12 +523,10 @@ int32_t MainWindow::WaitHatConnection() {
     uint32_t start_time = GetTicksMs();
     g_GameStatusCode = SESSION_ERROR_NONE;
 
-#ifdef A2CLIENT
     g_Director->net_local.SendHatConnectServer( *(HatCharId*)&m_GameSession.sessionKeyPart1,
         m_GameSession.body, m_GameSession.reaction, m_GameSession.mind, m_GameSession.spirit,
         m_GameSession.main_sphere, m_GameSession.face | m_GameSession.type,
         m_GameSession.color, m_GameSession.character_name ,net_session.connect_address);
-#endif 
 
     while (true) {
         if (PumpOneAppEvent() == PumpEventResult::kQuit || this->IsDestroyed()) {
@@ -559,9 +540,6 @@ int32_t MainWindow::WaitHatConnection() {
         if (g_CmdTimeout < GetTicksMs() - start_time) {
             VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(0x12), nullptr, 0);
             this->ModalScreen(mbox);
-#ifndef A2CLIENT
-            this->PostMessage(WM_CLOSE, 0, 0);
-#endif
             return 0;
         }
 
@@ -569,7 +547,6 @@ int32_t MainWindow::WaitHatConnection() {
         PresentFrameIfDirty(false);
     }
 
-#ifdef A2CLIENT
     if (this->vis_map_context->ProcessPackets(SERVER_TICK) == 0) {
         VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, g_GameStatusCode == 0 ? txt_patch.GetLine(0x11) : txt_patch.GetLine(g_GameStatusCode & 0xff), nullptr, 0);
         this->ModalScreen(mbox);
@@ -598,14 +575,6 @@ int32_t MainWindow::WaitHatConnection() {
         this->ModalScreen(mbox);
         return 0;
     }
-#else
-    if (this->vis_map_context->ProcessPackets(SERVER_TICK) == 0) {
-        VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(0x11), nullptr, 0);
-        this->ModalScreen(mbox);
-        this->PostMessage(WM_CLOSE, 0, 0);
-        return 0;
-    }
-#endif
     return 1;
 }
 
@@ -617,34 +586,27 @@ void MainWindow::ClearDiplomacyEntries() {
         }
     }
     this->diplomacy_entries->clear();
-#ifdef A2CLIENT
     s_diplomacy_meta.clear();
     if (this->vis_map_context == nullptr || this->vis_map_context->my_main_unit == nullptr) {
         return;
     }
-#endif
 
     for (MapPlayerData* mpd : this->vis_map_context->map_players) {
         if (mpd != nullptr && (mpd->flags & 1) == 0) {
-#ifdef A2CLIENT
             if (mpd->index >= IntSize(this->vis_map_context->my_main_unit->diplomacy)) {
                 VecSetAtGrow(this->vis_map_context->my_main_unit->diplomacy, mpd->index, 0);
             }
-#endif
             uint16_t dipl_flags = this->vis_map_context->my_main_unit->diplomacy[mpd->index];
             DiplomacyEntry* entry = new DiplomacyEntry(mpd->name, (dipl_flags & DIPLO_WAR) != 0, (dipl_flags & DIPLO_ALLIANCE) != 0, (dipl_flags & DIPLO_VISION_SHARE) != 0, (dipl_flags & DIPLO_MUTE) != 0);
             this->diplomacy_entries->push_back(entry);
-#ifdef A2CLIENT
             DiplomacyEntryMeta meta;
             meta.player_id = mpd->index;
             meta.baseline_flags = dipl_flags & DIPLO_OUTGOING_MASK;
             s_diplomacy_meta.push_back(meta);
-#endif
         }
     }
 }
 
-#ifdef A2CLIENT
 void MainWindow::SyncDiplomacyRoster() {
     if (this->vis_msgbox == nullptr) {
         this->ClearDiplomacyEntries();
@@ -788,7 +750,6 @@ void MainWindow::SyncDiplomacyValues() {
         s_diplomacy_meta[j].baseline_flags = new_srv;
     }
 }
-#endif
 
 // 49152f  client 495c94
 // 49152f (client: 495c94)
@@ -802,33 +763,15 @@ int32_t MainWindow::WaitConnectionCharacterJoin() {
         }
         this->ModalScreen(mbox);
 
-#ifndef A2CLIENT
-        this->PostMessage(WM_CLOSE, 0, 0);
-#endif
         return 0;
     }
-#ifndef A2CLIENT
-    if (this->m_GameSession.phased_in == 0) {
-        VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x1ac, 0x252, TxtFile::AllLines[0xD2], nullptr, 4);
-        this->ModalScreen(mbox);
-        if (mbox->GetCloseCode() != VIS_MSG_BOX_OK) {
-            this->PostMessage(WM_CLOSE, 0, 0);
-            return 0;
-        }
-    }
-    this->PostMessage(MAIN_MSG_START_MISSION, 0, 0);
-#endif
     return 1;
 }
 
 // 48d815 (client: 491c7e)
 void MainWindow::ShowCurrentTownDialog() {
     std::vector<std::string>* plist = new std::vector<std::string>();
-#ifdef A2CLIENT
     ReadFileToString(tangar_locale::town, &g_MissionText);
-#else
-    ReadFileToString("main\\text\\town.txt", &g_MissionText);
-#endif
     g_Cursors[0x1a]->Use();
     this->ShowRightPanelInfo();
 
@@ -863,9 +806,7 @@ void MainWindow::ShowCurrentTownDialog() {
 
 // 491142 (client: 4958ac)
 int32_t MainWindow::ConnectToServerAddress() {
-#ifdef A2CLIENT
     this->serverBootstrapEnabled = 0;
-#endif
     LockBackSurface();
     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(0x7e), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack, 1);
@@ -890,16 +831,11 @@ int32_t MainWindow::ConnectToServerAddress() {
         g_Director->ll_driver.Close();
         VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(3), nullptr, 0);
         this->ModalScreen(mbox);
-#ifndef A2CLIENT
-        this->PostMessage(WM_CLOSE, 0, 0);
-#endif
         return 0;
     }
 
     g_Director->net_local.ProcessConnections();
-#ifdef A2CLIENT
     g_Director->net_local.SendServerConnectHatTicket(this->m_GameSession.hat_ticket, 0);
-#endif
     uint32_t start_time = GetTicksMs();
     g_GameStatusCode = SESSION_ERROR_NONE;
 
@@ -909,16 +845,9 @@ int32_t MainWindow::ConnectToServerAddress() {
         }
 
         if (g_Director->net_local.GetClientsPktNum() != 0) {
-#ifdef A2CLIENT
             if (this->vis_map_context->ProcessPackets(JOIN_DONE) == 0) {
-#else
-            if (this->vis_map_context->ProcessPackets(SERVER_TICK) == 0) {
-#endif
                 VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(g_GameStatusCode & 0xff), nullptr, 0);
                 this->ModalScreen(mbox);
-#ifndef A2CLIENT
-                this->PostMessage(WM_CLOSE, 0, 0);
-#endif
                 return 0;
             }
             return 1;
@@ -933,9 +862,6 @@ int32_t MainWindow::ConnectToServerAddress() {
 
     VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(0), nullptr, 0);
     this->ModalScreen(mbox);
-#ifndef A2CLIENT
-    this->PostMessage(WM_CLOSE, 0, 0);
-#endif
     return 0;
 }
 
@@ -943,7 +869,6 @@ int32_t MainWindow::ConnectToServerAddress() {
 // 4863f6 (client: 48a097)
 void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
-#ifdef A2CLIENT
         // Tangar top_level_key (48a0de): custom hotkeys and non-top-level
         // aliases go to the standard in-game handler; top-level aliases
         // (help/diplomacy) dispatch straight into the F1/F3 case bodies.
@@ -970,7 +895,6 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
                 return;
             }
         }
-#endif
         switch (key) {
         case VK_BACK:
         case VK_TAB:
@@ -1024,13 +948,11 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
             break;
 
         case VK_ESCAPE:
-#ifdef A2CLIENT
             // CHAT_fixEscape (client 48A0F7): close active chat console instead of opening menu.
             if (this->console_active != 0 && this->vis_1200 != nullptr) {
                 this->vis_1200->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
                 break;
             }
-#endif
             if (this->dialogsMask == DIALOG_MASK_INGAME) {
                 this->PostMessage(MAIN_MSG_SHOW_INGAME_MENU, 0, 0);
                 if (this->sessionMode != SESSION_LOCAL_BATTLE) {
@@ -1100,11 +1022,9 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
                 this->PostMessage(MAIN_MSG_SHOW_SAVE_GAME, 0, 0);
             }
 
-#ifdef A2CLIENT
             if (this->dialogsMask == DIALOG_MASK_INGAME && net_session.internet_game != 0 && hat_settings.ishat != 0 && hat_settings.deathmatch == 3){
                 this->PostMessage(MAIN_MSG_SHOW_QUEST_OBJECTIVES, 0, 0);
             }
-#endif
             break;
 
         case VK_F3:
@@ -1114,9 +1034,7 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
                         this->PostMessage(MAIN_MSG_SHOW_LOAD_GAME, 0, 0);
                     }
                 } else if (this->dialogsMask == DIALOG_MASK_INGAME
-#ifdef A2CLIENT
                     && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3)
-#endif
                            ) {
                     this->PostMessage(MAIN_MSG_SHOW_DIPLOMACY, 0, 0);
                 }
@@ -1136,11 +1054,9 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
 void MainWindow::OnSetFocus(HWND /*old_wnd*/) {
     this->has_focus = 1;
     g_kbMenuState = 0;
-#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         this->ApplyCursorClip();
     }
-#endif
 }
 
 // 48cc87 (client: 490e11)
@@ -1149,12 +1065,10 @@ void MainWindow::ApplyCursorClip() {
         return;
     }
     SdlPlatformSetMouseRect(nullptr);
-#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
         return;
     }
-#endif
     SdlPlatformSetMouseGrab(true);
 }
 
@@ -1164,7 +1078,6 @@ void MainWindow::OnKillFocus(HWND /*new_wnd*/) {
     g_kbMenuState = 0;
     g_kbControlState = 0;
     g_kbShiftState = 0;
-#ifdef A2CLIENT
     g_LButtonDown = 0;
     if (g_mousept.GetSelectState() != 0) {
         g_mousept.ResetStates();
@@ -1173,32 +1086,14 @@ void MainWindow::OnKillFocus(HWND /*new_wnd*/) {
         SdlPlatformSetMouseRect(nullptr);
         SdlPlatformSetMouseGrab(false);
     }
-#endif
 }
 
 // 4949f9 (client: 499554)
 void MainWindow::OnClose() {
-#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         SdlPlatformSetMouseRect(nullptr);
         SdlPlatformSetMouseGrab(false);
     }
-#else
-    if (g_IsServer != 0 && g_Director != nullptr && g_Director->server != nullptr && !g_Director->server->shutdown_pending) {
-        if (g_Director->players != nullptr) {
-            this->server_controls.ShutdownNow();
-        } else {
-            g_Director->server->RequestShutdown();
-        }
-        if (!g_Director->server->FileList.empty()) {
-            if (this->server_ui != nullptr) {
-                this->server_ui->SetTitle("Shutting down server...");
-                this->server_ui->RefreshControlStates();
-            }
-            return;
-        }
-    }
-#endif
     this->ProcessPlayersTick();
     this->dialogsMask = DIALOG_MASK_NONE;
     g_Cursors[0]->Use();
@@ -1213,11 +1108,9 @@ void MainWindow::OnSize(uint32_t /*nType*/, int32_t /*cx*/, int32_t /*cy*/) {
 // 486391 (client: 48a02a)
 int32_t MainWindow::OnSetCursor(HWND /*hwnd*/, uint32_t nHitTest, uint32_t /*message*/) {
     if (g_IsServer == 0) {
-#ifdef A2CLIENT
         if (tangar_cfg::IsWindowed() && nHitTest != HTCLIENT) {
             return 0;
         }
-#endif
         SetCursor((HCURSOR)nullptr);
     } else {
         SetCursor(LoadCursor(0, IDC_ARROW));
@@ -1275,11 +1168,6 @@ void MainWindow::DestroyServer() {
     }
 
     g_Director->ll_driver.Close();
-#ifndef A2CLIENT
-    g_Director->net_main.ProcessConnections();
-    g_Director->hat_ll_driver.Close();
-    g_Director->hat_connector.ProcessConnections();
-#endif
     g_Director->quest_map.Reset();
     g_Director->ResetDefaultShop();
 
@@ -1376,9 +1264,7 @@ void MainWindow::OnPaint() {
         PAINTSTRUCT ps{};
         ::BeginPaint(this->m_hWnd, &ps);
         Rect rect = ps.rcPaint;
-#ifdef A2CLIENT
         rect = PhysicalToLogicalRect(rect);
-#endif
         FlushRect(rect.left, rect.top, rect.right, rect.bottom);
         ::EndPaint(this->m_hWnd, &ps);
     } else {
@@ -1388,11 +1274,6 @@ void MainWindow::OnPaint() {
 
 // 4919b1 (client: 49619e)
 void MainWindow::ProcessPlayersTick() {
-#ifndef A2CLIENT
-    if (g_Director != nullptr && g_Director->server != nullptr) {
-        g_Director->server->ProcessPlayers();
-    }
-#else
     if ((sessionMode == SESSION_LOCAL_BATTLE || sessionMode == SESSION_CLIENT) && g_Director->server && (dialogsMask & DIALOG_MASK_INGAME) != 0)
         g_Director->server->ProcessPlayers();
 
@@ -1401,7 +1282,6 @@ void MainWindow::ProcessPlayersTick() {
 
     if ((dialogsMask & DIALOG_MASK_INGAME) != 0)
         UnloadMapAssets();
-#endif
 }
 
 // 485aed (client: 489786)
@@ -1495,14 +1375,11 @@ MainWindow::MainWindow() {
     this->diplomacy_entries = new std::vector<DiplomacyEntry*>; //avoid struct with only one this field
 
     this->vis_root = nullptr;
-#ifdef A2CLIENT
     this->has_focus = 0;
-#endif
 
     Point resolution;
 
     if (g_IsServer == 0) {
-#ifdef A2CLIENT
         // VIDEO_checkVideoMode hook (487679): resolve from allods2.cfg
         // (r_width/r_height) or desktop smart default, then CLI (-640/-800/-1024/--res:WxH).
         int32_t res_w = 640;
@@ -1510,21 +1387,6 @@ MainWindow::MainWindow() {
         tangar_cfg::GetResolution(&res_w, &res_h);
         resolution.x = res_w;
         resolution.y = res_h;
-#else
-        if (g_Cli.has_resolution) {
-            resolution.x = g_Cli.res_width;
-            resolution.y = g_Cli.res_height;
-        } else if (strstr(g_resolution, "-800")) {
-            resolution.x = 800;
-            resolution.y = 600;
-        } else if (strstr(g_resolution, "-1024")) {
-            resolution.x = 1024;
-            resolution.y = 768;
-        } else {
-            resolution.x = 640;
-            resolution.y = 480;
-        }
-#endif
     } else {
         resolution.x = 640;
         resolution.y = 480;
@@ -1541,7 +1403,6 @@ MainWindow::MainWindow() {
     if (g_IsServer == 0) {
         bool fullscreen = true;
         uint32_t wflags = 0;
-#ifdef A2CLIENT
         fullscreen = !tangar_cfg::IsWindowed();
 
         const char* cfg_name = tangar_cfg::GetPresenter();
@@ -1551,7 +1412,6 @@ MainWindow::MainWindow() {
                 wflags |= 1;
             }
         }
-#endif
 
         SdlPlatformInitWindow(resolution.x, resolution.y, fullscreen, "Allods", wflags);
         this->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
@@ -1716,17 +1576,9 @@ void HatSettings::Load(SettingsStore& store) {
         this->hatip = txt_patch.GetLine(118);
     }
 
-#ifdef A2CLIENT
     // Tangar HATENT_url_text (43F738): the hat address comes from the -hat
     // command line (default "hat.rom2.ru"); the stored value is ignored.
     this->hatprogip = tangar_cfg::HatAddress();
-#else
-    this->hatprogip.clear();
-    store.GetString("hatprogip", this->hatprogip);
-    if (this->hatprogip.empty()) {
-        this->hatprogip = txt_patch.GetLine(119);
-    }
-#endif
 
     std::string raw_login;
     store.GetString("login", raw_login);
@@ -1736,23 +1588,16 @@ void HatSettings::Load(SettingsStore& store) {
     store.GetString("password", raw_password);
     this->password = XorRegString(raw_password);
 
-#ifdef A2CLIENT
     // p10lck.xck (43f895, 43f8b6): lock client to HAT mode (ishat = 1, ignore stored value)
     this->ishat = 1;
-#else
-    this->ishat = 0;
-    store.GetInt32("ishat", this->ishat);
-#endif
 
     this->deathmatch = 0;
     store.GetInt32("deathmatch", this->deathmatch);
 
     this->store = 1;
     store.GetInt32("store", this->store);
-#ifdef A2CLIENT
     this->team = 0;
     store.GetInt32("team", this->team);
-#endif
 }
 
 // replaces 43d51b (client: 43f95c) - writes to settings.conf instead of registry
@@ -1760,7 +1605,6 @@ void HatSettings::Save(SettingsStore& store) {
     store.SetString("hatip", this->hatip);
     store.SetString("hatprogip", this->hatprogip);
     store.SetInt32("ishat", this->ishat);
-#ifdef A2CLIENT
     // Tangar GUI_softcoreSaveSwitch (43FA41): when the dialog left PvP (0) and
     // config forces a mode, persist the forced mode instead.
     {
@@ -1770,13 +1614,8 @@ void HatSettings::Save(SettingsStore& store) {
         }
         store.SetInt32("deathmatch", dm_value);
     }
-#else
-    store.SetInt32("deathmatch", this->deathmatch);
-#endif
     store.SetInt32("store", this->store);
-#ifdef A2CLIENT
     store.SetInt32("team", this->team);
-#endif
 
     if (this->store != 0) {
         store.SetString("login", XorRegString(this->login));
@@ -1917,179 +1756,6 @@ int32_t SaveSettings() {
 }
 
 
-#ifndef A2CLIENT
-// Game loop tick processing function
-// Called from GameApp::OnIdle when server is active
-// 48a756 (client: 48e9d4) - Game loop tick processing function, called from GameApp::OnIdle when server is active.
-void MainWindow::IdleLoop() {
-        g_mousept.Update();
-
-        Server* server = g_Director->server;
-        if (server == nullptr) {
-            SleepMs(1);
-            return;
-        }
-
-        // Calculate next tick time
-        uint32_t next_tick_time = static_cast<uint32_t>(server->last_tic_time)
-            + static_cast<uint32_t>((server->game_tic_counter + 1) * server->game_tic_time);
-        uint32_t current_time = GetTicksMs();
-
-        if (server->last_tic_time != 0x7fffffff && static_cast<int32_t>(current_time - next_tick_time) >= 0) {
-            // Initialize timestamp on first tick
-            if (server->game_tic_counter == 0) {
-                server->last_tic_time = GetTicksMs();
-            }
-            
-            // Increment and wrap tick counter (0-15)
-            server->game_tic_counter = (server->game_tic_counter + 1) & 0x0F;
-            
-            // Process server
-            server->ServerTic();
-            
-            g_mousept.Update();
-
-            if (server->map_reload_requested) {
-                server->map_reload_requested = false;
-                if (this->vis_serverscreen != nullptr) {
-                    this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-                }
-                return;
-            }
-            
-            // Server mode processing (g_IsServer != 0 means server mode)
-            if (g_IsServer != 0 && server->game_tic_counter == 1) {
-                // Process network packets?
-                this->ServerTickPump();
-                    
-                this->server_controls.TickShutdownCountdown(server->game_tic_time * 16);
-
-                if (g_Director->ui != nullptr) {
-                    g_Director->ui->RefreshControlStates();
-                }
-                
-                // Check if should shut down.
-                if (server->shutdown_pending) {
-                    if (server->FileList.empty()) {
-                        if (g_Director->ui != nullptr) {
-                            g_Director->ui->OnShutdownComplete();
-                        } else {
-                            PostMessage(WM_CLOSE, 0, 0);
-                        }
-                        return;
-                    }
-                }
-                
-                if (server->game_started != 0) {
-                    if (g_Director->players->CountHumanPlayers() == 0) {
-                        if (server->FileList.empty()) {
-                            server->ProcessPlayers();
-
-                            server->RequestMapReload();
-                            if (this->vis_serverscreen != nullptr) {
-                                server->map_reload_requested = false;
-                                this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-                            }
-                            return;
-                        }
-                    }
-                }
-                
-                server->map_elapsed_time += server->game_tic_time * 16;
-                server->map_elapsed_time2 += server->game_tic_time * 16;
-
-                int32_t map_duration = g_Director->server_config.map_durations[g_Director->server_config.current_map_index];
-                
-                // Send "map will change soon" notifications (message 0x0C).
-                if (map_duration != 0x7FFFFFFF) {
-                    int32_t target_time = map_duration * 60000;
-                    int32_t time_diff = target_time - server->map_elapsed_time;
-                    
-#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-                    // notify_about_map_rotation hook (48AA87): includes 1s notices for final 10s.
-                    NotifyAboutMapRotation(time_diff, server->game_tic_time);
-#else
-                    if (time_diff < 660000 && time_diff > 1000) {
-                        int32_t tick_interval = server->game_tic_time * 16;
-                        
-                        if ((time_diff % 60000) < tick_interval) {
-                            if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA) {
-                                g_Director->net_main.SendTeamNotify(0x0C, time_diff / 1000, nullptr);
-                            }
-                        }
-                        
-                        if (time_diff < 60000) {
-                            if ((time_diff % 15000) < tick_interval) {
-                                if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA) {
-                                    g_Director->net_main.SendTeamNotify(0x0C, time_diff / 1000, nullptr);
-                                }
-                            }
-                        }
-                    }
-#endif
-                    
-                    // Check if map should change now.
-                    if (time_diff <= (server->game_tic_time * 16)) {
-                        if (server->game_started == 0) {
-                            g_Director->server_config.current_map_index++;
-                            
-                            int32_t size = IntSize(g_Director->server_config.map_durations);
-                            if (g_Director->server_config.current_map_index >= size) {
-                                g_Director->server_config.current_map_index = 0;
-                            }
-                            
-                            if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
-                                server->SendArenaResults();
-                            }
-                            
-                            server->SignalGameStart(0);
-#if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-                            // map_rotation hook (48ABA4)
-                            MapRotation();
-#endif
-
-                            return;
-                        }
-                    }
-                }
-                
-                // Some kind of timeout? (48abc7: JA - an unsigned compare, so the
-                // 0x7FFFFFFF "no limit" value never fires)
-                uint32_t timeout_threshold = g_Director->server_config.arena_time_limit * 60000;
-                if (timeout_threshold <= (uint32_t)server->map_elapsed_time2) {
-                    if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
-                        if (server->game_started == 0) {
-                            server->ResetArenaRound(2);
-                        }
-                    }
-                }
-            }
-            
-            // Client mode processing (g_IsServer == 0 means client mode).
-            if (g_IsServer == 0) {
-                if (this->has_focus != 0) {
-                    if (this->vis_serverscreen != nullptr) {
-                        if (server->game_tic_counter == 1) {
-                            this->vis_serverscreen->Redraw();
-                        }
-                    }
-                }
-            }
-            
-            // Calculate sleep time for timing control
-            int32_t desired_time = server->last_tic_time + (server->game_tic_counter + 1) * server->game_tic_time;
-            int32_t sleep_time = desired_time - GetTicksMs();
-            
-            if (sleep_time > 1) {
-                SleepMs(sleep_time - 1);
-            }
-        } else {
-            SleepMs(1);
-        }
-        
-        g_mousept.Update();
-}
-#else
 // 48a756 (client: 48e9d4) - Game loop tick processing function, called from GameApp::OnIdle when server is active.
 void MainWindow::IdleLoop() {
     g_mousept.Update();
@@ -2139,7 +1805,6 @@ void MainWindow::IdleLoop() {
     }
     g_mousept.Update();
 }
-#endif
 
 
 // 484259 (client: 487ef5)
@@ -2221,19 +1886,16 @@ int32_t MainWindow::UpdateClipCursor() {
         return 1;
     }
     SdlPlatformSetMouseRect(nullptr);
-#ifdef A2CLIENT
     if (IsWindowedClientMode()) {
         SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
         return 1;
     }
-#endif
     SdlPlatformSetMouseGrab(true);
     return 1;
 }
 
 
 
-#ifdef A2CLIENT
 // 48d49b (client: 491619)
 void MainWindow::ReturnToMainMenu() {
     this->net_session.internet_game = 0;
@@ -2296,17 +1958,6 @@ void MainWindow::ReturnToMainMenu() {
 
     g_InGame = 0;
 }
-#else
-// 48d49b (client: 491619)
-void MainWindow::ReturnToMainMenu()
-{
-
-    net_session.internet_game = 0;
-    net_session.connect_address.clear();
-    DestroyServer();
-    PostMessage(MAIN_MSG_START_HAT_DEDICATED, 0, 0);
-}
-#endif
 
 
 // 485a41 (client: 4896db)
@@ -2385,12 +2036,10 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
 
             std::string str;
             this->vis_1200->WriteData(&str);
-#ifdef A2CLIENT
             // CHAT_getMessageLast (client 48F167): swallow '/'-prefixed client commands.
             if (!str.empty() && str[0] == '/') {
                 str.clear();
             }
-#endif
             if (!str.empty()) {
                 if (str[0] == '=') {
                     this->vis_map_context->SendChatPacket(StrMid(str, 1).c_str(), CHAT_TYPE_YELL, 0);
@@ -2431,7 +2080,7 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
             this->ShowStartGameSetupForNewSession();
         } else {
             this->m_GameSession.flags |= 4;
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
             // Starting stats on the chargen screen are visual-only; send 34-34-34-34
             // to satisfy hat's CL_EnterServer validation (each >= 15, sum <= 136).
             this->m_GameSession.body = 34;
@@ -2489,7 +2138,6 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                 this->ShowCharacterLoaderDialog();
             }
         } else {
-#ifdef A2CLIENT
             int32_t dododo = 0;
             if (this->hat_settings.ishat != 0 && this->net_session.internet_game != 0) {
                 dododo = ClientWaitErrCode();
@@ -2506,15 +2154,12 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                 }
             }
             if (dododo == 0) 
-#endif
             {
                 std::string name = this->vis_startgame->GetName();
                 strcpy(this->m_GameSession.character_name, name.c_str());
 
                 std::string clan = this->vis_startgame->GetClan();
-#ifdef A2CLIENT
                 this->m_GameSession.color = 0;
-#endif
                 if (!clan.empty()) {
                     int pos = StrFind(clan, ':');
                     if (pos != -1) {
@@ -2555,20 +2200,12 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->dialogsMask &= ~DIALOG_MASK_CHAR_SELECT;
 
         if (this->vis_charsel->GetCloseCode() == VIS_MSG_CLOSE_SCREEN) {
-#ifdef A2CLIENT
             if (this->net_session.internet_game == 0) {
                 PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
             } else {
                 g_Director->ll_driver.Close();
                 PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
             }
-#else
-            if (!this->net_session.key_capture_str.empty()) {
-                PostMessage(WM_CLOSE, 0, 0);
-            } else {
-                PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
-            }
-#endif
         } else if ((this->m_GameSession.flags & 4) == 0) {
             this->ShowStartGameSetupForNewSession();
         } else if (this->net_session.internet_game == 0) {
@@ -2731,7 +2368,6 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         this->vis_msgbox = nullptr;
 
         if (code == VIS_MSG_HIDE_SCREEN) {
-#ifdef A2CLIENT
             if (this->vis_map_context != nullptr && this->vis_map_context->my_main_unit != nullptr) {
                 int32_t count = IntSize(*this->diplomacy_entries);
                 if (IntSize(s_diplomacy_meta) < count) {
@@ -2762,40 +2398,6 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
                     DIPLO_THEY_ALLIED | DIPLO_VISION_SHARE | DIPLO_SHARED_VISION | DIPLO_ALLIANCE);
                 this->vis_map_context->SendDiplomacyState();
             }
-#else
-            int j = 0;
-            for (MapPlayerData* mp : this->vis_map_context->map_players) {
-                if (mp != nullptr && (mp->flags & 1) == 0) {
-                    DiplomacyEntry* visdp = (*this->diplomacy_entries)[j];
-
-                    uint16_t dpl = this->vis_map_context->my_main_unit->diplomacy[mp->index] & (DIPLO_THEY_WAR | DIPLO_THEY_ALLIED | DIPLO_SHARED_VISION);
-
-                    if (visdp->enemy != 0) {
-                        dpl |= 1;
-                    }
-
-                    if (visdp->ally != 0) {
-                        dpl |= 2;
-                    }
-
-                    if (visdp->see != 0) {
-                        dpl |= 0x10;
-                    }
-
-                    if (visdp->mute != 0) {
-                        dpl |= 4;
-                    }
-
-                    this->vis_map_context->my_main_unit->diplomacy[mp->index] = dpl;
-
-                    this->vis_map_context->my_main_unit->diplomacy[this->vis_map_context->my_main_unit->index] = (DIPLO_THEY_ALLIED | DIPLO_VISION_SHARE | DIPLO_SHARED_VISION | DIPLO_ALLIANCE);
-
-                    j++;
-                }
-            }
-
-            this->vis_map_context->SendDiplomacyState();
-#endif
         }
 
         delete obj;
@@ -3250,11 +2852,7 @@ void MainWindow::PlayVideo(int32_t vid_id) {
 intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lParam) {
     switch (message) {
     default:
-#ifdef A2CLIENT
         if (message >= WM_KEYDOWN && this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
-#else
-        if (this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
-#endif
             if (this->IsDestroyed() || SdlPlatformIsActive()) {
                 return 0;
             }
@@ -3271,11 +2869,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
     case WM_MOUSEMOVE:
         if (this->vis_root) {
-#ifdef A2CLIENT
             const LPARAM scaled_lp = ScaleMouseLParam(lParam);
-#else
-            const LPARAM scaled_lp = lParam;
-#endif
             if (vis_root->MsgProc(WM_MOUSEMOVE, wParam, scaled_lp) != 0) {
                 SetLogicalCursorPos(g_mousept.GetX(), g_mousept.GetY());
             }
@@ -3285,18 +2879,12 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case WM_LBUTTONDOWN:
-#ifdef A2CLIENT
         if (IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             this->ApplyCursorClip();
         }
         if (this->vis_root) {
             vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
         }
-#else
-        if (this->vis_root) {
-            vis_root->MsgProc(message, wParam, lParam);
-        }
-#endif
         g_mousept.ResetUserMsgTimer();
         g_mousept.ForceDisableHint();
         g_LButtonDown = 1;
@@ -3304,11 +2892,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
     case WM_LBUTTONUP:
         if (this->vis_root) {
-#ifdef A2CLIENT
             vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
-#else
-            vis_root->MsgProc(message, wParam, lParam);
-#endif
         }
         g_mousept.ResetUserMsgTimer();
         g_mousept.ForceDisableHint();
@@ -3319,18 +2903,12 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
     case WM_RBUTTONDOWN:
     case WM_RBUTTONUP:
     case WM_RBUTTONDBLCLK:
-#ifdef A2CLIENT
         if (message == WM_RBUTTONDOWN && IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             this->ApplyCursorClip();
         }
         if (this->vis_root) {
             vis_root->MsgProc(message, wParam, ScaleMouseLParam(lParam));
         }
-#else
-        if (this->vis_root) {
-            vis_root->MsgProc(message, wParam, lParam);
-        }
-#endif
         g_mousept.ResetUserMsgTimer();
         g_mousept.ForceDisableHint();
         break;
@@ -3418,7 +2996,6 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             g_Director->server->ProcessPlayers();
             PostMessage(MAIN_MSG_SELECT_MAP, 0, 0);
         } else if (this->sessionMode == SESSION_SINGLEPLAYER) {
-#ifdef A2CLIENT
             if (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch != 0) {
                 vis_map_context->ResetWorldState(1);
                 if ((dialogsMask & DIALOG_MASK_INGAME) != 0)
@@ -3432,20 +3009,6 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             else {
                 vis_map_context->SendGroupStopAfk();
             }
-#else
-            this->vis_map_context->ResetWorldState(1);
-
-            if ((this->dialogsMask & DIALOG_MASK_INGAME) != 0) {
-                this->UnloadMapAssets();
-            }
-
-            g_Director->ll_driver.Close();
-
-            this->tick_anchor_time = 0x7fffffff;
-            this->last_tic_time = 0x7fffffff;
-
-            PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
-#endif
         } else if (this->in_famehall_mission == 0) {
             this->ProcessPlayersTick();
             PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
@@ -3512,11 +3075,9 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
     case MAIN_MSG_SHOW_QUEST_OBJECTIVES:
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
-#ifdef A2CLIENT
             if (net_session.internet_game != 0 && hat_settings.ishat != 0 && hat_settings.deathmatch == 3)
                 PopUpScreen(new HatPlayerListWindow(1, 20, 0, 620, 500, &vis_map_context->hat_name_list, 0));
             else
-#endif
             this->PopUpScreen(new QuestObjectivesHeaderDialogVisualObject(1, 20, 0, 620, 500));
         }
         break;
@@ -3536,11 +3097,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case MAIN_MSG_NEW_CAMPAIGN:
-#ifdef A2CLIENT
         ReadFileToString(tangar_locale::town, &g_MissionText);
-#else
-        ReadFileToString("main\\text\\town.txt", &g_MissionText);
-#endif
         ScenarioNewGame();
         this->serverLoopCounter = 0;
         this->serverBootstrapEnabled = 1;
@@ -3559,18 +3116,12 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case MAIN_MSG_SHOW_CHAR_LOADER:
-#ifdef A2CLIENT
         ReadFileToString(tangar_locale::town, &g_MissionText);
-#else
-        ReadFileToString("main\\text\\town.txt", &g_MissionText);
-#endif
         this->serverLoopCounter = 0;
         this->sessionMode = SESSION_SINGLEPLAYER;
-#ifdef A2CLIENT
         if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0) {
             this->m_GameSession.hat_char_ids.clear();
         }
-#endif
         this->ShowCharacterLoaderDialog();
         break;
 
@@ -3682,11 +3233,9 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             }
             this->vis_map_context->msglog.Add(txt_patch.GetLine(97), clr_log_sblack, 30000);
         } else if ((this->dialogsMask & DIALOG_MASK_POPUP) == 0) {
-#ifdef A2CLIENT
             if (this->sessionMode != SESSION_LOCAL_BATTLE && tangar_signs::ShowSignDialog(this, this->last_event_id)) {
                 break;
             }
-#endif
             std::string local_850;
             local_850 = StrFormat("event%d", this->last_event_id);
             ShowRoleKeyDialog(local_850.c_str());
@@ -3781,12 +3330,8 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             this->ClearDiplomacyEntries();
             // The original passes the address of the array pointer so the dialog
             // re-reads the current array on every ReadData (see VisDiplomacy::diplomacy).
-#ifdef A2CLIENT
             // long_dip.txt (48b423): taller diplomacy dialog (height 480 -> 592)
             this->vis_msgbox = new VisDiplomacy(1, 10, 0, 630, 592, (const std::vector<DiplomacyEntry*>*)&this->diplomacy_entries);
-#else
-            this->vis_msgbox = new VisDiplomacy(1, 10, 0, 630, 480, (const std::vector<DiplomacyEntry*>*)&this->diplomacy_entries);
-#endif
             this->PopUpScreen(this->vis_msgbox);
         }
         break;
@@ -3803,15 +3348,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                 this->PostMessage(MAIN_MSG_SHOW_HAT_BROWSER, 0, 0);
             }
         } else {
-#ifndef A2CLIENT
-            if (this->ConnectToServerAddress() == 0) {
-                PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-            } else {
-                this->WaitConnectionCharacterJoin();
-            }
-#else
             PostMessage(MAIN_MSG_CONNECT_ADDRESS, 0, 0);
-#endif
         }
         break;
 
@@ -3838,12 +3375,6 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case MAIN_MSG_SHOW_CONNECT_DLG:
-#ifndef A2CLIENT
-        // client: 48a969 has no phone-dial prologue here
-        if (this->net_session.key_capture_str.empty() == 0) {
-            this->WaitConnectionCharacterJoin();
-        } else 
-#endif
         if (this->dialogsMask == 0) {
             this->music_player->OnEndTrack();
             if (!IsDplayAvail) {
@@ -4016,11 +3547,6 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
     case MAIN_MSG_LEAVE_TO_NETWORK_MENU:
         // client: 48a969 has no phone-dial prologue here (and its trailing
         // IsDplayAvail stub call in the PROVIDER_DP_TCPIP path is a pure no-op, dropped)
-#ifndef A2CLIENT
-        if (this->net_session.key_capture_str.empty() == 0) {
-            PostMessage(WM_CLOSE, 0, 0);
-        } else 
-#endif
         if (this->sessionMode == SESSION_SINGLEPLAYER || this->sessionMode == SESSION_CLIENT) {
             if (this->dialogsMask & DIALOG_MASK_POPUP) {
                 vis_root->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
@@ -4043,11 +3569,9 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             this->DestroyServer();
 
             int32_t provider = g_Director->ll_driver.GetProvider();
-#ifdef A2CLIENT
             if (provider == PROVIDER_HAT_TCP) { // hat TCP provider, client-only
                 PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
             } else
-#endif
             if (provider == PROVIDER_SERIAL) {
                 PostMessage(MAIN_MSG_SHOW_SERIAL_SETTINGS, 0, 0);
             } else if (provider == PROVIDER_MODEM) {
@@ -4110,15 +3634,11 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
     case MAIN_MSG_TOGGLE_QUEST_STATUS: {
         CVisualObject* obj = this->vis_map_context->FindChild(MAP_CHILD_QUEST_STATUS);
         if (obj == nullptr) {
-#ifdef A2CLIENT
             if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0 || this->hat_settings.deathmatch == 0) {
                 this->vis_map_context->AddChild(new VisQuestStatus(MAP_CHILD_QUEST_STATUS, 10, 20, 370, 188));
             } else {
                 this->vis_map_context->AddChild(new VisHatSession(MAP_CHILD_HAT_SESSION, 10, 20, 274, 188));
             }
-#else
-            this->vis_map_context->AddChild(new VisQuestStatus(MAP_CHILD_QUEST_STATUS, 10, 20, 370, 188));
-#endif
             this->vis_map_context->full_redraw_requested = 1;
         } else if (wParam == 0) {
             this->vis_map_context->RemoveChild(obj);
@@ -4192,7 +3712,6 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case MAIN_MSG_CONNECT_DONE:
-#if A2CLIENT
         if (this->RunModalLoopClient() == 0) {
             if (!this->IsDestroyed()) {
                 this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
@@ -4233,24 +3752,11 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                 this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
             }
         }
-#else
-        if (this->RunModalLoopServer() == 0) {
-            if (!this->IsDestroyed()) {
-                this->PostMessage(MAIN_MSG_SHOW_SOUND_PREFS, 0, 0);
-            }
-        } else if (!this->IsDestroyed()) {
-            this->PostMessage(MAIN_MSG_SHOW_CHAR_LOADER, 0, 0);
-        }
-#endif        
         break;
 
     case MAIN_MSG_SHOW_HAT_BROWSER: {
-#ifdef A2CLIENT
         // extend_servers.txt (48deb2) + long_servers.txt (48dead): 704x544 server browser dialog
         this->vis_hatbrowser = new VisHatBrowserDlg(1, 0, -64, 704, 544);
-#else
-        this->vis_hatbrowser = new VisHatBrowserDlg(1, 0, -64, 640, 480);
-#endif
         this->PopUpScreen(this->vis_hatbrowser);
 
         int32_t res;
@@ -4263,13 +3769,9 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             }
             if (res == 0) {
                 g_Director->ll_driver.Close();
-#ifdef A2CLIENT
                 if (this->vis_hatbrowser != nullptr) {
                     this->vis_hatbrowser->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
                 }
-#else
-                this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
-#endif
                 break;
             }
         }
@@ -4277,7 +3779,6 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
     }
         break;
 
-#ifdef A2CLIENT
     case MAIN_MSG_CONNECT_ADDRESS:
         if (this->ConnectToServerAddress() == 0) {
             if (!this->IsDestroyed()) {
@@ -4311,7 +3812,6 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
         this->vis_map_context->ResetWorldState(1);
         break;
-#endif
     }
 
     if (this->IsDestroyed()) {
@@ -4685,11 +4185,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
     if (this->sessionMode == SESSION_LOCAL_BATTLE) {
         char buf[128];
-#ifdef A2CLIENT
         snprintf(buf, sizeof(buf), tangar_locale::mission_fmt, ScenarioGetCurrentLocation()->GetId());
-#else
-        snprintf(buf, sizeof(buf), "main\\text\\mission%d.txt", ScenarioGetCurrentLocation()->GetId());
-#endif
         ReadFileToString(buf, &g_MissionText);
         MissionGetBriefing(&g_MissionBriefing);
 
@@ -4721,11 +4217,7 @@ int MainWindow::RunSessionBootstrap(int mode) {
             PostMessage(MAIN_MSG_AUTOSAVE, 0, 0);
         }
     } else {
-#ifdef A2CLIENT
         ReadFileToString(tangar_locale::quest, &g_MissionText);
-#else
-        ReadFileToString("main\\text\\quest.txt", &g_MissionText);
-#endif
     }
 
     g_Cursors[CURSOR_DEFAULT]->Use();
@@ -5617,9 +5109,6 @@ void MainWindow::SingleGameIdle() {
         }
 
         this->vis_root->MsgProc(VIS_MSG_FRAME_TICK, 0, 0);
-        #ifndef A2CLIENT
-        SaveScreenshot();
-        #endif
     }
 
     g_mousept.Update();
@@ -5631,31 +5120,9 @@ void MainWindow::StartHatDedicatedServer() {
     this->sessionMode = SESSION_SERVER;
     g_Director->net_main.SetLLDriver(&g_Director->ll_driver);
     g_Director->ll_driver.SetHlDriver(&g_Director->net_main);
-#ifndef A2CLIENT
-    if (!AcquireServerInstanceMutex(g_Director->server_config.server_id, g_Director->server_config.ip_address)) {
-        Printf("Error: another server instance is already running (pid=%lu, server_id=%u, ip_address=\"%s\"); exiting.",
-               GetCurrentProcessId(),
-               g_Director->server_config.server_id,
-               g_Director->server_config.ip_address.c_str());
-        g_Director->config.ExitingCleanly = true;
-        exit(0);
-    }
-    Printf("[tcp] StartHatDedicatedServer (pid=%lu, server_id=%u): initializing TCP/IP (ip_address=\"%s\", max_players=%u, name=\"%s\")",
-           GetCurrentProcessId(),
-           g_Director->server_config.server_id,
-           g_Director->server_config.ip_address.c_str(),
-           g_Director->server_config.max_players,
-           (const char*)this->m_GameSession.character_name);
-    int32_t reset_ok = g_Director->ll_driver.ResetProvider(PROVIDER_HAT_TCP);
-    if (reset_ok == 0) {
-        Printf("[tcp] StartHatDedicatedServer: ResetProvider(PROVIDER_HAT_TCP) failed");
-    }
-#else
     g_Director->ll_driver.ResetProvider(PROVIDER_HAT_TCP);
-#endif
 
     CLlAddress addr;
-#ifdef A2CLIENT
     if (!g_Cli.bind_ip.empty()) {
         memset(addr.address, 0, sizeof(addr.address));
         strncpy(addr.address, g_Cli.bind_ip.c_str(), 0xff);
@@ -5663,37 +5130,15 @@ void MainWindow::StartHatDedicatedServer() {
     } else {
         strcpy(addr.address, "0.0.0.0");
     }
-#else
-    strcpy(addr.address, g_Director->server_config.ip_address.c_str());
-#endif
 
     if (g_Director->ll_driver.StartServer(g_Director->server_config.max_players, this->m_GameSession.character_name, &addr) == 0) {
-#ifdef A2CLIENT
         VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x40, 100, 0x17c, 0x252, txt_patch.GetLine(2), nullptr, 0);
         this->ModalScreen(mbox);
         this->PostMessage(WM_CLOSE, 0, 0);
         return;
-#else
-        Printf("Error: Error initializing TCP/IP connection (pid=%lu, server_id=%u, ip_address=\"%s\", max_players=%u, reset_provider=%d)",
-               GetCurrentProcessId(),
-               g_Director->server_config.server_id,
-               g_Director->server_config.ip_address.c_str(),
-               g_Director->server_config.max_players,
-               reset_ok);
-        g_Director->config.ExitingCleanly = true;
-        exit(1);
-#endif
     }
 
-#ifdef A2CLIENT
     this->StartServerSession(0);
-#else
-    if (this->StartServerSession(0) != 0) {
-        ShowMessageBox("Missing or invalid world.res", 0, 0);
-        g_Director->config.ExitingCleanly = true;
-        exit(1);
-    }
-#endif
 
     PostMessage(MAIN_MSG_SELECT_MAP, 0, 0);
     g_Director->password_manager.OpenFile("passbase.txt");
@@ -5898,7 +5343,7 @@ int32_t MainWindow::RunModalLoopServer() {
 int32_t MainWindow::RunModalLoopClient() {
     MSG msg;
 
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (tangar_cfg::autoupdate) {
         if (!tangar_client::RunAutoUpdater(this)) {
             return 0;
@@ -5907,9 +5352,7 @@ int32_t MainWindow::RunModalLoopClient() {
         log_format("[autoupdate] Skipped on HAT connect (autoupdate = false in config)\n");
     }
 #endif
-#ifdef A2CLIENT
     tangar_client::EnsureFileHashes();
-#endif
 
     LockBackSurface();
     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
@@ -5932,14 +5375,10 @@ int32_t MainWindow::RunModalLoopClient() {
     CLlAddress local_224;
     strcpy(local_224.address, "0.0.0.0");
 
-#ifdef A2CLIENT
     // Tangar HATENT_url_connect (494AE4): connect to the -hat address
     // instead of the dialog setting.
     netlog::logf("EVT", "connecting to hat addr='%s'", (const char*)tangar_cfg::HatAddress());
     int local_230 = g_Director->ll_driver.PrepareForConnect((char*)tangar_cfg::HatAddress(), &local_224);
-#else
-    int local_230 = g_Director->ll_driver.PrepareForConnect(this->hat_settings.hatprogip.c_str(), &local_224);
-#endif
     if (local_230) {
         local_230 = g_Director->ll_driver.Connect(this->m_GameSession.character_name, nullptr);
     }
@@ -6001,7 +5440,6 @@ int32_t MainWindow::RunModalLoopClient() {
     return 1;
 }
 
-#ifdef A2CLIENT
 // server: none (client: 494f53)
 int32_t MainWindow::ClientRefreshUpdateCharacters() {
     MSG msg;
@@ -6096,7 +5534,6 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
     this->m_GameSession.pending_hat_downloads.clear();
     return 1;
 }
-#endif
 
 // 4e5466 (client: 4ea996)
 int32_t MainWindow::CheckWebVersion(const std::string& addr) {
@@ -6222,11 +5659,7 @@ int32_t MainWindow::LeaveServerMode() {
     LeaveServerModeGuard guard(this->leaving_server_mode);
     VisHatBrowserDlg* browser = this->vis_hatbrowser;
 
-#ifdef A2CLIENT
     g_Director->net_local.SendHatLogout();
-#else
-    g_Director->net_main.SendHatLogout();
-#endif
     g_GameStatusCode = SESSION_ERROR_NONE;
 
     uint32_t start_time = GetTicksMs();
@@ -6272,11 +5705,7 @@ void MainWindow::ShowNoCDIntro() {
 
     g_mousept.HideMouse();
 
-#ifdef A2CLIENT
     CBmp64* logo = new CBmp64(tangar_locale::gfx_logo_allods);
-#else
-    CBmp64* logo = new CBmp64("main\\graphics\\logo\\allods.bmp");
-#endif
 
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
@@ -6374,11 +5803,7 @@ int CGameSession::SubmitCharacterSetupAndWaitForSelectedUnit() {
     const bool has_roster_file =
         this->selectedCharacterRosterFileIndex >= 0 &&
         this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterFilePaths);
-#ifndef A2CLIENT
-    if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE && has_roster_file) {
-#else
     if ((this->flags & 1) == 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE && (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0) && has_roster_file) {
-#endif
         wnd->vis_map_context->SendRequestUnitUpdateFile((this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex]).c_str());
     } else {
         wnd->vis_map_context->SendJoinMap();
@@ -6483,7 +5908,7 @@ void CGameSession::ResetUnitClass() {
     this->body = 0;
     this->main_sphere = 0;
     this->RecreateCUnit();
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     // Display the actual starting stats that hat's CL_EnterServer will create:
     // Regular heroes start with 10/1/1/1, females with 7/1/1/1/,
     // solo/pure/legend (_,!,@) start with 1/1/1/1).
@@ -6684,12 +6109,10 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
                 this->skill_tier2 = 1;
             }
 
-#ifdef A2CLIENT
             if (static_cast<uint32_t>(this->hat_id) == 0xbabad0d0u) {
                 this->skill_tier1 = 1;
                 this->skill_tier2 = 4;
             }
-#endif
 
             hum->experience = 0;
 
@@ -6699,15 +6122,9 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
 
             hum->RecalcStats();
 
-#ifdef A2CLIENT
             if (equip != nullptr && (equip->mode & 0x7f) != ITEM_LIST_INVENTORY) {
-#else
-            if (equip != nullptr) {
-#endif
                 uint8_t* eq_data = equip->data;
-#ifdef A2CLIENT
                 const uint8_t* eq_end = eq_data + equip->data_size;
-#endif
 
                 hum->UnequipAll();
 
@@ -6724,7 +6141,6 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
                 }
 
                 hum->inventory = new Inventory();
-#ifdef A2CLIENT
                 for (int i = 1; i < 13 && eq_data + 3 <= eq_end; i++) {
                     ItemId peek_id = *reinterpret_cast<const uint16_t*>(eq_data);
                     if (peek_id != ItemId::NONE) {
@@ -6741,9 +6157,6 @@ void CGameSession::LoadCharacterRosterEntry(int32_t idx) {
                             break;
                         }
                     }
-#else
-                for (int i = 1; i < 13; i++) {
-#endif
                     Item* itm = ReadItem(&eq_data);
 
                     if (itm->item_id != 0) {
@@ -6959,7 +6372,6 @@ void CGameSession::DeleteSelectedCharacter() {
         return;
     }
 
-#ifdef A2CLIENT
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->hat_settings.ishat && mwnd->net_session.internet_game &&
         this->selectedCharacterRosterFileIndex < IntSize(this->characterRosterHatId)) {
@@ -6973,7 +6385,6 @@ void CGameSession::DeleteSelectedCharacter() {
             }
         }
     }
-#endif
 
     FsRemoveFile(this->characterRosterFilePaths[this->selectedCharacterRosterFileIndex].c_str());
     VecRemoveAt(this->characterRosterFilePaths, this->selectedCharacterRosterFileIndex);
@@ -7035,10 +6446,8 @@ std::string CGameSession::GetSelectedRosterPath() {
 // 4946ae (client: 49918c)
 void CGameSession::AutosaveTick() {
     uint32_t tick = GetTicksMs();
-#ifdef A2CLIENT
     MainWindow* mwnd = GetMainWindow();
     if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch == 0)
-#endif
     {
         if (15000 < tick - this->last_autosave_tick) {
             this->AutosaveCharacter();

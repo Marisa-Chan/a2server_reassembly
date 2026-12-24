@@ -16,10 +16,8 @@
 #include "quest_map.h"
 #include "sound.h"
 #include "mouse.h"
-#ifdef A2CLIENT
 #include "file.h"
 #include "patch/itempng.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -46,7 +44,6 @@ CGameObject::CGameObject() {
     this->render_x = 0;
     this->render_y = 0;
     this->z_pos = 0;
-#ifdef A2CLIENT
     this->map_player = nullptr;
     this->tileX = 0;
     this->tileY = 0;
@@ -62,7 +59,6 @@ CGameObject::CGameObject() {
     this->centerScreenX = 0;
     this->centerScreenY = 0;
     this->terrainHeightOffset = 0;
-#endif
     this->dir = 0;
     this->phase = 0;
     this->speed = 0;
@@ -1052,11 +1048,9 @@ int32_t TokenEntry::IsTwoHandedWeapon() {
     if (strcmp(str, "axeman2h") == 0) {
         return 1;
     }
-#ifdef A2CLIENT
     if (strcmp(str, "clubman2h") == 0) {
         return 1;
     }
-#endif
     if (strcmp(str, "swordsman2h") == 0) {
         return 1;
     }
@@ -1356,24 +1350,20 @@ void CUnit::RenderHeroPortrait(const char* str, CBmp64* bmp1, CGameBitmap* bmp2)
             extra_name += item_name2;
             extra_name += ".256";
 
-#ifdef A2CLIENT
             // Tangar ITEMPNG_loadPng (client 46E014): PNG replacement for the
             // equipment sprite, if a data\<...>.png twin exists.
             item_sprites[i] = TangarLoadItemSprite(base_name.c_str());
             item_cached[i] = (item_sprites[i] != nullptr);
             if (item_sprites[i] == nullptr)
-#endif
             {
                 item_sprites[i] = new CSprite256(base_name.c_str());
                 item_sprites[i]->ResetPalette(1, 1, 0);
             }
 
             if (i == 3 || i == 8 || i == 9 || (i == 7 && (this->unitFlags & UNIT_FLAG_MAGE) != 0)) {
-#ifdef A2CLIENT
                 extra_sprites[i] = TangarLoadItemSprite(extra_name.c_str());
                 extra_cached[i] = (extra_sprites[i] != nullptr);
                 if (extra_sprites[i] == nullptr)
-#endif
                 {
                     extra_sprites[i] = new CSprite256(extra_name.c_str());
                     if (extra_sprites[i]) {
@@ -1388,13 +1378,11 @@ void CUnit::RenderHeroPortrait(const char* str, CBmp64* bmp1, CGameBitmap* bmp2)
     sprintf(sprite_name, "%s%d.256", sprite_prefix, this->face);
 
     CSprite256* unit_sprite = nullptr;
-#ifdef A2CLIENT
     // Tangar ITEMPNG_loadPngChar (client 46E1B0): PNG replacement for the
     // character base sprite.
     unit_sprite = TangarLoadItemSprite(sprite_name);
     unit_cached = (unit_sprite != nullptr);
     if (unit_sprite == nullptr)
-#endif
     {
         unit_sprite = new CSprite256(sprite_name);
         if (unit_sprite) {
@@ -1802,7 +1790,6 @@ void CUnit::ApplyFace(int32_t _face) {
     }
 }
 
-#ifdef A2CLIENT
 static bool HasClubman2hSprites(const char* armor_dir) {
     std::string base;
     base = StrFormat("graphics\\units\\%s\\clubman2h\\sprites", armor_dir);
@@ -1811,7 +1798,6 @@ static bool HasClubman2hSprites(const char* armor_dir) {
     return spr.Open((base + ".256").c_str(), BinaryFile::kRead) != FALSE &&
            sprb.Open((base + "b.256").c_str(), BinaryFile::kRead) != FALSE;
 }
-#endif
 
 // 46b91c (client: 46f688)
 void CUnit::ReloadSprite() {
@@ -1836,7 +1822,6 @@ void CUnit::ReloadSprite() {
                 sname += "_";
             }
 
-#ifdef A2CLIENT
             // War Hammer (weapon id 12 -> heropicture line 11) shares "axeman2h" in
             // retail heropicture.txt. Prefer the dedicated "clubman2h" sprite set when
             // present, falling back to "axeman2h" if the assets are not installed.
@@ -1851,7 +1836,6 @@ void CUnit::ReloadSprite() {
                     sname = "clubman2h";
                 }
             }
-#endif
 
             if ((this->unitFlags & UNIT_FLAG_MAGE) != 0 && sname == "unarmed") {
                 sname = "mage";
@@ -1920,10 +1904,8 @@ void CUnit::ReloadSprite() {
                 this->typeId = 8;
             } else if (strcmp(this->heroSpritePictureName, "axeman2h") == 0) {
                 this->typeId = 9;
-#ifdef A2CLIENT
             } else if (strcmp(this->heroSpritePictureName, "clubman2h") == 0) {
                 this->typeId = 9;
-#endif
             } else if (strcmp(this->heroSpritePictureName, "clubman") == 0) {
                 this->typeId = 10;
             } else if (strcmp(this->heroSpritePictureName, "clubman_") == 0) {
@@ -2032,15 +2014,11 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
         color_hi = (color_hi >> 1) & add_mask;
     }
 
-#ifdef A2CLIENT
     // CRASH_fix_46AD10 (client 46AD10): clamp hp to hp_max; hp_max == 0 -> fill 0
     if (this->hp > this->hp_max) {
         this->hp = this->hp_max;
     }
     int32_t fill = this->hp_max != 0 ? this->hp * (right - left - 8) / this->hp_max : 0;
-#else
-    int32_t fill = this->hp * (right - left - 8) / this->hp_max;
-#endif
     if (fill == 0 && this->hp != 0) {
         fill = 1;
     }
@@ -2070,7 +2048,6 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
     this->DrawControlGroupNumber(left, y + 4);
 
     MainWindow* main_wnd = GetMainWindow();
-#ifdef A2CLIENT
     if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
         main_wnd->hat_settings.deathmatch == 2 && (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) != 0) {
         if (map->cursor_over_obj_last_index == this->map_player->index) {
@@ -2080,7 +2057,6 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
             g_ca16_missionflag->Draw(right, bottom - 0x3d, 0, 0, 0);
         }
     }
-#endif
     int32_t session_mode = main_wnd->sessionMode;
     if (session_mode == SESSION_LOCAL_BATTLE || g_settings.ClanNames == 0 || this->unit_name[0] == 0 || (this->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0) {
         if (session_mode != SESSION_LOCAL_BATTLE && g_settings.ClanNames != 0) {
@@ -2119,7 +2095,6 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
         g_font2->DrawTxt((left + right) / 2, y - 0xF, this->clan_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
         g_font2->DrawTxt((left + right) / 2, y - 0x19, this->unit_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
     } else {
-#ifdef A2CLIENT
         // Admin nicknames ("Administrator <char>" etc.) draw as a
         // title line above the character name instead of one long line.
         const char* mp_name = this->map_player->name;
@@ -2143,7 +2118,6 @@ void CUnit::DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) {
             g_font2->DrawTxt((left + right) / 2, y - 0x19, title, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
             return;
         }
-#endif
         g_font2->DrawTxt((left + right) / 2, y - 0xF, this->unit_name, CGameFont::ALIGN_HCENTER, g_colors_human_pals[this->map_player->color]);
     }
 }
@@ -2186,12 +2160,7 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     int32_t frame = 0;
     switch (this->last_action) {
     case 0:
-#ifdef A2CLIENT
         if (this->death_state == 0 && vfx->idle_phases != 0) {
-#else
-        if (vfx->idle_phases != 0) {
-#endif
-#ifdef A2CLIENT
             int32_t idle_frame = 0;
             if (vfx->idle_anim_frame_cnt > 0) {
                 int32_t idle_phase = (std::max)(this->phase, 0) % vfx->idle_anim_frame_cnt;
@@ -2205,16 +2174,6 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
             if (vfx->flip != 0) {
                 frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + idle_frame;
             }
-#else
-            frame = dir8 * vfx->idle_phases + (base_phases + vfx->attack_phases + vfx->dying_phases) * 8 + 0x10 + vfx->idle_anim_frames[this->phase];
-            if (vfx->flip != 0 && dir8 > 4) {
-                dir8 = 8 - dir8;
-                flip = 1;
-            }
-            if (vfx->flip != 0) {
-                frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + vfx->idle_anim_frames[this->phase];
-            }
-#endif
         } else if (this->death_state == 1) {
             vfx_idx = vfx->dying;
             UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
@@ -2246,13 +2205,9 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
                 dir8 = 8 - dir8;
                 flip = 1;
             }
-#ifdef A2CLIENT
             // boneidle.xck (468bd9, 468c34): units with both idle and bone phases (e.g. Demon/star)
             // interleave them per direction, so stride by idle_phases when present, else bone_phases.
             int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
-#else
-            int32_t corpse_dir_phases = dying_vfx->bone_phases;
-#endif
             if (dying_vfx->flip != 0) {
                 frame = (base_phases + dying_vfx->attack_phases + dying_vfx->dying_phases) * 5 + dir8 * corpse_dir_phases + 9 + this->death_state - 2;
             } else {
@@ -2261,7 +2216,6 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         }
         break;
     case 1:
-#ifdef A2CLIENT
         {
             int32_t move_frame = 0;
             if (vfx->move_anim_frame_cnt > 0) {
@@ -2274,18 +2228,10 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
                 frame = dir8 * base_phases + vfx->move_begin_phases + 0x10 + move_frame;
             }
         }
-#else
-        if (vfx->flip != 0) {
-            frame = dir8 * base_phases + vfx->move_begin_phases + 9 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
-        } else {
-            frame = dir8 * base_phases + vfx->move_begin_phases + 0x10 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
-        }
-#endif
         break;
     case 3:
     case 7:
     case 8:
-#ifdef A2CLIENT
         {
             int32_t attack_frame = 0;
             if (vfx->attack_anim_frame_cnt > 0) {
@@ -2298,13 +2244,6 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
                 frame = dir8 * vfx->attack_phases + base_phases * 8 + 0x10 + attack_frame;
             }
         }
-#else
-        if (vfx->flip != 0) {
-            frame = base_phases * 5 + dir8 * vfx->attack_phases + 9 + vfx->attack_anim_frames[this->phase];
-        } else {
-            frame = dir8 * vfx->attack_phases + base_phases * 8 + 0x10 + vfx->attack_anim_frames[this->phase];
-        }
-#endif
         break;
     case 5:
         frame = (this->dir - 8) & 0xF;
@@ -2343,15 +2282,11 @@ void CUnit::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
     CGamePalette tmp_palette;
     CGamePalette* palette;
     if (palette_id == 0) {
-#ifdef A2CLIENT
         int32_t color = this->map_player->color;
         if (color < 0 || color >= IntSize(g_Human_palettes)) {
             color = 0xF;
         }
         palette = g_Human_palettes[color];
-#else
-        palette = g_Human_palettes[this->map_player->color];
-#endif
     } else if (palette_id == 1) {
         palette = g_VFX_info[vfx_idx]->GetPalette(0);
     } else {
@@ -2455,12 +2390,7 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
     int32_t frame = 0;
     switch (this->last_action) {
     case 0:
-#ifdef A2CLIENT
         if (this->death_state == 0 && vfx->idle_phases != 0) {
-#else
-        if (vfx->idle_phases != 0) {
-#endif
-#ifdef A2CLIENT
             int32_t idle_frame = 0;
             if (vfx->idle_anim_frame_cnt > 0) {
                 this->phase = (std::max)(this->phase, 0) % vfx->idle_anim_frame_cnt;
@@ -2474,16 +2404,6 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
             if (vfx->flip != 0) {
                 frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + idle_frame;
             }
-#else
-            frame = dir8 * vfx->idle_phases + (base_phases + vfx->attack_phases + vfx->dying_phases) * 8 + 16 + vfx->idle_anim_frames[this->phase];
-            if (vfx->flip != 0 && dir8 > 4) {
-                dir8 = 8 - dir8;
-                flip = 1;
-            }
-            if (vfx->flip != 0) {
-                frame = (base_phases + vfx->attack_phases + vfx->dying_phases) * 5 + dir8 * vfx->idle_phases + 9 + vfx->idle_anim_frames[this->phase];
-            }
-#endif
         } else if (this->death_state == 1) {
             vfx_idx = vfx->dying;
             UnitVFXInfo* dying_vfx = g_VFX_info[vfx_idx];
@@ -2515,13 +2435,9 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
                 dir8 = 8 - dir8;
                 flip = 1;
             }
-#ifdef A2CLIENT
             // boneidle.xck (469c2f, 469c87): units with both idle and bone phases (e.g. Demon/star)
             // interleave them per direction, so stride by idle_phases when present, else bone_phases.
             int32_t corpse_dir_phases = dying_vfx->idle_phases != 0 ? dying_vfx->idle_phases : dying_vfx->bone_phases;
-#else
-            int32_t corpse_dir_phases = dying_vfx->bone_phases;
-#endif
             if (dying_vfx->flip != 0) {
                 frame = (base_phases + dying_vfx->attack_phases + dying_vfx->dying_phases) * 5 + dir8 * corpse_dir_phases + 7 + this->death_state;
             } else {
@@ -2530,7 +2446,6 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
         }
         break;
     case 1:
-#ifdef A2CLIENT
         {
             int32_t move_frame = 0;
             if (vfx->move_anim_frame_cnt > 0) {
@@ -2543,18 +2458,10 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
                 frame = dir8 * base_phases + vfx->move_begin_phases + 16 + move_frame;
             }
         }
-#else
-        if (vfx->flip != 0) {
-            frame = dir8 * base_phases + vfx->move_begin_phases + 9 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
-        } else {
-            frame = dir8 * base_phases + vfx->move_begin_phases + 16 + vfx->move_anim_frames[this->phase % vfx->move_anim_frame_cnt];
-        }
-#endif
         break;
     case 3:
     case 7:
     case 8:
-#ifdef A2CLIENT
         {
             int32_t attack_frame = 0;
             if (vfx->attack_anim_frame_cnt > 0) {
@@ -2567,13 +2474,6 @@ void CUnit::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
                 frame = dir8 * vfx->attack_phases + base_phases * 8 + 16 + attack_frame;
             }
         }
-#else
-        if (vfx->flip != 0) {
-            frame = base_phases * 5 + dir8 * vfx->attack_phases + 9 + vfx->attack_anim_frames[this->phase];
-        } else {
-            frame = dir8 * vfx->attack_phases + base_phases * 8 + 16 + vfx->attack_anim_frames[this->phase];
-        }
-#endif
         break;
     case 5:
         frame = (this->dir - 8) & 0xF;
@@ -3131,13 +3031,11 @@ void CUnit::UpdateTransientVisualElements() {
 
 // 46785f (client: 46b5ef)
 int32_t CUnit::Update() {
-#ifdef A2CLIENT
     // CRASH_fix_46B685 (client 46B685): guard a stale unit pointer before
     // the UpdateTransientVisualElements virtual call
     if (this == nullptr) {
         return 0;
     }
-#endif
     MainWindow* main_wnd = GetMainWindow();
     if (this->typeId < 0 || this->typeId >= IntSize(g_VFX_info) || g_VFX_info[this->typeId] == nullptr) {
         return 1;
@@ -3829,7 +3727,6 @@ void CUnit::PlaySelectVoice() {
 
 // 4693c1 (client: 46d145)
 void CUnit::PlayAttackSound() {
-#ifdef A2CLIENT
     int32_t sound_id = g_VFX_info[this->typeId]->sound[0];
     if (strcmp(this->heroSpritePictureName, "clubman2h") == 0 && 120 < IntSize(g_SfxArray)) {
         // War Hammer shares typeId 9 (axeman2h) animation timing but plays the club swing SFX.
@@ -3840,13 +3737,6 @@ void CUnit::PlayAttackSound() {
     }
 
     SfxSample* sample = g_SfxArray[sound_id];
-#else
-    if (g_VFX_info[this->typeId]->sound[0] == 0) {
-        return;
-    }
-
-    SfxSample* sample = g_SfxArray[g_VFX_info[this->typeId]->sound[0]];
-#endif
     VisPlayingArea* map = this->pMapObject;
     int32_t vol;
     int32_t pan;
@@ -3940,7 +3830,6 @@ SfxBank* CUnit::GetSfxBank() {
 }
 
 // 46C124
-#ifdef A2CLIENT
 // Tangar info_experience_spaces: format a number with thousands separators.
 static void TangarFormatWithSpaces(int32_t number, char* out_buf, size_t buf_size) {
     char temp[32];
@@ -3972,7 +3861,6 @@ static void TangarFormatWithSpaces(int32_t number, char* out_buf, size_t buf_siz
         out_buf[j] = t;
     }
 }
-#endif
 
 // 46c124 (client: 46fe90)
 void CUnit::DrawStatsPanel(Rect* rect) {
@@ -3988,31 +3876,16 @@ void CUnit::DrawStatsPanel(Rect* rect) {
     }
     if (this->map_player->index == 0) {
         view_level = 7;
-#ifdef A2CLIENT
     } else if (map->my_main_unit != nullptr && map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
-#else
-    } else if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
-#endif
         view_level = 7;
     }
-#ifndef A2CLIENT
-    // Tangar showmap.xck (46FF75): a revealed map no longer grants the full
-    // enemy stats view.
-    if (g_MapRevealed != 0) {
-        view_level = 7;
-    }
-#endif
 
     char buf1[16];
     char buf2[16];
 
     if (strlen(this->unit_name) == 0) {
         if ((this->unitFlags & (UNIT_FLAG_PLAYER_CLASS | UNIT_FLAG_CREATURE)) != 0) {
-#ifdef A2CLIENT
             if (map->my_main_unit != nullptr && map->my_main_unit->IsHostile(this->map_player->index) == 0) {
-#else
-            if (map->my_main_unit->IsHostile(this->map_player->index) == 0) {
-#endif
                 g_font2->DrawTextWithShadow(rect->right - 0x58, rect->top + 0x12, TxtFile::AllLines[0x54], CGameFont::ALIGN_HCENTER, label_color, 1);
             } else if (this->typeId < unit_type::monster_first) {
                 g_font2->DrawTextWithShadow(rect->right - 0x58, rect->top + 0x12, TxtFile::AllLines[0x53], CGameFont::ALIGN_HCENTER, label_color, 1);
@@ -4064,10 +3937,8 @@ void CUnit::DrawStatsPanel(Rect* rect) {
             g_font2->DrawTextWithShadow(rect->left + 0x46, rect->top + 0x58, buf2, CGameFont::ALIGN_RIGHT, value_color, 1);
         } else if (this->equipmentTokens[0] != nullptr && this->equipmentTokens[0]->mods_count != 0) {
             Spell spell((uint8_t)this->equipmentTokens[0]->GetCastSpellId());
-#ifdef A2CLIENT
             // p10stf.xck (470452 -> 6e20c0): skip SetPower and damage draw when spell_info is null
             if (spell.spell_info != nullptr)
-#endif
             {
                 spell.SetPower(this->equipmentTokens[0]->GetAttribute('2'));
                 std::string str;
@@ -4131,12 +4002,8 @@ void CUnit::DrawStatsPanel(Rect* rect) {
         sprintf(buf1, "%d.%d", this->carrying_weight_100g / 10, this->carrying_weight_100g % 10);
         g_font2->DrawTextWithShadow(rect->left + 0x10, rect->top + 0xae, TxtFile::AllLines[0x23], CGameFont::ALIGN_LEFT_TOP, label_color, 1);
         g_font2->DrawTextWithShadow(rect->left + 0x7f, rect->top + 0xae, buf1, CGameFont::ALIGN_RIGHT, value_color, 1);
-#ifdef A2CLIENT
         // Tangar info_experience_spaces (470D13).
         TangarFormatWithSpaces(this->exp_summary, buf1, sizeof(buf1));
-#else
-        sprintf(buf1, "%d", this->exp_summary);
-#endif
         g_font2->DrawTextWithShadow(rect->left + 0x10, rect->top + 0xba, TxtFile::AllLines[0x2e], CGameFont::ALIGN_LEFT_TOP, label_color, 1);
         g_font2->DrawTextWithShadow(rect->left + 0x7f, rect->top + 0xba, buf1, CGameFont::ALIGN_RIGHT, value_color, 1);
     }
@@ -4164,20 +4031,9 @@ const char* CUnit::GetStatsHint(int32_t x, int32_t y) {
     }
     if (this->map_player->index == 0) {
         view_level = 7;
-#ifdef A2CLIENT
     } else if (map->my_main_unit != nullptr && map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
-#else
-    } else if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
-#endif
         view_level = 7;
     }
-#ifndef A2CLIENT
-    // Tangar showmap.xck (470F2E): a revealed map no longer grants the full
-    // enemy stats view.
-    if (g_MapRevealed != 0) {
-        view_level = 7;
-    }
-#endif
 
     if (view_level >= 5 && x <= 0x4f && y >= 0x2c && y <= 0x53) {
         return TxtFile::AllLines[(y - 0x2c) / 10 + 0x9b];
@@ -4883,11 +4739,9 @@ CHorisontalWoodenBridge::CHorisontalWoodenBridge(int32_t width, int32_t height) 
 
 // 46295a (client: 466629)
 void CBackPack::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
-#ifdef A2CLIENT
     if (this->typeId > 5) {
         return;
     }
-#endif
 
     int32_t sun_angle = (int32_t)(std::tan(this->pMapObject->scenario->GetRenderSunAngle()) * 65536.0);
 
@@ -4906,7 +4760,6 @@ void CBackPack::DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) {
 
 // 462887 (client: 46647f)
 void CBackPack::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
-#ifdef A2CLIENT
     if (this->typeId == 6) {
         g_ca16_yourflag->Draw(this->centerScreenX - 0x14, this->centerScreenY - 0x3c, 0, 0, 0);
         return;
@@ -4920,7 +4773,6 @@ void CBackPack::Draw(int32_t tile_x, int32_t tile_y, int32_t light) {
         g_ca16_missionflag->Draw(this->centerScreenX - 5, this->centerScreenY - 0x39, 0, 0, 0);
         return;
     }
-#endif
 
     int32_t half_width = g_spr_backpack->GetWidth(0) / 2;
     int32_t half_height = g_spr_backpack->GetHeight(0) / 2;

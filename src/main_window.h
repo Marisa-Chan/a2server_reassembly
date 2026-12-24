@@ -281,12 +281,10 @@ public:
     std::vector<HatCharId> hat_char_ids;
     int32_t gap_0x144 = 0;
     HatCharId hat_ticket = { 0 }; // 0x148
-#ifdef A2CLIENT
     // client-only: the retail CGameSession is 0x190 bytes (server 0x17c) - the
     // pending .a2c download list sits after hat_ticket (client ctor 496cd5
     // writes 0x10 further than the server's 49248a)
     std::vector<HatCharId> pending_hat_downloads;
-#endif
     std::vector<std::string> characterRosterFilePaths;
     int32_t selectedCharacterRosterFileIndex = -1;
     std::vector<uint16_t> word_array;
@@ -308,9 +306,7 @@ struct HatSettings {
     std::string login;
     std::string password;
     int32_t deathmatch;
-#ifdef A2CLIENT
     int32_t team; // client-only registry value "team"
-#endif
     int32_t store;
 
     void Load(SettingsStore& store); // replaces 43d249 (client: 43f65a) - reads from settings.conf instead of registry
@@ -352,11 +348,9 @@ struct AvailNetSession {
 
 
 
-#ifdef A2CLIENT
 extern int32_t g_hat_selected_index; // client 62c9e8 — last hat-DM list selection (written by packet 0x44c path)
 extern int32_t g_EnableMusic; // client 62c870 — music master switch, set by InitInstance/LoadData
 extern int32_t g_InGame; // client 62c9d4 — in-game flag cleared on return to the main menu
-#endif
 
 
 void PostMainWindowMessage(uint32_t message, uintptr_t wparam = 0, intptr_t lparam = 0);
@@ -484,10 +478,8 @@ public:
     void SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, int32_t tab); // 48cca1 (client: 490e2b)
 
     void ClearDiplomacyEntries(); // 494a9e (client: 4995f9)
-#ifdef A2CLIENT
     void SyncDiplomacyRoster();
     void SyncDiplomacyValues();
-#endif
 
     void PlayDefaultMusic(); // 494c91 (client: 4997ec)
 
@@ -548,9 +540,7 @@ public:
     void SpawnScenarioMissionUnits(int32_t id, const std::vector<uint32_t>& array); // 50260a (client: 4fc408)
     int32_t RunModalLoopServer(); // 49057b (client: none)
     int32_t RunModalLoopClient(); // server: none (client: 4949cd)
-#ifdef A2CLIENT
     int32_t ClientRefreshUpdateCharacters(); // server: none (client: 494f53)
-#endif
     int32_t CheckWebVersion(const std::string& str); // 4e5466 (client: 4ea996)
     int32_t LeaveServerMode(); // 490eb3 (client: 4952fb)
 
@@ -642,13 +632,7 @@ public:
     int32_t enter_ack_received;
     int32_t input_locked;
     int32_t app_initialized; // server 0x460 / client 0x464
-#ifndef A2CLIENT
-    int32_t gap_0x464; // server-only (client CGameSession follows directly)
-#endif
     CGameSession m_GameSession; // 0x468 both (client class is 0x190: pending_hat_downloads)
-#ifndef A2CLIENT
-    int32_t gap_0x5e4; // server-only (client m_FameHall follows directly at 0x5f8)
-#endif
     CFameHall m_FameHall; //5e8 / client 5f8
     std::string current_map_name; //620 / client 630
     int32_t shutdown_pending; //624 / client 634 — the client also uses this slot as the

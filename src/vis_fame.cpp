@@ -1,7 +1,5 @@
 #include <winsock2.h>
-#ifdef A2CLIENT
 #include "patch/locale.h"
-#endif
 #include <ws2tcpip.h>
 #include "core/time_util.h"
 
@@ -331,9 +329,6 @@ void VisFameHall::Draw() {
         }
         UnlockBackSurface();
     }
-#ifndef A2CLIENT
-    this->VisScreen::Draw();
-#endif
 }
 
 
@@ -468,11 +463,7 @@ void VisFameHall::UpdateRects() {
 // 45d32e (client: 460f5e)
 void VisFameHall::LoadBitmaps() {
     this->FreeBitmaps();
-#ifdef A2CLIENT
     this->bmp_bkg = new CBmp64(tangar_locale::gfx_famehall);
-#else
-    this->bmp_bkg = new CBmp64("main\\graphics\\famehall\\hall.bmp");
-#endif
     this->bmp_close_off = new CBmp64("graphics\\interface\\Docs\\OK\\Ok_l_off.bmp");
     this->bmp_close_on = new CBmp64("graphics\\interface\\Docs\\OK\\Ok_l_on.bmp");
     this->bmp_cur_close = nullptr;
@@ -619,11 +610,7 @@ void FameDocumentView::LoadDocument() {
         sprintf(buffer, "graphics\\interface\\Docs\\%d.bmp", this->doc_id);
         this->picture = new CBmp64(buffer);
     } else {
-#ifdef A2CLIENT
         sprintf(buffer, tangar_locale::docs_fmt, this->doc_id);
-#else
-        sprintf(buffer, "main\\text\\Docs\\%d.txt", this->doc_id);
-#endif
         ReadFileToString(buffer, &this->str);
         this->wrapped_lines = g_font4->StringArrayForRect(this->rect, this->str.c_str());
     }

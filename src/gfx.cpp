@@ -6,7 +6,6 @@
 #include "gfx_presenter.h"
 #include "gfx_simd.h"
 #include "2darray.h"
-#ifdef A2CLIENT
 #include <vector>
 #include "core/fs_util.h"
 #include "patch/build_version.h"
@@ -15,7 +14,6 @@
 #include "patch/hat_client.h"
 #include "patch/tangar_log.h"
 #include "lodepng.h"
-#endif
 #include "ingame.h"
 #include "util.h"
 #include "file.h"
@@ -64,7 +62,6 @@ static std::string g_last_hint_text;
 static bool g_had_hint = false;
 static Rect g_last_sel_rect(0, 0, 0, 0);
 static bool g_had_sel = false;
-#ifdef A2CLIENT
 static bool g_ver_drawn = false;
 static Rect g_cached_ver_rect(0, 0, 0, 0);
 static const CGameFont* g_cached_ver_font = nullptr;
@@ -93,7 +90,6 @@ static Rect GetCachedBuildVersionRect() {
     }
     return g_cached_ver_rect;
 }
-#endif
 
 static bool RectIntersects(const Rect& a, const Rect& b) {
     if (a.IsRectEmpty() || b.IsRectEmpty()) {
@@ -144,7 +140,6 @@ void MarkCursorDirty() {
 }
 
 bool ShouldRenderFrame() {
-#ifdef A2CLIENT
     const uint32_t cap = tangar_cfg::max_fps;
     if (cap == 0) {
         return true;
@@ -171,9 +166,6 @@ bool ShouldRenderFrame() {
         last_frame += interval;
     }
     return true;
-#else
-    return true;
-#endif
 }
 
 void StopGfxPresenter() {
@@ -187,9 +179,7 @@ void StopGfxPresenter() {
     g_last_hint_text.clear();
     g_had_sel = false;
     g_last_sel_rect = Rect(0, 0, 0, 0);
-#ifdef A2CLIENT
     g_ver_drawn = false;
-#endif
 }
 
 static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& mouse_snap, bool draw_ver, bool draw_cursor = false) {
@@ -217,7 +207,6 @@ static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& m
     g_selDrawBitmap.lPitch = g_ScreenSize.right * 2;
     SetClipRect(const_cast<Rect&>(dirty));
 
-#ifdef A2CLIENT
     if (draw_ver && g_font2 != nullptr && g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') {
         Rect ver_rect = GetCachedBuildVersionRect();
         if (!ver_rect.IsRectEmpty()) {
@@ -234,9 +223,6 @@ static void ComposePresentBuffer(const Rect& dirty, const MouseRenderSnapshot& m
             SetClipRect(saved_clip);
         }
     }
-#else
-    (void)draw_ver;
-#endif
 
     if (draw_cursor || mouse_snap.hint_state || mouse_snap.select_frame_state) {
         MouseRenderSnapshot overlay_snap = mouse_snap;
@@ -275,11 +261,7 @@ void PresentFrameIfDirty(bool force) {
     const auto now = clock::now();
 
     if (!force) {
-#ifdef A2CLIENT
         const uint32_t fps_cap = tangar_cfg::max_fps;
-#else
-        const uint32_t fps_cap = 60;
-#endif
         if (fps_cap > 0 && last_present.time_since_epoch().count() != 0) {
             const auto interval = std::chrono::microseconds(1000000 / fps_cap);
             if (std::chrono::duration_cast<std::chrono::microseconds>(now - last_present) < interval) {
@@ -306,11 +288,7 @@ void PresentFrameIfDirty(bool force) {
         return;
     }
 
-#ifdef A2CLIENT
     const uint32_t fps_cap = tangar_cfg::max_fps;
-#else
-    const uint32_t fps_cap = 60;
-#endif
     if (fps_cap > 0) {
         const auto interval = std::chrono::microseconds(1000000 / fps_cap);
         if (last_present.time_since_epoch().count() == 0 ||
@@ -382,7 +360,6 @@ void PresentFrameIfDirty(bool force) {
 
         const bool force_full = g_first_present.exchange(false, std::memory_order_acq_rel) || !g_compose_buf_valid;
         bool draw_ver = false;
-#ifdef A2CLIENT
         const Rect ver_rect = GetCachedBuildVersionRect();
         if (!ver_rect.IsRectEmpty()) {
             if (force_full || !g_ver_drawn || RectIntersects(dirty, ver_rect)) {
@@ -391,19 +368,16 @@ void PresentFrameIfDirty(bool force) {
                 g_ver_drawn = true;
             }
         }
-#endif
 
         dirty.IntersectRect(&dirty, &g_ScreenSize);
         if (force_full || dirty.IsRectEmpty()) {
             // First frame after compose-buffer creation/resize, or a dirty frame with no
             // specific region: present the whole screen.
             dirty = g_ScreenSize;
-#ifdef A2CLIENT
             if (!ver_rect.IsRectEmpty()) {
                 draw_ver = true;
                 g_ver_drawn = true;
             }
-#endif
         }
 
         ComposePresentBuffer(dirty, mouse_snap, draw_ver, false);
@@ -545,10 +519,8 @@ CSprite256* g_spr_backm = nullptr; //006653fc
 CSprite256* g_spr_backf = nullptr; //00665400
 CA16* g_ca16_money = nullptr; //00665404
 CBmp64* g_bmp_server = nullptr; //00665408
-#ifdef A2CLIENT
 CA16* g_ca16_yourflag = nullptr; //client: 00630e70
 CA16* g_ca16_missionflag = nullptr; //client: 00630e74
-#endif
 CSprite256* g_spr_backpack = nullptr; //0066540c
 CSprite256* g_spr_backpackb = nullptr; //00665410
 CBmp64* gfx_ball = nullptr; //00665414
@@ -714,7 +686,6 @@ void Blit16(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, ui
     int32_t w = r - l;
     int32_t h = b - t;
 
-#ifdef A2CLIENT
     if (src_data == nullptr || g_selDrawBitmap.lpSurface == nullptr || src_width <= 0 || src_height <= 0) {
         return;
     }
@@ -728,7 +699,6 @@ void Blit16(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, ui
         h += t;
         t = 0;
     }
-#endif
 
     if (x < g_clipRect.left) {
         w -= g_clipRect.left - x;
@@ -748,7 +718,6 @@ void Blit16(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, ui
         h = g_clipRect.bottom - y;
     }
 
-#ifdef A2CLIENT
     if (l >= src_width || t >= src_height) {
         return;
     }
@@ -758,7 +727,6 @@ void Blit16(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, ui
     if (t + h > src_height) {
         h = src_height - t;
     }
-#endif
 
     if (w <= 0 || h <= 0) {
         return;
@@ -767,13 +735,11 @@ void Blit16(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, ui
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + y * g_selDrawBitmap.lPitch + x * 2;
     uint8_t* src = src_data + (((src_height - 1) - t) * src_width + l) * 2;
     for (int32_t yy = t; yy < t + h; yy++) {
-#ifdef A2CLIENT
         // CRASH_fix_458CF9 (client 458CF9): validate the computed row pointers
         // before the copy; a bad clip result or freed surface aborts the blit
         if (dst == nullptr || src == nullptr) {
             return;
         }
-#endif
         memcpy(dst, src, w * 2);
         dst += g_selDrawBitmap.lPitch;
         src -= src_width * 2;
@@ -785,7 +751,6 @@ void Blit16Masked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t
     int32_t w = r - l;
     int32_t h = b - t;
 
-#ifdef A2CLIENT
     if (src_data == nullptr || g_selDrawBitmap.lpSurface == nullptr || src_width <= 0 || src_height <= 0) {
         return;
     }
@@ -799,7 +764,6 @@ void Blit16Masked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t
         h += t;
         t = 0;
     }
-#endif
 
     if (x < g_clipRect.left) {
         w -= g_clipRect.left - x;
@@ -819,7 +783,6 @@ void Blit16Masked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t
         h = g_clipRect.bottom - y;
     }
 
-#ifdef A2CLIENT
     if (l >= src_width || t >= src_height) {
         return;
     }
@@ -829,7 +792,6 @@ void Blit16Masked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t
     if (t + h > src_height) {
         h = src_height - t;
     }
-#endif
 
     if (w <= 0 || h <= 0) {
         return;
@@ -849,7 +811,6 @@ void Blit16Add(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b,
     int32_t w = r - l;
     int32_t h = b - t;
 
-#ifdef A2CLIENT
     if (src_data == nullptr || g_selDrawBitmap.lpSurface == nullptr || src_width <= 0 || src_height <= 0) {
         return;
     }
@@ -863,7 +824,6 @@ void Blit16Add(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b,
         h += t;
         t = 0;
     }
-#endif
 
     if (x < g_clipRect.left) {
         w -= g_clipRect.left - x;
@@ -883,7 +843,6 @@ void Blit16Add(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b,
         h = g_clipRect.bottom - y;
     }
 
-#ifdef A2CLIENT
     if (l >= src_width || t >= src_height) {
         return;
     }
@@ -893,7 +852,6 @@ void Blit16Add(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b,
     if (t + h > src_height) {
         h = src_height - t;
     }
-#endif
 
     if (w <= 0 || h <= 0) {
         return;
@@ -2349,7 +2307,6 @@ static inline int32_t FastDivByRows(int32_t diff, int32_t rows) {
 
 // 458b29 (client: 45c757)
 void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int32_t l4, uint8_t* src, uint16_t* pal) {
-#ifdef A2CLIENT
     if (x + 32 <= g_clipRect.left || x >= g_clipRect.right || y >= g_clipRect.bottom || y + 32 <= g_clipRect.top) {
         return;
     }
@@ -2358,13 +2315,6 @@ void DrawFlatTile(int32_t x, int32_t y, int32_t l1, int32_t l2, int32_t l3, int3
     if (i_start >= i_end) {
         return;
     }
-#else
-    if (x < g_clipRect.left || x + 32 > g_clipRect.right || y >= g_clipRect.bottom || y + 32 <= g_clipRect.top) {
-        return;
-    }
-    const int32_t i_start = 0;
-    const int32_t i_end = 32;
-#endif
 
     const int32_t y_start = (std::max)(y, static_cast<int32_t>(g_clipRect.top));
     const int32_t y_end = (std::min)(y + 32, static_cast<int32_t>(g_clipRect.bottom));
@@ -2479,11 +2429,7 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
     const int32_t clip_right = g_clipRect.right;
     const int32_t clip_top = g_clipRect.top;
     const int32_t clip_bottom = g_clipRect.bottom;
-#ifdef A2CLIENT
     if (x1 <= clip_left || x0 >= clip_right ||
-#else
-    if (x0 < clip_left || x1 > clip_right ||
-#endif
         (h0 >= clip_bottom && h1 >= clip_bottom) ||
         (h2 < clip_top && h3 < clip_top)) {
         return;
@@ -2552,11 +2498,7 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
         }
 
         const int32_t orig_rows = h2 - h0;
-#ifdef A2CLIENT
         if (orig_rows > 0 && x0 + i >= clip_left && x0 + i < clip_right) {
-#else
-        if (orig_rows > 0) {
-#endif
             const int32_t y_start = (std::max)(h0, clip_top);
             const int32_t y_end = (std::min)(h2, clip_bottom);
             if (y_start < y_end) {
@@ -2595,7 +2537,6 @@ void DrawDeformedTile(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
 
 
 
-#ifdef A2CLIENT
 static inline void ZeroClippedSpan16(uint8_t* row_base, int32_t sx, int32_t ex) {
     int32_t cx0 = (std::max)(sx, (int32_t)g_clipRect.left);
     int32_t cx1 = (std::min)(ex, (int32_t)g_clipRect.right);
@@ -2611,21 +2552,14 @@ static inline void GreyClippedSpan16(uint8_t* row_base, int32_t sx, int32_t ex) 
         gfx_simd::HalveRgb565Span((uint16_t*)(row_base + cx0 * 2), cx1 - cx0, g_ColorAddMask);
     }
 }
-#endif
 
 // 458fe6 (client: 45cc14)
 void FillFlatTerrain(int32_t x, int32_t h0, int32_t h2) {
-#ifdef A2CLIENT
     int32_t x_start = (std::max)(x, (int32_t)g_clipRect.left);
     int32_t x_end = (std::min)(x + 32, (int32_t)g_clipRect.right);
     if (x_start >= x_end || h0 >= g_clipRect.bottom || h2 < g_clipRect.top) {
         return;
     }
-#else
-    if (h0 >= g_clipRect.bottom || h2 < g_clipRect.top) {
-        return;
-    }
-#endif
 
     if (h0 < g_clipRect.top) {
         h0 = g_clipRect.top;
@@ -2636,7 +2570,6 @@ void FillFlatTerrain(int32_t x, int32_t h0, int32_t h2) {
         num_rows = g_clipRect.bottom - h0;
     }
 
-#ifdef A2CLIENT
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + x_start * 2;
     size_t span_bytes = (size_t)(x_end - x_start) * 2;
     while (num_rows > 0) {
@@ -2645,24 +2578,11 @@ void FillFlatTerrain(int32_t x, int32_t h0, int32_t h2) {
         dst += g_selDrawBitmap.lPitch;
         num_rows--;
     }
-#else
-    uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + x * 2;
-    while (num_rows > 0) {
-        memset(dst, 0, 32 * 2);
-
-        dst += g_selDrawBitmap.lPitch;
-        num_rows--;
-    }
-#endif
 }
 
 // 4590ef (client: 45cd1d)
 void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2, int32_t h3) {
-#ifdef A2CLIENT
     if (x1 <= g_clipRect.left || x0 >= g_clipRect.right ||
-#else
-    if (x0 < g_clipRect.left || x1 > g_clipRect.right ||
-#endif
         (h0 >= g_clipRect.bottom && h1 >= g_clipRect.bottom) ||
         (h2 < g_clipRect.top && h3 < g_clipRect.top)) {
         return;
@@ -2686,11 +2606,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             while (h0 < h1) {
                 if (h0 >= g_clipRect.top && h0 < g_clipRect.bottom) {
                     uint8_t num = TerrainHelperLookup(hid, idx);
-#ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0, x0 + num);
-#else
-                    memset(out_dst, 0, num * 2);
-#endif
                 }
                 out_dst += g_selDrawBitmap.lPitch;
                 h0++;
@@ -2703,11 +2619,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             while (h1 < h0) {
                 if (h1 >= g_clipRect.top && h1 < g_clipRect.bottom) {
                     uint8_t num = TerrainHelperLookup(hid, idx);
-#ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
-#else
-                    memset(out_dst + 32 * 2 - num * 2, 0, num * 2);
-#endif
                 }
                 h1++;
                 idx++;
@@ -2726,11 +2638,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             while (h3 < h2) {
                 if (h3 >= g_clipRect.top && h3 < g_clipRect.bottom) {
                     uint8_t num = TerrainHelperLookup(hid, idx);
-#ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0, x0 + num);
-#else
-                    memset(out_dst, 0, num * 2);
-#endif
                 }
                 out_dst += g_selDrawBitmap.lPitch;
                 h3++;
@@ -2743,11 +2651,7 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
             while (h2 < h3) {
                 if (h2 >= g_clipRect.top && h2 < g_clipRect.bottom) {
                     uint8_t num = TerrainHelperLookup(hid, idx);
-#ifdef A2CLIENT
                     ZeroClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
-#else
-                    memset(out_dst + 32 * 2 - num * 2, 0, num * 2);
-#endif
                 }
                 out_dst += g_selDrawBitmap.lPitch;
                 h2++;
@@ -2762,15 +2666,9 @@ void FillDeformedTerrain(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t
 
 // 459449 (client: 45d077)
 void FillFlatLight(int32_t x, int32_t y, int32_t t0, int32_t t1, int32_t t2, int32_t t3) {
-#ifdef A2CLIENT
     if (x + 32 <= g_clipRect.left || x >= g_clipRect.right || y >= g_clipRect.bottom || y + 32 < g_clipRect.top) {
         return;
     }
-#else
-    if (x < g_clipRect.left || x + 32 > g_clipRect.right || y >= g_clipRect.bottom || y + 32 < g_clipRect.top) {
-        return;
-    }
-#endif
 
     const int32_t y_start = (std::max)(y, static_cast<int32_t>(g_clipRect.top));
     const int32_t y_end = (std::min)(y + 32, static_cast<int32_t>(g_clipRect.bottom));
@@ -2847,11 +2745,7 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
     const int32_t clip_right = g_clipRect.right;
     const int32_t clip_top = g_clipRect.top;
     const int32_t clip_bottom = g_clipRect.bottom;
-#ifdef A2CLIENT
     if (x1 <= clip_left || x0 >= clip_right ||
-#else
-    if (x0 < clip_left || x1 > clip_right ||
-#endif
         (h0 >= clip_bottom && h1 >= clip_bottom) ||
         (h2 < clip_top && h3 < clip_top)) {
         return;
@@ -2918,11 +2812,7 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
         }
 
         const int32_t orig_rows = h2 - h0;
-#ifdef A2CLIENT
         if (orig_rows > 0 && x0 + i >= clip_left && x0 + i < clip_right) {
-#else
-        if (orig_rows > 0) {
-#endif
             const int32_t y_start = (std::max)(h0, clip_top);
             const int32_t y_end = (std::min)(h2, clip_bottom);
             if (y_start < y_end) {
@@ -2966,17 +2856,11 @@ void FillDeformedLight(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h
 
 // 45995e (client: 45d58c)
 void FillFlatGrey(int32_t x, int32_t h0, int32_t h2) {
-#ifdef A2CLIENT
     int32_t x_start = (std::max)(x, (int32_t)g_clipRect.left);
     int32_t x_end = (std::min)(x + 32, (int32_t)g_clipRect.right);
     if (x_start >= x_end || h0 >= g_clipRect.bottom || h2 < g_clipRect.top) {
         return;
     }
-#else
-    if (h0 >= g_clipRect.bottom || h2 < g_clipRect.top) {
-        return;
-    }
-#endif
 
     if (h0 < g_clipRect.top) {
         h0 = g_clipRect.top;
@@ -2987,7 +2871,6 @@ void FillFlatGrey(int32_t x, int32_t h0, int32_t h2) {
         num_rows = g_clipRect.bottom - h0;
     }
 
-#ifdef A2CLIENT
     uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + x_start * 2;
     int32_t span_cols = x_end - x_start;
     while (num_rows > 0) {
@@ -2996,24 +2879,11 @@ void FillFlatGrey(int32_t x, int32_t h0, int32_t h2) {
         dst += g_selDrawBitmap.lPitch;
         num_rows--;
     }
-#else
-    uint8_t* dst = (uint8_t*)g_selDrawBitmap.lpSurface + h0 * g_selDrawBitmap.lPitch + x * 2;
-    while (num_rows > 0) {
-        gfx_simd::HalveRgb565Span((uint16_t*)dst, 32, g_ColorAddMask);
-
-        dst += g_selDrawBitmap.lPitch;
-        num_rows--;
-    }
-#endif
 }
 
 // 459b72 (client: 45d7a0)
 void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2, int32_t h3) {
-#ifdef A2CLIENT
     if (x1 <= g_clipRect.left || x0 >= g_clipRect.right ||
-#else
-    if (x0 < g_clipRect.left || x1 > g_clipRect.right ||
-#endif
         (h0 >= g_clipRect.bottom && h1 >= g_clipRect.bottom) ||
         (h2 < g_clipRect.top && h3 < g_clipRect.top)) {
         return;
@@ -3036,15 +2906,7 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             int32_t idx = 0;
             while (h0 < h1) {
                 if (h0 >= g_clipRect.top && h0 < g_clipRect.bottom) {
-#ifdef A2CLIENT
                     GreyClippedSpan16(out_dst - x0 * 2, x0, x0 + TerrainHelperLookup(hid, idx));
-#else
-                    uint16_t* pix = (uint16_t*)out_dst;
-                    for (int num = TerrainHelperLookup(hid, idx); num > 0; num--) {
-                        *pix = (*pix >> 1) & g_ColorAddMask;
-                        pix++;
-                    }
-#endif
                 }
                 out_dst += g_selDrawBitmap.lPitch;
                 h0++;
@@ -3057,15 +2919,7 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             while (h1 < h0) {
                 if (h1 >= g_clipRect.top && h1 < g_clipRect.bottom) {
                     int num = TerrainHelperLookup(hid, idx);
-#ifdef A2CLIENT
                     GreyClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
-#else
-                    uint16_t* pix = (uint16_t*)(out_dst + 32 * 2 - num * 2);
-                    for (; num > 0; num--) {
-                        *pix = (*pix >> 1) & g_ColorAddMask;
-                        pix++;
-                    }
-#endif
                 }
                 h1++;
                 idx++;
@@ -3083,15 +2937,7 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             int32_t idx = hid - 1;
             while (h3 < h2) {
                 if (h3 >= g_clipRect.top && h3 < g_clipRect.bottom) {
-#ifdef A2CLIENT
                     GreyClippedSpan16(out_dst - x0 * 2, x0, x0 + TerrainHelperLookup(hid, idx));
-#else
-                    uint16_t* pix = (uint16_t*)out_dst;
-                    for (int num = TerrainHelperLookup(hid, idx); num > 0; num--) {
-                        *pix = (*pix >> 1) & g_ColorAddMask;
-                        pix++;
-                    }
-#endif
                 }
                 out_dst += g_selDrawBitmap.lPitch;
                 h3++;
@@ -3104,15 +2950,7 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
             while (h2 < h3) {
                 if (h2 >= g_clipRect.top && h2 < g_clipRect.bottom) {
                     int num = TerrainHelperLookup(hid, idx);
-#ifdef A2CLIENT
                     GreyClippedSpan16(out_dst - x0 * 2, x0 + 32 - num, x0 + 32);
-#else
-                    uint16_t* pix = (uint16_t*)(out_dst + 32 * 2 - num * 2);
-                    for (; num > 0; num--) {
-                        *pix = (*pix >> 1) & g_ColorAddMask;
-                        pix++;
-                    }
-#endif
                 }
                 out_dst += g_selDrawBitmap.lPitch;
                 h2++;
@@ -3393,11 +3231,9 @@ uint32_t UnlockPrimarySurface() {
     uint32_t res = 0;
     if (g_ddsurf_lock != 0) {
 
-#ifdef A2CLIENT
         // imp_MakeScreenshotNet (client: 457ff4): capture any armed HAT
         // screenshot request while the primary draw surface is still mapped.
         tangar_client::ProcLastScreenshot();
-#endif
         g_ddsurf_lock--;
         res = 1;
     }
@@ -3702,13 +3538,11 @@ int32_t InitVideo() {
     g_selDrawBitmap.lPitch = g_ScreenSize.right * 2;
 
     GfxPresenterType requested = GfxPresenterType::Auto;
-#ifdef A2CLIENT
     const char* cfg_name = tangar_cfg::GetPresenter();
     if (!ParseGfxPresenterType(cfg_name, &requested)) {
         log_format("Presenter: unknown presenter '%s', defaulting to 'auto'\n", cfg_name);
         requested = GfxPresenterType::Auto;
     }
-#endif
 
     g_active_presenter = CreateAndInitGfxPresenter(requested);
     if (g_active_presenter == nullptr) {
@@ -4355,9 +4189,7 @@ CGameBitmap::CGameBitmap(const char* fname) {
     if (!f.Open(fname, BinaryFile::kRead)) {
         std::string s = "FATAL ERROR: can't load ";
         s += fname;
-#ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s.c_str());
-#endif
         ShowMessageBox(s.c_str());
         exit(-1);
     }
@@ -4498,9 +4330,7 @@ CBmp256::CBmp256(const char* fname) {
     if (!f.Open(fname, BinaryFile::kRead)) {
         std::string s = "FATAL ERROR: can't load ";
         s += fname;
-#ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s.c_str());
-#endif
         ShowMessageBox(s.c_str());
         exit(-1);
     }
@@ -4622,9 +4452,7 @@ CBmp64::CBmp64(const char* fname) {
     if (!f.Open(fname, BinaryFile::kRead)) {
         std::string s = "FATAL ERROR: can't load ";
         s += fname;
-#ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s.c_str());
-#endif
         ShowMessageBox(s.c_str());
         exit(-1);
     }
@@ -4742,9 +4570,7 @@ void CBmp64::LoadFile(const char* fname, CGameBitmap* bmp2) {
     if (!f.Open(fname, BinaryFile::kRead)) {
         std::string s = "FATAL ERROR: can't load ";
         s += fname;
-#ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s.c_str());
-#endif
         ShowMessageBox(s.c_str());
         exit(-1);
     }
@@ -4827,9 +4653,7 @@ CSprite256::CSprite256(const char* fname) {
     if (!f.Open(fname, BinaryFile::kRead)) {
         std::string s = "FATAL ERROR: can't load ";
         s += fname;
-#ifdef A2CLIENT
         tangar_crash::WriteDiagnostic(s.c_str());
-#endif
         ShowMessageBox(s.c_str());
         exit(-1);
     }
@@ -5253,7 +5077,6 @@ void LoadGraphics() {
 
         g_mousept.Update();
 
-#ifdef A2CLIENT
         if (g_ScreenSize.bottom > 480) {
             g_bmp_extra800l = new CBmp64("graphics\\interface\\extra800l.bmp");
             g_bmp_extra800r = new CBmp64("graphics\\interface\\extra800r.bmp");
@@ -5269,23 +5092,6 @@ void LoadGraphics() {
             g_bmp_spb800l = new CBmp64("graphics\\interface\\spb800l.bmp");
             g_bmp_spb800r = new CBmp64("graphics\\interface\\spb800r.bmp");
         }
-#else
-        if (g_ScreenSize.bottom < 601) {
-            if (g_ScreenSize.bottom > 480) {
-                g_bmp_spb800l = new CBmp64("graphics\\interface\\spb800l.bmp");
-                g_bmp_spb800r = new CBmp64("graphics\\interface\\spb800r.bmp");
-                g_bmp_extra800l = new CBmp64("graphics\\interface\\extra800l.bmp");
-                g_bmp_extra800r = new CBmp64("graphics\\interface\\extra800r.bmp");
-            }
-        } else {
-            g_bmp_spb1024l = new CBmp64("graphics\\interface\\spb1024l.bmp");
-            g_bmp_spb1024r = new CBmp64("graphics\\interface\\spb1024r.bmp");
-            g_bmp_extra1024l = new CBmp64("graphics\\interface\\extra1024l.bmp");
-            g_bmp_extra1024r = new CBmp64("graphics\\interface\\extra1024r.bmp");
-            g_bmp_inv1024l = new CBmp64("graphics\\interface\\inv1024l.bmp");
-            g_bmp_inv1024r = new CBmp64("graphics\\interface\\inv1024r.bmp");
-        }
-#endif
 
         gfx_interface_lm = new CSprite256("graphics\\interface\\lm.256");
         gfx_interface_lm->ResetPalette(1, 1, 0);
@@ -5316,12 +5122,10 @@ void LoadGraphics() {
         g_mousept.Update();
 
         g_bmp_server = new CBmp64("graphics\\interface\\server.bmp");
-#ifdef A2CLIENT
         g_ca16_yourflag = new CA16("graphics\\global.map\\yourflag\\sprites.16a");
         g_ca16_missionflag = new CA16("graphics\\global.map\\missionflag\\sprites.16a");
         g_ca16_yourflag->ResetPalette(0x10, 4, 0);
         g_ca16_missionflag->ResetPalette(0x10, 4, 0);
-#endif
         g_bmp_minimapdata = new CBmp64("graphics\\interface\\MiniMapData.bmp");
 
         g_bmp_testiva = new CBmp256("graphics\\interface\\testiva.bmp");
@@ -5484,14 +5288,12 @@ void UnloadGraphics() {
     if (g_bmp_server) {
         delete g_bmp_server;
     }
-#ifdef A2CLIENT
     if (g_ca16_yourflag) {
         delete g_ca16_yourflag;
     }
     if (g_ca16_missionflag) {
         delete g_ca16_missionflag;
     }
-#endif
     if (gfx_ball) {
         delete gfx_ball;
     }
@@ -5557,10 +5359,8 @@ void UnloadGraphics() {
     g_spr_backf = nullptr;
     g_bmp_minimapdata = nullptr;
     g_bmp_server = nullptr;
-#ifdef A2CLIENT
     g_ca16_yourflag = nullptr;
     g_ca16_missionflag = nullptr;
-#endif
     gfx_ball = nullptr;
     g_spr_backpack = nullptr;
     g_spr_backpackb = nullptr;
@@ -5658,7 +5458,6 @@ void FreeDDraw() {
 }
 
 
-#ifdef A2CLIENT
 // Tangar SCREENSHOT_take (entry takeover of client 457973): save the frame as a
 // timestamped PNG (lodepng) instead of the retail numbered BMP. The surface is
 // read directly, like the patch does (no lock/unlock).
@@ -5731,82 +5530,3 @@ void SaveScreenshot() {
     }
     free(buf);
 }
-#else
-// 453d33 (client: 457973)
-void SaveScreenshot() {
-    static int32_t screenshot_num = 0; //65dd24
-    std::string fname;
-    fname = StrFormat("Allods%04d.bmp", screenshot_num);
-    screenshot_num++;
-
-    int32_t pixnum = g_ScreenSize.right * g_ScreenSize.bottom;
-    uint8_t* data = new uint8_t[pixnum * 3];
-
-    uint8_t* dst = data;
-    if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
-        MouseRenderSnapshot mouse_snap;
-        g_mousept.SnapshotRenderState(mouse_snap);
-        ComposePresentBuffer(g_ScreenSize, mouse_snap, true);
-        g_compose_buf_valid = false;
-        for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
-            uint16_t* src = (uint16_t*)((uint8_t*)g_compose_buf.data() + y * g_compose_buf.Width() * 2);
-            for (int32_t x = 0; x < g_ScreenSize.right; x++) {
-                uint16_t clr = *src;
-                dst[0] = ((clr & g_BBitMask) >> g_BBitShift) << (8 - g_BBits);
-                dst[1] = ((clr & g_GBitMask) >> g_GBitShift) << (8 - g_GBits);
-                dst[2] = ((clr & g_RBitMask) >> g_RBitShift) << (8 - g_RBits);
-
-                src++;
-                dst += 3;
-            }
-        }
-    } else {
-        LockPrimarySurface();
-        for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
-            uint16_t* src = (uint16_t*)((uint8_t*)g_selDrawBitmap.lpSurface + y * g_ScreenSize.right * 2);
-            for (int32_t x = 0; x < g_ScreenSize.right; x++) {
-                uint16_t clr = *src;
-                dst[0] = ((clr & g_BBitMask) >> g_BBitShift) << (8 - g_BBits);
-                dst[1] = ((clr & g_GBitMask) >> g_GBitShift) << (8 - g_GBits);
-                dst[2] = ((clr & g_RBitMask) >> g_RBitShift) << (8 - g_RBits);
-
-                src++;
-                dst += 3;
-            }
-        }
-        UnlockPrimarySurface();
-    }
-
-    DiskFile f(fname.c_str(), BinaryFile::kWrite | BinaryFile::kCreate);
-
-    BITMAPFILEHEADER bhdr;
-    bhdr.bfType = 0x4d42; //BM
-    bhdr.bfSize = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + pixnum * 3;
-    bhdr.bfReserved2 = 0;
-    bhdr.bfReserved1 = 0;
-    bhdr.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
-
-    f.Write(&bhdr, sizeof(BITMAPFILEHEADER));
-
-    BITMAPINFOHEADER binf;
-    binf.biSize = 0x28;
-    binf.biWidth = g_ScreenSize.right;
-    binf.biHeight = g_ScreenSize.bottom;
-    binf.biPlanes = 1;
-    binf.biBitCount = 24;
-    binf.biCompression = 0;
-    binf.biSizeImage = 0;
-    binf.biXPelsPerMeter = 0;
-    binf.biYPelsPerMeter = 0;
-    binf.biClrUsed = 0;
-    binf.biClrImportant = 0;
-
-    f.Write(&binf, sizeof(BITMAPINFOHEADER));
-
-    f.Write(data, pixnum * 3);
-
-    f.Close();
-
-    delete[] data;
-}
-#endif

@@ -125,7 +125,6 @@ void __cdecl TakeDamage::UpdateDamages(std::vector<TakeDamage>* arr) {
     }
 }
 
-#ifdef A2CLIENT
 // Retail bug fix: drop every label that references a unit which is about to
 // be deleted, so Draw() cannot dereference a freed CUnit*.
 void __cdecl TakeDamage::RemoveDamagesFor(std::vector<TakeDamage>* arr, CUnit* ct) {
@@ -135,7 +134,6 @@ void __cdecl TakeDamage::RemoveDamagesFor(std::vector<TakeDamage>* arr, CUnit* c
         }
     }
 }
-#endif
 
 
 

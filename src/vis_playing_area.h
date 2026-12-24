@@ -66,10 +66,8 @@ public:
     virtual int32_t OnRButtonDown(uint32_t wparam, Point pos) override; // 40c56c (client: 40c5f3)
     virtual int32_t OnRButtonUp(uint32_t wparam, Point pos) override; // 40c59c (client: 40c623)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 40c902 (client: 40c989)
-#ifdef A2CLIENT
     // Tangar f_key_handler: the F-key shortcut logic, callable for any bound key.
     void TangarHandleHotkey(uint32_t key);
-#endif
     virtual int32_t OnChar(uint32_t wparam) override; // 40d4b2 (client: 40d539)
 
 public:
@@ -338,7 +336,6 @@ public:
     QuestMap* quest_map;
     std::vector<Item*> hero_inventory;
     std::array<Item*, 12> hero_equipment;
-#ifdef A2CLIENT
     // client tail layout (retail class is 0x4a48 bytes, client ctor 402af6): the
     // server's 12-slot item array extends to 32 hat-DM slots (entries 12..31 are
     // the fields below), and the server's 40000 timer triple (ambient_view_x/
@@ -355,7 +352,6 @@ public:
     std::vector<int32_t> hat_score_list; // client 0x4a24 — parallel scores (signed), sorted descending
 
     void CloseHatOverlays(); // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays
-#endif
     int32_t ambient_view_x; //unk type
     int32_t ambient_view_y; //unk type
     int32_t ambient_sound_deadline; //unk type

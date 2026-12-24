@@ -472,13 +472,11 @@ void SfxSample::Release() {
 
 // 45c004 (client: 45fc34) - reimplemented on SDL3
 SoundChannel* SfxSample::FindPlayingChannel() {
-#ifdef A2CLIENT
     // CRASH_fix_45FC3B (client 45FC3B): the sample object may already be freed
     // at the call sites - guard this before the field reads
     if (this == nullptr) {
         return nullptr;
     }
-#endif
     if (g_audio_device == 0 || !this->loaded || g_dsound_channels == nullptr) {
         return nullptr;
     }
@@ -922,11 +920,7 @@ void MusicPlayer::FeedStream() {
                 : 0;
 
             int32_t next_idx = this->current_track_id;
-#ifdef A2CLIENT
             if (g_CurrentMusicTrack < 0 || g_CurrentMusicTrack >= IntSize(this->playlist)) {
-#else
-            if (g_CurrentMusicTrack < 0) {
-#endif
                 if (this->play_mode == 0 && !this->playlist.empty()) {
                     next_idx = (this->current_track_id + 1) % IntSize(this->playlist);
                 } else {

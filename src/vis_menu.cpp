@@ -1,10 +1,8 @@
 #include <winsock2.h>
 #include "director.h"
-#ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/locale.h"
 #include "patch/menu.h"
-#endif
 #include <ws2tcpip.h>
 #include "core/dir_finder.h"
 #include "core/fs_util.h"
@@ -53,7 +51,6 @@ static const int32_t s_MainMenuLabelRects[8][4] = {
     {0x144, 0xEC, 0xEC, 0x98}, {0x140, 0x110, 0xD4, 0x8C},
 };
 
-#ifdef A2CLIENT
 // RoM 1 (Allods 1) main menu button layouts from ROM.EXE (hover 0x198ed8, pressed 0x198f58).
 static const int32_t s_A1MainMenuButtonRects[8][4] = {
     {112, 64, 212, 136}, {84, 88, 236, 148},  {84, 236, 236, 152},  {112, 276, 212, 136},
@@ -76,7 +73,6 @@ static bool UseA1MainMenu() {
     }
     return HasA1LocaleMainMenu() || FsIsRegularFile("data\\a1\\main\\graphics\\mainmenu\\menu_.bmp");
 }
-#endif
 
 char g_EmptyStrLoadHint[4]; //659a4c "" hint string of the mission-failed load button
 char g_EmptyStrRetryHint[4]; //659a50 "" hint string of the mission-failed retry button
@@ -115,12 +111,8 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, std::vector
     if ((uint32_t)_entry_height <= 0x18) {
         _entry_height = 0x18;
     }
-#ifdef A2CLIENT
     // long_dip.txt (4e13ff): compact diplomacy row spacing (+8 -> +1)
     this->entry_height_full = _entry_height + 1;
-#else
-    this->entry_height_full = _entry_height + 8;
-#endif
     this->num_vis_entry = this->rect.Height() / this->entry_height_full;
 
     this->enemy_radios = new std::vector<VisCheckBoxGroup*>();
@@ -229,7 +221,6 @@ void VisDiplomacy::ReadData(const void* buf) {
     this->diplomacy = (std::vector<DiplomacyEntry*>**)buf;
 
     VisListBoxDiplomacy* old_listbox = (VisListBoxDiplomacy*)this->FindChild(2);
-#ifdef A2CLIENT
     int32_t old_vis_start = 0;
     int32_t old_selected = -1;
     if (old_listbox != nullptr) {
@@ -239,7 +230,6 @@ void VisDiplomacy::ReadData(const void* buf) {
             this->DestroyChildById(old_listbox->scrollbox_id);
         }
     }
-#endif
     old_listbox->RestoreRect();
     Rect rc = old_listbox->GetRect();
     this->DestroyChild(old_listbox);
@@ -254,7 +244,6 @@ void VisDiplomacy::ReadData(const void* buf) {
     this->AddChild(listbox);
     listbox->UpdateScrollBar();
     listbox->SetCaptionLabel((VisLabel*)this->FindChild(-1));
-#ifdef A2CLIENT
     const int32_t btn_ids[3] = {5, 6, 4};
     for (int32_t i = 0; i < 3; i++) {
         CVisualObject* dobj = this->FindChild(btn_ids[i]);
@@ -268,7 +257,6 @@ void VisDiplomacy::ReadData(const void* buf) {
     if (old_selected >= 0 && old_selected < IntSize(*listbox->diplomacy)) {
         listbox->selected_index = old_selected;
     }
-#endif
 }
 
 
@@ -2627,7 +2615,6 @@ void VisStartGame::Accept() {
             this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         }
     } else {
-#ifdef A2CLIENT
         int32_t min_len = 1;
         if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0) {
             min_len = 3;
@@ -2649,12 +2636,6 @@ void VisStartGame::Accept() {
             main_wnd->vis_msgbox_list = mbox;
             main_wnd->ModalScreen(mbox);
         }
-#else
-        if (!this->nameLabel->GetText().empty()) {
-            CSound::Play(this->acceptSound);
-            this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-        }
-#endif
     }
 }
 
@@ -2974,7 +2955,7 @@ int32_t VisMainMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->Redraw();
     }
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu() && msg == WM_KEYDOWN && wparam == VK_RETURN && this->is_active != 0) {
         this->active_button = 5;
         return this->OnLButtonUp(0, Point(-1, -1));
@@ -2992,7 +2973,7 @@ void VisMainMenu::DrawBackground(Rect* rect) {
 
 // 4ab28f (client: 4af2bf)
 void VisMainMenu::Draw() {
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu()) {
         // Tangar MENU_draw (client 4AF2C8): replaces the whole retail draw block —
         // ClientRectToScreen and the dialogsMask check are skipped as well.
@@ -3027,7 +3008,7 @@ void VisMainMenu::Draw() {
 
 // 4ab88c (client: 4af8bc)
 int32_t VisMainMenu::OnMouseMove(uint32_t wparam, Point pos) {
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu()) {
         // Tangar MENU_hover2 (client 4AF8C3): replaces UpdateButtonState.
         tangar_menu::Hover(this, pos.x, pos.y, wparam, false);
@@ -3041,7 +3022,7 @@ int32_t VisMainMenu::OnMouseMove(uint32_t wparam, Point pos) {
 
 // 4ab8af (client: 4af8df)
 int32_t VisMainMenu::OnLButtonDown(uint32_t wparam, Point pos) {
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu()) {
         // Tangar MENU_hover1 (client 4AF8E6): replaces UpdateButtonState and the
         // retail click sound (the patch plays it from inside the hit-test).
@@ -3106,7 +3087,7 @@ int32_t VisMainMenu::OnLButtonUp(uint32_t wparam, Point pos) {
         GetMainWindow()->PostMessage(msg, 0, 0);
     }
     this->pressed_button = -1;
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu()) {
         // Tangar MENU_hover3 (client 4AFA5B): replaces UpdateButtonState. The
         // retail switch above already consumed the active_button value that the
@@ -3140,12 +3121,10 @@ void VisMainMenu::OnCreate() {
     this->rect_labels.clear();
     const int32_t (*btn_rects)[4] = s_MainMenuButtonRects;
     const int32_t (*lbl_rects)[4] = s_MainMenuLabelRects;
-#ifdef A2CLIENT
     if (UseA1MainMenu()) {
         btn_rects = s_A1MainMenuButtonRects;
         lbl_rects = s_A1MainMenuPressedRects;
     }
-#endif
     for (int32_t i = 0; i < 8; i++) {
         r.SetRect(top_left.x + btn_rects[i][0], top_left.y + btn_rects[i][1],
             top_left.x + btn_rects[i][0] + btn_rects[i][2],
@@ -3170,7 +3149,7 @@ void VisMainMenu::DoOpen() {
     this->active_button = -1;
     this->pressed_button = -1;
     this->over_button = -1;
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu()) {
         tangar_menu::Reset();
     }
@@ -3252,15 +3231,11 @@ void VisMainMenu::UpdateButtonState(uint32_t wparam, Point mouse) {
         }
     } else if (this->over_button == this->pressed_button) {
         this->bmp_active_button = this->bmp_pressed[this->pressed_button];
-#ifdef A2CLIENT
         if (UseA1MainMenu()) {
             this->rect_active_button = this->rect_labels[this->pressed_button];
         } else {
             this->rect_active_button = this->rect_buttons[this->pressed_button];
         }
-#else
-        this->rect_active_button = this->rect_buttons[this->pressed_button];
-#endif
         this->active_button = this->pressed_button;
     }
     if ((((uint8_t)this->disable_mask) & (1u << (this->over_button & 0x1f))) != 0) {
@@ -3282,7 +3257,6 @@ void VisMainMenu::FreeSfx() {
 }
 
 
-#ifdef A2CLIENT
 // Resolve an original main-menu BMP: first try the active locale path (which also
 // falls back to main\graphics\MainMenu\ via Resources::GetFatInfo), then try the
 // other locale if the active locale omitted the original menu BMPs.
@@ -3303,12 +3277,11 @@ static std::string ResolveMainMenuAsset(const char* localized_path, const char* 
 
     return std::string(localized_path);
 }
-#endif
 
 
 // 4aada7 (client: 4aedd7)
 void VisMainMenu::LoadGraphics() {
-#if defined(A2CLIENT) && defined(A2TANGAR_HAT)
+#ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu()) {
         // Tangar MENU_load (client 4AEDF5): the retail graphics load (including
         // the FreeGraphics call) is skipped entirely; the custom menu assets are
@@ -3320,7 +3293,6 @@ void VisMainMenu::LoadGraphics() {
 #endif
     std::string str;
     this->FreeGraphics();
-#ifdef A2CLIENT
     if (UseA1MainMenu()) {
         const bool use_locale = HasA1LocaleMainMenu();
         this->bmp_menu_mask = new CBmp256(use_locale ? tangar_locale::gfx_menu_mask : "main\\graphics\\MainMenu\\MenuMask.bmp");
@@ -3342,17 +3314,11 @@ void VisMainMenu::LoadGraphics() {
     this->bmp_menu_mask = new CBmp256(ResolveMainMenuAsset(tangar_locale::gfx_menu_mask, "MenuMask.bmp").c_str());
     g_mousept.Update();
     this->bmp_menu = new CBmp64(ResolveMainMenuAsset(tangar_locale::gfx_menu, "menu_.bmp").c_str());
-#else
-    this->bmp_menu_mask = new CBmp256("main\\graphics\\MainMenu\\MenuMask.bmp");
-    g_mousept.Update();
-    this->bmp_menu = new CBmp64("main\\graphics\\MainMenu\\menu_.bmp");
-#endif
     g_mousept.Update();
     this->sprite = new CA16("graphics\\interface\\sprites.16a");
     this->sprite->ResetPalette(0x10, 4, 0);
     g_mousept.Update();
     for (int32_t i = 0; i < 8; i++) {
-#ifdef A2CLIENT
         std::string rel;
         str = StrFormat(tangar_locale::gfx_button_p_fmt, i + 1);
         rel = StrFormat("button%dp.bmp", i + 1);
@@ -3366,17 +3332,6 @@ void VisMainMenu::LoadGraphics() {
         rel = StrFormat("text%d.bmp", i + 1);
         this->bmp_labels.push_back(new CBmp64(ResolveMainMenuAsset(str.c_str(), rel.c_str()).c_str()));
         g_mousept.Update();
-#else
-        str = StrFormat("main\\graphics\\MainMenu\\button%dp.bmp", i + 1);
-        this->bmp_pressed.push_back(new CBmp64(str.c_str()));
-        g_mousept.Update();
-        str = StrFormat("main\\graphics\\MainMenu\\button%d.bmp", i + 1);
-        this->bmp_button.push_back(new CBmp64(str.c_str()));
-        g_mousept.Update();
-        str = StrFormat("main\\graphics\\MainMenu\\text%d.bmp", i + 1);
-        this->bmp_labels.push_back(new CBmp64(str.c_str()));
-        g_mousept.Update();
-#endif
     }
     this->bmp_active_button = nullptr;
 }
@@ -3568,11 +3523,7 @@ void VisCredits::DoOpen() {
 // 43c9b5 (client: 43edc5)
 void VisCredits::LoadContent() {
     this->FreeContent();
-#ifdef A2CLIENT
     this->text.LoadChunkFile(tangar_locale::credits);
-#else
-    this->text.LoadChunkFile("main\\text\\credits.txt");
-#endif
     for (int32_t i = 0; i < this->text.GetCount(); i++) {
         char* line = this->text.GetLine(i);
         if (*line != '"') {
@@ -3581,11 +3532,7 @@ void VisCredits::LoadContent() {
         std::string name(line);
         name = StrMid(name, 1);
         name = StrLeft(name, IntSize(name) - 1);
-#ifdef A2CLIENT
         name = std::string(tangar_locale::gfx_logo_dir) + name;
-#else
-        name = std::string("main\\graphics\\logo\\") + name;
-#endif
         this->bitmaps[this->text.GetLine(i)] = new CBmp64(name.c_str());
     }
 }
@@ -3666,11 +3613,7 @@ void VisDropGold::DoClose(uint32_t code) {
             this->amount_text[0] = '\0';
         }
 
-#ifdef A2CLIENT
         float amount = 0.0f;
-#else
-        float amount;
-#endif
         sscanf(this->amount_text, "%f", &amount);
 
         if (amount < 0.0f) {
@@ -3682,22 +3625,12 @@ void VisDropGold::DoClose(uint32_t code) {
         }
 
         TokenEntry* entry = main_wnd->vis_invtype1->PickupSlotItem(this->selection, (int32_t)amount);
-#ifdef A2CLIENT
         if (entry != nullptr) {
             main_wnd->vis_map_context->my_main_unit->gold -= entry->count;
             main_wnd->vis_map_context->SendDropGold(entry->count, main_wnd->vis_map_context->my_unit->tileX | (main_wnd->vis_map_context->my_unit->tileY << 8));
             main_wnd->ResetItemCursor();
             delete entry;
         }
-#else
-        main_wnd->vis_map_context->my_main_unit->gold -= entry->count;
-        main_wnd->vis_map_context->SendDropGold(entry->count, main_wnd->vis_map_context->my_unit->tileX | (main_wnd->vis_map_context->my_unit->tileY << 8));
-        main_wnd->ResetItemCursor();
-
-        if (entry != nullptr) {
-            delete entry;
-        }
-#endif
     }
 
     VisScreen::DoClose(code);
@@ -3813,11 +3746,7 @@ int32_t VisStartGameTextBox::OnChar(uint32_t wparam) {
     if (len < 10) {
         this->AcceptChar(EncodeChar((uint8_t)wparam));
     }
-#ifdef A2CLIENT
     return 1;
-#else
-    return len < 10;
-#endif   
 }
 
 // 432ea3 (client: 434fdb)
@@ -3860,11 +3789,7 @@ void VisStartGameTextBox::InitTextBox() {
 void VisStartGameTextBox::AcceptChar(uint8_t ch) {
     this->is_active = 1;
     this->ts = GetTicksMs();
-#ifdef A2CLIENT
     if (ch >= ' ' && ch != '~') {
-#else
-    if (ch >= ' ') {
-#endif
         this->screen->PlayLabelInputSound();
         this->text += (char)ch;
     }

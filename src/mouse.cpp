@@ -10,9 +10,7 @@
 #include "core/fs_util.h"
 #include "sdl_platform.h"
 #include "server.h"
-#ifdef A2CLIENT
 #include "patch/client_config.h"
-#endif
 
 static std::mutex g_mouse_render_mutex;
 static uint64_t g_next_cursor_image_id = 1;
@@ -750,11 +748,9 @@ void LoadCursors() {
     g_mousept.Update();
 
     bool use_a1 = false;
-#ifdef A2CLIENT
     if (tangar_cfg::IsA1Style() && FsIsRegularFile("data\\a1\\graphics\\cursors\\default\\sprites.16a")) {
         use_a1 = true;
     }
-#endif
 
     // Hotspots (x_off, y_off) for RoM 1 (ROM.EXE 0x46d434) vs RoM 2 (allods2.exe 0x480f17).
     static const int32_t kHotspotsA2[28][2] = {

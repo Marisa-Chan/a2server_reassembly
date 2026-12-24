@@ -25,9 +25,7 @@
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_net.h"
-#ifdef A2CLIENT
 #include "vis_menu.h"
-#endif
 
 
 
@@ -1959,13 +1957,11 @@ void VisTextBox::Draw() {
     FillRectColor(rt.left + 1, rt.bottom, rt.right - 1, rt.bottom, GetColorRGB(0x5e, 0x73, 0x65));
 
     std::string s = this->text;
-#ifdef A2CLIENT
     if (this->is_password != 0) {
         for (int32_t i = 0; i < IntSize(s); i++) {
             s[i] = '*';
         }
     }
-#endif
 
     if (this->select_start != this->select_end) {
         Rect rshd;
@@ -1989,11 +1985,9 @@ void VisTextBox::Draw() {
         blink.bottom = rt.bottom - 2;
         FillRectColorSimple(blink.left, blink.top, blink.right, blink.bottom, GetColorRGB(255, 255, 255));
     }
-#ifdef A2CLIENT
     if (this->TestFlags(FLAG_ENABLED) == 0) {
         ShadowRect(rt, shadow_level::disabled);
     }
-#endif
     UnlockBackSurface();
 }
 
@@ -2255,11 +2249,7 @@ int32_t VisTextBox::OnChar(uint32_t wparam) {
 
     this->cursor_blink_ts = GetTicksMs();
 
-#ifdef A2CLIENT
     if (wparam >= ' ' && wparam != '~') {
-#else
-    if (wparam >= ' ') {
-#endif
         this->InsertChar(wparam);
     }
 
@@ -2284,9 +2274,7 @@ VisTextBox::VisTextBox(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
     this->flags |= FLAG_CAN_FOCUS;
 
     this->cursor_blink = 1;
-#ifdef A2CLIENT
     this->is_password = 0;
-#endif
 }
 
 
@@ -2303,9 +2291,7 @@ VisTextBox::VisTextBox(int32_t _id, const RECT& r, CGameFont* _font, uint16_t* _
     this->flags |= FLAG_CAN_FOCUS;
 
     this->cursor_blink = 1;
-#ifdef A2CLIENT
     this->is_password = 0;
-#endif
 }
 
 // 4da067 (client: 4de9e8)
@@ -2338,7 +2324,6 @@ void VisTextBox::ResetBlink() {
 // 4da153 (client: 4dead4)
 int32_t VisTextBox::GetCursorPosByX(int32_t x) {
     Rect rt = this->ClientRectToScreen(this->rect);
-#ifdef A2CLIENT
     // Tangar GUI_textField_MeasurePosition (4DEAD4 entry takeover): more
     // accurate cursor placement, password-field asterisk measurement, and
     // correct positions for fields not starting at the screen left edge.
@@ -2365,15 +2350,6 @@ int32_t VisTextBox::GetCursorPosByX(int32_t x) {
         }
     }
     return pos;
-#else
-    for (int32_t i = 0; i < IntSize(this->text); i++) {
-        std::string str = StrLeft(this->text, i + 1);
-        if (rt.left + 4 + this->font->GetStrWidth(str.c_str()) >= x) {
-            return i;
-        }
-    }
-    return IntSize(this->text);
-#endif
 }
 
 
@@ -3900,12 +3876,8 @@ void VisMessageBox::OnCreate() {
 
             this->AddChild(lbl);
 
-#ifdef A2CLIENT
             // long_dip.txt (446875): single-line header payload bottom Height-112 -> Height-80
             r2 = Rect(40, 68, this->rect.Width() - 40, this->rect.Height() - 80);
-#else
-            r2 = Rect(40, 68, this->rect.Width() - 40, this->rect.Height() - 112);
-#endif
         }
     } else {
         r2 = Rect(40, 56, this->rect.Width() - 40, this->rect.Height() - 88);
@@ -3919,18 +3891,14 @@ void VisMessageBox::OnCreate() {
 
     CVisualObject* obj = this->CreateContent(this->payload, r2);
     this->rect.bottom = this->rect.top + 144 + obj->GetRect().bottom;
-#ifdef A2CLIENT
     // long_dip.txt (446a03..446a15): vtable check for VisDiplomacy shrinks bottom margin by 32
     if (dynamic_cast<VisDiplomacy*>(this) != nullptr) {
         this->rect.bottom -= 32;
     }
-#endif
     this->UpdateWinRect();
-#ifdef A2CLIENT
     if (this->button_types == 0x1000) {
         this->rect.OffsetRect(0, 0x84);
     }
-#endif
 
     Rect local_20(this->rect.Width() / 2 - 48, this->rect.Height() - 60, this->rect.Width() / 2 + 48, this->rect.Height() - 36);
     Rect local_44(this->rect.Width() / 7, this->rect.Height() - 60, (this->rect.Width() * 3) / 7, this->rect.Height() - 36);
@@ -4399,6 +4367,4 @@ int32_t GetFieldPos(std::string str, int32_t field) {
 
 
 
-#ifdef A2CLIENT
 
-#endif

@@ -353,11 +353,9 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
     switch (msg) {
     case VIS_MSG_FRAME_TICK:
-#ifdef A2CLIENT
         if (this->dialog_active == 0) {
             break;
         }
-#endif
         if (!this->rewards.empty() || this->quest_map->GetQuestCount() != 0) {
             if (this->right_panel->texts[0] == " ") {
                 this->right_panel->UpdateButtonLabels();
@@ -368,19 +366,15 @@ int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         break;
     case VIS_MSG_SELECT_PREV:
-#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.empty()) {
             break;
         }
-#endif
         this->SelectPrevPartyUnit();
         break;
     case VIS_MSG_SELECT_NEXT:
-#ifdef A2CLIENT
         if (this->dialog_active == 0 || this->map_context == nullptr || this->selected_entries.empty()) {
             break;
         }
-#endif
         this->SelectNextPartyUnit();
         break;
     case VIS_MSG_CLOSE_TIPS:
@@ -548,7 +542,6 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
         this->CloseDialog();
         return 1;
     }
-#ifdef A2CLIENT
     MainWindow* main_wnd = GetMainWindow();
     if (this->dialog_active != 0 && main_wnd->sessionMode != SESSION_LOCAL_BATTLE && main_wnd->console_active == 0) {
         if ((wparam >= '1' && wparam <= '9') || wparam == '0') {
@@ -599,7 +592,6 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
             }
         }
     }
-#endif
     return 0;
 }
 
@@ -812,11 +804,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 char fname[0x100];
                 char full_path[0x100];
                 FsGetTempDir(temp_path, sizeof(temp_path));
-#ifdef A2CLIENT
                 sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), unit->unit_id);
-#else
-                sprintf(fname, "allods-2-%d.$$$", unit->unit_id);
-#endif
                 sprintf(full_path, "%s%s", temp_path, fname);
                 if (strcmp(this->picture_name, fname) != 0) {
                     strcpy(this->picture_name, fname);
@@ -870,11 +858,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char fname[0x100];
                     char full_path[0x100];
                     FsGetTempDir(temp_path, sizeof(temp_path));
-#ifdef A2CLIENT
                     sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), target->unit_id);
-#else
-                    sprintf(fname, "allods-2-%d.$$$", target->unit_id);
-#endif
                     sprintf(full_path, "%s%s", temp_path, fname);
                     if (strcmp(this->picture_name, fname) != 0) {
                         strcpy(this->picture_name, fname);

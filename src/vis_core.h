@@ -141,7 +141,6 @@ struct HatSettings;
 // space (the map context itself sits at 2 instead of 1), which shifts every
 // following ID up by one. Values verified against a2serv6.exe / allods2.exe.
 enum MapChildId {
-#ifdef A2CLIENT
     MAP_CONTEXT_ID = 2,
     MAP_CHILD_BAG = 3,
     MAP_CHILD_SPELL_BOOK = 4,
@@ -161,26 +160,6 @@ enum MapChildId {
     MAP_CHILD_QUEST_STATUS = 19, // shared with the hat-session panel below
     MAP_CHILD_HAT_SESSION = 19,
     MAP_CHILD_CHAT_LINE = 1200, // VisChatBar input strip; not part of the shifted range
-#else
-    MAP_CONTEXT_ID = 1,
-    MAP_CHILD_BAG = 2,
-    MAP_CHILD_SPELL_BOOK = 3,
-    MAP_CHILD_RIGHT_PANEL = 4,
-    MAP_CHILD_MINIMAP = 5,
-    MAP_CHILD_ORDER_TOOLBAR = 6,
-    MAP_CHILD_CHAR_INFO = 7,
-    MAP_CHILD_SIDE_STATUS = 8,
-    MAP_CHILD_ROLEKEY_SCREEN = 9,
-    MAP_CHILD_ROLEKEY_TEXT = 10,
-    MAP_CHILD_ROLEKEY_BUTTON = 11,
-    MAP_CHILD_ROLEKEY_PORTRAIT = 12,
-    MAP_CHILD_TIPS_TEXT = 13,
-    MAP_CHILD_TIPS_OK_BUTTON = 14,
-    MAP_CHILD_TIPS_SHOW_RADIO = 15,
-    MAP_CHILD_TIPS_DIALOG = 16,
-    MAP_CHILD_QUEST_STATUS = 18,
-    MAP_CHILD_CHAT_LINE = 1200,
-#endif
 };
 
 
@@ -470,9 +449,7 @@ public:
     int32_t cursor_pos;
     int32_t cursor_blink;
     uint32_t cursor_blink_ts;
-#ifdef A2CLIENT
     int32_t is_password; // client-only (retail client class is 4 bytes larger)
-#endif
 };
 
 
@@ -931,11 +908,9 @@ int32_t GetFieldPos(std::string str, int32_t field); // 44b37a (client: 44daa7)
 
 struct HatBrowserProgress;
 
-#ifdef A2CLIENT
 
 
 
-#endif
 
 #endif
 

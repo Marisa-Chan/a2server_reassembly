@@ -68,7 +68,6 @@ HudMessageLog::HudMessageLog() {
     this->dirty = 1;
 }
 
-#ifdef A2CLIENT
 // conv_double_tilde from a2mgr chat.cpp: double '~' so the game renderer
 // shows a literal tilde instead of treating it as a color-code escape
 static std::string TangarDoubleTilde(const char* str)
@@ -85,7 +84,6 @@ static std::string TangarDoubleTilde(const char* str)
     *t = 0;
     return std::string(tilda_buf);
 }
-#endif
 
 // 4021fe (client: 4021fe)
 void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
@@ -100,11 +98,9 @@ void HudMessageLog::Add(const char* msg, uint16_t* clr, uint32_t t) {
 
     bool restart = this->text.empty();
 
-#ifdef A2CLIENT
     // CHAT_logStrings hook (4021FE): every added chat line is echoed
     // to the client log
     LogMessage(std::string(msg));
-#endif
     std::vector<std::string>& lines = fnt->StringArrayForRect(this->out_area, msg);
     for (std::string& s : lines) {
         for (int j = 0; j < IntSize(s); j++) {
@@ -189,11 +185,9 @@ void HudMessageLog::Draw() {
 
     for (int i = 0; i < IntSize(this->text); i++) {
         std::string s = this->text[i];
-#ifdef A2CLIENT
         // CHAT_tilde1/2 hooks (40270A/40275E): double tildes so the font
         // renderer shows a literal tilde instead of a color-code escape
         s = TangarDoubleTilde(s.c_str());
-#endif
 
         while (true) {
             int rpos = StrFind(s, '\r');
@@ -361,7 +355,6 @@ void VisSideStatus::Draw() {
         screen_rect.OffsetRect(0, main_wnd->vis_charinfo->GetRect().Height() - screen_rect.Height());
     }
 
-#ifdef A2CLIENT
     int32_t charinfo_h = main_wnd->vis_charinfo->GetRect().Height();
     bool has_info_panel = screen_rect.Height() >= charinfo_h;
     int32_t gap_end = has_info_panel ? (screen_rect.bottom - charinfo_h) : screen_rect.bottom;
@@ -385,13 +378,6 @@ void VisSideStatus::Draw() {
             g_bmp_extra1024r->Draw(screen_rect.left, gap_end - g_bmp_extra1024r->GetHeight(0), 0, 0, 0);
         }
     }
-#else
-    if (g_ScreenSize.bottom > 600) {
-        g_bmp_extra1024r->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-    } else if (g_ScreenSize.bottom > 480) {
-        g_bmp_extra800r->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-    }
-#endif
     UnlockBackSurface();
     this->dirty = 0;
 }
@@ -431,11 +417,9 @@ const char* VisSideStatus::GetHint() {
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
-#ifdef A2CLIENT
     if (main_wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return nullptr;
     }
-#endif
 
     VisPlayingArea* map = main_wnd->vis_map_context;
     Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
@@ -445,13 +429,9 @@ const char* VisSideStatus::GetHint() {
     CUnit* unit = nullptr;
     int32_t moved_up = (screen_rect.Height() >= main_wnd->vis_charinfo->GetRect().Height()) ? 1 : 0;
     if (map->selected_object_count == 1) {
-#ifdef A2CLIENT
         if (map->primary_selected_object != nullptr && dynamic_cast<const CUnit*>(map->primary_selected_object) != nullptr) {
             unit = (CUnit*)map->primary_selected_object;
         }
-#else
-        unit = (CUnit*)map->primary_selected_object;
-#endif
     }
     if (unit == nullptr || moved_up == 0) {
         return nullptr;
@@ -511,11 +491,9 @@ void VisMiniMap::UpdateCursor() {
                 new_cursor = g_Cursors[9];
             } else {
                 VisPlayingArea* mc = this->map_context;
-#ifdef A2CLIENT
                 if (mc == nullptr || mc->scenario == nullptr) {
                     return;
                 }
-#endif
                 Scenario* scen = mc->scenario;
                 Rect rc2;
                 this->ClientRectToScreen(&rc2, this->rect);
@@ -619,11 +597,9 @@ int32_t VisMiniMap::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 // 4b0aad (client: 4b53df)
 int32_t VisMiniMap::OnRButtonDown(uint32_t wparam, Point pos) {
     VisPlayingArea* mc = this->map_context;
-#ifdef A2CLIENT
     if (mc == nullptr || mc->scenario == nullptr) {
         return 0;
     }
-#endif
     (void)GetMainWindow();
     Rect rc;
     this->ClientRectToScreen(&rc, this->rect);
@@ -656,11 +632,9 @@ int32_t VisMiniMap::OnRButtonDown(uint32_t wparam, Point pos) {
 // 4b0788 (client: 4b50be)
 int32_t VisMiniMap::OnLButtonDown(uint32_t wparam, Point pos) {
     VisPlayingArea* mc = this->map_context;
-#ifdef A2CLIENT
     if (mc == nullptr || mc->scenario == nullptr) {
         return 0;
     }
-#endif
     MainWindow* main_wnd = GetMainWindow();
     Rect rc;
     this->ClientRectToScreen(&rc, this->rect);
@@ -727,11 +701,9 @@ int32_t VisMiniMap::OnLButtonDown(uint32_t wparam, Point pos) {
 
 // 4af0dc (client: 4b3a1c)
 void VisMiniMap::RebuildMap() {
-#ifdef A2CLIENT
     if (this->map_context == nullptr || this->map_context->scenario == nullptr) {
         return;
     }
-#endif
     Scenario* scen = this->map_context->scenario;
     uint16_t mask = (uint16_t)(((0x3F >> (8 - g_RBits & 0x1F)) << (g_RBitShift & 0x1F))
         | ((0x3F >> (8 - g_GBits & 0x1F)) << (g_GBitShift & 0x1F))
@@ -1040,9 +1012,7 @@ void VisMiniMap::Draw() {
 // 4aeec3 (client: 4b3803)
 VisMiniMap::VisMiniMap(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 : CVisualObject(_id, l, t, r, b, nullptr) {
-#ifdef A2CLIENT
     this->map_context = nullptr;
-#endif
     this->bitmap1 = nullptr;
     this->bitmap2 = nullptr;
 }
@@ -1374,14 +1344,10 @@ void VisChatInputBox::DrawInputLine(std::string* str) {
     this->ClientRectToScreen(&screen_rect, this->rect);
     this->match_player_index = -1;
     this->match_name_length = 0;
-#ifdef A2CLIENT
     // CHAT_tilde0 hook (43D976): double tildes in the chat input line so
     // the font renderer shows a literal tilde instead of a color-code escape
     this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (IntSize(this->history) + 1),
                           TangarDoubleTilde((*str).c_str()).c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
-#else
-    this->font->DrawTxt(screen_rect.left, screen_rect.bottom - this->font->GetHeight() * (IntSize(this->history) + 1), (*str).c_str(), CGameFont::ALIGN_LEFT_TOP, this->clr);
-#endif
     if (!str->empty() && (*str)[0] == '-') {
         std::string name_part = StrMid(*str, 1);
         MainWindow* main_wnd = GetMainWindow();
@@ -1424,7 +1390,6 @@ void VisChatBar::OnCreate() {
     this->active = 0;
 }
 
-#ifdef A2CLIENT
 // Chat history subsystem (a2mgr chat_history.cpp): a stack of
 // previously sent messages navigable with Up/Down in the chat console.
 // Each entry is the list of wrapped lines; restoring writes all but the
@@ -1432,11 +1397,9 @@ void VisChatBar::OnCreate() {
 static constexpr size_t kMaxChatHistory = 100;
 static std::list<std::vector<std::string>> s_sent_history;
 static int32_t s_history_index = 0;
-#endif
 
 // 43bdec (client: 43e1fb)
 int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
-#ifdef A2CLIENT
     // CHAT_keyDown hook (43E1FB): Up/Down navigate the sent-message
     // history; Enter commits the current message into it
     if (wparam == VK_UP) {
@@ -1484,21 +1447,6 @@ int32_t VisChatBar::OnKeyDown(uint32_t wparam) {
         return 1;
     }
     return VisScreen::OnKeyDown(wparam);
-#else
-    if (wparam == VK_RETURN) {
-        this->text_block->SaveHistoryBackup();
-        this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-        return 1;
-    }
-    if (wparam == VK_ESCAPE) {
-        this->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
-        return 1;
-    }
-    if (wparam == VK_UP) {
-        this->text_block->RecallHistoryPrev();
-    }
-    return VisScreen::OnKeyDown(wparam);
-#endif
 }
 
 // 43bd2e (client: 43e13d)
