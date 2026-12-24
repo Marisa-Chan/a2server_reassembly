@@ -234,11 +234,14 @@ void OpenGL12Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     // so clearing the color buffer is a wasted fullscreen pass on large resolutions.
     // The texture already holds the previous frame contents outside the dirty rectangle.
 
+    const GLfloat u_max = static_cast<GLfloat>(this->surf_w_) / static_cast<GLfloat>(this->tex_w_);
+    const GLfloat v_max = static_cast<GLfloat>(this->surf_h_) / static_cast<GLfloat>(this->tex_h_);
+
     glBegin(GL_QUADS);
     glTexCoord2f(0, 0); glVertex2f(0, 0);
-    glTexCoord2f(1, 0); glVertex2f(static_cast<GLfloat>(screen_size.Width()), 0);
-    glTexCoord2f(1, 1); glVertex2f(static_cast<GLfloat>(screen_size.Width()), static_cast<GLfloat>(screen_size.Height()));
-    glTexCoord2f(0, 1); glVertex2f(0, static_cast<GLfloat>(screen_size.Height()));
+    glTexCoord2f(u_max, 0); glVertex2f(static_cast<GLfloat>(screen_size.Width()), 0);
+    glTexCoord2f(u_max, v_max); glVertex2f(static_cast<GLfloat>(screen_size.Width()), static_cast<GLfloat>(screen_size.Height()));
+    glTexCoord2f(0, v_max); glVertex2f(0, static_cast<GLfloat>(screen_size.Height()));
     glEnd();
 
     this->DrawCursorOverlay(screen_size, display_size, cursor);
