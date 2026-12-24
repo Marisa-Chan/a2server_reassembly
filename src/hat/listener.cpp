@@ -182,7 +182,7 @@ bool PacketReceiver::Receive(uint32_t version)
 {
     if(!Socket) return false;
 
-    Packet pack;
+    ByteStream pack;
     pack.Reset();
 
     if(!Queue.size()) Queue.push_back(pack);
@@ -201,7 +201,7 @@ bool PacketReceiver::Receive(uint32_t version)
     if(zz == 0)
     {
         // create "next" packet
-        Packet pack2;
+        ByteStream pack2;
         pack2.Reset();
         Queue.push_back(pack2);
     }
@@ -209,12 +209,12 @@ bool PacketReceiver::Receive(uint32_t version)
     return true;
 }
 
-bool PacketReceiver::GetPacket(Packet& pack)
+bool PacketReceiver::GetPacket(ByteStream& pack)
 {
     if(!Socket) return false;
     if(Queue.size() <= 1) return false;
 
-    Packet pck2 = Queue.front();
+    ByteStream pck2 = Queue.front();
 
     pack = pck2;
     Queue.erase(Queue.begin());

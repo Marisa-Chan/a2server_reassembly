@@ -36,7 +36,7 @@ struct PlayerInfo {
     uint8_t Ascended;
     uint64_t CollectedTreasures;
 
-    std::vector<tangar_hat::Packet> EnqueuedPackets;
+    std::vector<ByteStream> EnqueuedPackets;
 };
 
 PlayerInfo* PI_Get(Player* player);

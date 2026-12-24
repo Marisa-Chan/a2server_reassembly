@@ -46,7 +46,7 @@ SOCKET SOCK_Connect(const std::string& address, uint16_t port, const std::string
     return out;
 }
 
-int32_t SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover, bool extended) {
+int32_t SOCK_SendPacket(SOCKET socket, ByteStream& packet, uint32_t protover, bool extended) {
     if (!extended) {
         if (packet.GetLength() == 0) {
             return 0;

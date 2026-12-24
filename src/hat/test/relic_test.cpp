@@ -46,7 +46,7 @@ void CheckSerializableWithSigil(CItem item) {
     CHECK_EQUAL(true, EmbossSigil(item, 0xffffffff));
     CItemList list{.Items={item}};
     
-    BinaryStream min_stream;
+    ByteStream min_stream;
     CHECK_EQUAL(true, list.SaveToStream(min_stream, true));
     CItemList recoded_list;
     CHECK_EQUAL(true, recoded_list.LoadFromStream(min_stream));
@@ -63,7 +63,7 @@ void CheckSerializableWithSigil(CItem item) {
         CHECK_EQUAL(item.Effects[i].Value2, recoded_list.Items[0].Effects[i].Value2);
     }
 
-    BinaryStream full_stream;
+    ByteStream full_stream;
     CHECK_EQUAL(true, list.SaveToStream(full_stream, false));
     CHECK_EQUAL(true, recoded_list.LoadFromStream(full_stream));
 

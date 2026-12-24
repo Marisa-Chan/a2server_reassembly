@@ -80,7 +80,7 @@ bool CL_AddConnection(SOCKET socket, sockaddr_in addr)
     return true;
 }
 
-bool CL_Screenshot(Client* conn, Packet& pack)
+bool CL_Screenshot(Client* conn, ByteStream& pack)
 {
     std::string login;
     uint32_t uid;
@@ -160,7 +160,7 @@ bool CL_Process(Client* conn)
     if((conn->Flags & CLIENT_LOGGED_IN) &&
        (conn->Flags & CLIENT_COMPLETE)) return CL_ServerProcess(conn);
 
-    Packet pack;
+    ByteStream pack;
     while(conn->Receiver.GetPacket(pack))
     {
         {
@@ -235,7 +235,7 @@ bool CL_TransferProcess(Client* conn)
     return true;
 }
 
-bool CL_PatchDownload(Client* conn, Packet& pack)
+bool CL_PatchDownload(Client* conn, ByteStream& pack)
 {
     return true;
 }
@@ -387,7 +387,7 @@ void Net_ProcessClients()
     }
 }
 
-void CL_VersionInfo(Client* conn, Packet& pack)
+void CL_VersionInfo(Client* conn, ByteStream& pack)
 {
     uint16_t key1, key2;
     A2Srand(static_cast<uint32_t>(time(NULL)));
@@ -402,7 +402,7 @@ void CL_VersionInfo(Client* conn, Packet& pack)
 
     uint32_t sessid = V_AddSession(key) ^ sesskey;
     //conn->ClientID = sessid;
-    Packet pck;
+    ByteStream pck;
     pck << (uint8_t)0xFF;
     pck << sessid;
     pck << key;
@@ -410,7 +410,7 @@ void CL_VersionInfo(Client* conn, Packet& pack)
     SOCK_SendPacket(conn->Socket, pck, conn->Version);
 }
 
-bool CL_Login(Client* conn, Packet& pack)
+bool CL_Login(Client* conn, ByteStream& pack)
 {
     std::ifstream ifs;
     ifs.open(FsResolvePath(Config::IpFilterFile).c_str(), std::ios::in);
@@ -984,7 +984,7 @@ bool CL_Login(Client* conn, Packet& pack)
     return CLCMD_SendCharacterList(conn);
 }
 
-bool CL_Character(Client* conn, Packet& pack)
+bool CL_Character(Client* conn, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -996,7 +996,7 @@ bool CL_Character(Client* conn, Packet& pack)
     return CLCMD_SendCharacter(conn, id1, id2);
 }
 
-bool CL_Authorize(Client* conn, Packet& pack)
+bool CL_Authorize(Client* conn, ByteStream& pack)
 {
     return false;
 }
@@ -1006,7 +1006,7 @@ void CLCMD_Kick(Client* conn, uint8_t reason)
     if(reason == P_FUCK_OFF && conn->Version >= 20)
         reason = P_FHTAGN;
 
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0x0B;
     pack << reason;
     pack << (uint32_t)0;
@@ -1026,7 +1026,7 @@ bool CLCMD_SendCharacterList(Client* conn)
         }
     }
 
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xCE;
     pack << (uint32_t)chars.size() * 8 + 4;
     pack << (uint32_t)Config::HatID;
@@ -1058,7 +1058,7 @@ bool CLCMD_SendCharacter(Client* conn, uint32_t id1, uint32_t id2)
         return false;
     }
 
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xCF;
     pack << (uint32_t)size + 8;
     pack << (uint32_t)id1;
@@ -1071,7 +1071,7 @@ bool CLCMD_SendCharacter(Client* conn, uint32_t id1, uint32_t id2)
     return (ss == 0);
 }
 
-bool CL_ServerList(Client* conn, Packet& pack)
+bool CL_ServerList(Client* conn, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -1099,7 +1099,7 @@ uint32_t ServerDifficultyLevel(ServerIDType server_id) {
 
 bool CLCMD_SendServerList(Client* conn)
 {
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xCD;
     std::string list = "";
     uint32_t totalcnt = 0, currentcnt = 0;
@@ -1276,7 +1276,7 @@ uint32_t CheckNickname_creation(std::string nickname, int hatId, bool secondary)
 
 bool CL_Process(conn)    <- (Client* conn)
 
-bool CL_CheckNickname(conn, pack)    <- (Client* conn, Packet& pack)
+bool CL_CheckNickname(conn, pack)    <- (Client* conn, ByteStream& pack)
 
 std::string TrimNickname(nickname)   <- (std::string nickname)
 
@@ -1284,7 +1284,7 @@ std::string TrimNickname(nickname)   <- (std::string nickname)
 
 bool CLCMD_SendNicknameResult(conn, result)  <- (Client* conn, unsigned long result)
 
-int SOCK_SendPacket(conn->Socket, pack, conn->Version)   <- (SOCKET socket, Packet& packet, unsigned long protover)
+int SOCK_SendPacket(conn->Socket, pack, conn->Version)   <- (SOCKET socket, ByteStream& packet, unsigned long protover)
 
 */
 // regular character's nickname check
@@ -1456,7 +1456,7 @@ bool IsCharacterAllowed(const CCharacter& chr, ServerIDType srvid) {
     return true;
 }
 
-bool CL_EnterServer(Client* conn, Packet& pack)
+bool CL_EnterServer(Client* conn, ByteStream& pack)
 {
     if(conn->IsBot)
     {
@@ -1849,7 +1849,7 @@ bool CL_EnterServer(Client* conn, Packet& pack)
     return false;
 }
 
-bool CL_CheckNickname(Client* conn, Packet& pack)
+bool CL_CheckNickname(Client* conn, ByteStream& pack)
 {
     if(conn->IsBot)
     {
@@ -1880,14 +1880,14 @@ bool CL_CheckNickname(Client* conn, Packet& pack)
 
 bool CLCMD_SendNicknameResult(Client* conn, uint32_t result)
 {
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xDF;
     pack << (uint32_t)result;
 
     return (SOCK_SendPacket(conn->Socket, pack, conn->Version) == 0);
 }
 
-bool CL_DeleteCharacter(Client* conn, Packet& pack)
+bool CL_DeleteCharacter(Client* conn, ByteStream& pack)
 {
     if(conn->IsBot)
     {
@@ -1929,7 +1929,7 @@ bool CL_DeleteCharacter(Client* conn, Packet& pack)
 
 bool CLCMD_EnterSuccess(Client* conn, uint32_t id1, uint32_t id2)
 {
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xD0;
     pack << (uint32_t)id1 << (uint32_t)id2;
 
@@ -1938,7 +1938,7 @@ bool CLCMD_EnterSuccess(Client* conn, uint32_t id1, uint32_t id2)
 
 bool CLCMD_SendReconnect(Client* conn, uint32_t id1, uint32_t id2, std::string addr)
 {
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xDA;
     pack << (uint32_t)addr.length() + 5 * 4;
     pack << (uint32_t)Config::HatID;

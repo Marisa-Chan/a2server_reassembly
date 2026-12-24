@@ -8,12 +8,12 @@
 
 namespace {
 
-Packet WrapControl(Packet& inner) {
+ByteStream WrapControl(ByteStream& inner) {
     uint8_t* data = nullptr;
     uint32_t size = 0;
     inner.GetAllData(data, size);
 
-    Packet outer;
+    ByteStream outer;
     outer << static_cast<uint8_t>(0xE3);
     outer << size;
     if (data != nullptr && size > 0) {
@@ -38,10 +38,10 @@ TEST(MergedControlEnvelopeHandlesAuthUpdateAndShutdown) {
 
     // 0x10: capabilities auth
     {
-        Packet inner;
+        ByteStream inner;
         inner << static_cast<uint8_t>(0x10);
         inner << static_cast<uint32_t>(SERVER_CAP_DETAILED_INFO | SERVER_CAP_FIXED_MAPLIST);
-        Packet outer = WrapControl(inner);
+        ByteStream outer = WrapControl(inner);
         CHECK(SV_Control(&conn, outer));
         CHECK_EQUAL(static_cast<uint32_t>(SERVER_CAP_DETAILED_INFO | SERVER_CAP_FIXED_MAPLIST),
                     srv.Info.ServerCaps);
@@ -49,7 +49,7 @@ TEST(MergedControlEnvelopeHandlesAuthUpdateAndShutdown) {
 
     // 0x12: detailed server status
     {
-        Packet inner;
+        ByteStream inner;
         inner << static_cast<uint8_t>(0x12);
         inner << static_cast<uint32_t>(GAMEMODE_Cooperative);
         inner << std::string("Test Map");
@@ -68,7 +68,7 @@ TEST(MergedControlEnvelopeHandlesAuthUpdateAndShutdown) {
         inner << static_cast<uint32_t>(1);    // locked logins
         inner << std::string("hero_login");
 
-        Packet outer = WrapControl(inner);
+        ByteStream outer = WrapControl(inner);
         CHECK(SV_Control(&conn, outer));
         CHECK_EQUAL("Test Map", srv.Info.MapName);
         CHECK_EQUAL(128UL, srv.Info.MapWidth);
@@ -84,16 +84,16 @@ TEST(MergedControlEnvelopeHandlesAuthUpdateAndShutdown) {
 
     // 0x11: shutdown notice
     {
-        Packet inner;
+        ByteStream inner;
         inner << static_cast<uint8_t>(0x11);
-        Packet outer = WrapControl(inner);
+        ByteStream outer = WrapControl(inner);
         CHECK(SV_Control(&conn, outer));
         CHECK(srv.ShuttingDown);
     }
 
     // Truncated envelope must fail cleanly
     {
-        Packet bad;
+        ByteStream bad;
         bad << static_cast<uint8_t>(0xE3);
         bad << static_cast<uint32_t>(50);
         bad << static_cast<uint8_t>(0x10);

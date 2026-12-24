@@ -223,7 +223,7 @@ SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label) {
     return client;
 }
 
-int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover)
+int SOCK_SendPacket(SOCKET socket, ByteStream& packet, uint32_t protover)
 {
     const std::vector<uint8_t>& buf = packet.GetBuffer();
     int32_t ret_code = hat_wire::SendMsg(socket, static_cast<int32_t>(protover),
@@ -237,7 +237,7 @@ int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover)
     return 0;
 }
 
-int SOCK_ReceivePacket(SOCKET socket, Packet& packet, uint32_t protover)
+int SOCK_ReceivePacket(SOCKET socket, ByteStream& packet, uint32_t protover)
 {
     packet.Reset();
     uint32_t origin = 0xFFFFFFFFu;

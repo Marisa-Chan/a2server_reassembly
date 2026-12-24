@@ -12,8 +12,6 @@
 
 namespace tangar_hat {
 
-using BinaryStream = ::ByteStream;
-using Packet = ::ByteStream;
 namespace IPFilter = ::IPFilter;
 
 constexpr uint32_t SERR_NOTCREATED = 0xFFFFFFFF;
@@ -34,7 +32,7 @@ inline bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout) {
 }
 
 SOCKET SOCK_Connect(const std::string& address, uint16_t port, const std::string& localaddress, uint16_t localport);
-int32_t SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover, bool extended = false);
+int32_t SOCK_SendPacket(SOCKET socket, ByteStream& packet, uint32_t protover, bool extended = false);
 void SOCK_Destroy(SOCKET socket);
 
 } // namespace tangar_hat

@@ -199,7 +199,7 @@ void SendScreenshotStatus(SOCKET s, const ScreenshotInfo* si, uint8_t done, cons
     if (s == tangar_hat::SERR_NOTCREATED) {
         return;
     }
-    tangar_hat::Packet p;
+    ByteStream p;
     p.WriteUInt32(0x5C0EE250u);
     p.WriteString(si->login);
     p.WriteUInt32(si->uid);
@@ -346,7 +346,7 @@ void FreePendingScreenshot() {
 }
 
 // Ported from a2mgr/network_protocol_ext.cpp:825 (Cl_ProcessServerPacket).
-bool ProcessServerPacket(tangar_hat::Packet& pack) {
+bool ProcessServerPacket(ByteStream& pack) {
     uint8_t type = pack.ReadUInt8();
     if (type == 0x01) { // screenshot
         std::string login = pack.ReadString();
@@ -434,7 +434,7 @@ int RecvClientFramed(SOCKET s, char* buf, int len, int flags) {
             return -1;
         }
 
-        tangar_hat::Packet pack;
+        ByteStream pack;
         pack.Reset();
         for (int32_t i = 0; i < pkt_size; i++) {
             pack.WriteUInt8(rd[static_cast<size_t>(i)]);

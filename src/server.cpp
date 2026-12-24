@@ -4216,7 +4216,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                 }
 
                 uint32_t uid = ClientScreenshot_Enqueue(player, target);
-                tangar_hat::Packet cmd;
+                ByteStream cmd;
                 cmd.WriteUInt8(0x01);
                 cmd.WriteString(target->login.c_str());
                 cmd.WriteUInt32(uid);

@@ -23,8 +23,8 @@ SOCKET SOCK_Connect(std::string address, unsigned short port, unsigned short loc
 SOCKET SOCK_Listen(std::string address, unsigned short port,
                    const char* label = "hat", int32_t* wsa_error_out = nullptr);
 SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label = "hat");
-int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover);
-int SOCK_ReceivePacket(SOCKET socket, Packet& packet, uint32_t protover);
+int SOCK_SendPacket(SOCKET socket, ByteStream& packet, uint32_t protover);
+int SOCK_ReceivePacket(SOCKET socket, ByteStream& packet, uint32_t protover);
 void SOCK_Destroy(SOCKET socket);
 void SOCK_SetBlocking(SOCKET socket, bool blocking);
 inline bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout) {

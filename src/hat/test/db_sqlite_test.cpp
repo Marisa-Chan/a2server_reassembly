@@ -183,7 +183,7 @@ TEST(Sqlite_CharacterRoundTripWithBinaryBlobs) {
     std::vector<uint8_t> sec55 = {0x00, 0x27, 0x5C, 0xFF, 0x01, 0x00, 0x42};
     chr.Section55555555.GetBuffer() = sec55;
 
-    BinaryStream strm;
+    ByteStream strm;
     CHECK(chr.SaveToStream(strm));
     auto& buf = strm.GetBuffer();
 
@@ -352,7 +352,7 @@ TEST(Sqlite_LowerCp866) {
     chr.Bag = Login_UnserializeItems("[0,0,0,0]");
     chr.Dress = Login_UnserializeItems("[0,0,40,12];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1]");
 
-    BinaryStream strm;
+    ByteStream strm;
     CHECK(chr.SaveToStream(strm));
     auto& buf = strm.GetBuffer();
 
@@ -532,7 +532,7 @@ TEST(Character_LoadFromBufferRoundTripsWithCCharacter) {
     src.Bag = Login_UnserializeItems("[0,0,0,1]");
     src.Dress = Login_UnserializeItems("[0,0,40,12];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1];[0,0,0,1]");
 
-    BinaryStream bs;
+    ByteStream bs;
     CHECK(src.SaveToStream(bs));
     std::vector<uint8_t> bytes = bs.GetBuffer();
 

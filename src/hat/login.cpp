@@ -672,7 +672,7 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
         // REGULAR CHARACTER
         else
         {
-            BinaryStream strm; // Stream for handling binary data
+            ByteStream strm; // Stream for handling binary data
             std::vector<uint8_t>& buf = strm.GetBuffer();
             for(size_t i = 0; i < size; i++)
                 buf.push_back(data[i]); // Fill buffer with data
@@ -1026,7 +1026,7 @@ bool Login_GetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t&
             chr.Dress = Login_UnserializeItems(result->GetString("dress"));
 
             // Serialize character to binary stream
-            BinaryStream strm;
+            ByteStream strm;
             if (!chr.SaveToStream(strm)) {
                 return false;
             }

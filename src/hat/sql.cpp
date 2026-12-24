@@ -428,7 +428,7 @@ void SQL_UpdateTables() {
             continue;
         }
 
-        BinaryStream strm;
+        ByteStream strm;
         strm.WriteFixedString(data, data.length());
 
         CCharacter chr;

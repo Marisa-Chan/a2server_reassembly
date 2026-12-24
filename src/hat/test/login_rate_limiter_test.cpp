@@ -294,8 +294,8 @@ public:
         return true;
     }
 
-    static Packet BuildLoginPacketV15(const std::string& login, const std::string& password) {
-        Packet pack;
+    static ByteStream BuildLoginPacketV15(const std::string& login, const std::string& password) {
+        ByteStream pack;
         pack << static_cast<uint8_t>(0x00);
         uint8_t header[0x40]{};
         pack.AppendData(header, sizeof(header));
@@ -308,7 +308,7 @@ public:
         return pack;
     }
 
-    static bool RecvPacket(SOCKET sock, Packet* out_pack) {
+    static bool RecvPacket(SOCKET sock, ByteStream* out_pack) {
         if (!SOCK_WaitEvent(sock, 2000)) {
             return false;
         }
@@ -335,10 +335,10 @@ public:
         conn.HisPort = 12345;
         conn.HisAddr = ip + ":12345";
 
-        Packet login_pack = BuildLoginPacketV15(login, password);
+        ByteStream login_pack = BuildLoginPacketV15(login, password);
         bool login_ok = CL_Login(&conn, login_pack);
 
-        Packet reply;
+        ByteStream reply;
         if (RecvPacket(cli_sock, &reply)) {
             uint8_t pkt_id = 0;
             reply >> pkt_id;

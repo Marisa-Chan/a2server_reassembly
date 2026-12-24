@@ -20,15 +20,15 @@ char HalfCharHex(char c) {
     return c <= 9 ? c + '0' : c - 10 + 'A';
 } 
 
-BinaryStream FromHex(const std::string& data) {    
-    BinaryStream stream;
+ByteStream FromHex(const std::string& data) {    
+    ByteStream stream;
     for (size_t i = 0; i < data.length() / 2; ++i) {
         stream.WriteUInt8(HexChar(data[2*i]) * 16 + HexChar(data[2*i+1]));
     }
     return stream;
 }
 
-std::string ToHex(BinaryStream& stream) {
+std::string ToHex(ByteStream& stream) {
     std::string data;
     data.reserve(stream.GetLength() * 2);
 
@@ -45,14 +45,14 @@ std::string ToHex(BinaryStream& stream) {
 
 TEST(Hex) {
     std::string s = "00010A0FABFF";
-    BinaryStream b = helpers::FromHex(s);
+    ByteStream b = helpers::FromHex(s);
     std::string got = helpers::ToHex(b);
     CHECK_EQUAL(s, got);
 }
 
 TEST(Empty) {
     std::string data = "000A0000FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF009400";
-    BinaryStream stream = helpers::FromHex(data);
+    ByteStream stream = helpers::FromHex(data);
 
     KillStats kill_stats;
     bool success = kill_stats.Unmarshal(stream);
@@ -62,7 +62,7 @@ TEST(Empty) {
         CHECK_EQUAL(0, kill_stats.by_server_id[i]);
     }
 
-    BinaryStream output;
+    ByteStream output;
     success = kill_stats.Marshal(output);
     CHECK_EQUAL(true, success);
 
@@ -72,7 +72,7 @@ TEST(Empty) {
 
 TEST(Specific) {
     std::string data = "000A0000FF00FF00FF00FF00EC0001038F000101FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF009600";
-    BinaryStream stream = helpers::FromHex(data);
+    ByteStream stream = helpers::FromHex(data);
 
     KillStats kill_stats;
     bool success = kill_stats.Unmarshal(stream);
@@ -81,7 +81,7 @@ TEST(Specific) {
     CHECK_EQUAL(3, kill_stats.by_server_id[616]);
     CHECK_EQUAL(1, kill_stats.by_server_id[632]);
 
-    BinaryStream output;
+    ByteStream output;
     success = kill_stats.Marshal(output);
     CHECK_EQUAL(true, success);
 
@@ -91,13 +91,13 @@ TEST(Specific) {
 
 TEST(Lots) {
     std::string data = "000A0000020001FF00FF00FF00FF00DA00930E0103830E01048C0E8200820E8200820E8200820E030C0E048200830E01008F0E040A0E000E830003020006830002050284000C050E08070806030401070001870E05010D090B04850ED100820E8500020200830E8D00010BFF00C100010EFF00FF00FF00FF00FF00FF00FF00FF00C0000802070C07030E020E87000309000A8300010E8200040E0402068500040B0907088A000101FF00E300820E0103FF00B800";
-    BinaryStream stream = helpers::FromHex(data);
+    ByteStream stream = helpers::FromHex(data);
 
     KillStats kill_stats;
     bool success = kill_stats.Unmarshal(stream);
     CHECK_EQUAL(true, success);
 
-    BinaryStream output;
+    ByteStream output;
     success = kill_stats.Marshal(output);
     CHECK_EQUAL(true, success);
 
@@ -112,7 +112,7 @@ TEST(MarshalLastByteDiffersNoOobRead) {
     kill_stats->by_server_id[2558] = 1;
     kill_stats->by_server_id[2559] = 2;
 
-    BinaryStream output;
+    ByteStream output;
     CHECK_EQUAL(true, kill_stats->Marshal(output));
 
     KillStats roundtrip;

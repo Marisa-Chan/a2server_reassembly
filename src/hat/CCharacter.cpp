@@ -33,19 +33,19 @@ bool CCharacter::LoadFromBuffer(const void* data, uint32_t size)
     if (data == nullptr || size < 4) {
         return false;
     }
-    BinaryStream stream;
+    ByteStream stream;
     stream.SetAllData(static_cast<const uint8_t*>(data), size);
     return this->LoadFromStream(stream);
 }
 
-bool CCharacter::LoadFromStream(BinaryStream& fil)
+bool CCharacter::LoadFromStream(ByteStream& fil)
 {
     fil.Seek(0);
     if (fil.GetLength() < 4 || fil.ReadUInt32() != 0x04507989) {
         return false; // invalid signature
     }
 
-    BinaryStream csec;
+    ByteStream csec;
 
     while (!fil.EndOfStream())
     {
@@ -98,7 +98,7 @@ bool CCharacter::LoadFromStream(BinaryStream& fil)
             {
                 a2c_codec::StatsRecord rec = {};
                 auto read_fn = [](void* ctx, void* dst, size_t n) -> bool {
-                    BinaryStream* s = static_cast<BinaryStream*>(ctx);
+                    ByteStream* s = static_cast<ByteStream*>(ctx);
                     if (s->GetLength() - s->GetPosition() < n) {
                         return false;
                     }
@@ -165,12 +165,12 @@ bool CCharacter::LoadFromStream(BinaryStream& fil)
     return true;
 }
 
-bool CCharacter::SaveToStream(BinaryStream& fil)
+bool CCharacter::SaveToStream(ByteStream& fil)
 {
     fil.Reset();
     fil.WriteUInt32(0x04507989);
 
-    BinaryStream csec;
+    ByteStream csec;
     // first, write 0xAAAAAAAA section (base info)
     csec.WriteUInt32(Id1);
     csec.WriteUInt32(Id2);
@@ -256,14 +256,14 @@ bool CCharacter::SaveToStream(BinaryStream& fil)
 
 bool CCharacter::LoadFromFile(std::string filename)
 {
-    BinaryStream stream;
+    ByteStream stream;
     if(!stream.LoadFromFile(filename)) return false;
     return LoadFromStream(stream);
 }
 
 bool CCharacter::SaveToFile(std::string filename)
 {
-    BinaryStream stream;
+    ByteStream stream;
     if(!SaveToStream(stream)) return false;
     return stream.SaveToFile(filename);
 }
@@ -294,13 +294,13 @@ uint32_t CCharacter::StreamCRC2()
     return a2c_codec::CalcStatsChecksum(rec);
 }
 
-uint32_t CCharacter::StreamCRC(BinaryStream& stream)
+uint32_t CCharacter::StreamCRC(ByteStream& stream)
 {
     const std::vector<uint8_t>& buf = stream.GetBuffer();
     return a2c_codec::CalcChecksum(buf.data(), buf.size());
 }
 
-void CCharacter::SaveSection(BinaryStream& file, uint32_t magic, uint16_t key, uint32_t crc, BinaryStream& section)
+void CCharacter::SaveSection(ByteStream& file, uint32_t magic, uint16_t key, uint32_t crc, ByteStream& section)
 {
     uint32_t ssig = magic;
     uint32_t ssiz = section.GetLength();
@@ -314,13 +314,13 @@ void CCharacter::SaveSection(BinaryStream& file, uint32_t magic, uint16_t key, u
     section.SaveToStream(file);
 }
 
-void CCharacter::CryptSection(BinaryStream& section, uint16_t key)
+void CCharacter::CryptSection(ByteStream& section, uint16_t key)
 {
     std::vector<uint8_t>& data = section.GetBuffer();
     a2c_codec::CryptSection(data.data(), data.size(), key);
 }
 
-bool CItemList::LoadFromStream(BinaryStream& stream)
+bool CItemList::LoadFromStream(ByteStream& stream)
 {
     Items.clear();
     stream.Seek(0);
@@ -380,7 +380,7 @@ bool CItemList::LoadFromStream(BinaryStream& stream)
     return true;
 }
 
-bool CItemList::SaveToStream(BinaryStream& stream, bool min_format)
+bool CItemList::SaveToStream(ByteStream& stream, bool min_format)
 {
     stream.Seek(0);
     for(std::vector<CItem>::iterator it = Items.begin(); it != Items.end(); ++it)

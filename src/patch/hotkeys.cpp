@@ -17,6 +17,7 @@
 #include <winsock2.h>
 #include <windows.h>
 
+#include "core/byte_stream.h"
 #include "../game_app.h"
 #include "../gfx.h"
 #include "../gameobj.h"
@@ -63,81 +64,6 @@ enum class Action : uint32_t {
     TOGGLE_SMOOTHING = 'O',          // Ctrl+O: smoothing on/off
     HURT_SELF_OR_AUTOCAST = 'U',     // U: hurt self; Ctrl+U: change autocasting mode
     QUEST_LOG_OR_RETREAT_MODE = 'W', // W: quest log; Ctrl+W: change retreat (wimpy) mode
-};
-
-// Minimal byte-buffer stream (the used subset of a2mgr lib/serialize.hpp).
-class BinaryStream {
-public:
-    bool LoadFromFile(const std::string& filename) {
-        FILE* f = fopen(filename.c_str(), "rb");
-        if (f == nullptr) {
-            return false;
-        }
-        fseek(f, 0, SEEK_END);
-        long len = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        buffer.resize((size_t)len);
-        if (len != 0 && fread(&buffer[0], 1, (size_t)len, f) != (size_t)len) {
-            fclose(f);
-            buffer.clear();
-            return false;
-        }
-        fclose(f);
-        pos = 0;
-        return true;
-    }
-
-    bool SaveToFile(const std::string& filename) {
-        FILE* f = fopen(filename.c_str(), "wb");
-        if (f == nullptr) {
-            return false;
-        }
-        bool ok = buffer.empty() || fwrite(&buffer[0], 1, buffer.size(), f) == buffer.size();
-        fclose(f);
-        return ok;
-    }
-
-    bool EndOfStream() {
-        return pos >= buffer.size();
-    }
-
-    uint32_t ReadUInt32() {
-        uint32_t v = 0;
-        ReadData(&v, sizeof(v));
-        return v;
-    }
-
-    int32_t ReadInt32() {
-        return (int32_t)ReadUInt32();
-    }
-
-    void ReadData(void* where, uint32_t size) {
-        if (pos >= buffer.size()) {
-            return;
-        }
-        uint32_t avail = (uint32_t)buffer.size() - pos;
-        if (size > avail) {
-            size = avail;
-        }
-        if (size > 0) {
-            memcpy(where, &buffer[pos], size);
-            pos += size;
-        }
-    }
-
-    void WriteUInt32(uint32_t v) {
-        const uint8_t* p = (const uint8_t*)&v;
-        buffer.insert(buffer.end(), p, p + sizeof(v));
-    }
-
-    void WriteData(const void* what, uint32_t size) {
-        const uint8_t* p = (const uint8_t*)what;
-        buffer.insert(buffer.end(), p, p + size);
-    }
-
-private:
-    std::vector<uint8_t> buffer;
-    uint32_t pos = 0;
 };
 
 std::unordered_map<int, std::string> CreateLabels() {
@@ -282,7 +208,7 @@ int KeyFromName(const std::string& name) {
     return 0;
 }
 
-bool LoadHotkeysFile(BinaryStream& stream, std::unordered_map<int, std::unique_ptr<UserShortcut>>& new_hotkeys) {
+bool LoadHotkeysFile(ByteStream& stream, std::unordered_map<int, std::unique_ptr<UserShortcut>>& new_hotkeys) {
     if (stream.ReadUInt32() != 0xCC795074) {
         return false;
     }
@@ -304,7 +230,7 @@ bool LoadHotkeysFile(BinaryStream& stream, std::unordered_map<int, std::unique_p
             return false;
         }
         memset(buffer, 0, sizeof(buffer));
-        stream.ReadData(buffer, size);
+        stream.GetData(buffer, size);
 
         new_hotkeys[key].reset(new UserShortcut());
         uint8_t* buf = buffer;
@@ -333,7 +259,7 @@ void LoadCustomHotkeys() {
         return;
     }
 
-    BinaryStream stream;
+    ByteStream stream;
     char filename[64];
     sprintf(filename, "hotkey.%u.a2key", id1);
 
@@ -359,7 +285,7 @@ void LoadCustomHotkeys() {
 void SaveCustomHotkeys() {
     // Signature (4), hotkey count (4), then per hotkey: key (4), serialized
     // shortcut size (4), serialized shortcut bytes (retail UserShortcut format).
-    BinaryStream stream;
+    ByteStream stream;
 
     stream.WriteUInt32(0xCC795074);
     stream.WriteUInt32((uint32_t)custom_hotkeys.size());
@@ -371,7 +297,7 @@ void SaveCustomHotkeys() {
         uint8_t* buf = buffer;
         uint32_t size = (uint32_t)it->second->ToBuffer(&buf);
         stream.WriteUInt32(size);
-        stream.WriteData(buffer, size);
+        stream.WriteBytes(buffer, size);
     }
 
     uint32_t id1 = GetCurrentCharacterId();

@@ -32,7 +32,7 @@ namespace tangar_hat {
 
 namespace {
 
-bool SendControlPacket(const Packet& inner) {
+bool SendControlPacket(const ByteStream& inner) {
     HatControlState& hc = g_Director->hat_ctrl;
     if (!hc.Connected || g_Director->hat_connector.active_connects.empty()) {
         return false;
@@ -55,7 +55,7 @@ bool SendControlPacket(const Packet& inner) {
 // ------------------------------------------------------------- outbound cmds
 
 bool NetCmdHatAuth() {
-    Packet pack;
+    ByteStream pack;
     pack.WriteUInt8(hat_ctrl_cmd::auth);
     pack.WriteUInt32(g_Director->config.ServerCaps);
 
@@ -66,7 +66,7 @@ bool NetCmdShutdown() {
     HatControlState& hc = g_Director->hat_ctrl;
     hc.ShuttingDown = true;
 
-    Packet pack;
+    ByteStream pack;
     pack.WriteUInt8(hat_ctrl_cmd::shutdown);
 
     return SendControlPacket(pack);
@@ -78,7 +78,7 @@ bool NetCmdUpdateInfo() {
         return true;
     }
 
-    Packet pack;
+    ByteStream pack;
     pack.WriteUInt8(hat_ctrl_cmd::update_info);
     // base information
     if (hc.Info.PlayerCount == 0xFF && hc.Info.MapLevel == 0xFF &&
@@ -162,7 +162,7 @@ bool NetCmdUpdateInfo() {
 }
 
 bool NetCmdBroadcast(const std::string& what) {
-    Packet pack;
+    ByteStream pack;
     pack.WriteUInt8(hat_ctrl_cmd::broadcast);
     pack.WriteString(what);
 
@@ -170,7 +170,7 @@ bool NetCmdBroadcast(const std::string& what) {
 }
 
 bool NetCmdUnlockLogin(const std::string& login) {
-    Packet pack;
+    ByteStream pack;
     pack.WriteUInt8(hat_ctrl_cmd::unlock_login);
     pack.WriteString(login);
 
@@ -205,7 +205,7 @@ void NetHatHandleControlPacket(const uint8_t* data, uint32_t size) {
         return;
     }
 
-    Packet pack;
+    ByteStream pack;
     pack.WriteBytes(data, size);
     uint8_t packet_id = pack.ReadUInt8();
 
@@ -325,7 +325,7 @@ void NetHatUpdateInfo(uint8_t player_count, const char* name, uint8_t level, uin
 namespace {
 
 // Ported from srvmgr/srvmgr_new.cpp:209 (Sv_ProcessClientPacket).
-bool ProcessClientExtendedPacket(int16_t player_id, Packet& pack) {
+bool ProcessClientExtendedPacket(int16_t player_id, ByteStream& pack) {
     (void)pack;
     if (player_id == -1) {
         return true; // hat
@@ -355,7 +355,7 @@ void FlushEnqueuedPackets(SOCKET s) {
         Player* player = g_Director->players->FindById(player_id);
         PlayerInfo* pi = PI_Get(player);
         if (pi != nullptr && !pi->EnqueuedPackets.empty()) {
-            for (Packet& cmd : pi->EnqueuedPackets) {
+            for (ByteStream& cmd : pi->EnqueuedPackets) {
                 SOCK_SendPacket(s, cmd, 0, true);
             }
             pi->EnqueuedPackets.clear();
@@ -422,7 +422,7 @@ int RecvServerFramed(SOCKET s, char* buf, int len, int flags) {
                 return -1;
             }
 
-            Packet pack;
+            ByteStream pack;
             pack.Reset();
             for (int32_t i = 0; i < pkt_size; i++) {
                 pack.WriteUInt8(rd[static_cast<size_t>(i)]);

@@ -14,10 +14,10 @@ class PacketReceiver
         void Connect(SOCKET sock);
         bool Receive(uint32_t version);
 
-        bool GetPacket(Packet& pack);
+        bool GetPacket(ByteStream& pack);
 
     private:
-        std::vector<Packet> Queue;
+        std::vector<ByteStream> Queue;
 
         SOCKET Socket;
 };

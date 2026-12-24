@@ -16,9 +16,6 @@
 #include "../session.h"
 #include "../version.h"
 
-using BinaryStream = ByteStream;
-using Archive = ByteStream;
-
 SUITE(HatLeakRegressionTest) {
 
 TEST(VersionSessionsAreBoundedAndCleared) {
@@ -68,7 +65,7 @@ TEST(ArchiveStreamRoundTripHasNoArrayDeleteMismatch) {
     alloc_tracker::Checkpoint before = alloc_tracker::CaptureCheckpoint();
 
     {
-        Archive out_ar;
+        ByteStream out_ar;
         uint32_t v1 = 0x12345678u;
         uint32_t v2 = 0xCAFEBABEu;
         out_ar << v1 << v2;
@@ -76,7 +73,7 @@ TEST(ArchiveStreamRoundTripHasNoArrayDeleteMismatch) {
         std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
         out_ar.SaveToStream(ss);
 
-        Archive in_ar;
+        ByteStream in_ar;
         in_ar.LoadFromStream(ss);
         uint32_t r1 = 0;
         uint32_t r2 = 0;
@@ -135,12 +132,12 @@ TEST(ReadConfigFailureAndIncludeDoNotLeakHatServers) {
 }
 
 TEST(BinaryStreamRejects32BitSizeWraparound) {
-    BinaryStream src;
+    ByteStream src;
     src.WriteUInt32(0x11223344u);
     src.WriteUInt32(0xFFFFFFFFu);
     src.Seek(4);
 
-    BinaryStream dst;
+    ByteStream dst;
     CHECK(!dst.LoadFromStream(src, 0xFFFFFFFFu));
     CHECK_EQUAL(std::string(""), src.ReadFixedString(0xFFFFFFFFu));
 

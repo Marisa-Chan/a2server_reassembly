@@ -7,8 +7,6 @@
 #include "core/byte_stream.h"
 #include "constants.h"
 
-using BinaryStream = ByteStream;
-
 struct CEffect
 {
     uint8_t Id1, Id2;
@@ -40,8 +38,8 @@ struct CItem
 class CItemList
 {
     public:
-        bool LoadFromStream(BinaryStream& stream);
-        bool SaveToStream(BinaryStream& stream, bool min_format);
+        bool LoadFromStream(ByteStream& stream);
+        bool SaveToStream(ByteStream& stream, bool min_format);
 
         uint8_t UnknownValue0,
                 UnknownValue1,
@@ -56,18 +54,18 @@ class CCharacter
         CCharacter();
         ~CCharacter();
 
-        bool LoadFromStream(BinaryStream& stream);
+        bool LoadFromStream(ByteStream& stream);
         bool LoadFromBuffer(const void* data, uint32_t size);
-        bool SaveToStream(BinaryStream& stream);
+        bool SaveToStream(ByteStream& stream);
 
         bool LoadFromFile(std::string filename);
         bool SaveToFile(std::string filename);
         uint16_t GenerateKey(uint16_t prev = 0);
 
         uint32_t StreamCRC2();
-        uint32_t StreamCRC(BinaryStream& stream);
+        uint32_t StreamCRC(ByteStream& stream);
 
-        void SaveSection(BinaryStream& file, uint32_t magic, uint16_t key, uint32_t crc, BinaryStream& section);
+        void SaveSection(ByteStream& file, uint32_t magic, uint16_t key, uint32_t crc, ByteStream& section);
 
         bool IsWarrior() const { return Sex == sex::warrior; }
         bool IsMage() const { return Sex == sex::mage; }
@@ -119,12 +117,12 @@ class CCharacter
         CItemList Bag;
         CItemList Dress;
 
-        void CryptSection(BinaryStream& section, uint16_t key);
+        void CryptSection(ByteStream& section, uint16_t key);
 
         std::string GetFullName() const;
 
-        BinaryStream Section55555555;
-        BinaryStream Section40A40A40;
+        ByteStream Section55555555;
+        ByteStream Section40A40A40;
 
         bool Retarded;
 

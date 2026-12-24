@@ -2,7 +2,7 @@
 #include "core/a2c_codec.h"
 #include "utils.h"
 
-bool KillStats::Unmarshal(BinaryStream& section) {
+bool KillStats::Unmarshal(ByteStream& section) {
     const std::vector<uint8_t>& buf = section.GetBuffer();
     const uint32_t pos = section.GetPosition();
     if (pos > buf.size()) {
@@ -23,7 +23,7 @@ bool KillStats::Unmarshal(BinaryStream& section) {
     return true;
 }
 
-bool KillStats::Marshal(BinaryStream& section) {
+bool KillStats::Marshal(ByteStream& section) {
     std::vector<uint8_t> compressed;
     a2c_codec::CompressKillStats(this->by_server_id.data(), this->by_server_id.size(), &compressed);
     section.WriteBytes(compressed.data(), compressed.size());

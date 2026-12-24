@@ -44,7 +44,7 @@ void EnsureFileHashes();
 void BuildAuthorizationPacket(PacketJoin* pkt, const std::string& login, const std::string& password, uint32_t flags);
 
 // Handle extended server->client manager packets (pkt_flags == 0x80100000).
-bool ProcessServerPacket(tangar_hat::Packet& pack);
+bool ProcessServerPacket(ByteStream& pack);
 
 // Deferred screen-surface capture + background PNG upload hook for
 // UnlockPrimarySurface (imp_MakeScreenshotNet, client: 457ff4).

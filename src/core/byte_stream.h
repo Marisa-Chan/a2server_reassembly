@@ -69,7 +69,7 @@ public:
     void WriteSmallString(const std::string& what);
     void WriteFixedString(const std::string& what, uint32_t size);
 
-    // Stream operators (Archive compatibility)
+    // Stream operators
     ByteStream& operator<<(uint8_t second);
     ByteStream& operator<<(uint16_t second);
     ByteStream& operator<<(uint32_t second);

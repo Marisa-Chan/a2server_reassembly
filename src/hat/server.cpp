@@ -77,7 +77,7 @@ uint32_t SV_TryClient(ServerConnection* conn, uint32_t id1, uint32_t id2, std::s
     constexpr uint32_t kProgressTrailerSize = 16;
     constexpr uint32_t kProgressTrailerMagic = 0x54524541u; // "TREA"
 
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xDD;
     pack << (uint32_t)(size + nickname.length() + login.length() + 0x18 + kProgressTrailerSize);
     pack << (uint32_t)id1 << (uint32_t)id2;
@@ -107,7 +107,7 @@ uint32_t SV_TryClient(ServerConnection* conn, uint32_t id1, uint32_t id2, std::s
 }
 
 
-bool SV_Login(ServerConnection* conn, Packet& pack)
+bool SV_Login(ServerConnection* conn, ByteStream& pack)
 {
     uint8_t cr = 0;
     pack >> cr;
@@ -179,7 +179,7 @@ bool SV_Login(ServerConnection* conn, Packet& pack)
 
 bool SVCMD_Welcome(ServerConnection* conn)
 {
-    Packet pack;
+    ByteStream pack;
     pack << (uint8_t)0xD5;
     /*
     if((conn->Parent->Info.ServerCaps & SERVER_CAP_SOFTCORE) != SERVER_CAP_SOFTCORE)
@@ -197,7 +197,7 @@ bool SVCMD_Welcome(ServerConnection* conn)
     return (SOCK_SendPacket(conn->Socket, pack, conn->Version) == 0);
 }
 
-bool SV_UpdateInfo(ServerConnection* conn, Packet& pack)
+bool SV_UpdateInfo(ServerConnection* conn, ByteStream& pack)
 {
     uint8_t packet_id;
 
@@ -244,7 +244,7 @@ bool SV_UpdateInfo(ServerConnection* conn, Packet& pack)
     return true;
 }
 
-bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
+bool SV_ReturnCharacter(ServerConnection* conn, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -268,7 +268,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
     delete[] p_logname_c;
 
     CCharacter chr;
-    BinaryStream bs;
+    ByteStream bs;
     std::vector<uint8_t>& bsb = bs.GetBuffer();
     for(uint32_t i = 0; i < p_chrlen; i++)
         bsb.push_back(p_chrdata[i]);
@@ -336,7 +336,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
         }
     }
 
-    BinaryStream obs;
+    ByteStream obs;
     if(!chr.SaveToStream(obs))
     {
         Printf(LOG_Error, "[SV] Internal error: unable to save A2C for character \"%s\", login \"%s\" from server ID %u!\n", chr.Nick.c_str(), p_logname.c_str(), conn->ID);
@@ -427,7 +427,7 @@ bool SV_ReturnCharacter(ServerConnection* conn, Packet& pack)
 
 bool SVCMD_ReceivedCharacter(ServerConnection* conn, std::string login)
 {
-    Packet pck;
+    ByteStream pck;
     pck << (uint8_t)0xD3;
     pck << (uint32_t)0;
     pck << login;
@@ -435,7 +435,7 @@ bool SVCMD_ReceivedCharacter(ServerConnection* conn, std::string login)
     return (SOCK_SendPacket(conn->Socket, pck, conn->Version) == 0);
 }
 
-bool SV_ConfirmClient(ServerConnection* conn, Packet& pack)
+bool SV_ConfirmClient(ServerConnection* conn, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -448,7 +448,7 @@ bool SV_ConfirmClient(ServerConnection* conn, Packet& pack)
     return true;
 }
 
-bool SV_RejectClient(ServerConnection* conn, Packet& pack)
+bool SV_RejectClient(ServerConnection* conn, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -513,7 +513,7 @@ bool SV_Process(HatServer* srv)
     if(!(conn->Flags & SERVER_CONNECTED)) return false;
     if(!conn->Receiver.Receive(conn->Version)) return false;
 
-    Packet pack;
+    ByteStream pack;
     while(conn->Receiver.GetPacket(pack))
     {
         if(!(conn->Flags & SERVER_LOGGED_IN))
@@ -572,7 +572,7 @@ bool SV_Process(HatServer* srv)
     return true;
 }
 
-bool SV_Control(ServerConnection* conn, Packet& pack)
+bool SV_Control(ServerConnection* conn, ByteStream& pack)
 {
     uint8_t outer_id = 0;
     uint32_t payload_size = 0;
@@ -587,7 +587,7 @@ bool SV_Control(ServerConnection* conn, Packet& pack)
     std::vector<uint8_t> buf(payload_size);
     pack.GetData(buf.data(), payload_size);
 
-    Packet inner;
+    ByteStream inner;
     inner.SetAllData(buf.data(), payload_size);
 
     uint8_t sub_id = 0;
@@ -612,7 +612,7 @@ bool SV_Control(ServerConnection* conn, Packet& pack)
     }
 }
 
-bool SV_SendControl(HatServer* srv, Packet& inner)
+bool SV_SendControl(HatServer* srv, ByteStream& inner)
 {
     if (srv == nullptr || srv->Connection == nullptr ||
         (srv->Connection->Flags & SERVER_CONNECTED) == 0) {
@@ -627,7 +627,7 @@ bool SV_SendControl(HatServer* srv, Packet& inner)
         return false;
     }
 
-    Packet outer;
+    ByteStream outer;
     outer << static_cast<uint8_t>(0xE3);
     outer << size;
     outer.AppendData(data, size);
@@ -677,7 +677,7 @@ void Net_ProcessServers()
             it = PendingServerConnections.erase(it);
             continue;
         }
-        Packet pack;
+        ByteStream pack;
         if (conn->Receiver.GetPacket(pack)) {
             it = PendingServerConnections.erase(it);
             if (!SV_Login(conn, pack)) {
@@ -698,7 +698,7 @@ void Net_ProcessServers()
     }
 }
 
-bool SL_Initialized(HatServer* srv, Packet& pack)
+bool SL_Initialized(HatServer* srv, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -711,7 +711,7 @@ bool SL_Initialized(HatServer* srv, Packet& pack)
     return true;
 }
 
-bool SL_Shutdown(HatServer* srv, Packet& pack)
+bool SL_Shutdown(HatServer* srv, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -721,7 +721,7 @@ bool SL_Shutdown(HatServer* srv, Packet& pack)
     return true;
 }
 
-bool SL_UpdateInfo(HatServer* srv, Packet& pack)
+bool SL_UpdateInfo(HatServer* srv, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -829,7 +829,7 @@ bool SL_UpdateInfo(HatServer* srv, Packet& pack)
     return true;
 }
 
-bool SL_Broadcast(HatServer* srv, Packet& pack)
+bool SL_Broadcast(HatServer* srv, ByteStream& pack)
 {
     uint8_t packet_id;
     pack >> packet_id;
@@ -840,7 +840,7 @@ bool SL_Broadcast(HatServer* srv, Packet& pack)
 
     Printf(LOG_Info, "[SL] %s\n", message.c_str());
 
-    Packet msgP;
+    ByteStream msgP;
     msgP << (uint8_t)0x63;
     msgP << message;
 
@@ -858,7 +858,7 @@ bool SL_Broadcast(HatServer* srv, Packet& pack)
 
 bool SLCMD_Screenshot(HatServer* srv, std::string login, uint32_t uid, bool done, std::string url)
 {
-    Packet msgP;
+    ByteStream msgP;
     msgP << static_cast<uint8_t>(0x64);
     msgP << login;
     msgP << uid;
@@ -869,7 +869,7 @@ bool SLCMD_Screenshot(HatServer* srv, std::string login, uint32_t uid, bool done
 
 bool SLCMD_MutePlayer(HatServer* srv, std::string login, uint32_t unmutedate)
 {
-    Packet msgP;
+    ByteStream msgP;
     msgP << static_cast<uint8_t>(0x65);
     msgP << login;
     msgP << unmutedate;

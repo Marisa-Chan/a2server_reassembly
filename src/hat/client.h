@@ -106,15 +106,15 @@ uint32_t CheckNickname(std::string nickname, int hatId, bool secondary = false);
 
 bool IsCharacterAllowed(const CCharacter& chr, ServerIDType srvid);
 
-bool CL_Login(Client* conn, Packet& pack);
-bool CL_Authorize(Client* conn, Packet& pack);
-bool CL_Character(Client* conn, Packet& pack);
-bool CL_ServerList(Client* conn, Packet& pack);
-bool CL_EnterServer(Client* conn, Packet& pack);
-bool CL_CheckNickname(Client* conn, Packet& pack);
-bool CL_DeleteCharacter(Client* conn, Packet& pack);
-bool CL_PatchDownload(Client* conn, Packet& pack);
-void CL_CheckCRC(Client* conn, Packet& pack);
+bool CL_Login(Client* conn, ByteStream& pack);
+bool CL_Authorize(Client* conn, ByteStream& pack);
+bool CL_Character(Client* conn, ByteStream& pack);
+bool CL_ServerList(Client* conn, ByteStream& pack);
+bool CL_EnterServer(Client* conn, ByteStream& pack);
+bool CL_CheckNickname(Client* conn, ByteStream& pack);
+bool CL_DeleteCharacter(Client* conn, ByteStream& pack);
+bool CL_PatchDownload(Client* conn, ByteStream& pack);
+void CL_CheckCRC(Client* conn, ByteStream& pack);
 
 bool CL_ServerProcess(Client* conn);
 bool CL_TransferProcess(Client* conn);
