@@ -94,9 +94,6 @@ GRAPHICS_FILES = [
     "interface/textbackl.bmp",
     "interface/textbackr.bmp",
     "interface/textmode.bmp",
-    # Small hotkey/number font (2)
-    "font3/font3.16",
-    "font3/font3.dat",
     # Character creation / character select panels (9; excludes PreCreate)
     "interface/chrgen/buttonsarea.bmp",
     "interface/chrgen/centerarea.bmp",
