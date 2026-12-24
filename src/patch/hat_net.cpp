@@ -324,25 +324,6 @@ void NetHatUpdateInfo(uint8_t player_count, const char* name, uint8_t level, uin
 
 namespace {
 
-bool RecvExactServer(SOCKET s, uint8_t* dst, int32_t total) {
-    int32_t got = 0;
-    while (got < total) {
-        int r = recv(s, reinterpret_cast<char*>(dst + got), total - got, 0);
-        if (r > 0) {
-            got += r;
-            continue;
-        }
-        if (r == SOCKET_ERROR && A2LastSocketError() == kA2ErrWouldBlock) {
-            if (!SOCK_WaitEvent(s, 1000)) {
-                return false;
-            }
-            continue;
-        }
-        return false;
-    }
-    return true;
-}
-
 // Ported from srvmgr/srvmgr_new.cpp:209 (Sv_ProcessClientPacket).
 bool ProcessClientExtendedPacket(int16_t player_id, Packet& pack) {
     (void)pack;
@@ -424,7 +405,7 @@ int RecvServerFramed(SOCKET s, char* buf, int len, int flags) {
             return 0;
         }
 
-        if (!RecvExactServer(s, reinterpret_cast<uint8_t*>(buf + 4), 4)) {
+        if (!hat_wire::RecvExact(s, reinterpret_cast<uint8_t*>(buf + 4), 4)) {
             return -1;
         }
 
@@ -437,7 +418,7 @@ int RecvServerFramed(SOCKET s, char* buf, int len, int flags) {
             }
 
             std::vector<uint8_t> rd(static_cast<size_t>(pkt_size));
-            if (pkt_size > 0 && !RecvExactServer(s, rd.data(), pkt_size)) {
+            if (pkt_size > 0 && !hat_wire::RecvExact(s, rd.data(), pkt_size)) {
                 return -1;
             }
 
@@ -466,7 +447,7 @@ int RecvServerFramed(SOCKET s, char* buf, int len, int flags) {
             return -1;
         }
 
-        if (pkt_size > 0 && !RecvExactServer(s, reinterpret_cast<uint8_t*>(buf + 8), pkt_size)) {
+        if (pkt_size > 0 && !hat_wire::RecvExact(s, reinterpret_cast<uint8_t*>(buf + 8), pkt_size)) {
             return -1;
         }
         return pkt_size + 8;

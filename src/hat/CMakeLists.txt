@@ -38,7 +38,6 @@ set(REDHAT_LIB_SOURCES
   config.cpp
   db.cpp
   db_sqlite.cpp
-  hat2.cpp
   hat_runner.cpp
   kill_stats.cpp
   lgn.cpp
@@ -46,7 +45,6 @@ set(REDHAT_LIB_SOURCES
   login.cpp
   login_rate_limiter.cpp
   merge_items.cpp
-  packet.cpp
   relic.cpp
   server.cpp
   session.cpp

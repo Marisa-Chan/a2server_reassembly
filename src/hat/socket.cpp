@@ -6,7 +6,6 @@
 #include <cstring>
 #include <fstream>
 #include "utils.h"
-#include "hat2.h"
 
 std::string SOCK_FormatWinSockError(int32_t err) {
     return A2FormatSocketError(err);
@@ -226,13 +225,15 @@ SOCKET SOCK_Accept(SOCKET listener, sockaddr_in& addr, const char* label) {
 
 int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover)
 {
-    uint8_t* data = NULL;
-    uint32_t size;
-    packet.GetAllData(data, size);
-    int ret_code = send_msg(socket, protover, data, size, Config::SendTimeout);
-    delete[] data;
-    if(ret_code == -2) return SERR_TIMEOUT;
-    if(ret_code == -1) return SERR_CONNECTION_LOST;
+    const std::vector<uint8_t>& buf = packet.GetBuffer();
+    int32_t ret_code = hat_wire::SendMsg(socket, static_cast<int32_t>(protover),
+                                         buf.data(), buf.size(), Config::SendTimeout);
+    if (ret_code == -2) {
+        return SERR_TIMEOUT;
+    }
+    if (ret_code == -1) {
+        return SERR_CONNECTION_LOST;
+    }
     return 0;
 }
 
@@ -274,167 +275,7 @@ void SOCK_Destroy(SOCKET socket)
     A2CloseSocket(socket);
 }
 
-namespace IPFilter
-{
-    void IPAddress::FromString(std::string str)
-    {
-        uint32_t mask;
-
-        if(str.length() == 40) // uuid
-        {
-            Address = ToLower(str);
-            Addr = 0;
-            Masked = 0;
-            Mask = 0;
-            return;
-        }
-
-        std::vector<std::string> addr = Explode(str, "/");
-        if(addr.size() == 2) mask = StrToInt(addr[1]);
-        else if(addr.size() == 1) mask = 32;
-        else
-        {
-            Address = "";
-            Addr = 0;
-            Masked = 0;
-            return;
-        }
-        std::vector<std::string> at = Explode(addr[0], ".");
-        if(at.size() != 4)
-        {
-            Address = "";
-            Addr = 0;
-            Masked = 0;
-            return;
-        }
-        Addr = 0;
-        Masked = 0;
-        uint8_t oc_1 = static_cast<uint8_t>(StrToInt(at[0]));
-        uint8_t oc_2 = static_cast<uint8_t>(StrToInt(at[1]));
-        uint8_t oc_3 = static_cast<uint8_t>(StrToInt(at[2]));
-        uint8_t oc_4 = static_cast<uint8_t>(StrToInt(at[3]));
-        Addr |= oc_1;
-        Addr <<= 8;
-        Addr |= oc_2;
-        Addr <<= 8;
-        Addr |= oc_3;
-        Addr <<= 8;
-        Addr |= oc_4;
-        Address = addr[0];
-        uint32_t lmask = 0;
-        for(uint32_t i = 0; i < mask; i++)
-            lmask |= (1u << (31 - i));
-        Masked = Addr & lmask;
-        Mask = lmask;
-    }
-
-    void IPFFile::ReadIPF(std::string string, bool filename)
-    {
-        std::vector<std::string> vs;
-        if(filename)
-        {
-            std::ifstream f_temp;
-            f_temp.open(FsResolvePath(string).c_str(), std::ios::in);
-            if(!f_temp.is_open()) return;
-            std::string str;
-            while(f_temp >> str) vs.push_back(Trim(str));
-            f_temp.close();
-        }
-        else vs = Explode(string, "\n");
-        std::vector<IPFEntry> ret;
-
-        for(size_t i = 0; i < vs.size(); i++)
-        {
-            std::string str = vs[i];
-            size_t cid = str.find(";");
-            if(cid != std::string::npos)
-                str.erase(cid);
-            cid = str.find("//");
-            if(cid != std::string::npos)
-                str.erase(cid);
-            cid = str.find("#");
-            if(cid != std::string::npos)
-                str.erase(cid);
-
-            str = Trim(str);
-
-            if(str.length() < 8) continue;
-            char action = str[0];
-            str.erase(0, 1);
-            IPFEntry ent;
-            if(action == '+') ent.Action = 1;
-            else if(action == '-') ent.Action = -1;
-            else if(action == '@') ent.Action = 3;
-            else if(action == '%') ent.Action = 2;
-            else if(action == '~') ent.Action = -10;
-            else if(action == ':') ent.Action = -100;
-            else continue;
-
-            if(ent.Action > 1)
-            {
-                size_t in_adm = str.find('!');
-                if(in_adm == std::string::npos)
-                    continue;
-                std::string adm = str;
-                str.erase(0, in_adm + 1);
-                adm.erase(in_adm);
-
-                ent.Access = adm;
-            }
-
-            ent.Address.FromString(str);
-            ret.push_back(ent);
-        }
-        Entries = ret;
-    }
-
-    int IPFFile::CheckAddress(std::string addr, std::string& access)
-    {
-        IPAddress caddr;
-        caddr.FromString(addr);
-        for(std::vector<IPFEntry>::iterator it = Entries.begin(); it != Entries.end(); ++it)
-        {
-            IPFEntry& ent = (*it);
-            if(ent.Address.Masked == (caddr.Addr & ent.Address.Mask))
-            {
-                if(ent.Action > 1) access.assign(Trim(ent.Access));
-                return ent.Action;
-            }
-        }
-        return 0;
-    }
-
-    int IPFFile::CheckUUID(std::string uuid)
-    {
-        uuid = Trim(ToLower(uuid));
-        for(std::vector<IPFEntry>::iterator it = Entries.begin(); it != Entries.end(); ++it)
-        {
-            IPFEntry& ent = (*it);
-            if(ent.Address.Masked == 0 &&
-               ent.Address.Mask == 0 &&
-               ent.Address.Addr == 0 &&
-               ent.Address.Address.length() == 40)
-            {
-                if(uuid == ent.Address.Address)
-                    return ent.Action;
-            }
-        }
-        return 0;
-    }
-}
-
 void SOCK_SetBlocking(SOCKET socket, bool /*blocking*/)
 {
     A2SetNonBlocking(socket, true);
-}
-
-bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout)
-{
-    fd_set fd;
-    timeval tv;
-    FD_ZERO(&fd);
-    FD_SET(socket, &fd);
-    tv.tv_sec = static_cast<long>(timeout / 1000);
-    tv.tv_usec = static_cast<long>((timeout % 1000) * 1000);
-    return A2Select(socket, &fd, NULL, NULL, &tv) > 0;
 }

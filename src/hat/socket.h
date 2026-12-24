@@ -3,6 +3,8 @@
 
 #include <cstdint>
 #include <string>
+#include "core/hat_wire.h"
+#include "core/ip_filter.h"
 #include "core/socket_compat.h"
 #include "packet.h"
 
@@ -25,39 +27,8 @@ int SOCK_SendPacket(SOCKET socket, Packet& packet, uint32_t protover);
 int SOCK_ReceivePacket(SOCKET socket, Packet& packet, uint32_t protover);
 void SOCK_Destroy(SOCKET socket);
 void SOCK_SetBlocking(SOCKET socket, bool blocking);
-bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout);
-
-namespace IPFilter
-{
-    struct IPAddress
-    {
-        std::string Address;
-        uint32_t Addr;
-        uint32_t Masked;
-        uint32_t Mask;
-
-        void FromString(std::string str);
-    };
-
-    struct IPFEntry
-    {
-        int32_t Action;
-        std::string Access;
-        std::string UUID;
-        IPAddress Address;
-    };
-
-    struct IPFFile
-    {
-        std::vector<IPFEntry> Entries;
-
-        // +1 = explicitly allowed
-        // -1 = explicitly blocked
-        // 0 = not set in this IPF
-        int CheckAddress(std::string addr, std::string& access);
-        int CheckUUID(std::string uuid);
-        void ReadIPF(std::string string, bool filename = false);
-    };
+inline bool SOCK_WaitEvent(SOCKET socket, uint32_t timeout) {
+    return hat_wire::WaitEvent(socket, timeout);
 }
 
 #endif // SOCKET_HPP_INCLUDED
