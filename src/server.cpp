@@ -8288,6 +8288,10 @@ void Server::ProcessHatPacket(Packet* pkt) {
                         pi->CompletedCircles = completed_circles;
                         pi->Ascended = ascended;
                         pi->CollectedTreasures = collected_treasures;
+                        // JoinPlayer calculated carrying capacity before the hat supplied circle progress.
+                        if (completed_circles != 0 && joined->main_unit != nullptr) {
+                            joined->main_unit->RecalcStats();
+                        }
                     }
                 }
 #endif

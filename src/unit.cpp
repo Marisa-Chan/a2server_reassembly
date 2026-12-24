@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "director.h"
 #include <algorithm>
+#include <bitset>
 #include <stdlib.h>
 #include <cmath>
 
@@ -2867,13 +2868,23 @@ void Humanoid::RecalcStats() {
     }
 
     this->scan_range = static_cast<uint16_t>(((this->mind + this->reaction) / 25.0 + 4.0) * 256.0);
-    this->carrying_body_100g = static_cast<uint16_t>(this->body * 10 + 1);
+    int capacity_100g = this->body * 10;
 #ifdef A2TANGAR_HAT
     // replace_human_carrying_body_with_reaction hook (531A0B): circle witches carry by reaction, not body
     if (this->pOwner != nullptr && circle::Circle(this) > 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0 && (this->typeId == unit_type::hero_fighter_female || this->typeId == unit_type::hero_mage_female)) {
-        this->carrying_body_100g = static_cast<uint16_t>(this->reaction * 10 + 1);
+        capacity_100g = this->reaction * 10;
+    }
+
+    // Each completed circle adds 5% of base carrying capacity, in any order (+35% for all seven).
+    if (this->pOwner != nullptr && this->pOwner->main_unit == this) {
+        if (const PlayerInfo* pi = PI_Get(this->pOwner)) {
+            const int completed = static_cast<int>(std::bitset<7>(pi->CompletedCircles).count());
+            capacity_100g += capacity_100g * 5 * completed / 100;
+        }
     }
 #endif
+    // The speed penalty starts 100 g above the weight the character can carry.
+    this->carrying_body_100g = static_cast<int16_t>(capacity_100g + 1);
 
     this->speed = (this->reaction < 12) ? this->reaction : this->reaction / 5 + 12;
     if (this->typeId == unit_type::cavalry_a || this->typeId == unit_type::cavalry_b) { // Horse-riders, with sword and with lance.
