@@ -1886,8 +1886,10 @@ void Unit::AddCarriedWeight(int32_t delta_weight) {
 void Unit::AddHp(int16_t amount) {
     this->item_op_dirty_flags |= UNIT_UPD_HP;
     int16_t old_hp = this->hp;
-    this->hp += amount;
-    this->hp = (this->hp < this->hp_max) ? this->hp : this->hp_max;
+    // Clamp before narrowing:
+    // Drain Life with GMF_MAXDAMAGE restores up to 32767 HP
+    int32_t new_hp = this->hp + amount;
+    this->hp = (new_hp < this->hp_max) ? new_hp : this->hp_max;
     if (old_hp < 1 && this->hp > 0) {
         this->Revive();
     }
