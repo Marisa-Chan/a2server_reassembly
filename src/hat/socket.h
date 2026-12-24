@@ -5,7 +5,6 @@
 #include <string>
 #include "core/socket_compat.h"
 #include "packet.h"
-#include "serialize.h"
 
 #define SERR_NOTCREATED INVALID_SOCKET
 #define SERR_CONNECTION_LOST   100

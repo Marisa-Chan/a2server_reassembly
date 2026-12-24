@@ -30,7 +30,6 @@ else()
 endif()
 
 set(REDHAT_LIB_SOURCES
-  BinaryStream.cpp
   CCharacter.cpp
   character.cpp
   checkpoint.cpp
@@ -49,7 +48,6 @@ set(REDHAT_LIB_SOURCES
   merge_items.cpp
   packet.cpp
   relic.cpp
-  serialize.cpp
   server.cpp
   session.cpp
   shelf.cpp

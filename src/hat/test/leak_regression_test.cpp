@@ -8,14 +8,16 @@
 #include <string>
 
 #include "core/alloc_tracker.h"
-#include "../BinaryStream.h"
+#include "core/byte_stream.h"
 #include "../character.h"
 #include "../client.h"
 #include "../config.h"
-#include "../serialize.h"
 #include "../server.h"
 #include "../session.h"
 #include "../version.h"
+
+using BinaryStream = ByteStream;
+using Archive = ByteStream;
 
 SUITE(HatLeakRegressionTest) {
 

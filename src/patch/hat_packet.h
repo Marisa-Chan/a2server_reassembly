@@ -11,105 +11,15 @@
 #include <string>
 #include <vector>
 
+#include "../core/byte_stream.h"
 #include "../core/socket_compat.h"
 
 namespace tangar_hat {
 
 // ---------------------------------------------------------------- BinaryStream
 
-class BinaryStream {
-public:
-    BinaryStream() : position(0) {}
-
-    void Reset() {
-        buffer.clear();
-        position = 0;
-    }
-
-    uint32_t Seek(uint32_t pos) {
-        position = pos;
-        return position;
-    }
-
-    uint32_t GetLength() const { return (uint32_t)buffer.size(); }
-    uint32_t GetPosition() const { return position; }
-    bool EndOfStream() const { return position >= buffer.size(); }
-
-    uint8_t ReadUInt8() {
-        if (position >= buffer.size()) {
-            return 0;
-        }
-        return buffer[position++];
-    }
-
-    uint16_t ReadUInt16() {
-        uint16_t v = 0;
-        for (int i = 0; i < 2; i++) {
-            v |= (uint16_t)ReadUInt8() << (8 * i);
-        }
-        return v;
-    }
-
-    uint32_t ReadUInt32() {
-        uint32_t v = 0;
-        for (int i = 0; i < 4; i++) {
-            v |= (uint32_t)ReadUInt8() << (8 * i);
-        }
-        return v;
-    }
-
-    // string with 16-bit size + trailing NUL (almost everywhere). The NUL is
-    // part of the wire format: redhat BinaryStream::WriteString appends it
-    // unconditionally and ReadString consumes size+1 bytes.
-    std::string ReadString() {
-        uint16_t size = ReadUInt16();
-        std::string out;
-        out.reserve(size);
-        for (uint16_t i = 0; i < size; i++) {
-            out += (char)ReadUInt8();
-        }
-        ReadUInt8(); // trailing NUL terminator
-        return out;
-    }
-
-    void WriteUInt8(uint8_t v) {
-        buffer.push_back(v);
-    }
-
-    void WriteUInt16(uint16_t v) {
-        for (int i = 0; i < 2; i++) {
-            WriteUInt8((uint8_t)(v >> (8 * i)));
-        }
-    }
-
-    void WriteUInt32(uint32_t v) {
-        for (int i = 0; i < 4; i++) {
-            WriteUInt8((uint8_t)(v >> (8 * i)));
-        }
-    }
-
-    void WriteString(const std::string& what) {
-        WriteUInt16((uint16_t)what.size());
-        for (char c : what) {
-            WriteUInt8((uint8_t)c);
-        }
-        WriteUInt8(0); // trailing NUL terminator
-    }
-
-    void WriteBytes(const uint8_t* data, uint32_t size) {
-        if (data != nullptr && size > 0) {
-            this->buffer.insert(this->buffer.end(), data, data + size);
-        }
-    }
-
-    const std::vector<uint8_t>& GetBuffer() const { return buffer; }
-
-private:
-    std::vector<uint8_t> buffer;
-    uint32_t position;
-};
-
-typedef BinaryStream Packet;
+using BinaryStream = ::ByteStream;
+using Packet = ::ByteStream;
 
 // ------------------------------------------------------------------- framing
 

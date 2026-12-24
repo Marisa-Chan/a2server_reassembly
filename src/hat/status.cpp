@@ -5,7 +5,7 @@
 #include "server.h"
 #include "utils.h"
 #include <ctime>
-#include "BinaryStream.h"
+#include "core/byte_stream.h"
 
 bool st_gen = false;
 

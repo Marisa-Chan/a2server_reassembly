@@ -1,9 +1,10 @@
 #ifndef PACKET_HPP_INCLUDED
 #define PACKET_HPP_INCLUDED
 
-#include "serialize.h"
+#include "core/byte_stream.h"
 
-typedef Archive Packet;
+using Archive = ByteStream;
+typedef ByteStream Packet;
 
 extern const unsigned char key_08[0x50], key_10[0x50], key_11[0x50], key_15[0x50], key_20[0x50];
 

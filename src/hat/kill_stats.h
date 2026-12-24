@@ -2,7 +2,9 @@
 
 #include <array>
 #include <cstdint>
-#include "BinaryStream.h"
+#include "core/byte_stream.h"
+
+using BinaryStream = ByteStream;
 
 struct KillStats {
     std::array<uint8_t, 2560> by_server_id;

@@ -4,8 +4,10 @@
 #include <string>
 #include <vector>
 
-#include "BinaryStream.h"
+#include "core/byte_stream.h"
 #include "constants.h"
+
+using BinaryStream = ByteStream;
 
 struct CEffect
 {
