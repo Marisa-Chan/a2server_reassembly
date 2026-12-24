@@ -869,6 +869,7 @@ void CSackPropsDlg::OnRemoveMagic() {
     if (sel != -1 && this->sack_ptr->effect_indices[sel] != 0) {
         int32_t eff_idx = static_cast<int32_t>(this->sack_ptr->effect_indices[sel]) - 1;
         this->sack_ptr->effect_indices[sel] = 0;
+        delete (*this->effects_ptr)[eff_idx];
         this->effects_ptr->RemoveAt(eff_idx);
 
         for (int32_t i = eff_idx; i < this->effects_ptr->GetSize(); i++) {

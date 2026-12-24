@@ -2212,6 +2212,7 @@ void MapDataBase::SaveMap(const char* filename) {
         if (eff->x == 0 || eff->sack_ptr != nullptr || eff->spell_id != 0) {
             bh.data_size += 0x1A + static_cast<uint32_t>(eff->sub_items.GetSize()) * 6;
         } else {
+            delete eff;
             this->effects.RemoveAt(i);
             for (int32_t j = i; j < this->effects.GetSize(); ++j) {
                 EffectData* e2 = this->effects[j];
