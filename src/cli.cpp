@@ -374,6 +374,9 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
     if (k == "a1_interface" || k == "a1-interface") {
         return parse_a1_bool(&out->a1_interface, "-a1_interface");
     }
+    if (k == "a1_windows" || k == "a1-windows") {
+        return parse_a1_bool(&out->a1_windows, "-a1_windows");
+    }
     if (k == "a1_menu" || k == "a1-menu") {
         return parse_a1_bool(&out->a1_menu, "-a1_menu");
     }
@@ -641,7 +644,8 @@ void PrintCliUsage(FILE* stream) {
         "  -original_menu             Use the original retail main menu\n"
         "  -a1_style                  Enable all Allods 1 look-and-feel options (global preset)\n"
         "  -a1_cursors[=true|false]   Use Allods 1 mouse pointers\n"
-        "  -a1_interface[=true|false] Use Allods 1 HUD, dialogs, tavern & chargen chrome\n"
+        "  -a1_interface[=true|false] Use Allods 1 HUD, shop, tavern & chargen chrome\n"
+        "  -a1_windows[=true|false]   Use Allods 1 in-game windows & dialogs (Esc/settings/popups)\n"
         "  -a1_menu[=true|false]      Use Allods 1 retail ring main menu\n"
         "  -a1_terrain[=true|false]   Use Allods 1 sand & water terrain tiles\n"
         "  -a1_sfx[=true|false]       Use Allods 1 non-voice SFX\n"

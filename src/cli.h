@@ -42,6 +42,7 @@ struct CliOptions {
     bool a1_style = false;          // -a1_style, --a1-style (master preset)
     int8_t a1_cursors = -1;         // -a1_cursors[=true|false] (-1 = unset)
     int8_t a1_interface = -1;       // -a1_interface[=true|false]
+    int8_t a1_windows = -1;         // -a1_windows[=true|false]
     int8_t a1_menu = -1;            // -a1_menu[=true|false]
     int8_t a1_terrain = -1;         // -a1_terrain[=true|false]
     int8_t a1_sfx = -1;             // -a1_sfx[=true|false]

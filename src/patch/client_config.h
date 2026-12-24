@@ -67,6 +67,7 @@ extern bool a1_style;
 bool IsA1Style();
 bool IsA1Cursors();
 bool IsA1Interface();
+bool IsA1Windows();
 bool IsA1Menu();
 bool IsA1Terrain();
 bool IsA1Sfx();

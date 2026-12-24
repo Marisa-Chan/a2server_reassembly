@@ -47,6 +47,7 @@ bool original_menu = false;
 bool a1_style = false;
 static int8_t cfg_a1_cursors = 1;
 static int8_t cfg_a1_interface = 1;
+static int8_t cfg_a1_windows = -1;
 static int8_t cfg_a1_menu = 1;
 static int8_t cfg_a1_terrain = -1;
 static int8_t cfg_a1_sfx = -1;
@@ -239,6 +240,8 @@ void Parse2x(std::ifstream& f) {
             cfg_a1_cursors = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
         } else if (cmd[0] == "a1_interface") {
             cfg_a1_interface = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if (cmd[0] == "a1_windows") {
+            cfg_a1_windows = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
         } else if (cmd[0] == "a1_menu") {
             cfg_a1_menu = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
         } else if (cmd[0] == "a1_terrain") {
@@ -313,6 +316,8 @@ void Parse1x(std::ifstream& f) {
             cfg_a1_cursors = StrToBool(val) ? 1 : 0;
         } else if (prm == "a1_interface") {
             cfg_a1_interface = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_windows") {
+            cfg_a1_windows = StrToBool(val) ? 1 : 0;
         } else if (prm == "a1_menu") {
             cfg_a1_menu = StrToBool(val) ? 1 : 0;
         } else if (prm == "a1_terrain") {
@@ -366,6 +371,10 @@ bool IsA1Cursors() {
 
 bool IsA1Interface() {
     return ResolveA1Flag(g_Cli.a1_interface, cfg_a1_interface);
+}
+
+bool IsA1Windows() {
+    return ResolveA1Flag(g_Cli.a1_windows, cfg_a1_windows);
 }
 
 bool IsA1Menu() {

@@ -252,6 +252,11 @@ static bool ShouldUseA1Override(const char* path) {
     if (starts_with("graphics/terrain/")) {
         return tangar_cfg::IsA1Terrain();
     }
+    if (norm == "graphics/interface/lm.256" ||
+        norm == "graphics/interface/scrlbars.256" ||
+        norm == "graphics/interface/radiob.256") {
+        return tangar_cfg::IsA1Windows();
+    }
     if (starts_with("graphics/interface/") ||
         starts_with("locale/ru/graphics/chrgen/") ||
         starts_with("locale/en/graphics/chrgen/") ||
