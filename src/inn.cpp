@@ -1623,6 +1623,19 @@ void Inn::RemoveUnit(Humanoid* humanoid, int32_t id) {
                     Unit* new_unit = new Unit(GetGameDataRes().monsters[monster_index].name);
 
                     if (new_unit != nullptr) {
+#ifdef A2TANGAR_HAT
+                        // Cap only the recruited ally. Wild monsters of the same type keep their original resistances.
+                        // Resistance cap by server: 10 on #1, 20 on #2, 30 on #3, 40 on #4, 50 on #5 and above.
+                        const int server_id = g_Director->config.ServerID;
+                        const uint8_t max_resist = (server_id >= EASY && server_id < HARD) ? server_id * 10 : 50;
+
+                        // Slots 1-5 hold the five weapon types and five magic spheres.
+                        auto& resists = new_unit->protections;
+                        for (int i = 1; i <= 5; ++i) {
+                            resists.weapon_protections[i] = std::min<uint8_t>(resists.weapon_protections[i], max_resist);
+                            resists.magic_protections[i] = std::min<int16_t>(resists.magic_protections[i], max_resist);
+                        }
+#endif
                         uint8_t y = humanoid->position->GetY();
                         uint8_t x = humanoid->position->GetX();
                         int placed = new_unit->PlaceOnMap(x, y, 5);
