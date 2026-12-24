@@ -13,7 +13,7 @@
 #include "thresholds.h"
 #include "update_character.h"
 
-#include "sha1.h"
+#include "core/sha1.h"
 
 #include <cinttypes>
 #include <cstring>
@@ -26,12 +26,9 @@ std::string Login_MakePassword(std::string password)
 {
     //Printf("Login_MakePassword()\n");
     if(!Config::UseSHA1) return password;
-    static unsigned char hash[20];
-    static char hexstring[41];
-    hexstring[40] = 0;
-    sha1::calc(password.c_str(), password.length(), hash);
-    sha1::toHexString(hash, hexstring);
-    return std::string(hexstring);
+    uint8_t hash[20];
+    sha1::Calc(password.c_str(), password.length(), hash);
+    return sha1::ToHexString(hash);
 }
 
 bool Login_UnlockOne(std::string login)

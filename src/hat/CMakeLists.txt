@@ -32,7 +32,6 @@ endif()
 set(REDHAT_LIB_SOURCES
   BinaryStream.cpp
   CCharacter.cpp
-  CRC_32.cpp
   character.cpp
   checkpoint.cpp
   circle.cpp
@@ -53,7 +52,6 @@ set(REDHAT_LIB_SOURCES
   serialize.cpp
   server.cpp
   session.cpp
-  sha1.cpp
   shelf.cpp
   socket.cpp
   sql.cpp

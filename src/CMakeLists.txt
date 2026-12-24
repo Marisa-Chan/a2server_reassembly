@@ -91,6 +91,7 @@ add_library(a2core STATIC
   core/fs_util.cpp
   core/netlog.cpp
   core/parse_util.cpp
+  core/sha1.cpp
   core/thresholds.cpp
 )
 add_dependencies(a2core gen_build_version)

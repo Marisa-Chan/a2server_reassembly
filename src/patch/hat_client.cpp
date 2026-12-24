@@ -25,7 +25,9 @@
 #include <wininet.h>
 #endif
 
-#include "../core/sync_event.h"
+#include "core/crc32.h"
+#include "core/sha1.h"
+#include "core/sync_event.h"
 
 #include "client_config.h"
 #include "config_new.h"
@@ -45,207 +47,6 @@
 namespace tangar_client {
 
 namespace {
-
-// ------------------------------------------------------------------- SHA-1
-// FIPS-180-1 SHA-1 (ported from a2mgr/lib/sha1.cpp)
-
-struct Sha1Context {
-    uint32_t total[2];
-    uint32_t state[5];
-    uint8_t buffer[64];
-};
-
-uint32_t ReadBe32(const uint8_t* b, size_t i) {
-    return (static_cast<uint32_t>(b[i]) << 24)
-         | (static_cast<uint32_t>(b[i + 1]) << 16)
-         | (static_cast<uint32_t>(b[i + 2]) << 8)
-         | (static_cast<uint32_t>(b[i + 3]));
-}
-
-void WriteBe32(uint32_t n, uint8_t* b, size_t i) {
-    b[i]     = static_cast<uint8_t>(n >> 24);
-    b[i + 1] = static_cast<uint8_t>(n >> 16);
-    b[i + 2] = static_cast<uint8_t>(n >> 8);
-    b[i + 3] = static_cast<uint8_t>(n);
-}
-
-uint32_t Rol32(uint32_t x, int n) {
-    return (x << n) | (x >> (32 - n));
-}
-
-void Sha1Starts(Sha1Context* ctx) {
-    ctx->total[0] = 0;
-    ctx->total[1] = 0;
-    ctx->state[0] = 0x67452301u;
-    ctx->state[1] = 0xEFCDAB89u;
-    ctx->state[2] = 0x98BADCFEu;
-    ctx->state[3] = 0x10325476u;
-    ctx->state[4] = 0xC3D2E1F0u;
-}
-
-void Sha1Process(Sha1Context* ctx, const uint8_t data[64]) {
-    uint32_t w[80];
-    for (int i = 0; i < 16; i++) {
-        w[i] = ReadBe32(data, static_cast<size_t>(i) * 4);
-    }
-    for (int i = 16; i < 80; i++) {
-        w[i] = Rol32(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
-    }
-
-    uint32_t a = ctx->state[0];
-    uint32_t b = ctx->state[1];
-    uint32_t c = ctx->state[2];
-    uint32_t d = ctx->state[3];
-    uint32_t e = ctx->state[4];
-
-    for (int i = 0; i < 80; i++) {
-        uint32_t f = 0;
-        uint32_t k = 0;
-        if (i < 20) {
-            f = d ^ (b & (c ^ d));
-            k = 0x5A827999u;
-        } else if (i < 40) {
-            f = b ^ c ^ d;
-            k = 0x6ED9EBA1u;
-        } else if (i < 60) {
-            f = (b & c) | (d & (b | c));
-            k = 0x8F1BBCDCu;
-        } else {
-            f = b ^ c ^ d;
-            k = 0xCA62C1D6u;
-        }
-        uint32_t temp = Rol32(a, 5) + f + e + k + w[i];
-        e = d;
-        d = c;
-        c = Rol32(b, 30);
-        b = a;
-        a = temp;
-    }
-
-    ctx->state[0] += a;
-    ctx->state[1] += b;
-    ctx->state[2] += c;
-    ctx->state[3] += d;
-    ctx->state[4] += e;
-}
-
-void Sha1Update(Sha1Context* ctx, const uint8_t* input, size_t ilen) {
-    if (ilen == 0) {
-        return;
-    }
-
-    uint32_t left = ctx->total[0] & 0x3Fu;
-    size_t fill = 64 - left;
-
-    ctx->total[0] += static_cast<uint32_t>(ilen);
-    if (ctx->total[0] < static_cast<uint32_t>(ilen)) {
-        ctx->total[1]++;
-    }
-
-    if (left != 0 && ilen >= fill) {
-        memcpy(ctx->buffer + left, input, fill);
-        Sha1Process(ctx, ctx->buffer);
-        input += fill;
-        ilen -= fill;
-        left = 0;
-    }
-
-    while (ilen >= 64) {
-        Sha1Process(ctx, input);
-        input += 64;
-        ilen -= 64;
-    }
-
-    if (ilen > 0) {
-        memcpy(ctx->buffer + left, input, ilen);
-    }
-}
-
-void Sha1Finish(Sha1Context* ctx, uint8_t output[20]) {
-    static const uint8_t padding[64] = { 0x80 };
-    uint32_t high = (ctx->total[0] >> 29) | (ctx->total[1] << 3);
-    uint32_t low = (ctx->total[0] << 3);
-
-    uint8_t msglen[8];
-    WriteBe32(high, msglen, 0);
-    WriteBe32(low, msglen, 4);
-
-    uint32_t last = ctx->total[0] & 0x3Fu;
-    uint32_t padn = (last < 56) ? (56 - last) : (120 - last);
-
-    Sha1Update(ctx, padding, padn);
-    Sha1Update(ctx, msglen, 8);
-
-    for (int i = 0; i < 5; i++) {
-        WriteBe32(ctx->state[i], output, static_cast<size_t>(i) * 4);
-    }
-}
-
-void ComputeSha1(const uint8_t* input, size_t ilen, uint8_t output[20]) {
-    Sha1Context ctx;
-    Sha1Starts(&ctx);
-    Sha1Update(&ctx, input, ilen);
-    Sha1Finish(&ctx, output);
-    memset(&ctx, 0, sizeof(ctx));
-}
-
-bool ComputeSha1File(const char* path, uint8_t output[20]) {
-    FILE* f = nullptr;
-    if (fopen_s(&f, path, "rb") != 0 || f == nullptr) {
-        memset(output, 0, 20);
-        return false;
-    }
-
-    Sha1Context ctx;
-    Sha1Starts(&ctx);
-
-    uint8_t buf[4096];
-    size_t n = 0;
-    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
-        Sha1Update(&ctx, buf, n);
-    }
-
-    bool ok = (ferror(f) == 0);
-    fclose(f);
-
-    if (!ok) {
-        memset(output, 0, 20);
-        return false;
-    }
-
-    Sha1Finish(&ctx, output);
-    memset(&ctx, 0, sizeof(ctx));
-    return true;
-}
-
-// ------------------------------------------------------------------ CRC-32
-// IEEE 802.3 CRC-32 (ported from a2mgr/CRC_32.cpp)
-
-uint32_t CalcCrc32(const void* data, size_t size) {
-    if (data == nullptr || size == 0) {
-        return 0;
-    }
-
-    static uint32_t table[256];
-    static bool table_ready = false;
-    if (!table_ready) {
-        for (uint32_t i = 0; i < 256; i++) {
-            uint32_t c = i;
-            for (int j = 0; j < 8; j++) {
-                c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
-            }
-            table[i] = c;
-        }
-        table_ready = true;
-    }
-
-    uint32_t crc = 0xFFFFFFFFu;
-    const uint8_t* p = static_cast<const uint8_t*>(data);
-    for (size_t i = 0; i < size; i++) {
-        crc = (crc >> 8) ^ table[(crc & 0xFFu) ^ p[i]];
-    }
-    return crc ^ 0xFFFFFFFFu;
-}
 
 // --------------------------------------------------------- File fingerprints state
 
@@ -338,19 +139,19 @@ void EnsureFileHashes() {
     char exe_path[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1);
 
-    ComputeSha1File(exe_path, g_sha1_exe);
+    sha1::CalcFile(exe_path, g_sha1_exe);
 
     // We don't have `a2mgr.dll`.
     for (int i = 0; i < sizeof(g_sha1_dll); i++) {
         g_sha1_dll[i] = 0;
     }
-    ComputeSha1File("patch.res", g_sha1_patch_res);
-    ComputeSha1File("world.res", g_sha1_world_res);
+    sha1::CalcFile("patch.res", g_sha1_patch_res);
+    sha1::CalcFile("world.res", g_sha1_world_res);
 
     char tmp_uid[64] = {};
     HANDLE vol_handle = FindFirstVolumeA(tmp_uid, sizeof(tmp_uid));
     if (vol_handle != INVALID_HANDLE_VALUE && vol_handle != nullptr) {
-        ComputeSha1(reinterpret_cast<const uint8_t*>(tmp_uid), strlen(tmp_uid), g_sha1_uuid);
+        sha1::Calc(tmp_uid, strlen(tmp_uid), g_sha1_uuid);
         FindVolumeClose(vol_handle);
     } else {
         memset(g_sha1_uuid, 0, sizeof(g_sha1_uuid));
@@ -801,16 +602,6 @@ bool NormalizeSha40(const std::string& in, std::string* out) {
     return true;
 }
 
-std::string DigestToHex(const uint8_t digest[20]) {
-    static const char kHex[] = "0123456789abcdef";
-    std::string out(40, '0');
-    for (size_t i = 0; i < 20; i++) {
-        out[i * 2] = kHex[(digest[i] >> 4) & 0x0Fu];
-        out[i * 2 + 1] = kHex[digest[i] & 0x0Fu];
-    }
-    return out;
-}
-
 // Computes Git's blob object SHA-1: SHA1("blob <filesize>\0" + raw_bytes).
 bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
     HANDLE hf = CreateFileA(
@@ -832,8 +623,8 @@ bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
     }
     uint64_t file_size = static_cast<uint64_t>(file_size_li.QuadPart);
 
-    Sha1Context ctx;
-    Sha1Starts(&ctx);
+    sha1::Context ctx;
+    sha1::Init(&ctx);
 
     char hdr[64];
     int hdr_len = snprintf(hdr, sizeof(hdr), "blob %llu", static_cast<unsigned long long>(file_size));
@@ -841,7 +632,7 @@ bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
         CloseHandle(hf);
         return false;
     }
-    Sha1Update(&ctx, reinterpret_cast<const uint8_t*>(hdr), static_cast<size_t>(hdr_len) + 1);
+    sha1::Update(&ctx, hdr, static_cast<size_t>(hdr_len) + 1);
 
     std::vector<uint8_t> buf(65536);
     uint64_t total_read = 0;
@@ -854,7 +645,7 @@ bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
             ok = false;
             break;
         }
-        Sha1Update(&ctx, buf.data(), got);
+        sha1::Update(&ctx, buf.data(), got);
         total_read += got;
     }
     CloseHandle(hf);
@@ -864,8 +655,8 @@ bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
     }
 
     uint8_t digest[20] = {};
-    Sha1Finish(&ctx, digest);
-    *out_hex = DigestToHex(digest);
+    sha1::Finish(&ctx, digest);
+    *out_hex = sha1::ToHexString(digest);
     return true;
 }
 

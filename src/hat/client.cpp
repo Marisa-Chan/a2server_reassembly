@@ -20,7 +20,7 @@
 #include "server.h"
 #include "character.h"
 
-#include "CRC_32.h"
+#include "core/crc32.h"
 #include "core/netlog.h"
 
 std::vector<Client*> Clients;
@@ -528,8 +528,7 @@ bool CL_Login(Client* conn, Packet& pack)
         for(int i = 0; i < 5; i++)
             *(uint32_t*)(prc_uuid + i * 4) ^= net_key;
 
-        CRC_32 crc;
-        uint32_t prc_uuid_crc = crc.CalcCRC(prc_uuid, 20);
+        uint32_t prc_uuid_crc = CalcCrc32(prc_uuid, 20);
 
         uint32_t prc_uuid_crc_original = *(uint32_t*)(datatmp + 0x2C) ^ net_key;
         if(prc_uuid_crc_original != prc_uuid_crc)
