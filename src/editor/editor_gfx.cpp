@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "core/gfx_blit.h"
 #include "file.h"
 
 IMPLEMENT_DYNAMIC(CGamePalette, CObject)
@@ -253,51 +254,22 @@ void SetClipRect(int32_t l, int32_t t, int32_t r, int32_t b) {
     g_clipRect.bottom = b;
 }
 
+static gfx_blit::Surface CurrentSurface() {
+    return {g_selDrawBitmap.lpSurface, g_selDrawBitmap.lPitch};
+}
+
+static gfx_blit::Clip CurrentClip() {
+    return {g_clipRect.left, g_clipRect.top, g_clipRect.right, g_clipRect.bottom};
+}
+
 // editor: 406510
 void BlitBmp64k(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint16_t* src, int32_t sw, int32_t sh) {
+    if (src == nullptr || g_selDrawBitmap.lpSurface == nullptr) {
+        return;
+    }
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
-
-    if (src == nullptr || g_selDrawBitmap.lpSurface == nullptr || sw <= 0 || sh <= 0) {
-        return;
-    }
-    if (sx0 < 0) {
-        dx -= sx0;
-        w += sx0;
-        sx0 = 0;
-    }
-    if (sy0 < 0) {
-        dy -= sy0;
-        h += sy0;
-        sy0 = 0;
-    }
-
-    if (dx < g_clipRect.left) {
-        w += dx - g_clipRect.left;
-        sx0 += g_clipRect.left - dx;
-        dx = g_clipRect.left;
-    }
-    if (dy < g_clipRect.top) {
-        h += dy - g_clipRect.top;
-        sy0 += g_clipRect.top - dy;
-        dy = g_clipRect.top;
-    }
-    if (dx + w >= g_clipRect.right) {
-        w = g_clipRect.right - dx;
-    }
-    if (dy + h >= g_clipRect.bottom) {
-        h = g_clipRect.bottom - dy;
-    }
-    if (sx0 >= sw || sy0 >= sh) {
-        return;
-    }
-    if (sx0 + w > sw) {
-        w = sw - sx0;
-    }
-    if (sy0 + h > sh) {
-        h = sh - sy0;
-    }
-    if (w <= 0 || h <= 0) {
+    if (!gfx_blit::ClipRect(dx, dy, sx0, sy0, w, h, CurrentClip(), sw, sh, true)) {
         return;
     }
 
@@ -313,49 +285,12 @@ void BlitBmp64k(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, i
 
 // editor: 406610
 void BlitBmp64kMasked(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint16_t* src, int32_t sw, int32_t sh) {
+    if (src == nullptr || g_selDrawBitmap.lpSurface == nullptr) {
+        return;
+    }
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
-
-    if (src == nullptr || g_selDrawBitmap.lpSurface == nullptr || sw <= 0 || sh <= 0) {
-        return;
-    }
-    if (sx0 < 0) {
-        dx -= sx0;
-        w += sx0;
-        sx0 = 0;
-    }
-    if (sy0 < 0) {
-        dy -= sy0;
-        h += sy0;
-        sy0 = 0;
-    }
-
-    if (dx < g_clipRect.left) {
-        w += dx - g_clipRect.left;
-        sx0 += g_clipRect.left - dx;
-        dx = g_clipRect.left;
-    }
-    if (dy < g_clipRect.top) {
-        h += dy - g_clipRect.top;
-        sy0 += g_clipRect.top - dy;
-        dy = g_clipRect.top;
-    }
-    if (dx + w >= g_clipRect.right) {
-        w = g_clipRect.right - dx;
-    }
-    if (dy + h >= g_clipRect.bottom) {
-        h = g_clipRect.bottom - dy;
-    }
-    if (sx0 >= sw || sy0 >= sh) {
-        return;
-    }
-    if (sx0 + w > sw) {
-        w = sw - sx0;
-    }
-    if (sy0 + h > sh) {
-        h = sh - sy0;
-    }
-    if (w <= 0 || h <= 0) {
+    if (!gfx_blit::ClipRect(dx, dy, sx0, sy0, w, h, CurrentClip(), sw, sh, true)) {
         return;
     }
 
@@ -375,27 +310,10 @@ void BlitBmp64kMasked(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t 
 }
 
 // editor: 406730
-void BlitBmp256(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint8_t* src, int32_t sw, int32_t /*sh*/, const uint16_t* pal) {
+void BlitBmp256(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint8_t* src, int32_t sw, int32_t sh, const uint16_t* pal) {
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
-
-    if (dx < g_clipRect.left) {
-        w += dx - g_clipRect.left;
-        sx0 += g_clipRect.left - dx;
-        dx = g_clipRect.left;
-    }
-    if (dy < g_clipRect.top) {
-        h += dy - g_clipRect.top;
-        sy0 += g_clipRect.top - dy;
-        dy = g_clipRect.top;
-    }
-    if (dx + w >= g_clipRect.right) {
-        w = g_clipRect.right - dx;
-    }
-    if (dy + h >= g_clipRect.bottom) {
-        h = g_clipRect.bottom - dy;
-    }
-    if (w <= 0 || h <= 0) {
+    if (!gfx_blit::ClipRect(dx, dy, sx0, sy0, w, h, CurrentClip(), sw, sh, false)) {
         return;
     }
 
@@ -416,24 +334,7 @@ void BlitBmp256(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, i
 void BlitBmp256Add(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1, int32_t sy1, const uint8_t* src, int32_t sw, int32_t sh, const uint16_t* pal) {
     int32_t w = sx1 - sx0;
     int32_t h = sy1 - sy0;
-
-    if (dx < g_clipRect.left) {
-        w += dx - g_clipRect.left;
-        sx0 += g_clipRect.left - dx;
-        dx = g_clipRect.left;
-    }
-    if (dy < g_clipRect.top) {
-        h += dy - g_clipRect.top;
-        sy0 += g_clipRect.top - dy;
-        dy = g_clipRect.top;
-    }
-    if (dx + w >= g_clipRect.right) {
-        w = g_clipRect.right - dx;
-    }
-    if (dy + h >= g_clipRect.bottom) {
-        h = g_clipRect.bottom - dy;
-    }
-    if (w <= 0 || h <= 0) {
+    if (!gfx_blit::ClipRect(dx, dy, sx0, sy0, w, h, CurrentClip(), sw, sh, false)) {
         return;
     }
 
@@ -452,500 +353,75 @@ void BlitBmp256Add(int32_t dx, int32_t dy, int32_t sx0, int32_t sy0, int32_t sx1
 
 // editor: 406a10
 void BlitRle4(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
-    int32_t cur_y = y;
-    int32_t cur_x = x;
-    uint8_t* row_ptr = static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + x * 2;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(row_ptr);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                data += count;
-                int32_t adv = count * 2;
-                if ((data[-1] & 0xF0) == 0) {
-                    adv--;
-                }
-                cur_x += adv;
-                dst += adv;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    uint8_t px = *data++;
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = pal[px & 0x0F];
-                    }
-                    cur_x++;
-                    dst++;
-                    if ((px & 0xF0) == 0) {
-                        break;
-                    }
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = pal[px >> 4];
-                    }
-                    cur_x++;
-                    dst++;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch);
-        } else {
-            cur_x += count;
-            dst += count;
-        }
-
-        if (cur_x - x >= w) {
-            cur_x = x;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) - w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+    gfx_blit::BlitRle4(CurrentSurface(), CurrentClip(), x, y, w, h, data, pal);
 }
 
 // editor: 406c80
 void BlitRle8(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
-    int32_t cur_y = y;
-    int32_t cur_x = x;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + x * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                data += count;
-                dst += count;
-                cur_x += count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    uint8_t idx = *data++;
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = pal[idx];
-                    }
-                    dst++;
-                    cur_x++;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch);
-        } else {
-            dst += count;
-            cur_x += count;
-        }
-
-        if (cur_x - x >= w) {
-            cur_x = x;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) - w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+    gfx_blit::BlitRle8Pixels<false>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [pal](uint16_t* dst, uint8_t idx) {
+        *dst = pal[idx];
+    });
 }
 
 // editor: 406ec0
 void BlitRle8Blend(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
-    int32_t cur_y = y;
-    int32_t cur_x = x;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + x * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                data += count;
-                dst += count;
-                cur_x += count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    uint8_t idx = *data++;
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = static_cast<uint16_t>(((pal[idx] >> 1) & g_HalfMask) + ((*dst >> 1) & g_HalfMask));
-                    }
-                    dst++;
-                    cur_x++;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch);
-        } else {
-            dst += count;
-            cur_x += count;
-        }
-
-        if (cur_x - x >= w) {
-            cur_x = x;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) - w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+    gfx_blit::BlitRle8Pixels<false>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [pal](uint16_t* dst, uint8_t idx) {
+        *dst = static_cast<uint16_t>(((pal[idx] >> 1) & g_HalfMask) + ((*dst >> 1) & g_HalfMask));
+    });
 }
 
 // editor: 4070f0
 void BlitRle8Bright(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
     const uint16_t* lut = g_BrightLut + blevel * g_BrightStride;
-    int32_t cur_y = y;
-    int32_t cur_x = x;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + x * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            data += count;
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                dst += count;
-                cur_x += count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = lut[*dst];
-                    }
-                    dst++;
-                    cur_x++;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch);
-        } else {
-            dst += count;
-            cur_x += count;
+    gfx_blit::BlitRle8Span<false>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [lut](uint16_t* dst, int32_t count) {
+        for (int32_t i = 0; i < count; ++i) {
+            dst[i] = lut[dst[i]];
         }
-
-        if (cur_x - x >= w) {
-            cur_x = x;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) - w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+    });
 }
 
 // editor: 407310
 void BlitRle8Shadow(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel, int32_t tilt) {
     const uint16_t* lut = g_BrightLut + blevel * g_BrightStride;
-    int32_t shift_x = (h * tilt) / 65536;
-    int32_t abs_shift = (shift_x < 0) ? -shift_x : shift_x;
-
-    if (x - abs_shift >= g_clipRect.right || x + abs_shift + w <= g_clipRect.left || y >= g_clipRect.bottom || y + h <= g_clipRect.top) {
-        return;
-    }
-
-    int32_t cur_y = y;
-    int32_t cur_x = x;
-    int32_t frac = 0;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + (x + shift_x) * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            data += count;
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                dst += count;
-                cur_x += count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    int32_t sx = cur_x + shift_x;
-                    if (sx >= g_clipRect.left && sx < g_clipRect.right) {
-                        *dst = lut[*dst];
-                    }
-                    dst++;
-                    cur_x++;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            int32_t sum = frac + count * tilt;
-            int32_t delta = sum >> 16;
-            frac = sum - (delta << 16);
-            shift_x -= delta;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch - delta * 2);
-            h -= count;
-        } else {
-            dst += count;
-            cur_x += count;
+    gfx_blit::BlitRle8TiltSpan<false>(CurrentSurface(), CurrentClip(), x, y, w, h, data, tilt, [lut](uint16_t* dst, int32_t count) {
+        for (int32_t i = 0; i < count; ++i) {
+            dst[i] = lut[dst[i]];
         }
-
-        if (cur_x - x >= w) {
-            int32_t sum = frac + tilt;
-            int32_t delta = sum >> 16;
-            frac = sum - (delta << 16);
-            shift_x -= delta;
-            cur_x = x;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) - w * 2 + g_selDrawBitmap.lPitch - delta * 2);
-            cur_y++;
-            h--;
-        }
-    }
+    });
 }
 
 // editor: 407600
 void BlitRle8FlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
-    int32_t cur_y = y;
-    int32_t cur_x = x + w - 1;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + cur_x * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                data += count;
-                dst -= count;
-                cur_x -= count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    uint8_t idx = *data++;
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = pal[idx];
-                    }
-                    dst--;
-                    cur_x--;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch);
-        } else {
-            dst -= count;
-            cur_x -= count;
-        }
-
-        if (cur_x < x) {
-            cur_x = x + w - 1;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+    gfx_blit::BlitRle8Pixels<true>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [pal](uint16_t* dst, uint8_t idx) {
+        *dst = pal[idx];
+    });
 }
 
 // editor: 407860
 void BlitRle8BlendFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, const uint16_t* pal) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
-    int32_t cur_y = y;
-    int32_t cur_x = x + w - 1;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + cur_x * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                data += count;
-                dst -= count;
-                cur_x -= count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    uint8_t idx = *data++;
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = static_cast<uint16_t>(((pal[idx] >> 1) & g_HalfMask) + ((*dst >> 1) & g_HalfMask));
-                    }
-                    dst--;
-                    cur_x--;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch);
-        } else {
-            dst -= count;
-            cur_x -= count;
-        }
-
-        if (cur_x < x) {
-            cur_x = x + w - 1;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+    gfx_blit::BlitRle8Pixels<true>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [pal](uint16_t* dst, uint8_t idx) {
+        *dst = static_cast<uint16_t>(((pal[idx] >> 1) & g_HalfMask) + ((*dst >> 1) & g_HalfMask));
+    });
 }
 
 // editor: 407ab0
 void BlitRle8BrightFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
     const uint16_t* lut = g_BrightLut + blevel * g_BrightStride;
-    int32_t cur_y = y;
-    int32_t cur_x = x + w - 1;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + cur_x * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            data += count;
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                dst -= count;
-                cur_x -= count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        *dst = lut[*dst];
-                    }
-                    dst--;
-                    cur_x--;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch);
-        } else {
-            dst -= count;
-            cur_x -= count;
+    gfx_blit::BlitRle8Span<true>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [lut](uint16_t* dst, int32_t count) {
+        for (int32_t i = 0; i < count; ++i) {
+            dst[i] = lut[dst[i]];
         }
-
-        if (cur_x < x) {
-            cur_x = x + w - 1;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+    });
 }
 
 // editor: 407cf0
 void BlitRle8ShadowFlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* data, int32_t blevel, int32_t tilt) {
     const uint16_t* lut = g_BrightLut + blevel * g_BrightStride;
-    int32_t shift_x = (h * tilt) / 65536;
-    int32_t abs_shift = (shift_x < 0) ? -shift_x : shift_x;
-
-    if (x - abs_shift >= g_clipRect.right || x + abs_shift + w <= g_clipRect.left || y >= g_clipRect.bottom || y + h <= g_clipRect.top) {
-        return;
-    }
-
-    int32_t cur_y = y;
-    int32_t cur_x = x + w - 1;
-    int32_t frac = 0;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + (cur_x + shift_x) * 2);
-
-    while (h > 0) {
-        uint8_t cmd = *data++;
-        uint8_t op = cmd & 0xC0;
-        int32_t count = cmd & 0x3F;
-
-        if (op == 0x00) {
-            data += count;
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                dst -= count;
-                cur_x -= count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    int32_t sx = cur_x + shift_x;
-                    if (sx >= g_clipRect.left && sx < g_clipRect.right) {
-                        *dst = lut[*dst];
-                    }
-                    dst--;
-                    cur_x--;
-                }
-            }
-        } else if (op == 0x40) {
-            cur_y += count;
-            if (h <= count) {
-                return;
-            }
-            int32_t sum = frac + count * tilt;
-            int32_t delta = sum >> 16;
-            frac = sum - (delta << 16);
-            shift_x -= delta;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + count * g_selDrawBitmap.lPitch - delta * 2);
-            h -= count;
-        } else {
-            dst -= count;
-            cur_x -= count;
+    gfx_blit::BlitRle8TiltSpan<true>(CurrentSurface(), CurrentClip(), x, y, w, h, data, tilt, [lut](uint16_t* dst, int32_t count) {
+        for (int32_t i = 0; i < count; ++i) {
+            dst[i] = lut[dst[i]];
         }
-
-        if (cur_x < x) {
-            int32_t sum = frac + tilt;
-            int32_t delta = sum >> 16;
-            frac = sum - (delta << 16);
-            shift_x -= delta;
-            cur_x = x + w - 1;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + w * 2 + g_selDrawBitmap.lPitch - delta * 2);
-            cur_y++;
-            h--;
-        }
-    }
+    });
 }
 
 // editor: 407ff0
@@ -1173,120 +649,32 @@ void DrawSlopeTile(int32_t x0, int32_t x1, int32_t y_tl, int32_t y_tr, int32_t y
 
 // editor: 408720
 void BlitRle16(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t* data, const uint16_t* pal) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
     const uint16_t* lut_base = g_BrightLut + g_BrightStride;
-    int32_t cur_y = y;
-    int32_t cur_x = x;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + x * 2);
-
-    while (h > 0) {
-        uint16_t cmd = *data++;
-        if ((cmd & 0x4000) != 0) {
-            int32_t skip_y = cmd & 0x3FFF;
-            cur_y += skip_y;
-            if (h <= skip_y) {
-                return;
-            }
-            h -= skip_y;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + skip_y * g_selDrawBitmap.lPitch);
-        } else if ((cmd & 0x8000) != 0) {
-            int32_t skip_x = cmd & 0x3FFF;
-            dst += skip_x;
-            cur_x += skip_x;
+    gfx_blit::BlitRle16<false>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [pal, lut_base](uint16_t* dst, uint16_t px) {
+        uint16_t fg = pal[px >> 1];
+        uint16_t bg;
+        if (g_isLowMemory == 1) {
+            bg = g_BrightLut[((*dst) >> 3) + ((px & 0x1E00) << 4)];
         } else {
-            int32_t count = cmd;
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                data += count;
-                dst += count;
-                cur_x += count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    uint16_t px = *data++;
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        uint16_t fg = pal[px >> 1];
-                        uint16_t bg;
-                        if (g_isLowMemory == 1) {
-                            bg = g_BrightLut[((*dst) >> 3) + ((px & 0x1E00) << 4)];
-                        } else {
-                            bg = lut_base[*dst + ((px & 0x1E00) << 7)];
-                        }
-                        *dst = static_cast<uint16_t>(fg + bg);
-                    }
-                    dst++;
-                    cur_x++;
-                }
-            }
+            bg = lut_base[*dst + ((px & 0x1E00) << 7)];
         }
-
-        if (cur_x - x >= w) {
-            cur_x = x;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) - w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+        *dst = static_cast<uint16_t>(fg + bg);
+    });
 }
 
 // editor: 408a90
 void BlitRle16FlipX(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t* data, const uint16_t* pal) {
-    if (x + w <= g_clipRect.left || x >= g_clipRect.right || y + h <= g_clipRect.top || y >= g_clipRect.bottom) {
-        return;
-    }
-
     const uint16_t* lut_base = g_BrightLut + g_BrightStride;
-    int32_t cur_y = y;
-    int32_t cur_x = x + w - 1;
-    uint16_t* dst = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(g_selDrawBitmap.lpSurface) + y * g_selDrawBitmap.lPitch + cur_x * 2);
-
-    while (h > 0) {
-        uint16_t cmd = *data++;
-        if ((cmd & 0x4000) != 0) {
-            int32_t skip_y = cmd & 0x3FFF;
-            cur_y += skip_y;
-            if (h <= skip_y) {
-                return;
-            }
-            h -= skip_y;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + skip_y * g_selDrawBitmap.lPitch);
-        } else if ((cmd & 0x8000) != 0) {
-            int32_t skip_x = cmd & 0x3FFF;
-            dst -= skip_x;
-            cur_x -= skip_x;
+    gfx_blit::BlitRle16<true>(CurrentSurface(), CurrentClip(), x, y, w, h, data, [pal, lut_base](uint16_t* dst, uint16_t px) {
+        uint16_t fg = pal[px >> 1];
+        uint16_t bg;
+        if (g_isLowMemory == 1) {
+            bg = g_BrightLut[((*dst) >> 3) + ((px & 0x1E00) << 4)];
         } else {
-            int32_t count = cmd;
-            if (cur_y < g_clipRect.top || cur_y >= g_clipRect.bottom) {
-                data += count;
-                dst -= count;
-                cur_x -= count;
-            } else {
-                for (int32_t i = 0; i < count; i++) {
-                    uint16_t px = *data++;
-                    if (cur_x >= g_clipRect.left && cur_x < g_clipRect.right) {
-                        uint16_t fg = pal[px >> 1];
-                        uint16_t bg;
-                        if (g_isLowMemory == 1) {
-                            bg = g_BrightLut[((*dst) >> 3) + ((px & 0x1E00) << 4)];
-                        } else {
-                            bg = lut_base[*dst + ((px & 0x1E00) << 7)];
-                        }
-                        *dst = static_cast<uint16_t>(fg + bg);
-                    }
-                    dst--;
-                    cur_x--;
-                }
-            }
+            bg = lut_base[*dst + ((px & 0x1E00) << 7)];
         }
-
-        if (cur_x < x) {
-            cur_x = x + w - 1;
-            dst = reinterpret_cast<uint16_t*>(reinterpret_cast<uint8_t*>(dst) + w * 2 + g_selDrawBitmap.lPitch);
-            cur_y++;
-            h--;
-        }
-    }
+        *dst = static_cast<uint16_t>(fg + bg);
+    });
 }
 
 // ---------------- CGamePalette ----------------
