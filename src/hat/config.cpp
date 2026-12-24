@@ -479,15 +479,13 @@ bool ReadConfigInternal(std::string filename, bool is_root)
 
             parameter = ToLower(Trim(parameter));
             value = Trim(value);
-            if(value[0] == '"')
-            {
-                if(value[value.length()-1] != '"')
-                {
+            if (!value.empty() && value[0] == '"') {
+                if (value.length() < 2 || value[value.length() - 1] != '"') {
                     return false;
                 }
 
                 value.erase(0, 1);
-                value.erase(value.length()-1, 1);
+                value.erase(value.length() - 1, 1);
             }
 
             if(section == "settings.base")

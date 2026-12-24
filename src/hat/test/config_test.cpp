@@ -250,4 +250,16 @@ TEST(A2RandMatchesMsvc15BitRange) {
     }
 }
 
+TEST_FIXTURE(ConfigTestFixture, ReadConfigHandlesEmptyAndLoneQuoteValues) {
+    std::filesystem::path empty_cfg = this->WriteFile("empty_val.cfg",
+        "[Settings.Base]\n"
+        "ControlDirectory =\n");
+    CHECK(ReadConfig(empty_cfg.string()));
+
+    std::filesystem::path lone_quote_cfg = this->WriteFile("lone_quote.cfg",
+        "[Settings.Base]\n"
+        "ControlDirectory = \"\n");
+    CHECK(!ReadConfig(lone_quote_cfg.string()));
+}
+
 } // namespace
