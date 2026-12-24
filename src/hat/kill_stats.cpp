@@ -24,8 +24,6 @@ bool KillStats::Unmarshal(ByteStream& section) {
 }
 
 bool KillStats::Marshal(ByteStream& section) {
-    std::vector<uint8_t> compressed;
-    a2c_codec::CompressKillStats(this->by_server_id.data(), this->by_server_id.size(), &compressed);
-    section.WriteBytes(compressed.data(), compressed.size());
+    a2c_codec::CompressKillStats(this->by_server_id.data(), this->by_server_id.size(), &section);
     return true;
 }

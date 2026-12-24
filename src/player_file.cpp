@@ -104,7 +104,7 @@ void WriteStatsSection(BinaryFile& file, FileSectionStats* stats) {
     rec.active_spell = stats->active_spell;
     rec.experience = stats->experience;
 
-    std::vector<uint8_t> encoded;
+    ByteStream encoded;
     a2c_codec::EncodeStatsSection(
         rec,
         header.key,
@@ -112,7 +112,7 @@ void WriteStatsSection(BinaryFile& file, FileSectionStats* stats) {
         &encoded);
 
     file.Write(&header, sizeof(header));
-    file.Write(encoded.data(), static_cast<uint32_t>(encoded.size()));
+    file.Write(encoded.GetBuffer().data(), encoded.GetLength());
 }
 
 // split from 4f62e6 (client: 4f7585)
@@ -127,12 +127,17 @@ bool ReadDecryptAndVerify(BinaryFile& file, const PlayerFileSectionHeader& heade
 
 // split from 4f62e6 (client: 4f7585)
 bool ReadStatsSection(BinaryFile& file, const PlayerFileSectionHeader& header) {
+    const size_t encoded_size = a2c_codec::EncodedStatsSize(header.key);
+    uint8_t raw[a2c_codec::kMaxEncodedStatsSize];
+    if (file.Read(raw, static_cast<uint32_t>(encoded_size)) != encoded_size) {
+        return false;
+    }
+
+    ByteStream stream;
+    stream.SetAllData(raw, static_cast<uint32_t>(encoded_size));
+
     a2c_codec::StatsRecord rec = {};
-    auto read_fn = [](void* ctx, void* dst, size_t n) -> bool {
-        BinaryFile* f = static_cast<BinaryFile*>(ctx);
-        return f->Read(dst, static_cast<uint32_t>(n)) == n;
-    };
-    if (!a2c_codec::DecodeStatsSection(read_fn, &file, header.key, &rec)) {
+    if (!a2c_codec::DecodeStatsSection(stream, header.key, &rec)) {
         return false;
     }
 
@@ -174,10 +179,10 @@ bool ReadCompressedKillStats(BinaryFile& file, const PlayerFileSectionHeader& he
 
 // split from 4f53ea (client: 4f6969)
 void WriteKillStatsSection(BinaryFile& file, uint8_t* kill_stats) {
-    std::vector<uint8_t> compressed;
+    ByteStream compressed;
     a2c_codec::CompressKillStats(kill_stats, kKillStatsSize, &compressed);
-    WriteEncryptedSection(file, player_file::SEC_KILL_STATS, compressed.data(),
-                          static_cast<uint32_t>(compressed.size()));
+    WriteEncryptedSection(file, player_file::SEC_KILL_STATS, compressed.GetBuffer().data(),
+                          compressed.GetLength());
 }
 
 } // namespace

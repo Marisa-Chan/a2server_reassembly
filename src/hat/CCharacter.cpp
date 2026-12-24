@@ -97,15 +97,7 @@ bool CCharacter::LoadFromStream(ByteStream& fil)
             case 0x41392521: // stats info
             {
                 a2c_codec::StatsRecord rec = {};
-                auto read_fn = [](void* ctx, void* dst, size_t n) -> bool {
-                    ByteStream* s = static_cast<ByteStream*>(ctx);
-                    if (s->GetLength() - s->GetPosition() < n) {
-                        return false;
-                    }
-                    s->GetData(static_cast<uint8_t*>(dst), static_cast<uint32_t>(n));
-                    return true;
-                };
-                if (!a2c_codec::DecodeStatsSection(read_fn, &fil, static_cast<uint16_t>(skey), &rec)) {
+                if (!a2c_codec::DecodeStatsSection(fil, static_cast<uint16_t>(skey), &rec)) {
                     return false;
                 }
                 MonstersKills = rec.monster_kills;
@@ -237,9 +229,7 @@ bool CCharacter::SaveToStream(ByteStream& fil)
     rec.spells = Spells;
     rec.active_spell = ActiveSpell;
     rec.experience = {ExpFireBlade, ExpWaterAxe, ExpAirBludgeon, ExpEarthPike, ExpAstralShooting};
-    std::vector<uint8_t> encoded_stats;
-    a2c_codec::EncodeStatsSection(rec, key, nullptr, &encoded_stats);
-    csec.WriteBytes(encoded_stats.data(), encoded_stats.size());
+    a2c_codec::EncodeStatsSection(rec, key, nullptr, &csec);
     SaveSection(fil, 0x41392521, key, a2c_codec::CalcStatsChecksum(rec), csec);
     csec.Reset();
 

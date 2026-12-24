@@ -3,18 +3,20 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
+
+#include "core/byte_stream.h"
 
 namespace a2c_codec {
 
-constexpr uint32_t kMagic          = 0x04507989u;
-constexpr uint32_t kSecBasicInfo   = 0xAAAAAAAAu;
-constexpr uint32_t kSecKillStats   = 0x55555555u;
-constexpr uint32_t kSecUnknown40A  = 0x40A40A40u;
-constexpr uint32_t kSecEquipment   = 0xDE0DE0DEu;
-constexpr uint32_t kSecStats       = 0x41392521u;
-constexpr uint32_t kSecInventory   = 0x3A5A3A5Au;
-constexpr size_t   kKillStatsSize  = 0x0A00u;
+constexpr uint32_t kMagic               = 0x04507989u;
+constexpr uint32_t kSecBasicInfo        = 0xAAAAAAAAu;
+constexpr uint32_t kSecKillStats        = 0x55555555u;
+constexpr uint32_t kSecUnknown40A       = 0x40A40A40u;
+constexpr uint32_t kSecEquipment        = 0xDE0DE0DEu;
+constexpr uint32_t kSecStats            = 0x41392521u;
+constexpr uint32_t kSecInventory        = 0x3A5A3A5Au;
+constexpr size_t   kKillStatsSize       = 0x0A00u;
+constexpr size_t   kMaxEncodedStatsSize = 68u;
 
 struct StatsRecord {
     uint32_t monster_kills = 0;
@@ -42,24 +44,24 @@ uint32_t CalcChecksum(const uint8_t* data, size_t size);
 // Checksum over the 52-byte canonical StatsRecord fields.
 uint32_t CalcStatsChecksum(const StatsRecord& stats);
 
-// Encodes the obfuscated 0x41392521 stats payload into `out`.
+// Exact encoded byte length of the 0x41392521 stats payload for `key` (52..68 bytes).
+size_t EncodedStatsSize(uint16_t key);
+
+// Appends the obfuscated 0x41392521 stats payload to `out`.
 // If `pad_byte_fn` is non-null, it is called to generate each random padding byte;
 // otherwise padding bytes are written as 0.
 void EncodeStatsSection(const StatsRecord& stats,
                         uint16_t key,
                         uint8_t (*pad_byte_fn)(),
-                        std::vector<uint8_t>* out);
+                        ByteStream* out);
 
-// Decodes the obfuscated 0x41392521 stats payload using `read_fn(ctx, dst, n)`.
-// Returns false if `read_fn` fails to supply all required bytes.
-bool DecodeStatsSection(bool (*read_fn)(void* ctx, void* dst, size_t n),
-                        void* ctx,
-                        uint16_t key,
-                        StatsRecord* out);
+// Decodes the obfuscated 0x41392521 stats payload from `stream` at its current position.
+// Returns false if `stream` does not contain enough remaining bytes.
+bool DecodeStatsSection(ByteStream& stream, uint16_t key, StatsRecord* out);
 
-// Compresses `raw` (`raw_size` bytes, typically kKillStatsSize) into the
-// 4-byte length prefix + RLE stream stored in the 0x55555555 section.
-void CompressKillStats(const uint8_t* raw, size_t raw_size, std::vector<uint8_t>* out);
+// Appends the 4-byte length prefix + RLE stream for `raw` (`raw_size` bytes,
+// typically kKillStatsSize) into `out`.
+void CompressKillStats(const uint8_t* raw, size_t raw_size, ByteStream* out);
 
 // Decompresses the 4-byte length prefix + RLE stream into `out` (`out_capacity` bytes).
 // Sets `*out_uncompressed_size` (if non-null) to the header's declared length.
