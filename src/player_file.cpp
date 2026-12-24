@@ -1,4 +1,5 @@
 #include "player_file.h"
+#include "core/a2c_codec.h"
 #ifdef A2CLIENT
 #include "patch/stats_level.h"
 #endif
@@ -30,21 +31,17 @@
 
 // 4f535e (client: 4f68dd)
 void __cdecl DecryptEncryptedData(uint8_t* data, int32_t size, uint16_t key) {
-    for (; size > 0; size--) {
-        *data ^= key;
-        data++;
-        key = (key << 1) | (key >> 15);
+    if (size > 0) {
+        a2c_codec::CryptSection(data, static_cast<size_t>(size), key);
     }
 }
 
 // 4f5308 (client: 4f6887)
 uint32_t __cdecl CalcChecksum(uint8_t* data, int32_t size) {
-    uint32_t sum = 0;
-    for (; size > 0; size--) {
-        sum = (sum << 1) + *data;
-        data++;
+    if (size <= 0) {
+        return 0;
     }
-    return sum;
+    return a2c_codec::CalcChecksum(data, static_cast<size_t>(size));
 }
 
 
@@ -81,16 +78,6 @@ uint32_t GetPacketPayloadSize(const PacketUnitStateVec* packet) {
 }
 
 // split from 4f53ea (client: 4f6969)
-void MaybeWriteRandomByte(BinaryFile& file, uint16_t key, uint16_t mask) {
-    if ((key & mask) == 0) {
-        return;
-    }
-
-    uint8_t random_byte = GetRandS16(0xFF);
-    file.Write(&random_byte, sizeof(random_byte));
-}
-
-// split from 4f53ea (client: 4f6969)
 void WriteStatsSection(BinaryFile& file, FileSectionStats* stats) {
     PlayerFileSectionHeader header = {};
     header.tag = player_file::SEC_STATS;
@@ -103,71 +90,29 @@ void WriteStatsSection(BinaryFile& file, FileSectionStats* stats) {
     }
     header.checksum = CalcChecksum(reinterpret_cast<uint8_t*>(stats), sizeof(FileSectionStats));
 
+    a2c_codec::StatsRecord rec = {};
+    rec.monster_kills = stats->monster_kills;
+    rec.player_kills = stats->player_kills;
+    rec.frags = stats->frags;
+    rec.deaths = stats->deaths;
+    rec.money = stats->money;
+    rec.body = stats->body;
+    rec.reaction = stats->reaction;
+    rec.mind = stats->mind;
+    rec.spirit = stats->spirit;
+    rec.spells = stats->spells;
+    rec.active_spell = stats->active_spell;
+    rec.experience = stats->experience;
+
+    std::vector<uint8_t> encoded;
+    a2c_codec::EncodeStatsSection(
+        rec,
+        header.key,
+        []() -> uint8_t { return static_cast<uint8_t>(GetRandS16(0xFF)); },
+        &encoded);
+
     file.Write(&header, sizeof(header));
-
-    MaybeWriteRandomByte(file, header.key, 0x0001);
-    uint32_t monster_kills = stats->monster_kills ^ 0x01529251;
-    file.Write(&monster_kills, sizeof(monster_kills));
-
-    MaybeWriteRandomByte(file, header.key, 0x0002);
-    uint32_t player_kills = stats->player_kills - (stats->monster_kills * 5 + 0x13141516);
-    file.Write(&player_kills, sizeof(player_kills));
-
-    MaybeWriteRandomByte(file, header.key, 0x0004);
-    uint32_t frags = stats->frags - (stats->player_kills * 7 + 0x00ABCDEF);
-    file.Write(&frags, sizeof(frags));
-
-    MaybeWriteRandomByte(file, header.key, 0x0008);
-    uint32_t deaths = stats->deaths ^ 0x17FF12AA;
-    file.Write(&deaths, sizeof(deaths));
-
-    MaybeWriteRandomByte(file, header.key, 0x0010);
-    int32_t money = stats->money - (stats->monster_kills * 3 - 0x21524542);
-    file.Write(&money, sizeof(money));
-
-    MaybeWriteRandomByte(file, header.key, 0x0020);
-    int8_t body = stats->body - (stats->money * 0x11 + stats->monster_kills * 0x13);
-    file.Write(&body, sizeof(body));
-
-    MaybeWriteRandomByte(file, header.key, 0x0040);
-    int8_t reaction = stats->reaction - stats->body * 3;
-    file.Write(&reaction, sizeof(reaction));
-
-    MaybeWriteRandomByte(file, header.key, 0x0080);
-    int8_t mind = stats->mind - (stats->body + stats->reaction * 5);
-    file.Write(&mind, sizeof(mind));
-
-    MaybeWriteRandomByte(file, header.key, 0x0100);
-    int8_t spirit = stats->spirit - (stats->body * 7 + stats->mind * 9);
-    file.Write(&spirit, sizeof(spirit));
-
-    MaybeWriteRandomByte(file, header.key, 0x4000);
-    uint32_t spells = stats->spells + 0x10121974;
-    file.Write(&spells, sizeof(spells));
-
-    MaybeWriteRandomByte(file, header.key, 0x2000);
-    file.Write(&stats->active_spell, sizeof(stats->active_spell));
-
-    for (int32_t index = 0; index < 5; index++) {
-        MaybeWriteRandomByte(file, header.key, 0x200 << index);
-
-        uint32_t encoded_exp = 0;
-        if (index == 0) {
-            encoded_exp = stats->experience[index] ^ 0xDADEDADE;
-        } else {
-            encoded_exp = stats->experience[index] + stats->experience[index - 1] * 0x771;
-        }
-
-        file.Write(&encoded_exp, sizeof(encoded_exp));
-    }
-}
-
-// split from 4f62e6 (client: 4f7585)
-void MaybeSkipRandomByte(BinaryFile& file, uint16_t key, uint16_t mask) {
-    if ((key & mask) != 0) {
-        uint8_t dummy;
-        file.Read(&dummy, 1);
-    }
+    file.Write(encoded.data(), static_cast<uint32_t>(encoded.size()));
 }
 
 // split from 4f62e6 (client: 4f7585)
@@ -182,59 +127,28 @@ bool ReadDecryptAndVerify(BinaryFile& file, const PlayerFileSectionHeader& heade
 
 // split from 4f62e6 (client: 4f7585)
 bool ReadStatsSection(BinaryFile& file, const PlayerFileSectionHeader& header) {
-    FileSectionStats& stats_buf = g_Director->player_file.stats_buf;
-    MaybeSkipRandomByte(file, header.key, 0x0001);
-    file.Read(&stats_buf.monster_kills, 4);
-    stats_buf.monster_kills ^= 0x01529251;
-
-    MaybeSkipRandomByte(file, header.key, 0x0002);
-    file.Read(&stats_buf.player_kills, 4);
-    stats_buf.player_kills += stats_buf.monster_kills * 5 + 0x13141516;
-
-    MaybeSkipRandomByte(file, header.key, 0x0004);
-    file.Read(&stats_buf.frags, 4);
-    stats_buf.frags += stats_buf.player_kills * 7 + 0x00ABCDEF;
-
-    MaybeSkipRandomByte(file, header.key, 0x0008);
-    file.Read(&stats_buf.deaths, 4);
-    stats_buf.deaths ^= 0x17FF12AA;
-
-    MaybeSkipRandomByte(file, header.key, 0x0010);
-    file.Read(&stats_buf.money, 4);
-    stats_buf.money += stats_buf.monster_kills * 3 - 0x21524542;
-
-    MaybeSkipRandomByte(file, header.key, 0x0020);
-    file.Read(&stats_buf.body, 1);
-    stats_buf.body += static_cast<uint8_t>(stats_buf.money * 0x11 + stats_buf.monster_kills * 0x13);
-
-    MaybeSkipRandomByte(file, header.key, 0x0040);
-    file.Read(&stats_buf.reaction, 1);
-    stats_buf.reaction += static_cast<uint8_t>(stats_buf.body * 3);
-
-    MaybeSkipRandomByte(file, header.key, 0x0080);
-    file.Read(&stats_buf.mind, 1);
-    stats_buf.mind += static_cast<uint8_t>(stats_buf.body + stats_buf.reaction * 5);
-
-    MaybeSkipRandomByte(file, header.key, 0x0100);
-    file.Read(&stats_buf.spirit, 1);
-    stats_buf.spirit += static_cast<uint8_t>(stats_buf.body * 7 + stats_buf.mind * 9);
-
-    MaybeSkipRandomByte(file, header.key, 0x4000);
-    file.Read(&stats_buf.spells, 4);
-    stats_buf.spells -= 0x10121974;
-
-    MaybeSkipRandomByte(file, header.key, 0x2000);
-    file.Read(&stats_buf.active_spell, 4);
-
-    for (int32_t i = 0; i < 5; i++) {
-        MaybeSkipRandomByte(file, header.key, 0x200 << i);
-        file.Read(&stats_buf.experience[i], 4);
-        if (i == 0) {
-            stats_buf.experience[i] ^= 0xDADEDADE;
-        } else {
-            stats_buf.experience[i] -= stats_buf.experience[i - 1] * 0x771;
-        }
+    a2c_codec::StatsRecord rec = {};
+    auto read_fn = [](void* ctx, void* dst, size_t n) -> bool {
+        BinaryFile* f = static_cast<BinaryFile*>(ctx);
+        return f->Read(dst, static_cast<uint32_t>(n)) == n;
+    };
+    if (!a2c_codec::DecodeStatsSection(read_fn, &file, header.key, &rec)) {
+        return false;
     }
+
+    FileSectionStats& stats_buf = g_Director->player_file.stats_buf;
+    stats_buf.monster_kills = rec.monster_kills;
+    stats_buf.player_kills = rec.player_kills;
+    stats_buf.frags = rec.frags;
+    stats_buf.deaths = rec.deaths;
+    stats_buf.money = rec.money;
+    stats_buf.body = rec.body;
+    stats_buf.reaction = rec.reaction;
+    stats_buf.mind = rec.mind;
+    stats_buf.spirit = rec.spirit;
+    stats_buf.spells = rec.spells;
+    stats_buf.active_spell = rec.active_spell;
+    stats_buf.experience = rec.experience;
 
     return CalcChecksum(reinterpret_cast<uint8_t*>(&stats_buf), sizeof(FileSectionStats)) == header.checksum;
 }
@@ -251,106 +165,19 @@ bool ReadCompressedKillStats(BinaryFile& file, const PlayerFileSectionHeader& he
         return false;
     }
 
-    uint32_t uncompressed_size = *reinterpret_cast<uint32_t*>(compressed_buf);
-    if (uncompressed_size > sizeof(g_Director->player_file.kill_stats_buf)) {
-        return false;
-    }
-    uint8_t* temp = new uint8_t[uncompressed_size]();
-
-    uint8_t* read_ptr = compressed_buf + 4;
-    uint32_t read_offset = 4;
-    uint8_t* write_ptr = temp;
-    uint8_t* write_end = temp + uncompressed_size;
-
-    while (read_offset < header.size && write_ptr < write_end) {
-        if ((*read_ptr & 0x80) != 0) {
-            if (read_offset + 2 > header.size) {
-                break;
-            }
-            uint8_t count = *read_ptr & 0x7F;
-            uint8_t value = read_ptr[1];
-            uint32_t avail = static_cast<uint32_t>(write_end - write_ptr);
-            uint32_t fill_n = (count < avail) ? count : avail;
-            if (fill_n > 0) {
-                std::memset(write_ptr, value, fill_n);
-                write_ptr += fill_n;
-            }
-            read_ptr += 2;
-            read_offset += 2;
-        } else {
-            uint8_t count = *read_ptr;
-            if (read_offset + 1 + count > header.size) {
-                break;
-            }
-            uint32_t avail = static_cast<uint32_t>(write_end - write_ptr);
-            uint32_t copy_n = (count < avail) ? count : avail;
-            if (copy_n > 0) {
-                std::memcpy(write_ptr, read_ptr + 1, copy_n);
-                write_ptr += copy_n;
-            }
-            read_ptr += count + 1;
-            read_offset += count + 1;
-        }
-    }
-
-    std::memset(g_Director->player_file.kill_stats_buf, 0, sizeof(g_Director->player_file.kill_stats_buf));
-    if (uncompressed_size > 0) {
-        std::memcpy(g_Director->player_file.kill_stats_buf, temp, uncompressed_size);
-    }
-    delete[] temp;
-    return true;
+    return a2c_codec::DecompressKillStats(
+        compressed_buf,
+        header.size,
+        g_Director->player_file.kill_stats_buf,
+        sizeof(g_Director->player_file.kill_stats_buf));
 }
 
 // split from 4f53ea (client: 4f6969)
 void WriteKillStatsSection(BinaryFile& file, uint8_t* kill_stats) {
-    uint8_t* buffer = new uint8_t[kKillStatsSize * 2 + 16];
-    if (buffer == nullptr) {
-        return;
-    }
-
-    buffer[0] = 0;
-    buffer[1] = 10;
-    buffer[2] = 0;
-    buffer[3] = 0;
-
-    uint8_t* write_ptr = buffer + 4;
-    int32_t read_offset = 0;
-    uint8_t* read_ptr = kill_stats;
-
-    while (read_offset < kKillStatsSize) {
-        bool repeated_run = read_offset + 1 < kKillStatsSize && read_ptr[0] == read_ptr[1];
-        if (repeated_run) {
-            uint8_t run_length = 1;
-            while (run_length < 0x7F && read_offset + run_length < kKillStatsSize && read_ptr[0] == read_ptr[run_length]) {
-                run_length += 1;
-            }
-
-            *write_ptr = run_length | 0x80;
-            write_ptr[1] = read_ptr[0];
-            write_ptr += 2;
-            read_ptr += run_length;
-            read_offset += run_length;
-            continue;
-        }
-
-        uint8_t run_length = 1;
-        while (run_length < 0x7F && read_offset + run_length < kKillStatsSize && read_ptr[run_length - 1] != read_ptr[run_length]) {
-            run_length += 1;
-        }
-        if (read_offset + run_length == kKillStatsSize) {
-            run_length += 1;
-        }
-
-        *write_ptr = run_length - 1;
-        std::memcpy(write_ptr + 1, read_ptr, run_length - 1);
-        write_ptr += run_length;
-        read_ptr += run_length - 1;
-        read_offset += run_length - 1;
-    }
-
-    uint32_t compressed_size = static_cast<uint32_t>(write_ptr - buffer);
-    WriteEncryptedSection(file, player_file::SEC_KILL_STATS, buffer, compressed_size);
-    delete[] buffer;
+    std::vector<uint8_t> compressed;
+    a2c_codec::CompressKillStats(kill_stats, kKillStatsSize, &compressed);
+    WriteEncryptedSection(file, player_file::SEC_KILL_STATS, compressed.data(),
+                          static_cast<uint32_t>(compressed.size()));
 }
 
 } // namespace

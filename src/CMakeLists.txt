@@ -87,6 +87,7 @@ add_custom_target(gen_web_ui_assets DEPENDS "${WEB_UI_ASSETS_H}")
 
 add_library(a2core STATIC
   ${BUILD_VERSION_CPP}
+  core/a2c_codec.cpp
   core/alloc_tracker.cpp
   core/byte_stream.cpp
   core/fs_util.cpp
