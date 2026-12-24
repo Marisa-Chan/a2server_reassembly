@@ -6,7 +6,7 @@ The editor's resources are src/editor/res of this checkout (rom2me.rc names them
 the two toolbars (the tools bar, res 132, and the tiles bar, res 147) go in as 4-bit BMPs and
 come out as PNGs in the colours of their own palettes, with their bright gray (0xC0, 0xC0, 0xC0)
 transparent; the cursors stay .cur files, the browser reads those as they are. Nothing here is
-generated: the pictures are the editor's own buttons. The web editor is ../web-editor next to
+generated: the pictures are the editor's own buttons. The web editor defaults to ./webeditor in
 this checkout (--web-editor DIR), and the pictures go into its data/editor/ (--out DIR).
 
 The transparency is what MFC's toolbars do, measured on them (CToolBar::LoadToolBar of the three
@@ -26,10 +26,9 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-A2 = os.path.dirname(REPO)
 
 p = argparse.ArgumentParser(description="copy the editor's toolbar pictures and cursors for the web map editor")
-p.add_argument("--web-editor", default=os.path.join(A2, "web-editor"), help="the web editor's folder: its data/editor/ is written")
+p.add_argument("--web-editor", default=os.path.join(REPO, "webeditor"), help="the web editor's folder: its data/editor/ is written")
 p.add_argument("--res", default=os.path.join(REPO, "src", "editor", "res"), help="the editor's res folder")
 p.add_argument("--out", default=None, help="where to write (default: <web-editor>/data/editor)")
 args = p.parse_args()

@@ -1,7 +1,7 @@
 # Generates the web editor's src/tile_tables.js from the editor's static tables of this checkout
 # (src/editor/editor_tile_tables.h): the auto-tiler's five arrays, flattened row by row into
 # typed arrays. Run it again when the header changes; the header is the source. The web editor
-# is ../web-editor next to this checkout (--web-editor DIR).
+# defaults to ./webeditor in this checkout (--web-editor DIR).
 #
 #   python -I tool/webeditor_gen_tile_tables.py [--web-editor DIR]
 import argparse
@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 
 p = argparse.ArgumentParser(description="generate the web editor's src/tile_tables.js from editor_tile_tables.h")
-p.add_argument("--web-editor", default=os.path.join(os.path.dirname(REPO), "web-editor"),
+p.add_argument("--web-editor", default=os.path.join(REPO, "webeditor"),
                help="the web editor's folder: its src/tile_tables.js is written")
 args = p.parse_args()
 HEADER = os.path.join(REPO, 'src', 'editor', 'editor_tile_tables.h')

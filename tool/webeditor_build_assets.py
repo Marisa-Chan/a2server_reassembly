@@ -11,10 +11,10 @@
                   RLE kept as is), the font, the palettes and the two interface bitmaps; the page
                   fetches them by the registry's own path, e.g. graphics\\objects\\pine1\\sprites
 
-The web editor is ../web-editor next to this checkout (--web-editor DIR): its data/ is written
-(--out DIR) and the oracle it keeps is run, tools/oracle/rea2mep.exe, a copy of the editor's build
-next to a `data` junction to the game data (the editor reads its data from its own folder). The
-game data is ../a2land/client/data (--data DIR).
+The web editor defaults to ./webeditor in this checkout (--web-editor DIR): its data/ is written
+(--out DIR) and the headless oracle (rea2mep.exe) is run — either <web-editor>/tools/oracle/rea2mep.exe
+or the local build/Debug/rea2mep.exe (--oracle PATH). The game data defaults to
+../a2land/client/data (--data DIR).
 
 The palettes and the slope table are also taken from the oracle's gfx-dump and must match what is
 built here, so the page never depends on a table this script produced wrongly. The brightness
@@ -37,8 +37,10 @@ VARIANTS = 4
 ROWS = 96
 
 p = argparse.ArgumentParser(description="build the data of the web map editor")
-p.add_argument("--web-editor", default=os.path.join(A2, "web-editor"),
-               help="the web editor's folder: its data/ is written and its tools/oracle/rea2mep.exe is run")
+p.add_argument("--web-editor", default=os.path.join(REPO, "webeditor"),
+               help="the web editor's folder: its data/ is written (default: <repo>/webeditor)")
+p.add_argument("--oracle", default=None,
+               help="path to rea2mep.exe (default: <web-editor>/tools/oracle/rea2mep.exe or build/{Debug,Release}/rea2mep.exe)")
 p.add_argument("--data", default=os.path.join(A2, "a2land", "client", "data"), help="the game data directory")
 p.add_argument("--out", default=None, help="where to write (default: <web-editor>/data)")
 p.add_argument("--oracle-out", default=os.path.join(os.environ.get("TEMP", "."), "a2-web-editor-assets"))
@@ -46,9 +48,23 @@ args = p.parse_args()
 
 if args.out is None:
     args.out = os.path.join(args.web_editor, "data")
-ORACLE = os.path.join(args.web_editor, "tools", "oracle", "rea2mep.exe")
+if args.oracle is not None:
+    ORACLE = args.oracle
+else:
+    candidates = [
+        os.path.join(args.web_editor, "tools", "oracle", "rea2mep.exe"),
+        os.path.join(REPO, "build", "Debug", "rea2mep.exe"),
+        os.path.join(REPO, "build", "Release", "rea2mep.exe"),
+    ]
+    ORACLE = next((c for c in candidates if os.path.exists(c)), candidates[0])
 if not os.path.exists(ORACLE):
-    sys.exit("the oracle is not at %s: the web editor (--web-editor DIR) keeps a copy of the editor's build there" % ORACLE)
+    sys.exit("the oracle is not at %s (build rea2mep or pass --oracle PATH)" % ORACLE)
+
+oracle_dir = os.path.dirname(os.path.abspath(ORACLE))
+if os.path.isdir(os.path.join(oracle_dir, "data")) or os.path.exists(os.path.join(oracle_dir, "graphics.res")):
+    oracle_cwd = oracle_dir
+else:
+    oracle_cwd = os.path.dirname(os.path.abspath(args.data))
 
 os.makedirs(args.out, exist_ok=True)
 os.makedirs(args.oracle_out, exist_ok=True)
@@ -57,7 +73,7 @@ assets_json = os.path.join(args.oracle_out, "assets.json")
 script = os.path.join(args.oracle_out, "script.txt")
 with open(script, "w", newline="\n") as f:
     f.write("asset-dump %s\ngfx-dump %s\necho done\n" % (assets_json.replace("\\", "/"), dump_dir.replace("\\", "/")))
-proc = subprocess.run([ORACLE, "-headless", script, "-out", args.oracle_out], cwd=os.path.dirname(ORACLE), capture_output=True)
+proc = subprocess.run([ORACLE, "-headless", script, "-out", args.oracle_out], cwd=oracle_cwd, capture_output=True)
 if proc.returncode != 0:
     sys.exit("the oracle failed (exit %d); see %s" % (proc.returncode, os.path.join(args.oracle_out, "log.txt")))
 with open(assets_json, encoding="utf-8") as f:
