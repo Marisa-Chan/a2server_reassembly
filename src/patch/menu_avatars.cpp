@@ -509,6 +509,7 @@ void Draw(int32_t left, int32_t top) {
     }
     uint16_t* surface = (uint16_t*)g_selDrawBitmap.lpSurface;
     const int32_t pitch = g_selDrawBitmap.lPitch / 2;
+    const int32_t surf_h = static_cast<int32_t>(g_selDrawBitmap.dwHeight);
     for (int32_t i = 0; i < kMedallionCount; i++) {
         const bool lit = i == g_highlighted && g_pictures[i][1] != nullptr;
         const uint32_t* picture = g_pictures[i][lit ? 1 : 0];
@@ -518,7 +519,7 @@ void Draw(int32_t left, int32_t top) {
         const Medallion& medallion = kMedallions[i];
         for (int32_t y = 0; y < medallion.height; y++) {
             const int32_t row = top + medallion.y + y;
-            if (row < g_ScreenSize.top || row > g_ScreenSize.bottom) {
+            if (row < g_ScreenSize.top || row >= g_ScreenSize.bottom || row >= surf_h) {
                 continue;
             }
             for (int32_t x = 0; x < medallion.width; x++) {
