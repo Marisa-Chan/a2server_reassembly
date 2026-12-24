@@ -815,17 +815,21 @@ const SHOP_MAT_BITS = [
 ];
 
 export class ShopMaterialsDialog extends DialogModel {
-    constructor() {
+    constructor(mask = 0) {
         const controls = {};
         for (const id of SHOP_MAT_CTRL_IDS) {
             controls[id] = new ButtonControl();
         }
         super(controls);
         this.flags = new Array(30).fill(0);
-        this.mask = 0;
+        this.mask = mask >>> 0;
         // DoDataExchange (editor: 432560)
         this.ddx = SHOP_MAT_CTRL_IDS.map((id, i) => [id, 'check', ['flags', i]]);
-        // OnInitDialog (editor: 432780)
+        this.onInitDialog();
+    }
+
+    // OnInitDialog (editor: 432780)
+    onInitDialog() {
         for (let i = 0; i < 30; i++) {
             this.flags[i] = (this.mask >>> SHOP_MAT_BITS[i]) & 1;
         }
@@ -893,8 +897,7 @@ export class ShopSettingsDialog extends DialogModel {
     // A shelf's Shapes & Materials: the dialog on the shelf's mask; what it leaves is the
     // shelf's, on OK as on Cancel (the mask it came with).
     async onShelfMaterials(shelf) {
-        const dialog = new ShopMaterialsDialog();
-        dialog.mask = g.defaultShop.data[shelf] >>> 0;
+        const dialog = new ShopMaterialsDialog(g.defaultShop.data[shelf] >>> 0);
         await dialogHost.open('shopmaterials', dialog);
         g.defaultShop.data[shelf] = dialog.mask | 0;
     }
