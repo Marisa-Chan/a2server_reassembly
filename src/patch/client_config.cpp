@@ -45,6 +45,13 @@ bool z_logsdir = true;
 bool menu_medallions = true;
 bool original_menu = false;
 bool a1_style = true; // happy New Year!
+static int8_t cfg_a1_cursors = -1;
+static int8_t cfg_a1_interface = -1;
+static int8_t cfg_a1_menu = -1;
+static int8_t cfg_a1_terrain = -1;
+static int8_t cfg_a1_sfx = -1;
+static int8_t cfg_a1_music_intro = -1;
+static int8_t cfg_a1_music = -1; // -1 = inherit, 0 = off, 1 = a1, 2 = mix
 bool autoupdate = true;
 bool rclick_deselect = true;
 bool g_altchat = false;
@@ -90,6 +97,23 @@ bool StrToBool(const std::string& s) {
         t += (char)tolower((unsigned char)c);
     }
     return t == "yes" || t == "true" || t == "1" || t == "on";
+}
+
+int8_t ParseA1MusicModeStr(const std::string& s) {
+    std::string t;
+    for (char c : s) {
+        t += (char)tolower((unsigned char)c);
+    }
+    if (t == "off" || t == "a2" || t == "false" || t == "0" || t == "no") {
+        return 0;
+    }
+    if (t == "a1" || t == "true" || t == "1" || t == "yes" || t == "on") {
+        return 1;
+    }
+    if (t == "mix" || t == "both") {
+        return 2;
+    }
+    return -1;
 }
 
 bool CheckInt(const std::string& s) {
@@ -211,6 +235,23 @@ void Parse2x(std::ifstream& f) {
             original_menu = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "a1_style") {
             a1_style = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
+        } else if (cmd[0] == "a1_cursors") {
+            cfg_a1_cursors = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if (cmd[0] == "a1_interface") {
+            cfg_a1_interface = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if (cmd[0] == "a1_menu") {
+            cfg_a1_menu = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if (cmd[0] == "a1_terrain") {
+            cfg_a1_terrain = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if (cmd[0] == "a1_sfx") {
+            cfg_a1_sfx = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if (cmd[0] == "a1_music_intro") {
+            cfg_a1_music_intro = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if ((cmd[0] == "a1_music" || cmd[0] == "a1_music_game") && cmd.size() == 2) {
+            int8_t m = ParseA1MusicModeStr(cmd[1]);
+            if (m >= 0) {
+                cfg_a1_music = m;
+            }
         } else if (cmd[0] == "presenter" && cmd.size() == 2) {
             cfg_presenter = cmd[1];
         } else if (cmd[0] == "autoupdate") {
@@ -268,6 +309,23 @@ void Parse1x(std::ifstream& f) {
             original_menu = StrToBool(val);
         } else if (prm == "a1_style") {
             a1_style = StrToBool(val);
+        } else if (prm == "a1_cursors") {
+            cfg_a1_cursors = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_interface") {
+            cfg_a1_interface = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_menu") {
+            cfg_a1_menu = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_terrain") {
+            cfg_a1_terrain = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_sfx") {
+            cfg_a1_sfx = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_music_intro") {
+            cfg_a1_music_intro = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_music" || prm == "a1_music_game") {
+            int8_t m = ParseA1MusicModeStr(val);
+            if (m >= 0) {
+                cfg_a1_music = m;
+            }
         } else if (prm == "presenter" && !val.empty()) {
             cfg_presenter = val;
         } else if (prm == "autoupdate") {
@@ -290,6 +348,50 @@ bool IsOriginalMenu() {
 
 bool IsA1Style() {
     return a1_style || g_Cli.a1_style;
+}
+
+static bool ResolveA1Flag(int8_t cli_val, int8_t cfg_val) {
+    if (cli_val >= 0) {
+        return cli_val != 0;
+    }
+    if (cfg_val >= 0) {
+        return cfg_val != 0;
+    }
+    return IsA1Style();
+}
+
+bool IsA1Cursors() {
+    return ResolveA1Flag(g_Cli.a1_cursors, cfg_a1_cursors);
+}
+
+bool IsA1Interface() {
+    return ResolveA1Flag(g_Cli.a1_interface, cfg_a1_interface);
+}
+
+bool IsA1Menu() {
+    return ResolveA1Flag(g_Cli.a1_menu, cfg_a1_menu);
+}
+
+bool IsA1Terrain() {
+    return ResolveA1Flag(g_Cli.a1_terrain, cfg_a1_terrain);
+}
+
+bool IsA1Sfx() {
+    return ResolveA1Flag(g_Cli.a1_sfx, cfg_a1_sfx);
+}
+
+bool IsA1MusicIntro() {
+    return ResolveA1Flag(g_Cli.a1_music_intro, cfg_a1_music_intro);
+}
+
+A1MusicMode GetA1MusicMode() {
+    if (g_Cli.a1_music >= 0) {
+        return static_cast<A1MusicMode>(g_Cli.a1_music);
+    }
+    if (cfg_a1_music >= 0) {
+        return static_cast<A1MusicMode>(cfg_a1_music);
+    }
+    return IsA1Style() ? A1MusicMode::kA1 : A1MusicMode::kOff;
 }
 
 const char* GetPresenter() {

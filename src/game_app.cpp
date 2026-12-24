@@ -411,6 +411,43 @@ void ParseTunes() {
         std::string value = StrMid(line, pos + 1);
         g_TunesMap[(key).c_str()] = (value).c_str();
     }
+#ifdef A2CLIENT
+    if (tangar_cfg::GetA1MusicMode() == tangar_cfg::A1MusicMode::kMix) {
+        const char* lang = tangar_cfg::z_russian ? "ru" : "en";
+        std::string a1_tunes_path = StrFormat("data\\a1\\locale\\%s\\tunes.txt", lang);
+        ResArchiveFile fil;
+        if (FsIsRegularFile(a1_tunes_path.c_str()) && fil.Open(a1_tunes_path.c_str(), BinaryFile::kRead)) {
+            uint32_t fsize = static_cast<uint32_t>(fil.GetLength());
+            std::string buf(fsize, '\0');
+            if (fsize > 0) {
+                fil.Read(&buf[0], fsize);
+            }
+            fil.Close();
+            size_t start = 0;
+            while (start < buf.size()) {
+                size_t end = buf.find('\n', start);
+                if (end == std::string::npos) {
+                    end = buf.size();
+                }
+                std::string line = buf.substr(start, end - start);
+                if (!line.empty() && line.back() == '\r') {
+                    line.pop_back();
+                }
+                if (!line.empty()) {
+                    Cp1251ToCp866(line.c_str(), &line[0]);
+                    int32_t pos = StrFind(line, '=');
+                    if (pos > 0) {
+                        std::string key = StrLeft(line, pos);
+                        StrMakeLower(key);
+                        std::string value = StrMid(line, pos + 1);
+                        g_TunesMap[std::string("a1\\") + key] = value;
+                    }
+                }
+                start = end + 1;
+            }
+        }
+    }
+#endif
 }
 
 

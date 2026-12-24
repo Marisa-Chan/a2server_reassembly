@@ -39,7 +39,14 @@ struct CliOptions {
     uint32_t delay_ms = 0;          // valid: 1..60000
 
     bool original_menu = false;     // -original_menu, --original-menu
-    bool a1_style = false;          // -a1_style, --a1-style
+    bool a1_style = false;          // -a1_style, --a1-style (master preset)
+    int8_t a1_cursors = -1;         // -a1_cursors[=true|false] (-1 = unset)
+    int8_t a1_interface = -1;       // -a1_interface[=true|false]
+    int8_t a1_menu = -1;            // -a1_menu[=true|false]
+    int8_t a1_terrain = -1;         // -a1_terrain[=true|false]
+    int8_t a1_sfx = -1;             // -a1_sfx[=true|false]
+    int8_t a1_music_intro = -1;     // -a1_music_intro[=true|false]
+    int8_t a1_music = -1;           // -a1_music <off|a1|mix> (-1 = unset, 0=off, 1=a1, 2=mix)
     std::string presenter;          // -presenter <name>, --presenter=<name>
     std::string hat_address;        // -hat <addr>, --hat=<addr> (max 255 chars)
     std::string bind_ip;            // -ip <addr>, -ip=<addr>, -ip"<addr>"

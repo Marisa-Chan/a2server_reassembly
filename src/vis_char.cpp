@@ -204,7 +204,7 @@ void VisCharSelectButtons::FreeBitmaps() {
 void VisCharSelectButtons::LoadBitmaps() {
     this->FreeBitmaps();
     const char* btn_dir = "graphics\\interface\\shop_druid\\";
-    if (tangar_cfg::IsA1Style()) {
+    if (tangar_cfg::IsA1Interface()) {
         btn_dir = "graphics\\interface\\";
     }
     this->buttons_bmp[0] = new CBmp64((std::string(btn_dir) + "ShopButton1.bmp").c_str());
@@ -1886,8 +1886,7 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
         this->bmp_mask = new CBmp256("graphics\\interface\\chrgen\\fighter\\mask.bmp");
         g_mousept.Update();
         const char* fighter_col = "graphics\\interface\\chrgen\\fighter\\column.bmp";
-        if (tangar_cfg::IsA1Style() &&
-            FsIsRegularFile("data\\a1\\graphics\\interface\\chrgen\\fighter\\column_mp.bmp")) {
+        if (tangar_cfg::IsA1Interface() && FsIsRegularFile("data\\a1\\graphics\\interface\\chrgen\\fighter\\column_mp.bmp")) {
             fighter_col = "graphics\\interface\\chrgen\\fighter\\column_mp.bmp";
         }
         this->bmp_column = new CBmp64(fighter_col);
@@ -1941,7 +1940,7 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
         this->bmp_mask = new CBmp256("graphics\\interface\\chrgen\\mag\\mask.bmp");
         g_mousept.Update();
         const char* mag_col = "graphics\\interface\\chrgen\\mag\\column.bmp";
-        if (tangar_cfg::IsA1Style() &&
+        if (tangar_cfg::IsA1Interface() &&
             FsIsRegularFile("data\\a1\\graphics\\interface\\chrgen\\mag\\column_mp.bmp")) {
             mag_col = "graphics\\interface\\chrgen\\mag\\column_mp.bmp";
         }
@@ -2044,7 +2043,7 @@ void VisCharGenSkills::Draw() {
     if (this->parent_screen->active_flag != 0) {
         LockBackSurface();
         this->bmp_column->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-        if (tangar_cfg::IsA1Style()) {
+        if (tangar_cfg::IsA1Interface()) {
             if (this->bmp_roll_stats != nullptr) {
                 this->bmp_roll_stats->DrawSubRectMasked(screen_rect.left, screen_rect.top, 0, 0, 16, 238);
             }

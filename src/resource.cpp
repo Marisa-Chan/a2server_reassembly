@@ -232,6 +232,53 @@ bool Resources::TryStaticAddResFile(const char* path) {
 static bool TangarTestMapPath(const char* file);
 #endif
 
+#ifdef A2CLIENT
+static bool ShouldUseA1Override(const char* path) {
+    std::string norm = path;
+    for (char& ch : norm) {
+        if (ch == '\\') {
+            ch = '/';
+        } else {
+            ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+        }
+    }
+    auto starts_with = [&](const char* prefix) -> bool {
+        return norm.compare(0, strlen(prefix), prefix) == 0;
+    };
+
+    if (starts_with("graphics/cursors/")) {
+        return tangar_cfg::IsA1Cursors();
+    }
+    if (starts_with("graphics/terrain/")) {
+        return tangar_cfg::IsA1Terrain();
+    }
+    if (starts_with("graphics/interface/") ||
+        starts_with("locale/ru/graphics/chrgen/") ||
+        starts_with("locale/en/graphics/chrgen/") ||
+        starts_with("main/graphics/chrgen/")) {
+        return tangar_cfg::IsA1Interface();
+    }
+    if (starts_with("locale/ru/graphics/mainmenu/") ||
+        starts_with("locale/en/graphics/mainmenu/") ||
+        starts_with("main/graphics/mainmenu/")) {
+        return tangar_cfg::IsA1Menu();
+    }
+    if (starts_with("sfx/")) {
+        return tangar_cfg::IsA1Sfx();
+    }
+    if (norm == "music/menu.wav" || norm == "music/chrgen.wav") {
+        return tangar_cfg::IsA1MusicIntro();
+    }
+    if (starts_with("music/")) {
+        return tangar_cfg::GetA1MusicMode() == tangar_cfg::A1MusicMode::kA1;
+    }
+    if (norm == "locale/ru/tunes.txt" || norm == "locale/en/tunes.txt" || norm == "main/text/tunes.txt") {
+        return tangar_cfg::GetA1MusicMode() == tangar_cfg::A1MusicMode::kA1;
+    }
+    return false;
+}
+#endif
+
 // 4e646d (client: 4eb99d)
 FatInfo* Resources::GetFatInfo(const char* fpath) {
     std::unique_lock<std::recursive_mutex> lock(this->io_mutex);
@@ -243,7 +290,15 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
         char dbuf[1024];
         FatInfo* inf = nullptr;
 #ifdef A2CLIENT
-        if (tangar_cfg::IsA1Style()) {
+        // Virtual path "music\a1\<track>" used by mix music mode -> data\a1\music\<track>
+        if (_strnicmp(buf, "music\\a1\\", 9) == 0 || _strnicmp(buf, "music/a1/", 9) == 0) {
+            _snprintf(dbuf, sizeof(dbuf), "data\\a1\\music\\%s", buf + 9);
+            inf = this->GetFatInfo(dbuf);
+            if (inf != nullptr) {
+                return inf;
+            }
+        }
+        if (ShouldUseA1Override(buf)) {
             _snprintf(dbuf, sizeof(dbuf), "data\\a1\\%s", buf);
             inf = this->GetFatInfo(dbuf);
             if (inf != nullptr) {

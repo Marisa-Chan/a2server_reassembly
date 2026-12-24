@@ -68,7 +68,7 @@ static bool HasA1LocaleMainMenu() {
 }
 
 static bool UseA1MainMenu() {
-    if (!tangar_cfg::IsA1Style()) {
+    if (!tangar_cfg::IsA1Menu()) {
         return false;
     }
     return HasA1LocaleMainMenu() || FsIsRegularFile("data\\a1\\main\\graphics\\mainmenu\\menu_.bmp");

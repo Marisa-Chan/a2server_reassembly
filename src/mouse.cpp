@@ -748,7 +748,7 @@ void LoadCursors() {
     g_mousept.Update();
 
     bool use_a1 = false;
-    if (tangar_cfg::IsA1Style() && FsIsRegularFile("data\\a1\\graphics\\cursors\\default\\sprites.16a")) {
+    if (tangar_cfg::IsA1Cursors() && FsIsRegularFile("data\\a1\\graphics\\cursors\\default\\sprites.16a")) {
         use_a1 = true;
     }
 

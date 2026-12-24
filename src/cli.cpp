@@ -353,6 +353,55 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
         out->a1_style = true;
         return true;
     }
+    auto parse_a1_bool = [&](int8_t* dst, const char* opt_name) -> bool {
+        if (!tok.has_inline_value) {
+            *dst = 1;
+            return true;
+        }
+        std::string v = ToLowerAscii(tok.inline_value);
+        if (v == "1" || v == "true" || v == "yes" || v == "on") {
+            *dst = 1;
+        } else if (v == "0" || v == "false" || v == "no" || v == "off") {
+            *dst = 0;
+        } else {
+            out->warnings.push_back(std::string("Invalid boolean for ") + opt_name + ": " + tok.inline_value);
+        }
+        return true;
+    };
+    if (k == "a1_cursors" || k == "a1-cursors") {
+        return parse_a1_bool(&out->a1_cursors, "-a1_cursors");
+    }
+    if (k == "a1_interface" || k == "a1-interface") {
+        return parse_a1_bool(&out->a1_interface, "-a1_interface");
+    }
+    if (k == "a1_menu" || k == "a1-menu") {
+        return parse_a1_bool(&out->a1_menu, "-a1_menu");
+    }
+    if (k == "a1_terrain" || k == "a1-terrain") {
+        return parse_a1_bool(&out->a1_terrain, "-a1_terrain");
+    }
+    if (k == "a1_sfx" || k == "a1-sfx") {
+        return parse_a1_bool(&out->a1_sfx, "-a1_sfx");
+    }
+    if (k == "a1_music_intro" || k == "a1-music-intro") {
+        return parse_a1_bool(&out->a1_music_intro, "-a1_music_intro");
+    }
+    if (k == "a1_music" || k == "a1-music" || k == "a1_music_game" || k == "a1-music-game") {
+        std::string mode_str;
+        if (ConsumeRequiredValue(argc, argv, index, tok, "-a1_music", &mode_str, &out->warnings)) {
+            std::string v = ToLowerAscii(mode_str);
+            if (v == "off" || v == "a2" || v == "false" || v == "0" || v == "no") {
+                out->a1_music = 0;
+            } else if (v == "a1" || v == "true" || v == "1" || v == "yes" || v == "on") {
+                out->a1_music = 1;
+            } else if (v == "mix" || v == "both") {
+                out->a1_music = 2;
+            } else {
+                out->warnings.push_back("Invalid -a1_music mode (expected off, a1, or mix): " + mode_str);
+            }
+        }
+        return true;
+    }
     if (k == "presenter") {
         std::string name;
         if (ConsumeRequiredValue(argc, argv, index, tok, "-presenter", &name, &out->warnings)) {
@@ -590,7 +639,14 @@ void PrintCliUsage(FILE* stream) {
         "  --res:<W>x<H>              Set custom screen resolution (also --res=<W>x<H>)\n"
         "  -presenter <name>          Video presenter (auto, opengl, d3d11, d3d12, vulkan, software, rawgl12, rawgl3)\n"
         "  -original_menu             Use the original retail main menu\n"
-        "  -a1_style                  Use Allods 1 (Rage of Mages) UI, cursors, terrain & music\n"
+        "  -a1_style                  Enable all Allods 1 look-and-feel options (global preset)\n"
+        "  -a1_cursors[=true|false]   Use Allods 1 mouse pointers\n"
+        "  -a1_interface[=true|false] Use Allods 1 HUD, dialogs, tavern & chargen chrome\n"
+        "  -a1_menu[=true|false]      Use Allods 1 retail ring main menu\n"
+        "  -a1_terrain[=true|false]   Use Allods 1 sand & water terrain tiles\n"
+        "  -a1_sfx[=true|false]       Use Allods 1 non-voice SFX\n"
+        "  -a1_music_intro[=true|false] Use Allods 1 menu & chargen music\n"
+        "  -a1_music <off|a1|mix>     Gameplay music: off (A2), a1 (A1), or mix (A2 + 4 unique A1)\n"
         "  -hat <host[:port]>         HAT server address (default: hat.rom2.ru)\n"
         "  -delay <ms>                Startup delay in ms (1..60000)\n"
         "  -nomusic                   Disable music playback\n"

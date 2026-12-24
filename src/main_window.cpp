@@ -496,12 +496,24 @@ void MainWindow::PlayDefaultMusic() {
         plist->push_back("music\\B09.wav");
         plist->push_back("music\\B10.wav");
         plist->push_back("music\\B11.wav");
-        if (!tangar_cfg::IsA1Style()) {
+        const tangar_cfg::A1MusicMode music_mode = tangar_cfg::GetA1MusicMode();
+        if (music_mode != tangar_cfg::A1MusicMode::kA1) {
             plist->push_back("music\\B12.wav");
             plist->push_back("music\\B13.wav");
             plist->push_back("music\\B14.wav");
             plist->push_back("music\\B15.wav");
             plist->push_back("music\\B16.wav");
+        }
+        if (music_mode == tangar_cfg::A1MusicMode::kMix) {
+            static const char* const kA1UniqueTracks[] = {
+                "b02.wav", "b04.wav", "b06.wav", "b10.wav",
+            };
+            for (const char* trk : kA1UniqueTracks) {
+                std::string disk_path = std::string("data\\a1\\music\\") + trk;
+                if (FsIsRegularFile(disk_path.c_str())) {
+                    plist->push_back(std::string("music\\a1\\") + trk);
+                }
+            }
         }
         this->music_player->SetPlayList(*plist);
         delete plist;

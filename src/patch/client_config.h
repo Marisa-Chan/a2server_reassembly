@@ -54,14 +54,24 @@ extern bool original_menu;
 // or -original_menu on the CLI.
 bool IsOriginalMenu();
 
-// Allods 1 (Rage of Mages) look-and-feel: overlay data\a1\ assets, RoM1 cursor
-// hotspots, CharSelect button styling, retail A1 ring menu, and A1 music tracks
-// ("a1_style true" in allods2.cfg or -a1_style on the CLI; default false).
+// Allods 1 (Rage of Mages) look-and-feel master preset and per-category overrides
+// ("a1_style true" enables all categories by default; individual a1_* keys override it).
+enum class A1MusicMode : int32_t {
+    kOff = 0, // Stock A2 gameplay music (B00..B16)
+    kA1  = 1, // Pure A1 gameplay music (B00..B11)
+    kMix = 2, // All A2 tracks (B00..B16) + 4 unique A1 tracks (b02, b04, b06, b10)
+};
+
 extern bool a1_style;
 
-// True when A1 look-and-feel mode was requested via allods2.cfg ("a1_style true")
-// or -a1_style on the CLI.
 bool IsA1Style();
+bool IsA1Cursors();
+bool IsA1Interface();
+bool IsA1Menu();
+bool IsA1Terrain();
+bool IsA1Sfx();
+bool IsA1MusicIntro();
+A1MusicMode GetA1MusicMode();
 
 // Automatically check and download client updates from GitHub before HAT login (default true).
 extern bool autoupdate;
