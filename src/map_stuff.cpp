@@ -2382,7 +2382,41 @@ bool TerrainMap::TeleportUnit(Unit* unit, uint8_t x, uint8_t y) {
     bool placed = this->PlaceUnit(unit) != 0;
     unit->coarse_path.clear();
     unit->local_path.clear();
-    this->world->ResetUnitToHold(unit);
+    bool is_ai = (unit->pOwner != nullptr && unit->pOwner->is_ai);
+    if (is_ai) {
+        // Preserve original home anchor (and guard/patrol order) for AI units so
+        // teleporting doesn't make them forget where they came from after combat.
+        // Scripted teleports (ScriptOP_0x1b) explicitly re-anchor via OrderGuardPosition.
+        PosYX saved_anchor = (unit->ai_state != nullptr) ? unit->ai_state->anchor_pos : PosYX();
+        int32_t saved_order = unit->order_state;
+        this->world->ResetUnitToHold(unit);
+        if (unit->ai_state != nullptr) {
+            if (saved_anchor.val != 0) {
+                unit->ai_state->anchor_pos = saved_anchor;
+            }
+            if (saved_order == Unit::ORDER_GUARD_POSITION || saved_order == Unit::ORDER_PATROL_STEP) {
+                unit->order_state = saved_order;
+            }
+        }
+    } else {
+        // Stop non-AI units after teleporting so group move/attack-move orders
+        // don't keep walking them back toward their pre-teleport destination.
+        this->world->ResetUnitToIdle(unit);
+        if (unit->ai_state != nullptr) {
+            unit->ai_state->command_to = yx.val;
+        }
+        if (unit->eye != nullptr) {
+            unit->eye->moving_to = 0;
+            unit->eye->target_reached = 0;
+            unit->eye->order_arrived = 0;
+        }
+        if (unit->group != nullptr && unit->group->order_state != nullptr) {
+            uint8_t group_order = unit->group->order_state->order;
+            if (group_order == GroupOrderState::ORDER_MOVE || group_order == GroupOrderState::ORDER_SWARM || group_order == GroupOrderState::ORDER_ATTACK_MOVE) {
+                unit->group->order_state->order = GroupOrderState::ORDER_DEFAULT;
+            }
+        }
+    }
     g_Director->net_main.SendUnitUpdate(unit, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
     return placed && added != 0;
 }
