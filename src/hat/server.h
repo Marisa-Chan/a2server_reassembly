@@ -4,29 +4,11 @@
 #include "listener.h"
 #include "config.h"
 #include "socket.h"
-#include "server_id.h"
+#include "core/server_flags.h"
+#include "core/server_id.h"
 
 #define SERVER_CONNECTED 0x00000001
 #define SERVER_LOGGED_IN 0x00000002
-
-#define SERVER_CAP_DETAILED_INFO 0x00000001
-#define SERVER_CAP_FIXED_MAPLIST 0x00000002
-#define SERVER_CAP_SOFTCORE      0x00000004
-
-#define SVF_CLOSED	        0x00000001
-#define SVF_PVM		        0x00000002
-#define SVF_MUTED	        0x00000004
-#define SVF_ADVPVM	        0x00000040
-#define SVF_ONEMAP	        0x00000080
-#define SVF_NOHEALING       0x00000100
-#define SVF_NOOBSRV	        0x00000200
-#define SVF_SOFTCORE        0x00000400
-#define SVF_NODROP	        0x00000800
-#define SVF_FNODROP	        0x00001000
-#define SVF_NOSAVING        0x00002000
-#define SVF_SANDBOX         0x00004000
-#define SVF_ENTERMAGE       0x00008000
-#define SVF_ENTERWARRIOR    0x00010000
 
 struct ServerPlayer
 {
