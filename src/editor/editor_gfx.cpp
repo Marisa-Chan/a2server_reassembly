@@ -1393,11 +1393,11 @@ void CGamePalette::SetPalette(const RGBQUAD* rgb, uint32_t cnt, int32_t mode, in
 // editor: 402e40
 CGameBitmap::CGameBitmap(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead, nullptr)) {
+    if (!f.Open(fname, BinaryFile::kRead, nullptr)) {
         FatalLoadError(fname);
     }
 
-    f.Seek(-4, CFile::end);
+    f.Seek(-4, BinaryFile::kEnd);
     f.Read(&this->frames_count, 4);
     this->data_size = static_cast<uint32_t>(f.GetLength());
     f.Rewind();
@@ -1577,7 +1577,7 @@ void CSprite16::Dump(CDumpContext& dc) const {
 // editor: 403570
 CSprite256::CSprite256(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead, nullptr)) {
+    if (!f.Open(fname, BinaryFile::kRead, nullptr)) {
         FatalLoadError(fname);
     }
 
@@ -1586,7 +1586,7 @@ CSprite256::CSprite256(const char* fname) {
 
 CSprite256* CSprite256::TryLoad(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead, nullptr)) {
+    if (!f.Open(fname, BinaryFile::kRead, nullptr)) {
         return nullptr;
     }
 
@@ -1596,7 +1596,7 @@ CSprite256* CSprite256::TryLoad(const char* fname) {
 }
 
 void CSprite256::LoadFromArchive(ResArchiveFile& f) {
-    f.Seek(-4, CFile::end);
+    f.Seek(-4, BinaryFile::kEnd);
     uint32_t trailer = 0;
     f.Read(&trailer, 4);
     this->data_size = static_cast<uint32_t>(f.GetLength());
@@ -1706,7 +1706,7 @@ void CSprite256::Dump(CDumpContext& dc) const {
 // editor: 403a30
 CBmp64k::CBmp64k(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead, nullptr)) {
+    if (!f.Open(fname, BinaryFile::kRead, nullptr)) {
         FatalLoadError(fname);
     }
 
@@ -1822,7 +1822,7 @@ int32_t CBmp64k::GetHeight(int32_t) {
 // editor: 403f00
 CBmp256::CBmp256(const char* fname) {
     ResArchiveFile f;
-    if (!f.Open(fname, CFile::modeRead, nullptr)) {
+    if (!f.Open(fname, BinaryFile::kRead, nullptr)) {
         FatalLoadError(fname);
     }
 
@@ -1833,7 +1833,7 @@ CBmp256::CBmp256(const char* fname) {
 
     int32_t w = bih.biWidth;
     int32_t h = bih.biHeight;
-    f.Seek(sizeof(BITMAPFILEHEADER) + bih.biSize, CFile::begin);
+    f.Seek(sizeof(BITMAPFILEHEADER) + bih.biSize, BinaryFile::kBegin);
 
     this->data_size = static_cast<uint32_t>(w * h + 0x408);
     this->pdata = static_cast<uint8_t*>(malloc(this->data_size));
@@ -1847,7 +1847,7 @@ CBmp256::CBmp256(const char* fname) {
     hdr[0] = w;
     hdr[1] = h;
 
-    f.Seek(bfh.bfOffBits, CFile::begin);
+    f.Seek(bfh.bfOffBits, BinaryFile::kBegin);
     f.Read(this->pdata + 8, static_cast<UINT>(w * h));
     this->FlipVertical();
     f.Close();
@@ -1988,7 +1988,7 @@ CSpriteFont16::CSpriteFont16(const char* fname, int32_t space_px) {
     strcpy(buf, fname);
     strcat(buf, ".dat");
     ResArchiveFile f;
-    f.Open(buf, CFile::modeRead, nullptr);
+    f.Open(buf, BinaryFile::kRead, nullptr);
     size_t sz = static_cast<size_t>(f.GetLength());
     this->char_widths = static_cast<int32_t*>(malloc(sz));
     f.Read(this->char_widths, static_cast<UINT>(sz));
@@ -2052,7 +2052,7 @@ CSpriteFont16a::CSpriteFont16a(const char* fname, int32_t space_px) {
     strcpy(buf, fname);
     strcat(buf, ".dat");
     ResArchiveFile f;
-    f.Open(buf, CFile::modeRead, nullptr);
+    f.Open(buf, BinaryFile::kRead, nullptr);
     size_t sz = static_cast<size_t>(f.GetLength());
     this->char_widths = static_cast<int32_t*>(malloc(sz));
     f.Read(this->char_widths, static_cast<UINT>(sz));

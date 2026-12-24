@@ -212,3 +212,6 @@ inline bool FsGetTempDir(char* buf, size_t buf_size) {
 
 std::string FsGetExePath();
 std::string FsGetExeDirectory();
+
+extern int32_t g_PathLower;
+void pathStrCpy(const char* src, char* dst); // 4e5fd9 (client: 4eb509)

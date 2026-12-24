@@ -1,10 +1,8 @@
 set(CMAKE_MFC_FLAG 1)
 
 set(A2_EDITOR_SOURCES
-  ${BUILD_VERSION_CPP}
-  file.cpp
-  resource.cpp
-  editor_util.cpp
+  ../file.cpp
+  ../resource.cpp
   editor_gfx.cpp
   editor_assets.cpp
   editor_objects.cpp
@@ -52,7 +50,7 @@ target_include_directories(rea2mep PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${CMAKE_SOURCE_DIR}"
 )
-target_link_libraries(rea2mep PRIVATE ${A2_EDITOR_LINK_LIBS})
+target_link_libraries(rea2mep PRIVATE a2core ${A2_EDITOR_LINK_LIBS})
 target_link_options(rea2mep PRIVATE ${A2_LINK_OPTS})
 target_compile_options(rea2mep PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:/MP>

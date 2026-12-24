@@ -5,8 +5,10 @@
 #include <string>
 #include <vector>
 
+#include "core/fs_util.h"
+#ifndef A2EDITOR
 #include "director.h"
-#include "util.h"
+#endif
 #include "resource.h"
 
 

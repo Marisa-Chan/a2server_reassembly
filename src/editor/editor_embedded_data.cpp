@@ -1072,11 +1072,19 @@ void EditorIniReader::GetString(const char* section, const char* key, const char
 bool LoadUnitTemplatesFromDataBin(CArray<HumanTemplate*>& out_humans,
                                   CArray<MonsterTemplate*>& out_monsters) {
     ResArchiveFile file;
-    if (!file.Open("world\\data\\data.bin", CFile::modeRead | CFile::shareDenyWrite, nullptr)) {
+    if (!file.Open("world\\data\\data.bin", BinaryFile::kRead, nullptr)) {
         return false;
     }
 
-    CArchive ar(&file, CArchive::load, 0x1000, nullptr);
+    uint64_t len = file.GetLength();
+    std::vector<uint8_t> buf(static_cast<size_t>(len));
+    if (len > 0) {
+        file.Read(buf.data(), static_cast<uint32_t>(len));
+    }
+    file.Close();
+
+    CMemFile mem_file(buf.data(), static_cast<UINT>(buf.size()));
+    CArchive ar(&mem_file, CArchive::load, 0x1000, nullptr);
     try {
         CStringArray display_names;
         CString tmp_str;

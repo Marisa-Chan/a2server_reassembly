@@ -486,6 +486,26 @@ ObjectInfo::ObjectInfo() {
 ObjectInfo::~ObjectInfo() {
 }
 
+static void GetRegUint32Array(RegFile& reg, const char* sec, const char* key, CArray<uint32_t>* out) {
+    std::vector<uint32_t> tmp;
+    reg.GetInt32Array(sec, key, &tmp);
+    out->RemoveAll();
+    for (uint32_t v : tmp) {
+        out->Add(v);
+    }
+}
+
+static void ExpandAnimFrames(const std::vector<uint32_t>& anim_time,
+                             const std::vector<uint32_t>& anim_frame,
+                             CArray<uint32_t>* out_frames) {
+    size_t n = anim_time.size() < anim_frame.size() ? anim_time.size() : anim_frame.size();
+    for (size_t i = 0; i < n; ++i) {
+        for (uint32_t k = 0; k < anim_time[i]; ++k) {
+            out_frames->Add(anim_frame[i]);
+        }
+    }
+}
+
 // editor: 40f910
 void LoadObjectGfx() {
     RegFile reg("graphics\\objects\\objects.reg");
@@ -532,26 +552,18 @@ void LoadObjectGfx() {
         memset(info->desc_text, 0, sizeof(info->desc_text));
         reg.GetSizedString(sec, "DescText", " ", info->desc_text, 0x1f);
 
-        CArray<uint32_t> anim_time;
-        CArray<uint32_t> anim_frame;
+        std::vector<uint32_t> anim_time;
+        std::vector<uint32_t> anim_frame;
         reg.GetInt32Array(sec, "AnimationTime", &anim_time);
-        if (parent != -1 && anim_time.GetSize() == 0) {
+        if (parent != -1 && anim_time.empty()) {
             reg.GetInt32Array(parent_sec, "AnimationTime", &anim_time);
         }
         reg.GetInt32Array(sec, "AnimationFrame", &anim_frame);
-        if (parent != -1 && anim_frame.GetSize() == 0) {
+        if (parent != -1 && anim_frame.empty()) {
             reg.GetInt32Array(parent_sec, "AnimationFrame", &anim_frame);
         }
 
-        while (anim_time.GetSize() != 0 && anim_frame.GetSize() != 0) {
-            uint32_t t_count = anim_time[0];
-            uint32_t frame = anim_frame[0];
-            for (uint32_t k = 0; k < t_count; k++) {
-                info->anim_frames.Add(frame);
-            }
-            anim_time.RemoveAt(0, 1);
-            anim_frame.RemoveAt(0, 1);
-        }
+        ExpandAnimFrames(anim_time, anim_frame, &info->anim_frames);
         info->anim_length = static_cast<int32_t>(info->anim_frames.GetSize());
 
         g_ObjectInfos.Add(info);
@@ -702,17 +714,17 @@ void LoadUnitGfx() {
             strcat(pal_path, ".pal");
 
             ResArchiveFile pal_file;
-            pal_file.Open(pal_path, 0, nullptr);
-            pal_file.Seek(0x36, CFile::begin);
+            pal_file.Open(pal_path, BinaryFile::kRead, nullptr);
+            pal_file.Seek(0x36, BinaryFile::kBegin);
             info->raw_palettes[p] = static_cast<RGBQUAD*>(malloc(0x400));
             pal_file.Read(info->raw_palettes[p], 0x400);
             pal_file.Close();
         }
 
         info->flip = reg.GetInt(sec, "Flip", parent == -1 ? 0 : g_UnitInfos[parent]->flip);
-        reg.GetInt32Array(sec, "Sound", &info->sounds);
+        GetRegUint32Array(reg, sec, "Sound", &info->sounds);
         if (parent != -1 && info->sounds.GetSize() == 0) {
-            reg.GetInt32Array(parent_sec, "Sound", &info->sounds);
+            GetRegUint32Array(reg, parent_sec, "Sound", &info->sounds);
         }
 
         info->tile_size = reg.GetInt(sec, "TileSize", parent == -1 ? 1 : g_UnitInfos[parent]->tile_size);
@@ -727,70 +739,50 @@ void LoadUnitGfx() {
         info->attack_delay = reg.GetInt(sec, "AttackDelay", parent == -1 ? 0 : g_UnitInfos[parent]->attack_delay);
         info->z_height = reg.GetInt(sec, "Z", parent == -1 ? 0 : g_UnitInfos[parent]->z_height);
 
-        reg.GetInt32Array(sec, "ShootOffset", &info->shoot_offset);
+        GetRegUint32Array(reg, sec, "ShootOffset", &info->shoot_offset);
         if (parent != -1 && info->shoot_offset.GetSize() == 0) {
-            reg.GetInt32Array(parent_sec, "ShootOffset", &info->shoot_offset);
+            GetRegUint32Array(reg, parent_sec, "ShootOffset", &info->shoot_offset);
         }
 
-        CArray<uint32_t> anim_time;
-        CArray<uint32_t> anim_frame;
+        std::vector<uint32_t> anim_time;
+        std::vector<uint32_t> anim_frame;
 
         reg.GetInt32Array(sec, "MoveAnimTime", &anim_time);
-        if (parent != -1 && anim_time.GetSize() == 0) {
+        if (parent != -1 && anim_time.empty()) {
             reg.GetInt32Array(parent_sec, "MoveAnimTime", &anim_time);
         }
         reg.GetInt32Array(sec, "MoveAnimFrame", &anim_frame);
-        if (parent != -1 && anim_frame.GetSize() == 0) {
+        if (parent != -1 && anim_frame.empty()) {
             reg.GetInt32Array(parent_sec, "MoveAnimFrame", &anim_frame);
         }
-        while (anim_time.GetSize() != 0 && anim_frame.GetSize() != 0) {
-            uint32_t t_count = anim_time[0];
-            uint32_t frame = anim_frame[0];
-            for (uint32_t k = 0; k < t_count; k++) {
-                info->move_anim_frames.Add(frame);
-            }
-            anim_time.RemoveAt(0, 1);
-            anim_frame.RemoveAt(0, 1);
-        }
+        ExpandAnimFrames(anim_time, anim_frame, &info->move_anim_frames);
         info->move_anim_length = static_cast<int32_t>(info->move_anim_frames.GetSize());
 
+        anim_time.clear();
+        anim_frame.clear();
         reg.GetInt32Array(sec, "IdleAnimTime", &anim_time);
-        if (parent != -1 && anim_time.GetSize() == 0) {
+        if (parent != -1 && anim_time.empty()) {
             reg.GetInt32Array(parent_sec, "IdleAnimTime", &anim_time);
         }
         reg.GetInt32Array(sec, "IdleAnimFrame", &anim_frame);
-        if (parent != -1 && anim_frame.GetSize() == 0) {
+        if (parent != -1 && anim_frame.empty()) {
             // Binary quirk (0x410d7e): reads "IdleAnimTime" instead of "IdleAnimFrame" from parent.
             reg.GetInt32Array(parent_sec, "IdleAnimTime", &anim_frame);
         }
-        while (anim_time.GetSize() != 0 && anim_frame.GetSize() != 0) {
-            uint32_t t_count = anim_time[0];
-            uint32_t frame = anim_frame[0];
-            for (uint32_t k = 0; k < t_count; k++) {
-                info->idle_anim_frames.Add(frame);
-            }
-            anim_time.RemoveAt(0, 1);
-            anim_frame.RemoveAt(0, 1);
-        }
+        ExpandAnimFrames(anim_time, anim_frame, &info->idle_anim_frames);
         info->idle_anim_length = static_cast<int32_t>(info->idle_anim_frames.GetSize());
 
+        anim_time.clear();
+        anim_frame.clear();
         reg.GetInt32Array(sec, "AttackAnimTime", &anim_time);
-        if (parent != -1 && anim_time.GetSize() == 0) {
+        if (parent != -1 && anim_time.empty()) {
             reg.GetInt32Array(parent_sec, "AttackAnimTime", &anim_time);
         }
         reg.GetInt32Array(sec, "AttackAnimFrame", &anim_frame);
-        if (parent != -1 && anim_frame.GetSize() == 0) {
+        if (parent != -1 && anim_frame.empty()) {
             reg.GetInt32Array(parent_sec, "AttackAnimFrame", &anim_frame);
         }
-        while (anim_time.GetSize() != 0 && anim_frame.GetSize() != 0) {
-            uint32_t t_count = anim_time[0];
-            uint32_t frame = anim_frame[0];
-            for (uint32_t k = 0; k < t_count; k++) {
-                info->attack_anim_frames.Add(frame);
-            }
-            anim_time.RemoveAt(0, 1);
-            anim_frame.RemoveAt(0, 1);
-        }
+        ExpandAnimFrames(anim_time, anim_frame, &info->attack_anim_frames);
         info->attack_anim_length = static_cast<int32_t>(info->attack_anim_frames.GetSize());
 
         g_UnitInfos.SetAtGrow(info->id, info);
@@ -910,19 +902,11 @@ void LoadStructureGfx() {
         info->flat = reg.GetInt(sec, "Flat", 0);
 
         if (info->phases > 1) {
-            CArray<uint32_t> anim_time;
-            CArray<uint32_t> anim_frame;
+            std::vector<uint32_t> anim_time;
+            std::vector<uint32_t> anim_frame;
             reg.GetInt32Array(sec, "AnimTime", &anim_time);
             reg.GetInt32Array(sec, "AnimFrame", &anim_frame);
-            while (anim_time.GetSize() != 0 && anim_frame.GetSize() != 0) {
-                uint32_t t_count = anim_time[0];
-                uint32_t frame = anim_frame[0];
-                for (uint32_t k = 0; k < t_count; k++) {
-                    info->anim_frames.Add(frame);
-                }
-                anim_time.RemoveAt(0, 1);
-                anim_frame.RemoveAt(0, 1);
-            }
+            ExpandAnimFrames(anim_time, anim_frame, &info->anim_frames);
             info->anim_length = static_cast<int32_t>(info->anim_frames.GetSize());
 
             int32_t mask_sz = info->full_height * info->tile_width + 1;

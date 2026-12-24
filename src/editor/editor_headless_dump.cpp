@@ -291,15 +291,14 @@ private:
 
 bool ReadResource(const char* res_path, std::vector<uint8_t>& out) {
     ResArchiveFile file;
-    CFileException error;
-    if (!file.Open(res_path, CFile::modeRead, &error)) {
+    if (!file.Open(res_path, BinaryFile::kRead, nullptr)) {
         return false;
     }
-    ULONGLONG length = file.GetLength();
+    uint64_t length = file.GetLength();
     out.resize(static_cast<size_t>(length));
-    UINT got = 0;
+    uint32_t got = 0;
     if (length > 0) {
-        got = file.Read(out.data(), static_cast<UINT>(length));
+        got = file.Read(out.data(), static_cast<uint32_t>(length));
     }
     file.Close();
     out.resize(got);

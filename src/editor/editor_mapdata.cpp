@@ -309,12 +309,17 @@ MapDataBase::MapDataBase(const char* filename) {
     int32_t num_music = 0;
     int32_t heights_size = 0;
 
-    CFile* file = new CFile();
-    if (!file->Open(filename, CFile::shareDenyWrite, nullptr)) {
-        delete file;
-        file = new ResArchiveFile();
-        if (!file->Open(filename, CFile::shareDenyWrite, nullptr)) {
-            delete file;
+    BinaryFile* file = nullptr;
+    DiskFile* disk_file = new DiskFile();
+    if (disk_file->Open(filename, BinaryFile::kRead, nullptr)) {
+        file = disk_file;
+    } else {
+        delete disk_file;
+        ResArchiveFile* res_file = new ResArchiveFile();
+        if (res_file->Open(filename, BinaryFile::kRead, nullptr)) {
+            file = res_file;
+        } else {
+            delete res_file;
             this->next_id = 1;
             return;
         }
@@ -677,7 +682,7 @@ MapDataBase::MapDataBase(const char* filename) {
                     break;
                 }
                 default: {
-                    file->Seek(static_cast<LONGLONG>(bh.data_size), CFile::current);
+                    file->Seek(static_cast<int64_t>(bh.data_size), BinaryFile::kCurrent);
                     break;
                 }
             }

@@ -7,13 +7,12 @@
 #endif
 #include <new>
 #include <string>
-#include "util.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdexcept>
 #include "file.h"
-#include "director.h"
 #ifndef A2EDITOR
+#include "director.h"
 #include "patch/tangar_log.h"
 #endif
 #ifdef A2CLIENT
@@ -62,9 +61,11 @@ Resources::Resources(Resources* fallback_res)
 }
 
 Resources& Resources::Active() {
+#ifndef A2EDITOR
     if (g_Director != nullptr && g_Director->resources != nullptr) {
         return *g_Director->resources;
     }
+#endif
     return Resources::ResFiles;
 }
 

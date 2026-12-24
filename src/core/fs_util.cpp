@@ -123,3 +123,17 @@ std::string FsGetExeDirectory() {
     }
     return std::filesystem::path(exe_path).parent_path().string();
 }
+
+int32_t g_PathLower = 1;
+
+// 4e5fd9 (client: 4eb509)
+void pathStrCpy(const char* src, char* dst) {
+    if (g_PathLower) {
+        for (const char* a = src; *a != 0; a++, dst++) {
+            *dst = static_cast<char>(std::tolower(static_cast<unsigned char>(*a)));
+        }
+        *dst = 0;
+    } else {
+        std::strcpy(dst, src);
+    }
+}

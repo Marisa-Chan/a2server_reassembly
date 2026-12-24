@@ -4,8 +4,6 @@
 #include <stdio.h>
 #include "patch/hat_packet.h"
 
-int g_PathLower = 1;
-
 int32_t g_isDosCP = 0; //660f64
 
 
@@ -87,19 +85,6 @@ std::string XorRegString(const std::string& str) {
     }
     return tmp;
 }
-
-// 4e5fd9 (client: 4eb509)
-void pathStrCpy(const char* src, char* dst) {
-    if (g_PathLower) {
-        for (const char* a = src; *a != 0; a++, dst++) {
-            *dst = tolower(*a);
-        }
-        *dst = 0;
-    } else {
-        strcpy(dst, src);
-    }
-}
-
 
 // 527de3 (client: 516dbd)
 void __cdecl ReportWarning(const char* warn) {
