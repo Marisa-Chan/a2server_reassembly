@@ -1,5 +1,6 @@
 #include <winsock2.h>
 #include "lodepng.h"
+#include "patch/client_config.h"
 #include "patch/hotkeys.h"
 #include <ws2tcpip.h>
 #include "core/time_util.h"
@@ -2919,6 +2920,10 @@ void VisSpellBook::Draw() {
     }
     g_bmp_spellbook->DrawSubRectMasked(rc.left + left, rc.top, 0, 0,
         g_bmp_spellbook->GetWidth(0), g_bmp_spellbook->GetHeight(0));
+    if (tangar_cfg::IsA1Heal() && g_bmp_spell_heal != nullptr) {
+        // Slot 4 (row 0, col 4) is Heal in the A2 spellbook.
+        g_bmp_spell_heal->Draw(left + rc.left + 6 + 4 * 0x26, rc.top + 6, 0, 0, 0);
+    }
     for (int32_t i = 0; i < 24; i++) {
         if (((mc->selected_available_spell_mask | mc->active_spell_effect_mask) & (1 << (i & 0x1F))) == 0) {
             g_bmp_spellback->Draw(left + rc.left + 6 + (i % 0xC) * 0x26,

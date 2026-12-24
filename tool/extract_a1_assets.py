@@ -138,6 +138,8 @@ GRAPHICS_FILES = [
     "terrain/tile3-13.bmp",
     "terrain/tile3-14.bmp",
     "terrain/tile3-15.bmp",
+    # Allods 1 Heal spell blue-stars projectile effect (1)
+    "projectiles/healing/sprites.16a",
 ]
 
 MAIN_LOCALE_GFX = [
@@ -321,6 +323,64 @@ def composite_a2_column_with_a1_edges(a1_bmp: bytes, a2_bmp: bytes) -> bytes:
     return bytes(out)
 
 
+def extract_a1_heal_icon(rom1_gfx_res: str, out_root: str) -> tuple[int, int]:
+    """Crop the 36x36 green-leaf Heal icon (slot 12: col 0, row 1) from RoM 1 spellbook.bmp."""
+    idx = parse_res(rom1_gfx_res)
+    key = "interface/spellbook.bmp"
+    if key not in idx:
+        return 0, 0
+    _, off, sz = idx[key]
+    with open(rom1_gfx_res, "rb") as rf:
+        rf.seek(off)
+        bmp = rf.read(sz)
+    px_off = struct.unpack_from("<I", bmp, 10)[0]
+    w, h, _planes, bpp = struct.unpack_from("<iiHH", bmp, 18)
+    top_down = h < 0
+    ah = abs(h)
+    if bpp != 24 or w < 42 or ah < 80:
+        raise ValueError(f"Unexpected RoM 1 spellbook.bmp format: {w}x{h}@{bpp}bpp")
+    src_stride = (w * 3 + 3) & ~3
+    cw, ch = 36, 36
+    x0, y0 = 6, 44  # col 0, row 1 (6 + 0*38, 6 + 1*38)
+    dst_stride = (cw * 3 + 3) & ~3
+    pixels = bytearray(dst_stride * ch)
+    # Write standard bottom-up 24bpp Windows BMP matching SpellBack.bmp
+    for dy in range(ch):
+        src_y = (y0 + dy) if top_down else (ah - 1 - (y0 + dy))
+        dst_y = ch - 1 - dy
+        s = px_off + src_y * src_stride + x0 * 3
+        d = dst_y * dst_stride
+        pixels[d : d + cw * 3] = bmp[s : s + cw * 3]
+    file_size = 54 + len(pixels)
+    hdr = struct.pack(
+        "<2sIHHI",
+        b"BM",
+        file_size,
+        0,
+        0,
+        54,
+    ) + struct.pack(
+        "<IiiHHIIiiII",
+        40,
+        cw,
+        ch,
+        1,
+        24,
+        0,
+        len(pixels),
+        0,
+        0,
+        0,
+        0,
+    )
+    out_bytes = hdr + bytes(pixels)
+    dst = os.path.join(out_root, "graphics", "interface", "spell_heal.bmp")
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(dst, "wb") as wf:
+        wf.write(out_bytes)
+    return 1, len(out_bytes)
+
+
 def generate_mp_columns(rom1_gfx_res: str, rom2_dir: str, out_root: str) -> tuple[int, int]:
     """Generate 4-skill A1-edged column_mp.bmp for fighter and mage."""
     rom2_gfx_res = find_res(rom2_dir, "graphics.res", "GRAPHICS.RES")
@@ -402,6 +462,11 @@ def main() -> int:
         total_files += cnt
         total_bytes += sz
         print(f"  {ns:10}: {cnt:3}/{len(keys):3} files ({sz / 1024:.1f} KB)")
+
+    cnt, sz = extract_a1_heal_icon(gfx_primary, out_root)
+    total_files += cnt
+    total_bytes += sz
+    print(f"  {'spell_heal':10}: {cnt:3} files ({sz / 1024:.1f} KB) cropped from spellbook.bmp")
 
     rom2_dir = args.rom2
     if rom2_dir is None:

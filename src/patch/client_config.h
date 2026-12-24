@@ -70,6 +70,7 @@ bool IsA1Interface();
 bool IsA1Windows();
 bool IsA1Menu();
 bool IsA1Terrain();
+bool IsA1Heal();
 bool IsA1Sfx();
 bool IsA1MusicIntro();
 A1MusicMode GetA1MusicMode();

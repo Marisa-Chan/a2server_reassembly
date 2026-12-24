@@ -45,6 +45,7 @@ struct CliOptions {
     int8_t a1_windows = -1;         // -a1_windows[=true|false]
     int8_t a1_menu = -1;            // -a1_menu[=true|false]
     int8_t a1_terrain = -1;         // -a1_terrain[=true|false]
+    int8_t a1_heal = -1;            // -a1_heal[=true|false]
     int8_t a1_sfx = -1;             // -a1_sfx[=true|false]
     int8_t a1_music_intro = -1;     // -a1_music_intro[=true|false]
     int8_t a1_music = -1;           // -a1_music <off|a1|mix> (-1 = unset, 0=off, 1=a1, 2=mix)

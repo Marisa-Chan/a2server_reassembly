@@ -56,6 +56,7 @@ extern CBmp64* g_bmp_ar3; //0066539c
 extern CBmp64* g_bmp_ar4; //006653a0
 extern CBmp64* g_bmp_spellbook; //006653a4
 extern CBmp64* g_bmp_spellback; //006653a8
+extern CBmp64* g_bmp_spell_heal;
 extern CBmp64* g_bmp_invframe; //006653ac
 extern CBmp64* g_bmp_invarrow1; //006653b0
 extern CBmp64* g_bmp_invarrow2; //006653b4

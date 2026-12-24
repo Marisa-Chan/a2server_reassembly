@@ -383,6 +383,9 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
     if (k == "a1_terrain" || k == "a1-terrain") {
         return parse_a1_bool(&out->a1_terrain, "-a1_terrain");
     }
+    if (k == "a1_heal" || k == "a1-heal") {
+        return parse_a1_bool(&out->a1_heal, "-a1_heal");
+    }
     if (k == "a1_sfx" || k == "a1-sfx") {
         return parse_a1_bool(&out->a1_sfx, "-a1_sfx");
     }
@@ -648,6 +651,7 @@ void PrintCliUsage(FILE* stream) {
         "  -a1_windows[=true|false]   Use Allods 1 in-game windows & dialogs (Esc/settings/popups)\n"
         "  -a1_menu[=true|false]      Use Allods 1 retail ring main menu\n"
         "  -a1_terrain[=true|false]   Use Allods 1 sand & water terrain tiles\n"
+        "  -a1_heal[=true|false]      Use Allods 1 Heal spell icon (green leaf) & blue stars\n"
         "  -a1_sfx[=true|false]       Use Allods 1 non-voice SFX\n"
         "  -a1_music_intro[=true|false] Use Allods 1 menu & chargen music\n"
         "  -a1_music <off|a1|mix>     Gameplay music: off (A2), a1 (A1), or mix (A2 + 4 unique A1)\n"

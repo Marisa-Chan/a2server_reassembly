@@ -252,6 +252,10 @@ static bool ShouldUseA1Override(const char* path) {
     if (starts_with("graphics/terrain/")) {
         return tangar_cfg::IsA1Terrain();
     }
+    if (norm == "graphics/projectiles/healing/sprites.16a" ||
+        norm == "graphics/interface/spell_heal.bmp") {
+        return tangar_cfg::IsA1Heal();
+    }
     if (norm == "graphics/interface/lm.256" ||
         norm == "graphics/interface/scrlbars.256" ||
         norm == "graphics/interface/radiob.256") {

@@ -495,6 +495,7 @@ CBmp64* g_bmp_ar3 = nullptr; //0066539c
 CBmp64* g_bmp_ar4 = nullptr; //006653a0
 CBmp64* g_bmp_spellbook = nullptr; //006653a4
 CBmp64* g_bmp_spellback = nullptr; //006653a8
+CBmp64* g_bmp_spell_heal = nullptr;
 CBmp64* g_bmp_invframe = nullptr; //006653ac
 CBmp64* g_bmp_invarrow1 = nullptr; //006653b0
 CBmp64* g_bmp_invarrow2 = nullptr; //006653b4
@@ -5062,6 +5063,9 @@ void LoadGraphics() {
 
         g_bmp_spellbook = new CBmp64("graphics\\interface\\SpellBook.bmp");
         g_bmp_spellback = new CBmp64("graphics\\interface\\SpellBack.bmp");
+        if (tangar_cfg::IsA1Heal() && FsIsRegularFile("data\\a1\\graphics\\interface\\spell_heal.bmp")) {
+            g_bmp_spell_heal = new CBmp64("graphics\\interface\\spell_heal.bmp");
+        }
         gfx_ball = new CBmp64("graphics\\interface\\Ball.bmp");
 
         g_spr_backpack = new CSprite256("graphics\\backpack\\sprites.256");
@@ -5210,6 +5214,9 @@ void UnloadGraphics() {
     if (g_bmp_spellback) {
         delete g_bmp_spellback;
     }
+    if (g_bmp_spell_heal) {
+        delete g_bmp_spell_heal;
+    }
     if (g_bmp_invframe) {
         delete g_bmp_invframe;
     }
@@ -5333,6 +5340,7 @@ void UnloadGraphics() {
     g_bmp_ar4 = nullptr;
     g_bmp_spellbook = nullptr;
     g_bmp_spellback = nullptr;
+    g_bmp_spell_heal = nullptr;
     g_bmp_invframe = nullptr;
     g_bmp_invarrow1 = nullptr;
     g_bmp_invarrow2 = nullptr;

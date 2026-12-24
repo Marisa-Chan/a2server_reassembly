@@ -50,6 +50,7 @@ static int8_t cfg_a1_interface = 1;
 static int8_t cfg_a1_windows = -1;
 static int8_t cfg_a1_menu = 1;
 static int8_t cfg_a1_terrain = -1;
+static int8_t cfg_a1_heal = -1;
 static int8_t cfg_a1_sfx = -1;
 static int8_t cfg_a1_music_intro = -1;
 static int8_t cfg_a1_music = 2; // -1 = inherit, 0 = off, 1 = a1, 2 = mix
@@ -246,6 +247,8 @@ void Parse2x(std::ifstream& f) {
             cfg_a1_menu = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
         } else if (cmd[0] == "a1_terrain") {
             cfg_a1_terrain = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
+        } else if (cmd[0] == "a1_heal") {
+            cfg_a1_heal = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
         } else if (cmd[0] == "a1_sfx") {
             cfg_a1_sfx = ((cmd.size() == 2) ? StrToBool(cmd[1]) : true) ? 1 : 0;
         } else if (cmd[0] == "a1_music_intro") {
@@ -322,6 +325,8 @@ void Parse1x(std::ifstream& f) {
             cfg_a1_menu = StrToBool(val) ? 1 : 0;
         } else if (prm == "a1_terrain") {
             cfg_a1_terrain = StrToBool(val) ? 1 : 0;
+        } else if (prm == "a1_heal") {
+            cfg_a1_heal = StrToBool(val) ? 1 : 0;
         } else if (prm == "a1_sfx") {
             cfg_a1_sfx = StrToBool(val) ? 1 : 0;
         } else if (prm == "a1_music_intro") {
@@ -383,6 +388,10 @@ bool IsA1Menu() {
 
 bool IsA1Terrain() {
     return ResolveA1Flag(g_Cli.a1_terrain, cfg_a1_terrain);
+}
+
+bool IsA1Heal() {
+    return ResolveA1Flag(g_Cli.a1_heal, cfg_a1_heal);
 }
 
 bool IsA1Sfx() {
