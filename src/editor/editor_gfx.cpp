@@ -1319,6 +1319,7 @@ void CGamePalette::Dump(CDumpContext& dc) const {
 
 // editor: 402730
 void CGamePalette::SetPalette(const RGBQUAD* rgb, uint32_t cnt, int32_t mode, int32_t use_delta) {
+    this->Free();
     this->count = cnt;
     this->colors = static_cast<uint16_t*>(malloc(cnt * 256u * sizeof(uint16_t)));
 
