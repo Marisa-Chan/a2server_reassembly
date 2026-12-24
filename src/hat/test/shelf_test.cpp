@@ -826,4 +826,23 @@ TEST(StoreOnShelf_Giga) {
     CHECK_EQUAL(true, got);
 }
 
+TEST(StoreOnShelf_LargeMoney64Bit) {
+    FakeSQLQuery sql_query{.queries={
+        {"UPDATE shelf SET mutex = 1, items = '[0,0,0,2];[53517,1,0,1,{17:50:0:0}];[3649,0,0,10]', money = 3000000100 WHERE login_id = 42 AND server_id = 6 AND cabinet = 0 AND mutex = 0", true},
+    }};
+
+    FakeLoadFromShelf load_from_shelf{
+        .want_login_id=42,
+        .want_shelf_number=NIGHTMARE,
+        .fake_result=true,
+        .fake_items={staff, potions5},
+        .fake_money=3000000000LL,
+        .fake_shelf_exists=true,
+    };
+
+    std::vector<CItem> inventory{potions5};
+    auto got = shelf::impl::StoreOnShelfImpl(FakeChar(42), QUEST_T1, inventory, 100, load_from_shelf.Bind(), sql_query.Bind());
+    CHECK_EQUAL(true, got);
+}
+
 }

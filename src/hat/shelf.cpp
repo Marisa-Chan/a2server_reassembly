@@ -187,7 +187,7 @@ bool SaveShelf(const CCharacter& chr, int shelf_number, Field field, int32_t mut
             field_values = Format("money = %" PRId64, money);
             break;
         case BOTH:
-            field_values = Format("items = '%s', money = %d", items.c_str(), money);
+            field_values = Format("items = '%s', money = %" PRId64, items.c_str(), money);
             break;
         }
 
