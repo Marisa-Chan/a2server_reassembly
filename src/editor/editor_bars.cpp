@@ -457,9 +457,7 @@ BOOL CUnitBar::OnInitDialog() {
                 if (g_CurrentUnitTemplate->server_id == ht->server_id) {
                     matched_idx = static_cast<WPARAM>(lb_idx);
                     CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[ht->type_id]);
-                    HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
-                    ::SendMessageA(this->pic_preview->m_hWnd, STM_SETIMAGE, IMAGE_BITMAP,
-                                   reinterpret_cast<LPARAM>(hbmp));
+                    ReplaceStaticBitmap(this->pic_preview, bmp);
                 }
             }
         }
@@ -474,9 +472,7 @@ BOOL CUnitBar::OnInitDialog() {
                 if (g_CurrentUnitTemplate->server_id == mt->server_id) {
                     matched_idx = static_cast<WPARAM>(lb_idx);
                     CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[mt->type_id]);
-                    HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
-                    ::SendMessageA(this->pic_preview->m_hWnd, STM_SETIMAGE, IMAGE_BITMAP,
-                                   reinterpret_cast<LPARAM>(hbmp));
+                    ReplaceStaticBitmap(this->pic_preview, bmp);
                 }
             }
         }
@@ -537,9 +533,7 @@ void CUnitBar::OnSelChangeUnit() {
 
     if (type_id < g_UnitInfos.GetSize() && g_UnitInfos[type_id] != nullptr) {
         CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[type_id]);
-        HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
-        ::SendMessageA(this->pic_preview->m_hWnd, STM_SETIMAGE, IMAGE_BITMAP,
-                       reinterpret_cast<LPARAM>(hbmp));
+        ReplaceStaticBitmap(this->pic_preview, bmp);
     }
 
     this->UpdateData(FALSE);
@@ -656,14 +650,7 @@ void CUnitBar::OnPaint() {
 
     this->UpdateData(FALSE);
 
-    HBITMAP old_hbmp = reinterpret_cast<HBITMAP>(
-        ::SendMessageA(this->pic_preview->m_hWnd, STM_GETIMAGE, IMAGE_BITMAP, 0));
-    if (old_hbmp != nullptr) {
-        CGdiObject* obj = CGdiObject::FromHandle(old_hbmp);
-        if (obj != nullptr) {
-            delete obj;
-        }
-    }
+    ReplaceStaticBitmap(this->pic_preview, nullptr);
 
     if (this->radio_unit_kind == 0) {
         if (prev_kind != 0) {
@@ -675,9 +662,7 @@ void CUnitBar::OnPaint() {
             HumanTemplate* ht = g_HumanTemplates[i];
             if (g_CurrentUnitTemplate->server_id == ht->server_id) {
                 CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[ht->type_id]);
-                HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
-                ::SendMessageA(this->pic_preview->m_hWnd, STM_SETIMAGE, IMAGE_BITMAP,
-                               reinterpret_cast<LPARAM>(hbmp));
+                ReplaceStaticBitmap(this->pic_preview, bmp);
                 LRESULT found = ::SendMessageA(
                     this->list_units->m_hWnd, LB_SELECTSTRING, static_cast<WPARAM>(-1),
                     reinterpret_cast<LPARAM>(static_cast<const char*>(ht->name)));
@@ -694,9 +679,7 @@ void CUnitBar::OnPaint() {
             MonsterTemplate* mt = g_MonsterTemplates[i];
             if (mt->server_id >= 100 && g_CurrentUnitTemplate->server_id == mt->server_id) {
                 CBitmap* bmp = MakeUnitPreviewBitmap(g_UnitInfos[mt->type_id]);
-                HBITMAP hbmp = (bmp != nullptr) ? static_cast<HBITMAP>(bmp->m_hObject) : nullptr;
-                ::SendMessageA(this->pic_preview->m_hWnd, STM_SETIMAGE, IMAGE_BITMAP,
-                               reinterpret_cast<LPARAM>(hbmp));
+                ReplaceStaticBitmap(this->pic_preview, bmp);
                 LRESULT found = ::SendMessageA(
                     this->list_units->m_hWnd, LB_SELECTSTRING, static_cast<WPARAM>(-1),
                     reinterpret_cast<LPARAM>(static_cast<const char*>(mt->name)));
