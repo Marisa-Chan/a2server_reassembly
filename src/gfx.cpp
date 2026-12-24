@@ -6,6 +6,7 @@
 #include "gfx_presenter.h"
 #include "gfx_simd.h"
 #include "gfx_sprite_gl3.h"
+#include "gfx_render_pipeline.h"
 #include "2darray.h"
 #ifdef A2CLIENT
 #include <vector>
@@ -2081,7 +2082,7 @@ void __cdecl SetPixelColor(int32_t x, int32_t y, uint32_t clr) {
 }
 
 // 457aa6 (client: 45b6e6)
-void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_t clr) {
+void __cdecl FillRectClippedCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint16_t clr) {
     if (l < g_clipRect.left) {
         l = g_clipRect.left;
     }
@@ -2105,7 +2106,7 @@ void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_
 }
 
 // 457c5d (client: 45b89d)
-void __cdecl FillRectBrightness(int32_t l, int32_t t, int32_t r, int32_t b, int32_t brightness) {
+void __cdecl FillRectBrightnessCpu(int32_t l, int32_t t, int32_t r, int32_t b, int32_t brightness) {
     uint16_t add = (uint16_t)(((((brightness << 4) - 1) >> (8 - g_RBits)) << g_RBitShift) |
                               ((((brightness << 4) - 1) >> (8 - g_GBits)) << g_GBitShift) |
                               ((((brightness << 4) - 1) >> (8 - g_BBits)) << g_BBitShift));
@@ -2174,7 +2175,7 @@ void __cdecl PlotGlowDot(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, 
 }
 
 // 457dcc (client: 45ba0c)
-void __cdecl FillRectColor(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+void __cdecl FillRectColorCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
     uint16_t* sp = (uint16_t*)g_selDrawBitmap.lpSurface;
 
     int32_t w = abs(r - l);
@@ -2253,7 +2254,7 @@ void __cdecl FillRectColor(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t 
 }
 
 // 4579d8 (client: 45b618)
-void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+void __cdecl FillRectColorSimpleCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
     if (g_IsServer != 0) {
         return;
     }
@@ -2284,7 +2285,7 @@ void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uin
 }
 
 // 457b6f (client: 45b7af)
-void __cdecl ShadowRect(Rect rect, int shadow) {
+void __cdecl ShadowRectCpu(Rect rect, int shadow) {
     rect.IntersectRect(rect, g_clipRect);
 
     const int32_t w = rect.Width();
@@ -3107,11 +3108,31 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
 
 
 // 458035 (client: 45bc73)
+void __cdecl DrawRectangleFrameCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+    FillRectColorCpu(l, t, r, t, clr); //up
+    FillRectColorCpu(l, b, r, b, clr); //down
+    FillRectColorCpu(r, t, r, b, clr); //right
+    FillRectColorCpu(l, t, l, b, clr); //left
+}
+
+// --- Диспетчерские обёртки (RenderPipeline) ---
+void __cdecl FillRectColor(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+    GetRenderPipeline()->FillRectColor(l, t, r, b, clr);
+}
+void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+    GetRenderPipeline()->FillRectColorSimple(l, t, r, b, clr);
+}
+void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_t clr) {
+    GetRenderPipeline()->FillRectClipped(l, t, r, b, clr);
+}
+void __cdecl FillRectBrightness(int32_t l, int32_t t, int32_t r, int32_t b, int32_t brightness) {
+    GetRenderPipeline()->FillRectBrightness(l, t, r, b, brightness);
+}
+void __cdecl ShadowRect(Rect rect, int shadow) {
+    GetRenderPipeline()->ShadowRect(rect, shadow);
+}
 void __cdecl DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
-    FillRectColor(l, t, r, t, clr); //up
-    FillRectColor(l, b, r, b, clr); //down
-    FillRectColor(r, t, r, b, clr); //right
-    FillRectColor(l, t, l, b, clr); //left
+    GetRenderPipeline()->DrawRectangleFrame(l, t, r, b, clr);
 }
 
 // 454a54 (client: 458694)
@@ -3750,6 +3771,12 @@ CGameFont::~CGameFont() {
 
 // 460f60 (client: 464b40)
 void CGameFont::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) {
+}
+
+void CGameFont::DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) {
+}
+
+void CGameFont::DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) {
 }
 
 // 460f70 (client: 464b50)
@@ -4409,14 +4436,26 @@ CGameBitmap::~CGameBitmap() {
 
 // 428d60 (client: 42a820)
 void CGameBitmap::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+    GetRenderPipeline()->DrawBitmapWithPalette(this, x, y, frame, palid, ppalette, mode);
 }
 
 // 428d50 (client: 42a810)
-void CGameBitmap::Draw(int32_t x, int32_t y, int frame, int mode, int palid) {
+void CGameBitmap::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+    GetRenderPipeline()->DrawBitmap(this, x, y, frame, palid, mode);
 }
 
 // 428d70 (client: 42a830)
 void CGameBitmap::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode) {
+    GetRenderPipeline()->DrawBitmapBrightened(this, x, y, frame, blevel, mode);
+}
+
+void CGameBitmap::DrawWithPaletteCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+}
+
+void CGameBitmap::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
+}
+
+void CGameBitmap::DrawBrightenedCpu(int32_t x, int32_t y, int frame, int blevel, int mode) {
 }
 
 // 424ce6 (client: 426c16)
@@ -4543,7 +4582,7 @@ CBmp256::~CBmp256() {
 }
 
 // 4263df (client: 42830d)
-void CBmp256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+void CBmp256::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     BlitPaletted(x, y, 0, 0, frm->width, frm->height, this->pdata + sizeof(BmpFrame), frm->width, frm->height, pal);
@@ -4581,13 +4620,21 @@ int CBmp256::GetPixelSize() {
 
 // 426385 (client: 4282b3)
 void CBmp256::DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
+    GetRenderPipeline()->DrawBmp256SubRect(this, x, y, l, t, r, b, palid);
+}
+
+// 426440 (client: 42836e)
+void CBmp256::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
+    GetRenderPipeline()->DrawBmp256SubRectAdd(this, x, y, l, t, r, b, palid);
+}
+
+void CBmp256::DrawSubRectCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     BlitPaletted(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height, pal);
 }
 
-// 426440 (client: 42836e)
-void CBmp256::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
+void CBmp256::DrawSubRectAddCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     BlitFlipPalettedAdd(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height, pal);
@@ -4671,7 +4718,7 @@ CBmp64::~CBmp64() {
 }
 
 // 425e0c (client: 427d3a)
-void CBmp64::Draw(int32_t x, int32_t y, int frame, int mode, int palid) {
+void CBmp64::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     Blit16(x, y, 0, 0, frm->width, frm->height, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
 }
@@ -4703,18 +4750,30 @@ void CBmp64::FlipVertical() {
 
 // 425e5d (client: 427d8b)
 void CBmp64::DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
-    const BmpFrame* frm = (BmpFrame*)this->pdata;
-    Blit16(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+    GetRenderPipeline()->DrawBmpSubRect(this, x, y, l, t, r, b);
 }
 
 // 425ea7 (client: 427dd5)
 void CBmp64::DrawSubRectMasked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
-    const BmpFrame* frm = (BmpFrame*)this->pdata;
-    Blit16Masked(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+    GetRenderPipeline()->DrawBmpSubRectMasked(this, x, y, l, t, r, b);
 }
 
 // 425ef1 (client: 427e1f)
 void CBmp64::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+    GetRenderPipeline()->DrawBmpSubRectAdd(this, x, y, l, t, r, b);
+}
+
+void CBmp64::DrawSubRectCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+    const BmpFrame* frm = (BmpFrame*)this->pdata;
+    Blit16(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+}
+
+void CBmp64::DrawSubRectMaskedCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+    const BmpFrame* frm = (BmpFrame*)this->pdata;
+    Blit16Masked(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+}
+
+void CBmp64::DrawSubRectAddCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     Blit16Add(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
 }
@@ -4857,7 +4916,7 @@ CSprite256::~CSprite256() {
 }
 
 // 425210 (client: 427140)
-void CSprite256::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+void CSprite256::DrawWithPaletteCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
     const uint16_t* pal = ppalette->GetPalette(palid);
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
@@ -4868,7 +4927,7 @@ void CSprite256::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGa
 }
 
 // 4250e4 (client: 427014)
-void CSprite256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+void CSprite256::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
@@ -4879,7 +4938,7 @@ void CSprite256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
 }
 
 // 425330 (client: 427260)
-void CSprite256::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode) {
+void CSprite256::DrawBrightenedCpu(int32_t x, int32_t y, int frame, int blevel, int mode) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitLightRle8(x, y, frm->width, frm->height, frm->data, blevel);
@@ -4890,6 +4949,10 @@ void CSprite256::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int
 
 // 4252a0 (client: 4271d0)
 void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+    GetRenderPipeline()->DrawSpriteWithPaletteBlend(this, x, y, frame, palid, ppalette, mode);
+}
+
+void CSprite256::DrawWithPaletteBlendCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitRle8Blend(x, y, frm->width, frm->height, frm->data, ppalette->GetPalette(palid));
@@ -4900,6 +4963,10 @@ void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int frame, int palid
 
 // 42517a (client: 4270aa)
 void CSprite256::DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode) {
+    GetRenderPipeline()->DrawSpriteBlend(this, x, y, frame, palid, mode);
+}
+
+void CSprite256::DrawBlendCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitRle8Blend(x, y, frm->width, frm->height, frm->data, this->palette.GetPalette(palid));
@@ -4910,6 +4977,10 @@ void CSprite256::DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode)
 
 // 425414 (client: 427344)
 void CSprite256::DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode) {
+    GetRenderPipeline()->DrawSpriteShadowed(this, x, y, frame, blevel, tilt, mode);
+}
+
+void CSprite256::DrawShadowedCpu(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     if (mode == 0) {
         BlitLightRle8Tilt(x, y, frm->width, frm->height, frm->data, blevel, tilt);
@@ -4920,6 +4991,10 @@ void CSprite256::DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32
 
 // 425508 (client: 427438)
 void CSprite256::DrawIndexMask(int32_t x, int32_t y, int frame, uint32_t mv) {
+    GetRenderPipeline()->DrawSpriteIndexMask(this, x, y, frame, mv);
+}
+
+void CSprite256::DrawIndexMaskCpu(int32_t x, int32_t y, int frame, uint32_t mv) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
     BlitRle8IndexMask(x, y, frm->width, frm->height, frm->data, mv);
 }
@@ -4935,7 +5010,7 @@ CA16::CA16(const char* fname)
 
 
 // 428824 (client: 42a740)
-void CA16::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+void CA16::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
 
     uint16_t* pal = (uint16_t*)palid;
@@ -4994,43 +5069,46 @@ CSpriteFont16::CSpriteFont16(const char* fname, int32_t _space) {
 
 // 45fbd7 (client: 4637f1)
 void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
-    if (g_GpuText != 0) {
-        // rawgl3: GPU-путь (инстансы в terrain FBO). Точный паритет с CPU-циклом
-        // ниже, включая квирки ALIGN_BOTTOM/VCENTER (GetWidth) и '~'-подчёркивание.
-        if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
-        if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
-        if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
-        if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
+    GetRenderPipeline()->DrawText(this, x, y, txt, align, clr);
+}
 
-        int32_t pal_row = GetSpriteGL3().RegisterTextPalette(clr);
-        if (pal_row < 0) return;
-        CSprite16* spr = (CSprite16*)this->bitmap;
-        int32_t tlen = strlen(txt);
-        for (int32_t i = 0; i < tlen; i++) {
-            uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
-            uint8_t chr2 = DecodeChar(txt[i + 1]) - 0x20;
+void CSpriteFont16::DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    // rawgl3: GPU-путь (инстансы в terrain FBO). Точный паритет с CPU-циклом
+    // ниже, включая квирки ALIGN_BOTTOM/VCENTER (GetWidth) и '~'-подчёркивание.
+    if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
+    if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
+    if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
+    if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
 
-            if (chr1 == 0x5e && chr2 != 0x5e) {
-                int32_t uw = this->char_widths[chr2];
-                if (uw > 0) {
-                    GetSpriteGL3().DrawRect(x, y + this->bitmap->GetHeight(), uw, 1, clr[15], 1.0f);
-                }
+    int32_t pal_row = GetSpriteGL3().RegisterTextPalette(clr);
+    if (pal_row < 0) return;
+    CSprite16* spr = (CSprite16*)this->bitmap;
+    int32_t tlen = strlen(txt);
+    for (int32_t i = 0; i < tlen; i++) {
+        uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
+        uint8_t chr2 = DecodeChar(txt[i + 1]) - 0x20;
+
+        if (chr1 == 0x5e && chr2 != 0x5e) {
+            int32_t uw = this->char_widths[chr2];
+            if (uw > 0) {
+                GetSpriteGL3().DrawRect(x, y + this->bitmap->GetHeight(), uw, 1, clr[15], 1.0f);
+            }
+        } else {
+            if (chr1 == 0) {
+                x += this->bitmap->GetHeight() / 2;
             } else {
-                if (chr1 == 0) {
-                    x += this->bitmap->GetHeight() / 2;
-                } else {
-                    GetSpriteGL3().DrawGlyph8(x, y, chr1, spr, pal_row);
-                }
-                x += this->char_widths[chr1] + this->space;
+                GetSpriteGL3().DrawGlyph8(x, y, chr1, spr, pal_row);
             }
-
-            if (chr1 == 0x5e && chr2 == 0x5e) {
-                i++;
-            }
+            x += this->char_widths[chr1] + this->space;
         }
-        return;
-    }
 
+        if (chr1 == 0x5e && chr2 == 0x5e) {
+            i++;
+        }
+    }
+}
+
+void CSpriteFont16::DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
     }
@@ -5053,7 +5131,7 @@ void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t alig
         uint8_t chr2 = DecodeChar(txt[i + 1]) - 0x20;
 
         if (chr1 == 0x5e && chr2 != 0x5e) {
-            FillRectColor(x, y + this->bitmap->GetHeight(), x + this->char_widths[chr2], y + this->bitmap->GetHeight(), clr[15]);
+            FillRectColorCpu(x, y + this->bitmap->GetHeight(), x + this->char_widths[chr2], y + this->bitmap->GetHeight(), clr[15]);
         } else {
             if (chr1 == 0) {
                 x += this->bitmap->GetHeight() / 2;
@@ -5106,28 +5184,31 @@ CSpriteFont16a::~CSpriteFont16a() {
 
 // 45ffa9 (client: 463bbd)
 void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
-    if (g_GpuText != 0) {
-        // rawgl3: GPU-путь (RLE16 глифы, premultiplied blit). Паритет с CPU-циклом
-        // ниже (здесь нет '~'-подчёркивания, в отличие от CSpriteFont16).
-        if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
-        if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
-        if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
-        if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
+    GetRenderPipeline()->DrawText(this, x, y, txt, align, clr);
+}
 
-        CA16* spr = (CA16*)this->bitmap;
-        int32_t tlen = strlen(txt);
-        for (int32_t i = 0; i < tlen; i++) {
-            uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
-            if (chr1 == 0) {
-                x += this->bitmap->GetHeight() / 2;
-            } else {
-                GetSpriteGL3().DrawGlyph16(x, y, chr1, spr, clr);
-            }
-            x += this->char_widths[chr1] + this->space;
+void CSpriteFont16a::DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    // rawgl3: GPU-путь (RLE16 глифы, premultiplied blit). Паритет с CPU-циклом
+    // ниже (здесь нет '~'-подчёркивания, в отличие от CSpriteFont16).
+    if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
+    if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
+    if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
+    if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
+
+    CA16* spr = (CA16*)this->bitmap;
+    int32_t tlen = strlen(txt);
+    for (int32_t i = 0; i < tlen; i++) {
+        uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
+        if (chr1 == 0) {
+            x += this->bitmap->GetHeight() / 2;
+        } else {
+            GetSpriteGL3().DrawGlyph16(x, y, chr1, spr, clr);
         }
-        return;
+        x += this->char_widths[chr1] + this->space;
     }
+}
 
+void CSpriteFont16a::DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
     }
@@ -5150,7 +5231,7 @@ void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t ali
         if (chr1 == 0) {
             x += this->bitmap->GetHeight() / 2;
         } else {
-            ((CA16*)this->bitmap)->Draw(x, y, chr1, (int)clr, 0); //FIXME
+            ((CA16*)this->bitmap)->DrawCpu(x, y, chr1, (int)clr, 0); //FIXME
         }
 
         x += this->char_widths[chr1] + this->space;

@@ -54,6 +54,7 @@ set(A2_SOURCES
   gfx_presenter.cpp
   gfx_presenter_gl.cpp
   gfx_presenter_gl3.cpp
+  gfx_render_pipeline.cpp
   gfx_terrain_gl3.cpp
   gfx_sprite_gl3.cpp
   group.cpp
