@@ -1,6 +1,7 @@
 #if !defined(A2CLIENT) && defined(A2TANGAR_HAT)
 
 #include "patch/server_icon.h"
+#include "core/ini_reader.h"
 
 #include <shobjidl.h>
 #include <stdio.h>
@@ -8,9 +9,7 @@
 #include <string.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -20,113 +19,34 @@ namespace {
 
 constexpr uint16_t kServerIconResourceId = 109; // Icon_1.ico in res/a2server.rc
 
-std::string TrimAscii(const std::string& str) {
-    size_t first = str.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos) {
-        return "";
-    }
-    size_t last = str.find_last_not_of(" \t\r\n");
-    return str.substr(first, last - first + 1);
-}
-
-std::string ToLowerAscii(std::string str) {
-    for (char& ch : str) {
-        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-    }
-    return str;
-}
-
-std::string Unquote(const std::string& str) {
-    if (str.size() >= 2 && str.front() == '"' && str.back() == '"') {
-        return str.substr(1, str.size() - 2);
-    }
-    return str;
-}
-
-void PeekServerIdFromFile(const std::string& filename,
-                          std::vector<std::string>& visited,
-                          uint32_t& out_server_id) {
-    std::ifstream file(filename.c_str(), std::ios::in);
-    if (!file.is_open()) {
-        return;
-    }
-
-    std::string section = "root";
-    std::string line;
-    while (std::getline(file, line)) {
-        bool in_quotes = false;
-        for (size_t i = 0; i < line.size(); ++i) {
-            if (line[i] == '"') {
-                in_quotes = !in_quotes;
-            }
-            if (in_quotes) {
-                continue;
-            }
-            if (line[i] == '#' || line[i] == ';' ||
-                (line[i] == '/' && i + 1 < line.size() && line[i + 1] == '/')) {
-                line.erase(i);
-                break;
-            }
-        }
-
-        line = TrimAscii(line);
-        if (line.empty()) {
-            continue;
-        }
-
-        if (line.rfind("!include ", 0) == 0) {
-            std::string inc = Unquote(TrimAscii(line.substr(9)));
-            if (!inc.empty() &&
-                std::find(visited.begin(), visited.end(), inc) == visited.end()) {
-                visited.push_back(inc);
-                PeekServerIdFromFile(inc, visited, out_server_id);
-            }
-            continue;
-        }
-
-        if (line.front() == '[') {
-            size_t close = line.find(']');
-            if (close == std::string::npos) {
-                return;
-            }
-            section = ToLowerAscii(TrimAscii(line.substr(1, close - 1)));
-            continue;
-        }
-
-        if (section != "settings") {
-            continue;
-        }
-
-        size_t eq = line.find('=');
-        if (eq == std::string::npos) {
-            continue;
-        }
-
-        std::string key = ToLowerAscii(TrimAscii(line.substr(0, eq)));
-        if (key != "serverid") {
-            continue;
-        }
-
-        std::string val = Unquote(TrimAscii(line.substr(eq + 1)));
-        if (!val.empty()) {
-            char* end = nullptr;
-            unsigned long parsed = strtoul(val.c_str(), &end, 10);
-            if (end != val.c_str() && *end == '\0') {
-                out_server_id = static_cast<uint32_t>(parsed);
-            }
-        }
-    }
-}
-
 uint32_t PeekServerId(const char* cfg_path_arg) {
     std::string cfg_path = (cfg_path_arg != nullptr && cfg_path_arg[0] != '\0')
         ? std::string(cfg_path_arg)
         : std::string("server.cfg");
 
     uint32_t server_id = 0;
-    std::vector<std::string> visited;
-    visited.push_back(cfg_path);
-    PeekServerIdFromFile(cfg_path, visited, server_id);
+    ini_reader::Callbacks cb;
+    cb.strict_brackets = true;
+    cb.strict_quotes = false;
+    cb.require_equals = true;
+    cb.record_root_in_visited = true;
+    cb.on_entry = [&](const std::string&,
+                      const std::string& section,
+                      const std::string& key,
+                      const std::string& value,
+                      const std::string&,
+                      int32_t) -> bool {
+        if (section == "settings" && key == "serverid" && !value.empty()) {
+            char* end = nullptr;
+            unsigned long parsed = strtoul(value.c_str(), &end, 10);
+            if (end != value.c_str() && *end == '\0') {
+                server_id = static_cast<uint32_t>(parsed);
+            }
+        }
+        return true;
+    };
+
+    ini_reader::ReadFile(cfg_path, cb);
     return server_id;
 }
 

@@ -1,4 +1,5 @@
 #include "config.h"
+#include "core/ini_reader.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -74,18 +75,7 @@ std::string ResolveHatPath(const std::string& base_dir, const std::string& rel) 
 }
 
 std::string ResolveHatInclude(const std::string& current_cfg, const std::string& inc) {
-    const std::string norm_inc = FsNormalizePath(inc);
-    if (norm_inc.empty() || FsIsAbsolutePath(norm_inc)) {
-        return norm_inc;
-    }
-    const std::string cur_dir = FsParentPath(FsNormalizeDirectoryPath(current_cfg));
-    if (!cur_dir.empty()) {
-        const std::string cand = FsJoinPath(cur_dir, norm_inc);
-        if (FsExists(cand.c_str())) {
-            return cand;
-        }
-    }
-    return ResolveHatPath(Config::BaseDir, norm_inc);
+    return ini_reader::ResolveRelativePath(current_cfg, inc, Config::BaseDir);
 }
 
 struct ServerCfgPeek {
@@ -98,134 +88,29 @@ struct ServerCfgPeek {
     uint16_t iport = 0;
 };
 
-void StripConfigComments(std::string* line) {
-    bool in_quotes = false;
-    for (size_t i = 0; i < line->length(); ++i) {
-        char c = (*line)[i];
-        if (c == '"') {
-            in_quotes = !in_quotes;
-        }
-        if (in_quotes) {
-            continue;
-        }
-        if (c == '#' || c == ';' ||
-            (c == '/' && i + 1 < line->length() && (*line)[i + 1] == '/')) {
-            line->erase(i);
-            break;
-        }
-    }
-}
-
-bool ParseHostPort(const std::string& value, uint16_t default_port, std::string* host_out, uint16_t* port_out) {
-    std::vector<std::string> parts = Explode(value, ":");
-    if (parts.empty() || parts.size() > 2) {
+bool PeekServerCfg(const std::string& cfg_path, ServerCfgPeek* out) {
+    if (cfg_path.empty() || out == nullptr) {
         return false;
     }
-    std::string host = Trim(parts[0]);
-    if (host.empty()) {
-        return false;
-    }
-    uint32_t port = default_port;
-    if (parts.size() == 2) {
-        std::string port_str = Trim(parts[1]);
-        if (!CheckInt(port_str)) {
-            return false;
-        }
-        uint32_t parsed = StrToInt(port_str);
-        if (parsed == 0 || parsed > 65535) {
-            return false;
-        }
-        port = parsed;
-    }
-    *host_out = host;
-    *port_out = static_cast<uint16_t>(port);
-    return true;
-}
-
-std::string ResolveServerCfgInclude(const std::string& current_cfg, const std::string& root_dir, const std::string& inc) {
-    const std::string norm_inc = FsNormalizePath(inc);
-    if (norm_inc.empty() || FsIsAbsolutePath(norm_inc)) {
-        return norm_inc;
-    }
-    const std::string cur_dir = FsParentPath(FsNormalizeDirectoryPath(current_cfg));
-    if (!cur_dir.empty()) {
-        const std::string cand = FsJoinPath(cur_dir, norm_inc);
-        if (FsExists(cand.c_str())) {
-            return cand;
-        }
-    }
-    return ResolveHatPath(root_dir, norm_inc);
-}
-
-bool PeekServerCfgInternal(const std::string& cfg_path, const std::string& root_dir,
-                           std::vector<std::string>* visited, ServerCfgPeek* out) {
     std::error_code ec;
-    std::string norm_path = std::filesystem::absolute(std::filesystem::path(cfg_path), ec)
-        .lexically_normal().string();
-    std::string visit_key = ToLower(norm_path);
-    if (std::find(visited->begin(), visited->end(), visit_key) != visited->end()) {
-        return true;
-    }
-    visited->push_back(visit_key);
+    std::string root_dir = std::filesystem::absolute(std::filesystem::path(cfg_path), ec)
+        .lexically_normal().parent_path().string();
 
-    std::ifstream f_cfg(FsResolvePath(cfg_path).c_str(), std::ios::in);
-    if (!f_cfg.is_open()) {
-        return false;
-    }
-
-    std::string line;
-    std::string section = "root";
-    bool first_line = true;
-    while (std::getline(f_cfg, line)) {
-        if (first_line) {
-            first_line = false;
-            if (line.size() >= 3 &&
-                static_cast<unsigned char>(line[0]) == 0xEF &&
-                static_cast<unsigned char>(line[1]) == 0xBB &&
-                static_cast<unsigned char>(line[2]) == 0xBF) {
-                line.erase(0, 3);
-            }
-        }
-
-        StripConfigComments(&line);
-        line = Trim(line);
-        if (line.empty()) {
-            continue;
-        }
-
-        if (line[0] == '!') {
-            if (line.size() >= 9 && ToLower(line.substr(0, 9)) == "!include ") {
-                std::string inc = Trim(line.substr(9));
-                if (inc.size() >= 2 && inc.front() == '"' && inc.back() == '"') {
-                    inc = inc.substr(1, inc.size() - 2);
-                }
-                if (!inc.empty()) {
-                    std::string resolved_inc = ResolveServerCfgInclude(cfg_path, root_dir, inc);
-                    PeekServerCfgInternal(resolved_inc, root_dir, visited, out);
-                }
-            }
-            continue;
-        }
-
-        if (line[0] == '[') {
-            size_t close_pos = line.find(']');
-            if (close_pos != std::string::npos) {
-                section = ToLower(Trim(line.substr(1, close_pos - 1)));
-            }
-            continue;
-        }
-
-        size_t eq_pos = line.find('=');
-        if (eq_pos == std::string::npos) {
-            continue;
-        }
-
-        std::string parameter = ToLower(Trim(line.substr(0, eq_pos)));
-        std::string value = Trim(line.substr(eq_pos + 1));
-        if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
-            value = value.substr(1, value.size() - 2);
-        }
-
+    ini_reader::Callbacks cb;
+    cb.strict_brackets = false;
+    cb.strict_quotes = false;
+    cb.require_equals = true;
+    cb.canonicalize_visited = true;
+    cb.record_root_in_visited = true;
+    cb.resolve_include = [&](const std::string& cur, const std::string& inc) {
+        return ini_reader::ResolveRelativePath(cur, inc, root_dir);
+    };
+    cb.on_entry = [&](const std::string&,
+                      const std::string& section,
+                      const std::string& parameter,
+                      const std::string& value,
+                      const std::string&,
+                      int32_t) -> bool {
         if (section == "settings") {
             if (parameter == "serverid") {
                 if (CheckInt(value)) {
@@ -235,31 +120,21 @@ bool PeekServerCfgInternal(const std::string& cfg_path, const std::string& root_
             } else if (parameter == "description") {
                 out->description = value;
             } else if (parameter == "ipaddress") {
-                ParseHostPort(value, 8001, &out->address, &out->port);
+                ini_reader::ParseHostPort(value, 8001, &out->address, &out->port);
             } else if (parameter == "ipaddress2") {
-                ParseHostPort(value, 8001, &out->iaddress, &out->iport);
+                ini_reader::ParseHostPort(value, 8001, &out->iaddress, &out->iport);
             }
         } else if (section == "network") {
             if (parameter == "ipaddress") {
-                ParseHostPort(value, 8001, &out->address, &out->port);
+                ini_reader::ParseHostPort(value, 8001, &out->address, &out->port);
             } else if (parameter == "ipaddress2") {
-                ParseHostPort(value, 8001, &out->iaddress, &out->iport);
+                ini_reader::ParseHostPort(value, 8001, &out->iaddress, &out->iport);
             }
         }
-    }
+        return true;
+    };
 
-    return true;
-}
-
-bool PeekServerCfg(const std::string& cfg_path, ServerCfgPeek* out) {
-    if (cfg_path.empty() || out == nullptr) {
-        return false;
-    }
-    std::error_code ec;
-    std::string root_dir = std::filesystem::absolute(std::filesystem::path(cfg_path), ec)
-        .lexically_normal().parent_path().string();
-    std::vector<std::string> visited;
-    return PeekServerCfgInternal(cfg_path, root_dir, &visited, out);
+    return ini_reader::ReadFile(cfg_path, cb) == 0;
 }
 
 void ApplyServerCfgDefaults(HatServer* srv) {
@@ -319,175 +194,101 @@ bool ReadConfigInternal(std::string filename, bool is_root)
         std::filesystem::path abs_cfg = std::filesystem::absolute(std::filesystem::path(filename), ec).lexically_normal();
         Config::BaseDir = abs_cfg.parent_path().string();
     }
-    ifstream f_cfg;
-    f_cfg.open(FsResolvePath(filename).c_str(), ios::in);
-    if(!f_cfg.is_open()) return false;
-
-    string line;
-    uint32_t lnid = 0;
-    std::string section = "root";
 
     std::unique_ptr<HatServer> srv;
+    bool in_server_section = false;
 
-    while(getline(f_cfg, line))
-    {
-        bool enc = false;
-        for(size_t i = 0; i < line.length(); i++)
-        {
-            if(line[i] == '"') enc = !enc;
-            if(enc) continue;
-            if(line[i] == '#' || line[i] == ';' ||
-                (line[i] == '/' && i != line.length()-1 && line[i+1] == '/'))
-            {
-                line.erase(i);
-                break;
-            }
+    auto flush_srv = [&]() {
+        if (in_server_section && srv) {
+            Servers.push_back(srv.release());
         }
+        in_server_section = false;
+    };
 
-        line = Trim(line);
-        if(!line.length()) continue;
-
-        if(line[0] == '!')
-        {
-            if(section == "server")
-            {
-                if(srv) Servers.push_back(srv.release());
-                section = "";
-            }
-
-            if(line.find("!include ") == 0)
-            {
-                line.erase(0, 9);
-                line = Trim(line);
-                if(line[0] == '"')
-                {
-                    line.erase(0, 1);
-                    line.erase(line.length()-1, 1);
-                }
-
-                std::string resolved_inc = ResolveHatInclude(filename, line);
-                if(std::find(Config::Includes.begin(), Config::Includes.end(), resolved_inc) == Config::Includes.end())
-                {
-                    Config::Includes.push_back(resolved_inc);
-                    ReadConfigInternal(resolved_inc, false);
-                }
-                else
-                {
-                    Printf(LOG_Error, "[HC] ReadConfig: recursive inclusion detected in \"%s\":%u.\n", filename.c_str(), lnid);
-                }
-            }
-            continue;
-        }
-
-        if(line[0] == '[')
-        {
-            if(section == "server")
-            {
-                if(srv) Servers.push_back(srv.release());
-            }
-
-            line.erase(0, 1);
-            size_t whs = line.find_first_of(']');
-            if(whs == string::npos)
-            {
+    ini_reader::Callbacks cb;
+    cb.resolve_include = [](const std::string& cur, const std::string& inc) {
+        return ResolveHatInclude(cur, inc);
+    };
+    cb.on_before_include = [&](const std::string&, const std::string&, int32_t) {
+        flush_srv();
+    };
+    cb.on_include_cycle = [](const std::string& cur, const std::string&, int32_t line_no) {
+        Printf(LOG_Error, "[HC] ReadConfig: recursive inclusion detected in \"%s\":%d.\n",
+               cur.c_str(), line_no);
+    };
+    cb.on_section = [&](const std::string& next_section, int32_t) -> bool {
+        flush_srv();
+        if (next_section.find("server.") == 0) {
+            std::string num_str = next_section.substr(7);
+            if (!CheckInt(num_str)) {
                 return false;
             }
-            line.erase(whs);
-            section = ToLower(Trim(line));
-
-            if(section.find("server.") == 0)
-            {
-                section.erase(0, 7);
-                if(CheckInt(section))
-                {
-                    if(!srv) srv = std::make_unique<HatServer>();
-                    srv->Number = static_cast<ServerIDType>(StrToInt(section));
-                    srv->Address = "";
-                    srv->IAddress = "";
-                    srv->Port = 0;
-                    srv->IPort = 0;
-                    srv->Name = "";
-                    srv->Connection = NULL;
-                    srv->HatId = -1;
-                    srv->ConfigPath = "";
-                    section = "server";
-                }
-                else
-                {
-                    return false;
-                }
+            if (!srv) {
+                srv = std::make_unique<HatServer>();
+            }
+            srv->Number = static_cast<ServerIDType>(StrToInt(num_str));
+            srv->Address = "";
+            srv->IAddress = "";
+            srv->Port = 0;
+            srv->IPort = 0;
+            srv->Name = "";
+            srv->Connection = NULL;
+            srv->HatId = -1;
+            srv->ConfigPath = "";
+            in_server_section = true;
+        }
+        return true;
+    };
+    cb.is_raw_section = [](const std::string& sec) {
+        return sec == "servers";
+    };
+    cb.on_raw_line = [&](const std::string& cur_file, const std::string&, const std::string& line, int32_t) -> bool {
+        std::string cfg_entry = line;
+        if (!cfg_entry.empty() && cfg_entry[0] != '"') {
+            size_t eq_pos = cfg_entry.find('=');
+            if (eq_pos != string::npos) {
+                cfg_entry = Trim(cfg_entry.substr(eq_pos + 1));
             }
         }
-        else if (section == "servers")
-        {
-            std::string cfg_entry = line;
-            if (!cfg_entry.empty() && cfg_entry[0] != '"') {
-                size_t eq_pos = cfg_entry.find('=');
-                if (eq_pos != string::npos) {
-                    cfg_entry = Trim(cfg_entry.substr(eq_pos + 1));
-                }
-            }
-            if (cfg_entry.size() >= 2 && cfg_entry.front() == '"' && cfg_entry.back() == '"') {
-                cfg_entry = cfg_entry.substr(1, cfg_entry.size() - 2);
-            } else if (!cfg_entry.empty() && cfg_entry.front() == '"') {
-                return false;
-            }
-            cfg_entry = Trim(cfg_entry);
-            if (!cfg_entry.empty()) {
-                std::string resolved_cfg = ResolveHatInclude(filename, cfg_entry);
-                ServerCfgPeek peek;
-                if (!PeekServerCfg(resolved_cfg, &peek)) {
-                    Printf(LOG_Warning, "[HC] ReadConfig: [Servers] entry \"%s\" could not be read; skipping.\n",
-                        resolved_cfg.c_str());
-                } else if (!peek.has_server_id || peek.server_id == UNDEFINED) {
-                    Printf(LOG_Warning, "[HC] ReadConfig: [Servers] entry \"%s\" has no valid ServerID; skipping.\n",
-                        resolved_cfg.c_str());
-                } else {
-                    HatServer* entry_srv = new HatServer();
-                    entry_srv->Number = peek.server_id;
-                    entry_srv->Name = !peek.description.empty()
-                        ? peek.description
-                        : Format("Server %u", static_cast<uint32_t>(peek.server_id));
-                    entry_srv->Address = peek.address;
-                    entry_srv->Port = peek.port;
-                    entry_srv->IAddress = peek.iaddress;
-                    entry_srv->IPort = peek.iport;
-                    entry_srv->Connection = NULL;
-                    entry_srv->HatId = -1;
-                    entry_srv->ShuttingDown = false;
-                    entry_srv->ConfigPath = resolved_cfg;
-                    Servers.push_back(entry_srv);
-                }
+        std::string unquoted;
+        if (!ini_reader::Unquote(cfg_entry, &unquoted, true)) {
+            return false;
+        }
+        cfg_entry = Trim(unquoted);
+        if (!cfg_entry.empty()) {
+            std::string resolved_cfg = ResolveHatInclude(cur_file, cfg_entry);
+            ServerCfgPeek peek;
+            if (!PeekServerCfg(resolved_cfg, &peek)) {
+                Printf(LOG_Warning, "[HC] ReadConfig: [Servers] entry \"%s\" could not be read; skipping.\n",
+                    resolved_cfg.c_str());
+            } else if (!peek.has_server_id || peek.server_id == UNDEFINED) {
+                Printf(LOG_Warning, "[HC] ReadConfig: [Servers] entry \"%s\" has no valid ServerID; skipping.\n",
+                    resolved_cfg.c_str());
+            } else {
+                HatServer* entry_srv = new HatServer();
+                entry_srv->Number = peek.server_id;
+                entry_srv->Name = !peek.description.empty()
+                    ? peek.description
+                    : Format("Server %u", static_cast<uint32_t>(peek.server_id));
+                entry_srv->Address = peek.address;
+                entry_srv->Port = peek.port;
+                entry_srv->IAddress = peek.iaddress;
+                entry_srv->IPort = peek.iport;
+                entry_srv->Connection = NULL;
+                entry_srv->HatId = -1;
+                entry_srv->ShuttingDown = false;
+                entry_srv->ConfigPath = resolved_cfg;
+                Servers.push_back(entry_srv);
             }
         }
-        else
-        {
-            std::string parameter, value;
-            size_t whd = line.find_first_of('=');
-            if(whd != string::npos)
-            {
-                parameter = line;
-                parameter.erase(whd);
-                value = line;
-                value.erase(0, whd+1);
-            }
-            else
-            {
-                value = "";
-                parameter = line;
-            }
-
-            parameter = ToLower(Trim(parameter));
-            value = Trim(value);
-            if (!value.empty() && value[0] == '"') {
-                if (value.length() < 2 || value[value.length() - 1] != '"') {
-                    return false;
-                }
-
-                value.erase(0, 1);
-                value.erase(value.length() - 1, 1);
-            }
-
+        return true;
+    };
+    cb.on_entry = [&](const std::string& cur_file,
+                      const std::string& section,
+                      const std::string& parameter,
+                      const std::string& value,
+                      const std::string&,
+                      int32_t) -> bool {
             if(section == "settings.base")
             {
                 if(parameter == "controldirectory")
@@ -707,7 +508,7 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                     }
                 }
             }
-            else if(section == "server")
+            else if (in_server_section)
             {
                 if(parameter == "name")
                     srv->Name = value;
@@ -732,22 +533,17 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                 }
                 else if(parameter == "config" || parameter == "cfg")
                 {
-                    srv->ConfigPath = ResolveHatInclude(filename, value);
+                    srv->ConfigPath = ResolveHatInclude(cur_file, value);
                 }
             }
-        }
-        lnid++;
+            return true;
+    };
+
+    if (ini_reader::ReadFile(filename, cb, &Config::Includes) != 0) {
+        return false;
     }
 
-    if(section == "server")
-    {
-        if(srv)
-        {
-            Servers.push_back(srv.release());
-        }
-    }
-
-    f_cfg.close();
+    flush_srv();
 
     if (is_root && !Config::BaseDir.empty()) {
         Config::ControlDirectory = ResolveHatPath(Config::BaseDir, Config::ControlDirectory);

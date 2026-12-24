@@ -8,6 +8,7 @@
 // carrying its original address in a comment.
 
 #include "config_new.h"
+#include "core/ini_reader.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -200,21 +201,12 @@ static const uint32_t GAMEMODE_TEAMPLAY = 0xFFFFFFFFu;
 
 namespace {
 
-std::string ResolveIncludePath(const char* current_cfg, const std::string& inc) {
-    const std::string norm_inc = FsNormalizePath(inc);
-    if (norm_inc.empty() || FsIsAbsolutePath(norm_inc)) {
-        return norm_inc;
+std::string ResolveIncludePath(const std::string& current_cfg, const std::string& inc) {
+    const std::string cand = ini_reader::ResolveRelativePath(current_cfg, inc, "");
+    if (!cand.empty() && (FsIsAbsolutePath(cand) || FsExists(cand.c_str()))) {
+        return cand;
     }
-    if (current_cfg != nullptr && current_cfg[0] != '\0') {
-        const std::string cur_dir = FsParentPath(FsNormalizeDirectoryPath(current_cfg));
-        if (!cur_dir.empty()) {
-            const std::string cand = FsJoinPath(cur_dir, norm_inc);
-            if (FsExists(cand.c_str())) {
-                return cand;
-            }
-        }
-    }
-    return ResolveTenantPath(norm_inc, true);
+    return ResolveTenantPath(FsNormalizePath(inc), true);
 }
 
 int ReadConfigInternal(const char* filename, bool is_root)
@@ -238,109 +230,14 @@ int ReadConfigInternal(const char* filename, bool is_root)
 #endif
     }
 
-    std::ifstream f_cfg;
-    const std::string resolved_cfg = FsResolvePath(filename);
-    f_cfg.open(resolved_cfg.c_str(), std::ios::in);
-    if (!f_cfg.is_open()) {
-        return -1;
-    }
-
-    std::string line;
-    int32_t lnid = 0;
-    std::string section = "root";
-
     std::vector<std::pair<std::string, uint32_t>> maps;
 
-    while (std::getline(f_cfg, line)) {
-        lnid++;
-        bool enc = false;
-        for (size_t i = 0; i < line.length(); i++) {
-            if (line[i] == '"') {
-                enc = !enc;
-            }
-            if (enc) {
-                continue;
-            }
-            if (line[i] == '#' || line[i] == ';' ||
-                (line[i] == '/' && i != line.length() - 1 && line[i + 1] == '/')) {
-                line.erase(i);
-                break;
-            }
-        }
-
-        line = Trim(line);
-        if (!line.length()) {
-            continue;
-        }
-
-        if (line[0] == '!') {
-            if (line.find("!include ") == 0) {
-                line.erase(0, 9);
-                line = Trim(line);
-                if (line.length() >= 2 && line[0] == '"' && line[line.length() - 1] == '"') {
-                    line.erase(0, 1);
-                    line.erase(line.length() - 1, 1);
-                }
-
-                std::string resolved_inc = ResolveIncludePath(filename, line);
-                if (std::find(g_Director->config.Includes.begin(), g_Director->config.Includes.end(), resolved_inc) == g_Director->config.Includes.end()) {
-                    g_Director->config.Includes.push_back(resolved_inc);
-                    int32_t result = ReadConfigInternal(resolved_inc.c_str(), false);
-                    if (result == -1) {
-                        Printf("ReadConfig: file not found in \"%s\"!", resolved_inc.c_str());
-                    } else if (result > 0) {
-                        Printf("ReadConfig: syntax error at \"%s\":%u!", resolved_inc.c_str(), result);
-                    }
-                } else {
-                    Printf("ReadConfig: recursive inclusion detected in \"%s\":%u.", filename, lnid);
-                }
-            }
-            continue;
-        }
-
-        if (line[0] == '[') {
-            line.erase(0, 1);
-            size_t whs = line.find_first_of(']');
-            if (whs == std::string::npos) {
-                return lnid;
-            }
-            line.erase(whs);
-            section = ToLower(Trim(line));
-
-            if (section == "bannedips" ||
-                section == "bannedplayers" ||
-                section == "reporttowww") {
-                Printf("ReadConfig: obsolete section (%s)", section.c_str());
-            } else if (section != "settings" &&
-                       section != "maps" &&
-                       section != "network" &&
-                       section != "mysql") {
-                return lnid;
-            }
-        } else {
-            std::string parameter, value;
-            size_t whd = line.find_first_of('=');
-            if (whd != std::string::npos) {
-                parameter = line;
-                parameter.erase(whd);
-                value = line;
-                value.erase(0, whd + 1);
-            } else {
-                value = "";
-                parameter = line;
-            }
-
-            parameter = ToLower(Trim(parameter));
-            value = Trim(value);
-            if (!value.empty() && value[0] == '"') {
-                if (value.length() < 2 || value[value.length() - 1] != '"') {
-                    return lnid;
-                }
-
-                value.erase(0, 1);
-                value.erase(value.length() - 1, 1);
-            }
-
+    auto handle_entry = [&](const std::string& /*cur_file*/,
+                            const std::string& section,
+                            const std::string& parameter,
+                            std::string value,
+                            const std::string& line,
+                            int32_t lnid) -> int32_t {
             if (section == "settings") {
                 if (parameter == "chrbase") {
                     if (!value.empty() && value[value.length() - 1] != '\\') {
@@ -933,7 +830,47 @@ int ReadConfigInternal(const char* filename, bool is_root)
             } else {
                 Printf("ReadConfig: unknown parameter (%s/%s)", section.c_str(), parameter.c_str());
             }
+            return 0;
+    };
+
+    ini_reader::Callbacks cb;
+    cb.resolve_include = [](const std::string& cur, const std::string& inc) {
+        return ResolveIncludePath(cur, inc);
+    };
+    cb.on_include_cycle = [](const std::string& cur, const std::string&, int32_t lnid) {
+        Printf("ReadConfig: recursive inclusion detected in \"%s\":%d.", cur.c_str(), lnid);
+    };
+    cb.on_include_error = [](const std::string& inc_path, int32_t err) {
+        if (err == -1) {
+            Printf("ReadConfig: file not found in \"%s\"!", inc_path.c_str());
+        } else if (err > 0) {
+            Printf("ReadConfig: syntax error at \"%s\":%d!", inc_path.c_str(), err);
         }
+    };
+    cb.on_section = [](const std::string& section, int32_t) -> bool {
+        if (section == "bannedips" ||
+            section == "bannedplayers" ||
+            section == "reporttowww") {
+            Printf("ReadConfig: obsolete section (%s)", section.c_str());
+            return true;
+        }
+        return section == "settings" ||
+               section == "maps" ||
+               section == "network" ||
+               section == "mysql";
+    };
+    cb.on_entry = [&](const std::string& cur_file,
+                      const std::string& section,
+                      const std::string& parameter,
+                      const std::string& value,
+                      const std::string& line,
+                      int32_t lnid) -> bool {
+        return handle_entry(cur_file, section, parameter, value, line, lnid) == 0;
+    };
+
+    int32_t parse_err = ini_reader::ReadFile(filename, cb, &g_Director->config.Includes);
+    if (parse_err != 0) {
+        return parse_err;
     }
 
     if (g_Director->config.GameMode == GAMEMODE_SOFTCORE) {
@@ -941,8 +878,6 @@ int ReadConfigInternal(const char* filename, bool is_root)
     } else if (g_Director->config.GameMode == GAMEMODE_SANDBOX) {
         g_Director->config.ServerFlags = g_Director->config.ServerFlags & ~(SVF_SOFTCORE) | SVF_SANDBOX;
     }
-
-    f_cfg.close();
 
     if (is_root) {
         if (!g_Director->config.LogFile.empty()) {

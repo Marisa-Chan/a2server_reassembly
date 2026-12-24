@@ -92,6 +92,7 @@ add_library(a2core STATIC
   core/byte_stream.cpp
   core/fs_util.cpp
   core/hat_wire.cpp
+  core/ini_reader.cpp
   core/ip_filter.cpp
   core/netlog.cpp
   core/parse_util.cpp
