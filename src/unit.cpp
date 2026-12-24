@@ -3152,9 +3152,18 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
     new_exp = static_cast<uint32_t>(new_exp * ((double)this->mind / 30.0 + 0.25));
 #ifdef A2TANGAR_HAT
+    // Tier 5 monsters already give a lot of XP: no extra XP for them, vanilla rules only.
+    bool tier5_target = false;
+    if (target != nullptr && target->monster_info != nullptr) {
+        // Tier 5 names end with "5": "Dragon.5", "Necro_Male5"
+        const std::string& monster_name = target->monster_info->name;
+        tier5_target = !monster_name.empty() && monster_name.back() == '5';
+    }
+
     // circle_experience hook (5307A3): off-sphere experience is scaled up
     // for circle members
-    {
+    // No circle or server bonuses for tier 5 monsters
+    if (!tier5_target) {
         int32_t eff_sphere = sphere;
         if ((this->unit_attrs & Unit::ATTR_MAGE) == 0) {
             eff_sphere = this->hit_values.physical_damage_type;
@@ -3215,16 +3224,8 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
                 if (server_id < NIGHTMARE) {
                     bonus_pct += 50 + 25 * (server_id - EASY);
                 } else {
-                    // #6+: flat 150%.
-                    // Tier 5 monsters give no astral bonus: their XP is already very high.
-                    bool tier5_target = false;
-                    if (target != nullptr && target->monster_info != nullptr) {
-                        // Tier 5 names end with "5": "Dragon.5", "Necro_Male5"
-                        const std::string& monster_name = target->monster_info->name;
-                        tier5_target = !monster_name.empty() && monster_name.back() == '5';
-                    }
-                    // Everyone else (and casts without a target) keeps the bonus
-                    if (!tier5_target) bonus_pct += 150;
+                    // #6+: flat 150%
+                    bonus_pct += 150;
                 }
             }
 
@@ -3274,12 +3275,17 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         int phys_sphere = this->hit_values.physical_damage_type;
         if (sphere == 0 && phys_sphere != weapon_attack::unarmed && this->hit_values.skill_levels[phys_sphere] < max_skill) {
 #ifdef A2TANGAR_HAT
-            // Apply the weapon rules to the XP of this hit
-            // Skill levels by weapon number 1..5 (0 is unused)
-            const int skills[6] = {0, this->hit_values.skill_levels[1], this->hit_values.skill_levels[2],
-                                   this->hit_values.skill_levels[3], this->hit_values.skill_levels[4],
-                                   this->hit_values.skill_levels[5]};
-            new_exp = FighterWeaponExperience(this, new_exp, phys_sphere, this->main_sphere, skills);
+            if (!tier5_target) {
+                // Apply the weapon rules to the XP of this hit
+                // Skill levels by weapon number 1..5 (0 is unused)
+                const int skills[6] = {0, this->hit_values.skill_levels[1], this->hit_values.skill_levels[2],
+                                       this->hit_values.skill_levels[3], this->hit_values.skill_levels[4],
+                                       this->hit_values.skill_levels[5]};
+                new_exp = FighterWeaponExperience(this, new_exp, phys_sphere, this->main_sphere, skills);
+            } else if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
+                // Tier 5 monster: vanilla 1/8 XP for a non-main weapon
+                new_exp = (new_exp + 7) / 8;
+            }
 #else
             // Secondary spheres gain XP at 1/8 the normal rate.
             if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
