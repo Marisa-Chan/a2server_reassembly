@@ -20,6 +20,8 @@
 #include <windows.h>
 #include <dbghelp.h>
 
+#include "core/minidump.h"
+
 #include <cstdio>
 #include <cstring>
 
@@ -72,9 +74,6 @@ void InitServDumpLoc() {
 }
 
 void WriteMinidump(EXCEPTION_POINTERS* info) {
-    SYSTEMTIME tm = {};
-    GetLocalTime(&tm);
-
     char stem[MAX_PATH + 32] = {};
     #ifdef A2CLIENT
     strcpy(stem, "client_crash_");
@@ -84,62 +83,15 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
     #endif
 
     char dmp_path[MAX_PATH] = {};
-    _snprintf(dmp_path, sizeof(dmp_path) - 1,
-              "%s%04u%02u%02u_%02u%02u%02u.dmp",
-              stem,
-              static_cast<unsigned>(tm.wYear),
-              static_cast<unsigned>(tm.wMonth),
-              static_cast<unsigned>(tm.wDay),
-              static_cast<unsigned>(tm.wHour),
-              static_cast<unsigned>(tm.wMinute),
-              static_cast<unsigned>(tm.wSecond));
-
-    HANDLE hFile = CreateFileA(dmp_path, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-                               CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_EXISTS) {
-        for (unsigned seq = 1; seq < 100 && hFile == INVALID_HANDLE_VALUE; ++seq) {
-            _snprintf(dmp_path, sizeof(dmp_path) - 1,
-                      "%s%04u%02u%02u_%02u%02u%02u_%02u.dmp",
-                      stem,
-                      static_cast<unsigned>(tm.wYear),
-                      static_cast<unsigned>(tm.wMonth),
-                      static_cast<unsigned>(tm.wDay),
-                      static_cast<unsigned>(tm.wHour),
-                      static_cast<unsigned>(tm.wMinute),
-                      static_cast<unsigned>(tm.wSecond),
-                      seq);
-            hFile = CreateFileA(dmp_path, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-                                CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (hFile == INVALID_HANDLE_VALUE && GetLastError() != ERROR_FILE_EXISTS) {
-                break;
-            }
-        }
-    }
-    if (hFile == INVALID_HANDLE_VALUE) {
-        log_format("[crash_filter] Failed to create minidump file %s (err=%lu)\n",
-                   dmp_path, GetLastError());
-        return;
-    }
-
-    MINIDUMP_EXCEPTION_INFORMATION mdei = {};
-    mdei.ThreadId = GetCurrentThreadId();
-    mdei.ExceptionPointers = info;
-    mdei.ClientPointers = FALSE;
-
-    BOOL ok = MiniDumpWriteDump(GetCurrentProcess(),
-                                GetCurrentProcessId(),
-                                hFile,
-                                MiniDumpNormal,
-                                info != nullptr ? &mdei : nullptr,
-                                nullptr,
-                                nullptr);
-    CloseHandle(hFile);
-
-    if (ok) {
+    uint32_t err = 0;
+    minidump::Result res = minidump::WriteTimestampedMinidump(
+        stem, info, static_cast<uint32_t>(MiniDumpNormal), dmp_path, sizeof(dmp_path), &err);
+    if (res == minidump::Result::kOk) {
         log_format("[crash_filter] Wrote minidump: %s\n", dmp_path);
+    } else if (res == minidump::Result::kCreateFileFailed) {
+        log_format("[crash_filter] Failed to create minidump file %s (err=%u)\n", dmp_path, err);
     } else {
-        log_format("[crash_filter] MiniDumpWriteDump failed for %s (err=%lu)\n",
-                   dmp_path, GetLastError());
+        log_format("[crash_filter] MiniDumpWriteDump failed for %s (err=%u)\n", dmp_path, err);
     }
 }
 

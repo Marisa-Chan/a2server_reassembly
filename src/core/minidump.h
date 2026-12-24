@@ -1,0 +1,29 @@
+#pragma once
+
+#ifdef _WIN32
+
+#include <cstddef>
+#include <cstdint>
+#include <windows.h>
+
+namespace minidump {
+
+enum class Result : uint32_t {
+    kOk = 0,
+    kCreateFileFailed = 1,
+    kWriteDumpFailed = 2,
+};
+
+// Creates `<stem>YYYYMMDD_HHMMSS[_NN].dmp` and writes a minidump via MiniDumpWriteDump.
+// `dump_type` is a MINIDUMP_TYPE bitmask. `out_path` (optional) receives the chosen path;
+// `out_err` (optional) receives GetLastError() on failure.
+Result WriteTimestampedMinidump(const char* stem,
+                                EXCEPTION_POINTERS* info,
+                                uint32_t dump_type,
+                                char* out_path = nullptr,
+                                size_t out_path_cap = 0,
+                                uint32_t* out_err = nullptr);
+
+} // namespace minidump
+
+#endif // _WIN32

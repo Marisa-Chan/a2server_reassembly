@@ -94,6 +94,7 @@ add_library(a2core STATIC
   core/hat_wire.cpp
   core/ini_reader.cpp
   core/ip_filter.cpp
+  core/minidump.cpp
   core/netlog.cpp
   core/parse_util.cpp
   core/sha1.cpp
