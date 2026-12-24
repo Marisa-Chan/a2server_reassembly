@@ -224,8 +224,9 @@ bool OpenGL3Presenter::Init() {
     glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(vs, len > 0 ? len : 1, nullptr, log.data());
+        this->glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1, '\0');
+        this->glGetShaderInfoLog_(vs, static_cast<GLsizei>(log.size()), nullptr, log.data());
         log_format("Presenter: vertex shader compile log:\n%s\n", log.data());
         glDeleteShader_(vs);
         glDeleteProgram_(program_);
@@ -241,8 +242,9 @@ bool OpenGL3Presenter::Init() {
     glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(fs, len > 0 ? len : 1, nullptr, log.data());
+        this->glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1, '\0');
+        this->glGetShaderInfoLog_(fs, static_cast<GLsizei>(log.size()), nullptr, log.data());
         log_format("Presenter: fragment shader compile log:\n%s\n", log.data());
         glDeleteShader_(vs);
         glDeleteShader_(fs);
@@ -261,8 +263,9 @@ bool OpenGL3Presenter::Init() {
     glDeleteShader_(fs);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        std::vector<char> log(len > 0 ? len : 1);
-        glGetProgramInfoLog_(program_, len > 0 ? len : 1, nullptr, log.data());
+        this->glGetProgramiv_(this->program_, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1, '\0');
+        this->glGetProgramInfoLog_(this->program_, static_cast<GLsizei>(log.size()), nullptr, log.data());
         log_format("Presenter: program link log:\n%s\n", log.data());
         glDeleteProgram_(program_);
         program_ = 0;
