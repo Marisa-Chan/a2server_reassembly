@@ -44,14 +44,14 @@ bool z_screendir = true;
 bool z_logsdir = true;
 bool menu_medallions = true;
 bool original_menu = false;
-bool a1_style = true; // happy New Year!
+bool a1_style = false;
 static int8_t cfg_a1_cursors = -1;
-static int8_t cfg_a1_interface = -1;
-static int8_t cfg_a1_menu = -1;
+static int8_t cfg_a1_interface = 1;
+static int8_t cfg_a1_menu = 1;
 static int8_t cfg_a1_terrain = -1;
 static int8_t cfg_a1_sfx = -1;
 static int8_t cfg_a1_music_intro = -1;
-static int8_t cfg_a1_music = -1; // -1 = inherit, 0 = off, 1 = a1, 2 = mix
+static int8_t cfg_a1_music = 2; // -1 = inherit, 0 = off, 1 = a1, 2 = mix
 bool autoupdate = true;
 bool rclick_deselect = true;
 bool g_altchat = false;
