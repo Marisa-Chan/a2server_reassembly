@@ -5774,6 +5774,7 @@ int32_t MainWindow::RunModalLoopServer() {
     g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(124), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
     UnlockBackSurface();
     FlushScreen();
+    PresentFrameIfDirty(true);
 
     this->sessionMode = SESSION_SINGLEPLAYER;
 
@@ -5916,6 +5917,7 @@ int32_t MainWindow::RunModalLoopClient() {
     g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(124), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
     UnlockBackSurface();
     FlushScreen();
+    PresentFrameIfDirty(true);
 
     this->sessionMode = SESSION_SINGLEPLAYER;
 
@@ -6010,6 +6012,7 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
     g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(125), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
     UnlockBackSurface();
     FlushScreen();
+    PresentFrameIfDirty(true);
 
     // Keep up to 24 character requests (24 * 22 = 528 bytes, < 1 TCP MSS) in flight
     // concurrently so network RTT is paid once instead of per character.

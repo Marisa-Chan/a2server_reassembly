@@ -2780,6 +2780,7 @@ bool RunAutoUpdater(MainWindow* wnd) {
             0);
         UnlockBackSurface();
         FlushScreen();
+        PresentFrameIfDirty(true);
     }
 
     UpdaterThreadParams params;
@@ -2798,7 +2799,7 @@ bool RunAutoUpdater(MainWindow* wnd) {
 
     bool quit_requested = false;
 
-    while (!updater_done.WaitFor(1)) {
+    while (!updater_done.WaitFor(8)) {
         UpdaterProgress snapshot;
         std::vector<std::string> completed_snapshot;
         {
@@ -2881,27 +2882,22 @@ bool RunAutoUpdater(MainWindow* wnd) {
         }
 
         g_mousept.Update();
+        PresentFrameIfDirty(false);
 
-        MSG msg;
-        while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) != 0) {
-            if (msg.message == WM_QUIT) {
+        for (;;) {
+            PumpEventResult res = PumpOneAppEvent();
+            if (res == PumpEventResult::kQuit || (wnd != nullptr && wnd->IsDestroyed())) {
                 quit_requested = true;
                 g_updater_abort.store(true);
-                PostQuitMessage(static_cast<int>(msg.wParam));
                 break;
             }
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (wnd != nullptr && wnd->IsDestroyed()) {
-                quit_requested = true;
-                g_updater_abort.store(true);
+            if (res == PumpEventResult::kNone) {
                 break;
             }
         }
         if (quit_requested) {
             break;
         }
-        SleepMs(1);
     }
 
     thread.join();
