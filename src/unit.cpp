@@ -61,12 +61,13 @@ EquipmentExtra& EquipmentExtra::operator=(const EquipmentExtra&) = default;
 
 // 52ec3d (client: 51b0f8)
 void EquipmentExtra::Serialize(BinaryArchive& ar) {
+#ifndef A2TANGAR_HAT
+    static_assert(sizeof(EquipmentExtra) == 0x40, "Vanilla EquipmentExtra must be 0x40 bytes");
+#endif
     if (ar.IsStoring()) {
-        //ar.Write(this, sizeof(EquipmentExtra));
-        ar.Write(this, 0x40);
+        ar.Write(this, sizeof(EquipmentExtra));
     } else {
-        //ar.Read(this, sizeof(EquipmentExtra));
-        ar.Read(this, 0x40);
+        ar.Read(this, sizeof(EquipmentExtra));
     }
 }
 
@@ -660,6 +661,11 @@ void Unit::CopyFrom(Unit* unit) {
     // Replace eye and ai_state with fresh instances.
     delete this->eye;
     this->eye = new UnitEye();
+#ifdef A2TANGAR_HAT
+    if (unit->eye != nullptr) {
+        this->eye->rotation_speed = unit->eye->rotation_speed;
+    }
+#endif
     delete this->ai_state;
     this->ai_state = new UnitAiState();
     this->eye->SetPathMaskByMovement(this);
@@ -2997,9 +3003,16 @@ void Humanoid::RecalcStats() {
         this->mana_threshold = static_cast<int16_t>((this->pOwner->mana_percent * mp_max) / 100);
     }
 
+#ifdef A2TANGAR_HAT
+    if (this->eye != nullptr) {
+        int32_t rot = this->speed + this->equipment_extra.rotation_speed;
+        this->eye->rotation_speed = (std::max)(1, (std::min)(255, rot));
+    }
+#else
     if (this->eye) {
         this->eye->rotation_speed = static_cast<uint8_t>(this->speed);
     }
+#endif
 
     this->protections.defense = (std::max)(int32_t{0}, static_cast<int32_t>(this->protections.defense));
     this->protections.absorption = (std::max)(int32_t{0}, static_cast<int32_t>(this->protections.absorption));

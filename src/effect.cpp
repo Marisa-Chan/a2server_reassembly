@@ -375,7 +375,16 @@ void Effect::ApplyStatDelta(Unit* unit, int32_t stack_delta) {
             unit->item_op_dirty_flags |= UNIT_UPD_SPEED;
             break;
         case modifier::rotationspeed:
+#ifdef A2TANGAR_HAT
+            if (unit->IsHumanoid()) {
+                unit->equipment_extra.rotation_speed += value;
+            } else if (unit->eye != nullptr) {
+                int32_t rot = unit->eye->rotation_speed + value;
+                unit->eye->rotation_speed = (std::max)(1, (std::min)(255, rot));
+            }
+#else
             unit->eye->rotation_speed += value;
+#endif
             break;
         case modifier::scanrange:
             if (unit->IsHumanoid()) {

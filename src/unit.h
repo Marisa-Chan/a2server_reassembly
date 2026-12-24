@@ -43,6 +43,9 @@ public:
     uint16_t scan_range = 0;
     UnitToHit hit_values;
     Protections protections;
+#ifdef A2TANGAR_HAT
+    int16_t rotation_speed = 0;
+#endif
 
 public:
     EquipmentExtra(); // 52e9e3 (client: 51aea2)
