@@ -107,7 +107,7 @@ void Character::LoadFromBuffer(char* buf, uint32_t len)
                 if(skey & 0x0100) p++;
                 this->Spirit = static_cast<uint8_t>((static_cast<uint8_t>(buf[p++]) + this->Body * 7u + this->Mind * 9u) & 0xFFu);
                 if(skey & 0x4000) p++;
-                this->Spells = read_u32(p) ^ 0x10121974u;
+                this->Spells = read_u32(p) - 0x10121974u;
                 if(skey & 0x2000) p++;
                 this->ActiveSpell = read_u32(p); // !
                 if(skey & 0x0200) p++;
