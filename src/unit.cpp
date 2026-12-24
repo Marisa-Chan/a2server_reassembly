@@ -3198,16 +3198,12 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
             // Sphere 5 is Astral for mages and Shooting for fighters.
             // (only mages receive this bonus)
             if (is_mage && eff_sphere == 5) {
-                // Add 50% on #1, then 25 percentage points per server up to 175% on #6+.
+                // Add 50% on #1, then 25 percentage points per server up to 150% on #5.
                 if (server_id < NIGHTMARE) {
                     bonus_pct += 50 + 25 * (server_id - EASY);
                 } else {
-                    bonus_pct += 175;
-                    if (skill >= 105) bonus_pct += 500;
-                    else if (skill >= 100) bonus_pct += 300;
-                    else if (skill >= 95) bonus_pct += 150;
-                    else if (skill >= 90) bonus_pct += 100;
-                    else if (skill >= 80) bonus_pct += 50;
+                    // #6+: flat 150%
+                    bonus_pct += 150;
                 }
             }
 
