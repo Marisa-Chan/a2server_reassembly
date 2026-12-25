@@ -74,7 +74,7 @@ Types: Ghidra names (int, uint, short, ushort, char, uchar, bool, float, double,
 """
 
 
-def call(op, args, port, program=None):
+def rpc_call(op, args, port=DEFAULT_PORT, program=None):
     payload = {"op": op, "args": args}
     if program:
         payload["program"] = program
@@ -95,25 +95,52 @@ def call(op, args, port, program=None):
         if os.environ.get("GHIDRA_CLI_TRACE") and resp.get("trace"):
             msg += "\n" + resp["trace"]
         sys.exit(msg)
-    lines = str(resp["result"]).split("\n")
+    return name, resp["result"]
+
+
+def call(op, args, port=DEFAULT_PORT, program=None):
+    name, result = rpc_call(op, args, port, program)
+    lines = str(result).split("\n")
     print("\n".join([f"[{name}] " + lines[0]] + lines[1:]))
+
+
+def add_program_args(ap, *, include_editor=False, client_help=None, server_help=None, program_help=None):
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    sel = ap.add_mutually_exclusive_group()
+    sel.add_argument("--client", action="store_true",
+                     help=client_help or "talk to allods2.exe (the client program)")
+    if include_editor:
+        sel.add_argument("--editor", action="store_true",
+                         help="talk to rom2me.exe (the RoM2 map editor program)")
+    sel.add_argument("--server", action="store_true",
+                     help=server_help or "talk to a2serv6.exe_new (the server program, default)")
+    sel.add_argument("--program",
+                     help=program_help or ("program by name: server/client/editor/rom1 "
+                                           "or a program file name (a2serv6.exe_new/allods2.exe/rom2me.exe/ROM.EXE)"))
+
+
+def resolve_program(ns, *, use_env=False, default=None):
+    if ns.client:
+        return "client"
+    if getattr(ns, "editor", False):
+        return "editor"
+    if ns.server:
+        return "server"
+    if ns.program:
+        return ns.program
+    if use_env:
+        return os.environ.get("GHIDRA_PROGRAM") or default
+    return default
 
 
 def main():
     ap = argparse.ArgumentParser(add_help=False)
-    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
-    sel = ap.add_mutually_exclusive_group()
-    sel.add_argument("--client", action="store_true", help="talk to allods2.exe (the client program)")
-    sel.add_argument("--editor", action="store_true", help="talk to rom2me.exe (the RoM2 map editor program)")
-    sel.add_argument("--server", action="store_true", help="talk to a2serv6.exe_new (the server program, default)")
-    sel.add_argument("--program", help="program by name: server/client/editor/rom1 "
-                                       "or a program file name (a2serv6.exe_new/allods2.exe/rom2me.exe/ROM.EXE)")
+    add_program_args(ap, include_editor=True)
     ap.add_argument("cmd", nargs="?")
     ap.add_argument("rest", nargs=argparse.REMAINDER)
     top = ap.parse_args()
     cmd, rest, port = top.cmd, top.rest, top.port
-    program = ("client" if top.client else "editor" if top.editor else "server" if top.server
-               else (top.program or os.environ.get("GHIDRA_PROGRAM") or None))
+    program = resolve_program(top, use_env=True)
     if cmd in (None, "help", "-h", "--help"):
         print(HELP)
         return

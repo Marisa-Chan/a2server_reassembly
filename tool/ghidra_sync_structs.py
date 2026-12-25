@@ -27,28 +27,27 @@ Merge policy (see ghidra_ops.op_struct_apply):
 """
 import argparse
 import glob
-import importlib.util
-import json
 import os
 import re
 import subprocess
 import sys
-import urllib.request
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import gh
+import ghidra_backport as bp
+
+ROOT = os.path.dirname(HERE)
 SRC = os.path.join(ROOT, "src")
 BUILD = os.path.join(ROOT, "build")
-PORT = 18812
+PORT = gh.DEFAULT_PORT
 PROGRAM = None  # explicit program selection ("server"/"client"/...); None = daemon default
 VSDEVCMD = r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\VsDevCmd.bat"
 DEFINES = ["WIN32", "_WINDOWS", "FKG_FORCED_USAGE", "_USE_32BIT_TIME_T", "NDEBUG", "_CONSOLE",
            "_CRT_SECURE_NO_WARNINGS", "A2TANGAR_HAT", "_AFXDLL"]
 # headers that are not standalone-includable or irrelevant for layouts
 EXCLUDE_HEADERS = {"afxmsg_.h", "dplay.h", "dplobby.h", "music.h", "mfc_templ_impl.h"}
-
-_spec = importlib.util.spec_from_file_location("ghidra_backport", os.path.join(ROOT, "tool", "ghidra_backport.py"))
-bp = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(bp)
 
 CLASS_RE = re.compile(r"^\s*(class|struct)\s+([A-Za-z_]\w*)\s*(?::\s*([^{;]*))?\s*(\{)?\s*$")
 FIELD_RE = re.compile(
@@ -360,16 +359,7 @@ def _write_dump_source(cpp, selected, classes, headers):
 
 
 def call(op, args):
-    payload = {"op": op, "args": args}
-    if PROGRAM:
-        payload["program"] = PROGRAM
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/", data=data, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=3600) as r:
-        resp = json.loads(r.read().decode("utf-8"))
-    if not resp.get("ok"):
-        sys.exit("ERROR: " + resp.get("error", "?"))
-    return resp["result"]
+    return gh.rpc_call(op, args, PORT, PROGRAM)[1]
 
 
 SPECIAL_SLOTS = {"{dtor}": ("dtor", "void", []), "GetRuntimeClass": ("GetRuntimeClass", "CRuntimeClass *", []),
@@ -424,17 +414,16 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--class", dest="cls", action="append", help="only these classes (repeatable)")
     ap.add_argument("--file", help="only classes declared in this header")
-    ap.add_argument("--port", type=int, default=PORT)
-    sel = ap.add_mutually_exclusive_group()
-    sel.add_argument("--client", action="store_true", help="apply to the client program (allods2.exe)")
-    sel.add_argument("--server", action="store_true", help="apply to the server program (a2serv6.exe_new, default)")
-    sel.add_argument("--program", help="program by name (server/client/...) - deliberately no env var: "
-                                       "bulk pushes should be explicit")
+    gh.add_program_args(
+        ap,
+        client_help="apply to the client program (allods2.exe)",
+        server_help="apply to the server program (a2serv6.exe_new, default)",
+        program_help="program by name (server/client/...) - deliberately no env var: "
+                     "bulk pushes should be explicit",
+    )
     a = ap.parse_args()
     PORT = a.port
-    PROGRAM = "client" if a.client else "server" if a.server else a.program
-    if PROGRAM is None:
-        PROGRAM = "server"  # daemon default; also keys the BIN_LAYOUT per-program tables
+    PROGRAM = gh.resolve_program(a, default="server")
     if PROGRAM == "client":
         # compile the per-build header variant: #ifdef A2CLIENT blocks (MainWindow,
         # CGameSession, ...) carry the client layout, and server-only code stays out
