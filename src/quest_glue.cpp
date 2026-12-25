@@ -148,10 +148,9 @@ void QuestInnGlue::ProcessInterceptGroup(Quest* quest) {
     }
 }
 
-// 5bacff (client: 5889ff)
-void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
-    const uint16_t mob_type_id = 0x52; // F_Zombie.1
+namespace {
 
+void CheckRaisedMobs(QuestInnGlue* self, Quest* quest, uint16_t mob_type_id, int32_t event_id) {
     int32_t player_id = quest->GetGlueParam() & 0xFFFF;
     int32_t count_needed = quest->GetGlueParam() >> 16;
     if (quest->target_object == nullptr) {
@@ -161,15 +160,14 @@ void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
     Player* player = (Player*)quest->target_object;
     int32_t count = 0;
     int16_t hp_sum = 0;
+    uint16_t pos2 = self->position->GetYX();
     for (Group* group : player->group_list->groups) {
         for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }
-            uint16_t pos2 = this->position->GetYX();
-            uint16_t pos1 = unit->position->GetYX();
-            uint8_t dist = this->world->map_stuff->ChebyshevDistance(pos1, pos2);
-            if (dist > this->max_dist) {
+            uint8_t dist = self->world->map_stuff->ChebyshevDistance(unit->position->GetYX(), pos2);
+            if (dist > self->max_dist) {
                 continue;
             }
             count++;
@@ -181,120 +179,36 @@ void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
         return;
     }
 
-    this->quest_map->QueueEvent(Quest::EVENT_ZOMBIES_RAISED, (hp_sum << 16) | count, (this->building_id << 16) | player_id);
-
     for (Group* group : player->group_list->groups) {
         for (Unit* unit : group->unit_list) {
             if (unit->typeId != mob_type_id) {
                 continue;
             }
-            uint16_t pos2 = this->position->GetYX();
-            uint16_t pos1 = unit->position->GetYX();
-            uint8_t dist = this->world->map_stuff->ChebyshevDistance(pos1, pos2);
-            if (dist <= this->max_dist) {
+            uint8_t dist = self->world->map_stuff->ChebyshevDistance(unit->position->GetYX(), pos2);
+            if (dist <= self->max_dist) {
                 unit->hp = -50;
             }
         }
     }
+
+    self->quest_map->QueueEvent(event_id, (hp_sum << 16) | count, (self->building_id << 16) | player_id);
+}
+
+} // namespace
+
+// 5bacff (client: 5889ff)
+void QuestInnGlue::SpawnZombieMobs(Quest* quest) {
+    CheckRaisedMobs(this, quest, 0x52, Quest::EVENT_ZOMBIES_RAISED); // F_Zombie.1
 }
 
 // 5baf04 (client: 588c04)
 void QuestInnGlue::SpawnSkeletonMobs(Quest* quest) {
-    const uint16_t mob_type_id = 0x59; // F_Skeleton.1
-    
-    int32_t player_id = quest->GetGlueParam() & 0xFFFF;
-    int32_t count_needed = quest->GetGlueParam() >> 16;
-    if (quest->target_object == nullptr) {
-        quest->target_object = g_Director->players->FindById(player_id);
-    }
-
-    Player* player = (Player*)quest->target_object;
-    int32_t count = 0;
-    int16_t hp_sum = 0;
-    for (Group* group : player->group_list->groups) {
-        for (Unit* unit : group->unit_list) {
-            if (unit->typeId != mob_type_id) {
-                continue;
-            }
-            uint16_t pos2 = this->position->GetYX();
-            uint16_t pos1 = unit->position->GetYX();
-            uint8_t dist = this->world->map_stuff->ChebyshevDistance(pos1, pos2);
-            if (dist > this->max_dist) {
-                continue;
-            }
-            count++;
-            hp_sum += unit->hp_max;
-        }
-    }
-
-    if (count < count_needed) {
-        return;
-    }
-
-    for (Group* group : player->group_list->groups) {
-        for (Unit* unit : group->unit_list) {
-            if (unit->typeId != mob_type_id) {
-                continue;
-            }
-            uint16_t pos2 = this->position->GetYX();
-            uint16_t pos1 = unit->position->GetYX();
-            uint8_t dist = this->world->map_stuff->ChebyshevDistance(pos1, pos2);
-            if (dist <= this->max_dist) {
-                unit->hp = -50;
-            }
-        }
-    }
-    this->quest_map->QueueEvent(Quest::EVENT_SKELETONS_RAISED, (hp_sum << 16) | count, (this->building_id << 16) | player_id);
+    CheckRaisedMobs(this, quest, 0x59, Quest::EVENT_SKELETONS_RAISED); // F_Skeleton.1
 }
 
 // 5bb10a (client: 588e0a)
 void QuestInnGlue::SpawnGhostMobs(Quest* quest) {
-    const uint16_t mob_type_id = 0x45; // Ghost
-
-    int32_t player_id = quest->GetGlueParam() & 0xFFFF;
-    int32_t count_needed = quest->GetGlueParam() >> 16;
-    if (quest->target_object == nullptr) {
-        quest->target_object = g_Director->players->FindById(player_id);
-    }
-
-    Player* player = (Player*)quest->target_object;
-    int32_t count = 0;
-    int16_t hp_sum = 0;
-    for (Group* group : player->group_list->groups) {
-        for (Unit* unit : group->unit_list) {
-            if (unit->typeId != mob_type_id) {
-                continue;
-            }
-            uint16_t pos2 = this->position->GetYX();
-            uint16_t pos1 = unit->position->GetYX();
-            uint8_t dist = this->world->map_stuff->ChebyshevDistance(pos1, pos2);
-            if (dist > this->max_dist) {
-                continue;
-            }
-            count++;
-            hp_sum += unit->hp_max;
-        }
-    }
-
-    if (count < count_needed) {
-        return;
-    }
-
-    for (Group* group : player->group_list->groups) {
-        for (Unit* unit : group->unit_list) {
-            if (unit->typeId != mob_type_id) {
-                continue;
-            }
-            uint16_t pos2 = this->position->GetYX();
-            uint16_t pos1 = unit->position->GetYX();
-            uint8_t dist = this->world->map_stuff->ChebyshevDistance(pos1, pos2);
-            if (dist <= this->max_dist) {
-                unit->hp = -50;
-            }
-        }
-    }
-
-    this->quest_map->QueueEvent(Quest::EVENT_GHOSTS_RAISED, (hp_sum << 16) | count, (this->building_id << 16) | player_id);
+    CheckRaisedMobs(this, quest, 0x45, Quest::EVENT_GHOSTS_RAISED); // Ghost
 }
 
 // 5bb310 (client: 589010)
