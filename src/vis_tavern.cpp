@@ -2432,211 +2432,216 @@ void VisTavSceneKaarg::LoadSceneGfx() {
 }
 
 
-// 49faaa (client: 4a3ad8)
-void VisTavDruid::DoOpen() {
+namespace {
+
+template <typename AnimT>
+void LoadTavernAnimFrames(AnimT& anim, const char* fmt, int32_t count, int32_t start_idx, bool is_local) {
+    std::vector<std::string> names;
+    names.reserve(static_cast<size_t>(count));
+    for (int32_t i = 0; i < count; i++) {
+        names.push_back(StrFormat(fmt, i + start_idx));
+    }
+    if (is_local) {
+        anim.LoadAnimFrames(&names);
+    }
+}
+
+void InitTavernCommon(VisTav* self, VisTavScene* scene) {
+    self->dialog_active = 0;
+    for (int32_t i = 0; i < 13; i++) {
+        self->sounds[i].sample = nullptr;
+    }
+    self->tips = nullptr;
+
+    self->left_panel = new VisTavLeftPanel(0x44D, 0, 0, 0xA0, 0x1E0, self);
+    self->right_panel = new VisTavRightPanel(0x44E, 0x1E0, 0, 0x280, 0xEE, self);
+    self->scene = scene;
+
+    self->AddChild(self->left_panel);
+    self->AddChild(self->right_panel);
+    self->AddChild(self->scene);
+
+    self->selection_index = 0;
+    self->avail_entries.clear();
+    self->quest_map = new QuestMap();
+}
+
+template <typename LoadAnimsFn, typename AmbientSfxT>
+void OpenTavernCommon(VisTav* self, LoadAnimsFn&& load_anims, AmbientSfxT* ambient_sfx) {
     MainWindow* main_wnd = GetMainWindow();
     g_mousept.DisableHint();
 
-    this->map_context = main_wnd->vis_map_context;
-    this->info_panel = main_wnd->vis_charinfo;
-    main_wnd->vis_right_panel->RemoveChild(this->info_panel);
+    self->map_context = main_wnd->vis_map_context;
+    self->info_panel = main_wnd->vis_charinfo;
+    main_wnd->vis_right_panel->RemoveChild(self->info_panel);
 
-    Rect& panel_rect = this->info_panel->GetRect();
+    Rect& panel_rect = self->info_panel->GetRect();
     Point pt(0x280 - panel_rect.Width(), 0);
     panel_rect.OffsetRect(pt.x, pt.y);
-    this->info_panel->SetRect(&panel_rect);
-    this->AddChild(this->info_panel);
+    self->info_panel->SetRect(&panel_rect);
+    self->AddChild(self->info_panel);
 
     if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         std::string tips_text;
         MissionGetTips(2, &tips_text);
-        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text.c_str());
-        this->scene->AddChild(this->tips);
+        self->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text.c_str());
+        self->scene->AddChild(self->tips);
     } else {
-        if (this->tips != nullptr) {
-            this->scene->RemoveChild(this->tips);
-            delete this->tips;
+        if (self->tips != nullptr) {
+            self->scene->RemoveChild(self->tips);
+            delete self->tips;
         }
-        this->tips = nullptr;
+        self->tips = nullptr;
     }
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
         int32_t ids[32];
         int32_t count;
         ScenarioEnterInn(ids, &count);
-        this->entrie_id.clear();
+        self->entrie_id.clear();
         for (int32_t i = 0; i < count; i++) {
-            this->entrie_id.push_back(ids[i]);
+            self->entrie_id.push_back(ids[i]);
         }
     }
 
-    ClearTavernEntryList(this->avail_entries);
-    ClearTavernEntryList(this->reserved_entries);
-    for (int32_t i = 0; i < IntSize(this->entrie_id); i++) {
-        ScenarioTavernEntryId entry_info(this->entrie_id[i]);
+    ClearTavernEntryList(self->avail_entries);
+    ClearTavernEntryList(self->reserved_entries);
+    for (int32_t i = 0; i < IntSize(self->entrie_id); i++) {
+        ScenarioTavernEntryId entry_info(self->entrie_id[i]);
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
-            this->avail_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            self->avail_entries.push_back(self->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         } else {
-            this->reserved_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            self->reserved_entries.push_back(self->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
         }
     }
 
-    if (IntSize(this->avail_entries) + !this->reserved_entries.empty()) {
-        this->selection_index = 0;
+    if (IntSize(self->avail_entries) + !self->reserved_entries.empty()) {
+        self->selection_index = 0;
     } else {
-        this->selection_index = -1;
+        self->selection_index = -1;
     }
 
     g_StructEnter.RebuildFromMap();
-    this->selected_entries = g_StructEnter.structure_list;
-    this->select_party = g_StructEnter.FindFlaggedStructureUnit();
+    self->selected_entries = g_StructEnter.structure_list;
+    self->select_party = g_StructEnter.FindFlaggedStructureUnit();
 
-    this->map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
-    this->selected_entries[this->select_party]->SetSelected(1);
-    this->map_context->UpdateSelectionState();
-    this->selected_entries[this->select_party]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
+    self->map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
+    self->selected_entries[self->select_party]->SetSelected(1);
+    self->map_context->UpdateSelectionState();
+    self->selected_entries[self->select_party]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
 
-    this->scene->LoadUnitSprites();
+    self->scene->LoadUnitSprites();
+    load_anims(main_wnd->sessionMode == SESSION_LOCAL_BATTLE);
 
-    VisTavSceneDruid* scene_druid = (VisTavSceneDruid*)this->scene;
+    self->right_panel->LoadRightPanelBmps();
+    self->right_panel->ResetButtonStates();
+    self->scene->LoadSceneGfx();
+    self->left_panel->LoadLeftPanelBmps();
+    self->right_panel->UpdateButtonLabels();
+    self->LoadTavernSfx();
 
-    std::vector<std::string> names;
-    std::string name;
-
-    for (int32_t i = 0; i < 10; i++) {
-        name = StrFormat("graphics\\interface\\inn_druid\\waterdrop\\d%.4d.bmp", i + 1);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_druid->anims_druid[0].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    for (int32_t i = 0; i < 0x28; i++) {
-        name = StrFormat("graphics\\interface\\inn_druid\\taverner\\a1%.4d.bmp", i + 1);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_druid->anims_druid[1].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    for (int32_t i = 0; i < 0x1E; i++) {
-        name = StrFormat("graphics\\interface\\inn_druid\\taverner\\a2%.4d.bmp", i + 1);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_druid->anims_druid[2].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    this->right_panel->LoadRightPanelBmps();
-    this->right_panel->ResetButtonStates();
-    this->scene->LoadSceneGfx();
-    this->left_panel->LoadLeftPanelBmps();
-    this->right_panel->UpdateButtonLabels();
-    this->LoadTavernSfx();
-
-    this->dialog_active = 1;
+    self->dialog_active = 1;
 
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     UnlockBackSurface();
     FlushScreen();
 
-    VisScreen::DoOpen();
-    CSound::Play(this->sounds[8]);
-    PlayAmbientSfx(&this->snd_druid[7]);
+    self->VisScreen::DoOpen();
+    CSound::Play(self->sounds[8]);
+    PlayAmbientSfx(ambient_sfx);
     g_Cursors[0]->Use();
     g_mousept.EnableHint();
 
-    this->quest_id = 0;
-    this->quest_selection = -1;
-    this->quest_alt_close = 0;
+    self->quest_id = 0;
+    self->quest_selection = -1;
+    self->quest_alt_close = 0;
+}
+
+template <typename FreeAnimsFn>
+void CloseTavernCommon(VisTav* self, uint32_t code, FreeAnimsFn&& free_anims) {
+    MainWindow* main_wnd = GetMainWindow();
+
+    self->Redraw();
+    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+        ScenarioLeaveInn();
+    }
+
+    if (self->quest_alt_close != 0) {
+        main_wnd->vis_map_context->LeaveInn(Inn::EXIT_CANCEL_QUEST);
+    } else {
+        main_wnd->vis_map_context->LeaveInn(self->quest_selection);
+    }
+
+    self->dialog_active = 0;
+
+    Rect& panel_rect = self->info_panel->GetRect();
+    Point pt(panel_rect.Width() - 0x280, 0);
+    panel_rect.OffsetRect(pt.x, pt.y);
+    self->info_panel->SetRect(&panel_rect);
+    self->RemoveChild(self->info_panel);
+    main_wnd->vis_right_panel->AddChild(self->info_panel);
+
+    if (self->tips != nullptr) {
+        self->scene->RemoveChild(self->tips);
+        delete self->tips;
+        self->tips = nullptr;
+    }
+
+    self->right_panel->FreeRightPanelBmps();
+    self->scene->FreeSceneGfx();
+    self->scene->FreeUnitSprites();
+    self->left_panel->FreeLeftPanelBmps();
+    free_anims();
+
+    self->FreeTavernSfx();
+
+    ClearTavernEntryList(self->avail_entries);
+    self->selected_entries.clear();
+    ClearTavernEntryList(self->reserved_entries);
+
+    self->VisScreen::DoClose(code);
+    self->quest_map->RemovePlayerQuests(0);
+
+    while (!self->rewards.empty()) {
+        TokenEntry* entry = self->rewards[0];
+        if (entry != nullptr) {
+            delete entry;
+        }
+        VecRemoveAt(self->rewards, 0);
+    }
+}
+
+} // namespace
+
+// 49faaa (client: 4a3ad8)
+void VisTavDruid::DoOpen() {
+    VisTavSceneDruid* scene_druid = (VisTavSceneDruid*)this->scene;
+    OpenTavernCommon(this, [scene_druid](bool is_local) {
+        LoadTavernAnimFrames(scene_druid->anims_druid[0], "graphics\\interface\\inn_druid\\waterdrop\\d%.4d.bmp", 10, 1, is_local);
+        LoadTavernAnimFrames(scene_druid->anims_druid[1], "graphics\\interface\\inn_druid\\taverner\\a1%.4d.bmp", 0x28, 1, is_local);
+        LoadTavernAnimFrames(scene_druid->anims_druid[2], "graphics\\interface\\inn_druid\\taverner\\a2%.4d.bmp", 0x1E, 1, is_local);
+    }, &this->snd_druid[7]);
 }
 
 
 // 4a0278 (client: 4a42a6)
 void VisTavDruid::DoClose(uint32_t code) {
-    MainWindow* main_wnd = GetMainWindow();
-
-    this->Redraw();
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        ScenarioLeaveInn();
-    }
-
-    if (this->quest_alt_close != 0) {
-        main_wnd->vis_map_context->LeaveInn(Inn::EXIT_CANCEL_QUEST);
-    } else {
-        main_wnd->vis_map_context->LeaveInn(this->quest_selection);
-    }
-
-    this->dialog_active = 0;
-
-    Rect& panel_rect = this->info_panel->GetRect();
-    Point pt(panel_rect.Width() - 0x280, 0);
-    panel_rect.OffsetRect(pt.x, pt.y);
-    this->info_panel->SetRect(&panel_rect);
-    this->RemoveChild(this->info_panel);
-    main_wnd->vis_right_panel->AddChild(this->info_panel);
-
-    if (this->tips != nullptr) {
-        this->scene->RemoveChild(this->tips);
-        delete this->tips;
-        this->tips = nullptr;
-    }
-
-    this->right_panel->FreeRightPanelBmps();
-    this->scene->FreeSceneGfx();
-    this->scene->FreeUnitSprites();
-    this->left_panel->FreeLeftPanelBmps();
-
     VisTavSceneDruid* scene_druid = (VisTavSceneDruid*)this->scene;
-    scene_druid->anims_druid[0].FreeAnimFrames();
-    scene_druid->anims_druid[1].FreeAnimFrames();
-    scene_druid->anims_druid[2].FreeAnimFrames();
-
-    this->FreeTavernSfx();
-
-    ClearTavernEntryList(this->avail_entries);
-    this->selected_entries.clear();
-    ClearTavernEntryList(this->reserved_entries);
-
-    VisScreen::DoClose(code);
-    this->quest_map->RemovePlayerQuests(0);
-
-    while (!this->rewards.empty()) {
-        TokenEntry* entry = this->rewards[0];
-        if (entry != nullptr) {
-            delete entry;
+    CloseTavernCommon(this, code, [scene_druid]() {
+        for (int32_t i = 0; i < 3; i++) {
+            scene_druid->anims_druid[i].FreeAnimFrames();
         }
-        VecRemoveAt(this->rewards, 0);
-    }
+    });
 }
 
 
 // 49f51b (client: 4a3549)
 void VisTavDruid::OnCreate() {
-    this->dialog_active = 0;
-    for (int32_t i = 0; i < 13; i++) {
-        this->sounds[i].sample = nullptr;
-    }
+    InitTavernCommon(this, new VisTavSceneDruid(0x450, 0xA0, 0, 0x1E0, 0x1E0, this));
     for (int32_t i = 0; i < 11; i++) {
         this->snd_druid[i] = nullptr;
     }
-    this->tips = nullptr;
-
-    this->left_panel = new VisTavLeftPanel(0x44D, 0, 0, 0xA0, 0x1E0, this);
-    this->right_panel = new VisTavRightPanel(0x44E, 0x1E0, 0, 0x280, 0xEE, this);
-    this->scene = new VisTavSceneDruid(0x450, 0xA0, 0, 0x1E0, 0x1E0, this);
-
-    this->AddChild(this->left_panel);
-    this->AddChild(this->right_panel);
-    this->AddChild(this->scene);
-
-    this->selection_index = 0;
-    this->avail_entries.clear();
-    this->quest_map = new QuestMap();
 }
 
 
@@ -2693,229 +2698,34 @@ VisTavDruid::VisTavDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
 
 // 4a1ba2 (client: 4a5bd0)
 void VisTavKaarg::DoOpen() {
-    MainWindow* main_wnd = GetMainWindow();
-    g_mousept.DisableHint();
-
-    this->map_context = main_wnd->vis_map_context;
-    this->info_panel = main_wnd->vis_charinfo;
-    main_wnd->vis_right_panel->RemoveChild(this->info_panel);
-
-    Rect& panel_rect = this->info_panel->GetRect();
-    Point pt(0x280 - panel_rect.Width(), 0);
-    panel_rect.OffsetRect(pt.x, pt.y);
-    this->info_panel->SetRect(&panel_rect);
-    this->AddChild(this->info_panel);
-
-    if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        std::string tips_text;
-        MissionGetTips(2, &tips_text);
-        this->tips = new VisTipsDialog(0x467, 0, 0, 0x138, 0xC8, tips_text.c_str());
-        this->scene->AddChild(this->tips);
-    } else {
-        if (this->tips != nullptr) {
-            this->scene->RemoveChild(this->tips);
-            delete this->tips;
-        }
-        this->tips = nullptr;
-    }
-
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        int32_t ids[32];
-        int32_t count;
-        ScenarioEnterInn(ids, &count);
-        this->entrie_id.clear();
-        for (int32_t i = 0; i < count; i++) {
-            this->entrie_id.push_back(ids[i]);
-        }
-    }
-
-    ClearTavernEntryList(this->avail_entries);
-    ClearTavernEntryList(this->reserved_entries);
-    for (int32_t i = 0; i < IntSize(this->entrie_id); i++) {
-        ScenarioTavernEntryId entry_info(this->entrie_id[i]);
-        if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
-            this->avail_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
-        } else {
-            this->reserved_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
-        }
-    }
-
-    if (IntSize(this->avail_entries) + !this->reserved_entries.empty()) {
-        this->selection_index = 0;
-    } else {
-        this->selection_index = -1;
-    }
-
-    g_StructEnter.RebuildFromMap();
-    this->selected_entries = g_StructEnter.structure_list;
-    this->select_party = g_StructEnter.FindFlaggedStructureUnit();
-
-    this->map_context->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
-    this->selected_entries[this->select_party]->SetSelected(1);
-    this->map_context->UpdateSelectionState();
-    this->selected_entries[this->select_party]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
-
-    this->scene->LoadUnitSprites();
-
     VisTavSceneKaarg* scene_kaarg = (VisTavSceneKaarg*)this->scene;
-
-    std::vector<std::string> names;
-    std::string name;
-
-    for (int32_t i = 0; i < 0xF; i++) {
-        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a1%.4d.bmp", i + 1);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_kaarg->anims_kaarg[0].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    for (int32_t i = 0; i < 0x19; i++) {
-        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a2%.4d.bmp", i + 1);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_kaarg->anims_kaarg[1].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    for (int32_t i = 0; i < 3; i++) {
-        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a3%.4d.bmp", i + 1);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_kaarg->anims_kaarg[2].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    for (int32_t i = 0; i < 7; i++) {
-        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a4%.4d.bmp", i);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_kaarg->anims_kaarg[3].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    for (int32_t i = 0; i < 0x1D; i++) {
-        name = StrFormat("graphics\\interface\\inn_kaarg\\taverner\\a5%.4d.bmp", i);
-        names.push_back(name);
-    }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        scene_kaarg->anims_kaarg[4].LoadAnimFrames(&names);
-    }
-    names.clear();
-
-    this->right_panel->LoadRightPanelBmps();
-    this->right_panel->ResetButtonStates();
-    this->scene->LoadSceneGfx();
-    this->left_panel->LoadLeftPanelBmps();
-    this->right_panel->UpdateButtonLabels();
-    this->LoadTavernSfx();
-
-    this->dialog_active = 1;
-
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
-    FlushScreen();
-
-    VisScreen::DoOpen();
-    CSound::Play(this->sounds[8]);
-    PlayAmbientSfx(&this->snd_kaarg[6]);
-    g_Cursors[0]->Use();
-    g_mousept.EnableHint();
-
-    this->quest_id = 0;
-    this->quest_selection = -1;
-    this->quest_alt_close = 0;
+    OpenTavernCommon(this, [scene_kaarg](bool is_local) {
+        LoadTavernAnimFrames(scene_kaarg->anims_kaarg[0], "graphics\\interface\\inn_kaarg\\taverner\\a1%.4d.bmp", 0xF, 1, is_local);
+        LoadTavernAnimFrames(scene_kaarg->anims_kaarg[1], "graphics\\interface\\inn_kaarg\\taverner\\a2%.4d.bmp", 0x19, 1, is_local);
+        LoadTavernAnimFrames(scene_kaarg->anims_kaarg[2], "graphics\\interface\\inn_kaarg\\taverner\\a3%.4d.bmp", 3, 1, is_local);
+        LoadTavernAnimFrames(scene_kaarg->anims_kaarg[3], "graphics\\interface\\inn_kaarg\\taverner\\a4%.4d.bmp", 7, 0, is_local);
+        LoadTavernAnimFrames(scene_kaarg->anims_kaarg[4], "graphics\\interface\\inn_kaarg\\taverner\\a5%.4d.bmp", 0x1D, 0, is_local);
+    }, &this->snd_kaarg[6]);
 }
 
 
 // 4a2448 (client: 4a6476)
 void VisTavKaarg::DoClose(uint32_t code) {
-    MainWindow* main_wnd = GetMainWindow();
-
-    this->Redraw();
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        ScenarioLeaveInn();
-    }
-
-    if (this->quest_alt_close != 0) {
-        main_wnd->vis_map_context->LeaveInn(Inn::EXIT_CANCEL_QUEST);
-    } else {
-        main_wnd->vis_map_context->LeaveInn(this->quest_selection);
-    }
-
-    this->dialog_active = 0;
-
-    Rect& panel_rect = this->info_panel->GetRect();
-    Point pt(panel_rect.Width() - 0x280, 0);
-    panel_rect.OffsetRect(pt.x, pt.y);
-    this->info_panel->SetRect(&panel_rect);
-    this->RemoveChild(this->info_panel);
-    main_wnd->vis_right_panel->AddChild(this->info_panel);
-
-    if (this->tips != nullptr) {
-        this->scene->RemoveChild(this->tips);
-        delete this->tips;
-        this->tips = nullptr;
-    }
-
-    this->right_panel->FreeRightPanelBmps();
-    this->scene->FreeSceneGfx();
-    this->scene->FreeUnitSprites();
-    this->left_panel->FreeLeftPanelBmps();
-
     VisTavSceneKaarg* scene_kaarg = (VisTavSceneKaarg*)this->scene;
-    scene_kaarg->anims_kaarg[0].FreeAnimFrames();
-    scene_kaarg->anims_kaarg[1].FreeAnimFrames();
-    scene_kaarg->anims_kaarg[2].FreeAnimFrames();
-    scene_kaarg->anims_kaarg[3].FreeAnimFrames();
-    scene_kaarg->anims_kaarg[4].FreeAnimFrames();
-
-    this->FreeTavernSfx();
-
-    ClearTavernEntryList(this->avail_entries);
-    this->selected_entries.clear();
-    ClearTavernEntryList(this->reserved_entries);
-
-    VisScreen::DoClose(code);
-    this->quest_map->RemovePlayerQuests(0);
-
-    while (!this->rewards.empty()) {
-        TokenEntry* entry = this->rewards[0];
-        if (entry != nullptr) {
-            delete entry;
+    CloseTavernCommon(this, code, [scene_kaarg]() {
+        for (int32_t i = 0; i < 5; i++) {
+            scene_kaarg->anims_kaarg[i].FreeAnimFrames();
         }
-        VecRemoveAt(this->rewards, 0);
-    }
+    });
 }
 
 
 // 4a190d (client: 4a593b)
 void VisTavKaarg::OnCreate() {
-    this->dialog_active = 0;
-    for (int32_t i = 0; i < 13; i++) {
-        this->sounds[i].sample = nullptr;
-    }
+    InitTavernCommon(this, new VisTavSceneKaarg(0x450, 0xA0, 0, 0x1E0, 0x1E0, this));
     for (int32_t i = 0; i < 10; i++) {
         this->snd_kaarg[i] = nullptr;
     }
-    this->tips = nullptr;
-
-    this->left_panel = new VisTavLeftPanel(0x44D, 0, 0, 0xA0, 0x1E0, this);
-    this->right_panel = new VisTavRightPanel(0x44E, 0x1E0, 0, 0x280, 0xEE, this);
-    this->scene = new VisTavSceneKaarg(0x450, 0xA0, 0, 0x1E0, 0x1E0, this);
-
-    this->AddChild(this->left_panel);
-    this->AddChild(this->right_panel);
-    this->AddChild(this->scene);
-
-    this->selection_index = 0;
-    this->avail_entries.clear();
-    this->quest_map = new QuestMap();
 }
 
 
