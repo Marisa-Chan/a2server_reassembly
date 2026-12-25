@@ -3,6 +3,7 @@
 
 #include "menu_avatars.h"
 #include "core/dir_finder.h"
+#include "core/fs_util.h"
 #include "core/gfx_blit.h"
 
 #include <windows.h>
@@ -101,19 +102,10 @@ static uint8_t Alpha(uint32_t pixel) {
     return (uint8_t)(pixel >> 24);
 }
 
-static bool FileExists(const char* path) {
-    FILE* file = nullptr;
-    if (fopen_s(&file, path, "rb") == 0 && file != nullptr) {
-        fclose(file);
-        return true;
-    }
-    return false;
-}
-
 static bool LoadAsset(const Medallion& medallion, const char* kind, PatchImage** slot) {
     char path[MAX_PATH];
     sprintf_s(path, "%s%s_%s.png", kAssetDir, medallion.name, kind);
-    *slot = FileExists(path) ? new PatchImage(path) : nullptr;
+    *slot = FsIsRegularFile(path) ? new PatchImage(path) : nullptr;
     return *slot != nullptr;
 }
 
