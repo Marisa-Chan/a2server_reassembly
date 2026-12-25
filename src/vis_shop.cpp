@@ -2245,42 +2245,150 @@ VisShopDruid::VisShopDruid(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t
 
 
 // 4c15e6 (client: 4c5f9f)
+namespace {
+
+void InitShopCommon(VisShop* self, VisShopShelfGrid* shelf, VisShopCompass* compass) {
+    self->tips = nullptr;
+    self->to_buy = new VisShopBuyGrid(0x3EB, 0, 0x12F, 0x1E0, 0x186, self);
+    self->to_sell = new VisShopBagGrid(0x3E9, 0, 0x186, 0x1E0, 0x1E0, self);
+    self->assortiment = shelf;
+    self->shop_compass = compass;
+    self->buttons = new VisShopButtons(0x3EE, 0x1D0, 0, 0x280, 0xEE, self);
+
+    self->AddChild(self->assortiment);
+    self->AddChild(self->to_sell);
+    self->AddChild(self->to_buy);
+    self->AddChild(self->shop_compass);
+    self->AddChild(self->buttons);
+
+    self->gameplay = nullptr;
+    self->select_info_panel = nullptr;
+    self->spell_panel = nullptr;
+    self->spr_myitem = nullptr;
+    self->spr_shopitem = nullptr;
+    self->bmp_backinvg = nullptr;
+    self->bmp_backinvb = nullptr;
+    self->bmp_backinvs = nullptr;
+    self->snd_notif = nullptr;
+    self->snd_step1 = nullptr;
+    self->snd_step2 = nullptr;
+    self->snd_breath = nullptr;
+    self->snd_depart = nullptr;
+    self->snd_buy = nullptr;
+    self->snd_sell = nullptr;
+    self->snd_enter = nullptr;
+    self->snd_start = nullptr;
+    self->snd_pov1 = nullptr;
+    self->snd_pov2 = nullptr;
+    self->snd_inshop = nullptr;
+    self->snd_out = nullptr;
+    self->snd_undo = nullptr;
+}
+
+void OpenShopCommon(VisShop* self, int32_t& timer1_next, int32_t& timer1_tick,
+                    int32_t& timer2_next, int32_t& timer2_tick) {
+    MainWindow* main_wnd = GetMainWindow();
+
+    g_mousept.DisableHint();
+    self->buttons->ResetSelected();
+    self->to_buy->LoadBitmaps();
+    self->assortiment->LoadBitmaps();
+    self->shop_compass->LoadBaseGfx();
+    self->buttons->LoadBmp();
+    self->LoadShopGfx();
+    self->LoadShopSfx();
+
+    self->gameplay = main_wnd->vis_map_context;
+    self->select_info_panel = main_wnd->vis_charinfo;
+
+    if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+        std::string tips_text;
+        MissionGetTips(3, &tips_text);
+        self->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text.c_str());
+        self->shop_compass->AddChild(self->tips);
+    } else {
+        if (self->tips != nullptr) {
+            self->shop_compass->RemoveChild(self->tips);
+            delete self->tips;
+        }
+        self->tips = nullptr;
+    }
+    self->tips_update_flag = 0;
+
+    main_wnd->vis_right_panel->RemoveChild(self->select_info_panel);
+    Rect& panel_rect = self->select_info_panel->GetRect();
+    Point pt(0x280 - panel_rect.Width(), 0);
+    panel_rect.OffsetRect(pt.x, pt.y);
+    self->select_info_panel->SetRect(&panel_rect);
+    self->AddChild(self->select_info_panel);
+
+    g_StructEnter.RebuildFromMap();
+    self->selected_units = g_StructEnter.structure_list;
+    self->select_index = g_StructEnter.FindFlaggedStructureUnit();
+
+    self->to_sell->visible_startref = &self->selected_units[self->select_index]->shopInventoryVisibleStart;
+    *self->assortiment->visible_startref = 0;
+    self->select_category = 100;
+    self->shop_compass->SelectCategory(0);
+    self->to_sell->BindGridSource(&self->selected_units[self->select_index]->tokenEntries);
+    self->assortiment->SelectCategoryGrid(0);
+    self->assortiment->ClearCategoryGrids();
+    self->to_buy->ClearBuyEntries();
+    self->gameplay->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
+    self->selected_units[self->select_index]->SetSelected(1);
+    self->gameplay->UpdateSelectionState();
+    self->selected_units[self->select_index]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
+    self->to_sell->RefreshGrid();
+    self->assortiment->RefreshGrid();
+    self->to_buy->RefreshGrid();
+    self->dirty |= 0x2F;
+    self->assortiment->LoadGridSfx();
+    self->to_sell->LoadGridSfx();
+    self->to_buy->LoadGridSfx();
+
+    LockBackSurface();
+    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+    UnlockBackSurface();
+    FlushScreen();
+
+    self->VisScreen::DoOpen();
+    self->dialog_active = 1;
+    ApplyCursor(g_Cursors[0]);
+    self->snd_enter->Play();
+    PlayAmbientSfx(&self->snd_inshop);
+
+    timer1_next = GetRandS16(2000) + 2000;
+    timer1_tick = GetTicksMs();
+    timer2_next = GetRandS16(2000) + 2000;
+    timer2_tick = GetTicksMs();
+
+    if (self->snd_start != nullptr && self->snd_start->FindPlayingChannel() == nullptr) {
+        self->snd_start->Play(g_SoundSettings.speech_pos, 0, 0, 0x80, 0);
+    }
+
+    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+        self->scenario_talk_target = ScenarioEnterShop();
+    } else {
+        self->scenario_talk_target = 0;
+    }
+
+    if (self->scenario_talk_target != 0) {
+        int32_t npc_id = ScenarioTavernEntryId(self->scenario_talk_target).talk_or_mission_id;
+        std::string npc_name = StrFormat("shop\\npc31m%d", npc_id);
+        ShowRoleKeyDialog(npc_name.c_str());
+        ScenarioTalkTo(self->scenario_talk_target);
+    }
+
+    g_mousept.EnableHint();
+}
+
+} // namespace
+
 void VisShopDruid::OnCreate() {
-    this->tips = nullptr;
-    this->to_buy = new VisShopBuyGrid(0x3EB, 0, 0x12F, 0x1E0, 0x186, this);
-    this->to_sell = new VisShopBagGrid(0x3E9, 0, 0x186, 0x1E0, 0x1E0, this);
-    this->assortiment = new VisShopShelfGridDruid(0x3EA, 0, 0, 0xA4, 0x12F, this);
-    this->shop_compass = new VisShopCompassDruid(0x3ED, 0xA4, 0, 0x1E0, 0x12F, this);
-    this->buttons = new VisShopButtons(0x3EE, 0x1D0, 0, 0x280, 0xEE, this);
-
-    this->AddChild(this->assortiment);
-    this->AddChild(this->to_sell);
-    this->AddChild(this->to_buy);
-    this->AddChild(this->shop_compass);
-    this->AddChild(this->buttons);
-
-    this->gameplay = nullptr;
-    this->select_info_panel = nullptr;
-    this->spell_panel = nullptr;
-    this->spr_myitem = nullptr;
-    this->spr_shopitem = nullptr;
-    this->bmp_backinvg = nullptr;
-    this->bmp_backinvb = nullptr;
-    this->bmp_backinvs = nullptr;
-    this->snd_notif = nullptr;
-    this->snd_step1 = nullptr;
-    this->snd_step2 = nullptr;
-    this->snd_breath = nullptr;
-    this->snd_depart = nullptr;
-    this->snd_buy = nullptr;
-    this->snd_sell = nullptr;
-    this->snd_enter = nullptr;
-    this->snd_start = nullptr;
-    this->snd_pov1 = nullptr;
-    this->snd_pov2 = nullptr;
-    this->snd_inshop = nullptr;
-    this->snd_out = nullptr;
-    this->snd_undo = nullptr;
+    InitShopCommon(
+        this,
+        new VisShopShelfGridDruid(0x3EA, 0, 0, 0xA4, 0x12F, this),
+        new VisShopCompassDruid(0x3ED, 0xA4, 0, 0x1E0, 0x12F, this));
     for (int32_t i = 0; i < 3; i++) {
         this->snd_bird[i] = nullptr;
     }
@@ -2340,100 +2448,7 @@ void VisShopDruid::UpdateShopSfx() {
 
 // 4c1e5c (client: 4c6815)
 void VisShopDruid::DoOpen() {
-    MainWindow* main_wnd = GetMainWindow();
-
-    g_mousept.DisableHint();
-    this->buttons->ResetSelected();
-    this->to_buy->LoadBitmaps();
-    this->assortiment->LoadBitmaps();
-    this->shop_compass->LoadBaseGfx();
-    this->buttons->LoadBmp();
-    this->LoadShopGfx();
-    this->LoadShopSfx();
-
-    this->gameplay = main_wnd->vis_map_context;
-    this->select_info_panel = main_wnd->vis_charinfo;
-
-    if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        std::string tips_text;
-        MissionGetTips(3, &tips_text);
-        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text.c_str());
-        this->shop_compass->AddChild(this->tips);
-    } else {
-        if (this->tips != nullptr) {
-            this->shop_compass->RemoveChild(this->tips);
-            delete this->tips;
-        }
-        this->tips = nullptr;
-    }
-    this->tips_update_flag = 0;
-
-    main_wnd->vis_right_panel->RemoveChild(this->select_info_panel);
-    Rect& panel_rect = this->select_info_panel->GetRect();
-    Point pt(0x280 - panel_rect.Width(), 0);
-    panel_rect.OffsetRect(pt.x, pt.y);
-    this->select_info_panel->SetRect(&panel_rect);
-    this->AddChild(this->select_info_panel);
-
-    g_StructEnter.RebuildFromMap();
-    this->selected_units = g_StructEnter.structure_list;
-    this->select_index = g_StructEnter.FindFlaggedStructureUnit();
-
-    this->to_sell->visible_startref = &this->selected_units[this->select_index]->shopInventoryVisibleStart;
-    *this->assortiment->visible_startref = 0;
-    this->select_category = 100;
-    this->shop_compass->SelectCategory(0);
-    this->to_sell->BindGridSource(&this->selected_units[this->select_index]->tokenEntries);
-    this->assortiment->SelectCategoryGrid(0);
-    this->assortiment->ClearCategoryGrids();
-    this->to_buy->ClearBuyEntries();
-    this->gameplay->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
-    this->selected_units[this->select_index]->SetSelected(1);
-    this->gameplay->UpdateSelectionState();
-    this->selected_units[this->select_index]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
-    this->to_sell->RefreshGrid();
-    this->assortiment->RefreshGrid();
-    this->to_buy->RefreshGrid();
-    this->dirty |= 0x2F;
-    this->assortiment->LoadGridSfx();
-    this->to_sell->LoadGridSfx();
-    this->to_buy->LoadGridSfx();
-
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
-    FlushScreen();
-
-    VisScreen::DoOpen();
-    this->dialog_active = 1;
-    ApplyCursor(g_Cursors[0]);
-    this->snd_enter->Play();
-    PlayAmbientSfx(&this->snd_inshop);
-
-    this->next_bird = GetRandS16(2000) + 2000;
-    this->bird_tick = GetTicksMs();
-    this->next_tool = GetRandS16(2000) + 2000;
-    this->tool_tick = GetTicksMs();
-
-    if (this->snd_start != nullptr && this->snd_start->FindPlayingChannel() == nullptr) {
-        this->snd_start->Play(g_SoundSettings.speech_pos, 0, 0, 0x80, 0);
-    }
-
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        this->scenario_talk_target = ScenarioEnterShop();
-    } else {
-        this->scenario_talk_target = 0;
-    }
-
-    if (this->scenario_talk_target != 0) {
-        int32_t npc_id = ScenarioTavernEntryId(this->scenario_talk_target).talk_or_mission_id;
-        std::string npc_name;
-        npc_name = StrFormat("shop\\npc31m%d", npc_id);
-        ShowRoleKeyDialog(npc_name.c_str());
-        ScenarioTalkTo(this->scenario_talk_target);
-    }
-
-    g_mousept.EnableHint();
+    OpenShopCommon(this, this->next_bird, this->bird_tick, this->next_tool, this->tool_tick);
 }
 
 
@@ -2574,41 +2589,10 @@ void VisShopKaarg::UpdateShopSfx() {
 
 // 4c37fe (client: 4c81b5)
 void VisShopKaarg::OnCreate() {
-    this->tips = nullptr;
-    this->to_buy = new VisShopBuyGrid(0x3EB, 0, 0x12F, 0x1E0, 0x186, this);
-    this->to_sell = new VisShopBagGrid(0x3E9, 0, 0x186, 0x1E0, 0x1E0, this);
-    this->assortiment = new VisShopShelfGridKaarg(0x3EA, 0, 0, 0xA4, 0x12F, this);
-    this->shop_compass = new VisShopCompassKaarg(0x3ED, 0xA4, 0, 0x1E0, 0x12F, this);
-    this->buttons = new VisShopButtons(0x3EE, 0x1D0, 0, 0x280, 0xEE, this);
-
-    this->AddChild(this->assortiment);
-    this->AddChild(this->to_sell);
-    this->AddChild(this->to_buy);
-    this->AddChild(this->shop_compass);
-    this->AddChild(this->buttons);
-
-    this->gameplay = nullptr;
-    this->select_info_panel = nullptr;
-    this->spell_panel = nullptr;
-    this->spr_myitem = nullptr;
-    this->spr_shopitem = nullptr;
-    this->bmp_backinvg = nullptr;
-    this->bmp_backinvb = nullptr;
-    this->bmp_backinvs = nullptr;
-    this->snd_notif = nullptr;
-    this->snd_step1 = nullptr;
-    this->snd_step2 = nullptr;
-    this->snd_breath = nullptr;
-    this->snd_depart = nullptr;
-    this->snd_buy = nullptr;
-    this->snd_sell = nullptr;
-    this->snd_enter = nullptr;
-    this->snd_start = nullptr;
-    this->snd_pov1 = nullptr;
-    this->snd_pov2 = nullptr;
-    this->snd_inshop = nullptr;
-    this->snd_out = nullptr;
-    this->snd_undo = nullptr;
+    InitShopCommon(
+        this,
+        new VisShopShelfGridKaarg(0x3EA, 0, 0, 0xA4, 0x12F, this),
+        new VisShopCompassKaarg(0x3ED, 0xA4, 0, 0x1E0, 0x12F, this));
     for (int32_t i = 0; i < 3; i++) {
         this->snd_voice[i] = nullptr;
     }
@@ -2620,100 +2604,7 @@ void VisShopKaarg::OnCreate() {
 
 // 4c3b70 (client: 4c8527)
 void VisShopKaarg::DoOpen() {
-    MainWindow* main_wnd = GetMainWindow();
-
-    g_mousept.DisableHint();
-    this->buttons->ResetSelected();
-    this->to_buy->LoadBitmaps();
-    this->assortiment->LoadBitmaps();
-    this->shop_compass->LoadBaseGfx();
-    this->buttons->LoadBmp();
-    this->LoadShopGfx();
-    this->LoadShopSfx();
-
-    this->gameplay = main_wnd->vis_map_context;
-    this->select_info_panel = main_wnd->vis_charinfo;
-
-    if (g_settings.TipsMode != 0 && main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        std::string tips_text;
-        MissionGetTips(3, &tips_text);
-        this->tips = new VisTipsDialog(0x3F3, 0, 0xA2, 0x138, 0x12A, tips_text.c_str());
-        this->shop_compass->AddChild(this->tips);
-    } else {
-        if (this->tips != nullptr) {
-            this->shop_compass->RemoveChild(this->tips);
-            delete this->tips;
-        }
-        this->tips = nullptr;
-    }
-    this->tips_update_flag = 0;
-
-    main_wnd->vis_right_panel->RemoveChild(this->select_info_panel);
-    Rect& panel_rect = this->select_info_panel->GetRect();
-    Point pt(0x280 - panel_rect.Width(), 0);
-    panel_rect.OffsetRect(pt.x, pt.y);
-    this->select_info_panel->SetRect(&panel_rect);
-    this->AddChild(this->select_info_panel);
-
-    g_StructEnter.RebuildFromMap();
-    this->selected_units = g_StructEnter.structure_list;
-    this->select_index = g_StructEnter.FindFlaggedStructureUnit();
-
-    this->to_sell->visible_startref = &this->selected_units[this->select_index]->shopInventoryVisibleStart;
-    *this->assortiment->visible_startref = 0;
-    this->select_category = 100;
-    this->shop_compass->SelectCategory(0);
-    this->to_sell->BindGridSource(&this->selected_units[this->select_index]->tokenEntries);
-    this->assortiment->SelectCategoryGrid(0);
-    this->assortiment->ClearCategoryGrids();
-    this->to_buy->ClearBuyEntries();
-    this->gameplay->MsgProc(VIS_MSG_CANCEL_ORDER, 0, 0);
-    this->selected_units[this->select_index]->SetSelected(1);
-    this->gameplay->UpdateSelectionState();
-    this->selected_units[this->select_index]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
-    this->to_sell->RefreshGrid();
-    this->assortiment->RefreshGrid();
-    this->to_buy->RefreshGrid();
-    this->dirty |= 0x2F;
-    this->assortiment->LoadGridSfx();
-    this->to_sell->LoadGridSfx();
-    this->to_buy->LoadGridSfx();
-
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
-    FlushScreen();
-
-    VisScreen::DoOpen();
-    this->dialog_active = 1;
-    ApplyCursor(g_Cursors[0]);
-    this->snd_enter->Play();
-    PlayAmbientSfx(&this->snd_inshop);
-
-    this->next_voice = GetRandS16(2000) + 2000;
-    this->voice_tick = GetTicksMs();
-    this->next_tool = GetRandS16(2000) + 2000;
-    this->tool_tick = GetTicksMs();
-
-    if (this->snd_start != nullptr && this->snd_start->FindPlayingChannel() == nullptr) {
-        this->snd_start->Play(g_SoundSettings.speech_pos, 0, 0, 0x80, 0);
-    }
-
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        this->scenario_talk_target = ScenarioEnterShop();
-    } else {
-        this->scenario_talk_target = 0;
-    }
-
-    if (this->scenario_talk_target != 0) {
-        int32_t npc_id = ScenarioTavernEntryId(this->scenario_talk_target).talk_or_mission_id;
-        std::string npc_name;
-        npc_name = StrFormat("shop\\npc31m%d", npc_id);
-        ShowRoleKeyDialog(npc_name.c_str());
-        ScenarioTalkTo(this->scenario_talk_target);
-    }
-
-    g_mousept.EnableHint();
+    OpenShopCommon(this, this->next_voice, this->voice_tick, this->next_tool, this->tool_tick);
 }
 
 
