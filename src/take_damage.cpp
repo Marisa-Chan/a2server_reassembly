@@ -113,8 +113,8 @@ void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
     if (GetTerrainGL3().initialized()) {
         // rawgl3: метки урона → terrain FBO (gameplay-слой): поверх юнитов, но
         // под GUI (паритет с CPU — метки рисуются на поверхности мира, а не
-        // поверх панелей). g_font2 (CSpriteFont16) → GPU-ветка шрифта
-        // (g_GpuText=1): DrawTextWithShadow рисует тень (+shadow_dxy) и затем
+        // поверх панелей). g_font2 (CSpriteFont16) → GPU-ветка шрифта:
+        // DrawTextWithShadow рисует тень (+shadow_dxy) и затем
         // основной текст, оба через DrawGlyph8 в текущий render target.
         GetSpriteGL3().SetRenderTarget(0); // terrain FBO
         GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);

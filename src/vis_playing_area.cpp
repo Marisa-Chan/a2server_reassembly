@@ -5853,10 +5853,14 @@ void VisPlayingArea::RenderWorldFrame() {
         this->dirty_rect = local_rect;
     }
     if (child2 != nullptr && child2->HasAnimatingCells() != 0) {
+        this->dirty_rect = local_rect;
+    }
     g_mousept.Update();
-    {
-    RenderScope scope(RenderLayer::Terrain);
-    this->RenderGameAreaCPU(anim_redraw);
+    // --- Игровая область: единственная точка диспетча CPU vs GPU.
+    if (GetTerrainGL3().initialized()) {
+        this->RenderGameAreaGPU(anim_redraw);
+    } else {
+        this->RenderGameAreaCPU(anim_redraw);
     }
     // clip_rect для UI: игровая область управляет своим локальным clip_rect,
     // поэтому обновляем сохранённый прямоугольник перед отрисовкой UI.
@@ -5944,10 +5948,13 @@ void VisPlayingArea::RenderWorldFrame() {
 #endif
     {
     RenderScope scope(RenderLayer::Gui);
+    for (const PanelDraw& pd : panel_draws) {
+        pd.bmp->DrawSubRectMasked(pd.x, pd.y, pd.l, pd.t, pd.r, pd.b);
+    }
+    }
     SetClipRect(local_rect);
     TakeDamage::DrawDamages(&this->damage_labels);
-    TakeDamage::DrawDamages(&this->damage_labels);
-    // msglog.Draw() перенесён в текстовый GPU-проход ниже (g_GpuText=1, GUI-FBO).
+    // msglog.Draw() перенесён в текстовый GPU-проход ниже (GUI-FBO).
     this->fps_frames++;
     uint32_t now = GetTicksMs();
     if (this->fps_last_tick == 0) {
@@ -5961,8 +5968,10 @@ void VisPlayingArea::RenderWorldFrame() {
         this->fps_frames = 0;
     }
     // --- Текстовая группа (fps/time/stopwatch, net stats) → GUI-слой ---
-    // GPU-текст (g_GpuText=1) рисуется через SpriteGL3 в текущий render target;
+    // GPU-текст рисуется через SpriteGL3 в текущий render target;
     // фон net stats — DrawRect (в GUI-FBO) вместо FillRectColorSimple (CPU).
+    {
+    RenderScope scope(RenderLayer::Gui);
     this->msglog.Draw(); // чат/лог: текст в тот же GUI-FBO (GPU-ветка шрифта)
     auto info_fill = [&](int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
         FillRectColorSimple(l, t, r, b, clr);
@@ -6228,7 +6237,7 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     // в правильном порядке: тень объекта → спрайт объекта → тень следующего …
     GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
     this->DrawWorldEntitiesGPU(clip_rect);
-
+    GetSpriteGL3().EndFrame();
     // DistortMap-эффекты (CProjectile case 7): GPU-постпроход по terrain FBO.
     // Выполняется СРАЗУ после сущностей и ДО health bar / FOW: на CPU
     // RenderDistort идёт инлайн при отрисовке снарядов, то есть до health bar
@@ -6238,6 +6247,7 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     // health bar рисуются после distort и не искажаются молниями).
     GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
     this->DrawWorldHealthBarsGPU();
+    GetSpriteGL3().EndFrame();
 
     // FOW overlay поверх мира (как финальный проход в CPU DrawWorldEntitiesCPU).
     {
@@ -6272,13 +6282,13 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
         sel.NormalizeRect();
         if (sel.Width() > 0 && sel.Height() > 0) {
             const uint16_t white = GetColorRGB(0xff, 0xff, 0xff);
- // terrain FBO
+            GetSpriteGL3().SetRenderTarget(0); // terrain FBO
             GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
             GetSpriteGL3().DrawRect(sel.left, sel.top, sel.Width(), 1, white, 1.0f);
             GetSpriteGL3().DrawRect(sel.left, sel.bottom - 1, sel.Width(), 1, white, 1.0f);
             GetSpriteGL3().DrawRect(sel.left, sel.top, 1, sel.Height(), white, 1.0f);
             GetSpriteGL3().DrawRect(sel.right - 1, sel.top, 1, sel.Height(), white, 1.0f);
-
+            GetSpriteGL3().EndFrame();
         }
     }
     // GUI-слой: отдельный RGBA8 FBO (прозрачный старт). GUI рисуется в него
@@ -6298,7 +6308,8 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
             GetSpriteGL3().SetRenderTarget(GetTerrainGL3().gui_fbo_id());
             GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
             CMousePointer::DrawHintGPU(hint_snap);
-
+            GetSpriteGL3().EndFrame();
+            GetSpriteGL3().SetRenderTarget(0);
         }
     }
     SetClipRect(clip_rect);
