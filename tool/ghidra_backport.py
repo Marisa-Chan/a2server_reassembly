@@ -442,6 +442,46 @@ def parse_va_comment(tail):
     return base
 
 
+def _strip_code(raw):
+    return re.sub(r"/\*.*?\*/", "", _strip_line_comments_and_strings(raw))
+
+
+def _update_scope_depth(code, depth, scope_stack):
+    depth += code.count("{") - code.count("}")
+    while scope_stack and depth <= scope_stack[-1][1]:
+        scope_stack.pop()
+    return depth
+
+
+def _step_pp_or_comment(raw, pp_stack, pp_depth_stack, depth, scope_stack, in_block_cmt):
+    pp = _parse_pp_flags(raw)
+    if pp:
+        kw, rest = pp
+        if kw in ("ifdef", "ifndef", "if"):
+            _pp_push(pp_stack, kw, rest)
+            pp_depth_stack.append((depth, list(scope_stack)))
+        elif kw in ("elif", "else") and pp_stack:
+            _pp_push(pp_stack, kw, rest)
+            if pp_depth_stack:
+                depth, scope_stack = pp_depth_stack[-1][0], list(pp_depth_stack[-1][1])
+        elif kw == "endif" and pp_stack:
+            _pp_push(pp_stack, kw, rest)
+            if pp_depth_stack:
+                pp_depth_stack.pop()
+        return True, depth, scope_stack, in_block_cmt
+
+    stripped = raw.strip()
+    if in_block_cmt:
+        if "*/" in stripped:
+            in_block_cmt = False
+        return True, depth, scope_stack, in_block_cmt
+    if stripped.startswith("/*"):
+        if "*/" not in stripped[2:]:
+            in_block_cmt = True
+        return True, depth, scope_stack, in_block_cmt
+    return False, depth, scope_stack, in_block_cmt
+
+
 def parse_headers(files):
     """Yield dicts: file, line, cls, name, ret, params[(type,name)], addr, client_addr, virtual, ..."""
     for path in files:
@@ -459,37 +499,15 @@ def parse_headers(files):
         i, n = 0, len(lines)
         while i < n:
             raw = lines[i]
-            pp = _parse_pp_flags(raw)
-            if pp:
-                kw, rest = pp
-                if kw in ("ifdef", "ifndef", "if"):
-                    _pp_push(pp_stack, kw, rest)
-                    pp_depth_stack.append((depth, list(stack)))
-                elif kw in ("elif", "else") and pp_stack:
-                    _pp_push(pp_stack, kw, rest)
-                    if pp_depth_stack:
-                        depth, stack = pp_depth_stack[-1][0], list(pp_depth_stack[-1][1])
-                elif kw == "endif" and pp_stack:
-                    _pp_push(pp_stack, kw, rest)
-                    if pp_depth_stack:
-                        pp_depth_stack.pop()
-                i += 1
-                continue
-
-            stripped = raw.strip()
-            if in_block_cmt:
-                if "*/" in stripped:
-                    in_block_cmt = False
-                i += 1
-                continue
-            if stripped.startswith("/*"):
-                if "*/" not in stripped[2:]:
-                    in_block_cmt = True
+            handled, depth, stack, in_block_cmt = _step_pp_or_comment(
+                raw, pp_stack, pp_depth_stack, depth, stack, in_block_cmt
+            )
+            if handled:
                 i += 1
                 continue
 
             srv_vis, cli_vis, patch_only = _eval_vis(pp_stack)
-            line = re.sub(r"/\*.*?\*/", "", _strip_line_comments_and_strings(raw))
+            line = _strip_code(raw)
             cm = CLASS_RE.match(raw)
             ecm = re.match(r'^\s*extern\s+"C"\s*\{', line)
             if cm:
@@ -516,7 +534,7 @@ def parse_headers(files):
                         j = i + 1
                         while j < n and j < i + 20:
                             lj = lines[j]
-                            cj = re.sub(r"/\*.*?\*/", "", _strip_line_comments_and_strings(lj)).strip()
+                            cj = _strip_code(lj).strip()
                             buf.append(cj)
                             if re.search(r"[;{]", cj):
                                 joined_code = " ".join(buf)
@@ -596,16 +614,11 @@ def parse_headers(files):
                         }
                         if end_i > i:
                             for u in range(i, end_i + 1):
-                                cu = re.sub(r"/\*.*?\*/", "", _strip_line_comments_and_strings(lines[u]))
-                                depth += cu.count("{") - cu.count("}")
-                                while stack and depth <= stack[-1][1]:
-                                    stack.pop()
+                                depth = _update_scope_depth(_strip_code(lines[u]), depth, stack)
                             i = end_i + 1
                             continue
 
-            depth += line.count("{") - line.count("}")
-            while stack and depth <= stack[-1][1]:
-                stack.pop()
+            depth = _update_scope_depth(line, depth, stack)
             i += 1
 
 
@@ -632,44 +645,21 @@ def parse_cpp_defs(files):
         depth, in_block_cmt = 0, False
         while i < n:
             raw = lines[i]
-            pp = _parse_pp_flags(raw)
-            if pp:
-                kw, rest = pp
-                if kw in ("ifdef", "ifndef", "if"):
-                    _pp_push(pp_stack, kw, rest)
-                    pp_depth_stack.append((depth, list(ns_stack)))
-                elif kw in ("elif", "else") and pp_stack:
-                    _pp_push(pp_stack, kw, rest)
-                    if pp_depth_stack:
-                        depth, ns_stack = pp_depth_stack[-1][0], list(pp_depth_stack[-1][1])
-                elif kw == "endif" and pp_stack:
-                    _pp_push(pp_stack, kw, rest)
-                    if pp_depth_stack:
-                        pp_depth_stack.pop()
+            handled, depth, ns_stack, in_block_cmt = _step_pp_or_comment(
+                raw, pp_stack, pp_depth_stack, depth, ns_stack, in_block_cmt
+            )
+            if handled:
                 i += 1
                 continue
 
             stripped = raw.strip()
-            if in_block_cmt:
-                if "*/" in stripped:
-                    in_block_cmt = False
-                i += 1
-                continue
-            if stripped.startswith("/*"):
-                if "*/" not in stripped[2:]:
-                    in_block_cmt = True
-                i += 1
-                continue
-
-            code = re.sub(r"/\*.*?\*/", "", _strip_line_comments_and_strings(raw))
+            code = _strip_code(raw)
             in_file_scope = (depth == len(ns_stack)) or (len(ns_stack) == 0 and raw and not raw[0].isspace())
             if in_file_scope:
                 nsm = re.match(r'^\s*(?:namespace(?:\s+([A-Za-z_]\w*))?|extern\s+"C"\s*)\s*\{', code)
                 if nsm:
                     ns_stack.append((nsm.group(1), depth))
-                    depth += code.count("{") - code.count("}")
-                    while ns_stack and depth <= ns_stack[-1][1]:
-                        ns_stack.pop()
+                    depth = _update_scope_depth(code, depth, ns_stack)
                     i += 1
                     continue
 
@@ -680,9 +670,7 @@ def parse_cpp_defs(files):
                 if m or fm:
                     prefix = raw[:fm.start(1)].strip() if fm else ""
                     if fm and (not prefix or prefix.startswith(("class ", "struct ", "enum "))):
-                        depth += code.count("{") - code.count("}")
-                        while ns_stack and depth <= ns_stack[-1][1]:
-                            ns_stack.pop()
+                        depth = _update_scope_depth(code, depth, ns_stack)
                         i += 1
                         continue
                     cls = m.group(1) if m else ns_name
@@ -746,16 +734,11 @@ def parse_cpp_defs(files):
                             })
                             end_scan = brace if brace is not None else k
                             for u in range(start_i, end_scan + 1):
-                                cu = re.sub(r"/\*.*?\*/", "", _strip_line_comments_and_strings(lines[u]))
-                                depth += cu.count("{") - cu.count("}")
-                                while ns_stack and depth <= ns_stack[-1][1]:
-                                    ns_stack.pop()
+                                depth = _update_scope_depth(_strip_code(lines[u]), depth, ns_stack)
                             i = end_scan + 1
                             continue
 
-            depth += code.count("{") - code.count("}")
-            while ns_stack and depth <= ns_stack[-1][1]:
-                ns_stack.pop()
+            depth = _update_scope_depth(code, depth, ns_stack)
             i += 1
     return out
 
