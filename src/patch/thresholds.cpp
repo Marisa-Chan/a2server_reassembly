@@ -21,18 +21,10 @@ std::string ResolveThresholdsFile() {
     return THRESHOLDS_FILE;
 }
 
-namespace {
-
-bool IsFemale(const Unit* unit) {
-    return unit->typeId == unit_type::hero_fighter_female || unit->typeId == unit_type::hero_mage_female;
-}
-
-} // namespace
-
 CharacterTraits ExtractTraits(const Unit* main_unit) {
     CharacterTraits traits;
     if (main_unit != nullptr) {
-        traits.is_female = IsFemale(main_unit);
+        traits.is_female = main_unit->IsFemaleHero();
         traits.is_hell = circle::Circle(main_unit) > 0;
         if (main_unit->pOwner != nullptr) {
             traits.is_legend = char_tags::IsLegendName(main_unit->pOwner->name);

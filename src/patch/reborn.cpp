@@ -61,10 +61,6 @@ bool IsWarrior(const Unit* unit) {
     return (unit->unit_attrs & Unit::ATTR_MAGE) == 0;
 }
 
-bool IsFemale(const Unit* unit) {
-    return unit->typeId == unit_type::hero_fighter_female || unit->typeId == unit_type::hero_mage_female;
-}
-
 struct RebornPlayerInfo {
     bool warrior;
     bool female;
@@ -156,7 +152,7 @@ void RebornReadinessInfoImpl(ServerIDType server_id, const Player* player, bool 
 
     RebornPlayerInfo player_info;
     player_info.warrior = IsWarrior(unit);
-    player_info.female = IsFemale(unit);
+    player_info.female = unit->IsFemaleHero();
     player_info.solo = char_name[0] == '@' || char_name[0] == '!' || char_name[0] == '_';
     player_info.legend = char_name[0] == '_';
     player_info.circle = circle::Circle(unit);

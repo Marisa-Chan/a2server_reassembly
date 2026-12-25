@@ -256,6 +256,9 @@ public:
 
     // True while a committed cast (ai_state == 2) has not yet executed its spell.
     bool IsCastInFlight() const;
+    bool IsFemaleHero() const {
+        return this->typeId == unit_type::hero_fighter_female || this->typeId == unit_type::hero_mage_female;
+    }
     // Clean up an unstarted scroll in Slot 1 (casting_item) and its unowned Spell*; returns true if put back in inventory.
     bool CancelPendingScrollCast(bool return_to_inventory);
     // Clean up a buffered scroll in Slot 2 (pending_scroll_*); returns true if put back in inventory.
