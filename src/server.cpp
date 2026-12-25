@@ -941,6 +941,12 @@ void MapLoader::CreateUnits(MapAlm* alm) {
             unit_data->max_hp = -1;
         }
         if (unit_data->max_hp != -1) {
+#ifdef A2TANGAR_HAT
+            // Scale monster XP/worth proportionally when an ALM overrides max_hp so custom-HP map variants keep the same XP-per-HP ratio.
+            if (!is_human && unit->hp_max > 0 && unit_data->max_hp > 0 && unit->worth > 0 && unit_data->max_hp != unit->hp_max) {
+                unit->worth = static_cast<int32_t>((static_cast<int64_t>(unit->worth) * unit_data->max_hp + unit->hp_max / 2) / unit->hp_max);
+            }
+#endif
             unit->hp_max = unit_data->max_hp;
         }
         if (unit_data->hp == -1) {

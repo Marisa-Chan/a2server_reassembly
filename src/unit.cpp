@@ -3086,7 +3086,7 @@ static uint32_t FighterWeaponExperience(const Unit* unit, uint32_t exp, int weap
     const auto has_bonus = [&](int w) {
         // warrior: axe or bludgeon; amazon: pike or bow
         return skills[w] > 100 &&
-            ((warrior && (w == 2 || w == 3)) || (amazon && (w == 4 || w == weapon_attack::shooting)));
+            ((warrior && (w == weapon_attack::axe || w == weapon_attack::bludgeon)) || (amazon && (w == weapon_attack::pike || w == weapon_attack::shooting)));
     };
 
     // Circle steps: current circle (0..7) plus completed circles (0..7), 50/50
@@ -3165,7 +3165,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
     new_exp = static_cast<uint32_t>(new_exp * ((double)this->mind / 30.0 + 0.25));
 #ifdef A2TANGAR_HAT
-    // Tier 5 monsters already give a lot of XP: no extra XP for them, vanilla rules only.
+    // Tier 5 monsters already give a lot of XP: skip mage circle and server bonuses.
     bool tier5_target = false;
     if (target != nullptr && target->monster_info != nullptr) {
         // Tier 5 names end with "5": "Dragon.5", "Necro_Male5"
@@ -3288,17 +3288,12 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         int phys_sphere = this->hit_values.physical_damage_type;
         if (sphere == 0 && phys_sphere != weapon_attack::unarmed && this->hit_values.skill_levels[phys_sphere] < max_skill) {
 #ifdef A2TANGAR_HAT
-            if (!tier5_target) {
-                // Apply the weapon rules to the XP of this hit
-                // Skill levels by weapon number 1..5 (0 is unused)
-                const int skills[6] = {0, this->hit_values.skill_levels[1], this->hit_values.skill_levels[2],
-                                       this->hit_values.skill_levels[3], this->hit_values.skill_levels[4],
-                                       this->hit_values.skill_levels[5]};
-                new_exp = FighterWeaponExperience(this, new_exp, phys_sphere, this->main_sphere, skills);
-            } else if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
-                // Tier 5 monster: vanilla 1/8 XP for a non-main weapon
-                new_exp = (new_exp + 7) / 8;
-            }
+            // Apply the weapon rules to the XP of this hit (including tier 5 monsters)
+            // Skill levels by weapon number 1..5 (0 is unused)
+            const int skills[6] = {0, this->hit_values.skill_levels[1], this->hit_values.skill_levels[2],
+                                   this->hit_values.skill_levels[3], this->hit_values.skill_levels[4],
+                                   this->hit_values.skill_levels[5]};
+            new_exp = FighterWeaponExperience(this, new_exp, phys_sphere, this->main_sphere, skills);
 #else
             // Secondary spheres gain XP at 1/8 the normal rate.
             if (phys_sphere != this->main_sphere && phys_sphere != weapon_attack::shooting) {
