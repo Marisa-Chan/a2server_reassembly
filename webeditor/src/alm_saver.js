@@ -3,7 +3,7 @@
 // is copied from the last tile, the 0x4000 flags are cleared, and the full save prunes.
 import { ByteWriter, idiv } from './bytes.js';
 import { fieldString } from './text.js';
-import { Unit, Structure, Bridge, Backpack } from './model.js';
+import { Unit, Structure, Bridge, Backpack, removeEffectAt } from './model.js';
 import { g, isInn, isPointer, isShop } from './globals.js';
 
 // The editor dereferences the player of an object without a check; a missing player is a crash
@@ -312,8 +312,7 @@ export function saveMap(map) {
         if (eff.x === 0 || eff.sack_ptr !== null || eff.spell_id !== 0) {
             dataSize += 0x1a + eff.sub_items.length * 6;
         } else {
-            map.effects.splice(i, 1);
-            renumberEffects(map, i);
+            removeEffectAt(map.effects, i);
         }
     }
     writeBlockHeader(writer, map, dataSize, 9);
@@ -434,16 +433,6 @@ function pruneSettings(map, list, matches) {
         if (obj === undefined || !matches(obj.type_id)) {
             list.splice(i, 1);
             i--;
-        }
-    }
-}
-
-// After an effect left the list at from, every effect from there on has a new index.
-function renumberEffects(map, from) {
-    for (let j = from; j < map.effects.length; j++) {
-        const e2 = map.effects[j];
-        if (e2.sack_ptr !== null) {
-            e2.sack_ptr.effect_indices[e2.item_idx] = j + 1;
         }
     }
 }

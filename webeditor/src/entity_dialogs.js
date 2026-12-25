@@ -11,7 +11,7 @@
 // page shows the dialog and answers when the user closes it, a test plays a script.
 import { g, MAGIC_EFFECT_NAMES, MAGIC_TYPE_NAMES, SPELL_NAMES, SPELL_NAMES_WITH_NONE } from './globals.js';
 import { ButtonControl, ComboBox, DialogModel, EditControl, ListBox, RadioGroup } from './controls.js';
-import { EffectData, newSubItem, setSubValue, setSubW0, setSubW1, subValue, subW0, subW1 } from './model.js';
+import { EffectData, newSubItem, removeEffectAt, setSubValue, setSubW0, setSubW1, subValue, subW0, subW1 } from './model.js';
 import { buildItemTree, formatEditorItemName } from './items.js';
 import { fieldString } from './text.js';
 
@@ -464,13 +464,7 @@ export class SackPropsDialog extends DialogModel {
         if (sel !== -1 && sack.effect_indices[sel] !== 0) {
             const effIdx = sack.effect_indices[sel] - 1;
             sack.effect_indices[sel] = 0;
-            effects.splice(effIdx, 1);
-            for (let i = effIdx; i < effects.length; i++) {
-                const effect = effects[i];
-                if (effect.sack_ptr !== null) {
-                    effect.sack_ptr.effect_indices[effect.item_idx] = i + 1;
-                }
-            }
+            removeEffectAt(effects, effIdx);
             const text = list.getText(sel);
             list.deleteString(sel);
             list.insertString(sel, text.slice(6));
@@ -563,13 +557,7 @@ export class StructEffectDialog extends DialogModel {
             return this.updateData(true);
         }
         if (this.effect_idx !== -1) {
-            effects.splice(this.effect_idx, 1);
-            for (let i = this.effect_idx; i < effects.length; i++) {
-                const effect = effects[i];
-                if (effect.sack_ptr !== null) {
-                    effect.sack_ptr.effect_indices[effect.item_idx] = i + 1;
-                }
-            }
+            removeEffectAt(effects, this.effect_idx);
         }
         return this.updateData(true);
     }
@@ -798,13 +786,7 @@ export class TileEffectDialog extends DialogModel {
         const sel = list.getCurSel();
         if (sel !== -1) {
             const effIdx = list.getItemData(sel);
-            effects.splice(effIdx, 1);
-            for (let i = effIdx; i < effects.length; i++) {
-                const effect = effects[i];
-                if (effect.sack_ptr !== null) {
-                    effect.sack_ptr.effect_indices[effect.item_idx] = i + 1;
-                }
-            }
+            removeEffectAt(effects, effIdx);
             tileEffectPrevSel = -1;
         }
         list.resetContent();

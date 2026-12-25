@@ -1418,13 +1418,7 @@ export class MapData {
         for (let i = 0; i < this.effects.length; i++) {
             const effect = this.effects[i];
             if (effect.sack_ptr === null && effect.type === 4 && effect.target_id === object.id) {
-                this.effects.splice(i, 1);
-                for (let j = i; j < this.effects.length; j++) {
-                    const later = this.effects[j];
-                    if (later.sack_ptr !== null) {
-                        later.sack_ptr.effect_indices[later.item_idx] = j + 1;
-                    }
-                }
+                removeEffectAt(this.effects, i);
                 i--;
             }
         }
@@ -1470,14 +1464,7 @@ export class MapData {
             for (let j = 0; j < sack.effect_indices.length; j++) {
                 const effectIndex = sack.effect_indices[j];
                 if (effectIndex !== 0) {
-                    const index = effectIndex - 1;
-                    this.effects.splice(index, 1);
-                    for (let k = index; k < this.effects.length; k++) {
-                        const later = this.effects[k];
-                        if (later.sack_ptr !== null) {
-                            later.sack_ptr.effect_indices[later.item_idx] = k + 1;
-                        }
-                    }
+                    removeEffectAt(this.effects, effectIndex - 1);
                 }
             }
             sack.effect_indices.length = 0;
@@ -1494,13 +1481,7 @@ export class MapData {
         for (let i = 0; i < this.effects.length; i++) {
             const effect = this.effects[i];
             if (effect.sack_ptr === null && effect.type === 8 && effect.target_id === unit.id) {
-                this.effects.splice(i, 1);
-                for (let j = i; j < this.effects.length; j++) {
-                    const later = this.effects[j];
-                    if (later.sack_ptr !== null) {
-                        later.sack_ptr.effect_indices[later.item_idx] = j + 1;
-                    }
-                }
+                removeEffectAt(this.effects, i);
                 i--;
             }
         }
@@ -1527,14 +1508,7 @@ export class MapData {
         for (let j = 0; j < sack.effect_indices.length; j++) {
             const effectIndex = sack.effect_indices[j];
             if (effectIndex !== 0) {
-                const index = effectIndex - 1;
-                this.effects.splice(index, 1);
-                for (let k = index; k < this.effects.length; k++) {
-                    const later = this.effects[k];
-                    if (later.sack_ptr !== null) {
-                        later.sack_ptr.effect_indices[later.item_idx] = k + 1;
-                    }
-                }
+                removeEffectAt(this.effects, effectIndex - 1);
             }
         }
         sack.effect_indices.length = 0;
@@ -1548,5 +1522,16 @@ export class MapData {
         }
 
         this.objects_by_id.delete(key);
+    }
+}
+
+// Remove an effect at `index` and update all subsequent sack back-pointers (1-based).
+export function removeEffectAt(effects, index) {
+    effects.splice(index, 1);
+    for (let i = index; i < effects.length; i++) {
+        const later = effects[i];
+        if (later.sack_ptr !== null) {
+            later.sack_ptr.effect_indices[later.item_idx] = i + 1;
+        }
     }
 }
