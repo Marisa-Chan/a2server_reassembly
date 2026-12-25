@@ -8,6 +8,11 @@
 #include "core/map_util.h"
 #include "vis_core.h"
 
+class Quest;
+class MainWindow;
+
+std::string FormatQuestDescription(MainWindow* main_wnd, Quest* quest, const std::string& unit_name, bool include_progress);
+
 //60a3a8
 class QuestObjectivesHeaderDialogVisualObject : public VisMessageBoxWithList {
 public:

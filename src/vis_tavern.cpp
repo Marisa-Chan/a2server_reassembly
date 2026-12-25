@@ -928,49 +928,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
             break;
         }
 
-        std::string area_name;
-        std::string building_name;
-        CGameObject* landmark;
-        if (MapLookup(main_wnd->vis_map_context->objects, quest->GetLandmarkId().building_id, landmark)) {
-            building_name = txt_building.GetLine(landmark->typeId - 1);
-            int32_t cell_x = ((landmark->tileX - 8) * 5) / (main_wnd->vis_map_context->map_width - 0x10);
-            int32_t cell_y = ((landmark->tileY - 8) * 5) / (main_wnd->vis_map_context->map_height - 0x10);
-            area_name = TxtFile::AllLines[cell_x + 0x13D + cell_y * 5];
-        }
-
-        std::string quest_text;
-        switch (quest->Kind()) {
-        case Quest::KIND_KILL_MOB:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], unit_name.c_str(), area_name.c_str(), building_name.c_str());
-            break;
-        case Quest::KIND_KILL_N:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit(), unit_name.c_str());
-            break;
-        case Quest::KIND_KILL_GROUP:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], area_name.c_str(), building_name.c_str());
-            break;
-        case Quest::KIND_ESCORT:
-        case Quest::KIND_DELIVER_ITEM:
-        case Quest::KIND_KILL_INN_DEFENDERS:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], area_name.c_str());
-            break;
-        case Quest::KIND_DELIVER_MAIL:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit() / 0x3C0, (quest->GetLimit() >> 4) % 0x3C, area_name.c_str());
-            break;
-        case Quest::KIND_RAISE_ZOMBIES:
-        case Quest::KIND_RAISE_SKELETONS:
-        case Quest::KIND_RAISE_GHOSTS:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], quest->GetLimit());
-            break;
-        case Quest::KIND_INTERCEPT_UNIT:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C], unit_name.c_str());
-            break;
-        case Quest::KIND_INTERCEPT_GROUP:
-            quest_text = StrFormat(TxtFile::AllLines[quest->Kind() + 0x11C]);
-            break;
-        default:
-            break;
-        }
+        std::string quest_text = FormatQuestDescription(main_wnd, quest, unit_name, false);
 
         Rect text_rect = Rect(Point(0x12, 0x32), Size(0x84, 0xEE)) + screen_rect.TopLeft();
         g_font2->DrawTextJustifyInRectShadow(text_rect, quest_text.c_str(), clrsh_DullGold, 0xA);
