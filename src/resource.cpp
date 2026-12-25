@@ -42,7 +42,7 @@ Resources::Resources() {
     // Tangar a2mgr DllMain_Init + BASE_setCurrentDirectory1 (client 486534, 5A4988):
     // pin the process working directory to the executable directory before search_paths[0]
     // is captured during static initialization.
-    char exe_path[MAX_PATH] = {};
+    /*char exe_path[MAX_PATH] = {};
     if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1) > 0) {
         char* slash = strrchr(exe_path, '\\');
         char* fslash = strrchr(exe_path, '/');
@@ -53,7 +53,7 @@ Resources::Resources() {
             *slash = '\0';
             FsSetCurrentDir(exe_path);
         }
-    }
+    }*/
 
     char path[260];
     FsGetCurrentDir(path, sizeof(path));
