@@ -1888,15 +1888,7 @@ int MainWindow::SetSpeed(int speed) {
 
 // 48cbc8 (client: 490d52)
 int32_t MainWindow::UpdateClipCursor() {
-    if (!SdlPlatformIsActive()) {
-        return 1;
-    }
-    SdlPlatformSetMouseRect(nullptr);
-    if (IsWindowedClientMode()) {
-        SdlPlatformSetMouseGrab(ShouldClipCursorToClient(this));
-        return 1;
-    }
-    SdlPlatformSetMouseGrab(true);
+    this->ApplyCursorClip();
     return 1;
 }
 
