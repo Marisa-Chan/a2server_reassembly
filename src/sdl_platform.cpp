@@ -124,12 +124,6 @@ intptr_t PackPointLParam(float x, float y) {
     return static_cast<intptr_t>((ix & 0xFFFF) | ((iy & 0xFFFF) << 16));
 }
 
-bool IsInterruptMessage(uint32_t message) {
-    return message == WM_QUIT || message == WM_CLOSE ||
-           message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
-           message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
-}
-
 void SyncNativeWindowState() {
     if (g_sdl_window == nullptr) {
         return;

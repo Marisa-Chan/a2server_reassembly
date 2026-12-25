@@ -152,12 +152,6 @@ int32_t GetAppQuitCode() {
     return g_AppQuitCode.load(std::memory_order_acquire);
 }
 
-static bool IsInterruptMessage(uint32_t message) {
-    return message == WM_QUIT || message == WM_CLOSE ||
-           message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
-           message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
-}
-
 intptr_t MainWindow::DispatchAppMessage(uint32_t message, uintptr_t wParam, intptr_t lParam) {
     this->wndproc_depth++;
     intptr_t res = this->WindowProc(message, wParam, lParam);

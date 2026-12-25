@@ -360,6 +360,12 @@ bool HasQueuedMainWindowMessage();
 void PostAppQuit(int32_t exit_code = 0);
 bool IsAppQuitting();
 int32_t GetAppQuitCode();
+inline bool IsInterruptMessage(uint32_t message) {
+    return message == WM_QUIT || message == WM_CLOSE ||
+           message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+           message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+}
+
 PumpEventResult PumpOneAppEvent(uint32_t* out_message = nullptr, bool dispatch_interrupt = true, bool* out_interrupted = nullptr);
 PumpEventResult WaitAndPumpOneAppEvent(uint32_t* out_message = nullptr);
 
