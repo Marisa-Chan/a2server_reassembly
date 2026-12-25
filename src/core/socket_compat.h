@@ -31,6 +31,12 @@ inline int32_t A2SetNonBlocking(A2Socket s, bool non_blocking) {
     return ::ioctlsocket(s, FIONBIO, &mode);
 }
 
+inline void A2SetSocketTimeoutMs(A2Socket s, uint32_t ms) {
+    DWORD tv = static_cast<DWORD>(ms);
+    ::setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
+    ::setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
+}
+
 inline int32_t A2LastSocketError() {
     return ::WSAGetLastError();
 }
@@ -130,6 +136,14 @@ inline int32_t A2SetNonBlocking(A2Socket s, bool non_blocking) {
         flags &= ~O_NONBLOCK;
     }
     return ::fcntl(s, F_SETFL, flags);
+}
+
+inline void A2SetSocketTimeoutMs(A2Socket s, uint32_t ms) {
+    struct timeval tv {};
+    tv.tv_sec = static_cast<long>(ms / 1000);
+    tv.tv_usec = static_cast<long>((ms % 1000) * 1000);
+    ::setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    ::setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 }
 
 inline int32_t A2LastSocketError() {

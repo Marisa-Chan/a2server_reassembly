@@ -1,16 +1,5 @@
 #include "server_ui_web.h"
 
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
-
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -20,6 +9,7 @@
 #include <vector>
 
 #include "core/charset.h"
+#include "core/socket_compat.h"
 #include "core/str_util.h"
 #include "hat/hat_runner.h"
 #include "patch/build_version.h"
@@ -28,47 +18,11 @@
 
 namespace {
 
-#ifdef _WIN32
-using NativeSocket = SOCKET;
-constexpr NativeSocket kInvalidNativeSocket = INVALID_SOCKET;
-
-inline void CloseNativeSocket(NativeSocket s) {
-    if (s != kInvalidNativeSocket) {
-        ::closesocket(s);
+inline void CloseSocketIfValid(A2Socket s) {
+    if (s != kA2InvalidSocket) {
+        A2CloseSocket(s);
     }
 }
-
-inline void SetSocketTimeoutMs(NativeSocket s, uint32_t ms) {
-    DWORD tv = static_cast<DWORD>(ms);
-    ::setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
-    ::setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
-}
-
-inline int32_t GetLastSocketError() {
-    return ::WSAGetLastError();
-}
-#else
-using NativeSocket = int;
-constexpr NativeSocket kInvalidNativeSocket = -1;
-
-inline void CloseNativeSocket(NativeSocket s) {
-    if (s != kInvalidNativeSocket) {
-        ::close(s);
-    }
-}
-
-inline void SetSocketTimeoutMs(NativeSocket s, uint32_t ms) {
-    struct timeval tv {};
-    tv.tv_sec = static_cast<long>(ms / 1000);
-    tv.tv_usec = static_cast<long>((ms % 1000) * 1000);
-    ::setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    ::setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-}
-
-inline int32_t GetLastSocketError() {
-    return errno;
-}
-#endif
 
 constexpr size_t kMaxHttpHeaderBytes = 16384;
 constexpr size_t kMaxHttpBodyBytes = 65536;
@@ -365,7 +319,7 @@ uint64_t ParseUInt64OrZero(const std::string& s) {
     return static_cast<uint64_t>(v);
 }
 
-bool SendAll(NativeSocket sock, const char* data, size_t len) {
+bool SendAll(A2Socket sock, const char* data, size_t len) {
     size_t sent = 0;
     while (sent < len) {
         int chunk = static_cast<int>((std::min)(len - sent, static_cast<size_t>(32768)));
@@ -389,7 +343,7 @@ const char* StatusPhrase(int32_t code) {
     }
 }
 
-void SendHttpResponse(NativeSocket sock, int32_t status_code, const char* content_type, const std::string& body) {
+void SendHttpResponse(A2Socket sock, int32_t status_code, const char* content_type, const std::string& body) {
     std::string header = StrFormat(
         "HTTP/1.1 %d %s\r\n"
         "Content-Type: %s\r\n"
@@ -420,7 +374,7 @@ WebServerUI::WebServerUI(MultiTenantHost& host,
       hat_runner_(hat_runner),
       bind_addr_(bind_addr.empty() ? "127.0.0.1" : std::move(bind_addr)),
       requested_port_(port),
-      listen_socket_(static_cast<uintptr_t>(kInvalidNativeSocket)) {
+      listen_socket_(static_cast<uintptr_t>(kA2InvalidSocket)) {
 }
 
 WebServerUI::~WebServerUI() {
@@ -438,10 +392,10 @@ bool WebServerUI::Start(std::string* error_out) {
         return true;
     }
 
-    NativeSocket sock = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (sock == kInvalidNativeSocket) {
+    A2Socket sock = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (sock == kA2InvalidSocket) {
         if (error_out != nullptr) {
-            *error_out = StrFormat("Web UI: socket() failed (err=%d)", GetLastSocketError());
+            *error_out = StrFormat("Web UI: socket() failed (err=%d)", A2LastSocketError());
         }
         return false;
     }
@@ -455,7 +409,7 @@ bool WebServerUI::Start(std::string* error_out) {
     if (this->bind_addr_.empty() || this->bind_addr_ == "0.0.0.0" || this->bind_addr_ == "*") {
         addr.sin_addr.s_addr = htonl(INADDR_ANY);
     } else if (::inet_pton(AF_INET, this->bind_addr_.c_str(), &addr.sin_addr) != 1) {
-        CloseNativeSocket(sock);
+        CloseSocketIfValid(sock);
         if (error_out != nullptr) {
             *error_out = StrFormat("Web UI: invalid bind address \"%s\"", this->bind_addr_.c_str());
         }
@@ -463,8 +417,8 @@ bool WebServerUI::Start(std::string* error_out) {
     }
 
     if (::bind(sock, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) != 0) {
-        int32_t err = GetLastSocketError();
-        CloseNativeSocket(sock);
+        int32_t err = A2LastSocketError();
+        CloseSocketIfValid(sock);
         if (error_out != nullptr) {
             *error_out = StrFormat("Web UI: failed to bind %s:%u (err=%d)",
                                    this->bind_addr_.c_str(), static_cast<unsigned>(this->requested_port_), err);
@@ -473,8 +427,8 @@ bool WebServerUI::Start(std::string* error_out) {
     }
 
     if (::listen(sock, 16) != 0) {
-        int32_t err = GetLastSocketError();
-        CloseNativeSocket(sock);
+        int32_t err = A2LastSocketError();
+        CloseSocketIfValid(sock);
         if (error_out != nullptr) {
             *error_out = StrFormat("Web UI: listen() failed (err=%d)", err);
         }
@@ -498,10 +452,10 @@ bool WebServerUI::Start(std::string* error_out) {
 
 void WebServerUI::Stop() {
     this->stop_requested_.store(true);
-    NativeSocket sock = static_cast<NativeSocket>(this->listen_socket_);
-    if (sock != kInvalidNativeSocket) {
-        this->listen_socket_ = static_cast<uintptr_t>(kInvalidNativeSocket);
-        CloseNativeSocket(sock);
+    A2Socket sock = static_cast<A2Socket>(this->listen_socket_);
+    if (sock != kA2InvalidSocket) {
+        this->listen_socket_ = static_cast<uintptr_t>(kA2InvalidSocket);
+        CloseSocketIfValid(sock);
     }
     if (this->thread_.joinable()) {
         this->thread_.join();
@@ -511,8 +465,8 @@ void WebServerUI::Stop() {
 
 void WebServerUI::ThreadMain() {
     while (!this->stop_requested_.load()) {
-        NativeSocket listen_sock = static_cast<NativeSocket>(this->listen_socket_);
-        if (listen_sock == kInvalidNativeSocket) {
+        A2Socket listen_sock = static_cast<A2Socket>(this->listen_socket_);
+        if (listen_sock == kA2InvalidSocket) {
             break;
         }
 
@@ -538,8 +492,8 @@ void WebServerUI::ThreadMain() {
 
         sockaddr_in client_addr {};
         socklen_t client_len = sizeof(client_addr);
-        NativeSocket client = ::accept(listen_sock, reinterpret_cast<sockaddr*>(&client_addr), &client_len);
-        if (client == kInvalidNativeSocket) {
+        A2Socket client = ::accept(listen_sock, reinterpret_cast<sockaddr*>(&client_addr), &client_len);
+        if (client == kA2InvalidSocket) {
             continue;
         }
 
@@ -549,8 +503,8 @@ void WebServerUI::ThreadMain() {
 }
 
 void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
-    NativeSocket client = static_cast<NativeSocket>(client_socket_raw);
-    SetSocketTimeoutMs(client, 2000);
+    A2Socket client = static_cast<A2Socket>(client_socket_raw);
+    A2SetSocketTimeoutMs(client, 2000);
 
     std::string raw;
     raw.reserve(2048);
@@ -570,7 +524,7 @@ void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
     }
 
     if (header_end == std::string::npos) {
-        CloseNativeSocket(client);
+        CloseSocketIfValid(client);
         return;
     }
 
@@ -578,7 +532,7 @@ void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
     size_t first_crlf = raw.find("\r\n");
     if (first_crlf == std::string::npos) {
         SendHttpResponse(client, 400, "text/plain", "Bad Request");
-        CloseNativeSocket(client);
+        CloseSocketIfValid(client);
         return;
     }
 
@@ -587,7 +541,7 @@ void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
     size_t sp2 = (sp1 != std::string::npos) ? req_line.find(' ', sp1 + 1) : std::string::npos;
     if (sp1 == std::string::npos || sp2 == std::string::npos) {
         SendHttpResponse(client, 400, "text/plain", "Bad Request");
-        CloseNativeSocket(client);
+        CloseSocketIfValid(client);
         return;
     }
 
@@ -621,7 +575,7 @@ void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
 
     if (content_length > kMaxHttpBodyBytes) {
         SendHttpResponse(client, 413, "text/plain", "Payload Too Large");
-        CloseNativeSocket(client);
+        CloseSocketIfValid(client);
         return;
     }
 
@@ -667,7 +621,7 @@ void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
         SendHttpResponse(client, 404, "application/json; charset=utf-8", "{\"error\":\"not_found\"}");
     }
 
-    CloseNativeSocket(client);
+    CloseSocketIfValid(client);
 }
 
 std::string WebServerUI::HandleGetState() const {
