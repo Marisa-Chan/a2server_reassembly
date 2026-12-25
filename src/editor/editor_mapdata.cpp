@@ -13,6 +13,17 @@
 #include "editor/editor_tile_tables.h"
 #include "file.h"
 
+void RemoveEffectAtAndReindex(CArray<EffectData*, EffectData*>& effects, int32_t idx) {
+    delete effects[idx];
+    effects.RemoveAt(idx);
+    for (int32_t i = idx; i < effects.GetSize(); ++i) {
+        EffectData* eff = effects[i];
+        if (eff->sack_ptr != nullptr) {
+            eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<uint32_t>(i + 1);
+        }
+    }
+}
+
 int32_t g_BrushRadius = 6;        // editor: 47d75c
 int32_t g_RandomTiles = 1;        // editor: 47afc4
 int32_t g_SmoothBrush = 1;        // editor: 47afd0
@@ -1112,13 +1123,7 @@ void MapDataBase::RemoveStructureAt(int32_t tx, int32_t ty) {
     for (int32_t i = 0; i < this->effects.GetSize(); ++i) {
         EffectData* eff = this->effects[i];
         if (eff->sack_ptr == nullptr && eff->type == 4 && eff->target_id == st->id) {
-            this->effects.RemoveAt(i);
-            for (int32_t j = i; j < this->effects.GetSize(); ++j) {
-                EffectData* e2 = this->effects[j];
-                if (e2->sack_ptr != nullptr) {
-                    e2->sack_ptr->effect_indices[e2->item_idx] = static_cast<uint32_t>(j + 1);
-                }
-            }
+            RemoveEffectAtAndReindex(this->effects, i);
             --i;
         }
     }
@@ -1174,14 +1179,7 @@ void MapDataBase::RemoveUnitAt(int32_t tx, int32_t ty) {
         for (int32_t j = 0; j < sack->effect_indices.GetSize(); ++j) {
             uint32_t eidx = sack->effect_indices[j];
             if (eidx != 0) {
-                int32_t idx = static_cast<int32_t>(eidx) - 1;
-                this->effects.RemoveAt(idx);
-                for (int32_t k = idx; k < this->effects.GetSize(); ++k) {
-                    EffectData* e2 = this->effects[k];
-                    if (e2->sack_ptr != nullptr) {
-                        e2->sack_ptr->effect_indices[e2->item_idx] = static_cast<uint32_t>(k + 1);
-                    }
-                }
+                RemoveEffectAtAndReindex(this->effects, static_cast<int32_t>(eidx) - 1);
             }
         }
         sack->effect_indices.RemoveAll();
@@ -1198,13 +1196,7 @@ void MapDataBase::RemoveUnitAt(int32_t tx, int32_t ty) {
     for (int32_t i = 0; i < this->effects.GetSize(); ++i) {
         EffectData* eff = this->effects[i];
         if (eff->sack_ptr == nullptr && eff->type == 8 && eff->target_id == u->id) {
-            this->effects.RemoveAt(i);
-            for (int32_t j = i; j < this->effects.GetSize(); ++j) {
-                EffectData* e2 = this->effects[j];
-                if (e2->sack_ptr != nullptr) {
-                    e2->sack_ptr->effect_indices[e2->item_idx] = static_cast<uint32_t>(j + 1);
-                }
-            }
+            RemoveEffectAtAndReindex(this->effects, i);
             --i;
         }
     }
@@ -1294,14 +1286,7 @@ void MapDataBase::RemoveBackpackAt(int32_t tx, int32_t ty) {
     for (int32_t j = 0; j < sack->effect_indices.GetSize(); ++j) {
         uint32_t eidx = sack->effect_indices[j];
         if (eidx != 0) {
-            int32_t idx = static_cast<int32_t>(eidx) - 1;
-            this->effects.RemoveAt(idx);
-            for (int32_t k = idx; k < this->effects.GetSize(); ++k) {
-                EffectData* e2 = this->effects[k];
-                if (e2->sack_ptr != nullptr) {
-                    e2->sack_ptr->effect_indices[e2->item_idx] = static_cast<uint32_t>(k + 1);
-                }
-            }
+            RemoveEffectAtAndReindex(this->effects, static_cast<int32_t>(eidx) - 1);
         }
     }
     sack->effect_indices.RemoveAll();
@@ -2177,14 +2162,7 @@ void MapDataBase::SaveMap(const char* filename) {
         if (eff->x == 0 || eff->sack_ptr != nullptr || eff->spell_id != 0) {
             bh.data_size += 0x1A + static_cast<uint32_t>(eff->sub_items.GetSize()) * 6;
         } else {
-            delete eff;
-            this->effects.RemoveAt(i);
-            for (int32_t j = i; j < this->effects.GetSize(); ++j) {
-                EffectData* e2 = this->effects[j];
-                if (e2->sack_ptr != nullptr) {
-                    e2->sack_ptr->effect_indices[e2->item_idx] = static_cast<uint32_t>(j + 1);
-                }
-            }
+            RemoveEffectAtAndReindex(this->effects, i);
         }
     }
     fwrite(&bh, bh.header_size, 1, f);

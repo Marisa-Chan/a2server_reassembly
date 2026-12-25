@@ -97,14 +97,7 @@ void CStructEffectDlg::OnOK() {
     }
 
     if (this->effect_idx != -1) {
-        delete (*this->effects_ptr)[this->effect_idx];
-        this->effects_ptr->RemoveAt(this->effect_idx);
-        for (int32_t i = this->effect_idx; i < this->effects_ptr->GetSize(); i++) {
-            EffectData* eff = (*this->effects_ptr)[i];
-            if (eff->sack_ptr != nullptr) {
-                eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<DWORD>(i + 1);
-            }
-        }
+        RemoveEffectAtAndReindex(*this->effects_ptr, this->effect_idx);
     }
 
     CDialog::OnOK();
@@ -301,14 +294,7 @@ void CTileEffectDlg::OnRemoveEffect() {
     int32_t sel = this->list_effects.GetCurSel();
     if (sel != -1) {
         int32_t eff_idx = static_cast<int32_t>(this->list_effects.GetItemData(sel));
-        delete (*this->effects_ptr)[eff_idx];
-        this->effects_ptr->RemoveAt(eff_idx);
-        for (int32_t i = eff_idx; i < this->effects_ptr->GetSize(); i++) {
-            EffectData* eff = (*this->effects_ptr)[i];
-            if (eff->sack_ptr != nullptr) {
-                eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<DWORD>(i + 1);
-            }
-        }
+        RemoveEffectAtAndReindex(*this->effects_ptr, eff_idx);
         g_TileEffectPrevSel = -1;
     }
 
@@ -489,14 +475,7 @@ void CUnitEffectDlg::OnRemoveEffect() {
     int32_t sel = this->list_effects.GetCurSel();
     if (sel != -1) {
         int32_t eff_idx = static_cast<int32_t>(this->list_effects.GetItemData(sel));
-        delete (*this->effects_ptr)[eff_idx];
-        this->effects_ptr->RemoveAt(eff_idx);
-        for (int32_t i = eff_idx; i < this->effects_ptr->GetSize(); i++) {
-            EffectData* eff = (*this->effects_ptr)[i];
-            if (eff->sack_ptr != nullptr) {
-                eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<DWORD>(i + 1);
-            }
-        }
+        RemoveEffectAtAndReindex(*this->effects_ptr, eff_idx);
         this->prev_sel = -1;
     }
 

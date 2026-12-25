@@ -222,3 +222,4 @@ public:
 uint16_t MapTileSpecial(uint16_t tile, int32_t randomize); // editor: 427050
 uint16_t NormalizeTile(uint16_t tile, int32_t remap_road); // editor: 427120
 uint16_t RandomizeTileVariant(uint16_t tile); // editor: 4271d0
+void RemoveEffectAtAndReindex(CArray<EffectData*, EffectData*>& effects, int32_t idx);

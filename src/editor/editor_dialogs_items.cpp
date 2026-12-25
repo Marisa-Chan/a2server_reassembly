@@ -869,15 +869,7 @@ void CSackPropsDlg::OnRemoveMagic() {
     if (sel != -1 && this->sack_ptr->effect_indices[sel] != 0) {
         int32_t eff_idx = static_cast<int32_t>(this->sack_ptr->effect_indices[sel]) - 1;
         this->sack_ptr->effect_indices[sel] = 0;
-        delete (*this->effects_ptr)[eff_idx];
-        this->effects_ptr->RemoveAt(eff_idx);
-
-        for (int32_t i = eff_idx; i < this->effects_ptr->GetSize(); i++) {
-            EffectData* eff = (*this->effects_ptr)[i];
-            if (eff->sack_ptr != nullptr) {
-                eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<DWORD>(i + 1);
-            }
-        }
+        RemoveEffectAtAndReindex(*this->effects_ptr, eff_idx);
 
         char buf[260];
         this->list_items.GetText(sel, buf);
