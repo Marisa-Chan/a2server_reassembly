@@ -196,6 +196,62 @@ inline std::string Cp1251ToUtf8(const std::string& src) {
     return out;
 }
 
+inline std::string Cp1251ToUtf8(const char* src) {
+    if (src == nullptr) {
+        return {};
+    }
+    return Cp1251ToUtf8(std::string(src));
+}
+
+// Encode a single Unicode codepoint to a Windows-1251 byte (returns 0 if unmappable).
+inline uint8_t UnicodeToCp1251(uint32_t cp) {
+    if (cp >= 0x20u && cp <= 0x7Eu) {
+        return static_cast<uint8_t>(cp);
+    }
+    if (cp >= 0x0410u && cp <= 0x044Fu) {
+        return static_cast<uint8_t>(0xC0u + (cp - 0x0410u));
+    }
+    for (size_t i = 0; i < 64; ++i) {
+        if (i != 0x18 && charset_detail::kCp1251ToUnicode[i] == cp) {
+            return static_cast<uint8_t>(0x80u + i);
+        }
+    }
+    return 0;
+}
+
+inline uint32_t NextUtf8Codepoint(const char*& p) {
+    const uint8_t b0 = static_cast<uint8_t>(*p);
+    if (b0 == 0) {
+        return 0;
+    }
+    if ((b0 & 0x80u) == 0) {
+        ++p;
+        return b0;
+    }
+    if ((b0 & 0xE0u) == 0xC0u && p[1] != 0) {
+        uint32_t cp = ((b0 & 0x1Fu) << 6) | (static_cast<uint8_t>(p[1]) & 0x3Fu);
+        p += 2;
+        return cp;
+    }
+    if ((b0 & 0xF0u) == 0xE0u && p[1] != 0 && p[2] != 0) {
+        uint32_t cp = ((b0 & 0x0Fu) << 12) |
+                      ((static_cast<uint8_t>(p[1]) & 0x3Fu) << 6) |
+                      (static_cast<uint8_t>(p[2]) & 0x3Fu);
+        p += 3;
+        return cp;
+    }
+    if ((b0 & 0xF8u) == 0xF0u && p[1] != 0 && p[2] != 0 && p[3] != 0) {
+        uint32_t cp = ((b0 & 0x07u) << 18) |
+                      ((static_cast<uint8_t>(p[1]) & 0x3Fu) << 12) |
+                      ((static_cast<uint8_t>(p[2]) & 0x3Fu) << 6) |
+                      (static_cast<uint8_t>(p[3]) & 0x3Fu);
+        p += 4;
+        return cp;
+    }
+    ++p;
+    return 0;
+}
+
 inline std::string Cp1251OrUtf8ToUtf8(const std::string& src) {
     if (charset_detail::IsValidUtf8(src)) {
         return src;
