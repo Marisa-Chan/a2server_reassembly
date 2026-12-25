@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "core/math.h"
 #include "file.h"
 #include "resource.h"
 
@@ -220,9 +221,9 @@ size_t CopyStatusText(size_t max_len, char* dst) {
 
 // editor: 40ec80
 void UpdateTimeOfDay(int32_t minutes) {
-    static const double kPiOver4 = 0.78539815;
-    static const double kPiOver480 = 0.006544984583333333;
-    static const double kPiOver1440 = 0.0021816615277777777;
+    constexpr double kPiOver4 = kPi / 4.0;
+    constexpr double kPiOver480 = kPi / 480.0;
+    constexpr double kPiOver1440 = kPi / 1440.0;
 
     if (g_ShowTimeOfDay == 0) {
         g_DeltaR = 0;

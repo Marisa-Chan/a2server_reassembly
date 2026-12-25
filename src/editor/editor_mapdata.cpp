@@ -1,5 +1,6 @@
 #include "editor/editor_mapdata.h"
 #include "core/alm_format.h"
+#include "core/math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -88,7 +89,7 @@ MapDataBase::MapDataBase(int32_t width, int32_t height, uint16_t default_tile, i
     this->heights = new int8_t[count];
     this->tiles = new uint16_t[count];
     this->objects = new uint8_t[count];
-    this->sun_angle = 0.785398185f; // 0x3f490fda
+    this->sun_angle = static_cast<float>(kPi / 4.0);
     this->time_in_minutes = 360;
     this->darkness = 21;
     this->contrast = 63;
@@ -1399,7 +1400,7 @@ void MapDataBase::SmoothHeights(int32_t cx, int32_t cy) {
                 if (g_SmoothBrush != 0 && d2 <= ring * ring && d2 > (ring - 1) * (ring - 1)) {
                     double cur_h = static_cast<double>(this->heights[idx]);
                     double cen_h = static_cast<double>(this->heights[center_idx]);
-                    double factor = cos(sqrt(static_cast<double>(d2)) * 3.1415926 / static_cast<double>(g_BrushRadius * 2));
+                    double factor = cos(sqrt(static_cast<double>(d2)) * kPi / static_cast<double>(g_BrushRadius * 2));
                     this->heights[idx] = static_cast<int8_t>(static_cast<int32_t>(cur_h + (cen_h - cur_h) * factor));
                 }
                 if (abs(dx) < abs(dy) && dy < 0) {
@@ -1421,7 +1422,7 @@ void MapDataBase::SmoothHeights(int32_t cx, int32_t cy) {
                 if (g_SmoothBrush != 0 && d2 <= ring * ring && d2 > (ring - 1) * (ring - 1)) {
                     double cur_h = static_cast<double>(this->heights[idx]);
                     double cen_h = static_cast<double>(this->heights[center_idx]);
-                    double factor = cos(sqrt(static_cast<double>(d2)) * 3.1415926 / static_cast<double>(g_BrushRadius * 2));
+                    double factor = cos(sqrt(static_cast<double>(d2)) * kPi / static_cast<double>(g_BrushRadius * 2));
                     this->heights[idx] = static_cast<int8_t>(static_cast<int32_t>(cur_h + (cen_h - cur_h) * factor));
                 }
                 if (abs(dx) < abs(dy)) {

@@ -1,5 +1,6 @@
 #include "constants.h"
 #include "director.h"
+#include "core/math.h"
 #include "core/treasures.h"
 #include "gameobj.h"
 #include "main_window.h"
@@ -2617,7 +2618,7 @@ void TransientVisualEffectBuilder::AddOffsetElement(int16_t height, uint8_t effe
 
 // 4cd4b0 (client: 4d1e00)
 double DegToRad(int32_t degrees) {
-    return degrees * (3.141592653589793 / 180.0);
+    return degrees * kDegToRad;
 }
 
 // 4ccaf2 (client: 4d1452)

@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "core/math.h"
 #include "editor/editor_assets.h"
 #include "editor/editor_doc.h"
 #include "editor/editor_gfx.h"
@@ -830,14 +831,14 @@ bool VerbProps(const Args& args, int32_t /*verb_number*/) {
         return Fail("props <sun_pos -45..45> <bright_pos 0..64> <contrast_pos 0..64> <time_pos 0..96>");
     }
     MapData* map = doc->map_data;
-    int32_t init_sun_pos = static_cast<int32_t>(static_cast<double>(map->sun_angle) * (-57.29577951308232));
+    int32_t init_sun_pos = static_cast<int32_t>(static_cast<double>(map->sun_angle) * (-kRadToDeg));
     int32_t init_bright_pos = 64 - map->darkness;
     int32_t init_contrast_pos = map->contrast;
     int32_t init_time_pos = map->time_in_minutes / 15;
 
     doc->BeginUndoTransaction();
     if (values[0] != init_sun_pos) {
-        map->sun_angle = static_cast<float>(static_cast<double>(values[0]) * (-0.017453292222222222));
+        map->sun_angle = static_cast<float>(static_cast<double>(values[0]) * (-kDegToRad));
     }
     if (values[1] != init_bright_pos) {
         map->darkness = 64 - values[1];

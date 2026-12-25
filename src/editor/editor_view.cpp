@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "core/math.h"
 #include "editor/editor_assets.h"
 #include "editor/editor_dialogs_effects.h"
 #include "editor/editor_dialogs_items.h"
@@ -482,7 +483,7 @@ void CMapEditorView::DrawEntities() {
                         if (osf->sprites != nullptr && osf->spritesb != nullptr) {
                             double sun_rad = (g_ShowTimeOfDay != 0)
                                 ? GetTimeOfDayRenderSunAngle()
-                                : (static_cast<double>(map->sun_angle) * 0.017453292519943295);
+                                : (static_cast<double>(map->sun_angle) * kDegToRad);
                             double sun_tan = std::tan(sun_rad);
                             int32_t shadow_skew = static_cast<int32_t>(sun_tan * ((g_ShowTimeOfDay != 0) ? 65536.0 : 256.0));
                             int32_t base_h = this->tile_heights[(this->view_tiles_x + 2) * (ty + 1) + tx + 1];

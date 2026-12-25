@@ -2,6 +2,7 @@
 
 #include <cstdio>
 
+#include "core/math.h"
 #include "editor/editor_assets.h"
 #include "editor/editor_embedded_data.h"
 #include "editor/editor_state.h"
@@ -79,7 +80,7 @@ BOOL CMapPropsDlg::OnInitDialog() {
 
     this->m_sldSunAngle.SetRange(-45, 45, TRUE);
     this->m_sldSunAngle.SetTicFreq(5);
-    this->init_sun_pos = static_cast<int32_t>(static_cast<double>(this->map_ptr->sun_angle) * (-57.29577951308232));
+    this->init_sun_pos = static_cast<int32_t>(static_cast<double>(this->map_ptr->sun_angle) * (-kRadToDeg));
     this->m_sldSunAngle.SetPos(this->init_sun_pos);
 
     this->m_sldBrightness.SetRange(0, 64, TRUE);
@@ -108,7 +109,7 @@ void CMapPropsDlg::OnOK() {
     int32_t time_pos = this->m_sldTime.GetPos();
 
     if (sun_pos != this->init_sun_pos) {
-        this->map_ptr->sun_angle = static_cast<float>(static_cast<double>(sun_pos) * (-0.017453292222222222));
+        this->map_ptr->sun_angle = static_cast<float>(static_cast<double>(sun_pos) * (-kDegToRad));
     }
     if (bright_pos != this->init_bright_pos) {
         this->map_ptr->darkness = 64 - bright_pos;

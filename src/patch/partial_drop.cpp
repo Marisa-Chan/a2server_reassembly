@@ -1,8 +1,8 @@
 // Configurable partial item drop on player death, ported from srvmgr/partial_drop.cpp
 // (partial_drop_skip_undress @ 52DA11, imp_drop_partially @ 52DEEF & 52E264).
 
-#define _USE_MATH_DEFINES
 #include "partial_drop.h"
+#include "core/math.h"
 #include "../director.h"
 
 #include "../game_app.h"
@@ -31,7 +31,7 @@ float Rnd()
 
 float RndGaussian(float mu, float sigma)
 {
-    float two_pi = static_cast<float>(2.0 * M_PI);
+    float two_pi = static_cast<float>(2.0 * kPi);
     float u1 = Rnd();
     float u2 = Rnd();
     float z0 = static_cast<float>(std::sqrt(-2.0 * std::log(u1)) * std::cos(two_pi * u2));

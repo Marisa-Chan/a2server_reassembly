@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "core/math.h"
+
 namespace alm_section {
 enum : uint32_t {
     general    = 0,
@@ -82,7 +84,7 @@ inline void ComputeTerrainShading(int32_t width,
             } else {
                 h_down = static_cast<double>(*p_down) + static_cast<double>(p_down[1] - *p_down) * tan_a;
             }
-            double v1 = mid - std::sin(0.5235987666666667 - std::atan2(h_down - static_cast<double>(*p_cur), step)) * contrast;
+            double v1 = mid - std::sin(kPi / 6.0 - std::atan2(h_down - static_cast<double>(*p_cur), step)) * contrast;
             if (v1 > max_v1) {
                 v1 = max_v1;
             }
@@ -96,7 +98,7 @@ inline void ComputeTerrainShading(int32_t width,
             } else {
                 h_up = static_cast<double>(*p_up) - static_cast<double>(*p_up - p_up[-1]) * tan_a;
             }
-            double v2 = mid - std::sin(0.5235987666666667 - std::atan2(static_cast<double>(*p_cur) - h_up, step)) * contrast;
+            double v2 = mid - std::sin(kPi / 6.0 - std::atan2(static_cast<double>(*p_cur) - h_up, step)) * contrast;
             if (v2 > max_v2) {
                 v2 = max_v2;
             }
