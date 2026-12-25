@@ -47,6 +47,12 @@ public:
     virtual bool UpdateCheckpoint() = 0;
     virtual bool UpdateCirclesAndTreasures(bool* added_character_columns = nullptr) = 0;
     virtual bool RenameTable(const std::string& from, const std::string& to) = 0;
+
+protected:
+    virtual bool HasColumn(const std::string& table, const std::string& column) = 0;
+    bool UpdateCirclesAndTreasuresColumns(const char* circles_type,
+                                          const char* treasures_type,
+                                          bool* added_character_columns);
 };
 
 } // namespace db

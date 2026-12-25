@@ -36,9 +36,10 @@ public:
     bool UpdateCirclesAndTreasures(bool* added_character_columns = nullptr) override;
     bool RenameTable(const std::string& from, const std::string& to) override;
 
-private:
-    bool HasColumn(const std::string& table, const std::string& column);
+protected:
+    bool HasColumn(const std::string& table, const std::string& column) override;
 
+private:
     struct Impl;
     std::unique_ptr<Impl> impl;
 };

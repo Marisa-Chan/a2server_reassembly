@@ -473,6 +473,9 @@ bool MySqlDatabase::HasColumn(const std::string& table, const std::string& colum
 }
 
 bool MySqlDatabase::UpdateCheckpoint() {
+    if (this->HasColumn("checkpoint", "bag")) {
+        return true;
+    }
     if (!this->Execute("ALTER TABLE `checkpoint` ADD COLUMN `bag` LONGTEXT CHARACTER SET cp866 COLLATE cp866_bin NOT NULL;")) {
         Printf(LOG_Warning, "[DB] Warning: failed to add `bag` column to `checkpoint`: %s\n", this->LastError().c_str());
         return false;
@@ -481,34 +484,7 @@ bool MySqlDatabase::UpdateCheckpoint() {
 }
 
 bool MySqlDatabase::UpdateCirclesAndTreasures(bool* added_character_columns) {
-    bool added = false;
-    bool ok = true;
-    if (!this->HasColumn("characters", "completed_circles")) {
-        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `completed_circles` TINYINT UNSIGNED NOT NULL DEFAULT 0;")) {
-            Printf(LOG_Warning, "[DB] Warning: failed to add `completed_circles` column: %s\n", this->LastError().c_str());
-            ok = false;
-        } else {
-            added = true;
-        }
-    }
-    if (!this->HasColumn("characters", "collected_treasures")) {
-        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `collected_treasures` BIGINT UNSIGNED NOT NULL DEFAULT 0;")) {
-            Printf(LOG_Warning, "[DB] Warning: failed to add `collected_treasures` column: %s\n", this->LastError().c_str());
-            ok = false;
-        } else {
-            added = true;
-        }
-    }
-    if (!this->HasColumn("checkpoint", "collected_treasures")) {
-        if (!this->Execute("ALTER TABLE `checkpoint` ADD COLUMN `collected_treasures` BIGINT UNSIGNED NOT NULL DEFAULT 0;")) {
-            Printf(LOG_Warning, "[DB] Warning: failed to add `collected_treasures` column to `checkpoint`: %s\n", this->LastError().c_str());
-            ok = false;
-        }
-    }
-    if (added_character_columns != nullptr) {
-        *added_character_columns = added;
-    }
-    return ok;
+    return this->UpdateCirclesAndTreasuresColumns("TINYINT UNSIGNED", "BIGINT UNSIGNED", added_character_columns);
 }
 
 bool MySqlDatabase::RenameTable(const std::string& from, const std::string& to) {

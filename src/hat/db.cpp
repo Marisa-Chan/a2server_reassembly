@@ -43,4 +43,33 @@ std::string Database::FormatBlob(const uint8_t* data, size_t size) const {
     return out;
 }
 
+bool Database::UpdateCirclesAndTreasuresColumns(const char* circles_type,
+                                                const char* treasures_type,
+                                                bool* added_character_columns) {
+    bool added = false;
+    bool ok = true;
+    auto add_col = [&](const char* table, const char* col, const char* col_type, bool track_added) {
+        if (this->HasColumn(table, col)) {
+            return;
+        }
+        std::string sql = Format("ALTER TABLE `%s` ADD COLUMN `%s` %s NOT NULL DEFAULT 0;", table, col, col_type);
+        if (!this->Execute(sql)) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `%s` column to `%s`: %s\n",
+                   col, table, this->LastError().c_str());
+            ok = false;
+        } else if (track_added) {
+            added = true;
+        }
+    };
+
+    add_col("characters", "completed_circles", circles_type, true);
+    add_col("characters", "collected_treasures", treasures_type, true);
+    add_col("checkpoint", "collected_treasures", treasures_type, false);
+
+    if (added_character_columns != nullptr) {
+        *added_character_columns = added;
+    }
+    return ok;
+}
+
 } // namespace db
