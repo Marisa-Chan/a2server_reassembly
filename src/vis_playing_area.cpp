@@ -4214,10 +4214,86 @@ void VisPlayingArea::SendGroupPatrol(uint16_t x, uint16_t y) {
     }
 }
 
+namespace {
+
+void SendGroupCastCommon(VisPlayingArea* self, PacketGroupOrder* pkt, uint8_t group_pkt_id, uint8_t scroll_pkt_id, int32_t spell) {
+    MainWindow* wnd = GetMainWindow();
+    if (wnd->vis_spellbook->IsSpellAvailable(spell - 1) != 0 && wnd->vis_spellbook->spell == -1) {
+        pkt->id = group_pkt_id;
+        pkt->slot = spell;
+        for (auto it = self->objects.begin(); it != self->objects.end(); ++it) {
+            CGameObject* obj = it->second;
+            if (obj->IsSelected() && (obj->availableSpellMask & (1 << (spell - 1))) != 0) {
+                pkt->AppendWord(obj->unit_id);
+            }
+        }
+        g_Director->net_local.QueuePacketSend(pkt);
+    }
+
+    auto consume_scroll = [](CGameObject* obj, uint16_t slot) {
+        TokenEntry* entry = obj->tokenEntries[slot];
+        if (entry != nullptr) {
+            if (entry->count == 1) {
+                VecRemoveAt(obj->tokenEntries, slot);
+                delete entry;
+            } else {
+                entry->count--;
+            }
+        }
+    };
+
+    if (wnd->vis_spellbook->spell >= 0 && self->selected_object_count == 1 && self->primary_selected_object != nullptr) {
+        uint16_t slot = wnd->vis_spellbook->spell;
+        if (slot < IntSize(self->primary_selected_object->tokenEntries)) {
+            pkt->id = scroll_pkt_id;
+            pkt->count = 0;
+            pkt->AppendWord(self->primary_selected_object->unit_id);
+            pkt->slot = slot;
+            pkt->slot_high = slot >> 8;
+            g_Director->net_local.QueuePacketSend(pkt);
+            consume_scroll(self->primary_selected_object, slot);
+        }
+        wnd->vis_spellbook->spell = -1;
+        wnd->vis_spellbook->selected = -1;
+    } else if (wnd->vis_spellbook->IsSpellEffectActive(spell - 1) != 0) {
+        for (auto it = self->objects.begin(); it != self->objects.end(); ++it) {
+            CGameObject* obj = it->second;
+            if (!obj->IsSelected() || (obj->activeSpellEffectMask & (1 << (spell - 1))) == 0) {
+                continue;
+            }
+            pkt->count = 0;
+            pkt->AppendWord(obj->unit_id);
+            uint16_t slot = 0xFFFF;
+            if (wnd->vis_spellbook->spell >= 0) {
+                slot = wnd->vis_spellbook->spell;
+            } else {
+                for (int32_t i = 0; i < IntSize(obj->tokenEntries); i++) {
+                    TokenEntry* entry = obj->tokenEntries[i];
+                    if (entry != nullptr && (entry->flg & 0x10) != 0 && entry->GetCastSpellId() == BOOK_POS_TO_SPELL_ID[spell]) {
+                        slot = i;
+                        break;
+                    }
+                }
+            }
+            pkt->slot = slot;
+            pkt->slot_high = slot >> 8;
+            if (slot == 0xFFFF || slot >= IntSize(obj->tokenEntries)) {
+                continue;
+            }
+            pkt->id = scroll_pkt_id;
+            g_Director->net_local.QueuePacketSend(pkt);
+            consume_scroll(obj, slot);
+            wnd->vis_spellbook->spell = -1;
+            wnd->vis_spellbook->selected = -1;
+        }
+    }
+    self->UpdateSelectionState();
+}
+
+} // namespace
+
 // 41972f (client: 41aeda)
 void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spell) {
-    auto it = this->objects.begin();
-    MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->id = GROUP_CAST_POS;
     pkt->from_player_id = this->my_main_unit->index;
@@ -4226,175 +4302,17 @@ void VisPlayingArea::SendGroupCastAtPosition(uint16_t x, uint16_t y, int32_t spe
     pkt->y = y;
     pkt->y_high = y >> 8;
     pkt->count = 0;
-    if (wnd->vis_spellbook->IsSpellAvailable(spell - 1) != 0 && wnd->vis_spellbook->spell == -1) {
-        pkt->id = GROUP_CAST_POS;
-        pkt->slot = spell;
-        while (it != this->objects.end()) {
-            uint16_t key;
-            CGameObject* obj;
-            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
-            if (obj->IsSelected() && (obj->availableSpellMask & (1 << (spell - 1))) != 0) {
-                pkt->AppendWord(obj->unit_id);
-            }
-        }
-        g_Director->net_local.QueuePacketSend(pkt);
-    }
-    if (wnd->vis_spellbook->spell >= 0 && this->selected_object_count == 1 && this->primary_selected_object != nullptr) {
-        uint16_t slot = wnd->vis_spellbook->spell;
-        if (slot < IntSize(this->primary_selected_object->tokenEntries)) {
-            pkt->id = SCROLL_CAST_POS;
-            pkt->count = 0;
-            pkt->AppendWord(this->primary_selected_object->unit_id);
-            pkt->slot = slot;
-            pkt->slot_high = slot >> 8;
-            g_Director->net_local.QueuePacketSend(pkt);
-            TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
-            if (entry != nullptr) {
-                if (entry->count == 1) {
-                    VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
-                    delete entry;
-                } else {
-                    entry->count--;
-                }
-            }
-        }
-        wnd->vis_spellbook->spell = -1;
-        wnd->vis_spellbook->selected = -1;
-    } else {
-        if (wnd->vis_spellbook->IsSpellEffectActive(spell - 1) != 0) {
-            for (it = this->objects.begin(); it != this->objects.end();) {
-                uint16_t key;
-                CGameObject* obj;
-                auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
-                if (!obj->IsSelected() || (obj->activeSpellEffectMask & (1 << (spell - 1))) == 0) {
-                    continue;
-                }
-                pkt->count = 0;
-                pkt->AppendWord(obj->unit_id);
-                uint16_t slot = 0xFFFF;
-                if (wnd->vis_spellbook->spell >= 0) {
-                    slot = wnd->vis_spellbook->spell;
-                } else {
-                    for (int32_t i = 0; i < IntSize(obj->tokenEntries); i++) {
-                        TokenEntry* entry = obj->tokenEntries[i];
-                        if (entry != nullptr && (entry->flg & 0x10) != 0 && entry->GetCastSpellId() == BOOK_POS_TO_SPELL_ID[spell]) {
-                            slot = i;
-                            break;
-                        }
-                    }
-                }
-                pkt->slot = slot;
-                pkt->slot_high = slot >> 8;
-                if (slot == 0xFFFF || slot >= IntSize(obj->tokenEntries)) {
-                    continue;
-                }
-                pkt->id = SCROLL_CAST_POS;
-                g_Director->net_local.QueuePacketSend(pkt);
-                TokenEntry* entry = obj->tokenEntries[slot];
-                if (entry != nullptr) {
-                    if (entry->count == 1) {
-                        VecRemoveAt(obj->tokenEntries, slot);
-                        delete entry;
-                    } else {
-                        entry->count--;
-                    }
-                }
-                wnd->vis_spellbook->spell = -1;
-                wnd->vis_spellbook->selected = -1;
-            }
-        }
-    }
-    this->UpdateSelectionState();
+    SendGroupCastCommon(this, pkt, GROUP_CAST_POS, SCROLL_CAST_POS, spell);
 }
 
 // 419ba1 (client: 41b346)
 void VisPlayingArea::SendGroupCastAtUnit(uint16_t id, int32_t spell) {
-    auto it = this->objects.begin();
-    MainWindow* wnd = GetMainWindow();
     PacketGroupOrder* pkt = &g_Director->packets.packet_group_order;
     pkt->from_player_id = this->my_main_unit->index;
     pkt->to_player_id = 0;
     pkt->param = id;
     pkt->count = 0;
-    if (wnd->vis_spellbook->IsSpellAvailable(spell - 1) != 0 && wnd->vis_spellbook->spell == -1) {
-        pkt->id = GROUP_CAST_UNIT;
-        pkt->slot = spell;
-        while (it != this->objects.end()) {
-            uint16_t key;
-            CGameObject* obj;
-            auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
-            if (obj->IsSelected() && (obj->availableSpellMask & (1 << (spell - 1))) != 0) {
-                pkt->AppendWord(obj->unit_id);
-            }
-        }
-        g_Director->net_local.QueuePacketSend(pkt);
-    }
-    if (wnd->vis_spellbook->spell >= 0 && this->selected_object_count == 1 && this->primary_selected_object != nullptr) {
-        uint16_t slot = wnd->vis_spellbook->spell;
-        if (slot < IntSize(this->primary_selected_object->tokenEntries)) {
-            pkt->count = 0;
-            pkt->AppendWord(this->primary_selected_object->unit_id);
-            pkt->slot = slot;
-            pkt->slot_high = slot >> 8;
-            pkt->id = SCROLL_CAST_UNIT;
-            g_Director->net_local.QueuePacketSend(pkt);
-            TokenEntry* entry = this->primary_selected_object->tokenEntries[slot];
-            if (entry != nullptr) {
-                if (entry->count == 1) {
-                    VecRemoveAt(this->primary_selected_object->tokenEntries, slot);
-                    delete entry;
-                } else {
-                    entry->count--;
-                }
-            }
-        }
-        wnd->vis_spellbook->spell = -1;
-        wnd->vis_spellbook->selected = -1;
-    } else {
-        if (wnd->vis_spellbook->IsSpellEffectActive(spell - 1) != 0) {
-            for (it = this->objects.begin(); it != this->objects.end();) {
-                uint16_t key;
-                CGameObject* obj;
-                auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
-                if (!obj->IsSelected() || (obj->activeSpellEffectMask & (1 << (spell - 1))) == 0) {
-                    continue;
-                }
-                pkt->count = 0;
-                pkt->AppendWord(obj->unit_id);
-                uint16_t slot = 0xFFFF;
-                if (wnd->vis_spellbook->spell >= 0) {
-                    slot = wnd->vis_spellbook->spell;
-                } else {
-                    for (int32_t i = 0; i < IntSize(obj->tokenEntries); i++) {
-                        TokenEntry* entry = obj->tokenEntries[i];
-                        if (entry != nullptr && (entry->flg & 0x10) != 0 && entry->GetCastSpellId() == BOOK_POS_TO_SPELL_ID[spell]) {
-                            slot = i;
-                            break;
-                        }
-                    }
-                }
-                pkt->slot = slot;
-                pkt->slot_high = slot >> 8;
-                if (slot == 0xFFFF || slot >= IntSize(obj->tokenEntries)) {
-                    continue;
-                }
-                pkt->id = SCROLL_CAST_UNIT;
-                g_Director->net_local.QueuePacketSend(pkt);
-                TokenEntry* entry = obj->tokenEntries[slot];
-                if (entry != nullptr) {
-                    if (entry->count == 1) {
-                        VecRemoveAt(obj->tokenEntries, slot);
-                        delete entry;
-                    } else {
-                        entry->count--;
-                    }
-                }
-                wnd->vis_spellbook->spell = -1;
-                wnd->vis_spellbook->selected = -1;
-            }
-        }
-    }
-    this->UpdateSelectionState();
+    SendGroupCastCommon(this, pkt, GROUP_CAST_UNIT, SCROLL_CAST_UNIT, spell);
 }
 
 // 40328e (client: 403311)
