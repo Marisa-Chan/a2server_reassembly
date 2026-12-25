@@ -2586,13 +2586,15 @@ std::vector<std::string>& CGameFont::StringArrayForRect(const Rect& r, const cha
     return out;
 }
 
-// 45f6c2 (client: 4632dd)
-void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy) {
+namespace {
+
+void DrawTextLinesImpl(CGameFont* self, const Rect& r, int32_t first, int32_t last,
+                       const std::vector<std::string>& lines, uint16_t* clr, int32_t dy, bool shadow) {
     if (last > IntSize(lines)) {
         last = IntSize(lines);
     }
     if (dy == 0) {
-        dy = this->GetHeight();
+        dy = self->GetHeight();
     }
 
     for (int32_t i = first; i < last; i++) {
@@ -2606,25 +2608,16 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
 
         if (i == 0) {
             flags |= 1;
-            if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
+            if (self->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                 flags |= 2;
             }
         } else {
             const std::string& s = lines[i - 1];
-
             if (!s.empty() && s.back() == '\r') {
                 flags |= 1;
-                if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
+                if (self->GetStrWidth((line + ' ').c_str()) > r.Width()) {
                     flags |= 2;
                 }
-            }
-        }
-
-        if (i == IntSize(lines) - 1) {
-            flags |= 4;
-        } else {
-            if (line.empty() || line.back() != '\r') {
-                flags |= 4;
             }
         }
 
@@ -2632,155 +2625,84 @@ void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, 
             line.pop_back();
         }
 
+        const int32_t indent = ((flags & 1) != 0) ? self->char_widths[' '] : 0;
+        const int32_t line_x = r.left + indent;
+        const int32_t line_y = r.top + (i - first) * dy;
+        const int32_t line_w = r.Width() - indent;
+
         if ((flags & 2) == 0) {
-            if ((flags & 1) == 0) {
-                this->DrawTextWithShadow(r.left, r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr, 1);
+            if (shadow) {
+                self->DrawTextWithShadow(line_x, line_y, line.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
             } else {
-                this->DrawTextWithShadow(r.left + this->char_widths[' '], r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr, 1);
+                self->DrawTxt(line_x, line_y, line.c_str(), CGameFont::ALIGN_LEFT_TOP, clr);
             }
-        } else if ((flags & 1) == 0) {
-            this->DrawTextJustifyShadow(r.left, r.top + (i - first) * dy, r.Width(), line, clr);
+        } else if (shadow) {
+            self->DrawTextJustifyShadow(line_x, line_y, line_w, line, clr);
         } else {
-            this->DrawTextJustifyShadow(r.left + this->char_widths[' '], r.top + (i - first) * dy, r.Width() - this->char_widths[' '], line, clr);
+            self->DrawTextJustify(line_x, line_y, line_w, line, clr);
         }
     }
+}
+
+void DrawTextJustifyImpl(CGameFont* self, int32_t x, int32_t y, int32_t w,
+                         std::string txt, uint16_t* clr, bool shadow) {
+    std::vector<std::string> words;
+
+    StrTrimRight(txt);
+    int32_t words_width = 0;
+    while (!txt.empty()) {
+        StrTrimLeft(txt);
+
+        int32_t word_end = StrFind(txt, ' ');
+        if (word_end == -1) {
+            word_end = IntSize(txt);
+        }
+
+        std::string wrd = StrLeft(txt, word_end);
+        StrTrimRight(wrd);
+
+        words.push_back(wrd);
+        words_width += self->GetStrWidth(wrd.c_str());
+
+        txt = StrRight(txt, IntSize(txt) - word_end);
+    }
+
+    double word_space = (w - words_width);
+    if (IntSize(words) > 1) {
+        word_space /= static_cast<double>(IntSize(words) - 1);
+    }
+
+    double xx = static_cast<double>(x);
+    for (int32_t i = 0; i < IntSize(words); i++) {
+        if (shadow) {
+            self->DrawTextWithShadow(static_cast<int32_t>(xx), y, words[i].c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
+        } else {
+            self->DrawTxt(static_cast<int32_t>(xx), y, words[i].c_str(), CGameFont::ALIGN_LEFT_TOP, clr);
+        }
+        xx += word_space + self->GetStrWidth(words[i].c_str());
+    }
+}
+
+} // namespace
+
+// 45f6c2 (client: 4632dd)
+void CGameFont::DrawTextLinesShadow(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy) {
+    DrawTextLinesImpl(this, r, first, last, lines, clr, dy, true);
 }
 
 // 45f33e (client: 462f5a)
 void CGameFont::DrawTextLines(const Rect& r, int32_t first, int32_t last, const std::vector<std::string>& lines, uint16_t* clr, int32_t dy) {
-    if (last > IntSize(lines)) {
-        last = IntSize(lines);
-    }
-    if (dy == 0) {
-        dy = this->GetHeight();
-    }
-
-    for (int32_t i = first; i < last; i++) {
-        uint8_t flags = 0;
-        std::string line = lines[i];
-        if (i != IntSize(lines) - 1) {
-            if (line.empty() || line.back() != '\r') {
-                flags |= 2;
-            }
-        }
-
-        if (i == 0) {
-            flags |= 1;
-            if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
-                flags |= 2;
-            }
-        } else {
-            const std::string& s = lines[i - 1];
-
-            if (!s.empty() && s.back() == '\r') {
-                flags |= 1;
-                if (this->GetStrWidth((line + ' ').c_str()) > r.Width()) {
-                    flags |= 2;
-                }
-            }
-        }
-
-        if (i == IntSize(lines) - 1) {
-            flags |= 4;
-        } else {
-            if (line.empty() || line.back() != '\r') {
-                flags |= 4;
-            }
-        }
-
-        if (!line.empty() && line.back() == '\r') {
-            line.pop_back();
-        }
-
-        if ((flags & 2) == 0) {
-            if ((flags & 1) == 0) {
-                this->DrawTxt(r.left, r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr);
-            } else {
-                this->DrawTxt(r.left + this->char_widths[' '], r.top + (i - first) * dy, line.c_str(), ALIGN_LEFT_TOP, clr);
-            }
-        } else if ((flags & 1) == 0) {
-            this->DrawTextJustify(r.left, r.top + (i - first) * dy, r.Width(), line, clr);
-        } else {
-            this->DrawTextJustify(r.left + this->char_widths[' '], r.top + (i - first) * dy, r.Width() - this->char_widths[' '], line, clr);
-        }
-    }
+    DrawTextLinesImpl(this, r, first, last, lines, clr, dy, false);
 }
-
 
 // 45f10b (client: 462d27)
 void CGameFont::DrawTextJustifyShadow(int32_t x, int32_t y, int32_t w, std::string txt, uint16_t* clr) {
-    int32_t space_width = this->char_widths[' '];
-
-    std::vector<std::string> words;
-
-    StrTrimRight(txt);
-    int32_t words_width = 0;
-    while (!txt.empty()) {
-        StrTrimLeft(txt);
-
-        int32_t word_end = StrFind(txt, ' ');
-        if (word_end == -1) {
-            word_end = IntSize(txt);
-        }
-
-        std::string wrd = StrLeft(txt, word_end);
-        StrTrimRight(wrd);
-
-        words.push_back(wrd);
-
-        words_width += this->GetStrWidth(wrd.c_str());
-
-        txt = StrRight(txt, IntSize(txt) - word_end);
-    }
-
-    double word_space = (w - words_width);
-    if (IntSize(words) > 1) {
-        word_space /= (double)(IntSize(words) - 1);
-    }
-
-    double xx = (double)x;
-    for (int i = 0; i < IntSize(words); i++) {
-        this->DrawTextWithShadow((int32_t)xx, y, words[i].c_str(), ALIGN_LEFT_TOP, clr, 1);
-        xx += word_space + this->GetStrWidth(words[i].c_str());
-    }
+    DrawTextJustifyImpl(this, x, y, w, std::move(txt), clr, true);
 }
 
 // 45eed7 (client: 462af3)
 void CGameFont::DrawTextJustify(int32_t x, int32_t y, int32_t w, std::string txt, uint16_t* clr) {
-    int32_t space_width = this->char_widths[' '];
-
-    std::vector<std::string> words;
-
-    StrTrimRight(txt);
-    int32_t words_width = 0;
-    while (!txt.empty()) {
-        StrTrimLeft(txt);
-
-        int32_t word_end = StrFind(txt, ' ');
-        if (word_end == -1) {
-            word_end = IntSize(txt);
-        }
-
-        std::string wrd = StrLeft(txt, word_end);
-        StrTrimRight(wrd);
-
-        words.push_back(wrd);
-
-        words_width += this->GetStrWidth(wrd.c_str());
-
-        txt = StrRight(txt, IntSize(txt) - word_end);
-    }
-
-    double word_space = (w - words_width);
-    if (IntSize(words) > 1) {
-        word_space /= (double)(IntSize(words) - 1);
-    }
-
-    double xx = (double)x;
-    for (int i = 0; i < IntSize(words); i++) {
-        this->DrawTxt((int32_t)xx, y, words[i].c_str(), ALIGN_LEFT_TOP, clr);
-        xx += word_space + this->GetStrWidth(words[i].c_str());
-    }
+    DrawTextJustifyImpl(this, x, y, w, std::move(txt), clr, false);
 }
 
 
