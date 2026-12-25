@@ -2,7 +2,8 @@
 // menunew.png start screen. See menu_avatars.h.
 
 #include "menu_avatars.h"
-#include "../core/dir_finder.h"
+#include "core/dir_finder.h"
+#include "core/gfx_blit.h"
 
 #include <windows.h>
 
@@ -528,25 +529,7 @@ void Draw(int32_t left, int32_t top) {
                     continue;
                 }
                 const uint32_t pixel = picture[y * medallion.width + x];
-                const int32_t alpha = Alpha(pixel);
-                if (alpha == 0) {
-                    continue;
-                }
-                const int32_t red = Red(pixel) >> 3;
-                const int32_t green = Green(pixel) >> 2;
-                const int32_t blue = Blue(pixel) >> 3;
-                uint16_t* destination = &surface[row * pitch + column];
-                if (alpha == 0xFF) {
-                    *destination = (uint16_t)((red << 11) | (green << 5) | blue);
-                } else {
-                    // the lit frame's half-covered outer edge, over what is already there
-                    const uint16_t under = *destination;
-                    const int32_t rest = 255 - alpha;
-                    const int32_t mixed_red = (red * alpha + ((under >> 11) & 0x1F) * rest + 127) / 255;
-                    const int32_t mixed_green = (green * alpha + ((under >> 5) & 0x3F) * rest + 127) / 255;
-                    const int32_t mixed_blue = (blue * alpha + (under & 0x1F) * rest + 127) / 255;
-                    *destination = (uint16_t)((mixed_red << 11) | (mixed_green << 5) | mixed_blue);
-                }
+                gfx_blit::BlendRgbaOverRgb565(surface[row * pitch + column], pixel);
             }
         }
     }

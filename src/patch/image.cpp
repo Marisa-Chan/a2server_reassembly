@@ -9,6 +9,7 @@
 
 #include "../game_app.h"
 #include "../gfx.h"
+#include "core/gfx_blit.h"
 #include "lodepng.h"
 #include "../sdl_platform.h"
 #include "../server.h"
@@ -207,59 +208,7 @@ void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16
         rPixels += rBorderLeft;
         pPixels += inBorderLeft;
         for (int32_t col = 0; col < cw; col++) {
-            uint32_t src_color = *rPixels++;
-            // lodepng byte order R,G,B,A packed little-endian: A<<24|B<<16|G<<8|R.
-            uint8_t src_r = (src_color & 0x000000FF) >> 3;
-            uint8_t src_g = (src_color & 0x0000FF00) >> 10;
-            uint8_t src_b = (src_color & 0x00FF0000) >> 19;
-            uint8_t src_a = (src_color & 0xFF000000) >> 24;
-            if (no_alpha) {
-                if (src_a > 127) {
-                    src_a = 255;
-                } else {
-                    src_a = 0;
-                }
-            }
-
-            if (src_a == 0) {
-                // The manager forgot to advance pPixels on transparent pixels
-                // (its `continue` skipped the only `*pPixels++`), desyncing the
-                // destination for the rest of the row. All shipped patch assets
-                // are fully opaque, so this never fired; kept correct here.
-                pPixels++;
-                continue;
-            }
-
-            uint16_t dst_color = *pPixels;
-            uint8_t dst_r = (dst_color & 0xF800) >> 11;
-            uint8_t dst_g = (dst_color & 0x07E0) >> 5;
-            uint8_t dst_b = (dst_color & 0x001F);
-            // max for blue&red = 31.0
-            // max for green = 63.0
-
-            uint8_t out_r;
-            uint8_t out_g;
-            uint8_t out_b;
-
-            if (src_a != 255) {
-                double alpha = (double)src_a / 255.0;
-                double Fout_r = (src_r * alpha) + (dst_r * (1.0 - alpha));
-                double Fout_g = (src_g * alpha) + (dst_g * (1.0 - alpha));
-                double Fout_b = (src_b * alpha) + (dst_b * (1.0 - alpha));
-
-                out_r = min((uint8_t)Fout_r, 0x1F);
-                out_g = min((uint8_t)Fout_g, 0x3F);
-                out_b = min((uint8_t)Fout_b, 0x1F);
-            } else {
-                out_r = src_r;
-                out_g = src_g;
-                out_b = src_b;
-            }
-
-            dst_color = ((uint16_t)(out_r & 0x1F) << 11);
-            dst_color |= ((uint16_t)(out_g & 0x3F) << 5);
-            dst_color |= out_b;
-            *pPixels++ = dst_color;
+            gfx_blit::BlendRgbaOverRgb565(*pPixels++, *rPixels++, no_alpha, false);
         }
         rPixels += rBorderRight;
         pPixels += inBorderRight;

@@ -594,4 +594,55 @@ inline void BlitRle4(const Surface& surf,
     }
 }
 
+// Blends a single straight-alpha RGBA pixel (little-endian 0xAABBGGRR, lodepng
+// byte order) over an RGB565 destination pixel in place.
+// - `no_alpha`: 1-bit alpha threshold (alpha > 127 ? 255 : 0).
+// - `clamp_min_one`: clamps each output channel to >= 1 so blended pixels never
+//   become color-key 0 (used by PatchPngSprite).
+inline void BlendRgbaOverRgb565(uint16_t& dst,
+                                uint32_t src_rgba,
+                                bool no_alpha = false,
+                                bool clamp_min_one = false) {
+    uint32_t src_a = (src_rgba >> 24) & 0xFFu;
+    if (no_alpha) {
+        src_a = (src_a > 127u) ? 255u : 0u;
+    }
+    if (src_a == 0u) {
+        return;
+    }
+
+    const uint32_t src_r = (src_rgba & 0x000000FFu) >> 3;
+    const uint32_t src_g = (src_rgba & 0x0000FF00u) >> 10;
+    const uint32_t src_b = (src_rgba & 0x00FF0000u) >> 19;
+
+    uint32_t out_r = src_r;
+    uint32_t out_g = src_g;
+    uint32_t out_b = src_b;
+
+    if (src_a != 255u) {
+        const uint16_t under = dst;
+        const uint32_t dst_r = (under >> 11) & 0x1Fu;
+        const uint32_t dst_g = (under >> 5) & 0x3Fu;
+        const uint32_t dst_b = under & 0x1Fu;
+        const uint32_t inv_a = 255u - src_a;
+        out_r = (src_r * src_a + dst_r * inv_a + 127u) / 255u;
+        out_g = (src_g * src_a + dst_g * inv_a + 127u) / 255u;
+        out_b = (src_b * src_a + dst_b * inv_a + 127u) / 255u;
+    }
+
+    if (clamp_min_one) {
+        if (out_r == 0u) {
+            out_r = 1u;
+        }
+        if (out_g == 0u) {
+            out_g = 1u;
+        }
+        if (out_b == 0u) {
+            out_b = 1u;
+        }
+    }
+
+    dst = static_cast<uint16_t>(((out_r & 0x1Fu) << 11) | ((out_g & 0x3Fu) << 5) | (out_b & 0x1Fu));
+}
+
 } // namespace gfx_blit
