@@ -5,18 +5,16 @@
 #include <utility>
 #include <vector>
 
-namespace detail {
-std::string FormatC(const char* format, ...);
+#include "core/str_util.h"
+
+template <typename... Args>
+inline std::string Format(const char* format, const Args&... args) {
+    return StrFormat(format, args...);
 }
 
 template <typename... Args>
-inline std::string Format(const char* format, Args&&... args) {
-    return detail::FormatC(format, std::forward<Args>(args)...);
-}
-
-template <typename... Args>
-inline std::string Format(const std::string& format, Args&&... args) {
-    return detail::FormatC(format.c_str(), std::forward<Args>(args)...);
+inline std::string Format(const std::string& format, const Args&... args) {
+    return StrFormat(format.c_str(), args...);
 }
 std::vector<std::string> Explode(const std::string& what, const std::string& separator);
 bool IsWhitespace(char what);
