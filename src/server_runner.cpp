@@ -240,34 +240,7 @@ void ServerRunner::RecordLogLine(ServerLogCategory category, const std::string& 
 }
 
 bool ServerRunner::EnsureChrBaseDirectory(std::string* error_out) {
-    if (this->director_.server_config.chr_base.empty()) {
-        if (error_out != nullptr) {
-            *error_out = "Missing 'ChrBase' parameter in config file.";
-        }
-        return false;
-    }
-
-    std::string ffdir = FsResolvePath(StrLeft(this->director_.server_config.chr_base,
-                                              IntSize(this->director_.server_config.chr_base) - 1));
-    std::error_code ec;
-    const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
-    if (!ec && std::filesystem::exists(st)) {
-        if (!std::filesystem::is_directory(st)) {
-            if (error_out != nullptr) {
-                *error_out = "Invalid ChrBase directory \"" + ffdir + "\"";
-            }
-            return false;
-        }
-    } else {
-        if (!std::filesystem::create_directories(ffdir.c_str(), ec)) {
-            if (error_out != nullptr) {
-                *error_out = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
-            }
-            return false;
-        }
-    }
-
-    return true;
+    return EnsureChrBaseDir(this->director_.server_config.chr_base, error_out);
 }
 
 bool ServerRunner::Initialize(std::string* error_out) {

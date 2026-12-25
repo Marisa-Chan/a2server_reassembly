@@ -686,6 +686,35 @@ int32_t ParseConfig(const char* fname) {
 
 
 
+bool EnsureChrBaseDir(const std::string& chr_base, std::string* error_out) {
+    if (chr_base.empty()) {
+        if (error_out != nullptr) {
+            *error_out = "Missing 'ChrBase' parameter in config file.";
+        }
+        return false;
+    }
+
+    std::string ffdir = FsResolvePath(StrLeft(chr_base, IntSize(chr_base) - 1));
+    std::error_code ec;
+    const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
+    if (!ec && std::filesystem::exists(st)) {
+        if (!std::filesystem::is_directory(st)) {
+            if (error_out != nullptr) {
+                *error_out = "Invalid ChrBase directory \"" + ffdir + "\"";
+            }
+            return false;
+        }
+    } else {
+        if (!std::filesystem::create_directories(ffdir.c_str(), ec)) {
+            if (error_out != nullptr) {
+                *error_out = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
+            }
+            return false;
+        }
+    }
+    return true;
+}
+
 #ifdef A2CLIENT
 // 4823bd (client: 48626d)
 int32_t GameApp::InitInstance() {
@@ -904,25 +933,10 @@ int32_t GameApp::InitInstance() {
     tangar_ctl::StartControlThread();
 #endif
 #ifndef A2CLIENT
-    if (g_Director->server_config.chr_base.empty()) {
-        ShowMessageBox("Missing \'ChrBase\' parameter in config file.");
-        exit(1);
-    }
-
-    std::string ffdir = StrLeft(g_Director->server_config.chr_base, IntSize(g_Director->server_config.chr_base) - 1);
-
-    std::error_code ec;
-    const std::filesystem::file_status st = std::filesystem::status(ffdir.c_str(), ec);
-    if (!ec && std::filesystem::exists(st)) {
-        if (!std::filesystem::is_directory(st)) {
-            std::string msg = "Invalid ChrBase directory \"" + ffdir + "\"";
-            ShowMessageBox(msg.c_str());
-            exit(1);
-        }
-    } else {
-        if (!std::filesystem::create_directory(ffdir.c_str(), ec)) {
-            std::string msg = "ChrBase directory \"" + ffdir + "\" does not exist and can't be created";
-            ShowMessageBox(msg.c_str());
+    {
+        std::string chr_err;
+        if (!EnsureChrBaseDir(g_Director->server_config.chr_base, &chr_err)) {
+            ShowMessageBox(chr_err.c_str());
             exit(1);
         }
     }

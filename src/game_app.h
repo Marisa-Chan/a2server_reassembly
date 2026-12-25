@@ -283,4 +283,6 @@ extern TxtFile g_GlobalMapLocationHints; //660e88
 
 extern int32_t g_EnableVideo; //62f87c  client:5fb96c
 
+bool EnsureChrBaseDir(const std::string& chr_base, std::string* error_out);
+
 #endif
