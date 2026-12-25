@@ -715,6 +715,27 @@ bool EnsureChrBaseDir(const std::string& chr_base, std::string* error_out) {
     return true;
 }
 
+#ifndef A2CLIENT
+static void LoadDefaultTextTables() {
+    ReadFileToString("main\\text\\help.txt", &g_HelpStr);
+
+    txt_main.LoadChunkFile("main\\text\\main.txt");
+    txt_heropicture.LoadChunkFile("main\\text\\heropicture.txt");
+    txt_stats.LoadChunkFile("main\\text\\stats.txt");
+    txt_spells.LoadChunkFile("main\\text\\spells.txt");
+    txt_spell.LoadChunkFile("main\\text\\spell.txt");
+    txt_dialogs.LoadChunkFile("main\\text\\dialogs.txt");
+    txt_unitname.LoadChunkFile("main\\text\\unitname.txt");
+    txt_building.LoadChunkFile("main\\text\\building.txt");
+    txt_itemname.LoadChunkFile("main\\text\\itemname.txt");
+    txt_npcnames.LoadChunkFile("main\\text\\npcnames.txt");
+    txt_cutscene.LoadChunkFile("main\\text\\cutscene.txt");
+    txt_cutpaths.LoadChunkFile("main\\text\\cutpaths.txt");
+    txt_tunes.LoadChunkFile("main\\text\\tunes.txt");
+    txt_patch.LoadChunkFile("patch\\patch.txt");
+}
+#endif
+
 #ifdef A2CLIENT
 // 4823bd (client: 48626d)
 int32_t GameApp::InitInstance() {
@@ -976,22 +997,7 @@ int32_t GameApp::InitInstance() {
     txt_patch.LoadChunkFile(tangar_locale::patch_txt);
     tangar_signs::LoadSigns();
 #else
-    ReadFileToString("main\\text\\help.txt", &g_HelpStr);
-
-    txt_main.LoadChunkFile("main\\text\\main.txt");
-    txt_heropicture.LoadChunkFile("main\\text\\heropicture.txt");
-    txt_stats.LoadChunkFile("main\\text\\stats.txt");
-    txt_spells.LoadChunkFile("main\\text\\spells.txt");
-    txt_spell.LoadChunkFile("main\\text\\spell.txt");
-    txt_dialogs.LoadChunkFile("main\\text\\dialogs.txt");
-    txt_unitname.LoadChunkFile("main\\text\\unitname.txt");
-    txt_building.LoadChunkFile("main\\text\\building.txt");
-    txt_itemname.LoadChunkFile("main\\text\\itemname.txt");
-    txt_npcnames.LoadChunkFile("main\\text\\npcnames.txt");
-    txt_cutscene.LoadChunkFile("main\\text\\cutscene.txt");
-    txt_cutpaths.LoadChunkFile("main\\text\\cutpaths.txt");
-    txt_tunes.LoadChunkFile("main\\text\\tunes.txt");
-    txt_patch.LoadChunkFile("patch\\patch.txt");
+    LoadDefaultTextTables();
 #endif
 
     ParseTunes();
@@ -1638,22 +1644,7 @@ void InitSharedDedicatedServerData(const std::vector<std::string>& cfgs, bool sk
     (void)skip_thresholds_load;
 #endif
 
-    ReadFileToString("main\\text\\help.txt", &g_HelpStr);
-    txt_main.LoadChunkFile("main\\text\\main.txt");
-    txt_heropicture.LoadChunkFile("main\\text\\heropicture.txt");
-    txt_stats.LoadChunkFile("main\\text\\stats.txt");
-    txt_spells.LoadChunkFile("main\\text\\spells.txt");
-    txt_spell.LoadChunkFile("main\\text\\spell.txt");
-    txt_dialogs.LoadChunkFile("main\\text\\dialogs.txt");
-    txt_unitname.LoadChunkFile("main\\text\\unitname.txt");
-    txt_building.LoadChunkFile("main\\text\\building.txt");
-    txt_itemname.LoadChunkFile("main\\text\\itemname.txt");
-    txt_npcnames.LoadChunkFile("main\\text\\npcnames.txt");
-    txt_cutscene.LoadChunkFile("main\\text\\cutscene.txt");
-    txt_cutpaths.LoadChunkFile("main\\text\\cutpaths.txt");
-    txt_tunes.LoadChunkFile("main\\text\\tunes.txt");
-    txt_patch.LoadChunkFile("patch\\patch.txt");
-
+    LoadDefaultTextTables();
     ParseTunes();
 }
 
