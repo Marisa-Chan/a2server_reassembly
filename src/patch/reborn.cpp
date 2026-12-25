@@ -7,7 +7,6 @@
 #include "../director.h"
 
 #include <cmath>
-#include <cstdarg>
 #include <cstdint>
 #include <cstdlib>
 #include <map>
@@ -20,6 +19,7 @@
 #include "player_info.h"
 #include "thresholds.h"
 
+#include "../core/str_util.h"
 #include "../core/treasures.h"
 #include "../effect.h"
 #include "../game_app.h"
@@ -46,15 +46,6 @@ std::string WithSpaces(int value) {
         position -= 3;
     }
     return s;
-}
-
-std::string FormatStr(const char* fmt, ...) {
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-    return std::string(buf);
 }
 
 bool IsWarrior(const Unit* unit) {
@@ -207,7 +198,7 @@ bool CheckMonsterKills(const RebornPlayerInfo& info, const std::unordered_map<ui
             const auto& mob_names = MobNamesByServerId();
             auto name_it = mob_names.find(it->first);
             const char* mob_name = (name_it != mob_names.end()) ? name_it->second.c_str() : "";
-            message += FormatStr("%s: %d", mob_name, it->second - got);
+            message += StrFormat("%s: %d", mob_name, it->second - got);
         }
     }
 
@@ -223,10 +214,10 @@ bool CheckMonsterKills(const RebornPlayerInfo& info, const std::unordered_map<ui
 bool CheckMoney(const RebornPlayerInfo& info, uint32_t need_money, std::vector<std::string>& info_lines) {
     bool result = true;
     if (info.money < need_money) {
-        info_lines.emplace_back(FormatStr("- Need %s money, you have %s", WithSpaces(need_money).c_str(), WithSpaces(info.money).c_str()));
+        info_lines.emplace_back(StrFormat("- Need %s money, you have %s", WithSpaces(need_money).c_str(), WithSpaces(info.money).c_str()));
         result = false;
     } else {
-        info_lines.emplace_back(FormatStr("+ You have enough money: need %s, you have %s", WithSpaces(need_money).c_str(), WithSpaces(info.money).c_str()));
+        info_lines.emplace_back(StrFormat("+ You have enough money: need %s, you have %s", WithSpaces(need_money).c_str(), WithSpaces(info.money).c_str()));
     }
 
     return result;
@@ -235,16 +226,16 @@ bool CheckMoney(const RebornPlayerInfo& info, uint32_t need_money, std::vector<s
 bool CheckExperience(const RebornPlayerInfo& info, uint32_t need_experience, std::vector<std::string>& info_lines) {
     bool result = true;
     if (info.experience < need_experience) {
-        info_lines.emplace_back(FormatStr("- Need %s experience, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(info.experience).c_str()));
+        info_lines.emplace_back(StrFormat("- Need %s experience, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(info.experience).c_str()));
         result = false;
     } else {
-        info_lines.emplace_back(FormatStr("+ You have enough experience: need %s, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(info.experience).c_str()));
+        info_lines.emplace_back(StrFormat("+ You have enough experience: need %s, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(info.experience).c_str()));
     }
 
     if (info.warrior) {
-        info_lines.emplace_back(FormatStr("Your skills: %d blade, %d axe, %d bludgeon, %d pike, %d shooting", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
+        info_lines.emplace_back(StrFormat("Your skills: %d blade, %d axe, %d bludgeon, %d pike, %d shooting", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
     } else {
-        info_lines.emplace_back(FormatStr("Your skills: %d fire, %d water, %d air, %d earth, %d astral", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
+        info_lines.emplace_back(StrFormat("Your skills: %d fire, %d water, %d air, %d earth, %d astral", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
     }
 
     return result;
@@ -252,9 +243,9 @@ bool CheckExperience(const RebornPlayerInfo& info, uint32_t need_experience, std
 
 void SkillsAndCeilings(const RebornPlayerInfo& info, std::vector<std::string>& messages) {
     if (info.warrior) {
-        messages.emplace_back(FormatStr("Your skills: %d blade, %d axe, %d bludgeon, %d pike, %d shooting", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
+        messages.emplace_back(StrFormat("Your skills: %d blade, %d axe, %d bludgeon, %d pike, %d shooting", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
     } else {
-        messages.emplace_back(FormatStr("Your skills: %d fire, %d water, %d air, %d earth, %d astral", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
+        messages.emplace_back(StrFormat("Your skills: %d fire, %d water, %d air, %d earth, %d astral", info.skills[0], info.skills[1], info.skills[2], info.skills[3], info.skills[4]));
     }
 
     const uint32_t limit_main = thresholds::Value("experience_limit.main_skill", info.unit);
@@ -263,7 +254,7 @@ void SkillsAndCeilings(const RebornPlayerInfo& info, std::vector<std::string>& m
         int max_skill_main = SkillLevelForExperience(limit_main);
         int max_skill_secondary = SkillLevelForExperience(limit_secondary);
 
-        messages.emplace_back(FormatStr("Max skills at this server: %d primary and astral/shooting, %d secondary", max_skill_main, max_skill_secondary));
+        messages.emplace_back(StrFormat("Max skills at this server: %d primary and astral/shooting, %d secondary", max_skill_main, max_skill_secondary));
     }
 
     const uint32_t experience_cutoff = thresholds::Value("reborn.experience_cutoff", info.unit);
@@ -307,20 +298,20 @@ void SkillsAndCeilings(const RebornPlayerInfo& info, std::vector<std::string>& m
     }
 
     if (info.warrior) {
-        messages.emplace_back(FormatStr("Upon reborn, your skills will be: %d blade, %d axe, %d bludgeon, %d pike, %d shooting", skills[0], skills[1], skills[2], skills[3], skills[4]));
+        messages.emplace_back(StrFormat("Upon reborn, your skills will be: %d blade, %d axe, %d bludgeon, %d pike, %d shooting", skills[0], skills[1], skills[2], skills[3], skills[4]));
     } else {
-        messages.emplace_back(FormatStr("Upon reborn, your skills will be: %d fire, %d water, %d air, %d earth, %d astral", skills[0], skills[1], skills[2], skills[3], skills[4]));
+        messages.emplace_back(StrFormat("Upon reborn, your skills will be: %d fire, %d water, %d air, %d earth, %d astral", skills[0], skills[1], skills[2], skills[3], skills[4]));
     }
 }
 
 bool CheckUniqueTreasures(const RebornPlayerInfo& info, std::vector<std::string>& info_lines) {
     const int32_t have = treasures::Popcount(info.collected_treasures & treasures::kAllTreasuresMask);
     if (treasures::HasAllTreasures(info.collected_treasures)) {
-        info_lines.emplace_back(FormatStr("+ You have all %d unique endgame treasures", treasures::kTotalUniqueTreasures));
+        info_lines.emplace_back(StrFormat("+ You have all %d unique endgame treasures", treasures::kTotalUniqueTreasures));
         return true;
     }
 
-    info_lines.emplace_back(FormatStr("- Unique endgame treasures: %d / %d", have, treasures::kTotalUniqueTreasures));
+    info_lines.emplace_back(StrFormat("- Unique endgame treasures: %d / %d", have, treasures::kTotalUniqueTreasures));
     std::vector<std::string> missing = treasures::MissingTreasureNames(info.collected_treasures);
     std::string line;
     for (size_t i = 0; i < missing.size(); ++i) {
@@ -352,7 +343,7 @@ void CheckAscendReadiness(const RebornPlayerInfo& info, const Player* p) {
         ready &= CheckMoney(info, need_money, info_lines);
     }
     const int32_t max_body = info.female ? 56 : 55;
-    info_lines.emplace_back(FormatStr("Your stats: %d body, %d reaction, %d mind, %d spirit (max: %d-76-76-76)",
+    info_lines.emplace_back(StrFormat("Your stats: %d body, %d reaction, %d mind, %d spirit (max: %d-76-76-76)",
                                       info.body, info.reaction, info.mind, info.spirit, max_body));
 
     if (ready) {
@@ -403,7 +394,7 @@ void CheckCircleReadiness(const RebornPlayerInfo& info, const Player* p) {
 
     if (info.reaction < need_reaction || info.mind < need_mind || info.spirit < need_spirit) {
         ready = false;
-        info_lines.emplace_back(FormatStr("- Need stats: you have %d body, %d reaction, %d mind, %d spirit (need 76 in reaction, mind and spirit)",
+        info_lines.emplace_back(StrFormat("- Need stats: you have %d body, %d reaction, %d mind, %d spirit (need 76 in reaction, mind and spirit)",
                                           info.body, info.reaction, info.mind, info.spirit));
     } else {
         info_lines.emplace_back("+ You have maxed out stats");
@@ -477,26 +468,26 @@ void CheckRebornReadiness(ServerIDType server_id, const RebornPlayerInfo& player
     if (server_id == HARD) {
         if (player_info.reaction < need_reaction || player_info.mind < need_mind || player_info.spirit < need_spirit) {
             ready_for_reborn = false;
-            info_lines.emplace_back(FormatStr("- Need %d reaction, %d mind and %d spirit, you have: %d reaction, %d mind, %d spirit (also you have %d body)", need_reaction, need_mind, need_spirit, player_info.reaction, player_info.mind, player_info.spirit, player_info.body));
+            info_lines.emplace_back(StrFormat("- Need %d reaction, %d mind and %d spirit, you have: %d reaction, %d mind, %d spirit (also you have %d body)", need_reaction, need_mind, need_spirit, player_info.reaction, player_info.mind, player_info.spirit, player_info.body));
         } else {
-            info_lines.emplace_back(FormatStr("+ You have %d reaction, %d mind and %d spirit (also you have %d body)", player_info.reaction, player_info.mind, player_info.spirit, player_info.body));
+            info_lines.emplace_back(StrFormat("+ You have %d reaction, %d mind and %d spirit (also you have %d body)", player_info.reaction, player_info.mind, player_info.spirit, player_info.body));
         }
     } else {
         if (need_mind) {
             if (player_info.mind < need_mind) {
                 ready_for_reborn = false;
-                info_lines.emplace_back(FormatStr("- Need %d mind, you have %d (also you have: %d body, %d reaction, %d spirit)", need_mind, player_info.mind, player_info.body, player_info.reaction, player_info.spirit));
+                info_lines.emplace_back(StrFormat("- Need %d mind, you have %d (also you have: %d body, %d reaction, %d spirit)", need_mind, player_info.mind, player_info.body, player_info.reaction, player_info.spirit));
             } else if (need_mind > 0) {
-                info_lines.emplace_back(FormatStr("+ You have %d mind (also you have: %d body, %d reaction, %d spirit)", player_info.mind, player_info.body, player_info.reaction, player_info.spirit));
+                info_lines.emplace_back(StrFormat("+ You have %d mind (also you have: %d body, %d reaction, %d spirit)", player_info.mind, player_info.body, player_info.reaction, player_info.spirit));
             }
         }
 
         if (need_reaction) {
             if (player_info.reaction < need_reaction) {
                 ready_for_reborn = false;
-                info_lines.emplace_back(FormatStr("- Need %d reaction, you have %d (also you have: %d body, %d mind, %d spirit)", need_reaction, player_info.reaction, player_info.body, player_info.mind, player_info.spirit));
+                info_lines.emplace_back(StrFormat("- Need %d reaction, you have %d (also you have: %d body, %d mind, %d spirit)", need_reaction, player_info.reaction, player_info.body, player_info.mind, player_info.spirit));
             } else if (need_reaction > 0) {
-                info_lines.emplace_back(FormatStr("+ You have %d reaction (also you have: %d body, %d mind, %d spirit)", player_info.reaction, player_info.body, player_info.mind, player_info.spirit));
+                info_lines.emplace_back(StrFormat("+ You have %d reaction (also you have: %d body, %d mind, %d spirit)", player_info.reaction, player_info.body, player_info.mind, player_info.spirit));
             }
         }
     }
@@ -506,9 +497,9 @@ void CheckRebornReadiness(ServerIDType server_id, const RebornPlayerInfo& player
     if (need_treasures > 1) {
         if (player_info.has_treasures < need_treasures) {
             ready_for_reborn = false;
-            info_lines.emplace_back(FormatStr("- Need %d treasures from a boss or a minion, you have %d", need_treasures, player_info.has_treasures));
+            info_lines.emplace_back(StrFormat("- Need %d treasures from a boss or a minion, you have %d", need_treasures, player_info.has_treasures));
         } else {
-            info_lines.emplace_back(FormatStr("+ You have %d treasures", player_info.has_treasures));
+            info_lines.emplace_back(StrFormat("+ You have %d treasures", player_info.has_treasures));
         }
     } else {
         if (!player_info.has_treasures) {
@@ -521,16 +512,16 @@ void CheckRebornReadiness(ServerIDType server_id, const RebornPlayerInfo& player
 
     if (player_info.money < need_money) {
         ready_for_reborn = false;
-        info_lines.emplace_back(FormatStr("- Need %s money, you have %s", WithSpaces(need_money).c_str(), WithSpaces(player_info.money).c_str()));
+        info_lines.emplace_back(StrFormat("- Need %s money, you have %s", WithSpaces(need_money).c_str(), WithSpaces(player_info.money).c_str()));
     } else if (need_money > 0) {
-        info_lines.emplace_back(FormatStr("+ You have enough money: need %s, you have %s", WithSpaces(need_money).c_str(), WithSpaces(player_info.money).c_str()));
+        info_lines.emplace_back(StrFormat("+ You have enough money: need %s, you have %s", WithSpaces(need_money).c_str(), WithSpaces(player_info.money).c_str()));
     }
 
     if (player_info.experience < need_experience) {
         ready_for_reborn = false;
-        info_lines.emplace_back(FormatStr("- Need %s experience, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(player_info.experience).c_str()));
+        info_lines.emplace_back(StrFormat("- Need %s experience, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(player_info.experience).c_str()));
     } else if (need_experience > 0) {
-        info_lines.emplace_back(FormatStr("+ You have enough experience: need %s, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(player_info.experience).c_str()));
+        info_lines.emplace_back(StrFormat("+ You have enough experience: need %s, you have %s", WithSpaces(need_experience).c_str(), WithSpaces(player_info.experience).c_str()));
     }
 
     auto needs_kills = thresholds::Mobs("reborn.mobs", player_info.unit);
@@ -548,9 +539,9 @@ void CheckRebornReadiness(ServerIDType server_id, const RebornPlayerInfo& player
     }
 
     if (ready_for_reborn) {
-        Send(p, FormatStr("Ready for reborn! Requirements for %s character at server %d:", category, (int)server_id));
+        Send(p, StrFormat("Ready for reborn! Requirements for %s character at server %d:", category, (int)server_id));
     } else {
-        Send(p, FormatStr("*NOT* ready for reborn. Requirements for %s character at server %d:", category, (int)server_id));
+        Send(p, StrFormat("*NOT* ready for reborn. Requirements for %s character at server %d:", category, (int)server_id));
     }
     for (std::vector<std::string>::const_iterator it = info_lines.cbegin(); it != info_lines.cend(); ++it) {
         Send(p, *it);
