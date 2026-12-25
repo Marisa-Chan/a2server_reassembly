@@ -35,6 +35,7 @@
 #include "vis_hat.h"
 #include "ingame.h"
 #include "vis_char.h"
+#include "gfx_render_pipeline.h"
 
 uint16_t* clr_log_sblack = clrsh_ShockingBlack; //62f88c
 uint16_t* clr_log_tblack = clrsh_TechBlack; //62f890
@@ -328,7 +329,8 @@ void VisSideStatus::Draw() {
         spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
         spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
     } else {
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
     }
     auto draw_bmp = [&](CBmp64* bmp, int32_t x, int32_t y) {
         if (gpu) {
@@ -419,7 +421,7 @@ void VisSideStatus::Draw() {
         GetSpriteGL3().SetRenderTarget(0);
         GetTerrainGL3().EndGuiFrame();
     } else {
-        UnlockBackSurface();
+        }
     }
     this->dirty = 0;
 }
@@ -1043,7 +1045,8 @@ void VisMiniMap::Draw() {
         GetTerrainGL3().EndGuiFrame();
         return;
     }
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     int32_t z = this->zoom;
     int32_t mode = 1;
     if (z < 0) {
@@ -1167,7 +1170,7 @@ void VisMiniMap::Draw() {
                 | ((0xFF >> (8 - g_GBits & 0x1F)) << (g_GBitShift & 0x1F))
                 | ((0xFF >> (8 - g_BBits & 0x1F)) << (g_BBitShift & 0x1F))));
     }
-    UnlockBackSurface();
+    }
 }
 
 
@@ -1719,7 +1722,8 @@ void VisOrderToolbar::Draw() {
             spr.SetRenderTarget(0);
             GetTerrainGL3().EndGuiFrame();
         } else {
-            LockBackSurface();
+            {
+            RenderScope scope(RenderLayer::Gui);
             if (this->enabled == 0) {
                 g_bmp_headsr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
             } else {
@@ -1738,7 +1742,7 @@ void VisOrderToolbar::Draw() {
                     g_bmp_cmddnr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
                 }
             }
-            UnlockBackSurface();
+            }
         }
         this->dirty = 0;
     }

@@ -27,6 +27,7 @@
 #include "vis_net.h"
 #ifdef A2CLIENT
 #include "vis_menu.h"
+#include "gfx_render_pipeline.h"
 #endif
 
 
@@ -351,7 +352,7 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         if (this->focus_obj) {
             res = this->focus_obj->MsgProc(msg, wparam, lparam);
         }
-        
+
         if (!res) {
             res = this->MsgProcOnChilds(msg, wparam, lparam);
         }
@@ -400,7 +401,7 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 // 4d7e6b (client: 4dc77b)
 int32_t CVisualObject::MsgProcOnChilds(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     Point mouse(lparam & 0xffff, lparam >> 16);
-    
+
     bool isMouseEvent = false;
     if ((msg >= WM_MOUSEMOVE && msg <= WM_RBUTTONDBLCLK) || msg == WM_USER) {
         isMouseEvent = true;
@@ -475,7 +476,7 @@ void CVisualObject::RemoveChild(CVisualObject* obj) {
             if (this->focus_obj == obj) {
                 this->focus_obj = this->last_focus_obj;
             }
-            
+
             if (this->last_focus_obj == obj) {
                 this->last_focus_obj = nullptr;
                 this->focus_obj = nullptr;
@@ -531,7 +532,7 @@ void CVisualObject::DestroyChild(CVisualObject* obj) {
 
             if (this->cursor_over_obj == obj) {
                 this->cursor_over_obj = nullptr;
-            
+
             /*if (focus_obj == obj)
                 focus_obj = last_focus_obj;
 
@@ -778,7 +779,8 @@ void VisLabel::Draw() {
     if (this->parent) {
         Rect res = this->ClientRectToScreen(this->rect);
 
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
 
         this->parent->DrawBackground(&res);
 
@@ -803,7 +805,7 @@ void VisLabel::Draw() {
 
         this->font->DrawTextWithShadow(outx, outy, this->text.c_str(), this->align_flags, this->color_sh, 1);
 
-        UnlockBackSurface();
+        }
     }
 }
 
@@ -829,8 +831,9 @@ void VisButton::Draw() {
     }
 
     Rect r2 = this->ClientRectToScreen(this->rect);
-    
-    LockBackSurface();
+
+    {
+    RenderScope scope(RenderLayer::Gui);
     this->parent->DrawBackground(&r2);
 
     r2.right -= 1;
@@ -878,7 +881,7 @@ void VisButton::Draw() {
         Rect t = this->ClientRectToScreen(this->rect);
         ShadowRect(t, shadow_level::disabled);
     }
-    UnlockBackSurface();
+    }
 }
 
 // 4d958f (client: 4dde8b)
@@ -892,7 +895,7 @@ int32_t VisButton::OnMouseMove(uint32_t wparam, Point pos) {
     }
 
     Rect t = this->ClientRectToScreen(this->rect);
-    
+
     if (t.PtInRect(pos)) {
         if (this->TestFlags(FLAG_OVERCURSOR) == 0) {
             this->SetCursorOver(true);
@@ -923,7 +926,7 @@ int32_t VisButton::OnLButtonDown(uint32_t wparam, Point pos) {
     if (this->downed) {
         return 0;
     }
-    
+
     this->SetDowned(true);
     return 1;
 }
@@ -1069,7 +1072,8 @@ void VisScrollBar::Draw() {
     tr.right += 4;
     tr.bottom += 4;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     this->parent->DrawBackground(&tr);
 
     tr = this->ClientRectToScreen(this->rect);
@@ -1135,14 +1139,14 @@ void VisScrollBar::Draw() {
 
         gfx_scrollbars->Draw(this->horiz_box_pos.left + 1, tr.top, 10, 0, 0);
     }
-    
+
     if (this->TestFlags(FLAG_ENABLED) == 0) {
         tr = this->ClientRectToScreen(this->rect);
         tr.InflateRect(Rect(1, 1, 1, 1));
 
         ShadowRect(tr, shadow_level::disabled);
     }
-    UnlockBackSurface();
+    }
 }
 
 
@@ -1352,7 +1356,7 @@ int32_t VisScrollBar::OnLButtonDown(uint32_t wparam, Point pos) {
                 if (this->mousedown_on_hbox != 0 && this->TestFlags(FLAG_OVERCURSOR) == 0) {
                     this->SetCursorOver(true);
                 }
-            }            
+            }
         }
 
         this->Redraw();
@@ -1410,7 +1414,7 @@ int32_t VisScrollBar::OnKeyDown(uint32_t wparam) {
         this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->val);
         return 1;
     }
-    
+
     if (wparam == VK_RIGHT) {
         if (this->val + d >= this->val_max) {
             this->val = this->val_max;
@@ -1519,7 +1523,8 @@ void VisListBox::Draw() {
 
     Rect rt = this->ClientRectToScreen(this->rect);
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     this->parent->DrawBackground(&rt);
 
@@ -1551,7 +1556,7 @@ void VisListBox::Draw() {
 
         y += this->entry_height_full;
     }
-    UnlockBackSurface();
+    }
 }
 
 // 4dc0bc (client: 4e0a3f)
@@ -1931,7 +1936,8 @@ void VisTextBox::Draw() {
 
     Rect rt = this->ClientRectToScreen(this->rect);
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     this->parent->DrawBackground(&rt);
 
@@ -1976,7 +1982,7 @@ void VisTextBox::Draw() {
         ShadowRect(rt, shadow_level::disabled);
     }
 #endif
-    UnlockBackSurface();
+    }
 }
 
 // 450440 (client: 454510)
@@ -2100,7 +2106,7 @@ int32_t VisTextBox::OnKeyDown(uint32_t wparam) {
             this->cursor_pos--;
 
             this->text = StrLeft(this->text, this->cursor_pos) + StrRight(this->text, IntSize(this->text) - this->cursor_pos - 1);
-            
+
             this->ResetBlink();
 
             this->Redraw();
@@ -2447,7 +2453,8 @@ void VisCheckBoxGroup::Draw() {
     int32_t x = rt.left + 6 + gfx_radiob->GetWidth(0);
     int32_t y = rt.top;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     this->parent->DrawBackground(&rt);
 
@@ -2480,7 +2487,7 @@ void VisCheckBoxGroup::Draw() {
         ShadowRect(rt, shadow_level::disabled);
     }
 
-    UnlockBackSurface();
+    }
 }
 
 // 450510 (client: 452bd0)
@@ -2584,10 +2591,10 @@ int32_t VisCheckBoxGroup::OnChar(uint32_t wparam) {
     uint32_t bit = 1 << this->selected;
     if ((this->selection & bit) == 0) {
         this->selection |= bit;
-    } else { 
+    } else {
         this->selection &= ~bit;
     }
-    
+
     this->Redraw();
     this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->selection);
     return 1;
@@ -2612,7 +2619,8 @@ void VisRadioGroup::Draw() {
     int32_t x = rt.left + 6 + gfx_radiob->GetWidth(0);
     int32_t y = rt.top;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     this->parent->DrawBackground(&rt);
 
@@ -2647,7 +2655,7 @@ void VisRadioGroup::Draw() {
         ShadowRect(rt, shadow_level::disabled);
     }
 
-    UnlockBackSurface();
+    }
 }
 
 // 4dbb7b (client: 4e0500)
@@ -2750,7 +2758,8 @@ void VisBitmap::Draw() {
     }
 
     Rect rt = this->ClientRectToScreen(this->rect);
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     if (this->draw_type == 1) {
         this->parent->DrawBackground(&rt);
@@ -2769,7 +2778,7 @@ void VisBitmap::Draw() {
         this->bitmap->Draw(rt.left, rt.top, this->draw_type - 10, 0, 0);
     }
 
-    UnlockBackSurface();
+    }
 }
 
 // 4df23d (client: 4e3bbe)
@@ -2804,7 +2813,8 @@ void VisBitmap::SetBitmap(CGameBitmap* bmp) {
 void VisComboBoxText::Draw() {
     Rect rt = this->ClientRectToScreen(this->rect);
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     this->parent->DrawBackground(&rt);
 
@@ -2820,7 +2830,7 @@ void VisComboBoxText::Draw() {
 
     this->font->DrawTextWithShadow(rt.left + 4, rt.top + rt.Height() / 2, this->text.c_str(), CGameFont::ALIGN_VCENTER, clr, 1);
 
-    UnlockBackSurface();
+    }
 }
 
 // 4e4120 (client: 4e94c0)
@@ -3079,9 +3089,10 @@ void VisMultiText::Draw() {
     Rect rt = this->ClientRectToScreen(this->rect);
     this->parent->DrawBackground(&rt);
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     this->font->DrawTextLinesShadow(rt, this->vis_start_index, this->vis_start_index + this->num_vis_entry, this->entries, this->clr1, this->entry_height_full);
-    UnlockBackSurface();
+    }
 }
 
 // 4d8b99 (client: 4dd4a9)
@@ -3208,7 +3219,7 @@ void VisMultiText::SizesCheck() {
     this->rect.right = this->rect.right - 26;
 
     this->entries = this->font->StringArrayForRect(this->rect, this->text.c_str());
-    
+
     this->scrollbox_id = 0xdf23;
 
     VisScrollBar* scroll = new VisScrollBar(this->scrollbox_id, this->rect.right, this->rect.top, this->rect.right + 24, this->rect.bottom, nullptr);
@@ -3260,11 +3271,12 @@ void VisScreen::DrawBackground(Rect* r) {
         Rect tmp;
         GetClipRect(&tmp);
         SetClipRect(*r);
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
 
         this->bitmap->Draw(this->rect.left, this->rect.top, 0, 0, 0);
 
-        UnlockBackSurface();
+        }
         SetClipRect(tmp);
     } else {
         Rect r2 = this->ClientRectToScreen(this->rect);
@@ -3275,7 +3287,8 @@ void VisScreen::DrawBackground(Rect* r) {
         Rect tmp;
         GetClipRect(&tmp);
         SetClipRect(*r);
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
 
         gfx_interface_lm->DrawBrightened(r2.right - 40, r2.top + 8, 3, 6, 0);
         gfx_interface_lm->DrawBrightened(r2.left + 8, r2.bottom - 40, 6, 6, 0);
@@ -3311,7 +3324,7 @@ void VisScreen::DrawBackground(Rect* r) {
             }
         }
 
-        UnlockBackSurface();
+        }
         SetClipRect(tmp);
     }
 }
@@ -3871,7 +3884,7 @@ void VisMessageBox::OnCreate() {
 
     if (this->title && strlen(this->title) > 0) {
         r2.OffsetRect(0, 12);
-        
+
         this->AddChild( new VisLabel(-1, r2.left, r2.top - 20, r2.right, r2.top - 4, this->title, g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP) );
     }
 
@@ -4193,7 +4206,7 @@ const char* HintedListBox::GetHint() {
     if (idx >= this->num_vis_entry) {
         return nullptr;
     }
-    
+
     idx += this->vis_start_index;
 
     if (idx >= IntSize(this->entries)) {
@@ -4204,7 +4217,7 @@ const char* HintedListBox::GetHint() {
     if (str.empty()) {
         return nullptr;
     }
-    
+
     return str.c_str();
 }
 

@@ -23,6 +23,7 @@
 #include "buildings_list.h"
 #include "packet.h"
 #include "take_damage.h"
+#include "gfx_render_pipeline.h"
 
 // 45db60 (client: 461780)
 TakeDamage::TakeDamage() = default;
@@ -131,14 +132,15 @@ void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
         return;
     }
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     for (int i = 0; i < IntSize(*arr); i++) {
         if ((*arr)[i].Draw() == 0) {
             VecRemoveAt(*arr, i);
             i--;
         }
     }
-    UnlockBackSurface();
+    }
 }
 
 // 45de65 (client: 461a85)

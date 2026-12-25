@@ -396,7 +396,8 @@ void VisQuestStatus::Draw() {
     screen_rect.right -= 8;
     screen_rect.bottom -= 8;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     gfx_interface_lm->DrawBrightened(screen_rect.right - 0x18, screen_rect.top + 8, 0xC, 6, 0);
     gfx_interface_lm->DrawBrightened(screen_rect.left + 8, screen_rect.bottom - 0x18, 0xF, 6, 0);
@@ -549,7 +550,7 @@ void VisQuestStatus::Draw() {
         row_y += 0x20;
     }
 
-    UnlockBackSurface();
+    }
 }
 
 
@@ -584,7 +585,8 @@ void VisTipsDialog::DrawBackground(Rect* rect) {
     Rect tmp;
     GetClipRect(&tmp);
     SetClipRect(*rect);
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     gfx_interface_lm->DrawBrightened(r.right - 24, r.top + 8, 0xC, 6, 0);
     gfx_interface_lm->DrawBrightened(r.left + 8, r.bottom - 24, 0xF, 6, 0);
@@ -619,7 +621,7 @@ void VisTipsDialog::DrawBackground(Rect* rect) {
         }
     }
 
-    UnlockBackSurface();
+    }
     SetClipRect(tmp);
 }
 
@@ -843,7 +845,7 @@ void LoadGameWindow::OnCreate() {
     this->AddChild(new VisLabel(1, 40, 32, this->rect.Width() - 40, 56, txt_dialogs.GetLine(151), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER)); //restore saved game
 
     VisLabel* caption = new VisLabel(2, 40, 68, this->rect.Width() - 40, 92, txt_dialogs.GetLine(24), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP);//saved games
-    this->AddChild(caption); 
+    this->AddChild(caption);
 
     HintedListBox* list = new HintedListBox(3, 40, 92, this->rect.Width() - 64, 284, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 10, txt_dialogs.GetLine(25)); //select game for restore
 
@@ -1254,7 +1256,7 @@ int32_t GameOptionsWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lpara
 
 // 442646 (client: 444c18)
 void GameOptionsWindow::OnCreate() {
-    
+
     MainWindow* mwnd = GetMainWindow();
 
     this->AddChild( new VisLabel(-1, 40, 20, this->rect.Width() - 40, 40, txt_dialogs.GetLine(150), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER) );
@@ -1355,7 +1357,7 @@ void GameOptionsWindow::OnCreate() {
     altclr->ReadData(&g_MessageColors);
     altclr->SetUpObj(clantips);
 
-    
+
     this->AddChild(new VisLabel(15, 280, caption->GetRect().bottom + 74, 472, caption->GetRect().bottom + 98, txt_dialogs.GetLine(166), g_font1, p_clrsh_Black, CGameFont::ALIGN_LEFT_TOP));
 
 
@@ -1394,7 +1396,7 @@ void GameOptionsWindow::OnCreate() {
     this->AddChild(lbl);
 
     Rect* lr = &lbl->GetRect();
-    
+
     //formation
     VisRadioGroup* formation = new VisRadioGroup(7, 40, lr->bottom, 208, lr->bottom + 72, g_font1, p_clrsh_Black, txt_dialogs.GetLine(59));
     formation->AddEntry(txt_dialogs.GetLine(60)); //off
@@ -1483,7 +1485,7 @@ EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
     if (unk2 == 0 && mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
-    
+
     if (g_Director->ll_driver.GetProvider() == PROVIDER_HAT_TCP && mwnd->hat_settings.deathmatch != 0) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
@@ -1774,13 +1776,14 @@ VisLogoWnd::~VisLogoWnd() {
 void VisLogoWnd::Draw() {
     this->drawPendingFlag = 0;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     if (this->logoBitmap) {
         this->logoBitmap->Draw(this->rect.left, this->rect.top, 0, 0, 0);
     }
 
-    UnlockBackSurface();
+    }
 }
 
 // 4cd72e (client: 4d207e)
@@ -2487,9 +2490,10 @@ void VisStartGame::DoOpen() {
     }
 
     this->tipsProgress = 0;
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    }
     FlushScreen();
     VisScreen::DoOpen();
     g_Cursors[CURSOR_SELECT]->Use();
@@ -2967,7 +2971,8 @@ void VisMainMenu::Draw() {
     if (main_wnd->dialogsMask != DIALOG_MASK_MAIN_MENU) {
         return;
     }
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     this->bmp_menu->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     if (this->bmp_active_button != nullptr) {
         this->bmp_active_button->Draw(this->rect_active_button.left, this->rect_active_button.top, 0, 0, 0);
@@ -2980,7 +2985,7 @@ void VisMainMenu::Draw() {
         }
     }
     this->sprite->Draw(screen_rect.left + 0x1E0, screen_rect.top + 0x168, 0, 0, 0);
-    UnlockBackSurface();
+    }
 }
 
 
@@ -3126,9 +3131,10 @@ void VisMainMenu::DoOpen() {
         tangar_menu::Reset();
     }
 #endif
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
 }
@@ -3424,14 +3430,15 @@ void VisCredits::Draw() {
 
     GetClipRect(&saved_clip);
     SetClipRect(screen_rect);
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-
     int32_t last = this->first_visible + 1 + 0x1e0 / line_height;
     if (last > this->text.GetCount()) {
         last = this->text.GetCount();
     }
     int32_t first = (this->first_visible - 10 < 0) ? 0 : this->first_visible - 10;
+
+    {
+    RenderScope scope(RenderLayer::Gui);
+    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
 
     for (int32_t i = first; i < last; i++) {
         char* line = this->text.GetLine(i);
@@ -3452,7 +3459,7 @@ void VisCredits::Draw() {
         }
     }
 
-    UnlockBackSurface();
+    }
     SetClipRect(saved_clip);
 
     if (this->first_visible >= last) {
@@ -3483,9 +3490,10 @@ void VisCredits::DoOpen() {
     this->LoadContent();
     this->flag = 1;
     g_mousept.HideMouse();
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    }
     FlushScreen();
     VisScreen::DoOpen();
 }
@@ -3652,9 +3660,10 @@ void VisDropGold::DoOpen() {
 
 // 441f1f (client: 4444f1)
 void VisDropGold::Redraw() {
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     CVisualObject::Redraw();
-    UnlockBackSurface();
+    }
 }
 
 // 4a7a30 (client: 4aba60)
@@ -3679,7 +3688,8 @@ void VisStartGameTextBox::Draw() {
 
     std::string str;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     if (this->is_active != 0 && this->TestFlags(FLAG_FOCUS)) {
         str = this->text + '|';
     } else {
@@ -3692,7 +3702,7 @@ void VisStartGameTextBox::Draw() {
         this->ts = now;
         this->is_active = this->is_active ^ 1;
     }
-    UnlockBackSurface();
+    }
 }
 
 // 432c1f (client: 434d56)
@@ -3737,7 +3747,7 @@ int32_t VisStartGameTextBox::OnChar(uint32_t wparam) {
     return 1;
 #else
     return len < 10;
-#endif   
+#endif
 }
 
 // 432ea3 (client: 434fdb)

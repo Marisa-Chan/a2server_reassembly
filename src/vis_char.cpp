@@ -33,6 +33,7 @@
 #include "vis_menu.h"
 #include "vis_shop.h"
 #include "vis_inventory.h"
+#include "gfx_render_pipeline.h"
 
 // Blink-cycle state (binary: 659530, 659518, 62CCF4, 62CCF8, 659550, 65953C)
 static uint32_t blink_hover_time = 0;
