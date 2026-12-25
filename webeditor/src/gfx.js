@@ -317,16 +317,20 @@ export function blitRle4(surface, x, y, w, h, data, pal) {
 // line when it has passed the right edge. dst is the pixel's index in the frame buffer; it may
 // point outside it for pixels the clip rect excludes, which are never written.
 //
-// BlitRle8 (editor: 406c80): the sprite's own palette, palBase selecting the row.
-export function blitRle8(surface, x, y, w, h, data, pal, palBase) {
+// mode: 0 = palette copy, 1 = 50% blend with background, 2 = brightness LUT darkening.
+function blitRle8Core(surface, x, y, w, h, data, flipX, mode, palOrLut, base) {
     if (x + w <= surface.clipLeft || x >= surface.clipRight || y + h <= surface.clipTop || y >= surface.clipBottom) {
         return;
     }
     const pixels = surface.pixels;
     const pitch = surface.pitch;
+    const halfMask = gfx.halfMask;
+    const step = flipX ? -1 : 1;
+    const startX = flipX ? (x + w - 1) : x;
+    const rowStep = (flipX ? w : -w) + pitch;
     let curY = y;
-    let curX = x;
-    let dst = y * pitch + x;
+    let curX = startX;
+    let dst = y * pitch + startX;
     let p = 0;
 
     while (h > 0) {
@@ -338,18 +342,29 @@ export function blitRle8(surface, x, y, w, h, data, pal, palBase) {
         const count = cmd & 0x3f;
 
         if (op === 0x00) {
-            if (curY < surface.clipTop || curY >= surface.clipBottom) {
+            if (mode === 2) {
                 p += count;
-                dst += count;
-                curX += count;
+            }
+            if (curY < surface.clipTop || curY >= surface.clipBottom) {
+                if (mode !== 2) {
+                    p += count;
+                }
+                dst += count * step;
+                curX += count * step;
             } else {
                 for (let i = 0; i < count; i++) {
-                    const idx = data[p++];
+                    const idx = mode !== 2 ? data[p++] : 0;
                     if (curX >= surface.clipLeft && curX < surface.clipRight) {
-                        pixels[dst] = pal[palBase + idx];
+                        if (mode === 0) {
+                            pixels[dst] = palOrLut[base + idx];
+                        } else if (mode === 1) {
+                            pixels[dst] = (((palOrLut[base + idx] >> 1) & halfMask) + ((pixels[dst] >> 1) & halfMask)) & 0xffff;
+                        } else {
+                            pixels[dst] = palOrLut[base + pixels[dst]];
+                        }
                     }
-                    dst++;
-                    curX++;
+                    dst += step;
+                    curX += step;
                 }
             }
         } else if (op === 0x40) {
@@ -360,309 +375,53 @@ export function blitRle8(surface, x, y, w, h, data, pal, palBase) {
             h -= count;
             dst += count * pitch;
         } else {
-            dst += count;
-            curX += count;
+            dst += count * step;
+            curX += count * step;
         }
 
-        if (curX - x >= w) {
-            curX = x;
-            dst = dst - w + pitch;
+        if (flipX ? (curX < x) : (curX - x >= w)) {
+            curX = startX;
+            dst += rowStep;
             curY++;
             h--;
         }
     }
+}
+
+// BlitRle8 (editor: 406c80): the sprite's own palette, palBase selecting the row.
+export function blitRle8(surface, x, y, w, h, data, pal, palBase) {
+    blitRle8Core(surface, x, y, w, h, data, false, 0, pal, palBase);
 }
 
 // BlitRle8FlipX (editor: 407600): the same sprite drawn right to left.
 export function blitRle8FlipX(surface, x, y, w, h, data, pal, palBase) {
-    if (x + w <= surface.clipLeft || x >= surface.clipRight || y + h <= surface.clipTop || y >= surface.clipBottom) {
-        return;
-    }
-    const pixels = surface.pixels;
-    const pitch = surface.pitch;
-    let curY = y;
-    let curX = x + w - 1;
-    let dst = y * pitch + curX;
-    let p = 0;
-
-    while (h > 0) {
-        if (p >= data.length) {
-            return;
-        }
-        const cmd = data[p++];
-        const op = cmd & 0xc0;
-        const count = cmd & 0x3f;
-
-        if (op === 0x00) {
-            if (curY < surface.clipTop || curY >= surface.clipBottom) {
-                p += count;
-                dst -= count;
-                curX -= count;
-            } else {
-                for (let i = 0; i < count; i++) {
-                    const idx = data[p++];
-                    if (curX >= surface.clipLeft && curX < surface.clipRight) {
-                        pixels[dst] = pal[palBase + idx];
-                    }
-                    dst--;
-                    curX--;
-                }
-            }
-        } else if (op === 0x40) {
-            curY += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst += count * pitch;
-        } else {
-            dst -= count;
-            curX -= count;
-        }
-
-        if (curX < x) {
-            curX = x + w - 1;
-            dst = dst + w + pitch;
-            curY++;
-            h--;
-        }
-    }
+    blitRle8Core(surface, x, y, w, h, data, true, 0, pal, palBase);
 }
 
 // BlitRle8Blend (editor: 406ec0): the sprite's colour and the background each halved.
 export function blitRle8Blend(surface, x, y, w, h, data, pal, palBase) {
-    if (x + w <= surface.clipLeft || x >= surface.clipRight || y + h <= surface.clipTop || y >= surface.clipBottom) {
-        return;
-    }
-    const pixels = surface.pixels;
-    const pitch = surface.pitch;
-    const halfMask = gfx.halfMask;
-    let curY = y;
-    let curX = x;
-    let dst = y * pitch + x;
-    let p = 0;
-
-    while (h > 0) {
-        if (p >= data.length) {
-            return;
-        }
-        const cmd = data[p++];
-        const op = cmd & 0xc0;
-        const count = cmd & 0x3f;
-
-        if (op === 0x00) {
-            if (curY < surface.clipTop || curY >= surface.clipBottom) {
-                p += count;
-                dst += count;
-                curX += count;
-            } else {
-                for (let i = 0; i < count; i++) {
-                    const idx = data[p++];
-                    if (curX >= surface.clipLeft && curX < surface.clipRight) {
-                        pixels[dst] = (((pal[palBase + idx] >> 1) & halfMask) + ((pixels[dst] >> 1) & halfMask)) & 0xffff;
-                    }
-                    dst++;
-                    curX++;
-                }
-            }
-        } else if (op === 0x40) {
-            curY += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst += count * pitch;
-        } else {
-            dst += count;
-            curX += count;
-        }
-
-        if (curX - x >= w) {
-            curX = x;
-            dst = dst - w + pitch;
-            curY++;
-            h--;
-        }
-    }
+    blitRle8Core(surface, x, y, w, h, data, false, 1, pal, palBase);
 }
 
 // BlitRle8BlendFlipX (editor: 407860)
 export function blitRle8BlendFlipX(surface, x, y, w, h, data, pal, palBase) {
-    if (x + w <= surface.clipLeft || x >= surface.clipRight || y + h <= surface.clipTop || y >= surface.clipBottom) {
-        return;
-    }
-    const pixels = surface.pixels;
-    const pitch = surface.pitch;
-    const halfMask = gfx.halfMask;
-    let curY = y;
-    let curX = x + w - 1;
-    let dst = y * pitch + curX;
-    let p = 0;
-
-    while (h > 0) {
-        if (p >= data.length) {
-            return;
-        }
-        const cmd = data[p++];
-        const op = cmd & 0xc0;
-        const count = cmd & 0x3f;
-
-        if (op === 0x00) {
-            if (curY < surface.clipTop || curY >= surface.clipBottom) {
-                p += count;
-                dst -= count;
-                curX -= count;
-            } else {
-                for (let i = 0; i < count; i++) {
-                    const idx = data[p++];
-                    if (curX >= surface.clipLeft && curX < surface.clipRight) {
-                        pixels[dst] = (((pal[palBase + idx] >> 1) & halfMask) + ((pixels[dst] >> 1) & halfMask)) & 0xffff;
-                    }
-                    dst--;
-                    curX--;
-                }
-            }
-        } else if (op === 0x40) {
-            curY += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst += count * pitch;
-        } else {
-            dst -= count;
-            curX -= count;
-        }
-
-        if (curX < x) {
-            curX = x + w - 1;
-            dst = dst + w + pitch;
-            curY++;
-            h--;
-        }
-    }
+    blitRle8Core(surface, x, y, w, h, data, true, 1, pal, palBase);
 }
 
 // BlitRle8Bright (editor: 4070f0): the sprite's shape darkens the background to blevel
 // sixteenths through the brightness lookup; the sprite's own colours are not read.
 export function blitRle8Bright(surface, x, y, w, h, data, blevel) {
-    if (x + w <= surface.clipLeft || x >= surface.clipRight || y + h <= surface.clipTop || y >= surface.clipBottom) {
-        return;
-    }
-    const pixels = surface.pixels;
-    const pitch = surface.pitch;
-    const lut = gfx.brightLut;
-    const lutBase = blevel * BRIGHT_STRIDE;
-    let curY = y;
-    let curX = x;
-    let dst = y * pitch + x;
-    let p = 0;
-
-    while (h > 0) {
-        if (p >= data.length) {
-            return;
-        }
-        const cmd = data[p++];
-        const op = cmd & 0xc0;
-        const count = cmd & 0x3f;
-
-        if (op === 0x00) {
-            p += count;
-            if (curY < surface.clipTop || curY >= surface.clipBottom) {
-                dst += count;
-                curX += count;
-            } else {
-                for (let i = 0; i < count; i++) {
-                    if (curX >= surface.clipLeft && curX < surface.clipRight) {
-                        pixels[dst] = lut[lutBase + pixels[dst]];
-                    }
-                    dst++;
-                    curX++;
-                }
-            }
-        } else if (op === 0x40) {
-            curY += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst += count * pitch;
-        } else {
-            dst += count;
-            curX += count;
-        }
-
-        if (curX - x >= w) {
-            curX = x;
-            dst = dst - w + pitch;
-            curY++;
-            h--;
-        }
-    }
+    blitRle8Core(surface, x, y, w, h, data, false, 2, gfx.brightLut, blevel * BRIGHT_STRIDE);
 }
 
 // BlitRle8BrightFlipX (editor: 407ab0)
 export function blitRle8BrightFlipX(surface, x, y, w, h, data, blevel) {
-    if (x + w <= surface.clipLeft || x >= surface.clipRight || y + h <= surface.clipTop || y >= surface.clipBottom) {
-        return;
-    }
-    const pixels = surface.pixels;
-    const pitch = surface.pitch;
-    const lut = gfx.brightLut;
-    const lutBase = blevel * BRIGHT_STRIDE;
-    let curY = y;
-    let curX = x + w - 1;
-    let dst = y * pitch + curX;
-    let p = 0;
-
-    while (h > 0) {
-        if (p >= data.length) {
-            return;
-        }
-        const cmd = data[p++];
-        const op = cmd & 0xc0;
-        const count = cmd & 0x3f;
-
-        if (op === 0x00) {
-            p += count;
-            if (curY < surface.clipTop || curY >= surface.clipBottom) {
-                dst -= count;
-                curX -= count;
-            } else {
-                for (let i = 0; i < count; i++) {
-                    if (curX >= surface.clipLeft && curX < surface.clipRight) {
-                        pixels[dst] = lut[lutBase + pixels[dst]];
-                    }
-                    dst--;
-                    curX--;
-                }
-            }
-        } else if (op === 0x40) {
-            curY += count;
-            if (h <= count) {
-                return;
-            }
-            h -= count;
-            dst += count * pitch;
-        } else {
-            dst -= count;
-            curX -= count;
-        }
-
-        if (curX < x) {
-            curX = x + w - 1;
-            dst = dst + w + pitch;
-            curY++;
-            h--;
-        }
-    }
+    blitRle8Core(surface, x, y, w, h, data, true, 2, gfx.brightLut, blevel * BRIGHT_STRIDE);
 }
 
-// BlitRle8Shadow (editor: 407310): like BlitRle8Bright, but the sprite shears: every line moves
-// tilt / 65536 pixels sideways (its shadow lying on the ground). The shear starts at the
-// sprite's bottom line, shift_x being the offset of the last line, so the sprite leans away from
-// there line by line.
-export function blitRle8Shadow(surface, x, y, w, h, data, blevel, tilt) {
+// BlitRle8Shadow / BlitRle8ShadowFlipX (editor: 407310 / 407cf0): like BlitRle8Bright, but the
+// sprite shears: every line moves tilt / 65536 pixels sideways (its shadow lying on the ground).
+function blitRle8ShadowCore(surface, x, y, w, h, data, blevel, tilt, flipX) {
     const lut = gfx.brightLut;
     const lutBase = blevel * BRIGHT_STRIDE;
     let shiftX = Math.trunc((h * tilt) / 65536);
@@ -674,10 +433,13 @@ export function blitRle8Shadow(surface, x, y, w, h, data, blevel, tilt) {
     }
     const pixels = surface.pixels;
     const pitch = surface.pitch;
+    const step = flipX ? -1 : 1;
+    const startX = flipX ? (x + w - 1) : x;
+    const rowStep = (flipX ? w : -w) + pitch;
     let curY = y;
-    let curX = x;
+    let curX = startX;
     let frac = 0;
-    let dst = y * pitch + (x + shiftX);
+    let dst = y * pitch + (startX + shiftX);
     let p = 0;
 
     while (h > 0) {
@@ -691,16 +453,16 @@ export function blitRle8Shadow(surface, x, y, w, h, data, blevel, tilt) {
         if (op === 0x00) {
             p += count;
             if (curY < surface.clipTop || curY >= surface.clipBottom) {
-                dst += count;
-                curX += count;
+                dst += count * step;
+                curX += count * step;
             } else {
                 for (let i = 0; i < count; i++) {
                     const sx = curX + shiftX;
                     if (sx >= surface.clipLeft && sx < surface.clipRight) {
                         pixels[dst] = lut[lutBase + pixels[dst]];
                     }
-                    dst++;
-                    curX++;
+                    dst += step;
+                    curX += step;
                 }
             }
         } else if (op === 0x40) {
@@ -715,90 +477,29 @@ export function blitRle8Shadow(surface, x, y, w, h, data, blevel, tilt) {
             dst = dst + count * pitch - delta;
             h -= count;
         } else {
-            dst += count;
-            curX += count;
+            dst += count * step;
+            curX += count * step;
         }
 
-        if (curX - x >= w) {
+        if (flipX ? (curX < x) : (curX - x >= w)) {
             const sum = frac + tilt;
             const delta = sum >> 16;
             frac = sum - (delta << 16);
             shiftX -= delta;
-            curX = x;
-            dst = dst - w + pitch - delta;
+            curX = startX;
+            dst = dst + rowStep - delta;
             curY++;
             h--;
         }
     }
+}
+
+// BlitRle8Shadow (editor: 407310)
+export function blitRle8Shadow(surface, x, y, w, h, data, blevel, tilt) {
+    blitRle8ShadowCore(surface, x, y, w, h, data, blevel, tilt, false);
 }
 
 // BlitRle8ShadowFlipX (editor: 407cf0)
 export function blitRle8ShadowFlipX(surface, x, y, w, h, data, blevel, tilt) {
-    const lut = gfx.brightLut;
-    const lutBase = blevel * BRIGHT_STRIDE;
-    let shiftX = Math.trunc((h * tilt) / 65536);
-    const absShift = shiftX < 0 ? -shiftX : shiftX;
-
-    if (x - absShift >= surface.clipRight || x + absShift + w <= surface.clipLeft ||
-        y >= surface.clipBottom || y + h <= surface.clipTop) {
-        return;
-    }
-    const pixels = surface.pixels;
-    const pitch = surface.pitch;
-    let curY = y;
-    let curX = x + w - 1;
-    let frac = 0;
-    let dst = y * pitch + (curX + shiftX);
-    let p = 0;
-
-    while (h > 0) {
-        if (p >= data.length) {
-            return;
-        }
-        const cmd = data[p++];
-        const op = cmd & 0xc0;
-        const count = cmd & 0x3f;
-
-        if (op === 0x00) {
-            p += count;
-            if (curY < surface.clipTop || curY >= surface.clipBottom) {
-                dst -= count;
-                curX -= count;
-            } else {
-                for (let i = 0; i < count; i++) {
-                    const sx = curX + shiftX;
-                    if (sx >= surface.clipLeft && sx < surface.clipRight) {
-                        pixels[dst] = lut[lutBase + pixels[dst]];
-                    }
-                    dst--;
-                    curX--;
-                }
-            }
-        } else if (op === 0x40) {
-            curY += count;
-            if (h <= count) {
-                return;
-            }
-            const sum = frac + count * tilt;
-            const delta = sum >> 16;
-            frac = sum - (delta << 16);
-            shiftX -= delta;
-            dst = dst + count * pitch - delta;
-            h -= count;
-        } else {
-            dst -= count;
-            curX -= count;
-        }
-
-        if (curX < x) {
-            const sum = frac + tilt;
-            const delta = sum >> 16;
-            frac = sum - (delta << 16);
-            shiftX -= delta;
-            curX = x + w - 1;
-            dst = dst + w + pitch - delta;
-            curY++;
-            h--;
-        }
-    }
+    blitRle8ShadowCore(surface, x, y, w, h, data, blevel, tilt, true);
 }
