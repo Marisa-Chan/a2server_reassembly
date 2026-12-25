@@ -21,64 +21,67 @@ static bool IsEditableParamName(const char* param_name) {
 }
 
 // ============================================================================
-// CCheckManagerDlg (IDD 277)
+// CLogicItemManagerDlg (shared base for CCheckManagerDlg & CInstanceManagerDlg)
 // ============================================================================
 
-BEGIN_MESSAGE_MAP(CCheckManagerDlg, CDialog)
-    ON_BN_CLICKED(0x049C, &CCheckManagerDlg::OnAddCheck)
-    ON_BN_CLICKED(0x049D, &CCheckManagerDlg::OnRemoveCheck)
-    ON_CBN_EDITCHANGE(0x04AD, &CCheckManagerDlg::OnEditChangeCombo)
-    ON_LBN_SELCHANGE(0x0455, &CCheckManagerDlg::OnSelChangeTemplate)
-    ON_CBN_SELCHANGE(0x04AD, &CCheckManagerDlg::OnSelChangeCheck)
-    ON_BN_CLICKED(0x04C4, &CCheckManagerDlg::OnValidate)
-    ON_LBN_DBLCLK(0x0455, &CCheckManagerDlg::OnDblClkTemplate)
-    ON_CBN_DBLCLK(0x04AD, &CCheckManagerDlg::OnDblClkCheck)
+BEGIN_MESSAGE_MAP(CLogicItemManagerDlg, CDialog)
+    ON_BN_CLICKED(0x049C, &CLogicItemManagerDlg::OnAddItem)
+    ON_BN_CLICKED(0x049D, &CLogicItemManagerDlg::OnRemoveItem)
+    ON_CBN_EDITCHANGE(0x04AD, &CLogicItemManagerDlg::OnEditChangeCombo)
+    ON_LBN_SELCHANGE(0x0455, &CLogicItemManagerDlg::OnSelChangeTemplate)
+    ON_CBN_SELCHANGE(0x04AD, &CLogicItemManagerDlg::OnSelChangeItem)
+    ON_BN_CLICKED(0x04C4, &CLogicItemManagerDlg::OnValidate)
+    ON_LBN_DBLCLK(0x0455, &CLogicItemManagerDlg::OnDblClkTemplate)
+    ON_CBN_DBLCLK(0x04AD, &CLogicItemManagerDlg::OnDblClkItem)
 END_MESSAGE_MAP()
 
-// editor: 401000
-CCheckManagerDlg::CCheckManagerDlg(CWnd* parent)
-    : CDialog(277, parent)
+CLogicItemManagerDlg::CLogicItemManagerDlg(UINT dialog_id,
+                                           CArray<LogicItem*>& templates,
+                                           const char* kind_label,
+                                           CWnd* parent)
+    : CDialog(dialog_id, parent)
     , check_run_once(0)
     , combo_text("")
-    , checks_ptr(nullptr)
+    , items_ptr(nullptr)
     , map_ptr(nullptr)
     , initial_sel(-1)
     , group_id(0)
     , obj_id(0)
     , tile_x(0)
-    , tile_y(0) {
+    , tile_y(0)
+    , templates_ref(templates)
+    , kind_name(kind_label) {
 }
 
-// editor: 4010e0
-CCheckManagerDlg::~CCheckManagerDlg() {
+CLogicItemManagerDlg::~CLogicItemManagerDlg() {
 }
 
-// editor: 401150
-void CCheckManagerDlg::DoDataExchange(CDataExchange* pDX) {
+// editor: 401150 / 430c10
+void CLogicItemManagerDlg::DoDataExchange(CDataExchange* pDX) {
     CDialog::DoDataExchange(pDX);
     DDX_Control(pDX, 0x0455, this->list_templates);
-    DDX_Control(pDX, 0x04AD, this->combo_checks);
+    DDX_Control(pDX, 0x04AD, this->combo_items);
     DDX_Check(pDX, 0x0472, this->check_run_once);
     DDX_CBString(pDX, 0x04AD, this->combo_text);
 }
 
-// editor: 4011c0
-BOOL CCheckManagerDlg::OnInitDialog() {
+// editor: 4011c0 / 430c80
+BOOL CLogicItemManagerDlg::OnInitDialog() {
     CDialog::OnInitDialog();
 
-    for (int32_t i = 0; i < g_CheckTemplates.GetSize(); i++) {
-        LogicItem* tmpl = g_CheckTemplates[i];
+    for (int32_t i = 0; i < this->templates_ref.GetSize(); i++) {
+        LogicItem* tmpl = this->templates_ref[i];
         int32_t idx = this->list_templates.AddString(tmpl->name);
         this->list_templates.SetItemData(idx, static_cast<DWORD_PTR>(tmpl->type_id));
     }
 
-    this->combo_checks.LimitText(0x3F);
+    this->combo_items.LimitText(0x3F);
 
-    POSITION pos = this->checks_ptr->GetHeadPosition();
+    POSITION pos = this->items_ptr->GetHeadPosition();
     int32_t list_idx = 0;
     while (pos != nullptr) {
-        LogicItem* item = this->checks_ptr->GetNext(pos);
-        int32_t cb_idx = this->combo_checks.AddString(item->name);
+        LogicItem* item = this->items_ptr->GetNext(pos);
+        int32_t cb_idx = this->combo_items.AddString(item->name);
 
         if (list_idx == this->initial_sel) {
             this->current.type_id = item->type_id;
@@ -102,7 +105,7 @@ BOOL CCheckManagerDlg::OnInitDialog() {
             }
         }
 
-        this->combo_checks.SetItemData(cb_idx, static_cast<DWORD_PTR>(item->type_id));
+        this->combo_items.SetItemData(cb_idx, static_cast<DWORD_PTR>(item->type_id));
         list_idx++;
     }
 
@@ -110,24 +113,24 @@ BOOL CCheckManagerDlg::OnInitDialog() {
     this->UpdateData(FALSE);
 
     if (this->initial_sel != -1) {
-        this->combo_checks.SetCurSel(this->initial_sel);
+        this->combo_items.SetCurSel(this->initial_sel);
     }
 
     return TRUE;
 }
 
-// editor: 4014c0
-void CCheckManagerDlg::OnOK() {
+// editor: 4014c0 / 430f80
+void CLogicItemManagerDlg::OnOK() {
     this->UpdateData(TRUE);
 
-    POSITION pos = this->checks_ptr->GetHeadPosition();
+    POSITION pos = this->items_ptr->GetHeadPosition();
     int32_t idx = 0;
     while (pos != nullptr) {
-        LogicItem* item = this->checks_ptr->GetNext(pos);
+        LogicItem* item = this->items_ptr->GetNext(pos);
         if (item->id == this->current.id) {
             strcpy(item->name, this->current.name);
-            this->combo_checks.DeleteString(idx);
-            this->combo_checks.InsertString(idx, this->current.name);
+            this->combo_items.DeleteString(idx);
+            this->combo_items.InsertString(idx, this->current.name);
 
             for (int32_t slot = 0; slot < 10; slot++) {
                 CString label;
@@ -149,8 +152,8 @@ void CCheckManagerDlg::OnOK() {
     CDialog::OnOK();
 }
 
-// editor: 4016a0
-void CCheckManagerDlg::OnAddCheck() {
+// editor: 4016a0 / 4314e0
+void CLogicItemManagerDlg::OnAddItem() {
     this->UpdateData(TRUE);
     strcpy(this->current.name, static_cast<const char*>(this->combo_text));
 
@@ -169,69 +172,69 @@ void CCheckManagerDlg::OnAddCheck() {
     }
 
     this->current.run_once = this->check_run_once;
-    if (this->checks_ptr->GetCount() < 1) {
+    if (this->items_ptr->GetCount() < 1) {
         this->current.id = 1;
     } else {
-        this->current.id = this->checks_ptr->GetTail()->id + 1;
+        this->current.id = this->items_ptr->GetTail()->id + 1;
     }
 
     LogicItem* copy = new LogicItem(this->current);
-    this->checks_ptr->AddTail(copy);
+    this->items_ptr->AddTail(copy);
 
-    this->combo_checks.ResetContent();
+    this->combo_items.ResetContent();
     int32_t count = 0;
-    POSITION pos = this->checks_ptr->GetHeadPosition();
+    POSITION pos = this->items_ptr->GetHeadPosition();
     while (pos != nullptr) {
-        LogicItem* item = this->checks_ptr->GetNext(pos);
-        int32_t cb_idx = this->combo_checks.AddString(item->name);
-        this->combo_checks.SetItemData(cb_idx, static_cast<DWORD_PTR>(item->type_id));
+        LogicItem* item = this->items_ptr->GetNext(pos);
+        int32_t cb_idx = this->combo_items.AddString(item->name);
+        this->combo_items.SetItemData(cb_idx, static_cast<DWORD_PTR>(item->type_id));
         count++;
     }
 
     this->UpdateData(FALSE);
-    this->combo_checks.SetCurSel(count - 1);
+    this->combo_items.SetCurSel(count - 1);
 }
 
-// editor: 401970
-void CCheckManagerDlg::OnRemoveCheck() {
-    int32_t cur_sel = this->combo_checks.GetCurSel();
+// editor: 401970 / 431d00
+void CLogicItemManagerDlg::OnRemoveItem() {
+    int32_t cur_sel = this->combo_items.GetCurSel();
     this->UpdateData(TRUE);
 
-    POSITION pos = this->checks_ptr->GetHeadPosition();
+    POSITION pos = this->items_ptr->GetHeadPosition();
     int32_t idx = 0;
     while (pos != nullptr) {
         POSITION cur_pos = pos;
-        LogicItem* item = this->checks_ptr->GetNext(pos);
+        LogicItem* item = this->items_ptr->GetNext(pos);
         if (item->id == this->current.id) {
-            this->checks_ptr->RemoveAt(cur_pos);
+            this->items_ptr->RemoveAt(cur_pos);
             delete item;
-            this->combo_checks.DeleteString(idx);
+            this->combo_items.DeleteString(idx);
         }
         idx++;
     }
 
     this->UpdateData(FALSE);
     if (cur_sel > 0) {
-        this->combo_checks.SetCurSel(cur_sel - 1);
+        this->combo_items.SetCurSel(cur_sel - 1);
     }
-    this->OnSelChangeCheck();
+    this->OnSelChangeItem();
 }
 
 // editor: 431cc0
-void CCheckManagerDlg::OnEditChangeCombo() {
+void CLogicItemManagerDlg::OnEditChangeCombo() {
     this->UpdateData(TRUE);
     strcpy(this->current.name, static_cast<const char*>(this->combo_text));
 }
 
-// editor: 401ab0
-void CCheckManagerDlg::OnSelChangeTemplate() {
+// editor: 401ab0 / 431140
+void CLogicItemManagerDlg::OnSelChangeTemplate() {
     for (int32_t slot = 0; slot < 10; slot++) {
         this->SetDlgItemTextA(0x45B + slot, "");
         this->SetDlgItemTextA(0x467 + slot, "");
     }
 
     int32_t sel = this->list_templates.GetCurSel();
-    LogicItem* tmpl = g_CheckTemplates[sel];
+    LogicItem* tmpl = this->templates_ref[sel];
     this->current.type_id = tmpl->type_id;
     strcpy(this->current.name, tmpl->name);
 
@@ -275,19 +278,19 @@ void CCheckManagerDlg::OnSelChangeTemplate() {
     this->UpdateData(FALSE);
 }
 
-// editor: 401e40
-void CCheckManagerDlg::OnSelChangeCheck() {
-    int32_t sel = this->combo_checks.GetCurSel();
+// editor: 401e40 / 4317a0
+void CLogicItemManagerDlg::OnSelChangeItem() {
+    int32_t sel = this->combo_items.GetCurSel();
     this->UpdateData(TRUE);
 
-    POSITION pos = this->checks_ptr->GetHeadPosition();
+    POSITION pos = this->items_ptr->GetHeadPosition();
     int32_t idx = 0;
     while (pos != nullptr) {
-        LogicItem* item = this->checks_ptr->GetNext(pos);
+        LogicItem* item = this->items_ptr->GetNext(pos);
         if (item->id == this->current.id) {
             strcpy(item->name, this->current.name);
-            this->combo_checks.DeleteString(idx);
-            this->combo_checks.InsertString(idx, this->current.name);
+            this->combo_items.DeleteString(idx);
+            this->combo_items.InsertString(idx, this->current.name);
 
             for (int32_t slot = 0; slot < 10; slot++) {
                 CString label;
@@ -312,10 +315,10 @@ void CCheckManagerDlg::OnSelChangeCheck() {
         this->SetDlgItemTextA(0x467 + slot, "");
     }
 
-    pos = this->checks_ptr->GetHeadPosition();
+    pos = this->items_ptr->GetHeadPosition();
     idx = 0;
     while (pos != nullptr) {
-        LogicItem* item = this->checks_ptr->GetNext(pos);
+        LogicItem* item = this->items_ptr->GetNext(pos);
         if (idx == sel) {
             this->current.type_id = item->type_id;
             this->current.id = item->id;
@@ -343,10 +346,10 @@ void CCheckManagerDlg::OnSelChangeCheck() {
     }
 
     this->UpdateData(FALSE);
-    this->combo_checks.SetCurSel(sel);
+    this->combo_items.SetCurSel(sel);
 
-    for (int32_t t = 0; t < g_CheckTemplates.GetSize(); t++) {
-        LogicItem* tmpl = g_CheckTemplates[t];
+    for (int32_t t = 0; t < this->templates_ref.GetSize(); t++) {
+        LogicItem* tmpl = this->templates_ref[t];
         if (tmpl->type_id == this->current.type_id &&
             this->current.param_types[0] == tmpl->param_types[0] &&
             (this->current.param_types[0] != 7 || this->current.values[0] == tmpl->values[0])) {
@@ -355,19 +358,19 @@ void CCheckManagerDlg::OnSelChangeCheck() {
     }
 }
 
-// editor: 402360
-void CCheckManagerDlg::OnValidate() {
+// editor: 402360 / 431e40
+void CLogicItemManagerDlg::OnValidate() {
     int32_t err_count = 0;
     char msg[256];
 
-    POSITION pos = this->checks_ptr->GetHeadPosition();
+    POSITION pos = this->items_ptr->GetHeadPosition();
     while (pos != nullptr) {
-        LogicItem* item = this->checks_ptr->GetNext(pos);
+        LogicItem* item = this->items_ptr->GetNext(pos);
         for (int32_t p = 0; p < 10; p++) {
             if ((item->param_types[p] == 4 || item->param_types[p] == 9) &&
                 item->values[p] < 10000 &&
                 this->map_ptr->FindObjectById(static_cast<uint32_t>(item->values[p])) == nullptr) {
-                sprintf(msg, "Error: Unresolved unit ID=%d in check [%s]", item->values[p], item->name);
+                sprintf(msg, "Error: Unresolved unit ID=%d in %s [%s]", item->values[p], this->kind_name, item->name);
                 AfxMessageBox(msg, MB_ICONHAND, 0);
                 err_count++;
             }
@@ -378,387 +381,32 @@ void CCheckManagerDlg::OnValidate() {
     AfxMessageBox(msg, 0, 0);
 }
 
-// editor: 402450
-void CCheckManagerDlg::OnDblClkTemplate() {
-    this->OnAddCheck();
+// editor: 402450 / 431f30
+void CLogicItemManagerDlg::OnDblClkTemplate() {
+    this->OnAddItem();
 }
 
-// editor: 402460
-void CCheckManagerDlg::OnDblClkCheck() {
-    this->OnRemoveCheck();
+// editor: 402460 / 431f40
+void CLogicItemManagerDlg::OnDblClkItem() {
+    this->OnRemoveItem();
 }
 
-// ============================================================================
-// CInstanceManagerDlg (IDD 272)
-// ============================================================================
+// editor: 401000
+CCheckManagerDlg::CCheckManagerDlg(CWnd* parent)
+    : CLogicItemManagerDlg(277, g_CheckTemplates, "check", parent) {
+}
 
-BEGIN_MESSAGE_MAP(CInstanceManagerDlg, CDialog)
-    ON_LBN_SELCHANGE(0x0455, &CInstanceManagerDlg::OnSelChangeTemplate)
-    ON_BN_CLICKED(0x049C, &CInstanceManagerDlg::OnAddInstance)
-    ON_CBN_SELCHANGE(0x04AD, &CInstanceManagerDlg::OnSelChangeInstance)
-    ON_CBN_EDITCHANGE(0x04AD, &CInstanceManagerDlg::OnEditChangeCombo)
-    ON_BN_CLICKED(0x049D, &CInstanceManagerDlg::OnRemoveInstance)
-    ON_BN_CLICKED(0x04C4, &CInstanceManagerDlg::OnValidate)
-    ON_LBN_DBLCLK(0x0455, &CInstanceManagerDlg::OnDblClkTemplate)
-    ON_CBN_DBLCLK(0x04AD, &CInstanceManagerDlg::OnDblClkInstance)
-END_MESSAGE_MAP()
+// editor: 4010e0
+CCheckManagerDlg::~CCheckManagerDlg() {
+}
 
 // editor: 430b30
 CInstanceManagerDlg::CInstanceManagerDlg(CWnd* parent)
-    : CDialog(272, parent)
-    , check_run_once(0)
-    , combo_text("")
-    , instances_ptr(nullptr)
-    , map_ptr(nullptr)
-    , initial_sel(-1)
-    , group_id(0)
-    , obj_id(0)
-    , tile_x(0)
-    , tile_y(0) {
+    : CLogicItemManagerDlg(272, g_InstantTemplates, "instance", parent) {
 }
 
 // editor: 4159a0
 CInstanceManagerDlg::~CInstanceManagerDlg() {
-}
-
-// editor: 430c10
-void CInstanceManagerDlg::DoDataExchange(CDataExchange* pDX) {
-    CDialog::DoDataExchange(pDX);
-    DDX_Control(pDX, 0x04AD, this->combo_instances);
-    DDX_Control(pDX, 0x0455, this->list_templates);
-    DDX_Check(pDX, 0x0472, this->check_run_once);
-    DDX_CBString(pDX, 0x04AD, this->combo_text);
-}
-
-// editor: 430c80
-BOOL CInstanceManagerDlg::OnInitDialog() {
-    CDialog::OnInitDialog();
-
-    for (int32_t i = 0; i < g_InstantTemplates.GetSize(); i++) {
-        LogicItem* tmpl = g_InstantTemplates[i];
-        int32_t idx = this->list_templates.AddString(tmpl->name);
-        this->list_templates.SetItemData(idx, static_cast<DWORD_PTR>(tmpl->type_id));
-    }
-
-    this->combo_instances.LimitText(0x3F);
-
-    POSITION pos = this->instances_ptr->GetHeadPosition();
-    int32_t list_idx = 0;
-    while (pos != nullptr) {
-        LogicItem* item = this->instances_ptr->GetNext(pos);
-        int32_t cb_idx = this->combo_instances.AddString(item->name);
-
-        if (list_idx == this->initial_sel) {
-            this->current.type_id = item->type_id;
-            this->current.id = item->id;
-            this->current.run_once = item->run_once;
-            strcpy(this->current.name, item->name);
-
-            int32_t ctrl_id = 0x45B;
-            for (int32_t p = 0; p < 10; p++) {
-                strcpy(this->current.param_names[p], item->param_names[p]);
-                this->current.param_types[p] = item->param_types[p];
-                this->current.values[p] = item->values[p];
-
-                if (IsEditableParamName(item->param_names[p])) {
-                    this->SetDlgItemTextA(ctrl_id, item->param_names[p]);
-                    char num_buf[32];
-                    _itoa(item->values[p], num_buf, 10);
-                    this->SetDlgItemTextA(ctrl_id + 12, num_buf);
-                    ctrl_id++;
-                }
-            }
-        }
-
-        this->combo_instances.SetItemData(cb_idx, static_cast<DWORD_PTR>(item->type_id));
-        list_idx++;
-    }
-
-    this->check_run_once = this->current.run_once;
-    this->UpdateData(FALSE);
-
-    if (this->initial_sel != -1) {
-        this->combo_instances.SetCurSel(this->initial_sel);
-    }
-
-    return TRUE;
-}
-
-// editor: 430f80
-void CInstanceManagerDlg::OnOK() {
-    this->UpdateData(TRUE);
-
-    LogicItem* found = nullptr;
-    POSITION pos = this->instances_ptr->GetHeadPosition();
-    if (pos != nullptr) {
-        found = this->instances_ptr->GetNext(pos);
-        int32_t count = this->instances_ptr->GetCount();
-        for (int32_t i = 0; i < count - 1; i++) {
-            if (found->id == this->current.id) {
-                break;
-            }
-            found = this->instances_ptr->GetNext(pos);
-        }
-    }
-
-    if (found != nullptr && found->id == this->current.id) {
-        strcpy(found->name, this->current.name);
-
-        for (int32_t slot = 0; slot < 10; slot++) {
-            CString label;
-            CString val_str;
-            this->GetDlgItemTextA(0x45B + slot, label);
-            this->GetDlgItemTextA(0x467 + slot, val_str);
-
-            for (int32_t p = 0; p < 10; p++) {
-                if (CString(this->current.param_names[p]) == label) {
-                    found->values[p] = atoi(static_cast<const char*>(val_str));
-                }
-            }
-        }
-        found->run_once = this->check_run_once;
-    }
-
-    CDialog::OnOK();
-}
-
-// editor: 431140
-void CInstanceManagerDlg::OnSelChangeTemplate() {
-    for (int32_t slot = 0; slot < 10; slot++) {
-        this->SetDlgItemTextA(0x45B + slot, "");
-        this->SetDlgItemTextA(0x467 + slot, "");
-    }
-
-    int32_t sel = this->list_templates.GetCurSel();
-    LogicItem* tmpl = g_InstantTemplates[sel];
-    this->current.type_id = tmpl->type_id;
-    strcpy(this->current.name, tmpl->name);
-
-    int32_t val_ctrl = 0x467;
-    char buf[256];
-    for (int32_t p = 0; p < 10; p++) {
-        strcpy(this->current.param_names[p], tmpl->param_names[p]);
-        this->current.param_types[p] = tmpl->param_types[p];
-        this->current.values[p] = tmpl->values[p];
-
-        if (IsEditableParamName(tmpl->param_names[p])) {
-            this->SetDlgItemTextA(val_ctrl - 12, tmpl->param_names[p]);
-            _itoa(tmpl->values[p], buf, 10);
-            this->SetDlgItemTextA(val_ctrl, buf);
-
-            int32_t ptype = tmpl->param_types[p];
-            if (ptype == 2) {
-                _itoa(this->group_id, buf, 10);
-                this->SetDlgItemTextA(val_ctrl, buf);
-            }
-            if (ptype == 4 || ptype == 9) {
-                _itoa(static_cast<int32_t>(this->obj_id), buf, 10);
-                this->SetDlgItemTextA(val_ctrl, buf);
-            }
-            if (ptype == 5) {
-                _itoa(static_cast<int32_t>(this->tile_x), buf, 10);
-                this->SetDlgItemTextA(val_ctrl, buf);
-            }
-            if (ptype == 6) {
-                _itoa(this->tile_y, buf, 10);
-                this->SetDlgItemTextA(val_ctrl, buf);
-            }
-            val_ctrl++;
-        }
-    }
-
-    CString tmpl_text;
-    this->list_templates.GetText(sel, tmpl_text);
-    this->combo_text = tmpl_text;
-    this->check_run_once = 1;
-    this->UpdateData(FALSE);
-}
-
-// editor: 4314e0
-void CInstanceManagerDlg::OnAddInstance() {
-    this->UpdateData(TRUE);
-    strcpy(this->current.name, static_cast<const char*>(this->combo_text));
-
-    for (int32_t slot = 0; slot < 10; slot++) {
-        CString label;
-        CString val_str;
-        this->GetDlgItemTextA(0x45B + slot, label);
-        this->GetDlgItemTextA(0x467 + slot, val_str);
-
-        for (int32_t p = 0; p < 10; p++) {
-            if (IsEditableParamName(this->current.param_names[p]) &&
-                CString(this->current.param_names[p]) == label) {
-                this->current.values[p] = atoi(static_cast<const char*>(val_str));
-            }
-        }
-    }
-
-    this->current.run_once = this->check_run_once;
-    if (this->instances_ptr->GetCount() < 1) {
-        this->current.id = 1;
-    } else {
-        this->current.id = this->instances_ptr->GetTail()->id + 1;
-    }
-
-    LogicItem* copy = new LogicItem(this->current);
-    this->instances_ptr->AddTail(copy);
-
-    this->combo_instances.ResetContent();
-    int32_t count = 0;
-    POSITION pos = this->instances_ptr->GetHeadPosition();
-    while (pos != nullptr) {
-        LogicItem* item = this->instances_ptr->GetNext(pos);
-        int32_t cb_idx = this->combo_instances.AddString(item->name);
-        this->combo_instances.SetItemData(cb_idx, static_cast<DWORD_PTR>(item->type_id));
-        count++;
-    }
-
-    this->UpdateData(FALSE);
-    this->combo_instances.SetCurSel(count - 1);
-}
-
-// editor: 4317a0
-void CInstanceManagerDlg::OnSelChangeInstance() {
-    int32_t sel = this->combo_instances.GetCurSel();
-    this->UpdateData(TRUE);
-
-    POSITION pos = this->instances_ptr->GetHeadPosition();
-    int32_t idx = 0;
-    while (pos != nullptr) {
-        LogicItem* item = this->instances_ptr->GetNext(pos);
-        if (item->id == this->current.id) {
-            strcpy(item->name, this->current.name);
-            this->combo_instances.DeleteString(idx);
-            this->combo_instances.InsertString(idx, this->current.name);
-
-            for (int32_t slot = 0; slot < 10; slot++) {
-                CString label;
-                CString val_str;
-                this->GetDlgItemTextA(0x45B + slot, label);
-                this->GetDlgItemTextA(0x467 + slot, val_str);
-
-                for (int32_t p = 0; p < 10; p++) {
-                    if (IsEditableParamName(this->current.param_names[p]) &&
-                        CString(this->current.param_names[p]) == label) {
-                        item->values[p] = atoi(static_cast<const char*>(val_str));
-                    }
-                }
-            }
-            item->run_once = this->check_run_once;
-        }
-        idx++;
-    }
-
-    for (int32_t slot = 0; slot < 10; slot++) {
-        this->SetDlgItemTextA(0x45B + slot, "");
-        this->SetDlgItemTextA(0x467 + slot, "");
-    }
-
-    pos = this->instances_ptr->GetHeadPosition();
-    idx = 0;
-    while (pos != nullptr) {
-        LogicItem* item = this->instances_ptr->GetNext(pos);
-        if (idx == sel) {
-            this->current.type_id = item->type_id;
-            this->current.id = item->id;
-            this->check_run_once = item->run_once;
-            this->current.run_once = item->run_once;
-            strcpy(this->current.name, item->name);
-            this->combo_text = item->name;
-
-            int32_t ctrl_id = 0x45B;
-            char buf[256];
-            for (int32_t p = 0; p < 10; p++) {
-                strcpy(this->current.param_names[p], item->param_names[p]);
-                this->current.param_types[p] = item->param_types[p];
-                this->current.values[p] = item->values[p];
-
-                if (IsEditableParamName(item->param_names[p])) {
-                    this->SetDlgItemTextA(ctrl_id, item->param_names[p]);
-                    _itoa(item->values[p], buf, 10);
-                    this->SetDlgItemTextA(ctrl_id + 12, buf);
-                    ctrl_id++;
-                }
-            }
-        }
-        idx++;
-    }
-
-    this->UpdateData(FALSE);
-    this->combo_instances.SetCurSel(sel);
-
-    for (int32_t t = 0; t < g_InstantTemplates.GetSize(); t++) {
-        LogicItem* tmpl = g_InstantTemplates[t];
-        if (tmpl->type_id == this->current.type_id &&
-            this->current.param_types[0] == tmpl->param_types[0] &&
-            (this->current.param_types[0] != 7 || this->current.values[0] == tmpl->values[0])) {
-            this->list_templates.SetCurSel(t);
-        }
-    }
-}
-
-// editor: 431cc0
-void CInstanceManagerDlg::OnEditChangeCombo() {
-    this->UpdateData(TRUE);
-    strcpy(this->current.name, static_cast<const char*>(this->combo_text));
-}
-
-// editor: 431d00
-void CInstanceManagerDlg::OnRemoveInstance() {
-    int32_t cur_sel = this->combo_instances.GetCurSel();
-    this->UpdateData(TRUE);
-
-    POSITION pos = this->instances_ptr->GetHeadPosition();
-    int32_t idx = 0;
-    while (pos != nullptr) {
-        POSITION cur_pos = pos;
-        LogicItem* item = this->instances_ptr->GetNext(pos);
-        if (item->id == this->current.id) {
-            this->instances_ptr->RemoveAt(cur_pos);
-            delete item;
-            this->combo_instances.DeleteString(idx);
-        }
-        idx++;
-    }
-
-    this->UpdateData(FALSE);
-    if (cur_sel > 0) {
-        this->combo_instances.SetCurSel(cur_sel - 1);
-    }
-    this->OnSelChangeInstance();
-}
-
-// editor: 431e40
-void CInstanceManagerDlg::OnValidate() {
-    int32_t err_count = 0;
-    char msg[256];
-
-    POSITION pos = this->instances_ptr->GetHeadPosition();
-    while (pos != nullptr) {
-        LogicItem* item = this->instances_ptr->GetNext(pos);
-        for (int32_t p = 0; p < 10; p++) {
-            if ((item->param_types[p] == 4 || item->param_types[p] == 9) &&
-                item->values[p] < 10000 &&
-                this->map_ptr->FindObjectById(static_cast<uint32_t>(item->values[p])) == nullptr) {
-                sprintf(msg, "Error: Unresolved unit ID=%d in instance [%s]", item->values[p], item->name);
-                AfxMessageBox(msg, MB_ICONHAND, 0);
-                err_count++;
-            }
-        }
-    }
-
-    sprintf(msg, "Done, %d errors found.", err_count);
-    AfxMessageBox(msg, 0, 0);
-}
-
-// editor: 431f30
-void CInstanceManagerDlg::OnDblClkTemplate() {
-    this->OnAddInstance();
-}
-
-// editor: 431f40
-void CInstanceManagerDlg::OnDblClkInstance() {
-    this->OnRemoveInstance();
 }
 
 // ============================================================================
@@ -1022,7 +670,7 @@ void CTriggersDlg::OnInstanceManager() {
     strcpy(this->current.name, static_cast<const char*>(this->trigger_name));
 
     CInstanceManagerDlg dlg;
-    dlg.instances_ptr = this->instances_ptr;
+    dlg.items_ptr = this->instances_ptr;
     dlg.map_ptr = this->map_ptr;
     dlg.initial_sel = this->list_instances.GetCurSel();
     dlg.tile_x = this->tile_x;
@@ -1118,7 +766,7 @@ void CTriggersDlg::OnCheckManager() {
     strcpy(this->current.name, static_cast<const char*>(this->trigger_name));
 
     CCheckManagerDlg dlg;
-    dlg.checks_ptr = this->checks_ptr;
+    dlg.items_ptr = this->checks_ptr;
     dlg.map_ptr = this->map_ptr;
     dlg.tile_x = this->tile_x;
     dlg.tile_y = this->tile_y;

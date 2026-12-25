@@ -6,78 +6,62 @@
 #include "editor/editor_mapdata.h"
 #include "editor/res/resource.h"
 
+// Base class shared by Check Manager (IDD 277) and Instance Manager (IDD 272)
+class CLogicItemManagerDlg : public CDialog {
+public:
+    CLogicItemManagerDlg(UINT dialog_id,
+                         CArray<LogicItem*>& templates,
+                         const char* kind_label,
+                         CWnd* parent = nullptr);
+    virtual ~CLogicItemManagerDlg();
+
+protected:
+    virtual void DoDataExchange(CDataExchange* pDX) override;
+    virtual BOOL OnInitDialog() override;
+    virtual void OnOK() override;
+
+    afx_msg void OnAddItem();
+    afx_msg void OnRemoveItem();
+    afx_msg void OnEditChangeCombo();
+    afx_msg void OnSelChangeTemplate();
+    afx_msg void OnSelChangeItem();
+    afx_msg void OnValidate();
+    afx_msg void OnDblClkTemplate();
+    afx_msg void OnDblClkItem();
+
+    DECLARE_MESSAGE_MAP()
+
+public:
+    CListBox list_templates;            // (IDC 0x455)
+    CComboBox combo_items;              // (IDC 0x4AD)
+    int32_t check_run_once;             // (IDC 0x472)
+    CString combo_text;                 // (IDC 0x4AD)
+    CList<LogicItem*, LogicItem*>* items_ptr;
+    MapData* map_ptr;
+    int32_t initial_sel;
+    int32_t group_id;
+    uint32_t obj_id;
+    uint32_t tile_x;
+    int32_t tile_y;
+    LogicItem current;
+
+protected:
+    CArray<LogicItem*>& templates_ref;
+    const char* kind_name;
+};
+
 // Check Manager dialog (IDD 277, vtable 4686f0)
-class CCheckManagerDlg : public CDialog {
+class CCheckManagerDlg : public CLogicItemManagerDlg {
 public:
     explicit CCheckManagerDlg(CWnd* parent = nullptr); // editor: 401000
     virtual ~CCheckManagerDlg(); // editor: 4010e0
-
-protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 401150
-    virtual BOOL OnInitDialog() override; // editor: 4011c0
-    virtual void OnOK() override; // editor: 4014c0
-
-    afx_msg void OnAddCheck(); // editor: 4016a0
-    afx_msg void OnRemoveCheck(); // editor: 401970
-    afx_msg void OnEditChangeCombo(); // editor: 431cc0
-    afx_msg void OnSelChangeTemplate(); // editor: 401ab0
-    afx_msg void OnSelChangeCheck(); // editor: 401e40
-    afx_msg void OnValidate(); // editor: 402360
-    afx_msg void OnDblClkTemplate(); // editor: 402450
-    afx_msg void OnDblClkCheck(); // editor: 402460
-
-    DECLARE_MESSAGE_MAP()
-
-public:
-    CListBox list_templates;            // +0x5C (IDC 0x455)
-    CComboBox combo_checks;             // +0x98 (IDC 0x4AD)
-    int32_t check_run_once;             // +0xD4 (IDC 0x472)
-    CString combo_text;                 // +0xD8 (IDC 0x4AD)
-    CList<LogicItem*, LogicItem*>* checks_ptr; // +0xDC
-    MapData* map_ptr;                   // +0xE0
-    int32_t initial_sel;                // +0xE4
-    int32_t group_id;                   // +0xE8
-    uint32_t obj_id;                    // +0xEC
-    uint32_t tile_x;                    // +0xF0
-    int32_t tile_y;                     // +0xF4
-    LogicItem current;                  // +0xF8..+0x413
 };
 
 // Instance Manager dialog (IDD 272, vtable 46b190)
-class CInstanceManagerDlg : public CDialog {
+class CInstanceManagerDlg : public CLogicItemManagerDlg {
 public:
     explicit CInstanceManagerDlg(CWnd* parent = nullptr); // editor: 430b30
     virtual ~CInstanceManagerDlg(); // editor: 4159a0
-
-protected:
-    virtual void DoDataExchange(CDataExchange* pDX) override; // editor: 430c10
-    virtual BOOL OnInitDialog() override; // editor: 430c80
-    virtual void OnOK() override; // editor: 430f80
-
-    afx_msg void OnSelChangeTemplate(); // editor: 431140
-    afx_msg void OnAddInstance(); // editor: 4314e0
-    afx_msg void OnSelChangeInstance(); // editor: 4317a0
-    afx_msg void OnEditChangeCombo(); // editor: 431cc0
-    afx_msg void OnRemoveInstance(); // editor: 431d00
-    afx_msg void OnValidate(); // editor: 431e40
-    afx_msg void OnDblClkTemplate(); // editor: 431f30
-    afx_msg void OnDblClkInstance(); // editor: 431f40
-
-    DECLARE_MESSAGE_MAP()
-
-public:
-    CComboBox combo_instances;          // +0x5C (IDC 0x4AD)
-    CListBox list_templates;            // +0x98 (IDC 0x455)
-    int32_t check_run_once;             // +0xD4 (IDC 0x472)
-    CString combo_text;                 // +0xD8 (IDC 0x4AD)
-    CList<LogicItem*, LogicItem*>* instances_ptr; // +0xDC
-    MapData* map_ptr;                   // +0xE0
-    int32_t initial_sel;                // +0xE4
-    int32_t group_id;                   // +0xE8
-    uint32_t obj_id;                    // +0xEC
-    uint32_t tile_x;                    // +0xF0
-    int32_t tile_y;                     // +0xF4
-    LogicItem current;                  // +0xF8..+0x413
 };
 
 // Triggers editor dialog (IDD 273, vtable 469998)
