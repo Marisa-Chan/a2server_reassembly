@@ -2406,33 +2406,7 @@ void CMapEditorView::OnMapInfo() {
             visited++;
             if (obj->IsKindOf(RUNTIME_CLASS(CUnit)) && obj->player != nullptr &&
                 obj->player->diplomacy.GetSize() > 0 && obj->player->diplomacy[0] == 1) {
-                CUnit* unit = static_cast<CUnit*>(obj);
-                if ((unit->unit_flags & 0x10) == 0) {
-                    for (int32_t i = 0; i < g_MonsterTemplates.GetSize(); ++i) {
-                        if (g_MonsterTemplates[i]->server_id == unit->server_id) {
-                            CString last = g_MonsterTemplates[i]->name.Right(1);
-                            char ch = last.IsEmpty() ? '\0' : last[0];
-                            if (ch < '1' || ch > '5') {
-                                unit_lvl = 1;
-                            } else {
-                                unit_lvl = ch - '0';
-                            }
-                        }
-                    }
-                } else {
-                    for (int32_t i = 0; i < g_HumanTemplates.GetSize(); ++i) {
-                        HumanTemplate* ht = g_HumanTemplates[i];
-                        if (ht->server_id == unit->server_id) {
-                            int32_t max_skill = ht->skills[0];
-                            for (int32_t s = 1; s < 5; ++s) {
-                                if (ht->skills[s] > max_skill) {
-                                    max_skill = ht->skills[s];
-                                }
-                            }
-                            unit_lvl = max_skill / 20;
-                        }
-                    }
-                }
+                unit_lvl = ComputeUnitDifficultyLevel(static_cast<CUnit*>(obj), unit_lvl);
                 if (unit_lvl > computed_level) {
                     computed_level = unit_lvl;
                 }

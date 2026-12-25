@@ -10,6 +10,7 @@
 
 #include "editor/editor_assets.h"
 #include "editor/editor_headless.h"
+#include "editor/editor_templates.h"
 #include "editor/editor_tile_tables.h"
 #include "file.h"
 
@@ -22,6 +23,34 @@ void RemoveEffectAtAndReindex(CArray<EffectData*, EffectData*>& effects, int32_t
             eff->sack_ptr->effect_indices[eff->item_idx] = static_cast<uint32_t>(i + 1);
         }
     }
+}
+
+int32_t ComputeUnitDifficultyLevel(const CUnit* unit, int32_t fallback_level) {
+    int32_t unit_lvl = fallback_level;
+    if ((unit->unit_flags & 0x10) == 0) {
+        for (int32_t m = 0; m < g_MonsterTemplates.GetSize(); ++m) {
+            MonsterTemplate* mt = g_MonsterTemplates[m];
+            if (mt->server_id == unit->server_id) {
+                CString last_ch = mt->name.Right(1);
+                char ch = last_ch.IsEmpty() ? '\0' : last_ch[0];
+                unit_lvl = (ch < '1' || ch > '5') ? 1 : (ch - '0');
+            }
+        }
+    } else {
+        for (int32_t h = 0; h < g_HumanTemplates.GetSize(); ++h) {
+            HumanTemplate* ht = g_HumanTemplates[h];
+            if (ht->server_id == unit->server_id) {
+                int32_t max_skill = ht->skills[0];
+                for (int32_t s = 1; s < 5; ++s) {
+                    if (ht->skills[s] > max_skill) {
+                        max_skill = ht->skills[s];
+                    }
+                }
+                unit_lvl = max_skill / 20;
+            }
+        }
+    }
+    return unit_lvl;
 }
 
 int32_t g_BrushRadius = 6;        // editor: 47d75c
@@ -1956,33 +1985,7 @@ void MapDataBase::SaveMap(const char* filename) {
 
                 ++num_units;
                 if (u->player->diplomacy[0] == 1) {
-                    if ((u->unit_flags & 0x10) == 0) {
-                        for (int32_t m = 0; m < g_MonsterTemplates.GetSize(); ++m) {
-                            MonsterTemplate* mt = g_MonsterTemplates[m];
-                            if (mt->server_id == u->server_id) {
-                                CString last_ch = mt->name.Right(1);
-                                char ch = last_ch.IsEmpty() ? '\0' : last_ch[0];
-                                if (ch < '1' || ch > '5') {
-                                    unit_lvl = 1;
-                                } else {
-                                    unit_lvl = ch - '0';
-                                }
-                            }
-                        }
-                    } else {
-                        for (int32_t h = 0; h < g_HumanTemplates.GetSize(); ++h) {
-                            HumanTemplate* ht = g_HumanTemplates[h];
-                            if (ht->server_id == u->server_id) {
-                                int32_t max_skill = ht->skills[0];
-                                for (int32_t s = 1; s < 5; ++s) {
-                                    if (ht->skills[s] > max_skill) {
-                                        max_skill = ht->skills[s];
-                                    }
-                                }
-                                unit_lvl = max_skill / 20;
-                            }
-                        }
-                    }
+                    unit_lvl = ComputeUnitDifficultyLevel(u, unit_lvl);
                     if (unit_lvl > this->level) {
                         this->level = unit_lvl;
                     }
