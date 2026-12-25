@@ -15,8 +15,11 @@ bool SQL_Init();
 void SQL_Close();
 bool SQL_CheckConnected();
 
+class CCharacter;
+
 std::string SQL_Escape(std::string string);
 std::string SQL_FormatBlob(const std::vector<uint8_t>& data);
+std::string SQL_BuildInsertCharacterQuery(uint32_t login_id, CCharacter& chr);
 
 std::string SQL_Error();
 

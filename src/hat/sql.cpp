@@ -354,11 +354,11 @@ void SQL_UpdateCirclesAndTreasures(bool force_backfill) {
     }
 }
 
-bool SQL_RecoverCharacter(uint32_t login_id, CCharacter& chr) {
+std::string SQL_BuildInsertCharacterQuery(uint32_t login_id, CCharacter& chr) {
     std::vector<uint8_t>& data_40A40A40 = chr.Section40A40A40.GetBuffer();
     std::vector<uint8_t>& data_55555555 = chr.Section55555555.GetBuffer();
 
-    std::string chr_query_update = Format(
+    return Format(
         "INSERT INTO `characters` ( "
         "`login_id`, `id1`, `id2`, `hat_id`, "
         "`unknown_value_1`, `unknown_value_2`, `unknown_value_3`, "
@@ -369,8 +369,9 @@ bool SQL_RecoverCharacter(uint32_t login_id, CCharacter& chr) {
         "`spells`, `active_spell`, `money`, "
         "`exp_fire_blade`, `exp_water_axe`, "
         "`exp_air_bludgeon`, `exp_earth_pike`, "
-        "`exp_astral_shooting`, `bag`, `dress`, "
-        "`sec_55555555`, `sec_40A40A40`, `retarded`) VALUES ( "
+        "`exp_astral_shooting`, `bag`, `dress`, `clantag`, "
+        "`sec_55555555`, `sec_40A40A40`, `retarded`, `deleted`, "
+        "`ascended`, `reclassed`, `points`) VALUES ( "
         "'%u', '%u', '%u', '%u', "
         "'%u', '%u', '%u', "
         "'%s', '%s', "
@@ -379,7 +380,7 @@ bool SQL_RecoverCharacter(uint32_t login_id, CCharacter& chr) {
         "'%u', '%u', '%u', '%u', "
         "'%u', '%u', '%u', "
         "'%u', '%u', '%u', '%u', '%u', "
-        "'%s', '%s', %s, %s, '0')",
+        "'%s', '%s', '%s', %s, %s, '0', '0', '0', '0', '0')",
         login_id, chr.Id1, chr.Id2, chr.HatId,
         chr.UnknownValue1, chr.UnknownValue2, chr.UnknownValue3,
         SQL_Escape(chr.Nick).c_str(), SQL_Escape(chr.Clan).c_str(),
@@ -390,12 +391,15 @@ bool SQL_RecoverCharacter(uint32_t login_id, CCharacter& chr) {
         chr.ExpFireBlade, chr.ExpWaterAxe,
         chr.ExpAirBludgeon, chr.ExpEarthPike,
         chr.ExpAstralShooting,
-        Login_SerializeItems(chr.Bag).c_str(), Login_SerializeItems(chr.Dress).c_str(),
+        Login_SerializeItems(chr.Bag).c_str(),
+        Login_SerializeItems(chr.Dress).c_str(),
+        SQL_Escape(chr.ClanTag).c_str(),
         SQL_FormatBlob(data_55555555).c_str(),
-        SQL_FormatBlob(data_40A40A40).c_str()
-    );
+        SQL_FormatBlob(data_40A40A40).c_str());
+}
 
-    return (SQL_Query(chr_query_update) == 0);
+bool SQL_RecoverCharacter(uint32_t login_id, CCharacter& chr) {
+    return (SQL_Query(SQL_BuildInsertCharacterQuery(login_id, chr)) == 0);
 }
 
 void SQL_UpdateTables() {

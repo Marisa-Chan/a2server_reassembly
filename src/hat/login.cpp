@@ -786,44 +786,7 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
                 // Query to insert character with all attributes
                 // (((NOTE: `ascended`/`reclassed` fields are not at the server. It's DB-only field so we can update it only
                 // when we receive character from the server (down below))). Here we just init it as 0.
-                chr_query_update = Format("INSERT INTO `characters` ( \
-                                                `login_id`, `id1`, `id2`, `hat_id`, \
-                                                `unknown_value_1`, `unknown_value_2`, `unknown_value_3`, \
-                                                `nick`, `clan`, \
-                                                `picture`, `body`, `reaction`, `mind`, `spirit`, \
-                                                `class`, `mainskill`, `flags`, `color`, \
-                                                `monsters_kills`, `players_kills`, `frags`, `deaths`, \
-                                                `spells`, `active_spell`, `money`, \
-                                                `exp_fire_blade`, `exp_water_axe`, \
-                                                `exp_air_bludgeon`, `exp_earth_pike`, \
-                                                `exp_astral_shooting`, `bag`, `dress`, `clantag`, \
-                                                `sec_55555555`, `sec_40A40A40`, `retarded`, `deleted`, \
-                                                `ascended`, `reclassed`,\
-                                                `points`) VALUES ( \
-                                                    '%u', '%u', '%u', '%u', \
-                                                    '%u', '%u', '%u', \
-                                                    '%s', '%s', \
-                                                    '%u', '%u', '%u', '%u', '%u', \
-                                                    '%u', '%u', '%u', '%u', \
-                                                    '%u', '%u', '%u', '%u', \
-                                                    '%u', '%u', '%u', \
-                                                    '%u', '%u', '%u', '%u', '%u', \
-                                                    '%s', '%s', '%s', %s, %s, '0', '0', '0', '0', '0')",
-                                                        login_id, chr.Id1, chr.Id2, chr.HatId,
-                                                        chr.UnknownValue1, chr.UnknownValue2, chr.UnknownValue3,
-                                                        SQL_Escape(chr.Nick).c_str(), SQL_Escape(chr.Clan).c_str(),
-                                                        chr.Picture, chr.Body, chr.Reaction, chr.Mind, chr.Spirit,
-                                                        chr.Sex, chr.MainSkill, chr.Flags, chr.Color,
-                                                        chr.MonstersKills, chr.PlayersKills, chr.Frags, chr.Deaths,
-                                                        chr.Spells, chr.ActiveSpell, chr.Money,
-                                                        chr.ExpFireBlade, chr.ExpWaterAxe,
-                                                        chr.ExpAirBludgeon, chr.ExpEarthPike,
-                                                        chr.ExpAstralShooting,
-                                                        Login_SerializeItems(chr.Bag).c_str(),
-                                                        Login_SerializeItems(chr.Dress).c_str(),
-                                                        SQL_Escape(chr.ClanTag).c_str(),
-                                                        SQL_FormatBlob(data_55555555).c_str(),
-                                                        SQL_FormatBlob(data_40A40A40).c_str());
+                chr_query_update = SQL_BuildInsertCharacterQuery(login_id, chr);
             }
             // create FLAG is false - update an existing character
             else
