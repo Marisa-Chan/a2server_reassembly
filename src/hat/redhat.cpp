@@ -245,23 +245,7 @@ bool H_Init(int argc, char* argv[])
 
     Net_Init();
 
-    try {
-        Printf(LOG_Info, "[thresholds] Loading thresholds\n");
-#include "thresholds.generated.h"
-        thresholds::thresholds.LoadFromContent(default_thresholds);
-
-        Printf(LOG_Info, "[thresholds] Saving thresholds for servers\n");
-        std::ofstream f_out("thresholds.cfg");
-        f_out.write(default_thresholds, strlen(default_thresholds));
-        if (!f_out) {
-            Printf(LOG_Error, "[thresholds] failed to write threshold settings to thresholds.cfg\n");
-            return false;
-        }
-        f_out.close();
-
-        Printf(LOG_Info, "[thresholds] Thresholds OK\n");
-    } catch(const thresholds::ParseException& e) {
-        Printf(LOG_Error, "Thresholds: %s\n", e.what());
+    if (!thresholds::LoadAndSaveDefaultThresholds("thresholds.cfg", true)) {
         return false;
     }
 

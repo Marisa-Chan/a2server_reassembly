@@ -164,30 +164,16 @@ bool HatRunner::Initialize(std::string* error_out) {
         return false;
     }
 
-    try {
-        Printf(LOG_Info, "[thresholds] Loading thresholds\n");
-#include "thresholds.generated.h"
-        thresholds::thresholds.LoadFromContent(default_thresholds);
-
-        std::string thresholds_out = Config::BaseDir.empty()
-            ? "thresholds.cfg"
-            : (std::filesystem::path(Config::BaseDir) / "thresholds.cfg").lexically_normal().string();
-        Printf(LOG_Info, "[thresholds] Saving thresholds for servers to %s\n", thresholds_out.c_str());
-        std::ofstream f_out(thresholds_out.c_str());
-        f_out.write(default_thresholds, static_cast<std::streamsize>(std::strlen(default_thresholds)));
-        if (!f_out) {
-            Printf(LOG_Warning, "[thresholds] Warning: failed to write %s\n", thresholds_out.c_str());
-        }
-        f_out.close();
-
-        Printf(LOG_Info, "[thresholds] Thresholds OK\n");
-    } catch (const thresholds::ParseException& e) {
-        Printf(LOG_Error, "Thresholds: %s\n", e.what());
+    std::string thresholds_out = Config::BaseDir.empty()
+        ? "thresholds.cfg"
+        : (std::filesystem::path(Config::BaseDir) / "thresholds.cfg").lexically_normal().string();
+    std::string thresholds_err;
+    if (!thresholds::LoadAndSaveDefaultThresholds(thresholds_out, false, &thresholds_err)) {
         Net_Quit();
         SQL_Close();
         SetHatLogCallback(nullptr, true);
         if (error_out != nullptr) {
-            *error_out = std::string("Thresholds parse error: ") + e.what();
+            *error_out = thresholds_err;
         }
         return false;
     }
