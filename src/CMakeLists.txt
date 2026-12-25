@@ -292,6 +292,7 @@ if(WIN32)
     ${REPO_LIB_DIR}/lodepng.cpp
     patch/antiinvis.cpp
     patch/circle.cpp
+    patch/auto_updater.cpp
     patch/client_config.cpp
     patch/config_new.cpp
     patch/crash_filter.cpp
