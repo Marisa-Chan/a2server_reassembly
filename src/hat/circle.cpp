@@ -11,23 +11,7 @@
 namespace circle {
 
 int Circle(const CCharacter& chr) {
-    if (chr.Nick.empty()) {
-        return 0;
-    }
-
-    char maybe_circle = chr.Nick[0];
-    if (IsSolo(chr)) {
-        if (chr.Nick.size() < 2) {
-            return 0;
-        }
-        maybe_circle = chr.Nick[1];
-    }
-
-    if ('1' <= maybe_circle && maybe_circle <= static_cast<char>('0' + kMaxCircle)) {
-        return maybe_circle - '0';
-    }
-
-    return 0;
+    return char_tags::CircleFromName(chr.Nick);
 }
 
 bool IsCompleted(const CCharacter& chr, int circle_number) {

@@ -5,6 +5,7 @@
 // replacing orders at click time.
 
 #include "solo.h"
+#include "core/char_tags.h"
 
 #include "../director.h"
 #include "../game_app.h"
@@ -59,24 +60,24 @@ void RefreshPlayerInventory(Unit* unit)
 // Characters with `@` as the first letter of the name are in the solo mode.
 bool IsIronPlayer(const Unit* unit)
 {
-    return unit != nullptr && !unit->name.empty() && unit->name[0] == '@';
+    return unit != nullptr && char_tags::IsIronManName(unit->name);
 }
 
 bool IsPurePlayer(const Unit* unit)
 {
-    return unit != nullptr && !unit->name.empty() && unit->name[0] == '!';
+    return unit != nullptr && char_tags::IsPureName(unit->name);
 }
 
 // Giga-players --- solo players which get reverted to checkpoint if they die.
 bool IsGigaPlayer(const Unit* unit)
 {
-    return unit != nullptr && !unit->name.empty() && unit->name[0] == '_';
+    return unit != nullptr && char_tags::IsLegendName(unit->name);
 }
 
 // All solo characters.
 bool IsSoloPlayer(const Unit* unit)
 {
-    return IsIronPlayer(unit) || IsGigaPlayer(unit) || IsPurePlayer(unit);
+    return unit != nullptr && char_tags::IsSoloName(unit->name);
 }
 
 void ClearStapleCells()

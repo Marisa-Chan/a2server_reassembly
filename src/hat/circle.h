@@ -9,7 +9,7 @@
 
 namespace circle {
 
-constexpr int kMaxCircle = 7;
+constexpr int kMaxCircle = char_tags::kMaxCircle;
 constexpr uint8_t kAllCirclesMask = 0x7F; // Bits 0..6 for circles 1..7.
 
 // Price to claim a circle relic (1B gold).

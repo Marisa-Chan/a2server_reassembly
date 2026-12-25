@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/byte_stream.h"
+#include "core/char_tags.h"
 #include "constants.h"
 
 struct CEffect
@@ -130,19 +131,19 @@ class CCharacter
 };
 
 inline bool IsIronMan(const CCharacter& chr) {
-    return chr.Nick.length() && chr.Nick[0] == '@';
+    return char_tags::IsIronManName(chr.Nick);
 }
 
 inline bool IsLegend(const CCharacter& chr) {
-    return chr.Nick.length() && chr.Nick[0] == '_';
+    return char_tags::IsLegendName(chr.Nick);
 }
 
 inline bool IsPure(const CCharacter& chr) {
-    return chr.Nick.length() && chr.Nick[0] == '!';
+    return char_tags::IsPureName(chr.Nick);
 }
 
 inline bool IsSolo(const CCharacter& chr) {
-    return IsIronMan(chr) || IsLegend(chr) || IsPure(chr);
+    return char_tags::IsSoloName(chr.Nick);
 }
 
 

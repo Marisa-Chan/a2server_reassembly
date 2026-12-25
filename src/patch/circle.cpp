@@ -1,6 +1,7 @@
 // Ported from srvmgr/circle.cpp.
 
 #include "circle.h"
+#include "core/char_tags.h"
 #include "../director.h"
 
 #include <string>
@@ -12,23 +13,7 @@
 namespace circle {
 
 int CircleFromName(const std::string& name) {
-    if (name.empty()) {
-        return 0;
-    }
-
-    char maybe_circle = name[0];
-    if (name[0] == '_' || name[0] == '@' || name[0] == '!') {
-        if (name.size() < 2) {
-            return 0;
-        }
-        maybe_circle = name[1];
-    }
-
-    if ('1' <= maybe_circle && maybe_circle <= '7') {
-        return static_cast<int>(maybe_circle - '0');
-    }
-
-    return 0;
+    return char_tags::CircleFromName(name);
 }
 
 int Circle(const Unit* unit) {

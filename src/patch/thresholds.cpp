@@ -2,6 +2,7 @@
 
 #include "thresholds.h"
 
+#include "../core/char_tags.h"
 #include "../core/fs_util.h"
 #include "../director.h"
 #include "../player.h"
@@ -22,21 +23,6 @@ std::string ResolveThresholdsFile() {
 
 namespace {
 
-bool IsIronPlayer(const Unit* unit) {
-    const char* name = unit->pOwner != nullptr ? unit->pOwner->name.c_str() : "";
-    return name[0] == '@';
-}
-
-bool IsPurePlayer(const Unit* unit) {
-    const char* name = unit->pOwner != nullptr ? unit->pOwner->name.c_str() : "";
-    return name[0] == '!';
-}
-
-bool IsGigaPlayer(const Unit* unit) {
-    const char* name = unit->pOwner != nullptr ? unit->pOwner->name.c_str() : "";
-    return name[0] == '_';
-}
-
 bool IsFemale(const Unit* unit) {
     return unit->typeId == unit_type::hero_fighter_female || unit->typeId == unit_type::hero_mage_female;
 }
@@ -48,9 +34,12 @@ CharacterTraits ExtractTraits(const Unit* main_unit) {
     if (main_unit != nullptr) {
         traits.is_female = IsFemale(main_unit);
         traits.is_hell = circle::Circle(main_unit) > 0;
-        traits.is_legend = IsGigaPlayer(main_unit);
-        traits.is_ironman = IsIronPlayer(main_unit) || IsPurePlayer(main_unit);
-        traits.is_hardcore = (main_unit->pOwner != nullptr && main_unit->pOwner->deaths <= 1);
+        if (main_unit->pOwner != nullptr) {
+            traits.is_legend = char_tags::IsLegendName(main_unit->pOwner->name);
+            traits.is_ironman = char_tags::IsIronManName(main_unit->pOwner->name) ||
+                                char_tags::IsPureName(main_unit->pOwner->name);
+            traits.is_hardcore = (main_unit->pOwner->deaths <= 1);
+        }
     }
     if (g_Director != nullptr) {
         traits.server_id = g_Director->config.ServerID;
