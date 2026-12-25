@@ -12,7 +12,7 @@ import { g } from './globals.js';
 import { ButtonControl, ComboBox, DialogModel, EditControl, ListBox, RadioGroup, cAtoi } from './controls.js';
 import { copyText } from './bytes.js';
 import { dialogHost } from './entity_dialogs.js';
-import { newLogicItem, newTriggerEntry } from './model.js';
+import { cloneTriggerEntry as copyTriggerEntry, newLogicItem, newTriggerEntry } from './model.js';
 import { formatEditorItemName } from './items.js';
 import { fieldString, strcpyShown } from './text.js';
 
@@ -36,15 +36,6 @@ function copyLogicItem(source) {
     }
     copy.id = source.id;
     copy.run_once = source.run_once;
-    return copy;
-}
-
-// A TriggerEntry assigned to another: all of it, the name's 128 bytes with what is behind
-// its NUL.
-function copyTriggerEntry(source) {
-    const copy = newTriggerEntry();
-    copy.name.set(source.name);
-    copy.ints = source.ints.slice();
     return copy;
 }
 

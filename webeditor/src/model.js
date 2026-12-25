@@ -1535,3 +1535,10 @@ export function removeEffectAt(effects, index) {
         }
     }
 }
+
+export function cloneTriggerEntry(source) {
+    const copy = newTriggerEntry();
+    copy.name.set(source.name);
+    copy.ints = source.ints.slice();
+    return copy;
+}

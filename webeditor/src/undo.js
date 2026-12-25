@@ -5,7 +5,7 @@
 // when they changed. Undo and redo put back exactly what the step holds and nothing else (the
 // light planes stay as last relit, and only a step that changed the header gives back the id
 // counters), and they end with a full UpdateOccupancyFlags(1).
-import { Player, Unit, Bridge, EditorItem, SackData, EffectData, newLogicItem, newTriggerEntry, newGroupData,
+import { Player, Unit, Bridge, EditorItem, SackData, EffectData, newLogicItem, cloneTriggerEntry, newGroupData,
     newInnData, newPointerData, newShopData, newMusicData } from './model.js';
 
 // kTileCompareMask: the 0x4000 occupancy flag is none of the history's business, so a change
@@ -114,13 +114,6 @@ function cloneLogicItem(source) {
     item.param_names = source.param_names.map((name) => name.slice());
     item.run_once = source.run_once;
     return item;
-}
-
-function cloneTriggerEntry(source) {
-    const trigger = newTriggerEntry();
-    trigger.name.set(source.name);
-    trigger.ints = source.ints.slice();
-    return trigger;
 }
 
 // EditorItemEquals (editor_undo.cpp): the seven fields of the item record.
