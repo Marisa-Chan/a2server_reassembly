@@ -3,6 +3,7 @@
 #include "ctl_handle.h"
 
 #include "config_new.h"
+#include "crash_filter.h"
 #include "kick_char.h"
 #include "tangar_log.h"
 
@@ -52,64 +53,74 @@ void ControlThreadProc(Director* owner) {
     ScopedDirector director_guard(owner);
     ControlState& ctl = g_Director->ctl;
 
-    if (ctl.stop_event.WaitFor(5000)) {
-        return;
-    }
+    try {
+        if (ctl.stop_event.WaitFor(5000)) {
+            return;
+        }
 
-    while (!ctl.stop_event.WaitFor(0)) {
-        if (!g_Director->config.ControlDirectory.empty()) {
-            std::string mask = FsJoinPath(g_Director->config.ControlDirectory, "*");
-            for (const DirEntry& entry : FindMatchingFiles(mask)) {
-                if (entry.filename.empty() || entry.filename[0] == '.' || entry.is_directory) {
-                    continue;
-                }
-                const std::string& full_path = entry.path;
-                std::string prefix = entry.filename;
-                size_t dot_pos = prefix.find('.');
-                if (dot_pos != std::string::npos) {
-                    prefix.erase(dot_pos);
-                }
-
-                bool identified = true;
-                if (prefix == "say") {
-                    std::vector<std::string> ll = ReadLines(full_path);
-                    if (!ll.empty()) {
-                        ConvertLineFromWin1251(ll[0]);
-                        ControlAction act;
-                        act.kind = ActionKind::Say;
-                        act.text = ll[0];
-                        std::lock_guard<std::mutex> lock(ctl.queue_mutex);
-                        ctl.pending_actions.push_back(std::move(act));
+        while (!ctl.stop_event.WaitFor(0)) {
+            if (!g_Director->config.ControlDirectory.empty()) {
+                std::string mask = FsJoinPath(g_Director->config.ControlDirectory, "*");
+                for (const DirEntry& entry : FindMatchingFiles(mask)) {
+                    if (entry.filename.empty() || entry.filename[0] == '.' || entry.is_directory) {
+                        continue;
                     }
-                } else if (prefix == "cheat") {
-                    std::vector<std::string> ll = ReadLines(full_path);
-                    if (!ll.empty()) {
-                        ConvertLineFromWin1251(ll[0]);
-                        ControlAction act;
-                        act.kind = ActionKind::Cheat;
-                        if (ll.size() == 1) {
+                    const std::string& full_path = entry.path;
+                    std::string prefix = entry.filename;
+                    size_t dot_pos = prefix.find('.');
+                    if (dot_pos != std::string::npos) {
+                        prefix.erase(dot_pos);
+                    }
+
+                    bool identified = true;
+                    if (prefix == "say") {
+                        std::vector<std::string> ll = ReadLines(full_path);
+                        if (!ll.empty()) {
+                            ConvertLineFromWin1251(ll[0]);
+                            ControlAction act;
+                            act.kind = ActionKind::Say;
                             act.text = ll[0];
-                        } else {
-                            ConvertLineFromWin1251(ll[1]);
-                            act.caster = ll[0];
-                            act.text = ll[1];
+                            std::lock_guard<std::mutex> lock(ctl.queue_mutex);
+                            ctl.pending_actions.push_back(std::move(act));
                         }
-                        std::lock_guard<std::mutex> lock(ctl.queue_mutex);
-                        ctl.pending_actions.push_back(std::move(act));
+                    } else if (prefix == "cheat") {
+                        std::vector<std::string> ll = ReadLines(full_path);
+                        if (!ll.empty()) {
+                            ConvertLineFromWin1251(ll[0]);
+                            ControlAction act;
+                            act.kind = ActionKind::Cheat;
+                            if (ll.size() == 1) {
+                                act.text = ll[0];
+                            } else {
+                                ConvertLineFromWin1251(ll[1]);
+                                act.caster = ll[0];
+                                act.text = ll[1];
+                            }
+                            std::lock_guard<std::mutex> lock(ctl.queue_mutex);
+                            ctl.pending_actions.push_back(std::move(act));
+                        }
+                    } else {
+                        identified = false;
                     }
-                } else {
-                    identified = false;
-                }
 
-                if (identified) {
-                    FsRemoveFile(full_path.c_str());
+                    if (identified) {
+                        FsRemoveFile(full_path.c_str());
+                    }
                 }
             }
-        }
 
-        if (ctl.stop_event.WaitFor(100)) {
-            break;
+            if (ctl.stop_event.WaitFor(100)) {
+                break;
+            }
         }
+    } catch (const std::exception& ex) {
+        tangar_crash::LogHostEvent("Unhandled std::exception in ControlThreadProc (server_id=%u): %s",
+                                   static_cast<unsigned>(g_Director->config.ServerID), ex.what());
+        tangar_crash::WriteDiagnostic("Unhandled std::exception in ControlThreadProc");
+    } catch (...) {
+        tangar_crash::LogHostEvent("Unhandled unknown C++ exception in ControlThreadProc (server_id=%u)",
+                                   static_cast<unsigned>(g_Director->config.ServerID));
+        tangar_crash::WriteDiagnostic("Unhandled unknown C++ exception in ControlThreadProc");
     }
 }
 

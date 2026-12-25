@@ -1072,14 +1072,29 @@ void Unit::ReleaseObjects() {
         #endif
         this->casting_item = nullptr;
         if (this->casting_spell) {
-            #ifndef A2CLIENT
-            // bug_0003: same zombie guard for some_spell
-            if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
-                delete this->casting_spell;
+            bool owned_by_book = false;
+            if (this->spell_book != nullptr && this->spell_book->spells.data() != nullptr) {
+                for (Spell* s : this->spell_book->spells) {
+                    if (s == this->casting_spell) {
+                        owned_by_book = true;
+                        break;
+                    }
+                }
             }
-            #else
-            delete this->casting_spell;
-            #endif
+            bool owned_by_weapon = (this->weapon != nullptr && this->weapon->imbued_spell == this->casting_spell);
+            if (!owned_by_book && !owned_by_weapon) {
+                if (this->ai_state != nullptr && this->ai_state->spell == this->casting_spell) {
+                    this->ai_state->spell = nullptr;
+                }
+                #ifndef A2CLIENT
+                // bug_0003: same zombie guard for some_spell
+                if (*reinterpret_cast<void**>(this->casting_spell) != nullptr) {
+                    delete this->casting_spell;
+                }
+                #else
+                delete this->casting_spell;
+                #endif
+            }
         }
         this->casting_spell = nullptr;
     }

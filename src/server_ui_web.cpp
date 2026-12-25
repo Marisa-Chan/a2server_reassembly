@@ -13,6 +13,7 @@
 #include "core/str_util.h"
 #include "hat/hat_runner.h"
 #include "patch/build_version.h"
+#include "patch/crash_filter.h"
 #include "server_runner.h"
 #include "web_ui_assets.h"
 
@@ -464,45 +465,59 @@ void WebServerUI::Stop() {
 }
 
 void WebServerUI::ThreadMain() {
-    while (!this->stop_requested_.load()) {
-        A2Socket listen_sock = static_cast<A2Socket>(this->listen_socket_);
-        if (listen_sock == kA2InvalidSocket) {
-            break;
-        }
+    try {
+        while (!this->stop_requested_.load()) {
+            A2Socket listen_sock = static_cast<A2Socket>(this->listen_socket_);
+            if (listen_sock == kA2InvalidSocket) {
+                break;
+            }
 
-        fd_set readfds;
-        FD_ZERO(&readfds);
-        FD_SET(listen_sock, &readfds);
+            fd_set readfds;
+            FD_ZERO(&readfds);
+            FD_SET(listen_sock, &readfds);
 
-        timeval tv {};
-        tv.tv_sec = 0;
-        tv.tv_usec = 100000; // 100 ms
+            timeval tv {};
+            tv.tv_sec = 0;
+            tv.tv_usec = 100000; // 100 ms
 
 #ifdef _WIN32
-        int ready = ::select(0, &readfds, nullptr, nullptr, &tv);
+            int ready = ::select(0, &readfds, nullptr, nullptr, &tv);
 #else
-        int ready = ::select(listen_sock + 1, &readfds, nullptr, nullptr, &tv);
+            int ready = ::select(listen_sock + 1, &readfds, nullptr, nullptr, &tv);
 #endif
-        if (ready <= 0) {
-            continue;
-        }
-        if (!FD_ISSET(listen_sock, &readfds)) {
-            continue;
-        }
+            if (ready <= 0) {
+                continue;
+            }
+            if (!FD_ISSET(listen_sock, &readfds)) {
+                continue;
+            }
 
-        sockaddr_in client_addr {};
-        socklen_t client_len = sizeof(client_addr);
-        A2Socket client = ::accept(listen_sock, reinterpret_cast<sockaddr*>(&client_addr), &client_len);
-        if (client == kA2InvalidSocket) {
-            continue;
-        }
+            sockaddr_in client_addr {};
+            socklen_t client_len = sizeof(client_addr);
+            A2Socket client = ::accept(listen_sock, reinterpret_cast<sockaddr*>(&client_addr), &client_len);
+            if (client == kA2InvalidSocket) {
+                continue;
+            }
 
-        this->HandleClient(static_cast<uintptr_t>(client));
+            char ip_buf[64] = {};
+            const char* ip_str = ::inet_ntop(AF_INET, &client_addr.sin_addr, ip_buf, sizeof(ip_buf));
+            std::string peer_addr = StrFormat("%s:%u",
+                                              ip_str != nullptr ? ip_str : "unknown",
+                                              static_cast<unsigned>(ntohs(client_addr.sin_port)));
+            this->HandleClient(static_cast<uintptr_t>(client), peer_addr);
+        }
+    } catch (const std::exception& ex) {
+        std::string reason = StrFormat("Unhandled std::exception in WebServerUI::ThreadMain: %s", ex.what());
+        tangar_crash::LogHostEvent("%s", reason.c_str());
+        tangar_crash::WriteDiagnostic(reason.c_str());
+    } catch (...) {
+        tangar_crash::LogHostEvent("Unhandled unknown C++ exception in WebServerUI::ThreadMain");
+        tangar_crash::WriteDiagnostic("Unhandled unknown C++ exception in WebServerUI::ThreadMain");
     }
     this->running_.store(false);
 }
 
-void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
+void WebServerUI::HandleClient(uintptr_t client_socket_raw, const std::string& peer_addr) {
     A2Socket client = static_cast<A2Socket>(client_socket_raw);
     A2SetSocketTimeoutMs(client, 2000);
 
@@ -613,7 +628,7 @@ void WebServerUI::HandleClient(uintptr_t client_socket_raw) {
         SendHttpResponse(client, 200, "application/json; charset=utf-8", this->HandleGetLogs(query));
     } else if (method == "POST" && path == "/api/action") {
         int32_t status = 200;
-        std::string resp = this->HandlePostAction(body, &status);
+        std::string resp = this->HandlePostAction(body, peer_addr, &status);
         SendHttpResponse(client, status, "application/json; charset=utf-8", resp);
     } else if (method == "GET" && path == "/favicon.ico") {
         SendHttpResponse(client, 404, "text/plain", "");
@@ -855,16 +870,19 @@ std::string WebServerUI::HandleGetLogs(const std::string& query) const {
     return out;
 }
 
-std::string WebServerUI::HandlePostAction(const std::string& body, int32_t* out_status) {
+std::string WebServerUI::HandlePostAction(const std::string& body, const std::string& peer_addr, int32_t* out_status) {
     std::string action;
     if (!JsonGetString(body, "action", &action)) {
         *out_status = 400;
         return "{\"ok\":false,\"error\":\"missing_action\"}";
     }
 
+    tangar_crash::LogHostEvent("Web UI POST /api/action from %s: action=%s",
+                               peer_addr.c_str(), action.c_str());
+
     if (action == "stop_process") {
         if (this->host_.TenantCount() > 0) {
-            this->host_.RequestStopAll();
+            this->host_.RequestStopAll("Web UI stop_process");
         } else if (this->hat_runner_ != nullptr) {
             this->hat_runner_->RequestStop();
         }

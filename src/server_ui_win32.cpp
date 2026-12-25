@@ -9,6 +9,7 @@
 #include "core/charset.h"
 #include "core/str_util.h"
 #include "game_app.h"
+#include "patch/crash_filter.h"
 #ifdef A2CLIENT
 #include "main_window.h"
 #endif
@@ -1428,7 +1429,23 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         return 0;
     }
 
+    case WM_QUERYENDSESSION:
+        tangar_crash::LogHostEvent("Win32 WM_QUERYENDSESSION received (lParam=0x%Ix)", static_cast<size_t>(lParam));
+        return TRUE;
+
+    case WM_ENDSESSION:
+        tangar_crash::LogHostEvent("Win32 WM_ENDSESSION received (ending=%Iu, lParam=0x%Ix)",
+                                   static_cast<size_t>(wParam), static_cast<size_t>(lParam));
+        if (wParam != 0 && self->multi_host_ != nullptr) {
+            self->closing_multi_tenant_ = true;
+            self->multi_host_->RequestStopAll("Win32 WM_ENDSESSION");
+        }
+        return 0;
+
     case WM_CLOSE:
+        tangar_crash::LogHostEvent("Win32 WM_CLOSE received (multi_tenant=%d, closing=%d)",
+                                   self->multi_host_ != nullptr ? 1 : 0,
+                                   self->closing_multi_tenant_ ? 1 : 0);
 #ifdef A2CLIENT
         if (owner != nullptr) {
             // Note: DispatchAppMessage(WM_CLOSE) may synchronously delete owner (and thus self).
@@ -1439,7 +1456,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
             if (!self->closing_multi_tenant_) {
                 self->closing_multi_tenant_ = true;
                 self->SetTitle(self->TotalTabCount() > 1 ? "Shutting down servers..." : "Shutting down server...");
-                self->multi_host_->RequestStopAll();
+                self->multi_host_->RequestStopAll("Win32 WM_CLOSE");
                 if (!self->multi_host_->AnyRunning()) {
                     ::DestroyWindow(hwnd);
                 }
@@ -1452,6 +1469,7 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         return 0;
 
     case WM_DESTROY:
+        tangar_crash::LogHostEvent("Win32 WM_DESTROY received");
         if (self->multi_host_ != nullptr) {
             ::KillTimer(hwnd, kMultiTenantTimerId);
         }
@@ -1776,7 +1794,8 @@ int32_t Win32ServerUI::RunMultiTenantMessageLoop() {
     ::SetTimer(this->hwnd_, kMultiTenantTimerId, kMultiTenantTimerMs, nullptr);
 
     MSG msg{};
-    while (::GetMessageA(&msg, nullptr, 0, 0) > 0) {
+    BOOL ret = 0;
+    while ((ret = ::GetMessageA(&msg, nullptr, 0, 0)) > 0) {
         HWND dlg_hwnd = this->control_dlg_.GetHwnd();
         if (dlg_hwnd != nullptr && (msg.hwnd == dlg_hwnd || ::IsChild(dlg_hwnd, msg.hwnd)) && ::IsDialogMessageA(dlg_hwnd, &msg)) {
             continue;
@@ -1785,6 +1804,10 @@ int32_t Win32ServerUI::RunMultiTenantMessageLoop() {
         ::DispatchMessageA(&msg);
     }
 
+    tangar_crash::LogHostEvent("Win32 RunMultiTenantMessageLoop exited (GetMessageA=%d, wParam=%Iu, err=%lu)",
+                               static_cast<int>(ret),
+                               static_cast<size_t>(msg.wParam),
+                               ret == -1 ? static_cast<unsigned long>(::GetLastError()) : 0ul);
     return static_cast<int32_t>(msg.wParam);
 }
 
@@ -1794,6 +1817,7 @@ int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show, HatRu
 
     Win32ServerUI ui(host, hat_runner);
     if (!ui.Create(nullptr, kDefaultMultiTenantWidth, kDefaultMultiTenantHeight)) {
+        tangar_crash::LogHostEvent("Win32ServerUI::Create failed");
         return 1;
     }
 
@@ -1820,7 +1844,7 @@ int32_t RunMultiTenantWin32Window(MultiTenantHost& host, int32_t cmd_show, HatRu
         hat_runner->SetNotifyCallback(nullptr);
     }
 #endif
-    host.RequestStopAll();
+    host.RequestStopAll("Win32 message loop exited");
     return host.WaitAll();
 }
 

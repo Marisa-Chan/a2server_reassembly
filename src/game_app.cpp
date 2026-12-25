@@ -1547,13 +1547,28 @@ MultiTenantHost* g_ActiveMultiTenantHost = nullptr;
 HatRunner* g_ActiveHatRunner = nullptr;
 
 #ifdef _WIN32
+const char* ConsoleCtrlTypeName(DWORD ctrl_type) {
+    switch (ctrl_type) {
+    case CTRL_C_EVENT: return "CTRL_C_EVENT";
+    case CTRL_BREAK_EVENT: return "CTRL_BREAK_EVENT";
+    case CTRL_CLOSE_EVENT: return "CTRL_CLOSE_EVENT";
+    case CTRL_LOGOFF_EVENT: return "CTRL_LOGOFF_EVENT";
+    case CTRL_SHUTDOWN_EVENT: return "CTRL_SHUTDOWN_EVENT";
+    default: return "UNKNOWN";
+    }
+}
+
 BOOL WINAPI MultiTenantConsoleCtrlHandler(DWORD ctrl_type) {
+    const char* name = ConsoleCtrlTypeName(ctrl_type);
+    tangar_crash::LogHostEvent("MultiTenantConsoleCtrlHandler received %s (%lu)",
+                               name, static_cast<unsigned long>(ctrl_type));
+
     if (ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_BREAK_EVENT ||
         ctrl_type == CTRL_CLOSE_EVENT || ctrl_type == CTRL_SHUTDOWN_EVENT) {
         std::printf("Stopping server, saving players...\n");
         std::fflush(stdout);
         if (g_ActiveMultiTenantHost != nullptr && g_ActiveMultiTenantHost->TenantCount() > 0) {
-            g_ActiveMultiTenantHost->RequestStopAll();
+            g_ActiveMultiTenantHost->RequestStopAll(name);
         } else if (g_ActiveHatRunner != nullptr) {
             g_ActiveHatRunner->RequestStop();
         }
@@ -1671,6 +1686,7 @@ void CleanupSharedDedicatedServerData() {
 int RunHeadlessOrMultiTenantServer(int nCmdShow) {
     (void)nCmdShow;
     g_IsServer = 1;
+    tangar_crash::SetMultiTenantMode(true);
     tangar_crash::SetExceptionFilter();
 
     A2SocketStartup();
@@ -1679,12 +1695,29 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
 #ifdef _WIN32
     const bool use_web = g_Cli.web_ui;
     const bool use_window = !g_Cli.headless && (!use_web || g_Cli.window);
-    const bool echo_console = g_Cli.console || (!use_window && !use_web && GetConsoleWindow() != nullptr);
+    // In GUI window mode without -console/--web, detach any parent cmd/PowerShell
+    // console inherited via InitGuiConsole() so closing or pressing Ctrl+C in the
+    // launching terminal cannot deliver CTRL_CLOSE_EVENT/CTRL_C_EVENT to the server.
+    if (use_window && !g_Cli.console && !use_web && GetConsoleWindow() != nullptr) {
+        tangar_crash::LogHostEvent("Window mode: detaching inherited parent console to prevent terminal close/Ctrl+C shutdowns");
+        FreeConsole();
+    }
+    const bool console_attached = (GetConsoleWindow() != nullptr);
+    const bool echo_console = g_Cli.console || (!use_window && !use_web && console_attached);
 #else
     const bool use_web = g_Cli.web_ui || !g_Cli.headless;
     const bool use_window = false;
+    const bool console_attached = true;
     const bool echo_console = g_Cli.console || !use_web;
 #endif
+
+    tangar_crash::LogHostEvent("All-in-one host starting (version=%s, hat=%d, window=%d, web=%d, headless=%d, console_attached=%d)",
+                               (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown",
+                               run_hat ? 1 : 0,
+                               use_window ? 1 : 0,
+                               use_web ? 1 : 0,
+                               g_Cli.headless ? 1 : 0,
+                               console_attached ? 1 : 0);
 
     std::unique_ptr<HatRunner> hat;
     if (run_hat) {
@@ -1777,8 +1810,15 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
 
     g_ActiveMultiTenantHost = &host;
     g_ActiveHatRunner = hat.get();
+    tangar_crash::SetEmergencySaveAllCallback([&host]() {
+        host.EmergencySaveAllTenants();
+    });
+    tangar_crash::LogHostEvent("All-in-one host running (%zu tenant(s), hat=%d)",
+                               host.TenantCount(), run_hat ? 1 : 0);
 #ifdef _WIN32
-    SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
+    if (console_attached) {
+        SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, TRUE);
+    }
 #else
     g_PosixStopRequested.store(false);
     std::signal(SIGINT, &PosixSignalHandler);
@@ -1790,7 +1830,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
                 std::printf("Stopping server, saving players...\n");
                 std::fflush(stdout);
                 if (host.TenantCount() > 0) {
-                    host.RequestStopAll();
+                    host.RequestStopAll("POSIX SIGINT/SIGTERM");
                 } else if (hat != nullptr) {
                     hat->RequestStop();
                 }
@@ -1812,10 +1852,13 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
                 ::MessageBoxA(nullptr, web_error.c_str(), "Allods 2 Web UI", MB_OK | MB_ICONERROR);
             }
 #endif
-            host.RequestStopAll();
+            host.RequestStopAll("Web UI startup failure");
             host.WaitAll();
+            tangar_crash::SetEmergencySaveAllCallback(nullptr);
 #ifdef _WIN32
-            SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+            if (console_attached) {
+                SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+            }
 #else
             signal_watcher_done.store(true);
             signal_watcher.join();
@@ -1860,8 +1903,11 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         hat->Wait();
     }
 
+    tangar_crash::SetEmergencySaveAllCallback(nullptr);
 #ifdef _WIN32
-    SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+    if (console_attached) {
+        SetConsoleCtrlHandler(&MultiTenantConsoleCtrlHandler, FALSE);
+    }
 #else
     signal_watcher_done.store(true);
     signal_watcher.join();
@@ -1885,6 +1931,7 @@ int RunHeadlessOrMultiTenantServer(int nCmdShow) {
         CleanupSharedDedicatedServerData();
     }
     A2SocketCleanup();
+    tangar_crash::LogHostEvent("All-in-one host exiting cleanly (rc=%d)", rc);
     return rc;
 }
 

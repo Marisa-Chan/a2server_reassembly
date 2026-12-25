@@ -160,7 +160,10 @@ public:
     bool IsStopRequested() const;
 
     // Request graceful shutdown of every running tenant.
-    void RequestStopAll();
+    void RequestStopAll(const char* reason = nullptr);
+
+    // Best-effort emergency character save across all active tenants (for crash filter).
+    void EmergencySaveAllTenants();
 
     // Block until all tenant threads exit. Returns 0 if every tenant exited cleanly.
     int WaitAll();

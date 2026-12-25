@@ -35,11 +35,11 @@ public:
 
 private:
     void ThreadMain();
-    void HandleClient(uintptr_t client_socket_raw);
+    void HandleClient(uintptr_t client_socket_raw, const std::string& peer_addr);
 
     std::string HandleGetState() const;
     std::string HandleGetLogs(const std::string& query) const;
-    std::string HandlePostAction(const std::string& body, int32_t* out_status);
+    std::string HandlePostAction(const std::string& body, const std::string& peer_addr, int32_t* out_status);
 
     MultiTenantHost& host_;
     HatRunner* hat_runner_ = nullptr;

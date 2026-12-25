@@ -204,16 +204,22 @@ void HatRunner::ThreadMain() {
     auto last_snap = std::chrono::steady_clock::now();
     this->PublishSnapshot();
 
-    while (!this->stop_requested_.load()) {
-        Net_Listen();
-        ST_Generate();
+    try {
+        while (!this->stop_requested_.load()) {
+            Net_Listen();
+            ST_Generate();
 
-        auto now = std::chrono::steady_clock::now();
-        if (now - last_snap >= std::chrono::milliseconds(250)) {
-            this->PublishSnapshot();
-            last_snap = now;
+            auto now = std::chrono::steady_clock::now();
+            if (now - last_snap >= std::chrono::milliseconds(250)) {
+                this->PublishSnapshot();
+                last_snap = now;
+            }
+            SleepMs(1);
         }
-        SleepMs(1);
+    } catch (const std::exception& ex) {
+        Printf(LOG_FatalError, "[HC] Unhandled std::exception in HatRunner::ThreadMain: %s\n", ex.what());
+    } catch (...) {
+        Printf(LOG_FatalError, "[HC] Unhandled unknown C++ exception in HatRunner::ThreadMain.\n");
     }
 
     Printf(LOG_Info, "[HC] Hat is shutting down.\n");

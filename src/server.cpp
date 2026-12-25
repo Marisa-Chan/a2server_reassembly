@@ -187,9 +187,6 @@ int32_t MapLoader::GetMapCenterX() {
 
 // 4f2c26 (client: 4f5180)
 Server::~Server() {
-    // imp_ServerClosed callback (4F2FC3); the HAT NetCmd_Shutdown /
-    // NetHat::Connected reset lands with the HAT net layer
-    g_Director->config.ExitingCleanly = true;
     g_Director->config.MapLoaded = false;
     {
         std::string title;
@@ -200,48 +197,63 @@ Server::~Server() {
     }
     Printf("Server closed.");
     log_format("\n");
-    if (!tangar_hat::NetCmdShutdown()) {
-        // stay marked disconnected; the pump will not reconnect after shutdown
+    {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::net_shutdown");
+        if (!tangar_hat::NetCmdShutdown()) {
+            // stay marked disconnected; the pump will not reconnect after shutdown
+        }
+        g_Director->net_main.SendBarePacket(SERVER_SHUTDOWN, nullptr);
+        g_Director->net_main.SendServerTickFlush(this->tick | 1, 0);
+        g_Director->net_main.SendAllData();
     }
-    g_Director->net_main.SendBarePacket(SERVER_SHUTDOWN, nullptr);
-    g_Director->net_main.SendServerTickFlush(this->tick | 1, 0);
-    g_Director->net_main.SendAllData();
 
     if (g_Director->world) {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::world");
         delete g_Director->world;
         g_Director->world = nullptr;
     }
 
     if (g_Director->map) {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::map");
         delete g_Director->map;
         g_Director->map = nullptr;
     }
 
-    this->object_lists->Deinit();
+    {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::object_lists");
+        this->object_lists->Deinit();
+    }
 
     if (g_Director->players) {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::players");
         delete g_Director->players; // destructor will delete objects
         g_Director->players = nullptr;
     }
 
     if (g_Director->server_units) {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::server_units");
         delete g_Director->server_units; // WAT? do not delete objects??
         g_Director->server_units = nullptr;
     }
 
     if (g_Director->unit_pool) {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::unit_pool");
         delete g_Director->unit_pool; // WAT? do not delete objects??
         g_Director->unit_pool = nullptr;
     }
 
-    for (int i = 1; i < this->spells.size(); i++) {
-        if (this->spells[i]) {
-            delete this->spells[i];
-            this->spells[i] = nullptr;
+    {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::spells");
+        for (int i = 1; i < this->spells.size(); i++) {
+            if (this->spells[i]) {
+                delete this->spells[i];
+                this->spells[i] = nullptr;
+            }
         }
     }
 
     if (this->script_settings) {
+        tangar_crash::ScopedCrashPhase phase("Server::~Server::script_settings");
         delete this->script_settings;
         this->script_settings = nullptr;
     }
@@ -254,6 +266,9 @@ Server::~Server() {
     }
 
     LogMessage("Server closed\n");
+    if (!g_Director->multi_tenant) {
+        g_Director->config.ExitingCleanly = true;
+    }
 }
 
 // 4f465e (client: none)
@@ -8477,11 +8492,13 @@ void ServerObjectLists::FreeLists() {
 // 4fab1d (client: none)
 void ServerObjectLists::Deinit() {
     if (this->sack_list) {
+        tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::sack_list");
         delete this->sack_list;
         this->sack_list = nullptr;
     }
 
     if (this->units_list) {
+        tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::units_list");
         for (auto pos = this->units_list->unit_list.begin(); pos != this->units_list->unit_list.end();) {
             Unit* unit = *pos++;
             if (unit) {
@@ -8495,11 +8512,13 @@ void ServerObjectLists::Deinit() {
     }
 
     if (this->effects_list) {
+        tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::effects_list");
         delete this->effects_list;
         this->effects_list = nullptr;
     }
 
     if (this->building_list) {
+        tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::building_list");
         for (auto pos = this->building_list->begin(); pos != this->building_list->end();) {
             Building* bld = *pos++;
             if (bld) {
@@ -8513,6 +8532,7 @@ void ServerObjectLists::Deinit() {
     }
 
     if (!this->virtual_casters_list.empty()) {
+        tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::virtual_casters");
         for (auto pos = this->virtual_casters_list.begin(); pos != this->virtual_casters_list.end();) {
             VirtualCaster* caster = *pos++;
             if (caster) {
@@ -8523,6 +8543,7 @@ void ServerObjectLists::Deinit() {
     }
 
     if (!this->dummy_casters_list.empty()) {
+        tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::dummy_casters");
         for (auto pos = this->dummy_casters_list.begin(); pos != this->dummy_casters_list.end();) {
             Unit* unit = *pos++;
             if (unit) {

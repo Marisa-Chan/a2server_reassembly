@@ -14,10 +14,13 @@
 #include "core/str_util.h"
 #include "core/time_util.h"
 #include "game_app.h"
+#include "player.h"
 #include "players_list.h"
 #include "server.h"
 #include "server_ui.h"
+#include "unit.h"
 #include "patch/config_new.h"
+#include "patch/crash_filter.h"
 #include "patch/ctl_handle.h"
 #include "patch/flags.h"
 #include "patch/hat_net.h"
@@ -375,24 +378,37 @@ bool ServerRunner::StartServerSession() {
 }
 
 void ServerRunner::TeardownServerSession() {
-    if (this->director_.server != nullptr) {
-        delete this->director_.server;
-        this->director_.server = nullptr;
+    {
+        tangar_crash::ScopedCrashPhase phase("TeardownServerSession::server_dtor");
+        if (this->director_.server != nullptr) {
+            delete this->director_.server;
+            this->director_.server = nullptr;
+        }
     }
 
-    this->director_.ll_driver.Close();
-    this->director_.net_main.ProcessConnections();
-    this->director_.hat_ll_driver.Close();
-    this->director_.hat_connector.ProcessConnections();
-    tangar_hat::NetHatShutdown();
+    {
+        tangar_crash::ScopedCrashPhase phase("TeardownServerSession::ll_driver_close");
+        this->director_.ll_driver.Close();
+        this->director_.net_main.ProcessConnections();
+    }
+
+    {
+        tangar_crash::ScopedCrashPhase phase("TeardownServerSession::hat_ll_driver_close");
+        this->director_.hat_ll_driver.Close();
+        this->director_.hat_connector.ProcessConnections();
+        tangar_hat::NetHatShutdown();
+    }
 
     // Clean per-map state so in-place map reloads start from a fresh slate.
-    this->director_.quest_map.Reset();
-    this->director_.ResetDefaultShop();
-    ClearShops();
-    ClearStapleCells();
-    this->director_.map_votes.clear();
-    this->director_.screenshots.clear();
+    {
+        tangar_crash::ScopedCrashPhase phase("TeardownServerSession::cleanup_state");
+        this->director_.quest_map.Reset();
+        this->director_.ResetDefaultShop();
+        ClearShops();
+        ClearStapleCells();
+        this->director_.map_votes.clear();
+        this->director_.screenshots.clear();
+    }
 }
 
 void ServerRunner::RefreshUI() {
@@ -564,6 +580,8 @@ int ServerRunner::Run() {
         if (!this->Initialize(&err)) {
             if (!err.empty()) {
                 Printf("ServerRunner init error: %s", err.c_str());
+                tangar_crash::LogHostEvent("Tenant init error (cfg=%s): %s",
+                                           this->options_.cfg_path.c_str(), err.c_str());
             }
             return 1;
         }
@@ -573,27 +591,51 @@ int ServerRunner::Run() {
     this->should_exit_ = false;
 
     int exit_code = 0;
-    while (!this->should_exit_ && !this->stop_requested_.load()) {
-        if (!this->StartServerSession()) {
-            exit_code = 1;
-            break;
-        }
+    try {
+        while (!this->should_exit_ && !this->stop_requested_.load()) {
+            if (!this->StartServerSession()) {
+                exit_code = 1;
+                tangar_crash::LogHostEvent("Tenant server_id=%u failed StartServerSession",
+                                           static_cast<unsigned>(this->director_.server_config.server_id));
+                break;
+            }
 
-        while (this->StepTick()) {
-        }
+            while (this->StepTick()) {
+            }
 
-        const bool one_map = (this->director_.config.ServerFlags & SVF_ONEMAP) != 0;
+            const bool one_map = (this->director_.config.ServerFlags & SVF_ONEMAP) != 0;
+            this->TeardownServerSession();
+
+            if (one_map) {
+                this->should_exit_ = true;
+            }
+        }
+    } catch (const std::exception& ex) {
+        exit_code = 1;
+        std::string reason = StrFormat("Unhandled std::exception in ServerRunner::Run (server_id=%u): %s",
+                                       static_cast<unsigned>(this->director_.server_config.server_id),
+                                       ex.what());
+        tangar_crash::LogHostEvent("%s", reason.c_str());
+        tangar_crash::WriteDiagnostic(reason.c_str());
         this->TeardownServerSession();
-
-        if (one_map) {
-            this->should_exit_ = true;
-        }
+    } catch (...) {
+        exit_code = 1;
+        std::string reason = StrFormat("Unhandled unknown C++ exception in ServerRunner::Run (server_id=%u)",
+                                       static_cast<unsigned>(this->director_.server_config.server_id));
+        tangar_crash::LogHostEvent("%s", reason.c_str());
+        tangar_crash::WriteDiagnostic(reason.c_str());
+        this->TeardownServerSession();
     }
 
     this->director_.config.ExitingCleanly = true;
     tangar_ctl::StopControlThread();
     ReleaseServerInstanceMutex();
     this->running_.store(false);
+    tangar_crash::LogHostEvent("Tenant server_id=%u exited (rc=%d, should_exit=%d, stop_requested=%d)",
+                               static_cast<unsigned>(this->director_.server_config.server_id),
+                               exit_code,
+                               this->should_exit_ ? 1 : 0,
+                               this->stop_requested_.load() ? 1 : 0);
     return exit_code;
 }
 
@@ -606,7 +648,7 @@ void ServerRunner::RequestStop() {
 // ============================================================================
 
 MultiTenantHost::~MultiTenantHost() {
-    this->RequestStopAll();
+    this->RequestStopAll("MultiTenantHost::~MultiTenantHost");
     this->WaitAll();
 }
 
@@ -709,13 +751,61 @@ bool MultiTenantHost::IsStopRequested() const {
     return this->stop_requested_.load();
 }
 
-void MultiTenantHost::RequestStopAll() {
-    this->stop_requested_.store(true);
+void MultiTenantHost::RequestStopAll(const char* reason) {
+    const bool first = !this->stop_requested_.exchange(true);
+    if (first) {
+        tangar_crash::LogHostEvent("MultiTenantHost::RequestStopAll triggered (reason=%s, tenants=%zu)",
+                                   reason != nullptr ? reason : "unspecified",
+                                   this->tenants_.size());
+    }
     for (auto& slot : this->tenants_) {
         if (slot->runner) {
             slot->runner->RequestStop();
         }
     }
+}
+
+namespace {
+
+#ifdef _WIN32
+__declspec(noinline) bool SaveSingleTenantCharactersSEH(Director* dir) {
+    if (dir == nullptr) {
+        return false;
+    }
+    Director* prev = g_Director;
+    g_Director = dir;
+    bool ok = false;
+    __try {
+        if (dir->config.MapLoaded && dir->server != nullptr && dir->players != nullptr) {
+            for (auto it = dir->players->list.begin(); it != dir->players->list.end();) {
+                Player* player = *it++;
+                if (player == nullptr || player->is_ai != 0 || player->main_unit == nullptr) {
+                    continue;
+                }
+                dir->server->SaveCharacter(player->main_unit);
+            }
+            ok = true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = false;
+    }
+    g_Director = prev;
+    return ok;
+}
+#endif
+
+} // namespace
+
+void MultiTenantHost::EmergencySaveAllTenants() {
+#ifdef _WIN32
+    for (const auto& slot : this->tenants_) {
+        if (!slot || !slot->runner) {
+            continue;
+        }
+        Director* dir = &slot->runner->GetDirector();
+        SaveSingleTenantCharactersSEH(dir);
+    }
+#endif
 }
 
 int MultiTenantHost::WaitAll() {
