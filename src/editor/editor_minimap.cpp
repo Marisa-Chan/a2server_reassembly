@@ -297,42 +297,52 @@ void CMiniMapWnd::Redraw() {
     PresentRgb565ToDC(dc.m_hDC, this->sw_backbuf.data(), buf_w, client_w, client_h, client_rc);
 }
 
+void CMiniMapWnd::ScrollViewToPoint(CPoint point, bool double_redraw) {
+    CMapEditorView* view = GetActiveEditorView();
+    if (view == nullptr) {
+        return;
+    }
+
+    int32_t mul = 1;
+    int32_t div = 1;
+    if (this->zoom == -1) {
+        div = 2;
+    } else if (this->zoom == 1) {
+        mul = 2;
+    } else if (this->zoom == 2) {
+        mul = 4;
+    }
+
+    int32_t sx = (point.x * div) / mul - (((view->view_tiles_x * div) / mul) / 2) * mul;
+    int32_t sy = (point.y * div) / mul - (((view->view_tiles_y * div) / mul) / 2) * mul;
+    if (sx < 0) {
+        sx = 0;
+    }
+    if (sy < 0) {
+        sy = 0;
+    }
+    MapData* map = view->GetDocument()->map_data;
+    if (sx + view->view_tiles_x > map->width - 16) {
+        sx = map->width - view->view_tiles_x - 16;
+    }
+    if (sy + view->view_tiles_y > map->height - 16) {
+        sy = map->height - view->view_tiles_y - 16;
+    }
+    view->scroll_y = sy + 8;
+    view->scroll_x = sx + 8;
+    view->SetScrollPos(SB_HORZ, sx, TRUE);
+    view->SetScrollPos(SB_VERT, sy, TRUE);
+    this->Redraw();
+    ::RedrawWindow(view->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+    if (double_redraw) {
+        ::RedrawWindow(view->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+    }
+}
+
 // editor: 42c550
 void CMiniMapWnd::OnLButtonUp(UINT nFlags, CPoint point) {
-    CMapEditorView* view = GetActiveEditorView();
-    if (view != nullptr && g_MiniMapDragging != 0) {
-        int32_t mul = 1;
-        int32_t div = 1;
-        if (this->zoom == -1) {
-            div = 2;
-        } else if (this->zoom == 1) {
-            mul = 2;
-        } else if (this->zoom == 2) {
-            mul = 4;
-        }
-
-        int32_t sx = (point.x * div) / mul - (((view->view_tiles_x * div) / mul) / 2) * mul;
-        int32_t sy = (point.y * div) / mul - (((view->view_tiles_y * div) / mul) / 2) * mul;
-        if (sx < 0) {
-            sx = 0;
-        }
-        if (sy < 0) {
-            sy = 0;
-        }
-        MapData* map = view->GetDocument()->map_data;
-        if (sx + view->view_tiles_x > map->width - 16) {
-            sx = map->width - view->view_tiles_x - 16;
-        }
-        if (sy + view->view_tiles_y > map->height - 16) {
-            sy = map->height - view->view_tiles_y - 16;
-        }
-        view->scroll_y = sy + 8;
-        view->scroll_x = sx + 8;
-        view->SetScrollPos(SB_HORZ, sx, TRUE);
-        view->SetScrollPos(SB_VERT, sy, TRUE);
-        this->Redraw();
-        ::RedrawWindow(view->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
-        ::RedrawWindow(view->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+    if (g_MiniMapDragging != 0) {
+        this->ScrollViewToPoint(point, true);
     }
     g_MiniMapDragging = 0;
     CWnd::OnLButtonUp(nFlags, point);
@@ -342,40 +352,7 @@ void CMiniMapWnd::OnLButtonUp(UINT nFlags, CPoint point) {
 void CMiniMapWnd::OnMouseMove(UINT nFlags, CPoint point) {
     ::SetCursor(g_CursorMiniMap);
     if (nFlags == MK_LBUTTON && g_MiniMapDragging != 0) {
-        CMapEditorView* view = GetActiveEditorView();
-        if (view != nullptr) {
-            int32_t mul = 1;
-            int32_t div = 1;
-            if (this->zoom == -1) {
-                div = 2;
-            } else if (this->zoom == 1) {
-                mul = 2;
-            } else if (this->zoom == 2) {
-                mul = 4;
-            }
-
-            int32_t sx = (point.x * div) / mul - (((view->view_tiles_x * div) / mul) / 2) * mul;
-            int32_t sy = (point.y * div) / mul - (((view->view_tiles_y * div) / mul) / 2) * mul;
-            if (sx < 0) {
-                sx = 0;
-            }
-            if (sy < 0) {
-                sy = 0;
-            }
-            MapData* map = view->GetDocument()->map_data;
-            if (sx + view->view_tiles_x > map->width - 16) {
-                sx = map->width - view->view_tiles_x - 16;
-            }
-            if (sy + view->view_tiles_y > map->height - 16) {
-                sy = map->height - view->view_tiles_y - 16;
-            }
-            view->scroll_y = sy + 8;
-            view->scroll_x = sx + 8;
-            view->SetScrollPos(SB_HORZ, sx, TRUE);
-            view->SetScrollPos(SB_VERT, sy, TRUE);
-            this->Redraw();
-            ::RedrawWindow(view->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
-        }
+        this->ScrollViewToPoint(point, false);
     }
     CWnd::OnMouseMove(nFlags, point);
 }

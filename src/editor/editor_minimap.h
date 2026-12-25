@@ -22,6 +22,8 @@ public:
     void ResizeForMap(MapData* map); // editor: 42c8f0
 
 protected:
+    void ScrollViewToPoint(CPoint point, bool double_redraw);
+
     afx_msg void OnPaint(); // editor: 42b7b0
     afx_msg void OnLButtonUp(UINT nFlags, CPoint point); // editor: 42c550
     afx_msg void OnMouseMove(UINT nFlags, CPoint point); // editor: 42c6c0
