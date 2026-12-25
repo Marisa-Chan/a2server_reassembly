@@ -34,6 +34,7 @@
 #include "vis_net.h"
 #include "gameplay.h"
 #include "vis_playing_area.h"
+#include "gfx_render_pipeline.h"
 #include "vis_inventory.h"
 
 char g_EmptyStrConfirmHint[4]; //659a54 "" hint string of the action menu confirm button
@@ -1894,7 +1895,9 @@ void VisStartGame::Draw() {
     Rect old_clip;
     GetClipRect(&old_clip);
     SetClipRect(this->rect);
-    LockBackSurface();
+
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     this->mainAreaBitmap->Draw(this->rect.left, this->rect.top, 0, 0, 0);
 
@@ -2057,8 +2060,7 @@ void VisStartGame::Draw() {
     this->torchFrameTick = this->torchFrameTick + 1;
     this->leftTorchFrames[this->torchFrameTick % 0xF]->Draw(screen_x + 4, screen_y + 200, 0, 0, 0);
     this->rightTorchFrames[(this->torchFrameTick + 8) % 0xF]->Draw(screen_x + 0x24C, screen_y + 200, 0, 0, 0);
-
-    UnlockBackSurface();
+    }
     SetClipRect(old_clip);
     VisScreen::Draw();
 }

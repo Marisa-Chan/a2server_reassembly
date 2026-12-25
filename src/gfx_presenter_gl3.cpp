@@ -55,6 +55,8 @@ private:
     int32_t cursor_tex_w_ = 0;
     int32_t cursor_tex_h_ = 0;
     uint64_t cursor_tex_id_ = 0;
+    GLuint cursor_vao_ = 0;
+    GLuint cursor_vbo_ = 0;
     GLuint pbos_[2] = { 0, 0 };
     int32_t cur_pbo_ = 0;
     size_t pbo_size_ = 0;
@@ -484,11 +486,9 @@ bool OpenGL3Presenter::Init() {
         "#version 330 core\n"
         "layout(location = 0) in vec2 pos;\n"
         "layout(location = 1) in vec2 uv;\n"
-        "uniform vec4 u_rect;\n"
         "out vec2 v_uv;\n"
         "void main() {\n"
-        "    vec2 p = vec2(mix(u_rect.x, u_rect.z, uv.x), mix(u_rect.y, u_rect.w, uv.y));\n"
-        "    gl_Position = vec4(p, 0.0, 1.0);\n"
+        "    gl_Position = vec4(pos, 0.0, 1.0);\n"
         "    v_uv = uv;\n"
         "}\n";
 
@@ -615,6 +615,12 @@ void OpenGL3Presenter::Shutdown() {
         }
         if (this->cursor_tex_ != 0) {
             glDeleteTextures(1, &this->cursor_tex_);
+        }
+        if (this->cursor_vao_ != 0) {
+            this->glDeleteVertexArrays_(1, &this->cursor_vao_);
+        }
+        if (this->cursor_vbo_ != 0) {
+            this->glDeleteBuffers_(1, &this->cursor_vbo_);
         }
         if (this->pbos_[0] != 0 || this->pbos_[1] != 0) {
             this->glDeleteBuffers_(2, this->pbos_);
@@ -785,28 +791,6 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 
-    // Pass 2: draw compose_buf (RGB565) over terrain. Black background is
-    // treated as transparent (key color) via alpha in the fragment shader, so
-    // the GPU terrain shows through; units/UI blend opaquely on top.
-    if (this->program_ != 0) {
-        this->glUseProgram_(this->program_);
-        GLint tex_loc = this->glGetUniformLocation_(this->program_, "tex");
-        if (tex_loc >= 0) {
-            this->glUniform1i_(tex_loc, 0);
-        }
-        if (this->opacity_loc_ >= 0) {
-            this->glUniform1f_(this->opacity_loc_, 0.5f);
-        }
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        this->glBindVertexArray_(this->vao_);
-        this->glActiveTexture_(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, this->texture_);
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        glDisable(GL_BLEND);
-    }
-
     // Pass 3: Smacker video overlay (topmost, opaque). Set by
     // SmackerPlayer::RenderFrame each video frame; a no-op when no video runs.
     this->DrawVideoOverlay(src_w, src_h);
@@ -823,10 +807,11 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
 void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor) {
     if (cursor == nullptr || !cursor->visible || cursor->pixels == nullptr ||
         cursor->width <= 0 || cursor->height <= 0 ||
-        this->cursor_program_ == 0 || this->glUniform4f_ == nullptr) {
+        this->cursor_program_ == 0) {
         return;
     }
 
+    /* Load/replace cursor texture (RGBA8, BGRA pixels). */
     this->glActiveTexture_(GL_TEXTURE0);
     bool upload_cursor = false;
     if (this->cursor_tex_ == 0 || this->cursor_tex_w_ != cursor->width || this->cursor_tex_h_ != cursor->height) {
@@ -848,37 +833,68 @@ void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t d
         glBindTexture(GL_TEXTURE_2D, this->cursor_tex_);
     }
 
-    const GLint filter = (dst_w == src_w && dst_h == src_h) ? GL_NEAREST : GL_LINEAR;
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    // Курсорная текстура без мипмап: фиксируем NEAREST, иначе текстура
+    // считается неполной (GL_NEAREST_MIPMAP_LINEAR требует mipmap'ов).
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
+    // Upload pixel data when the texture already existed and the cursor image changed.
     if (!upload_cursor && this->cursor_tex_id_ != cursor->image_id) {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cursor->width, cursor->height, GL_BGRA, GL_UNSIGNED_BYTE, cursor->pixels);
         this->cursor_tex_id_ = cursor->image_id;
     }
 
-    const float ndc_l = (2.0f * static_cast<float>(cursor->draw_x)) / static_cast<float>(src_w) - 1.0f;
-    const float ndc_r = (2.0f * static_cast<float>(cursor->draw_x + cursor->width)) / static_cast<float>(src_w) - 1.0f;
-    const float ndc_t = 1.0f - (2.0f * static_cast<float>(cursor->draw_y)) / static_cast<float>(src_h);
-    const float ndc_b = 1.0f - (2.0f * static_cast<float>(cursor->draw_y + cursor->height)) / static_cast<float>(src_h);
+    /* Cursor quad corners in NDC. Vertex layout: pos (2 floats) + uv (2 floats).
+       uv selects the texture corner; pos is the actual screen position. */
+    const float inv_w = 1.0f / (float)src_w;
+    const float inv_h = 1.0f / (float)src_h;
+    // Vertex order: TL, TR, BL, BR (triangle strip).
+    // uv convention matches the legacy path (glTexCoord2f in gfx_presenter_gl.cpp):
+    // uv.v=0 at the TOP edge, uv.v=1 at the BOTTOM edge; u=0 at left, u=1 at right.
+    float verts[16] = {
+        (2.0f * cursor->draw_x * inv_w - 1.0f), (1.0f - 2.0f * cursor->draw_y * inv_h), 0.0f, 0.0f,
+        (2.0f * (cursor->draw_x + cursor->width) * inv_w - 1.0f), (1.0f - 2.0f * cursor->draw_y * inv_h), 1.0f, 0.0f,
+        (2.0f * cursor->draw_x * inv_w - 1.0f), (1.0f - 2.0f * (cursor->draw_y + cursor->height) * inv_h), 0.0f, 1.0f,
+        (2.0f * (cursor->draw_x + cursor->width) * inv_w - 1.0f), (1.0f - 2.0f * (cursor->draw_y + cursor->height) * inv_h), 1.0f, 1.0f,
+    };
+
+    /* Bind a dedicated VAO for the cursor (created lazily). */
+    if (this->cursor_vao_ == 0) {
+        glGenVertexArrays_(1, &this->cursor_vao_);
+        glBindVertexArray_(this->cursor_vao_);
+        glGenBuffers_(1, &this->cursor_vbo_);
+        glBindBuffer_(GL_ARRAY_BUFFER, this->cursor_vbo_);
+        glBufferData_(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
+        glEnableVertexAttribArray_(0);
+        glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+        glEnableVertexAttribArray_(1);
+        glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+        glBindVertexArray_(0);
+    }
+    glBindVertexArray_(this->cursor_vao_);
+    glBindBuffer_(GL_ARRAY_BUFFER, this->cursor_vbo_);
+    glBufferData_(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_DYNAMIC_DRAW);
+
+    /* Draw on the default framebuffer (screen). */
+    this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
 
     this->glUseProgram_(this->cursor_program_);
     GLint tex_loc = this->glGetUniformLocation_(this->cursor_program_, "tex");
     if (tex_loc >= 0) {
         this->glUniform1i_(tex_loc, 0);
     }
-    GLint rect_loc = this->glGetUniformLocation_(this->cursor_program_, "u_rect");
-    if (rect_loc >= 0) {
-        this->glUniform4f_(rect_loc, ndc_l, ndc_t, ndc_r, ndc_b);
-    }
 
     glEnable(GL_BLEND);
-    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glDisable(GL_BLEND);
-}
 
+    glBindVertexArray_(0);
+    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+}
 // Compile the Smacker video overlay program: samples an R8 index texture and a
 // 256x1 palette texture, doing the palette lookup (and the SMACKBLIT2X source
 // mapping) per fragment so no CPU pixel loop is needed.
