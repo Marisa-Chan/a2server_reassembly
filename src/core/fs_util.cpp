@@ -1,4 +1,5 @@
 #include "core/fs_util.h"
+#include "core/str_util.h"
 
 #include <cctype>
 #include <vector>
@@ -11,26 +12,6 @@
 #else
 #include <unistd.h>
 #endif
-
-namespace {
-
-#ifndef _WIN32
-bool AsciiEqualIgnoreCase(const std::string& a, const std::string& b) {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    for (size_t i = 0; i < a.size(); ++i) {
-        const unsigned char ca = static_cast<unsigned char>(a[i]);
-        const unsigned char cb = static_cast<unsigned char>(b[i]);
-        if (std::tolower(ca) != std::tolower(cb)) {
-            return false;
-        }
-    }
-    return true;
-}
-#endif
-
-} // namespace
 
 std::string FsResolvePath(const char* path) {
     if (path == nullptr || path[0] == '\0') {
@@ -80,7 +61,7 @@ std::string FsResolvePath(const char* path) {
         if (!ec) {
             for (const fs::directory_entry& entry : dir_it) {
                 const std::string entry_name = entry.path().filename().string();
-                if (AsciiEqualIgnoreCase(entry_name, comp)) {
+                if (StrCompareNoCase(entry_name, comp) == 0) {
                     cur = cur.empty() ? fs::path(entry_name) : (cur / entry_name);
                     matched = true;
                     break;
