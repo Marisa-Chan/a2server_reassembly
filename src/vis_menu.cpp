@@ -383,6 +383,49 @@ std::string FormatQuestDescription(MainWindow* main_wnd, Quest* quest, const std
     return quest_text;
 }
 
+namespace {
+
+void PopulateSaveGameList(HintedListBox* list,
+                          std::vector<std::string>& file_names,
+                          std::vector<std::string>& save_times,
+                          int32_t include_autosave) {
+    std::vector<DirEntry> files;
+    AppFindSavesList(&files, include_autosave);
+
+    for (int32_t i = 0; i < IntSize(files); i++) {
+        DirEntry* inf = &files[i];
+        FILE* f = fopen(inf->filename.c_str(), "rb");
+        if (f == nullptr) {
+            continue;
+        }
+
+        uint32_t headers[2] = {};
+        if (fread(headers, 4, 2, f) == 2 && headers[0] == save_file::SAV_MAGIC) {
+            fseek(f, headers[1], SEEK_SET);
+
+            char savename[257] = {};
+            fread(savename, 1, 256, f);
+            savename[256] = 0;
+
+            list->AddItem(savename);
+            file_names.push_back(inf->filename);
+
+            std::tm t = FileTimeToDateTime(inf->last_write_time).ToLocalTm();
+            std::string str = StrFormat("%s  %02d.%02d.%d  %02d:%02d:%02d",
+                                        savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900,
+                                        t.tm_hour, t.tm_min, t.tm_sec);
+            save_times.push_back(str);
+        } else {
+            inf->filename.clear(); // disable this save
+        }
+
+        fclose(f);
+        g_mousept.Update(); // do not freeze
+    }
+}
+
+} // namespace
+
 // 445173 (client: 447841)
 QuestObjectivesHeaderDialogVisualObject::QuestObjectivesHeaderDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 : VisMessageBoxWithList(_id, l, t, r, b, g_MissionBriefing.c_str(), txt_dialogs.GetLine(68), 0xffff)
@@ -867,46 +910,8 @@ void LoadGameWindow::OnCreate() {
 
     HintedListBox* list = new HintedListBox(3, 40, 92, this->rect.Width() - 64, 284, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, 10, txt_dialogs.GetLine(25)); //select game for restore
 
-    std::vector<DirEntry> files;
-    AppFindSavesList(&files, 1);
+    PopulateSaveGameList(list, this->file_names, this->save_times, 1);
 
-    for (int i = 0; i < IntSize(files); i++) {
-        DirEntry* inf = &files[i];
-        FILE* f = fopen(inf->filename.c_str(), "rb"); //WAT , LOL!
-
-        uint32_t headers[2];
-        fread(headers, 4, 2, f);
-        if (headers[0] == save_file::SAV_MAGIC) {
-            fseek(f, headers[1], SEEK_SET);
-
-            char savename[257];
-            fread(savename, 1, 256, f);
-            savename[256] = 0;
-
-            list->AddItem(savename);
-            this->file_names.push_back(inf->filename);
-
-            std::tm t = FileTimeToDateTime(inf->last_write_time).ToLocalTm();
-            std::string str;
-            str = StrFormat("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
-            this->save_times.push_back(str);
-        } else {
-            inf->filename.clear(); // disable this save
-        }
-
-        fclose(f);
-
-        g_mousept.Update(); // do not freeze
-    }
-
-    //useless nival, useless remove
-    /*
-    for (int i = files.GetSize() - 1; i > 0; i--)
-    {
-        if (files[i].cFileName[0] == 0)
-            files.RemoveAt(i);
-    }
-    */
     Rect& lr = list->GetRect();
     VisScrollBar* scrl = new VisScrollBar(10, lr.right, lr.top, lr.right + 24, lr.bottom, nullptr);
 
@@ -1058,46 +1063,7 @@ void SaveGameWindow::OnCreate() {
     this->file_names.push_back("");
     this->save_times.push_back("");
 
-    std::vector<DirEntry> files;
-    AppFindSavesList(&files, 0);
-
-    for (int i = 0; i < IntSize(files); i++) {
-        DirEntry* inf = &files[i];
-        FILE* f = fopen(inf->filename.c_str(), "rb"); //WAT , LOL!
-
-        uint32_t headers[2];
-        fread(headers, 4, 2, f);
-        if (headers[0] == save_file::SAV_MAGIC) {
-            fseek(f, headers[1], SEEK_SET);
-
-            char savename[257];
-            fread(savename, 1, 256, f);
-            savename[256] = 0;
-
-            list->AddItem(savename);
-            this->file_names.push_back(inf->filename);
-
-            std::tm t = FileTimeToDateTime(inf->last_write_time).ToLocalTm();
-            std::string str;
-            str = StrFormat("%s  %02d.%02d.%d  %02d:%02d:%02d", savename, t.tm_mday, t.tm_mon + 1, t.tm_year + 1900, t.tm_hour, t.tm_min, t.tm_sec);
-            this->save_times.push_back(str);
-        } else {
-            inf->filename.clear(); // disable this save
-        }
-
-        fclose(f);
-
-        g_mousept.Update(); // do not freeze
-    }
-
-    //useless nival, useless remove
-    /*
-    for (int i = files.GetSize() - 1; i > 0; i--)
-    {
-        if (files[i].cFileName[0] == 0)
-            files.RemoveAt(i);
-    }
-    */
+    PopulateSaveGameList(list, this->file_names, this->save_times, 0);
 
     int next_save_id = 0;
     int sz = IntSize(this->file_names) - 1;
