@@ -969,6 +969,25 @@ std::string WebServerUI::HandlePostAction(const std::string& body, const std::st
         return "{\"ok\":true}";
     }
 
+    if (action == "restart_warning") {
+        if (is_hat) {
+            const size_t count = this->host_.TenantCount();
+            for (size_t i = 0; i < count; ++i) {
+                ServerRunner* t = this->host_.GetTenant(i);
+                if (t != nullptr) {
+                    t->PostCommand([](ServerControls& c) { c.SendRestartWarning(); });
+                }
+            }
+            return "{\"ok\":true}";
+        }
+        if (tenant == nullptr) {
+            *out_status = 400;
+            return "{\"ok\":false,\"error\":\"invalid_tab\"}";
+        }
+        tenant->PostCommand([](ServerControls& c) { c.SendRestartWarning(); });
+        return "{\"ok\":true}";
+    }
+
     if (tenant == nullptr) {
         *out_status = 400;
         return "{\"ok\":false,\"error\":\"invalid_tab\"}";

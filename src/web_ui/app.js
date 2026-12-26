@@ -162,11 +162,7 @@
     syncLogTabs();
     renderTabs();
 
-    const ws = $('workspace');
-    const ctrlCard = $('controlsCard');
     const isHat = activeTab === 'hat';
-    ws.classList.toggle('no-controls', isHat);
-    ctrlCard.style.display = isHat ? 'none' : '';
 
     if (isHat && lastState.hat) {
       const h = lastState.hat;
@@ -219,6 +215,13 @@
       }
 
       const hasTenants = lastState.tenants.length > 0;
+      $('btnKick').disabled = true;
+      $('btnSpeedDown').disabled = true;
+      $('btnSpeedUp').disabled = true;
+      $('speedVal').textContent = '-';
+      $('btnDisconnectHat').disabled = true;
+      $('btnRestartWarning').disabled = !hasTenants || lastState.stopping;
+      $('shutdownGroup').style.display = 'none';
       $('btnNextMap').textContent = 'Next map (all)';
       $('btnNextMap').disabled = !hasTenants || lastState.stopping;
       $('cmdInput').disabled = !hasTenants || lastState.stopping;
@@ -280,6 +283,7 @@
     $('btnSpeedUp').disabled = !c.can_change_speed;
     $('speedVal').textContent = t.status.has_world ? `${t.status.game_speed} (${t.status.speed_name})` : `${c.game_speed}`;
     $('btnDisconnectHat').disabled = !c.can_disconnect_hat;
+    $('btnRestartWarning').disabled = !c.server_active || lastState.stopping;
 
     $('shutdownGroup').style.display = lastState.has_hat ? 'none' : '';
     if (!lastState.has_hat) {
@@ -419,6 +423,7 @@
   $('btnSpeedDown').onclick = () => postAction({ tab: activeTab, action: 'speed_down' });
   $('btnSpeedUp').onclick = () => postAction({ tab: activeTab, action: 'speed_up' });
   $('btnDisconnectHat').onclick = () => postAction({ tab: activeTab, action: 'disconnect_hat' });
+  $('btnRestartWarning').onclick = () => postAction({ tab: activeTab, action: 'restart_warning' });
   $('btnKick').onclick = () => {
     const pid = selectedItemKey[String(activeTab)];
     if (pid !== undefined) {

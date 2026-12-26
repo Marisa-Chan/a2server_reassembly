@@ -84,6 +84,9 @@ public:
     static constexpr int32_t kNoShutdownScheduled = 0x7FFFFFFF;
     static constexpr int32_t kMinShutdownDelayMinutes = 1;
     static constexpr int32_t kMaxShutdownDelayMinutes = 99;
+    // CP866: "Server restart! Ready? Перезагрузка сервера! Готовы?"
+    static constexpr const char* kRestartWarningMessageCp866 =
+        "Server restart! Ready? \x8f\xa5\xe0\xa5\xa7\xa0\xa3\xe0\xe3\xa7\xaa\xa0 \xe1\xa5\xe0\xa2\xa5\xe0\xa0! \x83\xae\xe2\xae\xa2\xeb?";
 
     ServerControls() = default;
 
@@ -107,6 +110,9 @@ public:
 
     // Execute a server console line (chat announcement or '#' command), CP866-encoded.
     void ExecuteConsoleInput(const char* text_cp866); // 494f0b (client: 499a66)
+
+    // Broadcast the bilingual server restart warning to connected players.
+    void SendRestartWarning();
 
     // State & status queries
     ServerControlState GetControlState(bool has_selected_player) const; // 49585b (client: none)

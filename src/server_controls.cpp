@@ -288,6 +288,10 @@ void ServerControls::ExecuteConsoleInput(const char* text_cp866) {
 #endif
 }
 
+void ServerControls::SendRestartWarning() {
+    this->ExecuteConsoleInput(kRestartWarningMessageCp866);
+}
+
 // 49585b (client: none)
 ServerControlState ServerControls::GetControlState(bool has_selected_player) const {
     ServerControlState state;

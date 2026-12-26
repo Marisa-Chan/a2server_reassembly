@@ -75,6 +75,7 @@ constexpr int32_t kDlgItemDisconnectHat = 0x3ff; // 1023
 constexpr int32_t kDlgItemShutdownCountdown = 0x400; // 1024
 constexpr int32_t kDlgItemShutdownGroup = 1025;
 constexpr int32_t kDlgItemShutdownMinutesLabel = 1026;
+constexpr int32_t kDlgItemRestartWarning = 1027;
 
 std::string ConvertCp866ToCp1251(const char* text) {
     if (text == nullptr) {
@@ -144,6 +145,7 @@ bool Win32ServerControlDialog::CreateEmbedded(HWND parent_window, bool hide_shut
     if (this->hide_shutdown_) {
         HWND group_hwnd = ::GetDlgItem(this->hwnd_, kDlgItemShutdownGroup);
         HWND recon_hwnd = ::GetDlgItem(this->hwnd_, kDlgItemDisconnectHat);
+        HWND warn_hwnd = ::GetDlgItem(this->hwnd_, kDlgItemRestartWarning);
         if (group_hwnd != nullptr && recon_hwnd != nullptr) {
             RECT group_rc{};
             RECT recon_rc{};
@@ -151,6 +153,7 @@ bool Win32ServerControlDialog::CreateEmbedded(HWND parent_window, bool hide_shut
             ::GetWindowRect(recon_hwnd, &recon_rc);
             ::MapWindowPoints(nullptr, this->hwnd_, reinterpret_cast<LPPOINT>(&group_rc), 2);
             ::MapWindowPoints(nullptr, this->hwnd_, reinterpret_cast<LPPOINT>(&recon_rc), 2);
+            int32_t dy = group_rc.top - recon_rc.top;
             ::SetWindowPos(
                 recon_hwnd,
                 nullptr,
@@ -159,6 +162,19 @@ bool Win32ServerControlDialog::CreateEmbedded(HWND parent_window, bool hide_shut
                 0,
                 0,
                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            if (warn_hwnd != nullptr) {
+                RECT warn_rc{};
+                ::GetWindowRect(warn_hwnd, &warn_rc);
+                ::MapWindowPoints(nullptr, this->hwnd_, reinterpret_cast<LPPOINT>(&warn_rc), 2);
+                ::SetWindowPos(
+                    warn_hwnd,
+                    nullptr,
+                    warn_rc.left,
+                    warn_rc.top + dy,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
         }
         const int32_t shutdown_ids[] = {
             kDlgItemShutdownGroup,
@@ -273,6 +289,9 @@ INT_PTR CALLBACK Win32ServerControlDialog::StaticDlgProc(HWND hwnd, UINT msg, WP
             case kDlgItemDisconnectHat:
                 self->OnDisconnectHat();
                 return TRUE;
+            case kDlgItemRestartWarning:
+                self->OnRestartWarning();
+                return TRUE;
             case kDlgItemShutdownNow:
                 self->OnShutdownNow();
                 return TRUE;
@@ -349,6 +368,14 @@ void Win32ServerControlDialog::OnDisconnectHat() {
     this->UpdateControlStates();
 }
 
+void Win32ServerControlDialog::OnRestartWarning() {
+    if (this->owner_ui_ != nullptr) {
+        this->owner_ui_->ActionSendRestartWarning();
+    } else if (this->controls_ != nullptr) {
+        this->controls_->SendRestartWarning();
+    }
+}
+
 // 4957ad (client: none)
 void Win32ServerControlDialog::OnShutdownNow() {
     if (this->owner_ui_ != nullptr) {
@@ -409,6 +436,9 @@ void Win32ServerControlDialog::UpdateControlStates() {
     ServerControlState state = (this->owner_ui_ != nullptr)
         ? this->owner_ui_->QueryControlState(has_selected_player)
         : (this->controls_ != nullptr ? this->controls_->GetControlState(has_selected_player) : ServerControlState{});
+    bool can_restart_warning = (this->owner_ui_ != nullptr)
+        ? this->owner_ui_->QueryCanSendRestartWarning()
+        : state.server_active;
 
     if (!state.server_active) {
         enable_item(kDlgItemShutdownNow, false);
@@ -419,6 +449,7 @@ void Win32ServerControlDialog::UpdateControlStates() {
         enable_item(kDlgItemSpeedUp, false);
         enable_item(kDlgItemKickPlayer, false);
         enable_item(kDlgItemDisconnectHat, false);
+        enable_item(kDlgItemRestartWarning, can_restart_warning);
         if (!this->last_countdown_text_.empty()) {
             this->last_countdown_text_.clear();
             ::SetDlgItemTextA(this->hwnd_, kDlgItemShutdownCountdown, "");
@@ -427,6 +458,7 @@ void Win32ServerControlDialog::UpdateControlStates() {
     }
 
     enable_item(kDlgItemDisconnectHat, state.can_disconnect_hat);
+    enable_item(kDlgItemRestartWarning, can_restart_warning);
     enable_item(kDlgItemKickPlayer, state.can_kick_player);
     enable_item(kDlgItemSpeedDown, state.can_change_speed);
     enable_item(kDlgItemSpeedUp, state.can_change_speed);
@@ -520,6 +552,10 @@ void Win32ServerUI::ActionDisconnectHat() {
     }
 }
 
+void Win32ServerUI::ActionSendRestartWarning() {
+    this->ActionExecuteConsoleInput(ServerControls::kRestartWarningMessageCp866);
+}
+
 void Win32ServerUI::ActionNextMap() {
     if (this->IsHatTabSelected() && this->multi_host_ != nullptr) {
         const size_t tenant_count = this->multi_host_->TenantCount();
@@ -599,6 +635,22 @@ ServerControlState Win32ServerUI::QueryControlState(bool has_selected_player) co
         return this->controls_->GetControlState(has_selected_player);
     }
     return ServerControlState{};
+}
+
+bool Win32ServerUI::QueryCanSendRestartWarning() const {
+    if (this->closing_multi_tenant_) {
+        return false;
+    }
+    if (this->IsHatTabSelected()) {
+        return this->multi_host_ != nullptr && this->multi_host_->TenantCount() > 0;
+    }
+    if (ServerRunner* tenant = this->ActiveTenant()) {
+        return tenant->GetSnapshot().control_state.server_active;
+    }
+    if (this->controls_ != nullptr) {
+        return this->controls_->GetControlState(false).server_active;
+    }
+    return false;
 }
 
 int32_t Win32ServerUI::QueryDefaultShutdownDelay() const {

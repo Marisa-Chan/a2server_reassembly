@@ -48,6 +48,7 @@ private:
     void OnKickPlayer(); // 4954ea (client: 499d59)
     void OnClose(); // 4956d5 (client: 499ec7)
     void OnDisconnectHat(); // 495774 (client: none)
+    void OnRestartWarning();
     void OnShutdownNow(); // 4957ad (client: none)
     void OnStartShutdownTimer(); // 4957e2 (client: none)
     void OnCancelShutdownTimer(); // 49583e (client: none)
@@ -79,6 +80,7 @@ public:
     void ActionSpeedUp();
     void ActionKickSelectedPlayer();
     void ActionDisconnectHat();
+    void ActionSendRestartWarning();
     void ActionNextMap();
     void ActionShutdownNow();
     void ActionStartShutdownTimer(int32_t minutes);
@@ -86,6 +88,7 @@ public:
     void ActionSetDefaultShutdownDelay(int32_t minutes);
     void ActionExecuteConsoleInput(const char* text_cp866);
     ServerControlState QueryControlState(bool has_selected_player) const;
+    bool QueryCanSendRestartWarning() const;
     int32_t QueryDefaultShutdownDelay() const;
 
     // Multi-tenant window helpers.
