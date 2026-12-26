@@ -5322,6 +5322,64 @@ bool VisPlayingArea::IsMapEdgeEnabled() const {
 #endif
 }
 
+static void SyncEdgeTerrainTiles(bool load_enabled) {
+#ifdef A2TANGAR_HAT
+    static const char* const kEdgeFileNames[EDGE_TERRAIN_COUNT] = {
+        "graphics\\terrain\\edge_grass.bmp",
+        "graphics\\terrain\\edge_cracks.bmp",
+        "graphics\\terrain\\edge_sand.bmp",
+        "graphics\\terrain\\edge_savanna.bmp",
+        "graphics\\terrain\\edge_low_rocks.bmp",
+        "graphics\\terrain\\edge_high_rocks.bmp",
+        "graphics\\terrain\\edge_road.bmp",
+        "graphics\\terrain\\edge_land.bmp",
+        "graphics\\terrain\\edge_water_0.bmp",
+        "graphics\\terrain\\edge_water_1.bmp",
+        "graphics\\terrain\\edge_water_2.bmp",
+        "graphics\\terrain\\edge_water_3.bmp",
+    };
+    if (!load_enabled) {
+        for (int32_t i = 0; i < EDGE_TERRAIN_COUNT; i++) {
+            if (g_ter_edge_tiles[i] != nullptr) {
+                delete g_ter_edge_tiles[i];
+                g_ter_edge_tiles[i] = nullptr;
+            }
+        }
+    } else {
+        for (int32_t i = 0; i < EDGE_TERRAIN_COUNT; i++) {
+            if (g_ter_edge_tiles[i] == nullptr && Resources::Active().GetFatInfo(kEdgeFileNames[i]) != nullptr) {
+                g_ter_edge_tiles[i] = new CBmp256(kEdgeFileNames[i]);
+                g_mousept.Update();
+            }
+        }
+    }
+#else
+    (void)load_enabled;
+#endif
+}
+
+void VisPlayingArea::OnMapEdgeSettingChanged() {
+    if (this->scenario == nullptr) {
+        return;
+    }
+    SyncEdgeTerrainTiles(this->IsMapEdgeEnabled());
+    int32_t min_x = this->ScrollMinX();
+    int32_t max_x = (std::max)(min_x, this->ScrollMaxX());
+    int32_t min_y = this->ScrollMinY();
+    int32_t max_y = (std::max)(min_y, this->ScrollMaxY());
+    if (this->view_x < min_x) {
+        this->view_x = min_x;
+    } else if (this->view_x > max_x) {
+        this->view_x = max_x;
+    }
+    if (this->view_y < min_y) {
+        this->view_y = min_y;
+    } else if (this->view_y > max_y) {
+        this->view_y = max_y;
+    }
+    this->MakeHeightCells();
+}
+
 // Resolves terrain tile pixel data, palette, and 4-corner static light for playable tiles,
 // 8th-layer crumbled border edge tiles, and outer-7 pure-black void cells.
 bool VisPlayingArea::ResolveTerrainTile(int32_t tile_x, int32_t tile_y, uint8_t*& out_data, uint16_t*& out_pal,
@@ -8034,35 +8092,7 @@ void __cdecl LoadTerrainTiles(uint32_t val) {
     }
 
 #ifdef A2TANGAR_HAT
-    static const char* const kEdgeFileNames[EDGE_TERRAIN_COUNT] = {
-        "graphics\\terrain\\edge_grass.bmp",
-        "graphics\\terrain\\edge_cracks.bmp",
-        "graphics\\terrain\\edge_sand.bmp",
-        "graphics\\terrain\\edge_savanna.bmp",
-        "graphics\\terrain\\edge_low_rocks.bmp",
-        "graphics\\terrain\\edge_high_rocks.bmp",
-        "graphics\\terrain\\edge_road.bmp",
-        "graphics\\terrain\\edge_land.bmp",
-        "graphics\\terrain\\edge_water_0.bmp",
-        "graphics\\terrain\\edge_water_1.bmp",
-        "graphics\\terrain\\edge_water_2.bmp",
-        "graphics\\terrain\\edge_water_3.bmp",
-    };
-    if (val == 0 || !tangar_cfg::map_edge) {
-        for (int32_t i = 0; i < EDGE_TERRAIN_COUNT; i++) {
-            if (g_ter_edge_tiles[i] != nullptr) {
-                delete g_ter_edge_tiles[i];
-                g_ter_edge_tiles[i] = nullptr;
-            }
-        }
-    } else {
-        for (int32_t i = 0; i < EDGE_TERRAIN_COUNT; i++) {
-            if (g_ter_edge_tiles[i] == nullptr && Resources::Active().GetFatInfo(kEdgeFileNames[i]) != nullptr) {
-                g_ter_edge_tiles[i] = new CBmp256(kEdgeFileNames[i]);
-                g_mousept.Update();
-            }
-        }
-    }
+    SyncEdgeTerrainTiles(val != 0 && tangar_cfg::map_edge);
 #endif
 }
 

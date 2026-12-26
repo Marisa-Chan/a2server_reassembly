@@ -328,7 +328,8 @@ bool IsManagedRepoPath(const std::string& path) {
 }
 
 bool HasExistingUserConfig() {
-    return GetFileAttributesA("allods2.cfg") != INVALID_FILE_ATTRIBUTES;
+    return GetFileAttributesA("settings.conf") != INVALID_FILE_ATTRIBUTES
+        || GetFileAttributesA("allods2.cfg") != INVALID_FILE_ATTRIBUTES;
 }
 
 std::string PercentEncodeRepoPath(const std::string& path) {

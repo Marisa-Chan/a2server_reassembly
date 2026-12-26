@@ -2,16 +2,21 @@
 
 #include "locale.h"
 #include "client_config.h"
+#include "../core/charset.h"
+#include "../file.h"
 
 #include <SDL3/SDL_locale.h>
 #include <SDL3/SDL_stdinc.h>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 
 namespace tangar_locale {
 
-static std::string g_locale_paths[33];
+static std::string g_locale_paths[34];
+static std::unordered_map<std::string, std::string> g_settings_strings;
+static bool g_settings_strings_loaded = false;
 
 const char* credits = "main\\text\\credits.txt";
 const char* globalmap = "main\\text\\globalmap.txt";
@@ -34,6 +39,7 @@ const char* town = "main\\text\\town.txt";
 const char* mission_fmt = "main\\text\\mission%d.txt";
 const char* quest = "main\\text\\quest.txt";
 const char* signs = "main\\text\\signs.txt";
+const char* settings_txt = "locale\\en\\settings.txt";
 const char* docs_fmt = "main\\text\\docs\\%d.txt";
 
 const char* gfx_chrgen_leftup = "main\\graphics\\chrgen\\leftup.bmp";
@@ -94,6 +100,7 @@ void DecideLanguage() {
     SET(mission_fmt, "\\mission%d.txt");
     SET(quest, "\\quest.txt");
     SET(signs, "\\signs.txt");
+    SET(settings_txt, "\\settings.txt");
     SET(docs_fmt, "\\docs\\%d.txt");
 
     SET(gfx_chrgen_leftup, "\\graphics\\chrgen\\leftup.bmp");
@@ -108,6 +115,84 @@ void DecideLanguage() {
     SET(gfx_button_fmt, "\\graphics\\MainMenu\\button%u.bmp");
     SET(gfx_text_fmt, "\\graphics\\MainMenu\\text%u.bmp");
 #undef SET
+    g_settings_strings_loaded = false;
+}
+
+static std::string TrimSpaces(const std::string& s) {
+    size_t a = 0;
+    size_t b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) {
+        a++;
+    }
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) {
+        b--;
+    }
+    return s.substr(a, b - a);
+}
+
+void ReloadSettingsStrings() {
+    g_settings_strings.clear();
+    g_settings_strings_loaded = true;
+
+    ResArchiveFile fil;
+    if (!fil.Open(settings_txt, BinaryFile::kRead)) {
+        return;
+    }
+
+    uint32_t fsize = fil.GetLength();
+    if (fsize == 0) {
+        fil.Close();
+        return;
+    }
+
+    std::string content(fsize, '\0');
+    fil.Read(&content[0], fsize);
+    fil.Close();
+
+    size_t pos = 0;
+    if (content.size() >= 3 &&
+        static_cast<uint8_t>(content[0]) == 0xEF &&
+        static_cast<uint8_t>(content[1]) == 0xBB &&
+        static_cast<uint8_t>(content[2]) == 0xBF) {
+        pos = 3;
+    }
+
+    while (pos < content.size()) {
+        size_t nl = content.find('\n', pos);
+        std::string line = (nl == std::string::npos) ? content.substr(pos) : content.substr(pos, nl - pos);
+        pos = (nl == std::string::npos) ? content.size() : (nl + 1);
+
+        line = TrimSpaces(line);
+        if (line.empty() || line[0] == '#' || line[0] == ';') {
+            continue;
+        }
+
+        size_t eq = line.find('=');
+        if (eq == std::string::npos || eq == 0) {
+            continue;
+        }
+
+        std::string key = TrimSpaces(line.substr(0, eq));
+        std::string val = TrimSpaces(line.substr(eq + 1));
+        if (key.empty()) {
+            continue;
+        }
+
+        g_settings_strings[key] = Utf8ToCp866(Cp1251OrUtf8ToUtf8(val));
+    }
+}
+
+const char* GetSettingsString(const char* key, const char* fallback) {
+    if (!g_settings_strings_loaded) {
+        ReloadSettingsStrings();
+    }
+    if (key != nullptr) {
+        auto it = g_settings_strings.find(key);
+        if (it != g_settings_strings.end()) {
+            return it->second.c_str();
+        }
+    }
+    return (fallback != nullptr) ? fallback : "";
 }
 
 } // namespace tangar_locale

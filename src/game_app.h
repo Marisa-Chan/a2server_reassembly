@@ -132,6 +132,9 @@ void LogWarning(const std::string& msg); // 59b753 (client: 56a603)
 int32_t ParseConfig(const char* fname); // 4f7188 (client: 4f8233)
 
 void ParseTunes(); // 476b21 (client: 47a86d)
+#ifdef A2CLIENT
+void ReloadClientLanguage();
+#endif
 void LoadFonts(); // 460c37 (client: 464849)
 void __cdecl SetMessageColors(uint32_t); // 476de7 (client: 47ab33)
 

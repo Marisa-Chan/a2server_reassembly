@@ -11,11 +11,17 @@
 
 class UserShortcut;
 class TokenEntry;
+class SettingsStore;
 
 namespace tangar_hotkeys {
 
 // Config: "alias:<name> <action>" line from allods2.cfg (both already lowercased).
 void ParseAlias(const std::string& name, const std::string& action);
+
+// Persist/load aliases in settings.conf ("alias.<name>=<action>").
+void ClearAliases();
+void LoadAliases(const SettingsStore& store);
+void SaveAliases(SettingsStore& store);
 
 // Custom item/spell hotkeys (hotkey.<id1>.a2key).
 UserShortcut* LookupHotkey(int key); // custom hotkeys only, nullptr if unset

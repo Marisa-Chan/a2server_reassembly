@@ -794,15 +794,6 @@ IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
     btn = new MenuButton(3, txt_dialogs.GetLine(36), g_font1, 0, 0x41b, 'O', "");
     this->AddElement(btn, 30);
 
-    //sound options
-    btn = new MenuButton(4, txt_dialogs.GetLine(37), g_font1, 0, 0x422, 'N', "");
-
-    if (mwnd->music_player->GetState() == 5) {
-        btn->ChangeFlags(FLAG_ENABLED, false);
-    }
-
-    this->AddElement(btn, 30);
-
 
     //objectives
     if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch != 3) {
@@ -2926,6 +2917,12 @@ int32_t VisMainMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->Redraw();
     }
+    if (msg == 0x540 || (msg == WM_KEYDOWN && wparam == VK_F10 && this->is_active != 0)) {
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_GAME_OPTIONS, 0, 0);
+        this->Redraw();
+        this->DoClose(MAIN_MSG_SHOW_GAME_OPTIONS);
+        return 1;
+    }
 #ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu() && msg == WM_KEYDOWN && wparam == VK_RETURN && this->is_active != 0) {
         this->active_button = 5;
@@ -2938,7 +2935,9 @@ int32_t VisMainMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 // 4ab411 (client: 4af441)
 void VisMainMenu::DrawBackground(Rect* rect) {
-    (void)rect;
+    if (rect != nullptr && this->FindChild(900) != nullptr) {
+        FillRectColorSimple(rect->left, rect->top, rect->right, rect->bottom, GetColorRGB(20, 32, 28));
+    }
 }
 
 
@@ -2974,6 +2973,10 @@ void VisMainMenu::Draw() {
         this->sprite->Draw(screen_rect.left + 0x1E0, screen_rect.top + 0x168, 0, 0, 0);
     }
     UnlockBackSurface();
+    CVisualObject* settings_btn = this->FindChild(900);
+    if (settings_btn != nullptr) {
+        settings_btn->Draw();
+    }
 }
 
 
@@ -3053,6 +3056,9 @@ int32_t VisMainMenu::OnLButtonUp(uint32_t wparam, Point pos) {
             msg = 0x10;
         }
         break;
+    case 8:
+        msg = MAIN_MSG_SHOW_GAME_OPTIONS;
+        break;
     }
     if (msg != 0) {
         GetMainWindow()->PostMessage(msg, 0, 0);
@@ -3120,11 +3126,17 @@ void VisMainMenu::DoOpen() {
     this->active_button = -1;
     this->pressed_button = -1;
     this->over_button = -1;
+    this->DestroyChildById(900);
 #ifdef A2TANGAR_HAT
     if (!tangar_cfg::IsOriginalMenu()) {
         tangar_menu::Reset();
-    }
+    } else
 #endif
+    {
+        const char* settings_lbl = tangar_locale::GetSettingsString("title", "Settings");
+        VisButton* settings_btn = new VisButton(900, 512, 444, 628, 468, settings_lbl, g_font1, nullptr, 0x540, 0, "");
+        this->AddChild(settings_btn);
+    }
     LockBackSurface();
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     UnlockBackSurface();
@@ -3135,6 +3147,7 @@ void VisMainMenu::DoOpen() {
 
 // 4abb14 (client: 4afb44)
 void VisMainMenu::DoClose(uint32_t code) {
+    this->DestroyChildById(900);
     this->FreeGraphics();
     this->FreeSfx();
     this->VisScreen::DoClose(code);

@@ -33,7 +33,15 @@ extern const char* town;        // was main\text\town.txt
 extern const char* mission_fmt; // was main\text\mission%d.txt
 extern const char* quest;       // was main\text\quest.txt
 extern const char* signs;       // locale\<lang>\signs.txt
+extern const char* settings_txt; // locale\<lang>\settings.txt
 extern const char* docs_fmt;    // was main\text\docs\%d.txt
+
+// Reload key=value UI strings from locale\<lang>\settings.txt (UTF-8 or CP1251,
+// converted to DOS CP866 for the retail game font).
+void ReloadSettingsStrings();
+
+// Look up a key from locale\<lang>\settings.txt, returning fallback if missing.
+const char* GetSettingsString(const char* key, const char* fallback);
 
 // Graphics overrides.
 extern const char* gfx_chrgen_leftup; // was main\graphics\chrgen\leftup.bmp

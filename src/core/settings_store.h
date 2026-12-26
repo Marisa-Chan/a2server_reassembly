@@ -30,6 +30,40 @@ public:
         return this->values.find(key) != this->values.end();
     }
 
+    void Remove(const char* key) {
+        if (key == nullptr) {
+            return;
+        }
+        this->values.erase(key);
+    }
+
+    void RemovePrefix(const char* prefix) {
+        if (prefix == nullptr || prefix[0] == '\0') {
+            return;
+        }
+        size_t len = std::strlen(prefix);
+        for (auto it = this->values.begin(); it != this->values.end(); ) {
+            if (it->first.compare(0, len, prefix) == 0) {
+                it = this->values.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    template <typename Fn>
+    void ForEachPrefix(const char* prefix, Fn&& fn) const {
+        if (prefix == nullptr) {
+            return;
+        }
+        size_t len = std::strlen(prefix);
+        for (auto it = this->values.begin(); it != this->values.end(); ++it) {
+            if (it->first.compare(0, len, prefix) == 0) {
+                fn(it->first.substr(len), it->second);
+            }
+        }
+    }
+
     bool LoadFile(const char* path) {
         if (path == nullptr || path[0] == '\0') {
             return false;
@@ -128,6 +162,32 @@ public:
         return true;
     }
 
+    bool GetBool(const char* key, bool& out) const {
+        std::string val;
+        if (!this->GetString(key, val) || val.empty()) {
+            return false;
+        }
+        std::string low;
+        low.reserve(val.size());
+        for (size_t i = 0; i < val.size(); i++) {
+            unsigned char ch = static_cast<unsigned char>(val[i]);
+            if (ch >= 'A' && ch <= 'Z') {
+                low.push_back(static_cast<char>(ch - 'A' + 'a'));
+            } else {
+                low.push_back(static_cast<char>(ch));
+            }
+        }
+        if (low == "1" || low == "true" || low == "yes" || low == "on") {
+            out = true;
+            return true;
+        }
+        if (low == "0" || low == "false" || low == "no" || low == "off") {
+            out = false;
+            return true;
+        }
+        return false;
+    }
+
     bool GetString(const char* key, std::string& out) const {
         if (key == nullptr) {
             return false;
@@ -193,6 +253,12 @@ public:
     void SetUInt32(const char* key, uint32_t val) {
         if (key != nullptr) {
             this->values[key] = std::to_string(val);
+        }
+    }
+
+    void SetBool(const char* key, bool val) {
+        if (key != nullptr) {
+            this->values[key] = val ? "1" : "0";
         }
     }
 

@@ -18,6 +18,7 @@
 #include <windows.h>
 
 #include "core/byte_stream.h"
+#include "core/settings_store.h"
 #include "../game_app.h"
 #include "../gfx.h"
 #include "../gameobj.h"
@@ -242,6 +243,7 @@ bool LoadHotkeysFile(ByteStream& stream, std::unordered_map<int, std::unique_ptr
 
 std::unordered_map<int, std::string> labels = CreateLabels();
 std::map<int, Action> aliases;
+std::map<std::string, std::string> alias_raw;
 std::unordered_map<int, std::unique_ptr<UserShortcut>> custom_hotkeys;
 std::optional<uint32_t> custom_hotkeys_loaded_for;
 
@@ -418,6 +420,35 @@ void ParseAlias(const std::string& name, const std::string& action) {
         return;
     }
     aliases[key] = it->second;
+    alias_raw[name] = action;
+}
+
+void ClearAliases() {
+    aliases.clear();
+    alias_raw.clear();
+}
+
+void LoadAliases(const SettingsStore& store) {
+    ClearAliases();
+    store.ForEachPrefix("alias.", [](const std::string& key_name, const std::string& action_name) {
+        std::string lower_key = key_name;
+        std::string lower_action = action_name;
+        for (char& c : lower_key) {
+            c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+        }
+        for (char& c : lower_action) {
+            c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+        }
+        ParseAlias(lower_key, lower_action);
+    });
+}
+
+void SaveAliases(SettingsStore& store) {
+    store.RemovePrefix("alias.");
+    for (auto it = alias_raw.begin(); it != alias_raw.end(); ++it) {
+        std::string full_key = "alias." + it->first;
+        store.SetString(full_key.c_str(), it->second);
+    }
 }
 
 const char* Label(int key) {

@@ -7,6 +7,9 @@
 // subsystems.
 
 #include <cstdint>
+#include <string>
+
+class SettingsStore;
 
 namespace tangar_cfg {
 
@@ -14,13 +17,13 @@ namespace tangar_cfg {
 extern bool r_fps;
 extern bool r_time;
 
-// Maximum frame rate cap from allods2.cfg ("max_fps 60"; 0 = unlimited).
+// Maximum frame rate cap ("max_fps 60"; 0 = unlimited).
 extern uint32_t max_fps;
 
 // World-view scroll rate limiter (milliseconds between scroll steps; default 25).
 extern uint32_t g_scrollintv;
 
-// Language override: "russian" / "english" (empty = auto from system).
+// Language override: "russian" / "english" (z_lang_override == false -> auto from system).
 extern bool z_lang_override;
 extern bool z_russian;
 
@@ -30,7 +33,16 @@ extern bool stats_based_level_selection;
 // Forced game mode for the HAT connect dialog (0 = keep dropdown choice).
 extern int32_t z_softcore;
 
-// Parse allods2.cfg / allods2.conf if present. Safe to call every startup.
+// Load / save all client configuration properties in settings.conf (SettingsStore).
+void LoadFromStore(const SettingsStore& store);
+void SaveToStore(SettingsStore& store);
+
+// One-time migration from legacy allods2.cfg / allods2.conf into settings.conf.
+// Leaves the legacy file untouched and records migrated_allods2_cfg=1 in store.
+// Returns true if store was modified and should be saved.
+bool MigrateLegacyConfigIfNeeded(SettingsStore& store);
+
+// Legacy parser for allods2.cfg / allods2.conf (used by migration).
 void ParseConfig();
 
 // Chat: prefix chat messages with their type (say/private/yell).
@@ -46,12 +58,8 @@ extern bool z_logsdir;
 // menu, and their highlight (default true; off by itself without the medallion images).
 extern bool menu_medallions;
 
-// Main menu: show the original retail 8-button menu instead of the custom Tangar menu
-// ("original_menu true" in allods2.cfg or -original_menu on the CLI; default false).
-extern bool original_menu;
-
-// True when the original retail main menu was requested via allods2.cfg ("original_menu true")
-// or -original_menu on the CLI.
+// Main menu: true when the original retail 8-button main menu was requested
+// via -original_menu on the CLI (CLI-only).
 bool IsOriginalMenu();
 
 // Allods 1 (Rage of Mages) look-and-feel master preset and per-category overrides
@@ -63,6 +71,28 @@ enum class A1MusicMode : int32_t {
 };
 
 extern bool a1_style;
+
+// Raw tri-state overrides stored in settings.conf (-1 = inherit a1_style, 0 = off, 1 = on;
+// for music: -1 = inherit, 0 = off/A2, 1 = A1, 2 = mix).
+int8_t GetRawA1Cursors();
+int8_t GetRawA1Interface();
+int8_t GetRawA1Windows();
+int8_t GetRawA1Menu();
+int8_t GetRawA1Terrain();
+int8_t GetRawA1Heal();
+int8_t GetRawA1Sfx();
+int8_t GetRawA1MusicIntro();
+int8_t GetRawA1Music();
+
+void SetRawA1Cursors(int8_t val);
+void SetRawA1Interface(int8_t val);
+void SetRawA1Windows(int8_t val);
+void SetRawA1Menu(int8_t val);
+void SetRawA1Terrain(int8_t val);
+void SetRawA1Heal(int8_t val);
+void SetRawA1Sfx(int8_t val);
+void SetRawA1MusicIntro(int8_t val);
+void SetRawA1Music(int8_t val);
 
 bool IsA1Style();
 bool IsA1Cursors();
@@ -88,28 +118,33 @@ extern bool map_edge;
 // when z_logsdir is enabled, else "allods2[.pid].log") and write startup header.
 void InitClientLogFile();
 
-// Screen resolution from allods2.cfg (r_width / r_height when both set).
+// Screen resolution from settings.conf (r_width / r_height when z_resolution == 2, else auto).
 extern uint32_t r_width;
 extern uint32_t r_height;
 extern uint32_t z_resolution;
 
-// Windowed mode from allods2.cfg ("window true"), equivalent to the -window CLI flag.
+// Windowed mode from settings.conf ("window"), equivalent to the -window CLI flag.
 extern bool window;
 
-// True when windowed mode was requested via allods2.cfg ("window true") or -window on the CLI.
+// True when windowed mode was requested via settings.conf or -window on the CLI.
 bool IsWindowed();
 
-// Video presenter name from allods2.cfg ("presenter", default "auto"),
-// overridden by -presenter <name> / -presenter=<name> on the CLI ("auto", "opengl", "gdi", "ddraw").
+// Video presenter name from settings.conf ("presenter", default "auto"),
+// overridden by -presenter <name> / -presenter=<name> on the CLI.
 const char* GetPresenter();
+const std::string& GetConfiguredPresenter();
+void SetConfiguredPresenter(const std::string& name);
 
-// Resolve initial client resolution (allods2.cfg r_width/r_height or desktop
+// Resolve initial client resolution (settings.conf r_width/r_height or desktop
 // smart default, overridden by -640/-800/-1024/--res:WxH CLI flags).
 void GetResolution(int32_t* w, int32_t* h);
 
-// HAT address from the -hat command-line argument (default "hat.rom2.ru"),
-// ported from a2mgr network_hat_enter.cpp ParseHatAddress.
+// HAT address from the -hat command-line argument (default "hat.rom2.ru", CLI-only).
 const char* HatAddress();
+
+// Relaunch the current client executable (with a short startup delay) and
+// request clean shutdown of this instance.
+bool RestartClient();
 
 // Write a message to the in-game chat HUD (msglog.Add, 30s), falling back to
 // LogMessage if the playing area is not yet constructed (zxmgr::WriteChat).

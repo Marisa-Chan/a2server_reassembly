@@ -210,6 +210,7 @@ public:
     int32_t MapMaxX() const { return (this->map_width - 8) - this->view_tiles_x; } // 41f690 (client: 4202f0)
 
     bool IsMapEdgeEnabled() const;
+    void OnMapEdgeSettingChanged();
     int32_t ScrollMinX() const { return this->IsMapEdgeEnabled() ? 0 : this->MapMinX(); }
     int32_t ScrollMinY() const { return this->IsMapEdgeEnabled() ? 0 : this->MapMinY(); }
     int32_t ScrollMaxX() const { return this->IsMapEdgeEnabled() ? (this->map_width - this->view_tiles_x) : this->MapMaxX(); }

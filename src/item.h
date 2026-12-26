@@ -25,6 +25,7 @@ extern void* g_ItemNamePktData; // 65fbb8 - item name packet area
 
 Item* __cdecl ReadItem(uint8_t** packet_data); // 4f499b (client: 4f63b9)
 void LoadItemNames(); // 475988 (client: 4796d8)
+void ReloadItemNames();
 #ifdef A2TANGAR_HAT
 void ApplyServerItemDefs(const uint8_t* data, uint32_t size);
 void ClearServerItemDefs();

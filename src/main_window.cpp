@@ -6,6 +6,7 @@
 #include "patch/client_config.h"
 #include "patch/hat_client.h"
 #include "patch/hotkeys.h"
+#include "patch/settings_window.h"
 #include "patch/locale.h"
 #include "patch/signs.h"
 #include <atomic>
@@ -1686,28 +1687,40 @@ static void ImportRegistryKey(HKEY root, const char* subkey, SettingsStore& stor
 #endif
 
 bool LoadOrMigrateSettings(SettingsStore& store) {
+    bool loaded = false;
+    bool dirty = false;
+
     if (FsExists(kSettingsFileName)) {
-        return store.LoadFile(kSettingsFileName);
-    }
-
+        loaded = store.LoadFile(kSettingsFileName);
+    } else {
 #ifdef _WIN32
-    // One-time migration from the legacy Windows Registry (HKLM base overlaid
-    // with per-user UAC VirtualStore, matching how manifest-less retail builds
-    // resolved HKLM\SOFTWARE\1C\Allods 2).
-    static const char* LEGACY_SETTINGS_KEY = "SOFTWARE\\1C\\Allods 2";
-    static const char* VIRTUALSTORE_SETTINGS_KEY =
-        "Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\WOW6432Node\\1C\\Allods 2";
+        // One-time migration from the legacy Windows Registry (HKLM base overlaid
+        // with per-user UAC VirtualStore, matching how manifest-less retail builds
+        // resolved HKLM\SOFTWARE\1C\Allods 2).
+        static const char* LEGACY_SETTINGS_KEY = "SOFTWARE\\1C\\Allods 2";
+        static const char* VIRTUALSTORE_SETTINGS_KEY =
+            "Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\WOW6432Node\\1C\\Allods 2";
 
-    ImportRegistryKey(HKEY_LOCAL_MACHINE, LEGACY_SETTINGS_KEY, store);
-    ImportRegistryKey(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, store);
+        ImportRegistryKey(HKEY_LOCAL_MACHINE, LEGACY_SETTINGS_KEY, store);
+        ImportRegistryKey(HKEY_CURRENT_USER, VIRTUALSTORE_SETTINGS_KEY, store);
 
-    if (!store.Empty()) {
-        store.SaveFile(kSettingsFileName);
-        return true;
-    }
+        if (!store.Empty()) {
+            loaded = true;
+            dirty = true;
+        }
 #endif
+    }
 
-    return false;
+    if (tangar_cfg::MigrateLegacyConfigIfNeeded(store)) {
+        loaded = true;
+        dirty = true;
+    }
+
+    if (dirty) {
+        store.SaveFile(kSettingsFileName);
+    }
+
+    return loaded;
 }
 
 // 441a03 (client: 443fd2)
@@ -1752,6 +1765,8 @@ int32_t SaveSettings() {
 
     g_SoundSettings.Save(store);
     g_settings.Save(store);
+    tangar_cfg::SaveToStore(store);
+    tangar_hotkeys::SaveAliases(store);
 
     MainWindow* wnd = GetMainWindow();
 
@@ -2925,7 +2940,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
     case MAIN_MSG_SHOW_INGAME_MENU:
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
-            this->PopUpScreen(new IngameMenu(1, 100, 60, 440, 400, nullptr, 0, Rect(0, 0, 240, 40)));
+            this->PopUpScreen(new IngameMenu(1, 100, 60, 440, 400, nullptr, 0, Rect(0, 0, 240, 54)));
         }
         break;
 
@@ -2970,11 +2985,15 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         }
         break;
 
-    case MAIN_MSG_SHOW_GAME_OPTIONS:
+    case MAIN_MSG_SHOW_GAME_OPTIONS: {
+        int32_t win_h = (g_ScreenSize.bottom >= 488) ? 488 : 424;
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
-            this->PopUpScreen(new GameOptionsWindow(1, 20, 0, 620, 480));
+            this->PopUpScreen(new SettingsWindow(1, 0, 0, 584, win_h, SettingsTab::kGameplay, false));
+        } else if (this->dialogsMask == 0) {
+            this->PopUpScreen(new SettingsWindow(1, 0, 0, 584, win_h, SettingsTab::kVideo, true));
         }
         break;
+    }
 
     case MAIN_MSG_SHOW_END_MENU:
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
@@ -3093,7 +3112,8 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
     case MAIN_MSG_SHOW_SOUND_PREFS:
         if (this->dialogsMask == DIALOG_MASK_INGAME || (this->dialogsMask == 0 && g_Director->server != nullptr)) {
-            this->PopUpScreen(new SoundPreferencesDialogVisualObject(1, 100, 30, 640, 450, nullptr, &g_SoundSettings));
+            int32_t win_h = (g_ScreenSize.bottom >= 488) ? 488 : 424;
+            this->PopUpScreen(new SettingsWindow(1, 0, 0, 584, win_h, SettingsTab::kAudio, false));
         } else if (this->dialogsMask == 0) {
             PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
         }

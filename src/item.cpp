@@ -1494,6 +1494,24 @@ void Weapon::WriteState(PacketUnitStateVec* pkt, uint8_t* slot) {
 }
 
 
+void ReloadItemNames() {
+    ResArchiveFile f;
+    if (!f.Open("world\\data\\itemname.bin", BinaryFile::kRead)) {
+        return;
+    }
+    uint32_t len = f.GetLength();
+    int32_t count = len / sizeof(uint16_t);
+    uint16_t* data = (uint16_t*)malloc(count * sizeof(uint16_t));
+    f.Read(data, count * sizeof(uint16_t));
+    f.Close();
+
+    g_ItemNameMap.clear();
+    for (int32_t i = 0; i < count; i++) {
+        g_ItemNameMap[data[i]] = txt_itemname.GetLine(i);
+    }
+    free(data);
+}
+
 // 475988 (client: 4796d8)
 void LoadItemNames() {
     ResArchiveFile f;

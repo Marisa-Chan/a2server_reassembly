@@ -5,6 +5,7 @@
 #include "../director.h"
 #include "../cli.h"
 #include "../core/fs_util.h"
+#include "../core/settings_store.h"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -43,7 +44,6 @@ bool stats_based_level_selection = true; // a2mgr default: on
 bool z_screendir = true;
 bool z_logsdir = true;
 bool menu_medallions = true;
-bool original_menu = false;
 bool a1_style = false;
 static int8_t cfg_a1_cursors = 1;
 static int8_t cfg_a1_interface = 1;
@@ -234,8 +234,6 @@ void Parse2x(std::ifstream& f) {
             stats_based_level_selection = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "menu_medallions") {
             menu_medallions = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
-        } else if (cmd[0] == "original_menu") {
-            original_menu = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "a1_style") {
             a1_style = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "a1_cursors") {
@@ -314,8 +312,6 @@ void Parse1x(std::ifstream& f) {
             g_altchat = StrToBool(val);
         } else if (prm == "window") {
             window = StrToBool(val);
-        } else if (prm == "original_menu") {
-            original_menu = StrToBool(val);
         } else if (prm == "a1_style") {
             a1_style = StrToBool(val);
         } else if (prm == "a1_cursors") {
@@ -358,7 +354,7 @@ bool IsWindowed() {
 }
 
 bool IsOriginalMenu() {
-    return original_menu || g_Cli.original_menu;
+    return g_Cli.original_menu;
 }
 
 bool IsA1Style() {
@@ -417,11 +413,39 @@ A1MusicMode GetA1MusicMode() {
     return IsA1Style() ? A1MusicMode::kA1 : A1MusicMode::kOff;
 }
 
+int8_t GetRawA1Cursors() { return cfg_a1_cursors; }
+int8_t GetRawA1Interface() { return cfg_a1_interface; }
+int8_t GetRawA1Windows() { return cfg_a1_windows; }
+int8_t GetRawA1Menu() { return cfg_a1_menu; }
+int8_t GetRawA1Terrain() { return cfg_a1_terrain; }
+int8_t GetRawA1Heal() { return cfg_a1_heal; }
+int8_t GetRawA1Sfx() { return cfg_a1_sfx; }
+int8_t GetRawA1MusicIntro() { return cfg_a1_music_intro; }
+int8_t GetRawA1Music() { return cfg_a1_music; }
+
+void SetRawA1Cursors(int8_t val) { cfg_a1_cursors = val; }
+void SetRawA1Interface(int8_t val) { cfg_a1_interface = val; }
+void SetRawA1Windows(int8_t val) { cfg_a1_windows = val; }
+void SetRawA1Menu(int8_t val) { cfg_a1_menu = val; }
+void SetRawA1Terrain(int8_t val) { cfg_a1_terrain = val; }
+void SetRawA1Heal(int8_t val) { cfg_a1_heal = val; }
+void SetRawA1Sfx(int8_t val) { cfg_a1_sfx = val; }
+void SetRawA1MusicIntro(int8_t val) { cfg_a1_music_intro = val; }
+void SetRawA1Music(int8_t val) { cfg_a1_music = val; }
+
 const char* GetPresenter() {
     if (!g_Cli.presenter.empty()) {
         return g_Cli.presenter.c_str();
     }
     return cfg_presenter.empty() ? "auto" : cfg_presenter.c_str();
+}
+
+const std::string& GetConfiguredPresenter() {
+    return cfg_presenter;
+}
+
+void SetConfiguredPresenter(const std::string& name) {
+    cfg_presenter = name.empty() ? "auto" : name;
 }
 
 void GetResolution(int32_t* w, int32_t* h) {
@@ -456,6 +480,230 @@ const char* HatAddress() {
         return g_Cli.hat_address.c_str();
     }
     return "hat.rom2.ru";
+}
+
+namespace {
+
+void LoadTriStateBool(const SettingsStore& store, const char* key, int8_t& out) {
+    std::string val;
+    if (!store.GetString(key, val)) {
+        return;
+    }
+    std::string low;
+    for (char c : val) {
+        low += static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    }
+    if (low == "auto" || low == "inherit" || low == "-1") {
+        out = -1;
+    } else if (low == "1" || low == "true" || low == "yes" || low == "on") {
+        out = 1;
+    } else if (low == "0" || low == "false" || low == "no" || low == "off") {
+        out = 0;
+    }
+}
+
+void SaveTriStateBool(SettingsStore& store, const char* key, int8_t val) {
+    if (val < 0) {
+        store.SetString(key, "auto");
+    } else {
+        store.SetString(key, val != 0 ? "1" : "0");
+    }
+}
+
+} // namespace
+
+void LoadFromStore(const SettingsStore& store) {
+    store.GetBool("r_fps", r_fps);
+    store.GetBool("r_time", r_time);
+    store.GetUInt32("max_fps", max_fps);
+    store.GetUInt32("g_scrollintv", g_scrollintv);
+
+    uint32_t stored_w = 0;
+    uint32_t stored_h = 0;
+    if (store.GetUInt32("r_width", stored_w) && store.GetUInt32("r_height", stored_h)) {
+        if (stored_w >= 640 && stored_h >= 480) {
+            r_width = stored_w;
+            r_height = stored_h;
+            z_resolution = 2;
+        } else {
+            z_resolution = 0;
+        }
+    }
+
+    store.GetBool("window", window);
+
+    std::string lang;
+    if (store.GetString("z_language", lang)) {
+        std::string low;
+        for (char c : lang) {
+            low += static_cast<char>(tolower(static_cast<unsigned char>(c)));
+        }
+        if (low == "rus" || low == "russian" || low == "ru") {
+            z_russian = true;
+            z_lang_override = true;
+        } else if (low == "eng" || low == "english" || low == "en") {
+            z_russian = false;
+            z_lang_override = true;
+        } else {
+            z_lang_override = false;
+        }
+    }
+
+    store.GetBool("stats_based_level_selection", stats_based_level_selection);
+    store.GetBool("z_screendir", z_screendir);
+    store.GetBool("z_logsdir", z_logsdir);
+    store.GetBool("menu_medallions", menu_medallions);
+    store.GetBool("g_altchat", g_altchat);
+    store.GetBool("autoupdate", autoupdate);
+    store.GetBool("rclick_deselect", rclick_deselect);
+    store.GetBool("map_edge", map_edge);
+
+    store.GetBool("a1_style", a1_style);
+    LoadTriStateBool(store, "a1_cursors", cfg_a1_cursors);
+    LoadTriStateBool(store, "a1_interface", cfg_a1_interface);
+    LoadTriStateBool(store, "a1_windows", cfg_a1_windows);
+    LoadTriStateBool(store, "a1_menu", cfg_a1_menu);
+    LoadTriStateBool(store, "a1_terrain", cfg_a1_terrain);
+    LoadTriStateBool(store, "a1_heal", cfg_a1_heal);
+    LoadTriStateBool(store, "a1_sfx", cfg_a1_sfx);
+    LoadTriStateBool(store, "a1_music_intro", cfg_a1_music_intro);
+
+    std::string music_str;
+    if (store.GetString("a1_music", music_str)) {
+        std::string low;
+        for (char c : music_str) {
+            low += static_cast<char>(tolower(static_cast<unsigned char>(c)));
+        }
+        if (low == "auto" || low == "inherit" || low == "-1") {
+            cfg_a1_music = -1;
+        } else {
+            int8_t m = ParseA1MusicModeStr(low);
+            if (m >= 0) {
+                cfg_a1_music = m;
+            }
+        }
+    }
+
+    std::string pres;
+    if (store.GetString("presenter", pres) && !pres.empty()) {
+        cfg_presenter = pres;
+    }
+}
+
+void SaveToStore(SettingsStore& store) {
+    store.SetBool("r_fps", r_fps);
+    store.SetBool("r_time", r_time);
+    store.SetUInt32("max_fps", max_fps);
+    store.SetUInt32("g_scrollintv", g_scrollintv);
+
+    if (z_resolution == 2 && r_width >= 640 && r_height >= 480) {
+        store.SetUInt32("r_width", r_width);
+        store.SetUInt32("r_height", r_height);
+    } else {
+        store.SetUInt32("r_width", 0);
+        store.SetUInt32("r_height", 0);
+    }
+
+    store.SetBool("window", window);
+
+    if (!z_lang_override) {
+        store.SetString("z_language", "auto");
+    } else {
+        store.SetString("z_language", z_russian ? "russian" : "english");
+    }
+
+    store.SetBool("stats_based_level_selection", stats_based_level_selection);
+    store.SetBool("z_screendir", z_screendir);
+    store.SetBool("z_logsdir", z_logsdir);
+    store.SetBool("menu_medallions", menu_medallions);
+    store.SetBool("g_altchat", g_altchat);
+    store.SetBool("autoupdate", autoupdate);
+    store.SetBool("rclick_deselect", rclick_deselect);
+    store.SetBool("map_edge", map_edge);
+
+    store.SetBool("a1_style", a1_style);
+    SaveTriStateBool(store, "a1_cursors", cfg_a1_cursors);
+    SaveTriStateBool(store, "a1_interface", cfg_a1_interface);
+    SaveTriStateBool(store, "a1_windows", cfg_a1_windows);
+    SaveTriStateBool(store, "a1_menu", cfg_a1_menu);
+    SaveTriStateBool(store, "a1_terrain", cfg_a1_terrain);
+    SaveTriStateBool(store, "a1_heal", cfg_a1_heal);
+    SaveTriStateBool(store, "a1_sfx", cfg_a1_sfx);
+    SaveTriStateBool(store, "a1_music_intro", cfg_a1_music_intro);
+
+    if (cfg_a1_music < 0) {
+        store.SetString("a1_music", "auto");
+    } else if (cfg_a1_music == 0) {
+        store.SetString("a1_music", "off");
+    } else if (cfg_a1_music == 1) {
+        store.SetString("a1_music", "a1");
+    } else {
+        store.SetString("a1_music", "mix");
+    }
+
+    store.SetString("presenter", cfg_presenter.empty() ? "auto" : cfg_presenter);
+}
+
+bool MigrateLegacyConfigIfNeeded(SettingsStore& store) {
+    bool already_migrated = false;
+    if (store.GetBool("migrated_allods2_cfg", already_migrated) && already_migrated) {
+        return false;
+    }
+
+    if (!FsExists("allods2.cfg") && !FsExists("allods2.conf")) {
+        return false;
+    }
+
+    // Load any existing settings.conf values first, then overlay legacy allods2.cfg / allods2.conf
+    // so existing users migrating to single-file settings.conf keep their allods2.cfg customizations.
+    LoadFromStore(store);
+    tangar_hotkeys::LoadAliases(store);
+    ParseConfig();
+    SaveToStore(store);
+    tangar_hotkeys::SaveAliases(store);
+    store.SetBool("migrated_allods2_cfg", true);
+    return true;
+}
+
+bool RestartClient() {
+    char exe_path[MAX_PATH] = {};
+    if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH) == 0) {
+        return false;
+    }
+
+    std::string newcmd = GetCommandLineA();
+    if (!g_Cli.has_delay) {
+        newcmd += " -delay 1500";
+    }
+    std::vector<char> cmd_buf(newcmd.begin(), newcmd.end());
+    cmd_buf.push_back('\0');
+
+    STARTUPINFOA si = {};
+    PROCESS_INFORMATION pi = {};
+    si.cb = sizeof(si);
+
+    if (!CreateProcessA(
+            exe_path,
+            cmd_buf.data(),
+            nullptr,
+            nullptr,
+            FALSE,
+            0,
+            nullptr,
+            nullptr,
+            &si,
+            &pi)) {
+        return false;
+    }
+
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+
+    MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd != nullptr) {
+        main_wnd->PostMessage(WM_CLOSE, 0, 0);
+    }
+    return true;
 }
 
 void InitClientLogFile() {

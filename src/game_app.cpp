@@ -5,6 +5,7 @@
 #ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/hat_client.h"
+#include "patch/hotkeys.h"
 #include "patch/itempng.h"
 #include "patch/locale.h"
 #include "patch/menu.h"
@@ -404,6 +405,7 @@ void ReadFileToString(const char* fname, std::string* str) {
 
 // 476b21 (client: 47a86d)
 void ParseTunes() {
+    g_TunesMap.clear();
     for (int32_t i = 0; i < txt_tunes.GetCount(); i++) {
         std::string line(txt_tunes.GetLine(i));
         int32_t pos = StrFind(line, '=');
@@ -751,15 +753,17 @@ int32_t GameApp::InitInstance() {
 
 #ifdef A2CLIENT
     // Tangar a2mgr DllMain_Init: wait before video/window initialization after
-    // an auto-updater self-restart ("-delay 4000").
+    // an auto-updater or settings-triggered self-restart ("-delay ...").
     if (g_Cli.delay_ms > 0) {
         SleepMs(g_Cli.delay_ms);
     }
-    tangar_cfg::ParseConfig();
+    SettingsStore settings_store;
+    LoadOrMigrateSettings(settings_store);
+    tangar_cfg::LoadFromStore(settings_store);
+    tangar_hotkeys::LoadAliases(settings_store);
     tangar_cfg::InitClientLogFile();
 #ifdef A2TANGAR_HAT
     tangar_client::CleanupOldUpdateFiles();
-    bool had_cfg_before_bootstrap = FsExists("allods2.cfg");
     if (tangar_cfg::autoupdate) {
         if (!tangar_client::EnsureDataBootstrapped()) {
             g_Director->config.ExitingCleanly = true;
@@ -768,8 +772,10 @@ int32_t GameApp::InitInstance() {
     } else {
         log_format("[autoupdate] Disabled in config (autoupdate = false)\n");
     }
-    if (!had_cfg_before_bootstrap && FsExists("allods2.cfg")) {
-        tangar_cfg::ParseConfig();
+    if (tangar_cfg::MigrateLegacyConfigIfNeeded(settings_store)) {
+        settings_store.SaveFile(kSettingsFileName);
+        tangar_cfg::LoadFromStore(settings_store);
+        tangar_hotkeys::LoadAliases(settings_store);
     }
 #endif
     tangar_locale::DecideLanguage();
@@ -779,10 +785,10 @@ int32_t GameApp::InitInstance() {
     if (tangar_cfg::z_screendir && !FsExists("screenshots")) {
         FsCreateDirectory("screenshots");
     }
-#endif
-
+#else
     SettingsStore settings_store;
     LoadOrMigrateSettings(settings_store);
+#endif
 
     if (!settings_store.GetStringBuf("CDSPEED", g_CdSpeed, sizeof(g_CdSpeed))) {
         strcpy(g_CdSpeed, "-4x");
@@ -1167,6 +1173,61 @@ int GameApp::Run() {
         }
     }
 }
+
+#ifdef A2CLIENT
+void ReloadClientLanguage() {
+    tangar_locale::DecideLanguage();
+
+    // Free in exact reverse load order so TxtFile::AllLines indices stay consistent.
+    txt_patch.Free();
+    txt_tunes.Free();
+    txt_cutpaths.Free();
+    txt_cutscene.Free();
+    txt_npcnames.Free();
+    txt_itemname.Free();
+    txt_building.Free();
+    txt_unitname.Free();
+    txt_dialogs.Free();
+    txt_spell.Free();
+    txt_spells.Free();
+    txt_stats.Free();
+    txt_heropicture.Free();
+    txt_main.Free();
+
+    ReadFileToString(tangar_locale::help, &g_HelpStr);
+
+    txt_main.LoadChunkFile(tangar_locale::main_txt);
+    txt_heropicture.LoadChunkFile(tangar_locale::heropicture);
+    txt_stats.LoadChunkFile(tangar_locale::stats);
+    txt_spells.LoadChunkFile(tangar_locale::spells);
+    txt_spell.LoadChunkFile(tangar_locale::spell);
+    txt_dialogs.LoadChunkFile(tangar_locale::dialogs);
+    txt_unitname.LoadChunkFile(tangar_locale::unitname);
+    txt_building.LoadChunkFile(tangar_locale::building);
+    txt_itemname.LoadChunkFile(tangar_locale::itemname);
+    txt_npcnames.LoadChunkFile(tangar_locale::npcnames);
+    txt_cutscene.LoadChunkFile(tangar_locale::cutscene);
+    txt_cutpaths.LoadChunkFile(tangar_locale::cutpaths);
+    txt_tunes.LoadChunkFile(tangar_locale::tunes);
+    txt_patch.LoadChunkFile(tangar_locale::patch_txt);
+
+    tangar_signs::LoadSigns();
+    ParseTunes();
+    ReloadItemNames();
+    tangar_locale::ReloadSettingsStrings();
+
+    MainWindow* mwnd = GetMainWindow();
+    if (mwnd != nullptr) {
+        char wintext[256];
+        Cp866ToCp1251(TxtFile::AllLines[0x96], wintext);
+        mwnd->SetWindowText(wintext);
+    }
+
+#ifdef A2TANGAR_HAT
+    tangar_menu::Free();
+#endif
+}
+#endif
 
 // 4835b0 (client: 4872dc)
 int32_t GameApp::OnIdle(int32_t lCount) {

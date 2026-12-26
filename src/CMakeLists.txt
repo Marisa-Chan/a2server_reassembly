@@ -321,6 +321,7 @@ if(WIN32)
     patch/reborn.cpp
     patch/screenshots.cpp
     patch/server_state.cpp
+    patch/settings_window.cpp
     patch/signs.cpp
     patch/solo.cpp
     patch/stats_level.cpp

@@ -479,6 +479,41 @@ void SdlPlatformGetWindowSize(int32_t* out_w, int32_t* out_h) {
     }
 }
 
+bool SdlPlatformSetFullscreen(bool fullscreen, int32_t windowed_w, int32_t windowed_h) {
+    if (g_sdl_window == nullptr) {
+        return false;
+    }
+
+    if (!SDL_SetWindowFullscreen(g_sdl_window, fullscreen)) {
+        log_format("SDL_SetWindowFullscreen(%d) failed: %s\n", fullscreen ? 1 : 0, SDL_GetError());
+        return false;
+    }
+
+    if (!fullscreen && windowed_w > 0 && windowed_h > 0) {
+        SDL_SetWindowSize(g_sdl_window, windowed_w, windowed_h);
+        SDL_SetWindowPosition(g_sdl_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+
+    SDL_SyncWindow(g_sdl_window);
+
+    int actual_w = 0;
+    int actual_h = 0;
+    SDL_GetWindowSize(g_sdl_window, &actual_w, &actual_h);
+    if (actual_w > 0 && actual_h > 0) {
+        g_DisplaySize.SetRect(0, 0, actual_w, actual_h);
+    }
+
+    SyncNativeWindowState();
+    MarkFrameDirty();
+
+    MainWindow* mwnd = GetMainWindow();
+    if (mwnd != nullptr) {
+        mwnd->ApplyCursorClip();
+    }
+
+    return true;
+}
+
 void SdlPlatformShowWindow(bool show) {
     if (g_sdl_window == nullptr) {
         return;
