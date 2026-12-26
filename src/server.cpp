@@ -1615,6 +1615,10 @@ void MapLoader::LoadSacks(MapAlm* alm) {
             inventory = new Inventory();
         } else {
             unit = units_map[sack_data->unit_id];
+            if (unit == nullptr) {
+                LogWarning(StrFormat("Can't resolve unit %u for sack.", sack_data->unit_id));
+                continue;
+            }
         }
         
         // Process items
