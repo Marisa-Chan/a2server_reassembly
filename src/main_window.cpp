@@ -13,6 +13,7 @@
 #include <ctime>
 #include <cstdio>
 #include "core/charset.h"
+#include "core/cred_store.h"
 #include "core/fs_util.h"
 #include "core/time_util.h"
 #include <windowsx.h>
@@ -1580,7 +1581,17 @@ void PhoneBook::Save(SettingsStore& store) {
     }
 }
 
-// replaces 43d249 (client: 43f65a) - reads from settings.conf instead of registry
+static std::string BuildHatCredTarget(const std::string& hat_addr) {
+    std::string host = hat_addr.empty() ? "hat.rom2.ru" : hat_addr;
+    for (char& ch : host) {
+        ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+    }
+    return "Allods2/HAT/" + host;
+}
+
+// replaces 43d249 (client: 43f65a) - reads settings from settings.conf and
+// HAT credentials from the OS credential store (migrating legacy entries out
+// of settings.conf on first load).
 void HatSettings::Load(SettingsStore& store) {
     this->hatip.clear();
     store.GetString("hatip", this->hatip);
@@ -1592,14 +1603,6 @@ void HatSettings::Load(SettingsStore& store) {
     // command line (default "hat.rom2.ru"); the stored value is ignored.
     this->hatprogip = tangar_cfg::HatAddress();
 
-    std::string raw_login;
-    store.GetString("login", raw_login);
-    this->login = XorRegString(raw_login);
-
-    std::string raw_password;
-    store.GetString("password", raw_password);
-    this->password = XorRegString(raw_password);
-
     // p10lck.xck (43f895, 43f8b6): lock client to HAT mode (ishat = 1, ignore stored value)
     this->ishat = 1;
 
@@ -1610,9 +1613,36 @@ void HatSettings::Load(SettingsStore& store) {
     store.GetInt32("store", this->store);
     this->team = 0;
     store.GetInt32("team", this->team);
+
+    this->login.clear();
+    this->password.clear();
+    const std::string target = BuildHatCredTarget(this->hatprogip);
+    const bool loaded_from_vault = cred_store::Load(target, this->login, this->password);
+
+    // One-time migration: scrub legacy XOR-obfuscated login/password from settings.conf.
+    const bool had_legacy_creds = store.Has("login") || store.Has("password");
+    if (had_legacy_creds) {
+        if (!loaded_from_vault && this->store != 0) {
+            std::string raw_login;
+            std::string raw_password;
+            store.GetString("login", raw_login);
+            store.GetString("password", raw_password);
+            std::string legacy_login = XorRegString(raw_login);
+            std::string legacy_password = XorRegString(raw_password);
+            if (!legacy_login.empty() || !legacy_password.empty()) {
+                this->login = legacy_login;
+                this->password = legacy_password;
+                cred_store::Save(target, this->login, this->password);
+            }
+        }
+        store.Remove("login");
+        store.Remove("password");
+        store.SaveFile(kSettingsFileName);
+    }
 }
 
-// replaces 43d51b (client: 43f95c) - writes to settings.conf instead of registry
+// replaces 43d51b (client: 43f95c) - writes settings to settings.conf and
+// HAT credentials to the OS credential store.
 void HatSettings::Save(SettingsStore& store) {
     store.SetString("hatip", this->hatip);
     store.SetString("hatprogip", this->hatprogip);
@@ -1629,12 +1659,15 @@ void HatSettings::Save(SettingsStore& store) {
     store.SetInt32("store", this->store);
     store.SetInt32("team", this->team);
 
-    if (this->store != 0) {
-        store.SetString("login", XorRegString(this->login));
-        store.SetString("password", XorRegString(this->password));
+    // Never persist credentials in settings.conf.
+    store.Remove("login");
+    store.Remove("password");
+
+    const std::string target = BuildHatCredTarget(this->hatprogip);
+    if (this->store != 0 && (!this->login.empty() || !this->password.empty())) {
+        cred_store::Save(target, this->login, this->password);
     } else {
-        store.SetString("login", "");
-        store.SetString("password", "");
+        cred_store::Delete(target);
     }
 }
 

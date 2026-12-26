@@ -90,6 +90,7 @@ add_library(a2core STATIC
   core/a2c_codec.cpp
   core/alloc_tracker.cpp
   core/byte_stream.cpp
+  core/cred_store.cpp
   core/fs_util.cpp
   core/hat_wire.cpp
   core/ini_reader.cpp
@@ -102,6 +103,9 @@ add_library(a2core STATIC
 )
 add_dependencies(a2core gen_build_version)
 target_include_directories(a2core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+if(WIN32)
+  target_link_libraries(a2core PUBLIC advapi32.lib)
+endif()
 if(MSVC)
   target_compile_definitions(a2core PRIVATE _CRT_SECURE_NO_WARNINGS)
   set_target_properties(a2core PROPERTIES

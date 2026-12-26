@@ -857,7 +857,8 @@ void VisHatServerListDlg::OnResult(int32_t code) {
         }
 #endif
         this->FindChild(9)->WriteData(&this->hat_settings->store);
-            main_wnd->net_session.internet_game = 1;
+        SaveSettings();
+        main_wnd->net_session.internet_game = 1;
         if (this->hat_settings->ishat == 0) {
             main_wnd->PostMessage(MAIN_MSG_SHOW_CHAR_LOADER, 0, 0);
         } else {
