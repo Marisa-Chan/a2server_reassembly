@@ -3759,19 +3759,67 @@ uint16_t* CSpriteFont16a::GetShadowColors() {
 }
 
 
+// In Allods 1 mode, CrystalR.bmp has bright green swirls inside its emerald frame that
+// blend with explored grass on the minimap (both unexplored cover and 50% FOW blend).
+// Desaturate and darken the inner glass window (10..136, 19..145) into smoked obsidian
+// while keeping the faceted emerald bezel intact.
+static void ApplyA1ObsidianMinimapGlass(CBmp64* bmp) {
+    if (bmp == nullptr) {
+        return;
+    }
+    int32_t w = bmp->GetWidth(0);
+    int32_t h = bmp->GetHeight(0);
+    if (w != 160 || h != 158) {
+        return;
+    }
+    uint16_t* pixels = (uint16_t*)bmp->GetData();
+    if (pixels == nullptr) {
+        return;
+    }
+    constexpr int32_t kInnerLeft = 10;
+    constexpr int32_t kInnerRight = 136;
+    constexpr int32_t kInnerTop = 19;
+    constexpr int32_t kInnerBottom = 145;
+    int32_t r_loss = 8 - g_RBits;
+    int32_t g_loss = 8 - g_GBits;
+    int32_t b_loss = 8 - g_BBits;
 
+    for (int32_t sy = kInnerTop; sy <= kInnerBottom; sy++) {
+        // CBmp64 pixel buffer is stored bottom-up.
+        int32_t mem_row = ((h - 1) - sy) * w;
+        for (int32_t sx = kInnerLeft; sx <= kInnerRight; sx++) {
+            int32_t dx = (std::min)(sx - kInnerLeft, kInnerRight - sx);
+            int32_t dy = (std::min)(sy - kInnerTop, kInnerBottom - sy);
+            int32_t dist = (std::min)(dx, dy);
+            int32_t t_num = (dist >= 2) ? 3 : (dist + 1);
 
+            uint16_t px = pixels[mem_row + sx];
+            int32_t r = ((px & g_RBitMask) >> g_RBitShift) << r_loss;
+            int32_t g = ((px & g_GBitMask) >> g_GBitShift) << g_loss;
+            int32_t b = ((px & g_BBitMask) >> g_BBitShift) << b_loss;
 
+            int32_t luma = (r * 64 + g * 166 + b * 26) >> 8;
+            int32_t nr = 2 + ((luma * 36) >> 8);
+            int32_t ng = 3 + ((luma * 41) >> 8);
+            int32_t nb = 4 + ((luma * 46) >> 8);
 
+            int32_t fr = (r * (3 - t_num) + nr * t_num) / 3;
+            int32_t fg = (g * (3 - t_num) + ng * t_num) / 3;
+            int32_t fb = (b * (3 - t_num) + nb * t_num) / 3;
 
-
-
-
-
+            pixels[mem_row + sx] = (uint16_t)(((fr >> r_loss) << g_RBitShift) |
+                                              ((fg >> g_loss) << g_GBitShift) |
+                                              ((fb >> b_loss) << g_BBitShift));
+        }
+    }
+}
 
 // 47819d (client: 47bedd)
 void LoadGraphics() {
         g_bmp_crystalr = new CBmp64("graphics\\interface\\CrystalR.bmp");
+        if (tangar_cfg::IsA1Interface() && FsIsRegularFile("data\\a1\\graphics\\interface\\crystalr.bmp")) {
+            ApplyA1ObsidianMinimapGlass(g_bmp_crystalr);
+        }
         g_bmp_crystall = new CBmp64("graphics\\interface\\CrystalL.bmp");
         g_bmp_headsr = new CBmp64("graphics\\interface\\HeadsR.bmp");
         g_bmp_headsl = new CBmp64("graphics\\interface\\HeadsL.bmp");
