@@ -6330,7 +6330,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             const bool is_chat_broadcast_cmd = (msg.size() >= 2 && msg[0] == '#' && (msg[1] == '!' || msg[1] == '@'));
             const ServerLogCategory chat_category = (msg[0] == '#' && !is_chat_broadcast_cmd)
-                ? ServerLogCategory::kGeneric
+                ? ServerLogCategory::kAll
                 : ServerLogCategory::kChat;
 #ifndef A2CLIENT
             // chat_log hook (50721C): format ally ("--> ") and private (">>>") chat lines.

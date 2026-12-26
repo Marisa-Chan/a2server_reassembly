@@ -27,11 +27,11 @@ struct ServerRunnerOptions {
 
 struct TenantLogEntry {
     uint64_t seq = 0;
-    ServerLogCategory category = ServerLogCategory::kGeneric;
+    ServerLogCategory category = ServerLogCategory::kAll;
     std::string text;
 };
 
-struct MergedChatLogEntry {
+struct MergedTenantLogEntry {
     uint64_t seq = 0;
     uint32_t server_id = 0;
     std::string text;
@@ -85,11 +85,17 @@ public:
     // Thread-safe read of the latest published UI snapshot.
     TenantUiSnapshot GetSnapshot() const;
 
-    // Thread-safe read of buffered log entries with seq > after_seq.
+    // Thread-safe read of buffered all-messages entries with seq > after_seq.
     std::vector<TenantLogEntry> GetLogsSince(uint64_t after_seq) const;
+
+    // Thread-safe read of buffered player-chat entries with seq > after_seq.
+    std::vector<TenantLogEntry> GetChatLogsSince(uint64_t after_seq) const;
 
     // Optional wake callback invoked whenever new logs or titles arrive.
     void SetNotifyCallback(std::function<void()> cb);
+
+    // Optional callback invoked whenever any log line is recorded.
+    void SetAllLogCallback(std::function<void(uint32_t server_id, const std::string& line)> cb);
 
     // Optional callback invoked whenever a player chat line is recorded.
     void SetChatLogCallback(std::function<void(uint32_t server_id, const std::string& line)> cb);
@@ -125,7 +131,10 @@ private:
     TenantUiSnapshot snapshot_;
     uint64_t next_log_seq_ = 1;
     std::deque<TenantLogEntry> recent_logs_;
+    uint64_t next_chat_log_seq_ = 1;
+    std::deque<TenantLogEntry> recent_chat_logs_;
     std::function<void()> notify_cb_;
+    std::function<void(uint32_t, const std::string&)> all_log_cb_;
     std::function<void(uint32_t, const std::string&)> chat_log_cb_;
 };
 
@@ -171,10 +180,14 @@ public:
     size_t TenantCount() const { return this->tenants_.size(); }
     ServerRunner* GetTenant(size_t index) const;
 
+    // Thread-safe read of merged server logs (all messages) across all tenants with seq > after_seq.
+    std::vector<MergedTenantLogEntry> GetMergedServerLogsSince(uint64_t after_seq) const;
+
     // Thread-safe read of merged player chat entries across all tenants with seq > after_seq.
-    std::vector<MergedChatLogEntry> GetMergedChatLogsSince(uint64_t after_seq) const;
+    std::vector<MergedTenantLogEntry> GetMergedChatLogsSince(uint64_t after_seq) const;
 
 private:
+    void RecordMergedServerLine(uint32_t server_id, const std::string& line);
     void RecordMergedChatLine(uint32_t server_id, const std::string& line);
 
     struct TenantSlot {
@@ -184,9 +197,11 @@ private:
         int exit_code = 0;
     };
 
-    mutable std::mutex merged_chat_mutex_;
+    mutable std::mutex merged_logs_mutex_;
+    uint64_t next_merged_server_seq_ = 1;
+    std::deque<MergedTenantLogEntry> merged_server_logs_;
     uint64_t next_merged_chat_seq_ = 1;
-    std::deque<MergedChatLogEntry> merged_chat_logs_;
+    std::deque<MergedTenantLogEntry> merged_chat_logs_;
     std::vector<std::unique_ptr<TenantSlot>> tenants_;
     std::atomic<bool> stop_requested_{false};
 };

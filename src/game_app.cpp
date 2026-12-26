@@ -336,7 +336,7 @@ void InitCpuAndDistTables() {
 
 // 43a857 (client: 43cc47)
 void __cdecl PostConsoleLine(const char* source) {
-    PostConsoleLine(source, ServerLogCategory::kGeneric);
+    PostConsoleLine(source, ServerLogCategory::kAll);
 }
 
 void PostConsoleLine(const char* source, ServerLogCategory category) {

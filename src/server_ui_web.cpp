@@ -780,6 +780,7 @@ std::string WebServerUI::HandleGetState() const {
 std::string WebServerUI::HandleGetLogs(const std::string& query) const {
     const std::string tab = GetQueryParam(query, "tab");
     const uint64_t after = ParseUInt64OrZero(GetQueryParam(query, "after"));
+    const uint64_t servers_after = ParseUInt64OrZero(GetQueryParam(query, "servers_after"));
     const uint64_t chat_after = ParseUInt64OrZero(GetQueryParam(query, "chat_after"));
 
     std::string out;
@@ -788,6 +789,7 @@ std::string WebServerUI::HandleGetLogs(const std::string& query) const {
 
     if (tab == "hat") {
         uint64_t next_after = after;
+        uint64_t next_servers_after = servers_after;
         uint64_t next_chat_after = chat_after;
 
         out.append("\"logs\":[");
@@ -806,8 +808,23 @@ std::string WebServerUI::HandleGetLogs(const std::string& query) const {
                 }
             }
         }
+        out.append("],\"servers\":[");
+        std::vector<MergedTenantLogEntry> server_entries = this->host_.GetMergedServerLogsSince(servers_after);
+        for (size_t i = 0; i < server_entries.size(); ++i) {
+            if (i > 0) {
+                out.push_back(',');
+            }
+            out.push_back('{');
+            AppendJsonFieldUInt(&out, "seq", server_entries[i].seq, false);
+            AppendJsonFieldUInt(&out, "server_id", server_entries[i].server_id);
+            AppendJsonFieldStr(&out, "text", Cp866ToUtf8(server_entries[i].text));
+            out.push_back('}');
+            if (server_entries[i].seq > next_servers_after) {
+                next_servers_after = server_entries[i].seq;
+            }
+        }
         out.append("],\"chat\":[");
-        std::vector<MergedChatLogEntry> chat_entries = this->host_.GetMergedChatLogsSince(chat_after);
+        std::vector<MergedTenantLogEntry> chat_entries = this->host_.GetMergedChatLogsSince(chat_after);
         for (size_t i = 0; i < chat_entries.size(); ++i) {
             if (i > 0) {
                 out.push_back(',');
@@ -823,6 +840,7 @@ std::string WebServerUI::HandleGetLogs(const std::string& query) const {
         }
         out.push_back(']');
         AppendJsonFieldUInt(&out, "next_after", next_after);
+        AppendJsonFieldUInt(&out, "next_servers_after", next_servers_after);
         AppendJsonFieldUInt(&out, "next_chat_after", next_chat_after);
         out.push_back('}');
         return out;
@@ -835,37 +853,47 @@ std::string WebServerUI::HandleGetLogs(const std::string& query) const {
         : nullptr;
 
     uint64_t next_after = after;
-    std::string generic_arr;
+    uint64_t next_chat_after = chat_after;
+    std::string all_arr;
     std::string chat_arr;
-    bool first_generic = true;
-    bool first_chat = true;
 
     if (tenant != nullptr) {
         std::vector<TenantLogEntry> entries = tenant->GetLogsSince(after);
-        for (const TenantLogEntry& entry : entries) {
-            if (entry.seq > next_after) {
-                next_after = entry.seq;
+        for (size_t i = 0; i < entries.size(); ++i) {
+            if (entries[i].seq > next_after) {
+                next_after = entries[i].seq;
             }
-            std::string* dst = (entry.category == ServerLogCategory::kChat) ? &chat_arr : &generic_arr;
-            bool& first = (entry.category == ServerLogCategory::kChat) ? first_chat : first_generic;
-            if (!first) {
-                dst->push_back(',');
+            if (i > 0) {
+                all_arr.push_back(',');
             }
-            first = false;
-            dst->push_back('{');
-            AppendJsonFieldUInt(dst, "seq", entry.seq, false);
-            AppendJsonFieldStr(dst, "text", Cp866ToUtf8(entry.text));
-            dst->push_back('}');
+            all_arr.push_back('{');
+            AppendJsonFieldUInt(&all_arr, "seq", entries[i].seq, false);
+            AppendJsonFieldStr(&all_arr, "text", Cp866ToUtf8(entries[i].text));
+            all_arr.push_back('}');
+        }
+
+        std::vector<TenantLogEntry> chat_entries = tenant->GetChatLogsSince(chat_after);
+        for (size_t i = 0; i < chat_entries.size(); ++i) {
+            if (chat_entries[i].seq > next_chat_after) {
+                next_chat_after = chat_entries[i].seq;
+            }
+            if (i > 0) {
+                chat_arr.push_back(',');
+            }
+            chat_arr.push_back('{');
+            AppendJsonFieldUInt(&chat_arr, "seq", chat_entries[i].seq, false);
+            AppendJsonFieldStr(&chat_arr, "text", Cp866ToUtf8(chat_entries[i].text));
+            chat_arr.push_back('}');
         }
     }
 
     out.append("\"logs\":[");
-    out.append(generic_arr);
+    out.append(all_arr);
     out.append("],\"chat\":[");
     out.append(chat_arr);
     out.push_back(']');
     AppendJsonFieldUInt(&out, "next_after", next_after);
-    AppendJsonFieldUInt(&out, "next_chat_after", next_after);
+    AppendJsonFieldUInt(&out, "next_chat_after", next_chat_after);
     out.push_back('}');
     return out;
 }

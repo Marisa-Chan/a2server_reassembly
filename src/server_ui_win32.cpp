@@ -49,10 +49,12 @@ constexpr int32_t kCtrlIdMapStatus = 0x7de0;
 constexpr int32_t kCtrlIdCommandEdit = 0x7de1;
 constexpr int32_t kCtrlIdPlayersListBox = 0x7de2;
 constexpr int32_t kCtrlIdChatListBox = 0x7de3;
-constexpr int32_t kCtrlIdLogTabGeneric = 0x7de4;
+constexpr int32_t kCtrlIdLogTabAll = 0x7de4;
 constexpr int32_t kCtrlIdLogTabChat = 0x7de5;
 constexpr int32_t kCtrlIdTenantTabBar = 0x7de6;
 constexpr int32_t kCtrlIdNextMapButton = 0x7de7;
+constexpr int32_t kCtrlIdServersLogListBox = 0x7de8;
+constexpr int32_t kCtrlIdLogTabServers = 0x7de9;
 
 constexpr int32_t kTenantTabBarHeight = 26;
 constexpr int32_t kLogToggleBarHeight = 24;
@@ -708,8 +710,10 @@ void Win32ServerUI::Destroy() {
     this->tenant_tab_hwnd_ = nullptr;
     this->status_bar_hwnd_ = nullptr;
     this->log_list_box_hwnd_ = nullptr;
+    this->servers_log_list_box_hwnd_ = nullptr;
     this->chat_list_box_hwnd_ = nullptr;
-    this->log_tab_generic_hwnd_ = nullptr;
+    this->log_tab_all_hwnd_ = nullptr;
+    this->log_tab_servers_hwnd_ = nullptr;
     this->log_tab_chat_hwnd_ = nullptr;
     this->next_map_button_hwnd_ = nullptr;
     this->players_list_box_hwnd_ = nullptr;
@@ -809,14 +813,22 @@ void Win32ServerUI::CreateChildControls() {
     this->log_list_box_hwnd_ = ::CreateWindowExA(
         WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040 & ~WS_VISIBLE, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogListBox)), hinst, nullptr);
+    this->servers_log_list_box_hwnd_ = ::CreateWindowExA(
+        WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040 & ~WS_VISIBLE, 0, 0, 0, 0,
+        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdServersLogListBox)), hinst, nullptr);
     this->chat_list_box_hwnd_ = ::CreateWindowExA(
         WS_EX_CLIENTEDGE, "LISTBOX", "", 0x50600040, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdChatListBox)), hinst, nullptr);
-    this->log_tab_generic_hwnd_ = ::CreateWindowExA(
-        0, "BUTTON", "Generic log",
+    this->log_tab_all_hwnd_ = ::CreateWindowExA(
+        0, "BUTTON", this->IsHatTabSelected() ? "Hat log" : "All messages",
         WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_RADIOBUTTON | BS_PUSHLIKE,
         0, 0, 0, 0,
-        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabGeneric)), hinst, nullptr);
+        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabAll)), hinst, nullptr);
+    this->log_tab_servers_hwnd_ = ::CreateWindowExA(
+        0, "BUTTON", "Servers log",
+        WS_CHILD | (this->IsHatTabSelected() ? WS_VISIBLE : 0) | BS_RADIOBUTTON | BS_PUSHLIKE,
+        0, 0, 0, 0,
+        this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdLogTabServers)), hinst, nullptr);
     this->log_tab_chat_hwnd_ = ::CreateWindowExA(
         0, "BUTTON", "Player chat",
         WS_CHILD | WS_VISIBLE | BS_RADIOBUTTON | BS_PUSHLIKE,
@@ -828,8 +840,11 @@ void Win32ServerUI::CreateChildControls() {
         0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdNextMapButton)), hinst, nullptr);
     if (ui_font != nullptr) {
-        if (this->log_tab_generic_hwnd_ != nullptr) {
-            ::SendMessageA(this->log_tab_generic_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
+        if (this->log_tab_all_hwnd_ != nullptr) {
+            ::SendMessageA(this->log_tab_all_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
+        }
+        if (this->log_tab_servers_hwnd_ != nullptr) {
+            ::SendMessageA(this->log_tab_servers_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
         }
         if (this->log_tab_chat_hwnd_ != nullptr) {
             ::SendMessageA(this->log_tab_chat_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
@@ -838,7 +853,7 @@ void Win32ServerUI::CreateChildControls() {
             ::SendMessageA(this->next_map_button_hwnd_, WM_SETFONT, reinterpret_cast<WPARAM>(ui_font), FALSE);
         }
     }
-    this->SetLogCategory(this->active_log_category_);
+    this->SetLogView(this->active_log_view_);
     this->server_info_label_hwnd_ = ::CreateWindowExA(
         0, "STATIC", "", 0x5040000c, 0, 0, 0, 0,
         this->hwnd_, reinterpret_cast<HMENU>(static_cast<uintptr_t>(kCtrlIdServerInfo)), hinst, nullptr);
@@ -998,16 +1013,26 @@ void Win32ServerUI::LayoutControls() {
     }
 
     int32_t toggle_top = top_offset + rl2.bottom + 40;
-    ::SetWindowPos(this->log_tab_generic_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
-    ::SetWindowPos(this->log_tab_chat_hwnd_, nullptr, kLogToggleButtonWidth, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
+    const bool show_servers_tab = this->IsHatTabSelected() && this->log_tab_servers_hwnd_ != nullptr;
+    ::SetWindowPos(this->log_tab_all_hwnd_, nullptr, 0, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
+    int32_t next_x = kLogToggleButtonWidth;
+    if (show_servers_tab) {
+        ::SetWindowPos(this->log_tab_servers_hwnd_, nullptr, next_x, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
+        next_x += kLogToggleButtonWidth;
+    }
+    ::SetWindowPos(this->log_tab_chat_hwnd_, nullptr, next_x, toggle_top, kLogToggleButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
+    next_x += kLogToggleButtonWidth;
     if (this->next_map_button_hwnd_ != nullptr) {
-        int32_t next_map_x = (std::max)(kLogToggleButtonWidth * 2 + 8, static_cast<int32_t>(r.right) - kNextMapButtonWidth);
+        int32_t next_map_x = (std::max)(next_x + 8, static_cast<int32_t>(r.right) - kNextMapButtonWidth);
         ::SetWindowPos(this->next_map_button_hwnd_, nullptr, next_map_x, toggle_top, kNextMapButtonWidth, kLogToggleBarHeight, SWP_NOZORDER | SWP_NOREPOSITION);
     }
 
     int32_t log_top = toggle_top + kLogToggleBarHeight;
     int32_t log_avail_h = (std::max)(24, static_cast<int32_t>(r.bottom) - log_top - 40);
     ::SetWindowPos(this->log_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOZORDER | SWP_NOREPOSITION);
+    if (this->servers_log_list_box_hwnd_ != nullptr) {
+        ::SetWindowPos(this->servers_log_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOZORDER | SWP_NOREPOSITION);
+    }
     ::SetWindowPos(this->chat_list_box_hwnd_, nullptr, 0, log_top, r.right, log_avail_h, SWP_NOZORDER | SWP_NOREPOSITION);
 
     RECT rl1{};
@@ -1123,12 +1148,13 @@ void Win32ServerUI::RefreshSelectedPlayerDetails(const ServerPlayerDetails& deta
 namespace {
 
 constexpr LRESULT kMaxUiLogLines = 2000;
+constexpr LRESULT kMaxMergedUiLogLines = 10000;
 
-void AppendBoundedListBoxLine(HWND list_hwnd, const char* text) {
+void AppendBoundedListBoxLine(HWND list_hwnd, const char* text, LRESULT max_lines = kMaxUiLogLines) {
     LRESULT idx = ::SendMessageA(list_hwnd, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text));
     if (idx != LB_ERR && idx != LB_ERRSPACE) {
         LRESULT count = ::SendMessageA(list_hwnd, LB_GETCOUNT, 0, 0);
-        while (count > kMaxUiLogLines) {
+        while (count > max_lines) {
             ::SendMessageA(list_hwnd, LB_DELETESTRING, 0, 0);
             --count;
             if (idx > 0) {
@@ -1142,36 +1168,54 @@ void AppendBoundedListBoxLine(HWND list_hwnd, const char* text) {
 } // namespace
 
 void Win32ServerUI::AppendLogLine(const char* line_cp866, ServerLogCategory category) {
-    HWND target_hwnd = (category == ServerLogCategory::kChat)
-        ? this->chat_list_box_hwnd_
-        : this->log_list_box_hwnd_;
-    if (target_hwnd == nullptr || line_cp866 == nullptr) {
+    if (line_cp866 == nullptr) {
         return;
     }
     std::string text = ConvertCp866ToCp1251(line_cp866);
-    AppendBoundedListBoxLine(target_hwnd, text.c_str());
+    if (this->log_list_box_hwnd_ != nullptr) {
+        AppendBoundedListBoxLine(this->log_list_box_hwnd_, text.c_str(), kMaxUiLogLines);
+    }
+    if (category == ServerLogCategory::kChat && this->chat_list_box_hwnd_ != nullptr) {
+        AppendBoundedListBoxLine(this->chat_list_box_hwnd_, text.c_str(), kMaxUiLogLines);
+    }
 }
 
-void Win32ServerUI::SetLogCategory(ServerLogCategory category) {
-    this->active_log_category_ = category;
-    const bool show_chat = (category == ServerLogCategory::kChat);
+void Win32ServerUI::SetLogView(LogView view) {
+    if (!this->IsHatTabSelected() && view == LogView::kServers) {
+        view = LogView::kAll;
+    }
+    this->active_log_view_ = view;
+
+    const bool show_all = (view == LogView::kAll);
+    const bool show_servers = (view == LogView::kServers);
+    const bool show_chat = (view == LogView::kChat);
 
     if (this->log_list_box_hwnd_ != nullptr) {
-        ::ShowWindow(this->log_list_box_hwnd_, show_chat ? SW_HIDE : SW_SHOW);
+        ::ShowWindow(this->log_list_box_hwnd_, show_all ? SW_SHOW : SW_HIDE);
+    }
+    if (this->servers_log_list_box_hwnd_ != nullptr) {
+        ::ShowWindow(this->servers_log_list_box_hwnd_, show_servers ? SW_SHOW : SW_HIDE);
     }
     if (this->chat_list_box_hwnd_ != nullptr) {
         ::ShowWindow(this->chat_list_box_hwnd_, show_chat ? SW_SHOW : SW_HIDE);
     }
-    if (this->log_tab_generic_hwnd_ != nullptr) {
-        ::SendMessageA(this->log_tab_generic_hwnd_, BM_SETCHECK, show_chat ? BST_UNCHECKED : BST_CHECKED, 0);
+    if (this->log_tab_all_hwnd_ != nullptr) {
+        ::SendMessageA(this->log_tab_all_hwnd_, BM_SETCHECK, show_all ? BST_CHECKED : BST_UNCHECKED, 0);
+    }
+    if (this->log_tab_servers_hwnd_ != nullptr) {
+        ::SendMessageA(this->log_tab_servers_hwnd_, BM_SETCHECK, show_servers ? BST_CHECKED : BST_UNCHECKED, 0);
     }
     if (this->log_tab_chat_hwnd_ != nullptr) {
         ::SendMessageA(this->log_tab_chat_hwnd_, BM_SETCHECK, show_chat ? BST_CHECKED : BST_UNCHECKED, 0);
     }
 }
 
+void Win32ServerUI::SetLogCategory(ServerLogCategory category) {
+    this->SetLogView((category == ServerLogCategory::kChat) ? LogView::kChat : LogView::kAll);
+}
+
 ServerLogCategory Win32ServerUI::GetLogCategory() const {
-    return this->active_log_category_;
+    return (this->active_log_view_ == LogView::kChat) ? ServerLogCategory::kChat : ServerLogCategory::kAll;
 }
 
 int32_t Win32ServerUI::GetSelectedPlayerIndex() const {
@@ -1337,11 +1381,14 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
                 self->ActionDisconnectHat();
                 return 0;
 #endif
-            case kCtrlIdLogTabGeneric:
-                self->SetLogCategory(ServerLogCategory::kGeneric);
+            case kCtrlIdLogTabAll:
+                self->SetLogView(LogView::kAll);
+                return 0;
+            case kCtrlIdLogTabServers:
+                self->SetLogView(LogView::kServers);
                 return 0;
             case kCtrlIdLogTabChat:
-                self->SetLogCategory(ServerLogCategory::kChat);
+                self->SetLogView(LogView::kChat);
                 return 0;
             case kCtrlIdNextMapButton:
                 self->ActionNextMap();
@@ -1487,8 +1534,10 @@ LRESULT CALLBACK Win32ServerUI::StaticWndProc(HWND hwnd, UINT message, WPARAM wP
         self->tenant_tab_hwnd_ = nullptr;
         self->status_bar_hwnd_ = nullptr;
         self->log_list_box_hwnd_ = nullptr;
+        self->servers_log_list_box_hwnd_ = nullptr;
         self->chat_list_box_hwnd_ = nullptr;
-        self->log_tab_generic_hwnd_ = nullptr;
+        self->log_tab_all_hwnd_ = nullptr;
+        self->log_tab_servers_hwnd_ = nullptr;
         self->log_tab_chat_hwnd_ = nullptr;
         self->next_map_button_hwnd_ = nullptr;
         self->players_list_box_hwnd_ = nullptr;
@@ -1526,7 +1575,8 @@ void Win32ServerUI::SelectTenant(size_t index) {
 
     this->active_tenant_index_ = index;
     this->last_log_seq_ = 0;
-    this->last_hat_chat_seq_ = 0;
+    this->last_servers_log_seq_ = 0;
+    this->last_chat_log_seq_ = 0;
     this->last_window_title_.clear();
     this->last_status_text_.clear();
     this->last_player_details_text_.clear();
@@ -1539,9 +1589,20 @@ void Win32ServerUI::SelectTenant(size_t index) {
     if (this->log_list_box_hwnd_ != nullptr) {
         ::SendMessageA(this->log_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
     }
+    if (this->servers_log_list_box_hwnd_ != nullptr) {
+        ::SendMessageA(this->servers_log_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
+    }
     if (this->chat_list_box_hwnd_ != nullptr) {
         ::SendMessageA(this->chat_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
     }
+    if (this->log_tab_all_hwnd_ != nullptr) {
+        ::SetWindowTextA(this->log_tab_all_hwnd_, is_hat ? "Hat log" : "All messages");
+    }
+    if (this->log_tab_servers_hwnd_ != nullptr) {
+        ::ShowWindow(this->log_tab_servers_hwnd_, is_hat ? SW_SHOW : SW_HIDE);
+    }
+    this->SetLogView(this->active_log_view_);
+    this->LayoutControls();
     if (this->players_list_box_hwnd_ != nullptr) {
         ::SendMessageA(this->players_list_box_hwnd_, LB_RESETCONTENT, 0, 0);
     }
@@ -1565,19 +1626,31 @@ void Win32ServerUI::DrainHatLogs() {
     if (this->hat_runner_ != nullptr && this->log_list_box_hwnd_ != nullptr) {
         std::vector<HatLogEntry> entries = this->hat_runner_->GetLogsSince(this->last_log_seq_);
         for (const HatLogEntry& entry : entries) {
-            AppendBoundedListBoxLine(this->log_list_box_hwnd_, entry.text.c_str());
+            AppendBoundedListBoxLine(this->log_list_box_hwnd_, entry.text.c_str(), kMaxUiLogLines);
             if (entry.seq > this->last_log_seq_) {
                 this->last_log_seq_ = entry.seq;
             }
         }
     }
-    if (this->multi_host_ != nullptr && this->chat_list_box_hwnd_ != nullptr) {
-        std::vector<MergedChatLogEntry> chat_entries = this->multi_host_->GetMergedChatLogsSince(this->last_hat_chat_seq_);
-        for (const MergedChatLogEntry& entry : chat_entries) {
+    if (this->multi_host_ != nullptr && this->servers_log_list_box_hwnd_ != nullptr) {
+        std::vector<MergedTenantLogEntry> server_entries = this->multi_host_->GetMergedServerLogsSince(this->last_servers_log_seq_);
+        for (const MergedTenantLogEntry& entry : server_entries) {
             std::string prefixed = StrFormat("<s%u> %s", entry.server_id, entry.text.c_str());
-            this->AppendLogLine(prefixed.c_str(), ServerLogCategory::kChat);
-            if (entry.seq > this->last_hat_chat_seq_) {
-                this->last_hat_chat_seq_ = entry.seq;
+            std::string text = ConvertCp866ToCp1251(prefixed.c_str());
+            AppendBoundedListBoxLine(this->servers_log_list_box_hwnd_, text.c_str(), kMaxMergedUiLogLines);
+            if (entry.seq > this->last_servers_log_seq_) {
+                this->last_servers_log_seq_ = entry.seq;
+            }
+        }
+    }
+    if (this->multi_host_ != nullptr && this->chat_list_box_hwnd_ != nullptr) {
+        std::vector<MergedTenantLogEntry> chat_entries = this->multi_host_->GetMergedChatLogsSince(this->last_chat_log_seq_);
+        for (const MergedTenantLogEntry& entry : chat_entries) {
+            std::string prefixed = StrFormat("<s%u> %s", entry.server_id, entry.text.c_str());
+            std::string text = ConvertCp866ToCp1251(prefixed.c_str());
+            AppendBoundedListBoxLine(this->chat_list_box_hwnd_, text.c_str(), kMaxMergedUiLogLines);
+            if (entry.seq > this->last_chat_log_seq_) {
+                this->last_chat_log_seq_ = entry.seq;
             }
         }
     }
@@ -1594,11 +1667,24 @@ void Win32ServerUI::DrainActiveTenantLogs() {
         return;
     }
 
-    std::vector<TenantLogEntry> entries = tenant->GetLogsSince(this->last_log_seq_);
-    for (const TenantLogEntry& entry : entries) {
-        this->AppendLogLine(entry.text.c_str(), entry.category);
-        if (entry.seq > this->last_log_seq_) {
-            this->last_log_seq_ = entry.seq;
+    if (this->log_list_box_hwnd_ != nullptr) {
+        std::vector<TenantLogEntry> entries = tenant->GetLogsSince(this->last_log_seq_);
+        for (const TenantLogEntry& entry : entries) {
+            std::string text = ConvertCp866ToCp1251(entry.text.c_str());
+            AppendBoundedListBoxLine(this->log_list_box_hwnd_, text.c_str(), kMaxUiLogLines);
+            if (entry.seq > this->last_log_seq_) {
+                this->last_log_seq_ = entry.seq;
+            }
+        }
+    }
+    if (this->chat_list_box_hwnd_ != nullptr) {
+        std::vector<TenantLogEntry> chat_entries = tenant->GetChatLogsSince(this->last_chat_log_seq_);
+        for (const TenantLogEntry& entry : chat_entries) {
+            std::string text = ConvertCp866ToCp1251(entry.text.c_str());
+            AppendBoundedListBoxLine(this->chat_list_box_hwnd_, text.c_str(), kMaxUiLogLines);
+            if (entry.seq > this->last_chat_log_seq_) {
+                this->last_chat_log_seq_ = entry.seq;
+            }
         }
     }
 }

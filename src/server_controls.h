@@ -8,7 +8,7 @@ class Player;
 
 // UI log filter categories (file logs always receive every message).
 enum class ServerLogCategory : uint8_t {
-    kGeneric = 0,
+    kAll = 0,
     kChat = 1,
 };
 

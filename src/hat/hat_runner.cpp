@@ -20,7 +20,7 @@
 
 namespace {
 
-constexpr size_t kMaxBufferedHatLogs = 500;
+constexpr size_t kMaxBufferedHatLogs = 2000;
 
 std::string StripTrailingNewlines(std::string s) {
     while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) {

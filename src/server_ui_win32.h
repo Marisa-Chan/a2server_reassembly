@@ -107,8 +107,8 @@ public:
     void RefreshStatus(const ServerStatusSnapshot& status) override;
     void RefreshPlayers(const std::vector<ServerPlayerEntry>& players) override;
     void RefreshSelectedPlayerDetails(const ServerPlayerDetails& details) override;
-    void AppendLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kGeneric) override;
-    void PostLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kGeneric) override;
+    void AppendLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kAll) override;
+    void PostLogLine(const char* line_cp866, ServerLogCategory category = ServerLogCategory::kAll) override;
     void SetLogCategory(ServerLogCategory category) override;
     ServerLogCategory GetLogCategory() const override;
 
@@ -125,11 +125,18 @@ public:
     PumpEventResult PumpOneEvent(uint32_t* out_message, bool wait, bool dispatch_interrupt, bool* out_interrupted) override;
 
 private:
+    enum class LogView : uint8_t {
+        kAll = 0,
+        kServers = 1,
+        kChat = 2,
+    };
+
     static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK CommandEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData);
 
     void CreateChildControls(); // 484022 (client: 487cbe)
     void LayoutControls(); // 484127 (client: 487dc3)
+    void SetLogView(LogView view);
     void HandleSizing(uint32_t side, LPRECT rect); // 495ab2 (client: none)
     void HandleNcCursor(uint32_t hit_test); // 495b9c / 495c6e (client: none)
     ServerRunner* ActiveTenant() const;
@@ -150,19 +157,22 @@ private:
     HWND tenant_tab_hwnd_ = nullptr;
     HWND status_bar_hwnd_ = nullptr;
     HWND log_list_box_hwnd_ = nullptr;
+    HWND servers_log_list_box_hwnd_ = nullptr;
     HWND chat_list_box_hwnd_ = nullptr;
-    HWND log_tab_generic_hwnd_ = nullptr;
+    HWND log_tab_all_hwnd_ = nullptr;
+    HWND log_tab_servers_hwnd_ = nullptr;
     HWND log_tab_chat_hwnd_ = nullptr;
     HWND next_map_button_hwnd_ = nullptr;
     HWND players_list_box_hwnd_ = nullptr;
     HWND server_info_label_hwnd_ = nullptr;
     HWND map_status_label_hwnd_ = nullptr;
     HWND command_edit_hwnd_ = nullptr;
-    ServerLogCategory active_log_category_ = ServerLogCategory::kChat;
+    LogView active_log_view_ = LogView::kChat;
 
     size_t active_tenant_index_ = 0;
     uint64_t last_log_seq_ = 0;
-    uint64_t last_hat_chat_seq_ = 0;
+    uint64_t last_servers_log_seq_ = 0;
+    uint64_t last_chat_log_seq_ = 0;
     std::string last_window_title_;
     std::string last_status_text_;
     std::string last_player_details_text_;

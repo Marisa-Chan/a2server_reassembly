@@ -33,6 +33,7 @@
 namespace {
 
 constexpr size_t kMaxBufferedLogLines = 2000;
+constexpr size_t kMaxMergedLogLines = 10000;
 
 class NullServerUI : public IServerUI {
 public:
@@ -76,7 +77,7 @@ public:
     }
 
 private:
-    ServerLogCategory category_ = ServerLogCategory::kGeneric;
+    ServerLogCategory category_ = ServerLogCategory::kAll;
 };
 
 // Thread-safe bridge IServerUI used by MultiTenantHost for headless/multi-tenant
@@ -192,9 +193,25 @@ std::vector<TenantLogEntry> ServerRunner::GetLogsSince(uint64_t after_seq) const
     return out;
 }
 
+std::vector<TenantLogEntry> ServerRunner::GetChatLogsSince(uint64_t after_seq) const {
+    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+    std::vector<TenantLogEntry> out;
+    for (const TenantLogEntry& entry : this->recent_chat_logs_) {
+        if (entry.seq > after_seq) {
+            out.push_back(entry);
+        }
+    }
+    return out;
+}
+
 void ServerRunner::SetNotifyCallback(std::function<void()> cb) {
     std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
     this->notify_cb_ = std::move(cb);
+}
+
+void ServerRunner::SetAllLogCallback(std::function<void(uint32_t server_id, const std::string& line)> cb) {
+    std::lock_guard<std::mutex> lock(this->snapshot_mutex_);
+    this->all_log_cb_ = std::move(cb);
 }
 
 void ServerRunner::SetChatLogCallback(std::function<void(uint32_t server_id, const std::string& line)> cb) {
@@ -216,6 +233,7 @@ void ServerRunner::RecordTitle(const std::string& title) {
 
 void ServerRunner::RecordLogLine(ServerLogCategory category, const std::string& line) {
     std::function<void()> cb;
+    std::function<void(uint32_t, const std::string&)> all_cb;
     std::function<void(uint32_t, const std::string&)> chat_cb;
     uint32_t server_id = 0;
     {
@@ -228,11 +246,23 @@ void ServerRunner::RecordLogLine(ServerLogCategory category, const std::string& 
         if (this->recent_logs_.size() > kMaxBufferedLogLines) {
             this->recent_logs_.pop_front();
         }
-        server_id = this->snapshot_.server_id;
-        cb = this->notify_cb_;
+        all_cb = this->all_log_cb_;
         if (category == ServerLogCategory::kChat) {
+            TenantLogEntry chat_entry;
+            chat_entry.seq = this->next_chat_log_seq_++;
+            chat_entry.category = category;
+            chat_entry.text = line;
+            this->recent_chat_logs_.push_back(std::move(chat_entry));
+            if (this->recent_chat_logs_.size() > kMaxBufferedLogLines) {
+                this->recent_chat_logs_.pop_front();
+            }
             chat_cb = this->chat_log_cb_;
         }
+        server_id = this->snapshot_.server_id;
+        cb = this->notify_cb_;
+    }
+    if (all_cb) {
+        all_cb(server_id, line);
     }
     if (chat_cb) {
         chat_cb(server_id, line);
@@ -667,6 +697,9 @@ ServerRunner* MultiTenantHost::AddTenant(const ServerRunnerOptions& options, ISe
     if (bridge != nullptr) {
         bridge->BindRunner(slot->runner.get());
     }
+    slot->runner->SetAllLogCallback([this](uint32_t server_id, const std::string& line) {
+        this->RecordMergedServerLine(server_id, line);
+    });
     slot->runner->SetChatLogCallback([this](uint32_t server_id, const std::string& line) {
         this->RecordMergedChatLine(server_id, line);
     });
@@ -828,22 +861,45 @@ ServerRunner* MultiTenantHost::GetTenant(size_t index) const {
     return this->tenants_[index]->runner.get();
 }
 
+void MultiTenantHost::RecordMergedServerLine(uint32_t server_id, const std::string& line) {
+    std::lock_guard<std::mutex> lock(this->merged_logs_mutex_);
+    MergedTenantLogEntry entry;
+    entry.seq = this->next_merged_server_seq_++;
+    entry.server_id = server_id;
+    entry.text = line;
+    this->merged_server_logs_.push_back(std::move(entry));
+    if (this->merged_server_logs_.size() > kMaxMergedLogLines) {
+        this->merged_server_logs_.pop_front();
+    }
+}
+
+std::vector<MergedTenantLogEntry> MultiTenantHost::GetMergedServerLogsSince(uint64_t after_seq) const {
+    std::lock_guard<std::mutex> lock(this->merged_logs_mutex_);
+    std::vector<MergedTenantLogEntry> out;
+    for (const MergedTenantLogEntry& entry : this->merged_server_logs_) {
+        if (entry.seq > after_seq) {
+            out.push_back(entry);
+        }
+    }
+    return out;
+}
+
 void MultiTenantHost::RecordMergedChatLine(uint32_t server_id, const std::string& line) {
-    std::lock_guard<std::mutex> lock(this->merged_chat_mutex_);
-    MergedChatLogEntry entry;
+    std::lock_guard<std::mutex> lock(this->merged_logs_mutex_);
+    MergedTenantLogEntry entry;
     entry.seq = this->next_merged_chat_seq_++;
     entry.server_id = server_id;
     entry.text = line;
     this->merged_chat_logs_.push_back(std::move(entry));
-    if (this->merged_chat_logs_.size() > kMaxBufferedLogLines) {
+    if (this->merged_chat_logs_.size() > kMaxMergedLogLines) {
         this->merged_chat_logs_.pop_front();
     }
 }
 
-std::vector<MergedChatLogEntry> MultiTenantHost::GetMergedChatLogsSince(uint64_t after_seq) const {
-    std::lock_guard<std::mutex> lock(this->merged_chat_mutex_);
-    std::vector<MergedChatLogEntry> out;
-    for (const MergedChatLogEntry& entry : this->merged_chat_logs_) {
+std::vector<MergedTenantLogEntry> MultiTenantHost::GetMergedChatLogsSince(uint64_t after_seq) const {
+    std::lock_guard<std::mutex> lock(this->merged_logs_mutex_);
+    std::vector<MergedTenantLogEntry> out;
+    for (const MergedTenantLogEntry& entry : this->merged_chat_logs_) {
         if (entry.seq > after_seq) {
             out.push_back(entry);
         }

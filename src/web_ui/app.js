@@ -1,10 +1,11 @@
 (() => {
   const MAX_LOG_LINES = 2000;
+  const MAX_MERGED_LOG_LINES = 10000;
   let lastState = null;
   let activeTab = null; // 'hat' or numeric tenant index
-  let activeLogCat = 'chat'; // 'chat' (default) or 'generic'
+  let activeLogCat = 'chat'; // 'chat' (default), 'servers' (hat only), or 'all'
   let selectedItemKey = {}; // tabKey -> player_id or hat server_id
-  let logStore = {}; // tabKey -> { after: 0, chatAfter: 0, generic: [], chat: [] }
+  let logStore = {}; // tabKey -> { after: 0, serversAfter: 0, chatAfter: 0, all: [], servers: [], chat: [] }
   let cmdHistory = [];
   let cmdHistIdx = -1;
   let stateInFlight = false;
@@ -12,9 +13,13 @@
 
   const $ = id => document.getElementById(id);
 
+  function getMaxLines(tab, cat) {
+    return (tab === 'hat' && (cat === 'chat' || cat === 'servers')) ? MAX_MERGED_LOG_LINES : MAX_LOG_LINES;
+  }
+
   function getTabStore(key) {
     if (!logStore[key]) {
-      logStore[key] = { after: 0, chatAfter: 0, generic: [], chat: [] };
+      logStore[key] = { after: 0, serversAfter: 0, chatAfter: 0, all: [], servers: [], chat: [] };
     }
     return logStore[key];
   }
@@ -23,14 +28,14 @@
     return (el.scrollHeight - el.scrollTop - el.clientHeight) < 36;
   }
 
-  function appendLogDom(text, isChat) {
+  function appendLogDom(text, isChat, maxLines) {
     const box = $('logBox');
     const stick = isNearBottom(box);
     const div = document.createElement('div');
     div.className = isChat ? 'log-line chat' : 'log-line';
     div.textContent = text;
     box.appendChild(div);
-    while (box.childNodes.length > MAX_LOG_LINES) {
+    while (box.childNodes.length > maxLines) {
       box.removeChild(box.firstChild);
     }
     if (stick) {
@@ -45,7 +50,9 @@
       return;
     }
     const store = getTabStore(String(activeTab));
-    const lines = activeLogCat === 'chat' ? store.chat : store.generic;
+    const lines = activeLogCat === 'chat'
+      ? store.chat
+      : (activeLogCat === 'servers' ? store.servers : store.all);
     const frag = document.createDocumentFragment();
     for (const line of lines) {
       const div = document.createElement('div');
@@ -72,11 +79,24 @@
     }
   }
 
+  function syncLogTabs() {
+    const isHat = activeTab === 'hat';
+    $('tabAll').textContent = isHat ? 'Hat log' : 'All messages';
+    $('tabServers').classList.toggle('hidden', !isHat);
+    if (!isHat && activeLogCat === 'servers') {
+      activeLogCat = 'all';
+    }
+    $('tabAll').classList.toggle('active', activeLogCat === 'all');
+    $('tabServers').classList.toggle('active', activeLogCat === 'servers');
+    $('tabChat').classList.toggle('active', activeLogCat === 'chat');
+  }
+
   function selectTab(tab) {
     if (activeTab === tab) {
       return;
     }
     activeTab = tab;
+    syncLogTabs();
     renderState();
     renderLogBox();
     pollLogs();
@@ -139,6 +159,7 @@
       activeTab = lastState.has_hat ? 'hat' : (lastState.tenants.length > 0 ? lastState.tenants[0].index : null);
     }
 
+    syncLogTabs();
     renderTabs();
 
     const ws = $('workspace');
@@ -309,7 +330,7 @@
     const key = String(tab);
     const store = getTabStore(key);
     try {
-      const url = `/api/logs?tab=${encodeURIComponent(key)}&after=${store.after}&chat_after=${store.chatAfter}`;
+      const url = `/api/logs?tab=${encodeURIComponent(key)}&after=${store.after}&servers_after=${store.serversAfter}&chat_after=${store.chatAfter}`;
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) {
         return;
@@ -318,29 +339,47 @@
       if (typeof data.next_after === 'number' && data.next_after > store.after) {
         store.after = data.next_after;
       }
+      if (typeof data.next_servers_after === 'number' && data.next_servers_after > store.serversAfter) {
+        store.serversAfter = data.next_servers_after;
+      }
       if (typeof data.next_chat_after === 'number' && data.next_chat_after > store.chatAfter) {
         store.chatAfter = data.next_chat_after;
       }
       if (Array.isArray(data.logs)) {
+        const maxAll = getMaxLines(tab, 'all');
         for (const e of data.logs) {
-          store.generic.push(e.text);
-          if (store.generic.length > MAX_LOG_LINES) {
-            store.generic.shift();
+          store.all.push(e.text);
+          if (store.all.length > maxAll) {
+            store.all.shift();
           }
-          if (activeTab === tab && activeLogCat === 'generic') {
-            appendLogDom(e.text, false);
+          if (activeTab === tab && activeLogCat === 'all') {
+            appendLogDom(e.text, false, maxAll);
+          }
+        }
+      }
+      if (Array.isArray(data.servers)) {
+        const maxServers = getMaxLines(tab, 'servers');
+        for (const e of data.servers) {
+          const line = (e.server_id !== undefined) ? `<s${e.server_id}> ${e.text}` : e.text;
+          store.servers.push(line);
+          if (store.servers.length > maxServers) {
+            store.servers.shift();
+          }
+          if (activeTab === tab && activeLogCat === 'servers') {
+            appendLogDom(line, false, maxServers);
           }
         }
       }
       if (Array.isArray(data.chat)) {
+        const maxChat = getMaxLines(tab, 'chat');
         for (const e of data.chat) {
           const line = (tab === 'hat' && e.server_id !== undefined) ? `<s${e.server_id}> ${e.text}` : e.text;
           store.chat.push(line);
-          if (store.chat.length > MAX_LOG_LINES) {
+          if (store.chat.length > maxChat) {
             store.chat.shift();
           }
           if (activeTab === tab && activeLogCat === 'chat') {
-            appendLogDom(line, true);
+            appendLogDom(line, true, maxChat);
           }
         }
       }
@@ -351,14 +390,17 @@
   }
 
   function setLogCat(cat) {
+    if (activeTab !== 'hat' && cat === 'servers') {
+      cat = 'all';
+    }
     activeLogCat = cat;
-    $('tabChat').classList.toggle('active', cat === 'chat');
-    $('tabGeneric').classList.toggle('active', cat === 'generic');
+    syncLogTabs();
     renderLogBox();
   }
 
+  $('tabAll').onclick = () => setLogCat('all');
+  $('tabServers').onclick = () => setLogCat('servers');
   $('tabChat').onclick = () => setLogCat('chat');
-  $('tabGeneric').onclick = () => setLogCat('generic');
   $('btnClearLog').onclick = () => {
     if (activeTab === null) {
       return;
@@ -366,8 +408,10 @@
     const store = getTabStore(String(activeTab));
     if (activeLogCat === 'chat') {
       store.chat = [];
+    } else if (activeLogCat === 'servers') {
+      store.servers = [];
     } else {
-      store.generic = [];
+      store.all = [];
     }
     renderLogBox();
   };
