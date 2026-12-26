@@ -903,7 +903,7 @@ int32_t VisCharSelect::OnMouseMove(uint32_t wparam, Point pos) {
 
 
 // 4326a4 (client: 4347d5)
-int32_t VisCharSelect::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisCharSelect::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->Redraw();
         return 1;
@@ -1160,7 +1160,7 @@ int32_t VisCharGen::OnMouseMove(uint32_t wparam, Point pos) {
 
 
 // 42e058 (client: 42ff6c)
-int32_t VisCharGen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisCharGen::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     switch (msg) {
     case VIS_MSG_FRAME_TICK:
         this->Redraw();
@@ -2592,7 +2592,7 @@ const char* VisCharInfo::GetHint() {
 }
 
 // 4b3a0d (client: 4b8374)
-int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
+TokenEntry* VisCharInfo::EquipDraggedItem(int32_t a) {
     MainWindow* main_wnd = GetMainWindow();
     int32_t disallow = 0;
     if (main_wnd->drag_entry == nullptr) {
@@ -2602,10 +2602,10 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
     VisPlayingArea* map = this->map_context;
     CUnit* unit = dynamic_cast<CUnit*>(map->primary_selected_object);
     if (map->selected_object_count != 1 || unit == nullptr) {
-        return 0;
+        return nullptr;
     }
     if (unit->map_player != map->my_main_unit) {
-        return 0;
+        return nullptr;
     }
 
     if (a < 2 && (unit->last_action == ACTION_ATTACK || unit->last_action == ACTION_SHOOT || unit->last_action == ACTION_CAST)) {
@@ -2641,14 +2641,14 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
 
     if (disallow != 0) {
         main_wnd->vis_invtype1->PlaceDraggedItem(main_wnd->drag_src_slot);
-        return 0;
+        return nullptr;
     }
 
     if ((token->flg & 0x10) != 0 && (token->flg & 1) != 0) {
         int32_t removed = main_wnd->vis_invtype1->PlaceDraggedItem(main_wnd->drag_src_slot);
         main_wnd->vis_spellbook->SelectScrollEntry(removed);
         map->SetOrderMode(VisPlayingArea::ORDER_MODE_SCROLL_CAST);
-        return 0;
+        return nullptr;
     }
 
     if ((token->flg & 1) != 0) {
@@ -2665,17 +2665,17 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
         if (split != nullptr) {
             delete split;
             main_wnd->vis_invtype1->PlaceDraggedItem(main_wnd->drag_src_slot);
-            return 0;
+            return nullptr;
         }
         if (main_wnd->drag_entry != nullptr) {
             delete main_wnd->drag_entry;
         }
         main_wnd->ResetItemCursor();
-        return 0;
+        return nullptr;
     }
 
     if (a < 0 || a >= 12) {
-        return 0;
+        return nullptr;
     }
 
     TokenEntry* old_token = unit->equipmentTokens[a];
@@ -2710,7 +2710,7 @@ int32_t VisCharInfo::EquipDraggedItem(int32_t a) {
     main_wnd->ResetItemCursor();
     unit->ReloadSprite();
     main_wnd->vis_root->MsgProc(VIS_MSG_SET_OPTION, this->id, 0);
-    return (int32_t)old_token;
+    return old_token;
 }
 
 // 4b2346 (client: 4b6c78)
@@ -2835,7 +2835,7 @@ int32_t VisCharInfo::OnMouseMove(uint32_t wparam, Point pos) {
         return 0;
     }
 
-    if (this->TakeEquippedItem(color - 1) == 0) {
+    if (this->TakeEquippedItem(color - 1) == nullptr) {
         return 0;
     }
 
@@ -2851,30 +2851,30 @@ int32_t VisCharInfo::OnMouseMove(uint32_t wparam, Point pos) {
 }
 
 // 4b38af (client: 4b81df)
-int32_t VisCharInfo::TakeEquippedItem(int32_t a) {
+TokenEntry* VisCharInfo::TakeEquippedItem(int32_t a) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd->drag_entry != nullptr) {
-        return 0;
+        return nullptr;
     }
     if (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
         (main_wnd->hat_settings.deathmatch == 1 || main_wnd->hat_settings.deathmatch == 2)) {
-        return 0;
+        return nullptr;
     }
     if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) == 0 && main_wnd->dialogsMask != DIALOG_MASK_INGAME) {
-        return 0;
+        return nullptr;
     }
 
     VisPlayingArea* map = this->map_context;
     CUnit* unit = dynamic_cast<CUnit*>(map->primary_selected_object);
     if (map->selected_object_count != 1 || unit == nullptr) {
-        return 0;
+        return nullptr;
     }
     if (unit->map_player != map->my_main_unit) {
-        return 0;
+        return nullptr;
     }
 
     if (a < 2 && (unit->last_action == ACTION_ATTACK || unit->last_action == ACTION_SHOOT || unit->last_action == ACTION_CAST)) {
-        return 0;
+        return nullptr;
     }
 
     unit->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
@@ -2885,7 +2885,7 @@ int32_t VisCharInfo::TakeEquippedItem(int32_t a) {
     main_wnd->drag_src_tab = this->GetTransferTab();
     unit->ReloadSprite();
     main_wnd->vis_root->MsgProc(VIS_MSG_SET_OPTION, this->id, 0);
-    return (int32_t)main_wnd->drag_entry;
+    return main_wnd->drag_entry;
 }
 
 // 4b2239 (client: 4b6b6b)
@@ -2913,7 +2913,7 @@ int32_t VisCharInfo::OnLButtonDblClk(uint32_t wparam, Point pos) {
         return 0;
     }
 
-    if (this->TakeEquippedItem(color - 1) != 0) {
+    if (this->TakeEquippedItem(color - 1) != nullptr) {
         MainWindow* main_wnd = GetMainWindow();
         int32_t slot = main_wnd->vis_invtype1->GetVisibleStart();
         main_wnd->vis_invtype1->PlaceDraggedItem(slot);
@@ -2984,7 +2984,7 @@ VisCharInfo::~VisCharInfo() {
 }
 
 // 4b201c (client: 4b694e)
-int32_t VisCharInfo::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisCharInfo::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
 
     MainWindow* main_wnd = GetMainWindow();

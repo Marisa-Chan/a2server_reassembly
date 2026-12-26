@@ -36,20 +36,17 @@ void Spell::Serialize(BinaryArchive& ar) {
         ar.Write(&this->is_defensive, 1);
         ar.Write(&this->mana_cost, 2);
         // The pointer-fixup key is the object's address (53d0bf MOV EAX,[this]), not its vtable pointer.
-        Spell* self = this;
-        ar.Write(&self, 4);
+        ar << g_Director->server->GetSavePtrId(this);
     } else {
         ar.Read(&this->spell_id, 1);
         ar.Read(&this->max_range, 1);
         ar.Read(&this->is_defensive, 1);
         ar.Read(&this->mana_cost, 2);
 
-        // TODO(64bit): oldptr is an uninitialized 8-byte pointer on 64-bit, so reading
-        // 4 bytes leaves garbage in the upper 32 bits (and saving writes only low 32 bits).
-        void* oldptr;
-        ar.Read(&oldptr, 4);
+        uint32_t oldptr = 0;
+        ar >> oldptr;
 
-        g_Director->server->saved_ptr_map[oldptr] = this;
+        g_Director->server->RegisterLoadedPtr(oldptr, this);
 
         this->spell_info = &GetGameDataRes().spells[this->spell_id];
     }

@@ -449,7 +449,7 @@ void VisHatBrowserDlg::OnCreate() {
 }
 
 // 44c1a9 (client: 44f11d)
-int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd == nullptr || main_wnd->IsDestroyed()) {
         return 0;
@@ -710,7 +710,7 @@ HatPlayerListWindow::~HatPlayerListWindow() {
 }
 
 // server: none (client: 452a02)
-int32_t HatPlayerListWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t HatPlayerListWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_HIDE_SCREEN && this->mode != 0) {
         MainWindow* wnd = GetMainWindow();
         wnd->vis_map_context->msglog.AddWithCheck(txt_patch.GetLine(0x45), clr_log_sblack, 10000);
@@ -870,7 +870,7 @@ void VisHatServerListDlg::OnResult(int32_t code) {
 }
 
 // 44a8a8 (client: 44cfd5)
-int32_t VisHatServerListDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisHatServerListDlg::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg != VIS_MSG_SET_OPTION) {
         return VisMessageBox::MsgProc(msg, wparam, lparam);
     }

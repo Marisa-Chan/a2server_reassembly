@@ -200,7 +200,7 @@ void VisFameDocument::PrevDoc() {
 
 
 // 4ae57f (client: 4b2ebf)
-int32_t VisFameDocument::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisFameDocument::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->Redraw();
     }
@@ -404,7 +404,7 @@ void VisFameHall::DoOpen() {
 
 
 // 45d57f (client: 4611af)
-int32_t VisFameHall::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisFameHall::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->CVisualObject::Redraw();
     }

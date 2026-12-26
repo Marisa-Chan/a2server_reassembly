@@ -65,7 +65,7 @@ public:
     uint32_t group_id;
     std::list<uint16_t> saved_positions;
     GroupOrderState* order_state;
-    uint32_t saved_ptr;
+    void* saved_ptr;
     Player* owner;
     uint32_t has_quest_kill;
     uint32_t has_quest_intercept;

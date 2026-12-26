@@ -168,7 +168,7 @@ int32_t VisTown::OnKeyDown(uint32_t wparam) {
 
 
 // 4ce3b8 (client: 4d2d05)
-int32_t VisTown::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisTown::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* mainwnd = GetMainWindow();
     if (msg == VIS_MSG_FRAME_TICK) {
         if (mainwnd->dialogsMask == 0) {

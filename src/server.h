@@ -200,7 +200,51 @@ public:
     void RequestShutdown() { this->shutdown_pending = true; }
 
     void DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr); // 501b9e (client: 4fbe72)
-        
+
+    void ResetSavePtrMaps() {
+        this->saved_ptr_map.clear();
+        this->save_ptr_ids.clear();
+        this->next_save_ptr_id = 0;
+    }
+
+    uint32_t GetSavePtrId(const void* ptr) {
+        if (ptr == nullptr) {
+            return 0;
+        }
+        auto it = this->save_ptr_ids.find(ptr);
+        if (it != this->save_ptr_ids.end()) {
+            return it->second;
+        }
+        uint32_t id = ++this->next_save_ptr_id;
+        this->save_ptr_ids.emplace(ptr, id);
+        return id;
+    }
+
+    void RegisterLoadedPtr(uint32_t id, void* ptr) {
+        if (id != 0) {
+            this->saved_ptr_map[id] = ptr;
+        }
+    }
+
+    template <typename T>
+    bool TryResolveLoadedPtr(uint32_t id, T*& out) const {
+        auto it = this->saved_ptr_map.find(id);
+        if (it == this->saved_ptr_map.end()) {
+            return false;
+        }
+        out = static_cast<T*>(it->second);
+        return true;
+    }
+
+    static inline uint32_t PtrToSavedKey(const void* ptr) {
+        return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(ptr));
+    }
+
+    template <typename T>
+    static inline T* SavedKeyToPtr(uint32_t id) {
+        return reinterpret_cast<T*>(static_cast<uintptr_t>(id));
+    }
+
     Server(); // 4ece8b (client: 4f233b)
     ~Server(); // 4f2c26 (client: 4f5180)
 public:
@@ -218,9 +262,9 @@ public:
     MapLoader map_loader;
     uint32_t map_code;
     Difficulty difficulty; // 1..3 (saved as raw int in games)
-    // TODO(64bit): saved_ptr_map keys are serialized as 32-bit addresses in .sav files;
-    // switch to sequential uint32_t object IDs for 64-bit singleplayer save/load.
-    std::unordered_map<void*, void*> saved_ptr_map;
+    std::unordered_map<uint32_t, void*> saved_ptr_map;
+    std::unordered_map<const void*, uint32_t> save_ptr_ids;
+    uint32_t next_save_ptr_id = 0;
     std::array<Spell*, 30> spells;
     ScriptSettings* script_settings;
     uint32_t skip_ai_units;

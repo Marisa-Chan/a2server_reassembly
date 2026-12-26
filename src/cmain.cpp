@@ -83,6 +83,16 @@ void Traceback(EXCEPTION_POINTERS *info) {
     HANDLE hThread = GetCurrentThread();
 
     STACKFRAME64 frame = {};
+#ifdef _M_X64
+    frame.AddrPC.Offset = ctx->Rip;
+    frame.AddrPC.Mode = AddrModeFlat;
+    frame.AddrFrame.Offset = ctx->Rbp;
+    frame.AddrFrame.Mode = AddrModeFlat;
+    frame.AddrStack.Offset = ctx->Rsp;
+    frame.AddrStack.Mode = AddrModeFlat;
+
+    uint32_t machineType = IMAGE_FILE_MACHINE_AMD64;
+#else
     frame.AddrPC.Offset = ctx->Eip;
     frame.AddrPC.Mode = AddrModeFlat;
     frame.AddrFrame.Offset = ctx->Ebp;
@@ -91,26 +101,53 @@ void Traceback(EXCEPTION_POINTERS *info) {
     frame.AddrStack.Mode = AddrModeFlat;
 
     uint32_t machineType = IMAGE_FILE_MACHINE_I386;
+#endif
 
     if (!SymInitialize(hProcess, NULL, TRUE)) {
         printf("[crash_filter] Failed to initialize symbol table\n");
     }
 
-    char buffer[1024];
-    
-    printf("EXCEPTION DUMP:\neax=%08Xh,ebx=%08Xh,ecx=%08Xh,edx=%08Xh,\nesp=%08Xh,ebp=%08Xh,esi=%08Xh,edi=%08Xh;\neip=%08Xh;\naddr=%ph,code=%08Xh,flags=%08Xh\n",
-            info->ContextRecord->Eax,
-            info->ContextRecord->Ebx,
-            info->ContextRecord->Ecx,
-            info->ContextRecord->Edx,
-            info->ContextRecord->Esp,
-            info->ContextRecord->Ebp,
-            info->ContextRecord->Esi,
-            info->ContextRecord->Edi,
-            info->ContextRecord->Eip,
+#ifdef _M_X64
+    printf("EXCEPTION DUMP:\nrax=%016llXh,rbx=%016llXh,rcx=%016llXh,rdx=%016llXh,\n"
+           "rsp=%016llXh,rbp=%016llXh,rsi=%016llXh,rdi=%016llXh,\n"
+           "r8=%016llXh,r9=%016llXh,r10=%016llXh,r11=%016llXh,\n"
+           "r12=%016llXh,r13=%016llXh,r14=%016llXh,r15=%016llXh;\n"
+           "rip=%016llXh;\naddr=%p,code=%08lXh,flags=%08lXh\n",
+           static_cast<unsigned long long>(ctx->Rax),
+           static_cast<unsigned long long>(ctx->Rbx),
+           static_cast<unsigned long long>(ctx->Rcx),
+           static_cast<unsigned long long>(ctx->Rdx),
+           static_cast<unsigned long long>(ctx->Rsp),
+           static_cast<unsigned long long>(ctx->Rbp),
+           static_cast<unsigned long long>(ctx->Rsi),
+           static_cast<unsigned long long>(ctx->Rdi),
+           static_cast<unsigned long long>(ctx->R8),
+           static_cast<unsigned long long>(ctx->R9),
+           static_cast<unsigned long long>(ctx->R10),
+           static_cast<unsigned long long>(ctx->R11),
+           static_cast<unsigned long long>(ctx->R12),
+           static_cast<unsigned long long>(ctx->R13),
+           static_cast<unsigned long long>(ctx->R14),
+           static_cast<unsigned long long>(ctx->R15),
+           static_cast<unsigned long long>(ctx->Rip),
+           info->ExceptionRecord->ExceptionAddress,
+           static_cast<unsigned long>(info->ExceptionRecord->ExceptionCode),
+           static_cast<unsigned long>(info->ExceptionRecord->ExceptionFlags));
+#else
+    printf("EXCEPTION DUMP:\neax=%08Xh,ebx=%08Xh,ecx=%08Xh,edx=%08Xh,\nesp=%08Xh,ebp=%08Xh,esi=%08Xh,edi=%08Xh;\neip=%08Xh;\naddr=%p,code=%08lXh,flags=%08lXh\n",
+            static_cast<unsigned int>(ctx->Eax),
+            static_cast<unsigned int>(ctx->Ebx),
+            static_cast<unsigned int>(ctx->Ecx),
+            static_cast<unsigned int>(ctx->Edx),
+            static_cast<unsigned int>(ctx->Esp),
+            static_cast<unsigned int>(ctx->Ebp),
+            static_cast<unsigned int>(ctx->Esi),
+            static_cast<unsigned int>(ctx->Edi),
+            static_cast<unsigned int>(ctx->Eip),
             info->ExceptionRecord->ExceptionAddress,
-            info->ExceptionRecord->ExceptionCode,
-            info->ExceptionRecord->ExceptionFlags);
+            static_cast<unsigned long>(info->ExceptionRecord->ExceptionCode),
+            static_cast<unsigned long>(info->ExceptionRecord->ExceptionFlags));
+#endif
 
     printf("=== Stack Trace Start ===\n");
 

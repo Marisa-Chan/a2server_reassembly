@@ -252,13 +252,17 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
     }
 }
 
-void PrintStackTrace(uintptr_t ebp) {
+void PrintStackTrace(uintptr_t frame_ptr) {
+#ifdef _M_X64
+    // On x64 Windows, frame pointers are not guaranteed; StackWalk64 provides the unwound trace.
+    (void)frame_ptr;
+#else
     char trace_buf[2048] = {};
     int pos = _snprintf(trace_buf, sizeof(trace_buf) - 1,
-                        "0x%08Xh <= ", static_cast<unsigned int>(ebp));
+                        "0x%08Xh <= ", static_cast<unsigned int>(frame_ptr));
 
-    if (ebp != 0 && (ebp & 3u) == 0 && !IsBadReadPtr(reinterpret_cast<const void*>(ebp), sizeof(uintptr_t))) {
-        uintptr_t stebp = *reinterpret_cast<const uintptr_t*>(ebp);
+    if (frame_ptr != 0 && (frame_ptr & 3u) == 0 && !IsBadReadPtr(reinterpret_cast<const void*>(frame_ptr), sizeof(uintptr_t))) {
+        uintptr_t stebp = *reinterpret_cast<const uintptr_t*>(frame_ptr);
         for (int depth = 0; depth < 64; ++depth) {
             if (stebp == 0 || (stebp & 3u) != 0 ||
                 IsBadReadPtr(reinterpret_cast<const void*>(stebp), 2 * sizeof(uintptr_t))) {
@@ -281,6 +285,7 @@ void PrintStackTrace(uintptr_t ebp) {
     }
 
     CrashLog("BEGIN STACK TRACE: %sEND STACK TRACE\n", trace_buf);
+#endif
 }
 
 void Traceback(const CONTEXT* orig_ctx) {
@@ -293,12 +298,23 @@ void Traceback(const CONTEXT* orig_ctx) {
     HANDLE hThread = GetCurrentThread();
 
     STACKFRAME64 frame = {};
+#ifdef _M_X64
+    frame.AddrPC.Offset = ctx.Rip;
+    frame.AddrPC.Mode = AddrModeFlat;
+    frame.AddrFrame.Offset = ctx.Rbp;
+    frame.AddrFrame.Mode = AddrModeFlat;
+    frame.AddrStack.Offset = ctx.Rsp;
+    frame.AddrStack.Mode = AddrModeFlat;
+    const DWORD machine_type = IMAGE_FILE_MACHINE_AMD64;
+#else
     frame.AddrPC.Offset = ctx.Eip;
     frame.AddrPC.Mode = AddrModeFlat;
     frame.AddrFrame.Offset = ctx.Ebp;
     frame.AddrFrame.Mode = AddrModeFlat;
     frame.AddrStack.Offset = ctx.Esp;
     frame.AddrStack.Mode = AddrModeFlat;
+    const DWORD machine_type = IMAGE_FILE_MACHINE_I386;
+#endif
 
     if (!SymInitialize(hProcess, nullptr, TRUE)) {
         CrashLog("[crash_filter] Failed to initialize symbol table\n");
@@ -307,7 +323,7 @@ void Traceback(const CONTEXT* orig_ctx) {
     CrashLog("=== Stack Trace Start ===\n");
 
     for (int i = 0; i < 64; ++i) {
-        if (!StackWalk64(IMAGE_FILE_MACHINE_I386, hProcess, hThread, &frame, &ctx,
+        if (!StackWalk64(machine_type, hProcess, hThread, &frame, &ctx,
                          nullptr, SymFunctionTableAccess64, SymGetModuleBase64, nullptr)) {
             break;
         }
@@ -418,7 +434,11 @@ void HandleFatalRuntimeError(const char* reason) {
         CONTEXT ctx = {};
         RtlCaptureContext(&ctx);
         WriteMinidump(nullptr);
+#ifdef _M_X64
+        PrintStackTrace(static_cast<uintptr_t>(ctx.Rbp));
+#else
         PrintStackTrace(static_cast<uintptr_t>(ctx.Ebp));
+#endif
         Traceback(&ctx);
         if (g_IsServer != 0) {
             EmergencySaveWithSEH();
@@ -481,6 +501,39 @@ LONG WINAPI UnhandledCrashFilter(EXCEPTION_POINTERS* info) {
         WriteMinidump(info);
 
         if (info != nullptr && info->ContextRecord != nullptr && info->ExceptionRecord != nullptr) {
+#ifdef _M_X64
+            CrashLog("EXCEPTION DUMP:\nrax=%016llXh,rbx=%016llXh,rcx=%016llXh,rdx=%016llXh,\n"
+                     "rsp=%016llXh,rbp=%016llXh,rsi=%016llXh,rdi=%016llXh,\n"
+                     "r8=%016llXh,r9=%016llXh,r10=%016llXh,r11=%016llXh,\n"
+                     "r12=%016llXh,r13=%016llXh,r14=%016llXh,r15=%016llXh;\n"
+                     "rip=%016llXh;\naddr=%016llXh,code=%08Xh,flags=%08Xh\n",
+                     static_cast<unsigned long long>(info->ContextRecord->Rax),
+                     static_cast<unsigned long long>(info->ContextRecord->Rbx),
+                     static_cast<unsigned long long>(info->ContextRecord->Rcx),
+                     static_cast<unsigned long long>(info->ContextRecord->Rdx),
+                     static_cast<unsigned long long>(info->ContextRecord->Rsp),
+                     static_cast<unsigned long long>(info->ContextRecord->Rbp),
+                     static_cast<unsigned long long>(info->ContextRecord->Rsi),
+                     static_cast<unsigned long long>(info->ContextRecord->Rdi),
+                     static_cast<unsigned long long>(info->ContextRecord->R8),
+                     static_cast<unsigned long long>(info->ContextRecord->R9),
+                     static_cast<unsigned long long>(info->ContextRecord->R10),
+                     static_cast<unsigned long long>(info->ContextRecord->R11),
+                     static_cast<unsigned long long>(info->ContextRecord->R12),
+                     static_cast<unsigned long long>(info->ContextRecord->R13),
+                     static_cast<unsigned long long>(info->ContextRecord->R14),
+                     static_cast<unsigned long long>(info->ContextRecord->R15),
+                     static_cast<unsigned long long>(info->ContextRecord->Rip),
+                     static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(info->ExceptionRecord->ExceptionAddress)),
+                     static_cast<unsigned int>(info->ExceptionRecord->ExceptionCode),
+                     static_cast<unsigned int>(info->ExceptionRecord->ExceptionFlags));
+            netlog::logf("CRASH", "code=%08X rip=%016llX addr=%016llX (dump written, see .dmp)",
+                         static_cast<unsigned int>(info->ExceptionRecord->ExceptionCode),
+                         static_cast<unsigned long long>(info->ContextRecord->Rip),
+                         static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(info->ExceptionRecord->ExceptionAddress)));
+
+            PrintStackTrace(static_cast<uintptr_t>(info->ContextRecord->Rbp));
+#else
             CrashLog("EXCEPTION DUMP:\neax=%08Xh,ebx=%08Xh,ecx=%08Xh,edx=%08Xh,\n"
                      "esp=%08Xh,ebp=%08Xh,esi=%08Xh,edi=%08Xh;\neip=%08Xh;\n"
                      "addr=%08Xh,code=%08Xh,flags=%08Xh\n",
@@ -502,6 +555,7 @@ LONG WINAPI UnhandledCrashFilter(EXCEPTION_POINTERS* info) {
                          static_cast<unsigned int>(reinterpret_cast<uintptr_t>(info->ExceptionRecord->ExceptionAddress)));
 
             PrintStackTrace(static_cast<uintptr_t>(info->ContextRecord->Ebp));
+#endif
             Traceback(info->ContextRecord);
         }
 
@@ -537,7 +591,11 @@ LONG WINAPI FirstChanceHandler(EXCEPTION_POINTERS* info) {
                  static_cast<unsigned long>(GetCurrentThreadId()),
                  g_crash_phase != nullptr ? g_crash_phase : "(none)");
         netlog::logf("CRASH", "C++ exception at throw time:");
+#ifdef _M_X64
+        PrintStackTrace(static_cast<uintptr_t>(info->ContextRecord->Rbp));
+#else
         PrintStackTrace(static_cast<uintptr_t>(info->ContextRecord->Ebp));
+#endif
         Traceback(info->ContextRecord);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }

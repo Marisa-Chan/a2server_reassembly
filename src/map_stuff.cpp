@@ -1672,31 +1672,95 @@ void CellState::Null() {
     this->cell_yx = 0;
 }
 
+void CellState::Serialize(BinaryArchive& ar) {
+    if (ar.IsStoring()) {
+        ar << this->walk_cost;
+        ar << this->obstacle;
+        ar << this->effect_count;
+        ar << this->gap_0x03;
+        ar << g_Director->server->GetSavePtrId(this->small_unit);
+        ar << g_Director->server->GetSavePtrId(this->large_unit);
+        ar << g_Director->server->GetSavePtrId(this->building);
+        ar << g_Director->server->GetSavePtrId(this->sack);
+        for (int32_t i = 0; i < 6; i++) {
+            ar << g_Director->server->GetSavePtrId(this->area_effects[i]);
+        }
+        ar << g_Director->server->GetSavePtrId(this->static_blocker);
+        ar << g_Director->server->GetSavePtrId(this->dynamic_blocker);
+        ar << this->spell_id;
+        ar << this->spell_damage;
+        ar << this->spell_x;
+        ar << this->spell_y;
+        ar << this->teleport_x;
+        ar << this->teleport_y;
+        ar << this->cell_yx.val;
+    } else {
+        uint32_t ptr_id = 0;
+        ar >> this->walk_cost;
+        ar >> this->obstacle;
+        ar >> this->effect_count;
+        ar >> this->gap_0x03;
+        ar >> ptr_id;
+        this->small_unit = Server::SavedKeyToPtr<Unit>(ptr_id);
+        ar >> ptr_id;
+        this->large_unit = Server::SavedKeyToPtr<Unit>(ptr_id);
+        ar >> ptr_id;
+        this->building = Server::SavedKeyToPtr<Building>(ptr_id);
+        ar >> ptr_id;
+        this->sack = Server::SavedKeyToPtr<Sack>(ptr_id);
+        for (int32_t i = 0; i < 6; i++) {
+            ar >> ptr_id;
+            this->area_effects[i] = Server::SavedKeyToPtr<AreaEffect>(ptr_id);
+        }
+        ar >> ptr_id;
+        this->static_blocker = Server::SavedKeyToPtr<Unit>(ptr_id);
+        ar >> ptr_id;
+        this->dynamic_blocker = Server::SavedKeyToPtr<Unit>(ptr_id);
+        ar >> this->spell_id;
+        ar >> this->spell_damage;
+        ar >> this->spell_x;
+        ar >> this->spell_y;
+        ar >> this->teleport_x;
+        ar >> this->teleport_y;
+        ar >> this->cell_yx.val;
+    }
+}
+
 // 59423f (client: 5636ef) - Remaps stale on-disk pointer fields through g_Server's pointer remap table.
 void CellState::RelinkPointers() {
-    void* remapped;
+    Unit* remapped_unit = nullptr;
+    Building* remapped_building = nullptr;
+    Sack* remapped_sack = nullptr;
+    AreaEffect* remapped_ae = nullptr;
 
-    if (this->small_unit != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->small_unit, remapped)) {
-        this->small_unit = (Unit*)remapped;
+    if (this->small_unit != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->small_unit), remapped_unit)) {
+        this->small_unit = remapped_unit;
     }
-    if (this->large_unit != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->large_unit, remapped)) {
-        this->large_unit = (Unit*)remapped;
+    if (this->large_unit != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->large_unit), remapped_unit)) {
+        this->large_unit = remapped_unit;
     }
-    if (this->building != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->building, remapped)) {
-        this->building = (Building*)remapped;
+    if (this->building != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->building), remapped_building)) {
+        this->building = remapped_building;
     }
-    if (this->sack != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->sack, remapped)) {
-        this->sack = (Sack*)remapped;
+    if (this->sack != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->sack), remapped_sack)) {
+        this->sack = remapped_sack;
     }
-    if (this->static_blocker != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->static_blocker, remapped)) {
-        this->static_blocker = (Unit*)remapped;
+    if (this->static_blocker != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->static_blocker), remapped_unit)) {
+        this->static_blocker = remapped_unit;
     }
-    if (this->dynamic_blocker != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->dynamic_blocker, remapped)) {
-        this->dynamic_blocker = (Unit*)remapped;
+    if (this->dynamic_blocker != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->dynamic_blocker), remapped_unit)) {
+        this->dynamic_blocker = remapped_unit;
     }
     for (int32_t i = 0; i < 6; i++) {
-        if (this->area_effects[i] != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->area_effects[i], remapped)) {
-            this->area_effects[i] = (AreaEffect*)remapped;
+        if (this->area_effects[i] != nullptr &&
+            g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->area_effects[i]), remapped_ae)) {
+            this->area_effects[i] = remapped_ae;
         }
     }
 }
@@ -2185,19 +2249,29 @@ void TerrainMap::Serialize(BinaryArchive& ar) {
             }
         }
         SerializePodList(ar, obstacle_diffs);
-        // TODO(64bit): SerializePodMap dumps raw CellState structs (containing 12 pointer fields)
-        // verbatim, and `this` is truncated to 32 bits for saved_ptr_map.
-        SerializePodMap(ar, this->cell_states);
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this));
+        ar.WriteCount(static_cast<uint32_t>(this->cell_states.size()));
+        for (auto& kv : this->cell_states) {
+            ar << kv.first;
+            kv.second.Serialize(ar);
+        }
+        ar << g_Director->server->GetSavePtrId(this);
     }
 
     if (ar.IsLoading()) {
         SerializePodList(ar, obstacle_diffs);
-        SerializePodMap(ar, this->cell_states);
+        this->cell_states.clear();
+        const uint32_t state_count = ar.ReadCount();
+        for (uint32_t i = 0; i < state_count; ++i) {
+            uint16_t yx = 0;
+            CellState state;
+            ar >> yx;
+            state.Serialize(ar);
+            this->cell_states[yx] = state;
+        }
 
-        uint32_t key;
+        uint32_t key = 0;
         ar >> key;
-        g_Director->server->saved_ptr_map[reinterpret_cast<void*>(static_cast<uintptr_t>(key))] = this;
+        g_Director->server->RegisterLoadedPtr(key, this);
 
         auto pos = obstacle_diffs.begin();
         while (pos != obstacle_diffs.end()) {

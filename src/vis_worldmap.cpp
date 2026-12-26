@@ -247,9 +247,9 @@ GlobalMapGraph::GlobalMapGraph() {
             }
         }
     }
-    this->adjacencyMatrix = static_cast<std::vector<Point>***>(operator new(this->nodeCount * 4));
+    this->adjacencyMatrix = static_cast<std::vector<Point>***>(operator new(static_cast<size_t>(this->nodeCount) * sizeof(std::vector<Point>**)));
     for (int32_t i = 0; i < this->nodeCount; i++) {
-        this->adjacencyMatrix[i] = static_cast<std::vector<Point>**>(operator new(this->nodeCount * 4));
+        this->adjacencyMatrix[i] = static_cast<std::vector<Point>**>(operator new(static_cast<size_t>(this->nodeCount) * sizeof(std::vector<Point>*)));
     }
     for (int32_t i = 0; i < this->nodeCount; i++) {
         for (int32_t j = 0; j < this->nodeCount; j++) {
@@ -483,7 +483,7 @@ int32_t VisGlobalMap::OnRButtonDown(uint32_t wparam, Point pos) {
 }
 
 // 472cc5 (client: 476a15)
-int32_t VisGlobalMap::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisGlobalMap::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if ((gmap_repaint_init & 1) == 0) {
         gmap_repaint_init |= 1;
         gmap_repaint_ts = GetTicksMs() - 100;

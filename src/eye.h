@@ -12,7 +12,6 @@ class Spell;
 class Unit;
 
 
-// UnitEye: some fields might be unused. Dumping them all as is for now.
 struct UnitEye {
     uint8_t facing; // Current angle.
     uint8_t target_facing; // Intent angle.
@@ -65,6 +64,7 @@ struct UnitEye {
 
 public:
     UnitEye(); // 58be86 (client: 55b336)
+    void Serialize(BinaryArchive& ar);
     uint8_t GetFacingHalf(); // 58c00e (client: 55b4be)
     void SetPathMaskByMovement(Unit* unit); // 5925c9 (client: 561a79)
     int CheckRotation(Unit* unit, uint8_t* out_dir, uint8_t eye0, uint8_t eye1); // 59367d (client: 562b2d)

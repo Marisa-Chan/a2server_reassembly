@@ -174,6 +174,7 @@ struct CellState {
     ~CellState(); // 596f60 (client: 566410)
     int IsEmpty() const; // 58bef6 (client: 55b3a6)
     void Null(); // 58a3da (client: 55988a)
+    void Serialize(BinaryArchive& ar);
     void RelinkPointers(); // 59423f (client: 5636ef) - Remaps stale on-disk pointer fields through g_Server's pointer remap table.
 };
 

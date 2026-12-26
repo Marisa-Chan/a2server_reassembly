@@ -9284,6 +9284,9 @@ void Server::SaveGame(std::string* filename) {
 
 // 4f3188 (client: 4f54f6) - deserialise saved game state from archive
 void Server::SerializeGame(BinaryArchive& ar) {
+    this->ResetSavePtrMaps();
+    this->saved_ptr_map[0] = nullptr;
+
     if (ar.IsStoring()) {
         ar << this->tick;
         ar << this->tick16;
@@ -9453,6 +9456,7 @@ void Server::SerializeGame(BinaryArchive& ar) {
     }
 
     this->script_settings->Serialize(ar);
+    this->ResetSavePtrMaps();
 }
 
 // 4edb83 (client: 4f2955) - Load saved game file

@@ -531,6 +531,7 @@ public:
     virtual ~CA16() {}; // 428b10 (client: 42acb0)
 
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 428824 (client: 42a740)
+    void DrawWithPalettePtr(int32_t x, int32_t y, int frame, uint16_t* pal, int mode);
 
     CA16(const char* fname); // 4287ff (client: 42a71b)
 };

@@ -173,7 +173,7 @@ public:
 
     virtual void Draw() override; // 49e044 (client: 4a2072)
     virtual void DrawBackground(Rect* rect) override; // 49e075 (client: 4a20a3)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 49e082 (client: 4a20b0)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 49e082 (client: 4a20b0)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 49e261 (client: 4a228f)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 49e233 (client: 4a2261)
 

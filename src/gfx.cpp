@@ -3578,12 +3578,16 @@ CA16::CA16(const char* fname)
 
 // 428824 (client: 42a740)
 void CA16::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+    (void)palid;
+    this->DrawWithPalettePtr(x, y, frame, nullptr, mode);
+}
+
+void CA16::DrawWithPalettePtr(int32_t x, int32_t y, int frame, uint16_t* pal, int mode) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
     SpriteFrame* frm = ((SpriteFrame**)this->frames)[frame];
 
-    uint16_t* pal = (uint16_t*)palid;
     if (!pal) {
         pal = this->palette.GetPalette(0);
     }
@@ -3751,7 +3755,7 @@ void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t ali
         if (chr1 == 0) {
             x += this->bitmap->GetHeight() / 2;
         } else {
-            ((CA16*)this->bitmap)->Draw(x, y, chr1, (int)clr, 0); //FIXME
+            ((CA16*)this->bitmap)->DrawWithPalettePtr(x, y, chr1, clr, 0);
         }
 
         x += this->char_widths[chr1] + this->space;

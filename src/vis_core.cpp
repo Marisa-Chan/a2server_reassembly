@@ -342,7 +342,7 @@ int32_t CVisualObject::OnChar(uint32_t wparam) {
 
 
 // 4d7fc9 (client: 4dc8d9)
-int32_t CVisualObject::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t CVisualObject::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
 
     int32_t res = 0;
     if (msg >= WM_KEYDOWN && msg <= WM_CHAR) {
@@ -364,30 +364,31 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     }
 
     if (!res) {
-        Point mouse(lparam & 0xffff, lparam >> 16);
+        Point mouse(static_cast<int32_t>(lparam & 0xffff), static_cast<int32_t>((lparam >> 16) & 0xffff));
+        const uint32_t wp = static_cast<uint32_t>(wparam);
 
         if (msg == WM_KEYDOWN) {
-            res = this->OnKeyDown(wparam);
+            res = this->OnKeyDown(wp);
         } else if (msg == WM_KEYUP) {
-            res = this->OnKeyUp(wparam);
+            res = this->OnKeyUp(wp);
         } else if (msg == WM_CHAR) {
-            res = this->OnChar(wparam);
+            res = this->OnChar(wp);
         } else if (msg == WM_MOUSEMOVE) {
-            res = this->OnMouseMove(wparam, mouse);
+            res = this->OnMouseMove(wp, mouse);
         } else if (msg == WM_LBUTTONDOWN) {
-            res = this->OnLButtonDown(wparam, mouse);
+            res = this->OnLButtonDown(wp, mouse);
         } else if (msg == WM_LBUTTONUP) {
-            res = this->OnLButtonUp(wparam, mouse);
+            res = this->OnLButtonUp(wp, mouse);
         } else if (msg == WM_LBUTTONDBLCLK) {
-            res = this->OnLButtonDblClk(wparam, mouse);
+            res = this->OnLButtonDblClk(wp, mouse);
         } else if (msg == WM_RBUTTONDOWN) {
-            res = this->OnRButtonDown(wparam, mouse);
+            res = this->OnRButtonDown(wp, mouse);
         } else if (msg == WM_RBUTTONUP) {
-            res = this->OnRButtonUp(wparam, mouse);
+            res = this->OnRButtonUp(wp, mouse);
         } else if (msg == WM_RBUTTONDBLCLK) {
-            res = this->OnRButtonDblClk(wparam, mouse);
+            res = this->OnRButtonDblClk(wp, mouse);
         } else if (msg == WM_USER) {
-            res = this->OnWmUser(wparam, mouse);
+            res = this->OnWmUser(wp, mouse);
         }
     }
 
@@ -396,8 +397,8 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
 
 
 // 4d7e6b (client: 4dc77b)
-int32_t CVisualObject::MsgProcOnChilds(uint32_t msg, uint32_t wparam, uint32_t lparam) {
-    Point mouse(lparam & 0xffff, lparam >> 16);
+int32_t CVisualObject::MsgProcOnChilds(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
+    Point mouse(static_cast<int32_t>(lparam & 0xffff), static_cast<int32_t>((lparam >> 16) & 0xffff));
     
     bool isMouseEvent = false;
     if ((msg >= WM_MOUSEMOVE && msg <= WM_RBUTTONDBLCLK) || msg == WM_USER) {
@@ -1181,7 +1182,7 @@ void VisScrollBar::ReadData(const void* buf) {
 }
 
 // 4df055 (client: 4e39d6)
-int32_t VisScrollBar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisScrollBar::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_SCROLLBAR_RESIZE) {
         this->UpdateRects();
     }
@@ -1576,7 +1577,7 @@ void VisListBox::ReadData(const void* buf) {
 }
 
 // 4dc62f (client: 4e0fb2)
-int32_t VisListBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisListBox::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t res = CVisualObject::MsgProc(msg, wparam, lparam);
     if (res != 0) {
         return res;
@@ -2010,7 +2011,7 @@ void VisTextBox::ReadData(const void* buf) {
 
 
 // 4daa2b (client: 4df3b0)
-int32_t VisTextBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisTextBox::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_CURSOR_BLINK && (GetTicksMs() - this->cursor_blink_ts) > 500) {
         this->cursor_blink_ts = GetTicksMs();
         this->cursor_blink = 1 - this->cursor_blink;
@@ -2922,7 +2923,7 @@ void VisComboBox::WriteData(void* buf) {
 }
 
 // 4e22d8 (client: 4e6c5c)
-int32_t VisComboBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisComboBox::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_COMBO_TOGGLE) {
         this->ToggleList();
         return 1;
@@ -3079,7 +3080,7 @@ void VisMultiText::Draw() {
 }
 
 // 4d8b99 (client: 4dd4a9)
-int32_t VisMultiText::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisMultiText::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     return VisListBox::MsgProc(msg, wparam, lparam);
 }
 
@@ -3312,7 +3313,7 @@ void VisScreen::DrawBackground(Rect* r) {
 
 
 // 4dfbcd (client: 4e454e)
-int32_t VisScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisScreen::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_HIDE_SCREEN || msg == VIS_MSG_CLOSE_SCREEN) {
         if (this->is_active) {
             this->DoClose(msg);
@@ -3457,7 +3458,7 @@ void VisWindow::UpdateWinRect() {
 
 
 // 4e0071 (client: 4e49f2)
-int32_t VisRoleKeyScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisRoleKeyScreen::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg != VIS_MSG_SPEECH_ADVANCE) {
         return this->VisScreen::MsgProc(msg, wparam, lparam);
     }
@@ -3847,7 +3848,7 @@ VisMessageBox::~VisMessageBox() {
 }
 
 // 44500f (client: 4476dd)
-int32_t VisMessageBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisMessageBox::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg >= 0x445 && msg <= 0x44b) {
         int32_t res = VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, wparam, lparam);
         this->exit_code = msg;
@@ -4112,7 +4113,7 @@ VisMenuWnd::VisMenuWnd(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
 }
 
 // 440e54 (client: 4432bb)
-int32_t VisMenuWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisMenuWnd::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_MENU_BUTTON_CLICK) {
         if (wparam == 0) {
             return VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);

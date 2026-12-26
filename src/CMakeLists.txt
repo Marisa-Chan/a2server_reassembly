@@ -18,7 +18,12 @@ endif()
 
 if(A2_ASAN AND MSVC)
   get_filename_component(A2_MSVC_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
-  set(A2_ASAN_RUNTIME_DLL "${A2_MSVC_BIN_DIR}/clang_rt.asan_dynamic-i386.dll")
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(A2_ASAN_RUNTIME_DLL_NAME "clang_rt.asan_dynamic-x86_64.dll")
+  else()
+    set(A2_ASAN_RUNTIME_DLL_NAME "clang_rt.asan_dynamic-i386.dll")
+  endif()
+  set(A2_ASAN_RUNTIME_DLL "${A2_MSVC_BIN_DIR}/${A2_ASAN_RUNTIME_DLL_NAME}")
 endif()
 
 if(WIN32)
@@ -155,7 +160,7 @@ function(a2_apply_diag_flags TARGET_NAME IS_EXE)
           POST_BUILD
           COMMAND "${CMAKE_COMMAND}" -E copy_if_different
             "${A2_ASAN_RUNTIME_DLL}"
-            "$<TARGET_FILE_DIR:${TARGET_NAME}>/clang_rt.asan_dynamic-i386.dll"
+            "$<TARGET_FILE_DIR:${TARGET_NAME}>/${A2_ASAN_RUNTIME_DLL_NAME}"
         )
       endif()
     endif()
@@ -343,8 +348,11 @@ if(WIN32)
   # Pin to what the build already defaulted to (26100 SDK MAXVER) — silences
   # the "_WIN32_WINNT not defined" warning in every TU.
   set(A2_COMPILE_DEFS
-    FKG_FORCED_USAGE;_USE_32BIT_TIME_T;NDEBUG;_WINDOWS;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
+    FKG_FORCED_USAGE;NDEBUG;_WINDOWS;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00
   )
+  if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    list(APPEND A2_COMPILE_DEFS _USE_32BIT_TIME_T)
+  endif()
 else()
   set(A2_COMPILE_DEFS
     FKG_FORCED_USAGE;NDEBUG
@@ -395,14 +403,13 @@ if(WIN32)
       /NXCOMPAT
       /DYNAMICBASE
       /DEBUG
-      /MACHINE:X86
       /SUBSYSTEM:WINDOWS
       "/MANIFESTUAC:level='asInvoker' uiAccess='false'"
       /TLBID:1
       /NOLOGO
       /ERRORREPORT:PROMPT
   )
-  if(NOT A2_ASAN)
+  if(NOT A2_ASAN AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     list(APPEND A2_LINK_OPTS /SAFESEH)
   endif()
 else()

@@ -48,14 +48,24 @@ TokenPos& TokenPos::operator=(const TokenPos&) = default;
 
 // 58ab11 (client: 559fc1)
 void TokenPos::Serialize(BinaryArchive& ar) {
-    // TODO(64bit): raw 0xC-byte dump writes/reads only the low 4 bytes of TerrainMap* pInstance
-    // (offset 8), truncating it on save and leaving upper 32 bits stale on load.
     if (ar.IsStoring()) {
-        //ar.Write(this, sizeof(TokenPos));
-        ar.Write(this, 0xc);
+        ar << this->x;
+        ar << this->y;
+        ar << this->YX.val;
+        ar << this->x_subcell;
+        ar << this->y_subcell;
+        ar.Write(this->gap_x6, sizeof(this->gap_x6));
+        ar << g_Director->server->GetSavePtrId(this->pInstance);
     } else {
-        //ar.Read(this, sizeof(TokenPos));
-        ar.Read(this, 0xc);
+        ar >> this->x;
+        ar >> this->y;
+        ar >> this->YX.val;
+        ar >> this->x_subcell;
+        ar >> this->y_subcell;
+        ar.Read(this->gap_x6, sizeof(this->gap_x6));
+        uint32_t instance_id = 0;
+        ar >> instance_id;
+        this->pInstance = Server::SavedKeyToPtr<TerrainMap>(instance_id);
     }
 }
 
@@ -134,7 +144,7 @@ void TokenPos::FixupInstance() {
     }
 
     TerrainMap* stuf = nullptr;
-    if (MapLookup(g_Director->server->saved_ptr_map, this->pInstance, *(void**)&stuf)) {
+    if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->pInstance), stuf)) {
         this->pInstance = stuf;
     }
 }
@@ -288,10 +298,8 @@ void Token::Serialize(BinaryArchive& ar) {
         ar.Write(&this->TokenID, 4);
         ar.Write(&this->sent_to_mask, 2);
         ar.Write(&this->worth, 4);
-        // TODO(64bit): serializes/reads raw 4-byte pointer values (truncates 64-bit addresses).
-        void* ptr = this;
-        ar.Write(&ptr, 4); //32
-        ar.Write(&this->pOwner, 4); //32
+        ar << g_Director->server->GetSavePtrId(this);
+        ar << g_Director->server->GetSavePtrId(this->pOwner);
     } else {
         ar.Read(&this->building_id, 4);
         if (this->building_id != 0) {
@@ -303,15 +311,16 @@ void Token::Serialize(BinaryArchive& ar) {
         ar.Read(&this->sent_to_mask, 2);
         this->sent_to_mask = 0; //WTF?
         ar.Read(&this->worth, 4);
-        void* ptr = nullptr;
-        ar.Read(&ptr, 4); //32
-        g_Director->server->saved_ptr_map[ptr] = this;
+        uint32_t self_id = 0;
+        ar >> self_id;
+        g_Director->server->RegisterLoadedPtr(self_id, this);
 
-        ar.Read(&ptr, 4);//32
+        uint32_t owner_id = 0;
+        ar >> owner_id;
 
-        void* remapped_owner = nullptr;
-        if (MapLookup(g_Director->server->saved_ptr_map, ptr, remapped_owner)) {
-            this->pOwner = (Player*)remapped_owner;
+        Player* remapped_owner = nullptr;
+        if (g_Director->server->TryResolveLoadedPtr(owner_id, remapped_owner)) {
+            this->pOwner = remapped_owner;
         } else {
             this->pOwner = nullptr;
         }

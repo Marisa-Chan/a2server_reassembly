@@ -218,15 +218,14 @@ void PointEffect::Serialize(BinaryArchive& ar) {
 
     if (ar.IsStoring()) {
         ar.WriteObject(this->effect);
-        // TODO(64bit): sizeof(this->target) is 8 bytes on 64-bit, mismatching the 4-byte uint32_t read below.
-        ar.Write(&this->target, sizeof(this->target));
+        ar << g_Director->server->GetSavePtrId(this->target);
     } else {
         ar >> this->effect;
-        uint32_t key;
-        ar.Read(&key, sizeof(key));
-        void* found;
-        if (MapLookup(g_Director->server->saved_ptr_map, reinterpret_cast<void*>(key), found)) {
-            this->target = static_cast<Unit*>(found);
+        uint32_t key = 0;
+        ar >> key;
+        Unit* found = nullptr;
+        if (g_Director->server->TryResolveLoadedPtr(key, found)) {
+            this->target = found;
         } else {
             this->target = nullptr;
         }

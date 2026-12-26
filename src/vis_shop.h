@@ -159,7 +159,7 @@ public:
     virtual ~VisShop(); // 4ba5a0 (client: 4bef70)
 
     virtual void DrawBackground(Rect* rect) override; // 4bb79a (client: 4c0167)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4ba892 (client: 4bf262)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4ba892 (client: 4bf262)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4badcb (client: 4bf798)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4bb045 (client: 4bfa12)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4ba832 (client: 4bf202)

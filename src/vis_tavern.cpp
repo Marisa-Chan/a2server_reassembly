@@ -348,7 +348,7 @@ void VisTav::OnCreate() {
 
 
 // 49e082 (client: 4a20b0)
-int32_t VisTav::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisTav::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
 
     switch (msg) {

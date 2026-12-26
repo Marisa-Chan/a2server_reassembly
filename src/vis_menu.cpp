@@ -617,7 +617,7 @@ void VisQuestStatus::Draw() {
 
 
 // 4e4530 (client: 4e9cd0)
-int32_t VisQuestStatus::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisQuestStatus::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     return 0;
 }
 
@@ -695,7 +695,7 @@ void VisTipsDialog::SetText(const char* text) {
 
 
 // 4e2b95 (client: 4e7519)
-int32_t VisTipsDialog::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisTipsDialog::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     // client 4e7519: the radio id is build-shifted (0xF server, 0x10 client).
     if (msg == VIS_MSG_SET_OPTION && wparam == MAP_CHILD_TIPS_SHOW_RADIO) {
         g_settings.TipsMode = lparam;
@@ -823,7 +823,7 @@ IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
 
 
 // 43f63c (client: 441aa0)
-int32_t LoadGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t LoadGameWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* mwnd = GetMainWindow();
 
     switch (msg) {
@@ -944,7 +944,7 @@ LoadGameWindow::LoadGameWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int
 }
 
 // 440726 (client: 442b8d)
-int32_t SaveGameWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t SaveGameWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* mwnd = GetMainWindow();
 
     switch (msg) {
@@ -1155,7 +1155,7 @@ VisButtonSaveGame::~VisButtonSaveGame() {
 
 
 // 443cd7 (client: 4462a9)
-int32_t GameOptionsWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t GameOptionsWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t oldshtfl = g_settings.ShowTimeFlow;
 
     MainWindow* mwnd = GetMainWindow();
@@ -1497,7 +1497,7 @@ SoundPreferencesDialogVisualObject::SoundPreferencesDialogVisualObject(int32_t _
 
 
 // 43e6f0 (client: 440b54)
-int32_t SoundPreferencesDialogVisualObject::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t SoundPreferencesDialogVisualObject::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t result = 0;
     switch (msg) {
     case VIS_MSG_MUSIC_POSITION:
@@ -1761,7 +1761,7 @@ void VisLogoWnd::Draw() {
 }
 
 // 4cd72e (client: 4d207e)
-int32_t VisLogoWnd::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisLogoWnd::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
 
     static const char* logos_files[] =
     {
@@ -2603,7 +2603,7 @@ void VisStartGame::Accept() {
 
 
 // 437571 (client: 4396a3)
-int32_t VisStartGame::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisStartGame::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->Redraw();
     } else if (msg == VIS_MSG_CLOSE_TIPS && this->tipsPrompt != nullptr) {
@@ -2913,7 +2913,7 @@ void VisStartGame::LoadBitmaps() {
 }
 
 // 4ab41e (client: 4af44e)
-int32_t VisMainMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisMainMenu::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->Redraw();
     }
@@ -3390,7 +3390,7 @@ void VisConfirmMenu::OnCreate() {
 }
 
 // 44f30d (client: 452632)
-int32_t VisConfirmMenu::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisConfirmMenu::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     return VisMenuWnd::MsgProc(msg, wparam, lparam);
 }
 
@@ -3483,7 +3483,7 @@ void VisCredits::OnCreate() {
 }
 
 // 43c595 (client: 43e9a5)
-int32_t VisCredits::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisCredits::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->Redraw();
     }
@@ -3824,7 +3824,7 @@ void VisListBoxDiplomacy::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
 }
 
 // 4dd7f3 (client: 4e2176)
-int32_t VisListBoxDiplomacy::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisListBoxDiplomacy::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t count = IntSize(*this->diplomacy);
 
     if (msg == VIS_MSG_SET_OPTION) {

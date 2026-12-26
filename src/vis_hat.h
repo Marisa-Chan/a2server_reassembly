@@ -17,7 +17,7 @@ public:
 
     VisHatServerListDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, HatSettings* hat); // 44a0e2 (client: 44c7b7)
 
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 44a8a8 (client: 44cfd5)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 44a8a8 (client: 44cfd5)
     virtual CVisualObject* CreateContent(const void* data, const RECT& r) override; // 44a34d (client: 44ca33)
     virtual void OnResult(int32_t code) override; // 44a140 (client: 44c815)
 public:
@@ -44,7 +44,7 @@ class VisHatBrowserDlg : public VisWindow {
 public:
     virtual ~VisHatBrowserDlg(); // 44ff00 (client: 44e6a3)
 
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 44c1a9 (client: 44f11d)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 44c1a9 (client: 44f11d)
     virtual void OnCreate() override; // 44bc6c (client: 44e774)
 
     VisHatBrowserDlg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 44bc35 (client: 44e568)
@@ -67,7 +67,7 @@ public:
 class HatPlayerListWindow : public VisMessageBox {
 public:
     ~HatPlayerListWindow(); // server: none (client: 452837) - (deleting dtor 454940)
-    int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // server: none (client: 452a02)
+    int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // server: none (client: 452a02)
     CVisualObject* CreateContent(const void* payload, const RECT& r) override; // server: none (client: 452897)
 
     HatPlayerListWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const void* _payload, int32_t _mode); // server: none (client: 4527dd)
@@ -95,7 +95,7 @@ public:
     VisHatSession(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // server: none (client: 4e850e)
 
     virtual void Draw() override; // server: none (client: 4e8545)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override { return 0; }; // server: none (client: 4e9ce0)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override { return 0; }; // server: none (client: 4e9ce0)
 };
 
 

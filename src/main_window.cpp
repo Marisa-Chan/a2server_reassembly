@@ -2022,7 +2022,7 @@ void MainWindow::ShowRightPanelInfo() {
 
     this->dialogsMask &= ~DIALOG_MASK_INGAME;
 
-    this->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, (uint32_t)this->vis_map_context, 0);
+    this->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, reinterpret_cast<uintptr_t>(this->vis_map_context), 0);
 }
 
 
@@ -2576,7 +2576,7 @@ void MainWindow::ShowCharInfoPane() {
 
     this->vis_charinfo->info_mode = 1;
 
-    this->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, (uint32_t)this->vis_map_context, 0);
+    this->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, reinterpret_cast<uintptr_t>(this->vis_map_context), 0);
     
     this->vis_map_context->GetMyUnit()->SetSelected(1); // select
 
@@ -3414,7 +3414,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         } else {
             strcpy(this->last_save_info.title, txt_patch.GetLine(95));
         }
-        sprintf(this->last_save_info.filename, "game%d.sav", 9999 - wParam);
+        sprintf(this->last_save_info.filename, "game%d.sav", static_cast<int32_t>(9999 - wParam));
         this->AutosaveGame();
         this->tick_anchor_time = GetTicksMs();
         this->game_tic_counter = 0;
@@ -4729,7 +4729,7 @@ void MainWindow::InitNewCampaignSession() {
 void MainWindow::ShowStartGameSetupForNewSession() {
     g_Cursors[CURSOR_WAIT]->Use();
 
-    this->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, (uint32_t)this->vis_map_context, 0); //FIXME
+    this->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, reinterpret_cast<uintptr_t>(this->vis_map_context), 0); //FIXME
 
     this->vis_root->AddChild(this->vis_startgame);
 

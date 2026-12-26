@@ -13,7 +13,7 @@ public:
     virtual const char* GetHint() override; // 4d1602 (client: 4d5f33)
     virtual void Draw() override; // 4ce886 (client: 4d31cd)
     virtual void DrawBackground(Rect* rect) override; // 4ce719 (client: 4d3063)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4ce3b8 (client: 4d2d05)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4ce3b8 (client: 4d2d05)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4ce4e5 (client: 4d2e32)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4ce50a (client: 4d2e57)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4ce4af (client: 4d2dfc)

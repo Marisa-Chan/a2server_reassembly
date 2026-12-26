@@ -58,7 +58,7 @@ public:
 
     // VTable at 609088.
     virtual void Draw() override; // 406f1a (client: 406f89)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 40c232 (client: 40c2b9)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 40c232 (client: 40c2b9)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 40c83f (client: 40c8c6)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 40c510 (client: 40c597)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 40c633 (client: 40c6ba)
@@ -271,7 +271,7 @@ public:
     int32_t prev_view_x; // 0xec
     int32_t prev_view_y; // 0xf0
     Rect dirty_rect;
-    int32_t cached_msg_count;//unk type
+    uintptr_t cached_msg_count;//unk type
     int32_t lightning_active;//unk type
     std::vector<Rect> hit_rects;
     std::vector<uint16_t> hit_unit_ids;

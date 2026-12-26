@@ -47,8 +47,8 @@ uint8_t g_sha1_world_res[20] = {};
 uint8_t g_sha1_uuid[20] = {};
 
 // Ported from a2mgr/network_protocol.cpp:21 (crcmain).
-// `data` points to `reinterpret_cast<uint8_t*>(pkt) + 0x0A`, so `data + 0x40`
-// aliases `pkt + 0x4A` (the login-len / gamemode / PROTO_VER dword).
+// `data` points to `&pkt->player_id` (first payload byte after Packet header),
+// so `data + 0x40` aliases `pkt->name + 0x3A` (the login-len / gamemode / PROTO_VER dword).
 void FillCrcMain(uint8_t* data) {
     constexpr uint32_t net_key = 0x6CDB248Du;
     constexpr uint32_t session_id = 0u;
@@ -132,12 +132,12 @@ void EnsureFileHashes() {
 void BuildAuthorizationPacket(PacketJoin* pkt, const std::string& login, const std::string& password, uint32_t flags) {
     EnsureFileHashes();
 
-    uint8_t* raw = reinterpret_cast<uint8_t*>(pkt);
-    memset(raw + 0x0A, 0, 0x46);
+    uint8_t* payload = reinterpret_cast<uint8_t*>(&pkt->player_id);
+    memset(payload, 0, 0x46);
 
     std::string namepwd = login + password;
-    strncpy(reinterpret_cast<char*>(raw + 0x50), (namepwd).c_str(), sizeof(pkt->name) - 0x41);
-    raw[0x50 + sizeof(pkt->name) - 0x41] = '\0';
+    strncpy(pkt->name + 0x40, namepwd.c_str(), sizeof(pkt->name) - 0x41);
+    pkt->name[sizeof(pkt->name) - 1] = '\0';
 
     pkt->id = HAT_AUTH;
     pkt->to_player_id = 0;
@@ -145,9 +145,9 @@ void BuildAuthorizationPacket(PacketJoin* pkt, const std::string& login, const s
     uint32_t packed_meta = (static_cast<uint32_t>(IntSize(login)) & 0xFFFFu)
                          | ((flags & 0xFFu) << 16)
                          | (PROTO_VER << 24);
-    *reinterpret_cast<uint32_t*>(raw + 0x4A) = packed_meta;
+    *reinterpret_cast<uint32_t*>(payload + 0x40) = packed_meta;
 
-    FillCrcMain(raw + 0x0A);
+    FillCrcMain(payload);
 }
 
 namespace {

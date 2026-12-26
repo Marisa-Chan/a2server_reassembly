@@ -1507,7 +1507,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                     shop = wnd->vis_root->FindChild(1000);
                 }
                 if (shop != nullptr) {
-                    shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, (uint32_t)&tmp);
+                    shop->MsgProc(VIS_MSG_REFRESH_ITEM_GRIDS, packet_state->mode & 0x7f, reinterpret_cast<uintptr_t>(&tmp));
                 } else {
                     for (auto* item : tmp) {
                         delete item;
@@ -2359,7 +2359,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             break;
 
         case ANNOUNCEMENT:
-            wnd->vis_root->MsgProc(VIS_MSG_NETMAP_FIND_MAP, reinterpret_cast<uint32_t>(packet_join->name), 0);
+            wnd->vis_root->MsgProc(VIS_MSG_NETMAP_FIND_MAP, reinterpret_cast<uintptr_t>(packet_join->name), 0);
             break;
 
         case SERVER_SHUTDOWN:
@@ -4336,11 +4336,12 @@ void VisPlayingArea::FreeTileGrids() {
 // 40403b (client: 4040e2)
 void VisPlayingArea::RebuildWorldGrids() {
     this->dirty_rect.SetRectEmpty();
-    memset(this->tile_units, 0, this->tile_grid_bytes);
-    memset(this->tile_air_units, 0, this->tile_grid_bytes);
-    memset(this->tile_structures, 0, this->tile_grid_bytes);
-    memset(this->tile_backpacks, 0, this->tile_grid_bytes);
-    memset(this->tile_special_units, 0, this->tile_grid_bytes);
+    const size_t tile_ptr_bytes = static_cast<size_t>(this->tile_grid_bytes / 4) * sizeof(CGameObject*);
+    memset(this->tile_units, 0, tile_ptr_bytes);
+    memset(this->tile_air_units, 0, tile_ptr_bytes);
+    memset(this->tile_structures, 0, tile_ptr_bytes);
+    memset(this->tile_backpacks, 0, tile_ptr_bytes);
+    memset(this->tile_special_units, 0, tile_ptr_bytes);
     if (g_VideoOptionFlags == 2) {
         memcpy(this->corner_light_prev, this->corner_light, this->corner_grid_bytes / 4);
     }
@@ -5889,7 +5890,7 @@ void VisPlayingArea::RenderWorldFrame() {
     VisInvBase* child2 = (VisInvBase*)this->FindChild(MAP_CHILD_BAG);
     CVisualObject* child3 = this->FindChild(MAP_CHILD_SPELL_BOOK);
     Rect childs_rect(0, 0, 0, 0);
-    int32_t childs_size = (int32_t)child2 + (int32_t)child3 + IntSize(this->msglog.text);
+    uintptr_t childs_size = reinterpret_cast<uintptr_t>(child2) + reinterpret_cast<uintptr_t>(child3) + static_cast<uintptr_t>(IntSize(this->msglog.text));
     if (child2 != nullptr) {
         childs_rect |= child2->GetRect();
     }
@@ -6739,13 +6740,15 @@ void VisPlayingArea::AllocTileGrids() {
             this->view_y = max_y;
         }
     }
-    this->tile_grid_bytes = (this->view_tiles_x + 6) * (this->view_tiles_y + 0xA) * 4;
+    const int32_t tile_grid_count = (this->view_tiles_x + 6) * (this->view_tiles_y + 0xA);
+    this->tile_grid_bytes = tile_grid_count * 4;
     this->corner_grid_bytes = (this->view_tiles_x + 7) * (this->view_tiles_y + 0xB) * 4;
-    this->tile_units = (CGameObject**)malloc(this->tile_grid_bytes);
-    this->tile_air_units = (CGameObject**)malloc(this->tile_grid_bytes);
-    this->tile_structures = (CGameObject**)malloc(this->tile_grid_bytes);
-    this->tile_backpacks = (CGameObject**)malloc(this->tile_grid_bytes);
-    this->tile_special_units = (CGameObject**)malloc(this->tile_grid_bytes);
+    const size_t tile_ptr_bytes = static_cast<size_t>(tile_grid_count) * sizeof(CGameObject*);
+    this->tile_units = (CGameObject**)malloc(tile_ptr_bytes);
+    this->tile_air_units = (CGameObject**)malloc(tile_ptr_bytes);
+    this->tile_structures = (CGameObject**)malloc(tile_ptr_bytes);
+    this->tile_backpacks = (CGameObject**)malloc(tile_ptr_bytes);
+    this->tile_special_units = (CGameObject**)malloc(tile_ptr_bytes);
     this->corner_tile_kind = (uint32_t*)malloc(this->corner_grid_bytes);
     this->corner_tile_kind_prev = (uint32_t*)malloc(this->corner_grid_bytes);
     this->corner_light = (uint8_t*)malloc(this->corner_grid_bytes / 4);
@@ -7684,7 +7687,7 @@ void VisPlayingArea::RebuildLandscapeOccupancy() {
 }
 
 // 40c232 (client: 40c2b9)
-int32_t VisPlayingArea::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisPlayingArea::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* wnd = GetMainWindow();
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
     if (result != 0) {
@@ -7839,7 +7842,7 @@ void VisPlayingArea::LoadScenario(const char* name) {
             obj->UpdateMapPosition();
         }
     }
-    wnd->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, (uint32_t)this, 0);
+    wnd->vis_right_panel->MsgProc(VIS_MSG_SET_MAP_CONTEXT, reinterpret_cast<uintptr_t>(this), 0);
     this->UpdateDayNightCycle(1);
     LoadTerrainTiles(this->scenario->terrain_tile_mask);
     this->quest_map->RemovePlayerQuests(0);

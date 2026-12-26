@@ -565,7 +565,7 @@ void PlayersList::Serialize(BinaryArchive& ar) {
         ar >> this->next_player_id;
     }
 
-    g_Director->server->saved_ptr_map[nullptr] = nullptr;
+    g_Director->server->saved_ptr_map[0] = nullptr;
 
     if (ar.IsStoring()) {
         ar << IntSize(this->list);

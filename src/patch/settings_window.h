@@ -22,7 +22,7 @@ public:
     virtual ~SettingsWindow() {}
 
     virtual void OnCreate() override;
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override;
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override;
 
 private:
     struct Draft {

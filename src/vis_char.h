@@ -12,7 +12,7 @@ public:
     virtual ~VisCharSelect(); // 431f18 (client: 434046)
 
     virtual void DrawBackground(Rect* rect) override; // 438d50 (client: 43abf0)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4326a4 (client: 4347d5)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4326a4 (client: 4347d5)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4326ea (client: 43481b)
 
     virtual void OnCreate() override; // 431fdf (client: 43410d)
@@ -294,7 +294,7 @@ public:
 
     virtual void Draw() override; // 42eb29 (client: 430a27)
     virtual void DrawBackground(Rect* rect) override; // 42eb7f (client: 430a7d)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 42e058 (client: 42ff6c)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 42e058 (client: 42ff6c)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 42e196 (client: 4300aa)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 42ea01 (client: 4308ff)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 42ea4f (client: 43094d)
@@ -344,7 +344,7 @@ public:
 
     virtual const char* GetHint() override; // 4b19b0 (client: 4b62e2)
     virtual void Draw() override; // 4b2b3d (client: 4b746f)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4b201c (client: 4b694e)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4b201c (client: 4b694e)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4b289e (client: 4b71d0)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4b2215 (client: 4b6b47)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4b2346 (client: 4b6c78)
@@ -354,8 +354,8 @@ public:
     virtual int32_t OnRButtonDblClk(uint32_t wparam, Point pos) override; // 4b2334 (client: 4b6c66)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4b2ad5 (client: 4b7407)
 
-    virtual int32_t TakeEquippedItem(int32_t slot); // 4b38af (client: 4b81df)
-    virtual int32_t EquipDraggedItem(int32_t slot); // 4b3a0d (client: 4b8374)
+    virtual TokenEntry* TakeEquippedItem(int32_t slot); // 4b38af (client: 4b81df)
+    virtual TokenEntry* EquipDraggedItem(int32_t slot); // 4b3a0d (client: 4b8374)
     virtual int32_t GetTransferTab(); // 4b4830 (client: 4b9200)
 
     void UpdateCursor(); // 4b36b4 (client: 4b7fe4)

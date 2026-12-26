@@ -366,6 +366,7 @@ FodyWeavers.xsd
 build/
 build-asan/
 build-leak/
+build-x64/
 
 # Visual Studio Code workspace settings
 .vscode/

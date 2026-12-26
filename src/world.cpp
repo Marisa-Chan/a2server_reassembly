@@ -3246,7 +3246,10 @@ void World::Serialize(BinaryArchive& ar) {
         ar.Write(this->trigger_results, sizeof(this->trigger_results));
         ar.Write(&this->perf_tick, sizeof(this->perf_tick));
         ar.Write(this->saved_0xa728, sizeof(this->saved_0xa728));
-        ar.Write(&this->diplomacy, sizeof(this->diplomacy));
+        ar.Write(this->diplomacy.flags, sizeof(this->diplomacy.flags));
+        uint32_t world_ptr_placeholder = 0;
+        ar << world_ptr_placeholder;
+        ar.Write(this->diplomacy.diplomacy, sizeof(this->diplomacy.diplomacy));
         ar << this->saved_0xa48;
         ar << this->saved_0xa49;
         ar << this->counter;
@@ -3258,7 +3261,11 @@ void World::Serialize(BinaryArchive& ar) {
         ar.Read(this->trigger_results, sizeof(this->trigger_results));
         ar.Read(&this->perf_tick, sizeof(this->perf_tick));
         ar.Read(this->saved_0xa728, sizeof(this->saved_0xa728));
-        ar.Read(&this->diplomacy, sizeof(this->diplomacy));
+        ar.Read(this->diplomacy.flags, sizeof(this->diplomacy.flags));
+        uint32_t ignored_world_ptr = 0;
+        ar >> ignored_world_ptr;
+        this->diplomacy.world = this;
+        ar.Read(this->diplomacy.diplomacy, sizeof(this->diplomacy.diplomacy));
         ar >> this->saved_0xa48;
         ar >> this->saved_0xa49;
         ar >> this->counter;

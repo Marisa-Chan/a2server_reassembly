@@ -26,7 +26,7 @@ public:
 
     virtual void Draw() override; // 44dbe0 (client: 450f0b)
     virtual void DrawBackground(Rect* rect) override; // 44dbae (client: 450ed9)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 44e7c8 (client: 451aed)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 44e7c8 (client: 451aed)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 44e6de (client: 451a03)
     virtual void OnCreate() override; // 44d909 (client: 450c31)
 
@@ -57,7 +57,7 @@ class VisNetDlg : public VisWindow {
 public:
     virtual ~VisNetDlg(); // 44fa90 (client: 453980)
 
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 447214 (client: 4498e3)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 447214 (client: 4498e3)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4478e9 (client: 449fb8)
     virtual void OnCreate() override; // 446e97 (client: 449566)
 
@@ -95,7 +95,7 @@ class VisNetSerialSettings : public VisWindow {
 public:
     virtual ~VisNetSerialSettings(); // 44fcf0 (client: 453bf0)
 
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 449c98 (client: 44c36a)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 449c98 (client: 44c36a)
     virtual void OnCreate() override; // 448d15 (client: 44b3e7)
 
     void SaveComSettings(); // 449903 (client: 44bfd5)
@@ -124,7 +124,7 @@ class VisNetPhoneBook : public VisWindow {
 public:
     virtual ~VisNetPhoneBook(); // 44fb10 (client: 453a10)
 
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 44878a (client: 44ae5c)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 44878a (client: 44ae5c)
     virtual void OnCreate() override; // 447ef2 (client: 44a5c1)
 
     VisNetPhoneBook(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, PhoneBook* _book); // 447ea8 (client: 44a577)
@@ -198,7 +198,7 @@ class VisNetMapSelection : public VisWindow {
 public:
     virtual ~VisNetMapSelection(); // 44afd8 (client: 44d705)
 
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 44d275 (client: 45059d)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 44d275 (client: 45059d)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 44d8f0 (client: 450c18)
     virtual void OnCreate() override; // 44c788 (client: 44faad)
 

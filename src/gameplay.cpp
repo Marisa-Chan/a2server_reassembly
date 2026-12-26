@@ -257,7 +257,7 @@ VisRightPanel::~VisRightPanel() {
 }
 
 // 4aee44 (client: 4b3784)
-int32_t VisRightPanel::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisRightPanel::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == WM_MOUSEMOVE && g_mousept.GetSelectState() != 0) {
         g_mousept.ResetStates();
     }
@@ -383,7 +383,7 @@ void VisSideStatus::Draw() {
 }
 
 // 4b4490 (client: 4b8e5f)
-int32_t VisSideStatus::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisSideStatus::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
 
     MainWindow* main_wnd = GetMainWindow();
@@ -565,7 +565,7 @@ void VisMiniMap::UpdateCursor() {
 
 
 // 4af006 (client: 4b3946)
-int32_t VisMiniMap::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisMiniMap::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t res = this->CVisualObject::MsgProc(msg, wparam, lparam);
     MainWindow* main_wnd = GetMainWindow();
     Rect rc;
@@ -1098,7 +1098,7 @@ int32_t VisChatInputBox::OnKeyDown(uint32_t wparam) {
 }
 
 // 43b283 (client: 43d692)
-int32_t VisChatInputBox::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisChatInputBox::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
         this->blink_now_tick = GetTicksMs();
         if (this->blink_now_tick - this->blink_last_tick > 500) {
@@ -1461,7 +1461,7 @@ void VisChatBar::DoOpen() {
 }
 
 // 43bdcb (client: 43e1da)
-int32_t VisChatBar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisChatBar::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     return VisScreen::MsgProc(msg, wparam, lparam);
 }
 
@@ -1572,7 +1572,7 @@ int32_t VisOrderToolbar::OnLButtonDown(uint32_t wparam, Point pos) {
 }
 
 // 4b0ed1 (client: 4b5803)
-int32_t VisOrderToolbar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisOrderToolbar::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     int32_t result = CVisualObject::MsgProc(msg, wparam, lparam);
     MainWindow* main_wnd = GetMainWindow();
     Rect screen_rect;

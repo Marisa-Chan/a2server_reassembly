@@ -329,13 +329,7 @@ void Unit::Serialize(BinaryArchive& ar) {
     this->base_hit_values.Serialize(ar);
     this->equipment_extra.Serialize(ar);
 
-    // Serialize UnitEye (0xB4 bytes raw).
-    // TODO(64bit): raw sizeof(UnitEye) dump includes Unit* target_unit (8 bytes on 64-bit vs 4 bytes in 32-bit .sav).
-    if (ar.IsStoring()) {
-        ar.Write(this->eye, sizeof(UnitEye));
-    } else {
-        ar.Read(this->eye, sizeof(UnitEye));
-    }
+    this->eye->Serialize(ar);
 
     this->ai_state->Serialize(ar);
 
@@ -397,10 +391,10 @@ void Unit::Serialize(BinaryArchive& ar) {
         } else {
             ar << (uint8_t)0;
         }
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->cast_target));
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->casting_spell));
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->queued_spell));
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->last_hit_by));
+        ar << g_Director->server->GetSavePtrId(this->cast_target);
+        ar << g_Director->server->GetSavePtrId(this->casting_spell);
+        ar << g_Director->server->GetSavePtrId(this->queued_spell);
+        ar << g_Director->server->GetSavePtrId(this->last_hit_by);
         ar.Write(&this->last_hit_spell_id, 1);
     } else {
         ar.Read(&this->token_size, 1);
@@ -456,12 +450,15 @@ void Unit::Serialize(BinaryArchive& ar) {
             this->spell_book = new SpellBook();
             this->spell_book->Serialize(ar);
         }
-        // TODO(64bit): reads 4 bytes into 8-byte pointer fields without zeroing upper 32 bits,
-        // and the storing branch truncates 64-bit pointers to 32 bits.
-        ar.Read(&this->cast_target, 4);
-        ar.Read(&this->casting_spell, 4);
-        ar.Read(&this->queued_spell, 4);
-        ar.Read(&this->last_hit_by, 4);
+        uint32_t ptr_id = 0;
+        ar >> ptr_id;
+        this->cast_target = Server::SavedKeyToPtr<Unit>(ptr_id);
+        ar >> ptr_id;
+        this->casting_spell = Server::SavedKeyToPtr<Spell>(ptr_id);
+        ar >> ptr_id;
+        this->queued_spell = Server::SavedKeyToPtr<Spell>(ptr_id);
+        ar >> ptr_id;
+        this->last_hit_by = Server::SavedKeyToPtr<Unit>(ptr_id);
         ar.Read(&this->last_hit_spell_id, 1);
         this->server_id = packed.server_id;
         this->ownership_changed = packed.ownership_changed != 0 ? 1 : 0;
@@ -479,28 +476,33 @@ void Unit::Serialize(BinaryArchive& ar) {
 void Unit::FixupPointers() {
     Token::FixupPointers();
 
-    void* result;
+    Unit* remapped_unit = nullptr;
+    Spell* remapped_spell = nullptr;
+    Building* remapped_building = nullptr;
 
-    if (MapLookup(g_Director->server->saved_ptr_map, this->cast_target, result)) {
-        this->cast_target = (Unit*)result;
+    if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->cast_target), remapped_unit)) {
+        this->cast_target = remapped_unit;
     } else {
         this->cast_target = nullptr;
     }
 
-    if (MapLookup(g_Director->server->saved_ptr_map, this->casting_spell, result)) {
-        this->casting_spell = (Spell*)result;
+    if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->casting_spell), remapped_spell)) {
+        this->casting_spell = remapped_spell;
     } else {
         this->casting_spell = nullptr;
     }
 
-    if (MapLookup(g_Director->server->saved_ptr_map, this->queued_spell, result)) {
-        this->queued_spell = (Spell*)result;
+    if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->queued_spell), remapped_spell)) {
+        this->queued_spell = remapped_spell;
     } else {
         this->queued_spell = nullptr;
     }
 
-    if (MapLookup(g_Director->server->saved_ptr_map, this->casting_item, result)) {
-        this->casting_item = (Item*)result;
+    uintptr_t casting_item_raw = reinterpret_cast<uintptr_t>(this->casting_item);
+    Item* remapped_item = nullptr;
+    if (casting_item_raw <= UINT32_MAX &&
+        g_Director->server->TryResolveLoadedPtr(static_cast<uint32_t>(casting_item_raw), remapped_item)) {
+        this->casting_item = remapped_item;
     } else {
         if (this->casting_item != nullptr && this->casting_item->item_id.slot == item_slot::magic_item) {
             delete this->casting_item;
@@ -508,41 +510,54 @@ void Unit::FixupPointers() {
         this->casting_item = nullptr;
     }
 
-    if (MapLookup(g_Director->server->saved_ptr_map, this->last_hit_by, result)) {
-        this->last_hit_by = (Unit*)result;
+    if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->last_hit_by), remapped_unit)) {
+        this->last_hit_by = remapped_unit;
     } else {
         this->last_hit_by = nullptr;
     }
 
     // UnitEye pointer fixup (5941C1)
     if (this->eye->target_unit != nullptr) {
-        if (MapLookup(g_Director->server->saved_ptr_map, this->eye->target_unit, result)) {
-            this->eye->target_unit = (Unit*)result;
+        if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->eye->target_unit), remapped_unit)) {
+            this->eye->target_unit = remapped_unit;
         }
     }
 
     // UnitAiState pointer fixups (5B2BC9)
-    if (this->ai_state->attack_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->attack_target, result)) {
-        this->ai_state->attack_target = (Unit*)result;
+    if (this->ai_state->attack_target != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->attack_target), remapped_unit)) {
+        this->ai_state->attack_target = remapped_unit;
     }
-    if (this->ai_state->follow_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->follow_target, result)) {
-        this->ai_state->follow_target = (Unit*)result;
+    if (this->ai_state->follow_target != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->follow_target), remapped_unit)) {
+        this->ai_state->follow_target = remapped_unit;
     }
-    if (this->ai_state->approach_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->approach_target, result)) {
-        this->ai_state->approach_target = (Unit*)result;
+    if (this->ai_state->approach_target != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->approach_target), remapped_unit)) {
+        this->ai_state->approach_target = remapped_unit;
     }
-    if (this->ai_state->auto_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->auto_target, result)) {
-        this->ai_state->auto_target = (Unit*)result;
+    if (this->ai_state->auto_target != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->auto_target), remapped_unit)) {
+        this->ai_state->auto_target = remapped_unit;
     }
-    if (this->ai_state->cast_target != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->cast_target, result)) {
-        this->ai_state->cast_target = (Unit*)result;
+    if (this->ai_state->cast_target != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->cast_target), remapped_unit)) {
+        this->ai_state->cast_target = remapped_unit;
     }
-    if (this->ai_state->spell != nullptr && MapLookup(g_Director->server->saved_ptr_map, this->ai_state->spell, result)) {
-        this->ai_state->spell = (Spell*)result;
+    if (this->ai_state->spell != nullptr &&
+        g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->spell), remapped_spell)) {
+        this->ai_state->spell = remapped_spell;
     }
     if (this->ai_state->enter_building != nullptr) {
-        if (MapLookup(g_Director->server->saved_ptr_map, this->ai_state->enter_building, result)) {
-            this->ai_state->enter_building = (Building*)result;
+        if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->enter_building), remapped_building)) {
+            this->ai_state->enter_building = remapped_building;
+        }
+    }
+    if (this->ai_state->last_attacker != nullptr) {
+        if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->ai_state->last_attacker), remapped_unit)) {
+            this->ai_state->last_attacker = remapped_unit;
+        } else {
+            this->ai_state->last_attacker = nullptr;
         }
     }
 }

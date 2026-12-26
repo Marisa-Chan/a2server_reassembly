@@ -4,6 +4,7 @@
 #include "game_app.h"
 #include "server.h"
 #include "util.h"
+#include <cstddef>
 #include <cstring>
 
 // 5A4F6E - GroupOrderState constructor
@@ -27,16 +28,21 @@ GroupOrderState::~GroupOrderState() {
 
 // 5b0429 (client: 57e599)
 void GroupOrderState::Serialize(BinaryArchive& ar) {
-    // TODO(64bit): raw 0x50-byte dump overlaps the padding/low bytes of std::list<uint16_t>* list on 64-bit.
+    static_assert(offsetof(GroupOrderState, active) + sizeof(GroupOrderState::active) == 0x4C,
+                  "GroupOrderState POD prefix must be 0x4C bytes");
     if (ar.IsLoading()) {
         delete this->list;
         this->list = nullptr;
-        ar.Read(this, 0x50);
+        ar.Read(this, 0x4C);
+        uint32_t ignored_list_ptr = 0;
+        ar >> ignored_list_ptr;
         this->list = new std::list<uint16_t>();
 
         SerializePodList(ar, *this->list);
     } else {
-        ar.Write(this, 0x50);
+        ar.Write(this, 0x4C);
+        uint32_t list_ptr_placeholder = 0;
+        ar << list_ptr_placeholder;
 
         SerializePodList(ar, *this->list);
     }
@@ -46,7 +52,7 @@ void GroupOrderState::Serialize(BinaryArchive& ar) {
 // 554D9E - Group constructor
 // 554d9e (client: 534b65) - Constructor
 Group::Group() {
-    this->saved_ptr = 0;
+    this->saved_ptr = nullptr;
     this->owner = nullptr;
     this->has_quest_kill = 0;
     this->has_quest_intercept = 0;
@@ -87,15 +93,19 @@ void Group::Serialize(BinaryArchive& ar) {
 
         ar >> this->group_id;
 
-        // TODO(64bit): saved_ptr is uint32_t (4 bytes) so writing a void* (8 bytes) via
-        // *(void**)&this->saved_ptr overflows 4 bytes on 64-bit; owner/saved_ptr also truncate 64-bit pointers.
         ar >> tmp;
-        if (!MapLookup(g_Director->server->saved_ptr_map, (void *)tmp, *(void**)&this->saved_ptr)) {
-            this->saved_ptr = 0;
+        void* resolved_saved = nullptr;
+        if (g_Director->server->TryResolveLoadedPtr(tmp, resolved_saved)) {
+            this->saved_ptr = resolved_saved;
+        } else {
+            this->saved_ptr = nullptr;
         }
 
         ar >> tmp;
-        if (!MapLookup(g_Director->server->saved_ptr_map, (void*)tmp, *(void**)&this->owner)) {
+        Player* resolved_owner = nullptr;
+        if (g_Director->server->TryResolveLoadedPtr(tmp, resolved_owner)) {
+            this->owner = resolved_owner;
+        } else {
             this->owner = nullptr;
         }
     } else {
@@ -107,8 +117,8 @@ void Group::Serialize(BinaryArchive& ar) {
 
         ar << this->group_id;
 
-        ar << static_cast<uint32_t>(this->saved_ptr);
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->owner));
+        ar << g_Director->server->GetSavePtrId(this->saved_ptr);
+        ar << g_Director->server->GetSavePtrId(this->owner);
     }
 }
 

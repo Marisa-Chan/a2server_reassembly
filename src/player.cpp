@@ -98,9 +98,8 @@ void Player::Serialize(BinaryArchive& ar) {
         ar << (this->player_kills > 0x7FFF ? (uint16_t)0x7FFF : (uint16_t)this->player_kills);
         ar << this->mana_percent;
 
-        // TODO(64bit): truncates 64-bit pointers to 32-bit keys for saved_ptr_map.
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this->main_unit));
-        ar << static_cast<uint32_t>(reinterpret_cast<uintptr_t>(this));
+        ar << g_Director->server->GetSavePtrId(this->main_unit);
+        ar << g_Director->server->GetSavePtrId(this);
 
         ar.Write(this->kill_stats, 0xA00);
     } else {
@@ -130,12 +129,12 @@ void Player::Serialize(BinaryArchive& ar) {
         this->player_kills = t16;
         ar >> this->mana_percent;
 
-        uint32_t raw;
+        uint32_t raw = 0;
         ar >> raw;
-        this->main_unit = (Human*)(uintptr_t)raw;
+        this->main_unit = Server::SavedKeyToPtr<Human>(raw);
 
         ar >> raw;
-        g_Director->server->saved_ptr_map[(void*)(uintptr_t)raw] = (void*)this;
+        g_Director->server->RegisterLoadedPtr(raw, this);
 
         ar.Read(this->kill_stats, 0xA00);
     }
@@ -145,9 +144,9 @@ void Player::Serialize(BinaryArchive& ar) {
 
     if (ar.IsLoading()) {
         // Resolve raw main_unit pointer via the server's pointer-remap table.
-        void* remapped = nullptr;
-        if (MapLookup(g_Director->server->saved_ptr_map, (void*)this->main_unit, remapped)) {
-            this->main_unit = (Human*)remapped;
+        Human* remapped = nullptr;
+        if (g_Director->server->TryResolveLoadedPtr(Server::PtrToSavedKey(this->main_unit), remapped)) {
+            this->main_unit = remapped;
         } else {
             this->main_unit = nullptr;
         }

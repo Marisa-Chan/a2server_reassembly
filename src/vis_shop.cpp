@@ -413,7 +413,7 @@ void VisShop::OnCreate() {
 
 
 // 4ba892 (client: 4bf262)
-int32_t VisShop::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisShop::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
 
     switch (msg) {

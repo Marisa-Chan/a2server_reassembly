@@ -12,7 +12,7 @@ public:
 
     virtual ~VisInvBase(); // 4a4acc (client: 4a8afc)
     virtual const char* GetHint() override; // 4a4cf8 (client: 4a8d28)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4a5de0 (client: 4a9e0f)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4a5de0 (client: 4a9e0f)
     virtual int32_t InsertItem(TokenEntry* entry, int32_t idx); // 4a554f (client: 4a957e)
     virtual int32_t AppendItem(TokenEntry* entry); // 4a56c3 (client: 4a96f2)
     virtual TokenEntry* TakeItemById(uint32_t id); // 4a57a1 (client: 4a97d0)
@@ -60,7 +60,7 @@ public:
 
     virtual const char* GetHint() override; // 4a765d (client: 4ab68b)
     virtual void Draw() override; // 4a6449 (client: 4aa478)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4a7441 (client: 4ab46f)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4a7441 (client: 4ab46f)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4a716f (client: 4ab19d)
     virtual int32_t OnWmUser(uint32_t wparam, Point pos) override; // 4a741d (client: 4ab44b)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4a6e57 (client: 4aae86)
@@ -265,7 +265,7 @@ public:
 
     virtual const char* GetHint() override; // 4c9a6f (client: 4ce3ff)
     virtual void Draw() override; // 4ca2a1 (client: 4cec31)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 4caad7 (client: 4cf465)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4caad7 (client: 4cf465)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4caf8c (client: 4cf912)
     virtual int32_t OnWmUser(uint32_t wparam, Point pos) override; // 4caff5 (client: 4cf97b)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4cad6a (client: 4cf6f0)

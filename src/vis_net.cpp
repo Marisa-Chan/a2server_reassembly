@@ -283,7 +283,7 @@ void VisNetMapSelection::OnCreate() {
 
 
 // 44d275 (client: 45059d)
-int32_t VisNetMapSelection::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisNetMapSelection::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
     switch (msg) {
     case VIS_MSG_LIST_ACTIVATE:
@@ -786,7 +786,7 @@ void VisNetDlg::RefreshSessions() {
 }
 
 // 447214 (client: 4498e3)
-int32_t VisNetDlg::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisNetDlg::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
 
     switch (msg) {
@@ -1149,7 +1149,7 @@ int32_t VisServerScreen::OnKeyDown(uint32_t wparam) {
 
 
 // 44e7c8 (client: 451aed)
-int32_t VisServerScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisServerScreen::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     switch (msg) {
     case VIS_MSG_CLOSE_SCREEN:  // "disconnect" button
         this->VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
@@ -1186,7 +1186,7 @@ VisServerScreen::VisServerScreen(int32_t _id, int32_t l, int32_t t, int32_t r, i
 }
 
 // 44878a (client: 44ae5c)
-int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisNetPhoneBook::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     switch (msg) {
     case VIS_MSG_LIST_ACTIVATE:
         PostMainWindowMessage(0x46e, wparam, lparam);
@@ -1600,7 +1600,7 @@ void VisNetSerialSettings::OnCreate() {
 
 
 // 449c98 (client: 44c36a)
-int32_t VisNetSerialSettings::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisNetSerialSettings::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     switch (msg) {
     case VIS_MSG_CLOSE_SCREEN: {
         int32_t result = VisScreen::MsgProc(msg, wparam, lparam);

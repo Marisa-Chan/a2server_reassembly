@@ -363,7 +363,7 @@ int32_t VisInvBase::AppendItem(TokenEntry* o) {
 
 
 // 4a5de0 (client: 4a9e0f)
-int32_t VisInvBase::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisInvBase::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_WORLD_TICK) {
         this->TickCellAnims();
     }
@@ -913,7 +913,7 @@ int32_t VisBagInventory::OnKeyDown(uint32_t wparam) {
 }
 
 // 4a7441 (client: 4ab46f)
-int32_t VisBagInventory::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisBagInventory::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
 
     if (msg == VIS_MSG_SHORTCUT_KEY) {
@@ -2855,7 +2855,7 @@ int32_t VisSpellBook::OnKeyDown(uint32_t wparam) {
 
 
 // 4caad7 (client: 4cf465)
-int32_t VisSpellBook::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t VisSpellBook::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* main_wnd = GetMainWindow();
     if (msg == VIS_MSG_SHORTCUT_RELEASE) {
         this->pressed = -1;

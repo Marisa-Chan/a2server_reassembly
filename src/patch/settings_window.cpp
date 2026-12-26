@@ -1423,7 +1423,7 @@ void SettingsWindow::CloseDialog(uint32_t close_msg) {
     }
 }
 
-int32_t SettingsWindow::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
+int32_t SettingsWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* mwnd = GetMainWindow();
 
     if (msg >= MSG_TAB_VIDEO && msg <= MSG_TAB_SYSTEM) {

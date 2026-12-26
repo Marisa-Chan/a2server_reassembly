@@ -42,7 +42,7 @@ public:
     virtual const char* GetHint() override; // 472729 (client: 476487)
     virtual void Draw() override; // 4714e7 (client: 475245)
     virtual void DrawBackground(Rect* rect) override; // 471f08 (client: 475c66)
-    virtual int32_t MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) override; // 472cc5 (client: 476a15)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 472cc5 (client: 476a15)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 472d99 (client: 476ae9)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 473038 (client: 476d88)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 474f10 (client: 477c10)
