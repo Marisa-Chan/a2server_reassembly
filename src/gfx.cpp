@@ -470,6 +470,11 @@ Array2D<CBmp256*, 4, 32> g_ter_tiles; //665130
 CGamePalette* g_TerPalettes[32] = {}; //661018 terrain tile palettes, filled from g_ter_tiles
 CGameBitmap* g_TerDirtBmp = nullptr; //665344 terrain dirt bitmap
 
+#ifdef A2TANGAR_HAT
+CBmp256* g_ter_edge_tiles[EDGE_TERRAIN_COUNT] = {};
+uint8_t g_ter_black_tile[0x400] = {};
+#endif
+
 CBmp64* g_bmp_t_back = nullptr; //0066512c
 CBmp64* g_bmp_crystalr = nullptr; //00665348
 CBmp64* g_bmp_crystall = nullptr; //0066534c

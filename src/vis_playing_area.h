@@ -209,6 +209,16 @@ public:
 
     int32_t MapMaxX() const { return (this->map_width - 8) - this->view_tiles_x; } // 41f690 (client: 4202f0)
 
+    bool IsMapEdgeEnabled() const;
+    int32_t ScrollMinX() const { return this->IsMapEdgeEnabled() ? 0 : this->MapMinX(); }
+    int32_t ScrollMinY() const { return this->IsMapEdgeEnabled() ? 0 : this->MapMinY(); }
+    int32_t ScrollMaxX() const { return this->IsMapEdgeEnabled() ? (this->map_width - this->view_tiles_x) : this->MapMaxX(); }
+    int32_t ScrollMaxY() const { return this->IsMapEdgeEnabled() ? (this->map_height - this->view_tiles_y) : this->MapMaxY(); }
+
+    bool ResolveTerrainTile(int32_t tile_x, int32_t tile_y, uint8_t*& out_data, uint16_t*& out_pal,
+        int32_t& out_l1, int32_t& out_l2, int32_t& out_l3, int32_t& out_l4);
+    bool IsAnimatedWaterTile(int32_t tile_x, int32_t tile_y, bool require_visible) const;
+
     void ScrollMapX(int32_t dx); // 403f4f (client: 403ff6)
     void ScrollMapY(int32_t dy); // 403fc5 (client: 40406c)
 

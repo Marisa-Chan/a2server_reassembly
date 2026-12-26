@@ -1531,6 +1531,11 @@ void MainWindow::CreateUI() {
 void MainWindow::LoadData() {
 
     g_ter_tiles.fill(nullptr);
+#ifdef A2TANGAR_HAT
+    for (int32_t i = 0; i < EDGE_TERRAIN_COUNT; i++) {
+        g_ter_edge_tiles[i] = nullptr;
+    }
+#endif
     LoadCursors();
     LoadGraphics();
     LoadVfxData();

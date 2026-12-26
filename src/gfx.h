@@ -144,6 +144,27 @@ extern std::vector<CGamePalette*> g_Human_palettes; //6610c8
 extern Array2D<CBmp256*, 4, 32> g_ter_tiles; //665130
 extern CGameBitmap* g_TerDirtBmp; //665344
 
+#ifdef A2TANGAR_HAT
+enum EdgeTerrainKind : int32_t {
+    EDGE_TERRAIN_GRASS      = 0,
+    EDGE_TERRAIN_CRACKS     = 1,
+    EDGE_TERRAIN_SAND       = 2,
+    EDGE_TERRAIN_SAVANNA    = 3,
+    EDGE_TERRAIN_LOW_ROCKS  = 4,
+    EDGE_TERRAIN_HIGH_ROCKS = 5,
+    EDGE_TERRAIN_ROAD       = 6,
+    EDGE_TERRAIN_LAND       = 7,
+    EDGE_TERRAIN_WATER_0    = 8,
+    EDGE_TERRAIN_WATER_1    = 9,
+    EDGE_TERRAIN_WATER_2    = 10,
+    EDGE_TERRAIN_WATER_3    = 11,
+    EDGE_TERRAIN_COUNT      = 12,
+};
+
+extern CBmp256* g_ter_edge_tiles[EDGE_TERRAIN_COUNT];
+extern uint8_t g_ter_black_tile[0x400];
+#endif
+
 
 void GetClipRect(Rect* r); // 454a0c (client: 45864c)
 void SetClipRect(Rect& r); // 4549ba (client: 4585fa)

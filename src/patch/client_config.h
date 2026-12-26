@@ -81,6 +81,9 @@ extern bool autoupdate;
 // Right-clicking on the map when no order mode is active deselects selected units (default true).
 extern bool rclick_deselect;
 
+// Allow scrolling 8 tiles past the playable map edge with crumbled border tiles and black void (default false).
+extern bool map_edge;
+
 // Initialize Config::LogFile for the client ("logs\\allods2_DD-MM-YYYY[.pid].log"
 // when z_logsdir is enabled, else "allods2[.pid].log") and write startup header.
 void InitClientLogFile();
