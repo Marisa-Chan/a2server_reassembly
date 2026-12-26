@@ -177,7 +177,7 @@ export class EditorBars {
     // CChildFrame::SelectMainTool (editor_frames.cpp): the tool's button is pressed, the tiles
     // bar is shown for the Draw tool only.
     selectMainTool(toolId) {
-        g.activeTool = toolId;
+        g.activeTool = TOOL_ALIASES.get(toolId) ?? toolId;
         this.refresh();
     }
 

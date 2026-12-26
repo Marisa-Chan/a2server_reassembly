@@ -155,12 +155,23 @@ export function playersDialog(tools, doc) {
         color.value = String(dialog.colorIdx);
         quest.checked = dialog.flagBit1 !== 0;
     };
-    // UpdateData(TRUE): the fields as they stand go into the dialog.
+    // UpdateData(TRUE): the fields as they stand go into the dialog, skipping invalid numbers
+    // so switching players cannot write an out-of-range color index or NaN into another slot.
     const store = () => {
         dialog.isHuman = human.checked ? 1 : 0;
         dialog.flagBit1 = quest.checked ? 1 : 0;
-        dialog.money = Number(money.value);
-        dialog.colorIdx = Number(color.value);
+        if (money.value.trim() !== '') {
+            const moneyVal = Math.trunc(Number(money.value));
+            if (Number.isFinite(moneyVal) && moneyVal >= 0 && moneyVal <= 2147483647) {
+                dialog.money = moneyVal;
+            }
+        }
+        if (color.value.trim() !== '') {
+            const colorVal = Math.trunc(Number(color.value));
+            if (Number.isFinite(colorVal) && colorVal >= 0 && colorVal <= 15) {
+                dialog.colorIdx = colorVal;
+            }
+        }
         dialog.playerName = name.value;
     };
     // OnSelChangePlayer
@@ -189,6 +200,8 @@ export function playersDialog(tools, doc) {
     };
     // OnDiplomacy
     const onDiplomacy = async () => {
+        store();
+        dialog.storeActive(true);
         const sub = new DiplomacyDialog(dialog.players, dialog.active);
         if (await diplomacyDialog(sub) === 'ok') {
             sub.store(dialog.players[dialog.active]);
@@ -263,11 +276,16 @@ function diplomacyDialog(dialog) {
     });
 }
 
+function formatQuarterHours(pos) {
+    const minutes = Number(pos) * 15;
+    return String(Math.trunc(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+}
+
 // The value of a slider is shown behind it: while it is dragged, and as a dialog finds it.
 // The third of a row turns the slider's position into what it shows: the size slider's
 // positions are the five sizes.
 const SLIDERS = [['light-sun', 'light-sun-value', null], ['light-bright', 'light-bright-value', null],
-    ['light-contrast', 'light-contrast-value', null], ['light-time', 'light-time-value', null],
+    ['light-contrast', 'light-contrast-value', null], ['light-time', 'light-time-value', formatQuarterHours],
     ['new-height', 'new-height-value', null], ['new-size', 'new-size-value', (pos) => NEW_MAP_SIZES[Number(pos) - 1]]];
 
 function updateSliderLabels() {

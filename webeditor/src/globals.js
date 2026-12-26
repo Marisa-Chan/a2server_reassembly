@@ -21,11 +21,6 @@ export const g = {
     showMiniMap: 1,
     minimapZoom: -1,
 
-    // g_ShowMiniMap (editor: 47afcc) and the minimap window's zoom (CMiniMapWnd::zoom): -1 is
-    // 1:2, 0 is 1:1, 1 is 2:1.
-    showMiniMap: 1,
-    minimapZoom: -1,
-
     // The renderer flags of editor_objects.h and editor_state.cpp with their initial values:
     // g_DrawOverlay (47a5c0) draws the spritesb overlays, g_ShowIdLabels (47b364) the ID labels
     // (both on), g_AnimateStructures (49f294) the structure animation (off: its frame depends
@@ -76,6 +71,9 @@ export const g = {
     // them for the fixed day: g_ShadowLevel and g_ShadowLevelB darken shadows. The colour
     // deltas it may set live in gfx.js, where the palettes are built.
     showTimeOfDay: 0,
+    ambientLight: 14,
+    sunLight: 32,
+    sunAngle: 0.78539815,
     shadowLevel: 4,
     shadowLevelB: 2,
 

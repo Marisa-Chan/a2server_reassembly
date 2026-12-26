@@ -206,13 +206,14 @@ export class ModelBinding {
     }
 
     queue(action, id, ...args) {
-        this.done = this.done.then(() => this.act(action, id, ...args));
+        this.done = this.done.catch(() => {}).then(() => this.act(action, id, ...args));
         return this.done;
     }
 
     attach(element) {
         const id = ctlId(element);
         if (element.tagName === 'SELECT') {
+            element.addEventListener('focus', () => this.queue('focus', id));
             if (this.control(element) instanceof TreeView) {
                 element.addEventListener('change', () => this.treePick(element));
                 element.addEventListener('dblclick', (event) => this.treeDoubleClick(element, event));
@@ -220,9 +221,13 @@ export class ModelBinding {
                 // A click on an item toggles it and puts the caret on it (LBN_SELCHANGE); the
                 // browser is kept from toggling it itself, sync() shows the model's state.
                 element.addEventListener('mousedown', (event) => {
-                    if (event.target instanceof HTMLOptionElement) {
+                    const domIndex = optionAtEvent(element, event);
+                    if (domIndex >= 0 && domIndex < element.options.length) {
                         event.preventDefault();
-                        this.queue('select', id, optionIndex(event.target));
+                        element.focus();
+                        const opt = element.options[domIndex];
+                        const index = opt.value !== '' ? Number(opt.value) : domIndex;
+                        this.queue('select', id, index);
                     }
                 });
                 // The keyboard toggles the focused item.
@@ -260,15 +265,17 @@ export class ModelBinding {
         }
     }
 
-    // LBN_DBLCLK, CBN_DBLCLK: the second click of a double-click on an item. A drop-down
-    // list's is the item it shows, by then the one the first click picked.
+    // LBN_DBLCLK, CBN_DBLCLK: the second click of a double-click on an item. Multi-row
+    // listboxes (including CBS_SIMPLE combos) hit-test the clicked row so empty space or
+    // scrollbar double-clicks do nothing; collapsed drop-downs use the current selection.
     doubleClick(element, event) {
         const control = this.control(element);
-        const domIndex = control instanceof ComboBox ? -1 : optionAtEvent(element, event);
-        const opt = domIndex >= 0 ? element.options[domIndex] : undefined;
-        const clickedIndex = opt !== undefined && opt.value !== '' ? Number(opt.value) : domIndex;
-        this.done = this.done.then(() => {
-            const index = control instanceof ComboBox ? control.curSel : clickedIndex;
+        const isListBox = element.size > 1;
+        const domIndex = isListBox ? optionAtEvent(element, event) : -1;
+        const opt = domIndex >= 0 && domIndex < element.options.length ? element.options[domIndex] : undefined;
+        const clickedIndex = opt !== undefined ? (opt.value !== '' ? Number(opt.value) : domIndex) : -1;
+        this.done = this.done.catch(() => {}).then(() => {
+            const index = isListBox ? clickedIndex : control.curSel;
             if (index >= 0 && index < control.getCount()) {
                 return this.act('dblclick', ctlId(element), index);
             }
@@ -299,7 +306,7 @@ export class ModelBinding {
         const tree = this.control(element);
         const node = this.treeNodes(element)[Number(element.value)];
         if (node !== undefined) {
-            this.done = this.done.then(async () => {
+            this.done = this.done.catch(() => {}).then(async () => {
                 tree.selectItem(node);
                 await this.model.notify(ctlId(element), 'selChange');
                 this.sync();
@@ -315,14 +322,15 @@ export class ModelBinding {
         const control = this.control(element);
         const differing = [];
         for (let i = 0; i < element.options.length; i++) {
-            if (element.options[i].selected !== control.selected.has(i)) {
-                differing.push(i);
+            const idx = element.options[i].value !== '' ? Number(element.options[i].value) : i;
+            if (element.options[i].selected !== control.selected.has(idx)) {
+                differing.push(idx);
             }
         }
         if (differing.length === 1) {
             return this.queue('select', ctlId(element), differing[0]);
         }
-        this.done = this.done.then(() => this.sync());
+        this.done = this.done.catch(() => {}).then(() => this.sync());
         return this.done;
     }
 

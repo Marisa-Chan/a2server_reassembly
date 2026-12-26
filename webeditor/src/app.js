@@ -279,6 +279,18 @@ function bindBars() {
     tools.unitBar.groups_ptr = map !== null ? map.groups : null;
 }
 
+function repaintVisibleBars() {
+    if (state.map === null) {
+        return;
+    }
+    if (shownBars.has('struct')) {
+        tools.showStructBarFor(state.map);
+    }
+    if (shownBars.has('unit')) {
+        tools.showUnitBarFor(state.map);
+    }
+}
+
 // CMapEditorDoc::OnOpenDocument (editor: 419cf0) behind a file.
 async function openBytes(bytes, fileName) {
     let doc = null;
@@ -332,8 +344,16 @@ async function showDocument(doc, fileName) {
         }
         copyLightToDyn(doc.map);
     }
+    if (g.currentUnitTemplate !== null) {
+        g.currentUnitTemplate.player = doc.map.players.length > 0 ? doc.map.players[0] : null;
+        g.currentUnitTemplate.sack_idx = -1;
+    }
+    if (g.currentStructTemplate !== null) {
+        g.currentStructTemplate.player = doc.map.players.length > 0 ? doc.map.players[0] : null;
+    }
     measure();
     bindBars();
+    repaintVisibleBars();
     refreshMessages();
     refreshCommands();
     layoutPanels();
@@ -510,6 +530,18 @@ function scrollAxis(axis, code, position = 0) {
         return;
     }
     const isX = axis === 'x';
+    if (isX ? state.originX !== 0 : state.originY !== 0) {
+        if (isX) {
+            state.originX = 0;
+        } else {
+            state.originY = 0;
+        }
+        measure();
+        if (code === 'lineup' && (isX ? view.scroll_x : view.scroll_y) === 8) {
+            requestRender();
+            return;
+        }
+    }
     const current = (isX ? view.scroll_x : view.scroll_y) - 8;
     const maxPos = isX ? view.scroll_max_x : view.scroll_max_y;
     const tiles = isX ? view.view_tiles_x : view.view_tiles_y;
@@ -539,12 +571,14 @@ function scrollAxis(axis, code, position = 0) {
 }
 
 // The scroll bars: a thumb as long as the view's share of the map, where the bar position says.
-// The tracks are the box of the page, not the client area: that is zoomed.
+// The tracks are the box of the page minus the 12px corner cutout (style.css).
 function layoutScrollbars() {
     // The bars stand for what the box shows: the tiles of its client area (the view may be
     // larger by the origin).
-    layoutBar(barX, state.view.scroll_max_x, Math.ceil(state.clientW / 32), state.view.scroll_x - 8, state.boxW);
-    layoutBar(barY, state.view.scroll_max_y, Math.ceil(state.clientH / 32), state.view.scroll_y - 8, state.boxH);
+    layoutBar(barX, state.view.scroll_max_x, Math.ceil(state.clientW / 32), state.view.scroll_x - 8,
+        Math.max(1, state.boxW - 12));
+    layoutBar(barY, state.view.scroll_max_y, Math.ceil(state.clientH / 32), state.view.scroll_y - 8,
+        Math.max(1, state.boxH - 12));
 }
 
 function layoutBar(bar, maxPos, tiles, position, trackLength) {
@@ -562,6 +596,7 @@ function layoutBar(bar, maxPos, tiles, position, trackLength) {
     thumb.style[along] = thumbPosition + 'px';
     bar.dataset.track = trackLength;
     bar.dataset.thumb = thumbSize;
+    bar.dataset.thumbPos = thumbPosition;
     bar.dataset.max = maxPos;
 }
 
@@ -649,6 +684,11 @@ function minimapPoint(event) {
 }
 
 function scrollToMinimapPoint(event) {
+    if (state.originX !== 0 || state.originY !== 0) {
+        state.originX = 0;
+        state.originY = 0;
+        measure();
+    }
     const [sx, sy] = minimap.scrollFor(state.view, state.map, minimapPoint(event).x, minimapPoint(event).y);
     state.view.scroll_x = sx;
     state.view.scroll_y = sy;
@@ -657,7 +697,7 @@ function scrollToMinimapPoint(event) {
 
 let minimapDrag = false;
 minimapCanvas.addEventListener('pointerdown', (event) => {
-    if (state.map === null || event.button !== 0) {
+    if (state.map === null || minimap.bitmap === null || event.button !== 0) {
         return;
     }
     minimapDrag = true;
@@ -913,12 +953,14 @@ objectFilter.addEventListener('input', fillObjectList);
 // CMapEditorView::OnEditUndo / OnEditRedo (editor: 41fa50)
 function undo() {
     if (state.doc !== null && tools.undo(state.doc, hooks)) {
+        repaintVisibleBars();
         afterEdit();
     }
 }
 
 function redo() {
     if (state.doc !== null && tools.redo(state.doc, hooks)) {
+        repaintVisibleBars();
         afterEdit();
     }
 }
@@ -1024,8 +1066,8 @@ async function mapSettings() {
 
 // CMapEditorView::OnEditPlayers (editor: 420b10)
 async function editPlayers() {
-    if (state.doc !== null && (await playersDialog(tools, state.doc))) {
-        afterEdit();
+    if (state.doc !== null) {
+        await runCommand(0x8042);
     }
 }
 
@@ -1033,6 +1075,11 @@ async function editPlayers() {
 // scrolls to the object.
 async function findById() {
     if (state.doc !== null) {
+        if (state.originX !== 0 || state.originY !== 0) {
+            state.originX = 0;
+            state.originY = 0;
+            measure();
+        }
         await runCommand(0x8062);
     }
 }
@@ -1239,6 +1286,12 @@ window.addEventListener('contextmenu', (event) => {
 }, true);
 
 canvas.addEventListener('pointerdown', (event) => {
+    // Blur any focused side-panel control before preventing default so edit fields commit on
+    // blur (e.g. UnitBar HP/MaxHP) and keyboard shortcuts return to the map view.
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body &&
+        document.activeElement !== canvas) {
+        document.activeElement.blur();
+    }
     // The middle button's own action on the page is the browser's autoscroll.
     event.preventDefault();
     if (event.button === 2) {
@@ -1319,7 +1372,7 @@ canvas.addEventListener('wheel', (event) => {
 // is the key's place on the keyboard, so Shift+1 is not '!'.
 window.addEventListener('keydown', (event) => {
     const target = event.target;
-    if (state.doc === null || target instanceof HTMLInputElement || target instanceof HTMLSelectElement ||
+    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement ||
         target instanceof HTMLTextAreaElement || target.isContentEditable ||
         document.querySelector('dialog[open]') !== null) {
         return;
@@ -1328,6 +1381,21 @@ window.addEventListener('keydown', (event) => {
     const ctrl = event.ctrlKey;
     const shift = event.shiftKey;
     const alt = event.altKey;
+    if (state.doc === null) {
+        if (assets !== null) {
+            if (alt && !ctrl && !shift && code === 'KeyN') {
+                event.preventDefault();
+                newMap();
+            } else if (ctrl && !alt && !shift && code === 'KeyO') {
+                event.preventDefault();
+                openWithPrompt();
+            } else if (ctrl && shift && !alt && code === 'KeyM') {
+                event.preventDefault();
+                togglePanel();
+            }
+        }
+        return;
+    }
     let used = true;
 
     if (ctrl && !alt) {
@@ -1336,7 +1404,8 @@ window.addEventListener('keydown', (event) => {
                 case 'KeyZ': undo(); break;
                 case 'KeyY': redo(); break;
                 case 'KeyX': cut(); break;
-                case 'KeyC': copy(); break;
+                case 'KeyC':
+                case 'Insert': copy(); break;
                 case 'KeyV': paste(); break;
                 case 'KeyB': selectArea(); break;
                 case 'KeyO': openWithPrompt(); break;
@@ -1511,10 +1580,10 @@ for (const [bar, axis] of [[barX, 'x'], [barY, 'y']]) {
         }
         // The track: a page towards the click.
         const rect = bar.getBoundingClientRect();
-        const thumbStart = bar === barX ? rect.left : rect.top;
-        const at = (bar === barX ? event.clientX : event.clientY) - thumbStart;
-        const thumbSize = Number(bar.dataset.thumb);
-        scrollAxis(axis, at < thumbSize ? 'pageup' : 'pagedown');
+        const trackStart = bar === barX ? rect.left : rect.top;
+        const at = (bar === barX ? event.clientX : event.clientY) - trackStart;
+        const thumbPos = Number(bar.dataset.thumbPos);
+        scrollAxis(axis, at < thumbPos ? 'pageup' : 'pagedown');
     });
 }
 

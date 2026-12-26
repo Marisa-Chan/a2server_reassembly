@@ -84,22 +84,26 @@ function buildTileEffect() {
     // (x 75, y 45 and 65 of the resource).
     const movers = column(button(TE.ADD_BUTTON, '<<'), button(TE.REMOVE_BUTTON, '>>'));
     movers.classList.add('movers');
+    const variations = list(TE.SPELL_COMBO, 10);
+    variations.setAttribute('aria-label', 'Possible Variations');
     return columns('traps',
         column(caption('Placed Traps'), placed),
         movers,
-        column(caption('Possible Variations'), combo(TE.SPELL_COMBO)),
+        column(caption('Possible Variations'), variations),
         column(position, from, to, field('Spell Power', edit(TE.POWER_EDIT, { name: 'Spell power' }))),
         column(menu(okButton())));
 }
 
 // IDD_CAST_FROM_STRUCTURE
 function buildStructEffect() {
+    const spells = list(SE.SPELL_COMBO, 10);
+    spells.setAttribute('aria-label', 'Select Spell');
     const right = column(
         menu(okButton()),
-        group('Structure ID', edit(SE.OWNER_EDIT, { name: 'Structure id' })),
+        group('Structure ID', readonlyEdit(SE.OWNER_EDIT, { name: 'Structure id' })),
         group('Spell Power', edit(SE.POWER_EDIT, { name: 'Spell power' })),
         group('Scan Range', edit(SE.RADIUS_EDIT, { name: 'Scan range' })));
-    return columns('cast', column(caption('Select Spell'), combo(SE.SPELL_COMBO)), right);
+    return columns('cast', column(caption('Select Spell'), spells), right);
 }
 
 // IDD_GROUP_REPOP
@@ -346,15 +350,25 @@ export class EntityDialogs {
                 if (done) {
                     return;
                 }
+                // Pressing Enter while focused in an edit control submits without blurring it;
+                // blur first so killFocus handlers (e.g. Select Magic's Quantity) commit first.
+                if (document.activeElement instanceof HTMLInputElement && form.contains(document.activeElement)) {
+                    document.activeElement.blur();
+                }
                 const buttons = [...form.querySelectorAll('button')];
                 for (const button of buttons) {
                     button.disabled = true;
+                }
+                await binding.done;
+                if (done) {
+                    return;
                 }
                 const result = await dialog.perform('ok', []);
                 if (result.closed) {
                     finish(true);
                     return;
                 }
+                binding.sync();
                 // What MFC shows it shows: a box a message, in their order.
                 for (const text of dialog.messages.splice(0)) {
                     await this.showMessage(text);

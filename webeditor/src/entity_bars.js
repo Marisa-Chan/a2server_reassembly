@@ -175,7 +175,7 @@ export class StructBar extends DialogModel {
         const combo = this.controls[SB.COMBO_PLAYERS];
         if (this.players_ptr !== null) {
             combo.resetContent();
-            if (template.player === null && this.players_ptr.length > 0) {
+            if ((template.player === null || !this.players_ptr.includes(template.player)) && this.players_ptr.length > 0) {
                 template.player = this.players_ptr[0];
             }
             for (let i = 0; i < this.players_ptr.length; i++) {
@@ -426,6 +426,8 @@ export class UnitBar extends DialogModel {
             template.view_range = humanViewRange(first);
             template.max_hp = -1;
             template.hp = -1;
+            this.edit_hp = -1;
+            this.edit_max_hp = -1;
         }
 
         this.updateData(false);
@@ -439,6 +441,7 @@ export class UnitBar extends DialogModel {
                     list.setCurSel(lbIdx);
                     this.edit_hp = template.hp;
                     this.edit_max_hp = template.max_hp;
+                    this.showPreview(typeId);
                 }
             }
         });
@@ -460,6 +463,8 @@ export class UnitBar extends DialogModel {
             template.view_range = first[MONSTER.vision];
             template.max_hp = -1;
             template.hp = -1;
+            this.edit_hp = -1;
+            this.edit_max_hp = -1;
         }
 
         this.updateData(false);
@@ -473,6 +478,7 @@ export class UnitBar extends DialogModel {
                     list.setCurSel(lbIdx);
                     this.edit_hp = template.hp;
                     this.edit_max_hp = template.max_hp;
+                    this.showPreview(typeId);
                 }
             }
         });
@@ -487,7 +493,7 @@ export class UnitBar extends DialogModel {
         const combo = this.controls[UB.COMBO_PLAYERS];
         if (this.players_ptr !== null) {
             combo.resetContent();
-            if (template.player === null && this.players_ptr.length > 0) {
+            if ((template.player === null || !this.players_ptr.includes(template.player)) && this.players_ptr.length > 0) {
                 template.player = this.players_ptr[0];
             }
             for (let i = 0; i < this.players_ptr.length; i++) {

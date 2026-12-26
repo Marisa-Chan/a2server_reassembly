@@ -883,7 +883,7 @@ export class ViewTools {
                             template.angle = Math.trunc(rand() * 15 / 0x7fff);
                         }
                         template.id = map.findFreeId() & 0xffff;
-                        if (template.sack_idx !== -1) {
+                        if (template.sack_idx !== -1 && template.sack_idx < map.sacks.length) {
                             // A template with a sack gets a copy of it, and of the magic of
                             // its items.
                             const clonedSack = new SackData(map.sacks[template.sack_idx]);
@@ -893,6 +893,8 @@ export class ViewTools {
                                 const eff1based = clonedSack.effect_indices[ei];
                                 if (eff1based !== 0) {
                                     const clonedEff = map.effects[eff1based - 1].clone();
+                                    clonedEff.sack_ptr = clonedSack;
+                                    clonedEff.item_idx = ei;
                                     const newEffIdx = map.effects.push(clonedEff) - 1;
                                     clonedSack.effect_indices[ei] = newEffIdx + 1;
                                 }
@@ -1537,17 +1539,17 @@ export class ViewTools {
         }
         view.scroll_x = idiv(object.x, 256) - idiv(view.view_tiles_x, 2);
         view.scroll_y = idiv(object.y, 256) - idiv(view.view_tiles_y, 2);
-        if (view.scroll_x < 8) {
-            view.scroll_x = 8;
-        }
-        if (view.scroll_y < 8) {
-            view.scroll_y = 8;
-        }
         if (view.scroll_x + view.view_tiles_x > map.width - 8) {
             view.scroll_x = map.width - view.view_tiles_x - 8;
         }
         if (view.scroll_y + view.view_tiles_y > map.height - 8) {
             view.scroll_y = map.height - view.view_tiles_y - 8;
+        }
+        if (view.scroll_x < 8) {
+            view.scroll_x = 8;
+        }
+        if (view.scroll_y < 8) {
+            view.scroll_y = 8;
         }
         return true;
     }
@@ -1583,26 +1585,27 @@ export class ViewTools {
             showBar: null };
 
         // The main tools (CChildFrame::OnTool*, editor_frames.cpp) through SelectMainTool
-        // (editor: 404cd0).
+        // (editor: 404cd0): each accelerator alias normalizes to its canonical tool id.
         const tools = {
-            0x8009: [null, true], 0x800a: [null, true],
-            0x8007: [null, false], 0x800b: [null, false],
-            0x8008: [null, false], 0x800c: [null, false],
-            0x8025: [null, false], 0x8024: [null, false],
-            0x8028: ['object', false], 0x8027: ['object', false],
-            0x8043: ['struct', false], 0x8044: ['struct', false],
-            0x8049: [null, false], 0x806a: [null, false],
-            0x804a: ['unit', false], 0x804e: ['unit', false],
-            0x8053: [null, false], 0x8069: [null, false],
-            0x8052: [null, false], 0x8068: [null, false],
-            0x8067: [null, false], 0x8065: [null, false],
+            0x8009: [0x8009, null, true], 0x800a: [0x8009, null, true],
+            0x8007: [0x8007, null, false], 0x800b: [0x8007, null, false],
+            0x8008: [0x8008, null, false], 0x800c: [0x8008, null, false],
+            0x8025: [0x8025, null, false], 0x8024: [0x8025, null, false],
+            0x8028: [0x8028, 'object', false], 0x8027: [0x8028, 'object', false],
+            0x8043: [0x8043, 'struct', false], 0x8044: [0x8043, 'struct', false],
+            0x8049: [0x8049, null, false], 0x806a: [0x8049, null, false],
+            0x804a: [0x804a, 'unit', false], 0x804e: [0x804a, 'unit', false],
+            0x8053: [0x8053, null, false], 0x8069: [0x8053, null, false],
+            0x8052: [0x8052, null, false], 0x8068: [0x8052, null, false],
+            0x8067: [0x8067, null, false], 0x8065: [0x8067, null, false],
         };
         if (tools[id] !== undefined) {
+            const [canonical, bar, terrainBar] = tools[id];
             result.pressed = [g.activeTool, false];
-            this.selectMainTool(id, tools[id][0], tools[id][1], hooks);
-            result.pressed = [id, true];
-            result.bar = tools[id][0];
-            result.terrainBar = tools[id][1];
+            this.selectMainTool(canonical, bar, terrainBar, hooks);
+            result.pressed = [canonical, true];
+            result.bar = bar;
+            result.terrainBar = terrainBar;
             return result;
         }
         // The terrain brushes (CChildFrame::OnTerrain*, SelectTerrainBrush).

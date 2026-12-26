@@ -4,6 +4,7 @@
 // the bitmap the bar makes for what its list has selected (previews.js). Which panel shows is
 // the frame's business (SelectMainTool shows the tool's bar). DOM only: nothing here touches
 // the map or the templates but through the models.
+import { g } from './globals.js';
 import { ModelBinding } from './bindings.js';
 import { SB, UB } from './entity_bars.js';
 import { FramePresenter } from './present.js';
@@ -119,12 +120,23 @@ export class EntityPanels {
         this.unitPanel = panels.unit;
         const structPicture = buildStruct(this.structPanel);
         const unitPicture = buildUnit(this.unitPanel);
-        this.structBinding = new ModelBinding(bars.struct, this.structPanel, () => host.changed());
+        this.structBinding = new ModelBinding(bars.struct, this.structPanel, () => {
+            this.syncSpecialButton();
+            host.changed();
+        });
         this.unitBinding = new ModelBinding(bars.unit, this.unitPanel, () => host.changed());
+        this.specialButton = this.structPanel.querySelector('[data-ctl="' + SB.BUTTON_PROPS + '"]');
+        this.syncSpecialButton();
         const structPreview = new PreviewPicture(structPicture, host);
         const unitPreview = new PreviewPicture(unitPicture, host);
         bars.struct.showPreview = (typeId) => structPreview.show('structure', typeId);
         bars.unit.showPreview = (typeId) => unitPreview.show('unit', typeId);
+    }
+
+    syncSpecialButton() {
+        if (this.specialButton !== null) {
+            this.specialButton.disabled = g.structBarHasSettings === 0;
+        }
     }
 
     // The bars' controls as the models hold them now: after a paint of the editor's, which
@@ -132,5 +144,6 @@ export class EntityPanels {
     sync() {
         this.structBinding.sync();
         this.unitBinding.sync();
+        this.syncSpecialButton();
     }
 }

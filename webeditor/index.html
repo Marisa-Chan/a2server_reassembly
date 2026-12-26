@@ -130,7 +130,7 @@
 <dialog id="dlg-discard" class="dlg">
     <form method="dialog">
         <p>The map has changes that were not exported.</p>
-        <menu><button value="discard">Discard them</button><button value="cancel" autofocus>Keep editing</button></menu>
+        <menu><button value="discard">Discard them</button><button value="cancel" formnovalidate autofocus>Keep editing</button></menu>
     </form>
 </dialog>
 
@@ -149,7 +149,7 @@
         <div class="field"><span></span>
             <label class="check"><input type="checkbox" id="new-tiles"> Randomize tiles</label>
             <label class="check"><input type="checkbox" id="new-alts"> Randomize alts</label></div>
-        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+        <menu><button value="ok">OK</button><button value="cancel" formnovalidate>Cancel</button></menu>
     </form>
 </dialog>
 
@@ -168,7 +168,7 @@
         <div class="field"><label for="light-time">Starting Time</label>
             <span class="slider"><input type="range" id="light-time" min="0" max="96" step="1" value="48">
                 <output id="light-time-value"></output></span></div>
-        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+        <menu><button value="ok">OK</button><button value="cancel" formnovalidate>Cancel</button></menu>
     </form>
 </dialog>
 
@@ -179,7 +179,7 @@
         <div class="field"><label for="map-author">Copyright</label><input id="map-author" maxlength="510" autocomplete="off"></div>
         <div class="field"><label for="map-rec-players">Rec. Players</label><input id="map-rec-players" type="number" step="1" required></div>
         <div class="field"><label>Min. Level</label><output id="map-level"></output><span class="note">OK stores the level computed from the map's units.</span></div>
-        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+        <menu><button value="ok">OK</button><button value="cancel" formnovalidate>Cancel</button></menu>
     </form>
 </dialog>
 
@@ -199,7 +199,7 @@
                 <button type="button" id="player-diplomacy">Diplomacy relation...</button>
             </fieldset>
         </div>
-        <menu><button value="ok">OK</button><button value="cancel">Cancel</button>
+        <menu><button value="ok">OK</button><button value="cancel" formnovalidate>Cancel</button>
             <button type="button" id="player-add">Add player</button><button type="button" id="player-delete">Delete player</button></menu>
     </form>
 </dialog>
@@ -210,7 +210,7 @@
         <p>Relations between: <output id="diplomacy-player"></output></p>
         <div class="diplomacy-head"><span></span><span>Enemy</span><span>Neutral</span><span>Aliance</span><span>Vision</span></div>
         <div id="diplomacy-rows"></div>
-        <menu><button value="ok">OK</button><button value="cancel">Cancel</button></menu>
+        <menu><button value="ok">OK</button><button value="cancel" formnovalidate>Cancel</button></menu>
     </form>
 </dialog>
 

@@ -185,17 +185,17 @@ export class MiniMap {
         const [mul, div] = this.scale();
         let sx = Math.trunc(x * div / mul) - Math.trunc(Math.trunc(view.view_tiles_x * div / mul) / 2) * mul;
         let sy = Math.trunc(y * div / mul) - Math.trunc(Math.trunc(view.view_tiles_y * div / mul) / 2) * mul;
-        if (sx < 0) {
-            sx = 0;
-        }
-        if (sy < 0) {
-            sy = 0;
-        }
         if (sx + view.view_tiles_x > map.width - 16) {
             sx = map.width - view.view_tiles_x - 16;
         }
         if (sy + view.view_tiles_y > map.height - 16) {
             sy = map.height - view.view_tiles_y - 16;
+        }
+        if (sx < 0) {
+            sx = 0;
+        }
+        if (sy < 0) {
+            sy = 0;
         }
         return [sx + 8, sy + 8];
     }

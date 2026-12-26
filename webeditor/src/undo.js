@@ -5,6 +5,7 @@
 // when they changed. Undo and redo put back exactly what the step holds and nothing else (the
 // light planes stay as last relit, and only a step that changed the header gives back the id
 // counters), and they end with a full UpdateOccupancyFlags(1).
+import { g } from './globals.js';
 import { Player, Unit, Bridge, EditorItem, SackData, EffectData, newLogicItem, cloneTriggerEntry, newGroupData,
     newInnData, newPointerData, newShopData, newMusicData } from './model.js';
 
@@ -583,13 +584,29 @@ function restoreHeader(map, h) {
     map.global_music = h.global_music.slice();
 }
 
-// RestorePlayers (editor_undo.cpp): the players are built again from the snapshot and every
-// object's owner becomes the new player of the old one's id. (The editor also moves the
-// player pointers of its placement templates here; the page has no templates yet.)
+// RestorePlayers (editor_undo.cpp): the players are rebuilt in place from the snapshot (keeping
+// the array reference held by the placement bars), and every object's and placement template's
+// owner becomes the new player of the old one's id.
 function restorePlayers(map, ps) {
     const oldPtrToId = new Map();
     for (const player of map.players) {
         oldPtrToId.set(player, player.id);
+    }
+
+    let unitTmplPid = -1;
+    let remapUnitTmpl = false;
+    if (g.currentUnitTemplate !== null && g.currentUnitTemplate.player !== null &&
+        oldPtrToId.has(g.currentUnitTemplate.player)) {
+        unitTmplPid = oldPtrToId.get(g.currentUnitTemplate.player);
+        remapUnitTmpl = true;
+    }
+
+    let structTmplPid = -1;
+    let remapStructTmpl = false;
+    if (g.currentStructTemplate !== null && g.currentStructTemplate.player !== null &&
+        oldPtrToId.has(g.currentStructTemplate.player)) {
+        structTmplPid = oldPtrToId.get(g.currentStructTemplate.player);
+        remapStructTmpl = true;
     }
 
     const objPlayerIds = [];
@@ -599,7 +616,7 @@ function restorePlayers(map, ps) {
         }
     }
 
-    map.players = [];
+    map.players.length = 0;
     map.self_player = null;
 
     for (const src of ps.players) {
@@ -622,6 +639,12 @@ function restorePlayers(map, ps) {
 
     for (const [object, playerId] of objPlayerIds) {
         object.player = findPlayerById(map, playerId);
+    }
+    if (remapUnitTmpl && g.currentUnitTemplate !== null) {
+        g.currentUnitTemplate.player = findPlayerById(map, unitTmplPid);
+    }
+    if (remapStructTmpl && g.currentStructTemplate !== null) {
+        g.currentStructTemplate.player = findPlayerById(map, structTmplPid);
     }
 }
 
@@ -677,8 +700,12 @@ function restoreSacksAndEffects(map, se) {
     });
 }
 
+// In place: keep the array reference held by UnitBar.groups_ptr.
 function restoreGroups(map, gs) {
-    map.groups = gs.groups.map((group) => Object.assign(newGroupData(), cloneRecord(group)));
+    map.groups.length = 0;
+    for (const group of gs.groups) {
+        map.groups.push(Object.assign(newGroupData(), cloneRecord(group)));
+    }
 }
 
 function restoreStructData(map, sd) {
